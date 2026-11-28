@@ -165,7 +165,7 @@
       "lines": 221
     },
     "apps/studio/src/routes/ActivityPage.tsx::ActivityList": {
-      "lines": 231
+      "lines": 225
     },
     "apps/studio/src/routes/AgentsPage.tsx::AgentsPage": {
       "lines": 166
@@ -222,7 +222,7 @@
       "lines": 252
     },
     "apps/studio/src/routes/MediaPage.tsx::MediaPage": {
-      "lines": 290
+      "lines": 287
     },
     "apps/studio/src/routes/MembersPage.tsx::InvitesCard": {
       "lines": 159
@@ -234,16 +234,16 @@
       "lines": 1042
     },
     "apps/studio/src/routes/RedirectsPage.tsx::RedirectsPage": {
-      "lines": 290
+      "lines": 288
     },
     "apps/studio/src/routes/ReleasePage.tsx::ReleasePage": {
       "lines": 505
     },
     "apps/studio/src/routes/ScheduleHistoryPage.tsx::ScheduleHistoryPage": {
-      "lines": 385
+      "lines": 374
     },
     "apps/studio/src/routes/ScheduleHistoryPage.tsx::ScheduleHistoryPage><anonymous>": {
-      "lines": 232
+      "lines": 221
     },
     "apps/studio/src/routes/SchedulesPage.tsx::CalendarAside": {
       "lines": 151

@@ -126,7 +126,7 @@ export function PagesPage() {
         search={paging.search}
         onSearch={paging.setSearch}
         placeholder={t("overview.search")}
-        actions={
+        filters={
           list.multilingual && (
             <Toolbar aria-label={t("translationList.filter")}>
               <LanguageFilter list={list} site={site.data} />

@@ -8,12 +8,10 @@ import {
   MediaGrid,
   MediaTile,
   PageLayout,
-  Select,
   SkeletonLine,
   Table,
   Tabs,
   Text,
-  Toolbar,
   useFileChooser,
 } from "@cloudhal/ui";
 import { Images, ListBullets, SquaresFour, UploadSimple } from "@phosphor-icons/react";
@@ -149,74 +147,71 @@ export function MediaPage() {
         search={search}
         onSearch={setSearch}
         placeholder={t("media.search")}
-        actions={
-          <>
-            {filtered && (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setKind("all");
-                  setShow("active");
-                  setSearch("");
-                }}
-              >
-                {t("media.filters.clear")}
-              </Button>
-            )}
-            <Toolbar aria-label={t("media.filters.label")}>
-              <Select
-                aria-label={t("media.filters.kind")}
-                value={kind}
-                onValueChange={(v) => setKind(v as KindFilter)}
-                items={{
-                  all: t("media.filters.allKinds"),
-                  ...Object.fromEntries(ASSET_KINDS.map((k) => [k, t(`media.kindsPlural.${k}`)])),
-                }}
-                render={<Toolbar.Button />}
-                data-testid="media-kind"
-              />
-              <Select
-                aria-label={t("media.filters.show")}
-                value={show}
-                onValueChange={(v) => setShow(v as ShowFilter)}
-                items={{
-                  active: t("media.filters.active"),
-                  unused: t("media.filters.unused"),
-                  missingAlt: t("media.filters.missingAlt"),
-                  agents: t("media.filters.agents"),
-                  retired: t("media.filters.retired"),
-                }}
-                render={<Toolbar.Button />}
-                data-testid="media-show"
-              />
-            </Toolbar>
-            <Tabs
-              variant="segmented"
-              value={view}
-              onValueChange={(v) => setView(v as View)}
-              tabs={[
-                {
-                  value: "grid",
-                  label: (
-                    <span className="flex items-center gap-1.5" title={t("media.views.grid")}>
-                      <SquaresFour size={16} aria-hidden />
-                      <span className="sr-only sm:not-sr-only">{t("media.views.grid")}</span>
-                    </span>
-                  ),
-                },
-                {
-                  value: "list",
-                  label: (
-                    <span className="flex items-center gap-1.5" title={t("media.views.list")}>
-                      <ListBullets size={16} aria-hidden />
-                      <span className="sr-only sm:not-sr-only">{t("media.views.list")}</span>
-                    </span>
-                  ),
-                },
-              ]}
-            />
-          </>
+        filters={
+          filtered && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setKind("all");
+                setShow("active");
+                setSearch("");
+              }}
+            >
+              {t("media.filters.clear")}
+            </Button>
+          )
         }
+        actions={
+          <Tabs
+            variant="segmented"
+            value={view}
+            onValueChange={(v) => setView(v as View)}
+            tabs={[
+              {
+                value: "grid",
+                label: (
+                  <span className="flex items-center gap-1.5" title={t("media.views.grid")}>
+                    <SquaresFour size={16} aria-hidden />
+                    <span className="sr-only sm:not-sr-only">{t("media.views.grid")}</span>
+                  </span>
+                ),
+              },
+              {
+                value: "list",
+                label: (
+                  <span className="flex items-center gap-1.5" title={t("media.views.list")}>
+                    <ListBullets size={16} aria-hidden />
+                    <span className="sr-only sm:not-sr-only">{t("media.views.list")}</span>
+                  </span>
+                ),
+              },
+            ]}
+          />
+        }
+        controlsLabel={t("media.filters.label")}
+        facets={[
+          {
+            label: t("media.filters.kind"),
+            value: kind,
+            onValueChange: (v) => setKind(v as KindFilter),
+            items: {
+              all: t("media.filters.allKinds"),
+              ...Object.fromEntries(ASSET_KINDS.map((k) => [k, t(`media.kindsPlural.${k}`)])),
+            },
+          },
+          {
+            label: t("media.filters.show"),
+            value: show,
+            onValueChange: (v) => setShow(v as ShowFilter),
+            items: {
+              active: t("media.filters.active"),
+              unused: t("media.filters.unused"),
+              missingAlt: t("media.filters.missingAlt"),
+              agents: t("media.filters.agents"),
+              retired: t("media.filters.retired"),
+            },
+          },
+        ]}
       />
       <MediaDropZone
         variant="overlay"
