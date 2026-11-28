@@ -87,7 +87,8 @@ describe("Connected agents", () => {
     expect(within(narrow).getByText("Write")).toBeInTheDocument();
     expect(within(narrow).getByText("Last used")).toBeInTheDocument();
     fireEvent.click(within(row).getByRole("button", { name: "Disconnect Claude Code" }));
-    const dialog = await screen.findByRole("dialog");
+    // A typed-name disconnect is destructive: an alert dialog (DeleteResource on LayerDialog.Alert, #252).
+    const dialog = await screen.findByRole("alertdialog");
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Claude Code" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Disconnect" }));
     await waitFor(() =>
