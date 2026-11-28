@@ -99,6 +99,7 @@ import type { StoreContext } from "./store/context.ts";
 import { EntryEngine } from "./store/entries.ts";
 import { GlossaryEngine } from "./store/glossary.ts";
 import { PageEngine } from "./store/pages.ts";
+import { withoutBookkeeping } from "./store/publish-bookkeeping.ts";
 import { SearchEngine } from "./store/search.ts";
 import { SiteEngine } from "./store/sites.ts";
 import { isAncestor, SnapshotEngine } from "./store/snapshots.ts";
@@ -1037,23 +1038,20 @@ export class SiteGraphStore {
       live?.nodes ?? [],
       composeWithHolds(await this.currentNodeRefs(siteId), live?.nodes, held),
     );
-    // Publishing itself rewrites the site node (its pointer, rev and timestamp). That is not a
-    // change a person needs to approve, so a site node that differs only there is left out.
-    const siteChange = diff.changed.find((c) => c.after.kind === "site");
-    if (siteChange) {
-      const before = await this.readSnapshotNode<Site>(siteChange.before);
-      const strip = ({ publishedSnapshotId: _p, rev: _r, updatedAt: _u, ...rest }: Site) => rest;
-      if (canonicalJson(strip(before)) === canonicalJson(strip(site)))
-        return { ...diff, changed: diff.changed.filter((c) => c !== siteChange) };
-    }
-    return diff;
+    // Publishing itself rewrites the site node's pointer, rev and timestamp: not a change to approve.
+    return withoutBookkeeping(diff, {
+      before: (ref) => this.readSnapshotNode<Site>(ref),
+      after: async () => site,
+    });
   }
 
   async diffSnapshots(fromId: string, toId: string): Promise<SnapshotDiff> {
     const [from, to] = await Promise.all([this.getSnapshot(fromId), this.getSnapshot(toId)]);
     if (!from) throw new NotFoundError("snapshot", fromId);
     if (!to) throw new NotFoundError("snapshot", toId);
-    return diffNodeRefs(from.nodes, to.nodes);
+    // Like `pendingChanges`: a site node that differs only in publish bookkeeping is left out (#248).
+    const read = (ref: NodeRef) => this.readSnapshotNode<Site>(ref);
+    return withoutBookkeeping(diffNodeRefs(from.nodes, to.nodes), { before: read, after: read });
   }
 
   /**
