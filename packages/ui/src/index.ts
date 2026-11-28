@@ -538,6 +538,7 @@ export {
   type TimezoneNoteProps,
 } from "./blocks/TimezoneNote.tsx";
 export { ToggletipBadge, type ToggletipBadgeProps } from "./blocks/ToggletipBadge.tsx";
+export { TopBarSwitcher } from "./blocks/TopBarSwitcher.tsx";
 export {
   USAGE_WARN_AT,
   UsageMeterRow,
