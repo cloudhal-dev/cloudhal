@@ -107,6 +107,12 @@ export async function cdpSession(
       const s = (method: string, params: Record<string, unknown> = {}) =>
         cdp.send(method, params, sessionId);
       await s("Page.enable");
+      // #249: a tab that is not in front (a browser's own first page, another render in the same
+      // browser) is hidden, and Chrome throttles a hidden page's frames: IntersectionObserver
+      // runs late or not at all (a scroll story keeps its first step) and screenshots wait for
+      // frames. Each render tab is focused and in front, whatever else the browser has open.
+      await s("Emulation.setFocusEmulationEnabled", { enabled: true });
+      await s("Page.bringToFront");
       await s("Emulation.setDeviceMetricsOverride", {
         width: viewport.width,
         height: viewport.height,
