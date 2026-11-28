@@ -7,15 +7,12 @@ import {
   LinkButton,
   ListToolbar,
   PageLayout,
-  RefreshButton,
   SCHEDULE_RUN_STATES,
   ScheduleRunHeader,
   ScheduleRunRow,
   type ScheduleRunRowData,
-  Select,
   Table,
   Text,
-  Toolbar,
 } from "@cloudhal/ui";
 import { ClockCounterClockwise, GitDiff, ListMagnifyingGlass } from "@phosphor-icons/react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -211,68 +208,57 @@ export function ScheduleHistoryPage() {
           search={text}
           onSearch={setText}
           placeholder={t(`${h}.search`)}
-          actions={
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              {filtered && (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setText("");
-                    setSearch({ state: undefined, kind: undefined, origin: undefined });
-                  }}
-                >
-                  {t(`${h}.filters.clear`)}
-                </Button>
-              )}
-              <div className="flex items-center gap-2">
-                <Toolbar aria-label={t(`${h}.filters.toolbar`)}>
-                  <Select
-                    aria-label={t(`${h}.filters.state`)}
-                    value={state ?? "all"}
-                    onValueChange={(v) => setSearch({ state: v === "all" ? undefined : String(v) })}
-                    items={{
-                      all: t(`${h}.filters.allStates`),
-                      ...Object.fromEntries(
-                        SCHEDULE_RUN_STATES.map((s) => [s, words.status.run[s]]),
-                      ),
-                    }}
-                    render={<Toolbar.Button />}
-                  />
-                  <Select
-                    aria-label={t(`${h}.filters.kind`)}
-                    value={kind}
-                    onValueChange={(v) => setSearch({ kind: v === "all" ? undefined : String(v) })}
-                    items={{
-                      all: t(`${h}.filters.allKinds`),
-                      release: t(`${h}.filters.kinds.release`),
-                      builtin: t(`${h}.filters.kinds.builtin`),
-                      "agent-task": t(`${h}.filters.kinds.agent-task`),
-                    }}
-                    render={<Toolbar.Button />}
-                  />
-                  <Select
-                    aria-label={t(`${h}.filters.origin`)}
-                    value={origin}
-                    onValueChange={(v) =>
-                      setSearch({ origin: v === "all" ? undefined : String(v) })
-                    }
-                    items={{
-                      all: t(`${h}.filters.allOrigins`),
-                      scheduler: t(`${h}.filters.origins.scheduler`),
-                      person: t(`${h}.filters.origins.person`),
-                    }}
-                    render={<Toolbar.Button />}
-                  />
-                </Toolbar>
-                <RefreshButton
-                  variant="secondary"
-                  aria-label={t("schedules.history.title")}
-                  loading={runs.isRefetching && !runs.isFetchingNextPage}
-                  onClick={() => void runs.refetch()}
-                />
-              </div>
-            </div>
+          filters={
+            filtered && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setText("");
+                  setSearch({ state: undefined, kind: undefined, origin: undefined });
+                }}
+              >
+                {t(`${h}.filters.clear`)}
+              </Button>
+            )
           }
+          controlsLabel={t(`${h}.filters.toolbar`)}
+          facets={[
+            {
+              label: t(`${h}.filters.state`),
+              value: state ?? "all",
+              onValueChange: (v) => setSearch({ state: v === "all" ? undefined : v }),
+              items: {
+                all: t(`${h}.filters.allStates`),
+                ...Object.fromEntries(SCHEDULE_RUN_STATES.map((s) => [s, words.status.run[s]])),
+              },
+            },
+            {
+              label: t(`${h}.filters.kind`),
+              value: kind,
+              onValueChange: (v) => setSearch({ kind: v === "all" ? undefined : v }),
+              items: {
+                all: t(`${h}.filters.allKinds`),
+                release: t(`${h}.filters.kinds.release`),
+                builtin: t(`${h}.filters.kinds.builtin`),
+                "agent-task": t(`${h}.filters.kinds.agent-task`),
+              },
+            },
+            {
+              label: t(`${h}.filters.origin`),
+              value: origin,
+              onValueChange: (v) => setSearch({ origin: v === "all" ? undefined : v }),
+              items: {
+                all: t(`${h}.filters.allOrigins`),
+                scheduler: t(`${h}.filters.origins.scheduler`),
+                person: t(`${h}.filters.origins.person`),
+              },
+            },
+          ]}
+          refresh={{
+            label: t("schedules.history.title"),
+            loading: runs.isRefetching && !runs.isFetchingNextPage,
+            onRefresh: () => void runs.refetch(),
+          }}
         />
         {runs.isSuccess && rows.length === 0 ? (
           <Empty

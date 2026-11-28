@@ -10,10 +10,8 @@ import {
   ListToolbar,
   PageLayout,
   Pagination,
-  Select,
   Table,
   Text,
-  Toolbar,
   Tooltip,
   TransitionArrow,
 } from "@cloudhal/ui";
@@ -158,23 +156,21 @@ export function RedirectsPage() {
         search={paging.search}
         onSearch={paging.setSearch}
         placeholder={t("redirects.search")}
-        actions={
-          <Toolbar aria-label={t("redirects.filters.reason")}>
-            <Select
-              aria-label={t("redirects.filters.reason")}
-              value={reason}
-              onValueChange={(v) => setReason(v as ReasonFilter)}
-              items={{
-                all: t("redirects.filters.all"),
-                "slug-change": t("redirects.reasons.slug-change"),
-                merge: t("redirects.reasons.merge"),
-                retire: t("redirects.reasons.retire"),
-                manual: t("redirects.reasons.manual"),
-              }}
-              render={<Toolbar.Button />}
-            />
-          </Toolbar>
-        }
+        controlsLabel={t("redirects.filters.reason")}
+        facets={[
+          {
+            label: t("redirects.filters.reason"),
+            value: reason,
+            onValueChange: (v) => setReason(v as ReasonFilter),
+            items: {
+              all: t("redirects.filters.all"),
+              "slug-change": t("redirects.reasons.slug-change"),
+              merge: t("redirects.reasons.merge"),
+              retire: t("redirects.reasons.retire"),
+              manual: t("redirects.reasons.manual"),
+            },
+          },
+        ]}
       />
       {redirects.data && list.length === 0 ? (
         <Empty

@@ -6,10 +6,8 @@ import {
   ListToolbar,
   PageLayout,
   Pagination,
-  Select,
   Table,
   Text,
-  Toolbar,
 } from "@cloudhal/ui";
 import { Translate } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
@@ -105,26 +103,25 @@ export function TranslationsPage() {
         search={paging.search}
         onSearch={paging.setSearch}
         placeholder={t("coverage.search")}
-        actions={
-          <Toolbar aria-label={t("coverage.filter")}>
-            {siblings && (
-              <Select
-                aria-label={t("coverage.scope")}
-                value={scope}
-                onValueChange={(v) => setScope(v as Scope)}
-                items={{ site: t("coverage.thisSite"), project: t("coverage.allSites") }}
-                render={<Toolbar.Button />}
-              />
-            )}
-            <Select
-              aria-label={t("coverage.filter")}
-              value={filter}
-              onValueChange={(v) => setFilter(v as Filter)}
-              items={{ needsWork: t("coverage.needsWork"), all: t("coverage.all") }}
-              render={<Toolbar.Button />}
-            />
-          </Toolbar>
-        }
+        controlsLabel={t("coverage.filter")}
+        facets={[
+          ...(siblings
+            ? [
+                {
+                  label: t("coverage.scope"),
+                  value: scope,
+                  onValueChange: (v: string) => setScope(v as Scope),
+                  items: { site: t("coverage.thisSite"), project: t("coverage.allSites") },
+                },
+              ]
+            : []),
+          {
+            label: t("coverage.filter"),
+            value: filter,
+            onValueChange: (v) => setFilter(v as Filter),
+            items: { needsWork: t("coverage.needsWork"), all: t("coverage.all") },
+          },
+        ]}
       />
       {site.data && scope === "site" && locales.length < 2 ? (
         <Empty

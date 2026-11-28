@@ -307,6 +307,7 @@ export {
   ListToolbar,
   type ListToolbarProps,
   type ListToolbarRefresh,
+  type ListToolbarSelect,
 } from "./blocks/ListToolbar.tsx";
 export {
   MediaDropZone,

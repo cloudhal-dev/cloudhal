@@ -58,6 +58,81 @@ describe("ListToolbar", () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
+  it("draws facets and the sort as one named Toolbar group, from data, refresh last (#255)", async () => {
+    const onKind = vi.fn();
+    const onSort = vi.fn();
+    const onRefresh = vi.fn();
+    const { container } = render(
+      <ListToolbar
+        search=""
+        onSearch={() => {}}
+        placeholder="Search Workers"
+        filters={<Button>Clear filters</Button>}
+        facets={[
+          {
+            label: "Kind",
+            value: "all",
+            items: { all: "All kinds", worker: "Workers", page: "Pages" },
+            onValueChange: onKind,
+          },
+          {
+            label: "Status",
+            value: "all",
+            items: { all: "All states", ready: "Ready" },
+            onValueChange: () => {},
+          },
+        ]}
+        sortBy={{
+          label: "Sort by",
+          value: "modified",
+          items: { modified: "Last modified", name: "Name" },
+          onValueChange: onSort,
+        }}
+        refresh={{ onRefresh, label: "Refresh", loading: true }}
+        controlsLabel="Filters"
+      />,
+    );
+    // One named group holds the facets and the sort, in that order; nothing threw
+    // (Toolbar.Button outside a Toolbar would).
+    const group = screen.getByRole("toolbar", { name: "Filters" });
+    expect(group).toHaveAttribute("data-list-controls");
+    const parts = within(group)
+      .getAllByRole("combobox")
+      .map((el) => el.getAttribute("aria-label"));
+    expect(parts).toEqual(["Kind", "Status", "Sort by"]);
+    // Refresh is last, right after the group and outside it, so it stays a Tab stop.
+    const refresh = screen.getByRole("button", { name: "Refresh" });
+    expect(refresh.closest('[role="toolbar"]')).toBeNull();
+    expect(group.compareDocumentPosition(refresh) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Phones: the group scrolls inside itself, never the page.
+    expect(group.className.split(" ")).toEqual(
+      expect.arrayContaining(["overflow-x-auto", "max-w-full", "min-w-0"]),
+    );
+    // The free-form slot is never wrapped in a second frame.
+    const clear = screen.getByRole("button", { name: "Clear filters" });
+    expect(clear.closest('[role="toolbar"]')).toBeNull();
+    // Tab order: the search's toolbar, the free-form controls, then the group.
+    const order = tabOrder(container).map(nameOf);
+    expect(order.indexOf("Clear filters")).toBeLessThan(order.indexOf("Kind"));
+    expect(order.at(-1)).toBe("Refresh");
+    await act(async () => {
+      fireEvent.click(refresh);
+    });
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders no control group without facets, sort or refresh", () => {
+    const { container } = render(
+      <ListToolbar
+        search=""
+        onSearch={() => {}}
+        placeholder="Search"
+        filters={<Button>X</Button>}
+      />,
+    );
+    expect(container.querySelector("[data-list-controls]")).toBeNull();
+  });
+
   it("is a named search field that reports what is typed", () => {
     const onSearch = vi.fn();
     render(<ListToolbar search="" onSearch={onSearch} placeholder="Search Workers" />);

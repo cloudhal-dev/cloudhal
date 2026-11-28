@@ -16,7 +16,6 @@ import {
   Tooltip,
 } from "@cloudhal/ui";
 import {
-  Article,
   FunnelSimple,
   GearSix,
   type Icon,
@@ -201,7 +200,7 @@ export function ArticlesPage() {
         search={paging.search}
         onSearch={paging.setSearch}
         placeholder={header.search}
-        actions={
+        filters={
           facetsShown || list.multilingual || listFields > 0 ? (
             <div className="flex flex-wrap items-center justify-end gap-2">
               {filtered && (

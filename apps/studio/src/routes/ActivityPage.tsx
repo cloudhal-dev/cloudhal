@@ -8,11 +8,8 @@ import {
   LinkButton,
   ListToolbar,
   PageLayout,
-  RefreshButton,
-  Select,
   Table,
   Text,
-  Toolbar,
 } from "@cloudhal/ui";
 import {
   CaretRight,
@@ -130,49 +127,43 @@ export function ActivityList({ source }: { source: ActivitySource }) {
         search={filter.search}
         onSearch={(search) => setFilter((f) => ({ ...f, search }))}
         placeholder={t("activity.search")}
-        actions={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {filtered && (
-              <Button variant="ghost" onClick={() => setFilter(NO_FILTER)}>
-                {t("activity.clearFilters")}
-              </Button>
-            )}
-            <div className="flex items-center gap-2">
-              <Toolbar aria-label={t("activity.filters.label")}>
-                <Select
-                  aria-label={t("activity.filters.kind")}
-                  value={filter.kind}
-                  onValueChange={(v) => setFilter((f) => ({ ...f, kind: v as KindFilter }))}
-                  items={{
-                    all: t("activity.filters.allKinds"),
-                    agent: t("activity.kinds.agent"),
-                    human: t("activity.kinds.human"),
-                    system: t("activity.kinds.system"),
-                  }}
-                  render={<Toolbar.Button />}
-                />
-                <Select
-                  aria-label={t("activity.filters.decision")}
-                  value={filter.decision}
-                  onValueChange={(v) => setFilter((f) => ({ ...f, decision: v as DecisionFilter }))}
-                  items={{
-                    all: t("activity.filters.allDecisions"),
-                    allow: t("activity.decisions.allow"),
-                    "approval-required": t("activity.decisions.approval-required"),
-                    deny: t("activity.decisions.deny"),
-                  }}
-                  render={<Toolbar.Button />}
-                />
-              </Toolbar>
-              <RefreshButton
-                variant="secondary"
-                aria-label={t("activity.refresh")}
-                loading={activity.isRefetching && !activity.isFetchingNextPage}
-                onClick={() => activity.refetch()}
-              />
-            </div>
-          </div>
+        filters={
+          filtered && (
+            <Button variant="ghost" onClick={() => setFilter(NO_FILTER)}>
+              {t("activity.clearFilters")}
+            </Button>
+          )
         }
+        controlsLabel={t("activity.filters.label")}
+        facets={[
+          {
+            label: t("activity.filters.kind"),
+            value: filter.kind,
+            onValueChange: (v) => setFilter((f) => ({ ...f, kind: v as KindFilter })),
+            items: {
+              all: t("activity.filters.allKinds"),
+              agent: t("activity.kinds.agent"),
+              human: t("activity.kinds.human"),
+              system: t("activity.kinds.system"),
+            },
+          },
+          {
+            label: t("activity.filters.decision"),
+            value: filter.decision,
+            onValueChange: (v) => setFilter((f) => ({ ...f, decision: v as DecisionFilter })),
+            items: {
+              all: t("activity.filters.allDecisions"),
+              allow: t("activity.decisions.allow"),
+              "approval-required": t("activity.decisions.approval-required"),
+              deny: t("activity.decisions.deny"),
+            },
+          },
+        ]}
+        refresh={{
+          label: t("activity.refresh"),
+          loading: activity.isRefetching && !activity.isFetchingNextPage,
+          onRefresh: () => void activity.refetch(),
+        }}
       />
       {/* Kumo Empty is framed itself: it takes the table's place, never inside the LayerCard. */}
       {nothingYet && source.kind === "deployment" ? (
