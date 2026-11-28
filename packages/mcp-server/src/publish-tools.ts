@@ -82,7 +82,8 @@ const listSnapshotsTool: ToolDefinition = {
 const diffSnapshotsTool: ToolDefinition = {
   name: "diff_snapshots",
   title: "Diff snapshots",
-  description: "Added, changed and removed nodes between two snapshots.",
+  description:
+    "Added, changed and removed nodes between two snapshots. The site node is listed only when its settings differ: the live pointer, rev and updatedAt that every publish rewrites are not a change (the same rule as publish's approval).",
   inputSchema: obj({ siteId: id, fromSnapshotId: id, toSnapshotId: id }, [
     "siteId",
     "fromSnapshotId",
@@ -144,7 +145,8 @@ const previewPageTool: ToolDefinition = {
 const publishTool: ToolDefinition = {
   name: "publish",
   title: "Publish site",
-  description: "Snapshot the current state and make it live. Always asks for human approval.",
+  description:
+    "Snapshot the current state and make it live. Waits for a person, except a low-risk article publish in `auto` mode (only articles added or edited, nothing removed, within the mode's limits; get_mode shows your mode).",
   inputSchema: obj({ siteId: id, label: str("Label for the published snapshot") }, ["siteId"]),
   outputSchema: obj({ site: SITE, snapshot: SNAPSHOT }, ["site", "snapshot"]),
   annotations: {
