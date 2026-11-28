@@ -1,29 +1,21 @@
-import {
-  Banner,
-  Button,
-  cn,
-  Dialog,
-  DialogClose,
-  DialogRoot,
-  DialogTitle,
-  Input,
-} from "@cloudflare/kumo";
-import { Check, Copy, WarningCircle, X } from "@phosphor-icons/react";
+import { Banner, cn, Input, LayerDialog } from "@cloudflare/kumo";
+import { Check, Copy, WarningCircle } from "@phosphor-icons/react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 // Copied with `kumo add DeleteResource` and owned by Cloudhal. Changes from upstream: `notice`,
-// `deleteDisabled`, and every word comes from `labels` (upstream hard-codes English; AGENTS.md
-// hard rule 10).
+// `deleteDisabled`, every word comes from `labels` (upstream hard-codes English; AGENTS.md hard
+// rule 10), and the frame is `LayerDialog.Alert` instead of `Dialog` (#252), so a typed delete
+// looks, sizes and dismisses like every other confirmation and is a bottom drawer on phones.
 
 export const KUMO_DELETE_RESOURCE_VARIANTS = {
   size: {
     sm: {
       classes: "",
-      description: "Small dialog for simple delete confirmations",
+      description: "LayerDialog sm (448px): a standalone typed delete",
     },
     base: {
       classes: "",
-      description: "Default delete confirmation dialog size",
+      description: "LayerDialog base (576px): the width of a review step before it",
     },
   },
 } as const;
@@ -74,7 +66,7 @@ export interface DeleteResourceProps extends KumoDeleteResourceVariantsProps {
   isDeleting?: boolean;
   /** Whether the confirmation input should be case-sensitive (default: true) */
   caseSensitive?: boolean;
-  /** Additional className for the dialog */
+  /** Additional className for the dialog's body */
   className?: string;
   /** Error message to display if the delete action fails */
   errorMessage?: string;
@@ -128,103 +120,79 @@ export function DeleteResource({
   }, [resourceName]);
 
   return (
-    <DialogRoot open={open} onOpenChange={onOpenChange}>
-      <Dialog size={size} className={cn("p-0", className)}>
-        <div className="flex items-center justify-between border-b border-kumo-line px-6 py-4">
-          <DialogTitle className="text-lg font-semibold">
-            {fill(labels.title, resourceName)}
-          </DialogTitle>
-          <DialogClose
-            render={(props) => (
-              <Button
-                {...props}
-                variant="ghost"
-                shape="square"
-                size="sm"
-                aria-label={labels.close}
-                disabled={isDeleting}
-              >
-                <X size={18} />
-              </Button>
-            )}
-          />
-        </div>
-
-        <div className="flex flex-col gap-4 p-6">
-          <div className="flex flex-col gap-2">
-            {errorMessage && (
-              <Banner icon={<WarningCircle />} variant="error">
-                {errorMessage}
-              </Banner>
-            )}
-            <p className="max-w-prose text-base text-pretty text-kumo-subtle">
-              {withName(
-                labels.warning,
-                <span className="font-medium text-kumo-default">{resourceName}</span>,
+    <LayerDialog.Alert open={open} onOpenChange={onOpenChange} dismissDisabled={isDeleting}>
+      <LayerDialog.Content size={size} closeLabel={labels.close}>
+        <LayerDialog.Title>{fill(labels.title, resourceName)}</LayerDialog.Title>
+        <LayerDialog.Body>
+          <div className={cn("flex flex-col gap-4", className)}>
+            <div className="flex flex-col gap-2">
+              {errorMessage && (
+                <Banner icon={<WarningCircle />} variant="error">
+                  {errorMessage}
+                </Banner>
               )}
-            </p>
-            {notice}
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-1.5 text-base">
-              <span>
+              <p className="max-w-prose text-base text-pretty text-kumo-subtle">
                 {withName(
-                  labels.typeToConfirm,
-                  <button
-                  className="group inline rounded-md bg-kumo-tint px-2 py-1 font-mono text-sm font-semibold hover:cursor-pointer hover:bg-kumo-fill"
-                  onClick={handleCopy}
-                  aria-label={fill(labels.copy, resourceName)}
-                >
-                  {resourceName}
-
-                  {copied ? (
-                    <Check size={12} weight="bold" className="ms-1.5 inline" />
-                  ) : (
-                    <Copy
-                      size={12}
-                      weight="bold"
-                      className="ms-1.5 inline text-kumo-subtle group-hover:text-kumo-default"
-                    />
-                  )}
-                </button>,
+                  labels.warning,
+                  <span className="font-medium text-kumo-default">{resourceName}</span>,
                 )}
-              </span>
+              </p>
+              {notice}
             </div>
-            <Input
-              placeholder={resourceName}
-              value={confirmationInput}
-              onChange={(e) => setConfirmationInput(e.target.value)}
-              disabled={isDeleting}
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              aria-label={fill(labels.confirmInput, resourceName)}
-              className="w-full"
-            />
-          </div>
-        </div>
 
-        <div className="flex justify-end gap-3 border-t border-kumo-line px-6 py-4">
-          <DialogClose
-            render={(props) => (
-              <Button {...props} variant="secondary" disabled={isDeleting}>
-                {labels.cancel}
-              </Button>
-            )}
-          />
-          <Button
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1.5 text-base">
+                <span>
+                  {withName(
+                    labels.typeToConfirm,
+                    <button
+                      type="button"
+                      className="group inline rounded-md bg-kumo-tint px-2 py-1 font-mono text-sm font-semibold hover:cursor-pointer hover:bg-kumo-fill"
+                      onClick={handleCopy}
+                      aria-label={fill(labels.copy, resourceName)}
+                    >
+                      {resourceName}
+
+                      {copied ? (
+                        <Check size={12} weight="bold" className="ms-1.5 inline" />
+                      ) : (
+                        <Copy
+                          size={12}
+                          weight="bold"
+                          className="ms-1.5 inline text-kumo-subtle group-hover:text-kumo-default"
+                        />
+                      )}
+                    </button>,
+                  )}
+                </span>
+              </div>
+              <Input
+                placeholder={resourceName}
+                value={confirmationInput}
+                onChange={(e) => setConfirmationInput(e.target.value)}
+                disabled={isDeleting}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                aria-label={fill(labels.confirmInput, resourceName)}
+                className="w-full"
+              />
+            </div>
+          </div>
+        </LayerDialog.Body>
+        <LayerDialog.Actions dismissLabel={labels.cancel}>
+          <LayerDialog.Action
             variant="destructive"
-            onClick={handleDelete}
+            onClick={() => void handleDelete()}
             disabled={!isConfirmed || isDeleting || deleteDisabled}
             loading={isDeleting}
           >
             {labels.delete}
-          </Button>
-        </div>
-      </Dialog>
-    </DialogRoot>
+          </LayerDialog.Action>
+        </LayerDialog.Actions>
+      </LayerDialog.Content>
+    </LayerDialog.Alert>
   );
 }
 
