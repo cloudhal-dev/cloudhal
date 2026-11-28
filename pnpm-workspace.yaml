@@ -26,9 +26,9 @@ catalog:
   miniflare: 4.20260730.0
   "@cloudflare/workers-types": ^5.20261007.1
   astro: ^7.4.7
-  "@astrojs/cloudflare": 14.4.6
+  "@astrojs/cloudflare": 14.4.9
   "@astrojs/starlight": 0.42.6
-  wrangler: 4.158.0
+  wrangler: 4.168.0
   "@tailwindcss/vite": ^4.3.3
   tailwindcss: ^4.3.3
   marked: ^18.1.1
@@ -74,7 +74,7 @@ catalog:
   "@types/react-dom": ^19.3.0
   "@tanstack/react-router": ^1.170.46
   "@tanstack/react-query": ^5.104.5
-  vite: ^8.3.5
+  vite: ^8.3.8
   "@vitejs/plugin-react": ^6.2.1
   "@testing-library/react": ^16.3.3
   "@testing-library/dom": ^10.4.2
