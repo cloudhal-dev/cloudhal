@@ -114,7 +114,7 @@ The playground and the local stdio server (`cloudhal mcp`) take none of these: a
 | `list_snapshots` | `site:read` | read | — | Snapshots of a site, newest first, and which one is live. |
 | `diff_snapshots` | `site:read` | read | — | Added, changed and removed nodes between two snapshots. |
 | `preview_page` | `preview:create` | read | — | Render a page (or an article by entryId) to HTML as the site would show it, plus a preview link (signed, to the deployed site, or the `cloudhal dev` URL). |
-| `publish` | `site:publish` | write (destructive) | always a person | Snapshot the current state and make it live. |
+| `publish` | `site:publish` | write (destructive) | a person, except a low-risk article publish in `auto` | Snapshot the current state and make it live. |
 | `rollback` | `site:rollback` | write (destructive) | always a person | Point production at an earlier snapshot (must be an ancestor of the live one). |
 | `get_analytics` | `analytics:read` | read | — | How the site is doing over a range: page views, visits (entrances from other sites or typed in), unique visitors when the site counts them, the estimated cache-hit ratio (on Cloud… |
 | `top_content` | `analytics:read` | read | — | The most viewed pages, articles and archives in a range, with their current title and path (renamed articles show their new ones; deleted ones read as gone) and the change of page… |

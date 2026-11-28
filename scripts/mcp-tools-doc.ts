@@ -49,6 +49,10 @@ function kind(t: Tool): string {
 }
 
 function approval(t: Tool): string {
+  // The one exception the policy makes (agent-runtime policy.ts, `checkAutoPublish`): in `auto`
+  // mode a low-risk article publish goes live without a person (#248).
+  if (t.requiresApproval && t.name === "publish")
+    return "a person, except a low-risk article publish in `auto`";
   if (t.requiresApproval) return "always a person";
   if (t.classify) return "depends on the call";
   return t.annotations.readOnlyHint ? "—" : "by the key's mode";
