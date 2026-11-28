@@ -459,7 +459,7 @@
       "lines": 249
     },
     "packages/mcp-server/src/asset-tools.ts::assetTools": {
-      "lines": 454
+      "lines": 449
     },
     "packages/mcp-server/src/body-tools.ts::bodyTools": {
       "lines": 331
