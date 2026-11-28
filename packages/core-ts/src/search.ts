@@ -173,14 +173,15 @@ export async function trustedSearchState(
   sql: SqlDriver,
   siteId: string,
 ): Promise<{ snapshotId: string; entries: number } | undefined> {
-  const state = await searchState(sql, siteId);
-  if (!state || state.entries === 0) return state;
-  const row = await sql.get<{ present: number }>(
-    `SELECT EXISTS (SELECT 1 FROM search_index WHERE site_id = ?)
-OR EXISTS (SELECT 1 FROM ${CJK_TABLE} WHERE site_id = ?) AS present`,
-    [siteId, siteId],
+  // One statement, as `searchState` is: a release tick counts every one (RFC-0008, TICK_BUDGETS).
+  const row = await sql.get<{ snapshot_id: string; entries: number; present: number }>(
+    `SELECT snapshot_id, entries, entries = 0
+OR EXISTS (SELECT 1 FROM search_index WHERE site_id = ?)
+OR EXISTS (SELECT 1 FROM ${CJK_TABLE} WHERE site_id = ?) AS present
+FROM search_state WHERE site_id = ?`,
+    [siteId, siteId, siteId],
   );
-  return row?.present ? state : undefined;
+  return row?.present ? { snapshotId: row.snapshot_id, entries: row.entries } : undefined;
 }
 
 type Snap = { id: string; nodes: readonly NodeRef[] };
