@@ -25,7 +25,7 @@ export const en = {
     more: "More",
     rev: "rev {rev}",
     close: "Close",
-    /** Kumo's `Label` suffix on a field marked `required={false}` (patches/kumo/label-locale.patch). */
+    /** Kumo's `Label` suffix on a field marked `required={false}` (KumoLocaleProvider `label.optional`, Kumo 2.15). */
     optional: "(optional)",
     /** The accessible name of a Kumo `Label`'s tooltip button. */
     moreInformation: "More information",

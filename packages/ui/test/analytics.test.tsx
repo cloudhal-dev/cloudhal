@@ -668,8 +668,8 @@ describe("CountryMap", () => {
   });
 });
 
-describe("Kumo patch (patches/@cloudflare__kumo@2.14.0.patch)", () => {
-  it("is applied: TimeseriesChart takes tooltipTimestampFormat", async () => {
+describe("Kumo's TimeseriesChart (upstream since Kumo 2.15)", () => {
+  it("takes tooltipTimestampFormat", async () => {
     const { readFile, readdir } = await import("node:fs/promises");
     const { join } = await import("node:path");
     // Tests run in packages/ui; Kumo is its dependency.
@@ -677,7 +677,7 @@ describe("Kumo patch (patches/@cloudflare__kumo@2.14.0.patch)", () => {
     const chart = (await readdir(chunks)).find((f) => /^chart-.*\.js$/.test(f));
     expect(chart).toBeDefined();
     const source = await readFile(join(chunks, chart as string), "utf8");
-    expect(source).toContain("formatTimestamp: tooltipTimestampFormat ?? formatTimestamp");
+    expect(source).toMatch(/formatTimestamp: tooltipTimestampFormat \?\? \w+/);
   });
 });
 

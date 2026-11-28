@@ -1,8 +1,9 @@
 /**
- * Kumo's own words follow the Studio language (`KumoLocale` at the root, DESIGN.md §2v): in Kumo
- * 2.14 that is `LayerDialog`'s close button and dismiss action.
+ * Kumo's own words follow the Studio language (`KumoLocale` at the root, DESIGN.md §2v):
+ * `LayerDialog`'s close button and dismiss action, and (Kumo 2.15+, #251) `Label`'s "(optional)"
+ * suffix and its tooltip button's name.
  */
-import { LayerDialog } from "@cloudhal/ui";
+import { Label, LayerDialog } from "@cloudhal/ui";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { KumoLocale } from "../src/components/KumoLocale.tsx";
@@ -52,5 +53,26 @@ describe("Kumo locale", () => {
     act(() => switchTo("en"));
     expect(await screen.findByRole("button", { name: "Close", hidden: true })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel", hidden: true })).toBeInTheDocument();
+  });
+
+  it("translates Label's optional suffix and tooltip button (upstream label.tooltip)", async () => {
+    for (const [locale, optional, more] of [
+      ["tr", "(isteğe bağlı)", "Daha fazla bilgi"],
+      ["ar", "(اختياري)", "مزيد من المعلومات"],
+    ] as const) {
+      render(
+        <I18nProvider initialLocale={locale}>
+          <KumoLocale>
+            <Label showOptional tooltip="?">
+              Name
+            </Label>
+          </KumoLocale>
+        </I18nProvider>,
+      );
+      expect(await screen.findByText(optional)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: more })).toBeInTheDocument();
+      expect(screen.queryByText("(optional)")).not.toBeInTheDocument();
+      cleanup();
+    }
   });
 });

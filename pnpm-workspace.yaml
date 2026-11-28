@@ -64,7 +64,7 @@ catalog:
   "@modelcontextprotocol/client": 2.4.0
   zod: 4.6.7
   "@better-auth/cli": ^1.4.21
-  "@cloudflare/kumo": ^2.14.0
+  "@cloudflare/kumo": ~2.18.1
   echarts: ^6.1.0
   "@base-ui/react": ^1.9.0
   "@phosphor-icons/react": ^2.1.10
@@ -114,5 +114,5 @@ overrides:
 # addendum 2026-11-10. Not published, like the overrides.
 # `packages/storage/test/miniflare-patch.test.ts` fails when it is missing. Remove with the 4.x pin.
 patchedDependencies:
-  '@cloudflare/kumo@2.14.0': patches/@cloudflare__kumo@2.14.0.patch
+  '@cloudflare/kumo@2.18.1': patches/@cloudflare__kumo@2.18.1.patch
   miniflare@4.20260730.0: patches/miniflare@4.20260730.0.patch
