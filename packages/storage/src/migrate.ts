@@ -23,6 +23,13 @@ export function splitStatements(sql: string): string[] {
 /**
  * Applies pending migrations in order. Each migration is one atomic `batch` (its statements plus the
  * bookkeeping row), so a failing migration leaves the database at the previous migration.
+ *
+ * Safe when several processes migrate one database at once (instances of a self-host cluster
+ * starting together, isolates of a Worker, #309). The bookkeeping row's primary key, inside the same
+ * atomic batch, lets each migration apply at most once. When a batch fails, the row is read again:
+ * if a peer applied the migration meanwhile, this run moves on to the next one (it is not in
+ * `applied`); only a migration that is still not applied fails the run. No interactive transaction
+ * and no lock: D1 has neither.
  */
 export async function migrate(
   driver: SqlDriver,
@@ -52,11 +59,20 @@ export async function migrate(
     try {
       await driver.batch(statements);
     } catch (cause) {
+      if (await appliedByPeer(driver, m.name)) continue;
       throw new StorageError(`migration "${m.name}" failed: ${(cause as Error).message}`, cause);
     }
     applied.push(m.name);
   }
   return { applied };
+}
+
+/** Whether `name` is in the bookkeeping table now (a peer applied it while this run read stale state). */
+async function appliedByPeer(driver: SqlDriver, name: string): Promise<boolean> {
+  const row = await driver
+    .get<{ name: string }>(`SELECT name FROM ${MIGRATIONS_TABLE} WHERE name = ?`, [name])
+    .catch(() => undefined);
+  return row !== undefined && row !== null;
 }
 
 export async function appliedMigrations(driver: SqlDriver): Promise<string[]> {

@@ -369,7 +369,7 @@
       "params": 5
     },
     "packages/cloudflare/src/admin-worker.ts::createAdminWorker": {
-      "lines": 252
+      "lines": 248
     },
     "packages/cloudflare/src/admin-worker.ts::createAdminWorker>fetch": {
       "lines": 190

@@ -21,6 +21,12 @@ fail() {
   k logs statefulset/ch-cloudhal -c cloudhal --tail=80 >&2 || true
   exit 1
 }
+# Every instance's log, for a migration that lost a race and surfaced as an error (#309).
+migration_errors() {
+  local errs
+  errs=$(k logs -l app.kubernetes.io/component=cloudhal -c cloudhal --tail=-1 --prefix 2>/dev/null | grep -F 'migration "' || true)
+  [ -z "$errs" ] || { echo "$errs" >&2; fail "an instance logged a migration error ($1)"; }
+}
 cleanup() { [ "$keep" = "--keep" ] || kind delete cluster --name "$cluster" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
@@ -54,6 +60,8 @@ publish=$(c -o /dev/null -w '%{http_code}' -b /tmp/jar -X POST "$origin/api/site
 [ "$publish" = 201 ] || fail "publish ($publish)"
 c http://ch-cloudhal:8788/ | grep -q "<title>Smoke Site</title>" || fail "the site after the publish"
 step "the owner signed up with the setup token; a publish is live on the next request"
+migration_errors "two instances"
+step "neither instance logged a migration error"
 
 if c -o /dev/null -m 4 http://ch-cloudhal-0.ch-cloudhal-peers:7000/ready; then
   echo "! the cluster port answered a foreign pod: this CNI does not enforce NetworkPolicy" >&2
@@ -66,6 +74,7 @@ helm --kube-context "kind-$cluster" -n "$ns" upgrade ch "$root/deploy/helm/cloud
 [ "$(secret CLOUDHAL_CLUSTER_KEY | shasum)" = "$key" ] || fail "the upgrade changed the cluster key"
 k rollout status statefulset/ch-cloudhal --timeout=600s >/dev/null || fail "scaling to three"
 c http://ch-cloudhal:8788/ | grep -q "<title>Smoke Site</title>" || fail "the site with three instances"
+migration_errors "three instances"
 step "an upgrade kept the Secret; three instances serve the site"
 echo
 echo "Helm smoke test passed."
