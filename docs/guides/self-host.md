@@ -151,6 +151,8 @@ The cluster runs on workerd's experimental cluster mode, so treat several instan
   - two or more replicas behind the routing mesh, each advertising its address on the stack's encrypted overlay (`CLOUDHAL_CLUSTER_ADVERTISE=auto:<cidr>`);
   - a volume per task slot, and `start-first` rolling updates;
   - SeaweedFS pinned to a labelled node.
+
+  The routing mesh publishes IPv4 only. On the node itself, open `http://127.0.0.1:8787`, not `http://localhost:8787`: on hosts where `localhost` resolves to `::1` first, the connection is accepted and never answered.
 - **Kubernetes:** the Helm chart in [`deploy/helm/cloudhal`](https://github.com/cloudhal-dev/cloudhal/tree/main/deploy/helm/cloudhal) is published with each release as `oci://ghcr.io/cloudhal-dev/charts/cloudhal`. It has these parts:
   - a StatefulSet whose pods advertise `<pod>.<release>-peers` through a headless Service;
   - readiness on `/ready`, and a NetworkPolicy that admits the cluster port from the release's own pods only;

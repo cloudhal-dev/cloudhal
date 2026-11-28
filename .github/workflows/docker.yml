@@ -221,13 +221,18 @@ jobs:
           docker tag "$SMOKE_IMAGE" cloudhal:ci
         env:
           SMOKE_IMAGE: ${{ steps.ref.outputs.image }}
+      # Every step after the build is bounded (#306): a hang fails with the script's diagnostics
+      # instead of running into the job's 90-minute timeout and skipping everything after it.
       - name: Swarm smoke test
+        timeout-minutes: 20
         run: scripts/swarm-smoke.sh cloudhal:ci
       - name: Helm smoke test (kind)
+        timeout-minutes: 20
         run: |
           kind version && helm version --short
           scripts/helm-smoke.sh cloudhal:ci
       - name: Trivy scan
+        timeout-minutes: 15
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.ref.outputs.image }}
