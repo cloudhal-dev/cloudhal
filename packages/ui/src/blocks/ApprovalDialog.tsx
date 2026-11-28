@@ -1,4 +1,8 @@
-import { Button, Dialog, Text } from "@cloudflare/kumo";
+import {
+  type KumoLayerDialogSize,
+  type KumoLayerDialogVerticalAlign,
+  LayerDialog,
+} from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 
 export interface ApprovalDialogProps {
@@ -10,16 +14,33 @@ export interface ApprovalDialogProps {
   confirmLabel: string;
   /** The cancel button's words. */
   cancelLabel: string;
+  /** The close button's accessible name; without it, `KumoLocaleProvider`'s (Studio's language). */
+  closeLabel?: string | undefined;
+  /** A destructive confirmation: the red action and alert-dialog semantics (`LayerDialog.Alert`). */
   destructive?: boolean | undefined;
+  /** The action runs: the primary shows loading, and Escape, the backdrop and Cancel do nothing. */
   busy?: boolean | undefined;
+  /** Keeps the primary disabled, e.g. until a form in the dialog is valid. */
+  confirmDisabled?: boolean | undefined;
+  /**
+   * A form in `children` to submit: the primary becomes its submit button (`form={formId}`), so
+   * Enter in a field and the button submit it once, through the form's own `onSubmit`, and the
+   * button does not call `onConfirm`.
+   */
+  formId?: string | undefined;
+  /** Desktop width (`base`, 576 px, by default; `sm` 448 px); a bottom drawer on phones. */
+  size?: KumoLayerDialogSize | undefined;
+  verticalAlign?: KumoLayerDialogVerticalAlign | undefined;
   onConfirm: () => void | Promise<void>;
   children?: ReactNode | undefined;
 }
 
 /**
- * The human-approval step for publish / rollback. Agents hit the same gate through the MCP
- * server's elicitation flow (ADR-0004); this is the Studio face of it. Always rendered (Kumo rule
- * `dialog-rendering`); visibility is controlled by `open`.
+ * The human-approval step for publish, rollback and releases. Agents hit the same gate through the
+ * MCP server's elicitation flow (ADR-0004); this is the Studio face of it. One frame with every
+ * other confirmation (DESIGN.md §2d, #252): `LayerDialog`, its title and actions pinned while only
+ * the body scrolls. Always rendered (Kumo rule `dialog-rendering`); visibility is controlled by
+ * `open`.
  */
 export function ApprovalDialog({
   open,
@@ -28,39 +49,45 @@ export function ApprovalDialog({
   description,
   confirmLabel,
   cancelLabel,
+  closeLabel,
   destructive,
   busy,
+  confirmDisabled,
+  formId,
+  size = "base",
+  verticalAlign,
   onConfirm,
   children,
 }: ApprovalDialogProps) {
+  const Root = destructive ? LayerDialog.Alert : LayerDialog.Root;
+  const action = formId
+    ? { type: "submit" as const, form: formId }
+    : { onClick: () => void onConfirm() };
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog size="sm" className="p-6">
-        <div className="grid gap-1.5">
-          <Dialog.Title className="font-semibold text-kumo-default text-lg">{title}</Dialog.Title>
-          {description && (
-            <Dialog.Description>
-              <Text variant="secondary" as="span">
-                {description}
-              </Text>
-            </Dialog.Description>
-          )}
-        </div>
-        {children && <div className="mt-4">{children}</div>}
-        <div className="mt-6 flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>
-            {cancelLabel}
-          </Button>
-          <Button
+    <Root open={open} onOpenChange={onOpenChange} dismissDisabled={Boolean(busy)}>
+      <LayerDialog.Content
+        size={size}
+        {...(verticalAlign ? { verticalAlign } : {})}
+        {...(closeLabel ? { closeLabel } : {})}
+      >
+        <LayerDialog.Title>{title}</LayerDialog.Title>
+        {description ? <LayerDialog.Description>{description}</LayerDialog.Description> : null}
+        {/* Kumo requires exactly one Body; it is the one scroll region, so children get none. */}
+        <LayerDialog.Body>
+          {children ? <div className="grid gap-4">{children}</div> : null}
+        </LayerDialog.Body>
+        <LayerDialog.Actions dismissLabel={cancelLabel}>
+          <LayerDialog.Action
             variant={destructive ? "destructive" : "primary"}
-            onClick={() => void onConfirm()}
-            loading={busy}
+            loading={Boolean(busy)}
+            disabled={Boolean(confirmDisabled)}
             data-testid="approve"
+            {...action}
           >
             {confirmLabel}
-          </Button>
-        </div>
-      </Dialog>
-    </Dialog.Root>
+          </LayerDialog.Action>
+        </LayerDialog.Actions>
+      </LayerDialog.Content>
+    </Root>
   );
 }

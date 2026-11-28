@@ -27,7 +27,7 @@ Studio mirrors this one-to-one:
 | Sections | `SectionCard` (`@cloudhal/ui`): Kumo `LayerCard` with the `Secondary` header row (title, optional 16 px icon, `actions` right: count `Badge`, ghost `LinkButton` "View all", small buttons) and the `Primary` body (`description`, `children` in `grid gap-5 px-5 pt-4 pb-5`, `flush` for a `Table`, `footer` row for Save/Discard). Never nested (lint `layer-card-nesting`); never a bare `LayerCard` with hand-made headers. |
 | Neutral panels | `InsetPanel` (`@cloudhal/ui`, `outline` / `recessed`) for summaries and quoted agent text inside cards and dialogs ("Now → New", the agent's reason); `Surface` for standalone neutral surfaces. Hand-made `rounded-* ring` divs are forbidden in screens (lint `no-ad-hoc-surface`). |
 | Feedback | `Banner` (page/section), `Field`/`Input error` (inline), `Toasty` + `useKumoToastManager` (transient). |
-| Confirmation | `ApprovalDialog` (ours, on `Dialog`) for publish/rollback; `DeleteResource` (block; Cloudhal adds `notice` and `deleteDisabled`) for typed-name deletes; `LayerDialog.Alert` for other destructive alerts. Always rendered, controlled by `open`. |
+| Confirmation | One frame, `LayerDialog` (#252): `ApprovalDialog` (ours) for publish, rollback and releases (`LayerDialog.Alert` when `destructive`; `size` default `base`, `busy` blocks every dismissal, `confirmDisabled`, `formId` for a form in its body); `DeleteResource` (block on `LayerDialog.Alert`; Cloudhal adds `notice` and `deleteDisabled`) for typed-name deletes; `LayerDialog.Alert` for other destructive alerts. Title and actions stay pinned and only the body scrolls; a bottom drawer on phones. Always rendered, controlled by `open`. |
 | Forms & detail sheets | `LayerDialog.Root open onOpenChange` → `LayerDialog.Content` whose **direct** children are `Title`, optional `Description`, `Body`, optional `Actions` (Kumo throws otherwise; branch *inside* each part). Desktop dialog, bottom sheet on phones. |
 | Code & config | `CodeHighlighted` from `@cloudhal/ui/code` (Shiki, lazy, `showCopyButton`) for snippets and JSON payloads; screens import it through `components/CodeHighlighted.tsx`, which brings its own `ShikiProvider` (localised copy labels) so Kumo's code module and Shiki stay out of the shell's initial load. `Code` stays for one-line CLI hints in usage panels. |
 
@@ -102,7 +102,7 @@ Studio implements it as `SettingsLayout` + `SettingsSection` (`components/Settin
 Saves that `PUT` a whole document send the latest cached copy plus the section's fields; a 409 shows `Banner variant="alert"` "This site changed somewhere else" with `Banner.Action` "Load latest" (the form keeps unsaved edits unless the server's values for those fields changed).
 
 ### 2d. Destructive flow
-`Button variant="secondary-destructive"` → `DeleteResource open onOpenChange resourceName onDelete isDeleting {...deleteResourceProps(t, type, { action?, error })}` (Studio's `components/deleteLabels.ts`: the dialog's `labels` and the failure, worded from the catalog). Non-typed destructive confirmations: `LayerDialog.Alert`. Never `{open && <Dialog/>}`.
+`Button variant="secondary-destructive"` → `DeleteResource open onOpenChange resourceName onDelete isDeleting {...deleteResourceProps(t, type, { action?, error })}` (Studio's `components/deleteLabels.ts`: the dialog's `labels` and the failure, worded from the catalog). Non-typed destructive confirmations: `LayerDialog.Alert`. All three share one frame (#252): `DeleteResource` and `ApprovalDialog` are built on `LayerDialog`, so a review step (`LayerDialog size="base"`) and its typed confirmation (`DeleteResource`, `base` = 576 px; `sm` = 448 px for a standalone typed delete) keep the same width, chrome and dismissal. Never `{open && <Dialog/>}`.
 
 ### 2e. Auth
 `AuthLayout` (`@cloudhal/ui`): canvas background, a centred 400 px column — brand row (icon tile + product name), one `Surface` card (`rounded-xl px-6 py-5 ring-kumo-line`) with the heading (`Text heading lg`, "Welcome back" / "Create your account") and description, then the form: segmented `Tabs` (sign in / create account), `Input label` fields at full width, `PasswordField` (show/hide), `Button variant="primary" loading` full width, `ErrorBanner` for failures; a footer row under the card (licence note, language `Select`). No sidebar.
@@ -594,7 +594,7 @@ Studio must use each component where it fits; "later" means the surface does not
 | Combobox | the category picker (multi-select with chips), merge/move/redirect targets (`TermCombobox`, §2p); the grouped menu target picker (§2t); site/page pickers |
 | CommandPalette | global ⌘K / `/` |
 | DatePicker / DateRangePicker | `DatePicker mode="range"` in the analytics custom range (`AnalyticsRangePicker`, UTC, lazy, §2v), `mode="single"` in `DateTimeField` (scheduled publish, "Move to…", §2x; typed date and date-time fields, §2ah), always with `calendarLocaleProps`; history filters (later). `DateRangePicker` is deprecated and English-only: never |
-| Dialog | small decisions (`ApprovalDialog`) |
+| Dialog | not used by screens: confirmations are `LayerDialog` (`ApprovalDialog`, `DeleteResource`, `LayerDialog.Alert`) |
 | DropdownMenu | row menus, switcher, user menu, "More" actions |
 | Empty | every list |
 | Field | wraps controls that lack a `label` prop |
