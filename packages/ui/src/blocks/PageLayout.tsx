@@ -155,7 +155,13 @@ export function PageLayout({
       {portaled}
       {top && !frame && <div className="-mt-2">{top}</div>}
       {resource ? (
-        <ResourceHeader title={title} actions={actions} resource={resource} />
+        // With a frame the crumbs live in its top bar (hidden on phones in the reference shell).
+        <ResourceHeader
+          title={title}
+          actions={actions}
+          resource={resource}
+          phone={Boolean(portaled)}
+        />
       ) : (
         hasHeader && (
           <PageHeader

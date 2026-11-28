@@ -9,8 +9,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   Button,
   ListToolbar,
+  PageCrumbsSlot,
+  PageFrameProvider,
   PageLayout,
+  type ResourceMode,
   StatusIndicator,
+  TopBarSwitcher,
   UsageMeterRow,
   usageState,
 } from "../src/index.ts";
@@ -186,7 +190,20 @@ const TABS = [
   { value: "settings", label: "Settings" },
 ];
 
-function ResourcePage({ onTab }: { onTab?: (v: string) => void }) {
+const ENVIRONMENTS = [
+  { id: "production", name: "Production" },
+  { id: "preview", name: "Preview" },
+];
+
+function ResourcePage({
+  onTab,
+  onEnvironment,
+  extra,
+}: {
+  onTab?: (v: string) => void;
+  onEnvironment?: (id: string) => void;
+  extra?: Pick<ResourceMode, "variant" | "labels" | "actionsNote">;
+}) {
   const [tab, setTab] = useState("overview");
   return (
     <PageLayout
@@ -205,13 +222,34 @@ function ResourcePage({ onTab }: { onTab?: (v: string) => void }) {
           setTab(v);
           onTab?.(v);
         },
-        switcher: <Button size="sm">Production</Button>,
+        switcher: (
+          <TopBarSwitcher
+            current={ENVIRONMENTS[0] as (typeof ENVIRONMENTS)[number]}
+            items={ENVIRONMENTS}
+            onSelect={(item) => onEnvironment?.(item.id)}
+            extra={<p>All environments</p>}
+            ariaLabel="Environment: Production"
+          />
+        ),
+        ...extra,
       }}
     >
       <p>Tab body: {tab}</p>
     </PageLayout>
   );
 }
+
+/** The page inside a frame, as an app shell renders it: the crumbs go to its top bar. */
+const InFrame = (props: Parameters<typeof ResourcePage>[0]) => (
+  <PageFrameProvider>
+    <header>
+      <PageCrumbsSlot className="hidden flex-1 sm:flex" />
+    </header>
+    <main>
+      <ResourcePage {...props} />
+    </main>
+  </PageFrameProvider>
+);
 
 describe("PageLayout resource mode", () => {
   it("has no large title, keeps a hidden h1, and puts the tabs under the top bar", () => {
@@ -231,7 +269,13 @@ describe("PageLayout resource mode", () => {
   it("focus order: crumbs, switcher, the tab bar (one stop), the actions (primary last), content", () => {
     const { container } = render(<ResourcePage />);
     const order = tabOrder(container).map(nameOf);
-    expect(order).toEqual(["Workers", "Production", "Overview", "Edit code", "Deploy"]);
+    expect(order).toEqual([
+      "Workers",
+      "Environment: Production",
+      "Overview",
+      "Edit code",
+      "Deploy",
+    ]);
   });
 
   const keyOn = (el: Element, k: string, up = false) =>
@@ -297,5 +341,100 @@ describe("PageLayout resource mode", () => {
     // No wrapping row in either layout (wrapped, the rule left the tabs).
     expect(classes(header)).not.toContain("flex-wrap");
     expect(header.children[1]).toBe(tabsLine);
+  });
+
+  it("on phones (#254): the name and the switcher get a line above the tabs, one h1", async () => {
+    const { container } = render(<InFrame />);
+    const main = container.querySelector("main") as HTMLElement;
+    const phone = await within(main).findByText("api-gateway", { selector: "span" });
+    const line = phone.closest("[data-resource-phone]") as HTMLElement;
+    // Shown below `sm`, where the reference shell hides the crumbs slot; never on wider screens.
+    expect(line.className.split(" ")).toContain("sm:hidden");
+    expect(phone).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    // The switcher is in it, and comes before the tabs in the page's focus order.
+    const order = tabOrder(main).map(nameOf);
+    expect(order).toEqual(["Environment: Production", "Overview", "Edit code", "Deploy"]);
+    // The top bar still holds the crumbs and the switcher for wider screens.
+    const top = container.querySelector("header") as HTMLElement;
+    expect(within(top).getByText("Workers")).toBeInTheDocument();
+    expect(within(top).getByRole("button", { name: "Environment: Production" })).toBeVisible();
+  });
+
+  it("without a frame there is no phone line: the crumbs and switcher are inline", () => {
+    const { container } = render(<ResourcePage />);
+    expect(container.querySelector("[data-resource-phone]")).toBeNull();
+  });
+
+  it("TopBarSwitcher: a content-sized menu at the start, the current item ticked, extra last", async () => {
+    const onEnvironment = vi.fn();
+    render(<ResourcePage onEnvironment={onEnvironment} />);
+    const trigger = screen.getByRole("button", { name: "Environment: Production" });
+    expect(trigger.className.split(" ")).not.toContain("w-full");
+    await act(async () => {
+      fireEvent.click(trigger);
+    });
+    const menu = await screen.findByRole("menu");
+    expect(menu.className.split(" ")).toContain("min-w-56");
+    expect(menu.className).not.toContain("--anchor-width");
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["Production", "Preview"]);
+    expect(items[0]?.querySelector("svg")).not.toBeNull();
+    expect(within(menu).getByText("All environments")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(items[1] as HTMLElement);
+    });
+    expect(onEnvironment).toHaveBeenCalledWith("preview");
+  });
+
+  it("segmented tabs (#254): Kumo's segmented track, no rule, the scroll labels passed on", () => {
+    const { container } = render(
+      <ResourcePage
+        extra={{
+          variant: "segmented",
+          labels: { scrollStart: "Sola kaydır", scrollEnd: "Sağa kaydır" },
+        }}
+      />,
+    );
+    const header = container.querySelector("[data-resource-header]") as HTMLElement;
+    const tabsLine = container.querySelector("[data-resource-tabs]") as HTMLElement;
+    const classes = (el: Element) => el.className.split(" ");
+    expect(classes(header)).not.toContain("@3xl/page:border-b");
+    expect(classes(tabsLine)).not.toContain("border-b");
+    const list = within(header).getByRole("tablist");
+    expect(classes(list)).not.toContain("border-b-0");
+    // The tab keyboard and the focus order stay the same.
+    expect(tabOrder(container).map(nameOf)).toEqual([
+      "Workers",
+      "Environment: Production",
+      "Overview",
+      "Edit code",
+      "Deploy",
+    ]);
+    // Kumo's scroll buttons are always there, hidden (and out of the tab order) until the track
+    // overflows; their names are the labels given, never Kumo's English defaults.
+    const scrolls = [...header.querySelectorAll('[data-kumo-part="overflow-control"]')];
+    expect(scrolls.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Sola kaydır",
+      "Sağa kaydır",
+    ]);
+    expect(scrolls.every((b) => b.getAttribute("tabindex") === "-1")).toBe(true);
+  });
+
+  it("actionsNote (#254): right-aligned after the actions, not focusable; nothing when absent", () => {
+    const { container, rerender } = render(
+      <ResourcePage extra={{ actionsNote: "Deploy waits for the running build" }} />,
+    );
+    const note = container.querySelector("[data-resource-actions-note]") as HTMLElement;
+    expect(note.textContent).toBe("Deploy waits for the running build");
+    expect(note.className.split(" ")).toContain("text-end");
+    expect(note.tabIndex).toBe(-1);
+    const deploy = screen.getByRole("button", { name: "Deploy" });
+    // DOM order: tabs, actions, then the note (and the rule stays on the header row above it).
+    expect(deploy.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(note.closest("[data-resource-header]")).toBeNull();
+    rerender(<ResourcePage extra={{ actionsNote: null }} />);
+    expect(container.querySelector("[data-resource-actions-note]")).toBeNull();
+    expect(container.querySelector("[data-resource-page-header]")).toBeNull();
   });
 });
