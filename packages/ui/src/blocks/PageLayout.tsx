@@ -1,7 +1,8 @@
 import { cn, LinkButton, type TabsItem } from "@cloudflare/kumo";
-import { BookOpen } from "@phosphor-icons/react";
+import { ArrowUpRight, BookOpen } from "@phosphor-icons/react";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { DirectionalIcon } from "./DirectionalIcon.tsx";
 import { PageHeader } from "./kumo/page-header/page-header.tsx";
 import { ResourceHeader, type ResourceMode } from "./ResourceHeader.tsx";
 
@@ -62,6 +63,17 @@ export function PageCrumbsSlot({ className }: { className?: string }) {
 
 export type PageWidth = "default" | "narrow";
 
+/** An absolute `http(s)` URL on another origin than the page's (any absolute one without a window). */
+export function isExternalHref(href: string): boolean {
+  if (!/^https?:\/\//i.test(href)) return false;
+  if (typeof window === "undefined") return true;
+  try {
+    return new URL(href).origin !== window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
 export interface PageLayoutProps {
   /** Kumo `Breadcrumbs`; rendered in the top bar (inline above the header outside a frame). */
   crumbs?: ReactNode;
@@ -77,6 +89,13 @@ export interface PageLayoutProps {
   docsHref?: string;
   /** The pill's word ("View docs"), from the screen's catalog. */
   docsLabel?: string;
+  /**
+   * Open the docs in a new tab with the outbound marker. Default: `true` for an absolute
+   * `http(s)` URL on another origin, `false` for a path (#256).
+   */
+  docsExternal?: boolean;
+  /** Screen-reader words that the pill opens a new tab ("opens in a new tab"), when external. */
+  docsNewTabLabel?: string;
   /**
    * Resource mode: one resource's detail page, laid out like the dashboard's Worker page. The
    * crumbs (and an optional environment `switcher`) stay in the top bar, the resource's tabs sit
@@ -110,6 +129,8 @@ export function PageLayout({
   actions,
   docsHref,
   docsLabel,
+  docsExternal,
+  docsNewTabLabel,
   resource,
   tabs,
   tab,
@@ -132,6 +153,7 @@ export function PageLayout({
     );
   const portaled = top && frame?.crumbsSlot ? createPortal(top, frame.crumbsSlot) : null;
   const hasHeader = title !== undefined || loading || description || actions || tabs;
+  const external = docsHref ? (docsExternal ?? isExternalHref(docsHref)) : false;
   const docs =
     docsHref && docsLabel ? (
       <LinkButton
@@ -140,8 +162,11 @@ export function PageLayout({
         variant="outline"
         icon={<BookOpen size={14} />}
         className="rounded-full"
+        {...(external ? { external: true } : {})}
       >
         {docsLabel}
+        {external && <DirectionalIcon icon={ArrowUpRight} size={12} aria-hidden="true" />}
+        {external && docsNewTabLabel && <span className="sr-only">{docsNewTabLabel}</span>}
       </LinkButton>
     ) : undefined;
   return (

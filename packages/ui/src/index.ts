@@ -195,6 +195,7 @@ export {
   type CommentThreadLabels,
   type CommentThreadProps,
 } from "./blocks/CommentThread.tsx";
+export { CopyId, type CopyIdProps, isCutOff } from "./blocks/CopyId.tsx";
 export {
   type CorrectionKind,
   CorrectionList,
@@ -543,7 +544,9 @@ export { TopBarSwitcher } from "./blocks/TopBarSwitcher.tsx";
 export {
   USAGE_WARN_AT,
   UsageMeterRow,
+  type UsageMeterRowMetered,
   type UsageMeterRowProps,
+  type UsageMeterRowUnmetered,
   type UsageState,
   usageState,
 } from "./blocks/UsageMeterRow.tsx";
