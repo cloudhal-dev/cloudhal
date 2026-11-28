@@ -156,6 +156,34 @@ function cleanName(name: string | undefined): string | undefined {
   return clean || undefined;
 }
 
+/** `upload_asset`'s file name: the original name, whose extension must match the content. */
+const UPLOAD_FILENAME = str(
+  "Original file name, e.g. ferries.jpg (its extension must match the content)",
+  { minLength: 1, maxLength: 255, pattern: "^[^/\\\\\\u0000-\\u001f\\u007f]+$" },
+);
+
+/** #250 B: the SHA-256 the agent expects of the decoded bytes, so a damaged copy is refused. */
+const UPLOAD_SHA256 = str(
+  "The file's SHA-256 (64 hex digits). When given, the decoded bytes must match it, or nothing is stored",
+  { pattern: "^[0-9a-fA-F]{64}$" },
+);
+
+/**
+ * Refuses bytes whose SHA-256 is not the one the caller expected: base64 copied into a tool call
+ * can lose or change a character and still decode, and the media pipeline would accept the result.
+ */
+async function expectChecksum(bytes: Uint8Array, expected: string | undefined): Promise<void> {
+  if (!expected) return;
+  const digest = await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>);
+  const actual = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (actual === expected.toLowerCase()) return;
+  throw new ToolError(
+    "invalid",
+    `the decoded data's SHA-256 is ${actual}, not the expected ${expected.toLowerCase()}: the base64 was changed or cut on the way. Nothing was stored; send the file's data again.`,
+    { reason: "checksum_mismatch", expected: expected.toLowerCase(), actual },
+  );
+}
+
 function decodeBase64(data: string): Uint8Array {
   const clean = data.replace(/\s+/g, "");
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(clean) || clean.length % 4 === 1)
@@ -364,22 +392,16 @@ export function assetTools(): ToolDefinition[] {
     {
       name: "upload_asset",
       title: "Upload media",
-      description: `Add a file to the site's media library from base64 data (at most ${MEDIA_LIMITS.uploadAsset / MB} MB decoded). The server checks the type from the bytes (JPEG, PNG, WebP, AVIF, GIF, MP4, WebM, MP3, M4A, Ogg, WAV, PDF, CSV, TSV, JSON, NDJSON, Parquet; no SVG), strips photo metadata such as GPS, and returns the asset. Images need alt text or decorative: true. Uploading the same bytes again returns the existing asset (existing: true). Use it in an article with coverImage: {assetId} or in markdown as ![alt](asset:<id>). Nothing is public until the site is published.`,
+      description: `Add a file to the site's media library from base64 data (at most ${MEDIA_LIMITS.uploadAsset / MB} MB decoded). The server checks the type from the bytes (JPEG, PNG, WebP, AVIF, GIF, MP4, WebM, MP3, M4A, Ogg, WAV, PDF, CSV, TSV, JSON, NDJSON, Parquet; no SVG), strips photo metadata such as GPS, and returns the asset. Images need alt text or decorative: true. Uploading the same bytes again returns the existing asset (existing: true). Pass sha256 (of the file) to have the decoded bytes checked: a mismatch stores nothing. Use it in an article with coverImage: {assetId} or in markdown as ![alt](asset:<id>). Nothing is public until the site is published.`,
       inputSchema: obj(
         {
           siteId: id,
-          filename: str(
-            "Original file name, e.g. ferries.jpg (its extension must match the content)",
-            {
-              minLength: 1,
-              maxLength: 255,
-              pattern: "^[^/\\\\\\u0000-\\u001f\\u007f]+$",
-            },
-          ),
+          filename: UPLOAD_FILENAME,
           data: str("The file's bytes, base64", {
             minLength: 4,
             maxLength: Math.ceil((MEDIA_LIMITS.uploadAsset * 4) / 3) + 8,
           }),
+          sha256: UPLOAD_SHA256,
           mediaType: str(
             "What you believe the type is, e.g. image/png (checked against the bytes)",
             {
@@ -409,6 +431,7 @@ export function assetTools(): ToolDefinition[] {
       },
       precheck: async (a, ctx) => {
         const bytes = decodeBase64(a.data as string);
+        await expectChecksum(bytes, a.sha256 as string | undefined);
         if (bytes.byteLength > MEDIA_LIMITS.uploadAsset)
           throw new ToolError(
             "too_large",

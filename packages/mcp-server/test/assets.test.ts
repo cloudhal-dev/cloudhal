@@ -3,6 +3,7 @@
  * rules) files, refer to them from articles, edit their own uploads; managing any file, deleting and
  * the `auto` rule for publishes that carry media are checked end to end through `runTool`.
  */
+import { createHash } from "node:crypto";
 import { type AgentMode, AuditLog, defaultScopes, PolicyEngine } from "@cloudhal/agent-runtime";
 import type { Asset, ContentEntry, Site } from "@cloudhal/core-contracts";
 import { SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
@@ -125,6 +126,31 @@ describe("media tools", () => {
     };
     expect(input.data).toEqual({ base64Chars: expect.any(Number) });
     expect(input.effect.asset).toMatchObject({ id: first.asset.id, existing: true });
+  });
+
+  it("upload_asset checks an expected sha256 before storing anything (#250 B)", async () => {
+    const bytes = makeJpeg({ width: 640, height: 480 });
+    const sha = createHash("sha256").update(bytes).digest("hex");
+    const send = (data: string, sha256: string) =>
+      call("upload_asset", { siteId: site.id, filename: "sum.jpg", data, alt: "Sum", sha256 });
+    // One character changed in transit: still valid base64, other bytes.
+    const good = b64(bytes);
+    const at = good.length >> 1;
+    const damaged = `${good.slice(0, at)}${good[at] === "A" ? "B" : "A"}${good.slice(at + 1)}`;
+    const refused = await failure(send(damaged, sha));
+    expect(refused.code).toBe("invalid");
+    expect(refused.details).toMatchObject({ reason: "checksum_mismatch", expected: sha });
+    expect(refused.message).toMatch(/Nothing was stored/);
+    expect(
+      (await store.listAssets(site.id)).assets.some(
+        (x) => x.source.kind === "upload" && x.source.filename === "sum.jpg",
+      ),
+    ).toBe(false);
+    // The right bytes, the checksum in either case: stored.
+    const stored = await result<{ asset: Asset }>(send(good, sha.toUpperCase()));
+    expect(stored.asset.source).toMatchObject({ filename: "sum.jpg" });
+    // Not a SHA-256 at all: refused by the input schema.
+    expect((await failure(send(good, "abc"))).code).toBe("invalid");
   });
 
   it("upload_asset refuses images without alt text, SVG, mislabelled and oversized files", async () => {
