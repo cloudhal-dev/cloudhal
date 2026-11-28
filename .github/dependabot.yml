@@ -7,7 +7,9 @@ updates:
       dev-tooling: { patterns: ["@biomejs/*", "turbo", "vitest", "typescript", "@changesets/*", "tsx"] }
       # better-auth and its plugins share exact internal versions (@better-auth/core, utils,
       # better-call): bumping one alone breaks npm installs of @cloudhal/api (see its pins test).
-      better-auth: { patterns: ["better-auth", "@better-auth/*", "better-call"] }
+      # jose too: the catalog's must be the one better-auth resolves, else the tree holds two and
+      # the plugins' types split (#262, #286).
+      better-auth: { patterns: ["better-auth", "@better-auth/*", "better-call", "jose"] }
       tiptap: { patterns: ["@tiptap/*"] }
     ignore:
       # Generators are pinned exactly; bump them deliberately with a regen + ADR note.
