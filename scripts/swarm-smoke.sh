@@ -18,6 +18,14 @@ started_swarm=no
 http() { curl --connect-timeout 5 --max-time 15 "$@"; }
 d() { timeout 120 docker "$@"; }
 step() { echo "✓ $*"; }
+# /api/health from inside one cloudhal container (bypassing the published port and the routing
+# mesh): tells a stuck app from a port that is not forwarded.
+inside() {
+  local ctr
+  ctr=$(timeout 20 docker ps -q --filter "label=com.docker.swarm.service.name=${stack}_cloudhal" | head -1)
+  [ -n "$ctr" ] || { echo "no container"; return; }
+  timeout 20 docker exec "$ctr" node -e "fetch('http://127.0.0.1:8787/api/health',{signal:AbortSignal.timeout(8000)}).then(r=>console.log(r.status),e=>console.log('error',e.cause?.code??e.name))" 2>&1 | tail -1
+}
 fail() {
   echo "✗ $*" >&2
   {
@@ -31,6 +39,17 @@ fail() {
     done
     echo "--- containers"
     timeout 30 docker ps -a --filter "label=com.docker.stack.namespace=$stack" || true
+    echo "--- health inside each cloudhal container"
+    for ctr in $(timeout 20 docker ps -q --filter "label=com.docker.swarm.service.name=${stack}_cloudhal"); do
+      echo "$ctr: $(timeout 20 docker exec "$ctr" node -e "fetch('http://127.0.0.1:8787/api/health',{signal:AbortSignal.timeout(8000)}).then(r=>console.log(r.status),e=>console.log('error',e.cause?.code??e.name))" 2>&1 | tail -1)"
+    done
+    echo "--- listeners on the published ports"
+    (ss -ltnp 2>/dev/null || true) | grep -E ":(${port}|$((port + 1)))\b" || echo "none on the host"
+    echo "--- ingress network"
+    timeout 30 docker network inspect ingress --format '{{json .IPAM.Config}} peers={{len .Peers}} containers={{len .Containers}}' || true
+    timeout 30 docker info --format 'docker {{.ServerVersion}}, swarm {{.Swarm.LocalNodeState}}, kernel {{.KernelVersion}}, firewall {{.FirewallBackend}}' 2>/dev/null || timeout 30 docker version --format 'docker {{.Server.Version}}' || true
+    echo "--- NAT rules for the published ports"
+    (sudo -n iptables-save -t nat 2>/dev/null || sudo -n nft list ruleset 2>/dev/null || true) | grep -E "${port}|$((port + 1))|DOCKER-INGRESS" | head -20
     echo "--- health, verbose (IPv4 and localhost)"
     curl -v --connect-timeout 5 --max-time 10 "http://127.0.0.1:$port/api/health" 2>&1 | tail -20 || true
     curl -v --connect-timeout 5 --max-time 10 "http://localhost:$port/api/health" 2>&1 | tail -20 || true
@@ -72,19 +91,27 @@ CLOUDHAL_TAG="smoke-$$" CLOUDHAL_PORT=$port CLOUDHAL_SITE_PORT=$((port + 1)) CLO
   timeout 120 docker stack deploy -c "$root/deploy/swarm/stack.yml" "$stack" || fail "docker stack deploy"
 studio="http://localhost:$port"
 site="http://127.0.0.1:$((port + 1))"
-for i in $(seq 1 90); do
+# Wall-clock deadlines, well inside the step's timeout-minutes, so `fail` always gets to print.
+deadline=$((SECONDS + 240))
+i=0
+while :; do
+  i=$((i + 1))
   replicas=$(d service ls --filter "name=${stack}_cloudhal" --format '{{.Replicas}}')
-  health=$(http -s -o /dev/null -w '%{http_code}' "$studio/api/health" || true)
+  health=$(curl --connect-timeout 3 --max-time 5 -s -o /dev/null -w '%{http_code}' "$studio/api/health" || true)
   [ "$replicas" = "2/2" ] && [ "$health" = 200 ] && break
-  # Progress, so a slow start shows where it is.
-  [ $((i % 10)) = 0 ] && echo "… ${i}: replicas $replicas, health ${health:-none}"
-  [ "$i" = 90 ] && fail "the stack did not come up within the wait (replicas $replicas, health ${health:-none})"
+  # Progress, so a slow start shows where it is: the published port over localhost and 127.0.0.1,
+  # and the app inside its container.
+  if [ $((i % 6)) = 0 ]; then
+    v4=$(curl --connect-timeout 3 --max-time 5 -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/health" || true)
+    echo "… ${SECONDS}s: replicas $replicas, health localhost ${health:-none} / 127.0.0.1 ${v4:-none} / inside $(inside)"
+  fi
+  [ "$SECONDS" -ge "$deadline" ] && fail "the stack did not come up within 240 s (replicas $replicas, health ${health:-none})"
   sleep 3
 done
 step "two instances and the store are up"
-for i in $(seq 1 60); do
-  [ "$(http -s -o /dev/null -w '%{http_code}' "$site/" || true)" = 503 ] && break
-  [ "$i" = 60 ] && fail "the site never answered its 503 before the first publish"
+deadline=$((SECONDS + 120))
+until [ "$(curl --connect-timeout 3 --max-time 5 -s -o /dev/null -w '%{http_code}' "$site/" || true)" = 503 ]; do
+  [ "$SECONDS" -ge "$deadline" ] && fail "the site never answered its 503 before the first publish"
   sleep 2
 done
 pw=$(openssl rand -hex 12)

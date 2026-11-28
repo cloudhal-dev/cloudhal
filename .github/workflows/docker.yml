@@ -224,7 +224,7 @@ jobs:
       # Every step after the build is bounded (#306): a hang fails with the script's diagnostics
       # instead of running into the job's 90-minute timeout and skipping everything after it.
       - name: Swarm smoke test
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: scripts/swarm-smoke.sh cloudhal:ci
       - name: Helm smoke test (kind)
         timeout-minutes: 20
