@@ -14,22 +14,37 @@ export function usageState(used: number, limit: number, warnAt = USAGE_WARN_AT):
   return used >= warnAt * limit ? "warning" : "normal";
 }
 
-export interface UsageMeterRowProps {
+interface UsageRowBase {
   /** What is measured ("Requests today"), from the screen's catalog. */
   label: string;
-  used: number;
-  limit: number;
-  /** `used / limit` as the screen formats it (`formatNumber`), so digits follow the language. */
+  /** `used / limit` (or, without a limit, the figure or "—") as the screen formats it (`formatNumber`), so digits follow the language. */
   valueText: string;
   /** An explanation next to the label, in a toggletip; the button's name is `label` then `text`. */
   info?: { text: string; label: string };
+  className?: string;
+}
+
+/** A metered row: `limit` is the maximum (`0` is a zero quota, so any use is over it). */
+export interface UsageMeterRowMetered extends UsageRowBase {
+  used: number;
+  limit: number;
   /** The words for the warning and the limit state, shown as a badge and read with the value, so a state is never shown by colour alone. */
   warningLabel: string;
   dangerLabel: string;
   /** The share of the limit that warns (default 0.8). */
   warnAt?: number;
-  className?: string;
 }
+
+/** A figure without a limit (no quota, or none set yet): label, info and value, no meter (#256). */
+export interface UsageMeterRowUnmetered extends UsageRowBase {
+  used?: number;
+  limit: null;
+  warningLabel?: string;
+  dangerLabel?: string;
+  warnAt?: number;
+}
+
+export type UsageMeterRowProps = UsageMeterRowMetered | UsageMeterRowUnmetered;
 
 const BAR: Record<UsageState, string | undefined> = {
   normal: undefined,
@@ -45,7 +60,39 @@ const BAR: Record<UsageState, string | undefined> = {
  * label for screen readers and reads `valueText` (and the state) as its value. Every word is a
  * prop.
  */
-export function UsageMeterRow({
+export function UsageMeterRow(props: UsageMeterRowProps) {
+  if (props.limit === null) return <UsageValueRow {...props} />;
+  return <MeteredRow {...props} />;
+}
+
+/**
+ * A usage figure with no limit: the same row as a metered one (label, info toggletip, value in
+ * tabular figures), with no meter and no badge, and `data-usage-state="none"`. Nothing else names
+ * it, so the label and value are read as they are.
+ */
+function UsageValueRow({ label, valueText, info, className }: UsageMeterRowUnmetered) {
+  return (
+    <div className={cn("grid min-w-0 gap-2", className)} data-usage-state="none">
+      <div className="flex min-w-0 items-center justify-between gap-4">
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="min-w-0 truncate">
+            <Text as="span" variant="secondary">
+              {label}
+            </Text>
+          </span>
+          {info && <InfoToggletip text={info.text} label={info.label} />}
+        </span>
+        <span className="flex shrink-0 items-center gap-2 tabular-nums">
+          <Text as="span" bold>
+            {valueText}
+          </Text>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function MeteredRow({
   label,
   used,
   limit,
@@ -55,7 +102,7 @@ export function UsageMeterRow({
   dangerLabel,
   warnAt = USAGE_WARN_AT,
   className,
-}: UsageMeterRowProps) {
+}: UsageMeterRowMetered) {
   const state = usageState(used, limit, warnAt);
   const word = state === "danger" ? dangerLabel : state === "warning" ? warningLabel : undefined;
   // A fractional limit (0.5 GB) is a real maximum; only a missing one falls back to 1.

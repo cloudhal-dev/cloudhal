@@ -1,12 +1,21 @@
-import { Badge, Button, cn, SkeletonLine, Text, Tooltip } from "@cloudflare/kumo";
-import { Info, Minus, TrendDown, TrendUp } from "@phosphor-icons/react";
-import { Children, type ReactNode, useMemo } from "react";
+import { Badge, Button, cn, SkeletonLine, Text, Tooltip, useLinkComponent } from "@cloudflare/kumo";
+import { CaretLeft, CaretRight, Info, Minus, TrendDown, TrendUp } from "@phosphor-icons/react";
+import {
+  Children,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   compareValues,
   createAnalyticsFormatter,
   type DeltaTone,
   type StatDelta,
 } from "./analytics-format.ts";
+import { DirectionalIcon } from "./DirectionalIcon.tsx";
 import { InsetPanel } from "./InsetPanel.tsx";
 
 export interface StatTileProps {
@@ -37,6 +46,20 @@ export interface StatTileProps {
   sparkline?: readonly number[];
   /** Screen-reader text for an empty value ("No data"). */
   emptyLabel?: string;
+  /**
+   * The series is empty: a flat baseline with a "No data" chip in the sparkline's place, so the
+   * tile keeps its neighbours' height and says why. A `sparkline` of fewer than two points shows
+   * the same; an all-zero series is a real measurement and keeps its line (#256).
+   */
+  noData?: boolean;
+  /** The chip's words ("No data"), from the screen's catalog; without it only the baseline shows. */
+  noDataLabel?: string;
+  /**
+   * The deeper view (the metric's chart). The label becomes a link stretched over the tile (the
+   * `dt`/`dd` pair stays); the hint button stays its own control above it. Routed through Kumo's
+   * `LinkProvider`.
+   */
+  href?: string;
   loading?: boolean;
   className?: string;
 }
@@ -137,6 +160,20 @@ export function Sparkline({
   );
 }
 
+/** The empty series' place: a flat baseline at the sparkline's height, with the chip on it. */
+function NoDataBaseline({ label }: { label?: string | undefined }) {
+  return (
+    <span className="relative flex h-6 items-center justify-center" data-stat-no-data="">
+      <span className="absolute inset-x-0 bottom-0 border-kumo-hairline border-b" aria-hidden />
+      {label && (
+        <span className="relative">
+          <Badge variant="secondary">{label}</Badge>
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
  * One key figure (DESIGN.md §2v): the label, the value in large tabular figures, a delta badge
  * against the previous period and an optional sparkline. Renders a `dt`/`dd` pair, so it always
@@ -156,18 +193,38 @@ export function StatTile({
   hintLabel,
   sparkline,
   emptyLabel,
+  noData = false,
+  noDataLabel,
+  href,
   loading = false,
   className,
 }: StatTileProps) {
   const fmt = useMemo(() => createAnalyticsFormatter(locale), [locale]);
+  const LinkComponent = useLinkComponent();
   const hasValue = typeof value === "number" && Number.isFinite(value);
   const delta = deltaProp ?? (hasValue ? compareValues(value, previous) : undefined);
+  const empty = noData || (sparkline !== undefined && sparkline.length < 2);
+  const labelText = (
+    <Text as="span" size="sm" variant="secondary" truncate>
+      {label}
+    </Text>
+  );
   return (
-    <InsetPanel className={cn("content-start gap-1.5", className)}>
+    <InsetPanel className={cn("content-start gap-1.5", href && "relative", className)}>
       <dt className="flex min-h-6 min-w-0 items-center gap-1" data-stat-tile={label}>
-        <Text as="span" size="sm" variant="secondary" truncate>
-          {label}
-        </Text>
+        {href ? (
+          // A stretched link: its ::after covers the tile, so the whole tile leads to the view
+          // while the label stays its accessible name and the dl keeps its dt/dd pairs.
+          <LinkComponent
+            href={href}
+            className="min-w-0 rounded-sm outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-kumo-brand"
+            data-stat-link=""
+          >
+            {labelText}
+          </LinkComponent>
+        ) : (
+          labelText
+        )}
         {hint && (
           <Tooltip
             content={hint}
@@ -178,6 +235,7 @@ export function StatTile({
                 shape="square"
                 aria-label={hintLabel ?? hint}
                 icon={<Info size={14} />}
+                className="relative z-1"
               />
             }
           />
@@ -206,17 +264,29 @@ export function StatTile({
             )}
           </span>
         )}
-        {sparkline && !loading && <Sparkline values={sparkline} />}
+        {!loading &&
+          (empty ? (
+            <NoDataBaseline label={noDataLabel} />
+          ) : (
+            sparkline && <Sparkline values={sparkline} />
+          ))}
       </dd>
     </InsetPanel>
   );
 }
 
 export interface StatTileGroupProps {
-  /** Accessible name of the list of figures ("Traffic, last 30 days"). */
+  /** Accessible name of the list of figures ("Traffic, last 30 days"); in a row, of its scroll region. */
   label?: string;
   /** `compact` keeps two columns (side columns, the editor's Readers card). */
   density?: "base" | "compact";
+  /**
+   * `grid` (default): a container-query grid. `row`: one row of equal tiles that scrolls sideways
+   * inside its frame when they do not fit, never the page (the dashboard's KPI strip, #256).
+   */
+  layout?: "grid" | "row";
+  /** The row's scroll buttons' names ("Previous figures", "Next figures"); needed with `row`. */
+  scrollLabels?: { previous: string; next: string };
   className?: string;
   children: ReactNode;
 }
@@ -224,15 +294,24 @@ export interface StatTileGroupProps {
 /**
  * Lays out `StatTile`s as a description list in a container-query grid: two columns, then three
  * or four in one row once the container has room for them. While three tiles share two columns
- * the third spans both, so no tile is left alone on half a row.
+ * the third spans both, so no tile is left alone on half a row. `layout="row"` puts them in one
+ * scrolling row instead (`StatTileRow`).
  */
 export function StatTileGroup({
   label,
   density = "base",
+  layout = "grid",
+  scrollLabels,
   className,
   children,
 }: StatTileGroupProps) {
   const count = Children.toArray(children).length;
+  if (layout === "row")
+    return (
+      <StatTileRow label={label} scrollLabels={scrollLabels} count={count} className={className}>
+        {children}
+      </StatTileRow>
+    );
   return (
     <div className="@container min-w-0">
       <dl
@@ -249,6 +328,100 @@ export function StatTileGroup({
       >
         {children}
       </dl>
+    </div>
+  );
+}
+
+/** How far the row can scroll towards its start and its end (right-to-left aware). */
+function useScrollEdges(ref: RefObject<HTMLElement | null>) {
+  const [edges, setEdges] = useState({ start: false, end: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => {
+      // In right-to-left, scrollLeft runs from 0 to negative values.
+      const at = Math.abs(el.scrollLeft);
+      setEdges({ start: at > 1, end: at + el.clientWidth < el.scrollWidth - 1 });
+    };
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(check);
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro?.disconnect();
+    };
+  }, [ref]);
+  return edges;
+}
+
+/**
+ * The KPI strip: equal tiles (at least 10 rem) in one row, snapping as it scrolls sideways inside
+ * a keyboard-reachable region named by `label`; previous and next buttons show only while there is
+ * more to scroll that way. The page itself never scrolls sideways.
+ */
+function StatTileRow({
+  label,
+  scrollLabels,
+  count,
+  className,
+  children,
+}: {
+  label: string | undefined;
+  scrollLabels: StatTileGroupProps["scrollLabels"];
+  count: number;
+  className: string | undefined;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const edges = useScrollEdges(ref);
+  const scroll = (towards: 1 | -1) => {
+    const el = ref.current;
+    if (!el) return;
+    const rtl = getComputedStyle(el).direction === "rtl" ? -1 : 1;
+    el.scrollBy({ left: towards * rtl * el.clientWidth * 0.8, behavior: "smooth" });
+  };
+  const button = (towards: 1 | -1, name: string | undefined, shown: boolean) =>
+    shown && name ? (
+      <span
+        className={cn(
+          "absolute inset-y-0 z-1 flex items-center",
+          towards < 0 ? "start-0" : "end-0",
+        )}
+      >
+        <Button
+          variant="secondary"
+          size="sm"
+          shape="square"
+          aria-label={name}
+          icon={<DirectionalIcon icon={towards < 0 ? CaretLeft : CaretRight} size={14} />}
+          onClick={() => scroll(towards)}
+          data-stat-scroll={towards < 0 ? "previous" : "next"}
+        />
+      </span>
+    ) : null;
+  return (
+    <div className="relative min-w-0" data-stat-row="">
+      <section
+        ref={ref}
+        aria-label={label}
+        // A scroll region must be reachable by keyboard to scroll it (WCAG 2.1.1).
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a keyboard-scrollable region
+        tabIndex={0}
+        className="min-w-0 snap-x snap-mandatory overflow-x-auto rounded-lg [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kumo-brand"
+      >
+        <dl
+          data-stat-count={count}
+          className={cn(
+            "grid min-w-full auto-cols-[minmax(10rem,1fr)] grid-flow-col gap-3 *:snap-start",
+            className,
+          )}
+        >
+          {children}
+        </dl>
+      </section>
+      {button(-1, scrollLabels?.previous, edges.start)}
+      {button(1, scrollLabels?.next, edges.end)}
     </div>
   );
 }
