@@ -1,5 +1,16 @@
 # @cloudhal/core-ts
 
+## 0.11.0
+
+### Patch Changes
+
+- 74ba722: `diffSnapshots` (MCP `diff_snapshots`) no longer lists the site node when it differs only in what every publish rewrites: its live pointer, `rev` and `updatedAt` (#248). `pendingChanges` already left this out, so agents comparing the live snapshot with a draft no longer see a site change that `diff_node` cannot explain. The `publish` tool description now says it waits for a person except for a low-risk article publish in `auto` mode.
+- 107365c: A site restored from a D1 backup gets its search back on the next publish (#253). D1 cannot export FTS5 tables, so a backup leaves the index out while `search_state` survives. The planner used to trust that state, so it rewrote only changed nodes, or nothing at all, and search stayed empty until `cloudhal search reindex`. A state whose rows the index no longer has now counts as none, and the next publish or refresh rebuilds the site in full. The search guide gives a D1 backup recipe that D1 accepts.
+- Updated dependencies [5f4ce1b]
+  - @cloudhal/storage@0.11.0
+  - @cloudhal/schedules@0.11.0
+  - @cloudhal/core-contracts@0.11.0
+
 ## 0.10.1
 
 ### Patch Changes

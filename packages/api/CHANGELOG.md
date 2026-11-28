@@ -1,5 +1,37 @@
 # @cloudhal/api
 
+## 0.11.0
+
+### Minor Changes
+
+- 0c9ceb9: Self-host v2 (RFC-0047). The Docker image now runs the release bundle's own site and admin Workers on a pinned workerd: D1 is workerd's built-in D1, R2 lives in an S3-compatible store (SeaweedFS in the compose file), and the Durable Objects and cron are workerd's. Every installation is a workerd cluster, so a publish is live on the next request with no build, and several instances with the same settings serve one installation.
+  
+  - New `cloudhal selfhost fetch|check|config|secrets|start`. These commands are the image's entrypoint, its workerd config generator and its bundle verifier.
+  - `POST /api/admin/sites` accepts an optional `id` from the deploy-token holder. A taken id answers 409. The self-host entrypoint uses it to create the site whose id it wrote into the config.
+  - The Node image is replaced, along with its `site-build`, its static site and `CLOUDHAL_SITE_BUILD`. The new image refuses a volume of the Node image and names the way out: `cloudhal export` with the old image, then `cloudhal import` into the new one.
+
+### Patch Changes
+
+- 1693507: Better Auth 1.7.18 → 1.7.27 across the family (`better-auth`, `@better-auth/core`, `api-key`, `oauth-provider`, `mcp`, `cimd`), with `better-call` 1.4.6 and `jose` 6.2.17, the versions better-auth 1.7.27 resolves. The unused `@better-auth/kysely-adapter` catalog entry is gone: better-auth depends on its own exact version.
+- 28b1d82: Better Auth 1.7.27 → 1.7.28 across the family (better-call 1.4.6, `@better-auth/utils` 0.5.1 and jose 6.2.18 unchanged), and `@modelcontextprotocol/server` 2.3.1 → 2.4.0.
+- ae480b8: jose 6.2.17 → 6.2.18, the version better-auth now resolves, so the tree keeps one jose. Dependabot's `better-auth` group now includes jose, so the two move together.
+- Updated dependencies [f4eee27]
+- Updated dependencies [28b1d82]
+- Updated dependencies [74ba722]
+- Updated dependencies [5f4ce1b]
+- Updated dependencies [7b70d96]
+- Updated dependencies [107365c]
+- Updated dependencies [e4485d0]
+  - @cloudhal/astro-renderer@0.11.0
+  - @cloudhal/mcp-server@0.11.0
+  - @cloudhal/core-ts@0.11.0
+  - @cloudhal/storage@0.11.0
+  - @cloudhal/comments@0.11.0
+  - @cloudhal/agent-runtime@0.11.0
+  - @cloudhal/analytics@0.11.0
+  - @cloudhal/schedules@0.11.0
+  - @cloudhal/core-contracts@0.11.0
+
 ## 0.10.1
 
 ### Patch Changes
