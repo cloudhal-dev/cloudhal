@@ -41,8 +41,13 @@ export const REFERENCE_TYPES_VERSION = 2;
  */
 export const REFERENCE_LISTINGS_VERSION = 3;
 
-/** The `fields` value of `GET /__cloudhal/features` this renderer reports (the highest it reads). */
-export const FIELDS_FEATURE_VERSION = REFERENCE_LISTINGS_VERSION;
+/**
+ * The `fields` value of `GET /__cloudhal/features` this renderer reports: the highest version it
+ * reads in full. It stays `REFERENCE_TYPES_VERSION` until rollout step 8c, whose enable step
+ * raises it to `REFERENCE_LISTINGS_VERSION` once the renderer reads 8a, 8b and 8c (RFC-0045
+ * "Amended in 8"), so a site Worker from any release in between never claims step 8.
+ */
+export const FIELDS_FEATURE_VERSION: number = REFERENCE_TYPES_VERSION;
 
 /**
  * The renderer in this process reads every version (Node: `cloudhal dev`, `studio`, self-host),

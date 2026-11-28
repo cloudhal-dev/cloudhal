@@ -131,7 +131,7 @@ export async function refuseListingFeatures(
   const more = uses.length > 5 ? ` (and ${uses.length - 5} more)` : "";
   throw new InvariantError(
     "reference_listings_unsupported",
-    `${shown}${more}; deploy the current site Worker first`,
+    `${shown}${more}; deploy this release's site Worker first (cloudhal deploy), then try again`,
     { siteId, issues: uses.slice(0, 50), total: uses.length },
   );
 }

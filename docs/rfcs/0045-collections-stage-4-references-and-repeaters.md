@@ -975,7 +975,7 @@ New rows of the closed table (`conversions.ts:38`):
   - An admin Worker before phase 1 refuses the new definitions by schema. One at phases 1 to 6 refuses them by the gate, on every write path, bundles included (§1). Servers upgrade first.
   - An older site Worker is covered by `fields: 2`. Node stores use `FIELDS_SUPPORTED`, and without a capability every store refuses (§1).
   - The purge endpoint and `isCloudhalCacheTag` are unchanged, so mixed admin and site Worker versions purge normally (§2).
-  - *Amended in 8:* step 8's listings, conditions and structured data by reference need a site Worker that reports `fields: 3`. Without it they are refused (`reference_listings_unsupported`, 409) on every write path. Interactive writes refuse only what they add; bundles count every use, as for `expiry`. A site Worker at 2 keeps taking the two types. The four step-8 PRs ship in one release.
+  - *Amended in 8:* step 8's listings, conditions and structured data by reference need a site Worker that reports `fields: 3`. Without it they are refused (`reference_listings_unsupported`, 409) on every write path. Interactive writes refuse only what they add; bundles count every use, as for `expiry`. A site Worker at 2 keeps taking the two types. The site Worker reports 3 only from 8c's enable step on, so a release cut between the step-8 PRs is safe.
   - *Amended in 8:* `list_field_type` refuses newly listing a field whose type takes no operator: a repeater always, a reference until 8a. Sites that listed one before 8.0 keep it. `cloudhal import --dry-run` and Studio's "Listing fields" name it, and a repeater stays unusable until someone removes it. Bundles that hold such a listing are imported as they are.
 - **Data:** none to migrate. The types are refused on every write path until step 7, so migration 0033 is DDL only. Step 7's one-time per-site rebuild is the safety net, and the definitions anchor keeps `field_key_in_use` honest.
 - **Themes:** additive. `entry.fields` keeps meaning what is stored: group ids and item objects.
@@ -1492,11 +1492,16 @@ Round 1 dropped the "fits" shortcut for text ↔ reference, but then the table r
   Sorting by a reference, sorting by a referenced field and an `all` operator stay out (sorting by a referenced field is rare in the market).
 
 **The capability, `fields: 3`** (`REFERENCE_LISTINGS_VERSION`, `references/definitions.ts`).
-- The site Worker reports `fields: 3` (`FIELDS_FEATURE_VERSION`, now the highest version this renderer reads). `FieldTypeSupport.supported(siteId, version)` takes the version, as `GateSupport.enforced` does: 2 (`REFERENCE_TYPES_VERSION`, the default) for the two types, 3 for step 8.
+- `FieldTypeSupport.supported(siteId, version)` takes the version, as `GateSupport.enforced` does: 2 (`REFERENCE_TYPES_VERSION`, the default) for the two types, 3 for step 8.
 - The admin Worker keeps the highest `fields` each site Worker reported, per binding (`SiteConfirmations.fields` holds numbers now). A Worker at 2 still takes the types, is asked again for 3, and is refused there.
 - `FIELDS_SUPPORTED` (Node: `cloudhal dev`, `studio`, `mcp`, self-host; the playground) says yes to every version, so nothing changes there.
 - **Why:** a site Worker at `fields: 2` reads a `contentList` condition on a reference as invalid and renders an empty listing without a word (`entry-query.ts`), and skips a structured-data source it does not know. Both would look like a working site.
-- **Release rule:** the four PRs ship in one release. The site Worker reports 3 from 8.0 on, before 8a to 8c have landed, so `main` must not be released between 8.0 and 8c.
+- **Enabled in 8c, not before** (*PR #313 review*). The site Worker keeps reporting `fields: 2` (`FIELDS_FEATURE_VERSION`) through 8.0, 8a and 8b. 8c's enable step raises it to `REFERENCE_LISTINGS_VERSION` once the renderer reads all three, as step 7b enabled the types. So any release cut in between (a security patch, a dependency fix) ships a site Worker that never claims step 8, and its admin Worker refuses step 8 for it. A first draft reported 3 from 8.0 on under a "release all four together" rule that nothing enforced.
+  - Until 8c, the step-8 paths run through the shared suites' store option (`SiteGraphStoreOptions.fieldTypes`) and Node's `FIELDS_SUPPORTED`. The admin Worker refuses them in production.
+  - **Node in between is safe.** `FIELDS_SUPPORTED` says yes to every version, because the renderer in the same process is the store's own code. Each feature is refused by its own rules until its PR implements it, whatever the capability says:
+    - a reference is not listable until 8a gives it operators (`list_field_type`), and a condition on one is `invalid_query` until then;
+    - `ReferenceValueSource` is not in the contract until 8b, so the schema refuses it;
+    - a dotted field is `invalid_query` until 8c.
 
 **The one gate** (`references/listing-gate.ts`). Every step-8 use is refused with `reference_listings_unsupported` (409, with `details.issues` at slash paths) unless the writer's capability says 3 for the site:
 - `listingFeatureUses(site, stored?)`: a reference field in a collection's `listFields`. 8b adds `ReferenceValueSource`, and 8c's one-hop conditions are a reference field's use, so they need no rule of their own.
