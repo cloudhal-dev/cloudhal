@@ -195,7 +195,7 @@ export {
   type CommentThreadLabels,
   type CommentThreadProps,
 } from "./blocks/CommentThread.tsx";
-export { CopyId, type CopyIdProps } from "./blocks/CopyId.tsx";
+export { CopyId, type CopyIdProps, isCutOff } from "./blocks/CopyId.tsx";
 export {
   type CorrectionKind,
   CorrectionList,

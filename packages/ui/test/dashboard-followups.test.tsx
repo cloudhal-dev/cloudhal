@@ -2,10 +2,11 @@
  * #256, the dashboard-block follow-ups to #228: StatTile's "No data" state and link, the
  * scrolling StatTileGroup row, CopyId, UsageMeterRow without a limit, and the external docs pill.
  */
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CopyId,
+  isCutOff,
   PageLayout,
   StatTile,
   StatTileGroup,
@@ -137,26 +138,58 @@ describe("StatTileGroup layout row (#256)", () => {
 describe("CopyId (#256)", () => {
   const labels = { copyAction: "Copy job id", copied: "Job id copied" };
   const value = "job_8f86b3f1032e94db7ae9584a1b2c3d4e5f60718293a4b5c6";
+  /** The element CopyId measures, with its widths stubbed: never the environment's layout. */
+  const measure = (root: HTMLElement, scrollWidth: number, clientWidth: number) => {
+    const text = (root.querySelector(".truncate") ?? root) as HTMLElement;
+    Object.defineProperty(text, "scrollWidth", { configurable: true, value: scrollWidth });
+    Object.defineProperty(text, "clientWidth", { configurable: true, value: clientWidth });
+  };
+  /** Hover (not focus: Base UI opens on focus only for `:focus-visible`, which depends on the DOM). */
+  const hover = (el: HTMLElement) =>
+    act(async () => {
+      fireEvent.pointerEnter(el, { pointerType: "mouse" });
+      fireEvent.mouseEnter(el);
+      fireEvent.mouseMove(el);
+    });
+  const copies = () => document.body.textContent?.split(value).length ?? 0;
 
-  it("copies with Kumo's labels and shows the whole id in a tooltip only when cut off", async () => {
+  it("measures: cut off, not cut off, and no layout at all", () => {
+    const el = document.createElement("span");
+    measure(el, 400, 120);
+    expect(isCutOff(el)).toBe(true);
+    measure(el, 120, 120);
+    expect(isCutOff(el)).toBe(false);
+    measure(el, 0, 0);
+    expect(isCutOff(el)).toBe(false);
+    expect(isCutOff(null)).toBe(false);
+  });
+
+  it("copies with Kumo's labels, and with no layout opens no tooltip and does not throw", async () => {
     const { container } = render(<CopyId value={value} labels={labels} />);
     expect(screen.getByRole("button", { name: "Copy job id" })).toBeInTheDocument();
-    const trigger = container.firstElementChild as HTMLElement;
-    // Not cut off (no layout): focus opens nothing.
+    measure(container.firstElementChild as HTMLElement, 0, 0);
+    await hover(container.firstElementChild as HTMLElement);
     await act(async () => {
-      fireEvent.focus(screen.getByRole("button", { name: "Copy job id" }));
+      await new Promise((r) => setTimeout(r, 100));
     });
-    expect(screen.queryByRole("tooltip")).toBeNull();
-    // Cut off: hover opens the tooltip with the full value.
-    const text = (trigger.querySelector(".truncate") ?? trigger) as HTMLElement;
-    Object.defineProperty(text, "scrollWidth", { configurable: true, value: 400 });
-    Object.defineProperty(text, "clientWidth", { configurable: true, value: 120 });
+    // The id once, in the copy control; no tooltip copy.
+    expect(copies()).toBe(2);
+  });
+
+  it("shows the whole id in a tooltip when it is cut off, and not when it fits", async () => {
+    const fits = render(<CopyId value={value} labels={labels} />);
+    measure(fits.container.firstElementChild as HTMLElement, 120, 120);
+    await hover(fits.container.firstElementChild as HTMLElement);
     await act(async () => {
-      fireEvent.blur(screen.getByRole("button", { name: "Copy job id" }));
-      fireEvent.focus(screen.getByRole("button", { name: "Copy job id" }));
+      await new Promise((r) => setTimeout(r, 100));
     });
-    expect(await screen.findAllByText(value)).not.toHaveLength(0);
-    expect(document.body.textContent?.split(value).length).toBeGreaterThan(2);
+    expect(copies()).toBe(2);
+    fits.unmount();
+    const cut = render(<CopyId value={value} labels={labels} />);
+    measure(cut.container.firstElementChild as HTMLElement, 400, 120);
+    await hover(cut.container.firstElementChild as HTMLElement);
+    // Kumo's hover delay: wait for the tooltip instead of reading at once.
+    await waitFor(() => expect(copies()).toBe(3), { timeout: 3000 });
   });
 });
 

@@ -9,8 +9,11 @@ export interface CopyIdProps {
   className?: string;
 }
 
-/** Whether the id's text is cut off (its own width larger than what it shows). */
-function truncated(root: HTMLElement | null): boolean {
+/**
+ * Whether the id's text is cut off: its own width larger than what it shows. Without layout (no
+ * element, or a renderer that measures nothing: both widths 0) it is not, so no tooltip opens.
+ */
+export function isCutOff(root: HTMLElement | null): boolean {
   if (!root) return false;
   const text = root.querySelector<HTMLElement>(".truncate") ?? root;
   return text.scrollWidth > text.clientWidth;
@@ -28,7 +31,7 @@ export function CopyId({ value, labels, className }: CopyIdProps) {
   return (
     <Tooltip
       open={open}
-      onOpenChange={(next: boolean) => setOpen(next && truncated(ref.current))}
+      onOpenChange={(next: boolean) => setOpen(next && isCutOff(ref.current))}
       content={<span className="block max-w-80 break-all font-mono">{value}</span>}
       render={<span ref={ref} className={cn("inline-flex min-w-0 max-w-full", className)} />}
     >
