@@ -89,7 +89,10 @@ local_tag="ghcr.io/cloudhal-dev/cloudhal:smoke-$$"
 d tag "$image" "$local_tag"
 CLOUDHAL_TAG="smoke-$$" CLOUDHAL_PORT=$port CLOUDHAL_SITE_PORT=$((port + 1)) CLOUDHAL_SITE_NAME="Smoke Site" \
   timeout 120 docker stack deploy -c "$root/deploy/swarm/stack.yml" "$stack" || fail "docker stack deploy"
-studio="http://localhost:$port"
+# 127.0.0.1, never localhost (#306): the routing mesh publishes IPv4 only, but on GitHub's runners
+# `localhost` resolves to ::1 first and a connection to [::1]:<port> is accepted and then never
+# answered, so curl neither gets a reply nor falls back to IPv4.
+studio="http://127.0.0.1:$port"
 site="http://127.0.0.1:$((port + 1))"
 # Wall-clock deadlines, well inside the step's timeout-minutes, so `fail` always gets to print.
 deadline=$((SECONDS + 240))
@@ -99,12 +102,9 @@ while :; do
   replicas=$(d service ls --filter "name=${stack}_cloudhal" --format '{{.Replicas}}')
   health=$(curl --connect-timeout 3 --max-time 5 -s -o /dev/null -w '%{http_code}' "$studio/api/health" || true)
   [ "$replicas" = "2/2" ] && [ "$health" = 200 ] && break
-  # Progress, so a slow start shows where it is: the published port over localhost and 127.0.0.1,
-  # and the app inside its container.
-  if [ $((i % 6)) = 0 ]; then
-    v4=$(curl --connect-timeout 3 --max-time 5 -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/health" || true)
-    echo "… ${SECONDS}s: replicas $replicas, health localhost ${health:-none} / 127.0.0.1 ${v4:-none} / inside $(inside)"
-  fi
+  # Progress, so a slow start shows where it is: the published port, and the app inside its
+  # container.
+  [ $((i % 6)) = 0 ] && echo "… ${SECONDS}s: replicas $replicas, health ${health:-none} / inside $(inside)"
   [ "$SECONDS" -ge "$deadline" ] && fail "the stack did not come up within 240 s (replicas $replicas, health ${health:-none})"
   sleep 3
 done

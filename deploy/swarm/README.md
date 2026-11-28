@@ -32,6 +32,7 @@
 
 **Notes:**
 
+- **On the node itself, use `127.0.0.1`, not `localhost`.** The routing mesh publishes IPv4 only. Where `localhost` resolves to `::1` first, a connection to the published port is accepted and never answered (#306).
 - **Peer traffic** (port 7000) travels on the stack's own overlay, `10.231.0.0/24`, which is `encrypted`. Each task advertises its address there (`CLOUDHAL_CLUSTER_ADVERTISE=auto:10.231.0.0/24`). If that subnet is taken in your swarm, change it in both places.
 - **Working copies:** each task's `/data` is a volume named `cloudhal-data-<slot>` on the node it runs on. It holds only working copies; the store holds the installation, so back up the `cloudhal-store` volume (guide, "Backup and restore").
 - **TLS:** put a TLS proxy or load balancer in front of ports 8787 and 8788. It must append the client's address to `X-Forwarded-For`. Then set `CLOUDHAL_BASE_URL` and `CLOUDHAL_BEHIND_PROXY=1` when you deploy. The routing mesh hides the client's address, so without a proxy rate limits share one bucket per path.
