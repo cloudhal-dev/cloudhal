@@ -24,6 +24,7 @@ import {
   referenceTypesSupported,
   unsupportedFieldTypeIssues,
 } from "./references/definitions.ts";
+import { listingFeatureUses, refuseListingFeatures } from "./references/listing-gate.ts";
 import {
   type BundleMedia,
   type NodeRow,
@@ -284,8 +285,10 @@ export async function assertFieldTypes(
 ): Promise<void> {
   const site = bundle.nodes.find((n) => n.kind === "site" && n.id === siteId);
   if (!site) return;
-  const issues = unsupportedFieldTypeIssues(JSON.parse(site.body) as SiteBody);
-  await refuseUnsupportedTypes(siteId, issues, support);
+  const body = JSON.parse(site.body) as SiteBody;
+  await refuseUnsupportedTypes(siteId, unsupportedFieldTypeIssues(body), support);
+  // RFC-0045 "Amended in 8": every reference list field needs a step-8 renderer.
+  await refuseListingFeatures(siteId, listingFeatureUses(body), support);
 }
 
 /**
@@ -300,15 +303,13 @@ export async function assertSnapshotFieldTypes(
   siteHashes: ReadonlySet<string>,
   support: FieldTypeSupport | undefined,
 ): Promise<void> {
-  const issues = written
-    .filter((b) => siteHashes.has(b.hash))
-    .flatMap((b) =>
-      unsupportedFieldTypeIssues(b.body as SiteBody).map((i) => ({
-        ...i,
-        path: `blobs/${b.hash}/${i.path}`,
-      })),
-    );
+  const sites = written.filter((b) => siteHashes.has(b.hash));
+  const at = <I extends { path: string }>(hash: string, issues: I[]) =>
+    issues.map((i) => ({ ...i, path: `blobs/${hash}/${i.path}` }));
+  const issues = sites.flatMap((b) => at(b.hash, unsupportedFieldTypeIssues(b.body as SiteBody)));
   await refuseUnsupportedTypes(siteId, issues, support);
+  const uses = sites.flatMap((b) => at(b.hash, listingFeatureUses(b.body as SiteBody)));
+  await refuseListingFeatures(siteId, uses, support);
 }
 
 /**

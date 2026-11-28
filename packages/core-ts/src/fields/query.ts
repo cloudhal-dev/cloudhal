@@ -65,6 +65,12 @@ export const FIELD_QUERY_OPS: Readonly<Record<FieldType, readonly FieldQueryOp[]
   repeater: [],
 };
 
+/**
+ * True when a field of this type may be newly listed (RFC-0045 "Amended in 8",
+ * `list_field_type`): its type takes an operator. Studio's picker and the store share it.
+ */
+export const isListableType = (type: FieldType): boolean => FIELD_QUERY_OPS[type].length > 0;
+
 /** True when a listing may be ordered by a field of this type. */
 export const canOrderBy = (type: FieldType): boolean =>
   type === "number" || type === "date" || type === "datetime";

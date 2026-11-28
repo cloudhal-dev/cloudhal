@@ -1,9 +1,14 @@
 import type { CollectionSettings, FieldDefinition, Site } from "@cloudhal/core-contracts";
-import { fieldLabel, isReferenceFieldType } from "@cloudhal/core-ts/fields";
-import { Badge, Button, Link, SectionEmpty, Select, Text } from "@cloudhal/ui";
-import { ArrowDown, ArrowUp, Columns, Trash } from "@phosphor-icons/react";
+import {
+  fieldLabel,
+  isListableType,
+  isReferenceFieldType,
+  unusableListFields,
+} from "@cloudhal/core-ts/fields";
+import { Badge, Banner, Button, Link, SectionEmpty, Select, Text } from "@cloudhal/ui";
+import { ArrowDown, ArrowUp, Columns, Trash, Warning } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useState } from "react";
-import { useI18n } from "../../i18n/index.tsx";
+import { formatList, useI18n } from "../../i18n/index.tsx";
 import { liveFields, pagesInUse, sortable } from "../../lib/listings.ts";
 import { ErrorBanner } from "../ErrorBanner.tsx";
 import { SettingsSection } from "../Settings.tsx";
@@ -16,7 +21,8 @@ const MAX = 4;
  * A collection › Settings › Listing fields (RFC-0042 §4, §7): an ordered choice of up to four of
  * its fields — the list's columns and what filters, sorting and `contentList` conditions may use.
  * Saved alone (`listFields`); a 409 `list_field_in_use` names the pages whose sections still use a
- * field taken out.
+ * field taken out. Only types listings can filter by are offered (`isListableType`, the store's
+ * `list_field_type` rule, RFC-0045 "Amended in 8"); saved ones no list can use are named above.
  */
 export function ListFieldsSection({
   site,
@@ -43,7 +49,9 @@ export function ListFieldsSection({
     const def = byKey.get(key);
     return def ? fieldLabel(def, locale, site.defaultLocale) : key;
   };
-  const free = defs.filter((d) => !draft.includes(d.key));
+  const free = defs.filter((d) => !draft.includes(d.key) && isListableType(d.type));
+  // the saved listing (not the draft): what the site holds now
+  const unusable = unusableListFields({ collections: { [collection]: settings } });
   const move = (i: number, by: -1 | 1) => {
     const next = [...draft];
     const j = i + by;
@@ -78,6 +86,20 @@ export function ListFieldsSection({
     >
       <div className="grid gap-4">
         <ErrorBanner error={save.error} />
+        {unusable.length > 0 && (
+          <Banner
+            variant="alert"
+            icon={<Warning weight="bold" />}
+            title={t("listings.listFields.unusableTitle")}
+            description={t("listings.listFields.unusable", {
+              fields: formatList(
+                locale,
+                unusable.map((u) => label(u.key)),
+              ),
+            })}
+            data-testid="list-fields-unusable"
+          />
+        )}
         {pages.length > 0 && (
           <div className="grid gap-1.5" data-testid="list-fields-in-use">
             <Text variant="secondary">{t("listings.listFields.inUse")}</Text>

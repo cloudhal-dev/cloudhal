@@ -1,4 +1,7 @@
-/** RFC-0045 §2 "Archives", OQ 14: `cloudhal import --dry-run`'s reference warnings. */
+/**
+ * RFC-0045 §2 "Archives", OQ 14 and "Amended in 8": `cloudhal import --dry-run`'s reference
+ * warnings, unusable list fields included.
+ */
 import type { SiteBundle } from "@cloudhal/core-ts";
 import { describe, expect, it } from "vitest";
 import { referenceLines } from "../src/commands/import-references.ts";
@@ -58,5 +61,25 @@ describe("referenceLines", () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain("entry_01HZX8K3QORIG");
     expect(referenceLines(bundle({}, [entry("entry_01HZX8K3QALON")]), 0)).toEqual([]);
+  });
+
+  it("names list fields no listing can use (Amended in 8), and keeps quiet about usable ones", () => {
+    const label = { en: { label: "L" } };
+    const speakers = {
+      key: "speakers",
+      type: "repeater",
+      labels: label,
+      localized: false,
+      fields: [{ key: "name", type: "text", labels: label }],
+    };
+    const city = { key: "city", type: "text", labels: label, localized: false };
+    const lines = referenceLines(
+      bundle({ events: { fields: [speakers, city], listFields: ["speakers", "city"] } }, []),
+      0,
+    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("1 list field(s)");
+    expect(lines[0]).toContain("events.speakers (repeater)");
+    expect(lines[0]).not.toContain("city");
   });
 });

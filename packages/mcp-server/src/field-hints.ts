@@ -60,6 +60,10 @@ const HINTS: Partial<Record<InvariantCode, string>> = {
     "field operations on reference and repeater fields are not available on this server yet; edit the entries instead",
   field_key_in_use:
     "entries of the collection already hold a value under that key: pick another key, or convert the existing field with change_field_type",
+  list_field_type:
+    "a repeater cannot be a list field: leave it out of listFields (the rest of the change can go ahead); filter by one of its collection's other fields instead",
+  reference_listings_unsupported:
+    "this site's renderer does not read listings, conditions or structured data by reference yet: ask a person to deploy the current site (cloudhal deploy), then try again; until then leave the reference out of listFields and contentList where/orderBy (the rest of the change can go ahead without it)",
   list_field_in_use:
     "contentList sections on the pages in details.pages still filter or sort by that field: change their where/orderBy first (update_page), then try again",
 };

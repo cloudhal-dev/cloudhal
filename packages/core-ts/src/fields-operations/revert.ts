@@ -144,7 +144,7 @@ async function restoreDefinition(
   );
   if (inverse && current) {
     await checkSectionReferences(ctx, site, inverse);
-    checkSettingsReferences(site, inverse);
+    await checkSettingsReferences(ctx, site, inverse);
   }
   const sections =
     inverse?.op === "rename_field"

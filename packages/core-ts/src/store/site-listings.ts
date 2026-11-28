@@ -1,6 +1,6 @@
 /**
  * RFC-0042 §4 and §8 step 2 for site writes: the stage 3 settings are checked when they change
- * (`checkCollectionSettings`), and a list field `contentList` sections still filter or sort by
+ * (`checkCollectionSettings`, and RFC-0045 step 8's `refuseListingFeatures` for what they add), and a list field `contentList` sections still filter or sort by
  * cannot be unlisted, dropped or retyped, nor can a select option they compare with be dropped
  * (`list_field_in_use`, naming the pages). The refusal counts with one query per change, and a
  * guard on the site CAS keeps "no section uses it" true (rule 4).
@@ -11,6 +11,7 @@ import { InvariantError } from "../errors.ts";
 import { isBeingRemoved } from "../fields/migration.ts";
 import { sameJson } from "../fields/types.ts";
 import { and, type Cond } from "../node-sql.ts";
+import { listingFeatureUses, refuseListingFeatures } from "../references/listing-gate.ts";
 import { checkCollectionSettings } from "./collection-settings.ts";
 import type { StoreContext } from "./context.ts";
 import { noSectionUse, pagesUsing, sectionUse } from "./section-uses.ts";
@@ -129,8 +130,10 @@ export async function planListings(
   next: Site,
 ): Promise<SiteListingsPlan | undefined> {
   if (stored && sameJson(stored.collections, next.collections)) return undefined;
-  checkCollectionSettings(next);
+  checkCollectionSettings(next, undefined, stored);
   await checkExpiryGates(ctx, stored, next);
+  // RFC-0045 "Amended in 8": a newly listed reference needs a step-8 renderer.
+  await refuseListingFeatures(next.id, listingFeatureUses(next, stored), ctx.graph.fieldTypes);
   if (!stored) return undefined;
   const changes = listFieldChanges(stored, next);
   if (changes.length === 0) return undefined;

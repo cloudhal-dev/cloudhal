@@ -8,8 +8,9 @@ import { ID_PREFIX } from "../ids.ts";
 import { fillMissingSrc } from "../media/refs.ts";
 import { and, casUpdateStatement, hashIs, OpBatch, runOpBatch } from "../node-sql.ts";
 import { type Creatable, uniquenessKey } from "../nodes.ts";
+import { refuseListingFeatures } from "../references/listing-gate.ts";
 import type { StoreContext } from "./context.ts";
-import { checkPageQueries } from "./page-queries.ts";
+import { checkPageQueries, pageFeatureUses } from "./page-queries.ts";
 import { checkPagePath, pageGuard } from "./site-permalinks.ts";
 import { checkLocalizedNode, checkTranslationLinks } from "./translations.ts";
 import type { NodeWriteOptions } from "./types.ts";
@@ -44,6 +45,7 @@ export class PageEngine {
     checkReservedPath(draft.path);
     checkLocalizedNode("page", site, draft);
     // RFC-0042 §4: field queries run against the site this batch's site CAS writes over.
+    await refuseListingFeatures(site.id, pageFeatureUses(site, draft), this.#ctx.graph.fieldTypes);
     checkPageQueries(site, draft);
     const linked = await checkTranslationLinks(this.#ctx, { kind: "page", site, node: draft });
     await this.#ctx.checkGates(site.id, undefined, draft.availability);
@@ -101,6 +103,8 @@ export class PageEngine {
     if (!site) throw new NotFoundError("site", next.siteId);
     checkLocalizedNode("page", site, next);
     // RFC-0042 §4: a changed field query holds only against the site it was checked with.
+    const uses = pageFeatureUses(site, next, stored);
+    await refuseListingFeatures(site.id, uses, this.#ctx.graph.fieldTypes);
     const siteGuard = checkPageQueries(site, next, stored)
       ? hashIs(site.id, await nodeHash(site))
       : undefined;

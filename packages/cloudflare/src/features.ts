@@ -6,7 +6,7 @@
  * `expiry` until it answers `{ "gates": 2 }` (derived gates, RFC-0042 §3.6).
  */
 import { AVAILABILITY_GATES_VERSION, type GateSupport } from "@cloudhal/core-ts/availability";
-import { FIELDS_FEATURE_VERSION, type FieldTypeSupport } from "@cloudhal/core-ts/fields";
+import { type FieldTypeSupport, REFERENCE_TYPES_VERSION } from "@cloudhal/core-ts/fields";
 import type { SiteFetch } from "./purge.ts";
 import { type SiteRoutesEnv, siteWorkerFor } from "./site-routes.ts";
 
@@ -78,29 +78,35 @@ export function siteGateSupport(options: {
 
 /**
  * RFC-0045 §1: the store's reference and repeater capability for one admin Worker isolate, the
- * twin of `siteGateSupport`: yes once the site Worker answers `{ "fields": 2 }` or more (kept as
- * a plain value); a refusal or an error is asked again. Built in rollout step 2; the admin Worker's
- * store takes it from rollout step 7 (`siteSupport`), so a site Worker older than step 3 keeps the
- * types refused.
+ * twin of `siteGateSupport`: yes for `version` (default `REFERENCE_TYPES_VERSION`, the two types;
+ * `REFERENCE_LISTINGS_VERSION` for listings and structured data by reference, rollout step 8) once
+ * the site Worker answers `{ "fields": n }` with n at least that. The highest answer is kept as a
+ * plain value; a refusal or an error is asked again, so deploying the site Worker is enough.
  */
 export function siteFieldTypeSupport(options: {
   readonly fetch: SiteFetch | undefined;
   readonly token: string | undefined;
-  readonly confirmed: () => boolean;
-  readonly remember: () => void;
+  /** The `fields` version confirmed so far (0: none). */
+  readonly confirmed: () => number;
+  readonly remember: (version: number) => void;
   readonly log?: (line: string) => void;
 }): FieldTypeSupport {
   return {
-    supported: async () => {
-      if (options.confirmed()) return true;
+    supported: async (_siteId, version = REFERENCE_TYPES_VERSION) => {
+      if (options.confirmed() >= version) return true;
       if (!options.fetch || !options.token) return false;
       try {
         const fields = (await siteFeatures(options.fetch, options.token))?.fields ?? 0;
-        if (fields < FIELDS_FEATURE_VERSION) {
-          options.log?.("site Worker does not read reference and repeater fields yet");
+        if (fields > options.confirmed() && fields >= REFERENCE_TYPES_VERSION)
+          options.remember(fields);
+        if (fields < version) {
+          options.log?.(
+            version > REFERENCE_TYPES_VERSION
+              ? "site Worker does not read listings or structured data by reference yet"
+              : "site Worker does not read reference and repeater fields yet",
+          );
           return false;
         }
-        options.remember();
         return true;
       } catch (e) {
         options.log?.(`features check failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -118,8 +124,8 @@ export function siteFieldTypeSupport(options: {
 export interface SiteConfirmations {
   /** The gates version each site Worker reported; absent: none yet. */
   gates: Record<string, number>;
-  /** The site Workers that reported `fields: 2` or more (RFC-0045). */
-  fields: Record<string, true>;
+  /** The `fields` version each site Worker reported, from 2 (RFC-0045); absent: none yet. */
+  fields: Record<string, number>;
 }
 
 /** The site Worker serving one site: its binding's name and a fetch to it. */
@@ -159,15 +165,15 @@ export function siteSupport(options: {
       },
     },
     fieldTypes: {
-      supported: (siteId) => {
+      supported: (siteId, version) => {
         const { r, base } = common(siteId);
         return siteFieldTypeSupport({
           ...base,
-          confirmed: () => (r ? confirmed.fields[r.key] === true : false),
-          remember: () => {
-            if (r) confirmed.fields[r.key] = true;
+          confirmed: () => (r ? (confirmed.fields[r.key] ?? 0) : 0),
+          remember: (v) => {
+            if (r) confirmed.fields[r.key] = v;
           },
-        }).supported(siteId);
+        }).supported(siteId, version);
       },
     },
   };

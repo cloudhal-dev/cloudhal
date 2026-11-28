@@ -706,6 +706,10 @@ export const en = {
       unknown_entry:
         "A chosen entry can't be used: it was deleted, archived or is in another collection.",
       fields_unsupported: "This server doesn't take reference or list fields yet.",
+      list_field_type:
+        "A field that holds a list of items can't be a listing field. Choose another field.",
+      reference_listings_unsupported:
+        "This site's live server can't list or filter by references yet. Deploy the site first, then try again.",
       translation_group_in_use:
         "Translations still belong to this entry. Move or unlink them before changing its group.",
       too_many_references: "An entry can hold at most 100 references across its fields.",

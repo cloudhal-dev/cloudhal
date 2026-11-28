@@ -17,7 +17,11 @@ import { canonicalJson, sha256Hex } from "./hash.ts";
 import { checkHosts, hostStatements, hostsOf, type SiteHost } from "./hosts.ts";
 import { importListStatements } from "./list-values/site-plan.ts";
 import { refsRebuild } from "./media/refs-rebuild.ts";
-import { type FieldTypeSupport, referenceTypesSupported } from "./references/definitions.ts";
+import {
+  type FieldTypeSupport,
+  REFERENCE_LISTINGS_VERSION,
+  referenceTypesSupported,
+} from "./references/definitions.ts";
 import { entryRefsRebuild } from "./references/rebuild.ts";
 import {
   type BundleMedia,
@@ -199,7 +203,12 @@ async function heldSiteBodies(
   gate: { written: readonly VerifiedBody[]; support: FieldTypeSupport | undefined; siteId: string },
 ): Promise<{ hash: string; body: unknown }[]> {
   const { written, support, siteId } = gate;
-  if (siteHashes.size === 0 || (await referenceTypesSupported(siteId, support))) return [];
+  // A site whose renderer reads the highest version needs neither gate (versions only add).
+  if (
+    siteHashes.size === 0 ||
+    (await referenceTypesSupported(siteId, support, REFERENCE_LISTINGS_VERSION))
+  )
+    return [];
   const mine = new Set(written.map((b) => b.hash));
   const out: { hash: string; body: unknown }[] = [];
   for (const hash of siteHashes) {

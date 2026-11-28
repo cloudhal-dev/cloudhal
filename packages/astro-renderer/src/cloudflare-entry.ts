@@ -284,8 +284,9 @@ function fromAdmin(request: Request, env: Env): boolean {
 
 /**
  * What this site Worker enforces (RFC-0008 §7.6–§7.7): the admin Worker asks before it lets anyone
- * write time gates, and (RFC-0045 §1, `fields: 2`) reference and repeater fields, which this
- * renderer resolves. Authenticated like the purge (it is not a public endpoint), never cached.
+ * write time gates, and (RFC-0045 §1) the `fields` feature: 2 for reference and repeater fields,
+ * which this renderer resolves, 3 for listings, conditions and structured data by reference
+ * (rollout step 8). Authenticated like the purge (it is not a public endpoint), never cached.
  */
 function features(request: Request, env: Env): Response {
   const headers = { "cache-control": "no-store", "cloudflare-cdn-cache-control": "no-store" };
