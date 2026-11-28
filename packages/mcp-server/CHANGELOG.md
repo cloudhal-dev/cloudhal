@@ -1,5 +1,26 @@
 # @cloudhal/mcp-server
 
+## 0.11.0
+
+### Patch Changes
+
+- 28b1d82: Better Auth 1.7.27 → 1.7.28 across the family (better-call 1.4.6, `@better-auth/utils` 0.5.1 and jose 6.2.18 unchanged), and `@modelcontextprotocol/server` 2.3.1 → 2.4.0.
+- 74ba722: `diffSnapshots` (MCP `diff_snapshots`) no longer lists the site node when it differs only in what every publish rewrites: its live pointer, `rev` and `updatedAt` (#248). `pendingChanges` already left this out, so agents comparing the live snapshot with a draft no longer see a site change that `diff_node` cannot explain. The `publish` tool description now says it waits for a person except for a low-risk article publish in `auto` mode.
+- 7b70d96: `render_page` brings its tab to the front with focus emulation (#249). A tab that opened behind another one (the browser's own first page, or another render in the same browser) ran as a hidden page. Chrome throttles a hidden page's frames, so a `Scrolly` kept its first step at every scroll position, and a full-page render could run out of its 20 s. Each render tab is now focused and in front before the page loads.
+- e4485d0: `upload_asset` takes an optional `sha256` of the file (#250). When it is given, the server hashes the decoded bytes and stores nothing if they differ: base64 copied into a tool call can lose or change a character and still decode. The refusal is `invalid` with `details: { reason: "checksum_mismatch", expected, actual }`.
+- Updated dependencies [f4eee27]
+- Updated dependencies [74ba722]
+- Updated dependencies [5f4ce1b]
+- Updated dependencies [107365c]
+  - @cloudhal/astro-renderer@0.11.0
+  - @cloudhal/core-ts@0.11.0
+  - @cloudhal/storage@0.11.0
+  - @cloudhal/comments@0.11.0
+  - @cloudhal/agent-runtime@0.11.0
+  - @cloudhal/analytics@0.11.0
+  - @cloudhal/schedules@0.11.0
+  - @cloudhal/core-contracts@0.11.0
+
 ## 0.10.1
 
 ### Patch Changes

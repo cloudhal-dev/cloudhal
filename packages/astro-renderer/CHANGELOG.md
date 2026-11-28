@@ -1,5 +1,19 @@
 # @cloudhal/astro-renderer
 
+## 0.11.0
+
+### Patch Changes
+
+- f4eee27: `@astrojs/cloudflare` 14.4.9 with wrangler 4.168. The integration's `@cloudflare/vite-plugin` 1.70 refuses an older wrangler at build time, so the starter's wrangler range is now `^4.168.0`. The tree's Vite is one 8.3.8, so Astro and the integration's plugin run the same Vite.
+- Updated dependencies [74ba722]
+- Updated dependencies [5f4ce1b]
+- Updated dependencies [107365c]
+  - @cloudhal/core-ts@0.11.0
+  - @cloudhal/storage@0.11.0
+  - @cloudhal/comments@0.11.0
+  - @cloudhal/analytics@0.11.0
+  - @cloudhal/core-contracts@0.11.0
+
 ## 0.10.1
 
 ### Patch Changes

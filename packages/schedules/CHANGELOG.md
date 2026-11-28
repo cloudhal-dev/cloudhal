@@ -1,5 +1,13 @@
 # @cloudhal/schedules
 
+## 0.11.0
+
+### Patch Changes
+
+- Updated dependencies [5f4ce1b]
+  - @cloudhal/storage@0.11.0
+  - @cloudhal/core-contracts@0.11.0
+
 ## 0.10.1
 
 ### Patch Changes

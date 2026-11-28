@@ -1,5 +1,28 @@
 # @cloudhal/cloudflare
 
+## 0.11.0
+
+### Patch Changes
+
+- 5f4ce1b: `migrate()` is safe when several instances start together on one store (#309). A run that loses the race for a migration now sees the peer's `_migrations` row and moves on, instead of throwing `StorageError: migration "…" failed` from the losing instance's first request. Each migration still applies at most once: its statements and its primary-key row stay in one atomic `batch()`. A migration that is still not applied after its batch fails throws as before. The admin Worker's retry-once wrappers around `migrate()` are gone.
+- Updated dependencies [1693507]
+- Updated dependencies [28b1d82]
+- Updated dependencies [74ba722]
+- Updated dependencies [ae480b8]
+- Updated dependencies [5f4ce1b]
+- Updated dependencies [7b70d96]
+- Updated dependencies [107365c]
+- Updated dependencies [0c9ceb9]
+- Updated dependencies [e4485d0]
+  - @cloudhal/api@0.11.0
+  - @cloudhal/mcp-server@0.11.0
+  - @cloudhal/core-ts@0.11.0
+  - @cloudhal/storage@0.11.0
+  - @cloudhal/comments@0.11.0
+  - @cloudhal/agent-runtime@0.11.0
+  - @cloudhal/analytics@0.11.0
+  - @cloudhal/schedules@0.11.0
+
 ## 0.10.1
 
 ### Patch Changes
