@@ -347,12 +347,8 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
   const confirmed: SiteConfirmations = { gates: {}, fields: {} };
   const ensureMigrated = async (sql: SqlDriver) => {
     if (migrated) return;
-    try {
-      await migrate(sql, migrations);
-    } catch {
-      // A concurrent request or isolate applied them first; a second pass sees them as done.
-      await migrate(sql, migrations);
-    }
+    // Safe against concurrent requests, isolates and instances: `migrate` skips what a peer applied.
+    await migrate(sql, migrations);
     migrated = true;
   };
 
@@ -605,11 +601,7 @@ export const SchedulerClock = schedulerClockClass(async (env, o) => {
   const e = env as AdminEnv;
   const sql = new D1Driver(e.DB);
   if (!clockMigrated) {
-    try {
-      await migrate(sql, migrations);
-    } catch {
-      await migrate(sql, migrations);
-    }
+    await migrate(sql, migrations);
     clockMigrated = true;
   }
   const log = (line: string) => console.log(line);

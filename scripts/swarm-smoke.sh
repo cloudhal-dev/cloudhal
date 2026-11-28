@@ -124,6 +124,10 @@ code=$(http -s -b "$work/jar" -o /dev/null -w '%{http_code}' -X POST "$studio/ap
 [ "$code" = 201 ] || fail "publish ($code)"
 for i in 1 2 3 4; do http -s "$site/" | grep -q "<title>Smoke Site</title>" || fail "the site after the publish"; done
 step "the owner signed up; a publish is live on the next request through the routing mesh"
+# Both instances started together on one empty store: neither may surface a lost migration race (#309).
+errs=$(timeout 60 docker service logs --raw "${stack}_cloudhal" 2>&1 | grep -F 'migration "' || true)
+[ -z "$errs" ] || { echo "$errs" >&2; fail "an instance logged a migration error"; }
+step "neither instance logged a migration error"
 
 timeout 60 docker rmi "$local_tag" >/dev/null 2>&1 || true
 echo
