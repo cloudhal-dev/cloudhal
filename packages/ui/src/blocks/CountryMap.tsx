@@ -79,7 +79,7 @@ export function CountryMap({
 }: CountryMapProps) {
   const fmt = useMemo(() => createAnalyticsFormatter(locale), [locale]);
   const palette = useChartPalette();
-  // Kumo 2.14 writes "High"/"Low" into the legend and has no prop for it; ECharts merges this
+  // Kumo (2.14 to 2.18) writes "High"/"Low" into the legend and has no prop for it; ECharts merges this
   // after Kumo's own options on every render (useChartFrame), so the legend speaks the locale.
   const legend = useMemo(
     () => ({ visualMap: { text: [labels.high, labels.low] } }),

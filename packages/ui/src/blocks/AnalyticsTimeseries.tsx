@@ -59,7 +59,7 @@ export interface AnalyticsTimeseriesProps {
  * Kumo's time axis works in the browser's zone, but buckets are UTC. Shifting each instant by the
  * local offset makes the chart's local wall clock read UTC, so the axis and the day boundaries
  * agree with the "Times in UTC" footer. Ticks and the tooltip's time are formatted back in UTC,
- * in the Studio locale (`tooltipTimestampFormat` comes from Cloudhal's Kumo patch, DESIGN.md §2v).
+ * in the Studio locale (`tooltipTimestampFormat`, Kumo's since 2.15, DESIGN.md §2v).
  */
 const toChartTime = (ms: number) => ms + new Date(ms).getTimezoneOffset() * 60_000;
 const fromChartTime = (ms: number) => ms - new Date(ms).getTimezoneOffset() * 60_000;

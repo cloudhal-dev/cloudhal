@@ -34,12 +34,10 @@ describe("Kumo is patched for right-to-left (ADR-0033 A1)", () => {
   });
 });
 
-describe("Kumo's Label speaks the app's language (label-locale.patch)", () => {
+describe("Kumo's Label speaks the app's language (upstream since Kumo 2.15)", () => {
   it("takes the optional suffix and the tooltip button's name from KumoLocaleProvider", () => {
     render(
-      <KumoLocaleProvider
-        translations={{ label: { optional: "(اختياري)", moreInformation: "مزيد" } }}
-      >
+      <KumoLocaleProvider translations={{ label: { optional: "(اختياري)", tooltip: "مزيد" } }}>
         <Label showOptional tooltip="?">
           Name
         </Label>

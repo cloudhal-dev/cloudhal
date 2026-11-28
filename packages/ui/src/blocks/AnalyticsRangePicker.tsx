@@ -85,7 +85,7 @@ const DatePicker = lazy(() => loadDatePicker().then((m) => ({ default: m.DatePic
  *
  * The calendar speaks the Studio locale through `calendarLocaleProps` (month and weekday names,
  * accessible day names, first day of the week). Kumo's older `DateRangePicker` is deprecated and
- * hard-codes English (Kumo 2.14; `docs/design/kumo-upstream-notes.md`), so it is not used.
+ * hard-codes English (Kumo 2.14 to 2.18; `docs/design/kumo-upstream-notes.md`), so it is not used.
  */
 export function AnalyticsRangePicker({
   value,

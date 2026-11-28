@@ -1,10 +1,11 @@
 /**
  * Generates `patches/@cloudflare__kumo@<version>.patch`, the one `pnpm patch` Kumo gets (pnpm takes
  * one patch per package version), from:
- * - the hand-written changes in `patches/kumo/*.patch`, applied in name order:
- *   `tooltip-timestamp.patch` and `label-locale.patch` (DESIGN.md §2v "Kumo locale"), and
+ * - the hand-written changes in `patches/kumo/*.patch`, applied in name order: today only
  *   `rtl-icons.patch` (ADR-0033 C1: Kumo's ten directional icons and the breadcrumb separator get
- *   `rtl:-scale-x-100`, so they mirror under `dir="rtl"`);
+ *   `rtl:-scale-x-100`, so they mirror under `dir="rtl"`). Its hunks name Kumo's content-hashed
+ *   chunk files, so re-target them on every Kumo upgrade. (`tooltip-timestamp.patch` and
+ *   `label-locale.patch` went with Kumo 2.15.0, which ships both, #251.)
  * - ADR-0033 A1: every physical Tailwind utility in Kumo's compiled `dist/**\/*.js` rewritten to
  *   its logical twin (`ml-2` → `ms-2`, `left-0` → `start-0`, `text-right` → `text-end`, …) with
  *   the mapping Studio's own codemod and lint use (`logical` in
@@ -158,8 +159,6 @@ export function verifyInstalled(): string[] {
   };
   // Each hand-written patch: a chunk it changes and a string only the patched chunk has.
   const marks: [patch: string, prefix: string, mark: string][] = [
-    ["tooltip-timestamp.patch", "chart", "tooltipTimestampFormat"],
-    ["label-locale.patch", "label", "words.optional"],
     ["rtl-icons.patch", "pagination", "rtl:-scale-x-100"],
   ];
   for (const [patch, prefix, mark] of marks)
