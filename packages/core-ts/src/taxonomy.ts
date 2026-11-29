@@ -29,6 +29,8 @@ import { foldName, humanizeSlug, type Resolution, resolveTermInputs, termName } 
 import {
   and,
   type Cond,
+  casBatch,
+  casRun,
   casUpdateStatement,
   insertNodeStatement,
   OpBatch,
@@ -275,7 +277,7 @@ export class TaxonomyEngine {
 
   async #runUnique(statement: SqlStatement, kind: string, key: string) {
     try {
-      return await this.#sql.run(statement.sql, statement.params ?? []);
+      return await casRun(this.#sql, statement);
     } catch (e) {
       if (isUniqueViolation(e)) throw new UniqueConstraintError(kind, key);
       throw e;
@@ -810,9 +812,7 @@ export class TaxonomyEngine {
     const written = refs?.node ?? next;
     const statement = await casUpdateStatement("term", written, stored.rev, refs?.guard);
     const extra = refs?.statements(await nodeHash(written)) ?? [];
-    const r = extra.length
-      ? (await this.#sql.batch([statement, ...extra]))[0]
-      : await this.#sql.run(...stmt(statement));
+    const [r] = await casBatch(this.#sql, [statement, ...extra]);
     if (r?.changes !== 1) {
       const rev = await this.#revOf(t.id);
       if (rev === stored.rev) await refs?.diagnose();

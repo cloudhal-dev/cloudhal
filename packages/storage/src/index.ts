@@ -17,4 +17,5 @@ export { LayeredBlobStore } from "./blob/layered.ts";
 export { MemoryBlobStore } from "./blob/memory.ts";
 export { SqlBlobStore, type SqlBlobStoreOptions } from "./blob/sql.ts";
 export * from "./migrate.ts";
+export { isReadOnlySql, isTransientD1Error } from "./sql/d1-retry.ts";
 export * from "./types.ts";

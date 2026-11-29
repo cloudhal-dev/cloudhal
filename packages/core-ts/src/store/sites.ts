@@ -2,6 +2,7 @@
 import { assertValid, type Site } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
 import { checkTimeZone, isTimeZone } from "../availability.ts";
+import { casBatch, casRun } from "../cas-settle.ts";
 import { type CollectionCount, type CollectionInfo, collectionRegistry } from "../collections.ts";
 import { ConflictError, InvariantError, isOpGuardViolation, NotFoundError } from "../errors.ts";
 import { nodeHash } from "../hash.ts";
@@ -166,9 +167,9 @@ export class SiteEngine {
 
   /** The CAS alone, or with its anchored statements; a failed `op_guards` assertion is a miss. */
   async #run(s: SqlStatement, more: SqlStatement[]): Promise<{ changes: number }> {
-    if (more.length === 0) return this.#ctx.sql.run(s.sql, s.params ?? []);
+    if (more.length === 0) return casRun(this.#ctx.sql, s);
     try {
-      return (await this.#ctx.sql.batch([s, ...more]))[0] ?? { changes: 0 };
+      return (await casBatch(this.#ctx.sql, [s, ...more]))[0] ?? { changes: 0 };
     } catch (e) {
       if (isOpGuardViolation(e)) return { changes: 0 };
       throw e;
