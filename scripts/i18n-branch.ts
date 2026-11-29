@@ -11,6 +11,9 @@
  *   node scripts/i18n-branch.ts stage [--ref origin/i18n] [--out .i18n] [--summary <file>]
  *       branch → main: writes main's export to <out> with the branch's edits merged in, for
  *       `pnpm i18n:import`, which checks them and rewrites the catalogs.
+ *   node scripts/i18n-branch.ts check-pr --head <ref> [--ref origin/i18n]
+ *       fails unless the Weblate pull request at <ref> changes only existing translation files
+ *       (`i18n-branch/pr-check.ts`). It reads git objects only and runs none of the PR's code.
  *
  * Both use the per-key three-way merge in `i18n-branch/merge.ts`; the base is the branch as the
  * last sync commit left it. `.github/workflows/i18n-branch.yml` runs both.
@@ -28,7 +31,9 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { LOCALE_LIST } from "../apps/studio/src/i18n/locales.ts";
 import { type MergeResult, mergeCatalog, type Tree } from "./i18n-branch/merge.ts";
+import { changeProblems, jsonProblem, parseRawDiff } from "./i18n-branch/pr-check.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** The commit trailer a sync writes; the newest commit carrying it is the next merge base. */
@@ -121,10 +126,12 @@ Hosted Weblate reads and writes this branch (issue #112, ADR-0034). It holds onl
 \`pnpm i18n:export\` output: \`i18n/en/<file>.json\` is the English source, \`i18n/<locale>/<file>.json\`
 one language, \`i18n/descriptions.json\` each key's English text and translator note.
 
-Do not open pull requests against this branch and do not edit it by hand: translate on Weblate, or
-follow docs/guides/translations-weblate.md on \`main\`. A workflow on \`main\`
-(.github/workflows/i18n-branch.yml) writes main's catalogs here and brings Weblate's commits back to
-\`main\` through a pull request that runs \`pnpm i18n:import\` and its checks.
+Do not edit it by hand or open pull requests against it: translate on Weblate, or follow
+docs/guides/translations-weblate.md on \`main\`. Weblate has no write access; its pull request from
+the \`weblate\` user's fork is the only one merged here, by a workflow on \`main\`
+(.github/workflows/i18n-branch.yml), after a check that it changes only translation files. The
+same workflow writes main's catalogs here and brings Weblate's work back to \`main\` through a pull
+request that runs \`pnpm i18n:import\` and its checks.
 `;
 
 /** main → branch: writes the merged export into `<dir>/i18n/`. */
@@ -205,6 +212,19 @@ export function summaryOf(merged: Pick<Merged, "fromBranch" | "conflicts">, ref:
   return `${lines.join("\n")}\n`;
 }
 
+/** Why the pull request at `head` may not be merged into `base` (empty: it may). */
+export function prProblems(base: string, head: string): string[] {
+  // three dots: what the PR changes since it left `base`, not what `base` gained meanwhile
+  const changes = parseRawDiff(git("diff", "--raw", "-z", "--no-renames", `${base}...${head}`));
+  const problems = changeProblems(changes, LOCALE_LIST);
+  if (problems.length) return problems;
+  for (const c of changes) {
+    const problem = jsonProblem(c.path, git("show", `${head}:${c.path}`));
+    if (problem) problems.push(problem);
+  }
+  return problems;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [command] = process.argv.slice(2);
   const arg = (name: string) => {
@@ -215,10 +235,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (command === "sync" && arg("dir")) sync(path.resolve(arg("dir") as string), ref);
   else if (command === "stage")
     stage(path.resolve(ROOT, arg("out") ?? ".i18n"), ref, arg("summary"));
-  else {
+  else if (command === "check-pr" && arg("head")) {
+    const problems = prProblems(ref, arg("head") as string);
+    if (problems.length) {
+      console.error(`Not merged into i18n:\n  ${problems.join("\n  ")}`);
+      process.exit(1);
+    }
+    console.log("only translation files change");
+  } else {
     console.error(
       "usage: i18n-branch.ts sync --dir <i18n checkout> [--ref origin/i18n]\n" +
-        "       i18n-branch.ts stage [--ref origin/i18n] [--out .i18n] [--summary <file>]",
+        "       i18n-branch.ts stage [--ref origin/i18n] [--out .i18n] [--summary <file>]\n" +
+        "       i18n-branch.ts check-pr --head <ref> [--ref origin/i18n]",
     );
     process.exit(2);
   }

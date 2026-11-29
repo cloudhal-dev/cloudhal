@@ -11,15 +11,18 @@ Studio has 5,427 message keys (November 2026) and 18 languages besides English (
 
 ## 1. Account and project (you)
 
+Done 2026-11-29: the project is **https://hosted.weblate.org/projects/cloudhal/** (engage page https://hosted.weblate.org/engage/cloudhal/), with reviews on and the Apache-2.0 licence. It runs on Weblate's 14-day trial until the Libre approval, which is requested once the components (§3) are set up; the plan asks that the README mention Weblate (it carries the translation badge).
+
 1. Sign in at https://hosted.weblate.org (your GitHub account works). Use your own account, never a shared or bot one.
 2. Open https://hosted.weblate.org/hosting/ and start a **Libre** project for Cloudhal. Describe it as "Cloudhal Studio, the admin app of an open-source (Apache-2.0) site platform", and give the repository URL https://github.com/cloudhal-dev/cloudhal.
 3. If Weblate asks for anything beyond what is listed here (a review of the project, a contact), answer it yourself. Write to sales@weblate.org if the hosting page is unclear.
 
 ## 2. Repository access (you)
 
-Weblate is Git-based: it reads the translation files from a branch and pushes translators' work back as commits.
-- Give Weblate access to the repository the way its project settings offer: a deploy key with write access, or the Weblate GitHub app.
-- Allow push to the **`i18n` branch** only, never `main`. If `main` is protected (it is), Weblate cannot push there anyway; do not add Weblate to any bypass list.
+Weblate is Git-based: it reads the translation files from a branch and sends translators' work back as commits. **Weblate gets no write access to this repository**: no deploy key, and not the Weblate GitHub app (which pushes branches into the repository itself and needs *Contents* write).
+- Why: the `yank-list` branch's ruleset (id 27299802) lets **every deploy key** bypass it (`DeployKey: always`). A write deploy key for Weblate could push to or rewrite `yank-list` past its append-only rules; `yanked.json` is signed, but a replayed older signed list could undo yanks for consumers that keep no state.
+- Instead Weblate uses its **GitHub pull-request mode** (VCS *GitHub*, §3): the `weblate` GitHub user (https://github.com/weblate, id 1607653) pushes to its own fork, `weblate/cloudhal`, and opens or updates one pull request into `i18n`. Reading the public repository needs no credentials.
+- The workflow's `weblate-pr` job merges that pull request into `i18n` (see below); nobody merges it by hand, and a PR into `i18n` from anyone else is left alone.
 - Add Weblate's webhook so it pulls when the branch changes: repository *Settings › Webhooks*, payload URL `https://hosted.weblate.org/hooks/github/`, content type `application/json`, *Just the push event*.
 - For the import pull requests (§4), install a GitHub App of your own on this repository with *Contents* and *Pull requests* write, and set its client ID as the repository variable `I18N_APP_CLIENT_ID` and its private key as the secret `I18N_APP_PRIVATE_KEY`. Without it the workflow only reports what waits for import. A pull request opened with the workflow's own token would not run CI, so the App is needed.
 
@@ -36,7 +39,8 @@ i18n/<locale>/<file>.json         one language, nested JSON, ICU MessageFormat 1
 
 `.github/workflows/i18n-branch.yml` keeps it current; nobody edits it by hand:
 - **sync** (main → `i18n`): on every push to `main` that touches a catalog (and by hand: Actions › i18n branch › Run workflow › sync). The first run creates the branch. Run it once before you create the components.
-- **import** (`i18n` → main): daily (and by hand › import). It merges the branch into main's catalogs, runs `pnpm i18n:import` and its catalog tests, and opens or updates one pull request from `i18n/weblate-import`. A person merges it after CI. The PR changes no `reviewed` flag.
+- **weblate-pr** (Weblate's PR → `i18n`): daily, before import (and by hand › import). It finds the open PRs into `i18n` by `weblate` from a fork `weblate/…`, fetches each head as git objects only (no checkout, no `pull_request_target`, none of its code runs), and refuses it unless it only modifies existing `i18n/<locale>/<file>.json` files of a registered language other than English, as plain files with nested JSON string values (`node scripts/i18n-branch.ts check-pr`): never `i18n/en/`, `descriptions.json`, a new or deleted file, a symlink or anything else. A PR that passes is merged into `i18n` through the API, pinned to the commit it checked; one that fails stays open and the run fails, so it shows in Actions. Merging (rather than leaving the PR open until main has the strings) keeps Weblate's commits in `i18n`'s history, so its next rebase is a fast-forward and the PR closes as merged; a long-lived PR would instead meet the same lines rewritten by sync and stop on a rebase conflict.
+- **import** (`i18n` → main): daily, after weblate-pr (and by hand › import). It merges the branch into main's catalogs, runs `pnpm i18n:import` and its catalog tests, and opens or updates one pull request from `i18n/weblate-import`. A person merges it after CI. The PR changes no `reviewed` flag.
 - Both merge per key against the last sync commit (the `I18n-Source:` trailer): whoever changed a key since then wins; if both did, the Weblate value wins and the PR lists the key. A new English key reaches Weblate with main's AI draft; a key removed on main disappears from the branch.
 - By hand, from a checkout of `main`: `git fetch origin i18n`, `node scripts/i18n-branch.ts stage`, `pnpm i18n:import`, then a PR.
 
@@ -53,14 +57,15 @@ i18n/<locale>/<file>.json         one language, nested JSON, ICU MessageFormat 1
 
 Then give reviewers the *Review strings* permission per language (*Users* › teams, or a reviewer team per language).
 
-**Components**: one per catalog file, all from the same repository and branch, 20 today: `core`, `status` and the 18 namespaces `aiSettings`, `analytics`, `analyticsSettings`, `appearance`, `bodyEditor`, `build`, `collections`, `comments`, `commentsSettings`, `connectedAgents`, `fields`, `listings`, `media`, `menus`, `oauthConsent`, `readers`, `scheduleSettings`, `schedules`. Create the first (`core`) from the repository and the others with *Additional component from the same repository* (they share its clone). For each, `<file>` being its name:
+**Components**: one per catalog file, all from the same repository and branch, 20 today: `core`, `status` and the 18 namespaces `aiSettings`, `analytics`, `analyticsSettings`, `appearance`, `bodyEditor`, `build`, `collections`, `comments`, `commentsSettings`, `connectedAgents`, `fields`, `listings`, `media`, `menus`, `oauthConsent`, `readers`, `scheduleSettings`, `schedules`. Create the first (`core`) from the repository and the others with *Additional component from the same repository* (they share its clone and its one pull request). For each, `<file>` being its name:
 
 | Setting | Value |
 |---|---|
-| Version control system | GitHub (or Git with the deploy key) |
-| Source code repository | `https://github.com/cloudhal-dev/cloudhal` (`git@github.com:cloudhal-dev/cloudhal.git` with a deploy key) |
-| Repository branch | `i18n` |
-| Push branch | empty (pushes to `i18n`) |
+| Version control system | **GitHub** (pull requests from Weblate's fork; never *Git* with a deploy key, never the GitHub app) |
+| Source code repository | `https://github.com/cloudhal-dev/cloudhal.git` for `core`; `weblate://cloudhal/core` for the other 19 (they share its clone, so Weblate opens one PR for all) |
+| Repository branch | `i18n` (the PRs' base) |
+| Repository push URL | empty (Weblate pushes to its fork) |
+| Push branch | empty: Weblate names the branch in its fork itself (`weblate-cloudhal-core`); the PR goes from there into `i18n` |
 | File format | JSON nested structure file (`json-nested`) |
 | File mask | `i18n/*/<file>.json` |
 | Monolingual base language file | `i18n/en/<file>.json` |
@@ -71,9 +76,10 @@ Then give reviewers the *Review strings* permission per language (*Users* › te
 | Manage strings | off |
 | Translation flags | `icu-message-format` (ICU syntax and placeholders, RFC-0032) |
 | Translation quality filter (commit) | Commit all translations regardless of quality |
-| Merge style | Rebase |
+| Merge style | Rebase (Weblate rebases its fork branch onto `i18n` after each sync) |
 | Push on commit | on, with a short commit delay |
 | Source language | English |
+| File format parameters | JSON indentation 2, keys not sorted, if the component offers these: the files then stay byte-for-byte what `pnpm i18n:export` writes, and diffs show only changed strings |
 
 After the first scan, check that every language shows up: Weblate should read `zh-Hans` as Chinese (Simplified) and `pt-BR` as Portuguese (Brazil). If it does not, add a language alias in the component's language mapping.
 
@@ -91,16 +97,16 @@ Approvals never leave Weblate: the files hold text, not states. So **you set `re
 
 Do not install add-ons that change states in bulk on the drafts (*Bulk edit* to *Approved*). Marking them *Needs editing* instead is allowed but not needed: *Waiting for review* already says that nobody has checked them.
 
-### What the PM needs from you afterwards
+### Where the project is linked
 
-The project's URL. Its engage page, `https://hosted.weblate.org/engage/<project>/`, replaces the placeholder `TRANSLATION_REVIEW_URL` in `apps/studio/src/lib/translation-review.ts` (Studio's language menus link there) and the links in `docs/guides/help-translate.md` and `docs/i18n-review/calls/`.
+The engage page, https://hosted.weblate.org/engage/cloudhal/, is `TRANSLATION_REVIEW_URL` in `apps/studio/src/lib/translation-review.ts` (Studio's language menus link there) and the link in README.md (with the status badge `https://hosted.weblate.org/widget/cloudhal/svg-badge.svg`), CONTRIBUTING.md, `docs/guides/help-translate.md` and `docs/i18n-review/calls/`. If the project moves, change all of them.
 
 ## 4. What agents do, and what stays yours
 
 | Agents (in PRs you review) | You |
 |---|---|
-| Keep the `i18n` branch tooling working (`scripts/i18n-branch.ts`, the workflow) | Create the account, apply, accept Weblate's terms, create the project and components |
-| Review and fix the import PRs when a check fails | Give repository access (push to `i18n` only), the webhook and the import App |
+| Keep the `i18n` branch tooling working (`scripts/i18n-branch.ts`, the workflow) | Create the account, apply, accept Weblate's terms, create the project and components (GitHub mode) |
+| Review and fix the import PRs when a check fails | The webhook and the import App; never a deploy key or write access for Weblate |
 | Draft new strings and run the AI consistency pass (`translate` skill) on `main`, uploading nothing themselves | Invite and approve reviewers; set `reviewed: true` when Weblate shows a language fully approved |
 | Keep English the only hand-edited catalog | Settle disputes about terms (glossary); decide paid proofreading (ADR-0034) |
 
@@ -251,7 +257,7 @@ Use one verb for approve across the consent screen and the setup hints, the same
 
 ## 7. Reviewing your language
 
-Thank you for reviewing. Once the Weblate project exists, review there: `docs/guides/help-translate.md` says how. Without Weblate (or if you prefer Git), review in the repository:
+Thank you for reviewing. Review on [Weblate](https://hosted.weblate.org/engage/cloudhal/): `docs/guides/help-translate.md` says how. If you prefer Git, review in the repository:
 
 1. Export your language: `pnpm i18n:export` writes `.i18n/<locale>/<file>.json` for every language, with English in `.i18n/en/` and each key's English text and translator note in `.i18n/descriptions.json`.
 2. Read [the QA report](../i18n-review/qa-2026-11.md) for your language: what was fixed and the open review items. Use the glossary above.

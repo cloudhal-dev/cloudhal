@@ -9,12 +9,20 @@ name: i18n branch
 #
 # - sync (push to main that touches a catalog, or Run workflow › sync): main → `i18n`, pushed with
 #   this job's token. A push from GITHUB_TOKEN starts no other workflow, so it cannot loop.
-# - import (daily, or Run workflow › import): `i18n` → main as one pull request from
-#   `i18n/weblate-import`, after `pnpm i18n:import` and its catalog tests pass. It needs a GitHub
-#   App (the I18N_APP_CLIENT_ID variable and I18N_APP_PRIVATE_KEY secret, contents and pull
-#   requests write on this repository), because a pull request opened with GITHUB_TOKEN would not
-#   run CI. Without the App it logs what is waiting and changes nothing. A person merges the PR.
-# Weblate's own push goes to `i18n` with its deploy key or GitHub App, never to main.
+# - weblate-pr (daily, or Run workflow › import): Weblate has no write access to this repository
+#   (no deploy key, no app with contents write: the yank-list ruleset lets every deploy key
+#   bypass it). Hosted Weblate's "GitHub" VCS pushes to its own fork as the `weblate` user (id
+#   1607653) and opens one pull request into `i18n`. This job fetches that PR's head as git
+#   objects only (never a checkout, never `pull_request_target`, none of its code runs), checks
+#   that it changes nothing but existing `i18n/<locale>/<file>.json` translation files with plain
+#   nested JSON (`node scripts/i18n-branch.ts check-pr`), and merges it into `i18n` through the
+#   API, pinned to the head it checked. A PR from anyone else, or one that fails the check, is
+#   left open and reported.
+# - import (after weblate-pr): `i18n` → main as one pull request from `i18n/weblate-import`, after
+#   `pnpm i18n:import` and its catalog tests pass. It needs a GitHub App (the I18N_APP_CLIENT_ID
+#   variable and I18N_APP_PRIVATE_KEY secret, contents and pull requests write on this
+#   repository), because a pull request opened with GITHUB_TOKEN would not run CI. Without the App
+#   it logs what is waiting and changes nothing. A person merges the PR.
 
 on:
   push:
@@ -89,9 +97,72 @@ jobs:
           echo "::error title=i18n branch::the push to i18n was rejected three times"
           exit 1
 
+  weblate-pr:
+    name: Weblate's PR → i18n
+    if: github.event_name == 'schedule' || inputs.run == 'import'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      REPO: ${{ github.repository }}
+      # Hosted Weblate's GitHub user (https://github.com/weblate); its PRs come from its fork.
+      WEBLATE_LOGIN: weblate
+      WEBLATE_ID: "1607653"
+    steps:
+      # main's own scripts; nothing from the PR is checked out.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Check and merge Weblate's pull requests into i18n
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! git fetch -q --no-tags origin +refs/heads/i18n:refs/remotes/origin/i18n 2>/dev/null; then
+            echo "::notice title=No i18n branch::run the sync first"
+            exit 0
+          fi
+          refused=0
+          # Every open PR into i18n; only Weblate's, from a fork Weblate owns, is considered.
+          gh api --paginate "repos/$REPO/pulls?state=open&base=i18n&per_page=100" \
+            --jq '.[] | "\(.number) \(.head.sha) \(.user.login) \(.user.id) \(.head.repo.full_name // "")"' \
+            > "$RUNNER_TEMP/prs.txt"
+          while read -r NUM SHA LOGIN USER_ID HEADREPO; do
+            if [ "$LOGIN" != "$WEBLATE_LOGIN" ] || [ "$USER_ID" != "$WEBLATE_ID" ] || [[ "$HEADREPO" != "$WEBLATE_LOGIN/"* ]]; then
+              echo "::notice title=Not Weblate's::#$NUM by $LOGIN from $HEADREPO is left alone"
+              continue
+            fi
+            # git objects only: the PR's files are read by check-pr, never run or checked out
+            git fetch -q --no-tags origin "+refs/pull/$NUM/head:refs/remotes/weblate/$NUM"
+            if [ "$(git rev-parse "refs/remotes/weblate/$NUM")" != "$SHA" ]; then
+              echo "::warning title=Weblate PR moved::#$NUM changed while it was fetched; next run"
+              continue
+            fi
+            if ! node scripts/i18n-branch.ts check-pr --ref origin/i18n --head "refs/remotes/weblate/$NUM"; then
+              echo "::error title=Weblate PR refused::#$NUM changes more than translation files; not merged"
+              refused=1
+              continue
+            fi
+            # `sha` pins the merge to the commit just checked: a later push makes it fail.
+            if gh api -X PUT "repos/$REPO/pulls/$NUM/merge" -f sha="$SHA" -f merge_method=merge \
+              -f commit_title="chore(i18n): translations from Weblate (#$NUM)" > /dev/null; then
+              echo "Merged #$NUM ($SHA) into i18n"
+            else
+              echo "::warning title=Weblate PR not merged::#$NUM could not be merged (conflict with i18n?); Weblate rebases it on its next update"
+            fi
+          done < "$RUNNER_TEMP/prs.txt"
+          exit "$refused"
+
   import:
     name: i18n → PR to main
-    if: github.event_name == 'schedule' || inputs.run == 'import'
+    needs: weblate-pr
+    # also when a Weblate PR was refused: what is already on i18n still comes to main
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.run == 'import') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
