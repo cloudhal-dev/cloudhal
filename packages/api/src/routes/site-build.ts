@@ -94,11 +94,15 @@ export const siteBuild: Hono<Env> = new Hono<Env>().get("/", async (c) => {
   const audit = c.get("audit");
   if (!service || service.siteId !== siteId || !audit)
     return c.json({ enabled: false } satisfies SiteBuildStatus);
+  // The state first (#338): the queue records a build's row before it goes idle, so `idle` read
+  // here means the row read next is that build's. Read after the awaits, a build that ended
+  // meanwhile answered `idle` beside the previous build's row.
+  const state = service.state();
   const [row] = await audit.list({ siteId, tool: SITE_BUILD_TOOL, limit: 1 });
   const served = service.served ? await service.served().catch(() => undefined) : undefined;
   return c.json({
     enabled: true,
-    state: service.state(),
+    state,
     last: lastOf(row, readsAudit(c)),
     ...(served !== undefined ? { served } : {}),
   } satisfies SiteBuildStatus);

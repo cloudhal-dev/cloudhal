@@ -84,6 +84,11 @@ export interface StudioHandle {
   readonly setup?: StudioSetup;
   /** For the operator: a Studio reachable beyond this machine without `--base-url` (#165). */
   readonly warnings: readonly string[];
+  /**
+   * The site rebuild when `CLOUDHAL_SITE_BUILD` is on (#150): `idle()` resolves once nothing is
+   * queued or running, every finished build's `site.build` row already written (#338).
+   */
+  readonly siteBuild?: { idle(): Promise<void> };
   stop(): Promise<void>;
 }
 
@@ -94,6 +99,11 @@ async function exists(p: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** `StudioHandle.siteBuild` when the rebuild is on (#338). */
+function siteBuildHandle(siteBuild: LocalSiteBuild | undefined): Pick<StudioHandle, "siteBuild"> {
+  return siteBuild ? { siteBuild: { idle: () => siteBuild.rebuilder.idle() } } : {};
 }
 
 /** Paths the API owns; never answered with the Studio SPA. */
@@ -230,6 +240,7 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
       ? { setup: { url: `${url}login#setup=${firstOwner.token}`, tokenSource: firstOwner.source } }
       : {}),
     warnings: warning ? [warning] : [],
+    ...siteBuildHandle(siteBuild),
     stop: async () => {
       stopRollups();
       ticker?.stop();
