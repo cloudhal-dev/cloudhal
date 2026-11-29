@@ -79,6 +79,10 @@ With `RELEASE_BUNDLES` unset, the release runs the same order (tag, draft, npm, 
 
 Issues labelled `good first issue` and `help wanted` are curated for newcomers; most live in capabilities, starters and docs, which do not touch the core graph. Larger changes start as an RFC in `docs/rfcs/` (see [GOVERNANCE.md](GOVERNANCE.md)).
 
+## Help translate Cloudhal
+
+17 of Studio's 19 languages are machine translations waiting for people who speak them ([docs/guides/help-translate.md](docs/guides/help-translate.md)). Review happens on Hosted Weblate once the project is live, or in the repository: edit `.i18n/<locale>/*.json` from `pnpm i18n:export` and run `pnpm i18n:import --locale <locale>` ([the translation guide, §7](docs/guides/translations-weblate.md#7-reviewing-your-language)). Only English (`en.ts`, `lazy/<ns>.en.ts`, `status-strings/en.ts`) is edited by hand; never edit another language's `.ts` file, and never set `reviewed: true` yourself: the owner does that when people have approved the whole language on Weblate (ADR-0034). Each language has a `help wanted` issue with what to look at first.
+
 ## Coding agents
 
 If you are a coding agent (Claude Code, Codex, Cursor, …), read [`AGENTS.md`](AGENTS.md) first; repo-specific skills live in `.agents/skills/`.

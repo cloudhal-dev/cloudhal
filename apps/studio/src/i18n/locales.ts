@@ -17,8 +17,10 @@ export interface LocaleInfo {
   /**
    * Whether a person who speaks the language has reviewed its catalogs. `false` is an AI draft
    * (the `translate` skill and a second consistency pass, ADR-0034) awaiting that review; the
-   * language menus show only the name, so this stays a note for maintainers. Only a reviewer sets
-   * it to `true`.
+   * language menus list it under "Machine translated" and, while Studio speaks it, link to the
+   * translation project (ADR-0034 amendment of 2026-11-29, `lib/translation-review.ts`). It
+   * becomes `true` only when people who speak it have approved every string on Weblate; agents
+   * never set it.
    */
   reviewed: boolean;
   /**

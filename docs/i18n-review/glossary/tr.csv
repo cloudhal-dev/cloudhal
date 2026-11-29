@@ -1,0 +1,39 @@
+source,target,developer_comments
+collection,koleksiyon,"Coined term, Content (translations-weblate.md §6)"
+entry,kayıt,"Coined term, Content (translations-weblate.md §6)"
+field,alan,"Coined term, Content (translations-weblate.md §6)"
+listing fields,liste alanları,"Coined term, Content (translations-weblate.md §6)"
+structured data,yapılandırılmış veri,"Coined term, Content (translations-weblate.md §6)"
+expiry,sona erme,"Coined term, Expiry (translations-weblate.md §6)"
+Leave lists,Listelerden çıkar,"Coined term, Expiry (translations-weblate.md §6)"
+Hide the page,Sayfayı gizle,"Coined term, Expiry (translations-weblate.md §6)"
+Ended (collection rule),Sona erdi (koleksiyon kuralı),"Coined term, Expiry (translations-weblate.md §6)"
+is before,öncesinde,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or before,aynı gün ya da öncesinde,"Coined term, Comparison operators (translations-weblate.md §6)"
+is after,sonrasında,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or after,aynı gün ya da sonrasında,"Coined term, Comparison operators (translations-weblate.md §6)"
+is less than,küçüktür,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at most,en fazla,"Coined term, Comparison operators (translations-weblate.md §6)"
+is greater than,büyüktür,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at least,en az,"Coined term, Comparison operators (translations-weblate.md §6)"
+connected agent,bağlı agent,"Coined term, Agents and identity (translations-weblate.md §6)"
+agent key,agent anahtarı,"Coined term, Agents and identity (translations-weblate.md §6)"
+self-registered,kendini kaydetmiş,"Coined term, Agents and identity (translations-weblate.md §6)"
+not verified,doğrulanmamış,"Coined term, Agents and identity (translations-weblate.md §6)"
+setup link,kurulum bağlantısı,"Coined term, Agents and identity (translations-weblate.md §6)"
+permissions,izinler,"Coined term, Consent screen (translations-weblate.md §6)"
+agent mode,agent modu,"Coined term, Consent screen (translations-weblate.md §6)"
+Approve,Onayla,"Coined term, Consent screen (translations-weblate.md §6)"
+Deny,Reddet,"Coined term, Consent screen (translations-weblate.md §6)"
+Disconnect,Bağlantıyı kes,"Coined term, Consent screen (translations-weblate.md §6)"
+Cloudhal,Cloudhal,Keep as is: a product or technical name (translations-weblate.md §6)
+Studio,Studio,Keep as is: a product or technical name (translations-weblate.md §6)
+MCP,MCP,Keep as is: a product or technical name (translations-weblate.md §6)
+OAuth,OAuth,Keep as is: a product or technical name (translations-weblate.md §6)
+URL,URL,Keep as is: a product or technical name (translations-weblate.md §6)
+JSON,JSON,Keep as is: a product or technical name (translations-weblate.md §6)
+Markdown,Markdown,Keep as is: a product or technical name (translations-weblate.md §6)
+Snapshot,Snapshot,Keep as is: a product or technical name (translations-weblate.md §6)
+Release,Release,Keep as is: a product or technical name (translations-weblate.md §6)
+SEO,SEO,Keep as is: a product or technical name (translations-weblate.md §6)
+sitemap.xml,sitemap.xml,Keep as is: a product or technical name (translations-weblate.md §6)

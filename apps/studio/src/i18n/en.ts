@@ -55,6 +55,13 @@ export const en = {
     dark: "Dark",
     system: "System",
   },
+  /** ADR-0034 amendment (2026-11-29, #112): the language menus say which languages are machine translations. */
+  translationReview: {
+    /** Heading over the machine-translated languages in the language menus. Translate it in the language itself. */
+    machineTranslated: "Machine translated",
+    /** Link to the translation project, shown beside the language menu while Studio speaks a machine-translated language. */
+    helpReview: "Machine translated · help review",
+  },
   auth: {
     signInTitle: "Welcome back",
     signUpTitle: "Create your account",

@@ -1,0 +1,39 @@
+source,target,developer_comments
+collection,coleção,"Coined term, Content (translations-weblate.md §6)"
+entry,entrada,"Coined term, Content (translations-weblate.md §6)"
+field,campo,"Coined term, Content (translations-weblate.md §6)"
+listing fields,campos de listagem,"Coined term, Content (translations-weblate.md §6)"
+structured data,dados estruturados,"Coined term, Content (translations-weblate.md §6)"
+expiry,expiração,"Coined term, Expiry (translations-weblate.md §6)"
+Leave lists,Sair das listas,"Coined term, Expiry (translations-weblate.md §6)"
+Hide the page,Ocultar a página,"Coined term, Expiry (translations-weblate.md §6)"
+Ended (collection rule),Encerrada (regra da coleção),"Coined term, Expiry (translations-weblate.md §6)"
+is before,é antes de,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or before,é em ou antes de,"Coined term, Comparison operators (translations-weblate.md §6)"
+is after,é depois de,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or after,é em ou depois de,"Coined term, Comparison operators (translations-weblate.md §6)"
+is less than,é menor que,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at most,é no máximo,"Coined term, Comparison operators (translations-weblate.md §6)"
+is greater than,é maior que,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at least,é no mínimo,"Coined term, Comparison operators (translations-weblate.md §6)"
+connected agent,agente conectado,"Coined term, Agents and identity (translations-weblate.md §6)"
+agent key,chave de agente,"Coined term, Agents and identity (translations-weblate.md §6)"
+self-registered,autorregistrado,"Coined term, Agents and identity (translations-weblate.md §6)"
+not verified,não verificado,"Coined term, Agents and identity (translations-weblate.md §6)"
+setup link,link de configuração,"Coined term, Agents and identity (translations-weblate.md §6)"
+permissions,permissões,"Coined term, Consent screen (translations-weblate.md §6)"
+agent mode,modo do agente,"Coined term, Consent screen (translations-weblate.md §6)"
+Approve,Aprovar,"Coined term, Consent screen (translations-weblate.md §6)"
+Deny,Recusar,"Coined term, Consent screen (translations-weblate.md §6)"
+Disconnect,Desconectar,"Coined term, Consent screen (translations-weblate.md §6)"
+Cloudhal,Cloudhal,Keep as is: a product or technical name (translations-weblate.md §6)
+Studio,Studio,Keep as is: a product or technical name (translations-weblate.md §6)
+MCP,MCP,Keep as is: a product or technical name (translations-weblate.md §6)
+OAuth,OAuth,Keep as is: a product or technical name (translations-weblate.md §6)
+URL,URL,Keep as is: a product or technical name (translations-weblate.md §6)
+JSON,JSON,Keep as is: a product or technical name (translations-weblate.md §6)
+Markdown,Markdown,Keep as is: a product or technical name (translations-weblate.md §6)
+Snapshot,Snapshot,Keep as is: a product or technical name (translations-weblate.md §6)
+Release,Release,Keep as is: a product or technical name (translations-weblate.md §6)
+SEO,SEO,Keep as is: a product or technical name (translations-weblate.md §6)
+sitemap.xml,sitemap.xml,Keep as is: a product or technical name (translations-weblate.md §6)
