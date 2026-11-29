@@ -69,12 +69,13 @@ export const LISTINGS_INPUT: Record<string, JsonSchema> = {
   ),
   structuredData: nullable(
     "StructuredDataPreset",
-    `A JSON-LD preset the entry pages emit instead of BlogPosting: a type and its properties, each mapped to a source ({"kind":"field","field":"startsAt"}, {"kind":"entry","property":"title"}, {"kind":"site","property":"name"} or {"kind":"constant","value":"EUR"}). Unmapped paths with a default read it; required values (*) come from the entry, never a constant. Paths: ${presetSummary()}. Check an entry's output with preview_structured_data. null removes it`,
+    `A JSON-LD preset the entry pages emit instead of BlogPosting: a type and its properties, each mapped to a source ({"kind":"field","field":"startsAt"}, {"kind":"entry","property":"title"}, {"kind":"site","property":"name"}, {"kind":"constant","value":"EUR"}, or the entry a single reference field with one target collection names: {"kind":"reference","field":"venue","property":"title"} (title, url or summary) or {"kind":"reference","field":"venue","targetField":"city"} (a field of the target collection, by the same type rules)). Unmapped paths with a default read it; required values (*) come from the entry, never a constant. Paths: ${presetSummary()}. Check an entry's output with preview_structured_data. null removes it`,
     {
       StructuredDataPreset: DEFS.StructuredDataPreset,
       StructuredDataSource: DEFS.StructuredDataSource,
       EntryValueProperty: DEFS.EntryValueProperty,
       SiteValueProperty: DEFS.SiteValueProperty,
+      ReferenceValueProperty: DEFS.ReferenceValueProperty,
       FieldKey: DEFS.FieldKey,
     },
   ),
@@ -156,6 +157,8 @@ function sourceText(source: StructuredDataSource): string {
       return `site ${source.property}`;
     case "constant":
       return `"${quote(source.value, 30)}"`;
+    case "reference":
+      return `${source.field}'s ${source.targetField ?? source.property ?? "title"}`;
     default:
       return "?";
   }
@@ -227,6 +230,8 @@ interface PathView {
   fields: readonly string[];
   entry: readonly string[];
   site: readonly string[];
+  /** RFC-0045 step 8b: a referenced entry's card properties the path takes. */
+  reference: readonly string[];
   constant: boolean;
   vocabulary?: string[];
 }
@@ -242,6 +247,7 @@ function pathsOf(type: PresetType): PathView[] {
       fields: [...sources.fields, ...(spec.alsoFields ?? [])],
       entry: sources.entry,
       site: sources.site,
+      reference: sources.reference,
       constant: sources.constant && !spec.required,
       ...(spec.vocabulary ? { vocabulary: VOCABULARIES[spec.vocabulary].map((v) => v.key) } : {}),
     };

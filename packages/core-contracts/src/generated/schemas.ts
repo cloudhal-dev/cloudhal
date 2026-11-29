@@ -1610,6 +1610,15 @@ export const SiteSchema = {
       "pattern": "^/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$",
       "maxLength": 1024
     },
+    "ReferenceValueProperty": {
+      "type": "string",
+      "description": "RFC-0045 step 8b: card properties of a referenced entry a structured-data property may read.",
+      "enum": [
+        "title",
+        "url",
+        "summary"
+      ]
+    },
     "Revision": {
       "type": "integer",
       "description": "Monotonic per-node revision used for optimistic locking (compare-and-swap on write).",
@@ -2030,6 +2039,33 @@ export const SiteSchema = {
               "minLength": 1,
               "maxLength": 200,
               "pattern": "^[^\\x00-\\x1F\\x7F]+$"
+            }
+          }
+        },
+        {
+          "title": "ReferenceValueSource",
+          "type": "object",
+          "description": "RFC-0045 step 8b: the entry a single reference field (one target collection) names, as the view picks its member: a card property, or one of the target collection's fields. Exactly one of property and targetField (in code).",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "field"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "reference"
+              ]
+            },
+            "field": {
+              "$ref": "#/$defs/FieldKey"
+            },
+            "property": {
+              "$ref": "#/$defs/ReferenceValueProperty"
+            },
+            "targetField": {
+              "$ref": "#/$defs/FieldKey"
             }
           }
         }

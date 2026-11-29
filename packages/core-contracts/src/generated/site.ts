@@ -81,7 +81,11 @@ export type SubFieldDefinition =
  * via the `definition` "StructuredDataSource".
  */
 export type StructuredDataSource =
-  FieldValueSource | EntryValueSource | SiteValueSource | ConstantValueSource;
+  | FieldValueSource
+  | EntryValueSource
+  | SiteValueSource
+  | ConstantValueSource
+  | ReferenceValueSource;
 /**
  * RFC-0042: entry properties a structured-data property may read.
  *
@@ -97,6 +101,13 @@ export type EntryValueProperty =
  * via the `definition` "SiteValueProperty".
  */
 export type SiteValueProperty = "name" | "url" | "logo";
+/**
+ * RFC-0045 step 8b: card properties of a referenced entry a structured-data property may read.
+ *
+ * This interface was referenced by `Site`'s JSON-Schema
+ * via the `definition` "ReferenceValueProperty".
+ */
+export type ReferenceValueProperty = "title" | "url" | "summary";
 /**
  * RFC-0025 §2: one optional surface (kind `surface`) above the footer's columns, built and checked like any surface; the store refuses other section kinds.
  */
@@ -1066,6 +1077,15 @@ export interface SiteValueSource {
 export interface ConstantValueSource {
   kind: "constant";
   value: string;
+}
+/**
+ * RFC-0045 step 8b: the entry a single reference field (one target collection) names, as the view picks its member: a card property, or one of the target collection's fields. Exactly one of property and targetField (in code).
+ */
+export interface ReferenceValueSource {
+  kind: "reference";
+  field: FieldKey;
+  property?: ReferenceValueProperty;
+  targetField?: FieldKey;
 }
 /**
  * Theme (a.k.a. Experience) applied by the renderer. Config is theme-defined and validated by the theme's own schema, not here.

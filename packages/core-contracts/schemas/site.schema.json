@@ -248,8 +248,35 @@
               "pattern": "^[^\\x00-\\x1F\\x7F]+$"
             }
           }
+        },
+        {
+          "title": "ReferenceValueSource",
+          "type": "object",
+          "description": "RFC-0045 step 8b: the entry a single reference field (one target collection) names, as the view picks its member: a card property, or one of the target collection's fields. Exactly one of property and targetField (in code).",
+          "additionalProperties": false,
+          "required": ["kind", "field"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": ["reference"]
+            },
+            "field": {
+              "$ref": "#/$defs/FieldKey"
+            },
+            "property": {
+              "$ref": "#/$defs/ReferenceValueProperty"
+            },
+            "targetField": {
+              "$ref": "#/$defs/FieldKey"
+            }
+          }
         }
       ]
+    },
+    "ReferenceValueProperty": {
+      "type": "string",
+      "description": "RFC-0045 step 8b: card properties of a referenced entry a structured-data property may read.",
+      "enum": ["title", "url", "summary"]
     },
     "EntryValueProperty": {
       "type": "string",

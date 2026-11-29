@@ -7,7 +7,9 @@
  * The document is built by core-ts's pure `structuredDataFor` from typed values (resolved, so a
  * translation reads its original's non-localized ones), capped at 32 KB, and rendered through
  * `jsonLdText` by `SeoHead.astro` like every other JSON-LD block. An entry missing a required value
- * keeps its `BlogPosting`; the `BreadcrumbList` always stays.
+ * keeps its `BlogPosting`; the `BreadcrumbList` always stays. RFC-0045 step 8b: reference sources
+ * read the member the source's `groupMembers` shows (`structured-data-references.ts`); a source
+ * without `groupMembers` gives them nothing.
  */
 import type { Asset, ContentEntry } from "@cloudhal/core-contracts";
 import { entryPath } from "@cloudhal/core-ts";
@@ -20,6 +22,9 @@ import {
 import { loadAssetIndex, type MediaContext, socialImageUrl } from "./media.ts";
 import type { HeadMeta } from "./seo.ts";
 import type { GraphSource } from "./source.ts";
+import { referencedValues } from "./structured-data-references.ts";
+
+export { previewGroupMembers } from "./structured-data-references.ts";
 
 export interface StructuredDataOptions {
   /** The site's public origin (`siteOrigin`); every URL in the document is absolute on it. */
@@ -29,7 +34,7 @@ export interface StructuredDataOptions {
 }
 
 type StructuredDataSource = Pick<GraphSource, "site"> &
-  Partial<Pick<GraphSource, "entryById" | "assets">>;
+  Partial<Pick<GraphSource, "entryById" | "assets" | "groupMembers">>;
 
 /** The asset index to resolve image fields, the cover image and the site logo with. */
 async function assetsFor(
@@ -56,8 +61,11 @@ export async function entryStructuredData(
   const resolved = resolveFields(site, entry, original);
   const assets = await assetsFor(source, options.media);
   const { origin } = options;
+  // RFC-0045 step 8b: the members reference sources read, as this view shows them.
+  const references = await referencedValues({ source, site, entry, resolved, origin });
   return structuredDataFor(site, resolved, entry, {
     origin,
+    ...(references ? { references } : {}),
     entryUrl: `${origin}${entryPath(site, entry)}`,
     imageUrl: (image) => {
       const asset = image.assetId ? assets.get(image.assetId) : undefined;

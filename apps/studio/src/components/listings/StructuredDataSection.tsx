@@ -65,7 +65,7 @@ export function StructuredDataSection({
   const rows = type ? presetRows(type) : [];
   const paths = rows.map((r) => r.path);
   const issues = useMemo(() => {
-    const live = preset ? checkPreset(preset, defs, "preset") : [];
+    const live = preset ? checkPreset(preset, defs, "preset", site.collections) : [];
     const all = [...live, ...issuesOf(save.error)];
     const byRow = new Map<string, string[]>();
     for (const i of all) {
@@ -134,6 +134,7 @@ export function StructuredDataSection({
                 spec={spec}
                 defs={defs}
                 defaultLocale={site.defaultLocale}
+                collections={site.collections}
                 choice={draft[path]?.choice ?? (spec.default ? "default" : "none")}
                 constant={draft[path]?.constant ?? ""}
                 issues={issues.get(path) ?? []}

@@ -11,6 +11,7 @@ import type {
   StructuredDataSource,
 } from "@cloudhal/core-contracts";
 import { markdownToPlain, offsetMs } from "../fields/conversions.ts";
+import type { ResolvedFields } from "../fields/resolve.ts";
 import type { SiteFields } from "../fields/types.ts";
 import { isCalendarDay } from "../fields/value-checks.ts";
 import { type PathSpec, vocabularyEntry } from "./table.ts";
@@ -27,6 +28,17 @@ export interface StructuredDataSite extends SiteFields {
 export type StructuredDataEntry = Pick<ContentEntry, "collection" | "title" | "body"> &
   Partial<Pick<ContentEntry, "summary" | "coverImage" | "publishedAt" | "updatedAt">>;
 
+/**
+ * RFC-0045 step 8b: the member a reference field shows (`pickMember` through the view), its
+ * resolved values (`resolveFields` with its original) and its public URL.
+ */
+export interface ReferencedValues {
+  readonly member: Pick<ContentEntry, "title"> & Partial<Pick<ContentEntry, "summary">>;
+  readonly fields: ResolvedFields;
+  /** The member's public URL (absolute, or a path on `origin`). */
+  readonly url?: string | undefined;
+}
+
 /** What only the caller knows: where the site and the entry live, and where assets are served. */
 export interface StructuredDataContext {
   /** The site's public origin (`https://example.com`); relative URLs resolve against it. */
@@ -37,6 +49,11 @@ export interface StructuredDataContext {
   readonly imageUrl?:
     | ((image: { assetId?: string; src?: string }) => string | undefined)
     | undefined;
+  /**
+   * RFC-0045 step 8b: per reference field a preset source names, the member it shows. A field
+   * without one (no value, no member the view shows) emits nothing for its paths.
+   */
+  readonly references?: ReadonlyMap<string, ReferencedValues> | undefined;
 }
 
 /** One value source and the path it fills. */
@@ -197,7 +214,8 @@ const FIELD: Record<FieldDefinition["type"], FieldStep> = {
   select(value, _def, { spec }) {
     return fromVocabulary(spec, value);
   },
-  // RFC-0045: no value until rollout step 8 (`ReferenceValueSource`); a repeater never maps.
+  // RFC-0045: a reference maps through `ReferenceValueSource` (step 8b), never as a field source
+  // (no kind takes the type); a repeater never maps.
   reference: () => undefined,
   repeater: () => undefined,
 };
@@ -239,6 +257,31 @@ function fromSite(property: string, { site, ctx }: ConvertInput): JsonLdValue | 
   return undefined;
 }
 
+/** A referenced entry's card property (RFC-0045 step 8b). */
+function fromReference(
+  property: string,
+  ref: ReferencedValues,
+  { ctx }: ConvertInput,
+): JsonLdValue | undefined {
+  if (property === "title") return nonEmpty(ref.member.title);
+  if (property === "summary") return nonEmpty(ref.member.summary);
+  if (property === "url")
+    return ref.url === undefined ? undefined : absoluteHttpUrl(ref.url, ctx.origin);
+  return undefined;
+}
+
+/** The resolved field a source reads: the entry's own, or (`targetField`) its referenced entry's. */
+export function sourceField(
+  source: StructuredDataSource,
+  resolved: ResolvedFields,
+  ctx: StructuredDataContext,
+): { def: FieldDefinition; value: unknown } | undefined {
+  if (source.kind === "field") return resolved[source.field];
+  if (source.kind === "reference" && source.targetField !== undefined)
+    return ctx.references?.get(source.field)?.fields[source.targetField];
+  return undefined;
+}
+
 function fromConstant(value: string, spec: PathSpec): JsonLdValue | undefined {
   if (spec.vocabulary) return fromVocabulary(spec, value);
   if (spec.kind === "currency") return /^[A-Z]{3}$/.test(value) ? value : undefined;
@@ -247,7 +290,8 @@ function fromConstant(value: string, spec: PathSpec): JsonLdValue | undefined {
 
 /**
  * The JSON-LD value of one source for one path, or `undefined` (no value, a value that does not
- * convert, an unsafe URL, an option outside the vocabulary). `field` is the resolved field.
+ * convert, an unsafe URL, an option outside the vocabulary). `field` is the resolved field the
+ * source reads (`sourceField`): the entry's, or a reference source's target field.
  */
 export function sourceValue(
   source: StructuredDataSource,
@@ -265,6 +309,14 @@ export function sourceValue(
       return fromSite(source.property, input);
     case "constant":
       return fromConstant(source.value, input.spec);
+    case "reference": {
+      if (source.targetField !== undefined)
+        return field && field.value !== undefined
+          ? FIELD[field.def.type](field.value, field.def, input)
+          : undefined;
+      const ref = input.ctx.references?.get(source.field);
+      return ref && source.property ? fromReference(source.property, ref, input) : undefined;
+    }
     default:
       return undefined;
   }

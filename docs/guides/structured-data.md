@@ -10,7 +10,7 @@ Without a preset, every entry page describes itself as a `BlogPosting`. A preset
 
 | Type | Required (Google) | Typical mapping |
 |---|---|---|
-| `Event` | `name`, `startDate`, `location.name`, at least one `location.address.*` | `startDate` ← a datetime field, `location.name` ← a venue text field, `eventStatus` ← a select |
+| `Event` | `name`, `startDate`, `location.name`, at least one `location.address.*` | `startDate` ← a datetime field, `location.name` ← a venue text field or the venue entry's title (below), `eventStatus` ← a select |
 | `JobPosting` | `title`, `description`, `datePosted`, `hiringOrganization.name`, `jobLocation.address.*` (or `jobLocationType` with `applicantLocationRequirements.name`) | `validThrough` ← a date field, `employmentType` ← a select, `jobLocationType` ← a boolean (true means remote) |
 | `Product` | `name`, `offers.price` | `offers.price` ← a number field, `offers.priceCurrency` ← a constant such as `EUR` |
 | `Recipe` | `name`, `image` | `recipeIngredient` ← a multiline text field (one per line), `recipeInstructions` ← rich text (one step per paragraph), times ← whole minutes |
@@ -30,6 +30,31 @@ Values are converted per field type: a datetime gives its instant with its own z
 - **Studio:** a collection's settings, **Structured data**. Pick a type, then a source for each property (required first). The card flags mismatches, suggests marking fields mapped to required properties **Needed to publish**, and reminds you that search engines expect the values to be visible on the page (the starter's `EntryFields` shows every field with a value).
 - **Agents (MCP):** `update_collection` takes `structuredData` (`{ "type": "Event", "properties": { "startDate": { "kind": "field", "field": "startsAt" } } }`). It waits for a person who may change site settings; try `dryRun: true` first.
 - **API:** `PUT /api/sites/:siteId/collections/:key`. An invalid preset answers `422 structured_data_invalid` with one issue per path.
+
+### Values from a referenced entry
+
+A property can read the entry a **reference field** names (RFC-0045 step 8b), so an event's venue is typed once, in a `places` collection, and every event's JSON-LD reads it:
+
+```json
+{ "type": "Event", "properties": {
+    "startDate": { "kind": "field", "field": "startsAt" },
+    "location.name": { "kind": "reference", "field": "venue", "property": "title" },
+    "location.address.streetAddress": { "kind": "reference", "field": "venue", "targetField": "street" },
+    "location.address.addressLocality": { "kind": "reference", "field": "venue", "targetField": "city" },
+    "location.address.addressCountry": { "kind": "reference", "field": "venue", "targetField": "country" },
+    "organizer.url": { "kind": "reference", "field": "venue", "property": "url" } } }
+```
+
+The page then emits `"location": { "@type": "Place", "name": "Grand Hall", "address": { "@type": "PostalAddress", "streetAddress": "…", "addressLocality": "Istanbul", "addressCountry": "TR" } }`. Google requires `location` and `location.address` for Event rich results, so a venue without an address keeps the page on its `BlogPosting`.
+
+- `field` is a single reference field (not a list) with exactly one target collection.
+- Exactly one of `property` and `targetField`:
+  - `property` is the referenced entry's `title`, `url` or `summary`, where the path takes that kind of value;
+  - `targetField` is a field of the target collection, checked by the same type rules as a field source.
+- The entry it reads is the one the page would show: in the page's language, else the default language's under `default-with-notice`, published and not gated. A translation of the venue reads its original's non-localized fields.
+- When there is none (a draft or archived venue, no version in that language), its properties are left out, and a missing required one keeps the `BlogPosting`.
+- Renaming the target's field renames the source with it, and removing it, or retyping it so that it no longer fits, is refused while a preset reads it.
+- On Cloudflare this needs a site Worker that reads it: until then a write that adds one answers `409 reference_listings_unsupported`.
 
 ### Checking the result
 

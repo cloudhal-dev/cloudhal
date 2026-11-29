@@ -14,6 +14,7 @@ import { SiteGraphStore } from "./store.ts";
 import { exportSite, importSite } from "./sync.ts";
 import { fieldTypeGateCases } from "./testing-gates-fields.ts";
 import { listingGateCases } from "./testing-listing-gate.ts";
+import { referenceSourceCases } from "./testing-structured-data-references.ts";
 
 const human: Actor = { kind: "human", id: "user_01HZX8K3Q9CD", name: "Halil" };
 /** The store's clock: 2026-10-12T12:00:00Z plus whatever the test moves it by. */
@@ -214,5 +215,7 @@ export function gatesSuite(
     fieldTypeGateCases(() => ({ sql, blobs }));
     // RFC-0045 "Amended in 8": list_field_type and the step-8 gate (rollout step 8.0).
     listingGateCases(() => ({ sql, blobs }));
+    // RFC-0045 step 8b: ReferenceValueSource, its gate and the field operations on its target.
+    referenceSourceCases(() => ({ sql, blobs }));
   });
 }

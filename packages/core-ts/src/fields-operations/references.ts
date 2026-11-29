@@ -19,6 +19,7 @@ import { assertUnlocked } from "../holds.ts";
 import { listingFeatureUses, refuseListingFeatures } from "../references/listing-gate.ts";
 import { checkCollectionSettings, settingsUses } from "../store/collection-settings.ts";
 import { pagesUsing, renameInSections, sectionUse } from "../store/section-uses.ts";
+import { presetsReading } from "../structured-data/reference-sources.ts";
 import { phaseASite, phaseCSite } from "./plan.ts";
 import { type FieldOperation, type OperationContext, operationKey } from "./types.ts";
 
@@ -57,7 +58,9 @@ export async function checkSettingsReferences(
   }
   if (op.op !== "change_field_type") return;
   const end = endSite(site, op);
-  checkCollectionSettings(end, op.collection, site);
+  // RFC-0045 step 8b: presets elsewhere that read this collection's fields through a reference.
+  for (const c of new Set([op.collection, ...presetsReading(end, op.collection)]))
+    checkCollectionSettings(end, c, site);
   await refuseListingFeatures(site.id, listingFeatureUses(end, site), ctx.store.fieldTypes);
 }
 

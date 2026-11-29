@@ -5,7 +5,7 @@
  * why it emits none (no preset, a required value missing, over the cap) and the preset's warnings.
  * Drafts work too; nothing is written.
  */
-import { entryStructuredData } from "@cloudhal/astro-renderer/structured-data";
+import { entryStructuredData, previewGroupMembers } from "@cloudhal/astro-renderer/structured-data";
 import type { Asset, ContentEntry, Site } from "@cloudhal/core-contracts";
 import { primaryOrigin, type SiteGraphStore } from "@cloudhal/core-ts";
 import { checkStructuredData, type StructuredDataIssue } from "@cloudhal/core-ts/structured-data";
@@ -78,6 +78,8 @@ export async function previewStructuredData(
       site: async () => site,
       entryById: async (key: string) => (key === sameSite?.id ? sameSite : undefined),
       assets: async () => assets,
+      // RFC-0045 step 8b: reference sources read the published members of the working copy.
+      groupMembers: previewGroupMembers(store.sql, site.id),
     },
     entry,
     { origin },

@@ -439,6 +439,7 @@ export interface MessageParams {
   "listings.structuredData.sources.default": { source: string | number };
   "listings.structuredData.sources.entry": { property: string | number };
   "listings.structuredData.sources.field": { label: string | number };
+  "listings.structuredData.sources.reference": { label: string | number; property: string | number };
   "listings.structuredData.sources.site": { property: string | number };
   "media.badges.agentHint": { name: string | number };
   "media.danger.inUse": { count: string | number };
