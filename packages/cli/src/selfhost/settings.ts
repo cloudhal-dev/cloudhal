@@ -7,6 +7,7 @@
  */
 import { readFileSync } from "node:fs";
 import { resolveAdvertise } from "./advertise.ts";
+import { type BrowserSettings, readBrowserSettings } from "./browser-sidecar.ts";
 import { type MailSettings, readMailSettings } from "./smtp-settings.ts";
 
 /** The manifest's secrets (RFC-0046 `bindingTemplates.*.secrets`) the image requires. */
@@ -52,6 +53,8 @@ export interface SelfhostSettings {
   readonly adminVars: Readonly<Record<string, string>>;
   /** The SMTP sender behind `EMAIL` (#291), when `CLOUDHAL_SMTP_URL` is set. */
   readonly mail: MailSettings | undefined;
+  /** The Chrome sidecar for `render_page` (#292), when `CLOUDHAL_BROWSER_URL` is set. */
+  readonly browser: BrowserSettings | undefined;
 }
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -134,6 +137,8 @@ export function readSettings(
 ): SelfhostSettings {
   const found = problems(env);
   const mail = readMailSettings(env, found, read);
+  const sitePort = port(env, "CLOUDHAL_SITE_PORT", 8788);
+  const browser = readBrowserSettings(env, sitePort, found);
   if (found.length > 0)
     throw new Error(`the self-host settings are incomplete:\n  - ${found.join("\n  - ")}`);
   const prefix = (env.CLOUDHAL_S3_PREFIX ?? "").replace(/^\/+/, "");
@@ -159,10 +164,11 @@ export function readSettings(
     dataDir: env.CLOUDHAL_DATA_DIR || "/data",
     ports: {
       studio: port(env, "CLOUDHAL_PORT", 8787),
-      site: port(env, "CLOUDHAL_SITE_PORT", 8788),
+      site: sitePort,
     },
     otlp: env.OTEL_EXPORTER_OTLP_ENDPOINT ? hostPort(env.OTEL_EXPORTER_OTLP_ENDPOINT) : undefined,
     adminVars,
     mail,
+    browser,
   };
 }

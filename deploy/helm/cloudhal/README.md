@@ -71,6 +71,14 @@ helm upgrade cloudhal deploy/helm/cloudhal --reuse-values \
 - For a relay whose certificate no browser trusts, put its CA in a ConfigMap and set `mail.caConfigMap.name` (key `ca.pem` by default).
 - The pods connect to the server themselves. Under an egress NetworkPolicy of your own, allow its port.
 
+## Screenshots for agents
+
+`render_page` needs a browser. `--set chrome.enabled=true` runs a headless Chrome in the release:
+- a Deployment and a Service, with no Ingress;
+- a NetworkPolicy that admits only the release's instances to its DevTools port.
+
+The instances open in it only a page's signed preview link, at `http://<release>:8788` (`chrome.renderOrigin`). `chrome.url` names a browser of your own instead.
+
 ## Upgrades
 
 ```bash

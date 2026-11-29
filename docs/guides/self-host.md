@@ -111,6 +111,8 @@ location / {
 | `CLOUDHAL_SMTP_URL` | The SMTP server for invites and password resets ([mail](#mail)): `smtp://user:password@host:587` (STARTTLS) or `smtps://…:465`. `_FILE` works too. Unset, mail is off. |
 | `CLOUDHAL_MAIL_FROM`, `CLOUDHAL_MAIL_FROM_NAME` | The one sender address mail goes out from, and its display name. The address is required with `CLOUDHAL_SMTP_URL`. |
 | `CLOUDHAL_SMTP_CA_FILE` | PEM certificates to trust besides the browser CAs, for a relay with a private CA. |
+| `CLOUDHAL_BROWSER_URL` | Chrome's DevTools port for `render_page` ([screenshots](#screenshots-for-agents)), such as `http://chrome:9222`. Unset, the tool reports itself unavailable. |
+| `CLOUDHAL_RENDER_ORIGIN` | Where that Chrome reaches the site, the same on every instance. Default: `http://cloudhal:<site port>`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Traces of every Worker invocation to an OTLP/HTTP collector. |
 | `CLOUDHAL_BIND`, `CLOUDHAL_PORT`, `CLOUDHAL_SITE_PORT` | Compose only: the host address and ports for Studio (8787) and the site (8788). |
 
@@ -197,6 +199,24 @@ docker compose --profile mail up -d
 
 CI sends an invite and a password reset through Mailpit with every image, with STARTTLS and SMTP AUTH required ([`scripts/mail-smoke.ts`](https://github.com/cloudhal-dev/cloudhal/blob/main/scripts/mail-smoke.ts)).
 
+## Screenshots for agents
+
+`render_page` lets an agent look at the page it built: screenshots at several widths and automatic checks. It needs a browser, and the image carries none. Point `CLOUDHAL_BROWSER_URL` at a headless Chrome's DevTools port, and the admin Worker drives it, as Cloudflare's Browser Rendering does on Cloudflare.
+
+- **Reachable from the instances only.** The DevTools port lets anyone who reaches it drive the browser, so never publish it. The compose file's `chrome` profile publishes no port and puts the browser on a network of its own, shared with Cloudhal and nothing else, so it cannot reach the store. The Helm chart adds a NetworkPolicy that admits only the release's instances.
+- **One browser context per render**, closed after it. The browser itself is shared and stays up.
+- **Only the page's own preview.** The browser opens nothing but the page's signed preview link, at `CLOUDHAL_RENDER_ORIGIN` (default `http://cloudhal:8788`, the compose and Swarm service name). That works for a site without a domain too.
+
+```bash
+CLOUDHAL_BROWSER_URL=http://chrome:9222
+```
+
+```bash
+docker compose --profile chrome up -d
+```
+
+On Kubernetes, set `chrome.enabled=true` (or `chrome.url` for a browser of your own). Swarm's README shows the service to add. CI calls `render_page` through the sidecar with every image ([`scripts/render-smoke.ts`](https://github.com/cloudhal-dev/cloudhal/blob/main/scripts/render-smoke.ts)).
+
 ## Upgrades
 
 The image carries the same version as the npm packages and the release bundle. Tags are `X.Y.Z`, `X.Y` and `latest`; in production, pin `X.Y` (`CLOUDHAL_TAG=0.11`).
@@ -245,7 +265,6 @@ For one site rather than the installation, `cloudhal export` writes a portable `
 
 ## Limits
 
-- **`render_page`** (the agents' screenshot tool) needs a browser, which the image does not carry, so the tool reports itself unavailable. A Chrome sidecar is planned.
 - **One site** per installation for now (RFC-0047 decision 2).
 - **No edge cache.** Every page renders on request. Put a CDN in front if you need one. A shared cache with purge on publish is a later step.
 - **Analytics** (Cloudflare Analytics Engine) is not available when self-hosting.

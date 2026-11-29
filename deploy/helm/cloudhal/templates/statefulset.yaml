@@ -89,6 +89,12 @@ spec:
               value: "/etc/cloudhal/smtp-ca/{{ $.Values.mail.caConfigMap.key }}"
             {{- end }}
             {{- end }}
+            {{- if or .Values.chrome.enabled .Values.chrome.url }}
+            - name: CLOUDHAL_BROWSER_URL
+              value: {{ .Values.chrome.url | default (printf "http://%s-chrome:9222" $fullname) | quote }}
+            - name: CLOUDHAL_RENDER_ORIGIN
+              value: {{ .Values.chrome.renderOrigin | default (printf "http://%s:%v" $fullname .Values.service.sitePort) | quote }}
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

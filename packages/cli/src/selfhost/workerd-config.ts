@@ -9,6 +9,7 @@
  */
 import path from "node:path";
 import type { ReleaseManifest } from "@cloudhal/release-verify";
+import { BROWSER_FLAGS, browserAdminBindings, browserServices } from "./browser-sidecar.ts";
 import { FRONT_WORKER_SOURCE } from "./front-worker.ts";
 import type { SelfhostSettings } from "./settings.ts";
 import { smtpAdminBindings, smtpServices } from "./smtp-service.ts";
@@ -82,9 +83,13 @@ function builtins(cron: string): string[] {
 function worker(
   input: ConfigInput,
   role: "site" | "admin",
-  extra: { bindings: string[]; objects?: string[] },
+  extra: { bindings: string[]; objects?: string[]; flags?: readonly string[] },
 ): string {
-  const { compatibilityDate, compatibilityFlags } = input.manifest.runtime;
+  const { compatibilityDate } = input.manifest.runtime;
+  const compatibilityFlags = [
+    ...input.manifest.runtime.compatibilityFlags,
+    ...(extra.flags ?? []).filter((f) => !input.manifest.runtime.compatibilityFlags.includes(f)),
+  ];
   const secrets = input.manifest.bindingTemplates[role].secrets.map(env);
   const parts = [
     `compatibilityDate = ${q(compatibilityDate)}`,
@@ -144,7 +149,9 @@ export function workerdConfig(input: ConfigInput): string {
       siteId,
       ...Object.entries(s.adminVars).map(([k, v]) => text(k, v)),
       ...smtpAdminBindings(s),
+      ...browserAdminBindings(s.browser),
     ],
+    ...(s.browser ? { flags: BROWSER_FLAGS } : {}),
   });
   const site = worker(input, "site", {
     bindings: [
@@ -164,6 +171,7 @@ export function workerdConfig(input: ConfigInput): string {
     front("site", s),
     front("admin", s),
     ...smtpServices(s),
+    ...browserServices(s.browser),
     ...(s.otlp ? [`(name = "otlp", external = (address = ${q(s.otlp)}, http = ()))`] : []),
   ].map((x) => x.replaceAll("{DATA}", s.dataDir));
   const bucket = `s3://${s.s3.bucket}/${s.s3.prefix}cluster`;

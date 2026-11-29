@@ -63,7 +63,8 @@ import { SqlScheduleStore } from "@cloudhal/schedules/sql";
 import { migrate, migrations, type SqlDriver } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
-import { type BrowserBinding, browserRenderingRenderer } from "./browser-render.ts";
+import { adminRender, type DevtoolsBinding } from "./browser-cdp.ts";
+import type { BrowserBinding } from "./browser-render.ts";
 import { type BuildRoomsEnv, buildRoomClass, createDurableBuildHub } from "./build-rooms.ts";
 import { adminComments, type CommentsEnv, commentsOn, flushCommentPurges } from "./comments.ts";
 import { featureRoute, type SiteConfirmations, siteSupport } from "./features.ts";
@@ -110,6 +111,10 @@ export interface AdminEnv extends CommentsEnv, SchedulerEnv, MailEnv, BuildRooms
   CLOUDHAL_ANALYTICS_DEFAULTS?: string;
   /** Cloudflare Browser Rendering for `render_page` (RFC-0021 §4); absent: `render_unavailable`. */
   BROWSER?: BrowserBinding;
+  /** A Chrome over its DevTools port (the self-host sidecar, RFC-0047 §6), when there is no `BROWSER`. */
+  BROWSER_CDP?: DevtoolsBinding;
+  /** Where that Chrome reaches the site: `render_page` opens the signed preview link there. */
+  CLOUDHAL_RENDER_ORIGIN?: string;
   /** `off` keeps `render_page` unavailable even with a `BROWSER` binding. */
   CLOUDHAL_RENDER?: string;
   /** `off` turns the OAuth authorization server for remote MCP clients off (RFC-0044 §10). */
@@ -504,10 +509,8 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
           // fetch_asset_url never reaches this Worker's own host (Studio, API, purge); each site's
           // domains are refused too. Workers cannot pin DNS: see `workersTransport` (RFC-0004 §5.7).
           media: { blockedHosts: [url.hostname] },
-          // RFC-0021 §4: render_page opens the preview link in Browser Rendering.
-          ...(env.BROWSER && env.CLOUDHAL_RENDER !== "off"
-            ? { render: { renderer: browserRenderingRenderer(env.BROWSER) } }
-            : {}),
+          // RFC-0021 §4: render_page opens the preview link in Browser Rendering or a sidecar.
+          ...adminRender(env),
         },
         ...(env.CLOUDHAL_PREVIEW_SECRET
           ? { preview: { secret: env.CLOUDHAL_PREVIEW_SECRET } }
