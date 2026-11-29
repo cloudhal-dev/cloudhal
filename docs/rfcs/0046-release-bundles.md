@@ -1,6 +1,7 @@
 # RFC-0046: Signed release bundles
 
 - Status: Proposed
+- Amendment (2026-11-29, #234): §9 phase 3 (KMS custody) is deferred by decision. The release key stays the `release-signing` environment secret, because `cloudhal deploy --release` already requires the build attestation as a second factor; the triggers and the upgrade path (AWS KMS, or a Cloudflare signing Worker) are recorded in §9. `--allow-single-factor` now prints a warning naming the risk.
 - Amendment (2026-11-29, RFC-0048 step 5): `SecretName` gains `CLOUDHAL_UPLOAD_SECRET`. Verifiers before 0.12 refuse 0.12+ manifests; update the verifier with the CLI. See "Compatibility & migration".
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-11-12
 - Related:
@@ -250,6 +251,15 @@ Tar format: ustar with PAX `path` records for long names; regular files only (no
     - Signing stays in the `release-signing` environment with a required reviewer.
     - The reason: there is one maintainer, and a cloud account plus its IAM would add more risk than they remove today. The real gaps, revocation and expiry, are closed by the decisions above.
     - The follow-up is triggered by a second maintainer, or by any exposure of the release-key secret.
+    - **Amendment (2026-11-29, #234): deferred by decision.** The owner re-examined phase 3 and kept the environment secret. The reasons:
+      - **The second factor guards deploys.** `cloudhal deploy --release` refuses a bundle whose `bundle-build.yml` attestation fails, and one it cannot check unless `--allow-single-factor` is given (§11b). The self-host image is built only after `docker.yml` checks the attestation. A stolen release key alone therefore does not get a forged bundle deployed by default. It does fool consumers that check the signature only, and it can backdate `createdAt` within its window, until it is revoked.
+      - **What no custody design covers.** A KMS or a signing Worker would trust GitHub's OIDC tokens. Neither defeats a takeover of the maintainer's GitHub account, a malicious commit on `main`, or a compromised build dependency: both factors then cover bad bytes. What they add is a key that cannot be exported, which is a modest gain for one maintainer next to a new account or component.
+      - **What changes.** `--allow-single-factor` prints a warning that names the risk. The docs and `cloudhal --help` say never to use it in CI. The runbook gains a *First 15 minutes* section for a suspected exposure, and an owner checklist (`docs/security/release-signing-keys.md`).
+      - **Triggers, unchanged.** A second maintainer, or any exposure of the secret (revoke first).
+      - **Upgrade path.**
+        - **AWS KMS**, preferred: `ECC_NIST_EDWARDS25519`, `ED25519_SHA_512` over a `RAW` message (pure Ed25519, at most 4096 bytes, invariant 6), reached by an IAM role. The role trusts `StringEquals` on `aud` and on this repository's immutable OIDC subject, `repo:cloudhal-dev@339305508/cloudhal@1426885062:environment:release-signing`. `bundle-sign` would check `GetPublicKey`'s 44-byte DER SubjectPublicKeyInfo against the pin before signing, and the 64-byte signature locally before uploading, because AWS does not document either format for Ed25519. A full draft is the closed pull request #350.
+        - **A Cloudflare signing Worker**, if no cloud KMS account is possible: a Durable Object that generates and holds the key, and signs only an OIDC-verified, schema-valid statement. It is weaker than an HSM, because anyone who can deploy to the account can read the key.
+        - Either one becomes the next release key through the normal rotation.
 - Until the first signed `keys.json` is published, the pinned keys are the ones in `docs/security/release-signing-keys.md`, and a rotation is announced there before its first use.
 
 ### 10. Later phases (in scope, not in this change)
@@ -371,7 +381,7 @@ Today `cloudhal deploy` builds the site with Astro and the admin Worker with wra
   5. Wrangler.
 
   Nothing is written outside `.cloudhal/deploy/` and nothing is uploaded before step 3 succeeds.
-- **The second factor.** The CLI refuses when the attestation is `failed`. When it is `unavailable`, the CLI also refuses by default and says how to install and sign in to `gh`. `--allow-single-factor` continues on the release key alone, and the CLI prints a line saying so. The flag is never implied, including in CI and non-interactive runs.
+- **The second factor.** The CLI refuses when the attestation is `failed`. When it is `unavailable`, the CLI also refuses by default and says how to install and sign in to `gh`. `--allow-single-factor` continues on the release key alone, and the CLI prints a line saying so (since #234 a `WARNING` that names the risk: a stolen release key would be enough). The flag is never implied, including in CI and non-interactive runs, and the docs say never to use it there.
 - **Extraction.** Into a fresh directory, `.cloudhal/deploy/release/<version>/`, which is removed first and created empty.
   - Every target is `path.resolve`d and refused unless it lies inside that directory.
   - Files are created with exclusive create (`wx`), so a duplicate fails.

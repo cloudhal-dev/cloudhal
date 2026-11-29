@@ -73,7 +73,7 @@ const deployCommand: CliCommand = async (rest, values, { projectDir }) => {
   });
   if (r.release)
     console.log(
-      `\nRelease v${r.release.version} (commit ${r.release.commit.slice(0, 12)}): ${r.release.attestation === "verified" ? "signature and build attestation verified" : "signature verified; attestation not checked (--allow-single-factor)"}`,
+      `\nRelease v${r.release.version} (commit ${r.release.commit.slice(0, 12)}): ${r.release.attestation === "verified" ? "signature and build attestation verified" : "signature verified; build attestation NOT checked (--allow-single-factor: the release key alone)"}`,
     );
   if (r.dryRun) {
     console.log(`\nDry run OK. Workers: ${r.names.site}, ${r.names.admin}. Nothing was deployed.`);

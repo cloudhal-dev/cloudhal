@@ -13,7 +13,7 @@ cloudhal push / cloudhal pull                local site ↔ deployment
 cloudhal export / cloudhal import            one site ↔ a .cloudhal file
 ```
 
-**`deploy --release`** (RFC-0046 §11b) installs the signed release of the CLI's own version instead of building. It verifies the signed key and yank lists from cloudhal.dev (keeping a yank memory in `~/.cloudhal/release-trust.json`), the release's signature and digests, and the build attestation (`gh` 2.68+, or `--allow-single-factor`).
+**`deploy --release`** (RFC-0046 §11b) installs the signed release of the CLI's own version instead of building. It verifies the signed key and yank lists from cloudhal.dev (keeping a yank memory in `~/.cloudhal/release-trust.json`), the release's signature and digests, and the build attestation (`gh` 2.68+). `--allow-single-factor` skips the attestation and trusts the release key alone, so a stolen key would be enough: use it only by hand, never in CI.
 
 It refuses when:
 - the project joins another installation, serves several sites, or runs in Workers Builds;
