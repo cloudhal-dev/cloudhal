@@ -1,11 +1,7 @@
 /** Snapshot, diff, preview, publish and rollback tools (approval-gated publishing). */
 
-import type { OwnOnlyResult } from "@cloudhal/agent-runtime";
-import { ownOnlyChangeSet } from "@cloudhal/agent-runtime";
-import { describeChanges } from "./changes.ts";
+import { publishCounts, publishLines } from "./changes.ts";
 import {
-  ACTOR_OWNERSHIP,
-  callerPerson,
   id,
   mapError,
   obj,
@@ -17,7 +13,7 @@ import {
   ToolError,
 } from "./common.ts";
 import { SITE, SNAPSHOT } from "./content-shared.ts";
-import { publishMenuLines } from "./menu-tools.ts";
+import { pendingChangesTool } from "./pending-changes.ts";
 import { previewDoc } from "./preview-doc.ts";
 import { PREVIEW_UI_URI } from "./preview-view.ts";
 
@@ -162,12 +158,8 @@ const publishTool: ToolDefinition = {
     const site = await requireSite(ctx, a.siteId as string);
     // What the person approves is what goes live: the current state against the live snapshot.
     const diff = await ctx.store.pendingChanges(site.id);
-    const lines = [
-      ...(await describeChanges(ctx, diff, site)),
-      ...(await publishMenuLines(ctx, site)),
-    ];
-    const counts = `+${diff.added.length} added, ~${diff.changed.length} changed, −${diff.removed.length} removed`;
-    return `Publish "${quote(site.name)}" to production (${counts} since the live version)?${lines.length ? `\n${lines.join("\n")}` : ""}`;
+    const lines = await publishLines(ctx, diff, site);
+    return `Publish "${quote(site.name)}" to production (${publishCounts(diff)} since the live version)?${lines.length ? `\n${lines.join("\n")}` : ""}`;
   },
   handler: async (a, ctx) => {
     const site = await requireSite(ctx, a.siteId as string);
@@ -215,36 +207,18 @@ const rollbackTool: ToolDefinition = {
   },
 };
 
-/** create_snapshot … rollback, in `tools/list` order. */
+/** create_snapshot … rollback, in `tools/list` order (`pending_changes` right before `publish`). */
 export function publishTools(): ToolDefinition[] {
   return [
     createSnapshotTool,
     listSnapshotsTool,
     diffSnapshotsTool,
     previewPageTool,
+    pendingChangesTool,
     publishTool,
     rollbackTool,
   ];
 }
 
-/**
- * Is publishing the current state own-only for the caller (RFC-0005 §4, I10)? Every publicly
- * visible pending change must be an entry the caller's person owns.
- */
-export async function ownOnlyPublish(ctx: ToolContext, siteId: string): Promise<OwnOnlyResult> {
-  const store = ctx.store;
-  return ownOnlyChangeSet(
-    await store.pendingChanges(siteId),
-    callerPerson(ctx),
-    ctx.ownership ?? ACTOR_OWNERSHIP,
-    {
-      before: (ref) => store.readSnapshotNode(ref).catch(() => undefined),
-      after: async (ref) =>
-        ref.kind === "contentEntry"
-          ? store.getContentEntry(ref.id)
-          : ref.kind === "site"
-            ? store.getSite(ref.id)
-            : undefined,
-    },
-  );
-}
+/** Moved to `publish-gate.ts` with the rest of the publish gate; kept here for importers. */
+export { ownOnlyPublish } from "./publish-gate.ts";

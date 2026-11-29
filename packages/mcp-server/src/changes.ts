@@ -5,7 +5,7 @@ import type { SnapshotDiff } from "@cloudhal/core-ts";
 import { termName } from "@cloudhal/core-ts";
 import { describeAsset } from "./asset-tools.ts";
 import { quote, type ToolContext } from "./common.ts";
-import { menuChangeSummary } from "./menu-tools.ts";
+import { menuChangeSummary, publishMenuLines } from "./menu-tools.ts";
 import { assignmentDeltas, describeDeltas, termLookup } from "./terms.ts";
 
 export const KIND_LABEL: Record<string, string> = {
@@ -110,3 +110,16 @@ export async function describeChanges(
     }
   return out;
 }
+
+/**
+ * The lines of the `publish` approval prompt: one per changed node (`describeChanges`), then the
+ * menu effects of other changes (`publishMenuLines`). `pending_changes` shows the same lines, so
+ * an agent sees before `publish` what the person will be asked to approve.
+ */
+export async function publishLines(ctx: ToolContext, diff: SnapshotDiff, site: Site) {
+  return [...(await describeChanges(ctx, diff, site)), ...(await publishMenuLines(ctx, site))];
+}
+
+/** `+2 added, ~1 changed, −0 removed`, as the `publish` prompt counts them. */
+export const publishCounts = (diff: SnapshotDiff) =>
+  `+${diff.added.length} added, ~${diff.changed.length} changed, −${diff.removed.length} removed`;

@@ -1727,6 +1727,7 @@ export const en = {
     create_snapshot: "Create snapshot",
     list_snapshots: "List snapshots",
     diff_snapshots: "Compare snapshots",
+    pending_changes: "Check pending changes",
     preview_page: "Preview page",
     preview_structured_data: "Preview structured data",
     publish: "Publish site",
