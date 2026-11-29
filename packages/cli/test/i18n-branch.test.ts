@@ -6,6 +6,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { LOCALE_LIST } from "../../../apps/studio/src/i18n/locales.ts";
 import { mergeCatalog } from "../../../scripts/i18n-branch/merge.ts";
+import {
+  changeProblems,
+  jsonProblem,
+  parseRawDiff,
+} from "../../../scripts/i18n-branch/pr-check.ts";
 import { summaryOf } from "../../../scripts/i18n-branch.ts";
 import { glossaryFiles, glossaryRows } from "../../../scripts/i18n-glossary.ts";
 
@@ -89,5 +94,66 @@ describe("glossary export", () => {
       expect(Object.keys(row.values).sort(), row.term).toEqual(
         LOCALE_LIST.filter((l) => l !== "en").sort(),
       );
+  });
+});
+
+describe("Weblate pull request check", () => {
+  const locales = ["en", "tr", "de", "pt-BR", "zh-Hans"];
+  const m = (path: string, status = "M", mode = "100644") => ({
+    srcMode: status === "A" ? "000000" : mode,
+    dstMode: mode,
+    status,
+    path,
+  });
+
+  it("parses git diff --raw -z", () => {
+    const raw =
+      ":100644 100644 aaaa bbbb M\0i18n/de/core.json\0:000000 100644 0000 cccc A\0.github/x.yml\0";
+    expect(parseRawDiff(raw)).toEqual([
+      { srcMode: "100644", dstMode: "100644", status: "M", path: "i18n/de/core.json" },
+      { srcMode: "000000", dstMode: "100644", status: "A", path: ".github/x.yml" },
+    ]);
+  });
+
+  it("allows changed translation files of registered languages", () => {
+    expect(
+      changeProblems(
+        [m("i18n/de/core.json"), m("i18n/pt-BR/fields.json"), m("i18n/zh-Hans/status.json")],
+        locales,
+      ),
+    ).toEqual([]);
+  });
+
+  it("refuses English, descriptions, new or deleted files, other paths and symlinks", () => {
+    const problems = changeProblems(
+      [
+        m("i18n/en/core.json"),
+        m("i18n/descriptions.json"),
+        m("i18n/xx/core.json"),
+        m("i18n/de/new.json", "A"),
+        m("i18n/de/core.json", "D"),
+        m(".github/workflows/x.yml", "A"),
+        m("i18n/de/../../x.json"),
+        m("i18n/fr/core.json", "M", "120000"),
+      ],
+      [...locales, "fr"],
+    );
+    expect(problems.join("\n")).toMatch(/i18n\/en\/core.json: English/);
+    expect(problems.join("\n")).toMatch(/descriptions.json: outside/);
+    expect(problems.join("\n")).toMatch(/xx is not registered/);
+    expect(problems.join("\n")).toMatch(/new.json: status A/);
+    expect(problems.join("\n")).toMatch(/core.json: status D/);
+    expect(problems.join("\n")).toMatch(/x.yml: outside/);
+    expect(problems.join("\n")).toMatch(/\.\.\/\.\.\/x.json: outside/);
+    expect(problems.join("\n")).toMatch(/120000/);
+    expect(changeProblems([], locales)).toEqual(["the pull request changes nothing"]);
+  });
+
+  it("accepts only nested JSON with string values", () => {
+    expect(jsonProblem("a", '{"x":{"y":"z"}}')).toBeUndefined();
+    expect(jsonProblem("a", '{"x":1}')).toMatch(/string values/);
+    expect(jsonProblem("a", '["x"]')).toMatch(/string values/);
+    expect(jsonProblem("a", "{")).toMatch(/not JSON/);
+    expect(jsonProblem("a", "x".repeat(5 * 1024 * 1024))).toMatch(/larger/);
   });
 });
