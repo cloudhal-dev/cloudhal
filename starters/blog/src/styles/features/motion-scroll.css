@@ -181,6 +181,8 @@
     grid-column: 1;
     top: var(--ch-header-h, 0px);
     z-index: 1;
+    /* the motion module's tallest panel so far (#288): a shorter card keeps the steps in place */
+    min-height: var(--ch-scrolly-panel-h, 0px);
     max-height: 45vh;
     overflow: hidden;
     background: var(--ch-color-surface);

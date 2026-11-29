@@ -13,7 +13,12 @@
  *   watched instead.
  * - **Scroll stories.** A `Scrolly`'s step crossing the middle of the screen becomes the active one;
  *   its number goes to the surface's data through a `ch:set` event the interaction runtime takes
- *   (at every motion level: it is content, not movement).
+ *   (at every motion level: it is content, not movement). Beside the steps the band is 45–55 % of
+ *   the screen. Where the theme stacks the sticky panel above them (phones), it is a line in the
+ *   middle of the screen below the panel's stuck extent (its `top` plus its tallest height so far,
+ *   capped by its `max-height`), so the current step is the one the reader sees under it (#288);
+ *   the tallest height goes to `--ch-scrolly-panel-h` on the story, which the theme can use as the
+ *   panel's `min-height` so that a shorter card does not pull the steps up under the line.
  * - **Scroll effects without scroll-driven CSS** (Firefox today): `--ch-p` (0–1) on each element,
  *   written once a frame from passive scroll events, which the theme's fallback rules read.
  * - **Kinetic type and loops** (24c): split lines numbered once the line breaks are known; a
@@ -78,10 +83,22 @@ for(const sc of d.querySelectorAll(".ch-scrolly[data-ch-step-path]")){
 const steps=[...sc.children].filter((c)=>c.classList.contains("ch-step"));const path=sc.getAttribute("data-ch-step-path");
 const root=sc.closest("[data-ch-surface]");if(!steps.length||!path||!root||!("IntersectionObserver"in window))continue;
 sc.setAttribute("data-ch-live","");
-const so=new IntersectionObserver((es)=>{for(const e of es){if(!e.isIntersecting)continue;const n=steps.indexOf(e.target)+1;
+const panel=sc.firstElementChild&&!sc.firstElementChild.classList.contains("ch-step")?sc.firstElementChild:null;
+let so=null,band="",tall=0,cur=0;
+const pick=(es)=>{for(const e of es){if(!e.isIntersecting)continue;const n=steps.indexOf(e.target)+1;if(n===cur)continue;cur=n;
 for(const s of steps)s.toggleAttribute("data-ch-active",s===e.target);sc.setAttribute("data-ch-current",String(n));
-root.dispatchEvent(new CustomEvent("ch:set",{detail:{path,value:n}}));}},{rootMargin:"-45% 0px -45% 0px",threshold:0});
-for(const s of steps)so.observe(s);}
+root.dispatchEvent(new CustomEvent("ch:set",{detail:{path,value:n}}));}};
+const place=()=>{let m="-45% 0px -45% 0px";
+if(panel){const cs=getComputedStyle(panel),p=panel.getBoundingClientRect(),f=steps[0].getBoundingClientRect();
+if(cs.position==="sticky"&&p.left<f.right&&f.left<p.right){const vh=innerHeight,mh=parseFloat(cs.maxHeight),h=panel.offsetHeight;
+if(h>tall){tall=h;const px=(k)=>parseFloat(cs[k])||0;
+const pad=cs.boxSizing==="border-box"?0:px("paddingTop")+px("paddingBottom")+px("borderTopWidth")+px("borderBottomWidth");
+sc.style.setProperty("--ch-scrolly-panel-h",Math.max(0,tall-pad)+"px");}
+const line=Math.round((Math.min(vh*0.8,(parseFloat(cs.top)||0)+(mh>=0?Math.min(mh,tall):tall))+vh)/2);
+m=-line+"px 0px "+(line+1-vh)+"px 0px";}else if(tall){tall=0;sc.style.removeProperty("--ch-scrolly-panel-h");}}
+if(m===band)return;band=m;if(so)so.disconnect();so=new IntersectionObserver(pick,{rootMargin:m,threshold:0});for(const s of steps)so.observe(s);};
+place();addEventListener("resize",()=>{tall=0;sc.style.removeProperty("--ch-scrolly-panel-h");place();},{passive:true});
+if(panel&&"ResizeObserver"in window)new ResizeObserver(()=>place()).observe(panel);}
 if(moving&&!(window.CSS&&CSS.supports("animation-timeline: view()"))){
 const els=[...d.querySelectorAll("[data-ch-scroll],.ch-progress")];
 if(els.length){let raf=0;const tick=()=>{raf=0;const vh=innerHeight,sh=d.documentElement.scrollHeight;
@@ -105,11 +122,12 @@ d.addEventListener("pointerout",(e)=>{const el=e.target instanceof Element&&e.ta
 if(el&&!(e.relatedTarget instanceof Node&&el.contains(e.relatedTarget))){el.style.removeProperty("--ch-mx");el.style.removeProperty("--ch-my");}},{passive:true});}
 `;
 
-export const MOTION_SCRIPT = { path: "/_cloudhal/motion.4.js", code } as const;
+export const MOTION_SCRIPT = { path: "/_cloudhal/motion.5.js", code } as const;
 
 /** Earlier names of the module, served with the current code (each version only adds). */
 export const MOTION_SCRIPT_ALIASES = [
   "/_cloudhal/motion.1.js",
   "/_cloudhal/motion.2.js",
   "/_cloudhal/motion.3.js",
+  "/_cloudhal/motion.4.js",
 ] as const;
