@@ -10,7 +10,9 @@ name: Docker image
 #   and scripts/helm-smoke.sh (kind) on the amd64 image
 #   (compose.yml's SeaweedFS, the image's own `secrets`, the first site and owner, a publish live
 #   on the next request, a restart, the Node-volume guard, a second instance taking over while the
-#   first stops) and Trivy, which fails the job on a CRITICAL vulnerability with a fix;
+#   first stops), scripts/failover-smoke.ts (three instances, one killed with SIGKILL while a release
+#   is due, then graceful handoffs under load; #290) and Trivy, which fails the job on a CRITICAL
+#   vulnerability with a fix;
 # - `smoke-arm64` runs the same smoke test on the arm64 image, on GitHub's native arm64 runner;
 # - `tag` adds the release tags to the very digest that passed, with `imagetools create`, writes
 #   the GitHub build attestation for it, and for a release pushes the Helm chart of that version to
@@ -49,6 +51,7 @@ on:
       - "deploy/docker/**"
       - ".github/workflows/docker.yml"
       - "scripts/docker-smoke.ts"
+      - "scripts/failover-smoke.ts"
       - "scripts/pack-packages.ts"
       - "scripts/selfhost-edge-bundle.ts"
       - "packages/cli/src/selfhost/**"
@@ -241,6 +244,13 @@ jobs:
         run: |
           kind version && helm version --short
           scripts/helm-smoke.sh cloudhal:ci
+      # Cluster failover (#290, RFC-0047 §7): three instances on SeaweedFS, the first killed with
+      # SIGKILL while a release is due (the others serve again within 60 s, the release runs exactly
+      # once), then two graceful SIGTERM handoffs under load with not one failed request. CI only:
+      # the script refuses to run outside GitHub Actions.
+      - name: Cluster failover test
+        timeout-minutes: 20
+        run: node scripts/failover-smoke.ts --image cloudhal:ci
       - name: Trivy scan
         timeout-minutes: 15
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
