@@ -1,0 +1,39 @@
+source,target,developer_comments
+collection,컬렉션,"Coined term, Content (translations-weblate.md §6)"
+entry,항목,"Coined term, Content (translations-weblate.md §6)"
+field,필드,"Coined term, Content (translations-weblate.md §6)"
+listing fields,목록 필드,"Coined term, Content (translations-weblate.md §6)"
+structured data,구조화된 데이터,"Coined term, Content (translations-weblate.md §6)"
+expiry,만료,"Coined term, Expiry (translations-weblate.md §6)"
+Leave lists,목록에서 제외,"Coined term, Expiry (translations-weblate.md §6)"
+Hide the page,페이지 숨기기,"Coined term, Expiry (translations-weblate.md §6)"
+Ended (collection rule),종료됨(컬렉션 규칙),"Coined term, Expiry (translations-weblate.md §6)"
+is before,이전,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or before,당일 또는 이전,"Coined term, Comparison operators (translations-weblate.md §6)"
+is after,이후,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or after,당일 또는 이후,"Coined term, Comparison operators (translations-weblate.md §6)"
+is less than,미만,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at most,이하,"Coined term, Comparison operators (translations-weblate.md §6)"
+is greater than,초과,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at least,이상,"Coined term, Comparison operators (translations-weblate.md §6)"
+connected agent,연결된 에이전트,"Coined term, Agents and identity (translations-weblate.md §6)"
+agent key,에이전트 키,"Coined term, Agents and identity (translations-weblate.md §6)"
+self-registered,자체 등록됨,"Coined term, Agents and identity (translations-weblate.md §6)"
+not verified,확인되지 않음,"Coined term, Agents and identity (translations-weblate.md §6)"
+setup link,설정 링크,"Coined term, Agents and identity (translations-weblate.md §6)"
+permissions,권한,"Coined term, Consent screen (translations-weblate.md §6)"
+agent mode,에이전트 모드,"Coined term, Consent screen (translations-weblate.md §6)"
+Approve,승인,"Coined term, Consent screen (translations-weblate.md §6)"
+Deny,거부,"Coined term, Consent screen (translations-weblate.md §6)"
+Disconnect,연결 해제,"Coined term, Consent screen (translations-weblate.md §6)"
+Cloudhal,Cloudhal,Keep as is: a product or technical name (translations-weblate.md §6)
+Studio,Studio,Keep as is: a product or technical name (translations-weblate.md §6)
+MCP,MCP,Keep as is: a product or technical name (translations-weblate.md §6)
+OAuth,OAuth,Keep as is: a product or technical name (translations-weblate.md §6)
+URL,URL,Keep as is: a product or technical name (translations-weblate.md §6)
+JSON,JSON,Keep as is: a product or technical name (translations-weblate.md §6)
+Markdown,Markdown,Keep as is: a product or technical name (translations-weblate.md §6)
+Snapshot,Snapshot,Keep as is: a product or technical name (translations-weblate.md §6)
+Release,Release,Keep as is: a product or technical name (translations-weblate.md §6)
+SEO,SEO,Keep as is: a product or technical name (translations-weblate.md §6)
+sitemap.xml,sitemap.xml,Keep as is: a product or technical name (translations-weblate.md §6)

@@ -1,0 +1,39 @@
+source,target,developer_comments
+collection,אוסף,"Coined term, Content (translations-weblate.md §6)"
+entry,רשומה,"Coined term, Content (translations-weblate.md §6)"
+field,שדה,"Coined term, Content (translations-weblate.md §6)"
+listing fields,שדות רשימה,"Coined term, Content (translations-weblate.md §6)"
+structured data,נתונים מובנים,"Coined term, Content (translations-weblate.md §6)"
+expiry,תפוגה,"Coined term, Expiry (translations-weblate.md §6)"
+Leave lists,יציאה מרשימות,"Coined term, Expiry (translations-weblate.md §6)"
+Hide the page,הסתרת העמוד,"Coined term, Expiry (translations-weblate.md §6)"
+Ended (collection rule),הסתיימה (כלל האוסף),"Coined term, Expiry (translations-weblate.md §6)"
+is before,לפני,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or before,ב- או לפני,"Coined term, Comparison operators (translations-weblate.md §6)"
+is after,אחרי,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or after,ב- או אחרי,"Coined term, Comparison operators (translations-weblate.md §6)"
+is less than,קטן מ,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at most,לכל היותר,"Coined term, Comparison operators (translations-weblate.md §6)"
+is greater than,גדול מ,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at least,לפחות,"Coined term, Comparison operators (translations-weblate.md §6)"
+connected agent,סוכן מחובר,"Coined term, Agents and identity (translations-weblate.md §6)"
+agent key,מפתח סוכן,"Coined term, Agents and identity (translations-weblate.md §6)"
+self-registered,נרשם בעצמו,"Coined term, Agents and identity (translations-weblate.md §6)"
+not verified,לא מאומת,"Coined term, Agents and identity (translations-weblate.md §6)"
+setup link,קישור ההגדרה,"Coined term, Agents and identity (translations-weblate.md §6)"
+permissions,הרשאות,"Coined term, Consent screen (translations-weblate.md §6)"
+agent mode,מצב הסוכן,"Coined term, Consent screen (translations-weblate.md §6)"
+Approve,אישור,"Coined term, Consent screen (translations-weblate.md §6)"
+Deny,דחייה,"Coined term, Consent screen (translations-weblate.md §6)"
+Disconnect,ניתוק,"Coined term, Consent screen (translations-weblate.md §6)"
+Cloudhal,Cloudhal,Keep as is: a product or technical name (translations-weblate.md §6)
+Studio,Studio,Keep as is: a product or technical name (translations-weblate.md §6)
+MCP,MCP,Keep as is: a product or technical name (translations-weblate.md §6)
+OAuth,OAuth,Keep as is: a product or technical name (translations-weblate.md §6)
+URL,URL,Keep as is: a product or technical name (translations-weblate.md §6)
+JSON,JSON,Keep as is: a product or technical name (translations-weblate.md §6)
+Markdown,Markdown,Keep as is: a product or technical name (translations-weblate.md §6)
+Snapshot,Snapshot,Keep as is: a product or technical name (translations-weblate.md §6)
+Release,Release,Keep as is: a product or technical name (translations-weblate.md §6)
+SEO,SEO,Keep as is: a product or technical name (translations-weblate.md §6)
+sitemap.xml,sitemap.xml,Keep as is: a product or technical name (translations-weblate.md §6)

@@ -1,0 +1,39 @@
+source,target,developer_comments
+collection,коллекция,"Coined term, Content (translations-weblate.md §6)"
+entry,запись,"Coined term, Content (translations-weblate.md §6)"
+field,поле,"Coined term, Content (translations-weblate.md §6)"
+listing fields,поля списков,"Coined term, Content (translations-weblate.md §6)"
+structured data,структурированные данные,"Coined term, Content (translations-weblate.md §6)"
+expiry,истечение срока,"Coined term, Expiry (translations-weblate.md §6)"
+Leave lists,Убрать из списков,"Coined term, Expiry (translations-weblate.md §6)"
+Hide the page,Скрыть страницу,"Coined term, Expiry (translations-weblate.md §6)"
+Ended (collection rule),Завершено (правило коллекции),"Coined term, Expiry (translations-weblate.md §6)"
+is before,раньше,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or before,не позже,"Coined term, Comparison operators (translations-weblate.md §6)"
+is after,позже,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or after,не раньше,"Coined term, Comparison operators (translations-weblate.md §6)"
+is less than,меньше,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at most,не больше,"Coined term, Comparison operators (translations-weblate.md §6)"
+is greater than,больше,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at least,не меньше,"Coined term, Comparison operators (translations-weblate.md §6)"
+connected agent,подключённый агент,"Coined term, Agents and identity (translations-weblate.md §6)"
+agent key,ключ агента,"Coined term, Agents and identity (translations-weblate.md §6)"
+self-registered,зарегистрировался сам,"Coined term, Agents and identity (translations-weblate.md §6)"
+not verified,не проверен,"Coined term, Agents and identity (translations-weblate.md §6)"
+setup link,ссылка настройки,"Coined term, Agents and identity (translations-weblate.md §6)"
+permissions,разрешения,"Coined term, Consent screen (translations-weblate.md §6)"
+agent mode,режим агента,"Coined term, Consent screen (translations-weblate.md §6)"
+Approve,Разрешить,"Coined term, Consent screen (translations-weblate.md §6)"
+Deny,Отклонить,"Coined term, Consent screen (translations-weblate.md §6)"
+Disconnect,Отключить,"Coined term, Consent screen (translations-weblate.md §6)"
+Cloudhal,Cloudhal,Keep as is: a product or technical name (translations-weblate.md §6)
+Studio,Studio,Keep as is: a product or technical name (translations-weblate.md §6)
+MCP,MCP,Keep as is: a product or technical name (translations-weblate.md §6)
+OAuth,OAuth,Keep as is: a product or technical name (translations-weblate.md §6)
+URL,URL,Keep as is: a product or technical name (translations-weblate.md §6)
+JSON,JSON,Keep as is: a product or technical name (translations-weblate.md §6)
+Markdown,Markdown,Keep as is: a product or technical name (translations-weblate.md §6)
+Snapshot,Snapshot,Keep as is: a product or technical name (translations-weblate.md §6)
+Release,Release,Keep as is: a product or technical name (translations-weblate.md §6)
+SEO,SEO,Keep as is: a product or technical name (translations-weblate.md §6)
+sitemap.xml,sitemap.xml,Keep as is: a product or technical name (translations-weblate.md §6)

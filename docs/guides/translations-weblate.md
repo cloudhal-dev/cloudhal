@@ -7,7 +7,7 @@ What the Libre plan is, from https://weblate.org/en/hosting/:
 - set up from https://hosted.weblate.org/hosting/;
 - the same limits as the 160k plan: **160,000 hosted strings**, counted as source strings × (languages + 1), with unlimited projects, components and translators.
 
-Studio has about 4,800 message keys and 18 languages besides English (`apps/studio/src/i18n/locales.ts`), so all of them together are about 90,000 hosted strings, within the limit.
+Studio has 5,427 message keys (November 2026) and 18 languages besides English (`apps/studio/src/i18n/locales.ts`), so all of them together are about 103,000 hosted strings (5,427 × 19), within the limit.
 
 ## 1. Account and project (you)
 
@@ -18,35 +18,91 @@ Studio has about 4,800 message keys and 18 languages besides English (`apps/stud
 ## 2. Repository access (you)
 
 Weblate is Git-based: it reads the translation files from a branch and pushes translators' work back as commits.
-- Give Weblate access to the repository the way its project settings offer: a deploy key, or the Weblate GitHub app.
-- Allow push to the **`i18n` branch** only, never `main`.
-- An agent prepares that branch (see 4). Translations reach `main` only through a pull request that runs `pnpm i18n:import` and its checks.
+- Give Weblate access to the repository the way its project settings offer: a deploy key with write access, or the Weblate GitHub app.
+- Allow push to the **`i18n` branch** only, never `main`. If `main` is protected (it is), Weblate cannot push there anyway; do not add Weblate to any bypass list.
+- Add Weblate's webhook so it pulls when the branch changes: repository *Settings › Webhooks*, payload URL `https://hosted.weblate.org/hooks/github/`, content type `application/json`, *Just the push event*.
+- For the import pull requests (§4), install a GitHub App of your own on this repository with *Contents* and *Pull requests* write, and set its client ID as the repository variable `I18N_APP_CLIENT_ID` and its private key as the secret `I18N_APP_PRIVATE_KEY`. Without it the workflow only reports what waits for import. A pull request opened with the workflow's own token would not run CI, so the App is needed.
 
-## 3. Components (you, or tell an agent the project URL and it writes the exact values)
+### The `i18n` branch
 
-One Weblate component per catalog file, all in the same project:
+An orphan branch (no history shared with `main`) that holds only `pnpm i18n:export` output and a README:
+
+```
+README.md
+i18n/descriptions.json            each key's English text and translator note
+i18n/en/<file>.json               the English source (never edited on Weblate)
+i18n/<locale>/<file>.json         one language, nested JSON, ICU MessageFormat 1 values
+```
+
+`.github/workflows/i18n-branch.yml` keeps it current; nobody edits it by hand:
+- **sync** (main → `i18n`): on every push to `main` that touches a catalog (and by hand: Actions › i18n branch › Run workflow › sync). The first run creates the branch. Run it once before you create the components.
+- **import** (`i18n` → main): daily (and by hand › import). It merges the branch into main's catalogs, runs `pnpm i18n:import` and its catalog tests, and opens or updates one pull request from `i18n/weblate-import`. A person merges it after CI. The PR changes no `reviewed` flag.
+- Both merge per key against the last sync commit (the `I18n-Source:` trailer): whoever changed a key since then wins; if both did, the Weblate value wins and the PR lists the key. A new English key reaches Weblate with main's AI draft; a key removed on main disappears from the branch.
+- By hand, from a checkout of `main`: `git fetch origin i18n`, `node scripts/i18n-branch.ts stage`, `pnpm i18n:import`, then a PR.
+
+## 3. Project and components (you)
+
+**Project** settings:
 
 | Setting | Value |
 |---|---|
+| Enable reviews | on (translated → approved by a reviewer) |
+| Enable source reviews | off |
+| Translation license | Apache License 2.0 |
+| Access control | Public (the Libre plan's condition) |
+
+Then give reviewers the *Review strings* permission per language (*Users* › teams, or a reviewer team per language).
+
+**Components**: one per catalog file, all from the same repository and branch, 20 today: `core`, `status` and the 18 namespaces `aiSettings`, `analytics`, `analyticsSettings`, `appearance`, `bodyEditor`, `build`, `collections`, `comments`, `commentsSettings`, `connectedAgents`, `fields`, `listings`, `media`, `menus`, `oauthConsent`, `readers`, `scheduleSettings`, `schedules`. Create the first (`core`) from the repository and the others with *Additional component from the same repository* (they share its clone). For each, `<file>` being its name:
+
+| Setting | Value |
+|---|---|
+| Version control system | GitHub (or Git with the deploy key) |
+| Source code repository | `https://github.com/cloudhal-dev/cloudhal` (`git@github.com:cloudhal-dev/cloudhal.git` with a deploy key) |
+| Repository branch | `i18n` |
+| Push branch | empty (pushes to `i18n`) |
 | File format | JSON nested structure file (`json-nested`) |
-| Monolingual base (template) | `i18n/en/<file>.json`; `<file>` is `core`, a namespace (`analytics`, `comments`, …) or `status` |
 | File mask | `i18n/*/<file>.json` |
+| Monolingual base language file | `i18n/en/<file>.json` |
+| Edit base file | off (English changes only on `main`) |
+| Template for new translations | empty |
+| Language code style | BCP style using hyphen as a separator (the folders are `pt-BR`, `zh-Hans`) |
+| Adding new translation | Contact maintainers (a language is added in `apps/studio/src/i18n/locales.ts` first) |
+| Manage strings | off |
+| Translation flags | `icu-message-format` (ICU syntax and placeholders, RFC-0032) |
+| Translation quality filter (commit) | Commit all translations regardless of quality |
+| Merge style | Rebase |
+| Push on commit | on, with a short commit delay |
 | Source language | English |
-| Quality checks (flags) | `icu-message-format` (ICU syntax and placeholders, RFC-0032) |
-| Languages | every language in `apps/studio/src/i18n/locales.ts`: Turkish (reviewed, by you), the others machine drafts for community review |
 
-The `status` component is the one visitor-facing catalog: the site status pages (coming soon, maintenance, unavailable, error, expired preview link) from `packages/astro-renderer/src/status-strings/` (RFC-0043 §1.5), about 14 keys. Its messages take simple `{name}` arguments only, never `plural` or `select`; give it the same flags.
+After the first scan, check that every language shows up: Weblate should read `zh-Hans` as Chinese (Simplified) and `pt-BR` as Portuguese (Brazil). If it does not, add a language alias in the component's language mapping.
 
-Turn on **reviews** (translated → approved), so "approved by a reviewer" is what makes a language `reviewed: true` in `apps/studio/src/i18n/locales.ts`.
+The `status` component is the one visitor-facing catalog: the site status pages (coming soon, maintenance, unavailable, error, expired preview link) from `packages/astro-renderer/src/status-strings/` (RFC-0043 §1.5), about 15 keys. Its messages take simple `{name}` arguments only, never `plural` or `select`; give it the same flags.
+
+**Glossary**: in the project's glossary component, upload `docs/i18n-review/glossary/<locale>.csv` for each language (*Upload*, "Add as translation"; the CSV has a header row: `source`, `target`, `developer_comments`). The rows come from §6; the *Keep as is* rows are names that stay in English, which you can mark `read-only` with a bulk edit. `docs/i18n-review/glossary.csv` has every language side by side. Both are generated from §6 by `node scripts/i18n-glossary.ts`, and a test fails when they are stale.
+
+**Translator notes**: JSON carries no notes into Weblate. Each key's English text and note are in `i18n/descriptions.json`; link it from the project's instructions. (Loading the notes as Weblate *explanations* is a follow-up.)
+
+### What state the AI drafts arrive in
+
+Weblate's JSON formats store no review state ([formats/json](https://docs.weblate.org/en/latest/formats/json.html): its feature table has no states row; [formats](https://docs.weblate.org/en/latest/formats.html): many formats only differentiate untranslated and translated). So every string read from the branch, every AI draft included, arrives as **Translated**, which Weblate shows as **Waiting for review** once reviews are on ([workflows](https://docs.weblate.org/en/latest/workflows.html)). Nothing read from a file is **Approved**: only a reviewer approves, on Weblate. When English changes on `main`, Weblate marks that string's translations as needing editing on the next sync.
+
+Approvals never leave Weblate: the files hold text, not states. So **you set `reviewed: true`** for a language in `apps/studio/src/i18n/locales.ts` (a PR) when Weblate shows every string of every component approved for it; agents never do.
+
+Do not install add-ons that change states in bulk on the drafts (*Bulk edit* to *Approved*). Marking them *Needs editing* instead is allowed but not needed: *Waiting for review* already says that nobody has checked them.
+
+### What the PM needs from you afterwards
+
+The project's URL. Its engage page, `https://hosted.weblate.org/engage/<project>/`, replaces the placeholder `TRANSLATION_REVIEW_URL` in `apps/studio/src/lib/translation-review.ts` (Studio's language menus link there) and the links in `docs/guides/help-translate.md` and `docs/i18n-review/calls/`.
 
 ## 4. What agents do, and what stays yours
 
 | Agents (in PRs you review) | You |
 |---|---|
-| Maintain the `i18n` branch with `pnpm i18n:export` output under `i18n/` (follow-up PR, once the project exists) | Create the account, apply, accept Weblate's terms |
-| Import Weblate's commits with `pnpm i18n:import` and run the checks | Give repository access (push to `i18n` only) |
-| Draft new strings and run the AI consistency pass (`translate` skill), uploading nothing themselves | Invite and approve reviewers; decide when a language is `reviewed: true` |
-| Keep English the only hand-edited catalog | Settle disputes about terms (glossary) |
+| Keep the `i18n` branch tooling working (`scripts/i18n-branch.ts`, the workflow) | Create the account, apply, accept Weblate's terms, create the project and components |
+| Review and fix the import PRs when a check fails | Give repository access (push to `i18n` only), the webhook and the import App |
+| Draft new strings and run the AI consistency pass (`translate` skill) on `main`, uploading nothing themselves | Invite and approve reviewers; set `reviewed: true` when Weblate shows a language fully approved |
+| Keep English the only hand-edited catalog | Settle disputes about terms (glossary); decide paid proofreading (ADR-0034) |
 
 ## 5. Not in scope yet
 
@@ -195,7 +251,7 @@ Use one verb for approve across the consent screen and the setup hints, the same
 
 ## 7. Reviewing your language
 
-Thank you for reviewing. Until the Weblate project exists, review in the repository:
+Thank you for reviewing. Once the Weblate project exists, review there: `docs/guides/help-translate.md` says how. Without Weblate (or if you prefer Git), review in the repository:
 
 1. Export your language: `pnpm i18n:export` writes `.i18n/<locale>/<file>.json` for every language, with English in `.i18n/en/` and each key's English text and translator note in `.i18n/descriptions.json`.
 2. Read [the QA report](../i18n-review/qa-2026-11.md) for your language: what was fixed and the open review items. Use the glossary above.

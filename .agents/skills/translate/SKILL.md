@@ -33,4 +33,4 @@ Studio's catalogs live in the repo (ADR-0034), and so does one visitor-facing ca
 
 - Edit `apps/studio/src/i18n/<locale>.ts`, `lazy/<ns>.<locale>.ts` or `packages/astro-renderer/src/status-strings/<locale>.ts` (or its `catalog.ts`) by hand for any locale but `en`.
 - Set `reviewed: true`, or present a draft as reviewed.
-- Upload to a translation platform or send strings outside the repo (platform hosting is the owner's decision, ADR-0034).
+- Upload to a translation platform or send strings outside the repo, or push to the `i18n` branch Weblate works on: `.github/workflows/i18n-branch.yml` writes it from `main` and brings Weblate's work back as a PR (ADR-0034 amendment of 2026-11-29).

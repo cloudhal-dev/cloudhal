@@ -1,0 +1,39 @@
+source,target,developer_comments
+collection,संग्रह,"Coined term, Content (translations-weblate.md §6)"
+entry,एंट्री,"Coined term, Content (translations-weblate.md §6)"
+field,फ़ील्ड,"Coined term, Content (translations-weblate.md §6)"
+listing fields,लिस्टिंग फ़ील्ड,"Coined term, Content (translations-weblate.md §6)"
+structured data,स्ट्रक्चर्ड डेटा,"Coined term, Content (translations-weblate.md §6)"
+expiry,समाप्ति,"Coined term, Expiry (translations-weblate.md §6)"
+Leave lists,सूचियों से हटाएँ,"Coined term, Expiry (translations-weblate.md §6)"
+Hide the page,पेज छिपाएँ,"Coined term, Expiry (translations-weblate.md §6)"
+Ended (collection rule),ख़त्म हुई (संग्रह का नियम),"Coined term, Expiry (translations-weblate.md §6)"
+is before,से पहले है,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or before,को या उससे पहले है,"Coined term, Comparison operators (translations-weblate.md §6)"
+is after,के बाद है,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or after,को या उसके बाद है,"Coined term, Comparison operators (translations-weblate.md §6)"
+is less than,से कम है,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at most,अधिकतम है,"Coined term, Comparison operators (translations-weblate.md §6)"
+is greater than,से ज़्यादा है,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at least,कम से कम है,"Coined term, Comparison operators (translations-weblate.md §6)"
+connected agent,कनेक्ट किए गए एजेंट,"Coined term, Agents and identity (translations-weblate.md §6)"
+agent key,एजेंट कुंजी,"Coined term, Agents and identity (translations-weblate.md §6)"
+self-registered,स्वयं पंजीकृत,"Coined term, Agents and identity (translations-weblate.md §6)"
+not verified,सत्यापित नहीं,"Coined term, Agents and identity (translations-weblate.md §6)"
+setup link,सेटअप लिंक,"Coined term, Agents and identity (translations-weblate.md §6)"
+permissions,अनुमतियां,"Coined term, Consent screen (translations-weblate.md §6)"
+agent mode,एजेंट मोड,"Coined term, Consent screen (translations-weblate.md §6)"
+Approve,मंज़ूर करें,"Coined term, Consent screen (translations-weblate.md §6)"
+Deny,अस्वीकार करें,"Coined term, Consent screen (translations-weblate.md §6)"
+Disconnect,डिस्कनेक्ट करें,"Coined term, Consent screen (translations-weblate.md §6)"
+Cloudhal,Cloudhal,Keep as is: a product or technical name (translations-weblate.md §6)
+Studio,Studio,Keep as is: a product or technical name (translations-weblate.md §6)
+MCP,MCP,Keep as is: a product or technical name (translations-weblate.md §6)
+OAuth,OAuth,Keep as is: a product or technical name (translations-weblate.md §6)
+URL,URL,Keep as is: a product or technical name (translations-weblate.md §6)
+JSON,JSON,Keep as is: a product or technical name (translations-weblate.md §6)
+Markdown,Markdown,Keep as is: a product or technical name (translations-weblate.md §6)
+Snapshot,Snapshot,Keep as is: a product or technical name (translations-weblate.md §6)
+Release,Release,Keep as is: a product or technical name (translations-weblate.md §6)
+SEO,SEO,Keep as is: a product or technical name (translations-weblate.md §6)
+sitemap.xml,sitemap.xml,Keep as is: a product or technical name (translations-weblate.md §6)

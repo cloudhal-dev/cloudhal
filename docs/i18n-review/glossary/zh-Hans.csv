@@ -1,0 +1,39 @@
+source,target,developer_comments
+collection,集合,"Coined term, Content (translations-weblate.md §6)"
+entry,条目,"Coined term, Content (translations-weblate.md §6)"
+field,字段,"Coined term, Content (translations-weblate.md §6)"
+listing fields,列表字段,"Coined term, Content (translations-weblate.md §6)"
+structured data,结构化数据,"Coined term, Content (translations-weblate.md §6)"
+expiry,到期,"Coined term, Expiry (translations-weblate.md §6)"
+Leave lists,移出列表,"Coined term, Expiry (translations-weblate.md §6)"
+Hide the page,隐藏页面,"Coined term, Expiry (translations-weblate.md §6)"
+Ended (collection rule),已结束（集合规则）,"Coined term, Expiry (translations-weblate.md §6)"
+is before,早于,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or before,不晚于,"Coined term, Comparison operators (translations-weblate.md §6)"
+is after,晚于,"Coined term, Comparison operators (translations-weblate.md §6)"
+is on or after,不早于,"Coined term, Comparison operators (translations-weblate.md §6)"
+is less than,小于,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at most,不大于,"Coined term, Comparison operators (translations-weblate.md §6)"
+is greater than,大于,"Coined term, Comparison operators (translations-weblate.md §6)"
+is at least,不小于,"Coined term, Comparison operators (translations-weblate.md §6)"
+connected agent,已连接的智能体,"Coined term, Agents and identity (translations-weblate.md §6)"
+agent key,智能体密钥,"Coined term, Agents and identity (translations-weblate.md §6)"
+self-registered,自行注册,"Coined term, Agents and identity (translations-weblate.md §6)"
+not verified,未经验证,"Coined term, Agents and identity (translations-weblate.md §6)"
+setup link,设置链接,"Coined term, Agents and identity (translations-weblate.md §6)"
+permissions,权限,"Coined term, Consent screen (translations-weblate.md §6)"
+agent mode,智能体模式,"Coined term, Consent screen (translations-weblate.md §6)"
+Approve,批准,"Coined term, Consent screen (translations-weblate.md §6)"
+Deny,拒绝,"Coined term, Consent screen (translations-weblate.md §6)"
+Disconnect,断开连接,"Coined term, Consent screen (translations-weblate.md §6)"
+Cloudhal,Cloudhal,Keep as is: a product or technical name (translations-weblate.md §6)
+Studio,Studio,Keep as is: a product or technical name (translations-weblate.md §6)
+MCP,MCP,Keep as is: a product or technical name (translations-weblate.md §6)
+OAuth,OAuth,Keep as is: a product or technical name (translations-weblate.md §6)
+URL,URL,Keep as is: a product or technical name (translations-weblate.md §6)
+JSON,JSON,Keep as is: a product or technical name (translations-weblate.md §6)
+Markdown,Markdown,Keep as is: a product or technical name (translations-weblate.md §6)
+Snapshot,Snapshot,Keep as is: a product or technical name (translations-weblate.md §6)
+Release,Release,Keep as is: a product or technical name (translations-weblate.md §6)
+SEO,SEO,Keep as is: a product or technical name (translations-weblate.md §6)
+sitemap.xml,sitemap.xml,Keep as is: a product or technical name (translations-weblate.md §6)
