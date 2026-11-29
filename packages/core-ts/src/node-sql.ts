@@ -2,7 +2,16 @@
  * SQL building blocks for node writes: kind-aware insert / CAS / delete statements, guards, and the
  * operation batch that ends in `op_guards` assertion rows (RFC-0002 §4.3). Internal to core-ts.
  */
-import type { SqlDriver, SqlStatement, SqlValue } from "@cloudhal/storage";
+import {
+  isTransientD1Error,
+  type SqlDriver,
+  type SqlStatement,
+  type SqlValue,
+} from "@cloudhal/storage";
+import type { AimedStatement } from "./cas-settle.ts";
+
+export { casBatch, casRun } from "./cas-settle.ts";
+
 import {
   ConflictError,
   InvariantError,
@@ -52,14 +61,16 @@ export async function insertNodeStatement<K extends NodeKind>(
   node: NodeTypes[K],
   ts: string,
   guard?: Cond,
-): Promise<SqlStatement> {
+): Promise<AimedStatement> {
+  const hash = await nodeHash(node);
+  const aim = { id: node.id, hash };
   const values = [
     node.id,
     siteIdOf(kind, node),
     kind,
     uniquenessKey(kind, node),
     node.rev,
-    await nodeHash(node),
+    hash,
     canonicalJson(node),
     ts,
     ts,
@@ -68,11 +79,13 @@ export async function insertNodeStatement<K extends NodeKind>(
     return {
       sql: "INSERT INTO nodes (id, site_id, kind, key, rev, hash, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       params: values,
+      aim,
     };
   return {
     sql: `INSERT INTO nodes (id, site_id, kind, key, rev, hash, body, created_at, updated_at)
           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`,
     params: [...values, ...guard.params],
+    aim,
   };
 }
 
@@ -82,13 +95,15 @@ export async function casUpdateStatement<K extends NodeKind>(
   next: NodeTypes[K],
   expectedRev: number,
   guard?: Cond,
-): Promise<SqlStatement> {
+): Promise<AimedStatement> {
+  const hash = await nodeHash(next);
   return {
+    aim: { id: next.id, hash, fromRev: expectedRev },
     sql: `UPDATE nodes SET key = ?, rev = ?, hash = ?, body = ?, updated_at = ? WHERE id = ? AND rev = ? AND kind = ? AND site_id = ?${guard ? ` AND ${guard.sql}` : ""}`,
     params: [
       uniquenessKey(kind, next),
       next.rev,
-      await nodeHash(next),
+      hash,
       canonicalJson(next),
       next.updatedAt,
       next.id,
@@ -104,8 +119,9 @@ export function casDeleteStatement<K extends NodeKind>(
   kind: K,
   node: NodeTypes[K],
   guard?: Cond,
-): SqlStatement {
+): AimedStatement {
   return {
+    aim: { id: node.id, fromRev: node.rev },
     sql: `DELETE FROM nodes WHERE id = ? AND rev = ? AND kind = ? AND site_id = ?${guard ? ` AND ${guard.sql}` : ""}`,
     params: [node.id, node.rev, kind, siteIdOf(kind, node), ...(guard?.params ?? [])],
   };
@@ -157,6 +173,11 @@ export class OpBatch {
 
   get planned(): readonly Planned[] {
     return this.#planned;
+  }
+
+  /** Whether the batch ends in `op_guards` rows, the proof it applied (#324). */
+  get guarded(): boolean {
+    return this.#expect.size > 0 || this.#absent.size > 0 || this.#conds.length > 0;
   }
 
   /**
@@ -269,14 +290,19 @@ export async function runOpBatch(
     diagnose?: () => Promise<void>;
   } = {},
 ): Promise<void> {
-  try {
-    // Sweep assertion rows older than 30 days (indexed; usually deletes nothing).
-    await sql.run("DELETE FROM op_guards WHERE created_at < ?", [
+  // Sweep assertion rows older than 30 days (indexed; usually deletes nothing). Idempotent, and the
+  // next operation repeats it, so a transient failure here is never the write's (#324).
+  await sql
+    .run("DELETE FROM op_guards WHERE created_at < ?", [
       new Date(Date.parse(batch.ts) - OP_GUARD_TTL_MS).toISOString(),
-    ]);
-    await sql.batch(batch.statements());
+    ])
+    .catch((e: unknown) => {
+      if (!isTransientD1Error(e)) throw e;
+    });
+  try {
+    await settleOpBatch(sql, batch);
   } catch (e) {
-    if (isOpGuardViolation(e)) {
+    if (isOpGuardViolation(e) || e instanceof OperationMovedError) {
       await options.diagnose?.();
       for (const p of batch.planned) {
         if (p.readRev === undefined) continue;
@@ -286,6 +312,31 @@ export async function runOpBatch(
       throw new OperationConflictError(batch.opId, "a node it depends on changed");
     }
     throw mapUniqueViolation(e, options.uniqueKind ?? "node", options.uniqueKey ?? "");
+  }
+}
+
+/** A transient failure after which another write had moved what the operation read (#324). */
+class OperationMovedError extends Error {}
+
+/**
+ * The batch, settled after a transient error (#324, `cas-settle.ts`): its `op_guards` rows prove it
+ * applied; with none, and every node it read still at that revision (and every node it inserts
+ * still absent), it was lost and runs once more; otherwise someone else moved a node first.
+ */
+async function settleOpBatch(sql: SqlDriver, batch: OpBatch): Promise<void> {
+  try {
+    await sql.batch(batch.statements());
+  } catch (e) {
+    if (!isTransientD1Error(e) || !batch.guarded) throw e;
+    const done = await sql.get("SELECT 1 AS ok FROM op_guards WHERE op_id = ? LIMIT 1", [
+      batch.opId,
+    ]);
+    if (done) return;
+    for (const p of batch.planned) {
+      const row = await sql.get<{ rev: number }>("SELECT rev FROM nodes WHERE id = ?", [p.id]);
+      if (p.readRev === undefined ? row : row?.rev !== p.readRev) throw new OperationMovedError();
+    }
+    await sql.batch(batch.statements());
   }
 }
 

@@ -1,6 +1,7 @@
 /** Content entry writes: corrections, the block index, gates, terms, assets and path changes. */
 import { assertValid, type ContentEntry } from "@cloudhal/core-contracts";
 import { indexMarkdown, withoutIndex } from "../body-index.ts";
+import { casBatch } from "../cas-settle.ts";
 import { prepareCorrections } from "../corrections.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
 import { fieldDefinitions } from "../fields/types.ts";
@@ -197,10 +198,11 @@ export class EntryEngine {
     if (options.dryRun) return;
     const lists = await planListValuesDelete(this.#ctx.sql, site, entry, this.#ctx.stamp());
     const guard = leave ? ` AND ${leave.guard.sql}` : "";
-    const [r] = await this.#ctx.sql.batch([
+    const [r] = await casBatch(this.#ctx.sql, [
       {
         sql: `DELETE FROM nodes WHERE id = ? AND rev = ? AND kind = 'contentEntry' AND site_id = ?${guard}`,
         params: [entry.id, entry.rev, entry.siteId, ...(leave?.guard.params ?? [])],
+        aim: { id: entry.id, fromRev: entry.rev },
       },
       this.#ctx.assets.dropRefsStatement(entry.id),
       dropEntryRefsStatement(entry.id),

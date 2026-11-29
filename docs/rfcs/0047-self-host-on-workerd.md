@@ -152,6 +152,7 @@ The site Worker needs the site's id in its config (`CLOUDHAL_SITE_ID`). Open que
 - **Liveness:** `GET /api/health` on the Studio socket (RFC-0043).
 - **Readiness:** `GET /ready` on the cluster port. It answers 200 while the instance serves, holds its lease and is not stopping, and 503 otherwise.
 - **Shutdown:** on SIGTERM workerd hands its Durable Objects to its peers, keeps accepting requests for at least 5 s, and exits within `stopTimeoutMs`, which stays at 8 s. The recipes set `stop_grace_period: 15s` (Compose and Swarm) and keep Kubernetes' 30 s grace period.
+- **Writes during a handoff** (*amended 2026-11-29, #324*): a graph write that gets D1's transient error reads its aim back (`core-ts`'s `cas-settle.ts`). If the new content hash or the operation's `op_guards` row is there, it applied. If the node is still at the revision it read, it was lost and runs once more. Anything else is a `ConflictError`. Reads are retried by `D1Driver` (#290). The failover test sends draft edits through both SIGTERM handoffs and requires none to fail.
 - **A killed instance:** its objects move only when its lease expires, after about 20 s. The spike measured about 16 s of 500 answers for D1-backed routes, which needs at least two replicas behind a readiness-aware load balancer.
 
 ### 7a. Observability

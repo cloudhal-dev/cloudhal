@@ -14,7 +14,8 @@
  * 4. The release, due while a was down, must run exactly once: one succeeded run, not early, and
  *    the change live on every instance. a starts again on its volume and rejoins.
  * 5. b and then c are stopped gracefully (SIGTERM, `docker stop`) while the other two take a
- *    steady load: not one request may fail during the handoff, and each exits by itself within
+ *    steady load of reads and draft edits of the post (#324): not one request or write may fail
+ *    during the handoff, the last edit is the one stored, and each exits by itself within
  *    the 15 s grace period. One of them owns the database after step 3, so one of the stops is a
  *    real handoff.
  * 6. No instance logged a migration error (#309), and the release still has exactly one run.
@@ -197,6 +198,8 @@ const siteId = env.CLOUDHAL_SITE_ID as string;
 const admin = { authorization: `Bearer ${env.CLOUDHAL_DEPLOY_TOKEN}` };
 let cookie = "";
 let releaseId = "";
+/** The starter post, which the handoffs edit as a draft (#324). */
+let postId = "";
 const api = (n: Name, p: string, init: RequestInit = {}) =>
   req(`${studio(n)}${p}`, {
     ...init,
@@ -273,6 +276,7 @@ async function scheduleRelease(at: number): Promise<string> {
     body: JSON.stringify({ ...entry, title: NEW_TITLE }),
   });
   expect(saved.status === 200, "the draft change", saved.body);
+  postId = entry?.id as string;
   const when = { at: new Date(at).toISOString() };
   const draft = await post("a", `/api/sites/${siteId}/releases`, {
     title: "Failover",
@@ -296,11 +300,39 @@ async function runsOf(n: Name): Promise<{ state: string; startedAt?: string; tri
   return (r.body as { runs: { state: string; startedAt?: string; trigger?: string }[] }).runs;
 }
 
-/** Steady load on `targets` while `victim` stops gracefully: not one request may fail. */
+/** A draft edit of the starter post through `n` (the live post keeps its released title). */
+async function saveDraft(n: Name, summary: string): Promise<string | undefined> {
+  const path = `/api/sites/${siteId}/entries/${postId}`;
+  const got = await api(n, path);
+  if (got.status !== 200) return failed("GET entry", got);
+  const saved = await api(n, path, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...(got.body as Record<string, unknown>), summary }),
+  });
+  return saved.status === 200 ? undefined : failed("PUT entry", saved);
+}
+
+/**
+ * Steady load on `targets` while `victim` stops gracefully: reads on every target and draft edits
+ * through the first (#324), and not one may fail; the last edit is the one stored.
+ */
 async function handoff(victim: Name, targets: Name[]): Promise<void> {
   const failures: string[] = [];
   let requests = 0;
+  let writes = 0;
+  let lastWritten = "";
   let stopping = true;
+  const writer = async (n: Name) => {
+    while (stopping) {
+      const summary = `handoff of ${victim}, write ${writes + 1}`;
+      const why = await saveDraft(n, summary);
+      writes++;
+      if (why && failures.length < 50) failures.push(`${elapsed()} ${n} write: ${why}`);
+      else if (!why) lastWritten = summary;
+      await sleep(250);
+    }
+  };
   const loop = async (n: Name) => {
     while (stopping) {
       const why = await serves(n, NEW_TITLE);
@@ -309,7 +341,7 @@ async function handoff(victim: Name, targets: Name[]): Promise<void> {
       await sleep(100);
     }
   };
-  const loops = targets.map(loop);
+  const loops = [...targets.map(loop), writer(targets[0] as Name)];
   await sleep(3000);
   const started = Date.now();
   await docker(["stop", "--timeout", "15", ctr(victim)], 60_000);
@@ -320,8 +352,16 @@ async function handoff(victim: Name, targets: Name[]): Promise<void> {
   await Promise.all(loops);
   const exit = await docker(["inspect", "--format", "{{.State.ExitCode}}", ctr(victim)]);
   expect(failures.length === 0, `requests failed while ${victim} stopped`, failures);
+  const stored = await api(targets[0] as Name, `/api/sites/${siteId}/entries/${postId}`);
+  const summary = (stored.body as { summary?: string }).summary;
+  expect(summary === lastWritten, "the last draft edit is the one stored", {
+    summary,
+    lastWritten,
+  });
   expect(exit !== "137" && took < 15, `${victim} exits by itself within 15 s`, { exit, took });
-  step(`${victim} stopped on SIGTERM in ${took.toFixed(1)} s; ${requests} rounds, none failed`);
+  step(
+    `${victim} stopped on SIGTERM in ${took.toFixed(1)} s; ${requests} rounds and ${writes} writes, none failed`,
+  );
 }
 
 async function diagnostics(): Promise<void> {

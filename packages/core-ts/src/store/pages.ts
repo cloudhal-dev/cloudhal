@@ -1,6 +1,7 @@
 /** Page writes: create (with the site's page list), update (path changes, redirects), delete. */
 import { assertValid, type Page, type Site } from "@cloudhal/core-contracts";
 import { type BlockWriter, indexMarkdown, withoutIndex } from "../body-index.ts";
+import { casBatch } from "../cas-settle.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
 import { nodeHash } from "../hash.ts";
 import { assertUnlocked } from "../holds.ts";
@@ -181,11 +182,12 @@ export class PageEngine {
     };
     assertValid("site", nextSite);
     const siteHash = await nodeHash(nextSite);
-    const results = await this.#ctx.sql.batch([
+    const results = await casBatch(this.#ctx.sql, [
       await casUpdateStatement("site", nextSite, site.rev),
       {
         sql: "DELETE FROM nodes WHERE id = ? AND rev = ? AND kind = 'page' AND site_id = ? AND EXISTS (SELECT 1 FROM nodes WHERE id = ? AND hash = ?)",
         params: [page.id, page.rev, site.id, site.id, siteHash],
+        aim: { id: page.id, fromRev: page.rev },
       },
       this.#ctx.assets.dropRefsStatement(page.id),
     ]);

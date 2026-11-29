@@ -40,6 +40,7 @@ import {
   SCHEDULER_ACTOR,
 } from "@cloudhal/schedules/engine";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
+import { casBatch } from "./cas-settle.ts";
 import { canonicalJson, nodeHash } from "./hash.ts";
 import { ID_PREFIX } from "./ids.ts";
 import { casUpdateStatement } from "./node-sql.ts";
@@ -352,7 +353,7 @@ export async function publishRelease(
         ],
       },
     ];
-    const results = await ctx.sql.batch(statements);
+    const results = await casBatch(ctx.sql, statements);
     if ((results[0]?.changes ?? 0) === 1)
       return {
         kind: "published",

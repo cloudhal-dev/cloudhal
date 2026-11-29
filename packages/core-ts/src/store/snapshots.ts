@@ -1,5 +1,6 @@
 /** Snapshots: node refs with content hashes, bodies in the blob store, holds, asset blobs. */
 import { assertValid, type NodeRef, type Snapshot } from "@cloudhal/core-contracts";
+import { casBatch } from "../cas-settle.ts";
 import { BLOB_CONCURRENCY, eachLimited } from "../concurrency.ts";
 import { NotFoundError } from "../errors.ts";
 import { canonicalJson } from "../hash.ts";
@@ -85,8 +86,12 @@ export class SnapshotEngine {
       ...rows.filter((r) => r.kind === "asset").map((r) => r.body),
       ...heldAssets,
     ]);
-    await this.#ctx.sql.batch([
+    // #324: a snapshot that exists after a transient error was written; one that does not, was not.
+    await casBatch(this.#ctx.sql, [
       {
+        aim: {
+          probe: { sql: "SELECT 1 AS ok FROM snapshots WHERE id = ?", params: [snapshot.id] },
+        },
         sql: "INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at) VALUES (?, ?, ?, ?, ?, ?)",
         params: [
           snapshot.id,

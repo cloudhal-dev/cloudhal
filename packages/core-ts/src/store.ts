@@ -56,7 +56,7 @@ import { MEDIA_LIMITS } from "./media/types.ts";
 import type { TargetRef } from "./menu.ts";
 import { MenuEngine } from "./menu-store.ts";
 import type { Resolution } from "./names.ts";
-import { type Cond, mapUniqueViolation, type Row } from "./node-sql.ts";
+import { type Cond, casBatch, casRun, mapUniqueViolation, type Row } from "./node-sql.ts";
 import type { Creatable, NodeKind, SiteNode } from "./nodes.ts";
 import { BodyProposals } from "./proposals.ts";
 import type { RedirectMatch } from "./redirects.ts";
@@ -1194,8 +1194,8 @@ export class SiteGraphStore {
     extra: readonly SqlStatement[] = [],
   ): Promise<{ changes: number }> {
     try {
-      if (extra.length === 0) return await this.#sql.run(statement.sql, statement.params ?? []);
-      const [first] = await this.#sql.batch([statement, ...extra]);
+      if (extra.length === 0) return await casRun(this.#sql, statement);
+      const [first] = await casBatch(this.#sql, [statement, ...extra]);
       return { changes: first?.changes ?? 0 };
     } catch (e) {
       throw mapUniqueViolation(e, kind, key);
