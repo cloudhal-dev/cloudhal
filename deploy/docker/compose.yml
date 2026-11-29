@@ -5,6 +5,8 @@
 #   docker compose up -d                      Studio on http://localhost:8787, the site on :8788
 #   docker compose --profile caddy up -d      + Caddy with automatic TLS for CLOUDHAL_BASE_URL
 #                                               (Studio) and CLOUDHAL_SITE_URL (the site)
+#   docker compose --profile mail up -d       + Mailpit, which catches every mail Cloudhal sends
+#                                               (http://127.0.0.1:8025; see the mailpit service)
 # Every instance of an installation needs the same .env; this file runs one instance (the cluster
 # of one). More instances: deploy/swarm or deploy/helm.
 x-store: &store
@@ -50,8 +52,17 @@ services:
       CLOUDHAL_SITE_NAME: ${CLOUDHAL_SITE_NAME:-My site}
       CLOUDHAL_AUTOMATIONS: ${CLOUDHAL_AUTOMATIONS:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      # Mail (invites, password resets): off unless CLOUDHAL_SMTP_URL is set. smtp:// is STARTTLS,
+      # smtps:// TLS from the start; there is no unencrypted mode. CLOUDHAL_SMTP_CA_FILE adds
+      # certificates to trust (the mail profile's, a private relay's).
+      CLOUDHAL_SMTP_URL: ${CLOUDHAL_SMTP_URL:-}
+      CLOUDHAL_SMTP_CA_FILE: ${CLOUDHAL_SMTP_CA_FILE:-}
+      CLOUDHAL_MAIL_FROM: ${CLOUDHAL_MAIL_FROM:-}
+      CLOUDHAL_MAIL_FROM_NAME: ${CLOUDHAL_MAIL_FROM_NAME:-}
     volumes:
       - cloudhal-data:/data
+      # The mail profile's certificate (empty without the profile).
+      - mail-tls:/run/cloudhal-mail:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -109,6 +120,42 @@ services:
       - caddy-data:/data
       - caddy-config:/config
 
+  # The mail profile: Mailpit catches every message at http://127.0.0.1:8025 and sends nothing on.
+  # It requires STARTTLS, with a certificate mail-tls makes once. Set in .env (.env.example):
+  #   CLOUDHAL_SMTP_URL=smtp://cloudhal:mailpit@mailpit:1025
+  #   CLOUDHAL_SMTP_CA_FILE=/run/cloudhal-mail/cert.pem
+  #   CLOUDHAL_MAIL_FROM=cloudhal@example.com
+  mail-tls:
+    profiles: [mail]
+    image: alpine/openssl:3.5.9@sha256:b5d60ce9b9a318fa4efda9b0cd2111fa1e536342072885e8e2ce37c40f653ed9
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        [ -s /tls/cert.pem ] && exit 0
+        openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 \
+          -subj /CN=mailpit -addext subjectAltName=DNS:mailpit \
+          -keyout /tls/key.pem -out /tls/cert.pem && chmod 644 /tls/key.pem /tls/cert.pem
+    volumes:
+      - mail-tls:/tls
+
+  mailpit:
+    profiles: [mail]
+    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    restart: unless-stopped
+    depends_on:
+      mail-tls:
+        condition: service_completed_successfully
+    environment:
+      MP_SMTP_TLS_CERT: /tls/cert.pem
+      MP_SMTP_TLS_KEY: /tls/key.pem
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+      # Any user and password: it is a catcher, not a relay.
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    volumes:
+      - mail-tls:/tls:ro
+
 volumes:
   # Each instance's Durable Object files (they replicate through the store) and the v2 marker.
   cloudhal-data:
@@ -118,3 +165,4 @@ volumes:
     name: ${CLOUDHAL_STORE_VOLUME:-cloudhal-store}
   caddy-data:
   caddy-config:
+  mail-tls:

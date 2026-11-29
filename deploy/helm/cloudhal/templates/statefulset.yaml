@@ -72,6 +72,23 @@ spec:
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.mail.smtpUrlSecret.name }}
+            - name: CLOUDHAL_SMTP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: {{ $.Values.mail.smtpUrlSecret.key | quote }}
+            - name: CLOUDHAL_MAIL_FROM
+              value: {{ required "mail.from is required with mail.smtpUrlSecret.name" $.Values.mail.from | quote }}
+            {{- with $.Values.mail.fromName }}
+            - name: CLOUDHAL_MAIL_FROM_NAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if $.Values.mail.caConfigMap.name }}
+            - name: CLOUDHAL_SMTP_CA_FILE
+              value: "/etc/cloudhal/smtp-ca/{{ $.Values.mail.caConfigMap.key }}"
+            {{- end }}
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -109,11 +126,21 @@ spec:
               mountPath: /data
             - name: tmp
               mountPath: /tmp
+            {{- if and .Values.mail.smtpUrlSecret.name .Values.mail.caConfigMap.name }}
+            - name: smtp-ca
+              mountPath: /etc/cloudhal/smtp-ca
+              readOnly: true
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir:
             medium: Memory
             sizeLimit: 16Mi
+        {{- if and .Values.mail.smtpUrlSecret.name .Values.mail.caConfigMap.name }}
+        - name: smtp-ca
+          configMap:
+            name: {{ .Values.mail.caConfigMap.name | quote }}
+        {{- end }}
         {{- if not .Values.persistence.enabled }}
         - name: data
           emptyDir: {}

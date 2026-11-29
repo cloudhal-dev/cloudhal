@@ -50,7 +50,7 @@ Run it once per installation and keep the file. Every instance needs the same va
 - The first start runs the database migrations and creates the installation's site, named after `CLOUDHAL_SITE_NAME`, from the blog starter. Nothing is published yet, so the site answers the "coming soon" page with 503 until the first publish.
 - The log (`docker compose logs cloudhal`) prints the setup link, `http://localhost:8787/login#setup=<CLOUDHAL_SETUP_TOKEN>`. Put the value of `CLOUDHAL_SETUP_TOKEN` from `.env` in place of the placeholder, open the link and create the Owner account. Without the token, sign-up is refused, so nobody who reaches the port first can claim the installation.
 
-After that, sign-up closes and everyone else joins by invite. Invites and password resets are links that Studio's Team page makes and you pass on yourself (see [limits](#limits)).
+After that, sign-up closes and everyone else joins by invite. Without a mail server, invites and password resets are links that Studio's Team page makes and you pass on yourself. With one, Studio mails them ([mail](#mail)).
 
 Agents connect to the MCP endpoint at `<base URL>/mcp` with an agent key made in Studio, or through OAuth ([connect an agent](../agents/clients.md)).
 
@@ -108,6 +108,9 @@ location / {
 | `CLOUDHAL_BASE_URL`, `CLOUDHAL_BEHIND_PROXY` | As above. |
 | `CLOUDHAL_SITE_NAME` | The name of the site the first start creates. |
 | `CLOUDHAL_AUTOMATIONS` | `off` turns scheduled automations off. |
+| `CLOUDHAL_SMTP_URL` | The SMTP server for invites and password resets ([mail](#mail)): `smtp://user:password@host:587` (STARTTLS) or `smtps://…:465`. `_FILE` works too. Unset, mail is off. |
+| `CLOUDHAL_MAIL_FROM`, `CLOUDHAL_MAIL_FROM_NAME` | The one sender address mail goes out from, and its display name. The address is required with `CLOUDHAL_SMTP_URL`. |
+| `CLOUDHAL_SMTP_CA_FILE` | PEM certificates to trust besides the browser CAs, for a relay with a private CA. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Traces of every Worker invocation to an OTLP/HTTP collector. |
 | `CLOUDHAL_BIND`, `CLOUDHAL_PORT`, `CLOUDHAL_SITE_PORT` | Compose only: the host address and ports for Studio (8787) and the site (8788). |
 
@@ -166,6 +169,34 @@ The cluster runs on workerd's experimental cluster mode, so treat several instan
 
 `scripts/swarm-smoke.sh` and `scripts/helm-smoke.sh` (kind) run both recipes in CI with every image. Each smoke test covers a publish that is live on the next request and a rolling update while the site is polled.
 
+## Mail
+
+Set `CLOUDHAL_SMTP_URL` and `CLOUDHAL_MAIL_FROM`, and Studio mails invites and password-reset links. Without them it makes links you pass on yourself, as before.
+
+```bash
+CLOUDHAL_SMTP_URL=smtp://user:password@smtp.example.com:587
+CLOUDHAL_MAIL_FROM=cloudhal@example.com
+```
+
+- **Encrypted only.** `smtp://` means STARTTLS: a server that does not offer it is refused before anything is sent, credentials included. `smtps://` means TLS from the first byte. Certificates are checked against the browser CAs, plus those in `CLOUDHAL_SMTP_CA_FILE`.
+- **Bounded.** Each reply has 10 s and each attempt 20 s. A refused connection, a timeout or a 4xx answer is tried twice more, after 1 s and 3 s. A 5xx answer (bad credentials, an unknown recipient) is final, and Studio shows its code.
+- **Logs** carry one line per attempt: the recipient's domain, the server and the outcome. They never carry the message, its links or the credentials.
+- **The sender** is a small Worker in the image, behind the same `EMAIL` binding the admin Worker uses on Cloudflare. It may send only from `CLOUDHAL_MAIL_FROM`, and it is the only Worker that opens connections of its own.
+
+**Trying it out:** the compose file's `mail` profile runs [Mailpit](https://mailpit.axllent.org), which catches every message and sends nothing on. Its web UI is at http://127.0.0.1:8025. Add these to `.env`:
+
+```bash
+CLOUDHAL_SMTP_URL=smtp://cloudhal:mailpit@mailpit:1025
+CLOUDHAL_SMTP_CA_FILE=/run/cloudhal-mail/cert.pem
+CLOUDHAL_MAIL_FROM=cloudhal@example.com
+```
+
+```bash
+docker compose --profile mail up -d
+```
+
+CI sends an invite and a password reset through Mailpit with every image, with STARTTLS and SMTP AUTH required ([`scripts/mail-smoke.ts`](https://github.com/cloudhal-dev/cloudhal/blob/main/scripts/mail-smoke.ts)).
+
 ## Upgrades
 
 The image carries the same version as the npm packages and the release bundle. Tags are `X.Y.Z`, `X.Y` and `latest`; in production, pin `X.Y` (`CLOUDHAL_TAG=0.11`).
@@ -214,7 +245,6 @@ For one site rather than the installation, `cloudhal export` writes a portable `
 
 ## Limits
 
-- **Mail.** There is no mail sender yet. Invites and password resets are links made on Studio's Team page and passed on by hand. An SMTP sender is the next step (RFC-0047 §6).
 - **`render_page`** (the agents' screenshot tool) needs a browser, which the image does not carry, so the tool reports itself unavailable. A Chrome sidecar is planned.
 - **One site** per installation for now (RFC-0047 decision 2).
 - **No edge cache.** Every page renders on request. Put a CDN in front if you need one. A shared cache with purge on publish is a later step.
