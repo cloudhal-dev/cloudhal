@@ -32,7 +32,9 @@
  * without a secret; each site's owner turns it on, picks the model and sets the daily cap in Studio.
  *
  * Secrets: BETTER_AUTH_SECRET, MCP_STATE_KEY, CLOUDHAL_PREVIEW_SECRET, CLOUDHAL_PURGE_TOKEN,
- * CLOUDHAL_DEPLOY_TOKEN, CLOUDHAL_COMMENTS_KEY (all ≥ 32 chars; `cloudhal deploy` generates them).
+ * CLOUDHAL_DEPLOY_TOKEN, CLOUDHAL_COMMENTS_KEY (all ≥ 32 chars; `cloudhal deploy` generates them),
+ * and the optional CLOUDHAL_UPLOAD_SECRET (RFC-0048 §2.2: signs upload tickets and agents' upload
+ * links ahead of the preview secret, so it rotates on its own).
  */
 
 import {
@@ -96,6 +98,8 @@ export interface AdminEnv extends CommentsEnv, SchedulerEnv, MailEnv, BuildRooms
   BETTER_AUTH_SECRET: string;
   MCP_STATE_KEY: string;
   CLOUDHAL_PREVIEW_SECRET?: string;
+  /** RFC-0048 §2.2: the upload signing key (≥ 32 chars); the preview secret otherwise. */
+  CLOUDHAL_UPLOAD_SECRET?: string;
   CLOUDHAL_PURGE_TOKEN?: string;
   CLOUDHAL_DEPLOY_TOKEN?: string;
   /** One-time token the first account must present (see `cloudhal deploy` output). */
@@ -518,6 +522,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
         ...(env.CLOUDHAL_PREVIEW_SECRET
           ? { preview: { secret: env.CLOUDHAL_PREVIEW_SECRET } }
           : {}),
+        uploadSecret: env.CLOUDHAL_UPLOAD_SECRET,
         ...(env.CLOUDHAL_DEPLOY_TOKEN
           ? { admin: { deployToken: env.CLOUDHAL_DEPLOY_TOKEN, storage: { sql, blobs } } }
           : {}),

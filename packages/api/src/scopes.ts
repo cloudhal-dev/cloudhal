@@ -9,9 +9,13 @@
  * - `signed-in` — any authenticated actor, agents included (`/api/me`, `/mcp`);
  * - `member` — a person with a membership (any role); handlers may check more;
  * - `owner` — the Owner;
- * - a scope — a person whose role holds it (`holds`, so stronger scopes count).
+ * - a scope — a person whose role holds it (`holds`, so stronger scopes count);
+ * - `upload-link` — RFC-0048: a capability, not an actor. Declared on one route only (the PUT of an
+ *   agent's upload link, pinned by `test/route-scopes.test.ts`); the guard reads no session for it
+ *   and the handler authorizes against the single-use row a governed `create_upload` minted.
  *
- * Agents (API keys) are refused everywhere except `public`/`signed-in`: they work through MCP.
+ * Agents (API keys) are refused everywhere except `public`/`signed-in`: they work through MCP. The
+ * one exception is the bytes of an upload link (RFC-0005 I15 and §10.1 as amended by RFC-0048).
  */
 import { forInstallation, forSite, holds, type Scope } from "@cloudhal/agent-runtime";
 import { trimEndChar } from "@cloudhal/core-ts/names";
@@ -19,7 +23,14 @@ import { createMiddleware } from "hono/factory";
 import type { Env } from "./context.ts";
 import { apiError, missingScope, unauthorized } from "./errors.ts";
 
-export type RouteRequirement = "public" | "deploy-token" | "signed-in" | "member" | "owner" | Scope;
+export type RouteRequirement =
+  | "public"
+  | "deploy-token"
+  | "signed-in"
+  | "member"
+  | "owner"
+  | "upload-link"
+  | Scope;
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "ALL";
 
@@ -267,6 +278,9 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", A, "site:read"],
   ["POST", `${A}/uploads`, "asset:upload"],
   ["PUT", `${A}/uploads/:uploadId`, "asset:upload"],
+  // RFC-0048: an agent's upload link. The link is the credential; the handler verifies it against
+  // its row. The only `upload-link` route (I15 as amended).
+  ["PUT", `${A}/agent-uploads/:uploadId`, "upload-link"],
   ["GET", `${A}/:assetId`, "site:read"],
   ["GET", `${A}/:assetId/content`, "site:read"],
   ["PUT", `${A}/:assetId`, "asset:upload"],
@@ -406,9 +420,15 @@ export function routeGuard(options: { requireAuth: boolean; membership: boolean 
     const path = c.req.path;
     const req = requirementFor(c.req.method, path);
     // Default-deny: an undeclared route does not exist.
-    if (!req)
+    if (!req) {
+      // RFC-0048 §2.3: an upload link takes PUT only, and other methods reveal nothing.
+      if (requirementFor("PUT", path) === "upload-link")
+        return c.json({ error: "method_not_allowed", message: "upload links take PUT only" }, 405, {
+          allow: "PUT",
+        });
       return c.json({ error: "not_found", message: `no route for ${c.req.method} ${path}` }, 404);
-    if (req === "public" || req === "deploy-token") return next();
+    }
+    if (req === "public" || req === "deploy-token" || req === "upload-link") return next();
     const principal = c.get("principal");
     const actor = principal?.actor;
     if (!actor) {

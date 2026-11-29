@@ -76,6 +76,8 @@ const DENY: readonly (readonly [string, string, PlaygroundBlock])[] = [
   // pack (no bytes enter a session, RFC-0036 §2 invariant 5).
   ["ALL", `${S}/assets/uploads`, "uploads"],
   ["ALL", `${S}/assets/uploads/*`, "uploads"],
+  // RFC-0048: agents' upload links (a playground has no MCP and no `asset:upload` anyway).
+  ["ALL", `${S}/assets/agent-uploads/*`, "uploads"],
   ["PUT", `${S}/assets/:assetId`, "uploads"],
   ["DELETE", `${S}/assets/:assetId`, "uploads"],
   ["POST", `${S}/assets/:assetId/*`, "uploads"],

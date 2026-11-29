@@ -69,6 +69,13 @@ describe("ROUTE_SCOPES (I15)", () => {
     expect(stale, "declarations without a route").toEqual([]);
   });
 
+  it("declares `upload-link` on exactly one route (RFC-0005 I15 as amended by RFC-0048)", () => {
+    const links = ROUTE_SCOPES.filter(([, , req]) => req === "upload-link").map(
+      ([m, p]) => `${m} ${p}`,
+    );
+    expect(links).toEqual(["PUT /api/sites/:siteId/assets/agent-uploads/:uploadId"]);
+  });
+
   it("refuses a route that was mounted without a declaration", async () => {
     const app = await fullApp();
     app.get("/api/undeclared", (c) => c.json({ leaked: true }));
