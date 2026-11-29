@@ -135,10 +135,15 @@ export function describeReferencesApi(label: string, factory: ApiStoreFactory): 
       const res = await call(`/api/sites/${site.id}/entries/groups?ids=${hall.id},${gone}`);
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       const groups = res.body.groups as Record<string, { id: string; status: string }[]>;
-      expect(groups[hall.id]?.map((m) => [m.id, m.status])).toEqual([
-        [hall.id, "archived"],
-        [salon.id, "draft"],
-      ]);
+      // ordered by (created_at, id) and ids are random: same-millisecond members come in id order
+      // (#319), so compare the set
+      const byId = (a: string[], b: string[]) => (a[0] ?? "").localeCompare(b[0] ?? "");
+      expect(groups[hall.id]?.map((m) => [m.id, m.status]).sort(byId)).toEqual(
+        [
+          [hall.id, "archived"],
+          [salon.id, "draft"],
+        ].sort(byId),
+      );
       expect(groups[gone]).toEqual([]);
       expect((await call(`/api/sites/${site.id}/entries/groups`)).status).toBe(400);
       expect((await call(`/api/sites/${site.id}/entries/groups?ids=nope`)).status).toBe(400);
