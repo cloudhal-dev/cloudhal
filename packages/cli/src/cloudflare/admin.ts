@@ -2,9 +2,11 @@
  * Prepares the admin Worker for wrangler: `<project>/.cloudhal/deploy/admin/` gets an entry that
  * bundles the project's skills, and a wrangler config pointing at the built Studio.
  */
+
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { readSkillSources } from "@cloudhal/agent-runtime";
+import { readAgentUploads } from "../config-media.ts";
 import {
   type AnalyticsDeployment,
   adminWorkerConfig,
@@ -129,6 +131,7 @@ export async function prepareAdminWorker(options: {
   );
   const configPath = path.join(dir, "wrangler.jsonc");
   const existing = await readExistingIds(configPath);
+  const uploads = await readAgentUploads(options.projectDir);
   await writeWranglerConfig(
     configPath,
     adminWorkerConfig({
@@ -149,6 +152,7 @@ export async function prepareAdminWorker(options: {
       ...(options.browser ? { browser: true } : {}),
       ...(options.observability ? { observability: options.observability } : {}),
       ...(options.placement ? { placement: options.placement } : {}),
+      ...(uploads ? { uploads } : {}),
     }),
     "Cloudhal admin Worker (API, auth, MCP, Studio)",
   );

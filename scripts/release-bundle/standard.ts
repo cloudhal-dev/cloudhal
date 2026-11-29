@@ -31,6 +31,7 @@ export const ADMIN_SECRETS = [
   "CLOUDHAL_DEPLOY_TOKEN",
   "CLOUDHAL_SETUP_TOKEN",
   "CLOUDHAL_COMMENTS_KEY",
+  "CLOUDHAL_UPLOAD_SECRET",
 ] as const;
 /** The site Worker's secrets (`SITE_SECRET_KEYS`). */
 export const SITE_SECRETS = [

@@ -16,6 +16,7 @@
  * Nothing is written outside `.cloudhal/deploy/`, and nothing is uploaded, before step 5 passes.
  * `--dry-run` stops after step 6.
  */
+
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -32,6 +33,7 @@ import {
   type SchedulerTicker,
 } from "../../../cloudflare/config.ts";
 import { readProjectConfig } from "../../../config.ts";
+import { readAgentUploads } from "../../../config-media.ts";
 import { deploySecrets, finishDeploy } from "../finish.ts";
 import type { DeployOptions, DeployResult } from "../options.ts";
 import {
@@ -209,6 +211,7 @@ export async function deployRelease(options: DeployOptions): Promise<DeployResul
   const { plan, schedules, observability } = settings;
   const siteConfig = await siteConfigFor(ctx, { withIds, analytics, comments, observability });
   const siteWorkers = await attachedWorkers(ctx);
+  const uploads = await readAgentUploads(options.projectDir);
   const existing = await readExistingIds(
     path.join(ctx.dir, "release-config", "admin", "wrangler.jsonc"),
   );
@@ -230,6 +233,7 @@ export async function deployRelease(options: DeployOptions): Promise<DeployResul
       ...(cfg.render !== false ? { browser: true } : {}),
       observability,
       ...(cfg.placement ? { placement: cfg.placement } : {}),
+      ...(uploads ? { uploads } : {}),
     });
   const write = (scheduler: SchedulerTicker) =>
     writeReleaseConfigs({

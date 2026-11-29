@@ -65,6 +65,7 @@ import { SqlScheduleStore } from "@cloudhal/schedules/sql";
 import { migrate, migrations, type SqlDriver } from "@cloudhal/storage";
 import type { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
+import { agentUploadMedia } from "./agent-uploads.ts";
 import { adminRender, type DevtoolsBinding } from "./browser-cdp.ts";
 import type { BrowserBinding } from "./browser-render.ts";
 import { type BuildRoomsEnv, buildRoomClass, createDurableBuildHub } from "./build-rooms.ts";
@@ -100,6 +101,9 @@ export interface AdminEnv extends CommentsEnv, SchedulerEnv, MailEnv, BuildRooms
   CLOUDHAL_PREVIEW_SECRET?: string;
   /** RFC-0048 §2.2: the upload signing key (≥ 32 chars); the preview secret otherwise. */
   CLOUDHAL_UPLOAD_SECRET?: string;
+  /** RFC-0048: `off` turns agents' upload links off; a cap per file in bytes. */
+  CLOUDHAL_AGENT_UPLOADS?: string;
+  CLOUDHAL_AGENT_UPLOAD_BYTES?: string;
   CLOUDHAL_PURGE_TOKEN?: string;
   CLOUDHAL_DEPLOY_TOKEN?: string;
   /** One-time token the first account must present (see `cloudhal deploy` output). */
@@ -515,7 +519,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
           oauth: auth.oauth && { issuer: auth.oauth.issuer, resource: auth.oauth.resource },
           // fetch_asset_url never reaches this Worker's own host (Studio, API, purge); each site's
           // domains are refused too. Workers cannot pin DNS: see `workersTransport` (RFC-0004 §5.7).
-          media: { blockedHosts: [url.hostname] },
+          media: { blockedHosts: [url.hostname], ...agentUploadMedia(env) },
           // RFC-0021 §4: render_page opens the preview link in Browser Rendering or a sidecar.
           ...adminRender(env),
         },

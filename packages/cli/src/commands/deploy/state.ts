@@ -12,6 +12,9 @@ export const SECRET_KEYS = [
   "CLOUDHAL_SETUP_TOKEN",
   // RFC-0007: proof-of-work MACs, email encryption and hashes, stored secrets; both Workers.
   "CLOUDHAL_COMMENTS_KEY",
+  // RFC-0048 §2.2: signs upload tickets and agents' upload links (admin Worker only), so the
+  // upload key rotates without breaking preview links.
+  "CLOUDHAL_UPLOAD_SECRET",
 ] as const;
 export type DeploySecrets = Record<(typeof SECRET_KEYS)[number], string>;
 /** The secrets the site Worker has too, with the same values as the admin Worker's. */

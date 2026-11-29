@@ -189,6 +189,7 @@ describe("cloudhal deploy in Workers Builds", () => {
         "CLOUDHAL_PREVIEW_SECRET",
         "CLOUDHAL_PURGE_TOKEN",
         "CLOUDHAL_SETUP_TOKEN",
+        "CLOUDHAL_UPLOAD_SECRET",
         "MCP_STATE_KEY",
       ],
     });

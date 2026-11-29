@@ -103,6 +103,25 @@ describe("selfhost settings", () => {
       /AWS_SECRET_ACCESS_KEY_FILE: cannot read/,
     );
   });
+
+  it("takes the optional CLOUDHAL_UPLOAD_SECRET (RFC-0048) from _FILE, as empty when unset", () => {
+    expect(ENV.CLOUDHAL_UPLOAD_SECRET).toMatch(/^[0-9a-f]{64}$/); // `secrets` generates it
+    const { CLOUDHAL_UPLOAD_SECRET: _u, ...without } = ENV;
+    const unset = resolveSecretFiles(without);
+    expect(unset.CLOUDHAL_UPLOAD_SECRET).toBe("");
+    expect(() => readSettings(unset)).not.toThrow();
+    const fromFile = resolveSecretFiles(
+      { ...without, CLOUDHAL_UPLOAD_SECRET_FILE: "/run/secrets/upload" },
+      () => `${"u".repeat(40)}\n`,
+    );
+    expect(fromFile.CLOUDHAL_UPLOAD_SECRET).toBe("u".repeat(40));
+    expect(() => readSettings({ ...ENV, CLOUDHAL_UPLOAD_SECRET: "short" })).toThrow(
+      /CLOUDHAL_UPLOAD_SECRET: at least 32 characters/,
+    );
+    expect(readSettings({ ...ENV, CLOUDHAL_AGENT_UPLOADS: "off" }).adminVars).toMatchObject({
+      CLOUDHAL_AGENT_UPLOADS: "off",
+    });
+  });
 });
 
 async function extracted() {

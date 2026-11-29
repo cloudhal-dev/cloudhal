@@ -25,8 +25,10 @@
  * each tick for the account's Workers plan and `CLOUDHAL_AUTOMATIONS` is the deployment's
  * automations switch (§8.2, §11.6); both are always written, so a deploy never drops them.
  */
+
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { type AgentUploadsConfig, agentUploadVars } from "../config-media.ts";
 
 import { type SearchDeployment, searchBinding, searchBuckets, searchVars } from "./search.ts";
 
@@ -321,6 +323,8 @@ export function adminWorkerConfig(
     observability?: ObservabilityDeployment;
     /** Smart Placement: run next to D1 rather than next to the person (default: off). */
     placement?: "smart";
+    /** RFC-0048: `cloudhal.json` `media.agentUploads` and `agentUploadBytes`. */
+    uploads?: AgentUploadsConfig;
   },
 ) {
   const names = workerNames(n);
@@ -359,6 +363,8 @@ export function adminWorkerConfig(
     CLOUDHAL_AUTOMATIONS: s.automations ? "on" : "off",
     // RFC-0029 §3: publishes mirror into the search bucket here.
     ...searchVars(n.search),
+    // RFC-0048: agents' upload links off, or their cap per file.
+    ...agentUploadVars(n.uploads),
     ...(n.mail
       ? {
           CLOUDHAL_MAIL_FROM: n.mail.from,

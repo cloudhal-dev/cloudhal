@@ -16,6 +16,7 @@ import { SqlScheduleStore } from "@cloudhal/schedules/sql";
 import { assetDir } from "../assets.ts";
 import { loadBlockRegistry, loadThemeDesign, loadThemeSettings } from "../blocks.ts";
 import { readProjectConfig } from "../config.ts";
+import { readAgentUploads } from "../config-media.ts";
 import { localRender } from "../render-chrome.ts";
 import { localAnalytics, startLocalRollups } from "./analytics.ts";
 import { localComments } from "./comments-local.ts";
@@ -185,7 +186,7 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
       audit: new AuditLog(local.sql),
       approvals: new ApprovalStore(local.sql),
       skills: skillsDir ? await loadSkills(skillsDir) : [],
-      media: { fetchTransport: nodeTransport() },
+      media: { fetchTransport: nodeTransport(), ...(await readAgentUploads(options.projectDir)) },
       // RFC-0021 §4: render_page with the local Chrome, when there is one.
       render: localRender(),
     },

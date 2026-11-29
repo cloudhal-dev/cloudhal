@@ -1492,6 +1492,8 @@ pub enum SecretName {
     CloudhalSetupToken,
     #[serde(rename = "CLOUDHAL_COMMENTS_KEY")]
     CloudhalCommentsKey,
+    #[serde(rename = "CLOUDHAL_UPLOAD_SECRET")]
+    CloudhalUploadSecret,
 }
 impl ::std::fmt::Display for SecretName {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -1503,6 +1505,7 @@ impl ::std::fmt::Display for SecretName {
             Self::CloudhalDeployToken => f.write_str("CLOUDHAL_DEPLOY_TOKEN"),
             Self::CloudhalSetupToken => f.write_str("CLOUDHAL_SETUP_TOKEN"),
             Self::CloudhalCommentsKey => f.write_str("CLOUDHAL_COMMENTS_KEY"),
+            Self::CloudhalUploadSecret => f.write_str("CLOUDHAL_UPLOAD_SECRET"),
         }
     }
 }
@@ -1517,6 +1520,7 @@ impl ::std::str::FromStr for SecretName {
             "CLOUDHAL_DEPLOY_TOKEN" => Ok(Self::CloudhalDeployToken),
             "CLOUDHAL_SETUP_TOKEN" => Ok(Self::CloudhalSetupToken),
             "CLOUDHAL_COMMENTS_KEY" => Ok(Self::CloudhalCommentsKey),
+            "CLOUDHAL_UPLOAD_SECRET" => Ok(Self::CloudhalUploadSecret),
             _ => Err("invalid value".into()),
         }
     }

@@ -23,6 +23,9 @@ export type FeatureClass = { readonly build: true; readonly runtimeWith: "mediaT
 /** `cloudhal.json` `media`, read only by the starter's `astro.config.mjs` (RFC-0004 §7.5). */
 export interface MediaConfig {
   readonly transform?: "cdn-cgi" | "none";
+  /** RFC-0048 (`config-media.ts`): agents' upload links off, and their cap per file. */
+  readonly agentUploads?: false;
+  readonly agentUploadBytes?: number;
 }
 
 type Mixed = "analytics" | "comments";
@@ -64,6 +67,8 @@ export const CONFIG_KEY_CLASSES: ConfigKeyTable = {
   search: "deploy", // only searchDeploymentOf
   media: {
     transform: { build: true, runtimeWith: "mediaTransformVar" },
+    agentUploads: "deploy", // the admin Worker's CLOUDHAL_AGENT_UPLOADS
+    agentUploadBytes: "deploy", // CLOUDHAL_AGENT_UPLOAD_BYTES
   },
 };
 

@@ -18,6 +18,8 @@ export default createAdminWorker({ skills });
 | `BETTER_AUTH_SECRET`, `MCP_STATE_KEY` | sessions; signed approval state |
 | `CLOUDHAL_PREVIEW_SECRET`, `CLOUDHAL_PURGE_TOKEN` | shared with the site Worker |
 | `CLOUDHAL_DEPLOY_TOKEN` | `cloudhal push` / `pull` |
+| `CLOUDHAL_UPLOAD_SECRET` | signs upload tickets and agents' upload links (RFC-0048; the preview secret without it) |
+| `CLOUDHAL_AGENT_UPLOADS`, `CLOUDHAL_AGENT_UPLOAD_BYTES` | `off` turns agents' upload links off; their cap per file in bytes |
 | `CLOUDHAL_SIGNUP` | `first-user` (default — only the first account, the owner, can sign up), `closed` or `open` |
 
 The site Worker itself is the project's Astro build (`@cloudhal/astro-renderer/cloudflare-entry`). Both are deployed, configured and tested by `@cloudhal/cli` (`cloudhal deploy`, `test/cloudflare*.test.ts` on workerd).
