@@ -401,6 +401,33 @@ describe("admin bundle endpoints", () => {
           "reference",
         );
     }
+
+    // RFC-0045 Amended in 8: the same field listed needs fields: 3; a renderer at 2 answers
+    // 409 reference_listings_unsupported with its issues, the code kept like fields_unsupported
+    const listed = structuredClone(bundle);
+    const listedRow = listed.nodes.find((n) => n.kind === "site");
+    if (!listedRow) throw new Error("no site row");
+    const listedBody = JSON.parse(listedRow.body) as Site;
+    const events = listedBody.collections?.events;
+    if (!events) throw new Error("no events");
+    listedBody.collections = {
+      ...listedBody.collections,
+      events: { ...events, listFields: ["venue"] },
+    };
+    listedRow.body = canonicalJson(listedBody);
+    listedRow.hash = await nodeHash(listedBody);
+    const atTwo = await backend({ supported: (_id: string, version = 2) => version <= 2 });
+    const two = createApi({ store: atTwo.store, admin: { deployToken: TOKEN, storage: atTwo } });
+    const res = await two.request(`/api/admin/sites/${site.id}/bundle`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+      body: JSON.stringify(listed),
+    });
+    expect(res.status, await res.clone().text()).toBe(409);
+    const answer = (await res.json()) as { error: string; details: { issues: { path: string }[] } };
+    expect(answer.error).toBe("reference_listings_unsupported");
+    expect(answer.details.issues.map((i) => i.path)).toEqual(["collections/events/listFields/0"]);
+    expect(await atTwo.store.getSite(site.id)).toBeUndefined();
   });
 });
 
