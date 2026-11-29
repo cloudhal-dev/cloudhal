@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { resolveAdvertise } from "./advertise.ts";
 import { type BrowserSettings, readBrowserSettings } from "./browser-sidecar.ts";
+import { type OtlpSettings, readMetricsToken, readOtlp } from "./otel.ts";
 import { type MailSettings, readMailSettings } from "./smtp-settings.ts";
 
 /** The manifest's secrets (RFC-0046 `bindingTemplates.*.secrets`) the image requires. */
@@ -47,8 +48,10 @@ export interface SelfhostSettings {
   /** Writable: Durable Object SQLite files, the marker of a v2 volume. */
   readonly dataDir: string;
   readonly ports: { readonly studio: number; readonly site: number };
-  /** `host:port` of an OTLP/HTTP collector, from `OTEL_EXPORTER_OTLP_ENDPOINT`. */
-  readonly otlp: string | undefined;
+  /** The trace exporter, from `OTEL_EXPORTER_OTLP_ENDPOINT` (#293). */
+  readonly otlp: OtlpSettings | undefined;
+  /** `CLOUDHAL_METRICS_TOKEN`: `/api/metrics` is on for its holder (#293). */
+  readonly metricsToken: string | undefined;
   /** Optional admin vars passed through when set (`CLOUDHAL_AUTOMATIONS`, …). */
   readonly adminVars: Readonly<Record<string, string>>;
   /** The SMTP sender behind `EMAIL` (#291), when `CLOUDHAL_SMTP_URL` is set. */
@@ -77,6 +80,8 @@ export function resolveSecretFiles(
     "CLOUDHAL_CLUSTER_KEY",
     "CLOUDHAL_SITE_ID",
     "CLOUDHAL_SMTP_URL",
+    "CLOUDHAL_METRICS_TOKEN",
+    "OTEL_EXPORTER_OTLP_HEADERS",
   ]) {
     const file = env[`${name}_FILE`];
     if (file === undefined || file === "") continue;
@@ -102,13 +107,6 @@ function port(env: Env, name: string, fallback: number): number {
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 1 || n > 65535) throw new Error(`${name}: a port, 1–65535`);
   return n;
-}
-
-/** `https://host:port/path` or `host:port` → `host:port` (the OTLP collector). */
-function hostPort(value: string): string {
-  const url = /^[a-z]+:\/\//i.test(value) ? new URL(value) : new URL(`http://${value}`);
-  const p = url.port || (url.protocol === "https:" ? "443" : "80");
-  return `${url.hostname}:${p}`;
 }
 
 /** Every missing or malformed setting, so the operator fixes them in one go. */
@@ -139,10 +137,13 @@ export function readSettings(
   const mail = readMailSettings(env, found, read);
   const sitePort = port(env, "CLOUDHAL_SITE_PORT", 8788);
   const browser = readBrowserSettings(env, sitePort, found);
+  const clusterPort = port(env, "CLOUDHAL_CLUSTER_PORT", 7000);
+  const advertise = resolveAdvertise(env.CLOUDHAL_CLUSTER_ADVERTISE, clusterPort);
+  const otlp = readOtlp(env, advertise, found);
+  const metricsToken = readMetricsToken(env, found);
   if (found.length > 0)
     throw new Error(`the self-host settings are incomplete:\n  - ${found.join("\n  - ")}`);
   const prefix = (env.CLOUDHAL_S3_PREFIX ?? "").replace(/^\/+/, "");
-  const clusterPort = port(env, "CLOUDHAL_CLUSTER_PORT", 7000);
   const adminVars: Record<string, string> = {};
   for (const name of PASSED_VARS) if (env[name]) adminVars[name] = env[name] as string;
   return {
@@ -155,7 +156,7 @@ export function readSettings(
     cluster: {
       key: env.CLOUDHAL_CLUSTER_KEY as string,
       address: `0.0.0.0:${clusterPort}`,
-      advertise: resolveAdvertise(env.CLOUDHAL_CLUSTER_ADVERTISE, clusterPort),
+      advertise,
     },
     siteId: env.CLOUDHAL_SITE_ID as string,
     siteName: env.CLOUDHAL_SITE_NAME || "My site",
@@ -166,7 +167,8 @@ export function readSettings(
       studio: port(env, "CLOUDHAL_PORT", 8787),
       site: sitePort,
     },
-    otlp: env.OTEL_EXPORTER_OTLP_ENDPOINT ? hostPort(env.OTEL_EXPORTER_OTLP_ENDPOINT) : undefined,
+    otlp,
+    metricsToken,
     adminVars,
     mail,
     browser,

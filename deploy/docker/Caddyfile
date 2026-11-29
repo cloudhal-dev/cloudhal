@@ -4,6 +4,8 @@
 # CLOUDHAL_BEHIND_PROXY=1. Caddy appends the client's address to X-Forwarded-For, whose last hop
 # the image then takes as the client's (RFC-0047 §8).
 {$CLOUDHAL_BASE_URL} {
+	# Metrics are for a scraper on the private network (cloudhal:8787), never the public host.
+	respond /api/metrics 404
 	reverse_proxy cloudhal:8787 {
 		# Build chat streams server-sent events
 		flush_interval -1

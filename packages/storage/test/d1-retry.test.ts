@@ -97,3 +97,21 @@ describe("D1 read retries (#290)", () => {
     expect(Date.now() - started).toBeGreaterThanOrEqual(35);
   });
 });
+
+describe("D1 error hook (#293)", () => {
+  it("is told of each failed statement once, after the retries, and of nothing else", async () => {
+    const errors: unknown[] = [];
+    const flaky = fakeD1(1);
+    const sql = new D1Driver(flaky.db, { readRetryDelaysMs: [0], onError: (e) => errors.push(e) });
+    await sql.get("SELECT 1");
+    expect(errors).toEqual([]);
+    const down = fakeD1(10);
+    const failing = new D1Driver(down.db, {
+      readRetryDelaysMs: [0],
+      onError: (e) => errors.push(e),
+    });
+    await expect(failing.get("SELECT 1")).rejects.toThrow();
+    await expect(failing.run("UPDATE t SET a = 1")).rejects.toThrow();
+    expect(errors).toHaveLength(2);
+  });
+});

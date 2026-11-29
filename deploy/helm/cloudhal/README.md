@@ -79,6 +79,13 @@ helm upgrade cloudhal deploy/helm/cloudhal --reuse-values \
 
 The instances open in it only a page's signed preview link, at `http://<release>:8788` (`chrome.renderOrigin`). `chrome.url` names a browser of your own instead.
 
+## Traces and metrics
+
+- **Traces:** `otel.endpoint` points at an OTLP/HTTP collector, and `otel.headersSecret` takes a backend's headers from a Secret. Each export carries `x-cloudhal-instance` (the pod's peer name) and `x-cloudhal-version`, for the collector to turn into resource attributes.
+- **Metrics:** `metrics.enabled=true` adds `CLOUDHAL_METRICS_TOKEN` to the generated Secret. Each pod then answers `GET /api/metrics` (Prometheus text) on port 8787 for that bearer token.
+  - Scrape the pods, not the Service: the numbers are per instance.
+  - With `secrets.existingSecret`, add the key yourself.
+
 ## Upgrades
 
 ```bash

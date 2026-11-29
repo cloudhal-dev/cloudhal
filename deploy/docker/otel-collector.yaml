@@ -1,0 +1,46 @@
+# The OpenTelemetry Collector of compose.yml's `otel` profile (docs/guides/self-host.md,
+# "Observability"). Cloudhal's workerd exports every Worker invocation's spans here over OTLP/HTTP
+# (OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318). workerd sets `service.name` to the
+# Worker (admin, site, d1, …); each export also carries x-cloudhal-instance and
+# x-cloudhal-version headers, which the resource processor below turns into
+# `service.instance.id` and `service.version`.
+#
+# The debug exporter prints spans to the collector's log (`docker compose logs otel-collector`).
+# For a real backend, add an exporter and list it in the pipeline, for example:
+#   otlphttp/jaeger:   { endpoint: http://jaeger:4318 }
+#   otlphttp/tempo:    { endpoint: http://tempo:4318 }
+#   otlphttp/honeycomb:
+#     endpoint: https://api.honeycomb.io
+#     headers: { x-honeycomb-team: ${env:HONEYCOMB_API_KEY} }
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        # keeps the request headers as client metadata, for the resource processor
+        include_metadata: true
+
+processors:
+  resource/cloudhal:
+    attributes:
+      - key: service.namespace
+        value: cloudhal
+        action: upsert
+      - key: service.instance.id
+        from_context: metadata.x-cloudhal-instance
+        action: upsert
+      - key: service.version
+        from_context: metadata.x-cloudhal-version
+        action: upsert
+  batch: {}
+
+exporters:
+  debug:
+    verbosity: detailed
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [resource/cloudhal, batch]
+      exporters: [debug]

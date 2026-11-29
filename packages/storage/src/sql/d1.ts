@@ -12,6 +12,8 @@ import { isReadOnlySql, retryRead } from "./d1-retry.ts";
 export interface D1DriverOptions {
   /** Waits between attempts of a read that failed in transit (`d1-retry.ts`); `[]` turns it off. */
   readonly readRetryDelaysMs?: readonly number[];
+  /** Told of every statement or batch that failed (after any retries): store-error metrics (#293). */
+  readonly onError?: (error: unknown) => void;
 }
 
 /**
@@ -23,14 +25,25 @@ export class D1Driver implements SqlDriver {
   readonly name = "d1";
   readonly #db: D1Database;
   readonly #delays: readonly number[] | undefined;
+  readonly #onError: ((error: unknown) => void) | undefined;
 
   constructor(db: D1Database, options: D1DriverOptions = {}) {
     this.#db = db;
     this.#delays = options.readRetryDelaysMs;
+    this.#onError = options.onError;
+  }
+
+  async #watch<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      this.#onError?.(error);
+      throw error;
+    }
   }
 
   #read<T>(sql: string, read: () => Promise<T>): Promise<T> {
-    return isReadOnlySql(sql) ? retryRead(read, this.#delays) : read();
+    return this.#watch(() => (isReadOnlySql(sql) ? retryRead(read, this.#delays) : read()));
   }
 
   #prepare(sql: string, params: readonly SqlValue[] = []): D1PreparedStatement {
@@ -57,8 +70,8 @@ export class D1Driver implements SqlDriver {
   }
 
   async run(sql: string, params?: readonly SqlValue[]): Promise<RunResult> {
-    const res = await this.#prepare(sql, params).run();
-    return toRunResult(res);
+    const statement = this.#prepare(sql, params);
+    return toRunResult(await this.#watch(() => statement.run()));
   }
 
   async batch(statements: readonly SqlStatement[]): Promise<RunResult[]> {
@@ -66,7 +79,7 @@ export class D1Driver implements SqlDriver {
     const prepared = statements.map((s) => this.#prepare(s.sql, s.params));
     let results: D1Result[];
     try {
-      results = await this.#db.batch(prepared);
+      results = await this.#watch(() => this.#db.batch(prepared));
     } catch (cause) {
       throw new StorageError(`batch failed: ${(cause as Error).message}`, cause);
     }
@@ -74,7 +87,7 @@ export class D1Driver implements SqlDriver {
   }
 
   async exec(sql: string): Promise<void> {
-    await this.#db.exec(sql);
+    await this.#watch(() => this.#db.exec(sql));
   }
 
   async close(): Promise<void> {

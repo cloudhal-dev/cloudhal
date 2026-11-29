@@ -113,7 +113,8 @@ location / {
 | `CLOUDHAL_SMTP_CA_FILE` | PEM certificates to trust besides the browser CAs, for a relay with a private CA. |
 | `CLOUDHAL_BROWSER_URL` | Chrome's DevTools port for `render_page` ([screenshots](#screenshots-for-agents)), such as `http://chrome:9222`. Unset, the tool reports itself unavailable. |
 | `CLOUDHAL_RENDER_ORIGIN` | Where that Chrome reaches the site, the same on every instance. Default: `http://cloudhal:<site port>`. |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Traces of every Worker invocation to an OTLP/HTTP collector. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` | Traces of every Worker invocation to an OTLP/HTTP collector (`http://` or `https://`, no path), and a backend's own headers (`name=value,…`, `_FILE` too) ([observability](#observability)). |
+| `CLOUDHAL_METRICS_TOKEN` | Turns `GET /api/metrics` (Prometheus text) on for whoever holds it; 32 characters or more, `_FILE` too. |
 | `CLOUDHAL_BIND`, `CLOUDHAL_PORT`, `CLOUDHAL_SITE_PORT` | Compose only: the host address and ports for Studio (8787) and the site (8788). |
 
 `docker compose exec cloudhal cloudhal-selfhost config` prints the workerd config the instance runs. Its output contains the cluster key, so do not share it.
@@ -216,6 +217,43 @@ docker compose --profile chrome up -d
 ```
 
 On Kubernetes, set `chrome.enabled=true` (or `chrome.url` for a browser of your own). Swarm's README shows the service to add. CI calls `render_page` through the sidecar with every image ([`scripts/render-smoke.ts`](https://github.com/cloudhal-dev/cloudhal/blob/main/scripts/render-smoke.ts)).
+
+## Observability
+
+Logs are JSON lines on stdout, as before. Traces and metrics are both optional.
+
+**Traces.** Set `OTEL_EXPORTER_OTLP_ENDPOINT` to an OTLP/HTTP collector, and workerd exports a span for every Worker invocation, subrequest and binding operation.
+- **Resource attributes.** `service.name` is the Worker (`admin`, `site`, `d1`, `r2`, …). Each export also carries `x-cloudhal-instance` (the instance's advertise name) and `x-cloudhal-version` headers. A collector turns them into `service.instance.id` and `service.version`, as [`otel-collector.yaml`](https://github.com/cloudhal-dev/cloudhal/blob/main/deploy/docker/otel-collector.yaml) does with `include_metadata` and the resource processor's `from_context`.
+- **Backend headers.** `OTEL_EXPORTER_OTLP_HEADERS` adds a backend's own headers, such as an API key. They are part of the generated config, so keep `cloudhal-selfhost config` output private.
+- **No path.** workerd always posts to `/v1/traces`, so for a backend with a path prefix, send to a collector first.
+
+The compose file's `otel` profile runs that collector with a debug exporter: `docker compose logs otel-collector` shows the spans. Download `otel-collector.yaml` next to `compose.yml`, add an exporter for your backend (Jaeger, Tempo, Honeycomb, Grafana Cloud; the file names a few), set `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318`, and start the profile:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/cloudhal-dev/cloudhal/main/deploy/docker/otel-collector.yaml
+```
+
+```bash
+docker compose --profile otel up -d
+```
+
+**Metrics.** Set `CLOUDHAL_METRICS_TOKEN` (`openssl rand -hex 32`), and `GET /api/metrics` on Studio's port answers whoever sends `Authorization: Bearer <token>`, in Prometheus text format. It covers:
+- requests and their durations, of the admin and site Workers, by area and status class;
+- publish durations (`cloudhal_publish_duration_seconds`);
+- the scheduler's lag, its last tick and whether it is healthy;
+- failed database and media operations (`cloudhal_store_errors_total`).
+
+The numbers are the instance's own, from its start, so scrape every instance directly (`cloudhal:8787` in compose, each pod or task), never through the proxy. The compose file's Caddy answers 404 for `/api/metrics` on the public host. Without the token, the route answers 404.
+
+```yaml
+scrape_configs:
+  - job_name: cloudhal
+    metrics_path: /api/metrics
+    authorization: { credentials_file: /etc/prometheus/cloudhal-metrics-token }
+    static_configs: [{ targets: ["cloudhal:8787"] }]
+```
+
+CI checks both with every image ([`scripts/otel-smoke.ts`](https://github.com/cloudhal-dev/cloudhal/blob/main/scripts/otel-smoke.ts)): spans of both Workers reach the collector with the instance and the version, and `/api/metrics` answers its token holder and nobody else.
 
 ## Upgrades
 

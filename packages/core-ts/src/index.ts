@@ -123,6 +123,7 @@ export type {
   PublishReleaseResult,
   ReleasePurge,
 } from "./release-apply.ts";
+export * from "./request-metrics.ts";
 export * from "./search.ts";
 export * from "./search-ai.ts";
 export * from "./search-provider.ts";

@@ -59,6 +59,7 @@ import {
   withRequestSite,
 } from "@cloudhal/astro-renderer/runtime";
 import { SqlCommentStore } from "@cloudhal/comments/sql";
+import { RequestMetrics } from "@cloudhal/core-ts";
 import { GATES_FEATURE_VERSION } from "@cloudhal/core-ts/availability";
 import { FIELDS_FEATURE_VERSION } from "@cloudhal/core-ts/fields";
 import { D1Driver } from "@cloudhal/storage/d1";
@@ -280,6 +281,14 @@ function fromAdmin(request: Request, env: Env): boolean {
   const expected = env.CLOUDHAL_PURGE_TOKEN;
   const given = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   return !!expected && timingSafeEqual(given, expected);
+}
+
+/** This isolate's request counters (#293), for the admin Worker's `/api/metrics`. Never cached. */
+function metricsJson(request: Request, env: Env, metrics: RequestMetrics): Response {
+  const headers = { "cache-control": "no-store", "cloudflare-cdn-cache-control": "no-store" };
+  if (!fromAdmin(request, env))
+    return Response.json({ error: "unauthorized" }, { status: 401, headers });
+  return Response.json(metrics.toJSON(), { headers });
 }
 
 /**
@@ -626,10 +635,12 @@ async function siteless(request: Request, state: StatusState): Promise<Response>
 
 export function createSiteWorker(options: { siteId?: string } = {}) {
   const searchLimiter = new SearchLimiter();
+  const metrics = new RequestMetrics();
   async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/__cloudhal/purge") return purge(request, env, options.siteId);
     if (url.pathname === "/__cloudhal/features") return features(request, env);
+    if (url.pathname === "/__cloudhal/metrics") return metricsJson(request, env, metrics);
     const moved = hostRedirect(request, env);
     if (moved) return moved;
     // RFC-0034 §4: the hostname picks the site on a multi-site Worker; everything the request
@@ -665,12 +676,18 @@ export function createSiteWorker(options: { siteId?: string } = {}) {
   return {
     async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
       // #62: the edge cache is shared by every host this Worker answers on, unless told to vary.
+      const started = Date.now();
+      let response: Response;
       try {
-        return varyByHost(await route(request, env, ctx));
+        response = varyByHost(await route(request, env, ctx));
       } catch (error) {
         // RFC-0043 §1.8: whatever failed, the visitor gets a page and a reference to quote.
-        return varyByHost(errorPage(request, error));
+        response = varyByHost(errorPage(request, error));
       }
+      // the admin Worker's scrape of these counters is not one of them
+      if (!request.url.endsWith("/__cloudhal/metrics"))
+        metrics.record("", response.status, (Date.now() - started) / 1000);
+      return response;
     },
   };
 }
