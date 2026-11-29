@@ -11,10 +11,10 @@ import type {
   Principal,
 } from "@cloudhal/agent-runtime";
 import type { AnalyticsService } from "@cloudhal/analytics/service";
-import type { SiteGraphStore } from "@cloudhal/core-ts";
+import type { AgentUpload, SiteGraphStore } from "@cloudhal/core-ts";
 import { createMcpHandler, type McpHttpHandler } from "@modelcontextprotocol/server";
 import type { CommentsDeps } from "./comments.ts";
-import type { BuildObserver, MediaToolOptions, RenderDeps } from "./common.ts";
+import type { BuildObserver, MediaToolOptions, RenderDeps, UploadLinkDeps } from "./common.ts";
 import type { SchedulesDeps } from "./schedules.ts";
 import { createCloudhalMcpServer } from "./server.ts";
 
@@ -28,6 +28,17 @@ export interface HttpOptions {
   previewSecret?: string | undefined;
   /** Media settings for the asset tools (RFC-0004). */
   media?: MediaToolOptions | undefined;
+  /**
+   * RFC-0048: agents' upload links. `baseUrl` is where links point (the deployment's configured
+   * origin); without it, each `/mcp` request's own origin.
+   */
+  uploads?:
+    | {
+        link(upload: AgentUpload): Promise<string>;
+        readonly verifiable: boolean;
+        readonly baseUrl?: string | undefined;
+      }
+    | undefined;
   /** Site analytics for the read-only analytics tools (RFC-0006 §9.3). */
   analytics?: AnalyticsService | undefined;
   /** Reader comments for the comment tools (RFC-0007 §11). */
@@ -70,6 +81,7 @@ export function createCloudhalMcpHandler(options: HttpOptions): CloudhalMcpHttp 
         previewSecret: options.previewSecret,
         build: options.build,
         media: options.media,
+        uploads: uploadsFor(options, ctx.authInfo?.extra?.origin),
         analytics: options.analytics,
         comments: options.comments,
         schedules: options.schedules,
@@ -93,9 +105,19 @@ export function createCloudhalMcpHandler(options: HttpOptions): CloudhalMcpHttp 
           token: "",
           clientId: principal.actor.id,
           scopes: principal.scopes,
-          extra: { principal },
+          extra: { principal, origin: new URL(request.url).origin },
         },
       }),
     close: () => handler.close(),
   };
 }
+
+/** The links of one request: the configured origin, else the request's own. */
+function uploadsFor(options: HttpOptions, requestOrigin: unknown): UploadLinkDeps | undefined {
+  const u = options.uploads;
+  const origin = u?.baseUrl ?? (typeof requestOrigin === "string" ? requestOrigin : undefined);
+  if (!u || !origin) return undefined;
+  return { link: (upload) => u.link(upload), verifiable: u.verifiable, origin: trimSlash(origin) };
+}
+
+const trimSlash = (origin: string) => (origin.endsWith("/") ? origin.slice(0, -1) : origin);

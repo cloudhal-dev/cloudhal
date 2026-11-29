@@ -47,6 +47,7 @@ import { searchTools } from "./search-tools.ts";
 import { surfaceTools } from "./surface-tools.ts";
 import { taxonomyTools } from "./taxonomy-tools.ts";
 import { translationTools } from "./translation-tools.ts";
+import { uploadTools } from "./upload-tools.ts";
 
 export {
   type ApprovalChanges,
@@ -96,6 +97,8 @@ export function defineTools(options: FieldTypeOptions = {}): ToolDefinition[] {
     ...permalinkTools(),
     ...menuTools(),
     ...assetTools(),
+    // RFC-0048: agents' signed upload links.
+    ...uploadTools(),
     ...publishTools(),
     // RFC-0006 §9.3: read-only analytics (`analytics:read`).
     ...analyticsTools(),

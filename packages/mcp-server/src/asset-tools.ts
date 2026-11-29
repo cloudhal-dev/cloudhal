@@ -46,22 +46,22 @@ const READ = {
   idempotentHint: true,
   openWorldHint: false,
 } as const;
-const WRITE = {
+export const WRITE = {
   readOnlyHint: false,
   destructiveHint: false,
   idempotentHint: false,
   openWorldHint: false,
 } as const;
 
-const MB = 1024 * 1024;
+export const MB = 1024 * 1024;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What agents may fetch: every accepted type except SVG (people only in v1). */
-const FETCH_TYPES = Object.entries(MEDIA_TYPES)
+export const FETCH_TYPES = Object.entries(MEDIA_TYPES)
   .filter(([, info]) => !info.peopleOnly)
   .map(([type]) => type);
 
-const TEXT_FIELDS = {
+export const TEXT_FIELDS = {
   alt: str(
     "Alternative text in `locale` (default: the site's default locale). Images need it, or decorative: true.",
     { minLength: 1, maxLength: 500 },
@@ -77,7 +77,7 @@ const TEXT_FIELDS = {
   locale: str("BCP 47 locale of alt, title and caption; defaults to the site's default locale"),
 };
 
-const ASSET_OUT = obj(
+export const ASSET_OUT = obj(
   {
     asset: ASSET,
     existing: { type: "boolean", description: "The site already had these bytes" },
@@ -88,11 +88,11 @@ const ASSET_OUT = obj(
   ["asset", "existing", "url", "usage"],
 );
 
-function url(asset: Asset): string {
+export function url(asset: Asset): string {
   return asset.storage.kind === "external" ? asset.storage.url : mediaPath(asset);
 }
 
-function texts(
+export function texts(
   site: Site,
   a: Record<string, unknown>,
 ): Pick<Asset, "alt" | "title" | "caption"> & { credit?: string; decorative?: true } {
@@ -133,13 +133,19 @@ function requireAlt(head: Uint8Array, a: Record<string, unknown>): void {
     );
 }
 
-/** Agent limits per key per day (§5.6), checked before anything is fetched or stored. */
-async function dailyLimit(ctx: ToolContext, addBytes: number): Promise<void> {
+/**
+ * Agent limits per key per day (§5.6), checked before anything is fetched or stored. Open upload
+ * links (RFC-0048 §3.3) count with their declared bytes: they become assets without another check.
+ */
+export async function dailyLimit(ctx: ToolContext, addBytes: number): Promise<void> {
   if (ctx.principal.actor.kind !== "agent") return;
   const maxAssets = ctx.media?.agentDailyAssets ?? 100;
   const maxBytes = ctx.media?.agentDailyBytes ?? 500 * MB;
-  const since = new Date((ctx.now?.() ?? new Date()).getTime() - DAY_MS).toISOString();
-  const used = await ctx.store.assetUploadStats(ctx.principal.actor.id, since);
+  const now = ctx.now?.() ?? new Date();
+  const since = new Date(now.getTime() - DAY_MS).toISOString();
+  const done = await ctx.store.assetUploadStats(ctx.principal.actor.id, since);
+  const open = await ctx.store.uploads.stats(ctx.principal.actor, since, now);
+  const used = { count: done.count + open.count, bytes: done.bytes + open.bytes };
   if (used.count >= maxAssets || used.bytes + addBytes > maxBytes)
     throw new ToolError(
       "denied",
@@ -148,7 +154,7 @@ async function dailyLimit(ctx: ToolContext, addBytes: number): Promise<void> {
 }
 
 /** A file name without path separators or control characters (kept for search only). */
-function cleanName(name: string | undefined): string | undefined {
+export function cleanName(name: string | undefined): string | undefined {
   const clean = [...(name ?? "")]
     .filter((c) => c.charCodeAt(0) >= 0x20 && c.charCodeAt(0) !== 0x7f && c !== "/" && c !== "\\")
     .join("")
@@ -217,7 +223,7 @@ async function usesOf(ctx: ToolContext, asset: Asset, locale: string) {
   return out;
 }
 
-function report(ctx: ToolContext, asset: Asset, extra: Record<string, unknown> = {}): void {
+export function report(ctx: ToolContext, asset: Asset, extra: Record<string, unknown> = {}): void {
   ctx.report?.({
     asset: {
       id: asset.id,
@@ -392,7 +398,7 @@ export function assetTools(): ToolDefinition[] {
     {
       name: "upload_asset",
       title: "Upload media",
-      description: `Add a file to the site's media library from base64 data (at most ${MEDIA_LIMITS.uploadAsset / MB} MB decoded). The server checks the type from the bytes (JPEG, PNG, WebP, AVIF, GIF, MP4, WebM, MP3, M4A, Ogg, WAV, PDF, CSV, TSV, JSON, NDJSON, Parquet; no SVG), strips photo metadata such as GPS, and returns the asset. Images need alt text or decorative: true. Uploading the same bytes again returns the existing asset (existing: true). Pass sha256 (of the file) to have the decoded bytes checked: a mismatch stores nothing. Use it in an article with coverImage: {assetId} or in markdown as ![alt](asset:<id>). Nothing is public until the site is published.`,
+      description: `Add a file to the site's media library from base64 data (at most ${MEDIA_LIMITS.uploadAsset / MB} MB decoded). The server checks the type from the bytes (JPEG, PNG, WebP, AVIF, GIF, MP4, WebM, MP3, M4A, Ogg, WAV, PDF, CSV, TSV, JSON, NDJSON, Parquet; no SVG), strips photo metadata such as GPS, and returns the asset. Images need alt text or decorative: true. Uploading the same bytes again returns the existing asset (existing: true). Pass sha256 (of the file) to have the decoded bytes checked: a mismatch stores nothing. Use it in an article with coverImage: {assetId} or in markdown as ![alt](asset:<id>). Nothing is public until the site is published. For files you have on disk and a shell to PUT them, create_upload keeps the bytes out of the call.`,
       inputSchema: obj(
         {
           siteId: id,

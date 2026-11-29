@@ -16,11 +16,14 @@ import {
   stepUpChallenge,
   unauthorizedChallenge,
 } from "./mcp-oauth.ts";
+import { agentUploadPath, signAgentUpload, type UploadSecret } from "./uploads.ts";
 
 export interface McpMountParts {
   readonly build: BuildHub;
   readonly ownership: OwnershipResolver;
   readonly schedules: ApiDeps["schedules"];
+  /** RFC-0048: the upload signing secret, and whether every instance shares it. */
+  readonly uploads: { readonly secret: UploadSecret; readonly shared: boolean };
 }
 
 export function mountMcp(
@@ -38,6 +41,12 @@ export function mountMcp(
     analytics: deps.analytics,
     comments: deps.comments,
     schedules: parts.schedules,
+    // RFC-0048: links to the PUT route, signed like it verifies them, at the configured origin.
+    uploads: {
+      link: async (u) => agentUploadPath(u, await signAgentUpload(parts.uploads.secret, u)),
+      verifiable: parts.uploads.shared,
+      baseUrl: deps.studioOrigin,
+    },
   });
   const oauth = deps.mcp.oauth;
   if (oauth) {

@@ -143,6 +143,7 @@ function toolContext(
     build: options.build,
     ownership: options.ownership,
     media: options.media,
+    uploads: options.uploads,
     analytics: options.analytics,
     comments: options.comments,
     schedules: options.schedules,

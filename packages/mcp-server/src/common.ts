@@ -19,7 +19,7 @@ import {
 import type { AnalyticsService } from "@cloudhal/analytics/service";
 import { CommentsError } from "@cloudhal/comments";
 import type { Actor, ContentEntry, Page, Site, Snapshot } from "@cloudhal/core-contracts";
-import type { InvariantCode, SiteGraphStore } from "@cloudhal/core-ts";
+import type { AgentUpload, InvariantCode, SiteGraphStore } from "@cloudhal/core-ts";
 import {
   ConflictError,
   FilterError,
@@ -136,6 +136,23 @@ export interface MediaToolOptions {
   /** Per agent key per day (default 100 assets and 500 MB; audited as a denial when exceeded). */
   agentDailyAssets?: number | undefined;
   agentDailyBytes?: number | undefined;
+  /** RFC-0048: `false` turns agents' upload links off (`create_upload` answers unsupported). */
+  agentUploads?: boolean | undefined;
+  /** RFC-0048: an upload link's cap per file (default 25 MB, at most 100 MB and the type's cap). */
+  agentUploadBytes?: number | undefined;
+}
+
+/**
+ * RFC-0048 §2: what `create_upload` needs to hand out a link. Only HTTP `/mcp` has it: stdio has no
+ * listener for the PUT, so there `uploads.signedUrl` is false.
+ */
+export interface UploadLinkDeps {
+  /** The link's path and signed query (the API's `agentUploadPath` and `signAgentUpload`). */
+  link(upload: AgentUpload): Promise<string>;
+  /** Where the link points: the deployment's configured base URL, else the `/mcp` request's. */
+  readonly origin: string;
+  /** False where another instance could not verify the link (no shared secret). */
+  readonly verifiable: boolean;
 }
 
 /** What `render_page` renders with (RFC-0021 §4). */
@@ -219,6 +236,8 @@ export interface ToolContext {
   limit?: OwnLimit | undefined;
   /** Media settings (fetch transport, host lists, daily limits). */
   media?: MediaToolOptions | undefined;
+  /** RFC-0048: agents' upload links; absent on stdio (`uploads.signedUrl` is false there). */
+  uploads?: UploadLinkDeps | undefined;
   /** Site analytics (RFC-0006): the analytics tools answer `analytics_disabled` without it. */
   analytics?: AnalyticsService | undefined;
   /** Reader comments (RFC-0007): the comment tools answer `comments_disabled` without them. */
