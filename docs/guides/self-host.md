@@ -139,8 +139,10 @@ Instances with the same `.env` and store form one installation. Each Durable Obj
 
 - **Network:** the cluster port 7000 must be reachable between instances only, on a private network. Instances authenticate each other with the cluster key, but their traffic is not encrypted, so use a VPC, WireGuard, Tailscale or Docker Swarm's `encrypted` overlay.
 - **Stopping:** on SIGTERM an instance hands its objects to the others and exits within 8 s. `stop_grace_period: 15s` in the compose file allows for that.
-- **A killed instance:** its objects move once its lease expires, about 20 s later.
+- **A killed instance:** its objects move once its lease expires, about 20 s later. Until then, requests that need one of its objects (the database among them) fail, so run at least two instances behind a readiness-aware load balancer.
 - **Readiness:** use `GET /ready` on port 7000 as the readiness probe of a rolling restart.
+
+CI checks this with every image ([`scripts/failover-smoke.ts`](https://github.com/cloudhal-dev/cloudhal/blob/main/scripts/failover-smoke.ts)): three instances on SeaweedFS, one killed with SIGKILL shortly before a scheduled release is due. The other two must serve the site and Studio again within 60 s with the published content intact, and the release must run exactly once. Then two instances in turn stop gracefully while the others take a steady load, and not one request may fail.
 
 The cluster runs on workerd's experimental cluster mode, so treat several instances as a preview until workerd documents it.
 
