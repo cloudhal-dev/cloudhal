@@ -303,7 +303,7 @@
       "params": 5
     },
     "packages/api/src/app.ts::createApi": {
-      "lines": 157
+      "lines": 152
     },
     "packages/api/src/build-turn.ts::runBuildTurn": {
       "lines": 260
@@ -369,10 +369,10 @@
       "params": 5
     },
     "packages/cloudflare/src/admin-worker.ts::createAdminWorker": {
-      "lines": 246
+      "lines": 248
     },
     "packages/cloudflare/src/admin-worker.ts::createAdminWorker>fetch": {
-      "lines": 188
+      "lines": 190
     },
     "packages/comments/src/client/comments.browser.js::enhance": {
       "lines": 205
@@ -519,7 +519,7 @@
       "params": 6
     },
     "packages/mcp-server/src/tools.ts::runTool": {
-      "lines": 217
+      "lines": 244
     },
     "packages/schedules/src/builtins.ts::createBuiltinRunner": {
       "lines": 249
