@@ -35,6 +35,7 @@
     "@cloudhal/core-ts": "workspace:*",
     "@cloudhal/storage": "workspace:*",
     "hono": "catalog:",
+    "kysely": "catalog:",
     "better-auth": "catalog:",
     "@better-auth/api-key": "catalog:",
     "@better-auth/mcp": "catalog:",

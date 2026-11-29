@@ -8,10 +8,19 @@ import {
   type SqlValue,
   StorageError,
 } from "../types.ts";
+import { SQLITE_BUSY_TIMEOUT_MS, type SqliteFileLock, sqliteFileLock } from "./sqlite-file-lock.ts";
+
+export { SQLITE_BUSY_TIMEOUT_MS, SqliteFileLock, sqliteFileLock } from "./sqlite-file-lock.ts";
 
 export interface BetterSqlite3DriverOptions {
   /** Enforce D1 limits locally (default true). Turn off only for one-off maintenance scripts. */
   readonly enforceLimits?: boolean;
+  /**
+   * The file's lock (#342), shared with the process's other connections to it: each statement
+   * runs inside it, so none lands inside another connection's open transaction. `open` takes
+   * the file's own lock unless this is `false`; `":memory:"` has none.
+   */
+  readonly lock?: SqliteFileLock | false;
 }
 
 function toParams(params: readonly SqlValue[] | undefined): SqlValue[] {
@@ -26,10 +35,12 @@ export class BetterSqlite3Driver implements SqlDriver {
   readonly name = "better-sqlite3";
   readonly #db: Database.Database;
   readonly #enforce: boolean;
+  readonly #lock: SqliteFileLock | undefined;
 
   constructor(db: Database.Database, options: BetterSqlite3DriverOptions = {}) {
     this.#db = db;
     this.#enforce = options.enforceLimits ?? true;
+    this.#lock = options.lock || undefined;
     this.#db.pragma("journal_mode = WAL");
     this.#db.pragma("foreign_keys = ON");
     // D1 rejects BEGIN from user SQL; mirror that so code never depends on it.
@@ -41,8 +52,18 @@ export class BetterSqlite3Driver implements SqlDriver {
     options: BetterSqlite3DriverOptions = {},
   ): Promise<BetterSqlite3Driver> {
     const mod = await import("better-sqlite3");
-    const db = new mod.default(filename);
-    return new BetterSqlite3Driver(db, options);
+    // waits for another process's write lock; in-process writers go through the file's lock
+    const db = new mod.default(filename, { timeout: SQLITE_BUSY_TIMEOUT_MS });
+    const lock =
+      options.lock === false || filename === ":memory:"
+        ? undefined
+        : (options.lock ?? sqliteFileLock(filename));
+    return new BetterSqlite3Driver(db, { ...options, lock: lock ?? false });
+  }
+
+  /** Runs one synchronous step inside the file's lock, when there is one. */
+  async #locked<T>(step: () => T): Promise<T> {
+    return this.#lock ? this.#lock.run(step) : step();
   }
 
   #check(sql: string, params?: readonly SqlValue[]): void {
@@ -59,7 +80,7 @@ export class BetterSqlite3Driver implements SqlDriver {
     params?: readonly SqlValue[],
   ): Promise<T | undefined> {
     this.#check(sql, params);
-    return this.#db.prepare(sql).get(...toParams(params)) as T | undefined;
+    return this.#locked(() => this.#db.prepare(sql).get(...toParams(params)) as T | undefined);
   }
 
   async all<T extends Record<string, unknown>>(
@@ -67,12 +88,12 @@ export class BetterSqlite3Driver implements SqlDriver {
     params?: readonly SqlValue[],
   ): Promise<T[]> {
     this.#check(sql, params);
-    return this.#db.prepare(sql).all(...toParams(params)) as T[];
+    return this.#locked(() => this.#db.prepare(sql).all(...toParams(params)) as T[]);
   }
 
   async run(sql: string, params?: readonly SqlValue[]): Promise<RunResult> {
     this.#check(sql, params);
-    return this.#runSync(params ? { sql, params } : { sql });
+    return this.#locked(() => this.#runSync(params ? { sql, params } : { sql }));
   }
 
   #runSync(statement: SqlStatement): RunResult {
@@ -91,11 +112,11 @@ export class BetterSqlite3Driver implements SqlDriver {
     const tx = this.#db.transaction((stmts: readonly SqlStatement[]) =>
       stmts.map((s) => this.#runSync(s)),
     );
-    return tx(statements);
+    return this.#locked(() => tx(statements));
   }
 
   async exec(sql: string): Promise<void> {
-    this.#db.exec(sql);
+    await this.#locked(() => this.#db.exec(sql));
   }
 
   async close(): Promise<void> {
