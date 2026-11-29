@@ -118,7 +118,9 @@ Then run `npx cloudhal deploy` to update a deployment. Release notes are in each
 5. **`cloudhal.json` build keys.** `comments.available` must not be `false`. `media.transform` must be unset or `"none"`, unless the release reads it at runtime. Any key the CLI does not know is refused. `--discard-local-theme` does not cover these.
 6. **Wrangler** must be at least the version the release was built with.
 7. **The release's signature and every file's digest**, with revoked keys and yanked versions refused.
-8. **The build-provenance attestation.** It needs the [GitHub CLI](https://cli.github.com) 2.68 or newer, signed in. `--allow-single-factor` continues on the release key alone when `gh` is missing; a failed attestation is always refused.
+8. **The build-provenance attestation.** It needs the [GitHub CLI](https://cli.github.com) 2.68 or newer, signed in. A failed attestation is always refused.
+   - `--allow-single-factor` continues on the release key alone when `gh` is missing, and prints a warning.
+   - Without the attestation, anyone who has stolen the release key could get a forged bundle deployed. **Do not use it in CI or scripts.** Install `gh` and sign in there instead (`gh auth login`, or `GH_TOKEN` with read access to public repositories).
 
 **Offline.** `--from <dir>` installs from the five release assets plus `keys.json` and `yanked.json` (each with its `.sig`) in a directory, under the same rules.
 

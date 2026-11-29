@@ -114,10 +114,11 @@ async function attestation(
   if (!options.allowSingleFactor)
     return refuseDeploy(
       "attestation-unavailable",
-      `the build-provenance attestation cannot be checked: ${r.reason}. Install the GitHub CLI 2.68 or newer (https://cli.github.com) and run \`gh auth login\`, or add --allow-single-factor to rely on the release key alone.`,
+      `the build-provenance attestation cannot be checked: ${r.reason}. Install the GitHub CLI 2.68 or newer (https://cli.github.com) and run \`gh auth login\`, or, by hand and never in CI, add --allow-single-factor to rely on the release key alone.`,
     );
+  // #234: the flag drops the second factor, so say plainly what that costs.
   log(
-    `--allow-single-factor: the attestation is not checked (${r.reason}); this install relies on the release key alone`,
+    `WARNING --allow-single-factor: the build-provenance attestation is not checked (${r.reason}); this install relies on the release key alone. Anyone who has stolen the release key can sign a forged bundle that passes this check. Do not use this flag in CI or scripts: install the GitHub CLI 2.68 or newer and run \`gh auth login\` instead.`,
   );
   return "single-factor";
 }

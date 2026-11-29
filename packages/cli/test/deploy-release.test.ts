@@ -192,7 +192,12 @@ describe("deploy --release: the second factor", () => {
     const lines: string[] = [];
     const r = await deploy({ ...unavailable, allowSingleFactor: true, log: (l) => lines.push(l) });
     expect(r.release?.attestation).toBe("single-factor");
-    expect(lines.join("\n")).toContain("relies on the release key alone");
+    const warning = lines.join("\n");
+    expect(warning).toContain("relies on the release key alone");
+    // #234: the warning names the risk and says to keep the flag out of CI.
+    expect(warning).toMatch(/^WARNING --allow-single-factor: /m);
+    expect(warning).toContain("stolen the release key can sign a forged bundle");
+    expect(warning).toContain("Do not use this flag in CI or scripts");
   });
 });
 

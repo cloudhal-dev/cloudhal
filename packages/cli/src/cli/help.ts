@@ -56,9 +56,11 @@ const CLOUDFLARE = `  cloudhal deploy [--name <base>] [--dry-run] [--jurisdictio
                                                           --release installs this CLI version's signed
                                                           release instead of building (RFC-0046 §11b):
                                                           verified against the signed key and yank lists
-                                                          and the build attestation (gh 2.68+, or
-                                                          --allow-single-factor); --from <dir> installs
-                                                          offline from the assets and both lists;
+                                                          and the build attestation (gh 2.68+);
+                                                          --allow-single-factor skips the attestation
+                                                          and trusts the release key alone (never in
+                                                          CI); --from <dir> installs offline from the
+                                                          assets and both lists;
                                                           --discard-local-theme deploys the official
                                                           theme over changed theme files
   cloudhal domain [set <hostname>] [--studio <hostname>] [--redirect <hostname>]… | remove [site|studio|redirects|all]

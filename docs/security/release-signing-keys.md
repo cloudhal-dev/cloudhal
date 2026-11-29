@@ -115,7 +115,90 @@ The first `keys.json` was signed by it on 2026-11-15 (`issuedAt` 2026-11-15T07:0
   - The copies are the PKCS#8 file the key was generated into, kept readable by its owner only, and the maintainer's backups.
   - Apart from their environment secrets, no copy of the release key or the yank key is ever in a repository, a chat, an issue or a cloud service, and no passphrase is ever in a repository, a chat, an issue, or a cloud service other than an end-to-end encrypted password manager. The one exception is the root's *encrypted* file, without its passphrase, in the private `cloudhal-dev/key-custody` repository (*Root keys*, Custody).
   - Once the environment secret is set, and before the first signed release, the maintainer moves the generated file to offline storage. From then on, the environment secret and the offline backups are the only copies.
-- KMS custody is deferred to phase 3 ("Release signing: KMS-backed signer (RFC-0046 §9 phase 3)"). It is triggered by a second maintainer, or by any exposure of this secret.
+- KMS custody (RFC-0046 §9 phase 3) is deferred by decision: see *Why the key stays an environment secret* below. It is triggered by a second maintainer, or by any exposure of this secret.
+
+### Why the key stays an environment secret (decided 2026-11-29, #234)
+
+The owner decided to keep the release key as the `RELEASE_SIGNING_KEY` environment secret. It does not move to a KMS or a signing service for now.
+
+**The second factor already guards deploys.**
+- `cloudhal deploy --release` checks two independent things before it uploads a byte (RFC-0046 §9, §11b):
+  - the Ed25519 signature by the release key;
+  - the build-provenance attestation of `bundle-build.yml`, checked with `gh attestation verify`. Only a run of that workflow, in this repository and from `main`, can produce it.
+- A failed attestation is always refused. A missing `gh` is refused unless `--allow-single-factor` is given, and that flag prints a warning and is never implied, in CI or anywhere else.
+- The self-host image is built only after `docker.yml` has checked the attestation.
+- So a stolen release key alone does not get a forged bundle deployed by default.
+
+**What a stolen release key can do:**
+- sign a statement that every signature check accepts, including one with a backdated `createdAt` inside the key's window;
+- get a forged bundle installed by a consumer that checks the signature only. Those consumers are:
+  - `deploy --release --allow-single-factor`;
+  - a Worker or script that calls `verifyRelease` without the attestation;
+  - `cloudhal selfhost fetch` run outside `docker.yml`;
+  - anyone verifying by hand who skips step 3 of *Verifying a release by hand*.
+
+**What it cannot do:**
+- produce the attestation;
+- publish a GitHub release or an npm package (neither needs or trusts this key);
+- change `keys.json` or `yanked.json` (the root and the yank key sign those);
+- outlast a revocation for online consumers: see *First 15 minutes* below.
+
+**What neither design covers.** The secret, a KMS, and a signing Worker all trust GitHub, the last two through its OIDC tokens. None of them helps when:
+- **the maintainer's GitHub account is taken over.** The attacker can merge a workflow change to `main`, approve `release-signing`, and run the real `bundle-build.yml`. Both factors then cover the attacker's bytes, whoever holds the key.
+- **a malicious commit or a compromised build dependency lands on `main`.** Both factors then cover bad bytes (RFC-0046 §9).
+
+A KMS or a signing Worker would add one thing: the key could not be **exported**. Someone who once read the secret, or the offline backup, could not go on signing after their access ends. For one maintainer, that gain is modest next to a new account or a new component, each with risks of its own.
+
+**Triggers to revisit.**
+- A second maintainer joins: then also add the second root holder, RFC-0046 §9.
+- The secret is exposed, or suspected to be: revoke first (*First 15 minutes*), then decide on custody.
+
+**The upgrade path.** Sketches for when a trigger fires. Closed [PR #350](https://github.com/cloudhal-dev/cloudhal/pull/350) has a full draft of the first one: a CloudFormation template, the `bundle-sign` path, the dry run, a public key helper and tests.
+
+1. **AWS KMS, preferred when an AWS account is possible.**
+   - **The key.** `KeySpec` `ECC_NIST_EDWARDS25519`, `KeyUsage` `SIGN_VERIFY`, generated inside KMS and non-exportable.
+     - `Sign` with `SigningAlgorithm` `ED25519_SHA_512` and `MessageType` `RAW` is pure Ed25519 (RFC 8032) over 1 to 4096 bytes. That is exactly the statement's limit (RFC-0046 §2, invariant 6), so no format changes.
+     - KMS has no automatic rotation for asymmetric keys, so each year's key is a new KMS key, which is the normal rotation here. CloudTrail logs every `Sign`. It costs about $1 a month.
+     - Google Cloud KMS was ruled out: its Ed25519 is software-only and its Data Access logs are off by default. Azure has no Ed25519.
+   - **Access.** An IAM role trusts GitHub's OIDC provider with `StringEquals` on `aud` = `sts.amazonaws.com` and on the exact `sub`.
+     - This repository was created after 2026-07-15, so GitHub issues the immutable subject. `gh api repos/cloudhal-dev/cloudhal/actions/oidc/customization/sub` answered `"use_immutable_subject": true` on 2026-11-29. The `sub` of `bundle-sign` is therefore `repo:cloudhal-dev@339305508/cloudhal@1426885062:environment:release-signing`, not `repo:cloudhal-dev/cloudhal:environment:release-signing`.
+     - The key policy lets administrators manage the key without `kms:Sign` or `kms:CreateGrant`. Only the role may call `kms:Sign` (with `kms:SigningAlgorithm` = `ED25519_SHA_512` and `kms:MessageType` = `RAW`) and `kms:GetPublicKey`.
+     - `aws-actions/configure-aws-credentials` with `output-env-credentials: false` keeps the session's credentials out of the job environment. Only the sign step reads them.
+   - **Runtime checks.** AWS does not document Ed25519's output formats, so `bundle-sign` checks them, never assumes them:
+     - `GetPublicKey` must answer for exactly the configured key ARN, with a 44-byte DER SubjectPublicKeyInfo starting `302a300506032b6570032100`.
+     - The 32-byte key after that prefix must equal the pinned key **before** `Sign` is called.
+     - The signature must be 64 bytes, and must verify locally against that key before anything is uploaded.
+   - **The switch.** The key becomes `cloudhal-release-2026b` through the normal rotation (*Rotation*). Then a pull request moves `bundle-sign`'s pin to it, and a repository variable selects the KMS path; between the two, signing fails closed.
+2. **A Cloudflare signing Worker, if no cloud KMS account is possible.**
+   - **The key.** A Durable Object generates the Ed25519 key with WebCrypto on an explicit one-time init. It keeps the PKCS#8 in its own storage and exposes only the public key.
+   - **`POST /sign`.** It accepts a GitHub OIDC token and checks it against GitHub's JWKS:
+     - `iss`, the Worker's own `aud`, `exp` and `nbf`;
+     - the exact immutable `sub` above;
+     - `ref` = `refs/heads/main`;
+     - `job_workflow_ref` = `cloudhal-dev/cloudhal/.github/workflows/release.yml@refs/heads/main`.
+   - **Before it signs,** it checks the statement:
+     - schema and canonical bytes, at most 4096 bytes;
+     - the key's window and the 90-day refusal;
+     - no version lower than the last one signed, and no second statement for a version already signed;
+     - a `createdAt` that is not old. It is the commit time and comes before the environment's approval, so allow hours, not minutes.
+
+     It then signs, returns the 64-byte signature, and keeps an audit record. A dry run signs with a throwaway in-memory key. `bundle-sign` verifies the signature locally against the pin, as above.
+   - **Weaker than an HSM.** Anyone who can deploy a Worker on the Cloudflare account can deploy code that reads the key. The mitigations are 2FA on the account, its audit log, and as few deployers as possible. It also trusts GitHub OIDC, so it does not help against a GitHub takeover either.
+
+### Owner checklist (state on 2026-11-29)
+
+| Check | State | Verified by |
+|---|---|---|
+| GitHub account: 2FA with a security key or passkey (not SMS), recovery codes offline | To confirm | The owner (not visible to the project) |
+| No classic personal access tokens; fine-grained ones short-lived and minimal (*Settings › Developer settings*) | To confirm | The owner |
+| Cloudflare account (serves cloudhal.dev and the lists): 2FA, few members | To confirm | The owner |
+| npm account: 2FA for writes (publishing itself uses trusted publishing) | To confirm | The owner |
+| `release-signing`: required reviewer `Madraka`, deployments from `main` only | Done | `gh api repos/cloudhal-dev/cloudhal/environments/release-signing` and `…/deployment-branch-policies` (2026-11-29) |
+| `release-signing`: `prevent_self_review` | Off, on purpose | Same call: `false` |
+| The offline copy of `cloudhal-release-2026a`: sealed, readable by the owner only | To confirm | The owner |
+| `--allow-single-factor` used by no automation (this repository's workflows, cloudhal-template, cloudhal.com, try.cloudhal.com) | Done | PM review (2026-11-29) |
+
+**Why `prevent_self_review` stays off.** It stops the person who triggered a run from approving its deployment. A release run is triggered by merging the release pull request, and with one maintainer that person is also the only reviewer, so every release would wait forever. Turn it on when a second maintainer can approve. The approval is then a real second pair of eyes, which also covers part of the account-takeover case above.
 
 ## First-time setup (the owner's ceremony)
 
@@ -149,7 +232,90 @@ This runs once, offline where it says so. Nobody else generates or holds these k
 4. **Switch.** Replace the `RELEASE_SIGNING_KEY` secret of `release-signing`, update the inline key id, public key and window in the `bundle-sign` job (a test keeps them equal to this file), and run the release workflow's dry run (`workflow_dispatch`, `dry_run: true`).
 5. **Re-sign yearly.** Re-sign `keys.json` at least once a year, even without a new key, because it expires within 13 months.
 
+## First 15 minutes: the release key may be exposed
+
+Use this when `RELEASE_SIGNING_KEY` or its offline copy may have been read by someone else. This includes a workflow change on `main` that could print it, a lost backup, or a GitHub-side incident. Act first and investigate after: a revocation costs one rotation, while a forged bundle costs users. The steps below are the short form of *Revocation*, with the exact commands.
+
+**Minutes 0 to 5: revoke online, with the yank key.** This needs no offline root.
+
+1. Revoke the key, and yank any version you cannot vouch for, in one run. A second run started while one is pending cancels the older one.
+
+   ```bash
+   gh workflow run yank-list.yml --repo cloudhal-dev/cloudhal --ref main -f revoke=cloudhal-release-2026a -f reason="Release key exposure suspected; advisory to follow"
+   ```
+
+   - Add `-f yank=<version>[,<version>]` for versions created while the key may have been exposed.
+   - Revoking the key already refuses **every** release it signed (`revoked` verifies nothing). Yanks matter beyond that, because they stay attached to the version through the rotation.
+
+2. Watch the run, then check what cloudhal.dev serves:
+
+   ```bash
+   gh run watch --repo cloudhal-dev/cloudhal "$(gh run list --repo cloudhal-dev/cloudhal --workflow yank-list.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+   ```
+
+   ```bash
+   curl -fsS https://cloudhal.dev/.well-known/cloudhal/yanked.json | jq '{serial, issuedAt, revokedKeys, versions: [.versions[].version]}'
+   ```
+
+   A failed run opens the issue "Yank list run failed". Fix its inputs and run it again.
+
+3. Stop new signatures with the key: delete the secret, and reject any `release-signing` approval that is waiting.
+
+   ```bash
+   gh secret delete RELEASE_SIGNING_KEY --env release-signing --repo cloudhal-dev/cloudhal
+   ```
+
+   ```bash
+   gh run list --repo cloudhal-dev/cloudhal --workflow release.yml --status waiting
+   ```
+
+**Minutes 5 to 15: make it permanent with the root, and serve it.** Do this on the offline machine, as soon as it is at hand. Until then the revocation rests on the yank key alone.
+
+4. Mark the key `revoked` and re-sign `keys.json`:
+
+   ```bash
+   jq '(.keys[] | select(.keyId == "cloudhal-release-2026a") | .status) = "revoked"' security/keys.source.json > keys.source.json.new && mv keys.source.json.new security/keys.source.json
+   ```
+
+   ```bash
+   node scripts/release-keys.ts sign-keys --root-key <dir>/cloudhal-root-2026a.key.enc --root-pub <dir>/cloudhal-root-2026a.pub.json
+   ```
+
+   In the same pull request:
+   - set `status: "revoked"` in `PINNED_KEYS` (`packages/release-verify/src/keys.ts`) and in the key's row of *Keys* above;
+   - add the revocation, and any yanks, to `security/yank-list.json`.
+
+   A test keeps the source, `PINNED_KEYS` and the table equal. Merge it.
+5. Check that cloudhal.dev serves the new list. The merge changes `security/**`, so the *Docs deploy* workflow redeploys cloudhal.dev:
+
+   ```bash
+   gh run list --repo cloudhal-dev/cloudhal --workflow docs-deploy.yml --limit 1
+   ```
+
+   ```bash
+   curl -fsS https://cloudhal.dev/.well-known/cloudhal/keys.json | jq '{issuedAt, key: (.keys[] | select(.keyId == "cloudhal-release-2026a") | .status)}'
+   ```
+
+   If the workflow did not run, deploy by hand: `pnpm --filter @cloudhal/docs run deploy`.
+6. Rotate (*Rotation*, steps 2 to 4). Generate a new key, list it with the root, set it as the new `RELEASE_SIGNING_KEY`, and release a new version signed by it. Then publish an advisory under [SECURITY.md](../../SECURITY.md), and decide on custody (*Why the key stays an environment secret*, Triggers).
+
+**How consumers notice, and the window.**
+
+| Consumer | When it refuses the key |
+|---|---|
+| `cloudhal deploy --release`, online | On its next run after cloudhal.dev serves the new `yanked.json`: the yank run, plus at most five minutes of cache. It fetches both lists on every run, never falls back to an old copy, and remembers revocations, so a later list cannot undo them. |
+| `cloudhal selfhost fetch` (and the image build) | On its next run, as above |
+| A verifier that fetches the lists on each use (a Worker deployer) | On its next fetch, about five minutes |
+| `deploy --release --from <dir>` | Only once the lists in `<dir>` are refreshed. They may be up to 30 days old (`yanked.json` expiry) until the root's `keys.json` is in them. |
+| A verifier with `PINNED_KEYS` only, no lists | Not until it updates `@cloudhal/release-verify` to a version that marks the key `revoked`; until then, the key's not-after date. This is why every consumer should use the lists (*Verifying a release*). |
+
+Two more things hold throughout:
+- A forged bundle has no `bundle-build.yml` attestation, so two-factor consumers refused it even before the revocation.
+- Installed sites keep running: the risk is a new deploy, not a running one.
+
 ## Revocation (emergency)
+
+The full procedure. In an emergency, start with *First 15 minutes* above.
 
 1. **Revoke at once with the yank key.** Run the *Yank list* workflow by hand with `revoke` set to the key id (several: comma-separated) and a `reason`. Wait for a running *Yank list* run to finish before you start another: GitHub keeps one pending run per workflow and cancels an older pending one. A failed or cancelled run opens (or comments on) the issue "Yank list run failed"; check its inputs and run it again. Within minutes every online consumer refuses the key. This does not need the offline root. Then record the entry in `security/yank-list.json` in a reviewed pull request. Published entries are carried forward anyway, so the record never decides whether the revocation stays.
 2. **Make it permanent with the root, within days.** Set the key to `revoked` in `security/keys.source.json`, re-sign `keys.json` with the root, publish it, and mark the key's row `revoked` above. Until then, the revocation rests on the yank key alone, which a stateless consumer would lose if the yank key were also stolen.
