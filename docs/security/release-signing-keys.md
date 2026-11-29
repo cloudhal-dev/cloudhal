@@ -108,14 +108,77 @@ The first `keys.json` was signed by it on 2026-11-15 (`issuedAt` 2026-11-15T07:0
 
 ## Custody of the release key
 
+The release key is held in one of two ways. The repository variable `RELEASE_SIGNER` picks between them, and `bundle-sign`'s *Choose the signer* step reads it.
+
+### In AWS KMS (`RELEASE_SIGNER` = `kms`; RFC-0046 §9 phase 3, #234)
+
+- **The key.** It is an Ed25519 key in AWS KMS (`ECC_NIST_EDWARDS25519`, `SIGN_VERIFY`), created by [`deploy/release-signer/release-signer.yaml`](../../deploy/release-signer/README.md) with the alias `alias/cloudhal-release-signer`.
+  - Its private half is generated inside KMS and is **non-exportable**: no person, the owner included, ever holds a copy, and there is no backup to steal.
+  - KMS has no automatic rotation for asymmetric keys. The yearly rotation is a new key (*Rotation*).
+- **Who can sign.**
+  - Only the role `cloudhal-release-signer` may call `kms:Sign` on it, and only with `ED25519_SHA_512` over a `RAW` message, which is pure Ed25519 over the statement's exact bytes (at most 4096, RFC-0046 §2, invariant 6). The role may also call `kms:GetPublicKey`.
+  - The role trusts one exact GitHub OIDC subject: the `bundle-sign` job in the `release-signing` environment, which needs a required reviewer and runs from `main` only. Its audience is `sts.amazonaws.com`.
+  - The account's administrators manage the key but cannot sign with it. Nobody may create grants, so signing as anyone else first needs a `PutKeyPolicy`, which CloudTrail records.
+- **How `bundle-sign` uses it.**
+  - `aws-actions/configure-aws-credentials` turns the job's OIDC token into a 15-minute role session named `cloudhal-bundle-sign-<run id>`. The credentials are that step's outputs only; they never enter the job's environment, and only the sign step receives them.
+  - The sign step calls the runner's AWS CLI (nothing is installed). It first asks `GetPublicKey`, checks that the answer is an Ed25519 SubjectPublicKeyInfo for exactly the key ARN it asked about, and outside a dry run, that the key is the pinned public key above. Only then does it call `Sign`.
+  - It refuses a signature that is not 64 bytes, and verifies the signature locally against that public key before anything is written or uploaded.
+  - It keeps every other check of the secret path: the attestation, the digests, the key id, the window, and the 90-day refusal.
+- **The record.** CloudTrail records every `Sign` call as a management event, with its role session name. *Event history* keeps 90 days, free.
+  - Each `Sign` must match a run of the *Release* workflow whose id is in its session name. An unmatched `Sign`, a `PutKeyPolicy`, a `CreateGrant` attempt, or any use of the key by another principal is an incident (*Revocation*).
+- **Nothing to keep secret in GitHub.** The repository variables `RELEASE_SIGNER`, `RELEASE_SIGNER_ROLE_ARN` and `RELEASE_SIGNER_KEY_ID` (the key ARN) are configuration, not secrets. Changing them needs repository admin rights, and a changed value can only make signing fail: the pinned public key check refuses any other key.
+
+### As the environment secret (`RELEASE_SIGNER` unset; phase 1, until the switch)
+
 - In GitHub, the private key exists only as the secret `RELEASE_SIGNING_KEY` (PKCS#8 PEM) of the GitHub environment `release-signing` in `cloudhal-dev/cloudhal`. The environment requires a reviewer and allows deployments from `main` only.
-- Only one step of the `bundle-sign` job in `.github/workflows/release.yml` receives the secret. That job checks out no code and runs no package install. It signs only after two checks pass: `gh attestation verify` has checked the files against `bundle-build.yml`, and the statement's digests match the files. Before signing, it checks that the key it was given derives the public key above. The key id, public key and window are written inline in that job, and a repository test keeps them equal to this file.
+- Only one step of the `bundle-sign` job in `.github/workflows/release.yml` receives the secret, and only when the secret is the signer. That job checks out no code and runs no package install. It signs only after two checks pass: `gh attestation verify` has checked the files against `bundle-build.yml`, and the statement's digests match the files. Before signing, it checks that the key it was given derives the public key above. The key id, public key and window are written inline in that job, and a repository test keeps them equal to this file.
 - No other job, workflow or repository receives the key.
 - Outside GitHub, the maintainer holds the key.
   - The copies are the PKCS#8 file the key was generated into, kept readable by its owner only, and the maintainer's backups.
   - Apart from their environment secrets, no copy of the release key or the yank key is ever in a repository, a chat, an issue or a cloud service, and no passphrase is ever in a repository, a chat, an issue, or a cloud service other than an end-to-end encrypted password manager. The one exception is the root's *encrypted* file, without its passphrase, in the private `cloudhal-dev/key-custody` repository (*Root keys*, Custody).
   - Once the environment secret is set, and before the first signed release, the maintainer moves the generated file to offline storage. From then on, the environment secret and the offline backups are the only copies.
-- KMS custody is deferred to phase 3 ("Release signing: KMS-backed signer (RFC-0046 §9 phase 3)"). It is triggered by a second maintainer, or by any exposure of this secret.
+- This is how `cloudhal-release-2026a` is held. The checklist below moves signing to KMS, and its last steps remove the secret and every copy.
+
+## Moving the release key to AWS KMS (owner checklist)
+
+The owner does every step, in this order. Nothing here blocks a release: until step 7, releases keep signing with `cloudhal-release-2026a` from the secret.
+
+1. **AWS account.** Create it and secure it: MFA on the root user, no root access keys, and an admin IAM user with MFA ([`deploy/release-signer/README.md`](../../deploy/release-signer/README.md), step 1).
+2. **Template.** Check the OIDC subject (README, step 2), then deploy `release-signer.yaml` with termination protection (README, step 3).
+3. **Repository variables.** Set `RELEASE_SIGNER_ROLE_ARN` and `RELEASE_SIGNER_KEY_ID` from the stack outputs (README, step 4). Leave `RELEASE_SIGNER` unset.
+4. **Dry run through KMS.** Run Actions › Release › Run workflow with `dry_run` checked and `dry_run_signer: kms`.
+   - Check `bundle-sign`'s log: *Show the OIDC subject* names the `sub` the role trusts, and *Sign the statement* signs `dryrun-<run id>` by `kms`.
+   - `publish` then verifies that signature (`npm publish --dry-run`, a draft that is deleted).
+   - Note the SHA-256 of the raw public key that the sign step prints.
+   - The dry run's statement names the key id `dryrun-<run id>`, which no consumer pins, so its KMS signature is never accepted as a release.
+5. **The root ceremony lists the new key** (*Rotation*, steps 2 and 3, with KMS as the key generator).
+   - Get the public key (README, step 5). Then run `node scripts/release-keys.ts kms-key --key-id cloudhal-release-2026b --public-key <get-public-key.json> --write-source`. Check that its SHA-256 equals the dry run's.
+   - `security/keys.source.json` now lists `cloudhal-release-2026b` as `active` and `cloudhal-release-2026a` as `retiring`. Re-sign it offline with `sign-keys`.
+   - In the same reviewed pull request, add the new key's row to the *Keys* table and to `PINNED_KEYS` in `packages/release-verify/src/keys.ts`, and set the old row to `retiring`.
+   - Ship it in a release that is still signed by `cloudhal-release-2026a`. Consumers trust a new key only through a release of their own.
+6. **Switch, in one reviewed pull request merged while no release is pending:**
+   - set `bundle-sign`'s inline pin (key id, public key, window) to `cloudhal-release-2026b`;
+   - set `bundle-build.yml`'s key id and `scripts/publish-ci.ts`'s `RELEASE_KEY` to it as well (the tests keep all three equal to this file).
+
+   Right after the merge, set the repository variable: `gh variable set RELEASE_SIGNER --repo cloudhal-dev/cloudhal --body kms`. Until both are done, `bundle-sign` refuses to sign, because the signer's key is not the pinned one. It fails closed either way.
+7. **First KMS-signed release.** Run a dry run (now through KMS by default), then release as usual. Check that the published `release-statement.json` names `cloudhal-release-2026b`, and that `@cloudhal/release-verify` accepts it (*Verifying a release*).
+8. **Delete the secret and the old key's copies.**
+   - Delete the secret: `gh secret delete RELEASE_SIGNING_KEY --env release-signing --repo cloudhal-dev/cloudhal`.
+   - Destroy the offline copies of `cloudhal-release-2026a`'s PKCS#8 file.
+   - Its releases keep verifying, because `retiring` needs only the public key. From then on no person holds any copy of a key that can sign a release.
+   - If you would rather keep one sealed offline copy as a break-glass signer until 2027-11-12, you can, but it is then the one key a thief could still use. A statement it signs with a backdated `createdAt` passes every consumer until the key is revoked. The recommended path is to destroy it, and to recover from a lost AWS account as described below.
+
+## If AWS access is lost
+
+Losing AWS access means the account is locked, its credentials or MFA are lost, or the key is disabled or deleted. It stops new releases only.
+
+- **What keeps working.** Every published release still verifies: consumers need only the public key, which `PINNED_KEYS` and `keys.json` carry. Installed sites are not affected.
+- **Recover the account first.** Use AWS's account recovery for the root user, with the root email and the MFA backup device. A key that was only disabled is enabled again by an administrator. A key scheduled for deletion can be restored with `CancelKeyDeletion` within its 30 days.
+- **If the key is gone for good,** rotate to a new key: a new KMS key (the template again, in the recovered account or a new one), or, as a stopgap, a key generated offline and held as the `RELEASE_SIGNING_KEY` secret with `RELEASE_SIGNER` unset.
+  - The root lists it in `keys.json` as `active`. The lost key stays listed as `retiring`; it is not compromised, just unusable.
+  - Then release a version signed by the new key. Consumers that pin only the lost key refuse that release's bundle until they update. The update reaches them through npm, whose trusted publishing does not depend on the release key, so `npm i -g @cloudhal/cli@latest` (or a new `@cloudhal/release-verify`) brings the new pin.
+  - Say so in the release notes and an advisory.
+- **If you suspect the account was taken over,** treat it as a compromise of the key (*Revocation*), not as a loss.
 
 ## First-time setup (the owner's ceremony)
 
@@ -138,7 +201,9 @@ This runs once, offline where it says so. Nobody else generates or holds these k
 ## Rotation (yearly)
 
 1. **Start in time.** Start no later than 120 days before the active release key's not-after date: for `cloudhal-release-2026a`, by 2027-07-15. `bundle-sign` refuses once fewer than 90 days remain.
-2. **New key.** Generate the new release key offline and name it `cloudhal-release-<year><letter>` (`cloudhal-release-2027a`).
+2. **New key.** Name it `cloudhal-release-<year><letter>` (`cloudhal-release-2027a`).
+   - **In KMS** (after the switch, *Moving the release key to AWS KMS*): add a second key to `deploy/release-signer/release-signer.yaml` in a reviewed change, and grant the role `kms:Sign` on both keys until the switch. KMS has no automatic rotation for asymmetric keys. Run `kms-key --write-source` on the new key's `get-public-key` output.
+   - **As a secret** (before the switch, or as a stopgap): generate it offline.
 3. **Announce it.** In one reviewed pull request:
    - add it to `security/keys.source.json` as `active`, and set the old key to `retiring`;
    - re-sign with `sign-keys`, using the root;
@@ -146,7 +211,11 @@ This runs once, offline where it says so. Nobody else generates or holds these k
    - set the old key's row to `retiring`.
 
    Consumers pin new keys only through a release of their own, so this happens well before the key's first use.
-4. **Switch.** Replace the `RELEASE_SIGNING_KEY` secret of `release-signing`, update the inline key id, public key and window in the `bundle-sign` job (a test keeps them equal to this file), and run the release workflow's dry run (`workflow_dispatch`, `dry_run: true`).
+4. **Switch.**
+   - Update the inline key id, public key and window in the `bundle-sign` job, the key id in `bundle-build.yml`, and `RELEASE_KEY` in `scripts/publish-ci.ts` (the tests keep them equal to this file).
+   - Point the signer at the new key: in KMS, the `RELEASE_SIGNER_KEY_ID` variable; as a secret, a new `RELEASE_SIGNING_KEY` in `release-signing`.
+   - Run the release workflow's dry run (`workflow_dispatch`, `dry_run: true`).
+   - Afterwards, disable an old KMS key (`aws kms disable-key`): it signs nothing new, and its releases verify without it. Schedule its deletion once its not-after date has passed.
 5. **Re-sign yearly.** Re-sign `keys.json` at least once a year, even without a new key, because it expires within 13 months.
 
 ## Revocation (emergency)
@@ -160,6 +229,12 @@ This runs once, offline where it says so. Nobody else generates or holds these k
    - Replace `RELEASE_YANK_KEY`, and the key id in `.github/workflows/yank-list.yml`'s Sign step.
    - Let the next run sign (or run the *Yank list* workflow by hand). It verifies the old key's published list with the old key as `keys.json` lists it, carries every entry forward, and continues the serial. Consumers with memory move to the new key, because the newer `keys.json` no longer lists the old one as active; they refuse the old key from then on.
    - **Pruning, or a stolen key whose list you no longer trust:** record every yank and revocation that still matters in `security/yank-list.json` first, then run the workflow once with `rotate` checked. It carries nothing of the old key's list forward and starts again at serial 1.
+6. **A KMS-held key.** Steps 1 to 4 apply unchanged. In addition, right after step 1:
+   - **Stop it signing.** Disable the key at once (`aws kms disable-key --key-id <KeyArn>`), and if the account itself is suspect, delete the role `cloudhal-release-signer` or its trust policy. A disabled key cannot sign; its earlier releases verify without it.
+   - **Find out what it signed.** In CloudTrail, list every `Sign` on the key (`aws cloudtrail lookup-events --lookup-attributes AttributeKey=ResourceName,AttributeValue=<KeyArn>`, 90 days), and match each session name `cloudhal-bundle-sign-<run id>` with a run of the *Release* workflow. A `Sign` with no matching run, or by another principal, is a forged statement.
+     - Yank the versions it could have signed, if any are named. Otherwise revoking the key covers them.
+     - Look for `PutKeyPolicy`, `CreateGrant`, `UpdateAssumeRolePolicy` and new IAM users or access keys, too.
+   - **Secure the account** before you make a new key in it: rotate the admin's credentials, check MFA on root, and remove anything you did not create. If in doubt, put the new key in a new account.
 
 ## Yanking a version
 

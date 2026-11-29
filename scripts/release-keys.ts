@@ -21,6 +21,11 @@
  *       (append-only), the source, and the emergency `--yank`/`--revoke` entries (comma-separated);
  *       its serial is one above the published one. `--rotate`: the first list of a new yank key,
  *       nothing of the old key's list carried forward, serial 1 (runbook, Rotation).
+ *   node scripts/release-keys.ts kms-key --key-id cloudhal-release-2026b --public-key <file>
+ *       [--not-before <date>] [--not-after <date>] [--write-source] [--source security/keys.source.json]
+ *       The AWS KMS release key (#234): reads `aws kms get-public-key --output json` (or its DER or
+ *       PEM key), checks it is Ed25519, prints the raw key, its fingerprint and the keys.json entry.
+ *       --write-source adds it as active and sets the active release key retiring (Rotation).
  */
 import {
   createPrivateKey,
@@ -36,6 +41,12 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { canonicalJson, sha256 } from "./release-bundle/manifest.ts";
+import {
+  describeKey,
+  readKmsPublicKey,
+  releaseKeyEntry,
+  rotateSource,
+} from "./release-keys/kms.ts";
 import { encryptPkcs8 } from "./release-keys/pkcs8.ts";
 import {
   checkAppendOnly,
@@ -47,6 +58,13 @@ import {
   type YankSource,
 } from "./release-keys/yank-list.ts";
 
+export {
+  describeKey,
+  rawFromSpki,
+  readKmsPublicKey,
+  releaseKeyEntry,
+  rotateSource,
+} from "./release-keys/kms.ts";
 export { type Pbes2Params, ROOT_KDF_ITERATIONS, readPbes2 } from "./release-keys/pkcs8.ts";
 export {
   checkAppendOnly,
@@ -386,6 +404,32 @@ async function signYankedCli(
   log(`signed ${path.join(out, "yanked.json")} and yanked.json.sig`);
 }
 
+/** `kms-key` from the parsed flags (see the file comment). */
+function kmsKeyCli(
+  v: Readonly<Record<string, string | boolean | undefined>>,
+  keyId: string,
+  publicKeyFile: string,
+  log: Log,
+): void {
+  const str = (name: string) => (typeof v[name] === "string" ? (v[name] as string) : undefined);
+  const { raw, keyArn } = readKmsPublicKey(readFileSync(publicKeyFile));
+  const entry = releaseKeyEntry({
+    keyId,
+    raw,
+    now: Date.now(),
+    ...(str("not-before") ? { notBefore: str("not-before") as string } : {}),
+    ...(str("not-after") ? { notAfter: str("not-after") as string } : {}),
+  });
+  for (const line of describeKey(entry, keyArn)) log(line);
+  if (v["write-source"] !== true) return;
+  const file = str("source") ?? path.join(ROOT, "security", "keys.source.json");
+  const next = rotateSource(readJson<Parameters<typeof rotateSource>[0]>(file), entry);
+  writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
+  log(
+    `wrote ${file}: ${keyId} active, the previous active release key retiring; sign it with sign-keys`,
+  );
+}
+
 export async function main(argv: readonly string[], log: Log = console.log): Promise<void> {
   const [command, ...rest] = argv;
   const { values: v } = parseArgs({
@@ -408,6 +452,10 @@ export async function main(argv: readonly string[], log: Log = console.log): Pro
       yank: { type: "string" },
       revoke: { type: "string" },
       reason: { type: "string" },
+      "public-key": { type: "string" },
+      "not-before": { type: "string" },
+      "not-after": { type: "string" },
+      "write-source": { type: "boolean" },
     },
   });
   const need = (name: keyof typeof v) => {
@@ -436,9 +484,11 @@ export async function main(argv: readonly string[], log: Log = console.log): Pro
     log(`signed ${path.join(out, "keys.json")} and keys.json.sig`);
   } else if (command === "sign-yanked") {
     await signYankedCli(v, need("key-id"), log);
+  } else if (command === "kms-key") {
+    kmsKeyCli(v, need("key-id"), need("public-key"), log);
   } else {
     throw new Error(
-      "usage: node scripts/release-keys.ts root-init|yank-init|sign-keys|sign-yanked …",
+      "usage: node scripts/release-keys.ts root-init|yank-init|sign-keys|sign-yanked|kms-key …",
     );
   }
 }

@@ -1,0 +1,162 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Cloudhal release signer (RFC-0046 §9 phase 3, issue #234): a non-exportable Ed25519 KMS key that
+  only the release workflow's bundle-sign job can use, through GitHub OIDC, for kms:Sign
+  (ED25519_SHA_512, RAW) and kms:GetPublicKey. Runbook: docs/security/release-signing-keys.md.
+
+Parameters:
+  OidcSubject:
+    Type: String
+    # This repository was created after 2026-07-15, so GitHub uses the immutable form (owner and
+    # repository ids): `gh api repos/cloudhal-dev/cloudhal/actions/oidc/customization/sub` answers
+    # "use_immutable_subject": true and the prefix below (checked 2026-11-29).
+    Default: repo:cloudhal-dev@339305508/cloudhal@1426885062:environment:release-signing
+    Description: >-
+      The exact `sub` claim of bundle-sign's OIDC token, ending in :environment:release-signing.
+      Check it before deploying (deploy/release-signer/README.md); every KMS run of bundle-sign
+      also prints the subject its token carries.
+    # One exact subject: no wildcard, and the release-signing environment only.
+    AllowedPattern: "^repo:[^*?\\s]+:environment:release-signing$"
+    ConstraintDescription: an exact subject ending in :environment:release-signing, with no wildcard
+  ExistingOidcProviderArn:
+    Type: String
+    Default: ""
+    Description: >-
+      Leave empty to create the IAM OIDC provider for token.actions.githubusercontent.com. If the
+      account already has one, give its ARN (it must list the audience sts.amazonaws.com).
+    AllowedPattern: "^(|arn:aws:iam::\\d{12}:oidc-provider/token\\.actions\\.githubusercontent\\.com)$"
+  KeyAlias:
+    Type: String
+    Default: alias/cloudhal-release-signer
+    AllowedPattern: "^alias/[a-zA-Z0-9/_-]{1,250}$"
+
+Conditions:
+  CreateOidcProvider: !Equals [!Ref ExistingOidcProviderArn, ""]
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      # No ThumbprintList: IAM secures this provider with its own trusted root CAs.
+
+  SignerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: cloudhal-release-signer
+      Description: Cloudhal bundle-sign (release.yml, environment release-signing) signs release statements.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: BundleSignOnly
+            Effect: Allow
+            Principal:
+              Federated: !If [CreateOidcProvider, !Ref GitHubOidcProvider, !Ref ExistingOidcProviderArn]
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref OidcSubject
+
+  SigningKey:
+    Type: AWS::KMS::Key
+    # Never let a stack update or delete destroy the key: deleting it is a separate, deliberate
+    # ScheduleKeyDeletion (runbook, Revocation and Rotation).
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: Cloudhal release key (signs release-statement.json only; RFC-0046)
+      KeySpec: ECC_NIST_EDWARDS25519
+      KeyUsage: SIGN_VERIFY
+      Origin: AWS_KMS
+      MultiRegion: false
+      Enabled: true
+      PendingWindowInDays: 30
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          # The account's administrators (IAM principals with KMS admin permissions) manage the
+          # key. They cannot sign with it: kms:Sign is granted only to the signer role below, and
+          # nobody may create grants, so signing as anyone else first needs a PutKeyPolicy, which
+          # CloudTrail records.
+          - Sid: AccountAdministers
+            Effect: Allow
+            Principal:
+              AWS: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:root
+            Action:
+              - kms:Describe*
+              - kms:Get*
+              - kms:List*
+              - kms:CreateAlias
+              - kms:Put*
+              - kms:Update*
+              - kms:Enable*
+              - kms:Disable*
+              - kms:Revoke*
+              - kms:Delete*
+              - kms:TagResource
+              - kms:UntagResource
+              - kms:ScheduleKeyDeletion
+              - kms:CancelKeyDeletion
+            Resource: "*"
+          - Sid: SignerSigns
+            Effect: Allow
+            Principal:
+              AWS: !GetAtt SignerRole.Arn
+            Action: kms:Sign
+            Resource: "*"
+            Condition:
+              StringEquals:
+                kms:SigningAlgorithm: ED25519_SHA_512
+                kms:MessageType: RAW
+          - Sid: SignerReadsPublicKey
+            Effect: Allow
+            Principal:
+              AWS: !GetAtt SignerRole.Arn
+            Action: kms:GetPublicKey
+            Resource: "*"
+
+  SigningKeyAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: !Ref KeyAlias
+      TargetKeyId: !Ref SigningKey
+
+  # Separate from the role so the key policy (which names the role) and this policy (which names
+  # the key) do not depend on each other.
+  SignerPolicy:
+    Type: AWS::IAM::RolePolicy
+    Properties:
+      RoleName: !Ref SignerRole
+      PolicyName: sign-release-statements
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: Sign
+            Effect: Allow
+            Action: kms:Sign
+            Resource: !GetAtt SigningKey.Arn
+            Condition:
+              StringEquals:
+                kms:SigningAlgorithm: ED25519_SHA_512
+                kms:MessageType: RAW
+          - Sid: PublicKey
+            Effect: Allow
+            Action: kms:GetPublicKey
+            Resource: !GetAtt SigningKey.Arn
+
+Outputs:
+  RoleArn:
+    Description: The repository variable RELEASE_SIGNER_ROLE_ARN
+    Value: !GetAtt SignerRole.Arn
+  KeyArn:
+    Description: The repository variable RELEASE_SIGNER_KEY_ID (the key ARN, not the alias)
+    Value: !GetAtt SigningKey.Arn
+  KeyAlias:
+    Value: !Ref SigningKeyAlias
+  OidcProviderArn:
+    Value: !If [CreateOidcProvider, !Ref GitHubOidcProvider, !Ref ExistingOidcProviderArn]

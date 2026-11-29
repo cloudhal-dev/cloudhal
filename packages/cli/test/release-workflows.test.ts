@@ -58,6 +58,7 @@ describe("release workflows: pins, permissions, secrets", () => {
       "actions: read",
       "attestations: read",
       "contents: read",
+      "id-token: write",
     ]);
     expect(permissions(job(RELEASE, "publish"))).toEqual(["contents: write", "id-token: write"]);
   });
@@ -66,7 +67,7 @@ describe("release workflows: pins, permissions, secrets", () => {
     expect(code(BUILD)).not.toContain("secrets.");
     const sign = step(job(RELEASE, "bundle-sign"), "Sign the statement");
     expect(sign).toContain(
-      `RELEASE_SIGNING_KEY: ${gha("needs.plan.outputs.dry_run != 'true' && secrets.RELEASE_SIGNING_KEY || ''")}`,
+      `RELEASE_SIGNING_KEY: ${gha("needs.plan.outputs.dry_run != 'true' && steps.signer.outputs.signer == 'secret' && secrets.RELEASE_SIGNING_KEY || ''")}`,
     );
     const outside = code(RELEASE).replace(sign, "");
     expect(outside).not.toContain("RELEASE_SIGNING_KEY");
@@ -207,6 +208,117 @@ describe("release.yml jobs", () => {
     expect(job(RELEASE, "bundle-sign")).toContain(
       `SECURITY_RELEASE: ${gha("needs.plan.outputs.security_release")}`,
     );
+  });
+});
+
+describe("bundle-sign's KMS signer (RFC-0046 §9 phase 3, #234)", () => {
+  const j = job(RELEASE, "bundle-sign");
+  const aws = step(j, "AWS credentials for the KMS signer");
+  const sign = step(j, "Sign the statement");
+
+  it("chooses the signer first, then the OIDC subject and the role session, then signs", () => {
+    const order = [
+      "Check the statement",
+      "Choose the signer",
+      "Show the OIDC subject",
+      "AWS credentials for the KMS signer",
+      "Sign the statement",
+    ].map((n) => j.indexOf(`- name: ${n}`));
+    expect(order.every((at, i) => at > 0 && (i === 0 || at > (order[i - 1] as number)))).toBe(true);
+    const choose = step(j, "Choose the signer");
+    for (const v of [
+      `RELEASE_SIGNER: ${gha("vars.RELEASE_SIGNER")}`,
+      `DRY_RUN_SIGNER: ${gha("inputs.dry_run_signer")}`,
+      `SIGNER_ROLE_ARN: ${gha("vars.RELEASE_SIGNER_ROLE_ARN")}`,
+      `SIGNER_KEY_ARN: ${gha("vars.RELEASE_SIGNER_KEY_ID")}`,
+    ])
+      expect(choose).toContain(v);
+    expect(RELEASE).toMatch(
+      / {6}dry_run_signer:\n[\s\S]*?type: choice\n {8}options: \[throwaway, kms\]/,
+    );
+    for (const s of [step(j, "Show the OIDC subject"), aws])
+      expect(s).toContain("if: steps.signer.outputs.signer == 'kms'");
+  });
+
+  it("assumes the role through OIDC for 15 minutes, with credentials as step outputs only", () => {
+    for (const line of [
+      "uses: aws-actions/configure-aws-credentials@",
+      `role-to-assume: ${gha("steps.signer.outputs.role")}`,
+      `aws-region: ${gha("steps.signer.outputs.region")}`,
+      `allowed-account-ids: ${gha("steps.signer.outputs.account")}`,
+      "audience: sts.amazonaws.com",
+      `role-session-name: cloudhal-bundle-sign-${gha("github.run_id")}`,
+      "role-duration-seconds: 900",
+      "output-credentials: true",
+      "output-env-credentials: false",
+    ])
+      expect(aws).toContain(line);
+    expect(aws).not.toMatch(/aws-access-key-id:|aws-secret-access-key:/);
+    // The session reaches the sign step only.
+    expect(code(RELEASE).match(/steps\.aws\.outputs\./g)).toHaveLength(3);
+    for (const out of ["aws-access-key-id", "aws-secret-access-key", "aws-session-token"])
+      expect(sign).toContain(gha(`steps.aws.outputs.${out}`));
+    expect(code(RELEASE).replace(sign, "")).not.toMatch(
+      /AWS_(ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN)/,
+    );
+  });
+
+  it("signs pure Ed25519 over the raw statement, pins the key and checks the signature before upload", () => {
+    const body = runs(sign)[0] as string;
+    expect(body).toContain('"--message-type", "RAW", "--signing-algorithm", "ED25519_SHA_512"');
+    expect(body).toContain('"fileb://bundle/release-statement.json"');
+    expect(body).toContain('info.KeySpec !== "ECC_NIST_EDWARDS25519"');
+    // One pin check and one signature check for every signer, after signing and before writing.
+    const pin = body.indexOf("if (!dryRun && raw !== PINNED_PUBLIC_KEY)");
+    const signed = body.indexOf("const sig = signWith(statement);");
+    const checked = body.indexOf("if (!verify(null, statement, pub, sig))");
+    const written = body.indexOf('writeFileSync("bundle/release-statement.sig", sig)');
+    expect(0 < pin && pin < signed && signed < checked && checked < written).toBe(true);
+    expect(body).toContain("if (sig.length !== 64)");
+    expect(j.indexOf("Sign the statement")).toBeLessThan(
+      j.indexOf("uses: actions/upload-artifact@"),
+    );
+  });
+});
+
+describe("deploy/release-signer/release-signer.yaml", () => {
+  const T = readFileSync(path.join(ROOT, "deploy/release-signer/release-signer.yaml"), "utf8");
+
+  it("an Ed25519 signing key that a stack update or delete never destroys, with its alias", () => {
+    expect(T).toContain("Type: AWS::KMS::Key\n    # Never let");
+    for (const line of [
+      "DeletionPolicy: Retain",
+      "UpdateReplacePolicy: Retain",
+      "KeySpec: ECC_NIST_EDWARDS25519",
+      "KeyUsage: SIGN_VERIFY",
+      "Origin: AWS_KMS",
+      "Default: alias/cloudhal-release-signer",
+    ])
+      expect(T).toContain(line);
+  });
+
+  it("trusts one exact OIDC subject of the release-signing environment, with audience sts", () => {
+    expect(T).toContain("token.actions.githubusercontent.com:aud: sts.amazonaws.com");
+    expect(T).toContain("token.actions.githubusercontent.com:sub: !Ref OidcSubject");
+    expect(T).toContain(
+      "Default: repo:cloudhal-dev@339305508/cloudhal@1426885062:environment:release-signing",
+    );
+    expect(T).toContain('AllowedPattern: "^repo:[^*?\\\\s]+:environment:release-signing$"');
+    expect(T).not.toMatch(/StringLike|ForAnyValue/);
+    expect(T).toContain("ClientIdList:\n        - sts.amazonaws.com");
+  });
+
+  it("lets only the signer role sign, with ED25519_SHA_512 over RAW, and nobody create grants", () => {
+    expect(T).not.toMatch(/kms:\*|kms:Create\*|kms:CreateGrant|- kms:Sign/);
+    // Twice: the key policy's statement for the role and the role's own policy.
+    expect(T.match(/Action: kms:Sign$/gm)).toHaveLength(2);
+    expect(
+      T.match(/kms:SigningAlgorithm: ED25519_SHA_512\n {16}kms:MessageType: RAW/g),
+    ).toHaveLength(2);
+    expect(T).toContain(
+      "Principal:\n              AWS: !GetAtt SignerRole.Arn\n            Action: kms:Sign",
+    );
+    expect(T).toContain("Resource: !GetAtt SigningKey.Arn");
   });
 });
 

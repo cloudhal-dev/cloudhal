@@ -64,6 +64,7 @@ describe("bundle-sign's inline scripts, run as written", () => {
       KEY_ID: "dryrun-42",
       GITHUB_SHA: COMMIT,
       DRY_RUN: "true",
+      SIGNER: "throwaway",
       GITHUB_RUN_ID: "42",
       SECURITY_RELEASE: "false",
     };
@@ -97,6 +98,7 @@ describe("bundle-sign's inline scripts, run as written", () => {
       KEY_ID: "dryrun-42",
       GITHUB_SHA: COMMIT,
       DRY_RUN: "true",
+      SIGNER: "throwaway",
       GITHUB_RUN_ID: "42",
       SECURITY_RELEASE: "false",
     };
@@ -123,6 +125,7 @@ describe("bundle-sign's inline scripts, run as written", () => {
       KEY_ID: "dryrun-42",
       GITHUB_SHA: COMMIT,
       DRY_RUN: "true",
+      SIGNER: "throwaway",
       GITHUB_RUN_ID: "42",
       SECURITY_RELEASE: "false",
     };
@@ -153,6 +156,7 @@ describe("bundle-sign's inline scripts, run as written", () => {
       KEY_ID: "dryrun-42",
       GITHUB_SHA: COMMIT,
       DRY_RUN: "true",
+      SIGNER: "throwaway",
       GITHUB_RUN_ID: "42",
       SECURITY_RELEASE: "false",
     };
@@ -177,6 +181,7 @@ describe("bundle-sign's inline scripts, run as written", () => {
       KEY_ID: "cloudhal-release-2026a",
       GITHUB_SHA: COMMIT,
       DRY_RUN: "false",
+      SIGNER: "secret",
       SECURITY_RELEASE: "false",
     };
     const wrong = exec(ws, "Sign.cjs", { ...env, RELEASE_SIGNING_KEY: pem });

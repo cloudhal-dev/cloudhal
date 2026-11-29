@@ -10,8 +10,10 @@ name: Release
 #    attests it (build provenance). It holds no secret.
 # 4. `bundle-sign`: waits for the `release-signing` environment's approval, verifies the
 #    attestation (`gh attestation verify --signer-workflow …/bundle-build.yml`) and the
-#    statement's digests, then signs release-statement.json with the release key. It checks out
-#    nothing and installs nothing; the key reaches one step only.
+#    statement's digests, then signs release-statement.json with the release key: the
+#    RELEASE_SIGNING_KEY secret, or with RELEASE_SIGNER = 'kms' the AWS KMS key through OIDC
+#    (RFC-0046 §9 phase 3, deploy/release-signer/). It checks out nothing and installs nothing;
+#    the key, or the KMS session, reaches one step only.
 # 5. `publish`: waits for the `npm-publish` environment's approval (one click, the maintainer's
 #    2FA), then scripts/publish-ci.ts verifies the statement's signature with the pinned key,
 #    tags v<version>, creates a DRAFT GitHub Release, attaches the five bundle assets and
@@ -22,7 +24,8 @@ name: Release
 #    (the Deploy to Cloudflare button's repository; CONTRIBUTING.md "Releasing").
 # 7. `docker`: after publishing, docker.yml builds the self-host image from the npm release and
 #    pushes ghcr.io/cloudhal-dev/cloudhal:<version>, :<major.minor> and :latest (issue #143).
-# Actions › Release › Run workflow with `dry_run` runs 2–5 with a throwaway signing key on a
+# Actions › Release › Run workflow with `dry_run` runs 2–5 with a throwaway signing key (or the
+# KMS key, with `dry_run_signer: kms` or RELEASE_SIGNER = 'kms') on a
 # `v<version>-dryrun.<n>` draft that is deleted at the end, also when the job fails, is cancelled
 # or times out: no tag, no npm publish (`npm publish --dry-run`), no release.
 # npm's trusted-publisher entry for each package names this file and the `npm-publish`
@@ -38,6 +41,12 @@ on:
         type: boolean
         required: false
         default: false
+      dry_run_signer:
+        description: The dry run's signer (kms signs with the AWS KMS key of RELEASE_SIGNER_KEY_ID; a real release follows RELEASE_SIGNER only)
+        type: choice
+        options: [throwaway, kms]
+        required: false
+        default: throwaway
 
 permissions: {}
 
@@ -116,12 +125,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # A required reviewer and deployments from main only (CONTRIBUTING.md "Releasing"). Its one
-    # secret, RELEASE_SIGNING_KEY (PKCS#8 PEM of cloudhal-release-2026a), reaches the sign step only.
+    # secret, RELEASE_SIGNING_KEY (PKCS#8 PEM of cloudhal-release-2026a), reaches the sign step only,
+    # and only when the secret is the signer.
     environment: release-signing
+    # id-token: the KMS signer's OIDC token (RFC-0046 §9 phase 3). AWS trusts only this job's
+    # `sub` (environment release-signing); npm's trusted publishing names npm-publish, not this one.
     permissions:
       contents: read
       attestations: read
       actions: read
+      id-token: write
     outputs:
       # The raw public key the statement was signed with (public): publish-ci checks a dry run's
       # signature with it; outside a dry run it checks against its own pin of the release key.
@@ -183,48 +196,171 @@ jobs:
           for (const f of ["version", "channel", "securityRelease", "commit", "createdAt"]) if (m[f] !== s[f]) fail(`the manifest's ${f} is not the statement's`);
           if (m.signing?.keyId !== KEY_ID || m.signing?.signature !== "release-statement.sig") fail("the manifest does not name the statement");
           console.log(`statement ok: ${s.version} (${s.channel}) at ${s.commit}, key ${KEY_ID}`);
+      # RFC-0046 §9 phase 3 (#234): the repository variable RELEASE_SIGNER picks the signer. Unset
+      # (or `secret`): the RELEASE_SIGNING_KEY secret, as before. `kms`: the AWS KMS key
+      # RELEASE_SIGNER_KEY_ID (its ARN), reached as the role RELEASE_SIGNER_ROLE_ARN through this
+      # job's OIDC token (deploy/release-signer/). A dry run uses a throwaway key, or KMS when
+      # RELEASE_SIGNER is kms or the run asked for `dry_run_signer: kms`.
+      - name: Choose the signer
+        id: signer
+        shell: node {0}
+        env:
+          RELEASE_SIGNER: ${{ vars.RELEASE_SIGNER }}
+          DRY_RUN_SIGNER: ${{ inputs.dry_run_signer }}
+          SIGNER_ROLE_ARN: ${{ vars.RELEASE_SIGNER_ROLE_ARN }}
+          SIGNER_KEY_ARN: ${{ vars.RELEASE_SIGNER_KEY_ID }}
+        run: |
+          const { appendFileSync } = require("node:fs");
+          const fail = (m) => { console.error(`bundle-sign: ${m}`); process.exit(1); };
+          const env = process.env;
+          const dryRun = env.DRY_RUN === "true";
+          const chosen = env.RELEASE_SIGNER ?? "";
+          const asked = env.DRY_RUN_SIGNER ?? "";
+          if (!["", "secret", "kms"].includes(chosen)) fail("the repository variable RELEASE_SIGNER is neither unset, secret nor kms");
+          if (!["", "throwaway", "kms"].includes(asked)) fail("dry_run_signer is neither throwaway nor kms");
+          // A real release follows the variable only; dry_run_signer never changes it.
+          const signer = dryRun ? (asked === "kms" || chosen === "kms" ? "kms" : "throwaway") : chosen === "kms" ? "kms" : "secret";
+          const out = [`signer=${signer}`];
+          if (signer === "kms") {
+            const keyArn = env.SIGNER_KEY_ARN ?? "";
+            const roleArn = env.SIGNER_ROLE_ARN ?? "";
+            const key = keyArn.length <= 128 ? /^arn:aws:kms:([a-z]{2}(?:-[a-z]+)+-\d):(\d{12}):key\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.exec(keyArn) : null;
+            const role = roleArn.length <= 128 ? /^arn:aws:iam::(\d{12}):role\/[\w+=,.@-]{1,64}$/.exec(roleArn) : null;
+            if (!key) fail("the repository variable RELEASE_SIGNER_KEY_ID is not a KMS key ARN (arn:aws:kms:<region>:<account>:key/<uuid>)");
+            if (!role) fail("the repository variable RELEASE_SIGNER_ROLE_ARN is not an IAM role ARN");
+            if (role[1] !== key[2]) fail("the signer role and the KMS key are in different AWS accounts");
+            out.push(`region=${key[1]}`, `account=${key[2]}`, `role=${roleArn}`, `key=${keyArn}`);
+          }
+          appendFileSync(env.GITHUB_OUTPUT, `${out.join("\n")}\n`);
+          console.log(`signer: ${signer}${dryRun ? " (dry run)" : ""}`);
+      # The token's claim names and `sub`, never the token: the role trusts one exact `sub`
+      # (deploy/release-signer/README.md, step 2), and this line is what to compare it with.
+      - name: Show the OIDC subject
+        if: steps.signer.outputs.signer == 'kms'
+        shell: node {0}
+        run: |
+          const fail = (m) => { console.error(`bundle-sign: ${m}`); process.exit(1); };
+          (async () => {
+            const { ACTIONS_ID_TOKEN_REQUEST_URL: url, ACTIONS_ID_TOKEN_REQUEST_TOKEN: bearer } = process.env;
+            if (!url || !bearer) fail("no OIDC token request: the job needs id-token: write");
+            const res = await fetch(`${url}&audience=sts.amazonaws.com`, { headers: { authorization: `Bearer ${bearer}` } });
+            if (!res.ok) fail(`the OIDC token request answered HTTP ${res.status}`);
+            const part = String((await res.json()).value ?? "").split(".")[1] ?? "";
+            let claims;
+            try { claims = JSON.parse(Buffer.from(part, "base64url").toString("utf8")); } catch { fail("the OIDC token is not a JWT"); }
+            if (!claims || typeof claims !== "object") fail("the OIDC token has no claims");
+            console.log(`OIDC claims: ${Object.keys(claims).sort().join(", ")}`);
+            console.log(`OIDC sub: ${claims.sub}`);
+          })().catch(() => fail("the OIDC token request failed"));
+      # Credentials as this step's outputs only (not the job's environment), for the sign step.
+      - name: AWS credentials for the KMS signer
+        id: aws
+        if: steps.signer.outputs.signer == 'kms'
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ steps.signer.outputs.role }}
+          aws-region: ${{ steps.signer.outputs.region }}
+          allowed-account-ids: ${{ steps.signer.outputs.account }}
+          audience: sts.amazonaws.com
+          role-session-name: cloudhal-bundle-sign-${{ github.run_id }}
+          role-duration-seconds: 900
+          role-skip-session-tagging: true
+          output-credentials: true
+          output-env-credentials: false
       - name: Sign the statement
         id: sign
         shell: node {0}
         env:
-          RELEASE_SIGNING_KEY: ${{ needs.plan.outputs.dry_run != 'true' && secrets.RELEASE_SIGNING_KEY || '' }}
+          SIGNER: ${{ steps.signer.outputs.signer }}
+          RELEASE_SIGNING_KEY: ${{ needs.plan.outputs.dry_run != 'true' && steps.signer.outputs.signer == 'secret' && secrets.RELEASE_SIGNING_KEY || '' }}
+          KMS_KEY_ARN: ${{ steps.signer.outputs.key }}
+          AWS_REGION: ${{ steps.signer.outputs.region }}
+          AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
         run: |
-          const { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } = require("node:crypto");
+          const { execFileSync } = require("node:child_process");
+          const { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } = require("node:crypto");
           const { appendFileSync, readFileSync, writeFileSync } = require("node:fs");
           // The active release key (docs/security/release-signing-keys.md; a test keeps them equal).
           const PINNED_KEY_ID = "cloudhal-release-2026a";
           const PINNED_PUBLIC_KEY = "7az3pPc4oT0AOfRcdfOZZQkM6XAGHo2jXEdDZ1qEVR8=";
           const PINNED_NOT_BEFORE = "2026-11-12T00:00:00Z";
           const PINNED_NOT_AFTER = "2027-11-12T00:00:00Z";
+          const SPKI_ED25519 = Buffer.from("302a300506032b6570032100", "hex");
           const fail = (m) => { console.error(`bundle-sign: ${m}`); process.exit(1); };
+          // Each secret is read once and removed from the environment before anything else runs.
+          const env = process.env;
+          const pem = env.RELEASE_SIGNING_KEY || "";
+          const aws = { AWS_ACCESS_KEY_ID: env.AWS_ACCESS_KEY_ID || "", AWS_SECRET_ACCESS_KEY: env.AWS_SECRET_ACCESS_KEY || "", AWS_SESSION_TOKEN: env.AWS_SESSION_TOKEN || "" };
+          for (const k of ["RELEASE_SIGNING_KEY", ...Object.keys(aws)]) delete env[k];
           // RFC-0046 §9: no new signature within 90 days of the key's notAfter, so consumers get the
           // next key in time. Dry runs check it too, so a dry run warns before a release fails.
           const daysLeft = (Date.parse(PINNED_NOT_AFTER) - Date.now()) / 86_400_000;
           if (!(daysLeft >= 90)) fail(`${PINNED_KEY_ID} expires on ${PINNED_NOT_AFTER.slice(0, 10)}, under 90 days away: rotate it first (docs/security/release-signing-keys.md, Rotation)`);
-          const dryRun = process.env.DRY_RUN === "true";
-          const keyId = dryRun ? `dryrun-${process.env.GITHUB_RUN_ID}` : PINNED_KEY_ID;
-          if (process.env.KEY_ID !== keyId) fail("KEY_ID is not the key this run signs with");
-          let key;
-          try {
-            key = dryRun ? generateKeyPairSync("ed25519").privateKey : createPrivateKey(process.env.RELEASE_SIGNING_KEY || "");
-          } catch {
-            fail("RELEASE_SIGNING_KEY is missing or not a PKCS#8 PEM key");
-          } finally {
-            delete process.env.RELEASE_SIGNING_KEY;
-          }
-          if (key.asymmetricKeyType !== "ed25519") fail("the signing key is not Ed25519");
-          const pub = createPublicKey(key);
-          const raw = pub.export({ format: "der", type: "spki" }).subarray(12).toString("base64");
-          if (!dryRun && raw !== PINNED_PUBLIC_KEY) fail(`the signing key is not ${PINNED_KEY_ID}`);
+          const dryRun = env.DRY_RUN === "true";
+          const signer = env.SIGNER;
+          if (!(dryRun ? ["throwaway", "kms"] : ["secret", "kms"]).includes(signer)) fail(`the signer ${signer || "(none)"} is not one ${dryRun ? "a dry run" : "a release"} uses`);
+          const keyId = dryRun ? `dryrun-${env.GITHUB_RUN_ID}` : PINNED_KEY_ID;
+          if (env.KEY_ID !== keyId) fail("KEY_ID is not the key this run signs with");
           const statement = readFileSync("bundle/release-statement.json");
           // RFC-0046 §9: a statement is valid only when its createdAt lies in the key's window.
           const createdAt = Date.parse(JSON.parse(statement.toString("utf8")).createdAt);
           if (!(createdAt >= Date.parse(PINNED_NOT_BEFORE) && createdAt <= Date.parse(PINNED_NOT_AFTER))) fail(`the statement's createdAt is outside ${PINNED_KEY_ID}'s window [${PINNED_NOT_BEFORE}, ${PINNED_NOT_AFTER}]`);
-          const sig = sign(null, statement, key);
-          if (sig.length !== 64 || !verify(null, statement, pub, sig)) fail("the signature does not verify");
+          // A local key: the secret, or a throwaway one generated in memory for a dry run.
+          function localSigner() {
+            let key;
+            try {
+              key = signer === "throwaway" ? generateKeyPairSync("ed25519").privateKey : createPrivateKey(pem);
+            } catch {
+              fail("RELEASE_SIGNING_KEY is missing or not a PKCS#8 PEM key");
+            }
+            if (key.asymmetricKeyType !== "ed25519") fail("the signing key is not Ed25519");
+            return { pub: createPublicKey(key), signWith: (bytes) => sign(null, bytes, key) };
+          }
+          // AWS KMS, through the AWS CLI of the hosted runner (nothing installed). Pure Ed25519:
+          // ED25519_SHA_512 over the RAW statement bytes (at most 4096, RFC-0046 §2 invariant 6).
+          function kmsSigner() {
+            const keyArn = env.KMS_KEY_ARN || "";
+            if (!keyArn.startsWith("arn:aws:kms:")) fail("KMS_KEY_ARN is not a KMS key ARN");
+            if (!aws.AWS_ACCESS_KEY_ID || !aws.AWS_SECRET_ACCESS_KEY || !aws.AWS_SESSION_TOKEN) fail("the KMS signer has no AWS credentials");
+            const childEnv = { PATH: env.PATH || "", HOME: env.HOME || "", AWS_REGION: env.AWS_REGION || "", AWS_PAGER: "", AWS_EC2_METADATA_DISABLED: "true", ...aws };
+            const kms = (args) => {
+              let text;
+              try {
+                text = execFileSync("aws", ["kms", ...args, "--key-id", keyArn, "--output", "json"], { env: childEnv, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 60_000 });
+              } catch (e) {
+                fail(`aws kms ${args[0]} failed: ${String(e.stderr || e.message).trim().split("\n").pop().slice(0, 300)}`);
+              }
+              try { return JSON.parse(text); } catch { fail(`aws kms ${args[0]} did not answer JSON`); }
+            };
+            const info = kms(["get-public-key"]);
+            if (info.KeyId !== keyArn) fail("GetPublicKey answered for another key");
+            if (info.KeySpec !== "ECC_NIST_EDWARDS25519" || info.KeyUsage !== "SIGN_VERIFY" || !(info.SigningAlgorithms ?? []).includes("ED25519_SHA_512")) fail("the KMS key is not an Ed25519 signing key");
+            const der = Buffer.from(String(info.PublicKey ?? ""), "base64");
+            if (der.length !== 44 || !der.subarray(0, 12).equals(SPKI_ED25519)) fail("GetPublicKey did not return an Ed25519 SubjectPublicKeyInfo (44 bytes of DER)");
+            const pub = createPublicKey({ key: der, format: "der", type: "spki" });
+            return {
+              pub,
+              signWith: () => {
+                const r = kms(["sign", "--message", "fileb://bundle/release-statement.json", "--message-type", "RAW", "--signing-algorithm", "ED25519_SHA_512"]);
+                if (r.KeyId !== keyArn || r.SigningAlgorithm !== "ED25519_SHA_512") fail("Sign answered for another key or algorithm");
+                return Buffer.from(String(r.Signature ?? ""), "base64");
+              },
+            };
+          }
+          const { pub, signWith } = signer === "kms" ? kmsSigner() : localSigner();
+          const rawKey = pub.export({ format: "der", type: "spki" }).subarray(12);
+          const raw = rawKey.toString("base64");
+          if (!dryRun && raw !== PINNED_PUBLIC_KEY) fail(`the signing key is not ${PINNED_KEY_ID}`);
+          const sig = signWith(statement);
+          // Checked here, before anything is uploaded: a raw RFC 8032 signature by exactly this key.
+          if (sig.length !== 64) fail(`the signature is ${sig.length} bytes, not a raw 64-byte Ed25519 signature`);
+          if (!verify(null, statement, pub, sig)) fail("the signature does not verify");
           writeFileSync("bundle/release-statement.sig", sig);
-          if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `public_key=${raw}\n`);
-          console.log(`signed release-statement.json with ${keyId} (public key ${raw})`);
+          if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `public_key=${raw}\n`);
+          console.log(`signed release-statement.json with ${keyId} by ${signer} (public key ${raw})`);
+          console.log(`SHA-256 of the raw public key: ${createHash("sha256").update(rawKey).digest("hex")}`);
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-bundle-${{ needs.plan.outputs.version }}

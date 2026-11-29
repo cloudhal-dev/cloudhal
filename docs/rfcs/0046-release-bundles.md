@@ -1,6 +1,7 @@
 # RFC-0046: Signed release bundles
 
 - Status: Proposed
+- Amendment (2026-11-29, #234): §9 phase 3 is built. The release key can live in AWS KMS (Ed25519, non-exportable), reached by `bundle-sign` through GitHub OIDC and chosen by the repository variable `RELEASE_SIGNER`. Nothing a consumer reads changes. See §9, "KMS custody".
 - Amendment (2026-11-29, RFC-0048 step 5): `SecretName` gains `CLOUDHAL_UPLOAD_SECRET`. Verifiers before 0.12 refuse 0.12+ manifests; update the verifier with the CLI. See "Compatibility & migration".
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-11-12
 - Related:
@@ -143,7 +144,7 @@ A `bundle-sign` job runs in the protected environment `release-signing` (a requi
 4. signs. The private key (PKCS#8 PEM) is exposed only to this one step's environment. The step reads it once into a `KeyObject` and removes it from the environment. It then checks that the derived public key equals the pinned public key. The active key id and its raw public key are written inline in the `bundle-sign` job, because the job checks out nothing and cannot read a document. A repository test keeps them equal to `docs/security/release-signing-keys.md`. The step then signs, verifies its own signature, and writes `release-statement.sig`. Errors are fixed strings; the key is never echoed and the shell never traces;
 5. uploads the five files as the signed artifact.
 
-Phase 1 custody is that environment secret (`RELEASE_SIGNING_KEY`), readable only by this job. Phase 3 (deferred, §9) moves the key into a KMS reached through GitHub OIDC; the statement already fits its message limit (§2, invariant 6), so nothing a consumer reads changes.
+Phase 1 custody is that environment secret (`RELEASE_SIGNING_KEY`), readable only by this job. Phase 3 (§9, "KMS custody", amended 2026-11-29) moves the key into AWS KMS reached through GitHub OIDC. The statement already fits its message limit (§2, invariant 6), so nothing a consumer reads changes. In KMS custody, step 4 asks KMS for the key's public half and checks it against the pin before it asks KMS to sign, then checks the signature locally as above.
 
 ### 6. Publication on immutable releases
 
@@ -246,17 +247,38 @@ Tar format: ustar with PAX `path` records for long names; regular files only (no
   - **Online and offline.**
     - Online consumers fetch both documents on every run, and refuse when a fetch or a verification fails (§11b).
     - `--from <dir>` requires an unexpired `keys.json` and an unexpired `yanked.json` in that directory.
-  - **KMS custody is deferred** to a separate follow-up, phase 3: "Release signing: KMS-backed signer (RFC-0046 §9 phase 3)".
-    - Signing stays in the `release-signing` environment with a required reviewer.
-    - The reason: there is one maintainer, and a cloud account plus its IAM would add more risk than they remove today. The real gaps, revocation and expiry, are closed by the decisions above.
-    - The follow-up is triggered by a second maintainer, or by any exposure of the release-key secret.
+  - **KMS custody** (decided 2026-11-14 as a deferred phase 3; amended 2026-11-29, #234, when the owner chose to do it with one maintainer).
+    - *Why now.* The owner asked for it on 2026-11-29. The key in a secret has a copy that a person can read (the maintainer's backup). A non-exportable key has none, and every use is logged by the provider. The cost of a cloud account is accepted.
+    - *Which KMS.*
+      - AWS KMS: `ECC_NIST_EDWARDS25519` with `ED25519_SHA_512` over a `RAW` message is pure Ed25519 (RFC 8032), over messages of 1 to 4096 bytes. That is the statement's limit (§2, invariant 6).
+      - It is not Google Cloud KMS, whose Ed25519 is software-only and whose Data Access logs are off by default, and not Azure Key Vault, which has no Ed25519.
+      - AWS KMS has no automatic rotation for asymmetric keys, so the yearly rotation is a new key. That is how this RFC rotates anyway.
+    - *Access.*
+      - The IAM role `cloudhal-release-signer` trusts one exact GitHub OIDC subject, `bundle-sign`'s in the environment `release-signing`, with audience `sts.amazonaws.com`. For this repository, created after 2026-07-15, the subject is the immutable form `repo:cloudhal-dev@<owner id>/cloudhal@<repo id>:environment:release-signing`.
+      - The role and the key policy allow `kms:Sign` only with `kms:SigningAlgorithm` = `ED25519_SHA_512` and `kms:MessageType` = `RAW`, and `kms:GetPublicKey`, on that one key.
+      - The account's administrators manage the key but cannot sign with it, and nobody may create grants.
+      - `deploy/release-signer/release-signer.yaml` is the CloudFormation template; the owner deploys it.
+    - *Selection.*
+      - The repository variable `RELEASE_SIGNER` picks the signer. Unset, it is the environment secret, exactly as before. With `kms`, it is the key whose ARN is `RELEASE_SIGNER_KEY_ID`, through the role `RELEASE_SIGNER_ROLE_ARN`.
+      - `bundle-sign` gains `id-token: write`. The role session's credentials are a step output that only the sign step reads.
+      - A dry run signs through KMS with `dry_run_signer: kms`, or whenever `RELEASE_SIGNER` is `kms`. Its statement keeps the key id `dryrun-<run id>`, which no consumer pins, so the KMS key's signature over it is never accepted as a release.
+    - *What `bundle-sign` keeps.* Every check stays: the attestation, the digests, the key id, the pinned public key (now checked on `GetPublicKey`'s answer before `Sign`), the window and the 90-day refusal.
+    - *What it adds.* It refuses a `GetPublicKey` answer that is not a 44-byte Ed25519 SubjectPublicKeyInfo for exactly the configured key ARN. It refuses a signature that is not 64 bytes, and verifies the signature locally against that key before writing or uploading anything. AWS's documentation does not state these formats for Ed25519, so they are checked rather than assumed.
+    - *Rotation.* The KMS key becomes the next release key, `cloudhal-release-2026b`, through the normal rotation. `node scripts/release-keys.ts kms-key` turns `GetPublicKey`'s answer into the `keys.json` entry, and the root lists the new key as `active` and the old one as `retiring`. A switch pull request then moves `bundle-sign`'s pin, and `RELEASE_SIGNER` is set to `kms`. In between, a mismatch makes `bundle-sign` refuse to sign; it never signs with the wrong key.
+    - *Afterwards.* The `RELEASE_SIGNING_KEY` secret is deleted, and the copies of `cloudhal-release-2026a` are destroyed; its releases keep verifying from the public key.
+      - A lost AWS account stops new releases only. The recovery is a new key, listed by the root and delivered to consumers by a release of their own, through npm.
+      - A compromised one is a revocation: disable the key, revoke its id through `yanked.json`, and audit CloudTrail's `Sign` events against the release runs. Every role session is named `cloudhal-bundle-sign-<run id>`.
+    - *What remains.*
+      - A person with repository admin rights can change workflows on `main` through a reviewed pull request, and the environment's reviewer approves each signing, as before.
+      - An AWS administrator can change the key policy to sign. CloudTrail records it, and a statement signed outside a release run has no matching attestation (factor 2, above).
+      - A second maintainer adds a second root holder (above); the KMS key needs no second holder.
 - Until the first signed `keys.json` is published, the pinned keys are the ones in `docs/security/release-signing-keys.md`, and a rotation is announced there before its first use.
 
 ### 10. Later phases (in scope, not in this change)
 
 - `cloudhal deploy --release <v>`: the CLI installs the standard theme from a verified bundle instead of building it (designed in §11b). Until then the CLI's bytes differ from the bundle's; what is shared is the manifest contract and its guards.
 - Runtime configuration of the standard theme: values baked into its build today (theme settings, block types, installation names, site ids) move to bindings and `CLOUDHAL_CONFIG` vars, so one bundle serves every installation of the standard theme. Custom themes keep building with `cloudhal deploy`. Until then the bundle is the standard `cloudhal init` starter.
-- A WebCrypto reference verifier package (designed in §11a), KMS custody, an SBOM, and an independent rebuild check once two builds of one tag are byte-identical.
+- A WebCrypto reference verifier package (designed in §11a), KMS custody (built, §9 amendment of 2026-11-29), an SBOM, and an independent rebuild check once two builds of one tag are byte-identical.
 
 ### 11. Addendum (2026-11-14, #227): the shared verifier and `cloudhal deploy --release`
 
@@ -502,6 +524,7 @@ Today `cloudhal deploy` builds the site with Astro and the admin Worker with wra
 
 - No new scopes and no runtime change in any Worker.
 - **New secret:** the release key, in the `release-signing` environment only (required reviewer, `main` only), exposed to one step of one job that runs no repository code. The npm job never sees it; the build job holds no secret at all.
+  - *Amended 2026-11-29 (#234):* with `RELEASE_SIGNER` = `kms`, there is no such secret. `bundle-sign` holds an OIDC token (`id-token: write`) that only the AWS role trusts, and a 15-minute role session that reaches one step. The key never leaves AWS KMS (§9, "KMS custody").
 - **Residual risks:**
   - a compromised `release-signing` environment together with a compromised build (both factors);
   - a compromised `release-signing` environment alone, against a consumer that verifies only the Ed25519 statement;
