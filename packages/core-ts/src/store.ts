@@ -50,6 +50,7 @@ import {
   readHolds,
 } from "./holds.ts";
 import { ID_PREFIX, newId } from "./ids.ts";
+import { AgentUploads } from "./media/agent-uploads.ts";
 import { fillMissingSrc } from "./media/refs.ts";
 import { MEDIA_LIMITS } from "./media/types.ts";
 import type { TargetRef } from "./menu.ts";
@@ -129,8 +130,8 @@ export class SiteGraphStore {
   readonly #blobs: BlobStore;
   readonly #now: () => Date;
   readonly #newId: (prefix: string) => string;
-  /** Body proposals (RFC-0014 §5): operations agents filed for a person to accept or reject. */
-  readonly proposals: BodyProposals;
+  readonly proposals: BodyProposals; // RFC-0014 §5: body operations filed for a person
+  readonly uploads: AgentUploads; // RFC-0048: agents' signed upload links
   readonly glossary: GlossaryEngine; // RFC-0033: the site's translation glossary
   readonly #tax: TaxonomyEngine;
   readonly #menus: MenuEngine;
@@ -168,6 +169,7 @@ export class SiteGraphStore {
       onMediaPurged: options.onMediaPurged,
       onHookError: (e) => this.#onHookError(e),
     });
+    this.uploads = new AgentUploads(this.#assets);
     this.#tax = new TaxonomyEngine({
       sql: this.#sql,
       stamp: () => this.#stamp(),
@@ -798,20 +800,12 @@ export class SiteGraphStore {
   }
 
   /** Upload lease (§4.5); `purged` refuses, `deleting` answers `retry`. */
-  leaseBlob(
-    siteId: string,
-    sha256: string,
-    until: string,
-    meta: { bytes: number; mediaType: string; originalSha256?: string },
-  ): Promise<"uploading" | "stored"> {
-    return this.#assets.leaseBlob(siteId, sha256, until, meta);
+  leaseBlob(...args: Parameters<AssetEngine["leaseBlob"]>): Promise<"uploading" | "stored"> {
+    return this.#assets.leaseBlob(...args);
   }
 
-  markBlobStored(
-    siteId: string,
-    meta: { sha256: string; bytes: number; mediaType: string; originalSha256?: string },
-  ): Promise<void> {
-    return this.#assets.markBlobStored(siteId, meta);
+  markBlobStored(...args: Parameters<AssetEngine["markBlobStored"]>): Promise<void> {
+    return this.#assets.markBlobStored(...args);
   }
 
   blobState(siteId: string, sha256: string): Promise<BlobLedgerRow | undefined> {

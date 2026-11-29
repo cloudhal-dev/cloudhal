@@ -52,6 +52,7 @@ describe("migrate", () => {
       "0032_oauth_client_kind_index",
       "0033_entry_refs",
       "0034_entry_refs_state",
+      "0035_agent_uploads",
     ]);
     expect((await migrate(driver, migrations)).applied).toEqual([]);
     expect(await appliedMigrations(driver)).toEqual([
@@ -89,6 +90,7 @@ describe("migrate", () => {
       "0032_oauth_client_kind_index",
       "0033_entry_refs",
       "0034_entry_refs_state",
+      "0035_agent_uploads",
     ]);
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -217,6 +219,7 @@ describe("migrate", () => {
       "0032_oauth_client_kind_index",
       "0033_entry_refs",
       "0034_entry_refs_state",
+      "0035_agent_uploads",
     ]);
     expect(await appliedMigrations(driver)).toEqual([
       "0001_init",
@@ -253,6 +256,7 @@ describe("migrate", () => {
       "0032_oauth_client_kind_index",
       "0033_entry_refs",
       "0034_entry_refs_state",
+      "0035_agent_uploads",
     ]);
     await h.dispose();
   });
@@ -296,6 +300,7 @@ describe("migrate", () => {
       "0032_oauth_client_kind_index",
       "0033_entry_refs",
       "0034_entry_refs_state",
+      "0035_agent_uploads",
     ]);
     const ok = await driver.get("SELECT name FROM sqlite_master WHERE name = 'ok'");
     expect(ok).toBeUndefined();
@@ -417,4 +422,34 @@ describe("0032_oauth_client_kind_index (RFC-0044 §3, review of #178)", () => {
     );
     await driver.close();
   });
+});
+
+describe("0035_agent_uploads (RFC-0048 §6)", () => {
+  const before = migrations.filter((m) => m.name < "0035_agent_uploads");
+  for (const backend of ["better-sqlite3", "D1 (Miniflare)"] as const)
+    it(`existing tickets become Studio rows with no attempts (${backend})`, async () => {
+      const h = backend === "D1 (Miniflare)" ? await createMiniflareD1() : undefined;
+      const driver = h ? new D1Driver(h.db) : await BetterSqlite3Driver.open(":memory:");
+      await migrate(driver, before);
+      await driver.run(
+        "INSERT INTO media_uploads (id, site_id, actor_kind, actor_id, sha256, bytes, media_type, options, state, expires_at, created_at) VALUES ('upl_mig0000001', 'site_mig000001', 'human', 'user_x', NULL, 10, 'image/png', '{}', 'open', 't1', 't0')",
+      );
+      await migrate(driver, migrations);
+      const row = await driver.get<Record<string, unknown>>(
+        "SELECT purpose, attempts, complete_by, received, asset_id FROM media_uploads WHERE id = 'upl_mig0000001'",
+      );
+      expect(row).toEqual({
+        purpose: "studio",
+        attempts: 0,
+        complete_by: null,
+        received: null,
+        asset_id: null,
+      });
+      const plan = await driver.all<{ detail: string }>(
+        "EXPLAIN QUERY PLAN SELECT count(*) FROM media_uploads WHERE site_id = 'site_mig000001' AND state = 'open'",
+      );
+      if (!h) expect(plan.map((p) => p.detail).join(" ")).toContain("media_uploads_site_open");
+      await driver.close();
+      await h?.dispose();
+    });
 });

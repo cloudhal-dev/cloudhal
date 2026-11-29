@@ -56,6 +56,15 @@ export {
 } from "./list-values/backfill.ts";
 export * from "./locale-paths.ts";
 export {
+  AGENT_UPLOAD_ATTEMPTS,
+  type AgentUpload,
+  type AgentUploadLimits,
+  type AgentUploadRequest,
+  type AgentUploadState,
+  AgentUploads,
+} from "./media/agent-uploads.ts";
+export type { StagedContent } from "./media/stage.ts";
+export {
   importMediaUrls,
   type LoadedSource,
   MEDIA_MIGRATION,

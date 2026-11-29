@@ -44,6 +44,15 @@ export const INVARIANT_STATUS: Record<InvariantCode, 400 | 409 | 410 | 415 | 422
   reserved_path: 409,
   missing_media: 409,
   invalid_asset: 400,
+  // RFC-0048 (agent upload links): a body that can never match is 400, a spent link 410, a
+  // limit or a pending upload 409.
+  checksum_mismatch: 400,
+  size_mismatch: 400,
+  upload_used: 410,
+  upload_expired: 410,
+  too_many_attempts: 410,
+  too_many_uploads: 409,
+  upload_pending: 409,
   // RFC-0015 (block registry)
   invalid_props: 422,
   // RFC-0020 (surfaces)

@@ -20,7 +20,6 @@ import {
 } from "@cloudhal/core-contracts";
 import {
   type BlobStore,
-  readAllBytes,
   type SqlDriver,
   type SqlStatement,
   sha256OfBytes,
@@ -32,38 +31,25 @@ import { RASTER_TYPES } from "./media/image.ts";
 import { type InspectOptions, inspectUpload } from "./media/ingest.ts";
 import { type AssetRefUse, assetRefsOf, canonicalImageRefs } from "./media/refs.ts";
 import { refsRebuild, UNUSED_ASSET_SQL } from "./media/refs-rebuild.ts";
-import { sniff } from "./media/sniff.ts";
 import {
-  assetKindFor,
-  MEDIA_LIMITS,
-  MEDIA_TYPES,
-  mediaPrefix,
-  normalizeMediaType,
-  slugifyFilename,
-} from "./media/types.ts";
+  type AssetFields,
+  assetDraft,
+  checkQuota,
+  type DraftOptions,
+  mediaBlobKey,
+  refusePurged,
+  releaseLeaseStatement,
+  type StagedContent,
+  type StageKernel,
+  stageBuffered,
+  stageStream,
+  streamType,
+} from "./media/stage.ts";
+import { assetKindFor, MEDIA_LIMITS, MEDIA_TYPES, mediaPrefix } from "./media/types.ts";
 import { type Cond, casUpdateStatement, insertNodeStatement, parseRows } from "./node-sql.ts";
 import type { Creatable } from "./nodes.ts";
 
-/** Key of a site's content in the blob store (derived, never stored in a document; §4.1). */
-export function mediaBlobKey(siteId: string, sha256: string): string {
-  if (!/^[a-z]+_[A-Za-z0-9]{6,32}$/.test(siteId) || !/^[0-9a-f]{64}$/.test(sha256))
-    throw new InvariantError("invalid_asset", "invalid site id or sha256 for a media key");
-  return `media/${siteId}/${sha256}`;
-}
-
-/** Fields a person or agent chooses for an asset (everything else is measured by the server). */
-export interface AssetFields {
-  readonly title?: Asset["title"];
-  readonly alt?: Asset["alt"];
-  readonly caption?: Asset["caption"];
-  readonly credit?: Asset["credit"];
-  readonly license?: Asset["license"];
-  readonly decorative?: boolean;
-  readonly slug?: string;
-  readonly metadata?: Asset["metadata"];
-  /** Client-computed placeholders (Studio); only their format is checked (§5.3). */
-  readonly image?: { readonly blurhash?: string; readonly lqip?: string; readonly color?: string };
-}
+export { type AssetFields, mediaBlobKey };
 
 export interface IngestAssetInput {
   readonly siteId: string;
@@ -430,8 +416,9 @@ export class AssetEngine {
   }
 
   /**
-   * Takes (or extends) the upload lease on content before bytes are written (§4.5). A new row is
-   * `uploading`; a `stored` row keeps its state. `deleting` answers `retry`, `purged` refuses.
+   * Takes (or extends, never shortens) the upload lease on content before bytes are written (§4.5).
+   * A new row is `uploading`; a `stored` row keeps its state. `deleting` answers `retry`, `purged`
+   * refuses.
    */
   async leaseBlob(
     siteId: string,
@@ -443,7 +430,7 @@ export class AssetEngine {
     const r = await this.#sql.run(
       `INSERT INTO media_blobs (site_id, sha256, bytes, media_type, original_sha256, state, lease_until, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, 'uploading', ?, ?, ?)
-       ON CONFLICT (site_id, sha256) DO UPDATE SET lease_until = excluded.lease_until, updated_at = excluded.updated_at
+       ON CONFLICT (site_id, sha256) DO UPDATE SET lease_until = max(coalesce(media_blobs.lease_until, ''), excluded.lease_until), updated_at = excluded.updated_at
        WHERE media_blobs.state IN ('uploading', 'stored')`,
       [siteId, sha256, meta.bytes, meta.mediaType, meta.originalSha256 ?? null, until, ts, ts],
     );
@@ -487,57 +474,43 @@ export class AssetEngine {
 
   /** Once the node exists it holds the content; the lease is no longer needed. */
   async #releaseLease(siteId: string, sha256: string): Promise<void> {
-    await this.#sql.run(
-      "UPDATE media_blobs SET lease_until = NULL WHERE site_id = ? AND sha256 = ? AND state = 'stored' AND EXISTS (SELECT 1 FROM nodes WHERE site_id = ? AND kind = 'asset' AND key = ?)",
-      [siteId, sha256, siteId, sha256],
-    );
+    const r = releaseLeaseStatement(siteId, sha256);
+    await this.#sql.run(r.sql, r.params ?? []);
   }
 
-  async #storedBytes(siteId: string, except: string): Promise<number> {
-    const r = await this.#sql.get<{ n: number }>(
-      "SELECT coalesce(sum(bytes), 0) AS n FROM media_blobs WHERE site_id = ? AND state IN ('uploading', 'stored') AND sha256 != ?",
-      [siteId, except],
-    );
-    return r?.n ?? 0;
+  /** Staging's view of this engine (§4.5 leases, the ledger, the quota). */
+  get stageKernel(): StageKernel {
+    const k = this.#k;
+    return {
+      sql: k.sql,
+      blobs: k.blobs,
+      stamp: () => k.stamp(),
+      newId: (prefix) => k.newId(prefix),
+      quotaBytes: k.quotaBytes,
+      leaseBlob: (siteId, sha256, until, meta) => this.leaseBlob(siteId, sha256, until, meta),
+      markBlobStored: (siteId, meta) => this.markBlobStored(siteId, meta),
+    };
   }
 
-  async #checkQuota(siteId: string, sha256: string, bytes: number): Promise<void> {
-    const quota = this.#k.quotaBytes;
-    if (quota <= 0) return;
-    const used = await this.#storedBytes(siteId, sha256);
-    if (used + bytes > quota)
-      throw new InvariantError(
-        "quota_exceeded",
-        `this site's media storage is full (${Math.round(used / 1048576)} of ${Math.round(quota / 1048576)} MB); delete unused files or ask the operator for more space`,
-        { used, quota },
-      );
+  #leaseUntil(): string {
+    return new Date(Date.parse(this.#k.stamp()) + LEASE_MS).toISOString();
   }
 
-  async #refusePurged(siteId: string, hashes: readonly string[]): Promise<void> {
-    const row = await this.#sql.get<{ sha256: string }>(
-      "SELECT sha256 FROM media_blobs WHERE site_id = ? AND state = 'purged' AND (sha256 IN (SELECT value FROM json_each(?)) OR original_sha256 IN (SELECT value FROM json_each(?))) LIMIT 1",
-      [siteId, json(hashes), json(hashes)],
-    );
-    if (row)
-      throw new InvariantError(
-        "purged",
-        "this content was taken down on this site and cannot be uploaded again unless a person lifts the takedown",
-      );
-  }
-
-  /** Writes `bytes` under the content key (skipped when the object is already there). */
-  async #putBytes(siteId: string, sha256: string, bytes: Uint8Array, mediaType: string) {
-    const key = mediaBlobKey(siteId, sha256);
-    const head = await this.#k.blobs.head(key);
-    if (head && head.size === bytes.byteLength) return;
-    await this.#k.blobs.put(key, bytes, { sha256, contentType: mediaType });
+  /** Inserts the node for staged content and releases its lease (`existing` on a race). */
+  async completeStaged(
+    staged: StagedContent,
+    o: DraftOptions,
+  ): Promise<{ asset: Asset; existing: boolean }> {
+    const done = await this.createAsset(assetDraft(staged, o));
+    await this.#releaseLease(o.siteId, done.asset.sha256);
+    return done;
   }
 
   // ───────────────────────────── ingest ─────────────────────────────
 
   /**
    * The buffered upload path (MCP `upload_asset`/`fetch_asset_url`, imports, REST images): §5.2
-   * inspection, takedown and quota checks, dedupe by content, lease → put → stored → node insert.
+   * inspection, takedown and quota checks, dedupe by content, then stage and complete.
    */
   async ingestAsset(input: IngestAssetInput): Promise<IngestAssetResult> {
     await this.#site(input.siteId);
@@ -554,67 +527,23 @@ export class AssetEngine {
       inspected.sha256,
       ...(inspected.originalSha256 ? [inspected.originalSha256] : []),
     ];
-    await this.#refusePurged(input.siteId, hashes);
+    await refusePurged(this.#sql, input.siteId, hashes);
     const existing = await this.getAssetBySha256(input.siteId, inspected.sha256);
     if (existing && existing.storage.kind === "blob") {
       // Idempotent by content; re-store the bytes if a lifted takedown removed them.
-      if ((await this.blobState(input.siteId, existing.sha256))?.state !== "stored") {
-        await this.#storeBlob(input.siteId, inspected);
-      }
+      if ((await this.blobState(input.siteId, existing.sha256))?.state !== "stored")
+        await stageBuffered(this.stageKernel, input.siteId, inspected, this.#leaseUntil());
       return { asset: existing, existing: true, warnings: inspected.warnings };
     }
-    await this.#checkQuota(input.siteId, inspected.sha256, inspected.bytes.byteLength);
-    await this.#storeBlob(input.siteId, inspected);
-    const fields = input.fields ?? {};
-    const source =
-      input.source.kind === "upload"
-        ? {
-            kind: "upload" as const,
-            ...(input.filename ? { filename: input.filename.slice(0, 255) } : {}),
-          }
-        : input.source;
-    const { asset, existing: raced } = await this.createAsset({
-      siteId: input.siteId,
-      kind: inspected.kind,
-      mediaType: inspected.mediaType,
-      bytes: inspected.bytes.byteLength,
-      sha256: inspected.sha256,
-      ...(inspected.originalSha256 ? { originalSha256: inspected.originalSha256 } : {}),
-      slug: fields.slug ?? slugifyFilename(input.filename, inspected.kind),
-      storage: { kind: "blob" },
-      ...(inspected.image
-        ? {
-            image: {
-              ...inspected.image,
-              ...(fields.image?.blurhash ? { blurhash: fields.image.blurhash } : {}),
-              ...(fields.image?.lqip ? { lqip: fields.image.lqip } : {}),
-              ...(fields.image?.color ? { color: fields.image.color } : {}),
-            },
-          }
-        : {}),
-      ...pickFields(fields),
-      status: "active",
-      uploadedBy: input.uploadedBy,
-      source,
-    });
-    await this.#releaseLease(input.siteId, asset.sha256);
-    return { asset, existing: raced, warnings: inspected.warnings };
-  }
-
-  async #storeBlob(
-    siteId: string,
-    inspected: { sha256: string; bytes: Uint8Array; mediaType: string; originalSha256?: string },
-  ): Promise<void> {
-    const until = new Date(Date.parse(this.#k.stamp()) + LEASE_MS).toISOString();
-    const meta = {
-      sha256: inspected.sha256,
-      bytes: inspected.bytes.byteLength,
-      mediaType: inspected.mediaType,
-      originalSha256: inspected.originalSha256,
-    };
-    await this.leaseBlob(siteId, inspected.sha256, until, meta);
-    await this.#putBytes(siteId, inspected.sha256, inspected.bytes, inspected.mediaType);
-    await this.markBlobStored(siteId, meta);
+    await checkQuota(this.#k, input.siteId, inspected.sha256, inspected.bytes.byteLength);
+    const staged = await stageBuffered(
+      this.stageKernel,
+      input.siteId,
+      inspected,
+      this.#leaseUntil(),
+    );
+    const done = await this.completeStaged(staged, draftOptions(input));
+    return { ...done, warnings: inspected.warnings };
   }
 
   /**
@@ -623,125 +552,29 @@ export class AssetEngine {
    * and last bytes are sniffed. Images must use the buffered `ingestAsset` (metadata stripping).
    */
   async ingestAssetStream(input: StreamIngestInput): Promise<IngestAssetResult> {
-    await this.#site(input.siteId);
-    const cancel = () => input.stream.cancel().catch(() => {});
-    if (!/^[0-9a-f]{64}$/.test(input.sha256) || !Number.isInteger(input.size) || input.size <= 0) {
-      await cancel();
-      throw new InvariantError("invalid_asset", "a streamed upload needs its size and sha256");
-    }
-    const declared = normalizeMediaType(input.declaredType);
-    if (!declared || !MEDIA_TYPES[declared]) {
-      await cancel();
-      throw new InvariantError("unsupported_type", `${declared ?? "this type"} is not accepted`);
-    }
-    const info = MEDIA_TYPES[declared];
-    if (info.kind === "image") {
-      await cancel();
-      throw new InvariantError(
-        "unsupported_type",
-        "images are uploaded through the buffered path, which strips their metadata",
-      );
-    }
-    const cap = Math.min(info.cap, input.caps?.[declared] ?? info.cap, input.maxBytes ?? info.cap);
-    if (input.size > cap) {
-      await cancel();
-      throw new InvariantError("too_large", `${info.label} files may be at most ${cap} bytes`, {
-        bytes: input.size,
-        limit: cap,
-      });
-    }
+    let type: ReturnType<typeof streamType>;
+    let existing: Asset | undefined;
     try {
-      await this.#refusePurged(input.siteId, [input.sha256]);
-    } catch (e) {
-      await cancel();
-      throw e;
-    }
-    const existing = await this.getAssetBySha256(input.siteId, input.sha256);
-    if (existing && (await this.blobState(input.siteId, input.sha256))?.state === "stored") {
-      await cancel();
-      return { asset: existing, existing: true, warnings: [] };
-    }
-    try {
-      await this.#checkQuota(input.siteId, input.sha256, input.size);
-    } catch (e) {
-      await cancel();
-      throw e;
-    }
-    const until = new Date(Date.parse(this.#k.stamp()) + LEASE_MS).toISOString();
-    const meta = { sha256: input.sha256, bytes: input.size, mediaType: declared };
-    const before = await this.leaseBlob(input.siteId, input.sha256, until, meta).catch(
-      async (e) => {
-        await cancel();
-        throw e;
-      },
-    );
-    const key = mediaBlobKey(input.siteId, input.sha256);
-    const blobs = this.#k.blobs;
-    if (blobs.putStream)
-      await blobs.putStream(key, input.stream, {
-        size: input.size,
-        sha256: input.sha256,
-        contentType: declared,
-      });
-    else {
-      // Adapters without streaming: buffered, bounded (RFC-0004 §4.1).
-      if (input.size > 25 * 1024 * 1024) {
-        await cancel();
-        throw new InvariantError("too_large", "this storage backend accepts at most 25 MB here");
+      await this.#site(input.siteId);
+      type = streamType({ ...input, size: input.size, sha256: input.sha256 });
+      await refusePurged(this.#sql, input.siteId, [input.sha256]);
+      existing = await this.getAssetBySha256(input.siteId, input.sha256);
+      if (existing && (await this.blobState(input.siteId, input.sha256))?.state === "stored") {
+        await input.stream.cancel().catch(() => {});
+        return { asset: existing, existing: true, warnings: [] };
       }
-      const bytes = await readAllBytes(input.stream, input.size);
-      await blobs.put(key, bytes, { sha256: input.sha256, contentType: declared });
+      await checkQuota(this.#k, input.siteId, input.sha256, input.size);
+    } catch (e) {
+      await input.stream.cancel().catch(() => {});
+      throw e;
     }
-    // Sniff what was stored: the sniffed type must agree with the declared one.
-    const head = await this.#readRange(key, 0, Math.min(4096, input.size));
-    const tail = await this.#readRange(key, Math.max(0, input.size - 4), Math.min(4, input.size));
-    const s = sniff(head, tail);
-    const sniffed =
-      s.kind === "type" ? s.mediaType : s.kind === "text" && info.text ? declared : undefined;
-    if (sniffed !== declared || (s.kind === "text" && declared.includes("json") && !s.json)) {
-      if (before === "uploading") await blobs.delete(key);
-      throw new InvariantError(
-        s.kind === "type" || s.kind === "text" ? "type_mismatch" : "unsupported_type",
-        s.kind === "type"
-          ? `this file is ${MEDIA_TYPES[s.mediaType]?.label ?? s.mediaType}, not ${info.label}`
-          : `this file is not ${info.label}`,
-      );
-    }
-    await this.markBlobStored(input.siteId, meta);
-    if (existing) return { asset: existing, existing: true, warnings: [] };
-    const fields = input.fields ?? {};
-    const { asset, existing: raced } = await this.createAsset({
-      siteId: input.siteId,
-      kind: info.kind,
-      mediaType: declared,
-      bytes: input.size,
-      sha256: input.sha256,
-      slug: fields.slug ?? slugifyFilename(input.filename, info.kind),
-      storage: { kind: "blob" },
-      ...pickFields(fields),
-      status: "active",
-      uploadedBy: input.uploadedBy,
-      source:
-        input.source.kind === "upload"
-          ? {
-              kind: "upload",
-              ...(input.filename ? { filename: input.filename.slice(0, 255) } : {}),
-            }
-          : input.source,
+    const staged = await stageStream(this.stageKernel, {
+      ...input,
+      ...type,
+      leaseUntil: this.#leaseUntil(),
     });
-    await this.#releaseLease(input.siteId, asset.sha256);
-    return { asset, existing: raced, warnings: [] };
-  }
-
-  async #readRange(key: string, offset: number, length: number): Promise<Uint8Array> {
-    if (length <= 0) return new Uint8Array(0);
-    const blobs = this.#k.blobs;
-    if (blobs.getStream) {
-      const s = await blobs.getStream(key, { range: { offset, length } });
-      return s ? readAllBytes(s.body, length) : new Uint8Array(0);
-    }
-    const all = await blobs.get(key);
-    return all ? all.slice(offset, offset + length) : new Uint8Array(0);
+    if (existing) return { asset: existing, existing: true, warnings: [] };
+    return { ...(await this.completeStaged(staged, draftOptions(input))), warnings: [] };
   }
 
   // ───────────────────────────── the node ─────────────────────────────
@@ -1197,7 +1030,7 @@ export class AssetEngine {
    * transfer. Refuses content that was taken down (`purged`).
    */
   async assetForUploadedContent(siteId: string, sha256: string): Promise<Asset | undefined> {
-    await this.#refusePurged(siteId, [sha256]);
+    await refusePurged(this.#sql, siteId, [sha256]);
     const direct = await this.getAssetBySha256(siteId, sha256);
     if (direct) return direct;
     const row = await this.#sql.get<{ body: string }>(
@@ -1238,7 +1071,7 @@ export class AssetEngine {
     const ids = json(tickets.map((t) => t.id));
     // Every insert sees the same count (this batch's own rows excluded): all or nothing.
     const guard =
-      "(SELECT count(*) FROM media_uploads WHERE actor_kind = ? AND actor_id = ? AND state = 'open' AND expires_at > ? AND id NOT IN (SELECT value FROM json_each(?))) + ? <= ?";
+      "(SELECT count(*) FROM media_uploads WHERE purpose = 'studio' AND actor_kind = ? AND actor_id = ? AND state = 'open' AND expires_at > ? AND id NOT IN (SELECT value FROM json_each(?))) + ? <= ?";
     const statements: SqlStatement[] = [
       { sql: "DELETE FROM media_uploads WHERE expires_at < ?", params: [stale] },
       ...tickets.map((t) => ({
@@ -1272,7 +1105,7 @@ export class AssetEngine {
   /** Open, unexpired tickets an actor holds (all sites). */
   async openUploadCount(actor: Pick<Actor, "kind" | "id">, now?: Date): Promise<number> {
     const r = await this.#sql.get<{ n: number }>(
-      "SELECT count(*) AS n FROM media_uploads WHERE actor_kind = ? AND actor_id = ? AND state = 'open' AND expires_at > ?",
+      "SELECT count(*) AS n FROM media_uploads WHERE purpose = 'studio' AND actor_kind = ? AND actor_id = ? AND state = 'open' AND expires_at > ?",
       [actor.kind, actor.id, now?.toISOString() ?? this.#k.stamp()],
     );
     return r?.n ?? 0;
@@ -1291,7 +1124,7 @@ export class AssetEngine {
       state: string;
       expires_at: string;
       created_at: string;
-    }>("SELECT * FROM media_uploads WHERE id = ?", [id]);
+    }>("SELECT * FROM media_uploads WHERE id = ? AND purpose = 'studio'", [id]);
     if (!r) return undefined;
     let options: Record<string, unknown> = {};
     try {
@@ -1319,7 +1152,7 @@ export class AssetEngine {
    */
   async claimUploadTicket(id: string, now?: Date): Promise<boolean> {
     const r = await this.#sql.run(
-      "UPDATE media_uploads SET state = 'used' WHERE id = ? AND state = 'open' AND expires_at > ?",
+      "UPDATE media_uploads SET state = 'used' WHERE id = ? AND purpose = 'studio' AND state = 'open' AND expires_at > ?",
       [id, now?.toISOString() ?? this.#k.stamp()],
     );
     return r.changes === 1;
@@ -1339,15 +1172,13 @@ export class AssetEngine {
   }
 }
 
-function pickFields(f: AssetFields): Partial<Asset> {
+function draftOptions(input: Omit<IngestAssetInput, "bytes">): DraftOptions {
   return {
-    ...(f.title ? { title: f.title } : {}),
-    ...(f.alt ? { alt: f.alt } : {}),
-    ...(f.caption ? { caption: f.caption } : {}),
-    ...(f.credit ? { credit: f.credit } : {}),
-    ...(f.license ? { license: f.license } : {}),
-    ...(f.decorative ? { decorative: true } : {}),
-    ...(f.metadata ? { metadata: f.metadata } : {}),
+    siteId: input.siteId,
+    filename: input.filename,
+    uploadedBy: input.uploadedBy,
+    source: input.source,
+    fields: input.fields ?? {},
   };
 }
 
