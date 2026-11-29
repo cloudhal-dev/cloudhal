@@ -327,8 +327,8 @@ catalogs:
       specifier: ^21.0.4
       version: 21.0.4
     hono:
-      specifier: ^4.13.16
-      version: 4.13.18
+      specifier: ^4.13.22
+      version: 4.13.22
     jose:
       specifier: 6.2.18
       version: 6.2.18
@@ -649,7 +649,7 @@ importers:
         version: 1.4.6(zod@4.6.7)
       hono:
         specifier: 'catalog:'
-        version: 4.13.18
+        version: 4.13.22
       jose:
         specifier: 'catalog:'
         version: 6.2.18
@@ -659,7 +659,7 @@ importers:
         version: 5.20261007.1
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.8(hono@4.13.18)
+        version: 2.1.8(hono@4.13.22)
       '@modelcontextprotocol/client':
         specifier: 'catalog:'
         version: 2.4.0
@@ -777,7 +777,7 @@ importers:
         version: link:../storage
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.8(hono@4.13.18)
+        version: 2.1.8(hono@4.13.22)
       better-sqlite3:
         specifier: 'catalog:'
         version: 13.2.0
@@ -4017,8 +4017,8 @@ packages:
   hastscript@9.0.1:
     resolution: {integrity: sha512-g7df9rMFX/SPi34tyGCyUBREQoKkapwdY/T04Qn9TDWfHhAYt4/I0gMVirzK5wEzeUqIjEB+LXC/ypb7Aqno5w==}
 
-  hono@4.13.18:
-    resolution: {integrity: sha512-H9q/E1XizaWstJxUW881dmLxEj+t/TrGGnyxINkm4+sK0qUwsMtFdo2BWI9Vs3cIS19MU6b6iCijoUoEf4f3DA==}
+  hono@4.13.22:
+    resolution: {integrity: sha512-wncKd5/40Pj8grx0RZ2fgNIicFEmVFwIHT5UFLTnphR8I6AQWFf9c2JoM6ZJ9g8y4pMzg3sNlCVNe0m2Yclg0Q==}
     engines: {node: '>=16.9.0'}
 
   html-escaper@3.0.3:
@@ -6168,9 +6168,9 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@hono/node-server@2.1.8(hono@4.13.18)':
+  '@hono/node-server@2.1.8(hono@4.13.22)':
     dependencies:
-      hono: 4.13.18
+      hono: 4.13.22
 
   '@img/colour@1.1.0': {}
 
@@ -7881,7 +7881,7 @@ snapshots:
       property-information: 7.2.0
       space-separated-tokens: 2.0.2
 
-  hono@4.13.18: {}
+  hono@4.13.22: {}
 
   html-escaper@3.0.3: {}
 
