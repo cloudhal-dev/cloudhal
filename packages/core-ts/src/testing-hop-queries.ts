@@ -176,8 +176,11 @@ export function hopQueryCases(storage: () => { sql: SqlDriver; blobs: BlobStore 
       // a rename of the target's field, then of the reference, rewrites the condition
       expect((await op({ op: "rename_field", from: "city", to: "town" }, false)).code).toBe("ok");
       const after = async () =>
-        ((await open().listPages(s.id))[0]?.sections[0] as { where?: { field: string }[] })
-          .where?.[0]?.field;
+        (
+          (await open().listPages(s.id))[0]?.sections[0] as
+            | { where?: { field: string }[] }
+            | undefined
+        )?.where?.[0]?.field;
       expect(await after()).toBe("venue.town");
       const r = await outcome(
         runFieldOperation(
