@@ -5,7 +5,12 @@
  * signature against the `media_uploads` row a governed `create_upload` minted, then lets the store
  * claim the row and stage exactly the declared bytes. It never creates an asset; `complete_upload`
  * does. Cookies are ignored; an agent credential, when one is sent, must be the upload's own.
- * Refused PUTs are not audited (a flood cannot fill the log); the row counts them. Worker-safe.
+ * Refused PUTs are not audited (a flood cannot fill the log); the row counts them.
+ *
+ * The link's `sig` is never logged: Workers Logs and traces drop query strings
+ * (`redact_query_string`, `observabilitySettings` in the CLI, ADR-0027), the API itself logs no
+ * request URLs (`test/agent-uploads-auth.test.ts` checks an unexpected failure's log line), and
+ * neither audit rows nor answers carry it. Worker-safe.
  */
 import type { Actor } from "@cloudhal/core-contracts";
 import { type AgentUpload, InvariantError, NotFoundError } from "@cloudhal/core-ts";
@@ -86,7 +91,9 @@ export const agentUploads: Hono<Env> = new Hono<Env>().put("/:uploadId", async (
     await drop();
     throw apiError(403, "bad_signature", "this upload link is not valid; call create_upload again");
   }
-  // Credentials are ignored, except that an agent's must be the upload's own (§2.3 item 7).
+  // Credentials are ignored, except that an agent's must be the upload's own (§2.3 item 7). The
+  // principal was resolved for every request before `routeGuard` (keys, bearers, sessions); the
+  // guard only skips authorizing it on this route.
   const caller = c.get("principal")?.actor;
   if (caller?.kind === "agent" && caller.id !== upload.actor.id) {
     await drop();
