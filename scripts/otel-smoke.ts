@@ -60,6 +60,19 @@ async function dockerLogs(name: string, tail = "2000"): Promise<string> {
   });
   return `${stdout}${stderr}`;
 }
+/** How many resource spans the debug exporter printed per `service.name`. */
+function servicesSeen(text: string): Map<string, number> {
+  const out = new Map<string, number>();
+  const marker = "service.name: Str(";
+  for (let at = text.indexOf(marker); at !== -1; at = text.indexOf(marker, at + 1)) {
+    const end = text.indexOf(")", at + marker.length);
+    if (end === -1 || end - at > 100) continue;
+    const name = text.slice(at + marker.length, end);
+    out.set(name, (out.get(name) ?? 0) + 1);
+  }
+  out.delete("otelcol-contrib");
+  return out;
+}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const step = (text: string) => console.log(`✓ ${text}`);
 function expect(ok: boolean, what: string, detail?: unknown): void {
@@ -161,16 +174,29 @@ async function main(env: Record<string, string>): Promise<void> {
   }
   step("an instance exporting to the otel profile's collector is up and answered requests");
 
+  // The whole log, never a tail: workerd's own Workers (d1, cron) export many spans, and the
+  // debug exporter prints each over dozens of lines (#343's first run read only a tail).
   const instance = `service.instance.id: Str(${names.cloudhal}:7000)`;
-  const logs = await until("no span with the instance reached the collector", 90, async () => {
-    const text = await dockerLogs(names.collector);
-    return text.includes(instance) ? text : undefined;
+  let seen = new Map<string, number>();
+  const wanted = (prefix: string) => [...seen.keys()].some((n) => n.split("-")[0] === prefix);
+  const logs = await until(
+    "no span of the admin and site Workers with the instance reached the collector",
+    120,
+    async () => {
+      await req(`${studio}/api/health`);
+      await req(`${site}/`);
+      const text = await dockerLogs(names.collector, "all");
+      seen = servicesSeen(text);
+      return text.includes(instance) && wanted("admin") && wanted("site") ? text : undefined;
+    },
+  ).catch((e: Error) => {
+    throw new Error(`${e.message}; services seen: ${JSON.stringify(Object.fromEntries(seen))}`);
   });
-  expect(logs.includes("service.name: Str(admin)"), "a span of the admin Worker");
-  expect(logs.includes("service.name: Str(site)"), "a span of the site Worker");
   expect(/service\.version: Str\(\S+\)/.test(logs), "the version on the spans");
   expect(logs.includes("service.namespace: Str(cloudhal)"), "the namespace on the spans");
-  step("spans of both Workers reached the collector with the instance and the version");
+  step(
+    `spans reached the collector with the instance and the version, by service: ${JSON.stringify(Object.fromEntries(seen))}`,
+  );
 
   const anonymous = await req(`${studio}/api/metrics`);
   expect(anonymous.status === 401, "/api/metrics without the token", anonymous.status);
