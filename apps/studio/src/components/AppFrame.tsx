@@ -170,7 +170,7 @@ function AppFrameShell({
               <ThemeSwitch />
             </span>
             <span className="hidden sm:flex">
-              <LanguageSwitch size="sm" />
+              <LanguageSwitch size="sm" compact />
             </span>
             <UserMenu />
           </div>

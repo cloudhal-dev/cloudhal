@@ -1,10 +1,22 @@
 import { Avatar, Button, DropdownMenu, directional, Text, Tooltip } from "@cloudhal/ui";
-import { SignOut, SquaresFour, Translate, UserGear, UsersThree } from "@phosphor-icons/react";
+import {
+  HandHeart,
+  SignOut,
+  SquaresFour,
+  Translate,
+  UserGear,
+  UsersThree,
+} from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
-import { LOCALE_LIST, LOCALES, type Locale, useI18n } from "../i18n/index.tsx";
+import { LOCALES, type Locale, useI18n } from "../i18n/index.tsx";
 import { authClient } from "../lib/auth.ts";
 import { initials } from "../lib/initials.ts";
 import { useThemePreference } from "../lib/theme.ts";
+import {
+  isMachineTranslated,
+  LOCALE_GROUPS,
+  TRANSLATION_REVIEW_URL,
+} from "../lib/translation-review.ts";
 import { RoleBadge } from "./Roles.tsx";
 import { ThemeRadioItems, themeIcon } from "./ThemeSwitch.tsx";
 import { useMe } from "./useMe.ts";
@@ -83,13 +95,35 @@ export function UserMenu() {
           <DropdownMenu.SubTrigger icon={Translate}>{t("common.language")}</DropdownMenu.SubTrigger>
           <DropdownMenu.SubContent>
             <DropdownMenu.RadioGroup value={locale} onValueChange={(v: Locale) => setLocale(v)}>
-              {LOCALE_LIST.map((l) => (
+              {LOCALE_GROUPS.reviewed.map((l) => (
+                <DropdownMenu.RadioItem key={l} value={l}>
+                  {LOCALES[l]}
+                  <DropdownMenu.RadioItemIndicator />
+                </DropdownMenu.RadioItem>
+              ))}
+              <DropdownMenu.Separator />
+              {/* ADR-0034 amendment (2026-11-29, #112): machine translations say so. */}
+              <DropdownMenu.Label>{t("translationReview.machineTranslated")}</DropdownMenu.Label>
+              {LOCALE_GROUPS.machine.map((l) => (
                 <DropdownMenu.RadioItem key={l} value={l}>
                   {LOCALES[l]}
                   <DropdownMenu.RadioItemIndicator />
                 </DropdownMenu.RadioItem>
               ))}
             </DropdownMenu.RadioGroup>
+            {isMachineTranslated(locale) && (
+              <>
+                <DropdownMenu.Separator />
+                <DropdownMenu.LinkItem
+                  icon={HandHeart}
+                  href={TRANSLATION_REVIEW_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t("translationReview.helpReview")}
+                </DropdownMenu.LinkItem>
+              </>
+            )}
           </DropdownMenu.SubContent>
         </DropdownMenu.Sub>
         {people && <DropdownMenu.Separator />}
