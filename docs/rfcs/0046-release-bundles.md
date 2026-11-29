@@ -1,6 +1,7 @@
 # RFC-0046: Signed release bundles
 
 - Status: Proposed
+- Amendment (2026-11-29, RFC-0048 step 5): `SecretName` gains `CLOUDHAL_UPLOAD_SECRET`. Verifiers before 0.12 refuse 0.12+ manifests; update the verifier with the CLI. See "Compatibility & migration".
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-11-12
 - Related:
   - ADR-0001 / ADR-0008 (the contract pipeline, precompiled validators), ADR-0012 (the site and admin Workers), ADR-0013 (npm packaging: one version for the fixed group), ADR-0037 (`cloudhal.dev/schemas/v1` permanent URLs).
@@ -495,6 +496,7 @@ Today `cloudhal deploy` builds the site with Astro and the admin Worker with wra
 - **Releases:** `v0.8.0` and older have no bundle and never will (immutable); a consumer treats them as unbundled. The first bundled version is the next one.
 - **Rollout:** (1) the contracts and this RFC; (2) the builder, `bundle-build.yml`, `bundle-sign`, the reordered `publish-ci.ts` and the dry run, merged with `RELEASE_BUNDLES` off; (3) the maintainer creates `release-signing` and its secret, runs the dry run and turns `RELEASE_BUNDLES` on; (4) the first bundle ships, preferably on a `next` prerelease.
 - **Rollback:** set `RELEASE_BUNDLES` off. Releases go on without assets in the same order; nothing in an installation depends on a bundle.
+- **Amended 2026-11-29 (RFC-0048 step 5), `SecretName` gains `CLOUDHAL_UPLOAD_SECRET`:** verifiers before 0.12 refuse 0.12+ manifests; update the verifier with the CLI. A 0.12+ manifest lists the secret in `bindingTemplates.admin.secrets`, and an older `@cloudhal/release-verify` (or a portable copy of the schema) rejects the unknown enum value as an invalid manifest. The other direction holds: the new schema still verifies older bundles (CI's "Release verifier on the real v0.9.0 bundle"). `cloudhal deploy --release` is unaffected, because it deploys only the release of its own version with its own bundled verifier. Portable copies must also take the new `RELEASE_SCHEMA_FINGERPRINTS["release-manifest"]`.
 
 ## Security & policy impact
 
