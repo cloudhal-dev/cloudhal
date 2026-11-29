@@ -3,6 +3,6 @@
   "private": true,
   "description": "The self-host image's workerd (RFC-0047 §1, ADR-0047). Dependabot bumps it weekly; package-lock.json holds the checksum of every platform's binary. Never the Miniflare pin (ADR-0012).",
   "dependencies": {
-    "workerd": "1.20261122.2"
+    "workerd": "1.20261125.1"
   }
 }
