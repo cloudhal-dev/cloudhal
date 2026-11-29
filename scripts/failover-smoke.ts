@@ -209,17 +209,29 @@ const post = (n: Name, p: string, body: unknown, headers: Record<string, string>
     body: JSON.stringify(body),
   });
 
+/**
+ * A failed answer, with what tells its cause apart: the status, `retry-after` and the
+ * `x-cloudhal-*` headers (RFC-0043's status pages), and the start of the body.
+ */
+function failed(what: string, r: Res): string {
+  const headers = [...r.headers]
+    .filter(([k]) => k === "retry-after" || k.startsWith("x-cloudhal"))
+    .map(([k, v]) => `${k}: ${v}`);
+  const text = r.text.replace(/\s+/g, " ").slice(0, 160);
+  return `${what} ${r.status}${headers.length ? ` [${headers.join(", ")}]` : ""} ${text}`;
+}
+
 /** What every instance must answer while it serves: the site, Studio's API and a database read. */
 async function serves(n: Name, postTitle?: string): Promise<string | undefined> {
   const home = await req(`${site(n)}/`);
-  if (home.status !== 200 || !HOME_H1.test(home.text)) return `site / ${home.status}`;
+  if (home.status !== 200 || !HOME_H1.test(home.text)) return failed("site /", home);
   const post = await req(`${site(n)}/posts/hello-world`);
-  if (post.status !== 200) return `site /posts/hello-world ${post.status}`;
+  if (post.status !== 200) return failed("site /posts/hello-world", post);
   if (postTitle && !post.text.includes(postTitle)) return `the post is not "${postTitle}"`;
   const sites = await req(`${studio(n)}/api/admin/sites`, { headers: admin });
   const listed = (sites.body as { sites?: { id: string }[] }).sites ?? [];
   if (sites.status !== 200 || !listed.some((s) => s.id === siteId))
-    return `studio /api/admin/sites ${sites.status}`;
+    return failed("studio /api/admin/sites", sites);
   return undefined;
 }
 
@@ -330,7 +342,7 @@ async function diagnostics(): Promise<void> {
   for (const name of [...NAMES.map(ctr), store])
     out(
       `${name} logs`,
-      await safe(() => dockerOutput(["logs", "--tail", "150", "--timestamps", name])),
+      await safe(() => dockerOutput(["logs", "--tail", "300", "--timestamps", name])),
     );
 }
 /** `docker logs` writes the container's stderr to its own stderr. */

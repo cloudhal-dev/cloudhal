@@ -7,14 +7,30 @@ import {
   type SqlValue,
   StorageError,
 } from "../types.ts";
+import { isReadOnlySql, retryRead } from "./d1-retry.ts";
 
-/** Cloudflare D1 adapter. Expects the `D1Database` binding from the Worker environment. */
+export interface D1DriverOptions {
+  /** Waits between attempts of a read that failed in transit (`d1-retry.ts`); `[]` turns it off. */
+  readonly readRetryDelaysMs?: readonly number[];
+}
+
+/**
+ * Cloudflare D1 adapter. Expects the `D1Database` binding from the Worker environment. `get` and
+ * `all` of a read-only statement are retried, bounded, when D1 lost the request in transit (its
+ * object moving to another instance or machine); writes never are.
+ */
 export class D1Driver implements SqlDriver {
   readonly name = "d1";
   readonly #db: D1Database;
+  readonly #delays: readonly number[] | undefined;
 
-  constructor(db: D1Database) {
+  constructor(db: D1Database, options: D1DriverOptions = {}) {
     this.#db = db;
+    this.#delays = options.readRetryDelaysMs;
+  }
+
+  #read<T>(sql: string, read: () => Promise<T>): Promise<T> {
+    return isReadOnlySql(sql) ? retryRead(read, this.#delays) : read();
   }
 
   #prepare(sql: string, params: readonly SqlValue[] = []): D1PreparedStatement {
@@ -26,7 +42,8 @@ export class D1Driver implements SqlDriver {
     sql: string,
     params?: readonly SqlValue[],
   ): Promise<T | undefined> {
-    const row = await this.#prepare(sql, params).first<T>();
+    const statement = this.#prepare(sql, params);
+    const row = await this.#read(sql, () => statement.first<T>());
     return row ?? undefined;
   }
 
@@ -34,7 +51,8 @@ export class D1Driver implements SqlDriver {
     sql: string,
     params?: readonly SqlValue[],
   ): Promise<T[]> {
-    const res = await this.#prepare(sql, params).all<T>();
+    const statement = this.#prepare(sql, params);
+    const res = await this.#read(sql, () => statement.all<T>());
     return res.results;
   }
 
