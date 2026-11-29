@@ -14,14 +14,7 @@ import type {
   PolicyEngine,
   ToolPolicy,
 } from "@cloudhal/agent-runtime";
-import {
-  type CallClass,
-  checkAutoPublish,
-  describeAutoCheck,
-  describeOwnOnly,
-  effectiveMode,
-} from "@cloudhal/agent-runtime";
-import { expiringEntries, type SiteGraphStore, type SnapshotDiff } from "@cloudhal/core-ts";
+import { type CallClass, describeAutoCheck, effectiveMode } from "@cloudhal/agent-runtime";
 import {
   afterRunCall,
   checkRunBudget,
@@ -44,7 +37,8 @@ import { menuTools } from "./menu-tools.ts";
 import { pageRemovalTools, siteAndPageTools } from "./page-tools.ts";
 import { permalinkTools } from "./permalink-tools.ts";
 import { previewDoc } from "./preview-doc.ts";
-import { ownOnlyPublish, publishTools } from "./publish-tools.ts";
+import { autoPublishGate, ownOnlyGate } from "./publish-gate.ts";
+import { publishTools } from "./publish-tools.ts";
 import { renderTools } from "./render-tools.ts";
 import { scheduleTools } from "./schedule-tools.ts";
 import { RUN_COUNTS, type RunContext } from "./schedules.ts";
@@ -68,7 +62,7 @@ export {
   toToolError,
 } from "./common.ts";
 export { previewDoc } from "./preview-doc.ts";
-export { ownOnlyPublish } from "./publish-tools.ts";
+export { ownOnlyPublish } from "./publish-gate.ts";
 export { hoistDefs, relaxImageRefs } from "./schema-transforms.ts";
 
 /**
@@ -142,19 +136,6 @@ export interface CallResult {
 }
 
 /**
- * What the store knows about a pending publish for the `auto`-mode check: new images riding with
- * articles (RFC-0004 §6.3), corrections (RFC-0019 §2.4) and derived gates added or moved earlier
- * on live articles (RFC-0042 §3.5).
- */
-async function autoPublishFacts(store: SiteGraphStore, siteId: string, pending: SnapshotDiff) {
-  return {
-    ridingAssets: await store.ridingAssets(siteId, pending),
-    corrections: await store.correctingEntries(siteId, pending),
-    expiries: await expiringEntries(store, siteId, pending),
-  };
-}
-
-/**
  * Policy → audit → handler. Transports call this; it is the only path a tool runs through.
  * `confirmed` is set by the transport once the human said yes (MRTR response or confirm token);
  * `approved` once an out-of-band approval was redeemed — someone who could make the full call
@@ -185,20 +166,8 @@ export async function runTool(
     policy: deps.policy,
     ...(deps.audit ? { audit: deps.audit } : {}),
   };
-  // Own-only publish (I10): an Author's (or their agent's) publish that carries someone else's
-  // work, or structure, waits for someone whose role allows it (cause `role`).
-  if (limit?.target === "changeset" && !deps.approved && siteId && decision.kind !== "deny") {
-    const check = await ownOnlyPublish(ctx, siteId).catch(() => undefined);
-    if (!check?.ownOnly) {
-      const why = check ? describeOwnOnly(check) : "the site could not be read";
-      decision = {
-        kind: "approval-required",
-        reason: `your role publishes only your own work, but ${why}`,
-        cause: "role",
-        limit,
-      };
-    }
-  }
+  // Own-only publish (I10), shared with `pending_changes` (publish-gate.ts).
+  decision = await ownOnlyGate(ctx, siteId, decision, deps.approved);
   const audited = def.auditArgs ? def.auditArgs(args) : args;
   const base = {
     at: new Date().toISOString(),
@@ -256,24 +225,9 @@ export async function runTool(
     }
   }
   // `auto` mode: a publish that only adds or edits a few articles goes live without a person.
-  let autoCheck: AutoCheck | undefined;
-  let autoNote: string | undefined;
-  if (
-    decision.kind === "approval-required" &&
-    decision.autoApprove === "low-risk-publish" &&
-    siteId
-  ) {
-    const pending = await ctx.store.pendingChanges(siteId);
-    // New raster images used only by the articles in this publish ride along (RFC-0004 §6.3).
-    autoCheck = checkAutoPublish(pending, await autoPublishFacts(ctx.store, siteId, pending));
-    if (autoCheck.lowRisk)
-      autoNote = `auto mode: published without approval (${describeAutoCheck(autoCheck)})`;
-    else
-      decision = {
-        ...decision,
-        reason: `auto mode waits for a person: ${describeAutoCheck(autoCheck)}`,
-      };
-  }
+  const gate = await autoPublishGate(ctx, siteId, decision);
+  decision = gate.decision;
+  const { autoCheck, autoNote } = gate;
   const checked = autoCheck ? { autoCheck } : {};
   // RFC-0008 §10.4: release tools file their own request bound to `rl1:` (or take `auto`'s
   // low-risk path), so their handler runs with the waiting decision instead of the generic gate.

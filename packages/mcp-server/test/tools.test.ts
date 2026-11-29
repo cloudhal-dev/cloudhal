@@ -119,6 +119,7 @@ describe("Cloudhal tools (SDK-independent)", () => {
       "list_snapshots",
       "diff_snapshots",
       "preview_page",
+      "pending_changes",
       "publish",
       "rollback",
       "get_analytics",

@@ -36,6 +36,8 @@ export const KNOWN_TOOLS = [
   "create_snapshot",
   "list_snapshots",
   "diff_snapshots",
+  // #279: what a publish would change, and whether a person will be asked
+  "pending_changes",
   "preview_page",
   "preview_structured_data",
   "publish",

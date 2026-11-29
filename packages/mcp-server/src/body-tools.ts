@@ -17,6 +17,7 @@ import {
   type BodyOp,
   BodyOpError,
   bodyDiff,
+  canonicalJson,
   currentBlocks,
   type EditOp,
   expandBlockOps,
@@ -668,15 +669,31 @@ export function bodyTools(): ToolDefinition[] {
 type Node = ContentEntry | Page;
 const IGNORED = new Set(["rev", "updatedAt", "createdAt", "schemaVersion"]);
 
-/** Changed fields, and each markdown body's block diff (unchanged blocks without their text). */
-export function nodeChanges(before: Node | undefined, after: Node | undefined) {
+/**
+ * The top-level fields that differ between two versions of any node (compared as canonical JSON, so
+ * key order never counts), sorted; `rev`, timestamps
+ * and `schemaVersion` left out, and `also` (e.g. the site's live pointer, #279).
+ */
+export function changedFields(
+  before: object | undefined,
+  after: object | undefined,
+  also: readonly string[] = [],
+): string[] {
   const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
-  const get = (n: Node | undefined, k: string) => (n as Record<string, unknown> | undefined)?.[k];
-  const fields = [...keys]
+  const get = (n: object | undefined, k: string) => (n as Record<string, unknown> | undefined)?.[k];
+  return [...keys]
     .filter(
-      (k) => !IGNORED.has(k) && JSON.stringify(get(before, k)) !== JSON.stringify(get(after, k)),
+      (k) =>
+        !IGNORED.has(k) &&
+        !also.includes(k) &&
+        canonicalJson(get(before, k)) !== canonicalJson(get(after, k)),
     )
     .sort();
+}
+
+/** Changed fields, and each markdown body's block diff (unchanged blocks without their text). */
+export function nodeChanges(before: Node | undefined, after: Node | undefined) {
+  const fields = changedFields(before, after);
   const bodies: { field: string; counts: unknown; words: unknown; blocks: unknown[] }[] = [];
   const add = (field: string, a: string, b: string) => {
     if (a === b) return;
