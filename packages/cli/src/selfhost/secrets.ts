@@ -5,7 +5,7 @@
  * never written; run it once per installation and keep the output with the installation.
  */
 import { randomBytes } from "node:crypto";
-import { REQUIRED_SECRETS } from "./settings.ts";
+import { OPTIONAL_SECRETS, REQUIRED_SECRETS } from "./settings.ts";
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
@@ -23,7 +23,7 @@ export function secretsEnv(random: (n: number) => Uint8Array = randomBytes): str
     "# every instance of this installation needs the same values.",
     `CLOUDHAL_SITE_ID=${newSiteId(random)}`,
     `CLOUDHAL_CLUSTER_KEY=${hex()}`,
-    ...REQUIRED_SECRETS.map((name) => `${name}=${hex()}`),
+    ...[...REQUIRED_SECRETS, ...OPTIONAL_SECRETS].map((name) => `${name}=${hex()}`),
     "# The S3 store's credentials: the compose file's SeaweedFS takes these; for another store",
     "# (AWS S3, GCS, R2, RustFS) put its own here and set CLOUDHAL_S3_ENDPOINT.",
     `AWS_ACCESS_KEY_ID=cloudhal${Buffer.from(random(8)).toString("hex")}`,

@@ -56,7 +56,8 @@ export type SecretName =
   | "CLOUDHAL_PURGE_TOKEN"
   | "CLOUDHAL_DEPLOY_TOKEN"
   | "CLOUDHAL_SETUP_TOKEN"
-  | "CLOUDHAL_COMMENTS_KEY";
+  | "CLOUDHAL_COMMENTS_KEY"
+  | "CLOUDHAL_UPLOAD_SECRET";
 /**
  * This interface was referenced by `ReleaseManifest`'s JSON-Schema
  * via the `definition` "ScopeId".

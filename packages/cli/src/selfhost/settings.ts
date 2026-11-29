@@ -22,6 +22,12 @@ export const REQUIRED_SECRETS = [
   "CLOUDHAL_COMMENTS_KEY",
 ] as const;
 
+/**
+ * Secrets the manifest lists that an installation may leave unset (RFC-0048 §2.2: the upload
+ * signing key, else the preview secret). Unset, workerd gets an empty value for the binding.
+ */
+export const OPTIONAL_SECRETS = ["CLOUDHAL_UPLOAD_SECRET"] as const;
+
 /** Read through `_FILE` too, but not handed to the Workers (workerd's own S3 client reads them). */
 const STORE_SECRETS = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"] as const;
 
@@ -63,7 +69,14 @@ export interface SelfhostSettings {
 export type Env = Readonly<Record<string, string | undefined>>;
 
 const SITE_ID = /^site_[A-Za-z0-9]{6,32}$/;
-const PASSED_VARS = ["CLOUDHAL_AUTOMATIONS", "CLOUDHAL_TICK_BUDGET", "CLOUDHAL_COMMENTS_AVAILABLE"];
+const PASSED_VARS = [
+  "CLOUDHAL_AUTOMATIONS",
+  "CLOUDHAL_TICK_BUDGET",
+  "CLOUDHAL_COMMENTS_AVAILABLE",
+  // RFC-0048: agents' upload links off, or their cap per file.
+  "CLOUDHAL_AGENT_UPLOADS",
+  "CLOUDHAL_AGENT_UPLOAD_BYTES",
+];
 
 /**
  * `env` with every `<NAME>_FILE` of a secret resolved into `<NAME>`. A name set both ways is an
@@ -76,6 +89,7 @@ export function resolveSecretFiles(
   const out: Record<string, string | undefined> = { ...env };
   for (const name of [
     ...REQUIRED_SECRETS,
+    ...OPTIONAL_SECRETS,
     ...STORE_SECRETS,
     "CLOUDHAL_CLUSTER_KEY",
     "CLOUDHAL_SITE_ID",
@@ -96,6 +110,7 @@ export function resolveSecretFiles(
     out[name] = value.endsWith("\n") ? value.slice(0, -1) : value;
     delete out[`${name}_FILE`];
   }
+  for (const name of OPTIONAL_SECRETS) out[name] ??= "";
   return out;
 }
 
@@ -114,6 +129,11 @@ function problems(env: Env): string[] {
   const out: string[] = [];
   for (const name of REQUIRED_SECRETS)
     if (!env[name]) out.push(`${name} (or ${name}_FILE) is not set`);
+  for (const name of OPTIONAL_SECRETS)
+    if (env[name] && (env[name] as string).length < 32)
+      out.push(
+        `${name}: at least 32 characters when set (openssl rand -hex 32), or leave it unset`,
+      );
   const key = env.CLOUDHAL_CLUSTER_KEY ?? "";
   if (key.length < 32)
     out.push("CLOUDHAL_CLUSTER_KEY: at least 32 characters (openssl rand -hex 32)");

@@ -167,6 +167,7 @@ describe("cloudhal deploy", () => {
       "CLOUDHAL_PREVIEW_SECRET",
       "CLOUDHAL_PURGE_TOKEN",
       "CLOUDHAL_SETUP_TOKEN",
+      "CLOUDHAL_UPLOAD_SECRET",
       "MCP_STATE_KEY",
     ]);
     for (const v of Object.values(secrets)) expect(v.length).toBeGreaterThanOrEqual(32);
@@ -355,6 +356,7 @@ describe("cloudhal deploy", () => {
         "CLOUDHAL_PREVIEW_SECRET",
         "CLOUDHAL_PURGE_TOKEN",
         "CLOUDHAL_SETUP_TOKEN",
+        "CLOUDHAL_UPLOAD_SECRET",
         "MCP_STATE_KEY",
       ],
     ]);

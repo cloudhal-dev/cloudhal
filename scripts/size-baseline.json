@@ -369,10 +369,10 @@
       "params": 5
     },
     "packages/cloudflare/src/admin-worker.ts::createAdminWorker": {
-      "lines": 248
+      "lines": 247
     },
     "packages/cloudflare/src/admin-worker.ts::createAdminWorker>fetch": {
-      "lines": 190
+      "lines": 189
     },
     "packages/comments/src/client/comments.browser.js::enhance": {
       "lines": 205
@@ -480,7 +480,7 @@
       "lines": 177
     },
     "packages/mcp-server/src/elevation-tools.ts::elevationTools": {
-      "lines": 228
+      "lines": 223
     },
     "packages/mcp-server/src/menu-tools.ts::baseMenu": {
       "params": 6
@@ -519,7 +519,7 @@
       "params": 6
     },
     "packages/mcp-server/src/tools.ts::runTool": {
-      "lines": 244
+      "lines": 217
     },
     "packages/schedules/src/builtins.ts::createBuiltinRunner": {
       "lines": 249

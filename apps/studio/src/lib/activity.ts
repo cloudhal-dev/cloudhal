@@ -59,6 +59,9 @@ export const KNOWN_TOOLS = [
   "retire_asset",
   "restore_asset",
   "delete_asset",
+  // RFC-0048 agents' upload links
+  "create_upload",
+  "complete_upload",
   // RFC-0007 reader comments
   "list_comments",
   "get_comment_thread",
@@ -143,6 +146,8 @@ export const ASSET_EVENTS = {
   "asset.delete": "assetDelete",
   "asset.purge": "assetPurge",
   "asset.lift-purge": "assetLiftPurge",
+  // RFC-0048: an agent's upload link received its file (the PUT, before complete_upload).
+  "asset.upload-received": "assetUploadReceived",
 } as const;
 export type AssetEvent = keyof typeof ASSET_EVENTS;
 

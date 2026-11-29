@@ -49,6 +49,8 @@ services:
       CLOUDHAL_DEPLOY_TOKEN: ${CLOUDHAL_DEPLOY_TOKEN:?}
       CLOUDHAL_SETUP_TOKEN: ${CLOUDHAL_SETUP_TOKEN:?}
       CLOUDHAL_COMMENTS_KEY: ${CLOUDHAL_COMMENTS_KEY:?}
+      # Optional (RFC-0048): signs upload links; without it the preview secret does.
+      CLOUDHAL_UPLOAD_SECRET: ${CLOUDHAL_UPLOAD_SECRET:-}
       # The origin browsers open Studio at; required behind a proxy (CLOUDHAL_BEHIND_PROXY=1, the
       # caddy profile), whose X-Forwarded-For last hop is then taken as the client's address.
       CLOUDHAL_BASE_URL: ${CLOUDHAL_BASE_URL:-}
