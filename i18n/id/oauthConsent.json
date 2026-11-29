@@ -1,0 +1,39 @@
+{
+  "title": "Hubungkan {client}",
+  "titleFrom": "{host}: hubungkan {client}",
+  "description": "Sebuah agen meminta untuk bekerja di Studio ini atas nama Anda. Periksa apa yang boleh dilakukannya sebelum menyetujui.",
+  "invalid": {
+    "title": "Permintaan ini tidak dapat digunakan",
+    "description": "Permintaan sudah kedaluwarsa, sudah dijawab, atau diubah di tengah jalan. Mulai lagi koneksi dari agen."
+  },
+  "who": {
+    "title": "Siapa yang meminta",
+    "fromHost": "Diidentifikasi oleh {host}",
+    "registered": "Terdaftar di Studio ini",
+    "selfRegistered": "Terdaftar sendiri, tidak terverifikasi",
+    "lookalike": "Namanya mirip {client}, tetapi siapa pun bisa mendaftarkan klien dengan nama apa pun. Setujui hanya jika Anda sendiri memulai koneksi ini dari {client} dan alamat tujuan kembali yang ditampilkan di atas adalah yang dipakainya.",
+    "sendsBack": "Mengembalikan Anda ke {host}",
+    "thisComputer": "Mengembalikan Anda ke aplikasi di komputer ini",
+    "thisComputerApp": "Mengembalikan Anda ke aplikasi di komputer ini ({scheme}:)",
+    "loopbackWarning": "Setiap alamat tempat agen ini dapat mengembalikan Anda ada di komputer ini. Setujui hanya jika Anda memulai koneksi dari aplikasi di sini.",
+    "stepUp": "Agen ini sudah terhubung dan meminta lebih. Yang boleh dilakukannya saat ini sudah dicentang."
+  },
+  "scopes": {
+    "title": "Yang boleh dilakukannya",
+    "description": "Hapus centang pada hal yang tidak boleh dilakukannya. Sisanya ditentukan oleh peran Anda: yang tidak diberikan peran Anda tidak disertakan.",
+    "legend": "Izin",
+    "notInRole": "{label} (tidak ada di peran Anda)",
+    "narrowed": "{label}, hanya untuk pekerjaan Anda sendiri dalam peran Anda ({scope})",
+    "added": "{label} (baru)",
+    "offline": "Agen tetap terhubung dan memperbarui aksesnya sendiri, paling lama 90 hari, sampai koneksi dicabut atau akses Anda berakhir.",
+    "sites": "{count, plural, other {Agen hanya menjangkau # situs yang Anda kerjakan.}}",
+    "none": "Pilih minimal satu izin."
+  },
+  "mode": {
+    "title": "Cara kerjanya",
+    "description": "Seberapa mandiri agen boleh bekerja. Anda dapat mengubahnya nanti.",
+    "legend": "Mode agen"
+  },
+  "approve": "Setujui",
+  "deny": "Tolak"
+}

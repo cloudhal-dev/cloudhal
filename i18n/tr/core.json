@@ -1,0 +1,3039 @@
+{
+  "app": {
+    "name": "Cloudhal Studio",
+    "tagline": "Sitelerini yönetmek için giriş yap."
+  },
+  "playground": {
+    "title": "Playground",
+    "description": "{count, plural, one {# dakika kaldı} other {# dakika kaldı}}. Oturum bitince buradaki her şey silinir; kişisel veri girme.",
+    "reset": "Sıfırla",
+    "deploy": "Cloudflare'e kur",
+    "unavailableTitle": "Kendi kurulumunda kullanılabilir",
+    "unavailableDescription": "Ekip üyeleri, agent anahtarları ve hesap ayarları giriş gerektirdiği için playground'da yok. Kullanmak için Cloudhal'ı kendi Cloudflare hesabına kur."
+  },
+  "common": {
+    "save": "Kaydet",
+    "cancel": "Vazgeç",
+    "delete": "Sil",
+    "publish": "Yayınla",
+    "rollBack": "Geri al",
+    "loading": "Yükleniyor…",
+    "signOut": "Çıkış yap",
+    "live": "Canlı",
+    "language": "Dil",
+    "more": "Diğer",
+    "rev": "rev {rev}",
+    "close": "Kapat",
+    "optional": "(isteğe bağlı)",
+    "moreInformation": "Daha fazla bilgi",
+    "copy": "Kopyala",
+    "copied": "Kopyalandı",
+    "retry": "Tekrar dene",
+    "discard": "Vazgeç",
+    "saveChanges": "Değişiklikleri kaydet",
+    "unsaved": "Kaydedilmemiş değişiklikler",
+    "onThisPage": "Bu sayfada",
+    "on": "Açık",
+    "off": "Kapalı",
+    "deleteResource": {
+      "title": "Sil: {name}",
+      "warning": "Bu işlem geri alınamaz. {name} kalıcı olarak silinir.",
+      "typeToConfirm": "Onaylamak için {name} yaz:",
+      "copy": "{name} değerini panoya kopyala",
+      "confirmInput": "Silmeyi onaylamak için {name} yaz",
+      "delete": "Sil"
+    }
+  },
+  "theme": {
+    "label": "Tema",
+    "current": "Tema: {name}",
+    "light": "Açık",
+    "dark": "Koyu",
+    "system": "Sistem"
+  },
+  "translationReview": {
+    "machineTranslated": "Makine çevirisi",
+    "helpReview": "Makine çevirisi · incelemeye yardım et"
+  },
+  "auth": {
+    "signInTitle": "Tekrar hoş geldin",
+    "signUpTitle": "Hesabını oluştur",
+    "signUpDescription": "Yeni bir Studio'da açılan ilk hesap sahibi olur.",
+    "footer": "Açık kaynak · Apache-2.0",
+    "signIn": "Giriş yap",
+    "createAccount": "Hesap oluştur",
+    "name": "Ad",
+    "email": "E-posta",
+    "password": "Şifre",
+    "passwordHint": "En az 8 karakter",
+    "failed": "Giriş başarısız",
+    "setupTitle": "Bu Studio'yu kur",
+    "setupDescription": "Cloudhal başlarken ya da dağıtılırken yazdırılan kurulum bağlantısıyla geldin. Şimdi oluşturacağın hesap Sahip olur; ardından kayıt kapanır."
+  },
+  "sites": {
+    "title": "Siteler",
+    "description": "Her site, agent'ların senin onayınla işlettiği sayfa ve içerik graph'ıdır.",
+    "columns": {
+      "project": "Proje",
+      "name": "Ad",
+      "slug": "Slug",
+      "pages": "Sayfa",
+      "status": "Durum"
+    },
+    "notPublished": "Yayınlanmadı",
+    "empty": "Henüz site yok",
+    "emptyDescription": "Terminalden oluştur, burada görünür.",
+    "search": "Sitelerde ara",
+    "usageTitle": "Terminalden",
+    "usageDescription": "Studio'daki her şey aynı zamanda bir CLI komutu; agent'lar ve betikler aynı işi yapabilir.",
+    "open": "Aç"
+  },
+  "pageHeaders": {
+    "media": {
+      "title": "Medya",
+      "description": "Bu sitenin görselleri, videoları, ses dosyaları, belgeleri ve veri dosyaları. Yeni dosyalar bir sonraki yayında canlıya çıkar."
+    },
+    "pages": {
+      "title": "Sayfalar",
+      "description": "Bu sitenin rotaları. Her sayfa, temaların işlediği bölümlerden oluşur."
+    },
+    "articles": {
+      "title": "Makaleler",
+      "description": "İnsanların ya da agent'ların yazdığı, siteyle birlikte yayınlanan yazılar ve içerikler."
+    },
+    "snapshots": {
+      "title": "Snapshot'lar",
+      "description": "Sitenin dondurulmuş sürümleri. Yayınlamak canlı siteyi birine yönlendirir; geri almak daha eskisine."
+    },
+    "activity": {
+      "title": "Etkinlik",
+      "description": "Bu sitede bir agent'ın ya da kişinin yaptığı her araç çağrısı ve politika kararı."
+    },
+    "approvals": {
+      "title": "Onaylar",
+      "description": "Agent'ların yayınlama, geri alma ve silme istekleri, Manuel moddaki düzenlemeleri, daha fazla bağımsızlık istekleri ve kişilerin rollerinin tek başına yapamadığı yayınlar, karar verebilecek biri karar verene kadar burada bekler."
+    },
+    "settings": {
+      "title": "Ayarlar",
+      "description": "Bu sitenin adı, dilleri, alan adları ve önizleme bağlantıları."
+    },
+    "agents": {
+      "title": "Agent'lar",
+      "description": "Anahtarlar; agent'ların, CI işlerinin ve MCP istemcilerinin sitelerinde çalışmasını sağlar. Anahtarın modu, agent'ın neyi kendi başına yapacağını ve neyin seni bekleyeceğini belirler."
+    },
+    "skills": {
+      "title": "Skill'ler",
+      "description": "Agent'ların MCP üzerinden okuduğu çalışma kılavuzları. Bir skill altındaki çağrı yalnızca skill'in bildirdiği yetkileri alır; listelediği araçlar her zaman bir kişinin onayını bekler."
+    },
+    "account": {
+      "title": "Hesap",
+      "description": "Profilin, nasıl giriş yaptığın ve bu Studio'ya başka kimlerin girebileceği."
+    },
+    "taxonomy": {
+      "title": "Kategoriler ve etiketler",
+      "description": "Makalelerin nasıl sınıflandığı ve nasıl bulunduğu. Yeniden adlandırma, birleştirme ve kaldırma tek değişiklik ve tek snapshot'tır; arkasında yönlendirme bırakır."
+    },
+    "navigation": {
+      "title": "Menüler",
+      "description": "Ziyaretçilerin yolunu bulduğu menüler: üst menü, alt menü ve temanın yerleştirdiği diğerleri. Öğeler sayfalara ve kategorilere bağlanır; yeniden adlandırma onları asla bozmaz."
+    },
+    "translations": {
+      "title": "Çeviriler",
+      "description": "Her sayfa ve makale, dillere göre: eksik olanlar, güncel olmayanlar ya da bir kişinin incelemesini bekleyenler."
+    },
+    "redirects": {
+      "title": "Yönlendirmeler",
+      "description": "Eski adresler ve ziyaretçileri nereye gönderdikleri. Slug değişikliği, birleştirme ve kaldırma bunları kendiliğinden ekler; sen de ekleyebilirsin."
+    },
+    "team": {
+      "title": "Ekip",
+      "description": "Bu Studio'da kimlerin, hangi rolle çalıştığı. Kişiler tek kullanımlık bir davet bağlantısıyla katılır; agent'ları hiçbir zaman kendilerinden fazlasını yapamaz."
+    }
+  },
+  "nav": {
+    "media": "Medya",
+    "comments": "Yorumlar",
+    "overview": "Genel bakış",
+    "content": "İçerik",
+    "history": "Geçmiş",
+    "automation": "Otomasyon",
+    "account": "Hesap",
+    "home": "Genel bakış",
+    "pages": "Sayfalar",
+    "articles": "Makaleler",
+    "collections": "Koleksiyonlar",
+    "snapshots": "Snapshot'lar",
+    "agents": "Agent'lar",
+    "allSites": "Tüm siteler",
+    "sites": "Siteler",
+    "switchSite": "Site değiştir",
+    "search": "Ara veya komut çalıştır…",
+    "shortcutHint": "⌘K",
+    "shortcutHintCtrl": "Ctrl K",
+    "agentSkills": "Skill'ler",
+    "schedules": "Zamanlamalar",
+    "activity": "Etkinlik",
+    "agentKeys": "Anahtarlar ve MCP",
+    "approvals": "Onaylar",
+    "settings": "Ayarlar",
+    "siteSettings": "Ayarlar",
+    "taxonomy": "Kategoriler ve etiketler",
+    "navigation": "Menüler",
+    "redirects": "Yönlendirmeler",
+    "translations": "Çeviriler",
+    "team": "Ekip",
+    "analytics": "Analitik"
+  },
+  "commands": {
+    "goMedia": "Medyaya git",
+    "goComments": "Yorumlara git",
+    "goAnalytics": "Analitiği aç",
+    "placeholder": "Bir komut yaz…",
+    "empty": "Eşleşen komut yok",
+    "hintNavigate": "Gez",
+    "hintSelect": "Çalıştır",
+    "hintClose": "Kapat",
+    "goOverview": "Genel bakışa git",
+    "goCollection": "{name} bölümüne git",
+    "goCollections": "Koleksiyonlara git",
+    "goSnapshots": "Snapshot'lara git",
+    "newArticle": "Yeni makale",
+    "createSnapshot": "Snapshot oluştur",
+    "publishSite": "Snapshot al ve siteyi yayınla",
+    "goActivity": "Etkinliğe git",
+    "goAgents": "Agent'lara git",
+    "createAgentKey": "Agent anahtarı oluştur",
+    "goSkills": "Skill'lere git",
+    "goAccount": "Hesap ayarlarına git",
+    "goTeam": "Ekibe git",
+    "goSiteSettings": "Site ayarlarına git",
+    "goApprovals": "Onaylara git",
+    "goTaxonomy": "Kategorilere ve etiketlere git",
+    "goNavigation": "Menülere git",
+    "goRedirects": "Yönlendirmelere git",
+    "goSchedules": "Zamanlamalara git",
+    "newSchedule": "Yayın zamanla…",
+    "searchPlaceholder": "İçerik ara veya komut çalıştır…",
+    "searchEmpty": "Eşleşen komut veya içerik yok",
+    "hintNewTab": "Yeni sekme",
+    "groups": {
+      "commands": "Komutlar",
+      "entry": "Yazılar",
+      "page": "Sayfalar",
+      "term": "Kategoriler ve etiketler",
+      "asset": "Medya",
+      "menu": "Menü öğeleri",
+      "redirect": "Yönlendirmeler"
+    }
+  },
+  "overview": {
+    "commentsWaiting": "{count, number} yorum onay bekliyor",
+    "commentsWaitingDescription": "Biri onaylayana kadar okurlar bu yorumları görmez.",
+    "liveSnapshotLabel": "Canlı snapshot",
+    "notPublished": "Henüz yayınlanmadı",
+    "newPage": "Yeni sayfa",
+    "pages": "Sayfalar",
+    "columns": {
+      "title": "Başlık",
+      "path": "Yol",
+      "status": "Durum",
+      "updated": "Güncellendi",
+      "collection": "Koleksiyon"
+    },
+    "empty": "Henüz sayfa yok",
+    "emptyDescription": "İlk sayfayı oluştur ya da agent'a iskeletini kurdur.",
+    "search": "Sayfalarda ara",
+    "status": "Durum",
+    "live": "Canlı",
+    "recentContent": "Son içerikler",
+    "recentEmpty": "Henüz bir şey yazılmadı",
+    "viewAll": "Tümünü gör",
+    "cli": "Terminalden",
+    "siteBuild": {
+      "title": "Herkese açık site derlemesi",
+      "description": "Her yayın, onay, geri alma ve zamanlanmış release'ten sonra yeniden derlenir.",
+      "building": "Derleniyor",
+      "queued": "Derlenmeyi bekliyor",
+      "built": "Derlendi",
+      "failed": "Başarısız",
+      "never": "Henüz derlenmedi",
+      "lastBuild": "Son derleme",
+      "duration": "Süre",
+      "seconds": "{seconds, number} sn",
+      "output": "Ziyaretçiler şunu görüyor",
+      "statusPage": "Çok yakında sayfası",
+      "snapshot": "Snapshot",
+      "failedTitle": "Son derleme başarısız oldu",
+      "failedDescription": "Önceki sürüm yayında kalır. Bir sonraki yayın yeniden dener.",
+      "failedNothingOnline": "Henüz yayında hiçbir şey yok. Bir sonraki yayın yeniden dener."
+    }
+  },
+  "pageStatus": {
+    "publishTitle": "“{title}” yayınlansın mı?",
+    "unpublished": "Sayfa taslağa döndü",
+    "failed": "Sayfanın durumu değişmedi",
+    "leftOut": "{count, number} sayfa yayınlanmadı",
+    "leftOutDescription": "Taslaklar ve incelemedeki sayfalar, yeni çeviriler de dahil, canlı siteye girmez. Önce onları yayınla.",
+    "review": "Sayfaları incele"
+  },
+  "articles": {
+    "description": "“posts” koleksiyonundaki yazılar.",
+    "newArticle": "Yeni makale",
+    "empty": "Henüz makale yok",
+    "emptyDescription": "İlkini sen yaz ya da agent'a yazdır.",
+    "untitled": "Adsız",
+    "columns": {
+      "title": "Başlık",
+      "author": "Yazar",
+      "status": "Durum",
+      "updated": "Güncellendi"
+    },
+    "search": "Makalelerde ara",
+    "none": "—",
+    "noCategory": "Kategori yok",
+    "primary": "Ana kategori",
+    "facets": {
+      "label": "Makaleleri süz",
+      "category": "Kategoriye göre süz",
+      "tag": "Etikete göre süz",
+      "allCategories": "Tüm {label}",
+      "allTags": "Tüm {label}",
+      "clear": "Süzgeçleri temizle",
+      "empty": "Bu süzgeçlere uyan makale yok",
+      "emptyDescription": "Başka bir kategori ya da etiket dene veya süzgeçleri temizle."
+    }
+  },
+  "collectionList": {
+    "description": "“{key}” koleksiyonunun kayıtları.",
+    "newEntry": "Yeni kayıt",
+    "search": "Kayıtlarda ara",
+    "empty": "Henüz kayıt yok",
+    "settings": "Ayarlar"
+  },
+  "articleCorrections": {
+    "title": "Düzeltmeler",
+    "description": "Okurlar bunları makalenin sonunda, en yenisi üstte görür; en sonuncusu makalenin Güncellendi tarihidir. Yayımlanan bir düzeltme kalır: yayımlama yetkisi olan biri yeniden yazabilir, kimse silemez.",
+    "empty": "Düzeltme yok",
+    "emptyDescription": "Yayımlanmış bir haber esaslı biçimde değiştiğinde ekleyin.",
+    "kind": "Tür",
+    "kinds": {
+      "correction": "Düzeltme",
+      "clarification": "Açıklama",
+      "update": "Güncelleme"
+    },
+    "note": "Ne değişti",
+    "noteHint": "Bir iki cümle. Markdown bağlantıları ve vurgu çalışır.",
+    "add": "Düzeltme ekle",
+    "unsaved": "Kaydedilmedi",
+    "remove": "Düzeltmeyi kaldır",
+    "pending": "Eklemek için makaleyi kaydedin; bir sonraki yayında canlıya çıkar."
+  },
+  "articleTerms": {
+    "title": "Kategoriler ve etiketler",
+    "description": "Kategoriler makaleyi bir yere koyar, etiketler onu anlatır. Ana kategori içerik yolunda (breadcrumb) ve makalenin üst verisinde görünür.",
+    "legacyDescription": "Bu site etiketleri hâlâ düz metin olarak tutuyor. Onlara ad, arşiv sayfası ve yönlendirme kazandırmak için kategorilere ve etiketlere taşı.",
+    "legacyTitle": "Bu makalenin eski etiketleri",
+    "legacyPending": "{tags} kaydettiğinde etikete dönüşür.",
+    "required": "Bu makaleyi incelemeye göndermek ya da yayınlamak için bir {singular} seç.",
+    "requiredToast": "Önce bir {singular} seç",
+    "slugRedirect": "Küçük harf, tireli. Bu makale yayınlandı: yeni bir slug, eski adresten bir yönlendirme bırakır."
+  },
+  "pickers": {
+    "under": "{path} altında",
+    "clear": "Temizle",
+    "showOptions": "Seçenekleri göster",
+    "noMatch": "Eşleşen bir şey yok",
+    "remove": "Kaldır: {name}",
+    "atMost": "En fazla {max}. Yenisini eklemek için birini çıkar.",
+    "categoryHint": "En fazla {max}. Ad ve eş anlamlılarda aramak için yaz.",
+    "categoryRequiredHint": "İncelemeye göndermek ya da yayınlamak için gerekli. En fazla {max}.",
+    "categoryPlaceholder": "Kategori seç…",
+    "noCategory": "Eşleşen kategori yok. Kategorileri Kategoriler ve etiketler sayfasından ekle.",
+    "primary": "Ana kategori",
+    "primaryHint": "İçerik yolunda görünür ve makalenin bölümü olarak kullanılır.",
+    "primaryNone": "Birini seç…",
+    "tagHint": "En fazla {max}. Önce var olan etiketler gelir; eş anlamlılarla da bulunurlar.",
+    "tagPlaceholder": "Etiket ekle…",
+    "tagFull": "Etiket sınırına ulaşıldı",
+    "viaSynonym": "eş anlamlı: “{value}”",
+    "similar": "benzer",
+    "create": "“{name}” oluştur",
+    "createNoSlug": "Bu adda adrese dönüşecek harf ya da rakam yok. Başka bir ad dene.",
+    "nearDuplicate": "{names} ile çok benziyor. Aynı anlama geliyorsa var olan etiketi kullan.",
+    "proposedChip": "Bir agent önerdi. Biri onaylayınca herkese açık sayfası olur."
+  },
+  "editor": {
+    "schedule": "Zamanla…",
+    "locked": "Bunu zamanlanmış bir yayın paketi tutuyor. Düzenlemek için zamanlamayı kaldır.",
+    "heroNoImage": "Giriş görseli yok",
+    "status": "Durum",
+    "title": "Başlık",
+    "slug": "Slug",
+    "summary": "Özet",
+    "summaryHint": "Arama sonuçlarında ve paylaşılan bağlantılarda meta açıklama olarak kullanılır.",
+    "body": "Gövde (markdown)",
+    "tags": "Etiketler",
+    "tagsHint": "Virgülle ayır",
+    "path": "Yol",
+    "pathHint": "Mutlak, küçük harf, sonda eğik çizgi yok",
+    "sections": "Bölümler",
+    "addSection": "Bölüm ekle",
+    "noSections": "Henüz bölüm yok",
+    "noSectionsDescription": "Hero, zengin metin, görsel veya içerik listesi ekle.",
+    "remove": "Kaldır",
+    "moveUp": "Yukarı taşı",
+    "moveDown": "Aşağı taşı",
+    "heading": "Başlık",
+    "subheading": "Alt başlık",
+    "caption": "Açıklama",
+    "collection": "Koleksiyon",
+    "limit": "Sınır",
+    "sort": "Sıralama",
+    "sortNewest": "En yeni",
+    "sortOldest": "En eski",
+    "sortTitle": "Başlık",
+    "saved": "Kaydedildi",
+    "sendToReview": "İncelemeye gönder",
+    "submitForReview": "İncelemeye sun",
+    "backToDraft": "Taslağa döndür",
+    "archive": "Arşivle",
+    "restore": "Taslağa geri al",
+    "publishArticleTitle": "Bu makale yayınlansın mı?",
+    "publishArticleDescription": "Site bir sonraki snapshot ve yayınla birlikte görünür olur.",
+    "publishPageTitle": "Bu sayfa yayınlansın mı?",
+    "publishPageDescription": "Site bir sonraki yayınlanışında yayına girer. Diğer sayfalar ve diller kendi durumlarını korur.",
+    "deleteArticle": "Makaleyi sil",
+    "deletePage": "Sayfayı sil",
+    "article": "Makale",
+    "page": "Sayfa",
+    "slugHint": "Küçük harf, tireli; URL olur.",
+    "metadata": "Ayrıntılar",
+    "moreActions": "Diğer işlemler",
+    "unpublish": "Yayından kaldır (taslağa döndür)",
+    "duplicate": "Kopyasını oluştur",
+    "duplicated": "Kopya oluşturuldu",
+    "copyTitle": "{title} (kopya)",
+    "dangerZone": "Tehlikeli bölge",
+    "deletePageTitle": "Bu sayfayı sil",
+    "deletePageHint": "Sayfayı ve bölümlerini kaldırır. Yayınlanmış snapshot'lar kendi kopyalarını korur.",
+    "deleteArticleTitle": "Bu makaleyi sil",
+    "deleteArticleHint": "Makaleyi siteden kaldırır. Yayınlanmış snapshot'lar kendi kopyalarını korur.",
+    "removeSectionTitle": "Bu bölüm kaldırılsın mı?",
+    "removeSectionDescription": "{kind} bölümü taslaktan kaldırılır. Sayfa ancak kaydettiğinde değişir.",
+    "sectionKinds": {
+      "hero": "Hero",
+      "richText": "Zengin metin",
+      "image": "Görsel",
+      "contentList": "İçerik listesi",
+      "component": "Blok",
+      "surface": "Üretilmiş arayüz"
+    },
+    "buildLive": "Canlı kur",
+    "buildLiveHint": "Ajanların bu sayfayı kurmasını anında izleyin",
+    "surface": {
+      "title": "Üretilmiş arayüz · {count} bileşen",
+      "hint": "Temanın bileşenlerinden kuruldu. Metinlerini burada değiştirin; düzeni değiştirmek için yapay zekâdan isteyin.",
+      "json": "Veri olarak üretilmiş arayüz",
+      "showJson": "JSON'u göster",
+      "outline": "Bu bölümün bileşenleri",
+      "expand": "{title} içindekileri göster",
+      "collapse": "{title} içindekileri gizle",
+      "changeWithAi": "Yapay zekâ ile değiştir",
+      "editTexts": "{title} metinlerini düzenle",
+      "changePart": "{title} bileşenini yapay zekâ ile değiştir",
+      "bound": "{path} gösterir",
+      "computed": "hesaplanır ({fn})",
+      "notPlaced": "Sayfada değil"
+    },
+    "blocks": {
+      "menu": "Bloklar",
+      "unknown": "Bilinmeyen blok · {type}",
+      "unknownHint": "Bu kurulumda bu adla bir blok tipi yok (tema değişmiş olabilir). Olduğu gibi korunur ve sitede gösterilmez.",
+      "item": "Öğe {n}",
+      "addItem": "Öğe ekle",
+      "removeItem": "Öğeyi kaldır",
+      "moveUp": "Yukarı taşı",
+      "moveDown": "Aşağı taşı",
+      "values": {
+        "tone": {
+          "info": "Bilgi",
+          "success": "Başarı",
+          "warning": "Uyarı",
+          "danger": "Tehlike"
+        },
+        "variant": {
+          "primary": "Birincil",
+          "secondary": "İkincil"
+        }
+      }
+    },
+    "bodyTitle": "Gövde",
+    "markdown": "Markdown",
+    "words": "{count, number} kelime",
+    "id": "Kimlik",
+    "revision": "Revizyon",
+    "locale": "Dil",
+    "author": "Yazar",
+    "updatedAt": "Güncellendi",
+    "publishedAt": "Yayınlandı"
+  },
+  "seo": {
+    "counter": "{count} / {max}",
+    "fixErrors": "Kaydetmeden önce işaretli alanları düzelt.",
+    "cover": {
+      "title": "Kapak görseli",
+      "description": "Makalenin üstünde gösterilir ve bağlantı paylaşıldığında makalenin görseli olur. Medya kitaplığından seç ya da orada yenisini yükle.",
+      "url": "Görsel adresi",
+      "urlHint": "https:// ile başlayan bir adres ya da sitende /images/kapak.jpg gibi bir yol.",
+      "urlPlaceholder": "https://… ya da /images/kapak.jpg",
+      "alt": "Alternatif metin",
+      "altHint": "Görselde ne olduğunu anlat. Ekran okuyucular bunu görseli göremeyenlere okur, arama motorları da görseli anlamak için kullanır.",
+      "altPlaceholder": "Gün batımında sakin denizin üstünde bir deniz feneri",
+      "remove": "Görseli kaldır",
+      "empty": "Kapak görseli yok",
+      "loading": "Görsel yükleniyor…",
+      "broken": "Bu görsel yüklenemedi",
+      "brokenHint": "Adresi ve görselin herkese açık olduğunu kontrol et.",
+      "brokenPathHost": "Site yolları {host} üzerinden yüklenir. Yolu ya da sitenin yayında olduğunu kontrol et.",
+      "brokenPathNoDomain": "Site yolları birincil alan adından yüklenir. Burada görmek için Ayarlar › Alan adları bölümünden bir alan adı ekle.",
+      "size": "{width} × {height} px",
+      "errors": {
+        "required": "Bir görsel adresi gir ya da görseli kaldır.",
+        "insecure": "https:// kullan. Tarayıcılar güvenli sitelerde http görsellerini engeller.",
+        "invalid": "https:// ile başlayan bir adres ya da / ile başlayan bir yol gir.",
+        "tooLong": "En fazla 2.048 karakter.",
+        "altRequired": "Görseli anlat. Kapak görseli için alternatif metin zorunlu.",
+        "altTooLong": "En fazla 500 karakter."
+      }
+    },
+    "preview": {
+      "title": "Arama ve paylaşım önizlemesi",
+      "description": "Bu makalenin arama sonuçlarında ve bağlantısı paylaşıldığında nasıl görüneceği. Özet meta açıklama, kapak görseli de paylaşım görseli olarak kullanılır.",
+      "search": "Arama sonucu",
+      "social": "Paylaşım kartı",
+      "noSummary": "Henüz özet yok. Arama motorları ve sosyal ağlar makaleden kendileri bir metin seçer.",
+      "noDescription": "Meta açıklama yok. Arama motorları sayfadan kendileri bir metin seçer."
+    },
+    "checks": {
+      "label": "Kontroller",
+      "title": "Başlık",
+      "titleGood": "{count} karakter. Arama sonucuna sığıyor.",
+      "titleLong": "{count} karakter. Arama sonuçları başlıkları 60 karakter civarında keser.",
+      "titleMissing": "Bir başlık ekle.",
+      "description": "Meta açıklama",
+      "summary": "Meta açıklama (özet)",
+      "descriptionGood": "{count} karakter. Arama sonucuna sığıyor.",
+      "descriptionShort": "{count} karakter. Kısa açıklamalar çoğu zaman başka bir metinle değiştirilir; 50–160 arasını hedefle.",
+      "descriptionLong": "{count} karakter. Arama sonuçları 160 karakter civarında keser.",
+      "summaryMissing": "Bir özet ekle. Özet yoksa arama motorları makaleden bir metin seçer.",
+      "image": "Paylaşım görseli",
+      "imageSet": "Kapak görseli kullanılıyor.",
+      "imageMissing": "Kapak görseli yok; paylaşılan bağlantılarda görsel çıkmaz.",
+      "imageBroken": "Kapak görseli yüklenmiyor.",
+      "status": {
+        "good": "İyi",
+        "short": "Kısa",
+        "long": "Çok uzun",
+        "missing": "Eksik",
+        "broken": "Bozuk"
+      }
+    },
+    "page": {
+      "title": "Arama motorları ve paylaşım",
+      "description": "Bu sayfanın arama sonuçlarında ve bağlantısı paylaşıldığında nasıl görüneceği.",
+      "seoTitle": "SEO başlığı",
+      "seoTitleHint": "Boş bırakırsan sayfa başlığı kullanılır.",
+      "seoDescription": "Meta açıklama",
+      "seoDescriptionHint": "Sayfanın ne sunduğunu bir iki cümleyle anlat. 50–160 karakter arasını hedefle.",
+      "seoDescriptionPlaceholder": "Ziyaretçilerin bu sayfada bulacakları",
+      "noindex": "Arama motorlarından gizle",
+      "noindexHint": "Sayfaya noindex etiketi ekler. Sayfaya bağlantısıyla yine ulaşılabilir.",
+      "noindexWarningTitle": "Bu sayfa arama motorlarından gizli",
+      "noindexWarning": "Arama motorlarından bu sayfayı listelememeleri istenir; zaten listelenmiş bir sayfa da bir sonraki ziyaretlerinde sonuçlardan düşer. İnsanların aramayla bulması gereken sayfalarda bunu kapalı tut.",
+      "advanced": "Gelişmiş",
+      "custom": "Özel",
+      "canonical": "Kanonik URL",
+      "canonicalHintHost": "Genelde boş kalır: sayfanın {host} üzerindeki adresi kullanılır. Yalnızca bu içeriğin aslı başka bir adresteyse doldur.",
+      "canonicalHint": "Genelde boş kalır: sayfanın sitenin birincil alan adındaki adresi kullanılır. Yalnızca bu içeriğin aslı başka bir adresteyse doldur.",
+      "canonicalPlaceholder": "https://ornek.com/asil-sayfa",
+      "searchPreview": "Arama önizlemesi",
+      "hidden": "Aramada gizli",
+      "errors": {
+        "titleTooLong": "En fazla 300 karakter.",
+        "descriptionTooLong": "En fazla 500 karakter.",
+        "canonicalInvalid": "https:// ile başlayan tam bir adres gir.",
+        "canonicalTooLong": "En fazla 2.048 karakter."
+      }
+    },
+    "noindexBadge": "noindex",
+    "noindexBadgeHint": "Arama motorlarından gizli. Sayfanın arama ayarlarından değiştirebilirsin.",
+    "noCover": "Kapak görseli yok",
+    "archive": {
+      "seoTitleHint": "Terimin adını kullanmak için boş bırak.",
+      "noindexHint": "Arşive noindex etiketi ekler. Arşive bağlantısıyla yine ulaşılabilir.",
+      "noindexWarningTitle": "Bu arşiv arama motorlarından gizli",
+      "noindexWarning": "Arama motorlarından listelememeleri istenir ve site haritasından çıkar. İnsanların aramayla bulması gereken konularda bunu kapalı bırak."
+    }
+  },
+  "status": {
+    "draft": "Taslak",
+    "review": "İncelemede",
+    "published": "Yayında",
+    "archived": "Arşiv"
+  },
+  "site": {
+    "publish": "Yayınla",
+    "publishDescription": "Mevcut graph'ın snapshot'ını kaydet ve canlı sürüm yap.",
+    "description": "/{slug} · {locale}",
+    "rowMenu": "Diğer eylemler"
+  },
+  "snapshots": {
+    "description": "Her snapshot değişmezdir; yayınlamak siteyi birine yönlendirir.",
+    "label": "Etiket",
+    "labelPlaceholder": "ör. Sabah baskısı",
+    "empty": "Henüz snapshot yok",
+    "emptyDescription": "Sitenin mevcut durumunu dondurmak için snapshot al.",
+    "created": "Snapshot oluşturuldu",
+    "published": "Yayınlandı",
+    "publishedSnapshot": "Snapshot yayınlandı",
+    "rolledBack": "Geri alındı",
+    "failed": "Başarısız",
+    "rollbackTitle": "Canlı site geri alınsın mı?",
+    "publishTitle": "Canlı siteye yayınlansın mı?",
+    "createDescription": "Mevcut graph'ın snapshot'ı kaydedilir ve canlı sürüm olur.",
+    "becomesLive": "{name} canlı sürüm olur.",
+    "fromStudio": "Studio'dan snapshot",
+    "publishedFromStudio": "Studio'dan yayınlandı",
+    "compare": "Karşılaştır",
+    "create": "Snapshot oluştur",
+    "createTitle": "Snapshot oluştur",
+    "createIntro": "Sitenin mevcut sayfalarını, makalelerini ve ayarlarını dondurur. Alınan snapshot bir daha değişmez.",
+    "labelDescription": "İsteğe bağlı. Listede ve Etkinlik'te sebep yerine gösterilir.",
+    "afterCreate": "Oluşturduktan sonra",
+    "keepOption": "Canlı site olduğu gibi kalsın",
+    "keepOptionDescription": "Yalnızca snapshot'ı kaydet. Daha sonra bu listeden yayınlayabilir ya da karşılaştırabilirsin.",
+    "publishOption": "Canlı siteye yayınla",
+    "publishOptionDescription": "Snapshot canlı sürüm olur. Yayına girmeden önce onaylarsın.",
+    "continueToPublish": "Yayınlamaya devam et",
+    "search": "Snapshot'larda ara",
+    "noMatches": "Eşleşen snapshot yok",
+    "noMatchesDescription": "Başka bir etiket ya da snapshot kimliği dene.",
+    "actions": "İşlemler",
+    "columns": {
+      "snapshot": "Snapshot",
+      "actor": "Oluşturan",
+      "changes": "Değişiklik",
+      "when": "Oluşturulma"
+    },
+    "reasons": {
+      "manual": "Elle",
+      "agentMutation": "Agent değişikliği",
+      "publish": "Yayın",
+      "rollback": "Geri alma",
+      "scheduled": "Zamanlanmış",
+      "import": "İçe aktarma"
+    }
+  },
+  "errors": {
+    "title": "Bir şeyler ters gitti",
+    "conflict": "Sen açtığından beri başkası değiştirdi. En son sürümü almak için yeniden yükle.",
+    "api": {
+      "not_found": "Artık burada değil. Biri silmiş olabilir.",
+      "forbidden": "Bunu yapmaya yetkin yok.",
+      "unauthorized": "Oturumun sona erdi. Tekrar giriş yap.",
+      "rank": "Rolün buna izin vermiyor.",
+      "not_own": "Bunu yalnızca kendi işlerinde yapabilirsin.",
+      "missing_scope": "Bu anahtarın ya da oturumun bunu yapma izni yok.",
+      "rate_limited": "Çok fazla istek. Biraz bekleyip tekrar dene.",
+      "internal": "Sunucuda bir sorun oluştu. Tekrar dene.",
+      "invalid_json": "Sunucudan Studio'nun okuyamadığı bir yanıt geldi. Tekrar dene.",
+      "unique": "Bu ad ya da adresle başka bir kayıt zaten var.",
+      "slug_taken": "Bu adres zaten kullanılıyor.",
+      "path_conflict": "Bu yolu başka bir sayfa ya da yazı kullanıyor.",
+      "reserved_path": "Bu yol sitenin kendisine ayrılmış (arama, medya ya da bir dil öneki).",
+      "in_use": "Hâlâ kullanıldığı için kaldırılamaz.",
+      "quota_exceeded": "Depolama kotası doldu.",
+      "too_large": "Bu değişiklik tek işlem için çok büyük. Parçalara böl.",
+      "state_changed": "Bu arada değişti. Yenileyip tekrar dene.",
+      "invalid_fields": "Bazı alanlar kurallarına uymuyor. İşaretli alanlara bak.",
+      "unknown_field": "Bu koleksiyonda bu anahtara sahip bir alan yok.",
+      "field_not_localized": "Ortak bir alan yalnızca orijinalde değiştirilebilir.",
+      "required_field": "Yayın için gereken alanlar boş. Onları doldur ya da taslak olarak bırak.",
+      "too_many_fields": "Bu, bir koleksiyonun ya da sitenin alabileceğinden fazla alan.",
+      "field_key_reserved": "Bu alan anahtarı kaydın kendisine ayrılmış.",
+      "field_key_duplicate": "İki alan aynı anahtarı kullanıyor.",
+      "field_option_duplicate": "Bir seçim alanının iki seçeneği aynı değere sahip.",
+      "field_bounds": "Bir sayı alanının en küçük değeri en büyük değerinden büyük.",
+      "field_change_needs_operation": "Bu değişiklik kayıtlı değerleri etkiler. Yeniden adlandırmak, türünü değiştirmek ya da kaldırmak için alanın menüsünü kullan.",
+      "operation_in_progress": "Bu koleksiyonda başka bir alan değişikliği hâlâ sürüyor.",
+      "field_values_unconvertible": "Bazı değerler dönüştürülemiyor. Silinmelerine izin ver ya da önce o kayıtları değiştir.",
+      "field_operation_incomplete": "Bu alan değişikliği henüz bitmedi ya da zaten geri alındı.",
+      "invalid_query": "Bu filtre ya da sıralama uymuyor: koleksiyonun liste alanlarını ve onların koşullarını kullan.",
+      "structured_data_invalid": "Yapılandırılmış veri ayarları bu koleksiyonun alanlarına uymuyor. İşaretli özelliklere bak.",
+      "invalid_expiry": "Sona erme için bu koleksiyonun bir tarih ya da tarih ve saat alanı gerekiyor.",
+      "list_field_in_use": "İçerik listesi bölümleri bu alana göre hâlâ filtreliyor ya da sıralıyor. Önce o sayfaları değiştir.",
+      "gates_unsupported": "Bu sitenin canlı sunucusu bunu henüz desteklemiyor. Önce siteyi dağıt, sonra tekrar dene.",
+      "entry_referenced": "Yayımlanmış kayıtlar bu kaydı hâlâ bir referans alanında gösteriyor. Önce onları yayından kaldır ya da değiştir.",
+      "reference_target_moved": "Yayımlanmış kayıtlar bu kaydı şu anki koleksiyonundan gösteriyor. Önce onları yayından kaldır ya da değiştir.",
+      "field_operation_running": "Bir alan değişikliği, değerleri bu koleksiyona giden referanslara dönüştürüyor. Bitmesini bekle.",
+      "unknown_entry": "Seçilen bir kayıt kullanılamıyor: silinmiş, arşivlenmiş ya da başka bir koleksiyonda.",
+      "fields_unsupported": "Bu sunucu henüz referans ve liste alanlarını desteklemiyor.",
+      "list_field_type": "Öğe listesi tutan bir alan listeleme alanı olamaz. Başka bir alan seç.",
+      "reference_listings_unsupported": "Bu sitenin canlı sunucusu henüz referansa göre listeleme veya filtreleme yapamıyor. Önce siteyi yayına al, sonra tekrar dene.",
+      "translation_group_in_use": "Bu kayda hâlâ çeviriler bağlı. Grubunu değiştirmeden önce onları taşı ya da bağlantılarını kaldır.",
+      "too_many_references": "Bir kayıt, tüm alanlarında toplam en fazla 100 referans tutabilir.",
+      "field_key_in_use": "Bu anahtar altında zaten değer tutan kayıtlar var. Başka bir anahtar seç.",
+      "reference_target_unknown": "Bir referans alanı, bu sitede olmayan bir koleksiyonu gösteriyor.",
+      "translation_shape_mismatch": "Çevrilen liste, orijinaldeki kadar öğe içermeli. Listenin tamamını gönder.",
+      "network": "Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.",
+      "status": "İstek başarısız oldu (HTTP {status})."
+    }
+  },
+  "agents": {
+    "description": "Anahtarlar; agent'ların, CI işlerinin ve MCP istemcilerinin sitelerinde çalışmasını sağlar. Her anahtarın bir modu vardır: agent'ın neyi kendi başına yapacağını, neyin senin onayını bekleyeceğini belirler. Her çağrı politika tarafından denetlenir ve sitenin etkinlik kaydına yazılır.",
+    "createKey": "Anahtar oluştur",
+    "search": "Anahtarlarda ara",
+    "columns": {
+      "name": "Ad",
+      "owner": "Oluşturan",
+      "mode": "Mod",
+      "scopes": "Yetkiler",
+      "created": "Oluşturulma",
+      "status": "Durum"
+    },
+    "views": {
+      "mine": "Senin anahtarların",
+      "all": "Tüm anahtarlar"
+    },
+    "all": {
+      "title": "Bu kurulumdaki tüm agent anahtarları",
+      "description": "Yönetici olarak herhangi bir anahtarın yükseltmesini bitirebilir ya da anahtarı iptal edebilirsin. Modunu değiştirmek ve yükseltmek yalnızca anahtarı oluşturan kişiye ait.",
+      "search": "Anahtar ya da kişi ara",
+      "empty": "Henüz agent anahtarı yok",
+      "emptyDescription": "Kişilerin oluşturduğu anahtarlar, kimin oluşturduğuyla birlikte burada görünür.",
+      "unknownOwner": "Ayrılmış üye",
+      "elevateOnlyCreator": "Bu anahtarı yalnızca onu oluşturan kişi yükseltebilir. Sen yükseltmeyi bitirebilir ya da anahtarı iptal edebilirsin."
+    },
+    "roleCap": "Rolün, agent anahtarlarına en fazla {mode} modunu verebilir.",
+    "narrowed": {
+      "badge": "Rolle daraltıldı",
+      "hint": "Oluşturan kişinin rolü bu anahtarın şu an yapabileceklerini sınırlıyor; çalıştığı yetkiler bunlar.",
+      "hintRole": "Oluşturan kişinin rolü artık {role}, bu yüzden anahtar bu yetkilerle çalışıyor. Sonradan terfi etse de anahtar yeniden genişlemez.",
+      "stored": "Verilen: {scopes}"
+    },
+    "active": "Etkin",
+    "disabled": "Devre dışı",
+    "never": "Süresiz",
+    "expires": "{when} tarihinde sona erer",
+    "unnamed": "Adsız anahtar",
+    "keyPrefix": "{start}…",
+    "fullAccess": "Tam erişim",
+    "scopesModeDefault": "Mod varsayılanı · {count} yetki",
+    "empty": "Henüz agent anahtarı yok",
+    "emptyDescription": "Her agent ya da otomasyon için ayrı bir anahtar oluştur, yalnızca ihtiyaç duyduğu yetkileri ver, iş bitince iptal et.",
+    "noMatches": "“{query}” ile eşleşen anahtar yok",
+    "notEnabledTitle": "Bu sunucu agent anahtarı veremiyor",
+    "notEnabledDescription": "Bu sunucu giriş gerektirmeden çalışıyor, bu yüzden anahtar üretemez. Kendi bilgisayarındaki agent'lar yine de cloudhal mcp ile stdio üzerinden bağlanabilir.",
+    "copyId": "Anahtar kimliğini kopyala",
+    "revoke": "İptal et",
+    "revokeKey": "Anahtarı iptal et",
+    "keyResource": "Agent anahtarı",
+    "revoked": "Anahtar iptal edildi",
+    "revokedDescription": "{name} artık Studio'ya erişemez.",
+    "scopes": {
+      "site:read": "Siteleri ve snapshot'ları görür",
+      "content:read": "Sayfaları ve makaleleri okur",
+      "content:write": "Sayfa ve makale oluşturur, düzenler, siler",
+      "asset:upload": "Medya yükler ve kendi yüklediklerini düzenler",
+      "asset:manage": "Tüm medyayı düzenler, emekliye ayırır ve siler",
+      "analytics:read": "Site istatistiklerini okur (kişisel veri yok)",
+      "site:write": "Site ayarlarını değiştirir",
+      "preview:create": "Taslak önizlemesi oluşturur",
+      "site:publish": "Bir snapshot'ı canlı siteye yayınlar",
+      "site:rollback": "Canlı siteyi geri alır",
+      "content:write:own": "Makale oluşturur ve kendi makalelerini değiştirir",
+      "content:draft:own": "Taslak yazar ve incelemeye gönderir",
+      "content:propose": "Gövde düzenlemeleri önerir; sen kabul eder ya da reddedersin",
+      "site:publish:own": "Tüm değişiklikler kendisininse yayınlar",
+      "comments:read": "Okur yorumlarını okur (e-postalar asla)",
+      "comments:moderate": "Yorumları etiketler ve gizler; onaylar sizi bekler",
+      "comments:moderate:own": "Kendi yazılarınızdaki yorumları etiketler ve gizler",
+      "comments:reply": "Yorumlara yanıt taslağı yazar; siz yayınlarsınız",
+      "comments:reply:own": "Kendi yazılarınızda yanıt taslağı yazar; siz yayınlarsınız",
+      "schedules:read": "Takvimi, yayın paketlerini ve otomasyon çalışmalarını görür",
+      "schedules:write": "Yayın paketi, ambargo ve yayından kaldırma önerir ve zamanlar",
+      "schedules:write:own": "Kendi sayfa ve makalelerinin yayınını zamanlar",
+      "releases:publish": "Yayın paketlerini onaylar; Otomatik modda düşük riskli olanlar sizsiz çalışır",
+      "releases:publish:own": "Tüm öğeler kendisininse yayın paketlerini onaylar"
+    },
+    "modes": {
+      "legend": "Mod",
+      "names": {
+        "plan": "Plan",
+        "manual": "Manuel",
+        "edits": "Düzenleme",
+        "auto": "Otomatik",
+        "bypass": "Bypass"
+      },
+      "descriptions": {
+        "plan": "Sitelerini okur ve önizleme oluşturur. Değişiklik önerebilir ama hiçbirini kendisi yapmaz.",
+        "manual": "Ne kadar küçük olursa olsun her değişiklikten önce sana sorar.",
+        "edits": "İçeriği serbestçe oluşturur ve düzenler. Her değişiklik snapshot'lanır ve geri alınabilir.",
+        "auto": "Düzenleme gibi çalışır; küçük makale yayınları ise sana sormadan canlıya çıkar.",
+        "bypass": "Hiçbir şey onay beklemez. Yalnızca kendi bilgisayarındaki cloudhal mcp için."
+      },
+      "waitsFor": "{mode, select, plan {Senin onayını bekler: hiçbir şey, çünkü hiçbir şeyi değiştiremez} manual {Senin onayını bekler: her düzenleme, yayın, geri alma ve silme} edits {Senin onayını bekler: yayın, geri alma ve silme} auto {Senin onayını bekler: büyük yayınlar, geri alma ve silme} bypass {Senin onayını bekler: hiçbir şey} other {Senin onayını bekler: her düzenleme, yayın, geri alma ve silme}}",
+      "risk": {
+        "safest": "En güvenli",
+        "recommended": "Önerilen",
+        "caution": "Dikkatli kullan"
+      },
+      "current": "Geçerli",
+      "bypassHint": "Hiçbir şeyin onay beklemediği Bypass modu anahtarlar için sunulmaz. Yalnızca kendi bilgisayarındaki yerel sunucuda vardır:",
+      "autoTitle": "Küçük yayınlar sana sormadan canlıya çıkar",
+      "autoDescription": "Otomatik modda yalnızca makale ekleyen ya da düzenleyen bir yayın hemen canlıya çıkar: hiçbir şey silinmez, sayfalar, menüler, site ayarları, sınıflandırmalar ve yönlendirmeler değişmez, en fazla {limit} değişiklik olur. Etkinlik kaydında otomatik onaylandı olarak görünür ve tek tıkla geri alabilirsin. Daha büyük yayınlar, geri alma ve silme yine senin onayını bekler.",
+      "autoConfirm": "Bu agent'ın benim onayım olmadan yayın yapabileceğini anlıyorum",
+      "autoConfirmRequired": "Otomatik modun ne yaptığını anladığını onayla"
+    },
+    "howModes": {
+      "title": "Modlar nasıl çalışır",
+      "description": "Mod, agent'ın neyi kendi başına yapacağını ve neyin senin onayını bekleyeceğini belirler. Asıl sınır yine yetkilerdir: mod hiçbir zaman daha fazlasını vermez.",
+      "columns": {
+        "mode": "Mod",
+        "edits": "İçerik",
+        "publish": "Yayın",
+        "rollback": "Geri alma, silme"
+      },
+      "rules": {
+        "denied": "Kapalı",
+        "waits": "Bekler",
+        "free": "Serbest",
+        "lowRisk": "Küçükse"
+      },
+      "rulesHint": {
+        "denied": "Agent bu modda bunu yapamaz.",
+        "waits": "Agent sorar; sen sitenin Etkinlik › Onaylar ekranında onaylarsın.",
+        "free": "Agent bunu kendi başına yapar. Her değişiklik snapshot'lanır.",
+        "lowRisk": "Yalnızca eklenen ya da düzenlenen makaleler, silme yok, en fazla {limit} değişiklik. Daha büyüğü senin onayını bekler."
+      },
+      "gated": "Anahtarla her zaman senin onayını bekler",
+      "bypass": "Bypass yalnızca kendi bilgisayarın için:"
+    },
+    "changeMode": {
+      "menu": "Modu değiştir",
+      "title": "Modu değiştir",
+      "description": "“{name}” bundan sonra nasıl çalışsın, seç.",
+      "from": "Şu an",
+      "to": "Yeni",
+      "nextCallTitle": "Agent'ın bir sonraki çağrısında geçerli olur",
+      "nextCall": "Hâlihazırda süren çağrılar mevcut modda tamamlanır. Değişiklik denetim kaydına yazılır.",
+      "submit": "Modu değiştir",
+      "failed": "Mod değiştirilemedi",
+      "changed": "Mod değiştirildi",
+      "changedDescription": "{name} artık {mode} modunda çalışıyor.",
+      "elevatedTitle": "{mode} moduna yükseltilmiş (bitiş: {time})",
+      "elevationKeeps": "Yükseltme bitişe ({time}) kadar sürer; ardından anahtar {mode} modunda çalışır.",
+      "elevationEnds": "{mode}, yükseltilmiş moda ulaştığı için bu değişiklik yükseltmeyi bitirir."
+    },
+    "elevate": {
+      "menu": "Geçici olarak yükselt",
+      "menuDisabled": "Zaten Otomatik modda; bir anahtarın alabileceği en bağımsız mod bu.",
+      "title": "Geçici olarak yükselt",
+      "description": "“{name}” bir süreliğine daha bağımsız bir modda çalışsın. Süre dolunca kendi moduna kendiliğinden döner.",
+      "ownMode": "Kendi modu",
+      "ownModeHint": "Değişmez. Yükseltme bitince anahtar bu moda döner.",
+      "legend": "Yükseltilecek mod",
+      "duration": "Süre",
+      "presets": {
+        "15": "15 dk",
+        "60": "1 saat",
+        "240": "4 saat",
+        "1440": "1 gün",
+        "custom": "Özel"
+      },
+      "customValue": "Özel süre",
+      "customUnit": "Birim",
+      "units": {
+        "minutes": "Dakika",
+        "hours": "Saat"
+      },
+      "customHint": "{min} ile {max} arasında.",
+      "customErrors": {
+        "invalid": "Bir sayı gir",
+        "tooShort": "En az {min}",
+        "tooLong": "En fazla {max}"
+      },
+      "reason": "Gerekçe",
+      "reasonPlaceholder": "ör. Lansman günü: küçük güncellemeleri kendisi yayınlasın",
+      "reasonHint": "İsteğe bağlı. Denetim kaydında görünür.",
+      "replacesTitle": "Bu, geçerli yükseltmenin yerini alır",
+      "replaces": "“{name}” şu an {mode} modunda çalışıyor (bitiş: {time}). Yeni yükseltme bunun yerine geçer.",
+      "now": "Şu an",
+      "elevated": "Yükseltilmiş",
+      "summary": "Bitiş: {time} ({duration} sonra). Ardından yeniden {from} modunda çalışır.",
+      "nextCall": "Agent'ın bir sonraki çağrısında geçerli olur. Anahtarın menüsünden erkenden bitirebilirsin.",
+      "submit": "Yükselt",
+      "failed": "Anahtar yükseltilemedi",
+      "done": "Anahtar yükseltildi",
+      "doneDescription": "{name} artık {mode} modunda çalışıyor (bitiş: {time}). Ardından yeniden {from} moduna döner."
+    },
+    "elevation": {
+      "left": "{time} kaldı",
+      "ownMode": "Kendi modu: {mode}",
+      "tooltip": "{who} tarafından {from} modundan yükseltildi, bitiş: {time}",
+      "requestedReason": "Agent istedi: “{reason}”",
+      "byYou": "Senin",
+      "temporary": "Geçici olarak yükseltilmiş",
+      "marker": "Geçici olarak {from} modundan yükseltildi, bitiş: {time}",
+      "endMenu": "Yükseltmeyi şimdi bitir",
+      "ended": "Yükseltme bitti",
+      "endedDescription": "{name} yeniden {mode} modunda çalışıyor.",
+      "endFailed": "Yükseltme bitirilemedi",
+      "bannerTitle": "{count, number} agent anahtarı yükseltilmiş durumda",
+      "bannerItem": "{name}: {from} → {to}, bitiş {time}",
+      "endNow": "Şimdi bitir",
+      "endAll": "Hepsini şimdi bitir",
+      "endsIn": "{time} sonra bitiyor",
+      "extendAll": "Hepsini {duration} uzat",
+      "howModes": "Bir süreliğine daha fazla bağımsızlık mı gerekiyor? Anahtarı Otomatik modda bırakmak yerine geçici olarak yükselt: süre dolunca kendi moduna kendiliğinden döner."
+    },
+    "create": {
+      "title": "Agent anahtarı oluştur",
+      "description": "Anahtar, açabildiğin her sitede seçtiğin modda bir agent olarak çalışır.",
+      "stepMode": "Adım 1 / 2 · Bir mod seç",
+      "stepDetails": "Adım 2 / 2 · Ad ve yetkiler",
+      "continue": "Devam et",
+      "mode": "Mod",
+      "changeMode": "Değiştir",
+      "name": "Ad",
+      "namePlaceholder": "ör. Dizüstündeki Claude Code",
+      "nameHint": "Agent etkinlik kaydında bu adla görünür.",
+      "nameRequired": "Anahtara bir ad ver",
+      "advanced": "Gelişmiş: yetkiler",
+      "advancedHint": "{mode} modu için önceden dolduruldu. Asıl sınır yetkilerdir; neyin senin onayını bekleyeceğine mod karar verir.",
+      "customised": "Özelleştirildi",
+      "resetScopes": "Modun yetkilerini kullan",
+      "missingScopesTitle": "Bu modun izin verdiği bazı şeyler çalışmayacak",
+      "missingScopes": "{scopes} olmadan agent, {mode} modunun izin verdiği her şeyi yapamaz.",
+      "scopes": "Yetkiler",
+      "scopesRequired": "En az bir yetki seç",
+      "groups": {
+        "read": "Okuma",
+        "write": "Yazma",
+        "release": "Yayınlama ve geri alma"
+      },
+      "groupHints": {
+        "read": "Araştıran, özetleyen ya da inceleyen agent'lar için yeterli.",
+        "write": "Her değişiklik snapshot'lanır ve geri alınabilir.",
+        "release": "Agent, ziyaretçilerin gördüğü sürümü değiştirebilir ya da değiştirmeyi isteyebilir."
+      },
+      "submit": "Anahtar oluştur",
+      "failed": "Anahtar oluşturulamadı",
+      "scopeAboveRole": "Rolün bu yetkiyi bir anahtara veremez.",
+      "scopeNarrowed": "Rolün {scope} yetkisini yalnızca kendi işin için verir.",
+      "errors": {
+        "scopeAboveRole": "Rolün bu yetkilerin bazılarını bir anahtara veremez. İşaretlerini kaldırıp yeniden dene.",
+        "modeAboveRole": "Rolün bu moddaki anahtarlara izin vermiyor. Daha az bağımsız bir mod seç."
+      }
+    },
+    "reveal": {
+      "title": "Yeni anahtarını kopyala",
+      "description": "“{name}” hazır. Agent'ın bu anahtarı bearer token olarak ya da x-api-key başlığında gönderir.",
+      "warningTitle": "Bu anahtarı bir daha göremeyeceksin",
+      "warning": "Şimdi parola yöneticine ya da agent'ın gizli anahtar deposuna kaydet. Kaybedersen iptal edip yenisini oluştur.",
+      "key": "Agent anahtarı",
+      "config": "İstemci yapılandırması",
+      "done": "Anahtarı kaydettim"
+    },
+    "connect": {
+      "title": "Bir MCP istemcisi bağla",
+      "description": "Agent'lar Studio'ya bu adresteki MCP üzerinden ulaşır ve anahtarlarını bir başlıkta gönderir. Bağlandığında agent'a anahtarının modu bildirilir; böylece neyin senin onayını bekleyeceğini bilir.",
+      "endpoint": "MCP adresi",
+      "header": "Başlık",
+      "client": "İstemci",
+      "clients": {
+        "claude": "Claude Code",
+        "codex": "Codex",
+        "cursor": "Cursor",
+        "vscode": "VS Code",
+        "generic": "Diğer istemci",
+        "stdio": "Yerel (stdio)"
+      },
+      "hints": {
+        "claude": "Bir terminalde çalıştır, sonra bağlantıyı Claude Code içinde /mcp ile kontrol et.",
+        "codex": "Codex anahtarı CLOUDHAL_API_KEY değişkeninden okur ve bearer token olarak gönderir. export satırını kabuk profiline ekle ki Codex her başladığında anahtar tanımlı olsun.",
+        "cursor": "~/.cursor/mcp.json dosyasına ya da bir projede .cursor/mcp.json dosyasına yapıştır. Dosya anahtarı içerir; sürüm kontrolünün dışında tut.",
+        "vscode": "Projende .vscode/mcp.json olarak kaydet. VS Code anahtarı bir kez sorar ve gizli deposunda saklar.",
+        "generic": "Streamable HTTP konuşan her istemci: bu URL ve Authorization başlığında bearer token olarak anahtar. x-api-key başlığı da çalışır.",
+        "stdio": "Kendi bilgisayarında stdio sunucusunu site klasörünün içinde çalıştır; anahtar gerekmez. --mode nasıl çalışacağını belirler; bypass yalnızca burada mümkündür."
+      }
+    }
+  },
+  "activity": {
+    "search": "Araç, aktör ya da skill ara",
+    "refresh": "Etkinliği yenile",
+    "filters": {
+      "label": "Filtreler",
+      "kind": "Aktör türü",
+      "decision": "Karar",
+      "allKinds": "Tüm aktörler",
+      "allDecisions": "Tüm kararlar"
+    },
+    "kinds": {
+      "agent": "Agent",
+      "human": "Kişi",
+      "system": "Sistem"
+    },
+    "decisions": {
+      "allow": "İzin verildi",
+      "deny": "Reddedildi",
+      "approval-required": "Onay bekliyor"
+    },
+    "outcomes": {
+      "ok": "Başarılı",
+      "error": "Başarısız",
+      "pending": "Beklemede"
+    },
+    "columns": {
+      "when": "Ne zaman",
+      "actor": "Aktör",
+      "tool": "Araç",
+      "decision": "Karar",
+      "outcome": "Sonuç",
+      "skill": "Skill",
+      "snapshot": "Snapshot"
+    },
+    "empty": "Henüz etkinlik yok",
+    "emptyDescription": "Bir agent'ın ya da kişinin MCP üzerinden yaptığı her araç çağrısı burada kayıt altına alınır: izin verilen, reddedilen ya da onay bekleyen.",
+    "noMatches": "Bu filtrelere uyan olay yok",
+    "noMatchesDescription": "Filtreler şu ana kadar yüklenen olaylara uygulanır. Daha eskilere bakmak için daha fazla yükle.",
+    "clearFilters": "Filtreleri temizle",
+    "showing": "Yüklenen {loaded} olaydan {shown} tanesi gösteriliyor",
+    "allLoaded": "Kaydedilen ilk olaya ulaştın.",
+    "loadMore": "Daha fazla yükle",
+    "notEnabledTitle": "Bu sunucu etkinlik kaydı tutmuyor",
+    "notEnabledDescription": "Agent ve insan araç çağrılarının hepsini kaydetmek için Studio'yu cloudhal studio ile çalıştır.",
+    "ownOnlyTitle": "Senin etkinliğin",
+    "ownOnly": "Bu sitede senin ve agent'larının yaptıklarını görüyorsun. Editörler ve üstü herkesin etkinliğini görür.",
+    "viewEvent": "Ayrıntıları göster",
+    "detail": {
+      "when": "Zaman",
+      "actor": "Aktör",
+      "decision": "Karar",
+      "outcome": "Sonuç",
+      "skill": "Skill",
+      "duration": "Süre",
+      "durationValue": "{ms} ms",
+      "snapshot": "Snapshot",
+      "viewChanges": "Değişiklikleri gör",
+      "reason": "Gerekçe",
+      "input": "Girdi",
+      "noInput": "Bu çağrının girdisi yoktu.",
+      "event": "Olay #{id}",
+      "mode": "Mod",
+      "modeHint": "Agent bu çağrıyı yaptığında anahtarının modu.",
+      "elevation": "Yükseltme",
+      "elevationHint": "Anahtarın kendi modu {from}. Sahibi bir süreliğine daha fazla bağımsızlık tanıdı; yükseltme bitince anahtar yeniden {from} modunda çalışır.",
+      "elevationGranted": "Verilen yükseltme",
+      "elevationGrantedUntil": "{mode} modu (bitiş: {time}). Ardından yeniden {from} moduna döner.",
+      "requestedByAgent": "Agent'ın isteğine yanıt"
+    },
+    "autoApproved": "Otomatik onaylandı",
+    "autoApprovedHint": "Bir kişi onaylamadan canlıya çıktı: agent Otomatik modda çalışıyor ve bu yayın düşük riskliydi.",
+    "autoApprovedTitle": "Bir kişi onaylamadan yayınlandı",
+    "autoApprovedCount": "Yayınlanan makale değişikliği: {count}",
+    "autoApprovedDescription": "Agent Otomatik modda çalışıyor ve bu yayın yalnızca makale ekledi ya da düzenledi. Snapshot'lar ekranından geri alabilirsin.",
+    "autoApprovedDescriptionCount": "Agent Otomatik modda çalışıyor ve bu yayın yalnızca makale ekledi ya da düzenledi (toplam {count}). Snapshot'lar ekranından geri alabilirsin.",
+    "requestedByAgent": "Agent istedi",
+    "requestedByAgentHint": "Bu yükseltmeyi agent istedi; bir kişi Onaylar ekranında verdi.",
+    "recent": "Son etkinlikler",
+    "recentEmpty": "Henüz agent etkinliği yok",
+    "recentEmptyDescription": "Bir agent bağla, araç çağrıları burada görünsün."
+  },
+  "account": {
+    "description": "Profilin, nasıl giriş yaptığın ve bu Studio'ya başka kimlerin girebileceği.",
+    "sections": {
+      "profile": "Profil",
+      "password": "Şifre",
+      "sessions": "Etkin oturumlar",
+      "notifications": "Bildirimler",
+      "access": "Studio erişimi",
+      "server": "Bu sunucu"
+    },
+    "notifications": {
+      "description": "Üst çubuktaki zil, bitmek üzere olan yükseltmeleri ve yükseltme isteyen agent'ları listeler. Studio arka plandaki bir sekmedeyken de sana haber verebilir.",
+      "switch": "Bir yükseltme bitmek üzereyken ya da bir agent yükseltme istediğinde bu tarayıcıda bana bildir",
+      "switchHint": "Yalnızca Studio bir sekmede açıkken. Her bildirim bir kez gösterilir.",
+      "permission": "Tarayıcı izni",
+      "permissions": {
+        "granted": "İzin verildi",
+        "default": "Henüz sorulmadı",
+        "denied": "Engellendi"
+      },
+      "permissionHints": {
+        "granted": "Bu tarayıcı Studio'nun bildirim göstermesine izin veriyor.",
+        "default": "Bildirimleri açtığında tarayıcın izin ister.",
+        "denied": "Bunu Studio değil, tarayıcın değiştirir."
+      },
+      "deniedTitle": "Studio'nun bildirimleri engellenmiş",
+      "denied": "Açmak için tarayıcının site ayarlarında (adres çubuğundaki simge) bu siteye bildirim izni ver, sonra Studio'yu yeniden yükle.",
+      "unsupported": "Bu tarayıcı bildirim gösteremiyor. Üst çubuktaki zil yine her şeyi listeler.",
+      "enabled": "Tarayıcı bildirimleri açık",
+      "test": "Deneme bildirimi gönder",
+      "testTitle": "Bildirimler açık",
+      "testBody": "Bir yükseltme bitmek üzereyken ya da bir agent yükseltme istediğinde Studio sana böyle haber verir."
+    },
+    "profile": {
+      "description": "Studio'da ve her sitenin etkinlik kaydında nasıl göründüğün.",
+      "name": "Ad",
+      "nameHint": "Yaptığın değişikliklerin ve onayların yanında görünür.",
+      "email": "E-posta",
+      "emailHint": "Bu adresle giriş yapıyorsun. Buradan değiştirilemez.",
+      "memberSince": "{date} tarihinden beri üye",
+      "actorId": "Aktör kimliği",
+      "actorIdHint": "Etkinlik kaydı ve snapshot'lar seni bununla tanır.",
+      "role": "Rol",
+      "roleHint": "Burada neler yapabileceğin. Bir Yönetici ya da Sahip değiştirebilir.",
+      "saved": "Profil kaydedildi",
+      "failed": "Profilin kaydedilemedi",
+      "errors": {
+        "required": "Adını yaz",
+        "tooLong": "En fazla {max} karakter kullan"
+      }
+    },
+    "password": {
+      "description": "Başka hiçbir yerde kullanmadığın uzun bir parola cümlesi seç.",
+      "current": "Mevcut şifre",
+      "new": "Yeni şifre",
+      "newHint": "En az {min} karakter.",
+      "confirmHint": "Yeni şifreyi tekrar yaz.",
+      "confirm": "Yeni şifreyi doğrula",
+      "show": "Şifreyi göster",
+      "hide": "Şifreyi gizle",
+      "signOutOthers": "Diğer tüm oturumlardan çıkış yap",
+      "signOutOthersHint": "Eski şifreni başka birinin bildiğinden şüpheleniyorsan önerilir.",
+      "submit": "Şifreyi değiştir",
+      "changed": "Şifre değiştirildi",
+      "changedOthers": "Diğer oturumların kapatıldı.",
+      "failed": "Şifren değiştirilemedi",
+      "errors": {
+        "currentRequired": "Mevcut şifreni yaz",
+        "currentWrong": "Mevcut şifren bu değil",
+        "newRequired": "Yeni bir şifre yaz",
+        "tooShort": "En az {min} karakter kullan",
+        "tooLong": "En fazla {max} karakter kullan",
+        "same": "Mevcut şifrenden farklı bir şifre seç",
+        "confirmRequired": "Yeni şifreyi tekrar yaz",
+        "mismatch": "Şifreler eşleşmiyor"
+      }
+    },
+    "sessions": {
+      "showAll": "Tümünü göster ({count})",
+      "showFewer": "Daha az göster",
+      "description": "Hesabına giriş yapmış tarayıcılar ve istemciler. Tanımadığın her oturumu kapat. Agent anahtarları Agent'lar altında listelenir.",
+      "columns": {
+        "device": "Cihaz",
+        "ip": "IP adresi",
+        "lastActive": "Son etkinlik",
+        "signedIn": "Giriş"
+      },
+      "current": "Bu cihaz",
+      "unknownDevice": "Bilinmeyen cihaz",
+      "unknownIp": "Bilinmiyor",
+      "deviceOn": "{os} üzerinde {browser}",
+      "revoke": "Çıkış yap",
+      "revokeLabel": "{device} oturumunu kapat",
+      "signOutOthers": "Diğer oturumları kapat",
+      "onlyThis": "Tek etkin oturumun bu.",
+      "count": "{count} etkin",
+      "revokeTitle": "Bu oturum kapatılsın mı?",
+      "revokeDescription": "{device} yeniden giriş yapmak zorunda kalacak.",
+      "revokeOthersTitle": "Diğer tüm oturumlar kapatılsın mı?",
+      "revokeOthersDescription": "Bu oturum dışındaki her tarayıcı ve istemci yeniden giriş yapmak zorunda kalacak. Agent anahtarları çalışmaya devam eder.",
+      "revoked": "Oturum kapatıldı",
+      "revokedOthers": "Diğer oturumlar kapatıldı",
+      "staleTitle": "Oturumlarını görmek için yeniden giriş yap",
+      "staleDescription": "Güvenliğin için oturum listesi son 24 saat içinde yapılmış bir giriş ister.",
+      "signInAgain": "Yeniden giriş yap"
+    },
+    "access": {
+      "description": "Bu Studio'da kimlerin hesap açabileceği. Burada değil, sunucunun çalıştığı yerde ayarlanır.",
+      "signUp": "Kayıt",
+      "policies": {
+        "first-user": "Yalnızca sahip",
+        "closed": "Kapalı",
+        "open": "Herkese açık",
+        "unknown": "Bildirilmedi"
+      },
+      "explanations": {
+        "first-user": "İlk kayıt olan kişi sahip oldu ve kayıt hemen ardından kapandı. Başka birinin hesabını sahibin açması gerekir.",
+        "closed": "Kimse kayıt olamaz. Hesapları sahip açar.",
+        "open": "Bu adrese ulaşabilen herkes hesap açabilir ve her hesap tüm sitelere tam erişim alır.",
+        "unknown": "Bu sunucu kaydın nasıl ayarlandığını bildirmiyor."
+      },
+      "openWarningTitle": "Herkes kayıt olabilir",
+      "openWarning": "Her hesap tüm sitelere tam erişim alır. Bu adresi paylaşmadan önce kaydı kapat.",
+      "howToChange": "Cloudflare'de admin Worker'ındaki CLOUDHAL_SIGNUP değişkenini open ya da closed yap (boş bırakılırsa yalnızca sahip). Kendi bilgisayarındaki cloudhal studio her zaman yalnızca sahip modundadır.",
+      "serverDescription": "Bu Studio kurulumunun çalıştırdıkları.",
+      "features": {
+        "members": "Ekip ve roller",
+        "agentKeys": "Agent anahtarları",
+        "mcp": "MCP sunucusu",
+        "mcpOauth": "MCP istemcileri için OAuth",
+        "activity": "Etkinlik kaydı",
+        "previewLinks": "Önizleme bağlantıları",
+        "deployTransfer": "Dağıtım ve aktarım",
+        "approvals": "Studio'da onaylar",
+        "elevationRequests": "Yükseltme istekleri"
+      },
+      "featureHints": {
+        "members": "Kişiler davet bağlantısıyla katılır ve bir rolle çalışır: Sahip, Yönetici, Editör, Yazar ya da Katkıcı.",
+        "agentKeys": "Agent'lar ve CI işleri oluşturduğun anahtarlarla giriş yapar.",
+        "mcp": "Agent'lar /mcp adresinden bağlanır.",
+        "mcpOauth": "Bu Studio'ya kayıtlı MCP istemcileri /mcp adresinde OAuth ile giriş yapar; her bağlantıyı sen onaylarsın.",
+        "activity": "Her araç çağrısı site bazında kaydedilir.",
+        "previewLinks": "Dağıtılmış sitede taslakları gösteren imzalı bağlantılar.",
+        "deployTransfer": "cloudhal push ve pull bu sunucuya ulaşabilir.",
+        "approvals": "Ajanların yayınlama, geri alma ve silme istekleri burada bir kişinin kararını bekler.",
+        "elevationRequests": "Agent'lar bir süreliğine daha bağımsız bir mod isteyebilir; bir kişi bunu Onaylar ekranında verir."
+      }
+    }
+  },
+  "siteSettings": {
+    "sections": {
+      "general": "Genel",
+      "domains": "Alan adları",
+      "collections": "Koleksiyonlar",
+      "appearance": "Görünüm",
+      "design": "Tasarım kuralları",
+      "previews": "Önizleme bağlantıları"
+    },
+    "design": {
+      "description": "Markdown biçiminde marka ve tasarım kurallarınız (DESIGN.md). Her ajan ve Build chat inşa etmeden önce bunları okur: sitenin amacı, renkleri ve yazısı, tercih edilecek düzenler ve bileşenler, sayfa tarifleri ve kaçınılacaklar. Seçimleri yönlendirir, izinleri asla değiştirmez.",
+      "label": "Bu sitenin kuralları",
+      "placeholder": "## Brand\nSitenin amacı, okuru, sesi.\n\n## Layout\n…",
+      "template": "Başlıklardan başla",
+      "theme": "{theme} temasının kuralları",
+      "themeHint": "Ajanlar önce bunları okur; farklı olduğu yerde sizin kurallarınız geçerlidir.",
+      "noTheme": "{theme} teması tasarım kuralı içermiyor.",
+      "warnings": "Göz atmaya değer",
+      "saved": "Tasarım kuralları kaydedildi",
+      "failed": "Tasarım kuralları kaydedilemedi",
+      "count": "{count} / {max} karakter",
+      "agentHint": "Ajanlar değişiklik önerebilir; öneriler Onaylar bölümünde bir kişiyi bekler."
+    },
+    "appearance": {
+      "description": "{theme} temasının değiştirmenize izin verdiği renkler, yazı ve biçimler.",
+      "none": "{theme} temasında değiştirilebilecek tasarım ayarı yok.",
+      "publishHint": "Kaydedilen değişiklikler bir sonraki yayında sitede görünür.",
+      "saved": "Görünüm kaydedildi",
+      "failed": "Görünüm kaydedilemedi"
+    },
+    "collections": {
+      "description": "Her koleksiyonun girdilerinin sitede nerede durduğu. Bir öneki değiştirmek o koleksiyondaki her girdinin adresini taşır; eski adresler kalıcı bir yönlendirmeyle çalışmaya devam eder. Varsayılan için, yani koleksiyonun kendi adı için alanı boş bırak. Yeni adresler bir sonraki yayında canlıya çıkar.",
+      "preview": "Girdiler {url} gibi adreslerde duruyor",
+      "previewMoved": "Girdiler {url} gibi adreslerde duracak. Eski adres {old} oraya yönlendirir.",
+      "exampleSlug": "yazim",
+      "empty": "Henüz koleksiyon yok",
+      "emptyDescription": "Sitede yazılar ya da başka girdiler olduğunda koleksiyonlar burada görünür.",
+      "saved": "Koleksiyonlar kaydedildi",
+      "failed": "Koleksiyonlar kaydedilemedi",
+      "errors": {
+        "slash": "/blog gibi bir eğik çizgiyle başla",
+        "trailingSlash": "Sondaki eğik çizgiyi kaldır",
+        "invalid": "Eğik çizgiler arasında küçük harf, rakam ve kısa çizgi kullan; /blog ya da /docs/guides gibi"
+      }
+    },
+    "conflictTitle": "Bu site başka bir yerde değişti",
+    "conflictDescription": "Sen açtıktan sonra bir kişi ya da agent bu siteyi kaydetti. En son sürümü yükle, değişikliğini kontrol et ve yeniden kaydet.",
+    "loadLatest": "En son sürümü yükle",
+    "general": {
+      "description": "Agent'ların ve temaların bu site için gördüğü temel bilgiler.",
+      "name": "Site adı",
+      "nameHint": "Studio'da görünür ve temanın kullanımına açıktır.",
+      "slug": "Slug",
+      "slugHint": "Siteyi CLI'da ve API'de tanımlar. Değiştirilemez.",
+      "siteId": "Site kimliği",
+      "defaultLocale": "Varsayılan dil",
+      "defaultLocaleHint": "Dil belirtmeyen yeni sayfa ve makaleler için kullanılır.",
+      "locales": "Diller",
+      "localesHint": "Bu sitenin yayın yaptığı diller.",
+      "saved": "Ayarlar kaydedildi",
+      "failed": "Ayarlar kaydedilemedi",
+      "errors": {
+        "required": "Siteye bir ad ver",
+        "tooLong": "En fazla {max} karakter kullan"
+      }
+    },
+    "domains": {
+      "description": "Bu siteyi sunan alan adları. Önizleme bağlantıları birincil alan adını kullanır.",
+      "dnsHint": "Buraya eklenen alan adı siteye kaydedilir. DNS kaydını dağıtımına ayrıca yönlendirmen gerekir.",
+      "columns": {
+        "hostname": "Alan adı",
+        "role": "Rol"
+      },
+      "primary": "Birincil",
+      "alias": "Ek alan adı",
+      "add": "Alan adı ekle",
+      "hostname": "Alan adı",
+      "placeholder": "www.ornek.com",
+      "makePrimary": "Birincil yap",
+      "remove": "Alan adını kaldır",
+      "visit": "Ziyaret et",
+      "empty": "Henüz alan adı yok",
+      "emptyDescription": "Ziyaretçilerin kullandığı alan adını ekle. O zamana kadar önizleme bağlantıları URL'siz, yalnızca bir token olarak gelir.",
+      "added": "Alan adı eklendi",
+      "addedDescription": "{hostname} artık bu siteyi sunuyor.",
+      "addedPrimaryDescription": "{hostname} birincil alan adı oldu.",
+      "removed": "Alan adı kaldırıldı",
+      "primaryChanged": "Birincil alan adı değişti",
+      "primaryChangedDescription": "{hostname} artık birincil alan adı.",
+      "removeTitle": "{hostname} kaldırılsın mı?",
+      "removeDescription": "Site bu alan adını artık listelemez. DNS kaydına dokunulmaz.",
+      "removePrimaryDetail": "{next} birincil alan adı olur.",
+      "removeLastDetail": "Sitenin alan adı kalmaz; önizleme bağlantıları URL içermez.",
+      "failed": "Alan adları güncellenemedi",
+      "errors": {
+        "required": "Bir alan adı yaz",
+        "invalid": "blog.ornek.com gibi bir alan adı kullan: harf, rakam ve tire; port yok",
+        "tooLong": "Alan adları en fazla 253 karakter olabilir",
+        "duplicate": "Bu sitede bu alan adı zaten var"
+      }
+    },
+    "previews": {
+      "description": "Studio hesabı olmayan birinin dağıtılmış sitede taslakları ya da önceki bir snapshot'ı görmesini sağlayan imzalı bağlantılar.",
+      "target": "Göster",
+      "targets": {
+        "live": "Güncel taslaklar",
+        "snapshot": "Bir snapshot"
+      },
+      "targetHints": {
+        "live": "Studio'da kaydedilen her şey, yayında olsun olmasın.",
+        "snapshot": "Sitenin o snapshot'taki hâli, birebir."
+      },
+      "snapshot": "Snapshot",
+      "snapshotPlaceholder": "Bir snapshot seç",
+      "noSnapshots": "Bu sitenin henüz snapshot'ı yok.",
+      "snapshotRequired": "Bir snapshot seç",
+      "live": "canlı",
+      "path": "Sayfa",
+      "pathHint": "Ana sayfa için boş bırak.",
+      "pathPlaceholder": "blog/merhaba",
+      "pathInvalid": "Tam bir URL değil, /blog/merhaba gibi bir yol kullan",
+      "ttl": "Geçerlilik süresi",
+      "ttls": {
+        "1h": "1 saat",
+        "1d": "1 gün",
+        "7d": "7 gün"
+      },
+      "create": "Bağlantı oluştur",
+      "created": "Önizleme bağlantısı oluşturuldu",
+      "result": "Önizleme bağlantısı",
+      "expires": "{when} sona erer",
+      "opens": "{path} sayfasını açar",
+      "showing": {
+        "live": "Taslaklar",
+        "snapshot": "Snapshot"
+      },
+      "openLink": "Bağlantıyı aç",
+      "token": "Token",
+      "noDomainTitle": "Sitenin alan adı yok, bu yüzden tam bir URL yok",
+      "noDomainDescription": "Yukarıdan bir alan adı ekle ya da dağıtılmış sitenin adresinin sonuna ?cloudhal-preview= ve bu token'ı ekle.",
+      "revokeHint": "Bağlantılar tek tek iptal edilemez; süreleri dolunca çalışmaz olur. Önizleme gizli anahtarını yenilemek tüm bağlantıları bir anda geçersiz kılar.",
+      "notEnabledTitle": "Bu sunucuda önizleme bağlantıları açık değil",
+      "notEnabledDescription": "Bağlantıları imzalamak için admin Worker'ında CLOUDHAL_PREVIEW_SECRET gizli anahtarını tanımla. Kendi bilgisayarındaki cloudhal studio taslakları düzenleyici önizlemesinde gösterir.",
+      "failed": "Bağlantı oluşturulamadı"
+    }
+  },
+  "skills": {
+    "description": "Agent'ların MCP üzerinden okuduğu çalışma kılavuzları. Bir skill altında yapılan çağrı yalnızca o skill'in bildirdiği yetkileri kullanabilir; listelediği araçlar her zaman bir kişinin onayını bekler.",
+    "search": "Skill'lerde ara",
+    "columns": {
+      "skill": "Skill",
+      "scopes": "Yetkiler",
+      "approval": "Onay gerektirenler",
+      "references": "Kaynaklar"
+    },
+    "none": "Yok",
+    "referenceCount": "{count, number} dosya",
+    "empty": "Yüklü skill yok",
+    "emptyDescription": "Projendeki skills/ klasörüne SKILL.md içeren bir klasör ekle, sonra Studio'yu yeniden başlat.",
+    "noMatches": "“{query}” ile eşleşen skill yok",
+    "notEnabledTitle": "Bu sunucu MCP çalıştırmıyor",
+    "notEnabledDescription": "Skill'ler agent'lara MCP üzerinden ulaşır. Onları sunmak için Studio'yu cloudhal studio ile başlat ya da admin Worker'ını dağıt.",
+    "view": "Ayrıntıları göster",
+    "detail": {
+      "scopes": "Yetkiler",
+      "scopesHint": "Bu skill altındaki çağrılar en fazla bunları kullanabilir; anahtarın sahip olduğundan fazlasını asla.",
+      "approval": "Her zaman bir kişi onaylar",
+      "approvalHint": "Bu skill altında bu araçlar, anahtar neye izin verirse versin bir insanı bekler.",
+      "noApproval": "Zaten her zaman onay isteyen araçlar dışında ek onay yok.",
+      "requires": "Gerektirir",
+      "references": "Kaynak dosyalar",
+      "noReferences": "Kaynak dosya yok.",
+      "resource": "MCP kaynağı",
+      "call": "Bu skill altında bir araç çağır"
+    },
+    "how": {
+      "title": "Agent'lar skill'leri nasıl kullanır",
+      "steps": {
+        "read": "Agent skill:// kaynaklarını listeler ve işe uyan SKILL.md'yi okur.",
+        "declare": "Her araç çağrısı skill'in adını istek meta verisinde bildirir:",
+        "narrow": "Politika o çağrıyı skill'in yetkileriyle sınırlar; anahtarın kendi yetkilerinin ötesine asla geçmez.",
+        "approve": "Skill'in onaya bağladığı araçlar bir kişi evet diyene kadar bekler."
+      },
+      "example": "Bir skill altında araç çağrısı"
+    },
+    "add": {
+      "title": "Kendi skill'ini ekle",
+      "description": "Studio skill'leri projendeki skills/ klasöründen yükler. Klasör yoksa resmi seti sunar."
+    }
+  },
+  "notifications": {
+    "title": "Bildirimler",
+    "bellCount": "Bildirimler ({count})",
+    "empty": "Bekleyen bir şey yok",
+    "emptyDescription": "Bir yükseltme bitmek üzereyken ya da bir agent yükseltme istediğinde burada görünür.",
+    "settings": "Bildirim ayarları",
+    "openAgents": "Agent'ları aç",
+    "openTeam": "Ekibi aç",
+    "memberJoined": {
+      "title": "{name} katıldı",
+      "body": "davetini kabul etti.",
+      "toast": "Davetini kabul etti ve artık {role} olarak çalışıyor."
+    },
+    "roleChanged": {
+      "title": "Rolün artık {role}",
+      "body": "{name} değiştirdi. Senin ve agent'larının yapabilecekleri de buna göre değişti."
+    },
+    "ending": {
+      "title": "Yükseltme bitmek üzere",
+      "sentence": "{name}: {mode} modu {left} sonra bitiyor ({time}). Ardından yeniden {from} moduna döner."
+    },
+    "request": {
+      "title": "{agent}, {mode} modu istiyor · {duration}",
+      "reason": "“{reason}”",
+      "review": "İncele"
+    },
+    "comments": {
+      "pending": {
+        "title": "{count, number} yorum onay bekliyor",
+        "body": "En eskisi {age} bekliyor.",
+        "bodyNew": "Biri onaylayana kadar kimse görmez."
+      },
+      "reported": {
+        "title": "{count, number} yorum bildirildi",
+        "body": "Okurlar bu yorumları işaretledi. Bildirim tek başına hiçbir şeyi gizlemez."
+      },
+      "paused": {
+        "title": "Yorumlar bugün için durduruldu",
+        "body": "Günlük sınıra ({cap}) ulaşıldı. Yeni yorumlar gece yarısına (UTC) kadar kabul edilmiyor."
+      },
+      "purgeWaiting": {
+        "title": "Gizlenen bir yorum canlı sayfada hâlâ görünüyor olabilir",
+        "body": "{count} sayfa önbelleğin yenilenmesini bekliyor.",
+        "purge": "Site önbelleğini temizle",
+        "purged": "Sitenin önbelleği temizlendi",
+        "failed": "Önbellek temizlenemedi"
+      },
+      "approval": {
+        "title": "{agent} yorumlar için onay istiyor",
+        "tools": {
+          "moderate": "Yorumları onaylamak ya da geri yüklemek istiyor. Sen onaylayınca herkese açık olurlar.",
+          "reply": "Senin adınla yayımlanacak bir yanıt taslağı hazırladı.",
+          "thread": "Bir yazıda yorumları yeniden açmak istiyor.",
+          "label": "Yorumlara etiket eklemek istiyor."
+        }
+      },
+      "review": "İncele",
+      "open": "Yorumları aç",
+      "settings": "Yorum ayarları"
+    },
+    "toast": {
+      "endingTitle": "{name}: {mode} modu {left} sonra bitiyor",
+      "endingBody": "{time} itibarıyla yeniden {from} moduna döner. Agent'ın hâlâ ihtiyacı varsa uzat."
+    },
+    "extend": {
+      "button": "{duration} uzat",
+      "group": "Yükseltmeyi uzat",
+      "more": "Diğer süreler",
+      "fromNow": "Şu andan itibaren",
+      "presets": {
+        "30": "30 dk",
+        "60": "1 saat",
+        "240": "4 saat"
+      },
+      "presetUntil": "{duration} · bitiş {time}",
+      "done": "Yükseltme uzatıldı",
+      "failed": "Yükseltme uzatılamadı",
+      "gone": "Bu yükseltme zaten bitti",
+      "goneDescription": "Hiçbir şey uzatılmadı. Anahtarı yeniden yükseltmek için Agent'lar sayfasında Geçici olarak yükselt'i kullan."
+    }
+  },
+  "approvals": {
+    "refresh": "Onayları yenile",
+    "pending": "Seni bekleyenler",
+    "pendingDescription": "Onay, agent'ın tam o çağrıyı bir kez yapmasına izin verir ya da istediği yükseltmeyi verir. Reddedersen agent'a bildirilir.",
+    "history": "Geçmiş",
+    "noPending": "Seni bekleyen bir şey yok",
+    "noPendingDescription": "Bir agent yayınlamak, geri almak, silmek ya da bir süreliğine daha bağımsız bir modda çalışmak istediğinde ya da Manuel moddaki bir agent bir şeyi değiştirmek istediğinde isteği burada görünür ve agent senin kararını bekler.",
+    "elevation": {
+      "badge": "Yükseltme isteği",
+      "sentence": "{agent}, {duration} boyunca {mode} modunda çalışmak istiyor.",
+      "history": "{mode} moduna yükseltme · {duration}",
+      "historyShortened": "{mode} moduna yükseltme · {duration} (istenen: {asked})",
+      "reasonLabel": "Agent'ın gerekçesi",
+      "noReason": "Agent bir gerekçe belirtmedi.",
+      "untilIfNow": "Şimdi onaylarsan bitiş: {time}",
+      "hint": "Onaylarsan yükseltme agent'ın anahtarına seçtiğin süre için verilir; süre dolunca anahtar kendi moduna kendiliğinden döner. Sitede hiçbir şey değişmez.",
+      "granted": "Verildi",
+      "cannotTake": "{agent} anahtarının kendi modu artık {own}; verilecek bir şey yok. Agent'a bildirmek için isteği reddet.",
+      "title": "{agent} {mode} moduna yükseltilsin mi?",
+      "description": "İsteği {agent} gönderdi. Süreyi kısaltabilirsin, uzatamazsın.",
+      "mode": "Mod",
+      "modeFixed": "İstendiği gibi. Başka bir mod vermek için bu isteği reddet ve anahtarı Agent'lar sayfasından yükselt.",
+      "presetHours": "{count} sa",
+      "presetMinutes": "{count} dk",
+      "requested": "İstenen süre: {duration}. Daha kısası olur, daha uzunu olmaz.",
+      "summary": "{agent} {mode} modunda çalışır (bitiş: {time}). Ardından yeniden {from} moduna döner.",
+      "summaryNoOwn": "{agent} {mode} modunda çalışır (bitiş: {time}). Ardından kendi moduna döner.",
+      "nextCall": "Agent'ın bir sonraki çağrısında geçerli olur. Agent'lar sayfasından erkenden bitirebilirsin.",
+      "submit": "Yükseltmeyi ver",
+      "failed": "Yükseltme verilemedi",
+      "stillPending": "İstek beklemede kaldıkça listede durur. Reddedebilir ya da anahtar uygun olduğunda verebilirsin.",
+      "done": "Yükseltme verildi",
+      "doneDescription": "{agent} artık {mode} modunda çalışıyor (bitiş: {time}). Ardından yeniden {from} moduna döner.",
+      "doneDescriptionNoOwn": "{agent} artık {mode} modunda çalışıyor (bitiş: {time}).",
+      "asksFor": "{mode} modu istiyor",
+      "asksForTooltip": "{agent}, {duration} boyunca {mode} modunda çalışmak istiyor. Karar vermek için Onaylar'ı aç."
+    },
+    "manualPrompt": "{agent} Manuel modda çalışıyor, bu yüzden bu değişiklik senin onayını bekliyor: {tool}.",
+    "manualPromptShort": "Manuel mod: {tool}",
+    "bodyChanges": "Onaylarsan “{title}” içinde değişecekler",
+    "manualHint": "Manuel mod her değişiklikten önce sorar. Onaylarsan agent bu tek düzenlemeyi tam bu argümanlarla yapabilir; değişiklik her zamanki gibi snapshot'lanır.",
+    "autoHeldBack": "Otomatik mod küçük makale güncellemelerini kendisi yayınlar. Bu yayın senin onayını bekliyor, çünkü {reason}.",
+    "autoCheck": {
+      "removes-content": "içerik siliyor",
+      "nothing": "yayınlanacak yeni bir şey yok",
+      "structure": "sayfaları, menüleri, site ayarlarını, sınıflandırmaları ya da yönlendirmeleri değiştiriyor",
+      "too-many": "{changes} değişiklik içeriyor ve otomatik modun sınırı {limit}",
+      "media": "bir makale değişikliğine ait olmayan medya ekliyor ya da değiştiriyor",
+      "outside-window": "ajanın özerkliği bittikten sonra çalışacak",
+      "correction": "yayımlanmış bir makaleye düzeltme ekliyor",
+      "expires": "yayımlanmış bir kaydın, koleksiyonunun sona erme ayarına göre daha erken bitmesine yol açıyor"
+    },
+    "noHistory": "Henüz karar yok",
+    "noHistoryDescription": "Onaylanan, reddedilen, kullanılan ve süresi dolan istekler burada listelenir.",
+    "requested": "İstendi",
+    "expires": "Bitiş",
+    "expiresSoon": "Yakında sona eriyor",
+    "arguments": "Argümanlar",
+    "noArguments": "Bu çağrının argümanı yok.",
+    "approve": "Onayla",
+    "deny": "Reddet",
+    "withdraw": "Geri çek",
+    "withdrawn": "İstek geri çekildi",
+    "decide": {
+      "own_request": "Kendi isteğini onaylayamazsın. Rolü buna izin veren biri karar verir.",
+      "not_key_creator": "Bu agent'a daha fazla bağımsızlığı yalnızca anahtarını oluşturan kişi verebilir.",
+      "mode_above_role": "Rolün agent anahtarlarına en fazla {mode} modunu verebilir, bu yüzden bunu veremezsin.",
+      "missing_scope": "Rolün bu değişikliği yapamıyor, bu yüzden onaylayamazsın.",
+      "not_own": "İçinde sana ait olmayan işler var. Bir Editör ya da üstü karar verir."
+    },
+    "role": {
+      "waiting": "Bir Editör bekleniyor",
+      "yours": "Bunu sen istedin. İstersen geri çekebilirsin.",
+      "prompt": "{name} siteyi yayınlamak istiyor.",
+      "foreign": "Başka birinin yayınlanmış {count} makalesini içeriyor ve rolü yalnızca kendi işini yayınlayabiliyor.",
+      "structure": "Sayfaları, kategorileri, etiketleri ya da yönlendirmeleri değiştiriyor; rolü bunları tek başına yayınlayamaz.",
+      "generic": "Rolü bu değişiklikleri tek başına yayınlayamıyor.",
+      "published": "Onaylandı ve yayınlandı",
+      "publishedDescription": "{name} tarafından istenen yayın artık canlıda.",
+      "stateChanged": "Bu istekten sonra site değişti",
+      "stateChangedDescription": "İstek artık sitenin durumuyla eşleşmediği için kapatıldı. Güncel hâli kendin yayınlayabilirsin."
+    },
+    "approved": "İstek onaylandı",
+    "approvedDescription": "{agent} artık bu çağrıyı bir kez yapabilir.",
+    "denied": "İstek reddedildi",
+    "deniedDescription": "{agent} isteğin reddedildiğini öğrenecek.",
+    "failed": "Kararın kaydedilemedi",
+    "noLongerPending": "Bu istek artık beklemede değil",
+    "noLongerPendingDescription": "Bu arada karara bağlandı, kullanıldı ya da süresi doldu. Liste yenilendi.",
+    "statuses": {
+      "pending": "Beklemede",
+      "approved": "Onaylandı",
+      "denied": "Reddedildi",
+      "consumed": "Kullanıldı",
+      "expired": "Süresi doldu"
+    },
+    "columns": {
+      "request": "İstek",
+      "status": "Durum",
+      "agent": "İsteyen",
+      "requested": "İstendi",
+      "decided": "Karar"
+    },
+    "decidedBy": "{actor} tarafından",
+    "decidedByYou": "senin tarafından",
+    "notEnabledTitle": "Bu sunucu onay kaydı tutmuyor",
+    "notEnabledDescription": "Burada agent'ların yayınlama ve geri alma istekleri kendi MCP istemcilerinde onaylanır. Studio'da onay için cloudhal studio ya da admin Worker gerekir.",
+    "confirm": {
+      "title": "“{tool}” onaylansın mı?",
+      "requestedBy": "{agent} istedi",
+      "singleUseTitle": "Tek kullanımlık, sitenin şu anki hâli için",
+      "singleUse": "{agent} tam bu çağrıyı yalnızca bir kez yapabilir. Agent yeniden çağırmadan önce sitede herhangi bir şey değişirse onay geçersiz olur ve agent yeniden sormak zorunda kalır.",
+      "changes": "Yaklaşık değişiklikler",
+      "changesHint": "Canlı sürüm en yeni snapshot ile karşılaştırıldı. O snapshot'tan sonra kaydedilen düzenlemeler de yayınlanır ama burada sayılmaz.",
+      "viewChanges": "Değişiklikleri gör",
+      "first": "Henüz canlıda bir şey yok: bu yayın siteyi ilk kez herkese açar.",
+      "upToDate": "En yeni snapshot zaten canlıda; yalnızca ondan sonra kaydedilen düzenlemeler yayınlanır.",
+      "rollbackTarget": "Canlı site şu sürüme döner",
+      "deleteTarget": "Silinecek",
+      "submit": "Onayla"
+    },
+    "banner": {
+      "title": "{count, plural, one {Bir agent isteği onayını bekliyor} other {# agent isteği onayını bekliyor}}",
+      "description": "Bir kişi karar verene kadar agent'lar yayınlayamaz, geri alamaz ya da silemez; Manuel moddaki agent'lar hiçbir şeyi değiştiremez.",
+      "action": "İstekleri incele"
+    }
+  },
+  "tools": {
+    "list_assets": "Medyayı listele",
+    "get_asset": "Medya dosyasını getir",
+    "upload_asset": "Medya yükle",
+    "fetch_asset_url": "Adresten medya ekle",
+    "update_asset": "Medya ayrıntılarını güncelle",
+    "retire_asset": "Medyayı emekliye ayır",
+    "restore_asset": "Medyayı geri getir",
+    "delete_asset": "Medyayı sil",
+    "create_upload": "Yükleme bağlantısı oluştur",
+    "complete_upload": "Yüklemeyi tamamla",
+    "assetUpload": "Dosya yükle",
+    "assetUpdate": "Dosya ayrıntılarını güncelle",
+    "assetRetire": "Dosyayı emekliye ayır",
+    "assetRestore": "Dosyayı geri getir",
+    "assetDelete": "Dosyayı sil",
+    "assetPurge": "Dosyayı yayından kaldır",
+    "assetLiftPurge": "Dosyaya yeniden izin ver",
+    "assetUploadReceived": "Bir agent'ın yüklemesini al",
+    "siteBuild": "Herkese açık siteyi derle",
+    "list_sites": "Siteleri listele",
+    "get_site": "Siteyi oku",
+    "list_pages": "Sayfaları listele",
+    "get_page": "Sayfayı oku",
+    "create_page": "Sayfa oluştur",
+    "update_page": "Sayfayı güncelle",
+    "delete_page": "Sayfayı sil",
+    "list_entries": "Makaleleri listele",
+    "get_entry": "Makaleyi oku",
+    "create_entry": "Makale oluştur",
+    "update_entry": "Makaleyi güncelle",
+    "list_collections": "Koleksiyonları listele",
+    "create_collection": "Koleksiyon oluştur",
+    "update_collection": "Koleksiyonu değiştir",
+    "rename_field": "Alanı yeniden adlandır",
+    "change_field_type": "Alan türünü değiştir",
+    "set_field_localized": "Alan dillerini değiştir",
+    "remove_field": "Alanı kaldır",
+    "add_correction": "Düzeltme ekle",
+    "delete_entry": "Makaleyi sil",
+    "get_theme_settings": "Tasarım ayarlarını oku",
+    "set_theme_settings": "Tasarım ayarlarını değiştir",
+    "list_block_types": "Blok tiplerini listele",
+    "get_body": "Gövdeyi oku",
+    "edit_body": "Gövdeyi düzenle",
+    "diff_node": "Sürümleri karşılaştır",
+    "create_snapshot": "Snapshot al",
+    "list_snapshots": "Snapshot'ları listele",
+    "diff_snapshots": "Snapshot'ları karşılaştır",
+    "pending_changes": "Bekleyen değişiklikleri kontrol et",
+    "preview_page": "Sayfayı önizle",
+    "preview_structured_data": "Yapılandırılmış veriyi önizle",
+    "publish": "Siteyi yayınla",
+    "rollback": "Siteyi geri al",
+    "list_menus": "Menüleri listele",
+    "get_menu": "Menüyü getir",
+    "update_menu": "Menüyü güncelle",
+    "set_menu": "Menüyü değiştir",
+    "delete_menu": "Menüyü sil",
+    "request_elevation": "Yükseltme iste",
+    "list_comments": "Yorumları listele",
+    "get_comment_thread": "Yorum dizisini oku",
+    "comments_summary": "Yorumları özetle",
+    "label_comments": "Yorumları etiketle",
+    "moderate_comments": "Yorumları moderasyondan geçir",
+    "draft_comment_reply": "Yorum yanıtı taslağı hazırla",
+    "set_comment_thread": "Yorum dizisini değiştir",
+    "list_schedule": "Zamanlamaları listele",
+    "get_schedule": "Zamanlanmış öğeyi getir",
+    "list_releases": "Yayın paketlerini listele",
+    "get_release": "Yayın paketini getir",
+    "propose_release": "Yayın paketi öner",
+    "schedule_release": "Yayın paketini zamanla",
+    "reschedule": "Yayın paketini taşı",
+    "cancel_schedule": "Yayın paketini iptal et",
+    "set_embargo": "Yayın ambargosu koy",
+    "lift_embargo": "Yayın ambargosunu kaldır",
+    "schedule_unpublish": "Yayından kalkışı zamanla",
+    "list_automations": "Otomasyonları listele",
+    "list_runs": "Çalıştırmaları listele",
+    "get_run": "Çalıştırmayı getir",
+    "begin_run": "Çalıştırmayı başlat",
+    "end_run": "Çalıştırmayı bitir",
+    "pause_automation": "Otomasyonu duraklat",
+    "get_mode": "Modu oku",
+    "agentKeyMode": "Agent anahtarının modunu değiştir",
+    "agentKeyElevate": "Agent anahtarını yükselt",
+    "agentKeyElevationEnd": "Yükseltmeyi bitir",
+    "agentKeyNarrow": "Agent anahtarını daralt",
+    "agentKeyRevoke": "Agent anahtarını iptal et",
+    "memberInvite": "Üye davet et",
+    "memberInviteRevoke": "Daveti iptal et",
+    "memberInviteFailed": "Davet e-postası gönderilemedi",
+    "memberInviteAccept": "Daveti kabul et",
+    "memberRole": "Üyenin rolünü değiştir",
+    "memberRemove": "Üyeyi çıkar",
+    "memberTransferOwnership": "Sahipliği devret",
+    "memberPasswordReset": "Şifre sıfırlama bağlantısı oluştur",
+    "memberPasswordResetComplete": "Şifreyi sıfırla"
+  },
+  "preview": {
+    "title": "Önizleme",
+    "frameTitle": "{name} önizlemesi",
+    "device": "Cihaz genişliği",
+    "desktop": "Masaüstü",
+    "tablet": "Tablet",
+    "mobile": "Mobil",
+    "reload": "Önizlemeyi yenile",
+    "openInNewTab": "Önizlemeyi yeni sekmede aç",
+    "loading": "Önizleme yükleniyor…",
+    "unsaved": "Kaydedilmemiş değişiklikler",
+    "unsavedHint": "Önizleme son kaydedilen sürümü gösterir. Güncellemek için kaydet.",
+    "edit": "Düzenle",
+    "show": "Önizlemeyi göster",
+    "hide": "Önizlemeyi gizle",
+    "toggleHint": "Son kaydedilen sürümü formun yanında göster",
+    "toggleHintLive": "Sayfayı kaydedilmemiş değişikliklerinle formun yanında göster",
+    "openSaved": "Kaydedilen sürümü yeni sekmede aç",
+    "failed": "Önizleme alınamadı"
+  },
+  "proposals": {
+    "title": "Öneriler",
+    "count": "{count} açık",
+    "from": "{name} öneriyor",
+    "outOfDate": "Güncel değil",
+    "outOfDateHint": "Bu öneriden sonra metin değişti. Reddet ya da yeni bir öneri iste.",
+    "accept": "Kabul et",
+    "reject": "Reddet",
+    "saveFirst": "Önce değişikliklerini kaydet ya da geri al.",
+    "accepted": "Öneri kabul edildi",
+    "rejected": "Öneri reddedildi",
+    "failed": "Öneri hakkında karar verilemedi",
+    "steps": "Kabul edilecek değişiklikler",
+    "acceptSome": "{total} değişiklikten {count} tanesini kabul et",
+    "chooseRequired": "En az bir değişiklik seç.",
+    "step": {
+      "replace": "Yeniden yaz: “{before}”",
+      "replaceText": "“{before}” ifadesini “{after}” yap",
+      "insert": "Ekle: “{after}”",
+      "move": "Taşı: “{before}”",
+      "delete": "Kaldır: “{before}”"
+    },
+    "aBlock": "bir blok"
+  },
+  "coverage": {
+    "scope": "Hangi siteler",
+    "thisSite": "Bu site",
+    "allSites": "Projedeki tüm siteler",
+    "siteLanguage": "{site} · {language}",
+    "search": "Başlığa göre ara",
+    "filter": "Göster",
+    "needsWork": "İş bekleyenler",
+    "all": "Tümü",
+    "item": "Sayfa ya da makale",
+    "page": "Sayfa",
+    "article": "Makale",
+    "missing": "Eksik",
+    "toReview": "İncelenecek",
+    "oneLanguage": "Bu sitenin tek dili var",
+    "oneLanguageDescription": "Sitenin ayarlarından dil ekleyin; çeviriler burada görünür.",
+    "openSettings": "Dil ayarlarını aç",
+    "allDone": "İş bekleyen bir şey yok",
+    "empty": "Henüz bir şey yok",
+    "emptyDescription": "Her dilde güncel ve incelenmiş bir sürüm var."
+  },
+  "languages": {
+    "title": "Diller",
+    "description": "Bu sitenin yayın yaptığı diller ve okurların onlara nasıl ulaştığı. Başka bir dildeki sayfa ya da makale, orijinalin çevirisidir.",
+    "language": "Dil",
+    "tag": "Etiket",
+    "default": "Varsayılan",
+    "remove": "{language} dilini kaldır",
+    "add": "Dil ekle",
+    "addHint": "Listeden seçin ya da gsw veya pt-AO gibi herhangi bir BCP 47 etiketi yazın.",
+    "addPlaceholder": "Dil ara",
+    "useTag": "{tag} etiketini kullan",
+    "noMatch": "Eşleşen dil yok. Kullanmak için bir BCP 47 etiketi yazın.",
+    "clear": "Temizle",
+    "showOptions": "Dilleri göster",
+    "routing": "Adresler",
+    "routingHint": "Her dilin nerede durduğu. Diğer dillerin her zaman bir öneki olur.",
+    "routingOptions": {
+      "prefixExceptDefault": "Varsayılan dil kökte, diğerleri kendi öneklerinin altında",
+      "prefixAll": "Her dil kendi önekinin altında"
+    },
+    "fallback": "Eksik çeviriler",
+    "fallbackHint": "Okurun, dilin sürümü olmayan bir adreste ne gördüğü.",
+    "fallbackOptions": {
+      "none": "Bulunamadı",
+      "defaultWithNotice": "Orijinali, bir notla ve arama motorlarının dışında tutularak"
+    },
+    "review": "Yayından önce inceleme",
+    "reviewHint": "Bunların makine çevirileri ancak bir kişi inceledikten sonra yayına çıkar.",
+    "reviewOptions": {
+      "pages": "Sayfalar",
+      "posts": "Makaleler"
+    },
+    "label": "Makine çevirisi notu",
+    "labelHint": "Okurların bir sayfanın otomatik çevrildiğini ne zaman gördüğü.",
+    "labelOptions": {
+      "unreviewed": "Bir kişi çeviriyi inceleyene kadar",
+      "always": "Her zaman, incelemeden sonra da"
+    },
+    "saved": "Diller kaydedildi",
+    "failed": "Diller kaydedilemedi"
+  },
+  "glossary": {
+    "title": "Sözlük",
+    "description": "Agent'ların çeviri yaparken koruduğu terimler: hiç çevrilmeyen adlar ve her dildeki onaylı karşılık.",
+    "empty": "Henüz terim yok",
+    "emptyDescription": "Marka ve ürün adlarını, sabit bir karşılığı olan sözcükleri ekleyin.",
+    "oneLanguage": "Önce ikinci bir dil ekleyin: sözlük, sitenin diğer dilleri için sözcükleri tutar.",
+    "term": "Terim",
+    "neverTranslate": "Asla çevirme",
+    "translationIn": "{language} dilinde",
+    "add": "Terim ekle",
+    "remove": "{term} terimini kaldır",
+    "saved": "Sözlük kaydedildi",
+    "failed": "Sözlük kaydedilemedi"
+  },
+  "translations": {
+    "title": "Çeviriler",
+    "none": "Yalnızca {language}",
+    "noneDescription": "Agent'lar sayfaları ve makaleleri sitenin diğer dillerine çevirir; her sürüm burada görünür.",
+    "current": "Bu sürüm",
+    "method": {
+      "original": "Orijinal",
+      "human": "Bir kişi çevirdi",
+      "machine": "Makine çevirisi",
+      "machineReviewed": "Makine çevirisi, incelendi"
+    },
+    "stale": "Güncel değil",
+    "sourceMissing": "Orijinal kaldırıldı",
+    "review": "İncelendi olarak işaretle",
+    "reviewTitle": "Bu çeviri incelendi olarak işaretlensin mi?",
+    "reviewDescription": "Bu makine çevirisinin bir kişi tarafından orijinaliyle karşılaştırılarak okunduğunu onaylıyorsunuz. Okurlar artık makine çevirisi notunu görmez; site her zaman göstermeyi seçtiyse görmeye devam eder.",
+    "reviewSaveFirst": "İncelemeden önce değişikliklerinizi kaydedin."
+  },
+  "translationList": {
+    "column": "Diller",
+    "filter": "Dil",
+    "grouped": "Tüm diller (gruplu)",
+    "state": "{language}: {state, select, published {yayında} draft {taslak} outdated {güncel değil} review {incelenecek} missing {eksik} other {eksik}}",
+    "summary": "{count, number}/{total, number}",
+    "summaryLabel": "{total, plural, one {# dilden} other {# dilden}} {count, number}",
+    "writeByHand": "Elle yaz"
+  },
+  "diff": {
+    "title": "{name} içindeki değişiklikler",
+    "against": "Karşılaştırılan",
+    "previous": "Önceki snapshot",
+    "live": "Canlı sürüm",
+    "descriptions": {
+      "previous": "Bir önceki snapshot'tan bu yana değişenler.",
+      "live": "Bu snapshot canlı sürümün yerine geçerse değişecek olanlar."
+    },
+    "added": "Eklenen",
+    "changed": "Değişen",
+    "removed": "Kaldırılan",
+    "counts": {
+      "added": "{count} eklenen",
+      "changed": "{count} değişen",
+      "removed": "{count} kaldırılan"
+    },
+    "none": "Fark yok",
+    "noneDescription": "İki snapshot da birebir aynı içeriği taşıyor.",
+    "nothingToCompare": "Karşılaştırılacak bir şey yok",
+    "nothingToCompareDescription": "Bu, sitenin ilk snapshot'ı ve canlıda başka bir sürüm yok; karşılaştırılacak bir şey henüz bulunmuyor.",
+    "kinds": {
+      "site": "Site ayarları",
+      "page": "Sayfa",
+      "contentEntry": "Makale",
+      "taxonomy": "Sınıflandırma",
+      "term": "Terim",
+      "redirect": "Yönlendirme",
+      "menu": "Menü",
+      "asset": "Medya",
+      "glossary": "Sözlük"
+    },
+    "gone": "Artık mevcut değil",
+    "revs": "rev {from} → {to}",
+    "rev": "rev {rev}",
+    "columns": {
+      "item": "Öğe",
+      "revision": "Revizyon"
+    },
+    "textChanges": {
+      "show": "Değişiklikleri göster",
+      "hide": "Değişiklikleri gizle",
+      "loading": "İki sürüm yükleniyor…",
+      "body": "Gövde",
+      "title": "Başlık",
+      "summary": "Özet",
+      "slug": "Slug",
+      "path": "Yol",
+      "section": "{kind} bölümü",
+      "sectionAdded": "Eklendi",
+      "sectionRemoved": "Kaldırıldı",
+      "sectionChanged": "Değişti",
+      "noTextChanges": "Yalnızca ayarlar değişti; metin aynı.",
+      "added": "Eklendi",
+      "removed": "Kaldırıldı",
+      "edited": "Düzenlendi",
+      "unchanged": "{count, number} değişmeyen blok",
+      "wordsAdded": "+{count} kelime",
+      "wordsRemoved": "−{count} kelime",
+      "same": "Metinde değişiklik yok"
+    },
+    "assignments": {
+      "added": "+ {taxonomy}: {name}",
+      "removed": "− {taxonomy}: {name}",
+      "primary": "Ana {taxonomy} → {name}",
+      "none": "yok"
+    }
+  },
+  "taxonomy": {
+    "newTerm": "Yeni {singular}",
+    "search": "{Plural} içinde ara",
+    "columns": {
+      "name": "Ad",
+      "usage": "Makaleler",
+      "lastUsed": "Son kullanım",
+      "index": "Arama motorları",
+      "visibility": "Görünürlük"
+    },
+    "filters": {
+      "all": "Tümü",
+      "public": "Herkese açık",
+      "internal": "Dahili",
+      "proposed": "Önerilen",
+      "retired": "Kaldırılmış"
+    },
+    "state": {
+      "proposed": "Önerildi",
+      "proposedHint": "Bir agent önerdi. Makalelere atanabilir ama biri onaylayana kadar herkese açık sayfası olmaz.",
+      "internal": "Dahili",
+      "internalHint": "Arşivi, beslemesi ve site haritası kaydı yok; makalelerde görünmez. Temalar ve süzgeçler yine kullanabilir.",
+      "retired": "Kaldırıldı",
+      "mergedInto": "Şununla birleşti: {name}"
+    },
+    "visibility": {
+      "public": "Açık",
+      "internal": "Dahili",
+      "none": "—"
+    },
+    "defaults": {
+      "category": {
+        "singular": "Kategori",
+        "plural": "Kategoriler"
+      },
+      "tag": {
+        "singular": "Etiket",
+        "plural": "Etiketler"
+      }
+    },
+    "usage": {
+      "value": "{published} / {total}",
+      "hint": "{total} makalenin {published} tanesi yayında. Tıklayınca Makaleler'de açılır.",
+      "none": "Yok"
+    },
+    "index": {
+      "indexed": "Dizinde",
+      "indexedHint": "{count} yayınlanmış makale: arşiv arama sonuçlarında ve site haritasında yer alır.",
+      "thin": "Dizinde değil: {count}/{min}",
+      "thinHint": "{min} yayınlanmış makaleden az olan arşivler noindex, follow ile sunulur ve site haritasına girmez.",
+      "empty": "Boş",
+      "emptyHint": "Yayınlanmış makale yok: buraya bir makale eklenene kadar arşiv 404 döner.",
+      "noindex": "noindex",
+      "noindexHint": "Arama ayarlarından arama motorlarına kapatıldı.",
+      "none": {
+        "internal": "Arşiv yok",
+        "proposed": "Henüz açık değil",
+        "retired": "Kaldırıldı",
+        "archiveOff": "Arşivler kapalı"
+      },
+      "noneHint": {
+        "internal": "Dahili terimlerin herkese açık arşivi olmaz.",
+        "proposed": "Önerilen terimlerin, biri onaylayana kadar herkese açık arşivi olmaz.",
+        "retired": "Kaldırılan terimlerin arşivi olmaz; eski bağlantılar yönlenir ya da 410 Gone döner.",
+        "archiveOff": "Bu sınıflandırma arşiv sayfası yayınlamıyor."
+      }
+    },
+    "menu": {
+      "label": "Terim işlemleri",
+      "edit": "Düzenle",
+      "view": "Görüntüle",
+      "rename": "Slug'ı değiştir",
+      "merge": "Şununla birleştir…",
+      "mergeExisting": "Var olan bir terimle birleştir…",
+      "move": "Taşı…",
+      "makeInternal": "Dahili yap",
+      "makePublic": "Herkese açık yap",
+      "retire": "Kaldır"
+    },
+    "review": {
+      "waiting": "İnceleme bekleyen öneriler: {count}",
+      "waitingDescription": "Bunları agent'lar önerdi ({plural}). Herkese açık sayfası olsun diye onayla, var olan biriyle birleştir ya da reddet.",
+      "open": "İncele",
+      "approve": "Onayla",
+      "approved": "{name} onaylandı",
+      "failed": "Onaylanamadı",
+      "reject": "Reddet",
+      "merge": "Birleştir…",
+      "rejectNamed": "Reddet: {name}",
+      "proposedBy": "Öneren"
+    },
+    "empty": {
+      "all": "Henüz {singular} yok",
+      "public": "Herkese açık {singular} yok",
+      "internal": "Dahili {singular} yok",
+      "proposed": "İnceleme bekleyen bir şey yok",
+      "retired": "Kaldırılmış {singular} yok",
+      "search": "Aramana uyan bir şey yok",
+      "allDescription": "İlkini oluştur ya da agent'ların yazarken etiket önermesine izin ver.",
+      "filteredDescription": "Başka bir süzgeç ya da arama dene.",
+      "noTaxonomies": "Henüz kategori ya da etiket yok",
+      "noTaxonomiesDescription": "Bu site etiketleri hâlâ her makalede düz metin olarak tutuyor. Onları kategorilere ve etiketlere taşı; bir şey yazılmadan önce neyin değişeceğini görürsün."
+    },
+    "create": {
+      "title": "Yeni {singular}",
+      "description": "Bir ad ver. Eş anlamlılar, giriş metni, görsel ve arama ayarları sonra düzenleyicisinde eklenebilir.",
+      "descriptionTree": "Bir ad ver ve başka bir kategorinin altına aitse üst kategorisini seç. Gerisi sonra düzenleyicisinde eklenebilir.",
+      "name": "Ad ({locale})",
+      "slugHint": "Arşivinin adresi. Sen değiştirene kadar addan türetilir.",
+      "parentHint": "En üst düzeyde bırak ya da başka bir kategorinin altına koy.",
+      "internal": "Dahili",
+      "internalHint": "Dahili terimlerin herkese açık sayfası olmaz; temalar ve süzgeçler yine kullanabilir.",
+      "similarTitle": "Var olan bir terime benziyor",
+      "similar": "Benzerleri: {names}. Aynı anlama geliyorsa onu kullan.",
+      "submit": "Yeni {singular} oluştur",
+      "created": "{name} oluşturuldu"
+    },
+    "health": {
+      "title": "Sözlük sağlığı",
+      "description": "Agent'ların etiketlemeden önce okuduğu raporun aynısı. Okurlar ve arama motorları bir konuyu tek sayfada bulsun.",
+      "issues": "{count} madde",
+      "clean": "Toparlanacak bir şey yok",
+      "cleanDescription": "Şu an neredeyse aynı, tek kullanımlık ya da boş terim yok.",
+      "nearDuplicates": "Neredeyse aynı olanlar ({count})",
+      "nearDuplicatesHint": "Büyük ihtimalle aynı konu. Birleştirince daha çok kullanılan kalır, diğeri ona yönlenir.",
+      "mergeInto": "{source} → {target}",
+      "merge": "Birleştir",
+      "morePairs": "{count} çift daha",
+      "reasons": {
+        "similar": "Yazılışı neredeyse aynı",
+        "plural": "Tekil ve çoğul",
+        "synonym": "Birinin eş anlamlısı diğerinin adı"
+      },
+      "proposed": "İnceleme bekleyenler ({count})",
+      "review": "İncele",
+      "missingPrimary": "Birincil {singular} seçilmemiş makaleler ({count})",
+      "missingPrimaryHint": "Biri seçilene kadar incelemeye gönderilemez, yayınlanamazlar.",
+      "unfiled": "{Singular} seçilmemiş makaleler ({count})",
+      "unfiledHint": "Bir arşivde ve içerik yolunda görünsünler diye birini seç.",
+      "noIntro": "Giriş metni olmayan dizindeki arşivler ({count})",
+      "noIntroHint": "kısa bir giriş metni okurlara ve arama motorlarına yardımcı olur",
+      "singleUse": "Bir kez kullanılanlar ({count})",
+      "unused": "Hiçbir makalede yok ({count})",
+      "unusedHint": "kaldır ya da bunlara makale ekle",
+      "empty": "Boş kategoriler ({count})",
+      "emptyHint": "bir makale eklenene kadar arşivleri 404 döner",
+      "oversized": "Çok büyük kategoriler ({count})",
+      "oversizedHint": "tüm makalelerin yarısından fazlası; alt kategoriler işe yarar",
+      "more": "{count, number} tane daha"
+    },
+    "rules": {
+      "title": "{Plural} nasıl çalışır",
+      "description": "Bu sınıflandırmanın kuralları. Agent'lar da aynılarını görür.",
+      "structure": "Yapı",
+      "tree": "Ağaç",
+      "flat": "Düz liste",
+      "treeHint": "Bir terim en fazla 5 düzey derinlikte bir üst terimin altında durabilir.",
+      "flatHint": "Terimlerin üst terimi olmaz.",
+      "newTerms": "Yeni terimler",
+      "newTermsValue": {
+        "none": "Yalnızca insanlar",
+        "propose": "Agent'lar önerir",
+        "free": "Agent'lar ekler"
+      },
+      "newTermsHint": {
+        "none": "Yalnızca insanlar oluşturur; agent'lar var olanlardan seçer.",
+        "propose": "Agent'lar yenilerini önerir; biri onaylayınca herkese açık sayfaları olur.",
+        "free": "Agent'lar doğrudan etkin terim ekleyebilir."
+      },
+      "perArticle": "Makale başına",
+      "required": "Zorunlu · en fazla {max}",
+      "optional": "İsteğe bağlı · en fazla {max}",
+      "requiredHint": "Bir makalenin incelemeye gitmesi ya da yayınlanması için ana olanıyla birlikte bir tane gerekir.",
+      "optionalHint": "Makalelerde hiç olmayabilir.",
+      "archive": "Arşivler",
+      "archiveHint": "{min} yayınlanmış makaleden itibaren dizine girer; daha az olan arşivler noindex olur.",
+      "archiveOff": "Arşiv sayfası yayınlanmaz."
+    }
+  },
+  "governance": {
+    "oneSnapshot": "Tek değişiklik, tek snapshot. Bir sonraki yayınla canlıya çıkar.",
+    "conflict": "Bu terim bu arada başka bir yerde değişti. Pencereyi kapat ve en güncel hâli üzerinde yeniden dene.",
+    "rename": {
+      "title": "Slug'ı değiştir: {name}",
+      "description": "Arşiv yeni adrese taşınır. Eski adres kalıcı bir yönlendirmeyle çalışmaya devam eder ve eski slug ayrılmış kalır.",
+      "slug": "Yeni slug",
+      "slugHint": "Küçük harfler, rakamlar ve tek tireler.",
+      "reclaim": "Geri al: bu slug'ı önceki terimden kurtar ve yönlendirmesini kaldır",
+      "history": "Önceki slug'lar: {slugs}",
+      "confirm": "Değiştir",
+      "errors": {
+        "required": "Bir slug gir.",
+        "invalid": "Küçük harf, rakam ve tek tire kullan.",
+        "tooLong": "En fazla 128 karakter.",
+        "taken": "Bu slug'ı başka bir terim kullanıyor.",
+        "reserved": "Bu slug'ı daha önce bir terim kullandı ve eski adresi yönleniyor. Burada kullanmak için aşağıdan geri al."
+      }
+    },
+    "merge": {
+      "title": "Birleştir: {name} →",
+      "description": "Makaleleri seçtiğin terime geçer; o terim bunun adlarını ve slug'larını da devralır, böylece eski bağlantılar ve eş anlamlılar çalışmaya devam eder.",
+      "target": "Şununla birleştir",
+      "targetHint": "Aynı sınıflandırmadaki etkin bir terim.",
+      "targetPlaceholder": "Terimlerde ara…",
+      "confirm": "Birleştir"
+    },
+    "reviewMerge": {
+      "title": "Öneriyi birleştir: {name} →",
+      "description": "Öneri kaldırılır, makaleleri var olan terime geçer; o terim de bu adı eş anlamlı olarak saklar.",
+      "confirm": "Birleştir"
+    },
+    "retire": {
+      "title": "Kaldır: {name}",
+      "description": "Tüm makalelerden çıkarılır ve bir daha atanamaz. Arşivi başka bir terime yönlenebilir.",
+      "redirectTo": "Şuraya yönlendir…",
+      "redirectToHint": "Yönlendirme olmazsa arşivi 410 Gone döner; arama motorları onu kalıcı olarak düşürür.",
+      "redirectToParentHint": "Bir seçim yapmazsan, herkese açıksa arşiv üst kategorisine yönlenir.",
+      "noRedirect": "Yönlendirme yok",
+      "redirectPlaceholder": "Terimlerde ara…",
+      "confirm": "Kaldır"
+    },
+    "move": {
+      "title": "Taşı: {name}",
+      "description": "Yeni üst kategorisini seç. Makaleler ve adresler olduğu gibi kalır; menüler, içerik yolu ve üst kategorinin arşivi değişir.",
+      "parent": "Üst kategori",
+      "parentHint": "En fazla {max} düzey derinlik. Bir kategori kendisinin ya da altındakilerin altına taşınamaz.",
+      "parentPlaceholder": "Kategorilerde ara…",
+      "topLevel": "En üst düzey",
+      "confirm": "Taşı"
+    },
+    "visibility": {
+      "title": {
+        "internal": "Dahili yap: {name}",
+        "public": "Herkese açık yap: {name}"
+      },
+      "description": {
+        "internal": "Arşivi, beslemesi ve site haritası kaydı kalkar; makalelerde görünmez olur. Temalar ve süzgeçler yine kullanabilir.",
+        "public": "Herkese açık bir arşivi, beslemesi ve site haritası kaydı olur; makalelerde görünür."
+      },
+      "confirm": {
+        "internal": "Dahili yap",
+        "public": "Herkese açık yap"
+      }
+    },
+    "reject": {
+      "title": "Öneriyi reddet: {name}",
+      "description": "Öneri kaldırılır ve onu taşıyan makalelerden çıkarılır. Agent reddedildiğini görür.",
+      "confirm": "Reddet"
+    },
+    "preview": {
+      "waiting": "Neyin değişeceğini görmek için bir seçim yap.",
+      "loading": "Neyin değişeceği hesaplanıyor",
+      "articles": "Makaleler",
+      "noArticles": "Bunu taşıyan makale yok.",
+      "articlesMove": "Bu makaleler aynı işlemde değişir. Tek değişiklik en fazla {limit} makaleye dokunabilir.",
+      "articlesLose": "Bu makalelerden aynı işlemde çıkarılır. Tek değişiklik en fazla {limit} makaleye dokunabilir.",
+      "articlesKeep": "Bu makalelerde kalır; bağlantıları yeni adrese gider.",
+      "more": "ve {count} tane daha",
+      "redirects": "Yönlendirmeler",
+      "noRedirects": "Yönlendirme oluşturulmaz.",
+      "permanent": "301 kalıcı",
+      "prefix": "Eski adresin altındaki sayfalar ve beslemeler de yeni adrese gider.",
+      "repointed": "Eski adrese giden {count} yönlendirme artık yenisini gösteriyor."
+    },
+    "tooLarge": {
+      "title": "Tek değişiklik için çok büyük",
+      "description": "Bu işlem {count} makaleyi değiştirir; tek değişiklik en fazla {limit} makaleye dokunabilir. Daha küçük adımlara böl ya da aşamalı işi iste."
+    },
+    "blocked": {
+      "title": "Yayındaki ya da incelemedeki {count} makale tek kategorisini kaybeder",
+      "description": "Bu makalelerin bir kategorisi olmalı. Bunun yerine bu terimi başka biriyle birleştir ya da önce o makaleleri başka bir kategoriye koy."
+    },
+    "gone": {
+      "title": "Arşivi 410 Gone döner",
+      "description": "{path} için yönlendirme olmaz; arama motorları onu kalıcı olarak düşürür. Ziyaretçileri başka bir yere göndermek için yukarıdan bir terim seç."
+    },
+    "hidden": {
+      "title": "Arşivi artık herkese açık olmaz",
+      "description": "Bir sonraki yayından sonra {path} 404 döner."
+    },
+    "appears": {
+      "title": "Arşivi herkese açık olur",
+      "description": "{path} bir sonraki yayınla canlıya çıkar."
+    },
+    "done": {
+      "rename": "{name} yeniden adlandırıldı",
+      "merge": "{name} birleştirildi",
+      "reviewMerge": "{name} birleştirildi",
+      "retire": "{name} kaldırıldı",
+      "reject": "{name} reddedildi",
+      "move": "{name} taşındı",
+      "visibility": "Görünürlük değişti: {name}",
+      "detail": "Değişen makale: {entries}. Yönlendirme: {redirects}. Tek snapshot; bir sonraki yayınla canlıya çıkar."
+    }
+  },
+  "taxonomySettings": {
+    "titleNew": "Yeni sınıflandırma",
+    "titleEdit": "{Singular} ayarları",
+    "descriptionNew": "Makaleleri kategori ve etiketin dışında başka bir yolla da grupla; bir seri ya da bir bölge gibi. Agent'lar makale eklemeden önce kurallarını okur.",
+    "descriptionEdit": "İnsanların ve agent'ların {plural} için uyduğu kurallar.",
+    "open": "{Singular} ayarları",
+    "newTaxonomy": "Yeni sınıflandırma",
+    "edit": "Düzenle",
+    "exampleSlug": "yaz-2026",
+    "sections": {
+      "name": "Ad",
+      "terms": "Terimler",
+      "termsHint": "Agent'lar her zaman önce var olan bir terimi kullanır. Uyan bir terim yoksa ne yapabileceklerini bu kurallar belirler.",
+      "articles": "Makalelerde",
+      "archive": "Arşiv sayfaları"
+    },
+    "key": "Anahtar",
+    "keyHint": "Filtrelerde ve agent'lar tarafından kullanılır (series:yaz-2026). Küçük harf, rakam ve tire. Sonradan değiştirilemez.",
+    "keyFixed": "Anahtar hiç değişmez: makaleler, filtreler ve agent'lar ona başvurur.",
+    "singular": "Tekil ({locale})",
+    "plural": "Çoğul ({locale})",
+    "singularPlaceholder": "Bölge",
+    "pluralPlaceholder": "Bölgeler",
+    "labelsHint": "Studio'nun, sitenin ve agent'ların ona verdiği ad; örneğin Bölge ve Bölgeler.",
+    "labelsOptional": "İsteğe bağlı. İkisini de boş bırakırsan {locale} adları kullanılır.",
+    "hierarchical": "Terimlerin bir üst terimi olabilir",
+    "hierarchicalHint": "Kategoriler gibi en fazla 5 düzeyli bir ağaç; bir arşiv alt terimlerinin makalelerini de listeler. Kapalıysa etiketler gibi düz bir liste olur.",
+    "newTerms": "Yeni terimleri kim ekler",
+    "newTermsOptions": {
+      "none": "Yalnızca insanlar",
+      "propose": "Agent'lar önerir",
+      "free": "Agent'lar serbestçe ekler"
+    },
+    "newTermsHints": {
+      "none": "Agent'lar makaleleri yalnızca var olan terimlere ekler. Uyan yoksa bunu söyler ve sana sorar.",
+      "propose": "Agent'lar yeni bir terim önerebilir. Bir kişi burada onaylayana, birleştirene ya da reddedene kadar gizli kalır: arşivi olmaz, makalelerde görünmez.",
+      "free": "Agent'lar sormadan herkese açık terimler oluşturur, arşivleriyle birlikte. Serbest sözlüklere uyar; sözlük sağlığını takip et."
+    },
+    "badges": {
+      "safest": "En güvenli",
+      "recommended": "Önerilen",
+      "careful": "Dikkatli kullan"
+    },
+    "required": "Zorunlu",
+    "requiredHint": "Bir makale incelemeye gönderilmeden ya da yayınlanmadan önce, biri birincil olmak üzere en az bir terim almalı. Taslaklar bekleyebilir.",
+    "maxPerEntry": "Makale başına en fazla",
+    "maxPerEntryHint": "Boş: en fazla {max}.",
+    "allCollections": "Tüm koleksiyonlarda geçerli",
+    "allCollectionsHint": "Kapatırsan makaleleri bunu kullanabilecek koleksiyonları seç.",
+    "collections": "Koleksiyonlar",
+    "archiveEnabled": "Herkese açık arşiv sayfaları",
+    "archiveEnabledHint": "Yayınlanmış makalesi olan her herkese açık terim, makalelerini listeleyen bir sayfa alır.",
+    "basePath": "Adres",
+    "basePathHint": "Arşivler {example} gibi adreslerde yayınlanır.",
+    "feed": "Terim başına RSS beslemesi",
+    "feedHint": "{example}/rss.xml adresinde.",
+    "feedNeedsArchive": "Herkese açık arşiv sayfaları gerekir.",
+    "minEntries": "Arama motorları için gereken makale",
+    "minEntriesHint": "Daha az yayınlanmış makalesi olan arşivler noindex, follow ile sunulur ve site haritasına girmez. 0: ilk makaleden itibaren dizine eklenir.",
+    "move": {
+      "title": "Adres değişikliği",
+      "description": "Arşivler taşınıyor. Eski adresler kalıcı bir yönlendirmeyle çalışmaya devam eder.",
+      "offTitle": "Arşiv sayfaları 404 döner",
+      "offDescription": "Yönlendirme oluşturulmaz: {path}/… bağlantıları bir sonraki yayından sonra çalışmaz.",
+      "onTitle": "Arşivler {path}/… adresinde herkese açılır",
+      "onDescription": "Yayınlanmış makalesi olan terimler bir sonraki yayından sonra bir sayfa alır."
+    },
+    "create": "Sınıflandırmayı oluştur",
+    "save": "Ayarları kaydet",
+    "created": "{name} oluşturuldu",
+    "saved": "{name} ayarları kaydedildi",
+    "errors": {
+      "keyRequired": "Bir anahtar gir.",
+      "keyInvalid": "Küçük harf, rakam ve tek tire kullan; series ya da okuma-listesi gibi.",
+      "keyTooLong": "En fazla 128 karakter.",
+      "keyReserved": "“{key}” filtre dili için ayrılmış (primary, collection, locale, status, id).",
+      "keyTaken": "Bu sitede bu anahtarla bir sınıflandırma zaten var.",
+      "labelRequired": "Sitenin varsayılan dilinde bir ad gir.",
+      "labelTooLong": "En fazla {max} karakter.",
+      "labelPair": "İkisini de doldur ya da ikisini de boş bırak.",
+      "pathRequired": "Bir adres gir.",
+      "pathInvalid": "/ ile başla; tireyle birleşen küçük harfli sözcükler kullan, /seriler gibi.",
+      "pathTooLong": "En fazla 1.024 karakter.",
+      "pathRoot": "Arşivler sitenin kök adresinde olamaz.",
+      "pathTaxonomy": "“{conflict}” arşivleriyle çakışıyor.",
+      "pathPage": "Orada {conflict} sayfası var. Başka bir adres seç.",
+      "pathCollection": "Makale adresleri {conflict} ile başlıyor. Başka bir adres seç.",
+      "range": "{min} ile {max} arasında bir tam sayı.",
+      "collections": "En az bir koleksiyon seç.",
+      "hasParents": "{count} terimin hâlâ bir üst terimi var. Önce onları en üst düzeye taşı.",
+      "hasProposals": "{count} öneri bekliyor. Önce onları onayla, birleştir ya da reddet."
+    }
+  },
+  "termEditor": {
+    "language": "Dil",
+    "default": "varsayılan",
+    "names": {
+      "title": "Adlar ve eş anlamlılar",
+      "description": "Okurların gördüğü ve insanların ya da agent'ların onu bulmak için yazabileceği adlar.",
+      "name": "Ad ({locale})",
+      "nameHintDefault": "Sitenin varsayılan dilinde zorunlu.",
+      "nameHint": "{locale} adını göstermek için boş bırak.",
+      "altNames": "Eş anlamlılar",
+      "altNamesHint": "Biri yazdığında ya da bir agent adla atadığında bu terimi bulan diğer adlar. Ayrı terim olarak hiç gösterilmez."
+    },
+    "intro": {
+      "title": "Arşiv giriş metni",
+      "description": "{path} adresinin en üstünde, yalnızca ilk sayfada gösterilen Markdown.",
+      "hint": "Markdown. HTML metin olarak gösterilir."
+    },
+    "image": {
+      "title": "Görsel",
+      "description": "Arşivde gösterilir ve bağlantı paylaşıldığında resmi olarak kullanılır. Zaten çevrimiçi olan bir görselin bağlantısını ver."
+    },
+    "seo": {
+      "title": "Arama motorları ve paylaşım",
+      "description": "Arşivin arama sonuçlarında nasıl göründüğü ({locale})."
+    },
+    "indexing": {
+      "title": "Dizine ekleme",
+      "indexed": "{path} arama motorlarında listeleniyor; {count} yayınlanmış makalesi var.",
+      "thin": "{path} için gereken {min} yayınlanmış makaleden {count} tanesi var; o zamana kadar noindex, follow ile sunulur.",
+      "empty": "{path} adresinde yayınlanmış makale yok; bir makale eklenene kadar 404 döner.",
+      "noindex": "{path} arama ayarlarından arama motorlarına kapatıldı."
+    },
+    "preview": {
+      "statusHint": "Bu değişikliklerle {path} adresinin yanıtı: {status}. Önizleme, sayfa herkese açık olmasa da sayfayı gösterir."
+    },
+    "placement": {
+      "title": "Yerleşim",
+      "position": "Sıra",
+      "positionHint": "Kardeşler arasında küçük sayı önce gelir. Boş: ada göre sıralanır."
+    },
+    "history": {
+      "title": "Slug geçmişi",
+      "description": "Bu arşivin önceki adresleri. Ayrılmış kalırlar ve buraya yönlenirler.",
+      "empty": "Önceki slug yok",
+      "emptyDescription": "Adresi hep {path} oldu.",
+      "reserved": "ayrılmış"
+    },
+    "details": {
+      "taxonomy": "Sınıflandırma",
+      "visibility": "Görünürlük",
+      "usage": "Makaleler"
+    },
+    "retire": {
+      "title": "Bu terimi kaldır ({singular})",
+      "description": "Tüm makalelerden çıkarır; arşivi yönlenir ya da 410 Gone döner."
+    },
+    "retired": {
+      "title": "Bu terim kaldırıldı",
+      "merged": "Bu terim şununla birleştirildi: {name}",
+      "description": "Arşivi yok ve atanamaz. Bir yönlendirme konduysa eski adresleri yönlenir."
+    },
+    "errors": {
+      "nameRequired": "Sitenin varsayılan dilinde bir ad gir.",
+      "nameTooLong": "En fazla 200 karakter.",
+      "altTooLong": "“{value}” 200 karakterden uzun.",
+      "altDuplicate": "“{value}” iki kez yazılmış ya da adı tekrar ediyor.",
+      "altCollision": "“{value}” zaten başka bir terimin adı: {other}. Bir eş anlamlı iki terimi gösteremez.",
+      "introTooLong": "En fazla 20.000 karakter.",
+      "position": "0 ile {max} arasında bir tam sayı kullan."
+    }
+  },
+  "migration": {
+    "banner": {
+      "title": "Etiketlerini kategorilere ve etiketlere taşı",
+      "description": "Bu sitedeki etiketler hâlâ düz metin. Onları ad, arşiv ve yönlendirme sahibi etiketlere dönüştür ve makaleleri kategorilere koymaya başla. Sonucu önce görürsün ve geri alabilirsin.",
+      "action": "Taşımayı önizle"
+    },
+    "dialog": {
+      "title": "Etiketleri kategorilere ve etiketlere taşı",
+      "description": "Bu bir deneme: sen çalıştırana kadar hiçbir şey yazılmaz.",
+      "summary": "Taşıma ne yapar",
+      "tags": "Bulunan etiketler",
+      "entries": "Yeniden yazılan makaleler",
+      "terms": "Etiketler",
+      "termsValue": "{created} yeni, {reused} yeniden kullanılan",
+      "taxonomies": "Oluşturulan sınıflandırmalar",
+      "none": "Yok",
+      "skipped": "{count} makale atlanıyor",
+      "how": "Studio önce ve sonra birer snapshot alır. Bu sitede kategoriler başta isteğe bağlıdır, yani hiçbir şey engellenmez; sen yayınlayana kadar da hiçbir şey canlıya çıkmaz.",
+      "upToDate": "Taşınacak bir şey yok",
+      "upToDateDescription": "Tüm makaleler zaten etiket ve kategori kullanıyor.",
+      "run": "Taşımayı çalıştır"
+    },
+    "done": {
+      "title": "Etiketler taşındı",
+      "description": "Makalelerin artık etiket kullanıyor. Hazır olduğunda yayınla.",
+      "toast": "Etiketler taşındı",
+      "toastDetail": "{entries} makaledeki {tags} etiket; öncesi ve sonrası snapshot'larıyla.",
+      "undoHint": "Fikrini mi değiştirdin? Geri al, o zamandan beri kimsenin düzenlemediği makalelerde eski etiketleri geri getirir.",
+      "undo": "Taşımayı geri al",
+      "close": "Tamam"
+    },
+    "revert": {
+      "toast": "Taşıma geri alındı",
+      "toastDetail": "{count} makalede eski etiketler geri geldi."
+    }
+  },
+  "redirects": {
+    "new": "Yeni yönlendirme",
+    "search": "Adreslerde ara",
+    "menu": "İşlemler: {from}",
+    "edit": "Düzenle",
+    "filters": {
+      "reason": "Kaynak",
+      "all": "Tüm kaynaklar"
+    },
+    "reasons": {
+      "slug-change": "Slug değişikliği",
+      "merge": "Birleştirme",
+      "retire": "Kaldırma",
+      "manual": "Elle"
+    },
+    "columns": {
+      "from": "Eski adres",
+      "to": "Gönderdiği yer",
+      "type": "Tür",
+      "source": "Kaynak",
+      "updated": "Güncellendi"
+    },
+    "status": {
+      "301": "Kalıcı (301)",
+      "302": "Geçici (302)",
+      "301Hint": "Arama motorları eski adresin değerini yenisine taşır. Taşınma kalıcıysa bunu kullan.",
+      "302Hint": "Kısa bir süre için, örneğin bir kampanyada; arama motorları eski adresi korur.",
+      "short301": "301",
+      "short302": "302"
+    },
+    "match": {
+      "exact": "Yalnızca bu adres",
+      "exactHint": "Yalnızca tam olarak bu yol.",
+      "prefix": "Bu adres ve altındaki her şey",
+      "prefixHint": "Yolun geri kalanı korunur: /eski/a, /yeni/a adresine gider.",
+      "prefixShort": "ve altı"
+    },
+    "external": {
+      "badge": "Dış",
+      "title": "Ziyaretçiler başka bir siteye gönderilsin mi?",
+      "description": "Yönlendirmeyi oluşturmadan önce hedefi kontrol et.",
+      "leave": "Ziyaretçiler şu siteye gider: {host}",
+      "warning": "Eski adresi açan herkes senin denetlemediğin bir siteye gider. Agent'lar bunu asla oluşturamaz; yalnızca insanlar oluşturabilir.",
+      "target": "Hedef",
+      "host": "Alan adı",
+      "confirm": "Şuraya yönlendir: {host}"
+    },
+    "externalHint": "Ziyaretçileri bu sitenin dışına gönderir: {host}.",
+    "dialog": {
+      "createTitle": "Yeni yönlendirme",
+      "editTitle": "Yönlendirmeyi düzenle",
+      "description": "Sitenin artık sunmadığı bir adresten gelen ziyaretçileri yeni bir adrese gönder.",
+      "from": "Eski adres",
+      "fromHint": "Bu sitede bir yol, örneğin /eski-sayfa. Sitenin hâlâ sunduğu bir adres olamaz.",
+      "fromLocked": "Eski adres değiştirilemez. Bu yönlendirmeyi sil ve yerine yenisini oluştur.",
+      "to": "Gönderdiği yer",
+      "toHint": "Bu sitede bir yol (/yeni-sayfa) ya da bir https:// adresi.",
+      "toExternal": "Bu sitenin dışında: {host}. Bir sonraki adımda onaylarsın.",
+      "toPlaceholder": "/yeni-sayfa ya da https://…",
+      "match": "Neye uygulanır",
+      "status": "Tür",
+      "automatic": "Otomatik yönlendirmeler her zaman kalıcıdır (301).",
+      "note": "Not",
+      "noteHint": "İsteğe bağlı. Bir sonraki bakan için neden var olduğu.",
+      "create": "Yönlendirme oluştur"
+    },
+    "errors": {
+      "fromRequired": "Eski adresi gir.",
+      "fromInvalid": "/ ile başlayan, boşluk, ? ya da # içermeyen bir yol kullan.",
+      "fromTooLong": "En fazla 1.024 karakter.",
+      "fromTaken": "Bu adresten bir yönlendirme zaten var. Onu düzenle.",
+      "fromServed": "Site bu adresi sunuyor. Bir yönlendirme bir sayfayı, yayınlanmış bir makaleyi ya da bir arşivi gizleyemez.",
+      "toRequired": "Ziyaretçilerin nereye gideceğini gir.",
+      "toInvalid": "/ ile başlayan bir yol ya da bir https:// adresi kullan.",
+      "toInsecure": "https:// kullan.",
+      "toTooLong": "En fazla 2.048 karakter.",
+      "toSelf": "Ziyaretçileri aynı adrese gönderemez.",
+      "toLoop": "Bu bir döngü olur: hedef buraya geri yönleniyor."
+    },
+    "saved": "Yönlendirme kaydedildi",
+    "created": "Yönlendirme oluşturuldu: {from}",
+    "deleted": "Yönlendirme silindi: {from}",
+    "deleteTitle": "Yönlendirme silinsin mi: {from}",
+    "deleteDescription": "Bir sonraki yayından sonra eski adres 404 döner.",
+    "deleteAutomatic": "Bunu bir adres değiştiğinde Studio oluşturdu. Bir sonraki yayından sonra eski adres 404 döner ve ona giden bağlantılar kırılır.",
+    "deleteConfirm": "Yönlendirmeyi sil",
+    "empty": "Henüz yönlendirme yok",
+    "emptyFiltered": "Bu kaynaktan yönlendirme yok",
+    "emptyDescription": "Slug değişiklikleri, birleştirmeler ve kaldırmalar buraya kendiliğinden yönlendirme ekler. Taşınan adresler için sen de ekleyebilirsin."
+  },
+  "roles": {
+    "yours": "Senin rolün",
+    "names": {
+      "owner": "Sahip",
+      "administrator": "Yönetici",
+      "editor": "Editör",
+      "author": "Yazar",
+      "contributor": "Katkıcı"
+    },
+    "plural": {
+      "owner": "Sahip",
+      "administrator": "Yöneticiler",
+      "editor": "Editörler",
+      "author": "Yazarlar",
+      "contributor": "Katkıcılar"
+    },
+    "summaries": {
+      "owner": "Sahipliği devretmek dahil her şey. Her zaman tek bir Sahip vardır; sahiplik yalnızca devredilerek el değiştirir.",
+      "administrator": "Kurulumu yönetir: ekip, roller, site ayarları ve alan adları, herkesin agent anahtarları. Her şeyi düzenler ve yayınlar.",
+      "editor": "Her şeyi düzenler ve yayınlar, sitenin yapısını kurar (sayfalar, kategoriler, yönlendirmeler), geri alır; Yazar ve Katkıcı davet eder.",
+      "author": "Kendi makalelerini yazar, düzenler ve yayınlar. Daha fazlası bir Editörün onayını bekler.",
+      "contributor": "Taslak yazar ve incelemeye sunar. Yayınlamayı bir Editör yapar; yayınlanan işini artık değiştiremez."
+    },
+    "explainer": {
+      "role": "Rol",
+      "columns": {
+        "articles": "Makaleler",
+        "publish": "Yayın",
+        "structure": "Yapı",
+        "team": "Ekip"
+      },
+      "levels": {
+        "all": "Tümü",
+        "own": "Kendi",
+        "drafts": "Taslak",
+        "none": "Yok",
+        "invite": "Davet",
+        "full": "Yönetir"
+      },
+      "hints": {
+        "articles": {
+          "all": "Tüm makaleleri yazar ve düzenler, yazar olarak başkasını da gösterebilir.",
+          "own": "Makale yazar ve yayınlanmış olsun olmasın kendi makalelerini düzenler.",
+          "drafts": "Taslak yazar ve bir Editör yayınlayana kadar kendi taslaklarını düzenler.",
+          "none": "Makaleleri değiştiremez."
+        },
+        "publish": {
+          "all": "Her şeyi yayınlar ve geri alır.",
+          "own": "Tüm görünür değişiklikler kendisininse yayınlar; fazlası bir isteğe dönüşür.",
+          "none": "İncelemeye sunar; yayını başkası yapar."
+        },
+        "structure": {
+          "all": "Sayfalar, kategoriler ve etiketler, yönlendirmeler.",
+          "none": "Sayfaları, kategorileri ve yönlendirmeleri görür ama değiştirmez."
+        },
+        "team": {
+          "full": "Davet eder, rolleri değiştirir, kişileri çıkarır; site ayarları, alan adları ve herkesin agent anahtarları.",
+          "invite": "Yazar ve Katkıcı davet eder.",
+          "none": "Ekipte kimlerin olduğunu görür."
+        }
+      }
+    }
+  },
+  "gating": {
+    "readOnlyTitle": "Bunu görüntüleyebilirsin",
+    "entryNotOwn": "Bu makale başka birine ait. Onu yazarı ve Editör ya da üstü roller değiştirebilir.",
+    "entryPublished": "Bu makale yayınlandı. Katkıcılar yayınlanmış işi değiştiremez; bir Editör değiştirebilir.",
+    "entryDelete": "Yalnızca yazarı (rolü izin verdiği sürece) ve Editör ya da üstü roller silebilir.",
+    "abilities": {
+      "entries": {
+        "create": "Makale yazmak için en az {role} rolü gerekir.",
+        "editOwnPublished": "Makale yayınlamak için en az {role} rolü gerekir. İncelemeden sonra seninkileri bir Editör yayınlar.",
+        "editAny": "Başkalarının makalelerini değiştirmek için en az {role} rolü gerekir."
+      },
+      "pages": {
+        "write": "Sayfaları değiştirmek için en az {role} rolü gerekir."
+      },
+      "publish": {
+        "own": "Yayınlamak için en az {role} rolü gerekir. İşini incelemeye sun; bir Editör yayınlar.",
+        "any": "Başkalarının işini yayınlamak için en az {role} rolü gerekir."
+      },
+      "rollback": "Siteyi geri almak için en az {role} rolü gerekir.",
+      "structure": {
+        "write": "Kategorileri, etiketleri ve yönlendirmeleri değiştirmek için en az {role} rolü gerekir."
+      },
+      "assets": {
+        "upload": "Dosya yüklemek için en az {role} rolü gerekir.",
+        "manage": "Tüm dosyaları yönetmek için en az {role} rolü gerekir."
+      },
+      "activity": {
+        "all": "Tüm ekibin etkinliğini görmek için en az {role} rolü gerekir."
+      },
+      "analytics": {
+        "read": "İstatistikleri görmek için en az {role} rolü gerekir.",
+        "settings": "İstatistik ayarlarını değiştirmek için en az {role} rolü gerekir."
+      },
+      "comments": {
+        "read": "Okur yorumlarını görmek için en az {role} rolü gerekir.",
+        "moderate": "Yorumları denetlemek için en az {role} rolü gerekir.",
+        "moderateAny": "Başkalarının yazılarındaki yorumları denetlemek için en az {role} rolü gerekir.",
+        "reply": "Yorumlara yanıt vermek için en az {role} rolü gerekir.",
+        "replyAny": "Başkalarının yazılarında yanıt vermek için en az {role} rolü gerekir.",
+        "settings": "Yorum ayarlarını değiştirmek için en az {role} rolü gerekir."
+      },
+      "commenters": {
+        "data": "Yorumcuların e-postalarını görmek veya verilerini silmek için en az {role} rolü gerekir."
+      },
+      "settings": {
+        "write": "Site ayarlarını ve alan adlarını değiştirmek için en az {role} rolü gerekir."
+      },
+      "members": {
+        "invite": "Kişi davet etmek için en az {role} rolü gerekir.",
+        "manage": "Rolleri değiştirmek ya da kişileri çıkarmak için en az {role} rolü gerekir."
+      },
+      "agents": {
+        "manage": "Başkalarının agent anahtarlarını yönetmek için en az {role} rolü gerekir."
+      },
+      "sites": {
+        "create": "Yalnızca {roles} ve üstü site oluşturabilir."
+      },
+      "schedules": {
+        "read": "Zamanlamaları görmek için en az {role} rolü gerekir.",
+        "write": "İşini zamanlamak için en az {role} rolü gerekir.",
+        "writeAny": "Başkalarının zamanlamalarını değiştirmek için en az {role} rolü gerekir.",
+        "settings": "Zamanlamaları duraklatmak ya da sınırlarını değiştirmek için en az {role} rolü gerekir."
+      },
+      "releases": {
+        "approve": "Kendi işinin yayın paketlerini onaylamak için en az {role} rolü gerekir.",
+        "approveAny": "Yayın paketlerini onaylamak için en az {role} rolü gerekir."
+      },
+      "automations": {
+        "manage": "Otomasyonları yönetmek için en az {role} rolü gerekir."
+      },
+      "ai": {
+        "invoke": "Editörde yapay zekâyı kullanmak için en az {role} rolü gerekir.",
+        "settings": "Yapay zekâ ayarlarını değiştirmek için en az {role} rolü gerekir."
+      },
+      "ownership": {
+        "transfer": "Sahipliği yalnızca {role} devredebilir."
+      }
+    }
+  },
+  "publishing": {
+    "request": "Yayın iste",
+    "requestCommand": "Snapshot al ve yayın iste",
+    "requestTitle": "Yayın istensin mi?",
+    "requestDescription": "Değişikliklerin başkalarının işini ya da sitenin yapısındaki değişiklikleri içeriyor; bu yüzden yayını bir Editör onaylar. Studio şimdi bir snapshot alır, istek Onaylar ekranında bekler.",
+    "sendRequest": "İsteği gönder",
+    "requestOption": "Yayın iste",
+    "requestOptionDescription": "Canlıya çıkmadan önce bir Editör Onaylar ekranında onaylar.",
+    "requested": "Yayın istendi",
+    "requestedDescription": "Değişikliklerin sana ait olmayan işler içeriyor, bu yüzden yayını bir Editörün onaylaması gerekiyor. İsteği Onaylar ekranında bulabilirsin.",
+    "openRequest": "Onayları aç",
+    "refused": "Yayınlayamazsın",
+    "pending": "{count, plural, one {# değişiklik} other {# değişiklik}}",
+    "pendingSummary": "{count, plural, one {# değişiklik henüz canlıda değil} other {# değişiklik henüz canlıda değil}} · {kinds}",
+    "firstPublish": "Henüz yayınlanmadı. İlk yayın şunları canlıya çıkarır: {kinds}.",
+    "pendingKind": "{kind, select, page {{count, plural, one {# sayfa} other {# sayfa}}} contentEntry {{count, plural, one {# makale} other {# makale}}} site {site ayarları} taxonomy {{count, plural, one {# sınıflandırma} other {# sınıflandırma}}} term {{count, plural, one {# terim} other {# terim}}} redirect {{count, plural, one {# yönlendirme} other {# yönlendirme}}} menu {{count, plural, one {# menü} other {# menü}}} asset {{count, plural, one {# medya dosyası} other {# medya dosyası}}} glossary {sözlük} other {{count, plural, one {# öğe} other {# öğe}}}}",
+    "withPending": "{action}. {summary}",
+    "notPublished": "Yayınlanmadı"
+  },
+  "liveSite": {
+    "view": "Siteyi görüntüle",
+    "open": "Siteyi aç",
+    "viewLive": "Canlıda görüntüle",
+    "copyLink": "Bağlantıyı kopyala",
+    "noDomain": "Ayarlar'da bir alan adı ekle",
+    "notPublished": "Henüz yayınlanmadı",
+    "markedPublished": "Yayınlandı olarak işaretlendi",
+    "markedPublishedDescription": "Site bir dahaki yayınlandığında canlıya çıkar.",
+    "publishSite": "Siteyi yayınla",
+    "liveAt": "Canlı adres",
+    "willBeAt": "Şu adreste olacak",
+    "lastPublished": "Son yayın"
+  },
+  "members": {
+    "invite": "Kişi davet et",
+    "search": "Kişi ara",
+    "you": "Sen",
+    "someone": "Biri",
+    "menu": "{name} için işlemler",
+    "tabs": {
+      "members": "Üyeler",
+      "activity": "Etkinlik"
+    },
+    "columns": {
+      "member": "Üye",
+      "role": "Rol",
+      "joined": "Katılma",
+      "actions": "İşlemler"
+    },
+    "empty": "Henüz üye yok",
+    "emptyDescription": "Bir Studio'daki ilk hesap Sahip olur. Kişileri buradan davet et.",
+    "noMatches": "“{query}” ile eşleşen kimse yok",
+    "notEnabledTitle": "Bu sunucuda ekip yok",
+    "notEnabledDescription": "Roller ve davetler hesaplı bir Studio gerektirir (cloudhal studio ya da dağıtılmış admin Worker). Onlar olmadan giriş yapan herkes her şeyi yapabilir.",
+    "changeRole": "Rolü değiştir…",
+    "resetLink": "Şifre sıfırlama bağlantısı oluştur…",
+    "transferOwnership": "Sahipliği devret…",
+    "rank": {
+      "self": "Kendi rolünü değiştiremez ya da kendini çıkaramazsın.",
+      "owner_role": "Sahip rolü yalnızca sahiplik devredilerek el değiştirir.",
+      "target_is_owner": "Sahibin rolü düşürülemez ve Sahip çıkarılamaz. Önce sahipliği devret.",
+      "role_too_high": "Rolün bu rolü veremez.",
+      "not_allowed": "Üyeleri yalnızca Yöneticiler ve Sahip yönetebilir."
+    },
+    "roles": {
+      "title": "Roller",
+      "description": "Her rolün yapabildikleri. Agent anahtarları hiçbir zaman onları oluşturan kişiden fazlasını yapamaz."
+    },
+    "how": {
+      "title": "Davetler nasıl çalışır",
+      "single": "Her bağlantı bir kez çalışır. Önce kim açarsa o katılır; bu yüzden bağlantıyı yalnızca davet ettiğin kişiyle paylaş.",
+      "bound": "Bağlantı tek bir e-posta adresine ve tek bir role bağlıdır; davet edilen kişi ikisini de değiştiremez.",
+      "expiry": "Bağlantılar varsayılan olarak {default} sonra geçersiz olur. Yönetici davetleri en geç {admin} içinde sona erer.",
+      "keys": "Bir kişinin agent anahtarları rolünü asla aşmaz; rolü düştüğünde anahtarlar da hemen daralır.",
+      "owner": "Tek bir Sahip vardır. Sahiplik yalnızca bir Yöneticiye, Sahibin şifresiyle devredilir."
+    },
+    "invites": {
+      "title": "Bekleyen davetler",
+      "description": "Henüz kullanılmamış bağlantılar. Birini iptal edersen hemen çalışmaz hâle gelir.",
+      "empty": "Bekleyen davet yok",
+      "emptyDescription": "Oluşturduğun davet bağlantıları kullanılana, iptal edilene ya da süresi dolana kadar burada görünür.",
+      "columns": {
+        "email": "E-posta",
+        "role": "Rol",
+        "expires": "Bitiş",
+        "inviter": "Davet eden",
+        "actions": "İşlemler"
+      },
+      "byLink": "Bağlantı",
+      "byEmail": "E-postayla gönderildi",
+      "expired": "Süresi doldu",
+      "incomplete": "Tamamlanmadı",
+      "incompleteHint": "Bağlantı kullanıldı ama hesap oluşturulamadı. Yeni bir bağlantı için yeniden davet et.",
+      "you": "Sen",
+      "someone": "Eski bir üye",
+      "reinvite": "Yeniden davet et",
+      "menu": "{email} daveti için işlemler",
+      "revoke": "İptal et",
+      "revokeTitle": "Bu davet iptal edilsin mi?",
+      "revokeDescription": "{email} için bağlantı hemen çalışmaz hâle gelir. Daha sonra yeniden davet edebilirsin.",
+      "revoked": "Davet iptal edildi",
+      "revokedDescription": "{email} için bağlantı artık çalışmıyor."
+    },
+    "role": {
+      "title": "{name} kişisinin rolünü değiştir",
+      "description": "Bir sonraki tıklamasında ya da agent çağrısında geçerli olur. Etkinlik kaydına yazılır.",
+      "member": "Üye",
+      "newRole": "Yeni rol",
+      "change": "Rol değişikliği",
+      "now": "Şu an",
+      "immediate": "Hemen geçerli olur",
+      "demotionTitle": "Agent anahtarları da daralır",
+      "demotion": "{role} olarak anahtarlarında yalnızca bu rolün izin verdiği yetkiler ve modlar kalır; rolün üstündeki bir yükseltme biter. Sonradan terfi etse de anahtarlar yeniden genişlemez.",
+      "submit": "Rolü değiştir",
+      "failed": "Rol değiştirilemedi",
+      "changed": "Rol değişti",
+      "changedDescription": "{name} artık {to}.",
+      "narrowedTitle": "Agent anahtarları daraltıldı",
+      "narrowedDescription": "Agent anahtarlarından {count} tanesi artık yalnızca yeni rolün izin verdiklerini yapıyor.",
+      "narrowedBanner": "Daraltılan agent anahtarı: {count}",
+      "narrowedBannerDescription": "Aşağıdaki her anahtarda yalnızca yeni rolün izin verdikleri kaldı. Agent'lar bunu bir sonraki çağrılarında fark eder.",
+      "narrowedMode": "Mod",
+      "narrowedScopes": "Artık şu yetkilerle çalışıyor",
+      "elevationEnded": "Yeni rol izin vermediği için yükseltmesi sona erdi.",
+      "done": "Tamam"
+    },
+    "remove": {
+      "menu": "Ekipten çıkar…",
+      "title": "{name} ekipten çıkarılsın mı?",
+      "description": "Erişimini hemen kaybeder. Bu, etkinlik kaydına yazılır.",
+      "signOut": "Tüm cihazlarda oturumu kapatılır.",
+      "keys": "Agent anahtarları devre dışı kalır (kayıt için saklanır, silinebilir).",
+      "keysCount": "Devre dışı kalacak agent anahtarı: {count}.",
+      "invites": "Gönderdiği ve hâlâ bekleyen davetler iptal edilir.",
+      "invitesCount": "İptal edilecek bekleyen daveti: {count}.",
+      "requests": "Agent'larının beklettiği istekler reddedilir.",
+      "kept": "Makaleleri ve etkinliği kalır. Yeniden davet edersen erişimi geri gelir.",
+      "submit": "Çıkar",
+      "failed": "Ekipten çıkarılamadı",
+      "done": "{name} ekipten çıkarıldı",
+      "doneDescription": "Devre dışı kalan anahtar: {keys} · iptal edilen davet: {invites} · reddedilen istek: {requests}."
+    },
+    "reset": {
+      "title": "Şifre sıfırlama bağlantısı oluşturulsun mu?",
+      "description": "{name} bu bağlantıyla yeni bir şifre belirleyebilir. Henüz e-posta yok; bağlantıyı sen paylaşırsın.",
+      "once": "Bir kez çalışır ve bir saat içinde sona erer.",
+      "signsOut": "Yeni şifre belirlendiğinde tüm cihazlarda oturumu kapanır.",
+      "replaces": "Yeni bir bağlantı öncekini geçersiz kılar.",
+      "submit": "Bağlantı oluştur",
+      "failed": "Bağlantı oluşturulamadı",
+      "revealTitle": "Sıfırlama bağlantısını kopyala",
+      "revealDescription": "Bağlantıyı {name} kişisine özelden, doğrudan mesajla gönder.",
+      "warningTitle": "Bu bağlantıyı bir daha göremeyeceksin",
+      "warning": "Şimdi kopyala. Bağlantıyı açan herkes bu hesabın şifresini belirleyebilir; asla ortak bir kanalda paylaşma.",
+      "link": "Sıfırlama bağlantısı",
+      "expires": "{relative} sona erer ({absolute}).",
+      "done": "Bağlantıyı kopyaladım"
+    },
+    "transfer": {
+      "title": "Sahiplik {name} kişisine devredilsin mi?",
+      "description": "Sahip, sahipliği devretmek dahil her şeyi yapabilir. Her zaman tek bir Sahip vardır.",
+      "warningTitle": "Bunu kendin geri alamazsın",
+      "warning": "{name} Sahip olur, sen Yönetici olursun. Sahipliği sana yalnızca {name} geri verebilir.",
+      "to": "Yeni Sahip",
+      "youBecome": "Hemen Yönetici olursun.",
+      "keys": "Agent anahtarların bir Yöneticinin yapabilecekleriyle sınırlanır.",
+      "onlyThey": "Sahipliği yeniden yalnızca yeni Sahip devredebilir.",
+      "password": "Şifren",
+      "passwordHint": "Sen olduğunu doğrulamak için şifreni yeniden gir.",
+      "passwordRequired": "Şifreni gir",
+      "wrongPassword": "Şifre doğru değil",
+      "notAdministrator": "Sahiplik bir Yöneticiye devredilir. Önce onu Yönetici yap, sonra yeniden dene.",
+      "needsAdministrator": "Sahiplik yalnızca bir Yöneticiye devredilir. Önce rolünü değiştir.",
+      "submit": "Sahipliği devret",
+      "failed": "Sahiplik devredilemedi",
+      "done": "Sahiplik devredildi",
+      "doneDescription": "Artık {name} Sahip. Sen Yöneticisin."
+    },
+    "activity": {
+      "empty": "Henüz ekip olayı yok",
+      "emptyDescription": "Davetler, rol değişiklikleri, çıkarmalar ve sahiplik devirleri burada görünür.",
+      "restrictedTitle": "Ekip etkinliği Editörler ve üstü içindir"
+    }
+  },
+  "editionGuide": {
+    "title": "Başka bir dil: burada mı, ayrı bir site olarak mı?",
+    "hereTitle": "Bu siteye ekleyin",
+    "here": "Her dilde aynı sayfalar ve menüler, tek ekip, tek yayın. Diller birbirinin aynısıysa en iyisi.",
+    "editionTitle": "Dil edisyonu başlatın",
+    "edition": "Bu projede, bu siteden başlayan ayrı bir site: kendi sayfaları, menüleri, ekip rolleri ve yayınları; yine çeviri olarak bağlı. Bir pazarın kendi yapısı ya da ekibi olacaksa en iyisi.",
+    "create": "Dil edisyonu oluştur…"
+  },
+  "newSite": {
+    "open": "Yeni site",
+    "title": "Yeni site",
+    "description": "Bu kurulumda kendine ait bir site: kendi sayfaları, ayarları, ekip rolleri ve analitiği. Bir ana sayfayla başlar; hiçbir şey yayınlanmaz.",
+    "name": "Ad",
+    "nameRequired": "Siteye bir ad verin.",
+    "slug": "Kısa ad",
+    "slugHint": "Küçük harf, rakam ve tire; siteyi Studio'da ve CLI'de tanımlar.",
+    "slugInvalid": "Küçük harf, rakam ve tire kullanın.",
+    "language": "Dil",
+    "languageHint": "Sitenin varsayılan dili; diğer dilleri sonra dil ayarlarından ekleyin.",
+    "project": "Proje",
+    "projectHint": "Projeler ilgili siteleri gruplar; örneğin bir yayının dil edisyonları.",
+    "newProject": "Yeni bir proje",
+    "submit": "Siteyi oluştur",
+    "failed": "Site oluşturulamadı",
+    "created": "Site oluşturuldu",
+    "createdDescription": "{name} düzenlemeye hazır; henüz hiçbir şey yayınlanmadı.",
+    "from": "Başlangıç",
+    "fromHint": "Boş site bir ana sayfa ve Hakkında sayfasıyla başlar.",
+    "blank": "Boş bir site",
+    "copyOf": "{name} kopyası (dil edisyonu)",
+    "editionHint": "O sitenin sayfalarını yeni dilde taslak olarak, menülerini ve tasarımını kopyalar; çeviri olarak bağlar. Makaleler ve medya kopyalanmaz. Yeni site o sitenin projesine katılır.",
+    "editionCreated": "{name}, çevrilecek {count, plural, one {# sayfayla} other {# sayfayla}} başlıyor; henüz hiçbir şey yayınlanmadı."
+  },
+  "projects": {
+    "title": "Proje",
+    "description": "Bu projenin siteleri yan yana: diller, adres, yayın durumu ve bekleyen onaylar.",
+    "newSite": "Bu projede yeni site",
+    "sites": "Siteler",
+    "notFound": "Böyle bir proje yok",
+    "notFoundDescription": "Kaldırılmış ya da sitelerinden hiçbirini açma yetkiniz yok.",
+    "columns": {
+      "site": "Site",
+      "languages": "Diller",
+      "address": "Adres",
+      "status": "Durum",
+      "approvals": "Onaylar"
+    },
+    "noAddress": "Henüz alan adı yok",
+    "none": "Yok",
+    "waiting": "{count, plural, one {# bekliyor} other {# bekliyor}}",
+    "summary": {
+      "title": "Bir bakışta",
+      "sites": "Siteler",
+      "languages": "Diller",
+      "live": "Yayında",
+      "waiting": "Bekleyen onaylar"
+    }
+  },
+  "siteAccess": {
+    "legend": "Siteler",
+    "all": "Tüm siteler",
+    "some": "Yalnızca bazı siteler",
+    "roleOn": "{site} üzerindeki rol",
+    "everySite": "Sahipler ve Yöneticiler bu kurulumdaki tüm sitelerde çalışır.",
+    "required": "En az bir site seçin.",
+    "menu": "Siteler",
+    "title": "{name} için siteler",
+    "description": "Bu kişinin hangi sitelerde ve her birinde hangi rolle çalışacağını seçin. Değişiklikler hemen geçerli olur.",
+    "failed": "Siteler kaydedilemedi",
+    "submit": "Siteleri kaydet",
+    "saved": "Siteler kaydedildi",
+    "savedDescription": "{name} kişisinin siteleri güncellendi.",
+    "count": "{count, plural, one {# site} other {# site}}"
+  },
+  "invites": {
+    "create": {
+      "title": "Birini davet et",
+      "reinviteTitle": "Yeniden davet et",
+      "description": "Seçtiğin rolle hesabını oluşturması için tek kullanımlık bir bağlantı alır.",
+      "step": "Adım 1/2 · Kim ve hangi rolle",
+      "email": "E-posta",
+      "emailHint": "Hesap bu adresle oluşturulur; davet edilen kişi bunu değiştiremez.",
+      "emailPlaceholder": "ad@ornek.com",
+      "role": "Rol",
+      "roleHint": "Yalnızca senin rolünün verebileceği roller listelenir.",
+      "expiry": "Bağlantının geçerlilik süresi",
+      "expiryHint": "Onun için yeterli olan en kısa süreyi seç.",
+      "expiryAdmin": "Yönetici davetleri en geç {max} içinde sona erer.",
+      "explainer": "Her rolün yapabildikleri",
+      "delivery": "Nasıl gönderilsin",
+      "deliveryLink": "Bağlantıyı kopyala",
+      "deliveryLinkHint": "Bağlantıyı sen, özelden paylaşırsın.",
+      "deliveryEmail": "E-postayla gönder",
+      "deliveryEmailHint": "Studio bağlantıyı e-postayla gönderir; sen görmezsin.",
+      "submit": "Davet bağlantısı oluştur",
+      "send": "Daveti gönder",
+      "failed": "Davet oluşturulamadı"
+    },
+    "reveal": {
+      "title": "Davet bağlantısını kopyala",
+      "sentTitle": "Davet gönderildi",
+      "description": "{email} için, {role} olarak. Adım 2/2.",
+      "warningTitle": "Bu bağlantıyı bir daha göremeyeceksin",
+      "warning": "Şimdi kopyala ve özelden, doğrudan mesajla paylaş; ortak bir kanala koyma. Bağlantıyı önce kim açarsa {role} olarak o katılır.",
+      "link": "Davet bağlantısı",
+      "summary": "Davet",
+      "expires": "{relative} sona erer ({absolute}).",
+      "private": "Yanlış kişiye ulaşırsa Bekleyen davetler listesinden iptal et.",
+      "done": "Bağlantıyı kopyaladım",
+      "sent": "{email} adresine gönderildi",
+      "sentDescription": "Bağlantı bir kez çalışır. Bekleyen davetler listesinden iptal edebilirsin."
+    },
+    "errors": {
+      "emailRequired": "Bir e-posta adresi gir",
+      "emailInvalid": "ad@ornek.com gibi geçerli bir e-posta adresi gir",
+      "rank": "Rolün birini {role} olarak davet edemez.",
+      "invalid_expiry": "Bu süre bu rol için izinli değil. Daha kısa bir süre seç.",
+      "delivery_unavailable": "Bu sunucu e-posta gönderemiyor. Bunun yerine bağlantıyı kopyala.",
+      "delivery_failed": "E-posta gönderilemedi, bu yüzden davet iptal edildi. Bağlantıyı kopyala seçeneğiyle tekrar dene.",
+      "already_member": "{email} zaten ekipte.",
+      "too_many_invites": "Bekleyen davet sayısı çok fazla. Önce bazılarını iptal et.",
+      "rate_limited": "Son bir saatte çok sayıda davet oluşturdun. Biraz sonra yeniden dene."
+    }
+  },
+  "inviteAccept": {
+    "titleGeneric": "Bir Cloudhal Studio'ya katıl",
+    "title": "{name} ekibine katıl",
+    "descriptionGeneric": "Davetin açılıyor…",
+    "descriptionDead": "Bu bağlantı artık çalışmıyor.",
+    "description": "{inviter} seni {role} olarak davet etti.",
+    "someone": "Biri",
+    "summary": "Davetin",
+    "as": "Katılacağın rol",
+    "expires": "Bu davet {relative} sona erer ({absolute}).",
+    "emailHint": "Davet bu adres için.",
+    "nameHint": "Değişikliklerinin ve onaylarının yanında görünür.",
+    "existingTitle": "Zaten bir hesabın var",
+    "existing": "Bu hesapla katılmak için şifresini gir.",
+    "submit": "Daveti kabul et",
+    "toSignIn": "Giriş sayfasına git",
+    "signOutFirst": "Önce çıkış yap, sonra daveti kabul et.",
+    "welcome": "{name} ekibine hoş geldin",
+    "welcomeDescription": "{role} olarak giriş yaptın.",
+    "missingTitle": "Bu bağlantı eksik",
+    "missing": "Sana gönderilen bağlantının tamamını aç; # işaretinden sonraki kısım eksik. Yine çalışmazsa yeni bir davet iste.",
+    "goneTitle": "Bu davet kullanılamıyor",
+    "gone": "Kullanılmış, iptal edilmiş ya da süresi dolmuş. Seni davet eden kişiden yeni bir davet iste.",
+    "otherSessionTitle": "{email} olarak giriş yapmışsın",
+    "otherSessionTitleGeneric": "Başka biri olarak giriş yapmışsın",
+    "otherSession": "Bu davet {email} için. Çıkış yap, sonra daveti kabul et.",
+    "alreadyMemberTitle": "Zaten ekiptesin",
+    "alreadyMember": "Bu hesap zaten üye. Bunun yerine giriş yap.",
+    "errors": {
+      "nameRequired": "Adını yaz",
+      "nameTooLong": "En fazla {max} karakter kullan",
+      "weakPassword": "En az 8 karakter kullan",
+      "wrongPassword": "Bu hesabın şifresi bu değil"
+    }
+  },
+  "resetPassword": {
+    "title": "Yeni bir şifre belirle",
+    "description": "{name} hesabı için.",
+    "descriptionGeneric": "Sıfırlama bağlantın açılıyor…",
+    "descriptionDead": "Bu bağlantı artık çalışmıyor.",
+    "expires": "Bu bağlantı {relative} sona erer ({absolute}).",
+    "signsOut": "Tüm cihazlarda oturumun kapanır; sonra yeni şifrenle giriş yap.",
+    "submit": "Yeni şifreyi kaydet",
+    "doneTitle": "Şifre değişti",
+    "doneDescription": "Yeni şifrenle giriş yap.",
+    "changed": "Şifren belirlendi",
+    "changedDescription": "Tüm cihazlarda oturumun kapatıldı.",
+    "missingTitle": "Bu bağlantı eksik",
+    "missing": "Sana gönderilen bağlantının tamamını aç; # işaretinden sonraki kısım eksik.",
+    "goneTitle": "Bu sıfırlama bağlantısı kullanılamıyor",
+    "gone": "Kullanılmış ya da süresi dolmuş. Giriş sayfasından yenisini iste ya da bir Yöneticiye sor."
+  },
+  "forgotPassword": {
+    "link": "Şifreni mi unuttun?",
+    "title": "Şifreni sıfırla",
+    "description": "Yeni bir şifre belirlemen için sana bir bağlantı gönderelim.",
+    "submit": "Bağlantıyı gönder",
+    "sentTitle": "E-postanı kontrol et",
+    "sent": "{email} buradaki bir hesaba aitse sıfırlama bağlantısı yolda. Bağlantı bir kez ve bir saat boyunca çalışır.",
+    "unavailableTitle": "Bu sunucu e-posta gönderemiyor",
+    "unavailable": "Bu Studio'nun bir Yöneticisinden sıfırlama bağlantısı iste.",
+    "back": "Girişe dön"
+  },
+  "passwords": {
+    "new": "Yeni şifre",
+    "confirm": "Şifreyi tekrarla",
+    "strength": "Güç: {level}",
+    "levels": {
+      "empty": "—",
+      "tooShort": "çok kısa",
+      "weak": "zayıf",
+      "fair": "orta",
+      "strong": "güçlü"
+    },
+    "advice": {
+      "empty": "En az {min} karakter. Birbiriyle ilgisiz birkaç kelime güçlü bir şifre olur.",
+      "tooShort": "En az {min} karakter.",
+      "weak": "Uzun olan daha güçlüdür: 12 karakter ya da daha fazlasını veya birkaç ilgisiz kelimeyi dene.",
+      "fair": "İyi. Birkaç karakter daha eklersen güçlü olur.",
+      "strong": "Güçlü şifre."
+    },
+    "errors": {
+      "required": "Bir şifre gir",
+      "tooShort": "En az {min} karakter kullan",
+      "tooLong": "En fazla {max} karakter kullan",
+      "confirmRequired": "Şifreyi tekrarla",
+      "mismatch": "Şifreler eşleşmiyor"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "title": "Conectar {client}",
+  "titleFrom": "{host}: conectar {client}",
+  "description": "Un agente pide trabajar en este Studio por ti. Revisa lo que puede hacer antes de aprobar.",
+  "invalid": {
+    "title": "No se puede usar esta solicitud",
+    "description": "Caducó, ya se respondió o se modificó por el camino. Vuelve a iniciar la conexión desde el agente."
+  },
+  "who": {
+    "title": "Quién lo pide",
+    "fromHost": "Identificado por {host}",
+    "registered": "Registrado en este Studio",
+    "selfRegistered": "Autorregistrado, sin verificar",
+    "lookalike": "El nombre parece {client}, pero cualquiera puede registrar un cliente con cualquier nombre. Aprueba solo si iniciaste tú esta conexión desde {client} y la dirección a la que te devuelve, indicada arriba, es la que usa.",
+    "sendsBack": "Te devuelve a {host}",
+    "thisComputer": "Te devuelve a una app de este equipo",
+    "thisComputerApp": "Te devuelve a una app de este equipo ({scheme}:)",
+    "loopbackWarning": "Todas las direcciones a las que este agente puede devolverte están en este equipo. Aprueba solo si iniciaste la conexión desde una app de aquí.",
+    "stepUp": "Este agente ya está conectado y pide más. Lo que puede hacer hoy está marcado."
+  },
+  "scopes": {
+    "title": "Qué puede hacer",
+    "description": "Desmarca lo que no deba hacer. Tu rol decide el resto: lo que no concede queda fuera.",
+    "legend": "Permisos",
+    "notInRole": "{label} (no está en tu rol)",
+    "narrowed": "{label}, solo para tu propio trabajo en tu rol ({scope})",
+    "added": "{label} (nuevo)",
+    "offline": "Sigue conectado y renueva su acceso por sí mismo, durante 90 días como máximo, hasta que se revoque la conexión o termine tu acceso.",
+    "sites": "{count, plural, one {Solo llega al sitio en el que trabajas.} many {Solo llega a los # sitios en los que trabajas.} other {Solo llega a los # sitios en los que trabajas.}}",
+    "none": "Elige al menos un permiso."
+  },
+  "mode": {
+    "title": "Cómo trabaja",
+    "description": "Con cuánta independencia puede trabajar el agente. Puedes cambiarlo más tarde.",
+    "legend": "Modo del agente"
+  },
+  "approve": "Aprobar",
+  "deny": "Rechazar"
+}

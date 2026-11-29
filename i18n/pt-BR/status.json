@@ -1,0 +1,29 @@
+{
+  "notPublished": {
+    "title": "Em breve",
+    "body": "Este site ainda não foi publicado. Volte em breve."
+  },
+  "maintenance": {
+    "title": "Voltamos em breve",
+    "body": "Este site está em manutenção. Obrigado pela paciência."
+  },
+  "comingSoon": {
+    "title": "Em breve",
+    "body": "Este site ainda não está aberto. Volte em breve."
+  },
+  "unavailable": {
+    "title": "Temporariamente indisponível",
+    "body": "Não é possível acessar este site agora. Tente novamente em alguns minutos."
+  },
+  "error": {
+    "title": "Algo deu errado",
+    "body": "Não foi possível mostrar esta página. Tente novamente em instantes."
+  },
+  "previewExpired": {
+    "title": "Este link de pré-visualização expirou",
+    "body": "Peça um novo link para ver esta versão."
+  },
+  "backBy": "De volta até {time}",
+  "reference": "Referência: {reference}",
+  "builtWith": "Feito com Cloudhal"
+}

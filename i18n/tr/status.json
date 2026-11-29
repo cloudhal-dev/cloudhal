@@ -1,0 +1,29 @@
+{
+  "notPublished": {
+    "title": "Çok yakında",
+    "body": "Bu site henüz yayımlanmadı. Yakında tekrar bakın."
+  },
+  "maintenance": {
+    "title": "Yakında geri döneceğiz",
+    "body": "Bu site bakım nedeniyle kapalı. Sabrınız için teşekkür ederiz."
+  },
+  "comingSoon": {
+    "title": "Çok yakında",
+    "body": "Bu site henüz açılmadı. Yakında tekrar bakın."
+  },
+  "unavailable": {
+    "title": "Geçici olarak erişilemiyor",
+    "body": "Bu siteye şu anda ulaşılamıyor. Lütfen birkaç dakika sonra tekrar deneyin."
+  },
+  "error": {
+    "title": "Bir sorun oluştu",
+    "body": "Bu sayfa gösterilemedi. Lütfen birazdan tekrar deneyin."
+  },
+  "previewExpired": {
+    "title": "Bu önizleme bağlantısının süresi doldu",
+    "body": "Bu sürümü görmek için yeni bir bağlantı isteyin."
+  },
+  "backBy": "Tahmini dönüş: {time}",
+  "reference": "Referans: {reference}",
+  "builtWith": "Cloudhal ile yapıldı"
+}

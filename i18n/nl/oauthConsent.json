@@ -1,0 +1,39 @@
+{
+  "title": "{client} koppelen",
+  "titleFrom": "{host}: {client} koppelen",
+  "description": "Een agent vraagt om voor je in deze Studio te werken. Controleer wat hij mag voordat je goedkeurt.",
+  "invalid": {
+    "title": "Dit verzoek kan niet worden gebruikt",
+    "description": "Het is verlopen, al beantwoord of onderweg gewijzigd. Start de verbinding opnieuw vanuit de agent."
+  },
+  "who": {
+    "title": "Wie het vraagt",
+    "fromHost": "Geïdentificeerd door {host}",
+    "registered": "Geregistreerd bij deze Studio",
+    "selfRegistered": "Zelf geregistreerd, niet geverifieerd",
+    "lookalike": "De naam lijkt op {client}, maar iedereen kan een client onder welke naam dan ook registreren. Keur alleen goed als je deze verbinding zelf vanuit {client} hebt gestart en het adres waarnaar je wordt teruggestuurd (hierboven vermeld) het adres is dat {client} gebruikt.",
+    "sendsBack": "Stuurt je terug naar {host}",
+    "thisComputer": "Stuurt je terug naar een app op deze computer",
+    "thisComputerApp": "Stuurt je terug naar een app op deze computer ({scheme}:)",
+    "loopbackWarning": "Elk adres waarnaar deze agent je kan terugsturen, staat op deze computer. Keur alleen goed als je de verbinding vanuit een app hier hebt gestart.",
+    "stepUp": "Deze agent is al verbonden en vraagt om meer. Wat hij nu mag, is aangevinkt."
+  },
+  "scopes": {
+    "title": "Wat hij mag",
+    "description": "Vink uit wat hij niet mag doen. Je rol bepaalt de rest: wat die niet geeft, valt weg.",
+    "legend": "Rechten",
+    "notInRole": "{label} (niet in je rol)",
+    "narrowed": "{label}, alleen voor je eigen werk in je rol ({scope})",
+    "added": "{label} (nieuw)",
+    "offline": "Hij blijft verbonden en vernieuwt zijn toegang zelf, hooguit 90 dagen, tot de verbinding wordt ingetrokken of je toegang eindigt.",
+    "sites": "{count, plural, one {Hij bereikt alleen de site waaraan je werkt.} other {Hij bereikt alleen de # sites waaraan je werkt.}}",
+    "none": "Kies minstens één recht."
+  },
+  "mode": {
+    "title": "Hoe hij werkt",
+    "description": "Hoe zelfstandig de agent mag werken. Je kunt dit later wijzigen.",
+    "legend": "Agentmodus"
+  },
+  "approve": "Goedkeuren",
+  "deny": "Weigeren"
+}
