@@ -11,6 +11,7 @@
  * the in-memory scan (`scanFieldQuery`, the oracle a property suite compares it with) for a term
  * filter, a collection that is not ready, or an operand SQL cannot compare exactly.
  */
+
 import type { ContentEntry, FieldCondition, FieldOrder, Site } from "@cloudhal/core-contracts";
 import { InvariantError, NotFoundError } from "./errors.ts";
 import {
@@ -24,6 +25,7 @@ import {
   resolveFields,
 } from "./fields/index.ts";
 import { queryListValues } from "./list-values/query.ts";
+import { canonicalWhere } from "./references/query-ids.ts";
 import type { SiteGraphStore } from "./store.ts";
 import type { EntryQuery } from "./taxonomy.ts";
 
@@ -173,7 +175,9 @@ export async function queryContentEntries(
     prefilter.filter === undefined ? undefined : await store.listContentEntries(siteId, prefilter);
   const site = await store.getSite(siteId);
   if (!site) throw new NotFoundError("site", siteId);
-  const parsed = parseFieldQuery(site, collection, { where, orderBy });
+  // RFC-0045 step 8a: a member's id in a reference condition reads as its group's.
+  const grouped = await canonicalWhere(store.sql, site, collection, where);
+  const parsed = parseFieldQuery(site, collection, { where: grouped, orderBy });
   if (!parsed.ok) return refuse(parsed.issues);
   const query = parsed.query;
   if (listed) return slicePage(await evaluate(store, site, listed, { collection, query, now }), q);

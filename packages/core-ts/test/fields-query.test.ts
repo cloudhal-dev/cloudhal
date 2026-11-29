@@ -75,8 +75,10 @@ const issues = (query: FieldQuery, listFields: string[] = ALL) =>
 describe("the operator table (§4)", () => {
   it("covers every field type, and only number, date and datetime sort", () => {
     expect(Object.keys(FIELD_QUERY_OPS).sort()).toEqual([...ALL_FIELD_TYPES].sort());
-    // RFC-0045: neither stage-4 type is listable yet.
-    expect([FIELD_QUERY_OPS.reference, FIELD_QUERY_OPS.repeater]).toEqual([[], []]);
+    // RFC-0045 step 8a: references compare group ids like a select; a repeater is never listable.
+    expect(FIELD_QUERY_OPS.reference).toEqual(["eq", "ne", "in", "set", "unset"]);
+    expect(FIELD_QUERY_OPS.repeater).toEqual([]);
+    expect(canOrderBy("reference")).toBe(false);
     expect(FIELD_TYPES.filter(canOrderBy)).toEqual(["number", "date", "datetime"]);
     expect(FIELD_QUERY_OPS.boolean).toEqual(["eq"]);
     expect(FIELD_QUERY_OPS.richText).toEqual(["set", "unset"]);
@@ -345,5 +347,80 @@ describe("compareByField", () => {
 
   it("is 0 without orderBy", () => {
     expect(compareByField(resolved({ price: 1 }), resolved({ price: 2 }), parse({}))).toBe(0);
+  });
+});
+
+describe("reference conditions (RFC-0045 step 8a)", () => {
+  const V1 = "entry_01HZX8K3QVENUE1";
+  const V2 = "entry_01HZX8K3QVENUE2";
+  const V3 = "entry_01HZX8K3QVENUE3";
+  const REFS: FieldDefinition[] = [
+    { key: "venue", type: "reference", labels: L, localized: false, collections: ["places"] },
+    {
+      key: "hosts",
+      type: "reference",
+      labels: L,
+      localized: false,
+      collections: ["places"],
+      multiple: true,
+    },
+  ];
+  const refSite = {
+    timeZone: "UTC",
+    collections: {
+      events: { fields: REFS, listFields: ["venue", "hosts"] } as CollectionSettings,
+    },
+  };
+  const refMatches = (query: FieldQuery, values: Record<string, unknown>) => {
+    const r = parseFieldQuery(refSite, "events", query);
+    if (!r.ok) throw new Error(JSON.stringify(r.issues));
+    const v = resolveFields(refSite, {
+      id: "entry_01HZX8K3Q9AA",
+      collection: "events",
+      fields: values,
+    });
+    return matchesFieldQuery(v, r.query, NOW);
+  };
+
+  it("takes eq, ne, in, set and unset on group ids; no order, no other value", () => {
+    const check = (query: FieldQuery) =>
+      checkFieldQuery(REFS, ["venue", "hosts"], query).map((i) => `${i.path}: ${i.message}`);
+    expect(check({ where: [{ field: "venue", op: "in", values: [V1, V2] }] })).toEqual([]);
+    expect(check({ where: [{ field: "venue", op: "lt", value: V1 }] })).toEqual([
+      "where/0/op: a reference field takes eq, ne, in, set, unset",
+    ]);
+    expect(check({ where: [{ field: "venue", op: "eq", value: "Main hall" }] })).toEqual([
+      "where/0/value: a reference field compares with an entry's groupId (entry_…)",
+    ]);
+    expect(check({ orderBy: { field: "venue", direction: "asc" } })).toEqual([
+      "orderBy/field: a reference field does not sort",
+    ]);
+  });
+
+  it("single: equality on the group id; ne and unset match an entry without one", () => {
+    expect(refMatches({ where: [{ field: "venue", op: "eq", value: V1 }] }, { venue: V1 })).toBe(
+      true,
+    );
+    expect(refMatches({ where: [{ field: "venue", op: "eq", value: V1 }] }, { venue: V2 })).toBe(
+      false,
+    );
+    expect(refMatches({ where: [{ field: "venue", op: "ne", value: V1 }] }, {})).toBe(true);
+    expect(
+      refMatches({ where: [{ field: "venue", op: "in", values: [V2, V3] }] }, { venue: V2 }),
+    ).toBe(true);
+    expect(refMatches({ where: [{ field: "venue", op: "unset" }] }, {})).toBe(true);
+    expect(refMatches({ where: [{ field: "venue", op: "set" }] }, { venue: V1 })).toBe(true);
+  });
+
+  it("multiple: eq contains, in contains any, ne contains none; an empty list is unset", () => {
+    const hosts = { hosts: [V1, V2] };
+    expect(refMatches({ where: [{ field: "hosts", op: "eq", value: V2 }] }, hosts)).toBe(true);
+    expect(refMatches({ where: [{ field: "hosts", op: "eq", value: V3 }] }, hosts)).toBe(false);
+    expect(refMatches({ where: [{ field: "hosts", op: "in", values: [V3, V1] }] }, hosts)).toBe(
+      true,
+    );
+    expect(refMatches({ where: [{ field: "hosts", op: "ne", value: V1 }] }, hosts)).toBe(false);
+    expect(refMatches({ where: [{ field: "hosts", op: "ne", value: V3 }] }, hosts)).toBe(true);
+    expect(refMatches({ where: [{ field: "hosts", op: "unset" }] }, { hosts: [] })).toBe(true);
   });
 });

@@ -78,6 +78,21 @@ describe("list value rows (RFC-0042 §4)", () => {
     expect(fieldRows("f", undefined, "x")).toEqual([{ field: "f", has: 0, num: null, text: null }]);
   });
 
+  it("a reference holds its group id; a multiple one a row per id, like a multiple select (RFC-0045 step 8a)", () => {
+    const one = def({ type: "reference", collections: ["places"] } as never);
+    const many = def({ type: "reference", collections: ["places"], multiple: true } as never);
+    const A = "entry_01HZX8K3QPLACEA";
+    const B = "entry_01HZX8K3QPLACEB";
+    expect(fieldRows("f", one, A)).toEqual([{ field: "f", has: 1, num: null, text: A }]);
+    expect(fieldRows("f", one, undefined)).toEqual([{ field: "f", has: 0, num: null, text: null }]);
+    expect(fieldRows("f", many, [A, B, A])).toEqual([
+      { field: "f", has: 1, num: null, text: null },
+      { field: "f", has: 2, num: null, text: A },
+      { field: "f", has: 2, num: null, text: B },
+    ]);
+    expect(fieldRows("f", many, [])).toEqual([{ field: "f", has: 0, num: null, text: null }]);
+  });
+
   it("stores text only when it compares exactly, never truncated", () => {
     expect(textKey("a".repeat(100))).toBe("a".repeat(100));
     expect(textKey("a".repeat(101))).toBeNull();

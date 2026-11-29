@@ -1544,3 +1544,26 @@ Round 1 dropped the "fits" shortcut for text ↔ reference, but then the table r
   - The evaluator (`matchesFieldQuery`, given the referrer's groups and a member lookup) is the definition. The property suite compares the two on random data, including multiple references, translations, missing members and each fallback.
   - A case SQL cannot express answers `undefined`, and the caller runs the evaluator, as today.
 - 8c revisits these semantics only through its own amendment.
+
+### Amended in 8a (2026-11-29, rollout step 8a: listings by reference)
+
+- **Operators.** `FIELD_QUERY_OPS.reference` is `eq`, `ne`, `in`, `set` and `unset` on group ids, with a multiple select's meaning:
+  - a single reference compares its one id;
+  - a multiple one contains (`eq`) or contains any (`in`), and `ne` contains none;
+  - an empty list is `unset`.
+
+  There is no `all` and no order (`canOrderBy` stays false). A value must look like a group id (`GROUP_ID_PATTERN`, otherwise `invalid_query`). An id that names nothing matches nothing. Because the type now takes operators, `list_field_type` lets a reference be listed (`isListableType`), and the 8.0 gate decides where (`fields: 3`).
+- **Rows.** A single reference writes its group id in `text`. A multiple one writes one `has = 2` row per id, like a multiple select, so the SQL path reuses the select's compilation (`query-sql.ts`). The values are `resolveFields`', so a translation inheriting a non-localized reference from its same-site original gets the original's ids, and a localized one without its own value gets the original's. That is the 7b `shared` reading. The list fingerprint's `format` is 3, so every collection rebuilds once (`lists.backfill`, `rebuildListValues`), and listings scan until then.
+- **Member ids become group ids.** A query may name any member of a group: a translation's own id, as `list_entries` shows it beside `groupId`. `references/query-ids.ts` reads each such id as its group's (`COALESCE(translation.group, id)`) before parsing, on every path:
+  - the store's `queryContentEntries` (API, MCP), any status;
+  - page writes (`canonicalPageQueries`), so a `contentList` section stores group ids;
+  - the renderer's `evaluateEntryQuery` (snapshot and live sources, previews), over the entries the source holds.
+
+  An id that names no entry stays as given and matches nothing.
+- **Studio.**
+  - The page editor's content list conditions choose a reference's value with the entry editor's own control (`FieldReference`, so `EntryPicker` over `…/entries/pick`): one target for `is` and `is not`, up to 20 for `is one of`.
+  - The collection list shows a reference column as its targets' titles, in the entry's language where there is one. The page's cells share one `…/entries/groups` read per tick (`group-cards-batch.ts`).
+  - Its filter offers any, has a value, empty, and an entry chosen with the same picker (`f_<field>=is:<groupId>` in the URL).
+  - These controls load lazily, with the `fields` namespace, only for a listed reference field.
+  - The "Listing fields" banner now names repeaters only, and the picker offers references.
+- **Not changed:** the site Worker still reports `fields: 2` (8c raises it), so on Cloudflare a reference listing and its conditions stay refused until that release. Node and the playground take them now.

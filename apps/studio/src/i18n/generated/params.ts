@@ -421,6 +421,7 @@ export interface MessageParams {
   "listings.ended.reason": { action: "unlist" | "hide"; time: string | number; zone: string | number; field: string | number };
   "listings.expiry.past": { count: number };
   "listings.filters.any": { label: string | number };
+  "listings.filters.choose": { label: string | number };
   "listings.filters.is": { label: string | number; value: string | number };
   "listings.filters.no": { label: string | number };
   "listings.filters.past": { label: string | number };

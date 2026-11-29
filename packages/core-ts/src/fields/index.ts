@@ -52,6 +52,7 @@ export {
   type PickMemberOptions,
   pickMember,
 } from "../references/members.ts";
+export { referenceQueryIds, withGroupIds } from "../references/query-ids.ts";
 export {
   type ReferenceUse,
   referenceCountIssues,

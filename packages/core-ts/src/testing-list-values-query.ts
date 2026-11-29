@@ -9,7 +9,10 @@
  * unreadable) with random queries: up to four conditions of every operator, `now`, orderBy in
  * both directions, status and locale prefilters, limits and offsets. The pushdown must answer
  * (except for an operand SQL cannot compare exactly) and equal the oracle; so must
- * `queryContentEntries`. Also: what makes it fall back. Runs on better-sqlite3, Miniflare D1 and
+ * `queryContentEntries`. RFC-0045 step 8a: single and multiple references to `places` (whose
+ * groups include translations), queried by group and member ids; the oracle and the pushdown get
+ * the query with member ids read as groups (`canonicalWhere`), and `queryContentEntries` the raw
+ * one, which it must read the same way. Also: what makes it fall back. Runs on better-sqlite3, Miniflare D1 and
  * Durable Object SQLite (`test/list-values-query.test.ts`).
  */
 import type {
@@ -27,16 +30,18 @@ import { dropAllTables } from "@cloudhal/storage/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { GATES_ENFORCED } from "./availability.ts";
 import { type FieldEntryListQuery, queryContentEntries, scanFieldQuery } from "./entry-query.ts";
-import { parseFieldQuery } from "./fields/index.ts";
+import { FIELDS_SUPPORTED, parseFieldQuery } from "./fields/index.ts";
 import { rebuildListValues } from "./list-values/backfill.ts";
 import { listedCollections, listFingerprint } from "./list-values/fingerprint.ts";
 import { queryListValues } from "./list-values/query.ts";
 import { makeJpeg } from "./media/fixtures.ts";
+import { canonicalWhere } from "./references/query-ids.ts";
 import { SiteGraphStore } from "./store.ts";
 import type { ListValuesFactory } from "./testing-list-values.ts";
 import {
   type Gen,
   mulberry32,
+  PLACES,
   pick,
   randomCollections,
   randomFields,
@@ -115,6 +120,8 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
     let store: SiteGraphStore;
     let tick = 0;
     let n = 0;
+    /** RFC-0045 step 8a: reference conditions that matched something, over every seed. */
+    const referenceHits = { single: 0, multiple: 0, member: 0 };
 
     beforeEach(async () => {
       ({ sql, blobs } = await factory.create());
@@ -125,6 +132,7 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
         blobs,
         now: () => new Date(Date.UTC(2026, 9, 26, 9, 0, 0, tick++ * 250)),
         gates: GATES_ENFORCED,
+        fieldTypes: FIELDS_SUPPORTED,
       });
       await store.init();
     });
@@ -152,8 +160,54 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
         pageIds: [],
         theme: { name: "blog" },
         timeZone: zone,
-        collections,
+        collections: { ...collections, [PLACES]: {} },
       });
+    }
+
+    /** RFC-0045: a few published places, some translated, for the references to name. */
+    async function places(world: World): Promise<NonNullable<World["places"]>> {
+      const groups: string[] = [];
+      const members: string[] = [];
+      for (let i = 0; i < 4; i++) {
+        const place = await store.createContentEntry({
+          siteId: world.site.id,
+          collection: PLACES,
+          slug: `place-${i}`,
+          locale: "en",
+          status: "published",
+          title: `Place ${i}`,
+          body: { format: "markdown", value: "Body" },
+          fields: {},
+          tags: [],
+          author: person,
+        } as never);
+        groups.push(place.id);
+        if (i % 2 === 1) continue;
+        const tr = await store.createContentEntry({
+          siteId: world.site.id,
+          collection: PLACES,
+          slug: `place-${i}`,
+          locale: "tr",
+          status: "published",
+          title: `Yer ${i}`,
+          body: { format: "markdown", value: "Body" },
+          fields: {},
+          tags: [],
+          author: person,
+          translation: {
+            group: place.id,
+            method: "human",
+            source: {
+              id: place.id,
+              locale: "en",
+              rev: place.rev,
+              hash: (await hashOf(place.id)) as string,
+            },
+          },
+        } as never);
+        members.push(tr.id);
+      }
+      return { groups, members };
     }
 
     const fresh = async (siteId: string) => (await store.getSite(siteId)) as Site;
@@ -231,8 +285,8 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
     /** One random write; refused ones (a key or translation locale taken) change nothing. */
     async function mutate(world: World, g: Gen) {
       const rows = await sql.all<{ body: string }>(
-        "SELECT body FROM nodes WHERE site_id = ? AND kind = 'contentEntry' ORDER BY id",
-        [world.site.id],
+        "SELECT body FROM nodes WHERE site_id = ? AND kind = 'contentEntry' AND json_extract(body, '$.collection') <> ? ORDER BY id",
+        [world.site.id, PLACES],
       );
       const e = JSON.parse(pick(g, rows).body) as ContentEntry;
       const r = g();
@@ -251,14 +305,19 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
     /** Settings that make stored values unreadable, or list other fields (a rebuild). */
     async function reshape(world: World, g: Gen) {
       const site = await fresh(world.site.id);
-      const collections = randomCollections(g, world, site.collections ?? {});
+      const collections = {
+        ...site.collections,
+        ...randomCollections(g, world, site.collections ?? {}),
+      };
       world.site = await store.updateSite({ ...site, collections });
     }
 
     async function check(world: World, q: FieldEntryListQuery & { collection: string }) {
       const what = JSON.stringify({ seed: world.seed, ...q });
       const site = await fresh(world.site.id);
-      const parsed = parseFieldQuery(site, q.collection, q);
+      // member ids read as their groups, as `queryContentEntries` reads them (RFC-0045 step 8a)
+      const where = await canonicalWhere(sql, site, q.collection, q.where);
+      const parsed = parseFieldQuery(site, q.collection, { ...q, where });
       if (!parsed.ok) throw new Error(`${what}: ${JSON.stringify(parsed.issues)}`);
       const oracle = await scanFieldQuery(store, site, parsed.query, q);
       const pushed = await queryListValues(sql, site, { ...q, query: parsed.query });
@@ -271,6 +330,17 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
         expect(pushed.entries, what).toEqual(oracle.entries);
       }
       expect(await queryContentEntries(store, site.id, q), what).toEqual(oracle);
+      if (oracle.total > 0)
+        for (const c of q.where ?? []) {
+          if (c.field === "p") referenceHits.single++;
+          if (c.field === "ps") referenceHits.multiple++;
+          const ids = [c.value, ...(c.values ?? [])];
+          if (
+            (c.field === "p" || c.field === "ps") &&
+            ids.some((v) => world.places?.members.includes(v as string))
+          )
+            referenceHits.member++;
+        }
       return oracle.total;
     }
 
@@ -290,6 +360,7 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
             source: { kind: "upload" },
           });
           const world: World = { ...proto, site, image: image.id };
+          world.places = await places(world);
           await populate(world, g);
           let matched = 0;
           for (let round = 0; round < ROUNDS; round++) {
@@ -305,6 +376,12 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
         },
         SEED_TIMEOUT,
       );
+
+    it("the seeds ran single and multiple reference conditions, member ids included (RFC-0045 step 8a)", () => {
+      expect(referenceHits.single).toBeGreaterThan(0);
+      expect(referenceHits.multiple).toBeGreaterThan(0);
+      expect(referenceHits.member).toBeGreaterThan(0);
+    });
 
     it("falls back while a collection is not ready, and when a read races a write", async () => {
       const fields: [FieldDefinition, ...FieldDefinition[]] = [

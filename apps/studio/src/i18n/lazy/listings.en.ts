@@ -165,6 +165,10 @@ export const messages = {
       yes: "{label}: yes",
       no: "{label}: no",
       is: "{label}: {value}",
+      /** RFC-0045 step 8a: opens the entry picker to filter a reference listing field by one entry. */
+      choose: "Choose {label}…",
+      /** A reference cell whose target has no entry left in this site. */
+      notFound: "Not found",
       sortBy: "Sort by {label}",
       clear: "Clear filters",
       empty: "No entries match these filters",

@@ -6,10 +6,12 @@
  * CAS on the site it checked against (rule 4).
  */
 import type { Page, Section, Site } from "@cloudhal/core-contracts";
+import type { SqlDriver } from "@cloudhal/storage";
 import { InvariantError } from "../errors.ts";
 import { checkFieldQuery, type FieldQueryIssue, fieldDefinitions } from "../fields/index.ts";
 import { sameJson } from "../fields/types.ts";
 import { type ListingFeatureUse, sectionFeatureUses } from "../references/listing-gate.ts";
+import { canonicalWhere } from "../references/query-ids.ts";
 
 type ListSection = Extract<Section, { kind: "contentList" }>;
 
@@ -24,6 +26,28 @@ function changed(section: ListSection, before: Section | undefined): boolean {
   if (section.where === undefined && section.orderBy === undefined) return false;
   if (before?.kind !== "contentList") return true;
   return !sameJson(queryOf(section), queryOf(before));
+}
+
+/**
+ * RFC-0045 step 8a: `page` with each `contentList` section's reference conditions naming group
+ * ids (a member's id reads as its group's, `canonicalWhere`); the same page when none change.
+ */
+export async function canonicalPageQueries(sql: SqlDriver, site: Site, page: Page): Promise<Page> {
+  let changed = false;
+  const sections: Section[] = [];
+  for (const section of page.sections) {
+    if (section.kind !== "contentList" || !section.where?.length) {
+      sections.push(section);
+      continue;
+    }
+    const where = await canonicalWhere(sql, site, section.collection, section.where);
+    if (where === section.where) sections.push(section);
+    else {
+      changed = true;
+      sections.push({ ...section, where: where as NonNullable<ListSection["where"]> });
+    }
+  }
+  return changed ? { ...page, sections } : page;
 }
 
 /** The changed `contentList` sections of `page`, with their index. */

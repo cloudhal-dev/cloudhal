@@ -13,6 +13,7 @@
  * | select | eq ne in set unset (`multiple`: contains / contains any) | no | option value(s) |
  * | text, url | eq set unset | no | exact string |
  * | richText, image | set unset | no | none |
+ * | reference (RFC-0045 step 8a) | eq ne in set unset (`multiple`: contains / contains any) | no | group id(s) |
  *
  * Conditions are ANDed. `ne` is "not `eq`", so entries without a value match it. Only listed
  * fields (`CollectionSettings.listFields`) may be queried. Entries without a value sort last in
@@ -21,6 +22,7 @@
 import type { FieldCondition, FieldDefinition, FieldOrder } from "@cloudhal/core-contracts";
 import { dayIn } from "./conversions.ts";
 import { isBeingRemoved } from "./migration.ts";
+import { GROUP_ID_PATTERN } from "./props.ts";
 import { hasFieldValue, type ResolvedFields } from "./resolve.ts";
 import { type FieldType, fieldDefinitions, type SiteFields } from "./types.ts";
 import { isCalendarDay } from "./value-checks.ts";
@@ -60,8 +62,9 @@ export const FIELD_QUERY_OPS: Readonly<Record<FieldType, readonly FieldQueryOp[]
   url: ["eq", "set", "unset"],
   richText: ["set", "unset"],
   image: ["set", "unset"],
-  // RFC-0045: not listable until rollout step 8 (references) or ever (repeaters, `list_field_type`).
-  reference: [],
+  // RFC-0045 step 8a: on group ids, as a select on option values (`multiple`: contains, contains
+  // any); no `all`, no order. A repeater is never listable (`list_field_type`).
+  reference: ["eq", "ne", "in", "set", "unset"],
   repeater: [],
 };
 
@@ -78,6 +81,7 @@ export const canOrderBy = (type: FieldType): boolean =>
 /** The value `now` (the only relative value; no offsets in stage 3). */
 export const NOW = "now";
 
+const GROUP_ID = new RegExp(GROUP_ID_PATTERN);
 const DECIMAL = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
 const INSTANT =
   /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
@@ -110,6 +114,9 @@ function readValue(def: FieldDefinition, raw: string): FieldOperand | string {
       return def.options.some((o) => o.value === raw)
         ? { kind: "string", s: raw }
         : `one of ${def.options.map((o) => o.value).join(", ")}`;
+    case "reference":
+      // A member's id is read as its group's before parsing (`references/query-ids.ts`).
+      return GROUP_ID.test(raw) ? { kind: "string", s: raw } : "an entry's groupId (entry_…)";
     default:
       return { kind: "string", s: raw };
   }
@@ -302,7 +309,7 @@ const COMPARE: Partial<Record<FieldQueryOp, Compare>> = {
   gte: (a, b) => a >= b,
 };
 
-/** The option values a select holds (one, or a list when `multiple`). */
+/** The option values a select holds, or the group ids a reference holds (one, or a list when `multiple`). */
 const selected = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.filter((v): v is string => typeof v === "string")
@@ -315,7 +322,7 @@ function matchesEq(c: ParsedCondition, value: unknown, now: number, zone: string
   const { def } = c;
   if (def.type === "boolean")
     return (value === true) === (operand.kind === "string" && operand.s === "true");
-  if (def.type === "select")
+  if (def.type === "select" || def.type === "reference")
     return selected(value).includes(operandKey(operand, def, now, zone) as string);
   if (def.type === "text" || def.type === "url")
     return value === operandKey(operand, def, now, zone);
