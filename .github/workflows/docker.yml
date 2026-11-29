@@ -1,7 +1,7 @@
 name: Docker image
 
 # The official self-host image, ghcr.io/cloudhal-dev/cloudhal (RFC-0047, docs/guides/self-host.md):
-# the release bundle's site and admin Workers on a pinned workerd (deploy/docker/workerd-version),
+# the release bundle's site and admin Workers on a pinned workerd (deploy/docker/workerd, bumped weekly by Dependabot: ADR-0047),
 # a cluster instance on an S3 store. A release image is built from the npm release and the GitHub
 # release's signed bundle, never from the tree, so it is exactly what was released.
 # Three jobs, so that no release tag moves before the gates pass (#166):

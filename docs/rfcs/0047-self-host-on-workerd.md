@@ -49,6 +49,7 @@ The self-host image stops running `cloudhal studio` on Node and a static site re
 ### 1. Runtime
 
 - **The workerd binary.** One pinned build, `workerd@1.YYYYMMDD.N` from npm with its SHA-256 checked at image build. It is separate from the Miniflare 4 pin the test suites use (ADR-0012 addendum). An ADR records the two pins.
+  - *Amended 2026-11-29 (#294, ADR-0047):* the pin is `deploy/docker/workerd/package.json` with its `package-lock.json`. The lockfile holds every platform package's SHA-512, and the image installs it with `npm ci`. Dependabot bumps the version and the checksums together, weekly (§11).
 - **Config format.** workerd runs a generated Cap'n Proto config with `--experimental`. `wrangler.json` is not enough: in this release its fields are `$schema`, `name`, `main`, `compatibility_date`, `compatibility_flags`, `vars`, `durable_objects`, `exports`, `migrations` and `no_bundle`, plus `kv_namespaces`, `queues`, `triggers`, `workflows`, `d1_databases` and `assets` behind `--experimental`. There are no R2 buckets, no service bindings and no second Worker, and the admin Worker needs all three.
 - **The config generator** lives in `@cloudhal/cli` (`src/selfhost/workerd-config.ts`). It reads the bundle's `manifest.json` (`bindingTemplates`, `durableObjects`, `runtime`, `workers.*.modules`, `workers.admin.assets.config`) and the environment (§4), so the Cloudflare configs and the workerd config come from one description of the bindings. A test pins the generated config for the starter bundle.
 

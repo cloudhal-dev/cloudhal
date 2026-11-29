@@ -1,6 +1,8 @@
 /**
- * The image's build stage (Dockerfile, RFC-0047 §9). It installs `@cloudhal/cli` and the pinned
- * workerd with plain npm (npm checks each package against the registry's integrity hash), puts the
+ * The image's build stage (Dockerfile, RFC-0047 §9). It installs `@cloudhal/cli` with plain npm and
+ * the pinned workerd with `npm ci` from `workerd/package-lock.json`, which holds the SHA-512 of
+ * every platform's package (ADR-0047: Dependabot bumps the version and the checksums together, and
+ * npm refuses a tarball that does not match). It puts the
  * release bundle of the image's version under `<target>/runtime/bundle` and checks it file by
  * file, then lays out `<target>/runtime`, the only thing the last stage copies:
  *
@@ -26,7 +28,11 @@ import path from "node:path";
 
 const [ctx = "/ctx", target = "/opt/cloudhal"] = process.argv.slice(2);
 const version = process.env.CLOUDHAL_VERSION?.trim() || undefined;
-const workerd = readFileSync(path.join(ctx, "workerd-version"), "utf8").trim();
+const workerdDir = path.join(ctx, "workerd");
+const workerd = JSON.parse(readFileSync(path.join(workerdDir, "package.json"), "utf8")).dependencies
+  .workerd;
+if (!/^\d+\.\d{8}\.\d+$/.test(workerd))
+  throw new Error(`workerd/package.json must pin an exact workerd version (got ${workerd})`);
 const index = path.join(ctx, "tarballs", "index.json");
 const runtime = path.join(target, "runtime");
 
@@ -47,7 +53,7 @@ function specs() {
 }
 
 const all = specs();
-const dependencies = { "@cloudhal/cli": all["@cloudhal/cli"], workerd };
+const dependencies = { "@cloudhal/cli": all["@cloudhal/cli"] };
 const overrides = Object.fromEntries(
   Object.entries(all).filter(([name]) => !(name in dependencies)),
 );
@@ -94,12 +100,26 @@ cpSync(path.join(target, "node_modules/@cloudhal/cli/dist/src/selfhost"), selfho
 });
 writeFileSync(path.join(selfhost, "package.json"), '{ "type": "module" }\n');
 
-// 3. workerd: the platform binary itself, not npm's launcher
+// 3. workerd: the platform binary itself, not npm's launcher, installed from the lockfile (its
+//    integrity hashes are the checksum pin; no install scripts run)
 const platform = { x64: "linux-64", arm64: "linux-arm64" }[process.arch];
 if (!platform) throw new Error(`workerd has no Linux build for ${process.arch}`);
+execFileSync(
+  "npm",
+  ["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error"],
+  { cwd: workerdDir, stdio: "inherit" },
+);
+const installed = JSON.parse(
+  readFileSync(
+    path.join(workerdDir, `node_modules/@cloudflare/workerd-${platform}/package.json`),
+    "utf8",
+  ),
+).version;
+if (installed !== workerd)
+  throw new Error(`workerd/package-lock.json installs ${installed}, package.json pins ${workerd}`);
 mkdirSync(path.join(runtime, "bin"), { recursive: true });
 cpSync(
-  path.join(target, `node_modules/@cloudflare/workerd-${platform}/bin/workerd`),
+  path.join(workerdDir, `node_modules/@cloudflare/workerd-${platform}/bin/workerd`),
   path.join(runtime, "bin/workerd"),
 );
 chmodSync(path.join(runtime, "bin/workerd"), 0o755);
@@ -111,9 +131,13 @@ const pin = Object.fromEntries(
     .filter((l) => l.includes("=") && !l.startsWith("#"))
     .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()]),
 );
-if (process.arch === "arm64" && pin.version) {
-  if (pin.version !== workerd)
-    throw new Error(`workerd-no-tcmalloc pins ${pin.version}, but workerd-version is ${workerd}`);
+// A weekly workerd bump (ADR-0047) does not wait for the community build: until one of the new
+// version is pinned, the arm64 image carries no fallback, and a 39-bit kernel gets the message.
+if (process.arch === "arm64" && pin.version && pin.version !== workerd)
+  console.warn(
+    `warning: workerd-no-tcmalloc pins ${pin.version}, not workerd ${workerd}: no fallback for 39-bit kernels in this image`,
+  );
+else if (process.arch === "arm64" && pin.version) {
   if (!/^[0-9a-f]{64}$/.test(pin.sha256 ?? "") || !pin.url?.startsWith("https://"))
     throw new Error("workerd-no-tcmalloc: version, sha256 and an https url are all required");
   const res = await fetch(pin.url);

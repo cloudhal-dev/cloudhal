@@ -8,7 +8,7 @@
 #
 # Built from the npm release and the GitHub release's signed bundle (`CLOUDHAL_VERSION`), or for
 # the nightly `edge` tag from packed tarballs in `tarballs/` and this ref's bundle in `bundle/`
-# (.github/workflows/docker.yml). workerd's version is pinned in `workerd-version`.
+# (.github/workflows/docker.yml). workerd is pinned, with every platform's checksum, in `workerd/` (ADR-0047).
 
 FROM node:24-bookworm-slim AS build
 ARG CLOUDHAL_VERSION=""
