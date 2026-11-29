@@ -26,6 +26,7 @@ import {
   type FieldEntryQuery,
   type FieldEntryResult,
   rememberList,
+  withHopMembers,
 } from "./entry-query.ts";
 import { gateIndex, splitEntries } from "./entry-views.ts";
 import { type EntryFieldsOptions, entryFields, type RenderedFields } from "./fields.ts";
@@ -516,7 +517,7 @@ export class SnapshotSource implements GraphSource {
     const view = await this.#current();
     const loc = q.locale ?? view.site.defaultLocale;
     const shownHere = q.includeExpired ? view.reachable : view.entries;
-    return evaluateEntryQuery({
+    const input = {
       site: view.site,
       candidates: shownHere.filter((e) => e.collection === q.collection && e.locale === loc),
       published: view.published,
@@ -525,7 +526,9 @@ export class SnapshotSource implements GraphSource {
       query: q,
       now: this.#clock?.() ?? Date.now(),
       cache: view.resolved,
-    });
+    };
+    // RFC-0045 step 8c: one-hop conditions read the members this view shows.
+    return evaluateEntryQuery(await withHopMembers(this, input));
   }
 
   async search(query: string, options: SourceSearchOptions = {}): Promise<SearchResults> {

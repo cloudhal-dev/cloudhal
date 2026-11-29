@@ -55,26 +55,73 @@ export async function pagesUsing(sql: SqlDriver, use: Cond): Promise<Page[]> {
   return rows.map((r) => JSON.parse(r.body) as Page);
 }
 
-/** A page's `contentList` sections of `collection` with `from` renamed to `to`; undefined when none name it. */
+/**
+ * Pages with a `contentList` section of `collection` whose `where` names a field through the
+ * reference `ref` (`ref.city`, RFC-0045 step 8c): the reference's own uses as a hop. A prefix
+ * compare (`substr`), never a pattern (rule 13).
+ */
+export function sectionHopUse(siteId: string, collection: string, ref: string): Cond {
+  const prefix = `${ref}.`;
+  return {
+    sql: `p.site_id = ? AND p.kind = 'page' AND EXISTS (SELECT 1 FROM json_each(p.body, '$.sections') s WHERE ${LIST_SECTION}
+      AND EXISTS (SELECT 1 FROM json_each(s.value, '$.where') w WHERE substr(json_extract(w.value, '$.field'), 1, ?) = ?))`,
+    params: [siteId, collection, prefix.length, prefix],
+  };
+}
+
+/** Any of `uses` (one `Cond`; the first alone when there is one). */
+export function anyUse(uses: readonly Cond[]): Cond {
+  if (uses.length === 1) return uses[0] as Cond;
+  return {
+    sql: `(${uses.map((u) => `(${u.sql})`).join(" OR ")})`,
+    params: uses.flatMap((u) => u.params),
+  };
+}
+
+/** One field rename in sections: `from` → `to` in `collection`'s sections; `prefix`: `from.x` → `to.x`. */
+export interface SectionRename {
+  readonly collection: string;
+  readonly from: string;
+  readonly to: string;
+  readonly prefix?: boolean | undefined;
+}
+
+function renameField(field: string, collection: string, renames: readonly SectionRename[]) {
+  for (const r of renames) {
+    if (r.collection !== collection) continue;
+    if (!r.prefix && field === r.from) return r.to;
+    if (r.prefix && field.startsWith(`${r.from}.`)) return `${r.to}${field.slice(r.from.length)}`;
+  }
+  return field;
+}
+
+/**
+ * A page's `contentList` sections with `renames` applied to their `where` and `orderBy`;
+ * undefined when none change. RFC-0045 step 8c: a rename also reaches one-hop conditions
+ * (`renamesFor`).
+ */
 export function renameInSections(
   page: Page,
-  collection: string,
-  from: string,
-  to: string,
+  renames: readonly SectionRename[],
 ): Page["sections"] | undefined {
   let changed = false;
   const sections = page.sections.map((section) => {
-    if (section.kind !== "contentList" || section.collection !== collection) return section;
-    const uses =
-      section.orderBy?.field === from || (section.where ?? []).some((c) => c.field === from);
-    if (!uses) return section;
+    if (section.kind !== "contentList") return section;
+    const c = section.collection;
+    const where = section.where?.map((w) => {
+      const field = renameField(w.field, c, renames);
+      return field === w.field ? w : { ...w, field };
+    });
+    const order = section.orderBy;
+    const orderField = order ? renameField(order.field, c, renames) : undefined;
+    const whereChanged = where?.some((w, i) => w !== section.where?.[i]) === true;
+    const orderChanged = order !== undefined && orderField !== order.field;
+    if (!whereChanged && !orderChanged) return section;
     changed = true;
     return {
       ...section,
-      ...(section.where
-        ? { where: section.where.map((c) => (c.field === from ? { ...c, field: to } : c)) }
-        : {}),
-      ...(section.orderBy?.field === from ? { orderBy: { ...section.orderBy, field: to } } : {}),
+      ...(whereChanged ? { where } : {}),
+      ...(orderChanged && order ? { orderBy: { ...order, field: orderField as string } } : {}),
     } as typeof section;
   });
   return changed ? (sections as Page["sections"]) : undefined;

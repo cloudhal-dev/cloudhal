@@ -18,6 +18,8 @@ import {
   compareByField,
   type FieldQueryIssue,
   type FieldsOriginal,
+  type HopValues,
+  hopGroups,
   matchesFieldQuery,
   type ParsedFieldQuery,
   parseFieldQuery,
@@ -25,6 +27,7 @@ import {
   resolveFields,
 } from "./fields/index.ts";
 import { queryListValues } from "./list-values/query.ts";
+import { editorHopMembers, hopValuesFor } from "./references/hop.ts";
 import { canonicalWhere } from "./references/query-ids.ts";
 import type { SiteGraphStore } from "./store.ts";
 import type { EntryQuery } from "./taxonomy.ts";
@@ -97,13 +100,18 @@ async function originals(
   return byId;
 }
 
-/** Filters and orders `entries` by a parsed field query at `now`. Pure. */
+/**
+ * Filters and orders `entries` by a parsed field query at `now`. Pure. `hop` gives one-hop
+ * conditions (step 8c) each entry's referenced values; without it they match nothing.
+ */
 export function applyFieldQuery(
   entries: readonly { entry: ContentEntry; resolved: ResolvedFields }[],
   query: ParsedFieldQuery,
-  options: { now: number; sort: Sort },
+  options: { now: number; sort: Sort; hop?: ((entry: ContentEntry) => HopValues) | undefined },
 ): ContentEntry[] {
-  const matched = entries.filter((e) => matchesFieldQuery(e.resolved, query, options.now));
+  const matched = entries.filter((e) =>
+    matchesFieldQuery(e.resolved, query, options.now, options.hop?.(e.entry)),
+  );
   if (!query.orderBy) return matched.map((e) => e.entry);
   const tie = bySort(options.sort);
   return matched
@@ -136,7 +144,13 @@ async function evaluate(
     return { entry, resolved: resolveFields(site, entry, original) };
   });
   const sort = site.collections?.[q.collection]?.sort ?? "newest";
-  return applyFieldQuery(rows, q.query, { now: q.now, sort });
+  // RFC-0045 step 8c: one-hop conditions read the editor's view of the referenced members.
+  const groups = [...new Set(rows.flatMap((r) => hopGroups(q.query, r.resolved)))];
+  if (groups.length === 0) return applyFieldQuery(rows, q.query, { now: q.now, sort });
+  const members = await editorHopMembers(store.sql, site.id, groups);
+  const cache = new Map<string, ResolvedFields>();
+  const hop = (entry: ContentEntry) => hopValuesFor(site, entry, members, cache);
+  return applyFieldQuery(rows, q.query, { now: q.now, sort, hop });
 }
 
 /**

@@ -23,6 +23,7 @@ import {
   type FieldEntryQuery,
   type FieldEntryResult,
   rememberList,
+  withHopMembers,
 } from "./entry-query.ts";
 import { type EntrySplit, gateIndex, splitEntries } from "./entry-views.ts";
 import { type EntryFieldsOptions, entryFields, type RenderedFields } from "./fields.ts";
@@ -178,7 +179,7 @@ export class LiveSource implements GraphSource {
       this.#store.listTerms(this.#siteId),
     ]);
     const shownHere = q.includeExpired ? split.reachable : split.listed;
-    return evaluateEntryQuery({
+    const input = {
       site,
       candidates: shownHere.filter((e) => e.locale === loc),
       published: split.published,
@@ -186,7 +187,9 @@ export class LiveSource implements GraphSource {
       terms,
       query: q,
       now: this.#now(),
-    });
+    };
+    // RFC-0045 step 8c: one-hop conditions read the members this view shows.
+    return evaluateEntryQuery(await withHopMembers(this, input));
   }
 
   async search(query: string, options: SourceSearchOptions = {}): Promise<SearchResults> {

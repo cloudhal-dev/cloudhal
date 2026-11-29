@@ -1,0 +1,17 @@
+{
+  "reason": "a one-hop field names a field key on each side of the dot",
+  "data": {
+    "id": "sec_01HZX8K3Q9WH",
+    "kind": "contentList",
+    "collection": "events",
+    "limit": 12,
+    "sort": "newest",
+    "where": [
+      {
+        "field": "venue.",
+        "op": "eq",
+        "value": "istanbul"
+      }
+    ]
+  }
+}

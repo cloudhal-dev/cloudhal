@@ -15,14 +15,17 @@
  * - **Cache cap (S10).** Published responses carry `max-age` up to the next gate; a gate a few
  *   seconds ahead opens on its own, with no purge and no scheduler.
  * - **Features handshake (§7.7).** `GET /__cloudhal/features` answers `{ "gates": 2 }` (and
- *   RFC-0045's `"fields": 2`; 3 only from rollout step 8c) to the admin only, and the admin Worker accepts `availability` over
- *   REST once it has asked.
+ *   RFC-0045's `"fields": 3`, enabled in rollout step 8c) to the admin only, and the admin
+ *   Worker accepts `availability` over REST once it has asked.
  * - **Writer guard (S15).** Against an "old" site Worker (no features endpoint), the admin Worker
  *   refuses `availability` in REST writes and bundle pushes with `409 gates_unsupported`.
- * - **Field types (RFC-0045 §1, rollout steps 7 and 8).** The admin Worker takes a pushed
- *   collection with a reference field once the site Worker reports `fields: 2`, and refuses it
- *   against the old one with `409 fields_unsupported`. The same field *listed* needs `fields: 3`,
- *   which this site Worker does not report before step 8c: `409 reference_listings_unsupported`.
+ * - **Field types (RFC-0045 §1, rollout steps 7 and 8).** Against this site Worker (`fields: 3`)
+ *   the admin Worker takes a pushed collection with a reference field, listed, read by a
+ *   structured-data `ReferenceValueSource`, and a page whose `contentList` filters by it and one
+ *   hop through it (`venue.city`); against the old one it refuses the field with
+ *   `409 fields_unsupported`. (A Worker at `fields: 2` refusing step 8 with
+ *   `409 reference_listings_unsupported` is covered by `cloudflare/test/features.test.ts` and the
+ *   API's push test.)
  *
  * Comments and analytics endpoints are off in these Workers (no key, no dataset); their gate
  * checks run in the renderer sweep (`entryById`, `publishedNode`).
@@ -122,6 +125,17 @@ async function signUp(adminFetch: (p: string, init?: RequestInit) => Promise<Res
   return (res.headers.get("set-cookie") ?? "").split(";")[0] as string;
 }
 
+/** The owner's session cookie again (a sign-in, once `signUp` made the owner). */
+async function signIn(adminFetch: (p: string, init?: RequestInit) => Promise<Response>) {
+  const res = await adminFetch("/api/auth/sign-in/email", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...browser },
+    body: JSON.stringify({ email: "owner@example.com", password: "correct horse battery staple" }),
+  });
+  expect(res.status, await res.clone().text()).toBe(200);
+  return (res.headers.get("set-cookie") ?? "").split(";")[0] as string;
+}
+
 const pushBundle = (
   adminFetch: (p: string, init?: RequestInit) => Promise<Response>,
   siteId: string,
@@ -138,30 +152,51 @@ const pushBundle = (
   });
 
 /**
- * `bundle` with two RFC-0045 collections added to its site: venues, and gigs naming them, with the
- * reference listed when `listed`.
+ * `bundle` with two RFC-0045 collections added to its site: venues, and gigs naming them; with
+ * `step8`, the reference listed, venues listing `city`, and an Event preset reading the venue
+ * (`ReferenceValueSource`).
  */
-async function withReferences(bundle: SiteBundle, listed = false): Promise<SiteBundle> {
+async function withReferences(bundle: SiteBundle, step8 = false): Promise<SiteBundle> {
   const copy = structuredClone(bundle);
   const row = copy.nodes.find((n) => n.kind === "site");
   if (!row) throw new Error("no site row");
   const site = JSON.parse(row.body) as Site;
+  const label = (l: string) => ({ en: { label: l } });
   const venue = {
     key: "venue",
     type: "reference",
-    labels: { en: { label: "Venue" } },
+    labels: label("Venue"),
     localized: false,
     collections: ["venues"],
   };
+  const startsAt = { key: "startsAt", type: "datetime", labels: label("Starts"), localized: false };
+  const city = { key: "city", type: "text", labels: label("City"), localized: false };
+  const gigs = step8
+    ? {
+        fields: [startsAt, venue],
+        listFields: ["venue"],
+        structuredData: {
+          type: "Event",
+          properties: {
+            startDate: { kind: "field", field: "startsAt" },
+            "location.name": { kind: "reference", field: "venue", property: "title" },
+            "location.address.addressLocality": {
+              kind: "reference",
+              field: "venue",
+              targetField: "city",
+            },
+          },
+        },
+      }
+    : { fields: [venue] };
   const body = {
     ...site,
     collections: {
       ...site.collections,
-      venues: {},
-      // `listed`: step 8's gate (`fields: 3`) decides that part
-      gigs: { fields: [venue], ...(listed ? { listFields: ["venue"] } : {}) },
+      venues: step8 ? { fields: [city], listFields: ["city"] } : {},
+      gigs,
     },
-  } as Site;
+  } as unknown as Site;
   row.body = canonicalJson(body);
   row.hash = await nodeHash(body);
   return copy;
@@ -419,7 +454,7 @@ describe("time gates on workerd: the starter's routes, the cache cap, the handsh
     const auth = { authorization: `Bearer ${secrets.CLOUDHAL_PURGE_TOKEN}` };
     const ok = await siteFetch("/__cloudhal/features", { headers: auth });
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ gates: 2, fields: 2 });
+    expect(await ok.json()).toEqual({ gates: 2, fields: 3 });
     expect(ok.headers.get("cloudflare-cdn-cache-control")).toBe("no-store");
     // Workers Cache caches responses without cache headers: every answer here says no-store
     const anonymous = await siteFetch("/__cloudhal/features");
@@ -461,30 +496,44 @@ describe("time gates on workerd: the starter's routes, the cache cap, the handsh
     expect(((await bad.json()) as { error: string }).error).toBe("invalid_availability");
   });
 
-  it("takes reference fields in a push at fields 2, and refuses them listed until fields 3 (RFC-0045)", async () => {
-    const exported = await exportSite(target, p.siteId);
-    // listed: the Worker reports 2, so step 8's gate refuses (Amended in 8)
-    const listed = await pushBundle(
-      adminFetch,
-      p.siteId,
-      await withReferences(exported, true),
-      "replace",
-    );
-    expect(listed.status, await listed.clone().text()).toBe(409);
-    expect(((await listed.json()) as { error: string }).error).toBe(
-      "reference_listings_unsupported",
-    );
-    expect((await remote.getSite(p.siteId))?.collections?.gigs).toBeUndefined();
+  it("takes step 8 at fields 3: a listed reference, a reference source, a hop section (RFC-0045)", async () => {
     const pushed = await pushBundle(
       adminFetch,
       p.siteId,
-      await withReferences(exported),
+      await withReferences(await exportSite(target, p.siteId), true),
       "replace",
     );
     expect(pushed.status, await pushed.clone().text()).toBe(200);
-    expect((await remote.getSite(p.siteId))?.collections?.gigs?.fields?.[0]?.type).toBe(
-      "reference",
-    );
+    const gigs = (await remote.getSite(p.siteId))?.collections?.gigs;
+    expect(gigs?.listFields).toEqual(["venue"]);
+    expect(gigs?.structuredData?.properties["location.name"]).toEqual({
+      kind: "reference",
+      field: "venue",
+      property: "title",
+    });
+    // a page whose content list filters through the reference, over REST (the store asks the Worker)
+    const cookie = await signIn(adminFetch);
+    const res = await adminFetch(`/api/sites/${p.siteId}/pages`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json", ...browser },
+      body: JSON.stringify({
+        path: "/gigs-in-istanbul",
+        locale: "en",
+        title: "Gigs in Istanbul",
+        status: "draft",
+        sections: [
+          {
+            id: "sec_hopgigs0001",
+            kind: "contentList",
+            collection: "gigs",
+            limit: 10,
+            sort: "newest",
+            where: [{ field: "venue.city", op: "eq", value: "Istanbul" }],
+          },
+        ],
+      }),
+    });
+    expect(res.status, await res.clone().text()).toBe(201);
   });
 });
 

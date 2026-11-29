@@ -24,7 +24,12 @@ import type { SqlDriver, SqlStatement, SqlValue } from "@cloudhal/storage";
 import type { ParsedFieldQuery } from "../fields/query.ts";
 import { parseRows } from "../node-sql.ts";
 import { hasListedMarker, listFingerprint, NO_LIST } from "./fingerprint.ts";
-import { type CompiledListQuery, compileListQuery, type Segment } from "./query-sql.ts";
+import {
+  type CompiledListQuery,
+  compileListQuery,
+  type ListQuerySpec,
+  type Segment,
+} from "./query-sql.ts";
 import { listedKeys } from "./rows.ts";
 
 export interface ListValuesQuery {
@@ -144,6 +149,27 @@ async function byIds(
   return { entries: entries as ContentEntry[], total: ids.length };
 }
 
+/**
+ * RFC-0045 step 8c: what the one-hop conditions read (`ListQuerySpec.hop`); undefined without
+ * any, null when a target collection cannot answer from the table (being changed, or unlisted).
+ */
+async function hopSpec(site: Site, query: ParsedFieldQuery): Promise<ListQuerySpec["hop"] | null> {
+  const targets = new Map<string, string>();
+  for (const c of query.where) {
+    if (!c.via || targets.has(c.via.target)) continue;
+    if (hasListedMarker(site, c.via.target)) return null;
+    const fp = await listFingerprint(site, c.via.target);
+    if (fp === NO_LIST) return null;
+    targets.set(c.via.target, fp);
+  }
+  if (targets.size === 0) return undefined;
+  return {
+    defaultLocale: site.defaultLocale,
+    fallback: site.localization?.fallback === "default-with-notice",
+    targets,
+  };
+}
+
 /** The query's answer from the table, or `undefined` when the evaluator must answer it. */
 export async function queryListValues(
   sql: SqlDriver,
@@ -153,6 +179,8 @@ export async function queryListValues(
   if (hasListedMarker(site, q.collection)) return undefined;
   const fingerprint = await listFingerprint(site, q.collection);
   if (fingerprint === NO_LIST) return undefined;
+  const hop = await hopSpec(site, q.query);
+  if (hop === null) return undefined;
   const plan = compileListQuery({
     siteId: site.id,
     collection: q.collection,
@@ -163,6 +191,7 @@ export async function queryListValues(
     locale: q.locale,
     status: q.status,
     now: q.now,
+    ...(hop ? { hop } : {}),
   });
   if (typeof plan === "string") return undefined;
   const offset = q.offset ?? 0;

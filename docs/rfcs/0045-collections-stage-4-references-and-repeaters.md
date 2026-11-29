@@ -1599,3 +1599,40 @@ Round 1 dropped the "fits" shortcut for text ↔ reference, but then the table r
 - **Studio:**
   - `MappingRow` offers the fifth kind for single, one-target references only: "From Venue: Title", "From Venue: Summary", "From Venue: City", with the target's fields filtered by `fieldFits`;
   - `lib/listings.ts` encodes the choices `refprop:<field>:<property>` and `reffield:<field>:<targetField>`.
+
+### Amended in 8c (2026-11-29, rollout step 8c: one hop through a reference, and the enable)
+
+As "Amended in 8" settles the semantics, with these implementation decisions:
+
+- **Contract** (`contract-change`): `FieldCondition.field` accepts `<key>.<key>` (`^[a-z][A-Za-z0-9]{0,39}(\.[a-z][A-Za-z0-9]{0,39})?$`, anchored and bounded). `content-list-where-bad-field` now tests two hops (`fields.startsAt` would read as one), and two new fixtures cover a valid hop and an empty side. An admin from before 8c refuses a dotted field through the schema.
+- **Parsing** (`fields/query.ts`):
+  - `splitHop` splits at the one dot with `indexOf`, never a pattern (rule 13);
+  - `checkFieldQuery` takes the other collections (`QueryCollections`, `siteCollections(site)`) only where a hop is allowed: page sections, the store's queries, the field operations' re-checks, MCP's precheck. A reference's `where` passes none, so a hop there is refused;
+  - `ParsedCondition.via` names the reference and its target; `key`/`def` are the target's field, whose operators apply;
+  - a target field that is a reference is refused ("one hop only"), and `orderBy` takes no hop.
+- **The evaluator is the definition:**
+  - `matchesFieldQuery(resolved, query, now, hop)` calls `matchesHop`: some group the reference holds has values from `hop`, and they meet the condition by the target field's own rules. Without `hop`, or without a member, it fails;
+  - `references/hop.ts` holds the one rule for building `hop`: `pickMember` over the view's members, then `resolveFields` with the member's same-site original (any status, as the rows are built);
+  - the views are the editor's (`editorHopMembers`: not archived, no gates; `queryContentEntries`, so the API, MCP and Studio) and the site's (`withHopMembers`: the source's own gated `groupMembers`; both renderer sources, with Studio's page preview over the preview's entries).
+- **SQL** (`list-values/query-sql.ts`, `hopProbe`):
+  - the probe is an `EXISTS` over the referrer's reference rows `r` (a single reference's field row, a multiple one's option rows), joined to the member nodes `m` of `r.text` (`memberSql`) in the target collection, not archived;
+  - the member is picked in the locale of `r.locale` (the referrer's own column), else, when the fallback is `default-with-notice`, in the default locale with a `NOT EXISTS` for a member in the referrer's locale;
+  - the member's own row of the field `t` is tested with the target condition's compiled predicate (`row`, `some`, `none` as for any condition);
+  - every correlation reaches one level only (workerd's SQLite);
+  - each target collection's readiness under its fingerprint is checked in every statement, and a target being changed, or unlisted, sends the query to the evaluator;
+  - the SQL is the editor's view only: the site's listings are answered in memory by the renderer;
+  - the statement adds 6 parameters and about 1 KB per hop, far below D1's limits, and the four-condition cap bounds it.
+- **Property suite:**
+  - `places` gets four listed fields (text, number, single and multiple select, each localized or not), members in en, tr and de (one group with a German member only), and round mutations that archive, draft, republish or rewrite members;
+  - the site's fallback is random per seed (`none`, `default-with-notice`, absent);
+  - queries draw one-hop conditions through the single (`p.*`) and the multiple (`ps.*`) reference, and a final case fails unless both matched;
+  - it passes on SQLite and on Miniflare D1 locally (seed 11).
+- **Guards** (`store/section-hops.ts`):
+  - a section's `venue.city` uses events' `venue` and places' `city`;
+  - `fieldSectionUse` adds both to the `list_field_in_use` refusals and the CAS guard, read from the stored site;
+  - a listed reference whose `collections` change is refused only by sections that go through it (`sectionHopUse`, a `substr` prefix compare);
+  - `remove_field` and `change_field_type` see those sections and re-check every collection's sections;
+  - `rename_field` of either field rewrites the condition (`renamesFor`, `renameInSections` taking a list of renames).
+- **Gate:** a dotted condition is a use of its reference (`sectionFeatureUses` reads the part before the dot).
+- **Enable:** `FIELDS_FEATURE_VERSION` is `REFERENCE_LISTINGS_VERSION` (3), so a site Worker of this release reports `fields: 3`, and the admin Worker accepts step 8 for the sites it serves. The workerd e2e pushes a listed reference read by a `ReferenceValueSource`, and creates a page with a `venue.city` section over REST, against a Worker at 3.
+- **Not in 8c:** Studio's condition builder does not offer one-hop fields yet; sections that hold them keep them, and agents and the API write them. A follow-up can add "Venue › City" to the field list.

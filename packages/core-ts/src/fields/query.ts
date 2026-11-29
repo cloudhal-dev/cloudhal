@@ -122,12 +122,47 @@ function readValue(def: FieldDefinition, raw: string): FieldOperand | string {
   }
 }
 
+/**
+ * RFC-0045 step 8c: the reference a one-hop condition (`venue.city`) goes through: its key in
+ * the listed collection and its one target collection. The condition's `key`/`def` are then the
+ * target's list field.
+ */
+export interface QueryHop {
+  readonly key: string;
+  readonly target: string;
+}
+
 /** A checked condition, its operands read by type. */
 export interface ParsedCondition {
   readonly key: string;
   readonly def: FieldDefinition;
   readonly op: FieldQueryOp;
   readonly operands: readonly FieldOperand[];
+  /** One hop (step 8c): `key` is a field of the entry `via.key` names, in `via.target`. */
+  readonly via?: QueryHop | undefined;
+}
+
+/**
+ * What a one-hop condition reads of other collections (step 8c): their definitions and list
+ * fields. Without it (a reference's `where`, a caller with one collection's definitions only),
+ * a dotted field is refused.
+ */
+export interface QueryCollections {
+  definitions(collection: string): readonly FieldDefinition[];
+  listFields(collection: string): readonly string[] | undefined;
+}
+
+/** `QueryCollections` over a site's settings. */
+export const siteCollections = (site: SiteFields): QueryCollections => ({
+  definitions: (c) => fieldDefinitions(site, c),
+  listFields: (c) => site.collections?.[c]?.listFields,
+});
+
+/** `a.b` → `["a", "b"]`, else undefined (one dot, both sides non-empty; `indexOf`, rule 13). */
+export function splitHop(field: string): [string, string] | undefined {
+  const dot = field.indexOf(".");
+  if (dot <= 0 || dot === field.length - 1 || field.indexOf(".", dot + 1) !== -1) return undefined;
+  return [field.slice(0, dot), field.slice(dot + 1)];
 }
 
 /** A checked query, ready for `matchesFieldQuery` and `compareByField`. */
@@ -186,14 +221,56 @@ function checkString(def: FieldDefinition, raw: unknown, at: string): FieldQuery
   return typeof read === "string" ? [issue(at, `a ${def.type} field compares with ${read}`)] : [];
 }
 
-function checkCondition(
-  c: FieldCondition,
-  i: number,
+const liveByKey = (defs: readonly FieldDefinition[]) =>
+  new Map(defs.filter((d) => !isBeingRemoved(d)).map((d) => [d.key, d]));
+
+/**
+ * Step 8c: the reference and target field of a one-hop condition, or why it is refused. The
+ * reference is a listed reference field with exactly one target collection; the field is a list
+ * field of that collection, of any listable type but a reference (one hop only).
+ */
+function hopDefs(
+  field: string,
   byKey: ReadonlyMap<string, FieldDefinition>,
   listFields: readonly string[] | undefined,
-): FieldQueryIssue[] {
+  collections: QueryCollections | undefined,
+): { via: QueryHop; def: FieldDefinition } | string {
+  const parts = splitHop(field);
+  if (!parts) return `"${field}" names no field`;
+  if (!collections) return `"${field}": a condition here names a field of this collection only`;
+  const [refKey, key] = parts;
+  const ref = listedDef(byKey, listFields, refKey);
+  if (typeof ref === "string") return ref;
+  if (ref.type !== "reference") return `${refKey} is not a reference field`;
+  const [target, ...more] = ref.collections;
+  if (target === undefined || more.length > 0)
+    return `${refKey} names more than one collection: a condition through it needs exactly one`;
+  const def = listedDef(
+    liveByKey(collections.definitions(target)),
+    collections.listFields(target),
+    key,
+  );
+  if (typeof def === "string") return `${target}: ${def}`;
+  if (def.type === "reference") return `${field}: one hop only (${key} is a reference field)`;
+  return { via: { key: refKey, target }, def };
+}
+
+/** What a condition is checked against: the collection's live definitions and list fields. */
+interface ConditionScope {
+  readonly byKey: ReadonlyMap<string, FieldDefinition>;
+  readonly listFields: readonly string[] | undefined;
+  readonly collections?: QueryCollections | undefined;
+}
+
+function checkCondition(c: FieldCondition, i: number, scope: ConditionScope): FieldQueryIssue[] {
+  const { byKey, listFields, collections } = scope;
   const at = `where/${i}`;
-  const def = listedDef(byKey, listFields, c?.field);
+  const hop =
+    typeof c?.field === "string" && c.field.includes(".")
+      ? hopDefs(c.field, byKey, listFields, collections)
+      : undefined;
+  if (typeof hop === "string") return [issue(`${at}/field`, hop)];
+  const def = hop ? hop.def : listedDef(byKey, listFields, c?.field);
   if (typeof def === "string") return [issue(`${at}/field`, def)];
   const ops = FIELD_QUERY_OPS[def.type];
   if (!ops.includes(c.op))
@@ -205,20 +282,23 @@ function checkCondition(
  * Every reason `query` cannot run against these definitions and list fields (`invalid_query`):
  * unknown or unlisted fields, operators outside the type's set, values that do not read as the
  * field's type, `values` without `in`, an order by a type that does not sort, and the limits.
+ * With `collections`, a condition may name a field one hop away (`venue.city`, step 8c); it
+ * counts toward the limit like any other.
  */
 export function checkFieldQuery(
   defs: readonly FieldDefinition[],
   listFields: readonly string[] | undefined,
   query: FieldQuery,
+  collections?: QueryCollections,
 ): FieldQueryIssue[] {
-  const byKey = new Map(defs.filter((d) => !isBeingRemoved(d)).map((d) => [d.key, d]));
+  const byKey = liveByKey(defs);
   const out: FieldQueryIssue[] = [];
   const where = query.where ?? [];
   if (!Array.isArray(where)) return [issue("where", "a list of conditions")];
   if (where.length > FIELD_QUERY_LIMITS.conditions)
     out.push(issue("where", `at most ${FIELD_QUERY_LIMITS.conditions} conditions`));
   where.forEach((c, i) => {
-    out.push(...checkCondition(c, i, byKey, listFields));
+    out.push(...checkCondition(c, i, { byKey, listFields, collections }));
   });
   const order = query.orderBy;
   if (order !== undefined) {
@@ -244,17 +324,25 @@ export function parseFieldQuery(
 ): ParseFieldQueryResult {
   const defs = fieldDefinitions(site, collection);
   const listFields = site.collections?.[collection]?.listFields;
-  const issues = checkFieldQuery(defs, listFields, query);
+  const collections = siteCollections(site);
+  const issues = checkFieldQuery(defs, listFields, query, collections);
   if (issues.length > 0) return { ok: false, issues };
   const byKey = new Map(defs.map((d) => [d.key, d]));
   const where = (query.where ?? []).map((c): ParsedCondition => {
-    const def = byKey.get(c.field) as FieldDefinition;
+    const hop = c.field.includes(".")
+      ? (hopDefs(c.field, liveByKey(defs), listFields, collections) as Exclude<
+          ReturnType<typeof hopDefs>,
+          string
+        >)
+      : undefined;
+    const def = hop ? hop.def : (byKey.get(c.field) as FieldDefinition);
     const raws = c.op === "in" ? (c.values ?? []) : c.value === undefined ? [] : [c.value];
     return {
-      key: c.field,
+      key: hop ? hop.def.key : c.field,
       def,
       op: c.op,
       operands: raws.map((r) => readValue(def, r) as FieldOperand),
+      ...(hop ? { via: hop.via } : {}),
     };
   });
   const order = query.orderBy;
@@ -356,15 +444,53 @@ function matchesCondition(c: ParsedCondition, value: unknown, now: number, zone:
 }
 
 /**
+ * Step 8c: the resolved values of the entry a one-hop condition reads, for one of the entry's
+ * groups: the member `pickMember` chooses among those the view shows (in the entry's language,
+ * else the default language's under `default-with-notice`), resolved with its original;
+ * undefined when the view shows none. The caller binds it to one entry (its locale).
+ */
+export type HopValues = (via: QueryHop, groupId: string) => ResolvedFields | undefined;
+
+/** Step 8c: some group the entry's reference holds has a picked member meeting `c`. */
+function matchesHop(
+  c: ParsedCondition & { via: QueryHop },
+  resolved: ResolvedFields,
+  hop: HopValues | undefined,
+  at: { now: number; zone: string },
+): boolean {
+  if (!hop) return false;
+  return selected(resolved[c.via.key]?.value).some((g) => {
+    const values = hop(c.via, g);
+    return values !== undefined && matchesCondition(c, values[c.key]?.value, at.now, at.zone);
+  });
+}
+
+/**
  * True when an entry's resolved values (`resolveFields`, so a translation reads the original's
  * non-localized values) meet every condition at `now` (epoch ms, injected; never a clock read).
+ * A one-hop condition (step 8c) reads `hop`; without it, or without a picked member, it fails,
+ * `ne` and `unset` included (RFC-0045 "Amended in 8").
  */
 export function matchesFieldQuery(
   resolved: ResolvedFields,
   query: ParsedFieldQuery,
   now: number,
+  hop?: HopValues,
 ): boolean {
-  return query.where.every((c) => matchesCondition(c, resolved[c.key]?.value, now, query.timeZone));
+  const zone = query.timeZone;
+  return query.where.every((c) =>
+    c.via
+      ? matchesHop(c as ParsedCondition & { via: QueryHop }, resolved, hop, { now, zone })
+      : matchesCondition(c, resolved[c.key]?.value, now, zone),
+  );
+}
+
+/** Step 8c: the one-hop conditions' references and the group ids an entry's values name. */
+export function hopGroups(query: ParsedFieldQuery, resolved: ResolvedFields): string[] {
+  const out = new Set<string>();
+  for (const c of query.where)
+    if (c.via) for (const g of selected(resolved[c.via.key]?.value)) out.add(g);
+  return [...out];
 }
 
 /**

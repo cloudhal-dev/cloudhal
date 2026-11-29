@@ -13,6 +13,7 @@ import { seedStarterSite } from "./seed.ts";
 import { SiteGraphStore } from "./store.ts";
 import { exportSite, importSite } from "./sync.ts";
 import { fieldTypeGateCases } from "./testing-gates-fields.ts";
+import { hopQueryCases } from "./testing-hop-queries.ts";
 import { listingGateCases } from "./testing-listing-gate.ts";
 import { referenceSourceCases } from "./testing-structured-data-references.ts";
 
@@ -217,5 +218,7 @@ export function gatesSuite(
     listingGateCases(() => ({ sql, blobs }));
     // RFC-0045 step 8b: ReferenceValueSource, its gate and the field operations on its target.
     referenceSourceCases(() => ({ sql, blobs }));
+    // RFC-0045 step 8c: one-hop conditions in sections and the editor's queries.
+    hopQueryCases(() => ({ sql, blobs }));
   });
 }

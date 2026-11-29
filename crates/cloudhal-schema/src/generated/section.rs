@@ -526,7 +526,7 @@ impl ::std::convert::TryFrom<::std::string::String> for ContentListSectionSort {
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct FieldCondition {
-    #[doc = "A field key (site.schema.json FieldKey's pattern, repeated)."]
+    #[doc = "A field key (site.schema.json FieldKey's pattern, repeated), or (RFC-0045 step 8c) `<reference>.<field>`: a list field of the entry a listed reference field names, one hop. Where a dotted key is allowed is checked in code."]
     pub field: FieldConditionField,
     pub op: FieldConditionOp,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -534,7 +534,7 @@ pub struct FieldCondition {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub values: ::std::option::Option<::std::vec::Vec<FieldConditionValuesItem>>,
 }
-#[doc = "A field key (site.schema.json FieldKey's pattern, repeated)."]
+#[doc = "A field key (site.schema.json FieldKey's pattern, repeated), or (RFC-0045 step 8c) `<reference>.<field>`: a list field of the entry a listed reference field names, one hop. Where a dotted key is allowed is checked in code."]
 #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[serde(transparent)]
 pub struct FieldConditionField(::std::string::String);
@@ -554,10 +554,14 @@ impl ::std::str::FromStr for FieldConditionField {
     fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
         static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
             ::std::sync::LazyLock::new(|| {
-                ::regress::Regex::new("^[a-z][A-Za-z0-9]{0,39}$").unwrap()
+                ::regress::Regex::new("^[a-z][A-Za-z0-9]{0,39}(\\.[a-z][A-Za-z0-9]{0,39})?$")
+                    .unwrap()
             });
         if PATTERN.find(value).is_none() {
-            return Err("doesn't match pattern \"^[a-z][A-Za-z0-9]{0,39}$\"".into());
+            return Err(
+                "doesn't match pattern \"^[a-z][A-Za-z0-9]{0,39}(\\.[a-z][A-Za-z0-9]{0,39})?$\""
+                    .into(),
+            );
         }
         Ok(Self(value.to_string()))
     }

@@ -7,8 +7,8 @@
  *
  * - a reference field in a collection's `listFields` (`listingFeatureUses`);
  * - a `ReferenceValueSource` in a collection's structured-data preset (step 8b; same function);
- * - a `contentList` section whose `where` or `orderBy` names a reference field
- *   (`sectionFeatureUses`).
+ * - a `contentList` section whose `where` or `orderBy` names a reference field, or a field
+ *   through one (`venue.city`, step 8c) (`sectionFeatureUses`).
  *
  * Interactive writes refuse only what they add (`stored` given): a use the stored site or page
  * already had stays, as `expiry` does (`changedExpiries`). Bundles (import, push, pull, restore)
@@ -19,7 +19,7 @@
 import type { FieldCondition, FieldDefinition } from "@cloudhal/core-contracts";
 import { InvariantError } from "../errors.ts";
 import { isBeingRemoved } from "../fields/migration.ts";
-import { isListableType } from "../fields/query.ts";
+import { isListableType, splitHop } from "../fields/query.ts";
 import { type SiteFields, sameJson } from "../fields/types.ts";
 import {
   type FieldTypeSupport,
@@ -116,8 +116,11 @@ export function sectionFeatureUses(
   at: string,
 ): ListingFeatureUse[] {
   const out: ListingFeatureUse[] = [];
+  // A one-hop condition (`venue.city`, step 8c) is a use of its reference.
   const defOf = (key: unknown) =>
-    typeof key === "string" ? liveDef(site, query.collection, key) : undefined;
+    typeof key === "string"
+      ? liveDef(site, query.collection, splitHop(key)?.[0] ?? key)
+      : undefined;
   (query.where ?? []).forEach((c, i) => {
     if (isReference(defOf(c?.field)))
       out.push(

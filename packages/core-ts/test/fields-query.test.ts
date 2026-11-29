@@ -424,3 +424,107 @@ describe("reference conditions (RFC-0045 step 8a)", () => {
     expect(refMatches({ where: [{ field: "hosts", op: "unset" }] }, { hosts: [] })).toBe(true);
   });
 });
+
+describe("one-hop conditions (RFC-0045 step 8c)", () => {
+  const L8 = { en: { label: "x" } };
+  const PLACE_DEFS: FieldDefinition[] = [
+    { key: "city", type: "text", labels: L8, localized: false },
+    { key: "size", type: "number", labels: L8, localized: false },
+    { key: "owner", type: "reference", labels: L8, localized: false, collections: ["people"] },
+  ];
+  const EVENT_DEFS: FieldDefinition[] = [
+    { key: "venue", type: "reference", labels: L8, localized: false, collections: ["places"] },
+    {
+      key: "hosts",
+      type: "reference",
+      labels: L8,
+      localized: false,
+      collections: ["places"],
+      multiple: true,
+    },
+    {
+      key: "either",
+      type: "reference",
+      labels: L8,
+      localized: false,
+      collections: ["places", "people"],
+    },
+  ];
+  const hopSite = {
+    timeZone: "UTC",
+    collections: {
+      places: { fields: PLACE_DEFS, listFields: ["city", "size", "owner"] } as CollectionSettings,
+      events: {
+        fields: EVENT_DEFS,
+        listFields: ["venue", "hosts", "either"],
+      } as CollectionSettings,
+    },
+  };
+  const hopIssues = (where: unknown[]) => {
+    const r = parseFieldQuery(hopSite, "events", { where: where as never });
+    return r.ok ? [] : r.issues.map((i) => `${i.path}: ${i.message}`);
+  };
+
+  it("parses ref.field through a listed single-target reference, with the target field's operators", () => {
+    const r = parseFieldQuery(hopSite, "events", {
+      where: [{ field: "hosts.size", op: "gte", value: "100" }],
+    });
+    expect(r.ok && r.query.where[0]).toMatchObject({
+      key: "size",
+      op: "gte",
+      via: { key: "hosts", target: "places" },
+    });
+    expect(hopIssues([{ field: "venue.city", op: "lt", value: "x" }])).toEqual([
+      "where/0/op: a text field takes eq, set, unset",
+    ]);
+  });
+
+  it("refuses what is not one listed hop", () => {
+    expect(hopIssues([{ field: "either.city", op: "set" }])[0]).toContain(
+      "names more than one collection",
+    );
+    expect(hopIssues([{ field: "venue.owner", op: "set" }])[0]).toContain("one hop only");
+    expect(hopIssues([{ field: "venue.street", op: "set" }])[0]).toContain("places:");
+    expect(hopIssues([{ field: "venue.", op: "set" }])[0]).toContain("names no field");
+    // a reference's own `where` (no other collections given) takes no hop
+    expect(
+      checkFieldQuery(EVENT_DEFS, ["venue"], { where: [{ field: "venue.city", op: "set" }] }),
+    ).toEqual([
+      {
+        path: "where/0/field",
+        code: "invalid_query",
+        message: '"venue.city": a condition here names a field of this collection only',
+      },
+    ]);
+    // a hop counts toward the four conditions
+    expect(
+      hopIssues(Array.from({ length: 5 }, () => ({ field: "venue.city", op: "set" })))[0],
+    ).toBe("where: at most 4 conditions");
+  });
+
+  it("matches through the hop's values; without them, or a member, nothing matches, ne included", () => {
+    const r = parseFieldQuery(hopSite, "events", {
+      where: [{ field: "hosts.size", op: "ne", value: "7" }],
+    });
+    if (!r.ok) throw new Error("parse");
+    const resolved = resolveFields(hopSite, {
+      id: "entry_01HZX8K3Q9AA",
+      collection: "events",
+      fields: { hosts: ["entry_01HZX8K3QPLACEA", "entry_01HZX8K3QPLACEB"] },
+    });
+    const sized = (n: number) =>
+      resolveFields(hopSite, {
+        id: "entry_01HZX8K3QPLACEB",
+        collection: "places",
+        fields: { size: n },
+      });
+    expect(matchesFieldQuery(resolved, r.query, NOW)).toBe(false);
+    expect(matchesFieldQuery(resolved, r.query, NOW, () => undefined)).toBe(false);
+    expect(
+      matchesFieldQuery(resolved, r.query, NOW, (_via, g) =>
+        g === "entry_01HZX8K3QPLACEB" ? sized(50) : undefined,
+      ),
+    ).toBe(true);
+    expect(matchesFieldQuery(resolved, r.query, NOW, () => sized(7))).toBe(false);
+  });
+});

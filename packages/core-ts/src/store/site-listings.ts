@@ -14,7 +14,8 @@ import { and, type Cond } from "../node-sql.ts";
 import { listingFeatureUses, refuseListingFeatures } from "../references/listing-gate.ts";
 import { checkCollectionSettings } from "./collection-settings.ts";
 import type { StoreContext } from "./context.ts";
-import { noSectionUse, pagesUsing, sectionUse } from "./section-uses.ts";
+import { fieldSectionUse } from "./section-hops.ts";
+import { noSectionUse, pagesUsing, sectionHopUse } from "./section-uses.ts";
 
 export interface SiteListingsPlan {
   readonly guard: Cond | undefined;
@@ -29,6 +30,8 @@ export interface ListFieldChange {
   readonly why: string;
   /** Only conditions comparing with these values break (dropped select options). */
   readonly values?: readonly string[];
+  /** Only one-hop conditions through the field break (a reference naming other collections). */
+  readonly hopsOnly?: true;
 }
 
 const liveDef = (site: Site, collection: string, key: string): FieldDefinition | undefined =>
@@ -46,6 +49,13 @@ function changeOf(stored: Site, next: Site, collection: string, key: string) {
     return { collection, key, why: `${key} is no longer a list field of ${collection}` };
   if (after.type !== before.type)
     return { collection, key, why: `${key} would change from ${before.type} to ${after.type}` };
+  // RFC-0045 step 8c: a section's `venue.city` reads the reference's one target collection.
+  if (
+    before.type === "reference" &&
+    after.type === "reference" &&
+    !sameJson(before.collections, after.collections)
+  )
+    return { collection, key, why: `${key} would name other collections`, hopsOnly: true as const };
   if (before.type !== "select" || after.type !== "select") return undefined;
   const kept = new Set(after.options.map((o) => o.value));
   const values = before.options.map((o) => o.value).filter((v) => !kept.has(v));
@@ -65,19 +75,22 @@ export function listFieldChanges(stored: Site, next: Site): ListFieldChange[] {
   return out;
 }
 
-const useOf = (siteId: string, c: ListFieldChange) =>
-  sectionUse(siteId, c.collection, c.key, c.values);
+/** The sections a change reaches, one-hop conditions included (RFC-0045 step 8c). */
+const useOf = (site: Site, c: ListFieldChange) =>
+  c.hopsOnly
+    ? sectionHopUse(site.id, c.collection, c.key)
+    : fieldSectionUse(site, c.collection, c.key, c.values);
 
 /** Throws `list_field_in_use` naming the pages whose sections still use a changed list field. */
 export async function refuseListFieldUses(
   ctx: Pick<StoreContext, "sql">,
-  siteId: string,
+  site: Site,
   changes: readonly ListFieldChange[],
 ): Promise<void> {
   const issues: { path: string; code: string; message: string }[] = [];
   const pages = new Map<string, { id: string; path: string; locale: string }>();
   for (const c of changes) {
-    const using = await pagesUsing(ctx.sql, useOf(siteId, c));
+    const using = await pagesUsing(ctx.sql, useOf(site, c));
     if (using.length === 0) continue;
     for (const p of using) pages.set(p.id, { id: p.id, path: p.path, locale: p.locale });
     issues.push({
@@ -137,9 +150,10 @@ export async function planListings(
   if (!stored) return undefined;
   const changes = listFieldChanges(stored, next);
   if (changes.length === 0) return undefined;
-  await refuseListFieldUses(ctx, next.id, changes);
+  // Sections were checked against the stored definitions: their hop uses are read from them.
+  await refuseListFieldUses(ctx, stored, changes);
   return {
-    guard: and(...changes.map((c) => noSectionUse(useOf(next.id, c)))),
-    diagnose: () => refuseListFieldUses(ctx, next.id, changes),
+    guard: and(...changes.map((c) => noSectionUse(useOf(stored, c)))),
+    diagnose: () => refuseListFieldUses(ctx, stored, changes),
   };
 }
