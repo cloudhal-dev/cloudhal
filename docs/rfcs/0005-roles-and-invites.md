@@ -1,5 +1,6 @@
 # RFC-0005: Staff roles and invites
 - Status: Accepted (2026-10-08, Halil — including the recommended answers to the open questions)
+- Amendment (2026-11-29, RFC-0048 / ADR-0048): I15 and §10.1 gain the `upload-link` exception for agents' signed upload links.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-10-08
 - Related: ADR-0004 (MCP, layered approval), ADR-0010 (Better Auth), ADR-0011 (policy engine), ADR-0014 (out-of-band approvals), ADR-0015 (agent modes), ADR-0016 (time-boxed elevation), ADR-0017 / RFC-0002 (taxonomy governance, bylines follow-up), RFC-0003 (menus), RFC-0004 (assets), `docs/security/threat-model.md`
 - Sources: Better Auth 1.7.7 as installed (`better-auth/dist/plugins/organization/{types.d.mts,access/statement.mjs,routes/crud-invites.mjs,routes/crud-members.mjs}`, `plugins/admin/routes.mjs`, `api/routes/sign-up.mjs`) · https://www.better-auth.com/docs/plugins/organization (access control, `createAccessControl`, invitations, `organizationHooks`, `additionalFields`) · https://www.better-auth.com/docs/plugins/admin (`createUser`, `revokeUserSessions`, `banUser`) · https://ghost.org/help/managing-your-team/ · https://docs.ghost.org/staff · https://ghost.org/help/transfer-publication-ownership/
@@ -276,7 +277,7 @@ No JSON Schema changes are needed: roles, members and invites live in Better Aut
 | I12 | Nobody invites a role they could not assign. `owner` is never invitable. | invites route (`canManage`) | table test |
 | I13 | Removal: delete membership → revoke sessions → disable keys → cancel invites → deny pending agent requests. | members route | test |
 | I14 | Every membership event is audited with structured `input`. Tokens and hashes never appear in audit rows, logs or server-bound URLs. | members and invites routes | test greps audit rows |
-| I15 | REST is default-deny: every `/api` route declares its requirement in `ROUTE_SCOPES`, and a test fails for any undeclared route. | `packages/api/src/scopes.ts` | route enumeration test |
+| I15 | REST is default-deny: every `/api` route declares its requirement in `ROUTE_SCOPES`, and a test fails for any undeclared route. *Amended by RFC-0048 (2026-11-29):* one requirement, `upload-link`, is a capability rather than an actor: it is declared only on `PUT …/assets/agent-uploads/:uploadId`, and the handler authorizes against a single-use row minted by a governed MCP call. | `packages/api/src/scopes.ts` | route enumeration test |
 | I16 | Studio gating follows the server's `can` map. It is cosmetic, and the server decides. | `useCan()` | Studio tests |
 
 The policy engine changes minimally:
@@ -293,7 +294,7 @@ export type ApprovalCause = "tool" | "destructive" | "skill" | "manual-mode" | "
 ### 10. Surfaces
 
 #### 10.1 REST
-`ROUTE_SCOPES` replaces "any person = `*`". `peopleOnly` stays: agents remain refused on REST.
+`ROUTE_SCOPES` replaces "any person = `*`". `peopleOnly` stays: agents remain refused on REST, except that an upload link minted by `create_upload` carries one file's bytes (RFC-0048, amended 2026-11-29).
 
 | Route | Requirement |
 |---|---|
