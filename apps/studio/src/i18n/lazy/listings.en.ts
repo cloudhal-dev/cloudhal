@@ -186,6 +186,8 @@ export const messages = {
       where: "Only entries where",
       add: "Add condition",
       field: "Field",
+      /** A field of the entry a reference field names (RFC-0045 step 8c), e.g. "Venue › City". */
+      hopLabel: "{reference} › {field}",
       op: "Condition",
       value: "Value",
       remove: "Remove condition",

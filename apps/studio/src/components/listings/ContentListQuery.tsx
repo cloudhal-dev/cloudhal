@@ -19,7 +19,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Suspense } from "react";
 import { useI18n } from "../../i18n/index.tsx";
 import { api } from "../../lib/api.ts";
-import { listFieldDefs, sortable, timeKind } from "../../lib/listings.ts";
+import { hopFields, listFieldDefs, sortable, timeKind } from "../../lib/listings.ts";
 import { ReferenceCondition } from "./ReferenceListingLazy.tsx";
 
 const NONE = "__none";
@@ -70,7 +70,9 @@ function withQuery(
  * The page editor's content list conditions (RFC-0042 §4): "only entries where" rows over the
  * listed collection's listing fields — each with the operators its type allows and a value control
  * for that type (`now` or a date for dates, the options of a choice, yes / no) — and an order by a
- * number or date field. The save's `invalid_query` issues show under their row.
+ * number or date field. A listed reference with one target collection also offers that target's
+ * listing fields ("Venue › City", RFC-0045 step 8c), with the target field's operators and value
+ * control. The save's `invalid_query` issues show under their row.
  */
 export function ContentListQuery({
   siteId,
@@ -104,6 +106,16 @@ export function ContentListQuery({
       </Text>
     );
   const setWhere = (next: FieldCondition[]) => onChange(withQuery(section, next, section.orderBy));
+  // step 8c: "Venue › City", a target's field through a reference; conditions only, never the order
+  const hops = hopFields(site.data, defs);
+  const hopLabels = new Map(
+    hops.map((h) => [
+      h.def.key,
+      t(`${c}.hopLabel`, { reference: label(h.reference), field: label(h.field) }),
+    ]),
+  );
+  const conditionDefs = [...defs, ...hops.map((h) => h.def)];
+  const conditionLabel = (d: FieldDefinition) => hopLabels.get(d.key) ?? label(d);
   const sortDefs = defs.filter(sortable);
   const orderDef = defs.find((d) => d.key === section.orderBy?.field);
   return (
@@ -116,8 +128,8 @@ export function ContentListQuery({
           <ConditionRow
             key={`${i}:${cond.field}`}
             cond={cond}
-            defs={defs}
-            label={label}
+            defs={conditionDefs}
+            label={conditionLabel}
             defaultLocale={site.data?.defaultLocale ?? "en"}
             site={site.data}
             errors={issueAt(`where/${i}`).map((x) => x.message)}
