@@ -33,9 +33,18 @@ describe("checkFieldDefinitions", () => {
     for (const name of await readdir(FIXTURES)) {
       const data = JSON.parse(await readFile(path.join(FIXTURES, name), "utf8")) as Site;
       expect(isValid("site", data), name).toBe(true);
-      // RFC-0045: stage-4 definitions pass only once a writer's capability allows them.
+      // RFC-0045: stage-4 definitions pass only once a writer's capability allows them; without
+      // it a fixture that defines one (collection-stage4, structured-data-reference) gets the
+      // gate's refusal and nothing else.
       expect(checkFieldDefinitions(data, undefined, { referenceTypes: true }), name).toEqual([]);
-      if (name !== "collection-stage4.json") expect(checkFieldDefinitions(data), name).toEqual([]);
+      const stage4 = Object.values(data.collections ?? {}).some((c) =>
+        (c?.fields ?? []).some((d) => d.type === "reference" || d.type === "repeater"),
+      );
+      const codes = checkFieldDefinitions(data).map((i) => i.code);
+      if (stage4) {
+        expect(codes.length, name).toBeGreaterThan(0);
+        expect(new Set(codes), name).toEqual(new Set(["fields_unsupported"]));
+      } else expect(codes, name).toEqual([]);
     }
   });
 
