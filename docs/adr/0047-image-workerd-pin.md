@@ -20,7 +20,7 @@ Until now the image's pin was a text file (`deploy/docker/workerd-version`). The
    - **Why not a scheduled workflow.** A PR it opens with `GITHUB_TOKEN` starts no workflows, so the gates would never run. Using an App or a personal token instead means a long-lived write credential for one file. Dependabot's PRs run CI like any other.
 4. **The gate is `docker.yml` on the PR.** The PR touches `deploy/docker/**`, so it runs the full image build: store conformance (SeaweedFS, RustFS), the docker, Swarm and Helm (kind) smokes, the cluster failover test (#290) and Trivy, all on the new binary.
    - A bump is merged only when that run is green.
-   - `main` has no ruleset today. Making "Build edge" a required check is an owner setting; until then, the PM merges.
+   - "Build edge" is deliberately not a required check of `main`'s ruleset. docker.yml runs only on PRs that touch its paths, and a required check that never reports would block every other PR. Bumps follow the same rule as every image PR: they merge on a green Build edge.
 5. **The Miniflare pin is untouched.** The root `npm` entry is unchanged, and ADR-0012's upgrade recipe still governs Miniflare.
 6. **The tcmalloc-free arm64 build follows when it can.** `workerd-no-tcmalloc` is used only when its version equals the image's workerd. When a bump outruns the community build, the build warns and the arm64 image carries no fallback until a matching build is pinned. 39-bit kernels then get the message that says what to do. Before this change the build failed instead, which would have blocked every bump.
 
