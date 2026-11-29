@@ -13,6 +13,7 @@ import { seedStarterSite } from "./seed.ts";
 import { SiteGraphStore } from "./store.ts";
 import { exportSite, importSite } from "./sync.ts";
 import { fieldTypeGateCases } from "./testing-gates-fields.ts";
+import { listingGateCases } from "./testing-listing-gate.ts";
 
 const human: Actor = { kind: "human", id: "user_01HZX8K3Q9CD", name: "Halil" };
 /** The store's clock: 2026-10-12T12:00:00Z plus whatever the test moves it by. */
@@ -211,5 +212,7 @@ export function gatesSuite(
 
     // RFC-0045 §1: the field-type gate beside the time-gate bundle cases (rollout step 7).
     fieldTypeGateCases(() => ({ sql, blobs }));
+    // RFC-0045 "Amended in 8": list_field_type and the step-8 gate (rollout step 8.0).
+    listingGateCases(() => ({ sql, blobs }));
   });
 }

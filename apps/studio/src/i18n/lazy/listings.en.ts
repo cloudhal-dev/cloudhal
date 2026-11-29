@@ -25,6 +25,10 @@ export const messages = {
       /** Above the list of pages a 409 `list_field_in_use` names. */
       inUse:
         "Content list sections still filter or sort by a field you took out. Change these pages first:",
+      /** RFC-0045 "Amended in 8": saved listing fields no list can filter by (a repeater, or a reference before listings by reference). */
+      unusableTitle: "Some listing fields can't be used",
+      unusable:
+        "Lists can't filter or sort by {fields}. Listing fields like these stay until you remove them, but they can't be added again.",
     },
     expiry: {
       title: "Expiry",

@@ -246,7 +246,11 @@ export type InvariantCode =
   /** §2.8: adding a reference or repeater field over a key entries already hold. */
   | "field_key_in_use"
   /** §3: translated repeater items go into a list of a length other than the source's. */
-  | "translation_shape_mismatch";
+  | "translation_shape_mismatch"
+  /** §4: a repeater cannot be a list field (and a newly listed field is checked by type). */
+  | "list_field_type"
+  /** Amended in 8: listings, conditions or structured data by reference where the site's renderer is older than `fields: 3`. */
+  | "reference_listings_unsupported";
 
 export class InvariantError extends Error {
   override readonly name = "InvariantError";

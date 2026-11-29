@@ -599,6 +599,7 @@ interface GraphSource {
 - **Listings** (RFC-0042 §4):
   - **Filter by a reference: yes.** A `reference` field may be a list field, with ops `eq`, `ne`, `in`, `set` and `unset` on group ids: "events at this venue", "talks by this speaker". Its `entry_list_values` rows hold the group id in `text` (≤ 48 characters, below the 100-unit limit). A multiple reference writes one row per id with `has = 2`, like a multiple select (migration 0029).
   - **Sort by a reference, or filter by a referenced entry's field** ("events whose venue is in Istanbul"): **no.** Either needs denormalized target values that every target edit would invalidate. Agents and themes do it in two steps: `places` by `city eq istanbul`, then `venue in [...]` (at most 20 values).
+    *Amended in 8:* the owner reversed the second half on 2026-11-29. A one-hop filter by a referenced entry's list field (`venue.city eq istanbul`) comes in 8c as a query-time semi-join over `entry_list_values`, which needs no denormalization. Sorting by a reference or by a referenced field stays out.
   - **Repeaters** cannot be list fields (`list_field_type`).
 - **Structured data** (RFC-0042 §2), phase 8. A fifth source kind, `ReferenceValueSource`:
   ```jsonc
@@ -884,7 +885,7 @@ New rows of the closed table (`conversions.ts:38`):
    - `docs/guides/fields.md`.
 
    It needs steps 0 and 2 to 6 released.
-8. **Listings and structured data:** reference list fields (rows, `checkFieldQuery`, the property suite), and `ReferenceValueSource` with `targetField` (its own `contract-change`, §4).
+8. **Listings and structured data:** reference list fields (rows, `checkFieldQuery`, the property suite), and `ReferenceValueSource` with `targetField` (its own `contract-change`, §4). *Amended in 8:* four PRs: 8.0 (`list_field_type`, the `fields: 3` gate), 8a (listings by reference), 8b (`ReferenceValueSource`), 8c (the one-hop filter).
 
 **Test plan.** Store behaviour goes into the shared suites (`packages/core-ts/src/testing-*.ts`), on SQLite, Miniflare D1 and Durable Object SQLite.
 - `testing-references.ts` (new):
@@ -965,7 +966,7 @@ New rows of the closed table (`conversions.ts:38`):
 | `blocks` (a heterogeneous list) | ACF flexible content, Payload blocks | A union per item (Anthropic: 16 per request); a second form engine; overlaps body directives, surfaces and sections | Repeaters only |
 | Nested repeaters | Richer models | Recursion or a second subset level; strict limits multiply | Depth fixed at 1 |
 | Per-sub-field localization in a shared list | Shared structure, translated words | Stable item keys and a merge by key on every read | Repeater-level `localized`; open question 2 |
-| Sort or filter by a referenced entry's field | One query | Denormalization invalidated by every target edit | Two-step queries (§4) |
+| Sort or filter by a referenced entry's field | One query | Denormalization invalidated by every target edit | Two-step queries (§4). *Amended in 8:* filtering by one hop comes in 8c as a semi-join over `entry_list_values` (no denormalization); sorting stays out |
 | Drop the text ↔ reference conversions | A purely pure table | Loses the main migration path (organizer text → a reference) | A prefetched conversion context (§7) |
 
 ## Compatibility & migration
@@ -974,6 +975,8 @@ New rows of the closed table (`conversions.ts:38`):
   - An admin Worker before phase 1 refuses the new definitions by schema. One at phases 1 to 6 refuses them by the gate, on every write path, bundles included (§1). Servers upgrade first.
   - An older site Worker is covered by `fields: 2`. Node stores use `FIELDS_SUPPORTED`, and without a capability every store refuses (§1).
   - The purge endpoint and `isCloudhalCacheTag` are unchanged, so mixed admin and site Worker versions purge normally (§2).
+  - *Amended in 8:* step 8's listings, conditions and structured data by reference need a site Worker that reports `fields: 3`. Without it they are refused (`reference_listings_unsupported`, 409) on every write path. Interactive writes refuse only what they add; bundles count every use, as for `expiry`. A site Worker at 2 keeps taking the two types. The site Worker reports 3 only from 8c's enable step on, so a release cut between the step-8 PRs is safe.
+  - *Amended in 8:* `list_field_type` refuses newly listing a field whose type takes no operator: a repeater always, a reference until 8a. Sites that listed one before 8.0 keep it. `cloudhal import --dry-run` and Studio's "Listing fields" name it, and a repeater stays unusable until someone removes it. Bundles that hold such a listing are imported as they are.
 - **Data:** none to migrate. The types are refused on every write path until step 7, so migration 0033 is DDL only. Step 7's one-time per-site rebuild is the safety net, and the definitions anchor keeps `field_key_in_use` honest.
 - **Themes:** additive. `entry.fields` keeps meaning what is stored: group ids and item objects.
   - Themes from v0.5.0 on render fields through the renderer's `entryFields` and `EntryFields.astro`, so they draw references and repeaters after a renderer upgrade.
@@ -997,7 +1000,7 @@ New rows of the closed table (`conversions.ts:38`):
 §8 is the threat model and the policy.
 - No new scopes and no new approval points.
 - Every statement filters on `site_id`, every guard re-checks it, and nothing resolves across sites.
-- New refusals, each with a hint in `field-hints.ts`: `entry_referenced`, `reference_target_moved`, `reference_target_unknown`, `unknown_entry`, `too_many_references`, `field_key_in_use`, `fields_unsupported`, `field_operation_unsupported`, `field_operation_running`, `translation_group_in_use`, `translation_shape_mismatch`, `list_field_type`.
+- New refusals, each with a hint in `field-hints.ts`: `entry_referenced`, `reference_target_moved`, `reference_target_unknown`, `unknown_entry`, `too_many_references`, `field_key_in_use`, `fields_unsupported`, `field_operation_unsupported`, `field_operation_running`, `translation_group_in_use`, `translation_shape_mismatch`, `list_field_type`, and (Amended in 8) `reference_listings_unsupported`.
 
 ## Open questions (each with a recommended answer)
 
@@ -1474,3 +1477,70 @@ Round 1 dropped the "fits" shortcut for text ↔ reference, but then the table r
   - **Accepted:** on Workers Free, while a site still has work, the job's statements can move another due job of the same tick (`comments.hourly`) to the next minute's tick; once every site is done it costs its two discovery reads.
 - **The step-1 watch note** (snapshot site bodies are content-addressed and shared): already closed by `heldSiteBodies` (`sync-plan.ts`), which reads the held site bodies a bundle's *new* snapshots name and runs the gate over them for the importing site's capability. A test now covers it: a site without the capability cannot point a new snapshot at a capable site's held body, whether the importer has no capability or one for the other site only (`testing-gates-fields.ts`).
 - **MCP tool docs** are regenerated from the full tool list (`defineTools({ referenceTypes: true })`); the README table, which shows first sentences only, does not change.
+
+### Amended in 8 (2026-11-29, rollout step 8: owner decisions and PR 8.0)
+
+**Owner decisions (Halil, 2026-11-29).** Step 8 ships as four PRs, in order, each off `main` after the previous one is merged:
+
+- **8.0, hardening and capability:** the `list_field_type` refusal, the `fields: 3` capability and its one gate, the report of unusable list fields, and this amendment.
+- **8a, listings by reference:** §4's "Filter by a reference: yes" as written: rows, `FIELD_QUERY_OPS.reference`, both query paths, the property suite, the surfaces.
+- **8b, structured data from references:** `ReferenceValueSource` as §4 specifies, with its own `contract-change`.
+- **8c, a one-hop filter by a referenced entry's field.** This **reverses** §4's "filter by a referenced entry's field: no" and the matching row of "Alternatives considered". The reasons:
+  - most of the market supports it with query-time joins (Strapi, Directus, Payload, Hygraph); Contentful allows one level and two fields; Storyblok and WordPress do not;
+  - the denormalization §4 feared is not needed: `entry_list_values` already holds the target collection's list values, so a semi-join over it keeps results fresh with no write on any target edit.
+
+  Sorting by a reference, sorting by a referenced field and an `all` operator stay out (sorting by a referenced field is rare in the market).
+
+**The capability, `fields: 3`** (`REFERENCE_LISTINGS_VERSION`, `references/definitions.ts`).
+- `FieldTypeSupport.supported(siteId, version)` takes the version, as `GateSupport.enforced` does: 2 (`REFERENCE_TYPES_VERSION`, the default) for the two types, 3 for step 8.
+- The admin Worker keeps the highest `fields` each site Worker reported, per binding (`SiteConfirmations.fields` holds numbers now). A Worker at 2 still takes the types, is asked again for 3, and is refused there.
+- `FIELDS_SUPPORTED` (Node: `cloudhal dev`, `studio`, `mcp`, self-host; the playground) says yes to every version, so nothing changes there.
+- **Why:** a site Worker at `fields: 2` reads a `contentList` condition on a reference as invalid and renders an empty listing without a word (`entry-query.ts`), and skips a structured-data source it does not know. Both would look like a working site.
+- **Enabled in 8c, not before** (*PR #313 review*). The site Worker keeps reporting `fields: 2` (`FIELDS_FEATURE_VERSION`) through 8.0, 8a and 8b. 8c's enable step raises it to `REFERENCE_LISTINGS_VERSION` once the renderer reads all three, as step 7b enabled the types. So any release cut in between (a security patch, a dependency fix) ships a site Worker that never claims step 8, and its admin Worker refuses step 8 for it. A first draft reported 3 from 8.0 on under a "release all four together" rule that nothing enforced.
+  - Until 8c, the step-8 paths run through the shared suites' store option (`SiteGraphStoreOptions.fieldTypes`) and Node's `FIELDS_SUPPORTED`. The admin Worker refuses them in production.
+  - **Node in between is safe.** `FIELDS_SUPPORTED` says yes to every version, because the renderer in the same process is the store's own code. Each feature is refused by its own rules until its PR implements it, whatever the capability says:
+    - a reference is not listable until 8a gives it operators (`list_field_type`), and a condition on one is `invalid_query` until then;
+    - `ReferenceValueSource` is not in the contract until 8b, so the schema refuses it;
+    - a dotted field is `invalid_query` until 8c.
+
+**The one gate** (`references/listing-gate.ts`). Every step-8 use is refused with `reference_listings_unsupported` (409, with `details.issues` at slash paths) unless the writer's capability says 3 for the site:
+- `listingFeatureUses(site, stored?)`: a reference field in a collection's `listFields`. 8b adds `ReferenceValueSource`, and 8c's one-hop conditions are a reference field's use, so they need no rule of their own.
+- `sectionFeatureUses(site, query, at)`: a `contentList` section whose `where` or `orderBy` names a reference field. It runs before `checkPageQueries`, so an older site gets the deploy refusal, not a query error.
+- **Where it runs:**
+  - site writes, in `planListings`, so Studio, MCP and the API alike;
+  - page writes, in `createPage` and `updatePage`;
+  - a type change's end state, in `checkSettingsReferences`, for its run and its revert;
+  - bundles, in `assertFieldTypes` and `assertSnapshotFieldTypes`, for import, push, pull and restore. The held site bodies a new snapshot names are read unless the site's renderer reads 3.
+- **Interactive writes refuse only what they add:** a reference listed before under the same key and type, or a section whose query did not change, is not refused. This is the `expiry` rule (`changedExpiries`).
+- **Bundles count every use,** as `assertGates` counts every `expiry`. A bundle's pages need no check: a condition on a field the site does not list renders nothing on any renderer, and the site's list fields are checked.
+
+**`list_field_type`** (`collection-settings.ts`, 422). A type that takes no operator cannot be newly listed: `isListableType`, the same rule Studio's picker uses.
+- A repeater can never be listed.
+- A reference can be listed once 8a gives the type operators, and then only where the gate says 3.
+- The rule compares with the stored site, as above: a key already listed with the same type stays through unrelated writes. A type change of a listed field into a repeater or a reference is refused, since that type is new for the key. `remove_field` and unlisting work as before.
+
+**Sites that already list a repeater or a reference** (possible since step 7, release 0.11.0, because only `unknown_field` was checked).
+- **Decision: they are kept, not dropped.** Dropping on the next write would change a site's settings as a side effect of an unrelated edit, and cannot be done to snapshot bodies, which are content-addressed.
+- A repeater's rows answer only "has a value", which no operator reads, so it stays unusable until someone removes it.
+- A reference becomes usable with 8a. Its format bump (`lists.backfill`, `rebuildListValues`) rebuilds its rows, and the gate applies to its conditions.
+- **Reports:** `cloudhal import --dry-run` names them ("N list field(s) no listing can filter by; they are kept"). Studio's collection screen shows a banner in "Listing fields" (`unusableListFields`, the fields whose type takes no operator). The picker no longer offers such fields.
+
+**8c semantics** (settled here, before the code).
+- **Syntax and limits.** A condition's `field` may be `<reference>.<field>`, as in `venue.city eq istanbul`, with these limits:
+  - one hop;
+  - the reference is a list field of the collection with exactly one target collection;
+  - `<field>` is a list field of that target collection;
+  - the operators are the target field's type's (no `in` beyond its own, no order);
+  - each such condition counts toward the four-condition limit.
+- **Meaning.** A condition holds for entry E when some group G that E's reference holds has a *picked member* whose list row for `<field>` satisfies the condition, by the target field's own semantics.
+  - **Which member counts:** `pickMember(G, members the view shows, { locale: E.locale, defaultLocale, fallback, collections: [target] })`. That is the member in E's own language, else, under `default-with-notice`, the default language's.
+  - **No picked member** (`fallback: none` without a version in E's language, a dangling id, an archived or unpublished group, or no reference at all): E matches no one-hop condition, `ne` and `unset` included. To find entries without a venue, use `venue unset`.
+  - **A multiple reference** matches when any of its groups does, like a multiple select's `eq`.
+- **The view.**
+  - **On the site** (the renderer's `queryEntries` and `contentListEntries`, `contentList` sections): a target is a member the view shows, so published, with gates at the view's instant.
+  - **In the editor's listings** (API, MCP `list_entries`, Studio): the working copy's members that are not archived, without gates, the reading `list_references` uses.
+  - An archived target never matches.
+- **Implementation:** a query-time semi-join over `entry_list_values`. The referrer's reference rows join the target's rows of `<field>` through the target's members of those groups, filtered by the view as above. There is no denormalized copy, so a target edit is seen by the next query.
+  - The evaluator (`matchesFieldQuery`, given the referrer's groups and a member lookup) is the definition. The property suite compares the two on random data, including multiple references, translations, missing members and each fallback.
+  - A case SQL cannot express answers `undefined`, and the caller runs the evaluator, as today.
+- 8c revisits these semantics only through its own amendment.

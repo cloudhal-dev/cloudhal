@@ -315,6 +315,59 @@ describe("Collection settings › stage 3 cards", () => {
     expect(screen.getByText(en.errors.api.list_field_in_use)).toBeInTheDocument();
   });
 
+  it("Listing fields: offers no repeater or reference, and names saved ones no list can use (RFC-0045 Amended in 8)", async () => {
+    const speakers = {
+      key: "speakers",
+      type: "repeater",
+      labels: L("Speakers"),
+      localized: false,
+      fields: [{ key: "name", type: "text", labels: L("Name") }],
+    } as FieldDefinition;
+    const place = {
+      key: "place",
+      type: "reference",
+      labels: L("Place"),
+      localized: false,
+      collections: ["places"],
+    } as FieldDefinition;
+    const plain = siteWith({ fields: [...DEFS, speakers, place] });
+    render(
+      wrap(
+        <ListFieldsSection
+          site={plain}
+          collection="events"
+          settings={plain.collections?.events ?? {}}
+          readOnlyReason={undefined}
+        />,
+      ),
+    );
+    const names = await optionNames(
+      await screen.findByRole("combobox", { name: "Add a listing field" }),
+    );
+    expect(names).toContain("Starts");
+    expect(names).not.toContain("Speakers");
+    expect(names).not.toContain("Place");
+    expect(screen.queryByTestId("list-fields-unusable")).toBeNull();
+    cleanup();
+    // a site that listed them before step 8: kept, and named
+    const old = siteWith({ fields: [...DEFS, speakers, place], listFields: ["speakers", "seats"] });
+    render(
+      wrap(
+        <ListFieldsSection
+          site={old}
+          collection="events"
+          settings={old.collections?.events ?? {}}
+          readOnlyReason={undefined}
+        />,
+      ),
+    );
+    const banner = await screen.findByTestId("list-fields-unusable");
+    expect(banner).toHaveTextContent("Speakers");
+    expect(banner).not.toHaveTextContent("Seats");
+    expect(en.errors.api.list_field_type).toBeTruthy();
+    expect(en.errors.api.reference_listings_unsupported).toBeTruthy();
+  });
+
   it("Expiry: date fields only, the action in words, grace, and how many are past it", async () => {
     const fetch = serve(
       on("PUT", PUT, saved),

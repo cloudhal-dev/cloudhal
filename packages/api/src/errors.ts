@@ -105,6 +105,10 @@ export const INVARIANT_STATUS: Record<InvariantCode, 400 | 409 | 410 | 415 | 422
   field_operation_running: 409,
   field_operation_unsupported: 409,
   field_key_in_use: 409,
+  // Amended in 8: a repeater list field is the request's own problem (422); a renderer older
+  // than step 8 is a deploy away (409, like fields_unsupported).
+  list_field_type: 422,
+  reference_listings_unsupported: 409,
   reserved_key: 400,
   immutable_field: 400,
   primary_not_assigned: 422,

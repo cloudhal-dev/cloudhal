@@ -14,6 +14,7 @@ import type {
   Site,
 } from "@cloudhal/core-contracts";
 import { SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
+import { FIELDS_SUPPORTED, type FieldTypeSupport } from "@cloudhal/core-ts/fields";
 import { MemoryBlobStore } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -71,13 +72,17 @@ interface World {
   terms: ContentEntry["terms"];
 }
 
-async function world(events: CollectionSettings = {}): Promise<World> {
+async function world(
+  events: CollectionSettings = {},
+  fieldTypes?: FieldTypeSupport,
+): Promise<World> {
   const sql = await BetterSqlite3Driver.open(":memory:");
   const gates = { on: true };
   const store = new SiteGraphStore({
     sql,
     blobs: new MemoryBlobStore(),
     gates: { enforced: () => gates.on },
+    ...(fieldTypes ? { fieldTypes } : {}),
   });
   await store.init();
   const seeded = await seedStarterSite(store, { name: "Events", slug: "events" });
@@ -251,6 +256,24 @@ describe("listings, expiry and structured data over MCP (RFC-0042 §7)", () => {
     expect(gates.message).toContain("leave expiry out");
     // Refused before anyone was asked: nothing waits and nothing changed.
     expect((await w.store.getSite(w.site.id))?.collections?.events?.expiry).toBeUndefined();
+  });
+
+  it("update_collection refuses a repeater or reference list field (list_field_type, Amended in 8)", async () => {
+    const speakers = {
+      key: "speakers",
+      type: "repeater",
+      labels: L("Speakers"),
+      localized: false,
+      fields: [{ key: "name", type: "text", labels: L("Name") }],
+    } as FieldDefinition;
+    const v = await world({ fields: [...FIELDS, speakers] }, FIELDS_SUPPORTED);
+    const refused = await rejection(
+      call(v, "update_collection")({ collection: "events", listFields: ["startsAt", "speakers"] }),
+    );
+    expect(refused.code).toBe("list_field_type");
+    expect(paths(refused)).toEqual(["collections/events/listFields/1"]);
+    expect(refused.message).toContain("leave it out of listFields");
+    expect((await v.store.getSite(v.site.id))?.collections?.events?.listFields).toBeUndefined();
   });
 
   it("update_collection's approval describes the changes in words", async () => {

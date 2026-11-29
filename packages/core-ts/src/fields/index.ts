@@ -21,6 +21,8 @@ export {
   FIELDS_FEATURE_VERSION,
   FIELDS_SUPPORTED,
   type FieldTypeSupport,
+  REFERENCE_LISTINGS_VERSION,
+  REFERENCE_TYPES_VERSION,
   type ReferenceDefinitionOptions,
   referenceDefinitionIssues,
   referenceTypesSupported,
@@ -34,6 +36,13 @@ export {
   type ReferenceSnapshot,
   referenceIssues,
 } from "../references/issues.ts";
+export {
+  type ListingFeatureUse,
+  listingFeatureUses,
+  sectionFeatureUses,
+  type UnusableListField,
+  unusableListFields,
+} from "../references/listing-gate.ts";
 export {
   isMemberOf,
   type MemberLike,
@@ -119,6 +128,7 @@ export {
   type FieldQuery,
   type FieldQueryIssue,
   type FieldQueryOp,
+  isListableType,
   matchesFieldQuery,
   NOW,
   type ParsedCondition,

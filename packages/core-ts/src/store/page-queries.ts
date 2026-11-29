@@ -9,6 +9,7 @@ import type { Page, Section, Site } from "@cloudhal/core-contracts";
 import { InvariantError } from "../errors.ts";
 import { checkFieldQuery, type FieldQueryIssue, fieldDefinitions } from "../fields/index.ts";
 import { sameJson } from "../fields/types.ts";
+import { type ListingFeatureUse, sectionFeatureUses } from "../references/listing-gate.ts";
 
 type ListSection = Extract<Section, { kind: "contentList" }>;
 
@@ -25,22 +26,42 @@ function changed(section: ListSection, before: Section | undefined): boolean {
   return !sameJson(queryOf(section), queryOf(before));
 }
 
+/** The changed `contentList` sections of `page`, with their index. */
+function changedSections(page: Page, stored: Page | undefined): [ListSection, number][] {
+  const before = new Map((stored?.sections ?? []).map((s) => [s.id, s]));
+  const out: [ListSection, number][] = [];
+  page.sections.forEach((section, i) => {
+    if (section.kind === "contentList" && changed(section, before.get(section.id)))
+      out.push([section, i]);
+  });
+  return out;
+}
+
+/**
+ * RFC-0045 "Amended in 8": the step-8 uses (conditions or an order on a reference field) of the
+ * changed `contentList` sections, for `refuseListingFeatures`. Run before `checkPageQueries`, so
+ * an older site Worker's site gets the deploy refusal, not a query one.
+ */
+export function pageFeatureUses(site: Site, page: Page, stored?: Page): ListingFeatureUse[] {
+  return changedSections(page, stored).flatMap(([section, i]) =>
+    sectionFeatureUses(site, section, `sections/${i}`),
+  );
+}
+
 /**
  * Throws `invalid_query` when a changed `contentList` section's field query does not check against
  * `site`; true when the page has such a section (the write then guards on the site's hash).
  */
 export function checkPageQueries(site: Site, page: Page, stored?: Page): boolean {
-  const before = new Map((stored?.sections ?? []).map((s) => [s.id, s]));
   const issues: FieldQueryIssue[] = [];
   let checked = false;
-  page.sections.forEach((section, i) => {
-    if (section.kind !== "contentList" || !changed(section, before.get(section.id))) return;
+  for (const [section, i] of changedSections(page, stored)) {
     checked = true;
     const defs = fieldDefinitions(site, section.collection);
     const listFields = site.collections?.[section.collection]?.listFields;
     for (const issue of checkFieldQuery(defs, listFields, section))
       issues.push({ ...issue, path: `sections/${i}/${issue.path}` });
-  });
+  }
   if (issues.length > 0) {
     const shown = issues
       .slice(0, 5)

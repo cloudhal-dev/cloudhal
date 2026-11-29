@@ -432,6 +432,7 @@ export interface MessageParams {
   "listings.listFields.moveDown": { label: string | number };
   "listings.listFields.moveUp": { label: string | number };
   "listings.listFields.remove": { label: string | number };
+  "listings.listFields.unusable": { fields: string | number };
   "listings.structuredData.constant": { path: string | number };
   "listings.structuredData.issues.required_value_missing": { path: string | number };
   "listings.structuredData.sources.default": { source: string | number };

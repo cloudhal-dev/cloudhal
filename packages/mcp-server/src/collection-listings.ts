@@ -59,7 +59,7 @@ export const LISTINGS_INPUT: Record<string, JsonSchema> = {
   listFields: {
     anyOf: [SETTINGS_PROPS.listFields, { type: "null" }],
     description:
-      "Up to 4 field keys that listings (contentList where/orderBy, list_entries) may filter and sort by, in column order; null removes them. A field contentList sections still use cannot be dropped (list_field_in_use)",
+      "Up to 4 field keys that listings (contentList where/orderBy, list_entries) may filter and sort by, in column order; null removes them. A field contentList sections still use cannot be dropped (list_field_in_use); a field whose type takes no operator (list_collections → listFields[].ops; a repeater) cannot be added (list_field_type)",
     $defs: { FieldKey: DEFS.FieldKey },
   },
   expiry: nullable(

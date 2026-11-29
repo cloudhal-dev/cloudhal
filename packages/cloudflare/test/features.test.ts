@@ -110,33 +110,44 @@ describe("features handshake (admin side)", () => {
   });
 });
 
-describe("fields: 2 (RFC-0045 §1, admin side)", () => {
-  it("says yes once the site Worker reports fields 2, remembers it, and asks again after a no", async () => {
-    let remembered = false;
+describe("fields: 2 and 3 (RFC-0045 §1 and Amended in 8, admin side)", () => {
+  it("says yes once the site Worker reports the version asked, keeps the highest, and asks again after a no", async () => {
+    let remembered = 0;
     let answer = { gates: 2, fields: 1 };
     const s = site(() => Response.json(answer));
     const support = siteFieldTypeSupport({
       fetch: s.fetch,
       token: "tok",
       confirmed: () => remembered,
-      remember: () => {
-        remembered = true;
+      remember: (v) => {
+        remembered = v;
       },
     });
     expect(await support.supported("site_01HZX8K3Q9AB")).toBe(false);
+    expect(remembered).toBe(0);
     answer = { gates: 2, fields: 2 };
     expect(await support.supported("site_01HZX8K3Q9AB")).toBe(true);
-    expect(remembered).toBe(true);
+    expect(remembered).toBe(2);
     expect(await support.supported("site_01HZX8K3Q9AB")).toBe(true);
     expect(s.calls).toHaveLength(2);
+    // step 8's listings need 3: a Worker at 2 is asked again, and refused
+    expect(await support.supported("site_01HZX8K3Q9AB", 3)).toBe(false);
+    expect(s.calls).toHaveLength(3);
+    answer = { gates: 2, fields: 3 };
+    expect(await support.supported("site_01HZX8K3Q9AB", 3)).toBe(true);
+    expect(remembered).toBe(3);
+    expect(await support.supported("site_01HZX8K3Q9AB", 3)).toBe(true);
+    expect(await support.supported("site_01HZX8K3Q9AB")).toBe(true);
+    expect(s.calls).toHaveLength(4);
     // no binding or token: refused, never asked
     const none = siteFieldTypeSupport({
       fetch: undefined,
       token: undefined,
-      confirmed: () => false,
+      confirmed: () => 0,
       remember: () => {},
     });
     expect(await none.supported("site_01HZX8K3Q9AB")).toBe(false);
+    expect(await none.supported("site_01HZX8K3Q9AB", 3)).toBe(false);
   });
 });
 
@@ -163,15 +174,17 @@ describe("siteSupport: both capabilities, per site Worker (RFC-0045 step 7, RFC-
       siteSupport({ route: (id) => featureRoute(env, id), token: "tok", confirmed });
     expect(await support().fieldTypes.supported(A)).toBe(true);
     expect(await support().fieldTypes.supported(B)).toBe(false);
-    expect(confirmed).toEqual({ gates: {}, fields: { SITE: true } });
-    expect(s.calls).toHaveLength(1);
+    expect(confirmed).toEqual({ gates: {}, fields: { SITE: 2 } });
+    // the installation's Worker is at 2: listings by reference are refused there
+    expect(await support().fieldTypes.supported(A, 3)).toBe(false);
+    expect(s.calls).toHaveLength(2);
     expect(a.calls).toHaveLength(1);
     // A's yes never stands for B: B is asked again, and stays refused
     expect(await support().fieldTypes.supported(B)).toBe(false);
     expect(a.calls).toHaveLength(2);
     // remembered for SITE: no more asking for A
     expect(await support().fieldTypes.supported(A)).toBe(true);
-    expect(s.calls).toHaveLength(1);
+    expect(s.calls).toHaveLength(2);
     // gates are per Worker too
     expect(await support().gates.enforced(B, 2)).toBe(true);
     expect(confirmed.gates).toEqual({ SITE_1: 2 });

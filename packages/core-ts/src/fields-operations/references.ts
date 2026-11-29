@@ -16,6 +16,7 @@ import type { Page, Site } from "@cloudhal/core-contracts";
 import { InvariantError } from "../errors.ts";
 import { checkFieldQuery, fieldDefinitions } from "../fields/index.ts";
 import { assertUnlocked } from "../holds.ts";
+import { listingFeatureUses, refuseListingFeatures } from "../references/listing-gate.ts";
 import { checkCollectionSettings, settingsUses } from "../store/collection-settings.ts";
 import { pagesUsing, renameInSections, sectionUse } from "../store/section-uses.ts";
 import { phaseASite, phaseCSite } from "./plan.ts";
@@ -32,8 +33,16 @@ function inUse(message: string, details: Record<string, unknown>): never {
   throw new InvariantError("list_field_in_use", message, details);
 }
 
-/** Settings that name the field: a removal refuses, a type change re-runs the settings checks. */
-export function checkSettingsReferences(site: Site, op: FieldOperation): void {
+/**
+ * Settings that name the field: a removal refuses, a type change re-runs the settings checks
+ * against the site as it ends (a listed field retyped into a repeater is `list_field_type`, into
+ * a reference needs a step-8 renderer, RFC-0045 "Amended in 8").
+ */
+export async function checkSettingsReferences(
+  ctx: Pick<OperationContext, "store">,
+  site: Site,
+  op: FieldOperation,
+): Promise<void> {
   // Settings name fields, never a repeater's sub-fields (RFC-0045 `sub`).
   if (op.op === "remove_field" && op.sub === undefined) {
     const paths = settingsUses(site, op.collection, op.key);
@@ -46,7 +55,10 @@ export function checkSettingsReferences(site: Site, op: FieldOperation): void {
       })),
     });
   }
-  if (op.op === "change_field_type") checkCollectionSettings(endSite(site, op), op.collection);
+  if (op.op !== "change_field_type") return;
+  const end = endSite(site, op);
+  checkCollectionSettings(end, op.collection, site);
+  await refuseListingFeatures(site.id, listingFeatureUses(end, site), ctx.store.fieldTypes);
 }
 
 const pageRef = (p: Page) => ({ id: p.id, path: p.path, locale: p.locale });

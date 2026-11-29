@@ -18,32 +18,50 @@ type Collections = NonNullable<Site["collections"]>;
 
 /**
  * The capability a writer asks before it accepts reference or repeater definitions, from a store
- * option, `CopySiteOptions`, the site Worker's `fields: 2` or the in-process `FIELDS_SUPPORTED`
- * (rollout steps 2 and 7). Unlike `GateSupport`, an absent capability refuses.
+ * option, `CopySiteOptions`, the site Worker's `fields` feature or the in-process
+ * `FIELDS_SUPPORTED` (rollout steps 2 and 7). Unlike `GateSupport`, an absent capability refuses.
  */
 export interface FieldTypeSupport {
-  /** True when the renderer serving `siteId` reads reference and repeater fields. */
-  supported(siteId: string): boolean | Promise<boolean>;
+  /**
+   * True when the renderer serving `siteId` reads what `version` of the `fields` feature adds:
+   * `REFERENCE_TYPES_VERSION` (the default) the two types, `REFERENCE_LISTINGS_VERSION` listings,
+   * conditions and structured data by reference (rollout step 8).
+   */
+  supported(siteId: string, version?: number): boolean | Promise<boolean>;
 }
 
-/**
- * The `fields` value of `GET /__cloudhal/features` from which a site Worker reads reference and
- * repeater fields (rollout step 3 reports it; the admin Worker asks it from step 7).
- */
-export const FIELDS_FEATURE_VERSION = 2;
+/** The `fields` feature from which a site Worker reads reference and repeater fields (step 3). */
+export const REFERENCE_TYPES_VERSION = 2;
 
 /**
- * The renderer in this process reads both types (Node: `cloudhal dev`, `studio`, self-host), the
- * twin of `GATES_ENFORCED`: `openLocalStore` and the playground pass it (rollout step 7).
+ * The `fields` feature from which a site Worker reads rollout step 8: reference list fields and
+ * `contentList` conditions on them, one-hop conditions on a referenced entry's list field, and
+ * `ReferenceValueSource` (RFC-0045 "Amended in 8"). An older one reads a reference condition as
+ * invalid and renders an empty listing, and skips an unknown structured-data source.
+ */
+export const REFERENCE_LISTINGS_VERSION = 3;
+
+/**
+ * The `fields` value of `GET /__cloudhal/features` this renderer reports: the highest version it
+ * reads in full. It stays `REFERENCE_TYPES_VERSION` until rollout step 8c, whose enable step
+ * raises it to `REFERENCE_LISTINGS_VERSION` once the renderer reads 8a, 8b and 8c (RFC-0045
+ * "Amended in 8"), so a site Worker from any release in between never claims step 8.
+ */
+export const FIELDS_FEATURE_VERSION: number = REFERENCE_TYPES_VERSION;
+
+/**
+ * The renderer in this process reads every version (Node: `cloudhal dev`, `studio`, self-host),
+ * the twin of `GATES_ENFORCED`: `openLocalStore` and the playground pass it (rollout step 7).
  */
 export const FIELDS_SUPPORTED: FieldTypeSupport = { supported: () => true };
 
-/** True only when a capability is given and says yes for the site. */
+/** True only when a capability is given and says yes for the site at `version` (default: the types). */
 export async function referenceTypesSupported(
   siteId: string,
   support: FieldTypeSupport | undefined,
+  version: number = REFERENCE_TYPES_VERSION,
 ): Promise<boolean> {
-  return support !== undefined && (await support.supported(siteId));
+  return support !== undefined && (await support.supported(siteId, version));
 }
 
 export interface ReferenceDefinitionOptions {

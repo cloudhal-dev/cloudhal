@@ -176,7 +176,7 @@ export async function runFieldOperation(
   if (running) refuseRunning(op.collection, running.id);
   // RFC-0042 §4: what list fields, expiry, structured data and sections make of the change.
   await checkSectionReferences(ctx, site, op);
-  checkSettingsReferences(site, op);
+  await checkSettingsReferences(ctx, site, op);
   await checkEndState(ctx, site, op);
   const report = await dryRun(ctx, site, op);
   if (options.dryRun)

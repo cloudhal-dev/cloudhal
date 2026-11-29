@@ -15,13 +15,14 @@
  * - **Cache cap (S10).** Published responses carry `max-age` up to the next gate; a gate a few
  *   seconds ahead opens on its own, with no purge and no scheduler.
  * - **Features handshake (§7.7).** `GET /__cloudhal/features` answers `{ "gates": 2 }` (and
- *   RFC-0045's `"fields": 2`) to the admin only, and the admin Worker accepts `availability` over
+ *   RFC-0045's `"fields": 2`; 3 only from rollout step 8c) to the admin only, and the admin Worker accepts `availability` over
  *   REST once it has asked.
  * - **Writer guard (S15).** Against an "old" site Worker (no features endpoint), the admin Worker
  *   refuses `availability` in REST writes and bundle pushes with `409 gates_unsupported`.
- * - **Field types (RFC-0045 §1, rollout step 7).** The admin Worker takes a pushed collection with
- *   a reference field once the site Worker reports `fields: 2`, and refuses it against the old one
- *   with `409 fields_unsupported`.
+ * - **Field types (RFC-0045 §1, rollout steps 7 and 8).** The admin Worker takes a pushed
+ *   collection with a reference field once the site Worker reports `fields: 2`, and refuses it
+ *   against the old one with `409 fields_unsupported`. The same field *listed* needs `fields: 3`,
+ *   which this site Worker does not report before step 8c: `409 reference_listings_unsupported`.
  *
  * Comments and analytics endpoints are off in these Workers (no key, no dataset); their gate
  * checks run in the renderer sweep (`entryById`, `publishedNode`).
@@ -136,8 +137,11 @@ const pushBundle = (
     body: JSON.stringify(bundle),
   });
 
-/** `bundle` with two RFC-0045 collections added to its site: places, and events naming them. */
-async function withReferences(bundle: SiteBundle): Promise<SiteBundle> {
+/**
+ * `bundle` with two RFC-0045 collections added to its site: venues, and gigs naming them, with the
+ * reference listed when `listed`.
+ */
+async function withReferences(bundle: SiteBundle, listed = false): Promise<SiteBundle> {
   const copy = structuredClone(bundle);
   const row = copy.nodes.find((n) => n.kind === "site");
   if (!row) throw new Error("no site row");
@@ -151,7 +155,12 @@ async function withReferences(bundle: SiteBundle): Promise<SiteBundle> {
   };
   const body = {
     ...site,
-    collections: { ...site.collections, venues: {}, gigs: { fields: [venue] } },
+    collections: {
+      ...site.collections,
+      venues: {},
+      // `listed`: step 8's gate (`fields: 3`) decides that part
+      gigs: { fields: [venue], ...(listed ? { listFields: ["venue"] } : {}) },
+    },
   } as Site;
   row.body = canonicalJson(body);
   row.hash = await nodeHash(body);
@@ -452,9 +461,26 @@ describe("time gates on workerd: the starter's routes, the cache cap, the handsh
     expect(((await bad.json()) as { error: string }).error).toBe("invalid_availability");
   });
 
-  it("takes reference fields in a push once the site Worker reports fields 2 (RFC-0045)", async () => {
-    const bundle = await withReferences(await exportSite(target, p.siteId));
-    const pushed = await pushBundle(adminFetch, p.siteId, bundle, "replace");
+  it("takes reference fields in a push at fields 2, and refuses them listed until fields 3 (RFC-0045)", async () => {
+    const exported = await exportSite(target, p.siteId);
+    // listed: the Worker reports 2, so step 8's gate refuses (Amended in 8)
+    const listed = await pushBundle(
+      adminFetch,
+      p.siteId,
+      await withReferences(exported, true),
+      "replace",
+    );
+    expect(listed.status, await listed.clone().text()).toBe(409);
+    expect(((await listed.json()) as { error: string }).error).toBe(
+      "reference_listings_unsupported",
+    );
+    expect((await remote.getSite(p.siteId))?.collections?.gigs).toBeUndefined();
+    const pushed = await pushBundle(
+      adminFetch,
+      p.siteId,
+      await withReferences(exported),
+      "replace",
+    );
     expect(pushed.status, await pushed.clone().text()).toBe(200);
     expect((await remote.getSite(p.siteId))?.collections?.gigs?.fields?.[0]?.type).toBe(
       "reference",

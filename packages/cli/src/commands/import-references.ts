@@ -3,11 +3,13 @@
  * will show, reported, never refused. `referenceIssues` lists the references of entries shown now
  * that will not resolve (a dangling or foreign group id, a draft or gated target, a missing
  * language version); a relinked original (other nodes name it as their group while it belongs to
- * another) stops lending its non-localized values to them. Pure over the bundle's rows.
+ * another) stops lending its non-localized values to them; a list field no listing can use (a
+ * repeater, or a reference before step 8: "Amended in 8") is kept as it is and named. Pure over the
+ * bundle's rows.
  */
 import type { ContentEntry, Site } from "@cloudhal/core-contracts";
 import type { SiteBundle } from "@cloudhal/core-ts";
-import { referenceIssues } from "@cloudhal/core-ts/fields";
+import { referenceIssues, unusableListFields } from "@cloudhal/core-ts/fields";
 import { displayText } from "./import-checks.ts";
 
 const SHOWN = 20;
@@ -43,6 +45,14 @@ export function referenceLines(bundle: SiteBundle, now: number): string[] {
       );
     if (issues.length > SHOWN) lines.push(`  … and ${issues.length - SHOWN} more`);
   }
+  const unusable = unusableListFields(site);
+  if (unusable.length > 0)
+    lines.push(
+      `warning: ${unusable.length} list field(s) no listing can filter by; they are kept, remove them from listFields: ${unusable
+        .slice(0, SHOWN)
+        .map((u) => `${u.collection}.${u.key} (${u.type})`)
+        .join(", ")}`,
+    );
   const relinked = relinkedOriginals(entries);
   if (relinked.length > 0)
     lines.push(
