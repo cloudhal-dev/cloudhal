@@ -145,6 +145,21 @@ export type InvariantCode =
   | "fetch_failed"
   /** Garbage collection holds the content right now; try again in a few seconds. */
   | "retry"
+  // ── RFC-0048 (agent upload links) ──
+  /** The received bytes' SHA-256 is not the declared one. */
+  | "checksum_mismatch"
+  /** The body is shorter or longer than the declared size. */
+  | "size_mismatch"
+  /** The link was used already (bytes being received, received or completed). */
+  | "upload_used"
+  /** The link expired before the PUT started, or the bytes were not completed in time. */
+  | "upload_expired"
+  /** Three PUTs were refused; the link is spent. */
+  | "too_many_attempts"
+  /** The key (10) or the site (50) holds too many open uploads. */
+  | "too_many_uploads"
+  /** `complete_upload` before the bytes arrived. */
+  | "upload_pending"
   /** Invariant 12: the path is reserved for media URLs (`/media/<16 hex>/…`). */
   | "reserved_path"
   /** A site bundle references media bytes the target does not have. */
