@@ -14,11 +14,12 @@
  */
 import type { Page, Site } from "@cloudhal/core-contracts";
 import { InvariantError } from "../errors.ts";
-import { checkFieldQuery, fieldDefinitions } from "../fields/index.ts";
+import { checkFieldQuery, fieldDefinitions, siteCollections } from "../fields/index.ts";
 import { assertUnlocked } from "../holds.ts";
 import { listingFeatureUses, refuseListingFeatures } from "../references/listing-gate.ts";
 import { checkCollectionSettings, settingsUses } from "../store/collection-settings.ts";
-import { pagesUsing, renameInSections, sectionUse } from "../store/section-uses.ts";
+import { fieldSectionUse, renamesFor } from "../store/section-hops.ts";
+import { pagesUsing, renameInSections } from "../store/section-uses.ts";
 import { presetsReading } from "../structured-data/reference-sources.ts";
 import { phaseASite, phaseCSite } from "./plan.ts";
 import { type FieldOperation, type OperationContext, operationKey } from "./types.ts";
@@ -66,14 +67,21 @@ export async function checkSettingsReferences(
 
 const pageRef = (p: Page) => ({ id: p.id, path: p.path, locale: p.locale });
 
-/** Problems of the pages' queries on the collection against `site`, at slash paths. */
-function queryIssues(site: Site, collection: string, pages: readonly Page[]) {
-  const defs = fieldDefinitions(site, collection);
-  const listFields = site.collections?.[collection]?.listFields;
+/**
+ * Problems of the pages' queries against `site`, at slash paths: sections of the collection, and
+ * (RFC-0045 step 8c) of any collection, since a one-hop condition reads another's fields.
+ */
+function queryIssues(site: Site, _collection: string, pages: readonly Page[]) {
+  const collections = siteCollections(site);
   return pages.flatMap((page) =>
     page.sections.flatMap((section, i) =>
-      section.kind === "contentList" && section.collection === collection
-        ? checkFieldQuery(defs, listFields, section).map((issue) => ({
+      section.kind === "contentList"
+        ? checkFieldQuery(
+            fieldDefinitions(site, section.collection),
+            site.collections?.[section.collection]?.listFields,
+            section,
+            collections,
+          ).map((issue) => ({
             ...issue,
             code: "list_field_in_use",
             path: `pages/${page.id}/sections/${i}/${issue.path}`,
@@ -95,7 +103,8 @@ export async function checkSectionReferences(
 ): Promise<void> {
   if (op.op === "set_field_localized" || op.sub !== undefined) return;
   const key = operationKey(op);
-  const pages = await pagesUsing(ctx.store.sql, sectionUse(site.id, op.collection, key));
+  // RFC-0045 step 8c: one-hop conditions through or onto the field count too.
+  const pages = await pagesUsing(ctx.store.sql, fieldSectionUse(site, op.collection, key));
   if (pages.length === 0) return;
   const named = pages.map((p) => p.path).join(", ");
   if (op.op === "rename_field")
@@ -130,10 +139,11 @@ export async function renamedPages(
   rename: { collection: string; from: string; to: string },
 ): Promise<PageRewrite[]> {
   const { collection, from, to } = rename;
-  const pages = await pagesUsing(ctx.store.sql, sectionUse(site.id, collection, from));
+  const pages = await pagesUsing(ctx.store.sql, fieldSectionUse(site, collection, from));
+  const renames = renamesFor(site, collection, from, to);
   const stamp = ctx.stamp();
   return pages.flatMap((prev) => {
-    const sections = renameInSections(prev, collection, from, to);
+    const sections = renameInSections(prev, renames);
     return sections
       ? [{ prev, next: { ...prev, sections, rev: prev.rev + 1, updatedAt: stamp } }]
       : [];

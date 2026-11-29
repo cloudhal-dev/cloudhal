@@ -43,6 +43,7 @@ import {
   mulberry32,
   PLACES,
   pick,
+  placeSettings,
   randomCollections,
   randomFields,
   randomQuery,
@@ -121,7 +122,7 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
     let tick = 0;
     let n = 0;
     /** RFC-0045 step 8a: reference conditions that matched something, over every seed. */
-    const referenceHits = { single: 0, multiple: 0, member: 0 };
+    const referenceHits = { single: 0, multiple: 0, member: 0, hop: 0, hopMultiple: 0 };
 
     beforeEach(async () => {
       ({ sql, blobs } = await factory.create());
@@ -142,7 +143,14 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
       await factory.dispose?.();
     });
 
-    async function setup(collections: Record<string, CollectionSettings>, zone: string) {
+    async function setup(
+      collections: Record<string, CollectionSettings>,
+      zone: string,
+      extra: {
+        places?: CollectionSettings;
+        fallback?: "none" | "default-with-notice" | undefined;
+      } = {},
+    ) {
       n++;
       const project = await store.createProject({
         name: "Query",
@@ -160,54 +168,73 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
         pageIds: [],
         theme: { name: "blog" },
         timeZone: zone,
-        collections: { ...collections, [PLACES]: {} },
+        ...(extra.fallback ? { localization: { fallback: extra.fallback } } : {}),
+        collections: { ...collections, [PLACES]: extra.places ?? {} },
       });
     }
 
-    /** RFC-0045: a few published places, some translated, for the references to name. */
-    async function places(world: World): Promise<NonNullable<World["places"]>> {
+    /**
+     * RFC-0045: published places for the references to name, with values of their own (8c): one
+     * group whose only member is German, Turkish translations of some (their localized values
+     * their own, the others the original's) and a German one.
+     */
+    async function places(world: World, g: Gen): Promise<NonNullable<World["places"]>> {
       const groups: string[] = [];
       const members: string[] = [];
-      for (let i = 0; i < 4; i++) {
-        const place = await store.createContentEntry({
+      const make = (i: number, locale: string, over: Record<string, unknown> = {}) =>
+        store.createContentEntry({
           siteId: world.site.id,
           collection: PLACES,
           slug: `place-${i}`,
-          locale: "en",
+          locale,
           status: "published",
-          title: `Place ${i}`,
+          title: `Place ${i} ${locale}`,
           body: { format: "markdown", value: "Body" },
-          fields: {},
+          fields: randomFields(g, world, PLACES, {
+            absent: 0.2,
+            translation: over.translation !== undefined,
+          }),
           tags: [],
           author: person,
-        } as never);
+          ...over,
+        } as never) as Promise<ContentEntry>;
+      for (let i = 0; i < 6; i++) {
+        const place = await make(i, i === 5 ? "de" : "en");
         groups.push(place.id);
-        if (i % 2 === 1) continue;
-        const tr = await store.createContentEntry({
-          siteId: world.site.id,
-          collection: PLACES,
-          slug: `place-${i}`,
-          locale: "tr",
-          status: "published",
-          title: `Yer ${i}`,
-          body: { format: "markdown", value: "Body" },
-          fields: {},
-          tags: [],
-          author: person,
-          translation: {
-            group: place.id,
-            method: "human",
-            source: {
-              id: place.id,
-              locale: "en",
-              rev: place.rev,
-              hash: (await hashOf(place.id)) as string,
-            },
-          },
-        } as never);
-        members.push(tr.id);
+        const source = async () => ({
+          id: place.id,
+          locale: place.locale,
+          rev: place.rev,
+          hash: (await hashOf(place.id)) as string,
+        });
+        for (const locale of i % 2 === 0 ? ["tr"] : i === 1 ? ["de"] : []) {
+          const tr = await make(i, locale, {
+            translation: { group: place.id, method: "human", source: await source() },
+          });
+          members.push(tr.id);
+        }
       }
       return { groups, members };
+    }
+
+    /** RFC-0045 step 8c: a place's member archived, drafted, republished or given new values. */
+    async function mutatePlace(world: World, g: Gen) {
+      const rows = await sql.all<{ body: string }>(
+        "SELECT body FROM nodes WHERE site_id = ? AND kind = 'contentEntry' AND json_extract(body, '$.collection') = ? ORDER BY id",
+        [world.site.id, PLACES],
+      );
+      const e = JSON.parse(pick(g, rows).body) as ContentEntry;
+      const r = g();
+      const translation = e.translation !== undefined && e.translation.group !== e.id;
+      const next: ContentEntry =
+        r < 0.25
+          ? { ...e, status: "archived" }
+          : r < 0.4
+            ? { ...e, status: "draft" }
+            : r < 0.55
+              ? { ...e, status: "published" }
+              : { ...e, fields: randomFields(g, world, PLACES, { translation }) };
+      return store.updateContentEntry(next);
     }
 
     const fresh = async (siteId: string) => (await store.getSite(siteId)) as Site;
@@ -332,6 +359,8 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
       expect(await queryContentEntries(store, site.id, q), what).toEqual(oracle);
       if (oracle.total > 0)
         for (const c of q.where ?? []) {
+          if (c.field.startsWith("p.")) referenceHits.hop++;
+          if (c.field.startsWith("ps.")) referenceHits.hopMultiple++;
           if (c.field === "p") referenceHits.single++;
           if (c.field === "ps") referenceHits.multiple++;
           const ids = [c.value, ...(c.values ?? [])];
@@ -351,7 +380,10 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
           const g = mulberry32(seed);
           const zone = pick(g, ["UTC", "Europe/Istanbul", "Pacific/Kiritimati"]);
           const proto: World = { seed, site: undefined as never, slugs: 0, image: "", now: NOW };
-          const site = await setup(randomCollections(g, proto, {}), zone);
+          const site = await setup(randomCollections(g, proto, {}), zone, {
+            places: placeSettings(g),
+            fallback: pick(g, ["none", "default-with-notice", undefined] as const),
+          });
           const { asset: image } = await store.ingestAsset({
             siteId: site.id,
             bytes: makeJpeg({ width: 8, height: 8 }),
@@ -360,11 +392,12 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
             source: { kind: "upload" },
           });
           const world: World = { ...proto, site, image: image.id };
-          world.places = await places(world);
+          world.places = await places(world, g);
           await populate(world, g);
           let matched = 0;
           for (let round = 0; round < ROUNDS; round++) {
             for (let i = 0; i < MUTATIONS; i++) await mutate(world, g).catch(() => undefined);
+            for (let i = 0; i < 4; i++) await mutatePlace(world, g).catch(() => undefined);
             if (round > 0) await reshape(world, g);
             await expectReady(site.id);
             world.site = await fresh(site.id);
@@ -381,6 +414,9 @@ export function listValuesQuerySuite(label: string, factory: ListValuesFactory):
       expect(referenceHits.single).toBeGreaterThan(0);
       expect(referenceHits.multiple).toBeGreaterThan(0);
       expect(referenceHits.member).toBeGreaterThan(0);
+      // RFC-0045 step 8c: one-hop conditions through a single and a multiple reference
+      expect(referenceHits.hop).toBeGreaterThan(0);
+      expect(referenceHits.hopMultiple).toBeGreaterThan(0);
     });
 
     it("falls back while a collection is not ready, and when a read races a write", async () => {

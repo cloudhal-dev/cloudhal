@@ -7,7 +7,8 @@
  *
  * RFC-0045 §6: each entry carries its `groupId` (`COALESCE(translation.group, id)`), the value a
  * reference field stores. A listed reference field filters by group ids (`eq`, `ne`, `in`, `set`,
- * `unset`; rollout step 8a), and a member's own id given in `where` reads as its group's.
+ * `unset`; rollout step 8a), and a member's own id given in `where` reads as its group's; a
+ * condition may name a field one hop through it (`venue.city`, step 8c).
  */
 import type { ContentEntry, FieldCondition, FieldOrder } from "@cloudhal/core-contracts";
 import { SiteSchema } from "@cloudhal/core-contracts";
@@ -30,7 +31,7 @@ export const ENTRY_QUERY_INPUT: Record<string, JsonSchema> = {
     maxItems: 4,
     items: { $ref: "#/$defs/FieldCondition" },
     description:
-      'Conditions on the collection\'s list fields (list_collections → listFields, with each field\'s ops), ANDed, e.g. [{"field":"startsAt","op":"gte","value":"now"},{"field":"format","op":"in","values":["talk"]}]. Values are strings read by the field\'s type: a number, YYYY-MM-DD, an RFC 3339 instant, true/false, an option value, an entry\'s groupId for a reference field (a member\'s own id reads as its group\'s), or now',
+      'Conditions on the collection\'s list fields (list_collections → listFields, with each field\'s ops), ANDed, e.g. [{"field":"startsAt","op":"gte","value":"now"},{"field":"format","op":"in","values":["talk"]}]. Values are strings read by the field\'s type: a number, YYYY-MM-DD, an RFC 3339 instant, true/false, an option value, an entry\'s groupId for a reference field (a member\'s own id reads as its group\'s), or now. A condition may also name a list field one hop through a listed single-target reference: {"field":"venue.city","op":"eq","value":"Istanbul"} (the venue the entry shows in its language; no venue, no match)',
     $defs: { FieldCondition: DEFS.FieldCondition },
   },
   orderBy: {

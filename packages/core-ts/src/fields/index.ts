@@ -129,6 +129,8 @@ export {
   type FieldQuery,
   type FieldQueryIssue,
   type FieldQueryOp,
+  type HopValues,
+  hopGroups,
   isListableType,
   matchesFieldQuery,
   NOW,
@@ -136,6 +138,10 @@ export {
   type ParsedFieldQuery,
   type ParseFieldQueryResult,
   parseFieldQuery,
+  type QueryCollections,
+  type QueryHop,
+  siteCollections,
+  splitHop,
 } from "./query.ts";
 export { fieldRefusalCode, refuseFieldIssues } from "./refusal.ts";
 export {

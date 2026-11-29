@@ -6,7 +6,12 @@
  */
 import type { Section } from "@cloudhal/core-contracts";
 import { InvariantError } from "@cloudhal/core-ts";
-import { checkFieldQuery, type FieldQueryIssue, fieldDefinitions } from "@cloudhal/core-ts/fields";
+import {
+  checkFieldQuery,
+  type FieldQueryIssue,
+  fieldDefinitions,
+  siteCollections,
+} from "@cloudhal/core-ts/fields";
 import { requireSite, type ToolContext, toToolError } from "./common.ts";
 
 type ListSection = Extract<Section, { kind: "contentList" }>;
@@ -40,6 +45,7 @@ export async function checkSectionQueries(
       fieldDefinitions(site, section.collection),
       listFields,
       section,
+      siteCollections(site),
     ))
       issues.push({ ...issue, path: `sections/${i}/${issue.path}` });
   });

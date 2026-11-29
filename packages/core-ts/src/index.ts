@@ -80,6 +80,13 @@ export {
   splitTarget,
 } from "./redirects.ts";
 export {
+  editorHopMembers,
+  type HopMembers,
+  type HopSite,
+  hopMembersIn,
+  hopValuesFor,
+} from "./references/hop.ts";
+export {
   getGroupMembers,
   type ReferrerCandidates,
   referrerCandidates,

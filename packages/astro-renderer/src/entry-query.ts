@@ -19,8 +19,10 @@ import type {
   Taxonomy,
   Term,
 } from "@cloudhal/core-contracts";
+import { type HopMembers, hopMembersIn, hopValuesFor } from "@cloudhal/core-ts";
 import {
   compareByField,
+  hopGroups,
   matchesFieldQuery,
   memberGroup,
   originalsOf,
@@ -74,6 +76,11 @@ export interface EntryQueryInput {
   readonly now: number;
   /** Resolved values by entry id, reused across queries (a snapshot's are immutable). */
   readonly cache?: Map<string, ResolvedFields> | undefined;
+  /**
+   * RFC-0045 step 8c: the members one-hop conditions read, as this view shows them
+   * (`withHopMembers`); without them a one-hop condition matches nothing.
+   */
+  readonly members?: HopMembers | undefined;
 }
 
 const published = (e: ContentEntry) => e.publishedAt ?? e.createdAt;
@@ -141,12 +148,47 @@ export function evaluateEntryQuery(input: EntryQueryInput): FieldEntryResult {
       cache.set(e.id, v);
       return v;
     };
-    rows = rows.filter((e) => matchesFieldQuery(values(e), parsed.query, input.now));
+    const members = input.members;
+    const hopCache = new Map<string, ResolvedFields>();
+    rows = rows.filter((e) =>
+      matchesFieldQuery(
+        values(e),
+        parsed.query,
+        input.now,
+        members ? hopValuesFor(site, e, members, hopCache) : undefined,
+      ),
+    );
     rows.sort(
       (a, b) => compareByField(values(a), values(b), parsed.query) || sort(a, b) || byId(a, b),
     );
   } else rows = [...rows].sort((a, b) => sort(a, b) || byId(a, b));
   return { entries: rows.slice(offset, offset + limit), total: rows.length };
+}
+
+/**
+ * RFC-0045 step 8c: `input` with the members its one-hop conditions read: the groups the
+ * candidates' references hold, through the source's own `groupMembers` (this view's gates), their
+ * originals among those members and the published entries. Unchanged without one-hop conditions
+ * or without `groupMembers` (sources from before RFC-0045: such conditions match nothing).
+ */
+export async function withHopMembers(
+  source: Partial<Pick<GraphSource, "groupMembers">>,
+  input: EntryQueryInput,
+): Promise<EntryQueryInput> {
+  const { site, query: q } = input;
+  if (!source.groupMembers || !q.where?.some((c) => c.field.includes("."))) return input;
+  const parsed = parseFieldQuery(site, q.collection, { where: q.where });
+  if (!parsed.ok || !parsed.query.where.some((c) => c.via)) return input;
+  const originalOf = originalsOf(input.published);
+  const groups = new Set<string>();
+  for (const e of input.candidates)
+    for (const g of hopGroups(parsed.query, resolveFields(site, e, originalOf(e)))) groups.add(g);
+  if (groups.size === 0) return input;
+  const shown = await source.groupMembers([...groups]);
+  return {
+    ...input,
+    members: hopMembersIn(shown, [...[...shown.values()].flat(), ...input.published]),
+  };
 }
 
 /** What a list handed to a theme came from: its source and locale, or a query already run. */

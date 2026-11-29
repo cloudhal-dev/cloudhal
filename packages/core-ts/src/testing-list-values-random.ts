@@ -7,6 +7,8 @@
  * (so `eq` and ties hit), and empty multiple selects. RFC-0045 step 8a: a single and a multiple
  * reference to `places`, written with group ids or a translation member's id (the writer stores
  * the group), and queried with group ids, member ids (read as their group) and an unknown id.
+ * RFC-0045 step 8c: `places` lists fields of its own (localized or not), so queries name them one
+ * hop away (`p.city`, `ps.size`), over members in several languages, archived, drafted or missing.
  */
 import type {
   CollectionSettings,
@@ -155,6 +157,25 @@ function pool(g: Gen): FieldDefinition[] {
   ] as FieldDefinition[];
 }
 
+/** RFC-0045 step 8c: `places`' own fields, all listed, each localized or not at random. */
+export function placeSettings(g: Gen): CollectionSettings {
+  const loc = () => g() < 0.5;
+  const fields = [
+    { key: "city", type: "text", labels: L("City"), localized: loc() },
+    { key: "size", type: "number", labels: L("Size"), localized: loc() },
+    { key: "kind", type: "select", labels: L("Kind"), localized: loc(), options: OPTIONS },
+    {
+      key: "styles",
+      type: "select",
+      labels: L("Styles"),
+      localized: loc(),
+      options: OPTIONS,
+      multiple: true,
+    },
+  ] as FieldDefinition[];
+  return { fields, listFields: ["city", "size", "kind", "styles"] } as CollectionSettings;
+}
+
 /** A later settings change: bounds that make stored values unreadable, or lift them again. */
 function reshapeDef(g: Gen, def: FieldDefinition): FieldDefinition {
   if (g() < 0.5) return def;
@@ -288,15 +309,42 @@ function operands(g: Gen, world: World, def: FieldDefinition, seen: unknown[]): 
   }
 }
 
-function condition(g: Gen, world: World, def: FieldDefinition, seen: unknown[]): FieldCondition {
+function condition(
+  g: Gen,
+  world: World,
+  def: FieldDefinition,
+  seen: unknown[],
+  field: string = def.key,
+): FieldCondition {
   const op = pick(g, FIELD_QUERY_OPS[def.type]);
-  if (op === "set" || op === "unset") return { field: def.key, op };
+  if (op === "set" || op === "unset") return { field, op };
   const choices = operands(g, world, def, seen);
   if (op === "in") {
     const values = [...new Set(shuffle(g, choices).slice(0, 1 + Math.floor(g() * 3)))];
-    return { field: def.key, op, values } as FieldCondition;
+    return { field, op, values } as FieldCondition;
   }
-  return { field: def.key, op, value: pick(g, choices) } as FieldCondition;
+  return { field, op, value: pick(g, choices) } as FieldCondition;
+}
+
+/** Step 8c: a condition on a `places` field through a listed reference (`p.city`), if any. */
+function hopCondition(
+  g: Gen,
+  world: World,
+  listed: readonly string[],
+  entries: readonly ContentEntry[],
+): FieldCondition | undefined {
+  const refs = listed.filter((k) => k === "p" || k === "ps");
+  const settings = world.site.collections?.[PLACES];
+  const keys = settings?.listFields ?? [];
+  if (refs.length === 0 || keys.length === 0) return undefined;
+  const key = pick(g, keys);
+  const def = settings?.fields?.find((d) => d.key === key);
+  if (!def) return undefined;
+  const seen = entries
+    .filter((e) => e.collection === PLACES)
+    .map((e) => e.fields?.[key])
+    .filter((v) => v !== undefined);
+  return condition(g, world, def, seen, `${pick(g, refs)}.${key}`);
 }
 
 const PAGE = [1, 2, 3, 5, 10, 20, 100];
@@ -314,6 +362,8 @@ export function randomQuery(
   const seenOf = (k: string) => entries.map((e) => e.fields?.[k]).filter((v) => v !== undefined);
   const count = pick(g, [0, 1, 1, 1, 2, 2, 3, 4]);
   const where = Array.from({ length: count }, () => {
+    const hop = g() < 0.4 ? hopCondition(g, world, keys, entries) : undefined;
+    if (hop) return hop;
     const def = defs.get(pick(g, keys)) as FieldDefinition;
     return condition(g, world, def, seenOf(def.key));
   });

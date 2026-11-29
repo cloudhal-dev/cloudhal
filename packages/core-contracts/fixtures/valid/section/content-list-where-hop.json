@@ -1,0 +1,23 @@
+{
+  "id": "sec_01HZX8K3Q9WH",
+  "kind": "contentList",
+  "collection": "events",
+  "limit": 12,
+  "sort": "newest",
+  "where": [
+    {
+      "field": "venue.city",
+      "op": "eq",
+      "value": "istanbul"
+    },
+    {
+      "field": "startsAt",
+      "op": "gte",
+      "value": "now"
+    }
+  ],
+  "orderBy": {
+    "field": "startsAt",
+    "direction": "asc"
+  }
+}

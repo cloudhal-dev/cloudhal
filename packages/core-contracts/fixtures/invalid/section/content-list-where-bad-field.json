@@ -1,5 +1,5 @@
 {
-  "reason": "a condition's field is a field key",
+  "reason": "a condition's field is a field key, or one hop at most (RFC-0045 step 8c: reference.field)",
   "data": {
     "id": "sec_01HZX8K3Q9WH",
     "kind": "contentList",
@@ -8,7 +8,7 @@
     "sort": "newest",
     "where": [
       {
-        "field": "fields.startsAt",
+        "field": "venue.city.name",
         "op": "gte",
         "value": "now"
       },

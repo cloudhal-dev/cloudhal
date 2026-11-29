@@ -758,8 +758,8 @@ export const SiteSchema = {
       "properties": {
         "field": {
           "type": "string",
-          "description": "A field key (site.schema.json FieldKey's pattern, repeated).",
-          "pattern": "^[a-z][A-Za-z0-9]{0,39}$"
+          "description": "A field key (site.schema.json FieldKey's pattern, repeated), or (RFC-0045 step 8c) `<reference>.<field>`: a list field of the entry a listed reference field names, one hop. Where a dotted key is allowed is checked in code.",
+          "pattern": "^[a-z][A-Za-z0-9]{0,39}(\\.[a-z][A-Za-z0-9]{0,39})?$"
         },
         "op": {
           "type": "string",
@@ -2655,8 +2655,8 @@ export const PageSchema = {
       "properties": {
         "field": {
           "type": "string",
-          "description": "A field key (site.schema.json FieldKey's pattern, repeated).",
-          "pattern": "^[a-z][A-Za-z0-9]{0,39}$"
+          "description": "A field key (site.schema.json FieldKey's pattern, repeated), or (RFC-0045 step 8c) `<reference>.<field>`: a list field of the entry a listed reference field names, one hop. Where a dotted key is allowed is checked in code.",
+          "pattern": "^[a-z][A-Za-z0-9]{0,39}(\\.[a-z][A-Za-z0-9]{0,39})?$"
         },
         "op": {
           "type": "string",
@@ -3600,8 +3600,8 @@ export const SectionSchema = {
       "properties": {
         "field": {
           "type": "string",
-          "description": "A field key (site.schema.json FieldKey's pattern, repeated).",
-          "pattern": "^[a-z][A-Za-z0-9]{0,39}$"
+          "description": "A field key (site.schema.json FieldKey's pattern, repeated), or (RFC-0045 step 8c) `<reference>.<field>`: a list field of the entry a listed reference field names, one hop. Where a dotted key is allowed is checked in code.",
+          "pattern": "^[a-z][A-Za-z0-9]{0,39}(\\.[a-z][A-Za-z0-9]{0,39})?$"
         },
         "op": {
           "type": "string",

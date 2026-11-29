@@ -8,7 +8,12 @@
 import type { Page, Section, Site } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
 import { InvariantError } from "../errors.ts";
-import { checkFieldQuery, type FieldQueryIssue, fieldDefinitions } from "../fields/index.ts";
+import {
+  checkFieldQuery,
+  type FieldQueryIssue,
+  fieldDefinitions,
+  siteCollections,
+} from "../fields/index.ts";
 import { sameJson } from "../fields/types.ts";
 import { type ListingFeatureUse, sectionFeatureUses } from "../references/listing-gate.ts";
 import { canonicalWhere } from "../references/query-ids.ts";
@@ -83,7 +88,7 @@ export function checkPageQueries(site: Site, page: Page, stored?: Page): boolean
     checked = true;
     const defs = fieldDefinitions(site, section.collection);
     const listFields = site.collections?.[section.collection]?.listFields;
-    for (const issue of checkFieldQuery(defs, listFields, section))
+    for (const issue of checkFieldQuery(defs, listFields, section, siteCollections(site)))
       issues.push({ ...issue, path: `sections/${i}/${issue.path}` });
   }
   if (issues.length > 0) {

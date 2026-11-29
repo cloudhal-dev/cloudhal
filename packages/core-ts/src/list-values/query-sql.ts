@@ -36,6 +36,7 @@ import {
   type ParsedCondition,
   type ParsedFieldQuery,
 } from "../fields/query.ts";
+import { memberSql } from "../references/sql.ts";
 import { encodeKey } from "./rows.ts";
 
 type Sort = "newest" | "oldest" | "title";
@@ -53,6 +54,18 @@ export interface ListQuerySpec {
   readonly locale?: string | undefined;
   readonly status?: readonly string[] | undefined;
   readonly now: number;
+  /**
+   * RFC-0045 step 8c: what one-hop conditions read — the site's default locale and whether its
+   * fallback is `default-with-notice`, and each target collection's `listFingerprint` (its
+   * readiness is checked in every statement too). Absent: a one-hop condition is not compiled.
+   */
+  readonly hop?:
+    | {
+        readonly defaultLocale: string;
+        readonly fallback: boolean;
+        readonly targets: ReadonlyMap<string, string>;
+      }
+    | undefined;
 }
 
 /** A page's part: with `orderBy`, entries with a value, then those without; else one part. */
@@ -91,13 +104,18 @@ interface Frag {
 interface Compiled {
   readonly key: string;
   readonly def: FieldDefinition;
-  /** `row`: the field row; `some`/`none`: an option row exists / does not. */
-  readonly on: "row" | "some" | "none";
+  /**
+   * `row`: the field row; `some`/`none`: an option row exists / does not; `hop`: a one-hop
+   * condition (step 8c), a probe of its own (`hop`).
+   */
+  readonly on: "row" | "some" | "none" | "hop";
   /** Lower drives first (an equality seeks; `ne` reads every row). */
   readonly rank: number;
   /** Can drive as an option row: one per entry at most (a single value). */
   readonly unique: boolean;
   pred(alias: string): Frag;
+  /** A one-hop condition's whole probe, its aliases suffixed with `i`. */
+  hop?: (i: number) => Frag;
 }
 
 const frag = (sql: string, ...params: SqlValue[]): Frag => ({ sql, params });
@@ -178,6 +196,73 @@ function compileCondition(c: ParsedCondition, now: number, zone: string): Compil
   }
 }
 
+const loc = (a: string) => `json_extract(${a}.body, '$.locale')`;
+
+/** A node of the site that is a member of group `g`, in `target`, shown to the editor. */
+const memberOf = (a: string, outer: string, g: string) =>
+  `${a}.site_id = ${outer}.site_id AND ${a}.kind = 'contentEntry' AND ${memberSql(a, g)}
+    AND json_extract(${a}.body, '$.collection') = ? AND json_extract(${a}.body, '$.status') <> 'archived'`;
+
+/**
+ * RFC-0045 step 8c, the semi-join of `venue.city eq istanbul` (the evaluator, `matchesHop`, is
+ * the definition): some group the entry's reference rows hold (`r`: a single reference's field
+ * row, a multiple one's option rows) has a member `m` in the target collection, not archived,
+ * that `pickMember` would choose — in the entry's locale (`r.locale`, the referrer's own), else
+ * under the fallback in the default locale when the entry's has none — whose list row of the
+ * field meets the condition. Each correlation reaches one level only (workerd's SQLite).
+ */
+function hopProbe(
+  c: ParsedCondition & { via: { key: string; target: string } },
+  inner: Compiled,
+  hop: NonNullable<ListQuerySpec["hop"]>,
+): (i: number) => Frag {
+  return (i) => {
+    const [r, m, x, t] = [`r${i}`, `m${i}`, `x${i}`, `t${i}`];
+    const rows = inner.on === "row" ? `${t}.has IN (0, 1)` : `${t}.has = 2 AND ${t}.num IS NULL`;
+    const test = inner.pred(t);
+    const target = c.via.target;
+    return {
+      sql: `EXISTS (SELECT 1 FROM entry_list_values ${r}
+          CROSS JOIN nodes ${m} ON ${memberOf(m, r, `${r}.text`)}
+        WHERE ${r}.node_id = d.node_id AND ${r}.field = ? AND ${r}.has IN (1, 2) AND ${r}.text IS NOT NULL
+          AND (${loc(m)} = ${r}.locale OR (? = 1 AND ${loc(m)} = ? AND NOT EXISTS (
+            SELECT 1 FROM nodes ${x} WHERE ${memberOf(x, r, `${r}.text`)} AND ${loc(x)} = ${r}.locale)))
+          AND ${inner.on === "none" ? "NOT " : ""}EXISTS (SELECT 1 FROM entry_list_values ${t}
+            WHERE ${t}.node_id = ${m}.id AND ${t}.field = ? AND ${rows} AND ${test.sql}))`,
+      params: [
+        target,
+        c.via.key,
+        hop.fallback ? 1 : 0,
+        hop.defaultLocale,
+        target,
+        c.key,
+        ...test.params,
+      ],
+    };
+  };
+}
+
+/** A one-hop condition compiled, or why the evaluator answers it. */
+function compileHop(
+  c: ParsedCondition & { via: { key: string; target: string } },
+  spec: ListQuerySpec,
+): Compiled | string {
+  if (!spec.hop || !spec.hop.targets.has(c.via.target))
+    return "a one-hop condition without its target";
+  const { via: _via, ...plain } = c;
+  const inner = compileCondition(plain, spec.now, spec.query.timeZone);
+  if (typeof inner === "string") return inner;
+  return {
+    key: c.via.key,
+    def: c.def,
+    on: "hop",
+    rank: 8,
+    unique: false,
+    pred: () => frag("1"),
+    hop: hopProbe(c, inner, spec.hop),
+  };
+}
+
 /** The scan's driver: a field (its field rows, or one value's option rows) and its predicates. */
 interface Driver {
   readonly key: string;
@@ -216,6 +301,7 @@ function chooseDriver(spec: ListQuerySpec, compiled: readonly Compiled[]): Drive
 }
 
 function probe(c: Compiled, i: number): Frag {
+  if (c.hop) return c.hop(i);
   const p = `p${i}`;
   const rows = c.on === "row" ? `${p}.has IN (0, 1)` : `${p}.has = 2 AND ${p}.num IS NULL`;
   const test = c.pred(p);
@@ -278,7 +364,9 @@ function wholeStatements(spec: ListQuerySpec, m: { where: string; params: readon
 export function compileListQuery(spec: ListQuerySpec): CompiledListQuery | string {
   const compiled: Compiled[] = [];
   for (const c of spec.query.where) {
-    const out = compileCondition(c, spec.now, spec.query.timeZone);
+    const out = c.via
+      ? compileHop(c as ParsedCondition & { via: { key: string; target: string } }, spec)
+      : compileCondition(c, spec.now, spec.query.timeZone);
     if (typeof out === "string") return out;
     compiled.push(out);
   }
@@ -293,6 +381,8 @@ export function compileListQuery(spec: ListQuerySpec): CompiledListQuery | strin
       : []),
     ...driver.probes.map(probe),
     ready,
+    // RFC-0045 step 8c: the target collections' rows are complete and current too.
+    ...[...(spec.hop?.targets ?? [])].map(([target, fp]) => frag(READY, spec.siteId, target, fp)),
   ];
   const at = [spec.siteId, spec.collection, driver.key];
   const filter = join([frag("d.site_id = ? AND d.collection = ? AND d.field = ?", ...at), ...rest]);

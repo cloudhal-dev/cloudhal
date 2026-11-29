@@ -54,7 +54,7 @@ The page then emits `"location": { "@type": "Place", "name": "Grand Hall", "addr
 - The entry it reads is the one the page would show: in the page's language, else the default language's under `default-with-notice`, published and not gated. A translation of the venue reads its original's non-localized fields.
 - When there is none (a draft or archived venue, no version in that language), its properties are left out, and a missing required one keeps the `BlogPosting`.
 - Renaming the target's field renames the source with it, and removing it, or retyping it so that it no longer fits, is refused while a preset reads it.
-- On Cloudflare this needs a site Worker that reads it: until then a write that adds one answers `409 reference_listings_unsupported`.
+- On Cloudflare this works once this release's site Worker is deployed (`cloudhal deploy`); a site still served by an older one answers `409 reference_listings_unsupported` to a write that adds a reference source.
 
 ### Checking the result
 
@@ -95,7 +95,15 @@ An entry whose required values are missing emits **no** preset document (Google 
 | `richText`, `image` | `set unset` | no | none |
 | `reference` | `eq ne in set unset` (with `multiple`: contains, contains any) | no | an entry's `groupId` (`values` for `in`, up to 20) |
 
-**References** (RFC-0045 step 8a) compare translation group ids, the values a reference stores: "events at this venue" is `{"field":"venue","op":"eq","value":"entry_…"}`. A member's own id (a translation's, as `list_entries` returns it) reads as its group's, and a translation filters by its original's non-localized reference. On Cloudflare a reference listing field and conditions on it need a site Worker that reads them (`409 reference_listings_unsupported` until then; the release that turns them on says so). Studio picks the entry with the editor's picker, in content list conditions and in the collection list's filters, and shows the targets' titles as the column.
+**References** (RFC-0045 step 8a) compare translation group ids, the values a reference stores: "events at this venue" is `{"field":"venue","op":"eq","value":"entry_…"}`. A member's own id (a translation's, as `list_entries` returns it) reads as its group's, and a translation filters by its original's non-localized reference. On Cloudflare a reference listing field and conditions on it work once this release's site Worker is deployed (`cloudhal deploy`); a site served by an older one answers `409 reference_listings_unsupported`. Studio picks the entry with the editor's picker, in content list conditions and in the collection list's filters, and shows the targets' titles as the column.
+
+**One hop through a reference** (RFC-0045 step 8c): a condition may name a listing field of the entry a listed reference names, as `<reference>.<field>`: "events whose venue is in Istanbul" is `{"field":"venue.city","op":"eq","value":"Istanbul"}`.
+
+- **Where it works.** The reference has exactly one target collection, and the field is one of that collection's listing fields (not a reference: one hop only). The operators are the field's type's, and the condition counts toward the four.
+- **Which venue counts.** The one the listing's view shows: in the referring entry's language, else the default language's under `default-with-notice`. On the site that is a published, not gated entry; in Studio, the API and `list_entries`, any entry that is not archived. A translated venue reads its original's non-localized fields. With a multiple reference, any venue that matches is enough.
+- **No venue, no match.** An entry whose reference shows no venue (none chosen, a draft or archived venue on the site, no version in that language under `fallback: none`) matches no one-hop condition, `ne` and `unset` included. Use `venue unset` to find entries without one.
+- **Always current.** It is evaluated when the list is read (a join over the listing values, no copy), so a venue's edit shows in the next listing. Sorting by a referenced field is not offered.
+- **Guards.** While a section filters through a reference, unlisting, removing or retyping the venue's field or the reference is refused (`409 list_field_in_use`), as is pointing the reference at another collection. Renaming either rewrites the condition.
 
 A repeater (a list of items) cannot be a listing field (`422 list_field_type`). A collection that listed one before keeps it, but no condition can use it: `cloudhal import --dry-run` and Studio's "Listing fields" name such fields so you can remove them.
 

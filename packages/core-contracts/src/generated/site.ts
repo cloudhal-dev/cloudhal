@@ -633,7 +633,7 @@ export interface ReferenceField {
  */
 export interface FieldCondition {
   /**
-   * A field key (site.schema.json FieldKey's pattern, repeated).
+   * A field key (site.schema.json FieldKey's pattern, repeated), or (RFC-0045 step 8c) `<reference>.<field>`: a list field of the entry a listed reference field names, one hop. Where a dotted key is allowed is checked in code.
    */
   field: string;
   op: "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "in" | "set" | "unset";

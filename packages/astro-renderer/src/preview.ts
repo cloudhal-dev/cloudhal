@@ -8,8 +8,8 @@ import type {
   Taxonomy,
   Term,
 } from "@cloudhal/core-contracts";
-import { entryPath } from "@cloudhal/core-ts";
-import { derivedGate } from "@cloudhal/core-ts/fields";
+import { entryPath, hopMembersIn } from "@cloudhal/core-ts";
+import { derivedGate, memberGroup } from "@cloudhal/core-ts/fields";
 import {
   type ArchiveState,
   type ArchiveView,
@@ -107,6 +107,15 @@ function previewList(
   const all = entries[section.collection] ?? [];
   if (listing && listsByField(section)) {
     const { filter: _ignored, ...query } = sectionQuery(section);
+    // RFC-0045 step 8c: one-hop conditions read the preview's entries of every collection.
+    const pool = Object.values(entries).flat();
+    const shown = new Map<string, ContentEntry[]>();
+    for (const e of pool) {
+      const g = memberGroup(e);
+      const list = shown.get(g);
+      if (list) list.push(e);
+      else shown.set(g, [e]);
+    }
     return evaluateEntryQuery({
       site: listing.site,
       candidates: all,
@@ -115,6 +124,7 @@ function previewList(
       terms: [],
       query,
       now: listing.now ?? Date.now(),
+      members: hopMembersIn(shown, pool),
     }).entries;
   }
   return [...all]
