@@ -53,4 +53,7 @@
   ```
 
   Add `CLOUDHAL_BROWSER_URL: http://chrome:9222` to the `cloudhal` service's `environment`. The browser opens only the page's signed preview link, at `http://cloudhal:8788` (`CLOUDHAL_RENDER_ORIGIN`). Pin the image by digest as `deploy/docker/compose.yml` does.
+- **Traces and metrics:** set `OTEL_EXPORTER_OTLP_ENDPOINT` when you deploy (the stack passes it on).
+  - For `/api/metrics`, create a `cloudhal_metrics_token` secret (`openssl rand -hex 32`). Add it to the service's `secrets` and the file's list, and set `CLOUDHAL_METRICS_TOKEN_FILE: /run/secrets/cloudhal_metrics_token`.
+  - Scrape each task on the stack's network (`tasks.cloudhal:8787` in DNS service discovery), never through the routing mesh.
 - **External store:** to use an external S3 store, set `CLOUDHAL_S3_ENDPOINT` and the bucket, put its keys in the two `cloudhal_aws_*` secrets, and remove the `seaweedfs` service.

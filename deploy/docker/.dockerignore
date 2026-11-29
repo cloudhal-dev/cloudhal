@@ -3,6 +3,7 @@
 README.md
 compose.yml
 Caddyfile
+otel-collector.yaml
 .env.example
 .env
 .DS_Store

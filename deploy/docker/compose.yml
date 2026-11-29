@@ -9,6 +9,8 @@
 #                                               (http://127.0.0.1:8025; see the mailpit service)
 #   docker compose --profile chrome up -d     + a headless Chrome for render_page (see the chrome
 #                                               service)
+#   docker compose --profile otel up -d       + an OpenTelemetry Collector that prints Cloudhal's
+#                                               traces (otel-collector.yaml next to this file)
 # Every instance of an installation needs the same .env; this file runs one instance (the cluster
 # of one). More instances: deploy/swarm or deploy/helm.
 x-store: &store
@@ -53,7 +55,11 @@ services:
       CLOUDHAL_BEHIND_PROXY: ${CLOUDHAL_BEHIND_PROXY:-0}
       CLOUDHAL_SITE_NAME: ${CLOUDHAL_SITE_NAME:-My site}
       CLOUDHAL_AUTOMATIONS: ${CLOUDHAL_AUTOMATIONS:-}
+      # Traces (the otel profile: http://otel-collector:4318) and a backend's own headers.
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      # GET /api/metrics (Prometheus text) for whoever holds this token; empty keeps it off.
+      CLOUDHAL_METRICS_TOKEN: ${CLOUDHAL_METRICS_TOKEN:-}
       # Mail (invites, password resets): off unless CLOUDHAL_SMTP_URL is set. smtp:// is STARTTLS,
       # smtps:// TLS from the start; there is no unencrypted mode. CLOUDHAL_SMTP_CA_FILE adds
       # certificates to trust (the mail profile's, a private relay's).
@@ -175,6 +181,18 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     networks: [render]
+
+  # The otel profile: an OpenTelemetry Collector on this network only (no published port), with
+  # otel-collector.yaml next to this file. Set in .env:
+  #   OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+  otel-collector:
+    profiles: [otel]
+    image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
+    restart: unless-stopped
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
 networks:
   default:

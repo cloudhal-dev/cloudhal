@@ -154,6 +154,28 @@ The site Worker needs the site's id in its config (`CLOUDHAL_SITE_ID`). Open que
 - **Shutdown:** on SIGTERM workerd hands its Durable Objects to its peers, keeps accepting requests for at least 5 s, and exits within `stopTimeoutMs`, which stays at 8 s. The recipes set `stop_grace_period: 15s` (Compose and Swarm) and keep Kubernetes' 30 s grace period.
 - **A killed instance:** its objects move only when its lease expires, after about 20 s. The spike measured about 16 s of 500 answers for D1-backed routes, which needs at least two replicas behind a readiness-aware load balancer.
 
+### 7a. Observability
+
+*Amended 2026-11-29 (#293). The metrics decision follows the PM's recommendation.*
+
+- **Traces.** `OTEL_EXPORTER_OTLP_ENDPOINT` (`http://` or `https://`, host and port; workerd POSTs to `/v1/traces`) becomes the `otlp` `ExternalServer` of `tracing`, and `OTEL_EXPORTER_OTLP_HEADERS` adds a backend's headers.
+  - workerd sets `service.name` to each Worker's service (`admin`, `site`, `d1`, …) and offers no other resource attributes.
+  - So every export carries `x-cloudhal-instance` (the instance's advertise name) and `x-cloudhal-version` headers (`injectRequestHeaders`). A collector turns them into `service.instance.id` and `service.version`; `deploy/docker/otel-collector.yaml` does.
+  - That header is the only per-instance part of the config besides the sockets and `advertise`. It labels spans and changes no Worker's behaviour, so the identical-config rule (§2, invariant 2) holds.
+- **Metrics: an authenticated `/api/metrics` on the admin Worker, not traces alone.** It is Prometheus text (0.0.4) of one instance.
+  - **Requests:** `cloudhal_http_requests_total` and `cloudhal_http_request_duration_seconds`, by Worker (admin, and site through `SITE` and `/__cloudhal/metrics`), area and status class.
+  - **Publishes:** `cloudhal_publish_duration_seconds`, for API and MCP publishes, by how and outcome.
+  - **Scheduler:** `cloudhal_scheduler_lag_seconds`, `cloudhal_scheduler_seconds_since_tick` and `cloudhal_scheduler_healthy`.
+  - **Store errors:** `cloudhal_store_errors_total`, for D1 statements after retries and R2 operations.
+  - **Process start:** `cloudhal_process_start_time_seconds`.
+- **Why not traces only.** Alerting on scheduler lag or error rates from spans needs a span-metrics pipeline in every operator's stack. A scrape endpoint works with any Prometheus-compatible agent.
+- **Why per instance.** Counters live in the isolate (workerd runs one per Worker per instance) and reset on restart, which `rate()` handles. Gauges are read at scrape time. A scraper therefore reaches each instance directly (pods, Swarm tasks), never through the load balancer.
+- **Not public.**
+  - `/api/metrics` answers 404 unless `CLOUDHAL_METRICS_TOKEN` (32+ characters, `_FILE` too) is set, and 401 to anyone without `Authorization: Bearer <token>`. The token grants nothing else, so a scraper never holds the deploy token.
+  - The compose file's Caddy answers 404 for `/api/metrics` on the public host.
+  - Labels are a small fixed set: no paths, site ids, users or agents.
+- **Not on Cloudflare.** Many isolates make per-isolate counters meaningless there. The route stays off unless the token is set, and Workers' own analytics and traces serve that platform.
+
 ### 8. Client address
 
 *Amended 2026-11-23, in phase 3:* a small front Worker sits in front of each socket (`packages/cli/src/selfhost/front-worker.ts`). It always removes an incoming `CF-Connecting-IP`. Behind a proxy it sets the header to the last `X-Forwarded-For` hop, which is how `cloudhal studio --behind-proxy` read the address on Node (#165). So no proxy needs to set `CF-Connecting-IP`, and an ingress that passes client headers through cannot be spoofed. The text below describes the first design.

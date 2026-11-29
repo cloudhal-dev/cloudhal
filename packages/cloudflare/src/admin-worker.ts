@@ -61,7 +61,7 @@ import { type BlockType, createBlockRegistry, type PropsSchema } from "@cloudhal
 import { workersTransport } from "@cloudhal/core-ts/media";
 import { SqlScheduleStore } from "@cloudhal/schedules/sql";
 import { migrate, migrations, type SqlDriver } from "@cloudhal/storage";
-import { D1Driver } from "@cloudhal/storage/d1";
+import type { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
 import { adminRender, type DevtoolsBinding } from "./browser-cdp.ts";
 import type { BrowserBinding } from "./browser-render.ts";
@@ -69,6 +69,7 @@ import { type BuildRoomsEnv, buildRoomClass, createDurableBuildHub } from "./bui
 import { adminComments, type CommentsEnv, commentsOn, flushCommentPurges } from "./comments.ts";
 import { featureRoute, type SiteConfirmations, siteSupport } from "./features.ts";
 import { adminMail, type MailEnv } from "./mail.ts";
+import { adminSql, instrumentAdmin, watchedBucket } from "./metrics.ts";
 import { purgeSiteCache } from "./purge.ts";
 import {
   type BackstopState,
@@ -115,6 +116,8 @@ export interface AdminEnv extends CommentsEnv, SchedulerEnv, MailEnv, BuildRooms
   BROWSER_CDP?: DevtoolsBinding;
   /** Where that Chrome reaches the site: `render_page` opens the signed preview link there. */
   CLOUDHAL_RENDER_ORIGIN?: string;
+  /** Turns `GET /api/metrics` on for whoever holds it (self-host, #293); absent: 404. */
+  CLOUDHAL_METRICS_TOKEN?: string;
   /** `off` keeps `render_page` unavailable even with a `BROWSER` binding. */
   CLOUDHAL_RENDER?: string;
   /** `off` turns the OAuth authorization server for remote MCP clients off (RFC-0044 §10). */
@@ -357,7 +360,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
     migrated = true;
   };
 
-  return {
+  return instrumentAdmin({
     async fetch(request: Request, env: AdminEnv, ctx: ExecutionContext): Promise<Response> {
       const url = new URL(request.url);
       // The assets layer answers existing files before the Worker runs, so a request for a file
@@ -377,8 +380,8 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
         );
       }
 
-      const sql = new D1Driver(env.DB);
-      const blobs = new R2BlobStore(env.BLOBS);
+      const sql = adminSql(env);
+      const blobs = new R2BlobStore(watchedBucket(env.BLOBS));
       await ensureMigrated(sql);
 
       // A takedown (RFC-0004 §4.6) purges the asset's media URLs at once, not at the next publish.
@@ -558,7 +561,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
       env: AdminEnv,
       ctx: ExecutionContext,
     ): Promise<void> {
-      const sql = new D1Driver(env.DB);
+      const sql = adminSql(env);
       await ensureMigrated(sql);
       const tick = (now: Date) =>
         runAdminTick(env, {
@@ -582,7 +585,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
         log(`schedules tick (cron) failed: ${e instanceof Error ? e.message : String(e)}`);
       }
     },
-  };
+  });
 }
 
 /**
@@ -602,7 +605,7 @@ let clockMigrated = false;
  */
 export const SchedulerClock = schedulerClockClass(async (env, o) => {
   const e = env as AdminEnv;
-  const sql = new D1Driver(e.DB);
+  const sql = adminSql(e);
   if (!clockMigrated) {
     await migrate(sql, migrations);
     clockMigrated = true;

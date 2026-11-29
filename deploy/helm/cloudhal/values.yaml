@@ -83,9 +83,22 @@ podDisruptionBudget:
   enabled: true
   maxUnavailable: 1
 
+# Traces of every Worker invocation over OTLP/HTTP (http:// or https://, no path). Each export
+# carries x-cloudhal-instance and x-cloudhal-version headers for the collector to turn into
+# service.instance.id and service.version (deploy/docker/otel-collector.yaml shows how).
 otel:
   # http://otel-collector.observability:4318
   endpoint: ""
+  # A backend's own headers (name=value,…) from a Secret of your own, e.g. an API key.
+  headersSecret:
+    name: ""
+    key: OTEL_EXPORTER_OTLP_HEADERS
+
+# GET /api/metrics on each pod's Studio port: Prometheus text of that instance, for whoever holds
+# CLOUDHAL_METRICS_TOKEN. `enabled` adds the token to the generated Secret (with
+# secrets.existingSecret, add the key there yourself). Scrape the pods, not the Service.
+metrics:
+  enabled: false
 
 # Mail (invites and password resets by email): off unless smtpUrlSecret.name is set. The URL is
 # smtp://user:password@host:587 (STARTTLS) or smtps://user:password@host:465 (TLS from the start);

@@ -72,6 +72,13 @@ spec:
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.otel.headersSecret.name }}
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: {{ $.Values.otel.headersSecret.key | quote }}
+            {{- end }}
             {{- with .Values.mail.smtpUrlSecret.name }}
             - name: CLOUDHAL_SMTP_URL
               valueFrom:

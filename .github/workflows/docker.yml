@@ -13,7 +13,8 @@ name: Docker image
 #   first stops), scripts/failover-smoke.ts (three instances, one killed with SIGKILL while a release
 #   is due, then graceful handoffs under load; #290), scripts/mail-smoke.ts (an invite and a reset
 #   through Mailpit with STARTTLS and AUTH; #291), scripts/render-smoke.ts (render_page through
-#   the Chrome sidecar; #292) and Trivy, which fails the job on a CRITICAL
+#   the Chrome sidecar; #292), scripts/otel-smoke.ts (spans at the collector, /api/metrics; #293) and
+#   Trivy, which fails the job on a CRITICAL
 #   vulnerability with a fix;
 # - `smoke-arm64` runs the same smoke test on the arm64 image, on GitHub's native arm64 runner;
 # - `tag` adds the release tags to the very digest that passed, with `imagetools create`, writes
@@ -56,6 +57,7 @@ on:
       - "scripts/failover-smoke.ts"
       - "scripts/mail-smoke.ts"
       - "scripts/render-smoke.ts"
+      - "scripts/otel-smoke.ts"
       - "scripts/pack-packages.ts"
       - "scripts/selfhost-edge-bundle.ts"
       - "packages/cli/src/selfhost/**"
@@ -117,6 +119,13 @@ jobs:
           docker compose -f deploy/docker/compose.yml --env-file "$RUNNER_TEMP/compose.env" --profile caddy config --quiet
           docker compose -f deploy/docker/compose.yml --env-file "$RUNNER_TEMP/compose.env" --profile mail config --quiet
           docker compose -f deploy/docker/compose.yml --env-file "$RUNNER_TEMP/compose.env" --profile chrome config --quiet
+          docker compose -f deploy/docker/compose.yml --env-file "$RUNNER_TEMP/compose.env" --profile otel config --quiet
+      # The otel profile's collector config, in the collector the compose file runs (a few seconds).
+      - name: Validate otel-collector.yaml
+        run: |
+          collector=$(sed -n 's/^ *image: \(otel\/opentelemetry-collector-contrib:.*\)$/\1/p' deploy/docker/compose.yml)
+          docker run --rm -v "$PWD/deploy/docker/otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro" \
+            "$collector" validate --config=/etc/otelcol-contrib/config.yaml
       - name: Lint the Helm chart
         run: |
           helm lint deploy/helm/cloudhal
@@ -124,6 +133,8 @@ jobs:
           helm template t deploy/helm/cloudhal --set httpRoute.enabled=true --set baseUrl=https://studio.example.com --set 'httpRoute.parentRefs[0].name=gw' > /dev/null
           helm template t deploy/helm/cloudhal --set mail.smtpUrlSecret.name=smtp --set mail.from=cloudhal@example.com --set mail.caConfigMap.name=ca \
             | grep -q 'CLOUDHAL_SMTP_CA_FILE' || { echo "::error::the chart's mail values render no CLOUDHAL_SMTP_CA_FILE"; exit 1; }
+          helm template t deploy/helm/cloudhal --set metrics.enabled=true | grep -q 'CLOUDHAL_METRICS_TOKEN:' \
+            || { echo "::error::metrics.enabled puts no CLOUDHAL_METRICS_TOKEN in the Secret"; exit 1; }
           helm template t deploy/helm/cloudhal --set chrome.enabled=true \
             | grep -q 'value: "http://t-cloudhal-chrome:9222"' || { echo "::error::chrome.enabled renders no CLOUDHAL_BROWSER_URL"; exit 1; }
           if helm template t deploy/helm/cloudhal --set mail.smtpUrlSecret.name=smtp > /dev/null 2>&1; then
@@ -274,6 +285,11 @@ jobs:
       - name: render_page smoke test (Chrome sidecar)
         timeout-minutes: 10
         run: node scripts/render-smoke.ts --image cloudhal:ci
+      # Observability (#293): spans reach the otel profile's collector with service.name and the
+      # instance; /api/metrics answers its token holder in Prometheus text, and nobody else. CI only.
+      - name: Observability smoke test (collector, /api/metrics)
+        timeout-minutes: 10
+        run: node scripts/otel-smoke.ts --image cloudhal:ci
       - name: Trivy scan
         timeout-minutes: 15
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
