@@ -12,10 +12,10 @@
  *   `lerna.json`, a `package.json` with `workspaces`, or a `deno.json(c)` with `workspace`; without
  *   one, the project alone), including a `postcss` key in `package.json`.
  *
- * Checked against Astro 7.4.7 and Vite 8.3.5 (`resolvePostcssConfig`, the `postcss-load-config`
- * 6.0.1 search places). Astro passes `configFile: false` to Vite, so `vite.config.*` is never read;
- * `.env*` files are not compared (the starter's code reads no `import.meta.env`). Recheck this list
- * on every Astro or Vite major upgrade.
+ * Checked against Astro 7.4.7 (rechecked on 7.4.13) and Vite 8.3.5 (`resolvePostcssConfig`, the
+ * `postcss-load-config` 6.0.1 search places). Astro passes `configFile: false` to Vite, so
+ * `vite.config.*` is never read; `.env*` files are not compared (the starter's code reads no
+ * `import.meta.env`). Recheck this list on every Astro or Vite major upgrade.
  *
  * `.DS_Store`, `Thumbs.db` and `desktop.ini` are skipped wherever they appear (exact basenames).
  */

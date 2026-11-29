@@ -25,12 +25,12 @@ catalog:
   "@types/better-sqlite3": ^9.6.0
   miniflare: 4.20260730.0
   "@cloudflare/workers-types": ^5.20261007.1
-  astro: ^7.4.7
+  astro: ^7.4.13
   "@astrojs/cloudflare": 14.4.9
   "@astrojs/starlight": 0.42.6
   wrangler: 4.168.0
-  "@tailwindcss/vite": ^4.3.3
-  tailwindcss: ^4.3.3
+  "@tailwindcss/vite": ^4.3.5
+  tailwindcss: ^4.3.5
   marked: ^18.1.1
   parse5: 8.1.0
   "@tiptap/core": 3.35.0
@@ -49,7 +49,7 @@ catalog:
   "@codemirror/language": 6.13.1
   "@codemirror/lang-markdown": 6.5.2
   "@lezer/highlight": 1.2.5
-  hono: ^4.13.16
+  hono: ^4.13.22
   "@hono/node-server": ^2.1.6
   better-auth: 1.7.28
   "@better-auth/api-key": 1.7.28
@@ -78,11 +78,11 @@ catalog:
   "@vitejs/plugin-react": ^6.2.1
   "@testing-library/react": ^16.3.3
   "@testing-library/dom": ^10.4.2
-  "@testing-library/jest-dom": ^7.0.1
+  "@testing-library/jest-dom": ^8.0.0
   "@testing-library/user-event": ^14.6.7
   happy-dom: ^21.0.4
   web-vitals: 6.2.3
-  temporal-polyfill: 1.0.6
+  temporal-polyfill: 1.0.8
   rrule-temporal: 2.3.0
 
 # Native build scripts must be explicitly approved (pnpm 12 `allowBuilds`).
