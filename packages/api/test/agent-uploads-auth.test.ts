@@ -9,6 +9,7 @@ import { SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { text } from "@cloudhal/core-ts/media/fixtures";
 import { MemoryBlobStore, sha256OfBytes } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApi } from "../src/app.ts";
@@ -40,6 +41,7 @@ async function world() {
     staff: auth.staff,
     signUp: auth.signUp,
     uploadSecret: SECRET,
+    mcp: { stateKey: "agent-uploads-auth-state-key-0123456789ab" },
   });
   const siteId = (await seedStarterSite(store, { name: "Auth Uploads", slug: "auth-uploads" })).id;
   let ip = 1;
@@ -80,14 +82,22 @@ async function world() {
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     return r.body as { id: string; key: string };
   };
-  return {
-    store,
-    siteId,
-    call,
-    cookie,
-    mine: await newKey("mine"),
-    theirs: await newKey("theirs"),
+  const connect = async (key: string) => {
+    const client = new Client(
+      { name: "upload-agent", version: "1.0.0" },
+      { capabilities: {}, versionNegotiation: { mode: "auto" } },
+    );
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${ORIGIN}/mcp`), {
+        requestInit: { headers: { "x-api-key": key } },
+        fetch: async (input, init) => app.fetch(new Request(input, init as RequestInit)),
+      }),
+    );
+    return client;
   };
+  const mine = await newKey("mine");
+  const theirs = await newKey("theirs");
+  return { store, siteId, call, cookie, mine, theirs, connect };
 }
 
 describe("agent upload links with the real resolver", () => {
@@ -136,6 +146,45 @@ describe("agent upload links with the real resolver", () => {
     expect(own.status, JSON.stringify(own.body)).toBe(200);
     const session = await put(await open(), { cookie: w.cookie });
     expect(session.status, JSON.stringify(session.body)).toBe(200);
+  });
+
+  it("over /mcp: get_mode says links are on, create_upload links here, the PUT, complete_upload", async () => {
+    const w = await world();
+    const client = await w.connect(w.mine.key);
+    const mode = (await client.callTool({ name: "get_mode", arguments: {} })).structuredContent as {
+      uploads: { signedUrl: boolean };
+    };
+    expect(mode.uploads.signedUrl).toBe(true);
+    expect(client.getInstructions()).toContain("create_upload");
+    const created = await client.callTool({
+      name: "create_upload",
+      arguments: {
+        siteId: w.siteId,
+        filename: "routes.csv",
+        bytes: CSV.byteLength,
+        mediaType: "text/csv",
+        sha256: await sha256OfBytes(CSV),
+        alt: null,
+        title: "Ferry routes",
+      },
+    });
+    expect(created.isError, JSON.stringify(created.content)).toBeFalsy();
+    const out = created.structuredContent as { uploadId: string; url: string; status: string };
+    expect(out.status).toBe("upload");
+    expect(out.url.startsWith(`${ORIGIN}/api/sites/${w.siteId}/assets/agent-uploads/`)).toBe(true);
+    const put = await w.call("PUT", out.url.slice(ORIGIN.length), {
+      headers: { "content-type": "text/csv", "content-length": String(CSV.byteLength) },
+      body: CSV as Uint8Array<ArrayBuffer>,
+    });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    const done = await client.callTool({
+      name: "complete_upload",
+      arguments: { siteId: w.siteId, uploadId: out.uploadId },
+    });
+    expect(done.isError, JSON.stringify(done.content)).toBeFalsy();
+    const asset = (done.structuredContent as { asset: { title: Record<string, string> } }).asset;
+    expect(asset.title).toEqual({ en: "Ferry routes" });
+    await client.close();
   });
 
   it("an unexpected failure is logged without the link", async () => {

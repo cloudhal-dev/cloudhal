@@ -78,6 +78,8 @@ const ORDER = [
   "retire_asset",
   "restore_asset",
   "delete_asset",
+  "create_upload",
+  "complete_upload",
   "create_snapshot",
   "list_snapshots",
   "diff_snapshots",

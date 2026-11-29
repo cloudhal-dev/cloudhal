@@ -22,6 +22,7 @@ import {
 import { canonicalJson, sha256Hex } from "@cloudhal/core-ts";
 import { budgetLeft, runEndsAt } from "@cloudhal/schedules";
 import { type JsonSchema, type ToolContext, type ToolDefinition, ToolError } from "./common.ts";
+import { UPLOADS_MODE_SCHEMA, uploadCapability } from "./upload-tools.ts";
 
 export const REQUEST_ELEVATION = "request_elevation";
 
@@ -104,6 +105,15 @@ async function latestRequest(ctx: ToolContext): Promise<Approval | undefined> {
   return latest;
 }
 
+/** `get_mode`'s `person`. */
+const PERSON: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  description: "Whose key this is (RFC-0005): you never do more than this person's role allows.",
+  properties: { role: { type: "string" }, name: { type: "string" } },
+  required: ["role"],
+};
+
 export function elevationTools(): ToolDefinition[] {
   return [
     {
@@ -135,14 +145,7 @@ export function elevationTools(): ToolDefinition[] {
           canRequestElevation: { type: "boolean" },
           requestableModes: { type: "array", items: { type: "string" } },
           latestRequest: REQUEST,
-          person: {
-            type: "object",
-            additionalProperties: false,
-            description:
-              "Whose key this is (RFC-0005): you never do more than this person's role allows.",
-            properties: { role: { type: "string" }, name: { type: "string" } },
-            required: ["role"],
-          },
+          person: PERSON,
           scopes: {
             type: "array",
             items: { type: "string" },
@@ -171,6 +174,7 @@ export function elevationTools(): ToolDefinition[] {
             },
             required: ["runId", "automationId", "endsAt", "budgetLeft", "tainted"],
           },
+          uploads: UPLOADS_MODE_SCHEMA,
         },
         required: ["mode", "ownMode", "canRequestElevation", "requestableModes"],
       },
@@ -204,6 +208,7 @@ export function elevationTools(): ToolDefinition[] {
             ? { person: { role: person.role, ...(person.name ? { name: person.name } : {}) } }
             : {}),
           scopes: [...ctx.principal.scopes],
+          uploads: uploadCapability(ctx),
           ...runInfo,
         };
         if (mode === null)

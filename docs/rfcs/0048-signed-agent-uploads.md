@@ -424,3 +424,13 @@ The owner (Halil) accepted this RFC on 2026-11-29 with the recommended answers (
 10. **`upload_asset` stays as it is.**
 
 The RFC-0005 I15 amendment (under "Compatibility & migration") is accepted with this RFC. It is written into the ADR in rollout step 1. Implementation follows rollout steps 1 to 5, one PR each.
+
+## Implementation notes
+
+**Rollout step 4 (MCP tools).**
+1. **`create_upload`'s input requires only the declared file** (`siteId`, `filename`, `bytes`, `mediaType`, `sha256`). Every optional value also accepts `null` but may be left out. MCP servers validate arguments against `required`, so listing every key there, as §5.1 has it, would refuse the clients that §5.1 lets leave null keys out. A strict-mode client that sends every key with `null` passes as written. The output keeps the strict profile: every key is always present, with `null` where it does not apply.
+2. **`complete_upload` is classified `advisory`.** The policy engine refuses `advisory` calls in `plan` and lets them run without a person in `manual` and every other mode. That is decision 8 (no second approval) with no new rule. Scopes and the key's status are checked on the call as on any other.
+3. **The daily limit is checked at `create_upload` only.** It now counts open uploads with their declared bytes. A completed upload becomes an asset that the next day's count already includes. Checking again at completion would count the same file twice. The site quota is still re-checked at completion (step 2).
+4. **No `outside_run` check of its own.** Inside an automation run, `complete_upload` is a write like `upload_asset`: the run's budget and taint rules apply to it as they do to any write.
+5. **The hints live in `packages/mcp-server/src/upload-hints.ts`**, as §5.3 says. The store's invariant codes are answered with existing tool codes plus `details.reason`.
+6. **Where a link points.** It uses the deployment's configured origin (`ApiDeps.studioOrigin`, which `cloudhal studio --base-url` sets), else the origin of the `/mcp` request.

@@ -25,7 +25,7 @@ import type { AnalyticsService } from "@cloudhal/analytics/service";
 import type { SiteGraphStore } from "@cloudhal/core-ts";
 import { createRequestStateCodec, McpServer } from "@modelcontextprotocol/server";
 import type { CommentsDeps } from "./comments.ts";
-import type { BuildObserver, MediaToolOptions, RenderDeps } from "./common.ts";
+import type { BuildObserver, MediaToolOptions, RenderDeps, UploadLinkDeps } from "./common.ts";
 import type { SchedulesDeps } from "./schedules.ts";
 import type { ApprovalState } from "./server-approvals.ts";
 import { type CallRuntime, handleToolCall } from "./server-call.ts";
@@ -33,6 +33,7 @@ import { serverInstructions } from "./server-instructions.ts";
 import { registerResources } from "./server-resources.ts";
 import { compiledSchema, defaultToolList, registeredInputSchema } from "./server-schema.ts";
 import { type ToolDefinition, toolPolicies } from "./tools.ts";
+import { uploadCapability } from "./upload-tools.ts";
 
 export { SKILL_META_KEY } from "./server-call.ts";
 
@@ -50,6 +51,8 @@ export interface CloudhalMcpOptions {
   previewSecret?: string | undefined;
   /** Media settings for the asset tools (fetch transport, host lists, daily limits; RFC-0004). */
   media?: MediaToolOptions | undefined;
+  /** RFC-0048: agents' upload links (HTTP only; without it `uploads.signedUrl` is false). */
+  uploads?: UploadLinkDeps | undefined;
   /** Site analytics for the read-only analytics tools (RFC-0006 §9.3). */
   analytics?: AnalyticsService | undefined;
   /** Reader comments for the comment tools (RFC-0007 §11). */
@@ -110,7 +113,9 @@ export function createCloudhalMcpServer(options: CloudhalMcpOptions): McpServer 
     },
     {
       capabilities: { tools: {}, resources: {} },
-      instructions: serverInstructions(options.principal),
+      instructions: serverInstructions(options.principal, {
+        uploads: uploadCapability(options).signedUrl,
+      }),
       requestState: { verify: codec.verify },
     },
   );

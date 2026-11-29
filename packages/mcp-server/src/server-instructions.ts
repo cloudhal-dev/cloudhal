@@ -78,7 +78,11 @@ function modeInstructions(principal: Principal): string {
   return `${MODE_TEXT[mode]}\nThis mode is temporary: a person granted it until ${elevation.until} (UTC). After that you work in ${elevation.from.toUpperCase()} mode again, so finish or hand over anything that depends on it before then.`;
 }
 
+/** RFC-0048: said only where `get_mode.uploads.signedUrl` is true. */
+const UPLOADS = `Media files on disk: when you have a shell, add them with create_upload (declare the size, type and SHA-256), run the PUT it returns (the curl line), then complete_upload; the bytes never pass through this conversation. upload_asset (base64, at most 4 MB) is for small files or when you have no shell. An upload link is a credential for that one file: do not share it.`;
+
 /** The full `instructions` text for one principal. */
-export function serverInstructions(principal: Principal): string {
-  return `${INSTRUCTIONS}\n\n${modeInstructions(principal)}${personInstructions(principal)}`;
+export function serverInstructions(principal: Principal, o: { uploads?: boolean } = {}): string {
+  const uploads = o.uploads ? `\n\n${UPLOADS}` : "";
+  return `${INSTRUCTIONS}${uploads}\n\n${modeInstructions(principal)}${personInstructions(principal)}`;
 }

@@ -190,7 +190,7 @@ export function createApi(deps: ApiDeps) {
   app.get("/api/me", meHandler(membership));
 
   // RFC-0044 §1: with `mcp.oauth`, the route also serves OAuth discovery.
-  if (deps.mcp) mountMcp(app, { ...deps, mcp: deps.mcp }, { build, ownership, schedules });
+  if (deps.mcp) mountMcp(app, { ...deps, mcp: deps.mcp }, { build, ownership, schedules, uploads });
 
   if (deps.agentKeys) app.route("/api/agent-keys", agentKeys(deps.agentKeys));
   // RFC-0044 Phase 2: the authorization server's metadata, consent and connections.
