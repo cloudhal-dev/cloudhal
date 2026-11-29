@@ -1,12 +1,5 @@
 import { Avatar, Button, DropdownMenu, directional, Text, Tooltip } from "@cloudhal/ui";
-import {
-  HandHeart,
-  SignOut,
-  SquaresFour,
-  Translate,
-  UserGear,
-  UsersThree,
-} from "@phosphor-icons/react";
+import { SignOut, SquaresFour, Translate, UserGear, UsersThree } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { LOCALES, type Locale, useI18n } from "../i18n/index.tsx";
 import { authClient } from "../lib/auth.ts";
@@ -115,7 +108,7 @@ export function UserMenu() {
               <>
                 <DropdownMenu.Separator />
                 <DropdownMenu.LinkItem
-                  icon={HandHeart}
+                  icon={Translate}
                   href={TRANSLATION_REVIEW_URL}
                   target="_blank"
                   rel="noopener noreferrer"

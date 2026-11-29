@@ -1,5 +1,5 @@
 import { Link, LinkButton, Select, Tooltip } from "@cloudhal/ui";
-import { HandHeart } from "@phosphor-icons/react";
+import { Translate } from "@phosphor-icons/react";
 import { LOCALES, type Locale, useI18n } from "../i18n/index.tsx";
 import {
   isMachineTranslated,
@@ -67,7 +67,7 @@ export function LanguageSwitch({
           variant="ghost"
           size="sm"
           shape="square"
-          icon={<HandHeart size={16} />}
+          icon={<Translate size={16} />}
           aria-label={note}
         />
       </Tooltip>
