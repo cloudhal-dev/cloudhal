@@ -83,6 +83,38 @@ describe("API site build status", () => {
     });
   });
 
+  it("never pairs idle with the previous build's row when a build ends during the read (#338)", async () => {
+    await failedBuild();
+    let state: "idle" | "running" = "running";
+    // the build ends while the route reads what is served: its row, then idle (as the queue does)
+    const a = app({
+      siteId,
+      state: () => state,
+      served: async () => {
+        if (state === "running") {
+          await audit.record({
+            at: "2026-11-11T01:10:00.000Z",
+            actor: { kind: "system", id: "sys_sitebuild", name: "Site build" },
+            siteId,
+            tool: SITE_BUILD_TOOL,
+            decision: "allow",
+            outcome: "ok",
+            durationMs: 900,
+            input: { trigger: "start" },
+          });
+          state = "idle";
+        }
+        return null;
+      },
+    });
+    const during = await status(a);
+    expect(during.state).toBe("running");
+    expect(during.last).toMatchObject({ ok: false, trigger: "publish" });
+    const after = await status(a);
+    expect(after.state).toBe("idle");
+    expect(after.last).toMatchObject({ ok: true, trigger: "start" });
+  });
+
   it("reports what is served, null when nothing is, and nothing when it cannot tell", async () => {
     const served = { at: "2026-11-11T01:05:00.000Z", snapshotId: "snap_x", state: "published" };
     const online = await status(

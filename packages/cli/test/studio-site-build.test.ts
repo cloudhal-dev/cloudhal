@@ -51,6 +51,28 @@ type Status = {
   } | null;
 };
 
+/**
+ * Waits on the rebuild queue's own signal (#338): nothing queued or running, and every finished
+ * build's `site.build` row written. Publishes, rollbacks and "Publish now" ask for their build
+ * before they answer, so it is never a wait for something not yet asked for. The guard only turns
+ * a hang into an error that shows the logs.
+ */
+async function idle(s: StudioHandle, logs: readonly string[] = []): Promise<void> {
+  if (!s.siteBuild) throw new Error("the site rebuild is off");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const hang = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`the rebuild never went idle; logs:\n${logs.join("\n")}`)),
+      60_000,
+    );
+  });
+  try {
+    await Promise.race([s.siteBuild.idle(), hang]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 describe("cloudhal studio: rebuild the site on publish", () => {
   let tmp: string;
   let projectDir: string;
@@ -75,14 +97,13 @@ describe("cloudhal studio: rebuild the site on publish", () => {
     existsSync(path.join(runs, "count"))
       ? Number(await readFile(path.join(runs, "count"), "utf8"))
       : 0;
-  /** Waits until `n` builds have finished and nothing is queued or running. */
+  /** Waits for the queue to settle, then checks that `n` builds have run and reads the status. */
   const builds = async (n: number): Promise<Status> => {
-    for (let i = 0; i < 200; i++) {
-      const st = await status();
-      if ((await count()) >= n && st.state === "idle" && st.last) return st;
-      await new Promise((r) => setTimeout(r, 50));
-    }
-    throw new Error(`no ${n} finished builds; logs:\n${logs.join("\n")}`);
+    await idle(s, logs);
+    expect(await count(), logs.join("\n")).toBe(n);
+    const st = await status();
+    expect(st.state).toBe("idle");
+    return st;
   };
   const publish = async () =>
     (
@@ -194,6 +215,10 @@ describe("cloudhal studio: Publish now on a release", () => {
     });
     const base = s.url.replace(/\/$/, "");
     try {
+      // The start-up build first: its audit row is a write on the store's connection, and
+      // Better Auth's sign-up on its own connection to the same file fails with "database is
+      // locked" when that write lands inside its transaction (seen once under load, #338).
+      await idle(s);
       const token = new URLSearchParams(new URL(s.setup?.url ?? "").hash.slice(1)).get("setup");
       const signed = await fetch(`${base}/api/auth/sign-up/email`, {
         method: "POST",
@@ -224,12 +249,11 @@ describe("cloudhal studio: Publish now on a release", () => {
           ? Number(await readFile(path.join(runs, "count"), "utf8"))
           : 0;
       const settled = async (n: number) => {
-        for (let i = 0; i < 200; i++) {
-          const st = (await call("GET", `/api/sites/${siteId}/site-build`)) as Status;
-          if ((await count()) >= n && st.state === "idle" && st.last) return st;
-          await new Promise((r) => setTimeout(r, 50));
-        }
-        throw new Error(`no ${n} finished builds`);
+        await idle(s);
+        expect(await count()).toBe(n);
+        const st = (await call("GET", `/api/sites/${siteId}/site-build`)) as Status;
+        expect(st.state).toBe("idle");
+        return st;
       };
       await settled(1); // the start-up build
       const entries = (await call("GET", `/api/sites/${siteId}/entries`)) as
@@ -252,10 +276,8 @@ describe("cloudhal studio: Publish now on a release", () => {
         rev: scheduled.rev,
       })) as { release: { state: string } };
       expect(now.release.state).toBe("published");
+      // one build, and no more: idle also waits for any build queued behind it
       const st = await settled(2);
-      // and no more than one
-      await new Promise((r) => setTimeout(r, 400));
-      expect(await count()).toBe(2);
       expect(st.last).toMatchObject({ ok: true, trigger: "release" });
     } finally {
       await s.stop();
