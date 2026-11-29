@@ -16,7 +16,7 @@ import type {
   StructuredDataPreset,
   StructuredDataSource,
 } from "@cloudhal/core-contracts";
-import { canOrderBy, isBeingRemoved } from "@cloudhal/core-ts/fields";
+import { canOrderBy, FIELD_QUERY_OPS, isBeingRemoved } from "@cloudhal/core-ts/fields";
 import {
   KIND_SOURCES,
   type PathSpec,
@@ -51,6 +51,34 @@ export const dateFields = (defs: readonly FieldDefinition[]) =>
 export function listFieldDefs(settings: CollectionSettings | undefined): FieldDefinition[] {
   const defs = new Map(liveFields(settings ?? {}).map((d) => [d.key, d]));
   return (settings?.listFields ?? []).flatMap((k) => defs.get(k) ?? []);
+}
+
+/** A field one hop away (RFC-0045 step 8c): `def` is the target's field under the dotted key. */
+export interface HopField {
+  /** The target's field, keyed `<reference>.<field>` so a condition names it as it is stored. */
+  readonly def: FieldDefinition;
+  readonly reference: FieldDefinition;
+  readonly field: FieldDefinition;
+}
+
+/**
+ * The fields a condition may reach through one reference (`venue.city`), by the core's rule
+ * (`hopDefs`): a listed reference with exactly one target collection, then that collection's list
+ * fields that take an operator, references excepted (one hop only). Single and multiple references
+ * alike: a multiple one matches when any of its entries does.
+ */
+export function hopFields(site: Site, defs: readonly FieldDefinition[]): HopField[] {
+  return defs.flatMap((reference) => {
+    if (reference.type !== "reference" || reference.collections.length !== 1) return [];
+    const target = reference.collections[0] as string;
+    return listFieldDefs(site.collections?.[target])
+      .filter((f) => f.type !== "reference" && FIELD_QUERY_OPS[f.type].length > 0)
+      .map((field) => ({
+        def: { ...field, key: `${reference.key}.${field.key}` },
+        reference,
+        field,
+      }));
+  });
 }
 
 /** The `kind` argument of the condition words: dates read "before / after", the rest "less / more". */

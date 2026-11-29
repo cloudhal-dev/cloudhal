@@ -950,6 +950,87 @@ describe("Page editor › content list conditions", () => {
     expect(await screen.findByText("Main hall")).toBeInTheDocument();
   });
 
+  it("offers a referenced entry's listing fields as Venue › City, with their operators and values (RFC-0045 step 8c)", async () => {
+    const TWO = { ...PLACE, key: "either", labels: L("Either"), collections: ["places", "rooms"] };
+    const OWNER = { ...PLACE, key: "owner", labels: L("Owner"), collections: ["people"] };
+    const site = siteWith({
+      fields: [...DEFS, PLACE, TWO],
+      listFields: ["venue", "seats", "place", "either"],
+    });
+    const places = {
+      fields: [
+        {
+          key: "city",
+          type: "select",
+          labels: L("City"),
+          localized: false,
+          options: [
+            { value: "istanbul", labels: { en: "Istanbul" } },
+            { value: "ankara", labels: { en: "Ankara" } },
+          ],
+        },
+        { key: "capacity", type: "number", labels: L("Capacity"), localized: false },
+        { key: "notes", type: "text", labels: L("Notes"), localized: true },
+        OWNER,
+      ],
+      listFields: ["city", "capacity", "owner"],
+    };
+    const withPlaces = { ...site, collections: { ...site.collections, places } } as unknown as Site;
+    serve(
+      on("GET", "/api/sites/site_1", { status: 200, body: withPlaces }),
+      on("GET", GROUPS, hallCards),
+    );
+    render(wrap(<Harness initial={base} />));
+    fireEvent.click(await screen.findByTestId("add-condition"));
+    const field = within(
+      document.querySelector('[data-condition="venue"]') as HTMLElement,
+    ).getByRole("combobox", { name: "Field" });
+    // one target only, its listed fields only, and no second hop through its own reference
+    expect(await optionNames(field)).toEqual([
+      "Venue",
+      "Seats",
+      "Place",
+      "Either",
+      "Place › City",
+      "Place › Capacity",
+    ]);
+    await choose(field, "Place › City");
+    expect(current().where).toEqual([{ field: "place.city", op: "eq", value: "istanbul" }]);
+    const row = document.querySelector('[data-condition="place.city"]') as HTMLElement;
+    expect(await optionNames(within(row).getByRole("combobox", { name: "Condition" }))).toEqual([
+      "is",
+      "is not",
+      "is one of",
+      "has a value",
+      "is empty",
+    ]);
+    await choose(within(row).getByRole("combobox", { name: "Value" }), "Ankara");
+    expect(current().where).toEqual([{ field: "place.city", op: "eq", value: "ankara" }]);
+    // the order takes no hop: the target's number is not offered
+    expect(await optionNames(screen.getByRole("combobox", { name: "Order by field" }))).toEqual([
+      "The list order above",
+      "Seats",
+    ]);
+    cleanup();
+    // a stored hop condition shows as itself and keeps its field while edited
+    serve(on("GET", "/api/sites/site_1", { status: 200, body: withPlaces }));
+    const stored = { ...base, where: [{ field: "place.capacity", op: "gte", value: "100" }] };
+    render(wrap(<Harness initial={stored as ContentListSection} />));
+    await screen.findByTestId("content-list-query");
+    const hop = document.querySelector('[data-condition="place.capacity"]') as HTMLElement;
+    expect(hop).not.toBeNull();
+    expect(within(hop).getByRole("combobox", { name: "Field" })).toHaveTextContent(
+      "Place › Capacity",
+    );
+    expect(within(hop).getByRole("combobox", { name: "Condition" })).toHaveTextContent(
+      "is at least",
+    );
+    fireEvent.change(within(hop).getByTestId("condition-value-place.capacity"), {
+      target: { value: "250" },
+    });
+    expect(current().where).toEqual([{ field: "place.capacity", op: "gte", value: "250" }]);
+  });
+
   it("shows the save's invalid_query issues on their row, and a hint without listing fields", async () => {
     serve(
       on("GET", "/api/sites/site_1", { status: 200, body: siteWith({ listFields: ["seats"] }) }),

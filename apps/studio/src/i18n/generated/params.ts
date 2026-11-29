@@ -413,6 +413,7 @@ export interface MessageParams {
   "languages.useTag": { tag: string | number };
   "listings.contentList.asc": { kind: "time" | "number" };
   "listings.contentList.desc": { kind: "time" | "number" };
+  "listings.contentList.hopLabel": { reference: string | number; field: string | number };
   "listings.contentList.ops.gt": { kind: "time" | "number" };
   "listings.contentList.ops.gte": { kind: "time" | "number" };
   "listings.contentList.ops.lt": { kind: "time" | "number" };
