@@ -4,7 +4,9 @@
  * -0, subnormal and extreme doubles, `0.1 + 0.2`, days around today in the site's zone, instants
  * around `now` (with milliseconds and offsets), empty and whitespace strings, combining marks,
  * astral and private-use characters, a lone surrogate, strings of 100 and 101 units, duplicates
- * (so `eq` and ties hit), and empty multiple selects.
+ * (so `eq` and ties hit), and empty multiple selects. RFC-0045 step 8a: a single and a multiple
+ * reference to `places`, written with group ids or a translation member's id (the writer stores
+ * the group), and queried with group ids, member ids (read as their group) and an unknown id.
  */
 import type {
   CollectionSettings,
@@ -28,7 +30,14 @@ export interface World {
   slugs: number;
   readonly image: string;
   readonly now: number;
+  /** RFC-0045: the `places` groups references may name, and their translations' own ids. */
+  places?: { readonly groups: readonly string[]; readonly members: readonly string[] };
 }
+
+/** The collection the pool's references target (no list fields of its own). */
+export const PLACES = "places";
+/** An id that names no entry: matches nothing. */
+const UNKNOWN_ID = "entry_01HZX8K3QNOWHERE";
 
 /** A seeded uniform generator in [0, 1) (as `packages/schedules/test/oracle.test.ts`). */
 export function mulberry32(seed: number): Gen {
@@ -134,6 +143,15 @@ function pool(g: Gen): FieldDefinition[] {
     { key: "u", type: "url", labels: L("U"), localized: loc() },
     { key: "r", type: "richText", labels: L("R"), localized: loc() },
     { key: "i", type: "image", labels: L("I"), localized: loc() },
+    { key: "p", type: "reference", labels: L("P"), localized: loc(), collections: [PLACES] },
+    {
+      key: "ps",
+      type: "reference",
+      labels: L("Ps"),
+      localized: loc(),
+      collections: [PLACES],
+      multiple: true,
+    },
   ] as FieldDefinition[];
 }
 
@@ -207,6 +225,13 @@ function randomValue(g: Gen, world: World, def: FieldDefinition): unknown {
       return pick(g, URLS);
     case "richText":
       return pick(g, RICH);
+    case "reference": {
+      const groups = world.places?.groups ?? [];
+      // a member's id sometimes: the writer stores its group (RFC-0045 §2.1)
+      const ids = [...groups, ...(g() < 0.3 ? (world.places?.members ?? []) : [])];
+      if (!def.multiple) return pick(g, ids);
+      return groups.filter(() => g() < 0.35);
+    }
     default:
       return world.image;
   }
@@ -254,6 +279,8 @@ function operands(g: Gen, world: World, def: FieldDefinition, seen: unknown[]): 
       return ["true", "false"];
     case "select":
       return def.options.map((o) => o.value);
+    case "reference":
+      return [...(world.places?.groups ?? []), ...(world.places?.members ?? []), UNKNOWN_ID];
     default:
       return [...strings, "a", "Hall", "x".repeat(100), "\uD800x", pick(g, URLS)].filter(
         (s) => s.length >= 1 && s.length <= 100,

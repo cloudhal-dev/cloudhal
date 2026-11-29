@@ -1,7 +1,8 @@
 /**
  * RFC-0042 §4, #110: the rows of `entry_list_values` for one entry. One row per listed field,
  * whether or not the entry has a value (so `ne`, `unset`, boolean `eq false` and missing values
- * last are answerable), plus one row per option a multiple select holds. Values are
+ * last are answerable), plus one row per option a multiple select holds, or per group id a
+ * multiple reference holds (RFC-0045 step 8a; a single reference's group id is in `text`). Values are
  * `resolveFields`, the evaluator's own resolution (a translation reads its original's
  * non-localized values), and numbers, days and instants are `sortKey`'s, so the table means what
  * `fields/query.ts` reads. Pure and Worker-safe.
@@ -102,8 +103,11 @@ export function fieldRows(
     }
     case "boolean":
       return [row(key, has, value === true ? 1 : 0, null)];
-    case "select": {
-      if (!def.multiple) return [row(key, has, null, typeof value === "string" ? value : null)];
+    case "select":
+    // RFC-0045 step 8a: a reference's group ids, as a select's option values (one row per id).
+    case "reference": {
+      if (!def.multiple)
+        return [row(key, has, null, typeof value === "string" ? textKey(value) : null)];
       const held = Array.isArray(value) ? value.filter((v) => typeof v === "string") : [];
       return [row(key, has, null, null), ...[...new Set(held)].map((o) => row(key, 2, null, o))];
     }

@@ -495,8 +495,8 @@ describe("RFC-0045 over MCP (rollout step 5)", () => {
       ["speakers.person", ada.id, "Ada Lovelace"],
       ["venue", hall.id, "Main hall"],
     ]);
-    // Reference fields are not list fields before rollout step 8: where refuses them.
-    const where = await rejection(
+    // Not a list field of events yet: where refuses it (list fields only).
+    const unlisted = await rejection(
       call(
         w,
         "list_entries",
@@ -505,7 +505,57 @@ describe("RFC-0045 over MCP (rollout step 5)", () => {
         where: [{ field: "venue", op: "eq", value: hall.id }],
       }),
     );
-    expect(where.code).toBe("invalid_query");
+    expect(unlisted.code).toBe("invalid_query");
+    // RFC-0045 step 8a: listed, it filters by group id; a member's own id reads as its group's
+    const site = (await w.store.getSite(w.site.id)) as Site;
+    const events = site.collections?.events ?? {};
+    await w.store.updateSite({
+      ...site,
+      collections: { ...site.collections, events: { ...events, listFields: ["venue"] } },
+    });
+    const hallTr = await entry(w, "places", {
+      title: "Ana salon",
+      locale: "tr",
+      slug: hall.slug,
+      translation: {
+        group: hall.id,
+        method: "human",
+        source: { id: hall.id, locale: "en", rev: hall.rev, hash: await nodeHash(hall) },
+      },
+    });
+    for (const value of [hall.id, hallTr.id]) {
+      const byVenue = (
+        await call(
+          w,
+          "list_entries",
+        )({
+          collection: "events",
+          where: [{ field: "venue", op: "eq", value }],
+        })
+      ).result as { entries: { id: string }[] };
+      expect(
+        byVenue.entries.map((e) => e.id),
+        value,
+      ).toEqual([event.id]);
+    }
+    const elsewhere = (
+      await call(
+        w,
+        "list_entries",
+      )({
+        collection: "events",
+        where: [{ field: "venue", op: "ne", value: hall.id }],
+      })
+    ).result as { entries: { id: string }[] };
+    expect(elsewhere.entries.map((e) => e.id)).not.toContain(event.id);
+    const columns = (await call(w, "list_collections")({})).result as {
+      collections: { key: string; listFields?: { key: string; ops: string[] }[] }[];
+    };
+    expect(
+      columns.collections
+        .find((c) => c.key === "events")
+        ?.listFields?.find((f) => f.key === "venue")?.ops,
+    ).toEqual(["eq", "ne", "in", "set", "unset"]);
     const listed = (await call(w, "list_entries")({ collection: "places" })).result as {
       entries: { id: string; groupId: string }[];
     };

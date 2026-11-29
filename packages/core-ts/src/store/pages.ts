@@ -10,7 +10,7 @@ import { and, casUpdateStatement, hashIs, OpBatch, runOpBatch } from "../node-sq
 import { type Creatable, uniquenessKey } from "../nodes.ts";
 import { refuseListingFeatures } from "../references/listing-gate.ts";
 import type { StoreContext } from "./context.ts";
-import { checkPageQueries, pageFeatureUses } from "./page-queries.ts";
+import { canonicalPageQueries, checkPageQueries, pageFeatureUses } from "./page-queries.ts";
 import { checkPagePath, pageGuard } from "./site-permalinks.ts";
 import { checkLocalizedNode, checkTranslationLinks } from "./translations.ts";
 import type { NodeWriteOptions } from "./types.ts";
@@ -44,6 +44,8 @@ export class PageEngine {
     if (draft.siteId !== site.id) throw new Error("page.siteId must match site.id");
     checkReservedPath(draft.path);
     checkLocalizedNode("page", site, draft);
+    // RFC-0045 step 8a: reference conditions store group ids.
+    draft = await canonicalPageQueries(this.#ctx.sql, site, draft);
     // RFC-0042 §4: field queries run against the site this batch's site CAS writes over.
     await refuseListingFeatures(site.id, pageFeatureUses(site, draft), this.#ctx.graph.fieldTypes);
     checkPageQueries(site, draft);
@@ -97,10 +99,11 @@ export class PageEngine {
     await assertUnlocked(this.#ctx.sql, stored.siteId, [page.id], options.releaseEdit);
     await this.#ctx.checkGates(draft.siteId, stored.availability, draft.availability);
     const refs = await this.#ctx.assets.planRefs("page", draft.siteId, draft, stored);
-    const next = refs.node;
-    await checkPagePath(this.#ctx, next);
-    const site = await this.#ctx.graph.getSite(next.siteId);
-    if (!site) throw new NotFoundError("site", next.siteId);
+    await checkPagePath(this.#ctx, refs.node);
+    const site = await this.#ctx.graph.getSite(refs.node.siteId);
+    if (!site) throw new NotFoundError("site", refs.node.siteId);
+    // RFC-0045 step 8a: reference conditions store group ids.
+    const next = await canonicalPageQueries(this.#ctx.sql, site, refs.node);
     checkLocalizedNode("page", site, next);
     // RFC-0042 §4: a changed field query holds only against the site it was checked with.
     const uses = pageFeatureUses(site, next, stored);

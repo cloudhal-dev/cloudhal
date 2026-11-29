@@ -22,10 +22,12 @@ import type {
 import {
   compareByField,
   matchesFieldQuery,
+  memberGroup,
   originalsOf,
   parseFieldQuery,
   type ResolvedFields,
   resolveFields,
+  withGroupIds,
 } from "@cloudhal/core-ts/fields";
 import { matches } from "@cloudhal/core-ts/filter";
 import type { GraphSource } from "./source.ts";
@@ -101,6 +103,18 @@ function termPredicate(input: EntryQueryInput): ((e: ContentEntry) => boolean) |
   }
 }
 
+/** The group of an entry this source shows, by id (`COALESCE(translation.group, id)`). */
+function groupLookup(input: EntryQueryInput): (id: string) => string | undefined {
+  let groups: Map<string, string> | undefined;
+  return (id) => {
+    if (!groups) {
+      groups = new Map();
+      for (const e of [...input.published, ...input.candidates]) groups.set(e.id, memberGroup(e));
+    }
+    return groups.get(id);
+  };
+}
+
 /** Runs a query over what a source shows. Pure. */
 export function evaluateEntryQuery(input: EntryQueryInput): FieldEntryResult {
   const { site, query: q } = input;
@@ -110,7 +124,9 @@ export function evaluateEntryQuery(input: EntryQueryInput): FieldEntryResult {
   const byTerms = termPredicate(input);
   let rows = input.candidates.filter((e) => !byTerms || byTerms(e));
   if (q.where?.length || q.orderBy) {
-    const parsed = parseFieldQuery(site, q.collection, { where: q.where, orderBy: q.orderBy });
+    // RFC-0045 step 8a: a member's id in a reference condition reads as its group's.
+    const where = withGroupIds(site, q.collection, q.where, groupLookup(input));
+    const parsed = parseFieldQuery(site, q.collection, { where, orderBy: q.orderBy });
     if (!parsed.ok) {
       const shown = parsed.issues.map((i) => `${i.path}: ${i.message}`).join("; ");
       console.warn(`cloudhal: query on ${q.collection} matches nothing: ${shown}`);

@@ -3,6 +3,7 @@ import type {
   FieldCondition,
   FieldDefinition,
   FieldOrder,
+  Site,
 } from "@cloudhal/core-contracts";
 import {
   FIELD_QUERY_LIMITS,
@@ -15,9 +16,11 @@ import {
 import { Button, Checkbox, Input, Link, Select, Text } from "@cloudhal/ui";
 import { Plus, Trash } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
+import { Suspense } from "react";
 import { useI18n } from "../../i18n/index.tsx";
 import { api } from "../../lib/api.ts";
 import { listFieldDefs, sortable, timeKind } from "../../lib/listings.ts";
+import { ReferenceCondition } from "./ReferenceListingLazy.tsx";
 
 const NONE = "__none";
 
@@ -35,6 +38,11 @@ export function freshCondition(
   if (def.type === "date" || def.type === "datetime")
     return { field: def.key, op: chosen, value: noNow ? "" : NOW };
   if (def.type === "boolean") return { field: def.key, op: chosen, value: "true" };
+  // RFC-0045 step 8a: chosen with the picker; `in` starts with none.
+  if (def.type === "reference")
+    return chosen === "in"
+      ? { field: def.key, op: chosen }
+      : { field: def.key, op: chosen, value: "" };
   if (def.type === "select") {
     const first = def.options[0]?.value ?? "";
     return chosen === "in"
@@ -111,6 +119,7 @@ export function ContentListQuery({
             defs={defs}
             label={label}
             defaultLocale={site.data?.defaultLocale ?? "en"}
+            site={site.data}
             errors={issueAt(`where/${i}`).map((x) => x.message)}
             onChange={(next) => setWhere(where.map((w, j) => (j === i ? next : w)))}
             onRemove={() => setWhere(where.filter((_, j) => j !== i))}
@@ -182,7 +191,9 @@ export function ContentListQuery({
 
 /**
  * One condition: field, operator (only its type's), the value control, remove. Shared with the
- * fields builder's reference conditions (RFC-0045 §5), which pass `noNow`.
+ * fields builder's reference conditions (RFC-0045 §5), which pass `noNow`. With `site`, a
+ * reference field's value is chosen with the entry picker (step 8a), on a row of its own; without
+ * it, typed as a group id.
  */
 export function ConditionRow({
   cond,
@@ -193,6 +204,7 @@ export function ConditionRow({
   onChange,
   onRemove,
   noNow = false,
+  site,
 }: {
   cond: FieldCondition;
   defs: readonly FieldDefinition[];
@@ -203,6 +215,8 @@ export function ConditionRow({
   onRemove: () => void;
   /** No `now` operand: dates are always a date (a reference's `where`). */
   noNow?: boolean;
+  /** The site, for a reference value's picker (step 8a). */
+  site?: Site | undefined;
 }) {
   const { t } = useI18n("listings");
   const c = "listings.contentList";
@@ -231,7 +245,7 @@ export function ConditionRow({
           )}
           data-testid={`condition-op-${cond.field}`}
         />
-        {def && (
+        {def && (def.type !== "reference" || !site) && (
           <ValueControl
             cond={cond}
             def={def}
@@ -248,6 +262,17 @@ export function ConditionRow({
           title={t(`${c}.remove`)}
           onClick={onRemove}
         />
+        {def?.type === "reference" && site && cond.op !== "set" && cond.op !== "unset" && (
+          <Suspense fallback={null}>
+            <ReferenceCondition
+              site={site}
+              def={def}
+              cond={cond}
+              label={t(`${c}.value`)}
+              onChange={onChange}
+            />
+          </Suspense>
+        )}
       </div>
       {errors.map((e) => (
         <Text key={e} variant="error" size="sm">

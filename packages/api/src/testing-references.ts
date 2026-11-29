@@ -242,6 +242,45 @@ export function describeReferencesApi(label: string, factory: ApiStoreFactory): 
       expect(bad.body.error).toBe("unknown_entry");
     });
 
+    it("lists entries by a listed reference field, a member's id read as its group (step 8a)", async () => {
+      const hall = await entry("places", { title: "Main Hall" });
+      const annex = await entry("places", { title: "Annex" });
+      const launch = await entry("events", { title: "Launch", fields: { venue: hall.id } });
+      await entry("events", { title: "Other", fields: { venue: annex.id } });
+      const tr = await entry("places", {
+        title: "Ana salon",
+        locale: "tr",
+        slug: hall.slug,
+        translation: {
+          group: hall.id,
+          method: "human",
+          source: { id: hall.id, locale: "en", rev: hall.rev, hash: await nodeHash(hall) },
+        },
+      });
+      const current = (await store.getSite(site.id)) as Site;
+      const events = current.collections?.events ?? {};
+      await store.updateSite({
+        ...current,
+        collections: { ...current.collections, events: { ...events, listFields: ["venue"] } },
+      });
+      for (const value of [hall.id, tr.id]) {
+        const where = encodeURIComponent(JSON.stringify([{ field: "venue", op: "eq", value }]));
+        const res = await call(`/api/sites/${site.id}/entries?collection=events&where=${where}`);
+        expect(res.status, JSON.stringify(res.body)).toBe(200);
+        const list = (Array.isArray(res.body) ? res.body : res.body.entries) as { id: string }[];
+        expect(
+          list.map((e) => e.id),
+          value,
+        ).toEqual([launch.id]);
+      }
+      const bad = encodeURIComponent(
+        JSON.stringify([{ field: "venue", op: "lt", value: hall.id }]),
+      );
+      const refused = await call(`/api/sites/${site.id}/entries?collection=events&where=${bad}`);
+      expect(refused.status).toBe(422);
+      expect(refused.body.error).toBe("invalid_query");
+    });
+
     it("asks a delete first (dryRun=1): the store's refusal with its referrers, and nothing deleted", async () => {
       const hall = await entry("places", { title: "Main Hall" });
       const garden = await entry("places", { title: "Garden" });

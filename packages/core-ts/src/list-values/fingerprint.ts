@@ -63,7 +63,8 @@ export async function listFingerprint(site: SiteFields, collection: string): Pro
     canonicalJson({
       // 2: RFC-0045 OQ 14, `resolveFields` no longer lends a relinked original's values, so rows
       // built under format 1 rebuild once (`lists.backfill`; listings scan until then).
-      format: 2,
+      // 3: RFC-0045 step 8a, reference rows hold their group ids (before: "has a value" only).
+      format: 3,
       sort: settings?.sort ?? "newest",
       listFields,
       defs,

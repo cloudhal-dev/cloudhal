@@ -84,7 +84,7 @@ export function listingGateCases(storage: () => { sql: SqlDriver; blobs: BlobSto
         name: "Listing gate",
         slug: `listing-gate-site-${n}`,
         defaultLocale: "en",
-        locales: ["en"],
+        locales: ["en", "tr"],
         domains: [],
         pageIds: [],
         theme: { name: "blog" },
@@ -128,22 +128,26 @@ export function listingGateCases(storage: () => { sql: SqlDriver; blobs: BlobSto
         sections,
       }) as unknown as Page;
 
-    it("a repeater or a reference cannot be newly listed; a text field can", async () => {
+    it("a repeater cannot be newly listed; a reference can, where the renderer reads fields: 3 (8a)", async () => {
       const s = await site();
-      for (const key of ["speakers", "venue"]) {
-        const r = await refusal(open().updateSite(withListFields(await fresh(s), ["city", key])));
-        expect(r, key).toEqual({
-          code: "list_field_type",
-          paths: ["collections/events/listFields/1"],
-        });
-      }
-      // the renderer's version does not matter: the type takes no operator yet (8a gives references some)
+      const repeater = await refusal(
+        open().updateSite(withListFields(await fresh(s), ["city", "speakers"])),
+      );
+      expect(repeater).toEqual({
+        code: "list_field_type",
+        paths: ["collections/events/listFields/1"],
+      });
+      // a renderer at fields: 2 (or none): the gate refuses the new reference listing
       expect(
-        (await refusal(open(TYPES_ONLY).updateSite(withListFields(await fresh(s), ["venue"]))))
-          .code,
-      ).toBe("list_field_type");
+        await refusal(
+          open(TYPES_ONLY).updateSite(withListFields(await fresh(s), ["city", "venue"])),
+        ),
+      ).toEqual({
+        code: "reference_listings_unsupported",
+        paths: ["collections/events/listFields/1"],
+      });
       expect(
-        (await refusal(open().updateSite(withListFields(await fresh(s), ["city"])))).code,
+        (await refusal(open().updateSite(withListFields(await fresh(s), ["city", "venue"])))).code,
       ).toBe("ok");
     });
 
@@ -165,27 +169,31 @@ export function listingGateCases(storage: () => { sql: SqlDriver; blobs: BlobSto
       expect((await refusal(open().updateSite(again))).code).toBe("list_field_type");
     });
 
-    it("a listed field retyped into a reference is list_field_type (change_field_type)", async () => {
+    it("a listed field retyped: into a repeater is list_field_type, into a reference needs fields: 3", async () => {
       const s = await site();
       await open().updateSite(withListFields(await fresh(s), ["host"]));
-      const r = await refusal(
-        runFieldOperation(
-          open(),
-          s.id,
-          {
-            op: "change_field_type",
-            collection: "events",
-            key: "host",
-            type: "reference",
-            collections: ["places"],
-          },
-          { actor: human, dryRun: true },
-        ),
+      const retype = (store: SiteGraphStore, to: Record<string, unknown>) =>
+        refusal(
+          runFieldOperation(
+            store,
+            s.id,
+            { op: "change_field_type", collection: "events", key: "host", ...to } as never,
+            { actor: human, dryRun: true },
+          ),
+        );
+      const toReference = { type: "reference", collections: ["places"] };
+      const toRepeater = {
+        type: "repeater",
+        subFields: [{ key: "name", type: "text", labels: L("Name") }],
+      };
+      expect((await retype(open(), toRepeater)).code).toBe("list_field_type");
+      expect((await retype(open(TYPES_ONLY), toReference)).code).toBe(
+        "reference_listings_unsupported",
       );
-      expect(r.code).toBe("list_field_type");
+      expect((await retype(open(), toReference)).code).toBe("ok");
     });
 
-    it("a section condition on a reference needs fields: 3, before any query check", async () => {
+    it("a section condition on a reference needs fields: 3, before any other query check", async () => {
       const s = await grandfather(await site(), ["venue"]);
       const where = [{ field: "venue", op: "eq", value: "entry_01HZX8K3QPLACE" }];
       for (const store of [open(TYPES_ONLY), open({ supported: () => false })]) {
@@ -195,11 +203,14 @@ export function listingGateCases(storage: () => { sql: SqlDriver; blobs: BlobSto
           paths: ["sections/0/where/0/field"],
         });
       }
-      // a renderer at 3: the gate lets it through to the query check (operators come with 8a)
+      // a renderer at 3: the condition is a query like any other (8a)
       const r = await refusal(open().createPage(await fresh(s), page(s, [list(where)])));
-      expect(r.code).toBe("invalid_query");
+      expect(r.code).toBe("ok");
       // an update that adds the condition is refused the same way; one that keeps it is not checked
-      const { page: plain } = await open().createPage(await fresh(s), page(s, [list(undefined)]));
+      const { page: plain } = await open().createPage(await fresh(s), {
+        ...page(s, [list(undefined)]),
+        path: `/listing-gate-${n}-plain`,
+      });
       const updated = await refusal(
         open(TYPES_ONLY).updatePage({ ...plain, sections: [list(where)] }),
       );
@@ -207,6 +218,48 @@ export function listingGateCases(storage: () => { sql: SqlDriver; blobs: BlobSto
       expect(
         (await refusal(open(TYPES_ONLY).updatePage({ ...plain, title: "Events!" }))).code,
       ).toBe("ok");
+    });
+
+    it("8a: a section's reference condition stores group ids (a member's id reads as its group's)", async () => {
+      const s = await site();
+      await open().updateSite(withListFields(await fresh(s), ["venue"]));
+      const made = (over: Record<string, unknown>) =>
+        open().createContentEntry({
+          siteId: s.id,
+          collection: "places",
+          slug: `hall-${n}`,
+          locale: "en",
+          status: "published",
+          title: "Hall",
+          body: { format: "markdown", value: "Body" },
+          fields: {},
+          tags: [],
+          author: human,
+          ...over,
+        } as never);
+      const hall = await made({});
+      const tr = await made({
+        locale: "tr",
+        title: "Salon",
+        translation: {
+          group: hall.id,
+          method: "human",
+          source: {
+            id: hall.id,
+            locale: "en",
+            rev: hall.rev,
+            hash: (
+              await storage().sql.get<{ hash: string }>("SELECT hash FROM nodes WHERE id = ?", [
+                hall.id,
+              ])
+            )?.hash,
+          },
+        },
+      });
+      const where = [{ field: "venue", op: "in", values: [tr.id, hall.id] }];
+      const { page: written } = await open().createPage(await fresh(s), page(s, [list(where)]));
+      const stored = written.sections[0] as Extract<Section, { kind: "contentList" }>;
+      expect(stored.where).toEqual([{ field: "venue", op: "in", values: [hall.id] }]);
     });
 
     it("bundles: a reference list field in the working site or a snapshot's site needs fields: 3", async () => {

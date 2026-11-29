@@ -68,6 +68,50 @@ const DEFS: [FieldDefinition, ...FieldDefinition[]] = [
   },
 ];
 
+/** RFC-0045: a repeater (never listable) and a reference to `places` (listable from step 8a). */
+const SPEAKERS = {
+  key: "speakers",
+  type: "repeater",
+  labels: L("Speakers"),
+  localized: false,
+  fields: [{ key: "name", type: "text", labels: L("Name") }],
+} as FieldDefinition;
+const PLACE = {
+  key: "place",
+  type: "reference",
+  labels: L("Place"),
+  localized: false,
+  collections: ["places"],
+} as FieldDefinition;
+const HALL = "entry_01HZX8K3QHALL01";
+const HALL_TR = "entry_01HZX8K3QHALLTR";
+const GROUPS = "/api/sites/site_1/entries/groups";
+const hallCards = {
+  status: 200,
+  body: {
+    groups: {
+      [HALL]: [
+        {
+          groupId: HALL,
+          id: HALL,
+          title: "Main hall",
+          collection: "places",
+          status: "published",
+          locale: "en",
+        },
+        {
+          groupId: HALL,
+          id: HALL_TR,
+          title: "Ana salon",
+          collection: "places",
+          status: "published",
+          locale: "tr",
+        },
+      ],
+    },
+  },
+};
+
 function siteWith(settings: Record<string, unknown> = {}): Site {
   return {
     schemaVersion: 1,
@@ -315,22 +359,8 @@ describe("Collection settings › stage 3 cards", () => {
     expect(screen.getByText(en.errors.api.list_field_in_use)).toBeInTheDocument();
   });
 
-  it("Listing fields: offers no repeater or reference, and names saved ones no list can use (RFC-0045 Amended in 8)", async () => {
-    const speakers = {
-      key: "speakers",
-      type: "repeater",
-      labels: L("Speakers"),
-      localized: false,
-      fields: [{ key: "name", type: "text", labels: L("Name") }],
-    } as FieldDefinition;
-    const place = {
-      key: "place",
-      type: "reference",
-      labels: L("Place"),
-      localized: false,
-      collections: ["places"],
-    } as FieldDefinition;
-    const plain = siteWith({ fields: [...DEFS, speakers, place] });
+  it("Listing fields: offers a reference but no repeater, and names saved repeaters only (RFC-0045 step 8a)", async () => {
+    const plain = siteWith({ fields: [...DEFS, SPEAKERS, PLACE] });
     render(
       wrap(
         <ListFieldsSection
@@ -345,12 +375,30 @@ describe("Collection settings › stage 3 cards", () => {
       await screen.findByRole("combobox", { name: "Add a listing field" }),
     );
     expect(names).toContain("Starts");
+    expect(names).toContain("Place");
     expect(names).not.toContain("Speakers");
-    expect(names).not.toContain("Place");
     expect(screen.queryByTestId("list-fields-unusable")).toBeNull();
     cleanup();
-    // a site that listed them before step 8: kept, and named
-    const old = siteWith({ fields: [...DEFS, speakers, place], listFields: ["speakers", "seats"] });
+    // a listed reference is usable now: no banner for it
+    const listed = siteWith({ fields: [...DEFS, SPEAKERS, PLACE], listFields: ["place", "seats"] });
+    render(
+      wrap(
+        <ListFieldsSection
+          site={listed}
+          collection="events"
+          settings={listed.collections?.events ?? {}}
+          readOnlyReason={undefined}
+        />,
+      ),
+    );
+    await screen.findByTestId("list-field-rows");
+    expect(screen.queryByTestId("list-fields-unusable")).toBeNull();
+    cleanup();
+    // a site that listed a repeater before step 8: kept, and named (the reference is not)
+    const old = siteWith({
+      fields: [...DEFS, SPEAKERS, PLACE],
+      listFields: ["speakers", "place", "seats"],
+    });
     render(
       wrap(
         <ListFieldsSection
@@ -363,6 +411,7 @@ describe("Collection settings › stage 3 cards", () => {
     );
     const banner = await screen.findByTestId("list-fields-unusable");
     expect(banner).toHaveTextContent("Speakers");
+    expect(banner).not.toHaveTextContent("Place");
     expect(banner).not.toHaveTextContent("Seats");
     expect(en.errors.api.list_field_type).toBeTruthy();
     expect(en.errors.api.reference_listings_unsupported).toBeTruthy();
@@ -650,6 +699,38 @@ describe("Collection list › listing fields", () => {
       expect(fetch.mock.calls.some(([u]) => String(u).includes("cursor=next1"))).toBe(true),
     );
   });
+
+  it("a reference column shows its targets' titles, and filters by a chosen entry (RFC-0045 step 8a)", async () => {
+    nav.search = { f_place: `is:${HALL}` };
+    const site = siteWith({ fields: [...DEFS, PLACE], listFields: ["place"] });
+    const fetch = serve(
+      ...routes(site),
+      on("GET", GROUPS, hallCards),
+      on("GET", "/api/sites/site_1/entries", {
+        status: 200,
+        body: { entries: [entry("launch", { place: HALL }), entry("other", {})], total: 2 },
+      }),
+    );
+    render(wrap(<ArticlesPage />));
+    const row = await waitFor(() => {
+      const r = document.querySelector('tr[data-entry-id="launch"]');
+      expect(r).not.toBeNull();
+      return r as HTMLElement;
+    });
+    await waitFor(() =>
+      expect(row.querySelector('[data-list-cell="place"]')).toHaveTextContent("Main hall"),
+    );
+    const urls = fetch.mock.calls.map(([u]) => decodeURIComponent(String(u)));
+    expect(urls.find((u) => u.includes("where="))).toContain(
+      `where=[{"field":"place","op":"eq","value":"${HALL}"}]`,
+    );
+    // one groups read for the page's cells and the filter's chosen entry
+    expect(urls.filter((u) => u.includes("/entries/groups")).length).toBeLessThanOrEqual(2);
+    expect(await screen.findByRole("combobox", { name: "Place" })).toHaveTextContent(
+      "Place: Main hall",
+    );
+    expect(screen.getByTestId("list-filter-pick-place")).toHaveTextContent("Choose Place…");
+  });
 });
 
 describe("Create listing page", () => {
@@ -763,6 +844,36 @@ describe("Page editor › content list conditions", () => {
     expect(current().orderBy).toEqual({ field: "startsAt", direction: "desc" });
     fireEvent.click(screen.getByRole("button", { name: "Remove condition" }));
     expect(current()).not.toHaveProperty("where");
+  });
+
+  it("a reference condition picks its value with the entry picker (RFC-0045 step 8a)", async () => {
+    serve(
+      on("GET", "/api/sites/site_1", {
+        status: 200,
+        body: siteWith({ fields: [...DEFS, PLACE], listFields: ["place"] }),
+      }),
+      on("GET", GROUPS, hallCards),
+    );
+    render(wrap(<Harness initial={base} />));
+    fireEvent.click(await screen.findByTestId("add-condition"));
+    expect(current().where).toEqual([{ field: "place", op: "eq", value: "" }]);
+    const row = document.querySelector('[data-condition="place"]') as HTMLElement;
+    expect(await optionNames(within(row).getByRole("combobox", { name: "Condition" }))).toEqual([
+      "is",
+      "is not",
+      "is one of",
+      "has a value",
+      "is empty",
+    ]);
+    // the editor's picker, not a text box
+    expect(await within(row).findByRole("button", { name: "Choose entry" })).toBeInTheDocument();
+    expect(within(row).queryByTestId("condition-value-place")).toBeNull();
+    cleanup();
+    // a stored target shows by its title
+    render(
+      wrap(<Harness initial={{ ...base, where: [{ field: "place", op: "eq", value: HALL }] }} />),
+    );
+    expect(await screen.findByText("Main hall")).toBeInTheDocument();
   });
 
   it("shows the save's invalid_query issues on their row, and a hint without listing fields", async () => {

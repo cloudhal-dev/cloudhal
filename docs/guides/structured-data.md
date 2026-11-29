@@ -68,8 +68,11 @@ An entry whose required values are missing emits **no** preset document (Google 
 | `select` | `eq ne in set unset` (with `multiple`: contains, contains any) | no | option values (`values` for `in`, up to 20) |
 | `text`, `url` | `eq set unset` | no | the exact string |
 | `richText`, `image` | `set unset` | no | none |
+| `reference` | `eq ne in set unset` (with `multiple`: contains, contains any) | no | an entry's `groupId` (`values` for `in`, up to 20) |
 
-A repeater (a list of items) cannot be a listing field (`422 list_field_type`), and neither can a reference until listings by reference arrive (RFC-0045 rollout step 8). A collection that listed one before keeps it, but no condition can use it: `cloudhal import --dry-run` and Studio's "Listing fields" name such fields so you can remove them.
+**References** (RFC-0045 step 8a) compare translation group ids, the values a reference stores: "events at this venue" is `{"field":"venue","op":"eq","value":"entry_…"}`. A member's own id (a translation's, as `list_entries` returns it) reads as its group's, and a translation filters by its original's non-localized reference. On Cloudflare a reference listing field and conditions on it need a site Worker that reads them (`409 reference_listings_unsupported` until then; the release that turns them on says so). Studio picks the entry with the editor's picker, in content list conditions and in the collection list's filters, and shows the targets' titles as the column.
+
+A repeater (a list of items) cannot be a listing field (`422 list_field_type`). A collection that listed one before keeps it, but no condition can use it: `cloudhal import --dry-run` and Studio's "Listing fields" name such fields so you can remove them.
 
 Entries without a value sort last in both directions; ties fall back to the section's or collection's `sort`, then the id. Not offered: text sorting (collation differs between SQL and browsers), `contains`/`LIKE` (search covers it), OR, and offsets on `now`. A translation filters by its original's non-localized values.
 

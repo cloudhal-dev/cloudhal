@@ -50,7 +50,7 @@ function useListLabels(t: FT): ReferenceListLabels {
   );
 }
 
-function usePickerLabels(t: FT, multiple: boolean, collections: string): EntryPickerLabels {
+export function usePickerLabels(t: FT, multiple: boolean, collections: string): EntryPickerLabels {
   return useMemo(() => {
     const p = "fields.reference.picker" as const;
     return {

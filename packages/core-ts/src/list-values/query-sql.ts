@@ -87,7 +87,7 @@ interface Frag {
   readonly params: readonly SqlValue[];
 }
 
-/** One condition: a predicate on its field row, or on its option rows (a multiple select). */
+/** One condition: a predicate on its field row, or on its option rows (a multiple select or reference). */
 interface Compiled {
   readonly key: string;
   readonly def: FieldDefinition;
@@ -108,7 +108,7 @@ const join = (parts: readonly Frag[], sep = " AND "): Frag => ({
 
 const COMPARE: Record<string, string> = { lt: "<", lte: "<=", gt: ">", gte: ">=" };
 /** Field types whose rows never hold `num` (so `num IS NULL` lets a seek reach `text`). */
-const TEXTUAL = new Set(["select", "text", "url", "richText", "image"]);
+const TEXTUAL = new Set(["select", "reference", "text", "url", "richText", "image"]);
 
 function presence(c: ParsedCondition): Omit<Compiled, "key" | "def" | "unique"> | undefined {
   if (c.op === "set") return { on: "row", rank: 5, pred: (a) => frag(`${a}.has = 1`) };
@@ -124,7 +124,8 @@ function ordered(c: ParsedCondition, k: number): Omit<Compiled, "key" | "def" | 
 }
 
 function select(c: ParsedCondition, values: string[]): Omit<Compiled, "key" | "def" | "unique"> {
-  const multiple = c.def.type === "select" && c.def.multiple === true;
+  const multiple =
+    (c.def.type === "select" || c.def.type === "reference") && c.def.multiple === true;
   const one = values[0] as string;
   const test = (a: string) =>
     c.op === "in"
@@ -161,6 +162,7 @@ function compileCondition(c: ParsedCondition, now: number, zone: string): Compil
       };
     }
     case "select":
+    case "reference":
       if (strings.some((s) => s === undefined)) return "a select operand that is not a string";
       return { ...base, ...select(c, strings as string[]) };
     case "text":
