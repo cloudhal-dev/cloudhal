@@ -144,7 +144,7 @@ The site Worker needs the site's id in its config (`CLOUDHAL_SITE_ID`). Open que
 | `ANALYTICS` analytics engine, `ANALYTICS_SQL` | absent (optional bindings) | analytics off on self-host for now |
 | `ANALYTICS_RL`, `COMMENTS_RL` ratelimit | `/workerd/ratelimit.js` | counts are per process, not per cluster; acceptable for these soft limits |
 | `EMAIL` send_email | **new:** an SMTP sender Worker (`CLOUDHAL_SMTP_URL`) behind the same binding | *Done (#291):* the `smtp` Worker's default entrypoint has the binding's `send` (JS RPC), over STARTTLS or implicit TLS only, through its own `smtp-network` |
-| `BROWSER` | **new:** optional Chrome sidecar over CDP | follow-up PR, removes the "no `render_page`" limit |
+| `BROWSER` | **new:** optional Chrome sidecar over CDP | *Done (#292):* `CLOUDHAL_BROWSER_URL` becomes an `ExternalServer` bound to the admin Worker as `BROWSER_CDP`. `devtoolsRenderer` drives it with the shared `cdpSession`, one browser context per render. The browser opens only the page's signed preview link, at `CLOUDHAL_RENDER_ORIGIN` |
 | `AI` | REST with `CLOUDHAL_AI_TOKEN`, as today | unchanged |
 
 ### 7. Health, readiness and shutdown

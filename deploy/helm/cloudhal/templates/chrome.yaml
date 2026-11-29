@@ -1,0 +1,95 @@
+{{- if .Values.chrome.enabled }}
+{{- $fullname := include "cloudhal.fullname" . }}
+# A headless Chrome for render_page (RFC-0047 §6, #292). It has no Ingress or route, and only this
+# release's instances may reach its DevTools port. They open in it only a page's own signed
+# preview link, at http://<release>:<site port>, one browser context per render.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-chrome
+  labels:
+    {{- include "cloudhal.labels" . | nindent 4 }}
+    app.kubernetes.io/component: chrome
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Chart.Name }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: chrome
+  template:
+    metadata:
+      labels:
+        {{- include "cloudhal.labels" . | nindent 8 }}
+        app.kubernetes.io/component: chrome
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: chrome
+          image: "{{ .Values.chrome.image.repository }}:{{ .Values.chrome.image.tag }}"
+          ports:
+            - name: devtools
+              containerPort: 9222
+          readinessProbe:
+            tcpSocket: { port: devtools }
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.chrome.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-chrome
+  labels:
+    {{- include "cloudhal.labels" . | nindent 4 }}
+    app.kubernetes.io/component: chrome
+spec:
+  selector:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: chrome
+  ports:
+    - name: devtools
+      port: 9222
+      targetPort: devtools
+{{- if .Values.networkPolicy.enabled }}
+---
+# Whoever reaches the DevTools port drives the browser: only this release's instances may.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullname }}-chrome
+  labels:
+    {{- include "cloudhal.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Chart.Name }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: chrome
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "cloudhal.selector" . | nindent 14 }}
+      ports:
+        - port: 9222
+{{- end }}
+{{- end }}

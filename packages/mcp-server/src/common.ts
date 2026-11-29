@@ -145,6 +145,12 @@ export interface RenderDeps {
   readonly limiter?: RenderLimiter | undefined;
   /** Per call (default 20 s). */
   readonly timeoutMs?: number | undefined;
+  /**
+   * Where this browser reaches the site, when that is not the site's public origin (RFC-0047,
+   * #292: a self-host Chrome sidecar on a private network, `http://cloudhal:8788`). The browser
+   * then opens the same signed preview link at this origin, also for a site with no domain yet.
+   */
+  readonly origin?: string | undefined;
 }
 
 /**

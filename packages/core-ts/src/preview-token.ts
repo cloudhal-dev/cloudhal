@@ -114,7 +114,11 @@ export function previewUrl(
   token: string,
 ): string | undefined {
   const origin = primaryOrigin(site);
-  if (!origin) return undefined;
+  return origin ? previewUrlAt(origin, path, token) : undefined;
+}
+
+/** The same link at another origin: `<origin>/<path>?cloudhal-preview=<token>`. */
+export function previewUrlAt(origin: string, path: string, token: string): string {
   const url = new URL(path.startsWith("/") ? path : `/${path}`, origin);
   url.searchParams.set("cloudhal-preview", token);
   return url.toString();

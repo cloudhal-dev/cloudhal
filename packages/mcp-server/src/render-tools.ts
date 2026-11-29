@@ -5,6 +5,7 @@
  * component behind each problem. Read-only: nothing is stored, and the preview link expires.
  */
 
+import { mintPreviewToken, previewUrlAt } from "@cloudhal/core-ts";
 import {
   id,
   obj,
@@ -126,6 +127,25 @@ function mergeContrast(
   );
 }
 
+/**
+ * The link the browser opens: the preview link, or the same signed link at `render.origin` for a
+ * browser that reaches the site only on a private network (RFC-0047, #292). Still the site's own
+ * preview of this page: no other URL is ever opened.
+ */
+async function renderTarget(
+  a: Record<string, unknown>,
+  ctx: ToolContext,
+  doc: { title: string; path: string; url: string | null },
+): Promise<{ title: string; path: string; url: string | null }> {
+  const origin = ctx.render?.origin;
+  if (!origin || !ctx.previewSecret) return doc;
+  const token = await mintPreviewToken(ctx.previewSecret, {
+    site: a.siteId as string,
+    target: "live",
+  });
+  return { ...doc, url: previewUrlAt(origin, doc.path, token) };
+}
+
 export function renderTools(previewDoc: PreviewDoc): ToolDefinition[] {
   return [
     {
@@ -229,7 +249,7 @@ export function renderTools(previewDoc: PreviewDoc): ToolDefinition[] {
       },
       handler: async (a, ctx) => {
         if (!a.pageId && !a.entryId) throw new ToolError("invalid", "pass pageId or entryId");
-        const doc = await previewDoc(a, ctx);
+        const doc = await renderTarget(a, ctx, await previewDoc(a, ctx));
         if (!ctx.render)
           throw new ToolError(
             "render_unavailable",

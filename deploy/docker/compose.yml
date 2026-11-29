@@ -7,6 +7,8 @@
 #                                               (Studio) and CLOUDHAL_SITE_URL (the site)
 #   docker compose --profile mail up -d       + Mailpit, which catches every mail Cloudhal sends
 #                                               (http://127.0.0.1:8025; see the mailpit service)
+#   docker compose --profile chrome up -d     + a headless Chrome for render_page (see the chrome
+#                                               service)
 # Every instance of an installation needs the same .env; this file runs one instance (the cluster
 # of one). More instances: deploy/swarm or deploy/helm.
 x-store: &store
@@ -59,6 +61,11 @@ services:
       CLOUDHAL_SMTP_CA_FILE: ${CLOUDHAL_SMTP_CA_FILE:-}
       CLOUDHAL_MAIL_FROM: ${CLOUDHAL_MAIL_FROM:-}
       CLOUDHAL_MAIL_FROM_NAME: ${CLOUDHAL_MAIL_FROM_NAME:-}
+      # render_page: Chrome's DevTools port (the chrome profile: http://chrome:9222), off when empty.
+      # The browser opens the site at CLOUDHAL_RENDER_ORIGIN (default http://cloudhal:8788).
+      CLOUDHAL_BROWSER_URL: ${CLOUDHAL_BROWSER_URL:-}
+      CLOUDHAL_RENDER_ORIGIN: ${CLOUDHAL_RENDER_ORIGIN:-}
+    networks: [default, render]
     volumes:
       - cloudhal-data:/data
       # The mail profile's certificate (empty without the profile).
@@ -155,6 +162,24 @@ services:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
     volumes:
       - mail-tls:/tls:ro
+
+  # The chrome profile: a headless Chrome for render_page (RFC-0047 §6). It publishes no port and
+  # sits on its own network with Cloudhal only, so it cannot reach the store; Cloudhal opens in it
+  # only a page's own signed preview link, one browser context per render. Set in .env:
+  #   CLOUDHAL_BROWSER_URL=http://chrome:9222
+  chrome:
+    profiles: [chrome]
+    image: chromedp/headless-shell:159.0.8154.34@sha256:5bb2432d550896f4cb4266c367c48d82e6e2ed61f71ced68687bb175d62ce312
+    restart: unless-stopped
+    shm_size: 512m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [render]
+
+networks:
+  default:
+  # Cloudhal and the chrome profile's browser, nothing else.
+  render:
 
 volumes:
   # Each instance's Durable Object files (they replicate through the store) and the v2 marker.

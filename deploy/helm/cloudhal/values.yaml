@@ -103,6 +103,24 @@ mail:
     name: ""
     key: ca.pem
 
+# render_page (the agents' screenshot tool) through a headless Chrome. `enabled` runs one in this
+# release, reachable only from its instances; `url` names one of your own instead
+# (http://chrome.tools:9222, Chrome's DevTools port). The instances open in it only a page's own
+# signed preview link, at `renderOrigin` (default: this release's Service, http://<release>:8788).
+chrome:
+  enabled: false
+  url: ""
+  renderOrigin: ""
+  image:
+    repository: chromedp/headless-shell
+    tag: "159.0.8154.34@sha256:5bb2432d550896f4cb4266c367c48d82e6e2ed61f71ced68687bb175d62ce312"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
 # Extra environment for the Cloudhal container (CLOUDHAL_AUTOMATIONS, …).
 extraEnv: []
 

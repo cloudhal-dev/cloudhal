@@ -289,4 +289,28 @@ describe("render_page (RFC-0021 §4)", () => {
     });
     expect(res.structuredContent).not.toHaveProperty("images");
   });
+
+  it("opens the same signed link at render.origin for a private browser, with or without a domain (#292)", async () => {
+    const at = async () => {
+      const log: string[] = [];
+      const render = {
+        renderer: fakeRenderer(log),
+        limiter: new RenderLimiter(),
+        origin: "http://cloudhal:8788",
+      };
+      const out = await runTool(def, { siteId, pageId, widths: [768] }, ctx({ render }), {
+        policy,
+      });
+      return { log, url: (out.result as { url: string }).url };
+    };
+    const withDomain = await at();
+    expect(withDomain.log[1]).toMatch(
+      /^open 768x\d+ light http:\/\/cloudhal:8788\/about\?cloudhal-preview=/,
+    );
+    expect(withDomain.url).toMatch(/^http:\/\/cloudhal:8788\/about\?cloudhal-preview=/);
+    const site = await store.getSite(siteId);
+    await store.updateSite({ ...(site as NonNullable<typeof site>), domains: [] });
+    const fresh = await at();
+    expect(fresh.log[1]).toMatch(/http:\/\/cloudhal:8788\/about\?cloudhal-preview=/);
+  });
 });

@@ -43,4 +43,14 @@
   ```
 
   Then add `cloudhal_smtp_url` to the `cloudhal` service's `secrets` and to the file's `secrets:` list (`external: true`), and set `CLOUDHAL_SMTP_URL_FILE: /run/secrets/cloudhal_smtp_url` and `CLOUDHAL_MAIL_FROM` in its `environment`. `smtp://` is STARTTLS and `smtps://` TLS from the start; a server without STARTTLS is refused. Without the secret, mail stays off.
+- **Screenshots (`render_page`):** add a headless Chrome to the stack, on the stack's network and with no published port, and point the instances at it:
+
+  ```yaml
+  chrome:
+    image: chromedp/headless-shell:159.0.8154.34
+    networks: [cloudhal]
+    deploy: { replicas: 1 }
+  ```
+
+  Add `CLOUDHAL_BROWSER_URL: http://chrome:9222` to the `cloudhal` service's `environment`. The browser opens only the page's signed preview link, at `http://cloudhal:8788` (`CLOUDHAL_RENDER_ORIGIN`). Pin the image by digest as `deploy/docker/compose.yml` does.
 - **External store:** to use an external S3 store, set `CLOUDHAL_S3_ENDPOINT` and the bucket, put its keys in the two `cloudhal_aws_*` secrets, and remove the `seaweedfs` service.
