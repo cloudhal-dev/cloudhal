@@ -137,7 +137,10 @@ const pushBundle = (
     body: JSON.stringify(bundle),
   });
 
-/** `bundle` with two RFC-0045 collections added to its site: places, and events naming them. */
+/**
+ * `bundle` with two RFC-0045 collections added to its site: venues, and gigs naming them, with the
+ * reference listed when `listed`.
+ */
 async function withReferences(bundle: SiteBundle, listed = false): Promise<SiteBundle> {
   const copy = structuredClone(bundle);
   const row = copy.nodes.find((n) => n.kind === "site");
@@ -152,11 +155,11 @@ async function withReferences(bundle: SiteBundle, listed = false): Promise<SiteB
   };
   const body = {
     ...site,
-    // listed too: step 8's gate (`fields: 3`) decides that part
     collections: {
       ...site.collections,
       venues: {},
-      gigs: { fields: [venue], listFields: ["venue"] },
+      // `listed`: step 8's gate (`fields: 3`) decides that part
+      gigs: { fields: [venue], ...(listed ? { listFields: ["venue"] } : {}) },
     },
   } as Site;
   row.body = canonicalJson(body);
