@@ -4,6 +4,7 @@
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { SqlDriver } from "@cloudhal/storage";
 import {
   type CloudhalAuth,
   createAuth,
@@ -11,6 +12,29 @@ import {
   trustedOriginsWithOwn,
 } from "./auth.ts";
 import { CLIENT_ADDRESS_HEADER } from "./tokens.ts";
+
+/**
+ * Better Auth's connection to the project's `data.db` (`AuthOptions.database`, its transactions in
+ * the file's lock, #342) and Cloudhal's driver on that same connection (`AuthOptions.sql`).
+ */
+export async function openAuthDatabase(
+  dataDir: string,
+): Promise<{ readonly database: unknown; readonly sql: SqlDriver }> {
+  const mod = await import("better-sqlite3");
+  const { BetterSqlite3Driver, SQLITE_BUSY_TIMEOUT_MS, sqliteFileLock } = await import(
+    "@cloudhal/storage/sqlite"
+  );
+  const { lockedAuthDatabase } = await import("./auth-sqlite.ts");
+  const file = path.join(dataDir, "data.db");
+  const database = new mod.default(file, { timeout: SQLITE_BUSY_TIMEOUT_MS });
+  database.pragma("journal_mode = WAL");
+  // the store's connection to this file takes the same lock (#342, auth-sqlite.ts)
+  const lock = sqliteFileLock(file);
+  return {
+    database: lockedAuthDatabase(database, lock),
+    sql: new BetterSqlite3Driver(database, { lock }),
+  };
+}
 
 /**
  * Node helper for `cloudhal studio`: opens the project's SQLite file for Better Auth and keeps a
@@ -36,16 +60,13 @@ export async function createAuthFor(options: {
   /** RFC-0044: run the OAuth authorization server (`mcpOauthFor` decides). */
   mcpOauth?: McpOauthServerOptions | undefined;
 }): Promise<CloudhalAuth> {
-  const mod = await import("better-sqlite3");
-  const { BetterSqlite3Driver } = await import("@cloudhal/storage/sqlite");
-  const database = new mod.default(path.join(options.dataDir, "data.db"));
-  database.pragma("journal_mode = WAL");
+  const { database, sql } = await openAuthDatabase(options.dataDir);
   const secret = process.env.BETTER_AUTH_SECRET ?? (await loadOrCreateSecret(options.dataDir));
   const origins = options.trustedOrigins ?? [];
   return createAuth({
     database,
     // Membership and invites run guarded statements on the same connection (RFC-0005).
-    sql: new BetterSqlite3Driver(database),
+    sql,
     baseURL: options.baseURL,
     secret,
     trustedOrigins: options.trustRequestOrigin
