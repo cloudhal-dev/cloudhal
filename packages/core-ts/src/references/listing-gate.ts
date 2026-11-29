@@ -6,6 +6,7 @@
  * capability says the site's renderer reads that version:
  *
  * - a reference field in a collection's `listFields` (`listingFeatureUses`);
+ * - a `ReferenceValueSource` in a collection's structured-data preset (step 8b; same function);
  * - a `contentList` section whose `where` or `orderBy` names a reference field
  *   (`sectionFeatureUses`).
  *
@@ -19,7 +20,7 @@ import type { FieldCondition, FieldDefinition } from "@cloudhal/core-contracts";
 import { InvariantError } from "../errors.ts";
 import { isBeingRemoved } from "../fields/migration.ts";
 import { isListableType } from "../fields/query.ts";
-import type { SiteFields } from "../fields/types.ts";
+import { type SiteFields, sameJson } from "../fields/types.ts";
 import {
   type FieldTypeSupport,
   REFERENCE_LISTINGS_VERSION,
@@ -57,7 +58,7 @@ function listsReference(site: SiteFields | undefined, collection: string, key: s
  * `stored` is undefined (a new site, a bundle).
  */
 export function listingFeatureUses(site: SiteFields, stored?: SiteFields): ListingFeatureUse[] {
-  const out: ListingFeatureUse[] = [];
+  const out: ListingFeatureUse[] = [...referenceSourceUses(site, stored)];
   for (const [collection, settings] of Object.entries(site.collections ?? {}))
     (settings?.listFields ?? []).forEach((key, i) => {
       if (!listsReference(site, collection, key)) return;
@@ -69,6 +70,30 @@ export function listingFeatureUses(site: SiteFields, stored?: SiteFields): Listi
         ),
       );
     });
+  return out;
+}
+
+/**
+ * Step 8b: the `ReferenceValueSource`s of `site`'s presets that `stored` does not have at the same
+ * path, exactly (a source that changes counts as new).
+ */
+function referenceSourceUses(
+  site: SiteFields,
+  stored: SiteFields | undefined,
+): ListingFeatureUse[] {
+  const out: ListingFeatureUse[] = [];
+  for (const [collection, settings] of Object.entries(site.collections ?? {}))
+    for (const [path, source] of Object.entries(settings?.structuredData?.properties ?? {})) {
+      if (source?.kind !== "reference") continue;
+      const before = stored?.collections?.[collection]?.structuredData?.properties[path];
+      if (stored && before && sameJson(before, source)) continue;
+      out.push(
+        use(
+          `collections/${collection}/structuredData/properties/${path}`,
+          `structured data from the reference ${source.field} needs the current site Worker`,
+        ),
+      );
+    }
   return out;
 }
 

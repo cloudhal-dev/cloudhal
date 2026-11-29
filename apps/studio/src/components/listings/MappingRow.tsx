@@ -1,6 +1,8 @@
 import type {
   EntryValueProperty,
   FieldDefinition,
+  ReferenceValueProperty,
+  Site,
   SiteValueProperty,
   StructuredDataSource,
 } from "@cloudhal/core-contracts";
@@ -10,12 +12,39 @@ import { Badge, Input, Select, Text } from "@cloudhal/ui";
 import { useI18n } from "../../i18n/index.tsx";
 import { type SourceOption, sourceOptions, vocabularyKeys } from "../../lib/listings.ts";
 
-/** The words of one source option ("Field: Starts", "Entry: Title", "Default: Entry: Summary"). */
-export function useSourceLabel(defs: readonly FieldDefinition[], defaultLocale: string) {
+/**
+ * The words of one source option ("Field: Starts", "Entry: Title", "Default: Entry: Summary",
+ * and, RFC-0045 step 8b, "From Venue: City"). `collections` name a reference's target fields.
+ */
+export function useSourceLabel(
+  defs: readonly FieldDefinition[],
+  defaultLocale: string,
+  collections?: Site["collections"],
+) {
   const { t, locale } = useI18n("listings");
   const sd = "listings.structuredData";
+  const labelOf = (list: readonly FieldDefinition[] | undefined, key: string) => {
+    const def = list?.find((d) => d.key === key);
+    return def ? fieldLabel(def, locale, defaultLocale) : key;
+  };
+  const reference = (field: string, read: { property?: string; targetField?: string }) => {
+    const def = defs.find((d) => d.key === field);
+    const target = def?.type === "reference" ? def.collections[0] : undefined;
+    const property =
+      read.targetField !== undefined
+        ? labelOf(target ? collections?.[target]?.fields : undefined, read.targetField)
+        : t(`${sd}.referenceProps.${(read.property ?? "title") as ReferenceValueProperty}`);
+    return t(`${sd}.sources.reference`, { label: labelOf(defs, field), property });
+  };
   const of = (source: StructuredDataSource | SourceOption): string => {
     switch (source.kind) {
+      case "reference":
+        if ("field" in source)
+          return reference(source.field, {
+            ...(source.property ? { property: source.property } : {}),
+            ...(source.targetField ? { targetField: source.targetField } : {}),
+          });
+        return reference(source.key ?? "", source.reference ?? {});
       case "field": {
         const key = "field" in source ? source.field : (source.key ?? "");
         const def = defs.find((d) => d.key === key);
@@ -47,7 +76,8 @@ export function useSourceLabel(defs: readonly FieldDefinition[], defaultLocale: 
 /**
  * One property of a structured-data preset: its path in mono, Required / One of these, a `Select`
  * offering only the sources that fit (its default first, fields of a fitting type, entry and site
- * properties, a fixed value where allowed), the fixed value (a vocabulary `Select` on enum paths),
+ * properties, a fixed value where allowed, a referenced entry's title, address, summary or fitting
+ * field), the fixed value (a vocabulary `Select` on enum paths),
  * and this path's issues.
  */
 export function MappingRow({
@@ -55,6 +85,7 @@ export function MappingRow({
   spec,
   defs,
   defaultLocale,
+  collections,
   choice,
   constant,
   issues,
@@ -65,6 +96,8 @@ export function MappingRow({
   spec: PathSpec;
   defs: readonly FieldDefinition[];
   defaultLocale: string;
+  /** The site's collections: a reference's target fields (RFC-0045 step 8b). */
+  collections?: Site["collections"];
   choice: string;
   constant: string;
   issues: readonly string[];
@@ -73,8 +106,8 @@ export function MappingRow({
 }) {
   const { t } = useI18n("listings");
   const sd = "listings.structuredData";
-  const label = useSourceLabel(defs, defaultLocale);
-  const options = sourceOptions(spec, defs);
+  const label = useSourceLabel(defs, defaultLocale, collections);
+  const options = sourceOptions(spec, defs, collections);
   const items = options.map((o) => ({
     value: o.value,
     label:

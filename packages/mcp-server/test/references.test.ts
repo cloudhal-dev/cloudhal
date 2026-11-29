@@ -566,6 +566,59 @@ describe("RFC-0045 over MCP (rollout step 5)", () => {
     expect(foreign.code).toBe("not_found");
   });
 
+  it("preview_structured_data reads a referenced entry's published member (step 8b)", async () => {
+    const current = (await w.store.getSite(w.site.id)) as Site;
+    await w.store.updateSite({
+      ...current,
+      collections: {
+        ...current.collections,
+        places: {
+          ...current.collections?.places,
+          fields: [{ key: "city", type: "text", labels: L("City"), localized: false }],
+        },
+        events: {
+          ...current.collections?.events,
+          structuredData: {
+            type: "Event",
+            properties: {
+              startDate: { kind: "field", field: "startsAt" },
+              "location.name": { kind: "reference", field: "venue", property: "title" },
+              "location.address.addressLocality": {
+                kind: "reference",
+                field: "venue",
+                targetField: "city",
+              },
+            },
+          },
+        },
+      },
+    } as Site);
+    const venue = await entry(w, "places", {
+      title: "Grand Hall",
+      status: "published",
+      fields: { city: "Istanbul" },
+    });
+    const event = await entry(w, "events", { fields: { startsAt: AT, venue: venue.id } });
+    const preview = async () =>
+      (await call(w, "preview_structured_data")({ entryId: event.id })).result as {
+        document: { location?: unknown } | null;
+        issues: { code: string; path: string }[];
+      };
+    expect((await preview()).document?.location).toEqual({
+      "@type": "Place",
+      name: "Grand Hall",
+      address: { "@type": "PostalAddress", addressLocality: "Istanbul" },
+    });
+    // a draft venue would not show on the site: no document, and why
+    await w.store.updateContentEntry({
+      ...((await w.store.getContentEntry(venue.id)) as ContentEntry),
+      status: "draft",
+    });
+    const drafted = await preview();
+    expect(drafted.document).toBeNull();
+    expect(drafted.issues.map((i) => i.path)).toContain("location.name");
+  });
+
   it("translates a localized repeater's text by item path into the translation's own list", async () => {
     const bob = await entry(w, "people", { title: "Bob" });
     const session = await entry(w, "sessions", {

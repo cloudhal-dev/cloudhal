@@ -55,7 +55,14 @@ interface PathContext {
   readonly path: string;
   readonly spec: PathSpec;
   readonly defs: ReadonlyMap<string, FieldDefinition>;
+  /** A collection's live definitions (a reference's target collection, RFC-0045 step 8b). */
+  readonly collectionDefs: (collection: string) => ReadonlyMap<string, FieldDefinition>;
 }
+
+type Collections = SiteFields["collections"];
+
+const liveDefs = (defs: readonly FieldDefinition[] | undefined) =>
+  new Map((defs ?? []).filter((d) => !isBeingRemoved(d)).map((d) => [d.key, d]));
 
 const err = (
   path: string,
@@ -67,32 +74,40 @@ const err = (
   message,
 });
 
-function checkField(ctx: PathContext, key: string): StructuredDataIssue[] {
-  const { at, path, spec } = ctx;
-  const def = ctx.defs.get(key);
+function checkField(
+  ctx: PathContext,
+  key: string,
+  target?: { readonly defs: ReadonlyMap<string, FieldDefinition>; readonly name: string },
+): StructuredDataIssue[] {
+  const { path, spec } = ctx;
+  // A reference's `targetField` is checked against its target collection, at its own path.
+  const at = target ? `${ctx.at}/targetField` : `${ctx.at}/field`;
+  const def = (target?.defs ?? ctx.defs).get(key);
   if (!def)
-    return [err(`${at}/field`, "unknown_field", `"${key}" is not a field of this collection`)];
+    return [
+      err(
+        at,
+        "unknown_field",
+        `"${key}" is not a field of ${target ? target.name : "this collection"}`,
+      ),
+    ];
   const fits = [...KIND_SOURCES[spec.kind].fields, ...(spec.alsoFields ?? [])];
   if (!fits.includes(def.type))
     return [
-      err(
-        `${at}/field`,
-        "source_mismatch",
-        `${path} takes ${fits.join(" or ")} fields, not ${def.type}`,
-      ),
+      err(at, "source_mismatch", `${path} takes ${fits.join(" or ")} fields, not ${def.type}`),
     ];
   const multiline = def.type === "text" && def.multiline === true;
   if ((spec.kind === "lines" || spec.kind === "steps") && def.type === "text" && !multiline)
-    return [err(`${at}/field`, "source_mismatch", `${path} takes a multiline text field`)];
+    return [err(at, "source_mismatch", `${path} takes a multiline text field`)];
   if (def.type !== "select") return [];
   if (def.multiple && !spec.many)
-    return [err(`${at}/field`, "source_mismatch", `${path} takes a single select`)];
+    return [err(at, "source_mismatch", `${path} takes a single select`)];
   const vocabulary = spec.vocabulary;
   if (!vocabulary) return [];
   return def.options
     .filter((o) => !vocabularyEntry(vocabulary, o.value))
     .map((o) => ({
-      ...err(`${at}/field`, "vocabulary", `option "${o.value}" emits nothing for ${path}`),
+      ...err(at, "vocabulary", `option "${o.value}" emits nothing for ${path}`),
       warning: true as const,
     }));
 }
@@ -145,9 +160,62 @@ function checkSource(ctx: PathContext, source: StructuredDataSource): Structured
           ];
     case "constant":
       return checkConstant(ctx, source.value);
+    case "reference":
+      return checkReference(ctx, source);
     default:
       return [err(at, "source_mismatch", "an unknown source")];
   }
+}
+
+/**
+ * RFC-0045 step 8b: a `ReferenceValueSource` names a single reference field of this collection
+ * with exactly one target collection, and exactly one of `property` (a card property the path's
+ * kind takes) and `targetField` (a field of the target collection, by the same type rules as a
+ * field source).
+ */
+function checkReference(
+  ctx: PathContext,
+  source: Extract<StructuredDataSource, { kind: "reference" }>,
+): StructuredDataIssue[] {
+  const { at, path, spec } = ctx;
+  const def = ctx.defs.get(source.field);
+  if (!def)
+    return [
+      err(`${at}/field`, "unknown_field", `"${source.field}" is not a field of this collection`),
+    ];
+  if (def.type !== "reference")
+    return [err(`${at}/field`, "source_mismatch", `${source.field} is not a reference field`)];
+  const [target, ...more] = def.collections;
+  if (def.multiple === true || more.length > 0 || target === undefined)
+    return [
+      err(
+        `${at}/field`,
+        "source_mismatch",
+        `${path} takes a single reference with one target collection; ${source.field} is not`,
+      ),
+    ];
+  if ((source.property === undefined) === (source.targetField === undefined))
+    return [
+      err(
+        at,
+        "source_mismatch",
+        "a reference source takes exactly one of property and targetField",
+      ),
+    ];
+  if (source.property !== undefined)
+    return KIND_SOURCES[spec.kind].reference.includes(source.property)
+      ? []
+      : [
+          err(
+            `${at}/property`,
+            "source_mismatch",
+            `${path} does not take the referenced entry's ${source.property}`,
+          ),
+        ];
+  return checkField(ctx, source.targetField as string, {
+    defs: ctx.collectionDefs(target),
+    name: target,
+  });
 }
 
 /** True when the path is mapped or has a default source. */
@@ -184,15 +252,20 @@ function checkRequired(preset: StructuredDataPreset, at: string): StructuredData
   return out;
 }
 
-/** Every issue of one collection's preset (`at` is the preset's slash path). */
+/**
+ * Every issue of one collection's preset (`at` is the preset's slash path). `collections` are the
+ * site's, for a reference source's target collection (absent: no target has fields).
+ */
 export function checkPreset(
   preset: StructuredDataPreset,
   defs: readonly FieldDefinition[],
   at: string,
+  collections?: Collections,
 ): StructuredDataIssue[] {
   const table = PRESETS[preset.type];
   if (!table) return [err(`${at}/type`, "unknown_path", `"${String(preset.type)}" is not offered`)];
-  const byKey = new Map(defs.filter((d) => !isBeingRemoved(d)).map((d) => [d.key, d]));
+  const byKey = liveDefs(defs);
+  const collectionDefs = (c: string) => liveDefs(collections?.[c]?.fields);
   const out: StructuredDataIssue[] = [];
   for (const [path, source] of Object.entries(preset.properties)) {
     if (source === undefined) continue;
@@ -202,7 +275,7 @@ export function checkPreset(
       out.push(err(propAt, "unknown_path", `${preset.type} has no property ${path}`));
       continue;
     }
-    out.push(...checkSource({ at: propAt, path, spec, defs: byKey }, source));
+    out.push(...checkSource({ at: propAt, path, spec, defs: byKey, collectionDefs }, source));
   }
   out.push(...checkRequired(preset, `${at}/properties`));
   return out;
@@ -212,14 +285,23 @@ export function checkPreset(
  * Every structured-data issue of a site's collections: paths in the type's table, field sources
  * naming a field of the collection whose type fits, select options and constants in the path's
  * vocabulary (unmatched options are warnings), ISO 4217 currency constants, no constant on a
- * required path, and every required path mapped or defaulted.
+ * required path, every required path mapped or defaulted, and (RFC-0045 step 8b) reference
+ * sources on a single, one-target reference field, reading a card property or a fitting field of
+ * the target collection.
  */
 export function checkStructuredData(site: SiteFields): StructuredDataIssue[] {
   const out: StructuredDataIssue[] = [];
   for (const [key, settings] of Object.entries(site.collections ?? {})) {
     const preset = settings?.structuredData;
     if (!preset) continue;
-    out.push(...checkPreset(preset, settings.fields ?? [], `collections/${key}/structuredData`));
+    out.push(
+      ...checkPreset(
+        preset,
+        settings.fields ?? [],
+        `collections/${key}/structuredData`,
+        site.collections,
+      ),
+    );
   }
   return out;
 }

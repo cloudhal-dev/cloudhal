@@ -1567,3 +1567,35 @@ Round 1 dropped the "fits" shortcut for text ↔ reference, but then the table r
   - These controls load lazily, with the `fields` namespace, only for a listed reference field.
   - The "Listing fields" banner now names repeaters only, and the picker offers references.
 - **Not changed:** the site Worker still reports `fields: 2` (8c raises it), so on Cloudflare a reference listing and its conditions stay refused until that release. Node and the playground take them now.
+
+### Amended in 8b (2026-11-29, rollout step 8b: structured data from references)
+
+- **Contract** (through `contract-change`): `StructuredDataSource` gains `ReferenceValueSource`, as §4 specifies:
+  - `kind: "reference"` and `field`;
+  - optional `property` (the named `$defs` enum `ReferenceValueProperty`: `title`, `url`, `summary`) and `targetField`.
+
+  Fixtures: one valid (Event.location from `places`), three invalid (an unknown property, no `field`, an extra `value`). No `schemaVersion` bump. An admin from before 8b refuses a site with the new kind as it refuses any unknown variant: a bundle answers `node <site>: not a valid site (…)`, which its push route returns as 400 `bad_request`; a store test feeds this version an unknown kind and checks that message.
+- **Check** (`structured-data/check.ts`, `checkReference`):
+  - `field` is a reference field of the collection, not `multiple`, with exactly one target collection;
+  - exactly one of `property` and `targetField` (`source_mismatch` otherwise);
+  - `property` must be one the path's kind takes: `KIND_SOURCES[kind].reference` gives text and long text `title` and `summary`, and URLs `url`;
+  - `targetField` goes through the field rules (`checkField`) against the target collection's live definitions, at `…/targetField`. `checkPreset` takes the site's collections for that, and Studio passes them too.
+- **Data path:**
+  - `StructuredDataContext.references` maps each reference field a preset reads to `{ member, fields, url }`; the field name was `references` in §4, and the URL was added for `property: "url"`;
+  - `entryStructuredData` fills it (`structured-data-references.ts`) with one `groupMembers` call. That is the view's own, so gates and status follow the page. Then `pickMember` in the entry's language with the site's fallback, and `resolveFields(site, member, original)` with the member's same-site original among the members shown;
+  - `structuredDataFor` stays pure: a source without a member, or whose target field no longer fits, emits nothing, and a required path left empty drops the document (`required_value_missing`), as for any required value;
+  - the step-8 marker in `values.ts` is gone.
+- **Previews:**
+  - MCP `preview_structured_data` and the API's structured-data route pass `groupMembers` (`previewGroupMembers`): the working copy's published members, what the site would show once the entry is published;
+  - a preview applies no time gates;
+  - the pages themselves use the source's gated `groupMembers`.
+- **Field operations:** a source names two fields, so they look across collections (`structured-data/reference-sources.ts`):
+  - `settingsUses` lists reference sources naming either field;
+  - `rename_field` renames them in phase A (`renameSettingsReferences`), and its revert renames them back;
+  - `remove_field` is refused while one names the field (`list_field_in_use`);
+  - `change_field_type` re-checks every preset that reads the collection through a reference (`presetsReading`).
+- **Gate:** `listingFeatureUses` counts every `ReferenceValueSource` that is new or changed at its path, so production refuses it (`reference_listings_unsupported`) until the site Worker reports `fields: 3` in 8c; bundles count every one.
+- **MCP:** the `update_collection` description shows both forms; `list_collections` lists each path's `reference` card properties; the README tool table is regenerated and unchanged.
+- **Studio:**
+  - `MappingRow` offers the fifth kind for single, one-target references only: "From Venue: Title", "From Venue: Summary", "From Venue: City", with the target's fields filtered by `fieldFits`;
+  - `lib/listings.ts` encodes the choices `refprop:<field>:<property>` and `reffield:<field>:<targetField>`.

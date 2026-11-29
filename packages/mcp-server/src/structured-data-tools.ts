@@ -5,7 +5,7 @@
  * agent can check its mappings and values before a person publishes.
  */
 
-import { entryStructuredData } from "@cloudhal/astro-renderer/structured-data";
+import { entryStructuredData, previewGroupMembers } from "@cloudhal/astro-renderer/structured-data";
 import type { Asset, ContentEntry, Site } from "@cloudhal/core-contracts";
 import { primaryOrigin } from "@cloudhal/core-ts";
 import { presetWarnings } from "./collection-listings.ts";
@@ -99,6 +99,8 @@ export const previewStructuredDataTool: ToolDefinition = {
       entryById: async (key: string): Promise<ContentEntry | undefined> =>
         key === sameSite?.id ? sameSite : undefined,
       assets: async () => assets,
+      // RFC-0045 step 8b: reference sources read the published members of the working copy.
+      groupMembers: previewGroupMembers(ctx.store.sql, site.id),
     };
     const result = await entryStructuredData(source, entry, { origin });
     return {

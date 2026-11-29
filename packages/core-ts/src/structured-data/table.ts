@@ -10,6 +10,7 @@
  */
 import type {
   EntryValueProperty,
+  ReferenceValueProperty,
   SiteValueProperty,
   StructuredDataPreset,
   StructuredDataSource,
@@ -68,37 +69,56 @@ export interface PresetSpec {
   readonly types: Readonly<Record<string, string>>;
 }
 
-/** What each kind accepts: field types, entry and site properties, and whether constants fit. */
+/**
+ * What each kind accepts: field types (of the collection, or of a reference's target collection
+ * for `ReferenceValueSource.targetField`), entry and site properties, a referenced entry's card
+ * properties (RFC-0045 step 8b), and whether constants fit.
+ */
 export interface KindSources {
   readonly fields: readonly FieldType[];
   readonly entry: readonly EntryValueProperty[];
   readonly site: readonly SiteValueProperty[];
+  readonly reference: readonly ReferenceValueProperty[];
   readonly constant: boolean;
 }
 
 export const KIND_SOURCES: Readonly<Record<ValueKind, KindSources>> = {
-  text: { fields: ["text"], entry: ["title", "summary"], site: ["name"], constant: true },
+  text: {
+    fields: ["text"],
+    entry: ["title", "summary"],
+    site: ["name"],
+    reference: ["title", "summary"],
+    constant: true,
+  },
   longText: {
     fields: ["text", "richText"],
     entry: ["title", "summary", "body"],
     site: ["name"],
+    reference: ["title", "summary"],
     constant: true,
   },
-  number: { fields: ["number"], entry: [], site: [], constant: false },
+  number: { fields: ["number"], entry: [], site: [], reference: [], constant: false },
   date: {
     fields: ["date", "datetime"],
     entry: ["publishedAt", "updatedAt"],
     site: [],
+    reference: [],
     constant: false,
   },
-  url: { fields: ["url"], entry: ["url"], site: ["url"], constant: false },
-  image: { fields: ["image"], entry: ["coverImage"], site: ["logo"], constant: false },
-  currency: { fields: ["text"], entry: [], site: [], constant: true },
-  enum: { fields: ["select"], entry: [], site: [], constant: true },
-  boolean: { fields: ["boolean"], entry: [], site: [], constant: false },
-  duration: { fields: ["number"], entry: [], site: [], constant: false },
-  lines: { fields: ["text"], entry: [], site: [], constant: false },
-  steps: { fields: ["richText", "text"], entry: [], site: [], constant: false },
+  url: { fields: ["url"], entry: ["url"], site: ["url"], reference: ["url"], constant: false },
+  image: {
+    fields: ["image"],
+    entry: ["coverImage"],
+    site: ["logo"],
+    reference: [],
+    constant: false,
+  },
+  currency: { fields: ["text"], entry: [], site: [], reference: [], constant: true },
+  enum: { fields: ["select"], entry: [], site: [], reference: [], constant: true },
+  boolean: { fields: ["boolean"], entry: [], site: [], reference: [], constant: false },
+  duration: { fields: ["number"], entry: [], site: [], reference: [], constant: false },
+  lines: { fields: ["text"], entry: [], site: [], reference: [], constant: false },
+  steps: { fields: ["richText", "text"], entry: [], site: [], reference: [], constant: false },
 };
 
 /** One vocabulary entry: the option value (a slug, as select options are) and what it emits. */

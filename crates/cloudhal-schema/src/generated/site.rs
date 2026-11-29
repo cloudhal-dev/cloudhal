@@ -4329,6 +4329,61 @@ impl<'de> ::serde::Deserialize<'de> for Path {
             })
     }
 }
+#[doc = "RFC-0045 step 8b: card properties of a referenced entry a structured-data property may read."]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum ReferenceValueProperty {
+    #[serde(rename = "title")]
+    Title,
+    #[serde(rename = "url")]
+    Url,
+    #[serde(rename = "summary")]
+    Summary,
+}
+impl ::std::fmt::Display for ReferenceValueProperty {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Title => f.write_str("title"),
+            Self::Url => f.write_str("url"),
+            Self::Summary => f.write_str("summary"),
+        }
+    }
+}
+impl ::std::str::FromStr for ReferenceValueProperty {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "title" => Ok(Self::Title),
+            "url" => Ok(Self::Url),
+            "summary" => Ok(Self::Summary),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ReferenceValueProperty {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ReferenceValueProperty {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
 #[doc = "Monotonic per-node revision used for optimistic locking (compare-and-swap on write)."]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
 #[serde(transparent)]
@@ -5468,6 +5523,18 @@ pub enum StructuredDataSource {
     #[doc = "ConstantValueSource\n\nA plain-text constant: no control characters, no markup meaning; vocabulary-checked on enum paths (in code)."]
     #[serde(rename = "constant")]
     Constant { value: StructuredDataSourceValue },
+    #[doc = "ReferenceValueSource\n\nRFC-0045 step 8b: the entry a single reference field (one target collection) names, as the view picks its member: a card property, or one of the target collection's fields. Exactly one of property and targetField (in code)."]
+    #[serde(rename = "reference")]
+    Reference {
+        field: FieldKey,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        property: ::std::option::Option<ReferenceValueProperty>,
+        #[serde(
+            rename = "targetField",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        target_field: ::std::option::Option<FieldKey>,
+    },
 }
 #[doc = "`StructuredDataSourceValue`"]
 #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]

@@ -100,6 +100,14 @@ export const messages = {
         field: "Field: {label}",
         entry: "Entry: {property}",
         site: "Site: {property}",
+        /** RFC-0045 step 8b: a property of the entry a reference field names ("From Venue: City"). */
+        reference: "From {label}: {property}",
+      },
+      /** A referenced entry's card properties a structured-data property may read. */
+      referenceProps: {
+        title: "Title",
+        url: "Address",
+        summary: "Summary",
       },
       entryProps: {
         title: "Title",

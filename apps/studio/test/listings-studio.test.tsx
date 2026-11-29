@@ -237,6 +237,49 @@ describe("listings (lib)", () => {
     expect(values("offers.price")).toEqual(["none", "field:seats"]);
   });
 
+  it("offers a referenced entry's card properties and fitting fields (RFC-0045 step 8b)", () => {
+    const venue = {
+      key: "venue",
+      type: "reference",
+      labels: L("Venue"),
+      localized: false,
+      collections: ["places"],
+    } as FieldDefinition;
+    const hosts = { ...venue, key: "hosts", multiple: true } as FieldDefinition;
+    const collections = {
+      places: {
+        fields: [
+          { key: "city", type: "text", labels: L("City"), localized: false },
+          { key: "seats", type: "number", labels: L("Seats"), localized: false },
+        ],
+      },
+    } as Site["collections"];
+    const values = (path: string) =>
+      sourceOptions(PRESETS.Event.paths[path] as never, [venue, hosts], collections)
+        .filter((o) => o.kind === "reference")
+        .map((o) => o.value);
+    // a multiple reference is not offered; a text path takes title, summary and text fields
+    expect(values("location.name")).toEqual([
+      "refprop:venue:title",
+      "refprop:venue:summary",
+      "reffield:venue:city",
+    ]);
+    expect(values("organizer.url")).toEqual(["refprop:venue:url"]);
+    expect(values("offers.price")).toEqual(["reffield:venue:seats"]);
+    const preset = presetOf("Event", {
+      "location.name": { choice: "refprop:venue:title", constant: "" },
+      "location.address.addressLocality": { choice: "reffield:venue:city", constant: "" },
+    });
+    expect(preset?.properties).toEqual({
+      "location.name": { kind: "reference", field: "venue", property: "title" },
+      "location.address.addressLocality": {
+        kind: "reference",
+        field: "venue",
+        targetField: "city",
+      },
+    });
+  });
+
   it("builds presets, settings and listing sections", () => {
     const preset = presetOf("Event", {
       startDate: { choice: "field:startsAt", constant: "" },
@@ -533,6 +576,37 @@ describe("Collection settings › stage 3 cards", () => {
     );
     const location = document.querySelector('[data-path="location.name"]') as HTMLElement;
     expect(await within(location).findAllByText(/Needed: choose/)).not.toHaveLength(0);
+  });
+
+  it("Structured data: names reference sources by the reference and what it reads (RFC-0045 step 8b)", async () => {
+    const base = siteWith({ fields: [...DEFS, PLACE] });
+    const site = {
+      ...base,
+      collections: {
+        ...base.collections,
+        places: { fields: [{ key: "city", type: "text", labels: L("City"), localized: false }] },
+      },
+    } as Site;
+    render(
+      wrap(
+        <StructuredDataSection
+          site={site}
+          collection="events"
+          settings={site.collections?.events ?? {}}
+          readOnlyReason={undefined}
+        />,
+      ),
+    );
+    await choose(await screen.findByRole("combobox", { name: "Type" }), "Event");
+    const row = await waitFor(() => {
+      const r = document.querySelector('[data-path="location.name"]');
+      expect(r).not.toBeNull();
+      return r as HTMLElement;
+    });
+    const names = await optionNames(within(row).getByRole("combobox"));
+    expect(names).toEqual(
+      expect.arrayContaining(["From Place: Title", "From Place: Summary", "From Place: City"]),
+    );
   });
 
   it("Structured data: previews a chosen entry's JSON-LD and why another emits none", async () => {

@@ -10,6 +10,7 @@ import type {
   EntryValueProperty,
   FieldDefinition,
   FieldOrder,
+  ReferenceValueProperty,
   Site,
   SiteValueProperty,
   StructuredDataPreset,
@@ -78,14 +79,31 @@ export function issuesOf(error: unknown): { path: string; code: string; message:
 
 // ---- Structured data ----
 
-/** One way to fill a path, as a `Select` value: `default`, `none`, `field:k`, `entry:p`, `site:p`, `constant`. */
+/**
+ * One way to fill a path, as a `Select` value: `default`, `none`, `field:k`, `entry:p`, `site:p`,
+ * `constant`, and (RFC-0045 step 8b) `refprop:<reference>:<property>` or
+ * `reffield:<reference>:<targetField>`.
+ */
 export type SourceChoice = string;
 
 export interface SourceOption {
   value: SourceChoice;
-  kind: "default" | "none" | "field" | "entry" | "site" | "constant";
-  /** Field key or entry/site property. */
+  kind: "default" | "none" | "field" | "entry" | "site" | "constant" | "reference";
+  /** Field key or entry/site property; for a reference, the reference field's key. */
   key?: string;
+  /** A reference source: the card property or the target collection's field it reads. */
+  reference?: { property: ReferenceValueProperty } | { targetField: string; target: string };
+}
+
+type Collections = Site["collections"];
+
+/** The single, one-target reference fields a preset may read (RFC-0045 step 8b), with the target. */
+export function presetReferences(defs: readonly FieldDefinition[]) {
+  return defs.flatMap((d) =>
+    d.type === "reference" && d.multiple !== true && d.collections.length === 1
+      ? [{ def: d, target: d.collections[0] as string }]
+      : [],
+  );
 }
 
 /** The preset's rows: required paths first, then "one of" groups, then the rest (table order). */
@@ -109,8 +127,40 @@ export function fieldFits(spec: PathSpec, def: FieldDefinition): boolean {
 export const constantFits = (spec: PathSpec) =>
   KIND_SOURCES[spec.kind].constant && spec.required !== true;
 
-/** Every source that fits `spec`: its default (or "not used"), fitting fields, entry and site properties, a constant. */
-export function sourceOptions(spec: PathSpec, defs: readonly FieldDefinition[]): SourceOption[] {
+/** The reference sources that fit `spec`: card properties and fitting target fields. */
+function referenceOptions(
+  spec: PathSpec,
+  defs: readonly FieldDefinition[],
+  collections: Collections,
+): SourceOption[] {
+  const sources = KIND_SOURCES[spec.kind];
+  return presetReferences(defs).flatMap(({ def, target }) => [
+    ...sources.reference.map((property) => ({
+      value: `refprop:${def.key}:${property}`,
+      kind: "reference" as const,
+      key: def.key,
+      reference: { property },
+    })),
+    ...liveFields(collections?.[target] ?? {})
+      .filter((d) => fieldFits(spec, d))
+      .map((d) => ({
+        value: `reffield:${def.key}:${d.key}`,
+        kind: "reference" as const,
+        key: def.key,
+        reference: { targetField: d.key, target },
+      })),
+  ]);
+}
+
+/**
+ * Every source that fits `spec`: its default (or "not used"), fitting fields, entry and site
+ * properties, a constant, and fitting reference sources (`collections`: the site's, for targets).
+ */
+export function sourceOptions(
+  spec: PathSpec,
+  defs: readonly FieldDefinition[],
+  collections?: Collections,
+): SourceOption[] {
   const sources = KIND_SOURCES[spec.kind];
   return [
     spec.default ? { value: "default", kind: "default" } : { value: "none", kind: "none" },
@@ -120,6 +170,7 @@ export function sourceOptions(spec: PathSpec, defs: readonly FieldDefinition[]):
     ...sources.entry.map((p) => ({ value: `entry:${p}`, kind: "entry" as const, key: p })),
     ...sources.site.map((p) => ({ value: `site:${p}`, kind: "site" as const, key: p })),
     ...(constantFits(spec) ? [{ value: "constant", kind: "constant" as const }] : []),
+    ...referenceOptions(spec, defs, collections),
   ] as SourceOption[];
 }
 
@@ -134,6 +185,10 @@ export function choiceOf(source: StructuredDataSource | undefined, spec: PathSpe
       return `${source.kind}:${source.property}`;
     case "constant":
       return "constant";
+    case "reference":
+      return source.targetField !== undefined
+        ? `reffield:${source.field}:${source.targetField}`
+        : `refprop:${source.field}:${source.property ?? "title"}`;
   }
 }
 
@@ -144,6 +199,10 @@ export function sourceOf(choice: SourceChoice, constant: string): StructuredData
   if (kind === "entry") return { kind: "entry", property: key as EntryValueProperty };
   if (kind === "site") return { kind: "site", property: key as SiteValueProperty };
   if (kind === "constant" && constant.trim()) return { kind: "constant", value: constant.trim() };
+  const [, field = "", rest = ""] = choice.split(":");
+  if (kind === "refprop")
+    return { kind: "reference", field, property: rest as ReferenceValueProperty };
+  if (kind === "reffield") return { kind: "reference", field, targetField: rest };
   return undefined;
 }
 

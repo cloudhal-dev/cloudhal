@@ -18,6 +18,11 @@ export {
   structuredDataErrors,
 } from "./check.ts";
 export {
+  presetsReading,
+  referenceSourceUses,
+  renameReferenceSources,
+} from "./reference-sources.ts";
+export {
   KIND_SOURCES,
   type KindSources,
   type PathSpec,
@@ -38,6 +43,7 @@ export {
   absoluteHttpUrl,
   bodyText,
   type JsonLdValue,
+  type ReferencedValues,
   type StructuredDataContext,
   type StructuredDataEntry,
   type StructuredDataSite,

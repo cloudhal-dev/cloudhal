@@ -20,6 +20,10 @@ import { isBeingRemoved } from "../fields/migration.ts";
 import { isListableType } from "../fields/query.ts";
 import type { SiteFields } from "../fields/types.ts";
 import { checkPreset, structuredDataErrors } from "../structured-data/check.ts";
+import {
+  referenceSourceUses,
+  renameReferenceSources,
+} from "../structured-data/reference-sources.ts";
 
 /** One refused setting, at a slash path (`collections/events/expiry/field`). */
 export interface SettingsIssue {
@@ -112,6 +116,7 @@ export function collectionSettingsRefusals(
             settings.structuredData,
             settings.fields ?? [],
             `collections/${key}/structuredData`,
+            site.collections,
           ),
         ).map(({ path, code, message }) => ({ path, code, message })),
       );
@@ -142,8 +147,9 @@ export function checkCollectionSettings(
 
 /**
  * RFC-0042 §4 with RFC-0041 §6: the collection's stage 3 settings with field `from` renamed to
- * `to` (list fields, the expiry field, structured-data field sources). A rename's phase A writes
- * this with the new definition; its revert writes the inverse.
+ * `to` (list fields, the expiry field, structured-data field sources), and every reference source
+ * that names it (RFC-0045 step 8b: its own reference, or another preset's `targetField`). A
+ * rename's phase A writes this with the new definition; its revert writes the inverse.
  */
 export function renameSettingsReferences<S extends SiteFields>(
   site: S,
@@ -153,27 +159,32 @@ export function renameSettingsReferences<S extends SiteFields>(
 ): S {
   const settings = site.collections?.[collection];
   if (!settings) return site;
+  site = renameReferenceSources(site, collection, from, to);
+  const renamed = site.collections?.[collection] ?? settings;
   const rename = (key: string) => (key === from ? to : key);
-  const next = { ...settings };
+  const next = { ...renamed };
   if (settings.listFields)
     next.listFields = settings.listFields.map(rename) as typeof settings.listFields;
   if (settings.expiry) next.expiry = { ...settings.expiry, field: rename(settings.expiry.field) };
-  if (settings.structuredData) {
+  if (renamed.structuredData) {
     const properties = Object.fromEntries(
-      Object.entries(settings.structuredData.properties).map(([path, source]) => [
+      Object.entries(renamed.structuredData.properties).map(([path, source]) => [
         path,
         source?.kind === "field" ? { ...source, field: rename(source.field) } : source,
       ]),
     );
-    next.structuredData = { ...settings.structuredData, properties };
+    next.structuredData = { ...renamed.structuredData, properties };
   }
   return { ...site, collections: { ...site.collections, [collection]: next } };
 }
 
-/** Slash paths of the collection's stage 3 settings that name `key`. */
+/**
+ * Slash paths of the stage 3 settings that name the collection's field `key`: its own, and other
+ * presets' reference sources reading it (RFC-0045 step 8b, `referenceSourceUses`).
+ */
 export function settingsUses(site: SiteFields, collection: string, key: string): string[] {
   const settings = site.collections?.[collection];
-  if (!settings) return [];
+  if (!settings) return referenceSourceUses(site, collection, key);
   const at = `collections/${collection}`;
   const out: string[] = [];
   settings.listFields?.forEach((k, i) => {
@@ -183,5 +194,5 @@ export function settingsUses(site: SiteFields, collection: string, key: string):
   for (const [path, source] of Object.entries(settings.structuredData?.properties ?? {}))
     if (source?.kind === "field" && source.field === key)
       out.push(`${at}/structuredData/properties/${path}/field`);
-  return out;
+  return [...out, ...referenceSourceUses(site, collection, key)];
 }

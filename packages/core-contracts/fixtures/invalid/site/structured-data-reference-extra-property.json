@@ -1,0 +1,97 @@
+{
+  "reason": "a reference source takes no value",
+  "data": {
+    "schemaVersion": 1,
+    "id": "site_01HZX8K3Q9T1",
+    "projectId": "proj_01HZX8K3Q9AB",
+    "name": "Events",
+    "slug": "events",
+    "defaultLocale": "en",
+    "locales": ["en", "tr"],
+    "domains": [],
+    "pageIds": [],
+    "theme": {
+      "name": "blog"
+    },
+    "timeZone": "Europe/Istanbul",
+    "rev": 0,
+    "createdAt": "2026-11-29T09:00:00Z",
+    "updatedAt": "2026-11-29T09:00:00Z",
+    "collections": {
+      "places": {
+        "fields": [
+          {
+            "key": "street",
+            "type": "text",
+            "labels": {
+              "en": {
+                "label": "Street"
+              }
+            },
+            "localized": false
+          },
+          {
+            "key": "city",
+            "type": "text",
+            "labels": {
+              "en": {
+                "label": "City"
+              }
+            },
+            "localized": false
+          },
+          {
+            "key": "country",
+            "type": "text",
+            "labels": {
+              "en": {
+                "label": "Country"
+              }
+            },
+            "localized": false
+          }
+        ]
+      },
+      "events": {
+        "fields": [
+          {
+            "key": "startsAt",
+            "type": "datetime",
+            "labels": {
+              "en": {
+                "label": "Starts"
+              }
+            },
+            "localized": false
+          },
+          {
+            "key": "venue",
+            "type": "reference",
+            "labels": {
+              "en": {
+                "label": "Venue"
+              }
+            },
+            "localized": false,
+            "collections": ["places"]
+          }
+        ],
+        "structuredData": {
+          "type": "Event",
+          "properties": {
+            "startDate": {
+              "kind": "field",
+              "field": "startsAt"
+            },
+            "location.name": {
+              "kind": "reference",
+              "field": "venue",
+              "property": "title",
+              "value": "Hall"
+            }
+          }
+        }
+      }
+    }
+  }
+}

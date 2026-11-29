@@ -3,6 +3,9 @@
  * resolved values (`resolveFields`, so a translation reads the original's non-localized values),
  * the entry and the site. Pure: the caller resolves asset URLs and the entry's URL.
  *
+ * - RFC-0045 step 8b: a `ReferenceValueSource` reads `ctx.references` (the member the view shows
+ *   for the field, filled by the renderer); without one, its paths get nothing, and a required
+ *   one drops the document as any missing required value does.
  * - When a required value is missing, no document is emitted (Google treats an incomplete item as
  *   invalid); the issues say which (`Structured data: startDate missing`).
  * - A document is capped at 32 KB serialized: optional properties are dropped first, in reverse
@@ -26,6 +29,7 @@ import {
   type StructuredDataContext,
   type StructuredDataEntry,
   type StructuredDataSite,
+  sourceField,
   sourceValue,
 } from "./values.ts";
 
@@ -41,12 +45,23 @@ export interface StructuredDataResult {
 const sourceOf = (preset: StructuredDataPreset, path: string, spec: PathSpec) =>
   preset.properties[path] ?? spec.default;
 
-/** A field source whose field no longer fits the path (its type changed) gives nothing. */
-function fits(source: StructuredDataSource, resolved: ResolvedFields, spec: PathSpec): boolean {
-  if (source.kind !== "field") return true;
-  const def = resolved[source.field]?.def;
+/**
+ * A field source whose field no longer fits the path (its type changed) gives nothing; so does a
+ * reference source's target field (RFC-0045 step 8b). `field` is what the source reads.
+ */
+function fits(
+  source: StructuredDataSource,
+  field: { def: { type: string } } | undefined,
+  spec: PathSpec,
+): boolean {
+  const readsField =
+    source.kind === "field" || (source.kind === "reference" && source.targetField !== undefined);
+  if (!readsField) return true;
+  const def = field?.def;
   if (!def) return false;
-  return [...KIND_SOURCES[spec.kind].fields, ...(spec.alsoFields ?? [])].includes(def.type);
+  return [...KIND_SOURCES[spec.kind].fields, ...(spec.alsoFields ?? [])].includes(
+    def.type as never,
+  );
 }
 
 /** Every path's value, in table order. */
@@ -59,8 +74,9 @@ function collect(
   const values = new Map<string, JsonLdValue>();
   for (const [path, spec] of Object.entries(table.paths)) {
     const source = sourceOf(preset, path, spec);
-    if (!source || !fits(source, resolved, spec)) continue;
-    const field = source.kind === "field" ? resolved[source.field] : undefined;
+    if (!source) continue;
+    const field = sourceField(source, resolved, base.ctx);
+    if (!fits(source, field, spec)) continue;
     const value = sourceValue(source, field, { ...base, spec });
     if (value !== undefined) values.set(path, value);
   }
