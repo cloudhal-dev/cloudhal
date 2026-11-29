@@ -20,7 +20,7 @@ Each machine translation was drafted by an AI and then checked by a second AI pa
 
 ## How to review
 
-**On Weblate** (once the project is live: the language menu in Studio links to it). Cloudhal's translations will be on [Hosted Weblate](https://hosted.weblate.org/), the libre translation platform.
+**On Weblate.** Cloudhal's translations are on [Hosted Weblate](https://hosted.weblate.org/engage/cloudhal/), the libre translation platform; the language menu in Studio links there too.
 
 1. Sign in to Hosted Weblate (a GitHub account works) and open the Cloudhal project.
 2. Pick your language. Every string is *Waiting for review*: a machine wrote it and nobody has checked it yet.
@@ -28,7 +28,7 @@ Each machine translation was drafted by an AI and then checked by a second AI pa
 4. Use the project glossary for Studio's coined terms (*collection*, *entry*, *agent key*, …), so one word means one thing everywhere. To change a term, say so in your language's issue first: it changes in every string at once.
 5. To approve strings, ask for the reviewer role for your language in its "help wanted" issue on GitHub. A reviewer approves strings; when every string of a language is approved, it is marked reviewed in Studio, and the language menu stops calling it machine translated.
 
-**In the repository**, if you prefer Git or before Weblate is live: follow [§7 of the translation guide](translations-weblate.md#7-reviewing-your-language) (export, edit the JSON, `pnpm i18n:import`, a pull request).
+**In the repository**, if you prefer Git: follow [§7 of the translation guide](translations-weblate.md#7-reviewing-your-language) (export, edit the JSON, `pnpm i18n:import`, a pull request).
 
 ## Your language's issue
 

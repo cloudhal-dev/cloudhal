@@ -11,6 +11,8 @@ Studio has 5,427 message keys (November 2026) and 18 languages besides English (
 
 ## 1. Account and project (you)
 
+Done 2026-11-29: the project is **https://hosted.weblate.org/projects/cloudhal/** (engage page https://hosted.weblate.org/engage/cloudhal/), with reviews on and the Apache-2.0 licence. It runs on Weblate's 14-day trial until the Libre approval, which is requested once the components (§3) are set up; the plan asks that the README mention Weblate (it carries the translation badge).
+
 1. Sign in at https://hosted.weblate.org (your GitHub account works). Use your own account, never a shared or bot one.
 2. Open https://hosted.weblate.org/hosting/ and start a **Libre** project for Cloudhal. Describe it as "Cloudhal Studio, the admin app of an open-source (Apache-2.0) site platform", and give the repository URL https://github.com/cloudhal-dev/cloudhal.
 3. If Weblate asks for anything beyond what is listed here (a review of the project, a contact), answer it yourself. Write to sales@weblate.org if the hosting page is unclear.
@@ -91,9 +93,9 @@ Approvals never leave Weblate: the files hold text, not states. So **you set `re
 
 Do not install add-ons that change states in bulk on the drafts (*Bulk edit* to *Approved*). Marking them *Needs editing* instead is allowed but not needed: *Waiting for review* already says that nobody has checked them.
 
-### What the PM needs from you afterwards
+### Where the project is linked
 
-The project's URL. Its engage page, `https://hosted.weblate.org/engage/<project>/`, replaces the placeholder `TRANSLATION_REVIEW_URL` in `apps/studio/src/lib/translation-review.ts` (Studio's language menus link there) and the links in `docs/guides/help-translate.md` and `docs/i18n-review/calls/`.
+The engage page, https://hosted.weblate.org/engage/cloudhal/, is `TRANSLATION_REVIEW_URL` in `apps/studio/src/lib/translation-review.ts` (Studio's language menus link there) and the link in README.md (with the status badge `https://hosted.weblate.org/widget/cloudhal/svg-badge.svg`), CONTRIBUTING.md, `docs/guides/help-translate.md` and `docs/i18n-review/calls/`. If the project moves, change all of them.
 
 ## 4. What agents do, and what stays yours
 
@@ -251,7 +253,7 @@ Use one verb for approve across the consent screen and the setup hints, the same
 
 ## 7. Reviewing your language
 
-Thank you for reviewing. Once the Weblate project exists, review there: `docs/guides/help-translate.md` says how. Without Weblate (or if you prefer Git), review in the repository:
+Thank you for reviewing. Review on [Weblate](https://hosted.weblate.org/engage/cloudhal/): `docs/guides/help-translate.md` says how. If you prefer Git, review in the repository:
 
 1. Export your language: `pnpm i18n:export` writes `.i18n/<locale>/<file>.json` for every language, with English in `.i18n/en/` and each key's English text and translator note in `.i18n/descriptions.json`.
 2. Read [the QA report](../i18n-review/qa-2026-11.md) for your language: what was fixed and the open review items. Use the glossary above.

@@ -2,7 +2,7 @@
 
 The text of one GitHub issue per machine-translated Studio language (not Turkish, which is reviewed), in English with one line in the language. Decided 2026-11-29 (ADR-0034 amendment): the PM opens them after review; agents do not.
 
-Before opening them, replace "the link goes here once the project is live" with the Weblate project's engage URL, once it exists. Then, for each file:
+They link to the Weblate project, https://hosted.weblate.org/engage/cloudhal/. Open them once its components are set up (docs/guides/translations-weblate.md §3), so the link leads to strings to review. For each file:
 
 ```bash
 gh issue create --repo cloudhal-dev/cloudhal --title "<title>" --body-file docs/i18n-review/calls/<locale>.md --label "help wanted" --label i18n

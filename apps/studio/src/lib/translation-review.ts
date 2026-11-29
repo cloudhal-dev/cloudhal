@@ -2,10 +2,10 @@ import { LOCALE_LIST, LOCALE_REGISTRY, type Locale } from "../i18n/locales.ts";
 
 /**
  * Where the language menus send people to review a machine-translated language (ADR-0034
- * amendment of 2026-11-29, #112). Placeholder: the "Help translate Cloudhal" guide, until the
- * Hosted Weblate project exists; then its engage page (`https://hosted.weblate.org/engage/<project>/`).
+ * amendment of 2026-11-29, #112): the Hosted Weblate project's engage page
+ * (docs/guides/translations-weblate.md).
  */
-export const TRANSLATION_REVIEW_URL = "https://cloudhal.dev/docs/guides/help-translate";
+export const TRANSLATION_REVIEW_URL = "https://hosted.weblate.org/engage/cloudhal/";
 
 /** A language nobody who speaks it has reviewed yet (`reviewed: false`, an AI draft). */
 export const isMachineTranslated = (locale: Locale): boolean => !LOCALE_REGISTRY[locale].reviewed;

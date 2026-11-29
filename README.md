@@ -74,7 +74,9 @@ No Cloudflare account is needed for anything in this repo. See [CONTRIBUTING.md]
 
 ## Help translate Cloudhal
 
-Studio speaks 19 languages. English and Turkish are reviewed; the other 17 (German, Spanish, French, Italian, Portuguese (Brazil), Dutch, Polish, Russian, Ukrainian, Japanese, Korean, Chinese (Simplified), Hindi, Indonesian, Arabic, Persian, Hebrew) are machine translations, and Studio's language menu says so. If you speak one of them, a first review pass is about 3,500 words and needs no code: see [Help translate Cloudhal](https://cloudhal.dev/docs/guides/help-translate) and your language's `help wanted` issue.
+[![Translation status](https://hosted.weblate.org/widget/cloudhal/svg-badge.svg)](https://hosted.weblate.org/engage/cloudhal/)
+
+Studio speaks 19 languages. English and Turkish are reviewed; the other 17 (German, Spanish, French, Italian, Portuguese (Brazil), Dutch, Polish, Russian, Ukrainian, Japanese, Korean, Chinese (Simplified), Hindi, Indonesian, Arabic, Persian, Hebrew) are machine translations, and Studio's language menu says so. If you speak one of them, a first review pass is about 3,500 words and needs no code: translate and review on [Hosted Weblate](https://hosted.weblate.org/engage/cloudhal/), which hosts Cloudhal's translations for free as a libre project. See [Help translate Cloudhal](https://cloudhal.dev/docs/guides/help-translate) and your language's `help wanted` issue.
 
 ## Repository layout
 
