@@ -24,6 +24,16 @@ updates:
       # init and analyze must be the same release: CodeQL fails when they differ, so a PR that
       # bumps one alone can never pass (#270, #272).
       codeql-action: { patterns: ["github/codeql-action", "github/codeql-action/*"] }
+  # The self-host image's workerd (ADR-0047): the version and every platform's checksum in one
+  # weekly PR, which docker.yml gates (store conformance, the docker, Swarm and Helm smokes, the
+  # cluster failover test). Not the Miniflare pin of the test suites (ADR-0012), which lives in the
+  # root workspace.
+  - package-ecosystem: npm
+    directory: /deploy/docker/workerd
+    schedule: { interval: weekly }
+    allow:
+      - dependency-name: workerd
+    commit-message: { prefix: "build(docker)" }
   # The self-host image's base image and the compose file's Caddy (docs/guides/self-host.md).
   - package-ecosystem: docker
     directory: /deploy/docker

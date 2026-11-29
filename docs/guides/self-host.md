@@ -176,6 +176,8 @@ docker compose pull && docker compose up -d
 
 Database migrations run when the admin Worker starts. With several instances, restart them one at a time.
 
+The image's workerd is pinned with a checksum for each platform (`deploy/docker/workerd`). A weekly Dependabot PR moves it to the newest workerd. That PR merges only after the store conformance suite, the docker, Swarm and Helm smokes and the cluster failover test pass on the new binary (ADR-0047), so a release carries a workerd that passed all of them.
+
 **From the Node image (0.10.x and older).** That image ran `cloudhal studio` on Node and a static site. The workerd image cannot open its volume, and it refuses to start on one. It names the way out: export the site with the old image, start the new stack on new volumes, and import the archive.
 
 ```bash

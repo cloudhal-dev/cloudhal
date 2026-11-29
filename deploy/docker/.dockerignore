@@ -6,3 +6,4 @@ Caddyfile
 .env.example
 .env
 .DS_Store
+workerd/node_modules
