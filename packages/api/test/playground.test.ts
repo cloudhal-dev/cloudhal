@@ -46,7 +46,10 @@ describe("the playground route table", () => {
         req === "public" ||
         req === "signed-in" ||
         req === "member" ||
-        (req !== "owner" && req !== "deploy-token" && holds(PLAYGROUND_SCOPES, req));
+        (req !== "owner" &&
+          req !== "deploy-token" &&
+          req !== "upload-link" &&
+          holds(PLAYGROUND_SCOPES, req));
       expect(ok, `${key(method, pattern)} requires ${req}`).toBe(true);
     }
   });

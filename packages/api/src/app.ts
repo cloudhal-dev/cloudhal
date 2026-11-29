@@ -18,6 +18,7 @@ import { PLAYGROUND_PRINCIPAL, playgroundGuard } from "./playground.ts";
 import { activity, deploymentActivity } from "./routes/activity.ts";
 import { mountAdmin } from "./routes/admin-mount.ts";
 import { agentKeys } from "./routes/agent-keys.ts";
+import { agentUploads } from "./routes/agent-uploads.ts";
 import { aiRoutes } from "./routes/ai.ts";
 import { analytics } from "./routes/analytics.ts";
 import { approvals } from "./routes/approvals.ts";
@@ -59,7 +60,7 @@ import { terms } from "./routes/terms.ts";
 import { themeSettings } from "./routes/theme-settings.ts";
 import { glossary, translations } from "./routes/translations.ts";
 import { routeGuard } from "./scopes.ts";
-import { randomUploadSecret, type UploadSecret } from "./uploads.ts";
+import { type UploadSecret, uploadSecretOf } from "./uploads.ts";
 
 /**
  * Better Auth endpoints that are only used server-side: membership changes go through Cloudhal's
@@ -99,7 +100,8 @@ const SITE_AREAS: readonly (readonly [string, Hono<Env>])[] = [
   ["search", siteSearch],
   // RFC-0003 §5: navigation menus.
   ["menus", menus],
-  // RFC-0004 §6.1: the media library.
+  // RFC-0004 §6.1: the media library; RFC-0048: the PUT of agents' upload links.
+  ["assets/agent-uploads", agentUploads],
   ["assets", assets],
   ["media", siteMedia],
   // #150: the self-hosted static site's rebuild on publish (`enabled: false` elsewhere).
@@ -121,14 +123,9 @@ export function createApi(deps: ApiDeps) {
       task.catch(() => {});
     });
   const ownership: OwnershipResolver = deps.staff?.ownership ?? PEOPLE_ONLY_OWNERSHIP;
-  // Upload tickets (RFC-0004 §5.5) are signed with a secret every instance shares when there is
-  // one; a server without one (local tools) signs with a key of its own process.
-  const uploadSecret: UploadSecret =
-    [deps.preview?.secret, deps.mcp?.stateKey].find(
-      (s): s is string | Uint8Array =>
-        s !== undefined &&
-        (typeof s === "string" ? new TextEncoder().encode(s) : s).byteLength >= 32,
-    ) ?? randomUploadSecret();
+  // Upload tickets and agents' upload links (RFC-0004 §5.5, RFC-0048 §2.2): a secret every
+  // instance shares when there is one, else a key of this process (local tools).
+  const uploads = uploadSecretOf([deps.uploadSecret, deps.preview?.secret, deps.mcp?.stateKey]);
   // RFC-0008: the schedule routes and tools use the deployment's ticker (`ApiDeps.scheduler`)
   // unless `schedules.scheduler` names another.
   const schedules =
@@ -161,7 +158,7 @@ export function createApi(deps: ApiDeps) {
   const trusted = new Set(deps.trustedOrigins ?? []);
   app.use("/api/*", csrfGuard(trusted)); // CSRF for cookie-carrying writes
 
-  const shared: SharedContext = { build, ownership, policy, defer, clock, uploadSecret, schedules };
+  const shared: SharedContext = { build, ownership, policy, defer, clock, uploads, schedules };
   app.use("*", async (c, next) => {
     setContext(c, deps, shared);
     // The fenced Better Auth endpoints never reach credential resolution.
@@ -325,7 +322,7 @@ interface SharedContext {
   readonly policy: () => PolicyEngine;
   readonly defer: (task: Promise<unknown>) => void;
   readonly clock: () => Date;
-  readonly uploadSecret: UploadSecret;
+  readonly uploads: { readonly secret: UploadSecret; readonly shared: boolean };
   readonly schedules: SchedulesDeps | undefined;
 }
 
@@ -343,7 +340,8 @@ function setContext(c: Context<Env>, deps: ApiDeps, shared: SharedContext): void
   c.set("mail", deps.mail);
   c.set("defer", shared.defer);
   c.set("now", shared.clock);
-  c.set("uploadSecret", shared.uploadSecret);
+  c.set("uploadSecret", shared.uploads.secret);
+  c.set("uploadSecretShared", shared.uploads.shared);
   c.set("analytics", deps.analytics);
   c.set("comments", deps.comments);
   c.set("schedules", shared.schedules);

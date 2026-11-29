@@ -67,6 +67,11 @@ export interface ApiDeps {
   /** Enables `/api/sites/:id/preview-links` (signed links to drafts/snapshots on the deployed site). */
   readonly preview?: { readonly secret: string };
   /**
+   * RFC-0048 §2.2 (`CLOUDHAL_UPLOAD_SECRET`, ≥ 32 bytes): signs upload tickets and agents' upload
+   * links ahead of the preview secret and the MCP state key, so it rotates on its own.
+   */
+  readonly uploadSecret?: string | Uint8Array | undefined;
+  /**
    * Mounts `/api/admin/*` (site bundle export/import for `cloudhal push`/`pull`) behind this
    * deployment token. Needs the raw storage the store was built on.
    */
@@ -182,8 +187,13 @@ export type Env = {
     mail: MailSender | undefined;
     defer: (task: Promise<unknown>) => void;
     now: () => Date;
-    /** Signs upload tickets (RFC-0004 §5.5): the preview secret, the MCP state key, or random. */
+    /**
+     * Signs upload tickets and agents' upload links (RFC-0004 §5.5, RFC-0048 §2.2): the upload
+     * secret, the preview secret, the MCP state key, or random.
+     */
     uploadSecret: UploadSecret;
+    /** Whether that secret is configured (every instance shares it) rather than per process. */
+    uploadSecretShared: boolean;
     /** Site analytics (RFC-0006); undefined on servers without it. */
     analytics: AnalyticsService | undefined;
     /** Reader comments (RFC-0007); undefined on servers without them. */
