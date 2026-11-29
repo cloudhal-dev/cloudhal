@@ -1,6 +1,6 @@
 # RFC-0048: Signed upload links for agents
 
-- Status: Draft (awaiting owner review)
+- Status: Accepted (2026-11-29, by Halil), with every open question's recommended answer; see "Decisions (2026-11-29)".
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-11-29
 - Related:
   - #250 is the issue. Its option 3 (`sha256` on `upload_asset`) shipped in #299. This RFC is option 1, which the owner approved for an RFC on 2026-11-29.
@@ -395,15 +395,32 @@ Local runs stay light (structure and unit tests). The workerd and D1 suites run 
 
 ## Open questions
 
-Each question has a recommended answer.
+All ten were decided on 2026-11-29 as recommended (see "Decisions (2026-11-29)"). An implementation PR that needs a different answer brings it back to the owner.
 
-1. **Is `sha256` required on `create_upload`?** Recommended: **yes.** With it, a leaked link can upload only the declared file. Without it, a leaked link lets anyone put any bytes of that size and type into the library as the agent. Agents that can PUT a file can also hash it.
-2. **What is the default per-file cap for agent uploads?** Recommended: **25 MB**, the same as `fetch_asset_url`, as an operator setting up to 100 MB. That is the Free and Pro body limit and `MEDIA_LIMITS.upload`.
-3. **How long do links last?** Recommended: **10 minutes to start the PUT, and 60 minutes to complete.** That is shorter than Studio's 15 minutes because the link is the whole credential. The link is minted right before use, and a large transfer is not cut off because the deadline is for starting.
-4. **Direct R2 presigned URLs for files over 100 MB?** Recommended: **not in v1.** Revisit only if an owner needs agent uploads larger than the plan's body limit. It would need a scoped R2 token, staging keys, CORS, and verification after the write.
-5. **Should stdio `cloudhal mcp` get upload links through a loopback listener?** Recommended: **no.** Report `signedUrl: false`. The `path` input (#250 triage D) is the better local answer and gets its own issue.
-6. **Should there be a `cloudhal` upload helper?** Recommended: **not in v1** ("The CLI" under Compatibility & migration). Add `cloudhal media hash` only if evals show hashing is where agents fail.
-7. **Should the PUT complete the asset by itself when `complete_upload` never comes?** Recommended: **no.** An uncompleted upload is abandoned and collected. Assets are created only by a governed call.
-8. **Should `complete_upload` need its own approval in `manual` mode?** Recommended: **no.** The approval at `create_upload` already binds the exact file, so a second prompt would only add noise.
-9. **A dedicated secret and a `kid`?** Recommended: **the optional `CLOUDHAL_UPLOAD_SECRET` now, and no `kid`.** Links live 10 minutes, so rotating voids at most that window.
-10. **Should `upload_asset` be deprecated?** Recommended: **no.** It is the only path for clients without a shell and for stdio, and it stays as is.
+1. **Is `sha256` required on `create_upload`?** *Decided (2026-11-29), as recommended:* **yes.** With it, a leaked link can upload only the declared file. Without it, a leaked link lets anyone put any bytes of that size and type into the library as the agent. Agents that can PUT a file can also hash it.
+2. **What is the default per-file cap for agent uploads?** *Decided (2026-11-29), as recommended:* **25 MB**, the same as `fetch_asset_url`, as an operator setting up to 100 MB. That is the Free and Pro body limit and `MEDIA_LIMITS.upload`.
+3. **How long do links last?** *Decided (2026-11-29), as recommended:* **10 minutes to start the PUT, and 60 minutes to complete.** That is shorter than Studio's 15 minutes because the link is the whole credential. The link is minted right before use, and a large transfer is not cut off because the deadline is for starting.
+4. **Direct R2 presigned URLs for files over 100 MB?** *Decided (2026-11-29), as recommended:* **not in v1.** Revisit only if an owner needs agent uploads larger than the plan's body limit. It would need a scoped R2 token, staging keys, CORS, and verification after the write.
+5. **Should stdio `cloudhal mcp` get upload links through a loopback listener?** *Decided (2026-11-29), as recommended:* **no.** Report `signedUrl: false`. The `path` input (#250 triage D) is the better local answer and gets its own issue.
+6. **Should there be a `cloudhal` upload helper?** *Decided (2026-11-29), as recommended:* **not in v1** ("The CLI" under Compatibility & migration). Add `cloudhal media hash` only if evals show hashing is where agents fail.
+7. **Should the PUT complete the asset by itself when `complete_upload` never comes?** *Decided (2026-11-29), as recommended:* **no.** An uncompleted upload is abandoned and collected. Assets are created only by a governed call.
+8. **Should `complete_upload` need its own approval in `manual` mode?** *Decided (2026-11-29), as recommended:* **no.** The approval at `create_upload` already binds the exact file, so a second prompt would only add noise.
+9. **A dedicated secret and a `kid`?** *Decided (2026-11-29), as recommended:* **the optional `CLOUDHAL_UPLOAD_SECRET` now, and no `kid`.** Links live 10 minutes, so rotating voids at most that window.
+10. **Should `upload_asset` be deprecated?** *Decided (2026-11-29), as recommended:* **no.** It is the only path for clients without a shell and for stdio, and it stays as is.
+
+## Decisions (2026-11-29)
+
+The owner (Halil) accepted this RFC on 2026-11-29 with the recommended answers ("Kabul ediyorum, önerilen cevaplarla", that is, "I accept, with the recommended answers"). So:
+
+1. **`sha256` is required** on `create_upload`.
+2. **The agent cap is 25 MB by default**, and an operator can raise it to 100 MB.
+3. **A link lasts 10 minutes** for starting the PUT. Received bytes must be completed within 60 minutes.
+4. **No direct R2 presigned URLs in v1.** The PUT is proxied through the API on every host.
+5. **Stdio `cloudhal mcp` gets no upload links** (`signedUrl: false`). The `path` input (#250 triage D) gets its own issue.
+6. **No `cloudhal` upload helper in v1.** `cloudhal media hash` is added only if evals show agents failing at hashing.
+7. **An uncompleted upload is abandoned and collected.** The PUT never creates an asset.
+8. **No second approval** for `complete_upload`.
+9. **An optional `CLOUDHAL_UPLOAD_SECRET`**, and no `kid`.
+10. **`upload_asset` stays as it is.**
+
+The RFC-0005 I15 amendment (under "Compatibility & migration") is accepted with this RFC. It is written into the ADR in rollout step 1. Implementation follows rollout steps 1 to 5, one PR each.
