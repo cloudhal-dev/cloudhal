@@ -296,14 +296,14 @@ describe("Site Worker on workerd", () => {
 
     // an entry page: its node tag and the tags of the terms it shows
     const post = await raw("/posts/hello-world");
+    // read before the next await: an unread harness body can be lost to GC (#320)
+    const postHtml = await post.text();
     expect(post.status).toBe(200);
     const postTags = post.headers.get("cache-tag")?.split(",") ?? [];
     const hello = (await remote.listContentEntries(siteId)).find((e) => e.slug === "hello-world");
     expect(postTags).toContain(`cloudhal-node-${hello?.id}`);
     expect(postTags).toContain(`cloudhal-term-${fx.cloudhal.id}`);
-    expect(await post.text()).toContain(
-      '<a class="ch-chip" href="/category/news" rel="tag">News</a>',
-    );
+    expect(postHtml).toContain('<a class="ch-chip" href="/category/news" rel="tag">News</a>');
   });
 
   it("answers /search and /search.json from the D1 index, never cached, rate-limited per client (RFC-0019 §3, RFC-0029 §5)", async () => {

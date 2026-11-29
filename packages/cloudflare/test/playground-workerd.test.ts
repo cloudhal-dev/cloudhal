@@ -146,11 +146,19 @@ describe("playground Worker on workerd (RFC-0036)", () => {
 
   it("serves 20 sessions at once, each with its own site", async () => {
     const sessions = await Promise.all(Array.from({ length: 20 }, () => openSession()));
-    const answers = await Promise.all(sessions.map(({ cookie }) => call(cookie, "/api/sites")));
-    expect(answers.map((r) => r.status)).toEqual(Array(20).fill(200));
-    const ids = await Promise.all(
-      answers.map(async (r) => ((await r.json()) as { id: string }[])[0]?.id),
+    // Each body is read in the same turn as its own answer (#320). Miniflare's fetch wraps
+    // undici's Response as `new Response(res.body, res)` and drops the original; undici cancels
+    // the body of a collected Response, so an answer left unread while the slowest of the 20
+    // seeds finishes loses its body to the next GC ("Body has already been read").
+    // cloudflare/workers-sdk#16217.
+    const answers = await Promise.all(
+      sessions.map(async ({ cookie }) => {
+        const res = await call(cookie, "/api/sites");
+        return { status: res.status, text: await res.text() };
+      }),
     );
+    expect(answers.map((a) => a.status)).toEqual(Array(20).fill(200));
+    const ids = answers.map((a) => (JSON.parse(a.text) as { id: string }[])[0]?.id);
     expect(new Set(ids).size).toBe(20);
   });
 });
