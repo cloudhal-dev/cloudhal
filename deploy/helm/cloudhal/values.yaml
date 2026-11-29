@@ -87,6 +87,22 @@ otel:
   # http://otel-collector.observability:4318
   endpoint: ""
 
+# Mail (invites and password resets by email): off unless smtpUrlSecret.name is set. The URL is
+# smtp://user:password@host:587 (STARTTLS) or smtps://user:password@host:465 (TLS from the start);
+# a server without STARTTLS is refused. Keep it in a Secret of your own:
+#   kubectl create secret generic cloudhal-smtp --from-literal=CLOUDHAL_SMTP_URL='smtp://…'
+mail:
+  # The one sender address (required with smtpUrlSecret).
+  from: ""
+  fromName: ""
+  smtpUrlSecret:
+    name: ""
+    key: CLOUDHAL_SMTP_URL
+  # A ConfigMap with PEM certificates to trust besides the browser CAs (a private relay).
+  caConfigMap:
+    name: ""
+    key: ca.pem
+
 # Extra environment for the Cloudhal container (CLOUDHAL_AUTOMATIONS, …).
 extraEnv: []
 

@@ -14,7 +14,9 @@ The official self-host image, `ghcr.io/cloudhal-dev/cloudhal`, built from each r
   3. checks the bundle;
   4. writes the workerd config and runs workerd, passing one SIGTERM on;
   5. creates the site under `CLOUDHAL_SITE_ID`.
-- **`compose.yml`, `.env.example`, `Caddyfile`:** Cloudhal with SeaweedFS and a one-shot that creates the bucket. With the `caddy` profile, Caddy proxies both hosts with TLS and sets `CF-Connecting-IP`.
+- **`compose.yml`, `.env.example`, `Caddyfile`:** Cloudhal with SeaweedFS and a one-shot that creates the bucket.
+  - With the `caddy` profile, Caddy proxies both hosts with TLS and sets `CF-Connecting-IP`.
+  - With the `mail` profile, Mailpit catches every message at http://127.0.0.1:8025. It requires STARTTLS, with a certificate the `mail-tls` one-shot makes once.
 
 Build a release:
 
@@ -30,4 +32,4 @@ node scripts/pack-packages.ts deploy/docker/tarballs && pnpm --filter @cloudhal/
 
 `node scripts/docker-smoke.ts --image cloudhal:local` runs what CI runs after every build (`.github/workflows/docker.yml`); `--platform linux/arm64` runs the other architecture where Docker can.
 
-`scripts/failover-smoke.ts` is the cluster failover test (#290): three instances, one killed with SIGKILL while a release is due, then graceful handoffs under load. It runs in CI only and refuses to start anywhere else.
+`scripts/failover-smoke.ts` is the cluster failover test (#290): three instances, one killed with SIGKILL while a release is due, then graceful handoffs under load. It runs in CI only and refuses to start anywhere else. So does `scripts/mail-smoke.ts` (#291), which sends an invite and a password reset through Mailpit with STARTTLS and AUTH required.

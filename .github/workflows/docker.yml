@@ -11,7 +11,8 @@ name: Docker image
 #   (compose.yml's SeaweedFS, the image's own `secrets`, the first site and owner, a publish live
 #   on the next request, a restart, the Node-volume guard, a second instance taking over while the
 #   first stops), scripts/failover-smoke.ts (three instances, one killed with SIGKILL while a release
-#   is due, then graceful handoffs under load; #290) and Trivy, which fails the job on a CRITICAL
+#   is due, then graceful handoffs under load; #290), scripts/mail-smoke.ts (an invite and a reset
+#   through Mailpit with STARTTLS and AUTH; #291) and Trivy, which fails the job on a CRITICAL
 #   vulnerability with a fix;
 # - `smoke-arm64` runs the same smoke test on the arm64 image, on GitHub's native arm64 runner;
 # - `tag` adds the release tags to the very digest that passed, with `imagetools create`, writes
@@ -52,6 +53,7 @@ on:
       - ".github/workflows/docker.yml"
       - "scripts/docker-smoke.ts"
       - "scripts/failover-smoke.ts"
+      - "scripts/mail-smoke.ts"
       - "scripts/pack-packages.ts"
       - "scripts/selfhost-edge-bundle.ts"
       - "packages/cli/src/selfhost/**"
@@ -111,11 +113,17 @@ jobs:
           } > "$RUNNER_TEMP/compose.env"
           docker compose -f deploy/docker/compose.yml --env-file "$RUNNER_TEMP/compose.env" config --quiet
           docker compose -f deploy/docker/compose.yml --env-file "$RUNNER_TEMP/compose.env" --profile caddy config --quiet
+          docker compose -f deploy/docker/compose.yml --env-file "$RUNNER_TEMP/compose.env" --profile mail config --quiet
       - name: Lint the Helm chart
         run: |
           helm lint deploy/helm/cloudhal
           helm lint deploy/helm/cloudhal --set replicaCount=3 --set baseUrl=https://studio.example.com --set ingress.enabled=true
           helm template t deploy/helm/cloudhal --set httpRoute.enabled=true --set baseUrl=https://studio.example.com --set 'httpRoute.parentRefs[0].name=gw' > /dev/null
+          helm template t deploy/helm/cloudhal --set mail.smtpUrlSecret.name=smtp --set mail.from=cloudhal@example.com --set mail.caConfigMap.name=ca \
+            | grep -q 'CLOUDHAL_SMTP_CA_FILE' || { echo "::error::the chart's mail values render no CLOUDHAL_SMTP_CA_FILE"; exit 1; }
+          if helm template t deploy/helm/cloudhal --set mail.smtpUrlSecret.name=smtp > /dev/null 2>&1; then
+            echo "::error::mail.smtpUrlSecret without mail.from must fail"; exit 1
+          fi
       - name: The kustomize base matches the chart
         run: scripts/kustomize-base.sh --check
       # The stores the recipes offer, against what workerd's cluster and R2 binding need
@@ -251,6 +259,11 @@ jobs:
       - name: Cluster failover test
         timeout-minutes: 20
         run: node scripts/failover-smoke.ts --image cloudhal:ci
+      # Mail (#291): Mailpit requiring STARTTLS and AUTH; an invite and a password reset arrive, and
+      # the log names each send without the password or a token. CI only, like the failover test.
+      - name: Mail smoke test (Mailpit)
+        timeout-minutes: 10
+        run: node scripts/mail-smoke.ts --image cloudhal:ci
       - name: Trivy scan
         timeout-minutes: 15
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

@@ -54,6 +54,23 @@ helm install cloudhal deploy/helm/cloudhal --set store.enabled=false \
 
 The store must enforce conditional writes. That covers AWS S3, GCS's XML API, R2 and RustFS, but not MinIO's archived community edition or Garage. Give the bucket a lifecycle rule that aborts incomplete multipart uploads.
 
+## Mail
+
+Invites and password resets go by email once the chart knows an SMTP server. Keep its URL in a Secret of your own, then name it and the sender address:
+
+```bash
+kubectl create secret generic cloudhal-smtp --from-literal=CLOUDHAL_SMTP_URL='smtp://user:password@smtp.example.com:587'
+```
+
+```bash
+helm upgrade cloudhal deploy/helm/cloudhal --reuse-values \
+  --set mail.smtpUrlSecret.name=cloudhal-smtp --set mail.from=cloudhal@example.com
+```
+
+- `smtp://` means STARTTLS, and a server that does not offer it is refused. `smtps://` means TLS from the first byte. There is no unencrypted mode.
+- For a relay whose certificate no browser trusts, put its CA in a ConfigMap and set `mail.caConfigMap.name` (key `ca.pem` by default).
+- The pods connect to the server themselves. Under an egress NetworkPolicy of your own, allow its port.
+
 ## Upgrades
 
 ```bash

@@ -143,7 +143,7 @@ The site Worker needs the site's id in its config (`CLOUDHAL_SITE_ID`). Open que
 | edge cache (`cache: true`) | not used: the site Worker reports "no edge cache in this runtime" and sends `no-store` semantics | a CDN or the proxy in front may cache. The shared Cache API is a later, measured step (open question 3) |
 | `ANALYTICS` analytics engine, `ANALYTICS_SQL` | absent (optional bindings) | analytics off on self-host for now |
 | `ANALYTICS_RL`, `COMMENTS_RL` ratelimit | `/workerd/ratelimit.js` | counts are per process, not per cluster; acceptable for these soft limits |
-| `EMAIL` send_email | **new:** an SMTP sender Worker (`CLOUDHAL_SMTP_URL`) behind the same binding | follow-up PR, removes the "no mail" limit |
+| `EMAIL` send_email | **new:** an SMTP sender Worker (`CLOUDHAL_SMTP_URL`) behind the same binding | *Done (#291):* the `smtp` Worker's default entrypoint has the binding's `send` (JS RPC), over STARTTLS or implicit TLS only, through its own `smtp-network` |
 | `BROWSER` | **new:** optional Chrome sidecar over CDP | follow-up PR, removes the "no `render_page`" limit |
 | `AI` | REST with `CLOUDHAL_AI_TOKEN`, as today | unchanged |
 

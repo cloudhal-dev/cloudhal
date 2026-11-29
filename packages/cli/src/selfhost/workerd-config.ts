@@ -11,6 +11,7 @@ import path from "node:path";
 import type { ReleaseManifest } from "@cloudhal/release-verify";
 import { FRONT_WORKER_SOURCE } from "./front-worker.ts";
 import type { SelfhostSettings } from "./settings.ts";
+import { smtpAdminBindings, smtpServices } from "./smtp-service.ts";
 
 /** The compatibility date of workerd's own bundled Workers (D1, R2, cron). */
 const BUILTIN_DATE = "2026-11-01";
@@ -142,6 +143,7 @@ export function workerdConfig(input: ConfigInput): string {
       text("CLOUDHAL_SCHEDULER", "cron"),
       siteId,
       ...Object.entries(s.adminVars).map(([k, v]) => text(k, v)),
+      ...smtpAdminBindings(s),
     ],
   });
   const site = worker(input, "site", {
@@ -161,6 +163,7 @@ export function workerdConfig(input: ConfigInput): string {
     assets(input, "admin"),
     front("site", s),
     front("admin", s),
+    ...smtpServices(s),
     ...(s.otlp ? [`(name = "otlp", external = (address = ${q(s.otlp)}, http = ()))`] : []),
   ].map((x) => x.replaceAll("{DATA}", s.dataDir));
   const bucket = `s3://${s.s3.bucket}/${s.s3.prefix}cluster`;

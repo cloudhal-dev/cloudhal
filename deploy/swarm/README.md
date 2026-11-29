@@ -36,4 +36,11 @@
 - **Peer traffic** (port 7000) travels on the stack's own overlay, `10.231.0.0/24`, which is `encrypted`. Each task advertises its address there (`CLOUDHAL_CLUSTER_ADVERTISE=auto:10.231.0.0/24`). If that subnet is taken in your swarm, change it in both places.
 - **Working copies:** each task's `/data` is a volume named `cloudhal-data-<slot>` on the node it runs on. It holds only working copies; the store holds the installation, so back up the `cloudhal-store` volume (guide, "Backup and restore").
 - **TLS:** put a TLS proxy or load balancer in front of ports 8787 and 8788. It must append the client's address to `X-Forwarded-For`. Then set `CLOUDHAL_BASE_URL` and `CLOUDHAL_BEHIND_PROXY=1` when you deploy. The routing mesh hides the client's address, so without a proxy rate limits share one bucket per path.
+- **Mail:** keep the SMTP URL as a Docker secret, not in the stack's environment:
+
+  ```bash
+  printf '%s' 'smtp://user:password@smtp.example.com:587' | docker secret create cloudhal_smtp_url -
+  ```
+
+  Then add `cloudhal_smtp_url` to the `cloudhal` service's `secrets` and to the file's `secrets:` list (`external: true`), and set `CLOUDHAL_SMTP_URL_FILE: /run/secrets/cloudhal_smtp_url` and `CLOUDHAL_MAIL_FROM` in its `environment`. `smtp://` is STARTTLS and `smtps://` TLS from the start; a server without STARTTLS is refused. Without the secret, mail stays off.
 - **External store:** to use an external S3 store, set `CLOUDHAL_S3_ENDPOINT` and the bucket, put its keys in the two `cloudhal_aws_*` secrets, and remove the `seaweedfs` service.
