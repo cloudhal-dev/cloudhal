@@ -1,7 +1,7 @@
 {
   "title": "Agentes conectados",
   "description": "Apps que conectaste por URL, como Claude, ChatGPT o Cursor. Cada una trabaja como tú, nunca más allá de tu rol, hasta que la desconectes.",
-  "allTitle": "Agentes conectados de todos",
+  "allTitle": "Agentes conectados de todos los miembros",
   "allDescription": "Las conexiones de cada miembro. Desconectar una la termina al instante; su miembro puede volver a conectarla.",
   "columns": {
     "agent": "Agente",
@@ -12,7 +12,7 @@
   },
   "identifiedBy": "Identificado por {host}",
   "selfRegistered": "Autorregistrado, sin verificar",
-  "lookalike": "Parece {client}, pero no se ha verificado que lo sea",
+  "lookalike": "Se parece a {client}, pero no se ha verificado que lo sea",
   "never": "Nunca",
   "disconnect": "Desconectar",
   "disconnectLabel": "Desconectar {client}",

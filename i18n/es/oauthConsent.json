@@ -1,7 +1,7 @@
 {
   "title": "Conectar {client}",
   "titleFrom": "{host}: conectar {client}",
-  "description": "Un agente pide trabajar en este Studio por ti. Revisa lo que puede hacer antes de aprobar.",
+  "description": "Un agente pide trabajar en este Studio en tu nombre. Revisa lo que puede hacer antes de aprobar.",
   "invalid": {
     "title": "No se puede usar esta solicitud",
     "description": "Caducó, ya se respondió o se modificó por el camino. Vuelve a iniciar la conexión desde el agente."
@@ -11,7 +11,7 @@
     "fromHost": "Identificado por {host}",
     "registered": "Registrado en este Studio",
     "selfRegistered": "Autorregistrado, sin verificar",
-    "lookalike": "El nombre parece {client}, pero cualquiera puede registrar un cliente con cualquier nombre. Aprueba solo si iniciaste tú esta conexión desde {client} y la dirección a la que te devuelve, indicada arriba, es la que usa.",
+    "lookalike": "El nombre se parece a {client}, pero cualquiera puede registrar un cliente con cualquier nombre. Aprueba solo si tú iniciaste esta conexión desde {client} y la dirección a la que te devuelve, indicada arriba, es la que usa {client}.",
     "sendsBack": "Te devuelve a {host}",
     "thisComputer": "Te devuelve a una app de este equipo",
     "thisComputerApp": "Te devuelve a una app de este equipo ({scheme}:)",

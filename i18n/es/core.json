@@ -1230,8 +1230,8 @@
       "failed": "No se pudo guardar la apariencia"
     },
     "collections": {
-      "description": "Dónde viven las entradas de cada colección en el sitio. Cambiar un prefijo mueve la dirección de todas las entradas de esa colección; las direcciones antiguas siguen funcionando mediante una redirección permanente. Deja un campo vacío para usar el valor predeterminado, el nombre de la propia colección. Las nuevas direcciones se publican con la próxima publicación.",
-      "preview": "Las entradas viven en direcciones como {url}",
+      "description": "Dónde se publican las entradas de cada colección en el sitio. Cambiar un prefijo mueve la dirección de todas las entradas de esa colección; las direcciones antiguas siguen funcionando mediante una redirección permanente. Deja un campo vacío para usar el valor predeterminado, el nombre de la propia colección. Las nuevas direcciones se publican con la próxima publicación.",
+      "preview": "Las entradas se publican en direcciones como {url}",
       "previewMoved": "Las entradas vivirán en direcciones como {url}. La dirección antigua {old} redirige allí.",
       "exampleSlug": "mi-articulo",
       "empty": "Aún no hay colecciones",

@@ -1,29 +1,29 @@
 {
   "notPublished": {
     "title": "Próximamente",
-    "body": "Este sitio aún no está publicado. Vuelve pronto."
+    "body": "Este sitio aún no está publicado. Pronto estará disponible."
   },
   "maintenance": {
     "title": "Volveremos pronto",
-    "body": "Este sitio está en mantenimiento. Gracias por tu paciencia."
+    "body": "Este sitio está en mantenimiento. Gracias por la paciencia."
   },
   "comingSoon": {
     "title": "Próximamente",
-    "body": "Este sitio aún no está abierto. Vuelve pronto."
+    "body": "Este sitio aún no está abierto. Pronto estará disponible."
   },
   "unavailable": {
     "title": "Temporalmente no disponible",
-    "body": "No es posible acceder a este sitio en este momento. Inténtalo de nuevo en unos minutos."
+    "body": "No es posible acceder a este sitio en este momento. Se puede volver a intentar en unos minutos."
   },
   "error": {
     "title": "Algo salió mal",
-    "body": "No se pudo mostrar esta página. Inténtalo de nuevo en un momento."
+    "body": "No se pudo mostrar esta página. Se puede volver a intentar en un momento."
   },
   "previewExpired": {
     "title": "Este enlace de vista previa ha caducado",
-    "body": "Pide un enlace nuevo para ver esta versión."
+    "body": "Para ver esta versión se necesita un enlace nuevo."
   },
-  "backBy": "Volvemos el {time}",
+  "backBy": "Disponible de nuevo: {time}",
   "reference": "Referencia: {reference}",
   "builtWith": "Creado con Cloudhal"
 }
