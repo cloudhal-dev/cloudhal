@@ -17,6 +17,7 @@ gh issue create --repo cloudhal-dev/cloudhal --title "<title>" --body-file docs/
 | `pt-BR` | Portuguese (Brazil) | Help wanted: review Cloudhal Studio in Portuguese (Brazil) (pt-BR) | [pt-BR.md](pt-BR.md) | 6 |
 | `nl` | Dutch | Help wanted: review Cloudhal Studio in Dutch (nl) | [nl.md](nl.md) | 8 |
 | `pl` | Polish | Help wanted: review Cloudhal Studio in Polish (pl) | [pl.md](pl.md) | 16 |
+| `sv` | Swedish | Help wanted: review Cloudhal Studio in Swedish (sv) | [sv.md](sv.md) | 14 |
 | `ru` | Russian | Help wanted: review Cloudhal Studio in Russian (ru) | [ru.md](ru.md) | 5 |
 | `uk` | Ukrainian | Help wanted: review Cloudhal Studio in Ukrainian (uk) | [uk.md](uk.md) | 7 |
 | `ja` | Japanese | Help wanted: review Cloudhal Studio in Japanese (ja) | [ja.md](ja.md) | 5 |

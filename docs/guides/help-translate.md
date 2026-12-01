@@ -1,6 +1,6 @@
 # Help translate Cloudhal
 
-Cloudhal Studio speaks 19 languages, but only English and Turkish have been checked by people who speak them. The other 17 are machine translations, and Studio says so in its language menu. If you speak one of them, you can make it read the way a person would write it.
+Cloudhal Studio speaks 20 languages, but only English and Turkish have been checked by people who speak them. The other 18 are machine translations, and Studio says so in its language menu. If you speak one of them, you can make it read the way a person would write it.
 
 ## Where each language stands
 
@@ -8,14 +8,14 @@ Cloudhal Studio speaks 19 languages, but only English and Turkish have been chec
 |---|---|
 | English (`en`) | The source |
 | Turkish (`tr`) | Reviewed |
-| German (`de`), Spanish (`es`), French (`fr`), Italian (`it`), Portuguese (Brazil) (`pt-BR`), Dutch (`nl`), Polish (`pl`), Russian (`ru`), Ukrainian (`uk`), Japanese (`ja`), Korean (`ko`), Chinese (Simplified) (`zh-Hans`), Hindi (`hi`), Indonesian (`id`), Arabic (`ar`), Persian (`fa`), Hebrew (`he`) | Machine translated, waiting for review |
+| German (`de`), Spanish (`es`), French (`fr`), Italian (`it`), Portuguese (Brazil) (`pt-BR`), Dutch (`nl`), Polish (`pl`), Swedish (`sv`), Russian (`ru`), Ukrainian (`uk`), Japanese (`ja`), Korean (`ko`), Chinese (Simplified) (`zh-Hans`), Hindi (`hi`), Indonesian (`id`), Arabic (`ar`), Persian (`fa`), Hebrew (`he`) | Machine translated, waiting for review |
 
-Each machine translation was drafted by an AI and then checked by a second AI pass that translated it back into English and fixed clear errors (November 2026, [the QA report](../i18n-review/qa-2026-11.md)). That pass is not a review: it cannot tell whether the words sound natural.
+Each machine translation was drafted by an AI and then checked by a second AI pass that translated it back into English and fixed clear errors (November 2026, [the QA report](../i18n-review/qa-2026-11.md); Swedish, added in December 2026, got the same two passes over its whole catalog). That pass is not a review: it cannot tell whether the words sound natural.
 
 ## What reviewing takes
 
 - **A first pass of about 3,500 words**: the 494 strings the QA pass read (collections, custom fields, listings, connected agents, the agent consent screen and the site status pages), plus your language's open items in the QA report. A few hours, in as many sittings as you like.
-- **The whole catalog is about 30,000 words** (5,427 strings). A language counts as reviewed when people have approved all of it, so several reviewers can share a language, each taking a few areas.
+- **The whole catalog is about 30,000 words** (5,429 strings). A language counts as reviewed when people have approved all of it, so several reviewers can share a language, each taking a few areas.
 - You need to speak the language natively or near it, and to know how software in your language usually talks to people (formal or informal, how buttons are worded). You do not need to code.
 
 ## How to review
