@@ -27,6 +27,7 @@ import {
   sessionCookie,
   sessionTime,
   signSession,
+  verifyPreviewSession,
   verifySession,
 } from "./playground-session.ts";
 import { type PlaygroundSiteClass, playgroundSiteClass } from "./playground-site.ts";
@@ -42,6 +43,9 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
     status,
     headers: { "content-type": "application/json", "cache-control": "no-store", ...headers },
   });
+
+/** #383: a preview's signed media URL (`/api/sites/<site>/preview-media/…`). */
+const PREVIEW_MEDIA_PATH = /^\/api\/sites\/[^/]{1,64}\/preview-media\//;
 
 /** Paths that belong to a session's Durable Object. */
 function isSessionPath(path: string): boolean {
@@ -75,7 +79,24 @@ export function createPlaygroundWorker(options: PlaygroundOptions): PlaygroundWo
   async function sessionOf(request: Request, env: PlaygroundEnv): Promise<string | undefined> {
     const value = readSessionCookie(request);
     if (!value || !env.PLAYGROUND_SECRET) return undefined;
-    const id = await verifySession(value, env.PLAYGROUND_SECRET);
+    return unexpired(await verifySession(value, env.PLAYGROUND_SECRET));
+  }
+
+  /** #383: a preview media GET's session, from its `ps` token (sandboxed previews send no cookie). */
+  async function previewMediaSessionOf(request: Request, env: PlaygroundEnv, url: URL) {
+    if (request.method !== "GET" && request.method !== "HEAD") return undefined;
+    if (url.pathname.length > 512 || !PREVIEW_MEDIA_PATH.test(url.pathname)) return undefined;
+    const value = url.searchParams.get("ps");
+    if (!value || value.length > 128 || !env.PLAYGROUND_SECRET) return undefined;
+    return unexpired(await verifyPreviewSession(value, env.PLAYGROUND_SECRET));
+  }
+
+  /** The cookie's session, else (#383) a preview media URL's. */
+  async function requestSession(request: Request, env: PlaygroundEnv, url: URL) {
+    return (await sessionOf(request, env)) ?? (await previewMediaSessionOf(request, env, url));
+  }
+
+  function unexpired(id: string | undefined): string | undefined {
     const created = id ? sessionTime(id) : undefined;
     if (!id || created === undefined) return undefined;
     const now = Date.now();
@@ -148,7 +169,7 @@ export function createPlaygroundWorker(options: PlaygroundOptions): PlaygroundWo
         return enabled ? createSession(request, env) : landing(request, env, 503);
       if (isSessionPath(path)) {
         if (!enabled) return json(503, { error: "playground_closed" });
-        const id = await sessionOf(request, env);
+        const id = await requestSession(request, env, url);
         if (!id)
           return path.startsWith("/api/") || path === "/mcp" || path === RESET_PATH
             ? json(410, { error: "playground_expired", message: "This session has ended." })

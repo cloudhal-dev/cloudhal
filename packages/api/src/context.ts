@@ -20,6 +20,7 @@ import type { BuildHub } from "./build.ts";
 import type { MailSender } from "./mail.ts";
 import type { McpOauthOptions } from "./mcp-oauth.ts";
 import type { PlaygroundOptions } from "./playground.ts";
+import type { PreviewMediaSigner } from "./preview-media.ts";
 import type { AiDeps } from "./routes/ai.ts";
 import type { SiteBuildService } from "./routes/site-build.ts";
 import type { UploadSecret } from "./uploads.ts";
@@ -71,6 +72,16 @@ export interface ApiDeps {
    * links ahead of the preview secret and the MCP state key, so it rotates on its own.
    */
   readonly uploadSecret?: string | Uint8Array | undefined;
+  /**
+   * #383: signed media URLs in Studio's previews (`/api/sites/:id/preview-media/…`). `secret` (any
+   * length; the key is derived from it with HKDF) defaults to `preview.secret`; without either,
+   * a random key of this process (local tools). The admin Worker passes `CLOUDHAL_PREVIEW_SECRET`
+   * or else `BETTER_AUTH_SECRET`. `query` is appended to every URL (the playground's session).
+   */
+  readonly previewMedia?: {
+    readonly secret?: string | Uint8Array | undefined;
+    readonly query?: string | undefined;
+  };
   /**
    * Mounts `/api/admin/*` (site bundle export/import for `cloudhal push`/`pull`) behind this
    * deployment token. Needs the raw storage the store was built on.
@@ -206,5 +217,7 @@ export type Env = {
     siteBuild: SiteBuildService | undefined;
     /** `ApiDeps.clientAddressHeader`: where the client's address is read for rate limits. */
     clientAddressHeader: string | undefined;
+    /** #383: how previews sign media URLs (`preview-media.ts`). */
+    previewMedia: PreviewMediaSigner;
   };
 };

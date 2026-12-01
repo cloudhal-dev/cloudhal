@@ -23,6 +23,7 @@ import { evaluateEntryQuery, listsByField, sectionQuery } from "./entry-query.ts
 import { formatGateTime, gateNotice } from "./gates.ts";
 import { renderBody, renderEntryArticle, renderMarkdown, safeHref, safeSrc } from "./markdown.ts";
 import { assetCaption, imageAttributes, imgHtml, type MediaContext } from "./media.ts";
+import { previewMediaSrc, previewOptions } from "./preview-media.ts";
 import { archiveHead, siteOrigin } from "./seo.ts";
 import { pickEntries, renderSurface, surfaceSources } from "./surfaces.ts";
 import {
@@ -58,11 +59,12 @@ function sectionImage(image: ImageRef, media: MediaContext | undefined): string 
         transform: "none",
         sizes: "(min-width: 48rem) 48rem, 100vw",
         preview: true,
+        ...previewOptions(media),
       }),
     );
   }
   const src = safeSrc(image.src);
-  return src ? `<img src="${esc(src)}" alt="${esc(image.alt)}">` : "";
+  return src ? `<img src="${esc(previewMediaSrc(src, media))}" alt="${esc(image.alt)}">` : "";
 }
 
 /** The collections a page's sections list: content lists and surfaces' entry sources. */
@@ -349,6 +351,8 @@ export interface ArchivePreviewInput {
   readonly termId: string;
   /** The site's entries (any status): the archive lists the published ones in the default locale. */
   readonly entries: readonly ContentEntry[];
+  /** #383: the assets the term shows and how a preview names them (`MediaContext`). */
+  readonly media?: MediaContext | undefined;
   /** Entries per page (the blog starter's `ARCHIVE_PAGE_SIZE`). */
   readonly perPage?: number;
 }
@@ -489,7 +493,9 @@ export function renderArchivePreview(
   const label = term.labels[locale];
   const kind =
     taxonomy.labels[locale]?.singular ?? Object.values(taxonomy.labels)[0]?.singular ?? "";
-  const imageSrc = term.image ? safeSrc(term.image.src) : undefined;
+  const media = previewMedia(site, input.media);
+  const safeImage = term.image ? safeSrc(term.image.src) : undefined;
+  const imageSrc = safeImage ? previewMediaSrc(safeImage, media) : undefined;
   const crumbs = [
     { name: words.home, href: "/" as string | undefined },
     ...view.trail.map((t) => ({ name: t.name, href: t.href })),
@@ -531,7 +537,7 @@ export function renderArchivePreview(
     term.image && imageSrc
       ? `<img class="ch-archive-image" src="${esc(imageSrc)}" alt="${esc(term.image.alt)}"${term.image.width ? ` width="${term.image.width}"` : ""}${term.image.height ? ` height="${term.image.height}"` : ""}>`
       : ""
-  }${label?.description ? `<div class="ch-richtext">${renderMarkdown(label.description)}</div>` : ""}</header>${list}${pagination}</section>`;
+  }${label?.description ? `<div class="ch-richtext">${renderMarkdown(label.description, media)}</div>` : ""}</header>${list}${pagination}</section>`;
   return {
     title: head.title,
     path: root,
@@ -627,10 +633,12 @@ const PREVIEW_CSS =
 
 /**
  * The same policy `previewResponse` (packages/api) sends as a header, repeated in the document so
- * it also holds where the document is shown without that response (an iframe's `srcdoc`).
+ * it also holds where the document is shown without that response (an iframe's `srcdoc`). Images:
+ * any https host, data URLs, and Studio's own signed `preview-media` URLs (#383), which are
+ * http on a local `cloudhal studio`; a sandboxed `srcdoc` has no origin of its own to call 'self'.
  */
-const PREVIEW_CSP =
-  "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+export const PREVIEW_IMG_SRC = "'self' https: data: http://localhost:* http://127.0.0.1:*";
+const PREVIEW_CSP = `default-src 'none'; img-src ${PREVIEW_IMG_SRC}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`;
 
 function document(
   site: Site,

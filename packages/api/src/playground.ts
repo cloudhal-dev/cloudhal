@@ -214,6 +214,7 @@ export const PLAYGROUND_ALLOW: ReadonlySet<string> = new Set([
   `GET ${S}/assets`,
   `GET ${S}/assets/:assetId`,
   `GET ${S}/assets/:assetId/content`,
+  `GET ${S}/preview-media/:assetId/:file`,
   `POST ${S}/migrations/tags-to-terms`,
   `POST ${S}/migrations/tags-to-terms/revert`,
 ]);

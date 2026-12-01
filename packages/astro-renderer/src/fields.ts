@@ -36,6 +36,7 @@ import {
   type PlaceholderBudget,
   REFERENCE_BUDGET,
 } from "./media.ts";
+import { previewOptions } from "./preview-media.ts";
 import { conversionsFor } from "./reference-conversions.ts";
 import { type ReferencedEntry, referenceCards } from "./references.ts";
 import { safeHref } from "./safe-urls.ts";
@@ -151,7 +152,7 @@ function picture(
     defaultLocale: o.defaultLocale,
     transform: ctx.transform ?? "none",
     sizes: o.sizes,
-    ...(ctx.preview ? { preview: true } : {}),
+    ...previewOptions(ctx),
     ...(ctx.budget ? { budget: ctx.budget } : {}),
   });
   return { ...image, assetId: asset.id };

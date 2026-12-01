@@ -1,8 +1,11 @@
 /**
- * Headers of Studio's private copy of an asset's bytes (`GET …/assets/:id/content`).
+ * Studio's copies of an asset's bytes: the private `GET …/assets/:id/content` and the signed
+ * `GET …/preview-media/:id/<file>` of previews (#383). Their headers, and the bytes themselves.
  */
 import type { Asset } from "@cloudhal/core-contracts";
 import { MEDIA_TYPES, mediaExtension, servedContentType } from "@cloudhal/core-ts/media";
+import type { Context } from "hono";
+import type { Env } from "../context.ts";
 
 /**
  * Response headers for Studio's private previews (never shared caches, never executed). A URL
@@ -30,4 +33,40 @@ export function contentHeaders(asset: Asset, version: string | undefined): Recor
         : "default-src 'none'; frame-ancestors 'self'",
     etag: `"${asset.sha256}"`,
   };
+}
+
+/**
+ * #383: headers of a signed preview media URL. The served preview is sandboxed (an opaque origin),
+ * so `same-origin` could never match: `cross-origin` lets it load, and the signature, not the
+ * origin, is what guards the bytes. The browser keeps them while the URL is valid (at most a
+ * day); never a shared cache.
+ */
+export function previewMediaHeaders(asset: Asset, maxAgeSeconds: number): Record<string, string> {
+  const age = Math.max(0, Math.min(Math.floor(maxAgeSeconds), 86_400));
+  return {
+    ...contentHeaders(asset, undefined),
+    "cache-control": `private, max-age=${age}`,
+    "cross-origin-resource-policy": "cross-origin",
+    "referrer-policy": "no-referrer",
+    "x-robots-tag": "noindex",
+  };
+}
+
+/** The stored bytes of a blob asset with `headers` (304 on a matching ETag), or undefined. */
+export async function assetBytesResponse(
+  c: Context<Env>,
+  asset: Asset,
+  headers: Record<string, string>,
+): Promise<Response | undefined> {
+  if (c.req.header("if-none-match") === headers.etag) return c.body(null, 304, headers);
+  const key = `media/${asset.siteId}/${asset.sha256}`;
+  const blobs = c.get("store").blobs;
+  if (blobs.getStream) {
+    const s = await blobs.getStream(key);
+    if (!s) return undefined;
+    return c.body(s.body, 200, { ...headers, "content-length": String(s.size) });
+  }
+  const bytes = await blobs.get(key);
+  if (!bytes) return undefined;
+  return c.body(bytes as Uint8Array<ArrayBuffer>, 200, headers);
 }

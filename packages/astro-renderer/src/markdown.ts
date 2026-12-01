@@ -2,7 +2,7 @@ import type { Asset, ContentEntry } from "@cloudhal/core-contracts";
 import { type BlockRegistry, createBlockRegistry } from "@cloudhal/core-ts/blocks";
 import { type DirectiveToken, directiveExtension } from "@cloudhal/core-ts/body-blocks";
 import { checkDirective, directiveProps } from "@cloudhal/core-ts/directives";
-import { ASSET_HREF, assetUrl, mediaPath } from "@cloudhal/core-ts/media";
+import { ASSET_HREF, mediaPath } from "@cloudhal/core-ts/media";
 import { trimChar } from "@cloudhal/core-ts/names";
 import { parseSurfaceFence } from "@cloudhal/core-ts/surfaces";
 import { Marked } from "marked";
@@ -16,6 +16,7 @@ import {
   isAttachment,
   type MediaContext,
 } from "./media.ts";
+import { previewMediaSrc, previewOptions, shownAssetUrl } from "./preview-media.ts";
 import { safeHref, safeSrc } from "./safe-urls.ts";
 import { sanitizeHtml } from "./sanitize.ts";
 import { renderSurface, surfaceProblems } from "./surfaces.ts";
@@ -84,7 +85,7 @@ function localeOf(): { locale: string; defaultLocale: string } {
 
 /** A download link: the URL comes from validated parts only, the label is the markdown's (§7.6). */
 function assetLink(asset: Asset, labelHtml: string, title?: string | null): string {
-  const href = assetUrl(asset);
+  const href = shownAssetUrl(asset, current);
   const download = isAttachment(asset) ? " download" : "";
   const link = `<a href="${escapeHtml(href)}" type="${escapeHtml(asset.mediaType)}"${download}${title ? ` title="${escapeHtml(title)}"` : ""}>${labelHtml}</a>`;
   return asset.kind === "document" || asset.kind === "data" || asset.kind === "other"
@@ -108,14 +109,14 @@ function assetEmbed(asset: Asset, text: string, title?: string | null): string {
             transform: current?.transform ?? "none",
             ...(current?.budget ? { budget: current.budget } : {}),
             sizes: "(min-width: 48rem) 48rem, 100vw",
-            ...(current?.preview ? { preview: true } : {}),
+            ...previewOptions(current),
           },
         ),
         titleAttr,
       );
     case "video":
     case "audio": {
-      const src = escapeHtml(assetUrl(asset));
+      const src = escapeHtml(shownAssetUrl(asset, current));
       const fallback = assetLink(asset, escapeHtml(alt || asset.slug));
       return `<${asset.kind} controls preload="metadata" src="${src}"${alt ? ` aria-label="${escapeHtml(alt)}"` : ""}${titleAttr}>${fallback}</${asset.kind}>`;
     }
@@ -280,7 +281,7 @@ md.use({
       }
       const safe = safeHref(href);
       if (!safe) return label;
-      return `<a href="${escapeHtml(safe)}"${title ? ` title="${escapeHtml(title)}"` : ""}>${label}</a>`;
+      return `<a href="${escapeHtml(previewMediaSrc(safe, current))}"${title ? ` title="${escapeHtml(title)}"` : ""}>${label}</a>`;
     },
     image({ href, title, text }) {
       if (inlineOnly) return escapeHtml(text);
@@ -290,7 +291,7 @@ md.use({
       }
       const safe = safeSrc(href);
       if (!safe) return escapeHtml(text);
-      return `<img src="${escapeHtml(safe)}" alt="${escapeHtml(text)}"${title ? ` title="${escapeHtml(title)}"` : ""} loading="lazy">`;
+      return `<img src="${escapeHtml(previewMediaSrc(safe, current))}" alt="${escapeHtml(text)}"${title ? ` title="${escapeHtml(title)}"` : ""} loading="lazy">`;
     },
   },
 });
@@ -452,13 +453,14 @@ function coverFigure(image: ContentEntry["coverImage"], ctx?: MediaContext): str
       ...(ctx?.budget ? { budget: ctx.budget } : {}),
       sizes: "(min-width: 48rem) 48rem, 100vw",
       priority: true,
-      ...(ctx?.preview ? { preview: true } : {}),
+      ...previewOptions(ctx),
     });
     const caption = assetCaption(asset, locale, defaultLocale);
     return `<figure class="ch-cover">${imgHtml(attrs)}${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ""}</figure>`;
   }
-  const src = safeSrc(image.src);
-  if (!src) return "";
+  const safe = safeSrc(image.src);
+  if (!safe) return "";
+  const src = previewMediaSrc(safe, ctx);
   const size =
     image.width && image.height ? ` width="${image.width}" height="${image.height}"` : "";
   return `<figure class="ch-cover"><img src="${escapeHtml(src)}" alt="${escapeHtml(image.alt)}"${size} fetchpriority="high" decoding="async"></figure>`;

@@ -13,7 +13,8 @@ import type { Asset, ImageRef } from "@cloudhal/core-contracts";
 import type { PermalinkSite } from "@cloudhal/core-ts";
 import type { BlockRegistry } from "@cloudhal/core-ts/blocks";
 import type { IconSet } from "@cloudhal/core-ts/icons";
-import { assetUrl, formatBytes, MEDIA_TYPES, mediaPath } from "@cloudhal/core-ts/media";
+import { formatBytes, MEDIA_TYPES, mediaPath } from "@cloudhal/core-ts/media";
+import { shownAssetUrl } from "./preview-media.ts";
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -25,6 +26,12 @@ export const WIDTH_LADDER: readonly number[] = [320, 640, 960, 1280, 1600, 1920,
 
 /** Assets by id (what a page needs to resolve `assetId` and `asset:<id>`). */
 export type AssetIndex = ReadonlyMap<string, Asset>;
+
+/**
+ * #383: where a preview shows a blob asset from (Studio's signed `preview-media` URL), or
+ * undefined to keep its `/media/…` path. Previews are shown on Studio's origin, not the site's.
+ */
+export type PreviewAssetUrl = (asset: Asset) => string | undefined;
 
 export interface MediaContext {
   readonly assets?: AssetIndex | undefined;
@@ -48,6 +55,8 @@ export interface MediaContext {
   readonly budget?: PlaceholderBudget | undefined;
   /** RFC-0038: the site's collection permalinks, for links to entries (`entryPath`). */
   readonly permalinks?: PermalinkSite | undefined;
+  /** #383: in previews, the URL a blob asset is shown from (see `shownAssetUrl`). */
+  readonly previewAssetUrl?: PreviewAssetUrl | undefined;
 }
 
 export interface ImageAttributeOptions {
@@ -59,6 +68,8 @@ export interface ImageAttributeOptions {
   quality?: number;
   priority?: boolean;
   preview?: boolean;
+  /** #383: with `preview`, the URL a blob asset is shown from. */
+  previewAssetUrl?: PreviewAssetUrl;
   /** RFC-0028 §4: the page's placeholder bytes left; spent as LQIPs are drawn (colour only after). */
   budget?: PlaceholderBudget;
   /** RFC-0028 §3: how the image meets its frame (the theme sets `object-fit` to match). */
@@ -211,7 +222,7 @@ export function imageAttributes(
   const width = asset.image?.width ?? ref?.width ?? 0;
   const height = asset.image?.height ?? ref?.height ?? 0;
   const base: ImageAttributes = {
-    src: assetUrl(asset),
+    src: shownAssetUrl(asset, o),
     width,
     height,
     alt: assetAlt(asset, ref?.alt, o.locale, o.defaultLocale),

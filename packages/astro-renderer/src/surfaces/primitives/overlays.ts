@@ -4,6 +4,7 @@
  */
 import { escapeHtml } from "../../markdown.ts";
 import { imageAttributes, imgHtml, type MediaContext } from "../../media.ts";
+import { previewOptions } from "../../preview-media.ts";
 import { attr, CHILDREN, closeButton, iconOf, type PrimitiveRenderer, str } from "../markup.ts";
 
 /**
@@ -19,7 +20,7 @@ function lightboxHtml(id: string, p: Record<string, unknown>, media?: MediaConte
     defaultLocale,
     transform: media?.transform ?? "none",
     ...(media?.budget ? { budget: media.budget } : {}),
-    ...(media?.preview ? { preview: true } : {}),
+    ...previewOptions(media),
   } as const;
   const items = (Array.isArray(p.items) ? p.items : []).slice(0, 24).flatMap((raw) => {
     const it = (raw ?? {}) as Record<string, unknown>;

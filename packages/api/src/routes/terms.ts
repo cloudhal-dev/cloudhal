@@ -8,6 +8,7 @@ import { badRequest, missingScope, notFound } from "../errors.ts";
 import { type PreviewOp, previewGovernance, requireSite, snapshotAfter } from "../governance.ts";
 import { param } from "../params.ts";
 import { previewResponse } from "../preview.ts";
+import { previewMediaFor } from "../preview-media.ts";
 
 type TermInput = Omit<Term, "id" | "rev" | "createdAt" | "updatedAt" | "schemaVersion" | "siteId">;
 
@@ -184,6 +185,7 @@ async function archivePreview(c: Context<Env>, term: Term) {
     terms: vocabulary.map((t) => (t.id === term.id ? term : t)),
     termId: term.id,
     entries,
+    media: await previewMediaFor(c, site.id, term),
   });
 }
 
