@@ -238,3 +238,31 @@ export function argumentsOf(message: Compiled): Map<string, ArgInfo> {
   visit(message);
   return out;
 }
+
+const select = (info: ArgInfo) => info.kind === "select";
+
+/**
+ * How `translated` uses its arguments differently from `english` (empty: the same): every
+ * argument English uses and no other, branches of plurals and selects counted as one set (`#` is
+ * the plural's own number, not an argument). A select stays a select with every English option;
+ * a number may be printed plainly and a plain value may choose a plural (RFC-0032 §5).
+ * `pnpm i18n:import` refuses a translation with any problem (`scripts/i18n-exchange/checks.ts`).
+ */
+export function argumentProblems(english: Compiled, translated: Compiled): string[] {
+  const want = argumentsOf(english);
+  const have = argumentsOf(translated);
+  const problems: string[] = [];
+  for (const name of want.keys()) if (!have.has(name)) problems.push(`drops {${name}}`);
+  for (const name of have.keys()) if (!want.has(name)) problems.push(`adds {${name}}`);
+  for (const [name, theirs] of have) {
+    const ours = want.get(name);
+    if (!ours) continue;
+    if (select(ours) !== select(theirs)) {
+      problems.push(`uses {${name}} as ${theirs.kind}, English as ${ours.kind}`);
+      continue;
+    }
+    const missing = (ours.options ?? []).filter((o) => !theirs.options?.includes(o));
+    if (missing.length) problems.push(`select {${name}} lacks ${missing.join(", ")}`);
+  }
+  return problems;
+}

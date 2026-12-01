@@ -26,6 +26,14 @@ Weblate is Git-based: it reads the translation files from a branch and sends tra
 - Add Weblate's webhook so it pulls when the branch changes: repository *Settings › Webhooks*, payload URL `https://hosted.weblate.org/hooks/github/`, content type `application/json`, *Just the push event*.
 - For the import pull requests (§4), install a GitHub App of your own on this repository with *Contents* and *Pull requests* write, and set its client ID as the repository variable `I18N_APP_CLIENT_ID` and its private key as the secret `I18N_APP_PRIVATE_KEY`. Without it the workflow only reports what waits for import. A pull request opened with the workflow's own token would not run CI, so the App is needed.
 
+Repository settings that guard the translations reaching `main`:
+
+| Setting | Value |
+|---|---|
+| `main` ruleset (id 25540069) | *Require review from Code Owners* on (`require_code_owner_review`) |
+| `.github/CODEOWNERS` | `@Madraka` owns every non-English catalog (`apps/studio/src/i18n/*.ts`, `lazy/*.ts`, `packages/astro-renderer/src/status-strings/*.ts`), the i18n workflow and scripts, and the file itself; English, `locales.ts`, `namespaces.ts` and the generated loaders, params and status index have no owner, so a UI PR that touches only English needs no extra review |
+| CI on pull requests | only PRs into `main` (`ci.yml`); a PR into `i18n` runs no CI, the i18n workflow checks Weblate's without running its code |
+
 ### The `i18n` branch
 
 An orphan branch (no history shared with `main`) that holds only `pnpm i18n:export` output and a README:
@@ -40,8 +48,23 @@ i18n/<locale>/<file>.json         one language, nested JSON, ICU MessageFormat 1
 `.github/workflows/i18n-branch.yml` keeps it current; nobody edits it by hand:
 - **sync** (main → `i18n`): on every push to `main` that touches a catalog (and by hand: Actions › i18n branch › Run workflow › sync). The first run creates the branch. Run it once before you create the components.
 - **weblate-pr** (Weblate's PR → `i18n`): daily, before import (and by hand › import). It finds the open PRs into `i18n` by `weblate` from a fork `weblate/…`, fetches each head as git objects only (no checkout, no `pull_request_target`, none of its code runs), and refuses it unless it only modifies existing `i18n/<locale>/<file>.json` files of a registered language other than English, as plain files with nested JSON string values (`node scripts/i18n-branch.ts check-pr`): never `i18n/en/`, `descriptions.json`, a new or deleted file, a symlink or anything else. A PR that passes is merged into `i18n` through the API, pinned to the commit it checked; one that fails stays open and the run fails, so it shows in Actions. Merging (rather than leaving the PR open until main has the strings) keeps Weblate's commits in `i18n`'s history, so its next rebase is a fast-forward and the PR closes as merged; a long-lived PR would instead meet the same lines rewritten by sync and stop on a rebase conflict.
-- **import** (`i18n` → main): daily, after weblate-pr (and by hand › import). It merges the branch into main's catalogs, runs `pnpm i18n:import` and its catalog tests, and opens or updates one pull request from `i18n/weblate-import`. A person merges it after CI. The PR changes no `reviewed` flag.
-- Both merge per key against the last sync commit (the `I18n-Source:` trailer): whoever changed a key since then wins; if both did, the Weblate value wins and the PR lists the key. A new English key reaches Weblate with main's AI draft; a key removed on main disappears from the branch.
+- **import** (`i18n` → main's catalogs): daily, after weblate-pr (and by hand › import). It merges the branch into main's catalogs and runs `pnpm i18n:import` and its catalog tests. It reads untrusted text, so it holds **no token that can write**: its result, a patch and the PR body, goes to the next job as an artifact.
+- **open-pr** (→ a PR to main): applies the patch to the git index only (nothing the import job wrote is loaded or run), refuses it unless it modifies only existing non-English catalogs of registered languages (`node scripts/i18n-branch.ts check-import`: never English, `locales.ts`, the loaders, the status catalog index, a new or deleted file), and only then takes the GitHub App's token to open or update one pull request from `i18n/weblate-import`. A code owner reviews and merges it after CI (`.github/CODEOWNERS`, §2). The PR changes no `reviewed` flag.
+- Both merge per key against the last sync commit (the `I18n-Source:` trailer): whoever changed a key since then wins; if both did, the Weblate value wins and the PR lists the key. A new English key reaches Weblate with main's AI draft; a key removed on main disappears from the branch. The sync commit is trusted only on the branch's first-parent line and only when `github-actions[bot]` committed it (or an address in `I18N_SYNC_COMMITTERS`): a trailer inside a Weblate commit, whose author a translator chooses, is ignored.
+
+#### What the import checks (the gate)
+
+`pnpm i18n:import` holds every translated message to its English source (`scripts/i18n-exchange/checks.ts`), in every namespace and the status pages:
+- **Keys**: none missing, none extra; valid ICU MessageFormat 1 (RFC-0032).
+- **Arguments** by name and kind: every `{name}` English uses and no other. Plural and select branches count as one set; `#` is the plural's own number. A select stays a select with every English option; a number may be printed plainly and a plain value may choose a plural. A translation that drops `{type}` or uses an argument the code does not pass is refused.
+- **Length**: at most 4 × English + 200 characters.
+- **Links**: no `http://`, `https://` or `www.` where English has none.
+
+A language with any problem is **skipped whole**: it keeps main's catalogs, the other languages are still imported, and the run fails with the list in the job summary and the PR body ("Not imported"). A folder on the branch, or in `.i18n/`, that is no registered language is reported the same way. Fix the string on Weblate; the next run brings the language in.
+
+Translations are text only: no rich text, and the status pages escape what they print. Keep it that way.
+
+**Security wording.** For every changed key in `oauthConsent`, `connectedAgents` and core `agents.*`, `approvals.*`, `auth.*`, `invites.*`, `inviteAccept.*` and `members.*`, the PR body shows the English text and the old and new value per language, as plain text. Read them before merging: these are the consent, sign-in, invitation, membership, approval and agent screens.
 - By hand, from a checkout of `main`: `git fetch origin i18n`, `node scripts/i18n-branch.ts stage`, `pnpm i18n:import`, then a PR.
 
 ## 3. Project and components (you)
@@ -75,6 +98,7 @@ Then give reviewers the *Review strings* permission per language (*Users* › te
 | Adding new translation | Contact maintainers (a language is added in `apps/studio/src/i18n/locales.ts` first) |
 | Manage strings | off |
 | Translation flags | `icu-message-format` (ICU syntax and placeholders, RFC-0032) |
+| Enforced checks | `icu_message_format`: Weblate then stops a string with broken ICU syntax or placeholders before it reaches the branch, where the import would hold back its whole language |
 | Translation quality filter (commit) | Commit all translations regardless of quality |
 | Merge style | Rebase (Weblate rebases its fork branch onto `i18n` after each sync) |
 | Push on commit | on, with a short commit delay |
@@ -106,7 +130,7 @@ The engage page, https://hosted.weblate.org/engage/cloudhal/, is `TRANSLATION_RE
 | Agents (in PRs you review) | You |
 |---|---|
 | Keep the `i18n` branch tooling working (`scripts/i18n-branch.ts`, the workflow) | Create the account, apply, accept Weblate's terms, create the project and components (GitHub mode) |
-| Review and fix the import PRs when a check fails | The webhook and the import App; never a deploy key or write access for Weblate |
+| Review and fix the import PRs when a check fails | The webhook and the import App; never a deploy key or write access for Weblate; the ruleset's code-owner review |
 | Draft new strings and run the AI consistency pass (`translate` skill) on `main`, uploading nothing themselves | Invite and approve reviewers; set `reviewed: true` when Weblate shows a language fully approved |
 | Keep English the only hand-edited catalog | Settle disputes about terms (glossary); decide paid proofreading (ADR-0034) |
 

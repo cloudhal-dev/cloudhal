@@ -3,7 +3,10 @@ name: CI
 on:
   push:
     branches: [main]
+  # Only pull requests into main: Weblate's into `i18n` (from its fork) run nothing here; the
+  # i18n-branch workflow checks them without running their code.
   pull_request:
+    branches: [main]
 
 # Least privilege for the GITHUB_TOKEN: every job only reads the repository. Caches
 # (setup-node, rust-cache, cache-cargo-install) use the Actions cache service, not this token;

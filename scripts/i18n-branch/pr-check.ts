@@ -75,3 +75,50 @@ export function jsonProblem(path: string, text: string): string | undefined {
     ? undefined
     : `${path}: not nested JSON with string values`;
 }
+
+/** The generated catalog a non-English import may change: core, a namespace or a status page. */
+const IMPORT_PATHS: { prefix: string; name: (rest: string) => string | undefined }[] = [
+  { prefix: "apps/studio/src/i18n/", name: (rest) => rest },
+  {
+    prefix: "apps/studio/src/i18n/lazy/",
+    name: (rest) => {
+      const dot = rest.indexOf(".");
+      return dot > 0 && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(rest.slice(0, dot))
+        ? rest.slice(dot + 1)
+        : undefined;
+    },
+  },
+  { prefix: "packages/astro-renderer/src/status-strings/", name: (rest) => rest },
+];
+
+/** The locale of a generated non-English catalog at `path`, or undefined. */
+export function importedCatalog(path: string): string | undefined {
+  for (const { prefix, name } of IMPORT_PATHS) {
+    if (!path.startsWith(prefix)) continue;
+    const rest = name(path.slice(prefix.length));
+    if (!rest?.endsWith(".ts") || rest.includes("/")) continue;
+    const locale = rest.slice(0, -".ts".length);
+    if (/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(locale) && locale !== "en") return locale;
+  }
+  return undefined;
+}
+
+/**
+ * Why the import patch may not be committed to main (empty: it may). Weblate's translations
+ * only ever rewrite existing catalogs of registered languages; English, the registry, the
+ * loaders, the status catalog index, new or deleted files and anything else are refused.
+ */
+export function importProblems(changes: RawChange[], locales: readonly string[]): string[] {
+  const problems: string[] = [];
+  if (changes.length === 0) problems.push("the import changes nothing");
+  for (const c of changes) {
+    const locale = importedCatalog(c.path);
+    if (!locale) problems.push(`${c.path}: not a generated non-English catalog`);
+    else if (!locales.includes(locale)) problems.push(`${c.path}: ${locale} is not registered`);
+    if (c.status !== "M")
+      problems.push(`${c.path}: status ${c.status}, only modifications are allowed`);
+    if (c.srcMode !== "100644" || c.dstMode !== "100644")
+      problems.push(`${c.path}: mode ${c.srcMode} → ${c.dstMode}, only plain files are allowed`);
+  }
+  return problems;
+}

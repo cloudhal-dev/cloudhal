@@ -128,7 +128,7 @@ describe("Categories & tags: tree and filters", () => {
     serve(taxonomyRoutes());
     render(wrap(<TaxonomyPage />, "tr"));
     expect(await screen.findByRole("button", { name: /Yeni kategori/ })).toBeInTheDocument();
-    expect(screen.getByText("Kategoriler nasıl çalışır")).toBeInTheDocument();
+    expect(screen.getByText("Bu sitede kategoriler nasıl çalışır")).toBeInTheDocument();
     await waitFor(() => expect(rows()).toHaveLength(3));
     expect(screen.getAllByText("Açık").length).toBeGreaterThan(0);
     expect(screen.getByText("Sözlük sağlığı")).toBeInTheDocument();

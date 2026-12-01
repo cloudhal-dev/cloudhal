@@ -4,10 +4,16 @@
  *
  *   pnpm i18n:export [--out .i18n]             every language as `<out>/<locale>/<file>.json`,
  *                                              plus `<out>/descriptions.json` (English + notes)
- *   pnpm i18n:import [--out .i18n] [--locale de] [--no-check]
+ *   pnpm i18n:import [--out .i18n] [--locale de] [--no-check] [--report <file>]
  *                                              rewrites `src/i18n/<locale>.ts` and
  *                                              `lazy/<ns>.<locale>.ts` from the JSON, then runs
- *                                              the catalog tests
+ *                                              the catalog tests. Every message is checked
+ *                                              against English (`i18n-exchange/checks.ts`); a
+ *                                              language with any problem is skipped whole and
+ *                                              reported, the others are still written, and the
+ *                                              run exits 3 (also for a folder in <out> that is
+ *                                              no registered language). `--report` writes the
+ *                                              Markdown summary.
  *   node scripts/i18n-exchange.ts check        fails if a non-English catalog was edited by hand
  *
  * `<file>` is `core` (the core catalog), a namespace, or `status` (the renderer's status pages,
@@ -21,9 +27,20 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { LOCALE_LIST, LOCALE_REGISTRY } from "../apps/studio/src/i18n/locales.ts";
-import { compileMessage } from "../packages/messages/src/compile.ts";
+import {
+  LOCALE_LIST,
+  LOCALE_REGISTRY,
+  type Locale,
+  type LocaleInfo,
+} from "../apps/studio/src/i18n/locales.ts";
 import { catalogEntries } from "./i18n-codemod/catalog-entries.ts";
+import { clip, messageProblems } from "./i18n-exchange/checks.ts";
+import {
+  type ImportOutcome,
+  PARTIAL_EXIT,
+  reportOf,
+  unregisteredFolders,
+} from "./i18n-exchange/report.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const STUDIO = path.join(ROOT, "apps/studio");
@@ -91,26 +108,27 @@ async function exportAll(out: string) {
   console.log(`exported ${locales().join(", ")} to ${path.relative(ROOT, out)}`);
 }
 
-/** `theirs` in English's key order; missing, extra or invalid messages are errors. */
-function align(english: Tree, theirs: unknown, at: string, errors: string[]): Tree {
+/**
+ * `theirs` in English's key order; missing, extra or invalid messages are errors, and so is a
+ * message that fails `messageProblems` (arguments, length, links: `i18n-exchange/checks.ts`).
+ */
+export function align(english: Tree, theirs: unknown, at: string, errors: string[]): Tree {
   const out: Tree = {};
-  const other = (theirs ?? {}) as Record<string, unknown>;
+  const other = (theirs && typeof theirs === "object" ? theirs : {}) as Record<string, unknown>;
   for (const [key, value] of Object.entries(english)) {
     const where = `${at}${key}`;
     if (typeof value === "string") {
-      const t = other[key];
+      const t = Object.hasOwn(other, key) ? other[key] : undefined;
       if (typeof t !== "string") errors.push(`missing ${where}`);
       else {
-        try {
-          compileMessage(t);
-          out[key] = t;
-        } catch (error) {
-          errors.push(`invalid ${where}: ${(error as Error).message}`);
-        }
+        const problems = messageProblems(value, t);
+        if (problems.length) errors.push(...problems.map((p) => `${where} ${p}`));
+        else out[key] = t;
       }
     } else out[key] = align(value, other[key], `${where}.`, errors);
   }
-  for (const key of Object.keys(other)) if (!(key in english)) errors.push(`extra ${at}${key}`);
+  for (const key of Object.keys(other))
+    if (!Object.hasOwn(english, key)) errors.push(`extra ${at}${clip(key)}`);
   return out;
 }
 
@@ -163,7 +181,7 @@ function targetOf(locale: string, entry: CatalogFile): string {
 function statusCatalogModule(): string {
   const ident = (l: string) => l.replace(/-/g, "_");
   const entries = registered().map((l) => {
-    const info = LOCALE_REGISTRY[l];
+    const info: LocaleInfo = LOCALE_REGISTRY[l as Locale];
     const intl = info.intl ? `, intl: "${info.intl}"` : "";
     return `  "${l}": { messages: ${l === "en" ? "en" : ident(l)}, dir: "${info.dir}"${intl} },`;
   });
@@ -207,47 +225,80 @@ const loaderModule = (locale: string) =>
     "",
   ].join("\n");
 
-async function importAll(out: string, only: string | undefined, check: boolean) {
-  const written: string[] = [];
-  for (const locale of registered().filter((l) => l !== "en" && (!only || l === only))) {
-    const errors: string[] = [];
-    const rendered: [string, string][] = [];
-    for (const entry of files("en")) {
-      const { name, file, ns } = entry;
-      const english = await load(file, true, ns);
-      const json = path.join(out, locale, `${name}.json`);
-      if (!existsSync(json)) {
-        errors.push(`no ${path.relative(ROOT, json)}`);
-        continue;
-      }
-      const tree = align(
-        english,
-        JSON.parse(readFileSync(json, "utf8")),
-        ns ? `${ns}.` : "",
-        errors,
-      );
-      const target = targetOf(locale, entry);
-      const previous = existsSync(target) ? readFileSync(target, "utf8") : undefined;
-      rendered.push([target, render(locale, entry, tree, previous)]);
+/** One language's catalogs from `out`, rendered; or why none of them may be written. */
+async function importLocale(
+  locale: string,
+  out: string,
+): Promise<{ rendered: [string, string][]; errors: string[] }> {
+  const errors: string[] = [];
+  const rendered: [string, string][] = [];
+  for (const entry of files("en")) {
+    const { name, file, ns } = entry;
+    const english = await load(file, true, ns);
+    const json = path.join(out, locale, `${name}.json`);
+    if (!existsSync(json)) {
+      errors.push(`no ${path.relative(ROOT, json)}`);
+      continue;
     }
-    rendered.push([path.join(I18N, "loaders", `${locale}.ts`), loaderModule(locale)]);
-    if (errors.length) throw new Error(`${locale}: nothing written\n  ${errors.join("\n  ")}`);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(readFileSync(json, "utf8"));
+    } catch (error) {
+      errors.push(`${path.relative(ROOT, json)} is not JSON: ${clip((error as Error).message)}`);
+      continue;
+    }
+    const tree = align(english, parsed, ns ? `${ns}.` : "", errors);
+    const target = targetOf(locale, entry);
+    const previous = existsSync(target) ? readFileSync(target, "utf8") : undefined;
+    rendered.push([target, render(locale, entry, tree, previous)]);
+  }
+  rendered.push([path.join(I18N, "loaders", `${locale}.ts`), loaderModule(locale)]);
+  return { rendered, errors };
+}
+
+async function importAll(
+  out: string,
+  options: { only?: string | undefined; check: boolean; report?: string | undefined },
+): Promise<ImportOutcome> {
+  const outcome: ImportOutcome = {
+    imported: [],
+    skipped: [],
+    unregistered: unregisteredFolders(out, registered()),
+  };
+  if (options.only && !registered().includes(options.only))
+    outcome.unregistered = [...new Set([...outcome.unregistered, options.only])];
+  const written: string[] = [];
+  for (const locale of registered().filter(
+    (l) => l !== "en" && (!options.only || l === options.only),
+  )) {
+    const { rendered, errors } = await importLocale(locale, out);
+    if (errors.length) {
+      outcome.skipped.push({ locale, errors });
+      continue;
+    }
     mkdirSync(path.join(I18N, "loaders"), { recursive: true });
     for (const [target, text] of rendered) writeFileSync(target, text);
     written.push(...rendered.map(([t]) => t));
+    outcome.imported.push(locale);
   }
   if (written.length) {
     const catalog = path.join(STATUS, "catalog.ts");
     writeFileSync(catalog, statusCatalogModule());
     written.push(catalog);
-  }
-  if (written.length)
     execFileSync("pnpm", ["exec", "biome", "format", "--write", ...written], {
       cwd: ROOT,
       stdio: "ignore",
     });
-  console.log(`imported ${written.length} catalog files`);
-  if (check)
+  }
+  console.log(
+    `imported ${written.length} catalog files (${outcome.imported.join(", ") || "none"})`,
+  );
+  for (const { locale, errors } of outcome.skipped)
+    console.error(`${locale}: skipped, nothing written\n  ${errors.join("\n  ")}`);
+  if (outcome.unregistered.length)
+    console.error(`not registered, not imported: ${outcome.unregistered.join(", ")}`);
+  if (options.report) writeFileSync(options.report, reportOf(outcome));
+  if (options.check && written.length)
     execFileSync(
       "pnpm",
       ["exec", "vitest", "run", "test/i18n.test.tsx", "test/i18n-messages.test.ts"],
@@ -256,6 +307,7 @@ async function importAll(out: string, only: string | undefined, check: boolean) 
         stdio: "inherit",
       },
     );
+  return outcome;
 }
 
 /** Non-English catalogs whose messages no longer match their hash (edited by hand). */
@@ -279,9 +331,20 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   };
   const out = path.resolve(ROOT, arg("out") ?? ".i18n");
   if (command === "export") await exportAll(out);
-  else if (command === "import")
-    await importAll(out, arg("locale"), !process.argv.includes("--no-check"));
-  else if (command === "check") {
+  else if (command === "import") {
+    const outcome = await importAll(out, {
+      only: arg("locale"),
+      check: !process.argv.includes("--no-check"),
+      report: arg("report"),
+    });
+    // the other languages are written; a skipped one or a stray folder still fails the run
+    if (outcome.skipped.length || outcome.unregistered.length) {
+      console.error(
+        `Not imported: ${[...outcome.skipped.map((s) => s.locale), ...outcome.unregistered].join(", ")}`,
+      );
+      process.exitCode = PARTIAL_EXIT;
+    }
+  } else if (command === "check") {
     const edited = await handEdited();
     if (edited.length) {
       console.error(

@@ -1,13 +1,13 @@
 /**
  * The catalog checks of RFC-0032 §5: every message is valid ICU (the subset), arrives compiled,
- * keeps English's arguments with compatible kinds, and has every plural category its language
+ * keeps English's arguments by name with compatible kinds, and has every plural category its language
  * needs. Runs for every registered language.
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { type ArgInfo, argumentsOf } from "@cloudhal/messages/compile";
+import { argumentProblems, argumentsOf } from "@cloudhal/messages/compile";
 import { type Compiled, isMessage } from "@cloudhal/messages/format";
 import { compileCatalogSource } from "@cloudhal/messages/transform";
 import { describe, expect, it } from "vitest";
@@ -43,13 +43,6 @@ function messages(locale: Locale): Map<string, Compiled> {
     for (const [k, v] of flat(LAZY[`../src/i18n/lazy/${ns}.${locale}.ts`]?.messages ?? {}))
       out.set(k, v);
   return out;
-}
-
-/** A translation may render a number plainly (`{count} dosya`) or choose by it, never print an enum. */
-function compatible(english: ArgInfo, translated: ArgInfo): boolean {
-  if (english.kind === "select") return translated.kind === "select";
-  if (translated.kind === "select") return false;
-  return true;
 }
 
 function categories(locale: string, ordinal: boolean): string[] {
@@ -88,24 +81,15 @@ describe("message catalogs (RFC-0032 §5)", () => {
     );
   });
 
-  it("keeps English's argument kinds in every language (a select stays a select)", () => {
+  it("keeps English's arguments by name and kind in every language (none dropped or added)", () => {
+    // the rule `pnpm i18n:import` applies to every translation (scripts/i18n-exchange/checks.ts)
     const english = messages("en");
     const problems: string[] = [];
     for (const locale of LOCALE_LIST.filter((l) => l !== "en"))
       for (const [key, message] of messages(locale)) {
         const source = english.get(key);
         if (source === undefined) continue;
-        const want = argumentsOf(source);
-        for (const [name, info] of argumentsOf(message)) {
-          const theirs = want.get(name);
-          if (theirs && !compatible(theirs, info))
-            problems.push(`${locale}: ${key} uses {${name}} as ${info.kind}`);
-          if (theirs?.kind === "select" && info.kind === "select") {
-            const missing = (theirs.options ?? []).filter((o) => !info.options?.includes(o));
-            if (missing.length)
-              problems.push(`${locale}: ${key} select lacks ${missing.join(", ")}`);
-          }
-        }
+        for (const p of argumentProblems(source, message)) problems.push(`${locale}: ${key} ${p}`);
       }
     expect(problems).toEqual([]);
   });
