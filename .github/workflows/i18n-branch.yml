@@ -18,11 +18,19 @@ name: i18n branch
 #   nested JSON (`node scripts/i18n-branch.ts check-pr`), and merges it into `i18n` through the
 #   API, pinned to the head it checked. A PR from anyone else, or one that fails the check, is
 #   left open and reported.
-# - import (after weblate-pr): `i18n` → main as one pull request from `i18n/weblate-import`, after
-#   `pnpm i18n:import` and its catalog tests pass. It needs a GitHub App (the I18N_APP_CLIENT_ID
-#   variable and I18N_APP_PRIVATE_KEY secret, contents and pull requests write on this
-#   repository), because a pull request opened with GITHUB_TOKEN would not run CI. Without the App
-#   it logs what is waiting and changes nothing. A person merges the PR.
+# - import (after weblate-pr, no write token): merges `i18n` into main's catalogs
+#   (`i18n-branch.ts stage`, against the last sync commit `github-actions[bot]` made) and runs
+#   `pnpm i18n:import`, which checks every message against English (keys, ICU, arguments, length,
+#   links) and its catalog tests. A language that fails is skipped and reported, the others are
+#   imported. The result goes on as an artifact: the patch and the PR body.
+# - open-pr (after import): applies the patch to the index only (nothing from it is loaded or
+#   run), refuses anything but existing non-English catalogs (`i18n-branch.ts check-import`), and
+#   only then takes the GitHub App's token (the I18N_APP_CLIENT_ID variable and
+#   I18N_APP_PRIVATE_KEY secret, contents and pull requests write on this repository; a pull
+#   request opened with GITHUB_TOKEN would not run CI) to open one pull request from
+#   `i18n/weblate-import`. Without the App it logs what is waiting and changes nothing. A code
+#   owner reviews and merges the PR (.github/CODEOWNERS). The run fails when a language was
+#   skipped.
 
 on:
   push:
@@ -159,16 +167,19 @@ jobs:
           exit "$refused"
 
   import:
-    name: i18n → PR to main
+    name: i18n → catalogs (no token)
     needs: weblate-pr
     # also when a Weblate PR was refused: what is already on i18n still comes to main
     if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.run == 'import') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Reads Weblate's translations (untrusted) and runs the import on them, so it holds no token
+    # that can write: its result goes to `open-pr` as an artifact.
     permissions:
       contents: read
-    env:
-      BRANCH: i18n/weblate-import
+    outputs:
+      changed: ${{ steps.stage.outputs.changed }}
+      partial: ${{ steps.stage.outputs.partial }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -184,25 +195,93 @@ jobs:
         name: Merge Weblate's commits into main's catalogs
         run: |
           set -euo pipefail
+          OUT="$RUNNER_TEMP/import"
+          mkdir -p "$OUT"
           if ! git fetch -q --no-tags origin +refs/heads/i18n:refs/remotes/origin/i18n 2>/dev/null; then
             echo "::notice title=No i18n branch::nothing to import"
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          node scripts/i18n-branch.ts stage --ref origin/i18n --summary "$RUNNER_TEMP/pr-body.md"
-          # checks keys and ICU syntax, rewrites the catalogs, runs the catalog tests
-          pnpm i18n:import
-          if [ -z "$(git status --porcelain -- apps packages)" ]; then
+          node scripts/i18n-branch.ts stage --ref origin/i18n --summary "$OUT/pr-body.md"
+          # Checks every message against English (keys, ICU, arguments, length, links), rewrites
+          # the catalogs of the languages that pass and runs the catalog tests. Exit 3: some
+          # languages were skipped (or a folder is no registered language), the rest imported.
+          status=0
+          node scripts/i18n-exchange.ts import --report "$OUT/import-report.md" || status=$?
+          if [ "$status" -eq 3 ]; then
+            echo "partial=true" >> "$GITHUB_OUTPUT"
+            echo "::error title=Languages not imported::see the job summary and the import PR"
+            { echo; cat "$OUT/import-report.md"; } >> "$OUT/pr-body.md"
+            cat "$OUT/import-report.md" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+          git add -A -- apps packages
+          if git diff --cached --quiet; then
             echo "Weblate has nothing that main lacks"
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
-            git status --short -- apps packages
+            git diff --cached --stat
+            git diff --cached --binary --no-renames > "$OUT/import.patch"
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - if: steps.stage.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: i18n-import
+          path: |
+            ${{ runner.temp }}/import/import.patch
+            ${{ runner.temp }}/import/pr-body.md
+          retention-days: 7
+          if-no-files-found: error
+
+  open-pr:
+    name: i18n → PR to main
+    needs: import
+    # runs when languages were skipped too, so the run fails visibly even with nothing to open
+    if: ${{ !cancelled() && (needs.import.outputs.changed == 'true' || needs.import.outputs.partial == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      BRANCH: i18n/weblate-import
+    steps:
+      # main at the run's commit, as the import job checked it out (never a ref the import job
+      # names); the patch goes into the index only, so nothing the import job wrote is loaded or
+      # run here.
+      - if: needs.import.outputs.changed == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: needs.import.outputs.changed == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - if: needs.import.outputs.changed == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: i18n-import
+          path: ${{ runner.temp }}/import
+
+      - id: apply
+        name: Stage the import and check what it changes
+        if: needs.import.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          IMPORT="$RUNNER_TEMP/import"
+          git switch -q -c "$BRANCH"
+          git apply --cached --check "$IMPORT/import.patch"
+          git apply --cached "$IMPORT/import.patch"
+          # only existing generated non-English catalogs of registered languages
+          node scripts/i18n-branch.ts check-import
+          # GitHub refuses a body over 65536 characters; the scripts keep it far below that
+          head -c 60000 "$IMPORT/pr-body.md" > "$IMPORT/body.md"
+
       - id: gate
         name: Is the GitHub App set up?
-        if: steps.stage.outputs.changed == 'true'
+        if: steps.apply.outcome == 'success'
         env:
           CLIENT_ID: ${{ vars.I18N_APP_CLIENT_ID }}
           HAS_KEY: ${{ secrets.I18N_APP_PRIVATE_KEY != '' }}
@@ -213,7 +292,7 @@ jobs:
             {
               echo "### Weblate translations wait for import"
               echo
-              cat "$RUNNER_TEMP/pr-body.md"
+              cat "$RUNNER_TEMP/import/body.md"
               echo
               echo "Run \`git fetch origin i18n && node scripts/i18n-branch.ts stage && pnpm i18n:import\` and open a PR,"
               echo "or set the I18N_APP_CLIENT_ID variable and I18N_APP_PRIVATE_KEY secret so this job opens it."
@@ -244,9 +323,7 @@ jobs:
           ID=$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)
           git config user.name "${SLUG}[bot]"
           git config user.email "${ID}+${SLUG}[bot]@users.noreply.github.com"
-          # Rebuilt from main on every run, so nobody pushes to it by hand.
-          git switch -q -c "$BRANCH"
-          git add -A -- apps packages
+          # Rebuilt from main on every run, so nobody pushes to it by hand. Commits the index.
           git commit -q -s -m "$TITLE" \
             -m "Merged from the i18n branch by scripts/i18n-branch.ts stage and imported with pnpm i18n:import (ADR-0034, #112). No reviewed flag changes." \
             -m "Opened by $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
@@ -254,8 +331,14 @@ jobs:
           PR=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH" \
             --jq '[.[] | select(.head.repo.full_name == env.REPO)][0].number // empty')
           if [ -n "$PR" ]; then
-            gh api -X PATCH "repos/$REPO/pulls/$PR" -f title="$TITLE" -F "body=@$RUNNER_TEMP/pr-body.md" > /dev/null
+            gh api -X PATCH "repos/$REPO/pulls/$PR" -f title="$TITLE" -F "body=@$RUNNER_TEMP/import/body.md" > /dev/null
             echo "Updated $GITHUB_SERVER_URL/$REPO/pull/$PR"
           else
-            gh pr create --repo "$REPO" --base main --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/pr-body.md"
+            gh pr create --repo "$REPO" --base main --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/import/body.md"
           fi
+
+      - name: Fail the run when languages were skipped
+        if: ${{ always() && needs.import.outputs.partial == 'true' }}
+        run: |
+          echo "::error title=Languages not imported::the import job's summary lists them and why"
+          exit 1

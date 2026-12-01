@@ -1,0 +1,30 @@
+# Code owners (https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners).
+# The last matching line wins; a line with no owner removes the owner a pattern above gave.
+#
+# Translations reach main from volunteers on Hosted Weblate through the `i18n` branch and an
+# automated import pull request (docs/guides/translations-weblate.md, ADR-0034). Every
+# non-English catalog, and the pipeline that writes them, needs a code owner's review: the
+# `main` ruleset requires it. English sources and the files generated from the registry stay
+# unowned, so ordinary UI pull requests that touch only English need no extra review.
+
+# Non-English catalogs: Studio core, Studio's lazy namespaces, the renderer's status pages.
+/apps/studio/src/i18n/*.ts                         @Madraka
+/apps/studio/src/i18n/lazy/*.ts                    @Madraka
+/packages/astro-renderer/src/status-strings/*.ts   @Madraka
+
+# English sources, the registry and generated files: no owner.
+/apps/studio/src/i18n/en.ts
+/apps/studio/src/i18n/locales.ts
+/apps/studio/src/i18n/namespaces.ts
+/apps/studio/src/i18n/lazy/*.en.ts
+/apps/studio/src/i18n/loaders/
+/apps/studio/src/i18n/generated/
+/packages/astro-renderer/src/status-strings/en.ts
+/packages/astro-renderer/src/status-strings/catalog.ts
+
+# The translation pipeline and this file.
+/.github/workflows/i18n-branch.yml                 @Madraka
+/scripts/i18n-*                                    @Madraka
+/scripts/i18n-branch/                              @Madraka
+/scripts/i18n-exchange/                            @Madraka
+/.github/CODEOWNERS                                @Madraka
