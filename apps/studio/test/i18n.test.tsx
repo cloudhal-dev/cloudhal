@@ -135,7 +135,8 @@ describe("locales", () => {
     expect(matchLocale(["fr-FR", "de"])).toBe("fr");
     expect(matchLocale(["pt-PT"])).toBe("pt-BR");
     expect(matchLocale(["zh-CN"])).toBe("zh-Hans");
-    expect(matchLocale(["sv", "x-invalid-tag-!!"])).toBe("en");
+    expect(matchLocale(["sv-FI"])).toBe("sv");
+    expect(matchLocale(["fi", "x-invalid-tag-!!"])).toBe("en");
   });
 
   it("keeps every language on English's keys and placeholders (core catalogs)", () => {
