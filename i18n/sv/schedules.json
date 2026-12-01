@@ -30,10 +30,10 @@
   },
   "stalled": {
     "title": "Schemalagt arbete körs inte",
-    "late": "Schemaläggaren har missat sina senaste tick medan arbete väntar. Releaser publiceras sent eller missas efter en timme.",
+    "late": "Schemaläggaren har missat sina senaste körningar trots att arbete väntar. Releaser försenas eller uteblir efter en timme.",
     "stopped": "Schemaläggaren har stannat. Inget schemalagt publiceras förrän den körs igen.",
     "unknown": "Schemaläggaren har aldrig körts på den här servern, och arbete ska snart köras.",
-    "lastTick": "Senaste tick {time}.",
+    "lastTick": "Senaste körning {time}.",
     "action": "Schemaläggarens status"
   },
   "words": {
@@ -223,11 +223,11 @@
       "title": "Schemaläggare",
       "state": {
         "running": "Körs",
-        "late": "Sen",
+        "late": "Försenad",
         "stopped": "Stoppad",
         "unknown": "Inte startad"
       },
-      "lastTick": "Senaste tick",
+      "lastTick": "Senaste körning",
       "never": "Aldrig",
       "mode": "Väcks av",
       "modes": {
@@ -927,7 +927,7 @@
     },
     "stalled": {
       "title": "Schemalagt arbete körs inte",
-      "body": "Senaste tick {time}.",
+      "body": "Senaste körning {time}.",
       "never": "Schemaläggaren har aldrig körts."
     },
     "automationPaused": {
