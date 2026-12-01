@@ -8,10 +8,18 @@ import { LOCALE_LIST } from "../../../apps/studio/src/i18n/locales.ts";
 import { mergeCatalog } from "../../../scripts/i18n-branch/merge.ts";
 import {
   changeProblems,
+  importedCatalog,
+  importProblems,
   jsonProblem,
   parseRawDiff,
 } from "../../../scripts/i18n-branch/pr-check.ts";
-import { summaryOf } from "../../../scripts/i18n-branch.ts";
+import { isSecurityKey, securitySection } from "../../../scripts/i18n-branch/summary.ts";
+import {
+  pickSync,
+  SYNC_COMMITTERS,
+  summaryOf,
+  unregisteredOn,
+} from "../../../scripts/i18n-branch.ts";
 import { glossaryFiles, glossaryRows } from "../../../scripts/i18n-glossary.ts";
 
 const english = { a: "Save", b: "Cancel", nested: { c: "Close" } };
@@ -75,6 +83,94 @@ describe("summaryOf", () => {
     expect(body).toContain("| `fr` | 1 |");
     expect(body).toContain("- `de:core:c`");
     expect(body).toContain("no language's `reviewed` flag");
+    expect(body).not.toContain("Security wording");
+  });
+
+  it("shows every changed security key with English, before and after, fenced", () => {
+    const body = summaryOf(
+      {
+        fromBranch: ["de:core:auth.signIn"],
+        conflicts: [],
+        unregistered: ["xx"],
+        security: [
+          {
+            locale: "de",
+            file: "core",
+            key: "auth.signIn",
+            english: "Sign in",
+            before: "Anmelden",
+            after: "Melde dich an @someone [here](https://x)",
+          },
+        ],
+      },
+      "origin/i18n",
+    );
+    expect(body).toContain("### Security wording");
+    expect(body).toContain("- `de` · `core` · `auth.signIn`");
+    expect(body).toContain(
+      "~~~text\nEnglish: Sign in\nBefore:  Anmelden\nAfter:   Melde dich an @someone [here](https://x)\n~~~",
+    );
+    expect(body).toContain("no registered language");
+    expect(body).toContain("~~~text\nxx\n~~~");
+  });
+
+  it("caps the security section and counts the rest", () => {
+    const change = (i: number) => ({
+      locale: "de",
+      file: "oauthConsent",
+      key: `k${i}`,
+      english: "x".repeat(1000),
+      before: "y".repeat(1000),
+      after: "z".repeat(1000),
+    });
+    const lines = securitySection(Array.from({ length: 100 }, (_, i) => change(i)));
+    expect(lines.join("\n").length).toBeLessThan(45_000);
+    expect(lines.at(-1)).toMatch(/^… and \d+ more changed security keys/);
+  });
+
+  it("knows the security namespaces", () => {
+    expect(isSecurityKey("oauthConsent", "title")).toBe(true);
+    expect(isSecurityKey("connectedAgents", "a.b")).toBe(true);
+    for (const key of [
+      "agents.x",
+      "approvals.y",
+      "auth.z",
+      "invites.a",
+      "inviteAccept.b",
+      "members.c",
+    ])
+      expect(isSecurityKey("core", key), key).toBe(true);
+    expect(isSecurityKey("core", "authors.x")).toBe(false);
+    expect(isSecurityKey("core", "common.save")).toBe(false);
+    expect(isSecurityKey("status", "auth.x")).toBe(false);
+  });
+});
+
+describe("lastSync", () => {
+  const bot = SYNC_COMMITTERS[0] as string;
+
+  it("takes the newest sync commit a trusted committer made", () => {
+    const log = ["aaa noreply@weblate.org", `bbb ${bot}`, `ccc ${bot}`].join("\n");
+    expect(pickSync(log, SYNC_COMMITTERS)).toBe("bbb");
+  });
+
+  it("trusts no translator's I18n-Source line", () => {
+    expect(pickSync("aaa evil@example.com\nbbb noreply@github.com", SYNC_COMMITTERS)).toBe(
+      undefined,
+    );
+    expect(pickSync(`aaa ${bot}.evil.example`, SYNC_COMMITTERS)).toBe(undefined);
+    expect(pickSync("", SYNC_COMMITTERS)).toBe(undefined);
+    expect(pickSync("aaa app@x", [...SYNC_COMMITTERS, "app@x"])).toBe("aaa");
+  });
+
+  it("reports branch folders that are no registered language", () => {
+    const files = new Map([
+      ["de/core.json", {}],
+      ["en/core.json", {}],
+      ["xx/core.json", {}],
+    ]);
+    expect(unregisteredOn(files)).toEqual(["xx"]);
+    expect(unregisteredOn(undefined)).toEqual([]);
   });
 });
 
@@ -147,6 +243,48 @@ describe("Weblate pull request check", () => {
     expect(problems.join("\n")).toMatch(/\.\.\/\.\.\/x.json: outside/);
     expect(problems.join("\n")).toMatch(/120000/);
     expect(changeProblems([], locales)).toEqual(["the pull request changes nothing"]);
+  });
+
+  it("lets an import change only existing non-English catalogs of registered languages", () => {
+    expect(importedCatalog("apps/studio/src/i18n/de.ts")).toBe("de");
+    expect(importedCatalog("apps/studio/src/i18n/lazy/oauthConsent.pt-BR.ts")).toBe("pt-BR");
+    expect(importedCatalog("packages/astro-renderer/src/status-strings/zh-Hans.ts")).toBe(
+      "zh-Hans",
+    );
+    for (const p of [
+      "apps/studio/src/i18n/en.ts",
+      "apps/studio/src/i18n/locales.ts",
+      "apps/studio/src/i18n/namespaces.ts",
+      "apps/studio/src/i18n/index.tsx",
+      "apps/studio/src/i18n/loaders/de.ts",
+      "apps/studio/src/i18n/generated/params.ts",
+      "apps/studio/src/i18n/lazy/media.en.ts",
+      "apps/studio/src/i18n/lazy/x/y.de.ts",
+      "packages/astro-renderer/src/status-strings/catalog.ts",
+      "packages/astro-renderer/src/status-strings/en.ts",
+      "scripts/i18n-exchange.ts",
+    ])
+      expect(importedCatalog(p), p).toBeUndefined();
+    expect(
+      importProblems(
+        [m("apps/studio/src/i18n/de.ts"), m("apps/studio/src/i18n/lazy/media.tr.ts")],
+        locales,
+      ),
+    ).toEqual([]);
+    const problems = importProblems(
+      [
+        m("apps/studio/src/i18n/fr.ts"),
+        m("apps/studio/src/i18n/locales.ts"),
+        m("apps/studio/src/i18n/de.ts", "A"),
+        m("apps/studio/src/i18n/tr.ts", "M", "100755"),
+      ],
+      locales,
+    ).join("\n");
+    expect(problems).toMatch(/fr is not registered/);
+    expect(problems).toMatch(/locales.ts: not a generated non-English catalog/);
+    expect(problems).toMatch(/de.ts: status A/);
+    expect(problems).toMatch(/100755/);
+    expect(importProblems([], locales)).toEqual(["the import changes nothing"]);
   });
 
   it("accepts only nested JSON with string values", () => {
