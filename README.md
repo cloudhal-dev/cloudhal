@@ -76,7 +76,7 @@ No Cloudflare account is needed for anything in this repo. See [CONTRIBUTING.md]
 
 [![Translation status](https://hosted.weblate.org/widget/cloudhal/svg-badge.svg)](https://hosted.weblate.org/engage/cloudhal/)
 
-Studio speaks 19 languages. English and Turkish are reviewed; the other 17 (German, Spanish, French, Italian, Portuguese (Brazil), Dutch, Polish, Russian, Ukrainian, Japanese, Korean, Chinese (Simplified), Hindi, Indonesian, Arabic, Persian, Hebrew) are machine translations, and Studio's language menu says so. If you speak one of them, a first review pass is about 3,500 words and needs no code: translate and review on [Hosted Weblate](https://hosted.weblate.org/engage/cloudhal/), which hosts Cloudhal's translations for free as a libre project. See [Help translate Cloudhal](https://cloudhal.dev/docs/guides/help-translate) and your language's `help wanted` issue.
+Studio speaks 20 languages. English and Turkish are reviewed; the other 18 (German, Spanish, French, Italian, Portuguese (Brazil), Dutch, Polish, Swedish, Russian, Ukrainian, Japanese, Korean, Chinese (Simplified), Hindi, Indonesian, Arabic, Persian, Hebrew) are machine translations, and Studio's language menu says so. If you speak one of them, a first review pass is about 3,500 words and needs no code: translate and review on [Hosted Weblate](https://hosted.weblate.org/engage/cloudhal/), which hosts Cloudhal's translations for free as a libre project. See [Help translate Cloudhal](https://cloudhal.dev/docs/guides/help-translate) and your language's `help wanted` issue.
 
 ## Repository layout
 
@@ -94,7 +94,7 @@ packages/agent-runtime    policy engine, skill loader, audit log (SDK-free)
 packages/mcp-server       MCP server: over 100 tools (README tool reference), approval gate, agent modes, skills as resources; stdio + HTTP
 packages/cloudflare       admin Worker (Studio + API + auth + MCP on D1/R2); site Worker entry lives in astro-renderer
 packages/ui               Kumo re-export + Cloudhal blocks
-apps/studio               Studio admin UI (Vite + React SPA, 19 languages)
+apps/studio               Studio admin UI (Vite + React SPA, 20 languages)
 starters/blog             the first starter: routes, layout, theme map
 skills/official           Agent Skills shipped with Cloudhal (site-bootstrap, safe-edit, publish-article, …; one folder each)
 crates/cloudhal-schema    generated Rust types + fixture tests

@@ -21,7 +21,7 @@ It left these 5 for a person who speaks Russian to decide ([the full table, with
 ## How long it takes
 
 - **First pass: about 3,500 words** (the 494 strings and the items above). A few hours, in as many sittings as you like.
-- **The whole catalog is about 30,000 words** (5,427 strings). The language counts as reviewed when people have approved all of it, so several reviewers can share it. Say below which areas you take.
+- **The whole catalog is about 30,000 words** (5,429 strings). The language counts as reviewed when people have approved all of it, so several reviewers can share it. Say below which areas you take.
 - You do not need to code. You need to speak the language natively or near it, and to know how software in it usually talks to people.
 
 ## How to take part, and how to become a reviewer

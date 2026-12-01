@@ -18,6 +18,7 @@ import { messages as nl } from "./nl.ts";
 import { messages as pl } from "./pl.ts";
 import { messages as pt_BR } from "./pt-BR.ts";
 import { messages as ru } from "./ru.ts";
+import { messages as sv } from "./sv.ts";
 import { messages as tr } from "./tr.ts";
 import { messages as uk } from "./uk.ts";
 import { messages as zh_Hans } from "./zh-Hans.ts";
@@ -39,6 +40,7 @@ export const STATUS_CATALOG: Readonly<Record<string, StatusCatalogEntry>> = {
   "pt-BR": { messages: pt_BR, dir: "ltr" },
   nl: { messages: nl, dir: "ltr" },
   pl: { messages: pl, dir: "ltr" },
+  sv: { messages: sv, dir: "ltr" },
   ru: { messages: ru, dir: "ltr" },
   uk: { messages: uk, dir: "ltr" },
   ja: { messages: ja, dir: "ltr" },

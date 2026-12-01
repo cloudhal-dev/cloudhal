@@ -7,7 +7,7 @@ What the Libre plan is, from https://weblate.org/en/hosting/:
 - set up from https://hosted.weblate.org/hosting/;
 - the same limits as the 160k plan: **160,000 hosted strings**, counted as source strings × (languages + 1), with unlimited projects, components and translators.
 
-Studio has 5,427 message keys (November 2026) and 18 languages besides English (`apps/studio/src/i18n/locales.ts`), so all of them together are about 103,000 hosted strings (5,427 × 19), within the limit.
+Studio has 5,429 message keys (December 2026) and 19 languages besides English (`apps/studio/src/i18n/locales.ts`), so all of them together are about 108,600 hosted strings (5,429 × 20), within the limit.
 
 ## 1. Account and project (you)
 
@@ -140,13 +140,13 @@ Visitor-facing strings (themes, privacy notices on sites) are not on Weblate yet
 
 ## 6. Glossary of coined terms
 
-Studio coins a few terms of its own (issue #112). Each language should use one rendering for each, so drafts and reviewers stay consistent. The table is the rendering the catalogs use after the QA pass of November 2026 ([docs/i18n-review/qa-2026-11.md](../i18n-review/qa-2026-11.md)), normally the majority form in that language's Studio. It holds within the reviewed namespaces (the pass's 494 keys); elsewhere the pass only searched for the variant forms it had found and fixed the clear cases, and the report lists the strings it left ("Outside the 494 keys"). Other catalogs may still use older terms: when you find one, align it. Reviewers may change a term: change it in every key that uses it, and in this table, in the same PR. On Weblate, these rows go into the project glossary.
+Studio coins a few terms of its own (issue #112). Each language should use one rendering for each, so drafts and reviewers stay consistent. The table is the rendering the catalogs use after the QA pass of November 2026 ([docs/i18n-review/qa-2026-11.md](../i18n-review/qa-2026-11.md)), normally the majority form in that language's Studio. Swedish (`sv`), added in December 2026, was drafted with its row from the start. It holds within the reviewed namespaces (the pass's 494 keys); elsewhere the pass only searched for the variant forms it had found and fixed the clear cases, and the report lists the strings it left ("Outside the 494 keys"). Other catalogs may still use older terms: when you find one, align it. Reviewers may change a term: change it in every key that uses it, and in this table, in the same PR. On Weblate, these rows go into the project glossary.
 
 General rules for every language:
 
 - Product and technical names stay as they are: Cloudhal, Studio, MCP, OAuth, URL, JSON, Markdown, Snapshot, Release, SEO, sitemap.xml, file paths, environment variables and CLI flags.
 - Names of buttons in other apps (Claude's *Settings* and *Connectors*, Claude Code's *Authenticate*, MCP Inspector's *Streamable HTTP* and *Quick OAuth Flow*) stay in English unless that app is localized in your language.
-- Studio uses the language's usual UI register throughout, and one register per language: informal where Studio already is (Turkish *sen*, German *du*, Spanish *tú*, Korean 해요체), formal where it already is (French *vous*, Indonesian *Anda*, Persian *شما*). Hebrew uses gender-neutral forms (plural or impersonal imperatives). The status pages are read by site visitors: neutral public register.
+- Studio uses the language's usual UI register throughout, and one register per language: informal where Studio already is (Turkish *sen*, German *du*, Spanish *tú*, Swedish *du*, Korean 해요체), formal where it already is (French *vous*, Indonesian *Anda*, Persian *شما*). Hebrew uses gender-neutral forms (plural or impersonal imperatives). The status pages are read by site visitors: neutral public register.
 - Turkish says *giriş yap* for sign in, never *oturum aç*, and *çıkış yap* for signing out of Studio; *oturumu kapat* (close the session) remains in the session list and the invite page (left for the owner, see the report).
 
 ### Content
@@ -161,6 +161,7 @@ General rules for every language:
 | `pt-BR` | coleção | entrada | campo | campos de listagem | dados estruturados |
 | `nl` | collectie | item | veld | lijstvelden | gestructureerde gegevens |
 | `pl` | kolekcja | wpis | pole | pola list | dane strukturalne |
+| `sv` | samling | post | fält | listfält | strukturerad data |
 | `ru` | коллекция | запись | поле | поля списков | структурированные данные |
 | `uk` | колекція | запис | поле | поля списків | структуровані дані |
 | `ja` | コレクション | エントリー | フィールド | リスト用フィールド | 構造化データ |
@@ -186,6 +187,7 @@ The two actions must read as clearly different: *Leave lists* keeps the page at 
 | `pt-BR` | expiração | Sair das listas | Ocultar a página | Encerrada (regra da coleção) |
 | `nl` | verloopdatum (regel: verloopregel) | Uit lijsten halen | Pagina verbergen | Beëindigd (collectieregel) |
 | `pl` | wygaśnięcie | Usuń z list | Ukryj stronę | Zakończone (reguła kolekcji) |
+| `sv` | utgång | Ta bort från listor | Dölj sidan | Avslutad (samlingsregel) |
 | `ru` | истечение срока | Убрать из списков | Скрыть страницу | Завершено (правило коллекции) |
 | `uk` | закінчення терміну | Прибрати зі списків | Сховати сторінку | Завершено (правило колекції) |
 | `ja` | 有効期限 | リストから外す | ページを非表示にする | 終了（コレクションのルール） |
@@ -211,6 +213,7 @@ The two actions must read as clearly different: *Leave lists* keeps the page at 
 | `pt-BR` | é antes de / é em ou antes de / é depois de / é em ou depois de | é menor que / é no máximo / é maior que / é no mínimo |
 | `nl` | is vóór / is op of vóór / is na / is op of na | is kleiner dan / is hoogstens / is groter dan / is minstens |
 | `pl` | jest przed / jest nie później niż / jest po / jest nie wcześniej niż | jest mniejsze niż / wynosi najwyżej / jest większe niż / wynosi co najmniej |
+| `sv` | är före / är på eller före / är efter / är på eller efter | är mindre än / är högst / är större än / är minst |
 | `ru` | раньше / не позже / позже / не раньше | меньше / не больше / больше / не меньше |
 | `uk` | раніше / не пізніше / пізніше / не раніше | менше / не більше / більше / не менше |
 | `ja` | より前 / 以前 / より後 / 以降 | より小さい / 以下 / より大きい / 以上 |
@@ -236,6 +239,7 @@ Security wording: *not verified* stays a plain negation (not “not yet verified
 | `pt-BR` | agente conectado | chave de agente | autorregistrado | não verificado | link de configuração |
 | `nl` | gekoppelde agent | agentsleutel | zelf geregistreerd | niet geverifieerd | installatielink |
 | `pl` | połączony agent | klucz agenta | zarejestrowany samodzielnie | niezweryfikowany | link konfiguracyjny |
+| `sv` | ansluten agent | agentnyckel | självregistrerad | inte verifierad | konfigurationslänk |
 | `ru` | подключённый агент | ключ агента | зарегистрировался сам | не проверен | ссылка настройки |
 | `uk` | під'єднаний агент | ключ агента | зареєструвався сам | не перевірений | посилання для налаштування |
 | `ja` | 接続済みのエージェント | エージェントキー | 自己登録 | 未確認 | セットアップリンク |
@@ -261,6 +265,7 @@ Use one verb for approve across the consent screen and the setup hints, the same
 | `pt-BR` | permissões | modo do agente | Aprovar | Recusar | Desconectar |
 | `nl` | rechten | agentmodus | Goedkeuren | Weigeren | Ontkoppelen |
 | `pl` | uprawnienia | tryb agenta | Zatwierdź | Odrzuć | Odłącz |
+| `sv` | behörigheter | agentläge | Godkänn | Neka | Koppla från |
 | `ru` | разрешения | режим агента | Разрешить | Отклонить | Отключить |
 | `uk` | дозволи | режим агента | Дозволити | Відхилити | Від'єднати |
 | `ja` | 権限 | エージェントモード | 承認 | 拒否 | 接続を解除 |

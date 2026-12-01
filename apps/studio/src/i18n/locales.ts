@@ -54,6 +54,8 @@ export const LOCALE_REGISTRY = {
   // AI translation, awaiting review.
   pl: { name: "Polski", dir: "ltr", fallback: ["en"], reviewed: false },
   // AI translation, awaiting review.
+  sv: { name: "Svenska", dir: "ltr", fallback: ["en"], reviewed: false },
+  // AI translation, awaiting review.
   ru: { name: "Русский", dir: "ltr", fallback: ["en"], reviewed: false },
   // AI translation, awaiting review.
   uk: { name: "Українська", dir: "ltr", fallback: ["en"], reviewed: false },
