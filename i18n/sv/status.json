@@ -1,0 +1,29 @@
+{
+  "notPublished": {
+    "title": "Kommer snart",
+    "body": "Webbplatsen är inte publicerad ännu. Den blir tillgänglig snart."
+  },
+  "maintenance": {
+    "title": "Snart tillbaka",
+    "body": "Webbplatsen är nere för underhåll. Tack för tålamodet."
+  },
+  "comingSoon": {
+    "title": "Kommer snart",
+    "body": "Webbplatsen har inte öppnat ännu. Den öppnar snart."
+  },
+  "unavailable": {
+    "title": "Tillfälligt otillgänglig",
+    "body": "Webbplatsen kan inte nås just nu. Det går att försöka igen om några minuter."
+  },
+  "error": {
+    "title": "Något gick fel",
+    "body": "Sidan kunde inte visas. Det går att försöka igen om en stund."
+  },
+  "previewExpired": {
+    "title": "Förhandsvisningslänken har gått ut",
+    "body": "En ny länk behövs för att se den här versionen."
+  },
+  "backBy": "Tillbaka senast {time}",
+  "reference": "Referens: {reference}",
+  "builtWith": "Byggd med Cloudhal"
+}

@@ -1,0 +1,342 @@
+{
+  "page": {
+    "title": "Statistik",
+    "description": "Besök på din webbplats, räknade utan cookies eller personuppgifter."
+  },
+  "refresh": "Uppdatera statistiken",
+  "noData": "Ingen data",
+  "other": "Övrigt",
+  "gate": {
+    "title": "Statistik kräver rollen Författare eller högre"
+  },
+  "range": {
+    "group": "Datumintervall",
+    "today": "I dag",
+    "7d": "7 dagar",
+    "30d": "30 dagar",
+    "90d": "90 dagar",
+    "12m": "12 månader",
+    "custom": "Anpassat…",
+    "customTitle": "Anpassat intervall",
+    "apply": "Tillämpa",
+    "pickHint": "Välj första och sista dagen.",
+    "tooLong": "Välj högst 2 år.",
+    "timezone": "Dagarna anges i UTC",
+    "previousMonth": "Föregående månad",
+    "nextMonth": "Nästa månad",
+    "months": "Månader",
+    "dayToday": "I dag, {date}",
+    "daySelected": "{date}, vald",
+    "compare": "Jämför"
+  },
+  "delta": {
+    "change": "{value} jämfört med föregående period",
+    "flat": "Ungefär som föregående period"
+  },
+  "chart": {
+    "timezone": "Tider i UTC",
+    "showTable": "Visa som tabell",
+    "showChart": "Visa som diagram",
+    "time": "Tid (UTC)"
+  },
+  "metrics": {
+    "pageviews": "Sidvisningar",
+    "visits": "Besök",
+    "visitors": "Unika besökare",
+    "viewsPerVisit": "Visningar per besök",
+    "previousPageviews": "Sidvisningar, föregående period",
+    "visitsHint": "Ett besök börjar när någon kommer från en annan webbplats, en sökning eller en länk eller genom att skriva in adressen.",
+    "aboutVisits": "Om besök",
+    "visitorsHint": "Unika besökare per dag, summerade: den som kommer tillbaka en annan dag räknas igen.",
+    "aboutVisitors": "Om unika besökare"
+  },
+  "columns": {
+    "content": "Sida",
+    "channel": "Kanal",
+    "referrer": "Hänvisning",
+    "country": "Land",
+    "share": "Andel",
+    "status": "Status",
+    "requested": "Begärd sökväg",
+    "hits": "Träffar",
+    "linkedFrom": "Länkad från",
+    "lastSeen": "Senast sedd",
+    "oldPath": "Gammal sökväg",
+    "target": "Går till",
+    "crawler": "Robot",
+    "kind": "Typ",
+    "rendered": "Renderade sidor"
+  },
+  "traffic": {
+    "title": "Trafik",
+    "figures": "Trafik, {range}",
+    "chartDescription": "Sidvisningar {pageviews} och besök {visits}, {range}.",
+    "export": "Exportera CSV",
+    "partial": "En del av perioden kunde inte läsas, så vissa siffror kan vara för låga.",
+    "estimated": "Vissa siffror är uppskattningar."
+  },
+  "content": {
+    "title": "Populärt innehåll",
+    "caption": "Populärt innehåll, {range}",
+    "showAll": "Visa alla",
+    "empty": "Inga sidvisningar under perioden",
+    "gone": "Finns inte längre",
+    "kinds": {
+      "entry": "Artikel",
+      "page": "Sida",
+      "archive": "Arkiv"
+    }
+  },
+  "sources": {
+    "title": "Källor",
+    "caption": "Källor, {range}",
+    "tabs": {
+      "channels": "Kanaler",
+      "referrers": "Hänvisningar",
+      "campaigns": "Kampanjer"
+    },
+    "campaigns": {
+      "utmCampaign": "Kampanj",
+      "utmSource": "Källa",
+      "utmMedium": "Medium"
+    },
+    "empty": {
+      "channels": "Inga besök under perioden",
+      "referrers": "Inga besök kom från andra webbplatser",
+      "campaigns": "Inga kampanjbesök"
+    },
+    "campaignsHint": "Lägg till utm_source, utm_medium och utm_campaign i länkarna du delar för att se dem här.",
+    "referrersNote": "Bara webbplatsens namn sparas, aldrig hela adressen. Hänvisningar visas men länkas inte."
+  },
+  "channels": {
+    "direct": "Direkt",
+    "internal": "Intern",
+    "search": "Sök",
+    "social": "Sociala medier",
+    "ai": "AI-assistenter",
+    "email": "E-post",
+    "paid": "Betald",
+    "referral": "Andra webbplatser"
+  },
+  "countries": {
+    "title": "Länder",
+    "map": "Sidvisningar per land, {range}",
+    "other": "Övriga länder",
+    "empty": "Inga länder än",
+    "unknown": "Okänt",
+    "tor": "Tor",
+    "high": "Hög",
+    "low": "Låg"
+  },
+  "devices": {
+    "title": "Enheter",
+    "tabs": {
+      "device": "Enhet",
+      "browser": "Webbläsare",
+      "os": "OS"
+    },
+    "empty": "Inga enheter än",
+    "desktop": "Dator",
+    "mobile": "Mobil",
+    "tablet": "Surfplatta",
+    "bot": "Robotar",
+    "unknown": "Okänd"
+  },
+  "browsers": {
+    "chrome": "Chrome",
+    "edge": "Edge",
+    "firefox": "Firefox",
+    "safari": "Safari",
+    "samsung": "Samsung Internet",
+    "opera": "Opera",
+    "other": "Övriga"
+  },
+  "oses": {
+    "windows": "Windows",
+    "macos": "macOS",
+    "ios": "iOS",
+    "android": "Android",
+    "linux": "Linux",
+    "chromeos": "ChromeOS",
+    "other": "Övriga"
+  },
+  "vitals": {
+    "title": "Core Web Vitals",
+    "tabs": {
+      "all": "Alla",
+      "mobile": "Mobil",
+      "desktop": "Dator"
+    },
+    "metrics": {
+      "lcp": {
+        "short": "LCP",
+        "name": "Largest Contentful Paint"
+      },
+      "inp": {
+        "short": "INP",
+        "name": "Interaction to Next Paint"
+      },
+      "cls": {
+        "short": "CLS",
+        "name": "Cumulative Layout Shift"
+      }
+    },
+    "ratings": {
+      "good": "Bra",
+      "needsImprovement": "Behöver förbättras",
+      "poor": "Dålig"
+    },
+    "good": "Sidvisningar med bra värden",
+    "value": "p75 {p75} · {good} bra",
+    "p75Only": "p75 {p75}",
+    "noSamples": "Inga stickprov",
+    "empty": "Inga stickprov av sidhastighet under perioden",
+    "off": "Sidhastigheten mäts inte",
+    "offDescription": "Aktivera stickprov av sidhastighet i statistikinställningarna för att se LCP, INP och CLS.",
+    "turnOn": "Statistikinställningar",
+    "sample": "Från 1 av {n} sidvisningar. Mäts i dina besökares webbläsare.",
+    "sampleEvery": "Från varje sidvisning. Mäts i dina besökares webbläsare."
+  },
+  "errors": {
+    "title": "Statistiken kunde inte läsas in",
+    "busyTitle": "Cloudflares statistiktjänst är upptagen",
+    "busyDescription": "Försök igen om en stund; hela dagar visas fortfarande från de dagliga summorna.",
+    "retry": "Försök igen",
+    "card": "Det här kunde inte läsas in",
+    "cardTitle": "Fel och omdirigeringar",
+    "tabs": {
+      "errors": "Trasiga länkar",
+      "redirects": "Omdirigeringar"
+    },
+    "empty": {
+      "errors": "Inga trasiga länkar under perioden",
+      "redirects": "Inga omdirigeringar följdes"
+    },
+    "noReferrer": "Inskriven eller extern",
+    "createRedirectFor": "Skapa en omdirigering för {path}",
+    "createRedirect": "Skapa omdirigering…",
+    "note": "Omfattar alla fel, cachade eller inte. Begärda sökvägar är det som besökarna bad om: de visas men länkas aldrig.",
+    "redirectsNote": "Gamla adresser som fortfarande ger besökare, till exempel efter en ändrad slug."
+  },
+  "crawlers": {
+    "title": "AI- och sökrobotar",
+    "cacheMisses": "Endast cachemissar",
+    "description": "Sidor som renderades för robotar när cachen missade; cachade svar syns inte, så siffrorna är minimivärden.",
+    "empty": "Inga robotrenderingar under perioden",
+    "classes": {
+      "ai": "AI",
+      "search": "Sök",
+      "social": "Sociala medier",
+      "monitor": "Övervakning",
+      "other": "Övriga"
+    }
+  },
+  "about": {
+    "title": "Om de här uppgifterna",
+    "privacy": "Integritet",
+    "privacyHint": "Inga cookies, inga IP-adresser eller webbläsaruppgifter sparas, inget som följer besökare mellan webbplatser.",
+    "cookieless": "Utan cookies",
+    "uniqueVisitors": "Unika besökare",
+    "uniqueVisitorsHint": "Räknas med ett slumpvärde som raderas varje dag, och bara när webbplatsens ägare aktiverar det.",
+    "on": "På",
+    "off": "Av",
+    "change": "Ändra i inställningarna",
+    "source": "Källa",
+    "estimated": "Vissa siffror är uppskattningar.",
+    "sources": {
+      "live": "Live",
+      "rollups": "Dagliga summor",
+      "mixed": "Live och dagliga summor"
+    },
+    "requests": "Förfrågningar från statistiken i går",
+    "requestsValue": "{used} av {limit} per dag på Workers Free",
+    "requestsHint": "Varje sidvisning och varje stickprov av sidhastighet skickar en förfrågan. Workers Paid har ingen daglig gräns.",
+    "signals": "Integritetssignaler",
+    "signalsValue": "{share} av sidvisningarna",
+    "signalsHint": "Sidvisningar från webbläsare som skickar Global Privacy Control eller Do Not Track räknas men hashas aldrig, så antalet unika besökare är ett minimivärde.",
+    "cacheHits": "Cacheträffar (uppskattat)",
+    "cacheHitsValue": "cirka {share}",
+    "cacheHitsHint": "1 − sidor som webbplatsen renderade ÷ sidvisningar under perioden. En uppskattning: besökare utan JavaScript räknas inte som sidvisningar.",
+    "budget": "Livefrågor i dag",
+    "budgetValue": "{used} av {limit}",
+    "updated": "Dagliga summor uppdaterade",
+    "rollupsScheduled": "Hela dagar summeras varje timme; dagens siffror läses live.",
+    "rollupsOnRead": "Dagliga summor beräknas när du öppnar Statistik."
+  },
+  "banners": {
+    "notRunning": {
+      "title": "Statistik körs inte på den här installationen",
+      "description": "Ange analytics.enabled i cloudhal.json och driftsätt igen för att börja räkna besök."
+    },
+    "cantRead": {
+      "title": "Studio kan inte läsa besök än",
+      "description": "Besök registreras. Studio kan inte läsa dem med den här Cloudflare-planen än; de sparas i 3 månader."
+    },
+    "quota": {
+      "title": "Statistiken kan få dig att överskrida gränsen för Workers Free",
+      "description": "Varje sidvisning skickar en förfrågan, och stickprov av sidhastighet skickar fler. Sänk stickprovsfrekvensen eller byt till Workers Paid om du närmar dig gränsen.",
+      "meter": "Förfrågningar i går",
+      "meterValue": "{used} av {limit} per dag",
+      "settings": "Statistikinställningar"
+    },
+    "budget": {
+      "title": "Livesiffrorna är pausade för i dag",
+      "description": "Dagens frågebudget är förbrukad. Livesiffrorna återupptas vid midnatt UTC; hela dagar visas fortfarande."
+    },
+    "siteOff": {
+      "title": "Statistik är avstängd för den här webbplatsen",
+      "description": "Inga nya besök räknas. Tidigare besök visas fortfarande nedan."
+    }
+  },
+  "filter": {
+    "title": "Visar bara {label}",
+    "clear": "Visa all trafik",
+    "kinds": {
+      "node": "Bara besök på den här sidan.",
+      "channel": "Bara besök från den här kanalen.",
+      "country": "Bara besök från det här landet.",
+      "device": "Bara besök från den här typen av enhet."
+    }
+  },
+  "off": {
+    "turnOn": "Aktivera i inställningarna"
+  },
+  "empty": {
+    "notRunning": {
+      "title": "Statistik körs inte",
+      "description": "Den här installationen registrerar inte besök. Aktivera statistik i cloudhal.json och driftsätt sedan."
+    },
+    "off": {
+      "title": "Statistik är avstängd för den här webbplatsen",
+      "description": "Aktivera statistik för att räkna besök med ett skript på 1 KB från din egen webbplats. Inga cookies."
+    },
+    "cantRead": {
+      "title": "Studio kan inte läsa besök än"
+    },
+    "noVisits": {
+      "title": "Inga besök än",
+      "description": "Siffrorna visas ungefär en minut efter det första besöket på en publicerad sida.",
+      "openSite": "Öppna webbplatsen"
+    },
+    "noVisitsInRange": {
+      "title": "Inga besök under perioden",
+      "description": "Ingen besökte webbplatsen under de valda dagarna. Tidigare besök finns kvar.",
+      "action": "Visa de senaste 12 månaderna"
+    }
+  },
+  "bots": {
+    "titleLikely": "Möjlig bottrafik",
+    "titleWatch": "Ovanlig topp i sidvisningar",
+    "description": "{pageviews} sidvisningar kom under timmen från {hour} UTC, {multiple} gånger en vanlig timme. Siffrorna för perioden kan vara uppblåsta av skript som utger sig för att vara besökare.",
+    "advice": "Kontrollera den dagens populäraste sidor och hänvisningar. Om det händer igen, ange analytics.rateLimit i cloudhal.json och driftsätt igen: Cloudflares Rate Limiting-bindning begränsar då sidvisningar per besökare på hela webbplatsen.",
+    "details": "Varför den här varningen",
+    "note": "Det här är en uppskattning utifrån mönster, inte ett bevis. Den jämför den mest belastade timmen under periodens sista 7 dagar med en vanlig timme. Ett inlägg som delas i chattappar, som inte skickar någon hänvisning, kan se likadant ut.",
+    "showDay": "Visa den dagen",
+    "reasons": {
+      "hourlySpike": "{pageviews} sidvisningar under timmen från {hour} UTC: {multiple} gånger en vanlig timme ({baseline}). Varnar från {threshold} gånger.",
+      "directEntrances": "{share} av den timmens besök kom utan hänvisning (inskrivna eller skickade av ett skript). Varnar från {threshold}.",
+      "singleBrowser": "{share} av den timmens sidvisningar kom från en enda webbläsare, {browser}. Varnar från {threshold}.",
+      "singlePage": "{share} av den timmens sidvisningar gällde en enda sida: {page}."
+    }
+  }
+}

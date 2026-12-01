@@ -1,0 +1,68 @@
+{
+  "title": "Läsare",
+  "range": "Period",
+  "ranges": {
+    "7d": "7 dagar",
+    "30d": "30 dagar",
+    "all": "Hela tiden"
+  },
+  "periods": {
+    "7d": "de senaste 7 dagarna",
+    "30d": "de senaste 30 dagarna",
+    "all": "hela tiden"
+  },
+  "figures": "Läsare, {period}",
+  "pageviews": "Sidvisningar",
+  "visits": "Besök",
+  "delta": "{delta} jämfört med de föregående {days} dagarna",
+  "channelsLabel": "Var läsarna kom ifrån",
+  "other": "Övrigt",
+  "open": "Öppna i statistik",
+  "redirects": "Gamla adresser ger fortfarande läsare: {count} under {period}",
+  "redirectsAll": "Gamla adresser ger fortfarande läsare: {count} totalt",
+  "partial": "En del av den här perioden kan inte läsas än, så siffrorna kan vara för låga.",
+  "channels": {
+    "search": "Sökmotorer",
+    "social": "Sociala medier",
+    "ai": "AI-assistenter",
+    "email": "E-post",
+    "paid": "Betalda kampanjer",
+    "referral": "Andra webbplatser",
+    "internal": "Den här webbplatsen",
+    "direct": "Direkt"
+  },
+  "chart": {
+    "description": "Sidvisningar per dag, {period}: {total} totalt.",
+    "timezone": "Tider i UTC",
+    "showTable": "Visa som tabell",
+    "showChart": "Visa som diagram",
+    "time": "Dag (UTC)"
+  },
+  "states": {
+    "neverPublished": {
+      "article": "Statistiken börjar när den här artikeln publiceras",
+      "page": "Statistiken börjar när den här sidan publiceras"
+    },
+    "neverPublishedHint": "Besök räknas utan cookies från första publiceringen.",
+    "noReaders": "Inga läsare än",
+    "noReadersHint": "Siffrorna visas ungefär en minut efter det första besöket.",
+    "cantRead": "Det går inte att läsa besök än",
+    "cantReadHint": "Besöken registreras. Studio kan inte läsa dem med den här Cloudflare-planen än; de sparas i 3 månader.",
+    "notPermitted": "Statistik ingår inte i din roll"
+  },
+  "overview": {
+    "title": "Senaste 7 dagarna",
+    "view": "Visa statistik",
+    "figures": "Besök de senaste 7 dagarna",
+    "mostRead": "Mest lästa",
+    "topContent": "Mest lästa de senaste 7 dagarna",
+    "noVisits": "Inga besök än",
+    "noVisitsHint": "Siffrorna visas ungefär en minut efter det första besöket på en publicerad sida.",
+    "untitled": "Namnlös",
+    "gone": "Finns inte längre"
+  },
+  "listColumn": {
+    "title": "Visningar · 30 dagar",
+    "notTop": "Inte bland de {count} mest lästa de senaste 30 dagarna"
+  }
+}

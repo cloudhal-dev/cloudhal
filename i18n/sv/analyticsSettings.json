@@ -1,0 +1,123 @@
+{
+  "title": "Statistik",
+  "description": "Besök på den här webbplatsen, räknade utan cookies. Ändringar når webbplatsen inom en minut.",
+  "status": {
+    "on": "På",
+    "off": "Av",
+    "notRunning": "Körs inte"
+  },
+  "noAccessTitle": "Du kan inte se statistik",
+  "notAvailableTitle": "Den här servern erbjuder inte statistik",
+  "notAvailableDescription": "Den körs utan statistiktjänsten. Uppdatera Cloudhal och driftsätt igen för att räkna besök.",
+  "deployment": {
+    "title": "Den här installationen",
+    "offTitle": "Statistik körs inte på den här installationen",
+    "offDescription": "Webbplatsen registrerar inga besök. Ange analytics.enabled i cloudhal.json och kör cloudhal deploy; inställningarna nedan gäller så snart den registrerar.",
+    "cantReadTitle": "Besök registreras, men Studio kan inte läsa dem ännu",
+    "cantReadDescription": "Det här Cloudflare-kontot låter ännu inte installationen läsa tillbaka från Workers Analytics Engine. Ingenting går förlorat: besök fortsätter att registreras, och Statistik visar de dagliga summor den har tills läsningen fungerar.",
+    "store": "Registreras i",
+    "stores": {
+      "wae": "Workers Analytics Engine",
+      "sql": "Den här installationens databas",
+      "none": "Ingenstans, registrerar inte"
+    },
+    "reader": "Läses från",
+    "readers": {
+      "binding": "Analytics Engine SQL",
+      "sql": "Den här installationens databas",
+      "none": "Inte tillgänglig ännu"
+    },
+    "rollups": "Dagliga summor",
+    "rollupModes": {
+      "scheduled": "Beräknas varje timme",
+      "on-read": "Beräknas när någon öppnar Statistik"
+    },
+    "rollupHints": {
+      "scheduled": "En Cron Trigger på admin-Workern.",
+      "on-read": "Admin-Workern har ingen Cron Trigger, till exempel när kontot har nått sin gräns."
+    },
+    "liveDays": "Livedata",
+    "liveDaysValue": "Senaste {days} dagarna",
+    "liveDaysHint": "Äldre perioder kommer från dagliga summor."
+  },
+  "enabled": {
+    "label": "Räkna besök",
+    "hint": "Lägger till ett skript på 1 kB från din egen webbplats. Inga cookies, ingenting lagras på besökarnas enheter."
+  },
+  "unique": {
+    "label": "Räkna unika besökare",
+    "hint": "Fortfarande utan cookies: varje besökares IP-adress och webbläsaruppgifter kombineras med ett slumpvärde som byts varje dag, och bara resultatet sparas. Slumpvärdet raderas inom 24 timmar, så ingen kan spåra besökare eller koppla ihop dem mellan dagar.",
+    "hintNeedsVisits": "Fortfarande utan cookies: varje besökares IP-adress och webbläsaruppgifter kombineras med ett slumpvärde som byts varje dag, och bara resultatet sparas. Slumpvärdet raderas inom 24 timmar, så ingen kan spåra besökare eller koppla ihop dem mellan dagar. Slå först på Räkna besök.",
+    "offWarningTitle": "När du sparar raderas dagens slumpvärde",
+    "offWarning": "Alla webbplatser på den här installationen delar det, så det raderas för alla på en gång. Unika besökare slutar räknas här; på andra webbplatser som räknar dem kan någon som kommer tillbaka senare i dag räknas två gånger.",
+    "confirmTitle": "Räkna unika besökare?",
+    "confirmDescription": "Unika besökare räknas från och med att du sparar. Tidigare dagar förblir utan dem.",
+    "confirmBannerTitle": "Detta är behandling av personuppgifter",
+    "confirmBanner": "Dina besökares IP-adress och webbläsaruppgifter kombineras med ett slumpvärde som raderas varje dag. Ingenting som identifierar någon lagras, men detta är behandling av personuppgifter: uppdatera din integritetspolicy.",
+    "confirmNotice": "Lägg till detta i din integritetspolicy",
+    "confirm": "Räkna unika besökare"
+  },
+  "vitals": {
+    "label": "Mät sidhastighet",
+    "hint": "Core Web Vitals från ett urval av sidvisningar.",
+    "cost": "Ger ungefär {percent} % fler förfrågningar till webbplatsen.",
+    "costOff": "Inga extra förfrågningar.",
+    "options": {
+      "0": "Av",
+      "1": "Varje sidvisning",
+      "2": "1 av 2",
+      "5": "1 av 5 (standard)",
+      "10": "1 av 10",
+      "20": "1 av 20"
+    }
+  },
+  "retention": {
+    "label": "Behåll dagliga summor",
+    "hint": "Cloudflare behåller råa besök i 3 månader (90 dagar på din egen dator); dagliga summor finns kvar så länge du väljer.",
+    "options": {
+      "365": "1 år",
+      "730": "2 år",
+      "1825": "5 år",
+      "forever": "För alltid (standard)"
+    },
+    "days": "{days} dagar"
+  },
+  "plan": {
+    "label": "Cloudflare-plan",
+    "hint": "Används bara för att varna dig innan besöken närmar sig gränsen för Workers Free på 100 000 förfrågningar per dag. Cloudhal kan inte läsa din plan.",
+    "options": {
+      "unknown": "Vet inte",
+      "free": "Workers Free",
+      "paid": "Workers Paid"
+    }
+  },
+  "notice": {
+    "title": "Integritetsmeddelande för din webbplats",
+    "hint": "Lägg till det i din integritetspolicy. Det följer reglagen ovan.",
+    "hintUnsaved": "Lägg till det i din integritetspolicy. Det följer reglagen ovan. Det visar redan dina osparade ändringar.",
+    "languages": "Meddelandets språk",
+    "copy": "Kopiera meddelandet",
+    "copied": "Integritetsmeddelandet har kopierats",
+    "heading": "Statistik",
+    "base": "Den här webbplatsen räknar besök med sin egen cookiefria statistik, som drivs tillsammans med resten av webbplatsen. Vi registrerar vilka sidor som visas, den webbplats eller kampanj som hänvisade dig (endast domännamnet), ditt land samt din enhetstyp och webbläsarfamilj. Vi använder inte cookies eller liknande lagring, lagrar inte din IP-adress eller dina webbläsaruppgifter och följer dig inte mellan webbplatser.",
+    "unique": "För att räkna unika besökare kombineras din IP-adress och dina webbläsaruppgifter med ett slumpvärde som raderas var 24:e timme, och bara resultatet sparas; det kan inte spåras tillbaka till dig eller kopplas ihop mellan dagar. Om din webbläsare skickar Global Privacy Control eller Do Not Track räknar vi besöket men hoppar över det här steget.",
+    "legal": "Detta är information, inte juridisk rådgivning."
+  },
+  "conflictTitle": "De här inställningarna har ändrats någon annanstans",
+  "conflictDescription": "Någon sparade webbplatsens statistikinställningar efter att du öppnade dem. Läs in den senaste versionen, kontrollera din ändring och spara igen.",
+  "loadLatest": "Läs in senaste",
+  "failed": "Det gick inte att spara statistikinställningarna",
+  "saved": "Statistikinställningarna har sparats",
+  "savedPurged": "Webbplatsen tar till sig ändringen inom en minut.",
+  "savedNotPurged": "Inställningarna har sparats; cachade sidor tar till sig dem när de löper ut.",
+  "savedSaltDeleted": "Dagens slumpvärde raderades för alla webbplatser på den här installationen.",
+  "keys": {
+    "missing": "Ingen statistik",
+    "missingHint": "Den här nyckeln skapades innan agenter kunde läsa statistik, eller utan den behörigheten. Nycklar får aldrig åtkomst av sig själva: tillåt det för att låta agenten läsa webbplatsens statistik (endast summor, inga personuppgifter).",
+    "allow": "Tillåt statistik",
+    "allowed": "Statistik tillåten",
+    "allowedDescription": "{name} kan läsa webbplatsens statistik från och med nästa anrop.",
+    "failed": "Det gick inte att tillåta statistik",
+    "ownerCannot": "Rollen för {name} kan inte läsa statistik, och därför kan inte heller personens nycklar det."
+  }
+}
