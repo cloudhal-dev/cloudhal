@@ -40,9 +40,9 @@
       "inspector": "MCP Inspector"
     },
     "hints": {
-      "claudeAi": "Öppna Settings och sedan Connectors i Claude och lägg till en anpassad connector med den här URL:en. Claude öppnar Studio så att du kan godkänna den.",
+      "claudeAi": "Öppna Settings och sedan Connectors i Claude och lägg till en anpassad koppling med den här URL:en. Claude öppnar Studio så att du kan godkänna den.",
       "claudeCode": "Kör den i en terminal, skriv sedan /mcp i Claude Code och välj Authenticate. Webbläsaren öppnar Studio så att du kan godkänna den.",
-      "codex": "Codex: kör båda raderna; den andra öppnar Studio så att du kan godkänna den. ChatGPT: lägg till en connector med den här URL:en i dess inställningar.",
+      "codex": "Codex: kör båda raderna; den andra öppnar Studio så att du kan godkänna den. ChatGPT: lägg till en koppling med den här URL:en i dess inställningar.",
       "cursor": "Spara den som ~/.cursor/mcp.json, eller .cursor/mcp.json i ett projekt, och logga in när Cursor frågar. Studio öppnas så att du kan godkänna den.",
       "vscode": "Spara den som .vscode/mcp.json i ditt projekt och starta sedan servern. VS Code ber dig logga in och öppnar Studio.",
       "inspector": "Kör den, välj Streamable HTTP, klistra in URL:en och öppna Auth Settings och sedan Quick OAuth Flow. Bra för att kontrollera en anslutning."
