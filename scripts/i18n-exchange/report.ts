@@ -42,7 +42,12 @@ export function reportOf(outcome: ImportOutcome): string {
   for (const { locale, errors } of outcome.skipped) {
     const shown = errors.slice(0, REPORT_ERRORS).map((e) => clip(e, 300));
     if (errors.length > shown.length) shown.push(`… and ${errors.length - shown.length} more`);
-    lines.push(`- \`${locale}\` (${errors.length} ${errors.length === 1 ? "problem" : "problems"}):`, "", fenced(shown.join("\n")), "");
+    lines.push(
+      `- \`${locale}\` (${errors.length} ${errors.length === 1 ? "problem" : "problems"}):`,
+      "",
+      fenced(shown.join("\n")),
+      "",
+    );
   }
   if (outcome.unregistered.length)
     lines.push(
