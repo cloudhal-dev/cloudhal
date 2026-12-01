@@ -14,9 +14,14 @@
  *   node scripts/i18n-branch.ts check-pr --head <ref> [--ref origin/i18n]
  *       fails unless the Weblate pull request at <ref> changes only existing translation files
  *       (`i18n-branch/pr-check.ts`). It reads git objects only and runs none of the PR's code.
+ *   node scripts/i18n-branch.ts check-import
+ *       fails unless the index changes only existing generated non-English catalogs: the job
+ *       that opens the import PR applies the import job's patch to the index (never the working
+ *       tree) and runs this before it commits.
  *
  * Both use the per-key three-way merge in `i18n-branch/merge.ts`; the base is the branch as the
- * last sync commit left it. `.github/workflows/i18n-branch.yml` runs both.
+ * last sync commit left it (`lastSync`: a commit `github-actions[bot]` made on the branch's
+ * first-parent line). `.github/workflows/i18n-branch.yml` runs both.
  */
 import { execFileSync } from "node:child_process";
 import {
@@ -33,7 +38,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LOCALE_LIST } from "../apps/studio/src/i18n/locales.ts";
 import { type MergeResult, mergeCatalog, type Tree } from "./i18n-branch/merge.ts";
-import { changeProblems, jsonProblem, parseRawDiff } from "./i18n-branch/pr-check.ts";
+import {
+  changeProblems,
+  importProblems,
+  jsonProblem,
+  parseRawDiff,
+} from "./i18n-branch/pr-check.ts";
+import { isSecurityKey, type SecurityChange, securitySection } from "./i18n-branch/summary.ts";
+import { fenced } from "./i18n-exchange/report.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** The commit trailer a sync writes; the newest commit carrying it is the next merge base. */
@@ -59,10 +71,43 @@ export function readRef(ref: string | undefined): Map<string, Tree> | undefined 
   return files;
 }
 
-/** The newest sync commit on `ref`, or undefined (a branch no sync has written yet). */
+/**
+ * Who may write a sync commit: the sync job commits as `github-actions[bot]`. A setup whose
+ * GitHub App writes the sync adds the App's noreply address in `I18N_SYNC_COMMITTERS`
+ * (comma-separated).
+ */
+export const SYNC_COMMITTERS = ["41898282+github-actions[bot]@users.noreply.github.com"];
+
+const trustedCommitters = () => [
+  ...SYNC_COMMITTERS,
+  ...(process.env.I18N_SYNC_COMMITTERS ?? "")
+    .split(",")
+    .map((e) => e.trim())
+    .filter(Boolean),
+];
+
+/**
+ * The sync commit among `log` lines (`<sha> <committer email>`, newest first): the first one a
+ * trusted committer made. A Weblate commit carries its translator as author and Weblate as
+ * committer, so an `I18n-Source:` line a translator writes is never taken as the merge base.
+ */
+export function pickSync(log: string, trusted: readonly string[]): string | undefined {
+  for (const line of log.split("\n")) {
+    const space = line.indexOf(" ");
+    if (space > 0 && trusted.includes(line.slice(space + 1))) return line.slice(0, space);
+  }
+  return undefined;
+}
+
+/**
+ * The newest sync commit on `ref`, or undefined (a branch no sync has written yet). Only the
+ * branch's first-parent line is read: the sync job's commits and the merges of Weblate's pull
+ * requests, never the commits inside those pull requests.
+ */
 export function lastSync(ref: string): string | undefined {
   try {
-    return git("log", "-1", "--format=%H", `--grep=^${SOURCE_TRAILER}`, ref).trim() || undefined;
+    const log = git("log", "--first-parent", "--format=%H %ce", `--grep=^${SOURCE_TRAILER}`, ref);
+    return pickSync(log, trustedCommitters());
   } catch {
     return undefined;
   }
@@ -88,6 +133,22 @@ interface Merged {
   files: Map<string, Tree>;
   fromBranch: string[];
   conflicts: string[];
+  /** Changed keys in the security namespaces, with English, main's value and the new one. */
+  security: SecurityChange[];
+  /** Language folders on the branch that are no registered language: reported, not merged. */
+  unregistered: string[];
+}
+
+const valueAt = (tree: Tree | undefined, key: string): string | undefined => {
+  let node: string | Tree | undefined = tree;
+  for (const part of key.split(".")) node = typeof node === "object" ? node[part] : undefined;
+  return typeof node === "string" ? node : undefined;
+};
+
+/** Language folders in `files` (`<locale>/<file>.json`) that are no registered language. */
+export function unregisteredOn(files: Map<string, Tree> | undefined): string[] {
+  const folders = new Set([...(files?.keys() ?? [])].map((rel) => rel.slice(0, rel.indexOf("/"))));
+  return [...folders].filter((l) => !(LOCALE_LIST as readonly string[]).includes(l)).sort();
 }
 
 /** main's export in `exported`, merged with the branch at `ref`. */
@@ -95,7 +156,13 @@ export function mergeExport(exported: string, ref: string): Merged {
   const theirs = readRef(ref);
   const sync = theirs ? lastSync(ref) : undefined;
   const base = readRef(sync);
-  const merged: Merged = { files: new Map(), fromBranch: [], conflicts: [] };
+  const merged: Merged = {
+    files: new Map(),
+    fromBranch: [],
+    conflicts: [],
+    security: [],
+    unregistered: unregisteredOn(theirs),
+  };
   const english = new Map(
     readdirSync(path.join(exported, "en")).map((f) => [f, readTree(path.join(exported, "en", f))]),
   );
@@ -105,16 +172,26 @@ export function mergeExport(exported: string, ref: string): Merged {
       const rel = `${locale}/${file}`;
       const own = path.join(exported, rel);
       if (!existsSync(own)) continue;
+      const ours = readTree(own);
       const result: MergeResult = mergeCatalog({
         english: en,
-        ours: readTree(own),
+        ours,
         theirs: theirs?.get(rel),
         base: base?.get(rel),
       });
       merged.files.set(rel, result.tree);
-      const label = `${locale}:${file.slice(0, -".json".length)}:`;
+      const name = file.slice(0, -".json".length);
+      const label = `${locale}:${name}:`;
       merged.fromBranch.push(...result.fromBranch.map((k) => label + k));
       merged.conflicts.push(...result.conflicts.map((k) => label + k));
+      for (const key of [...result.fromBranch, ...result.conflicts]) {
+        if (!isSecurityKey(name, key)) continue;
+        const source = valueAt(en, key);
+        const after = valueAt(result.tree, key);
+        if (source === undefined || after === undefined) continue;
+        const before = valueAt(ours, key);
+        merged.security.push({ locale, file: name, key, english: source, before, after });
+      }
     }
   }
   return merged;
@@ -179,6 +256,10 @@ function stage(out: string, ref: string, summary: string | undefined) {
 
 function report(merged: Merged, what: string) {
   console.log(`${merged.fromBranch.length} keys ${what}`);
+  if (merged.unregistered.length)
+    console.log(
+      `::warning title=Unregistered language folders::${merged.unregistered.join(", ")} on the i18n branch are no registered language; not imported`,
+    );
   if (merged.conflicts.length)
     console.log(
       `${merged.conflicts.length} keys changed on both sides since the last sync; the branch (Weblate) value was kept:\n  ${merged.conflicts.join("\n  ")}`,
@@ -186,7 +267,11 @@ function report(merged: Merged, what: string) {
 }
 
 /** The import pull request's body: which keys come from Weblate, per language. */
-export function summaryOf(merged: Pick<Merged, "fromBranch" | "conflicts">, ref: string): string {
+export function summaryOf(
+  merged: Pick<Merged, "fromBranch" | "conflicts"> &
+    Partial<Pick<Merged, "security" | "unregistered">>,
+  ref: string,
+): string {
   const byLocale = new Map<string, number>();
   for (const k of merged.fromBranch) {
     const locale = k.slice(0, k.indexOf(":"));
@@ -209,6 +294,14 @@ export function summaryOf(merged: Pick<Merged, "fromBranch" | "conflicts">, ref:
       "",
       ...merged.conflicts.map((k) => `- \`${k}\``),
     );
+  if (merged.unregistered?.length)
+    lines.push(
+      "",
+      "Language folders on the i18n branch that are no registered language (`apps/studio/src/i18n/locales.ts`), not imported:",
+      "",
+      fenced(merged.unregistered.join("\n")),
+    );
+  lines.push(...securitySection(merged.security ?? []));
   return `${lines.join("\n")}\n`;
 }
 
@@ -223,6 +316,15 @@ export function prProblems(base: string, head: string): string[] {
     if (problem) problems.push(problem);
   }
   return problems;
+}
+
+/**
+ * Why the staged import (the index, against HEAD) may not be committed: the job that holds the
+ * App token applies the untrusted job's patch to the index only and checks it here first.
+ */
+export function stagedImportProblems(): string[] {
+  const changes = parseRawDiff(git("diff", "--cached", "--raw", "-z", "--no-renames", "HEAD"));
+  return importProblems(changes, LOCALE_LIST);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -242,11 +344,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       process.exit(1);
     }
     console.log("only translation files change");
+  } else if (command === "check-import") {
+    const problems = stagedImportProblems();
+    if (problems.length) {
+      console.error(`Not committed to main:\n  ${problems.join("\n  ")}`);
+      process.exit(1);
+    }
+    console.log("only generated non-English catalogs change");
   } else {
     console.error(
       "usage: i18n-branch.ts sync --dir <i18n checkout> [--ref origin/i18n]\n" +
         "       i18n-branch.ts stage [--ref origin/i18n] [--out .i18n] [--summary <file>]\n" +
-        "       i18n-branch.ts check-pr --head <ref> [--ref origin/i18n]",
+        "       i18n-branch.ts check-pr --head <ref> [--ref origin/i18n]\n" +
+        "       i18n-branch.ts check-import",
     );
     process.exit(2);
   }
