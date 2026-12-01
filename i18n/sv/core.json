@@ -250,7 +250,7 @@
     "viewAll": "Visa alla",
     "cli": "Från terminalen",
     "siteBuild": {
-      "title": "Bygge av den publika webbplatsen",
+      "title": "Bygge av den offentliga webbplatsen",
       "description": "Byggs om efter varje publicering, godkännande, återställning och schemalagd release.",
       "building": "Bygger",
       "queued": "Väntar på bygge",
@@ -312,7 +312,7 @@
   },
   "articleCorrections": {
     "title": "Rättelser",
-    "description": "Läsarna ser dem i slutet av artikeln, nyast först, och den senaste blir artikelns Uppdaterad-datum. När en rättelse har publicerats ligger den kvar: den som får publicera kan formulera om den, ingen tar bort den.",
+    "description": "Läsarna ser dem i slutet av artikeln, nyast först, och den senaste blir artikelns Uppdaterad-datum. När en rättelse har publicerats ligger den kvar: den som får publicera kan formulera om den, men ingen kan ta bort den.",
     "empty": "Inga rättelser",
     "emptyDescription": "Lägg till en när en publicerad artikel ändras i sak.",
     "kind": "Typ",
@@ -360,7 +360,7 @@
     "create": "Skapa ”{name}”",
     "createNoSlug": "Namnet har inga bokstäver eller siffror att bilda en adress av. Prova ett annat namn.",
     "nearDuplicate": "Liknar {names}. Använd den befintliga taggen om den betyder samma sak.",
-    "proposedChip": "Föreslagen av en agent. Den får en publik sida när någon godkänner den."
+    "proposedChip": "Föreslagen av en agent. Den får en offentlig sida när någon godkänner den."
   },
   "editor": {
     "schedule": "Schemalägg…",
@@ -493,7 +493,7 @@
       "empty": "Ingen omslagsbild",
       "loading": "Läser in bild…",
       "broken": "Det gick inte att läsa in bilden",
-      "brokenHint": "Kontrollera adressen och att bilden är publik.",
+      "brokenHint": "Kontrollera adressen och att bilden är offentlig.",
       "brokenPathHost": "Webbplatssökvägar läses in från {host}. Kontrollera sökvägen, eller att webbplatsen är driftsatt.",
       "brokenPathNoDomain": "Webbplatssökvägar läses in från den primära domänen. Lägg till en under Inställningar › Domäner för att se dem här.",
       "size": "{width} × {height} px",
@@ -816,7 +816,7 @@
         "free": "Agenten gör detta på egen hand. Varje ändring sparas i en snapshot.",
         "lowRisk": "Bara tillagda eller redigerade artiklar, inget borttaget, högst {limit} ändringar. Allt större väntar på dig."
       },
-      "gated": "Väntar alltid på dig med en nyckel",
+      "gated": "När agenten använder en nyckel väntar den alltid på dig.",
       "bypass": "Förbigå är bara för din egen dator:"
     },
     "changeMode": {
@@ -965,7 +965,7 @@
         "cursor": "Klistra in det i ~/.cursor/mcp.json, eller .cursor/mcp.json i ett projekt. Filen innehåller nyckeln, så håll den utanför versionshanteringen.",
         "vscode": "Spara det som .vscode/mcp.json i ditt projekt. VS Code frågar efter nyckeln en gång och sparar den i sitt hemlighetslager.",
         "generic": "Alla klienter som talar streamable HTTP: den här URL:en, med nyckeln i Authorization-headern som bearer-token. Headern x-api-key fungerar också.",
-        "stdio": "På din egen dator kör du stdio-servern i webbplatsmappen; ingen nyckel behövs. --mode anger hur den arbetar, och bara här kan det vara bypass."
+        "stdio": "På din egen dator kör du stdio-servern i webbplatsmappen; ingen nyckel behövs. --mode anger hur den arbetar, och bara här kan läget vara bypass (Förbigå)."
       }
     }
   },
@@ -1398,7 +1398,7 @@
     "openAgents": "Öppna Agenter",
     "openTeam": "Öppna Team",
     "memberJoined": {
-      "title": "{name} har anslutit",
+      "title": "{name} har gått med",
       "body": "accepterade din inbjudan.",
       "toast": "Personen accepterade din inbjudan och arbetar nu som {role}."
     },
@@ -2475,7 +2475,7 @@
     },
     "errors": {
       "fromRequired": "Ange den gamla adressen.",
-      "fromInvalid": "Använd en sökväg som börjar med /, utan mellanslag, ? eller #.",
+      "fromInvalid": "Använd en sökväg som börjar med / och inte innehåller mellanslag, frågetecken eller #.",
       "fromTooLong": "Högst 1 024 tecken.",
       "fromTaken": "Det finns redan en omdirigering från den här adressen. Redigera den i stället.",
       "fromServed": "Webbplatsen visar den här adressen. En omdirigering kan inte dölja en sida, en publicerad artikel eller ett arkiv.",
@@ -2545,7 +2545,7 @@
         },
         "publish": {
           "all": "Publicerar allt och återställer.",
-          "own": "Publicerar när alla publika ändringar är ens egna; allt utöver det blir en begäran.",
+          "own": "Publicerar när alla offentliga ändringar är ens egna; allt utöver det blir en begäran.",
           "none": "Skickar för granskning; någon annan publicerar."
         },
         "structure": {
@@ -2700,7 +2700,7 @@
       "self": "Du kan inte ändra din egen roll eller ta bort dig själv.",
       "owner_role": "Ägarrollen flyttas bara genom att ägarskapet överlåts.",
       "target_is_owner": "Ägaren kan inte degraderas eller tas bort. Överlåt ägarskapet först.",
-      "role_too_high": "Din roll kan inte ge den här rollen.",
+      "role_too_high": "Med din roll kan du inte tilldela den här rollen.",
       "not_allowed": "Bara Administratörer och Ägaren kan hantera medlemmar."
     },
     "roles": {
