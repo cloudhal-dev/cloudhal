@@ -283,6 +283,9 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["PUT", `${A}/agent-uploads/:uploadId`, "upload-link"],
   ["GET", `${A}/:assetId`, "site:read"],
   ["GET", `${A}/:assetId/content`, "site:read"],
+  // #383: a preview's signed media URL. The URL is the credential (sandboxed previews send no
+  // session cookie); the handler checks the signature, its expiry and the asset's site.
+  ["GET", `${S}/preview-media/:assetId/:file`, "public"],
   ["PUT", `${A}/:assetId`, "asset:upload"],
   ["POST", `${A}/:assetId/retire`, "asset:manage"],
   ["POST", `${A}/:assetId/restore`, "asset:manage"],

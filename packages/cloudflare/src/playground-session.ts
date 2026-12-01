@@ -62,6 +62,20 @@ export async function verifySession(value: string, secret: string): Promise<stri
   return diff === 0 ? id : undefined;
 }
 
+/**
+ * #383: what a session's signed preview media URLs carry (`ps=<ulid>.<mac>`), so the Worker can
+ * route them to the session without its cookie: a sandboxed preview sends none. Its own MAC key
+ * (the secret with a purpose suffix), so it never passes as the cookie, and the Worker accepts it
+ * on `preview-media` GETs only.
+ */
+export function signPreviewSession(id: string, secret: string): Promise<string> {
+  return signSession(id, `${secret}\npreview-media`);
+}
+
+export function verifyPreviewSession(value: string, secret: string): Promise<string | undefined> {
+  return verifySession(value, `${secret}\npreview-media`);
+}
+
 /** The session cookie's value in a request, if any. */
 export function readSessionCookie(request: Request): string | undefined {
   const header = request.headers.get("cookie") ?? "";

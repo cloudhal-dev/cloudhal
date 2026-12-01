@@ -76,6 +76,7 @@ export {
 export * from "./menu.ts";
 export * from "./names.ts";
 export * from "./permalinks.ts";
+export * from "./preview-media.ts";
 export * from "./preview-token.ts";
 export * from "./proposals.ts";
 export {

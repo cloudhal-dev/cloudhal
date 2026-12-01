@@ -25,7 +25,7 @@ import {
   SITE_PREFIX,
 } from "./playground-options.ts";
 import { privateSiteResponse } from "./playground-render.ts";
-import { sessionTime } from "./playground-session.ts";
+import { sessionTime, signPreviewSession } from "./playground-session.ts";
 
 const MINUTE = 60_000;
 const json = (status: number, body: unknown) =>
@@ -78,7 +78,7 @@ export function playgroundSiteClass(options: PlaygroundOptions): PlaygroundSiteC
         await this.#wipe();
         return json(410, { error: "playground_expired" });
       }
-      const session = await this.#open();
+      const session = await this.#open(id);
       this.#expiresAt = Math.min(
         now + limits.idleMinutes * MINUTE,
         created + limits.maxMinutes * MINUTE,
@@ -116,7 +116,7 @@ export function playgroundSiteClass(options: PlaygroundOptions): PlaygroundSiteC
     }
 
     /** The session's store, API and site; migrated and seeded on first use. */
-    async #open(): Promise<Session> {
+    async #open(id: string): Promise<Session> {
       if (this.#session) return this.#session;
       await this.state.blockConcurrencyWhile(async () => {
         if (this.#session) return;
@@ -147,6 +147,7 @@ export function playgroundSiteClass(options: PlaygroundOptions): PlaygroundSiteC
         }
         const api = createApi({
           store,
+          ...(await previewMediaOf(id, this.env.PLAYGROUND_SECRET)),
           defer: (task) => this.state.waitUntil(task.catch(() => {})),
           playground: {
             info: () => ({
@@ -161,6 +162,20 @@ export function playgroundSiteClass(options: PlaygroundOptions): PlaygroundSiteC
       });
       return this.#session as unknown as Session;
     }
+  };
+}
+
+/**
+ * #383: a session's signed preview media URLs. The key comes from the playground secret and the
+ * session, so it outlives an evicted object; `ps` lets the Worker route a URL without the cookie.
+ */
+async function previewMediaOf(id: string, secret: string | undefined) {
+  if (!secret) return {};
+  return {
+    previewMedia: {
+      secret: `${secret}\npreview-media\n${id}`,
+      query: `ps=${await signPreviewSession(id, secret)}`,
+    },
   };
 }
 

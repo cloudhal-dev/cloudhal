@@ -4,6 +4,7 @@
  */
 import { escapeHtml, renderMarkdown, safeHref } from "../../markdown.ts";
 import { IMAGE_FITS, type ImageFit, imageAttributes, imgHtml } from "../../media.ts";
+import { previewOptions } from "../../preview-media.ts";
 import {
   ALIGN,
   attr,
@@ -61,7 +62,7 @@ export const imageHtml: PrimitiveRenderer = (node, { media }) => {
         transform: media?.transform ?? "none",
         ...(media?.budget ? { budget: media.budget } : {}),
         sizes: "(min-width: 64rem) 64rem, 100vw",
-        ...(media?.preview ? { preview: true } : {}),
+        ...previewOptions(media),
         ...(node.priority ? { priority: true } : {}),
         ...(fit ? { fit } : {}),
       },

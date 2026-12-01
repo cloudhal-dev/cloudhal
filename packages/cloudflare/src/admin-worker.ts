@@ -326,6 +326,17 @@ function withStudioHeaders(res: Response): Response {
 
 const WORKER_PATHS = /^\/(api\/|mcp(\/|$)|\.well-known\/)/;
 
+/**
+ * RFC-0048's upload secret, and the secret #383's signed preview media URLs derive their key from:
+ * the preview secret when there is one, else the auth secret (every deployment has it).
+ */
+function signingSecrets(env: AdminEnv) {
+  return {
+    uploadSecret: env.CLOUDHAL_UPLOAD_SECRET,
+    previewMedia: { secret: env.CLOUDHAL_PREVIEW_SECRET || env.BETTER_AUTH_SECRET },
+  };
+}
+
 function required(env: AdminEnv, key: keyof AdminEnv): string {
   const value = env[key];
   if (typeof value !== "string" || value.length < 32)
@@ -526,7 +537,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
         ...(env.CLOUDHAL_PREVIEW_SECRET
           ? { preview: { secret: env.CLOUDHAL_PREVIEW_SECRET } }
           : {}),
-        uploadSecret: env.CLOUDHAL_UPLOAD_SECRET,
+        ...signingSecrets(env),
         ...(env.CLOUDHAL_DEPLOY_TOKEN
           ? { admin: { deployToken: env.CLOUDHAL_DEPLOY_TOKEN, storage: { sql, blobs } } }
           : {}),

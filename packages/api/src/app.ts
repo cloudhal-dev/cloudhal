@@ -15,6 +15,7 @@ import { errorHandler } from "./errors.ts";
 import { mountMcp } from "./mcp-mount.ts";
 import { fencedOauthPath, mountClientRegistration, mountOauthServer } from "./oauth-server.ts";
 import { PLAYGROUND_PRINCIPAL, playgroundGuard } from "./playground.ts";
+import { previewMediaSigner } from "./preview-media.ts";
 import { activity, deploymentActivity } from "./routes/activity.ts";
 import { mountAdmin } from "./routes/admin-mount.ts";
 import { agentKeys } from "./routes/agent-keys.ts";
@@ -47,6 +48,7 @@ import { notificationRoutes } from "./routes/notifications.ts";
 import { pages } from "./routes/pages.ts";
 import { passwordResetRoutes } from "./routes/password-reset.ts";
 import { previewLinks } from "./routes/preview-links.ts";
+import { previewMedia } from "./routes/preview-media.ts";
 import { projects } from "./routes/projects.ts";
 import { proposals } from "./routes/proposals.ts";
 import { redirects } from "./routes/redirects.ts";
@@ -104,6 +106,8 @@ const SITE_AREAS: readonly (readonly [string, Hono<Env>])[] = [
   ["assets/agent-uploads", agentUploads],
   ["assets", assets],
   ["media", siteMedia],
+  // #383: signed media URLs of Studio's previews (the signature is the credential).
+  ["preview-media", previewMedia],
   // #150: the self-hosted static site's rebuild on publish (`enabled: false` elsewhere).
   ["site-build", siteBuild],
 ];
@@ -349,6 +353,7 @@ function setContext(c: Context<Env>, deps: ApiDeps, shared: SharedContext): void
   c.set("siteBuild", deps.siteBuild);
   // #165: where rate limits read the client's address (`ApiDeps.clientAddressHeader`).
   c.set("clientAddressHeader", deps.clientAddressHeader);
+  c.set("previewMedia", previewMediaSigner(deps));
 }
 
 /** Who is calling: the playground's one principal (RFC-0036 §5), else the deployment's resolver. */

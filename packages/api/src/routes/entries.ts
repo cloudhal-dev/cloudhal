@@ -14,6 +14,7 @@ import { API_ACTOR, writerOf } from "../governance.ts";
 import { editsLiveCorrections, entryLimit, personOf } from "../own.ts";
 import { param } from "../params.ts";
 import { type DraftPreview, previewResponse } from "../preview.ts";
+import { previewMediaFor } from "../preview-media.ts";
 import { previewStructuredData } from "../structured-data.ts";
 import { entryReferences } from "./entry-references.ts";
 
@@ -102,7 +103,8 @@ export const entries: Hono<Env> = new Hono<Env>()
     const b = (await c.req.json().catch(() => ({}))) as { markdown?: unknown };
     if (typeof b.markdown !== "string" || b.markdown.length > 64_000)
       throw badRequest("markdown must be text of at most 64 000 characters");
-    return c.json(renderFragmentPreview(site, b.markdown, { blocks: store.blocks }));
+    const media = await previewMediaFor(c, site.id, b.markdown);
+    return c.json(renderFragmentPreview(site, b.markdown, { blocks: store.blocks, ...media }));
   })
   .get("/:entryId/preview", async (c) => {
     const store = c.get("store");
@@ -110,7 +112,11 @@ export const entries: Hono<Env> = new Hono<Env>()
     if (!site) throw notFound("site not found");
     const entry = await store.getContentEntry(param(c, "entryId"));
     if (!entry || entry.siteId !== site.id) throw notFound("entry not found");
-    return previewResponse(c, renderEntryPreview(site, entry, { blocks: store.blocks }).html);
+    const media = await previewMediaFor(c, site.id, entry);
+    return previewResponse(
+      c,
+      renderEntryPreview(site, entry, { blocks: store.blocks, ...media }).html,
+    );
   })
   // The editor's unsaved title, summary, body and cover (RFC-0014 phase 1c): writes nothing.
   .post("/:entryId/preview", async (c) => {
@@ -120,8 +126,9 @@ export const entries: Hono<Env> = new Hono<Env>()
     const entry = await store.getContentEntry(param(c, "entryId"));
     if (!entry || entry.siteId !== site.id) throw notFound("entry not found");
     const draft = entryDraft(entry, await c.req.json().catch(() => ({})));
+    const media = await previewMediaFor(c, site.id, draft);
     return c.json({
-      html: renderEntryPreview(site, draft, { blocks: store.blocks }).html,
+      html: renderEntryPreview(site, draft, { blocks: store.blocks, ...media }).html,
     } satisfies DraftPreview);
   })
   // RFC-0042 §7: the JSON-LD the entry's page emits under its collection's preset (read-only).

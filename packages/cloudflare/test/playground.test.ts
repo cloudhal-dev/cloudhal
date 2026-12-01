@@ -9,7 +9,12 @@ import {
   signSession,
   verifySession,
 } from "../src/playground.ts";
-import { readSessionCookie, SESSION_COOKIE } from "../src/playground-session.ts";
+import {
+  readSessionCookie,
+  SESSION_COOKIE,
+  signPreviewSession,
+  verifyPreviewSession,
+} from "../src/playground-session.ts";
 
 const SECRET = "playground-unit-secret-0123456789abcdef";
 
@@ -133,6 +138,25 @@ describe("the playground Worker without workerd", () => {
     expect(await (await call("/api/me")).text()).toBe("from the session");
     expect(await (await call(`/s/${id}/`)).text()).toBe("from the session");
     expect((await call(`/s/${newSessionId(Date.now())}/`)).status).toBe(404);
+  });
+
+  it("routes a preview's media URL by its ps token, never as a session cookie (#383)", async () => {
+    const id = newSessionId(Date.now());
+    const ps = await signPreviewSession(id, SECRET);
+    const media = `/api/sites/site_x/preview-media/asset_x000001/a.jpg?v=0123456789abcdef&exp=1&sig=x`;
+    const get = (path: string, init: RequestInit = {}) =>
+      worker.fetch(new Request(`https://try.test${path}`, init), env());
+    expect(await (await get(`${media}&ps=${ps}`)).text()).toBe("from the session");
+    expect(await verifyPreviewSession(ps, SECRET)).toBe(id);
+    // Only on preview media GETs; not as a cookie; not with a cookie's MAC.
+    expect((await get(`/api/me?ps=${ps}`)).status).toBe(410);
+    expect((await get(`${media}&ps=${ps}`, { method: "POST" })).status).toBe(410);
+    expect((await get("/api/me", { headers: { cookie: `${SESSION_COOKIE}=${ps}` } })).status).toBe(
+      410,
+    );
+    expect((await get(`${media}&ps=${await signSession(id, SECRET)}`)).status).toBe(410);
+    const old = await signPreviewSession(newSessionId(Date.now() - 121 * 60_000), SECRET);
+    expect((await get(`${media}&ps=${old}`)).status).toBe(410);
   });
 
   it("serves only the landing page behind the kill switch", async () => {

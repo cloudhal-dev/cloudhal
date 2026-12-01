@@ -5,6 +5,7 @@
  */
 import { escapeHtml } from "../../markdown.ts";
 import { imageAttributes, imgHtml, type MediaContext } from "../../media.ts";
+import { previewOptions } from "../../preview-media.ts";
 import { attr, CHILDREN, iconOf, type PrimitiveRenderer, SPACE, str } from "../markup.ts";
 import type { SurfaceNode } from "../tree.ts";
 
@@ -31,7 +32,7 @@ function thumbHtml(slide: SurfaceNode | undefined, i: number, media?: MediaConte
         transform: media?.transform ?? "none",
         ...(media?.budget ? { budget: media.budget } : {}),
         sizes: "5rem",
-        ...(media?.preview ? { preview: true } : {}),
+        ...previewOptions(media),
       },
     ),
   ).replace(/ alt="[^"]*"/, ' alt=""');

@@ -11,6 +11,7 @@ import { badRequest, notFound } from "../errors.ts";
 import { writerOf } from "../governance.ts";
 import { param } from "../params.ts";
 import { type DraftPreview, previewResponse } from "../preview.ts";
+import { previewMediaFor } from "../preview-media.ts";
 
 async function requireSite(c: Context<Env>) {
   const site = await c.get("store").getSite(param(c, "siteId"));
@@ -34,7 +35,8 @@ async function pagePreview(c: Context<Env>, site: Site, page: Page): Promise<str
       collections.map(async (col) => [col, await store.listContentEntries(site.id, col)]),
     ),
   );
-  return renderPagePreview(site, page, entries, { blocks: store.blocks }).html;
+  const media = await previewMediaFor(c, site.id, page);
+  return renderPagePreview(site, page, entries, { blocks: store.blocks, ...media }).html;
 }
 
 /** Who did it, as a viewer may see it: never an email or a key. */

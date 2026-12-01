@@ -32,7 +32,7 @@ import { actorOf, requireSite } from "../governance.ts";
 import { personOf } from "../own.ts";
 import { param } from "../params.ts";
 import { signUploadTicket, verifyUploadTicket } from "../uploads.ts";
-import { contentHeaders } from "./asset-content-headers.ts";
+import { assetBytesResponse, contentHeaders } from "./asset-content-headers.ts";
 
 /** RFC-0004 §5.1: per request, per actor and per ticket. */
 export const UPLOAD_LIMITS = {
@@ -638,17 +638,9 @@ export const assets: Hono<Env> = new Hono<Env>()
     if (state?.state === "purged")
       throw apiError(410, "purged", "this file was taken down; its bytes are gone");
     const headers = contentHeaders(asset, c.req.query("v") || undefined);
-    if (c.req.header("if-none-match") === headers.etag) return c.body(null, 304, headers);
-    const key = `media/${asset.siteId}/${asset.sha256}`;
-    const blobs = store.blobs;
-    if (blobs.getStream) {
-      const s = await blobs.getStream(key);
-      if (!s) throw notFound("the file's bytes are not stored");
-      return c.body(s.body, 200, { ...headers, "content-length": String(s.size) });
-    }
-    const bytes = await blobs.get(key);
-    if (!bytes) throw notFound("the file's bytes are not stored");
-    return c.body(bytes as Uint8Array<ArrayBuffer>, 200, headers);
+    const res = await assetBytesResponse(c, asset, headers);
+    if (!res) throw notFound("the file's bytes are not stored");
+    return res;
   })
   .put("/:assetId", async (c) => {
     const store = c.get("store");
