@@ -37,11 +37,11 @@
     "off": "Kapalı",
     "deleteResource": {
       "title": "Sil: {name}",
-      "warning": "Bu işlem geri alınamaz. {name} kalıcı olarak silinir.",
+      "warning": "Bu işlem geri alınamaz. {name} adlı {type} kalıcı olarak silinir.",
       "typeToConfirm": "Onaylamak için {name} yaz:",
       "copy": "{name} değerini panoya kopyala",
       "confirmInput": "Silmeyi onaylamak için {name} yaz",
-      "delete": "Sil"
+      "delete": "Sil: {type}"
     }
   },
   "theme": {
@@ -1914,7 +1914,7 @@
   },
   "taxonomy": {
     "newTerm": "Yeni {singular}",
-    "search": "{Plural} içinde ara",
+    "search": "{plural} içinde ara",
     "columns": {
       "name": "Ad",
       "usage": "Makaleler",
@@ -2004,11 +2004,11 @@
       "proposedBy": "Öneren"
     },
     "empty": {
-      "all": "Henüz {singular} yok",
-      "public": "Herkese açık {singular} yok",
-      "internal": "Dahili {singular} yok",
+      "all": "Henüz {plural} yok",
+      "public": "Herkese açık {plural} yok",
+      "internal": "Dahili {plural} yok",
       "proposed": "İnceleme bekleyen bir şey yok",
-      "retired": "Kaldırılmış {singular} yok",
+      "retired": "Kaldırılmış {plural} yok",
       "search": "Aramana uyan bir şey yok",
       "allDescription": "İlkini oluştur ya da agent'ların yazarken etiket önermesine izin ver.",
       "filteredDescription": "Başka bir süzgeç ya da arama dene.",
@@ -2049,7 +2049,7 @@
       "review": "İncele",
       "missingPrimary": "Birincil {singular} seçilmemiş makaleler ({count})",
       "missingPrimaryHint": "Biri seçilene kadar incelemeye gönderilemez, yayınlanamazlar.",
-      "unfiled": "{Singular} seçilmemiş makaleler ({count})",
+      "unfiled": "Hiç {singular} seçilmemiş makaleler ({count})",
       "unfiledHint": "Bir arşivde ve içerik yolunda görünsünler diye birini seç.",
       "noIntro": "Giriş metni olmayan dizindeki arşivler ({count})",
       "noIntroHint": "kısa bir giriş metni okurlara ve arama motorlarına yardımcı olur",
@@ -2063,7 +2063,7 @@
       "more": "{count, number} tane daha"
     },
     "rules": {
-      "title": "{Plural} nasıl çalışır",
+      "title": "Bu sitede {plural} nasıl çalışır",
       "description": "Bu sınıflandırmanın kuralları. Agent'lar da aynılarını görür.",
       "structure": "Yapı",
       "tree": "Ağaç",
@@ -2567,75 +2567,75 @@
     "entryDelete": "Yalnızca yazarı (rolü izin verdiği sürece) ve Editör ya da üstü roller silebilir.",
     "abilities": {
       "entries": {
-        "create": "Makale yazmak için en az {role} rolü gerekir.",
-        "editOwnPublished": "Makale yayınlamak için en az {role} rolü gerekir. İncelemeden sonra seninkileri bir Editör yayınlar.",
-        "editAny": "Başkalarının makalelerini değiştirmek için en az {role} rolü gerekir."
+        "create": "Yalnızca {roles} ve üstü makale yazabilir.",
+        "editOwnPublished": "Yalnızca {roles} ve üstü makale yayınlayabilir. İncelemeden sonra seninkileri bir Editör yayınlar.",
+        "editAny": "Yalnızca {roles} ve üstü başkalarının makalelerini değiştirebilir."
       },
       "pages": {
-        "write": "Sayfaları değiştirmek için en az {role} rolü gerekir."
+        "write": "Yalnızca {roles} ve üstü sayfaları değiştirebilir."
       },
       "publish": {
-        "own": "Yayınlamak için en az {role} rolü gerekir. İşini incelemeye sun; bir Editör yayınlar.",
-        "any": "Başkalarının işini yayınlamak için en az {role} rolü gerekir."
+        "own": "Yalnızca {roles} ve üstü yayınlayabilir. İşini incelemeye sun; bir Editör yayınlar.",
+        "any": "Yalnızca {roles} ve üstü başkalarının işini yayınlayabilir."
       },
-      "rollback": "Siteyi geri almak için en az {role} rolü gerekir.",
+      "rollback": "Yalnızca {roles} ve üstü siteyi geri alabilir.",
       "structure": {
-        "write": "Kategorileri, etiketleri ve yönlendirmeleri değiştirmek için en az {role} rolü gerekir."
+        "write": "Yalnızca {roles} ve üstü kategorileri, etiketleri ve yönlendirmeleri değiştirebilir."
       },
       "assets": {
-        "upload": "Dosya yüklemek için en az {role} rolü gerekir.",
-        "manage": "Tüm dosyaları yönetmek için en az {role} rolü gerekir."
+        "upload": "Yalnızca {roles} ve üstü dosya yükleyebilir.",
+        "manage": "Yalnızca {roles} ve üstü tüm dosyaları yönetebilir."
       },
       "activity": {
-        "all": "Tüm ekibin etkinliğini görmek için en az {role} rolü gerekir."
+        "all": "Yalnızca {roles} ve üstü tüm ekibin etkinliğini görebilir."
       },
       "analytics": {
-        "read": "İstatistikleri görmek için en az {role} rolü gerekir.",
-        "settings": "İstatistik ayarlarını değiştirmek için en az {role} rolü gerekir."
+        "read": "Yalnızca {roles} ve üstü istatistikleri görebilir.",
+        "settings": "Yalnızca {roles} ve üstü istatistik ayarlarını değiştirebilir."
       },
       "comments": {
-        "read": "Okur yorumlarını görmek için en az {role} rolü gerekir.",
-        "moderate": "Yorumları denetlemek için en az {role} rolü gerekir.",
-        "moderateAny": "Başkalarının yazılarındaki yorumları denetlemek için en az {role} rolü gerekir.",
-        "reply": "Yorumlara yanıt vermek için en az {role} rolü gerekir.",
-        "replyAny": "Başkalarının yazılarında yanıt vermek için en az {role} rolü gerekir.",
-        "settings": "Yorum ayarlarını değiştirmek için en az {role} rolü gerekir."
+        "read": "Yalnızca {roles} ve üstü okur yorumlarını görebilir.",
+        "moderate": "Yalnızca {roles} ve üstü yorumları denetleyebilir.",
+        "moderateAny": "Yalnızca {roles} ve üstü başkalarının yazılarındaki yorumları denetleyebilir.",
+        "reply": "Yalnızca {roles} ve üstü yorumlara yanıt verebilir.",
+        "replyAny": "Yalnızca {roles} ve üstü başkalarının yazılarında yanıt verebilir.",
+        "settings": "Yalnızca {roles} ve üstü yorum ayarlarını değiştirebilir."
       },
       "commenters": {
-        "data": "Yorumcuların e-postalarını görmek veya verilerini silmek için en az {role} rolü gerekir."
+        "data": "Yalnızca {roles} ve üstü yorumcuların e-postalarını görebilir veya verilerini silebilir."
       },
       "settings": {
-        "write": "Site ayarlarını ve alan adlarını değiştirmek için en az {role} rolü gerekir."
+        "write": "Yalnızca {roles} ve üstü site ayarlarını ve alan adlarını değiştirebilir."
       },
       "members": {
-        "invite": "Kişi davet etmek için en az {role} rolü gerekir.",
-        "manage": "Rolleri değiştirmek ya da kişileri çıkarmak için en az {role} rolü gerekir."
+        "invite": "Yalnızca {roles} ve üstü kişi davet edebilir.",
+        "manage": "Yalnızca {roles} ve üstü rolleri değiştirebilir ya da kişileri çıkarabilir."
       },
       "agents": {
-        "manage": "Başkalarının agent anahtarlarını yönetmek için en az {role} rolü gerekir."
+        "manage": "Yalnızca {roles} ve üstü başkalarının agent anahtarlarını yönetebilir."
       },
       "sites": {
         "create": "Yalnızca {roles} ve üstü site oluşturabilir."
       },
       "schedules": {
-        "read": "Zamanlamaları görmek için en az {role} rolü gerekir.",
-        "write": "İşini zamanlamak için en az {role} rolü gerekir.",
-        "writeAny": "Başkalarının zamanlamalarını değiştirmek için en az {role} rolü gerekir.",
-        "settings": "Zamanlamaları duraklatmak ya da sınırlarını değiştirmek için en az {role} rolü gerekir."
+        "read": "Yalnızca {roles} ve üstü zamanlamaları görebilir.",
+        "write": "Yalnızca {roles} ve üstü işini zamanlayabilir.",
+        "writeAny": "Yalnızca {roles} ve üstü başkalarının zamanlamalarını değiştirebilir.",
+        "settings": "Yalnızca {roles} ve üstü zamanlamaları duraklatabilir ya da sınırlarını değiştirebilir."
       },
       "releases": {
-        "approve": "Kendi işinin yayın paketlerini onaylamak için en az {role} rolü gerekir.",
-        "approveAny": "Yayın paketlerini onaylamak için en az {role} rolü gerekir."
+        "approve": "Yalnızca {roles} ve üstü kendi işinin yayın paketlerini onaylayabilir.",
+        "approveAny": "Yalnızca {roles} ve üstü yayın paketlerini onaylayabilir."
       },
       "automations": {
-        "manage": "Otomasyonları yönetmek için en az {role} rolü gerekir."
+        "manage": "Yalnızca {roles} ve üstü otomasyonları yönetebilir."
       },
       "ai": {
-        "invoke": "Editörde yapay zekâyı kullanmak için en az {role} rolü gerekir.",
-        "settings": "Yapay zekâ ayarlarını değiştirmek için en az {role} rolü gerekir."
+        "invoke": "Yalnızca {roles} ve üstü editörde yapay zekâyı kullanabilir.",
+        "settings": "Yalnızca {roles} ve üstü yapay zekâ ayarlarını değiştirebilir."
       },
       "ownership": {
-        "transfer": "Sahipliği yalnızca {role} devredebilir."
+        "transfer": "Sahipliği yalnızca {roles} devredebilir."
       }
     }
   },

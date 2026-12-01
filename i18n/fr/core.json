@@ -2005,10 +2005,10 @@
     },
     "empty": {
       "all": "Pas encore de {plural}",
-      "public": "Aucune {singular} publique",
-      "internal": "Aucune {singular} interne",
+      "public": "Pas de {plural} publiques",
+      "internal": "Pas de {plural} internes",
       "proposed": "Rien en attente de relecture",
-      "retired": "Aucune {singular} retirée",
+      "retired": "Pas de {plural} retirées",
       "search": "Rien ne correspond à votre recherche",
       "allDescription": "Créez la première, ou laissez les agents proposer des étiquettes en rédigeant.",
       "filteredDescription": "Essayez un autre filtre ou une autre recherche.",

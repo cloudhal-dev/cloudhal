@@ -290,7 +290,7 @@
     "key": "Anahtar"
   },
   "delete": {
-    "title": "Bu menüyü sil",
+    "title": "{name} menüsünü sil",
     "action": "Menüyü sil",
     "confirmTitle": "{name} menüsü silinsin mi?",
     "detail": "Önceki snapshot'lar menüyü saklar; geri alma onu geri getirir.",
