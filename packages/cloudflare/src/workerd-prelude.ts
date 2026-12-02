@@ -7,6 +7,11 @@
  * Worker then fails at startup with "ZodLazy is not a constructor". Awaiting a dynamic import here
  * forces the initializer to run before any later module in the bundle evaluates.
  * Remove once the bundler orders wrapped modules correctly (ADR-0012).
+ *
+ * Only for entries that wrangler bundles with esbuild (the admin entry `cloudhal deploy` writes).
+ * Never import it from an entry that Vite/Rollup bundles (an Astro build, a playground): Rollup
+ * orders zod correctly, and it may put zod in a chunk that imports the entry chunk back, so this
+ * top-level await never settles and the Worker fails at startup (#392).
  */
 const z = await import("zod/v4");
 

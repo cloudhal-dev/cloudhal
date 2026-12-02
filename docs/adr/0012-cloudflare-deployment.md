@@ -28,7 +28,7 @@ Sprint 6 puts a Cloudhal site on Cloudflare. Publishing and rollback must be ins
 
 ## Consequences
 - Positive: agent → approval → live in one request; rollback is instant; previews are safe; the whole loop is tested on workerd in CI.
-- Negative: on-demand SSR on cache misses (bounded by the edge cache); two Workers to deploy; the generated admin entry needs `@cloudhal/cloudflare/workerd-prelude` first — esbuild does not initialise lazily-wrapped zod before `@modelcontextprotocol/core` evaluates (remove when fixed upstream).
+- Negative: on-demand SSR on cache misses (bounded by the edge cache); two Workers to deploy; the generated admin entry needs `@cloudhal/cloudflare/workerd-prelude` first — esbuild does not initialise lazily-wrapped zod before `@modelcontextprotocol/core` evaluates (remove when fixed upstream). Entries that Vite/Rollup bundles (the Astro site Worker, a playground) must not import it: Rollup orders zod correctly, and from Astro 7.4.13 the prelude's top-level `await import()` can form a chunk cycle that stops the Worker at startup (#392, 2026-12-03).
 - Risks: Workers Cache purge rate limits are the Free-tier limits — purges are per publish, not per edit (and at most three tag requests per publish, see the addendum). Enabling D1 read replication later requires `withSession("first-primary")` for the pointer read. Real deployment was not exercised from CI (no account); the dry run bundles both Workers with the real wrangler.
 
 ## Addendum (2026-10-08): custom domains
