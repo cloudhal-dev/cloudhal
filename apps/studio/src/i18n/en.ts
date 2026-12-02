@@ -77,6 +77,22 @@ export const en = {
     setupTitle: "Set up this Studio",
     setupDescription:
       "You opened the setup link printed when Cloudhal started or was deployed. The account you create now becomes the owner; afterwards sign-up closes.",
+    /** Checkbox under the sign-in form, off by default: keeps the email and name in this browser for the account list. */
+    rememberAccount: "Remember this account on this device",
+    /** Description over the list of accounts remembered on this device. */
+    chooseAccount: "Choose an account to continue.",
+    /** Accessible name of the list of remembered accounts. */
+    rememberedAccounts: "Remembered accounts",
+    /** Accessible name of a remembered account's row. */
+    continueAs: "Continue as {name} ({email})",
+    /** Accessible name of a remembered account's row when it has no name. */
+    continueAsEmail: "Continue as {email}",
+    /** Icon button beside a remembered account: removes it from this browser's list. */
+    forgetAccount: "Forget {email} on this device",
+    /** Button under the list of remembered accounts: shows the empty sign-in form. */
+    useAnotherAccount: "Use another account",
+    /** Account menu item: removes the member from this browser's remembered accounts, then signs out. */
+    signOutAndForget: "Sign out and forget",
   },
   sites: {
     title: "Sites",

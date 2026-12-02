@@ -30,6 +30,8 @@ npm run studio
 
 While the project has no account, `cloudhal studio` prints a one-time setup link, `http://localhost:8787/login#setup=<token>`. Open it and create the first account, which becomes the Owner; sign-up then closes, and everyone else joins by invite. Without the link nobody can sign up, so a Studio reachable from a network cannot be claimed by whoever finds it first. Afterwards open <http://localhost:8787>. Studio is where people edit content, review what agents changed, approve publishes and roll back.
 
+When you sign in, **Remember this account on this device** (off by default) lists the account on that browser's sign-in page next time, so you only type the password. Studio keeps the email, the display name and the time of the last sign-in in the browser's `localStorage`, for that Studio address only: no password, token or session. At most five accounts are kept, and each is dropped after 30 days without a sign-in. To remove one, click the ✕ beside it on the sign-in page, or choose **Sign out and forget** in the account menu. A plain **Sign out** keeps it. Don't use it on a shared computer.
+
 ## 4. Connect an agent
 
 Cloudhal's MCP server gives agents semantic tools (`create_entry`, `update_page`, `preview_page`, `publish`, …) behind a policy engine. With Claude Code, from the project folder:
