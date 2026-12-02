@@ -1,5 +1,20 @@
 # @cloudhal/agent-runtime
 
+## 0.12.0
+
+### Patch Changes
+
+- Updated dependencies [71e377e]
+- Updated dependencies [4360189]
+- Updated dependencies [0fb2f95]
+- Updated dependencies [e8eabce]
+- Updated dependencies [c0e8651]
+- Updated dependencies [fd496b4]
+- Updated dependencies [42ee52a]
+- Updated dependencies [b16a16e]
+  - @cloudhal/storage@0.12.0
+  - @cloudhal/core-contracts@0.12.0
+
 ## 0.11.0
 
 ### Patch Changes

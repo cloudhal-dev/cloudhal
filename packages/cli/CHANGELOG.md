@@ -1,5 +1,107 @@
 # @cloudhal/cli
 
+## 0.12.0
+
+### Minor Changes
+
+- fd496b4: RFC-0048 rollout step 5 finishes agents' signed upload links on every host.
+  
+  - **Compatibility (`@cloudhal/release-verify`, `@cloudhal/core-contracts`):** verifiers before 0.12 refuse 0.12+ manifests; update the verifier with the CLI. The release manifest's `SecretName` gains `CLOUDHAL_UPLOAD_SECRET`, which 0.12+ manifests list for the admin Worker, and an older verifier rejects the unknown value. The new schema still verifies older bundles. Portable copies of the schema need the new `release-manifest` fingerprint (RFC-0046, amended).
+  - **`CLOUDHAL_UPLOAD_SECRET`:**
+    - `cloudhal deploy` generates it once into `.cloudhal/deploy/secrets.json` (0600) and gives it to the admin Worker. It signs upload tickets and agents' upload links ahead of the preview secret, so it can rotate on its own.
+    - The release manifest's `SecretName` gains it, an additive contract change.
+    - On self-host it is optional, with `_FILE` supported. `cloudhal selfhost secrets` generates it for new installations; when unset, the preview secret signs; a value shorter than 32 characters stops the image at start. The compose file passes it through.
+  - **`cloudhal.json` `media.agentUploads: false`** turns the links off, and **`media.agentUploadBytes`** caps a file (25 MB by default, at most 100 MB).
+    - They become the admin Worker's vars `CLOUDHAL_AGENT_UPLOADS` and `CLOUDHAL_AGENT_UPLOAD_BYTES`. Self-host takes the same vars from its environment, and `cloudhal studio` reads them from the project.
+    - The release key table classes both as `deploy` keys, so `deploy --release` accepts any value.
+  - **Studio's Activity** labels `create_upload`, `complete_upload` and `asset.upload-received` in every language. Languages other than English are drafts awaiting review.
+  - **A guide**, `docs/guides/agent-uploads.md`, covers the flow, the settings, the secret and its rotation, keeping `?sig=` out of proxy access logs and `wrangler tail`, and body size limits. The self-host guide and the threat model now list the new settings and the mitigations.
+- 4e175b1: `render_page` on self-host through an optional Chrome sidecar (#292).
+  - **The setting.** `CLOUDHAL_BROWSER_URL` (Chrome's DevTools port) gives the admin Worker a `BROWSER_CDP` binding.
+  - **The driver.** `@cloudhal/cloudflare`'s new `devtoolsRenderer` drives it with the shared `cdpSession`: one browser context per render, and the shared browser is never closed.
+  - **What it opens.** `render_page` opens only the page's signed preview link. With `RenderDeps.origin` (`CLOUDHAL_RENDER_ORIGIN`, default `http://cloudhal:8788`) it opens the link at that private origin, so a site without a domain renders too. `@cloudhal/core-ts` gains `previewUrlAt`.
+  - **The recipes.** The compose file gains a `chrome` profile: no port, and a network shared with Cloudhal only. The Helm chart gains `chrome.*` values: a Deployment, a Service and a NetworkPolicy.
+- 42ee52a: Observability for self-host (#293; RFC-0047 §7a).
+  - **Traces.** `OTEL_EXPORTER_OTLP_ENDPOINT` takes `https://` too, and `OTEL_EXPORTER_OTLP_HEADERS` adds a backend's headers. Every export carries `x-cloudhal-instance` and `x-cloudhal-version` headers for the collector to turn into resource attributes.
+  - **Metrics.** The admin Worker gains `GET /api/metrics` (Prometheus text). It is off unless `CLOUDHAL_METRICS_TOKEN` is set, and then answers only that bearer token. It covers requests of the admin and site Workers (the site's through `/__cloudhal/metrics`), publish durations, scheduler lag and health, and store errors.
+  - **Supporting changes.** `D1Driver` takes an `onError` hook, and `@cloudhal/core-ts` exports the per-isolate counters (`RequestMetrics`, `Histogram`).
+  - **Recipes.** The compose file gains an `otel` profile (an OpenTelemetry Collector with `otel-collector.yaml`), Caddy no longer serves `/api/metrics` publicly, and the Helm chart gains `otel.headersSecret` and `metrics.enabled`.
+- be8f768: The self-host image mails invites and password resets (#291). Set `CLOUDHAL_SMTP_URL` (or `CLOUDHAL_SMTP_URL_FILE`) and `CLOUDHAL_MAIL_FROM`, and the generated workerd config gets an `smtp` Worker behind the admin Worker's `EMAIL` binding, the binding used on Cloudflare.
+  - It connects with STARTTLS (`smtp://`) or implicit TLS (`smtps://`) only.
+  - Retries are bounded.
+  - Its logs carry no message bodies and no credentials.
+  - `CLOUDHAL_SMTP_CA_FILE` adds certificates to trust.
+  
+  The compose file gains a `mail` profile (Mailpit), and the Helm chart gains `mail.*` values.
+
+### Patch Changes
+
+- ae08828: Dependency updates: hono 4.13.23 (`@cloudhal/api`), temporal-polyfill 1.0.8 (`@cloudhal/core-ts`, `@cloudhal/schedules`), and in the starter that `cloudhal init` copies, Astro ^7.4.13 and Tailwind CSS ^4.3.5 (`tailwindcss` with `@tailwindcss/vite`). The Astro peer range of `@cloudhal/astro-renderer` and `@cloudhal/cli` stays `^7.4.0`.
+- 1cde17d: Spanish status pages read the way a native speaker decided (#355): impersonal phrasing instead of tú, and "Disponible de nuevo: {time}" for the return time. Studio's Spanish uses the same reviewer's wording for the consent screen, connected agents, collections and listings.
+- 1c187a4: Studio's Turkish and French keep every argument English shows: Turkish permission notices name the roles that may act ("Yalnızca Editörler ve üstü …"), the delete dialog names what it deletes, and the menu delete dialog names the menu; French taxonomy empty states use the taxonomy's plural name. Translations from Weblate are now checked the same way before they reach Studio.
+- b456c34: Studio's language menus now say which languages are machine translations: they are listed under "Machine translated", and while Studio speaks one, a "Machine translated · help review" link beside the menu leads to the translation project (#112, ADR-0034 amendment).
+- ec7ea96: Swedish (`sv`, Svenska): Studio and the site status pages in Swedish, an AI translation awaiting review on Weblate. Studio's language menu lists it under "Machine translated".
+- f215f7d: RFC-0045 rollout step 8.0: hardening and the capability for listings and structured data by reference (see the RFC's "Amended in 8").
+  
+  - **`list_field_type` (422).** A field whose type takes no operator can no longer be newly listed in `listFields`. That is a repeater, always, and a reference until listings by reference arrive (8a). Before, any field was accepted and got rows that no query could read. A type change of a listed field into one of these types is refused the same way.
+  - **Existing listings are kept.** A collection that already lists a repeater or a reference keeps it through unrelated writes, and bundles that hold one import as they are. `cloudhal import --dry-run` and Studio's "Listing fields" now name such fields, and Studio's picker no longer offers them.
+  - **`fields: 3`, defined but not reported yet.** `FieldTypeSupport.supported(siteId, version)` takes a version: `REFERENCE_TYPES_VERSION` (2, the default) for the two types, `REFERENCE_LISTINGS_VERSION` (3) for step 8. The admin Worker keeps the highest version per site Worker (`SiteConfirmations.fields` now holds numbers). The site Worker still reports `fields: 2`; the last step-8 PR raises it.
+  - **`reference_listings_unsupported` (409).** One gate (`references/listing-gate.ts`) refuses a reference list field, and a `contentList` condition or order on a reference field, unless the site's renderer reports 3. It runs on site writes, page writes, field operations and bundles (import, push, pull, restore). Interactive writes refuse only what they add; bundles count every use. Node and the playground (`FIELDS_SUPPORTED`) accept every version.
+  - **Nothing changes on Cloudflare yet.** A site Worker at 2 keeps taking reference and repeater fields; step 8's listings stay refused there until the release that enables them.
+- e8eabce: RFC-0045 rollout step 8c: filter by a referenced entry's field, and listings and structured data by reference enabled on Cloudflare (see the RFC's "Amended in 8c").
+  
+  - **One hop through a reference:** a listing condition can name `<reference>.<field>`, as in `{"field":"venue.city","op":"eq","value":"Istanbul"}`.
+    - The reference must be a listed one with one target collection. The field must be a listing field of that collection (not a reference), and its type's operators apply. The condition counts toward the four.
+    - The venue that counts is the one the view shows, in the entry's language (the default language's under `default-with-notice`). On the site that means published and not gated; in Studio, the API and `list_entries`, any member that is not archived.
+    - No venue means no match, `ne` and `unset` included.
+    - It is answered by a join over `entry_list_values`, so a venue's edit shows in the next listing. Sorting by a referenced field is not offered.
+  - **Contract:** `FieldCondition.field` accepts one dot.
+  - **Guards:** while a section filters through a reference, unlisting, removing or retyping the target's field or the reference is refused (`list_field_in_use`), as is pointing the reference at other collections. A rename of either rewrites the condition.
+  - **Enabled on Cloudflare:** the site Worker now reports `fields: 3`. Once it is deployed (`cloudhal deploy`), its sites accept:
+    - reference listing fields and `contentList` conditions on them (8a);
+    - `ReferenceValueSource` presets (8b);
+    - one-hop conditions.
+  
+    A site still served by an older site Worker answers `409 reference_listings_unsupported`. Node and the playground take them as before.
+  - **Not yet:** Studio's condition builder offers no one-hop fields; agents and the API write them, and Studio keeps them.
+- 0842229: Scroll stories on phones (#288): where the theme stacks a `Scrolly`'s sticky panel above the steps, the current step is now the one the reader sees below the panel, not the one passing beneath it. The motion module (now `/_cloudhal/motion.5.js`, with `motion.4.js` as an alias) measures the panel and puts the line in the middle of the screen below it; beside the steps (wide screens) the band is unchanged. It also writes the panel's tallest height to `--ch-scrolly-panel-h`, which the blog starter uses as the stacked panel's `min-height`, so a shorter card no longer pulls the steps up. Themes created before this get the new line on upgrade without a CSS change; copying the one-line `min-height` rule from the starter's `motion-scroll.css` adds the steadier panel.
+- daf3dad: `deploy --release --allow-single-factor` now prints a `WARNING` that names the risk: without the build-provenance attestation the install trusts the release key alone, so a stolen key could get a forged bundle deployed. The warning, the refusal message, `cloudhal --help` and the docs say not to use the flag in CI or scripts. Behaviour is unchanged (#234).
+- 88ebb41: `GET /api/sites/:id/site-build` reads the rebuild queue's state before the last `site.build` row (#338). Read after, a build that ended during the request answered `idle` beside the previous build's row, so Studio could show the earlier build as the latest. `cloudhal studio`'s handle has `siteBuild.idle()` when `CLOUDHAL_SITE_BUILD` is on: it resolves once nothing is queued or running, with every finished build recorded.
+- d53e5c0: Studio's `/login`, `/forgot-password` and `/reset-password` no longer show their forms to a signed-in member: they go on to `/sites`, or to the page the member was opening (#388). An MCP client's authorization request (`/login?client_id=…&sig=…`) still shows the sign-in form. A signed-out member who opens a deep link now returns to it after signing in, through `/login?redirect=<path>`, which accepts only paths on Studio's own origin. In sign-in mode the email field is marked `autocomplete="username"`, so password managers offer the saved account.
+- 43e6199: Studio's sign-in page can remember accounts on a device, like Cloudflare's login profiles (#388). "Remember this account on this device" is off by default; when ticked, a successful sign-in keeps the email, the display name and the time of the sign-in in the browser's `localStorage` (no password, token, session id or role), for at most five accounts per Studio address, each dropped after 30 days unused. The signed-out `/login` then lists them first: picking one fills in the email and focuses the password, ✕ forgets one, and "Use another account" shows the empty form. The account menu adds "Sign out and forget", which forgets the signed-in member's entry and signs out; plain "Sign out" keeps it. The new strings are AI drafts in every language but English, awaiting review.
+- Updated dependencies [71e377e]
+- Updated dependencies [4360189]
+- Updated dependencies [ae08828]
+- Updated dependencies [1cde17d]
+- Updated dependencies [ec7ea96]
+- Updated dependencies [40f7494]
+- Updated dependencies [3bde876]
+- Updated dependencies [f215f7d]
+- Updated dependencies [1f2efea]
+- Updated dependencies [0fb2f95]
+- Updated dependencies [e8eabce]
+- Updated dependencies [c0e8651]
+- Updated dependencies [e8a2146]
+- Updated dependencies [311da20]
+- Updated dependencies [fd496b4]
+- Updated dependencies [0842229]
+- Updated dependencies [4e175b1]
+- Updated dependencies [42ee52a]
+- Updated dependencies [88ebb41]
+- Updated dependencies [b16a16e]
+  - @cloudhal/core-ts@0.12.0
+  - @cloudhal/storage@0.12.0
+  - @cloudhal/api@0.12.0
+  - @cloudhal/schedules@0.12.0
+  - @cloudhal/astro-renderer@0.12.0
+  - @cloudhal/mcp-server@0.12.0
+  - @cloudhal/cloudflare@0.12.0
+  - @cloudhal/core-contracts@0.12.0
+  - @cloudhal/release-verify@0.12.0
+  - @cloudhal/comments@0.12.0
+  - @cloudhal/agent-runtime@0.12.0
+  - @cloudhal/analytics@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes
