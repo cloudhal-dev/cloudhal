@@ -1,5 +1,100 @@
 # @cloudhal/api
 
+## 0.12.0
+
+### Minor Changes
+
+- f215f7d: RFC-0045 rollout step 8.0: hardening and the capability for listings and structured data by reference (see the RFC's "Amended in 8").
+  
+  - **`list_field_type` (422).** A field whose type takes no operator can no longer be newly listed in `listFields`. That is a repeater, always, and a reference until listings by reference arrive (8a). Before, any field was accepted and got rows that no query could read. A type change of a listed field into one of these types is refused the same way.
+  - **Existing listings are kept.** A collection that already lists a repeater or a reference keeps it through unrelated writes, and bundles that hold one import as they are. `cloudhal import --dry-run` and Studio's "Listing fields" now name such fields, and Studio's picker no longer offers them.
+  - **`fields: 3`, defined but not reported yet.** `FieldTypeSupport.supported(siteId, version)` takes a version: `REFERENCE_TYPES_VERSION` (2, the default) for the two types, `REFERENCE_LISTINGS_VERSION` (3) for step 8. The admin Worker keeps the highest version per site Worker (`SiteConfirmations.fields` now holds numbers). The site Worker still reports `fields: 2`; the last step-8 PR raises it.
+  - **`reference_listings_unsupported` (409).** One gate (`references/listing-gate.ts`) refuses a reference list field, and a `contentList` condition or order on a reference field, unless the site's renderer reports 3. It runs on site writes, page writes, field operations and bundles (import, push, pull, restore). Interactive writes refuse only what they add; bundles count every use. Node and the playground (`FIELDS_SUPPORTED`) accept every version.
+  - **Nothing changes on Cloudflare yet.** A site Worker at 2 keeps taking reference and repeater fields; step 8's listings stay refused there until the release that enables them.
+- e8a2146: RFC-0048 rollout step 3 adds the API side of agents' signed upload links. Links are not minted over MCP yet; `create_upload` and `complete_upload` come in step 4.
+  
+  - **The PUT route.** `PUT /api/sites/:siteId/assets/agent-uploads/:uploadId?sig=…` is the only route with the new `upload-link` requirement (RFC-0005 I15 as amended). The route guard reads no session for it, and `test/route-scopes.test.ts` pins it to that one route. The handler:
+    1. checks the signature against the row;
+    2. refuses a credential that belongs to another agent (`not_your_upload`) and ignores cookies;
+    3. checks the headers before reading any byte: `Content-Encoding`, `Content-Type`, the exact `Content-Length`, and the type's cap;
+    4. lets the store claim the row and stage the bytes.
+  
+    It answers §5.2's codes. Accepted PUTs are audited as `asset.upload-received`, without the link. Other methods answer 405 with `Allow: PUT`, and reveal nothing.
+  - **Signing.** Agent links are signed with a key derived under `cloudhal agent upload v1` (`signAgentUpload`, `verifyAgentUpload`, `agentUploadPath`). Studio's tickets keep `cloudhal upload ticket v1`, so neither kind of link verifies on the other's route.
+  - **`uploadSecret` (`CLOUDHAL_UPLOAD_SECRET` on the admin Worker, at least 32 characters).** It signs both kinds of upload link, ahead of the preview secret and the MCP state key, so it can rotate on its own. Requests can read whether the secret is configured or per process (`uploadSecretShared`), for step 4's capability flag.
+  - **The playground** refuses the new route (`uploads`).
+
+### Patch Changes
+
+- ae08828: Dependency updates: hono 4.13.23 (`@cloudhal/api`), temporal-polyfill 1.0.8 (`@cloudhal/core-ts`, `@cloudhal/schedules`), and in the starter that `cloudhal init` copies, Astro ^7.4.13 and Tailwind CSS ^4.3.5 (`tailwindcss` with `@tailwindcss/vite`). The Astro peer range of `@cloudhal/astro-renderer` and `@cloudhal/cli` stays `^7.4.0`.
+- 3bde876: Studio previews show their images again when Studio and the site are on different hosts (#383). Preview HTML pointed blob images at the site's `/media/…` path, which only the site's host serves; Studio answered it with its own HTML. Previews now name a short-lived signed URL that Studio serves itself, `GET /api/sites/:siteId/preview-media/:assetId/<slug>.<ext>?v=…&exp=…&sig=…`: HMAC-SHA256 over the site, asset, SHA-256 prefix and expiry, with a key derived (HKDF) from `CLOUDHAL_PREVIEW_SECRET` or else `BETTER_AUTH_SECRET`. The signature is the credential, because the sandboxed preview sends no session cookie and has an opaque origin (the route answers `Cross-Origin-Resource-Policy: cross-origin`). Expiries are bucketed to 6 hours, so re-renders keep the same URL and the browser cache hits. Covers, section images, `asset:` references, Markdown `/media/…` images and drafts' never-published uploads are all rewritten; external images keep their URL. A taken-down file answers 410. The playground routes these URLs to their session without the cookie.
+- 1f2efea: RFC-0045 rollout step 8a: listings by reference (see the RFC's "Amended in 8a").
+  
+  - **A reference field can be a listing field.** Its conditions are `eq`, `ne`, `in`, `set` and `unset` on translation group ids, with a multiple select's meaning for a multiple reference (contains, contains any). There is no ordering and no `all`. The values come from `resolveFields`, so a translation filters by its original's non-localized reference.
+  - **Member ids read as their group's** in every query path: the store's `queryContentEntries` (API `GET …/entries?where=`, MCP `list_entries`), `contentList` sections (stored as group ids on page writes) and the renderer's `queryEntries`/`contentList`.
+  - **Rebuild:** `entry_list_values` rows hold reference group ids now, and the list fingerprint's format is 3, so every listed collection is rebuilt once by `lists.backfill` (Cloudflare) or at start-up (`rebuildListValues`, Node). Until then listings answer from the in-memory evaluator.
+  - **Studio:** a content list condition on a reference picks its entries with the entry picker. A collection list shows a reference column as titles and filters it by a chosen entry. The "Listing fields" warning now names repeaters only.
+  - **On Cloudflare nothing changes yet:** the site Worker still reports `fields: 2`, so reference listing fields and conditions on them stay refused (`reference_listings_unsupported`) until the release that enables step 8.
+- 0fb2f95: RFC-0045 rollout step 8b: structured data from references (see the RFC's "Amended in 8b").
+  
+  - **Contract:** a fifth structured-data source, `ReferenceValueSource` (`{ "kind": "reference", "field": "venue", "property": "title" }` or `"targetField": "city"`), and the `ReferenceValueProperty` enum (`title`, `url`, `summary`).
+  - **Event.location from a venue entry:** a preset can read the entry a single, one-target reference field names. That is the member the page shows (its language, the site's fallback, published and not gated), with a translation's non-localized fields read from its original. Without one, its properties are left out, and a missing required one keeps the `BlogPosting`.
+  - **Checks:** `structured_data_invalid` when the source names a field that is not such a reference, gives both or neither of `property`/`targetField`, or reads a card property or target field the path does not take. Field operations on the target's field see the presets that read it (rename follows, remove and an unfitting retype are refused).
+  - **Previews:** MCP `preview_structured_data` and Studio's preview read the working copy's published referenced entries.
+  - **Studio:** the structured-data card offers "From Venue: Title", "From Venue: City" and the like.
+  - **On Cloudflare nothing changes yet:** the site Worker still reports `fields: 2`, so a write that adds a reference source is refused (`reference_listings_unsupported`) until the release that enables step 8.
+- c0e8651: RFC-0048 rollout step 2 adds the store side of agents' signed upload links. There are no agent tools or REST route yet; those come in steps 3 and 4.
+  
+  - **Migration `0035_agent_uploads`.** This additive migration adds `purpose`, `attempts`, `complete_by`, `received` and `asset_id` to `media_uploads`, plus an index on `(site_id, state)`. Studio's tickets become `purpose = 'studio'` rows and behave as before. Studio's ticket queries now read only those rows.
+  - **`store.uploads` (`AgentUploads`).**
+    - `open` creates a row bound to one file: size, type and a required SHA-256. It is created only while the key (10) and the site (50) are under their open limits and the site quota can hold the declared bytes beside the uploads in progress.
+    - `receive` is the link's PUT. It claims the row with a CAS before reading any byte and stages exactly the declared bytes. Images are buffered and stripped; other files are streamed. A refused PUT reopens the row, up to three attempts.
+    - `complete` inserts the asset node in one guarded `batch()`. The batch requires the row to be `received` before `completeBy` and the blob to be stored, and anchors the row's `completed` state and the lease release on the new node's hash. Repeating the call returns the same asset.
+    - `stats` returns the pending uploads, for the daily limit.
+  - **Staging is split out.** `ingestAsset` and `ingestAssetStream` now run staging (`media/stage.ts`: lease, put, verify, `stored`) and then completion (node and lease release). The agent link runs the two steps separately and holds the lease until `completeBy`. Unfinished uploads are then collected by the existing media garbage collection.
+  - **Blob leases are never shortened.** `leaseBlob` keeps the longer of the old and new lease.
+  - **New invariant codes**, with their HTTP statuses: `checksum_mismatch` and `size_mismatch` (400); `upload_used`, `upload_expired` and `too_many_attempts` (410); `too_many_uploads` and `upload_pending` (409).
+- 311da20: RFC-0048 rollout step 4: agents can now upload large files from disk without base64.
+  
+  - **`create_upload`** (scope `asset:upload`, gated like `upload_asset`) takes a file's exact size, type and SHA-256 and returns a 10-minute PUT link with a ready `curl` line. When the library already holds those bytes, it answers `status: "existing"` with the asset instead.
+  - **`complete_upload`** turns the received bytes into the asset and answers as `upload_asset` does. It asks for no second approval: it is refused in `plan` and free in `manual`. Calling it again returns the same asset.
+  - **Schemas.** Optional inputs accept `null`. The output follows the strict profile: every key is always present, `null` where it does not apply.
+  - **`get_mode.uploads`** reports `{signedUrl, maxBytes, linkSeconds}`. Links are off on stdio `cloudhal mcp`, without a shared signing secret, or with `media.agentUploads: false`. The per-file cap is `media.agentUploadBytes`: 25 MB by default, at most 100 MB. The server instructions mention `create_upload` only where links are on.
+  - **Refusals** (`upload-hints.ts`) use existing tool codes with a `details.reason`: `upload_cap`, `unsupported_type`, `checksum_required`, `too_many_uploads` (10 open per key, 50 per site), `quota_exceeded`, `signed_upload_unsupported`, `upload_pending`, `upload_failed`, `too_many_attempts`, `upload_not_found` and `upload_expired`. Each comes with the agent's next step.
+  - **The daily limit** (100 files, 500 MB) now counts open uploads with their declared bytes.
+  - **Audit rows** name the upload and never hold the link.
+  - **The README tool table** is regenerated.
+  - **The API** passes `/mcp` the link signer, whether the secret is shared, and the configured origin. Links point at the configured origin, else at the `/mcp` request's.
+- 88ebb41: `GET /api/sites/:id/site-build` reads the rebuild queue's state before the last `site.build` row (#338). Read after, a build that ended during the request answered `idle` beside the previous build's row, so Studio could show the earlier build as the latest. `cloudhal studio`'s handle has `siteBuild.idle()` when `CLOUDHAL_SITE_BUILD` is on: it resolves once nothing is queued or running, with every finished build recorded.
+- b16a16e: `cloudhal studio` on Node no longer fails a sign-up (422 "Failed to create user: database is locked") when the store writes during it (#342). Better Auth and the store hold two connections to the project's `data.db`. A Better Auth transaction spans awaits (a sign-up reads, hashes the password, then writes), and a store write in between made its snapshot stale, or, once it had written, had to wait for SQLite's lock with the event loop blocked. Each SQLite file now has one in-process lock (`sqliteFileLock`, `@cloudhal/storage/sqlite`): Better Auth's transactions hold it from `BEGIN IMMEDIATE` to `COMMIT`, the store's driver takes it for each statement, and it is re-entrant inside a transaction. Both connections set a 5 s busy timeout for writers in other processes. Cloudflare and the workerd self-host image (D1) are not affected.
+- Updated dependencies [71e377e]
+- Updated dependencies [4360189]
+- Updated dependencies [ae08828]
+- Updated dependencies [1cde17d]
+- Updated dependencies [ec7ea96]
+- Updated dependencies [40f7494]
+- Updated dependencies [3bde876]
+- Updated dependencies [f215f7d]
+- Updated dependencies [1f2efea]
+- Updated dependencies [0fb2f95]
+- Updated dependencies [e8eabce]
+- Updated dependencies [c0e8651]
+- Updated dependencies [311da20]
+- Updated dependencies [fd496b4]
+- Updated dependencies [0842229]
+- Updated dependencies [4e175b1]
+- Updated dependencies [42ee52a]
+- Updated dependencies [b16a16e]
+  - @cloudhal/core-ts@0.12.0
+  - @cloudhal/storage@0.12.0
+  - @cloudhal/schedules@0.12.0
+  - @cloudhal/astro-renderer@0.12.0
+  - @cloudhal/mcp-server@0.12.0
+  - @cloudhal/core-contracts@0.12.0
+  - @cloudhal/comments@0.12.0
+  - @cloudhal/agent-runtime@0.12.0
+  - @cloudhal/analytics@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes
