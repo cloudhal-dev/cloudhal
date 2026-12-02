@@ -22,6 +22,8 @@ export default createAdminWorker({ skills });
 | `CLOUDHAL_AGENT_UPLOADS`, `CLOUDHAL_AGENT_UPLOAD_BYTES` | `off` turns agents' upload links off; their cap per file in bytes |
 | `CLOUDHAL_SIGNUP` | `first-user` (default — only the first account, the owner, can sign up), `closed` or `open` |
 
+`workerd-prelude` is only for entries that wrangler bundles with esbuild, like the generated admin entry above. An entry that Astro's Vite build bundles (the site Worker, a playground) must not import it: Rollup orders zod correctly, and with Astro 7.4.13 the prelude's top-level `await import()` forms a chunk cycle that stops the Worker at startup (#392).
+
 The site Worker itself is the project's Astro build (`@cloudhal/astro-renderer/cloudflare-entry`). Both are deployed, configured and tested by `@cloudhal/cli` (`cloudhal deploy`, `test/cloudflare*.test.ts` on workerd).
 
 ## Playground Worker (RFC-0036)
@@ -29,8 +31,7 @@ The site Worker itself is the project's Astro build (`@cloudhal/astro-renderer/c
 `@cloudhal/cloudflare/playground` runs a public playground: every visitor gets a disposable Cloudhal in their own SQLite-backed Durable Object (`PlaygroundSite`), seeded on first use and deleted an hour after the last request (two hours at most), or at once on Reset.
 
 ```ts
-// worker.ts in the deploying repo (e.g. cloudhal-dev/try)
-import "@cloudhal/cloudflare/workerd-prelude";
+// worker.ts in the deploying repo (e.g. cloudhal-dev/try), bundled by Astro's Vite build
 import { handle } from "@astrojs/cloudflare/handler";
 import { serveMedia, withRequestStore } from "@cloudhal/astro-renderer/runtime";
 import { createPlaygroundWorker } from "@cloudhal/cloudflare/playground";
