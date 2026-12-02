@@ -10,11 +10,10 @@ import {
 import { RouteError, RoutePending } from "./components/RouteStates.tsx";
 import { LOCALE_LIST, withMessages } from "./i18n/index.tsx";
 import { type AnalyticsSearch, validateAnalyticsSearch } from "./lib/analytics-search.ts";
-import { api } from "./lib/api.ts";
-import { authClient } from "./lib/auth.ts";
 import { isQueueTab, type QueueTab } from "./lib/comments-shell.ts";
 import { listingSearch } from "./lib/listing-search.ts";
-import { cachedSession } from "./lib/session-cache.ts";
+import { safeRedirect } from "./lib/login-redirect.ts";
+import { guestOnly, requireSession } from "./lib/route-guards.ts";
 import { AccountShell } from "./routes/AccountShell.tsx";
 import { SiteShell } from "./routes/SiteShell.tsx";
 
@@ -179,34 +178,18 @@ export interface RouterContext {
   queryClient: QueryClient;
 }
 
-async function requireSession() {
-  // Kept between navigations (lib/session-cache.ts): asking each time held every screen back.
-  const last: { status?: number } = {};
-  const data = await cachedSession(async () => {
-    const r = await authClient.getSession();
-    if (r.error) last.status = r.error.status;
-    return r.data;
-  });
-  if (data) return data;
-  // RFC-0036 §5: a playground has no sign-in (its API refuses /api/auth with 403) and answers
-  // every call as its one fixed principal.
-  // (A caller that shared another's request has no status of its own: it asks too.)
-  if ((last.status ?? 403) === 403 && (await isPlayground())) return null;
-  throw redirect({ to: "/login" });
-}
-
-async function isPlayground(): Promise<boolean> {
-  try {
-    return (await api.instance()).features.playground !== undefined;
-  } catch {
-    return false;
-  }
-}
-
 const rootRoute = createRootRouteWithContext<RouterContext>()({ component: () => <Outlet /> });
+/**
+ * Guest pages (#388): a signed-in member is sent on (`guestOnly`). `?redirect=` is where sign-in
+ * goes next, kept only when it is a path on this origin (`lib/login-redirect.ts`).
+ */
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+    redirect: safeRedirect(search.redirect),
+  }),
+  beforeLoad: guestOnly,
   component: LoginPage,
 });
 /**
@@ -222,11 +205,13 @@ const inviteRoute = createRoute({
 const forgotPasswordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/forgot-password",
+  beforeLoad: guestOnly,
   component: ForgotPasswordPage,
 });
 const resetPasswordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/reset-password",
+  beforeLoad: guestOnly,
   component: ResetPasswordPage,
 });
 const indexRoute = createRoute({

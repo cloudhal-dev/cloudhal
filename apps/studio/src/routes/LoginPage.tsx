@@ -1,12 +1,13 @@
 import { AuthLayout, Banner, Button, Input, Link, Tabs, Text } from "@cloudhal/ui";
 import { Key, SquaresFour } from "@phosphor-icons/react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { LanguageSwitch } from "../components/LanguageSwitch.tsx";
 import { PasswordField } from "../components/PasswordField.tsx";
 import { useT } from "../i18n/index.tsx";
 import { authClient } from "../lib/auth.ts";
+import { safeRedirect } from "../lib/login-redirect.ts";
 
 const SETUP_KEY = "cloudhal.setupToken";
 
@@ -74,6 +75,8 @@ export function oauthRequest(): string | undefined {
 export function LoginPage() {
   const t = useT();
   const navigate = useNavigate();
+  // Where the member was going when `requireSession` sent them here (#388); same-origin paths only.
+  const back = safeRedirect((useSearch({ strict: false }) as { redirect?: unknown }).redirect);
   const [setupToken] = useState(takeSetupToken);
   const [authorization] = useState(oauthRequest);
   const [mode, setMode] = useState<"signin" | "signup">(setupToken ? "signup" : "signin");
@@ -116,7 +119,8 @@ export function LoginPage() {
       window.location.assign(next);
       return;
     }
-    await navigate({ to: "/sites" });
+    if (back) await navigate({ href: back });
+    else await navigate({ to: "/sites" });
   }
 
   return (
@@ -174,7 +178,8 @@ export function LoginPage() {
           value={email}
           onValueChange={setEmail}
           required
-          autoComplete="email"
+          // Password managers pair the account with the password by `username` (#388).
+          autoComplete={mode === "signup" ? "email" : "username"}
           className="w-full"
         />
         <PasswordField
