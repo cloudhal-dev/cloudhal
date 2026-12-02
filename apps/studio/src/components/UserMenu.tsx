@@ -1,9 +1,18 @@
 import { Avatar, Button, DropdownMenu, directional, Text, Tooltip } from "@cloudhal/ui";
-import { SignOut, SquaresFour, Translate, UserGear, UsersThree } from "@phosphor-icons/react";
+import {
+  SignOut,
+  SquaresFour,
+  Translate,
+  UserGear,
+  UserMinus,
+  UsersThree,
+} from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { LOCALES, type Locale, useI18n } from "../i18n/index.tsx";
 import { authClient } from "../lib/auth.ts";
 import { initials } from "../lib/initials.ts";
+import { forgetRememberedAccount, readRememberedAccounts } from "../lib/remembered-accounts.ts";
+import { cachedSession } from "../lib/session-cache.ts";
 import { useThemePreference } from "../lib/theme.ts";
 import {
   isMachineTranslated,
@@ -33,6 +42,13 @@ export function UserMenu() {
   const signOut = async () => {
     await authClient.signOut();
     await navigate({ to: "/login" });
+  };
+  // #388 step 3: offered while this browser remembers an account; forgets only the member's own.
+  const remembers = people && readRememberedAccounts().length > 0;
+  const signOutAndForget = async () => {
+    const email = await currentEmail();
+    if (email) forgetRememberedAccount(email);
+    await signOut();
   };
   return (
     <DropdownMenu>
@@ -125,7 +141,23 @@ export function UserMenu() {
             {t("common.signOut")}
           </DropdownMenu.Item>
         )}
+        {remembers && (
+          <DropdownMenu.Item icon={UserMinus} onClick={signOutAndForget}>
+            {t("auth.signOutAndForget")}
+          </DropdownMenu.Item>
+        )}
       </DropdownMenu.Content>
     </DropdownMenu>
   );
+}
+
+/** The signed-in member's email, from the session kept between navigations (no extra request). */
+async function currentEmail(): Promise<string | undefined> {
+  try {
+    const session = await cachedSession(async () => (await authClient.getSession()).data);
+    const email = (session as { user?: { email?: unknown } } | null)?.user?.email;
+    return typeof email === "string" ? email : undefined;
+  } catch {
+    return undefined;
+  }
 }

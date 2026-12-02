@@ -12,6 +12,12 @@ export * from "@cloudflare/kumo";
 /** Base UI's writing-direction context (Kumo re-exports it): menus, popovers and arrow keys follow `dir` (ADR-0033). */
 export { DirectionProvider, useDirection } from "@cloudflare/kumo/primitives/direction-provider";
 export {
+  AccountChooser,
+  type AccountChooserAccount,
+  type AccountChooserLabels,
+  type AccountChooserProps,
+} from "./blocks/AccountChooser.tsx";
+export {
   AgendaList,
   type AgendaListLabels,
   type AgendaListProps,

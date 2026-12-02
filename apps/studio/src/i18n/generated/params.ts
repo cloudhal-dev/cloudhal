@@ -130,6 +130,9 @@ export interface MessageParams {
   "articleTerms.requiredToast": { singular: string | number };
   "articles.facets.allCategories": { label: string | number };
   "articles.facets.allTags": { label: string | number };
+  "auth.continueAs": { name: string | number; email: string | number };
+  "auth.continueAsEmail": { email: string | number };
+  "auth.forgetAccount": { email: string | number };
   "bodyEditor.focusShortcut": { keys: string | number };
   "build.activity.changed": { count: number };
   "build.activity.operations": { count: string | number };

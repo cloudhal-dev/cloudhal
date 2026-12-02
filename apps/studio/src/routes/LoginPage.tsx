@@ -5,6 +5,11 @@ import { type FormEvent, useEffect, useState } from "react";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { LanguageSwitch } from "../components/LanguageSwitch.tsx";
 import { PasswordField } from "../components/PasswordField.tsx";
+import {
+  RememberAccountCheckbox,
+  RememberedAccountChooser,
+} from "../components/RememberedAccounts.tsx";
+import { useRememberedLogin } from "../components/useRememberedLogin.ts";
 import { useT } from "../i18n/index.tsx";
 import { authClient } from "../lib/auth.ts";
 import { safeRedirect } from "../lib/login-redirect.ts";
@@ -88,6 +93,16 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // #388 step 3: accounts remembered on this device are listed first, in sign-in mode only.
+  const saved = useRememberedLogin({
+    signingIn: mode === "signin",
+    email,
+    onChosen: (chosen) => {
+      setEmail(chosen);
+      setPassword("");
+      setError(undefined);
+    },
+  });
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -109,6 +124,7 @@ export function LoginPage() {
       setError(result.error.message ?? t("auth.failed"));
       return;
     }
+    if (mode === "signin") saved.keep(result.data, email);
     try {
       sessionStorage.removeItem(SETUP_KEY);
     } catch {
@@ -128,25 +144,17 @@ export function LoginPage() {
       brand={<SquaresFour size={20} weight="fill" />}
       product={t("app.name")}
       title={mode === "signup" ? t("auth.signUpTitle") : t("auth.signInTitle")}
-      description={mode === "signup" ? t("auth.signUpDescription") : t("app.tagline")}
-      footer={
-        <>
-          <Text variant="secondary" size="sm" as="span">
-            {t("auth.footer")}
-          </Text>
-          <LanguageSwitch size="sm" />
-        </>
+      description={
+        mode === "signup"
+          ? t("auth.signUpDescription")
+          : saved.showChooser
+            ? t("auth.chooseAccount")
+            : t("app.tagline")
       }
+      footer={<LoginFooter />}
     >
       <form onSubmit={submit} className="grid gap-4" data-testid="login-form">
-        {setupToken && mode === "signup" && (
-          <Banner
-            variant="default"
-            icon={<Key weight="fill" />}
-            title={t("auth.setupTitle")}
-            description={t("auth.setupDescription")}
-          />
-        )}
+        {setupToken && mode === "signup" && <SetupBanner />}
         <Tabs
           tabs={[
             { value: "signin", label: t("auth.signIn") },
@@ -160,45 +168,107 @@ export function LoginPage() {
           variant="segmented"
           className="w-full"
         />
-        {mode === "signup" && (
-          <Input
-            label={t("auth.name")}
-            name="name"
-            value={name}
-            onValueChange={setName}
-            required
-            autoComplete="name"
-            className="w-full"
+        {saved.showChooser ? (
+          <RememberedAccountChooser
+            accounts={saved.accounts}
+            onChoose={saved.choose}
+            onForget={saved.forget}
+            onOther={saved.useAnother}
           />
+        ) : (
+          <>
+            {mode === "signup" && (
+              <Input
+                label={t("auth.name")}
+                name="name"
+                value={name}
+                onValueChange={setName}
+                required
+                autoComplete="name"
+                className="w-full"
+              />
+            )}
+            <Input
+              label={t("auth.email")}
+              name="email"
+              type="email"
+              value={email}
+              onValueChange={setEmail}
+              required
+              // Password managers pair the account with the password by `username` (#388).
+              autoComplete={mode === "signup" ? "email" : "username"}
+              className="w-full"
+            />
+            <PasswordField
+              inputRef={saved.passwordRef}
+              label={t("auth.password")}
+              value={password}
+              onValueChange={setPassword}
+              description={mode === "signup" ? t("auth.passwordHint") : undefined}
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+            />
+            {mode === "signin" && (
+              <SignInExtras
+                remembered={saved.remembered}
+                remember={saved.remember}
+                onRememberChange={saved.setRemember}
+              />
+            )}
+            <ErrorBanner error={error} />
+            <Button type="submit" variant="primary" loading={busy} className="w-full">
+              {mode === "signup" ? t("auth.createAccount") : t("auth.signIn")}
+            </Button>
+          </>
         )}
-        <Input
-          label={t("auth.email")}
-          name="email"
-          type="email"
-          value={email}
-          onValueChange={setEmail}
-          required
-          // Password managers pair the account with the password by `username` (#388).
-          autoComplete={mode === "signup" ? "email" : "username"}
-          className="w-full"
-        />
-        <PasswordField
-          label={t("auth.password")}
-          value={password}
-          onValueChange={setPassword}
-          description={mode === "signup" ? t("auth.passwordHint") : undefined}
-          autoComplete={mode === "signup" ? "new-password" : "current-password"}
-        />
-        {mode === "signin" && (
-          <Text size="sm" as="span">
-            <Link href="/forgot-password">{t("forgotPassword.link")}</Link>
-          </Text>
-        )}
-        <ErrorBanner error={error} />
-        <Button type="submit" variant="primary" loading={busy} className="w-full">
-          {mode === "signup" ? t("auth.createAccount") : t("auth.signIn")}
-        </Button>
       </form>
     </AuthLayout>
+  );
+}
+
+/** A fresh deployment's owner, arrived with the setup link. */
+function SetupBanner() {
+  const t = useT();
+  return (
+    <Banner
+      variant="default"
+      icon={<Key weight="fill" />}
+      title={t("auth.setupTitle")}
+      description={t("auth.setupDescription")}
+    />
+  );
+}
+
+function LoginFooter() {
+  const t = useT();
+  return (
+    <>
+      <Text variant="secondary" size="sm" as="span">
+        {t("auth.footer")}
+      </Text>
+      <LanguageSwitch size="sm" />
+    </>
+  );
+}
+
+/** Under the sign-in fields: "Forgot password?" and the opt-in, unless the email is remembered already. */
+function SignInExtras({
+  remembered,
+  remember,
+  onRememberChange,
+}: {
+  remembered: boolean;
+  remember: boolean;
+  onRememberChange: (remember: boolean) => void;
+}) {
+  const t = useT();
+  return (
+    <>
+      <Text size="sm" as="span">
+        <Link href="/forgot-password">{t("forgotPassword.link")}</Link>
+      </Text>
+      {!remembered && (
+        <RememberAccountCheckbox checked={remember} onCheckedChange={onRememberChange} />
+      )}
+    </>
   );
 }
