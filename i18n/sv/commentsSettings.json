@@ -11,7 +11,7 @@
   "unavailableDescription": "Den här installationen körs utan läsarkommentarer (ingen CLOUDHAL_COMMENTS_KEY, eller så är comments.available false i cloudhal.json).",
   "enabled": {
     "label": "Ta emot kommentarer",
-    "hint": "Läsare kan kommentera samlingarna nedan. Deras kommentarer väntar på godkännande; inget blir publikt förrän någon godkänner det."
+    "hint": "Läsare kan kommentera samlingarna nedan. Deras kommentarer väntar på godkännande; inget blir offentligt förrän någon godkänner det."
   },
   "collections": {
     "label": "Samlingar",
@@ -108,7 +108,7 @@
     "base": "När du kommenterar sparar vi namnet och texten som du skickar in, och din e-postadress om du anger en. Din e-postadress visas aldrig och används bara för att hantera förfrågningar om din kommentar. För att förhindra missbruk sparar vi en förvrängd form av din nätverksadress i upp till 30 dagar; själva adressen sparar vi aldrig. Kommentarer granskas innan de visas. Vi använder inte cookies för kommentarer. Du kan när som helst be oss att ta bort ditt namn eller din kommentar.",
     "turnstile": "För att hålla botar borta använder kommentarsformuläret Cloudflare Turnstile, som behandlar information om din webbläsare och anslutning enligt Cloudflares integritetspolicy.",
     "ai": "Kommentarer kan kontrolleras av en automatisk klassificerare som drivs av vår webbhotellsleverantör, Cloudflare, innan en person granskar dem.",
-    "copy": "Kopiera informationen",
+    "copy": "Kopiera integritetsmeddelandet",
     "copied": "Informationen har kopierats",
     "legal": "Information, inte juridisk rådgivning. Du är personuppgiftsansvarig för dina läsares uppgifter."
   },

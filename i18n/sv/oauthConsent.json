@@ -16,7 +16,7 @@
     "thisComputer": "Skickar dig tillbaka till en app på den här datorn",
     "thisComputerApp": "Skickar dig tillbaka till en app på den här datorn ({scheme}:)",
     "loopbackWarning": "Alla adresser som den här agenten kan skicka dig tillbaka till finns på den här datorn. Godkänn bara om du startade anslutningen från en app här.",
-    "stepUp": "Den här agenten är redan ansluten och ber om mer. Det den får göra i dag är markerat."
+    "stepUp": "Den här agenten är redan ansluten och ber om mer. Det den får göra nu är markerat."
   },
   "scopes": {
     "title": "Vad den får göra",

@@ -4,12 +4,12 @@
   "ranges": {
     "7d": "7 dagar",
     "30d": "30 dagar",
-    "all": "Hela tiden"
+    "all": "Sedan start"
   },
   "periods": {
     "7d": "de senaste 7 dagarna",
     "30d": "de senaste 30 dagarna",
-    "all": "hela tiden"
+    "all": "sedan start"
   },
   "figures": "Läsare, {period}",
   "pageviews": "Sidvisningar",

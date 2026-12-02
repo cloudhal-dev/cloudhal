@@ -17,11 +17,11 @@
     "hint": "Releaser körs inom ungefär en minut från sin tid.",
     "state": {
       "running": "Körs",
-      "late": "Sen",
+      "late": "Försenad",
       "stopped": "Stoppad",
       "unknown": "Inte startad"
     },
-    "lastTick": "Senaste tick {time}",
+    "lastTick": "Senaste körning {time}",
     "never": "Har aldrig körts",
     "modes": {
       "cron": "Väcks av en cron varje minut",
