@@ -174,6 +174,38 @@
   "auth.setupDescription": {
     "en": "You opened the setup link printed when Cloudhal started or was deployed. The account you create now becomes the owner; afterwards sign-up closes."
   },
+  "auth.rememberAccount": {
+    "en": "Remember this account on this device",
+    "note": "Checkbox under the sign-in form, off by default: keeps the email and name in this browser for the account list."
+  },
+  "auth.chooseAccount": {
+    "en": "Choose an account to continue.",
+    "note": "Description over the list of accounts remembered on this device."
+  },
+  "auth.rememberedAccounts": {
+    "en": "Remembered accounts",
+    "note": "Accessible name of the list of remembered accounts."
+  },
+  "auth.continueAs": {
+    "en": "Continue as {name} ({email})",
+    "note": "Accessible name of a remembered account's row."
+  },
+  "auth.continueAsEmail": {
+    "en": "Continue as {email}",
+    "note": "Accessible name of a remembered account's row when it has no name."
+  },
+  "auth.forgetAccount": {
+    "en": "Forget {email} on this device",
+    "note": "Icon button beside a remembered account: removes it from this browser's list."
+  },
+  "auth.useAnotherAccount": {
+    "en": "Use another account",
+    "note": "Button under the list of remembered accounts: shows the empty sign-in form."
+  },
+  "auth.signOutAndForget": {
+    "en": "Sign out and forget",
+    "note": "Account menu item: removes the member from this browser's remembered accounts, then signs out."
+  },
   "sites.title": {
     "en": "Sites"
   },

@@ -68,7 +68,15 @@
     "passwordHint": "לפחות שמונה תווים",
     "failed": "ההתחברות נכשלה",
     "setupTitle": "הגדרת ה-Studio הזה",
-    "setupDescription": "קישור ההגדרה שהוצג כש־Cloudhal הופעל או נפרס נפתח. החשבון שנוצר עכשיו הופך לבעלים; לאחר מכן ההרשמה נסגרת."
+    "setupDescription": "קישור ההגדרה שהוצג כש־Cloudhal הופעל או נפרס נפתח. החשבון שנוצר עכשיו הופך לבעלים; לאחר מכן ההרשמה נסגרת.",
+    "rememberAccount": "לזכור את החשבון הזה במכשיר הזה",
+    "chooseAccount": "בחרו חשבון כדי להמשיך.",
+    "rememberedAccounts": "חשבונות שמורים",
+    "continueAs": "להמשיך בתור {name} ({email})",
+    "continueAsEmail": "להמשיך בתור {email}",
+    "forgetAccount": "לשכוח את {email} במכשיר הזה",
+    "useAnotherAccount": "שימוש בחשבון אחר",
+    "signOutAndForget": "התנתקות ושכחת החשבון"
   },
   "sites": {
     "title": "אתרים",

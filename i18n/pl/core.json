@@ -68,7 +68,15 @@
     "passwordHint": "Co najmniej osiem znaków",
     "failed": "Logowanie nie powiodło się",
     "setupTitle": "Skonfiguruj to Studio",
-    "setupDescription": "Otwarto link konfiguracyjny wyświetlony przy uruchomieniu lub wdrożeniu Cloudhal. Konto, które teraz utworzysz, stanie się właścicielem; potem rejestracja zostanie zamknięta."
+    "setupDescription": "Otwarto link konfiguracyjny wyświetlony przy uruchomieniu lub wdrożeniu Cloudhal. Konto, które teraz utworzysz, stanie się właścicielem; potem rejestracja zostanie zamknięta.",
+    "rememberAccount": "Zapamiętaj to konto na tym urządzeniu",
+    "chooseAccount": "Wybierz konto, aby kontynuować.",
+    "rememberedAccounts": "Zapamiętane konta",
+    "continueAs": "Kontynuuj jako {name} ({email})",
+    "continueAsEmail": "Kontynuuj jako {email}",
+    "forgetAccount": "Zapomnij {email} na tym urządzeniu",
+    "useAnotherAccount": "Użyj innego konta",
+    "signOutAndForget": "Wyloguj się i zapomnij"
   },
   "sites": {
     "title": "Witryny",

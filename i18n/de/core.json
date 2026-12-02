@@ -68,7 +68,15 @@
     "passwordHint": "Mindestens 8 Zeichen",
     "failed": "Anmeldung fehlgeschlagen",
     "setupTitle": "Dieses Studio einrichten",
-    "setupDescription": "Du hast den Einrichtungslink geöffnet, den Cloudhal beim Start oder beim Deployment ausgegeben hat. Das Konto, das du jetzt erstellst, wird Inhaber; danach ist die Registrierung geschlossen."
+    "setupDescription": "Du hast den Einrichtungslink geöffnet, den Cloudhal beim Start oder beim Deployment ausgegeben hat. Das Konto, das du jetzt erstellst, wird Inhaber; danach ist die Registrierung geschlossen.",
+    "rememberAccount": "Dieses Konto auf diesem Gerät merken",
+    "chooseAccount": "Wähle ein Konto, um fortzufahren.",
+    "rememberedAccounts": "Gemerkte Konten",
+    "continueAs": "Weiter als {name} ({email})",
+    "continueAsEmail": "Weiter als {email}",
+    "forgetAccount": "{email} auf diesem Gerät vergessen",
+    "useAnotherAccount": "Anderes Konto verwenden",
+    "signOutAndForget": "Abmelden und vergessen"
   },
   "sites": {
     "title": "Websites",

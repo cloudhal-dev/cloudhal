@@ -68,7 +68,15 @@
     "passwordHint": "至少 8 个字符",
     "failed": "登录失败",
     "setupTitle": "设置此 Studio",
-    "setupDescription": "你打开了 Cloudhal 启动或部署时显示的设置链接。你现在创建的账户将成为所有者；之后注册将关闭。"
+    "setupDescription": "你打开了 Cloudhal 启动或部署时显示的设置链接。你现在创建的账户将成为所有者；之后注册将关闭。",
+    "rememberAccount": "在此设备上记住此账户",
+    "chooseAccount": "选择一个账户以继续。",
+    "rememberedAccounts": "已记住的账户",
+    "continueAs": "以 {name}（{email}）身份继续",
+    "continueAsEmail": "以 {email} 身份继续",
+    "forgetAccount": "在此设备上忘记 {email}",
+    "useAnotherAccount": "使用其他账户",
+    "signOutAndForget": "退出登录并忘记"
   },
   "sites": {
     "title": "站点",

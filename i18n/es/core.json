@@ -68,7 +68,15 @@
     "passwordHint": "Al menos 8 caracteres",
     "failed": "No se pudo iniciar sesión",
     "setupTitle": "Configura este Studio",
-    "setupDescription": "Abriste el enlace de configuración que Cloudhal mostró al iniciarse o al desplegarse. La cuenta que crees ahora será la propietaria; después se cierra el registro."
+    "setupDescription": "Abriste el enlace de configuración que Cloudhal mostró al iniciarse o al desplegarse. La cuenta que crees ahora será la propietaria; después se cierra el registro.",
+    "rememberAccount": "Recordar esta cuenta en este dispositivo",
+    "chooseAccount": "Elige una cuenta para continuar.",
+    "rememberedAccounts": "Cuentas recordadas",
+    "continueAs": "Continuar como {name} ({email})",
+    "continueAsEmail": "Continuar como {email}",
+    "forgetAccount": "Olvidar {email} en este dispositivo",
+    "useAnotherAccount": "Usar otra cuenta",
+    "signOutAndForget": "Cerrar sesión y olvidar"
   },
   "sites": {
     "title": "Sitios",

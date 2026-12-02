@@ -68,7 +68,15 @@
     "passwordHint": "8文字以上",
     "failed": "サインインに失敗しました",
     "setupTitle": "このStudioをセットアップ",
-    "setupDescription": "Cloudhal の起動時またはデプロイ時に表示されたセットアップリンクを開きました。ここで作成するアカウントがオーナーになり、その後は新規登録が締め切られます。"
+    "setupDescription": "Cloudhal の起動時またはデプロイ時に表示されたセットアップリンクを開きました。ここで作成するアカウントがオーナーになり、その後は新規登録が締め切られます。",
+    "rememberAccount": "このデバイスでこのアカウントを記憶する",
+    "chooseAccount": "続行するアカウントを選択してください。",
+    "rememberedAccounts": "記憶されたアカウント",
+    "continueAs": "{name}（{email}）として続行",
+    "continueAsEmail": "{email} として続行",
+    "forgetAccount": "このデバイスで {email} を削除",
+    "useAnotherAccount": "別のアカウントを使用",
+    "signOutAndForget": "サインアウトして削除"
   },
   "sites": {
     "title": "サイト",

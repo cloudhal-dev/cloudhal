@@ -68,7 +68,15 @@
     "passwordHint": "Minimal 8 karakter",
     "failed": "Gagal masuk",
     "setupTitle": "Siapkan Studio ini",
-    "setupDescription": "Anda membuka tautan penyiapan yang ditampilkan saat Cloudhal dijalankan atau di-deploy. Akun yang Anda buat sekarang menjadi pemilik; setelah itu pendaftaran ditutup."
+    "setupDescription": "Anda membuka tautan penyiapan yang ditampilkan saat Cloudhal dijalankan atau di-deploy. Akun yang Anda buat sekarang menjadi pemilik; setelah itu pendaftaran ditutup.",
+    "rememberAccount": "Ingat akun ini di perangkat ini",
+    "chooseAccount": "Pilih akun untuk melanjutkan.",
+    "rememberedAccounts": "Akun yang diingat",
+    "continueAs": "Lanjutkan sebagai {name} ({email})",
+    "continueAsEmail": "Lanjutkan sebagai {email}",
+    "forgetAccount": "Lupakan {email} di perangkat ini",
+    "useAnotherAccount": "Gunakan akun lain",
+    "signOutAndForget": "Keluar dan lupakan"
   },
   "sites": {
     "title": "Situs",

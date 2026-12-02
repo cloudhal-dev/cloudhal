@@ -68,7 +68,15 @@
     "passwordHint": "Minst 8 tecken",
     "failed": "Inloggningen misslyckades",
     "setupTitle": "Konfigurera den här Studion",
-    "setupDescription": "Du öppnade konfigurationslänken som skrevs ut när Cloudhal startades eller driftsattes. Kontot du skapar nu blir ägare; därefter stängs registreringen."
+    "setupDescription": "Du öppnade konfigurationslänken som skrevs ut när Cloudhal startades eller driftsattes. Kontot du skapar nu blir ägare; därefter stängs registreringen.",
+    "rememberAccount": "Kom ihåg det här kontot på den här enheten",
+    "chooseAccount": "Välj ett konto för att fortsätta.",
+    "rememberedAccounts": "Sparade konton",
+    "continueAs": "Fortsätt som {name} ({email})",
+    "continueAsEmail": "Fortsätt som {email}",
+    "forgetAccount": "Glöm {email} på den här enheten",
+    "useAnotherAccount": "Använd ett annat konto",
+    "signOutAndForget": "Logga ut och glöm"
   },
   "sites": {
     "title": "Webbplatser",

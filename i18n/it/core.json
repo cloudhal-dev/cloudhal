@@ -68,7 +68,15 @@
     "passwordHint": "Almeno 8 caratteri",
     "failed": "Accesso non riuscito",
     "setupTitle": "Configura questo Studio",
-    "setupDescription": "Hai aperto il link di configurazione mostrato da Cloudhal all’avvio o al deploy. L’account che crei ora diventa il proprietario; dopo, la registrazione si chiude."
+    "setupDescription": "Hai aperto il link di configurazione mostrato da Cloudhal all’avvio o al deploy. L’account che crei ora diventa il proprietario; dopo, la registrazione si chiude.",
+    "rememberAccount": "Ricorda questo account su questo dispositivo",
+    "chooseAccount": "Scegli un account per continuare.",
+    "rememberedAccounts": "Account memorizzati",
+    "continueAs": "Continua come {name} ({email})",
+    "continueAsEmail": "Continua come {email}",
+    "forgetAccount": "Dimentica {email} su questo dispositivo",
+    "useAnotherAccount": "Usa un altro account",
+    "signOutAndForget": "Esci e dimentica"
   },
   "sites": {
     "title": "Siti",

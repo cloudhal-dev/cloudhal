@@ -68,7 +68,15 @@
     "passwordHint": "ثمانية أحرف على الأقل",
     "failed": "فشل تسجيل الدخول",
     "setupTitle": "إعداد هذا الـStudio",
-    "setupDescription": "فتحت رابط الإعداد الذي ظهر عند تشغيل Cloudhal أو نشره. الحساب الذي تنشئه الآن يصبح المالك؛ وبعد ذلك يُغلق التسجيل."
+    "setupDescription": "فتحت رابط الإعداد الذي ظهر عند تشغيل Cloudhal أو نشره. الحساب الذي تنشئه الآن يصبح المالك؛ وبعد ذلك يُغلق التسجيل.",
+    "rememberAccount": "تذكّر هذا الحساب على هذا الجهاز",
+    "chooseAccount": "اختر حسابًا للمتابعة.",
+    "rememberedAccounts": "الحسابات المحفوظة",
+    "continueAs": "المتابعة باسم {name} ({email})",
+    "continueAsEmail": "المتابعة باسم {email}",
+    "forgetAccount": "انسَ {email} على هذا الجهاز",
+    "useAnotherAccount": "استخدم حسابًا آخر",
+    "signOutAndForget": "تسجيل الخروج ونسيان الحساب"
   },
   "sites": {
     "title": "المواقع",

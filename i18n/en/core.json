@@ -68,7 +68,15 @@
     "passwordHint": "At least 8 characters",
     "failed": "Sign-in failed",
     "setupTitle": "Set up this Studio",
-    "setupDescription": "You opened the setup link printed when Cloudhal started or was deployed. The account you create now becomes the owner; afterwards sign-up closes."
+    "setupDescription": "You opened the setup link printed when Cloudhal started or was deployed. The account you create now becomes the owner; afterwards sign-up closes.",
+    "rememberAccount": "Remember this account on this device",
+    "chooseAccount": "Choose an account to continue.",
+    "rememberedAccounts": "Remembered accounts",
+    "continueAs": "Continue as {name} ({email})",
+    "continueAsEmail": "Continue as {email}",
+    "forgetAccount": "Forget {email} on this device",
+    "useAnotherAccount": "Use another account",
+    "signOutAndForget": "Sign out and forget"
   },
   "sites": {
     "title": "Sites",

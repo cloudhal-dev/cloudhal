@@ -68,7 +68,15 @@
     "passwordHint": "Minstens acht tekens",
     "failed": "Inloggen mislukt",
     "setupTitle": "Deze Studio instellen",
-    "setupDescription": "Je hebt de installatielink geopend die Cloudhal bij het starten of deployen liet zien. Het account dat je nu aanmaakt, wordt de eigenaar; daarna sluit de registratie."
+    "setupDescription": "Je hebt de installatielink geopend die Cloudhal bij het starten of deployen liet zien. Het account dat je nu aanmaakt, wordt de eigenaar; daarna sluit de registratie.",
+    "rememberAccount": "Dit account onthouden op dit apparaat",
+    "chooseAccount": "Kies een account om verder te gaan.",
+    "rememberedAccounts": "Onthouden accounts",
+    "continueAs": "Doorgaan als {name} ({email})",
+    "continueAsEmail": "Doorgaan als {email}",
+    "forgetAccount": "{email} op dit apparaat vergeten",
+    "useAnotherAccount": "Een ander account gebruiken",
+    "signOutAndForget": "Uitloggen en vergeten"
   },
   "sites": {
     "title": "Sites",

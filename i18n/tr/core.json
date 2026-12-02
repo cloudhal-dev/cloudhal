@@ -68,7 +68,15 @@
     "passwordHint": "En az 8 karakter",
     "failed": "Giriş başarısız",
     "setupTitle": "Bu Studio'yu kur",
-    "setupDescription": "Cloudhal başlarken ya da dağıtılırken yazdırılan kurulum bağlantısıyla geldin. Şimdi oluşturacağın hesap Sahip olur; ardından kayıt kapanır."
+    "setupDescription": "Cloudhal başlarken ya da dağıtılırken yazdırılan kurulum bağlantısıyla geldin. Şimdi oluşturacağın hesap Sahip olur; ardından kayıt kapanır.",
+    "rememberAccount": "Bu hesabı bu cihazda hatırla",
+    "chooseAccount": "Devam etmek için bir hesap seç.",
+    "rememberedAccounts": "Hatırlanan hesaplar",
+    "continueAs": "{name} ({email}) olarak devam et",
+    "continueAsEmail": "{email} olarak devam et",
+    "forgetAccount": "{email} hesabını bu cihazda unut",
+    "useAnotherAccount": "Başka bir hesap kullan",
+    "signOutAndForget": "Çıkış yap ve unut"
   },
   "sites": {
     "title": "Siteler",
