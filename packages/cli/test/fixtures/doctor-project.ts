@@ -85,12 +85,16 @@ export function unreleasedPlatform(): string[] {
 /** Every file of the project outside build output and data, path → content. */
 export async function snapshotFiles(dir: string): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
-  for (const e of entries) {
-    if (!e.isFile()) continue;
-    const rel = path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join("/");
-    out.set(rel, await readFile(path.join(dir, rel), "utf8"));
-  }
+  // A walk of its own: recursive `readdir` follows symlinked folders on some Node versions, and the
+  // projects link `node_modules` to the starter's (the whole tree read into memory, OOM in CI).
+  const walk = async (rel: string): Promise<void> => {
+    for (const e of await readdir(path.join(dir, rel), { withFileTypes: true })) {
+      const child = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) await walk(child);
+      else if (e.isFile()) out.set(child, await readFile(path.join(dir, child), "utf8"));
+    }
+  };
+  await walk("");
   return out;
 }
 
