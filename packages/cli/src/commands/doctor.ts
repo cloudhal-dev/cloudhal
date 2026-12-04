@@ -13,6 +13,7 @@
  * | `toolchain_skew`    | error | an installed package violates another's `peerDependencies`    |
  * | `cli_behind`        | warn  | the project's release is newer than this CLI                  |
  * | `skills_dir`        | info  | a `skills/` folder replaces the MCP skills                    |
+ * | `block_name_shadows_primitive` | warn | a theme block type reads like a primitive (`card`/`Card`, RFC-0051 §2) |
  *
  * `--json` prints one object with these keys, always all of them:
  *
@@ -30,7 +31,7 @@
  *     "code": "platform_edited",
  *     "level": "error" | "warn" | "info",
  *     "message": "…",
- *     "paths": ["src/pages/[...path].astro"],       // sorted; [] for toolchain_skew
+ *     "paths": ["src/pages/[...path].astro"],       // sorted; [] for toolchain_skew; src/blocks.ts for block_name_shadows_primitive
  *     "hooks": [{ "path": "…", "hook": "…" }],       // platform_edited only, sorted by path
  *     "packages": [{                                // toolchain_skew only
  *       "name": "wrangler", "version": "4.150.0",

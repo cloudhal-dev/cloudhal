@@ -1,5 +1,6 @@
 import path from "node:path";
 import { openLocalStore } from "@cloudhal/core-ts/local";
+import { loadBlockRegistry } from "../blocks.ts";
 import { readProjectConfig } from "../config.ts";
 import { type StaticState, writeStatusBuild } from "./build-status.ts";
 import { startLocalScheduler } from "./scheduler-local.ts";
@@ -19,6 +20,8 @@ export async function dev(
   options: DevOptions,
 ): Promise<{ stop(): Promise<void>; url: string | undefined }> {
   const cfg = await readProjectConfig(options.projectDir); // fail early with a clear message
+  // RFC-0051 §2: a reserved (`ch-*`) or built-in block name stops dev, as it stops deploy.
+  await loadBlockRegistry(options.projectDir, { strict: true });
   process.env.CLOUDHAL_SOURCE = "live";
   // Note: Astro skips its dev middleware entirely when `process.env.VITEST` is set, so a dev
   // server cannot be started inside a Vitest worker; tests spawn the CLI as a child process.

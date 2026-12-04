@@ -52,6 +52,7 @@
  */
 
 import path from "node:path";
+import { loadBlockRegistry } from "../blocks.ts";
 import { prepareAdminWorker } from "../cloudflare/admin.ts";
 import type { SchedulerTicker } from "../cloudflare/config.ts";
 import { must } from "../cloudflare/wrangler.ts";
@@ -102,6 +103,8 @@ export async function deploy(options: DeployOptions): Promise<DeployResult> {
   checkOptions(options);
   // RFC-0046 §11b: the signed release of this CLI's version instead of a build.
   if (options.release) return deployRelease(options);
+  // RFC-0051 §2: reserved (`ch-*`) and built-in block names stop it before anything is created.
+  await loadBlockRegistry(options.projectDir, { strict: true });
   // RFC-0034 §4: a site Worker that joins another installation deploys only itself.
   if ((await readProjectConfig(options.projectDir)).installation) return deployAttached(options);
   const ctx = await loadDeploy(options);

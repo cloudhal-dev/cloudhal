@@ -6,6 +6,7 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { themeBlockNameProblems } from "@cloudhal/core-ts/block-names";
 import {
   type BlockRegistry,
   type BlockType,
@@ -82,19 +83,50 @@ export async function loadThemeSettings(projectDir: string): Promise<PropsSchema
   return themeSettings as PropsSchema;
 }
 
-/**
- * The deployment's registry: the built-ins and the theme's types, checked (names, the props
- * subset, examples against their own schema; a built-in's name is refused). Throws with every
- * problem listed, naming the file.
- */
-export async function loadBlockRegistry(projectDir: string): Promise<BlockRegistry> {
+/** The theme's `blockTypes` as written (unchecked); `undefined` without a `src/blocks.ts`. */
+export async function loadThemeBlockTypes(projectDir: string): Promise<BlockType[] | undefined> {
   const file = await blockTypesFile(projectDir);
-  if (!file) return createBlockRegistry();
+  if (!file) return undefined;
   const mod = (await importData(file, BLOCK_TYPES_FILE)) as { blockTypes?: unknown };
   if (!Array.isArray(mod.blockTypes))
     throw new Error(`${BLOCK_TYPES_FILE}: export \`blockTypes\` (defineBlockTypes([...]))`);
+  return mod.blockTypes as BlockType[];
+}
+
+/**
+ * RFC-0051 §2: refuses a theme block named `ch-*` (reserved for built-ins) or like a built-in,
+ * naming the file and the way out (`cloudhal blocks rename`). `cloudhal deploy` and `cloudhal dev`
+ * run it; at run time the built-in would win instead.
+ */
+export function assertThemeBlockNames(types: readonly BlockType[]): void {
+  const names = types.map((t) => (typeof t?.name === "string" ? t.name : ""));
+  const { errors } = themeBlockNameProblems(names.filter(Boolean));
+  if (errors.length)
+    throw new Error(`${BLOCK_TYPES_FILE}: ${errors.map((e) => e.message).join("; ")}`);
+}
+
+export interface LoadBlockRegistryOptions {
+  /**
+   * `cloudhal deploy` and `cloudhal dev`: refuse reserved and built-in names (RFC-0051 §2).
+   * Without it (`studio`, `mcp`, `info`, `blocks rename`) such a type loses to the built-in and is
+   * logged, as on a deployed site.
+   */
+  readonly strict?: boolean;
+}
+
+/**
+ * The deployment's registry: the built-ins and the theme's types, checked (names, the props
+ * subset, examples against their own schema). Throws with every problem listed, naming the file.
+ */
+export async function loadBlockRegistry(
+  projectDir: string,
+  options: LoadBlockRegistryOptions = {},
+): Promise<BlockRegistry> {
+  const types = await loadThemeBlockTypes(projectDir);
+  if (!types) return createBlockRegistry();
+  if (options.strict) assertThemeBlockNames(types);
   try {
-    return createBlockRegistry(mod.blockTypes as BlockType[]);
+    return createBlockRegistry(types);
   } catch (e) {
     if (e instanceof BlockTypeError) throw new Error(`${BLOCK_TYPES_FILE}: ${e.issues.join("; ")}`);
     throw e;

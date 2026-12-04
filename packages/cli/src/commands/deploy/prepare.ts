@@ -305,7 +305,7 @@ export async function siteConfigFor(ctx: DeployContext, input: SiteConfigInput) 
 export async function buildSite(ctx: DeployContext, input: SiteConfigInput) {
   const { options, log } = ctx;
   await siteConfigFor(ctx, input);
-  await loadBlockRegistry(options.projectDir);
+  await loadBlockRegistry(options.projectDir, { strict: true });
   await loadThemeSettings(options.projectDir);
   const blockTypes = await blockTypesFile(options.projectDir);
   const themeSettings = await themeSettingsFile(options.projectDir);
