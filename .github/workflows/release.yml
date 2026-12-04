@@ -65,8 +65,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       # Version only: publishing happens in `publish`, behind the environment approval.
-      # `release:version` also adds the new version to the CLI's starter index (RFC-0049 §3), so
-      # the index changes in the "version packages" commit that gets released.
+      # `release:version` also adds the new version to the CLI's starter index (RFC-0049 §3) and
+      # refreshes the catalog golden file (RFC-0051 §1), so both change in the "version packages"
+      # commit that gets released.
       - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           version-script: pnpm release:version

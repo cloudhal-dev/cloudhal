@@ -8,16 +8,17 @@
  * Studio builds its forms from the same schema. Type names are one global namespace of plain
  * English names (`callout`, `pricing-table`), never theme-prefixed (D7).
  *
- * Worker-safe; its only import is the icon set's names (`format: "icon"`, RFC-0026).
+ * Worker-safe: imports icon names (RFC-0026), the hero check and RFC-0051 keys (`block-meta.ts`).
  */
 
+import * as meta from "./block-meta.ts";
 import { ICON_NAMES } from "./icon-names.ts";
 import { checkOverlaysHeader, type HeroSurface } from "./overlays-header.ts";
 
 /** A string, or one per UI locale (`en` required). */
 export type Localized = string | Readonly<Record<string, string>>;
 
-interface Annotations {
+interface Annotations extends meta.PropDeprecation {
   title?: Localized;
   description?: Localized;
   /** Form prefill only; never applied silently. */
@@ -86,7 +87,7 @@ export interface PropsSchema extends Annotations {
 
 export type BlockPlace = "section" | "body";
 
-export interface BlockType {
+export interface BlockType extends meta.BlockStability {
   /** `[a-z][a-z0-9-]{1,40}`: a plain English name in one global namespace (D7). */
   name: string;
   title: Localized;
@@ -125,7 +126,7 @@ export interface PropsIssue {
 
 // ── checking a schema (registration) ─────────────────────────────────────────────────────────
 
-const ANNOTATIONS = ["title", "description", "default", "x-widget"];
+const ANNOTATIONS = ["title", "description", "default", "x-widget", ...meta.DEPRECATION_KEYS];
 const KEYS: Record<string, readonly string[]> = {
   string: [
     "type",
@@ -318,7 +319,7 @@ export function checkPropsSchema(schema: unknown): PropsIssue[] {
   checkSchema(schema, "", "root", out);
   if (out.length) return out;
   checkContrastRules(schema as unknown as PropsSchema, out);
-  return out;
+  return meta.checkPropDeprecations(schema, out);
 }
 
 /** `x-contrast` rules: on the root only, naming two `color` props, with a ratio from 1 to 21. */
@@ -564,7 +565,7 @@ export function checkBlockType(t: unknown): string[] {
     issues.push(at("where: section and/or body"));
   if (t.content !== undefined && t.content !== "markdown" && t.content !== "none")
     issues.push(at("content: markdown or none"));
-  for (const m of checkOverlaysHeader(t)) issues.push(at(m));
+  issues.push(...checkOverlaysHeader(t).map(at), ...meta.checkStability(t).map(at));
   for (const i of checkPropsSchema(t.props)) issues.push(at(`props${i.path}: ${i.message}`));
   if (issues.length) return issues;
   const type = t as unknown as BlockType;

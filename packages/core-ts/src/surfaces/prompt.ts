@@ -1,13 +1,55 @@
 /** The model prompt generated from the catalog (RFC-0020 §2). */
+import { propDeprecation } from "../block-meta.ts";
 import { BLOCK_LIMITS, localized, type PropSchema } from "../blocks.ts";
 import { ICON_GROUPS } from "../icon-names.ts";
 import { SURFACE_FUNCTIONS } from "./bindings/values.ts";
 import { allowedInBody } from "./body.ts";
-import { type Catalog, childRule } from "./catalog/index.ts";
+import { type Catalog, type CatalogEntry, childRule } from "./catalog/index.ts";
+import { CATALOG_VERSION, catalogEntryMeta } from "./catalog/version.ts";
 import { MOTION_REVEALS, MOTION_STAGGER } from "./motion.ts";
 import { SURFACE_LIMITS } from "./shared.ts";
 
 // ── the model prompt (RFC-0020 §2) ───────────────────────────────────────────────────────────
+
+/** Props that are not deprecated (RFC-0051 §1): agents never see a deprecated one as an option. */
+const liveProps = (props: Readonly<Record<string, PropSchema>>) =>
+  Object.entries(props).filter(([, v]) => !propDeprecation(v));
+
+/** `Name.prop → replacement` for every deprecated prop of an entry, nested ones too. */
+function deprecatedProps(e: CatalogEntry): string[] {
+  const out: string[] = [];
+  const walk = (props: Readonly<Record<string, PropSchema>>, at: string) => {
+    for (const [k, v] of Object.entries(props)) {
+      const d = propDeprecation(v);
+      if (d) out.push(`${at}.${k}${d.replacement ? ` → ${d.replacement}` : ""}`);
+      else if (v.type === "object") walk(v.properties, `${at}.${k}`);
+      else if (v.type === "array" && v.items.type === "object")
+        walk(v.items.properties, `${at}.${k}[]`);
+    }
+  };
+  walk(e.schema.properties, e.name);
+  return out;
+}
+
+/**
+ * RFC-0051 §1: tier lines before the components, only when some entry needs one: a rule to prefer
+ * stable entries, and every deprecated component or prop collapsed into one "Do not use" line.
+ */
+function tierLines(catalog: Catalog): string[] {
+  const entries = catalog.entries();
+  const lines: string[] = [];
+  if (entries.some((e) => catalogEntryMeta(e).stability === "experimental"))
+    lines.push(
+      "Prefer stable components: those marked experimental may change in a minor release.",
+    );
+  const avoid = entries.flatMap((e) => {
+    const m = catalogEntryMeta(e);
+    if (m.stability !== "deprecated") return deprecatedProps(e);
+    return [`${e.name}${m.replacement ? ` → ${m.replacement}` : ""}`];
+  });
+  if (avoid.length) lines.push(`Do not use: ${avoid.join(", ")}.`);
+  return lines;
+}
 
 export function describeProp(name: string, s: PropSchema, required: boolean): string {
   const req = required ? " (required)" : "";
@@ -30,7 +72,7 @@ export function describeProp(name: string, s: PropSchema, required: boolean): st
     case "array": {
       const item =
         s.items.type === "object"
-          ? `{ ${Object.entries(s.items.properties)
+          ? `{ ${liveProps(s.items.properties)
               .map(([k, v]) =>
                 describeProp(
                   k,
@@ -43,7 +85,7 @@ export function describeProp(name: string, s: PropSchema, required: boolean): st
       return `${name}: list of ${item}, ≤${s.maxItems ?? BLOCK_LIMITS.arrayItems}${req}`;
     }
     case "object":
-      return `${name}: { ${Object.entries(s.properties)
+      return `${name}: { ${liveProps(s.properties)
         .map(([k, v]) => describeProp(k, v, s.required?.includes(k) ?? false))
         .join("; ")} }${req}`;
   }
@@ -66,7 +108,7 @@ function bodyBlockLines(catalog: Catalog): string[] {
 
 export function catalogPrompt(catalog: Catalog, locale = "en"): string {
   const lines: string[] = [
-    `# Cloudhal surfaces — catalog ${catalog.id}`,
+    `# Cloudhal surfaces — catalog ${catalog.id} · core ${CATALOG_VERSION}`,
     "",
     "A surface is a page section that describes UI as data, never code:",
     `{"id":"sec_<6-32 letters or digits>","kind":"surface","catalog":"${catalog.id}","components":[…],"data":{…}}`,
@@ -120,8 +162,11 @@ export function catalogPrompt(catalog: Catalog, locale = "en"): string {
     "Failed operations come back as VALIDATION_FAILED with a JSON Pointer; fix that part and send again.",
     "",
     "## Components",
+    ...tierLines(catalog),
   ];
   for (const e of catalog.entries()) {
+    const tier = catalogEntryMeta(e).stability;
+    if (tier === "deprecated") continue;
     const rule = childRule(e);
     const kids =
       rule === "none"
@@ -131,9 +176,9 @@ export function catalogPrompt(catalog: Catalog, locale = "en"): string {
           : `children: ${rule.join(", ")}`;
     const desc = localized(e.type.description, locale);
     lines.push(
-      `### ${e.name} (${e.kind === "primitive" ? e.type.category : "block"}; ${kids})${desc ? ` — ${desc}` : ""}`,
+      `### ${e.name} (${e.kind === "primitive" ? e.type.category : "block"}; ${kids}${tier === "experimental" ? "; experimental" : ""})${desc ? ` — ${desc}` : ""}`,
     );
-    const props = Object.entries(e.schema.properties).map(([k, v]) =>
+    const props = liveProps(e.schema.properties).map(([k, v]) =>
       describeProp(k, v, e.schema.required?.includes(k) ?? false),
     );
     lines.push(props.length ? `props: ${props.join("; ")}` : "props: none");
