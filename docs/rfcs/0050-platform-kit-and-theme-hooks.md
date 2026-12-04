@@ -1,6 +1,6 @@
 # RFC-0050: Platform kit: package-owned routes, layout and CSS, with theme hooks
 
-- Status: Draft
+- Status: Accepted (2026-12-04, by Halil), with every open question's recommended answer; see "Decisions (2026-12-04)". ADR-0050 records the decision.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-04
 - Related:
   - #396 (this is Gap 1).
@@ -318,3 +318,11 @@ There is no 3-way merge. After migration a thin project's platform zone is small
 1. **Should `platform.css` reach old copies automatically, or only with an opt-in?** Recommendation: automatically, with the opt-out and the release-note list.
 2. **Should `tokens.css` move to a package `@import` in the thin starter?** Recommendation: yes (`@cloudhal/astro-renderer/styles/tokens.css`), with the owner's colours in `site.css`. The colour remap inside `platform.css` is package-owned either way.
 3. **Should the kit catalog ship every Studio language, or only the languages the starter's `strings.ts` covers today (en, tr, ja), with more added on demand?** Recommendation: every language, through `i18n:import`, as the status pages do.
+
+## Decisions (2026-12-04)
+
+The owner (Halil) accepted this RFC on 2026-12-04 with the recommended answers ("Yes, accept it"). So:
+
+1. **`platform.css` reaches old copies automatically.** `platformCss: false` opts out. Each release lists the visible changes it makes to old copies.
+2. **`tokens.css` becomes a package import** (`@cloudhal/astro-renderer/styles/tokens.css`) in the thin starter, and the owner's colours go in `site.css`. The colour remap inside `platform.css` is package-owned.
+3. **The kit catalog ships every Studio language** through `i18n:import`, as the status-page catalog does. Site overrides, then the theme's `strings.ts`, still come first.
