@@ -43,6 +43,19 @@ export {
   SURFACE_STYLES,
   TONE_SURFACE,
 } from "./surfaces/catalog/props.ts";
+export {
+  BUILT_IN_BLOCK_META,
+  CATALOG_VERSION,
+  type CatalogEntryMeta,
+  catalogEntryMeta,
+  catalogMajor,
+  catalogTiers,
+  compareCatalogVersions,
+  PRIMITIVE_META,
+  parseCatalogVersion,
+  type Stability,
+  UNSTAMPED_VERSION,
+} from "./surfaces/catalog/version.ts";
 export { checkPageSurfaces, checkSurface, type SurfaceCheck } from "./surfaces/checks/index.ts";
 export {
   MOTION_HOVERS,
