@@ -93,6 +93,8 @@ export const RENDER_CHECK_IDS = [
   "surface-broken",
   // A script the page's Content-Security-Policy refused (the Site Worker's is script-src 'self').
   "script-blocked",
+  // RFC-0051 §4: stored content the site does not draw (a preview's placeholder, the live marker).
+  "block-dropped",
 ] as const;
 export type RenderCheckId = (typeof RENDER_CHECK_IDS)[number];
 

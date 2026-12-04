@@ -20,6 +20,21 @@ export function siteCatalog(site: Site, ctx: { store: { blocks: BlockRegistry } 
   return createCatalog({ name: site.theme.name, blocks: ctx.store.blocks });
 }
 
+/**
+ * RFC-0051 §5: the store stamps `catalogVersion` and ignores a writer's, so the section input does
+ * not offer it. A section read back from `get_page` still carries it; it is accepted (and ignored)
+ * so a round trip is never refused.
+ */
+function withoutStoreStamps(schema: JsonSchema): JsonSchema {
+  const variants = (schema.oneOf as JsonSchema[] | undefined)?.map((v) => {
+    const props = v.properties as Record<string, unknown> | undefined;
+    if (!props || !("catalogVersion" in props)) return v;
+    const { catalogVersion: _stamp, ...rest } = props;
+    return { ...v, properties: rest, patternProperties: { "^catalogVersion$": {} } };
+  });
+  return variants ? { ...schema, oneOf: variants } : schema;
+}
+
 /** Body blocks an agent changes carry it and the MCP channel (RFC-0014 §3). */
 export function mcpWriter(ctx: { principal: { actor: Actor } }): BlockWriter {
   return { actor: ctx.principal.actor, via: "mcp" };
@@ -29,7 +44,7 @@ export const SITE = strip(SiteSchema);
 export const PAGE = strip(PageSchema);
 export const ENTRY = strip(ContentEntrySchema);
 export const SNAPSHOT = strip(SnapshotSchema);
-export const SECTION = strip(SectionSchema);
+export const SECTION = withoutStoreStamps(strip(SectionSchema));
 export type Seo = NonNullable<Page["seo"]>;
 
 /** An article's cover image by asset (RFC-0004): `{ assetId, alt? }`; the store fills in the rest. */
