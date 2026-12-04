@@ -75,11 +75,14 @@ npx cloudhal doctor
 `doctor` reports:
 - edited platform files, with their hooks;
 - out-of-date agent files;
-- toolchain packages whose versions don't fit together.
+- toolchain packages whose versions don't fit together;
+- theme block types named like a surface primitive (`card` beside `Card`), a warning only.
 
 `npx cloudhal doctor --fix` restores the generated files and the tool-owned parts of shared ones.
 
 Then check your pages in `npx cloudhal dev`, and deploy with `npx cloudhal deploy`. `deploy` runs `doctor` first, and stops only when the toolchain versions don't fit together.
+
+`dev` and `deploy` also refuse a theme block type named `ch-…` (those names are kept for Cloudhal's built-ins) or named like a built-in. Rename the type in `src/blocks.ts` and `theme.ts`, then move the stored content with `npx cloudhal blocks rename <old> <new>` (`--dry-run` first; `--remote` for the deployed site, after deploying the new name).
 
 **With a coding agent.** A project made by `cloudhal init` includes the `cloudhal-site-upgrade` skill. It walks an agent through these same steps and asks you before it changes anything.
 
