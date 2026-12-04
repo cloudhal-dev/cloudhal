@@ -70,7 +70,8 @@
     "./status-hook": "./src/status-hook.ts",
     "./status-serve": "./src/status-serve.ts",
     "./status-middleware": "./src/status-middleware.ts",
-    "./styles/platform.css": "./src/styles/platform.css"
+    "./styles/platform.css": "./src/styles/platform.css",
+    "./styles/tokens.css": "./src/styles/tokens.css"
   },
   "files": [
     "dist",
@@ -333,7 +334,8 @@
         "types": "./dist/src/status-middleware.d.ts",
         "default": "./dist/src/status-middleware.js"
       },
-      "./styles/platform.css": "./dist/src/styles/platform.css"
+      "./styles/platform.css": "./dist/src/styles/platform.css",
+      "./styles/tokens.css": "./dist/src/styles/tokens.css"
     }
   }
 }
