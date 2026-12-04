@@ -109,6 +109,8 @@ describe("the deploy pre-check", () => {
 });
 
 describe("the theme check's messages", () => {
+  /** A platform file the starter ships (its layout is the package's `KitLayout` since RFC-0050). */
+  const GLOBAL_CSS = "src/styles/global.css";
   let starter: Awaited<ReturnType<typeof cliStarter>>;
   beforeAll(async () => {
     starter = await cliStarter();
@@ -126,22 +128,20 @@ describe("the theme check's messages", () => {
   it("names the older release of a released copy and the hook of an edited platform file", async () => {
     const dir = await copy();
     await cp(path.join(FROZEN_V0310, "pages/[...path].astro"), path.join(dir, PAGE));
-    const base = path.join(dir, "src/layouts/Base.astro");
-    await writeFile(base, `${await readFile(base, "utf8")}\n<!-- patched -->\n`);
+    const css = path.join(dir, GLOBAL_CSS);
+    await writeFile(css, `${await readFile(css, "utf8")}\n/* patched */\n`);
     await writeFile(path.join(dir, "src/pages/about.astro"), "<h1>About</h1>\n");
     const diffs = await themeDifferences(dir, starter);
     const notes = await themeNotes(dir, diffs);
     expect(notes.get(PAGE)).toEqual({ release: "0.3.10" });
-    expect(notes.get("src/layouts/Base.astro")).toEqual({
-      hook: hookFor("src/layouts/Base.astro"),
-    });
+    expect(notes.get(GLOBAL_CSS)).toEqual({ hook: hookFor(GLOBAL_CSS) });
     expect(notes.has("src/pages/about.astro")).toBe(false);
     const listed = listDifferences(diffs, false, notes).split("\n");
     expect(listed).toContain(
       `  changed: ${PAGE} (the copy released with 0.3.10: \`cloudhal deploy\` builds it as it is)`,
     );
     expect(listed).toContain(
-      `  changed: src/layouts/Base.astro (edited platform file; use instead: ${hookFor("src/layouts/Base.astro")})`,
+      `  changed: ${GLOBAL_CSS} (edited platform file; use instead: ${hookFor(GLOBAL_CSS)})`,
     );
     expect(listed).toContain("  added: src/pages/about.astro");
     // without notes the lines are as before

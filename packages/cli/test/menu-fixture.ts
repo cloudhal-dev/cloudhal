@@ -107,7 +107,7 @@ export function footerOf(html: string): string {
  * The header's search form, rendered where the deployment answers searches (RFC-0019 §3); it opens
  * the search modal once its module loads (RFC-0029 §6). */
 export const HEADER_SEARCH =
-  '<form class="ch-header-search" method="get" action="/search" role="search" data-ch-search-open><label for="ch-header-q" class="sr-only">Search this site</label><input id="ch-header-q" type="search" name="q" value maxlength="200" placeholder="Search the site…"><button type="submit" class="sr-only">Search</button></form>';
+  '<form class="ch-header-search" method="get" action="/search" role="search" data-ch-search-open><label for="ch-header-q" class="ch-sr-only">Search this site</label><input id="ch-header-q" type="search" name="q" value maxlength="200" placeholder="Search the site…"><button type="submit" class="ch-sr-only">Search</button></form>';
 
 /**
  * The derived header (no menu, no chrome: RFC-0025's defaults), byte for byte: the top-level pages,
@@ -120,8 +120,8 @@ export function derivedHeader(
 ): string {
   const a = (l: { href: string; label: string; current?: boolean }) =>
     l.current
-      ? `<a href="${l.href}" aria-current="page" class="text-zinc-900">${l.label}</a>`
-      : `<a href="${l.href}" class="hover:text-zinc-900">${l.label}</a>`;
+      ? `<a href="${l.href}" aria-current="page" class="ch-header__current">${l.label}</a>`
+      : `<a href="${l.href}" class="ch-header__link">${l.label}</a>`;
   const nav = links.length
     ? `<nav class="ch-header__nav" aria-label="Main">${links.map(a).join("")}</nav>`
     : "";
@@ -130,4 +130,4 @@ export function derivedHeader(
 }
 
 export const DEFAULT_FOOTER =
-  '<footer class="ch-footer" data-layout="simple" data-surface="plain"><div class="ch-footer__inner"><div class="ch-footer__legal"><span>Built with Cloudhal</span><a href="/rss.xml" class="hover:text-zinc-700">RSS</a></div></div></footer>';
+  '<footer class="ch-footer" data-layout="simple" data-surface="plain"><div class="ch-footer__inner"><div class="ch-footer__legal"><span>Built with Cloudhal</span><a href="/rss.xml" class="ch-footer__link">RSS</a></div></div></footer>';

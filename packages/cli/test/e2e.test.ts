@@ -407,15 +407,15 @@ describe("cloudhal init → dev → snapshot → build", () => {
 
     const about = headerOf(await read("about", "index.html"));
     expect(about).toContain(
-      '<a href="/about" aria-current="page" class="text-zinc-900">Who we are</a>',
+      '<a href="/about" aria-current="page" class="ch-header__current">Who we are</a>',
     );
-    expect(about).toContain('<a href="/team" class="hover:text-zinc-900">Team</a>');
+    expect(about).toContain('<a href="/team" class="ch-header__link">Team</a>');
     // a group in the bar is a popover under its button (RFC-0025 25b), no script needed
     expect(about).toContain(
-      '<button type="button" class="ch-nav-menu__btn hover:text-zinc-900" popovertarget="ch-sub-2">Topics',
+      '<button type="button" class="ch-nav-menu__btn ch-header__link" popovertarget="ch-sub-2">Topics',
     );
     expect(about).toContain(
-      '<div popover="auto" id="ch-sub-2" class="ch-nav-menu__pop"><ul><li><a href="/category/news" class="hover:text-zinc-900">News</a></li><li><a href="/" class="hover:text-zinc-900">Blog</a></li></ul></div>',
+      '<div popover="auto" id="ch-sub-2" class="ch-nav-menu__pop"><ul><li><a href="/category/news" class="ch-header__link">News</a></li><li><a href="/" class="ch-header__link">Blog</a></li></ul></div>',
     );
     // the phone menu repeats the menu, its group as a disclosure, and links to nothing new
     const phone = menuOf(await read("about", "index.html"));
@@ -430,21 +430,21 @@ describe("cloudhal init → dev → snapshot → build", () => {
     expect(menuPage).toContain('<meta name="robots" content="noindex,follow">');
     expect(menuOf(menuPage)).toContain("Who we are");
     expect(about).toContain(
-      '<a href="https://github.com/cloudhal-dev" class="hover:text-zinc-900" rel="noopener noreferrer" target="_blank">GitHub</a>',
+      '<a href="https://github.com/cloudhal-dev" class="ch-header__link" rel="noopener noreferrer" target="_blank">GitHub</a>',
     );
     // the derived categories are gone: the menu replaces the header
     expect(about.match(/href="\/category\/news"/g)).toHaveLength(1);
     // context match: a post in News marks the News item (aria-current="true") and opens its trail
     expect(headerOf(await read("posts", "issue-03", "index.html"))).toContain(
-      '<button type="button" class="ch-nav-menu__btn text-zinc-900" popovertarget="ch-sub-2">Topics',
+      '<button type="button" class="ch-nav-menu__btn ch-header__current" popovertarget="ch-sub-2">Topics',
     );
     // the home page lists posts, so "Blog" links to it (answer 5)
     expect(headerOf(await read("index.html"))).toContain(
-      '<a href="/" aria-current="page" class="text-zinc-900">Blog</a>',
+      '<a href="/" aria-current="page" class="ch-header__current">Blog</a>',
     );
     const footer = footerOf(await read("about", "index.html"));
     expect(footer).toContain(
-      '<nav class="flex flex-wrap gap-4" aria-label="Footer"><a href="https://status.example.com" class="hover:text-zinc-700" rel="noopener noreferrer">Status</a></nav>',
+      '<nav class="ch-footer__legal-nav" aria-label="Footer"><a href="https://status.example.com" class="ch-footer__link" rel="noopener noreferrer">Status</a></nav>',
     );
     expect(footer).not.toContain("/rss.xml");
 
