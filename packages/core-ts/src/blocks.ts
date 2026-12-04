@@ -8,9 +8,11 @@
  * Studio builds its forms from the same schema. Type names are one global namespace of plain
  * English names (`callout`, `pricing-table`), never theme-prefixed (D7).
  *
- * Worker-safe: imports icon names (RFC-0026), the hero check and RFC-0051 keys (`block-meta.ts`).
+ * Worker-safe: imports icon names (RFC-0026), the hero check, RFC-0051 keys (`block-meta.ts`) and
+ * its conflict log (`block-conflicts.ts`).
  */
 
+import { logBlockNameConflicts } from "./block-conflicts.ts";
 import * as meta from "./block-meta.ts";
 import { ICON_NAMES } from "./icon-names.ts";
 import { checkOverlaysHeader, type HeroSurface } from "./overlays-header.ts";
@@ -595,7 +597,7 @@ export function defineBlockTypes(types: readonly BlockType[]): readonly BlockTyp
 
 const TONES = ["info", "success", "warning", "danger"] as const;
 
-/** Cloudhal's own block types (RFC-0015 §4). Their names are reserved (D7). */
+/** Cloudhal's own block types (RFC-0015 §4); any new one is named `ch-<name>` (RFC-0051 §2). */
 export const BUILT_IN_BLOCK_TYPES: readonly BlockType[] = defineBlockTypes([
   {
     name: "callout",
@@ -764,17 +766,14 @@ export interface BlockRegistry {
 }
 
 /**
- * The deployment's registry: the built-ins and a theme's types. A theme type named like a
- * built-in, or two with one name, is an error (D7).
+ * The deployment's registry: the built-ins and a theme's types (two with one name throw, D7). A
+ * theme type named like a built-in loses to it and is logged (RFC-0051 §2); the CLI refuses it.
  */
 export function createBlockRegistry(themeTypes: readonly BlockType[] = []): BlockRegistry {
   const byName = new Map(BUILT_IN_BLOCK_TYPES.map((t) => [t.name, t]));
-  const issues: string[] = [];
-  for (const t of defineBlockTypes(themeTypes)) {
-    if (byName.has(t.name)) issues.push(`${t.name}: a built-in block type has this name`);
-    else byName.set(t.name, t);
-  }
-  if (issues.length) throw new BlockTypeError(issues);
+  const theme = defineBlockTypes(themeTypes);
+  logBlockNameConflicts(theme.filter((t) => byName.has(t.name)).map((t) => t.name));
+  for (const t of theme) if (!byName.has(t.name)) byName.set(t.name, t);
   const all = [...byName.values()];
   return {
     get: (name) => byName.get(name),

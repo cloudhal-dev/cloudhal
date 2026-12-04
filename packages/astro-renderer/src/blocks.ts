@@ -53,7 +53,8 @@ const registries = new WeakMap<readonly BlockType[], BlockRegistry>();
 
 /**
  * The registry for a theme's block types (`src/blocks.ts`): the built-ins and the theme's, built
- * once per list. Invalid types throw here, as at deploy.
+ * once per list. Invalid types throw here, as at deploy; a type named like a built-in loses to it
+ * and is logged once per list (`cloudhal.block_name_conflict`, RFC-0051 §2).
  */
 export function themeRegistry(types: readonly BlockType[] | undefined): BlockRegistry {
   if (!types?.length) return builtIns;
@@ -63,4 +64,20 @@ export function themeRegistry(types: readonly BlockType[] | undefined): BlockReg
     registries.set(types, registry);
   }
   return registry;
+}
+
+/**
+ * RFC-0051 §2: the theme's components (`blocks` in theme.ts) without those for its own block types
+ * that a built-in shadows, so the built-in is drawn. A component for a built-in the theme does not
+ * declare as its own type restyles it, as before.
+ */
+export function themeComponents<T>(
+  components: Record<string, T>,
+  types: readonly BlockType[] | undefined,
+): Record<string, T> {
+  const shadowed = (types ?? []).filter((t) => isBuiltInBlock(t.name) && t.name in components);
+  if (shadowed.length === 0) return components;
+  const out = { ...components };
+  for (const t of shadowed) delete out[t.name];
+  return out;
 }

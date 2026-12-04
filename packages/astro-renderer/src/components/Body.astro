@@ -7,7 +7,7 @@
  */
 import type { SurfaceSection } from "@cloudhal/core-contracts";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
-import { themeRegistry } from "../blocks.ts";
+import { themeComponents, themeRegistry } from "../blocks.ts";
 import { renderBodyParts, SURFACE_SLOT } from "../markdown.ts";
 import type { MediaContext } from "../media.ts";
 import Surface from "./Surface.astro";
@@ -20,7 +20,9 @@ interface Props {
   /** The theme's block types (`src/blocks.ts`). */
   blockTypes?: readonly BlockType[];
 }
-const { body, media, blocks = {}, blockTypes } = Astro.props;
+const { body, media, blockTypes } = Astro.props;
+// RFC-0051 §2: a theme type a built-in shadows is drawn as the built-in.
+const blocks = themeComponents(Astro.props.blocks ?? {}, blockTypes);
 type AnyComponent = (props: never) => unknown;
 const names = new Set(Object.keys(blocks));
 const parts = renderBodyParts(

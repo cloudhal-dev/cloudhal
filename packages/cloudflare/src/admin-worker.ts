@@ -362,7 +362,7 @@ function commentsSweepDue(now = Date.now()): boolean {
 
 export function createAdminWorker(options: AdminWorkerOptions = {}) {
   const skills: LoadedSkill[] = (options.skills ?? []).map((s) => skillFromSource(s));
-  // Checked once per isolate; `cloudhal deploy` refused invalid types before uploading.
+  // Once per isolate; deploy refused invalid types; a built-in's name logs (RFC-0051 §2).
   const blocks = createBlockRegistry(options.blockTypes ?? []);
   const log = options.log ?? ((line: string) => console.log(line));
   // Only plain values survive between requests. Workers do not let one request await I/O started
