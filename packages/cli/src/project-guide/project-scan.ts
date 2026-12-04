@@ -7,10 +7,11 @@ import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { isValid, type OwnershipManifest, validationErrors } from "@cloudhal/core-contracts";
+import { MANIFEST_FILE } from "./guide-files.ts";
 import { DEFAULT_STARTER, starterIndex, zoneOf } from "./starter-index.ts";
 import type { Zone } from "./zones.ts";
 
-export const MANIFEST_FILE = "cloudhal.ownership.json";
+export { MANIFEST_FILE };
 /** Far above any real manifest (about 100 bytes); a larger file is refused unread. */
 export const MANIFEST_MAX_BYTES = 64 * 1024;
 /** A walk stops here: a project folder with more files is not a site project. */
