@@ -22,7 +22,7 @@ In 0.x a minor version may break, so read the [release notes](https://github.com
 | Zone | What it means | Examples |
 |---|---|---|
 | Yours (`user`) | Releases never write these. Every file you add is yours too. | `src/blocks.ts`, `src/theme.ts`, `src/settings.ts`, `src/components/blocks/`, `src/styles/site.css`, `public/` |
-| Platform | Cloudhal's code, copied once. It keeps working while unedited. | `src/pages/[...path].astro`, `src/styles/global.css`, `astro.config.mjs` (and `src/layouts/Base.astro` in projects from 0.12 and earlier) |
+| Platform | Cloudhal's code, copied once. It keeps working while unedited. | `src/styles/global.css`, `astro.config.mjs`, `src/env.d.ts`; in a project made by an older release also its own routes (`src/pages/[...path].astro` and the endpoints), `src/layouts/Base.astro`, `src/middleware.ts` and the stylesheets in `src/styles/features/` that style Cloudhal's markup |
 | Shared (`merged`) | Your content plus a part a tool owns. | `AGENTS.md` (the block between the `cloudhal-agent-rules` markers), `CLAUDE.md` (the `@AGENTS.md` line), `package.json` (the platform dependency set) |
 | Generated | Tools write these. | `cloudhal.ownership.json`, `.agents/skills/cloudhal-*/`, `.claude/skills/cloudhal-*/` |
 | Data | Your site's content and local state. | `.cloudhal/` |
@@ -83,6 +83,10 @@ A CLI from 0.12 or older has no `upgrade`, `doctor` or `info` command. Run the n
 - `AGENTS.md` and `CLAUDE.md`;
 - the skills;
 - `site.css`.
+
+### Projects with their own routes
+
+New projects use the thin layout (RFC-0050): `@cloudhal/astro-renderer` serves the routes, the layout and the CSS of Cloudhal's markup, so the project keeps only its theme. A project made by an older release keeps its own copies of those files, and they keep working unchanged: `upgrade` never writes them, and `npx cloudhal deploy` builds them as they are. `npx cloudhal deploy --release` refuses such a project, because the signed release is built from the thin starter; its message says the project has the older release layout.
 
 ## Deploy-button copies and `deploy --release`
 
