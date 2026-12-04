@@ -75,6 +75,8 @@ export {
   type DropReason,
   directiveDrop,
   directiveDropId,
+  fenceDrop,
+  fenceDropId,
   markdownDrops,
   missingReason,
   type SurfaceDropIndex,
@@ -85,6 +87,7 @@ export {
   catalogVersionOf,
   type Migrated,
   type MigratedUse,
+  migrateDirective,
   migrateSurface,
   migrateUse,
 } from "./surfaces/migrate.ts";

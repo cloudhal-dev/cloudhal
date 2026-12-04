@@ -13,6 +13,7 @@ import { MemoryBlobStore } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
 import { createBlockRegistry } from "../src/blocks.ts";
+import type { Directive } from "../src/directives.ts";
 import { nodeHash } from "../src/hash.ts";
 import { seedStarterSite } from "../src/seed.ts";
 import { stampSections } from "../src/store/stamps.ts";
@@ -23,7 +24,9 @@ import {
   catalogVersionOf,
   componentSectionDrop,
   createCatalog,
+  directiveDrop,
   markdownDrops,
+  migrateDirective,
   migrateSurface,
   nearestComponent,
   parseSurfaceFence,
@@ -240,6 +243,20 @@ describe("drops (RFC-0051 §4)", () => {
       ["::button#2", "props"],
       ["::mystery#1", "unknown"],
     ]);
+  });
+
+  it("migrates a directive as unstamped before checking it", () => {
+    const d: Directive = { name: "callout", attrs: { message: "Hi" }, fence: 2 };
+    expect(migrateDirective(d, undefined, TABLES)).toMatchObject({
+      name: "callout",
+      attrs: { content: "Hi" },
+    });
+    expect(migrateDirective(d)).toBe(d);
+    const hero: Directive = { name: "Ticker", attrs: {}, fence: 2 };
+    expect(directiveDrop(hero, registry, { where: "body", n: 1, tables: TABLES })).toMatchObject({
+      id: "::Ticker#1",
+      reason: "removed",
+    });
   });
 });
 

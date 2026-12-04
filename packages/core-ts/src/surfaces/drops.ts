@@ -16,7 +16,7 @@ import { bodySurfaces } from "./body.ts";
 import { type Catalog, createCatalog } from "./catalog/index.ts";
 import { CATALOG_MIGRATIONS, type CatalogMigrations, removedEntry } from "./catalog/removed.ts";
 import { checkSurface, type SurfaceCheck } from "./checks/index.ts";
-import { catalogVersionOf, migrateSurface } from "./migrate.ts";
+import { catalogVersionOf, migrateDirective, migrateSurface } from "./migrate.ts";
 
 /**
  * Why a node is not drawn: its name is in no catalog this site knows (`unknown`), its props or
@@ -189,13 +189,33 @@ export function componentSectionDrop(
 /** The id of the n-th (1-based) directive named `name` in its body. */
 export const directiveDropId = (name: string, n: number) => `::${name}#${n}`;
 
-/** A `::` directive that draws nothing (unknown type or props that do not fit), else `undefined`. */
+/** A fence's id in drops: its own, else `surface#<n>` for the n-th (1-based) fence of the body. */
+export const fenceDropId = (id: string, n: number) => id || `surface#${n}`;
+
+/**
+ * A ```surface fence whose info string or lines do not parse (RFC-0020 §5): `structure`, for the
+ * fence as a whole. What does parse still draws, and its own drops follow.
+ */
+export function fenceDrop(
+  fence: { readonly id: string; readonly issues: readonly PropsIssue[] },
+  where: string,
+  n: number,
+): Dropped | undefined {
+  if (fence.issues.length === 0) return undefined;
+  return { where, id: fenceDropId(fence.id, n), reason: "structure", issues: lines(fence.issues) };
+}
+
+/**
+ * A `::` directive that draws nothing (unknown type or props that do not fit), else `undefined`.
+ * Migrates first.
+ */
 export function directiveDrop(
-  d: Directive,
+  stored: Directive,
   registry: BlockRegistry,
   at: { where: string; n: number; tables?: CatalogMigrations },
 ): Dropped | undefined {
   const { where, n, tables = CATALOG_MIGRATIONS } = at;
+  const d = migrateDirective(stored, undefined, tables);
   const issues = checkDirective(registry, d);
   if (issues !== undefined && issues.length === 0) return undefined;
   return {
@@ -213,8 +233,8 @@ export function directiveDrop(
 
 /**
  * The drops of a markdown body or field value: each ```surface fence (its info string's
- * `catalogVersion` migrates it; a fence whose info or lines do not parse drops whole, reason
- * `structure`) and each `::` directive, in order.
+ * `catalogVersion` migrates it; problems with the fence itself are one `structure` drop, then the
+ * drops of what parsed) and each `::` directive, in order.
  */
 export function markdownDrops(
   markdown: string,
@@ -225,19 +245,12 @@ export function markdownDrops(
   const out: Dropped[] = [];
   if (markdown.includes("surface")) {
     const catalog = createCatalog({ blocks: registry });
-    for (const f of bodySurfaces(markdown)) {
-      if (!f.complete) continue;
-      if (f.issues.length) {
-        out.push({
-          where,
-          id: f.id || `line-${f.line + 1}`,
-          reason: "structure",
-          issues: lines(f.issues),
-        });
-        continue;
-      }
+    bodySurfaces(markdown).forEach((f, i) => {
+      if (!f.complete) return;
+      const whole = fenceDrop(f, where, i + 1);
+      if (whole) out.push(whole);
       out.push(...surfaceDrops(f.section, catalog, where, tables));
-    }
+    });
   }
   if (markdown.includes("::")) {
     const counts = new Map<string, number>();

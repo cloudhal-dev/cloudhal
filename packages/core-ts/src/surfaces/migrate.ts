@@ -7,6 +7,7 @@
  * renderer's tree, the store's writers, `patch_draft`); only an explicit repair writes its result.
  */
 import type { ComponentSection, SurfaceComponent, SurfaceSection } from "@cloudhal/core-contracts";
+import type { Directive } from "../directives.ts";
 import {
   CATALOG_MIGRATIONS,
   type CatalogMigrations,
@@ -125,4 +126,18 @@ export function migrateSurface<T extends SurfaceSection | ComponentSection>(
     return { ...c, component: m.name, props: m.props };
   });
   return changed ? { section: { ...s, components } as T, notes } : { section, notes: [] };
+}
+
+/**
+ * A `::` directive migrated like a component section. Directives carry no stamp, so they count as
+ * `UNSTAMPED_VERSION`; migrated props stand in for its attributes.
+ */
+export function migrateDirective(
+  d: Directive,
+  from: string = UNSTAMPED_VERSION,
+  tables: CatalogMigrations = CATALOG_MIGRATIONS,
+): Directive {
+  if (tables.removed.length === 0 && tables.renamed.length === 0) return d;
+  const m = migrateUse(d.name, d.attrs, from, tables);
+  return m ? { ...d, name: m.name, attrs: m.props as Directive["attrs"] } : d;
 }
