@@ -1,0 +1,98 @@
+/**
+ * `@cloudhal/astro-renderer/view` (RFC-0050 §2): the platform half of a theme's catch-all route.
+ * `getStaticPaths` lists the static build's paths; `loadView` answers one request with a
+ * `ThemeView` to draw, or with the `Response` that answers it instead: the not-published status
+ * page, the locale 301, a site redirect, the 410. Re-throwing a render error stays in the route.
+ *
+ *   ---
+ *   import config from "virtual:cloudhal/config";
+ *   import { getStaticPaths as viewPaths, loadView } from "@cloudhal/astro-renderer/view";
+ *   export function getStaticPaths() { return viewPaths({ config, ARCHIVE_PAGE_SIZE }); }
+ *   const view = await loadView(Astro, { config, strings, ARCHIVE_PAGE_SIZE, … });
+ *   if (view instanceof Response) return view;
+ *   ---
+ *   <Base {...view.layout}>…</Base>
+ *
+ * The response's status (404), headers (search's `no-store`, `content-language`, the font `Link`,
+ * the embed header) and cache tags are set on `Astro.response`, as the route set them. Phase A
+ * keeps today's shapes; see `types.ts` for the names phase C grows. Worker-safe.
+ */
+import { linkLocalizer } from "../locales.ts";
+import { loadAssetIndex, type MediaContext, placeholderBudget } from "../media.ts";
+import { siteOrigin } from "../seo.ts";
+import { loadRouteData } from "./cache.ts";
+import { loadHead } from "./head.ts";
+import { layoutProps } from "./layout.ts";
+import { loadMenus } from "./menus.ts";
+import { resolveRequest } from "./resolve.ts";
+import type { ThemeView, ViewAstro, ViewOptions, ViewStrings } from "./types.ts";
+
+export { fontLinkHeader } from "./head.ts";
+export { getStaticPaths } from "./resolve.ts";
+export type {
+  StaticPath,
+  StaticPathsOptions,
+  SurfaceSourceMap,
+  ThemeView,
+  ViewAstro,
+  ViewLayoutProps,
+  ViewOptions,
+  ViewRoute,
+  ViewSearchForm,
+  ViewStrings,
+} from "./types.ts";
+
+/** One request's view, or the `Response` that answers it (see the module comment). */
+export async function loadView<S extends ViewStrings>(
+  astro: ViewAstro,
+  options: ViewOptions<S>,
+): Promise<ThemeView<S> | Response> {
+  const resolved = await resolveRequest(astro, options);
+  if (resolved instanceof Response) return resolved;
+  const { source, site, locale, path, route } = resolved;
+  const origin = siteOrigin(site, astro.url);
+  // Internal links of a localized page stay in its locale (`src/middleware.ts`).
+  const links = await linkLocalizer(source, locale, origin);
+  if (links) (astro.locals as { cloudhalLinks?: (p: string) => string }).cloudhalLinks = links;
+  // Media (RFC-0004): assets resolve `assetId` and `asset:<id>`; previews never use transformations.
+  const media: MediaContext = {
+    assets: await loadAssetIndex(source),
+    locale,
+    defaultLocale: site.defaultLocale,
+    transform: options.config.media?.transform ?? "none",
+    preview: astro.response.headers.get("x-cloudhal-mode") === "preview",
+    onMiss: (id) =>
+      console.warn(`cloudhal: ${path} refers to ${id}, which this version does not have`),
+    // RFC-0026: icons in the site's weight, the theme's own drawings over the set's.
+    icons: { weight: String(site.theme.config?.iconWeight ?? "regular"), set: options.iconSet },
+    // RFC-0028: one placeholder allowance for the whole page.
+    budget: placeholderBudget(),
+    // RFC-0038: entry links follow the site's collection permalinks.
+    permalinks: site,
+  };
+  const t = options.strings(locale, site.theme.config?.strings);
+  const menus = await loadMenus(resolved, options);
+  const data = await loadRouteData(astro, {
+    resolved,
+    menus,
+    media,
+    t,
+    relatedPosts: options.RELATED_POSTS,
+  });
+  const head = await loadHead(astro, { resolved, origin, media, terms: data.terms, t, options });
+  const layout = layoutProps({ config: options.config, resolved, menus, origin, t, ...head });
+  return {
+    route,
+    menu: resolved.isMenu,
+    locale,
+    site,
+    chrome: menus.chrome,
+    menus: menus.menus,
+    media,
+    head: head.meta,
+    layout,
+    t,
+    ...data,
+    comments: resolved.comments,
+  };
+}
