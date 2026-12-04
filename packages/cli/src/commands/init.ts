@@ -1,20 +1,14 @@
-import {
-  access,
-  cp,
-  mkdir,
-  readdir,
-  readFile,
-  realpath,
-  rename,
-  writeFile,
-} from "node:fs/promises";
+import { access, cp, mkdir, readdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { assetDir, materializeDependencies, monorepoRoot, monorepoVersions } from "../assets.ts";
+import { assetDir } from "../assets.ts";
 import { writeProjectConfig } from "../config.ts";
 import { cliGuideOptions, writeProjectGuide } from "../project-guide/write-guide.ts";
 import { pnpmWorkspaceYaml } from "../project-setup.ts";
 import { seedProjectSite } from "../seed-site.ts";
 import { starterFilter } from "../starter-files.ts";
+import { starterPackage } from "../starter-package.ts";
+
+export { findWorkspaceRoot } from "../starter-package.ts";
 
 export interface InitOptions {
   readonly dir: string;
@@ -35,17 +29,6 @@ async function exists(p: string): Promise<boolean> {
     return true;
   } catch {
     return false;
-  }
-}
-
-/** Walks up from `dir` to find a pnpm workspace root (so copied starters keep `workspace:*` links). */
-export async function findWorkspaceRoot(dir: string): Promise<string | undefined> {
-  let cur = path.resolve(dir);
-  for (;;) {
-    if (await exists(path.join(cur, "pnpm-workspace.yaml"))) return cur;
-    const parent = path.dirname(cur);
-    if (parent === cur) return undefined;
-    cur = parent;
   }
 }
 
@@ -105,20 +88,19 @@ export async function init(options: InitOptions): Promise<InitResult> {
   const name = options.name ?? path.basename(projectDir);
   const slug = slugify(name);
   const pkgPath = path.join(projectDir, "package.json");
-  const pkg = JSON.parse(await readFile(pkgPath, "utf8")) as Record<string, unknown>;
-  pkg.name = slug;
-  pkg.private = true;
   // Inside the monorepo workspace the starter keeps workspace:/catalog: links. Published starters
   // already carry real versions. From a source checkout, anywhere else, the packages are linked to
-  // that checkout: their version need not exist on npm yet.
-  const inWorkspace = (await findWorkspaceRoot(projectDir)) !== undefined;
-  const repo = inWorkspace ? undefined : await monorepoRoot();
-  const out = repo
-    ? materializeDependencies(pkg, await monorepoVersions(repo), {
-        // real paths, so the relative link survives symlinked folders (macOS /var → /private/var)
-        linkFrom: await realpath(options.finalDir ?? projectDir),
-      })
-    : pkg;
+  // that checkout: their version need not exist on npm yet (`starterPackage`).
+  const {
+    pkg,
+    inWorkspace,
+    linkedTo: repo,
+  } = await starterPackage(
+    projectDir,
+    projectDir,
+    options.finalDir ? { finalDir: options.finalDir } : {},
+  );
+  const out = { ...pkg, name: slug, private: true };
   await writeFile(pkgPath, `${JSON.stringify(out, null, 2)}\n`);
   if (repo) log(`linked @cloudhal/* to ${repo} (install with pnpm)`);
   // pnpm 12 fails the install unless the native builds are allowed (settings-only workspace file;
