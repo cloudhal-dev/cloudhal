@@ -12,7 +12,8 @@
  * `@cloudhal/cli@<version>`, takes the blog starter and the project-guide renderer out of
  * `npm pack` of it and waits for every `@cloudhal/*` package that starter names. The only package
  * code that runs is that renderer (scripts/template-guide.ts: pure functions, no install), which
- * writes the files `cloudhal init` of that version writes (RFC-0049 phase B). --starter reads a
+ * writes the files `cloudhal init` and `cloudhal doctor --fix` of that version write (RFC-0049
+ * phases B and C), rather than running `npx @cloudhal/cli@<version> doctor --fix`. --starter reads a
  * published-layout starter from disk instead, offline (the repo's starters/blog is refused: its
  * specs are workspace:), with the renderer of the package it sits in when there is one.
  * --check writes nothing and exits 1 when the template is not current.

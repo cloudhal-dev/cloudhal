@@ -4,10 +4,12 @@
  * and the coding-agent skills in `.agents/skills/` and `.claude/skills/` — rendered by the
  * published CLI of the version being synced, so the template gets exactly that version's text.
  *
- * RFC-0049 has the sync run `npx @cloudhal/cli@<version> doctor --fix`; `doctor` is phase C.
- * Until then the sync imports the CLI's pure renderer
- * (`dist/src/project-guide/guide-files.js`, Node built-ins and relative imports only) from the
- * published package next to its starter; phase C may switch to `doctor --fix`.
+ * RFC-0049 has the sync run `npx @cloudhal/cli@<version> doctor --fix`. The sync instead imports
+ * the CLI's pure renderer (`dist/src/project-guide/guide-files.js`, Node built-ins and relative
+ * imports only) from the published package next to its starter: the same text `doctor --fix`
+ * writes (both call `planProjectGuide`), without installing or running the package, and it works
+ * for 0.12.x, which has the renderer but no `doctor` (RFC-0049 phase C added it). A copy made from
+ * the template gets the same files from `npx cloudhal doctor --fix`.
  *
  * Node built-ins only, like the rest of the sync.
  */
