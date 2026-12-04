@@ -10,6 +10,7 @@ import type {
   ContentEntry,
   Glossary,
   Menu,
+  OwnershipManifest,
   Page,
   Project,
   Redirect,
@@ -54,6 +55,7 @@ export interface ContractTypes {
   "release-statement": ReleaseStatement;
   "release-keys": ReleaseKeys;
   "release-yank-list": ReleaseYankList;
+  "ownership-manifest": OwnershipManifest;
 }
 
 const validators: { [K in RootSchemaName]: v.StandaloneValidator<ContractTypes[K]> } = {
@@ -81,6 +83,7 @@ const validators: { [K in RootSchemaName]: v.StandaloneValidator<ContractTypes[K
   "release-statement": v.validateReleaseStatement,
   "release-keys": v.validateReleaseKeys,
   "release-yank-list": v.validateReleaseYankList,
+  "ownership-manifest": v.validateOwnershipManifest,
 };
 
 export class ContractValidationError extends Error {

@@ -1,0 +1,7 @@
+{
+  "reason": "starter.version is a semver of @cloudhal/cli, without a leading v",
+  "data": {
+    "schemaVersion": 1,
+    "starter": { "name": "blog", "version": "v0.12" }
+  }
+}

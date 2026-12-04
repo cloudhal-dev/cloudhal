@@ -6,7 +6,7 @@
  */
 
 import type { ErrorObject } from "ajv";
-import type { Project, Site, Page, Section, ContentEntry, Snapshot, SkillManifest, Taxonomy, Term, Redirect, Asset, Menu, AnalyticsEvent, AnalyticsBeacon, Comment, CommentSubmission, Release, Automation, ScheduleRun, Glossary, ReleaseManifest, ReleaseStatement, ReleaseKeys, ReleaseYankList } from "./index.ts";
+import type { Project, Site, Page, Section, ContentEntry, Snapshot, SkillManifest, Taxonomy, Term, Redirect, Asset, Menu, AnalyticsEvent, AnalyticsBeacon, Comment, CommentSubmission, Release, Automation, ScheduleRun, Glossary, ReleaseManifest, ReleaseStatement, ReleaseKeys, ReleaseYankList, OwnershipManifest } from "./index.ts";
 
 export interface StandaloneValidator<T> {
   (data: unknown): data is T;
@@ -37,3 +37,4 @@ export declare const validateReleaseManifest: StandaloneValidator<ReleaseManifes
 export declare const validateReleaseStatement: StandaloneValidator<ReleaseStatement>;
 export declare const validateReleaseKeys: StandaloneValidator<ReleaseKeys>;
 export declare const validateReleaseYankList: StandaloneValidator<ReleaseYankList>;
+export declare const validateOwnershipManifest: StandaloneValidator<OwnershipManifest>;
