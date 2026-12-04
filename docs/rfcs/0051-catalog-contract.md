@@ -1,6 +1,6 @@
 # RFC-0051: Catalog contract: versions, block names, a catalog handshake and visible drops
 
-- Status: Draft
+- Status: Accepted (2026-12-04, by Halil), with every open question's recommended answer; see "Decisions (2026-12-04)". ADR-0051 records the decision.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-04
 - Related:
   - #396 lists three gaps; this RFC covers Gap 2.
@@ -282,3 +282,12 @@ The schema follows the repo's rules: no `null`, no `default`, and no `rev`, beca
 2. **Keep the live marker, or leave nothing in public HTML?** Recommendation: keep it.
 3. **Should the golden file be committed and refreshed by the `version-script`, or derived from the last release tag in CI?** Recommendation: committed, like RFC-0049's starter index.
 4. **Should theme blocks get stability tiers?** Recommendation: yes, optional, defaulting to `stable`, and tagged in `catalogPrompt`.
+
+## Decisions (2026-12-04)
+
+The owner (Halil) accepted this RFC on 2026-12-04 with the recommended answers ("Yes, accept it"). So:
+
+1. **The 422 for fresh unknown names applies to every authoring writer**: MCP, REST and Studio. The carry-over writers in §3 keep today's keep-and-report behaviour: RFC-0034 cross-site copies, `save_translation` and translation groups, and `import_surface` with a foreign catalog.
+2. **The live marker stays.** It is `<template data-ch-dropped data-reason>`, carrying a reason code only.
+3. **`packages/core-ts/catalog-golden.json` is committed.** RFC-0049's root `version-script` refreshes it, as it does the starter index.
+4. **Theme blocks may declare a stability tier.** It is optional, defaults to `stable`, and is tagged in `catalogPrompt`.
