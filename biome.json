@@ -12,6 +12,7 @@
       "!apps/studio/src/i18n/generated",
       "!**/.bundled",
       "!packages/cli/src/project-guide/starter-index.json",
+      "!packages/astro-renderer/src/styles/platform.css",
       "!**/dist",
       "!**/target",
       "!**/.turbo",
