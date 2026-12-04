@@ -139,7 +139,9 @@
  * Page transitions (RFC-0024 §5): themeVariables writes @view-transition when the site chose one;
  * these shape it. Crossfade is the browser's own, at the level's pace; slide moves the old page
  * out and the new one in (crossfade at "subtle"); morph moves elements with the same
- * view-transition name between pages. Nothing animates at "none" or under reduced motion.
+ * view-transition name between pages. Nothing animates at "none" or under reduced motion: the
+ * slide applies only without reduced motion, so the reduced-motion rule below wins inside
+ * platform.css's layer, where `!important` is dropped (RFC-0050 §4).
  */
 ::view-transition-group(*),
 ::view-transition-old(*),
@@ -159,17 +161,19 @@
     translate: calc(var(--ch-move-l, 0px) * 0.5) 0;
   }
 }
-:root[data-ch-page-transition="slide"]:is(
-  [data-ch-motion="standard"],
-  [data-ch-motion="expressive"]
-)::view-transition-old(root) {
-  animation-name: ch-vt-out;
-}
-:root[data-ch-page-transition="slide"]:is(
-  [data-ch-motion="standard"],
-  [data-ch-motion="expressive"]
-)::view-transition-new(root) {
-  animation-name: ch-vt-in;
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-ch-page-transition="slide"]:is(
+    [data-ch-motion="standard"],
+    [data-ch-motion="expressive"]
+  )::view-transition-old(root) {
+    animation-name: ch-vt-out;
+  }
+  :root[data-ch-page-transition="slide"]:is(
+    [data-ch-motion="standard"],
+    [data-ch-motion="expressive"]
+  )::view-transition-new(root) {
+    animation-name: ch-vt-in;
+  }
 }
 :root[data-ch-motion="none"]::view-transition-group(*),
 :root[data-ch-motion="none"]::view-transition-old(*),

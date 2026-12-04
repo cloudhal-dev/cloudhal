@@ -81,8 +81,12 @@
   outline: 2px solid var(--ch-color-focus, currentColor);
   outline-offset: 2px;
 }
-:root:not([data-ch-motion="none"]) .ch-carousel__track {
-  scroll-behavior: smooth;
+/* Smooth only without reduced motion: inside platform.css's layer, where `!important` is dropped
+   (RFC-0050 §4), this selector would otherwise beat the reduced-motion rule below. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-ch-motion="none"]) .ch-carousel__track {
+    scroll-behavior: smooth;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ch-carousel__track {

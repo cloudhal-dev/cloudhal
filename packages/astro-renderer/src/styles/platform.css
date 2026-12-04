@@ -2244,7 +2244,7 @@
       }
     }
 
-    :root[data-ch-motion-paused] *, :root[data-ch-motion-paused] :before, :root[data-ch-motion-paused] :after {
+    :root[data-ch-motion-paused]:not(#ch-paused) *, :root[data-ch-motion-paused]:not(#ch-paused) :before, :root[data-ch-motion-paused]:not(#ch-paused) :after {
       animation-play-state: paused;
     }
 
@@ -2815,7 +2815,7 @@
     }
 
     @media (prefers-reduced-motion: no-preference) {
-      :root:is([data-ch-motion="standard"], [data-ch-motion="expressive"]) .ch-motion-toggle {
+      :root:is([data-ch-motion="standard"], [data-ch-motion="expressive"]) .ch-motion-toggle:not([hidden]) {
         width: fit-content;
         margin: calc(var(--ch-space-unit, .25rem) * 4) auto 0;
         align-items: center;
@@ -3000,12 +3000,14 @@
       }
     }
 
-    :root[data-ch-page-transition="slide"]:is([data-ch-motion="standard"], [data-ch-motion="expressive"])::view-transition-old(root) {
-      animation-name: ch-vt-out;
-    }
+    @media (prefers-reduced-motion: no-preference) {
+      :root[data-ch-page-transition="slide"]:is([data-ch-motion="standard"], [data-ch-motion="expressive"])::view-transition-old(root) {
+        animation-name: ch-vt-out;
+      }
 
-    :root[data-ch-page-transition="slide"]:is([data-ch-motion="standard"], [data-ch-motion="expressive"])::view-transition-new(root) {
-      animation-name: ch-vt-in;
+      :root[data-ch-page-transition="slide"]:is([data-ch-motion="standard"], [data-ch-motion="expressive"])::view-transition-new(root) {
+        animation-name: ch-vt-in;
+      }
     }
 
     :root[data-ch-motion="none"]::view-transition-group(*) {
@@ -3295,8 +3297,10 @@
       cursor: pointer;
     }
 
-    :root:not([data-ch-motion="none"]) .ch-search-dialog {
-      transition: opacity var(--ch-dur-2, .2s) ease-out, translate var(--ch-dur-2, .2s) var(--ch-ease-out, ease-out), display var(--ch-dur-2, .2s) allow-discrete, overlay var(--ch-dur-2, .2s) allow-discrete;
+    @media (prefers-reduced-motion: no-preference) {
+      :root:not([data-ch-motion="none"]) .ch-search-dialog {
+        transition: opacity var(--ch-dur-2, .2s) ease-out, translate var(--ch-dur-2, .2s) var(--ch-ease-out, ease-out), display var(--ch-dur-2, .2s) allow-discrete, overlay var(--ch-dur-2, .2s) allow-discrete;
+      }
     }
 
     :root:not([data-ch-motion="none"]) .ch-search-dialog:not([open]) {
@@ -4381,8 +4385,10 @@
       display: inline-flex;
     }
 
-    :root:not([data-ch-motion="none"]) :is(.ch-dialog, .ch-popover, .ch-tooltip) {
-      transition: opacity var(--ch-dur-2, .2s) ease-out, translate var(--ch-dur-2, .2s) var(--ch-ease-out, ease-out), display var(--ch-dur-2, .2s) allow-discrete, overlay var(--ch-dur-2, .2s) allow-discrete;
+    @media (prefers-reduced-motion: no-preference) {
+      :root:not([data-ch-motion="none"]) :is(.ch-dialog, .ch-popover, .ch-tooltip) {
+        transition: opacity var(--ch-dur-2, .2s) ease-out, translate var(--ch-dur-2, .2s) var(--ch-ease-out, ease-out), display var(--ch-dur-2, .2s) allow-discrete, overlay var(--ch-dur-2, .2s) allow-discrete;
+      }
     }
 
     :root:not([data-ch-motion="none"]) :is(.ch-dialog:not([open]), .ch-popover:not(:popover-open), .ch-tooltip:not(:popover-open)) {
@@ -4817,8 +4823,10 @@
       outline-offset: 2px;
     }
 
-    :root:not([data-ch-motion="none"]) .ch-carousel__track {
-      scroll-behavior: smooth;
+    @media (prefers-reduced-motion: no-preference) {
+      :root:not([data-ch-motion="none"]) .ch-carousel__track {
+        scroll-behavior: smooth;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {

@@ -76,11 +76,52 @@ const KIT_LAYOUT = {
   "@media (hover: hover) › .ch-header__link:hover": ["color"],
 };
 
+/** The slide's page transition, gated on no reduced motion (RFC-0050 phase D1, below). */
+const SLIDE = (side: "old" | "new") =>
+  `@media (prefers-reduced-motion: no-preference) › :root[data-ch-page-transition="slide"]:is([data-ch-motion="standard"], [data-ch-motion="expressive"])::view-transition-${side}(root)`;
+
+/**
+ * RFC-0050 phase D1: the rules that relied on `!important` (dropped inside the layer) win without
+ * it. The motion pause gains `:not(#ch-paused)`; the rules they override apply only without
+ * reduced motion (the carousel's smooth scroll, the search dialog's and the overlays' transitions,
+ * the slide page transition) or skip `[hidden]` (the pause toggle). The new selectors are fills by
+ * key, but none changes how an old copy looks: each sets the values the copy's own unlayered rule
+ * already sets, and the copy keeps its own `!important` overrides, which beat any layered rule.
+ */
+const NO_IMPORTANT = {
+  ":root[data-ch-motion-paused]:not(#ch-paused) *": ["animation-play-state"],
+  ":root[data-ch-motion-paused]:not(#ch-paused) :after": ["animation-play-state"],
+  ":root[data-ch-motion-paused]:not(#ch-paused) :before": ["animation-play-state"],
+  '@media (prefers-reduced-motion: no-preference) › :root:is([data-ch-motion="standard"], [data-ch-motion="expressive"]) .ch-motion-toggle:not([hidden])':
+    [
+      "align-items",
+      "background",
+      "border",
+      "border-radius",
+      "color",
+      "cursor",
+      "display",
+      "font-size",
+      "gap",
+      "margin",
+      "padding",
+      "width",
+    ],
+  '@media (prefers-reduced-motion: no-preference) › :root:not([data-ch-motion="none"]) .ch-carousel__track':
+    ["scroll-behavior"],
+  '@media (prefers-reduced-motion: no-preference) › :root:not([data-ch-motion="none"]) .ch-search-dialog':
+    ["transition"],
+  '@media (prefers-reduced-motion: no-preference) › :root:not([data-ch-motion="none"]) :is(.ch-dialog, .ch-popover, .ch-tooltip)':
+    ["transition"],
+  [SLIDE("new")]: ["animation-name"],
+  [SLIDE("old")]: ["animation-name"],
+};
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
-  "v0.3.10": { ...KIT_LAYOUT, ...SCROLLY_PANEL },
-  "v0.4.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL },
-  "v0.5.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL },
-  "v0.8.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL },
+  "v0.3.10": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
+  "v0.4.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
+  "v0.5.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
+  "v0.8.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
 };
 
 describe("what platform.css fills in for old theme copies", () => {

@@ -174,13 +174,16 @@ html:has(dialog:modal) {
 .ch-lightbox__nav button {
   @apply inline-flex size-11 cursor-pointer items-center justify-center rounded-full text-2xl;
 }
-/* Entrances and exits at the site's motion level (RFC-0024); none under reduced motion. */
-:root:not([data-ch-motion="none"]) :is(.ch-dialog, .ch-popover, .ch-tooltip) {
-  transition:
-    opacity var(--ch-dur-2, 0.2s) ease-out,
-    translate var(--ch-dur-2, 0.2s) var(--ch-ease-out, ease-out),
-    display var(--ch-dur-2, 0.2s) allow-discrete,
-    overlay var(--ch-dur-2, 0.2s) allow-discrete;
+/* Entrances and exits at the site's motion level (RFC-0024); none under reduced motion (the
+   transitions apply only without it, so the rule wins in platform.css's layer too, RFC-0050 §4). */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-ch-motion="none"]) :is(.ch-dialog, .ch-popover, .ch-tooltip) {
+    transition:
+      opacity var(--ch-dur-2, 0.2s) ease-out,
+      translate var(--ch-dur-2, 0.2s) var(--ch-ease-out, ease-out),
+      display var(--ch-dur-2, 0.2s) allow-discrete,
+      overlay var(--ch-dur-2, 0.2s) allow-discrete;
+  }
 }
 :root:not([data-ch-motion="none"])
   :is(.ch-dialog:not([open]), .ch-popover:not(:popover-open), .ch-tooltip:not(:popover-open)) {
