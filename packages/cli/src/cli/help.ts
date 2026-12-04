@@ -3,7 +3,7 @@
  * in four pieces, each a readable size: the project on this machine, Cloudflare, content and sites,
  * operations. `HELP` prints them in that order.
  */
-/** init, dev, snapshot, build, studio, mcp: the project on this machine. */
+/** init, dev, snapshot, build, studio, mcp, info: the project on this machine. */
 const PROJECT = `  cloudhal init <dir> [--name <name>] [--starter blog]   create a site project with a seeded local store
   cloudhal dev [--port <n>] [--host [<addr>]]             live preview (drafts visible); --host alone is
                                                           0.0.0.0, every IPv4 address (:: for IPv6 too)
@@ -37,6 +37,7 @@ const PROJECT = `  cloudhal init <dir> [--name <name>] [--starter blog]   create
                                                           publish, debounced, one build at a time
   cloudhal mcp [--mode plan|manual|edits|auto|bypass] [--scopes a,b] [--skills <dir>] [--preview-url <url>]
                                                           MCP server over stdio for this project
+  cloudhal info [--json]                                  starter, release, zones and hooks, theme block types
 `;
 
 /** deploy, domain, push, pull: the Cloudflare deployment. */
