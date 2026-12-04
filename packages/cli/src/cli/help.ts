@@ -51,6 +51,17 @@ const PROJECT = `  cloudhal init <dir> [--name <name>] [--starter blog]   create
                                                           files; prints the install command, never runs it;
                                                           --to re-runs npx @cloudhal/cli@<version> upgrade;
                                                           an older target needs --allow-downgrade
+  cloudhal upgrade --files [--dry-run]                    after upgrade and the install: move a project of
+                                                          the older release layout to kit mode (RFC-0050):
+                                                          removes the route unit (route, Base.astro, chrome
+                                                          components) only when none of it is edited, with the
+                                                          unedited endpoints, middleware and package CSS, adds
+                                                          kit to astro.config.mjs and writes a short
+                                                          global.css; an edited file stays (.cloudhal-new
+                                                          copies, the hook to use); never writes your files;
+                                                          refuses unless the installed CLI is this one and the
+                                                          paths are clean in git (no git: <path>.cloudhal-old
+                                                          backups first)
 `;
 
 /** deploy, domain, push, pull: the Cloudflare deployment. */

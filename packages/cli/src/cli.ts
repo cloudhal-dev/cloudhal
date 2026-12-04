@@ -87,6 +87,7 @@ export const OPTIONS = {
   fix: { type: "boolean" },
   "no-doctor": { type: "boolean" },
   "allow-downgrade": { type: "boolean" },
+  files: { type: "boolean" },
 } as const;
 
 /**
@@ -108,6 +109,7 @@ const ONLY_FOR: Readonly<
   fix: { commands: ["doctor"] },
   "no-doctor": { commands: ["deploy"] },
   "allow-downgrade": { commands: ["upgrade"] },
+  files: { commands: ["upgrade"] },
 };
 
 /**

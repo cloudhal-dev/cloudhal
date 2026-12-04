@@ -13,6 +13,8 @@ import { studio } from "../commands/studio.ts";
 import { describeSetup } from "../commands/studio-auth.ts";
 import { tokensExport } from "../commands/tokens.ts";
 import { describeUpgrade, upgrade } from "../commands/upgrade.ts";
+import { describeUpgradeFiles, upgradeFiles } from "../commands/upgrade-files.ts";
+import { refuse } from "../project-guide/files-guard.ts";
 import { detectPackageManager, nextSteps } from "../project-setup.ts";
 import { type CliCommand, untilSignal } from "./types.ts";
 
@@ -141,9 +143,24 @@ const doctorCommand: CliCommand = async (_rest, values, { projectDir }) => {
 
 /**
  * RFC-0049 §6: the platform dependency set and the agent files moved to this CLI's release (or
- * `--to`'s, by re-running that CLI); never runs the install. Exit 1 only on a refusal or an error.
+ * `--to`'s, by re-running that CLI); never runs the install. With `--files` (RFC-0050 §8), the
+ * older release layout moved to kit mode instead. Exit 1 only on a refusal or an error.
  */
 const upgradeCommand: CliCommand = async (_rest, values, { projectDir }) => {
+  if (values.files) {
+    // RFC-0050 §8: after `upgrade` and the install, with the installed CLI
+    if (values.to !== undefined || values["allow-downgrade"])
+      refuse(
+        "files_with_to",
+        "--files runs with the installed CLI after the install: run cloudhal upgrade --to <version> first, then the install, then cloudhal upgrade --files",
+      );
+    const report = await upgradeFiles({
+      projectDir,
+      ...(values["dry-run"] ? { dryRun: true } : {}),
+    });
+    console.log(describeUpgradeFiles(report).join("\n"));
+    return 0;
+  }
   const r = await upgrade({
     projectDir,
     ...(values.to !== undefined ? { to: values.to } : {}),

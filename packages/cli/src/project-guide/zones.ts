@@ -32,7 +32,7 @@ const CHROME_HOOK =
 const REQUEST_HOOK = "no hook yet: write a feature request instead of a patch";
 
 /** Stylesheets that style package markup: an owner's CSS goes in `site.css` instead. */
-const PACKAGE_CSS = [
+export const PACKAGE_CSS = [
   "ambient",
   "blocks",
   "carousel",

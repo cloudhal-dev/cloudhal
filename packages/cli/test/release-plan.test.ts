@@ -73,6 +73,9 @@ describe("release plan", () => {
     expect(notes).not.toContain("@cloudhal/core-contracts@0.3.5");
     expect(notes).not.toContain("Older entry");
     expect(notes).toContain("npx @cloudhal/cli@0.3.5 upgrade");
+    expect(notes.indexOf("npx cloudhal upgrade --files\n")).toBeGreaterThan(
+      notes.indexOf("npx @cloudhal/cli@0.3.5 upgrade\n"),
+    );
   });
 
   it("says so when a release only moves dependencies", () => {
