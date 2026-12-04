@@ -24,6 +24,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { assetDir } from "../../../assets.ts";
 import { starterFilter } from "../../../starter-files.ts";
+import { noteText, type ThemeNote } from "./theme-notes.ts";
 
 const TREES = ["src", "public", "skills"];
 const ROOT_FILES = ["astro.config.mjs", "tsconfig.json", "jsconfig.json"];
@@ -172,10 +173,20 @@ export async function themeDifferences(
   return out;
 }
 
-/** The differences as lines: the first 20 and a count, or with `all` every one. */
-export function listDifferences(diffs: readonly ThemeDifference[], all = false): string {
+/**
+ * The differences as lines: the first 20 and a count, or with `all` every one; each changed file
+ * with its note (`theme-notes.ts`: the release whose copy it is, or an edited file's hook).
+ */
+export function listDifferences(
+  diffs: readonly ThemeDifference[],
+  all = false,
+  notes: ReadonlyMap<string, ThemeNote> = new Map(),
+): string {
   const shown = all ? diffs : diffs.slice(0, 20);
-  const lines = shown.map((d) => `  ${d.change}: ${d.path}`);
+  const lines = shown.map((d) => {
+    const note = notes.get(d.path);
+    return `  ${d.change}: ${d.path}${note ? noteText(note) : ""}`;
+  });
   if (diffs.length > shown.length) lines.push(`  … and ${diffs.length - shown.length} more`);
   return lines.join("\n");
 }

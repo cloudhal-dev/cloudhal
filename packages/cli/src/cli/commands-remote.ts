@@ -1,3 +1,4 @@
+import { deployPrecheck } from "../commands/deploy/doctor-precheck.ts";
 import { deploy } from "../commands/deploy.ts";
 import { type DomainTarget, domain } from "../commands/domain.ts";
 import { transferOwner } from "../commands/owner.ts";
@@ -56,6 +57,13 @@ export function releaseFlags(
 
 const deployCommand: CliCommand = async (rest, values, { projectDir }) => {
   const { where, ticker, plan } = deployFlags(values);
+  const release = releaseFlags(values, rest);
+  // RFC-0049 §6: doctor first; only toolchain_skew stops it, and never with --release
+  if (!values["no-doctor"])
+    await deployPrecheck(projectDir, {
+      release: Boolean(release.release),
+      log: (l) => console.log(l),
+    });
   const tty = process.stdin.isTTY && process.stdout.isTTY;
   const r = await deploy({
     projectDir,
@@ -66,7 +74,7 @@ const deployCommand: CliCommand = async (rest, values, { projectDir }) => {
     ...(plan ? { plan } : {}),
     ...(values["force-downgrade"] ? { forceDowngrade: true } : {}),
     ...(values["no-build-studio"] ? { buildStudio: false } : {}),
-    ...releaseFlags(values, rest),
+    ...release,
     log: (l) => console.log(l),
     // The analytics and data-location questions need a person at a terminal.
     ...(tty ? { prompt: askYesNo, askJurisdiction } : {}),
