@@ -1,0 +1,106 @@
+/**
+ * The two coding-agent skills of RFC-0049 §5, `cloudhal-theme-block` (RFC-0017 §5) and
+ * `cloudhal-site-upgrade`, as SKILL.md text. They are embedded here rather than shipped as `.md`
+ * files because the package build copies only code and a few asset types. The frontmatter uses
+ * only the six spec fields (hard rule 8); Cloudhal data is in `metadata` as `cloudhal.*` strings.
+ *
+ * Each skill starts with `npx cloudhal info --json`, so its guidance matches the installed CLI.
+ * This CLI has no `doctor` or `upgrade` yet (RFC-0049 phases C and D): the upgrade skill uses
+ * `upgrade` when `--help` lists it and the manual route otherwise.
+ *
+ * Pure (no imports), like `agent-rules.ts`.
+ */
+
+export const SKILL_SCHEMA_VERSION = "1";
+
+interface SkillText {
+  readonly description: string;
+  readonly compatibility: string;
+  readonly body: readonly string[];
+}
+
+const COMPATIBILITY =
+  "A Cloudhal site project (cloudhal init, npm create cloudhal) on Node 24 with its dependencies installed.";
+
+const THEME_BLOCK: SkillText = {
+  description:
+    "Add or change a block type in this Cloudhal theme - declare it in src/blocks.ts, write its Astro component, map it in src/theme.ts and style it in src/styles/site.css - without editing platform files. Use when the owner wants a new kind of block (a testimonial, a pricing table, a team grid) or a different look for one.",
+  compatibility: `${COMPATIBILITY} Uses npx cloudhal info, npx cloudhal dev and the Cloudhal MCP tools list_block_types and render_page.`,
+  body: [
+    "# Theme block",
+    "",
+    "A block type is data (its name, fields and example) plus this theme's component for it. Content that uses it lives in the site graph, not in files.",
+    "",
+    "## Steps",
+    "",
+    "1. Run `npx cloudhal info --json`. Note `starter.version`, `blockTypes.names` (the types this theme already declares) and `editedPlatform`. If `blockTypes.problem` is set, `src/blocks.ts` does not load: fix that first.",
+    "2. Pick the name: plain English, lower-case words joined by `-` (`testimonial`, `pricing-table`), the same in every theme. Never prefix it with the theme's name or `ch-`. The built-ins (`callout`, `button`, `embed`, `faq`) are reserved: to restyle one, map your component to its name in step 4 and declare nothing.",
+    "3. Declare the type in `src/blocks.ts` (`blockTypes`): `name`; `title` and `description` per language; `icon`; `category`; `where` (`section`, `body`); `content` (`markdown`, or leave it out); `props`, a JSON Schema object with `additionalProperties: false`; and an `example`. Keep the file data only, with type imports only: the CLI loads it on its own.",
+    "4. Write the component in `src/components/blocks/<Name>.astro`. It receives `{ props, content, contentHtml, media }` (and `section` on pages); `contentHtml` is already safe HTML. Map it in `src/theme.ts`: add `<name>: <Name>` to `blocks`.",
+    "5. Put its CSS in `src/styles/site.css` (`src/styles/global.css` imports it last), scoped to the block's own class.",
+    "6. Check it. Run `npx cloudhal dev`. With the MCP tools (`npx cloudhal mcp`), `list_block_types` lists the type with your fields; add the block to a draft page through the MCP tools and `render_page` that page. Run `npx cloudhal info` again: `editedPlatform` lists nothing new.",
+    "",
+    "## Never",
+    "",
+    "- Edit a platform file (`src/pages/`, `src/layouts/Base.astro`, `src/styles/global.css`, the package stylesheets in `src/styles/features/`, `astro.config.mjs`, …). The managed block in `AGENTS.md` lists every one with the hook to use instead.",
+    "- Write pages, entries, menus or settings as files: they are site data, changed through the MCP tools.",
+    "- Touch `.cloudhal/` (the site's content).",
+    "",
+    "When the hooks cannot do what the owner wants, stop and write the owner a feature request (what the block needs, which hook is missing) instead of a patch to a platform file.",
+  ],
+};
+
+const SITE_UPGRADE: SkillText = {
+  description:
+    "Upgrade this Cloudhal site project to a newer Cloudhal release, moving @cloudhal/* together with astro, @astrojs/cloudflare and wrangler, after showing the owner the plan. Use when the owner asks to update or upgrade Cloudhal.",
+  compatibility: `${COMPATIBILITY} Uses npx cloudhal info, npm view and npm pack (the npm registry).`,
+  body: [
+    "# Site upgrade",
+    "",
+    "An upgrade moves the platform dependencies together and never rewrites the owner's files. Platform files keep working unedited; an edited one is the owner's to merge.",
+    "",
+    "## Steps",
+    "",
+    "1. Run `npx cloudhal info --json`: `cli.version` is the installed CLI, `starter.version` the release the project was copied from, `editedPlatform` the platform files edited since. Tell the owner which those are.",
+    "2. Pick the target: the version the owner names, else the latest (`npm view @cloudhal/cli version`). Read its release notes (https://github.com/cloudhal-dev/cloudhal/releases); in 0.x a minor release may break.",
+    "3. Run `npx cloudhal --help`. If it lists `cloudhal upgrade`:",
+    "   1. Run `npx cloudhal upgrade --to <target> --dry-run` and show the owner the plan.",
+    "   2. On the owner's approval run `npx cloudhal upgrade --to <target>`, then the install command it prints, then `npx cloudhal doctor`.",
+    "4. Otherwise this CLI has no `upgrade` command; plan the same change by hand:",
+    "   1. In `package.json`, the new versions of every `@cloudhal/*` (exactly `<target>`, no range) and of `astro`, `@astrojs/cloudflare`, `wrangler`, `tailwindcss`, `@tailwindcss/vite` and `better-sqlite3`: the ones the target's own starter names. Read them from `package/dist/assets/starters/blog/package.json` in `npm pack @cloudhal/cli@<target>`, run in a temporary folder (run nothing from it). Every other entry and field stays as it is.",
+    "   2. Show the owner that plan. On approval change only those entries, run the project's install command (`npm install`, `pnpm install`, `yarn` or `bun install`, by its lockfile), then `npx cloudhal info`.",
+    "5. Check the site in `npx cloudhal dev`. Deploy only when the owner asks.",
+    "",
+    "## Never",
+    "",
+    "- Copy newer platform files over the project's, or edit them to match a release.",
+    "- Run an install or a deploy the owner has not approved.",
+    "- Touch `.cloudhal/` (the site's content).",
+  ],
+};
+
+const SKILLS: Readonly<Record<string, SkillText>> = {
+  "cloudhal-theme-block": THEME_BLOCK,
+  "cloudhal-site-upgrade": SITE_UPGRADE,
+};
+
+/** The SKILL.md text of one coding-agent skill (`SKILL_NAMES` in `agent-rules.ts`). */
+export function skillMarkdown(name: string): string {
+  const skill = Object.hasOwn(SKILLS, name) ? SKILLS[name] : undefined;
+  if (!skill) throw new Error(`no coding-agent skill named ${name}`);
+  return [
+    "---",
+    `name: ${name}`,
+    `description: ${skill.description}`,
+    "license: Apache-2.0",
+    `compatibility: ${skill.compatibility}`,
+    "metadata:",
+    `  cloudhal.schemaVersion: "${SKILL_SCHEMA_VERSION}"`,
+    '  cloudhal.audience: "coding-agent"',
+    '  cloudhal.managed: "true"',
+    "---",
+    "",
+    ...skill.body,
+    "",
+  ].join("\n");
+}

@@ -126,6 +126,19 @@ export const MERGED_PATHS: ReadonlySet<string> = new Set([
   "wrangler.jsonc",
 ]);
 
+/** The part of each merged file that tools own (the AGENTS.md block lists them; same keys). */
+export const MERGED_TOOL_PARTS: Readonly<Record<string, string>> = {
+  "AGENTS.md": "the block between the cloudhal-agent-rules markers",
+  "CLAUDE.md": "the `@AGENTS.md` line",
+  "package.json":
+    "the platform dependency set (`@cloudhal/*`, `astro`, `@astrojs/cloudflare`, `wrangler`, Tailwind, `better-sqlite3`)",
+  "pnpm-workspace.yaml": "`allowBuilds` and `minimumReleaseAgeExclude`",
+  ".gitignore": "the lines the starter ships",
+  "cloudhal.json": "`siteId` and `domains`",
+  "wrangler.jsonc":
+    "all of it but the names in a Deploy-button project (`cloudhal deploy` rewrites it)",
+};
+
 export const GENERATED_PATHS: ReadonlySet<string> = new Set(["cloudhal.ownership.json"]);
 export const GENERATED_PREFIXES: readonly string[] = [
   ".agents/skills/cloudhal-",

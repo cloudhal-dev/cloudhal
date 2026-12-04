@@ -121,9 +121,14 @@ describe("the starter index", () => {
     for (const p of current) {
       const rule = ruleFor(p);
       expect(rule, `${p} has no zone rule`).toBeDefined();
-      expect(files[p]?.zone, `${p} is not in the index`).toBe(rule?.zone);
+      // The index lists released files only: a file added since the last release (RFC-0049 phase
+      // B's src/styles/site.css) joins it with the next release's `--update`. Until then it must
+      // not be a platform file, which a project would count as its owner's.
+      if (!files[p]) expect(rule?.zone, `${p} is unreleased`).not.toBe("platform");
+      else expect(files[p]?.zone, p).toBe(rule?.zone);
       expect(zoneOf(p), p).toBe(rule?.zone);
     }
+    expect(USER_PATHS.has("src/styles/site.css")).toBe(true);
   });
 
   it("classifies every path any release shipped by today's rules", () => {

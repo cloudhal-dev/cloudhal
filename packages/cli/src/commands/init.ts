@@ -11,6 +11,7 @@ import {
 import path from "node:path";
 import { assetDir, materializeDependencies, monorepoRoot, monorepoVersions } from "../assets.ts";
 import { writeProjectConfig } from "../config.ts";
+import { cliGuideOptions, writeProjectGuide } from "../project-guide/write-guide.ts";
 import { pnpmWorkspaceYaml } from "../project-setup.ts";
 import { seedProjectSite } from "../seed-site.ts";
 import { starterFilter } from "../starter-files.ts";
@@ -137,5 +138,8 @@ export async function init(options: InitOptions): Promise<InitResult> {
     comments: { available: true },
   });
   log(`seeded site ${site.id} (${name}) in ${dataDir}/`);
+  // RFC-0049 §4–5: the release it came from, the agent rules and the coding-agent skills.
+  await writeProjectGuide(projectDir, await cliGuideOptions(starter));
+  log("wrote AGENTS.md, CLAUDE.md, cloudhal.ownership.json and the coding-agent skills");
   return { projectDir, siteId: site.id, linked: repo !== undefined };
 }
