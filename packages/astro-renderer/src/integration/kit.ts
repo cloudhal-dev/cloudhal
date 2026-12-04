@@ -12,7 +12,10 @@
  *   (`src/blocks.ts`, `fonts.ts`, `icons.ts`, `strings.ts`, then `settings.ts`, whose data hooks
  *   win). The kit's endpoints import only this, so they never load components.
  * - `virtual:cloudhal/theme` (default export): `src/theme.ts`'s exports, `default` (`defineTheme`)
- *   among them. Only the kit's catch-all route imports it.
+ *   among them. Only the kit's catch-all route imports it. A `theme.ts` that never mentions
+ *   `templates` (an older starter's, RFC-0050 §8.4) also gets the template files the older
+ *   starters' catch-all route imported by path (`ROUTE_TEMPLATE_FILES`), those that exist, so a
+ *   project moved to kit mode by `cloudhal upgrade --files` renders as before it adds `templates`.
  * A missing file adds nothing.
  *
  * Kit mode (`setupKit`). Without `kit`, nothing here runs (invariant 1). With it:
@@ -23,9 +26,10 @@
  *   two prerendered routes;
  * - the locale middleware is added at `order: "post"` (idempotent: `../locale-middleware.ts`).
  */
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ROUTE_TEMPLATES_KEY, type TemplateKey } from "../view/theme.ts";
 
 export const THEME_STYLES_ID = "virtual:cloudhal/theme-styles";
 export const RESOLVED_THEME_STYLES_ID = `\0${THEME_STYLES_ID}`;
@@ -70,9 +74,38 @@ export function themeDataModule(root: string): string {
   return mergedModule(root, THEME_DATA_FILES);
 }
 
+/**
+ * The templates every older starter's catch-all route (0.1.0–0.12.0) imported, by these paths:
+ * kit mode's fallback for a `theme.ts` without `templates` (RFC-0050 §8.4).
+ */
+export const ROUTE_TEMPLATE_FILES: Readonly<Record<TemplateKey, string>> = {
+  breadcrumbs: "src/components/Breadcrumbs.astro",
+  entry: "src/components/Article.astro",
+  postTerms: "src/components/PostTerms.astro",
+  relatedPosts: "src/components/RelatedPosts.astro",
+  archive: "src/components/Archive.astro",
+  search: "src/components/Search.astro",
+  notFound: "src/components/NotFound.astro",
+};
+
+/** The fallback templates for the project at `root`: none when `theme.ts` mentions `templates`. */
+function routeTemplates(root: string): [string, string][] {
+  const theme = path.join(root, THEME_FILE);
+  if (existsSync(theme) && readFileSync(theme, "utf8").includes("templates")) return [];
+  return Object.entries(ROUTE_TEMPLATE_FILES).filter(([, f]) => existsSync(path.join(root, f)));
+}
+
 /** The body of `virtual:cloudhal/theme` for the project at `root`. */
 export function themeModule(root: string): string {
-  return mergedModule(root, [THEME_FILE]);
+  const fallback = routeTemplates(root);
+  if (fallback.length === 0) return mergedModule(root, [THEME_FILE]);
+  const theme = existsSync(path.join(root, THEME_FILE));
+  const imports = [
+    ...(theme ? [`import * as m0 from "/${THEME_FILE}";\n`] : []),
+    ...fallback.map(([, f], i) => `import t${i} from "/${f}";\n`),
+  ].join("");
+  const templates = fallback.map(([key], i) => `${key}: t${i}`).join(", ");
+  return `${imports}export default Object.freeze({ ${theme ? "...m0, " : ""}${JSON.stringify(ROUTE_TEMPLATES_KEY)}: Object.freeze({ ${templates} }) });\n`;
 }
 
 /** The kit's endpoint switches (RFC-0050 §5); each covers its root endpoint and per-path twin. */
