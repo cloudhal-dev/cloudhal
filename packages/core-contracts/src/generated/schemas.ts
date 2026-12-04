@@ -371,6 +371,11 @@ export const SiteSchema = {
         }
       }
     },
+    "CatalogVersion": {
+      "type": "string",
+      "description": "RFC-0051 §1: a catalog version, `<major>.<minor>`, compared numerically (1.10 > 1.7). Content without one counts as 1.0.",
+      "pattern": "^(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,3})$"
+    },
     "Chrome": {
       "type": "object",
       "description": "The site's header, footer and bars as data (RFC-0025): enums, menu keys and short texts; the theme renders them with landmarks, focus and contrast guaranteed.",
@@ -1821,6 +1826,10 @@ export const SiteSchema = {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]{1,40}$"
             },
+            "catalogVersion": {
+              "$ref": "#/$defs/CatalogVersion",
+              "description": "RFC-0051 §5: the catalog version the section was last written against, stamped by the store on a changed section (built-in block types only). Writers' values are ignored; push and import keep them."
+            },
             "props": {
               "type": "object",
               "description": "Validated against the type's props schema by the store, not by this contract.",
@@ -1853,6 +1862,10 @@ export const SiteSchema = {
               "type": "string",
               "description": "The catalog the surface was written for: `<theme>@<major>` (RFC-0018 manifest).",
               "pattern": "^[a-z][a-z0-9-]{0,40}@[0-9]{1,4}$"
+            },
+            "catalogVersion": {
+              "$ref": "#/$defs/CatalogVersion",
+              "description": "RFC-0051 §5: the catalog version the surface was last written against, stamped by the store on a changed section. Writers' values are ignored; push and import keep them. Read-time migrations run from it."
             },
             "components": {
               "type": "array",
@@ -2644,6 +2657,11 @@ export const PageSchema = {
       ],
       "description": "The markdown dialect a body follows (RFC-0014 §1): 1 = Cloudhal Markdown v1 (CommonMark + GFM + `asset:` + directives; raw HTML escaped). Set by the store on markdown bodies."
     },
+    "CatalogVersion": {
+      "type": "string",
+      "description": "RFC-0051 §1: a catalog version, `<major>.<minor>`, compared numerically (1.10 > 1.7). Content without one counts as 1.0.",
+      "pattern": "^(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,3})$"
+    },
     "FieldCondition": {
       "type": "object",
       "description": "RFC-0042: one condition on a typed field of the listed collection. `value` is read by the field's type: a number, YYYY-MM-DD, an RFC 3339 instant, true/false, an option value, or `now`. `values` only with `in`.",
@@ -3009,6 +3027,10 @@ export const PageSchema = {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]{1,40}$"
             },
+            "catalogVersion": {
+              "$ref": "#/$defs/CatalogVersion",
+              "description": "RFC-0051 §5: the catalog version the section was last written against, stamped by the store on a changed section (built-in block types only). Writers' values are ignored; push and import keep them."
+            },
             "props": {
               "type": "object",
               "description": "Validated against the type's props schema by the store, not by this contract.",
@@ -3041,6 +3063,10 @@ export const PageSchema = {
               "type": "string",
               "description": "The catalog the surface was written for: `<theme>@<major>` (RFC-0018 manifest).",
               "pattern": "^[a-z][a-z0-9-]{0,40}@[0-9]{1,4}$"
+            },
+            "catalogVersion": {
+              "$ref": "#/$defs/CatalogVersion",
+              "description": "RFC-0051 §5: the catalog version the surface was last written against, stamped by the store on a changed section. Writers' values are ignored; push and import keep them. Read-time migrations run from it."
             },
             "components": {
               "type": "array",
@@ -3456,6 +3482,10 @@ export const SectionSchema = {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]{1,40}$"
         },
+        "catalogVersion": {
+          "$ref": "#/$defs/CatalogVersion",
+          "description": "RFC-0051 §5: the catalog version the section was last written against, stamped by the store on a changed section (built-in block types only). Writers' values are ignored; push and import keep them."
+        },
         "props": {
           "type": "object",
           "description": "Validated against the type's props schema by the store, not by this contract.",
@@ -3488,6 +3518,10 @@ export const SectionSchema = {
           "type": "string",
           "description": "The catalog the surface was written for: `<theme>@<major>` (RFC-0018 manifest).",
           "pattern": "^[a-z][a-z0-9-]{0,40}@[0-9]{1,4}$"
+        },
+        "catalogVersion": {
+          "$ref": "#/$defs/CatalogVersion",
+          "description": "RFC-0051 §5: the catalog version the surface was last written against, stamped by the store on a changed section. Writers' values are ignored; push and import keep them. Read-time migrations run from it."
         },
         "components": {
           "type": "array",
@@ -3588,6 +3622,11 @@ export const SectionSchema = {
         1
       ],
       "description": "The markdown dialect a body follows (RFC-0014 §1): 1 = Cloudhal Markdown v1 (CommonMark + GFM + `asset:` + directives; raw HTML escaped). Set by the store on markdown bodies."
+    },
+    "CatalogVersion": {
+      "type": "string",
+      "description": "RFC-0051 §1: a catalog version, `<major>.<minor>`, compared numerically (1.10 > 1.7). Content without one counts as 1.0.",
+      "pattern": "^(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,3})$"
     },
     "FieldCondition": {
       "type": "object",

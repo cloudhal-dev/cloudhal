@@ -1,0 +1,10 @@
+{
+  "id": "sec_surface0003",
+  "kind": "surface",
+  "catalog": "blog@1",
+  "catalogVersion": "1.0",
+  "components": [
+    { "id": "root", "component": "Stack", "children": ["title"] },
+    { "id": "title", "component": "Heading", "props": { "text": "Stamped by the store" } }
+  ]
+}
