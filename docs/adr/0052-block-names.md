@@ -1,7 +1,7 @@
 # ADR-0052: Block names: `ch-` reserved for built-ins, the built-in wins at runtime, and an explicit `cloudhal blocks rename` in place of a store-applied rename map
 
-- Status: Proposed
-- Date: 2026-12-05. Lands with RFC-0051 rollout phase B; the owner's open answers are listed under Consequences.
+- Status: Accepted (2026-12-05, by Halil), with the choices as implemented; see "Owner's answers" under Consequences.
+- Date: 2026-12-05. Lands with RFC-0051 rollout phase B.
 - Related:
   - RFC-0051 §2 and ADR-0051 decision 3, which this ADR makes concrete.
   - ADR-0030 / RFC-0015: narrows "Names are global" (one namespace, duplicates are a deploy error).
@@ -60,7 +60,8 @@ ADR-0030 put built-in and theme block types in one global namespace and made a d
 - Snapshots, release-pinned versions and pending body proposals keep the old name; restoring one brings it back (it then draws as dropped, ADR-0051 decision 6).
 - Directives behind a quote or list marker, and HTML bodies, are not rewritten.
 
-**Open for the owner.**
-- Whether `studio` and `mcp` should also refuse a `ch-` theme name (today only `deploy` and `dev` do; the others load it and log).
-- Whether `ch-` errors should also be `doctor` findings (today deploy reports them; `doctor` adds only `block_name_shadows_primitive`).
-- Whether the rename should reach snapshots or pending proposals.
+**Owner's answers (2026-12-05).** The owner accepted the phase B choices as implemented:
+- Only `deploy` and `dev` refuse a `ch-` or built-in theme name; `studio`, `mcp` and `info` load the theme, draw the built-in and log.
+- `ch-` names are reported by deploy and dev, not by `doctor`; `doctor` adds only `block_name_shadows_primitive`.
+- The rename reaches stored drafts only, not snapshots, release-pinned versions or pending proposals.
+- `to` must already be a non-built-in type of the theme (with `--remote`, of the deployed theme), and the remote route is the operator's only.
