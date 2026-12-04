@@ -22,7 +22,7 @@ In 0.x a minor version may break, so read the [release notes](https://github.com
 | Zone | What it means | Examples |
 |---|---|---|
 | Yours (`user`) | Releases never write these. Every file you add is yours too. | `src/blocks.ts`, `src/theme.ts`, `src/settings.ts`, `src/components/blocks/`, `src/styles/site.css`, `public/` |
-| Platform | Cloudhal's code, copied once. It keeps working while unedited. | `src/pages/[...path].astro`, `src/layouts/Base.astro`, `src/styles/global.css`, `astro.config.mjs` |
+| Platform | Cloudhal's code, copied once. It keeps working while unedited. | `src/pages/[...path].astro`, `src/styles/global.css`, `astro.config.mjs` (and `src/layouts/Base.astro` in projects from 0.12 and earlier) |
 | Shared (`merged`) | Your content plus a part a tool owns. | `AGENTS.md` (the block between the `cloudhal-agent-rules` markers), `CLAUDE.md` (the `@AGENTS.md` line), `package.json` (the platform dependency set) |
 | Generated | Tools write these. | `cloudhal.ownership.json`, `.agents/skills/cloudhal-*/`, `.claude/skills/cloudhal-*/` |
 | Data | Your site's content and local state. | `.cloudhal/` |

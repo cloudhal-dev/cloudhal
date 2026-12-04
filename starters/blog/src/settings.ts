@@ -2,7 +2,7 @@
  * This theme's design settings (RFC-0017 §1): what Studio's Appearance form, agents
  * (`get_theme_settings` / `set_theme_settings`) and the generator may change about its look.
  * The site's values live in `Site.theme.config`, are checked against this schema, and reach the
- * page as CSS variables and `data-ch-*` attributes (`themeVariables` in `layouts/Base.astro`,
+ * page as CSS variables and `data-ch-*` attributes (`themeVariables`, drawn by `KitLayout`,
  * used by `styles/features/*.css`). Defaults keep the starter's look.
  *
  * Keep this file data only, with type imports only (the CLI loads it on its own).

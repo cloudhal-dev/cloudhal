@@ -48,7 +48,7 @@ export interface NavigationPreviewProps {
   className?: string;
 }
 
-/** How deep the blog theme renders (`NavMenu.astro`: three levels). */
+/** How deep the blog theme renders (the kit's `NavMenu.astro`: three levels). */
 const THEME_LEVELS = 3;
 
 function ItemText({
