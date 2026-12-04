@@ -84,6 +84,8 @@ export const OPTIONS = {
   "sub-fields": { type: "string" },
   sub: { type: "string" },
   json: { type: "boolean" },
+  fix: { type: "boolean" },
+  "no-doctor": { type: "boolean" },
 } as const;
 
 /**
@@ -101,7 +103,9 @@ const ONLY_FOR: Readonly<
   "behind-proxy": { commands: ["studio"] },
   "init-if-empty": { commands: ["studio"] },
   published: { commands: ["build"] },
-  json: { commands: ["info"] },
+  json: { commands: ["info", "doctor"] },
+  fix: { commands: ["doctor"] },
+  "no-doctor": { commands: ["deploy"] },
 };
 
 /**

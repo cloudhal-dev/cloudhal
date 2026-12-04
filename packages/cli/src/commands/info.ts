@@ -29,7 +29,8 @@
  * ```
  *
  * Zone counts are files, except `data`, which counts data directories. A platform file is edited
- * when its content (CRLF as LF) is no released content of its path.
+ * when its content (CRLF as LF) is no released content of its path; a released `global.css` with
+ * only the `site.css` import `cloudhal doctor --fix` appends is not edited.
  */
 import { BUILT_IN_BLOCK_TYPES } from "@cloudhal/core-ts/blocks";
 import { cliVersion } from "../assets.ts";
@@ -41,12 +42,12 @@ import {
   readManifest,
   scanProject,
 } from "../project-guide/project-scan.ts";
+import { platformReleases } from "../project-guide/site-css.ts";
 import {
   bestMatchingRelease,
   contentHash,
   DEFAULT_STARTER,
   hookFor,
-  isUneditedPlatform,
 } from "../project-guide/starter-index.ts";
 import { ZONES, type Zone } from "../project-guide/zones.ts";
 
@@ -99,7 +100,7 @@ export async function info(options: { projectDir: string }): Promise<InfoReport>
     zones[file.zone]++;
     if (file.zone !== "platform") continue;
     const bytes = contents.get(file.path);
-    if (!bytes || !isUneditedPlatform(file.path, bytes, name))
+    if (!bytes || platformReleases(file.path, bytes, name).length === 0)
       editedPlatform.push({ path: file.path, hook: hookFor(file.path, name) ?? "" });
   }
 

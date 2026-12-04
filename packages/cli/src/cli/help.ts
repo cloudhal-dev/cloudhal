@@ -3,7 +3,7 @@
  * in four pieces, each a readable size: the project on this machine, Cloudflare, content and sites,
  * operations. `HELP` prints them in that order.
  */
-/** init, dev, snapshot, build, studio, mcp, info: the project on this machine. */
+/** init, dev, snapshot, build, studio, mcp, info, doctor: the project on this machine. */
 const PROJECT = `  cloudhal init <dir> [--name <name>] [--starter blog]   create a site project with a seeded local store
   cloudhal dev [--port <n>] [--host [<addr>]]             live preview (drafts visible); --host alone is
                                                           0.0.0.0, every IPv4 address (:: for IPv6 too)
@@ -38,11 +38,16 @@ const PROJECT = `  cloudhal init <dir> [--name <name>] [--starter blog]   create
   cloudhal mcp [--mode plan|manual|edits|auto|bypass] [--scopes a,b] [--skills <dir>] [--preview-url <url>]
                                                           MCP server over stdio for this project
   cloudhal info [--json]                                  starter, release, zones and hooks, theme block types
+  cloudhal doctor [--json] [--fix]                        check the project against its release (RFC-0049):
+                                                          edited platform files with their hooks, stale agent
+                                                          files, toolchain peer-range skew (the only error);
+                                                          --fix writes only the manifest, the agent files,
+                                                          a missing site.css and its import
 `;
 
 /** deploy, domain, push, pull: the Cloudflare deployment. */
 const CLOUDFLARE = `  cloudhal deploy [--name <base>] [--dry-run] [--jurisdiction eu] [--scheduler cron|alarm] [--plan free|paid]
-                  [--force-downgrade] [--no-build-studio]
+                  [--force-downgrade] [--no-build-studio] [--no-doctor]
                   [--release [--from <dir>] [--allow-single-factor] [--discard-local-theme]]
                                                           site + admin Workers on Cloudflare (uses wrangler login);
                                                           --jurisdiction eu keeps a newly created D1 database
@@ -54,6 +59,9 @@ const CLOUDFLARE = `  cloudhal deploy [--name <base>] [--dry-run] [--jurisdictio
                                                           open releases and time gates; from the monorepo a
                                                           stale apps/studio/dist is rebuilt first
                                                           (--no-build-studio: fail instead);
+                                                          runs cloudhal doctor first and stops only on
+                                                          toolchain_skew (--no-doctor skips it; with
+                                                          --release it only warns);
                                                           --release installs this CLI version's signed
                                                           release instead of building (RFC-0046 §11b):
                                                           verified against the signed key and yank lists

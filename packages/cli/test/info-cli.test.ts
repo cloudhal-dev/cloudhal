@@ -4,16 +4,17 @@
  * never enter `.cloudhal/` or build output; an edited platform file named with its hook; an
  * owner-added page counted as the owner's; and the documented `--json` shape.
  */
-import { readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { main } from "../src/cli.ts";
 import { describeInfo, type InfoReport, info } from "../src/commands/info.ts";
-import { contentHash, starterIndex } from "../src/project-guide/starter-index.ts";
+import { starterIndex } from "../src/project-guide/starter-index.ts";
 import { ruleFor, ZONES, type Zone } from "../src/project-guide/zones.ts";
 import { starterFilter } from "../src/starter-files.ts";
+import { unreleasedPlatform as unreleasedFromIndex } from "./fixtures/doctor-project.ts";
 import { cleanup, tmp } from "./fixtures/release-deploy.ts";
 
 const STARTER = path.resolve(
@@ -57,14 +58,13 @@ async function project(): Promise<{ dir: string; copied: string[] }> {
   return { dir, copied: copied.sort() };
 }
 
-/** Platform files of this checkout whose content no release shipped (empty right after a release). */
+/**
+ * Platform files of this checkout whose content no release shipped (empty right after a release;
+ * a released global.css plus only doctor --fix's site.css import counts as released).
+ */
 function unreleasedPlatform(copied: string[]): string[] {
-  const { files } = blog();
-  return copied.filter((p) => {
-    const file = files[p];
-    if (file?.zone !== "platform") return false;
-    return !Object.hasOwn(file.sha256, contentHash(readFileSync(path.join(STARTER, p))));
-  });
+  const unreleased = new Set(unreleasedFromIndex());
+  return copied.filter((p) => unreleased.has(p));
 }
 
 describe("cloudhal info", () => {
@@ -193,7 +193,7 @@ describe("cloudhal info", () => {
     expect(r.blockTypes.names).toEqual([...r.blockTypes.names].sort());
     expect(r).toEqual(JSON.parse(JSON.stringify(await info({ projectDir: dir }))));
     await expect(main(["dev", "--json"])).rejects.toThrow(
-      "cloudhal dev does not take --json (only cloudhal info does)",
+      "cloudhal dev does not take --json (only cloudhal info, doctor does)",
     );
   });
 });

@@ -2,6 +2,7 @@ import { isAgentMode, type Scope } from "@cloudhal/agent-runtime";
 import { build, dev } from "../commands/astro.ts";
 import { STATUS_MARKER, staticRetryAfter } from "../commands/build-status.ts";
 import { chromeGet, chromeSet } from "../commands/chrome.ts";
+import { describeDoctor, doctor } from "../commands/doctor.ts";
 import { describeInfo, info } from "../commands/info.ts";
 import { init } from "../commands/init.ts";
 import { mcp } from "../commands/mcp.ts";
@@ -14,7 +15,10 @@ import { tokensExport } from "../commands/tokens.ts";
 import { detectPackageManager, nextSteps } from "../project-setup.ts";
 import { type CliCommand, untilSignal } from "./types.ts";
 
-/** `cloudhal init`, `dev`, `snapshot`, `build`, `studio`, `mcp`, `info`: the project on this machine. */
+/**
+ * `cloudhal init`, `dev`, `snapshot`, `build`, `studio`, `mcp`, `info`, `doctor`: the project on
+ * this machine.
+ */
 
 const initCommand: CliCommand = async (rest, values) => {
   const dir = rest[0];
@@ -126,6 +130,14 @@ const infoCommand: CliCommand = async (_rest, values, { projectDir }) => {
   return 0;
 };
 
+/** RFC-0049 §6: the project checked against its release; exit 1 only on an error. */
+const doctorCommand: CliCommand = async (_rest, values, { projectDir }) => {
+  const report = await doctor({ projectDir, ...(values.fix ? { fix: true } : {}) });
+  if (values.json) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  else console.log(describeDoctor(report).join("\n"));
+  return report.ok ? 0 : 1;
+};
+
 /** `cloudhal render`, `motion`, `tokens`, `chrome`: the design and look of the local site. */
 
 const renderCommand: CliCommand = async (rest, values, { projectDir }) => {
@@ -197,6 +209,7 @@ export const LOCAL_COMMANDS = {
   studio: studioCommand,
   mcp: mcpCommand,
   info: infoCommand,
+  doctor: doctorCommand,
   render: renderCommand,
   motion: motionCommand,
   tokens: tokensCommand,

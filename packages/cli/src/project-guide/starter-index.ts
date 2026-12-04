@@ -109,6 +109,17 @@ export function isUneditedPlatform(
   return file?.zone === "platform" && Object.hasOwn(file.sha256, contentHash(bytes));
 }
 
+/** The released versions (oldest first) that shipped exactly `bytes` at `p`; empty for none. */
+export function releasesOf(
+  p: string,
+  bytes: Uint8Array,
+  starter: string = DEFAULT_STARTER,
+): readonly string[] {
+  const file = indexed(p, starter);
+  const hash = contentHash(bytes);
+  return (file && Object.hasOwn(file.sha256, hash) ? file.sha256[hash] : undefined) ?? [];
+}
+
 export interface ReleaseMatch {
   readonly version: string;
   /** Project files whose content is this release's. */

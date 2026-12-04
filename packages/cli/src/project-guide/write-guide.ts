@@ -29,7 +29,10 @@ export async function cliGuideOptions(starter = "blog"): Promise<GuideOptions> {
 }
 
 /** The current text of each file the plan may touch; refuses anything but a regular file. */
-async function currentTexts(projectDir: string, rels: readonly string[]) {
+export async function currentTexts(
+  projectDir: string,
+  rels: readonly string[],
+): Promise<Map<string, string>> {
   const texts = new Map<string, string>();
   for (const rel of rels) {
     const abs = path.join(projectDir, rel);
