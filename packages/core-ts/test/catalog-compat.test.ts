@@ -90,7 +90,7 @@ describe("compareGolden", () => {
         "Badge.label: maxLength lowered from 40 to 20",
         "Badge.extra: new required prop",
         'Tabs: children narrowed from ["TabPanel"] to "none"',
-        "block callout: where changed from body+section to section",
+        "block callout: no longer allowed in body",
       ]),
     );
   });
@@ -110,6 +110,13 @@ describe("compareGolden", () => {
       }),
     );
     expect(r).toMatchObject({ ok: true, breaking: [], invalid: [] });
+  });
+
+  it("passes a block allowed in a new place (where widens)", () => {
+    const narrow = changed((g) => {
+      g.blocks.callout.where = ["section"];
+    });
+    expect(compareGolden(narrow, base)).toMatchObject({ ok: true, breaking: [], invalid: [] });
   });
 
   it("passes wording edits: titles, descriptions and x-labels never reach the golden file", () => {

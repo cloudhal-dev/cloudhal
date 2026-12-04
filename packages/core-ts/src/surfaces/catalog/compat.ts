@@ -7,8 +7,8 @@
  * the package's exports).
  *
  * Breaking (needs a new major of `CATALOG_VERSION`): a removed component, prop, icon, action or
- * function; a narrowed type, enum, range or child rule; a newly required prop; a changed `where`;
- * a lowered limit; a stable entry made experimental. An entry that was `experimental` may change
+ * function; a narrowed type, enum, range or child rule; a newly required prop; a place removed from
+ * `where` (adding one widens); a lowered limit; a stable entry made experimental. An entry that was `experimental` may change
  * in a minor. Invalid whatever the version: a version older than the golden one, and a new entry
  * whose `since` is not after the golden version (and at most the current one). Unpinned: a
  * changed hash of `HASHED_SOURCES`, which fails until `--update` puts it in front of a reviewer.
@@ -194,8 +194,8 @@ function diffEntries(
     if (now.stability === "experimental") breaking.push(`${at}: stable made experimental`);
     diffObject(was.props, now.props, name, breaking);
     diffChildren(was.children, now.children, name, breaking);
-    if ((was.where ?? []).join() !== (now.where ?? []).join())
-      breaking.push(`${at}: where changed from ${was.where?.join("+")} to ${now.where?.join("+")}`);
+    const lost = (was.where ?? []).filter((w) => !(now.where ?? []).includes(w));
+    if (lost.length > 0) breaking.push(`${at}: no longer allowed in ${lost.join("+")}`);
     if (was.content === "markdown" && now.content !== "markdown")
       breaking.push(`${at}: no longer wraps markdown`);
   }
