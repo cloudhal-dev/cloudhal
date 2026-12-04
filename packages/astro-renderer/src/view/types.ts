@@ -15,7 +15,7 @@
  *   renderer's default.
  */
 import type { ContentEntry, Site } from "@cloudhal/core-contracts";
-import type { PropsSchema } from "@cloudhal/core-ts/blocks";
+import type { BlockType, PropsSchema } from "@cloudhal/core-ts/blocks";
 import type { ResolvedChrome } from "@cloudhal/core-ts/chrome";
 import type { IconSet } from "@cloudhal/core-ts/icons";
 import type { CommentsView } from "../comments-view.ts";
@@ -65,6 +65,12 @@ export interface ViewOptions<S extends ViewThemeStrings = ViewThemeStrings> {
   readonly PAIRING_PRELOADS?: Readonly<Record<string, readonly string[]>> | undefined;
   /** Formats `PAIRING_PRELOADS` as the `Link` header; default `fontLinkHeader` (`./view`). */
   readonly fontLinkHeader?: ((hrefs: readonly string[]) => string) | undefined;
+  /**
+   * The theme's block types (`src/blocks.ts`, RFC-0050 §7): a page whose first section is a block
+   * whose type declares `overlaysHeader` can carry a transparent header. Without them only
+   * built-in surfaces can (the header stays solid over a theme's hero).
+   */
+  readonly blockTypes?: readonly BlockType[] | undefined;
 }
 
 /** What `getStaticPaths` reads: any `ViewOptions` will do. */

@@ -36,3 +36,22 @@ declare module "virtual:cloudhal/theme-styles" {
    * with a build warning, when the project has none).
    */
 }
+
+declare module "virtual:cloudhal/theme-data" {
+  /**
+   * RFC-0050 §5: the theme's data files (`src/blocks.ts`, `fonts.ts`, `icons.ts`, `strings.ts`,
+   * then `settings.ts`) merged into one object; a missing file adds nothing. Kit mode's endpoints
+   * import only this.
+   */
+  const data: Readonly<Record<string, unknown>>;
+  export default data;
+}
+
+declare module "virtual:cloudhal/theme" {
+  /**
+   * RFC-0050 §5: `src/theme.ts`'s exports (`default`, its `defineTheme`, among them), or an empty
+   * object. Only kit mode's catch-all route imports it.
+   */
+  const theme: Readonly<Record<string, unknown>>;
+  export default theme;
+}

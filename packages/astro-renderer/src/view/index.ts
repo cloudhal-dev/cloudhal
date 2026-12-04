@@ -15,7 +15,8 @@
  *
  * The response's status (404), headers (search's `no-store`, `content-language`, the font `Link`,
  * the embed header) and cache tags are set on `Astro.response`, as the route set them. `t` is the
- * kit's words under the theme's (`types.ts`). Worker-safe.
+ * kit's words under the theme's (`types.ts`). `defineTheme` (`theme.ts`) types `src/theme.ts`'s
+ * optional default export for kit mode (RFC-0050 §6). Worker-safe.
  */
 import { kitStrings } from "../kit-words.ts";
 import { linkLocalizer } from "../locales.ts";
@@ -30,6 +31,15 @@ import type { ThemeView, ViewAstro, ViewOptions, ViewThemeStrings } from "./type
 
 export { fontLinkHeader } from "./head.ts";
 export { getStaticPaths } from "./resolve.ts";
+// RFC-0050 §6: the theme hooks (`src/theme.ts`'s optional default export).
+export {
+  defineTheme,
+  TEMPLATE_KEYS,
+  type TemplateKey,
+  type ThemeComponent,
+  type ThemeDefinition,
+  type ThemeTemplates,
+} from "./theme.ts";
 export type {
   StaticPath,
   StaticPathsOptions,

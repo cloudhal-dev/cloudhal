@@ -5,7 +5,19 @@ import type { AnalyticsClient } from "./analytics-client.ts";
 import type { CommentsClient } from "./comments-client.ts";
 import { scriptsNotInlined } from "./csp.ts";
 import { watchDataDir } from "./dev-watch.ts";
-import { RESOLVED_THEME_STYLES_ID, THEME_STYLES_ID, themeStylesModule } from "./integration/kit.ts";
+import {
+  type KitOptions,
+  RESOLVED_THEME_DATA_ID,
+  RESOLVED_THEME_ID,
+  RESOLVED_THEME_STYLES_ID,
+  setupKit,
+  THEME_DATA_ID,
+  THEME_ID,
+  THEME_STYLES_ID,
+  themeDataModule,
+  themeModule,
+  themeStylesModule,
+} from "./integration/kit.ts";
 import { injectPlatformCss } from "./platform-css.ts";
 
 /** Options for the `cloudhal()` integration; made available to pages via `virtual:cloudhal/config`. */
@@ -62,6 +74,13 @@ export interface CloudhalRendererConfig {
    * included. Editing `astro.config.mjs` makes `deploy --release` refuse the project.
    */
   readonly platformCss?: boolean;
+  /**
+   * RFC-0050 §5: kit mode. The package injects the catch-all route and the endpoints switched on
+   * in `routes` (`rss`, `llms`, `search`, `sitemap`, `robots`), and the locale middleware; the
+   * project keeps only its theme (`src/theme.ts` with `templates`, the data files, theme CSS). A
+   * project route with the same pattern fails the build. Without it nothing is injected.
+   */
+  readonly kit?: KitOptions;
 }
 
 const VIRTUAL_ID = "virtual:cloudhal/config";
@@ -106,7 +125,7 @@ export function virtualConfig(
 
 /**
  * The virtual modules: the project config, in dev the built analytics and comments clients, the
- * theme hooks and the kit's theme styles (`integration/kit.ts`).
+ * theme hooks and the kit's theme modules (`integration/kit.ts`).
  */
 function configPlugin(modules: { config: unknown; client: unknown; comments: unknown }) {
   const ids: Record<string, string> = {
@@ -115,6 +134,8 @@ function configPlugin(modules: { config: unknown; client: unknown; comments: unk
     [COMMENTS_CLIENT_ID]: RESOLVED_COMMENTS_CLIENT_ID,
     [THEME_HOOKS_ID]: RESOLVED_THEME_HOOKS_ID,
     [THEME_STYLES_ID]: RESOLVED_THEME_STYLES_ID,
+    [THEME_DATA_ID]: RESOLVED_THEME_DATA_ID,
+    [THEME_ID]: RESOLVED_THEME_ID,
   };
   const bodies: Record<string, unknown> = {
     [RESOLVED_ID]: modules.config,
@@ -134,6 +155,8 @@ function configPlugin(modules: { config: unknown; client: unknown; comments: unk
         if (styles.warning) this.warn(styles.warning);
         return styles.code;
       }
+      if (id === RESOLVED_THEME_DATA_ID) return themeDataModule(root);
+      if (id === RESOLVED_THEME_ID) return themeModule(root);
       if (id === RESOLVED_THEME_HOOKS_ID)
         return existsSync(path.join(root, THEME_MODULE))
           ? `export const loadTheme = () => import("/${THEME_MODULE}");`
@@ -176,11 +199,14 @@ export function cloudhal(config: CloudhalRendererConfig): AstroIntegration {
         updateConfig,
         addMiddleware,
         injectScript,
+        injectRoute,
         config: astroConfig,
         command,
       }) => {
         devServer = command === "dev";
         injectPlatformCss(config, injectScript);
+        // RFC-0050 §5: kit mode's routes and middleware; nothing without `kit`.
+        setupKit(config, { ...astroConfig, dev: devServer, injectRoute, addMiddleware });
         const root = astroConfig.root.pathname;
         resolved = {
           ...config,
