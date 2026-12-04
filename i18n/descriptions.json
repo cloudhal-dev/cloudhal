@@ -16353,6 +16353,187 @@
   },
   "builtWith": {
     "en": "Built with Cloudhal",
-    "note": "The footer of the built-in page."
+    "note": "The footer credit, where the site shows it. Keep \"Cloudhal\"."
+  },
+  "skipToContent": {
+    "en": "Skip to content",
+    "note": "The skip link, the first thing a keyboard reaches on every page."
+  },
+  "mainMenu": {
+    "en": "Main",
+    "note": "The accessible name of the header's main menu."
+  },
+  "secondaryMenu": {
+    "en": "Secondary",
+    "note": "The accessible name of the header's second, smaller menu."
+  },
+  "menu": {
+    "en": "Menu",
+    "note": "The button that opens the phone menu, and the menu page's title."
+  },
+  "closeMenu": {
+    "en": "Close menu",
+    "note": "The button that closes the phone menu's drawer."
+  },
+  "footerMenu": {
+    "en": "Footer",
+    "note": "The accessible name of the footer's menu."
+  },
+  "legalMenu": {
+    "en": "Legal",
+    "note": "The accessible name of the footer's legal links (imprint, terms, privacy)."
+  },
+  "socialLinks": {
+    "en": "Social links",
+    "note": "The accessible name of the list of the site's social profiles."
+  },
+  "socialEmail": {
+    "en": "Email",
+    "note": "The accessible name of the site's email link among its social profiles."
+  },
+  "feedLink": {
+    "en": "RSS",
+    "note": "The footer's link to the site's RSS feed, when the site has no footer menu. Keep \"RSS\"."
+  },
+  "announcement": {
+    "en": "Announcement",
+    "note": "The accessible name of the announcement bar above the header."
+  },
+  "dismiss": {
+    "en": "Dismiss",
+    "note": "The button that closes the announcement bar."
+  },
+  "privacy": {
+    "en": "Privacy",
+    "note": "The accessible name of the consent bar."
+  },
+  "consentNotice": {
+    "en": "This site keeps only what it needs to work: no tracking cookies.",
+    "note": "The consent bar on a site that sets only the cookies it needs."
+  },
+  "consentChoices": {
+    "en": "Some parts of this site can load content from other services (videos, maps).",
+    "note": "The consent bar on a site with content from other services that waits for a choice."
+  },
+  "consentOk": {
+    "en": "OK",
+    "note": "The consent bar's only button on a site without choices."
+  },
+  "consentAll": {
+    "en": "Allow all",
+    "note": "The consent bar's button that allows content from other services."
+  },
+  "consentEssential": {
+    "en": "Only essential",
+    "note": "The consent bar's button that keeps content from other services off."
+  },
+  "privacyPolicy": {
+    "en": "Privacy policy",
+    "note": "The consent bar's link to the site's privacy policy."
+  },
+  "copied": {
+    "en": "Copied",
+    "note": "A toast after something was copied."
+  },
+  "linkCopied": {
+    "en": "Link copied",
+    "note": "A toast after a link was copied."
+  },
+  "embargoed": {
+    "en": "Embargoed until {when}. Only previews show it until then.",
+    "note": "A preview of a page that is not public yet; {when} is a date and time. Readers never see it."
+  },
+  "expired": {
+    "en": "Expired on {when}. Only previews show it now.",
+    "note": "A preview of a page that is no longer public; {when} is a date and time."
+  },
+  "machineTranslated": {
+    "en": "This page was translated automatically and has not been reviewed yet.",
+    "note": "Above a page translated by a machine, not yet checked by a person."
+  },
+  "machineReviewed": {
+    "en": "This page was translated automatically and reviewed by a person.",
+    "note": "Above a page translated by a machine and checked by a person."
+  },
+  "readOriginal": {
+    "en": "Read the original",
+    "note": "The link from a translated page to the page in its original language."
+  },
+  "notTranslated": {
+    "en": "This page isn't available in your language yet, so it is shown in its original language.",
+    "note": "Above a page shown in another language because the reader's language has none."
+  },
+  "languages": {
+    "en": "Languages",
+    "note": "The language switcher's label."
+  },
+  "search": {
+    "en": "Search",
+    "note": "The search form's button."
+  },
+  "searchLabel": {
+    "en": "Search this site",
+    "note": "The search field's accessible name."
+  },
+  "searchPlaceholder": {
+    "en": "Search the site…",
+    "note": "The search field's placeholder."
+  },
+  "searchModal.kinds.article": {
+    "en": "Articles"
+  },
+  "searchModal.kinds.page": {
+    "en": "Pages"
+  },
+  "searchModal.kinds.term": {
+    "en": "Topics"
+  },
+  "searchModal.kinds.author": {
+    "en": "Authors"
+  },
+  "searchModal.all": {
+    "en": "See all results for “{q}”",
+    "note": "The link to the full results page; {q} is what the reader typed."
+  },
+  "searchModal.none": {
+    "en": "Nothing matches “{q}”.",
+    "note": "No result; {q} is what the reader typed."
+  },
+  "searchModal.recent": {
+    "en": "Recent searches",
+    "note": "The heading of the reader's recent searches."
+  },
+  "searchModal.clear": {
+    "en": "Clear recent searches",
+    "note": "The button that forgets the recent searches."
+  },
+  "searchModal.limited": {
+    "en": "Too many searches right now.",
+    "note": "Too many searches in a short time."
+  },
+  "searchModal.error": {
+    "en": "Search is unavailable right now.",
+    "note": "The search could not be done."
+  },
+  "searchModal.updating": {
+    "en": "Search is catching up with the latest changes.",
+    "note": "The search index is still taking in the latest changes."
+  },
+  "searchModal.count": {
+    "en": "{count, plural, one {# result} other {# results}}",
+    "note": "Announced to screen readers: how many results; # is the number."
+  },
+  "searchModal.close": {
+    "en": "Close",
+    "note": "The button that closes the modal."
+  },
+  "searchModal.keys.move": {
+    "en": "move"
+  },
+  "searchModal.keys.open": {
+    "en": "open"
+  },
+  "searchModal.keys.close": {
+    "en": "close"
   }
 }
