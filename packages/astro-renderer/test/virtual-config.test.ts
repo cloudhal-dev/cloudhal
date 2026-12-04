@@ -18,6 +18,7 @@ async function configModule(target: "node" | "cloudflare", dataDir: string): Pro
     command: "sync",
     config: { root: new URL("file:///ci/runner/work/project/"), vite: {} },
     addMiddleware: () => {},
+    injectScript: () => {},
     updateConfig: (c: { vite?: { plugins?: Plugin[] } }) =>
       plugins.push(...(c.vite?.plugins ?? [])),
   });

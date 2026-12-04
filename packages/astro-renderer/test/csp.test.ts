@@ -34,6 +34,7 @@ describe("scriptsNotInlined", () => {
         vite = c.vite;
       },
       addMiddleware: (m: { entrypoint: string }) => middleware.push(m.entrypoint),
+      injectScript: () => {},
       config: { root: new URL("file:///site/"), vite: { build: { assetsInlineLimit: 0 } } },
       command: "dev",
     } as never);

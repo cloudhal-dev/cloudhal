@@ -304,6 +304,16 @@ describe.each(FROZEN)("a theme copied at %s still builds with today's packages",
     expect(feed).toContain("<title>Launch party</title>");
     expect(feed).not.toContain("Retro night");
 
+    // RFC-0050 §4: `cloudhal()` injects platform.css into the old copy too, in the nested
+    // `cloudhal` layer; the #288 rule the copy lacks (old-theme-platform-css.test.ts lists each
+    // copy's fills) reaches the built CSS
+    const assets = await readdir(path.join(dist, "_astro"));
+    const builtCss = (
+      await Promise.all(assets.filter((f) => f.endsWith(".css")).map((f) => read("_astro", f)))
+    ).join("\n");
+    expect(builtCss).toContain("@layer cloudhal{");
+    expect(builtCss).toContain("--ch-scrolly-panel-h");
+
     // No page of the build is empty (a theme that throws mid-stream leaves a bare document).
     const files = await htmlFiles(dist);
     expect(files.length).toBeGreaterThan(3);

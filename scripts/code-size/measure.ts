@@ -28,6 +28,8 @@ const IGNORED = [
   /^packages\/release-verify\/src\/generated\//,
   // Studio's message parameter types, written by `pnpm gen` from the catalogs (RFC-0032 §3).
   /^apps\/studio\/src\/i18n\/generated\//,
+  // RFC-0050 §4: compiled by scripts/platform-css.ts from src/styles/platform/*.css.
+  /^packages\/astro-renderer\/src\/styles\/platform\.css$/,
   /^packages\/ui\/src\/blocks\/kumo\//,
   /\.d\.ts$/,
   /(^|\/)(vite|vitest|astro)\.config\.[cm]?[jt]s$/,
