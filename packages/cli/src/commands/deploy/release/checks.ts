@@ -16,6 +16,7 @@ import {
   type ThemeDifference,
   themeDifferences,
 } from "./theme-check.ts";
+import { olderReleaseAdvice, themeNotes } from "./theme-notes.ts";
 
 /** Another installation, several sites, Workers Builds: refused before anything is fetched. */
 export function checkProjectShape(cfg: ProjectConfig, workersBuilds: boolean | undefined): void {
@@ -44,13 +45,15 @@ export async function checkTheme(
 ): Promise<ThemeDifference[]> {
   const diffs = await themeDifferences(projectDir, await cliStarter());
   if (diffs.length === 0) return [];
+  // RFC-0049: the same refusal, with each changed file explained from the starter index
+  const notes = await themeNotes(projectDir, diffs);
   if (!discard)
     refuseDeploy(
       "theme-differs",
-      `--release installs this CLI's official theme, and these build inputs differ from it:\n${listDifferences(diffs)}\nRun \`cloudhal deploy\` without --release to build the project as it is, or add --discard-local-theme to deploy the official theme anyway (your files stay on disk; they are not deployed).`,
+      `--release installs this CLI's official theme, and these build inputs differ from it:\n${listDifferences(diffs, false, notes)}${olderReleaseAdvice(notes)}\nRun \`cloudhal deploy\` without --release to build the project as it is, or add --discard-local-theme to deploy the official theme anyway (your files stay on disk; they are not deployed).`,
     );
   log(
-    `--discard-local-theme: the official theme is deployed; these ${diffs.length} files of the project are not:\n${listDifferences(diffs, true)}`,
+    `--discard-local-theme: the official theme is deployed; these ${diffs.length} files of the project are not:\n${listDifferences(diffs, true, notes)}`,
   );
   return diffs;
 }

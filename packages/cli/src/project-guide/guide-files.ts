@@ -22,6 +22,8 @@ export interface GuideOptions {
   /** True when that CLI runs from a source checkout: the version may not be released. */
   readonly source?: boolean;
   readonly starter?: string;
+  /** True: plan no manifest write (`doctor --fix` keeps an existing manifest as it is). */
+  readonly keepManifest?: boolean;
 }
 
 export interface GuideFile {
@@ -68,7 +70,7 @@ export function planProjectGuide(
   o: GuideOptions,
 ): GuideFile[] {
   const wanted = [
-    ...generatedFiles(o),
+    ...generatedFiles(o).filter((f) => !(o.keepManifest && f.path === MANIFEST_FILE)),
     { path: "AGENTS.md", content: upsertAgentRules(current("AGENTS.md"), renderAgentRules()) },
     { path: "CLAUDE.md", content: withClaudeImport(current("CLAUDE.md")) },
   ];

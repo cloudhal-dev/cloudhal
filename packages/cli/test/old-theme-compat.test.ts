@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { GATES_ENFORCED, SiteGraphStore } from "@cloudhal/core-ts";
 import { openLocalStore } from "@cloudhal/core-ts/local";
 import { afterAll, describe, expect, it } from "vitest";
+import { type DoctorReport, doctor } from "../src/commands/doctor.ts";
 import { init, readProjectConfig, snapshot } from "../src/index.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -231,6 +232,27 @@ describe.each(FROZEN)("a theme copied at %s still builds with today's packages",
     await cp(path.join(here, "fixtures", `theme-${version}`, "src"), path.join(projectDir, "src"), {
       recursive: true,
     });
+
+    // RFC-0049: old src/ with today's root files, so `doctor --json` reports platform_mixed, every
+    // old platform file as a released copy (not edited) and no error (the toolchain is in range)
+    const report = JSON.parse(JSON.stringify(await doctor({ projectDir }))) as DoctorReport;
+    const findings = JSON.stringify(report.findings);
+    expect(report.ok, findings).toBe(true);
+    expect(report.starter.from, findings).toBe("manifest");
+    expect(
+      report.findings.map((f) => f.code),
+      findings,
+    ).toContain("platform_mixed");
+    const edited = report.findings.find((f) => f.code === "platform_edited")?.paths ?? [];
+    expect(
+      edited.filter((p) => p.startsWith("src/")),
+      findings,
+    ).toEqual([]);
+    for (const code of ["manifest_missing", "agent_files_stale", "toolchain_skew", "cli_behind"])
+      expect(
+        report.findings.map((f) => f.code),
+        findings,
+      ).not.toContain(code);
 
     const { code, output } = await runBuild(projectDir);
     expect(code, output.slice(-4000)).toBe(0);

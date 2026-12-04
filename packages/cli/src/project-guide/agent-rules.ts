@@ -26,15 +26,15 @@ export const RULES_END = "<!-- END:cloudhal-agent-rules -->";
 export const SKILL_NAMES = ["cloudhal-theme-block", "cloudhal-site-upgrade"] as const;
 
 /**
- * RFC-0049 §7's promise as the block quotes it. Phase B: `cloudhal info` stands in for `doctor`
- * and the upgrade skill for `cloudhal upgrade`, which later phases add.
+ * RFC-0049 §7's promise as the block quotes it. The upgrade skill stands in for
+ * `cloudhal upgrade`, which phase D adds.
  */
 const STABILITY = [
   "Cloudhal is 0.x. Across 0.x releases the files you own keep working (`src/blocks.ts`,",
   "  `src/settings.ts`, `src/strings.ts`, the exports of `src/theme.ts`, and every `@cloudhal/*`",
   "  export a released starter imports; a change that would break them ships with a deprecated",
   "  fallback). Platform files keep working unedited; if you edit one, merging later changes into it",
-  "  is yours (`npx cloudhal info` lists them, with the hook to use instead). Shared and generated",
+  "  is yours (`npx cloudhal doctor` lists them, with the hook to use instead). Shared and generated",
   "  files are refreshed by tools, only in their tool-owned parts. Anything else may change in a",
   "  minor release, with a changelog entry: CLI flags, `cloudhal.json` keys, MCP tools. To upgrade,",
   "  follow the cloudhal-site-upgrade skill: it moves `astro`, `@astrojs/cloudflare` and `wrangler`",
@@ -122,8 +122,8 @@ export function renderAgentRules(): string {
     `- Skills: ${SKILL_NAMES.map((n) => code(`.agents/skills/${n}`)).join(", ")}.`,
     "  `skills/` (if present) replaces the MCP skills content agents get; it is not for you.",
     "- `deploy --release` deploys the stock theme only; a customized theme deploys with `cloudhal deploy`.",
-    "- Before you finish: run `npx cloudhal info` (it should list no edited platform files), then",
-    "  check the page in `npx cloudhal dev`.",
+    "- Before you finish: run `npx cloudhal doctor` (it lists edited platform files with their hooks;",
+    "  it should list none), then check the page in `npx cloudhal dev`.",
     `- Stability: ${STABILITY.join("\n")}`,
     RULES_END,
   ].join("\n");

@@ -4,9 +4,9 @@
  * files because the package build copies only code and a few asset types. The frontmatter uses
  * only the six spec fields (hard rule 8); Cloudhal data is in `metadata` as `cloudhal.*` strings.
  *
- * Each skill starts with `npx cloudhal info --json`, so its guidance matches the installed CLI.
- * This CLI has no `doctor` or `upgrade` yet (RFC-0049 phases C and D): the upgrade skill uses
- * `upgrade` when `--help` lists it and the manual route otherwise.
+ * Each skill starts with `npx cloudhal info --json`, so its guidance matches the installed CLI,
+ * and verifies with `npx cloudhal doctor`. This CLI has no `upgrade` yet (RFC-0049 phase D): the
+ * upgrade skill uses `upgrade` when `--help` lists it and the manual route otherwise.
  *
  * Pure (no imports), like `agent-rules.ts`.
  */
@@ -25,7 +25,7 @@ const COMPATIBILITY =
 const THEME_BLOCK: SkillText = {
   description:
     "Add or change a block type in this Cloudhal theme - declare it in src/blocks.ts, write its Astro component, map it in src/theme.ts and style it in src/styles/site.css - without editing platform files. Use when the owner wants a new kind of block (a testimonial, a pricing table, a team grid) or a different look for one.",
-  compatibility: `${COMPATIBILITY} Uses npx cloudhal info, npx cloudhal dev and the Cloudhal MCP tools list_block_types and render_page.`,
+  compatibility: `${COMPATIBILITY} Uses npx cloudhal info, npx cloudhal doctor, npx cloudhal dev and the Cloudhal MCP tools list_block_types and render_page.`,
   body: [
     "# Theme block",
     "",
@@ -38,7 +38,7 @@ const THEME_BLOCK: SkillText = {
     "3. Declare the type in `src/blocks.ts` (`blockTypes`): `name`; `title` and `description` per language; `icon`; `category`; `where` (`section`, `body`); `content` (`markdown`, or leave it out); `props`, a JSON Schema object with `additionalProperties: false`; and an `example`. Keep the file data only, with type imports only: the CLI loads it on its own.",
     "4. Write the component in `src/components/blocks/<Name>.astro`. It receives `{ props, content, contentHtml, media }` (and `section` on pages); `contentHtml` is already safe HTML. Map it in `src/theme.ts`: add `<name>: <Name>` to `blocks`.",
     "5. Put its CSS in `src/styles/site.css` (`src/styles/global.css` imports it last), scoped to the block's own class.",
-    "6. Check it. Run `npx cloudhal dev`. With the MCP tools (`npx cloudhal mcp`), `list_block_types` lists the type with your fields; add the block to a draft page through the MCP tools and `render_page` that page. Run `npx cloudhal info` again: `editedPlatform` lists nothing new.",
+    "6. Check it. Run `npx cloudhal dev`. With the MCP tools (`npx cloudhal mcp`), `list_block_types` lists the type with your fields; add the block to a draft page through the MCP tools and `render_page` that page. Run `npx cloudhal doctor`: it lists no edited platform file (`platform_edited`) and no error.",
     "",
     "## Never",
     "",
@@ -53,7 +53,7 @@ const THEME_BLOCK: SkillText = {
 const SITE_UPGRADE: SkillText = {
   description:
     "Upgrade this Cloudhal site project to a newer Cloudhal release, moving @cloudhal/* together with astro, @astrojs/cloudflare and wrangler, after showing the owner the plan. Use when the owner asks to update or upgrade Cloudhal.",
-  compatibility: `${COMPATIBILITY} Uses npx cloudhal info, npm view and npm pack (the npm registry).`,
+  compatibility: `${COMPATIBILITY} Uses npx cloudhal info, npx cloudhal doctor, npm view and npm pack (the npm registry).`,
   body: [
     "# Site upgrade",
     "",
@@ -68,7 +68,7 @@ const SITE_UPGRADE: SkillText = {
     "   2. On the owner's approval run `npx cloudhal upgrade --to <target>`, then the install command it prints, then `npx cloudhal doctor`.",
     "4. Otherwise this CLI has no `upgrade` command; plan the same change by hand:",
     "   1. In `package.json`, the new versions of every `@cloudhal/*` (exactly `<target>`, no range) and of `astro`, `@astrojs/cloudflare`, `wrangler`, `tailwindcss`, `@tailwindcss/vite` and `better-sqlite3`: the ones the target's own starter names. Read them from `package/dist/assets/starters/blog/package.json` in `npm pack @cloudhal/cli@<target>`, run in a temporary folder (run nothing from it). Every other entry and field stays as it is.",
-    "   2. Show the owner that plan. On approval change only those entries, run the project's install command (`npm install`, `pnpm install`, `yarn` or `bun install`, by its lockfile), then `npx cloudhal info`.",
+    "   2. Show the owner that plan. On approval change only those entries, run the project's install command (`npm install`, `pnpm install`, `yarn` or `bun install`, by its lockfile), then `npx cloudhal doctor`: it must report no `toolchain_skew` error.",
     "5. Check the site in `npx cloudhal dev`. Deploy only when the owner asks.",
     "",
     "## Never",
