@@ -233,6 +233,6 @@ button.ch-button--secondary {
 .ch-hero__cta,
 .ch-body
   :is(input[type="text"], input[type="search"], input[type="number"], input[type="email"], select),
-.ch-body form button[type="submit"]:not(.sr-only) {
+.ch-body form button[type="submit"]:not(.sr-only, .ch-sr-only) {
   border-radius: var(--ch-radius-control, 0.25rem);
 }

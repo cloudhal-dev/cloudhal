@@ -71,7 +71,9 @@ export async function loadMenus(r: Resolved, options: ViewOptions): Promise<View
     ? markActive(footerMenu, activeItem(footerMenu, activeRoute, ancestors))
     : undefined;
   // RFC-0025: the page's header and footer, and the menus they name beyond primary and footer.
-  const chrome = resolveChrome(site, route.kind === "page" ? route.page : undefined);
+  // RFC-0050 §7: with the theme's block types, its own hero block can carry a transparent header.
+  const page = route.kind === "page" ? route.page : undefined;
+  const chrome = resolveChrome(site, page, options.blockTypes);
   const menus: Record<string, ActiveNavItem[] | undefined> = { primary: navItems, footer };
   const extraMenus = await Promise.all(
     chrome.menus

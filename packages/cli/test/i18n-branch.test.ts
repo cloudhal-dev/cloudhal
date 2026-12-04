@@ -251,6 +251,7 @@ describe("Weblate pull request check", () => {
     expect(importedCatalog("packages/astro-renderer/src/status-strings/zh-Hans.ts")).toBe(
       "zh-Hans",
     );
+    expect(importedCatalog("packages/astro-renderer/src/kit-strings/ar.ts")).toBe("ar");
     for (const p of [
       "apps/studio/src/i18n/en.ts",
       "apps/studio/src/i18n/locales.ts",
@@ -262,6 +263,8 @@ describe("Weblate pull request check", () => {
       "apps/studio/src/i18n/lazy/x/y.de.ts",
       "packages/astro-renderer/src/status-strings/catalog.ts",
       "packages/astro-renderer/src/status-strings/en.ts",
+      "packages/astro-renderer/src/kit-strings/catalog.ts",
+      "packages/astro-renderer/src/kit-strings/en.ts",
       "scripts/i18n-exchange.ts",
     ])
       expect(importedCatalog(p), p).toBeUndefined();

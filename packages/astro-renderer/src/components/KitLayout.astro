@@ -1,0 +1,111 @@
+---
+/**
+ * The page layout of the platform kit (RFC-0050 §3): the document, its head, the bars, the
+ * header, the reading column with the preview and translation notices, the footer, the consent
+ * bar, toasts and the search modal, with the external scripts that drive them. A theme's
+ * catch-all route spreads `view.layout` (`loadView`) into it:
+ *
+ *   <KitLayout {...view.layout}>
+ *     <Fragment slot="footer-region">…</Fragment>
+ *     …the page…
+ *   </KitLayout>
+ *
+ * Slots: `head` (the end of `<head>`), `header` (replaces the header and its menu dialog),
+ * `before-main`, the default slot (inside `<main>`), `footer-region` (the footer's region, where
+ * the site places one), `footer` (replaces the footer) and `body-end` (the end of `<body>`).
+ * The theme's CSS comes through `virtual:cloudhal/theme-styles` (the project's
+ * `src/styles/global.css`). The markup contract the scripts and `platform.css` rely on is
+ * documented in `../kit-layout.ts`. Every word comes from the props or the kit catalog.
+ */
+import "virtual:cloudhal/theme-styles";
+import { CHROME_SCRIPT } from "../chrome-client.ts";
+import { type KitLayoutProps, kitModel, safeHref } from "../kit-layout.ts";
+import { PREFS_SCRIPT } from "../prefs-client.ts";
+import { SEARCH_SCRIPT } from "../search-client.ts";
+import KitFooter from "./KitFooter.astro";
+import KitHeader from "./KitHeader.astro";
+import SearchDialog from "./SearchDialog.astro";
+import SeoHead from "./SeoHead.astro";
+
+type Props = KitLayoutProps;
+const { site, meta, notice, translation, search } = Astro.props;
+const m = kitModel(Astro.props);
+const { announce, consent, bars: bw, look } = m;
+---
+<!doctype html>
+<html lang={meta.lang} dir={meta.dir ?? "ltr"} {...look.attributes} data-ch-announcement={announce?.dismissible ? announce.id : undefined}>
+  <head>
+    {/* is:inline keeps it a classic script where it is: it must run before the body paints. */}
+    {m.needsPrefs && <script is:inline src={PREFS_SCRIPT.path}></script>}
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <SeoHead meta={meta} />
+    {/* public/: static assets, answered before the Site Worker runs (no render, no analytics event) */}
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="generator" content="Cloudhal" />
+    {m.fonts.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
+    {look.style && <style set:html={look.style} />}
+    <slot name="head" />
+  </head>
+  <body class="ch-body">
+    <a class="ch-skip" href="#main">{m.words.skip}</a>
+    {announce && (
+      <div class="ch-announcement" data-tone={announce.tone} role="region" aria-label={bw.announcement}>
+        <p class="ch-announcement__text">
+          {announce.text}
+          {announce.link && <a href={safeHref(announce.link.href)}>{announce.link.label}</a>}
+        </p>
+        {announce.dismissible && (
+          <button type="button" class="ch-announcement__close" data-ch-dismiss={announce.id} aria-label={bw.dismiss} hidden>
+            <Fragment set:html={m.icon("close")} />
+          </button>
+        )}
+      </div>
+    )}
+    <slot name="header"><KitHeader site={site} model={m} /></slot>
+    <slot name="before-main" />
+    <main id="main" tabindex="-1" class="ch-main">
+      {notice && (
+        <p class="ch-gate-notice" role="status" data-gate={notice.state} data-gate-at={notice.at}>{notice.text}</p>
+      )}
+      {translation && (
+        <p class="ch-translation-notice" role="note">
+          {translation.text}
+          {translation.original && <> <a href={translation.original.href} lang={translation.original.lang} hreflang={translation.original.lang}>{translation.original.text}</a></>}
+        </p>
+      )}
+      <slot />
+    </main>
+    <slot name="footer">
+      <KitFooter site={site} model={m}>
+        {m.chrome.footer.region && <slot name="footer-region" slot="region" />}
+      </KitFooter>
+    </slot>
+    {consent && (
+      <div class="ch-consent" data-ch-bar data-ch-consent-bar data-mode={consent.mode} role="region" aria-label={bw.privacy}>
+        <p class="ch-consent__text">
+          {consent.mode === "choices" ? bw.consentChoices : bw.consentNotice}
+          {consent.policy && <a href={safeHref(consent.policy)}>{bw.privacyPolicy}</a>}
+        </p>
+        <div class="ch-consent__actions">
+          {consent.mode === "choices" ? (
+            <Fragment>
+              <button type="button" class="ch-button ch-button--secondary" data-ch-consent-choice="essential" hidden>{bw.consentEssential}</button>
+              <button type="button" class="ch-button ch-button--primary" data-ch-consent-choice="all" hidden>{bw.consentAll}</button>
+            </Fragment>
+          ) : (
+            <button type="button" class="ch-button ch-button--primary" data-ch-consent-choice="ok" hidden>{bw.consentOk}</button>
+          )}
+        </div>
+      </div>
+    )}
+    {/* RFC-0025 25d: toasts land here (a live region already in the page, so they are announced). */}
+    <div class="ch-toasts" data-ch-toasts role="status" aria-live="polite" data-copied={bw.copied} data-link-copied={bw.linkCopied}></div>
+    {m.needsScript && <script type="module" src={CHROME_SCRIPT.path}></script>}
+    {/* RFC-0029 §6: the search modal, where the deployment answers searches. */}
+    {search?.modal && <SearchDialog label={search.label} placeholder={search.placeholder} words={search.modal} />}
+    {search?.modal && <script type="module" src={SEARCH_SCRIPT.path}></script>}
+    <slot name="body-end" />
+  </body>
+</html>

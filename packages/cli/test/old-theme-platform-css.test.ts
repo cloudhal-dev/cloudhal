@@ -28,11 +28,100 @@ const SCROLLY_PANEL = {
   '@media (max-width: 767px) › .ch-scrolly[data-side="end"] > :first-child': ["min-height"],
 };
 
+/** The preview and translation notices: the box of `.ch-search-note`, in amber and sky. */
+const NOTICE = [
+  "background-color",
+  "border-color",
+  "border-radius",
+  "border-style",
+  "border-width",
+  "color",
+  "font-size",
+  "line-height",
+  "margin-bottom",
+  "padding-block",
+  "padding-inline",
+];
+
+/**
+ * RFC-0050 phase C: `KitLayout`'s own elements, styled by `.ch-*` rules instead of utilities.
+ * Every frozen copy gains them, and none changes how it looks: the names its markup lacks
+ * (`.ch-main`, `.ch-sr-only`, the menu link classes, `.ch-footer__legal-nav`, `--ch-measure`)
+ * match nothing in it, and on `.ch-body` and the two notices its own utilities set the same values
+ * in a layer above. The live-surfaces radius rule now also skips `.ch-sr-only` buttons; the copy's
+ * own unlayered `:not(.sr-only)` rule covers the same elements.
+ */
+const KIT_LAYOUT = {
+  '.ch-body form button[type="submit"]:not(.sr-only, .ch-sr-only)': ["border-radius"],
+  ".ch-body": ["-moz-osx-font-smoothing", "-webkit-font-smoothing", "min-height"],
+  ".ch-footer__current": ["color"],
+  ".ch-footer__legal-nav": ["display", "flex-wrap", "gap"],
+  ".ch-gate-notice": NOTICE,
+  ".ch-header__current": ["color"],
+  ".ch-main": ["margin-inline", "max-width", "padding-bottom", "padding-inline"],
+  ".ch-sr-only": [
+    "border-width",
+    "clip-path",
+    "height",
+    "margin",
+    "overflow",
+    "padding",
+    "position",
+    "white-space",
+    "width",
+  ],
+  ".ch-translation-notice": NOTICE,
+  ":root": ["--ch-measure"],
+  "@media (hover: hover) › .ch-footer__link:hover": ["color"],
+  "@media (hover: hover) › .ch-header__link:hover": ["color"],
+};
+
+/** The slide's page transition, gated on no reduced motion (RFC-0050 phase D1, below). */
+const SLIDE = (side: "old" | "new") =>
+  `@media (prefers-reduced-motion: no-preference) › :root[data-ch-page-transition="slide"]:is([data-ch-motion="standard"], [data-ch-motion="expressive"])::view-transition-${side}(root)`;
+
+/**
+ * RFC-0050 phase D1: the rules that relied on `!important` (dropped inside the layer) win without
+ * it. The motion pause gains `:not(#ch-paused)`; the rules they override apply only without
+ * reduced motion (the carousel's smooth scroll, the search dialog's and the overlays' transitions,
+ * the slide page transition) or skip `[hidden]` (the pause toggle). The new selectors are fills by
+ * key, but none changes how an old copy looks: each sets the values the copy's own unlayered rule
+ * already sets, and the copy keeps its own `!important` overrides, which beat any layered rule.
+ */
+const NO_IMPORTANT = {
+  ":root[data-ch-motion-paused]:not(#ch-paused) *": ["animation-play-state"],
+  ":root[data-ch-motion-paused]:not(#ch-paused) :after": ["animation-play-state"],
+  ":root[data-ch-motion-paused]:not(#ch-paused) :before": ["animation-play-state"],
+  '@media (prefers-reduced-motion: no-preference) › :root:is([data-ch-motion="standard"], [data-ch-motion="expressive"]) .ch-motion-toggle:not([hidden])':
+    [
+      "align-items",
+      "background",
+      "border",
+      "border-radius",
+      "color",
+      "cursor",
+      "display",
+      "font-size",
+      "gap",
+      "margin",
+      "padding",
+      "width",
+    ],
+  '@media (prefers-reduced-motion: no-preference) › :root:not([data-ch-motion="none"]) .ch-carousel__track':
+    ["scroll-behavior"],
+  '@media (prefers-reduced-motion: no-preference) › :root:not([data-ch-motion="none"]) .ch-search-dialog':
+    ["transition"],
+  '@media (prefers-reduced-motion: no-preference) › :root:not([data-ch-motion="none"]) :is(.ch-dialog, .ch-popover, .ch-tooltip)':
+    ["transition"],
+  [SLIDE("new")]: ["animation-name"],
+  [SLIDE("old")]: ["animation-name"],
+};
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
-  "v0.3.10": SCROLLY_PANEL,
-  "v0.4.0": SCROLLY_PANEL,
-  "v0.5.0": SCROLLY_PANEL,
-  "v0.8.0": SCROLLY_PANEL,
+  "v0.3.10": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
+  "v0.4.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
+  "v0.5.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
+  "v0.8.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
 };
 
 describe("what platform.css fills in for old theme copies", () => {

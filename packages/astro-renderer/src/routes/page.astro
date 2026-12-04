@@ -1,0 +1,76 @@
+---
+/**
+ * The kit's catch-all route (RFC-0050 §5, §6), injected at `/[...path]` in kit mode: the starter's
+ * `src/pages/[...path].astro`, with the theme's parts read from `virtual:cloudhal/theme` and its
+ * data from `virtual:cloudhal/theme-data` (`../view/theme.ts`). `loadView` answers the request or
+ * returns the `Response` that answers it instead; `KitLayout` (or the theme's `layout`, which
+ * wraps it) draws the page; `pageParts` (`../view/templates.ts`) gives every template exactly the
+ * props the starter's route gave it, plus `view`. A page draws the package's `Sections`; an entry
+ * its breadcrumbs, the entry, its terms, related posts, then the package's `Comments`; the `/menu`
+ * page is the kit's own. The theme's `head` and `bodyEnd` go to the layout's `head` and `body-end`
+ * slots (bundled scripts only, `KitHook`).
+ */
+import config from "virtual:cloudhal/config";
+import themeModule from "virtual:cloudhal/theme";
+import data from "virtual:cloudhal/theme-data";
+import Comments from "../components/Comments.astro";
+import type KitHook from "../components/KitHook.astro";
+import KitLayout from "../components/KitLayout.astro";
+import MenuPanel from "../components/MenuPanel.astro";
+import Sections from "../components/Sections.astro";
+import { loadView, getStaticPaths as viewPaths } from "../view/index.ts";
+import { pageParts } from "../view/templates.ts";
+import { kitTheme, kitViewOptions, themeBlockTypes } from "../view/theme.ts";
+
+export function getStaticPaths() {
+  return viewPaths(kitViewOptions(config, data, themeModule));
+}
+
+// RFC-0043 §1.8 (#167): after a page threw, Astro renders this catch-all as its error route
+// (`/500` matches it) with the original path. Throw again: Astro then answers an empty 500 that
+// the Site Worker turns into the `error` page with a reference, instead of this route's 404.
+const renderError = (Astro.props as { error?: unknown }).error;
+if (renderError !== undefined) throw renderError;
+const theme = kitTheme(themeModule);
+const view = await loadView(Astro, kitViewOptions(config, data, themeModule));
+// The not-published page, a locale or site redirect, a 410.
+if (view instanceof Response) return view;
+const parts = pageParts(view, theme, themeBlockTypes(data));
+const Layout = (theme.layout ?? KitLayout) as typeof KitLayout;
+const layoutProps = theme.layout ? { ...view.layout, view } : view.layout;
+const Head = theme.head as typeof KitHook | undefined;
+const BodyEnd = theme.bodyEnd as typeof KitHook | undefined;
+const T = theme.templates as Record<string, typeof KitHook | undefined>;
+const Breadcrumbs = T.breadcrumbs;
+const Entry = T.entry;
+const PostTerms = T.postTerms;
+const RelatedPosts = T.relatedPosts;
+const Archive = T.archive;
+const Search = T.search;
+const NotFound = T.notFound;
+const menu = parts.menu;
+---
+<Layout {...layoutProps}>
+  {Head && <Fragment slot="head"><KitHook name="head"><Head view={view} /></KitHook></Fragment>}
+  {parts.footerRegion && (
+    <Fragment slot="footer-region">
+      <Sections {...parts.footerRegion} />
+    </Fragment>
+  )}
+  {menu && (
+    <div class="ch-menu-page">
+      <h1>{menu.title}</h1>
+      <MenuPanel {...menu.panel} />
+    </div>
+  )}
+  {parts.sections && <Sections {...parts.sections} />}
+  {parts.breadcrumbs && Breadcrumbs && <Breadcrumbs {...parts.breadcrumbs} />}
+  {parts.entry && Entry && <Entry {...parts.entry} />}
+  {parts.postTerms && PostTerms && <PostTerms {...parts.postTerms} />}
+  {parts.relatedPosts && RelatedPosts && <RelatedPosts {...parts.relatedPosts} />}
+  {parts.comments && <Comments {...parts.comments} />}
+  {parts.archive && Archive && <Archive {...parts.archive} />}
+  {parts.search && Search && <Search {...parts.search} />}
+  {parts.notFound && NotFound && <NotFound {...parts.notFound} />}
+  {BodyEnd && <Fragment slot="body-end"><KitHook name="bodyEnd"><BodyEnd view={view} /></KitHook></Fragment>}
+</Layout>

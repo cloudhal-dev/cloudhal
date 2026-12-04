@@ -1,0 +1,118 @@
+---
+/**
+ * The site header (RFC-0025 §2) and its phone menu: the brand, the second menu, the main menu
+ * (groups as popovers), the actions (buttons, the language switcher, the search field) and the
+ * menu button, a disclosure or a link that opens the drawer or full-screen dialog. `KitLayout`
+ * draws it unless a theme fills the `header` slot; the markup contract is in `../kit-layout.ts`.
+ */
+import type { Site } from "@cloudhal/core-contracts";
+import type { KitModel } from "../kit-layout.ts";
+import { safeHref } from "../kit-layout.ts";
+import MenuPanel from "./MenuPanel.astro";
+import NavLink from "./NavLink.astro";
+import NavMenu from "./NavMenu.astro";
+
+interface Props {
+  site: Site;
+  model: KitModel;
+}
+const { site, model: m } = Astro.props;
+const { languages, searchAction: search } = m;
+const h = m.chrome.header;
+const w = m.words;
+const brand = site.brand;
+const header = { on: "ch-header__current", off: "ch-header__link" };
+const panel = {
+  iconWeight: m.iconWeight,
+  iconSet: m.iconSet,
+  nav: m.headerNav,
+  utility: m.utilityNav,
+  search: m.searchAction,
+  words: w,
+};
+---
+{!h.hidden && (
+  <header
+    class="ch-header"
+    data-layout={h.layout}
+    data-behavior={h.behavior}
+    data-width={h.width}
+    data-surface={h.surface}
+    data-collapse={m.collapse}
+    data-shrink={h.shrink ? "" : undefined}
+    data-transparent={h.transparent ? "" : undefined}
+    data-over={h.transparent ? h.over : undefined}
+  >
+    <div class="ch-header__inner">
+      <a href="/" class="ch-header__brand">
+        {brand?.logo ? (
+          <Fragment>
+            <img class="ch-logo" data-size={brand.logoHeight ?? "m"} data-variant={brand.logoDark ? "light" : undefined} src={brand.logo.src} alt={brand.logo.alt || site.name} />
+            {brand.logoDark && <img class="ch-logo" data-size={brand.logoHeight ?? "m"} data-variant="dark" src={brand.logoDark.src} alt={brand.logoDark.alt || site.name} />}
+          </Fragment>
+        ) : (
+          site.name
+        )}
+      </a>
+      {m.utilityNav.length > 0 && (
+        <nav class="ch-header__utility" aria-label={w.secondary}>
+          {m.utilityNav.map((item) => <NavLink item={item} {...header} />)}
+        </nav>
+      )}
+      {m.headerNav.length > 0 && (
+        <nav class="ch-header__nav" aria-label={w.main}>
+          {m.headerNav.map((item, i) => item.children.length > 0 ? <NavMenu item={item} {...header} popover={`ch-sub-${i}`} iconWeight={m.iconWeight} iconSet={m.iconSet} /> : <NavLink item={item} {...header} />)}
+        </nav>
+      )}
+      {m.actions.length > 0 && (
+        <div class="ch-header__actions">
+          {m.actions.map((a) =>
+            a.kind === "button" && a.label && a.href ? (
+              <a class={`ch-button ch-button--${a.variant ?? "primary"}`} href={safeHref(a.href)}>{a.label}</a>
+            ) : a.kind === "locale" && languages ? (
+              <details class="ch-languages">
+                <summary>{languages.label}</summary>
+                <ul>
+                  {languages.items.map((l) => <li><a href={l.href} lang={l.locale} hreflang={l.locale} aria-current={l.current ? "true" : undefined}>{l.name}</a></li>)}
+                </ul>
+              </details>
+            ) : a.kind === "search" && search ? (
+              <form class="ch-header-search" method="get" action="/search" role="search" data-ch-search-open={search.modal ? "" : undefined}>
+                <label for="ch-header-q" class="ch-sr-only">{search.label}</label>
+                <input id="ch-header-q" type="search" name="q" value={search.query ?? ""} maxlength="200" placeholder={search.placeholder} />
+                <button type="submit" class="ch-sr-only">{search.button}</button>
+              </form>
+            ) : null,
+          )}
+        </div>
+      )}
+      {(m.headerNav.length > 0 || m.utilityNav.length > 0 || m.searchAction) && (
+        <div class="ch-menu-slot">
+          {m.dialog ? (
+            <a class="ch-menu__open" href="/menu" data-ch-dialog="ch-menu">
+              <Fragment set:html={m.icon("menu")} />
+              {w.menu}
+            </a>
+          ) : (
+            <details class="ch-menu">
+              <summary class="ch-menu__open">
+                <Fragment set:html={m.icon("menu")} />
+                {w.menu}
+              </summary>
+              <MenuPanel {...panel} idSuffix="drop" />
+            </details>
+          )}
+        </div>
+      )}
+    </div>
+  </header>
+)}
+{!h.hidden && m.dialog && (
+  <dialog id="ch-menu" class="ch-menu__dialog" data-style={h.mobileStyle} aria-label={w.menu}>
+    <div class="ch-menu__bar">
+      <span class="ch-header__brand">{site.name}</span>
+      <form method="dialog"><button class="ch-menu__close" type="submit">{w.closeMenu}</button></form>
+    </div>
+    <MenuPanel {...panel} idSuffix="dialog" />
+  </dialog>
+)}

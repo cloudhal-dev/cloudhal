@@ -1,0 +1,9 @@
+/*
+ * RFC-0050 (kit-thin fixture): a thin project's stylesheet. The platform rules come from the
+ * package (`platform.css`, injected into every page); this file holds only the theme's own CSS.
+ */
+@import "tailwindcss" source("..");
+
+.promo-hero {
+  padding-block: 6rem 3rem;
+}

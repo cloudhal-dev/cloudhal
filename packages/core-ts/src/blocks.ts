@@ -12,6 +12,7 @@
  */
 
 import { ICON_NAMES } from "./icon-names.ts";
+import { checkOverlaysHeader, type HeroSurface } from "./overlays-header.ts";
 
 /** A string, or one per UI locale (`en` required). */
 export type Localized = string | Readonly<Record<string, string>>;
@@ -101,6 +102,8 @@ export interface BlockType {
    */
   content?: "markdown" | "none";
   example: { props: Readonly<Record<string, unknown>>; markdown?: string };
+  /** RFC-0050 §7: the hero surface it paints as a page's first section (section blocks only). */
+  overlaysHeader?: HeroSurface;
 }
 
 export const BLOCK_NAME = /^[a-z][a-z0-9-]{1,40}$/;
@@ -544,7 +547,7 @@ export class BlockTypeError extends Error {
 
 const SCALAR = new Set(["string", "number", "integer", "boolean"]);
 
-/** Problems with one block type (name, places, schema, body-scalar rule, example). */
+/** Problems with one block type (name, places, schema, body-scalar rule, example, hero surface). */
 export function checkBlockType(t: unknown): string[] {
   const issues: string[] = [];
   if (!isObj(t)) return ["a block type is an object"];
@@ -556,15 +559,12 @@ export function checkBlockType(t: unknown): string[] {
   if (t.title === undefined) loc.push({ path: "title", message: "required" });
   checkLocalized(t.description, "description", loc);
   for (const i of loc) issues.push(at(`${i.path}: ${i.message}`));
-  const where = t.where;
-  if (
-    !Array.isArray(where) ||
-    where.length === 0 ||
-    !where.every((w) => w === "section" || w === "body")
-  )
+  const where: unknown[] = Array.isArray(t.where) ? t.where : [];
+  if (!where.length || !where.every((w) => w === "section" || w === "body"))
     issues.push(at("where: section and/or body"));
   if (t.content !== undefined && t.content !== "markdown" && t.content !== "none")
     issues.push(at("content: markdown or none"));
+  for (const m of checkOverlaysHeader(t)) issues.push(at(m));
   for (const i of checkPropsSchema(t.props)) issues.push(at(`props${i.path}: ${i.message}`));
   if (issues.length) return issues;
   const type = t as unknown as BlockType;

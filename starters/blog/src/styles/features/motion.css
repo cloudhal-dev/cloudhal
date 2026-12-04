@@ -243,10 +243,15 @@
     );
   }
 }
-/* The reader's pause control (RFC-0024 §1) stops every loop on the page, ambient layers included. */
-:root[data-ch-motion-paused] *,
-:root[data-ch-motion-paused] *::before,
-:root[data-ch-motion-paused] *::after {
+/*
+ * The reader's pause control (RFC-0024 §1) stops every loop on the page, ambient layers included.
+ * `:not(#ch-paused)` matches every root and lifts the rule above every animation rule of the
+ * platform (an id beats their classes), so it wins in platform.css's layer, where `!important` is
+ * dropped (RFC-0050 §4).
+ */
+:root[data-ch-motion-paused]:not(#ch-paused) *,
+:root[data-ch-motion-paused]:not(#ch-paused) *::before,
+:root[data-ch-motion-paused]:not(#ch-paused) *::after {
   animation-play-state: paused !important;
 }
 .ch-motion {

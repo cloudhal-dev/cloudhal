@@ -54,6 +54,8 @@
     "./embeds": "./src/embed-client.ts",
     "./theme-settings": "./src/theme-settings.ts",
     "./kit": "./src/kit.ts",
+    "./kit-layout": "./src/kit-layout.ts",
+    "./kit-words": "./src/kit-words.ts",
     "./view": "./src/view/index.ts",
     "./surfaces": "./src/surfaces.ts",
     "./chrome": "./src/chrome-client.ts",
@@ -266,6 +268,14 @@
       "./kit": {
         "types": "./dist/src/kit.d.ts",
         "default": "./dist/src/kit.js"
+      },
+      "./kit-layout": {
+        "types": "./dist/src/kit-layout.d.ts",
+        "default": "./dist/src/kit-layout.js"
+      },
+      "./kit-words": {
+        "types": "./dist/src/kit-words.d.ts",
+        "default": "./dist/src/kit-words.js"
       },
       "./view": {
         "types": "./dist/src/view/index.d.ts",

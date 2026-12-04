@@ -187,7 +187,9 @@
     animation: ch-loop-gradient 14s ease-in-out infinite alternate;
   }
 }
-/* The reader's pause control: only where something actually moves on its own, once a page. */
+/* The reader's pause control: only where something actually moves on its own, once a page. A
+   hidden one stays hidden: the rule that shows it skips `[hidden]`, so no `!important` is needed
+   in platform.css's layer (RFC-0050 §4). */
 .ch-motion-toggle {
   display: none;
 }
@@ -195,7 +197,8 @@
   display: none !important;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:is([data-ch-motion="standard"], [data-ch-motion="expressive"]) .ch-motion-toggle {
+  :root:is([data-ch-motion="standard"], [data-ch-motion="expressive"])
+    .ch-motion-toggle:not([hidden]) {
     display: flex;
     width: fit-content;
     margin: calc(var(--spacing) * 4) auto 0;

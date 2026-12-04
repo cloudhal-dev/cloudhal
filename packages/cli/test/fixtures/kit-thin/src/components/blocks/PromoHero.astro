@@ -1,0 +1,14 @@
+---
+/**
+ * The `promo-hero` block (src/blocks.ts): a page's opening band on the inverse surface. Its type
+ * declares `overlaysHeader: "inverse"`, so the transparent header stands on it (RFC-0050 §7).
+ */
+interface Props {
+  props: { heading: string; text?: string };
+}
+const { props } = Astro.props;
+---
+<section class="ch-band promo-hero" data-surface="inverse">
+  <h1>{props.heading}</h1>
+  {props.text && <p>{props.text}</p>}
+</section>

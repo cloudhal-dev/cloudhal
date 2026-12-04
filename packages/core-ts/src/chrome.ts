@@ -7,8 +7,11 @@
  * Worker-safe.
  */
 import type { Asset, Page, Site, SurfaceSection } from "@cloudhal/core-contracts";
-import type { PropsSchema } from "./blocks.ts";
+import type { BlockType, PropsSchema } from "./blocks.ts";
 import { assetUrl } from "./media/types.ts";
+import { blockHeroSurface, HERO_SURFACES, type HeroSurface } from "./overlays-header.ts";
+
+export { HERO_SURFACES, type HeroSurface } from "./overlays-header.ts";
 
 export type SiteChrome = NonNullable<Site["chrome"]>;
 export type ChromeHeader = NonNullable<SiteChrome["header"]>;
@@ -110,14 +113,17 @@ export interface ResolvedChrome {
  * The chrome a page shows: the site's settings over the defaults (the former header: the site
  * name, the primary menu and search, in the reading column; the former footer: the credit and
  * the footer menu, or RSS), then the page's own `chrome` (a hidden header, a minimal footer).
+ * `blockTypes` (RFC-0050 §7): the theme's block types, so a first section whose type declares
+ * `overlaysHeader` counts as a hero; without them only built-in surfaces do.
  */
 export function resolveChrome(
   site: Pick<Site, "chrome">,
   page?: (Pick<Page, "chrome"> & Partial<Pick<Page, "sections">>) | undefined,
+  blockTypes?: readonly Pick<BlockType, "name" | "overlaysHeader">[] | undefined,
 ): ResolvedChrome {
   // A transparent header needs a loud first band to stand on (RFC-0025 §2): its text takes that
   // surface's text role, so contrast holds; anywhere else it stays solid.
-  const over = page ? heroSurface(page) : undefined;
+  const over = page ? heroSurface(page, blockTypes) : undefined;
   const wantsTransparent =
     page?.chrome?.header === "transparent" || site.chrome?.header?.overHero === "transparent";
   const h = site.chrome?.header ?? {};
@@ -183,19 +189,21 @@ export function resolveChrome(
   };
 }
 
-/** The surfaces loud enough for a transparent header to stand on (their text role is light or dark enough). */
-export const HERO_SURFACES = ["inverse", "brand", "accent", "gradient"] as const;
-export type HeroSurface = (typeof HERO_SURFACES)[number];
 const TONE_HERO: Record<string, HeroSurface> = { inverse: "inverse", brand: "brand" };
 
 /**
  * The loud surface a page opens with: its first section a generated surface whose root is (or
  * starts with, three levels deep at most) a `Band` painted `inverse`, `brand`, `accent` or
  * `gradient` (an old `tone` counts), or a hero `Carousel` whose slides all open with the same such
- * band (RFC-0027 27e). Undefined otherwise.
+ * band (RFC-0027 27e); or (RFC-0050 §7) a block whose type in `blockTypes` declares
+ * `overlaysHeader`. Undefined otherwise.
  */
-export function heroSurface(page: Partial<Pick<Page, "sections">>): HeroSurface | undefined {
+export function heroSurface(
+  page: Partial<Pick<Page, "sections">>,
+  blockTypes?: readonly Pick<BlockType, "name" | "overlaysHeader">[] | undefined,
+): HeroSurface | undefined {
   const first = page.sections?.[0];
+  if (first?.kind === "component") return blockHeroSurface(first, blockTypes);
   if (!first || first.kind !== "surface") return undefined;
   const byId = new Map(first.components.map((c) => [c.id, c]));
   const childIds = (c: (typeof first.components)[number]) =>

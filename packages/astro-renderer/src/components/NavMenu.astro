@@ -9,9 +9,8 @@
  * (RFC-0025 25d) opens one wide panel under the header instead: each child group is a column of its
  * links (a child with no children of its own joins a first column of links).
  */
-import type { ActiveNavItem } from "@cloudhal/astro-renderer/navigation";
-import { renderIcon } from "@cloudhal/core-ts/icons";
-import { iconSet } from "../icons.ts";
+import { type IconSet, renderIcon } from "@cloudhal/core-ts/icons";
+import type { ActiveNavItem } from "../navigation.ts";
 import NavLink from "./NavLink.astro";
 
 interface Props {
@@ -24,8 +23,10 @@ interface Props {
   popover?: string | undefined;
   /** RFC-0026 26c: the site's icon weight. */
   iconWeight?: string | undefined;
+  /** RFC-0026 26d: the theme's own icon drawings. */
+  iconSet?: IconSet | undefined;
 }
-const { item, on, off, level = 1, popover, iconWeight } = Astro.props;
+const { item, on, off, level = 1, popover, iconWeight, iconSet } = Astro.props;
 const icon = (name: string, className?: string) =>
   renderIcon(name, { className, weight: iconWeight, set: iconSet });
 const MAX_LEVEL = 3;
@@ -64,7 +65,7 @@ const loose = mega ? item.children.filter((c) => c.children.length === 0) : [];
         {item.children.map((child) => (
           <li>
             {child.children.length > 0 && level + 1 < MAX_LEVEL ? (
-              <Astro.self item={child} on={on} off={off} level={level + 1} iconWeight={iconWeight} />
+              <Astro.self item={child} on={on} off={off} level={level + 1} iconWeight={iconWeight} iconSet={iconSet} />
             ) : (
               <NavLink item={child} on={on} off={off} />
             )}
@@ -84,7 +85,7 @@ const loose = mega ? item.children.filter((c) => c.children.length === 0) : [];
     {item.children.map((child) => (
       <li>
         {child.children.length > 0 && level + 1 < MAX_LEVEL ? (
-          <Astro.self item={child} on={on} off={off} level={level + 1} iconWeight={iconWeight} />
+          <Astro.self item={child} on={on} off={off} level={level + 1} iconWeight={iconWeight} iconSet={iconSet} />
         ) : (
           <NavLink item={child} on={on} off={off} />
         )}

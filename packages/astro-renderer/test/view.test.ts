@@ -11,6 +11,7 @@ import { seedStarterSite } from "@cloudhal/core-ts";
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { listCacheTag, nodeCacheTag, siteCacheTag, termCacheTag } from "../src/cache-tags.ts";
+import { en } from "../src/kit-strings/en.ts";
 import { resetSource } from "../src/runtime.ts";
 import {
   getStaticPaths,
@@ -30,14 +31,22 @@ vi.mock("@cloudhal/astro-renderer/runtime", async (importOriginal) => {
   };
 });
 
-/** Every word as its own key, so a view's words show where they came from. */
-const words = (locale: string): ViewStrings =>
-  new Proxy({} as ViewStrings, {
-    get: (_t, key) =>
-      key === "embargoed" || key === "expired"
-        ? (when: string) => `${String(key)} ${when}`
-        : `${String(key)}:${locale}`,
-  });
+/**
+ * Every word as its own key, so a view's words show where they came from: the theme carries the
+ * kit's plain words too (as the starter's `strings.ts` does), except the search modal's.
+ */
+const words = (locale: string): ViewStrings => {
+  const own = Object.fromEntries(
+    [...Object.keys(en), "notFoundTitle", "yes", "no"]
+      .filter((k) => k !== "searchModal")
+      .map((k) => [k, `${k}:${locale}`]),
+  );
+  return {
+    ...own,
+    embargoed: (when: string) => `embargoed ${when}`,
+    expired: (when: string) => `expired ${when}`,
+  } as unknown as ViewStrings;
+};
 
 let dir: string;
 let local: LocalStore;
@@ -74,9 +83,9 @@ function astro(url: string) {
   };
 }
 
-async function view(url: string) {
+async function view(url: string, opts: ViewOptions = options()) {
   const a = astro(url);
-  const v = await loadView(a, options());
+  const v = await loadView(a, opts);
   return { a, v };
 }
 
@@ -243,5 +252,30 @@ describe("loadView: views", () => {
     expect(menu.menu).toBe(true);
     expect(menu.head.title).toBe("menu:en · View");
     expect(menu.head.canonical).toBe("https://blog.example/menu");
+  });
+});
+
+describe("loadView: words (RFC-0050 §3)", () => {
+  /** A theme with only its own words: the kit's come from the catalog. */
+  const lean = (): ViewOptions => ({
+    ...options(),
+    strings: () => ({ notFoundTitle: "Gone", yes: "Yes", no: "No" }),
+  });
+
+  it("fills the words a theme does not carry from the kit catalog", async () => {
+    const { v } = await view("/", lean());
+    const page = asView(v);
+    expect(page.t.skipToContent).toBe(en.skipToContent);
+    expect(page.t.notFoundTitle).toBe("Gone");
+    expect(page.t.searchModal.count).toEqual({ one: "# result", other: "# results" });
+    expect(page.t.embargoed("tomorrow")).toBe(en.embargoed.replace("{when}", "tomorrow"));
+    expect(page.layout.words.skip).toBe(en.skipToContent);
+    expect(page.layout.barWords.consentOk).toBe(en.consentOk);
+  });
+
+  it("puts the theme's words over the kit's", async () => {
+    const { v } = await view("/");
+    expect(asView(v).t.skipToContent).toBe("skipToContent:en");
+    expect(asView(v).t.searchModal.close).toBe(en.searchModal.close);
   });
 });

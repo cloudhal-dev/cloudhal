@@ -1,0 +1,20 @@
+---
+/**
+ * A theme's `head` or `bodyEnd` hook (RFC-0050 §6), drawn by the kit route into `KitLayout`'s
+ * `head` or `body-end` slot: its HTML without inline scripts, which `SITE_CSP` blocks
+ * (`bundledScriptsOnly`, `../view/hooks.ts`). Use a bundled `<script>` (Astro's default) instead.
+ */
+import { bundledScriptsOnly } from "../view/hooks.ts";
+
+interface Props {
+  /** `head` or `bodyEnd`, for the warning. */
+  name: string;
+}
+const html = Astro.slots.has("default") ? await Astro.slots.render("default") : "";
+const hook = bundledScriptsOnly(html);
+if (hook.dropped > 0)
+  console.warn(
+    `cloudhal: the theme's ${Astro.props.name} hook has ${hook.dropped} inline script(s), which SITE_CSP blocks: left out (use a bundled <script>)`,
+  );
+---
+<Fragment set:html={hook.html} />

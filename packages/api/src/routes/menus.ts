@@ -61,7 +61,7 @@ export interface MenuSummary {
   depth: number;
 }
 
-/** One menu as the preview renders it (the starter's `Base.astro` rules). */
+/** One menu as the preview renders it (`KitLayout`'s header and footer rules, RFC-0050 §3). */
 export interface MenuPreview {
   key: string;
   /** No menu under this key: the theme's derived default (today's header, the default footer). */

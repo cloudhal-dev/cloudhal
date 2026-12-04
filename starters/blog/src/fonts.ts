@@ -1,6 +1,6 @@
 /**
  * The font files each pairing (RFC-0023 §2, `typePairing` in settings.ts) needs first: its latin
- * subsets, preloaded by layouts/Base.astro so headings do not swap late. The latin-ext files
+ * subsets, preloaded by `KitLayout` (`loadView`'s `fonts`) so headings do not swap late. The latin-ext files
  * (Turkish and other accented letters) load on demand through fonts.css's unicode ranges.
  */
 export const PAIRING_PRELOADS: Readonly<Record<string, readonly string[]>> = {

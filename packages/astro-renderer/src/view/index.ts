@@ -11,12 +11,14 @@
  *   const view = await loadView(Astro, { config, strings, ARCHIVE_PAGE_SIZE, … });
  *   if (view instanceof Response) return view;
  *   ---
- *   <Base {...view.layout}>…</Base>
+ *   <KitLayout {...view.layout}>…</KitLayout>
  *
  * The response's status (404), headers (search's `no-store`, `content-language`, the font `Link`,
- * the embed header) and cache tags are set on `Astro.response`, as the route set them. Phase A
- * keeps today's shapes; see `types.ts` for the names phase C grows. Worker-safe.
+ * the embed header) and cache tags are set on `Astro.response`, as the route set them. `t` is the
+ * kit's words under the theme's (`types.ts`). `defineTheme` (`theme.ts`) types `src/theme.ts`'s
+ * optional default export for kit mode (RFC-0050 §6). Worker-safe.
  */
+import { kitStrings } from "../kit-words.ts";
 import { linkLocalizer } from "../locales.ts";
 import { loadAssetIndex, type MediaContext, placeholderBudget } from "../media.ts";
 import { siteOrigin } from "../seo.ts";
@@ -25,10 +27,19 @@ import { loadHead } from "./head.ts";
 import { layoutProps } from "./layout.ts";
 import { loadMenus } from "./menus.ts";
 import { resolveRequest } from "./resolve.ts";
-import type { ThemeView, ViewAstro, ViewOptions, ViewStrings } from "./types.ts";
+import type { ThemeView, ViewAstro, ViewOptions, ViewThemeStrings } from "./types.ts";
 
 export { fontLinkHeader } from "./head.ts";
 export { getStaticPaths } from "./resolve.ts";
+// RFC-0050 §6: the theme hooks (`src/theme.ts`'s optional default export).
+export {
+  defineTheme,
+  TEMPLATE_KEYS,
+  type TemplateKey,
+  type ThemeComponent,
+  type ThemeDefinition,
+  type ThemeTemplates,
+} from "./theme.ts";
 export type {
   StaticPath,
   StaticPathsOptions,
@@ -40,10 +51,11 @@ export type {
   ViewRoute,
   ViewSearchForm,
   ViewStrings,
+  ViewThemeStrings,
 } from "./types.ts";
 
 /** One request's view, or the `Response` that answers it (see the module comment). */
-export async function loadView<S extends ViewStrings>(
+export async function loadView<S extends ViewThemeStrings>(
   astro: ViewAstro,
   options: ViewOptions<S>,
 ): Promise<ThemeView<S> | Response> {
@@ -70,7 +82,9 @@ export async function loadView<S extends ViewStrings>(
     // RFC-0038: entry links follow the site's collection permalinks.
     permalinks: site,
   };
-  const t = options.strings(locale, site.theme.config?.strings);
+  // RFC-0050 §3: the site's overrides, then the theme's words, then the kit catalog.
+  const overrides = site.theme.config?.strings;
+  const t = { ...kitStrings(locale, overrides), ...options.strings(locale, overrides) };
   const menus = await loadMenus(resolved, options);
   const data = await loadRouteData(astro, {
     resolved,
@@ -80,7 +94,15 @@ export async function loadView<S extends ViewStrings>(
     relatedPosts: options.RELATED_POSTS,
   });
   const head = await loadHead(astro, { resolved, origin, media, terms: data.terms, t, options });
-  const layout = layoutProps({ config: options.config, resolved, menus, origin, t, ...head });
+  const layout = layoutProps({
+    config: options.config,
+    resolved,
+    menus,
+    origin,
+    t,
+    theme: options,
+    ...head,
+  });
   return {
     route,
     menu: resolved.isMenu,

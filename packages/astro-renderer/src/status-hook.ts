@@ -1,6 +1,6 @@
 /**
  * The theme hook for status pages (RFC-0043 §1.7): a theme may export `statusPage(state, ctx)`
- * from `src/theme.ts` and return its own document. The renderer keeps the status code, the
+ * from `src/theme.ts` (or put it in `defineTheme({ … })`, RFC-0050 §6) and return its own document. The renderer keeps the status code, the
  * headers and the CSP (invariant 9); the built-in page is used when the hook returns
  * `undefined`, throws, answers with something other than a string, exceeds 64 KB, or takes more
  * than 50 ms — logged once per state and isolate — and always for `error`, which must not depend
@@ -54,7 +54,9 @@ export function themeStatusHook(
   return () => {
     pending ??= loadTheme().then(
       (mod) => {
-        const hook = (mod as { statusPage?: unknown } | null)?.statusPage;
+        // RFC-0050 §6: `defineTheme({ statusPage })` as the default export, else the named export
+        const m = mod as { default?: { statusPage?: unknown } | null; statusPage?: unknown } | null;
+        const hook = m?.default?.statusPage ?? m?.statusPage;
         return typeof hook === "function" ? (hook as StatusPageHook) : undefined;
       },
       (error: unknown) => {

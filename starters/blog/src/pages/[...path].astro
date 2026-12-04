@@ -1,6 +1,8 @@
 ---
 import config from "virtual:cloudhal/config";
 import { Comments, Sections } from "@cloudhal/astro-renderer/components";
+import KitLayout from "@cloudhal/astro-renderer/components/KitLayout.astro";
+import MenuPanel from "@cloudhal/astro-renderer/components/MenuPanel.astro";
 import { loadView, getStaticPaths as viewPaths } from "@cloudhal/astro-renderer/view";
 /**
  * One route for the whole graph (RFC-0002 §7 order): a Page answers at its `path`; an article at
@@ -12,20 +14,19 @@ import { loadView, getStaticPaths as viewPaths } from "@cloudhal/astro-renderer/
  * `/search?q=` is the site search (RFC-0019 §3) where the deployment answers it: never cached,
  * never indexed, and its form sits in the header. A miss answers 404 with the site's page at
  * `/404` in the request's locale, else the theme's own not-found page in that locale.
- * `loadView` (`@cloudhal/astro-renderer/view`, RFC-0050) does all of that; this file draws it.
+ * `loadView` (`@cloudhal/astro-renderer/view`, RFC-0050) does all of that; this file draws it in
+ * `KitLayout`, the package's page layout with the header, footer, bars and their scripts.
  */
 import { blockTypes } from "../blocks.ts";
 import Archive from "../components/Archive.astro";
 import Article from "../components/Article.astro";
 import Breadcrumbs from "../components/Breadcrumbs.astro";
-import MenuPanel from "../components/MenuPanel.astro";
 import NotFound from "../components/NotFound.astro";
 import PostTerms from "../components/PostTerms.astro";
 import RelatedPosts from "../components/RelatedPosts.astro";
 import Search from "../components/Search.astro";
 import { fontLinkHeader, PAIRING_PRELOADS } from "../fonts.ts";
 import { iconSet } from "../icons.ts";
-import Base from "../layouts/Base.astro";
 import { themeSettings } from "../settings.ts";
 import {
   ARCHIVE_PAGE_SIZE,
@@ -78,7 +79,7 @@ const {
 } = view;
 const { nav, search: searchForm } = view.layout;
 ---
-<Base {...view.layout}>
+<KitLayout {...view.layout}>
   {chrome.footer.region && (
     <Fragment slot="footer-region">
       <Sections sections={[chrome.footer.region]} entries={{}} components={components} blocks={blocks} blockTypes={blockTypes} media={media} surfaceSources={regionSources} />
@@ -89,6 +90,7 @@ const { nav, search: searchForm } = view.layout;
       <h1>{t.menu}</h1>
       <MenuPanel
         iconWeight={media.icons?.weight}
+        iconSet={media.icons?.set}
         nav={chrome.header.nav === "primary" ? nav : (menus[chrome.header.nav] ?? [])}
         utility={chrome.header.utility ? (menus[chrome.header.utility] ?? []) : []}
         search={searchForm}
@@ -119,4 +121,4 @@ const { nav, search: searchForm } = view.layout;
   {route.kind === "archive" && <Archive archive={route.archive} t={t} media={media} />}
   {route.kind === "search" && <Search search={route.search} locale={locale} t={t} />}
   {route.kind === "not-found" && !isMenu && <NotFound t={t} search={searchForm !== undefined} />}
-</Base>
+</KitLayout>

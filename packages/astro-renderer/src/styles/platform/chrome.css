@@ -2,6 +2,45 @@
  * Site chrome (RFC-0025 §2): the header and footer from `resolveChrome`. The defaults (logo-left,
  * static, content width, plain; a simple footer) reproduce the former header and footer.
  */
+/*
+ * KitLayout's own elements (RFC-0050 §3), first so that every chrome rule below still wins at
+ * equal specificity: the page, the reading column (`--ch-measure` wide), labels for screen
+ * readers only, the preview and translation notices, and the menu links' current and hover
+ * colours in the header and the footer.
+ */
+:root {
+  --ch-measure: 48rem;
+}
+.ch-body {
+  @apply min-h-screen antialiased;
+}
+.ch-main {
+  @apply mx-auto max-w-(--ch-measure) px-4 pb-16;
+}
+.ch-sr-only {
+  @apply sr-only;
+}
+.ch-gate-notice {
+  @apply mb-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900;
+}
+.ch-translation-notice {
+  @apply mb-6 rounded-md border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-900;
+}
+.ch-header__current {
+  @apply text-zinc-900;
+}
+.ch-header__link {
+  @apply hover:text-zinc-900;
+}
+.ch-footer__current {
+  @apply text-zinc-700;
+}
+.ch-footer__link {
+  @apply hover:text-zinc-700;
+}
+.ch-footer__legal-nav {
+  @apply flex flex-wrap gap-4;
+}
 .ch-skip {
   @apply sr-only;
 }
