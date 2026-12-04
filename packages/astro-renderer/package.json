@@ -54,6 +54,7 @@
     "./embeds": "./src/embed-client.ts",
     "./theme-settings": "./src/theme-settings.ts",
     "./kit": "./src/kit.ts",
+    "./view": "./src/view/index.ts",
     "./surfaces": "./src/surfaces.ts",
     "./chrome": "./src/chrome-client.ts",
     "./prefs": "./src/prefs-client.ts",
@@ -264,6 +265,10 @@
       "./kit": {
         "types": "./dist/src/kit.d.ts",
         "default": "./dist/src/kit.js"
+      },
+      "./view": {
+        "types": "./dist/src/view/index.d.ts",
+        "default": "./dist/src/view/index.js"
       },
       "./surfaces": {
         "types": "./dist/src/surfaces.d.ts",

@@ -1,0 +1,134 @@
+/**
+ * The page's head (RFC-0033 §4, RFC-0042): the route's meta with its structured data, localized
+ * (self-canonical, `lang`/`dir`, `hreflang` from the translation group and the project's language
+ * editions), its feeds, `noindex` for fallbacks and misses; and the `content-language` and font
+ * `Link` response headers.
+ */
+
+import { peerEditions } from "@cloudhal/astro-renderer/runtime";
+import type { ContentEntry, Page } from "@cloudhal/core-contracts";
+import { commentsJsonLd } from "../comments-view.ts";
+import { type Alternate, alternatesFor, localizeHead } from "../locales.ts";
+import type { MediaContext } from "../media.ts";
+import {
+  archiveHead,
+  collectionFeedLink,
+  entryHead,
+  type HeadMeta,
+  pageHead,
+  searchHead,
+  withStructuredData,
+} from "../seo.ts";
+import type { EntryTaxonomy } from "../taxonomy.ts";
+import { themeVariables } from "../theme-settings.ts";
+import type { Resolved } from "./resolve.ts";
+import type { ViewAstro, ViewOptions, ViewStrings } from "./types.ts";
+
+/** The pairing's fonts as a `Link` header (Early Hints on a Cloudflare zone that has them on). */
+export function fontLinkHeader(hrefs: readonly string[]): string {
+  return hrefs
+    .map((h) => `<${h}>; rel=preload; as=font; type="font/woff2"; crossorigin`)
+    .join(", ");
+}
+
+/** The page or entry a request shows: what gates, translations and alternates are read from. */
+export function gatedNode(r: Pick<Resolved, "route">): Page | ContentEntry | undefined {
+  return r.route.kind === "page"
+    ? r.route.page
+    : r.route.kind === "entry"
+      ? r.route.entry
+      : undefined;
+}
+
+export interface ViewHead {
+  readonly meta: HeadMeta;
+  /** The `hreflang` set; empty for a fallback, a miss or a route without a node. */
+  readonly alternates: Alternate[];
+  /** The page is shown in the default locale (`default-with-notice`). */
+  readonly fallback: boolean;
+}
+
+export interface HeadInput {
+  readonly resolved: Resolved;
+  readonly origin: string;
+  readonly media: MediaContext;
+  readonly terms: EntryTaxonomy;
+  readonly t: Pick<ViewStrings, "menu" | "notFoundTitle">;
+  readonly options: ViewOptions;
+}
+
+/** The route's own head, before structured data and localization. */
+function routeHead(input: HeadInput): HeadMeta {
+  const { resolved, origin, media, t } = input;
+  const { site, route, locale, path, isMenu, comments } = resolved;
+  if (route.kind === "page") return pageHead(site, route.page, origin, media);
+  if (route.kind === "entry")
+    return entryHead(
+      site,
+      route.entry,
+      origin,
+      input.terms,
+      media,
+      commentsJsonLd(comments, origin),
+    );
+  if (route.kind === "archive") return archiveHead(site, route.archive, origin, media);
+  if (route.kind === "search") return searchHead(site, route.search.query, origin, locale);
+  return {
+    ...searchHead(site, "", origin, locale),
+    title: `${isMenu ? t.menu : t.notFoundTitle} · ${site.name}`,
+    canonical: `${origin}${isMenu ? "/menu" : path}`,
+  };
+}
+
+/** RFC-0042 §5: the feed of the entry's collection, or of each collection a page lists. */
+function listedCollections(r: Resolved): string[] {
+  if (r.notFound) return [];
+  if (r.route.kind === "entry") return [r.route.entry.collection];
+  if (r.route.kind === "page")
+    return r.route.page.sections.flatMap((s) => (s.kind === "contentList" ? [s.collection] : []));
+  return [];
+}
+
+/** The localized head, and the response's `content-language` and font `Link` headers. */
+export async function loadHead(astro: ViewAstro, input: HeadInput): Promise<ViewHead> {
+  const { resolved, origin, media, options } = input;
+  const { source, site, route, locale, notFound, shownIn } = resolved;
+  const gated = gatedNode(resolved);
+  const baseHead = routeHead(input);
+  // RFC-0042 §2: a collection's JSON-LD preset replaces the article's generic BlogPosting.
+  const head =
+    route.kind === "entry"
+      ? await withStructuredData(baseHead, source, route.entry, { origin, media })
+      : baseHead;
+  // RFC-0033 §4: self-canonical in the locale, `lang`/`dir`, and the `hreflang` set from the group.
+  const fallback = shownIn !== locale;
+  const alternates =
+    gated && !fallback && !notFound
+      ? // RFC-0034 §6: language editions published by other sites of the project, on their hosts.
+        await alternatesFor(source, gated, origin, await peerEditions(options.config, gated))
+      : [];
+  const localized = localizeHead(head, site, {
+    locale: shownIn,
+    origin,
+    alternates,
+    ...(gated?.translation ? { translation: gated.translation } : {}),
+  });
+  const feeds = [
+    ...localized.feeds,
+    ...[...new Set(listedCollections(resolved))].flatMap(
+      (c) => collectionFeedLink(site, c, origin, locale) ?? [],
+    ),
+  ];
+  const meta = {
+    ...localized,
+    feeds,
+    ...(fallback || notFound ? { robots: "noindex,follow" } : {}),
+  };
+  astro.response.headers.set("content-language", shownIn);
+  // The pairing's fonts as a Link header too (Early Hints), not only as <link rel=preload> in <head>.
+  const pairing = themeVariables(site, options.themeSettings).attributes["data-ch-type-pairing"];
+  const preloads = options.PAIRING_PRELOADS?.[pairing ?? ""] ?? [];
+  if (preloads.length)
+    astro.response.headers.set("link", (options.fontLinkHeader ?? fontLinkHeader)(preloads));
+  return { meta, alternates, fallback };
+}
