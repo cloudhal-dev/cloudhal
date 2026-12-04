@@ -4,6 +4,8 @@ import type { AstroIntegration } from "astro";
 import type { AnalyticsClient } from "./analytics-client.ts";
 import type { CommentsClient } from "./comments-client.ts";
 import { scriptsNotInlined } from "./csp.ts";
+import { watchDataDir } from "./dev-watch.ts";
+import { injectPlatformCss } from "./platform-css.ts";
 
 /** Options for the `cloudhal()` integration; made available to pages via `virtual:cloudhal/config`. */
 export interface CloudhalRendererConfig {
@@ -53,6 +55,12 @@ export interface CloudhalRendererConfig {
    * module (`/_cloudhal/c.<hash>.js`, loaded only on pages with an open thread).
    */
   readonly commentsScript?: string;
+  /**
+   * RFC-0050 §4: `false` stops injecting `@cloudhal/astro-renderer/styles/platform.css` (the
+   * layered platform rules for package markup) into every page. On by default, old copies
+   * included. Editing `astro.config.mjs` makes `deploy --release` refuse the project.
+   */
+  readonly platformCss?: boolean;
 }
 
 const VIRTUAL_ID = "virtual:cloudhal/config";
@@ -157,10 +165,12 @@ export function cloudhal(config: CloudhalRendererConfig): AstroIntegration {
       "astro:config:setup": async ({
         updateConfig,
         addMiddleware,
+        injectScript,
         config: astroConfig,
         command,
       }) => {
         devServer = command === "dev";
+        injectPlatformCss(config, injectScript);
         const root = astroConfig.root.pathname;
         resolved = {
           ...config,
@@ -285,31 +295,8 @@ export function cloudhal(config: CloudhalRendererConfig): AstroIntegration {
         )
           route.prerender = false;
       },
-      /**
-       * Astro ≥6.3 caches `getStaticPaths()` results across dev requests, so pages added to the
-       * graph would not get routes until a restart. Watch the data directory (SQLite writes go to
-       * the WAL file, hence the directory, not just data.db) and clear the route cache the same way
-       * Astro's content layer does: the `astro:content-changed` HMR event plus a full reload.
-       */
-      "astro:server:setup": ({ server }) => {
-        const dir = resolved.dataDir.replace(/\/$/, "");
-        server.watcher.add(dir);
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const onChange = (file: string) => {
-          if (!file.startsWith(dir)) return;
-          // the local comments key (created on the first comment request) is not content
-          if (file.endsWith("/comments.key")) return;
-          clearTimeout(timer);
-          timer = setTimeout(() => {
-            for (const env of Object.values(server.environments)) {
-              env.hot.send("astro:content-changed", {});
-            }
-            server.hot.send({ type: "full-reload" });
-          }, 100);
-        };
-        server.watcher.on("change", onChange);
-        server.watcher.on("add", onChange);
-      },
+      /** `cloudhal dev`: new graph nodes get routes without a restart (`dev-watch.ts`). */
+      "astro:server:setup": ({ server }) => watchDataDir(server, resolved.dataDir),
     },
   };
 }
