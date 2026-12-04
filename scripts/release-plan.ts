@@ -159,11 +159,13 @@ export function releaseNotes(changelogs: readonly string[], version: string): st
     "## Upgrade",
     "",
     "```sh",
-    `npm install @cloudhal/cli@${version} @cloudhal/core-ts@${version} @cloudhal/astro-renderer@${version} @cloudhal/cloudflare@${version}`,
+    `npx @cloudhal/cli@${version} upgrade`,
+    "# then the install command it prints",
+    "npx cloudhal doctor",
     "npx cloudhal deploy",
     "```",
     "",
-    "Docs: https://cloudhal.dev/docs/start/installation#upgrading",
+    "Docs: https://cloudhal.dev/docs/start/upgrading",
     "",
   ].join("\n");
 }

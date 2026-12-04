@@ -86,13 +86,13 @@ minimumReleaseAgeExclude:
 
 ## Upgrading
 
-All `@cloudhal/*` packages share one version. Upgrade them together:
+All `@cloudhal/*` packages share one version, and `cloudhal upgrade` moves them together with `astro`, `@astrojs/cloudflare` and `wrangler`:
 
 ```sh
-npm install @cloudhal/cli@latest @cloudhal/core-ts@latest @cloudhal/astro-renderer@latest @cloudhal/cloudflare@latest
+npx @cloudhal/cli@latest upgrade
 ```
 
-Then run `npx cloudhal deploy` to update a deployment. Release notes are in each package's changelog on npm and GitHub.
+It prints the install command to run next, and never runs it itself. Then run `npx cloudhal doctor`, and `npx cloudhal deploy` to update a deployment. [Upgrading](/docs/start/upgrading) has the steps and what each release keeps stable. Release notes are in each package's changelog on npm and GitHub.
 
 ### Installing the signed release
 
