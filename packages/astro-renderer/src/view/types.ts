@@ -1,13 +1,14 @@
 /**
- * The shapes of `@cloudhal/astro-renderer/view` (RFC-0050 §2, phase A): what a theme passes to
- * `loadView`, and the view it gets back.
+ * The shapes of `@cloudhal/astro-renderer/view` (RFC-0050 §2): what a theme passes to `loadView`,
+ * and the view it gets back.
  *
- * Phase A carries today's equivalents only, under the names phase C keeps:
- * - `ThemeView.layout` is exactly what the starter's catch-all route passes to `Base.astro`
- *   (`ViewLayoutProps`). Phase C's `KitLayoutProps` grows from it, so a theme spreading
- *   `{...view.layout}` into its layout keeps working.
- * - `ThemeView.t` is the theme's own words (`S`, its `strings()` result). Phase C's kit catalog
- *   widens it to `KitStrings & S`; the words read here (`ViewStrings`) stay required until then.
+ * - `ThemeView.layout` is `KitLayout`'s props (phase C, `../kit-layout.ts`): a theme spreads
+ *   `{...view.layout}` into `<KitLayout>`. It grew from phase A's `Base.astro` props by the theme
+ *   hooks the package layout cannot import from the project (`iconSet`, `themeSettings`, the
+ *   pairing's `fonts`), and the footer's `email`/`feed` words.
+ * - `ThemeView.t` is `KitStrings & S`: the kit catalog's words (`../kit-words.ts`) under the
+ *   theme's own (`S`, its `strings()` result), the site's overrides over both. A theme must carry
+ *   only the words the kit does not (`ViewThemeStrings`); the kit's are optional.
  * - `ViewOptions` is named after the theme modules' exports (`theme.ts`, `settings.ts`,
  *   `fonts.ts`, `icons.ts`), so phase D's `virtual:cloudhal/theme-data` namespace can be passed as
  *   it is. Every hook but `strings` is optional; a missing one means its feature is off or the
@@ -20,6 +21,8 @@ import type { IconSet } from "@cloudhal/core-ts/icons";
 import type { CommentsView } from "../comments-view.ts";
 import type { RenderedFields } from "../fields.ts";
 import type { VirtualCloudhalConfig } from "../integration.ts";
+import type { KitBarWords, KitChromeWords, KitLayoutProps, KitSearchForm } from "../kit-layout.ts";
+import type { KitStrings } from "../kit-words.ts";
 import type { MediaContext } from "../media.ts";
 import type { ActiveNavItem, CollectionIndexHook } from "../navigation.ts";
 import type { RouteResult } from "../routing.ts";
@@ -27,49 +30,24 @@ import type { HeadMeta } from "../seo.ts";
 import type { SurfaceEntryCard } from "../surfaces/tree.ts";
 import type { EntryTaxonomy } from "../taxonomy.ts";
 
-/** The words `loadView` itself prints or hands to the layout, in the page's language. */
-export interface ViewStrings {
-  readonly menu: string;
+/** The words `loadView` reads that the kit catalog does not carry: the theme's own. */
+export interface ViewThemeStrings {
   readonly notFoundTitle: string;
   readonly yes: string;
   readonly no: string;
-  readonly embargoed: (when: string) => string;
-  readonly expired: (when: string) => string;
-  readonly notTranslated: string;
-  readonly machineTranslated: string;
-  readonly machineReviewed: string;
-  readonly readOriginal: string;
-  readonly languages: string;
-  readonly searchLabel: string;
-  readonly searchPlaceholder: string;
-  readonly search: string;
-  readonly searchModal: unknown;
-  readonly skipToContent: string;
-  readonly mainMenu: string;
-  readonly secondaryMenu: string;
-  readonly closeMenu: string;
-  readonly footerMenu: string;
-  readonly legalMenu: string;
-  readonly socialLinks: string;
-  readonly builtWith: string;
-  readonly announcement: string;
-  readonly dismiss: string;
-  readonly privacy: string;
-  readonly consentNotice: string;
-  readonly consentChoices: string;
-  readonly consentOk: string;
-  readonly consentAll: string;
-  readonly consentEssential: string;
-  readonly privacyPolicy: string;
-  readonly copied: string;
-  readonly linkCopied: string;
 }
 
+/** Every word `loadView` reads or hands to the layout, in the page's language. */
+export type ViewStrings = KitStrings & ViewThemeStrings;
+
 /** What `loadView` and `getStaticPaths` read from the project: its config and its theme's data. */
-export interface ViewOptions<S extends ViewStrings = ViewStrings> {
+export interface ViewOptions<S extends ViewThemeStrings = ViewThemeStrings> {
   /** `virtual:cloudhal/config`. */
   readonly config: VirtualCloudhalConfig;
-  /** The theme's words in a locale, with the site's own wording (`theme.config.strings`) over them. */
+  /**
+   * The theme's words in a locale, with the site's own wording (`theme.config.strings`) over them.
+   * They go over the kit's (`kitStrings`); a kit word the theme carries is the theme's.
+   */
   readonly strings: (locale: string, overrides?: unknown) => S;
   /** Entries per archive page; default `DEFAULT_ARCHIVE_PAGE_SIZE`. */
   readonly ARCHIVE_PAGE_SIZE?: number | undefined;
@@ -107,59 +85,25 @@ export interface ViewAstro {
 }
 
 /** The header's search form, where the deployment answers searches (RFC-0019 §3, RFC-0029 §6). */
-export interface ViewSearchForm<S extends ViewStrings = ViewStrings> {
-  readonly label: string;
-  readonly placeholder: string;
-  readonly button: string;
-  readonly modal: S["searchModal"];
-  readonly query?: string;
-}
+export type ViewSearchForm = KitSearchForm;
 
-/** Today's `Base.astro` props, as the starter's catch-all route passes them (phase C: `KitLayout`). */
-export interface ViewLayoutProps<S extends ViewStrings = ViewStrings> {
-  site: Site;
-  meta: HeadMeta;
-  nav: ActiveNavItem[];
-  footer: ActiveNavItem[] | undefined;
-  notice: { state: string; at: string; text: string } | undefined;
-  translation:
-    | { text: string; original?: { href: string; text: string; lang: string } }
-    | undefined;
-  languages:
-    | {
-        label: string;
-        items: Array<{ locale: string; name: string; href: string; current: boolean }>;
-      }
-    | undefined;
-  search: ViewSearchForm<S> | undefined;
-  motion: string | undefined;
-  chrome: ResolvedChrome;
-  menus: Record<string, ActiveNavItem[] | undefined>;
-  words: {
-    skip: string;
-    main: string;
-    secondary: string;
-    menu: string;
-    closeMenu: string;
-    footer: string;
-    legal: string;
-    social: string;
-    credit: string;
+/**
+ * What `loadView` hands `KitLayout` (`KitLayoutProps`), with every field it always fills
+ * required: a theme spreads it, `{...view.layout}`.
+ */
+export type ViewLayoutProps = Omit<
+  KitLayoutProps,
+  "footer" | "notice" | "translation" | "languages" | "search" | "motion" | "chrome" | "menus"
+> &
+  Required<
+    Pick<
+      KitLayoutProps,
+      "footer" | "notice" | "translation" | "languages" | "search" | "motion" | "chrome" | "menus"
+    >
+  > & {
+    readonly words: KitChromeWords;
+    readonly barWords: KitBarWords;
   };
-  barWords: {
-    announcement: string;
-    dismiss: string;
-    privacy: string;
-    consentNotice: string;
-    consentChoices: string;
-    consentOk: string;
-    consentAll: string;
-    consentEssential: string;
-    privacyPolicy: string;
-    copied: string;
-    linkCopied: string;
-  };
-}
 
 /** The routes a view renders; redirects and 410s are `Response`s, feeds 404 first. */
 export type ViewRoute = Extract<
@@ -171,7 +115,7 @@ export type ViewRoute = Extract<
 export type SurfaceSourceMap = Record<string, Record<string, SurfaceEntryCard[]>>;
 
 /** Everything a theme draws one request from (RFC-0050 §2). */
-export interface ThemeView<S extends ViewStrings = ViewStrings> {
+export interface ThemeView<S extends ViewThemeStrings = ViewThemeStrings> {
   readonly route: ViewRoute;
   /** The `/menu` page (RFC-0025 §2): the phone menu, where the site has no page there. */
   readonly menu: boolean;
@@ -184,8 +128,9 @@ export interface ThemeView<S extends ViewStrings = ViewStrings> {
   readonly media: MediaContext;
   /** The localized head (`layout.meta`). */
   readonly head: HeadMeta;
-  readonly layout: ViewLayoutProps<S>;
-  readonly t: S;
+  readonly layout: ViewLayoutProps;
+  /** The kit's words under the theme's, the site's overrides over both. */
+  readonly t: KitStrings & S;
   /** A page's content lists, by collection or section id. */
   readonly entries: Record<string, ContentEntry[]>;
   /** A page's surface entry sources. */

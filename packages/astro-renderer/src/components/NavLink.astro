@@ -4,11 +4,11 @@
  * prefix or context match. External links never pass referrer or opener; only `newTab` opens one.
  * A group shown without its children (past the theme's depth) is plain text.
  */
-import type { ActiveNavItem } from "@cloudhal/astro-renderer/navigation";
+import type { ActiveNavItem } from "../navigation.ts";
 
 interface Props {
   item: ActiveNavItem;
-  /** Classes for the current (or in-trail) link and for the others. */
+  /** `.ch-*` classes for the current (or in-trail) link and for the others ("" for none). */
   on: string;
   off: string;
 }

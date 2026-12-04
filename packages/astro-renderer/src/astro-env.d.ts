@@ -29,3 +29,10 @@ declare module "virtual:cloudhal/theme-hooks" {
    */
   export const loadTheme: () => Promise<Record<string, unknown>>;
 }
+
+declare module "virtual:cloudhal/theme-styles" {
+  /**
+   * RFC-0050 §3: the project's `src/styles/global.css`, imported by `KitLayout` (an empty module,
+   * with a build warning, when the project has none).
+   */
+}

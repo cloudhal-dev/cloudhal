@@ -1,6 +1,7 @@
 /**
- * The layout's props (today's `Base.astro` props; phase C's `KitLayout` grows from them): the
- * preview's gate notice, the header's search form and the chrome's and bars' words.
+ * `KitLayout`'s props (RFC-0050 §3, `../kit-layout.ts`): the preview's gate notice, the header's
+ * search form, the chrome's and bars' words (the kit's under the theme's), and the theme hooks the
+ * package layout cannot import from the project (design settings, icon drawings, font preloads).
  */
 
 import { gateNotice } from "../gates.ts";
@@ -12,20 +13,22 @@ import { gatedNode } from "./head.ts";
 import { languageSwitcher, translationNotice } from "./locale.ts";
 import type { ViewMenus } from "./menus.ts";
 import type { Resolved } from "./resolve.ts";
-import type { ViewLayoutProps, ViewSearchForm, ViewStrings } from "./types.ts";
+import type { ViewLayoutProps, ViewOptions, ViewSearchForm, ViewStrings } from "./types.ts";
 
-export interface LayoutInput<S extends ViewStrings> {
+export interface LayoutInput {
   readonly config: VirtualCloudhalConfig;
   readonly resolved: Resolved;
   readonly menus: ViewMenus;
   readonly meta: HeadMeta;
   readonly alternates: readonly Alternate[];
   readonly fallback: boolean;
+  readonly fonts: readonly string[];
   readonly origin: string;
-  readonly t: S;
+  readonly t: ViewStrings;
+  readonly theme: Pick<ViewOptions, "themeSettings" | "iconSet">;
 }
 
-export function layoutProps<S extends ViewStrings>(input: LayoutInput<S>): ViewLayoutProps<S> {
+export function layoutProps(input: LayoutInput): ViewLayoutProps {
   const { config, resolved, menus, t } = input;
   const { site, route, locale, source } = resolved;
   // Time gates (RFC-0008 §7.3): the published source never returns an embargoed or expired page or
@@ -33,7 +36,7 @@ export function layoutProps<S extends ViewStrings>(input: LayoutInput<S>): ViewL
   const gated = gatedNode(resolved);
   const gate = gated ? gateNotice(gated, site, locale, Date.now()) : undefined;
   const notice = gate && { state: gate.state, at: gate.at, text: t[gate.state](gate.when) };
-  const search: ViewSearchForm<S> | undefined = searchAvailable(config, source)
+  const search: ViewSearchForm | undefined = searchAvailable(config, source)
     ? {
         label: t.searchLabel,
         placeholder: t.searchPlaceholder,
@@ -76,6 +79,8 @@ export function layoutProps<S extends ViewStrings>(input: LayoutInput<S>): ViewL
       legal: t.legalMenu,
       social: t.socialLinks,
       credit: t.builtWith,
+      email: t.socialEmail,
+      feed: t.feedLink,
     },
     barWords: {
       announcement: t.announcement,
@@ -90,5 +95,8 @@ export function layoutProps<S extends ViewStrings>(input: LayoutInput<S>): ViewL
       copied: t.copied,
       linkCopied: t.linkCopied,
     },
+    themeSettings: input.theme.themeSettings,
+    iconSet: input.theme.iconSet,
+    fonts: input.fonts,
   };
 }

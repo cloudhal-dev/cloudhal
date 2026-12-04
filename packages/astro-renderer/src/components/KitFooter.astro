@@ -1,0 +1,89 @@
+---
+/**
+ * The site footer (RFC-0025 §2): the footer region (the `region` slot, a section the site
+ * places there), the call to action, the brand, tagline, social links and menu columns, the
+ * languages (when the header has no switcher), then the legal line: copyright, credit and the
+ * legal menu (else the RSS link). `KitLayout` draws it unless a theme fills the `footer` slot.
+ */
+import type { Site } from "@cloudhal/core-contracts";
+import type { KitModel } from "../kit-layout.ts";
+import { safeHref } from "../kit-layout.ts";
+import NavLink from "./NavLink.astro";
+import NavMenu from "./NavMenu.astro";
+
+interface Props {
+  site: Site;
+  model: KitModel;
+}
+const { site, model: m } = Astro.props;
+const { menus } = m;
+const f = m.chrome.footer;
+const w = m.words;
+const brand = site.brand;
+const below = { on: "ch-footer__current", off: "ch-footer__link" };
+const icons = { iconWeight: m.iconWeight, iconSet: m.iconSet };
+---
+{!f.hidden && (
+  <footer class="ch-footer" data-layout={f.layout} data-surface={f.surface}>
+    <div class="ch-footer__inner">
+      {f.region && (
+        <div class="ch-footer__region">
+          <slot name="region" />
+        </div>
+      )}
+      {f.cta && (
+        <div class="ch-footer__cta">
+          <p class="ch-footer__cta-heading">{f.cta.heading}</p>
+          <a class="ch-button ch-button--primary" href={safeHref(f.cta.href)}>{f.cta.label}</a>
+        </div>
+      )}
+      {(f.columns.length > 0 || (f.layout !== "minimal" && f.layout !== "simple" && (f.tagline || m.social.length > 0))) && (
+        <div class="ch-footer__top">
+          <div class="ch-footer__about">
+            <a href="/" class="ch-footer__brand">{brand?.logo ? <img class="ch-logo" data-size="s" src={brand.logo.src} alt={brand.logo.alt || site.name} /> : site.name}</a>
+            {f.tagline && <p class="ch-footer__tagline">{f.tagline}</p>}
+            {m.social.length > 0 && (
+              <ul class="ch-footer__social" aria-label={w.social}>
+                {m.social.map((l) => <li><a href={l.href} rel="me noopener" aria-label={l.label} class="ch-social-link"><Fragment set:html={m.icon(l.network)} /></a></li>)}
+              </ul>
+            )}
+          </div>
+          {f.columns.map((c) => (menus[c.menu] ?? []).length > 0 && (
+            <nav class="ch-footer__col" aria-label={c.heading}>
+              <p class="ch-footer__heading">{c.heading}</p>
+              <ul>
+                {(menus[c.menu] ?? []).flatMap((item) => [item, ...item.children]).map((item) => <li><NavLink item={item} {...below} /></li>)}
+              </ul>
+            </nav>
+          ))}
+        </div>
+      )}
+      {m.footerLanguages && (
+        <nav class="ch-footer__languages" aria-label={m.footerLanguages.label}>
+          <ul>
+            {m.footerLanguages.items.map((l) => <li><a href={l.href} lang={l.locale} hreflang={l.locale} aria-current={l.current ? "true" : undefined}>{l.name}</a></li>)}
+          </ul>
+        </nav>
+      )}
+      <div class="ch-footer__legal">
+        {m.copyright && <span>{m.copyright}</span>}
+        {f.layout === "simple" && f.tagline && <span>{f.tagline}</span>}
+        {f.layout === "simple" && m.social.length > 0 && (
+          <ul class="ch-footer__social" aria-label={w.social}>
+            {m.social.map((l) => <li><a href={l.href} rel="me noopener" aria-label={l.label} class="ch-social-link"><Fragment set:html={m.icon(l.network)} /></a></li>)}
+          </ul>
+        )}
+        {f.credit && <span>{w.credit}</span>}
+        {m.legalNav ? (
+          m.legalNav.length > 0 && (
+            <nav class="ch-footer__legal-nav" aria-label={f.legal === "footer" ? w.footer : w.legal}>
+              {m.legalNav.map((item) => item.children.length > 0 ? <NavMenu item={item} {...below} {...icons} /> : <NavLink item={item} {...below} />)}
+            </nav>
+          )
+        ) : (
+          f.fallbackRss && <a href="/rss.xml" class="ch-footer__link">{w.feed}</a>
+        )}
+      </div>
+    </div>
+  </footer>
+)}

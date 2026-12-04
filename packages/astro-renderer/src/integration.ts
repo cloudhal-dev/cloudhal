@@ -5,6 +5,7 @@ import type { AnalyticsClient } from "./analytics-client.ts";
 import type { CommentsClient } from "./comments-client.ts";
 import { scriptsNotInlined } from "./csp.ts";
 import { watchDataDir } from "./dev-watch.ts";
+import { RESOLVED_THEME_STYLES_ID, THEME_STYLES_ID, themeStylesModule } from "./integration/kit.ts";
 import { injectPlatformCss } from "./platform-css.ts";
 
 /** Options for the `cloudhal()` integration; made available to pages via `virtual:cloudhal/config`. */
@@ -103,13 +104,17 @@ export function virtualConfig(
   return rest;
 }
 
-/** The virtual modules: the project config, and in dev the built analytics and comments clients. */
+/**
+ * The virtual modules: the project config, in dev the built analytics and comments clients, the
+ * theme hooks and the kit's theme styles (`integration/kit.ts`).
+ */
 function configPlugin(modules: { config: unknown; client: unknown; comments: unknown }) {
   const ids: Record<string, string> = {
     [VIRTUAL_ID]: RESOLVED_ID,
     [CLIENT_ID]: RESOLVED_CLIENT_ID,
     [COMMENTS_CLIENT_ID]: RESOLVED_COMMENTS_CLIENT_ID,
     [THEME_HOOKS_ID]: RESOLVED_THEME_HOOKS_ID,
+    [THEME_STYLES_ID]: RESOLVED_THEME_STYLES_ID,
   };
   const bodies: Record<string, unknown> = {
     [RESOLVED_ID]: modules.config,
@@ -123,7 +128,12 @@ function configPlugin(modules: { config: unknown; client: unknown; comments: unk
       root = config.root;
     },
     resolveId: (id: string) => (Object.hasOwn(ids, id) ? ids[id] : undefined),
-    load: (id: string) => {
+    load(this: { warn(message: string): void }, id: string) {
+      if (id === RESOLVED_THEME_STYLES_ID) {
+        const styles = themeStylesModule(root);
+        if (styles.warning) this.warn(styles.warning);
+        return styles.code;
+      }
       if (id === RESOLVED_THEME_HOOKS_ID)
         return existsSync(path.join(root, THEME_MODULE))
           ? `export const loadTheme = () => import("/${THEME_MODULE}");`

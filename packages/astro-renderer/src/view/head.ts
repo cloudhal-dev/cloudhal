@@ -46,6 +46,8 @@ export interface ViewHead {
   readonly alternates: Alternate[];
   /** The page is shown in the default locale (`default-with-notice`). */
   readonly fallback: boolean;
+  /** The type pairing's font files: the `Link` header, and the layout's preloads. */
+  readonly fonts: readonly string[];
 }
 
 export interface HeadInput {
@@ -130,5 +132,5 @@ export async function loadHead(astro: ViewAstro, input: HeadInput): Promise<View
   const preloads = options.PAIRING_PRELOADS?.[pairing ?? ""] ?? [];
   if (preloads.length)
     astro.response.headers.set("link", (options.fontLinkHeader ?? fontLinkHeader)(preloads));
-  return { meta, alternates, fallback };
+  return { meta, alternates, fallback, fonts: preloads };
 }
