@@ -1,6 +1,6 @@
 # RFC-0049: Project file ownership and upgrades
 
-- Status: Draft
+- Status: Accepted (2026-12-04, by Halil), with every open question's recommended answer; see "Decisions (2026-12-04)". ADR-0049 records the decision.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-04
 - Related:
   - **#396** sets out three gaps; this RFC covers Gap 3. Gap 1 (moving platform code into packages) and Gap 2 (the catalog contract) get their own RFCs. This one does not depend on either.
@@ -292,3 +292,11 @@ Other docs then point to this page:
 1. **After Gap 1, should `upgrade` merge edited platform files 3-way** (the base taken from the recorded release's `@cloudhal/cli` tarball, `git merge-file`), or only offer `<path>.cloudhal-new` copies? Recommendation: decide in Gap 1's RFC, once the platform zone is down to a few files.
 2. **Should `platform_edited` become an error for `deploy --release` users,** so they learn before the refusal? Recommendation: no; `theme-check`'s new message is enough.
 3. **Copies in `.claude/skills` as well as `.agents/skills`?** Recommendation: yes, until Claude Code reads `.agents/skills`.
+
+## Decisions (2026-12-04)
+
+The owner (Halil) accepted this RFC on 2026-12-04 with the recommended answers ("Yes, accept as recommended"). So:
+
+1. **No 3-way merge in this RFC.** `upgrade` never writes platform files. Whether it later merges edited platform files 3-way or writes `<path>.cloudhal-new` copies is decided in Gap 1's RFC (#396), once the platform zone has moved into packages.
+2. **`platform_edited` stays a warning**, also for `deploy --release` users. `theme-check`'s clearer message (the matching older release, or the hook for an edited file) is the signal.
+3. **Skills are copied into `.claude/skills/` as well as `.agents/skills/`** until Claude Code reads `.agents/skills`; `doctor` compares the copies.
