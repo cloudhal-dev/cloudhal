@@ -25,6 +25,7 @@ import {
   opTargets,
   unknownBlockTypes,
 } from "@cloudhal/core-ts";
+import type { BlockType } from "@cloudhal/core-ts/blocks";
 import { directiveProps, parseDirective } from "@cloudhal/core-ts/directives";
 import {
   autoSnapshot,
@@ -262,6 +263,23 @@ async function plan(body: Located, rev: number, edits: EditOp[], ctx: ToolContex
   }
 }
 
+/**
+ * One block type as `list_block_types` reports it. RFC-0050 §7: `overlaysHeader` is the hero
+ * surface a section block paints as a page's first section (a transparent header stands on it).
+ */
+export function blockTypeView(t: BlockType): Record<string, unknown> {
+  return {
+    name: t.name,
+    title: t.title,
+    ...(t.description ? { description: t.description } : {}),
+    where: t.where,
+    content: t.content ?? "none",
+    props: t.props,
+    example: t.example,
+    ...(t.overlaysHeader ? { overlaysHeader: t.overlaysHeader } : {}),
+  };
+}
+
 function summary(ops: readonly EditOp[]): string {
   const count = (kind: EditOp["op"]) => ops.filter((o) => o.op === kind).length;
   const parts = [
@@ -427,7 +445,7 @@ export function bodyTools(): ToolDefinition[] {
       name: "list_block_types",
       title: "List block types",
       description:
-        "The typed blocks this site can use (RFC-0015): callouts, buttons, video embeds, FAQs and the theme's own. Each has a name, where it may go (page sections with kind \"component\", or bodies through edit_body's insertBlock), its props as JSON Schema, whether it wraps text, and an example. Names are plain English and shared across themes.",
+        "The typed blocks this site can use (RFC-0015): callouts, buttons, video embeds, FAQs and the theme's own. Each has a name, where it may go (page sections with kind \"component\", or bodies through edit_body's insertBlock), its props as JSON Schema, whether it wraps text, an example, and for a theme's hero block the surface it paints under a transparent header (overlaysHeader, see get_chrome). Names are plain English and shared across themes.",
       inputSchema: obj(
         {
           siteId: id,
@@ -451,17 +469,7 @@ export function bodyTools(): ToolDefinition[] {
         const site = await ctx.store.getSite(a.siteId as string);
         if (!site) throw new ToolError("not_found", `site ${a.siteId} not found`);
         const where = a.where as "section" | "body" | undefined;
-        return {
-          types: ctx.store.blocks.list(where).map((t) => ({
-            name: t.name,
-            title: t.title,
-            ...(t.description ? { description: t.description } : {}),
-            where: t.where,
-            content: t.content ?? "none",
-            props: t.props,
-            example: t.example,
-          })),
-        };
+        return { types: ctx.store.blocks.list(where).map(blockTypeView) };
       },
     },
     {
