@@ -7,6 +7,7 @@
 import type { SurfaceSection } from "@cloudhal/core-contracts";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
 import { themeComponents, themeRegistry } from "../blocks.ts";
+import { dropHtml } from "../drops.ts";
 import type { MediaContext } from "../media.ts";
 import { type SurfaceEntryCard, surfaceScope, surfaceTree, surfaceWrapper } from "../surfaces.ts";
 import SurfaceNode from "./SurfaceNode.astro";
@@ -24,15 +25,18 @@ const blocks = themeComponents(Astro.props.blocks ?? {}, blockTypes);
 const preview = media?.preview === true;
 const tree = surfaceTree(section, { registry: themeRegistry(blockTypes), media, sources, preview });
 const [open, close] = surfaceWrapper(
-  section,
+  tree.section,
   tree.live ? { data: tree.data, locale: media?.locale } : undefined,
   media?.locale,
 );
+// RFC-0051 §4: a surface that does not hold together, or whose root is dropped, is one
+// placeholder (previews) or marker (the site) in its place.
+const lost = tree.root ? "" : tree.dropped.map((d) => dropHtml(d, media, preview)).join("");
 ---
-{tree.root && (
+{tree.root ? (
   <Fragment>
     <Fragment set:html={open} />
     <SurfaceNode node={tree.root} scope={surfaceScope(section)} blocks={blocks} media={media} preview={preview} />
     <Fragment set:html={close} />
   </Fragment>
-)}
+) : lost && <Fragment set:html={lost} />}

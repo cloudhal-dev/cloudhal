@@ -4,11 +4,13 @@
  * component (primitives included, e.g. `Card`), given `{ props, node, content, contentHtml, media }`
  * with the children in its slot; else Cloudhal's markup around the children.
  */
+import { dropHtml } from "../drops.ts";
 import { renderMarkdown } from "../markdown.ts";
 import type { MediaContext } from "../media.ts";
 import {
   blockNodeHtml,
   CHILDREN,
+  childSequence,
   primitiveHtml,
   type SurfaceNode,
   slideWrapper,
@@ -46,6 +48,10 @@ if (!Own) {
   }
 }
 const Self = Astro.self;
+// RFC-0051 §4: dropped children in place (a placeholder in previews, a marker on the site).
+const sequence = childSequence(node);
+const drawn = (item: ReturnType<typeof childSequence>[number]) =>
+  "dropped" in item ? dropHtml(item.dropped, media, preview === true) : "";
 // A live surface's conditional component: the runtime hides and shows this wrapper (RFC-0020 §4).
 const [shownOpen, shownClose] = visibilityWrapper(node);
 // RFC-0024: a theme's own component keeps its markup; its motion goes on a wrapper around it.
@@ -56,7 +62,9 @@ const [motionOpen, motionClose] =
 {motionOpen && <Fragment set:html={motionOpen} />}
 {Own ? (
   <Own props={node.props} node={node} content={content} contentHtml={contentHtml} media={media}>
-    {node.children.map((child) => <Self node={child} scope={scope} blocks={blocks} media={media} preview={preview} />)}
+    {sequence.map((item) => "dropped" in item
+      ? <Fragment set:html={drawn(item)} />
+      : <Self node={node.children[item.child]} scope={scope} blocks={blocks} media={media} preview={preview} />)}
   </Own>
 ) : leaf ? (
   <Fragment set:html={leaf} />
@@ -64,12 +72,13 @@ const [motionOpen, motionClose] =
   open && (
     <Fragment>
       <Fragment set:html={open} />
-      {node.children.map((child, i) => {
-        const [slideOpen, slideClose] = slideWrapper(node, i, scope, media);
+      {sequence.map((item) => {
+        if ("dropped" in item) return <Fragment set:html={drawn(item)} />;
+        const [slideOpen, slideClose] = slideWrapper(node, item.child, scope, media);
         return (
           <Fragment>
             {slideOpen && <Fragment set:html={slideOpen} />}
-            <Self node={child} scope={scope} blocks={blocks} media={media} preview={preview} />
+            <Self node={node.children[item.child]} scope={scope} blocks={blocks} media={media} preview={preview} />
             {slideClose && <Fragment set:html={slideClose} />}
           </Fragment>
         );

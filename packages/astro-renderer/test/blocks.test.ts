@@ -48,16 +48,19 @@ describe("component sections", () => {
     expect(faq).toContain("<strong>so</strong>");
   });
 
-  it("renders nothing for misfitting props or unknown types, and says why in previews", () => {
-    expect(renderComponentSection(section("button", { label: "Go", href: "javascript:x" }))).toBe(
-      "",
+  it("leaves only a marker for misfitting props or unknown types, and says why in previews", () => {
+    const misfit = section("button", { label: "Go", href: "javascript:x" });
+    expect(renderComponentSection(misfit)).toBe(
+      `<template data-ch-dropped="${misfit.id}" data-reason="props"></template>`,
     );
-    expect(renderComponentSection(section("pricing-table", { plans: [] }))).toBe("");
+    expect(renderComponentSection(section("pricing-table", { plans: [] }))).toMatch(
+      /^<template data-ch-dropped="[^"]+" data-reason="unknown"><\/template>$/,
+    );
     expect(renderSectionHtml(section("pricing-table", {}))).toContain(
-      "pricing-table: unknown block type",
+      "pricing-table is not shown: this site has no block of that name.",
     );
     expect(renderSectionHtml(section("callout", { tone: "loud" }))).toContain(
-      "callout: props do not fit the block type",
+      "callout is not shown: its settings do not fit the block.",
     );
   });
 });
@@ -87,16 +90,17 @@ describe("body directives", () => {
     expect(html).not.toContain(":::");
   });
 
-  it("render nothing for unknown or misfitting directives, and say why in previews", () => {
+  it("leave only markers for unknown or misfitting directives, and say why in previews", () => {
     const body =
       '::pricing-table{plan="pro"}\n\n::button{label="Go" href="javascript:x"}\n\nAfter.';
     const site = renderMarkdown(body);
-    expect(site).not.toContain("pricing-table");
+    expect(site).toContain('<template data-ch-dropped="::pricing-table#1" data-reason="unknown">');
+    expect(site).toContain('<template data-ch-dropped="::button#1" data-reason="props">');
     expect(site).not.toContain("javascript");
     expect(site).toContain("<p>After.</p>");
     const preview = renderMarkdown(body, { preview: true });
-    expect(preview).toContain("pricing-table: unknown block type");
-    expect(preview).toContain("button: props do not fit the block type");
+    expect(preview).toContain("pricing-table is not shown: this site has no block of that name.");
+    expect(preview).toContain("button is not shown: its settings do not fit the block.");
   });
 
   it("leave text that is not exactly a directive as ordinary markdown", () => {
@@ -162,7 +166,7 @@ describe("theme block types (RFC-0015 §6)", () => {
         blocks: registry,
       },
     );
-    expect(html).toContain("pricing-table: unknown block type");
+    expect(html).toContain("pricing-table is not shown: this site has no block of that name.");
     expect(html).toContain("testimonial: shown by the theme on the site");
   });
 });

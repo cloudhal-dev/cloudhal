@@ -18,17 +18,22 @@ describe("body rendering (audit 2026-10)", () => {
     expect(renderInlineMarkdown("<b>x</b>")).toContain("&lt;b&gt;");
   });
 
-  it("says in a preview why a ```surface draws nothing, and stays silent on the site", () => {
+  it("says in a preview why a ```surface draws nothing, and leaves only markers on the site", () => {
     const md =
       '```surface {"id":"Bad Id","catalog":"blog@1"}\n{"id":"root","component":"Nope"}\n```';
-    expect(renderMarkdown(md, ctx)).not.toContain("ch-surface-problem");
+    const site = renderMarkdown(md, ctx);
+    expect(site).toBe(
+      '<template data-ch-dropped="Bad Id" data-reason="structure"></template><template data-ch-dropped="Bad Id/root" data-reason="unknown"></template>',
+    );
     const preview = renderMarkdown(md, {
       locale: "tr",
       defaultLocale: "tr",
       preview: true,
     } as never);
-    expect(preview).toContain('class="ch-surface-problem" role="note"');
-    expect(preview).toContain("Bu etkileşimli blok gösterilemiyor");
+    expect(preview).toContain(
+      'class="ch-dropped" data-ch-dropped="Bad Id" data-reason="structure"',
+    );
+    expect(preview).toContain("Bu etkileşimli blok gösterilmiyor");
     expect(preview).toContain("/info/id");
   });
 
