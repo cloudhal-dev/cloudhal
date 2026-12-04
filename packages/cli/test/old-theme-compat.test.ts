@@ -14,7 +14,7 @@
  * their own; older ones show neither.
  */
 import { spawn } from "node:child_process";
-import { cp, mkdtemp, readdir, readFile, rm, symlink } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,6 +33,21 @@ const SHOWS_FIELDS = new Set(["v0.5.0", "v0.8.0"]);
 /** Themes from RFC-0042 on draw the collection's JSON-LD preset (`withStructuredData`). */
 const PRESETS = new Set(["v0.8.0"]);
 const TITLE = "Old Theme Site";
+
+/**
+ * Puts back the `astro.config.mjs` every older release shipped: the thin starter's without its kit
+ * lines (RFC-0050 phase D), since an old `src/` keeps its own routes and kit mode would collide.
+ */
+async function useReleasedConfig(projectDir: string): Promise<void> {
+  const file = path.join(projectDir, "astro.config.mjs");
+  const config = await readFile(file, "utf8");
+  const start = config.indexOf("      // Kit mode (RFC-0050");
+  const kit = config.indexOf("kit: { routes:", start);
+  const end = config.indexOf("\n", kit);
+  if (start < 0 || kit < 0 || end < 0)
+    throw new Error("the starter's astro.config.mjs has no kit lines");
+  await writeFile(file, config.slice(0, start) + config.slice(end + 1));
+}
 
 /** Runs `cloudhal build` in its own process and returns its exit code and output. */
 async function runBuild(projectDir: string): Promise<{ code: number | null; output: string }> {
@@ -232,6 +247,7 @@ describe.each(FROZEN)("a theme copied at %s still builds with today's packages",
     await cp(path.join(here, "fixtures", `theme-${version}`, "src"), path.join(projectDir, "src"), {
       recursive: true,
     });
+    await useReleasedConfig(projectDir);
 
     // RFC-0049: old src/ with today's root files, so `doctor --json` reports platform_mixed, every
     // old platform file as a released copy (not edited) and no error (the toolchain is in range)
