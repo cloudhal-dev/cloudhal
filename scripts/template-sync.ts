@@ -9,10 +9,13 @@
  *   node scripts/template-sync.ts --template <dir> --version <x.y.z> --lock [--wait <seconds>]
  *
  * Without --starter it waits up to --wait seconds (default 0) for npm to serve
- * `@cloudhal/cli@<version>`, takes the blog starter out of `npm pack` of it (no package code
- * runs) and waits for every `@cloudhal/*` package that starter names. --starter reads a
+ * `@cloudhal/cli@<version>`, takes the blog starter and the project-guide renderer out of
+ * `npm pack` of it and waits for every `@cloudhal/*` package that starter names. The only package
+ * code that runs is that renderer (scripts/template-guide.ts: pure functions, no install), which
+ * writes the files `cloudhal init` of that version writes (RFC-0049 phase B). --starter reads a
  * published-layout starter from disk instead, offline (the repo's starters/blog is refused: its
- * specs are workspace:). --check writes nothing and exits 1 when the template is not current.
+ * specs are workspace:), with the renderer of the package it sits in when there is one.
+ * --check writes nothing and exits 1 when the template is not current.
  * --summary writes the PR body. The sync itself never runs npm install, nor `cloudhal deploy`,
  * which rewrites the tracked wrangler.jsonc.
  *
@@ -28,6 +31,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { onNpm, unpublished } from "./release-plan.ts";
+import { loadProjectGuide } from "./template-guide.ts";
 import { lockPins, lockProblems } from "./template-lock.ts";
 import {
   applySync,
@@ -40,6 +44,9 @@ import { prBody } from "./template-pr.ts";
 
 /** Where the CLI tarball carries the starter `cloudhal init` copies. */
 const STARTER_IN_TARBALL = "package/dist/assets/starters/blog";
+/** The project-guide renderer (RFC-0049 phase B on), and the package.json that makes it ESM. */
+const GUIDE_IN_TARBALL = "package/dist/src/project-guide";
+const PACKAGE_JSON_IN_TARBALL = "package/package.json";
 
 function args() {
   const { values } = parseArgs({
@@ -96,7 +103,11 @@ async function fetchStarter(version: string, wait: number, tmp: string): Promise
   const into = path.join(tmp, "x");
   await mkdir(into);
   const tgz = path.join(tmp, path.basename(packed.filename));
-  execFileSync("tar", ["-xzf", tgz, "-C", into, STARTER_IN_TARBALL], { stdio: "inherit" });
+  const members = execFileSync("tar", ["-tzf", tgz], { encoding: "utf8", maxBuffer: 64 << 20 });
+  const guide = members.split("\n").some((m) => m.startsWith(`${GUIDE_IN_TARBALL}/`));
+  const extract = [STARTER_IN_TARBALL];
+  if (guide) extract.push(GUIDE_IN_TARBALL, PACKAGE_JSON_IN_TARBALL);
+  execFileSync("tar", ["-xzf", tgz, "-C", into, ...extract], { stdio: "inherit" });
   const starter = path.join(into, STARTER_IN_TARBALL);
   const pkg = JSON.parse(await readFile(path.join(starter, "package.json"), "utf8")) as {
     dependencies?: Record<string, string>;
@@ -168,11 +179,15 @@ async function main(): Promise<void> {
       : await fetchStarter(opts.version, opts.wait, tmp);
     const pkgFile = path.join(templateDir, "package.json");
     const before = await readJson(pkgFile);
+    const guide = await loadProjectGuide(starterDir);
+    if (!guide)
+      console.log(`@cloudhal/cli@${opts.version} has no project guide (RFC-0049): none written`);
     const ops = await planSync({
       starterDir,
       templateDir,
       version: opts.version,
       allowDowngrade: opts["allow-downgrade"],
+      ...(guide ? { guide } : {}),
     });
     for (const op of ops) console.log(describe(op));
     if (!ops.length) console.log(`cloudhal-template is current at ${opts.version}`);

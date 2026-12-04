@@ -1,19 +1,21 @@
 name: Template sync
 
 # Keeps cloudhal-dev/cloudhal-template, the repository the Deploy to Cloudflare button copies
-# (docs/guides/deploy-button.md), on the latest release (issue #111). release.yml calls this after
-# a successful npm publish; to re-sync by hand, run Actions › Template sync › Run workflow with a
+# (docs/guides/deploy-button.md), on the latest release (issue #111). release.yml calls this after a
+# successful npm publish; to re-sync by hand, run Actions › Template sync › Run workflow with a
 # version npm has, or scripts/template-sync.ts from a checkout (CONTRIBUTING.md, Releasing).
 # scripts/template-sync.ts copies src/, public/, astro.config.mjs and tsconfig.json from the blog
-# starter `@cloudhal/cli@<version>` ships and moves @cloudhal/* to ^<version>; the lockfile is
-# refreshed with every @cloudhal/* at exactly <version>, without running package code; then one PR
-# is opened or updated from cloudhal/v<version>, and older cloudhal/v* PRs the App opened are
-# closed as superseded. Only PRs from cloudhal-template's own branches count: anyone can open a
-# PR from a fork branch of the same name. Before any write token exists, a copy of the synced
+# starter `@cloudhal/cli@<version>` ships, writes what `cloudhal init` of that version writes
+# (cloudhal.ownership.json, the AGENTS.md block, the CLAUDE.md line and the coding-agent skills,
+# rendered by that version's own project-guide code; RFC-0049) and moves @cloudhal/* to ^<version>;
+# the lockfile is refreshed with every @cloudhal/* at exactly <version>, without running package
+# code; then one PR is opened or updated from cloudhal/v<version>, and older cloudhal/v* PRs the App
+# opened are closed as superseded. Only PRs from cloudhal-template's own branches count: anyone can
+# open a PR from a fork branch of the same name. Before any write token exists, a copy of the synced
 # template is installed (npm ci) and deployed dry (`cloudhal deploy --dry-run`, WORKERS_CI=1); the
 # result is the PR's `cloudhal/template-check` commit status, and a person merges it. The template
-# holds no workflow files of its own: the button copies it with a GitHub App, and whether that
-# copy may contain .github/workflows/ is not documented.
+# holds no workflow files of its own: the button copies it with a GitHub App, and whether that copy
+# may contain .github/workflows/ is not documented.
 # Needs the TEMPLATE_SYNC_APP_CLIENT_ID variable and the TEMPLATE_SYNC_APP_PRIVATE_KEY secret, a
 # GitHub App installed on cloudhal-template only (CONTRIBUTING.md "Releasing"). Without them the
 # job logs a notice and does nothing. The App token is created only after the npm steps, and only

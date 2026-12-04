@@ -4,8 +4,11 @@
  * template's `src/`, `public/`, `astro.config.mjs` and `tsconfig.json` the blog starter that
  * `@cloudhal/cli@<version>` ships (what `npm create cloudhal` copies), gives its package.json the
  * starter's dependencies with `@cloudhal/*` at `^<version>`, and appends the starter's .gitignore
- * lines. Everything else is the template's own and stays: README, LICENSE, wrangler.jsonc,
- * cloudhal.json, .node-version, .github/ and package.json's name, `cloudflare` block and the rest.
+ * lines. With the published CLI's project guide (scripts/template-guide.ts, RFC-0049 phase B) it
+ * also writes what `cloudhal init` writes: cloudhal.ownership.json, the coding-agent skills and the
+ * tool-owned parts of AGENTS.md and CLAUDE.md. Everything else is the template's own and stays:
+ * README, LICENSE, wrangler.jsonc, cloudhal.json, .node-version, .github/ and package.json's name,
+ * `cloudflare` block and the rest.
  *
  * It fails before writing anything when the starter has a top-level entry or a package.json field
  * nobody decided about (or another package.json `type`), is not the published starter of that
@@ -17,6 +20,7 @@
 import { lstat, mkdir, readdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { STARTER_SKIP, starterFilter } from "../packages/cli/src/starter-files.ts";
+import { guideWrites, type ProjectGuide } from "./template-guide.ts";
 
 type Json = Record<string, unknown>;
 type Specs = Record<string, string>;
@@ -78,6 +82,8 @@ export interface SyncOptions {
   readonly version: string;
   /** Accept a version older than the one the template's `@cloudhal/cli` range names. */
   readonly allowDowngrade?: boolean;
+  /** That version's project-guide renderer (`loadProjectGuide`); without it no guide files. */
+  readonly guide?: ProjectGuide;
 }
 
 export interface DepChange {
@@ -344,6 +350,8 @@ export async function planSync(options: SyncOptions): Promise<SyncOp[]> {
   const pkgNow = await readFile(path.join(templateDir, "package.json"));
   ops.push(...fileOp("package.json", Buffer.from(pkg), pkgNow));
   ops.push(...(await gitignoreOp(s)));
+  for (const [rel, data] of options.guide ? guideWrites(options.guide, templateDir, version) : [])
+    ops.push(...fileOp(rel, data, await readIfFile(path.join(templateDir, rel), () => true)));
   return ops.sort(byPath);
 }
 
