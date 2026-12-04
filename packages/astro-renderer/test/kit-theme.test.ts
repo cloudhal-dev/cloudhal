@@ -1,6 +1,6 @@
 /**
  * RFC-0050 §6–7 (phase D1): the theme hooks as kit mode reads them. Templates get exactly the
- * props the starter's catch-all route passes them, plus `view` (invariant 4); the data hooks come
+ * props a released starter's catch-all route passes them, plus `view` (invariant 4); the data hooks come
  * from the data files first, then `theme.ts`'s named exports; `defineTheme` is optional; the status
  * hook reads the default export first; `head`/`bodyEnd` keep bundled scripts only; a theme block
  * that declares `overlaysHeader` carries the transparent header when the view has the theme's
@@ -24,7 +24,14 @@ import { pageParts } from "../src/view/templates.ts";
 import { dataHook, hookOf, kitTheme, kitViewOptions } from "../src/view/theme.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const STARTER_ROUTE = path.resolve(here, "../../../starters/blog/src/pages/[...path].astro");
+/**
+ * A released starter's catch-all route (0.8.0, frozen in packages/cli/test/fixtures): the props it
+ * passes its templates are the ones the last old-layout route passed too, and the kit keeps them.
+ */
+const STARTER_ROUTE = path.resolve(
+  here,
+  "../../cli/test/fixtures/theme-v0.8.0/src/pages/[...path].astro",
+);
 const KIT_ROUTE = path.resolve(here, "../src/routes/page.astro");
 
 const words = (locale: string): ViewStrings =>
@@ -130,7 +137,11 @@ describe("templates get today's props plus view (invariant 4)", () => {
     const parts = pageParts(await view("/menu"), theme, undefined);
     expect(parts.notFound).toBeUndefined();
     expect(parts.menu?.title).toBe("menu:en");
-    expect(keys(parts.menu?.panel)).toEqual(await starterProps("MenuPanel"));
+    // the package's own panel (the old layout's route drew a copy of it): every prop it declares
+    const panel = await readFile(path.resolve(here, "../src/components/MenuPanel.astro"), "utf8");
+    const declared = panel.slice(panel.indexOf("interface Props {"), panel.indexOf("\n}\n"));
+    const props = [...declared.matchAll(/^ {2}([A-Za-z]+)\??:/gm)].map((m) => m[1] as string);
+    expect(keys(parts.menu?.panel)).toEqual(props.sort());
   });
 
   it("the kit route draws the parts in the RFC's order", async () => {

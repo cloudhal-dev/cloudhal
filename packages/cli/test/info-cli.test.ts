@@ -14,7 +14,10 @@ import { describeInfo, type InfoReport, info } from "../src/commands/info.ts";
 import { starterIndex } from "../src/project-guide/starter-index.ts";
 import { ruleFor, ZONES, type Zone } from "../src/project-guide/zones.ts";
 import { starterFilter } from "../src/starter-files.ts";
-import { unreleasedPlatform as unreleasedFromIndex } from "./fixtures/doctor-project.ts";
+import {
+  unreleasedPlatform as unreleasedFromIndex,
+  withOldRoute,
+} from "./fixtures/doctor-project.ts";
 import { cleanup, tmp } from "./fixtures/release-deploy.ts";
 
 const STARTER = path.resolve(
@@ -99,12 +102,13 @@ describe("cloudhal info", () => {
   });
 
   it("infers the best-matching release without a manifest, and says when the manifest is invalid", async () => {
-    const { dir } = await project();
+    const { dir, copied } = await project();
     const r = await info({ projectDir: dir });
     expect(r.manifest.state).toBe("missing");
     expect(r.starter.from).toBe("inferred");
     expect(blog().versions).toContain(r.starter.version);
-    expect(r.starter.matched).toBeGreaterThan(50);
+    // most of the (thin, RFC-0050 phase D) starter's files are a released copy
+    expect(r.starter.matched).toBeGreaterThan(copied.length / 2);
     expect(r.starter.shipped).toBeGreaterThanOrEqual(r.starter.matched ?? 0);
     expect(describeInfo(r).join("\n")).toContain(`blog ${r.starter.version} (inferred:`);
 
@@ -121,8 +125,9 @@ describe("cloudhal info", () => {
   });
 
   it("names an edited [...path].astro with its hook, also through a CRLF checkout", async () => {
+    // the thin starter ships no route (RFC-0050 phase D): an older release's copy of it
     const { dir, copied } = await project();
-    const file = path.join(dir, PAGE);
+    const file = await withOldRoute(dir);
     const text = await readFile(file, "utf8");
     await writeFile(file, text.replaceAll("\n", "\r\n"));
     const crlf = await info({ projectDir: dir });
@@ -142,6 +147,7 @@ describe("cloudhal info", () => {
   it("counts an owner-added src/pages/about.astro as the owner's, never as an edited platform file", async () => {
     const { dir } = await project();
     const before = await info({ projectDir: dir });
+    await mkdir(path.join(dir, "src/pages"), { recursive: true });
     await writeFile(path.join(dir, "src/pages/about.astro"), "<h1>About</h1>\n");
     const after = await info({ projectDir: dir });
     expect(after.zones).toEqual({ ...before.zones, user: before.zones.user + 1 });
@@ -151,6 +157,7 @@ describe("cloudhal info", () => {
 
   it("prints the documented --json shape: fixed keys, sorted arrays; --json is info's only", async () => {
     const { dir } = await project();
+    await withOldRoute(dir);
     await writeFile(path.join(dir, "src/pages/about.astro"), "<h1>About</h1>\n");
     for (const p of ["src/styles/global.css", PAGE]) {
       const f = path.join(dir, p);

@@ -34,7 +34,12 @@ import {
   withClaudeImport,
 } from "../src/project-guide/merged-files.ts";
 import { cliGuideOptions, writeProjectGuide } from "../src/project-guide/write-guide.ts";
-import { MERGED_PATHS, MERGED_TOOL_PARTS, PLATFORM_HOOKS } from "../src/project-guide/zones.ts";
+import {
+  MERGED_PATHS,
+  MERGED_TOOL_PARTS,
+  PLATFORM_HOOKS,
+  STARTER_PLATFORM_PATHS,
+} from "../src/project-guide/zones.ts";
 import { cleanup, tmp } from "./fixtures/release-deploy.ts";
 
 afterEach(() => cleanup());
@@ -58,8 +63,18 @@ describe("the AGENTS.md block", () => {
     expect(BLOCK.indexOf(RULES_BEGIN, 1)).toBe(-1);
     expect(RULES_BEGIN).toBe("<!-- BEGIN:cloudhal-agent-rules v=1 -->");
     expect(BLOCK).not.toMatch(/\d+\.\d+\.\d+/);
-    for (const hook of new Set(Object.values(PLATFORM_HOOKS))) expect(BLOCK).toContain(`→ ${hook}`);
-    expect(BLOCK).toContain("`src/pages/[...path].astro` → a block type (cloudhal-theme-block)");
+    // RFC-0050: the platform files this CLI's starter ships, each with its hook; older releases'
+    // platform files (the route, the layout, the package stylesheets) in one line, without hooks
+    for (const p of STARTER_PLATFORM_PATHS) {
+      expect(Object.hasOwn(PLATFORM_HOOKS, p), p).toBe(true);
+      expect(BLOCK).toContain(`→ ${PLATFORM_HOOKS[p]}`);
+    }
+    expect(BLOCK).toContain("`src/styles/global.css` → src/styles/site.css");
+    expect(BLOCK).not.toContain("→ a block type (cloudhal-theme-block)");
+    expect(BLOCK).toContain("older release may also have its own routes, layout and package");
+    expect(BLOCK).toContain(
+      "`src/pages/[...path].astro` and its endpoints, `src/layouts/Base.astro`",
+    );
     expect(BLOCK).toContain("`public/` (not `public/_headers`)");
     expect(BLOCK).toContain("`src/styles/{fonts,site}.css`");
     for (const p of MERGED_PATHS) expect(BLOCK).toContain(`\`${p}\`: tools own`);

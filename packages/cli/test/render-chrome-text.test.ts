@@ -22,7 +22,7 @@ describe.skipIf(!chrome)("render_page text checks in Chrome", () => {
   it("a primary surface Button in an article body keeps on-brand text (the starter's link rule)", async () => {
     dir ??= await mkdtemp(path.join(os.tmpdir(), "cloudhal-render-test-"));
     const tokens = await readFile(
-      path.join(import.meta.dirname, "../../../starters/blog/src/styles/features/tokens.css"),
+      path.join(import.meta.dirname, "../../astro-renderer/src/styles/tokens.css"),
       "utf8",
     );
     const linkRule = /\.ch-richtext a[^{]*\{[^}]*\}/.exec(tokens)?.[0];

@@ -1,8 +1,13 @@
 /**
  * What the theme check of `deploy --release` says about each changed file (RFC-0049, "Compatibility
  * & migration"): the refusal itself is unchanged, only its message explains it from the starter
- * index. A changed file that is a released copy is that release's (the project was made with an
- * older CLI); a changed platform file that matches no release is edited, and its hook is named.
+ * index. A changed (or added) file that is a released copy is that release's (the project was made
+ * with an older CLI); a platform file that matches no release is edited, and its hook is named.
+ *
+ * RFC-0050 §8: this CLI's starter is the thin layout. A project that still has its own catch-all
+ * route, or released copies of other platform files the thin starter no longer ships (the
+ * endpoints, `Base.astro`, the package stylesheets …), is in the older release layout, and the
+ * message says so.
  */
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
@@ -27,7 +32,7 @@ export async function themeNotes(
 ): Promise<Map<string, ThemeNote>> {
   const notes = new Map<string, ThemeNote>();
   for (const d of diffs) {
-    if (d.change !== "changed" || d.path.startsWith("../") || d.path.includes("#")) continue;
+    if (d.change === "missing" || d.path.startsWith("../") || d.path.includes("#")) continue;
     const abs = path.join(projectDir, d.path);
     const info = await stat(abs).catch(() => undefined);
     if (!info?.isFile() || info.size > MAX_NOTED_BYTES) continue;
@@ -53,4 +58,37 @@ export function olderReleaseAdvice(notes: ReadonlyMap<string, ThemeNote>): strin
   if (releases.length === 0) return "";
   releases.sort((a, b) => compareVersionText(a, b) ?? 0);
   return `\nFiles marked "released with" are copies an older release shipped (${releases.join(", ")}), not edits: the project was made with an older CLI. Run \`cloudhal deploy\` without --release to build it as it is.`;
+}
+
+/** The catch-all route of a starter before the thin layout. */
+export const OLD_LAYOUT_ROUTE = "src/pages/[...path].astro";
+
+/**
+ * The files that put the project in the older release layout: the catch-all route (released or
+ * edited), and released copies of other platform files this CLI's starter no longer ships.
+ */
+export function olderLayoutSigns(
+  diffs: readonly ThemeDifference[],
+  notes: ReadonlyMap<string, ThemeNote>,
+): string[] {
+  return diffs
+    .filter(
+      (d) =>
+        d.change === "added" &&
+        (d.path === OLD_LAYOUT_ROUTE ||
+          (notes.get(d.path)?.release !== undefined && hookFor(d.path) !== undefined)),
+    )
+    .map((d) => d.path);
+}
+
+/** The sentence after the list when the project is in the older release layout. */
+export function olderLayoutAdvice(
+  diffs: readonly ThemeDifference[],
+  notes: ReadonlyMap<string, ThemeNote>,
+): string {
+  const signs = olderLayoutSigns(diffs, notes);
+  if (signs.length === 0) return "";
+  const first = signs.includes(OLD_LAYOUT_ROUTE) ? OLD_LAYOUT_ROUTE : (signs[0] as string);
+  const more = signs.length > 1 ? ` and ${signs.length - 1} more` : "";
+  return `\nThis project has the older release layout: it keeps its own copies of the routes, layout and platform stylesheets (\`${first}\`${more}) that this CLI's theme takes from @cloudhal/astro-renderer (the thin layout, RFC-0050). Deploy it as it is with \`cloudhal deploy\` (without --release); once your CLI has \`cloudhal upgrade --files\` (\`cloudhal upgrade --help\` lists it), run that to move the project to the thin layout.`;
 }

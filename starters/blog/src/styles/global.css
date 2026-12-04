@@ -4,31 +4,19 @@
 @import "./font-fallbacks.css";
 
 /*
- * One file per feature (docs/engineering/code-structure.md §8), in cascade order. Unlayered on
- * purpose: `layer(...)` would let utilities beat component classes, and later files override
- * earlier ones at equal specificity (reduced motion after reveals, the transparent header after
- * chrome, forced colors after icons). CSS needs every @import first, so `@theme` lives in tokens.
+ * The theme's CSS, in cascade order. The rules for the markup and scripts of
+ * `@cloudhal/astro-renderer` (chrome, surfaces, blocks, motion, search, overlays …) are the
+ * package's `platform.css`, which every page loads in the cascade layer `components.cloudhal`:
+ * these unlayered files, and Tailwind utilities, win over it. The tokens (Tailwind's greys as
+ * colour roles, the font pairings) are the package's too. This theme animates nothing itself. An
+ * animation of your own is unlayered, so the reader's motion pause (a rule in that layer) cannot
+ * stop it: put it under `@media (prefers-reduced-motion: no-preference)` and pause it yourself
+ * with `:root[data-ch-motion-paused] .your-class { animation-play-state: paused; }`.
  */
-@import "./features/tokens.css";
+@import "@cloudhal/astro-renderer/styles/tokens.css";
 @import "./features/prose.css";
-@import "./features/blocks.css";
 @import "./features/article.css";
-@import "./features/comments.css";
-@import "./features/surfaces.css";
-@import "./features/surface-media.css";
-@import "./features/live-surfaces.css";
-@import "./features/motion.css";
-@import "./features/motion-scroll.css";
-@import "./features/motion-effects.css";
-@import "./features/ambient.css";
 @import "./features/search.css";
-@import "./features/search-dialog.css";
-@import "./features/chrome.css";
-@import "./features/chrome-menus.css";
-@import "./features/overlays.css";
-@import "./features/icons.css";
-@import "./features/carousel.css";
-@import "./features/languages.css";
 
 /* Yours (RFC-0049): last, so it overrides everything above at equal specificity. */
 @import "./site.css";

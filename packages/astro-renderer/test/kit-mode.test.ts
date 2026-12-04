@@ -3,7 +3,9 @@
  * 1). With it: the catch-all route always, each endpoint pair by its switch, prerendered only in a
  * static build; a project route with the same normalised pattern fails the build and names both
  * files; the locale middleware at `order: "post"`, idempotent; the theme modules re-export the
- * project's files. The kit's endpoints are the starter's, moved into the package.
+ * project's files. The kit's endpoints are the old layout's, moved into the package: they equal a
+ * released starter's (0.8.0's, frozen in packages/cli/test/fixtures, the same bytes the last
+ * old-layout starter shipped), and the thin starter has no route file at all (phase D).
  */
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -26,7 +28,9 @@ import { cloudhal } from "../src/integration.ts";
 import { onRequest } from "../src/locale-middleware.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const STARTER_PAGES = path.resolve(here, "../../../starters/blog/src/pages");
+/** A released old-layout starter's routes (the endpoints are byte-equal to the last one's). */
+const RELEASED_PAGES = path.resolve(here, "../../cli/test/fixtures/theme-v0.8.0/src/pages");
+const THIN_STARTER = path.resolve(here, "../../../starters/blog");
 const ROUTES = path.resolve(here, "../src/routes");
 
 let tmp: string;
@@ -214,12 +218,14 @@ describe("kit mode: collisions", () => {
     ]);
   });
 
-  it("would collide with every file of the current starter's routes", () => {
+  it("would collide with every route file of an old-layout starter; the thin starter has none", () => {
     const all = kitRoutes({
       routes: { rss: true, llms: true, search: true, sitemap: true, robots: true },
     });
-    const found = kitCollisions(path.dirname(path.dirname(STARTER_PAGES)), STARTER_PAGES, all);
+    const found = kitCollisions(path.dirname(path.dirname(RELEASED_PAGES)), RELEASED_PAGES, all);
     expect(found).toHaveLength(9);
+    expect(existsSync(path.join(THIN_STARTER, "src/pages"))).toBe(false);
+    expect(existsSync(path.join(THIN_STARTER, "src/middleware.ts"))).toBe(false);
   });
 });
 
@@ -335,9 +341,9 @@ describe("kit mode: the package routes", () => {
     ["search-path.ts", "[...path]/search.json.ts"],
     ["sitemap.ts", "sitemap.xml.ts"],
     ["robots.ts", "robots.txt.ts"],
-  ])("%s is the starter's %s, moved into the package", async (kit, starter) => {
+  ])("%s is the old layout's %s, moved into the package", async (kit, starter) => {
     const ours = asStarter(await read(ROUTES, kit));
-    const theirs = await read(STARTER_PAGES, starter);
+    const theirs = await read(RELEASED_PAGES, starter);
     expect(body(ours)).toBe(body(theirs));
     expect(imports(ours)).toEqual(imports(theirs));
   });

@@ -7,7 +7,7 @@
  * the sitemap too; a request that reaches Astro keeps the starter's own 503. A publish turns all
  * of it into the real site.
  */
-import { appendFile, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -49,7 +49,9 @@ describe("Site Worker status pages on workerd (RFC-0043 §1)", () => {
     siteId = (await init({ dir: projectDir, name: "Edge Status <Site>" })).siteId;
     await symlink(STARTER_NODE_MODULES, path.join(projectDir, "node_modules"), "dir");
     await appendFile(path.join(projectDir, "src/theme.ts"), THEME_HOOK);
-    // #167: a theme page whose frontmatter throws (Astro then has no 500 page to render)
+    // #167: a theme page whose frontmatter throws (Astro then has no 500 page to render); the thin
+    // starter (RFC-0050 phase D) has no src/pages/ of its own
+    await mkdir(path.join(projectDir, "src/pages"), { recursive: true });
     await writeFile(
       path.join(projectDir, "src/pages/broken.astro"),
       '---\nthrow new Error("theme crash for #167");\n---\n<p>never</p>\n',

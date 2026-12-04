@@ -1,7 +1,7 @@
-/* Search (RFC-0019 §3): the header form, the page's form, results with highlighted snippets. */
-.ch-header-search input {
-  @apply w-40 rounded-md border border-zinc-300 px-3 py-1.5 text-sm sm:w-48;
-}
+/*
+ * Search (RFC-0019 §3): the page's form and results with highlighted snippets. The header form and
+ * the search modal are the package's (`platform.css`).
+ */
 .ch-search h1 {
   @apply text-3xl font-bold tracking-tight;
 }
@@ -13,9 +13,6 @@
 }
 .ch-search-form button {
   @apply rounded-md px-4 py-2 font-medium bg-(--ch-color-surface-inverse) text-(--ch-color-text-inverse) hover:opacity-90;
-}
-.ch-search-note {
-  @apply mt-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900;
 }
 .ch-search-summary {
   @apply mt-4 text-sm text-zinc-600;

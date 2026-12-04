@@ -16,16 +16,16 @@ import {
   listDifferences,
   themeDifferences,
 } from "../src/commands/deploy/release/theme-check.ts";
-import { themeNotes } from "../src/commands/deploy/release/theme-notes.ts";
+import { olderLayoutSigns, themeNotes } from "../src/commands/deploy/release/theme-notes.ts";
 import type { DoctorReport } from "../src/commands/doctor.ts";
 import type { DoctorFinding } from "../src/project-guide/doctor-checks.ts";
 import { hookFor } from "../src/project-guide/starter-index.ts";
 import {
   cleanProject,
-  FROZEN_V0310,
   installPackage,
   PAGE,
   PAGE_HOOK,
+  withOldRoute,
 } from "./fixtures/doctor-project.ts";
 import { cleanup, tmp } from "./fixtures/release-deploy.ts";
 
@@ -127,7 +127,7 @@ describe("the theme check's messages", () => {
 
   it("names the older release of a released copy and the hook of an edited platform file", async () => {
     const dir = await copy();
-    await cp(path.join(FROZEN_V0310, "pages/[...path].astro"), path.join(dir, PAGE));
+    await withOldRoute(dir);
     const css = path.join(dir, GLOBAL_CSS);
     await writeFile(css, `${await readFile(css, "utf8")}\n/* patched */\n`);
     await writeFile(path.join(dir, "src/pages/about.astro"), "<h1>About</h1>\n");
@@ -138,19 +138,23 @@ describe("the theme check's messages", () => {
     expect(notes.has("src/pages/about.astro")).toBe(false);
     const listed = listDifferences(diffs, false, notes).split("\n");
     expect(listed).toContain(
-      `  changed: ${PAGE} (the copy released with 0.3.10: \`cloudhal deploy\` builds it as it is)`,
+      `  added: ${PAGE} (the copy released with 0.3.10: \`cloudhal deploy\` builds it as it is)`,
     );
     expect(listed).toContain(
       `  changed: ${GLOBAL_CSS} (edited platform file; use instead: ${hookFor(GLOBAL_CSS)})`,
     );
     expect(listed).toContain("  added: src/pages/about.astro");
     // without notes the lines are as before
-    expect(listDifferences(diffs)).toContain(`  changed: ${PAGE}\n`);
+    expect(listDifferences(diffs)).toContain(`  added: ${PAGE}\n`);
+    // the thin starter ships no route: the project has the older release layout
+    expect(olderLayoutSigns(diffs, notes)).toEqual([PAGE]);
   });
 
   it("refuses exactly as before, with the notes and the advice in the message", async () => {
     const dir = await copy();
-    await cp(path.join(FROZEN_V0310, "pages/[...path].astro"), path.join(dir, PAGE));
+    // the starter as `cloudhal init` copies it deploys with --release
+    expect(await checkTheme(dir, false, () => {})).toEqual([]);
+    await withOldRoute(dir);
     const err = await checkTheme(dir, false, () => {}).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ReleaseDeployError);
     expect((err as ReleaseDeployError).code).toBe("theme-differs");
@@ -159,12 +163,16 @@ describe("the theme check's messages", () => {
     expect(message).toContain("copies an older release shipped (0.3.10), not edits");
     expect(message).toContain("Run `cloudhal deploy` without --release");
     expect(message).toContain("--discard-local-theme");
+    expect(message).toContain(
+      `This project has the older release layout: it keeps its own copies of the routes, layout and platform stylesheets (\`${PAGE}\`) that this CLI's theme takes from @cloudhal/astro-renderer (the thin layout, RFC-0050). Deploy it as it is with \`cloudhal deploy\` (without --release); once your CLI has \`cloudhal upgrade --files\` (\`cloudhal upgrade --help\` lists it), run that to move the project to the thin layout.`,
+    );
 
     // an edited copy names its hook and gets no older-release advice
     await writeFile(path.join(dir, PAGE), "<!-- mine -->\n");
     const edited = (await checkTheme(dir, false, () => {}).catch((e: unknown) => e)) as Error;
     expect(edited.message).toContain(`(edited platform file; use instead: ${PAGE_HOOK})`);
     expect(edited.message).not.toContain("older release shipped");
+    expect(edited.message).toContain("older release layout");
 
     // --discard-local-theme still deploys the official theme, listing the notes
     const logged: string[] = [];

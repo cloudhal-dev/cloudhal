@@ -17,6 +17,18 @@ export const STARTER = path.resolve(here, "../../../../starters/blog");
 export const FROZEN_V0310 = path.resolve(here, "theme-v0.3.10/src");
 export const PAGE = "src/pages/[...path].astro";
 export const PAGE_HOOK = "a block type (cloudhal-theme-block) or theme.ts components";
+/** 0.8.0's global.css (no `site.css` import yet): a released copy the thin starter's tests edit. */
+export const RELEASED_GLOBAL_CSS = path.resolve(here, "theme-v0.8.0/src/styles/global.css");
+
+/**
+ * Puts 0.3.10's catch-all route in the project, as a project from an older release has it: the
+ * thin starter (RFC-0050 phase D) ships none.
+ */
+export async function withOldRoute(dir: string): Promise<string> {
+  await mkdir(path.join(dir, "src/pages"), { recursive: true });
+  await cp(path.join(FROZEN_V0310, "pages/[...path].astro"), path.join(dir, PAGE));
+  return path.join(dir, PAGE);
+}
 
 /** A starter copy with cloudhal.json, site data and build output; no guide files yet. */
 export async function starterCopy(prefix = "doctor-"): Promise<string> {

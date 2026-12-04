@@ -42,7 +42,7 @@ const THEME_BLOCK: SkillText = {
     "",
     "## Never",
     "",
-    "- Edit a platform file (`src/pages/`, `src/layouts/Base.astro`, `src/styles/global.css`, the package stylesheets in `src/styles/features/`, `astro.config.mjs`, …). The managed block in `AGENTS.md` lists every one with the hook to use instead.",
+    "- Edit a platform file (`src/styles/global.css`, `astro.config.mjs`, `src/env.d.ts`, …; in a project from an older release also its own `src/pages/[...path].astro`, `src/layouts/Base.astro` and the package stylesheets in `src/styles/features/`). The managed block in `AGENTS.md` lists them with the hook to use instead.",
     "- Write pages, entries, menus or settings as files: they are site data, changed through the MCP tools.",
     "- Touch `.cloudhal/` (the site's content).",
     "",

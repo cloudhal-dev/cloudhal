@@ -18,6 +18,11 @@
  * `import.meta.env`). Recheck this list on every Astro or Vite major upgrade.
  *
  * `.DS_Store`, `Thumbs.db` and `desktop.ini` are skipped wherever they appear (exact basenames).
+ *
+ * Since RFC-0050 phase D the starter is the thin layout: the routes, the layout and the platform
+ * CSS come from `@cloudhal/astro-renderer` (under `node_modules`, part of the installed version, not
+ * of this list), so a project of an older release differs by the copies it keeps; `theme-notes.ts`
+ * reports it as the older release layout. Kit mode reads nothing outside `src/` and the root files.
  */
 import { existsSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
