@@ -1,0 +1,231 @@
+/**
+ * RFC-0051 §1's compat gate (`scripts/catalog-compat.ts`): the diff between the golden file and
+ * the catalog. Removing a prop, lowering a limit or narrowing an enum fails; an optional prop or a
+ * wording edit passes; a major bump lets a break pass; an experimental entry may change; a changed
+ * rule hash fails whatever the version. The committed golden file is compatible with the catalog.
+ */
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import {
+  type CatalogGolden,
+  catalogGolden,
+  compareGolden,
+  HASHED_SOURCES,
+  stripWording,
+} from "../src/surfaces/catalog/compat.ts";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const base = catalogGolden({ "rules.ts": "a".repeat(64) });
+
+/** A copy of the golden file to change: `edit` gets plain JSON. */
+// biome-ignore lint/suspicious/noExplicitAny: JSON surgery on a deep copy
+function changed(edit: (g: any) => void): CatalogGolden {
+  const g = structuredClone(base);
+  edit(g);
+  return g;
+}
+
+describe("compareGolden", () => {
+  it("passes an unchanged catalog", () => {
+    expect(compareGolden(base, base)).toEqual({
+      breaking: [],
+      invalid: [],
+      unpinned: [],
+      majorBumped: false,
+      ok: true,
+    });
+  });
+
+  it("fails on a removed prop", () => {
+    const r = compareGolden(
+      base,
+      changed((g) => delete g.primitives.Badge.props.properties.icon),
+    );
+    expect(r.ok).toBe(false);
+    expect(r.breaking).toEqual(["Badge.icon: prop removed"]);
+  });
+
+  it("fails on a lowered limit and a removed icon, action or function", () => {
+    const r = compareGolden(
+      base,
+      changed((g) => {
+        g.limits.surface.components = 100;
+        g.limits.block.arrayItems = 10;
+        g.icons = g.icons.filter((i: string) => i !== base.icons[0]);
+        g.actions = g.actions.filter((a: string) => a !== "share");
+        g.functions = g.functions.filter((f: string) => f !== "formatDate");
+      }),
+    );
+    expect(r.ok).toBe(false);
+    expect(r.breaking).toEqual([
+      "SURFACE_LIMITS.components: lowered from 200 to 100",
+      "BLOCK_LIMITS.arrayItems: lowered from 50 to 10",
+      `icons: removed ${base.icons[0]}`,
+      "SURFACE_ACTIONS: removed share",
+      "SURFACE_FUNCTIONS: removed formatDate",
+    ]);
+  });
+
+  it("fails on a narrowed enum, range, type, child rule, where, or a new required prop", () => {
+    const r = compareGolden(
+      base,
+      changed((g) => {
+        const badge = g.primitives.Badge.props;
+        badge.properties.tone.enum = ["neutral", "info"];
+        badge.properties.label.maxLength = 20;
+        badge.properties.extra = { type: "string" };
+        badge.required = ["label", "extra"];
+        g.primitives.Tabs.children = "none";
+        g.blocks.callout.where = ["section"];
+        g.blocks.faq.content = "none";
+      }),
+    );
+    expect(r.ok).toBe(false);
+    expect(r.breaking).toEqual(
+      expect.arrayContaining([
+        'Badge.tone: enum value(s) "success", "warning", "danger" removed',
+        "Badge.label: maxLength lowered from 40 to 20",
+        "Badge.extra: new required prop",
+        'Tabs: children narrowed from ["TabPanel"] to "none"',
+        "block callout: where changed from body+section to section",
+      ]),
+    );
+  });
+
+  it("passes widening: a new optional prop, a new enum value, integer to number, a new component", () => {
+    const r = compareGolden(
+      base,
+      changed((g) => {
+        const badge = g.primitives.Badge.props;
+        badge.properties.extra = { type: "string" };
+        badge.properties.tone.enum.push("brand");
+        badge.properties.label.maxLength = 80;
+        g.limits.surface.components = 300;
+        g.icons.push("zzz-new");
+        g.catalogVersion = "1.1";
+        g.primitives.Sparkline = { since: "1.1", stability: "experimental", props: {} };
+      }),
+    );
+    expect(r).toMatchObject({ ok: true, breaking: [], invalid: [] });
+  });
+
+  it("passes wording edits: titles, descriptions and x-labels never reach the golden file", () => {
+    const a = {
+      type: "object",
+      title: "A",
+      properties: {
+        title: { type: "string", title: "Title", description: "x" },
+        kind: { type: "string", enum: ["a"], "x-labels": { a: { en: "A" } } },
+      },
+    };
+    const b = {
+      type: "object",
+      title: { en: "B", tr: "B" },
+      description: "new",
+      properties: {
+        kind: { type: "string", enum: ["a"], "x-labels": { a: { en: "Aa", tr: "Aa" } } },
+        title: { type: "string", title: "Heading" },
+      },
+    };
+    expect(stripWording(a)).toEqual(stripWording(b));
+    expect(JSON.stringify(stripWording(a))).toBe(JSON.stringify(stripWording(b)));
+    expect(stripWording(a)).toEqual({
+      type: "object",
+      properties: { kind: { enum: ["a"], type: "string" }, title: { type: "string" } },
+    });
+  });
+
+  it("lets a break pass with a major bump", () => {
+    const r = compareGolden(
+      base,
+      changed((g) => {
+        g.catalogVersion = "2.0";
+        delete g.primitives.Badge.props.properties.icon;
+      }),
+    );
+    expect(r).toMatchObject({
+      ok: true,
+      majorBumped: true,
+      breaking: ["Badge.icon: prop removed"],
+    });
+  });
+
+  it("lets an experimental entry change in a minor, but never makes a stable one experimental", () => {
+    const old = changed((g) => {
+      g.primitives.Badge.stability = "experimental";
+    });
+    const r = compareGolden(
+      old,
+      changed((g) => {
+        delete g.primitives.Badge.props.properties.icon;
+        delete g.primitives.Counter;
+      }),
+    );
+    expect(r.breaking).toEqual(["primitive Counter: removed"]);
+    expect(
+      compareGolden(
+        old,
+        changed((g) => delete g.primitives.Badge),
+      ),
+    ).toMatchObject({
+      ok: true,
+    });
+    expect(compareGolden(base, old).breaking).toEqual([
+      "primitive Badge: stable made experimental",
+    ]);
+  });
+
+  it("fails on a changed rule hash, even with a major bump, until the golden file is updated", () => {
+    const r = compareGolden(
+      base,
+      changed((g) => {
+        g.catalogVersion = "2.0";
+        g.hashes["rules.ts"] = "b".repeat(64);
+      }),
+    );
+    expect(r.ok).toBe(false);
+    expect(r.unpinned).toEqual([
+      "rules.ts: its rules changed (sha-256 aaaaaaaaaaaa… → bbbbbbbbbbbb…)",
+    ]);
+  });
+
+  it("refuses a version older than the golden one and a new entry without a newer since", () => {
+    expect(
+      compareGolden(
+        changed((g) => (g.catalogVersion = "1.2")),
+        base,
+      ).invalid,
+    ).toEqual(["CATALOG_VERSION 1.0 is older than the golden 1.2"]);
+    const r = compareGolden(
+      base,
+      changed((g) => {
+        g.primitives.Sparkline = { since: "1.0", stability: "stable", props: {} };
+      }),
+    );
+    expect(r.ok).toBe(false);
+    expect(r.invalid).toEqual([
+      "primitive Sparkline: new, so since must be after 1.0 and at most 1.0 (it is 1.0)",
+    ]);
+  });
+});
+
+describe("the committed golden file", () => {
+  it("is compatible with the catalog and pins the real rule sources", () => {
+    const golden = JSON.parse(
+      readFileSync(path.join(ROOT, "packages/core-ts/catalog-golden.json"), "utf8"),
+    ) as CatalogGolden;
+    const hashes = Object.fromEntries(
+      HASHED_SOURCES.map((f) => [
+        f,
+        createHash("sha256")
+          .update(readFileSync(path.join(ROOT, f), "utf8").replaceAll("\r\n", "\n"))
+          .digest("hex"),
+      ]),
+    );
+    expect(Object.keys(golden.hashes).sort()).toEqual([...HASHED_SOURCES].sort());
+    expect(compareGolden(golden, catalogGolden(hashes))).toMatchObject({ ok: true });
+  });
+});
