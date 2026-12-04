@@ -11,6 +11,7 @@
       "!**/src/generated",
       "!apps/studio/src/i18n/generated",
       "!**/.bundled",
+      "!packages/cli/src/project-guide/starter-index.json",
       "!**/dist",
       "!**/target",
       "!**/.turbo",

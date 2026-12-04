@@ -30,6 +30,7 @@
     "cargo:test": "cargo test --workspace --locked",
     "cargo:clippy": "cargo clippy --workspace --all-targets --locked -- -D warnings",
     "changeset": "changeset",
+    "release:version": "changeset version && node scripts/starter-index.ts --update",
     "release": "pnpm build:packages && changeset publish",
     "gen:ts": "turbo run gen:ts",
     "build:packages": "node scripts/build-packages.ts",
