@@ -265,7 +265,10 @@ export type InvariantCode =
   /** §4: a repeater cannot be a list field (and a newly listed field is checked by type). */
   | "list_field_type"
   /** Amended in 8: listings, conditions or structured data by reference where the site's renderer is older than `fields: 3`. */
-  | "reference_listings_unsupported";
+  | "reference_listings_unsupported"
+  // ── RFC-0051 (catalog contract) ──
+  /** §2: `blocks rename` from or to a built-in, primitive or `ch-` name, or to a name the theme lacks. */
+  | "block_rename_refused";
 
 export class InvariantError extends Error {
   override readonly name = "InvariantError";

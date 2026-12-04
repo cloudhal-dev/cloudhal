@@ -20,6 +20,14 @@ export {
   type UploadTicketRequest,
 } from "./assets.ts";
 export * from "./availability.ts";
+export {
+  BLOCK_RENAME_BUDGET,
+  BLOCK_RENAME_MIGRATION,
+  type BlockRenameCounts,
+  type BlockRenameOptions,
+  type BlockRenameResult,
+  renameBlockType,
+} from "./block-rename/index.ts";
 export * from "./body-blocks.ts";
 export * from "./body-index.ts";
 export * from "./body-ops.ts";
