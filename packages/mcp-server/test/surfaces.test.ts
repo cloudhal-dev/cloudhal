@@ -39,7 +39,9 @@ describe("surface tools", () => {
   it("get_catalog returns the theme's catalog as instructions", async () => {
     const r = (await call("get_catalog", { siteId })) as {
       catalog: string;
+      catalogVersion: string;
       components: string[];
+      tiers: Record<"stable" | "experimental" | "deprecated", string[]>;
       instructions: string;
     };
     expect(r.catalog).toBe("blog@1");
@@ -47,6 +49,13 @@ describe("surface tools", () => {
       expect.arrayContaining(["Stack", "Heading", "Tabs", "callout", "faq"]),
     );
     expect(r.instructions).toContain("## Components");
+    // RFC-0051 §1: the core version, and every component under exactly one tier.
+    expect(r.catalogVersion).toBe("1.0");
+    expect(r.instructions.split("\n")[0]).toBe("# Cloudhal surfaces — catalog blog@1 · core 1.0");
+    expect([...r.tiers.stable, ...r.tiers.experimental, ...r.tiers.deprecated].sort()).toEqual(
+      [...r.components].sort(),
+    );
+    expect(r.tiers.stable).toEqual(expect.arrayContaining(["Stack", "callout"]));
   });
 
   it("patch_draft builds a surface over calls, repairs and reports, and snapshots", async () => {

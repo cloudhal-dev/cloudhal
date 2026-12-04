@@ -8,6 +8,7 @@ import { statSync } from "node:fs";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { CATALOG_VERSION } from "@cloudhal/core-ts/surfaces";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { main } from "../src/cli.ts";
 import { describeInfo, type InfoReport, info } from "../src/commands/info.ts";
@@ -111,6 +112,7 @@ describe("cloudhal info", () => {
     expect(r.starter.matched).toBeGreaterThan(copied.length / 2);
     expect(r.starter.shipped).toBeGreaterThanOrEqual(r.starter.matched ?? 0);
     expect(describeInfo(r).join("\n")).toContain(`blog ${r.starter.version} (inferred:`);
+    expect(describeInfo(r)[1]).toBe(`catalog: core ${CATALOG_VERSION}`);
 
     await writeFile(
       path.join(dir, "cloudhal.ownership.json"),
@@ -174,6 +176,7 @@ describe("cloudhal info", () => {
     expect(Object.keys(r)).toEqual([
       "schemaVersion",
       "cli",
+      "catalogVersion",
       "manifest",
       "starter",
       "zones",
@@ -182,6 +185,7 @@ describe("cloudhal info", () => {
     ]);
     expect(r.schemaVersion).toBe(1);
     expect(Object.keys(r.cli)).toEqual(["version"]);
+    expect(r.catalogVersion).toBe(CATALOG_VERSION);
     expect(Object.keys(r.manifest)).toEqual(["path", "state", "problem"]);
     expect(Object.keys(r.starter)).toEqual([
       "name",

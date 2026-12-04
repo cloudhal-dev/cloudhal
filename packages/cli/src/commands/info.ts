@@ -9,6 +9,7 @@
  * {
  *   "schemaVersion": 1,
  *   "cli": { "version": "0.12.0" },                       // this CLI
+ *   "catalogVersion": "1.0",                              // its core surface catalog (RFC-0051)
  *   "manifest": {
  *     "path": "cloudhal.ownership.json",
  *     "state": "present" | "missing" | "invalid",
@@ -33,6 +34,7 @@
  * only the `site.css` import `cloudhal doctor --fix` appends is not edited.
  */
 import { BUILT_IN_BLOCK_TYPES } from "@cloudhal/core-ts/blocks";
+import { CATALOG_VERSION } from "@cloudhal/core-ts/surfaces";
 import { cliVersion } from "../assets.ts";
 import { loadBlockRegistry } from "../blocks.ts";
 import {
@@ -54,6 +56,8 @@ import { ZONES, type Zone } from "../project-guide/zones.ts";
 export interface InfoReport {
   readonly schemaVersion: 1;
   readonly cli: { readonly version: string };
+  /** RFC-0051 §1: the version of the primitives and built-in blocks this CLI builds with. */
+  readonly catalogVersion: string;
   readonly manifest: {
     readonly path: typeof MANIFEST_FILE;
     readonly state: ManifestRead["state"];
@@ -127,6 +131,7 @@ export async function info(options: { projectDir: string }): Promise<InfoReport>
   return {
     schemaVersion: 1,
     cli: { version: await cliVersion() },
+    catalogVersion: CATALOG_VERSION,
     manifest: {
       path: MANIFEST_FILE,
       state: read.state,
@@ -148,7 +153,11 @@ export function describeInfo(r: InfoReport): string[] {
       : s.from === "inferred"
         ? `${s.name} ${s.version} (inferred: ${s.matched} of its ${s.shipped} files match; no valid ${MANIFEST_FILE})`
         : `${s.name}, release unknown (no valid ${MANIFEST_FILE}, and no file matches a release)`;
-  const lines = [`cloudhal ${r.cli.version}`, `starter: ${release}`];
+  const lines = [
+    `cloudhal ${r.cli.version}`,
+    `catalog: core ${r.catalogVersion}`,
+    `starter: ${release}`,
+  ];
   if (r.manifest.problem) lines.push(`warning: ${r.manifest.problem}`);
   lines.push(`files: ${ZONES.map((z) => `${z} ${r.zones[z]}`).join(", ")}`);
   if (r.editedPlatform.length) {
