@@ -9,6 +9,7 @@ pub mod comment_submission;
 pub mod content_entry;
 pub mod glossary;
 pub mod menu;
+pub mod ownership_manifest;
 pub mod page;
 pub mod project;
 pub mod redirect;

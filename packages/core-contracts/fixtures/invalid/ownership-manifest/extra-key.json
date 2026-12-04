@@ -1,0 +1,8 @@
+{
+  "reason": "the manifest records only the starter: zones, globs and hashes live in the CLI's index",
+  "data": {
+    "schemaVersion": 1,
+    "starter": { "name": "blog", "version": "0.12.0" },
+    "zones": { "user": ["src/blocks.ts"] }
+  }
+}

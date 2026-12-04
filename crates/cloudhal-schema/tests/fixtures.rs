@@ -175,3 +175,8 @@ fn release_keys() {
 fn release_yank_list() {
     check::<cloudhal_schema::ReleaseYankList>("release-yank-list");
 }
+
+#[test]
+fn ownership_manifest() {
+    check::<cloudhal_schema::OwnershipManifest>("ownership-manifest");
+}

@@ -83,6 +83,7 @@ export const OPTIONS = {
   "max-items": { type: "string" },
   "sub-fields": { type: "string" },
   sub: { type: "string" },
+  json: { type: "boolean" },
 } as const;
 
 /**
@@ -100,6 +101,7 @@ const ONLY_FOR: Readonly<
   "behind-proxy": { commands: ["studio"] },
   "init-if-empty": { commands: ["studio"] },
   published: { commands: ["build"] },
+  json: { commands: ["info"] },
 };
 
 /**

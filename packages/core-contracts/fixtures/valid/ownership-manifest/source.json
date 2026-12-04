@@ -1,0 +1,4 @@
+{
+  "schemaVersion": 1,
+  "starter": { "name": "blog", "version": "0.13.0-dev.1", "source": true }
+}

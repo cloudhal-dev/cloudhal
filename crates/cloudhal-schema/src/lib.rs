@@ -14,6 +14,7 @@ pub use generated::comment::Comment;
 pub use generated::comment_submission::CommentSubmission;
 pub use generated::content_entry::ContentEntry;
 pub use generated::menu::Menu;
+pub use generated::ownership_manifest::OwnershipManifest;
 pub use generated::page::Page;
 pub use generated::project::Project;
 pub use generated::redirect::Redirect;

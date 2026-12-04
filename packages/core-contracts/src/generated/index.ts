@@ -28,3 +28,4 @@ export type { ReleaseManifest, WorkerArtifact, BindingTemplate } from "./release
 export type { ReleaseStatement, StatementAsset } from "./release-statement.ts";
 export type { ReleaseKeys, ListedKey } from "./release-keys.ts";
 export type { ReleaseYankList } from "./release-yank-list.ts";
+export type { OwnershipManifest } from "./ownership-manifest.ts";
