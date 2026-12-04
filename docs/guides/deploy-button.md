@@ -51,7 +51,7 @@ Start from `npm create cloudhal@latest`, then:
 
 - Each Cloudhal release opens a PR on cloudhal-template that moves it to the new version and that version's starter theme (`src/`, `public/`, `astro.config.mjs`, `tsconfig.json`). It is merged once its `cloudhal/template-check` status is green (the sync installs a copy with `npm ci` and runs `cloudhal deploy --dry-run` with `WORKERS_CI=1`), so the button deploys the latest release.
 - If your copy has the template's `.github/dependabot.yml`, Dependabot opens a PR in it for each `@cloudhal/*` release. Nothing checks that PR in your copy, and merging it deploys: run `npm ci` and `WORKERS_CI=1 npx cloudhal deploy --dry-run` on its branch first, or add a check workflow of your own.
-- Your theme stays as it was when the copy was made: Dependabot moves the dependencies only, and releases keep older themes working. In 0.x a minor version may break, so read the release notes before merging a minor bump.
+- Your theme stays as it was when the copy was made: Dependabot moves the dependencies only. What each release keeps stable is on [Upgrading](/docs/start/upgrading); in 0.x a minor version may break, so read the release notes before merging a minor bump. `npx @cloudhal/cli@latest upgrade` moves the whole toolchain at once.
 - Delete `.github/dependabot.yml` to stop the PRs.
 
 ## Before 0.3.2: the site Worker shows Studio

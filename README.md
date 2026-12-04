@@ -4,7 +4,7 @@
 
 Blogs and newsrooms first; documentation sites and research or data documentation next. They share the same governed layer, because the more an audience relies on what an agent wrote, the more each change needs an owner, an approval and a way back.
 
-> Status: **alpha (0.x).** The loop works end to end on the blog starter — Intent → Agent → Safe Change → Preview → Approve → Publish → Rollback — offline and on Cloudflare. Cloudhal's own newsroom and [cloudhal.com](https://cloudhal.com) run on it. Packages are on npm as [`@cloudhal/*`](https://www.npmjs.com/org/cloudhal) and [`create-cloudhal`](https://www.npmjs.com/package/create-cloudhal); expect breaking changes between minor versions until 1.0.
+> Status: **alpha (0.x).** The loop works end to end on the blog starter — Intent → Agent → Safe Change → Preview → Approve → Publish → Rollback — offline and on Cloudflare. Cloudhal's own newsroom and [cloudhal.com](https://cloudhal.com) run on it. Packages are on npm as [`@cloudhal/*`](https://www.npmjs.com/org/cloudhal) and [`create-cloudhal`](https://www.npmjs.com/package/create-cloudhal); expect breaking changes between minor versions until 1.0 ([what stays stable](https://cloudhal.dev/docs/start/upgrading)).
 
 ## What it is
 

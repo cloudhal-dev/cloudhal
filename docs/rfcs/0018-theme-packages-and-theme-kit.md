@@ -79,6 +79,9 @@ export default defineConfig({
 - **`cloudhal init --theme <pkg> [--preset <name>]`** creates a project for a theme package. The default stays the blog theme.
 
 ### 3. The theme kit (engine 1)
+
+> Note (2026-12-04): RFC-0050 replaces this section's view shapes with `@cloudhal/astro-renderer/view`, and RFC-0049 §7 (`docs/start/upgrading.md`) is the one stability promise for theme projects.
+
 `@cloudhal/astro-renderer/kit` is the contract between Cloudhal and theme authors. Everything a template reads comes from it, and its types are semver'd as the **engine**.
 ```ts
 // in a route file of any theme

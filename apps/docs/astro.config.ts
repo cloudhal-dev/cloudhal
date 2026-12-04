@@ -33,6 +33,7 @@ export default defineConfig({
             { label: "Overview", link: "/docs" },
             { label: "Installation", link: "/docs/start/installation" },
             { label: "Quickstart", link: "/docs/start/quickstart" },
+            { label: "Upgrading", link: "/docs/start/upgrading" },
             { label: "Deploy to Cloudflare", link: "/docs/guides/deploy-button" },
             { label: "Playground", link: "https://try.cloudhal.com" },
           ],
