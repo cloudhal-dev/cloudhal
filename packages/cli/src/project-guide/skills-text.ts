@@ -5,8 +5,8 @@
  * only the six spec fields (hard rule 8); Cloudhal data is in `metadata` as `cloudhal.*` strings.
  *
  * Each skill starts with `npx cloudhal info --json`, so its guidance matches the installed CLI,
- * and verifies with `npx cloudhal doctor`. This CLI has no `upgrade` yet (RFC-0049 phase D): the
- * upgrade skill uses `upgrade` when `--help` lists it and the manual route otherwise.
+ * and verifies with `npx cloudhal doctor`. The upgrade skill drives `cloudhal upgrade` (RFC-0049
+ * phase D), with a one-line route for CLIs from before it.
  *
  * Pure (no imports), like `agent-rules.ts`.
  */
@@ -52,24 +52,22 @@ const THEME_BLOCK: SkillText = {
 
 const SITE_UPGRADE: SkillText = {
   description:
-    "Upgrade this Cloudhal site project to a newer Cloudhal release, moving @cloudhal/* together with astro, @astrojs/cloudflare and wrangler, after showing the owner the plan. Use when the owner asks to update or upgrade Cloudhal.",
-  compatibility: `${COMPATIBILITY} Uses npx cloudhal info, npx cloudhal doctor, npm view and npm pack (the npm registry).`,
+    "Upgrade this Cloudhal site project to a newer Cloudhal release with cloudhal upgrade, moving @cloudhal/* together with astro, @astrojs/cloudflare and wrangler, after showing the owner the plan. Use when the owner asks to update or upgrade Cloudhal.",
+  compatibility: `${COMPATIBILITY} Uses npx cloudhal info, npx cloudhal upgrade, npx cloudhal doctor and npm view (the npm registry).`,
   body: [
     "# Site upgrade",
     "",
-    "An upgrade moves the platform dependencies together and never rewrites the owner's files. Platform files keep working unedited; an edited one is the owner's to merge.",
+    "`cloudhal upgrade` moves the platform dependencies together and never rewrites the owner's files. Platform files keep working unedited; an edited one is the owner's to merge.",
     "",
     "## Steps",
     "",
-    "1. Run `npx cloudhal info --json`: `cli.version` is the installed CLI, `starter.version` the release the project was copied from, `editedPlatform` the platform files edited since. Tell the owner which those are.",
+    "1. Run `npx cloudhal info --json`: `cli.version` is the installed CLI, `starter.version` the release the project comes from, `editedPlatform` the platform files edited since. Tell the owner which those are: the upgrade leaves them as they are.",
     "2. Pick the target: the version the owner names, else the latest (`npm view @cloudhal/cli version`). Read its release notes (https://github.com/cloudhal-dev/cloudhal/releases); in 0.x a minor release may break.",
-    "3. Run `npx cloudhal --help`. If it lists `cloudhal upgrade`:",
-    "   1. Run `npx cloudhal upgrade --to <target> --dry-run` and show the owner the plan.",
-    "   2. On the owner's approval run `npx cloudhal upgrade --to <target>`, then the install command it prints, then `npx cloudhal doctor`.",
-    "4. Otherwise this CLI has no `upgrade` command; plan the same change by hand:",
-    "   1. In `package.json`, the new versions of every `@cloudhal/*` (exactly `<target>`, no range) and of `astro`, `@astrojs/cloudflare`, `wrangler`, `tailwindcss`, `@tailwindcss/vite` and `better-sqlite3`: the ones the target's own starter names. Read them from `package/dist/assets/starters/blog/package.json` in `npm pack @cloudhal/cli@<target>`, run in a temporary folder (run nothing from it). Every other entry and field stays as it is.",
-    "   2. Show the owner that plan. On approval change only those entries, run the project's install command (`npm install`, `pnpm install`, `yarn` or `bun install`, by its lockfile), then `npx cloudhal doctor`: it must report no `toolchain_skew` error.",
+    "3. Run `npx cloudhal upgrade --to <target> --dry-run` and show the owner the plan: the `package.json` changes (only the platform set; every other entry is kept) and the files it would write. It refuses a target older than `starter.version`; add `--allow-downgrade` only when the owner asks to move back.",
+    "4. On the owner's approval run `npx cloudhal upgrade --to <target>`, then the install command it prints (it never installs), then `npx cloudhal doctor`: it must report no `toolchain_skew` error.",
     "5. Check the site in `npx cloudhal dev`. Deploy only when the owner asks.",
+    "",
+    'A CLI from before `upgrade` (Cloudhal 0.12 and older) answers `unknown command "upgrade"`: run `npx @cloudhal/cli@latest upgrade` (or `@<target>`) in its place, with the same flags but without `--to`.',
     "",
     "## Never",
     "",

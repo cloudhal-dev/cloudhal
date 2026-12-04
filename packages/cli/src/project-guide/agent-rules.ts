@@ -25,10 +25,7 @@ export const RULES_END = "<!-- END:cloudhal-agent-rules -->";
 /** The coding-agent skills `init` installs (RFC-0049 §5), in the order the block names them. */
 export const SKILL_NAMES = ["cloudhal-theme-block", "cloudhal-site-upgrade"] as const;
 
-/**
- * RFC-0049 §7's promise as the block quotes it. The upgrade skill stands in for
- * `cloudhal upgrade`, which phase D adds.
- */
+/** RFC-0049 §7's promise as the block quotes it. */
 const STABILITY = [
   "Cloudhal is 0.x. Across 0.x releases the files you own keep working (`src/blocks.ts`,",
   "  `src/settings.ts`, `src/strings.ts`, the exports of `src/theme.ts`, and every `@cloudhal/*`",
@@ -37,8 +34,8 @@ const STABILITY = [
   "  is yours (`npx cloudhal doctor` lists them, with the hook to use instead). Shared and generated",
   "  files are refreshed by tools, only in their tool-owned parts. Anything else may change in a",
   "  minor release, with a changelog entry: CLI flags, `cloudhal.json` keys, MCP tools. To upgrade,",
-  "  follow the cloudhal-site-upgrade skill: it moves `astro`, `@astrojs/cloudflare` and `wrangler`",
-  "  together with `@cloudhal/*`.",
+  "  run `npx @cloudhal/cli@latest upgrade` (the cloudhal-site-upgrade skill walks through it). It",
+  "  moves `astro`, `@astrojs/cloudflare` and `wrangler` together with `@cloudhal/*`.",
 ];
 
 const code = (s: string) => `\`${s}\``;

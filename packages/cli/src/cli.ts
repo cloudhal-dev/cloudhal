@@ -86,6 +86,7 @@ export const OPTIONS = {
   json: { type: "boolean" },
   fix: { type: "boolean" },
   "no-doctor": { type: "boolean" },
+  "allow-downgrade": { type: "boolean" },
 } as const;
 
 /**
@@ -106,6 +107,7 @@ const ONLY_FOR: Readonly<
   json: { commands: ["info", "doctor"] },
   fix: { commands: ["doctor"] },
   "no-doctor": { commands: ["deploy"] },
+  "allow-downgrade": { commands: ["upgrade"] },
 };
 
 /**
