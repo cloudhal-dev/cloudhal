@@ -96,11 +96,25 @@ export interface KitTheme {
 
 type Module = Readonly<Record<string, unknown>>;
 
-/** The theme of `virtual:cloudhal/theme` (the module's exports, `default` among them). */
+/**
+ * The key under which `virtual:cloudhal/theme` adds the templates an older starter's catch-all
+ * route imported by path (`integration/kit.ts`), for a `src/theme.ts` that names no `templates`
+ * (RFC-0050 §8.4). Not a valid identifier, so no named export of `theme.ts` can shadow it.
+ */
+export const ROUTE_TEMPLATES_KEY = "cloudhal:routeTemplates";
+
+/**
+ * The theme of `virtual:cloudhal/theme` (the module's exports, `default` among them). Templates:
+ * the default export's, else the named export, else the files an older starter's route imported.
+ */
 export function kitTheme(mod: Module): KitTheme {
   const def = (mod.default ?? {}) as ThemeDefinition;
   return {
-    templates: def.templates ?? (mod.templates as ThemeTemplates | undefined) ?? {},
+    templates:
+      def.templates ??
+      (mod.templates as ThemeTemplates | undefined) ??
+      (mod[ROUTE_TEMPLATES_KEY] as ThemeTemplates | undefined) ??
+      {},
     components: def.components ?? (mod.components as Module | undefined) ?? {},
     blocks: def.blocks ?? (mod.blocks as Module | undefined) ?? {},
     layout: def.layout,

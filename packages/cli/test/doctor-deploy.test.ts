@@ -164,7 +164,7 @@ describe("the theme check's messages", () => {
     expect(message).toContain("Run `cloudhal deploy` without --release");
     expect(message).toContain("--discard-local-theme");
     expect(message).toContain(
-      `This project has the older release layout: it keeps its own copies of the routes, layout and platform stylesheets (\`${PAGE}\`) that this CLI's theme takes from @cloudhal/astro-renderer (the thin layout, RFC-0050). Deploy it as it is with \`cloudhal deploy\` (without --release); once your CLI has \`cloudhal upgrade --files\` (\`cloudhal upgrade --help\` lists it), run that to move the project to the thin layout.`,
+      `This project has the older release layout: it keeps its own copies of the routes, layout and platform stylesheets (\`${PAGE}\`) that this CLI's theme takes from @cloudhal/astro-renderer (the thin layout, RFC-0050). Deploy it as it is with \`cloudhal deploy\` (without --release), or move it to the thin layout: run \`cloudhal upgrade\`, the install it prints, then \`cloudhal upgrade --files\` (\`--dry-run\` shows the plan first).`,
     );
 
     // an edited copy names its hook and gets no older-release advice

@@ -304,13 +304,15 @@ describe("the cloudhal-site-upgrade skill", () => {
     return md.slice(md.indexOf("## Steps"), md.indexOf("## Never"));
   };
 
-  it("runs info, upgrade --dry-run, upgrade, the install, then doctor; deploys only when asked", () => {
+  it("runs info, upgrade --dry-run, upgrade, the install, upgrade --files, then doctor; deploys only when asked", () => {
     const s = steps();
     const order = [
       "npx cloudhal info --json",
       "npx cloudhal upgrade --to <target> --dry-run",
       "npx cloudhal upgrade --to <target>`, then the install command it prints",
-      "npx cloudhal doctor",
+      "npx cloudhal upgrade --files --dry-run",
+      "run `npx cloudhal upgrade --files`",
+      "Run `npx cloudhal doctor`",
       "Deploy only when the owner asks",
     ].map((needle) => s.indexOf(needle));
     expect(order.every((at) => at >= 0)).toBe(true);

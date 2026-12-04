@@ -90,5 +90,5 @@ export function olderLayoutAdvice(
   if (signs.length === 0) return "";
   const first = signs.includes(OLD_LAYOUT_ROUTE) ? OLD_LAYOUT_ROUTE : (signs[0] as string);
   const more = signs.length > 1 ? ` and ${signs.length - 1} more` : "";
-  return `\nThis project has the older release layout: it keeps its own copies of the routes, layout and platform stylesheets (\`${first}\`${more}) that this CLI's theme takes from @cloudhal/astro-renderer (the thin layout, RFC-0050). Deploy it as it is with \`cloudhal deploy\` (without --release); once your CLI has \`cloudhal upgrade --files\` (\`cloudhal upgrade --help\` lists it), run that to move the project to the thin layout.`;
+  return `\nThis project has the older release layout: it keeps its own copies of the routes, layout and platform stylesheets (\`${first}\`${more}) that this CLI's theme takes from @cloudhal/astro-renderer (the thin layout, RFC-0050). Deploy it as it is with \`cloudhal deploy\` (without --release), or move it to the thin layout: run \`cloudhal upgrade\`, the install it prints, then \`cloudhal upgrade --files\` (\`--dry-run\` shows the plan first).`;
 }

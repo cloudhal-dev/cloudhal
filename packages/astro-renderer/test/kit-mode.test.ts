@@ -288,6 +288,25 @@ describe("kit mode: the theme modules", () => {
     expect(themeDataModule(root)).toBe("export default Object.freeze({  });\n");
   });
 
+  it("adds an older starter route's templates to a theme.ts without templates (§8.4)", async () => {
+    const root = await project("old-theme", {
+      "src/theme.ts": "export const components = {};\n",
+      "src/components/Article.astro": "<article />\n",
+      "src/components/NotFound.astro": "<p />\n",
+    });
+    expect(themeModule(root)).toBe(
+      'import * as m0 from "/src/theme.ts";\n' +
+        'import t0 from "/src/components/Article.astro";\n' +
+        'import t1 from "/src/components/NotFound.astro";\n' +
+        'export default Object.freeze({ ...m0, "cloudhal:routeTemplates": Object.freeze({ entry: t0, notFound: t1 }) });\n',
+    );
+    // a theme.ts that names templates (defineTheme's or its own) gets none
+    await writeFile(path.join(root, "src/theme.ts"), "export const templates = {};\n");
+    expect(themeModule(root)).toBe(
+      'import * as m0 from "/src/theme.ts";\nexport default Object.freeze({ ...m0 });\n',
+    );
+  });
+
   it("serves both through cloudhal()'s Vite plugin", async () => {
     const root = await project("plugin", {
       "src/settings.ts": "export const NAV_CATEGORIES = false;\n",

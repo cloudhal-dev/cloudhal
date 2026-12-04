@@ -59,7 +59,14 @@ npx @cloudhal/cli@latest upgrade
 npx cloudhal upgrade --to 0.13.0
 ```
 
-**After the upgrade**, run the install command it printed, then check the project:
+**After the upgrade**, run the install command it printed. A project made before the thin layout then moves its platform files (see [Move to the thin layout](#move-to-the-thin-layout)):
+
+```bash
+npx cloudhal upgrade --files --dry-run
+npx cloudhal upgrade --files
+```
+
+Then check the project:
 
 ```bash
 npx cloudhal doctor
@@ -84,9 +91,19 @@ A CLI from 0.12 or older has no `upgrade`, `doctor` or `info` command. Run the n
 - the skills;
 - `site.css`.
 
-### Projects with their own routes
+### Move to the thin layout
 
 New projects use the thin layout (RFC-0050): `@cloudhal/astro-renderer` serves the routes, the layout and the CSS of Cloudhal's markup, so the project keeps only its theme. A project made by an older release keeps its own copies of those files, and they keep working unchanged: `upgrade` never writes them, and `npx cloudhal deploy` builds them as they are. `npx cloudhal deploy --release` refuses such a project, because the signed release is built from the thin starter; its message says the project has the older release layout.
+
+`npx cloudhal upgrade --files` moves such a project to the thin layout. Run it after `upgrade` and the install, with the installed CLI:
+
+- **It checks first.** It refuses unless the installed `@cloudhal/cli` is the version it upgrades to, the installed renderer has the kit, and every file it removes or rewrites is committed in git. Outside git it copies each of those files to `<path>.cloudhal-old` first. `--dry-run` prints the plan and writes nothing.
+- **The route unit moves whole or not at all.** The catch-all route `src/pages/[...path].astro`, `src/layouts/Base.astro` and the chrome components (`MenuPanel`, `NavLink`, `NavMenu`, `SearchDialog`) import each other. When none of them is edited, they are removed with the unedited endpoints and `src/middleware.ts`, and `kit` is added to `astro.config.mjs`. An endpoint you edited stays, and its kit switch stays off.
+- **An edited unit stays, and kit mode stays off.** You get `astro.config.mjs.cloudhal-new` and `src/styles/global.css.cloudhal-new` to compare, and the report names the hook that replaces each edit. For example, a route patched so the header lies over your own hero block becomes `overlaysHeader` on that block's type in `src/blocks.ts`.
+- **The CSS moves with it.** The package stylesheets you did not edit are removed, and `src/styles/global.css` becomes the short one that imports the package tokens. A stylesheet you edited stays, and the new `global.css` imports it.
+- **Your files are never written.** `src/theme.ts`, `src/settings.ts`, your templates and `src/styles/site.css` stay as they are. A file of yours that imports one of the moved files keeps that file in place. Kit mode finds the templates your old route imported by their paths, so the site renders as before. The report prints the `defineTheme({ templates })` snippet you can add to `src/theme.ts` to name them yourself.
+
+Run `npx cloudhal doctor` and check your pages in `npx cloudhal dev` afterwards. A second `upgrade --files` has nothing left to move.
 
 ## Deploy-button copies and `deploy --release`
 

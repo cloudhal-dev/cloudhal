@@ -21,7 +21,13 @@ import { themeStatusHook } from "../src/status-hook.ts";
 import { attributeOf, bundledScriptsOnly } from "../src/view/hooks.ts";
 import { defineTheme, loadView, type ThemeView, type ViewStrings } from "../src/view/index.ts";
 import { pageParts } from "../src/view/templates.ts";
-import { dataHook, hookOf, kitTheme, kitViewOptions } from "../src/view/theme.ts";
+import {
+  dataHook,
+  hookOf,
+  kitTheme,
+  kitViewOptions,
+  ROUTE_TEMPLATES_KEY,
+} from "../src/view/theme.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /**
@@ -227,6 +233,14 @@ describe("defineTheme and the theme module", () => {
       head: T,
     });
     expect(kitTheme({})).toMatchObject({ templates: {}, components: {}, blocks: {} });
+  });
+
+  it("falls back to an older starter route's templates only when the theme names none", () => {
+    const route = { [ROUTE_TEMPLATES_KEY]: { entry: T, archive: T } };
+    expect(kitTheme(route).templates).toEqual({ entry: T, archive: T });
+    expect(kitTheme({ ...route, templates: { search: T } }).templates).toEqual({ search: T });
+    const def = defineTheme({ templates: { notFound: T } });
+    expect(kitTheme({ ...route, default: def }).templates).toEqual({ notFound: T });
   });
 
   it("the status pages read defineTheme's statusPage before the named export", async () => {
