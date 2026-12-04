@@ -3,7 +3,7 @@
  * in four pieces, each a readable size: the project on this machine, Cloudflare, content and sites,
  * operations. `HELP` prints them in that order.
  */
-/** init, dev, snapshot, build, studio, mcp, info, doctor: the project on this machine. */
+/** init, dev, snapshot, build, studio, mcp, info, doctor, upgrade: the project on this machine. */
 const PROJECT = `  cloudhal init <dir> [--name <name>] [--starter blog]   create a site project with a seeded local store
   cloudhal dev [--port <n>] [--host [<addr>]]             live preview (drafts visible); --host alone is
                                                           0.0.0.0, every IPv4 address (:: for IPv6 too)
@@ -43,6 +43,14 @@ const PROJECT = `  cloudhal init <dir> [--name <name>] [--starter blog]   create
                                                           files, toolchain peer-range skew (the only error);
                                                           --fix writes only the manifest, the agent files,
                                                           a missing site.css and its import
+  cloudhal upgrade [--to <version|latest>] [--dry-run] [--allow-downgrade]
+                                                          move Cloudhal and its toolchain together: sets only
+                                                          the platform set in package.json (@cloudhal/*, astro,
+                                                          @astrojs/cloudflare, wrangler, Tailwind,
+                                                          better-sqlite3) and refreshes the manifest and agent
+                                                          files; prints the install command, never runs it;
+                                                          --to re-runs npx @cloudhal/cli@<version> upgrade;
+                                                          an older target needs --allow-downgrade
 `;
 
 /** deploy, domain, push, pull: the Cloudflare deployment. */

@@ -57,3 +57,29 @@ export function nextSteps(dir: string, pm: PackageManager): string[] {
     ...scripts.map(([s, what]) => `${`${pm} run ${s}`.padEnd(width)}${what}`),
   ];
 }
+
+/** Lockfiles, most specific first: the package manager a project already installs with. */
+const LOCKFILES: ReadonlyArray<readonly [string, PackageManager]> = [
+  ["pnpm-lock.yaml", "pnpm"],
+  ["bun.lock", "bun"],
+  ["bun.lockb", "bun"],
+  ["yarn.lock", "yarn"],
+  ["package-lock.json", "npm"],
+];
+
+/**
+ * The package manager of the project in `projectDir`: by its lockfile, else the one that started
+ * this process (`detectPackageManager`). `exists` is injected so this module stays import-free.
+ */
+export async function projectPackageManager(
+  exists: (file: string) => Promise<boolean>,
+  userAgent?: string,
+): Promise<PackageManager> {
+  for (const [file, pm] of LOCKFILES) if (await exists(file)) return pm;
+  return detectPackageManager(userAgent);
+}
+
+/** The install command for `pm` (`cloudhal upgrade` prints it and never runs it). */
+export function installCommand(pm: PackageManager): string {
+  return `${pm} install`;
+}

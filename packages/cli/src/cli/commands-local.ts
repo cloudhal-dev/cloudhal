@@ -12,12 +12,13 @@ import { snapshot } from "../commands/snapshot.ts";
 import { studio } from "../commands/studio.ts";
 import { describeSetup } from "../commands/studio-auth.ts";
 import { tokensExport } from "../commands/tokens.ts";
+import { describeUpgrade, upgrade } from "../commands/upgrade.ts";
 import { detectPackageManager, nextSteps } from "../project-setup.ts";
 import { type CliCommand, untilSignal } from "./types.ts";
 
 /**
- * `cloudhal init`, `dev`, `snapshot`, `build`, `studio`, `mcp`, `info`, `doctor`: the project on
- * this machine.
+ * `cloudhal init`, `dev`, `snapshot`, `build`, `studio`, `mcp`, `info`, `doctor`, `upgrade`: the
+ * project on this machine.
  */
 
 const initCommand: CliCommand = async (rest, values) => {
@@ -138,6 +139,22 @@ const doctorCommand: CliCommand = async (_rest, values, { projectDir }) => {
   return report.ok ? 0 : 1;
 };
 
+/**
+ * RFC-0049 §6: the platform dependency set and the agent files moved to this CLI's release (or
+ * `--to`'s, by re-running that CLI); never runs the install. Exit 1 only on a refusal or an error.
+ */
+const upgradeCommand: CliCommand = async (_rest, values, { projectDir }) => {
+  const r = await upgrade({
+    projectDir,
+    ...(values.to !== undefined ? { to: values.to } : {}),
+    ...(values["dry-run"] ? { dryRun: true } : {}),
+    ...(values["allow-downgrade"] ? { allowDowngrade: true } : {}),
+  });
+  if (r.kind === "rerun") return r.exitCode;
+  console.log(describeUpgrade(r.report).join("\n"));
+  return 0;
+};
+
 /** `cloudhal render`, `motion`, `tokens`, `chrome`: the design and look of the local site. */
 
 const renderCommand: CliCommand = async (rest, values, { projectDir }) => {
@@ -210,6 +227,7 @@ export const LOCAL_COMMANDS = {
   mcp: mcpCommand,
   info: infoCommand,
   doctor: doctorCommand,
+  upgrade: upgradeCommand,
   render: renderCommand,
   motion: motionCommand,
   tokens: tokensCommand,
