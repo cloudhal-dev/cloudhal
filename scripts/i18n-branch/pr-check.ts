@@ -76,7 +76,7 @@ export function jsonProblem(path: string, text: string): string | undefined {
     : `${path}: not nested JSON with string values`;
 }
 
-/** The generated catalog a non-English import may change: core, a namespace or a status page. */
+/** The generated catalog a non-English import may change: core, a namespace, the status pages or the kit. */
 const IMPORT_PATHS: { prefix: string; name: (rest: string) => string | undefined }[] = [
   { prefix: "apps/studio/src/i18n/", name: (rest) => rest },
   {
@@ -89,6 +89,7 @@ const IMPORT_PATHS: { prefix: string; name: (rest: string) => string | undefined
     },
   },
   { prefix: "packages/astro-renderer/src/status-strings/", name: (rest) => rest },
+  { prefix: "packages/astro-renderer/src/kit-strings/", name: (rest) => rest },
 ];
 
 /** The locale of a generated non-English catalog at `path`, or undefined. */
@@ -106,7 +107,7 @@ export function importedCatalog(path: string): string | undefined {
 /**
  * Why the import patch may not be committed to main (empty: it may). Weblate's translations
  * only ever rewrite existing catalogs of registered languages; English, the registry, the
- * loaders, the status catalog index, new or deleted files and anything else are refused.
+ * loaders, the status and kit catalog indexes, new or deleted files and anything else are refused.
  */
 export function importProblems(changes: RawChange[], locales: readonly string[]): string[] {
   const problems: string[] = [];

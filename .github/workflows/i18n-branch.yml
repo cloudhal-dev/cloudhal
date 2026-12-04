@@ -38,6 +38,7 @@ on:
     paths:
       - "apps/studio/src/i18n/**"
       - "packages/astro-renderer/src/status-strings/**"
+      - "packages/astro-renderer/src/kit-strings/**"
       - "scripts/i18n-exchange.ts"
       - "scripts/i18n-branch.ts"
       - "scripts/i18n-branch/**"

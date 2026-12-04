@@ -16,10 +16,11 @@
  *                                              Markdown summary.
  *   node scripts/i18n-exchange.ts check        fails if a non-English catalog was edited by hand
  *
- * `<file>` is `core` (the core catalog), a namespace, or `status` (the renderer's status pages,
- * RFC-0043 §1.5, in `packages/astro-renderer/src/status-strings/`). Only `en.ts`,
- * `lazy/<ns>.en.ts` and `status-strings/en.ts` are edited by hand: every other catalog is
- * generated and carries a hash of its messages, so a hand edit fails `check` (and
+ * `<file>` is `core` (the core catalog), a namespace, `status` (the renderer's status pages,
+ * RFC-0043 §1.5, in `packages/astro-renderer/src/status-strings/`) or `kit` (the renderer's kit
+ * words, RFC-0050 §3, in `packages/astro-renderer/src/kit-strings/`). Only `en.ts`,
+ * `lazy/<ns>.en.ts`, `status-strings/en.ts` and `kit-strings/en.ts` are edited by hand: every
+ * other catalog is generated and carries a hash of its messages, so a hand edit fails `check` (and
  * `test/i18n-messages.test.ts`).
  */
 import { execFileSync } from "node:child_process";
@@ -45,18 +46,45 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const STUDIO = path.join(ROOT, "apps/studio");
 const I18N = path.join(STUDIO, "src/i18n");
-/** The renderer's status-page catalog (RFC-0043 §1.5): the same flow, one file per language. */
-const STATUS = path.join(ROOT, "packages/astro-renderer/src/status-strings");
+/**
+ * The renderer's visitor-facing catalogs, the same flow with one file per language and an index
+ * of every registered language: the status pages (RFC-0043 §1.5) and the kit's words (RFC-0050 §3).
+ */
+const RENDERER = {
+  status: {
+    dir: path.join(ROOT, "packages/astro-renderer/src/status-strings"),
+    type: "StatusMessages",
+    index: "STATUS_CATALOG",
+    entry: "StatusCatalogEntry",
+    what: "status page",
+    noun: "status-page",
+    source: "RFC-0043 §1.5",
+  },
+  kit: {
+    dir: path.join(ROOT, "packages/astro-renderer/src/kit-strings"),
+    type: "KitMessages",
+    index: "KIT_CATALOG",
+    entry: "KitCatalogEntry",
+    what: "kit",
+    noun: "kit",
+    source: "RFC-0050 §3",
+  },
+} as const;
+type RendererKind = keyof typeof RENDERER;
+const RENDERER_KINDS = Object.keys(RENDERER) as RendererKind[];
 type Tree = { [key: string]: string | Tree };
 
 interface CatalogFile {
   name: string;
   file: string;
   ns?: string;
-  kind: "core" | "lazy" | "status";
+  kind: "core" | "lazy" | RendererKind;
 }
 
-/** Every catalog file of `locale`: `core`, each namespace and `status`, with its path. */
+const isRenderer = (kind: CatalogFile["kind"]): kind is RendererKind =>
+  Object.hasOwn(RENDERER, kind);
+
+/** Every catalog file of `locale`: `core`, each namespace, `status` and `kit`, with its path. */
 function files(locale: string): CatalogFile[] {
   const lazy = readdirSync(path.join(I18N, "lazy"))
     .filter((f) => f.endsWith(`.${locale}.ts`))
@@ -67,7 +95,13 @@ function files(locale: string): CatalogFile[] {
   return [
     { name: "core", file: path.join(I18N, `${locale}.ts`), kind: "core" },
     ...lazy,
-    { name: "status", file: path.join(STATUS, `${locale}.ts`), kind: "status" },
+    ...RENDERER_KINDS.map(
+      (kind): CatalogFile => ({
+        name: kind,
+        file: path.join(RENDERER[kind].dir, `${locale}.ts`),
+        kind,
+      }),
+    ),
   ];
 }
 
@@ -95,7 +129,7 @@ async function exportAll(out: string) {
   for (const locale of locales()) {
     mkdirSync(path.join(out, locale), { recursive: true });
     for (const { name, file, ns } of files(locale)) {
-      // a language registered after its last import has no status catalog yet
+      // a language registered after its last import has no status or kit catalog yet
       if (!existsSync(file)) continue;
       const tree = await load(file, locale === "en", ns);
       writeFileSync(path.join(out, locale, `${name}.json`), `${JSON.stringify(tree, null, 2)}\n`);
@@ -145,16 +179,19 @@ function render(
   const ns = entry.ns;
   const extras = previous?.match(/\n\};\n([\s\S]*)$/)?.[1]?.trim();
   const body = ns ? { [ns]: tree } : tree;
-  const what = ns ? `\`${ns}.*\`` : entry.kind === "status" ? "status page" : "core";
-  const type =
-    entry.kind === "status"
-      ? { import: 'import type { StatusMessages } from "./en.ts";', name: "StatusMessages" }
-      : ns
-        ? {
-            import: 'import type { NamespaceMessages } from "../namespaces.ts";',
-            name: `NamespaceMessages<"${ns}">`,
-          }
-        : { import: 'import type { Messages } from "./en.ts";', name: "Messages" };
+  const kind = entry.kind;
+  const what = ns ? `\`${ns}.*\`` : isRenderer(kind) ? RENDERER[kind].what : "core";
+  const type = isRenderer(kind)
+    ? {
+        import: `import type { ${RENDERER[kind].type} } from "./en.ts";`,
+        name: RENDERER[kind].type,
+      }
+    : ns
+      ? {
+          import: 'import type { NamespaceMessages } from "../namespaces.ts";',
+          name: `NamespaceMessages<"${ns}">`,
+        }
+      : { import: 'import type { Messages } from "./en.ts";', name: "Messages" };
   const head = [
     `// Generated by \`pnpm i18n:import\` (ADR-0034): ${locale} ${what} messages.`,
     "// Do not edit: change the translation file and import it; only English is edited here.",
@@ -168,17 +205,18 @@ function render(
 
 /** Where `locale`'s generated catalog for `entry` is written. */
 function targetOf(locale: string, entry: CatalogFile): string {
-  if (entry.kind === "status") return path.join(STATUS, `${locale}.ts`);
+  if (isRenderer(entry.kind)) return path.join(RENDERER[entry.kind].dir, `${locale}.ts`);
   if (entry.ns) return path.join(I18N, "lazy", `${entry.ns}.${locale}.ts`);
   return path.join(I18N, `${locale}.ts`);
 }
 
 /**
- * The renderer's catalog index (RFC-0043 §1.5): every registered language's status messages
+ * A renderer catalog's index (RFC-0043 §1.5, RFC-0050 §3): every registered language's messages
  * with its writing direction and `Intl` tag from the registry, so a language added to Studio
  * reaches the site Worker with its first import and nothing is wired by hand.
  */
-function statusCatalogModule(): string {
+function rendererCatalogModule(kind: RendererKind): string {
+  const { type, index, entry, noun, source } = RENDERER[kind];
   const ident = (l: string) => l.replace(/-/g, "_");
   const entries = registered().map((l) => {
     const info: LocaleInfo = LOCALE_REGISTRY[l as Locale];
@@ -190,24 +228,24 @@ function statusCatalogModule(): string {
     .sort((a, b) => a.localeCompare(b, "en"))
     .map((l) =>
       l === "en"
-        ? 'import { en, type StatusMessages } from "./en.ts";'
+        ? `import { en, type ${type} } from "./en.ts";`
         : `import { messages as ${ident(l)} } from "./${l}.ts";`,
     );
   return [
-    "// Generated by `pnpm i18n:import` (ADR-0034, RFC-0043 §1.5): every registered language's",
-    "// status-page messages with its writing direction and `Intl` tag from Studio's locale registry.",
+    `// Generated by \`pnpm i18n:import\` (ADR-0034, ${source}): every registered language's`,
+    `// ${noun} messages with its writing direction and \`Intl\` tag from Studio's locale registry.`,
     "// Do not edit: add a language to `apps/studio/src/i18n/locales.ts` and import its catalogs.",
     "",
     ...imports,
     "",
-    "export interface StatusCatalogEntry {",
-    "  readonly messages: StatusMessages;",
+    `export interface ${entry} {`,
+    `  readonly messages: ${type};`,
     '  readonly dir: "ltr" | "rtl";',
     "  /** The tag `Intl` formats with when it differs from the locale (Western digits, ADR-0033). */",
     "  readonly intl?: string;",
     "}",
     "",
-    "export const STATUS_CATALOG: Readonly<Record<string, StatusCatalogEntry>> = {",
+    `export const ${index}: Readonly<Record<string, ${entry}>> = {`,
     ...entries,
     "};",
     "",
@@ -282,9 +320,11 @@ async function importAll(
     outcome.imported.push(locale);
   }
   if (written.length) {
-    const catalog = path.join(STATUS, "catalog.ts");
-    writeFileSync(catalog, statusCatalogModule());
-    written.push(catalog);
+    for (const kind of RENDERER_KINDS) {
+      const catalog = path.join(RENDERER[kind].dir, "catalog.ts");
+      writeFileSync(catalog, rendererCatalogModule(kind));
+      written.push(catalog);
+    }
     execFileSync("pnpm", ["exec", "biome", "format", "--write", ...written], {
       cwd: ROOT,
       stdio: "ignore",

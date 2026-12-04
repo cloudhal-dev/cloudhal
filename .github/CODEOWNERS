@@ -7,10 +7,11 @@
 # `main` ruleset requires it. English sources and the files generated from the registry stay
 # unowned, so ordinary UI pull requests that touch only English need no extra review.
 
-# Non-English catalogs: Studio core, Studio's lazy namespaces, the renderer's status pages.
+# Non-English catalogs: Studio core, Studio's lazy namespaces, the renderer's status pages and kit.
 /apps/studio/src/i18n/*.ts                         @Madraka
 /apps/studio/src/i18n/lazy/*.ts                    @Madraka
 /packages/astro-renderer/src/status-strings/*.ts   @Madraka
+/packages/astro-renderer/src/kit-strings/*.ts      @Madraka
 
 # English sources, the registry and generated files: no owner.
 /apps/studio/src/i18n/en.ts
@@ -21,6 +22,8 @@
 /apps/studio/src/i18n/generated/
 /packages/astro-renderer/src/status-strings/en.ts
 /packages/astro-renderer/src/status-strings/catalog.ts
+/packages/astro-renderer/src/kit-strings/en.ts
+/packages/astro-renderer/src/kit-strings/catalog.ts
 
 # The translation pipeline and this file.
 /.github/workflows/i18n-branch.yml                 @Madraka

@@ -31,7 +31,7 @@ Repository settings that guard the translations reaching `main`:
 | Setting | Value |
 |---|---|
 | `main` ruleset (id 25540069) | *Require review from Code Owners* on (`require_code_owner_review`) |
-| `.github/CODEOWNERS` | `@Madraka` owns every non-English catalog (`apps/studio/src/i18n/*.ts`, `lazy/*.ts`, `packages/astro-renderer/src/status-strings/*.ts`), the i18n workflow and scripts, and the file itself; English, `locales.ts`, `namespaces.ts` and the generated loaders, params and status index have no owner, so a UI PR that touches only English needs no extra review |
+| `.github/CODEOWNERS` | `@Madraka` owns every non-English catalog (`apps/studio/src/i18n/*.ts`, `lazy/*.ts`, `packages/astro-renderer/src/status-strings/*.ts`, `packages/astro-renderer/src/kit-strings/*.ts`), the i18n workflow and scripts, and the file itself; English, `locales.ts`, `namespaces.ts` and the generated loaders, params and status and kit indexes have no owner, so a UI PR that touches only English needs no extra review |
 | CI on pull requests | only PRs into `main` (`ci.yml`); a PR into `i18n` runs no CI, the i18n workflow checks Weblate's without running its code |
 
 ### The `i18n` branch
@@ -80,12 +80,12 @@ Translations are text only: no rich text, and the status pages escape what they 
 
 Then give reviewers the *Review strings* permission per language (*Users* › teams, or a reviewer team per language).
 
-**Components**: one per catalog file, all from the same repository and branch, 20 today: `core`, `status` and the 18 namespaces `aiSettings`, `analytics`, `analyticsSettings`, `appearance`, `bodyEditor`, `build`, `collections`, `comments`, `commentsSettings`, `connectedAgents`, `fields`, `listings`, `media`, `menus`, `oauthConsent`, `readers`, `scheduleSettings`, `schedules`. Create the first (`core`) from the repository and the others with *Additional component from the same repository* (they share its clone and its one pull request). For each, `<file>` being its name:
+**Components**: one per catalog file, all from the same repository and branch, 21 today: `core`, `status`, `kit` and the 18 namespaces `aiSettings`, `analytics`, `analyticsSettings`, `appearance`, `bodyEditor`, `build`, `collections`, `comments`, `commentsSettings`, `connectedAgents`, `fields`, `listings`, `media`, `menus`, `oauthConsent`, `readers`, `scheduleSettings`, `schedules`. Create the first (`core`) from the repository and the others with *Additional component from the same repository* (they share its clone and its one pull request). For each, `<file>` being its name:
 
 | Setting | Value |
 |---|---|
 | Version control system | **GitHub** (pull requests from Weblate's fork; never *Git* with a deploy key, never the GitHub app) |
-| Source code repository | `https://github.com/cloudhal-dev/cloudhal.git` for `core`; `weblate://cloudhal/core` for the other 19 (they share its clone, so Weblate opens one PR for all) |
+| Source code repository | `https://github.com/cloudhal-dev/cloudhal.git` for `core`; `weblate://cloudhal/core` for the other 20 (they share its clone, so Weblate opens one PR for all) |
 | Repository branch | `i18n` (the PRs' base) |
 | Repository push URL | empty (Weblate pushes to its fork) |
 | Push branch | empty: Weblate names the branch in its fork itself (`weblate-cloudhal-core`); the PR goes from there into `i18n` |
@@ -107,7 +107,7 @@ Then give reviewers the *Review strings* permission per language (*Users* › te
 
 After the first scan, check that every language shows up: Weblate should read `zh-Hans` as Chinese (Simplified) and `pt-BR` as Portuguese (Brazil). If it does not, add a language alias in the component's language mapping.
 
-The `status` component is the one visitor-facing catalog: the site status pages (coming soon, maintenance, unavailable, error, expired preview link) from `packages/astro-renderer/src/status-strings/` (RFC-0043 §1.5), about 15 keys. Its messages take simple `{name}` arguments only, never `plural` or `select`; give it the same flags.
+Two components are visitor-facing. `status` holds the site status pages (coming soon, maintenance, unavailable, error, expired preview link) from `packages/astro-renderer/src/status-strings/` (RFC-0043 §1.5), about 15 keys. Its messages take simple `{name}` arguments only, never `plural` or `select`. `kit` holds the words of the platform kit's page layout (the menus, the announcement and consent bars, toasts, the preview and translation notices, the search modal) from `packages/astro-renderer/src/kit-strings/` (RFC-0050 §3), about 50 keys: simple `{name}` arguments, plus one `plural` (`searchModal.count`, where `#` is the number). A theme's own `strings.ts` and the site's `strings` setting go over these words. Give both the same flags.
 
 **Glossary**: in the project's glossary component, upload `docs/i18n-review/glossary/<locale>.csv` for each language (*Upload*, "Add as translation"; the CSV has a header row: `source`, `target`, `developer_comments`). The rows come from §6; the *Keep as is* rows are names that stay in English, which you can mark `read-only` with a bulk edit. `docs/i18n-review/glossary.csv` has every language side by side. Both are generated from §6 by `node scripts/i18n-glossary.ts`, and a test fails when they are stale.
 
