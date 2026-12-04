@@ -35,6 +35,18 @@ function depLine(d: DepChange): string {
 
 const minor = (v: string) => v.split(".", 2).join(".");
 
+/** The catch-all route the thin starter no longer ships (RFC-0050 phase D). */
+const OLD_ROUTE = "src/pages/[...path].astro";
+
+/** A paragraph when this sync removes the old layout's route: the template turns thin. */
+function thinLayoutNote(ops: readonly SyncOp[]): string[] {
+  if (!ops.some((op) => op.kind === "delete" && op.path === OLD_ROUTE)) return [];
+  return [
+    "**The thin layout (RFC-0050).** The starter now keeps only the theme: `@cloudhal/astro-renderer` serves the routes, the layout and the platform CSS (`kit` in `astro.config.mjs`), so the sync removes the template's `src/pages/`, `src/middleware.ts` and the package stylesheets in `src/styles/features/`. Sites created from the template earlier keep their own copies, which keep working.",
+    "",
+  ];
+}
+
 /** The PR body (Markdown). */
 export function prBody(o: PrBodyOptions): string {
   const paths = (pick: (op: SyncOp) => boolean) => o.ops.filter(pick).map((op) => op.path);
@@ -61,6 +73,7 @@ export function prBody(o: PrBodyOptions): string {
     "",
     `${minorStep ? "**This is a minor step.** " : ""}In 0.x a minor version may break: read the release notes before merging a minor step.`,
     "",
+    ...thinLayoutNote(o.ops),
     "### Files",
     "",
     ...(files.length ? files : ["None: dependencies and the lockfile only.", ""]),

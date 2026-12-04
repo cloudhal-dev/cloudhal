@@ -8,7 +8,7 @@
  * fill reaches the built CSS. A change to the platform sources that adds a fill updates this table
  * and the release note of `@cloudhal/astro-renderer`.
  */
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -131,8 +131,9 @@ describe("what platform.css fills in for old theme copies", () => {
     expect(await platformFills(await css, features(version))).toEqual(EXPECTED[version]);
   });
 
-  it("the current starter gains nothing: its own copies are the platform sources", async () => {
+  it("the current starter keeps no copies: platform.css is all of its platform CSS", async () => {
+    // RFC-0050 phase D: only its theme files are left (platform-css-sources.test.ts checks them)
     const starter = path.resolve(here, "../../../starters/blog/src/styles/features");
-    expect(await platformFills(await css, starter)).toEqual({});
+    expect((await readdir(starter)).sort()).toEqual(["article.css", "prose.css", "search.css"]);
   });
 });

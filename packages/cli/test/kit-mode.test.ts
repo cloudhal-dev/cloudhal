@@ -1,18 +1,21 @@
 /**
- * RFC-0050 phase D1: kit mode renders a thin project (`fixtures/kit-thin`: no route, layout or
- * endpoint files) as the starter renders itself. One project from `cloudhal init`, one seed, one
- * published snapshot, three Astro builds one after the other:
- * - the static build of the thin fixture and of the starter: every file the same once asset
- *   hashes are set aside, except the page that opens on a theme block (below);
- * - the Site Worker of the thin fixture on workerd (wrangler's test harness, as
- *   `cloudflare.test.ts`): each page's `<main>` and each endpoint as in the static build, the
- *   origin aside (the Worker answers `/search` and draws its form, a static build does not).
+ * RFC-0050 phase D: the starter is a thin project (no route, layout, middleware or endpoint files,
+ * no copies of the platform CSS), and kit mode renders it the same way in all three places. One
+ * project from `cloudhal init`, one seed, one published snapshot, one step after the other:
+ * - the static build of the starter, and of the thin fixture (`fixtures/kit-thin`, phase D1's
+ *   hand-made thin theme): every file the same once asset hashes are set aside, except the page
+ *   that opens on the fixture's theme block (below);
+ * - `cloudhal dev` on the starter: each page's `<main>` and each endpoint as in its static build;
+ * - the starter's Site Worker on workerd (wrangler's test harness, as `cloudflare.test.ts`): the
+ *   same, the origin aside (the Worker and dev answer `/search` and draw its form on `/menu`, a
+ *   static build does not).
  * The custom hero (RFC-0050 §7): `/promo` opens on `promo-hero`, whose type declares
  * `overlaysHeader: "inverse"`, and the site asks for a transparent header over heroes. The kit
- * route passes the theme's block types, so its header goes transparent with no route file of the
- * theme's own; the starter's route (an old copy) does not, so it keeps a solid header.
+ * route passes the theme's block types, so the fixture's header goes transparent with no route
+ * file of its own; the starter declares no such type, so its header stays solid.
  */
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { cp, mkdtemp, readdir, readFile, rename, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -61,6 +64,61 @@ async function runBuild(projectDir: string): Promise<void> {
   if (code !== 0) throw new Error(`cloudhal build failed (${code}):\n${output.slice(-4000)}`);
 }
 
+/** Starts `cloudhal dev` in its own process (Astro disables its dev middleware under Vitest). */
+async function spawnDev(projectDir: string): Promise<{ child: ChildProcess; url: string }> {
+  const { VITEST: _v, NODE_ENV: _n, ...env } = process.env;
+  const port = 40000 + Math.floor(Math.random() * 20000);
+  const child = spawn(process.execPath, [BIN, "dev", "--port", String(port)], {
+    cwd: projectDir,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let output = "";
+  const url = await new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`cloudhal dev did not start:\n${output}`)),
+      60_000,
+    );
+    const onData = (chunk: Buffer) => {
+      output += chunk.toString();
+      const at = output.indexOf("cloudhal dev → http://");
+      const end = at < 0 ? -1 : output.indexOf("\n", at);
+      if (end > 0) {
+        clearTimeout(timer);
+        resolve(output.slice(at + "cloudhal dev → ".length, end).trim());
+      }
+    };
+    child.stdout?.on("data", onData);
+    child.stderr?.on("data", onData);
+    child.once("exit", (code) => {
+      clearTimeout(timer);
+      reject(new Error(`cloudhal dev exited with ${code}:\n${output}`));
+    });
+  });
+  return { child, url };
+}
+
+/** Each page and endpoint as the started `cloudhal dev` serves it (`<status> <body>`), by route; stops it. */
+async function devResponses({ child, url }: { child: ChildProcess; url: string }) {
+  const out = new Map<string, string>();
+  try {
+    for (const route of [...PAGES.map(([, r]) => r), ...ENDPOINTS.map((f) => `/${f}`)]) {
+      // the first request waits for Vite to optimise and render
+      let res: Response | undefined;
+      for (let i = 0; i < 40 && res?.status !== 200; i++) {
+        if (i > 0) await new Promise((r) => setTimeout(r, 250));
+        res = await fetch(new URL(route, url));
+      }
+      out.set(route, `${res?.status} ${await res?.text()}`);
+    }
+  } finally {
+    const exited = new Promise((r) => child.once("exit", r));
+    child.kill();
+    await exited;
+  }
+  return out;
+}
+
 /** Puts `from`'s `src/` and `astro.config.mjs` in the project, in place of its own. */
 async function useTheme(projectDir: string, from: string): Promise<void> {
   await rm(path.join(projectDir, "src"), { recursive: true, force: true });
@@ -104,17 +162,27 @@ const withoutMenuSearch = (html: string) => {
   const end = html.indexOf("</form>", start) + "</form>".length;
   return html.slice(0, start) + html.slice(end);
 };
+/** Dev's `<main>`, without the source annotations Astro's dev toolbar adds to elements. */
+const devMain = (res: string) => {
+  let html = mainOf(res);
+  for (const attr of [' data-astro-source-file="', ' data-astro-source-loc="'])
+    for (let at = html.indexOf(attr); at >= 0; at = html.indexOf(attr, at))
+      html = html.slice(0, at) + html.slice(html.indexOf('"', at + attr.length) + 1);
+  return html;
+};
 const headerTag = (html: string) => {
   const start = html.indexOf("<header");
   return html.slice(start, html.indexOf(">", start) + 1);
 };
 
-describe("kit mode (RFC-0050 phase D1)", () => {
+describe("kit mode: the thin starter (RFC-0050 phase D)", () => {
   let tmp: string;
   let projectDir: string;
   let siteId: string;
   let starterDist: string;
   let thinDist: string;
+  let dev: Map<string, string>;
+  let devOrigin: string;
   let harness: ReturnType<typeof createTestHarness>;
 
   beforeAll(async () => {
@@ -160,18 +228,22 @@ describe("kit mode (RFC-0050 phase D1)", () => {
     }
     await snapshot({ projectDir, label: "kit v1", publish: true });
 
+    // The starter as `cloudhal init` copied it
+    starterDist = path.join(tmp, "dist-starter");
+    await runBuild(projectDir);
+    await rename(path.join(projectDir, "dist"), starterDist);
+
     thinDist = path.join(tmp, "dist-thin");
     await useTheme(projectDir, FIXTURE);
     await runBuild(projectDir);
     await rename(path.join(projectDir, "dist"), thinDist);
 
-    starterDist = path.join(tmp, "dist-starter");
     await useTheme(projectDir, starter);
-    await runBuild(projectDir);
-    await rename(path.join(projectDir, "dist"), starterDist);
+    const started = await spawnDev(projectDir);
+    devOrigin = new URL(started.url).origin;
+    dev = await devResponses(started);
 
-    // The thin project's Site Worker, with the same snapshot pushed to its D1 and R2
-    await useTheme(projectDir, FIXTURE);
+    // The starter's Site Worker, with the same snapshot pushed to its D1 and R2
     await writeWranglerConfig(
       siteConfigPath(projectDir),
       siteWorkerConfig({
@@ -202,7 +274,18 @@ describe("kit mode (RFC-0050 phase D1)", () => {
   const get = (p: string) => harness.fetch(`${ORIGIN}${p}`);
   const read = (dist: string, file: string) => readFile(path.join(dist, file), "utf8");
 
-  it("builds the same static site as the starter, with no route file of its own", async () => {
+  it("ships no route, layout, middleware or platform stylesheet of its own", async () => {
+    const starter = path.resolve(here, "../../../starters/blog");
+    for (const p of [
+      "src/pages",
+      "src/layouts",
+      "src/middleware.ts",
+      "src/styles/features/chrome.css",
+    ])
+      expect(existsSync(path.join(starter, p)), p).toBe(false);
+  });
+
+  it("builds the same static site as the thin fixture", async () => {
     const thin = await files(thinDist);
     expect(thin).toEqual(await files(starterDist));
     for (const f of ENDPOINTS) expect(thin).toContain(f);
@@ -215,7 +298,7 @@ describe("kit mode (RFC-0050 phase D1)", () => {
     expect(different).toEqual([]);
   });
 
-  it("lays the header over a theme block that declares overlaysHeader; old copies keep it solid", async () => {
+  it("lays the header over a theme block that declares overlaysHeader, and only then", async () => {
     const thin = await read(thinDist, "promo/index.html");
     expect(thin).toContain('<section class="ch-band promo-hero" data-surface="inverse">');
     expect(headerTag(thin)).toContain("data-transparent");
@@ -223,26 +306,42 @@ describe("kit mode (RFC-0050 phase D1)", () => {
     expect(thin).toContain("/_cloudhal/chrome.2.js");
     // a page that opens on prose stays solid
     expect(headerTag(await read(thinDist, "about/index.html"))).not.toContain("data-transparent");
-    // the starter's route gives loadView no block types: the old behaviour, a solid header
+    // the starter declares no promo-hero type: its header stays solid
     const starter = await read(starterDist, "promo/index.html");
     expect(headerTag(starter)).not.toContain("data-transparent");
   });
 
+  it("serves the same pages and endpoints from cloudhal dev", async () => {
+    const local = (s: string) => originless(s.replaceAll(devOrigin, "ORIGIN"));
+    for (const [file, route] of PAGES) {
+      const res = dev.get(route) ?? "";
+      expect(res.slice(0, 4), `${route}: ${res.slice(0, 300)}`).toBe("200 ");
+      const built = mainOf(await read(starterDist, file));
+      expect(built.startsWith("<main") && built.endsWith("</main>"), file).toBe(true);
+      expect(local(withoutMenuSearch(devMain(res))), route).toBe(local(built));
+    }
+    for (const f of ENDPOINTS) {
+      const res = dev.get(`/${f}`) ?? "";
+      expect(res.slice(0, 4), f).toBe("200 ");
+      expect(local(res.slice(4)), f).toBe(local(await read(starterDist, f)));
+    }
+  });
+
   it("serves the same pages and endpoints from the Site Worker", async () => {
-    for (const [file, route] of [...PAGES, ["promo/index.html", "/promo"] as const]) {
+    for (const [file, route] of PAGES) {
       const res = await get(route);
       const html = await res.text();
       expect(res.status, `${route}: ${html.slice(0, 300)}`).toBe(200);
       expect(res.headers.get("content-security-policy")).toContain("script-src 'self'");
       expect(html).not.toMatch(/<script(?![^>]*\b(?:src=|type="application\/ld\+json"))[^>]*>/);
-      const built = await read(thinDist, file);
+      const built = await read(starterDist, file);
       expect(originless(withoutMenuSearch(mainOf(html))), route).toBe(originless(mainOf(built)));
     }
-    expect(headerTag(await (await get("/promo")).text())).toContain('data-over="inverse"');
+    expect(headerTag(await (await get("/promo")).text())).not.toContain("data-transparent");
     for (const f of ENDPOINTS) {
       const res = await get(`/${f}`);
       expect(res.status, f).toBe(200);
-      expect(originless(await res.text()), f).toBe(originless(await read(thinDist, f)));
+      expect(originless(await res.text()), f).toBe(originless(await read(starterDist, f)));
     }
     expect((await get("/search.json?q=hello")).status).toBe(200);
     expect((await get("/nope")).status).toBe(404);

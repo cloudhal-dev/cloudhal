@@ -13,6 +13,7 @@ import {
   MERGED_PATHS,
   MERGED_TOOL_PARTS,
   PLATFORM_HOOKS,
+  STARTER_PLATFORM_PATHS,
   USER_PATHS,
   USER_PREFIXES,
 } from "./zones.ts";
@@ -67,19 +68,32 @@ export function compactPaths(paths: readonly string[]): string[] {
   return out;
 }
 
-/** Platform paths grouped by hook, in the rules' order. */
+/** The platform paths this CLI's starter ships, with their hooks, in the rules' order. */
+const starterPlatform = () =>
+  Object.entries(PLATFORM_HOOKS).filter(([p]) => STARTER_PLATFORM_PATHS.has(p));
+
+/**
+ * The starter's platform paths grouped by hook, in the rules' order, then one line for the
+ * platform files of older releases (RFC-0050: the package serves them now).
+ */
 function platformLines(): string[] {
   const byHook = new Map<string, string[]>();
-  for (const [p, hook] of Object.entries(PLATFORM_HOOKS)) {
+  for (const [p, hook] of starterPlatform()) {
     const paths = byHook.get(hook) ?? [];
     paths.push(p);
     byHook.set(hook, paths);
   }
-  return [...byHook].map(([hook, paths]) => `  - ${compactPaths(paths).join(", ")} → ${hook}`);
+  return [
+    ...[...byHook].map(([hook, paths]) => `  - ${compactPaths(paths).join(", ")} → ${hook}`),
+    "  - a project made by an older release may also have its own routes, layout and package",
+    "    stylesheets (`src/pages/[...path].astro` and its endpoints, `src/layouts/Base.astro`,",
+    "    `src/middleware.ts`, `src/styles/features/{chrome,surfaces,…}.css`): platform files too;",
+    "    `npx cloudhal doctor` names each with its hook",
+  ];
 }
 
 function userLines(): string[] {
-  const platform = Object.keys(PLATFORM_HOOKS);
+  const platform = starterPlatform().map(([p]) => p);
   const trees = USER_PREFIXES.map((prefix) => {
     const except = platform.filter((p) => p.startsWith(prefix));
     return except.length ? `${code(prefix)} (not ${except.map(code).join(", ")})` : code(prefix);

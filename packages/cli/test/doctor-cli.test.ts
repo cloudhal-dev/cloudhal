@@ -27,9 +27,11 @@ import {
   installPackage,
   PAGE,
   PAGE_HOOK,
+  RELEASED_GLOBAL_CSS,
   snapshotFiles,
   starterCopy,
   unreleasedPlatform,
+  withOldRoute,
 } from "./fixtures/doctor-project.ts";
 import { cleanup } from "./fixtures/release-deploy.ts";
 
@@ -62,6 +64,7 @@ describe("cloudhal doctor: a clean project", () => {
   it("raises nothing for an owner-added src/pages/about.astro or src/styles/features/mine.css", async () => {
     const dir = await cleanProject();
     const before = await doctor({ projectDir: dir });
+    await mkdir(path.join(dir, "src/pages")); // the thin starter has none (RFC-0050)
     await writeFile(path.join(dir, "src/pages/about.astro"), "<h1>About</h1>\n");
     await writeFile(path.join(dir, "src/styles/features/mine.css"), ".mine { color: red }\n");
     await append(dir, SITE_CSS, ".site { margin: 0 }\n");
@@ -105,8 +108,9 @@ describe("cloudhal doctor: one fixture per code", () => {
     expect(await readFile(manifest, "utf8")).toBe('{ "schemaVersion": 1, "zones": {} }\n');
   });
 
-  it("platform_edited (warn): an edited [...path].astro is named with its hook", async () => {
+  it("platform_edited (warn): an edited [...path].astro (an older release's) is named with its hook", async () => {
     const dir = await cleanProject();
+    await withOldRoute(dir);
     await append(dir, PAGE, "\n<!-- patched by an agent -->\n");
     const r = await doctor({ projectDir: dir });
     const f = find(r, "platform_edited");
@@ -117,14 +121,14 @@ describe("cloudhal doctor: one fixture per code", () => {
     expect(describeDoctor(r).join("\n")).toContain(`  ${PAGE} → ${PAGE_HOOK}`);
     // CRLF line endings are no edit
     const crlf = await starterCopy();
-    const page = path.join(crlf, PAGE);
+    const page = await withOldRoute(crlf);
     await writeFile(page, (await readFile(page, "utf8")).replaceAll("\n", "\r\n"));
     expect(edited(await doctor({ projectDir: crlf }))).toEqual(UNRELEASED);
   });
 
   it("platform_mixed (info): an unedited platform file from an older release", async () => {
     const dir = await cleanProject();
-    await cp(path.join(FROZEN_V0310, "pages/[...path].astro"), path.join(dir, PAGE));
+    await withOldRoute(dir);
     const r = await doctor({ projectDir: dir });
     const f = find(r, "platform_mixed");
     expect(f).toMatchObject({ level: "info", paths: [PAGE] });
@@ -217,6 +221,7 @@ describe("cloudhal doctor: one fixture per code", () => {
       path.join(dir, MANIFEST_FILE),
       `${JSON.stringify({ schemaVersion: 1, starter: { name: "blog", version: "99.0.0" } })}\n`,
     );
+    await withOldRoute(dir);
     await append(dir, PAGE, "\n<!-- edited -->\n");
     await rm(path.join(dir, "CLAUDE.md"));
     const r = await doctor({ projectDir: dir, fix: true });
@@ -240,8 +245,10 @@ describe("cloudhal doctor --fix", () => {
     const dir = await starterCopy();
     await rm(path.join(dir, SITE_CSS));
     const global = path.join(dir, GLOBAL_CSS);
-    const current = await readFile(global, "utf8");
-    await writeFile(global, current.slice(0, -SITE_CSS_IMPORT_BLOCK.length)); // a released copy
+    // a released copy without the import (the thin starter's global.css ships with the next release)
+    const released = await readFile(RELEASED_GLOBAL_CSS, "utf8");
+    const current = `${released}${SITE_CSS_IMPORT_BLOCK}`;
+    await writeFile(global, released);
     await writeFile(path.join(dir, "AGENTS.md"), "# Mine\n");
     const before = await snapshotFiles(dir);
     const r = await doctor({ projectDir: dir, fix: true });
@@ -274,8 +281,8 @@ describe("cloudhal doctor --fix", () => {
   it("adds the site.css import only to an unedited global.css, else names the line", async () => {
     const dir = await cleanProject();
     const global = path.join(dir, GLOBAL_CSS);
-    const current = await readFile(global, "utf8");
-    const released = current.slice(0, -SITE_CSS_IMPORT_BLOCK.length);
+    const released = await readFile(RELEASED_GLOBAL_CSS, "utf8");
+    const current = `${released}${SITE_CSS_IMPORT_BLOCK}`;
     // a released copy with CRLF line endings: the import is added in CRLF
     await writeFile(global, released.replaceAll("\n", "\r\n"));
     expect((await doctor({ projectDir: dir, fix: true })).fixed).toEqual([GLOBAL_CSS]);
@@ -292,7 +299,8 @@ describe("cloudhal doctor --fix", () => {
     expect(find(r, "platform_edited")?.paths).toContain(GLOBAL_CSS);
     // the released copy plus only the import counts as unedited
     await writeFile(global, current);
-    expect(edited(await doctor({ projectDir: dir }))).toEqual(UNRELEASED);
+    const others = UNRELEASED.filter((p) => p !== GLOBAL_CSS);
+    expect(edited(await doctor({ projectDir: dir }))).toEqual(others);
   });
 
   it("never reads or writes .cloudhal/", async () => {
@@ -308,6 +316,7 @@ describe("cloudhal doctor --fix", () => {
 describe("cloudhal doctor --json", () => {
   it("prints the documented shape: fixed keys, sorted; --json and --fix are doctor's", async () => {
     const dir = await cleanProject();
+    await withOldRoute(dir);
     await append(dir, PAGE, "\n<!-- mine -->\n");
     await mkdir(path.join(dir, "skills"));
     vi.spyOn(process, "cwd").mockReturnValue(dir);

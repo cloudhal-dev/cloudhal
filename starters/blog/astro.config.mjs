@@ -34,6 +34,9 @@ export default defineConfig({
       ...(project.analytics ? { analytics: project.analytics } : {}),
       // Reader comments (RFC-0007): `comments.available: false` removes them from the deployment.
       ...(project.comments ? { comments: project.comments } : {}),
+      // Kit mode (RFC-0050 §5): the package serves the pages (`[...path]`), the layout, the locale
+      // middleware and these endpoints, each at the root and per path where it has one.
+      kit: { routes: { rss: true, llms: true, search: true, sitemap: true, robots: true } },
     }),
   ],
   vite: { plugins: [tailwindcss()] },

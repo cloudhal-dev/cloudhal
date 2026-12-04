@@ -84,6 +84,23 @@ export const PLATFORM_HOOKS: Readonly<Record<string, string>> = {
   ".yarnrc.yml": REQUEST_HOOK,
 };
 
+/**
+ * The platform paths this CLI's own starter ships: since RFC-0050 phase D the thin layout, a few
+ * configuration files (the package serves the routes, the layout and the platform CSS). The
+ * managed AGENTS.md block names these. The other `PLATFORM_HOOKS` paths are older releases'; they
+ * stay platform in a project that still has them, and `cloudhal doctor` names each with its hook.
+ * The starter-index test keeps this list equal to the starter's platform files.
+ */
+export const STARTER_PLATFORM_PATHS: ReadonlySet<string> = new Set([
+  "src/env.d.ts",
+  "src/styles/global.css",
+  "src/styles/font-fallbacks.css",
+  "public/_headers",
+  "astro.config.mjs",
+  "tsconfig.json",
+  ".yarnrc.yml",
+]);
+
 /** The owner's stable slots and theme templates (exact paths). */
 export const USER_PATHS: ReadonlySet<string> = new Set([
   "src/blocks.ts",

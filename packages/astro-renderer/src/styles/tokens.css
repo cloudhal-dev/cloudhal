@@ -1,41 +1,12 @@
 /*
- * RFC-0023: the theme's greys and white are color roles (`--ch-color-<role>`, written by
- * themeVariables from the site's seed, or the former greys when it has none), so a seed restyles
- * them and dark mode works. Text on brand and inverse fills uses its own roles below.
+ * The design tokens of a Cloudhal theme (RFC-0050 decision 2): a theme's `global.css` imports
+ * `@cloudhal/astro-renderer/styles/tokens.css` right after Tailwind, its fonts and fallbacks.
+ * Package-owned: the remap of Tailwind's greys, white, type steps, corners and spacing to the
+ * site's `--ch-*` roles (`platform/remap.css`, which `platform.css` compiles with too), the body's
+ * colours and the font pairings the design settings (`src/settings.ts`) choose. Unlayered, as the
+ * theme's own CSS is. A theme's own colours and tokens go in its `src/styles/site.css`.
  */
-@theme inline {
-  --color-white: var(--ch-color-surface-raised);
-  --color-zinc-50: var(--ch-color-surface-muted);
-  --color-zinc-100: var(--ch-color-surface-muted);
-  --color-zinc-200: var(--ch-color-border);
-  --color-zinc-300: var(--ch-color-border-strong);
-  --color-zinc-400: var(--ch-color-text-subtle);
-  --color-zinc-500: var(--ch-color-text-subtle);
-  --color-zinc-600: var(--ch-color-text-muted);
-  --color-zinc-700: var(--ch-color-text);
-  --color-zinc-800: var(--ch-color-text);
-  --color-zinc-900: var(--ch-color-text);
-  /*
-   * RFC-0023 §2: with a type scale the sizes are fluid steps (`--ch-step-<n>`, written by
-   * themeVariables); without one, Tailwind's fixed sizes. Small print stays fixed.
-   */
-  --text-base: var(--ch-step-0, 1rem);
-  --text-lg: var(--ch-step-1, 1.125rem);
-  --text-xl: var(--ch-step-2, 1.25rem);
-  --text-2xl: var(--ch-step-3, 1.5rem);
-  --text-3xl: var(--ch-step-4, 1.875rem);
-  --text-4xl: var(--ch-step-5, 2.25rem);
-  --text-5xl: var(--ch-step-6, 3rem);
-  /*
-   * RFC-0023 §3: corners and spacing follow the `radius` and `density` settings
-   * (`--ch-radius-*`, `--ch-space-unit`); the fallbacks are Tailwind's own values.
-   */
-  --radius: var(--ch-radius-s, 0.25rem);
-  --radius-sm: var(--ch-radius-s, 0.25rem);
-  --radius-md: var(--ch-radius-m, 0.375rem);
-  --radius-lg: var(--ch-radius-l, 0.5rem);
-  --spacing: var(--ch-space-unit, 0.25rem);
-}
+@import "./platform/remap.css";
 
 /* Design settings (src/settings.ts, RFC-0017): CSS variables and data-ch-* attributes on <html>. */
 .ch-body {

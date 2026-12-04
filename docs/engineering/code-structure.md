@@ -152,7 +152,8 @@ Per-package conventions:
 - `packages/cli`: `commands/<name>/` per command with a `{ name, help, run }` table in `cli.ts`.
 - `packages/astro-renderer`: `surfaces/render/<primitive>.ts` renderers keyed in a table.
 - `apps/studio`: see §8.
-- `starters/blog`: `src/styles/features/<feature>.css` per feature, imported by `global.css` (§8).
+- `starters/blog`: `src/styles/features/<feature>.css` per theme feature, imported by `global.css` (§8);
+  the platform CSS is per feature in `packages/astro-renderer/src/styles/platform/`.
 
 ## 5. Dispatch tables, not giant switches
 
@@ -244,12 +245,13 @@ Studio (`apps/studio`):
     a bundle improvement, done for the user's sake, not to meet a line count.
 
 CSS (`starters/blog`, themes): one file per feature (`styles/features/prose.css`,
-`styles/features/surfaces.css`, `styles/features/comments.css` …), imported in cascade order by
-`global.css`, which keeps only the Tailwind import (its `source("..")` is relative to that file),
-`fonts.css` and the feature imports. CSS needs every `@import` before other rules, so tokens and
-`@theme` live in `features/tokens.css`. The features stay unlayered (`layer(...)` would let
-utilities beat component classes) and in order: later files override earlier ones at equal
-specificity. Same 400/800 limits.
+`styles/features/article.css` …), imported in cascade order by `global.css`, which keeps only the
+Tailwind import (its `source("..")` is relative to that file), `fonts.css`, the tokens
+(`@cloudhal/astro-renderer/styles/tokens.css`) and the feature imports. The theme's features stay
+unlayered (`layer(...)` would let utilities beat component classes) and in order: later files
+override earlier ones at equal specificity. The platform CSS (`packages/astro-renderer/src/styles/
+platform/`, one file per feature, compiled into `platform.css` by `scripts/platform-css.ts`) sits in
+the layer `components.cloudhal`, under the theme's CSS. Same 400/800 limits.
 
 ## 9. Workflow
 

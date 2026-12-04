@@ -22,6 +22,7 @@ import {
   MERGED_PATHS,
   PLATFORM_HOOKS,
   ruleFor,
+  STARTER_PLATFORM_PATHS,
   USER_PATHS,
   ZONES,
 } from "../src/project-guide/zones.ts";
@@ -131,6 +132,15 @@ describe("the starter index", () => {
     expect(USER_PATHS.has("src/styles/site.css")).toBe(true);
   });
 
+  it("names the starter's platform files in STARTER_PLATFORM_PATHS (the AGENTS.md block's list)", () => {
+    const platform = starterFiles().filter((p) => ruleFor(p)?.zone === "platform");
+    expect(platform.sort()).toEqual([...STARTER_PLATFORM_PATHS].sort());
+    // RFC-0050 phase D, the thin layout: no route, layout, middleware or package stylesheet
+    expect(platform.filter((p) => p.startsWith("src/pages/") || p.includes("features/"))).toEqual(
+      [],
+    );
+  });
+
   it("classifies every path any release shipped by today's rules", () => {
     for (const [p, file] of Object.entries(blog().files)) {
       const rule = ruleFor(p);
@@ -175,15 +185,13 @@ describe("the index's answers", () => {
   });
 
   it("knows a released platform copy, also with CRLF line endings, from an edited one", () => {
+    // the thin starter ships no route (RFC-0050 phase D): 0.8.0's, frozen as a test fixture
     const file = "src/pages/[...path].astro";
-    const bytes = readFileSync(path.join(STARTER, file));
-    const released = Object.keys(blog().files[file]?.sha256 ?? {});
-    // the working tree may be ahead of the last release: check against a released content
-    const known = released.includes(contentHash(bytes));
-    expect(isUneditedPlatform(file, bytes)).toBe(known);
+    const bytes = readFileSync(path.join(ROOT, "packages/cli/test/fixtures/theme-v0.8.0", file));
+    expect(Object.keys(blog().files[file]?.sha256 ?? {})).toContain(contentHash(bytes));
+    expect(isUneditedPlatform(file, bytes)).toBe(true);
     const text = new TextDecoder().decode(bytes);
-    if (known)
-      expect(isUneditedPlatform(file, Buffer.from(text.replaceAll("\n", "\r\n")))).toBe(true);
+    expect(isUneditedPlatform(file, Buffer.from(text.replaceAll("\n", "\r\n")))).toBe(true);
     expect(isUneditedPlatform(file, Buffer.from(`${text}\n<!-- mine -->\n`))).toBe(false);
     expect(
       isUneditedPlatform("src/theme.ts", readFileSync(path.join(STARTER, "src/theme.ts"))),

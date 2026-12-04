@@ -3,11 +3,37 @@
  * (`get_theme_settings` / `set_theme_settings`) and the generator may change about its look.
  * The site's values live in `Site.theme.config`, are checked against this schema, and reach the
  * page as CSS variables and `data-ch-*` attributes (`themeVariables`, drawn by `KitLayout`,
- * used by `styles/features/*.css`). Defaults keep the starter's look.
+ * used by `platform.css` and `styles/`). Defaults keep the starter's look.
  *
- * Keep this file data only, with type imports only (the CLI loads it on its own).
+ * Also the theme's data hooks (RFC-0050 §6): the kit's routes and feeds read them from here
+ * without loading the theme's components.
+ *
+ * Keep this file data and small functions, with type imports only (the CLI and the admin Worker
+ * load it on its own).
  */
+import type { CollectionIndexHook } from "@cloudhal/astro-renderer/navigation";
 import type { PropsSchema } from "@cloudhal/core-ts/blocks";
+
+/** Entries per category/tag archive page (`/category/<slug>/page/<n>`). */
+export const ARCHIVE_PAGE_SIZE = 20;
+
+/**
+ * Sites without a `primary` menu get a derived header: their top-level pages, then (with this
+ * flag) the top-level categories (by `position`, then name) whose archive is served (active,
+ * public, with posts). Set to `false` for a pages-only header. A `primary` menu replaces it.
+ */
+export const NAV_CATEGORIES = true;
+
+/**
+ * Where this theme serves a collection's index, for menu items that link to a collection
+ * (RFC-0003 §7.1). Return `undefined` to use the default: a published page at the collection's
+ * permalink prefix (`/docs` for `/docs/{slug}`, RFC-0038 §5), else the first published page that
+ * lists the collection (the blog's home page lists `posts`); without one the item is hidden.
+ */
+export const collectionIndex: CollectionIndexHook = () => undefined;
+
+/** "Related posts" under an article: entries sharing its primary category or tags (0 hides it). */
+export const RELATED_POSTS = 3;
 
 export const themeSettings: PropsSchema = {
   type: "object",

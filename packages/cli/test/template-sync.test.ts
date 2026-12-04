@@ -378,6 +378,63 @@ describe("plan and apply", () => {
     await expect(readdir(path.join(template, "public"))).resolves.toEqual(["_headers"]);
   });
 
+  it("moves a template in the old layout to the thin starter (RFC-0050 phase D)", async () => {
+    await fixtureStarter();
+    await fixtureTemplate();
+    // The thin starter: no routes, no middleware, no package stylesheets; kit on, defineTheme.
+    await rm(path.join(starter, "src/pages"), { recursive: true });
+    await rm(path.join(starter, "src/styles/features"), { recursive: true });
+    await put(
+      starter,
+      "src/styles/global.css",
+      '@import "@cloudhal/astro-renderer/styles/tokens.css";\n',
+    );
+    await put(starter, "src/theme.ts", "export default defineTheme({ templates: {} });\n");
+    const kitConfig = "export default { integrations: [cloudhal({ kit: { routes: {} } })] };\n";
+    await put(starter, "astro.config.mjs", kitConfig);
+    // The template as an old release left it, the site.css import aside.
+    for (const rel of [
+      "src/pages/rss.xml.ts",
+      "src/pages/[...path]/rss.xml.ts",
+      "src/middleware.ts",
+      "src/layouts/Base.astro",
+      "src/styles/features/chrome.css",
+      "src/styles/global.css",
+    ])
+      await put(template, rel, `/* ${rel} */\n`);
+    const ops = await planSync({ starterDir: starter, templateDir: template, version: "0.6.1" });
+    expect(ops.map((op) => `${op.kind} ${op.path}`)).toEqual([
+      "write .gitignore",
+      "write astro.config.mjs",
+      "write package.json",
+      "delete public/fonts/old.woff2",
+      "delete src/layouts/Base.astro",
+      "delete src/middleware.ts",
+      "delete src/old.astro",
+      "delete src/pages/[...path].astro",
+      "delete src/pages/[...path]/rss.xml.ts",
+      "delete src/pages/rss.xml.ts",
+      "delete src/styles/features/chrome.css",
+      "delete src/styles/features/tokens.css",
+      "write src/styles/global.css",
+      "write src/theme.ts",
+    ]);
+    await applySync(template, ops);
+    expect([...(await tree(path.join(template, "src"))).keys()]).toEqual([
+      "styles/global.css",
+      "theme.ts",
+    ]);
+    // the directories the deletes emptied are gone
+    await expect(readdir(path.join(template, "src"))).resolves.toEqual(["styles", "theme.ts"]);
+    expect((await readFile(path.join(template, "astro.config.mjs"))).toString()).toBe(kitConfig);
+    const body = prBody({ ops, from: "0.6.0", to: "0.6.1" });
+    expect(body).toContain("**The thin layout (RFC-0050).**");
+    expect(body).toContain("Removed (9):");
+    expect(body).toContain("- `src/pages/[...path].astro`");
+    // a sync that keeps the route says nothing about it
+    expect(prBody({ ops: [], from: "0.6.0", to: "0.6.1" })).not.toContain("thin layout");
+  });
+
   it("is idempotent: a second plan is empty and applying it writes nothing", async () => {
     await fixtureStarter();
     await fixtureTemplate();
