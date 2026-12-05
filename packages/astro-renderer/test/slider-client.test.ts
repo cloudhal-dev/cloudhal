@@ -18,7 +18,11 @@ interface El {
   dispatchEvent(event: unknown): boolean;
 }
 const dom = globalThis as unknown as {
-  document: { body: { innerHTML: string }; querySelector(s: string): El | null };
+  document: {
+    body: { innerHTML: string };
+    querySelector(s: string): El | null;
+    querySelectorAll(s: string): Iterable<{ remove(): void }>;
+  };
   Event: new (type: string, init?: { bubbles?: boolean }) => unknown;
 };
 
@@ -34,7 +38,8 @@ function mount(props: Record<string, unknown>, data?: Record<string, unknown>): 
     ...(data ? { data } : {}),
   } as unknown as SurfaceSection;
   const html = renderSurface(section);
-  dom.document.body.innerHTML = html.replaceAll(/<script[^>]*>[^<]*<\/script>/g, "");
+  dom.document.body.innerHTML = html;
+  for (const script of dom.document.querySelectorAll("script")) script.remove();
   new Function(clientModule("slider").code)();
 }
 
