@@ -16745,6 +16745,18 @@
     "en": "Home",
     "note": "The trail's first step, the home page."
   },
+  "valueOf": {
+    "en": "{value} of {max}",
+    "note": "RFC-0055 §5: a Progress or Meter value read out as a share; {value} and {max} are numbers."
+  },
+  "ratingLabel": {
+    "en": "{value, plural, one {Rated # out of {max}} other {Rated # out of {max}}}",
+    "note": "RFC-0055 §6: a star rating's accessible name; # is the score (one decimal), {max} the stars."
+  },
+  "ratingCount": {
+    "en": "{count, plural, one {# review} other {# reviews}}",
+    "note": "How many reviews a rating comes from; # is the count."
+  },
   "search": {
     "en": "Search",
     "note": "The search form's button, and the search page's title before a search."
