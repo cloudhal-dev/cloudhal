@@ -142,13 +142,13 @@ describe("repairs after migration (RFC-0051 §5)", () => {
     expect(r.component.props).toEqual({ text: "Kept" });
     expect(r.notes).toEqual([
       't: prop "body" → "text" (renamed in 1.3)',
-      't: dropped unknown prop "junk"',
+      't (Text): dropped unknown prop "junk"',
     ]);
     // Without the table the old name is an unknown prop, deleted and reported.
     expect(
       repairComponent({ id: "t", component: "Text", props: { text: "x", body: "Lost" } }, catalog)
         .notes,
-    ).toEqual(['t: dropped unknown prop "body"']);
+    ).toEqual(['t (Text): dropped unknown prop "body"']);
   });
 
   it("never snaps a removed name onto another component", () => {
