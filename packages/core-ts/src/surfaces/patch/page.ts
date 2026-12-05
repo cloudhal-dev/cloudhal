@@ -2,6 +2,7 @@
 import type { Page } from "@cloudhal/core-contracts";
 import type { Catalog } from "../catalog/index.ts";
 import { checkPageSurfaces, checkSurface } from "../checks/index.ts";
+import { unknownComponent } from "../messages.ts";
 import { repairValue } from "../repair.ts";
 import { isObj } from "../shared.ts";
 import { applyPatch, PatchError, type PatchOp } from "./json-patch.ts";
@@ -117,7 +118,7 @@ export function patchPage(
       issues.push({
         code: "VALIDATION_FAILED",
         path: `/sections/${i}/components/${j}/component`,
-        message: `"${s.components[j]?.component}" is not in the catalog (${catalog.id})`,
+        message: unknownComponent(String(s.components[j]?.component), catalog),
       });
     }
   });

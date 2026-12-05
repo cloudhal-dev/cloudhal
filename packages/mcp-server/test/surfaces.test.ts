@@ -125,8 +125,13 @@ describe("surface tools", () => {
     await expect(bad).rejects.toMatchObject({
       code: "invalid_surface",
       details: {
-        // `text` was filled from the example (a repair); the level cannot be guessed.
+        // Neither the text (repair never writes an example's words, #413) nor the level is guessed.
         issues: [
+          {
+            code: "VALIDATION_FAILED",
+            path: `/sections/${home.sections.length}/components/0/props/text`,
+            message: "required",
+          },
           {
             code: "VALIDATION_FAILED",
             path: `/sections/${home.sections.length}/components/0/props/level`,

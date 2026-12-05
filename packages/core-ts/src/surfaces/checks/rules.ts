@@ -3,6 +3,14 @@ import { MODAL_OVERLAYS, OPENABLE } from "../catalog/props.ts";
 import { isObj } from "../shared.ts";
 import type { SurfaceGraph } from "./graph.ts";
 
+/** The overlays a reader's action can open on this surface, for a refusal to name. */
+function overlaysOf(byId: SurfaceGraph["byId"]): string {
+  const found = [...byId.values()]
+    .filter((n) => OPENABLE.has(n.c.component))
+    .map((n) => `${n.c.id} (${n.c.component})`);
+  return found.length ? `its overlays: ${found.join(", ")}` : "it has no overlays";
+}
+
 /** RFC-0025 §3: overlays open from a reader's action on this surface, never inside another modal. */
 export function checkOverlays(g: SurfaceGraph): void {
   const { byId, parentOf, issues } = g;
@@ -27,7 +35,7 @@ export function checkOverlays(g: SurfaceGraph): void {
       if (target && !(kind && OPENABLE.has(kind)))
         issues.push({
           path: `${at}/props/onClick/target`,
-          message: `"${target}" is not a Dialog, Drawer, Popover or Lightbox of this surface`,
+          message: `"${target}" is not a Dialog, Drawer, Popover or Lightbox of this surface (${overlaysOf(byId)})`,
         });
       else if (action.action === "close" && !target && !overlayAbove(c.id))
         issues.push({
