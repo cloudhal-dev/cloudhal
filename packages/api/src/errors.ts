@@ -120,6 +120,10 @@ export const INVARIANT_STATUS: Record<InvariantCode, 400 | 409 | 410 | 415 | 422
   reference_listings_unsupported: 409,
   // RFC-0051 §2: `cloudhal blocks rename` that can never run as written.
   block_rename_refused: 422,
+  // RFC-0051 §3: a name no registry of the site knows (the request's own problem); a component
+  // the site's renderer does not draw yet (a deploy away, like fields_unsupported).
+  unknown_component: 422,
+  catalog_unsupported: 409,
   reserved_key: 400,
   immutable_field: 400,
   primary_not_assigned: 422,
