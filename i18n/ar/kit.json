@@ -49,6 +49,7 @@
   "carouselStop": "إيقاف تبديل الشرائح",
   "carouselStart": "تشغيل تبديل الشرائح",
   "chartData": "عرض البيانات",
+  "sending": "جارٍ الإرسال…",
   "needsJavaScript": "تحتاج هذه الأداة إلى JavaScript لإجراء الحساب.",
   "pauseMotion": "إيقاف الحركة مؤقتًا",
   "footnotes": "الحواشي",

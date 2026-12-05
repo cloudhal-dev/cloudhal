@@ -49,6 +49,7 @@
   "carouselStop": "슬라이드 자동 전환 중지",
   "carouselStart": "슬라이드 자동 전환 시작",
   "chartData": "데이터 보기",
+  "sending": "보내는 중…",
   "needsJavaScript": "이 도구로 계산하려면 JavaScript가 필요합니다.",
   "pauseMotion": "움직임 일시 중지",
   "footnotes": "각주",

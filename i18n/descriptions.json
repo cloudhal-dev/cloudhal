@@ -16681,6 +16681,10 @@
     "en": "Show the data",
     "note": "Under a chart: opens the table of the numbers the chart draws."
   },
+  "sending": {
+    "en": "Sending…",
+    "note": "A button's words while what it started is under way (a form being sent)."
+  },
   "needsJavaScript": {
     "en": "This tool needs JavaScript to calculate.",
     "note": "Shown only where JavaScript is off, under a calculator or another tool with fields."

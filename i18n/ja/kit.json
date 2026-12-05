@@ -49,6 +49,7 @@
   "carouselStop": "スライドの自動切り替えを停止",
   "carouselStart": "スライドの自動切り替えを開始",
   "chartData": "データを表示",
+  "sending": "送信中…",
   "needsJavaScript": "このツールで計算するには JavaScript が必要です。",
   "pauseMotion": "動きを一時停止",
   "footnotes": "脚注",
