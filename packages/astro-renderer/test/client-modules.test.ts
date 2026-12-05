@@ -29,7 +29,7 @@ const BEFORE: Record<string, readonly string[]> = {
   "4629ab435f22": ["search.1"],
   c304c0f46e4e: Array.from({ length: 11 }, (_, i) => `surface.${i + 1}`),
   // RFC-0052 §6 (P3a): the tabs module.
-  "74262fa33531": ["tabs.1"],
+  "899ed06c6154": ["tabs.1"],
 };
 const before = new Map(
   Object.entries(BEFORE).flatMap(([hash, names]) =>

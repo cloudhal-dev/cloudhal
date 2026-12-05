@@ -203,7 +203,7 @@ describe("server/runtime parity: Tabs in markup 2 (RFC-0052 §6, §8)", () => {
       `button[tabs-tab] aria-controls=${id}1 aria-selected=false role=tab tabindex=-1 name="Monthly"`,
       `button[tabs-tab] aria-controls=${id}2 aria-selected=true data-selected role=tab tabindex=0 name="Monthly"`,
       `div[tabs-list] role=tablist`,
-      `div[tabs-panel] aria-labelledby=${id}1-tab hidden=until-found role=tabpanel tabindex=0 name="Monthly"`,
+      `div[tabs-panel] aria-labelledby=${id}1-tab hidden=until-found role=tabpanel`,
       `div[tabs-panel] aria-labelledby=${id}2-tab data-selected role=tabpanel tabindex=0 name="Monthly"`,
     ]);
     expect(minus(before, second)).toEqual([
@@ -211,7 +211,7 @@ describe("server/runtime parity: Tabs in markup 2 (RFC-0052 §6, §8)", () => {
       `button[tabs-tab] aria-controls=${id}2 aria-selected=false role=tab tabindex=-1 name="Monthly"`,
       "div[tabs-list] data-ch-pending role=tablist",
       `div[tabs-panel] aria-labelledby=${id}1-tab data-selected role=tabpanel tabindex=0 name="Monthly"`,
-      `div[tabs-panel] aria-labelledby=${id}2-tab hidden=until-found role=tabpanel tabindex=0 name="Monthly"`,
+      `div[tabs-panel] aria-labelledby=${id}2-tab hidden=until-found role=tabpanel`,
     ]);
 
     // Back to the first tab: exactly the server's state, bound.

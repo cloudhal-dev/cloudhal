@@ -62,7 +62,7 @@ export const TABS = definePrimitive<TabsState>({
         tag: "div",
         role: "tablist",
         cssVars: ["--ch-active-tab-inline-start", "--ch-active-tab-inline-size"],
-        attrs: (s) => (s?.label ? { "aria-label": s.label } : {}),
+        attrs: (s): Readonly<Record<string, string>> => (s?.label ? { "aria-label": s.label } : {}),
       },
       tab: {
         tag: "button",
@@ -95,10 +95,9 @@ export const TAB_PANEL = definePrimitive<TabPanelState>({
         tag: "div",
         role: "tabpanel",
         states: ["selected"],
-        attrs: (s) =>
-          s?.selected
-            ? { tabindex: "0", "data-selected": "" }
-            : { tabindex: "0", hidden: "until-found" },
+        // Only the shown panel is a tab stop: a hidden one has no box to show focus on.
+        attrs: (s): Readonly<Record<string, string>> =>
+          s?.selected ? { tabindex: "0", "data-selected": "" } : { hidden: "until-found" },
       },
       // The panel's name shown above it where the tablist is hidden (`scripting: none`).
       label: { tag: "p", attrs: () => ({ "aria-hidden": "true" }) },

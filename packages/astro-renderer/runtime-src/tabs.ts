@@ -53,8 +53,13 @@ function bind(list: HTMLElement): void {
       const p = panelOf(t);
       if (!p) continue;
       p.toggleAttribute("data-selected", on);
-      if (on) p.removeAttribute("hidden");
-      else p.setAttribute("hidden", "until-found");
+      if (on) {
+        p.removeAttribute("hidden");
+        p.tabIndex = 0;
+      } else {
+        p.setAttribute("hidden", "until-found");
+        p.removeAttribute("tabindex");
+      }
     }
     if (focus) tab.focus();
     measure();
