@@ -51,15 +51,15 @@ catalog:
   "@lezer/highlight": 1.2.5
   hono: ^4.13.22
   "@hono/node-server": ^2.1.6
-  better-auth: 1.7.28
+  better-auth: 1.7.29
   # Better Auth's own query builder; @cloudhal/api wraps its SQLite transactions (#342)
   kysely: ^0.29.6
-  "@better-auth/api-key": 1.7.28
-  "@better-auth/core": 1.7.28
-  "@better-auth/oauth-provider": 1.7.28
-  "@better-auth/mcp": 1.7.28
-  "@better-auth/cimd": 1.7.28
-  jose: 6.2.18
+  "@better-auth/api-key": 1.7.29
+  "@better-auth/core": 1.7.29
+  "@better-auth/oauth-provider": 1.7.29
+  "@better-auth/mcp": 1.7.29
+  "@better-auth/cimd": 1.7.29
+  jose: 6.2.19
   "@better-auth/utils": 0.5.1
   better-call: 1.4.6
   "@modelcontextprotocol/server": 2.4.0
