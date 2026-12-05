@@ -24,6 +24,7 @@ import {
 import { analyticsTools } from "./analytics-tools.ts";
 import { assetTools } from "./asset-tools.ts";
 import { bodyTools } from "./body-tools.ts";
+import { brokenBlockTools } from "./broken-block-tools.ts";
 import { chromeTools } from "./chrome-tools.ts";
 import type { FieldTypeOptions } from "./collection-fields.ts";
 import { collectionTools } from "./collection-tools.ts";
@@ -75,6 +76,8 @@ export function defineTools(options: FieldTypeOptions = {}): ToolDefinition[] {
   return [
     ...siteAndPageTools(),
     ...surfaceTools(),
+    // RFC-0051 §4: what the site no longer draws, and the repairs that fix it.
+    ...brokenBlockTools(),
     ...pageRemovalTools(),
     ...entryTools(),
     ...translationTools(),

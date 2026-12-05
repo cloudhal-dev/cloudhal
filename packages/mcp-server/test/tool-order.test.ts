@@ -13,6 +13,8 @@ const ORDER = [
   "patch_draft",
   "import_surface",
   "export_surface",
+  "list_broken_blocks",
+  "repair_blocks",
   "delete_page",
   "list_entries",
   "get_entry",

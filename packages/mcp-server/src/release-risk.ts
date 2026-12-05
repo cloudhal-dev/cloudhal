@@ -1,11 +1,17 @@
 /**
  * The items of a release as the `auto`-mode low-risk check sees them (RFC-0008 §10.3): what each
- * item does, the assets riding with articles, corrections (RFC-0019 §2.4) and derived gates added
- * or moved earlier on live articles (RFC-0042 §3.5, classed like `schedule_unpublish`).
+ * item does, the assets riding with articles, corrections (RFC-0019 §2.4), derived gates added
+ * or moved earlier on live articles (RFC-0042 §3.5, classed like `schedule_unpublish`) and
+ * articles whose pinned version holds blocks that do not draw (RFC-0051 §4).
  */
 import type { ReleaseItemRisk } from "@cloudhal/agent-runtime";
 import type { ContentEntry } from "@cloudhal/core-contracts";
-import { addedCorrections, advancesDerivedGate, type SiteGraphStore } from "@cloudhal/core-ts";
+import {
+  addedCorrections,
+  advancesDerivedGate,
+  entriesWithDrops,
+  type SiteGraphStore,
+} from "@cloudhal/core-ts";
 import { hasExpiryRules } from "@cloudhal/core-ts/fields";
 import type { StoredReleaseItem } from "@cloudhal/schedules";
 import { nodeVersion } from "./schedules.ts";
@@ -17,6 +23,7 @@ export function releaseRisk(
   items: Items,
   corrects: ReadonlySet<string> = new Set(),
   expires: ReadonlySet<string> = new Set(),
+  drops: ReadonlySet<string> = new Set(),
 ) {
   return items.map(
     (p): ReleaseItemRisk => ({
@@ -27,6 +34,7 @@ export function releaseRisk(
       deps: p.deps,
       ...(corrects.has(p.item.nodeId) ? { corrects: true } : {}),
       ...(expires.has(p.item.nodeId) ? { expires: true } : {}),
+      ...(drops.has(p.item.nodeId) ? { drops: true } : {}),
     }),
   );
 }
@@ -82,6 +90,22 @@ export async function releaseExpiries(
   return out;
 }
 
+/** RFC-0051 §4: the release's articles whose pinned version holds blocks that do not draw. */
+export async function releaseDrops(
+  graph: SiteGraphStore,
+  items: readonly Pick<StoredReleaseItem, "item">[],
+): Promise<Set<string>> {
+  const targets: ContentEntry[] = [];
+  for (const { item } of items) {
+    if (item.kind !== "set" || item.nodeKind !== "contentEntry") continue;
+    const ref = { id: item.nodeId, kind: item.nodeKind };
+    const target = await nodeVersion<ContentEntry>(graph, { ...ref, ...item.target });
+    if (target) targets.push(target);
+  }
+  const siteId = targets[0]?.siteId;
+  return siteId ? entriesWithDrops(graph, siteId, targets) : new Set();
+}
+
 /** Every fact the low-risk check of a release needs, read from the graph. */
 export async function releaseRiskFor(
   graph: SiteGraphStore,
@@ -91,5 +115,6 @@ export async function releaseRiskFor(
     items,
     await releaseCorrections(graph, items),
     await releaseExpiries(graph, items),
+    await releaseDrops(graph, items),
   );
 }

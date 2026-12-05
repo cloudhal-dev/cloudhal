@@ -73,7 +73,12 @@ export type AutoCheckCode =
    * RFC-0042 §3.5: a live article gains a derived gate (its collection's expiry) or an earlier one,
    * which removes content at a set time, like `schedule_unpublish`.
    */
-  | "expires";
+  | "expires"
+  /**
+   * RFC-0051 §4: an entry whose blocks do not draw (a theme or catalog change dropped them) would
+   * go live with the drops in place.
+   */
+  | "drops";
 
 /** The `auto`-mode check behind a publish (stored on audit rows and approvals, ADR-0015). */
 export interface AutoCheck {
@@ -98,6 +103,8 @@ const AUTO_CHECK_TEXT: Record<AutoCheckCode, (c: AutoCheck) => string> = {
     "it would run after your autonomy ends (the elevation's end, or 24 hours from now)",
   correction: () => "it adds a correction to a published article",
   expires: () => "it makes a published article expire sooner (its collection's expiry rule)",
+  drops: () =>
+    "it publishes an entry with blocks that do not draw (list_broken_blocks, repair_blocks)",
 };
 
 /** English wording of a check, for agents and audit reasons. */
@@ -116,7 +123,9 @@ export function describeAutoCheck(check: AutoCheck): string {
  *
  * Corrections (RFC-0019 §2.4): an entry in `corrections` (it adds a correction to its live
  * version; the store decides) makes the publish wait for a person. So does an entry in `expiries`
- * (RFC-0042 §3.5: it adds or advances a live entry's derived gate; core-ts `expiringEntries`).
+ * (RFC-0042 §3.5: it adds or advances a live entry's derived gate; core-ts `expiringEntries`),
+ * and so does an entry in `drops` (RFC-0051 §4: its version to publish holds blocks that do not
+ * draw; core-ts `droppingEntries`).
  */
 export function checkAutoPublish(
   diff: {
@@ -128,11 +137,13 @@ export function checkAutoPublish(
     ridingAssets?: ReadonlySet<string>;
     corrections?: ReadonlySet<string>;
     expiries?: ReadonlySet<string>;
+    drops?: ReadonlySet<string>;
   } = {},
 ): AutoCheck {
   const riding = options.ridingAssets ?? new Set<string>();
   const corrects = options.corrections ?? new Set<string>();
   const expires = options.expiries ?? new Set<string>();
+  const drops = options.drops ?? new Set<string>();
   const rides = (n: PendingChange) => n.kind === "asset" && riding.has(n.id);
   const added = diff.added.filter((n) => !rides(n));
   const touched = [...added, ...diff.changed.map((c) => c.after)];
@@ -150,6 +161,7 @@ export function checkAutoPublish(
     ["media", () => any((n) => n.kind === "asset")],
     ["correction", () => any((n) => corrects.has(n.id))],
     ["expires", () => any((n) => expires.has(n.id))],
+    ["drops", () => any((n) => drops.has(n.id))],
     ["too-many", () => touched.length > AUTO_PUBLISH_LIMIT],
   ];
   const code: AutoCheckCode = rules.find(([, holds]) => holds())?.[0] ?? "low-risk";
@@ -246,6 +258,8 @@ export interface ReleaseItemRisk {
   corrects?: boolean;
   /** RFC-0042 §3.5: the target adds or advances the live version's derived gate. */
   expires?: boolean;
+  /** RFC-0051 §4: the target (an entry) holds blocks that do not draw. */
+  drops?: boolean;
 }
 
 /**
@@ -274,6 +288,7 @@ export function checkAutoRelease(items: readonly ReleaseItemRisk[]): AutoCheck {
       ),
       corrections: new Set(set.filter((i) => i.corrects).map((i) => i.nodeId)),
       expiries: new Set(set.filter((i) => i.expires).map((i) => i.nodeId)),
+      drops: new Set(set.filter((i) => i.drops).map((i) => i.nodeId)),
     },
   );
   return { ...check, rule: "low-risk-release" };
