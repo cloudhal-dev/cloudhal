@@ -32,6 +32,8 @@ export interface BuildEvalOptions extends SyncOptions {
   readonly briefs?: readonly string[];
   /** RFC-0021 21c: render each result (checks, the judge's score; `look`: the model sees it first). */
   readonly design?: { readonly judge?: string | false; readonly look?: boolean } | undefined;
+  /** RFC-0054 §4: the catalog prompt Build chat sends (`full` when left out). */
+  readonly prompt?: "full" | "tiered" | undefined;
   /** Each run as it finishes. */
   readonly onRun?: (run: BuildEvalRun) => void;
   readonly env?: Record<string, string | undefined>;
@@ -64,7 +66,10 @@ export async function buildEval(options: BuildEvalOptions): Promise<BuildEvalRep
           token,
           model,
           brief.id,
-          options.design,
+          {
+            ...(options.design ? { design: options.design } : {}),
+            ...(options.prompt ? { prompt: options.prompt } : {}),
+          },
         ).catch((e: unknown): BuildEvalRun[] => [
           {
             model,
@@ -119,6 +124,7 @@ export async function buildEval(options: BuildEvalOptions): Promise<BuildEvalRep
           catalog,
           siteId: site.id,
           ...(design ? { design } : {}),
+          ...(options.prompt ? { promptTier: options.prompt } : {}),
         });
         runs.push(run);
         options.onRun?.(run);
@@ -137,12 +143,12 @@ async function remoteRuns(
   token: string,
   model: string,
   brief: string,
-  design?: BuildEvalOptions["design"],
+  extra: Pick<BuildEvalOptions, "design" | "prompt">,
 ): Promise<BuildEvalRun[]> {
   const res = await f(url, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: JSON.stringify({ models: [model], briefs: [brief], ...(design ? { design } : {}) }),
+    body: JSON.stringify({ models: [model], briefs: [brief], ...extra }),
   });
   if (!res.ok || !res.body) {
     const text = await res.text();

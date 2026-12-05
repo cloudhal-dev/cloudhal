@@ -171,12 +171,14 @@ const OPERATIONS = `  cloudhal media import-urls [--dry-run] [--include-markdown
   cloudhal schedules run-due [--remote]                   one scheduler tick now (self-hosting: run it from
                                                           the system's cron every minute)
   cloudhal ai build-eval [--remote] [--models a,b] [--briefs landing,faq] [--out <file>]
-                        [--design] [--look] [--judge <model>|none]
+                        [--design] [--look] [--judge <model>|none] [--prompt full|tiered]
                                                           compare models on Build chat's turn, in memory
                                                           (real model calls; RFC-0020 open question 7);
                                                           --design renders each result: failed checks and
                                                           a vision model's score (RFC-0021 21c); --look lets
-                                                          the model see its render first, as Build chat does
+                                                          the model see its render first, as Build chat does;
+                                                          --prompt tiered sends the catalog's index and core
+                                                          plus the docs a turn needs (RFC-0054 §3)
   cloudhal ai judge-check [--remote] [--judge <model>]   score the reference pages (empty → strong) with the
                                                           design judge; fails when it does not rank them
   cloudhal render <path|url> [--width 1440,390] [--scheme dark] [--motion static|reduce|full]

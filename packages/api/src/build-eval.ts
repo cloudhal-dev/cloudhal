@@ -204,6 +204,10 @@ export interface BuildEvalRun {
   modelCalls?: number | undefined;
   /** RFC-0054 §4: `estimateTokens` of the first system prompt, beside the recorded `inputTokens`. */
   promptEstimate?: number | undefined;
+  /** RFC-0054 §4: the catalog prompt the run sent, when it was not `full`. */
+  prompt?: "tiered" | undefined;
+  /** RFC-0054 §4: the names of the turn's docs line, if it wrote one. */
+  docsRequested?: string[] | undefined;
   error?: string | undefined;
   /** RFC-0021 21c: the rendered result. */
   design?: BuildEvalDesign | undefined;
@@ -293,6 +297,8 @@ export async function runBuildEvalOnce(input: {
   now?: () => number;
   signal?: AbortSignal | undefined;
   design?: BuildEvalDesignOptions | undefined;
+  /** RFC-0054 §4: the catalog prompt Build chat sends (`full` when left out). */
+  promptTier?: "full" | "tiered" | undefined;
 }): Promise<BuildEvalRun> {
   const now = input.now ?? Date.now;
   const started = now();
@@ -324,7 +330,10 @@ export async function runBuildEvalOnce(input: {
     inputTokens: 0,
     outputTokens: 0,
     modelCalls: 0,
-    promptEstimate: estimateTokens(buildSystemPrompt(input.catalog, page, "en")),
+    promptEstimate: estimateTokens(
+      buildSystemPrompt(input.catalog, page, { brief: input.brief.brief, tier: input.promptTier }),
+    ),
+    ...(input.promptTier === "tiered" ? { prompt: "tiered" as const } : {}),
   };
   const design = input.design as BuildEvalDesignOptions;
   const urlOf = (p: Page) =>
@@ -334,9 +343,11 @@ export async function runBuildEvalOnce(input: {
     if (e.type === "look") look = { failed: e.failed, images: e.images, round: false, steps: 0 };
     else if (e.type === "round" && look) look.round = true;
     if (e.type === "round") {
+      // A docs call repeats its round's number: a call, not a round.
       run.rounds = e.round;
-      run.modelCalls = e.round;
-    } else if (e.type === "step" && e.ok && e.system) {
+      run.modelCalls = (run.modelCalls ?? 0) + 1;
+    } else if (e.type === "docs") run.docsRequested = e.names;
+    else if (e.type === "step" && e.ok && e.system) {
       // Cloudhal's own repair after the model's steps: not the model's work.
     } else if (e.type === "step" && e.ok) {
       run.firstStepMs ??= now() - started;
@@ -363,6 +374,7 @@ export async function runBuildEvalOnce(input: {
     actor: { kind: "system", id: "sys_buildeval01" },
     locale: "en",
     ...(input.brief.scope ? { scope: input.brief.scope } : {}),
+    ...(input.promptTier ? { promptTier: input.promptTier } : {}),
     ...(input.signal ? { signal: input.signal } : {}),
     ...(input.design?.look
       ? {
@@ -513,7 +525,9 @@ export function visibleParts(page: Page, catalog: Catalog): number {
 /** The runs per model, summarised and ranked: finished turns, then acceptance, then speed. */
 export function summariseBuildEval(runs: readonly BuildEvalRun[]): BuildEvalSummary[] {
   const byModel = new Map<string, BuildEvalRun[]>();
-  for (const r of runs) byModel.set(r.model, [...(byModel.get(r.model) ?? []), r]);
+  // RFC-0054 §4: tiered runs are their own row, to compare with the same model's full runs.
+  const key = (r: BuildEvalRun) => (r.prompt === "tiered" ? `${r.model} · tiered` : r.model);
+  for (const r of runs) byModel.set(key(r), [...(byModel.get(key(r)) ?? []), r]);
   return [...byModel.entries()]
     .map(([model, rs]) => {
       const sent = rs.reduce((n, r) => n + r.steps + r.refused, 0);

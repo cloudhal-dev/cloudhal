@@ -28,7 +28,7 @@ import {
 } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { listOf, useT } from "../i18n/index.tsx";
+import { listOf, type TFunction, useT } from "../i18n/index.tsx";
 import { api, errorCode } from "../lib/api.ts";
 import { usePlayground } from "./usePlayground.ts";
 
@@ -68,6 +68,19 @@ const RENDER_CHECKS = [
   "input-label",
   "chart-empty",
 ] as const;
+
+/** What Build chat says after looking at its render: the failed checks by name, or all clean. */
+function lookedText(t: TFunction<"build">, failed: readonly string[]): string {
+  if (failed.length === 0) return t("build.chat.lookedClean");
+  const name = (id: string) =>
+    (RENDER_CHECKS as readonly string[]).includes(id)
+      ? t(`build.chat.checks.${id as (typeof RENDER_CHECKS)[number]}`)
+      : id;
+  return t("build.chat.lookedIssues", { checks: listOf(failed.map(name)) });
+}
+
+/** A docs line's name as shown: a topic without its `topic:` prefix (RFC-0054 §3). */
+const docName = (n: string) => (n.startsWith("topic:") ? n.slice(6) : n);
 
 export function BuildChat({
   siteId,
@@ -130,22 +143,11 @@ export function BuildChat({
           progress(t("build.chat.thinking"));
         } else if (e.type === "writing")
           progress(t("build.chat.writing", { components: listOf(e.components) }));
+        else if (e.type === "docs")
+          progress(t("build.chat.reading", { names: listOf(e.names.map(docName)) }));
         else if (e.type === "look") {
           looked = true;
-          add({
-            role: "result",
-            text: e.failed.length
-              ? t("build.chat.lookedIssues", {
-                  checks: listOf(
-                    e.failed.map((id) =>
-                      (RENDER_CHECKS as readonly string[]).includes(id)
-                        ? t(`build.chat.checks.${id as (typeof RENDER_CHECKS)[number]}`)
-                        : id,
-                    ),
-                  ),
-                })
-              : t("build.chat.lookedClean"),
-          });
+          add({ role: "result", text: lookedText(t, e.failed) });
         } else if (e.type === "unlinked") unlinked = true;
         else if (e.type === "round" && e.round > 1) {
           progress(

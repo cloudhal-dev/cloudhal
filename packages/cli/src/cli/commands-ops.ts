@@ -130,6 +130,14 @@ function designPass(values: CliValues): { design?: { look?: true; judge?: string
   };
 }
 
+/** RFC-0054 §4: `--prompt full|tiered`, the catalog prompt Build chat sends. */
+function promptTier(values: CliValues): { prompt?: "full" | "tiered" } {
+  if (values.prompt === undefined) return {};
+  if (values.prompt !== "full" && values.prompt !== "tiered")
+    throw new Error("--prompt: full or tiered");
+  return { prompt: values.prompt };
+}
+
 const buildEvalCommand: CliCommand = async (_rest, values, { projectDir }) => {
   const models = split(values.models);
   const briefs = split(values.briefs);
@@ -139,6 +147,7 @@ const buildEvalCommand: CliCommand = async (_rest, values, { projectDir }) => {
     ...(models ? { models } : {}),
     ...(briefs ? { briefs } : {}),
     ...designPass(values),
+    ...promptTier(values),
     onRun: (r) => console.log(describeRun(r)),
   });
   console.log(`\n${report.table}`);

@@ -148,6 +148,7 @@ export interface MessageParams {
   "build.chat.doneRefused": { steps: string | number; refused: string | number };
   "build.chat.lookedIssues": { checks: string | number };
   "build.chat.modelHint": { model: string | number };
+  "build.chat.reading": { names: string | number };
   "build.chat.scope": { part: string | number };
   "build.chat.scopeComponent": { component: string | number; id: string | number; index: string | number };
   "build.chat.scopeSection": { index: string | number };
