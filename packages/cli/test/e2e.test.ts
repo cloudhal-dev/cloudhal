@@ -76,6 +76,10 @@ async function spawnBuild(projectDir: string): Promise<void> {
 describe("cloudhal init → dev → snapshot → build", () => {
   let tmp: string;
   let projectDir: string;
+  // Every store the suite opens knows the theme's block types, as `cloudhal studio` and
+  // `cloudhal mcp` open it: fresh theme block names are checked against them (RFC-0051 §3).
+  const openProjectStore = async (dataDir: string) =>
+    openLocalStore(dataDir, { blocks: await loadBlockRegistry(projectDir) });
 
   beforeAll(async () => {
     tmp = await mkdtemp(path.join(os.tmpdir(), "cloudhal-e2e-"));
@@ -158,7 +162,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
       expect(html).toContain('href="/posts/hello-world"');
 
       const cfg = await readProjectConfig(projectDir);
-      const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
+      const local = await openProjectStore(path.join(projectDir, cfg.dataDir));
       const about = (await local.store.listPages(cfg.siteId)).find((p) => p.path === "/about");
       await local.store.updatePage({
         ...(about as NonNullable<typeof about>),
@@ -182,7 +186,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
 
       // A brand-new page needs a new route: the integration watches the data dir and clears
       // Astro's dev route cache. Poll because the file watcher is asynchronous.
-      const local2 = await openLocalStore(path.join(projectDir, cfg.dataDir));
+      const local2 = await openProjectStore(path.join(projectDir, cfg.dataDir));
       const site = await local2.store.getSite(cfg.siteId);
       await local2.store.createPage(site as NonNullable<typeof site>, {
         siteId: cfg.siteId,
@@ -210,10 +214,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
     // rendered by its component (src/blocks.ts, theme.ts).
     {
       const cfg = await readProjectConfig(projectDir);
-      // With the theme's block types, as `cloudhal studio` and `cloudhal mcp` open it (RFC-0051 §3)
-      const local = await openLocalStore(path.join(projectDir, cfg.dataDir), {
-        blocks: await loadBlockRegistry(projectDir),
-      });
+      const local = await openProjectStore(path.join(projectDir, cfg.dataDir));
       const posts = await local.store.listContentEntries(cfg.siteId, "posts");
       const hello = posts.find((e) => e.slug === "hello-world");
       if (!hello) throw new Error("no hello-world post");
@@ -233,7 +234,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
     expect(again).toMatchObject({ id: snap.id, unchanged: true });
 
     const cfg = await readProjectConfig(projectDir);
-    const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
+    const local = await openProjectStore(path.join(projectDir, cfg.dataDir));
     const home = (await local.store.listPages(cfg.siteId)).find((p) => p.path === "/");
     await local.store.updatePage({
       ...(home as NonNullable<typeof home>),
@@ -279,7 +280,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
 
   it("build writes category/tag archives, term feeds, sitemap entries and redirects (RFC-0002)", async () => {
     const cfg = await readProjectConfig(projectDir);
-    const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
+    const local = await openProjectStore(path.join(projectDir, cfg.dataDir));
     await applyTaxonomyFixture(local.store, cfg.siteId);
     // a content list filtered by a term (RFC-0002 §5) on the home page
     const home = (await local.store.listPages(cfg.siteId)).find((p) => p.path === "/");
@@ -403,7 +404,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
     const dataDir = path.join(projectDir, cfg.dataDir);
     const outDir = path.join(projectDir, "dist");
     const read = (...p: string[]) => readFile(path.join(outDir, ...p), "utf8");
-    let local = await openLocalStore(dataDir);
+    let local = await openProjectStore(dataDir);
     const fx = await applyMenuFixture(local.store, cfg.siteId);
     await local.close();
     await snapshot({ projectDir, label: "menus", publish: true });
@@ -453,7 +454,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
     expect(footer).not.toContain("/rss.xml");
 
     // Deleting the page never writes the menu; its item is simply not rendered any more.
-    local = await openLocalStore(dataDir);
+    local = await openProjectStore(dataDir);
     const site = await local.store.getSite(cfg.siteId);
     await local.store.deletePage(site as NonNullable<typeof site>, fx.team);
     expect((await local.store.getMenu(fx.primary.id))?.rev).toBe(0);
@@ -466,7 +467,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
     await expect(read("team", "index.html")).rejects.toThrow(/ENOENT/);
 
     // Without menus the site renders today's derived header and footer again.
-    local = await openLocalStore(dataDir);
+    local = await openProjectStore(dataDir);
     for (const key of ["primary", "footer"]) {
       const menu = await local.store.getMenuByKey(cfg.siteId, key);
       if (menu) await local.store.deleteMenu(menu);
@@ -488,7 +489,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
     const cfg = await readProjectConfig(projectDir);
     const outDir = path.join(projectDir, "dist");
     const read = (...p: string[]) => readFile(path.join(outDir, ...p), "utf8");
-    const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
+    const local = await openProjectStore(path.join(projectDir, cfg.dataDir));
     let site = await local.store.getSite(cfg.siteId);
     if (!site) throw new Error("no site");
     site = await local.store.updateSite({
@@ -554,7 +555,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
 
   it("dev answers a miss in the request's language: the theme's 404, then the site's own /404 and its translation; search and archives in tr (RFC-0033)", async () => {
     const cfg = await readProjectConfig(projectDir);
-    const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
+    const local = await openProjectStore(path.join(projectDir, cfg.dataDir));
     let site = await local.store.getSite(cfg.siteId);
     if (!site) throw new Error("no site");
     site = await local.store.updateSite({
@@ -624,7 +625,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
       expect(archive.html).toContain('href="/tr/posts/merhaba-dunya"');
 
       // The site authors its 404, in English and (at a path of its own) in Turkish.
-      const local2 = await openLocalStore(path.join(projectDir, cfg.dataDir));
+      const local2 = await openProjectStore(path.join(projectDir, cfg.dataDir));
       const site2 = await local2.store.getSite(cfg.siteId);
       if (!site2) throw new Error("no site");
       const { page: lost, site: site3 } = await local2.store.createPage(site2, {
@@ -689,7 +690,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
     const before = article(await read("posts", "hello-world", "index.html"));
     expect(before).toContain("Hello, world");
 
-    const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
+    const local = await openProjectStore(path.join(projectDir, cfg.dataDir));
     let site = await local.store.getSite(cfg.siteId);
     if (!site) throw new Error("no site");
     const label = (en: string, tr: string) => ({ en: { label: en }, tr: { label: tr } });
@@ -829,7 +830,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
       );
     const article = (html: string) => html.match(/<article[\s\S]*?<\/article>/)?.[0] ?? "";
     const postHtml = await read("posts", "hello-world", "index.html");
-    const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
+    const local = await openProjectStore(path.join(projectDir, cfg.dataDir));
     let site = await local.store.getSite(cfg.siteId);
     const events = site?.collections?.events;
     if (!site || !events?.fields) throw new Error("the RFC-0041 test sets up events first");
