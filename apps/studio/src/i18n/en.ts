@@ -740,6 +740,10 @@ export const en = {
       reference_target_unknown: "A reference field names a collection this site doesn't have.",
       translation_shape_mismatch:
         "The translated list must have as many items as the original's. Send the whole list.",
+      unknown_component:
+        "This site doesn't know one of the components or block types used here. Choose one from the site's list.",
+      catalog_unsupported:
+        "This site's live server can't show one of the components used here yet. Deploy the site first, or choose another component.",
       network: "Can't reach the server. Check your connection and try again.",
       status: "The request failed (HTTP {status}).",
     },
