@@ -117,11 +117,38 @@ const NO_IMPORTANT = {
   [SLIDE("old")]: ["animation-name"],
 };
 
+/**
+ * #413 P0: the platform CSS uses logical properties, so pages mirror in right-to-left languages.
+ * In a left-to-right page each logical fill lands on the side the copy's own unlayered physical
+ * rule already sets, which wins, so nothing changes. In a right-to-left page the copy keeps its
+ * left-side rule and gains the start side: lists and menus get the right indent, and quotes,
+ * callouts, comment replies and testimonials show a rule on both sides until the theme takes the
+ * platform CSS (`cloudhal upgrade --files`).
+ */
+const START = ["border-inline-start-style", "border-inline-start-width"];
+const LOGICAL = {
+  ".ch-announcement__text a": ["margin-inline-start"],
+  ".ch-badge > .ch-icon": ["margin-inline-end"],
+  ".ch-callout": START,
+  ".ch-consent__text a": ["margin-inline-start"],
+  ".ch-embed__host": ["margin-inline-start"],
+  ".ch-list": ["padding-inline-start"],
+  '.ch-list[data-marker="icon"]': ["padding-inline-start"],
+  '.ch-list[data-marker="none"]': ["padding-inline-start"],
+  ".ch-menu__panel .ch-nav-menu > ul": ["padding-inline-start"],
+  ".ch-nav-menu .ch-nav-menu > ul": ["padding-inline-start"],
+  ".ch-nav-menu__caret": ["margin-inline-start"],
+  ".ch-quote blockquote": [...START, "padding-inline-start"],
+  ".ch-skip:focus": ["inset-inline-start"],
+  ".cloudhal-comment-replies": [...START, "padding-inline-start"],
+  ".testimonial blockquote": [...START, "padding-inline-start"],
+};
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
-  "v0.3.10": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
-  "v0.4.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
-  "v0.5.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
-  "v0.8.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
+  "v0.3.10": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...LOGICAL },
+  "v0.4.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...LOGICAL },
+  "v0.5.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...LOGICAL },
+  "v0.8.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...LOGICAL },
 };
 
 describe("what platform.css fills in for old theme copies", () => {
