@@ -1,6 +1,6 @@
 # ADR-0053: UI SDK is a structural reference, not a dependency
 
-- Status: Proposed
+- Status: Accepted (2026-12-05, by Halil)
 - Date: 2026-12-05
 - Related:
   - #413, the research and plan this ADR comes from; RFC-0052, RFC-0053, RFC-0054 and RFC-0055 carry out its parts.
@@ -12,7 +12,7 @@
     - `packages/core/src/foundation/kernel/primitive.ts` (`definePrimitive`);
     - `packages/web/src/define-element.ts`, `size-budget.json`, `scripts/check-code.mjs`, `tests/README.md`;
     - `packages/core/skills/ui-sdk/` (the intent table), `benchmarks/agent/README.md`.
-  - Cloudhal at `origin/main` `b4f9dd34`: `packages/core-ts/src/surfaces/**`, `packages/astro-renderer/src/surfaces/**`, the `*-client.ts` runtime modules, `src/csp.ts`, `src/styles/platform/*.css`; and `packages/astro-renderer/test/runtime-modules.test.ts` on the #413 P0 branch `test/runtime-module-manifest` (not yet on `main`).
+  - Cloudhal at `origin/main` `f970adc9` (0.13.0, with #413 P0 merged): `packages/core-ts/src/surfaces/**`, `packages/astro-renderer/src/surfaces/**`, the `*-client.ts` runtime modules, `src/csp.ts`, `src/styles/platform/*.css`, and `packages/astro-renderer/test/runtime-modules.test.ts` (P0's module manifest, #421).
 
 ## Context
 

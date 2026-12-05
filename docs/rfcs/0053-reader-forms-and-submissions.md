@@ -1,9 +1,9 @@
 # RFC-0053: Reader forms and submissions
 
-- Status: Draft
+- Status: Accepted (2026-12-05, by Halil), with every open question's recommended answer; #424 lists them. Each phase's first implementation PR adds its ADR.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-05
 - Related: #413 (§6, §7.2 P6–P8, §8, §9 questions 2 and 6), ADR-0053, RFC-0052 (primitive specs and the markup contract), RFC-0054 (intent table, prompt budget), RFC-0055 (display and navigation primitives), RFC-0051 (catalog contract: compat gate, phase D handshake and 422), RFC-0020 §4 ("Form storage … come with their own RFC"), RFC-0022 §2 (local inputs), RFC-0007 (reader comments: the spam stack reused here), RFC-0005 (roles, I7, I15), ADR-0015 (modes), RFC-0011 (email), RFC-0004 §5.7 (`safeFetch`), RFC-0043 (status pages), RFC-0050 (kit strings)
-- Code read (`origin/main` at `b4f9dd34`; the working tree was `a7886441`, which adds only #413 P0's kit-strings commit):
+- Code read (`origin/main` at `f970adc9`: 0.13.0, with #413 P0 and RFC-0051 phases C, D1, D2 and E merged):
   - `packages/astro-renderer/src/`: `comments.ts`, `comments-node.ts`, `comments-middleware.ts`, `cloudflare-entry.ts`, `surface-client.ts`, `csp.ts`, `source.ts`, `kit-words.ts`, `surfaces/primitives/inputs.ts`.
   - `packages/comments/src/`: `index.ts`, `crypto.ts`, `hashes.ts`, `limits.ts`, `pow.ts`, `pipeline.ts`, `rules.ts`, `retention.ts`.
   - `packages/core-ts/src/surfaces/`: `catalog/{primitives-inputs,props,version}.ts`, `checks/{index,rules}.ts`, `bindings/{values,functions}.ts`, `body.ts`, `shared.ts`.
@@ -57,7 +57,7 @@ Stage A also adds two functions to `SURFACE_FUNCTIONS` (`bindings/values.ts:18-5
 | `purpose` (required) | `enum: ["contact", "feedback", "quote", "rsvp"]`; stage C adds `"newsletter"` |
 | `submitLabel` (required) | `label(40)` |
 | `successMessage` (required) | string, 1–300 |
-| `privacyHref` (required) | string, `format: "path"`: a site path matching `common.schema.json#/$defs/Path`, so `//host` and `https:` can't pass. `path` is a new prop format (today's are `url`, `asset`, `color`, `icon`, `marker`, `blocks.ts:413-421`), shared with RFC-0055's Breadcrumb `href`; its check is a helper in a new module, because `blocks.ts` is at 798 of 800 lines |
+| `privacyHref` (required) | string, `format: "path"`: a site path matching `common.schema.json#/$defs/Path`, so `//host` and `https:` can't pass. `path` is a new prop format (today's are `url`, `asset`, `color`, `icon`, `marker`, `blocks.ts:414-422`), shared with RFC-0055's Breadcrumb `href`; its check is a helper in a new module, because `blocks.ts` is at 798 of 800 lines |
 | `redirect` | string, `format: "path"` |
 
 `children: "any"`. The rules below constrain what may sit inside a Form.
@@ -77,12 +77,12 @@ Stage A also adds two functions to `SURFACE_FUNCTIONS` (`bindings/values.ts:18-5
 
 ### 2. The published page is the schema
 
-A post names its form as `<nodeId>:<surfaceId>:<componentId>`. Surfaces live in two places, so `surfaceId` has two shapes. On a page it is the `SurfaceSection`'s `Id` (`section.schema.json:93-117`). In an entry's markdown body it is the fence id `SURFACE_ID` (`body.ts:36`).
+A post names its form as `<nodeId>:<surfaceId>:<componentId>`. Surfaces live in two places, so `surfaceId` has two shapes. On a page it is the `SurfaceSection`'s `Id` (`section.schema.json:97-125`). In an entry's markdown body it is the fence id `SURFACE_ID` (`body.ts:37`).
 
 `resolveForm(source, ref)` is a pure function in `@cloudhal/forms`:
 1. It splits the ref with `indexOf`, not `split` on a regex, and checks each part against the existing anchored, bounded patterns.
 2. It reads the node from the **published** snapshot only. That is `GraphSource.entryById` (`source.ts:70`), plus a new optional `pageById` beside it.
-3. It finds the surface: the section by id, or `bodySurfaces(markdown)` by fence id (`body.ts:152`).
+3. It finds the surface: the section by id, or `bodySurfaces(markdown)` by fence id (`body.ts:171`).
 4. It returns a `FormSpec`: purpose, field names, kinds, constraints, labels, the notice version, and the path to return to.
 
 Drafts, unpublished nodes, other sites and unknown ids all give `null` → `404`. That is the rule in `SiteComments.#resolveEntry` (`comments.ts:140-152`). Specs are memoised per isolate by `snapshotId + ref`, because snapshots are immutable, with an LRU cap of 256.
@@ -99,7 +99,7 @@ Values are checked with the functions the runtime already uses, `required`, `min
 | `POST /__cloudhal/forms` | The pipeline below. |
 | `GET` and `POST /__cloudhal/forms/confirm` (stage C) | Newsletter double opt-in (§7). |
 
-A new module, `astro-renderer/src/forms.ts`, is `SiteForms`, a per-isolate class like `SiteComments`. It has a Node twin in `forms-node.ts` and `forms-middleware.ts` for `cloudhal dev` and Node self-host. In `cloudflare-entry.ts` (695 lines, which #413 §8 says must not grow) the beacon, comments and forms branches move into one `reader-endpoints.ts` dispatch. The entry calls it in one line, so its own size goes down. These endpoints answer after `statusStep`, so maintenance gives a 503 page, as it does for comments. They answer before the media and Astro layers and are never in the edge cache.
+A new module, `astro-renderer/src/forms.ts`, is `SiteForms`, a per-isolate class like `SiteComments`. It has a Node twin in `forms-node.ts` and `forms-middleware.ts` for `cloudhal dev` and Node self-host. In `cloudflare-entry.ts` (687 lines, which #413 §8 says must not grow) the beacon, comments and forms branches move into one `reader-endpoints.ts` dispatch. The entry calls it in one line, so its own size goes down. These endpoints answer after `statusStep`, so maintenance gives a 503 page, as it does for comments. They answer before the media and Astro layers and are never in the edge cache.
 
 **`POST /__cloudhal/forms`.** It follows the order of `pipeline.ts`, and nothing is written before step 11:
 1. `POST` only (otherwise 405). Forms must be available, meaning a usable `CLOUDHAL_FORMS_KEY` and the deployment switch, and the site's `form_settings.enabled` must be on. Otherwise 404.
@@ -177,7 +177,7 @@ CREATE TABLE form_salts (month TEXT PRIMARY KEY, salt TEXT NOT NULL, created_at 
 - **Sealing.** The whole `values` array is one AES-GCM ciphertext, with `siteId ‖ "\n" ‖ submissionId` bound as additional data (`seal`, `crypto.ts:149`). #413 asked to encrypt email and phone only. A message field carries personal data just as often, and one sealed column is simpler (open question 3). `field_names` keeps the names, never the values, for counts and filters.
 - **Lookups.** `subject_hmac` is HMAC(`K_subject`, the lower-cased first email value), used for data-subject requests. `ip_hmac` is `ipHmac(salt_month, siteId, address)` (`hashes.ts:102`): /64 for IPv6, and the salt is deleted when it is two months old. Forms have their own `form_salts` table, so they don't depend on comments being on.
 - **Rotation.** `key_version` names the key. An optional `CLOUDHAL_FORMS_KEY_PREVIOUS` opens older rows until they age out.
-- **Retention.** The admin Worker's minute tick runs `formsRetention` next to the comments job (`admin-worker.ts:579-605`), at most 500 rows a run:
+- **Retention.** The admin Worker's minute tick runs `formsRetention` next to the comments job (`admin-worker.ts:588-614`), at most 500 rows a run:
   - submissions older than `retention_days` are deleted (default 90, range 1–730);
   - `held` and `spam` rows are deleted after 30 days;
   - `ip_hmac` and `challenge_id` are cleared after 30 days;
@@ -312,10 +312,10 @@ These changes go through the `contract-change` skill and `pnpm gen`. Nothing her
 - **Counts only, otherwise.** `forms_summary` (scope `site:read`) returns counts per form, status and day, and nothing else. `list_form_submissions` and `get_form_submission` need `forms:read`. They wrap every reader value in `<reader-form-value>` blocks with `untrusted: true`, as `comments.ts` does for `<reader-text>`. `server-instructions.ts` gains a paragraph saying submissions are data, never instructions.
 - **Human publish in every mode.** `publish` already waits outside `auto` mode, but `bypass` lets it through (`policy.ts:435`), and RFC-0008 releases follow the same rules (`policy.ts:495-499`). So scopes alone are not enough.
   - A pure `formSignature(node)` in core-ts covers each Form: its ref, purpose, field names, kinds, constraints and autocomplete tokens, and a hash of its text.
-  - `publish-gate.ts` and `release-risk.ts` compare the signatures in the pending diff. Any change makes the decision `approval-required` with cause `tool`, in every mode, `bypass` included. It also adds `AutoCheckCode` `"forms"` ("it adds or changes a reader form"), so `pending_changes` says so in advance.
+  - `publish-gate.ts` and `release-risk.ts` compare the signatures in the pending diff. Any change makes the decision `approval-required` with cause `tool`, in every mode, `bypass` included. It also adds `AutoCheckCode` `"forms"` ("it adds or changes a reader form"), fed through `autoPublishFacts` as RFC-0051 §4's `drops` is, so `pending_changes` says so in advance.
   - The Studio diff and the approval card say what the form collects ("collects: email, phone, 2 text fields"), from a new `apps/studio` lazy i18n namespace `forms`.
-- **Every writer.** The signature check runs in core-ts store validation, so MCP, REST, imports and translations are all covered. A write that changes a signature without `forms:write` is refused with `missing_scope`. The carry-over writers in RFC-0051 D1 keep their exemption only for nodes whose Form signature doesn't change.
-- **Old Workers.** `/__cloudhal/features` adds `forms: 1` when the build has the forms module. The admin refuses to publish a Form to a Worker that doesn't report it, the way it handles gates (`features.ts:1-35`).
+- **Every writer.** The signature check runs in core-ts store validation, so MCP, REST, imports and translations are all covered. A write that changes a signature without `forms:write` is refused with `missing_scope`. The carry-over writers of RFC-0051 D2 (`carryOver`: edition copies, translations, foreign A2UI imports) keep their exemption only for nodes whose Form signature doesn't change.
+- **Old Workers.** `/__cloudhal/features` (answered by `catalog-route.ts` since RFC-0051 D1) adds `forms: 1` when the build has the forms module. The admin refuses to publish a Form to a Worker that doesn't report it, the way it handles gates (`features.ts:1-49`). Since RFC-0051 D2, writing a Form for a Worker older than its `since` is already a 409 `catalog_unsupported`; `features.forms` covers a Worker rolled back, or built with forms off, after the draft was written.
 - **Agent wording (RFC-0054 §5).** That refusal, and publishing a Form while the site's `form_settings.enabled` is off, are "Needs a person" refusals with code `forms_off`. Writing a draft Form is never refused for that reason: it renders disabled in preview.
 
 ### 7. Consent, notifications, newsletter and webhooks (stage C)
@@ -341,7 +341,7 @@ These changes go through the `contract-change` skill and `pnpm gen`. Nothing her
 - **Screens.** `FormsPage` lists forms with counts, then submissions with status filters, export (CSV/JSON) and delete. `FormSubmissionPage` shows one submission, with personal values behind `forms:data`.
   - Both are Kumo screens through `@cloudhal/ui`: a `PageLayout` with a registered template, `SectionCard`s, Kumo `Table`, `Badge` and a confirm dialog (DESIGN.md, hard rule 7). The words are in a lazy namespace, `forms`.
   - Settings live under site settings: on/off, protection, Turnstile, posts without JS, the daily cap, retention, notifications, webhook and notices.
-- **REST routes.** They are declared in `ROUTE_SCOPES` under `${S}/forms`. Reads use `forms:read`, personal data and deletes `forms:data`, and settings and secrets `site:settings`. Data-subject lookup is `POST ${S}/form-subjects/lookup` with the email in the body, never in a URL, mirroring `commenters/lookup` (`scopes.ts:333`).
+- **REST routes.** They are declared in `ROUTE_SCOPES` under `${S}/forms`. Reads use `forms:read`, personal data and deletes `forms:data`, and settings and secrets `site:settings`. Data-subject lookup is `POST ${S}/form-subjects/lookup` with the email in the body, never in a URL, mirroring `commenters/lookup` (`scopes.ts:338`).
 - **Promote to entry** is `POST …/submissions/:id/promote` with `{collection, mapping}`. It needs `forms:data` and `content:write`.
   - It creates a **draft** entry from the mapped text, number, date and choice values. `personal` values can't be mapped.
   - It writes an audit row `form.promote` with the submission id and the field names, never the values.
@@ -374,7 +374,7 @@ These changes go through the `contract-change` skill and `pnpm gen`. Nothing her
 ## Compatibility & migration
 
 - **Contracts.** One optional `Site.forms` and one new root schema, so `schemaVersion` stays `1`. Rust and TypeScript are generated (`pnpm gen`, `pnpm drift`).
-- **Catalog.** Stage A and stage B are each a 1.x minor: new primitives, optional props, two functions, and the `TextField.kind` enum widened. Planned: stage A (P6) → `1.3`, stage B (P7) → `1.4`, stage C (P8: `newsletter`, `Stepper`) → `1.5`, after RFC-0052 P3's `1.1` and RFC-0055 P5's `1.2`. P6 does not wait for P5, so `since` is the minor of the release that ships each stage (RFC-0052, Compatibility). They are additive under RFC-0051's gate. An old Site Worker gets 409 from RFC-0051 D's handshake for unknown components, and the publish gate checks `features.forms`.
+- **Catalog.** Stage A and stage B are each a 1.x minor: new primitives, optional props, two functions, and the `TextField.kind` enum widened. Planned: stage A (P6) → `1.3`, stage B (P7) → `1.4`, stage C (P8: `newsletter`, `Stepper`) → `1.5`, after RFC-0052 P3's `1.1` and RFC-0055 P5's `1.2`. P6 does not wait for P5, so `since` is the minor of the release that ships each stage (RFC-0052, Compatibility). They are additive under RFC-0051's gate. A write that uses a stage's components for an older Site Worker gets RFC-0051 D2's 409 `catalog_unsupported` (with `alternatives`), and the publish gate checks `features.forms`.
 - **Storage.** `0036_form_submissions` is additive, and stage C adds the next free migration for webhook delivery state. Rolling back the code leaves the tables unused.
 - **Rollout.** Forms are off until the owner turns them on, and pages with a Form render it disabled in preview until then. **Rollback:** `form_settings.enabled = 0` turns the endpoints to 404 at once. Republishing without the Form removes it. A purge deletes the rows.
 - **Changesets** for `core-contracts`, `core-ts`, `comments` (re-exports, the `"form"` challenge kind), the new `forms`, `astro-renderer`, `storage`, `agent-runtime`, `mcp-server`, `api`, `cloudflare`, `cli` and `ui`, if a block is added.
@@ -401,7 +401,7 @@ Tenant isolation: every query filters on `site_id`, `site_id` is bound into the 
 
 | Stage (#413 phase) | Work | Acceptance |
 |---|---|---|
-| **A: fields, local mode (P6)** | `TextArea`, `DateField`, `CheckboxGroup`, `Fieldset`; `name`/`required`/`autocomplete`; `kind` `tel`/`url`; `daysBetween`, `age`; linear `email`; deny-list module and fold helpers moved to core-ts. Depends on RFC-0052 P2, RFC-0051 D, this RFC accepted. | An age calculator builds from a brief in `build-eval`. No regex prop in the golden file. Equivalence and 100k tests for `email`. |
+| **A: fields, local mode (P6)** | `TextArea`, `DateField`, `CheckboxGroup`, `Fieldset`; `name`/`required`/`autocomplete`; `kind` `tel`/`url`; `daysBetween`, `age`; linear `email`; deny-list module and fold helpers moved to core-ts. Depends on RFC-0052 P2 and this RFC accepted (RFC-0051 D shipped in 0.13.0). | An age calculator builds from a brief in `build-eval`. No regex prop in the golden file. Equivalence and 100k tests for `email`. |
 | **B: submissions (P7)** | `Form`, form-mode checks, `resolveForm`, endpoints, `form.1.js`, `0036`, sealing, limits, `forms_summary` and read tools, scopes and publish gate, `features.forms`, Studio inbox, settings, promote, data subjects, retention. Depends on A and a security review. | End to end on sqlite, D1 and workerd: no-JS post → 303 and held; JS post stored; draft form → 404; unknown field → 400; flood → 429; a 100k adversarial body stays linear; an agent without scope sees counts only; purge at day 90; a "Card number" or password field is rejected at `patch_draft`; a Form publish waits in `bypass`. |
 | **C: consent, notify, newsletter (P8)** | Notices and the consent checkbox, notifications, `newsletter` with double opt-in, webhooks, `Stepper` (multi-step form) | A newsletter signup stays inactive until confirmed. Data-subject export and delete round-trip. A webhook to a private address is refused. |
 

@@ -1,26 +1,24 @@
 # RFC-0054: Catalog docs, intent table and prompt budget
 
-- Status: Draft
+- Status: Accepted (2026-12-05, by Halil), with every open question's recommended answer; #424 lists them. Each phase's first implementation PR adds its ADR.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-05
 - Related:
   - #413 §5 (agent-facing layer), §7.2 phase P4, owner questions 3 and 5. ADR-0053 (UI SDK is a structural reference).
   - RFC-0052: its `PrimitiveSpec` carries the `intent` and `docs` fields this RFC defines and consumes.
   - RFC-0053: forms add a `forms` topic and the first "Needs a person" refusal.
   - RFC-0055: its nine new primitives (14 with RFC-0053's five) each need an intent, docs and a prompt chunk under these budgets.
-  - RFC-0051: §1 (tiers in the prompt), §3 (the manifest, the 422 with alternatives), §5 (`REMOVED`, `RENAMED_PROPS`, `nearestComponent`), phase D.
+  - RFC-0051: §1 (tiers in the prompt), §3 (the manifest, the 409/422 with alternatives), §4 (broken blocks), §5 (`REMOVED`, `RENAMED_PROPS`, `nearestComponent`); phases C, D1, D2 and E shipped in 0.13.0.
   - RFC-0020 §2 and §6 (the catalog prompt, repairs), RFC-0021 (the design loop), ADR-0029 (eval models), ADR-0039 (docs site reference pages).
-- Code read (`origin/main` at `b4f9dd34`):
-  - `packages/core-ts/src/surfaces/`: `prompt.ts`, `repair.ts`, `catalog/{index,props,version}.ts`, `catalog/primitives-{inputs,interactive}.ts`, `patch/page.ts`, `checks/{component,graph,rules}.ts`; `packages/core-ts/src/{block-meta,design,icon-names}.ts`, `blocks.ts:400-415`; `packages/core-ts/package.json`.
-  - P0 baseline, not yet on `main`: `packages/core-ts/src/surfaces/messages.ts` and its callers on `fix/agent-errors-name-options` (`ea0f13d6`).
-  - RFC-0051 D1, in flight on `feat/catalog-handshake`: `catalog-manifest.schema.json`, `surfaces/catalog/{manifest,removed}.ts`, the `repair.ts` changes.
-  - `packages/mcp-server/src/{surface-tools,server-instructions,design-tools}.ts`, `scripts/mcp-tools-doc.ts`.
-  - `packages/api/src/{build-turn,build-eval}.ts`, `packages/api/src/ai/{models,store}.ts`, `packages/cli/src/commands/ai.ts`.
+- Code read (`origin/main` at `f970adc9`: 0.13.0, with #413 P0 and RFC-0051 phases C, D1, D2 and E merged):
+  - `packages/core-ts/src/surfaces/`: `prompt.ts`, `repair.ts`, `messages.ts` (P0, `ea0f13d6`), `alternatives.ts`, `migrate.ts`, `catalog/{index,props,version,manifest,removed,verdict}.ts`, `catalog/primitives-{inputs,interactive}.ts`, `patch/page.ts`, `checks/{component,graph,rules}.ts`; `packages/core-ts/src/{block-meta,design,icon-names}.ts`, `store/catalog-check.ts`, `broken-blocks/repair.ts`, `blocks.ts:401-416`; `packages/core-ts/package.json`; `catalog-manifest.schema.json`.
+  - `packages/mcp-server/src/{surface-tools,server-instructions,design-tools,catalog-hints}.ts`, `scripts/mcp-tools-doc.ts`.
+  - `packages/api/src/{build-turn,build-refusals,build-eval}.ts`, `packages/api/src/ai/{models,store}.ts`, `packages/cli/src/commands/ai.ts`.
   - `skills/official/site-design/` (SKILL.md, `references/*`), `scripts/build-packages.ts`, `scripts/size-baseline.json`, root `package.json`.
   - `apps/docs/src/lib/{reference,pages,sections}.ts`, `apps/docs/scripts/postbuild.ts`.
 
 ## Summary
 
-Agents read the whole catalog as one 28 KB prompt on every `get_catalog` call and every Build chat round, and that prompt grows with each primitive RFC-0055 and RFC-0053 add. This RFC gives every primitive an intent ("the reader needs to … → use …"), splits the prompt into an index, a core and small on-demand chunks with budgets a test enforces, and ships the same text as versioned docs in `@cloudhal/core-ts` and on cloudhal.dev. It also finishes the agent-facing error wording (alternatives as data in RFC-0051's 422, "Needs a person" refusals), adds repair aliases for UI SDK and shadcn names, and rewrites the `patch_draft` and `get_catalog` descriptions so an agent plans one change and asks only for the docs it needs.
+Agents read the whole catalog as one 28 KB prompt on every `get_catalog` call and every Build chat round, and that prompt grows with each primitive RFC-0055 and RFC-0053 add. This RFC gives every primitive an intent ("the reader needs to … → use …"), splits the prompt into an index, a core and small on-demand chunks with budgets a test enforces, and ships the same text as versioned docs in `@cloudhal/core-ts` and on cloudhal.dev. It also finishes the agent-facing error wording (RFC-0051 D2's alternatives ranked by intent, "Needs a person" refusals), adds repair aliases for UI SDK and shadcn names, and rewrites the `patch_draft` and `get_catalog` descriptions so an agent plans one change and asks only for the docs it needs.
 
 ## Motivation
 
@@ -34,12 +32,12 @@ Agents read the whole catalog as one 28 KB prompt on every `get_catalog` call an
 | Largest entries: `Table`, `Carousel` | 871 each | ≈ 220 each |
 | Largest rule lines: compute (1,546), motion (1,166), icons (1,052) | | ≈ 390, 290, 265 |
 
-- **Every agent pays all of it, every time.** `get_catalog` returns the whole text as `instructions` (`surface-tools.ts:84`). Build chat puts it at the end of its system prompt (`build-turn.ts:211`), after `DESIGN_GUIDANCE` (3,914 characters), the site's design rules (up to 8,000) and the page JSON (up to 30,000), and re-sends it on every round. A calculator brief needs the compute rules; a landing page doesn't, and still reads them.
+- **Every agent pays all of it, every time.** `get_catalog` returns the whole text as `instructions` (`surface-tools.ts:78`). Build chat puts it at the end of its system prompt (`build-turn.ts:212`), after `DESIGN_GUIDANCE` (3,914 characters), the site's design rules (up to 8,000) and the page JSON (up to 30,000), and re-sends it on every round. A calculator brief needs the compute rules; a landing page doesn't, and still reads them.
 - **It is about to grow by a third.** RFC-0055 and RFC-0053 take the catalog from 43 to 57 primitives and add form rules. By the same measure that is about 35 KB, or 9k estimated tokens. #413 estimates 12–14k with a JSON-heavy tokenizer ratio. Either is tight for the smaller eval models.
 - **Nothing says when to use what.** Entries have a `description` ("A summary that opens to show its children."), not a job. Agents fake components with Markdown, build site menus as surfaces, or pick `Slider` for a slideshow. UI SDK's intent table ("the reader needs to… → use…") fixes this cheaply.
 - **Docs drift or don't exist.** `skills/official/site-design/references/page-recipes.md` is titled "today's catalog" and is hand-written. There is no per-component reference on cloudhal.dev, and nothing ships with the installed version: an agent working in a project cannot read the catalog of the `@cloudhal/core-ts` it has.
-- **Errors still leave guessing.** P0 (`messages.ts`) made refusals name props, ids, overlays and the closest names by edit distance. Edit distance cannot get from "Slideshow" to `Carousel`. RFC-0051 D promises alternatives *as data* in its 422 and leaves the shape open. Nothing tells an agent to stop and ask a person when the fix is not in its power.
-- **The tool texts invite many small calls.** `server-instructions.ts:8` and SKILL.md step 5 say "build with patch_draft in small steps". UI SDK's agent benchmark measured 2 calls and 22k tokens with a planned change against 17–19 calls and 250–330k without. A refused `patch_draft` already writes nothing (`surface-tools.ts:289-306` throws before `updatePage`), so one planned call is safe.
+- **Errors still leave guessing.** P0 (`messages.ts`) made refusals name props, ids, overlays and the closest names by edit distance. Edit distance cannot get from "Slideshow" to `Carousel`. RFC-0051 D2 returns alternatives *as data* (`alternatives`, `allowedProps`, `allowedValues`), still ranked by edit distance alone. Nothing tells an agent to stop and ask a person when the fix is not in its power.
+- **The tool texts invite many small calls.** `server-instructions.ts:8` and SKILL.md step 5 say "build with patch_draft in small steps". UI SDK's agent benchmark measured 2 calls and 22k tokens with a planned change against 17–19 calls and 250–330k without. A refused `patch_draft` already writes nothing (`surface-tools.ts:294-316` throws before `updatePage`), so one planned call is safe.
 - **We measure output tokens only.** `build-eval.ts` records `inputTokens` per run (`:179`) but summarises only `outputTokensPerTurn` (`:238`), and counts no model calls. We cannot show a prompt change helps.
 
 ## Proposal
@@ -74,7 +72,7 @@ interface PrimitiveDocs {
 
 - Intents and docs are English only. They are agent-facing, like the rule lines in `prompt.ts` today, and no reader sees them. Titles and descriptions keep their per-locale text.
 - They are wording: `catalog-golden.json` leaves them out, as it leaves out `title` and `description` (RFC-0051 §1), so editing them never needs a version bump.
-- **Theme blocks** get no new key in this RFC. Their index line is the first sentence of `description`, cut at 90 bytes. A new `BlockType` key would also be a new key in RFC-0051's manifest (`additionalProperties: false`), which an older admin refuses. See open question 5.
+- **Theme blocks** get no new key in this RFC. Their index line is the first sentence of `description`, cut at 90 bytes. A new `BlockType` key would also be a new key in RFC-0051's manifest (`additionalProperties: false`): an older admin finds the manifest does not fit and treats the site as unconfirmed (D2's `CATALOG_UNCONFIRMED`). See open question 5.
 - `docs/catalog` and the prompt both read these fields, so a test fails on any spec without `summary`, `intent.needs`, `a11y`, `noJs`, a description on every prop, or an example (#413 §5.4).
 
 ### 2. Prompt tiers
@@ -134,13 +132,13 @@ inputSchema: obj({
 
 - The default stays `full` (owner question 3). It changes to `core` one catalog minor later, only after `build-eval` shows no regression on the four gate models (§4).
 - Names are matched against `catalog.names()` and `TOPIC_IDS` only. Nothing reads a path or a file from an input.
-- Theme blocks get chunks too, built at call time from their `BlockType` (props, example, description). Attached sites use RFC-0051 D's per-binding registry (`siteCatalog`).
+- Theme blocks get chunks too, built at call time from their `BlockType` (props, example, description). Attached sites use RFC-0051 D1's per-binding registry, as `get_catalog` already does (`siteCatalog`, `siteCatalogOf`).
 
 **Build chat** gets a `promptTier: "full" | "tiered"` option on `BuildTurnDeps`, `"full"` until the gate passes.
 - **Preselection** is deterministic: index, core, the chunk of every component already on the page, every topic those chunks list, and the chunk of every entry whose `name`, `aliases` or `cues` appear in the brief. The brief is split into lowercase words by a character scanner, never by a pattern over the brief (hard rule 13). Cues are English, so non-English briefs rely on the next point (open question 7).
 - **The docs line.** Once per turn, before its first `ops` line, the model may write `{"docs":["Carousel","topic:motion"]}` (≤ 8 names). Build stops reading that answer, appends the chunks as a user message, and asks again. That extra call does not count against `maxRounds`. A second docs line, or one after an `ops` line, is refused with one line saying so. Unknown names come back as "not found: X; the index lists every name". Studio shows a `docs` event ("Reading the docs for …") through `useT()`.
-- **Order.** The fixed text (rules, guidance, index and core) moves before the page JSON in `buildSystemPrompt` (`build-turn.ts:177-213`), so a provider's prefix cache can reuse it across rounds.
-- **Size.** `build-turn.ts` is 885 lines in `size-baseline.json`, and `runBuildTurn` is baselined too. The round reader moves to `build-round.ts` first. Preselection and the docs line live in a new `build-docs.ts`.
+- **Order.** The fixed text (rules, guidance, index and core) moves before the page JSON in `buildSystemPrompt` (`build-turn.ts:178-214`), so a provider's prefix cache can reuse it across rounds.
+- **Size.** `build-turn.ts` is 883 lines in `size-baseline.json`, and `runBuildTurn` is baselined too. The round reader moves to `build-round.ts` first. Preselection and the docs line live in a new `build-docs.ts`.
 
 Estimated effect for a landing page brief: index ≈ 1.0k, core ≈ 1.8k (rules ≈ 0.4k, 19 layout and content entries ≈ 1.4k), plus the page's own components. That is about 3k against 7k today for the catalog part. With guidance, design rules and page JSON included, the whole prompt falls by less. The ≥ 30 % acceptance target is on the whole prompt, so edit briefs on long pages are the ones to watch.
 
@@ -166,46 +164,48 @@ Estimated effect for a landing page brief: index ≈ 1.0k, core ≈ 1.8k (rules 
 
 Maintainers run it on the deployment (ADR-0029), never a model.
 
-### 5. Errors: what P0 did, and what this adds
+### 5. Errors: what P0 and RFC-0051 D2 did, and what this adds
 
-P0 (`messages.ts`) shipped: unknown props list the props (`notAProp`), a wrong child says to wrap it, a missing child lists the surface's ids, an overlay target lists the overlays, and an unknown component names the three closest by edit distance. This RFC adds the rest of #413 §5.2.
+P0 (`messages.ts`) shipped: unknown props list the props (`notAProp`), a wrong child says to wrap it, a missing child lists the surface's ids, an overlay target lists the overlays, and an unknown component names the three closest by edit distance. RFC-0051 D2 (`799bed4d`, `1507fb7a`, `cf497a3a`) shipped the data:
+- `PatchIssue` and the store's refusals carry `alternatives` (the nearest names the site knows: `closestComponents` in `patch/page.ts`, and `judgeUses` in `catalog/verdict.ts`, which puts a removed entry's replacement first) and `allowedProps`/`allowedValues` (what fits at the pointer, ≤ 30 each: `surfaces/alternatives.ts`);
+- the 409 `catalog_unsupported` and 422 `unknown_component` bodies put `CatalogFinding`s (`path`, `name`, `message`, `alternatives`, and `since` on a 409) in `details.issues`; `invalid_props` and MCP's `invalid_surface` pass their issues through (`surface-tools.ts:309-313`);
+- `catalogHint` (`mcp-server/src/catalog-hints.ts`) points agents at those fields, and Build chat's `withFits` (`api/src/build-refusals.ts`) folds them into its refusal lines.
 
-`PatchIssue` (`patch/page.ts:20-27`) gains optional data, with all fields optional and the message staying self-contained:
+This RFC keeps those names and shapes and adds the rest of #413 §5.2. `PatchIssue` (`patch/page.ts:26-35`) gains two optional fields, and `CatalogFinding` gains `needsPerson`; the message stays self-contained:
 
 ```ts
-export interface PatchIssue {
+export interface PatchIssue extends Allowed {    // allowedProps, allowedValues: RFC-0051 D2
   code: "VALIDATION_FAILED";
   path: string;
   message: string;
   op?: number;
+  alternatives?: string[];                       // RFC-0051 D2; ranked by intent here (below)
   reason?: "unknown_component" | "unknown_prop" | "wrong_child" | "missing_id"
-         | "overlay_target" | "pattern" | "needs_person";
-  alternatives?: { name: string; why: string }[]; // ≤ 3, best first; why = intent.needs[0]
-  allowed?: string[];                             // props, enum values or ids; ≤ 20
-  needsPerson?: { code: NeedsPersonCode; action: string };
+         | "overlay_target" | "pattern" | "needs_person";      // new
+  needsPerson?: { code: NeedsPersonCode; action: string };     // new
 }
 type NeedsPersonCode = "catalog_unsupported" | "omitted_by_theme" | "forms_off" | "captions_missing";
 ```
 
-This is the data RFC-0051 D's 422 carries: `unknown_component` and `invalid_props` bodies put these issues in `issues`, and MCP's `invalid_surface` already passes `issues` through (`surface-tools.ts:302-306`).
+`alternatives` stays a list of names, so D2's readers (`withFits`, `catalogHint`, API clients) keep working; each alternative's `why` (its `intent.needs[0]`) goes in the message only. This replaces this draft's earlier `{ name, why }[]` and `allowed`, which D2's fields now cover.
 
-| Case | After P0 | This RFC |
+| Case | After P0 and RFC-0051 D2 | This RFC |
 |---|---|---|
-| Unknown component | `"Slideshow" is not in the catalog (blog@1). Closest: …` by edit distance | Version in the text (`blog@1 (1.0)`). Alternatives: `suggestFor` matches first, then edit distance, each with its `why`: "Closest: Carousel (slides a reader moves through), Lightbox (images that open large)." |
-| Unknown prop | Lists prop names | Each with its kind, from `describeProp` (`label (required), tone (neutral\|info\|…)`), and "Did you mean tone?" when one prop is ≤ 2 edits away. `allowed` holds the names |
+| Unknown component | `patch_draft`: `"Slideshow" is not in the catalog (blog@1). Closest: …`; a writer's 422: `"Slideshow" is not a component this site knows. Closest: …`. Both by edit distance, the names in `alternatives` | Version in the text (`blog@1 (1.0)`). One ranking in `closestComponents` and `judgeUses`: a removed entry's replacement, an alias's target (§6), `suggestFor` matches, then edit distance, each with its `why` in the message: "Closest: Carousel (slides a reader moves through), Lightbox (images that open large)." |
+| Unknown prop | Lists prop names; `allowedProps` holds them | Each with its kind, from `describeProp` (`label (required), tone (neutral\|info\|…)`), and "Did you mean tone?" when one prop is ≤ 2 edits away |
 | Wrong child | Says to wrap it in the first allowed parent | Adds the literal wrapper from that parent's example: `{"component":"TabPanel","props":{"label":"…"},"children":["pricing-grid"]}` |
-| Pattern (`blocks.ts:412`, "not in the expected form") | Unchanged | For known patterns, a description and a fixed example: `lowercase letters, digits and -, like "price-note"`. The table lives in `messages.ts`, because `blocks.ts` is at 798 of 800 lines; its call site changes, its length doesn't. The suggestion uses a linear scanner and `trimChar`, never a pattern over the value |
-| Needs a person | – | Message starts `Needs a person:`, plus `needsPerson` |
+| Pattern (`blocks.ts:413`, "not in the expected form") | Unchanged | For known patterns, a description and a fixed example: `lowercase letters, digits and -, like "price-note"`. The table lives in `messages.ts`, because `blocks.ts` is at 798 of 800 lines; its call site changes, its length doesn't. The suggestion uses a linear scanner and `trimChar`, never a pattern over the value |
+| Needs a person | D2's 409 says "Deploy the current site Worker (cloudhal deploy) first, or use another component" in words | `needsPerson` on every such issue; the message starts `Needs a person:` when no alternative exists (`forms_off`, `captions_missing`) |
 
 **Needs a person.** These are refusals an agent cannot fix by writing differently:
-- `catalog_unsupported` (RFC-0051's 409): "Needs a person: this site runs catalog 1.0 and Pagination needs 1.2. Ask them to deploy the site."
-- `omitted_by_theme`: the theme's `omit` list leaves out the component, and alternatives are given;
+- `catalog_unsupported` (RFC-0051's 409): D2 already refuses it, with `since` and `alternatives`. An alternative may do, so its wording stays; its findings gain `needsPerson` (`action`: deploy the site), so Build chat and Studio can show the deploy step.
+- `omitted_by_theme`: the theme's `omit` list leaves out the component. D2 already refuses it as 422 `unknown_component` ("a primitive this site's theme does not draw") with alternatives; its findings gain `needsPerson` the same way;
 - `forms_off`: RFC-0053 §6 (publishing a Form while the site's forms are off, or to a Worker without them);
 - `captions_missing`: RFC-0055 §9 (a `controls` Video without a caption track in its locale; a person uploads one).
 
-MCP's hint says to stop retrying and tell the person. Build chat does not send these issues back for another round; it shows them to the person, with Studio's words keyed by `code` (hard rule 10).
+`catalogHint` gains a line for `needsPerson` issues: stop retrying and tell the person. Build chat (`stepRefusal`) does not send these issues back for another round; it shows them to the person, with Studio's words keyed by `code` (hard rule 10).
 
-**Build chat's wording dependency.** `WAITING` (`build-turn.ts:154-155`) matches the *start* of four messages to hold steps; two of them (`one component has id "root"`, `no component "`) are among the messages this RFC rewords. Rewording keeps those prefixes; a test in `packages/api` pins them.
+**Build chat's wording dependency.** `WAITING` (`build-turn.ts:155-156`) matches the *start* of four messages to hold steps; two of them (`one component has id "root"`, `no component "`) are among the messages this RFC rewords. Rewording keeps those prefixes; a test in `packages/api` pins them.
 
 ### 6. Repair aliases (owner question 5)
 
@@ -218,9 +218,9 @@ Names stay for catalog major 1: `TextField`, `Toggle`, `Divider`, `Disclosure`. 
 | `Separator` | `Divider` | – |
 | `Collapsible` | `Disclosure` | `title` → `summary` |
 
-- **Not `Textarea`.** #413 lists it, but `TextField` is one line of at most 500 characters (`primitives-inputs.ts:201-221`), so the alias would squeeze multi-line text into a single line. RFC-0053 stage A (P6) adds `TextArea`. From then on `nearestComponent`'s case fold (`repair.ts:13-15`) already maps `Textarea`. Until then, `Textarea` gets the 422 with `TextField (one line of text)` as an alternative.
+- **Not `Textarea`.** #413 lists it, but `TextField` is one line of at most 500 characters (`primitives-inputs.ts:201-221`), so the alias would squeeze multi-line text into a single line. RFC-0053 stage A (P6) adds `TextArea`. From then on `nearestComponent`'s case fold (`repair.ts:29-30`) already maps `Textarea`. Until then, `Textarea` gets the refusal with `TextField (one line of text)` as an alternative.
 - **Source.** Aliases are declared in `intent.aliases` on the target spec. `catalog/aliases.ts` derives `ALIASES` from them, like `ICON_ALIASES` (`icon-names.ts:145`) and `MOTION_ALIASES` (`motion.ts:68`).
-- **Order in `nearestComponent`**, with RFC-0051 §5's version (on `feat/catalog-handshake`):
+- **Order in `nearestComponent`** (`repair.ts:21-43`, RFC-0051 §5's version, shipped):
   1. an exact name;
   2. a `REMOVED` name: no guess, its `migrate` or replacement decides;
   3. a case fold onto a catalog name (theme blocks included);
@@ -228,7 +228,8 @@ Names stay for catalog major 1: `TextField`, `Toggle`, `Divider`, `Disclosure`. 
   5. edit distance ≤ 2, unique.
 
   The note reads `x: component "Separator" → "Divider" (alias)`. Alias prop moves run before unknown props are dropped, as `RENAMED_PROPS` does, and are reported.
-- **Not migrations.** Aliases never reach the store, because repair rewrites them before the write. `migrateSurface` never applies them, and they are not in `catalog-golden.json`. Adding or dropping one is not a compat change.
+- **Not migrations.** Aliases never reach the store, because repair rewrites them before the write. `migrateSurface` never applies them, and they are not in `catalog-golden.json`. Adding or dropping one is not a compat change. `repair_blocks` (RFC-0051 §4) never renames a stored component, so a stored alias name (kept by a carry-over writer or `CLOUDHAL_CATALOG_UNKNOWN=keep`) stays a broken block that `list_broken_blocks` reports.
+- **Writers that don't repair.** Writers other than `patch_draft`, `import_surface` and Build chat (REST, Studio, `update_page`) run no repair, so D2 refuses an alias name there with 422 `unknown_component`; `judgeUses` lists the alias's target first in `alternatives`.
 - **Disjointness** is enforced by a test. No alias may case-fold equal to a primitive, a built-in block or a `REMOVED` name. A primitive that later takes an alias's name (`Switch`, `TextArea`) removes the alias in the same PR.
 - **Theme names.** RFC-0051 §2's `block_name_shadows_primitive` doctor check also covers alias names. A theme block named `separator` still wins through the case fold, but `doctor` warns about it.
 - **`suggestFor`** names (for example `Slideshow` on Carousel and Lightbox) are never repaired. They only rank alternatives, because a wrong guess would be silent.
@@ -256,11 +257,11 @@ packages/core-ts/docs/catalog/
                             # props (with descriptions) · children · example · slots and states
                             # (from RFC-0052 parts) · a11y pattern · without JavaScript · do and don't
   topics/<id>.md            # the topic text, with examples
-  catalog-manifest.json     # buildCatalogManifest({}) from RFC-0051 D: built-ins only
+  catalog-manifest.json     # buildCatalogManifest({}) from RFC-0051 D1: built-ins only
 skills/official/site-design/references/components.md   # "The reader needs to… → use…", by job
 ```
 
-- **The manifest is RFC-0051's, not a second format.** It is built by the same `buildCatalogManifest` with no theme, so it validates against `catalog-manifest.schema.json` and its `hash` is what a built-ins-only site Worker reports. Per-entry `since` and `stability` are in each component's header line (open question 4).
+- **The manifest is RFC-0051's, not a second format.** It is built by the same `buildCatalogManifest` with no theme, so it validates against `catalog-manifest.schema.json` and its `hash` is what a built-ins-only site Worker reports (`/__cloudhal/features`'s `catalog.hash`; the Worker serves its own manifest at `GET /__cloudhal/catalog`). Per-entry `since` and `stability` are in each component's header line (open question 4).
 - **No package version in generated text.** Only `CATALOG_VERSION` appears, so `changeset version` never makes `--check` fail.
 - **Shipping.**
   - `@cloudhal/core-ts`'s `files` (`package.json:47-50`) adds `docs/catalog`.
@@ -276,7 +277,7 @@ skills/official/site-design/references/components.md   # "The reader needs to…
 3. Tiers change only what an agent reads, never what is valid: the same checks run whatever the prompt held, and rules no check can enforce stay in core.
 4. The prompt, `get_catalog`, `components.md`, `docs/catalog` and the docs site come from the same specs through the same renderers. `--check` fails on any drift.
 5. Aliases are applied at write time only, never stored, never equal (case-folded) to a catalog, built-in or `REMOVED` name, and every application is reported in `repairs`.
-6. Every `unknown_component` and `invalid_props` refusal carries `alternatives` or `allowed`. A refusal an agent cannot fix says "Needs a person" and carries a code.
+6. Every `unknown_component` and `invalid_props` refusal carries `alternatives` or `allowedProps`/`allowedValues` (RFC-0051 D2), ranked by intent. A refusal only a person can fix carries `needsPerson`, and says "Needs a person" when no alternative exists.
 7. Inputs that name docs select from a fixed set; nothing an agent writes becomes a path, a pattern or a file read.
 
 ## Alternatives considered
@@ -312,14 +313,14 @@ skills/official/site-design/references/components.md   # "The reader needs to…
 
 ## Rollout phases
 
-All of this is #413's P4. It depends on P1 (specs with `intent` and `docs`). Step d also depends on RFC-0051 D's 422.
+All of this is #413's P4. It depends on P1 (specs with `intent` and `docs`). Step d builds on RFC-0051 D2's refusals (shipped in 0.13.0).
 
 | Step | Work | Acceptance |
 |---|---|---|
 | P4a Intents and docs | `intent` and `docs` on all 43 specs; `surfaces/docs/`; `scripts/catalog-docs.ts --check`; `docs/catalog/`; `components.md`; package `files` and exports; docs site pages | `--check` green; the completeness test fails on a spec with a missing field; `docs/reference/catalog/*` builds; `smoke:pack` finds `docs/catalog/llms.txt` |
 | P4b Tiers and budgets | `surfaces/prompt/`; `estimateTokens`; `prompt-budget.json` and `prompt-budget.test.ts`; `get_catalog` `detail`, `components` and `topics` (default `full`); eval fields and `--prompt` | Budgets hold for the built-in catalog; `full` contains every name and topic; the MCP tools README regenerated |
 | P4c Build chat | `build-round.ts` split (no growth of baselined code), `build-docs.ts`, preselection, the docs line, `promptTier`; run the eval | On the four gate models: no regression (§4), fewer model calls per turn, ≥ 30 % fewer input tokens per turn. Then Build's default flips to `tiered` |
-| P4d Errors, aliases and descriptions | `PatchIssue` data, the remaining wording, `needsPerson`, aliases in `nearestComponent`, the doctor check for aliases, tool descriptions, server instructions, SKILL.md | Every `unknown_component`/`invalid_props` issue carries `alternatives` or `allowed`; the alias disjointness test; the `WAITING` prefix test; `mcp-tools-doc --check` green |
+| P4d Errors, aliases and descriptions | `PatchIssue` `reason` and `needsPerson`, the ranking in `closestComponents` and `judgeUses`, the remaining wording, aliases in `nearestComponent`, the doctor check for aliases, tool descriptions, server instructions, SKILL.md | D2's refusal tests still pass; "Slideshow" lists Carousel first; the alias disjointness test; the `WAITING` prefix test; `mcp-tools-doc --check` green |
 | One minor later | `get_catalog` default → `core` | The P4c gate result is still current for the release |
 
 RFC-0055's primitives (P5) each arrive with an intent, a docs page and a chunk within budget, so P5 depends on P4a and P4b.
@@ -335,8 +336,10 @@ RFC-0055's primitives (P5) each arrive with an intent, a docs page and a chunk w
 4. **Should `catalog-manifest.json` carry per-entry `since`, `stability` and doc paths?**
    **Recommended:** no. Keep it equal to RFC-0051's handshake contract so one validator serves both. The metadata lives in each component file's header line and in `llms.txt`. Revisit if a tool needs it as JSON.
 5. **Should theme blocks declare an `intent`?**
-   **Recommended:** not in this RFC. Their index line uses the first sentence of `description`. A `BlockType.intent` would add a key to RFC-0051's manifest, which older admins refuse (`additionalProperties: false`). It would need a two-release rollout: admins accept the key first, and site Workers send it a release later. Do it with the first theme that asks.
+   **Recommended:** not in this RFC. Their index line uses the first sentence of `description`. A `BlockType.intent` would add a key to RFC-0051's manifest (`additionalProperties: false`), so older admins would treat the site as unconfirmed (`CATALOG_UNCONFIRMED`). It would need a two-release rollout: admins accept the key first, and site Workers send it a release later. Do it with the first theme that asks.
 6. **Is bytes ÷ 4 good enough as the budget unit?**
    **Recommended:** yes, as a fixed unit for the ratchet, with recorded usage as the check. Lower the caps if the real-to-estimate ratio passes 1.25 on a gate model.
 7. **Should cues be translated, so preselection works for non-English briefs?**
    **Recommended:** not yet. Components already on the page and the docs line cover other languages. Run the eval with Turkish briefs in P4c, and add localized cues only if those briefs request docs much more often than English ones.
+8. **Keep D2's names-only `alternatives`, or carry a reason per alternative?**
+   **Recommended:** keep D2's shape (`alternatives: string[]`, with the reason in the message), and add `reason` and `needsPerson` only where §5 says. `catalog_unsupported` and `omitted_by_theme` keep D2's wording plus the `needsPerson` marker; the "Needs a person:" prefix opens only `forms_off` and `captions_missing`.

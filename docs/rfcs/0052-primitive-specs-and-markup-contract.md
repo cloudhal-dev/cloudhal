@@ -1,13 +1,13 @@
 # RFC-0052: Primitive specs and the markup contract
 
-- Status: Draft
+- Status: Accepted (2026-12-05, by Halil), with every open question's recommended answer; #424 lists them. Each phase's first implementation PR adds its ADR.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-05
 - Related:
   - #413 §3, §4, §7.2 (P1–P3) and §8; ADR-0053 (UI SDK is a structural reference, not a dependency).
-  - RFC-0051 (catalog contract): this RFC adds two sections to its golden file and one field to its manifest (phase D).
+  - RFC-0051 (catalog contract): this RFC adds two sections to its golden file and one field to its manifest (`catalog-manifest.schema.json`, shipped in phase D1).
   - RFC-0053 (reader forms), RFC-0054 (catalog docs, intent table and prompt budget) and RFC-0055 (catalog 1.x display and navigation primitives) all build on `PrimitiveSpec`.
   - RFC-0050 (`defineTheme`, `platform.css`, kit mode); RFC-0049 (`doctor`, zones); RFC-0020 §2 and §4; RFC-0025 §3; RFC-0027; ADR-0033 (RTL); ADR-0034 (translations).
-- Code read (`origin/main` at `b4f9dd34`, plus the #413 P0 branches `fix/renderer-strings-i18n`, `fix/tabs-toggle-slider-names`, `test/runtime-module-manifest`):
+- Code read (`origin/main` at `f970adc9`: 0.13.0, with #413 P0 (#418–#421, #423) and RFC-0051 phases C, D1, D2 and E merged):
   - `packages/core-ts/src/surfaces/catalog/{index,props,version,compat,primitives-*}.ts`, `checks/{rules,carousel,component}.ts`, `prompt.ts` (head), `surfaces.ts`, `catalog-golden.json` (structure).
   - `packages/astro-renderer/src/surfaces/{markup,html}.ts`, `surfaces/primitives/*.ts`, `components/{Surface,SurfaceNode}.astro`, `view/theme.ts`, `kit-words.ts`, every `*-client.ts`, `chart.ts` (`CHART_SCRIPT`), `static-headers.ts`, `embed-middleware.ts`, `styles/platform/surface-media.css`.
   - `packages/astro-renderer/test/{runtime-modules,overlays,surface-runtime,primitive-table}.test.ts`.
@@ -19,11 +19,11 @@ Each of the 43 primitives is described in up to seven places, and nothing ties i
 
 ## Motivation
 
-- **A primitive is spread out.** Tabs today is `primitives-interactive.ts:5-16` (props), `version.ts:55` (`PRIMITIVE_META`), `layout.ts:43-55` (markup), `surface-media.css:84-113` (CSS), plus the trait sets in `props.ts:26-77` (`ICON_PROPS`, `OVERLAY_COMPONENTS`, `OPENABLE`, `MODAL_OVERLAYS`, `INPUT_COMPONENTS`, `INPUT_MODEL`), read by `checks/rules.ts`, `checks/carousel.ts`, `checks/component.ts`, `repair.ts`, `body.ts`, `motion.ts`, `html.ts` and `tree.ts`. A new primitive touches about ten files, and only `primitive-table.test.ts` checks that two of them agree.
+- **A primitive is spread out.** Tabs today is `primitives-interactive.ts:5-16` (props), `version.ts:55` (`PRIMITIVE_META`), `layout.ts:46-59` (markup), `surface-media.css:85-138` (CSS), plus the trait sets in `props.ts:26-77` (`ICON_PROPS`, `OVERLAY_COMPONENTS`, `OPENABLE`, `MODAL_OVERLAYS`, `INPUT_COMPONENTS`, `INPUT_MODEL`), read by `checks/rules.ts`, `checks/carousel.ts`, `checks/component.ts`, `repair.ts`, `body.ts`, `motion.ts`, `html.ts` and `tree.ts`. A new primitive touches about ten files, and only `primitive-table.test.ts` checks that two of them agree.
 - **The compat gate stops at props.** `catalog-golden.json` (1,688 lines) records names, props, limits and two rule hashes. It says nothing about the markup themes style: the surface renderers emit about 100 distinct `ch-` classes and a dozen valued `data-*` variants. A renamed class passes `pnpm check` and breaks every theme that styled it.
-- **Runtime modules bind by class.** About 25 selectors across eight modules use `ch-` classes (`.ch-carousel__track`, `dialog.ch-dialog`, `.ch-marquee`, …). Nine modules are hand-minified strings (nine `*-client.ts` files, 724 lines) with no types, and the surface runtime re-implements core-ts functions that a test keeps equal.
-- **Checks key on words, then on classes.** On `origin/main`, `render_page`'s carousel checks match `aria-roledescription="carousel"` or `"kaydırmalı alan"` (`checks/components.ts:8,12`). Since #413 P0 those words come from kit strings in 20 languages, so on a German site (`"Karussell"`) they found no carousel and passed silently. P0's `00fccd06` now selects by the frozen classes `.ch-carousel` and `.ch-carousel__slide`, which ties the checks to the class names this RFC freezes rather than to a contract that names parts.
-- **Tabs is not a tab pattern.** It is radios and labels (`layout.ts:43-52`), with panels shown by `nth-of-type` rules (24 after P0). Screen readers hear a radio group, not tabs. Old themes copy those selectors (`packages/cli/test/fixtures/theme-v0.3.10` … `theme-v0.8.0`), so the markup can't change under them.
+- **Runtime modules bind by class.** About 25 selectors across eight modules use `ch-` classes (`.ch-carousel__track`, `dialog.ch-dialog`, `.ch-marquee`, …). Nine modules are hand-minified strings (nine `*-client.ts` files, 735 lines) with no types, and the surface runtime re-implements core-ts functions that a test keeps equal.
+- **Checks key on words, then on classes.** Before #413 P0, `render_page`'s carousel checks matched `aria-roledescription="carousel"` or `"kaydırmalı alan"`. P0 moved those words to kit strings in 20 languages, so on a German site (`"Karussell"`) they would find no carousel and pass silently. P0's `00fccd06` now selects by the frozen classes `.ch-carousel` and `.ch-carousel__slide` (`checks/components.ts:9,15`), which ties the checks to the class names this RFC freezes rather than to a contract that names parts.
+- **Tabs is not a tab pattern.** It is radios and labels (`layout.ts:46-56`), with panels shown by `nth-of-type` rules (24 since P0). Screen readers hear a radio group, not tabs. Old themes copy those selectors (`packages/cli/test/fixtures/theme-v0.3.10` … `theme-v0.8.0`), so the markup can't change under them.
 
 Why now: RFC-0055 adds nine primitives and RFC-0053 adds five form primitives (57 in all). Each one added under the current layout widens every gap above.
 
@@ -168,15 +168,15 @@ Version `"2"` lists only primitives whose markup differs from v1. **Breaking** (
 
 ### 5. Theme overrides: `slotAttrs`, a `render_page` check and a `doctor` code
 
-- `SurfaceNode.astro:58` passes an override (`blocks: { Tabs: MyTabs }`) two more props: `slots(part, n?)`, a pre-bound `slotAttrs` returning an object to spread, and `t(key, params?)`. The override can then emit the ARIA and hooks the runtime module needs without copying them.
-- **Preview marker.** In previews only, `SurfaceNode` writes `<template data-ch-expects="tabs tabs-list tabs-tab tabs-panel" data-ch-for="<id>">` before an override of a primitive with a `runtime`. Public HTML is unchanged.
-- **`render_page` check `override-slots`.** For each marker, the next element's subtree must contain every listed slot; otherwise "the theme's Tabs lacks tabs-tab; its runtime module won't bind".
+- `SurfaceNode.astro:64` passes an override (`blocks: { Tabs: MyTabs }`) two more props: `slots(part, n?)`, a pre-bound `slotAttrs` returning an object to spread, and `t(key, params?)`. The override can then emit the ARIA and hooks the runtime module needs without copying them.
+- **Preview marker.** In previews only, `SurfaceNode` writes `<template data-ch-expects="tabs tabs-list tabs-tab tabs-panel" data-ch-for="<id>">` before an override of a primitive with a `runtime`. Public HTML is unchanged. This follows RFC-0051 §4's preview placeholders (`[data-ch-dropped]`, which `render_page`'s `block-dropped` check reads).
+- **`render_page` check `override-slots`.** Registered beside `block-dropped` (`render/types.ts`, `render-tools.ts`). For each marker, the next element's subtree must contain every listed slot; otherwise "the theme's Tabs lacks tabs-tab; its runtime module won't bind".
 - **`render_page` checks key on slots.** The carousel checks select `[data-slot="carousel"]` and `[data-slot="carousel-slide"]` instead of the frozen `.ch-carousel` classes P0 (`00fccd06`) switched them to from localized `aria-roledescription` values, with the classes kept as the fallback for pages rendered before P1. A new `tabs-module` check flags a `[data-slot="tabs-list"][data-ch-pending]` left after load (the carousel arrows' precedent).
 - **`doctor` code `override_missing_slots`** (warn). For each `blocks` key that names a primitive with a `runtime`, it scans the component file for a `slots(`/`slotAttrs(` call or a literal `data-slot="…"` for each required slot. Plain `indexOf` scanning, no regex over project files.
 
 ### 6. Markup versions and Tabs v2
 
-**The switch.** `defineTheme({ markup: 2 })`. `DEFINITION_KEYS` (`view/theme.ts:61`) gains `markup`, which must be `1` or `2`. `kitTheme` reads `def.markup ?? mod.markup ?? 1`, and the kit puts it on `MediaContext`. Old starters that build their own media context stay on 1. The starter switches at once. Feeds and `llms.txt` keep v1, since their readers run no CSS or scripts and v1 shows every panel there. RFC-0051 D's manifest gains an optional `markup` so admin previews match the site; until D ships, previews use v1. `platform.css` carries the rules for both versions.
+**The switch.** `defineTheme({ markup: 2 })`. `DEFINITION_KEYS` (`view/theme.ts:61`) gains `markup`, which must be `1` or `2`. `kitTheme` reads `def.markup ?? mod.markup ?? 1`, and the kit puts it on `MediaContext`. Old starters that build their own media context stay on 1. The starter switches at once. Feeds and `llms.txt` keep v1, since their readers run no CSS or scripts and v1 shows every panel there. The site Worker reports it as `markup` in the `catalog` object of `/__cloudhal/features` (absent means 1), so admin previews match the site. Older admins keep only `version` and `hash` from that object (`catalogFeature`, `packages/cloudflare/src/features.ts:18-24`) and ignore the key, so no two-release rollout is needed; the manifest (`additionalProperties: false`, D2's `CATALOG_UNCONFIRMED` on a misfit) is left unchanged. `platform.css` carries the rules for both versions.
 
 **Tabs v2 markup** (`id` = the Tabs' scoped id; `p1` = the first TabPanel's scoped id):
 
@@ -285,7 +285,7 @@ flowchart LR
 ## Compatibility & migration
 
 - **Catalog versions across #413 (planned).** P3 → `1.1` (this RFC), P5 → `1.2` (RFC-0055), P6 → `1.3`, P7 → `1.4` and P8 → `1.5` (RFC-0053 stages A, B and C). P1, P2 and P4 (RFC-0054) add no entry or prop and leave `CATALOG_VERSION` alone. P3, P5 and P6 may land in any order after P2, so `since` is always the minor of the release that ships the change; a phase that lands earlier or later takes that release's minor.
-- **Contracts and data.** No change to stored data or `schemaVersion`. The only schema change is an optional `markup` (integer enum `[1, 2]`, no `default`) on RFC-0051 D's `catalog-manifest.schema.json`, made with the `contract-change` skill when D lands.
+- **Contracts and data.** No change to stored data or `schemaVersion`. The markup version is a theme setting, never stored: sections keep only RFC-0051 C's `catalogVersion` stamp, and `migrateSurface` doesn't see it. There is no schema change: `markup` travels in the features response, which older admins read field by field (§6).
 - **Public exports.** `PRIMITIVES`, `PrimitiveType`, `PRIMITIVE_META`, `INPUT_COMPONENTS`, `INPUT_MODEL`, `OVERLAY_COMPONENTS` and the other names keep their names and values. New: `PrimitiveSpec`, `definePrimitive`, `SPECS` (core-ts `./surfaces`); `defineRenderer`, `slotAttrs` (astro-renderer `./surfaces`); `markup` in `defineTheme`.
 - **HTML.**
   - P1 adds `data-slot` and presence attributes only; existing themes are unaffected.
@@ -330,3 +330,5 @@ flowchart LR
    Recommended: esbuild. It's a single binary with stable minified output, and it's run only by a repo script, so a toolchain bump shows up as a reviewed `--check` diff. Vite's output moves with each catalog bump.
 6. **Move every hand-minified module in P2, or each on its next change?**
    Recommended: on next change. A pure re-encode would bump six modules' names and aliases for no reader benefit.
+7. **Where does the site report its markup version: a manifest key or the features `catalog` object?**
+   Recommended: the features object (§6). Older admins ignore unknown keys there, while the manifest refuses them and would need a two-release rollout with v1 previews in between.

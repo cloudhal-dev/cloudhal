@@ -1,9 +1,9 @@
 # RFC-0055: Catalog 1.x display and navigation primitives
 
-- Status: Draft
+- Status: Accepted (2026-12-05, by Halil), with every open question's recommended answer; #424 lists them. Each phase's first implementation PR adds its ADR.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-05
 - Related: #413 (§2 "Adopt" rows, "What we need that UI SDK doesn't ship", §7.2 P5, §8, §9), ADR-0053, RFC-0052 (specs, `data-slot`, runtime-module pipeline, test matrix), RFC-0053 (reader forms), RFC-0054 (intents, docs, prompt tiers), RFC-0051 (versions, compat gate, handshake), RFC-0020 §2–§4, RFC-0022 §2–§4, RFC-0025 §2 and 25d, RFC-0029 §6, RFC-0004 §7.6, RFC-0015 (`embed`), RFC-0002 §7 (archives), RFC-0003 §7 (navigation).
-- Code read (`origin/main` at `b4f9dd34`, plus the P0 commit `a7886441` that adds `kitWord`):
+- Code read (`origin/main` at `f970adc9`: 0.13.0, with #413 P0 (`kitWord`) and RFC-0051 phases C, D1, D2 and E merged):
   - `packages/core-ts/src/surfaces/`: `catalog/{index,props,version,primitives-*}.ts`, `checks/{props,rules}.ts`, `shared.ts` (`SURFACE_LIMITS`), `prompt.ts`, `bindings/functions.ts`; `media/{types,refs}.ts`; `blocks.ts` (`isBlockUrl`).
   - `packages/astro-renderer/src/`: `surfaces/{markup,tree}.ts`, `surfaces/primitives/{index,content,data}.ts`, `chart.ts`, `surface-client.ts`, `chrome-client.ts`, `search-client.ts`, `search.ts`, `kit-layout.ts`, `kit-words.ts`, `kit-strings/en.ts`, `seo.ts`, `archive.ts`, `taxonomy.ts`, `routing.ts`, `navigation.ts`, `markdown.ts`, `csp.ts`, `cache-vary.ts`, `view/{cache,head,templates,theme}.ts`, `components/{KitLayout,NavMenu,NavLink,SearchDialog}.astro`, `styles/platform/overlays.css`.
   - `starters/blog/src/components/{Breadcrumbs,Archive}.astro`.
@@ -16,12 +16,12 @@ This RFC specifies the nine display and navigation primitives that #413 adopts (
 ## Motivation
 
 - **Sites fake these today.** A changelog becomes a Markdown list, a review score becomes "★★★★☆" text that screen readers read as five "black star"s, a progress goal becomes a Stat. RFC-0054's intent table can only point agents at components that exist.
-- **Paging exists only outside surfaces.** Term archives page by path (`archive.ts:62-71`, `taxonomy.ts:86-88`) and `/search` by `?page=` (`search.ts:24-30`, `routing.ts:172-176`), each drawn by the theme (`starters/blog/src/components/Archive.astro:97-105`, prev/next only). A surface's `$source` list has `limit ≤ 50` and no offset (`tree.ts:88-126`), so "all our posts" pages stop at 50.
-- **Breadcrumbs half exist.** `pageHead` emits a two-item `BreadcrumbList` (site → page) for every page, whatever its depth (`seo.ts:157-180`). Entries get a visible trail only from the theme template (`view/templates.ts:81-90`), and pages get none. The visible and structured trails come from different code.
-- **RFC-0020 §2 promised `Video`** and §20e deferred it (RFC-0020 line 210). Media-library video already renders in markdown bodies (`markdown.ts:118-123`) without captions or a poster.
+- **Paging exists only outside surfaces.** Term archives page by path (`archive.ts:62-71`, `taxonomy.ts:86-88`) and `/search` by `?page=` (`search.ts:24-30`, `routing.ts:172-176`), each drawn by the theme (`starters/blog/src/components/Archive.astro:97-105`, prev/next only). A surface's `$source` list has `limit ≤ 50` and no offset (`tree.ts:102-140`), so "all our posts" pages stop at 50.
+- **Breadcrumbs half exist.** `pageHead` emits a two-item `BreadcrumbList` (site → page) for every page, whatever its depth (`seo.ts:157-180`). Entries get a visible trail only from the theme template (`view/templates.ts:83-92`), and pages get none. The visible and structured trails come from different code.
+- **RFC-0020 §2 promised `Video`** and §20e deferred it (RFC-0020 line 210). Media-library video already renders in markdown bodies (`markdown.ts:137-142`) without captions or a poster.
 - **Table is server-only.** A live surface redraws a Chart from changed data (`surface-client.ts:89-92`, `chart.ts:174-183`) but not a Table, so a monthly/yearly toggle over a pricing table shows stale rows. Readers can't sort.
 - **Kit gaps found by the #413 reviews.** NavMenu's split button repeats its link's name (`NavMenu.astro:41-47`), submenus don't close on focus-out, and nested phone-menu disclosures ignore Escape (`chrome-client.ts:54-55` handles only `details.ch-menu`). Toasts vanish after 4 s with no pause and no close (`surface-client.ts:27-28`). The search combobox mostly ships already (see §11).
-- **Why now.** P2 (RFC-0052) gives each primitive a spec and a test matrix, and RFC-0051 D gives old site Workers a 409 instead of a silent drop. P5 is the first phase that can add components safely.
+- **Why now.** P2 (RFC-0052) gives each primitive a spec and a test matrix, and RFC-0051 D2 (shipped in 0.13.0) refuses writes an old site Worker can't draw with a 409 instead of a silent drop. P5 is the first phase that can add components safely.
 
 ## Proposal
 
@@ -29,12 +29,12 @@ This RFC specifies the nine display and navigation primitives that #413 adopts (
 
 1. **Spec first.** Each primitive is one RFC-0052 `PrimitiveSpec` with `intent`, `docs`, `parts`, `strings` and `runtime`. New catalog files follow the families: `specs/navigation.ts` (Pagination, Breadcrumb), `specs/display.ts` (Timeline, Progress, Meter, Rating, Avatar), Switch in `specs/inputs.ts`, Video in `specs/media.ts`. Renderers go in `surfaces/primitives/{navigation,display,media}.ts`, each ≤ 400 lines.
 2. **No `ch-` classes on new primitives** (#413 §4.1). They style through `:where(.ch-surface, .ch-kit) [data-slot=…]` and presence states. Table and the kit keep their frozen `ch-` classes and gain slots.
-3. **Closed props.** Enums for every choice, bounded numbers and strings, no regex prop, no CSS, no colors. Links use the `href` building block (`format: "url"`, `isBlockUrl`, `blocks.ts:386-394`) and render through `safeHref`; Breadcrumb items take site paths only. Media come from `asset:<id>` only.
+3. **Closed props.** Enums for every choice, bounded numbers and strings, no regex prop, no CSS, no colors. Links use the `href` building block (`format: "url"`, `isBlockUrl`, `blocks.ts:387-395`) and render through `safeHref`; Breadcrumb items take site paths only. Media come from `asset:<id>` only.
 4. **Every word is a kit string.** Labels the agent writes are props. Words the renderer adds (names of landmarks, "Page 3", "Rated 4.5 out of 5") come from `kit-strings/en.ts` through `kitWord`, and every other language from `pnpm i18n:import`. `kit-words.ts` gains `kitPlural(locale, key, n, params)`, built on the existing `pluralForms` scanner and `Intl.PluralRules`, and RFC-0052's `RenderContext` gains `ctx.plural(key, n, params?)` over it, with the same `spec.strings` check as `ctx.t`. Keys are flat, as `kitWord` takes them. Numbers go through `Intl.NumberFormat(locale)`. The header of `kit-strings/en.ts` limits plurals to `searchModal.count` today; P5a widens that rule and adds a test that `pnpm i18n:export` and `i18n:import` round-trip every plural message.
 5. **Server ARIA, no-JS first.** The page is complete and correct with scripts off. A runtime module only adds keys, redraws or timers.
 6. **Versions.** `PRIMITIVE_META` gets each new name with `since` set to the catalog version of the release that ships it, and `stability: "experimental"` for its first minor (open question 2). P3 ships 1.1 (RFC-0052), so the P5 set is planned as `since: "1.2"`; RFC-0053's stages A–C follow as 1.3–1.5 (the sequence is in RFC-0052, Compatibility). A primitive that slips to a later release takes that release's minor.
 7. **Runtime modules and CSS variables.** New modules (`table`, `toast`) are written in `runtime-src/` and built by RFC-0052 §7's pipeline; the modules this RFC changes (`surface`, `motion`, `chrome`, `search`) move there as they change. CSS variables carry the `--ch-` prefix and logical names (RFC-0052 §3, rule 8).
-8. **Old Workers.** A write that uses a component newer than the site Worker's catalog gets 409 `catalog_unsupported` (RFC-0051 §3). Existing pages never change until their Worker is redeployed.
+8. **Old Workers.** A write that uses a component newer than the site Worker's catalog gets 409 `catalog_unsupported` with `alternatives` (RFC-0051 §3, shipped in D2). Existing pages never change until their Worker is redeployed.
 
 ### 2. Pagination
 
@@ -60,7 +60,7 @@ This RFC specifies the nine display and navigation primitives that #413 adopts (
 
 The root `THIRD_PARTY_NOTICES.md` that RFC-0052 P2 adds gains an entry for it (path, upstream commit, license text); P5a creates the file if it lands first. Because the port ships in `@cloudhal/astro-renderer`, that package adds the file to its `files` (RFC-0052 §8). A test pins the port against upstream's documented example (`page 5 of 10 → [1, "ellipsis-start", 4, 5, 6, "ellipsis-end", 10]`) and every `page × pageCount ≤ 30`.
 
-**Paged sources.** A `$source` named by a Pagination is paged. `pickEntries` (`tree.ts:108-126`) gains an `offset`, and the loader returns `{ page, pages, total }` next to the list, so `/posts` in the bindings is still this page's cards.
+**Paged sources.** A `$source` named by a Pagination is paged. `pickEntries` (`tree.ts:122-140`) gains an `offset`, and the loader returns `{ page, pages, total }` next to the list, so `/posts` in the bindings is still this page's cards.
 
 **URL form: the path, like archives.** Page *n* of a page at `/blog` is `/blog/page/<n>`, the shape archives already use (`archivePagePath`). #413 says `?page=`; this RFC deviates (open question 1) because:
 - static builds can't read a query string, but `staticPaths` can list `/blog/page/2…n`;
@@ -174,7 +174,7 @@ Avatar groups ("+3 more") are deferred.
 | | |
 |---|---|
 | Props | `label` (≤ 120, required), `checked` (boolean, bound with `{path}`, required), `help` (≤ 200) |
-| Markup | `label[data-slot=switch]` > `input[type=checkbox][role=switch][data-slot=switch-control]` (with `data-ch-model`, the `fieldExtras` help wiring, `markup.ts:109-127`) and `span[data-slot=switch-label]`. The thumb is drawn by CSS on the input. It moves with logical insets, never a physical `translate`, so it mirrors in RTL. `data-checked` is mirrored by the runtime; CSS also reads `:checked` |
+| Markup | `label[data-slot=switch]` > `input[type=checkbox][role=switch][data-slot=switch-control]` (with `data-ch-model`, the `fieldExtras` help wiring, `markup.ts:110-128`) and `span[data-slot=switch-label]`. The thumb is drawn by CSS on the input. It moves with logical insets, never a physical `translate`, so it mirrors in RTL. `data-checked` is mirrored by the runtime; CSS also reads `:checked` |
 | No JS | A working native checkbox; the surface's computed values don't update, and the `needsJavaScript` note shows, as for Checkbox |
 | Catalog | Its spec sets `traits.input.model: "checked"`, so the derived `INPUT_COMPONENTS` and `INPUT_MODEL` (RFC-0052's `catalog/traits.ts`; `props.ts:60-76` before P1) include it |
 | Strings, runtime | No kit strings. `surface.N.js` already binds checkbox models, so 0 bytes |
@@ -206,7 +206,7 @@ New optional props: on a column, `sortable` (boolean); on the table, `sort: { fi
 
 - **Server.** Rows are sorted on the server when `sort` is set: by the typed value for `number`/`currency`/`percent`/`date`, and by `Intl.Collator(locale)` for text. The sorted column's `th` gets `aria-sort`; no other `th` has one (APG). Without JS this order is final.
 - **Sorting.** The new module `/_cloudhal/table.1.js` wraps each `sortable` header's text in `button[type=button][data-slot=table-sort]`. It sorts the rows in place, moves `aria-sort` and announces "Sorted by Price, ascending" in a visually hidden `[data-slot=table-status][role=status]` inside the wrap.
-- **Live redraw.** In a live surface with bound `rows`, the table carries `data-ch-table='<raw props>'`, like `data-ch-chart` (`data.ts:8-18`). `surface.N.js` imports `table.1.js` on demand and redraws `tbody` from the bound data, keeping the reader's sort. A monthly/yearly toggle bound through `choose` now updates the table. Cell text is built with `textContent` only. `cellText` becomes self-contained, as `chartInner` is (`chart.ts:23-30`), so the module carries the same code (a test pins its hash).
+- **Live redraw.** In a live surface with bound `rows`, the table carries `data-ch-table='<raw props>'`, like `data-ch-chart` (`data.ts:9-19`). `surface.N.js` imports `table.1.js` on demand and redraws `tbody` from the bound data, keeping the reader's sort. A monthly/yearly toggle bound through `choose` now updates the table. Cell text is built with `textContent` only. `cellText` becomes self-contained, as `chartInner` is (`chart.ts:23-30`), so the module carries the same code (a test pins its hash).
 - **Budget:** `table.1.js` ≤ 1.8 KB gzip. A non-live sortable table loads it with its own module script.
 - **Kit strings:** `tableSortedAscending` "Sorted by {column}, ascending", `tableSortedDescending` "Sorted by {column}, descending". These are two whole sentences, so the `i18n-concat` rule has nothing to join.
 - The `ch-table` classes stay. `data-slot=table`, `table-sort` and `table-status` are added.
@@ -315,8 +315,8 @@ All new primitives sit in RFC-0054's index tier and load their full docs on dema
   - `KitPagination`, `KitBreadcrumb` and `view.pagination` are additive, and the starter switches.
   - A theme `blocks` override of a new primitive uses RFC-0052's `slotAttrs`.
   - Theme strings `pagination`, `newer`, `older` and `pageOf` keep working; the kit's keys are the fallback.
-- **Rollout:** each primitive is its own PR inside P5 and lands in a catalog minor. While a site's Worker is older, writes get 409 (RFC-0051 D).
-- **Rollback:** redeploying an older Worker turns pages that use new primitives into visible drops (RFC-0051 §4), not silent gaps. Removing a shipped primitive needs a major. New runtime files are immutable and keep being served.
+- **Rollout:** each primitive is its own PR inside P5 and lands in a catalog minor. While a site's Worker is older, writes get 409 (RFC-0051 D2).
+- **Rollback:** redeploying an older Worker turns pages that use new primitives into visible drops (RFC-0051 §4), not silent gaps: `cloudhal deploy`'s catalog audit warns about them, and `list_broken_blocks` lists them. Removing a shipped primitive needs a major. New runtime files are immutable and keep being served.
 
 ## Security & policy impact
 
@@ -333,7 +333,7 @@ All new primitives sit in RFC-0054's index tier and load their full docs on dema
 
 ## Rollout phases
 
-All of this is #413's **P5**. It depends on P2 (spec, slots, matrix), P4 (docs and intents) and RFC-0051 D (409). Each row is one PR. Every new primitive needs its spec, docs, intent, the full P2 matrix (Node tier; the CI Chrome tier where it has a pattern), RTL and `ar`/`de` renders, and a manifest entry when it has a module.
+All of this is #413's **P5**. It depends on P2 (spec, slots, matrix), P4 (docs and intents) and RFC-0051 D2 (the 409, shipped in 0.13.0). Each row is one PR. Every new primitive needs its spec, docs, intent, the full P2 matrix (Node tier; the CI Chrome tier where it has a pattern), RTL and `ar`/`de` renders, and a manifest entry when it has a module.
 
 | Step | Work | Acceptance |
 |---|---|---|
@@ -354,4 +354,4 @@ All of this is #413's **P5**. It depends on P2 (spec, slots, matrix), P4 (docs a
 4. **Captions: required for every `controls` video?** Recommended: yes. A video without speech still needs a track ("no dialogue", sounds) for WCAG 1.2.2, and `ambient` covers decorative loops. A person can upload a one-line VTT.
 5. **Rating structured data.** Recommended: never from a surface. If reviews become a collection with provenance, structured data comes from that collection's preset (RFC-0042), not from a display primitive.
 6. **#413 §9 Q5 (names) as it applies here.** Recommended: keep `Switch` and `Toggle` as they are for major 1, with no alias between them, and add the aliases in §12 only.
-7. **#413 §9 Q7 (order).** Recommended: P5 starts after RFC-0051 D and P4. Inside P5, P5a and P5c can start once P2's harness exists, and P5f waits for the `text/vtt` intake review.
+7. **#413 §9 Q7 (order).** Recommended: P5 starts after P4 (RFC-0051 D has shipped). Inside P5, P5a and P5c can start once P2's harness exists, and P5f waits for the `text/vtt` intake review.
