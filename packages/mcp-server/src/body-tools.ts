@@ -27,6 +27,7 @@ import {
 } from "@cloudhal/core-ts";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
 import { directiveProps, parseDirective } from "@cloudhal/core-ts/directives";
+import { siteCatalogOf } from "@cloudhal/core-ts/surfaces";
 import {
   autoSnapshot,
   entryLimitCheck,
@@ -468,8 +469,8 @@ export function bodyTools(): ToolDefinition[] {
       handler: async (a, ctx) => {
         const site = await ctx.store.getSite(a.siteId as string);
         if (!site) throw new ToolError("not_found", `site ${a.siteId} not found`);
-        const where = a.where as "section" | "body" | undefined;
-        return { types: ctx.store.blocks.list(where).map(blockTypeView) };
+        const { blocks } = await siteCatalogOf(ctx.store, site.id); // RFC-0051 §3: the site's own
+        return { types: blocks.list(a.where as "section" | "body" | undefined).map(blockTypeView) };
       },
     },
     {

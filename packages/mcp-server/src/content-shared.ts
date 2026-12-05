@@ -12,11 +12,35 @@ import type { BlockWriter } from "@cloudhal/core-ts";
 import { unknownBlockTypes } from "@cloudhal/core-ts";
 import type { BlockRegistry } from "@cloudhal/core-ts/blocks";
 import { assetRefsOf } from "@cloudhal/core-ts/media";
-import { type Catalog, createCatalog } from "@cloudhal/core-ts/surfaces";
+import {
+  type Catalog,
+  type CatalogHolder,
+  catalogOfSite,
+  createCatalog,
+  siteCatalogOf,
+} from "@cloudhal/core-ts/surfaces";
 import { id, type JsonSchema, str, strip, type ToolContext, ToolError } from "./common.ts";
 
-/** The catalog surfaces on this site are written against: the theme's name and its block types. */
-export function siteCatalog(site: Site, ctx: { store: { blocks: BlockRegistry } }): Catalog {
+/**
+ * RFC-0051 §3: the catalog of the renderer serving this site — on an admin Worker the site
+ * Worker's manifest for that binding (an attached site's own theme blocks), on Node this release's
+ * catalog — and its version (never newer than this release's). For reads: `get_catalog`.
+ */
+export async function siteCatalog(
+  site: Site,
+  ctx: { store: CatalogHolder },
+): Promise<{ catalog: Catalog; version: string }> {
+  const resolved = await siteCatalogOf(ctx.store, site.id);
+  return { catalog: catalogOfSite(site.theme.name, resolved), version: resolved.version };
+}
+
+/**
+ * The catalog writes are checked against: the installation's bundled registry, as the store's
+ * own validation uses. D2: `checkCatalog` moves patch_draft and import_surface (and the store)
+ * to the site registry (`siteCatalog`); until then an attached site's theme blocks stay
+ * unchecked here and are kept, as before.
+ */
+export function bundledCatalog(site: Site, ctx: { store: { blocks: BlockRegistry } }): Catalog {
   return createCatalog({ name: site.theme.name, blocks: ctx.store.blocks });
 }
 
@@ -98,6 +122,8 @@ export function unknownBlocksOf(
   ctx: ToolContext,
   content: Parameters<typeof unknownBlockTypes>[1],
 ): { unknownBlocks?: string[] } {
+  // D2: report against the site registry once the writers check against it (`checkCatalog`); a
+  // name the bundle lacks is still kept unchecked, so it is still reported as unknown here.
   const names = unknownBlockTypes(ctx.store.blocks, content);
   return names.length ? { unknownBlocks: names } : {};
 }

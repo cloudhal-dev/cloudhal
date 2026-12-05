@@ -12,7 +12,6 @@ import {
 } from "@cloudhal/core-ts/interop";
 import { mediaPath } from "@cloudhal/core-ts/media";
 import {
-  CATALOG_VERSION,
   catalogPrompt,
   catalogTiers,
   type PatchOp,
@@ -34,6 +33,7 @@ import {
 } from "./common.ts";
 import {
   assertNoHtmlSections,
+  bundledCatalog,
   mcpWriter,
   PAGE,
   SNAPSHOT,
@@ -47,7 +47,7 @@ const getCatalogTool: ToolDefinition = {
   name: "get_catalog",
   title: "Get the UI catalog",
   description:
-    "The components a page surface may use on this site (RFC-0020): Cloudhal's layout, content and interactive primitives plus the theme's block types, with their props, child rules, bindings ({path}), named functions, visibility conditions and limits, as instructions to follow. Read it before building or changing surfaces with patch_draft. `catalogVersion` is the core catalog's version (RFC-0051); `tiers` lists the component names by stability: prefer stable ones, and never write deprecated ones.",
+    "The components a page surface may use on this site (RFC-0020): Cloudhal's layout, content and interactive primitives plus the theme's block types, with their props, child rules, bindings ({path}), named functions, visibility conditions and limits, as instructions to follow. Read it before building or changing surfaces with patch_draft. `catalogVersion` is the core catalog version the site's renderer draws (RFC-0051); `tiers` lists the component names by stability: prefer stable ones, and never write deprecated ones.",
   inputSchema: obj({ siteId: id }, ["siteId"]),
   outputSchema: obj(
     {
@@ -75,10 +75,11 @@ const getCatalogTool: ToolDefinition = {
   scopes: ["content:read"],
   handler: async (a, ctx) => {
     const site = await requireSite(ctx, a.siteId as string);
-    const catalog = siteCatalog(site, ctx);
+    // RFC-0051 §3: the catalog the site's renderer draws (its manifest), at its version
+    const { catalog, version } = await siteCatalog(site, ctx);
     return {
       catalog: catalog.id,
-      catalogVersion: CATALOG_VERSION,
+      catalogVersion: version,
       components: catalog.names(),
       tiers: catalogTiers(catalog.entries()),
       instructions: catalogPrompt(catalog, site.defaultLocale),
@@ -191,7 +192,7 @@ const importSurfaceTool: ToolDefinition = {
     if (replace && (at < 0 || page.sections[at]?.kind !== "surface"))
       throw new ToolError("not_found", `page ${page.id} has no surface section ${replace}`);
     const sectionId = replace ?? newId(ID_PREFIX.section);
-    const converted = convertSurface(a, sectionId, siteCatalog(site, ctx).id);
+    const converted = convertSurface(a, sectionId, bundledCatalog(site, ctx).id);
     const result = await applyDraftOps(ctx, "import_surface", {
       siteId: site.id,
       pageId: page.id,
@@ -287,7 +288,8 @@ async function applyDraftOps(
   const ops = input.ops();
   let patched: { value: Page; notes: string[] };
   try {
-    patched = patchPage(page, ops, siteCatalog(site, ctx));
+    // D2: checked against the bundle like the store's own validation (`bundledCatalog`)
+    patched = patchPage(page, ops, bundledCatalog(site, ctx));
   } catch (e) {
     if (e instanceof SurfacePatchError) {
       await notifyBuild(() =>

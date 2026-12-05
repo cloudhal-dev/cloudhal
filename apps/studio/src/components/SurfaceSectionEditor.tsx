@@ -5,7 +5,9 @@
  * page preview beside the form shows how it looks.
  */
 import type { SurfaceComponent, SurfaceSection } from "@cloudhal/core-contracts";
-import { createCatalog } from "@cloudhal/core-ts/surfaces";
+import { isBuiltInBlock } from "@cloudhal/core-ts/block-names";
+import { type BlockType, createBlockRegistry } from "@cloudhal/core-ts/blocks";
+import { type Catalog, createCatalog } from "@cloudhal/core-ts/surfaces";
 import {
   Banner,
   Collapsible,
@@ -19,7 +21,22 @@ import { Sparkle } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { listOf, type TFunction, useI18n } from "../i18n/index.tsx";
 
-const catalog = createCatalog();
+const builtIns = createCatalog();
+
+/**
+ * RFC-0051 §3: the catalog of the site's renderer, from its block types (`/block-types`, the site
+ * Worker's manifest on an admin Worker), so a theme block shows its title and editable texts. The
+ * built-ins come with every registry; types that do not load fall back to the built-ins.
+ */
+function siteCatalog(types: readonly BlockType[] | undefined): Catalog {
+  const theme = (types ?? []).filter((t) => !isBuiltInBlock(t.name));
+  if (theme.length === 0) return builtIns;
+  try {
+    return createCatalog({ blocks: createBlockRegistry(theme) });
+  } catch {
+    return builtIns;
+  }
+}
 
 /** Literal text props a person may change in place, in the order they are shown. */
 const TEXT_PROPS = [
@@ -40,7 +57,7 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The component's name in the person's language (the catalog's title), else its catalog name. */
-function titleOf(c: SurfaceComponent, locale: string): string {
+function titleOf(catalog: Catalog, c: SurfaceComponent, locale: string): string {
   const entry = catalog.get(c.component);
   const title = entry?.type.title as Record<string, string> | string | undefined;
   if (typeof title === "string") return title;
@@ -90,7 +107,7 @@ function motionOf(c: SurfaceComponent): string | undefined {
 }
 
 /** The editable texts of a component: its literal string props the catalog declares as text. */
-function fieldsOf(c: SurfaceComponent, locale: string): SurfaceOutlineField[] {
+function fieldsOf(catalog: Catalog, c: SurfaceComponent, locale: string): SurfaceOutlineField[] {
   const props = isObj(c.props) ? c.props : {};
   const schema = catalog.get(c.component)?.schema.properties ?? {};
   const fields: SurfaceOutlineField[] = [];
@@ -116,14 +133,18 @@ export function SurfaceSectionEditor({
   onChange,
   readOnly,
   buildHref,
+  blocks,
 }: {
   section: SurfaceSection;
   onChange: (s: SurfaceSection) => void;
   readOnly: boolean;
   /** Build chat for this page, aimed at a part of it (`?section=…&component=…`). */
   buildHref: (componentId?: string) => string;
+  /** The site's block types (`/block-types`): titles and texts of its theme blocks. */
+  blocks?: readonly BlockType[];
 }) {
   const { t, locale } = useI18n();
+  const catalog = useMemo(() => siteCatalog(blocks), [blocks]);
   const nodes = useMemo(() => {
     const byId = new Map(section.components.map((c) => [c.id, c]));
     const placed = new Set<string>();
@@ -138,9 +159,9 @@ export function SurfaceSectionEditor({
       const summary = [summaryOf(c, t), motionOf(c)].filter(Boolean).join(" · ");
       return {
         id: c.id,
-        title: titleOf(c, locale),
+        title: titleOf(catalog, c, locale),
         ...(summary ? { summary } : {}),
-        fields: fieldsOf(c, locale),
+        fields: fieldsOf(catalog, c, locale),
         ...(children.length ? { children } : {}),
       };
     };
@@ -152,14 +173,14 @@ export function SurfaceSectionEditor({
         const summary = [summaryOf(c, t), motionOf(c)].filter(Boolean).join(" · ");
         return {
           id: c.id,
-          title: titleOf(c, locale),
+          title: titleOf(catalog, c, locale),
           ...(summary ? { summary } : {}),
-          fields: fieldsOf(c, locale),
+          fields: fieldsOf(catalog, c, locale),
           status: t("editor.surface.notPlaced"),
         };
       });
     return [...(root ? [root] : []), ...loose];
-  }, [section, locale, t]);
+  }, [section, catalog, locale, t]);
 
   const setField = (id: string, prop: string, value: string) =>
     onChange({
