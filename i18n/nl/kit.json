@@ -23,6 +23,13 @@
   "linkCopied": "Link gekopieerd",
   "embargoed": "Onder embargo tot {when}. Tot dan alleen zichtbaar in voorbeelden.",
   "expired": "Verlopen op {when}. Nu alleen nog zichtbaar in voorbeelden.",
+  "dropped": {
+    "unknown": "{name} wordt niet getoond: deze site heeft geen blok met die naam.",
+    "props": "{name} wordt niet getoond: de instellingen passen niet bij het blok.",
+    "structure": "Dit interactieve blok wordt niet getoond: de onderdelen passen niet bij elkaar.",
+    "removed": "{name} wordt niet getoond: het is uit de catalogus verwijderd.",
+    "hint": "Alleen voorbeelden tonen deze melding. De live site laat het blok weg tot het is hersteld."
+  },
   "machineTranslated": "Deze pagina is automatisch vertaald en nog niet nagekeken.",
   "machineReviewed": "Deze pagina is automatisch vertaald en door een persoon nagekeken.",
   "readOriginal": "Lees het origineel",

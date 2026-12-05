@@ -23,6 +23,13 @@
   "linkCopied": "Link kopiert",
   "embargoed": "Gesperrt bis {when}. Bis dahin nur in Vorschauen sichtbar.",
   "expired": "Abgelaufen am {when}. Jetzt nur noch in Vorschauen sichtbar.",
+  "dropped": {
+    "unknown": "{name} wird nicht angezeigt: Diese Website hat keinen Block mit diesem Namen.",
+    "props": "{name} wird nicht angezeigt: Die Einstellungen passen nicht zum Block.",
+    "structure": "Dieser interaktive Block wird nicht angezeigt: Seine Teile passen nicht zusammen.",
+    "removed": "{name} wird nicht angezeigt: Der Block wurde aus dem Katalog entfernt.",
+    "hint": "Nur Vorschauen zeigen diesen Hinweis. Die Live-Website lässt den Block weg, bis er behoben ist."
+  },
   "machineTranslated": "Diese Seite wurde automatisch übersetzt und noch nicht geprüft.",
   "machineReviewed": "Diese Seite wurde automatisch übersetzt und von einem Menschen geprüft.",
   "readOriginal": "Original lesen",

@@ -16447,6 +16447,26 @@
     "en": "Expired on {when}. Only previews show it now.",
     "note": "A preview of a page that is no longer public; {when} is a date and time."
   },
+  "dropped.unknown": {
+    "en": "{name} is not shown: this site has no block of that name.",
+    "note": "The name is not a block or component of this site."
+  },
+  "dropped.props": {
+    "en": "{name} is not shown: its settings do not fit the block.",
+    "note": "The block's settings do not fit what the block accepts."
+  },
+  "dropped.structure": {
+    "en": "This interactive block is not shown: its parts do not fit together.",
+    "note": "A whole interactive block (a surface) does not hold together."
+  },
+  "dropped.removed": {
+    "en": "{name} is not shown: it was removed from the catalog.",
+    "note": "The block was removed from Cloudhal's catalog without an automatic replacement."
+  },
+  "dropped.hint": {
+    "en": "Only previews show this note. The live site leaves the block out until it is fixed.",
+    "note": "Under each note: the live site shows nothing there."
+  },
   "machineTranslated": {
     "en": "This page was translated automatically and has not been reviewed yet.",
     "note": "Above a page translated by a machine, not yet checked by a person."

@@ -23,6 +23,13 @@
   "linkCopied": "Link copiado",
   "embargoed": "Embargado até {when}. Até lá, aparece apenas nas pré-visualizações.",
   "expired": "Expirou em {when}. Agora aparece apenas nas pré-visualizações.",
+  "dropped": {
+    "unknown": "{name} não é exibido: este site não tem nenhum bloco com esse nome.",
+    "props": "{name} não é exibido: as configurações não combinam com o bloco.",
+    "structure": "Este bloco interativo não é exibido: as partes dele não se encaixam.",
+    "removed": "{name} não é exibido: ele foi removido do catálogo.",
+    "hint": "Só as prévias mostram esta nota. O site publicado omite o bloco até que ele seja corrigido."
+  },
   "machineTranslated": "Esta página foi traduzida automaticamente e ainda não foi revisada.",
   "machineReviewed": "Esta página foi traduzida automaticamente e revisada por uma pessoa.",
   "readOriginal": "Ler o original",

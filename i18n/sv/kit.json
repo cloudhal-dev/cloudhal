@@ -23,6 +23,13 @@
   "linkCopied": "Länken kopierad",
   "embargoed": "Under embargo till {when}. Syns bara i förhandsvisningar till dess.",
   "expired": "Gick ut {when}. Syns nu bara i förhandsvisningar.",
+  "dropped": {
+    "unknown": "{name} visas inte: den här webbplatsen har inget block med det namnet.",
+    "props": "{name} visas inte: inställningarna passar inte blocket.",
+    "structure": "Det här interaktiva blocket visas inte: delarna passar inte ihop.",
+    "removed": "{name} visas inte: det har tagits bort från katalogen.",
+    "hint": "Bara förhandsvisningar visar den här anteckningen. Den publicerade webbplatsen utelämnar blocket tills det har åtgärdats."
+  },
   "machineTranslated": "Den här sidan har översatts automatiskt och har inte granskats än.",
   "machineReviewed": "Den här sidan har översatts automatiskt och granskats av en person.",
   "readOriginal": "Läs originalet",

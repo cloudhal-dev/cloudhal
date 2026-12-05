@@ -23,6 +23,13 @@
   "linkCopied": "Link copiato",
   "embargoed": "Sotto embargo fino al {when}. Fino ad allora è visibile solo nelle anteprime.",
   "expired": "Scaduto il {when}. Ora è visibile solo nelle anteprime.",
+  "dropped": {
+    "unknown": "{name} non viene mostrato: questo sito non ha alcun blocco con questo nome.",
+    "props": "{name} non viene mostrato: le sue impostazioni non sono adatte al blocco.",
+    "structure": "Questo blocco interattivo non viene mostrato: le sue parti non si combinano.",
+    "removed": "{name} non viene mostrato: è stato rimosso dal catalogo.",
+    "hint": "Solo le anteprime mostrano questa nota. Il sito pubblicato omette il blocco finché non viene corretto."
+  },
   "machineTranslated": "Questa pagina è stata tradotta automaticamente e non è ancora stata revisionata.",
   "machineReviewed": "Questa pagina è stata tradotta automaticamente e revisionata da una persona.",
   "readOriginal": "Leggi l’originale",

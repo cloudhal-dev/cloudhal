@@ -23,6 +23,13 @@
   "linkCopied": "Bağlantı kopyalandı",
   "embargoed": "{when} tarihine kadar ambargolu. O zamana kadar yalnızca önizlemede görünür.",
   "expired": "{when} tarihinde yayından kalktı. Artık yalnızca önizlemede görünür.",
+  "dropped": {
+    "unknown": "{name} gösterilmiyor: bu sitede bu adda bir blok yok.",
+    "props": "{name} gösterilmiyor: ayarları bloğa uymuyor.",
+    "structure": "Bu etkileşimli blok gösterilmiyor: parçaları birbirine uymuyor.",
+    "removed": "{name} gösterilmiyor: katalogdan kaldırıldı.",
+    "hint": "Bu notu yalnızca önizlemeler gösterir. Canlı site, düzeltilene kadar bloğu göstermez."
+  },
   "machineTranslated": "Bu sayfa otomatik olarak çevrildi ve henüz gözden geçirilmedi.",
   "machineReviewed": "Bu sayfa otomatik olarak çevrildi ve bir kişi tarafından gözden geçirildi.",
   "readOriginal": "Orijinalini oku",

@@ -23,6 +23,13 @@
   "linkCopied": "Tautan disalin",
   "embargoed": "Diembargo hingga {when}. Sampai saat itu hanya terlihat di pratinjau.",
   "expired": "Kedaluwarsa pada {when}. Kini hanya terlihat di pratinjau.",
+  "dropped": {
+    "unknown": "{name} tidak ditampilkan: situs ini tidak memiliki blok dengan nama itu.",
+    "props": "{name} tidak ditampilkan: pengaturannya tidak cocok dengan blok.",
+    "structure": "Blok interaktif ini tidak ditampilkan: bagian-bagiannya tidak saling cocok.",
+    "removed": "{name} tidak ditampilkan: blok ini telah dihapus dari katalog.",
+    "hint": "Hanya pratinjau yang menampilkan catatan ini. Situs langsung tidak menampilkan blok ini sampai diperbaiki."
+  },
   "machineTranslated": "Halaman ini diterjemahkan secara otomatis dan belum ditinjau.",
   "machineReviewed": "Halaman ini diterjemahkan secara otomatis dan sudah ditinjau oleh manusia.",
   "readOriginal": "Baca versi asli",

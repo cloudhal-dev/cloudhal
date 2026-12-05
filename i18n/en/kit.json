@@ -23,6 +23,13 @@
   "linkCopied": "Link copied",
   "embargoed": "Embargoed until {when}. Only previews show it until then.",
   "expired": "Expired on {when}. Only previews show it now.",
+  "dropped": {
+    "unknown": "{name} is not shown: this site has no block of that name.",
+    "props": "{name} is not shown: its settings do not fit the block.",
+    "structure": "This interactive block is not shown: its parts do not fit together.",
+    "removed": "{name} is not shown: it was removed from the catalog.",
+    "hint": "Only previews show this note. The live site leaves the block out until it is fixed."
+  },
   "machineTranslated": "This page was translated automatically and has not been reviewed yet.",
   "machineReviewed": "This page was translated automatically and reviewed by a person.",
   "readOriginal": "Read the original",
