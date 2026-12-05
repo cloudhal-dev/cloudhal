@@ -12,11 +12,20 @@
  * in a minor. Invalid whatever the version: a version older than the golden one, and a new entry
  * whose `since` is not after the golden version (and at most the current one). Unpinned: a
  * changed hash of `HASHED_SOURCES`, which fails until `--update` puts it in front of a reviewer.
+ * The `markup` and `runtime` sections (RFC-0052 §4) are diffed in `compat-markup.ts`.
  */
 import { BLOCK_LIMITS, BUILT_IN_BLOCK_TYPES } from "../../blocks.ts";
 import { ICON_NAMES } from "../../icon-names.ts";
 import { SURFACE_FUNCTIONS } from "../bindings/values.ts";
 import { SURFACE_LIMITS } from "../shared.ts";
+import {
+  diffMarkup,
+  diffRuntime,
+  type GoldenMarkup,
+  type GoldenRuntime,
+  markupGolden,
+  runtimeGolden,
+} from "./compat-markup.ts";
 import { diffChildren, diffObject } from "./compat-schema.ts";
 import { PRIMITIVES } from "./index.ts";
 import { SURFACE_ACTIONS } from "./props.ts";
@@ -55,6 +64,10 @@ export interface CatalogGolden {
   readonly functions: readonly string[];
   /** Repo-relative path → SHA-256 (hex) of the file, CRLF read as LF. */
   readonly hashes: Readonly<Record<string, string>>;
+  /** RFC-0052 §4: each primitive's parts per markup version (absent in golden files before P2). */
+  readonly markup?: GoldenMarkup;
+  /** RFC-0052 §4: the served runtime modules (absent in golden files before P2). */
+  readonly runtime?: GoldenRuntime;
 }
 
 /** The sources whose rules the gate cannot diff, only pin: a change needs a reviewed update. */
@@ -137,6 +150,8 @@ export function catalogGolden(hashes: Readonly<Record<string, string>>): Catalog
     actions: [...SURFACE_ACTIONS].sort(),
     functions: [...SURFACE_FUNCTIONS].sort(),
     hashes: sortedRecord(Object.entries(hashes)),
+    markup: markupGolden(),
+    runtime: runtimeGolden(),
   };
 }
 
@@ -257,6 +272,10 @@ export function compareGolden(old: CatalogGolden, next: CatalogGolden): CompatRe
   diffList("icons", old.icons, next.icons, f.breaking);
   diffList("SURFACE_ACTIONS", old.actions, next.actions, f.breaking);
   diffList("SURFACE_FUNCTIONS", old.functions, next.functions, f.breaking);
+  const stability = (name: string) =>
+    Object.hasOwn(old.primitives, name) ? old.primitives[name]?.stability : undefined;
+  diffMarkup(old.markup, next.markup ?? { versions: [] }, stability, f.breaking);
+  diffRuntime(old.runtime, next.runtime ?? {}, f.breaking);
   const unpinned = diffHashes(old.hashes, next.hashes);
   const majorBumped = catalogMajor(f.to) > catalogMajor(f.from);
   return {

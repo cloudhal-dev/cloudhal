@@ -24,6 +24,7 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const GOLDEN = "packages/core-ts/catalog-golden.json";
 const VERSION_FILE = "packages/core-ts/src/surfaces/catalog/version.ts";
+const RUNTIME_FILE = "packages/core-ts/src/surfaces/catalog/runtime-modules.ts";
 
 /** SHA-256 of a source file, with CRLF read as LF so a Windows checkout hashes the same. */
 function sourceHash(file: string): string {
@@ -69,6 +70,14 @@ function reportBreaking(golden: CatalogGolden, breaking: readonly string[]): boo
   console.error(
     `A breaking change needs a new major: deprecate instead (stability "deprecated", or a prop's deprecated: true with x-replacement), or set CATALOG_VERSION to "${major}.0" in ${VERSION_FILE}.`,
   );
+  if (breaking.some((b) => b.startsWith("markup ")))
+    console.error(
+      "Markup (RFC-0052 §4): keep markup 1's parts, slots, tags, roles, states and ch- classes; ship a structural change as markupParts[2], which themes opt into.",
+    );
+  if (breaking.some((b) => b.startsWith("runtime ")))
+    console.error(
+      `Runtime modules (RFC-0052 §4): a served name never goes away; keep an old name in the module's *_SCRIPT_ALIASES and in ${RUNTIME_FILE}.`,
+    );
   return true;
 }
 
