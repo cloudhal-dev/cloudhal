@@ -144,8 +144,12 @@ header{position:sticky;top:0;height:80px;color:#fff;margin-bottom:-80px}header a
 <section role="region" aria-roledescription="carousel" aria-label="Our carousel" data-variant="hero">
 <div role="group" aria-roledescription="slide" aria-label="1 of 2"><img src="a.png" alt="A" loading="lazy" width="10" height="10"></div>
 <div role="group" aria-roledescription="slide"><img src="b.png" alt="B" width="10" height="10"></div></section>
+<section class="ch-carousel" role="region" aria-roledescription="Karussell" aria-label="Neues Karussell">
+<div class="ch-carousel__slide" role="group" aria-roledescription="Folie"><p>x</p></div></section>
 </main><footer>f</footer></body></html>`;
     const k = await run("carousels.html", carousels);
+    // #413: found by its classes in any language; its name repeats its role description.
+    expect(k("carousel-label")?.count).toBe(4);
     expect(k("carousel-label")?.examples).toEqual(
       expect.arrayContaining([
         expect.stringMatching(/its name says carousel/),

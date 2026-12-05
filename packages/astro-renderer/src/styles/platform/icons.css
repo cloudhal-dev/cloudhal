@@ -62,7 +62,7 @@
   @apply inline-flex items-center gap-2;
 }
 .ch-badge > .ch-icon {
-  @apply mr-1;
+  @apply me-1;
 }
 .ch-stat__icon {
   @apply mb-2 block text-3xl;

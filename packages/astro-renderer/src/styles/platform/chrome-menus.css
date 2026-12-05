@@ -93,7 +93,7 @@
   @apply font-semibold;
 }
 .ch-menu__panel .ch-nav-menu > ul {
-  @apply static mt-0 border-0 p-0 pl-3 shadow-none;
+  @apply static mt-0 border-0 p-0 ps-3 shadow-none;
 }
 .ch-menu__search input {
   @apply w-full rounded-md border border-zinc-300 px-3 py-2;

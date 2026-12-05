@@ -19,7 +19,7 @@
   display: none;
 }
 .ch-nav-menu__caret {
-  @apply ml-1 text-xs;
+  @apply ms-1 text-xs;
 }
 .ch-nav-menu[open] > summary .ch-nav-menu__caret {
   rotate: 180deg;
@@ -31,5 +31,5 @@ footer .ch-nav-menu > ul {
   @apply bottom-full mb-2;
 }
 .ch-nav-menu .ch-nav-menu > ul {
-  @apply static mt-1 border-0 p-0 pl-3 shadow-none;
+  @apply static mt-1 border-0 p-0 ps-3 shadow-none;
 }
