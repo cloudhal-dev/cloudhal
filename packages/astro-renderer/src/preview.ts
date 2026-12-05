@@ -21,6 +21,7 @@ import {
 import { renderComponentSection } from "./blocks.ts";
 import { evaluateEntryQuery, listsByField, sectionQuery } from "./entry-query.ts";
 import { formatGateTime, gateNotice } from "./gates.ts";
+import { kitWord } from "./kit-words.ts";
 import { renderBody, renderEntryArticle, renderMarkdown, safeHref, safeSrc } from "./markdown.ts";
 import { assetCaption, imageAttributes, imgHtml, type MediaContext } from "./media.ts";
 import { previewMediaSrc, previewOptions } from "./preview-media.ts";
@@ -559,6 +560,15 @@ export function renderArchivePreview(
  * Neutral reading styles so previews are legible without the site's theme (the theme only exists
  * in the Astro build). Inline because preview responses are CSP-sandboxed (`style-src 'unsafe-inline'`).
  */
+/** The n-th checked radio shows the n-th panel, as in the platform CSS (24 at most; then all show). */
+const TAB_PANELS_SHOWN = `${Array.from(
+  { length: 24 },
+  (_, i) =>
+    `.ch-tabs__radio:nth-of-type(${i + 1}):checked~.ch-tabs__panels>.ch-tabs__panel:nth-child(${i + 1})`,
+).join(
+  ",",
+)},.ch-tabs[data-overflow]>.ch-tabs__panels>.ch-tabs__panel{display:block}.ch-tabs[data-overflow]>:is(.ch-tabs__radio,.ch-tabs__tab){display:none}`;
+
 const PREVIEW_CSS =
   ":root{color-scheme:light dark;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--bg:#fff}" +
   "@media (prefers-color-scheme:dark){:root{--fg:#e6edf3;--muted:#9198a1;--line:#3d444d;--bg:#0d1117}}" +
@@ -598,8 +608,7 @@ const PREVIEW_CSS =
   ".ch-quote figcaption{color:var(--muted);font-size:.9rem}.ch-divider{border:0;border-top:1px solid var(--line);width:100%}.ch-spacer{height:2rem}" +
   ".ch-tabs{display:flex;flex-wrap:wrap;gap:.25rem}.ch-tabs__radio{position:absolute;opacity:0}.ch-tabs__tab{padding:.4rem .9rem;border-bottom:2px solid transparent;cursor:pointer;color:var(--muted)}" +
   ".ch-tabs__radio:checked+.ch-tabs__tab{border-color:currentColor;color:var(--fg)}.ch-tabs__panels{width:100%;border-top:1px solid var(--line);padding-top:1rem}.ch-tabs__panel{display:none}" +
-  ".ch-tabs__radio:nth-of-type(1):checked~.ch-tabs__panels>.ch-tabs__panel:nth-child(1),.ch-tabs__radio:nth-of-type(2):checked~.ch-tabs__panels>.ch-tabs__panel:nth-child(2)," +
-  ".ch-tabs__radio:nth-of-type(3):checked~.ch-tabs__panels>.ch-tabs__panel:nth-child(3),.ch-tabs__radio:nth-of-type(4):checked~.ch-tabs__panels>.ch-tabs__panel:nth-child(4){display:block}" +
+  TAB_PANELS_SHOWN +
   ".ch-accordion{border-top:1px solid var(--line)}.ch-disclosure{border-bottom:1px solid var(--line);padding:.6rem 0}.ch-disclosure summary{cursor:pointer;font-weight:500}" +
   ".ch-node{display:contents}.ch-node[hidden]{display:none}button.ch-button{cursor:pointer;font:inherit}" +
   ".ch-toggle{display:inline-flex;gap:.25rem;padding:.25rem;border:1px solid var(--line);border-radius:8px}.ch-toggle__option input{position:absolute;opacity:0}" +
@@ -621,6 +630,8 @@ const PREVIEW_CSS =
   ".ch-fnref a{text-decoration:none;font-size:.75em;padding:0 .1em}.ch-footnotes{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}.ch-fnback{text-decoration:none}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}" +
   ".ch-surface-problem{border:1px solid #d97706;border-radius:8px;padding:.6rem .9rem;font-size:.9rem}.ch-surface-problem ul{margin:.4rem 0 0}" +
   ".ch-block--missing{padding:.6rem .9rem;border:1px dashed var(--line);border-radius:6px;color:var(--muted);font-size:.9rem}" +
+  // RFC-0051 §4: content the site leaves out, labelled in place.
+  ".ch-dropped{margin:.5rem 0;padding:.6rem .9rem;border:1px dashed var(--muted);border-radius:8px;font-size:.9rem}.ch-dropped__title{margin:0;font-weight:600}.ch-dropped__issues{margin:.4rem 0 0}.ch-dropped__issues code{word-break:break-all}.ch-dropped__hint{margin:.4rem 0 0;color:var(--muted);font-size:.8rem}" +
   // RFC-0027: carousels without the module (previews run no scripts): a scroll-snap track, the
   // markers as links, the buttons the module would reveal kept hidden.
   ".ch-carousel{position:relative;margin:1.5rem 0}.ch-carousel__track{display:grid;grid-auto-flow:column;grid-auto-columns:80%;gap:1rem;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain}" +
@@ -649,5 +660,5 @@ function document(
 ): string {
   return `<!doctype html><html lang="${esc(site.defaultLocale)}"><head><meta charset="utf-8"><meta http-equiv="content-security-policy" content="${PREVIEW_CSP}"><title>${esc(title)}</title>${
     description ? `<meta name="description" content="${esc(description)}">` : ""
-  }${robots ? `<meta name="robots" content="${esc(robots)}">` : ""}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="generator" content="Cloudhal preview"><style>${PREVIEW_CSS}</style></head><body><a class="ch-skip" href="#main">${esc(site.defaultLocale.startsWith("tr") ? "İçeriğe geç" : "Skip to content")}</a><header><a href="/">${esc(site.name)}</a></header><main id="main">${body}</main><footer>${esc(site.name)}</footer></body></html>`;
+  }${robots ? `<meta name="robots" content="${esc(robots)}">` : ""}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="generator" content="Cloudhal preview"><style>${PREVIEW_CSS}</style></head><body><a class="ch-skip" href="#main">${esc(kitWord(site.defaultLocale, "skipToContent"))}</a><header><a href="/">${esc(site.name)}</a></header><main id="main">${body}</main><footer>${esc(site.name)}</footer></body></html>`;
 }

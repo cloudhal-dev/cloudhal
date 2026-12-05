@@ -1,5 +1,79 @@
 # @cloudhal/astro-renderer
 
+## 0.13.0
+
+### Minor Changes
+
+- 8224972: RFC-0051 §3: the site Worker's `/__cloudhal/features` adds `catalog: { version, hash }`, and a new `GET /__cloudhal/catalog` on the same purge token answers the catalog manifest (`no-store`). Both live in `src/catalog-route.ts`. The theme's block types come from `virtual:cloudhal/theme-data`'s `blockTypes` (`src/blocks.ts`), which the integration serves with or without kit mode; the manifest is built once per isolate. A theme whose data does not load keeps `features` answering without `catalog` (the admin then counts the Worker as catalog 1.0) and gets a 500 from the catalog route.
+- 2ba1204: New `@cloudhal/astro-renderer/components/KitLayout.astro` (RFC-0050 §3): the page layout of the platform kit. A theme's catch-all route spreads `view.layout` (`loadView`) into it, and it draws the document and head, the announcement and consent bars, the header with its phone menu, the reading column with the preview and translation notices, the footer, toasts and the search modal, with the prefs, chrome and search scripts each page needs. The site's Content-Security-Policy is unchanged. Slots: `head`, `header` (replaces the header), `before-main`, the default slot, `footer-region`, `footer` (replaces the footer) and `body-end`. The header, footer, `MenuPanel`, `NavLink`, `NavMenu` and `SearchDialog` ship as components next to it. The markup uses only `.ch-*` classes and `data-ch-*` attributes. The markup contract the scripts rely on is documented in `src/kit-layout.ts` (`./kit-layout`: the props, `kitModel`, `safeHref`).
+  
+  - **`virtual:cloudhal/theme-styles`** (served by `cloudhal()`): `KitLayout` imports the project's `src/styles/global.css` through it in `cloudhal dev`, the static build and the Site Worker build. A project without that file gets an empty module and one build warning, and the page then has `platform.css` only.
+  - **The kit's words** (`./kit-words`: `kitStrings`, `kitLocale`, `KitStrings`): the chrome, consent, notice and search-modal words, as a catalog in every Studio language. English is written by hand; the other languages are machine drafts from `pnpm i18n:import` awaiting review. The precedence is the site's `strings` setting, then the theme's `strings.ts`, then this catalog. `ThemeView.t` is now `KitStrings & ThemeStrings`, so a theme's `strings` only needs its own words plus `notFoundTitle`, `yes` and `no`.
+  - **New `platform.css` rules**, replacing the utilities of the starter's old `Base.astro`:
+    - `:root { --ch-measure: 48rem }`
+    - `.ch-body`, the reading column `.ch-main` (`--ch-measure` wide), `.ch-sr-only`, `.ch-gate-notice`, `.ch-translation-notice`
+    - the menu link states `.ch-header__current`, `.ch-header__link`, `.ch-footer__current`, `.ch-footer__link`
+    - `.ch-footer__legal-nav`
+    - The live-surfaces radius rule also skips `.ch-sr-only` submit buttons.
+  
+    Old copies of the starter gain these rules and look the same: their markup has none of the new names except `.ch-body` and the two notices, and on those their own utilities set the same values in a higher layer. Checked as a static diff against the frozen 0.3.10, 0.4.0, 0.5.0 and 0.8.0 copies.
+- 62211e1: Kit mode (RFC-0050 §5, phase D1): `cloudhal({ kit: { routes: { rss, llms, search, sitemap, robots } } })` in `astro.config.mjs` lets a thin project drop its route, layout and endpoint files. Without `kit`, nothing changes: no route, middleware or module is added.
+  
+  - **Routes.** The catch-all `/[...path]` is always injected; each switch set to `true` injects its endpoint and its per-path twin (`/rss.xml` and `/[...path]/rss.xml`, `/llms.txt` and `/[...path]/llms.txt`, `/search.json` and `/[...path]/search.json`; `/sitemap.xml` and `/robots.txt` have no twin). They are the starter's files, moved into the package, and are prerendered in a static build only (`prerender: !(cloudflare || dev)`). A project route with the same pattern (parameter names aside: `[...slug]` is `[...path]`) fails the build with a message naming both files. The locale middleware is added at `order: "post"` and now runs once per request even when a project registers it too.
+  - **Theme modules.** `virtual:cloudhal/theme-data` (the exports of `src/blocks.ts`, `fonts.ts`, `icons.ts`, `strings.ts` and `settings.ts`, which wins) is all the endpoints import; `virtual:cloudhal/theme` (`src/theme.ts`) only the catch-all route. Their types are in `astro-env.d.ts`.
+  - **Theme hooks.** `defineTheme({ templates, components, blocks, layout, head, bodyEnd, statusPage })` from `@cloudhal/astro-renderer/view` is the optional default export of `src/theme.ts`; it throws on an unknown name. Today's named exports work too. Templates (`breadcrumbs`, `entry`, `postTerms`, `relatedPosts`, `archive`, `search`, `notFound`) get exactly the props the starter's route passed them, plus `view`. Data hooks (`ARCHIVE_PAGE_SIZE`, `NAV_CATEGORIES`, `RELATED_POSTS`, `collectionIndex`) are read from `settings.ts` first, then from `theme.ts`. `head` and `bodyEnd` are drawn at the end of `<head>` and `<body>`; the site's Content-Security-Policy is unchanged, so an inline `<script>` in them is left out with a warning (bundled scripts and JSON data blocks pass). The status pages' hook is read from `defineTheme`'s `statusPage` as well as from a named `statusPage` export.
+  - **Custom heroes.** `loadView` takes the theme's `blockTypes`, so a page that opens on a theme block whose type declares `overlaysHeader` (`@cloudhal/core-ts`) gets the transparent header. The kit route passes them; an existing route that does not keeps a solid header there, as before.
+  
+  `platform.css` no longer depends on `!important`, which its cascade layer drops: the slide page transition, the carousel's smooth scrolling and the search dialog's and overlays' transitions apply only without reduced motion, a hidden pause control stays hidden, and the reader's pause stops every loop. Under `prefers-reduced-motion: reduce` a project with no CSS of its own besides Tailwind now gets no transition, animation or smooth scrolling from the platform. Pages of existing sites render the same.
+- 3b7502d: New `@cloudhal/astro-renderer/styles/platform.css` (RFC-0050 §4): the CSS for the markup and scripts of the renderer (surfaces, blocks, motion, carousels, overlays, the chrome and its menus, the search dialog, comments, icons, languages, and the package-markup rules of the prose, article and search styles), precompiled with Tailwind 4.3 into the nested cascade layer `components.cloudhal`. It declares Tailwind's layer order itself (`@layer properties; @layer theme, base, components, utilities;`), so in either load order it sits above Tailwind's preflight and below its utilities; a project's unlayered CSS always wins, and it uses no `!important`.
+  
+  **Visible change for existing sites:** `cloudhal()` now injects it into every page (`injectScript("page-ssr")`), old copies of the starter included. A copy's own unlayered rules win property by property, so it only fills in what the copy lacks. Checked against every released starter (a static diff of selectors and properties): copies from 0.3.4 to 0.11.0 each gain one rule, and 0.12.0 copies gain nothing. On screens narrower than 768 px, a scrollytelling section's sticky panel (`.ch-scrolly > :first-child`) now keeps the height of its tallest card so far (`min-height: var(--ch-scrolly-panel-h, 0px)`, #288), so a shorter card no longer moves the steps. A value an old copy already declares is not changed. The cost is a second stylesheet of rules the copy mostly has (about 15 KB gzipped in the built stylesheet). `cloudhal({ platformCss: false })` in `astro.config.mjs` turns the injection off; as for any edit to that file, `deploy --release` then refuses the project. The site's Content-Security-Policy is unchanged.
+- 7d1188f: New subpath `@cloudhal/astro-renderer/view` (RFC-0050 phase A): the platform half of a theme's catch-all route. `getStaticPaths({ config, ARCHIVE_PAGE_SIZE })` lists the static build's paths, and `loadView(Astro, options)` answers a request with a `ThemeView` (the route, the menus and chrome, media, the localized head, the layout's props, the theme's words and the route's data) or with the `Response` that answers it instead: the not-published page, the locale 301, a site redirect, the 410. Response headers and cache tags are set exactly as the starter's route set them. Existing exports, including `./kit`, are unchanged.
+  
+  The blog starter's `src/pages/[...path].astro` now calls `loadView` (122 lines instead of 484) and renders the same HTML, apart from the stylesheet's hashed file name: the compiled stylesheet loses one unused rule, Tailwind's `filter` utility, which Tailwind's source scan had picked up from the old route's `.filter(…)` calls. Existing projects keep their own route and need no change.
+- a4d8e42: New export `@cloudhal/astro-renderer/styles/tokens.css` (RFC-0050 decision 2): the design tokens a theme imports from its `global.css`, after Tailwind and its fonts. It holds the `@theme` colour remap onto the site's `--ch-*` variables, the font pairings, the body and the rich-text link rule, as the blog starter's `src/styles/features/tokens.css` had them. The thin blog starter imports it; existing projects keep their own copy and need no change.
+- 19d3756: RFC-0051 §4, phase C: content that no longer fits the catalog is shown, not silently left out. Surface components, component sections, `::` directives, body ```` ```surface ```` fences, markdown field values and the footer region migrate at read time, then each node that still does not draw becomes:
+  - in a preview (`media.preview`: signed preview links, `preview.ts` documents), a labelled placeholder in its place, `<div class="ch-dropped" data-ch-dropped="<id>" data-reason="<reason>" role="note">`, with the kit's words (new `dropped` strings in every language) and what did not check; styles in `platform.css`;
+  - on the live site, an inert `<template data-ch-dropped="<id>" data-reason="<reason>"></template>` carrying the reason code only, and one `cloudhal.block_drop` JSON line through `console.warn`, de-duplicated per isolate (at most 256 keys).
+  
+  `MediaContext.drop` (`{ where?, path? }`) places drops; `Sections` takes `where` (the footer region passes `"footer"`). The old `.ch-surface-problem` box for a broken fence is replaced by these placeholders.
+
+### Patch Changes
+
+- f50db86: A theme block type that declares a built-in's name no longer breaks rendering (RFC-0051 §2): the built-in's type and component draw it, and one `cloudhal.block_name_conflict` line is logged. `themeComponents` drops the theme's component for such a type; a component that only restyles a built-in, without declaring a type, still applies.
+- a429cc5: Kit mode draws an older starter's templates when `src/theme.ts` names none (RFC-0050 §8.4): a `theme.ts` that never mentions `templates` gets the files the older catch-all route imported by path (`src/components/{Article,Breadcrumbs,PostTerms,RelatedPosts,Archive,Search,NotFound}.astro`, those that exist). So a project that `cloudhal upgrade --files` moves to kit mode renders its articles, archives, search and 404 pages as before, without an edit to `theme.ts`. A theme that sets `templates` (with `defineTheme` or as a named export) is unchanged.
+- b0a0e9f: Overlays are easier to use with a keyboard and on right-to-left pages (#413 P0). The overlay module is now `overlay.2.js`, and `overlay.1.js` serves the same code, so cached pages get the fixes too.
+  
+  - Tooltips meet WCAG 1.4.13 in browsers without `interestfor`. The pointer can move onto a tooltip, the tooltip stays while its trigger is hovered or focused, and Escape pressed anywhere hides it.
+  - Escape always closes a dialog. `dismiss: "explicit"` now only turns off closing by a backdrop click, and renders as `closedby="closerequest"`.
+  - Popovers and site menus are placed with logical `position-area` values, so `start` and `end` follow the reading direction. The fallback placement mirrors on right-to-left pages too.
+  - A lightbox's arrow keys follow the reading direction, and its thumbnails announce that they open a dialog.
+- a788644: Page words the renderer wrote in Turkish or English only (dialog close, lightbox, carousel slides and controls, the chart's data button, the no-JavaScript note, the motion pause button, footnotes and the preview's skip link) now come from the kit catalog in all 20 languages, with a new `kitWord(locale, key, params)` helper. The translations other than English and Turkish are AI drafts awaiting review. The platform CSS uses logical properties throughout (quotes, lists, callouts, comments, tables, the skip link), so pages mirror on right-to-left languages; a test keeps both from regressing.
+  
+  Projects on an old theme copy (before the thin starter) keep their look in left-to-right languages. In right-to-left languages their copy's left-side rules stay and `platform.css` adds the start side, so quotes, callouts, comment replies and testimonials show a rule on both sides until the theme takes the platform CSS with `cloudhal upgrade --files`.
+- 4759626: Every first-party module under `/_cloudhal/` is now listed in one test with a gzip budget and a reason for each place it writes markup, sets a URL or navigates (#413 P0). It adds budgets for `surface`, `chart` and `embed`, which had none. Nothing changes at run time.
+- fdbbadf: Tabs, Toggle and Slider fixes for accessibility and no-JavaScript use (#413 P0):
+  
+  - Tabs switch between up to 24 panels without JavaScript. Before, the CSS stopped at 8 panels, and previews stopped at 4. Past 24, every panel shows, so no content is lost.
+  - A Toggle without a `label` no longer renders an unnamed `role="radiogroup"`. ARIA requires a name for that role.
+  - A Slider's shown value is hidden from assistive technology, so the slider's accessible name stays its label. The range input already announces its value.
+- Updated dependencies [ea0f13d]
+- Updated dependencies [8987113]
+- Updated dependencies [c639669]
+- Updated dependencies [16505fa]
+- Updated dependencies [9220769]
+- Updated dependencies [c2ee0b1]
+- Updated dependencies [89d9c2b]
+- Updated dependencies [82a8f99]
+- Updated dependencies [c9b03e4]
+- Updated dependencies [15ac095]
+- Updated dependencies [9592a16]
+  - @cloudhal/core-ts@0.13.0
+  - @cloudhal/core-contracts@0.13.0
+  - @cloudhal/comments@0.13.0
+  - @cloudhal/analytics@0.13.0
+  - @cloudhal/storage@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes

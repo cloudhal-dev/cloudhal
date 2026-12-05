@@ -205,6 +205,7 @@ async function planLocally(
         plan: await planImport(run.state.local, bundle, {
           ...options,
           fieldTypes: run.state.local.store.fieldTypes,
+          catalog: run.state.local.store,
         }),
       };
     }
@@ -291,6 +292,8 @@ function importedOf(run: Run, plan: ImportPlan, applied: AppliedImport) {
     takedowns: plan.takedowns.listed,
     takedownsDeleted: plan.takedowns.bytesHere.length,
     searchRefreshed: applied.searchRefreshed,
+    // RFC-0051 §3: another theme's block types and components, kept as written but not drawn.
+    ...(plan.unknownBlocks ? { unknownBlocks: plan.unknownBlocks } : {}),
   };
 }
 

@@ -239,6 +239,11 @@ describe("auto-mode releases (RFC-0008 §10.7, D9)", () => {
       lowRisk: false,
       code: "expires",
     });
+    // RFC-0051 §4: an article whose pinned version holds blocks that do not draw waits too
+    expect(checkAutoRelease([{ ...entry("entry_b00001", true), drops: true }])).toMatchObject({
+      lowRisk: false,
+      code: "drops",
+    });
   });
 
   it("the window ends at the elevation's end or after 24 hours, whichever is first", () => {

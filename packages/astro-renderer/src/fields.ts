@@ -28,6 +28,7 @@ import {
   referenceUses,
   resolveFields,
 } from "@cloudhal/core-ts/fields";
+import { inWhere } from "./drops.ts";
 import { renderMarkdown } from "./markdown.ts";
 import {
   type ImageAttributes,
@@ -158,11 +159,12 @@ function picture(
   return { ...image, assetId: asset.id };
 }
 
-function shape(field: ResolvedField, o: RenderFieldsOptions): Partial<RenderedField> {
+function shape(field: ResolvedField, o: RenderFieldsOptions, path: string): Partial<RenderedField> {
   const { def, value } = field;
   const ctx = mediaOf(o);
+  // RFC-0051 §4: drops in a markdown value sit at its value path (`fields/<key>`).
   if (def.type === "richText" && typeof value === "string")
-    return { html: renderMarkdown(value, ctx) };
+    return { html: renderMarkdown(value, inWhere(ctx, path)) };
   if (def.type === "url" && typeof value === "string") {
     const href = safeHref(value);
     return href ? { href, text: href } : { empty: true };
@@ -258,7 +260,7 @@ function renderOne(
     timeZone: o.timeZone,
     words: o.words,
   });
-  const shown: RenderedField = { ...base, empty: false, text, ...shape(field, o) };
+  const shown: RenderedField = { ...base, empty: false, text, ...shape(field, o, path) };
   return shown.empty ? { ...base, value: undefined } : shown;
 }
 

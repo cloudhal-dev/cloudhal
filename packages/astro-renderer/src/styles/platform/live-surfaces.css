@@ -49,7 +49,7 @@ button.ch-button--secondary {
   accent-color: var(--ch-color-brand);
 }
 .ch-slider__value {
-  @apply min-w-12 text-right font-medium tabular-nums;
+  @apply min-w-12 text-end font-medium tabular-nums;
 }
 /* RFC-0022 §2: local inputs. */
 .ch-input-wrap {
@@ -161,7 +161,7 @@ button.ch-button--secondary {
 }
 .ch-chart__data th,
 .ch-chart__data td {
-  @apply border-b border-zinc-200 px-2 py-1 text-left;
+  @apply border-b border-zinc-200 px-2 py-1 text-start;
 }
 
 /* RFC-0022 §4: tables. Below 480 px each row is a card whose cells carry their column's label. */
@@ -172,17 +172,17 @@ button.ch-button--secondary {
   @apply w-full border-collapse text-sm tabular-nums;
 }
 .ch-table caption {
-  @apply pb-2 text-left text-base font-semibold;
+  @apply pb-2 text-start text-base font-semibold;
 }
 .ch-table th,
 .ch-table td {
-  @apply border-b border-zinc-200 px-3 py-2 text-left align-top;
+  @apply border-b border-zinc-200 px-3 py-2 text-start align-top;
 }
 .ch-table th {
   @apply font-semibold text-zinc-600;
 }
 .ch-table [data-align="end"] {
-  @apply text-right;
+  @apply text-end;
 }
 .ch-table[data-striped="yes"] tbody tr:nth-child(even) {
   @apply bg-zinc-50;
@@ -210,10 +210,10 @@ button.ch-button--secondary {
     @apply mb-3 rounded-lg border border-zinc-200 px-3 py-1;
   }
   .ch-table td {
-    @apply flex justify-between gap-4 border-b border-zinc-100 px-0 text-right last:border-b-0;
+    @apply flex justify-between gap-4 border-b border-zinc-100 px-0 text-end last:border-b-0;
   }
   .ch-table td::before {
-    @apply text-left font-medium text-zinc-600;
+    @apply text-start font-medium text-zinc-600;
     content: attr(data-label);
   }
   .ch-table td[data-phone="hide"] {

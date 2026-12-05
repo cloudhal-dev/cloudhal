@@ -41,7 +41,7 @@ describe("blocks in article body surfaces", () => {
     ).toEqual([
       "/surface/more/components/1/component link-cards is a section block of the theme, not allowed in article bodies; put it in a page section",
     ]);
-    expect(() => checkBodyFences(blocks, body("link-cards"), "entry ent_1")).toThrow(
+    expect(() => checkBodyFences(catalog, body("link-cards"), "entry ent_1")).toThrow(
       expect.objectContaining({ code: "invalid_surface" }),
     );
   });

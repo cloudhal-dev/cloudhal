@@ -9,15 +9,42 @@ import {
   SnapshotSchema,
 } from "@cloudhal/core-contracts";
 import type { BlockWriter } from "@cloudhal/core-ts";
-import { unknownBlockTypes } from "@cloudhal/core-ts";
-import type { BlockRegistry } from "@cloudhal/core-ts/blocks";
 import { assetRefsOf } from "@cloudhal/core-ts/media";
-import { type Catalog, createCatalog } from "@cloudhal/core-ts/surfaces";
+import {
+  type Catalog,
+  type CatalogHolder,
+  catalogOfSite,
+  siteCatalogOf,
+} from "@cloudhal/core-ts/surfaces";
 import { id, type JsonSchema, str, strip, type ToolContext, ToolError } from "./common.ts";
 
-/** The catalog surfaces on this site are written against: the theme's name and its block types. */
-export function siteCatalog(site: Site, ctx: { store: { blocks: BlockRegistry } }): Catalog {
-  return createCatalog({ name: site.theme.name, blocks: ctx.store.blocks });
+/**
+ * RFC-0051 §3: the catalog of the renderer serving this site — on an admin Worker the site
+ * Worker's manifest for that binding (an attached site's own theme blocks), on Node this release's
+ * catalog — and its version (never newer than this release's). For `get_catalog` and the surface
+ * importer's catalog id; the writers check against the same catalog (`checkCatalog`).
+ */
+export async function siteCatalog(
+  site: Site,
+  ctx: { store: CatalogHolder },
+): Promise<{ catalog: Catalog; version: string }> {
+  const resolved = await siteCatalogOf(ctx.store, site.id);
+  return { catalog: catalogOfSite(site.theme.name, resolved), version: resolved.version };
+}
+
+/**
+ * RFC-0051 §5: the store stamps `catalogVersion` and ignores a writer's, so the section input does
+ * not offer it. A section read back from `get_page` still carries it; it is accepted (and ignored)
+ * so a round trip is never refused.
+ */
+function withoutStoreStamps(schema: JsonSchema): JsonSchema {
+  const variants = (schema.oneOf as JsonSchema[] | undefined)?.map((v) => {
+    const props = v.properties as Record<string, unknown> | undefined;
+    if (!props || !("catalogVersion" in props)) return v;
+    const { catalogVersion: _stamp, ...rest } = props;
+    return { ...v, properties: rest, patternProperties: { "^catalogVersion$": {} } };
+  });
+  return variants ? { ...schema, oneOf: variants } : schema;
 }
 
 /** Body blocks an agent changes carry it and the MCP channel (RFC-0014 §3). */
@@ -29,7 +56,7 @@ export const SITE = strip(SiteSchema);
 export const PAGE = strip(PageSchema);
 export const ENTRY = strip(ContentEntrySchema);
 export const SNAPSHOT = strip(SnapshotSchema);
-export const SECTION = strip(SectionSchema);
+export const SECTION = withoutStoreStamps(strip(SectionSchema));
 export type Seo = NonNullable<Page["seo"]>;
 
 /** An article's cover image by asset (RFC-0004): `{ assetId, alt? }`; the store fills in the rest. */
@@ -70,25 +97,6 @@ export function coverImage(input: unknown): NonNullable<ContentEntry["coverImage
   // `src` is written by the store from the asset (invariant 8).
   return { assetId: c.assetId, alt: c.alt ?? "", src: `asset:${c.assetId}` };
 }
-
-/** Reported when a write keeps blocks of types this deployment does not know (RFC-0015 §7). */
-export const unknownBlocks = {
-  type: "array",
-  items: { type: "string" },
-  description:
-    "Block types used here that this site does not know (another theme's?): kept as written, not shown on the site. list_block_types shows the known ones.",
-};
-
-export function unknownBlocksOf(
-  ctx: ToolContext,
-  content: Parameters<typeof unknownBlockTypes>[1],
-): { unknownBlocks?: string[] } {
-  const names = unknownBlockTypes(ctx.store.blocks, content);
-  return names.length ? { unknownBlocks: names } : {};
-}
-
-export const entryMarkdown = (entry: ContentEntry) =>
-  entry.body.format === "markdown" ? entry.body.value : undefined;
 
 /** Agents write markdown only; raw HTML sections are for people in Studio (security review H3). */
 export function assertNoHtmlSections(sections: unknown): void {

@@ -41,6 +41,10 @@
  * - `POST /api/admin/sites/:siteId/blocks/rename` ← {from, to, dryRun?, continued?}: a theme block's
  *   name moved in the stored drafts, one snapshot after (RFC-0051 §2, `cloudhal blocks rename
  *   --remote`), see `admin/blocks.ts`
+ * - `POST /api/admin/sites/:siteId/catalog/check` ← {hash, attempts?}: the deploy audit (RFC-0051
+ *   §4): waits until the site Worker reports the catalog `cloudhal deploy` built, then counts the
+ *   published broken blocks into a `catalog.check` audit row; 409 `catalog_pending` when it does
+ *   not in time (the CLI only warns), see `admin/catalog.ts`
  * - `GET  /api/admin/sites/:siteId/media-placeholders?all=1` → images without a placeholder, and
  *   `PUT …/media-placeholders/:assetId` ← {rev, lqip?, color?}: `cloudhal media placeholders
  *   --remote` draws them in a local Chrome (RFC-0028 §5)
@@ -62,6 +66,7 @@ import { fieldOperationHandlers } from "../field-operations.ts";
 import { aiAdminRoutes } from "./admin/ai.ts";
 import { analyticsAdminRoutes } from "./admin/analytics.ts";
 import { blocksAdminRoutes } from "./admin/blocks.ts";
+import { catalogAdminRoutes } from "./admin/catalog.ts";
 import { commentsAdminRoutes } from "./admin/comments.ts";
 import { ownerAdminRoutes } from "./admin/owner.ts";
 import { schedulesAdminRoutes } from "./admin/schedules.ts";
@@ -100,6 +105,7 @@ export function adminRoutes(
       .route("/", siteWorkersAdminRoutes(deps))
       .route("/", siteOpsAdminRoutes())
       .route("/", blocksAdminRoutes())
+      .route("/", catalogAdminRoutes())
       .route(
         "/sites/:siteId/collections",
         fieldOperationHandlers(() => OPERATOR_ACTOR),

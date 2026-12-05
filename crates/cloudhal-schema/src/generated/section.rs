@@ -362,6 +362,62 @@ impl<'de> ::serde::Deserialize<'de> for BodyProfile {
             .map_err(|e| <D::Error as ::serde::de::Error>::custom(e.to_string()))
     }
 }
+#[doc = "RFC-0051 §1: a catalog version, `<major>.<minor>`, compared numerically (1.10 > 1.7). Content without one counts as 1.0."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct CatalogVersion(::std::string::String);
+impl ::std::ops::Deref for CatalogVersion {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<CatalogVersion> for ::std::string::String {
+    fn from(value: CatalogVersion) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for CatalogVersion {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| {
+                ::regress::Regex::new("^(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,3})$").unwrap()
+            });
+        if PATTERN.find(value).is_none() {
+            return Err(
+                "doesn't match pattern \"^(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,3})$\"".into(),
+            );
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for CatalogVersion {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for CatalogVersion {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for CatalogVersion {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 #[doc = "`ComponentSectionType`"]
 #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[serde(transparent)]
@@ -1500,6 +1556,12 @@ pub enum Section {
     #[doc = "ComponentSection\n\nA typed block from the block registry (RFC-0015): `type` names a registered block type (one global namespace of English names), `props` follow that type's props schema, which the store validates."]
     #[serde(rename = "component")]
     Component {
+        #[doc = "RFC-0051 §5: the catalog version the section was last written against, stamped by the store on a changed section (built-in block types only). Writers' values are ignored; push and import keep them."]
+        #[serde(
+            rename = "catalogVersion",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        catalog_version: ::std::option::Option<CatalogVersion>,
         id: Id,
         #[doc = "Validated against the type's props schema by the store, not by this contract."]
         props: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
@@ -1511,6 +1573,12 @@ pub enum Section {
     Surface {
         #[doc = "The catalog the surface was written for: `<theme>@<major>` (RFC-0018 manifest)."]
         catalog: SurfaceSectionCatalog,
+        #[doc = "RFC-0051 §5: the catalog version the surface was last written against, stamped by the store on a changed section. Writers' values are ignored; push and import keep them. Read-time migrations run from it."]
+        #[serde(
+            rename = "catalogVersion",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        catalog_version: ::std::option::Option<CatalogVersion>,
         components: ::std::vec::Vec<SurfaceComponent>,
         #[doc = "The surface's data model: JSON its components bind to with `{path}` (at most 64 KB serialized; the store enforces the size)."]
         #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]

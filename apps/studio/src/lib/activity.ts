@@ -30,6 +30,9 @@ export const KNOWN_TOOLS = [
   "get_theme_settings",
   "set_theme_settings",
   "list_block_types",
+  // RFC-0051 §4: blocks the site no longer draws
+  "list_broken_blocks",
+  "repair_blocks",
   "get_body",
   "edit_body",
   "diff_node",

@@ -63,7 +63,9 @@ export type AutoCheckCode =
   | "outside-window"
   | "correction"
   /** RFC-0042 §3.5: a live entry gains a derived gate (its collection's expiry) or an earlier one. */
-  | "expires";
+  | "expires"
+  /** RFC-0051 §4: the publish takes an entry live with blocks the site does not draw. */
+  | "drops";
 export interface AutoCheck {
   rule: "low-risk-publish";
   lowRisk: boolean;

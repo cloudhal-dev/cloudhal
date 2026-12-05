@@ -170,6 +170,13 @@ export type Path = string;
  */
 export type Revision = number;
 /**
+ * RFC-0051 §1: a catalog version, `<major>.<minor>`, compared numerically (1.10 > 1.7). Content without one counts as 1.0.
+ *
+ * This interface was referenced by `Site`'s JSON-Schema
+ * via the `definition` "CatalogVersion".
+ */
+export type CatalogVersion = string;
+/**
  * A block inside a page, discriminated by `kind`. Variants are written inline (not via $ref) and `kind` is a single-value string enum so that TypeScript gets a literal union and Rust gets a serde internally-tagged enum.
  *
  * This interface was referenced by `Site`'s JSON-Schema
@@ -1392,6 +1399,10 @@ export interface ComponentSection {
   kind: "component";
   type: string;
   /**
+   * RFC-0051 §5: the catalog version the section was last written against, stamped by the store on a changed section (built-in block types only). Writers' values are ignored; push and import keep them.
+   */
+  catalogVersion?: string;
+  /**
    * Validated against the type's props schema by the store, not by this contract.
    */
   props: {
@@ -1408,6 +1419,10 @@ export interface SurfaceSection {
    * The catalog the surface was written for: `<theme>@<major>` (RFC-0018 manifest).
    */
   catalog: string;
+  /**
+   * RFC-0051 §5: the catalog version the surface was last written against, stamped by the store on a changed section. Writers' values are ignored; push and import keep them. Read-time migrations run from it.
+   */
+  catalogVersion?: string;
   /**
    * @minItems 1
    * @maxItems 200

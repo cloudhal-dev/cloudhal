@@ -3,6 +3,7 @@ import type { SurfaceComponent, SurfaceSection } from "@cloudhal/core-contracts"
 import { BUILT_IN_BLOCK_TYPES, type PropsIssue } from "../blocks.ts";
 import type { Catalog, CatalogEntry } from "./catalog/index.ts";
 import { INPUT_COMPONENTS } from "./catalog/props.ts";
+import { parseCatalogVersion } from "./catalog/version.ts";
 import { checkSurface } from "./checks/index.ts";
 import { isObj } from "./shared.ts";
 
@@ -56,7 +57,9 @@ export interface BodySurface {
   /** The fence's `id` (unique in the body). */
   id: string;
   catalog: string;
-  /** The fence as a surface; its `id` is the fence's. */
+  /** RFC-0051 §5: the info string's `catalogVersion`, when it has a valid one. */
+  catalogVersion?: string;
+  /** The fence as a surface; its `id` is the fence's (and its `catalogVersion`, if any). */
   section: SurfaceSection;
   /** Problems with the fence itself: its info string, lines that are not JSON, entry sources. */
   issues: PropsIssue[];
@@ -95,6 +98,13 @@ export function parseSurfaceFence(
     issues.push({ path: "/info/id", message: "a lower-case id such as pricing" });
   if (!CATALOG_ID.test(catalog))
     issues.push({ path: "/info/catalog", message: "the catalog, such as blog@1 (get_catalog)" });
+  // RFC-0051 §5: the catalog version the fence was written against. `parseCatalogVersion` checks
+  // the length before its anchored, bounded pattern, so a long value costs one comparison.
+  const version = meta.catalogVersion;
+  const catalogVersion =
+    typeof version === "string" && parseCatalogVersion(version) ? version : undefined;
+  if (version !== undefined && catalogVersion === undefined)
+    issues.push({ path: "/info/catalogVersion", message: "a catalog version such as 1.0" });
   const components: SurfaceComponent[] = [];
   const data: Record<string, unknown> = {};
   lines.forEach((raw, i) => {
@@ -123,10 +133,19 @@ export function parseSurfaceFence(
     id,
     kind: "surface",
     catalog,
+    ...(catalogVersion ? { catalogVersion } : {}),
     components,
     ...(Object.keys(data).length ? { data } : {}),
   } as unknown as SurfaceSection;
-  return { id, catalog, section, issues, complete, line };
+  return {
+    id,
+    catalog,
+    ...(catalogVersion ? { catalogVersion } : {}),
+    section,
+    issues,
+    complete,
+    line,
+  };
 }
 
 /**

@@ -9,7 +9,7 @@ import {
   logoAsset,
 } from "@cloudhal/core-ts/chrome";
 import { openLocalStore } from "@cloudhal/core-ts/local";
-import { loadThemeSettings } from "../blocks.ts";
+import { loadBlockRegistry, loadThemeSettings } from "../blocks.ts";
 import { readProjectConfig } from "../config.ts";
 
 export interface ChromeOptions {
@@ -31,7 +31,11 @@ async function withSite<T>(
 ): Promise<T> {
   const cfg = await readProjectConfig(projectDir);
   const themeSettings = await loadThemeSettings(projectDir);
-  const local = await openLocalStore(path.join(projectDir, cfg.dataDir), { themeSettings });
+  // The theme's block types too: the footer region may hold them (RFC-0051 §3 checks fresh names).
+  const local = await openLocalStore(path.join(projectDir, cfg.dataDir), {
+    themeSettings,
+    blocks: await loadBlockRegistry(projectDir),
+  });
   try {
     return await run(local, cfg.siteId);
   } finally {

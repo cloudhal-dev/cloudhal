@@ -82,6 +82,10 @@
         "id": { "$ref": "common.schema.json#/$defs/Id" },
         "kind": { "type": "string", "enum": ["component"] },
         "type": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,40}$" },
+        "catalogVersion": {
+          "$ref": "common.schema.json#/$defs/CatalogVersion",
+          "description": "RFC-0051 §5: the catalog version the section was last written against, stamped by the store on a changed section (built-in block types only). Writers' values are ignored; push and import keep them."
+        },
         "props": {
           "type": "object",
           "description": "Validated against the type's props schema by the store, not by this contract.",
@@ -102,6 +106,10 @@
           "type": "string",
           "description": "The catalog the surface was written for: `<theme>@<major>` (RFC-0018 manifest).",
           "pattern": "^[a-z][a-z0-9-]{0,40}@[0-9]{1,4}$"
+        },
+        "catalogVersion": {
+          "$ref": "common.schema.json#/$defs/CatalogVersion",
+          "description": "RFC-0051 §5: the catalog version the surface was last written against, stamped by the store on a changed section. Writers' values are ignored; push and import keep them. Read-time migrations run from it."
         },
         "components": {
           "type": "array",

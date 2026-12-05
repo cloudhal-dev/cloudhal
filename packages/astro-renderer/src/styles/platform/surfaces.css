@@ -291,7 +291,7 @@ h4.ch-heading {
   @apply text-center;
 }
 [data-align="end"]:is(.ch-heading, .ch-text) {
-  @apply text-right;
+  @apply text-end;
 }
 .ch-figure img {
   @apply w-full rounded-lg object-cover;

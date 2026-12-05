@@ -1,5 +1,62 @@
 # @cloudhal/core-ts
 
+## 0.13.0
+
+### Minor Changes
+
+- ea0f13d: Surface refusals now name what is valid, and repair no longer writes the catalog's example text into pages (#413 P0).
+  
+  - An unknown prop lists the props the component takes: `not a prop; the props are text, level, align, …`.
+  - An unknown component lists its closest catalog names and says that `get_catalog` lists them all.
+  - A missing child id lists the surface's ids.
+  - A wrong child names its type and how to wrap it: `Tabs holds only TabPanel: "x" is a Heading; wrap it in a TabPanel …`.
+  - An `open` or `close` target that is not an overlay lists the surface's overlays.
+  - Repair fills a missing required prop from the example only when it is a setting (a number, true or false, or an enum value). Missing text, lists and bindings stay missing and are refused as `required`. Before, a missing `Disclosure.summary` silently became the example's "Can I cancel any time?" and could reach a published page.
+  - `patch_draft`'s description says so.
+- 8987113: Block names (RFC-0051 §2, ADR-0052). `createBlockRegistry` no longer throws when a theme declares a built-in's name: the built-in wins and the registry logs one `cloudhal.block_name_conflict` line (JSON through `console.warn`). Two theme types with one name still throw.
+  
+  - New subpath `@cloudhal/core-ts/block-names`: `FROZEN_BUILT_IN_BLOCKS` (`callout`, `button`, `embed`, `faq`), `RESERVED_BLOCK_PREFIX` (`ch-`, for every new built-in), `isReservedBlockName`, `isBuiltInBlock`, `isPrimitiveName`, `shadowedPrimitive`, `themeBlockNameProblems` (errors `block_name_reserved`, `block_name_built_in`; warning `block_name_shadows_primitive`) and `blockRenameRefusal`.
+  - `renameBlockType(store, siteId, { from, to, actor, dryRun?, continued?, budget? })` renames a theme block type in the stored drafts: component sections, page surfaces and the footer region, `::`/`:::` directives and ```` ```surface ```` fence components in richText sections, entry bodies and markdown field values and props. It writes through the store's writers (drafts only, CAS), skips a node changed meanwhile, counts uses behind a quote or list marker as `leftovers`, answers `done: false` when its budget runs out, and takes one snapshot after the last write. New invariant code `block_rename_refused`.
+  - `parseOpening` is exported from `directives.ts`.
+- c639669: RFC-0051 §4: `listBrokenBlocks` (the blocks a site no longer draws, in the draft or the published snapshot, paged by node), `repairBrokenBlocks` (the catalog's migrations and the deterministic repairs written to drafts, CAS per node, one snapshot, never a publish), `checkPublishedBlocks` (the deploy audit's counts) and `droppingEntries` (entries a publish would take live with drops). `CatalogSupport.catalog` takes `{ fresh }` to ask the site Worker again.
+- 16505fa: Writes are checked against the catalog of the renderer serving the site (RFC-0051 §3, phase D2). `checkCatalog` runs beside `checkGates` in the page, entry and site writers, only on what a write adds or changes:
+  
+  - A component, block type or directive name written fresh that no registry of the site knows is refused with 422 `unknown_component`; one the site's renderer does not draw yet with 409 `catalog_unsupported`. Both list the nearest names the site knows in `details.issues[].alternatives`. Props and surface refusals add `allowedProps` and `allowedValues` at the failing pointer.
+  - Names already stored are never refused, even when the section around them is edited. Carry-over writers (`carryOver`: edition copies, translations, foreign A2UI imports) keep and report unknown names.
+  - Experimental and deprecated entries are saved and reported through the new `onCatalog` write option (`warnings`, `unknownBlocks`).
+  - Push, pull, import and restore (`checkBundle`, `assertSnapshotCatalog`) refuse a bundle that uses a built-in the target cannot draw, and report other themes' names as `unknownBlocks`.
+  - A site whose Worker gives the admin no confirmed manifest (`CATALOG_UNCONFIRMED`, `SiteCatalog.unconfirmed`) keeps and reports fresh unknown theme block names (lowercase: section types, directives, blocks in surfaces and fences) instead of the 422; an unknown primitive is still refused. Node, the playground and a store without `catalog` refuse both.
+  - Rollback until the next minor: `CLOUDHAL_CATALOG_UNKNOWN=keep` (store option `unknownComponents: "keep"`) keeps and reports fresh unknown names instead of the 422.
+- 9220769: RFC-0051 §3, phase D1 (the catalog handshake's data). `@cloudhal/core-ts/surfaces` gains:
+  - `buildCatalogManifest({ blockTypes, omit, theme })`: the site Worker's catalog manifest (`CATALOG_VERSION`, the primitives, the theme's omit list and its block types as full data, words as per-locale maps, theme types a built-in shadows left out), with a `hash` that is SHA-256 over its canonical JSON (key order never matters), validated with the precompiled `catalog-manifest` validator; `catalogManifestHash` and `manifestBlock`;
+  - `manifestBlockTypes(data)`: the admin's arrival check (the contract, then `checkBlockType` per block; a failing or duplicate block is left out and reported);
+  - `CatalogSupport`, `CATALOG_SUPPORTED` and `CATALOG_BASELINE`, and `siteCatalogOf(store, siteId, { names })` / `catalogOfSite(theme, siteCatalog)`: the catalog of the renderer serving a site, with the store's own registry as the fallback, at the older of the site's version and this release's.
+  
+  `SiteGraphStoreOptions.catalog` (and `SiteGraphStore.catalog`) carries the capability; `openLocalStore` passes `CATALOG_SUPPORTED`. Without it a site counts as catalog 1.0 with the store's `blocks`. Writes are unchanged: they still validate against `SiteGraphStore.blocks` (phase D2 adds `checkCatalog`).
+- 89d9c2b: The surface catalog has a version and stability tiers (RFC-0051 phase A). `@cloudhal/core-ts/surfaces` exports `CATALOG_VERSION` (`"1.0"`), `UNSTAMPED_VERSION`, `compareCatalogVersions` (numeric: 1.10 is newer than 1.7) and each primitive's and built-in block's `since` and `stability` (`PRIMITIVE_META`, `BUILT_IN_BLOCK_META`, `catalogEntryMeta`, `catalogTiers`). Every existing entry is `since: "1.0"`, `stable`.
+  
+  - **Theme blocks** may declare `stability: "stable" | "experimental" | "deprecated"` on a block type (optional; `stable` by default).
+  - **Props** may be marked `deprecated: true`, with `x-replacement: "<prop>"` naming a prop of the same object to use instead. Deprecated props stay valid.
+  - **`catalogPrompt`** now opens with `catalog <theme>@<major> · core 1.0`, tags experimental components, adds one "prefer stable components" line when any exist, and collapses deprecated components and props into one `Do not use: X → Y` line. With an all-stable catalog the prompt grows by 11 characters.
+  
+  **Older CLIs:** a CLI from before this release refuses a theme whose props schemas use `deprecated` or `x-replacement` ("not in the props schema subset"), and ignores a block type's `stability`. Upgrade the CLI (`npx @cloudhal/cli@latest upgrade`) before using them in a theme.
+- 82a8f99: New optional `overlaysHeader` on a theme's block type (RFC-0050 §7): one of `inverse`, `brand`, `accent` or `gradient`, the surface the block paints. A page that opens with such a block can carry a transparent header, which takes that surface's text color, as it does over a painted Band. `checkBlockType` checks the value and requires `where` to include `"section"`. `resolveChrome(site, page, blockTypes)` takes the block types as an optional third argument; without it, only a Band counts, as before. `list_block_types` reports the field, and `get_chrome`'s description names both cases.
+- 9592a16: RFC-0051 §4–§5, phase C. `@cloudhal/core-ts/surfaces` gains:
+  - `Dropped` (`{ where, id, reason, component?, issues }`, reasons `unknown | props | structure | removed`) and `surfaceDrops`, `surfaceDropIndex`, `componentSectionDrop`, `directiveDrop`, `fenceDrop` and `markdownDrops`, which say what stored content does not draw and why;
+  - `migrateSurface(section, fromVersion)`, pure and eval-free, applying the new `REMOVED` and `RENAMED_PROPS` tables (both empty in catalog 1.0) after the section's own `catalogVersion` (`migrateDirective` for `::` directives, which count as unstamped);
+  - a `catalogVersion` read from a ```` ```surface ```` fence's info string (`parseSurfaceFence`).
+  
+  The page and site writers stamp `catalogVersion` on a surface or built-in component section only when the write changes it (compared after migration), ignore writers' values, keep an unchanged section exactly as stored, and check sections in their migrated form. Push and import keep stamps. `patchPage` migrates stored sections before its repairs; repairs move a renamed prop before deleting unknown ones, and `nearestComponent` never guesses for a removed name.
+
+### Patch Changes
+
+- Updated dependencies [c2ee0b1]
+- Updated dependencies [c9b03e4]
+- Updated dependencies [15ac095]
+  - @cloudhal/core-contracts@0.13.0
+  - @cloudhal/schedules@0.13.0
+  - @cloudhal/storage@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes

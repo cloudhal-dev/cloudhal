@@ -45,7 +45,7 @@
   @apply sr-only;
 }
 .ch-skip:focus {
-  @apply not-sr-only fixed top-2 left-2 z-50 rounded bg-white px-3 py-2 text-sm font-medium text-zinc-900 shadow;
+  @apply not-sr-only fixed top-2 start-2 z-50 rounded bg-white px-3 py-2 text-sm font-medium text-zinc-900 shadow;
 }
 #main:focus {
   outline: none;

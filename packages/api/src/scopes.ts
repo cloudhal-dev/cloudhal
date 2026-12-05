@@ -99,6 +99,8 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ],
   // RFC-0051 §2: `cloudhal blocks rename --remote`
   ["POST", "/api/admin/sites/:siteId/blocks/rename", "deploy-token"],
+  // RFC-0051 §4: the deploy audit (`cloudhal deploy`, as the operator)
+  ["POST", "/api/admin/sites/:siteId/catalog/check", "deploy-token"],
   // RFC-0028 §5: `cloudhal media placeholders --remote`
   ["GET", "/api/admin/sites/:siteId/media-placeholders", "deploy-token"],
   ["PUT", "/api/admin/sites/:siteId/media-placeholders/:assetId", "deploy-token"],
@@ -201,6 +203,9 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["POST", `${S}/proposals/:proposalId/preview`, "content:read"],
   // RFC-0015: the block registry, for Studio's section menu and forms
   ["GET", `${S}/block-types`, "content:read"],
+  // RFC-0051 §4: blocks the site no longer draws, and their repair (drafts only)
+  ["GET", `${S}/broken-blocks`, "content:read"],
+  ["POST", `${S}/broken-blocks/repair`, "content:write"],
   ["GET", `${S}/theme-settings`, "content:read"],
   ["PUT", `${S}/theme-settings`, "site:settings"],
   // RFC-0025: the header, footer and brand

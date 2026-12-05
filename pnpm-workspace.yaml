@@ -28,7 +28,7 @@ catalog:
   astro: ^7.4.13
   "@astrojs/cloudflare": 14.4.9
   "@astrojs/starlight": 0.42.6
-  wrangler: 4.169.0
+  wrangler: 4.170.0
   "@tailwindcss/vite": ^4.3.5
   tailwindcss: ^4.3.5
   marked: ^18.1.1
@@ -43,7 +43,7 @@ catalog:
   "@tiptap/extension-list": 3.35.1
   "@tiptap/extensions": 3.35.1
   "@tiptap/suggestion": 3.35.1
-  "@codemirror/view": 6.43.15
+  "@codemirror/view": 6.44.2
   "@codemirror/state": 6.7.6
   "@codemirror/commands": 6.11.1
   "@codemirror/language": 6.13.1
@@ -51,14 +51,14 @@ catalog:
   "@lezer/highlight": 1.2.5
   hono: ^4.13.22
   "@hono/node-server": ^2.1.6
-  better-auth: 1.7.28
+  better-auth: 1.7.29
   # Better Auth's own query builder; @cloudhal/api wraps its SQLite transactions (#342)
   kysely: ^0.29.6
-  "@better-auth/api-key": 1.7.28
-  "@better-auth/core": 1.7.28
-  "@better-auth/oauth-provider": 1.7.28
-  "@better-auth/mcp": 1.7.28
-  "@better-auth/cimd": 1.7.28
+  "@better-auth/api-key": 1.7.29
+  "@better-auth/core": 1.7.29
+  "@better-auth/oauth-provider": 1.7.29
+  "@better-auth/mcp": 1.7.29
+  "@better-auth/cimd": 1.7.29
   jose: 6.2.18
   "@better-auth/utils": 0.5.1
   better-call: 1.4.6
@@ -75,8 +75,8 @@ catalog:
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
   "@tanstack/react-router": ^1.170.46
-  "@tanstack/react-query": ^5.104.5
-  vite: ^8.4.0
+  "@tanstack/react-query": ^5.108.4
+  vite: ^8.4.1
   "@vitejs/plugin-react": ^6.2.1
   "@testing-library/react": ^16.3.3
   "@testing-library/dom": ^10.4.2

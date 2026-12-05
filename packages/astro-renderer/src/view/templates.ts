@@ -27,6 +27,8 @@ export interface SectionsProps {
   readonly blockTypes: readonly BlockType[] | undefined;
   readonly media: ThemeView["media"];
   readonly surfaceSources: SurfaceSourceMap;
+  /** RFC-0051 §4: where drops in these sections sit (the footer region's `footer`). */
+  readonly where?: string;
 }
 
 type WithView<P> = P & { readonly view: ThemeView };
@@ -74,7 +76,7 @@ export function pageParts<S extends ViewThemeStrings>(
   });
   const region = v.chrome.footer.region;
   const parts: Record<string, unknown> = region
-    ? { footerRegion: sections([region], {}, v.regionSources) }
+    ? { footerRegion: { ...sections([region], {}, v.regionSources), where: "footer" } }
     : {};
   if (v.menu) parts.menu = menuPanel(view);
   if (route.kind === "page") parts.sections = sections(route.page.sections, v.entries, v.surfaces);

@@ -19,6 +19,7 @@ import { readProjectConfig } from "../../config.ts";
 import { listSites } from "../site.ts";
 import { pushSite, setPrimaryDomain } from "../sync.ts";
 import type { DeployContext } from "./context.ts";
+import { auditCatalog } from "./finish.ts";
 import type { DeployOptions, DeployResult } from "./options.ts";
 import { analyticsAndComments, buildSite, deploySettings, loadDeploy } from "./prepare.ts";
 import { deployDir, loadOrCreateSecrets, readDeployState, writeDeployState } from "./state.ts";
@@ -159,12 +160,16 @@ export async function deployAttached(options: DeployOptions): Promise<DeployResu
   log(
     `run \`cloudhal deploy\` in ${inst.dir} once, so the installation's Studio sends these sites' cache purges to ${names.site}`,
   );
+  // Until the installation redeploys, its admin may still ask another Worker for these sites'
+  // catalog: the check then warns (catalog_pending) and the deploy goes on.
+  const audited = await auditCatalog(ctx, inst.state.adminUrl, secrets.CLOUDHAL_DEPLOY_TOKEN);
   return {
     dryRun: false,
     ...result,
     ...(siteUrl ? { siteUrl } : {}),
     adminUrl: inst.state.adminUrl,
     pushed,
+    ...audited,
   };
 }
 

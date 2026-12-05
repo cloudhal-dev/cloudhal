@@ -8,7 +8,9 @@ import type { BlockRegistry, PropsSchema } from "./blocks.ts";
 import { rebuildListValues } from "./list-values/backfill.ts";
 import { FIELDS_SUPPORTED } from "./references/definitions.ts";
 import { rebuildEntryRefs } from "./references/rebuild-job.ts";
+import { unknownComponentsFrom } from "./store/catalog-check.ts";
 import { SiteGraphStore, type SiteGraphStoreOptions } from "./store.ts";
+import { CATALOG_SUPPORTED } from "./surfaces/catalog/support.ts";
 
 export interface LocalStore {
   readonly store: SiteGraphStore;
@@ -50,13 +52,18 @@ export async function openLocalStore(
   // RFC-0045 §2.4, rollout step 7: `entry_refs` checked once per site (a safety net; resumes).
   await rebuildEntryRefs(sql);
   const blobs = new FsBlobStore(path.join(dir, "blobs"));
-  // The renderer that serves this store runs in the same process: it enforces gates (S15) and
-  // reads reference and repeater fields (RFC-0045 §1, rollout step 7).
+  // The renderer that serves this store runs in the same process: it enforces gates (S15), reads
+  // reference and repeater fields (RFC-0045 §1, rollout step 7) and draws this release's catalog
+  // with the same block types (RFC-0051 §3).
   const store = new SiteGraphStore({
     sql,
     blobs,
     gates: GATES_ENFORCED,
     fieldTypes: FIELDS_SUPPORTED,
+    catalog: CATALOG_SUPPORTED,
+    // RFC-0051 "Rollback": `CLOUDHAL_CATALOG_UNKNOWN=keep` keeps fresh unknown names (until the
+    // next minor release); the 422 otherwise.
+    unknownComponents: unknownComponentsFrom(process.env.CLOUDHAL_CATALOG_UNKNOWN),
     ...(options.blocks ? { blocks: options.blocks } : {}),
     ...(options.themeSettings ? { themeSettings: options.themeSettings } : {}),
     ...(options.themeDesign ? { themeDesign: options.themeDesign } : {}),

@@ -23,6 +23,7 @@ import {
   referenceTypesSupported,
 } from "./references/definitions.ts";
 import { entryRefsRebuild } from "./references/rebuild.ts";
+import type { CatalogHolder } from "./surfaces/catalog/support.ts";
 import {
   type BundleMedia,
   type NodeRow,
@@ -30,6 +31,7 @@ import {
   type StoragePair,
   SyncConflictError,
 } from "./sync-bundle.ts";
+import { assertSnapshotCatalog } from "./sync-catalog.ts";
 import {
   assertIdsFree,
   assertNodeBody,
@@ -48,6 +50,7 @@ export interface ImportPlanOptions {
   gates?: GateSupport | undefined;
   published?: "source" | "target" | undefined;
   fieldTypes?: FieldTypeSupport | undefined;
+  catalog?: CatalogHolder | undefined;
   /**
    * Return a bootstrap conflict (`conflict`) and missing media (`media.missing`) instead of
    * throwing them (`cloudhal import` before it copies media, and `--dry-run`). Every other
@@ -89,6 +92,11 @@ export interface ImportPlan {
    * them), and those the target's ledger does not yet hold as taken down (an import records them).
    */
   takedowns: { listed: number; bytesHere: string[]; recorded: string[] };
+  /**
+   * RFC-0051 §3: block and component names the target's catalog does not know (another theme's),
+   * in the working nodes or the bodies written: kept as they are, not drawn.
+   */
+  unknownBlocks?: string[];
 }
 
 /** The writes of a planned import, in `importSite`'s order. */
@@ -386,7 +394,7 @@ export async function prepareImport(
 ): Promise<{ plan: ImportPlan; writes: ImportWrites }> {
   const mode = options.mode ?? "bootstrap";
   const { siteId } = bundle;
-  const siteRow = await checkBundle(bundle, options.gates, options.fieldTypes);
+  const { siteRow, unknownBlocks } = await checkBundle(bundle, options);
   await assertTimeZone(to, siteId, bundle);
   const down = await takenDown(to, siteId);
   const media = await mediaOnTarget(to, bundle, { report: options.report === true, down });
@@ -413,6 +421,10 @@ export async function prepareImport(
     siteId,
   });
   await assertSnapshotFieldTypes(siteId, [...blobs, ...held], siteHashes, options.fieldTypes);
+  // RFC-0051 §3: the page, entry and site bodies written, against the target's catalog.
+  const kinds = new Map(refs.flatMap((s) => s.refs.map((r) => [r.hash, r.kind] as const)));
+  const snapshotUnknown = await assertSnapshotCatalog(siteId, blobs, kinds, options.catalog);
+  const unknown = [...new Set([...unknownBlocks, ...snapshotUnknown])].sort();
   await assertSnapshotsBacked(to, bundle, refs);
   const project = await projectToAdd(to, bundle);
   const changes = await nodeChanges(to, bundle, mode, options);
@@ -437,6 +449,7 @@ export async function prepareImport(
     projectAdded: project !== undefined,
     media,
     takedowns: await takedownsOnTarget(to, bundle, down),
+    ...(unknown.length ? { unknownBlocks: unknown } : {}),
   };
   return {
     plan,

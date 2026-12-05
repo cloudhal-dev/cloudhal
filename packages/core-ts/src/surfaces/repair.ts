@@ -1,15 +1,30 @@
-/** Deterministic repairs (RFC-0020 §6, step 2): misspelt components and values, motion. */
+/**
+ * Deterministic repairs (RFC-0020 §6, step 2): misspelt components and values, motion. RFC-0051 §5:
+ * a renamed prop moves to its new name before unknown props are deleted, and a removed
+ * component is never guessed into another one.
+ */
 import type { SurfaceComponent } from "@cloudhal/core-contracts";
 import { isIconNameValue, nearestIcon } from "../icon-names.ts";
 import type { Catalog } from "./catalog/index.ts";
 import { ICON_PROPS } from "./catalog/props.ts";
+import { CATALOG_MIGRATIONS, type CatalogMigrations, removedEntry } from "./catalog/removed.ts";
+import { migrateUse } from "./migrate.ts";
 import { repairMotion } from "./motion.ts";
 import { distance, isObj } from "./shared.ts";
 
 // ── repair (RFC-0020 §6, step 2) ─────────────────────────────────────────────────────────────
-/** The catalog name a misspelt one most likely means: same letters ignoring case, else ≤ 2 edits. */
-export function nearestComponent(name: string, catalog: Catalog): string | undefined {
+/**
+ * The catalog name a misspelt one most likely means: same letters ignoring case, else ≤ 2 edits.
+ * A name the catalog removed (`REMOVED`) is not misspelt: it gets no guess, so a removed
+ * component never turns into a different one (its migration or replacement decides).
+ */
+export function nearestComponent(
+  name: string,
+  catalog: Catalog,
+  tables: CatalogMigrations = CATALOG_MIGRATIONS,
+): string | undefined {
   if (catalog.get(name)) return name;
+  if (removedEntry(name, tables)) return undefined;
   const names = catalog.names();
   const folded = names.find((n) => n.toLowerCase() === name.toLowerCase());
   if (folded) return folded;
@@ -31,6 +46,22 @@ export const isComponentLike = (v: unknown): v is SurfaceComponent =>
   isObj(v) && typeof v.id === "string" && typeof v.component === "string";
 
 /**
+ * RFC-0051 §5: migrations before repairs (a removed component's `migrate`, every renamed prop),
+ * so an old name's value moves instead of being deleted as an unknown prop.
+ */
+function migrateWritten(
+  c: SurfaceComponent,
+  tables: CatalogMigrations,
+  notes: string[],
+): SurfaceComponent {
+  if (c.props !== undefined && !isObj(c.props)) return c;
+  const m = migrateUse(c.component, c.props ?? {}, "0.0", tables);
+  if (!m) return c;
+  notes.push(...m.notes.map((n) => `${c.id}: ${n}`));
+  return { ...c, component: m.name, props: m.props };
+}
+
+/**
  * Deterministic repairs of one component a model wrote: the nearest catalog name, unknown props
  * dropped, missing required settings from the type's example. Every repair is reported. Only a
  * setting is filled (a number, a true/false, one of an enum): text, lists and bindings are what
@@ -40,6 +71,7 @@ export const isComponentLike = (v: unknown): v is SurfaceComponent =>
 export function repairComponent(
   c: SurfaceComponent,
   catalog: Catalog,
+  tables: CatalogMigrations = CATALOG_MIGRATIONS,
 ): { component: SurfaceComponent; notes: string[] } {
   const notes: string[] = [];
   let next: SurfaceComponent = c;
@@ -55,9 +87,10 @@ export function repairComponent(
       notes.push(...m.notes);
     }
   }
-  const name = nearestComponent(c.component, catalog);
-  if (name && name !== c.component) {
-    notes.push(`${c.id}: component "${c.component}" → "${name}"`);
+  next = migrateWritten(next, tables, notes);
+  const name = nearestComponent(next.component, catalog, tables);
+  if (name && name !== next.component) {
+    notes.push(`${c.id}: component "${next.component}" → "${name}"`);
     next = { ...next, component: name };
   }
   const entry = catalog.get(next.component);
@@ -104,22 +137,26 @@ export function repairComponent(
 }
 
 /** Repairs every component inside a value an operation carries (a component, a list, a surface). */
-export function repairValue(value: unknown, catalog: Catalog): { value: unknown; notes: string[] } {
+export function repairValue(
+  value: unknown,
+  catalog: Catalog,
+  tables: CatalogMigrations = CATALOG_MIGRATIONS,
+): { value: unknown; notes: string[] } {
   if (isComponentLike(value)) {
-    const r = repairComponent(value, catalog);
+    const r = repairComponent(value, catalog, tables);
     return { value: r.component, notes: r.notes };
   }
   if (Array.isArray(value)) {
     const notes: string[] = [];
     const out = value.map((v) => {
-      const r = repairValue(v, catalog);
+      const r = repairValue(v, catalog, tables);
       notes.push(...r.notes);
       return r.value;
     });
     return { value: out, notes };
   }
   if (isObj(value) && value.kind === "surface" && Array.isArray(value.components)) {
-    const r = repairValue(value.components, catalog);
+    const r = repairValue(value.components, catalog, tables);
     return { value: { ...value, components: r.value }, notes: r.notes };
   }
   return { value, notes: [] };

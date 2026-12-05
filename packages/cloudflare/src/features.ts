@@ -7,16 +7,27 @@
  */
 import { AVAILABILITY_GATES_VERSION, type GateSupport } from "@cloudhal/core-ts/availability";
 import { type FieldTypeSupport, REFERENCE_TYPES_VERSION } from "@cloudhal/core-ts/fields";
+import { type CatalogSupport, parseCatalogVersion } from "@cloudhal/core-ts/surfaces";
+import { type CatalogConfirmations, type CatalogFeature, siteCatalogSupport } from "./catalog.ts";
 import type { SiteFetch } from "./purge.ts";
 import { type SiteRoutesEnv, siteWorkerFor } from "./site-routes.ts";
 
 const FEATURES_URL = "https://site.internal/__cloudhal/features";
 
+/** `catalog: { version, hash }` (RFC-0051 §3) when it is well formed. */
+function catalogFeature(v: unknown): CatalogFeature | undefined {
+  const c = v as { version?: unknown; hash?: unknown } | undefined;
+  if (typeof c?.version !== "string" || !parseCatalogVersion(c.version)) return undefined;
+  if (typeof c.hash !== "string" || c.hash.length !== 64 || !/^[0-9a-f]+$/.test(c.hash))
+    return undefined;
+  return { version: c.version, hash: c.hash };
+}
+
 /** The features the site Worker reports, or `undefined` when it does not answer (older Workers). */
 export async function siteFeatures(
   fetch: SiteFetch,
   token: string,
-): Promise<{ gates?: number; fields?: number } | undefined> {
+): Promise<{ gates?: number; fields?: number; catalog?: CatalogFeature } | undefined> {
   const res = await fetch(FEATURES_URL, {
     method: "GET",
     headers: { authorization: `Bearer ${token}` },
@@ -26,11 +37,13 @@ export async function siteFeatures(
     return undefined;
   }
   const body = (await res.json().catch(() => undefined)) as
-    | { gates?: unknown; fields?: unknown }
+    | { gates?: unknown; fields?: unknown; catalog?: unknown }
     | undefined;
+  const catalog = catalogFeature(body?.catalog);
   return {
     ...(typeof body?.gates === "number" ? { gates: body.gates } : {}),
     ...(typeof body?.fields === "number" ? { fields: body.fields } : {}),
+    ...(catalog ? { catalog } : {}),
   };
 }
 
@@ -126,6 +139,8 @@ export interface SiteConfirmations {
   gates: Record<string, number>;
   /** The `fields` version each site Worker reported, from 2 (RFC-0045); absent: none yet. */
   fields: Record<string, number>;
+  /** RFC-0051 §3: each site Worker's catalog manifest, as a registry; absent: none is kept. */
+  catalog?: CatalogConfirmations;
 }
 
 /** The site Worker serving one site: its binding's name and a fetch to it. */
@@ -136,16 +151,17 @@ export interface SiteWorkerRoute {
 
 /**
  * The store's capabilities, each asked of the site Worker that serves the site in question
- * (`route`) and remembered for that Worker in `confirmed`: time gates (S15) and reference and
- * repeater fields (RFC-0045 §1). A site with no site Worker is refused both, never asked; a
- * refusal or a failed probe is not remembered, so it is asked again.
+ * (`route`) and remembered for that Worker in `confirmed`: time gates (S15), reference and
+ * repeater fields (RFC-0045 §1) and the catalog (RFC-0051 §3, `catalog.ts`). A site with no site
+ * Worker is refused gates and fields and counts as catalog 1.0, never asked; a refusal or a failed
+ * probe is not remembered, so it is asked again.
  */
 export function siteSupport(options: {
   readonly route: (siteId: string) => SiteWorkerRoute | undefined;
   readonly token: string | undefined;
   readonly confirmed: SiteConfirmations;
   readonly log?: (line: string) => void;
-}): { gates: GateSupport; fieldTypes: FieldTypeSupport } {
+}): { gates: GateSupport; fieldTypes: FieldTypeSupport; catalog: CatalogSupport } {
   const { route, token, confirmed, log } = options;
   const common = (siteId: string) => {
     const r = route(siteId);
@@ -176,6 +192,13 @@ export function siteSupport(options: {
         }).supported(siteId, version);
       },
     },
+    catalog: siteCatalogSupport({
+      route,
+      token,
+      held: confirmed.catalog ?? {},
+      features: async (fetch, t) => (await siteFeatures(fetch, t))?.catalog,
+      ...(log ? { log } : {}),
+    }),
   };
 }
 

@@ -9,6 +9,7 @@ import {
   SURFACE_STYLES,
   TONE_SURFACE,
 } from "@cloudhal/core-ts/surfaces";
+import { kitWord } from "../kit-words.ts";
 import { escapeHtml } from "../markdown.ts";
 import type { MediaContext } from "../media.ts";
 import type { SurfaceNode } from "./tree.ts";
@@ -125,8 +126,8 @@ export function fieldExtras(
 }
 
 /** An overlay's close button (Invoker Commands; the overlay module where they are missing). */
-export function closeButton(id: string, tr: boolean, media?: MediaContext): string {
-  return `<button type="button" class="ch-dialog__close" command="close" commandfor="${id}" aria-label="${tr ? "Kapat" : "Close"}">${iconOf("close", media)}</button>`;
+export function closeButton(id: string, media?: MediaContext): string {
+  return `<button type="button" class="ch-dialog__close" command="close" commandfor="${id}" aria-label="${escapeHtml(kitWord(media?.locale ?? "en", "dialogClose"))}">${iconOf("close", media)}</button>`;
 }
 
 /** RFC-0026: an icon in the site's weight and the theme's drawings. */

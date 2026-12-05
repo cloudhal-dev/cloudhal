@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "1.2",
+  "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "blocks": [
+    {
+      "name": "pull-quote",
+      "title": { "en": "Pull quote" },
+      "where": ["section"],
+      "stability": "deprecated",
+      "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "quote": { "type": "string", "maxLength": 500 },
+          "cite": { "type": "string", "deprecated": true, "x-replacement": "source" },
+          "source": { "type": "string", "maxLength": 200 }
+        }
+      },
+      "example": { "props": { "quote": "Less, but better.", "source": "Dieter Rams" } }
+    }
+  ]
+}

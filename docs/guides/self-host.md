@@ -111,6 +111,7 @@ location / {
 | `CLOUDHAL_PREVIEW_SECRET` | Also signs the image URLs of Studio's previews (`/api/sites/<site>/preview-media/…`, valid 6 to 12 hours), which Studio serves itself because the site's `/media/…` lives on another host. Unset, a key derived from `BETTER_AUTH_SECRET` signs them. Rotating either only makes open previews reload their images. |
 | `CLOUDHAL_UPLOAD_SECRET` | Optional, at least 32 characters (`_FILE` works too): signs agents' upload links ([agent uploads](agent-uploads.md)). Unset, the preview secret signs them. |
 | `CLOUDHAL_AGENT_UPLOADS`, `CLOUDHAL_AGENT_UPLOAD_BYTES` | `off` turns agents' upload links off; a cap per file in bytes (default 25 MB, at most 100 MB). |
+| `CLOUDHAL_CATALOG_UNKNOWN` | `keep`: writes that add a component name the site does not know keep it and report it instead of the 422 `unknown_component` ([upgrading](../start/upgrading.md#upgrade-a-project)). Until the next minor release. |
 | `CLOUDHAL_SMTP_URL` | The SMTP server for invites and password resets ([mail](#mail)): `smtp://user:password@host:587` (STARTTLS) or `smtps://…:465`. `_FILE` works too. Unset, mail is off. |
 | `CLOUDHAL_MAIL_FROM`, `CLOUDHAL_MAIL_FROM_NAME` | The one sender address mail goes out from, and its display name. The address is required with `CLOUDHAL_SMTP_URL`. |
 | `CLOUDHAL_SMTP_CA_FILE` | PEM certificates to trust besides the browser CAs, for a relay with a private CA. |

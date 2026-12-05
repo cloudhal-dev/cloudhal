@@ -1,5 +1,57 @@
 # @cloudhal/api
 
+## 0.13.0
+
+### Minor Changes
+
+- 1cf292b: `POST /api/admin/sites/:siteId/blocks/rename` ← `{ from, to, dryRun?, continued? }` (deployment token, as the operator) runs `renameBlockType` for `cloudhal blocks rename --remote` (RFC-0051 §2). A refused rename answers 422 `block_rename_refused`. The playground denies it with the rest of `/api/admin/*`.
+- c639669: RFC-0051 §4: `GET /api/sites/:siteId/broken-blocks` (`content:read`) and `POST /api/sites/:siteId/broken-blocks/repair` (`content:write`; drafts only, one snapshot, audited as `repair_blocks`), and the deploy audit `POST /api/admin/sites/:siteId/catalog/check` (deploy token, as the operator): it waits briefly for the site Worker to report the deployed catalog hash, then counts the published drops into an audit row `catalog.check`; 409 `catalog_pending` when the hash does not match in time, `catalog_unavailable` when the deployment asks no site Worker.
+- 16505fa: `unknown_component` answers 422 and `catalog_unsupported` 409 (RFC-0051 §3). Build chat builds against the site's own catalog and passes the store's catalog refusals to the model as lines naming what fits, without reading the page again. Push (`PUT /api/admin/sites/:siteId/bundle`) checks the bundle against the site Worker's catalog: 409 `catalog_unsupported` for a built-in it cannot draw, other names kept and reported as `unknownBlocks`.
+
+### Patch Changes
+
+- 298a75c: RFC-0051 §3: `get_catalog`, `list_block_types` and `GET /api/sites/:siteId/block-types` read the registry of the renderer serving the site (`siteCatalogOf`): on an admin Worker an attached site's own theme blocks, without the installation's; `get_catalog`'s `catalogVersion` is the site's. `patch_draft`, `import_surface` and the `unknownBlocks` reports still use the installation's bundle, as the store's validation does, until phase D2.
+- Updated dependencies [ea0f13d]
+- Updated dependencies [8987113]
+- Updated dependencies [f50db86]
+- Updated dependencies [c639669]
+- Updated dependencies [c639669]
+- Updated dependencies [c639669]
+- Updated dependencies [16505fa]
+- Updated dependencies [16505fa]
+- Updated dependencies [9220769]
+- Updated dependencies [298a75c]
+- Updated dependencies [8224972]
+- Updated dependencies [c2ee0b1]
+- Updated dependencies [ff334fc]
+- Updated dependencies [89d9c2b]
+- Updated dependencies [2ba1204]
+- Updated dependencies [62211e1]
+- Updated dependencies [a429cc5]
+- Updated dependencies [b0a0e9f]
+- Updated dependencies [82a8f99]
+- Updated dependencies [c9b03e4]
+- Updated dependencies [3b7502d]
+- Updated dependencies [7d1188f]
+- Updated dependencies [00fccd0]
+- Updated dependencies [a788644]
+- Updated dependencies [4759626]
+- Updated dependencies [fdbbadf]
+- Updated dependencies [a4d8e42]
+- Updated dependencies [15ac095]
+- Updated dependencies [9592a16]
+- Updated dependencies [941787e]
+- Updated dependencies [19d3756]
+  - @cloudhal/core-ts@0.13.0
+  - @cloudhal/mcp-server@0.13.0
+  - @cloudhal/astro-renderer@0.13.0
+  - @cloudhal/agent-runtime@0.13.0
+  - @cloudhal/core-contracts@0.13.0
+  - @cloudhal/comments@0.13.0
+  - @cloudhal/analytics@0.13.0
+  - @cloudhal/schedules@0.13.0
+  - @cloudhal/storage@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes

@@ -19,6 +19,7 @@ import { planLeave } from "../references/leave.ts";
 import { dropEntryRefsStatement } from "../references/rebuild.ts";
 import { canonicalReferences } from "../references/writer.ts";
 import { canonicalTerms } from "../taxonomy.ts";
+import { checkEntryBody } from "./catalog-check.ts";
 import { entersCollection, planNewCollection } from "./collection-paths.ts";
 import type { StoreContext } from "./context.ts";
 import { normalizeWrite, planEntryFields } from "./entry-fields.ts";
@@ -26,7 +27,6 @@ import { planEntryIntegrity } from "./entry-integrity.ts";
 import { planSourceForward } from "./source-forward.ts";
 import { checkLocalizedNode } from "./translations.ts";
 import type { NodeWriteOptions } from "./types.ts";
-import { checkBodyDirectives } from "./validation.ts";
 
 export class EntryEngine {
   readonly #ctx: StoreContext;
@@ -88,7 +88,7 @@ export class EntryEngine {
     if (stored)
       await assertUnlocked(this.#ctx.sql, stored.siteId, [stored.id], options.releaseEdit);
     if (draft.body.format === "markdown") {
-      checkBodyDirectives(this.#ctx.graph.blocks, draft.body.value, "body");
+      await checkEntryBody(this.#ctx, { draft, stored }, options); // RFC-0051 §3
       const previous = stored?.body.format === "markdown" ? stored.body : undefined;
       const index = await indexMarkdown({
         markdown: draft.body.value,

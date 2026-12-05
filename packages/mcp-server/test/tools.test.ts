@@ -46,6 +46,9 @@ describe("Cloudhal tools (SDK-independent)", () => {
       // RFC-0020 §9
       "import_surface",
       "export_surface",
+      // RFC-0051 §4
+      "list_broken_blocks",
+      "repair_blocks",
       "delete_page",
       "list_entries",
       "get_entry",

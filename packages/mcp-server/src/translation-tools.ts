@@ -24,6 +24,12 @@ import {
   type TranslationGroup,
 } from "@cloudhal/core-ts";
 import {
+  type CatalogOutput,
+  catalogReport,
+  catalogWarnings,
+  unknownBlocks,
+} from "./catalog-report.ts";
+import {
   autoSnapshot,
   id,
   mapError,
@@ -232,6 +238,8 @@ const saveTranslationTool: ToolDefinition = {
       node: { oneOf: [PAGE, ENTRY] },
       checks: { type: "array", items: { type: "object" } },
       snapshot: SNAPSHOT,
+      unknownBlocks,
+      warnings: catalogWarnings,
     },
     ["node", "checks", "snapshot"],
   ),
@@ -333,14 +341,14 @@ const saveTranslationTool: ToolDefinition = {
           ...(glossary ? { glossaryRev: glossary.rev } : {}),
         },
       };
-      const node = await writeTranslation(
+      const { node, catalog } = await writeTranslation(
         ctx,
         target.id,
         { ...draft, translation: withChecks } as Localized,
         existing,
       );
       const snapshot = await autoSnapshot(ctx, target.id, "save_translation");
-      return { node, checks, snapshot };
+      return { node, checks, snapshot, ...catalog };
     } catch (e) {
       mapError(e);
     }
@@ -377,13 +385,12 @@ async function targetOf(ctx: ToolContext, site: Site, targetSiteId: unknown): Pr
 /** The source gains `translation: { group: its id, method: "original" }`. */
 async function markOriginal(ctx: ToolContext, source: Localized): Promise<Localized> {
   const translation: Translation = { group: source.id, method: "original" };
+  // RFC-0051 §3: only the group changes; the source's names are its own, carried as they are.
+  const options = { writer: mcpWriter(ctx), carryOver: true };
   try {
     if ("sections" in source)
-      return await ctx.store.updatePage({ ...source, translation }, { writer: mcpWriter(ctx) });
-    return await ctx.store.updateContentEntry(
-      { ...source, translation },
-      { writer: mcpWriter(ctx) },
-    );
+      return await ctx.store.updatePage({ ...source, translation }, options);
+    return await ctx.store.updateContentEntry({ ...source, translation }, options);
   } catch (e) {
     mapError(e);
   }
@@ -447,26 +454,29 @@ function translatedCover(
   return fresh ? { ...cover, alt: "" } : cover;
 }
 
-/** Creates the translation or updates the existing one (CAS on its `rev`). */
+/**
+ * Creates the translation or updates the existing one (CAS on its `rev`). RFC-0051 §3: a
+ * carry-over writer, so names the target site does not know are kept and reported (`catalog`).
+ */
 async function writeTranslation(
   ctx: ToolContext,
   siteId: string,
   node: Localized,
   existing: Localized | undefined,
-): Promise<Localized> {
-  const writer = { writer: mcpWriter(ctx) };
-  if (existing && "sections" in node) return ctx.store.updatePage(node, writer);
-  if (existing) return ctx.store.updateContentEntry(node as ContentEntry, writer);
+): Promise<{ node: Localized; catalog: CatalogOutput }> {
+  const report = catalogReport(true);
+  const done = (saved: Localized) => ({ node: saved, catalog: report.output() });
+  const writer = { writer: mcpWriter(ctx), ...report.options };
+  if (existing && "sections" in node) return done(await ctx.store.updatePage(node, writer));
+  if (existing) return done(await ctx.store.updateContentEntry(node as ContentEntry, writer));
   const { id: _id, rev: _rev, createdAt: _c, updatedAt: _u, schemaVersion: _s, ...fresh } = node;
   if ("sections" in node) {
     const site = await requireSite(ctx, siteId);
-    return (await ctx.store.createPage(site, fresh as Page, writer)).page;
+    return done((await ctx.store.createPage(site, fresh as Page, writer)).page);
   }
   const { publishedAt: _p, corrections: _k, ...entry } = fresh as ContentEntry;
-  return ctx.store.createContentEntry(
-    { ...entry, author: ctx.principal.actor } as ContentEntry,
-    writer,
-  );
+  const author = ctx.principal.actor;
+  return done(await ctx.store.createContentEntry({ ...entry, author } as ContentEntry, writer));
 }
 
 const listStaleTool: ToolDefinition = {

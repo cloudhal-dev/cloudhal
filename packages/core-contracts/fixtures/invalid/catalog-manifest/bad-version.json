@@ -1,0 +1,8 @@
+{
+  "reason": "catalogVersion is <major>.<minor> without leading zeros",
+  "data": {
+    "schemaVersion": 1,
+    "catalogVersion": "01.0",
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

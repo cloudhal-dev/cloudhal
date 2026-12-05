@@ -525,6 +525,7 @@ describe("patchPage", () => {
         path: "/sections/0/components/0/component",
         message:
           '"Hologram" is not in the catalog (blog@1). Closest: Columns, Dialog, Grid; get_catalog lists all 48',
+        alternatives: ["Columns", "Dialog", "Grid"],
       },
     ]);
     expect(run([{ op: "remove", path: "/sections/3" }])[0]).toMatchObject({
@@ -535,7 +536,7 @@ describe("patchPage", () => {
 });
 
 describe("store: surface sections (RFC-0020 §1)", () => {
-  it("stores valid surfaces, refuses broken ones with pointers, keeps unknown components", async () => {
+  it("stores valid surfaces, refuses broken ones with pointers and fresh unknown components", async () => {
     const { MemoryBlobStore } = await import("@cloudhal/storage");
     const { BetterSqlite3Driver } = await import("@cloudhal/storage/sqlite");
     const { SiteGraphStore, seedStarterSite, InvariantError } = await import("../src/index.ts");
@@ -571,10 +572,24 @@ describe("store: surface sections (RFC-0020 §1)", () => {
       code: "invalid_surface",
       details: { issues: [{ path: "/sections/2/components/0/props/text", message: "required" }] },
     });
-    const kept = await store.updatePage({
+    // RFC-0051 §3: a fresh unknown name is refused with alternatives; a carry-over writer keeps it.
+    const hologram = {
       ...saved,
       sections: [...home.sections, surface([{ id: "root", component: "hologram" }])],
+    };
+    await expect(store.updatePage(hologram)).rejects.toMatchObject({
+      code: "unknown_component",
+      details: {
+        issues: [
+          {
+            path: "/sections/2/components/0/component",
+            name: "hologram",
+            alternatives: ["Columns", "Dialog", "Grid"],
+          },
+        ],
+      },
     });
+    const kept = await store.updatePage(hologram, { carryOver: true });
     expect(kept.sections.at(-1)).toMatchObject({ kind: "surface" });
   });
 });

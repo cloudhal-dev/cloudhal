@@ -2,6 +2,7 @@ import { visibleSites } from "@cloudhal/agent-runtime";
 /** Site and page tools: list, read, create, update and delete pages. */
 
 import type { Page, Section } from "@cloudhal/core-contracts";
+import { catalogReport, catalogWarnings, unknownBlocks } from "./catalog-report.ts";
 import {
   autoSnapshot,
   id,
@@ -22,8 +23,6 @@ import {
   SITE,
   SNAPSHOT,
   sectionInput,
-  unknownBlocks,
-  unknownBlocksOf,
 } from "./content-shared.ts";
 import { menuHint, menuItemsHiddenBy } from "./menu-tools.ts";
 import { checkSectionQueries } from "./section-queries.ts";
@@ -132,7 +131,14 @@ const createPageTool: ToolDefinition = {
     ["siteId", "path", "title"],
   ),
   outputSchema: obj(
-    { page: PAGE, site: SITE, snapshot: SNAPSHOT, hint: { type: "string" }, unknownBlocks },
+    {
+      page: PAGE,
+      site: SITE,
+      snapshot: SNAPSHOT,
+      hint: { type: "string" },
+      unknownBlocks,
+      warnings: catalogWarnings,
+    },
     ["page", "site", "snapshot"],
   ),
   annotations: {
@@ -146,6 +152,7 @@ const createPageTool: ToolDefinition = {
   handler: async (a, ctx) => {
     assertNoHtmlSections(a.sections);
     const site = await requireSite(ctx, a.siteId as string);
+    const report = catalogReport();
     try {
       const result = await ctx.store.createPage(
         site,
@@ -158,7 +165,7 @@ const createPageTool: ToolDefinition = {
           sections: (a.sections as Section[] | undefined) ?? [],
           ...(a.seo ? { seo: a.seo as Seo } : {}),
         },
-        { writer: mcpWriter(ctx) },
+        { writer: mcpWriter(ctx), ...report.options },
       );
       const snapshot = await autoSnapshot(ctx, site.id, "create_page");
       const hint = await menuHint(ctx, site.id, { kind: "page", id: result.page.id });
@@ -166,7 +173,7 @@ const createPageTool: ToolDefinition = {
         ...result,
         snapshot,
         ...(hint ? { hint } : {}),
-        ...unknownBlocksOf(ctx, { sections: result.page.sections }),
+        ...report.output(),
       };
     } catch (e) {
       mapError(e);
@@ -210,7 +217,10 @@ const updatePageTool: ToolDefinition = {
     },
     ["siteId", "pageId", "rev"],
   ),
-  outputSchema: obj({ page: PAGE, snapshot: SNAPSHOT, unknownBlocks }, ["page", "snapshot"]),
+  outputSchema: obj({ page: PAGE, snapshot: SNAPSHOT, unknownBlocks, warnings: catalogWarnings }, [
+    "page",
+    "snapshot",
+  ]),
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -256,8 +266,9 @@ const updatePageTool: ToolDefinition = {
       ...(a.seo ? { seo: a.seo as Seo } : {}),
       ...(a.status ? { status: a.status as Page["status"] } : {}),
     };
+    const report = catalogReport();
     try {
-      const saved = await ctx.store.updatePage(next, { writer: mcpWriter(ctx) });
+      const saved = await ctx.store.updatePage(next, { writer: mcpWriter(ctx), ...report.options });
       const snapshot = await autoSnapshot(ctx, page.siteId, "update_page");
       await notifyBuild(() =>
         ctx.build?.pageChanged({
@@ -267,7 +278,7 @@ const updatePageTool: ToolDefinition = {
           actor: ctx.principal.actor,
         }),
       );
-      return { page: saved, snapshot, ...unknownBlocksOf(ctx, { sections: saved.sections }) };
+      return { page: saved, snapshot, ...report.output() };
     } catch (e) {
       mapError(e);
     }

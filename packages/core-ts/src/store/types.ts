@@ -6,6 +6,8 @@ import type { BlockRegistry, PropsSchema } from "../blocks.ts";
 import type { BlockWriter } from "../body-index.ts";
 import type { FieldTypeSupport } from "../references/definitions.ts";
 import type { SearchProvider } from "../search-provider.ts";
+import type { CatalogSupport } from "../surfaces/catalog/support.ts";
+import type { CatalogWarning } from "../surfaces/catalog/verdict.ts";
 
 export interface SiteGraphStoreOptions {
   readonly sql: SqlDriver;
@@ -58,6 +60,52 @@ export interface SiteGraphStoreOptions {
    * (`openLocalStore`) and the playground `FIELDS_SUPPORTED`.
    */
   readonly fieldTypes?: FieldTypeSupport;
+  /**
+   * RFC-0051 §3: the catalog the renderer serving a site draws (`siteCatalogOf`). The admin
+   * Worker passes the site Worker's manifest per binding (`siteCatalogSupport`); Node stores
+   * (`openLocalStore`) and the playground `CATALOG_SUPPORTED`. Without it every site counts as
+   * catalog 1.0 with this store's `blocks`. The catalog tools, `/block-types` and the writers'
+   * `checkCatalog` read it.
+   */
+  readonly catalog?: CatalogSupport;
+  /**
+   * RFC-0051 "Rollback": `keep` turns the writers' 422 `unknown_component` for a name no registry
+   * of the site knows back into keep-and-report (`unknownBlocks`), as before phase D2. Default
+   * `refuse`. Deployments set it with `CLOUDHAL_CATALOG_UNKNOWN=keep` (`unknownComponentsFrom`);
+   * it is there until the next minor release.
+   */
+  readonly unknownComponents?: UnknownComponents;
+}
+
+/** What a fresh name no registry of the site knows gets (RFC-0051 "Rollback"). */
+export type UnknownComponents = "refuse" | "keep";
+
+/** What `checkCatalog` found in a write it let through (RFC-0051 §3). */
+export interface CatalogReport {
+  /** Experimental or deprecated entries the write used fresh: saved, and said so. */
+  readonly warnings: readonly CatalogWarning[];
+  /**
+   * Block types the written node uses that the site's registry does not know: stored ones, a
+   * carry-over writer's, or fresh ones under the rollback flag. Kept, not drawn (RFC-0015 §7).
+   */
+  readonly unknownBlocks: readonly string[];
+}
+
+/** RFC-0051 §3: how a write meets the catalog rules. */
+export interface CatalogWriteOptions {
+  /**
+   * The write carries names in from another node (RFC-0034 cross-site copies, `save_translation`
+   * and translation groups, `import_surface` with another A2UI catalog): names no registry of the
+   * site knows, or that its renderer does not draw yet, are kept and reported, not refused.
+   */
+  readonly carryOver?: boolean;
+  /** Called with what the check found, once the write's checks passed. */
+  readonly onCatalog?: (report: CatalogReport) => void;
+}
+
+/** `updateSite`'s options: the MCP precheck, and the catalog rules for the footer region. */
+export interface SiteWriteOptions extends CatalogWriteOptions {
+  readonly dryRun?: boolean;
 }
 
 /**
@@ -74,7 +122,7 @@ export interface PublishChange {
  * re-approve": the node may change while held by that release (and only that one, not running);
  * the caller re-pins the item right after (`ReleaseService.editHeld…`). Agents never pass it.
  */
-export interface NodeWriteOptions {
+export interface NodeWriteOptions extends CatalogWriteOptions {
   readonly releaseEdit?: string;
   /** Who is writing: the provenance of body blocks this write changes (RFC-0014 §3). */
   readonly writer?: BlockWriter;

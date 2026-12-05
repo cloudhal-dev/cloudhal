@@ -23,6 +23,11 @@
       "description": "RFC 3339 / ISO 8601 instant in UTC.",
       "format": "date-time"
     },
+    "CatalogVersion": {
+      "type": "string",
+      "description": "RFC-0051 §1: a catalog version, `<major>.<minor>`, compared numerically (1.10 > 1.7). Content without one counts as 1.0.",
+      "pattern": "^(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,3})$"
+    },
     "Revision": {
       "type": "integer",
       "description": "Monotonic per-node revision used for optimistic locking (compare-and-swap on write).",

@@ -88,9 +88,44 @@ describe("renderSurface (RFC-0020)", () => {
       '<fieldset class="ch-radio ch-toggle-field"><legend class="ch-field__label">Billing</legend><div class="ch-toggle">',
     );
     expect(labelled).not.toContain("aria-label");
-    expect(toggle({ options: ["monthly", "yearly"], value: { path: "/billing" } })).toContain(
-      '<div class="ch-toggle" role="radiogroup">',
+    // Without a label there is no name, so no radiogroup role (ARIA requires a name; #413 P0).
+    const bare = toggle({ options: ["monthly", "yearly"], value: { path: "/billing" } });
+    expect(bare).toContain('<div class="ch-toggle"><label class="ch-toggle__option">');
+    expect(bare).not.toContain("radiogroup");
+  });
+
+  it("shows every tab panel past the 24 the platform CSS can switch between (#413 P0)", () => {
+    const many = (n: number) =>
+      renderSurface(
+        surface([
+          { id: "root", component: "Stack", children: ["tabs"] },
+          {
+            id: "tabs",
+            component: "Tabs",
+            children: Array.from({ length: n }, (_, i) => `p${i}`),
+          },
+          ...Array.from({ length: n }, (_, i) => ({
+            id: `p${i}`,
+            component: "TabPanel",
+            props: { label: `Tab ${i + 1}` },
+          })),
+        ]),
+      );
+    expect(many(24)).toContain('<div class="ch-tabs" data-count="24">');
+    expect(many(25)).toContain('<div class="ch-tabs" data-count="25" data-overflow>');
+  });
+
+  it("keeps a slider's name its label: the shown value is hidden from assistive technology", () => {
+    const html = renderSurface(
+      surface([
+        {
+          id: "root",
+          component: "Slider",
+          props: { label: "Seats", min: 1, max: 10, value: 5 },
+        },
+      ]),
     );
+    expect(html).toContain('<output class="ch-slider__value" aria-hidden="true">5</output>');
   });
 
   it("draws tabs and disclosures that work without JavaScript", () => {
@@ -131,16 +166,17 @@ describe("renderSurface (RFC-0020)", () => {
     expect(html).toContain("Careful.");
   });
 
-  it("labels unknown components and theme blocks in previews only", () => {
+  it("labels unknown components in place in previews, and marks them on the site", () => {
     const s = surface([
       { id: "root", component: "Stack", children: ["x"] },
       { id: "x", component: "hologram" },
     ]);
     expect(renderSurface(s)).toBe(
-      '<section class="ch-surface" data-section-id="sec_surface0001" data-kind="surface" data-catalog="blog@1"><div class="ch-stack"></div></section>',
+      '<section class="ch-surface" data-section-id="sec_surface0001" data-kind="surface" data-catalog="blog@1"><div class="ch-stack"><template data-ch-dropped="sec_surface0001/x" data-reason="unknown"></template></div></section>',
     );
-    expect(renderSurface(s, { preview: true })).toContain("hologram: unknown block type");
-    expect(renderSectionHtml(s)).toContain("hologram: unknown block type");
+    const preview = "hologram is not shown: this site has no block of that name.";
+    expect(renderSurface(s, { preview: true })).toContain(preview);
+    expect(renderSectionHtml(s)).toContain(preview);
   });
 
   it("marks components with their ids in previews only (Build view picking, RFC-0020 §6)", () => {
@@ -156,9 +192,11 @@ describe("renderSurface (RFC-0020)", () => {
     expect(renderSurface(s)).not.toContain("data-component-id");
   });
 
-  it("draws nothing for a surface whose root has not arrived", () => {
+  it("draws only a structure marker for a surface without a root", () => {
     expect(surfaceTree(surface([{ id: "a", component: "Divider" }])).root).toBeUndefined();
-    expect(renderSurface(surface([{ id: "a", component: "Divider" }]))).toBe("");
+    expect(renderSurface(surface([{ id: "a", component: "Divider" }]))).toBe(
+      '<template data-ch-dropped="sec_surface0001" data-reason="structure"></template>',
+    );
   });
 });
 

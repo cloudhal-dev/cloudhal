@@ -15,12 +15,15 @@ import { and, casUpdateStatement, insertNodeStatement } from "../node-sql.ts";
 import { type Creatable, uniquenessKey } from "../nodes.ts";
 import { changedPermalinks } from "../permalinks.ts";
 import type { SiteGuard } from "../search.ts";
-import { checkPageSurfaces, createCatalog } from "../surfaces.ts";
+import { migrateSurface } from "../surfaces.ts";
+import { checkCatalog } from "./catalog-check.ts";
 import { planDeclarations } from "./collection-paths.ts";
 import type { StoreContext } from "./context.ts";
 import { planFieldDefinitions } from "./site-fields.ts";
 import { planListings } from "./site-listings.ts";
 import { planPermalinks } from "./site-permalinks.ts";
+import { stampRegion } from "./stamps.ts";
+import type { SiteWriteOptions } from "./types.ts";
 import { checkThemeConfig } from "./validation.ts";
 
 export class SiteEngine {
@@ -69,7 +72,7 @@ export class SiteEngine {
   async update(
     site: Site,
     extra?: (guard: SiteGuard, at: string) => SqlStatement[],
-    options: { dryRun?: boolean } = {},
+    options: SiteWriteOptions = {},
   ): Promise<Site> {
     const next: Site = structuredClone({
       ...site,
@@ -77,32 +80,42 @@ export class SiteEngine {
       updatedAt: this.#ctx.stamp(),
     });
     fillMissingSrc("site", next);
+    const stored = await this.#ctx.graph.getSite(site.id);
+    // RFC-0051 §5: the region is migrated, and stamped when this write changes it.
+    if (next.chrome?.footer?.region)
+      next.chrome.footer.region = stampRegion(
+        next.chrome.footer.region,
+        stored?.chrome?.footer?.region,
+      );
     assertValid("site", next);
-    // RFC-0025 §2: the footer's region is a surface, checked like a page's.
+    // RFC-0025 §2: the footer's region is a surface, checked like a page's; RFC-0051 §3: when
+    // this write changes it, against the site's catalog.
     const region = next.chrome?.footer?.region;
     if (region) {
       if (region.kind !== "surface")
         throw new InvariantError("invalid_surface", "chrome.footer.region: a surface section");
-      const issues = checkPageSurfaces([region], createCatalog({ blocks: this.#ctx.graph.blocks }));
-      if (issues.length)
-        throw new InvariantError(
-          "invalid_surface",
-          `chrome.footer.region: ${issues.map((i) => `${i.path} ${i.message}`).join("; ")}`,
-          { issues },
-        );
+      const was = stored?.chrome?.footer?.region;
+      await checkCatalog(
+        this.#ctx,
+        {
+          siteId: site.id,
+          where: "chrome.footer.region",
+          sections: {
+            next: [migrateSurface(region).section],
+            stored: was ? [was] : undefined,
+            at: () => "/chrome/footer/region",
+          },
+        },
+        options,
+      );
     }
     // Only a config that changes is checked: values a theme change made misfit stay as written.
     if (this.#ctx.graph.themeSettings && next.theme.config !== undefined)
-      checkThemeConfig(
-        this.#ctx.graph.themeSettings,
-        next.theme.config,
-        (await this.#ctx.graph.getSite(site.id))?.theme.config,
-      );
+      checkThemeConfig(this.#ctx.graph.themeSettings, next.theme.config, stored?.theme.config);
     // §4.1: a known zone needs no read; an unknown one is refused unless it is the stored one.
     if (next.timeZone !== undefined && !isTimeZone(next.timeZone))
-      checkTimeZone(next.timeZone, (await this.#ctx.graph.getSite(site.id))?.timeZone);
+      checkTimeZone(next.timeZone, stored?.timeZone);
     // RFC-0025: the brand's logos are uses of their assets (checked, made canonical, indexed).
-    const stored = await this.#ctx.graph.getSite(site.id);
     // RFC-0034 §4: rewritten only when the hostnames change.
     const hosts = hostsOf(next);
     const hostsChanged = !stored || JSON.stringify(hostsOf(stored)) !== JSON.stringify(hosts);

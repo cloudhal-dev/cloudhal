@@ -44,8 +44,16 @@ export function checkSurface(surface: SurfaceSection, catalog: Catalog): Surface
   return { issues, unknown, unreachable };
 }
 
-/** Problems with every surface on a page, paths prefixed with the section's place. */
-export function checkPageSurfaces(sections: readonly Section[], catalog: Catalog): PropsIssue[] {
+/**
+ * Problems with every surface on a page, paths prefixed with the section's place. With `changed`
+ * (section ids a write adds or changes, RFC-0051 §3) only those surfaces are checked one by one;
+ * the page-wide rules (how many surfaces, one carousel playing) always hold.
+ */
+export function checkPageSurfaces(
+  sections: readonly Section[],
+  catalog: Catalog,
+  changed?: ReadonlySet<string>,
+): PropsIssue[] {
   const out: PropsIssue[] = [];
   const surfaces = sections.filter((s): s is SurfaceSection => s.kind === "surface");
   if (surfaces.length > SURFACE_LIMITS.surfacesPerPage)
@@ -54,7 +62,7 @@ export function checkPageSurfaces(sections: readonly Section[], catalog: Catalog
       message: `at most ${SURFACE_LIMITS.surfacesPerPage} surfaces per page`,
     });
   sections.forEach((s, i) => {
-    if (s.kind !== "surface") return;
+    if (s.kind !== "surface" || (changed && !changed.has(s.id))) return;
     for (const issue of checkSurface(s, catalog).issues)
       out.push({ path: `/sections/${i}${issue.path}`, message: issue.message });
   });

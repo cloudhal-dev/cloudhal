@@ -1,0 +1,7 @@
+{
+  "id": "sec_callout0003",
+  "kind": "component",
+  "type": "callout",
+  "catalogVersion": "1.10",
+  "props": { "tone": "info", "content": "Versions compare numerically: 1.10 is newer than 1.7." }
+}

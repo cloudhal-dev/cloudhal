@@ -1,5 +1,5 @@
 /**
- * In-page checks, part of `RENDER_CHECK_SCRIPT`: surface-broken, script-blocked.
+ * In-page checks, part of `RENDER_CHECK_SCRIPT`: surface-broken, block-dropped, script-blocked.
  * Plain source text, run inside the page; it shares the script's locals (see ./index.ts).
  */
 
@@ -26,6 +26,17 @@ export const SCRIPT_CHECKS = String.raw`  // surface-broken: a body surface the 
   for (const el of document.querySelectorAll(".ch-block--missing")) {
     const text = (el.textContent || "").trim();
     if (!/shown by the theme on the site$/.test(text)) add("surface-broken", el, text);
+  }
+
+  // block-dropped (RFC-0051 §4): stored content that no longer fits the catalog. A preview draws a
+  // placeholder (div.ch-dropped, with what did not check), the live site an inert marker
+  // (<template data-ch-dropped data-reason>, reason only); both name the node and the reason.
+  for (const el of document.querySelectorAll("[data-ch-dropped]")) {
+    const comp = el.getAttribute("data-component");
+    const first = el.querySelector(".ch-dropped__issues code");
+    const issue = first ? (first.textContent || "").trim() : "";
+    const note = (comp ? comp + " " : "") + (el.getAttribute("data-ch-dropped") || "") + " (" + (el.getAttribute("data-reason") || "") + ")";
+    add("block-dropped", el, note + (issue ? ": " + clip(issue, 80) : "") + "; repair it with patch_draft");
   }
 
   // script-blocked: scripts the page's Content-Security-Policy refused (the Site Worker sends

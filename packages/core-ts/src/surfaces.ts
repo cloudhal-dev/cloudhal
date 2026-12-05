@@ -33,6 +33,16 @@ export {
   PRIMITIVES,
 } from "./surfaces/catalog/index.ts";
 export {
+  type ArrivedManifest,
+  buildCatalogManifest,
+  type CatalogManifest,
+  type CatalogManifestBlock,
+  type CatalogManifestInput,
+  catalogManifestHash,
+  manifestBlock,
+  manifestBlockTypes,
+} from "./surfaces/catalog/manifest.ts";
+export {
   AMBIENT_KINDS,
   INPUT_COMPONENTS,
   INPUT_MODEL,
@@ -43,6 +53,29 @@ export {
   SURFACE_STYLES,
   TONE_SURFACE,
 } from "./surfaces/catalog/props.ts";
+export {
+  CATALOG_MIGRATIONS,
+  type CatalogMigrations,
+  REMOVED,
+  RENAMED_PROPS,
+  type RemovedEntry,
+  type RenamedProp,
+  removedEntry,
+  type StoredProps,
+} from "./surfaces/catalog/removed.ts";
+export {
+  CATALOG_BASELINE,
+  CATALOG_SUPPORTED,
+  CATALOG_UNCONFIRMED,
+  type CatalogAsk,
+  type CatalogHolder,
+  type CatalogSupport,
+  catalogOfSite,
+  keptWhenUnconfirmed,
+  type SiteCatalog,
+  type SiteCatalogAnswer,
+  siteCatalogOf,
+} from "./surfaces/catalog/support.ts";
 export {
   BUILT_IN_BLOCK_META,
   CATALOG_VERSION,
@@ -57,6 +90,30 @@ export {
   UNSTAMPED_VERSION,
 } from "./surfaces/catalog/version.ts";
 export { checkPageSurfaces, checkSurface, type SurfaceCheck } from "./surfaces/checks/index.ts";
+export {
+  componentSectionDrop,
+  DROP_ISSUES,
+  DROP_REASONS,
+  type Dropped,
+  type DropReason,
+  directiveDrop,
+  directiveDropId,
+  fenceDrop,
+  fenceDropId,
+  markdownDrops,
+  missingReason,
+  type SurfaceDropIndex,
+  surfaceDropIndex,
+  surfaceDrops,
+} from "./surfaces/drops.ts";
+export {
+  catalogVersionOf,
+  type Migrated,
+  type MigratedUse,
+  migrateDirective,
+  migrateSurface,
+  migrateUse,
+} from "./surfaces/migrate.ts";
 export {
   MOTION_HOVERS,
   MOTION_LOOPS,

@@ -93,7 +93,7 @@
   @apply font-semibold;
 }
 .ch-menu__panel .ch-nav-menu > ul {
-  @apply static mt-0 border-0 p-0 pl-3 shadow-none;
+  @apply static mt-0 border-0 p-0 ps-3 shadow-none;
 }
 .ch-menu__search input {
   @apply w-full rounded-md border border-zinc-300 px-3 py-2;
@@ -158,7 +158,7 @@
   @apply min-w-48 rounded-lg border border-zinc-200 p-2 text-sm shadow-lg;
   margin: 0;
   inset: auto;
-  position-area: bottom span-right;
+  position-area: block-end span-inline-end;
   margin-block-start: 6px;
 }
 .ch-nav-menu__pop ul {

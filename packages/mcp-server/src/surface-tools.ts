@@ -12,7 +12,6 @@ import {
 } from "@cloudhal/core-ts/interop";
 import { mediaPath } from "@cloudhal/core-ts/media";
 import {
-  CATALOG_VERSION,
   catalogPrompt,
   catalogTiers,
   type PatchOp,
@@ -20,6 +19,7 @@ import {
   SURFACE_LIMITS,
   SurfacePatchError,
 } from "@cloudhal/core-ts/surfaces";
+import { catalogReport, catalogWarnings, unknownBlocks } from "./catalog-report.ts";
 import {
   autoSnapshot,
   id,
@@ -32,22 +32,15 @@ import {
   type ToolDefinition,
   ToolError,
 } from "./common.ts";
-import {
-  assertNoHtmlSections,
-  mcpWriter,
-  PAGE,
-  SNAPSHOT,
-  siteCatalog,
-  unknownBlocks,
-  unknownBlocksOf,
-} from "./content-shared.ts";
+import { assertNoHtmlSections, mcpWriter, PAGE, SNAPSHOT, siteCatalog } from "./content-shared.ts";
 import { PREVIEW_UI_URI } from "./preview-view.ts";
+import { draftCatalog, foreignA2uiCatalog } from "./surface-catalog.ts";
 
 const getCatalogTool: ToolDefinition = {
   name: "get_catalog",
   title: "Get the UI catalog",
   description:
-    "The components a page surface may use on this site (RFC-0020): Cloudhal's layout, content and interactive primitives plus the theme's block types, with their props, child rules, bindings ({path}), named functions, visibility conditions and limits, as instructions to follow. Read it before building or changing surfaces with patch_draft. `catalogVersion` is the core catalog's version (RFC-0051); `tiers` lists the component names by stability: prefer stable ones, and never write deprecated ones.",
+    "The components a page surface may use on this site (RFC-0020): Cloudhal's layout, content and interactive primitives plus the theme's block types, with their props, child rules, bindings ({path}), named functions, visibility conditions and limits, as instructions to follow. Read it before building or changing surfaces with patch_draft. `catalogVersion` is the core catalog version the site's renderer draws (RFC-0051); `tiers` lists the component names by stability: prefer stable ones, and never write deprecated ones.",
   inputSchema: obj({ siteId: id }, ["siteId"]),
   outputSchema: obj(
     {
@@ -75,10 +68,11 @@ const getCatalogTool: ToolDefinition = {
   scopes: ["content:read"],
   handler: async (a, ctx) => {
     const site = await requireSite(ctx, a.siteId as string);
-    const catalog = siteCatalog(site, ctx);
+    // RFC-0051 §3: the catalog the site's renderer draws (its manifest), at its version
+    const { catalog, version } = await siteCatalog(site, ctx);
     return {
       catalog: catalog.id,
-      catalogVersion: CATALOG_VERSION,
+      catalogVersion: version,
       components: catalog.names(),
       tiers: catalogTiers(catalog.entries()),
       instructions: catalogPrompt(catalog, site.defaultLocale),
@@ -120,6 +114,7 @@ const patchDraftTool: ToolDefinition = {
       snapshot: SNAPSHOT,
       repairs: { type: "array", items: { type: "string" } },
       unknownBlocks,
+      warnings: catalogWarnings,
     },
     ["page", "snapshot", "repairs"],
   ),
@@ -171,6 +166,7 @@ const importSurfaceTool: ToolDefinition = {
       notes: { type: "array", items: { type: "string" } },
       repairs: { type: "array", items: { type: "string" } },
       unknownBlocks,
+      warnings: catalogWarnings,
     },
     ["page", "snapshot", "sectionId", "notes", "repairs"],
   ),
@@ -191,11 +187,13 @@ const importSurfaceTool: ToolDefinition = {
     if (replace && (at < 0 || page.sections[at]?.kind !== "surface"))
       throw new ToolError("not_found", `page ${page.id} has no surface section ${replace}`);
     const sectionId = replace ?? newId(ID_PREFIX.section);
-    const converted = convertSurface(a, sectionId, siteCatalog(site, ctx).id);
+    const converted = convertSurface(a, sectionId, (await siteCatalog(site, ctx)).catalog.id);
     const result = await applyDraftOps(ctx, "import_surface", {
       siteId: site.id,
       pageId: page.id,
       rev: a.rev as number,
+      // RFC-0051 §3: another A2UI catalog's components are kept by name and reported.
+      carryOver: converted.foreign,
       ops: () => [
         replace
           ? { op: "replace", path: `/sections/${at}`, value: converted.surface }
@@ -273,7 +271,7 @@ export function surfaceTools(): ToolDefinition[] {
 async function applyDraftOps(
   ctx: ToolContext,
   tool: string,
-  input: { siteId: string; pageId: string; rev: number; ops: () => PatchOp[] },
+  input: { siteId: string; pageId: string; rev: number; ops: () => PatchOp[]; carryOver?: boolean },
 ) {
   const site = await requireSite(ctx, input.siteId);
   const page = await ctx.store.getPage(input.pageId);
@@ -285,9 +283,18 @@ async function applyDraftOps(
       `page ${page.id} is at rev ${page.rev}, you sent ${input.rev}; reload with get_page and retry`,
     );
   const ops = input.ops();
+  const { catalog, unconfirmed } = await draftCatalog(
+    ctx,
+    site,
+    ops.map((op) => op.value),
+  );
+  const report = catalogReport(input.carryOver === true);
   let patched: { value: Page; notes: string[] };
   try {
-    patched = patchPage(page, ops, siteCatalog(site, ctx));
+    // RFC-0051 §3: the site's catalog; carried-over names and the rollback flag keep unknown ones,
+    // and a site with no confirmed manifest keeps its theme's block names (not primitives).
+    const keepUnknown = input.carryOver === true || ctx.store.unknownComponents === "keep";
+    patched = patchPage(page, ops, catalog, { keepUnknown, keepUnknownBlocks: unconfirmed });
   } catch (e) {
     if (e instanceof SurfacePatchError) {
       await notifyBuild(() =>
@@ -309,7 +316,10 @@ async function applyDraftOps(
   }
   assertNoHtmlSections(patched.value.sections);
   try {
-    const saved = await ctx.store.updatePage(patched.value, { writer: mcpWriter(ctx) });
+    const saved = await ctx.store.updatePage(patched.value, {
+      writer: mcpWriter(ctx),
+      ...report.options,
+    });
     const snapshot = await autoSnapshot(ctx, page.siteId, tool);
     await notifyBuild(() =>
       ctx.build?.pageChanged({
@@ -325,7 +335,7 @@ async function applyDraftOps(
       page: saved,
       snapshot,
       repairs: patched.notes,
-      ...unknownBlocksOf(ctx, { sections: saved.sections }),
+      ...report.output(),
     };
   } catch (e) {
     mapError(e);
@@ -337,7 +347,7 @@ function convertSurface(
   a: Record<string, unknown>,
   sectionId: string,
   catalog: string,
-): InteropResult {
+): InteropResult & { foreign: boolean } {
   const parse = (raw: unknown, lines: boolean): unknown => {
     if (typeof raw !== "string") return raw;
     try {
@@ -356,13 +366,13 @@ function convertSurface(
     if (a.format === "a2ui") {
       const doc = parse(a.document, true);
       const messages = Array.isArray(doc) ? doc : [doc];
-      return fromA2ui(messages, {
-        sectionId,
-        catalog,
-        ...(typeof a.surfaceId === "string" ? { surfaceId: a.surfaceId } : {}),
-      });
+      const surfaceId = typeof a.surfaceId === "string" ? a.surfaceId : undefined;
+      return {
+        ...fromA2ui(messages, { sectionId, catalog, ...(surfaceId ? { surfaceId } : {}) }),
+        foreign: foreignA2uiCatalog(messages, surfaceId),
+      };
     }
-    return fromJsonRender(parse(a.document, false), { sectionId, catalog });
+    return { ...fromJsonRender(parse(a.document, false), { sectionId, catalog }), foreign: false };
   } catch (e) {
     if (e instanceof InteropError) throw new ToolError("invalid", e.message);
     throw e;

@@ -57,6 +57,13 @@ export interface MediaContext {
   readonly permalinks?: PermalinkSite | undefined;
   /** #383: in previews, the URL a blob asset is shown from (see `shownAssetUrl`). */
   readonly previewAssetUrl?: PreviewAssetUrl | undefined;
+  /**
+   * RFC-0051 §4: where dropped content in this render sits (`Dropped.where`: `sections/<id>`,
+   * `footer`, `body`, `fields/<key>`) and the page's path, for the live site's log line.
+   */
+  readonly drop?:
+    | { readonly where?: string | undefined; readonly path?: string | undefined }
+    | undefined;
 }
 
 export interface ImageAttributeOptions {

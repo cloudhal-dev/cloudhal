@@ -39,6 +39,9 @@ export const spacerHtml: PrimitiveRenderer = ({ props: p }) =>
 
 export const dividerHtml: PrimitiveRenderer = () => `<hr class="ch-divider">`;
 
+/** Panels the platform CSS can switch between; past this every panel shows (#413 P0). */
+export const TAB_PANELS_MAX = 24;
+
 /** No JavaScript: one radio per panel; the theme's CSS shows the checked one's panel. */
 export const tabsHtml: PrimitiveRenderer = (node, { id }) => {
   const panels = node.children.filter((c) => c.component === "TabPanel");
@@ -48,7 +51,8 @@ export const tabsHtml: PrimitiveRenderer = (node, { id }) => {
         `<input class="ch-tabs__radio" type="radio" name="${id}" id="${id}-${i}"${i === 0 ? " checked" : ""}><label class="ch-tabs__tab" for="${id}-${i}">${escapeHtml(str(c.props.label))}</label>`,
     )
     .join("");
-  return `<div class="ch-tabs" data-count="${panels.length}">${radios}<div class="ch-tabs__panels">${CHILDREN}</div></div>`;
+  const overflow = panels.length > TAB_PANELS_MAX ? " data-overflow" : "";
+  return `<div class="ch-tabs" data-count="${panels.length}"${overflow}>${radios}<div class="ch-tabs__panels">${CHILDREN}</div></div>`;
 };
 
 export const tabPanelHtml: PrimitiveRenderer = ({ props: p }) =>

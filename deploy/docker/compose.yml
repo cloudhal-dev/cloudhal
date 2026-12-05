@@ -57,6 +57,8 @@ services:
       CLOUDHAL_BEHIND_PROXY: ${CLOUDHAL_BEHIND_PROXY:-0}
       CLOUDHAL_SITE_NAME: ${CLOUDHAL_SITE_NAME:-My site}
       CLOUDHAL_AUTOMATIONS: ${CLOUDHAL_AUTOMATIONS:-}
+      # RFC-0051 rollback flag until the next minor: `keep` keeps unknown component names (no 422).
+      CLOUDHAL_CATALOG_UNKNOWN: ${CLOUDHAL_CATALOG_UNKNOWN:-}
       # Traces (the otel profile: http://otel-collector:4318) and a backend's own headers.
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
@@ -88,7 +90,7 @@ services:
   # (RFC-0047 §3). Its credentials are the .env's; its port stays on this network. Set
   # CLOUDHAL_S3_ENDPOINT to use another store (AWS S3, GCS, R2, RustFS) and stop this service.
   seaweedfs:
-    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
     restart: unless-stopped
     environment:
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?}
@@ -155,7 +157,7 @@ services:
 
   mailpit:
     profiles: [mail]
-    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     restart: unless-stopped
     depends_on:
       mail-tls:

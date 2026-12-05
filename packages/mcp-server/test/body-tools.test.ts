@@ -28,11 +28,15 @@ describe("body tools", () => {
   let audit: AuditLog;
   let siteId: string;
   let entry: ContentEntry;
+  /** The same data under the RFC-0051 rollback flag (`CLOUDHAL_CATALOG_UNKNOWN=keep`). */
+  let keepStore: SiteGraphStore;
 
   beforeEach(async () => {
     const sql = await BetterSqlite3Driver.open(":memory:");
     await migrate(sql, migrations);
-    store = new SiteGraphStore({ sql, blobs: new MemoryBlobStore() });
+    const blobs = new MemoryBlobStore();
+    store = new SiteGraphStore({ sql, blobs });
+    keepStore = new SiteGraphStore({ sql, blobs, unknownComponents: "keep" });
     siteId = (await seedStarterSite(store, { name: "Body Site", slug: "body" })).id;
     policy = new PolicyEngine(toolPolicies(tools));
     audit = new AuditLog(sql);
@@ -304,14 +308,30 @@ describe("body tools", () => {
       ).rejects.toMatchObject({ code: "invalid" });
   });
 
-  it("reports block types the site does not know, and keeps them", async () => {
+  it("refuses a block type the site does not know, naming the nearest ones (RFC-0051 §3)", async () => {
     const body = await read();
-    const res = await call("edit_body", {
-      siteId,
-      entryId: entry.id,
-      rev: body.rev,
-      ops: [{ op: "insert", after: null, markdown: '::pricing-table{plan="pro"}' }],
+    const ops = [{ op: "insert", after: null, markdown: '::pricing-table{plan="pro"}' }];
+    await expect(
+      call("edit_body", { siteId, entryId: entry.id, rev: body.rev, ops }),
+    ).rejects.toMatchObject({
+      code: "unknown_component",
+      message: expect.stringContaining("details.issues[].alternatives"),
+      details: {
+        issues: [expect.objectContaining({ name: "pricing-table", path: "/body/value" })],
+      },
     });
+    // insertBlock names the nearest block types too.
+    await expect(
+      call("edit_body", {
+        siteId,
+        entryId: entry.id,
+        rev: body.rev,
+        ops: [{ op: "insertBlock", after: null, type: "calout", props: {} }],
+      }),
+    ).rejects.toMatchObject({ message: expect.stringContaining("Closest: callout") });
+    // Under the rollback flag it is kept and reported, as before.
+    ctx = { ...ctx, store: keepStore };
+    const res = await call("edit_body", { siteId, entryId: entry.id, rev: body.rev, ops });
     expect((res.result as { unknownBlocks?: string[] }).unknownBlocks).toEqual(["pricing-table"]);
   });
 

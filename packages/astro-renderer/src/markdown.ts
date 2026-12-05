@@ -4,9 +4,16 @@ import { type DirectiveToken, directiveExtension } from "@cloudhal/core-ts/body-
 import { checkDirective, directiveProps } from "@cloudhal/core-ts/directives";
 import { ASSET_HREF, mediaPath } from "@cloudhal/core-ts/media";
 import { trimChar } from "@cloudhal/core-ts/names";
-import { parseSurfaceFence } from "@cloudhal/core-ts/surfaces";
+import {
+  directiveDrop,
+  fenceDrop,
+  migrateDirective,
+  parseSurfaceFence,
+} from "@cloudhal/core-ts/surfaces";
 import { Marked } from "marked";
 import { builtInBlockHtml, isBuiltInBlock, missingBlockHtml } from "./block-html.ts";
+import { dropHtml, dropWhere } from "./drops.ts";
+import { kitWord } from "./kit-words.ts";
 import {
   assetAlt,
   assetCaption,
@@ -19,7 +26,7 @@ import {
 import { previewMediaSrc, previewOptions, shownAssetUrl } from "./preview-media.ts";
 import { safeHref, safeSrc } from "./safe-urls.ts";
 import { sanitizeHtml } from "./sanitize.ts";
-import { renderSurface, surfaceProblems } from "./surfaces.ts";
+import { renderSurface } from "./surfaces.ts";
 import { htmlText, leadingHeading, stripTags } from "./text-scan.ts";
 
 export type { MediaContext } from "./media.ts";
@@ -38,6 +45,18 @@ let inlineOnly = false;
 /** The footnotes of the document being rendered: definitions by id (rendered), refs in order. */
 let footnotes: { defs: Map<string, string>; order: string[] } | undefined;
 const FN_REF = (id: string) => `\uE000fn:${id}\uE000`;
+/** RFC-0051 §4: directives by name and surface fences counted so far, for drop ids. */
+let counts: { directives: Map<string, number>; fences: number } | undefined;
+const renderCounts = () => {
+  if (!counts) counts = { directives: new Map(), fences: 0 };
+  return counts;
+};
+const nth = (name: string) => {
+  const c = renderCounts();
+  const n = (c.directives.get(name) ?? 0) + 1;
+  c.directives.set(name, n);
+  return n;
+};
 
 const TURKISH: Record<string, string> = { ı: "i", İ: "i", ş: "s", Ş: "s", ğ: "g", Ğ: "g" };
 /**
@@ -146,8 +165,8 @@ const SLOT_RE = /<!--ch-block-slot:(\d+)-->/;
 md.use({
   // Body directives (RFC-0015 §5): a built-in block renders like its component section; a
   // container's inner markdown goes through this same renderer. A type the theme renders with its
-  // own component becomes a slot (`renderBodyParts`). Unknown types and props that do not fit
-  // render nothing on the site and a labelled placeholder in previews.
+  // own component becomes a slot (`renderBodyParts`). Unknown types and props that do not fit are
+  // drops (RFC-0051 §4): a labelled placeholder in previews, a reason-only marker on the site.
   extensions: [
     {
       // Footnotes (GFM): `[^id]` refers, `[^id]: text` defines (continued by indented lines).
@@ -185,11 +204,15 @@ md.use({
     {
       ...directiveExtension,
       renderer(token) {
-        const { directive, tokens } = token as DirectiveToken;
+        const { tokens } = token as DirectiveToken;
+        const stored = (token as DirectiveToken).directive;
+        // RFC-0051 §5: read in today's catalog.
+        const directive = migrateDirective(stored);
         const registry = themed?.registry ?? current?.blocks ?? builtInTypes;
         const issues = checkDirective(registry, directive);
         const ctx = current;
         const valid = issues !== undefined && issues.length === 0;
+        const n = nth(stored.name);
         const props = directiveProps(registry.get(directive.name), directive.attrs);
         const contentHtml = directive.content !== undefined ? this.parser.parse(tokens) : undefined;
         if (valid && themed?.names.has(directive.name)) {
@@ -210,17 +233,13 @@ md.use({
             : "";
         const attrs = `data-block-type="${escapeHtml(directive.name)}"`;
         if (html) return `<div class="ch-block" ${attrs}>${html}</div>`;
+        if (!valid) {
+          const where = dropWhere(ctx, "body");
+          const dropped = directiveDrop(stored, registry, { where, n });
+          return dropped ? dropHtml(dropped, ctx) : "";
+        }
         if (!ctx?.preview) return "";
-        return missingBlockHtml(
-          "div",
-          attrs,
-          directive.name,
-          issues === undefined
-            ? "unknown block type"
-            : valid
-              ? "shown by the theme on the site"
-              : "props do not fit the block type",
-        );
+        return missingBlockHtml("div", attrs, directive.name, "shown by the theme on the site");
       },
     },
   ],
@@ -244,27 +263,23 @@ md.use({
       const info = /^surface(?:\s+(.*))?$/s.exec(lang ?? "");
       if (!info) return false;
       const fence = parseSurfaceFence(info[1] ?? "", text.split("\n"));
-      // A preview says why a block draws nothing; the published page stays silent about it.
-      if (current?.preview) {
-        const problems = surfaceProblems(fence.section, fence.issues, current.blocks);
-        if (problems.length)
-          return `<div class="ch-surface-problem" role="note"><p><strong>${
-            current.locale?.startsWith("tr")
-              ? "Bu etkileşimli blok gösterilemiyor.</strong> Markdown modunda düzeltin:"
-              : "This interactive block cannot be shown.</strong> Fix it in Markdown mode:"
-          }</p><ul>${problems
-            .slice(0, 5)
-            .map((p) => `<li><code>${escapeHtml(p)}</code></li>`)
-            .join("")}</ul></div>`;
-      }
+      // RFC-0051 §4: a fence whose info or lines do not parse is a drop as a whole (what parsed
+      // still draws, its own drops in place): a placeholder in previews, a marker on the site.
+      const c = renderCounts();
+      const whole = fenceDrop(fence, dropWhere(current, "body"), ++c.fences);
+      const before = whole ? dropHtml(whole, current) : "";
       if (themed) {
         themed.slots.push({ type: SURFACE_SLOT, props: { surface: fence.section } });
-        return SLOT(themed.slots.length - 1);
+        return before + SLOT(themed.slots.length - 1);
       }
-      return renderSurface(fence.section, {
-        ...(current ? { media: current } : {}),
-        ...(current?.preview ? { preview: true } : {}),
-      });
+      return (
+        before +
+        renderSurface(fence.section, {
+          ...(current ? { media: current } : {}),
+          ...(current?.preview ? { preview: true } : {}),
+          where: dropWhere(current, "body"),
+        })
+      );
     },
     // h2–h6 get ids for a table of contents and deep links; the h1 is the article's own title.
     heading({ tokens, depth }) {
@@ -307,6 +322,7 @@ export function renderMarkdown(source: string, ctx?: MediaContext): string {
   if (outer) {
     headingIds = new Map();
     footnotes = { defs: new Map(), order: [] };
+    counts = { directives: new Map(), fences: 0 };
   }
   try {
     const html = md.parse(source) as string;
@@ -316,6 +332,7 @@ export function renderMarkdown(source: string, ctx?: MediaContext): string {
     if (outer) {
       headingIds = undefined;
       footnotes = undefined;
+      counts = undefined;
     }
   }
 }
@@ -328,7 +345,6 @@ function withFootnotes(html: string, locale = "en"): string {
   const fn = footnotes;
   if (!fn || !html.includes("\uE000fn:")) return html;
   const used = fn.order.filter((id) => fn.defs.has(id));
-  const tr = locale.startsWith("tr");
   const out = html.replace(/\uE000fn:([\w-]{1,40})\uE000/g, (_, id: string) => {
     const n = used.indexOf(id) + 1;
     return n === 0
@@ -339,10 +355,10 @@ function withFootnotes(html: string, locale = "en"): string {
   const items = used
     .map(
       (id) =>
-        `<li id="ch-fn-${id}">${fn.defs.get(id)} <a href="#ch-fnref-${id}" class="ch-fnback" aria-label="${tr ? "Metne dön" : "Back to the text"}">↩</a></li>`,
+        `<li id="ch-fn-${id}">${fn.defs.get(id)} <a href="#ch-fnref-${id}" class="ch-fnback" aria-label="${escapeHtml(kitWord(locale, "footnoteBack"))}">↩</a></li>`,
     )
     .join("");
-  return `${out}<section class="ch-footnotes"><h2 class="sr-only" id="ch-footnotes-label">${tr ? "Dipnotlar" : "Footnotes"}</h2><ol>${items}</ol></section>`;
+  return `${out}<section class="ch-footnotes"><h2 class="sr-only" id="ch-footnotes-label">${escapeHtml(kitWord(locale, "footnotes"))}</h2><ol>${items}</ol></section>`;
 }
 
 /**

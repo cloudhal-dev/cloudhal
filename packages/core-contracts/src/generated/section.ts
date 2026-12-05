@@ -343,6 +343,10 @@ export interface ComponentSection {
   kind: "component";
   type: string;
   /**
+   * RFC-0051 §5: the catalog version the section was last written against, stamped by the store on a changed section (built-in block types only). Writers' values are ignored; push and import keep them.
+   */
+  catalogVersion?: string;
+  /**
    * Validated against the type's props schema by the store, not by this contract.
    */
   props: {
@@ -359,6 +363,10 @@ export interface SurfaceSection {
    * The catalog the surface was written for: `<theme>@<major>` (RFC-0018 manifest).
    */
   catalog: string;
+  /**
+   * RFC-0051 §5: the catalog version the surface was last written against, stamped by the store on a changed section. Writers' values are ignored; push and import keep them. Read-time migrations run from it.
+   */
+  catalogVersion?: string;
   /**
    * @minItems 1
    * @maxItems 200

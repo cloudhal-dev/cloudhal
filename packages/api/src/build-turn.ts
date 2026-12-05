@@ -28,6 +28,7 @@ import {
 import type { BuildObserver } from "@cloudhal/mcp-server";
 import { notifyBuild } from "@cloudhal/mcp-server";
 import type { AiMessage, AiTransport, AiUsage } from "./ai/client.ts";
+import { stepRefusal } from "./build-refusals.ts";
 import { lookMessage, type PageLook } from "./design-pass.ts";
 
 /** What Studio's chat shows while a turn runs, as NDJSON lines. */
@@ -702,11 +703,11 @@ export async function runBuildTurn(brief: string, deps: BuildTurnDeps): Promise<
       heldSteps++;
       return [];
     }
-    const error = alone;
-    const issues =
-      error instanceof SurfacePatchError
-        ? error.issues.map(issueText)
-        : [error instanceof Error ? error.message : String(error)];
+    // Refused by the checks (patchPage or the store's catalog rules): the lines name what fits.
+    const refusal = stepRefusal(alone);
+    const issues = refusal.checked
+      ? refusal.issues.map(issueText)
+      : refusal.issues.map((i) => i.message);
     deps.emit({ type: "step", ok: false, issues });
     await notifyBuild(() =>
       deps.build?.patchRejected({
@@ -714,14 +715,11 @@ export async function runBuildTurn(brief: string, deps: BuildTurnDeps): Promise<
         pageId: deps.pageId,
         tool: TOOL,
         actor: deps.actor,
-        issues:
-          error instanceof SurfacePatchError
-            ? error.issues
-            : [{ path: "/", message: issues[0] ?? "" }],
+        issues: refusal.issues,
       }),
     );
     // A stale write means someone else saved: read the page again for the next step.
-    if (!(error instanceof SurfacePatchError)) page = await deps.load().catch(() => page);
+    if (!refusal.checked) page = await deps.load().catch(() => page);
     return issues;
   };
 

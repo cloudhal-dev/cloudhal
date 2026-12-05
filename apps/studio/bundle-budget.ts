@@ -87,6 +87,9 @@ export const LAZY_ONLY: readonly RegExp[] = [
   /[\\/]packages[\\/]core-ts[\\/]src[\\/]fields[\\/]/,
   /[\\/]apps[\\/]studio[\\/]src[\\/]components[\\/]fields[\\/]/,
   /[\\/]apps[\\/]studio[\\/]src[\\/]lib[\\/](fields|field-form|field-references|api[\\/]references)\.ts$/,
+  // Block health (RFC-0051 §4): the screen's client, table and the editors' banner.
+  /[\\/]apps[\\/]studio[\\/]src[\\/]lib[\\/]api[\\/]block-health\.ts$/,
+  /[\\/]apps[\\/]studio[\\/]src[\\/]components[\\/](BrokenBlocks|BrokenBlocksTable)\.tsx$/,
   // Collections stage 3 (RFC-0042 §7): the listing, expiry and structured-data cards, the list's
   // field columns and filters, "Create listing page", the content list conditions, their model and
   // client, and the preset table load with their screens (the shell keeps `listing-search.ts`).

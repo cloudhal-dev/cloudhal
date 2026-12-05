@@ -6,6 +6,7 @@ import {
   ChatsCircle,
   ClockCounterClockwise,
   FileText,
+  FirstAidKit,
   GearSix,
   Globe,
   HandPalm,
@@ -148,14 +149,7 @@ export function SiteShell() {
                 {t("nav.taxonomy")}
                 {proposedTerms > 0 && <Sidebar.MenuBadge>{proposedTerms}</Sidebar.MenuBadge>}
               </Sidebar.MenuButton>
-              <Sidebar.MenuButton
-                icon={Translate}
-                href={`${base}/translations`}
-                active={is(`${base}/translations`)}
-                tooltip={t("nav.translations")}
-              >
-                {t("nav.translations")}
-              </Sidebar.MenuButton>
+              <ContentChecks base={base} is={is} />
               <Sidebar.MenuButton
                 icon={Images}
                 href={`${base}/media`}
@@ -194,6 +188,31 @@ export function SiteShell() {
         <Outlet />
       </SitePublishOpener.Provider>
     </AppFrame>
+  );
+}
+
+/** The Content group's checks across the site: translations, and blocks that no longer draw. */
+function ContentChecks({ base, is }: { base: string; is: (path: string) => boolean }) {
+  const t = useT();
+  return (
+    <>
+      <Sidebar.MenuButton
+        icon={Translate}
+        href={`${base}/translations`}
+        active={is(`${base}/translations`)}
+        tooltip={t("nav.translations")}
+      >
+        {t("nav.translations")}
+      </Sidebar.MenuButton>
+      <Sidebar.MenuButton
+        icon={FirstAidKit}
+        href={`${base}/block-health`}
+        active={is(`${base}/block-health`)}
+        tooltip={t("nav.blockHealth")}
+      >
+        {t("nav.blockHealth")}
+      </Sidebar.MenuButton>
+    </>
   );
 }
 

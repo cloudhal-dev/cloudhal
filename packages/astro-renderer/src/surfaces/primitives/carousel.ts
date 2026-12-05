@@ -3,6 +3,8 @@
  * markers as links to the slides and arrows the carousel module reveals; all of it works without
  * it.
  */
+
+import { kitWord } from "../../kit-words.ts";
 import { escapeHtml } from "../../markdown.ts";
 import { imageAttributes, imgHtml, type MediaContext } from "../../media.ts";
 import { previewOptions } from "../../preview-media.ts";
@@ -41,13 +43,13 @@ function thumbHtml(slide: SurfaceNode | undefined, i: number, media?: MediaConte
 /** The markers: links to the slides, as dots, numbers or (a gallery's) thumbnails. */
 function markersHtml(
   slides: readonly SurfaceNode[],
-  o: { id: string; style: string; tr: boolean; media?: MediaContext | undefined },
+  o: { id: string; style: string; locale: string; media?: MediaContext | undefined },
 ): string {
-  const { id, style, tr, media } = o;
-  return `<nav class="ch-carousel__markers" data-style="${style}" aria-label="${tr ? "Slaytlar" : "Slides"}">${slides
+  const { id, style, locale, media } = o;
+  return `<nav class="ch-carousel__markers" data-style="${style}" aria-label="${escapeHtml(kitWord(locale, "carouselSlides"))}">${slides
     .map(
       (c, i) =>
-        `<a href="#${id}-${i + 1}" aria-label="${tr ? "Slayt" : "Slide"} ${i + 1}">${style === "dots" ? "" : style === "thumbs" ? thumbHtml(c, i, media) : i + 1}</a>`,
+        `<a href="#${id}-${i + 1}" aria-label="${escapeHtml(kitWord(locale, "carouselSlideNumber", { n: String(i + 1) }))}">${style === "dots" ? "" : style === "thumbs" ? thumbHtml(c, i, media) : i + 1}</a>`,
     )
     .join("")}</nav>`;
 }
@@ -56,15 +58,15 @@ function markersHtml(
  * RFC-0027 27d: a hero that plays on its own puts its rotation control first in Tab order; the
  * module shows it only where motion may play, and swaps its words and icon.
  */
-function rotateHtml(tr: boolean, media?: MediaContext): string {
-  const stopWord = tr ? "Slayt geçişini durdur" : "Stop slide rotation";
-  const startWord = tr ? "Slayt geçişini başlat" : "Start slide rotation";
+function rotateHtml(locale: string, media?: MediaContext): string {
+  const stopWord = escapeHtml(kitWord(locale, "carouselStop"));
+  const startWord = escapeHtml(kitWord(locale, "carouselStart"));
   return `<button type="button" class="ch-carousel__rotate" data-ch-carousel="rotate" data-ch-pending data-state="playing" data-stop="${stopWord}" data-start="${startWord}" aria-label="${stopWord}"><span data-when="playing">${iconOf("pause", media)}</span><span data-when="stopped">${iconOf("play", media)}</span></button>`;
 }
 
 export const carouselHtml: PrimitiveRenderer = (node, { id, media }) => {
   const p = node.props;
-  const tr = (media?.locale ?? "en").startsWith("tr");
+  const locale = media?.locale ?? "en";
   const n = node.children.length;
   const variant = ["hero", "gallery", "testimonials"].includes(str(p.variant))
     ? str(p.variant)
@@ -74,7 +76,7 @@ export const carouselHtml: PrimitiveRenderer = (node, { id, media }) => {
     : "both";
   const arrows = controls === "both" || controls === "arrows";
   const arrow = (dir: "prev" | "next") =>
-    `<button type="button" class="ch-carousel__arrow" data-ch-carousel="${dir}" data-ch-pending aria-controls="${id}-track" aria-label="${dir === "prev" ? (tr ? "Önceki slayt" : "Previous slide") : tr ? "Sonraki slayt" : "Next slide"}">${iconOf(dir === "prev" ? "chevron-left" : "chevron-right", media)}</button>`;
+    `<button type="button" class="ch-carousel__arrow" data-ch-carousel="${dir}" data-ch-pending aria-controls="${id}-track" aria-label="${escapeHtml(kitWord(locale, dir === "prev" ? "carouselPrevious" : "carouselNext"))}">${iconOf(dir === "prev" ? "chevron-left" : "chevron-right", media)}</button>`;
   const style =
     p.markers === "dots"
       ? "dots"
@@ -83,14 +85,14 @@ export const carouselHtml: PrimitiveRenderer = (node, { id, media }) => {
         : "numbers";
   const markers =
     controls === "both" || controls === "markers"
-      ? markersHtml(node.children, { id, style, tr, media })
+      ? markersHtml(node.children, { id, style, locale, media })
       : "";
   const autoplay =
     variant === "hero" && (p.autoplay === "slow" || p.autoplay === "normal") ? str(p.autoplay) : "";
-  const rotate = autoplay ? rotateHtml(tr, media) : "";
+  const rotate = autoplay ? rotateHtml(locale, media) : "";
   const bar =
     arrows || markers
       ? `<div class="ch-carousel__controls">${arrows ? arrow("prev") : ""}${markers}${arrows ? arrow("next") : ""}</div>`
       : "";
-  return `<section class="ch-carousel" id="${id}" data-variant="${variant}"${attr("per-view", p.perView === undefined ? undefined : String(p.perView), ["1", "2", "3", "4"])}${attr("item", p.itemWidth, ["s", "m", "l"])}${attr("peek", p.peek, ["none", "s", "m"])}${attr("align", p.align, ["start", "center"])}${attr("gap", p.gap, SPACE)}${attr("aspect", p.aspect, ["16:9", "21:9", "4:3", "1:1", "3:4"])}${variant === "hero" && p.loop === true ? " data-loop" : ""}${autoplay ? ` data-autoplay="${autoplay}"` : ""} data-count="${n}" role="region" aria-roledescription="${tr ? "kaydırmalı alan" : "carousel"}" aria-label="${escapeHtml(str(p.label))}">${rotate}<div class="ch-carousel__track" id="${id}-track" tabindex="0">${CHILDREN}</div>${bar}</section>`;
+  return `<section class="ch-carousel" id="${id}" data-variant="${variant}"${attr("per-view", p.perView === undefined ? undefined : String(p.perView), ["1", "2", "3", "4"])}${attr("item", p.itemWidth, ["s", "m", "l"])}${attr("peek", p.peek, ["none", "s", "m"])}${attr("align", p.align, ["start", "center"])}${attr("gap", p.gap, SPACE)}${attr("aspect", p.aspect, ["16:9", "21:9", "4:3", "1:1", "3:4"])}${variant === "hero" && p.loop === true ? " data-loop" : ""}${autoplay ? ` data-autoplay="${autoplay}"` : ""} data-count="${n}" role="region" aria-roledescription="${escapeHtml(kitWord(locale, "carousel"))}" aria-label="${escapeHtml(str(p.label))}">${rotate}<div class="ch-carousel__track" id="${id}-track" tabindex="0">${CHILDREN}</div>${bar}</section>`;
 };

@@ -247,7 +247,7 @@ None; the report decided them:
     - At most 8 tooltips.
     - There is no prop that opens an overlay by itself, so nothing opens on load or on a timer.
   - **Rendering.** Everything is native and needs no script in current browsers:
-    - dialogs and drawers are `<dialog>` with `command="show-modal"`/`close` and `closedby` (`explicit` → `none`);
+    - dialogs and drawers are `<dialog>` with `command="show-modal"`/`close` and `closedby` (`explicit` → `none` until overlay 2; since #413 `explicit` renders as `closerequest`, so Escape always closes a dialog as APG requires and only the backdrop click is off);
     - a Dialog with `fallbackHref` opens from a real link;
     - popovers use `popover="auto"` + `popovertarget`, anchored to their trigger;
     - tooltips use `popover="hint"` + `interestfor` and `aria-describedby`;

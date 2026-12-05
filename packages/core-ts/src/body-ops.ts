@@ -19,6 +19,7 @@ import {
   parseDirective,
   writeDirective,
 } from "./directives.ts";
+import { closestNames } from "./surfaces/messages.ts";
 
 export type BodyOp =
   /** The block becomes `markdown` (exactly one block). `ifHash` refuses if it changed. */
@@ -154,10 +155,19 @@ export function expandBlockOps(
   registry: BlockRegistry,
 ): BodyOp[] {
   const byId = new Map(blocks.map((b) => [b.id, b]));
+  const nearest = (name: string) =>
+    closestNames(
+      name,
+      registry.list("body").map((t) => t.name),
+    ).join(", ") || "none";
   const known = (name: string, n: number) => {
     const type = registry.get(name);
     if (!type)
-      throw new BodyOpError("invalid", `unknown block type "${name}"; call list_block_types`, n);
+      throw new BodyOpError(
+        "invalid",
+        `unknown block type "${name}". Closest: ${nearest(name)}; list_block_types lists them all`,
+        n,
+      );
     return type;
   };
   const check = (

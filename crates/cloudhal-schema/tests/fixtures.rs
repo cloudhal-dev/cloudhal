@@ -180,3 +180,8 @@ fn release_yank_list() {
 fn ownership_manifest() {
     check::<cloudhal_schema::OwnershipManifest>("ownership-manifest");
 }
+
+#[test]
+fn catalog_manifest() {
+    check::<cloudhal_schema::CatalogManifest>("catalog-manifest");
+}

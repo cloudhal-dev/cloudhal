@@ -5,10 +5,13 @@
  * section id for a section with a `filter`, whose entries the page resolved on their own. `media`
  * resolves assets in image, hero and rich-text sections (RFC-0004). Component sections (RFC-0015)
  * render through `Block.astro`: the theme's `blocks` map, else Cloudhal's built-in markup; rich
- * text places the theme's block components inside the text too (`Body.astro`).
+ * text places the theme's block components inside the text too (`Body.astro`). RFC-0051 §4: what
+ * does not draw in a section is a drop at `sections/<id>`, or at `where` (the footer region passes
+ * `footer`).
  */
 import type { ContentEntry, Section } from "@cloudhal/core-contracts";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
+import { inWhere } from "../drops.ts";
 import type { MediaContext } from "../media.ts";
 import type { SurfaceEntryCard } from "../surfaces.ts";
 import Block from "./Block.astro";
@@ -34,6 +37,8 @@ interface Props {
   media?: MediaContext;
   /** Surfaces' entry sources by section id, then data key (`loadSurfaceSources`, RFC-0020 §3). */
   surfaceSources?: Record<string, Record<string, SurfaceEntryCard[]>>;
+  /** RFC-0051 §4: where these sections' drops sit (default `sections/<id>`; the footer's `footer`). */
+  where?: string;
 }
 const {
   sections,
@@ -43,7 +48,9 @@ const {
   blockTypes,
   media,
   surfaceSources = {},
+  where,
 } = Astro.props;
+const at = (s: Section) => inWhere(media, where ?? `sections/${s.id}`);
 const defaults = { hero: Hero, richText: RichText, image: Image, contentList: ContentList };
 type AnyComponent = (props: never) => unknown;
 const resolved = { ...defaults, ...components } as Record<
@@ -53,14 +60,14 @@ const resolved = { ...defaults, ...components } as Record<
 ---
 {sections.map((section) => {
   if (section.kind === "component")
-    return <Block section={section} blocks={blocks} blockTypes={blockTypes} {...(media ? { media } : {})} />;
+    return <Block section={section} blocks={blocks} blockTypes={blockTypes} media={at(section)} />;
   if (section.kind === "surface")
-    return <Surface section={section} blocks={blocks} blockTypes={blockTypes} sources={surfaceSources[section.id]} {...(media ? { media } : {})} />;
+    return <Surface section={section} blocks={blocks} blockTypes={blockTypes} sources={surfaceSources[section.id]} media={at(section)} />;
   const Component = resolved[section.kind];
   if (!Component) return <div data-unknown-section={section.kind} />;
   return section.kind === "contentList"
     ? <Component section={section} entries={entries[section.id] ?? entries[section.collection] ?? []} media={media} />
     : section.kind === "richText"
-      ? <Component section={section} media={media} blocks={blocks} blockTypes={blockTypes} />
+      ? <Component section={section} media={at(section)} blocks={blocks} blockTypes={blockTypes} />
       : <Component section={section} media={media} />;
 })}

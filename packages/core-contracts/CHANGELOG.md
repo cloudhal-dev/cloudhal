@@ -1,5 +1,13 @@
 # @cloudhal/core-contracts
 
+## 0.13.0
+
+### Minor Changes
+
+- c2ee0b1: New root contract `catalog-manifest` (RFC-0051 §3): what a site Worker's `GET /__cloudhal/catalog` answers — `catalogVersion`, a `hash` (hex SHA-256), an optional `theme.name`, the `primitives` it draws, the theme's `omit` list, and the theme's `blocks` as full block type data (`name`, `title`, `where`, `stability`, `props`, plus the optional `description`, `icon`, `category`, `content`, `example` and `overlaysHeader`; words as per-locale maps). TypeScript types `CatalogManifest`, `CatalogManifestBlock` and `CatalogText`, precompiled validator, Rust type and fixtures.
+- c9b03e4: New root contract `ownership-manifest` (RFC-0049): `cloudhal.ownership.json` records which released starter a site project was copied from (`starter.name`, `starter.version`, optional `starter.source`). TypeScript type `OwnershipManifest`, precompiled validator, Rust type and fixtures.
+- 15ac095: RFC-0051 §5: `$defs.CatalogVersion` (`<major>.<minor>`, no leading zeros) and an optional `catalogVersion` on `SurfaceSection` and `ComponentSection`. The store stamps it on sections a write changes; content without it counts as catalog 1.0.
+
 ## 0.12.0
 
 ### Minor Changes

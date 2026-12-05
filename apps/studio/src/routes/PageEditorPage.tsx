@@ -1,6 +1,7 @@
 import { Grid, Input, LayerCard, PageLayout, SectionCard, SkeletonLine, Text } from "@cloudhal/ui";
 import { useParams } from "@tanstack/react-router";
 import { FocusSaveContext } from "../components/BodyEditor.tsx";
+import { BrokenBlocksBanner } from "../components/BrokenBlocks.tsx";
 import { SiteCrumbs } from "../components/Crumbs.tsx";
 import { DraftEditorPreview } from "../components/DraftPreview.tsx";
 import { EditorLayout } from "../components/EditorLayout.tsx";
@@ -95,6 +96,7 @@ export function PageEditorPage() {
           }
         />
         <ViewOnlyBanner reason={readOnlyReason} />
+        <BrokenBlocksBanner siteId={siteId} kind="page" node={draft} dirty={dirty} />
         <ScheduleLock siteId={siteId} nodeId={draft.id} dirty={dirty} onLockChange={ed.setLocked} />
         <EditorLayout
           previewVisible={ed.previewVisible}

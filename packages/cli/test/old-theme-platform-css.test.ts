@@ -117,11 +117,120 @@ const NO_IMPORTANT = {
   [SLIDE("old")]: ["animation-name"],
 };
 
+/**
+ * #413 P0: Tabs show up to 24 panels (copies stopped at 8, so a ninth panel never showed), and past
+ * 24 every panel shows stacked under its own tab. Old copies gain both, which only shows panels
+ * they hid.
+ */
+const PANEL = ["display", "flex-direction", "gap"];
+const TABS_PAST_8 = {
+  ...Object.fromEntries(
+    Array.from({ length: 16 }, (_, i) => [
+      `.ch-tabs__radio:nth-of-type(${i + 9}):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(${i + 9})`,
+      PANEL,
+    ]),
+  ),
+  ".ch-tabs[data-overflow] > .ch-tabs__panels > .ch-tabs__panel": PANEL,
+  ".ch-tabs[data-overflow] > .ch-tabs__radio": ["display"],
+  ".ch-tabs[data-overflow] > .ch-tabs__tab": ["display"],
+};
+
+/**
+ * #413 P0: a popover's gap from its trigger is logical. In a left-to-right page it lands on the side
+ * the copy's own unlayered margin already sets, so nothing changes; in a right-to-left page it
+ * mirrors to the side the popover now opens on.
+ */
+const POPOVER_SIDES = {
+  '.ch-popover[data-placement="end"]': ["margin-inline-start"],
+  '.ch-popover[data-placement="start"]': ["margin-inline-end"],
+};
+
+/**
+ * #413 P0: the platform CSS uses logical properties, so pages mirror in right-to-left languages.
+ * In a left-to-right page each logical fill lands on the side the copy's own unlayered physical
+ * rule already sets, which wins, so nothing changes. In a right-to-left page the copy keeps its
+ * left-side rule and gains the start side: lists and menus get the right indent, and quotes,
+ * callouts, comment replies and testimonials show a rule on both sides until the theme takes the
+ * platform CSS (`cloudhal upgrade --files`).
+ */
+const START = ["border-inline-start-style", "border-inline-start-width"];
+const LOGICAL = {
+  ".ch-announcement__text a": ["margin-inline-start"],
+  ".ch-badge > .ch-icon": ["margin-inline-end"],
+  ".ch-callout": START,
+  ".ch-consent__text a": ["margin-inline-start"],
+  ".ch-embed__host": ["margin-inline-start"],
+  ".ch-list": ["padding-inline-start"],
+  '.ch-list[data-marker="icon"]': ["padding-inline-start"],
+  '.ch-list[data-marker="none"]': ["padding-inline-start"],
+  ".ch-menu__panel .ch-nav-menu > ul": ["padding-inline-start"],
+  ".ch-nav-menu .ch-nav-menu > ul": ["padding-inline-start"],
+  ".ch-nav-menu__caret": ["margin-inline-start"],
+  ".ch-quote blockquote": [...START, "padding-inline-start"],
+  ".ch-skip:focus": ["inset-inline-start"],
+  ".cloudhal-comment-replies": [...START, "padding-inline-start"],
+  ".testimonial blockquote": [...START, "padding-inline-start"],
+};
+
+/**
+ * RFC-0051 phase C: the preview placeholder for dropped content (`.ch-dropped`), markup no old
+ * theme ever drew, so every old copy gains all of it.
+ */
+const DROPPED = {
+  ".ch-dropped": [
+    "background",
+    "border",
+    "border-radius",
+    "color",
+    "font-size",
+    "line-height",
+    "margin-block",
+    "padding-block",
+    "padding-inline",
+  ],
+  ".ch-dropped__hint": ["color", "font-size", "line-height", "margin-top"],
+  ".ch-dropped__issues": ["list-style-type", "margin-top", "padding-inline-start"],
+  ".ch-dropped__issues code": ["word-break"],
+  ".ch-dropped__title": ["--tw-font-weight", "font-weight"],
+};
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
-  "v0.3.10": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
-  "v0.4.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
-  "v0.5.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
-  "v0.8.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT },
+  "v0.3.10": {
+    ...KIT_LAYOUT,
+    ...SCROLLY_PANEL,
+    ...NO_IMPORTANT,
+    ...TABS_PAST_8,
+    ...POPOVER_SIDES,
+    ...LOGICAL,
+    ...DROPPED,
+  },
+  "v0.4.0": {
+    ...KIT_LAYOUT,
+    ...SCROLLY_PANEL,
+    ...NO_IMPORTANT,
+    ...TABS_PAST_8,
+    ...POPOVER_SIDES,
+    ...LOGICAL,
+    ...DROPPED,
+  },
+  "v0.5.0": {
+    ...KIT_LAYOUT,
+    ...SCROLLY_PANEL,
+    ...NO_IMPORTANT,
+    ...TABS_PAST_8,
+    ...POPOVER_SIDES,
+    ...LOGICAL,
+    ...DROPPED,
+  },
+  "v0.8.0": {
+    ...KIT_LAYOUT,
+    ...SCROLLY_PANEL,
+    ...NO_IMPORTANT,
+    ...TABS_PAST_8,
+    ...POPOVER_SIDES,
+    ...LOGICAL,
+    ...DROPPED,
+  },
 };
 
 describe("what platform.css fills in for old theme copies", () => {

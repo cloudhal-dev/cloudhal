@@ -67,6 +67,8 @@ export const ROUTE_TEMPLATES: Record<string, Template> = {
   "routes/TaxonomyPage.tsx": "list",
   "routes/TermEditorPage.tsx": "editor",
   "routes/RedirectsPage.tsx": "list",
+  // RFC-0051 §4: blocks the site no longer draws, and Repair.
+  "routes/BlockHealthPage.tsx": "list",
   // RFC-0033 §8: every page and article by language.
   "routes/TranslationsPage.tsx": "list",
   "routes/NavigationPage.tsx": "editor",

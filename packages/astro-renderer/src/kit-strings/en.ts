@@ -60,6 +60,23 @@ export const en = {
   embargoed: "Embargoed until {when}. Only previews show it until then.",
   /** A preview of a page that is no longer public; {when} is a date and time. */
   expired: "Expired on {when}. Only previews show it now.",
+  /**
+   * RFC-0051 §4: in a preview only, the note drawn where stored content does not fit the site's
+   * blocks any more, so the live site leaves it out. {name} is a block or component name as
+   * stored (keep it as is). Editors read these, never site visitors.
+   */
+  dropped: {
+    /** The name is not a block or component of this site. */
+    unknown: "{name} is not shown: this site has no block of that name.",
+    /** The block's settings do not fit what the block accepts. */
+    props: "{name} is not shown: its settings do not fit the block.",
+    /** A whole interactive block (a surface) does not hold together. */
+    structure: "This interactive block is not shown: its parts do not fit together.",
+    /** The block was removed from Cloudhal's catalog without an automatic replacement. */
+    removed: "{name} is not shown: it was removed from the catalog.",
+    /** Under each note: the live site shows nothing there. */
+    hint: "Only previews show this note. The live site leaves the block out until it is fixed.",
+  },
   /** Above a page translated by a machine, not yet checked by a person. */
   machineTranslated: "This page was translated automatically and has not been reviewed yet.",
   /** Above a page translated by a machine and checked by a person. */
@@ -71,6 +88,42 @@ export const en = {
     "This page isn't available in your language yet, so it is shown in its original language.",
   /** The language switcher's label. */
   languages: "Languages",
+  /** The button that closes a dialog, drawer or lightbox on a page. */
+  dialogClose: "Close",
+  /** The accessible name of a gallery of images that open large, when the page gives it none. */
+  lightboxImages: "Images",
+  /** The button in an open gallery that shows the image before. */
+  lightboxPrevious: "Previous",
+  /** The button in an open gallery that shows the image after. */
+  lightboxNext: "Next",
+  /** What a screen reader calls a carousel (a row of slides): a short, lowercase noun. */
+  carousel: "carousel",
+  /** What a screen reader calls one slide of a carousel: a short, lowercase noun. */
+  carouselSlide: "slide",
+  /** Which slide this is; {n} is its number and {total} how many slides there are. */
+  carouselSlideOf: "{n} of {total}",
+  /** The accessible name of the row of links to a carousel's slides. */
+  carouselSlides: "Slides",
+  /** A link to one slide; {n} is its number. */
+  carouselSlideNumber: "Slide {n}",
+  /** The carousel button that shows the slides before. */
+  carouselPrevious: "Previous slide",
+  /** The carousel button that shows the slides after. */
+  carouselNext: "Next slide",
+  /** The button that stops a carousel that moves on its own. */
+  carouselStop: "Stop slide rotation",
+  /** The button that starts a stopped carousel moving on its own again. */
+  carouselStart: "Start slide rotation",
+  /** Under a chart: opens the table of the numbers the chart draws. */
+  chartData: "Show the data",
+  /** Shown only where JavaScript is off, under a calculator or another tool with fields. */
+  needsJavaScript: "This tool needs JavaScript to calculate.",
+  /** The button that stops animations that move on their own (WCAG 2.2.2). */
+  pauseMotion: "Pause motion",
+  /** The heading (for screen readers) of the footnotes at the end of an article. */
+  footnotes: "Footnotes",
+  /** The link from a footnote back to where the text refers to it. */
+  footnoteBack: "Back to the text",
   /** The search form's button. */
   search: "Search",
   /** The search field's accessible name. */

@@ -191,11 +191,22 @@ describe("store: component sections (RFC-0015 §7)", () => {
       code: "invalid_props",
       details: { type: "button", issues: [{ path: "href", message: "a safe link" }] },
     });
-    // A type this deployment does not know is kept as written.
-    const kept = await store.updatePage({
+    // RFC-0051 §3: a type the site does not know is refused when written fresh, with the names
+    // it does know; a carry-over writer keeps it as written, and so does a later edit of it.
+    const fresh = {
       ...saved,
       sections: [...home.sections, component("pricing-table", { plans: [] })],
+    };
+    await expect(store.updatePage(fresh)).rejects.toMatchObject({
+      code: "unknown_component",
+      details: { issues: [{ path: "/sections/2/type", name: "pricing-table" }] },
     });
+    const kept = await store.updatePage(fresh, { carryOver: true });
     expect(kept.sections.at(-1)).toMatchObject({ type: "pricing-table" });
+    const edited = await store.updatePage({
+      ...kept,
+      sections: [...home.sections, component("pricing-table", { plans: ["pro"] })],
+    });
+    expect(edited.sections.at(-1)).toMatchObject({ props: { plans: ["pro"] } });
   });
 });

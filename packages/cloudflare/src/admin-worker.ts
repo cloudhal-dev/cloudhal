@@ -58,7 +58,12 @@ import {
 } from "@cloudhal/api/auth";
 import { PURGE_LIMITS } from "@cloudhal/comments";
 import { SqlCommentStore } from "@cloudhal/comments/sql";
-import { type AiSearchEnv, SiteGraphStore, searchProviderFromEnv } from "@cloudhal/core-ts";
+import {
+  type AiSearchEnv,
+  SiteGraphStore,
+  searchProviderFromEnv,
+  unknownComponentsFrom,
+} from "@cloudhal/core-ts";
 import { type BlockType, createBlockRegistry, type PropsSchema } from "@cloudhal/core-ts/blocks";
 import { workersTransport } from "@cloudhal/core-ts/media";
 import { SqlScheduleStore } from "@cloudhal/schedules/sql";
@@ -138,6 +143,8 @@ export interface AdminEnv extends CommentsEnv, SchedulerEnv, MailEnv, BuildRooms
   CLOUDHAL_MCP_CLIENT_HOSTS?: string;
   /** Extra private-use redirect schemes of native clients (besides `cursor`, `vscode`). */
   CLOUDHAL_MCP_REDIRECT_SCHEMES?: string;
+  /** `keep`: the RFC-0051 rollback flag, fresh unknown components kept and reported, not 422. */
+  CLOUDHAL_CATALOG_UNKNOWN?: string;
 }
 
 /**
@@ -291,8 +298,9 @@ export interface AdminWorkerOptions {
 }
 
 /**
- * The store's optional parts: the theme's settings and DESIGN.md, and the deployment's search
- * provider, so publishes here mirror into the AI Search bucket when it has one (RFC-0029 §3).
+ * The store's optional parts: the theme's settings and DESIGN.md, the deployment's search
+ * provider, so publishes here mirror into the AI Search bucket when it has one (RFC-0029 §3), and
+ * RFC-0051's rollback flag for unknown components.
  */
 function storeExtras(options: AdminWorkerOptions, env: AdminEnv, sql: SqlDriver) {
   const search = searchProviderFromEnv(env, sql, {
@@ -302,6 +310,7 @@ function storeExtras(options: AdminWorkerOptions, env: AdminEnv, sql: SqlDriver)
     ...(options.themeSettings ? { themeSettings: options.themeSettings } : {}),
     ...(options.themeDesign ? { themeDesign: options.themeDesign } : {}),
     ...(search ? { search } : {}),
+    unknownComponents: unknownComponentsFrom(env.CLOUDHAL_CATALOG_UNKNOWN),
   };
 }
 
@@ -370,8 +379,8 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
   let migrated = false;
   /** The request backstop's isolate state (RFC-0008 §8.6); plain numbers. */
   const backstop: BackstopState = { lastCheck: 0, lastRun: 0 };
-  /** What the site Worker confirmed: gates (RFC-0008 §7.7, RFC-0042 §3.6), fields (RFC-0045). */
-  const confirmed: SiteConfirmations = { gates: {}, fields: {} };
+  /** What site Workers confirmed: gates (RFC-0008, RFC-0042), fields (RFC-0045), catalog (0051). */
+  const confirmed: SiteConfirmations = { gates: {}, fields: {}, catalog: {} };
   const ensureMigrated = async (sql: SqlDriver) => {
     if (migrated) return;
     // Safe against concurrent requests, isolates and instances: `migrate` skips what a peer applied.
@@ -462,8 +471,8 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
         blobs,
         blocks,
         ...storeExtras(options, env, sql),
-        // S15 and RFC-0045 §1: `availability`, and reference and repeater fields, are refused
-        // until the site Worker serving the site says it enforces gates and reads those fields.
+        // S15, RFC-0045 §1: gates and reference/repeater fields only once the site's Worker says
+        // so; RFC-0051 §3: its catalog manifest, per binding (`catalog.ts`).
         ...siteSupport({ route: (id) => featureRoute(env, id), token: purgeToken, confirmed, log }),
         onPublished: async (site, change) => {
           const binding = routedSite(env);

@@ -31,6 +31,26 @@ export {
 export * from "./body-blocks.ts";
 export * from "./body-index.ts";
 export * from "./body-ops.ts";
+export {
+  BROKEN_BLOCKS_MAX_IDS,
+  BROKEN_BLOCKS_PAGE_LIMIT,
+  type BrokenBlock,
+  type BrokenBlocksPage,
+  type BrokenBlocksQuery,
+  type BrokenBlocksState,
+  type BrokenNodeKind,
+  checkPublishedBlocks,
+  droppingEntries,
+  entriesWithDrops,
+  listBrokenBlocks,
+  PUBLISHED_CHECK_CAP,
+  type PublishedBlocksCounts,
+  REPAIR_BLOCKS_MIGRATION,
+  type RepairBlocksOptions,
+  type RepairBlocksResult,
+  type RepairedNode,
+  repairBrokenBlocks,
+} from "./broken-blocks/index.ts";
 export * from "./bundles.ts";
 export * from "./cache-purge.ts";
 export * from "./cache-tags.ts";
@@ -139,9 +159,17 @@ export * from "./search-provider.ts";
 export * from "./seed.ts";
 export * from "./site-delete.ts";
 export * from "./site-search.ts";
+// RFC-0051 §3: the writers' catalog rules (`checkCatalog`), their options and report.
+export { unknownComponentsFrom } from "./store/catalog-check.ts";
 // RFC-0045 §6: an entry's values through the field-operation markers, as the store reads them
 // (MCP's approval prompts describe changes against it).
 export { normalizeEntryFields } from "./store/entry-fields.ts";
+export type {
+  CatalogReport,
+  CatalogWriteOptions,
+  SiteWriteOptions,
+  UnknownComponents,
+} from "./store/types.ts";
 export * from "./store.ts";
 export * from "./sync.ts";
 export {

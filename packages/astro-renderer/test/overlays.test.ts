@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import type { SurfaceComponent, SurfaceSection } from "@cloudhal/core-contracts";
 import { describe, expect, it } from "vitest";
-import { OVERLAY_SCRIPT } from "../src/overlay-client.ts";
+import { OVERLAY_SCRIPT, OVERLAY_SCRIPT_ALIASES } from "../src/overlay-client.ts";
 import { renderSurface } from "../src/surfaces.ts";
 
 const surface = (components: SurfaceComponent[]): SurfaceSection => ({
@@ -46,12 +46,13 @@ describe("overlays (RFC-0025 §3)", () => {
   );
 
   it("opens a dialog with Invoker Commands and closes it from inside, with no interaction runtime", () => {
+    // `explicit` keeps the backdrop from closing it; Escape still does (APG, #413 P0).
     const d = "ch-sec_overlay001-terms";
     expect(html).toContain(
       `<button type="button" class="ch-button ch-button--primary" command="show-modal" commandfor="${d}" aria-haspopup="dialog" aria-controls="${d}">Terms</button>`,
     );
     expect(html).toContain(
-      `<dialog id="${d}" class="ch-dialog" closedby="none" aria-labelledby="${d}-title"><header class="ch-dialog__head"><h2 class="ch-dialog__title" id="${d}-title">Terms &lt;of use&gt;</h2>`,
+      `<dialog id="${d}" class="ch-dialog" closedby="closerequest" aria-labelledby="${d}-title"><header class="ch-dialog__head"><h2 class="ch-dialog__title" id="${d}-title">Terms &lt;of use&gt;</h2>`,
     );
     expect(html).toContain(`command="close" commandfor="${d}">OK</button>`);
     expect(html).not.toContain("data-ch-state");
@@ -96,9 +97,10 @@ describe("overlays (RFC-0025 §3)", () => {
   it("pins the overlay module to its versioned name and keeps its guards", () => {
     // Bump `overlay.<n>.js` with any change to the code (`/_cloudhal/*` is cached as immutable).
     expect(createHash("sha256").update(OVERLAY_SCRIPT.code).digest("hex").slice(0, 12)).toBe(
-      "b93e67159b4c",
+      "70eba9506ac8",
     );
-    expect(OVERLAY_SCRIPT.path).toBe("/_cloudhal/overlay.1.js");
+    expect(OVERLAY_SCRIPT.path).toBe("/_cloudhal/overlay.2.js");
+    expect(OVERLAY_SCRIPT_ALIASES).toEqual(["/_cloudhal/overlay.1.js"]);
     expect(gzipSync(OVERLAY_SCRIPT.code).length).toBeLessThan(2 * 1024);
     expect(OVERLAY_SCRIPT.code).not.toMatch(/\beval\b|new Function|innerHTML/);
     // The shim only where the browser lacks Invoker Commands, closedby and interestfor.

@@ -9,6 +9,7 @@
  */
 export {
   blockNodeHtml,
+  childSequence,
   renderSurface,
   slideWrapper,
   surfaceScope,
