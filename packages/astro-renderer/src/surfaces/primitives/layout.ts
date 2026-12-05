@@ -56,9 +56,10 @@ export const spacerHtml = defineRenderer(
     `<div${ctx.part("root")}${attr("size", p.size, SPACE)} aria-hidden="true"></div>`,
 );
 
+/** Catalog 1.1: a decorative divider is no separator to assistive technology (`role="none"`). */
 export const dividerHtml = defineRenderer(
   specOf("Divider"),
-  (_node, ctx) => `<hr${ctx.part("root")}>`,
+  ({ props: p }, ctx) => `<hr${ctx.part("root", p.decorative === true ? ' role="none"' : "")}>`,
 );
 
 /**
@@ -115,8 +116,13 @@ export const accordionHtml = defineRenderer(
   (_node, ctx) => `<div${ctx.part("root", ` data-group="${ctx.id}"`)}>${CHILDREN}</div>`,
 );
 
-export const disclosureHtml = defineRenderer(
-  specOf("Disclosure"),
-  ({ props: p }, ctx) =>
-    `<details${ctx.part("root", p.open === true ? " open" : "")}><summary${ctx.part("summary")}>${escapeHtml(str(p.summary))}</summary><div${ctx.part("body")}>${CHILDREN}</div></details>`,
-);
+/**
+ * Catalog 1.1: in an exclusive Accordion (`node.group`) every `<details>` carries the Accordion's
+ * scoped id as its `name`, so opening one closes the others (the browser's own exclusive
+ * accordion; without support all stay independent, as before).
+ */
+export const disclosureHtml = defineRenderer(specOf("Disclosure"), (node, ctx) => {
+  const p = node.props;
+  const name = node.group ? ` name="${escapeHtml(`${ctx.scope}-${node.group}`)}"` : "";
+  return `<details${ctx.part("root", `${name}${p.open === true ? " open" : ""}`)}><summary${ctx.part("summary")}>${escapeHtml(str(p.summary))}</summary><div${ctx.part("body")}>${CHILDREN}</div></details>`;
+});

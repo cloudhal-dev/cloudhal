@@ -28,6 +28,7 @@ import { slotName, specOf } from "./define.ts";
 import { CHILDREN, json } from "./markup.ts";
 import { withMotion } from "./motion.ts";
 import { primitiveHtml } from "./primitives/index.ts";
+import { sliderNeedsModule } from "./primitives/inputs.ts";
 import { type SurfaceContext, type SurfaceNode, surfaceTree } from "./tree.ts";
 
 /**
@@ -187,6 +188,11 @@ export function surfaceWrapper(
     // RFC-0052 §6: the tabs module, only for markup-2 surfaces with Tabs (markup 1 needs none).
     (markup === 2 && section.components.some((c) => c.component === "Tabs")
       ? `<script type="module" src="${tabsScript()}"></script>`
+      : "") +
+    // Catalog 1.1: the slider module, only for Sliders whose shown value no binding keeps in step
+    // (a static value), or that say their value in words.
+    (section.components.some((c) => c.component === "Slider" && sliderNeedsModule(c.props))
+      ? `<script type="module" src="${clientModule("slider").path}"></script>`
       : "");
   return [
     `<section class="ch-surface" data-section-id="${escapeHtml(section.id)}" data-kind="surface" data-catalog="${escapeHtml(section.catalog)}"${live ? ` data-ch-surface="${escapeHtml(scope)}"` : ""}>`,

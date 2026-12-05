@@ -206,7 +206,7 @@ describe("compareGolden: runtime", () => {
     });
     const next = changed((g) => {
       delete g.runtime.prefs;
-      g.runtime.carousel.aliases = ["/_cloudhal/carousel.2.js"];
+      g.runtime.carousel.aliases = ["/_cloudhal/carousel.2.js", "/_cloudhal/carousel.3.js"];
       g.runtime.overlay.path = "/_cloudhal/overlay.3.js";
       g.runtime.tabs = { path: "/_cloudhal/tabs.1.js", aliases: [], binds: ["tabs"] };
     });

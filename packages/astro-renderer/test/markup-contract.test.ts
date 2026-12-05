@@ -75,20 +75,26 @@ describe("scoped slot selectors (RFC-0052 §3 rule 2)", () => {
 /** The frozen v1 hook (RFC-0052 §3 rule 3): what each file may write just before `data-state`. */
 const DATA_STATE_ALLOWED: Record<string, { before: string; count: number }> = {
   "styles/platform/carousel.css": { before: ".ch-carousel__rotate[", count: 2 },
-  "carousel-client.ts": { before: 'rot.setAttribute("', count: 1 },
+  "runtime-src/carousel.ts": { before: 'rot.setAttribute("', count: 1 },
   "surfaces/primitives/carousel.ts": {
     before: 'data-ch-carousel="rotate" data-ch-pending ',
     count: 1,
   },
 };
 
-/** The runtime modules' sources: every file in `src/` that declares a served `/_cloudhal/` path. */
+/**
+ * The runtime modules' sources: every file in `src/` that declares a served `/_cloudhal/` path
+ * (hand-written), and every module built from `runtime-src/` (RFC-0052 §7).
+ */
 async function moduleSources(): Promise<[string, string][]> {
   const out: [string, string][] = [];
   for (const f of (await readdir(SRC)).filter((f) => f.endsWith(".ts")).sort()) {
     const text = await readFile(path.join(SRC, f), "utf8");
     if (text.includes('path: "/_cloudhal/')) out.push([f, text]);
   }
+  const built = path.resolve(SRC, "../runtime-src");
+  for (const f of (await readdir(built)).filter((f) => f.endsWith(".ts")).sort())
+    out.push([`runtime-src/${f}`, await readFile(path.join(built, f), "utf8")]);
   return out;
 }
 

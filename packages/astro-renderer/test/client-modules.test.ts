@@ -5,21 +5,26 @@
  * The registry must serve exactly that until a module's version changes (then add its new path).
  * `chart.1.js` is `chartInner.toString()`, so its bytes follow the loader: `702ef34d2ad3` under
  * Node's type stripping (the CLI, `lock.json`), `7ca8199a97e8` under vitest's transform, pinned
- * here as in `chart.test.ts`. Modules added since (built from `runtime-src`) are listed by the
- * hash `lock.json` pins for them.
+ * here as in `chart.test.ts`. Modules added or moved since (built from `runtime-src`) are listed by
+ * the hash `lock.json` pins for them: a moved module's old names serve its current code.
  */
 import { createHash } from "node:crypto";
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { CLIENT_MODULES, servedModules } from "../src/client-modules/registry.ts";
+import { CLIENT_MODULES, clientModule, servedModules } from "../src/client-modules/registry.ts";
 import { onRequest } from "../src/embed-middleware.ts";
-import { writeEmbedClient, writeSurfaceClient } from "../src/static-headers.ts";
+import {
+  buildShowsLiveSurfaces,
+  writeEmbedClient,
+  writeSurfaceClient,
+} from "../src/static-headers.ts";
 
 const BEFORE: Record<string, readonly string[]> = {
   "710768e8ec66": ["ambient.1"],
-  "3d22a6c5655f": ["carousel.1", "carousel.2", "carousel.3"],
+  // Catalog 1.1: moved to runtime-src with the current marker's data-current (carousel.4).
+  d9a0a536eb46: ["carousel.1", "carousel.2", "carousel.3", "carousel.4"],
   "7ca8199a97e8": ["chart.1"],
   "9e579ae46547": ["chrome.1", "chrome.2"],
   "4e16f1f898ef": ["embed.1"],
@@ -30,6 +35,8 @@ const BEFORE: Record<string, readonly string[]> = {
   c304c0f46e4e: Array.from({ length: 11 }, (_, i) => `surface.${i + 1}`),
   // RFC-0052 §6 (P3a): the tabs module.
   "899ed06c6154": ["tabs.1"],
+  // Catalog 1.1: a static Slider's shown value and its aria-valuetext.
+  "9987e28a7cda": ["slider.1"],
 };
 const before = new Map(
   Object.entries(BEFORE).flatMap(([hash, names]) =>
@@ -82,5 +89,27 @@ describe("the client-module registry (RFC-0052 §7)", () => {
     const rest = new Map([...before].filter(([p]) => p !== EMBED));
     expect(sorted(await written(writeSurfaceClient))).toEqual(sorted(rest));
     expect(sorted(await written(writeEmbedClient))).toEqual([[EMBED, before.get(EMBED)]]);
+  });
+});
+
+describe("a static build writes the surface modules (RFC-0052 §7)", () => {
+  it("when any page loads one the registry serves, a new module included", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "ch-build-"));
+    const page = (src: string) =>
+      writeFile(path.join(dir, "index.html"), `<script type="module" src="${src}"></script>`);
+    try {
+      await writeFile(path.join(dir, "index.html"), "<p>Home</p>");
+      expect(await buildShowsLiveSurfaces(dir)).toBe(false);
+      // The player is written by writeEmbedClient, not by the surface modules.
+      await page(clientModule("embed").path);
+      expect(await buildShowsLiveSurfaces(dir)).toBe(false);
+      // A static surface whose only script is a module added after the hand list (P3).
+      for (const name of ["tabs", "slider"]) {
+        await page(clientModule(name).path);
+        expect(await buildShowsLiveSurfaces(dir)).toBe(true);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

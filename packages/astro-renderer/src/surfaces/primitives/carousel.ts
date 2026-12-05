@@ -40,7 +40,10 @@ function thumbHtml(slide: SurfaceNode | undefined, i: number, media?: MediaConte
   ).replace(/ alt="[^"]*"/, ' alt=""');
 }
 
-/** The markers: links to the slides, as dots, numbers or (a gallery's) thumbnails. */
+/**
+ * The markers: links to the slides, as dots, numbers or (a gallery's) thumbnails. Each is a
+ * `marker` part (catalog 1.1); the carousel module marks the one in view as current.
+ */
 function markersHtml(
   slides: readonly SurfaceNode[],
   style: string,
@@ -50,7 +53,7 @@ function markersHtml(
   return `<nav${ctx.part("markers", ` data-style="${style}" aria-label="${ctx.t("carouselSlides")}"`)}>${slides
     .map(
       (c, i) =>
-        `<a href="#${id}-${i + 1}" aria-label="${ctx.t("carouselSlideNumber", { n: String(i + 1) })}">${style === "dots" ? "" : style === "thumbs" ? thumbHtml(c, i, media) : i + 1}</a>`,
+        `<a${ctx.part("marker", ` href="#${id}-${i + 1}" aria-label="${ctx.t("carouselSlideNumber", { n: String(i + 1) })}"`, i)}>${style === "dots" ? "" : style === "thumbs" ? thumbHtml(c, i, media) : i + 1}</a>`,
     )
     .join("")}</nav>`;
 }

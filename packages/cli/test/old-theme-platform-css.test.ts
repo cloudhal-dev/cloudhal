@@ -279,6 +279,32 @@ const TABS_V2 = {
   [`@media (scripting: none) › ${V2("tabs-panel-label")}`]: [...TEXT, "display"].sort(),
 };
 
+/**
+ * RFC-0052 §6's other P3 upgrades (#413 P3b, catalog 1.1), styled by slot inside a surface: a
+ * dialog's or drawer's description, the field helper's error, and a button's pending state. Each
+ * part exists only where content sets the new prop (`description`, `error`) or a runtime sets the
+ * state (`data-pending`, RFC-0053), markup no old copy ever drew, so every copy gains all of it and
+ * nothing it draws today changes.
+ */
+const DESCRIPTION = [
+  "color",
+  "font-size",
+  "line-height",
+  "margin",
+  "padding-inline",
+  "padding-top",
+];
+const ERROR = ["--tw-font-weight", "color", "font-size", "font-weight", "line-height"];
+const CATALOG_1_1 = {
+  [`${V2("button")}[data-pending]`]: ["cursor"],
+  [V2("dialog-description")]: DESCRIPTION,
+  [V2("drawer-description")]: DESCRIPTION,
+  [V2("number-field-error")]: ERROR,
+  [`${V2("number-field-error")}:empty`]: ["display"],
+  [V2("text-field-error")]: ERROR,
+  [`${V2("text-field-error")}:empty`]: ["display"],
+};
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
   "v0.3.10": {
     ...KIT_LAYOUT,
@@ -290,6 +316,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...FOCUS_RINGS,
     ...DROPPED,
     ...TABS_V2,
+    ...CATALOG_1_1,
   },
   "v0.4.0": {
     ...KIT_LAYOUT,
@@ -301,6 +328,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...FOCUS_RINGS,
     ...DROPPED,
     ...TABS_V2,
+    ...CATALOG_1_1,
   },
   "v0.5.0": {
     ...KIT_LAYOUT,
@@ -312,6 +340,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...FOCUS_RINGS,
     ...DROPPED,
     ...TABS_V2,
+    ...CATALOG_1_1,
   },
   "v0.8.0": {
     ...KIT_LAYOUT,
@@ -323,6 +352,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...FOCUS_RINGS,
     ...DROPPED,
     ...TABS_V2,
+    ...CATALOG_1_1,
   },
 };
 

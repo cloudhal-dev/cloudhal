@@ -5,7 +5,6 @@
  * `scripts/runtime-modules.ts --update` then bumps its version once and keeps its old paths.
  */
 import { AMBIENT_SCRIPT } from "../ambient-client.ts";
-import { CAROUSEL_SCRIPT, CAROUSEL_SCRIPT_ALIASES } from "../carousel-client.ts";
 import { CHART_SCRIPT } from "../chart.ts";
 import { CHROME_SCRIPT, CHROME_SCRIPT_ALIASES } from "../chrome-client.ts";
 import { EMBED_SCRIPT } from "../embed-client.ts";
@@ -24,8 +23,6 @@ const legacy = (
 
 export const LEGACY_MODULES: readonly ClientModule[] = [
   legacy("ambient", AMBIENT_SCRIPT),
-  // RFC-0027 27b: loaded by surfaces with a carousel.
-  legacy("carousel", CAROUSEL_SCRIPT, CAROUSEL_SCRIPT_ALIASES),
   // RFC-0022 §3: the chart drawer, loaded by the runtime for live charts only.
   legacy("chart", CHART_SCRIPT),
   // RFC-0025 §2: loaded by pages whose header asks for it.

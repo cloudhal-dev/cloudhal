@@ -123,16 +123,16 @@ describe("server/runtime parity: Carousel (RFC-0052 §8)", () => {
     expectInvariants(server, body());
     const before = ariaSnapshot(server);
     const after = ariaSnapshot(body());
-    // What only the module draws: the arrows shown and disabled at the end, the current marker,
-    // and the live region that names the slide.
+    // What only the module draws: the arrows shown and disabled at the end, the current marker
+    // (`aria-current` and, catalog 1.1, `data-current`), and the live region that names the slide.
     expect(minus(after, before)).toEqual([
-      'a aria-current=true aria-label=Slide 2 name="Slide 2"',
+      'a[carousel-marker] aria-current=true aria-label=Slide 2 data-current name="Slide 2"',
       'button[carousel-arrow] aria-controls=ch-sec_gal_carousel-root-track aria-disabled=false aria-label=Previous slide name="Previous slide"',
       'button[carousel-arrow] aria-controls=ch-sec_gal_carousel-root-track aria-disabled=true aria-label=Next slide name="Next slide"',
       "p aria-live=polite",
     ]);
     expect(minus(before, after)).toEqual([
-      'a aria-label=Slide 2 name="Slide 2"',
+      'a[carousel-marker] aria-label=Slide 2 name="Slide 2"',
       'button[carousel-arrow] aria-controls=ch-sec_gal_carousel-root-track aria-label=Next slide data-ch-pending name="Next slide"',
       'button[carousel-arrow] aria-controls=ch-sec_gal_carousel-root-track aria-label=Previous slide data-ch-pending name="Previous slide"',
     ]);

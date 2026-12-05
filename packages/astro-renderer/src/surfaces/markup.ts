@@ -17,7 +17,7 @@ import type { SurfaceNode } from "./tree.ts";
 
 /** What a primitive's renderer reads of its node. */
 export type PrimitiveNode = Pick<SurfaceNode, "id" | "component" | "props" | "children"> &
-  Partial<Pick<SurfaceNode, "raw" | "live" | "split" | "overlay" | "tip" | "priority">>;
+  Partial<Pick<SurfaceNode, "raw" | "live" | "split" | "overlay" | "tip" | "priority" | "group">>;
 
 /**
  * Where a primitive draws: its HTML id (scoped, escaped), the surface's scope, the media, and
@@ -114,22 +114,42 @@ export function model(node: Partial<Pick<SurfaceNode, "raw" | "live">>, prop = "
 }
 
 /**
- * RFC-0022 §2: a field's help text (linked with `aria-describedby`; the field's `help` part) and
- * its invalid state, which the runtime keeps in step when `invalid` is bound or computed.
+ * A bound `invalid` as a condition the runtime reads (`if`'s `cond`): a path as it is (truthy), a
+ * computed check as "gives true" (the checks give true or false).
+ */
+const invalidCondition = (raw: unknown) =>
+  typeof raw === "object" && raw !== null && "path" in raw ? raw : { eq: [raw, true] };
+
+/**
+ * RFC-0022 §2 and RFC-0052 §6's field helper: a field's help text and (catalog 1.1) its error,
+ * each linked with `aria-describedby` (help, then error; the field's `help` and `error` parts),
+ * and its invalid state, which the runtime keeps in step when `invalid` is bound or computed. The
+ * error is drawn while the field is invalid; with a bound `invalid` in a live surface it is always
+ * there, its text kept by the runtime (`if`) and empty, so neither shown nor read, while valid.
  */
 export function fieldExtras(
   node: Pick<SurfaceNode, "props"> & Partial<Pick<SurfaceNode, "raw" | "live">>,
   ctx: { readonly id: string; part(name: string, extra?: string): string },
-): { attrs: string; help: string } {
+): { attrs: string; help: string; error: string } {
   const { id } = ctx;
   const help = str(node.props.help);
   const raw = node.raw?.invalid;
   const invalid = node.props.invalid === true;
+  const follows = node.live === true && isBinding(raw);
+  const message = str(node.props.error);
+  const error = message && (invalid || follows);
+  const describedBy = [help ? `${id}-help` : "", error ? `${id}-error` : ""].filter(Boolean);
+  const kept = follows
+    ? ` data-ch-text="${json({ call: "if", args: { cond: invalidCondition(raw), ifTrue: node.raw?.error ?? message, ifFalse: "" } })}"`
+    : "";
   return {
-    attrs: `${help ? ` aria-describedby="${id}-help"` : ""}${invalid ? ' aria-invalid="true"' : ""}${
-      node.live && isBinding(raw) ? ` data-ch-invalid="${json(raw)}"` : ""
+    attrs: `${describedBy.length ? ` aria-describedby="${describedBy.join(" ")}"` : ""}${invalid ? ' aria-invalid="true"' : ""}${
+      follows ? ` data-ch-invalid="${json(raw)}"` : ""
     }`,
     help: help ? `<span${ctx.part("help", ` id="${id}-help"`)}>${escapeHtml(help)}</span>` : "",
+    error: error
+      ? `<span${ctx.part("error", ` id="${id}-error"${kept}`)}>${invalid ? escapeHtml(message) : ""}</span>`
+      : "",
   };
 }
 

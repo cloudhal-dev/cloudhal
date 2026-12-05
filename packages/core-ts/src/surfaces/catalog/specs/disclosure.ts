@@ -109,7 +109,17 @@ export const ACCORDION = definePrimitive({
   name: "Accordion",
   title: { en: "Accordion", tr: "Akordeon" },
   category: "interactive",
-  props: schema({}),
+  // `exclusive` since catalog 1.1 (RFC-0052 §6): absent keeps every stored accordion as it was
+  // (any number open), which is why it is not #413's `multiple`.
+  props: schema({
+    exclusive: {
+      type: "boolean",
+      description: {
+        en: "Only one Disclosure open at a time: opening one closes the others (the browser's own, no JavaScript).",
+        tr: "Aynı anda yalnızca bir bölüm açık: biri açılınca diğerleri kapanır (tarayıcının kendisi, JavaScript'siz).",
+      },
+    },
+  }),
   children: ["Disclosure"],
   example: { props: {} },
   since: "1.0",
@@ -130,6 +140,7 @@ export const DISCLOSURE = definePrimitive({
   stability: "stable",
   slot: "disclosure",
   parts: {
+    // In an exclusive Accordion its `name` is the Accordion's scoped id (catalog 1.1).
     root: { tag: "details", legacyClass: "ch-disclosure", native: ["open"] },
     summary: { tag: "summary" },
     body: { tag: "div", legacyClass: "ch-disclosure__body" },

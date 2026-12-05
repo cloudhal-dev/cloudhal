@@ -5,6 +5,20 @@
 import { COMPONENT_ID, href, label, schema } from "../props.ts";
 import { definePrimitive } from "../spec.ts";
 
+/**
+ * Catalog 1.1 (RFC-0052 §6): a Dialog's or Drawer's one-line summary under its title, which the
+ * dialog names with `aria-describedby` (its `description` part).
+ */
+const description = {
+  type: "string" as const,
+  minLength: 1,
+  maxLength: 300,
+  description: {
+    en: "One sentence under the title saying what the dialog is for; screen readers read it when it opens.",
+    tr: "Başlığın altında, pencerenin ne için olduğunu söyleyen bir cümle; açılınca ekran okuyucular okur.",
+  },
+};
+
 export const DIALOG = definePrimitive({
   name: "Dialog",
   title: { en: "Dialog", tr: "İletişim kutusu" },
@@ -16,6 +30,7 @@ export const DIALOG = definePrimitive({
   props: schema(
     {
       title: label(120),
+      description,
       size: { type: "string", enum: ["s", "m", "l"] },
       dismiss: { type: "string", enum: ["any", "closerequest", "explicit"] },
       fallbackHref: href,
@@ -33,6 +48,7 @@ export const DIALOG = definePrimitive({
     head: { tag: "header", legacyClass: "ch-dialog__head" },
     title: { tag: "h2", legacyClass: "ch-dialog__title" },
     close: { tag: "button", legacyClass: "ch-dialog__close" },
+    description: { tag: "p" },
     body: { tag: "div", legacyClass: "ch-dialog__body" },
   },
 });
@@ -48,6 +64,7 @@ export const DRAWER = definePrimitive({
   props: schema(
     {
       title: label(120),
+      description,
       placement: { type: "string", enum: ["start", "end", "bottom"] },
       size: { type: "string", enum: ["s", "m", "l"] },
     },
@@ -65,6 +82,7 @@ export const DRAWER = definePrimitive({
     head: { tag: "header", legacyClass: "ch-dialog__head" },
     title: { tag: "h2", legacyClass: "ch-dialog__title" },
     close: { tag: "button", legacyClass: "ch-dialog__close" },
+    description: { tag: "p" },
     body: { tag: "div", legacyClass: "ch-dialog__body" },
   },
 });
