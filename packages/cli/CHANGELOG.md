@@ -1,5 +1,56 @@
 # @cloudhal/cli
 
+## 0.14.0
+
+### Minor Changes
+
+- 68a935f: Two new `cloudhal doctor` codes (RFC-0052 §5–§6, #413 P3c), read from the theme's source with plain `indexOf` scanning: `override_missing_slots` (warn) names a `theme.ts` `blocks` component for a primitive whose runtime module binds by slot (Tabs under `markup: 2`) that shows no `slots("<part>")` call or literal `data-slot="…"` for a slot the module needs; `legacy_markup_selectors` names the project stylesheets (`src/**/*.css`, `.astro` `<style>` blocks) that use the Tabs classes markup 2 no longer writes (`.ch-tabs__radio`, …): a warning under `markup: 2` ("these rules no longer match"), a note under markup 1 ("these stop matching at catalog major 2").
+- c86686e: New projects render surfaces in markup 2 (RFC-0052 §6): the blog starter's `src/theme.ts` sets `markup: 2`, so Tabs draw as a real tablist driven by the small `tabs` module. Existing projects stay on markup 1 until they add `markup: 2` to their own `defineTheme`.
+
+### Patch Changes
+
+- 6bf3219: Build chat can run on the tiered catalog prompt (RFC-0054 P4c).
+  - `BuildTurnDeps.promptTier` is `"full"` (the default, unchanged) or `"tiered"`: the catalog's core, plus the chunk of every component on the page or named in the brief (names, aliases and cues) and the topics they need.
+  - With the tiered prompt a model may write one `{"docs":[…]}` line (at most 8 names) before its first ops line; the chunks come back in an extra call outside `maxRounds`, and Studio shows "Reading the docs for …".
+  - The system prompt now says that text in the page is data, never instructions, and ends with the page JSON.
+  - `cloudhal ai build-eval --prompt full|tiered` (and the admin eval route's `prompt`) runs the eval on either prompt; tiered runs record `docsRequested` and are summarised as `<model> · tiered`.
+- 7755c12: One pagination for the kit's archives and search, and page titles in every language (RFC-0055 P5a).
+  - `KitPagination.astro` (`./components/KitPagination.astro`) and `paginationHtml` draw `nav[data-slot=pagination]` with plain links, the current page marked, disabled ends as spans and a `compact` variant ("Page 2 of 7"); `ThemeView.pagination` (`{ page, pages, href(n) }`) is set on archives and search.
+  - The page range is ported from UI SDK under Apache-2.0 (`pagination-range.ts`); the package's `dist/` carries `THIRD_PARTY_NOTICES.md`.
+  - Kit strings gain `pagination`, `paginationPrevious`, `paginationNext`, `paginationPage`, `paginationStatus` and `searchResultsTitle` in 20 languages; " · Page 3" and "Search: …" titles use them, so they are no longer English or Turkish only.
+  - `kitPlural(locale, key, count, params)` and `RenderContext.plural` pick a kit message's plural form with `Intl.PluralRules`.
+  - The starter's archive and search pages use `KitPagination` with their own words and look.
+- Updated dependencies [6bf3219]
+- Updated dependencies [e868322]
+- Updated dependencies [e868322]
+- Updated dependencies [c86686e]
+- Updated dependencies [c83a7ac]
+- Updated dependencies [71f55df]
+- Updated dependencies [bd85cec]
+- Updated dependencies [d53298d]
+- Updated dependencies [7755c12]
+- Updated dependencies [c86686e]
+- Updated dependencies [ab981e3]
+- Updated dependencies [68a935f]
+- Updated dependencies [68a935f]
+- Updated dependencies [68a935f]
+- Updated dependencies [14f6ddc]
+- Updated dependencies [48b8f9a]
+- Updated dependencies [4662269]
+- Updated dependencies [dcaf4d7]
+  - @cloudhal/api@0.14.0
+  - @cloudhal/astro-renderer@0.14.0
+  - @cloudhal/core-ts@0.14.0
+  - @cloudhal/mcp-server@0.14.0
+  - @cloudhal/cloudflare@0.14.0
+  - @cloudhal/comments@0.14.0
+  - @cloudhal/agent-runtime@0.14.0
+  - @cloudhal/analytics@0.14.0
+  - @cloudhal/core-contracts@0.14.0
+  - @cloudhal/release-verify@0.14.0
+  - @cloudhal/schedules@0.14.0
+  - @cloudhal/storage@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes

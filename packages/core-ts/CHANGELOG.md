@@ -1,5 +1,34 @@
 # @cloudhal/core-ts
 
+## 0.14.0
+
+### Minor Changes
+
+- e868322: Catalog 1.1's other P3 upgrades (RFC-0052 §6, #413 P3b), all optional and additive, so `node scripts/catalog-compat.ts --check` still calls catalog 1.1 a minor change. New props: Accordion `exclusive`, Divider `decorative`, Dialog and Drawer `description`, Select `placeholder`, Slider `valueText` (bindable), and TextField and NumberField `error`. New parts: `dialog-description`, `drawer-description`, `select-placeholder`, `text-field-error` and `number-field-error` (the field helper, beside each field's `help`), and the Carousel's `marker` with the `current` state. Button's root declares the `pending` state and the kit word `sending` (`strings`), for RFC-0053's form module. The golden file's `runtime` section moves the carousel module to `/_cloudhal/carousel.4.js` (earlier names kept as aliases) and adds the `slider` module, which binds `slider-control` and `slider-value`.
+- c86686e: Catalog 1.1 (RFC-0052 §6, #413 P3a). `CATALOG_VERSION` is `1.1`. Tabs gain an optional `label` prop (the tablist's accessible name) and Tabs and TabPanel gain their markup-2 parts: `tabs`/`tabs-list`/`tabs-tab` and `tabs-panel`/`tabs-panel-label`, with the `selected` state, the `--ch-active-tab-*` variables and horizontal orientation; markup 2 drops the radios and the panels wrapper. Tabs bind the new `tabs` runtime module. The golden file records markup 2 and the module, and `node scripts/catalog-compat.ts --check` names the bump as a minor change. Markup 1 is unchanged.
+- c83a7ac: Every built-in primitive now says what it is for and documents itself (RFC-0054 P4a). Specs carry an `intent` (the reader's need, what to use instead, other names) and `docs` (summary, accessibility, behaviour without JavaScript), and every prop a description. The package ships the generated catalog reference as `@cloudhal/core-ts/docs/catalog/*` (`llms.txt`, one page per component, the built-in catalog manifest), and `./surfaces` exports the renderers (`catalogDocFiles`, `componentDoc`, `catalogLlmsTxt`, `componentsByIntent`) with `JOBS` and `TOPIC_IDS`.
+- 71f55df: Refusals rank alternatives by intent, say why, and hand a person what only a person can fix; common other component names work at write time (RFC-0054 P4d).
+  - `PatchIssue` gains `reason` (`unknown_component`, `unknown_prop`, `wrong_child`, `missing_id`, `overlay_target`, `pattern`) and `needsPerson` (`{ code, action }`); catalog findings gain `needsPerson` for `catalog_unsupported` and a theme's omitted primitive.
+  - Alternatives are ranked in one place (`rankAlternatives`): a removed entry's replacement, an alias's target, the primitives whose `suggestFor` lists the name, then edit distance. "Slideshow" now offers Carousel first, each name with what it is for, and the message names the catalog version.
+  - Unknown props list each prop with its kind and ask "Did you mean …?" when one is close; a wrong child gets the literal wrapper to copy; a value outside a known pattern gets the form in words and, when plain, the fixed value.
+  - Aliases `Input` → `TextField` (`type` → `kind`), `SegmentedControl` → `Toggle`, `Separator` → `Divider` and `Collapsible` → `Disclosure` (`title` → `summary`) are repaired at write time and reported; they are never stored. `cloudhal doctor`'s `block_name_shadows_primitive` also warns about a theme block named like an alias.
+  - `patch_draft` and `get_catalog` describe planning one call per change and choosing by intent; MCP refusals with `needsPerson` say to stop and tell the person. Build chat shows those to the person instead of sending them back to the model.
+- ab981e3: RFC-0052 P2a: the catalog compat gate's golden file gains a `markup` section (each primitive's parts per markup version: slot, tag, role, frozen `ch-` class, presence and native states, CSS variables, orientation; derived from the specs) and a `runtime` section (each `/_cloudhal/` module's served name, aliases and bound slots, from the new `runtime-modules.ts` list). `node scripts/catalog-compat.ts --check` now fails, without a new major, on a removed markup version, part, state, CSS variable or legacy class, a changed slot, tag or role, a moved legacy class, or a removed module, served name or bound slot of a stable primitive; additions pass as minor, and experimental primitives may change.
+- 68a935f: RFC-0052 §5–§6 (#413 P3c): `@cloudhal/core-ts/surfaces` exports `overrideSlots(spec, markup)`, the `data-slot` values a theme's own component for a primitive must carry for the primitive's runtime module to bind (the module's `binds` in the golden file's `runtime` section, where the module runs: today Tabs under markup 2, `tabs tabs-list tabs-panel tabs-tab`), `legacyOnlyClasses()`, the frozen `ch-` classes markup 1 writes and markup 2 does not (derived from the specs: `ch-tabs`, `ch-tabs__panel`, `ch-tabs__panels`, `ch-tabs__radio`, `ch-tabs__tab`), and `primitiveSpec(name)`.
+- 14f6ddc: RFC-0052 P1a: every catalog primitive is one `PrimitiveSpec` (`definePrimitive`, exported with `SPECS` and the spec types from `@cloudhal/core-ts/surfaces`), with its slot, parts (tag, role, frozen `ch-` class, native state) and traits. `PRIMITIVES`, `PRIMITIVE_META` and the trait sets (`ICON_PROPS`, `OVERLAY_COMPONENTS`, `OPENABLE`, `MODAL_OVERLAYS`, `INPUT_COMPONENTS`, `INPUT_MODEL`) are derived from the specs with unchanged names and values; the catalog and its prompt are byte-identical.
+- 48b8f9a: The catalog prompt comes in tiers (RFC-0054 P4b).
+  - `catalogPromptFor(catalog, { detail, components, topics })` returns an index (one line per component: what it is for), a core (the index, the rules and the everyday components) or the full text, with on-demand component chunks and topics and an `estimateTokens` size.
+  - `catalogPrompt` still returns the full text, which now starts with the index, carries each component's "not for" line and ends with the topics.
+  - MCP `get_catalog` takes `detail` (default `full`), `components` and `topics`, and reports what it included, the names it did not know and the size.
+  - The Build eval records model calls, input tokens per turn and the system prompt's estimated size, runs `@cf/zai-org/glm-4.7-flash`, and names the four gate models (`BUILD_EVAL_GATE_MODELS`).
+
+### Patch Changes
+
+- bd85cec: RFC-0052 P1b: every surface primitive renders through `defineRenderer`, and each part it writes carries `data-slot="<slot>"` or `"<slot>-<part>"` from its spec (302 attributes on the catalog gallery). Nothing else in the HTML changes: classes, tags, attribute order, text and ARIA are byte-identical once the slots are removed. `slotAttrs(spec, part, { state, ids })` gives theme overrides the same attributes. Heading and Text specs gain their split-reveal parts (`split`, `word`, `char`).
+- @cloudhal/core-contracts@0.14.0
+  - @cloudhal/schedules@0.14.0
+  - @cloudhal/storage@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes
