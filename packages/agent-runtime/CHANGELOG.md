@@ -1,5 +1,12 @@
 # @cloudhal/agent-runtime
 
+## 0.14.0
+
+### Patch Changes
+
+- @cloudhal/core-contracts@0.14.0
+  - @cloudhal/storage@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes

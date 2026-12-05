@@ -1,7 +1,0 @@
----
-"@cloudhal/astro-renderer": minor
----
-
-RFC-0052 §6 (#413 P3a): the markup version switch and Tabs v2. `defineTheme({ markup: 2 })` (or a named `markup` export of `src/theme.ts`) renders surfaces in markup 2; anything but 1 or 2 is refused, and a theme that leaves it out stays on markup 1, byte for byte. Kit mode passes the version to every surface on the page. Feeds and `llms.txt` stay on markup 1. The site Worker's `/__cloudhal/features` reports it as `catalog.markup`.
-
-In markup 2, Tabs draw as a real tablist: `[data-slot="tabs-list"][role="tablist"]` (named by the new `label` prop), `<button role="tab">` with `aria-selected`, a roving `tabindex` and `aria-controls`, and `[role="tabpanel"]` panels labelled by their tab, the unselected ones `hidden="until-found"`. The radios and the 24-panel CSS selector are gone. The new `tabs` module (`/_cloudhal/tabs.1.js`, 841 bytes gzip) loads only on markup-2 surfaces with Tabs. It adds automatic activation with the arrows (Left and Right swapped right to left), Home and End with wrapping, clicks, `beforematch` (find-in-page and fragment links select the tab), and an indicator bar placed through `--ch-active-tab-inline-start`/`-inline-size`. Until it binds, the list carries `data-ch-pending`. Without scripting, `@media (scripting: none)` hides the list and shows every panel under its own label. `platform.css` styles the parts by `data-slot` under `:where(.ch-surface, .ch-kit)`; older theme copies gain only these rules.

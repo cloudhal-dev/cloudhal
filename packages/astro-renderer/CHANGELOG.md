@@ -1,5 +1,53 @@
 # @cloudhal/astro-renderer
 
+## 0.14.0
+
+### Minor Changes
+
+- e868322: Catalog 1.1's other P3 upgrades (RFC-0052 §6, #413 P3b). Content without the new props draws as before, with two deliberate exceptions noted below.
+  
+  - **Accordion `exclusive`:** its Disclosures' `<details>` share `name="<the Accordion's scoped id>"`, the browser's own exclusive accordion.
+  - **Divider `decorative`:** `role="none"`.
+  - **Dialog and Drawer `description`:** a `<p data-slot="dialog-description">` (or `drawer-description`) under the header, named by the dialog's `aria-describedby`.
+  - **Select `placeholder`:** a first `<option value="" disabled>`, selected while the value is none of the options.
+  - **Slider `valueText`:** the input's `aria-valuetext`, and what the output shows; a bound one follows the data through the runtime.
+  - **Field helper:** TextField and NumberField `error` draw a `text-field-error`/`number-field-error` part while the field is invalid, after the help in `aria-describedby`. With a bound `invalid`, the part is always there and the runtime keeps its text, empty while valid. `fieldExtras` also returns `error`.
+  - **Button `pending`:** declared for runtimes (RFC-0053). `platform.css` gives `[data-slot="button"][data-pending]` a progress cursor, and the kit catalog gains `sending` (English only until the next `pnpm i18n:import`).
+  - **Carousel:** each marker link is now the `carousel-marker` part (`data-slot="carousel-marker"`, a change to every carousel's HTML). The carousel module moves to `runtime-src/carousel.ts` and is served as `/_cloudhal/carousel.4.js`, with `carousel.1`–`3` kept as aliases. It now also marks the current marker with `data-current` beside `aria-current="true"`. The server marks none current, since without the module the reader scrolls freely.
+  - **Static Slider fix (#413 P2d):** a Slider whose value is bound to no data showed its first value forever. The new `slider` module (`/_cloudhal/slider.1.js`, 296 bytes gzip) moves its output with the input and keeps `aria-valuetext` equal to the output. It loads only for such Sliders and for those with `valueText`, so surfaces with a static Slider gain one script tag.
+  
+  `platform.css` styles the new parts by slot under `:where(.ch-surface, .ch-kit)`. Old theme copies gain only these rules, which match markup they never drew.
+- bd85cec: RFC-0052 P1b: every surface primitive renders through `defineRenderer`, and each part it writes carries `data-slot="<slot>"` or `"<slot>-<part>"` from its spec (302 attributes on the catalog gallery). Nothing else in the HTML changes: classes, tags, attribute order, text and ARIA are byte-identical once the slots are removed. `slotAttrs(spec, part, { state, ids })` gives theme overrides the same attributes. Heading and Text specs gain their split-reveal parts (`split`, `word`, `char`).
+- 7755c12: One pagination for the kit's archives and search, and page titles in every language (RFC-0055 P5a).
+  - `KitPagination.astro` (`./components/KitPagination.astro`) and `paginationHtml` draw `nav[data-slot=pagination]` with plain links, the current page marked, disabled ends as spans and a `compact` variant ("Page 2 of 7"); `ThemeView.pagination` (`{ page, pages, href(n) }`) is set on archives and search.
+  - The page range is ported from UI SDK under Apache-2.0 (`pagination-range.ts`); the package's `dist/` carries `THIRD_PARTY_NOTICES.md`.
+  - Kit strings gain `pagination`, `paginationPrevious`, `paginationNext`, `paginationPage`, `paginationStatus` and `searchResultsTitle` in 20 languages; " · Page 3" and "Search: …" titles use them, so they are no longer English or Turkish only.
+  - `kitPlural(locale, key, count, params)` and `RenderContext.plural` pick a kit message's plural form with `Intl.PluralRules`.
+  - The starter's archive and search pages use `KitPagination` with their own words and look.
+- c86686e: RFC-0052 §6 (#413 P3a): the markup version switch and Tabs v2. `defineTheme({ markup: 2 })` (or a named `markup` export of `src/theme.ts`) renders surfaces in markup 2; anything but 1 or 2 is refused, and a theme that leaves it out stays on markup 1, byte for byte. Kit mode passes the version to every surface on the page. Feeds and `llms.txt` stay on markup 1. The site Worker's `/__cloudhal/features` reports it as `catalog.markup`.
+  
+  In markup 2, Tabs draw as a real tablist: `[data-slot="tabs-list"][role="tablist"]` (named by the new `label` prop), `<button role="tab">` with `aria-selected`, a roving `tabindex` and `aria-controls`, and `[role="tabpanel"]` panels labelled by their tab, the unselected ones `hidden="until-found"`. The radios and the 24-panel CSS selector are gone. The new `tabs` module (`/_cloudhal/tabs.1.js`, 841 bytes gzip) loads only on markup-2 surfaces with Tabs. It adds automatic activation with the arrows (Left and Right swapped right to left), Home and End with wrapping, clicks, `beforematch` (find-in-page and fragment links select the tab), and an indicator bar placed through `--ch-active-tab-inline-start`/`-inline-size`. Until it binds, the list carries `data-ch-pending`. Without scripting, `@media (scripting: none)` hides the list and shows every panel under its own label. `platform.css` styles the parts by `data-slot` under `:where(.ch-surface, .ch-kit)`; older theme copies gain only these rules.
+- 68a935f: RFC-0052 §5 (#413 P3c): a theme's own component for a surface node (`defineTheme({ blocks: { Tabs: MyTabs } })`) gets two more props, typed as `SurfaceOverrideProps` in `@cloudhal/astro-renderer/surfaces`: `slots(part, n?)`, a part's attributes to spread (`<div {...slots("list")}>`; `data-slot`, role, ARIA and presence states as Cloudhal's own markup writes them in the page's markup version, from the primitive's spec), and `t(key, params?)`, the kit's words in the page's language. In previews only, an override of a primitive whose runtime module binds by slot is preceded by an inert `<template data-ch-expects="tabs tabs-list tabs-panel tabs-tab" data-ch-for="<id>" data-component="Tabs">`, which `render_page` checks; the site's HTML is unchanged.
+
+### Patch Changes
+
+- d53298d: The platform's icon buttons (dialog and drawer close, lightbox navigation, announcement close, carousel arrows) draw a 2 px focus ring in the text colour. Chrome's default ring measured too faint on dark surfaces in the new Chrome accessibility tier (#413 P2d). A carousel arrow at either end is now dimmed by its colour instead of `opacity`, which faded its focus ring too. Older theme copies gain the ring and the dimmed colour.
+- dcaf4d7: RFC-0052 P2b: one registry of the `/_cloudhal/` modules (`src/client-modules/registry.ts`), which `cloudhal dev` and builds both serve, with `lock.json` pinning each module's version and code hash, checked by `node scripts/runtime-modules.ts --check`. No served path or byte changes.
+- Updated dependencies [e868322]
+- Updated dependencies [c86686e]
+- Updated dependencies [c83a7ac]
+- Updated dependencies [71f55df]
+- Updated dependencies [bd85cec]
+- Updated dependencies [ab981e3]
+- Updated dependencies [68a935f]
+- Updated dependencies [14f6ddc]
+- Updated dependencies [48b8f9a]
+  - @cloudhal/core-ts@0.14.0
+  - @cloudhal/comments@0.14.0
+  - @cloudhal/analytics@0.14.0
+  - @cloudhal/core-contracts@0.14.0
+  - @cloudhal/storage@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes
