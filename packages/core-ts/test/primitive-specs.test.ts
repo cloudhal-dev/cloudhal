@@ -60,7 +60,16 @@ const ORDER_1_0 = [
 ];
 
 /** Primitives after 1.0, in the order they arrived (RFC-0055: catalog 1.2). */
-const LATER = ["Pagination", "Breadcrumb", "Timeline", "Progress", "Meter", "Rating", "Avatar", "Switch"];
+const LATER = [
+  "Pagination",
+  "Breadcrumb",
+  "Timeline",
+  "Progress",
+  "Meter",
+  "Rating",
+  "Avatar",
+  "Switch",
+];
 const ORDER = [...ORDER_1_0, ...LATER];
 
 describe("primitive specs", () => {
