@@ -1,6 +1,6 @@
 /** RFC-0027: carousels the evidence allows — few hero slides, a frame size, nothing nested. */
 import type { SurfaceComponent } from "@cloudhal/core-contracts";
-import { OVERLAY_COMPONENTS } from "../catalog/props.ts";
+import { OVERLAY_COMPONENTS } from "../catalog/traits.ts";
 import { isObj } from "../shared.ts";
 import { kidsOf, type SurfaceGraph } from "./graph.ts";
 

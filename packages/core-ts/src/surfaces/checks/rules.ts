@@ -1,5 +1,5 @@
 /** Rules across a surface's components: overlays and tooltips, images, morphs, ambients, steps. */
-import { MODAL_OVERLAYS, OPENABLE } from "../catalog/props.ts";
+import { MODAL_OVERLAYS, OPENABLE } from "../catalog/traits.ts";
 import { isObj } from "../shared.ts";
 import type { SurfaceGraph } from "./graph.ts";
 

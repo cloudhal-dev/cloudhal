@@ -1,0 +1,83 @@
+/**
+ * RFC-0052 §1: every built-in primitive's spec, in catalog order (the order of `PRIMITIVES`, which
+ * agents and the compat gate see). A new primitive goes at the end of its group.
+ */
+import type { PrimitiveSpec } from "../spec.ts";
+import { CAROUSEL } from "./carousel.ts";
+import {
+  BADGE,
+  BUTTON,
+  HEADING,
+  ICON,
+  IMAGE,
+  LINK,
+  LIST,
+  MARKDOWN,
+  QUOTE,
+  STAT,
+  TEXT,
+} from "./content.ts";
+import { CHART, TABLE } from "./data.ts";
+import { ACCORDION, DISCLOSURE, TAB_PANEL, TABS } from "./disclosure.ts";
+import {
+  CHECKBOX,
+  NUMBER_FIELD,
+  RADIO_GROUP,
+  SELECT,
+  SLIDER,
+  TEXT_FIELD,
+  TOGGLE,
+} from "./inputs.ts";
+import { BAND, CARD, COLUMNS, DIVIDER, GRID, ROW, SPACER, STACK } from "./layout.ts";
+import { COUNTER, MARQUEE, SCROLL_PROGRESS, SCROLLY, STEP } from "./motion.ts";
+import { DIALOG, DRAWER, LIGHTBOX, POPOVER, TOOLTIP } from "./overlays.ts";
+
+export const SPECS: readonly PrimitiveSpec[] = Object.freeze([
+  // layout
+  STACK,
+  ROW,
+  GRID,
+  COLUMNS,
+  BAND,
+  CARD,
+  SPACER,
+  DIVIDER,
+  // content
+  HEADING,
+  TEXT,
+  MARKDOWN,
+  IMAGE,
+  BUTTON,
+  LINK,
+  BADGE,
+  STAT,
+  ICON,
+  QUOTE,
+  LIST,
+  // inputs and data
+  TOGGLE,
+  SELECT,
+  SLIDER,
+  CHART,
+  TABLE,
+  NUMBER_FIELD,
+  TEXT_FIELD,
+  CHECKBOX,
+  RADIO_GROUP,
+  // disclosure, motion, carousel, overlays
+  TABS,
+  TAB_PANEL,
+  ACCORDION,
+  DISCLOSURE,
+  SCROLLY,
+  STEP,
+  SCROLL_PROGRESS,
+  MARQUEE,
+  COUNTER,
+  CAROUSEL,
+  DIALOG,
+  DRAWER,
+  POPOVER,
+  TOOLTIP,
+  LIGHTBOX,
+] as PrimitiveSpec[]);

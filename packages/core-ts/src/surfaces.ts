@@ -44,9 +44,6 @@ export {
 } from "./surfaces/catalog/manifest.ts";
 export {
   AMBIENT_KINDS,
-  INPUT_COMPONENTS,
-  INPUT_MODEL,
-  OVERLAY_COMPONENTS,
   PARTICLE_PRESETS,
   type PrimitiveType,
   SURFACE_ACTIONS,
@@ -64,6 +61,17 @@ export {
   type StoredProps,
 } from "./surfaces/catalog/removed.ts";
 export {
+  definePrimitive,
+  type MarkupVersion,
+  type PartIds,
+  type PartSpec,
+  type Position,
+  type PresenceState,
+  type PrimitiveSpec,
+  type Traits,
+} from "./surfaces/catalog/spec.ts";
+export { SPECS } from "./surfaces/catalog/specs/index.ts";
+export {
   CATALOG_BASELINE,
   CATALOG_SUPPORTED,
   CATALOG_UNCONFIRMED,
@@ -76,6 +84,7 @@ export {
   type SiteCatalogAnswer,
   siteCatalogOf,
 } from "./surfaces/catalog/support.ts";
+export { INPUT_COMPONENTS, INPUT_MODEL, OVERLAY_COMPONENTS } from "./surfaces/catalog/traits.ts";
 export {
   BUILT_IN_BLOCK_META,
   CATALOG_VERSION,

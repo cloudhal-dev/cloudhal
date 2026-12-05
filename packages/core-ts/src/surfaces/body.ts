@@ -2,7 +2,7 @@
 import type { SurfaceComponent, SurfaceSection } from "@cloudhal/core-contracts";
 import { BUILT_IN_BLOCK_TYPES, type PropsIssue } from "../blocks.ts";
 import type { Catalog, CatalogEntry } from "./catalog/index.ts";
-import { INPUT_COMPONENTS } from "./catalog/props.ts";
+import { INPUT_COMPONENTS } from "./catalog/traits.ts";
 import { parseCatalogVersion } from "./catalog/version.ts";
 import { checkSurface } from "./checks/index.ts";
 import { isObj } from "./shared.ts";
