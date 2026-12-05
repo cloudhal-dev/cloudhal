@@ -1,5 +1,43 @@
 # @cloudhal/cloudflare
 
+## 0.13.0
+
+### Minor Changes
+
+- c639669: RFC-0051 §4: the catalog handshake takes `{ fresh: true }` to ask the site Worker again instead of the held answer (the deploy audit waits for the new manifest hash).
+- 16505fa: The admin Worker checks writes against each site Worker's catalog manifest (RFC-0051 §3): an attached site's own blocks with their manifest's props schemas, and a site Worker without a confirmed manifest (an old Worker, no answer, a manifest that does not fit) as catalog 1.0 with the admin's bundle, where fresh unknown theme block names are kept and reported, not refused (unknown primitives still get 422). The var `CLOUDHAL_CATALOG_UNKNOWN=keep` turns the new 422 `unknown_component` back into keep-and-report until the next minor.
+- ee2735f: RFC-0051 §3: the admin Worker (Cloudflare and self-host workerd) keeps one block registry per site Worker binding, built from that Worker's catalog manifest (`siteCatalogSupport` in `src/catalog.ts`, wired through `siteSupport`, held in isolate memory). It asks `/__cloudhal/features` again when a caller names a block the held manifest lacks, refetches the manifest when the hash moved, and counts a binding as catalog 1.0 with its own bundle after a restart, for an old site Worker or without a binding. `siteFeatures` also reports `catalog`; `SiteConfirmations` gains an optional `catalog`. The playground passes `CATALOG_SUPPORTED`. Reads only in this phase: `get_catalog`, `list_block_types` and `/block-types` now describe an attached site's own theme blocks.
+
+### Patch Changes
+
+- e5b9284: Docs: `workerd-prelude` is only for entries that wrangler bundles with esbuild, such as the admin entry from `cloudhal deploy`. An entry that Astro's Vite build bundles, such as a playground, must not import it: with Astro 7.4.13 its top-level await deadlocks the Worker at startup (#392).
+- Updated dependencies [ea0f13d]
+- Updated dependencies [1cf292b]
+- Updated dependencies [8987113]
+- Updated dependencies [c639669]
+- Updated dependencies [c639669]
+- Updated dependencies [c639669]
+- Updated dependencies [c639669]
+- Updated dependencies [16505fa]
+- Updated dependencies [16505fa]
+- Updated dependencies [16505fa]
+- Updated dependencies [9220769]
+- Updated dependencies [298a75c]
+- Updated dependencies [ff334fc]
+- Updated dependencies [89d9c2b]
+- Updated dependencies [82a8f99]
+- Updated dependencies [00fccd0]
+- Updated dependencies [9592a16]
+- Updated dependencies [941787e]
+  - @cloudhal/core-ts@0.13.0
+  - @cloudhal/mcp-server@0.13.0
+  - @cloudhal/api@0.13.0
+  - @cloudhal/agent-runtime@0.13.0
+  - @cloudhal/comments@0.13.0
+  - @cloudhal/analytics@0.13.0
+  - @cloudhal/schedules@0.13.0
+  - @cloudhal/storage@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes

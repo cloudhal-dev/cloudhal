@@ -1,5 +1,62 @@
 # @cloudhal/mcp-server
 
+## 0.13.0
+
+### Minor Changes
+
+- c639669: RFC-0051 §4: `list_broken_blocks` (`content:read`) and `repair_blocks` (`content:write`, through modes and approvals; one snapshot, never publishes). Auto mode's publish and release checks pass the entries with blocks that do not draw (`drops`).
+- 16505fa: Catalog rules over MCP (RFC-0051 §3). `patch_draft`, `import_surface`, `edit_body` and `get_body` use the site's own registry. A fresh unknown name is refused (`unknown_component`, or `invalid_surface` from `patch_draft`) with the nearest names, except a theme block name on a site whose Worker has given the admin no confirmed manifest, which is kept and reported; `catalog_unsupported`, `unknown_component` and `invalid_props` get hints pointing at `details.issues[]`. Writers return `warnings` for experimental or deprecated entries and `unknownBlocks` (block types and surface components) against the site registry. `save_translation` and `import_surface` with another A2UI catalog keep and report unknown names.
+- ff334fc: `get_catalog` adds `catalogVersion` (the core catalog's version, RFC-0051) and `tiers` (component names by stability: `stable`, `experimental`, `deprecated`). Its `instructions` open with the core version and tag tiers.
+- 941787e: RFC-0051 §4–§5, phase C: `render_page` gains the `block-dropped` check, which reports every dropped-content placeholder or live marker (`[data-ch-dropped]`) with its component, id and reason. The section input no longer offers `catalogVersion` (the store stamps it); a stamped section copied back from `get_page` is still accepted. `patch_draft` migrates stored sections before its repairs.
+
+### Patch Changes
+
+- ea0f13d: Surface refusals now name what is valid, and repair no longer writes the catalog's example text into pages (#413 P0).
+  
+  - An unknown prop lists the props the component takes: `not a prop; the props are text, level, align, …`.
+  - An unknown component lists its closest catalog names and says that `get_catalog` lists them all.
+  - A missing child id lists the surface's ids.
+  - A wrong child names its type and how to wrap it: `Tabs holds only TabPanel: "x" is a Heading; wrap it in a TabPanel …`.
+  - An `open` or `close` target that is not an overlay lists the surface's overlays.
+  - Repair fills a missing required prop from the example only when it is a setting (a number, true or false, or an enum value). Missing text, lists and bindings stay missing and are refused as `required`. Before, a missing `Disclosure.summary` silently became the example's "Can I cancel any time?" and could reach a published page.
+  - `patch_draft`'s description says so.
+- 298a75c: RFC-0051 §3: `get_catalog`, `list_block_types` and `GET /api/sites/:siteId/block-types` read the registry of the renderer serving the site (`siteCatalogOf`): on an admin Worker an attached site's own theme blocks, without the installation's; `get_catalog`'s `catalogVersion` is the site's. `patch_draft`, `import_surface` and the `unknownBlocks` reports still use the installation's bundle, as the store's validation does, until phase D2.
+- 82a8f99: New optional `overlaysHeader` on a theme's block type (RFC-0050 §7): one of `inverse`, `brand`, `accent` or `gradient`, the surface the block paints. A page that opens with such a block can carry a transparent header, which takes that surface's text color, as it does over a painted Band. `checkBlockType` checks the value and requires `where` to include `"section"`. `resolveChrome(site, page, blockTypes)` takes the block types as an optional third argument; without it, only a Band counts, as before. `list_block_types` reports the field, and `get_chrome`'s description names both cases.
+- 00fccd0: `render_page`'s carousel checks find carousels and slides by their `ch-carousel` classes, so they run on sites in every language now that the role descriptions are translated; a name that repeats the role description in the page's language is flagged too.
+- Updated dependencies [ea0f13d]
+- Updated dependencies [8987113]
+- Updated dependencies [f50db86]
+- Updated dependencies [c639669]
+- Updated dependencies [c639669]
+- Updated dependencies [16505fa]
+- Updated dependencies [9220769]
+- Updated dependencies [8224972]
+- Updated dependencies [c2ee0b1]
+- Updated dependencies [89d9c2b]
+- Updated dependencies [2ba1204]
+- Updated dependencies [62211e1]
+- Updated dependencies [a429cc5]
+- Updated dependencies [b0a0e9f]
+- Updated dependencies [82a8f99]
+- Updated dependencies [c9b03e4]
+- Updated dependencies [3b7502d]
+- Updated dependencies [7d1188f]
+- Updated dependencies [a788644]
+- Updated dependencies [4759626]
+- Updated dependencies [fdbbadf]
+- Updated dependencies [a4d8e42]
+- Updated dependencies [15ac095]
+- Updated dependencies [9592a16]
+- Updated dependencies [19d3756]
+  - @cloudhal/core-ts@0.13.0
+  - @cloudhal/astro-renderer@0.13.0
+  - @cloudhal/agent-runtime@0.13.0
+  - @cloudhal/core-contracts@0.13.0
+  - @cloudhal/comments@0.13.0
+  - @cloudhal/analytics@0.13.0
+  - @cloudhal/schedules@0.13.0
+  - @cloudhal/storage@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes
