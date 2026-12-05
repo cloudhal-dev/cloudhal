@@ -118,6 +118,24 @@ const NO_IMPORTANT = {
 };
 
 /**
+ * #413 P0: Tabs show up to 24 panels (copies stopped at 8, so a ninth panel never showed), and past
+ * 24 every panel shows stacked under its own tab. Old copies gain both, which only shows panels
+ * they hid.
+ */
+const PANEL = ["display", "flex-direction", "gap"];
+const TABS_PAST_8 = {
+  ...Object.fromEntries(
+    Array.from({ length: 16 }, (_, i) => [
+      `.ch-tabs__radio:nth-of-type(${i + 9}):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(${i + 9})`,
+      PANEL,
+    ]),
+  ),
+  ".ch-tabs[data-overflow] > .ch-tabs__panels > .ch-tabs__panel": PANEL,
+  ".ch-tabs[data-overflow] > .ch-tabs__radio": ["display"],
+  ".ch-tabs[data-overflow] > .ch-tabs__tab": ["display"],
+};
+
+/**
  * #413 P0: a popover's gap from its trigger is logical. In a left-to-right page it lands on the side
  * the copy's own unlayered margin already sets, so nothing changes; in a right-to-left page it
  * mirrors to the side the popover now opens on.
@@ -128,10 +146,10 @@ const POPOVER_SIDES = {
 };
 
 const EXPECTED: Record<string, Record<string, string[]>> = {
-  "v0.3.10": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...POPOVER_SIDES },
-  "v0.4.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...POPOVER_SIDES },
-  "v0.5.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...POPOVER_SIDES },
-  "v0.8.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...POPOVER_SIDES },
+  "v0.3.10": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...TABS_PAST_8, ...POPOVER_SIDES },
+  "v0.4.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...TABS_PAST_8, ...POPOVER_SIDES },
+  "v0.5.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...TABS_PAST_8, ...POPOVER_SIDES },
+  "v0.8.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...TABS_PAST_8, ...POPOVER_SIDES },
 };
 
 describe("what platform.css fills in for old theme copies", () => {

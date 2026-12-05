@@ -88,9 +88,44 @@ describe("renderSurface (RFC-0020)", () => {
       '<fieldset class="ch-radio ch-toggle-field"><legend class="ch-field__label">Billing</legend><div class="ch-toggle">',
     );
     expect(labelled).not.toContain("aria-label");
-    expect(toggle({ options: ["monthly", "yearly"], value: { path: "/billing" } })).toContain(
-      '<div class="ch-toggle" role="radiogroup">',
+    // Without a label there is no name, so no radiogroup role (ARIA requires a name; #413 P0).
+    const bare = toggle({ options: ["monthly", "yearly"], value: { path: "/billing" } });
+    expect(bare).toContain('<div class="ch-toggle"><label class="ch-toggle__option">');
+    expect(bare).not.toContain("radiogroup");
+  });
+
+  it("shows every tab panel past the 24 the platform CSS can switch between (#413 P0)", () => {
+    const many = (n: number) =>
+      renderSurface(
+        surface([
+          { id: "root", component: "Stack", children: ["tabs"] },
+          {
+            id: "tabs",
+            component: "Tabs",
+            children: Array.from({ length: n }, (_, i) => `p${i}`),
+          },
+          ...Array.from({ length: n }, (_, i) => ({
+            id: `p${i}`,
+            component: "TabPanel",
+            props: { label: `Tab ${i + 1}` },
+          })),
+        ]),
+      );
+    expect(many(24)).toContain('<div class="ch-tabs" data-count="24">');
+    expect(many(25)).toContain('<div class="ch-tabs" data-count="25" data-overflow>');
+  });
+
+  it("keeps a slider's name its label: the shown value is hidden from assistive technology", () => {
+    const html = renderSurface(
+      surface([
+        {
+          id: "root",
+          component: "Slider",
+          props: { label: "Seats", min: 1, max: 10, value: 5 },
+        },
+      ]),
     );
+    expect(html).toContain('<output class="ch-slider__value" aria-hidden="true">5</output>');
   });
 
   it("draws tabs and disclosures that work without JavaScript", () => {

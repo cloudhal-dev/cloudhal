@@ -16,6 +16,7 @@ import { logBlockNameConflicts } from "./block-conflicts.ts";
 import * as meta from "./block-meta.ts";
 import { ICON_NAMES } from "./icon-names.ts";
 import { checkOverlaysHeader, type HeroSurface } from "./overlays-header.ts";
+import { notAProp } from "./surfaces/messages.ts";
 
 /** A string, or one per UI locale (`en` required). */
 export type Localized = string | Readonly<Record<string, string>>;
@@ -464,8 +465,7 @@ function validateObject(
   // and a prop named `isPrototypeOf` the value leaves out is absent, not Object.prototype's.
   const own = (key: string) => (Object.hasOwn(v, key) ? v[key] : undefined);
   for (const key of Object.keys(v))
-    if (!Object.hasOwn(s.properties, key))
-      out.push({ path: at(key), message: "not a prop of this block" });
+    if (!Object.hasOwn(s.properties, key)) out.push({ path: at(key), message: notAProp(s) });
   for (const key of s.required ?? [])
     if (own(key) === undefined) out.push({ path: at(key), message: "required" });
   for (const [key, child] of Object.entries(s.properties)) {

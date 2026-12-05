@@ -32,7 +32,10 @@ export const isComponentLike = (v: unknown): v is SurfaceComponent =>
 
 /**
  * Deterministic repairs of one component a model wrote: the nearest catalog name, unknown props
- * dropped, missing required props from the type's example. Every repair is reported.
+ * dropped, missing required settings from the type's example. Every repair is reported. Only a
+ * setting is filled (a number, a true/false, one of an enum): text, lists and bindings are what
+ * the page says, and an example's words must never reach a page (#413 P0), so a missing one
+ * stays missing and the check names it.
  */
 export function repairComponent(
   c: SurfaceComponent,
@@ -81,11 +84,17 @@ export function repairComponent(
     if (!(key in entry.schema.properties)) {
       delete props[key];
       changed = true;
-      notes.push(`${c.id}: dropped unknown prop "${key}"`);
+      notes.push(`${c.id} (${next.component}): dropped unknown prop "${key}"`);
     }
   const example = entry.type.example.props as Record<string, unknown>;
+  const setting = (key: string, v: unknown) =>
+    typeof v === "number" ||
+    typeof v === "boolean" ||
+    (typeof v === "string" &&
+      isObj(entry.schema.properties[key]) &&
+      "enum" in (entry.schema.properties[key] ?? {}));
   for (const key of entry.schema.required ?? [])
-    if (props[key] === undefined && example[key] !== undefined) {
+    if (props[key] === undefined && setting(key, example[key])) {
       props[key] = example[key];
       changed = true;
       notes.push(`${c.id}: filled required prop "${key}" from the example`);
