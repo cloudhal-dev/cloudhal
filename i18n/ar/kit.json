@@ -54,9 +54,15 @@
   "pauseMotion": "إيقاف الحركة مؤقتًا",
   "footnotes": "الحواشي",
   "footnoteBack": "العودة إلى النص",
+  "pagination": "الصفحات",
+  "paginationPrevious": "الصفحة السابقة",
+  "paginationNext": "الصفحة التالية",
+  "paginationPage": "الصفحة {n}",
+  "paginationStatus": "الصفحة {n} من {total}",
   "search": "بحث",
   "searchLabel": "ابحث في هذا الموقع",
   "searchPlaceholder": "ابحث في الموقع…",
+  "searchResultsTitle": "بحث: {q}",
   "searchModal": {
     "kinds": {
       "article": "المقالات",

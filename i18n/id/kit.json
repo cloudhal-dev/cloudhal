@@ -54,9 +54,15 @@
   "pauseMotion": "Jeda gerakan",
   "footnotes": "Catatan kaki",
   "footnoteBack": "Kembali ke teks",
+  "pagination": "Halaman",
+  "paginationPrevious": "Halaman sebelumnya",
+  "paginationNext": "Halaman berikutnya",
+  "paginationPage": "Halaman {n}",
+  "paginationStatus": "Halaman {n} dari {total}",
   "search": "Cari",
   "searchLabel": "Cari di situs ini",
   "searchPlaceholder": "Cari di situs…",
+  "searchResultsTitle": "Pencarian: {q}",
   "searchModal": {
     "kinds": {
       "article": "Artikel",

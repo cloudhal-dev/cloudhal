@@ -54,9 +54,15 @@
   "pauseMotion": "Bewegung anhalten",
   "footnotes": "Fußnoten",
   "footnoteBack": "Zurück zum Text",
+  "pagination": "Seiten",
+  "paginationPrevious": "Vorherige Seite",
+  "paginationNext": "Nächste Seite",
+  "paginationPage": "Seite {n}",
+  "paginationStatus": "Seite {n} von {total}",
   "search": "Suchen",
   "searchLabel": "Diese Website durchsuchen",
   "searchPlaceholder": "Website durchsuchen…",
+  "searchResultsTitle": "Suche: {q}",
   "searchModal": {
     "kinds": {
       "article": "Artikel",

@@ -16717,9 +16717,29 @@
     "en": "Back to the text",
     "note": "The link from a footnote back to where the text refers to it."
   },
+  "pagination": {
+    "en": "Pages",
+    "note": "RFC-0055 §2: the accessible name of a list of pages (an archive's or search results')."
+  },
+  "paginationPrevious": {
+    "en": "Previous page",
+    "note": "The link to the page before, in a list of pages."
+  },
+  "paginationNext": {
+    "en": "Next page",
+    "note": "The link to the page after, in a list of pages."
+  },
+  "paginationPage": {
+    "en": "Page {n}",
+    "note": "One page's link and a paged page's title; {n} is the page number."
+  },
+  "paginationStatus": {
+    "en": "Page {n} of {total}",
+    "note": "Where the reader is in a list of pages; {n} is this page's number and {total} how many."
+  },
   "search": {
     "en": "Search",
-    "note": "The search form's button."
+    "note": "The search form's button, and the search page's title before a search."
   },
   "searchLabel": {
     "en": "Search this site",
@@ -16728,6 +16748,10 @@
   "searchPlaceholder": {
     "en": "Search the site…",
     "note": "The search field's placeholder."
+  },
+  "searchResultsTitle": {
+    "en": "Search: {q}",
+    "note": "The search page's title after a search; {q} is what the reader typed."
   },
   "searchModal.kinds.article": {
     "en": "Articles"

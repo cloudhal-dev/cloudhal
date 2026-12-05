@@ -54,9 +54,15 @@
   "pauseMotion": "움직임 일시 중지",
   "footnotes": "각주",
   "footnoteBack": "본문으로 돌아가기",
+  "pagination": "페이지",
+  "paginationPrevious": "이전 페이지",
+  "paginationNext": "다음 페이지",
+  "paginationPage": "{n}페이지",
+  "paginationStatus": "{total}페이지 중 {n}페이지",
   "search": "검색",
   "searchLabel": "사이트 검색",
   "searchPlaceholder": "사이트 검색…",
+  "searchResultsTitle": "검색: {q}",
   "searchModal": {
     "kinds": {
       "article": "글",

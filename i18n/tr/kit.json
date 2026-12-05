@@ -54,9 +54,15 @@
   "pauseMotion": "Hareketi duraklat",
   "footnotes": "Dipnotlar",
   "footnoteBack": "Metne dön",
+  "pagination": "Sayfalar",
+  "paginationPrevious": "Önceki sayfa",
+  "paginationNext": "Sonraki sayfa",
+  "paginationPage": "Sayfa {n}",
+  "paginationStatus": "Sayfa {n} / {total}",
   "search": "Ara",
   "searchLabel": "Sitede ara",
   "searchPlaceholder": "Sitede ara…",
+  "searchResultsTitle": "Arama: {q}",
   "searchModal": {
     "kinds": {
       "article": "Yazılar",

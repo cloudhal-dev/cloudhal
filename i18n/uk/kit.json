@@ -54,9 +54,15 @@
   "pauseMotion": "Призупинити анімацію",
   "footnotes": "Виноски",
   "footnoteBack": "Повернутися до тексту",
+  "pagination": "Сторінки",
+  "paginationPrevious": "Попередня сторінка",
+  "paginationNext": "Наступна сторінка",
+  "paginationPage": "Сторінка {n}",
+  "paginationStatus": "Сторінка {n} з {total}",
   "search": "Шукати",
   "searchLabel": "Пошук на сайті",
   "searchPlaceholder": "Шукати на сайті…",
+  "searchResultsTitle": "Пошук: {q}",
   "searchModal": {
     "kinds": {
       "article": "Статті",

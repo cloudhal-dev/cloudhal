@@ -54,9 +54,15 @@
   "pauseMotion": "Приостановить анимацию",
   "footnotes": "Сноски",
   "footnoteBack": "Вернуться к тексту",
+  "pagination": "Страницы",
+  "paginationPrevious": "Предыдущая страница",
+  "paginationNext": "Следующая страница",
+  "paginationPage": "Страница {n}",
+  "paginationStatus": "Страница {n} из {total}",
   "search": "Найти",
   "searchLabel": "Поиск по сайту",
   "searchPlaceholder": "Искать на сайте…",
+  "searchResultsTitle": "Поиск: {q}",
   "searchModal": {
     "kinds": {
       "article": "Статьи",

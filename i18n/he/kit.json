@@ -54,9 +54,15 @@
   "pauseMotion": "השהיית התנועה",
   "footnotes": "הערות שוליים",
   "footnoteBack": "חזרה לטקסט",
+  "pagination": "עמודים",
+  "paginationPrevious": "העמוד הקודם",
+  "paginationNext": "העמוד הבא",
+  "paginationPage": "עמוד {n}",
+  "paginationStatus": "עמוד {n} מתוך {total}",
   "search": "חיפוש",
   "searchLabel": "חיפוש באתר הזה",
   "searchPlaceholder": "חיפוש באתר…",
+  "searchResultsTitle": "חיפוש: {q}",
   "searchModal": {
     "kinds": {
       "article": "כתבות",

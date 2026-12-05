@@ -54,9 +54,15 @@
   "pauseMotion": "Metti in pausa le animazioni",
   "footnotes": "Note",
   "footnoteBack": "Torna al testo",
+  "pagination": "Pagine",
+  "paginationPrevious": "Pagina precedente",
+  "paginationNext": "Pagina successiva",
+  "paginationPage": "Pagina {n}",
+  "paginationStatus": "Pagina {n} di {total}",
   "search": "Cerca",
   "searchLabel": "Cerca in questo sito",
   "searchPlaceholder": "Cerca nel sito…",
+  "searchResultsTitle": "Ricerca: {q}",
   "searchModal": {
     "kinds": {
       "article": "Articoli",

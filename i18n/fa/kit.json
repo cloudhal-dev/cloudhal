@@ -54,9 +54,15 @@
   "pauseMotion": "توقف حرکت",
   "footnotes": "پانویس‌ها",
   "footnoteBack": "بازگشت به متن",
+  "pagination": "صفحه‌ها",
+  "paginationPrevious": "صفحهٔ قبلی",
+  "paginationNext": "صفحهٔ بعدی",
+  "paginationPage": "صفحهٔ {n}",
+  "paginationStatus": "صفحهٔ {n} از {total}",
   "search": "جستجو",
   "searchLabel": "جستجو در این سایت",
   "searchPlaceholder": "جستجو در سایت…",
+  "searchResultsTitle": "جستجو: {q}",
   "searchModal": {
     "kinds": {
       "article": "مقاله‌ها",

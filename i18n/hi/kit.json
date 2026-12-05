@@ -54,9 +54,15 @@
   "pauseMotion": "गति रोकें",
   "footnotes": "फ़ुटनोट",
   "footnoteBack": "पाठ पर वापस जाएँ",
+  "pagination": "पेज",
+  "paginationPrevious": "पिछला पेज",
+  "paginationNext": "अगला पेज",
+  "paginationPage": "पेज {n}",
+  "paginationStatus": "पेज {n}, कुल {total}",
   "search": "खोजें",
   "searchLabel": "इस साइट पर खोजें",
   "searchPlaceholder": "साइट पर खोजें…",
+  "searchResultsTitle": "खोज: {q}",
   "searchModal": {
     "kinds": {
       "article": "लेख",

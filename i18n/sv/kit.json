@@ -54,9 +54,15 @@
   "pauseMotion": "Pausa rörelse",
   "footnotes": "Fotnoter",
   "footnoteBack": "Tillbaka till texten",
+  "pagination": "Sidor",
+  "paginationPrevious": "Föregående sida",
+  "paginationNext": "Nästa sida",
+  "paginationPage": "Sida {n}",
+  "paginationStatus": "Sida {n} av {total}",
   "search": "Sök",
   "searchLabel": "Sök på webbplatsen",
   "searchPlaceholder": "Sök på webbplatsen…",
+  "searchResultsTitle": "Sök: {q}",
   "searchModal": {
     "kinds": {
       "article": "Artiklar",

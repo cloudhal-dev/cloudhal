@@ -54,9 +54,15 @@
   "pauseMotion": "Beweging pauzeren",
   "footnotes": "Voetnoten",
   "footnoteBack": "Terug naar de tekst",
+  "pagination": "Pagina's",
+  "paginationPrevious": "Vorige pagina",
+  "paginationNext": "Volgende pagina",
+  "paginationPage": "Pagina {n}",
+  "paginationStatus": "Pagina {n} van {total}",
   "search": "Zoeken",
   "searchLabel": "Zoeken op deze site",
   "searchPlaceholder": "Zoek op de site…",
+  "searchResultsTitle": "Zoeken: {q}",
   "searchModal": {
     "kinds": {
       "article": "Artikelen",
