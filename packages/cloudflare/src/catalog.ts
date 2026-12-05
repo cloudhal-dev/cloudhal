@@ -12,16 +12,19 @@
  *   refetches `GET /__cloudhal/catalog`. Otherwise the held registry answers without a request.
  * - **On arrival** the manifest must fit its contract and every block passes `checkBlockType`
  *   (`manifestBlockTypes`); a block that does not is left out and logged.
- * - **No answer** (no binding, an old Worker without `catalog`, a failed request, a manifest that
- *   does not fit): catalog 1.0 and the admin's own bundle, never remembered, so deploying the site
+ * - **No answer**: catalog 1.0 and the admin's own bundle, never remembered, so deploying the site
  *   Worker is enough. A features request that fails keeps what is held; a stale manifest that
- *   cannot be refetched is dropped.
+ *   cannot be refetched is dropped. For a site Worker binding (no token, an old Worker without
+ *   `catalog`, a failed request, a manifest that does not fit) the answer is `CATALOG_UNCONFIRMED`:
+ *   the writers' `checkCatalog` keeps a fresh unknown theme block name instead of refusing it
+ *   (owner decision 2026-12-05). A site with no binding gets `CATALOG_BASELINE`.
  *
- * Phase D1 feeds reads only; the writers' checks against it (`checkCatalog`) are phase D2.
+ * Reads (D1) and the writers' checks (`checkCatalog`, D2) use it.
  */
 import { type BlockRegistry, createBlockRegistry } from "@cloudhal/core-ts/blocks";
 import {
   CATALOG_BASELINE,
+  CATALOG_UNCONFIRMED,
   type CatalogSupport,
   manifestBlockTypes,
   type SiteCatalogAnswer,
@@ -96,6 +99,24 @@ function arrive(data: unknown, log: (line: string) => void): HeldCatalog | undef
   }
 }
 
+/** The manifest fetched and checked on arrival, then held; unconfirmed when it cannot be used. */
+async function refetch(o: {
+  readonly held: CatalogConfirmations;
+  readonly route: { readonly key: string; readonly fetch: SiteFetch };
+  readonly token: string;
+  readonly log: (line: string) => void;
+}): Promise<SiteCatalogAnswer> {
+  try {
+    const next = arrive(await siteCatalogManifest(o.route.fetch, o.token), o.log);
+    if (!next) return CATALOG_UNCONFIRMED;
+    o.held[o.route.key] = next;
+    return answerOf(next);
+  } catch (e) {
+    o.log(`catalog fetch failed: ${e instanceof Error ? e.message : String(e)}`);
+    return CATALOG_UNCONFIRMED;
+  }
+}
+
 /** One site Worker's catalog for the store, held in `held[key]`. */
 export function siteCatalogSupport(options: {
   readonly route: (siteId: string) => { key: string; fetch: SiteFetch } | undefined;
@@ -109,7 +130,9 @@ export function siteCatalogSupport(options: {
   return {
     catalog: async (siteId, ask) => {
       const r = options.route(siteId);
-      if (!r || !options.token) return CATALOG_BASELINE;
+      if (!r) return CATALOG_BASELINE;
+      // from here on a site Worker serves the site: without its manifest, the answer is unconfirmed
+      if (!options.token) return CATALOG_UNCONFIRMED;
       const held = options.held[r.key];
       if (held && knowsAll(held, ask?.names)) return answerOf(held);
       let feature: CatalogFeature | undefined;
@@ -117,25 +140,17 @@ export function siteCatalogSupport(options: {
         feature = await options.features(r.fetch, options.token);
       } catch (e) {
         log(`features check failed: ${e instanceof Error ? e.message : String(e)}`);
-        return held ? answerOf(held) : CATALOG_BASELINE;
+        return held ? answerOf(held) : CATALOG_UNCONFIRMED;
       }
       if (!feature) {
         // an older site Worker (or one rolled back to it): catalog 1.0 until it says otherwise
         delete options.held[r.key];
-        return CATALOG_BASELINE;
+        return CATALOG_UNCONFIRMED;
       }
       if (held && held.hash === feature.hash) return answerOf(held);
       // what is held is stale: forget it, so a failed fetch is asked again next time
       delete options.held[r.key];
-      try {
-        const next = arrive(await siteCatalogManifest(r.fetch, options.token), log);
-        if (!next) return CATALOG_BASELINE;
-        options.held[r.key] = next;
-        return answerOf(next);
-      } catch (e) {
-        log(`catalog fetch failed: ${e instanceof Error ? e.message : String(e)}`);
-        return CATALOG_BASELINE;
-      }
+      return refetch({ held: options.held, route: r, token: options.token, log });
     },
   };
 }

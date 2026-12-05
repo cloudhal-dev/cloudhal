@@ -1,11 +1,18 @@
 /**
  * RFC-0051 phase D2 over MCP: fresh unknown names are refused with the nearest names the site
  * knows (`patch_draft`, `update_page`), stored ones and carry-over writers' are kept and reported
- * (`unknownBlocks`): `import_surface` with another A2UI catalog and `save_translation`.
+ * (`unknownBlocks`): `import_surface` with another A2UI catalog and `save_translation`. A site
+ * whose Worker gave the admin no confirmed manifest keeps fresh theme block names and reports them;
+ * an unknown primitive is still refused, and Node's catalog refuses both.
  */
 import { AuditLog, defaultScopes, PolicyEngine } from "@cloudhal/agent-runtime";
 import type { Page, Section, Site } from "@cloudhal/core-contracts";
 import { SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
+import {
+  CATALOG_SUPPORTED,
+  CATALOG_UNCONFIRMED,
+  type CatalogSupport,
+} from "@cloudhal/core-ts/surfaces";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -24,11 +31,14 @@ describe("catalog rules over MCP (RFC-0051 D2)", () => {
   let store: SiteGraphStore;
   let site: Site;
   let home: Page;
+  let sql: BetterSqlite3Driver;
+  let blobs: MemoryBlobStore;
 
   beforeEach(async () => {
-    const sql = await BetterSqlite3Driver.open(":memory:");
+    sql = await BetterSqlite3Driver.open(":memory:");
     await migrate(sql, migrations);
-    store = new SiteGraphStore({ sql, blobs: new MemoryBlobStore() });
+    blobs = new MemoryBlobStore();
+    store = new SiteGraphStore({ sql, blobs });
     site = await seedStarterSite(store, { name: "Build Site", slug: "build" });
     site = await store.updateSite({ ...site, locales: ["en", "es"] });
     home = (await store.listPages(site.id)).find((p) => p.path === "/") as Page;
@@ -87,6 +97,57 @@ describe("catalog rules over MCP (RFC-0051 D2)", () => {
       title: "Home, again",
     });
     expect(r.unknownBlocks).toEqual(["pricing-table"]);
+  });
+
+  /** The same database through a store whose site catalog comes from `catalog`. */
+  const reopen = (catalog: CatalogSupport) => {
+    store = new SiteGraphStore({ sql, blobs, catalog });
+    ctx = { ...ctx, store };
+  };
+  const surfaceOf = (id: string, component: string) => ({
+    id,
+    kind: "surface",
+    catalog: "blog@1",
+    components: [{ id: "root", component }],
+  });
+
+  it("a site with no confirmed manifest keeps fresh theme block names; primitives stay strict", async () => {
+    reopen({ catalog: async () => CATALOG_UNCONFIRMED });
+    const r = await call("update_page", {
+      siteId: site.id,
+      pageId: home.id,
+      rev: home.rev,
+      sections: [...home.sections, pricing],
+    });
+    expect(r.unknownBlocks).toEqual(["pricing-table"]);
+    const page = r.page as Page;
+    const drafted = await call("patch_draft", {
+      siteId: site.id,
+      pageId: home.id,
+      rev: page.rev,
+      ops: [{ op: "add", path: "/sections/-", value: surfaceOf("sec_surface0002", "menu-card") }],
+    });
+    expect(drafted.unknownBlocks).toEqual(["menu-card", "pricing-table"]);
+    await expect(
+      call("patch_draft", {
+        siteId: site.id,
+        pageId: home.id,
+        rev: (drafted.page as Page).rev,
+        ops: [{ op: "add", path: "/sections/-", value: surfaceOf("sec_surface0003", "Hologram") }],
+      }),
+    ).rejects.toMatchObject({ code: "invalid_surface" });
+  });
+
+  it("Node's catalog (CATALOG_SUPPORTED) still refuses a fresh unknown block type", async () => {
+    reopen(CATALOG_SUPPORTED);
+    await expect(
+      call("update_page", {
+        siteId: site.id,
+        pageId: home.id,
+        rev: home.rev,
+        sections: [...home.sections, pricing],
+      }),
+    ).rejects.toMatchObject({ code: "unknown_component" });
   });
 
   it("import_surface keeps another A2UI catalog's components and reports them", async () => {

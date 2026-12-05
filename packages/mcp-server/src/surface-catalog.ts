@@ -32,15 +32,21 @@ export function namesIn(values: readonly unknown[]): string[] {
   return [...names];
 }
 
-/** The site's catalog for a draft write whose operations carry `values`. */
+/**
+ * The site's catalog for a draft write whose operations carry `values`, and whether the admin has
+ * no confirmed manifest for the site's Worker (its theme block names are then kept, not refused).
+ */
 export async function draftCatalog(
   ctx: ToolContext,
   site: Site,
   values: readonly unknown[],
-): Promise<Catalog> {
+): Promise<{ catalog: Catalog; unconfirmed: boolean }> {
   const names = namesIn(values);
   const resolved = await siteCatalogOf(ctx.store, site.id, names.length ? { names } : {});
-  return catalogOfSite(site.theme.name, resolved);
+  return {
+    catalog: catalogOfSite(site.theme.name, resolved),
+    unconfirmed: resolved.unconfirmed === true,
+  };
 }
 
 /** Whether A2UI `messages` create the surface (`surfaceId`, or any) against another catalog. */

@@ -2,8 +2,9 @@
  * RFC-0051 §3, the admin Worker's side of the catalog handshake: one registry per site Worker
  * binding, built from its manifest and held in isolate memory. It is asked again on a name the
  * held manifest lacks, refetched when the features hash moves, and a fresh isolate (or an old
- * Worker, or no binding) counts as catalog 1.0 with the admin's own bundle. The site Worker's side
- * is in packages/astro-renderer/test/catalog-route.test.ts.
+ * Worker, or no binding) counts as catalog 1.0 with the admin's own bundle; a binding with no
+ * confirmed manifest says so (`unconfirmed`, the writers then keep its theme block names). The
+ * site Worker's side is in packages/astro-renderer/test/catalog-route.test.ts.
  */
 import { type BlockType, createBlockRegistry } from "@cloudhal/core-ts/blocks";
 import {
@@ -116,11 +117,11 @@ describe("catalog handshake (admin side)", () => {
     const w = siteWorker(m);
     const bundle = createBlockRegistry([block("own-block")]);
     const held: CatalogConfirmations = {};
-    // no binding, or no token: never asked
+    // no binding, or no token: never asked (a binding without a token: no confirmed manifest)
     const unbound = siteCatalogSupport({ route: () => undefined, token: "tok", held, features });
     expect(await unbound.catalog("site_a")).toEqual({ version: "1.0" });
     const tokenless = siteCatalogSupport({ route: route(w), token: undefined, held, features });
-    expect(await tokenless.catalog("site_a")).toEqual({ version: "1.0" });
+    expect(await tokenless.catalog("site_a")).toEqual({ version: "1.0", unconfirmed: true });
     expect(w.calls).toEqual([]);
     // what the read paths see before and after the first answer
     const store = {
@@ -134,7 +135,7 @@ describe("catalog handshake (admin side)", () => {
     expect(after.blocks.get("own-block")).toBeUndefined();
   });
 
-  it("an old site Worker (no catalog in features) or a broken manifest counts as 1.0, never held", async () => {
+  it("an old site Worker (no catalog in features) or a broken manifest counts as 1.0 unconfirmed, never held", async () => {
     const w = siteWorker(undefined);
     const held: CatalogConfirmations = {};
     const logs: string[] = [];
@@ -145,12 +146,12 @@ describe("catalog handshake (admin side)", () => {
       features,
       log: (l) => logs.push(l),
     });
-    expect(await support.catalog("site_a")).toEqual({ version: "1.0" });
+    expect(await support.catalog("site_a")).toEqual({ version: "1.0", unconfirmed: true });
     expect(held).toEqual({});
     // a manifest that does not fit its contract (a graph node's `rev`): refused on arrival
     const m = await buildCatalogManifest({ blockTypes: [block("testimonial")] });
     w.set({ ...m, rev: 1 } as CatalogManifest);
-    expect(await support.catalog("site_a")).toEqual({ version: "1.0" });
+    expect(await support.catalog("site_a")).toEqual({ version: "1.0", unconfirmed: true });
     expect(held).toEqual({});
     expect(logs.join("\n")).toContain("catalog manifest does not fit");
   });
@@ -192,6 +193,25 @@ describe("catalog handshake (admin side)", () => {
     });
     const answer = await down.catalog("site_a", { names: ["missing"] });
     expect(answer.hash).toBe(m.hash);
+    // with nothing held, a Worker that does not answer gives no confirmed manifest
+    const fresh = siteCatalogSupport({
+      route: () => ({
+        key: "SITE",
+        fetch: async () => {
+          throw new Error("binding down");
+        },
+      }),
+      token: "tok",
+      held: {},
+      features,
+    });
+    expect(await fresh.catalog("site_a")).toEqual({ version: "1.0", unconfirmed: true });
+    expect(
+      await siteCatalogOf({ blocks: createBlockRegistry(), catalog: fresh }, "site_a"),
+    ).toMatchObject({
+      source: "bundle",
+      unconfirmed: true,
+    });
   });
 
   it("one registry per binding: an attached site's theme blocks never stand for another's", async () => {

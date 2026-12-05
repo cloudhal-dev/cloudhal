@@ -8,13 +8,19 @@
  * - Node (`cloudhal studio`, `cloudhal mcp`) and the playground render in the same process as the
  *   store: they pass `CATALOG_SUPPORTED`, this release's catalog with the store's own registry.
  * - Without the option (or a site with no site Worker) the answer is `UNSTAMPED_VERSION` with the
- *   store's own registry: what an old site Worker or a restarted isolate counts as.
+ *   store's own registry (`CATALOG_BASELINE`).
+ * - **Unconfirmed** (`CATALOG_UNCONFIRMED`, owner decision 2026-12-05): the admin answers for a site
+ *   Worker binding that gave it no manifest (an old Worker without `catalog`, one that does not
+ *   answer, a manifest that does not fit). Catalog 1.0 with the store's registry, as above, but the
+ *   store's registry is not the site's theme, so the writers keep a fresh unknown theme block name
+ *   (`[a-z][a-z0-9-]`, `keptWhenUnconfirmed`) and report it; primitives stay strict. Node, the
+ *   playground and a store without the option are never unconfirmed.
  *
  * Reads (`get_catalog`, `list_block_types`, `/block-types`, Studio) and, since phase D2, the
  * writers' `checkCatalog` (`../../store/catalog-check.ts`) and the bundle asserts
  * (`../../sync-catalog.ts`) use it. Worker-safe.
  */
-import type { BlockRegistry } from "../../blocks.ts";
+import { BLOCK_NAME, type BlockRegistry } from "../../blocks.ts";
 import { type Catalog, createCatalog, PRIMITIVES } from "./index.ts";
 import { CATALOG_VERSION, compareCatalogVersions, UNSTAMPED_VERSION } from "./version.ts";
 
@@ -30,6 +36,8 @@ export interface SiteCatalogAnswer {
   readonly primitives?: readonly string[];
   /** Primitives its theme omits. */
   readonly omit?: readonly string[];
+  /** A site Worker binding that gave no confirmed manifest (`CATALOG_UNCONFIRMED`). */
+  readonly unconfirmed?: true;
 }
 
 export interface CatalogSupport {
@@ -51,6 +59,18 @@ export const CATALOG_SUPPORTED: CatalogSupport = {
 /** What a site counts as before (or without) an answer: catalog 1.0, the store's own blocks. */
 export const CATALOG_BASELINE: SiteCatalogAnswer = Object.freeze({ version: UNSTAMPED_VERSION });
 
+/**
+ * The admin's answer for a site Worker binding with no confirmed manifest: the baseline, flagged so
+ * the writers keep the site's own theme block names they cannot check (see the module comment).
+ */
+export const CATALOG_UNCONFIRMED: SiteCatalogAnswer = Object.freeze({
+  version: UNSTAMPED_VERSION,
+  unconfirmed: true,
+});
+
+/** A fresh unknown name an unconfirmed site keeps: a theme block name, never a primitive. */
+export const keptWhenUnconfirmed = (name: string): boolean => BLOCK_NAME.test(name);
+
 /** A site's catalog as the admin describes it: the registry, the version, the omitted primitives. */
 export interface SiteCatalog {
   /** The older of the site's version and this release's: the admin describes no newer entries. */
@@ -63,6 +83,8 @@ export interface SiteCatalog {
   readonly unsupported: readonly string[];
   /** `site`: from the site's manifest; `bundle`: the store's own registry. */
   readonly source: "site" | "bundle";
+  /** The admin has no confirmed manifest for the site's Worker (`CATALOG_UNCONFIRMED`). */
+  readonly unconfirmed?: true;
 }
 
 /** The store's parts this needs (`SiteGraphStore` has both). */
@@ -88,6 +110,7 @@ export async function siteCatalogOf(
     omit: [...new Set([...(answer.omit ?? []), ...missing])],
     unsupported: missing,
     source: answer.blocks ? "site" : "bundle",
+    ...(answer.unconfirmed && !answer.blocks ? { unconfirmed: true as const } : {}),
   };
 }
 

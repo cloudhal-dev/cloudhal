@@ -18,12 +18,18 @@
  *   names a carry-over writer brings (`carryOver`), stored ones, and fresh unknown ones under the
  *   rollback flag (`unknownComponents: "keep"`). Experimental and deprecated entries are saved
  *   with `warnings`.
+ * - **Unconfirmed sites** (owner decision 2026-12-05): when the admin has no confirmed manifest for
+ *   the site's Worker (`SiteCatalog.unconfirmed`: an old Worker, one that does not answer, a
+ *   manifest that does not fit), a fresh unknown theme block name (lowercase: a component section's
+ *   `type`, a directive, a block in a surface or a body fence) is kept and reported, as before
+ *   D2, since the admin's bundle is not the site's theme. A fresh unknown primitive is still 422
+ *   and the 409 rules are unchanged. Node, the playground and a store without `catalog` refuse.
  */
 import type { ContentEntry, Section } from "@cloudhal/core-contracts";
 import { bodyDirectives, unknownBlockTypes } from "../body-blocks.ts";
 import { InvariantError } from "../errors.ts";
 import { type Catalog, createCatalog } from "../surfaces/catalog/index.ts";
-import { siteCatalogOf } from "../surfaces/catalog/support.ts";
+import { keptWhenUnconfirmed, siteCatalogOf } from "../surfaces/catalog/support.ts";
 import {
   type CatalogUse,
   fenceUses,
@@ -114,10 +120,14 @@ export async function checkCatalog(
       `${refusal(w.where, verdict.unsupported)}. Deploy the current site Worker (cloudhal deploy) first, or use another component`,
       { siteId: w.siteId, catalogVersion: site.version, issues: verdict.unsupported },
     );
-  if (!options.carryOver && ctx.graph.unknownComponents !== "keep" && verdict.unknown.length)
-    throw new InvariantError("unknown_component", refusal(w.where, verdict.unknown), {
+  // an unconfirmed site keeps its theme's block names (the module comment); primitives stay strict
+  const unknown = site.unconfirmed
+    ? verdict.unknown.filter((f) => !keptWhenUnconfirmed(f.name))
+    : verdict.unknown;
+  if (!options.carryOver && ctx.graph.unknownComponents !== "keep" && unknown.length)
+    throw new InvariantError("unknown_component", refusal(w.where, unknown), {
       siteId: w.siteId,
-      issues: verdict.unknown,
+      issues: unknown,
     });
   const catalog = createCatalog({ blocks: site.blocks, omit: site.omit });
   if (w.sections) checkComponentSections(catalog, w.sections.next, w.where, changed);

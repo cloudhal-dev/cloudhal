@@ -3,8 +3,9 @@
  * backend: a site's own blocks are checked against its renderer's manifest, a fresh unknown name is
  * refused 422 with alternatives, a fresh entry the renderer does not draw 409, an unrelated edit of
  * a page with a stale component goes through, carry-over writers and the rollback flag keep and
- * report, experimental and deprecated entries are saved with warnings, and a bundle is refused for
- * a missing built-in while another theme's names are kept and reported.
+ * report, experimental and deprecated entries are saved with warnings, a site with no confirmed
+ * manifest keeps its theme block names (primitives stay strict, Node still refuses), and a bundle
+ * is refused for a missing built-in while another theme's names are kept and reported.
  */
 import type { Actor, Page, Section, Site } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
@@ -15,7 +16,12 @@ import { InvariantError } from "./errors.ts";
 import type { CatalogReport, SiteGraphStoreOptions } from "./store/types.ts";
 import { SiteGraphStore } from "./store.ts";
 import { PRIMITIVES } from "./surfaces/catalog/index.ts";
-import type { CatalogSupport, SiteCatalogAnswer } from "./surfaces/catalog/support.ts";
+import {
+  CATALOG_SUPPORTED,
+  CATALOG_UNCONFIRMED,
+  type CatalogSupport,
+  type SiteCatalogAnswer,
+} from "./surfaces/catalog/support.ts";
 import { exportSite, importSite } from "./sync.ts";
 import type { StoreFactory } from "./testing.ts";
 
@@ -278,6 +284,47 @@ export function catalogSuite(label: string, factory: StoreFactory): void {
         ["/sections/1/type", "teaser", "experimental"],
         ["/sections/2/type", "old-quote", "deprecated"],
       ]);
+    });
+
+    it("a site with no confirmed manifest keeps its theme's block names; primitives and Node refuse", async () => {
+      const w = siteWorker(CATALOG_UNCONFIRMED);
+      const store = open({ catalog: w.support });
+      const { page } = await bootstrap(store);
+      const body = 'Hi.\n\n::pricing-table{plan="pro"}\n\n:::aside\nNote\n:::\n';
+      const written: Section[] = [
+        ...page.sections,
+        component("sec_p0000001", "pricing-table", { plans: [] }),
+        { id: "sec_m0000001", kind: "richText", format: "markdown", body } as Section,
+        surface("sec_s0000001", [
+          { id: "root", component: "Stack", children: ["m"] },
+          { id: "m", component: "menu-card" },
+        ]),
+      ];
+      let report: CatalogReport | undefined;
+      const saved = await store.updatePage(
+        { ...page, sections: written },
+        { onCatalog: (r) => (report = r) },
+      );
+      expect(saved.sections).toHaveLength(4);
+      expect(report?.unknownBlocks).toEqual(["aside", "menu-card", "pricing-table"]);
+      // A fresh unknown primitive is still 422; built-ins are still checked.
+      const holo = surface("sec_s0000002", [{ id: "root", component: "Hologram" }]);
+      const e = (await store
+        .updatePage({ ...saved, sections: [...saved.sections, holo] })
+        .catch((x: unknown) => x)) as InvariantError;
+      expect(e.code).toBe("unknown_component");
+      expect(e.details.issues).toEqual([expect.objectContaining({ name: "Hologram" })]);
+      const callout = component("sec_c0000001", "callout", { tone: "loud" });
+      expect(
+        await code(store.updatePage({ ...saved, sections: [...saved.sections, callout] })),
+      ).toBe("invalid_props");
+      // Node (this release's catalog with the store's registry) and no `catalog` option refuse.
+      for (const strict of [open({ catalog: CATALOG_SUPPORTED }), open()]) {
+        const fresh = component("sec_p0000002", "pricing-grid", {});
+        expect(
+          await code(strict.updatePage({ ...saved, sections: [...saved.sections, fresh] })),
+        ).toBe("unknown_component");
+      }
     });
 
     it("the rollback flag turns the 422 back into keep-and-report", async () => {

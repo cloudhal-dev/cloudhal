@@ -9,7 +9,11 @@ import { describe, expect, it } from "vitest";
 import { createBlockRegistry, type PropsSchema } from "../src/blocks.ts";
 import { unknownComponentsFrom } from "../src/store/catalog-check.ts";
 import { allowedAt } from "../src/surfaces/alternatives.ts";
-import { siteCatalogOf } from "../src/surfaces/catalog/support.ts";
+import {
+  CATALOG_UNCONFIRMED,
+  keptWhenUnconfirmed,
+  siteCatalogOf,
+} from "../src/surfaces/catalog/support.ts";
 import { sectionUses } from "../src/surfaces/catalog/uses.ts";
 import { CATALOG_META, judgeUses } from "../src/surfaces/catalog/verdict.ts";
 import { PRIMITIVE_META } from "../src/surfaces/catalog/version.ts";
@@ -101,6 +105,23 @@ describe("judging fresh names", () => {
     ]);
     // A primitive is not a block type: only block names are offered for a section's type.
     expect(v.unknown[2]?.alternatives.every((n) => n === n.toLowerCase())).toBe(true);
+  });
+});
+
+describe("a site with no confirmed manifest", () => {
+  it("is flagged only while its blocks are the store's own; it keeps block names, not primitives", async () => {
+    const blocks = createBlockRegistry();
+    const unconfirmed = { blocks, catalog: { catalog: async () => CATALOG_UNCONFIRMED } };
+    expect(await siteCatalogOf(unconfirmed, "site_a")).toMatchObject({
+      version: "1.0",
+      source: "bundle",
+      unconfirmed: true,
+    });
+    expect((await siteCatalogOf({ blocks }, "site_a")).unconfirmed).toBeUndefined();
+    const confirmed = { blocks, catalog: { catalog: async () => ({ version: "1.0", blocks }) } };
+    expect((await siteCatalogOf(confirmed, "site_a")).unconfirmed).toBeUndefined();
+    expect(["pricing-table", "aside", "menu-card"].every(keptWhenUnconfirmed)).toBe(true);
+    expect(["Hologram", "Text", "x", "Pricing-table"].some(keptWhenUnconfirmed)).toBe(false);
   });
 });
 

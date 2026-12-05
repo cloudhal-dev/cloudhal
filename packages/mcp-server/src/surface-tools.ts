@@ -283,7 +283,7 @@ async function applyDraftOps(
       `page ${page.id} is at rev ${page.rev}, you sent ${input.rev}; reload with get_page and retry`,
     );
   const ops = input.ops();
-  const catalog = await draftCatalog(
+  const { catalog, unconfirmed } = await draftCatalog(
     ctx,
     site,
     ops.map((op) => op.value),
@@ -291,9 +291,10 @@ async function applyDraftOps(
   const report = catalogReport(input.carryOver === true);
   let patched: { value: Page; notes: string[] };
   try {
-    // RFC-0051 §3: the site's catalog; carried-over names and the rollback flag keep unknown ones.
+    // RFC-0051 §3: the site's catalog; carried-over names and the rollback flag keep unknown ones,
+    // and a site with no confirmed manifest keeps its theme's block names (not primitives).
     const keepUnknown = input.carryOver === true || ctx.store.unknownComponents === "keep";
-    patched = patchPage(page, ops, catalog, { keepUnknown });
+    patched = patchPage(page, ops, catalog, { keepUnknown, keepUnknownBlocks: unconfirmed });
   } catch (e) {
     if (e instanceof SurfacePatchError) {
       await notifyBuild(() =>

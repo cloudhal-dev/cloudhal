@@ -3,6 +3,7 @@ import type { Page } from "@cloudhal/core-contracts";
 import { type Allowed, surfaceIssuesWithAllowed } from "../alternatives.ts";
 import type { Catalog } from "../catalog/index.ts";
 import { CATALOG_MIGRATIONS, type CatalogMigrations } from "../catalog/removed.ts";
+import { keptWhenUnconfirmed } from "../catalog/support.ts";
 import { sectionUses } from "../catalog/uses.ts";
 import { checkPageSurfaces } from "../checks/index.ts";
 import { closestComponents, unknownComponent } from "../messages.ts";
@@ -41,6 +42,11 @@ export interface PatchOptions {
    * are kept by name, not refused; the store reports the ones the site does not know.
    */
   readonly keepUnknown?: boolean;
+  /**
+   * A site whose Worker gave the admin no confirmed manifest (`SiteCatalog.unconfirmed`): fresh
+   * unknown theme block names are kept, as `checkCatalog` keeps them; primitives stay refused.
+   */
+  readonly keepUnknownBlocks?: boolean;
 }
 
 export class SurfacePatchError extends Error {
@@ -137,6 +143,7 @@ export function patchPage(
   // carry-over writer brings), but a model writing one now has made a mistake.
   for (const u of options.keepUnknown ? [] : uses) {
     if (u.kind !== "component" || !u.fresh || catalog.get(u.name)) continue;
+    if (options.keepUnknownBlocks && keptWhenUnconfirmed(u.name)) continue;
     issues.push({
       code: "VALIDATION_FAILED",
       path: u.path,

@@ -2,11 +2,18 @@
  * RFC-0051 phase D2 on the admin Worker: the writers check a site's sections against the manifest
  * of the site Worker serving it (`siteSupport`'s catalog, re-asked on a fresh name), on D1. An
  * attached site's own block is checked with its manifest's props schema; a fresh unknown name is
- * refused 422 with the nearest names that site knows; a site Worker without a manifest (older than
- * the handshake) counts as catalog 1.0 with the admin's bundle. The store-level cases are
+ * refused 422 with the nearest names that site knows; a site Worker that gives no confirmed
+ * manifest (older than the handshake, or not answering) counts as catalog 1.0 with the admin's
+ * bundle, where a fresh unknown theme block name is kept and reported and a fresh unknown
+ * primitive is still refused (owner decision 2026-12-05). The store-level cases are
  * `@cloudhal/core-ts`'s `catalogSuite`.
  */
-import { InvariantError, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
+import {
+  type CatalogReport,
+  InvariantError,
+  SiteGraphStore,
+  seedStarterSite,
+} from "@cloudhal/core-ts";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
 import { buildCatalogManifest, type CatalogManifest } from "@cloudhal/core-ts/surfaces";
 import { MemoryBlobStore } from "@cloudhal/storage";
@@ -54,6 +61,13 @@ function siteWorker(manifest: CatalogManifest | undefined) {
 
 const section = (type: string, props: Record<string, unknown>): Section =>
   ({ id: "sec_01HZX8K3Q9ZZ", kind: "component", type, props }) as Section;
+/** A surface with a primitive no release has. */
+const hologram = {
+  id: "sec_01HZX8K3Q9ZW",
+  kind: "surface",
+  catalog: "blog@1",
+  components: [{ id: "root", component: "Hologram" }],
+} as unknown as Section;
 
 let d1: Awaited<ReturnType<typeof createMiniflareD1>>;
 let sql: D1Driver;
@@ -71,11 +85,15 @@ beforeEach(async () => {
   await dropAllTables(sql);
 });
 
-async function setup(manifest: CatalogManifest | undefined) {
+/** `down`: the binding's fetch throws (a site Worker that does not answer). */
+async function setup(manifest: CatalogManifest | undefined, down = false) {
   const w = siteWorker(manifest);
   const confirmed: SiteConfirmations = { gates: {}, fields: {}, catalog: {} };
+  const unanswered = async (): Promise<Response> => {
+    throw new Error("binding down");
+  };
   const support = siteSupport({
-    route: () => ({ key: "SITE", fetch: w.fetch }),
+    route: () => ({ key: "SITE", fetch: down ? unanswered : w.fetch }),
     token: "tok",
     confirmed,
   });
@@ -141,21 +159,51 @@ describe("RFC-0051 D2: writes against the site Worker's manifest", () => {
     );
   });
 
-  it("a site Worker without a manifest counts as catalog 1.0 with the admin's bundle", async () => {
+  it("an old site Worker (no confirmed manifest) keeps its theme's block names; primitives stay strict", async () => {
     const { store, page, w } = await setup(undefined);
+    let report: CatalogReport | undefined;
+    const saved = await store.updatePage(
+      { ...page, sections: [...page.sections, section("testimonial", { quote: "x" })] },
+      { onCatalog: (r) => (report = r) },
+    );
+    expect(saved.sections.at(-1)).toMatchObject({ type: "testimonial" });
+    expect(report?.unknownBlocks).toEqual(["testimonial"]);
+    expect(w.calls).not.toContain("/__cloudhal/catalog");
     const e = await refusal(
-      store.updatePage({
-        ...page,
-        sections: [...page.sections, section("testimonial", { quote: "x" })],
-      }),
+      store.updatePage({ ...saved, sections: [...saved.sections, hologram] }),
     );
     expect(e.code).toBe("unknown_component");
-    expect(w.calls).not.toContain("/__cloudhal/catalog");
-    // Built-ins still write.
-    const saved = await store.updatePage({
-      ...page,
-      sections: [...page.sections, section("callout", { content: "Note" })],
+    expect(e.details.issues).toEqual([expect.objectContaining({ name: "Hologram" })]);
+    // Built-ins still write, and are still checked.
+    const noted = await store.updatePage({
+      ...saved,
+      sections: [
+        ...saved.sections,
+        { ...section("callout", { content: "Note" }), id: "sec_01HZX8K3Q9ZY" },
+      ],
     });
-    expect(saved.sections.at(-1)).toMatchObject({ type: "callout" });
+    expect(noted.sections.at(-1)).toMatchObject({ type: "callout" });
+  });
+
+  it("a site Worker that does not answer keeps its theme's block names too", async () => {
+    const { store, page } = await setup(undefined, true);
+    let report: CatalogReport | undefined;
+    const body = '::pricing-table{plan="pro"}\n';
+    const saved = await store.updatePage(
+      {
+        ...page,
+        sections: [
+          ...page.sections,
+          section("testimonial", { quote: "x" }),
+          { id: "sec_01HZX8K3Q9ZX", kind: "richText", format: "markdown", body } as Section,
+        ],
+      },
+      { onCatalog: (r) => (report = r) },
+    );
+    expect(saved.sections.at(-2)).toMatchObject({ type: "testimonial" });
+    expect(report?.unknownBlocks).toEqual(["pricing-table", "testimonial"]);
+    expect(
+      (await refusal(store.updatePage({ ...saved, sections: [...saved.sections, hologram] }))).code,
+    ).toBe("unknown_component");
   });
 });
