@@ -1,0 +1,10 @@
+{
+  "reason": "a catalog version is a string, not a number (RFC-0051 §5)",
+  "data": {
+    "id": "sec_callout0004",
+    "kind": "component",
+    "type": "callout",
+    "catalogVersion": 1,
+    "props": { "content": "x" }
+  }
+}

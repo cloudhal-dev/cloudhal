@@ -5,6 +5,7 @@ import type {
   AnalyticsEvent,
   Asset,
   Automation,
+  CatalogManifest,
   Comment,
   CommentSubmission,
   ContentEntry,
@@ -56,6 +57,7 @@ export interface ContractTypes {
   "release-keys": ReleaseKeys;
   "release-yank-list": ReleaseYankList;
   "ownership-manifest": OwnershipManifest;
+  "catalog-manifest": CatalogManifest;
 }
 
 const validators: { [K in RootSchemaName]: v.StandaloneValidator<ContractTypes[K]> } = {
@@ -84,6 +86,7 @@ const validators: { [K in RootSchemaName]: v.StandaloneValidator<ContractTypes[K
   "release-keys": v.validateReleaseKeys,
   "release-yank-list": v.validateReleaseYankList,
   "ownership-manifest": v.validateOwnershipManifest,
+  "catalog-manifest": v.validateCatalogManifest,
 };
 
 export class ContractValidationError extends Error {

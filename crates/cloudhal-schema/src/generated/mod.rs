@@ -4,6 +4,7 @@ pub mod analytics_beacon;
 pub mod analytics_event;
 pub mod asset;
 pub mod automation;
+pub mod catalog_manifest;
 pub mod comment;
 pub mod comment_submission;
 pub mod content_entry;

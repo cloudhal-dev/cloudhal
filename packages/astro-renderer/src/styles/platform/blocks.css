@@ -6,6 +6,29 @@
 .ch-surface-problem ul {
   @apply mt-2 list-disc ps-5;
 }
+/*
+ * RFC-0051 §4: stored content that no longer fits draws nothing on the site (only an inert
+ * <template data-ch-dropped> marker). Previews show this note in its place instead.
+ */
+.ch-dropped {
+  @apply my-2 rounded-lg px-4 py-3 text-sm;
+  border: 1px dashed var(--ch-color-border-strong);
+  background: var(--ch-color-surface-muted);
+  color: var(--ch-color-text);
+}
+.ch-dropped__title {
+  @apply font-medium;
+}
+.ch-dropped__issues {
+  @apply mt-2 list-disc ps-5;
+}
+.ch-dropped__issues code {
+  @apply break-all;
+}
+.ch-dropped__hint {
+  @apply mt-2 text-xs;
+  color: var(--ch-color-text-muted);
+}
 .ch-richtext table:not([class]) tbody tr:hover {
   background: var(--ch-color-surface-muted);
 }

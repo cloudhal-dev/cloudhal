@@ -630,6 +630,8 @@ const PREVIEW_CSS =
   ".ch-fnref a{text-decoration:none;font-size:.75em;padding:0 .1em}.ch-footnotes{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}.ch-fnback{text-decoration:none}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}" +
   ".ch-surface-problem{border:1px solid #d97706;border-radius:8px;padding:.6rem .9rem;font-size:.9rem}.ch-surface-problem ul{margin:.4rem 0 0}" +
   ".ch-block--missing{padding:.6rem .9rem;border:1px dashed var(--line);border-radius:6px;color:var(--muted);font-size:.9rem}" +
+  // RFC-0051 §4: content the site leaves out, labelled in place.
+  ".ch-dropped{margin:.5rem 0;padding:.6rem .9rem;border:1px dashed var(--muted);border-radius:8px;font-size:.9rem}.ch-dropped__title{margin:0;font-weight:600}.ch-dropped__issues{margin:.4rem 0 0}.ch-dropped__issues code{word-break:break-all}.ch-dropped__hint{margin:.4rem 0 0;color:var(--muted);font-size:.8rem}" +
   // RFC-0027: carousels without the module (previews run no scripts): a scroll-snap track, the
   // markers as links, the buttons the module would reveal kept hidden.
   ".ch-carousel{position:relative;margin:1.5rem 0}.ch-carousel__track{display:grid;grid-auto-flow:column;grid-auto-columns:80%;gap:1rem;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain}" +

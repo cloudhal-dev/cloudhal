@@ -172,6 +172,28 @@ const LOGICAL = {
   ".testimonial blockquote": [...START, "padding-inline-start"],
 };
 
+/**
+ * RFC-0051 phase C: the preview placeholder for dropped content (`.ch-dropped`), markup no old
+ * theme ever drew, so every old copy gains all of it.
+ */
+const DROPPED = {
+  ".ch-dropped": [
+    "background",
+    "border",
+    "border-radius",
+    "color",
+    "font-size",
+    "line-height",
+    "margin-block",
+    "padding-block",
+    "padding-inline",
+  ],
+  ".ch-dropped__hint": ["color", "font-size", "line-height", "margin-top"],
+  ".ch-dropped__issues": ["list-style-type", "margin-top", "padding-inline-start"],
+  ".ch-dropped__issues code": ["word-break"],
+  ".ch-dropped__title": ["--tw-font-weight", "font-weight"],
+};
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
   "v0.3.10": {
     ...KIT_LAYOUT,
@@ -180,6 +202,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...TABS_PAST_8,
     ...POPOVER_SIDES,
     ...LOGICAL,
+    ...DROPPED,
   },
   "v0.4.0": {
     ...KIT_LAYOUT,
@@ -188,6 +211,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...TABS_PAST_8,
     ...POPOVER_SIDES,
     ...LOGICAL,
+    ...DROPPED,
   },
   "v0.5.0": {
     ...KIT_LAYOUT,
@@ -196,6 +220,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...TABS_PAST_8,
     ...POPOVER_SIDES,
     ...LOGICAL,
+    ...DROPPED,
   },
   "v0.8.0": {
     ...KIT_LAYOUT,
@@ -204,6 +229,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...TABS_PAST_8,
     ...POPOVER_SIDES,
     ...LOGICAL,
+    ...DROPPED,
   },
 };
 

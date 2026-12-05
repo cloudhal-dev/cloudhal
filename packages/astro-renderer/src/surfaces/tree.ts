@@ -1,9 +1,10 @@
 /**
- * A surface as a tree to draw (RFC-0020 §1–§3): bindings and named functions applied, visibility
- * evaluated against the initial data, entry sources loaded; unknown and hidden components left
- * out. Worker-safe.
+ * A surface as a tree to draw (RFC-0020 §1–§3): migrated from its catalog version (RFC-0051 §5),
+ * bindings and named functions applied, visibility evaluated against the initial data, entry
+ * sources loaded; hidden components left out, dropped ones (RFC-0051 §4) kept in place as drops
+ * for the renderer to mark. Worker-safe.
  */
-import type { ContentEntry, SurfaceSection } from "@cloudhal/core-contracts";
+import type { ContentEntry, SurfaceComponent, SurfaceSection } from "@cloudhal/core-contracts";
 import { entryPath, type PermalinkSite } from "@cloudhal/core-ts";
 import type { BlockRegistry } from "@cloudhal/core-ts/blocks";
 import {
@@ -11,11 +12,14 @@ import {
   type CatalogEntry,
   checkSurface,
   createCatalog,
+  type Dropped,
   evaluateCondition,
   isInteractive,
   MOTION_STAGGER,
+  migrateSurface,
   OVERLAY_COMPONENTS,
   resolveProps,
+  surfaceDropIndex,
 } from "@cloudhal/core-ts/surfaces";
 import type { MediaContext } from "../media.ts";
 import { type MotionFields, motionAttrs } from "./motion.ts";
@@ -47,6 +51,11 @@ export interface SurfaceNode {
   /** RFC-0027: on a hero carousel's first slide, its images load first (not lazy). */
   priority?: boolean;
   children: SurfaceNode[];
+  /**
+   * RFC-0051 §4: children that do not draw, each placed before `children[at]` (at the end when
+   * `at` is `children.length`), so a preview labels them and the site marks them in place.
+   */
+  drops?: readonly { at: number; dropped: Dropped }[];
 }
 
 export interface SurfaceTree {
@@ -57,6 +66,11 @@ export interface SurfaceTree {
   live: boolean;
   /** Ids of components the catalog does not know: kept, not drawn (a preview labels them). */
   unknown: string[];
+  /**
+   * RFC-0051 §4: what does not draw, in reading order: the whole surface (`structure`), the root,
+   * or components in `drops` of their parents.
+   */
+  dropped: Dropped[];
   data: Record<string, unknown>;
 }
 
@@ -132,6 +146,8 @@ export interface SurfaceContext {
   /** Entry sources already loaded by the page, by data key (`surfaceSources`). */
   readonly sources?: Readonly<Record<string, readonly SurfaceEntryCard[]>> | undefined;
   readonly preview?: boolean | undefined;
+  /** RFC-0051 §4: `Dropped.where` (default: the media's, else `sections/<id>`). */
+  readonly where?: string | undefined;
 }
 
 const catalogs = new WeakMap<BlockRegistry, Catalog>();
@@ -161,27 +177,67 @@ function catalogFor(registry: BlockRegistry | undefined): Catalog {
   return c;
 }
 
+/** RFC-0024: how a Heading or Text with a `split-*` reveal splits its text. */
+function splitOf(c: SurfaceComponent, reveal: unknown): "words" | "chars" | "lines" | undefined {
+  return typeof reveal === "string" &&
+    reveal.startsWith("split-") &&
+    (c.component === "Heading" || c.component === "Text") &&
+    typeof c.props?.text === "string"
+    ? (reveal.slice(6) as "words" | "chars" | "lines")
+    : undefined;
+}
+
+/** RFC-0025 §3: what a Button opens or closes (a close without target closes its own overlay). */
+function overlayOf(
+  c: SurfaceComponent,
+  byId: ReadonlyMap<string, SurfaceComponent>,
+  within: string | undefined,
+): SurfaceNode["overlay"] {
+  if (c.component !== "Button") return undefined;
+  const click = c.props?.onClick as Record<string, unknown> | undefined;
+  if (click?.action !== "open" && click?.action !== "close") return undefined;
+  const target =
+    typeof click.target === "string" ? click.target : click.action === "close" ? within : undefined;
+  const targetC = target ? byId.get(target) : undefined;
+  if (!targetC) return undefined;
+  const fallback = targetC.component === "Dialog" ? targetC.props?.fallbackHref : undefined;
+  return {
+    target: targetC.id,
+    kind: targetC.component,
+    ...(typeof fallback === "string" ? { fallback } : {}),
+  };
+}
+
 /**
  * The surface as a tree to draw: unknown, unreachable and hidden components are left out, props
  * resolved against the data with the page's entry sources in place of their queries.
  */
-export function surfaceTree(section: SurfaceSection, ctx: SurfaceContext = {}): SurfaceTree {
+export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): SurfaceTree {
+  // RFC-0051 §5: read in today's catalog (the stored section is never changed).
+  const section = migrateSurface(stored).section;
   const catalog = catalogFor(ctx.registry ?? ctx.media?.blocks);
   const check = checkSurface(section, catalog);
+  const where = ctx.where ?? ctx.media?.drop?.where ?? `sections/${section.id}`;
+  const drops = surfaceDropIndex(section, catalog, where, { check });
+  const dropped: Dropped[] = [];
   const data: Record<string, unknown> = { ...(section.data ?? {}) };
   for (const s of surfaceSources(section)) data[s.key] = ctx.sources?.[s.key] ?? [];
   const locale = ctx.media?.locale ?? "en";
   const byId = new Map(section.components.map((c) => [c.id, c]));
   const unknown = new Set(check.unknown);
   const live = isInteractive(section);
-  // A surface with structural problems (a stored one never has them) draws nothing.
+  // A surface with structural problems (a stored one never has them) draws nothing; a component
+  // that is unknown or whose props do not check draws nothing, children included (`drops`).
   // A component's motion that does not check is left out; the component still draws.
-  const issues = check.issues.filter((i) => !i.path.includes("/motion"));
-  if (issues.some((i) => !i.path.includes("/props/") && !i.path.includes("/visible")))
-    return { section, root: undefined, unknown: check.unknown, data, live: false };
-  const invalidProps = new Set(
-    issues.map((i) => /^\/components\/(\d+)\//.exec(i.path)?.[1]).filter(Boolean),
-  );
+  if (drops.structure)
+    return {
+      section,
+      root: undefined,
+      unknown: check.unknown,
+      dropped: [drops.structure],
+      data,
+      live: false,
+    };
   const badMotion = new Set(
     check.issues
       .filter((i) => i.path.includes("/motion"))
@@ -203,9 +259,8 @@ export function surfaceTree(section: SurfaceSection, ctx: SurfaceContext = {}): 
   ): SurfaceNode | undefined => {
     const { stagger, within, priority } = from;
     const c = byId.get(id);
-    if (!c || unknown.has(id) || depth > 8) return undefined;
+    if (!c || unknown.has(id) || depth > 8 || drops.byId.has(id)) return undefined;
     const index = section.components.indexOf(c);
-    if (invalidProps.has(String(index))) return undefined;
     // A live surface keeps hidden components (the runtime shows them when their condition holds).
     const shown = evaluateCondition(c.visible, data, { locale });
     if (!shown && !live) return undefined;
@@ -219,51 +274,31 @@ export function surfaceTree(section: SurfaceSection, ctx: SurfaceContext = {}): 
       motion?.stagger === true && (MOTION_STAGGER as readonly string[]).includes(c.component);
     let i = 0;
     const inside = OVERLAY_COMPONENTS.has(c.component) && c.component !== "Tooltip" ? id : within;
-    const children = (c.children ?? [])
-      .map((k) =>
-        node(k, depth + 1, {
-          stagger: staggers
-            ? { reveal: motion?.reveal ?? "rise", index: Math.min(i++, 12) }
-            : undefined,
-          within: inside,
-          // RFC-0027: a hero carousel's first slide is what the reader sees first.
-          priority:
-            priority ||
-            (c.component === "Carousel" && c.props?.variant === "hero" && k === c.children?.[0]),
-        }),
-      )
-      .filter((n): n is SurfaceNode => n !== undefined);
+    const children: SurfaceNode[] = [];
+    const inPlace: { at: number; dropped: Dropped }[] = [];
+    for (const k of c.children ?? []) {
+      const childStagger = staggers
+        ? { reveal: motion?.reveal ?? "rise", index: Math.min(i++, 12) }
+        : undefined;
+      const lost = drops.byId.get(k);
+      if (lost) {
+        inPlace.push({ at: children.length, dropped: lost });
+        if (!dropped.includes(lost)) dropped.push(lost);
+        continue;
+      }
+      const child = node(k, depth + 1, {
+        stagger: childStagger,
+        within: inside,
+        // RFC-0027: a hero carousel's first slide is what the reader sees first.
+        priority:
+          priority ||
+          (c.component === "Carousel" && c.props?.variant === "hero" && k === c.children?.[0]),
+      });
+      if (child) children.push(child);
+    }
     const attrs = motionAttrs(staggers ? { ...motion, reveal: undefined } : motion, stagger);
-    const reveal = motion?.reveal;
-    const split =
-      typeof reveal === "string" &&
-      reveal.startsWith("split-") &&
-      (c.component === "Heading" || c.component === "Text") &&
-      typeof c.props?.text === "string"
-        ? (reveal.slice(6) as "words" | "chars" | "lines")
-        : undefined;
-    // RFC-0025 §3: what a Button opens or closes (a close without target closes its own overlay).
-    const click =
-      c.component === "Button"
-        ? (c.props?.onClick as Record<string, unknown> | undefined)
-        : undefined;
-    const target =
-      click?.action === "open" || click?.action === "close"
-        ? typeof click.target === "string"
-          ? click.target
-          : click.action === "close"
-            ? within
-            : undefined
-        : undefined;
-    const targetC = target ? byId.get(target) : undefined;
-    const fallback = targetC?.component === "Dialog" ? targetC.props?.fallbackHref : undefined;
-    const overlay = targetC
-      ? {
-          target: targetC.id,
-          kind: targetC.component,
-          ...(typeof fallback === "string" ? { fallback } : {}),
-        }
-      : undefined;
+    const split = splitOf(c, motion?.reveal);
+    const overlay = overlayOf(c, byId, within);
     const tip = c.component === "Button" || c.component === "Link" ? tips.get(id) : undefined;
     return {
       id,
@@ -279,8 +314,11 @@ export function surfaceTree(section: SurfaceSection, ctx: SurfaceContext = {}): 
       ...(attrs ? { motion: attrs } : {}),
       ...(split ? { split } : {}),
       children,
+      ...(inPlace.length ? { drops: inPlace } : {}),
     };
   };
+  const rootDrop = drops.byId.get("root");
+  if (rootDrop) dropped.push(rootDrop);
   const root = node("root", 1);
   // RFC-0028 §3: a gallery's images show whole, their sides filled with themselves blurred.
   const galleryFit = (n: SurfaceNode, inGallery: boolean) => {
@@ -290,7 +328,7 @@ export function surfaceTree(section: SurfaceSection, ctx: SurfaceContext = {}): 
     for (const k of n.children) galleryFit(k, g);
   };
   if (root) galleryFit(root, false);
-  return { section, root, unknown: check.unknown, data, live };
+  return { section, root, unknown: check.unknown, dropped, data, live };
 }
 
 /** What a page's source offers for entry sources (`GraphSource`). */

@@ -12,7 +12,10 @@
  *   the admin Worker never writes data an older site Worker would mishandle (RFC-0008 §7.7):
  *   `{ "gates": 2 }` — every public path checks pages' and entries' time gates per request, and
  *   entries' derived gates from a collection's `expiry` (RFC-0042 §3), and caps the edge cache at
- *   the next one. Writers refuse `availability` below 1 and `expiry` below 2.
+ *   the next one. Writers refuse `availability` below 1 and `expiry` below 2. It also reports
+ *   `fields` (RFC-0045) and `catalog: { version, hash }` (RFC-0051 §3).
+ * - `GET /__cloudhal/catalog` (same token, `no-store`) answers the catalog manifest the admin
+ *   builds this Worker's block registry from (`catalog-route.ts`, RFC-0051 §3).
  * - Redirects (RFC-0002) are answered by the routes themselves (real 301s, `no-store` here like
  *   every non-200), so a publish that adds or removes one needs no purge of its own.
  * - Preview responses get every internal link rewritten to keep the signed token, so navigation
@@ -60,8 +63,6 @@ import {
 } from "@cloudhal/astro-renderer/runtime";
 import { SqlCommentStore } from "@cloudhal/comments/sql";
 import { RequestMetrics } from "@cloudhal/core-ts";
-import { GATES_FEATURE_VERSION } from "@cloudhal/core-ts/availability";
-import { FIELDS_FEATURE_VERSION } from "@cloudhal/core-ts/fields";
 import { D1Driver } from "@cloudhal/storage/d1";
 import {
   ANALYTICS_BEACON_PATH,
@@ -71,6 +72,13 @@ import {
 } from "./analytics.ts";
 import { isCloudhalCacheTag } from "./cache-tags.ts";
 import { varyByHost } from "./cache-vary.ts";
+import {
+  CATALOG_PATH,
+  catalogResponse,
+  FEATURES_PATH,
+  featuresResponse,
+  siteManifest,
+} from "./catalog-route.ts";
 import { type CommentsRateLimit, isCommentsPath, SiteComments } from "./comments.ts";
 import { SITE_CSP } from "./csp.ts";
 import { EMBED_HEADER, withEmbedFrames } from "./embed-client.ts";
@@ -177,6 +185,8 @@ const commentsBySite = new Map<string, SiteComments>();
 let dispatch: SiteDispatch | undefined;
 /** RFC-0043 §1.7: the theme's `statusPage` hook, loaded the first time a status page is drawn. */
 const statusHook = themeStatusHook(loadTheme, (m, e) => console.error(m, e));
+/** RFC-0051 §3: the catalog manifest, built from the theme's data files on first ask. */
+const manifest = siteManifest(async () => (await import("virtual:cloudhal/theme-data")).default);
 
 /** One per isolate: which site a request is for (RFC-0034 §4). */
 function siteDispatch(env: Env, siteIdFromBuild: string | undefined): SiteDispatch {
@@ -289,27 +299,6 @@ function metricsJson(request: Request, env: Env, metrics: RequestMetrics): Respo
   if (!fromAdmin(request, env))
     return Response.json({ error: "unauthorized" }, { status: 401, headers });
   return Response.json(metrics.toJSON(), { headers });
-}
-
-/**
- * What this site Worker enforces (RFC-0008 §7.6–§7.7): the admin Worker asks before it lets anyone
- * write time gates, and (RFC-0045 §1) the `fields` feature: 2 for reference and repeater fields,
- * which this renderer resolves, and 3 for listings, conditions and structured data by reference
- * (rollout step 8, enabled in 8c; `FIELDS_FEATURE_VERSION`). Authenticated like the purge (it is not a public endpoint), never cached.
- */
-function features(request: Request, env: Env): Response {
-  const headers = { "cache-control": "no-store", "cloudflare-cdn-cache-control": "no-store" };
-  if (request.method !== "GET" && request.method !== "HEAD")
-    return new Response("method not allowed", {
-      status: 405,
-      headers: { ...headers, allow: "GET" },
-    });
-  if (!fromAdmin(request, env))
-    return Response.json({ error: "unauthorized" }, { status: 401, headers });
-  return Response.json(
-    { gates: GATES_FEATURE_VERSION, fields: FIELDS_FEATURE_VERSION },
-    { headers },
-  );
 }
 
 /**
@@ -639,7 +628,10 @@ export function createSiteWorker(options: { siteId?: string } = {}) {
   async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/__cloudhal/purge") return purge(request, env, options.siteId);
-    if (url.pathname === "/__cloudhal/features") return features(request, env);
+    if (url.pathname === FEATURES_PATH)
+      return featuresResponse(request, fromAdmin(request, env), manifest);
+    if (url.pathname === CATALOG_PATH)
+      return catalogResponse(request, fromAdmin(request, env), manifest);
     if (url.pathname === "/__cloudhal/metrics") return metricsJson(request, env, metrics);
     const moved = hostRedirect(request, env);
     if (moved) return moved;

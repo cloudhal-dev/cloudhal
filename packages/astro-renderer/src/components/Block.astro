@@ -2,12 +2,15 @@
 /**
  * A component section (RFC-0015 §5): the theme's own component for the type when it maps one
  * (`blocks` in theme.ts, given `{ section, props, content, contentHtml, media }`), else Cloudhal's
- * built-in markup (`renderComponentSection`). Props are checked against the type first (the
- * theme's types from `src/blocks.ts`); unknown types and props that do not fit render nothing.
+ * built-in markup (`renderComponentSection`). The section is migrated (RFC-0051 §5) and its props
+ * checked against the type first (the theme's types from `src/blocks.ts`); unknown types and props
+ * that do not fit are drops (RFC-0051 §4): a placeholder in previews, a marker on the site.
  */
 import type { ComponentSection } from "@cloudhal/core-contracts";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
-import { renderComponentSection, themeComponents, themeRegistry } from "../blocks.ts";
+import { migrateSurface } from "@cloudhal/core-ts/surfaces";
+import { renderComponentSection, sectionDrop, themeComponents, themeRegistry } from "../blocks.ts";
+import { dropHtml } from "../drops.ts";
 import { renderMarkdown } from "../markdown.ts";
 import type { MediaContext } from "../media.ts";
 
@@ -19,19 +22,23 @@ interface Props {
   /** The theme's block types (`src/blocks.ts`). */
   blockTypes?: readonly BlockType[];
 }
-const { section, media, blockTypes } = Astro.props;
+const { media, blockTypes } = Astro.props;
+const section = migrateSurface(Astro.props.section).section;
 // RFC-0051 §2: a theme type a built-in shadows is drawn as the built-in.
 const blocks = themeComponents(Astro.props.blocks ?? {}, blockTypes);
 type AnyComponent = (props: never) => unknown;
 const registry = themeRegistry(blockTypes);
 const Own = blocks[section.type] as AnyComponent | undefined;
 // A type the theme declares must fit; one it only maps a component for is its own business.
-const fits = (registry.checkSection(section.type, section.props) ?? []).length === 0;
+const dropped =
+  Own && !registry.get(section.type) ? undefined : sectionDrop(section, registry, media);
 const content = typeof section.props.content === "string" ? section.props.content : undefined;
 const contentHtml = content !== undefined ? renderMarkdown(content, media) : undefined;
 ---
 {Own ? (
-  fits && (
+  dropped ? (
+    <Fragment set:html={dropHtml(dropped, media)} />
+  ) : (
     <section class="ch-block" data-section-id={section.id} data-kind="component" data-block-type={section.type}>
       <Own section={section} props={section.props} content={content} contentHtml={contentHtml} media={media} />
     </section>

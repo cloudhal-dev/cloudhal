@@ -90,12 +90,15 @@ export function builtInBlockHtml(
   }
 }
 
-/** What previews show in place of a block that renders nothing on the site (RFC-0015 §6). */
+/**
+ * What a theme-less preview shows for a theme's own block type, which the theme's component draws
+ * on the site (RFC-0015 §6). Blocks that draw nowhere are drops (`drops.ts`, RFC-0051 §4).
+ */
 export function missingBlockHtml(
   tag: "section" | "div",
   attrs: string,
   type: string,
-  why: "unknown block type" | "props do not fit the block type" | "shown by the theme on the site",
+  why: "shown by the theme on the site",
 ): string {
   return `<${tag} class="ch-block ch-block--missing" ${attrs}><p>${escapeHtml(`${type}: ${why}`)}</p></${tag}>`;
 }

@@ -8,6 +8,7 @@
 import { createApi } from "@cloudhal/api";
 import { SiteGraphStore } from "@cloudhal/core-ts";
 import { FIELDS_SUPPORTED } from "@cloudhal/core-ts/fields";
+import { CATALOG_SUPPORTED } from "@cloudhal/core-ts/surfaces";
 import {
   type BlobStore,
   FetcherBlobStore,
@@ -137,8 +138,14 @@ export function playgroundSiteClass(options: PlaygroundOptions): PlaygroundSiteC
             )
           : own;
         // The session's site is rendered by this Worker's own renderer (`options.render`), which
-        // reads reference and repeater fields (RFC-0045 §1, rollout step 7).
-        const store = new SiteGraphStore({ sql, blobs, fieldTypes: FIELDS_SUPPORTED });
+        // reads reference and repeater fields (RFC-0045 §1, rollout step 7) and draws this
+        // release's catalog (RFC-0051 §3).
+        const store = new SiteGraphStore({
+          sql,
+          blobs,
+          fieldTypes: FIELDS_SUPPORTED,
+          catalog: CATALOG_SUPPORTED,
+        });
         await store.init();
         let siteId = await this.state.storage.get<string>("siteId");
         if (!siteId) {

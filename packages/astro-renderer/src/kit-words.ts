@@ -100,7 +100,7 @@ export function pluralForms(message: string): KitSearchModal["count"] {
 
 /** One catalog's messages as `KitStrings`. */
 function stringsOf(m: KitMessages): KitStrings {
-  const { embargoed, expired, searchModal, ...plain } = m;
+  const { embargoed, expired, searchModal, dropped: _previewOnly, ...plain } = m;
   return {
     ...plain,
     embargoed: (when: string) => fill(embargoed, { when }),
@@ -159,4 +159,15 @@ export function kitStrings(locale: string, overrides?: unknown): KitStrings {
   }
   const own = siteWords(locale, overrides);
   return Object.keys(own).length ? { ...base, ...own } : base;
+}
+
+/**
+ * RFC-0051 §4: the preview's notes for dropped content in `locale` (`kitLocale`), with `{name}`
+ * filled. Previews only; a language whose catalog lacks a note reads it in English.
+ */
+export function droppedNote(locale: string, key: keyof KitMessages["dropped"], name = ""): string {
+  const own = (KIT_CATALOG[kitLocale(locale)]?.messages ?? en).dropped as
+    | Partial<KitMessages["dropped"]>
+    | undefined;
+  return fill(own?.[key] ?? en.dropped[key], { name });
 }

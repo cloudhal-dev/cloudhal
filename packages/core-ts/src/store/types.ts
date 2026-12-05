@@ -6,6 +6,7 @@ import type { BlockRegistry, PropsSchema } from "../blocks.ts";
 import type { BlockWriter } from "../body-index.ts";
 import type { FieldTypeSupport } from "../references/definitions.ts";
 import type { SearchProvider } from "../search-provider.ts";
+import type { CatalogSupport } from "../surfaces/catalog/support.ts";
 
 export interface SiteGraphStoreOptions {
   readonly sql: SqlDriver;
@@ -58,6 +59,13 @@ export interface SiteGraphStoreOptions {
    * (`openLocalStore`) and the playground `FIELDS_SUPPORTED`.
    */
   readonly fieldTypes?: FieldTypeSupport;
+  /**
+   * RFC-0051 §3: the catalog the renderer serving a site draws (`siteCatalogOf`). The admin
+   * Worker passes the site Worker's manifest per binding (`siteCatalogSupport`); Node stores
+   * (`openLocalStore`) and the playground `CATALOG_SUPPORTED`. Without it every site counts as
+   * catalog 1.0 with this store's `blocks`. Phase D1 reads it only (catalog tools, `/block-types`).
+   */
+  readonly catalog?: CatalogSupport;
 }
 
 /**

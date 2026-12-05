@@ -81,6 +81,8 @@ export async function loadView<S extends ViewThemeStrings>(
     budget: placeholderBudget(),
     // RFC-0038: entry links follow the site's collection permalinks.
     permalinks: site,
+    // RFC-0051 §4: the live site's drop log names the page.
+    drop: { path },
   };
   // RFC-0050 §3: the site's overrides, then the theme's words, then the kit catalog.
   const overrides = site.theme.config?.strings;

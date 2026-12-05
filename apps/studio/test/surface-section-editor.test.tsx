@@ -3,6 +3,7 @@
  * Build chat aimed at a part of it — the data only behind "Show JSON".
  */
 import type { SurfaceSection } from "@cloudhal/core-contracts";
+import type { BlockType } from "@cloudhal/core-ts/blocks";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SurfaceSectionEditor } from "../src/components/SurfaceSectionEditor.tsx";
@@ -114,5 +115,55 @@ describe("SurfaceSectionEditor", () => {
     expect(screen.getByText("Weight · /kg gösterir")).toBeInTheDocument();
     expect(screen.getByText("Sayı alanı")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Yapay zekâ ile değiştir" })).toBeInTheDocument();
+  });
+
+  it("names a theme block from the site's block types and edits its texts in place (RFC-0051 §3)", () => {
+    const testimonial: BlockType = {
+      name: "testimonial",
+      title: { en: "Testimonial", tr: "Referans" },
+      where: ["section"],
+      props: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          text: { type: "string", maxLength: 200, title: { en: "Quote", tr: "Alıntı" } },
+        },
+      },
+      example: { props: { text: "Great" } },
+    };
+    const themed = {
+      ...section,
+      components: [
+        { id: "root", component: "Card", children: ["quote"] },
+        { id: "quote", component: "testimonial", props: { text: "Changed how we publish" } },
+      ],
+    } as unknown as SurfaceSection;
+    const onChange = vi.fn();
+    const view = (blocks?: readonly BlockType[]) =>
+      wrap(
+        <SurfaceSectionEditor
+          section={themed}
+          onChange={onChange}
+          readOnly={false}
+          buildHref={href}
+          {...(blocks ? { blocks } : {})}
+        />,
+      );
+    // without the site's types the raw name shows and there is nothing to edit
+    const { rerender } = render(view());
+    expect(screen.getByText("testimonial")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit the texts of Testimonial" }),
+    ).not.toBeInTheDocument();
+    // the site's registry: its title, and its text prop as a field
+    rerender(view([testimonial]));
+    fireEvent.click(screen.getByRole("button", { name: "Edit the texts of Testimonial" }));
+    fireEvent.change(screen.getByDisplayValue("Changed how we publish"), {
+      target: { value: "Changed everything" },
+    });
+    const next = onChange.mock.calls[0]?.[0] as SurfaceSection;
+    expect(next.components.find((c) => c.id === "quote")?.props).toEqual({
+      text: "Changed everything",
+    });
   });
 });

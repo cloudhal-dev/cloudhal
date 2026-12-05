@@ -404,6 +404,40 @@
       list-style-type: disc;
     }
 
+    .ch-dropped {
+      margin-block: calc(var(--ch-space-unit, .25rem) * 2);
+      border-radius: var(--ch-radius-l, .5rem);
+      padding-inline: calc(var(--ch-space-unit, .25rem) * 4);
+      padding-block: calc(var(--ch-space-unit, .25rem) * 3);
+      font-size: .875rem;
+      line-height: var(--tw-leading, calc(1.25 / .875));
+      border: 1px dashed var(--ch-color-border-strong);
+      background: var(--ch-color-surface-muted);
+      color: var(--ch-color-text);
+    }
+
+    .ch-dropped__title {
+      --tw-font-weight: 500;
+      font-weight: 500;
+    }
+
+    .ch-dropped__issues {
+      margin-top: calc(var(--ch-space-unit, .25rem) * 2);
+      padding-inline-start: calc(var(--ch-space-unit, .25rem) * 5);
+      list-style-type: disc;
+    }
+
+    .ch-dropped__issues code {
+      word-break: break-all;
+    }
+
+    .ch-dropped__hint {
+      margin-top: calc(var(--ch-space-unit, .25rem) * 2);
+      font-size: .75rem;
+      line-height: var(--tw-leading, calc(1 / .75));
+      color: var(--ch-color-text-muted);
+    }
+
     .ch-richtext table:not([class]) tbody tr:hover {
       background: var(--ch-color-surface-muted);
     }

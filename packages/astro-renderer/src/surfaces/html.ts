@@ -1,10 +1,12 @@
 /**
  * A surface as HTML (RFC-0020 §1, §4): each node's markup with its wrappers (visibility, carousel
- * slides, preview ids) and the surface's own wrapper with its data and runtime modules. Previews
- * label unknown components and theme blocks. Worker-safe.
+ * slides, preview ids) and the surface's own wrapper with its data and runtime modules. Dropped
+ * components (RFC-0051 §4) get a placeholder in previews and a reason-only marker on the site, in
+ * place; previews label theme blocks. Worker-safe.
  */
 import type { SurfaceSection } from "@cloudhal/core-contracts";
 import {
+  type Dropped,
   INPUT_MODEL,
   OVERLAY_COMPONENTS,
   surfaceLoops,
@@ -12,6 +14,7 @@ import {
 } from "@cloudhal/core-ts/surfaces";
 import { builtInBlockHtml, isBuiltInBlock, missingBlockHtml } from "../block-html.ts";
 import { CAROUSEL_SCRIPT } from "../carousel-client.ts";
+import { dropHtml } from "../drops.ts";
 import { kitWord } from "../kit-words.ts";
 import { escapeHtml, renderMarkdown } from "../markdown.ts";
 import type { MediaContext } from "../media.ts";
@@ -79,6 +82,24 @@ function markComponent(html: string, id: string, ctx: SurfaceContext): string {
   return html.replace(/^<([a-z][a-z0-9-]*)(?=[\s>/])/, `<$1 data-component-id="${escapeHtml(id)}"`);
 }
 
+/**
+ * A node's children in order with its dropped children in place (RFC-0051 §4): each item is the
+ * index of a child to draw, or a dropped one. Both renderers (`nodeHtml`, `SurfaceNode.astro`)
+ * walk it.
+ */
+export function childSequence(
+  node: Pick<SurfaceNode, "children" | "drops">,
+): ({ child: number } | { dropped: Dropped })[] {
+  const drops = node.drops ?? [];
+  if (drops.length === 0) return node.children.map((_, child) => ({ child }));
+  const out: ({ child: number } | { dropped: Dropped })[] = [];
+  for (let i = 0; i <= node.children.length; i++) {
+    for (const d of drops) if (d.at === i) out.push({ dropped: d.dropped });
+    if (i < node.children.length) out.push({ child: i });
+  }
+  return out;
+}
+
 function nodeHtml(node: SurfaceNode, scope: string, ctx: SurfaceContext): string {
   const [open, close] = visibilityWrapper(node);
   if (node.entry.kind === "block")
@@ -91,10 +112,11 @@ function nodeHtml(node: SurfaceNode, scope: string, ctx: SurfaceContext): string
       ) +
       close
     );
-  const inner = node.children
-    .map((c, i) => {
-      const [open, close] = slideWrapper(node, i, scope, ctx.media);
-      return open + nodeHtml(c, scope, ctx) + close;
+  const inner = childSequence(node)
+    .map((item) => {
+      if ("dropped" in item) return dropHtml(item.dropped, ctx.media, ctx.preview === true);
+      const [open, close] = slideWrapper(node, item.child, scope, ctx.media);
+      return open + nodeHtml(node.children[item.child] as SurfaceNode, scope, ctx) + close;
     })
     .join("");
   return (
@@ -152,30 +174,25 @@ export function surfaceWrapper(
 }
 
 /**
- * A surface as HTML: every primitive and built-in block in Cloudhal's markup. Previews label
- * unknown components and theme blocks; the site leaves them out.
+ * A surface as HTML: every primitive and built-in block in Cloudhal's markup. Dropped components
+ * show in place (a placeholder in previews, a marker on the site); a surface that does not hold
+ * together, or whose root is dropped, is one placeholder or marker in its own place.
  */
 export function renderSurface(section: SurfaceSection, ctx: SurfaceContext = {}): string {
   const tree = surfaceTree(section, ctx);
+  const preview = ctx.preview === true;
+  if (!tree.root && tree.dropped.length) {
+    const marks = tree.dropped.map((d) => dropHtml(d, ctx.media, preview)).join("");
+    if (!preview) return marks;
+    const [open, close] = surfaceWrapper(section, undefined, ctx.media?.locale);
+    return `${open}${marks}${close}`;
+  }
   const [open, close] = surfaceWrapper(
-    section,
+    tree.section,
     tree.live ? { data: tree.data, locale: ctx.media?.locale } : undefined,
     ctx.media?.locale,
   );
   const body = tree.root ? nodeHtml(tree.root, surfaceScope(section), ctx) : "";
-  const missing = ctx.preview
-    ? tree.unknown
-        .map((id) => {
-          const c = section.components.find((x) => x.id === id);
-          return missingBlockHtml(
-            "div",
-            `data-component-id="${escapeHtml(id)}"`,
-            c?.component ?? id,
-            "unknown block type",
-          );
-        })
-        .join("")
-    : "";
-  if (!body && !missing) return ctx.preview ? `${open}${close}` : "";
-  return `${open}${body}${missing}${close}`;
+  if (!body) return preview ? `${open}${close}` : "";
+  return `${open}${body}${close}`;
 }

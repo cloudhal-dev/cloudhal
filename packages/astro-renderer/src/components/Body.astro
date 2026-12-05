@@ -8,6 +8,7 @@
 import type { SurfaceSection } from "@cloudhal/core-contracts";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
 import { themeComponents, themeRegistry } from "../blocks.ts";
+import { dropWhere, inWhere } from "../drops.ts";
 import { renderBodyParts, SURFACE_SLOT } from "../markdown.ts";
 import type { MediaContext } from "../media.ts";
 import Surface from "./Surface.astro";
@@ -35,7 +36,7 @@ const parts = renderBodyParts(
   if ("html" in part) return <Fragment set:html={part.html} />;
   // RFC-0020 §5: a ```surface fence, drawn with the theme's components where it has them.
   if (part.slot.type === SURFACE_SLOT)
-    return <Surface section={part.slot.props.surface as SurfaceSection} blocks={blocks} blockTypes={blockTypes} media={media} />;
+    return <Surface section={part.slot.props.surface as SurfaceSection} blocks={blocks} blockTypes={blockTypes} media={inWhere(media, dropWhere(media, "body"))} />;
   const Own = blocks[part.slot.type] as AnyComponent;
   return (
     <div class="ch-block" data-block-type={part.slot.type}>

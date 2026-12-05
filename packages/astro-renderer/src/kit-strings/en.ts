@@ -60,6 +60,23 @@ export const en = {
   embargoed: "Embargoed until {when}. Only previews show it until then.",
   /** A preview of a page that is no longer public; {when} is a date and time. */
   expired: "Expired on {when}. Only previews show it now.",
+  /**
+   * RFC-0051 §4: in a preview only, the note drawn where stored content does not fit the site's
+   * blocks any more, so the live site leaves it out. {name} is a block or component name as
+   * stored (keep it as is). Editors read these, never site visitors.
+   */
+  dropped: {
+    /** The name is not a block or component of this site. */
+    unknown: "{name} is not shown: this site has no block of that name.",
+    /** The block's settings do not fit what the block accepts. */
+    props: "{name} is not shown: its settings do not fit the block.",
+    /** A whole interactive block (a surface) does not hold together. */
+    structure: "This interactive block is not shown: its parts do not fit together.",
+    /** The block was removed from Cloudhal's catalog without an automatic replacement. */
+    removed: "{name} is not shown: it was removed from the catalog.",
+    /** Under each note: the live site shows nothing there. */
+    hint: "Only previews show this note. The live site leaves the block out until it is fixed.",
+  },
   /** Above a page translated by a machine, not yet checked by a person. */
   machineTranslated: "This page was translated automatically and has not been reviewed yet.",
   /** Above a page translated by a machine and checked by a person. */

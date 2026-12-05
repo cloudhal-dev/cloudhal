@@ -13,6 +13,7 @@ import { refuseListingFeatures } from "../references/listing-gate.ts";
 import type { StoreContext } from "./context.ts";
 import { canonicalPageQueries, checkPageQueries, pageFeatureUses } from "./page-queries.ts";
 import { checkPagePath, pageGuard } from "./site-permalinks.ts";
+import { stampSections } from "./stamps.ts";
 import { checkLocalizedNode, checkTranslationLinks } from "./translations.ts";
 import type { NodeWriteOptions } from "./types.ts";
 import { checkComponentSections, checkReservedPath } from "./validation.ts";
@@ -40,8 +41,11 @@ export class PageEngine {
     });
     fillMissingSrc("page", draft);
     draft = await this.#indexSections(draft, undefined, ts, options.writer);
+    // RFC-0051 §5: migrated, and stamped where this write changes a section.
+    const stamped = stampSections(draft.sections, undefined);
+    draft = { ...draft, sections: stamped.sections };
     assertValid("page", draft);
-    checkComponentSections(this.#ctx.graph.blocks, draft);
+    checkComponentSections(this.#ctx.graph.blocks, { ...draft, sections: stamped.migrated });
     if (draft.siteId !== site.id) throw new Error("page.siteId must match site.id");
     checkReservedPath(draft.path);
     checkLocalizedNode("page", site, draft);
@@ -95,8 +99,10 @@ export class PageEngine {
       throw new ConflictError("page", page.id, page.rev, stored?.rev);
     checkReservedPath(draft.path, stored.path);
     draft = await this.#indexSections(draft, stored, ts, options.writer);
+    const stamped = stampSections(draft.sections, stored.sections);
+    draft = { ...draft, sections: stamped.sections };
     assertValid("page", draft);
-    checkComponentSections(this.#ctx.graph.blocks, draft);
+    checkComponentSections(this.#ctx.graph.blocks, { ...draft, sections: stamped.migrated });
     await assertUnlocked(this.#ctx.sql, stored.siteId, [page.id], options.releaseEdit);
     await this.#ctx.checkGates(draft.siteId, stored.availability, draft.availability);
     const refs = await this.#ctx.assets.planRefs("page", draft.siteId, draft, stored);

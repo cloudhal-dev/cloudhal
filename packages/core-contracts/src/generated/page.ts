@@ -105,6 +105,13 @@ export type Revision = number;
  */
 export type TranslationMethod = "original" | "human" | "machine" | "machine-reviewed";
 /**
+ * RFC-0051 §1: a catalog version, `<major>.<minor>`, compared numerically (1.10 > 1.7). Content without one counts as 1.0.
+ *
+ * This interface was referenced by `Page`'s JSON-Schema
+ * via the `definition` "CatalogVersion".
+ */
+export type CatalogVersion = string;
+/**
  * How much a page may move (RFC-0024 §1); the reader's reduced-motion preference and pause control can only lower it.
  *
  * This interface was referenced by `Page`'s JSON-Schema
@@ -463,6 +470,10 @@ export interface ComponentSection {
   kind: "component";
   type: string;
   /**
+   * RFC-0051 §5: the catalog version the section was last written against, stamped by the store on a changed section (built-in block types only). Writers' values are ignored; push and import keep them.
+   */
+  catalogVersion?: string;
+  /**
    * Validated against the type's props schema by the store, not by this contract.
    */
   props: {
@@ -479,6 +490,10 @@ export interface SurfaceSection {
    * The catalog the surface was written for: `<theme>@<major>` (RFC-0018 manifest).
    */
   catalog: string;
+  /**
+   * RFC-0051 §5: the catalog version the surface was last written against, stamped by the store on a changed section. Writers' values are ignored; push and import keep them. Read-time migrations run from it.
+   */
+  catalogVersion?: string;
   /**
    * @minItems 1
    * @maxItems 200

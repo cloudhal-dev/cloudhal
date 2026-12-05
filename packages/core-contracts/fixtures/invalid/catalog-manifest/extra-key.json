@@ -1,0 +1,9 @@
+{
+  "reason": "the manifest is not a graph node: no rev, and nothing outside the listed keys",
+  "data": {
+    "schemaVersion": 1,
+    "catalogVersion": "1.0",
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "rev": 3
+  }
+}

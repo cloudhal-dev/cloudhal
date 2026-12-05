@@ -454,7 +454,12 @@ describe("time gates on workerd: the starter's routes, the cache cap, the handsh
     const auth = { authorization: `Bearer ${secrets.CLOUDHAL_PURGE_TOKEN}` };
     const ok = await siteFetch("/__cloudhal/features", { headers: auth });
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ gates: 2, fields: 3 });
+    // RFC-0051 D1: the catalog version and the manifest's hash come with it
+    expect(await ok.json()).toEqual({
+      gates: 2,
+      fields: 3,
+      catalog: { version: "1.0", hash: expect.stringMatching(/^[0-9a-f]{64}$/) },
+    });
     expect(ok.headers.get("cloudflare-cdn-cache-control")).toBe("no-store");
     // Workers Cache caches responses without cache headers: every answer here says no-store
     const anonymous = await siteFetch("/__cloudhal/features");

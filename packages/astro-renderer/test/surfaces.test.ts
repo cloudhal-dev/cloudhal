@@ -166,16 +166,17 @@ describe("renderSurface (RFC-0020)", () => {
     expect(html).toContain("Careful.");
   });
 
-  it("labels unknown components and theme blocks in previews only", () => {
+  it("labels unknown components in place in previews, and marks them on the site", () => {
     const s = surface([
       { id: "root", component: "Stack", children: ["x"] },
       { id: "x", component: "hologram" },
     ]);
     expect(renderSurface(s)).toBe(
-      '<section class="ch-surface" data-section-id="sec_surface0001" data-kind="surface" data-catalog="blog@1"><div class="ch-stack"></div></section>',
+      '<section class="ch-surface" data-section-id="sec_surface0001" data-kind="surface" data-catalog="blog@1"><div class="ch-stack"><template data-ch-dropped="sec_surface0001/x" data-reason="unknown"></template></div></section>',
     );
-    expect(renderSurface(s, { preview: true })).toContain("hologram: unknown block type");
-    expect(renderSectionHtml(s)).toContain("hologram: unknown block type");
+    const preview = "hologram is not shown: this site has no block of that name.";
+    expect(renderSurface(s, { preview: true })).toContain(preview);
+    expect(renderSectionHtml(s)).toContain(preview);
   });
 
   it("marks components with their ids in previews only (Build view picking, RFC-0020 §6)", () => {
@@ -191,9 +192,11 @@ describe("renderSurface (RFC-0020)", () => {
     expect(renderSurface(s)).not.toContain("data-component-id");
   });
 
-  it("draws nothing for a surface whose root has not arrived", () => {
+  it("draws only a structure marker for a surface without a root", () => {
     expect(surfaceTree(surface([{ id: "a", component: "Divider" }])).root).toBeUndefined();
-    expect(renderSurface(surface([{ id: "a", component: "Divider" }]))).toBe("");
+    expect(renderSurface(surface([{ id: "a", component: "Divider" }]))).toBe(
+      '<template data-ch-dropped="sec_surface0001" data-reason="structure"></template>',
+    );
   });
 });
 

@@ -54,6 +54,7 @@ export function SectionForm({
           section={section}
           onChange={onChange}
           readOnly={readOnly}
+          blocks={blocks}
           buildHref={(componentId) =>
             `/sites/${media.siteId}/pages/${media.nodeId}/build?section=${encodeURIComponent(section.id)}${componentId ? `&component=${encodeURIComponent(componentId)}` : ""}`
           }
