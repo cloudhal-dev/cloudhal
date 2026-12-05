@@ -1684,5 +1684,927 @@
   "hashes": {
     "packages/core-ts/src/surfaces/checks/carousel.ts": "ab286b06de01bce086d9d5862846cb1b1e344b546d860f170409f080e92193b0",
     "packages/core-ts/src/surfaces/checks/rules.ts": "3ba3be426435059acf70fa414f6c31d3c42d3a77516bf3e739c4566f05019109"
+  },
+  "markup": {
+    "1": {
+      "Accordion": {
+        "parts": {
+          "root": {
+            "slot": "accordion",
+            "tag": "div",
+            "legacyClass": "ch-accordion"
+          }
+        }
+      },
+      "Badge": {
+        "parts": {
+          "icon": {
+            "slot": "badge-icon",
+            "tag": "svg",
+            "legacyClass": "ch-icon"
+          },
+          "root": {
+            "slot": "badge",
+            "tag": "span",
+            "legacyClass": "ch-badge"
+          }
+        }
+      },
+      "Band": {
+        "parts": {
+          "ambient": {
+            "slot": "band-ambient",
+            "tag": "canvas",
+            "legacyClass": "ch-ambient"
+          },
+          "inner": {
+            "slot": "band-inner",
+            "tag": "div",
+            "legacyClass": "ch-band__inner"
+          },
+          "root": {
+            "slot": "band",
+            "tag": "div",
+            "legacyClass": "ch-band"
+          }
+        }
+      },
+      "Button": {
+        "parts": {
+          "icon": {
+            "slot": "button-icon",
+            "tag": "svg",
+            "legacyClass": "ch-icon ch-button__icon"
+          },
+          "root": {
+            "slot": "button",
+            "tag": "a",
+            "legacyClass": "ch-button"
+          }
+        }
+      },
+      "Card": {
+        "parts": {
+          "root": {
+            "slot": "card",
+            "tag": "div",
+            "legacyClass": "ch-card"
+          }
+        }
+      },
+      "Carousel": {
+        "parts": {
+          "arrow": {
+            "slot": "carousel-arrow",
+            "tag": "button",
+            "legacyClass": "ch-carousel__arrow"
+          },
+          "controls": {
+            "slot": "carousel-controls",
+            "tag": "div",
+            "legacyClass": "ch-carousel__controls"
+          },
+          "markers": {
+            "slot": "carousel-markers",
+            "tag": "nav",
+            "legacyClass": "ch-carousel__markers"
+          },
+          "root": {
+            "slot": "carousel",
+            "tag": "section",
+            "role": "region",
+            "legacyClass": "ch-carousel"
+          },
+          "rotate": {
+            "slot": "carousel-rotate",
+            "tag": "button",
+            "legacyClass": "ch-carousel__rotate"
+          },
+          "slide": {
+            "slot": "carousel-slide",
+            "tag": "div",
+            "role": "group",
+            "legacyClass": "ch-carousel__slide"
+          },
+          "track": {
+            "slot": "carousel-track",
+            "tag": "div",
+            "legacyClass": "ch-carousel__track"
+          }
+        }
+      },
+      "Chart": {
+        "parts": {
+          "body": {
+            "slot": "chart-body",
+            "tag": "div",
+            "legacyClass": "ch-chart__body"
+          },
+          "caption": {
+            "slot": "chart-caption",
+            "tag": "p",
+            "legacyClass": "ch-chart__caption"
+          },
+          "data": {
+            "slot": "chart-data",
+            "tag": "details",
+            "legacyClass": "ch-chart__data",
+            "native": ["open"]
+          },
+          "empty": {
+            "slot": "chart-empty",
+            "tag": "p",
+            "legacyClass": "ch-chart__empty"
+          },
+          "grid": {
+            "slot": "chart-grid",
+            "tag": "line",
+            "legacyClass": "ch-chart__grid"
+          },
+          "legend": {
+            "slot": "chart-legend",
+            "tag": "ul",
+            "legacyClass": "ch-chart__legend"
+          },
+          "root": {
+            "slot": "chart",
+            "tag": "figure",
+            "legacyClass": "ch-chart"
+          },
+          "svg": {
+            "slot": "chart-svg",
+            "tag": "svg",
+            "role": "img",
+            "legacyClass": "ch-chart__svg"
+          },
+          "swatch": {
+            "slot": "chart-swatch",
+            "tag": "span",
+            "legacyClass": "ch-chart__swatch"
+          },
+          "tick": {
+            "slot": "chart-tick",
+            "tag": "text",
+            "legacyClass": "ch-chart__tick"
+          },
+          "title": {
+            "slot": "chart-title",
+            "tag": "figcaption",
+            "legacyClass": "ch-chart__title"
+          },
+          "total": {
+            "slot": "chart-total",
+            "tag": "text",
+            "legacyClass": "ch-chart__total"
+          }
+        }
+      },
+      "Checkbox": {
+        "parts": {
+          "input": {
+            "slot": "checkbox-input",
+            "tag": "input",
+            "native": ["checked"]
+          },
+          "root": {
+            "slot": "checkbox",
+            "tag": "label",
+            "legacyClass": "ch-check"
+          }
+        }
+      },
+      "Columns": {
+        "parts": {
+          "root": {
+            "slot": "columns",
+            "tag": "div",
+            "legacyClass": "ch-columns"
+          }
+        }
+      },
+      "Counter": {
+        "parts": {
+          "hold": {
+            "slot": "counter-hold",
+            "tag": "span",
+            "legacyClass": "ch-counter__hold"
+          },
+          "label": {
+            "slot": "counter-label",
+            "tag": "span",
+            "legacyClass": "ch-counter__label"
+          },
+          "live": {
+            "slot": "counter-live",
+            "tag": "span",
+            "legacyClass": "ch-counter__live"
+          },
+          "num": {
+            "slot": "counter-num",
+            "tag": "span",
+            "legacyClass": "ch-counter__num"
+          },
+          "root": {
+            "slot": "counter",
+            "tag": "div",
+            "legacyClass": "ch-counter"
+          },
+          "value": {
+            "slot": "counter-value",
+            "tag": "span",
+            "legacyClass": "ch-counter__value"
+          }
+        }
+      },
+      "Dialog": {
+        "parts": {
+          "body": {
+            "slot": "dialog-body",
+            "tag": "div",
+            "legacyClass": "ch-dialog__body"
+          },
+          "close": {
+            "slot": "dialog-close",
+            "tag": "button",
+            "legacyClass": "ch-dialog__close"
+          },
+          "head": {
+            "slot": "dialog-head",
+            "tag": "header",
+            "legacyClass": "ch-dialog__head"
+          },
+          "root": {
+            "slot": "dialog",
+            "tag": "dialog",
+            "legacyClass": "ch-dialog",
+            "native": ["open"]
+          },
+          "title": {
+            "slot": "dialog-title",
+            "tag": "h2",
+            "legacyClass": "ch-dialog__title"
+          }
+        }
+      },
+      "Disclosure": {
+        "parts": {
+          "body": {
+            "slot": "disclosure-body",
+            "tag": "div",
+            "legacyClass": "ch-disclosure__body"
+          },
+          "root": {
+            "slot": "disclosure",
+            "tag": "details",
+            "legacyClass": "ch-disclosure",
+            "native": ["open"]
+          },
+          "summary": {
+            "slot": "disclosure-summary",
+            "tag": "summary"
+          }
+        }
+      },
+      "Divider": {
+        "parts": {
+          "root": {
+            "slot": "divider",
+            "tag": "hr",
+            "legacyClass": "ch-divider"
+          }
+        }
+      },
+      "Drawer": {
+        "parts": {
+          "body": {
+            "slot": "drawer-body",
+            "tag": "div",
+            "legacyClass": "ch-dialog__body"
+          },
+          "close": {
+            "slot": "drawer-close",
+            "tag": "button",
+            "legacyClass": "ch-dialog__close"
+          },
+          "head": {
+            "slot": "drawer-head",
+            "tag": "header",
+            "legacyClass": "ch-dialog__head"
+          },
+          "root": {
+            "slot": "drawer",
+            "tag": "dialog",
+            "legacyClass": "ch-dialog ch-drawer",
+            "native": ["open"]
+          },
+          "title": {
+            "slot": "drawer-title",
+            "tag": "h2",
+            "legacyClass": "ch-dialog__title"
+          }
+        }
+      },
+      "Grid": {
+        "parts": {
+          "root": {
+            "slot": "grid",
+            "tag": "div",
+            "legacyClass": "ch-grid"
+          }
+        }
+      },
+      "Heading": {
+        "parts": {
+          "char": {
+            "slot": "heading-char",
+            "tag": "span",
+            "legacyClass": "ch-c"
+          },
+          "gradient": {
+            "slot": "heading-gradient",
+            "tag": "span",
+            "legacyClass": "ch-gradient-text"
+          },
+          "highlight": {
+            "slot": "heading-highlight",
+            "tag": "span",
+            "legacyClass": "ch-hl"
+          },
+          "root": {
+            "slot": "heading",
+            "tag": "h2",
+            "legacyClass": "ch-heading"
+          },
+          "rotate": {
+            "slot": "heading-rotate",
+            "tag": "span",
+            "legacyClass": "ch-rotate"
+          },
+          "rotate-word": {
+            "slot": "heading-rotate-word",
+            "tag": "span",
+            "legacyClass": "ch-rotate__word"
+          },
+          "split": {
+            "slot": "heading-split",
+            "tag": "span",
+            "legacyClass": "ch-split"
+          },
+          "word": {
+            "slot": "heading-word",
+            "tag": "span",
+            "legacyClass": "ch-w"
+          }
+        }
+      },
+      "Icon": {
+        "parts": {
+          "glyph": {
+            "slot": "icon-glyph",
+            "tag": "svg",
+            "legacyClass": "ch-icon"
+          },
+          "root": {
+            "slot": "icon",
+            "tag": "span",
+            "legacyClass": "ch-icon-box"
+          }
+        }
+      },
+      "Image": {
+        "parts": {
+          "root": {
+            "slot": "image",
+            "tag": "figure",
+            "legacyClass": "ch-figure"
+          }
+        }
+      },
+      "Lightbox": {
+        "parts": {
+          "close": {
+            "slot": "lightbox-close",
+            "tag": "button",
+            "legacyClass": "ch-dialog__close"
+          },
+          "count": {
+            "slot": "lightbox-count",
+            "tag": "span",
+            "legacyClass": "ch-lightbox__count"
+          },
+          "dialog": {
+            "slot": "lightbox-dialog",
+            "tag": "dialog",
+            "legacyClass": "ch-dialog ch-lightbox__dialog",
+            "native": ["open"]
+          },
+          "grid": {
+            "slot": "lightbox-grid",
+            "tag": "ul",
+            "legacyClass": "ch-lightbox__grid"
+          },
+          "head": {
+            "slot": "lightbox-head",
+            "tag": "header",
+            "legacyClass": "ch-dialog__head"
+          },
+          "item": {
+            "slot": "lightbox-item",
+            "tag": "figure",
+            "legacyClass": "ch-lightbox__item"
+          },
+          "nav": {
+            "slot": "lightbox-nav",
+            "tag": "div",
+            "legacyClass": "ch-lightbox__nav"
+          },
+          "next": {
+            "slot": "lightbox-next",
+            "tag": "button",
+            "legacyClass": "ch-lightbox__next"
+          },
+          "prev": {
+            "slot": "lightbox-prev",
+            "tag": "button",
+            "legacyClass": "ch-lightbox__prev"
+          },
+          "root": {
+            "slot": "lightbox",
+            "tag": "div",
+            "legacyClass": "ch-lightbox"
+          },
+          "stage": {
+            "slot": "lightbox-stage",
+            "tag": "div",
+            "legacyClass": "ch-lightbox__stage"
+          },
+          "thumb": {
+            "slot": "lightbox-thumb",
+            "tag": "a",
+            "legacyClass": "ch-lightbox__thumb"
+          }
+        }
+      },
+      "Link": {
+        "parts": {
+          "root": {
+            "slot": "link",
+            "tag": "a",
+            "legacyClass": "ch-link"
+          }
+        }
+      },
+      "List": {
+        "parts": {
+          "marker": {
+            "slot": "list-marker",
+            "tag": "svg",
+            "legacyClass": "ch-icon ch-list__marker"
+          },
+          "root": {
+            "slot": "list",
+            "tag": "ul",
+            "legacyClass": "ch-list"
+          }
+        }
+      },
+      "Markdown": {
+        "parts": {
+          "root": {
+            "slot": "markdown",
+            "tag": "div",
+            "legacyClass": "ch-markdown ch-richtext"
+          }
+        }
+      },
+      "Marquee": {
+        "parts": {
+          "root": {
+            "slot": "marquee",
+            "tag": "div",
+            "legacyClass": "ch-marquee"
+          },
+          "track": {
+            "slot": "marquee-track",
+            "tag": "div",
+            "legacyClass": "ch-marquee__track"
+          }
+        }
+      },
+      "NumberField": {
+        "parts": {
+          "help": {
+            "slot": "number-field-help",
+            "tag": "span",
+            "legacyClass": "ch-field__help"
+          },
+          "input": {
+            "slot": "number-field-input",
+            "tag": "input",
+            "legacyClass": "ch-input"
+          },
+          "label": {
+            "slot": "number-field-label",
+            "tag": "span",
+            "legacyClass": "ch-field__label"
+          },
+          "root": {
+            "slot": "number-field",
+            "tag": "label",
+            "legacyClass": "ch-field"
+          },
+          "unit": {
+            "slot": "number-field-unit",
+            "tag": "span",
+            "legacyClass": "ch-input__unit"
+          },
+          "wrap": {
+            "slot": "number-field-wrap",
+            "tag": "span",
+            "legacyClass": "ch-input-wrap"
+          }
+        }
+      },
+      "Popover": {
+        "parts": {
+          "root": {
+            "slot": "popover",
+            "tag": "div",
+            "legacyClass": "ch-popover",
+            "native": ["popover-open"]
+          }
+        }
+      },
+      "Quote": {
+        "parts": {
+          "root": {
+            "slot": "quote",
+            "tag": "figure",
+            "legacyClass": "ch-quote"
+          }
+        }
+      },
+      "RadioGroup": {
+        "parts": {
+          "help": {
+            "slot": "radio-group-help",
+            "tag": "span",
+            "legacyClass": "ch-field__help"
+          },
+          "input": {
+            "slot": "radio-group-input",
+            "tag": "input",
+            "native": ["checked"]
+          },
+          "label": {
+            "slot": "radio-group-label",
+            "tag": "legend",
+            "legacyClass": "ch-field__label"
+          },
+          "option": {
+            "slot": "radio-group-option",
+            "tag": "label",
+            "legacyClass": "ch-radio__option"
+          },
+          "options": {
+            "slot": "radio-group-options",
+            "tag": "span",
+            "legacyClass": "ch-radio__options"
+          },
+          "root": {
+            "slot": "radio-group",
+            "tag": "fieldset",
+            "legacyClass": "ch-radio"
+          }
+        }
+      },
+      "Row": {
+        "parts": {
+          "root": {
+            "slot": "row",
+            "tag": "div",
+            "legacyClass": "ch-row"
+          }
+        }
+      },
+      "ScrollProgress": {
+        "parts": {
+          "bar": {
+            "slot": "scroll-progress-bar",
+            "tag": "span",
+            "legacyClass": "ch-progress__bar"
+          },
+          "root": {
+            "slot": "scroll-progress",
+            "tag": "div",
+            "legacyClass": "ch-progress"
+          }
+        }
+      },
+      "Scrolly": {
+        "parts": {
+          "root": {
+            "slot": "scrolly",
+            "tag": "div",
+            "legacyClass": "ch-scrolly"
+          }
+        }
+      },
+      "Select": {
+        "parts": {
+          "label": {
+            "slot": "select-label",
+            "tag": "span",
+            "legacyClass": "ch-field__label"
+          },
+          "root": {
+            "slot": "select",
+            "tag": "label",
+            "legacyClass": "ch-field"
+          },
+          "select": {
+            "slot": "select-select",
+            "tag": "select",
+            "legacyClass": "ch-select"
+          }
+        }
+      },
+      "Slider": {
+        "parts": {
+          "control": {
+            "slot": "slider-control",
+            "tag": "span",
+            "legacyClass": "ch-slider"
+          },
+          "label": {
+            "slot": "slider-label",
+            "tag": "span",
+            "legacyClass": "ch-field__label"
+          },
+          "root": {
+            "slot": "slider",
+            "tag": "label",
+            "legacyClass": "ch-field"
+          },
+          "value": {
+            "slot": "slider-value",
+            "tag": "output",
+            "legacyClass": "ch-slider__value"
+          }
+        }
+      },
+      "Spacer": {
+        "parts": {
+          "root": {
+            "slot": "spacer",
+            "tag": "div",
+            "legacyClass": "ch-spacer"
+          }
+        }
+      },
+      "Stack": {
+        "parts": {
+          "root": {
+            "slot": "stack",
+            "tag": "div",
+            "legacyClass": "ch-stack"
+          }
+        }
+      },
+      "Stat": {
+        "parts": {
+          "detail": {
+            "slot": "stat-detail",
+            "tag": "span",
+            "legacyClass": "ch-stat__detail"
+          },
+          "icon": {
+            "slot": "stat-icon",
+            "tag": "span",
+            "legacyClass": "ch-stat__icon"
+          },
+          "label": {
+            "slot": "stat-label",
+            "tag": "span",
+            "legacyClass": "ch-stat__label"
+          },
+          "root": {
+            "slot": "stat",
+            "tag": "div",
+            "legacyClass": "ch-stat"
+          },
+          "value": {
+            "slot": "stat-value",
+            "tag": "span",
+            "legacyClass": "ch-stat__value"
+          }
+        }
+      },
+      "Step": {
+        "parts": {
+          "root": {
+            "slot": "step",
+            "tag": "div",
+            "legacyClass": "ch-step"
+          }
+        }
+      },
+      "TabPanel": {
+        "parts": {
+          "root": {
+            "slot": "tabs-panel",
+            "tag": "div",
+            "role": "group",
+            "legacyClass": "ch-tabs__panel"
+          }
+        }
+      },
+      "Table": {
+        "parts": {
+          "root": {
+            "slot": "table",
+            "tag": "div",
+            "legacyClass": "ch-table-wrap"
+          },
+          "table": {
+            "slot": "table-table",
+            "tag": "table",
+            "legacyClass": "ch-table"
+          }
+        }
+      },
+      "Tabs": {
+        "parts": {
+          "panels": {
+            "slot": "tabs-panels",
+            "tag": "div",
+            "legacyClass": "ch-tabs__panels"
+          },
+          "radio": {
+            "slot": "tabs-radio",
+            "tag": "input",
+            "legacyClass": "ch-tabs__radio",
+            "native": ["checked"]
+          },
+          "root": {
+            "slot": "tabs",
+            "tag": "div",
+            "legacyClass": "ch-tabs"
+          },
+          "tab": {
+            "slot": "tabs-tab",
+            "tag": "label",
+            "legacyClass": "ch-tabs__tab"
+          }
+        }
+      },
+      "Text": {
+        "parts": {
+          "char": {
+            "slot": "text-char",
+            "tag": "span",
+            "legacyClass": "ch-c"
+          },
+          "root": {
+            "slot": "text",
+            "tag": "div",
+            "legacyClass": "ch-text"
+          },
+          "split": {
+            "slot": "text-split",
+            "tag": "span",
+            "legacyClass": "ch-split"
+          },
+          "word": {
+            "slot": "text-word",
+            "tag": "span",
+            "legacyClass": "ch-w"
+          }
+        }
+      },
+      "TextField": {
+        "parts": {
+          "help": {
+            "slot": "text-field-help",
+            "tag": "span",
+            "legacyClass": "ch-field__help"
+          },
+          "input": {
+            "slot": "text-field-input",
+            "tag": "input",
+            "legacyClass": "ch-input"
+          },
+          "label": {
+            "slot": "text-field-label",
+            "tag": "span",
+            "legacyClass": "ch-field__label"
+          },
+          "root": {
+            "slot": "text-field",
+            "tag": "label",
+            "legacyClass": "ch-field"
+          }
+        }
+      },
+      "Toggle": {
+        "parts": {
+          "group": {
+            "slot": "toggle-group",
+            "tag": "div",
+            "legacyClass": "ch-toggle"
+          },
+          "input": {
+            "slot": "toggle-input",
+            "tag": "input",
+            "native": ["checked"]
+          },
+          "label": {
+            "slot": "toggle-label",
+            "tag": "legend",
+            "legacyClass": "ch-field__label"
+          },
+          "option": {
+            "slot": "toggle-option",
+            "tag": "label",
+            "legacyClass": "ch-toggle__option"
+          },
+          "root": {
+            "slot": "toggle",
+            "tag": "fieldset",
+            "legacyClass": "ch-radio ch-toggle-field"
+          }
+        }
+      },
+      "Tooltip": {
+        "parts": {
+          "root": {
+            "slot": "tooltip",
+            "tag": "div",
+            "role": "tooltip",
+            "legacyClass": "ch-tooltip",
+            "native": ["popover-open"]
+          }
+        }
+      }
+    },
+    "versions": [1]
+  },
+  "runtime": {
+    "ambient": {
+      "path": "/_cloudhal/ambient.1.js",
+      "aliases": []
+    },
+    "carousel": {
+      "path": "/_cloudhal/carousel.3.js",
+      "aliases": ["/_cloudhal/carousel.1.js", "/_cloudhal/carousel.2.js"]
+    },
+    "chart": {
+      "path": "/_cloudhal/chart.1.js",
+      "aliases": []
+    },
+    "chrome": {
+      "path": "/_cloudhal/chrome.2.js",
+      "aliases": ["/_cloudhal/chrome.1.js"]
+    },
+    "embed": {
+      "path": "/_cloudhal/embed.1.js",
+      "aliases": []
+    },
+    "motion": {
+      "path": "/_cloudhal/motion.5.js",
+      "aliases": [
+        "/_cloudhal/motion.1.js",
+        "/_cloudhal/motion.2.js",
+        "/_cloudhal/motion.3.js",
+        "/_cloudhal/motion.4.js"
+      ]
+    },
+    "overlay": {
+      "path": "/_cloudhal/overlay.2.js",
+      "aliases": ["/_cloudhal/overlay.1.js"]
+    },
+    "prefs": {
+      "path": "/_cloudhal/prefs.1.js",
+      "aliases": []
+    },
+    "search": {
+      "path": "/_cloudhal/search.1.js",
+      "aliases": []
+    },
+    "surface": {
+      "path": "/_cloudhal/surface.11.js",
+      "aliases": [
+        "/_cloudhal/surface.1.js",
+        "/_cloudhal/surface.2.js",
+        "/_cloudhal/surface.3.js",
+        "/_cloudhal/surface.4.js",
+        "/_cloudhal/surface.5.js",
+        "/_cloudhal/surface.6.js",
+        "/_cloudhal/surface.7.js",
+        "/_cloudhal/surface.8.js",
+        "/_cloudhal/surface.9.js",
+        "/_cloudhal/surface.10.js"
+      ]
+    }
   }
 }

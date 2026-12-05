@@ -4,22 +4,29 @@
  * budget (its size plus about 10 %), and each place it writes HTML, a URL or navigates is listed
  * with the reason it is safe. A new module, a module that grows past its budget, or a new sink
  * fails here until the table says why.
+ *
+ * RFC-0052: the served names and aliases equal core-ts's `runtime-modules.ts`, which the compat
+ * gate pins in the golden file (§4); and a module binds by `data-slot` or `data-ch-*`, never by a
+ * new `ch-` class (§3 rule 9): each row lists the class selectors it keeps as fallbacks for pages
+ * rendered before RFC-0052, removed in catalog major 2.
  */
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { CATALOG_VERSION, catalogMajor } from "@cloudhal/core-ts/surfaces";
 import { describe, expect, it } from "vitest";
+import { RUNTIME_MODULES } from "../../core-ts/src/surfaces/catalog/runtime-modules.ts";
 import { AMBIENT_SCRIPT } from "../src/ambient-client.ts";
-import { CAROUSEL_SCRIPT } from "../src/carousel-client.ts";
+import { CAROUSEL_SCRIPT, CAROUSEL_SCRIPT_ALIASES } from "../src/carousel-client.ts";
 import { CHART_SCRIPT } from "../src/chart.ts";
-import { CHROME_SCRIPT } from "../src/chrome-client.ts";
+import { CHROME_SCRIPT, CHROME_SCRIPT_ALIASES } from "../src/chrome-client.ts";
 import { EMBED_SCRIPT } from "../src/embed-client.ts";
-import { MOTION_SCRIPT } from "../src/motion-client.ts";
-import { OVERLAY_SCRIPT } from "../src/overlay-client.ts";
+import { MOTION_SCRIPT, MOTION_SCRIPT_ALIASES } from "../src/motion-client.ts";
+import { OVERLAY_SCRIPT, OVERLAY_SCRIPT_ALIASES } from "../src/overlay-client.ts";
 import { PREFS_SCRIPT } from "../src/prefs-client.ts";
 import { SEARCH_SCRIPT } from "../src/search-client.ts";
-import { SURFACE_SCRIPT } from "../src/surface-client.ts";
+import { SURFACE_SCRIPT, SURFACE_SCRIPT_ALIASES } from "../src/surface-client.ts";
 
 /** What can write markup, load a URL or navigate; each hit needs a reason below. */
 const SINKS: Record<string, RegExp> = {
@@ -29,8 +36,18 @@ const SINKS: Record<string, RegExp> = {
   "src or href": /(?<!location)\.(?:src|href)\s*=(?!=)|setAttribute\(\s*["'](?:src|href)["']/g,
 };
 
+/** A class selector (`.ch-x`, `dialog.ch-x`, `:not(.ch-x)`) or a class test in a module's code. */
+const CLASS_SELECTOR =
+  /\.(ch-[a-z0-9_-]+)|(?:classList\.contains|getElementsByClassName)\(\s*["'](ch-[a-z0-9_-]+)/g;
+/** The catalog major in which the `ch-` class fallbacks go (RFC-0052 §3 rule 9). */
+const FALLBACKS_REMOVED_IN_MAJOR = 2;
+
 interface Row {
   module: { path: string; code: string };
+  /** Earlier names served with the same code (`*_SCRIPT_ALIASES`). */
+  aliases?: readonly string[];
+  /** `ch-` classes the module still selects by, for HTML from before RFC-0052; gone in major 2. */
+  fallbacks?: readonly string[];
   /** gzip bytes the module may reach (about 10 % over its size when the row was written). */
   budget: number;
   /** Sink kind → how many uses and why each is safe. Absent kinds must not occur. */
@@ -40,7 +57,9 @@ interface Row {
 const MODULES: Record<string, Row> = {
   surface: {
     module: SURFACE_SCRIPT,
+    aliases: SURFACE_SCRIPT_ALIASES,
     budget: 4550,
+    fallbacks: ["ch-chart__body"],
     sinks: {
       innerHTML: {
         count: 1,
@@ -53,12 +72,48 @@ const MODULES: Record<string, Row> = {
     },
   },
   chart: { module: CHART_SCRIPT, budget: 2950 },
-  motion: { module: MOTION_SCRIPT, budget: 3150 },
-  ambient: { module: AMBIENT_SCRIPT, budget: 1980 },
-  chrome: { module: CHROME_SCRIPT, budget: 1700 },
+  motion: {
+    module: MOTION_SCRIPT,
+    aliases: MOTION_SCRIPT_ALIASES,
+    budget: 3150,
+    fallbacks: [
+      "ch-ambient",
+      "ch-marquee",
+      "ch-marquee__track",
+      "ch-progress",
+      "ch-scrolly",
+      "ch-split",
+      "ch-step",
+      "ch-surface",
+      "ch-w",
+    ],
+  },
+  ambient: { module: AMBIENT_SCRIPT, budget: 1980, fallbacks: ["ch-ambient"] },
+  chrome: {
+    module: CHROME_SCRIPT,
+    aliases: CHROME_SCRIPT_ALIASES,
+    budget: 1700,
+    fallbacks: ["ch-header", "ch-menu", "ch-nav-menu__pop", "ch-nav-menu__pop--mega"],
+  },
   prefs: { module: PREFS_SCRIPT, budget: 300 },
-  overlay: { module: OVERLAY_SCRIPT, budget: 1750 },
-  carousel: { module: CAROUSEL_SCRIPT, budget: 1700 },
+  overlay: {
+    module: OVERLAY_SCRIPT,
+    aliases: OVERLAY_SCRIPT_ALIASES,
+    budget: 1750,
+    fallbacks: [
+      "ch-dialog",
+      "ch-lightbox__count",
+      "ch-lightbox__dialog",
+      "ch-lightbox__item",
+      "ch-popover",
+    ],
+  },
+  carousel: {
+    module: CAROUSEL_SCRIPT,
+    aliases: CAROUSEL_SCRIPT_ALIASES,
+    budget: 1700,
+    fallbacks: ["ch-carousel", "ch-carousel__markers", "ch-carousel__slide", "ch-carousel__track"],
+  },
   search: {
     module: SEARCH_SCRIPT,
     budget: 2900,
@@ -80,6 +135,7 @@ const MODULES: Record<string, Row> = {
   embed: {
     module: EMBED_SCRIPT,
     budget: 600,
+    fallbacks: ["ch-embed__link"],
     sinks: {
       "src or href": {
         count: 1,
@@ -117,5 +173,35 @@ describe("first-party runtime modules (#413 P0)", () => {
       expect({ kind, hits }).toEqual({ kind, hits: allowed?.count ?? 0 });
       if (allowed) expect(allowed.why.length).toBeGreaterThan(20);
     }
+  });
+
+  it("serves the names and aliases core-ts's runtime-modules.ts lists (RFC-0052 §4)", () => {
+    const served = Object.fromEntries(
+      Object.entries(MODULES).map(([name, row]) => [
+        name,
+        { path: row.module.path, aliases: [...(row.aliases ?? [])] },
+      ]),
+    );
+    const listed = Object.fromEntries(
+      Object.entries(RUNTIME_MODULES).map(([name, m]) => [
+        name,
+        { path: m.path, aliases: [...m.aliases] },
+      ]),
+    );
+    expect(listed).toEqual(served);
+  });
+
+  it.each(Object.entries(MODULES))(
+    "selects %s's elements by no ch- class beyond its listed fallbacks (RFC-0052 §3 rule 9)",
+    (_, row) => {
+      const found = new Set<string>();
+      for (const m of row.module.code.matchAll(CLASS_SELECTOR)) found.add((m[1] ?? m[2]) as string);
+      expect([...found].sort()).toEqual([...(row.fallbacks ?? [])].sort());
+    },
+  );
+
+  it("drops the ch- class fallbacks before catalog major 2", () => {
+    const listed = Object.values(MODULES).some((row) => row.fallbacks?.length);
+    expect(listed && catalogMajor(CATALOG_VERSION) >= FALLBACKS_REMOVED_IN_MAJOR).toBe(false);
   });
 });
