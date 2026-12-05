@@ -235,7 +235,7 @@ html:has(dialog:modal) {
   color: #78350f;
 }
 .ch-announcement__text a {
-  @apply ml-2 font-medium underline underline-offset-2;
+  @apply ms-2 font-medium underline underline-offset-2;
   color: inherit;
 }
 .ch-announcement__close {
@@ -256,7 +256,7 @@ html:has(dialog:modal) {
   box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.3);
 }
 .ch-consent__text a {
-  @apply ml-1 underline underline-offset-2;
+  @apply ms-1 underline underline-offset-2;
 }
 .ch-consent__actions {
   @apply flex gap-2;

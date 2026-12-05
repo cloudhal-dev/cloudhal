@@ -7,6 +7,7 @@ import { trimChar } from "@cloudhal/core-ts/names";
 import { parseSurfaceFence } from "@cloudhal/core-ts/surfaces";
 import { Marked } from "marked";
 import { builtInBlockHtml, isBuiltInBlock, missingBlockHtml } from "./block-html.ts";
+import { kitWord } from "./kit-words.ts";
 import {
   assetAlt,
   assetCaption,
@@ -328,7 +329,6 @@ function withFootnotes(html: string, locale = "en"): string {
   const fn = footnotes;
   if (!fn || !html.includes("\uE000fn:")) return html;
   const used = fn.order.filter((id) => fn.defs.has(id));
-  const tr = locale.startsWith("tr");
   const out = html.replace(/\uE000fn:([\w-]{1,40})\uE000/g, (_, id: string) => {
     const n = used.indexOf(id) + 1;
     return n === 0
@@ -339,10 +339,10 @@ function withFootnotes(html: string, locale = "en"): string {
   const items = used
     .map(
       (id) =>
-        `<li id="ch-fn-${id}">${fn.defs.get(id)} <a href="#ch-fnref-${id}" class="ch-fnback" aria-label="${tr ? "Metne dön" : "Back to the text"}">↩</a></li>`,
+        `<li id="ch-fn-${id}">${fn.defs.get(id)} <a href="#ch-fnref-${id}" class="ch-fnback" aria-label="${escapeHtml(kitWord(locale, "footnoteBack"))}">↩</a></li>`,
     )
     .join("");
-  return `${out}<section class="ch-footnotes"><h2 class="sr-only" id="ch-footnotes-label">${tr ? "Dipnotlar" : "Footnotes"}</h2><ol>${items}</ol></section>`;
+  return `${out}<section class="ch-footnotes"><h2 class="sr-only" id="ch-footnotes-label">${escapeHtml(kitWord(locale, "footnotes"))}</h2><ol>${items}</ol></section>`;
 }
 
 /**

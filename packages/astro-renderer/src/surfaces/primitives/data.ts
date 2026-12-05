@@ -1,5 +1,6 @@
 /** Data primitives (RFC-0022 §3–§4): charts drawn as SVG and real tables. */
 import { chartInner } from "../../chart.ts";
+import { kitWord } from "../../kit-words.ts";
 import { escapeHtml } from "../../markdown.ts";
 import { json, type PrimitiveRenderer, str } from "../markup.ts";
 
@@ -7,7 +8,7 @@ import { json, type PrimitiveRenderer, str } from "../markup.ts";
 export const chartHtml: PrimitiveRenderer = (node, { media }) => {
   const p = node.props;
   const locale = media?.locale ?? "en";
-  const dataLabel = locale.startsWith("tr") ? "Verileri göster" : "Show the data";
+  const dataLabel = kitWord(locale, "chartData");
   const live =
     node.live && node.raw
       ? ` data-ch-chart="${json(node.raw)}" data-ch-label="${escapeHtml(dataLabel)}"`

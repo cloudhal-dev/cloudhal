@@ -2,6 +2,7 @@
  * RFC-0025 §3: overlays, closed until the reader opens them (top layer when open): dialogs and
  * drawers, popovers, tooltips and lightboxes.
  */
+import { kitWord } from "../../kit-words.ts";
 import { escapeHtml } from "../../markdown.ts";
 import { imageAttributes, imgHtml, type MediaContext } from "../../media.ts";
 import { previewOptions } from "../../preview-media.ts";
@@ -14,7 +15,6 @@ import { attr, CHILDREN, closeButton, iconOf, type PrimitiveRenderer, str } from
 function lightboxHtml(id: string, p: Record<string, unknown>, media?: MediaContext): string {
   const defaultLocale = media?.defaultLocale ?? media?.locale ?? "en";
   const locale = media?.locale ?? defaultLocale;
-  const tr = locale.startsWith("tr");
   const opts = {
     locale,
     defaultLocale,
@@ -34,7 +34,7 @@ function lightboxHtml(id: string, p: Record<string, unknown>, media?: MediaConte
   });
   if (items.length === 0) return "";
   const start = Math.min(Math.max(Number(p.start) || 0, 0), items.length - 1);
-  const title = str(p.title) || (tr ? "Görseller" : "Images");
+  const title = str(p.title) || kitWord(locale, "lightboxImages");
   const thumbs = items
     .map((it, i) => {
       const full = imageAttributes(it.asset, { alt: it.alt }, { ...opts, sizes: "100vw" });
@@ -54,20 +54,19 @@ function lightboxHtml(id: string, p: Record<string, unknown>, media?: MediaConte
     .join("");
   const nav =
     items.length > 1
-      ? `<div class="ch-lightbox__nav"><button type="button" class="ch-lightbox__prev" command="--prev" commandfor="${id}" aria-label="${tr ? "Önceki" : "Previous"}">${iconOf("chevron-left", media)}</button><button type="button" class="ch-lightbox__next" command="--next" commandfor="${id}" aria-label="${tr ? "Sonraki" : "Next"}">${iconOf("chevron-right", media)}</button></div>`
+      ? `<div class="ch-lightbox__nav"><button type="button" class="ch-lightbox__prev" command="--prev" commandfor="${id}" aria-label="${escapeHtml(kitWord(locale, "lightboxPrevious"))}">${iconOf("chevron-left", media)}</button><button type="button" class="ch-lightbox__next" command="--next" commandfor="${id}" aria-label="${escapeHtml(kitWord(locale, "lightboxNext"))}">${iconOf("chevron-right", media)}</button></div>`
       : "";
-  return `<div class="ch-lightbox"><ul class="ch-lightbox__grid" aria-label="${escapeHtml(title)}">${thumbs}</ul><dialog id="${id}" class="ch-dialog ch-lightbox__dialog" closedby="any" aria-label="${escapeHtml(title)}"><header class="ch-dialog__head"><span class="ch-lightbox__count" aria-live="polite">${start + 1} / ${items.length}</span>${closeButton(id, tr, media)}</header><div class="ch-lightbox__stage">${figures}</div>${nav}</dialog></div>`;
+  return `<div class="ch-lightbox"><ul class="ch-lightbox__grid" aria-label="${escapeHtml(title)}">${thumbs}</ul><dialog id="${id}" class="ch-dialog ch-lightbox__dialog" closedby="any" aria-label="${escapeHtml(title)}"><header class="ch-dialog__head"><span class="ch-lightbox__count" aria-live="polite">${start + 1} / ${items.length}</span>${closeButton(id, media)}</header><div class="ch-lightbox__stage">${figures}</div>${nav}</dialog></div>`;
 }
 
 /** Dialog and Drawer: a modal `<dialog>` with a title and a close button. */
 export const dialogHtml: PrimitiveRenderer = (node, { id, media }) => {
   const p = node.props;
-  const tr = (media?.locale ?? "en").startsWith("tr");
   const closedby = { any: "any", closerequest: "closerequest", explicit: "none" }[
     str(p.dismiss) as "any"
   ];
   const drawer = node.component === "Drawer";
-  return `<dialog id="${id}" class="ch-dialog${drawer ? " ch-drawer" : ""}"${attr("size", p.size, ["s", "m", "l"])}${drawer ? attr("placement", p.placement ?? "end", ["start", "end", "bottom"]) : ""} closedby="${closedby ?? "any"}" aria-labelledby="${id}-title"><header class="ch-dialog__head"><h2 class="ch-dialog__title" id="${id}-title">${escapeHtml(str(p.title))}</h2>${closeButton(id, tr, media)}</header><div class="ch-dialog__body">${CHILDREN}</div></dialog>`;
+  return `<dialog id="${id}" class="ch-dialog${drawer ? " ch-drawer" : ""}"${attr("size", p.size, ["s", "m", "l"])}${drawer ? attr("placement", p.placement ?? "end", ["start", "end", "bottom"]) : ""} closedby="${closedby ?? "any"}" aria-labelledby="${id}-title"><header class="ch-dialog__head"><h2 class="ch-dialog__title" id="${id}-title">${escapeHtml(str(p.title))}</h2>${closeButton(id, media)}</header><div class="ch-dialog__body">${CHILDREN}</div></dialog>`;
 };
 
 export const popoverHtml: PrimitiveRenderer = ({ props: p }, { id }) =>

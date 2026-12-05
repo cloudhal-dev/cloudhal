@@ -49,7 +49,7 @@
   @apply text-sm text-zinc-500;
 }
 .ch-quote blockquote {
-  @apply border-l-4 border-zinc-300 pl-4 text-lg italic;
+  @apply border-s-4 border-zinc-300 ps-4 text-lg italic;
 }
 .ch-quote figcaption {
   @apply mt-2 text-sm text-zinc-600;
@@ -58,7 +58,7 @@
   @apply font-medium not-italic text-zinc-900;
 }
 .ch-list {
-  @apply space-y-2 pl-5;
+  @apply space-y-2 ps-5;
 }
 ul.ch-list {
   @apply list-disc;
@@ -67,11 +67,11 @@ ol.ch-list {
   @apply list-decimal;
 }
 .ch-list[data-marker="none"] {
-  @apply list-none pl-0;
+  @apply list-none ps-0;
 }
 /* RFC-0026: an icon of the set as the bullet ("check" included), in the brand color. */
 .ch-list[data-marker="icon"] {
-  @apply list-none pl-0;
+  @apply list-none ps-0;
 }
 .ch-list[data-marker="icon"] li {
   @apply flex items-start gap-2;

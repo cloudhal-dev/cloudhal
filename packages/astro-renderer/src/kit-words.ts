@@ -135,6 +135,18 @@ function siteWords(locale: string, overrides: unknown): Record<string, string> {
 }
 
 /**
+ * One of the kit's words in `locale` with its simple `{arguments}` filled: the page-content words
+ * renderers print (dialogs, carousels, charts, footnotes; #413 P0), where a theme cannot reword.
+ */
+export function kitWord(
+  locale: string,
+  key: Exclude<PlainKey, "embargoed" | "expired">,
+  params: Readonly<Record<string, string>> = {},
+): string {
+  return fill(kitStrings(locale)[key], params);
+}
+
+/**
  * The kit's words in `locale` (`kitLocale`), with the site's own wording (`theme.config.strings`:
  * one item per language, matched on the full tag, then the language) over its plain words.
  */

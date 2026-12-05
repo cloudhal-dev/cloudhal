@@ -21,6 +21,7 @@ import {
 import { renderComponentSection } from "./blocks.ts";
 import { evaluateEntryQuery, listsByField, sectionQuery } from "./entry-query.ts";
 import { formatGateTime, gateNotice } from "./gates.ts";
+import { kitWord } from "./kit-words.ts";
 import { renderBody, renderEntryArticle, renderMarkdown, safeHref, safeSrc } from "./markdown.ts";
 import { assetCaption, imageAttributes, imgHtml, type MediaContext } from "./media.ts";
 import { previewMediaSrc, previewOptions } from "./preview-media.ts";
@@ -649,5 +650,5 @@ function document(
 ): string {
   return `<!doctype html><html lang="${esc(site.defaultLocale)}"><head><meta charset="utf-8"><meta http-equiv="content-security-policy" content="${PREVIEW_CSP}"><title>${esc(title)}</title>${
     description ? `<meta name="description" content="${esc(description)}">` : ""
-  }${robots ? `<meta name="robots" content="${esc(robots)}">` : ""}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="generator" content="Cloudhal preview"><style>${PREVIEW_CSS}</style></head><body><a class="ch-skip" href="#main">${esc(site.defaultLocale.startsWith("tr") ? "İçeriğe geç" : "Skip to content")}</a><header><a href="/">${esc(site.name)}</a></header><main id="main">${body}</main><footer>${esc(site.name)}</footer></body></html>`;
+  }${robots ? `<meta name="robots" content="${esc(robots)}">` : ""}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="generator" content="Cloudhal preview"><style>${PREVIEW_CSS}</style></head><body><a class="ch-skip" href="#main">${esc(kitWord(site.defaultLocale, "skipToContent"))}</a><header><a href="/">${esc(site.name)}</a></header><main id="main">${body}</main><footer>${esc(site.name)}</footer></body></html>`;
 }
