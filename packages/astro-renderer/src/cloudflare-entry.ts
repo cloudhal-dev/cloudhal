@@ -13,7 +13,7 @@
  *   `{ "gates": 2 }` — every public path checks pages' and entries' time gates per request, and
  *   entries' derived gates from a collection's `expiry` (RFC-0042 §3), and caps the edge cache at
  *   the next one. Writers refuse `availability` below 1 and `expiry` below 2. It also reports
- *   `fields` (RFC-0045) and `catalog: { version, hash }` (RFC-0051 §3).
+ *   `fields` (RFC-0045) and `catalog: { version, hash, markup }` (RFC-0051 §3, RFC-0052 §6).
  * - `GET /__cloudhal/catalog` (same token, `no-store`) answers the catalog manifest the admin
  *   builds this Worker's block registry from (`catalog-route.ts`, RFC-0051 §3).
  * - Redirects (RFC-0002) are answered by the routes themselves (real 301s, `no-store` here like
@@ -78,6 +78,7 @@ import {
   FEATURES_PATH,
   featuresResponse,
   siteManifest,
+  siteMarkup,
 } from "./catalog-route.ts";
 import { type CommentsRateLimit, isCommentsPath, SiteComments } from "./comments.ts";
 import { SITE_CSP } from "./csp.ts";
@@ -187,6 +188,8 @@ let dispatch: SiteDispatch | undefined;
 const statusHook = themeStatusHook(loadTheme, (m, e) => console.error(m, e));
 /** RFC-0051 §3: the catalog manifest, built from the theme's data files on first ask. */
 const manifest = siteManifest(async () => (await import("virtual:cloudhal/theme-data")).default);
+/** RFC-0052 §6: the theme's markup version, which `features` reports, read on first ask. */
+const markup = siteMarkup(loadTheme);
 
 /** One per isolate: which site a request is for (RFC-0034 §4). */
 function siteDispatch(env: Env, siteIdFromBuild: string | undefined): SiteDispatch {
@@ -629,7 +632,7 @@ export function createSiteWorker(options: { siteId?: string } = {}) {
     const url = new URL(request.url);
     if (url.pathname === "/__cloudhal/purge") return purge(request, env, options.siteId);
     if (url.pathname === FEATURES_PATH)
-      return featuresResponse(request, fromAdmin(request, env), manifest);
+      return featuresResponse(request, fromAdmin(request, env), manifest, markup);
     if (url.pathname === CATALOG_PATH)
       return catalogResponse(request, fromAdmin(request, env), manifest);
     if (url.pathname === "/__cloudhal/metrics") return metricsJson(request, env, metrics);

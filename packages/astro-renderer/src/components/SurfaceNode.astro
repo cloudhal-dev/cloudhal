@@ -67,7 +67,7 @@ const [motionOpen, motionClose] =
   <Own props={node.props} node={node} content={content} contentHtml={contentHtml} media={media}>
     {sequence.map((item) => "dropped" in item
       ? <Fragment set:html={drawn(item)} />
-      : <Self node={node.children[item.child]} scope={scope} blocks={blocks} media={media} preview={preview} />)}
+      : <Self node={node.children[item.child]} scope={scope} blocks={blocks} media={media} preview={preview} position={{ index: item.child, count: node.children.length }} />)}
   </Own>
 ) : leaf ? (
   <Fragment set:html={leaf} />

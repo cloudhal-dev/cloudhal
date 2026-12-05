@@ -34,6 +34,7 @@ export { getStaticPaths } from "./resolve.ts";
 // RFC-0050 §6: the theme hooks (`src/theme.ts`'s optional default export).
 export {
   defineTheme,
+  MARKUP_VERSIONS,
   TEMPLATE_KEYS,
   type TemplateKey,
   type ThemeComponent,
@@ -83,6 +84,8 @@ export async function loadView<S extends ViewThemeStrings>(
     permalinks: site,
     // RFC-0051 §4: the live site's drop log names the page.
     drop: { path },
+    // RFC-0052 §6: the theme's markup version (feeds and `llms.txt` never come here: they stay on 1).
+    ...(options.markup !== undefined ? { markup: options.markup } : {}),
   };
   // RFC-0050 §3: the site's overrides, then the theme's words, then the kit catalog.
   const overrides = site.theme.config?.strings;

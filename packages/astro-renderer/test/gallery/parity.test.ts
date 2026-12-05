@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 /**
  * RFC-0052 §8, P2c: server/runtime parity. The served module drives the server's HTML to a state
- * (Carousel: slide 2; Dialog and Drawer: open, then closed), and the ARIA snapshot of the driven
+ * (Carousel: slide 2; Dialog and Drawer: open, then closed; Tabs in markup 2: the second tab, then
+ * back to the first), and the ARIA snapshot of the driven
  * DOM (roles, `aria-*`, `tabindex`, `hidden`, slots, presence and native states) is compared with
  * the server's. The server only draws the initial state, so the test asserts the invariants (the
  * same slots, no role or name lost) and pins the exact difference: what the module adds.
  * Focus, the top layer and `interestfor` are the Chrome tier's (happy-dom has none of them).
  */
+import type { MarkupVersion } from "@cloudhal/core-ts/surfaces";
 import type { Element } from "happy-dom";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CLIENT_MODULES } from "../../src/client-modules/registry.ts";
@@ -15,8 +17,9 @@ import { galleryCases, renderCase } from "./gallery.ts";
 
 /** The happy-dom globals these tests use (the package's types have no DOM lib). */
 const dom = globalThis as unknown as {
-  document: { body: Element & { innerHTML: string } };
+  document: { body: Element & { innerHTML: string }; activeElement: unknown };
   HTMLElement: { prototype: Record<string, unknown> };
+  KeyboardEvent: new (type: string, init: { key: string; bubbles: boolean }) => Event;
 };
 const body = () => dom.document.body;
 
@@ -27,10 +30,14 @@ const runModule = (name: string) => {
   new Function(code)();
 };
 
-/** The example case of a primitive, in English and markup 1. */
-function serverHtml(name: string): string {
+/** The example case of a primitive, in English and markup 1 (or `markup`). */
+function serverHtml(name: string, markup: MarkupVersion = 1): string {
   const c = galleryCases().find(
-    (c) => c.spec.name === name && c.variant.name === "example" && c.locale === "en",
+    (c) =>
+      c.spec.name === name &&
+      c.variant.name === "example" &&
+      c.locale === "en" &&
+      c.markup === markup,
   );
   if (!c) throw new Error(`no case ${name}`);
   return renderCase(c);
@@ -170,4 +177,49 @@ describe("server/runtime parity: Dialog and Drawer (RFC-0052 §8)", () => {
       ]);
     });
   }
+});
+
+describe("server/runtime parity: Tabs in markup 2 (RFC-0052 §6, §8)", () => {
+  it("selects the second tab with the module's keys, and back again to the server's own state", () => {
+    const html = serverHtml("Tabs", 2);
+    mount(html);
+    runModule("tabs");
+    const tabs = all(body()).filter((el) => el.getAttribute("data-slot") === "tabs-tab");
+    const press = (at: Element, key: string) => {
+      (at as unknown as { focus(): void }).focus();
+      at.dispatchEvent(new dom.KeyboardEvent("keydown", { key, bubbles: true }) as never);
+    };
+    press(tabs[0] as Element, "ArrowRight");
+    expect(dom.document.activeElement).toBe(tabs[1]);
+
+    const server = parse(html);
+    expectInvariants(server, body());
+    const before = ariaSnapshot(server);
+    const second = ariaSnapshot(body());
+    const id = "ch-sec_gal_tabs-root-k0i";
+    // The selection moves: the tabs' aria-selected, roving tabindex and data-selected, the
+    // panels' data-selected and hidden="until-found"; the list is bound (no data-ch-pending).
+    expect(minus(second, before)).toEqual([
+      `button[tabs-tab] aria-controls=${id}1 aria-selected=false role=tab tabindex=-1 name="Monthly"`,
+      `button[tabs-tab] aria-controls=${id}2 aria-selected=true data-selected role=tab tabindex=0 name="Monthly"`,
+      `div[tabs-list] role=tablist`,
+      `div[tabs-panel] aria-labelledby=${id}1-tab hidden=until-found role=tabpanel tabindex=0 name="Monthly"`,
+      `div[tabs-panel] aria-labelledby=${id}2-tab data-selected role=tabpanel tabindex=0 name="Monthly"`,
+    ]);
+    expect(minus(before, second)).toEqual([
+      `button[tabs-tab] aria-controls=${id}1 aria-selected=true data-selected role=tab tabindex=0 name="Monthly"`,
+      `button[tabs-tab] aria-controls=${id}2 aria-selected=false role=tab tabindex=-1 name="Monthly"`,
+      "div[tabs-list] data-ch-pending role=tablist",
+      `div[tabs-panel] aria-labelledby=${id}1-tab data-selected role=tabpanel tabindex=0 name="Monthly"`,
+      `div[tabs-panel] aria-labelledby=${id}2-tab hidden=until-found role=tabpanel tabindex=0 name="Monthly"`,
+    ]);
+
+    // Back to the first tab: exactly the server's state, bound.
+    press(tabs[1] as Element, "ArrowLeft");
+    expect(dom.document.activeElement).toBe(tabs[0]);
+    expect(minus(ariaSnapshot(body()), before)).toEqual(["div[tabs-list] role=tablist"]);
+    expect(minus(before, ariaSnapshot(body()))).toEqual([
+      "div[tabs-list] data-ch-pending role=tablist",
+    ]);
+  });
 });

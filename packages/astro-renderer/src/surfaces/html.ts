@@ -8,6 +8,7 @@ import type { SurfaceSection } from "@cloudhal/core-contracts";
 import {
   type Dropped,
   INPUT_MODEL,
+  type MarkupVersion,
   OVERLAY_COMPONENTS,
   type Position,
   surfaceLoops,
@@ -15,6 +16,7 @@ import {
 } from "@cloudhal/core-ts/surfaces";
 import { builtInBlockHtml, isBuiltInBlock, missingBlockHtml } from "../block-html.ts";
 import { CAROUSEL_SCRIPT } from "../carousel-client.ts";
+import { clientModule } from "../client-modules/registry.ts";
 import { dropHtml } from "../drops.ts";
 import { kitWord } from "../kit-words.ts";
 import { escapeHtml, renderMarkdown } from "../markdown.ts";
@@ -144,11 +146,18 @@ function nodeHtml(
 /** The surface's id as an HTML id scope: tab groups and labels stay unique on the page. */
 export const surfaceScope = (section: SurfaceSection) => `ch-${section.id}`;
 
-/** Opening and closing markup of the surface's wrapper. */
+/** RFC-0052 §6: the tabs module's path, built from `runtime-src/tabs.ts`. */
+const tabsScript = () => clientModule("tabs").path;
+
+/**
+ * Opening and closing markup of the surface's wrapper. `markup` is the version the surface is drawn
+ * in (`media.markup`): markup 2's Tabs load the tabs module.
+ */
 export function surfaceWrapper(
   section: SurfaceSection,
   live?: { data: Record<string, unknown>; locale?: string | undefined },
   locale?: string,
+  markup?: MarkupVersion,
 ): [string, string] {
   const scope = surfaceScope(section);
   // RFC-0022 §2: fields need the runtime to compute; say so only when it cannot run.
@@ -174,6 +183,10 @@ export function surfaceWrapper(
     // RFC-0027 27b: the carousel module, only for surfaces with a carousel.
     (section.components.some((c) => c.component === "Carousel")
       ? `<script type="module" src="${CAROUSEL_SCRIPT.path}"></script>`
+      : "") +
+    // RFC-0052 §6: the tabs module, only for markup-2 surfaces with Tabs (markup 1 needs none).
+    (markup === 2 && section.components.some((c) => c.component === "Tabs")
+      ? `<script type="module" src="${tabsScript()}"></script>`
       : "");
   return [
     `<section class="ch-surface" data-section-id="${escapeHtml(section.id)}" data-kind="surface" data-catalog="${escapeHtml(section.catalog)}"${live ? ` data-ch-surface="${escapeHtml(scope)}"` : ""}>`,
@@ -202,6 +215,7 @@ export function renderSurface(section: SurfaceSection, ctx: SurfaceContext = {})
     tree.section,
     tree.live ? { data: tree.data, locale: ctx.media?.locale } : undefined,
     ctx.media?.locale,
+    ctx.media?.markup,
   );
   const body = tree.root ? nodeHtml(tree.root, surfaceScope(section), ctx) : "";
   if (!body) return preview ? `${open}${close}` : "";

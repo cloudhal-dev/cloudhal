@@ -32,7 +32,7 @@ const breaks = (old: CatalogGolden, next: CatalogGolden) => {
 describe("markupGolden", () => {
   it("pins every primitive's parts in markup 1, without attrs, slots from the spec", () => {
     const m = markupGolden();
-    expect(m.versions).toEqual([1]);
+    expect(m.versions).toEqual([1, 2]);
     expect(Object.keys(m["1"] as object)).toHaveLength(SPECS.length);
     expect((m["1"] as Record<string, unknown>).Tabs).toEqual({
       parts: {
@@ -49,30 +49,41 @@ describe("markupGolden", () => {
     });
   });
 
-  it("lists in markup 2 only the primitives whose markupParts[2] differ, v1 parts replaced or dropped", () => {
-    const tabs = SPECS.find((s) => s.name === "Tabs");
-    const v2 = definePrimitive({
-      ...(tabs as NonNullable<typeof tabs>),
-      markupParts: {
-        2: {
-          radio: null,
-          tab: { tag: "button", role: "tab", states: ["selected"] },
-          list: { tag: "div", role: "tablist", cssVars: ["--ch-b", "--ch-a"] },
-          root: { tag: "div", orientation: true },
-        },
-      },
-    });
-    const m = markupGolden(SPECS.map((s) => (s.name === "Tabs" ? v2 : s)));
-    expect(m.versions).toEqual([1, 2]);
-    expect(Object.keys(m["2"] as object)).toEqual(["Tabs"]);
-    expect((m["2"] as Record<string, unknown>).Tabs).toEqual({
+  it("pins Tabs v2 (RFC-0052 §6): v1 parts replaced or dropped, no ch- class", () => {
+    const m = markupGolden();
+    expect(Object.keys(m["2"] as object)).toEqual(["TabPanel", "Tabs"]);
+    const v2 = m["2"] as Record<string, unknown>;
+    expect(v2.Tabs).toEqual({
       parts: {
-        list: { slot: "tabs-list", tag: "div", role: "tablist", cssVars: ["--ch-a", "--ch-b"] },
-        panels: { slot: "tabs-panels", tag: "div", legacyClass: "ch-tabs__panels" },
+        list: {
+          slot: "tabs-list",
+          tag: "div",
+          role: "tablist",
+          cssVars: ["--ch-active-tab-inline-size", "--ch-active-tab-inline-start"],
+        },
         root: { slot: "tabs", tag: "div", orientation: true },
         tab: { slot: "tabs-tab", tag: "button", role: "tab", states: ["selected"] },
       },
     });
+    expect(v2.TabPanel).toEqual({
+      parts: {
+        label: { slot: "tabs-panel-label", tag: "p" },
+        root: { slot: "tabs-panel", tag: "div", role: "tabpanel", states: ["selected"] },
+      },
+    });
+  });
+
+  it("lists in markup 2 only the primitives whose markupParts[2] differ", () => {
+    const plain = (name: string) => {
+      const s = SPECS.find((x) => x.name === name) as (typeof SPECS)[number];
+      const { markupParts: _, ...rest } = s;
+      return definePrimitive(rest);
+    };
+    const v1 = SPECS.map((s) => (s.markupParts ? plain(s.name) : s));
+    expect(markupGolden(v1).versions).toEqual([1]);
+    expect(markupGolden(v1)["2"]).toBeUndefined();
+    const m = markupGolden(SPECS.map((s) => (s.name === "TabPanel" ? plain("TabPanel") : s)));
+    expect(Object.keys(m["2"] as object)).toEqual(["Tabs"]);
   });
 
   it("pins every served module name from runtime-modules.ts", () => {
@@ -125,12 +136,20 @@ describe("compareGolden: markup", () => {
     ]);
   });
 
-  it("fails on a removed markup version", () => {
-    const old = changed((g) => {
-      g.markup.versions = [1, 2];
-      g.markup["2"] = { Tabs: g.markup["1"].Tabs };
+  it("fails on a removed markup version, and on a v2 part removed or changed", () => {
+    const v1Only = changed((g) => {
+      g.markup.versions = [1];
+      delete g.markup["2"];
     });
-    expect(breaks(old, base).breaking).toEqual(["markup 2: version removed"]);
+    expect(breaks(base, v1Only).breaking).toEqual(["markup 2: version removed"]);
+    const next = changed((g) => {
+      delete g.markup["2"].Tabs.parts.list;
+      g.markup["2"].TabPanel.parts.root.role = "region";
+    });
+    expect(breaks(base, next).breaking).toEqual([
+      "markup 2 TabPanel.root: role changed from tabpanel to region",
+      "markup 2 Tabs.list: part removed",
+    ]);
   });
 
   it("passes additions: a new part, state, CSS variable or markup version", () => {
@@ -139,8 +158,8 @@ describe("compareGolden: markup", () => {
       tabs.list = { slot: "tabs-list", tag: "div", role: "tablist" };
       tabs.root.states = ["pending"];
       tabs.root.cssVars = ["--ch-active-tab-inline-size"];
-      g.markup.versions = [1, 2];
-      g.markup["2"] = { Tabs: { parts: { root: { slot: "tabs", tag: "div" } } } };
+      g.markup.versions = [1, 2, 3];
+      g.markup["3"] = { Tabs: { parts: { root: { slot: "tabs", tag: "div" } } } };
     });
     expect(breaks(base, next)).toEqual({ ok: true, breaking: [] });
   });
@@ -180,6 +199,11 @@ describe("compareGolden: runtime", () => {
     const old = changed((g) => {
       g.runtime.tabs = { path: "/_cloudhal/tabs.1.js", aliases: [], binds: ["tabs", "tabs-tab"] };
     });
+    expect(base.runtime?.tabs).toEqual({
+      path: "/_cloudhal/tabs.1.js",
+      aliases: [],
+      binds: ["tabs", "tabs-list", "tabs-panel", "tabs-tab"],
+    });
     const next = changed((g) => {
       delete g.runtime.prefs;
       g.runtime.carousel.aliases = ["/_cloudhal/carousel.2.js"];
@@ -196,7 +220,8 @@ describe("compareGolden: runtime", () => {
 
   it("passes a new module, a new name with the old one kept as an alias, and a new bound slot", () => {
     const next = changed((g) => {
-      g.runtime.tabs = { path: "/_cloudhal/tabs.1.js", aliases: [], binds: ["tabs"] };
+      g.runtime.tabs.binds.push("tabs-panel-label");
+      g.runtime.lists = { path: "/_cloudhal/lists.1.js", aliases: [], binds: ["lists"] };
       g.runtime.overlay = {
         path: "/_cloudhal/overlay.3.js",
         aliases: ["/_cloudhal/overlay.1.js", "/_cloudhal/overlay.2.js"],

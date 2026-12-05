@@ -105,8 +105,8 @@ describe("compareGolden", () => {
         badge.properties.label.maxLength = 80;
         g.limits.surface.components = 300;
         g.icons.push("zzz-new");
-        g.catalogVersion = "1.1";
-        g.primitives.Sparkline = { since: "1.1", stability: "experimental", props: {} };
+        g.catalogVersion = "1.2";
+        g.primitives.Sparkline = { since: "1.2", stability: "experimental", props: {} };
       }),
     );
     expect(r).toMatchObject({ ok: true, breaking: [], invalid: [] });
@@ -205,7 +205,7 @@ describe("compareGolden", () => {
         changed((g) => (g.catalogVersion = "1.2")),
         base,
       ).invalid,
-    ).toEqual(["CATALOG_VERSION 1.0 is older than the golden 1.2"]);
+    ).toEqual(["CATALOG_VERSION 1.1 is older than the golden 1.2"]);
     const r = compareGolden(
       base,
       changed((g) => {
@@ -214,7 +214,7 @@ describe("compareGolden", () => {
     );
     expect(r.ok).toBe(false);
     expect(r.invalid).toEqual([
-      "primitive Sparkline: new, so since must be after 1.0 and at most 1.0 (it is 1.0)",
+      "primitive Sparkline: new, so since must be after 1.1 and at most 1.1 (it is 1.0)",
     ]);
   });
 });

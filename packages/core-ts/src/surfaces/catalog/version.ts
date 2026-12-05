@@ -11,8 +11,11 @@ import { SPECS } from "./specs/index.ts";
 
 export type { Stability } from "../../block-meta.ts";
 
-/** `<major>.<minor>`, compared numerically (1.10 > 1.7). A breaking change needs a new major. */
-export const CATALOG_VERSION = "1.0";
+/**
+ * `<major>.<minor>`, compared numerically (1.10 > 1.7). A breaking change needs a new major.
+ * 1.1 (RFC-0052 P3): markup 2 with accessible Tabs, and Tabs' `label`.
+ */
+export const CATALOG_VERSION = "1.1";
 /** What a section without `catalogVersion` counts as. */
 export const UNSTAMPED_VERSION = "1.0";
 

@@ -26,7 +26,7 @@ import { AMBIENT_SCRIPT } from "../src/ambient-client.ts";
 import { CAROUSEL_SCRIPT, CAROUSEL_SCRIPT_ALIASES } from "../src/carousel-client.ts";
 import { CHART_SCRIPT } from "../src/chart.ts";
 import { CHROME_SCRIPT, CHROME_SCRIPT_ALIASES } from "../src/chrome-client.ts";
-import { CLIENT_MODULES } from "../src/client-modules/registry.ts";
+import { CLIENT_MODULES, clientModule } from "../src/client-modules/registry.ts";
 import { EMBED_SCRIPT } from "../src/embed-client.ts";
 import { MOTION_SCRIPT, MOTION_SCRIPT_ALIASES } from "../src/motion-client.ts";
 import { OVERLAY_SCRIPT, OVERLAY_SCRIPT_ALIASES } from "../src/overlay-client.ts";
@@ -138,6 +138,8 @@ const MODULES: Record<string, Row> = {
       },
     },
   },
+  // RFC-0052 §6: Tabs in markup 2, built from runtime-src/tabs.ts; binds by data-slot only.
+  tabs: { module: clientModule("tabs"), budget: 1500 },
   embed: {
     module: EMBED_SCRIPT,
     budget: 600,
@@ -165,7 +167,11 @@ const nameOf = (p: string) => /^\/_cloudhal\/([a-z-]+)\.\d+\.js$/.exec(p)?.[1];
 
 describe("first-party runtime modules (#413 P0)", () => {
   it("lists every module the package serves under /_cloudhal/", async () => {
-    const files = (await readdir(SRC)).filter((f) => f.endsWith(".ts"));
+    // Hand-written modules name their path in src/*.ts; built ones in the generated index.
+    const files = [
+      ...(await readdir(SRC)).filter((f) => f.endsWith(".ts")),
+      "client-modules/index.generated.ts",
+    ];
     const served = new Set<string>();
     for (const f of files) {
       const text = await readFile(path.join(SRC, f), "utf8");

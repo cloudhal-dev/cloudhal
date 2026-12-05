@@ -252,6 +252,7 @@ describe("the planned pages (RFC-0052 §8: the gallery, platform.css, the module
       "disclosure",
       "radio-group",
       "slider",
+      "tabs",
       "tooltip",
     ]);
     for (const name of Object.keys(PATTERNS))
@@ -279,6 +280,15 @@ describe("the planned pages (RFC-0052 §8: the gallery, platform.css, the module
     const carousel = pages.find((p) => p.pc.pattern === "carousel");
     expect(carousel?.html).toContain('src="/_cloudhal/carousel.');
     expect(carousel?.html).toContain('data-variant="hero"');
+    // Tabs are checked in markup 2 (RFC-0052 §6), named, with the tabs module and no radios.
+    const tabs = pages.filter((p) => p.pc.pattern === "tabs");
+    expect(tabs.length).toBeGreaterThan(0);
+    for (const p of tabs) {
+      expect(p.html).toContain('src="/_cloudhal/tabs.1.js"');
+      expect(p.html).toContain('role="tablist" aria-label="Plans"');
+      expect(p.html).not.toContain('type="radio"');
+    }
+    expect(pages.find((p) => p.broken?.name === "tabs-focus-stuck")?.pc.markup).toBe(2);
   });
 });
 
@@ -290,6 +300,7 @@ describe("attribution (RFC-0052 §8, ADR-0053 decision 4)", () => {
     "scripts/a11y-patterns/patterns/disclosure.ts",
     "scripts/a11y-patterns/patterns/radio-group.ts",
     "scripts/a11y-patterns/patterns/slider.ts",
+    "scripts/a11y-patterns/patterns/tabs.ts",
   ];
   for (const file of PORTED)
     it(`${file} names its source, the commit and the licence, and is listed`, () => {

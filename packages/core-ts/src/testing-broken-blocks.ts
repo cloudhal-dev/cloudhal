@@ -25,6 +25,7 @@ import type { SiteGraphStoreOptions } from "./store/types.ts";
 import { SiteGraphStore } from "./store.ts";
 import type { CatalogMigrations } from "./surfaces/catalog/removed.ts";
 import { CATALOG_UNCONFIRMED } from "./surfaces/catalog/support.ts";
+import { CATALOG_VERSION } from "./surfaces/catalog/version.ts";
 import type { StoreFactory } from "./testing.ts";
 
 const human: Actor = { kind: "human", id: "user_01HZX8K3Q9CD", name: "Halil" };
@@ -252,7 +253,7 @@ export function brokenBlocksSuite(label: string, factory: StoreFactory): void {
         component("sec_01HZX8K3Q9C1", "testimonial", { quote: "Hi" }),
       );
       // a changed surface is stamped; the rich text is never rewritten
-      expect(saved.sections[2]).toMatchObject({ catalogVersion: "1.0" });
+      expect(saved.sections[2]).toMatchObject({ catalogVersion: CATALOG_VERSION });
       expect(saved.sections[3]).toMatchObject({ body: DIRECTIVE });
       expect((await listBrokenBlocks(store, site.id)).blocks).toHaveLength(3);
       // nothing is published: the live site still drops all six
@@ -279,7 +280,7 @@ export function brokenBlocksSuite(label: string, factory: StoreFactory): void {
         Section,
         { kind: "surface" }
       >;
-      expect(s.catalogVersion).toBe("1.0");
+      expect(s.catalogVersion).toBe(CATALOG_VERSION);
       expect(s.components[1]).toEqual({ id: "h", component: "Text", props: { text: "Hello" } });
     });
 

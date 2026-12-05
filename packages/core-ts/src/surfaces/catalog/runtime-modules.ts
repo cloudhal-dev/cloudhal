@@ -3,7 +3,8 @@
  * compat gate's `runtime` section can pin the served names without core-ts importing
  * astro-renderer. astro-renderer's `test/runtime-modules.test.ts` checks this list equals each
  * module's `*_SCRIPT.path` and `*_SCRIPT_ALIASES`, so a new name or alias is written here too.
- * `binds` lists the `data-slot` values a module selects by (rule 9); none does yet. Data only.
+ * `binds` lists the `data-slot` values a module selects by (rule 9): today only `tabs` (RFC-0052 §6,
+ * markup 2), the first module that binds by slot alone. Data only.
  */
 
 export interface RuntimeModuleEntry {
@@ -50,5 +51,11 @@ export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Obj
       "/_cloudhal/surface.9.js",
       "/_cloudhal/surface.10.js",
     ],
+  },
+  // RFC-0052 §6: Tabs in markup 2; built from runtime-src/tabs.ts.
+  tabs: {
+    path: "/_cloudhal/tabs.1.js",
+    aliases: [],
+    binds: ["tabs", "tabs-list", "tabs-panel", "tabs-tab"],
   },
 });

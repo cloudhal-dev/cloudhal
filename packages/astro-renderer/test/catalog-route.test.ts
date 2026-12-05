@@ -2,7 +2,7 @@
  * RFC-0051 §3, the site Worker's side of the catalog handshake: `/__cloudhal/features` adds
  * `catalog: { version, hash }` and `GET /__cloudhal/catalog` answers the manifest, both on the
  * purge token and `no-store`; the manifest comes from the theme data's `blockTypes` (kit or not)
- * and is built once per isolate. The admin's side is in packages/cloudflare/test/catalog.test.ts.
+ * and is built once per isolate; `catalog.markup` is the theme's markup version (RFC-0052 §6). The admin's side is in packages/cloudflare/test/catalog.test.ts.
  */
 import type { BlockType } from "@cloudhal/core-ts/blocks";
 import { CATALOG_VERSION } from "@cloudhal/core-ts/surfaces";
@@ -13,6 +13,7 @@ import {
   FEATURES_PATH,
   featuresResponse,
   siteManifest,
+  siteMarkup,
   themeBlockTypes,
 } from "../src/catalog-route.ts";
 
@@ -46,6 +47,32 @@ describe("site Worker catalog handshake", () => {
       fields: expect.any(Number),
       catalog: { version: CATALOG_VERSION, hash: m?.hash },
     });
+  });
+
+  it("features adds the theme's markup version (RFC-0052 §6), read once per isolate", async () => {
+    const manifest = siteManifest(async () => ({ blockTypes: [testimonial] }));
+    const load = vi.fn(async () => ({ default: { markup: 2 } }));
+    const markup = siteMarkup(load);
+    for (let i = 0; i < 2; i++) {
+      const body = (await (
+        await featuresResponse(get(FEATURES_PATH), true, manifest, markup)
+      ).json()) as { catalog: Record<string, unknown> };
+      expect(body.catalog).toEqual({
+        version: CATALOG_VERSION,
+        hash: (await manifest())?.hash,
+        markup: 2,
+      });
+    }
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(await siteMarkup(async () => ({}))()).toBe(1);
+    // A theme module that does not load (or asks for markup 3): no markup, the rest unchanged.
+    const log = vi.fn();
+    const broken = siteMarkup(async () => ({ markup: 3 }), log);
+    const body = (await (
+      await featuresResponse(get(FEATURES_PATH), true, manifest, broken)
+    ).json()) as { catalog: Record<string, unknown> };
+    expect(body.catalog).toEqual({ version: CATALOG_VERSION, hash: (await manifest())?.hash });
+    expect(log).toHaveBeenCalled();
   });
 
   it("the catalog route answers the manifest with the theme's blocks, no-store", async () => {

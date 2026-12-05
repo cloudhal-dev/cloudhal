@@ -18,6 +18,7 @@ import type { ContentEntry, Site } from "@cloudhal/core-contracts";
 import type { BlockType, PropsSchema } from "@cloudhal/core-ts/blocks";
 import type { ResolvedChrome } from "@cloudhal/core-ts/chrome";
 import type { IconSet } from "@cloudhal/core-ts/icons";
+import type { MarkupVersion } from "@cloudhal/core-ts/surfaces";
 import type { CommentsView } from "../comments-view.ts";
 import type { RenderedFields } from "../fields.ts";
 import type { VirtualCloudhalConfig } from "../integration.ts";
@@ -71,6 +72,11 @@ export interface ViewOptions<S extends ViewThemeStrings = ViewThemeStrings> {
    * built-in surfaces can (the header stays solid over a theme's hero).
    */
   readonly blockTypes?: readonly BlockType[] | undefined;
+  /**
+   * RFC-0052 §6: the markup version the page's surfaces render in (`defineTheme({ markup })`, which
+   * kit mode passes here); 1 when left out.
+   */
+  readonly markup?: MarkupVersion | undefined;
 }
 
 /** What `getStaticPaths` reads: any `ViewOptions` will do. */

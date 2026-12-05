@@ -16,8 +16,8 @@ import type { MediaContext } from "../../src/media.ts";
 import { renderSurface } from "../../src/surfaces.ts";
 import { GALLERY_MEDIA } from "./primitive-gallery.ts";
 
-/** The markup versions a theme can render; 2 joins with RFC-0052 P3. */
-export const MARKUPS: readonly MarkupVersion[] = [1];
+/** The markup versions a theme can render (RFC-0052 §6: 2 since P3). */
+export const MARKUPS: readonly MarkupVersion[] = [1, 2];
 export const LOCALES = ["en", "ar", "de"] as const;
 export type GalleryLocale = (typeof LOCALES)[number];
 

@@ -28,6 +28,7 @@ const [open, close] = surfaceWrapper(
   tree.section,
   tree.live ? { data: tree.data, locale: media?.locale } : undefined,
   media?.locale,
+  media?.markup,
 );
 // RFC-0051 §4: a surface that does not hold together, or whose root is dropped, is one
 // placeholder (previews) or marker (the site) in its place.

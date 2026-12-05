@@ -36,3 +36,10 @@ export function servedModules(
   for (const m of modules) for (const p of [m.path, ...m.aliases]) served.set(p, m.code);
   return served;
 }
+
+/** A served module by name (`tabs` → `/_cloudhal/tabs.<n>.js`); throws for a name not served. */
+export function clientModule(name: string): ClientModule {
+  const m = CLIENT_MODULES.find((x) => x.name === name);
+  if (!m) throw new Error(`no client module named ${name}`);
+  return m;
+}

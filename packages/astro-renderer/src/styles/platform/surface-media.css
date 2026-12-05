@@ -136,6 +136,67 @@ ol.ch-list {
 .ch-tabs[data-overflow] > .ch-tabs__panels > .ch-tabs__panel {
   @apply flex flex-col gap-4;
 }
+/* Tabs in markup 2 (RFC-0052 §6), styled by slot only: a tablist of buttons the tabs module drives.
+   The server draws the first tab selected; until the module binds (`data-ch-pending`) the selected
+   tab's own border marks it, then a bar placed by `--ch-active-tab-inline-*` does. Unselected
+   panels are `hidden="until-found"`, which the browser hides. Without scripting the tablist goes
+   and every panel shows under its own label. */
+:where(.ch-surface, .ch-kit) [data-slot="tabs"] {
+  @apply flex flex-col;
+}
+:where(.ch-surface, .ch-kit) [data-slot="tabs-list"] {
+  @apply relative flex flex-wrap gap-x-1 border-b border-zinc-200;
+}
+:where(.ch-surface, .ch-kit) [data-slot="tabs-tab"] {
+  @apply -mb-px cursor-pointer rounded-t border-0 border-b-2 border-solid border-transparent bg-transparent px-4 py-2 text-sm font-medium text-zinc-600;
+  font-family: inherit;
+}
+:where(.ch-surface, .ch-kit) [data-slot="tabs-tab"][data-selected] {
+  @apply text-zinc-900;
+}
+:where(.ch-surface, .ch-kit)
+  [data-slot="tabs-list"][data-ch-pending]
+  > [data-slot="tabs-tab"][data-selected] {
+  @apply border-current;
+}
+/* The tab and its panel (a tab stop of its own, `tabindex="0"`) show focus alike. */
+:where(.ch-surface, .ch-kit) [data-slot="tabs-tab"]:focus-visible,
+:where(.ch-surface, .ch-kit) [data-slot="tabs-panel"]:focus-visible {
+  @apply outline-2 outline-offset-2;
+}
+:where(.ch-surface, .ch-kit) [data-slot="tabs-list"]:not([data-ch-pending])::after {
+  @apply absolute bg-zinc-900;
+  content: "";
+  inset-block-end: -1px;
+  inset-inline-start: var(--ch-active-tab-inline-start, 0);
+  inline-size: var(--ch-active-tab-inline-size, 0);
+  block-size: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(.ch-surface, .ch-kit) [data-slot="tabs-list"]:not(:root[data-ch-motion="none"] *)::after {
+    transition:
+      inset-inline-start 150ms ease,
+      inline-size 150ms ease;
+  }
+}
+:where(.ch-surface, .ch-kit) [data-slot="tabs-panel"][data-selected] {
+  @apply flex flex-col gap-4 pt-4;
+}
+:where(.ch-surface, .ch-kit) [data-slot="tabs-panel-label"] {
+  @apply hidden;
+}
+@media (scripting: none) {
+  :where(.ch-surface, .ch-kit) [data-slot="tabs-list"] {
+    @apply hidden;
+  }
+  :where(.ch-surface, .ch-kit) [data-slot="tabs-panel"] {
+    @apply flex flex-col gap-4 pt-4;
+    content-visibility: visible;
+  }
+  :where(.ch-surface, .ch-kit) [data-slot="tabs-panel-label"] {
+    @apply block text-sm font-medium text-zinc-900;
+  }
+}
 .ch-accordion {
   @apply divide-y divide-zinc-200 border-y border-zinc-200;
 }

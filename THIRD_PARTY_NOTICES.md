@@ -23,6 +23,7 @@ possible.
 | `scripts/a11y-patterns/patterns/disclosure.ts` | `packages/core/src/testing/pattern-controls.ts` (`disclosure`, `checkToggles`) | Mapped onto native `<details>`/`<summary>`; expanded state read from Chrome's accessibility tree |
 | `scripts/a11y-patterns/patterns/radio-group.ts` | `packages/core/src/testing/pattern-lists.ts` (`radioGroup`), `packages/core/src/testing/composite.ts` (`checkNavigation`, `expectStep`, `returnTo`) | Mapped onto native radios in a `<fieldset>`; arrows mirrored right to left |
 | `scripts/a11y-patterns/patterns/slider.ts` | `packages/core/src/testing/pattern-controls.ts` (`slider`, `checkSliderKeys`, `pressToward`) | Mapped onto native `<input type="range">`; the shown value must follow each key |
+| `scripts/a11y-patterns/patterns/tabs.ts` | `packages/core/src/testing/pattern-lists.ts` (`tabs`, `checkPanels`), `packages/core/src/testing/composite.ts` (`checkNavigation`, `expectStep`, `returnTo`) | Mapped onto markup 2's Tabs (RFC-0052 §6); automatic activation, so each arrow must also select and show its panel; arrows mirrored right to left |
 
 These are test scripts run in CI only (`scripts/a11y-patterns.ts`); no published package contains
 them. `scripts/a11y-patterns/patterns/carousel.ts` and `tooltip.ts` are not ported: UI SDK has no

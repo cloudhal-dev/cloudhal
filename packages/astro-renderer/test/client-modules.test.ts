@@ -5,7 +5,8 @@
  * The registry must serve exactly that until a module's version changes (then add its new path).
  * `chart.1.js` is `chartInner.toString()`, so its bytes follow the loader: `702ef34d2ad3` under
  * Node's type stripping (the CLI, `lock.json`), `7ca8199a97e8` under vitest's transform, pinned
- * here as in `chart.test.ts`.
+ * here as in `chart.test.ts`. Modules added since (built from `runtime-src`) are listed by the
+ * hash `lock.json` pins for them.
  */
 import { createHash } from "node:crypto";
 import { mkdtemp, readdir, readFile } from "node:fs/promises";
@@ -27,6 +28,8 @@ const BEFORE: Record<string, readonly string[]> = {
   b33e24cf5e81: ["prefs.1"],
   "4629ab435f22": ["search.1"],
   c304c0f46e4e: Array.from({ length: 11 }, (_, i) => `surface.${i + 1}`),
+  // RFC-0052 §6 (P3a): the tabs module.
+  "74262fa33531": ["tabs.1"],
 };
 const before = new Map(
   Object.entries(BEFORE).flatMap(([hash, names]) =>

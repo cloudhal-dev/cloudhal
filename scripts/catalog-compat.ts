@@ -94,7 +94,9 @@ function check(): number {
   if (report.ok) {
     const note = report.breaking.length
       ? ` (${report.breaking.length} breaking change(s), allowed by the major bump)`
-      : "";
+      : next.catalogVersion !== golden.catalogVersion
+        ? ` (a ${report.majorBumped ? "major" : "minor"} change: ${golden.catalogVersion} → ${next.catalogVersion})`
+        : "";
     console.log(`${head}: compatible${note}.`);
     return 0;
   }

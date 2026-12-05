@@ -40,8 +40,8 @@ const block = (name: string, extra: Partial<BlockType> = {}): BlockType => ({
 });
 
 describe("catalog versions", () => {
-  it("starts at 1.0, and unstamped data counts as 1.0", () => {
-    expect(CATALOG_VERSION).toBe("1.0");
+  it("is 1.1 since RFC-0052 P3, and unstamped data counts as 1.0", () => {
+    expect(CATALOG_VERSION).toBe("1.1");
     expect(UNSTAMPED_VERSION).toBe("1.0");
   });
 
@@ -146,7 +146,7 @@ describe("deprecated props (§1)", () => {
 describe("catalogPrompt tiers", () => {
   it("opens with the theme catalog and the core version, with no tier lines when all are stable", () => {
     const prompt = catalogPrompt(createCatalog({ name: "blog" }));
-    expect(prompt.split("\n")[0]).toBe("# Cloudhal surfaces — catalog blog@1 · core 1.0");
+    expect(prompt.split("\n")[0]).toBe("# Cloudhal surfaces — catalog blog@1 · core 1.1");
     expect(prompt).not.toContain("Prefer stable components");
     expect(prompt).not.toContain("Do not use:");
   });
