@@ -524,6 +524,54 @@ const CATALOG_1_2_DISPLAY = {
   [V2("timeline-title")]: ["--tw-font-weight", "font-weight", "margin"],
 };
 
+/**
+ * RFC-0055 §8 (catalog 1.2): Switch, styled by slot. No old copy drew these slots, so every copy
+ * gains all of it and nothing it draws today changes.
+ */
+const CATALOG_1_2_SWITCH = {
+  [V2("switch")]: [
+    "align-items",
+    "column-gap",
+    "cursor",
+    "display",
+    "grid-template-columns",
+    "row-gap",
+    "width",
+  ],
+  [V2("switch-control")]: [
+    "appearance",
+    "background-color",
+    "border-radius",
+    "cursor",
+    "height",
+    "margin",
+    "position",
+    "width",
+  ],
+  [`${V2("switch-control")}:before`]: [
+    "--tw-shadow",
+    "aspect-ratio",
+    "background-color",
+    "border-radius",
+    "box-shadow",
+    "content",
+    "inset-block",
+    "inset-inline-start",
+    "position",
+  ],
+  [`${V2("switch-control")}:checked`]: ["background-color"],
+  [`${V2("switch-control")}:checked:before`]: ["inset-inline-start"],
+  [`${V2("switch-control")}:focus-visible`]: ["outline", "outline-offset"],
+  [V2("switch-help")]: ["color", "font-size", "grid-column-start", "line-height"],
+  [`@media (forced-colors: active) › ${V2("switch-control")}`]: ["border"],
+  [`@media (forced-colors: active) › ${V2("switch-control")}:before`]: ["background"],
+  [`@media (forced-colors: active) › ${V2("switch-control")}:checked`]: ["background"],
+  [`@media (prefers-reduced-motion: no-preference) › ${V2("switch-control")}`]: ["transition"],
+  [`@media (prefers-reduced-motion: no-preference) › ${V2("switch-control")}:before`]: [
+    "transition",
+  ],
+};
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
   "v0.3.10": {
     ...KIT_LAYOUT,
@@ -538,6 +586,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_1,
     ...CATALOG_1_2,
     ...CATALOG_1_2_DISPLAY,
+    ...CATALOG_1_2_SWITCH,
   },
   "v0.4.0": {
     ...KIT_LAYOUT,
@@ -552,6 +601,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_1,
     ...CATALOG_1_2,
     ...CATALOG_1_2_DISPLAY,
+    ...CATALOG_1_2_SWITCH,
   },
   "v0.5.0": {
     ...KIT_LAYOUT,
@@ -566,6 +616,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_1,
     ...CATALOG_1_2,
     ...CATALOG_1_2_DISPLAY,
+    ...CATALOG_1_2_SWITCH,
   },
   "v0.8.0": {
     ...KIT_LAYOUT,
@@ -580,6 +631,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_1,
     ...CATALOG_1_2,
     ...CATALOG_1_2_DISPLAY,
+    ...CATALOG_1_2_SWITCH,
   },
 };
 

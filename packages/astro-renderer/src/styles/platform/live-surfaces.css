@@ -92,6 +92,54 @@ button.ch-button--secondary {
   @apply size-4;
   accent-color: var(--ch-color-brand);
 }
+/* RFC-0055 §8 (catalog 1.2): Switch, a native checkbox drawn as a track and thumb. The thumb
+   moves with a logical inset, so it starts at the inline start and mirrors in RTL; on and off
+   follow :checked, which the browser owns. */
+:where(.ch-surface, .ch-kit) [data-slot="switch"] {
+  @apply grid w-fit cursor-pointer grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1;
+}
+:where(.ch-surface, .ch-kit) [data-slot="switch-control"] {
+  @apply relative m-0 h-5 w-9 cursor-pointer rounded-full bg-zinc-500;
+  appearance: none;
+}
+:where(.ch-surface, .ch-kit) [data-slot="switch-control"]::before {
+  @apply absolute aspect-square rounded-full bg-white shadow-sm;
+  content: "";
+  inset-block: 0.125rem;
+  inset-inline-start: 0.125rem;
+}
+:where(.ch-surface, .ch-kit) [data-slot="switch-control"]:checked {
+  background-color: var(--ch-color-brand);
+}
+:where(.ch-surface, .ch-kit) [data-slot="switch-control"]:checked::before {
+  inset-inline-start: calc(100% - 1.125rem);
+}
+:where(.ch-surface, .ch-kit) [data-slot="switch-control"]:focus-visible {
+  outline: 2px solid var(--ch-color-brand);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(.ch-surface, .ch-kit) [data-slot="switch-control"],
+  :where(.ch-surface, .ch-kit) [data-slot="switch-control"]::before {
+    transition:
+      background-color 150ms ease,
+      inset-inline-start 150ms ease;
+  }
+}
+@media (forced-colors: active) {
+  :where(.ch-surface, .ch-kit) [data-slot="switch-control"] {
+    border: 1px solid CanvasText;
+  }
+  :where(.ch-surface, .ch-kit) [data-slot="switch-control"]::before {
+    background: CanvasText;
+  }
+  :where(.ch-surface, .ch-kit) [data-slot="switch-control"]:checked {
+    background: Highlight;
+  }
+}
+:where(.ch-surface, .ch-kit) [data-slot="switch-help"] {
+  @apply col-start-2 text-sm text-zinc-600;
+}
 .ch-radio {
   @apply m-0 grid min-w-0 gap-1.5 border-0 p-0;
 }

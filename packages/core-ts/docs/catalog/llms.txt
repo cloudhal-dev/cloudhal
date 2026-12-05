@@ -58,6 +58,7 @@ Surfaces are page sections written as data (RFC-0020). Agents read the catalog t
 - [Select](components/Select.md): pick one from a long list of options
 - [Checkbox](components/Checkbox.md): let the reader switch one option on or off
 - [RadioGroup](components/RadioGroup.md): let the reader pick one of a few labelled options
+- [Switch](components/Switch.md): turn one option on or off in a tool
 
 ## Compare
 

@@ -98,6 +98,7 @@ describe("theme block tiers (Decision 4)", () => {
       "Meter",
       "Rating",
       "Avatar",
+      "Switch",
       "beta-map",
     ]);
   });

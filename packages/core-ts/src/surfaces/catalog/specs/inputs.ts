@@ -1,6 +1,6 @@
 /**
  * Input primitives (RFC-0020 §2, RFC-0022 §2): Toggle, Select, Slider and the local inputs
- * NumberField, TextField, Checkbox, RadioGroup. They write only to the surface's data, in the
+ * NumberField, TextField, Checkbox, RadioGroup and (catalog 1.2) Switch. They write only to the surface's data, in the
  * reader's browser.
  */
 import { label, schema } from "../props.ts";
@@ -98,14 +98,14 @@ export const TOGGLE = definePrimitive({
     not: "options that need longer labels or a list look → RadioGroup; more than 8 → Select",
     aliases: ["SegmentedControl"],
     suggestFor: ["ToggleGroup", "ButtonGroup"],
-    cues: ["monthly", "yearly", "billing", "switch", "toggle"],
+    cues: ["monthly", "yearly", "billing", "segmented", "toggle"],
   },
   docs: {
     summary: "A row of 2–8 short options, one chosen, written to the path value is bound to.",
     tier: "extended",
     topics: ["inputs", "bindings"],
     dont: [
-      "Don't use Toggle for a single on/off choice → Checkbox",
+      "Don't use Toggle for a single on/off choice → Switch or Checkbox",
       "Don't fake a Toggle with Buttons or Text",
     ],
     a11y: "Native radios: a fieldset whose legend is the label, one radio per option (visually hidden, its text styled as the button); arrow keys move the choice. Without a label the radios sit in a plain unnamed group.",
@@ -535,7 +535,6 @@ export const CHECKBOX = definePrimitive({
       "include an extra in a result, like VAT or an add-on",
     ],
     not: "one of several options → RadioGroup or Toggle",
-    suggestFor: ["Switch"],
     cues: ["include", "optional", "extra", "checkbox", "vat"],
   },
   docs: {
@@ -665,5 +664,77 @@ export const RADIO_GROUP = definePrimitive({
     option: { tag: "label", legacyClass: "ch-radio__option" },
     input: { tag: "input", native: ["checked"] },
     ...FIELD_HELP,
+  },
+});
+
+/**
+ * RFC-0055 §8 (catalog 1.2): an on/off switch in local mode, a native checkbox with
+ * `role="switch"`. Not Toggle (a choice among a few options): no alias maps one to the other.
+ * Form mode (`name`, `required`) comes with RFC-0053's fields.
+ */
+export const SWITCH = definePrimitive({
+  name: "Switch",
+  title: { en: "Switch", tr: "Anahtar" },
+  description: {
+    en: "Turns one setting of a tool on or off; bind checked: {path}.",
+    tr: "Bir aracın tek bir ayarını açar veya kapatır; checked'i {path} ile bağlayın.",
+  },
+  category: "interactive",
+  props: schema(
+    {
+      label: {
+        ...label(120),
+        description: {
+          en: "What the switch turns on (e.g. Show prices with VAT); it names the switch.",
+          tr: "Anahtarın neyi açtığı (ör. Fiyatları KDV'li göster); anahtarın adıdır.",
+        },
+      },
+      checked: {
+        type: "boolean",
+        description: {
+          en: "Whether it is on; bind it ({path}) to a true or false in the data so results can use it.",
+          tr: "Açık olup olmadığı; sonuçlar kullanabilsin diye verideki bir true/false'a {path} ile bağlayın.",
+        },
+      },
+      help: {
+        ...help,
+        description: {
+          en: "A line under the switch saying what changes; screen readers read it with the switch.",
+          tr: "Anahtarın altında neyin değiştiğini söyleyen satır; ekran okuyucular anahtarla birlikte okur.",
+        },
+      },
+    },
+    ["label", "checked"],
+  ),
+  children: "none",
+  example: { props: { label: "Show yearly prices", checked: { path: "/yearly" } } },
+  since: "1.2",
+  stability: "experimental",
+  intent: {
+    job: "decide",
+    needs: ["turn one option on or off in a tool"],
+    not: "one of several options → Toggle or RadioGroup; a ticked extra in a list → Checkbox",
+    suggestFor: ["ToggleSwitch", "OnOff"],
+    cues: ["on/off", "enable", "turn on", "dark mode"],
+  },
+  docs: {
+    summary:
+      "A native checkbox drawn as a switch (role switch); on or off is written as true or false to the path checked is bound to.",
+    tier: "extended",
+    topics: ["inputs", "calculators"],
+    dont: [
+      "Don't use Switch to pick one of several options → Toggle or RadioGroup",
+      "Don't use Switch for consent or terms: nothing is sent anywhere",
+    ],
+    a11y: "A native checkbox with role switch inside its label, named by the label alone and described by help; Space turns it on or off and screen readers say on or off.",
+    noJs: "The switch can be flipped, but nothing that depends on it changes; the surface shows a note that the tool needs JavaScript.",
+  },
+  slot: "switch",
+  traits: { input: { model: "checked" } },
+  parts: {
+    root: { tag: "label" },
+    control: { tag: "input", role: "switch", native: ["checked"] },
+    label: { tag: "span" },
+    help: { tag: "span" },
   },
 });

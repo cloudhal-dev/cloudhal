@@ -1,7 +1,7 @@
 {
-  "index": 825,
-  "core": 3314,
-  "full": 10794,
+  "index": 841,
+  "core": 3330,
+  "full": 10952,
   "chunks": {
     "Stack": 68,
     "Row": 98,
@@ -22,7 +22,7 @@
     "Icon": 126,
     "Quote": 98,
     "List": 91,
-    "Toggle": 143,
+    "Toggle": 146,
     "Select": 128,
     "Slider": 124,
     "Chart": 298,
@@ -53,6 +53,7 @@
     "Meter": 201,
     "Rating": 179,
     "Avatar": 141,
+    "Switch": 139,
     "callout": 65,
     "button": 68,
     "embed": 75,

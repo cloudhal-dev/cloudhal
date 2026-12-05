@@ -55,5 +55,5 @@ The options show with the starting value chosen and can be clicked, but nothing 
 
 ## Don't
 
-- Don't use Toggle for a single on/off choice → Checkbox
+- Don't use Toggle for a single on/off choice → Switch or Checkbox
 - Don't fake a Toggle with Buttons or Text

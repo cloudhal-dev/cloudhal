@@ -26,6 +26,7 @@ import {
   RADIO_GROUP,
   SELECT,
   SLIDER,
+  SWITCH,
   TEXT_FIELD,
   TOGGLE,
 } from "./inputs.ts";
@@ -91,4 +92,6 @@ export const SPECS: readonly PrimitiveSpec[] = Object.freeze([
   METER,
   RATING,
   AVATAR,
+  // inputs (catalog 1.2, RFC-0055 §8)
+  SWITCH,
 ] as PrimitiveSpec[]);

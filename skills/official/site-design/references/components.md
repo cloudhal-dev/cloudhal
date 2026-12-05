@@ -103,6 +103,8 @@ Pick a component by what the reader needs to do, then read its reference (`get_c
   - not for: one of several options → RadioGroup or Toggle
 - let the reader pick one of a few labelled options; choose a plan, level or size that changes a result → **RadioGroup**
   - not for: more than 8 options → Select; short single words in a compact row → Toggle
+- turn one option on or off in a tool → **Switch**
+  - not for: one of several options → Toggle or RadioGroup; a ticked extra in a list → Checkbox
 
 ## Compare
 

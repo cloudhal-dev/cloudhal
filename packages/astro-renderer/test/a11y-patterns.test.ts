@@ -252,6 +252,7 @@ describe("the planned pages (RFC-0052 §8: the gallery, platform.css, the module
       "disclosure",
       "radio-group",
       "slider",
+      "switch",
       "tabs",
       "tooltip",
     ]);
