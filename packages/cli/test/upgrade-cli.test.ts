@@ -30,6 +30,8 @@ afterEach(() => {
 });
 
 const NEXT = "0.13.0";
+// The next release's specs. Each differs from the starter's own (wrangler a future 4.x), so a
+// Dependabot bump of the starter never makes one equal by accident.
 const SPECS = {
   "@cloudhal/astro-renderer": NEXT,
   "@cloudhal/cli": NEXT,
@@ -37,7 +39,7 @@ const SPECS = {
   "@cloudhal/core-ts": NEXT,
   astro: "7.5.0",
   "@astrojs/cloudflare": "14.5.0",
-  wrangler: "^4.170.0",
+  wrangler: "^4.999.0",
   tailwindcss: "^4.4.0",
   "@tailwindcss/vite": "^4.4.0",
   "better-sqlite3": "13.3.0",
@@ -119,7 +121,7 @@ describe("cloudhal upgrade: a run", () => {
     expect(deps.astro).toBe("7.5.0");
     expect(deps["@cloudhal/cli"]).toBe(NEXT);
     const dev = pkg.devDependencies as Record<string, string>;
-    expect(dev).toMatchObject({ wrangler: "^4.170.0", "@cloudhal/cloudflare": NEXT });
+    expect(dev).toMatchObject({ wrangler: "^4.999.0", "@cloudhal/cloudflare": NEXT });
     expect(dev["@biomejs/biome"]).toBe("2.6.9");
     expect((await readJson(dir, MANIFEST_FILE)).starter).toEqual({ name: "blog", version: NEXT });
     const changed = changedPaths(before, await snapshotFiles(dir));
