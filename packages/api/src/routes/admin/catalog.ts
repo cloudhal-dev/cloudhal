@@ -13,6 +13,9 @@
  * 3. Not matched in time: an audit row with outcome `error`, and 409 `catalog_pending` with the
  *    hash the site reported (none: the Worker gave no manifest). The CLI warns and the deploy
  *    goes on: this never fails a deploy.
+ *
+ * A deployment that asks no site Worker for its catalog (no `CatalogSupport`: a local admin, a
+ * test) answers 409 `catalog_unavailable` at once, without waiting or an audit row.
  */
 import { checkPublishedBlocks } from "@cloudhal/core-ts";
 import { siteCatalogOf } from "@cloudhal/core-ts/surfaces";
@@ -47,6 +50,15 @@ export function catalogAdminRoutes(): Hono<Env> {
       throw badRequest("a JSON body { hash, attempts? }: the manifest hash the deploy built");
     const attempts = attemptsOf(b.attempts);
     if (!(await store.getSite(siteId))) throw notFound("site not found");
+    if (!store.catalog)
+      return c.json(
+        {
+          error: "catalog_unavailable",
+          message: "this deployment does not ask its site Workers for their catalog",
+        },
+        409,
+        NO_STORE,
+      );
     const started = Date.now();
     let reported: string | undefined;
     let version = "";

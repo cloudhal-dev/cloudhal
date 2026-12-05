@@ -175,6 +175,18 @@ export function describeBrokenBlocksApi(label: string, factory: BrokenBlocksApiF
         actor: { id: "sys_operator01" },
         input: expect.objectContaining({ broken: 1, hash: HASH }),
       });
+      // no site Worker to ask (a local admin): at once, no audit row
+      const local = createApi({
+        store: new SiteGraphStore({ sql, blobs, blocks: AFTER }),
+        admin: { deployToken: TOKEN, storage: { sql, blobs } },
+      });
+      const none = await local.request(`/api/admin/sites/${siteId}/catalog/check`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+        body: JSON.stringify({ hash: HASH }),
+      });
+      expect(none.status).toBe(409);
+      expect(await none.json()).toMatchObject({ error: "catalog_unavailable" });
     });
   });
 }
