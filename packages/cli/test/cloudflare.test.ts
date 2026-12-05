@@ -239,7 +239,7 @@ describe("Site Worker on workerd", () => {
     expect(news.headers.get("x-cloudhal-snapshot")).toBe(snap.id);
     expect(html).toContain("<h1>News</h1>");
     expect(html).not.toContain('name="robots"');
-    expect(html).toContain('<a href="/category/news/page/2" rel="next">');
+    expect(html).toContain('<a href="/category/news/page/2" rel="next"');
     const tags = news.headers.get("cache-tag")?.split(",") ?? [];
     expect(tags).toContain(`cloudhal-site-${siteId}`);
     expect(tags).toContain(`cloudhal-term-${fx.news.id}`);

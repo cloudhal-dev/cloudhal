@@ -315,7 +315,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
     expect(news).toContain('"@type":"CollectionPage"');
     expect(news).toContain('"@type":"BreadcrumbList"');
     expect(news).toContain('href="/posts/hello-world"');
-    expect(news).toContain('<a href="/category/news/page/2" rel="next">');
+    expect(news).toContain('<a href="/category/news/page/2" rel="next"');
     expect(news).toMatch(
       /<link rel="alternate" type="application\/rss\+xml" title="News · [^"]+" href="[^"]+\/category\/news\/rss\.xml">/,
     );

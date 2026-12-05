@@ -172,6 +172,13 @@ a.ch-chip {
 .ch-pagination a {
   @apply font-medium text-zinc-900 underline-offset-4 hover:underline;
 }
+/* RFC-0055 §2: the kit's list of pages keeps the row above; an end without a link stays empty. */
+.ch-pagination [data-slot="pagination-list"] {
+  @apply m-0 flex w-full list-none items-center justify-between p-0;
+}
+.ch-pagination [data-disabled] {
+  @apply invisible;
+}
 .ch-related {
   @apply border-t border-zinc-200 pt-6;
 }

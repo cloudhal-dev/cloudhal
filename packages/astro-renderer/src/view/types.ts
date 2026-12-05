@@ -23,6 +23,7 @@ import type { CommentsView } from "../comments-view.ts";
 import type { RenderedFields } from "../fields.ts";
 import type { VirtualCloudhalConfig } from "../integration.ts";
 import type { KitBarWords, KitChromeWords, KitLayoutProps, KitSearchForm } from "../kit-layout.ts";
+import type { PaginationLinks } from "../kit-pagination.ts";
 import type { KitStrings } from "../kit-words.ts";
 import type { MediaContext } from "../media.ts";
 import type { ActiveNavItem, CollectionIndexHook } from "../navigation.ts";
@@ -154,4 +155,9 @@ export interface ThemeView<S extends ViewThemeStrings = ViewThemeStrings> {
   readonly related: ContentEntry[];
   readonly comments: CommentsView | undefined;
   readonly fields: RenderedFields | undefined;
+  /**
+   * RFC-0055 §2: an archive's or search results' pages, for `KitPagination`; undefined on other
+   * routes and on a single page.
+   */
+  readonly pagination: PaginationLinks | undefined;
 }

@@ -14,6 +14,7 @@ import {
 } from "../../../scripts/i18n-exchange/checks.ts";
 import { fenced, reportOf, unregisteredFolders } from "../../../scripts/i18n-exchange/report.ts";
 import { align } from "../../../scripts/i18n-exchange.ts";
+import { KIT_CATALOG } from "../../astro-renderer/src/kit-strings/catalog.ts";
 
 const args = (en: string, tr: string) => argumentProblems(compileMessage(en), compileMessage(tr));
 
@@ -143,6 +144,32 @@ describe("import report", () => {
       expect(unregisteredFolders(path.join(dir, "none"), ["en"])).toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("the kit's plurals (RFC-0055 §1.4)", () => {
+  type Tree = { [key: string]: string | Tree };
+  const plurals = (tree: Tree, at = ""): string[] =>
+    Object.entries(tree).flatMap(([k, v]) =>
+      typeof v === "string"
+        ? v.includes(", plural,")
+          ? [`${at}${k}`]
+          : []
+        : plurals(v, `${at}${k}.`),
+    );
+  const english = KIT_CATALOG.en?.messages as unknown as Tree;
+
+  it("round-trip through export and import unchanged in every language", () => {
+    expect(plurals(english).length).toBeGreaterThan(0);
+    for (const [locale, entry] of Object.entries(KIT_CATALOG)) {
+      const tree = entry.messages as unknown as Tree;
+      const errors: string[] = [];
+      // `pnpm i18n:export` writes the tree as JSON; `pnpm i18n:import` aligns it with English
+      const back = align(english, JSON.parse(JSON.stringify(tree)), "", errors);
+      expect(errors, locale).toEqual([]);
+      expect(plurals(back), locale).toEqual(plurals(english));
+      expect(back, locale).toEqual(tree);
     }
   });
 });
