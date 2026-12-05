@@ -39,6 +39,8 @@ export interface PaginationOptions {
   readonly variant?: "numbers" | "compact" | undefined;
   /** Pages shown on each side of the current one (0–2; 1 when left out). */
   readonly siblings?: number | undefined;
+  /** Where the links sit in their row (`data-align`); the Pagination primitive's `align`. */
+  readonly align?: "start" | "center" | "end" | undefined;
   /** A theme's frozen class for the `nav` (the starter's `ch-pagination`). */
   readonly className?: string | undefined;
   readonly words?: PaginationWords | undefined;
@@ -74,8 +76,9 @@ export function paginationHtml(links: PaginationLinks, options: PaginationOption
               )}"${item === page ? ' aria-current="page" data-current' : ""}>${n(item)}</a></li>`,
         );
   const cls = options.className ? ` class="${escapeHtml(options.className)}"` : "";
+  const align = options.align ? ` data-align="${options.align}"` : "";
   return [
-    `<nav${cls} data-slot="pagination" data-variant="${options.variant ?? "numbers"}" aria-label="${escapeHtml(label)}">`,
+    `<nav${cls} data-slot="pagination" data-variant="${options.variant ?? "numbers"}"${align} aria-label="${escapeHtml(label)}">`,
     '<ul data-slot="pagination-list">',
     end("pagination-previous", previous, page > 1 ? page - 1 : undefined, "prev"),
     ...middle,

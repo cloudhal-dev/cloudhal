@@ -1,6 +1,6 @@
 # Cloudhal surface catalog
 
-> The built-in primitives of Cloudhal surfaces, catalog 1.1: what each is for, its props, an example, its parts and states, accessibility and what readers see without JavaScript. Generated from the primitive specs.
+> The built-in primitives of Cloudhal surfaces, catalog 1.2: what each is for, its props, an example, its parts and states, accessibility and what readers see without JavaScript. Generated from the primitive specs.
 
 Surfaces are page sections written as data (RFC-0020). Agents read the catalog through MCP `get_catalog`; these files are the same text, for the installed version.
 
@@ -67,6 +67,7 @@ Surfaces are page sections written as data (RFC-0020). Agents read the catalog t
 ## Navigate
 
 - [Link](components/Link.md): link to another page in a plain style
+- [Pagination](components/Pagination.md): page through a long list of posts
 
 ## Optional
 

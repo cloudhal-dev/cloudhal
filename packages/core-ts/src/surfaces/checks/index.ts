@@ -7,6 +7,7 @@ import { isObj, SURFACE_LIMITS } from "../shared.ts";
 import { checkCarousels } from "./carousel.ts";
 import { checkComponent } from "./component.ts";
 import { indexComponents, linkChildren, unreachableFrom } from "./graph.ts";
+import { checkPagePagination, checkPagination } from "./pagination.ts";
 import { checkData, type SurfaceCheck } from "./props.ts";
 import { checkImages, checkMorphsAmbientsSteps, checkOverlays } from "./rules.ts";
 
@@ -39,6 +40,7 @@ export function checkSurface(surface: SurfaceSection, catalog: Catalog): Surface
   checkImages(g);
   checkCarousels(g);
   checkMorphsAmbientsSteps(g);
+  checkPagination(components, surface.data, issues);
   const unreachable = unreachableFrom(g, SURFACE_LIMITS.depth);
   checkData(surface.data, issues);
   return { issues, unknown, unreachable };
@@ -66,6 +68,7 @@ export function checkPageSurfaces(
     for (const issue of checkSurface(s, catalog).issues)
       out.push({ ...issue, path: `/sections/${i}${issue.path}` });
   });
+  checkPagePagination(sections, out);
   // RFC-0027 27d: one thing turning on its own per page, at most.
   let playing = 0;
   sections.forEach((s, i) => {

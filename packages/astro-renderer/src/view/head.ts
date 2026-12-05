@@ -16,9 +16,11 @@ import {
   entryHead,
   type HeadMeta,
   pageHead,
+  pageLabel,
   searchHead,
   withStructuredData,
 } from "../seo.ts";
+import { pagedPath } from "../surfaces/paging.ts";
 import type { EntryTaxonomy } from "../taxonomy.ts";
 import { themeVariables } from "../theme-settings.ts";
 import type { Resolved } from "./resolve.ts";
@@ -60,10 +62,31 @@ export interface HeadInput {
 }
 
 /** The route's own head, before structured data and localization. */
+/**
+ * RFC-0055 §2: page n of a paged page as its own page: self-canonical at `/…/page/<n>`, its title
+ * " – Page n" in the page's language, no description (page 1 has it).
+ */
+function pagedPage(page: Page, n: number, locale: string): Page {
+  const label = pageLabel(locale, n);
+  const { canonical: _own, description: _first, ...seo } = page.seo ?? {};
+  return {
+    ...page,
+    path: pagedPath(page.path, n),
+    title: `${page.title} – ${label}`,
+    seo: { ...seo, ...(page.seo?.title ? { title: `${page.seo.title} – ${label}` } : {}) },
+  };
+}
+
 function routeHead(input: HeadInput): HeadMeta {
   const { resolved, origin, media, t } = input;
   const { site, route, locale, path, isMenu, comments } = resolved;
-  if (route.kind === "page") return pageHead(site, route.page, origin, media);
+  if (route.kind === "page")
+    return pageHead(
+      site,
+      route.paged ? pagedPage(route.page, route.paged, locale) : route.page,
+      origin,
+      media,
+    );
   if (route.kind === "entry")
     return entryHead(
       site,

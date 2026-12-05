@@ -10,6 +10,7 @@ import { EMBED_HEADER, usesEmbeds } from "../embed-client.ts";
 import { contentListEntries } from "../entry-query.ts";
 import type { RenderedFields } from "../fields.ts";
 import type { MediaContext } from "../media.ts";
+import { loadPagedSources, pagedLinks, type SurfacePaging } from "../surfaces/paging.ts";
 import { loadSurfaceSources, surfaceSources } from "../surfaces/tree.ts";
 import { type EntryTaxonomy, entryTaxonomy, relatedEntries } from "../taxonomy.ts";
 import type { ViewMenus } from "./menus.ts";
@@ -23,6 +24,8 @@ export interface RouteData {
   readonly terms: EntryTaxonomy;
   readonly related: ContentEntry[];
   readonly fields: RenderedFields | undefined;
+  /** RFC-0055 §2: the page's paged source and its Pagination's links (`MediaContext.paging`). */
+  readonly paging?: SurfacePaging | undefined;
 }
 
 export interface RouteDataInput {
@@ -43,6 +46,7 @@ export async function loadRouteData(astro: ViewAstro, input: RouteDataInput): Pr
   let terms = entryTaxonomy(undefined, { tags: [] });
   let related: ContentEntry[] = [];
   let fields: RenderedFields | undefined;
+  let paging: SurfacePaging | undefined;
   if (route.kind === "page") {
     tags.push(nodeCacheTag(route.page.id));
     // Lists of the site's entries change with any entry: the site's list tag covers them.
@@ -52,8 +56,17 @@ export async function loadRouteData(astro: ViewAstro, input: RouteDataInput): Pr
       )
     )
       tags.push(listCacheTag(site.id));
-    // Generated UI (RFC-0020 §3): entry sources load from the same source as the page.
-    surfaces = await loadSurfaceSources(source, route.page.sections);
+    // Generated UI (RFC-0020 §3): entry sources load from the same source as the page; a paged
+    // one (RFC-0055 §2) from this page's first entry. Every page carries the site's list tag, so
+    // any publish purges them all.
+    const paged = await loadPagedSources(source, route.page.sections, route.paged ?? 1);
+    surfaces = paged.sources;
+    if (paged.paged)
+      paging = {
+        section: paged.paged.section,
+        key: paged.paged.key,
+        links: pagedLinks(route.page.path, route.paged ?? 1, paged.paged.pages),
+      };
     // Each collection's newest entries; a section with a `filter` (RFC-0002 §5) or `where`/`orderBy`
     // (RFC-0042 §4) lists its own, keyed by section id.
     entries = await contentListEntries(source, route.page.sections, locale);
@@ -96,5 +109,13 @@ export async function loadRouteData(astro: ViewAstro, input: RouteDataInput): Pr
       usesEmbeds({ markdown: route.entry.body.value }))
   )
     astro.response.headers.set(EMBED_HEADER, "1");
-  return { entries, surfaces, regionSources, terms, related, fields };
+  return {
+    entries,
+    surfaces,
+    regionSources,
+    terms,
+    related,
+    fields,
+    ...(paging ? { paging } : {}),
+  };
 }

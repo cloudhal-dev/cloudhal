@@ -305,6 +305,49 @@ const CATALOG_1_1 = {
   [`${V2("text-field-error")}:empty`]: ["display"],
 };
 
+/**
+ * RFC-0055 §2 (catalog 1.2): Pagination and the kit's paging, styled by slot. No old copy drew
+ * `data-slot="pagination…"` (archives drew their own `.ch-pagination` links), so every copy gains
+ * all of it and nothing it draws today changes.
+ */
+const ENDS = ["align-items", "display", "padding-block", "padding-inline"];
+const CATALOG_1_2 = {
+  [`${V2("pagination")}[data-align="center"] [data-slot="pagination-list"]`]: ["justify-content"],
+  [`${V2("pagination")}[data-align="end"] [data-slot="pagination-list"]`]: ["justify-content"],
+  [V2("pagination-ellipsis")]: ["color"],
+  [V2("pagination-item")]: [
+    "--tw-numeric-spacing",
+    "align-items",
+    "border-radius",
+    "display",
+    "font-variant-numeric",
+    "justify-content",
+    "min-width",
+    "padding-block",
+    "padding-inline",
+    "text-decoration-line",
+  ],
+  [`${V2("pagination-item")}[data-current]`]: [
+    "--tw-font-weight",
+    "background",
+    "color",
+    "font-weight",
+  ],
+  [V2("pagination-list")]: [
+    "align-items",
+    "display",
+    "flex-wrap",
+    "gap",
+    "list-style-type",
+    "margin",
+    "padding",
+  ],
+  [V2("pagination-next")]: ENDS,
+  [`${V2("pagination-next")}[data-disabled]`]: ["color"],
+  [V2("pagination-previous")]: ENDS,
+  [`${V2("pagination-previous")}[data-disabled]`]: ["color"],
+};
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
   "v0.3.10": {
     ...KIT_LAYOUT,
@@ -317,6 +360,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...DROPPED,
     ...TABS_V2,
     ...CATALOG_1_1,
+    ...CATALOG_1_2,
   },
   "v0.4.0": {
     ...KIT_LAYOUT,
@@ -329,6 +373,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...DROPPED,
     ...TABS_V2,
     ...CATALOG_1_1,
+    ...CATALOG_1_2,
   },
   "v0.5.0": {
     ...KIT_LAYOUT,
@@ -341,6 +386,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...DROPPED,
     ...TABS_V2,
     ...CATALOG_1_1,
+    ...CATALOG_1_2,
   },
   "v0.8.0": {
     ...KIT_LAYOUT,
@@ -353,6 +399,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...DROPPED,
     ...TABS_V2,
     ...CATALOG_1_1,
+    ...CATALOG_1_2,
   },
 };
 

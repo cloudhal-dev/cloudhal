@@ -16,6 +16,7 @@ import type { IconSet } from "@cloudhal/core-ts/icons";
 import { formatBytes, MEDIA_TYPES, mediaPath } from "@cloudhal/core-ts/media";
 import type { MarkupVersion } from "@cloudhal/core-ts/surfaces";
 import { shownAssetUrl } from "./preview-media.ts";
+import type { SurfacePaging } from "./surfaces/paging.ts";
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -67,6 +68,8 @@ export interface MediaContext {
     | undefined;
   /** RFC-0052 §6: the markup version primitives render (1 until a theme opts into 2). */
   readonly markup?: MarkupVersion | undefined;
+  /** RFC-0055 §2: the page's paged source and the links its Pagination draws. */
+  readonly paging?: SurfacePaging | undefined;
 }
 
 export interface ImageAttributeOptions {
