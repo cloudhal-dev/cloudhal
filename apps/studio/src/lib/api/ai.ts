@@ -53,6 +53,8 @@ export type BuildTurnEvent =
   | { type: "writing"; components: string[] }
   /** RFC-0054 §3: the model asked for these docs (components, `topic:<id>`). */
   | { type: "docs"; names: string[] }
+  /** RFC-0054 §5: refusals only a person can fix, once per code (shown, never retried). */
+  | { type: "needsPerson"; needs: { code: string; action: string }[] }
   /** RFC-0021 21c: the page was rendered and the model looks at it (failed check ids). */
   | { type: "look"; failed: string[]; images: number }
   /** Components added but not linked into a parent's children (they do not show yet). */

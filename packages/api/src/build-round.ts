@@ -27,7 +27,7 @@ const MAX_HELD = 8;
  * Issues a later step can resolve: a missing root, a child id not added yet, a container that has
  * fewer children than it needs so far (carousel slides, a marquee's items).
  */
-const WAITING =
+export const WAITING =
   /^(one component has id "root"|no component "|a [a-z]+ carousel needs at least \d+ slides|at least \d+ children to scroll)/;
 /** While a step is held, a path into what it adds does not exist yet. */
 const WAITING_WHILE_HELD = /the path does not exist$/;
@@ -118,6 +118,8 @@ export function turnSteps(deps: BuildTurnDeps, state: TurnState) {
       ? refusal.issues.map(issueText)
       : refusal.issues.map((i) => i.message);
     deps.emit({ type: "step", ok: false, issues });
+    // RFC-0054 §5: only a person can fix these; they are shown to the person, not retried.
+    if (refusal.needsPerson.length) deps.emit({ type: "needsPerson", needs: refusal.needsPerson });
     await notifyBuild(() =>
       deps.build?.patchRejected({
         siteId: deps.siteId,
@@ -129,7 +131,7 @@ export function turnSteps(deps: BuildTurnDeps, state: TurnState) {
     );
     // A stale write means someone else saved: read the page again for the next step.
     if (!refusal.checked) state.page = await deps.load().catch(() => state.page);
-    return issues;
+    return issues.filter((_, n) => !refusal.issues[n]?.person);
   };
 
   /** What still waits at the end of a round is refused with what it waits for. */

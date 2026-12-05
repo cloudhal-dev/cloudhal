@@ -91,7 +91,12 @@ describe("a runtime collision", () => {
     ]);
     // The built-in's schema decides: the theme's `label` is not a callout prop.
     expect(registry.checkSection("callout", { label: "x" })).toEqual([
-      { path: "label", message: "not a prop; the props are tone, title, content" },
+      {
+        path: "label",
+        message:
+          "not a prop. The props are tone (info|success|warning|…), title, content (markdown)",
+        reason: "unknown_prop",
+      },
     ]);
     registry.get("callout");
     registry.list();

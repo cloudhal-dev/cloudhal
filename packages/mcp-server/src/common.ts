@@ -401,7 +401,9 @@ export async function autoSnapshot(
 
 /** What to do next, per invariant (RFC-0002 §3). */
 function invariantHint(e: InvariantError): string | undefined {
-  const field = fieldHint(e.code, e.details) ?? catalogHint(e.code);
+  const issues = Array.isArray(e.details.issues) ? (e.details.issues as unknown[]) : [];
+  const person = issues.some((i) => typeof i === "object" && i !== null && "needsPerson" in i);
+  const field = fieldHint(e.code, e.details) ?? catalogHint(e.code, person);
   if (field) return field;
   const key = typeof e.details.taxonomy === "string" ? e.details.taxonomy : undefined;
   switch (e.code) {

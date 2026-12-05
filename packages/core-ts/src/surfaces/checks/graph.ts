@@ -34,7 +34,11 @@ export function indexComponents(
       });
   });
   if (!byId.has("root"))
-    issues.push({ path: "/components", message: 'one component has id "root"' });
+    issues.push({
+      path: "/components",
+      message: 'one component has id "root"',
+      reason: "missing_id",
+    });
   return { components, byId, parentOf: new Map(), issues };
 }
 
@@ -46,6 +50,7 @@ export function linkChildren(g: SurfaceGraph, c: SurfaceComponent, at: string): 
       g.issues.push({
         path: `${at}/children/${j}`,
         message: `no component "${child}" in this surface (its ids: ${listSome([...g.byId.keys()])}); add it in the same call`,
+        reason: "missing_id",
       });
     else if (child === "root" || child === c.id)
       g.issues.push({ path: `${at}/children/${j}`, message: `"${child}" cannot be a child here` });

@@ -21,7 +21,7 @@ export const getCatalogTool: ToolDefinition = {
   name: "get_catalog",
   title: "Get the UI catalog",
   description:
-    'The components a page surface may use on this site (RFC-0020): Cloudhal\'s layout, content and interactive primitives plus the theme\'s block types, with their props, child rules, bindings ({path}), named functions, visibility conditions and limits, as instructions to follow. Read it before building or changing surfaces with patch_draft. `detail` picks how much: "index" (one line per component: what it is for), "core" (the index, the rules and the everyday components) or "full" (everything; the default); add `components` and `topics` for the parts you need. `catalogVersion` is the core catalog version the site\'s renderer draws (RFC-0051); `tiers` lists the component names by stability: prefer stable ones, and never write deprecated ones.',
+    'Choose by intent first: `detail: "core"` gives the index of every component on this site with what it is for, plus the rules and the everyday components; ask for the `components` and `topics` you need ("full", the default, is everything). These are the components a page surface may use (RFC-0020): Cloudhal\'s layout, content and interactive primitives plus the theme\'s block types, with their props, child rules, bindings ({path}), named functions, visibility conditions and limits, as instructions to follow. Read it before building or changing surfaces with patch_draft; "index" is one line per component. `catalogVersion` is the core catalog version the site\'s renderer draws (RFC-0051); `tiers` lists the component names by stability: prefer stable ones, and never write deprecated ones.',
   inputSchema: obj(
     {
       siteId: id,

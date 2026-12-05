@@ -12,7 +12,13 @@
  * Names kept from the stored node are not judged (invariant 3). `meta` is the catalog's side
  * tables; tests pass their own. Pure and Worker-safe.
  */
-import { closestNames } from "../messages.ts";
+import {
+  type IssueReason,
+  type NeedsPerson,
+  namedWithWhy,
+  needsPerson,
+  rankAlternatives,
+} from "../messages.ts";
 import { PRIMITIVES } from "./index.ts";
 import { CATALOG_MIGRATIONS, type CatalogMigrations, removedEntry } from "./removed.ts";
 import type { SiteCatalog } from "./support.ts";
@@ -42,10 +48,16 @@ export interface CatalogFinding {
   readonly path: string;
   readonly name: string;
   readonly message: string;
-  /** The nearest names this site knows, nearest first (a removed entry's replacement first). */
+  /**
+   * The nearest names this site knows, ranked by intent (RFC-0054 §5): a removed entry's
+   * replacement, an alias's target, `suggestFor` matches, then edit distance.
+   */
   readonly alternatives: string[];
   /** `unsupported`: the catalog version that added it, when that is why. */
   readonly since?: string;
+  readonly reason?: IssueReason;
+  /** Unsupported, or omitted by the theme: a person's step fixes it (RFC-0054 §5). */
+  readonly needsPerson?: NeedsPerson;
 }
 
 /** An experimental or deprecated entry written: saved, and said so. */
@@ -100,11 +112,8 @@ export function judgeUses(
 ): CatalogVerdict {
   const verdict: CatalogVerdict = { unsupported: [], unknown: [], warnings: [] };
   const names = offered(site, meta);
-  const alternatives = (u: CatalogUse) => {
-    const instead = removedEntry(u.name, meta.tables)?.replacement;
-    const close = closestNames(u.name, names(u.kind)).filter((n) => n !== instead);
-    return instead ? [instead, ...close.slice(0, 2)] : close;
-  };
+  const alternatives = (u: CatalogUse) =>
+    rankAlternatives(u.name, names(u.kind), removedEntry(u.name, meta.tables)?.replacement);
   const classify = classifier(site, meta);
   for (const u of uses) {
     if (!u.fresh) continue;
@@ -133,6 +142,7 @@ function unsupportedFinding(
       : `this site's renderer does not draw "${u.name}"`,
     alternatives,
     ...(since ? { since } : {}),
+    needsPerson: needsPerson("catalog_unsupported"),
   };
 }
 
@@ -144,8 +154,10 @@ function unknownFinding(u: CatalogUse, omitted: boolean, alternatives: string[])
   return {
     path: u.path,
     name: u.name,
-    message: `${what}. Closest: ${alternatives.join(", ") || "none"}; ${list} lists them all`,
+    message: `${what}. Closest: ${namedWithWhy(alternatives) || "none"}; ${list} lists them all`,
     alternatives,
+    reason: "unknown_component",
+    ...(omitted ? { needsPerson: needsPerson("omitted_by_theme") } : {}),
   };
 }
 

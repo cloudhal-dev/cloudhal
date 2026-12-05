@@ -115,6 +115,7 @@ describe("Build chat and the catalog refusals", () => {
     );
     expect(props).toEqual({
       checked: true,
+      needsPerson: [],
       issues: [{ path: "sec_a props/tone", message: "must be one of; allowed values: info, warn" }],
     });
     const patch = stepRefusal(

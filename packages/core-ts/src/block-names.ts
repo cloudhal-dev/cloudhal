@@ -14,6 +14,7 @@
  * Stored names stay plain (D7): nothing here prefixes or rewrites a name on its own. Worker-safe.
  */
 import { BLOCK_NAME, BUILT_IN_BLOCK_TYPES } from "./blocks.ts";
+import { aliasOf } from "./surfaces/catalog/aliases.ts";
 import { PRIMITIVES } from "./surfaces/catalog/index.ts";
 
 /** The built-ins named before RFC-0051; no other built-in block goes without the prefix. */
@@ -42,10 +43,13 @@ export const isBuiltInBlock = (name: string): boolean => BUILT_INS.has(name);
 /** Whether `name` is a primitive (PascalCase, RFC-0020 §2). */
 export const isPrimitiveName = (name: string): boolean => PRIMITIVE_NAMES.has(name);
 
-/** The primitive a lowercase block name shadows (`card` → `Card`); frozen built-ins never do. */
+/**
+ * The primitive a lowercase block name shadows (`card` → `Card`), or whose alias it reads like
+ * (`separator` → `Divider`, RFC-0054 §6); frozen built-ins never do.
+ */
 export function shadowedPrimitive(name: string): string | undefined {
   if (FROZEN_BUILT_IN_BLOCKS.includes(name)) return undefined;
-  return BY_LOWER.get(name);
+  return BY_LOWER.get(name) ?? aliasOf(name)?.target;
 }
 
 /** One problem with a theme's block name. */
@@ -87,7 +91,9 @@ export function themeBlockNameProblems(names: readonly string[]): {
           name,
           code: "block_name_shadows_primitive",
           primitive,
-          message: `${name} reads like the primitive ${primitive}: agents and Studio may mix them up`,
+          message: aliasOf(name)
+            ? `${name} reads like ${aliasOf(name)?.alias}, which agents write for the primitive ${primitive}: the theme's block wins, so agents asking for a ${primitive} may get it`
+            : `${name} reads like the primitive ${primitive}: agents and Studio may mix them up`,
         });
     }
   }

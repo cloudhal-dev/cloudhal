@@ -5,6 +5,7 @@
  */
 import type { SurfaceComponent } from "@cloudhal/core-contracts";
 import { isIconNameValue, nearestIcon } from "../icon-names.ts";
+import { aliasOf, moveAliasProps } from "./catalog/aliases.ts";
 import type { Catalog } from "./catalog/index.ts";
 import { CATALOG_MIGRATIONS, type CatalogMigrations, removedEntry } from "./catalog/removed.ts";
 import { ICON_PROPS } from "./catalog/traits.ts";
@@ -14,9 +15,10 @@ import { distance, isObj } from "./shared.ts";
 
 // ── repair (RFC-0020 §6, step 2) ─────────────────────────────────────────────────────────────
 /**
- * The catalog name a misspelt one most likely means: same letters ignoring case, else ≤ 2 edits.
- * A name the catalog removed (`REMOVED`) is not misspelt: it gets no guess, so a removed
- * component never turns into a different one (its migration or replacement decides).
+ * The catalog name a written one most likely means (RFC-0054 §6's order): the name itself; none
+ * for a name the catalog removed (`REMOVED`: its migration or replacement decides, never a guess);
+ * the same letters ignoring case (theme blocks included); an alias's target (`Separator` →
+ * `Divider`); else a unique name ≤ 2 edits away.
  */
 export function nearestComponent(
   name: string,
@@ -28,6 +30,8 @@ export function nearestComponent(
   const names = catalog.names();
   const folded = names.find((n) => n.toLowerCase() === name.toLowerCase());
   if (folded) return folded;
+  const alias = aliasOf(name);
+  if (alias && catalog.get(alias.target)) return alias.target;
   let best: string | undefined;
   let bestD = 3;
   let tie = false;
@@ -40,6 +44,27 @@ export function nearestComponent(
     } else if (d === bestD) tie = true;
   }
   return tie ? undefined : best;
+}
+
+/**
+ * `c` under its nearest catalog name, reported. An alias's props move to the target's names
+ * before unknown props are dropped (RFC-0054 §6), like `RENAMED_PROPS`.
+ */
+function renamed(
+  c: SurfaceComponent,
+  catalog: Catalog,
+  tables: CatalogMigrations,
+  notes: string[],
+): SurfaceComponent {
+  const name = nearestComponent(c.component, catalog, tables);
+  if (!name || name === c.component) return c;
+  const alias = aliasOf(c.component);
+  const viaAlias = alias?.target === name && name.toLowerCase() !== c.component.toLowerCase();
+  notes.push(`${c.id}: component "${c.component}" → "${name}"${viaAlias ? " (alias)" : ""}`);
+  if (!viaAlias || !isObj(c.props)) return { ...c, component: name };
+  const m = moveAliasProps(alias, c.props);
+  for (const move of m.moved) notes.push(`${c.id}: prop ${move} (alias ${alias.alias})`);
+  return { ...c, component: name, props: m.props };
 }
 
 export const isComponentLike = (v: unknown): v is SurfaceComponent =>
@@ -88,11 +113,7 @@ export function repairComponent(
     }
   }
   next = migrateWritten(next, tables, notes);
-  const name = nearestComponent(next.component, catalog, tables);
-  if (name && name !== next.component) {
-    notes.push(`${c.id}: component "${next.component}" → "${name}"`);
-    next = { ...next, component: name };
-  }
+  next = renamed(next, catalog, tables, notes);
   const entry = catalog.get(next.component);
   if (!entry || (next.props !== undefined && !isObj(next.props))) return { component: next, notes };
   const props: Record<string, unknown> = { ...(next.props ?? {}) };

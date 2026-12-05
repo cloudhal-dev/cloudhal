@@ -8,7 +8,7 @@
  * else (a stale write, a lost connection) is one line, and the page is read again.
  */
 import { InvariantError } from "@cloudhal/core-ts";
-import { type PatchIssue, SurfacePatchError } from "@cloudhal/core-ts/surfaces";
+import { type NeedsPerson, type PatchIssue, SurfacePatchError } from "@cloudhal/core-ts/surfaces";
 
 /** The writer's refusals whose `details.issues` point into the page. */
 const CHECKED: ReadonlySet<string> = new Set([
@@ -25,10 +25,14 @@ type Issue = Pick<PatchIssue, "path" | "message"> & {
   readonly alternatives?: readonly string[];
   readonly allowedProps?: readonly string[];
   readonly allowedValues?: readonly unknown[];
+  readonly needsPerson?: NeedsPerson;
 };
 
 export interface StepRefusal {
-  readonly issues: Pick<PatchIssue, "path" | "message">[];
+  /** `person`: only a person can fix it (RFC-0054 §5); never sent back to the model. */
+  readonly issues: (Pick<PatchIssue, "path" | "message"> & { readonly person?: true })[];
+  /** RFC-0054 §5: what a person must do, once per code. */
+  readonly needsPerson: NeedsPerson[];
   /** The checks refused it: nothing was written, so the page need not be read again. */
   readonly checked: boolean;
 }
@@ -66,7 +70,13 @@ function writerIssues(e: InvariantError): Issue[] | undefined {
   return issues.map((i) => (i.path.startsWith("/") ? i : { ...i, path: `${at}props/${i.path}` }));
 }
 
-/** What a refused step tells the model, and whether the page must be read again. */
+const isNeed = (x: unknown): x is NeedsPerson =>
+  typeof x === "object" && x !== null && typeof (x as NeedsPerson).code === "string";
+
+/**
+ * What a refused step tells the model, what it needs from a person (RFC-0054 §5), and whether the
+ * page must be read again.
+ */
 export function stepRefusal(error: unknown): StepRefusal {
   const issues =
     error instanceof SurfacePatchError
@@ -74,13 +84,23 @@ export function stepRefusal(error: unknown): StepRefusal {
       : error instanceof InvariantError
         ? writerIssues(error)
         : undefined;
-  if (issues)
+  if (issues) {
+    const needsPerson = new Map<string, NeedsPerson>();
+    for (const i of issues)
+      if (isNeed(i.needsPerson)) needsPerson.set(i.needsPerson.code, i.needsPerson);
     return {
-      issues: issues.map((i) => ({ path: i.path, message: withFits(i) })),
+      issues: issues.map((i) => ({
+        path: i.path,
+        message: withFits(i),
+        ...(isNeed(i.needsPerson) ? { person: true as const } : {}),
+      })),
+      needsPerson: [...needsPerson.values()],
       checked: true,
     };
+  }
   return {
     issues: [{ path: "/", message: error instanceof Error ? error.message : String(error) }],
+    needsPerson: [],
     checked: false,
   };
 }

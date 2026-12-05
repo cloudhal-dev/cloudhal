@@ -89,7 +89,11 @@ describe("props schema subset", () => {
         extra: true,
       }),
     ).toEqual([
-      { path: "extra", message: "not a prop; the props are heading, plans" },
+      {
+        path: "extra",
+        message: "not a prop. The props are heading, plans (required, list)",
+        reason: "unknown_prop",
+      },
       { path: "heading", message: "text" },
       { path: "plans/0/name", message: "required" },
       { path: "plans/0/price", message: "at least 0" },
@@ -125,7 +129,7 @@ describe("block types and the registry", () => {
       validateProps(embed.props, { url: "https://youtu.be/aqz-KE-bpKQ", title: "Bunny" }),
     ).toEqual([]);
     expect(validateProps(embed.props, { url: "https://evil.test/watch?v=x", title: "No" })).toEqual(
-      [{ path: "url", message: "not in the expected form" }],
+      [{ path: "url", message: "not in the expected form", reason: "pattern" }],
     );
   });
 
