@@ -693,6 +693,8 @@
       "field_key_in_use": "已有条目在此键下保存了值。请换一个键。",
       "reference_target_unknown": "某个引用字段指向了此站点没有的集合。",
       "translation_shape_mismatch": "翻译后的列表项目数必须与原文相同。请发送完整列表。",
+      "unknown_component": "此站点无法识别此处使用的某个组件或区块类型。请从站点的列表中选择一个。",
+      "catalog_unsupported": "此站点的线上服务器尚无法显示此处使用的某个组件。请先部署站点，或选择其他组件。",
       "network": "无法连接服务器。请检查网络连接后重试。",
       "status": "请求失败（HTTP {status}）。"
     }

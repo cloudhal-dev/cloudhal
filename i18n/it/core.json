@@ -693,6 +693,8 @@
       "field_key_in_use": "Alcune voci hanno già valori con questa chiave. Scegli un’altra chiave.",
       "reference_target_unknown": "Un campo di riferimento indica una raccolta che questo sito non ha.",
       "translation_shape_mismatch": "L’elenco tradotto deve avere tanti elementi quanti quello dell’originale. Invia l’intero elenco.",
+      "unknown_component": "Questo sito non conosce uno dei componenti o tipi di blocco usati qui. Scegline uno dall’elenco del sito.",
+      "catalog_unsupported": "Il server live di questo sito non può ancora mostrare uno dei componenti usati qui. Distribuisci prima il sito, oppure scegli un altro componente.",
       "network": "Impossibile raggiungere il server. Controlla la connessione e riprova.",
       "status": "La richiesta non è riuscita (HTTP {status})."
     }

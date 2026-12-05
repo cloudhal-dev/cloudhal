@@ -693,6 +693,8 @@
       "field_key_in_use": "Bu anahtar altında zaten değer tutan kayıtlar var. Başka bir anahtar seç.",
       "reference_target_unknown": "Bir referans alanı, bu sitede olmayan bir koleksiyonu gösteriyor.",
       "translation_shape_mismatch": "Çevrilen liste, orijinaldeki kadar öğe içermeli. Listenin tamamını gönder.",
+      "unknown_component": "Bu site, burada kullanılan bileşenlerden veya blok türlerinden birini tanımıyor. Sitenin listesinden birini seç.",
+      "catalog_unsupported": "Bu sitenin canlı sunucusu burada kullanılan bileşenlerden birini henüz gösteremiyor. Önce siteyi dağıt ya da başka bir bileşen seç.",
       "network": "Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.",
       "status": "İstek başarısız oldu (HTTP {status})."
     }

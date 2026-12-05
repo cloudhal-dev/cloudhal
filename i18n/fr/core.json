@@ -693,6 +693,8 @@
       "field_key_in_use": "Des entrées ont déjà des valeurs sous cette clé. Choisissez une autre clé.",
       "reference_target_unknown": "Un champ de référence désigne une collection que ce site n’a pas.",
       "translation_shape_mismatch": "La liste traduite doit avoir autant d’éléments que celle de l’original. Envoyez la liste entière.",
+      "unknown_component": "Ce site ne connaît pas l’un des composants ou types de bloc utilisés ici. Choisissez-en un dans la liste du site.",
+      "catalog_unsupported": "Le serveur en ligne de ce site ne peut pas encore afficher l’un des composants utilisés ici. Déployez d’abord le site, ou choisissez un autre composant.",
       "network": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
       "status": "La requête a échoué (HTTP {status})."
     }

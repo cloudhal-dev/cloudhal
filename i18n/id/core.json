@@ -693,6 +693,8 @@
       "field_key_in_use": "Entri sudah menyimpan nilai dengan kunci ini. Pilih kunci lain.",
       "reference_target_unknown": "Sebuah kolom referensi menunjuk koleksi yang tidak ada di situs ini.",
       "translation_shape_mismatch": "Daftar terjemahan harus punya item sebanyak daftar versi asli. Kirim seluruh daftar.",
+      "unknown_component": "Situs ini tidak mengenal salah satu komponen atau jenis blok yang dipakai di sini. Pilih salah satu dari daftar situs.",
+      "catalog_unsupported": "Server live situs ini belum bisa menampilkan salah satu komponen yang dipakai di sini. Deploy situs terlebih dahulu, atau pilih komponen lain.",
       "network": "Server tidak dapat dijangkau. Periksa koneksi Anda dan coba lagi.",
       "status": "Permintaan gagal (HTTP {status})."
     }
