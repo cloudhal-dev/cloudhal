@@ -27,6 +27,7 @@
     "send": "Kur",
     "stop": "Durdur",
     "writing": "Yazılıyor: {components}…",
+    "reading": "{names} belgeleri okunuyor…",
     "thinking": "Düşünüyor…",
     "fixing": "Reddedilenler düzeltiliyor…",
     "lookedClean": "Sayfaya tarayıcıda bakıldı: tüm denetimler geçti",

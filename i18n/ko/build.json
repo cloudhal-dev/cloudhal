@@ -27,6 +27,7 @@
     "send": "빌드",
     "stop": "중지",
     "writing": "{components} 작성 중…",
+    "reading": "{names} 문서를 읽는 중…",
     "thinking": "생각 중…",
     "fixing": "거부된 부분을 고치는 중…",
     "lookedClean": "브라우저에서 페이지를 확인했어요: 모든 검사를 통과했어요",

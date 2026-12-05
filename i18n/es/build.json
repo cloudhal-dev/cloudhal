@@ -27,6 +27,7 @@
     "send": "Construir",
     "stop": "Detener",
     "writing": "Escribiendo {components}…",
+    "reading": "Leyendo la documentación de {names}…",
     "thinking": "Pensando…",
     "fixing": "Corrigiendo lo que se rechazó…",
     "lookedClean": "Revisó la página en un navegador: todas las comprobaciones pasaron",

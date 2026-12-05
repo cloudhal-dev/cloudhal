@@ -27,6 +27,7 @@
     "send": "Bangun",
     "stop": "Hentikan",
     "writing": "Menulis {components}…",
+    "reading": "Membaca dokumentasi untuk {names}…",
     "thinking": "Berpikir…",
     "fixing": "Memperbaiki yang ditolak…",
     "lookedClean": "Memeriksa halaman di browser: semua pemeriksaan lolos",

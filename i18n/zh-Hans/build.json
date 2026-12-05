@@ -27,6 +27,7 @@
     "send": "构建",
     "stop": "停止",
     "writing": "正在编写 {components}…",
+    "reading": "正在阅读 {names} 的文档…",
     "thinking": "正在思考…",
     "fixing": "正在修复被拒绝的内容…",
     "lookedClean": "已在浏览器中查看页面：所有检查均通过",

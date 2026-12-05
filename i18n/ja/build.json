@@ -27,6 +27,7 @@
     "send": "ビルド",
     "stop": "停止",
     "writing": "{components}を作成中…",
+    "reading": "{names} のドキュメントを読んでいます…",
     "thinking": "考え中…",
     "fixing": "拒否された部分を修正中…",
     "lookedClean": "ブラウザーでページを確認しました：すべてのチェックに合格",

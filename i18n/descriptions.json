@@ -8931,6 +8931,10 @@
   "build.chat.writing": {
     "en": "Writing {components}…"
   },
+  "build.chat.reading": {
+    "en": "Reading the docs for {names}…",
+    "note": "RFC-0054 §3: the model asked for the full docs of some components or topics."
+  },
   "build.chat.thinking": {
     "en": "Thinking…"
   },

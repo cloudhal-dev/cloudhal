@@ -27,6 +27,7 @@
     "send": "בנייה",
     "stop": "עצירה",
     "writing": "כותב {components}…",
+    "reading": "קורא את התיעוד של {names}…",
     "thinking": "חושב…",
     "fixing": "מתקן את מה שנדחה…",
     "lookedClean": "העמוד נבדק בדפדפן: כל הבדיקות עברו",

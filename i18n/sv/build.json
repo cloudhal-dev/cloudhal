@@ -27,6 +27,7 @@
     "send": "Bygg",
     "stop": "Stoppa",
     "writing": "Skriver {components}…",
+    "reading": "Läser dokumentationen för {names}…",
     "thinking": "Tänker…",
     "fixing": "Rättar det som avvisades…",
     "lookedClean": "Granskade sidan i en webbläsare: alla kontroller godkändes",
