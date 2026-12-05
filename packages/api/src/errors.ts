@@ -32,6 +32,7 @@ export const INVARIANT_STATUS: Record<InvariantCode, 400 | 409 | 410 | 415 | 422
   type_mismatch: 415,
   too_many_pixels: 422,
   svg_unsafe: 422,
+  caption_invalid: 422,
   metadata_unsupported: 422,
   quota_exceeded: 409,
   purged: 410,

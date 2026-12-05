@@ -398,7 +398,7 @@ export function assetTools(): ToolDefinition[] {
     {
       name: "upload_asset",
       title: "Upload media",
-      description: `Add a file to the site's media library from base64 data (at most ${MEDIA_LIMITS.uploadAsset / MB} MB decoded). The server checks the type from the bytes (JPEG, PNG, WebP, AVIF, GIF, MP4, WebM, MP3, M4A, Ogg, WAV, PDF, CSV, TSV, JSON, NDJSON, Parquet; no SVG), strips photo metadata such as GPS, and returns the asset. Images need alt text or decorative: true. Uploading the same bytes again returns the existing asset (existing: true). Pass sha256 (of the file) to have the decoded bytes checked: a mismatch stores nothing. Use it in an article with coverImage: {assetId} or in markdown as ![alt](asset:<id>). Nothing is public until the site is published. For files you have on disk and a shell to PUT them, create_upload keeps the bytes out of the call.`,
+      description: `Add a file to the site's media library from base64 data (at most ${MEDIA_LIMITS.uploadAsset / MB} MB decoded). The server checks the type from the bytes (JPEG, PNG, WebP, AVIF, GIF, MP4, WebM, MP3, M4A, Ogg, WAV, PDF, WebVTT captions, CSV, TSV, JSON, NDJSON, Parquet; no SVG), strips photo metadata such as GPS, and returns the asset. Images need alt text or decorative: true. Uploading the same bytes again returns the existing asset (existing: true). Pass sha256 (of the file) to have the decoded bytes checked: a mismatch stores nothing. Use it in an article with coverImage: {assetId} or in markdown as ![alt](asset:<id>). Nothing is public until the site is published. For files you have on disk and a shell to PUT them, create_upload keeps the bytes out of the call.`,
       inputSchema: obj(
         {
           siteId: id,

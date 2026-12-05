@@ -9,7 +9,7 @@ import type { Actor, Asset } from "@cloudhal/core-contracts";
 import { type BlobStore, readAllBytes, type SqlDriver, type SqlStatement } from "@cloudhal/storage";
 import { InvariantError } from "../errors.ts";
 import type { Creatable } from "../nodes.ts";
-import type { InspectedUpload } from "./ingest.ts";
+import { type InspectedUpload, refuseBadCaptions } from "./ingest.ts";
 import { sniff } from "./sniff.ts";
 import {
   type AssetKind,
@@ -18,6 +18,7 @@ import {
   normalizeMediaType,
   slugifyFilename,
 } from "./types.ts";
+import { vttProblems } from "./vtt.ts";
 
 /** Key of a site's content in the blob store (derived, never stored in a document; §4.1). */
 export function mediaBlobKey(siteId: string, sha256: string): string {
@@ -243,6 +244,12 @@ export async function stageStream(
         ? `this file is ${MEDIA_TYPES[s.mediaType]?.label ?? s.mediaType}, not ${info.label}`
         : `this file is not ${info.label}`,
     );
+  }
+  if (declared === "text/vtt") {
+    // RFC-0055 §9: captions are small (1 MB); the whole stored file is checked, not just its head.
+    const problems = vttProblems(await readRange(blobs, key, 0, size));
+    if (problems.length && before === "uploading") await blobs.delete(key);
+    refuseBadCaptions(problems);
   }
   await k.markBlobStored(siteId, meta);
   return {
