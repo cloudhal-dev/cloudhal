@@ -46,13 +46,15 @@ describe("design rules API", () => {
   it("gives Build chat the rules before the catalog, cut to their limit", () => {
     const page = { title: "Home", sections: [] } as never;
     const catalog = createCatalog({ name: "blog", major: 1 });
-    const prompt = buildSystemPrompt(catalog, page, "en", `## Brand\nWarm.${"x".repeat(9_000)}`);
+    const prompt = buildSystemPrompt(catalog, page, {
+      design: `## Brand\nWarm.${"x".repeat(9_000)}`,
+    });
     expect(prompt).toContain("Design rules for this site (the owner's design preferences");
     expect(prompt).toContain("## Brand\nWarm.");
     expect(prompt.indexOf("Cloudhal design guidance")).toBeLessThan(
       prompt.indexOf("## Components"),
     );
     expect(prompt).not.toContain("x".repeat(8_001));
-    expect(buildSystemPrompt(catalog, page, "en")).not.toContain("Design rules for this site");
+    expect(buildSystemPrompt(catalog, page)).not.toContain("Design rules for this site");
   });
 });

@@ -9,7 +9,6 @@
     "apps/studio/src/routes/NavigationPage.tsx": 1171,
     "apps/studio/src/routes/SchedulesPage.tsx": 1296,
     "apps/studio/src/routes/SiteSettingsPage.tsx": 859,
-    "packages/api/src/build-turn.ts": 883,
     "packages/api/src/routes/assets.ts": 825,
     "packages/api/src/routes/comments.ts": 874,
     "packages/api/src/routes/schedules.ts": 992,
@@ -66,7 +65,7 @@
       "lines": 214
     },
     "apps/studio/src/components/BuildChat.tsx::BuildChat": {
-      "lines": 200
+      "lines": 189
     },
     "apps/studio/src/components/ChangeAgentModeDialog.tsx::ChangeAgentModeDialog": {
       "lines": 178
@@ -304,9 +303,6 @@
     },
     "packages/api/src/app.ts::createApi": {
       "lines": 152
-    },
-    "packages/api/src/build-turn.ts::runBuildTurn": {
-      "lines": 257
     },
     "packages/api/src/routes/agent-keys.ts::agentKeys": {
       "lines": 162

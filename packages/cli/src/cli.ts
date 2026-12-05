@@ -64,6 +64,7 @@ export const OPTIONS = {
   design: { type: "boolean" },
   look: { type: "boolean" },
   judge: { type: "string" },
+  prompt: { type: "string" },
   format: { type: "string" },
   width: { type: "string" },
   scheme: { type: "string" },

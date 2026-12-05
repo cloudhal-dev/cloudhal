@@ -43,6 +43,8 @@ async function buildEval(c: Context<Env>, { aiTransport, render }: AdminDeps): P
     models?: unknown;
     briefs?: unknown;
     design?: { judge?: unknown; look?: unknown };
+    /** RFC-0054 §4: the catalog prompt Build chat sends. */
+    prompt?: unknown;
   };
   const list = (v: unknown) =>
     Array.isArray(v) && v.every((x) => typeof x === "string") ? (v as string[]) : undefined;
@@ -109,6 +111,7 @@ async function buildEval(c: Context<Env>, { aiTransport, render }: AdminDeps): P
             siteId: site.id,
             signal,
             ...(design ? { design } : {}),
+            ...(body.prompt === "tiered" ? { promptTier: "tiered" as const } : {}),
           }).catch(
             (e: unknown): BuildEvalRun => ({
               model,

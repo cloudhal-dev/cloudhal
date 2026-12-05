@@ -37,6 +37,8 @@ export const messages = {
       send: "Build",
       stop: "Stop",
       writing: "Writing {components}…",
+      /** RFC-0054 §3: the model asked for the full docs of some components or topics. */
+      reading: "Reading the docs for {names}…",
       thinking: "Thinking…",
       fixing: "Fixing what was refused…",
       /** RFC-0021 21c: the model looks at its page in a browser once per turn. */
