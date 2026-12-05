@@ -28,6 +28,12 @@
     "stop": "Stopp",
     "writing": "Schreibt {components}…",
     "reading": "Liest die Dokumentation zu {names}…",
+    "needsPerson": {
+      "catalog_unsupported": "Der Renderer dieser Website ist älter als eine Komponente, die Build wollte: Stellen Sie die aktuelle Website bereit (cloudhal deploy) und fragen Sie dann erneut.",
+      "omitted_by_theme": "Das Theme dieser Website zeichnet eine Komponente nicht, die Build wollte: Ändern Sie den Katalog des Themes oder bitten Sie um etwas anderes.",
+      "forms_off": "Diese Seite braucht die Formulare der Website: Schalten Sie sie in den Website-Einstellungen ein und fragen Sie dann erneut.",
+      "captions_missing": "Ein Video braucht Untertitel in der Sprache dieser Seite: Laden Sie eine Untertitelspur hoch und fragen Sie dann erneut."
+    },
     "thinking": "Denkt nach…",
     "fixing": "Behebt, was abgelehnt wurde…",
     "lookedClean": "Seite im Browser angesehen: Alle Prüfungen bestanden",

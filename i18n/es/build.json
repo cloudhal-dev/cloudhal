@@ -28,6 +28,12 @@
     "stop": "Detener",
     "writing": "Escribiendo {components}…",
     "reading": "Leyendo la documentación de {names}…",
+    "needsPerson": {
+      "catalog_unsupported": "El renderizador de este sitio es más antiguo que un componente que Build quería: despliega el sitio actual (cloudhal deploy) y vuelve a pedirlo.",
+      "omitted_by_theme": "El tema de este sitio no dibuja un componente que Build quería: cambia el catálogo del tema o pide otra cosa.",
+      "forms_off": "Esta página necesita los formularios del sitio: actívalos en los ajustes del sitio y vuelve a pedirlo.",
+      "captions_missing": "Un vídeo necesita subtítulos en el idioma de esta página: sube una pista de subtítulos y vuelve a pedirlo."
+    },
     "thinking": "Pensando…",
     "fixing": "Corrigiendo lo que se rechazó…",
     "lookedClean": "Revisó la página en un navegador: todas las comprobaciones pasaron",

@@ -28,6 +28,12 @@
     "stop": "Durdur",
     "writing": "Yazılıyor: {components}…",
     "reading": "{names} belgeleri okunuyor…",
+    "needsPerson": {
+      "catalog_unsupported": "Bu sitenin çizicisi, Build'in istediği bir bileşenden eski: güncel siteyi yayına alın (cloudhal deploy), sonra yeniden isteyin.",
+      "omitted_by_theme": "Bu sitenin teması, Build'in istediği bir bileşeni çizmiyor: temanın kataloğunu değiştirin ya da başka bir şey isteyin.",
+      "forms_off": "Bu sayfa sitenin formlarına ihtiyaç duyuyor: site ayarlarından açın, sonra yeniden isteyin.",
+      "captions_missing": "Bir videonun bu sayfanın dilinde altyazıya ihtiyacı var: bir altyazı dosyası yükleyin, sonra yeniden isteyin."
+    },
     "thinking": "Düşünüyor…",
     "fixing": "Reddedilenler düzeltiliyor…",
     "lookedClean": "Sayfaya tarayıcıda bakıldı: tüm denetimler geçti",

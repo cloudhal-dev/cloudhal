@@ -28,6 +28,12 @@
     "stop": "Zatrzymaj",
     "writing": "Tworzenie: {components}…",
     "reading": "Czytanie dokumentacji: {names}…",
+    "needsPerson": {
+      "catalog_unsupported": "Renderer tej witryny jest starszy niż komponent, którego chciał Build: wdróż aktualną witrynę (cloudhal deploy), a potem poproś ponownie.",
+      "omitted_by_theme": "Motyw tej witryny nie rysuje komponentu, którego chciał Build: zmień katalog motywu albo poproś o coś innego.",
+      "forms_off": "Ta strona potrzebuje formularzy witryny: włącz je w ustawieniach witryny, a potem poproś ponownie.",
+      "captions_missing": "Film potrzebuje napisów w języku tej strony: prześlij ścieżkę napisów, a potem poproś ponownie."
+    },
     "thinking": "Myślę…",
     "fixing": "Poprawiam to, co odrzucono…",
     "lookedClean": "Strona sprawdzona w przeglądarce: wszystkie testy przeszły",

@@ -28,6 +28,12 @@
     "stop": "Stoppa",
     "writing": "Skriver {components}…",
     "reading": "Läser dokumentationen för {names}…",
+    "needsPerson": {
+      "catalog_unsupported": "Den här webbplatsens renderare är äldre än en komponent som Build ville använda: driftsätt den aktuella webbplatsen (cloudhal deploy) och fråga sedan igen.",
+      "omitted_by_theme": "Den här webbplatsens tema ritar inte en komponent som Build ville använda: ändra temats katalog eller be om något annat.",
+      "forms_off": "Den här sidan behöver webbplatsens formulär: slå på dem i webbplatsens inställningar och fråga sedan igen.",
+      "captions_missing": "En video behöver undertexter på den här sidans språk: ladda upp ett undertextspår och fråga sedan igen."
+    },
     "thinking": "Tänker…",
     "fixing": "Rättar det som avvisades…",
     "lookedClean": "Granskade sidan i en webbläsare: alla kontroller godkändes",

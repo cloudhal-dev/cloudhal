@@ -28,6 +28,12 @@
     "stop": "Ferma",
     "writing": "Sto scrivendo {components}…",
     "reading": "Lettura della documentazione di {names}…",
+    "needsPerson": {
+      "catalog_unsupported": "Il renderer di questo sito è più vecchio di un componente richiesto da Build: pubblica il sito attuale (cloudhal deploy), poi chiedi di nuovo.",
+      "omitted_by_theme": "Il tema di questo sito non disegna un componente richiesto da Build: cambia il catalogo del tema o chiedi altro.",
+      "forms_off": "Questa pagina ha bisogno dei moduli del sito: attivali nelle impostazioni del sito, poi chiedi di nuovo.",
+      "captions_missing": "Un video ha bisogno dei sottotitoli nella lingua di questa pagina: carica una traccia di sottotitoli, poi chiedi di nuovo."
+    },
     "thinking": "Sto pensando…",
     "fixing": "Correggo ciò che è stato rifiutato…",
     "lookedClean": "Pagina controllata in un browser: tutti i controlli superati",

@@ -8935,6 +8935,18 @@
     "en": "Reading the docs for {names}…",
     "note": "RFC-0054 §3: the model asked for the full docs of some components or topics."
   },
+  "build.chat.needsPerson.catalog_unsupported": {
+    "en": "This site's renderer is older than a component Build wanted: deploy the current site (cloudhal deploy), then ask again."
+  },
+  "build.chat.needsPerson.omitted_by_theme": {
+    "en": "This site's theme does not draw a component Build wanted: change the theme's catalog, or ask for something else."
+  },
+  "build.chat.needsPerson.forms_off": {
+    "en": "This page needs the site's forms: turn them on in the site settings, then ask again."
+  },
+  "build.chat.needsPerson.captions_missing": {
+    "en": "A video needs captions in this page's language: upload a caption track, then ask again."
+  },
   "build.chat.thinking": {
     "en": "Thinking…"
   },

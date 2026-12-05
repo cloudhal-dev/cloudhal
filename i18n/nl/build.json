@@ -28,6 +28,12 @@
     "stop": "Stoppen",
     "writing": "{components} schrijven…",
     "reading": "Documentatie lezen voor {names}…",
+    "needsPerson": {
+      "catalog_unsupported": "De renderer van deze site is ouder dan een component die Build wilde: zet de huidige site live (cloudhal deploy) en vraag het opnieuw.",
+      "omitted_by_theme": "Het thema van deze site tekent een component niet die Build wilde: wijzig de catalogus van het thema of vraag om iets anders.",
+      "forms_off": "Deze pagina heeft de formulieren van de site nodig: zet ze aan in de site-instellingen en vraag het opnieuw.",
+      "captions_missing": "Een video heeft ondertitels nodig in de taal van deze pagina: upload een ondertitelspoor en vraag het opnieuw."
+    },
     "thinking": "Bezig met nadenken…",
     "fixing": "Herstellen wat geweigerd is…",
     "lookedClean": "Pagina in een browser bekeken: alle controles geslaagd",

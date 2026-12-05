@@ -28,6 +28,12 @@
     "stop": "중지",
     "writing": "{components} 작성 중…",
     "reading": "{names} 문서를 읽는 중…",
+    "needsPerson": {
+      "catalog_unsupported": "이 사이트의 렌더러가 Build가 원한 컴포넌트보다 오래되었습니다. 현재 사이트를 배포(cloudhal deploy)한 뒤 다시 요청하세요.",
+      "omitted_by_theme": "이 사이트의 테마는 Build가 원한 컴포넌트를 그리지 않습니다. 테마의 카탈로그를 바꾸거나 다른 것을 요청하세요.",
+      "forms_off": "이 페이지에는 사이트의 양식이 필요합니다. 사이트 설정에서 켠 뒤 다시 요청하세요.",
+      "captions_missing": "동영상에 이 페이지 언어의 자막이 필요합니다. 자막 트랙을 업로드한 뒤 다시 요청하세요."
+    },
     "thinking": "생각 중…",
     "fixing": "거부된 부분을 고치는 중…",
     "lookedClean": "브라우저에서 페이지를 확인했어요: 모든 검사를 통과했어요",
