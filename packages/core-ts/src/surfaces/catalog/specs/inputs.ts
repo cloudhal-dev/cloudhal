@@ -28,6 +28,25 @@ const error = {
   },
 };
 
+/** The help line of NumberField and TextField. */
+const help = {
+  type: "string" as const,
+  maxLength: 200,
+  description: {
+    en: "A line under the field saying what to enter; screen readers read it with the field.",
+    tr: "Alanın altında neyin girileceğini söyleyen satır; ekran okuyucular alanla birlikte okur.",
+  },
+};
+
+/** Whether NumberField or TextField is invalid. */
+const invalid = {
+  type: "boolean" as const,
+  description: {
+    en: "True marks the field invalid and shows error; bind it to a check so it follows the reader's input.",
+    tr: "True alanı geçersiz işaretler ve error'u gösterir; okurun girdisini izlesin diye bir denetime bağlayın.",
+  },
+};
+
 export const TOGGLE = definePrimitive({
   name: "Toggle",
   title: { en: "Toggle", tr: "Seçici" },
@@ -38,14 +57,31 @@ export const TOGGLE = definePrimitive({
   category: "interactive",
   props: schema(
     {
-      label: label(80),
+      label: {
+        ...label(80),
+        description: {
+          en: "The group's name, shown above the options and read by screen readers (e.g. Billing). Without it the options have no name.",
+          tr: "Grubun adı; seçeneklerin üstünde görünür, ekran okuyucular okur (ör. Faturalama). Olmadan seçeneklerin adı olmaz.",
+        },
+      },
       options: {
         type: "array",
         items: { type: "string", minLength: 1, maxLength: 60 },
         minItems: 2,
         maxItems: 8,
+        description: {
+          en: "The 2–8 choices, in order, as short words; the chosen one is written to value as it is.",
+          tr: "Sırayla 2–8 kısa seçenek; seçilen, value'ya olduğu gibi yazılır.",
+        },
       },
-      value: { type: "string", maxLength: 60 },
+      value: {
+        type: "string",
+        maxLength: 60,
+        description: {
+          en: "The chosen option, one of options; bind it ({path}) so visible, choose or calculate can read the choice.",
+          tr: "Seçili seçenek, options'tan biri; visible, choose veya calculate okuyabilsin diye {path} ile bağlayın.",
+        },
+      },
     },
     ["options", "value"],
   ),
@@ -53,6 +89,28 @@ export const TOGGLE = definePrimitive({
   example: { props: { label: "Billing", options: ["monthly", "yearly"], value: "monthly" } },
   since: "1.0",
   stability: "stable",
+  intent: {
+    job: "decide",
+    needs: [
+      "switch between a few short options, like monthly or yearly",
+      "drive what a surface shows from one choice",
+    ],
+    not: "options that need longer labels or a list look → RadioGroup; more than 8 → Select",
+    aliases: ["SegmentedControl"],
+    suggestFor: ["ToggleGroup", "ButtonGroup"],
+    cues: ["monthly", "yearly", "billing", "switch", "toggle"],
+  },
+  docs: {
+    summary: "A row of 2–8 short options, one chosen, written to the path value is bound to.",
+    tier: "extended",
+    topics: ["inputs", "bindings"],
+    dont: [
+      "Don't use Toggle for a single on/off choice → Checkbox",
+      "Don't fake a Toggle with Buttons or Text",
+    ],
+    a11y: "Native radios: a fieldset whose legend is the label, one radio per option (visually hidden, its text styled as the button); arrow keys move the choice. Without a label the radios sit in a plain unnamed group.",
+    noJs: "The options show with the starting value chosen and can be clicked, but nothing that depends on the choice changes.",
+  },
   slot: "toggle",
   traits: { input: {} },
   parts: {
@@ -71,14 +129,31 @@ export const SELECT = definePrimitive({
   category: "interactive",
   props: schema(
     {
-      label: label(80),
+      label: {
+        ...label(80),
+        description: {
+          en: "The field's name, shown above the list and read by screen readers (e.g. Team size).",
+          tr: "Alanın adı; listenin üstünde görünür, ekran okuyucular okur (ör. Ekip büyüklüğü).",
+        },
+      },
       options: {
         type: "array",
         items: { type: "string", minLength: 1, maxLength: 80 },
         minItems: 1,
         maxItems: 50,
+        description: {
+          en: "The choices (1–50), in order; the chosen one is written to value as it is.",
+          tr: "Seçenekler (1–50), sırayla; seçilen, value'ya olduğu gibi yazılır.",
+        },
       },
-      value: { type: "string", maxLength: 80 },
+      value: {
+        type: "string",
+        maxLength: 80,
+        description: {
+          en: "The chosen option; bind it ({path}). Start it at one of options, or at an empty string with a placeholder.",
+          tr: "Seçili seçenek; {path} ile bağlayın. Seçeneklerden biriyle ya da placeholder ile boş metinle başlatın.",
+        },
+      },
       // Catalog 1.1 (RFC-0052 §6).
       placeholder: {
         type: "string",
@@ -96,6 +171,28 @@ export const SELECT = definePrimitive({
   example: { props: { label: "Team size", options: ["1–5", "6–20", "21+"], value: "1–5" } },
   since: "1.0",
   stability: "stable",
+  intent: {
+    job: "decide",
+    needs: [
+      "pick one from a long list of options",
+      "choose a size, country or plan without taking space",
+    ],
+    not: "2–8 options the reader should see at once → RadioGroup or Toggle",
+    suggestFor: ["Dropdown", "Combobox", "Picker"],
+    cues: ["dropdown", "choose", "select", "country", "size"],
+  },
+  docs: {
+    summary:
+      "A native drop-down list: the reader picks one of up to 50 options, written to the path value is bound to.",
+    tier: "extended",
+    topics: ["inputs", "bindings"],
+    dont: [
+      "Don't use Select for two to four options → Toggle or RadioGroup",
+      "Don't add a 'Choose…' option to options; use placeholder",
+    ],
+    a11y: "A native select inside a label element, so the label names it; the browser's own keyboard and screen-reader support apply. placeholder is a first disabled option.",
+    noJs: "The list opens and shows the starting value, but nothing that depends on the choice changes.",
+  },
   slot: "select",
   traits: { input: {} },
   parts: {
@@ -113,11 +210,42 @@ export const SLIDER = definePrimitive({
   category: "interactive",
   props: schema(
     {
-      label: label(80),
-      min: { type: "number" },
-      max: { type: "number" },
-      step: { type: "number", minimum: 0 },
-      value: { type: "number" },
+      label: {
+        ...label(80),
+        description: {
+          en: "The slider's name, shown above it and read by screen readers (e.g. Seats).",
+          tr: "Kaydırıcının adı; üstünde görünür, ekran okuyucular okur (ör. Koltuk sayısı).",
+        },
+      },
+      min: {
+        type: "number",
+        description: {
+          en: "The lowest value, at the start of the track.",
+          tr: "En küçük değer, izin başında.",
+        },
+      },
+      max: {
+        type: "number",
+        description: {
+          en: "The highest value, at the end of the track.",
+          tr: "En büyük değer, izin sonunda.",
+        },
+      },
+      step: {
+        type: "number",
+        minimum: 0,
+        description: {
+          en: "How much one move changes the value: 1 when left out, 0 for any value.",
+          tr: "Bir hareketin değeri ne kadar değiştirdiği: verilmezse 1, her değer için 0.",
+        },
+      },
+      value: {
+        type: "number",
+        description: {
+          en: "The starting value, between min and max; bind it ({path}) so results can use what the reader picks.",
+          tr: "Başlangıç değeri, min ile max arasında; okurun seçtiğini sonuçlar kullanabilsin diye {path} ile bağlayın.",
+        },
+      },
       // Catalog 1.1 (RFC-0052 §6).
       valueText: {
         type: "string",
@@ -135,6 +263,28 @@ export const SLIDER = definePrimitive({
   example: { props: { label: "Seats", min: 1, max: 50, step: 1, value: 5 } },
   since: "1.0",
   stability: "stable",
+  intent: {
+    job: "compute",
+    needs: [
+      "let the reader set a number in a range by dragging",
+      "pick a quantity like seats, months or budget",
+    ],
+    not: "an exact number the reader types → NumberField; a slideshow → Carousel",
+    suggestFor: ["Range", "RangeSlider"],
+    cues: ["slider", "range", "seats", "budget", "drag"],
+  },
+  docs: {
+    summary:
+      "A native range input between min and max; the value is written to its path and shown beside it.",
+    tier: "extended",
+    topics: ["inputs", "calculators"],
+    dont: [
+      "Don't use Slider for a slideshow → Carousel",
+      "Don't use Slider when the exact number matters → NumberField",
+    ],
+    a11y: "A native range input inside a label element, so the label names it; arrow keys, Page Up/Down, Home and End move it. The shown number is hidden from screen readers (the input announces its value); valueText becomes aria-valuetext, kept equal to what is shown.",
+    noJs: "The slider moves, but the number beside it stays at the starting value and nothing computed from it changes.",
+  },
   slot: "slider",
   traits: { input: {} },
   parts: {
@@ -156,15 +306,60 @@ export const NUMBER_FIELD = definePrimitive({
   category: "interactive",
   props: schema(
     {
-      label: label(80),
-      value: { type: "number" },
-      min: { type: "number" },
-      max: { type: "number" },
-      step: { type: "number", minimum: 0 },
-      unit: { type: "string", maxLength: 20 },
-      placeholder: { type: "string", maxLength: 60 },
-      help: { type: "string", maxLength: 200 },
-      invalid: { type: "boolean" },
+      label: {
+        ...label(80),
+        description: {
+          en: "The field's name, shown above it and read by screen readers (e.g. Weight).",
+          tr: "Alanın adı; üstünde görünür, ekran okuyucular okur (ör. Kilo).",
+        },
+      },
+      value: {
+        type: "number",
+        description: {
+          en: "Bind it ({path}): what the reader types is written there. Start the data at an empty string for a blank field.",
+          tr: "{path} ile bağlayın: okurun yazdığı oraya yazılır. Boş alan için veriyi boş metinle başlatın.",
+        },
+      },
+      min: {
+        type: "number",
+        description: {
+          en: "The lowest number allowed; the field's arrows stop there.",
+          tr: "İzin verilen en küçük sayı; alanın okları orada durur.",
+        },
+      },
+      max: {
+        type: "number",
+        description: {
+          en: "The highest number allowed; the field's arrows stop there.",
+          tr: "İzin verilen en büyük sayı; alanın okları orada durur.",
+        },
+      },
+      step: {
+        type: "number",
+        minimum: 0,
+        description: {
+          en: "How much the arrows change the number; when left out any decimal is allowed.",
+          tr: "Okların sayıyı ne kadar değiştirdiği; verilmezse her ondalık kabul edilir.",
+        },
+      },
+      unit: {
+        type: "string",
+        maxLength: 20,
+        description: {
+          en: "A short unit shown after the field (e.g. kg, %); it is not part of the value.",
+          tr: "Alanın ardında görünen kısa birim (ör. kg, %); değerin parçası değildir.",
+        },
+      },
+      placeholder: {
+        type: "string",
+        maxLength: 60,
+        description: {
+          en: "A hint shown while the field is empty (e.g. 70); never instead of the label.",
+          tr: "Alan boşken görünen ipucu (ör. 70); asla etiketin yerine geçmez.",
+        },
+      },
+      help,
+      invalid,
       error,
     },
     ["label", "value"],
@@ -175,6 +370,28 @@ export const NUMBER_FIELD = definePrimitive({
   },
   since: "1.0",
   stability: "stable",
+  intent: {
+    job: "compute",
+    needs: [
+      "let the reader type a number for a calculation",
+      "enter an amount, weight, price or count",
+    ],
+    not: "one of a few fixed values → Toggle or RadioGroup; a rough number in a range → Slider",
+    suggestFor: ["NumberInput"],
+    cues: ["calculator", "number", "amount", "weight", "price", "quantity"],
+  },
+  docs: {
+    summary:
+      "A native number input; what the reader types is written to the path value is bound to, and nothing is sent anywhere.",
+    tier: "extended",
+    topics: ["inputs", "calculators"],
+    dont: [
+      "Don't put the unit in the label; use unit",
+      "Don't start a blank field at 0; start its data at an empty string",
+    ],
+    a11y: "A native number input inside a label element, so the label names it (decimal keypad on phones); help and error are tied to it with aria-describedby, and invalid sets aria-invalid.",
+    noJs: "The field can be typed in, but no result is computed; the surface shows a note that the tool needs JavaScript.",
+  },
   slot: "number-field",
   traits: { input: { model: "value" } },
   parts: {
@@ -197,13 +414,48 @@ export const TEXT_FIELD = definePrimitive({
   category: "interactive",
   props: schema(
     {
-      label: label(80),
-      value: { type: "string", maxLength: 500 },
-      placeholder: { type: "string", maxLength: 60 },
-      maxLength: { type: "integer", minimum: 1, maximum: 500 },
-      kind: { type: "string", enum: ["text", "email"] },
-      help: { type: "string", maxLength: 200 },
-      invalid: { type: "boolean" },
+      label: {
+        ...label(80),
+        description: {
+          en: "The field's name, shown above it and read by screen readers (e.g. Your name).",
+          tr: "Alanın adı; üstünde görünür, ekran okuyucular okur (ör. Adınız).",
+        },
+      },
+      value: {
+        type: "string",
+        maxLength: 500,
+        description: {
+          en: "Bind it ({path}): what the reader types is written there; start the data at an empty string.",
+          tr: "{path} ile bağlayın: okurun yazdığı oraya yazılır; veriyi boş metinle başlatın.",
+        },
+      },
+      placeholder: {
+        type: "string",
+        maxLength: 60,
+        description: {
+          en: "A hint shown while the field is empty (e.g. Ada); never instead of the label.",
+          tr: "Alan boşken görünen ipucu (ör. Ada); asla etiketin yerine geçmez.",
+        },
+      },
+      maxLength: {
+        type: "integer",
+        minimum: 1,
+        maximum: 500,
+        description: {
+          en: "The most characters the reader can type (500 when left out).",
+          tr: "Okurun yazabileceği en çok karakter (verilmezse 500).",
+        },
+      },
+      kind: {
+        type: "string",
+        enum: ["text", "email"],
+        description: {
+          en: "text (the default) or email: email gives phones the email keyboard and lets the browser check the format.",
+          tr: "text (varsayılan) veya email: email telefonlarda e-posta klavyesini açar, tarayıcı biçimi denetler.",
+        },
+      },
+      help,
+      invalid,
       error,
     },
     ["label", "value"],
@@ -212,6 +464,29 @@ export const TEXT_FIELD = definePrimitive({
   example: { props: { label: "Your name", value: { path: "/name" }, placeholder: "Ada" } },
   since: "1.0",
   stability: "stable",
+  intent: {
+    job: "compute",
+    needs: [
+      "let the reader type one line the surface uses",
+      "personalise a preview with a name or email",
+    ],
+    not: "a number → NumberField; one of a few choices → Select or RadioGroup",
+    aliases: ["Input"],
+    suggestFor: ["TextInput", "Textarea"],
+    cues: ["name", "email", "type", "text", "input"],
+  },
+  docs: {
+    summary:
+      "A native one-line text or email input; what the reader types is written to the path value is bound to, and nothing is sent anywhere.",
+    tier: "extended",
+    topics: ["inputs", "bindings"],
+    dont: [
+      "Don't use TextField to collect messages or sign-ups: nothing is sent anywhere",
+      "Don't use TextField for several lines: it holds one line of at most 500 characters",
+    ],
+    a11y: "A native text or email input inside a label element, so the label names it; help and error are tied to it with aria-describedby, and invalid sets aria-invalid.",
+    noJs: "The field can be typed in, but nothing that uses it updates; the surface shows a note that the tool needs JavaScript.",
+  },
   slot: "text-field",
   traits: { input: { model: "value" } },
   parts: {
@@ -230,11 +505,51 @@ export const CHECKBOX = definePrimitive({
     tr: "Okurun işaretlediği evet/hayır; checked'i {path} ile bağlayın.",
   },
   category: "interactive",
-  props: schema({ label: label(120), checked: { type: "boolean" } }, ["label", "checked"]),
+  props: schema(
+    {
+      label: {
+        ...label(120),
+        description: {
+          en: "The text beside the box saying what ticking it means (e.g. Include VAT); it names the checkbox.",
+          tr: "Kutunun yanında işaretlemenin ne anlama geldiğini söyleyen metin (ör. KDV dahil); onay kutusunun adıdır.",
+        },
+      },
+      checked: {
+        type: "boolean",
+        description: {
+          en: "Whether it is ticked; bind it ({path}) to a true or false in the data so results can use it.",
+          tr: "İşaretli olup olmadığı; sonuçlar kullanabilsin diye verideki bir true/false'a {path} ile bağlayın.",
+        },
+      },
+    },
+    ["label", "checked"],
+  ),
   children: "none",
   example: { props: { label: "Include VAT", checked: { path: "/vat" } } },
   since: "1.0",
   stability: "stable",
+  intent: {
+    job: "decide",
+    needs: [
+      "let the reader switch one option on or off",
+      "include an extra in a result, like VAT or an add-on",
+    ],
+    not: "one of several options → RadioGroup or Toggle",
+    suggestFor: ["Switch"],
+    cues: ["include", "optional", "extra", "checkbox", "vat"],
+  },
+  docs: {
+    summary:
+      "A native checkbox with its label; ticked or not is written as true or false to the path checked is bound to.",
+    tier: "extended",
+    topics: ["inputs", "calculators"],
+    dont: [
+      "Don't use Checkbox for consent or terms: nothing is sent anywhere",
+      "Don't use two Checkboxes for one either-or choice → Toggle or RadioGroup",
+    ],
+    a11y: "A native checkbox inside its label element, so the label names it and clicking anywhere on it toggles it; Space ticks it.",
+    noJs: "The box can be ticked, but nothing that depends on it changes; the surface shows a note that the tool needs JavaScript.",
+  },
   slot: "checkbox",
   traits: { input: { model: "checked" } },
   parts: {
@@ -253,12 +568,29 @@ export const RADIO_GROUP = definePrimitive({
   category: "interactive",
   props: schema(
     {
-      label: label(80),
-      value: { type: "string", maxLength: 60 },
+      label: {
+        ...label(80),
+        description: {
+          en: "The question, shown as the group's legend and read by screen readers (e.g. Activity).",
+          tr: "Soru; grubun başlığı olarak görünür, ekran okuyucular okur (ör. Hareketlilik).",
+        },
+      },
+      value: {
+        type: "string",
+        maxLength: 60,
+        description: {
+          en: "The chosen option's value; bind it ({path}) so choose, visible or calculate can read it.",
+          tr: "Seçili seçeneğin value'su; choose, visible veya calculate okuyabilsin diye {path} ile bağlayın.",
+        },
+      },
       options: {
         type: "array",
         minItems: 2,
         maxItems: 8,
+        description: {
+          en: "The 2–8 choices: value is what is written to the data, label what the reader sees.",
+          tr: "2–8 seçenek: value veriye yazılan, label okurun gördüğüdür.",
+        },
         items: {
           type: "object",
           additionalProperties: false,
@@ -269,8 +601,22 @@ export const RADIO_GROUP = definePrimitive({
           },
         },
       },
-      variant: { type: "string", enum: ["list", "buttons"] },
-      help: { type: "string", maxLength: 200 },
+      variant: {
+        type: "string",
+        enum: ["list", "buttons"],
+        description: {
+          en: "list (the default) stacks the options with their circles; buttons shows them as a row of segmented buttons.",
+          tr: "list (varsayılan) seçenekleri daireleriyle alt alta dizer; buttons bölümlü düğmeler satırı olarak gösterir.",
+        },
+      },
+      help: {
+        type: "string",
+        maxLength: 200,
+        description: {
+          en: "A line under the options saying how to choose; screen readers read it with the group.",
+          tr: "Seçeneklerin altında nasıl seçileceğini söyleyen satır; ekran okuyucular grupla birlikte okur.",
+        },
+      },
     },
     ["label", "value", "options"],
   ),
@@ -288,6 +634,28 @@ export const RADIO_GROUP = definePrimitive({
   },
   since: "1.0",
   stability: "stable",
+  intent: {
+    job: "decide",
+    needs: [
+      "let the reader pick one of a few labelled options",
+      "choose a plan, level or size that changes a result",
+    ],
+    not: "more than 8 options → Select; short single words in a compact row → Toggle",
+    suggestFor: ["Radio", "RadioButtons", "ChoiceGroup"],
+    cues: ["choose", "option", "plan", "level", "radio"],
+  },
+  docs: {
+    summary:
+      "Native radio buttons in a fieldset: one of 2–8 labelled options, its value written to the path value is bound to.",
+    tier: "extended",
+    topics: ["inputs", "calculators"],
+    dont: [
+      "Don't fake a choice with Buttons or Text → RadioGroup or Toggle",
+      "Don't use RadioGroup when several options can be on → Checkboxes",
+    ],
+    a11y: "A fieldset whose legend is the label, one native radio per option inside its own label; arrow keys move the choice. help is tied to the group with aria-describedby.",
+    noJs: "The options can be chosen, but nothing that depends on the choice changes; the surface shows a note that the tool needs JavaScript.",
+  },
   slot: "radio-group",
   traits: { input: { model: "value" } },
   parts: {

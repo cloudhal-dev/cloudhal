@@ -10,7 +10,7 @@
   },
   "type": "module",
   "scripts": {
-    "check": "biome check --diagnostic-level=error . && node scripts/size-check.ts && node scripts/font-fallbacks.ts --check && node scripts/platform-css.ts --check && node scripts/runtime-modules.ts --check && node scripts/mcp-tools-doc.ts --check && node scripts/demo-archive.ts --check && node scripts/catalog-compat.ts --check && turbo run typecheck && turbo run test --concurrency=3",
+    "check": "biome check --diagnostic-level=error . && node scripts/size-check.ts && node scripts/font-fallbacks.ts --check && node scripts/platform-css.ts --check && node scripts/runtime-modules.ts --check && node scripts/mcp-tools-doc.ts --check && node scripts/demo-archive.ts --check && node scripts/catalog-compat.ts --check && node scripts/catalog-docs.ts --check && turbo run typecheck && turbo run test --concurrency=3",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "size:check": "node scripts/size-check.ts",

@@ -1,0 +1,73 @@
+# Cloudhal surface catalog
+
+> The built-in primitives of Cloudhal surfaces, catalog 1.1: what each is for, its props, an example, its parts and states, accessibility and what readers see without JavaScript. Generated from the primitive specs.
+
+Surfaces are page sections written as data (RFC-0020). Agents read the catalog through MCP `get_catalog`; these files are the same text, for the installed version.
+
+## Lay out
+
+- [Stack](components/Stack.md): group a page's parts in one column
+- [Row](components/Row.md): put a few items side by side
+- [Grid](components/Grid.md): show cards or features in equal columns
+- [Columns](components/Columns.md): set text beside an image or a sidebar
+- [Band](components/Band.md): make a full-width section of a landing page
+- [Card](components/Card.md): frame one item: a feature, a plan or a post
+- [Spacer](components/Spacer.md): add extra vertical space between two parts
+- [Divider](components/Divider.md): separate two parts with a thin line
+- [Tabs](components/Tabs.md): show one of several panels at a time
+- [TabPanel](components/TabPanel.md): hold one labelled view inside Tabs
+- [Drawer](components/Drawer.md): open a side panel for filters, a cart or settings
+
+## Read
+
+- [Heading](components/Heading.md): title a page or a section
+- [Text](components/Text.md): write a paragraph or a short lead
+- [Markdown](components/Markdown.md): write longer text with subheadings and lists
+- [Quote](components/Quote.md): show a testimonial or a quotation
+- [List](components/List.md): list short points or features
+- [Accordion](components/Accordion.md): group questions the reader opens one by one, like an FAQ
+- [Disclosure](components/Disclosure.md): hide extra detail behind a line the reader opens
+- [ScrollProgress](components/ScrollProgress.md): show how far the reader is through a long page
+- [Dialog](components/Dialog.md): show short optional detail over the page, from a Button
+- [Popover](components/Popover.md): show a small panel by its Button: a definition, a menu
+- [Tooltip](components/Tooltip.md): give a short hint on a Button or Link
+
+## Show
+
+- [Image](components/Image.md): show a photo or an illustration from the library
+- [Badge](components/Badge.md): tag an item with a short status or label
+- [Stat](components/Stat.md): show a key number with its label
+- [Icon](components/Icon.md): show a symbol beside text or on its own
+- [Chart](components/Chart.md): show numbers as a bar, line, area or donut chart
+- [Scrolly](components/Scrolly.md): tell a story in steps beside a visual that stays in view
+- [Step](components/Step.md): write one beat of a scroll story, inside a Scrolly
+- [Marquee](components/Marquee.md): pass logos or quotes by in a row that moves itself
+- [Counter](components/Counter.md): count a key number up as it comes into view
+- [Carousel](components/Carousel.md): show slides a reader moves through
+- [Lightbox](components/Lightbox.md): open images large, one at a time
+
+## Decide
+
+- [Button](components/Button.md): lead the reader to the next step
+- [Toggle](components/Toggle.md): switch between a few short options, like monthly or yearly
+- [Select](components/Select.md): pick one from a long list of options
+- [Checkbox](components/Checkbox.md): let the reader switch one option on or off
+- [RadioGroup](components/RadioGroup.md): let the reader pick one of a few labelled options
+
+## Compare
+
+- [Table](components/Table.md): compare items side by side in rows and columns
+
+## Compute
+
+- [Slider](components/Slider.md): let the reader set a number in a range by dragging
+- [NumberField](components/NumberField.md): let the reader type a number for a calculation
+- [TextField](components/TextField.md): let the reader type one line the surface uses
+
+## Navigate
+
+- [Link](components/Link.md): link to another page in a plain style
+
+## Optional
+
+- [catalog-manifest.json](catalog-manifest.json): the built-in catalog as RFC-0051's manifest, the one a site Worker without theme blocks reports
