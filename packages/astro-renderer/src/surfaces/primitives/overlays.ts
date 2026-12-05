@@ -4,15 +4,21 @@
  */
 import { kitWord } from "../../kit-words.ts";
 import { escapeHtml } from "../../markdown.ts";
-import { imageAttributes, imgHtml, type MediaContext } from "../../media.ts";
+import { imageAttributes, imgHtml } from "../../media.ts";
 import { previewOptions } from "../../preview-media.ts";
-import { attr, CHILDREN, closeButton, iconOf, type PrimitiveRenderer, str } from "../markup.ts";
+import { defineRenderer, type RenderContext, specOf } from "../define.ts";
+import { attr, CHILDREN, iconOf, type PrimitiveNode, str } from "../markup.ts";
+
+/** An overlay's close button (Invoker Commands; the overlay module where they are missing). */
+const closeButton = (ctx: RenderContext<unknown>): string =>
+  `<button type="button"${ctx.part("close", ` command="close" commandfor="${ctx.id}" aria-label="${ctx.t("dialogClose")}"`)}>${iconOf("close", ctx.media)}</button>`;
 
 /**
  * RFC-0025 §3: a Lightbox's thumbnails, each a link to its image (the way in without JavaScript),
  * and its modal dialog with every image, one shown at a time (the overlay module moves through them).
  */
-function lightboxHtml(id: string, p: Record<string, unknown>, media?: MediaContext): string {
+function lightboxHtml(p: Record<string, unknown>, ctx: RenderContext<unknown>): string {
+  const { id, media } = ctx;
   const defaultLocale = media?.defaultLocale ?? media?.locale ?? "en";
   const locale = media?.locale ?? defaultLocale;
   const opts = {
@@ -41,7 +47,7 @@ function lightboxHtml(id: string, p: Record<string, unknown>, media?: MediaConte
       const thumb = imgHtml(
         imageAttributes(it.asset, { alt: it.alt }, { ...opts, sizes: "12rem" }),
       );
-      return `<li><a class="ch-lightbox__thumb" href="${escapeHtml(full.src)}" data-ch-lightbox="${id}" data-index="${i}" aria-haspopup="dialog">${thumb}</a></li>`;
+      return `<li><a${ctx.part("thumb", ` href="${escapeHtml(full.src)}" data-ch-lightbox="${id}" data-index="${i}" aria-haspopup="dialog"`, i)}>${thumb}</a></li>`;
     })
     .join("");
   const figures = items
@@ -49,18 +55,19 @@ function lightboxHtml(id: string, p: Record<string, unknown>, media?: MediaConte
       const img = imgHtml(
         imageAttributes(it.asset, { alt: it.alt }, { ...opts, sizes: "100vw", fit: "blur-fill" }),
       );
-      return `<figure class="ch-lightbox__item" data-index="${i}"${i === start ? "" : " hidden"}>${img}${it.caption ? `<figcaption>${escapeHtml(it.caption)}</figcaption>` : ""}</figure>`;
+      return `<figure${ctx.part("item", ` data-index="${i}"${i === start ? "" : " hidden"}`, i)}>${img}${it.caption ? `<figcaption>${escapeHtml(it.caption)}</figcaption>` : ""}</figure>`;
     })
     .join("");
   const nav =
     items.length > 1
-      ? `<div class="ch-lightbox__nav"><button type="button" class="ch-lightbox__prev" command="--prev" commandfor="${id}" aria-label="${escapeHtml(kitWord(locale, "lightboxPrevious"))}">${iconOf("chevron-left", media)}</button><button type="button" class="ch-lightbox__next" command="--next" commandfor="${id}" aria-label="${escapeHtml(kitWord(locale, "lightboxNext"))}">${iconOf("chevron-right", media)}</button></div>`
+      ? `<div${ctx.part("nav")}><button type="button"${ctx.part("prev", ` command="--prev" commandfor="${id}" aria-label="${ctx.t("lightboxPrevious")}"`)}>${iconOf("chevron-left", media)}</button><button type="button"${ctx.part("next", ` command="--next" commandfor="${id}" aria-label="${ctx.t("lightboxNext")}"`)}>${iconOf("chevron-right", media)}</button></div>`
       : "";
-  return `<div class="ch-lightbox"><ul class="ch-lightbox__grid" aria-label="${escapeHtml(title)}">${thumbs}</ul><dialog id="${id}" class="ch-dialog ch-lightbox__dialog" closedby="any" aria-label="${escapeHtml(title)}"><header class="ch-dialog__head"><span class="ch-lightbox__count" aria-live="polite">${start + 1} / ${items.length}</span>${closeButton(id, media)}</header><div class="ch-lightbox__stage">${figures}</div>${nav}</dialog></div>`;
+  return `<div${ctx.part("root")}><ul${ctx.part("grid", ` aria-label="${escapeHtml(title)}"`)}>${thumbs}</ul><dialog id="${id}"${ctx.part("dialog", ` closedby="any" aria-label="${escapeHtml(title)}"`)}><header${ctx.part("head")}><span${ctx.part("count", ' aria-live="polite"')}>${start + 1} / ${items.length}</span>${closeButton(ctx)}</header><div${ctx.part("stage")}>${figures}</div>${nav}</dialog></div>`;
 }
 
 /** Dialog and Drawer: a modal `<dialog>` with a title and a close button. */
-export const dialogHtml: PrimitiveRenderer = (node, { id, media }) => {
+function dialogOrDrawerHtml(node: PrimitiveNode, ctx: RenderContext<unknown>): string {
+  const { id } = ctx;
   const p = node.props;
   // `explicit` keeps the backdrop from closing the dialog; Escape always closes one (APG), so it
   // renders as `closerequest` (overlay 2; pages rendered earlier carried `closedby="none"`).
@@ -68,14 +75,24 @@ export const dialogHtml: PrimitiveRenderer = (node, { id, media }) => {
     str(p.dismiss) as "any"
   ];
   const drawer = node.component === "Drawer";
-  return `<dialog id="${id}" class="ch-dialog${drawer ? " ch-drawer" : ""}"${attr("size", p.size, ["s", "m", "l"])}${drawer ? attr("placement", p.placement ?? "end", ["start", "end", "bottom"]) : ""} closedby="${closedby ?? "any"}" aria-labelledby="${id}-title"><header class="ch-dialog__head"><h2 class="ch-dialog__title" id="${id}-title">${escapeHtml(str(p.title))}</h2>${closeButton(id, media)}</header><div class="ch-dialog__body">${CHILDREN}</div></dialog>`;
-};
+  return `<dialog id="${id}"${ctx.part("root")}${attr("size", p.size, ["s", "m", "l"])}${drawer ? attr("placement", p.placement ?? "end", ["start", "end", "bottom"]) : ""} closedby="${closedby ?? "any"}" aria-labelledby="${id}-title"><header${ctx.part("head")}><h2${ctx.part("title", ` id="${id}-title"`)}>${escapeHtml(str(p.title))}</h2>${closeButton(ctx)}</header><div${ctx.part("body")}>${CHILDREN}</div></dialog>`;
+}
 
-export const popoverHtml: PrimitiveRenderer = ({ props: p }, { id }) =>
-  `<div popover="auto" id="${id}" class="ch-popover"${attr("placement", p.placement ?? "bottom", ["bottom", "top", "start", "end"])}${attr("width", p.width, ["s", "m", "l"])}>${CHILDREN}</div>`;
+export const dialogHtml = defineRenderer(specOf("Dialog"), dialogOrDrawerHtml);
+export const drawerHtml = defineRenderer(specOf("Drawer"), dialogOrDrawerHtml);
 
-export const tooltipHtml: PrimitiveRenderer = ({ props: p }, { id }) =>
-  `<div popover="hint" id="${id}" class="ch-tooltip" role="tooltip">${escapeHtml(str(p.text))}</div>`;
+export const popoverHtml = defineRenderer(
+  specOf("Popover"),
+  ({ props: p }, ctx) =>
+    `<div popover="auto" id="${ctx.id}"${ctx.part("root")}${attr("placement", p.placement ?? "bottom", ["bottom", "top", "start", "end"])}${attr("width", p.width, ["s", "m", "l"])}>${CHILDREN}</div>`,
+);
 
-export const lightboxNodeHtml: PrimitiveRenderer = ({ props: p }, { id, media }) =>
-  lightboxHtml(id, p, media);
+export const tooltipHtml = defineRenderer(
+  specOf("Tooltip"),
+  ({ props: p }, ctx) =>
+    `<div popover="hint" id="${ctx.id}"${ctx.part("root")}>${escapeHtml(str(p.text))}</div>`,
+);
+
+export const lightboxNodeHtml = defineRenderer(specOf("Lightbox"), ({ props: p }, ctx) =>
+  lightboxHtml(p, ctx),
+);

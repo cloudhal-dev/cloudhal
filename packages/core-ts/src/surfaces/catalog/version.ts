@@ -1,12 +1,13 @@
 /**
  * RFC-0051 §1: the catalog's version and each entry's stability. Primitives and built-in blocks
- * share `CATALOG_VERSION`; their metadata is a side table here, so `blocks.ts` stays under the
- * size limit and the compat gate (`scripts/catalog-compat.ts`) reads one place. Theme blocks
- * declare `stability` on their `BlockType` (optional, `stable` by default) and carry no version.
- * Data only, Worker-safe.
+ * share `CATALOG_VERSION`. A primitive's metadata is on its spec (RFC-0052 §1) and collected here;
+ * the built-in blocks' is a side table here, so `blocks.ts` stays under the size limit and the
+ * compat gate (`scripts/catalog-compat.ts`) reads one place. Theme blocks declare `stability` on
+ * their `BlockType` (optional, `stable` by default) and carry no version. Data only, Worker-safe.
  */
 import type { Stability } from "../../block-meta.ts";
 import type { CatalogEntry } from "./index.ts";
+import { SPECS } from "./specs/index.ts";
 
 export type { Stability } from "../../block-meta.ts";
 
@@ -49,54 +50,21 @@ export const catalogMajor = (v: string): number => parseCatalogVersion(v)?.[0] ?
 const STABLE_1_0: CatalogEntryMeta = Object.freeze({ since: "1.0", stability: "stable" });
 
 /**
- * Every built-in primitive (RFC-0020 §2). A new primitive gets `since` of the catalog version it
- * ships in; a test fails when one is missing here.
+ * Every built-in primitive (RFC-0020 §2), from its spec's `since`, `stability` and `deprecated`
+ * (RFC-0052 §1). A new primitive gets `since` of the catalog version it ships in.
  */
-export const PRIMITIVE_META: Readonly<Record<string, CatalogEntryMeta>> = Object.freeze({
-  Stack: STABLE_1_0,
-  Row: STABLE_1_0,
-  Grid: STABLE_1_0,
-  Columns: STABLE_1_0,
-  Band: STABLE_1_0,
-  Card: STABLE_1_0,
-  Spacer: STABLE_1_0,
-  Divider: STABLE_1_0,
-  Heading: STABLE_1_0,
-  Text: STABLE_1_0,
-  Markdown: STABLE_1_0,
-  Image: STABLE_1_0,
-  Button: STABLE_1_0,
-  Link: STABLE_1_0,
-  Badge: STABLE_1_0,
-  Stat: STABLE_1_0,
-  Icon: STABLE_1_0,
-  Quote: STABLE_1_0,
-  List: STABLE_1_0,
-  Toggle: STABLE_1_0,
-  Select: STABLE_1_0,
-  Slider: STABLE_1_0,
-  Chart: STABLE_1_0,
-  Table: STABLE_1_0,
-  NumberField: STABLE_1_0,
-  TextField: STABLE_1_0,
-  Checkbox: STABLE_1_0,
-  RadioGroup: STABLE_1_0,
-  Tabs: STABLE_1_0,
-  TabPanel: STABLE_1_0,
-  Accordion: STABLE_1_0,
-  Disclosure: STABLE_1_0,
-  Scrolly: STABLE_1_0,
-  Step: STABLE_1_0,
-  ScrollProgress: STABLE_1_0,
-  Marquee: STABLE_1_0,
-  Counter: STABLE_1_0,
-  Carousel: STABLE_1_0,
-  Dialog: STABLE_1_0,
-  Drawer: STABLE_1_0,
-  Popover: STABLE_1_0,
-  Tooltip: STABLE_1_0,
-  Lightbox: STABLE_1_0,
-});
+export const PRIMITIVE_META: Readonly<Record<string, CatalogEntryMeta>> = Object.freeze(
+  Object.fromEntries(
+    SPECS.map((s): [string, CatalogEntryMeta] => [
+      s.name,
+      Object.freeze({
+        since: s.since,
+        stability: s.stability,
+        ...(s.deprecated ? { deprecated: s.deprecated } : {}),
+      }),
+    ]),
+  ),
+);
 
 /** Cloudhal's own block types (RFC-0015 §4). The four lowercase names are frozen (RFC-0051 §2). */
 export const BUILT_IN_BLOCK_META: Readonly<Record<string, CatalogEntryMeta>> = Object.freeze({

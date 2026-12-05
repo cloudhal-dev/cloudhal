@@ -1,18 +1,20 @@
 /**
- * The primitives' renderers by component name (docs/engineering/code-structure.md §5). Its keys
- * are the catalog's primitives (`PRIMITIVES` in `@cloudhal/core-ts/surfaces`; a test keeps them
- * equal).
+ * The primitives' renderers by component name (docs/engineering/code-structure.md §5), each
+ * bound to its spec with `defineRenderer` (RFC-0052 §2). Its keys are the catalog's primitives
+ * (`SPECS` in `@cloudhal/core-ts/surfaces`; tests keep them equal).
  */
+import type { Position } from "@cloudhal/core-ts/surfaces";
 import { escapeHtml } from "../../markdown.ts";
 import type { MediaContext } from "../../media.ts";
 import type { PrimitiveNode, PrimitiveRenderer } from "../markup.ts";
 import { carouselHtml } from "./carousel.ts";
 import {
   badgeHtml,
-  buttonLinkHtml,
+  buttonHtml,
   headingHtml,
   iconHtml,
   imageHtml,
+  linkHtml,
   listHtml,
   markdownHtml,
   quoteHtml,
@@ -44,7 +46,7 @@ import {
   tabsHtml,
 } from "./layout.ts";
 import { counterHtml, marqueeHtml, scrollProgressHtml, scrollyHtml, stepHtml } from "./motion.ts";
-import { dialogHtml, lightboxNodeHtml, popoverHtml, tooltipHtml } from "./overlays.ts";
+import { dialogHtml, drawerHtml, lightboxNodeHtml, popoverHtml, tooltipHtml } from "./overlays.ts";
 
 export const PRIMITIVE_HTML = {
   Stack: stackHtml,
@@ -59,8 +61,8 @@ export const PRIMITIVE_HTML = {
   Text: textHtml,
   Markdown: markdownHtml,
   Image: imageHtml,
-  Button: buttonLinkHtml,
-  Link: buttonLinkHtml,
+  Button: buttonHtml,
+  Link: linkHtml,
   Badge: badgeHtml,
   Icon: iconHtml,
   Stat: statHtml,
@@ -85,7 +87,7 @@ export const PRIMITIVE_HTML = {
   ScrollProgress: scrollProgressHtml,
   Carousel: carouselHtml,
   Dialog: dialogHtml,
-  Drawer: dialogHtml,
+  Drawer: drawerHtml,
   Popover: popoverHtml,
   Tooltip: tooltipHtml,
   Lightbox: lightboxNodeHtml,
@@ -97,10 +99,22 @@ export type PrimitiveName = keyof typeof PRIMITIVE_HTML;
 
 /**
  * A primitive's markup around `CHILDREN`, from resolved props (escaped here); `""` for a name
- * the table does not know. `Tabs` reads its children's labels for the tab buttons.
+ * the table does not know. `Tabs` reads its children's labels for the tab buttons. `position`
+ * is the node's place among its parent's children (a root's when left out).
  */
-export function primitiveHtml(node: PrimitiveNode, scope: string, media?: MediaContext): string {
+export function primitiveHtml(
+  node: PrimitiveNode,
+  scope: string,
+  media?: MediaContext,
+  position?: Position,
+): string {
   if (!Object.hasOwn(PRIMITIVE_HTML, node.component)) return "";
   const render: PrimitiveRenderer = PRIMITIVE_HTML[node.component as PrimitiveName];
-  return render(node, { id: escapeHtml(`${scope}-${node.id}`), scope, media });
+  return render(node, {
+    id: escapeHtml(`${scope}-${node.id}`),
+    scope,
+    media,
+    markup: media?.markup ?? 1,
+    position,
+  });
 }

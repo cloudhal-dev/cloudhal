@@ -8,19 +8,12 @@ import {
   sectionSchema,
 } from "../../blocks.ts";
 import { isObj } from "../shared.ts";
-import { CONTENT_PRIMITIVES } from "./primitives-content.ts";
-import { INPUT_PRIMITIVES } from "./primitives-inputs.ts";
-import { INTERACTIVE_PRIMITIVES } from "./primitives-interactive.ts";
-import { LAYOUT_PRIMITIVES } from "./primitives-layout.ts";
 import type { PrimitiveType } from "./props.ts";
+import { primitiveType } from "./spec.ts";
+import { SPECS } from "./specs/index.ts";
 
-/** Every built-in primitive, in catalog order. */
-export const PRIMITIVES: readonly PrimitiveType[] = [
-  ...LAYOUT_PRIMITIVES,
-  ...CONTENT_PRIMITIVES,
-  ...INPUT_PRIMITIVES,
-  ...INTERACTIVE_PRIMITIVES,
-];
+/** Every built-in primitive, in catalog order: its spec's catalog fields (RFC-0052 §1). */
+export const PRIMITIVES: readonly PrimitiveType[] = SPECS.map(primitiveType);
 
 // Primitive props follow the same subset as block props; checked once at load. Bound example
 // values ({path}, as inputs need) are bindings, not literals: left out, and not required.

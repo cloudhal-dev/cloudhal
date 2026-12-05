@@ -1,4 +1,7 @@
-/** Prop-schema building blocks for the built-in primitives: spacing, tones, icons, actions, overlays. */
+/**
+ * Prop-schema building blocks for the built-in primitives: spacing, tones, icons, actions. The
+ * trait sets (icons, overlays, inputs) are derived from the specs in `traits.ts` (RFC-0052 §1).
+ */
 import type { Localized, PropSchema, PropsSchema } from "../../blocks.ts";
 
 // ── primitives ───────────────────────────────────────────────────────────────────────────────
@@ -22,14 +25,6 @@ export const icon = {
   format: "icon" as const,
   title: { en: "Icon", tr: "İkon" },
 };
-/** Which prop of a component names an icon (the repair maps model spellings to the set). */
-export const ICON_PROPS: Readonly<Record<string, string>> = {
-  Icon: "name",
-  Button: "icon",
-  Badge: "icon",
-  Stat: "icon",
-  List: "marker",
-};
 /** What a Button's `onClick` may do (RFC-0020 §4); Cloudhal's runtime implements each. */
 export const SURFACE_ACTIONS = [
   "set",
@@ -46,34 +41,7 @@ export const SURFACE_ACTIONS = [
   "open",
   "close",
 ] as const;
-/**
- * RFC-0025 §3: components that open over the page, in the top layer, only when the reader asks
- * (a Button's `open`, a Lightbox's thumbnails, a Tooltip's trigger): never on load or a timer.
- */
-export const OVERLAY_COMPONENTS = new Set(["Dialog", "Drawer", "Popover", "Tooltip", "Lightbox"]);
-/** The overlays a Button opens and closes (a Tooltip opens on interest in its trigger). */
-export const OPENABLE = new Set(["Dialog", "Drawer", "Popover", "Lightbox"]);
-/** The modal ones: they never open inside one another. */
-export const MODAL_OVERLAYS = new Set(["Dialog", "Drawer", "Lightbox"]);
 export const COMPONENT_ID = "^[a-z][a-z0-9-]{0,40}$";
-/** Components whose values a reader changes: their surface loads the interaction runtime. */
-export const INPUT_COMPONENTS = new Set([
-  "Toggle",
-  "Select",
-  "Slider",
-  "NumberField",
-  "TextField",
-  "Checkbox",
-  "RadioGroup",
-]);
-
-/** RFC-0022 §2: the prop each local input writes to; it must be bound with {path}. */
-export const INPUT_MODEL: Readonly<Record<string, string>> = {
-  NumberField: "value",
-  TextField: "value",
-  Checkbox: "checked",
-  RadioGroup: "value",
-};
 export const TONE = ["surface", "muted", "brand", "inverse"] as const;
 export const ALIGN = ["start", "center", "end", "stretch"] as const;
 export const space = (title: Localized) => ({ type: "string" as const, enum: SPACE, title });
@@ -141,5 +109,3 @@ export const schema = (
   properties,
   ...(required.length ? { required } : {}),
 });
-
-/** Cloudhal's primitives (RFC-0020 §2). Interactive ones here work without JavaScript. */

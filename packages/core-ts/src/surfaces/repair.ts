@@ -6,8 +6,8 @@
 import type { SurfaceComponent } from "@cloudhal/core-contracts";
 import { isIconNameValue, nearestIcon } from "../icon-names.ts";
 import type { Catalog } from "./catalog/index.ts";
-import { ICON_PROPS } from "./catalog/props.ts";
 import { CATALOG_MIGRATIONS, type CatalogMigrations, removedEntry } from "./catalog/removed.ts";
+import { ICON_PROPS } from "./catalog/traits.ts";
 import { migrateUse } from "./migrate.ts";
 import { repairMotion } from "./motion.ts";
 import { distance, isObj } from "./shared.ts";

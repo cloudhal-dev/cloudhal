@@ -1,7 +1,7 @@
 /** Motion (RFC-0024 §2): reveals, hovers, scroll effects and loops; checks and repairs. */
 import type { SurfaceSection } from "@cloudhal/core-contracts";
 import type { PropsIssue } from "../blocks.ts";
-import { INPUT_COMPONENTS } from "./catalog/props.ts";
+import { INPUT_COMPONENTS } from "./catalog/traits.ts";
 import { distance, isObj } from "./shared.ts";
 
 // ── motion (RFC-0024 §2) ─────────────────────────────────────────────────────────────────────

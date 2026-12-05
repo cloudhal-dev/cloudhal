@@ -2,7 +2,7 @@
 import type { SurfaceComponent } from "@cloudhal/core-contracts";
 import { checkCondition, checkWrittenPointer, isPathValue } from "../bindings/values.ts";
 import { type CatalogEntry, childRule } from "../catalog/index.ts";
-import { INPUT_COMPONENTS, INPUT_MODEL } from "../catalog/props.ts";
+import { INPUT_COMPONENTS, INPUT_MODEL } from "../catalog/traits.ts";
 import { checkMotion } from "../motion.ts";
 import { isObj } from "../shared.ts";
 import { kidsOf, type SurfaceGraph } from "./graph.ts";

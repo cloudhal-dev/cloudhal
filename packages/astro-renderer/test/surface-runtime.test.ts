@@ -231,9 +231,11 @@ describe("interaction runtime", () => {
     );
     const html = renderSurface(tool, { media: { locale: "tr" } as never });
     expect(html).toContain(
-      '<input class="ch-input" type="number" inputmode="decimal" id="ch-sec_live000001-w" step="any" value="" data-ch-model="/seats" aria-describedby="ch-sec_live000001-w-help"',
+      '<input class="ch-input" data-slot="number-field-input" type="number" inputmode="decimal" id="ch-sec_live000001-w" step="any" value="" data-ch-model="/seats" aria-describedby="ch-sec_live000001-w-help"',
     );
-    expect(html).toContain('<fieldset class="ch-radio" data-variant="buttons">');
+    expect(html).toContain(
+      '<fieldset class="ch-radio" data-slot="radio-group" data-variant="buttons">',
+    );
     expect(html).toContain("Bu araç hesaplamak için JavaScript gerektirir.");
     const page = mount(html);
     const total = () => page.querySelector(".ch-stat__value")?.textContent;

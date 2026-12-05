@@ -14,6 +14,7 @@ import type { PermalinkSite } from "@cloudhal/core-ts";
 import type { BlockRegistry } from "@cloudhal/core-ts/blocks";
 import type { IconSet } from "@cloudhal/core-ts/icons";
 import { formatBytes, MEDIA_TYPES, mediaPath } from "@cloudhal/core-ts/media";
+import type { MarkupVersion } from "@cloudhal/core-ts/surfaces";
 import { shownAssetUrl } from "./preview-media.ts";
 
 const escapeHtml = (s: string) =>
@@ -64,6 +65,8 @@ export interface MediaContext {
   readonly drop?:
     | { readonly where?: string | undefined; readonly path?: string | undefined }
     | undefined;
+  /** RFC-0052 §6: the markup version primitives render (1 until a theme opts into 2). */
+  readonly markup?: MarkupVersion | undefined;
 }
 
 export interface ImageAttributeOptions {

@@ -49,10 +49,10 @@ describe("overlays (RFC-0025 §3)", () => {
     // `explicit` keeps the backdrop from closing it; Escape still does (APG, #413 P0).
     const d = "ch-sec_overlay001-terms";
     expect(html).toContain(
-      `<button type="button" class="ch-button ch-button--primary" command="show-modal" commandfor="${d}" aria-haspopup="dialog" aria-controls="${d}">Terms</button>`,
+      `<button type="button" class="ch-button ch-button--primary" data-slot="button" command="show-modal" commandfor="${d}" aria-haspopup="dialog" aria-controls="${d}">Terms</button>`,
     );
     expect(html).toContain(
-      `<dialog id="${d}" class="ch-dialog" closedby="closerequest" aria-labelledby="${d}-title"><header class="ch-dialog__head"><h2 class="ch-dialog__title" id="${d}-title">Terms &lt;of use&gt;</h2>`,
+      `<dialog id="${d}" class="ch-dialog" data-slot="dialog" closedby="closerequest" aria-labelledby="${d}-title"><header class="ch-dialog__head" data-slot="dialog-head"><h2 class="ch-dialog__title" data-slot="dialog-title" id="${d}-title">Terms &lt;of use&gt;</h2>`,
     );
     expect(html).toContain(`command="close" commandfor="${d}">OK</button>`);
     expect(html).not.toContain("data-ch-state");
@@ -62,13 +62,13 @@ describe("overlays (RFC-0025 §3)", () => {
   it("opens popovers through popovertarget and ties a tooltip to its trigger", () => {
     expect(html).toContain('popovertarget="ch-sec_overlay001-pop">More</button>');
     expect(html).toContain(
-      '<div popover="auto" id="ch-sec_overlay001-pop" class="ch-popover" data-placement="top">',
+      '<div popover="auto" id="ch-sec_overlay001-pop" class="ch-popover" data-slot="popover" data-placement="top">',
     );
     expect(html).toContain(
-      '<a class="ch-link" href="/plans" interestfor="ch-sec_overlay001-tip" aria-describedby="ch-sec_overlay001-tip">Pricing</a>',
+      '<a class="ch-link" data-slot="link" href="/plans" interestfor="ch-sec_overlay001-tip" aria-describedby="ch-sec_overlay001-tip">Pricing</a>',
     );
     expect(html).toContain(
-      '<div popover="hint" id="ch-sec_overlay001-tip" class="ch-tooltip" role="tooltip">From $9</div>',
+      '<div popover="hint" id="ch-sec_overlay001-tip" class="ch-tooltip" data-slot="tooltip" role="tooltip">From $9</div>',
     );
   });
 
@@ -90,7 +90,7 @@ describe("overlays (RFC-0025 §3)", () => {
       ]),
     );
     expect(out).toContain(
-      '<a class="ch-button ch-button--primary" href="/terms" data-ch-open="ch-sec_overlay001-terms" aria-haspopup="dialog"',
+      '<a class="ch-button ch-button--primary" data-slot="button" href="/terms" data-ch-open="ch-sec_overlay001-terms" aria-haspopup="dialog"',
     );
   });
 
