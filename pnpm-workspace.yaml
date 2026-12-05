@@ -10,6 +10,8 @@ catalogMode: strict
 catalog:
   "@capsizecss/unpack": 4.0.1
   "@biomejs/biome": 2.6.9
+  # RFC-0052 §7: builds the runtime modules from runtime-src/; exact, so a bump shows as a reviewed --check diff
+  esbuild: 0.28.2
   "@changesets/cli": 3.1.0
   "@phosphor-icons/core": 2.1.1
   "@types/node": ^26.6.11

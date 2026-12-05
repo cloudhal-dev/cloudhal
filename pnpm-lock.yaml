@@ -323,6 +323,9 @@ catalogs:
     echarts:
       specifier: ^6.1.0
       version: 6.1.0
+    esbuild:
+      specifier: 0.28.2
+      version: 0.28.2
     happy-dom:
       specifier: ^21.0.4
       version: 21.0.4
@@ -406,6 +409,9 @@ importers:
       '@changesets/cli':
         specifier: 'catalog:'
         version: 3.1.0
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
       turbo:
         specifier: 'catalog:'
         version: 2.11.13

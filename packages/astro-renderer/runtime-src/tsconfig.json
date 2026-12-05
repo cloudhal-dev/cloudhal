@@ -1,0 +1,13 @@
+{
+  // RFC-0052 §7: the browser sources of the /_cloudhal/ modules, typechecked with the DOM lib by
+  // `node scripts/runtime-modules.ts` (the package's own tsconfig has no DOM and leaves this
+  // directory out). The pipeline's test fixture is checked here too.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["dom", "es2022"],
+    "types": [],
+    "noEmit": true
+  },
+  "include": ["**/*.ts", "../test/fixtures/runtime-src/**/*.ts"]
+}

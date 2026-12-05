@@ -2,7 +2,7 @@
   "name": "cloudhal-monorepo",
   "private": true,
   "version": "0.0.0",
-  "description": "Cloudhal — the open-source, agent-native site platform (monorepo root)",
+  "description": "Cloudhal \u2014 the open-source, agent-native site platform (monorepo root)",
   "license": "Apache-2.0",
   "packageManager": "pnpm@12.10.1",
   "engines": {
@@ -10,7 +10,7 @@
   },
   "type": "module",
   "scripts": {
-    "check": "biome check --diagnostic-level=error . && node scripts/size-check.ts && node scripts/font-fallbacks.ts --check && node scripts/platform-css.ts --check && node scripts/mcp-tools-doc.ts --check && node scripts/demo-archive.ts --check && node scripts/catalog-compat.ts --check && turbo run typecheck && turbo run test --concurrency=3",
+    "check": "biome check --diagnostic-level=error . && node scripts/size-check.ts && node scripts/font-fallbacks.ts --check && node scripts/platform-css.ts --check && node scripts/runtime-modules.ts --check && node scripts/mcp-tools-doc.ts --check && node scripts/demo-archive.ts --check && node scripts/catalog-compat.ts --check && turbo run typecheck && turbo run test --concurrency=3",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "size:check": "node scripts/size-check.ts",
@@ -42,6 +42,7 @@
     "@biomejs/biome": "catalog:",
     "@capsizecss/unpack": "catalog:",
     "@changesets/cli": "catalog:",
+    "esbuild": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:"
   }
