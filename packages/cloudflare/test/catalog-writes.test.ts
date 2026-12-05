@@ -6,7 +6,6 @@
  * the handshake) counts as catalog 1.0 with the admin's bundle. The store-level cases are
  * `@cloudhal/core-ts`'s `catalogSuite`.
  */
-import type { Page, Section } from "@cloudhal/core-contracts";
 import { InvariantError, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
 import { buildCatalogManifest, type CatalogManifest } from "@cloudhal/core-ts/surfaces";
@@ -15,6 +14,9 @@ import { D1Driver } from "@cloudhal/storage/d1";
 import { createMiniflareD1, dropAllTables } from "@cloudhal/storage/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type SiteConfirmations, siteSupport } from "../src/features.ts";
+
+type Page = NonNullable<Awaited<ReturnType<SiteGraphStore["getPage"]>>>;
+type Section = Page["sections"][number];
 
 const testimonial: BlockType = {
   name: "testimonial",
