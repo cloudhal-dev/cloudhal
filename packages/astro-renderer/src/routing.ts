@@ -20,6 +20,7 @@ import {
 } from "./archive.ts";
 import { collectionFeedPaths } from "./collection-feeds.ts";
 import { routableEntries } from "./entry-views.ts";
+import { pagedStaticPaths, resolvePagedPage } from "./paged-route.ts";
 import { PREVIEW_PARAM } from "./resolver.ts";
 import { type SearchView, searchRequest } from "./search.ts";
 import type { GraphSource } from "./source.ts";
@@ -120,7 +121,8 @@ export function categoryNavLinks(
 }
 
 export type RouteResult =
-  | { readonly kind: "page"; readonly page: Page }
+  /** `paged`: RFC-0055 §2's page n (≥ 2) of a page with a Pagination (`/…/page/<n>`). */
+  | { readonly kind: "page"; readonly page: Page; readonly paged?: number }
   | { readonly kind: "entry"; readonly entry: ContentEntry }
   | { readonly kind: "archive"; readonly archive: ArchiveView; readonly index: TaxonomyIndex }
   | { readonly kind: "feed"; readonly archive: ArchiveView; readonly index: TaxonomyIndex }
@@ -169,6 +171,16 @@ export async function resolveRoute(
   const locale = options.locale ?? site.defaultLocale;
   const resolved = await resolveIn(source, path, { locale, site });
   if (resolved) return resolved;
+  // RFC-0055 §2: `/…/page/<n>` of a page with a Pagination, before archives (pages win).
+  const paged = await resolvePagedPage(source, path, locale);
+  if (paged?.kind === "page") return paged;
+  if (paged?.kind === "first")
+    return {
+      kind: "redirect",
+      status: 301,
+      location: redirectLocation(paged.base, options.search),
+    };
+  if (paged?.kind === "past") return { kind: "not-found" };
   if (path === SEARCH_PATH && source.search) {
     const { query, page } = searchRequest(options.search ?? "");
     const search = await source.search(query, { page, locale });
@@ -293,7 +305,10 @@ export async function staticPaths(
       Array.from({ length: pageCount(a.total, perPage) }, (_, i) => archivePagePath(a.path, i + 1)),
     )
     .filter((p) => !taken.has(p));
-  const served = [...base, ...archivePages];
+  // RFC-0055 §2: every page of a page with a Pagination, and its `…/page/1` (a 301).
+  const ownPages = (await source.pages()).filter((p) => p.locale === locale);
+  const pagedPages = await pagedStaticPaths(source, ownPages, new Set([...base, ...archivePages]));
+  const served = [...base, ...archivePages, ...pagedPages];
   // RFC-0042 §5: each collection's feed too (the starter's feed route answers 404 for it, and the
   // renderer's middleware answers with the feed), so old theme copies write it as well.
   const feeds = [

@@ -59,10 +59,14 @@ const ORDER_1_0 = [
   "Lightbox",
 ];
 
+/** Primitives after 1.0, in the order they arrived (RFC-0055: catalog 1.2). */
+const LATER = ["Pagination"];
+const ORDER = [...ORDER_1_0, ...LATER];
+
 describe("primitive specs", () => {
   it("keep PRIMITIVES' names and order", () => {
-    expect(PRIMITIVES.map((p) => p.name)).toEqual(ORDER_1_0);
-    expect(SPECS.map((s) => s.name)).toEqual(ORDER_1_0);
+    expect(PRIMITIVES.map((p) => p.name)).toEqual(ORDER);
+    expect(SPECS.map((s) => s.name)).toEqual(ORDER);
   });
 
   it("give PRIMITIVES only the catalog's fields", () => {
@@ -79,16 +83,20 @@ describe("primitive specs", () => {
         ]).toContain(k);
   });
 
-  it("have unique kebab-case slots, a root part, and a frozen ch- class on every root", () => {
-    expect(SPECS).toHaveLength(43);
+  it("have unique kebab-case slots, a root part, and a frozen ch- class on every 1.0 root", () => {
+    expect(SPECS).toHaveLength(ORDER.length);
     expect(new Set(SPECS.map((s) => s.slot)).size).toBe(SPECS.length);
     for (const s of SPECS) {
       expect(s.slot, s.name).toMatch(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/);
       const root = s.parts.root;
       expect(root, s.name).toBeDefined();
       expect(root?.tag, s.name).toMatch(/^[a-z][a-z0-9]*$/);
-      for (const cls of root?.legacyClass?.split(" ") ?? [""])
-        expect(cls, s.name).toMatch(/^ch-[a-z0-9_-]+$/);
+      // RFC-0055 §1.2: primitives after 1.1 have no ch- classes; they style through data-slot.
+      if (LATER.includes(s.name))
+        for (const part of Object.values(s.parts)) expect(part.legacyClass, s.name).toBeUndefined();
+      else
+        for (const cls of root?.legacyClass?.split(" ") ?? [""])
+          expect(cls, s.name).toMatch(/^ch-[a-z0-9_-]+$/);
       for (const [name, part] of Object.entries(s.parts)) {
         expect(name, s.name).toMatch(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/);
         expect(part.tag, `${s.name}.${name}`).toMatch(/^[a-z][a-z0-9]*$/);
@@ -100,9 +108,10 @@ describe("primitive specs", () => {
   });
 
   it("derive PRIMITIVE_META with today's values", () => {
-    expect(Object.keys(PRIMITIVE_META)).toEqual(ORDER_1_0);
+    expect(Object.keys(PRIMITIVE_META)).toEqual(ORDER);
     for (const name of ORDER_1_0)
       expect(PRIMITIVE_META[name]).toEqual({ since: "1.0", stability: "stable" });
+    expect(PRIMITIVE_META.Pagination).toEqual({ since: "1.2", stability: "experimental" });
   });
 
   it("derive the trait sets with today's members", () => {

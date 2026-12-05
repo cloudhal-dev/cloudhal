@@ -40,8 +40,8 @@ const block = (name: string, extra: Partial<BlockType> = {}): BlockType => ({
 });
 
 describe("catalog versions", () => {
-  it("is 1.1 since RFC-0052 P3, and unstamped data counts as 1.0", () => {
-    expect(CATALOG_VERSION).toBe("1.1");
+  it("is 1.2 since RFC-0055 P5, and unstamped data counts as 1.0", () => {
+    expect(CATALOG_VERSION).toBe("1.2");
     expect(UNSTAMPED_VERSION).toBe("1.0");
   });
 
@@ -66,7 +66,10 @@ describe("catalog versions", () => {
       expect(["stable", "experimental", "deprecated"]).toContain(meta.stability);
     }
     const catalog = createCatalog();
-    for (const e of catalog.entries()) expect(catalogEntryMeta(e).since).toBe("1.0");
+    // 1.0's entries, then each later one at the version that added it (Pagination: 1.2)
+    for (const e of catalog.entries())
+      expect(catalogEntryMeta(e).since, e.name).toBe(PRIMITIVE_META[e.name]?.since ?? "1.0");
+    expect(PRIMITIVE_META.Pagination).toEqual({ since: "1.2", stability: "experimental" });
   });
 });
 
@@ -86,7 +89,8 @@ describe("theme block tiers (Decision 4)", () => {
     expect(checkBlockType({ ...block("x-ray"), stability: "beta" })).toEqual([
       "x-ray: stability: stable, experimental or deprecated",
     ]);
-    expect(catalogTiers(catalog.entries()).experimental).toEqual(["beta-map"]);
+    // the built-in Pagination is experimental in its first minor (RFC-0055 open question 2)
+    expect(catalogTiers(catalog.entries()).experimental).toEqual(["Pagination", "beta-map"]);
   });
 });
 
@@ -144,10 +148,14 @@ describe("deprecated props (§1)", () => {
 });
 
 describe("catalogPrompt tiers", () => {
-  it("opens with the theme catalog and the core version, with no tier lines when all are stable", () => {
+  it("opens with the theme catalog and the core version, and tags the built-in experimental ones", () => {
     const prompt = catalogPrompt(createCatalog({ name: "blog" }));
-    expect(prompt.split("\n")[0]).toBe("# Cloudhal surfaces — catalog blog@1 · core 1.1");
-    expect(prompt).not.toContain("Prefer stable components");
+    expect(prompt.split("\n")[0]).toBe(
+      `# Cloudhal surfaces — catalog blog@1 · core ${CATALOG_VERSION}`,
+    );
+    // catalog 1.2's Pagination is experimental, so the tier line is there; nothing is deprecated
+    expect(prompt).toContain("Prefer stable components");
+    expect(prompt).toContain("- Pagination — page through a long list of posts [experimental]");
     expect(prompt).not.toContain("Do not use:");
   });
 

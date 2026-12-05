@@ -26,6 +26,7 @@ import { renderBody, renderEntryArticle, renderMarkdown, safeHref, safeSrc } fro
 import { assetCaption, imageAttributes, imgHtml, type MediaContext } from "./media.ts";
 import { previewMediaSrc, previewOptions } from "./preview-media.ts";
 import { archiveHead, siteOrigin } from "./seo.ts";
+import { pagedLinks, pagedPageCount, pagedSourceOf } from "./surfaces/paging.ts";
 import { pickEntries, renderSurface, surfaceSources } from "./surfaces.ts";
 import {
   archiveFeedPath,
@@ -281,6 +282,24 @@ export function derivedGateNoticeHtml(
 }
 
 /**
+ * RFC-0055 §2: a preview draws page 1 of the page's paged source, counting the collection's
+ * entries (the filter applies on the site only, like the list itself).
+ */
+function withPreviewPaging(
+  media: MediaContext,
+  page: Page,
+  entries: Record<string, ContentEntry[]>,
+): MediaContext {
+  const pager = pagedSourceOf(page.sections);
+  if (!pager) return media;
+  const pages = pagedPageCount(entries[pager.collection]?.length ?? 0, pager.limit);
+  return {
+    ...media,
+    paging: { section: pager.section, key: pager.key, links: pagedLinks(page.path, 1, pages) },
+  };
+}
+
+/**
  * Full HTML document for a page preview. `now` (default: the caller's clock) decides whether the
  * page's gates are closed, which adds a notice.
  */
@@ -291,7 +310,7 @@ export function renderPagePreview(
   media?: MediaContext,
   now: number = Date.now(),
 ): PreviewDocument {
-  const ctx = previewMedia(site, media);
+  const ctx = withPreviewPaging(previewMedia(site, media), page, entries);
   const body =
     gateNoticeHtml(site, page, now) +
     page.sections.map((s) => renderSectionHtml(s, entries, ctx, { site, now })).join("\n");

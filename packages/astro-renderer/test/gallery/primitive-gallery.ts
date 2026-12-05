@@ -5,6 +5,7 @@
  */
 import type { SurfaceComponent, SurfaceSection } from "@cloudhal/core-contracts";
 import { SPECS } from "@cloudhal/core-ts/surfaces";
+import type { PaginationLinks } from "../../src/kit-pagination.ts";
 import type { MediaContext } from "../../src/media.ts";
 import { primitiveHtml, renderSurface } from "../../src/surfaces.ts";
 
@@ -26,6 +27,13 @@ export const GALLERY_MEDIA: MediaContext = {
   assets: new Map([["ast_example01", ASSET as never]]) as never,
 };
 
+/** RFC-0055 §2: a Pagination's links in the gallery: page 5 of 10, so both gaps and both ends show. */
+export const GALLERY_PAGING: PaginationLinks = {
+  page: 5,
+  pages: 10,
+  href: (n) => (n === 1 ? "/blog" : `/blog/page/${n}`),
+};
+
 const surface = (
   id: string,
   components: SurfaceComponent[],
@@ -40,18 +48,25 @@ const surface = (
 
 /** Every primitive's catalog example, drawn on its own, one per line. */
 export function exampleGallery(media: MediaContext = GALLERY_MEDIA): string {
+  const draw = (name: string, props: Record<string, unknown>) =>
+    primitiveHtml(
+      {
+        id: name.toLowerCase(),
+        component: name,
+        props,
+        children: [],
+        // a Pagination draws from the page's links (`SurfaceNode.paging`)
+        ...(name === "Pagination" ? { paging: GALLERY_PAGING } : {}),
+      },
+      "ch-sec_gallery001",
+      media,
+    );
   return SPECS.map(
     (s) =>
-      `<!-- ${s.name} -->${primitiveHtml(
-        {
-          id: s.name.toLowerCase(),
-          component: s.name,
-          props: { ...s.example.props },
-          children: [],
-        },
-        "ch-sec_gallery001",
-        media,
-      )}`,
+      `<!-- ${s.name} -->${draw(s.name, { ...s.example.props })}${
+        // compact's status line is a part the numbers example leaves out
+        s.name === "Pagination" ? draw(s.name, { ...s.example.props, variant: "compact" }) : ""
+      }`,
   ).join("\n");
 }
 

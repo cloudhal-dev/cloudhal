@@ -69,7 +69,7 @@ export async function loadView<S extends ViewThemeStrings>(
   const links = await linkLocalizer(source, locale, origin);
   if (links) (astro.locals as { cloudhalLinks?: (p: string) => string }).cloudhalLinks = links;
   // Media (RFC-0004): assets resolve `assetId` and `asset:<id>`; previews never use transformations.
-  const media: MediaContext = {
+  const base: MediaContext = {
     assets: await loadAssetIndex(source),
     locale,
     defaultLocale: site.defaultLocale,
@@ -92,13 +92,16 @@ export async function loadView<S extends ViewThemeStrings>(
   const overrides = site.theme.config?.strings;
   const t = { ...kitStrings(locale, overrides), ...options.strings(locale, overrides) };
   const menus = await loadMenus(resolved, options);
-  const data = await loadRouteData(astro, {
+  const loaded = await loadRouteData(astro, {
     resolved,
     menus,
-    media,
+    media: base,
     t,
     relatedPosts: options.RELATED_POSTS,
   });
+  const { paging, ...data } = loaded;
+  // RFC-0055 §2: the page's Pagination draws from the media, like the locale and markup.
+  const media: MediaContext = paging ? { ...base, paging } : base;
   const head = await loadHead(astro, { resolved, origin, media, terms: data.terms, t, options });
   const layout = layoutProps({
     config: options.config,
