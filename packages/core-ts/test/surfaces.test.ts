@@ -130,7 +130,7 @@ describe("checkSurface", () => {
       ),
     ).toEqual([
       '/components/1/id "root" is used twice',
-      '/components/0/children/0 no component "ghost"',
+      '/components/0/children/0 no component "ghost" in this surface (its ids: root); add it in the same call',
     ]);
   });
 
@@ -181,7 +181,9 @@ describe("checkSurface", () => {
           { id: "x", component: "Heading", props: { text: "Hi" }, children: [] },
         ]),
       ),
-    ).toEqual(["/components/0/children/0 Tabs holds only TabPanel"]);
+    ).toEqual([
+      '/components/0/children/0 Tabs holds only TabPanel: "x" is a Heading; wrap it in a TabPanel that lists it as a child',
+    ]);
     expect(
       messages(
         surface([
@@ -218,7 +220,7 @@ describe("checkSurface", () => {
       ),
     ).toEqual([
       "/components/0/props/text/path a JSON Pointer into the surface's data, such as /plans/0/price",
-      "/components/0/props/colour not a prop of this block",
+      "/components/0/props/colour not a prop; the props are text, level, align, effect, words",
       "/components/0/props/level at most 4",
     ]);
     expect(
@@ -336,20 +338,25 @@ describe("repair", () => {
     expect(nearestComponent("Hologram", catalog)).toBeUndefined();
   });
 
-  it("drops unknown props and fills missing required ones from the example, reporting both", () => {
+  it("drops unknown props, reporting each, and never fills text from the example (#413 P0)", () => {
     const r = repairComponent(
       { id: "q", component: "Testimonail", props: { quote: "Yes", colour: "red" } },
       catalog,
     );
-    expect(r.component).toEqual({
-      id: "q",
-      component: "testimonial",
-      props: { quote: "Yes", author: "Ada" },
-    });
+    // `author` is text: the example's "Ada" must never reach a page, so the check names it.
+    expect(r.component).toEqual({ id: "q", component: "testimonial", props: { quote: "Yes" } });
     expect(r.notes).toEqual([
       'q: component "Testimonail" → "testimonial"',
-      'q: dropped unknown prop "colour"',
-      'q: filled required prop "author" from the example',
+      'q (testimonial): dropped unknown prop "colour"',
+    ]);
+  });
+
+  it("fills a missing required setting (a number) from the example", () => {
+    const r = repairComponent({ id: "s", component: "Slider", props: { label: "Seats" } }, catalog);
+    expect(r.notes.filter((n) => n.includes("filled"))).toEqual([
+      's: filled required prop "min" from the example',
+      's: filled required prop "max" from the example',
+      's: filled required prop "value" from the example',
     ]);
   });
 });
@@ -487,7 +494,7 @@ describe("patchPage", () => {
     ]);
     expect(s.notes).toEqual([
       'root: component "stack" → "Stack"',
-      'title: dropped unknown prop "size"',
+      'title (Heading): dropped unknown prop "size"',
     ]);
   });
 
@@ -516,7 +523,8 @@ describe("patchPage", () => {
       {
         code: "VALIDATION_FAILED",
         path: "/sections/0/components/0/component",
-        message: '"Hologram" is not in the catalog (blog@1)',
+        message:
+          '"Hologram" is not in the catalog (blog@1). Closest: Columns, Dialog, Grid; get_catalog lists all 48',
       },
     ]);
     expect(run([{ op: "remove", path: "/sections/3" }])[0]).toMatchObject({
@@ -968,7 +976,7 @@ describe("overlays (RFC-0025 §3)", () => {
         ]),
       ),
     ).toEqual([
-      '/components/1/props/onClick/target "loose" is not a Dialog, Drawer, Popover or Lightbox of this surface',
+      '/components/1/props/onClick/target "loose" is not a Dialog, Drawer, Popover or Lightbox of this surface (its overlays: terms (Dialog), inner (Drawer))',
       "/components/2/props/onClick close belongs inside a Dialog, Drawer, Popover or Lightbox, or names one (target)",
       "/components/6 a dialog never opens inside another; close one first",
     ]);

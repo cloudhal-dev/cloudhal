@@ -80,7 +80,8 @@ ol.ch-list {
   @apply mt-[0.2em];
   color: var(--ch-color-brand);
 }
-/* Tabs without JavaScript: the n-th checked radio shows the n-th panel. */
+/* Tabs without JavaScript: the n-th checked radio shows the n-th panel (up to 24; past that the
+   renderer marks the tabs `data-overflow` and every panel shows, so no content is ever lost). */
 .ch-tabs {
   @apply flex flex-wrap gap-x-1;
 }
@@ -109,7 +110,30 @@ ol.ch-list {
 .ch-tabs__radio:nth-of-type(5):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(5),
 .ch-tabs__radio:nth-of-type(6):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(6),
 .ch-tabs__radio:nth-of-type(7):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(7),
-.ch-tabs__radio:nth-of-type(8):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(8) {
+.ch-tabs__radio:nth-of-type(8):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(8),
+.ch-tabs__radio:nth-of-type(9):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(9),
+.ch-tabs__radio:nth-of-type(10):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(10),
+.ch-tabs__radio:nth-of-type(11):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(11),
+.ch-tabs__radio:nth-of-type(12):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(12),
+.ch-tabs__radio:nth-of-type(13):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(13),
+.ch-tabs__radio:nth-of-type(14):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(14),
+.ch-tabs__radio:nth-of-type(15):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(15),
+.ch-tabs__radio:nth-of-type(16):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(16),
+.ch-tabs__radio:nth-of-type(17):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(17),
+.ch-tabs__radio:nth-of-type(18):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(18),
+.ch-tabs__radio:nth-of-type(19):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(19),
+.ch-tabs__radio:nth-of-type(20):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(20),
+.ch-tabs__radio:nth-of-type(21):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(21),
+.ch-tabs__radio:nth-of-type(22):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(22),
+.ch-tabs__radio:nth-of-type(23):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(23),
+.ch-tabs__radio:nth-of-type(24):checked ~ .ch-tabs__panels > .ch-tabs__panel:nth-child(24) {
+  @apply flex flex-col gap-4;
+}
+.ch-tabs[data-overflow] > .ch-tabs__radio,
+.ch-tabs[data-overflow] > .ch-tabs__tab {
+  @apply hidden;
+}
+.ch-tabs[data-overflow] > .ch-tabs__panels > .ch-tabs__panel {
   @apply flex flex-col gap-4;
 }
 .ch-accordion {

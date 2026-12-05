@@ -1,6 +1,7 @@
 /** A surface's components as a graph: by id, each child's parent, and the issues found so far. */
 import type { SurfaceComponent } from "@cloudhal/core-contracts";
 import type { PropsIssue } from "../../blocks.ts";
+import { listSome } from "../messages.ts";
 
 export interface SurfaceGraph {
   components: readonly SurfaceComponent[];
@@ -41,7 +42,11 @@ export function indexComponents(
 export function linkChildren(g: SurfaceGraph, c: SurfaceComponent, at: string): void {
   kidsOf(c).forEach((child, j) => {
     const target = g.byId.get(child);
-    if (!target) g.issues.push({ path: `${at}/children/${j}`, message: `no component "${child}"` });
+    if (!target)
+      g.issues.push({
+        path: `${at}/children/${j}`,
+        message: `no component "${child}" in this surface (its ids: ${listSome([...g.byId.keys()])}); add it in the same call`,
+      });
     else if (child === "root" || child === c.id)
       g.issues.push({ path: `${at}/children/${j}`, message: `"${child}" cannot be a child here` });
     else if (g.parentOf.has(child))

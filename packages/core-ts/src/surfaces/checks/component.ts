@@ -26,7 +26,7 @@ export function checkComponent(
       if (k && !rule.includes(k))
         issues.push({
           path: `${at}/children/${j}`,
-          message: `${c.component} holds only ${rule.join(", ")}`,
+          message: `${c.component} holds only ${rule.join(", ")}: "${child}" is a ${k}; wrap it in a ${rule[0]} that lists it as a child`,
         });
     });
   checkProps(entry, c.props, `${at}/props`, issues);

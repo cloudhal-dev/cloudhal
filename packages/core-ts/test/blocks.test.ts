@@ -89,7 +89,7 @@ describe("props schema subset", () => {
         extra: true,
       }),
     ).toEqual([
-      { path: "extra", message: "not a prop of this block" },
+      { path: "extra", message: "not a prop; the props are heading, plans" },
       { path: "heading", message: "text" },
       { path: "plans/0/name", message: "required" },
       { path: "plans/0/price", message: "at least 0" },
