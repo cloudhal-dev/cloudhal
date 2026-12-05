@@ -14,8 +14,9 @@ export const toggleHtml: PrimitiveRenderer = (node, { id }) => {
         `<label class="ch-toggle__option"><input type="radio" name="${id}" value="${escapeHtml(o)}"${model(node)}${o === str(p.value) ? " checked" : ""}><span>${escapeHtml(o)}</span></label>`,
     )
     .join("");
-  // A label shows as a legend, as RadioGroup's does (the fieldset names the group).
-  if (!str(p.label)) return `<div class="ch-toggle" role="radiogroup">${radios}</div>`;
+  // A label shows as a legend, as RadioGroup's does (the fieldset names the group). Without one
+  // there is no name for a radiogroup role (ARIA requires one), so the radios stand on their own.
+  if (!str(p.label)) return `<div class="ch-toggle">${radios}</div>`;
   return `<fieldset class="ch-radio ch-toggle-field"><legend class="ch-field__label">${escapeHtml(str(p.label))}</legend><div class="ch-toggle">${radios}</div></fieldset>`;
 };
 
@@ -25,13 +26,17 @@ export const selectHtml: PrimitiveRenderer = (node) => {
   return `<label class="ch-field"><span class="ch-field__label">${escapeHtml(str(p.label))}</span><select class="ch-select"${model(node)}>${options.map((o) => `<option value="${escapeHtml(o)}"${o === str(p.value) ? " selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select></label>`;
 };
 
+/**
+ * The shown value is hidden from assistive technology: it sits inside the label, and the range
+ * input already announces its value, so the slider's name stays its label (#413 P0).
+ */
 export const sliderHtml: PrimitiveRenderer = (node) => {
   const p = node.props;
   const n = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
   const out =
     node.live && isBinding(node.raw?.value)
-      ? `<output class="ch-slider__value" data-ch-text="${json(node.raw?.value)}">${escapeHtml(str(p.value))}</output>`
-      : `<output class="ch-slider__value">${escapeHtml(str(p.value))}</output>`;
+      ? `<output class="ch-slider__value" data-ch-text="${json(node.raw?.value)}" aria-hidden="true">${escapeHtml(str(p.value))}</output>`
+      : `<output class="ch-slider__value" aria-hidden="true">${escapeHtml(str(p.value))}</output>`;
   return `<label class="ch-field"><span class="ch-field__label">${escapeHtml(str(p.label))}</span><span class="ch-slider"><input type="range" min="${n(p.min, 0)}" max="${n(p.max, 100)}" step="${n(p.step, 1) || "any"}" value="${n(p.value, 0)}"${model(node)}>${out}</span></label>`;
 };
 
