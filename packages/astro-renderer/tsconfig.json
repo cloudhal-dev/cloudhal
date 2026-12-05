@@ -6,5 +6,5 @@
     "types": ["node", "@cloudflare/workers-types"]
   },
   "include": ["src", "test", "bench"],
-  "exclude": ["src/**/*.astro"]
+  "exclude": ["src/**/*.astro", "test/fixtures/runtime-src"]
 }

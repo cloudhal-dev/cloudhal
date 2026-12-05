@@ -9,7 +9,12 @@
  * gate pins in the golden file (§4); and a module binds by `data-slot` or `data-ch-*`, never by a
  * new `ch-` class (§3 rule 9): each row lists the class selectors it keeps as fallbacks for pages
  * rendered before RFC-0052, removed in catalog major 2.
+ *
+ * RFC-0052 §7: `src/client-modules/lock.json` pins each module's version and code hash; every
+ * lock entry has a row here and its hash is the served code's, and the registry the dev server
+ * and builds serve (`src/client-modules/registry.ts`) lists the same names and aliases.
  */
+import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +26,7 @@ import { AMBIENT_SCRIPT } from "../src/ambient-client.ts";
 import { CAROUSEL_SCRIPT, CAROUSEL_SCRIPT_ALIASES } from "../src/carousel-client.ts";
 import { CHART_SCRIPT } from "../src/chart.ts";
 import { CHROME_SCRIPT, CHROME_SCRIPT_ALIASES } from "../src/chrome-client.ts";
+import { CLIENT_MODULES } from "../src/client-modules/registry.ts";
 import { EMBED_SCRIPT } from "../src/embed-client.ts";
 import { MOTION_SCRIPT, MOTION_SCRIPT_ALIASES } from "../src/motion-client.ts";
 import { OVERLAY_SCRIPT, OVERLAY_SCRIPT_ALIASES } from "../src/overlay-client.ts";
@@ -147,6 +153,14 @@ const MODULES: Record<string, Row> = {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(here, "../src");
+const LOCK = path.resolve(here, "../src/client-modules/lock.json");
+/**
+ * `chart.1.js` is `chartInner.toString()`, whose text follows the loader: `lock.json` holds its
+ * hash under Node's type stripping (`scripts/runtime-modules.ts --check` compares it), vitest's
+ * transform prints it differently (`chart.test.ts` pins that one).
+ */
+const LOADER_DEPENDENT = new Set(["chart"]);
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 const nameOf = (p: string) => /^\/_cloudhal\/([a-z-]+)\.\d+\.js$/.exec(p)?.[1];
 
 describe("first-party runtime modules (#413 P0)", () => {
@@ -189,6 +203,44 @@ describe("first-party runtime modules (#413 P0)", () => {
       ]),
     );
     expect(listed).toEqual(served);
+  });
+
+  it("has a row for every lock.json entry, whose hash is the served code's (RFC-0052 §7)", async () => {
+    const lock = JSON.parse(await readFile(LOCK, "utf8")) as Record<
+      string,
+      { version: number; sha256: string; aliases: string[] }
+    >;
+    expect(Object.keys(lock).sort()).toEqual(Object.keys(MODULES).sort());
+    for (const [name, entry] of Object.entries(lock)) {
+      const row = MODULES[name] as Row;
+      if (!LOADER_DEPENDENT.has(name)) expect(sha256(row.module.code)).toBe(entry.sha256);
+      expect(row.module.path).toBe(`/_cloudhal/${name}.${entry.version}.js`);
+      expect([...(row.aliases ?? [])]).toEqual(entry.aliases);
+    }
+  });
+
+  it("serves from the registry exactly the rows, names and aliases core-ts lists", () => {
+    const registry = Object.fromEntries(
+      CLIENT_MODULES.map((m) => [m.name, { path: m.path, aliases: [...m.aliases], code: m.code }]),
+    );
+    const rows = Object.fromEntries(
+      Object.entries(MODULES).map(([name, row]) => [
+        name,
+        { path: row.module.path, aliases: [...(row.aliases ?? [])], code: row.module.code },
+      ]),
+    );
+    expect(registry).toEqual(rows);
+    const listed = Object.fromEntries(
+      Object.entries(RUNTIME_MODULES).map(([name, m]) => [
+        name,
+        { path: m.path, aliases: [...m.aliases] },
+      ]),
+    );
+    expect(listed).toEqual(
+      Object.fromEntries(
+        CLIENT_MODULES.map((m) => [m.name, { path: m.path, aliases: [...m.aliases] }]),
+      ),
+    );
   });
 
   it.each(Object.entries(MODULES))(

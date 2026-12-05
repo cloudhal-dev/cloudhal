@@ -14,6 +14,8 @@
       "!packages/cli/src/project-guide/starter-index.json",
       "!packages/core-ts/catalog-golden.json",
       "!packages/astro-renderer/src/styles/platform.css",
+      "!packages/astro-renderer/src/client-modules/*.generated.ts",
+      "!packages/astro-renderer/src/client-modules/lock.json",
       "!**/dist",
       "!**/target",
       "!**/.turbo",

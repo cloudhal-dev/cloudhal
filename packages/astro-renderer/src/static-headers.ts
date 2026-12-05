@@ -1,17 +1,14 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { AMBIENT_SCRIPT } from "./ambient-client.ts";
-import { CAROUSEL_SCRIPT, CAROUSEL_SCRIPT_ALIASES } from "./carousel-client.ts";
-import { CHART_SCRIPT } from "./chart.ts";
-import { CHROME_SCRIPT, CHROME_SCRIPT_ALIASES } from "./chrome-client.ts";
+import { CAROUSEL_SCRIPT } from "./carousel-client.ts";
+import { CHROME_SCRIPT } from "./chrome-client.ts";
+import { CLIENT_MODULES, servedModules } from "./client-modules/registry.ts";
 import { SITE_CSP } from "./csp.ts";
 import { EMBED_SCRIPT, withEmbedFrames } from "./embed-client.ts";
-import { MOTION_SCRIPT, MOTION_SCRIPT_ALIASES } from "./motion-client.ts";
-import { OVERLAY_SCRIPT, OVERLAY_SCRIPT_ALIASES } from "./overlay-client.ts";
+import { MOTION_SCRIPT } from "./motion-client.ts";
+import { OVERLAY_SCRIPT } from "./overlay-client.ts";
 import { PREFS_SCRIPT } from "./prefs-client.ts";
-import { SEARCH_SCRIPT } from "./search-client.ts";
-import { SURFACE_SCRIPT, SURFACE_SCRIPT_ALIASES } from "./surface-client.ts";
 
 /** Where the Site Worker build writes its hashed scripts (analytics, comments). */
 export const CLOUDHAL_ASSETS_RULE = "/_cloudhal/*";
@@ -74,32 +71,14 @@ export async function writeEmbedClient(dir: URL | string): Promise<void> {
   await writeFile(file, EMBED_SCRIPT.code);
 }
 
-/** Writes the interaction runtime (RFC-0020 §4) into the build's `/_cloudhal/`. */
+/**
+ * Writes the interaction runtime (RFC-0020 §4) and every other module of the registry
+ * (`client-modules/registry.ts`, RFC-0052 §7) into the build's `/_cloudhal/`, under its current
+ * name and each alias. The player is left to `writeEmbedClient`, for builds that show one.
+ */
 export async function writeSurfaceClient(dir: URL | string): Promise<void> {
-  const files: [string, string][] = [
-    [SURFACE_SCRIPT.path, SURFACE_SCRIPT.code],
-    ...SURFACE_SCRIPT_ALIASES.map((alias) => [alias, SURFACE_SCRIPT.code] as [string, string]),
-    // RFC-0022 §3: the chart drawer, loaded by the runtime for live charts only.
-    [CHART_SCRIPT.path, CHART_SCRIPT.code],
-    // RFC-0024 §7: the motion module, loaded by pages whose surfaces move.
-    [MOTION_SCRIPT.path, MOTION_SCRIPT.code],
-    ...MOTION_SCRIPT_ALIASES.map((alias) => [alias, MOTION_SCRIPT.code] as [string, string]),
-    [AMBIENT_SCRIPT.path, AMBIENT_SCRIPT.code],
-    // RFC-0025 §2: the chrome module, loaded by pages whose header asks for it.
-    [CHROME_SCRIPT.path, CHROME_SCRIPT.code],
-    ...CHROME_SCRIPT_ALIASES.map((alias) => [alias, CHROME_SCRIPT.code] as [string, string]),
-    // RFC-0025 25d: the bars' preferences, read in <head> before the page paints.
-    [PREFS_SCRIPT.path, PREFS_SCRIPT.code],
-    // RFC-0025 §3: the overlay module, loaded by surfaces with an overlay.
-    [OVERLAY_SCRIPT.path, OVERLAY_SCRIPT.code],
-    ...OVERLAY_SCRIPT_ALIASES.map((alias) => [alias, OVERLAY_SCRIPT.code] as [string, string]),
-    // RFC-0027 27b: the carousel module, loaded by surfaces with a carousel.
-    [CAROUSEL_SCRIPT.path, CAROUSEL_SCRIPT.code],
-    ...CAROUSEL_SCRIPT_ALIASES.map((alias) => [alias, CAROUSEL_SCRIPT.code] as [string, string]),
-    // RFC-0029 §6: the search modal (static builds have no search, so they never load it).
-    [SEARCH_SCRIPT.path, SEARCH_SCRIPT.code],
-  ];
-  for (const [name, code] of files) {
+  const modules = CLIENT_MODULES.filter((m) => m.name !== "embed");
+  for (const [name, code] of servedModules(modules)) {
     const file = path.join(rootOf(dir), ...name.split("/").filter(Boolean));
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, code);

@@ -1,0 +1,85 @@
+{
+  "ambient": {
+    "version": 1,
+    "sha256": "710768e8ec6661e1e66daffedd2b50f69cf72b1f41b38681ba27435c2b3cc9ac",
+    "aliases": [],
+    "source": "legacy-source"
+  },
+  "carousel": {
+    "version": 3,
+    "sha256": "3d22a6c5655f2ee4b567a7ef987e9fcf42f236c71aa48c4572e856532117af0a",
+    "aliases": [
+      "/_cloudhal/carousel.1.js",
+      "/_cloudhal/carousel.2.js"
+    ],
+    "source": "legacy-source"
+  },
+  "chart": {
+    "version": 1,
+    "sha256": "702ef34d2ad35b4723f7b38780047db615921a82d1aef4ea4db5f28b4dabdaa4",
+    "aliases": [],
+    "source": "legacy-source"
+  },
+  "chrome": {
+    "version": 2,
+    "sha256": "9e579ae46547755954cfd31d0d097affb04692384a0d8f5868f96035c0be4d1b",
+    "aliases": [
+      "/_cloudhal/chrome.1.js"
+    ],
+    "source": "legacy-source"
+  },
+  "embed": {
+    "version": 1,
+    "sha256": "4e16f1f898ef20d622100e458afae576d88a9d5b2f55fab4b4257aff92a7c878",
+    "aliases": [],
+    "source": "legacy-source"
+  },
+  "motion": {
+    "version": 5,
+    "sha256": "a2da3edc05e48a0464b77b4f0e48741afc0826a668a35db99dbe5d6a6ad95388",
+    "aliases": [
+      "/_cloudhal/motion.1.js",
+      "/_cloudhal/motion.2.js",
+      "/_cloudhal/motion.3.js",
+      "/_cloudhal/motion.4.js"
+    ],
+    "source": "legacy-source"
+  },
+  "overlay": {
+    "version": 2,
+    "sha256": "70eba9506ac8985e6e69c37b4174491f9645315c1006e5d0912f670537da817f",
+    "aliases": [
+      "/_cloudhal/overlay.1.js"
+    ],
+    "source": "legacy-source"
+  },
+  "prefs": {
+    "version": 1,
+    "sha256": "b33e24cf5e81c73e123102769ff4eef9eeecf0a9fc89d668d5992da351ef4468",
+    "aliases": [],
+    "source": "legacy-source"
+  },
+  "search": {
+    "version": 1,
+    "sha256": "4629ab435f22ff3bd8eb48da1df99d1d165492ebb72480fec7db4eee7b7d8b4a",
+    "aliases": [],
+    "source": "legacy-source"
+  },
+  "surface": {
+    "version": 11,
+    "sha256": "c304c0f46e4e3f7c4096b8f55363e89a565905bce7e2a79ce0240558529caa1f",
+    "aliases": [
+      "/_cloudhal/surface.1.js",
+      "/_cloudhal/surface.2.js",
+      "/_cloudhal/surface.3.js",
+      "/_cloudhal/surface.4.js",
+      "/_cloudhal/surface.5.js",
+      "/_cloudhal/surface.6.js",
+      "/_cloudhal/surface.7.js",
+      "/_cloudhal/surface.8.js",
+      "/_cloudhal/surface.9.js",
+      "/_cloudhal/surface.10.js"
+    ],
+    "source": "legacy-source"
+  }
+}
