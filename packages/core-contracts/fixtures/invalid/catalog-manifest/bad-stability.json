@@ -1,0 +1,17 @@
+{
+  "reason": "a block's stability is stable, experimental or deprecated",
+  "data": {
+    "schemaVersion": 1,
+    "catalogVersion": "1.0",
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "blocks": [
+      {
+        "name": "testimonial",
+        "title": { "en": "Testimonial" },
+        "where": ["section"],
+        "stability": "beta",
+        "props": { "type": "object", "properties": {} }
+      }
+    ]
+  }
+}

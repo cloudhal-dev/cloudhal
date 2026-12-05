@@ -9860,6 +9860,168 @@ export const OwnershipManifestSchema = {
   }
 } as const;
 
+export const CatalogManifestSchema = {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cloudhal.dev/schemas/v1/catalog-manifest.schema.json",
+  "title": "CatalogManifest",
+  "description": "RFC-0051 §3: the catalog a site Worker renders, served by `GET /__cloudhal/catalog`: the catalog version, the primitives it draws and those its theme omits, and the theme's own block types as data. The admin checks each block with `checkBlockType` when it arrives and builds the binding's block registry from them. Not a graph node: no `rev`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "catalogVersion",
+    "hash"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "catalogVersion": {
+      "$ref": "#/$defs/CatalogVersion"
+    },
+    "hash": {
+      "type": "string",
+      "description": "Lower-case hex SHA-256 of the manifest's canonical JSON without `hash`; `/__cloudhal/features` reports it as `catalog.hash`.",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      }
+    },
+    "primitives": {
+      "type": "array",
+      "description": "The built-in primitives this renderer draws, by name (PascalCase).",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Za-z0-9]{0,63}$"
+      }
+    },
+    "omit": {
+      "type": "array",
+      "description": "Primitives the theme does not render (RFC-0018 `catalog`).",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Za-z0-9]{0,63}$"
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "description": "The theme's block types (RFC-0015 §6), each as full `BlockType` data. Built-ins are not listed: every renderer of this catalog version has them.",
+      "items": {
+        "type": "object",
+        "title": "CatalogManifestBlock",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "title",
+          "where",
+          "stability",
+          "props"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,40}$"
+          },
+          "title": {
+            "$ref": "#/$defs/CatalogText"
+          },
+          "description": {
+            "$ref": "#/$defs/CatalogText"
+          },
+          "icon": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "text",
+              "media",
+              "layout",
+              "data"
+            ]
+          },
+          "where": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "section",
+                "body"
+              ]
+            }
+          },
+          "stability": {
+            "type": "string",
+            "enum": [
+              "stable",
+              "experimental",
+              "deprecated"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "enum": [
+              "markdown",
+              "none"
+            ]
+          },
+          "props": {
+            "type": "object",
+            "description": "The RFC-0015 props schema (a JSON Schema subset), checked by `checkBlockType`, not by this contract.",
+            "additionalProperties": true
+          },
+          "example": {
+            "type": "object",
+            "description": "`{ props, markdown? }`, checked against `props` by `checkBlockType`.",
+            "additionalProperties": true
+          },
+          "overlaysHeader": {
+            "type": "string",
+            "description": "RFC-0050 §7: the hero surface a section block paints under a transparent header.",
+            "enum": [
+              "inverse",
+              "brand",
+              "accent",
+              "gradient"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "CatalogText": {
+      "type": "object",
+      "description": "A block's words, one per UI locale (`en` required, which `checkBlockType` checks). A block type's plain string arrives as `{ \"en\": … }`.",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "CatalogVersion": {
+      "type": "string",
+      "description": "RFC-0051 §1: a catalog version, `<major>.<minor>`, compared numerically (1.10 > 1.7). Content without one counts as 1.0.",
+      "pattern": "^(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,3})$"
+    }
+  }
+} as const;
+
 export const schemas = {
   "project": ProjectSchema,
   "site": SiteSchema,
@@ -9886,4 +10048,5 @@ export const schemas = {
   "release-keys": ReleaseKeysSchema,
   "release-yank-list": ReleaseYankListSchema,
   "ownership-manifest": OwnershipManifestSchema,
+  "catalog-manifest": CatalogManifestSchema,
 } as const;

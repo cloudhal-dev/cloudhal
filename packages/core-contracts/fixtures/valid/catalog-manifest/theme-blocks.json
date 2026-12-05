@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "1.0",
+  "hash": "3f0c7a1e9b2d4c6f8a0e1d3b5c7f9a2e4b6d8f0a1c3e5b7d9f1a3c5e7b9d0f2a",
+  "theme": { "name": "blog" },
+  "primitives": ["Stack", "Row", "Heading", "Text", "Card"],
+  "omit": ["Card"],
+  "blocks": [
+    {
+      "name": "testimonial",
+      "title": { "en": "Testimonial", "tr": "Referans" },
+      "description": { "en": "A quote from a reader or customer, with who said it." },
+      "icon": "Quotes",
+      "category": "text",
+      "where": ["section", "body"],
+      "stability": "stable",
+      "content": "markdown",
+      "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["author"],
+        "properties": {
+          "author": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "role": { "type": "string", "maxLength": 120 }
+        }
+      },
+      "example": {
+        "props": { "author": "Ada Lovelace", "role": "Analyst" },
+        "markdown": "This changed how we publish."
+      }
+    },
+    {
+      "name": "hero-banner",
+      "title": { "en": "Hero banner" },
+      "where": ["section"],
+      "stability": "experimental",
+      "overlaysHeader": "inverse",
+      "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": { "heading": { "type": "string", "maxLength": 200 } }
+      },
+      "example": { "props": { "heading": "Welcome" } }
+    }
+  ]
+}

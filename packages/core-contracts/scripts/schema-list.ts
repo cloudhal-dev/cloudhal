@@ -28,6 +28,7 @@ export const ROOT_SCHEMAS = [
   "release-keys",
   "release-yank-list",
   "ownership-manifest",
+  "catalog-manifest",
 ] as const;
 
 export type RootSchemaName = (typeof ROOT_SCHEMAS)[number];
