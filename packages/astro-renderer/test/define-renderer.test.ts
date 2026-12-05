@@ -12,7 +12,7 @@ import {
 } from "../src/surfaces/define.ts";
 import { PRIMITIVE_HTML } from "../src/surfaces/primitives/index.ts";
 import { renderSurface } from "../src/surfaces.ts";
-import { GALLERY_MEDIA, galleryHtml } from "./primitive-gallery.ts";
+import { GALLERY_MEDIA, galleryHtml } from "./gallery/primitive-gallery.ts";
 
 /** Chart parts drawn by `chartInner`, whose bytes are the served `chart.1.js` (slotted in P2). */
 const CHART_INNER = new Set(["legend", "swatch", "svg", "grid", "tick", "total", "empty", "data"]);

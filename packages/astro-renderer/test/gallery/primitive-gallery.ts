@@ -5,8 +5,8 @@
  */
 import type { SurfaceComponent, SurfaceSection } from "@cloudhal/core-contracts";
 import { SPECS } from "@cloudhal/core-ts/surfaces";
-import type { MediaContext } from "../src/media.ts";
-import { primitiveHtml, renderSurface } from "../src/surfaces.ts";
+import type { MediaContext } from "../../src/media.ts";
+import { primitiveHtml, renderSurface } from "../../src/surfaces.ts";
 
 const ASSET = {
   id: "ast_example01",
