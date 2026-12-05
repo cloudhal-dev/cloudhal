@@ -370,8 +370,8 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
   let migrated = false;
   /** The request backstop's isolate state (RFC-0008 §8.6); plain numbers. */
   const backstop: BackstopState = { lastCheck: 0, lastRun: 0 };
-  /** What the site Worker confirmed: gates (RFC-0008 §7.7, RFC-0042 §3.6), fields (RFC-0045). */
-  const confirmed: SiteConfirmations = { gates: {}, fields: {} };
+  /** What site Workers confirmed: gates (RFC-0008, RFC-0042), fields (RFC-0045), catalog (0051). */
+  const confirmed: SiteConfirmations = { gates: {}, fields: {}, catalog: {} };
   const ensureMigrated = async (sql: SqlDriver) => {
     if (migrated) return;
     // Safe against concurrent requests, isolates and instances: `migrate` skips what a peer applied.
@@ -462,8 +462,8 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
         blobs,
         blocks,
         ...storeExtras(options, env, sql),
-        // S15 and RFC-0045 §1: `availability`, and reference and repeater fields, are refused
-        // until the site Worker serving the site says it enforces gates and reads those fields.
+        // S15, RFC-0045 §1: gates and reference/repeater fields only once the site's Worker says
+        // so; RFC-0051 §3: its catalog manifest, per binding (`catalog.ts`).
         ...siteSupport({ route: (id) => featureRoute(env, id), token: purgeToken, confirmed, log }),
         onPublished: async (site, change) => {
           const binding = routedSite(env);
