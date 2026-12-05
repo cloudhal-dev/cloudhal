@@ -12,6 +12,12 @@
  *     blocks: { callout: Callout, testimonial: Testimonial }
  *   Each gets `{ props, content, contentHtml, media }` (and `section` on pages), in page sections
  *   and inside article and rich-text bodies. Types not listed use Cloudhal's built-in markup.
+ *   A surface component (RFC-0020) can be drawn by your own component too, by its name, e.g.
+ *   `blocks: { Tabs: MyTabs }`. It gets `SurfaceOverrideProps` (`@cloudhal/astro-renderer/surfaces`):
+ *   `{ props, node, media, slots, t }` with the children in its slot. `slots(part, n?)` gives a
+ *   part's attributes to spread (`<div {...slots("list")}>`), the `data-slot` hooks and ARIA the
+ *   runtime module binds by; `t(key)` prints the kit's words in the page's language.
+ *   `cloudhal doctor` and `render_page` say when such a component lacks a slot.
  * - optional: `layout` (wraps `KitLayout` and fills its slots), `head` and `bodyEnd` (bundled
  *   scripts only), `statusPage` (RFC-0043).
  * - `markup`: the surface markup version (RFC-0052 §6). 2 draws Tabs as a real tablist with

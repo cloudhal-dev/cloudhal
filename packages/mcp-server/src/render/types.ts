@@ -95,6 +95,10 @@ export const RENDER_CHECK_IDS = [
   "script-blocked",
   // RFC-0051 §4: stored content the site does not draw (a preview's placeholder, the live marker).
   "block-dropped",
+  // RFC-0052 §5: a theme's own component for a primitive lacks a slot its runtime module binds by.
+  "override-slots",
+  // RFC-0052 §6: a markup-2 tablist the tabs module never bound (data-ch-pending after load).
+  "tabs-module",
 ] as const;
 export type RenderCheckId = (typeof RENDER_CHECK_IDS)[number];
 

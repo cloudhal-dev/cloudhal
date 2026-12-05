@@ -1,5 +1,6 @@
 /**
- * In-page checks, part of `RENDER_CHECK_SCRIPT`: surface-broken, block-dropped, script-blocked.
+ * In-page checks, part of `RENDER_CHECK_SCRIPT`: surface-broken, block-dropped, override-slots,
+ * script-blocked, tabs-module.
  * Plain source text, run inside the page; it shares the script's locals (see ./index.ts).
  */
 
@@ -39,6 +40,18 @@ export const SCRIPT_CHECKS = String.raw`  // surface-broken: a body surface the 
     add("block-dropped", el, note + (issue ? ": " + clip(issue, 80) : "") + "; repair it with patch_draft");
   }
 
+  // override-slots (RFC-0052 §5): a preview writes <template data-ch-expects data-ch-for> before a
+  // theme's own component for a primitive whose runtime module binds by slot; the element after it
+  // (itself or its subtree, children included) must carry every listed data-slot.
+  for (const m of document.querySelectorAll("template[data-ch-expects]")) {
+    const el = m.nextElementSibling;
+    const seen = new Set(el ? [el, ...el.querySelectorAll("[data-slot]")].map((e) => e.getAttribute("data-slot")) : []);
+    const missing = (m.getAttribute("data-ch-expects") || "").split(" ").filter((s) => s && !seen.has(s));
+    if (!missing.length) continue;
+    const comp = m.getAttribute("data-component") || "component";
+    add("override-slots", el || m.parentElement || document.body, "the theme's " + comp + " lacks " + missing.join(", ") + "; its runtime module won't bind (spread slots(part) from its props)");
+  }
+
   // script-blocked: scripts the page's Content-Security-Policy refused (the Site Worker sends
   // script-src 'self', so an inline <script> never runs there). A static preview runs none on
   // purpose (its own CSP), so it is not asked.
@@ -53,4 +66,10 @@ export const SCRIPT_CHECKS = String.raw`  // surface-broken: a body surface the 
     const el = v.el && v.el.isConnected ? v.el : document.body;
     add("script-blocked", el, what + (v.report ? " would be blocked on the site" : " was blocked") + " by " + v.directive + fix);
   }
+
+  // tabs-module (RFC-0052 §6): a markup-2 tablist keeps data-ch-pending until the tabs module binds
+  // it; one left after load means the module never ran (the carousel arrows' precedent). The static
+  // preview runs no scripts, so it is not asked.
+  for (const list of runsScripts ? document.querySelectorAll('[data-slot="tabs-list"][data-ch-pending]') : [])
+    add("tabs-module", list, "its tabs never bound: the tabs module did not run, so they select nothing");
 `;

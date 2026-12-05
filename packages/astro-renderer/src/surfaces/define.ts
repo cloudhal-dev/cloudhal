@@ -93,10 +93,10 @@ export function attrsHtml(attrs: Readonly<Record<string, string>>): string {
 }
 
 /** The ids a part may point at, under the node's HTML id. */
-function partIds(root: string): PartIds {
+export function partIds(root: string, children: readonly string[] = []): PartIds {
   return {
     root,
-    child: (index) => `${root}-${index}`,
+    child: (index) => children[index] ?? `${root}-${index}`,
     part: (name, n) => `${root}-${name}${n === undefined ? "" : `-${n}`}`,
   };
 }
@@ -110,7 +110,10 @@ export function defineRenderer<S>(
     const markup = base.markup ?? base.media?.markup ?? 1;
     const position: Position = base.position ?? { index: 0, count: 1 };
     const state = spec.state?.(node.props, position) as S;
-    const ids = partIds(base.id);
+    const ids = partIds(
+      base.id,
+      node.children.map((c) => `${base.scope}-${c.id}`),
+    );
     const locale = base.media?.locale ?? "en";
     return render(node, {
       ...base,

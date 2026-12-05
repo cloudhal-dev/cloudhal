@@ -11,6 +11,7 @@ import { pathToFileURL } from "node:url";
 import { renderPage } from "@cloudhal/mcp-server/render";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CAROUSEL_SCRIPT } from "../../astro-renderer/src/carousel-client.ts";
+import { code as TABS_MODULE } from "../../astro-renderer/src/client-modules/tabs.generated.ts";
 import { renderPagePreview } from "../../astro-renderer/src/preview.ts";
 import { chromeRenderer, findChrome, localRender } from "../src/render-chrome.ts";
 
@@ -349,6 +350,45 @@ header{position:sticky;top:0;height:80px;color:#fff;margin-bottom:-80px}header a
     } finally {
       server.close();
     }
+  }, 90_000);
+
+  it("names a theme Tabs without its slots, and a tablist the tabs module never bound", async () => {
+    dir ??= await mkdtemp(path.join(os.tmpdir(), "cloudhal-render-test-"));
+    // RFC-0052 §5: a preview's marker before a theme's own Tabs; §6: the module drops pending.
+    // (A classic script here: Chrome loads no module from file://.)
+    await writeFile(path.join(dir, "tabs.js"), TABS_MODULE);
+    const marker = `<template data-ch-expects="tabs tabs-list tabs-panel tabs-tab" data-ch-for="ch-sec_t-root" data-component="Tabs"></template>`;
+    const tabs = (tab: string) =>
+      `<div class="my-tabs" data-slot="tabs" data-orientation="horizontal"><div data-slot="tabs-list" role="tablist" aria-label="Plans" data-ch-pending><button type="button" ${tab} id="p1-tab" aria-controls="p1" aria-selected="true" tabindex="0" data-selected>Monthly</button></div><div data-slot="tabs-panel" role="tabpanel" id="p1" aria-labelledby="p1-tab" tabindex="0" data-selected><p>Billed monthly.</p></div></div>`;
+    const page = (body: string, script: string) =>
+      `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width"></head><body><main><h1>T</h1><section data-section-id="sec_t">${body}</section></main>${script}</body></html>`;
+    const run = async (name: string, html: string) => {
+      await writeFile(path.join(dir, name), html);
+      const r = await renderPage(renderer, pathToFileURL(path.join(dir, name)).href, {
+        widths: [1440],
+        fullPage: false,
+        timeoutMs: 50_000,
+      });
+      return (id: string) => r.checks.find((c) => c.id === id);
+    };
+    const bad = await run("tabs-bad.html", page(marker + tabs('role="tab"'), ""));
+    expect(bad("override-slots")?.examples).toEqual([
+      expect.stringMatching(
+        /^section sec_t div\.my-tabs .* — the theme's Tabs lacks tabs-tab; its runtime module won't bind/,
+      ),
+    ]);
+    expect(bad("tabs-module")?.examples).toEqual([
+      expect.stringMatching(/the tabs module did not run, so they select nothing$/),
+    ]);
+    const good = await run(
+      "tabs-good.html",
+      page(
+        marker + tabs('role="tab" data-slot="tabs-tab"'),
+        '<script defer src="tabs.js"></script>',
+      ),
+    );
+    expect(good("override-slots")).toMatchObject({ ok: true });
+    expect(good("tabs-module")).toMatchObject({ ok: true });
   }, 90_000);
 });
 

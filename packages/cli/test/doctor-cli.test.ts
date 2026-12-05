@@ -5,7 +5,7 @@
  * allows, idempotent, adding the `site.css` import only to an unedited `global.css`; the documented
  * `--json` shape.
  */
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { main } from "../src/cli.ts";
@@ -22,7 +22,6 @@ import { starterIndex } from "../src/project-guide/starter-index.ts";
 import {
   changedPaths,
   cleanProject,
-  FROZEN_V0310,
   installLinked,
   installPackage,
   PAGE,
@@ -83,6 +82,8 @@ describe("cloudhal doctor: one fixture per code", () => {
       cli_behind: "warn",
       skills_dir: "info",
       block_name_shadows_primitive: "warn", // RFC-0051 §2
+      override_missing_slots: "warn", // RFC-0052 §5
+      legacy_markup_selectors: "warn", // RFC-0052 §6: info under markup 1
     });
     expect([...DOCTOR_CODES].sort()).toEqual(Object.keys(DOCTOR_LEVELS).sort());
   });
