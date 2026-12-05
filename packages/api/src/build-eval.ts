@@ -17,11 +17,16 @@
 import { renderPagePreview } from "@cloudhal/astro-renderer/preview";
 import type { Page, Site } from "@cloudhal/core-contracts";
 import type { BlockRegistry } from "@cloudhal/core-ts/blocks";
-import { type Catalog, checkSurface, resolveValue } from "@cloudhal/core-ts/surfaces";
+import {
+  type Catalog,
+  checkSurface,
+  estimateTokens,
+  resolveValue,
+} from "@cloudhal/core-ts/surfaces";
 import type { PageRenderer } from "@cloudhal/mcp-server/render";
 import type { AiTransport } from "./ai/client.ts";
 import { DEFAULT_AI_MODEL } from "./ai/store.ts";
-import { type BuildTurnEvent, runBuildTurn } from "./build-turn.ts";
+import { type BuildTurnEvent, buildSystemPrompt, runBuildTurn } from "./build-turn.ts";
 import {
   acceptsImages,
   DESIGN_JUDGE_MODEL,
@@ -42,6 +47,20 @@ export const BUILD_EVAL_MODELS: readonly string[] = [
   "@cf/meta/llama-4-scout-17b-16e-instruct",
   "@cf/qwen/qwen3-30b-a3b-fp8",
   "@cf/mistralai/mistral-small-3.1-24b-instruct",
+  // Studio's "budget" recommendation (`ai/models.ts`), which the eval never ran (RFC-0054 §4).
+  "@cf/zai-org/glm-4.7-flash",
+];
+
+/**
+ * RFC-0054 §4: the models a prompt change must not regress on before Build chat or `get_catalog`
+ * switches to the tiered prompt: the three recommended ones plus the smallest that follows the
+ * format.
+ */
+export const BUILD_EVAL_GATE_MODELS: readonly string[] = [
+  "@cf/openai/gpt-oss-120b",
+  "@cf/zai-org/glm-4.7-flash",
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "@cf/openai/gpt-oss-20b",
 ];
 
 export interface BuildEvalBrief {
@@ -178,6 +197,13 @@ export interface BuildEvalRun {
   totalMs: number;
   inputTokens: number;
   outputTokens: number;
+  /**
+   * RFC-0054 §4 (absent from an older admin's runs): model calls in the turn. Build chat has no tool calls, so a call is a round
+   * (plus, from P4c, the one that answers a docs line).
+   */
+  modelCalls?: number | undefined;
+  /** RFC-0054 §4: `estimateTokens` of the first system prompt, beside the recorded `inputTokens`. */
+  promptEstimate?: number | undefined;
   error?: string | undefined;
   /** RFC-0021 21c: the rendered result. */
   design?: BuildEvalDesign | undefined;
@@ -236,6 +262,9 @@ export interface BuildEvalSummary {
   medianFirstStepMs?: number | undefined;
   medianTotalMs: number;
   outputTokensPerTurn: number;
+  /** RFC-0054 §4: what a turn sends, to compare prompt tiers. */
+  inputTokensPerTurn: number;
+  modelCallsPerTurn: number;
   errors: number;
   /** RFC-0021 21c, when the runs had a design pass. */
   checksFailedPerTurn?: number | undefined;
@@ -294,6 +323,8 @@ export async function runBuildEvalOnce(input: {
     totalMs: 0,
     inputTokens: 0,
     outputTokens: 0,
+    modelCalls: 0,
+    promptEstimate: estimateTokens(buildSystemPrompt(input.catalog, page, "en")),
   };
   const design = input.design as BuildEvalDesignOptions;
   const urlOf = (p: Page) =>
@@ -302,8 +333,10 @@ export async function runBuildEvalOnce(input: {
   const emit = (e: BuildTurnEvent) => {
     if (e.type === "look") look = { failed: e.failed, images: e.images, round: false, steps: 0 };
     else if (e.type === "round" && look) look.round = true;
-    if (e.type === "round") run.rounds = e.round;
-    else if (e.type === "step" && e.ok && e.system) {
+    if (e.type === "round") {
+      run.rounds = e.round;
+      run.modelCalls = e.round;
+    } else if (e.type === "step" && e.ok && e.system) {
       // Cloudhal's own repair after the model's steps: not the model's work.
     } else if (e.type === "step" && e.ok) {
       run.firstStepMs ??= now() - started;
@@ -500,6 +533,9 @@ export function summariseBuildEval(runs: readonly BuildEvalRun[]): BuildEvalSumm
         ),
         medianTotalMs: median(rs.map((r) => r.totalMs)) ?? 0,
         outputTokensPerTurn: per((r) => r.outputTokens),
+        inputTokensPerTurn: per((r) => r.inputTokens),
+        // An older admin's runs have no count: one call per round.
+        modelCallsPerTurn: per((r) => r.modelCalls ?? r.rounds),
         errors: rs.filter((r) => r.error).length,
         ...(rs.some((r) => r.design)
           ? {
@@ -534,11 +570,11 @@ export function buildEvalTable(summary: readonly BuildEvalSummary[]): string {
   const design = summary.some((m) => m.checksFailedPerTurn !== undefined);
   const tools = summary.some((m) => m.toolsWorking !== undefined);
   return [
-    `| Model | Finished | Acceptance | Repairs/turn | Refusals/turn | Rounds/turn | First step | Total | Output tokens/turn |${design ? " Failed checks/turn | Design score |" : ""}${tools ? " Tools working |" : ""}`,
-    `|---|---|---|---|---|---|---|---|---|${design ? "---|---|" : ""}${tools ? "---|" : ""}`,
+    `| Model | Finished | Acceptance | Repairs/turn | Refusals/turn | Rounds/turn | First step | Total | Input tokens/turn | Output tokens/turn | Calls/turn |${design ? " Failed checks/turn | Design score |" : ""}${tools ? " Tools working |" : ""}`,
+    `|---|---|---|---|---|---|---|---|---|---|---|${design ? "---|---|" : ""}${tools ? "---|" : ""}`,
     ...summary.map(
       (m) =>
-        `| \`${m.model}\` | ${m.finished}/${m.runs} | ${Math.round(m.acceptance * 100)}% | ${m.repairsPerTurn} | ${m.refusalsPerTurn} | ${m.roundsPerTurn} | ${s(m.medianFirstStepMs)} | ${s(m.medianTotalMs)} | ${Math.round(m.outputTokensPerTurn)} |${design ? ` ${m.checksFailedPerTurn ?? "–"} | ${m.medianDesignScore ?? "–"} |` : ""}${tools ? ` ${m.toolsWorking ?? "–"} |` : ""}`,
+        `| \`${m.model}\` | ${m.finished}/${m.runs} | ${Math.round(m.acceptance * 100)}% | ${m.repairsPerTurn} | ${m.refusalsPerTurn} | ${m.roundsPerTurn} | ${s(m.medianFirstStepMs)} | ${s(m.medianTotalMs)} | ${Math.round(m.inputTokensPerTurn)} | ${Math.round(m.outputTokensPerTurn)} | ${m.modelCallsPerTurn} |${design ? ` ${m.checksFailedPerTurn ?? "–"} | ${m.medianDesignScore ?? "–"} |` : ""}${tools ? ` ${m.toolsWorking ?? "–"} |` : ""}`,
     ),
   ].join("\n");
 }

@@ -165,6 +165,20 @@ export {
   patchPage,
   SurfacePatchError,
 } from "./surfaces/patch/page.ts";
-export { catalogPrompt } from "./surfaces/prompt.ts";
+export {
+  type CatalogPromptOptions,
+  type CatalogPromptResult,
+  catalogPrompt,
+  catalogPromptFor,
+  describeProp,
+  entryChunk,
+  estimateTokens,
+  indexLine,
+  PROMPT_CAPS,
+  PROMPT_TOPICS,
+  type PromptDetail,
+  topicText,
+  utf8Length,
+} from "./surfaces/prompt/index.ts";
 export { nearestComponent, repairComponent, repairValue } from "./surfaces/repair.ts";
 export { SURFACE_LIMITS } from "./surfaces/shared.ts";

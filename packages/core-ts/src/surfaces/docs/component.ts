@@ -6,7 +6,7 @@
  */
 import { localized, type PropSchema } from "../../blocks.ts";
 import type { PrimitiveSpec } from "../catalog/spec.ts";
-import { describeProp } from "../prompt.ts";
+import { describeProp } from "../prompt/index.ts";
 
 /** A table cell: one line, with `|` escaped. */
 const cell = (s: string) => s.replaceAll("\n", " ").replaceAll("|", "\\|");
