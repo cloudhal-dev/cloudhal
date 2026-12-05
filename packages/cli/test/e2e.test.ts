@@ -7,6 +7,7 @@ import { openLocalStore } from "@cloudhal/core-ts/local";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadBlockRegistry } from "../src/blocks.ts";
 import { build, init, readProjectConfig, snapshot, writeProjectConfig } from "../src/index.ts";
 import {
   applyMenuFixture,
@@ -209,7 +210,10 @@ describe("cloudhal init → dev → snapshot → build", () => {
     // rendered by its component (src/blocks.ts, theme.ts).
     {
       const cfg = await readProjectConfig(projectDir);
-      const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
+      // With the theme's block types, as `cloudhal studio` and `cloudhal mcp` open it (RFC-0051 §3)
+      const local = await openLocalStore(path.join(projectDir, cfg.dataDir), {
+        blocks: await loadBlockRegistry(projectDir),
+      });
       const posts = await local.store.listContentEntries(cfg.siteId, "posts");
       const hello = posts.find((e) => e.slug === "hello-world");
       if (!hello) throw new Error("no hello-world post");
