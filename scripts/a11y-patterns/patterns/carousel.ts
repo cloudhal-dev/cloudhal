@@ -50,6 +50,9 @@ async function checkStructure(ctx: PatternContext, p: Parts) {
   if (!(await ctx.attr(p.box, "aria-roledescription")))
     await ctx.flag(p.box, `has no aria-roledescription naming it a carousel (${SOURCE}).`);
   for (const s of p.slides) {
+    // An off-screen slide is inert, so out of the accessibility tree by design (APG hides the
+    // slides not shown); which slides are inert is checked against the scroll position below.
+    if ((await ctx.attr(s, "inert")) !== null) continue;
     const sax = await ctx.ax(s);
     if (sax.role !== "group" || !sax.name || !(await ctx.attr(s, "aria-roledescription")))
       await ctx.flag(s, `is a slide, so a named group with a role description (${SOURCE}).`);
@@ -120,6 +123,8 @@ export async function carousel(ctx: PatternContext): Promise<void> {
           `is out of view but reachable; slides out of view are inert (${SOURCE}).`,
         );
   if (await moveBy(ctx, p, { button: p.next, key: "Enter", to: 1 })) {
+    // The slide now shown left `inert`, so its structure is checked here.
+    await checkStructure(ctx, p);
     const live = await ctx.one("[aria-live]", p.box);
     if (live === null || !(await ctx.text(live)))
       await ctx.flag(p.box, `moved, but no live region names the slide now shown (${SOURCE}).`);

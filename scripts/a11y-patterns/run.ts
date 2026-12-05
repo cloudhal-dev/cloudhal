@@ -4,7 +4,7 @@
  * diffs and the page's CSP violations. Opens one page at a time (CI runners are small).
  */
 import { type Browser, launchBrowser, openTab } from "./browser.ts";
-import { modeName, type PlannedPage, plan } from "./cases.ts";
+import { caseName, modeName, type PlannedPage, plan } from "./cases.ts";
 import { createContext, stopped } from "./context.ts";
 import { PATTERNS } from "./patterns/index.ts";
 import { routes, serve } from "./server.ts";
@@ -23,7 +23,7 @@ function withTimeout<T>(work: Promise<T>, ms: number, what: string): Promise<T> 
 
 /** Checks one page: opens it, runs its pattern, and reads the CSP violations it raised. */
 async function checkPage(browser: Browser, origin: string, page: PlannedPage): Promise<CaseResult> {
-  const label = `${page.pc.primitive} ${page.pc.variant}`;
+  const label = caseName(page.pc);
   const base = {
     pattern: page.pc.pattern,
     label,
@@ -71,7 +71,7 @@ export async function runPatterns(
       } catch (e) {
         result = {
           pattern: page.pc.pattern,
-          label: `${page.pc.primitive} ${page.pc.variant}`,
+          label: caseName(page.pc),
           mode: modeName(page.mode),
           ...(page.broken ? { broken: page.broken.breaks } : {}),
           problems: [],

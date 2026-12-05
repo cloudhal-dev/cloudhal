@@ -12,6 +12,7 @@ import {
   type GalleryCase,
   galleryCases,
   renderCase,
+  variantSection,
 } from "../../packages/astro-renderer/test/gallery/gallery.ts";
 import { colorRolesCss, expandColorTokens } from "../../packages/core-ts/src/tokens.ts";
 
@@ -28,6 +29,8 @@ export interface PatternCase {
   readonly primitive: string;
   /** A gallery variant: `example` or `<prop>=<value>`. */
   readonly variant: string;
+  /** Props laid over the variant's, named in the case's label (e.g. a value bound to data). */
+  readonly props?: { readonly name: string; readonly values: Record<string, unknown> };
 }
 
 /** Each pattern on the primitives that implement it. */
@@ -37,7 +40,14 @@ export const PATTERN_CASES: readonly PatternCase[] = [
   { pattern: "disclosure", primitive: "Disclosure", variant: "example" },
   { pattern: "radio-group", primitive: "RadioGroup", variant: "example" },
   { pattern: "radio-group", primitive: "RadioGroup", variant: "variant=list" },
-  { pattern: "slider", primitive: "Slider", variant: "example" },
+  // Bound to data: only a live slider's shown value follows the input. A static surface ships no
+  // script, so a static slider's output keeps its first value (#413 P3 moves that to a module).
+  {
+    pattern: "slider",
+    primitive: "Slider",
+    variant: "example",
+    props: { name: "bound", values: { min: 1, max: 100, value: { path: "/weight" } } },
+  },
   // One slide in view, so previous, next and the slides' arrows always have somewhere to go.
   { pattern: "carousel", primitive: "Carousel", variant: "variant=hero" },
   { pattern: "tooltip", primitive: "Tooltip", variant: "example" },
@@ -57,6 +67,10 @@ export const MODES: readonly Mode[] = [
 ];
 
 export const modeName = (m: Mode): string => `${m.dir} ${m.scheme}`;
+
+/** A pattern case's name in logs and the summary. */
+export const caseName = (pc: PatternCase): string =>
+  `${pc.primitive} ${pc.variant}${pc.props ? ` ${pc.props.name}` : ""}`;
 
 /**
  * A fixture that breaks one pattern on purpose, with a script served from 'self' (so the site's
@@ -94,7 +108,18 @@ export function galleryCase(pc: PatternCase, locale: Mode["locale"]): GalleryCas
       g.markup === 1,
   );
   if (!c) throw new Error(`the gallery has no ${pc.primitive} ${pc.variant} in ${locale}`);
-  return c;
+  if (!pc.props) return c;
+  const variant = {
+    ...c.variant,
+    name: `${c.variant.name} ${pc.props.name}`,
+    props: { ...c.variant.props, ...pc.props.values },
+  };
+  return {
+    ...c,
+    variant,
+    section: variantSection(c.spec, variant),
+    label: `${c.label} ${pc.props.name}`,
+  };
 }
 
 /** The site's colour roles for both schemes, as a site in automatic mode serves them. */
@@ -131,7 +156,10 @@ export function pageHtml(
 }
 
 const slug = (pc: PatternCase) =>
-  `${pc.primitive}-${pc.variant}`.toLowerCase().replaceAll("=", "-").replaceAll(" ", "-");
+  `${pc.primitive}-${pc.variant}${pc.props ? `-${pc.props.name}` : ""}`
+    .toLowerCase()
+    .replaceAll("=", "-")
+    .replaceAll(" ", "-");
 
 /** A page to check: its path on the local server, what it checks, and how to show it. */
 export interface PlannedPage {

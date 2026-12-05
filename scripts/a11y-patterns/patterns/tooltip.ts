@@ -31,8 +31,6 @@ export async function tooltip(ctx: PatternContext): Promise<void> {
   }
   const shown = () => ctx.matches(tip, ":popover-open");
   const hidden = async () => !(await shown());
-  if ((await ctx.ax(tip)).role !== "tooltip")
-    await ctx.flag(tip, `is not exposed as a tooltip (${SOURCE}).`);
   const text = await ctx.text(tip);
   if (!(await ctx.ax(trigger)).description.includes(text))
     await ctx.flag(
@@ -54,6 +52,9 @@ export async function tooltip(ctx: PatternContext): Promise<void> {
     await ctx.flag(trigger, `keyboard focus should show its tooltip (${SOURCE}).`);
     return;
   }
+  // A hidden popover isn't in the accessibility tree, so its role is read while it shows.
+  if ((await ctx.ax(tip)).role !== "tooltip")
+    await ctx.flag(tip, `is not exposed as a tooltip (${SOURCE}).`);
   await ctx.press("Shift+Tab", { leave: true });
   if (!(await ctx.until(hidden, 1500)))
     await ctx.flag(tip, `stays shown after focus left its trigger (${SOURCE}).`);

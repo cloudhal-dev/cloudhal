@@ -169,6 +169,9 @@
   @apply inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-zinc-300 text-lg;
   background: var(--ch-color-surface);
 }
+.ch-carousel__arrow:focus-visible {
+  @apply outline-2 outline-offset-2;
+}
 .ch-carousel__arrow[data-ch-pending] {
   visibility: hidden;
 }

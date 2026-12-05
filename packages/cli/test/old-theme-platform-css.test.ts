@@ -194,6 +194,21 @@ const DROPPED = {
   ".ch-dropped__title": ["--tw-font-weight", "font-weight"],
 };
 
+/**
+ * #413 P2d: the platform's icon buttons draw a 2 px focus ring in the text colour, since Chrome's
+ * default ring measured too faint on dark surfaces. Old copies set no focus style on them, so they
+ * gain the ring.
+ */
+const RING = ["outline-offset", "outline-style", "outline-width"];
+const FOCUS_RINGS = Object.fromEntries(
+  [
+    ".ch-announcement__close:focus-visible",
+    ".ch-carousel__arrow:focus-visible",
+    ".ch-dialog__close:focus-visible",
+    ".ch-lightbox__nav button:focus-visible",
+  ].map((selector) => [selector, RING]),
+);
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
   "v0.3.10": {
     ...KIT_LAYOUT,
@@ -202,6 +217,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...TABS_PAST_8,
     ...POPOVER_SIDES,
     ...LOGICAL,
+    ...FOCUS_RINGS,
     ...DROPPED,
   },
   "v0.4.0": {
@@ -211,6 +227,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...TABS_PAST_8,
     ...POPOVER_SIDES,
     ...LOGICAL,
+    ...FOCUS_RINGS,
     ...DROPPED,
   },
   "v0.5.0": {
@@ -220,6 +237,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...TABS_PAST_8,
     ...POPOVER_SIDES,
     ...LOGICAL,
+    ...FOCUS_RINGS,
     ...DROPPED,
   },
   "v0.8.0": {
@@ -229,6 +247,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...TABS_PAST_8,
     ...POPOVER_SIDES,
     ...LOGICAL,
+    ...FOCUS_RINGS,
     ...DROPPED,
   },
 };
