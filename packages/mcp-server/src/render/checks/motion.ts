@@ -41,13 +41,13 @@ export const MOTION_CHECKS = String.raw`  // RFC-0024 §8: scroll through the pa
   // motion-budget: a page carries a few scroll effects and one scroll story, not a show.
   const scrolls = document.querySelectorAll("[data-ch-scroll]");
   if (scrolls.length > 6) add("motion-budget", scrolls[6], scrolls.length + " scroll effects on the page; keep to 6 or fewer, the strongest ones");
-  const stories = document.querySelectorAll(".ch-scrolly");
+  const stories = document.querySelectorAll('[data-slot="scrolly"], .ch-scrolly');
   if (stories.length > 1) add("motion-budget", stories[1], stories.length + " scroll stories on the page; keep to one");
   const splits = document.querySelectorAll('[data-ch-reveal^="split-"]');
   if (splits.length > 2) add("motion-budget", splits[2], splits.length + " split headings or texts; keep to 2, for the lines that matter most");
   const ambients = document.querySelectorAll("[data-ch-ambient]");
   if (ambients.length > 2) add("motion-budget", ambients[2], ambients.length + " ambient backgrounds on the page; keep to 2, best one on the hero");
-  const loops = document.querySelectorAll("[data-ch-loop], .ch-marquee, [data-ch-rotate]");
+  const loops = document.querySelectorAll('[data-ch-loop], [data-slot="marquee"], .ch-marquee, [data-ch-rotate]');
   if (loops.length > 2) add("motion-budget", loops[2], loops.length + " things that loop on the page; keep to 2");
   // flash: a running animation that repeats faster than three times a second and changes how
   // bright something is (opacity, color, background, filter, visibility).
