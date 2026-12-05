@@ -160,6 +160,8 @@ export const PLAYGROUND_ALLOW: ReadonlySet<string> = new Set([
   `POST ${S}/proposals/:proposalId/accept`,
   `POST ${S}/proposals/:proposalId/reject`,
   `GET ${S}/block-types`,
+  `GET ${S}/broken-blocks`,
+  `POST ${S}/broken-blocks/repair`,
   `GET ${S}/theme-settings`,
   `PUT ${S}/theme-settings`,
   `GET ${S}/chrome`,

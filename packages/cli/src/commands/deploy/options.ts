@@ -8,6 +8,7 @@ import type {
 } from "../../cloudflare/config.ts";
 import type { WranglerRunner } from "../../cloudflare/wrangler.ts";
 import type { StudioBuilder } from "../../studio-build.ts";
+import type { CatalogCheck } from "./catalog-audit.ts";
 import type { ReleaseDeployOptions, ReleaseResult } from "./release/options.ts";
 import type { Jurisdiction } from "./state.ts";
 
@@ -114,4 +115,9 @@ export interface DeployResult {
   };
   /** Set when this deploy created the D1 database: where it lives (RFC-0007 D7). */
   databaseCreated?: Jurisdiction;
+  /**
+   * RFC-0051 §4's deploy audit, one per served site: the published blocks the deployed catalog no
+   * longer draws, or why the check was skipped (a warning; it never fails the deploy).
+   */
+  catalogCheck?: CatalogCheck[];
 }

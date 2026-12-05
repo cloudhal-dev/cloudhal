@@ -189,6 +189,19 @@ describe("agent modes", () => {
     );
     expect(expiring).toMatchObject({ code: "expires", lowRisk: false, changes: 1 });
     expect(describeAutoCheck(expiring)).toContain("expire sooner");
+    // RFC-0051 §4: an entry whose blocks do not draw waits too, checked after expires
+    const dropping = checkAutoPublish(
+      { added: [entry("e1")], changed: [{ after: entry("e2") }], removed: [] },
+      { drops: new Set(["e1"]) },
+    );
+    expect(dropping).toMatchObject({ code: "drops", lowRisk: false, changes: 2 });
+    expect(describeAutoCheck(dropping)).toContain("list_broken_blocks");
+    expect(
+      checkAutoPublish(
+        { added: [], changed: [{ after: entry("e2") }], removed: [] },
+        { expiries: new Set(["e2"]), drops: new Set(["e2"]) },
+      ).code,
+    ).toBe("expires");
   });
 
   it("media rides along with its article only when the store says so (RFC-0004 §6.3)", () => {

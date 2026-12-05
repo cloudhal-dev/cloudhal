@@ -67,6 +67,7 @@ export {
   CATALOG_BASELINE,
   CATALOG_SUPPORTED,
   CATALOG_UNCONFIRMED,
+  type CatalogAsk,
   type CatalogHolder,
   type CatalogSupport,
   catalogOfSite,

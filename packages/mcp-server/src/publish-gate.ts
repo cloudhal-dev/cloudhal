@@ -11,7 +11,12 @@ import {
   describeOwnOnly,
   ownOnlyChangeSet,
 } from "@cloudhal/agent-runtime";
-import { expiringEntries, type SiteGraphStore, type SnapshotDiff } from "@cloudhal/core-ts";
+import {
+  droppingEntries,
+  expiringEntries,
+  type SiteGraphStore,
+  type SnapshotDiff,
+} from "@cloudhal/core-ts";
 import { ACTOR_OWNERSHIP, callerPerson, type ToolContext } from "./common.ts";
 
 /**
@@ -63,13 +68,14 @@ export async function ownOnlyGate(
 /**
  * What the store knows about a pending publish for the `auto`-mode check: new images riding with
  * articles (RFC-0004 §6.3), corrections (RFC-0019 §2.4) and derived gates added or moved earlier
- * on live articles (RFC-0042 §3.5).
+ * on live articles (RFC-0042 §3.5), and entries whose blocks do not draw (RFC-0051 §4).
  */
 async function autoPublishFacts(store: SiteGraphStore, siteId: string, pending: SnapshotDiff) {
   return {
     ridingAssets: await store.ridingAssets(siteId, pending),
     corrections: await store.correctingEntries(siteId, pending),
     expiries: await expiringEntries(store, siteId, pending),
+    drops: await droppingEntries(store, siteId, pending),
   };
 }
 

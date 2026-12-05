@@ -1,7 +1,7 @@
 /**
  * What every `cloudhal deploy` does around shipping the two Workers, built or from a release:
  * the secrets it sets, and after the deploy the state, the first push, the one-time cache purge,
- * the setup link and the result.
+ * the setup link, the catalog audit (RFC-0051 §4) and the result.
  */
 import type {
   AnalyticsDeployment,
@@ -10,6 +10,7 @@ import type {
   SchedulesDeployment,
   WorkersPlan,
 } from "../../cloudflare/config.ts";
+import { type CatalogCheck, catalogAudit } from "./catalog-audit.ts";
 import type { DeployContext } from "./context.ts";
 import type { DeployResult } from "./options.ts";
 import { commentsResult } from "./settings.ts";
@@ -81,6 +82,7 @@ export async function finishDeploy(
   const { purged, analyticsChanged, commentsChanged } = purgeToken
     ? await purgeIfSwitched(ctx, { siteUrl, analytics, comments, purgeToken })
     : { purged: false, analyticsChanged: false, commentsChanged: false };
+  const audited = await auditCatalog(ctx, adminUrl, input.known.CLOUDHAL_DEPLOY_TOKEN);
 
   // First deploy: the owner account can only be created through this one-time link.
   const setupToken = input.known.CLOUDHAL_SETUP_TOKEN;
@@ -115,5 +117,28 @@ export async function finishDeploy(
       : { enabled: false, ...(purged && analyticsChanged ? { purged } : {}) },
     comments: commentsResult(comments, scheduler, purged && commentsChanged),
     ...(input.databaseCreated ? { databaseCreated: input.databaseCreated } : {}),
+    ...audited,
   };
+}
+
+/**
+ * RFC-0051 §4: once per site the deployed site Worker serves. Workers Builds may not know the
+ * deployment token after the first deploy: no audit then. `{}` when nothing was checked.
+ */
+export async function auditCatalog(
+  ctx: DeployContext,
+  adminUrl: string | undefined,
+  token: string | undefined,
+): Promise<{ catalogCheck?: CatalogCheck[] }> {
+  if (!adminUrl || !token) return {};
+  const { options, cfg, log } = ctx;
+  const catalogCheck = await catalogAudit({
+    projectDir: options.projectDir,
+    adminUrl,
+    token,
+    siteIds: [cfg.siteId, ...(cfg.sites ?? [])],
+    log,
+    ...(options.fetch ? { fetch: options.fetch } : {}),
+  });
+  return catalogCheck.length ? { catalogCheck } : {};
 }

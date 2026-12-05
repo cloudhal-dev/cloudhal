@@ -16,6 +16,7 @@ import type { messages as aiSettings } from "./lazy/aiSettings.en.ts";
 import type { messages as analytics } from "./lazy/analytics.en.ts";
 import type { messages as analyticsSettings } from "./lazy/analyticsSettings.en.ts";
 import type { messages as appearance } from "./lazy/appearance.en.ts";
+import type { messages as blockHealth } from "./lazy/blockHealth.en.ts";
 import type { messages as bodyEditor } from "./lazy/bodyEditor.en.ts";
 import type { messages as build } from "./lazy/build.en.ts";
 import type { messages as collections } from "./lazy/collections.en.ts";
@@ -40,6 +41,7 @@ export interface NamespaceCatalogs {
   analytics: DeepString<(typeof analytics)["analytics"]>;
   analyticsSettings: DeepString<(typeof analyticsSettings)["analyticsSettings"]>;
   appearance: DeepString<(typeof appearance)["appearance"]>;
+  blockHealth: DeepString<(typeof blockHealth)["blockHealth"]>;
   bodyEditor: DeepString<(typeof bodyEditor)["bodyEditor"]>;
   build: DeepString<(typeof build)["build"]>;
   collections: DeepString<(typeof collections)["collections"]>;
