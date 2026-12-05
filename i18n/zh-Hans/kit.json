@@ -59,6 +59,8 @@
   "paginationNext": "下一页",
   "paginationPage": "第 {n} 页",
   "paginationStatus": "第 {n} 页，共 {total} 页",
+  "breadcrumb": "面包屑导航",
+  "breadcrumbHome": "首页",
   "search": "搜索",
   "searchLabel": "搜索本站",
   "searchPlaceholder": "搜索本站…",

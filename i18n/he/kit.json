@@ -59,6 +59,8 @@
   "paginationNext": "העמוד הבא",
   "paginationPage": "עמוד {n}",
   "paginationStatus": "עמוד {n} מתוך {total}",
+  "breadcrumb": "פירורי לחם",
+  "breadcrumbHome": "דף הבית",
   "search": "חיפוש",
   "searchLabel": "חיפוש באתר הזה",
   "searchPlaceholder": "חיפוש באתר…",

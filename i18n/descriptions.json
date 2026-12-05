@@ -16737,6 +16737,14 @@
     "en": "Page {n} of {total}",
     "note": "Where the reader is in a list of pages; {n} is this page's number and {total} how many."
   },
+  "breadcrumb": {
+    "en": "Breadcrumb",
+    "note": "RFC-0055 §3: the accessible name of the trail from the home page to this one."
+  },
+  "breadcrumbHome": {
+    "en": "Home",
+    "note": "The trail's first step, the home page."
+  },
   "search": {
     "en": "Search",
     "note": "The search form's button, and the search page's title before a search."

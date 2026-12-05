@@ -59,6 +59,8 @@
   "paginationNext": "Volgende pagina",
   "paginationPage": "Pagina {n}",
   "paginationStatus": "Pagina {n} van {total}",
+  "breadcrumb": "Kruimelpad",
+  "breadcrumbHome": "Home",
   "search": "Zoeken",
   "searchLabel": "Zoeken op deze site",
   "searchPlaceholder": "Zoek op de site…",

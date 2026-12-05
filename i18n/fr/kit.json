@@ -59,6 +59,8 @@
   "paginationNext": "Page suivante",
   "paginationPage": "Page {n}",
   "paginationStatus": "Page {n} sur {total}",
+  "breadcrumb": "Fil d’Ariane",
+  "breadcrumbHome": "Accueil",
   "search": "Rechercher",
   "searchLabel": "Rechercher sur ce site",
   "searchPlaceholder": "Rechercher sur le site…",

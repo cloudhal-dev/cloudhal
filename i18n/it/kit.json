@@ -59,6 +59,8 @@
   "paginationNext": "Pagina successiva",
   "paginationPage": "Pagina {n}",
   "paginationStatus": "Pagina {n} di {total}",
+  "breadcrumb": "Percorso di navigazione",
+  "breadcrumbHome": "Home",
   "search": "Cerca",
   "searchLabel": "Cerca in questo sito",
   "searchPlaceholder": "Cerca nel sito…",

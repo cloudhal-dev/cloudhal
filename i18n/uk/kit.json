@@ -59,6 +59,8 @@
   "paginationNext": "Наступна сторінка",
   "paginationPage": "Сторінка {n}",
   "paginationStatus": "Сторінка {n} з {total}",
+  "breadcrumb": "Навігаційний ланцюжок",
+  "breadcrumbHome": "Головна",
   "search": "Шукати",
   "searchLabel": "Пошук на сайті",
   "searchPlaceholder": "Шукати на сайті…",

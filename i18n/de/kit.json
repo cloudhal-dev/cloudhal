@@ -59,6 +59,8 @@
   "paginationNext": "Nächste Seite",
   "paginationPage": "Seite {n}",
   "paginationStatus": "Seite {n} von {total}",
+  "breadcrumb": "Brotkrümelnavigation",
+  "breadcrumbHome": "Startseite",
   "search": "Suchen",
   "searchLabel": "Diese Website durchsuchen",
   "searchPlaceholder": "Website durchsuchen…",

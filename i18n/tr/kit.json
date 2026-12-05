@@ -59,6 +59,8 @@
   "paginationNext": "Sonraki sayfa",
   "paginationPage": "Sayfa {n}",
   "paginationStatus": "Sayfa {n} / {total}",
+  "breadcrumb": "Sayfa yolu",
+  "breadcrumbHome": "Ana sayfa",
   "search": "Ara",
   "searchLabel": "Sitede ara",
   "searchPlaceholder": "Sitede ara…",

@@ -59,6 +59,8 @@
   "paginationNext": "다음 페이지",
   "paginationPage": "{n}페이지",
   "paginationStatus": "{total}페이지 중 {n}페이지",
+  "breadcrumb": "이동 경로",
+  "breadcrumbHome": "홈",
   "search": "검색",
   "searchLabel": "사이트 검색",
   "searchPlaceholder": "사이트 검색…",

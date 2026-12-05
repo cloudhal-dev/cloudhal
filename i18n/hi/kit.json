@@ -59,6 +59,8 @@
   "paginationNext": "अगला पेज",
   "paginationPage": "पेज {n}",
   "paginationStatus": "पेज {n}, कुल {total}",
+  "breadcrumb": "ब्रेडक्रंब",
+  "breadcrumbHome": "होम",
   "search": "खोजें",
   "searchLabel": "इस साइट पर खोजें",
   "searchPlaceholder": "साइट पर खोजें…",

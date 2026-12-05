@@ -59,6 +59,8 @@
   "paginationNext": "次のページ",
   "paginationPage": "{n} ページ",
   "paginationStatus": "{n} / {total} ページ",
+  "breadcrumb": "パンくずリスト",
+  "breadcrumbHome": "ホーム",
   "search": "検索",
   "searchLabel": "サイト内検索",
   "searchPlaceholder": "サイト内を検索…",

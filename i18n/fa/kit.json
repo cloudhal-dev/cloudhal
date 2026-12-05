@@ -59,6 +59,8 @@
   "paginationNext": "صفحهٔ بعدی",
   "paginationPage": "صفحهٔ {n}",
   "paginationStatus": "صفحهٔ {n} از {total}",
+  "breadcrumb": "مسیر راهبری",
+  "breadcrumbHome": "خانه",
   "search": "جستجو",
   "searchLabel": "جستجو در این سایت",
   "searchPlaceholder": "جستجو در سایت…",

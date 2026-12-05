@@ -59,6 +59,8 @@
   "paginationNext": "Следующая страница",
   "paginationPage": "Страница {n}",
   "paginationStatus": "Страница {n} из {total}",
+  "breadcrumb": "Навигационная цепочка",
+  "breadcrumbHome": "Главная",
   "search": "Найти",
   "searchLabel": "Поиск по сайту",
   "searchPlaceholder": "Искать на сайте…",

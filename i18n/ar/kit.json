@@ -59,6 +59,8 @@
   "paginationNext": "الصفحة التالية",
   "paginationPage": "الصفحة {n}",
   "paginationStatus": "الصفحة {n} من {total}",
+  "breadcrumb": "مسار التنقل",
+  "breadcrumbHome": "الرئيسية",
   "search": "بحث",
   "searchLabel": "ابحث في هذا الموقع",
   "searchPlaceholder": "ابحث في الموقع…",

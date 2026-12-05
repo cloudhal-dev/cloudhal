@@ -59,6 +59,8 @@
   "paginationNext": "Halaman berikutnya",
   "paginationPage": "Halaman {n}",
   "paginationStatus": "Halaman {n} dari {total}",
+  "breadcrumb": "Jejak navigasi",
+  "breadcrumbHome": "Beranda",
   "search": "Cari",
   "searchLabel": "Cari di situs ini",
   "searchPlaceholder": "Cari di situs…",
