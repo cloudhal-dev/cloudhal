@@ -79,6 +79,21 @@ function lookedText(t: TFunction<"build">, failed: readonly string[]): string {
   return t("build.chat.lookedIssues", { checks: listOf(failed.map(name)) });
 }
 
+/** What Build chat says when a turn ends: nothing changed, steps done, or some refused. */
+function doneText(t: TFunction<"build">, e: { steps: number; refused: number }): string {
+  if (e.steps === 0) return t("build.chat.nothing");
+  return e.refused > 0
+    ? t("build.chat.doneRefused", { steps: e.steps, refused: e.refused })
+    : t("build.chat.done", { steps: e.steps });
+}
+
+const NEEDS_PERSON = ["catalog_unsupported", "omitted_by_theme", "forms_off", "captions_missing"];
+
+/** RFC-0054 §5: a refusal only a person can fix, in their language (an unknown code as sent). */
+function needsPersonText(t: TFunction<"build">, code: string): string {
+  return NEEDS_PERSON.includes(code) ? t(`build.chat.needsPerson.${code as "forms_off"}`) : code;
+}
+
 /** A docs line's name as shown: a topic without its `topic:` prefix (RFC-0054 §3). */
 const docName = (n: string) => (n.startsWith("topic:") ? n.slice(6) : n);
 
@@ -161,15 +176,12 @@ export function BuildChat({
           );
           unlinked = false;
         } else if (e.type === "step" && e.ok) repairs.push(...e.repairs);
+        else if (e.type === "needsPerson")
+          for (const n of e.needs) add({ role: "error", text: needsPersonText(t, n.code) });
         else if (e.type === "done")
           add({
             role: "result",
-            text:
-              e.steps === 0
-                ? t("build.chat.nothing")
-                : e.refused > 0
-                  ? t("build.chat.doneRefused", { steps: e.steps, refused: e.refused })
-                  : t("build.chat.done", { steps: e.steps }),
+            text: doneText(t, e),
             ...(repairs.length ? { details: repairs } : {}),
           });
         else if (e.type === "error") add({ role: "error", text: errorText(e.code) });

@@ -6,7 +6,12 @@ import { CATALOG_MIGRATIONS, type CatalogMigrations } from "../catalog/removed.t
 import { keptWhenUnconfirmed } from "../catalog/support.ts";
 import { sectionUses } from "../catalog/uses.ts";
 import { checkPageSurfaces } from "../checks/index.ts";
-import { closestComponents, unknownComponent } from "../messages.ts";
+import {
+  closestComponents,
+  type IssueReason,
+  type NeedsPerson,
+  unknownComponent,
+} from "../messages.ts";
 import { migrateSurface } from "../migrate.ts";
 import { repairValue } from "../repair.ts";
 import { isObj } from "../shared.ts";
@@ -30,8 +35,12 @@ export interface PatchIssue extends Allowed {
   message: string;
   /** The operation it came from, when known. */
   op?: number;
-  /** An unknown component: the nearest names the catalog has (RFC-0051 §3). */
+  /** An unknown component: the nearest names the catalog has, ranked by intent (RFC-0054 §5). */
   alternatives?: string[];
+  /** What kind of refusal this is (RFC-0054 §5). */
+  reason?: IssueReason;
+  /** A refusal only a person can fix: stop retrying and tell them (RFC-0054 §5). */
+  needsPerson?: NeedsPerson;
 }
 
 export interface PatchOptions {
@@ -149,6 +158,7 @@ export function patchPage(
       path: u.path,
       message: unknownComponent(u.name, catalog),
       alternatives: closestComponents(u.name, catalog),
+      reason: "unknown_component",
     });
   }
   if (issues.length) throw new SurfacePatchError(issues);

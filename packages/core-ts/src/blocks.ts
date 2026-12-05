@@ -16,7 +16,7 @@ import { logBlockNameConflicts } from "./block-conflicts.ts";
 import * as meta from "./block-meta.ts";
 import { ICON_NAMES } from "./icon-names.ts";
 import { checkOverlaysHeader, type HeroSurface } from "./overlays-header.ts";
-import { notAProp } from "./surfaces/messages.ts";
+import { type IssueReason, notAProp, patternIssue } from "./surfaces/messages.ts";
 
 /** A string, or one per UI locale (`en` required). */
 export type Localized = string | Readonly<Record<string, string>>;
@@ -125,6 +125,7 @@ export const BLOCK_LIMITS = {
 export interface PropsIssue {
   path: string;
   message: string;
+  reason?: IssueReason;
 }
 
 // ── checking a schema (registration) ─────────────────────────────────────────────────────────
@@ -410,7 +411,7 @@ function validateScalar(s: ScalarPropSchema, v: unknown, path: string, out: Prop
         });
       if (s.enum && !s.enum.includes(v)) out.push({ path, message: `one of ${s.enum.join(", ")}` });
       if (s.pattern && !patternOf(s.pattern).test(v))
-        out.push({ path, message: "not in the expected form" });
+        out.push({ path, ...patternIssue(s.pattern, v) });
       if (s.format === "url" && v && !isBlockUrl(v)) out.push({ path, message: "a safe link" });
       if (s.format === "asset" && v && !ASSET.test(v))
         out.push({ path, message: "an asset:<id> reference" });
@@ -465,7 +466,7 @@ function validateObject(
   // and a prop named `isPrototypeOf` the value leaves out is absent, not Object.prototype's.
   const own = (key: string) => (Object.hasOwn(v, key) ? v[key] : undefined);
   for (const key of Object.keys(v))
-    if (!Object.hasOwn(s.properties, key)) out.push({ path: at(key), message: notAProp(s) });
+    if (!Object.hasOwn(s.properties, key)) out.push({ path: at(key), ...notAProp(s, key) });
   for (const key of s.required ?? [])
     if (own(key) === undefined) out.push({ path: at(key), message: "required" });
   for (const [key, child] of Object.entries(s.properties)) {

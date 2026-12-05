@@ -39,6 +39,17 @@ export const messages = {
       writing: "Writing {components}…",
       /** RFC-0054 §3: the model asked for the full docs of some components or topics. */
       reading: "Reading the docs for {names}…",
+      /** RFC-0054 §5: what only a person can fix; Build chat stops retrying it. */
+      needsPerson: {
+        catalog_unsupported:
+          "This site's renderer is older than a component Build wanted: deploy the current site (cloudhal deploy), then ask again.",
+        omitted_by_theme:
+          "This site's theme does not draw a component Build wanted: change the theme's catalog, or ask for something else.",
+        forms_off:
+          "This page needs the site's forms: turn them on in the site settings, then ask again.",
+        captions_missing:
+          "A video needs captions in this page's language: upload a caption track, then ask again.",
+      },
       thinking: "Thinking…",
       fixing: "Fixing what was refused…",
       /** RFC-0021 21c: the model looks at its page in a browser once per turn. */

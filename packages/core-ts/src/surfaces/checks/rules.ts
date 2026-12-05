@@ -36,6 +36,7 @@ export function checkOverlays(g: SurfaceGraph): void {
         issues.push({
           path: `${at}/props/onClick/target`,
           message: `"${target}" is not a Dialog, Drawer, Popover or Lightbox of this surface (${overlaysOf(byId)})`,
+          reason: "overlay_target",
         });
       else if (action.action === "close" && !target && !overlayAbove(c.id))
         issues.push({

@@ -64,7 +64,7 @@ export function checkPageSurfaces(
   sections.forEach((s, i) => {
     if (s.kind !== "surface" || (changed && !changed.has(s.id))) return;
     for (const issue of checkSurface(s, catalog).issues)
-      out.push({ path: `/sections/${i}${issue.path}`, message: issue.message });
+      out.push({ ...issue, path: `/sections/${i}${issue.path}` });
   });
   // RFC-0027 27d: one thing turning on its own per page, at most.
   let playing = 0;

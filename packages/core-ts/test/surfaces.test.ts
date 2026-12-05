@@ -4,6 +4,7 @@ import { createBlockRegistry, defineBlockTypes } from "../src/blocks.ts";
 import {
   applyPatch,
   bodySurfaces,
+  CATALOG_VERSION,
   calculateExpression,
   catalogPrompt,
   checkBodySurfaces,
@@ -182,7 +183,7 @@ describe("checkSurface", () => {
         ]),
       ),
     ).toEqual([
-      '/components/0/children/0 Tabs holds only TabPanel: "x" is a Heading; wrap it in a TabPanel that lists it as a child',
+      '/components/0/children/0 Tabs holds only TabPanel: "x" is a Heading; wrap it in a TabPanel that lists it as a child: {"component":"TabPanel","props":{"label":"…"},"children":["x"]}',
     ]);
     expect(
       messages(
@@ -220,7 +221,7 @@ describe("checkSurface", () => {
       ),
     ).toEqual([
       "/components/0/props/text/path a JSON Pointer into the surface's data, such as /plans/0/price",
-      "/components/0/props/colour not a prop; the props are text, level, align, effect, words",
+      "/components/0/props/colour not a prop. The props are text (required), level (integer), align (start|center|end|…), effect (highlight|gradient-text|rotate-words), words (list)",
       "/components/0/props/level at most 4",
     ]);
     expect(
@@ -523,9 +524,9 @@ describe("patchPage", () => {
       {
         code: "VALIDATION_FAILED",
         path: "/sections/0/components/0/component",
-        message:
-          '"Hologram" is not in the catalog (blog@1). Closest: Columns, Dialog, Grid; get_catalog lists all 48',
+        message: `"Hologram" is not in the catalog (blog@1 (${CATALOG_VERSION})). Closest: Columns (set text beside an image or a sidebar), Dialog (show short optional detail over the page, from a Button), Grid (show cards or features in equal columns); get_catalog lists all 48`,
         alternatives: ["Columns", "Dialog", "Grid"],
+        reason: "unknown_component",
       },
     ]);
     expect(run([{ op: "remove", path: "/sections/3" }])[0]).toMatchObject({

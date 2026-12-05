@@ -26,6 +26,15 @@ export {
   parseSurfaceFence,
 } from "./surfaces/body.ts";
 export {
+  ALIASES,
+  type AliasEntry,
+  type AliasPropMove,
+  aliasOf,
+  moveAliasProps,
+  SUGGESTED,
+  whyOf,
+} from "./surfaces/catalog/aliases.ts";
+export {
   type Catalog,
   type CatalogEntry,
   type CatalogOptions,
@@ -139,6 +148,15 @@ export {
   surfaceDropIndex,
   surfaceDrops,
 } from "./surfaces/drops.ts";
+export {
+  closestComponents,
+  type IssueReason,
+  NEEDS_PERSON_ACTIONS,
+  type NeedsPerson,
+  type NeedsPersonCode,
+  needsPerson,
+  rankAlternatives,
+} from "./surfaces/messages.ts";
 export {
   catalogVersionOf,
   type Migrated,

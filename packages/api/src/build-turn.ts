@@ -16,7 +16,12 @@
  */
 import type { Actor, Page } from "@cloudhal/core-contracts";
 import { DESIGN_GUIDANCE } from "@cloudhal/core-ts/design";
-import { type Catalog, catalogPrompt, checkSurface } from "@cloudhal/core-ts/surfaces";
+import {
+  type Catalog,
+  catalogPrompt,
+  checkSurface,
+  type NeedsPerson,
+} from "@cloudhal/core-ts/surfaces";
 import type { BuildObserver } from "@cloudhal/mcp-server";
 import type { AiMessage, AiTransport, AiUsage } from "./ai/client.ts";
 import { DOCS_LINE_RULE, docsAnswer, tieredCatalog } from "./build-docs.ts";
@@ -44,6 +49,8 @@ export type BuildTurnEvent =
   | { type: "look"; failed: string[]; images: number }
   /** RFC-0054 §3: the model asked for these docs (components, `topic:<id>`) and reads them. */
   | { type: "docs"; names: string[] }
+  /** RFC-0054 §5: refusals only a person can fix (a deploy, the theme's omit list), once per code. */
+  | { type: "needsPerson"; needs: NeedsPerson[] }
   /** Components the model added but never linked into a parent's children (they do not show). */
   | { type: "unlinked"; components: string[] }
   /** The step being written right now: the components named so far (an unvalidated ghost). */

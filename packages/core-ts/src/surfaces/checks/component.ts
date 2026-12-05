@@ -1,12 +1,26 @@
 /** Rules for one component of a surface: children, props, bindings, motion and per-kind limits. */
 import type { SurfaceComponent } from "@cloudhal/core-contracts";
 import { checkCondition, checkWrittenPointer, isPathValue } from "../bindings/values.ts";
-import { type CatalogEntry, childRule } from "../catalog/index.ts";
+import { type CatalogEntry, childRule, PRIMITIVES } from "../catalog/index.ts";
 import { INPUT_COMPONENTS, INPUT_MODEL } from "../catalog/traits.ts";
 import { checkMotion } from "../motion.ts";
 import { isObj } from "../shared.ts";
 import { kidsOf, type SurfaceGraph } from "./graph.ts";
 import { checkAction, checkProps } from "./props.ts";
+
+/**
+ * RFC-0054 §5: the wrapper a wrong child needs, as a literal to copy. Its required props come from
+ * the wrapper's example with every text as "…": an example's words never reach a page (#413 P0).
+ */
+function wrapper(name: string, child: string): string {
+  const p = PRIMITIVES.find((x) => x.name === name);
+  const example = (p?.example.props ?? {}) as Record<string, unknown>;
+  const props: Record<string, unknown> = {};
+  for (const k of p?.props.required ?? [])
+    if (example[k] !== undefined) props[k] = typeof example[k] === "string" ? "…" : example[k];
+  const withProps = Object.keys(props).length ? { props } : {};
+  return JSON.stringify({ component: name, ...withProps, children: [child] });
+}
 
 /** The catalog's child rule, the props, and the bindings the component must have. */
 export function checkComponent(
@@ -26,7 +40,8 @@ export function checkComponent(
       if (k && !rule.includes(k))
         issues.push({
           path: `${at}/children/${j}`,
-          message: `${c.component} holds only ${rule.join(", ")}: "${child}" is a ${k}; wrap it in a ${rule[0]} that lists it as a child`,
+          message: `${c.component} holds only ${rule.join(", ")}: "${child}" is a ${k}; wrap it in a ${rule[0]} that lists it as a child: ${wrapper(rule[0] as string, child)}`,
+          reason: "wrong_child",
         });
     });
   checkProps(entry, c.props, `${at}/props`, issues);
