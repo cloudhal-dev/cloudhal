@@ -4258,6 +4258,12 @@
       }
     }
 
+    .ch-dialog__close:focus-visible, .ch-lightbox__nav button:focus-visible, .ch-announcement__close:focus-visible {
+      outline-style: var(--tw-outline-style);
+      outline-offset: 2px;
+      outline-width: 2px;
+    }
+
     .ch-dialog__body {
       gap: calc(var(--ch-space-unit, .25rem) * 4);
       padding-inline: calc(var(--ch-space-unit, .25rem) * 5);
@@ -4985,13 +4991,26 @@
       display: inline-flex;
     }
 
+    .ch-carousel__arrow:focus-visible {
+      outline-style: var(--tw-outline-style);
+      outline-offset: 2px;
+      outline-width: 2px;
+      outline-color: var(--ch-color-text, CanvasText);
+    }
+
     .ch-carousel__arrow[data-ch-pending] {
       visibility: hidden;
     }
 
     .ch-carousel__arrow[aria-disabled="true"] {
       cursor: default;
-      opacity: .4;
+      color: currentColor;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .ch-carousel__arrow[aria-disabled="true"] {
+        color: color-mix(in oklab, currentColor 40%, transparent);
+      }
     }
 
     .ch-carousel__markers {

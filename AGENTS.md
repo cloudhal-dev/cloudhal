@@ -19,6 +19,7 @@ pnpm changeset                    # add a release note for a published package
 pnpm demo:archive                 # regenerate the starter demo archive (RFC-0039; --check runs in pnpm check)
 pnpm platform:css                 # recompile astro-renderer's platform.css from src/styles/platform/*.css (RFC-0050; --check runs in pnpm check)
 node scripts/runtime-modules.ts [--update|--check]  # build astro-renderer's runtime-src/*.ts into src/client-modules (RFC-0052 §7; --update bumps a changed module; --check runs in pnpm check)
+node scripts/a11y-patterns.ts      # RFC-0052 §8's Chrome tier: APG keyboard patterns on the gallery, LTR/RTL × light/dark, SITE_CSP (CI only, job a11y-chrome)
 pnpm design:lint [files…]         # Kumo design rules for apps/studio + packages/ui blocks (also a Claude Code hook)
 pnpm design:shots -- <routes>     # headless screenshots at 1440/390 px; fails on sideways scroll / console errors
 pnpm kumo ls|doc <Name>|blocks|add <Block>|ai   # Kumo CLI: component list, API docs, blocks, usage guide

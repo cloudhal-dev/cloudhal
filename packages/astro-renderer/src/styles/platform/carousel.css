@@ -169,11 +169,18 @@
   @apply inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-zinc-300 text-lg;
   background: var(--ch-color-surface);
 }
+/* The ring keeps the full text colour, even on a dimmed arrow at either end (WCAG 2.4.7). */
+.ch-carousel__arrow:focus-visible {
+  @apply outline-2 outline-offset-2;
+  outline-color: var(--ch-color-text, CanvasText);
+}
 .ch-carousel__arrow[data-ch-pending] {
   visibility: hidden;
 }
+/* Dimmed by its colour, not `opacity`, which would fade its focus ring too. */
 .ch-carousel__arrow[aria-disabled="true"] {
-  @apply cursor-default opacity-40;
+  @apply cursor-default;
+  color: color-mix(in oklab, currentColor 40%, transparent);
 }
 .ch-carousel__markers {
   @apply flex flex-wrap items-center justify-center gap-1.5;

@@ -44,6 +44,13 @@ html:has(dialog:modal) {
 .ch-lightbox__nav button:hover {
   background: color-mix(in oklab, currentColor 12%, transparent);
 }
+/* The platform's icon buttons draw their own focus ring: the browser's default is too faint on a
+   dark surface (WCAG 2.4.7; #413's Chrome tier). */
+.ch-dialog__close:focus-visible,
+.ch-lightbox__nav button:focus-visible,
+.ch-announcement__close:focus-visible {
+  @apply outline-2 outline-offset-2;
+}
 .ch-dialog__body {
   @apply grid gap-4 px-5 py-5;
 }
