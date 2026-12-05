@@ -365,3 +365,159 @@ h4.ch-heading {
 :where(.ch-surface, .ch-kit) [data-slot="breadcrumb-page"] {
   color: var(--ch-color-text);
 }
+/* RFC-0055 §4–§7: the display primitives (catalog 1.2), styled by slot. Success and warning tones
+   read the theme's own roles when it has them, else brand and accent. */
+:where(.ch-surface, .ch-kit) [data-slot="timeline"] {
+  @apply m-0 grid list-none gap-6 p-0;
+}
+:where(.ch-surface, .ch-kit) [data-slot="timeline-item"] {
+  @apply relative grid gap-1 ps-8;
+  --ch-timeline-tone: var(--ch-color-text-subtle);
+}
+:where(.ch-surface, .ch-kit) [data-slot="timeline-item"]:not(:last-child)::after {
+  @apply absolute start-[0.6875rem] top-6 -bottom-6 w-px;
+  content: "";
+  background: var(--ch-color-border);
+}
+:where(.ch-surface, .ch-kit) [data-slot="timeline-item"][data-tone="brand"] {
+  --ch-timeline-tone: var(--ch-color-brand);
+}
+:where(.ch-surface, .ch-kit) [data-slot="timeline-item"][data-tone="accent"] {
+  --ch-timeline-tone: var(--ch-color-accent);
+}
+:where(.ch-surface, .ch-kit) [data-slot="timeline-item"][data-tone="success"] {
+  --ch-timeline-tone: var(--ch-color-success, var(--ch-color-brand));
+}
+:where(.ch-surface, .ch-kit) [data-slot="timeline-item"][data-tone="warning"] {
+  --ch-timeline-tone: var(--ch-color-warning, var(--ch-color-accent));
+}
+:where(.ch-surface, .ch-kit) [data-slot="timeline-marker"] {
+  @apply absolute start-0 top-0.5 grid size-6 place-items-center rounded-full border-2;
+  border-color: var(--ch-timeline-tone);
+  background: var(--ch-color-surface);
+  color: var(--ch-timeline-tone);
+}
+:where(.ch-surface, .ch-kit) [data-slot="timeline-time"] {
+  @apply text-sm;
+  color: var(--ch-color-text-subtle);
+}
+:where(.ch-surface, .ch-kit) [data-slot="timeline-title"] {
+  @apply m-0 font-semibold;
+}
+:where(.ch-surface, .ch-kit) [data-slot="progress"],
+:where(.ch-surface, .ch-kit) [data-slot="meter"] {
+  @apply grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1.5;
+  --ch-measure-tone: var(--ch-color-brand);
+}
+:where(.ch-surface, .ch-kit) [data-slot="progress"][data-tone="accent"] {
+  --ch-measure-tone: var(--ch-color-accent);
+}
+:where(.ch-surface, .ch-kit) [data-slot="progress"][data-tone="neutral"] {
+  --ch-measure-tone: var(--ch-color-text-muted);
+}
+:where(.ch-surface, .ch-kit) [data-slot="progress"][data-tone="success"],
+:where(.ch-surface, .ch-kit) [data-slot="meter"][data-optimum] {
+  --ch-measure-tone: var(--ch-color-success, var(--ch-color-brand));
+}
+:where(.ch-surface, .ch-kit) [data-slot="meter"]:not([data-optimum]):is([data-low], [data-high]) {
+  --ch-measure-tone: var(--ch-color-warning, var(--ch-color-accent));
+}
+:where(.ch-surface, .ch-kit) [data-slot="progress-label"],
+:where(.ch-surface, .ch-kit) [data-slot="meter-label"] {
+  @apply font-medium;
+}
+:where(.ch-surface, .ch-kit) [data-slot="progress-value"],
+:where(.ch-surface, .ch-kit) [data-slot="meter-value"] {
+  @apply text-sm tabular-nums;
+  color: var(--ch-color-text-subtle);
+}
+:where(.ch-surface, .ch-kit) [data-slot="progress-track"],
+:where(.ch-surface, .ch-kit) [data-slot="meter-track"] {
+  @apply col-span-full block h-2 overflow-hidden rounded-full;
+  background: var(--ch-color-surface-muted);
+}
+:where(.ch-surface, .ch-kit) [data-slot="progress-indicator"],
+:where(.ch-surface, .ch-kit) [data-slot="meter-indicator"] {
+  @apply block h-full rounded-full;
+  background: var(--ch-measure-tone);
+}
+:where(.ch-surface, .ch-kit) [data-slot="progress-indicator"] {
+  inline-size: calc(var(--ch-progress-fraction, 0) * 100%);
+}
+:where(.ch-surface, .ch-kit) [data-slot="meter-indicator"] {
+  inline-size: calc(var(--ch-meter-fraction, 0) * 100%);
+}
+:where(.ch-surface, .ch-kit) [data-slot="rating"] {
+  @apply inline-flex flex-wrap items-center gap-x-2 gap-y-1;
+  --ch-rating-size: 1.25rem;
+}
+:where(.ch-surface, .ch-kit) [data-slot="rating"][data-size="s"] {
+  --ch-rating-size: 1rem;
+}
+:where(.ch-surface, .ch-kit) [data-slot="rating"][data-size="l"] {
+  --ch-rating-size: 1.75rem;
+}
+:where(.ch-surface, .ch-kit) [data-slot="rating-stars"] {
+  @apply inline-flex;
+  color: var(--ch-color-accent);
+}
+:where(.ch-surface, .ch-kit) [data-slot="rating-star"] {
+  @apply relative inline-grid;
+  inline-size: var(--ch-rating-size);
+  block-size: var(--ch-rating-size);
+}
+:where(.ch-surface, .ch-kit) [data-slot="rating-star"] > svg {
+  @apply size-full;
+  grid-area: 1 / 1;
+}
+:where(.ch-surface, .ch-kit) [data-slot="rating-star"][data-fill="half"] > svg + svg {
+  clip-path: inset(0 50% 0 0);
+}
+:where(.ch-surface, .ch-kit) [data-slot="rating-star"][data-fill="half"]:dir(rtl) > svg + svg {
+  clip-path: inset(0 0 0 50%);
+}
+:where(.ch-surface, .ch-kit) [data-slot="rating-value"] {
+  @apply font-semibold tabular-nums;
+}
+:where(.ch-surface, .ch-kit) [data-slot="rating-count"],
+:where(.ch-surface, .ch-kit) [data-slot="rating-label"] {
+  @apply text-sm;
+  color: var(--ch-color-text-subtle);
+}
+:where(.ch-surface, .ch-kit) [data-slot="avatar"] {
+  @apply inline-grid grid-cols-[auto_1fr] items-center gap-x-3;
+  --ch-avatar-size: 3rem;
+}
+:where(.ch-surface, .ch-kit) [data-slot="avatar"][data-size="s"] {
+  --ch-avatar-size: 2rem;
+}
+:where(.ch-surface, .ch-kit) [data-slot="avatar"][data-size="l"] {
+  --ch-avatar-size: 4rem;
+}
+:where(.ch-surface, .ch-kit) [data-slot="avatar"][data-size="xl"] {
+  --ch-avatar-size: 6rem;
+}
+:where(.ch-surface, .ch-kit) [data-slot="avatar-image"],
+:where(.ch-surface, .ch-kit) [data-slot="avatar-fallback"] {
+  @apply row-span-2 aspect-square rounded-full object-cover;
+  inline-size: var(--ch-avatar-size);
+}
+:where(.ch-surface, .ch-kit) [data-slot="avatar"][data-shape="rounded"] [data-slot="avatar-image"],
+:where(.ch-surface, .ch-kit)
+  [data-slot="avatar"][data-shape="rounded"]
+  [data-slot="avatar-fallback"] {
+  @apply rounded-xl;
+}
+:where(.ch-surface, .ch-kit) [data-slot="avatar-fallback"] {
+  @apply grid place-items-center font-semibold;
+  font-size: calc(var(--ch-avatar-size) * 0.4);
+  background: var(--ch-color-surface-muted);
+  color: var(--ch-color-text-muted);
+}
+:where(.ch-surface, .ch-kit) [data-slot="avatar-name"] {
+  @apply font-semibold;
+}
+:where(.ch-surface, .ch-kit) [data-slot="avatar-detail"] {
+  @apply col-start-2 text-sm;
+  color: var(--ch-color-text-subtle);
+}

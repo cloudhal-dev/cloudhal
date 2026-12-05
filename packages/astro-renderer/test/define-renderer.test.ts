@@ -22,6 +22,8 @@ const OTHER_TAGS: Readonly<Record<string, readonly string[]>> = {
   list: ["ol"],
   card: ["a"],
   button: ["button"],
+  // RFC-0055 §4: a Timeline's titles are headings with `level`
+  "timeline-title": ["h2", "h3", "h4"],
 };
 const VOID = new Set([
   "area",
@@ -133,7 +135,7 @@ describe("defineRenderer (RFC-0052 §2)", () => {
       const p = at.spec.parts[at.part];
       if (!p) continue;
       const cls = tokens(el.attrs.class);
-      if (el.tag !== p.tag && !(at.part === "root" && OTHER_TAGS[slot]?.includes(el.tag)))
+      if (el.tag !== p.tag && !OTHER_TAGS[slot]?.includes(el.tag))
         wrong.push(`${slot}: tag ${el.tag}, spec ${p.tag}`);
       if (![...tokens(p.legacyClass)].every((t) => cls.has(t)))
         wrong.push(`${slot}: class "${el.attrs.class ?? ""}", spec ${p.legacyClass}`);

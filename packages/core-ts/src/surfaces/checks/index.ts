@@ -6,6 +6,7 @@ import type { Catalog } from "../catalog/index.ts";
 import { isObj, SURFACE_LIMITS } from "../shared.ts";
 import { checkCarousels } from "./carousel.ts";
 import { checkComponent } from "./component.ts";
+import { checkDisplay } from "./display.ts";
 import { indexComponents, linkChildren, unreachableFrom } from "./graph.ts";
 import { checkPagePagination, checkPagination } from "./pagination.ts";
 import { checkData, type SurfaceCheck } from "./props.ts";
@@ -41,6 +42,7 @@ export function checkSurface(surface: SurfaceSection, catalog: Catalog): Surface
   checkCarousels(g);
   checkMorphsAmbientsSteps(g);
   checkPagination(components, surface.data, issues);
+  checkDisplay(components, issues);
   const unreachable = unreachableFrom(g, SURFACE_LIMITS.depth);
   checkData(surface.data, issues);
   return { issues, unknown, unreachable };

@@ -79,6 +79,16 @@ Pick a component by what the reader needs to do, then read its reference (`get_c
   - not for: items the reader scans at once → Grid; a row that moves by itself → Marquee; images that open large → Lightbox
 - open images large, one at a time; let the reader enlarge photos in a grid → **Lightbox**
   - not for: slides the reader swipes through in place → Carousel gallery; one image → Image
+- list dated events in order: history, changelog; show milestones → **Timeline**
+  - not for: steps of a process → List with ordered; a story told while scrolling → Scrolly
+- show how far something is toward a goal → **Progress**
+  - not for: how far the reader has scrolled → ScrollProgress; a score in a range → Meter
+- show a measurement within a known range → **Meter**
+  - not for: completion toward a goal → Progress; a star score → Rating; one headline number → Stat
+- show a star score a source gives → **Rating**
+  - not for: asking readers for a score → a form (RFC-0053); a measurement in a range → Meter
+- show a person's photo or initials by their name → **Avatar**
+  - not for: a logo or any other picture → Image
 
 ## Decide
 

@@ -71,7 +71,12 @@ export function exampleGallery(media: MediaContext = GALLERY_MEDIA): string {
     (s) =>
       `<!-- ${s.name} -->${draw(s.name, { ...s.example.props })}${
         // compact's status line is a part the numbers example leaves out
-        s.name === "Pagination" ? draw(s.name, { ...s.example.props, variant: "compact" }) : ""
+        s.name === "Pagination"
+          ? draw(s.name, { ...s.example.props, variant: "compact" })
+          : // an Avatar's photo is a part the initials example leaves out
+            s.name === "Avatar"
+            ? draw(s.name, { ...s.example.props, asset: "asset:ast_example01" })
+            : ""
       }`,
   ).join("\n");
 }

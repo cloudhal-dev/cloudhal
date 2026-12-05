@@ -22,6 +22,7 @@ import {
   textHtml,
 } from "./content.ts";
 import { chartHtml, tableHtml } from "./data.ts";
+import { avatarHtml, meterHtml, progressHtml, ratingHtml, timelineHtml } from "./display.ts";
 import {
   checkboxHtml,
   numberFieldHtml,
@@ -94,6 +95,11 @@ export const PRIMITIVE_HTML = {
   Lightbox: lightboxNodeHtml,
   Pagination: paginationNodeHtml,
   Breadcrumb: breadcrumbNodeHtml,
+  Timeline: timelineHtml,
+  Progress: progressHtml,
+  Meter: meterHtml,
+  Rating: ratingHtml,
+  Avatar: avatarHtml,
   Disclosure: disclosureHtml,
 } as const satisfies Readonly<Record<string, PrimitiveRenderer>>;
 

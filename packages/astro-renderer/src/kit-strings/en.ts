@@ -141,6 +141,12 @@ export const en = {
   breadcrumb: "Breadcrumb",
   /** The trail's first step, the home page. */
   breadcrumbHome: "Home",
+  /** RFC-0055 §5: a Progress or Meter value read out as a share; {value} and {max} are numbers. */
+  valueOf: "{value} of {max}",
+  /** RFC-0055 §6: a star rating's accessible name; # is the score (one decimal), {max} the stars. */
+  ratingLabel: "{value, plural, one {Rated # out of {max}} other {Rated # out of {max}}}",
+  /** How many reviews a rating comes from; # is the count. */
+  ratingCount: "{count, plural, one {# review} other {# reviews}}",
   /** The search form's button, and the search page's title before a search. */
   search: "Search",
   /** The search field's accessible name. */

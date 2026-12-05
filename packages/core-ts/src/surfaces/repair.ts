@@ -3,6 +3,7 @@
  * a renamed prop moves to its new name before unknown props are deleted, and a removed
  * component is never guessed into another one.
  */
+
 import type { SurfaceComponent } from "@cloudhal/core-contracts";
 import { isIconNameValue, nearestIcon } from "../icon-names.ts";
 import { aliasOf, moveAliasProps } from "./catalog/aliases.ts";
@@ -11,6 +12,7 @@ import { CATALOG_MIGRATIONS, type CatalogMigrations, removedEntry } from "./cata
 import { ICON_PROPS } from "./catalog/traits.ts";
 import { migrateUse } from "./migrate.ts";
 import { repairMotion } from "./motion.ts";
+import { repairRanges } from "./repair-ranges.ts";
 import { distance, isObj } from "./shared.ts";
 
 // ── repair (RFC-0020 §6, step 2) ─────────────────────────────────────────────────────────────
@@ -140,6 +142,7 @@ export function repairComponent(
       changed = true;
       notes.push(`${c.id} (${next.component}): dropped unknown prop "${key}"`);
     }
+  if (repairRanges(c.id, next.component, props, notes)) changed = true;
   const example = entry.type.example.props as Record<string, unknown>;
   const setting = (key: string, v: unknown) =>
     typeof v === "number" ||

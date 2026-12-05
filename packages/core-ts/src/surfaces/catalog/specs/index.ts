@@ -19,6 +19,7 @@ import {
 } from "./content.ts";
 import { CHART, TABLE } from "./data.ts";
 import { ACCORDION, DISCLOSURE, TAB_PANEL, TABS } from "./disclosure.ts";
+import { AVATAR, METER, PROGRESS, RATING, TIMELINE } from "./display.ts";
 import {
   CHECKBOX,
   NUMBER_FIELD,
@@ -84,4 +85,10 @@ export const SPECS: readonly PrimitiveSpec[] = Object.freeze([
   // navigation (catalog 1.2, RFC-0055)
   PAGINATION,
   BREADCRUMB,
+  // display (catalog 1.2, RFC-0055 §4–§7)
+  TIMELINE,
+  PROGRESS,
+  METER,
+  RATING,
+  AVATAR,
 ] as PrimitiveSpec[]);
