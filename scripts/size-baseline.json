@@ -9,7 +9,7 @@
     "apps/studio/src/routes/NavigationPage.tsx": 1171,
     "apps/studio/src/routes/SchedulesPage.tsx": 1296,
     "apps/studio/src/routes/SiteSettingsPage.tsx": 859,
-    "packages/api/src/build-turn.ts": 885,
+    "packages/api/src/build-turn.ts": 883,
     "packages/api/src/routes/assets.ts": 825,
     "packages/api/src/routes/comments.ts": 874,
     "packages/api/src/routes/schedules.ts": 992,
@@ -267,7 +267,7 @@
       "lines": 164
     },
     "apps/studio/src/routes/SiteShell.tsx::SiteShell": {
-      "lines": 159
+      "lines": 152
     },
     "apps/studio/src/routes/SkillsPage.tsx::SkillsPage": {
       "lines": 170
@@ -306,7 +306,7 @@
       "lines": 152
     },
     "packages/api/src/build-turn.ts::runBuildTurn": {
-      "lines": 260
+      "lines": 257
     },
     "packages/api/src/routes/agent-keys.ts::agentKeys": {
       "lines": 162

@@ -177,6 +177,11 @@ export const en = {
       description:
         "Every page and article by language: what is missing, out of date or waiting for a person's review.",
     },
+    blockHealth: {
+      title: "Block health",
+      description:
+        "Blocks stored on this site that the theme no longer draws, after a theme or catalog change. Repair fixes what it can in the drafts; the rest needs a person.",
+    },
     redirects: {
       title: "Redirects",
       description:
@@ -219,6 +224,7 @@ export const en = {
     navigation: "Navigation",
     redirects: "Redirects",
     translations: "Translations",
+    blockHealth: "Block health",
     team: "Team",
     analytics: "Analytics",
   },
@@ -1622,6 +1628,7 @@ export const en = {
       "outside-window": "it would run after the agent's autonomy ends",
       correction: "it adds a correction to a published article",
       expires: "it makes a published entry end sooner under its collection's expiry",
+      drops: "it publishes an article with blocks the site no longer draws",
     },
     noHistory: "No decisions yet",
     noHistoryDescription: "Approved, denied, used and expired requests are listed here.",
@@ -1751,6 +1758,8 @@ export const en = {
     get_theme_settings: "Read design settings",
     set_theme_settings: "Change design settings",
     list_block_types: "List block types",
+    list_broken_blocks: "List broken blocks",
+    repair_blocks: "Repair broken blocks",
     get_body: "Read body",
     edit_body: "Edit body",
     diff_node: "Compare versions",

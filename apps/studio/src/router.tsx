@@ -49,6 +49,7 @@ const ArticleEditorPage = lazyRouteComponent(
       "media",
       "menus",
       "fields",
+      "blockHealth",
     ]),
   "ArticleEditorPage",
 );
@@ -105,6 +106,7 @@ const PageEditorPage = lazyRouteComponent(
       "media",
       "menus",
       "listings",
+      "blockHealth",
     ]),
   "PageEditorPage",
 );
@@ -168,6 +170,10 @@ const TranslationsPage = lazyRouteComponent(
 const RedirectsPage = lazyRouteComponent(
   () => import("./routes/RedirectsPage.tsx"),
   "RedirectsPage",
+);
+const BlockHealthPage = lazyRouteComponent(
+  () => withMessages(import("./routes/BlockHealthPage.tsx"), ["blockHealth"]),
+  "BlockHealthPage",
 );
 
 const TERM_FILTERS = new Set(["all", "public", "internal", "proposed", "retired"]);
@@ -418,6 +424,12 @@ const translationsRoute = createRoute({
   path: "/translations",
   component: TranslationsPage,
 });
+/** Site › Content › Block health (RFC-0051 §4): blocks the site no longer draws, and Repair. */
+const blockHealthRoute = createRoute({
+  getParentRoute: () => siteRoute,
+  path: "/block-health",
+  component: BlockHealthPage,
+});
 /** Site › Settings › Redirects. */
 const redirectsRoute = createRoute({
   getParentRoute: () => siteRoute,
@@ -552,6 +564,7 @@ const routeTree = rootRoute.addChildren([
     taxonomyRoute,
     termEditorRoute,
     redirectsRoute,
+    blockHealthRoute,
     translationsRoute,
     navigationRoute,
     mediaRoute,

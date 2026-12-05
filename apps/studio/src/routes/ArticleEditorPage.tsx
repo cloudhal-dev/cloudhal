@@ -26,6 +26,7 @@ import { ArticleTermsCard } from "../components/ArticleTerms.tsx";
 import { ArticleReachCards } from "../components/article-editor/ArticleAside.tsx";
 import { BodyEditor } from "../components/BodyEditor.tsx";
 import { BodyProposals } from "../components/BodyProposals.tsx";
+import { BrokenBlocksBanner } from "../components/BrokenBlocks.tsx";
 import { SiteCrumbs } from "../components/Crumbs.tsx";
 import { DraftEditorPreview } from "../components/DraftPreview.tsx";
 import {
@@ -186,7 +187,6 @@ export function ArticleEditorPage() {
   const editOwnPublished = useCan("entries.editOwnPublished");
   const publishGate = useGate("entries.editOwnPublished");
   const self = useSelf();
-
   const save = useMutation({
     mutationFn: (entry: ContentEntry) => api.entries.update(forSave(entry, site.data)),
     onSuccess: async (saved) => {
@@ -369,6 +369,7 @@ export function ArticleEditorPage() {
       />
       {taxonomy.taxonomies.isSuccess && !migrated && <TagsMigrationBanner siteId={siteId} />}
       <ViewOnlyBanner reason={readOnlyReason} />
+      <BrokenBlocksBanner siteId={siteId} kind="entry" node={draft} dirty={dirty} />
       <ScheduleLock siteId={siteId} nodeId={draft.id} dirty={dirty} onLockChange={setLocked} />
       <EditorLayout
         previewVisible={previewVisible}

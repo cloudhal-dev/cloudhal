@@ -133,6 +133,12 @@ export interface MessageParams {
   "auth.continueAs": { name: string | number; email: string | number };
   "auth.continueAsEmail": { email: string | number };
   "auth.forgetAccount": { email: string | number };
+  "blockHealth.banner.repairable": { fixable: number };
+  "blockHealth.banner.title": { count: number };
+  "blockHealth.checked": { scanned: number; nodes: number };
+  "blockHealth.result.left": { count: number };
+  "blockHealth.result.repaired": { count: number };
+  "blockHealth.result.skipped": { count: number };
   "bodyEditor.focusShortcut": { keys: string | number };
   "build.activity.changed": { count: number };
   "build.activity.operations": { count: string | number };
