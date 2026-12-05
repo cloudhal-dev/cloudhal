@@ -4036,7 +4036,7 @@
       line-height: var(--tw-leading, calc(1.25 / .875));
       --tw-shadow: 0 10px 15px -3px var(--tw-shadow-color, #0000001a), 0 4px 6px -4px var(--tw-shadow-color, #0000001a);
       box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-      position-area: bottom span-right;
+      position-area: block-end span-inline-end;
       margin: 0;
       margin-block-start: 6px;
       inset: auto;
@@ -4251,7 +4251,7 @@
     }
 
     .ch-popover {
-      position-area: bottom span-right;
+      position-area: block-end span-inline-end;
       position-try-fallbacks: flip-block, flip-inline;
       border: 1px solid var(--ch-color-border);
       border-radius: var(--ch-radius-m, .5rem);
@@ -4275,18 +4275,20 @@
     }
 
     .ch-popover[data-placement="top"] {
-      position-area: top span-right;
+      position-area: block-start span-inline-end;
       margin-block: 0 8px;
     }
 
     .ch-popover[data-placement="start"] {
-      position-area: left span-bottom;
-      margin: 0 8px 0 0;
+      position-area: inline-start span-block-end;
+      margin: 0;
+      margin-inline-end: 8px;
     }
 
     .ch-popover[data-placement="end"] {
-      position-area: right span-bottom;
-      margin: 0 0 0 8px;
+      position-area: inline-end span-block-end;
+      margin: 0;
+      margin-inline-start: 8px;
     }
 
     .ch-popover > * + * {

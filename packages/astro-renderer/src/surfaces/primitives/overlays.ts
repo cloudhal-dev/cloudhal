@@ -41,7 +41,7 @@ function lightboxHtml(id: string, p: Record<string, unknown>, media?: MediaConte
       const thumb = imgHtml(
         imageAttributes(it.asset, { alt: it.alt }, { ...opts, sizes: "12rem" }),
       );
-      return `<li><a class="ch-lightbox__thumb" href="${escapeHtml(full.src)}" data-ch-lightbox="${id}" data-index="${i}">${thumb}</a></li>`;
+      return `<li><a class="ch-lightbox__thumb" href="${escapeHtml(full.src)}" data-ch-lightbox="${id}" data-index="${i}" aria-haspopup="dialog">${thumb}</a></li>`;
     })
     .join("");
   const figures = items
@@ -63,7 +63,9 @@ function lightboxHtml(id: string, p: Record<string, unknown>, media?: MediaConte
 export const dialogHtml: PrimitiveRenderer = (node, { id, media }) => {
   const p = node.props;
   const tr = (media?.locale ?? "en").startsWith("tr");
-  const closedby = { any: "any", closerequest: "closerequest", explicit: "none" }[
+  // `explicit` keeps the backdrop from closing the dialog; Escape always closes one (APG), so it
+  // renders as `closerequest` (overlay 2; pages rendered earlier carried `closedby="none"`).
+  const closedby = { any: "any", closerequest: "closerequest", explicit: "closerequest" }[
     str(p.dismiss) as "any"
   ];
   const drawer = node.component === "Drawer";

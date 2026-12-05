@@ -8,7 +8,7 @@ import { CHROME_SCRIPT, CHROME_SCRIPT_ALIASES } from "./chrome-client.ts";
 import { SITE_CSP } from "./csp.ts";
 import { EMBED_SCRIPT, withEmbedFrames } from "./embed-client.ts";
 import { MOTION_SCRIPT, MOTION_SCRIPT_ALIASES } from "./motion-client.ts";
-import { OVERLAY_SCRIPT } from "./overlay-client.ts";
+import { OVERLAY_SCRIPT, OVERLAY_SCRIPT_ALIASES } from "./overlay-client.ts";
 import { PREFS_SCRIPT } from "./prefs-client.ts";
 import { SEARCH_SCRIPT } from "./search-client.ts";
 import { SURFACE_SCRIPT, SURFACE_SCRIPT_ALIASES } from "./surface-client.ts";
@@ -92,6 +92,7 @@ export async function writeSurfaceClient(dir: URL | string): Promise<void> {
     [PREFS_SCRIPT.path, PREFS_SCRIPT.code],
     // RFC-0025 §3: the overlay module, loaded by surfaces with an overlay.
     [OVERLAY_SCRIPT.path, OVERLAY_SCRIPT.code],
+    ...OVERLAY_SCRIPT_ALIASES.map((alias) => [alias, OVERLAY_SCRIPT.code] as [string, string]),
     // RFC-0027 27b: the carousel module, loaded by surfaces with a carousel.
     [CAROUSEL_SCRIPT.path, CAROUSEL_SCRIPT.code],
     ...CAROUSEL_SCRIPT_ALIASES.map((alias) => [alias, CAROUSEL_SCRIPT.code] as [string, string]),
