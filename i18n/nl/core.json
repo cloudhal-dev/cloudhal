@@ -149,6 +149,10 @@
       "title": "Vertalingen",
       "description": "Elke pagina en elk artikel per taal: wat ontbreekt, verouderd is of wacht op nakijken door een persoon."
     },
+    "blockHealth": {
+      "title": "Blokstatus",
+      "description": "Blokken die op deze site zijn opgeslagen en die het thema na een wijziging van thema of catalogus niet meer toont. Herstellen lost in de concepten op wat het kan; de rest heeft een persoon nodig."
+    },
     "redirects": {
       "title": "Omleidingen",
       "description": "Oude adressen en waar ze bezoekers naartoe sturen. Slugwijzigingen, samenvoegingen en uitfaseringen voegen ze vanzelf toe; je kunt ook je eigen toevoegen."
@@ -189,6 +193,7 @@
     "navigation": "Navigatie",
     "redirects": "Omleidingen",
     "translations": "Vertalingen",
+    "blockHealth": "Blokstatus",
     "team": "Team",
     "analytics": "Analytics"
   },
@@ -1530,7 +1535,8 @@
       "media": "hij media toevoegt of wijzigt die geen deel uitmaken van een artikelwijziging",
       "outside-window": "hij zou draaien nadat de autonomie van de agent is afgelopen",
       "correction": "hij een correctie toevoegt aan een gepubliceerd artikel",
-      "expires": "hij een gepubliceerd item eerder laat aflopen volgens de verloopdatum van de collectie"
+      "expires": "hij een gepubliceerd item eerder laat aflopen volgens de verloopdatum van de collectie",
+      "drops": "hij een artikel publiceert met blokken die de site niet meer toont"
     },
     "noHistory": "Nog geen besluiten",
     "noHistoryDescription": "Goedgekeurde, geweigerde, gebruikte en verlopen verzoeken staan hier.",
@@ -1650,6 +1656,8 @@
     "get_theme_settings": "Ontwerpinstellingen lezen",
     "set_theme_settings": "Ontwerpinstellingen wijzigen",
     "list_block_types": "Bloktypes weergeven",
+    "list_broken_blocks": "Kapotte blokken weergeven",
+    "repair_blocks": "Kapotte blokken herstellen",
     "get_body": "Hoofdtekst lezen",
     "edit_body": "Hoofdtekst bewerken",
     "diff_node": "Versies vergelijken",

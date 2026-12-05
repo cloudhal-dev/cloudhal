@@ -149,6 +149,10 @@
       "title": "Terjemahan",
       "description": "Setiap halaman dan artikel menurut bahasa: yang belum ada, yang kedaluwarsa, atau yang menunggu ditinjau seseorang."
     },
+    "blockHealth": {
+      "title": "Kesehatan blok",
+      "description": "Blok tersimpan di situs ini yang tidak lagi ditampilkan tema setelah perubahan tema atau katalog. Perbaiki mengatasi yang bisa di draf; sisanya perlu ditangani orang."
+    },
     "redirects": {
       "title": "Pengalihan",
       "description": "Alamat lama dan ke mana pengunjung dikirim. Perubahan slug, penggabungan, dan pemensiunan menambahkannya secara otomatis; Anda juga dapat menambahkan sendiri."
@@ -189,6 +193,7 @@
     "navigation": "Navigasi",
     "redirects": "Pengalihan",
     "translations": "Terjemahan",
+    "blockHealth": "Kesehatan blok",
     "team": "Tim",
     "analytics": "Analitik"
   },
@@ -1530,7 +1535,8 @@
       "media": "menambah atau mengubah media yang bukan bagian dari perubahan artikel",
       "outside-window": "akan berjalan setelah otonomi agen berakhir",
       "correction": "menambahkan koreksi pada artikel yang diterbitkan",
-      "expires": "membuat entri terbit berakhir lebih cepat menurut kedaluwarsa koleksinya"
+      "expires": "membuat entri terbit berakhir lebih cepat menurut kedaluwarsa koleksinya",
+      "drops": "menerbitkan artikel dengan blok yang tidak lagi ditampilkan situs"
     },
     "noHistory": "Belum ada keputusan",
     "noHistoryDescription": "Permintaan yang disetujui, ditolak, digunakan, dan kedaluwarsa dicantumkan di sini.",
@@ -1650,6 +1656,8 @@
     "get_theme_settings": "Baca pengaturan desain",
     "set_theme_settings": "Ubah pengaturan desain",
     "list_block_types": "Daftar tipe blok",
+    "list_broken_blocks": "Daftar blok rusak",
+    "repair_blocks": "Perbaiki blok rusak",
     "get_body": "Baca isi",
     "edit_body": "Edit isi",
     "diff_node": "Bandingkan versi",

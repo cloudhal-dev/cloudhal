@@ -1,0 +1,56 @@
+{
+  "reasons": {
+    "unknown": "Unknown block",
+    "props": "Settings don't fit",
+    "structure": "Layout doesn't hold together",
+    "removed": "Removed by the theme"
+  },
+  "kinds": {
+    "site": "Site footer",
+    "page": "Page",
+    "contentEntry": "Article"
+  },
+  "columns": {
+    "where": "Where",
+    "block": "Block",
+    "problem": "Problem",
+    "fix": "Fix"
+  },
+  "fix": {
+    "repair": "Repair fixes it",
+    "manual": "Fix by hand"
+  },
+  "version": {
+    "label": "Version",
+    "draft": "Draft",
+    "published": "Live site"
+  },
+  "search": "Search pages, articles and blocks",
+  "refresh": "Check again",
+  "repair": "Repair",
+  "repairHint": "Repair changes drafts only: it updates old settings, drops settings the theme no longer has and fills required ones from the block's example. One snapshot; nothing is published.",
+  "repairLive": "Repair writes drafts: switch to Draft to repair, then publish when the drafts look right.",
+  "loadMore": "Check more pages and articles",
+  "checked": "{scanned, number} of {nodes, number} pages, articles and the footer checked",
+  "allChecked": "Everything checked",
+  "empty": "Every block draws",
+  "emptyDescription": "Nothing stored on this site is missing from the theme or out of line with its blocks.",
+  "emptyFiltered": "No broken blocks match",
+  "unconfirmed": {
+    "title": "The site hasn't confirmed its blocks yet",
+    "description": "Until the site is deployed again, the theme's own blocks aren't checked; only the built-in ones are."
+  },
+  "result": {
+    "repaired": "{count, plural, one {# page or article repaired} other {# pages and articles repaired}}",
+    "nothing": "Nothing that Repair can fix",
+    "left": "{count, plural, one {# block needs a fix by hand} other {# blocks need a fix by hand}}",
+    "skipped": "{count, plural, one {# page or article changed meanwhile and was skipped; try again} other {# pages and articles changed meanwhile and were skipped; try again}}"
+  },
+  "banner": {
+    "title": "{count, plural, one {# block here doesn't draw} other {# blocks here don't draw}}",
+    "repairable": "The theme changed since they were added. Repair fixes {fixable, number} of them in the draft; the live site keeps showing a gap until you publish.",
+    "manual": "The theme changed since they were added, and Repair can't fix them: change or remove them by hand. Visitors see a gap where they are.",
+    "saveFirst": "Save your changes first",
+    "details": "Block health"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "reasons": {
+    "unknown": "Nieznany blok",
+    "props": "Ustawienia nie pasują",
+    "structure": "Układ jest niespójny",
+    "removed": "Usunięty przez motyw"
+  },
+  "kinds": {
+    "site": "Stopka witryny",
+    "page": "Strona",
+    "contentEntry": "Artykuł"
+  },
+  "columns": {
+    "where": "Gdzie",
+    "block": "Blok",
+    "problem": "Problem",
+    "fix": "Naprawa"
+  },
+  "fix": {
+    "repair": "Naprawi to „Napraw”",
+    "manual": "Napraw ręcznie"
+  },
+  "version": {
+    "label": "Wersja",
+    "draft": "Szkic",
+    "published": "Witryna na żywo"
+  },
+  "search": "Szukaj stron, artykułów i bloków",
+  "refresh": "Sprawdź ponownie",
+  "repair": "Napraw",
+  "repairHint": "„Napraw” zmienia tylko szkice: aktualizuje stare ustawienia, usuwa ustawienia, których motyw już nie ma, i uzupełnia wymagane na podstawie przykładu bloku. Jeden snapshot; nic nie zostaje opublikowane.",
+  "repairLive": "„Napraw” zapisuje szkice: przełącz na Szkic, aby naprawić, a potem opublikuj, gdy szkice będą wyglądać dobrze.",
+  "loadMore": "Sprawdź więcej stron i artykułów",
+  "checked": "Sprawdzono {scanned, number} z {nodes, number}: strony, artykuły i stopka",
+  "allChecked": "Wszystko sprawdzone",
+  "empty": "Wszystkie bloki się wyświetlają",
+  "emptyDescription": "Wszystko, co zapisano w tej witrynie, istnieje w motywie i pasuje do jego bloków.",
+  "emptyFiltered": "Brak pasujących uszkodzonych bloków",
+  "unconfirmed": {
+    "title": "Witryna nie potwierdziła jeszcze swoich bloków",
+    "description": "Dopóki witryna nie zostanie ponownie wdrożona, własne bloki motywu nie są sprawdzane; sprawdzane są tylko wbudowane."
+  },
+  "result": {
+    "repaired": "{count, plural, one {Naprawiono # stronę lub artykuł} few {Naprawiono # strony lub artykuły} many {Naprawiono # stron lub artykułów} other {Naprawiono # strony lub artykułu}}",
+    "nothing": "Nic, co „Napraw” mogłoby naprawić",
+    "left": "{count, plural, one {# blok wymaga ręcznej naprawy} few {# bloki wymagają ręcznej naprawy} many {# bloków wymaga ręcznej naprawy} other {# bloku wymaga ręcznej naprawy}}",
+    "skipped": "{count, plural, one {Pominięto # stronę lub artykuł zmienione w międzyczasie; spróbuj ponownie} few {Pominięto # strony lub artykuły zmienione w międzyczasie; spróbuj ponownie} many {Pominięto # stron lub artykułów zmienionych w międzyczasie; spróbuj ponownie} other {Pominięto # strony lub artykułu zmienionych w międzyczasie; spróbuj ponownie}}"
+  },
+  "banner": {
+    "title": "{count, plural, one {# blok tutaj się nie wyświetla} few {# bloki tutaj się nie wyświetlają} many {# bloków tutaj się nie wyświetla} other {# bloku tutaj się nie wyświetla}}",
+    "repairable": "Motyw zmienił się od czasu ich dodania. „Napraw” naprawi {fixable, number} z nich w szkicu; witryna na żywo pokazuje w ich miejscu lukę, dopóki nie opublikujesz zmian.",
+    "manual": "Motyw zmienił się od czasu ich dodania, a „Napraw” nie może ich naprawić: zmień je lub usuń ręcznie. Odwiedzający widzą w ich miejscu lukę.",
+    "saveFirst": "Najpierw zapisz zmiany",
+    "details": "Stan bloków"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "reasons": {
+    "unknown": "未知块",
+    "props": "设置不匹配",
+    "structure": "布局不完整",
+    "removed": "已被主题移除"
+  },
+  "kinds": {
+    "site": "站点页脚",
+    "page": "页面",
+    "contentEntry": "文章"
+  },
+  "columns": {
+    "where": "位置",
+    "block": "块",
+    "problem": "问题",
+    "fix": "修复方式"
+  },
+  "fix": {
+    "repair": "可用“修复”解决",
+    "manual": "手动修复"
+  },
+  "version": {
+    "label": "版本",
+    "draft": "草稿",
+    "published": "线上站点"
+  },
+  "search": "搜索页面、文章和块",
+  "refresh": "重新检查",
+  "repair": "修复",
+  "repairHint": "“修复”只更改草稿：它会更新旧设置，删除主题已不再有的设置，并用块的示例填充必填设置。只生成一个快照；不会发布任何内容。",
+  "repairLive": "“修复”会写入草稿：请切换到“草稿”进行修复，确认草稿无误后再发布。",
+  "loadMore": "检查更多页面和文章",
+  "checked": "已检查 {nodes, number} 个页面、文章和页脚中的 {scanned, number} 个",
+  "allChecked": "已全部检查",
+  "empty": "所有块都能正常显示",
+  "emptyDescription": "此站点存储的内容中，没有主题缺失的内容，也没有与其块不符的内容。",
+  "emptyFiltered": "没有匹配的损坏块",
+  "unconfirmed": {
+    "title": "站点尚未确认其块",
+    "description": "在站点重新部署之前，不会检查主题自己的块；只检查内置块。"
+  },
+  "result": {
+    "repaired": "{count, plural, other {已修复 # 个页面和文章}}",
+    "nothing": "没有“修复”能解决的问题",
+    "left": "{count, plural, other {# 个块需要手动修复}}",
+    "skipped": "{count, plural, other {# 个页面和文章在此期间已更改，已跳过；请重试}}"
+  },
+  "banner": {
+    "title": "{count, plural, other {此处有 # 个块无法显示}}",
+    "repairable": "添加这些块之后主题发生了变化。“修复”可以在草稿中修复其中 {fixable, number} 个；在你发布之前，线上站点仍会显示空白。",
+    "manual": "添加这些块之后主题发生了变化，“修复”无法修复它们：请手动更改或移除。访客会在它们所在的位置看到空白。",
+    "saveFirst": "请先保存更改",
+    "details": "块健康状况"
+  }
+}

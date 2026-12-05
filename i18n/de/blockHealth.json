@@ -1,0 +1,56 @@
+{
+  "reasons": {
+    "unknown": "Unbekannter Block",
+    "props": "Einstellungen passen nicht",
+    "structure": "Aufbau hält nicht zusammen",
+    "removed": "Vom Theme entfernt"
+  },
+  "kinds": {
+    "site": "Website-Fußzeile",
+    "page": "Seite",
+    "contentEntry": "Artikel"
+  },
+  "columns": {
+    "where": "Wo",
+    "block": "Block",
+    "problem": "Problem",
+    "fix": "Behebung"
+  },
+  "fix": {
+    "repair": "Reparieren behebt es",
+    "manual": "Von Hand beheben"
+  },
+  "version": {
+    "label": "Version",
+    "draft": "Entwurf",
+    "published": "Live-Website"
+  },
+  "search": "Seiten, Artikel und Blöcke durchsuchen",
+  "refresh": "Erneut prüfen",
+  "repair": "Reparieren",
+  "repairHint": "Reparieren ändert nur Entwürfe: Es aktualisiert alte Einstellungen, entfernt Einstellungen, die das Theme nicht mehr hat, und füllt Pflichtangaben aus dem Beispiel des Blocks. Ein Snapshot; nichts wird veröffentlicht.",
+  "repairLive": "Reparieren schreibt Entwürfe: Wechsle zu „Entwurf“, um zu reparieren, und veröffentliche, wenn die Entwürfe gut aussehen.",
+  "loadMore": "Weitere Seiten und Artikel prüfen",
+  "checked": "{scanned, number} von {nodes, number} Seiten, Artikeln und der Fußzeile geprüft",
+  "allChecked": "Alles geprüft",
+  "empty": "Jeder Block wird dargestellt",
+  "emptyDescription": "Nichts, was auf dieser Website gespeichert ist, fehlt im Theme oder passt nicht zu seinen Blöcken.",
+  "emptyFiltered": "Keine passenden defekten Blöcke",
+  "unconfirmed": {
+    "title": "Die Website hat ihre Blöcke noch nicht bestätigt",
+    "description": "Bis die Website erneut deployt wird, werden die eigenen Blöcke des Themes nicht geprüft, nur die integrierten."
+  },
+  "result": {
+    "repaired": "{count, plural, one {# Seite oder Artikel repariert} other {# Seiten und Artikel repariert}}",
+    "nothing": "Nichts, was Reparieren beheben kann",
+    "left": "{count, plural, one {# Block muss von Hand behoben werden} other {# Blöcke müssen von Hand behoben werden}}",
+    "skipped": "{count, plural, one {# Seite oder Artikel wurde inzwischen geändert und übersprungen; versuche es erneut} other {# Seiten und Artikel wurden inzwischen geändert und übersprungen; versuche es erneut}}"
+  },
+  "banner": {
+    "title": "{count, plural, one {# Block hier wird nicht dargestellt} other {# Blöcke hier werden nicht dargestellt}}",
+    "repairable": "Das Theme hat sich geändert, seit sie hinzugefügt wurden. Reparieren behebt {fixable, number} davon im Entwurf; die Live-Website zeigt eine Lücke, bis du veröffentlichst.",
+    "manual": "Das Theme hat sich geändert, seit sie hinzugefügt wurden, und Reparieren kann sie nicht beheben: Ändere oder entferne sie von Hand. Besucher sehen an ihrer Stelle eine Lücke.",
+    "saveFirst": "Speichere zuerst deine Änderungen",
+    "details": "Blockzustand"
+  }
+}

@@ -149,6 +149,10 @@
       "title": "Traduções",
       "description": "Cada página e artigo por idioma: o que falta, o que está desatualizado ou o que espera a revisão de uma pessoa."
     },
+    "blockHealth": {
+      "title": "Saúde dos blocos",
+      "description": "Blocos salvos neste site que o tema não exibe mais após uma mudança de tema ou de catálogo. Reparar corrige o que pode nos rascunhos; o resto precisa de uma pessoa."
+    },
     "redirects": {
       "title": "Redirecionamentos",
       "description": "Endereços antigos e para onde eles levam os visitantes. Mudanças de slug, mesclagens e aposentadorias os adicionam sozinhas; você também pode adicionar os seus."
@@ -189,6 +193,7 @@
     "navigation": "Navegação",
     "redirects": "Redirecionamentos",
     "translations": "Traduções",
+    "blockHealth": "Saúde dos blocos",
     "team": "Equipe",
     "analytics": "Análises"
   },
@@ -1530,7 +1535,8 @@
       "media": "adiciona ou altera mídia que não faz parte de uma alteração de artigo",
       "outside-window": "rodaria depois que a autonomia do agente terminar",
       "correction": "adiciona uma correção a um artigo publicado",
-      "expires": "faz uma entrada publicada terminar mais cedo pela expiração da coleção dela"
+      "expires": "faz uma entrada publicada terminar mais cedo pela expiração da coleção dela",
+      "drops": "publica um artigo com blocos que o site não exibe mais"
     },
     "noHistory": "Ainda sem decisões",
     "noHistoryDescription": "Pedidos aprovados, negados, usados e expirados são listados aqui.",
@@ -1650,6 +1656,8 @@
     "get_theme_settings": "Ler configurações de design",
     "set_theme_settings": "Alterar configurações de design",
     "list_block_types": "Listar tipos de bloco",
+    "list_broken_blocks": "Listar blocos quebrados",
+    "repair_blocks": "Reparar blocos quebrados",
     "get_body": "Ler corpo",
     "edit_body": "Editar corpo",
     "diff_node": "Comparar versões",

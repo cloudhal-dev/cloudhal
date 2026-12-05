@@ -326,6 +326,12 @@
   "pageHeaders.translations.description": {
     "en": "Every page and article by language: what is missing, out of date or waiting for a person's review."
   },
+  "pageHeaders.blockHealth.title": {
+    "en": "Block health"
+  },
+  "pageHeaders.blockHealth.description": {
+    "en": "Blocks stored on this site that the theme no longer draws, after a theme or catalog change. Repair fixes what it can in the drafts; the rest needs a person."
+  },
   "pageHeaders.redirects.title": {
     "en": "Redirects"
   },
@@ -427,6 +433,9 @@
   },
   "nav.translations": {
     "en": "Translations"
+  },
+  "nav.blockHealth": {
+    "en": "Block health"
   },
   "nav.team": {
     "en": "Team"
@@ -3693,6 +3702,9 @@
   "approvals.autoCheck.expires": {
     "en": "it makes a published entry end sooner under its collection's expiry"
   },
+  "approvals.autoCheck.drops": {
+    "en": "it publishes an article with blocks the site no longer draws"
+  },
   "approvals.noHistory": {
     "en": "No decisions yet"
   },
@@ -4004,6 +4016,12 @@
   },
   "tools.list_block_types": {
     "en": "List block types"
+  },
+  "tools.list_broken_blocks": {
+    "en": "List broken blocks"
+  },
+  "tools.repair_blocks": {
+    "en": "Repair broken blocks"
   },
   "tools.get_body": {
     "en": "Read body"
@@ -8483,6 +8501,120 @@
   },
   "appearance.chrome.menusPublish": {
     "en": "Menus you can name: {menus}. Changes show on the site after the next publish."
+  },
+  "blockHealth.reasons.unknown": {
+    "en": "Unknown block"
+  },
+  "blockHealth.reasons.props": {
+    "en": "Settings don't fit"
+  },
+  "blockHealth.reasons.structure": {
+    "en": "Layout doesn't hold together"
+  },
+  "blockHealth.reasons.removed": {
+    "en": "Removed by the theme"
+  },
+  "blockHealth.kinds.site": {
+    "en": "Site footer"
+  },
+  "blockHealth.kinds.page": {
+    "en": "Page"
+  },
+  "blockHealth.kinds.contentEntry": {
+    "en": "Article"
+  },
+  "blockHealth.columns.where": {
+    "en": "Where"
+  },
+  "blockHealth.columns.block": {
+    "en": "Block"
+  },
+  "blockHealth.columns.problem": {
+    "en": "Problem"
+  },
+  "blockHealth.columns.fix": {
+    "en": "Fix"
+  },
+  "blockHealth.fix.repair": {
+    "en": "Repair fixes it"
+  },
+  "blockHealth.fix.manual": {
+    "en": "Fix by hand"
+  },
+  "blockHealth.version.label": {
+    "en": "Version"
+  },
+  "blockHealth.version.draft": {
+    "en": "Draft"
+  },
+  "blockHealth.version.published": {
+    "en": "Live site"
+  },
+  "blockHealth.search": {
+    "en": "Search pages, articles and blocks"
+  },
+  "blockHealth.refresh": {
+    "en": "Check again"
+  },
+  "blockHealth.repair": {
+    "en": "Repair"
+  },
+  "blockHealth.repairHint": {
+    "en": "Repair changes drafts only: it updates old settings, drops settings the theme no longer has and fills required ones from the block's example. One snapshot; nothing is published."
+  },
+  "blockHealth.repairLive": {
+    "en": "Repair writes drafts: switch to Draft to repair, then publish when the drafts look right."
+  },
+  "blockHealth.loadMore": {
+    "en": "Check more pages and articles"
+  },
+  "blockHealth.checked": {
+    "en": "{scanned, number} of {nodes, number} pages, articles and the footer checked"
+  },
+  "blockHealth.allChecked": {
+    "en": "Everything checked"
+  },
+  "blockHealth.empty": {
+    "en": "Every block draws"
+  },
+  "blockHealth.emptyDescription": {
+    "en": "Nothing stored on this site is missing from the theme or out of line with its blocks."
+  },
+  "blockHealth.emptyFiltered": {
+    "en": "No broken blocks match"
+  },
+  "blockHealth.unconfirmed.title": {
+    "en": "The site hasn't confirmed its blocks yet"
+  },
+  "blockHealth.unconfirmed.description": {
+    "en": "Until the site is deployed again, the theme's own blocks aren't checked; only the built-in ones are."
+  },
+  "blockHealth.result.repaired": {
+    "en": "{count, plural, one {# page or article repaired} other {# pages and articles repaired}}"
+  },
+  "blockHealth.result.nothing": {
+    "en": "Nothing that Repair can fix"
+  },
+  "blockHealth.result.left": {
+    "en": "{count, plural, one {# block needs a fix by hand} other {# blocks need a fix by hand}}"
+  },
+  "blockHealth.result.skipped": {
+    "en": "{count, plural, one {# page or article changed meanwhile and was skipped; try again} other {# pages and articles changed meanwhile and were skipped; try again}}"
+  },
+  "blockHealth.banner.title": {
+    "en": "{count, plural, one {# block here doesn't draw} other {# blocks here don't draw}}"
+  },
+  "blockHealth.banner.repairable": {
+    "en": "The theme changed since they were added. Repair fixes {fixable, number} of them in the draft; the live site keeps showing a gap until you publish."
+  },
+  "blockHealth.banner.manual": {
+    "en": "The theme changed since they were added, and Repair can't fix them: change or remove them by hand. Visitors see a gap where they are."
+  },
+  "blockHealth.banner.saveFirst": {
+    "en": "Save your changes first"
+  },
+  "blockHealth.banner.details": {
+    "en": "Block health"
   },
   "bodyEditor.rich": {
     "en": "Rich text"

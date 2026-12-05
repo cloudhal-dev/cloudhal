@@ -149,6 +149,10 @@
       "title": "翻译",
       "description": "按语言查看每个页面和文章：缺失的、过时的，或等待人工审核的。"
     },
+    "blockHealth": {
+      "title": "块健康状况",
+      "description": "主题或目录更改后，此站点存储的、主题已不再显示的块。“修复”会在草稿中修复能修复的部分；其余需要人工处理。"
+    },
     "redirects": {
       "title": "重定向",
       "description": "旧地址及其将访客引向的位置。别名更改、合并和停用会自动添加重定向；你也可以自行添加。"
@@ -189,6 +193,7 @@
     "navigation": "导航",
     "redirects": "重定向",
     "translations": "翻译",
+    "blockHealth": "块健康状况",
     "team": "团队",
     "analytics": "分析"
   },
@@ -1530,7 +1535,8 @@
       "media": "它添加或更改了不属于文章更改的媒体",
       "outside-window": "它将在智能体的自主时段结束后运行",
       "correction": "它为已发布的文章添加了更正",
-      "expires": "它使已发布的条目按其集合的到期设置更早结束"
+      "expires": "它使已发布的条目按其集合的到期设置更早结束",
+      "drops": "它发布了一篇包含站点已不再显示的块的文章"
     },
     "noHistory": "还没有决定",
     "noHistoryDescription": "已批准、已拒绝、已使用和已过期的请求会列在这里。",
@@ -1650,6 +1656,8 @@
     "get_theme_settings": "读取设计设置",
     "set_theme_settings": "更改设计设置",
     "list_block_types": "列出块类型",
+    "list_broken_blocks": "列出损坏的块",
+    "repair_blocks": "修复损坏的块",
     "get_body": "读取正文",
     "edit_body": "编辑正文",
     "diff_node": "比较版本",

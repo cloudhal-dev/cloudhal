@@ -1,0 +1,56 @@
+{
+  "reasons": {
+    "unknown": "Okänt block",
+    "props": "Inställningarna passar inte",
+    "structure": "Strukturen håller inte ihop",
+    "removed": "Borttaget av temat"
+  },
+  "kinds": {
+    "site": "Webbplatsens sidfot",
+    "page": "Sida",
+    "contentEntry": "Artikel"
+  },
+  "columns": {
+    "where": "Var",
+    "block": "Block",
+    "problem": "Problem",
+    "fix": "Åtgärd"
+  },
+  "fix": {
+    "repair": "Reparera åtgärdar det",
+    "manual": "Åtgärda för hand"
+  },
+  "version": {
+    "label": "Version",
+    "draft": "Utkast",
+    "published": "Livewebbplats"
+  },
+  "search": "Sök sidor, artiklar och block",
+  "refresh": "Kontrollera igen",
+  "repair": "Reparera",
+  "repairHint": "Reparera ändrar bara utkast: den uppdaterar gamla inställningar, tar bort inställningar som temat inte längre har och fyller i obligatoriska utifrån blockets exempel. En snapshot; ingenting publiceras.",
+  "repairLive": "Reparera skriver utkast: byt till Utkast för att reparera och publicera sedan när utkasten ser rätt ut.",
+  "loadMore": "Kontrollera fler sidor och artiklar",
+  "checked": "{scanned, number} av {nodes, number} sidor, artiklar och sidfoten kontrollerade",
+  "allChecked": "Allt kontrollerat",
+  "empty": "Alla block visas",
+  "emptyDescription": "Inget som lagras på den här webbplatsen saknas i temat eller stämmer inte med dess block.",
+  "emptyFiltered": "Inga trasiga block matchar",
+  "unconfirmed": {
+    "title": "Webbplatsen har inte bekräftat sina block än",
+    "description": "Tills webbplatsen driftsätts igen kontrolleras inte temats egna block, bara de inbyggda."
+  },
+  "result": {
+    "repaired": "{count, plural, one {# sida eller artikel reparerad} other {# sidor och artiklar reparerade}}",
+    "nothing": "Inget som Reparera kan åtgärda",
+    "left": "{count, plural, one {# block behöver åtgärdas för hand} other {# block behöver åtgärdas för hand}}",
+    "skipped": "{count, plural, one {# sida eller artikel ändrades under tiden och hoppades över; försök igen} other {# sidor och artiklar ändrades under tiden och hoppades över; försök igen}}"
+  },
+  "banner": {
+    "title": "{count, plural, one {# block här visas inte} other {# block här visas inte}}",
+    "repairable": "Temat har ändrats sedan de lades till. Reparera åtgärdar {fixable, number} av dem i utkastet; livewebbplatsen visar en lucka tills du publicerar.",
+    "manual": "Temat har ändrats sedan de lades till, och Reparera kan inte åtgärda dem: ändra eller ta bort dem för hand. Besökare ser en lucka där de står.",
+    "saveFirst": "Spara dina ändringar först",
+    "details": "Blockhälsa"
+  }
+}

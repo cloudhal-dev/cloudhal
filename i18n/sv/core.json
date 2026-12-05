@@ -149,6 +149,10 @@
       "title": "Översättningar",
       "description": "Varje sida och artikel per språk: vad som saknas, är inaktuellt eller väntar på granskning av en person."
     },
+    "blockHealth": {
+      "title": "Blockhälsa",
+      "description": "Block som lagras på den här webbplatsen och som temat inte längre visar efter en ändring av tema eller katalog. Reparera åtgärdar det den kan i utkasten; resten kräver en person."
+    },
     "redirects": {
       "title": "Omdirigeringar",
       "description": "Gamla adresser och vart de skickar besökare. Slugändringar, sammanslagningar och pensioneringar lägger till dem automatiskt; du kan också lägga till egna."
@@ -189,6 +193,7 @@
     "navigation": "Navigering",
     "redirects": "Omdirigeringar",
     "translations": "Översättningar",
+    "blockHealth": "Blockhälsa",
     "team": "Team",
     "analytics": "Statistik"
   },
@@ -1530,7 +1535,8 @@
       "media": "den lägger till eller ändrar media som inte ingår i en artikeländring",
       "outside-window": "den skulle köras efter att agentens självständighet har upphört",
       "correction": "den lägger till en rättelse i en publicerad artikel",
-      "expires": "den får en publicerad post att upphöra tidigare enligt samlingens utgångsregel"
+      "expires": "den får en publicerad post att upphöra tidigare enligt samlingens utgångsregel",
+      "drops": "den publicerar en artikel med block som webbplatsen inte längre visar"
     },
     "noHistory": "Inga beslut än",
     "noHistoryDescription": "Godkända, nekade, använda och utgångna begäranden listas här.",
@@ -1650,6 +1656,8 @@
     "get_theme_settings": "Läs designinställningar",
     "set_theme_settings": "Ändra designinställningar",
     "list_block_types": "Lista blocktyper",
+    "list_broken_blocks": "Lista trasiga block",
+    "repair_blocks": "Reparera trasiga block",
     "get_body": "Läs brödtext",
     "edit_body": "Redigera brödtext",
     "diff_node": "Jämför versioner",

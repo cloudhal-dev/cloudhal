@@ -149,6 +149,10 @@
       "title": "Tłumaczenia",
       "description": "Każda strona i każdy artykuł według języka: czego brakuje, co jest nieaktualne lub czeka na sprawdzenie przez osobę."
     },
+    "blockHealth": {
+      "title": "Stan bloków",
+      "description": "Bloki zapisane w tej witrynie, których motyw po zmianie motywu lub katalogu już nie wyświetla. „Napraw” naprawia w szkicach, co się da; reszta wymaga człowieka."
+    },
     "redirects": {
       "title": "Przekierowania",
       "description": "Stare adresy i miejsca, do których kierują odwiedzających. Zmiany slugów, scalenia i wycofania dodają je same; możesz też dodać własne."
@@ -189,6 +193,7 @@
     "navigation": "Nawigacja",
     "redirects": "Przekierowania",
     "translations": "Tłumaczenia",
+    "blockHealth": "Stan bloków",
     "team": "Zespół",
     "analytics": "Analityka"
   },
@@ -1530,7 +1535,8 @@
       "media": "dodaje lub zmienia multimedia niezwiązane ze zmianą artykułu",
       "outside-window": "zostałaby wykonana po zakończeniu autonomii agenta",
       "correction": "dodaje sprostowanie do opublikowanego artykułu",
-      "expires": "sprawia, że opublikowany wpis kończy się wcześniej zgodnie z wygaśnięciem jego kolekcji"
+      "expires": "sprawia, że opublikowany wpis kończy się wcześniej zgodnie z wygaśnięciem jego kolekcji",
+      "drops": "publikuje artykuł z blokami, których witryna już nie wyświetla"
     },
     "noHistory": "Jeszcze brak decyzji",
     "noHistoryDescription": "Tutaj są zatwierdzone, odrzucone, wykorzystane i wygasłe prośby.",
@@ -1650,6 +1656,8 @@
     "get_theme_settings": "Odczyt ustawień wyglądu",
     "set_theme_settings": "Zmiana ustawień wyglądu",
     "list_block_types": "Lista typów bloków",
+    "list_broken_blocks": "Lista uszkodzonych bloków",
+    "repair_blocks": "Naprawa uszkodzonych bloków",
     "get_body": "Odczyt treści",
     "edit_body": "Edycja treści",
     "diff_node": "Porównanie wersji",

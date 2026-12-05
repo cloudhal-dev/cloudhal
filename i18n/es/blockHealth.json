@@ -1,0 +1,56 @@
+{
+  "reasons": {
+    "unknown": "Bloque desconocido",
+    "props": "Los ajustes no encajan",
+    "structure": "La estructura no se sostiene",
+    "removed": "Eliminado por el tema"
+  },
+  "kinds": {
+    "site": "Pie de página del sitio",
+    "page": "Página",
+    "contentEntry": "Artículo"
+  },
+  "columns": {
+    "where": "Dónde",
+    "block": "Bloque",
+    "problem": "Problema",
+    "fix": "Solución"
+  },
+  "fix": {
+    "repair": "Reparar lo soluciona",
+    "manual": "Arreglar a mano"
+  },
+  "version": {
+    "label": "Versión",
+    "draft": "Borrador",
+    "published": "Sitio publicado"
+  },
+  "search": "Buscar páginas, artículos y bloques",
+  "refresh": "Volver a comprobar",
+  "repair": "Reparar",
+  "repairHint": "Reparar solo cambia borradores: actualiza los ajustes antiguos, quita los que el tema ya no tiene y rellena los obligatorios con el ejemplo del bloque. Una instantánea; no se publica nada.",
+  "repairLive": "Reparar escribe borradores: cambia a Borrador para reparar y publica cuando los borradores estén bien.",
+  "loadMore": "Comprobar más páginas y artículos",
+  "checked": "{scanned, number} de {nodes, number} páginas, artículos y el pie de página comprobados",
+  "allChecked": "Todo comprobado",
+  "empty": "Todos los bloques se muestran",
+  "emptyDescription": "Nada de lo guardado en este sitio falta en el tema ni se aparta de sus bloques.",
+  "emptyFiltered": "Ningún bloque roto coincide",
+  "unconfirmed": {
+    "title": "El sitio aún no ha confirmado sus bloques",
+    "description": "Hasta que el sitio se vuelva a desplegar, no se comprueban los bloques propios del tema; solo los integrados."
+  },
+  "result": {
+    "repaired": "{count, plural, one {# página o artículo reparado} many {# páginas y artículos reparados} other {# páginas y artículos reparados}}",
+    "nothing": "Nada que Reparar pueda arreglar",
+    "left": "{count, plural, one {# bloque necesita un arreglo a mano} many {# bloques necesitan un arreglo a mano} other {# bloques necesitan un arreglo a mano}}",
+    "skipped": "{count, plural, one {# página o artículo cambió mientras tanto y se omitió; vuelve a intentarlo} many {# páginas y artículos cambiaron mientras tanto y se omitieron; vuelve a intentarlo} other {# páginas y artículos cambiaron mientras tanto y se omitieron; vuelve a intentarlo}}"
+  },
+  "banner": {
+    "title": "{count, plural, one {# bloque de aquí no se muestra} many {# bloques de aquí no se muestran} other {# bloques de aquí no se muestran}}",
+    "repairable": "El tema cambió desde que se añadieron. Reparar arregla {fixable, number} de ellos en el borrador; el sitio publicado muestra un hueco hasta que publiques.",
+    "manual": "El tema cambió desde que se añadieron y Reparar no puede arreglarlos: cámbialos o quítalos a mano. Los visitantes ven un hueco donde están.",
+    "saveFirst": "Guarda primero tus cambios",
+    "details": "Estado de los bloques"
+  }
+}

@@ -149,6 +149,10 @@
       "title": "Traduzioni",
       "description": "Ogni pagina e articolo per lingua: cosa manca, cosa non è aggiornato o cosa attende la revisione di una persona."
     },
+    "blockHealth": {
+      "title": "Stato dei blocchi",
+      "description": "Blocchi salvati su questo sito che il tema non mostra più dopo un cambio di tema o di catalogo. Ripara corregge ciò che può nelle bozze; il resto richiede una persona."
+    },
     "redirects": {
       "title": "Reindirizzamenti",
       "description": "Vecchi indirizzi e dove mandano i visitatori. Cambi di slug, unioni e ritiri li aggiungono da soli; puoi aggiungerne anche di tuoi."
@@ -189,6 +193,7 @@
     "navigation": "Navigazione",
     "redirects": "Reindirizzamenti",
     "translations": "Traduzioni",
+    "blockHealth": "Stato dei blocchi",
     "team": "Team",
     "analytics": "Statistiche"
   },
@@ -1530,7 +1535,8 @@
       "media": "aggiunge o modifica media che non fanno parte di una modifica a un articolo",
       "outside-window": "verrebbe eseguito dopo la fine dell’autonomia dell’agente",
       "correction": "aggiunge una correzione a un articolo pubblicato",
-      "expires": "fa terminare prima una voce pubblicata secondo la scadenza della sua raccolta"
+      "expires": "fa terminare prima una voce pubblicata secondo la scadenza della sua raccolta",
+      "drops": "pubblica un articolo con blocchi che il sito non mostra più"
     },
     "noHistory": "Ancora nessuna decisione",
     "noHistoryDescription": "Qui sono elencate le richieste approvate, rifiutate, usate e scadute.",
@@ -1650,6 +1656,8 @@
     "get_theme_settings": "Leggi impostazioni di design",
     "set_theme_settings": "Cambia impostazioni di design",
     "list_block_types": "Elenca tipi di blocco",
+    "list_broken_blocks": "Elenca blocchi danneggiati",
+    "repair_blocks": "Ripara blocchi danneggiati",
     "get_body": "Leggi corpo",
     "edit_body": "Modifica corpo",
     "diff_node": "Confronta versioni",

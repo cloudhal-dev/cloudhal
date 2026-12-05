@@ -149,6 +149,10 @@
       "title": "번역",
       "description": "모든 페이지와 글을 언어별로 보여 줍니다. 빠진 것, 최신이 아닌 것, 사람의 검토를 기다리는 것을 확인하세요."
     },
+    "blockHealth": {
+      "title": "블록 상태",
+      "description": "테마나 카탈로그가 바뀐 뒤 테마가 더 이상 표시하지 않는, 이 사이트에 저장된 블록이에요. 복구는 초안에서 해결할 수 있는 것을 해결하고, 나머지는 사람이 처리해야 해요."
+    },
     "redirects": {
       "title": "리디렉션",
       "description": "이전 주소와 방문자를 보내는 곳이에요. 슬러그 변경, 병합, 폐기 시 자동으로 추가되며 직접 추가할 수도 있어요."
@@ -189,6 +193,7 @@
     "navigation": "내비게이션",
     "redirects": "리디렉션",
     "translations": "번역",
+    "blockHealth": "블록 상태",
     "team": "팀",
     "analytics": "분석"
   },
@@ -1530,7 +1535,8 @@
       "media": "글 변경에 속하지 않는 미디어를 추가하거나 변경해요",
       "outside-window": "에이전트의 자율성이 끝난 뒤에 실행돼요",
       "correction": "게시된 글에 정정을 추가해요",
-      "expires": "컬렉션의 만료 설정에 따라 게시된 항목이 더 일찍 종료돼요"
+      "expires": "컬렉션의 만료 설정에 따라 게시된 항목이 더 일찍 종료돼요",
+      "drops": "사이트가 더 이상 표시하지 않는 블록이 있는 글을 게시해요"
     },
     "noHistory": "아직 결정이 없어요",
     "noHistoryDescription": "승인, 거부, 사용, 만료된 요청이 여기에 나열돼요.",
@@ -1650,6 +1656,8 @@
     "get_theme_settings": "디자인 설정 읽기",
     "set_theme_settings": "디자인 설정 변경",
     "list_block_types": "블록 유형 목록",
+    "list_broken_blocks": "깨진 블록 목록",
+    "repair_blocks": "깨진 블록 복구",
     "get_body": "본문 읽기",
     "edit_body": "본문 편집",
     "diff_node": "버전 비교",

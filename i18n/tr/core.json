@@ -149,6 +149,10 @@
       "title": "Çeviriler",
       "description": "Her sayfa ve makale, dillere göre: eksik olanlar, güncel olmayanlar ya da bir kişinin incelemesini bekleyenler."
     },
+    "blockHealth": {
+      "title": "Blok sağlığı",
+      "description": "Bu sitede saklanan ve bir tema ya da katalog değişikliğinden sonra temanın artık görüntülemediği bloklar. Onar, düzeltebildiklerini taslaklarda düzeltir; gerisi bir kişi gerektirir."
+    },
     "redirects": {
       "title": "Yönlendirmeler",
       "description": "Eski adresler ve ziyaretçileri nereye gönderdikleri. Slug değişikliği, birleştirme ve kaldırma bunları kendiliğinden ekler; sen de ekleyebilirsin."
@@ -189,6 +193,7 @@
     "navigation": "Menüler",
     "redirects": "Yönlendirmeler",
     "translations": "Çeviriler",
+    "blockHealth": "Blok sağlığı",
     "team": "Ekip",
     "analytics": "Analitik"
   },
@@ -1530,7 +1535,8 @@
       "media": "bir makale değişikliğine ait olmayan medya ekliyor ya da değiştiriyor",
       "outside-window": "ajanın özerkliği bittikten sonra çalışacak",
       "correction": "yayımlanmış bir makaleye düzeltme ekliyor",
-      "expires": "yayımlanmış bir kaydın, koleksiyonunun sona erme ayarına göre daha erken bitmesine yol açıyor"
+      "expires": "yayımlanmış bir kaydın, koleksiyonunun sona erme ayarına göre daha erken bitmesine yol açıyor",
+      "drops": "sitenin artık görüntülemediği bloklar içeren bir makaleyi yayınlıyor"
     },
     "noHistory": "Henüz karar yok",
     "noHistoryDescription": "Onaylanan, reddedilen, kullanılan ve süresi dolan istekler burada listelenir.",
@@ -1650,6 +1656,8 @@
     "get_theme_settings": "Tasarım ayarlarını oku",
     "set_theme_settings": "Tasarım ayarlarını değiştir",
     "list_block_types": "Blok tiplerini listele",
+    "list_broken_blocks": "Bozuk blokları listele",
+    "repair_blocks": "Bozuk blokları onar",
     "get_body": "Gövdeyi oku",
     "edit_body": "Gövdeyi düzenle",
     "diff_node": "Sürümleri karşılaştır",
