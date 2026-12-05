@@ -1,5 +1,105 @@
 # @cloudhal/cli
 
+## 0.13.0
+
+### Minor Changes
+
+- 1cf292b: Block names (RFC-0051 §2, ADR-0052).
+  
+  - `cloudhal deploy` (before anything is provisioned, and in the build) and `cloudhal dev` (before Astro starts) refuse a theme block type named `ch-…` (reserved for Cloudhal's built-ins) or named like a built-in, naming `cloudhal blocks rename`. Other commands load the theme and the built-in wins.
+  - `cloudhal doctor` has a new warning, `block_name_shadows_primitive`: a theme block named like a lowercased surface primitive (`card` beside `Card`). It never stops a deploy; `callout`, `button`, `embed` and `faq` are exempt. It is in `doctor --json`.
+  - New command `cloudhal blocks rename <from> <to> [--dry-run] [--remote] [--admin-url <url>]`: moves stored drafts from one theme block type to another, on the local site or on the deployment with the deployment token. `<to>` must be declared by the theme (deploy it first for `--remote`); built-in, primitive and `ch-` targets are refused. It prints counts per kind, the nodes it skipped and the lines it left as written, and the snapshot it took; nothing is published. It exits 1 when something was skipped or left.
+  - The blog starter's README describes the name rules and the rename.
+- c639669: RFC-0051 §4: after `cloudhal deploy` (built, `--release` and attached), the CLI asks the deployment to check each served site's published blocks against the catalog it just deployed and prints how many no longer draw (`DeployResult.catalogCheck`). A mismatch, an older admin or a timeout is a warning; the deploy never fails on it.
+- 16505fa: `pull`, `import` and `import --revert` check the bundle against the local catalog (RFC-0051 §3): a component the local renderer cannot draw refuses it, and another theme's names are kept and reported as `unknownBlocks`. The self-host image passes `CLOUDHAL_CATALOG_UNKNOWN` through, the rollback flag for the new 422 `unknown_component`.
+- ff334fc: `cloudhal info` shows the core surface catalog's version (`catalog: core 1.0`), and `info --json` adds a top-level `catalogVersion` after `cli` (RFC-0051 §1). The rest of the shape is unchanged.
+- 9ab09e1: New `cloudhal doctor [--json] [--fix]` (RFC-0049 §6) checks a site project against the release it came from, offline, with stable codes: `manifest_missing`, `platform_edited` (names the hook to use instead), `platform_mixed`, `agent_files_stale`, `toolchain_skew`, `cli_behind` and `skills_dir`. Only `toolchain_skew` is an error (exit 1): an installed `astro`, `@astrojs/cloudflare`, `@cloudflare/vite-plugin`, `wrangler` or `@cloudhal/*` outside a `peerDependencies` range another of them declares. `--fix` writes only a missing `cloudhal.ownership.json` (for the best-matching release), the coding-agent skills, the AGENTS.md block, the CLAUDE.md line, a missing `src/styles/site.css`, and the `site.css` import at the end of an unedited `global.css` (an edited one is left alone and the line to add is printed). `--json`'s shape is documented in `packages/cli/src/commands/doctor.ts`.
+  
+  **Behaviour change:** `cloudhal deploy` now runs `doctor` first and prints its findings, and **stops when it finds `toolchain_skew`**; every other finding is a warning. `--no-doctor` skips the check. With `--release` nothing is built, so it only prints the findings and never stops.
+  
+  The `deploy --release` theme check refuses exactly what it refused before, with a clearer message: a changed file that is an older release's copy names that release and suggests `cloudhal deploy`, and an edited platform file names its hook. The managed AGENTS.md block and both coding-agent skills now verify with `npx cloudhal doctor` instead of `npx cloudhal info`; `cloudhal doctor --fix` refreshes existing projects.
+- b6817d2: New `cloudhal info [--json]` (RFC-0049): the starter release a project came from (its `cloudhal.ownership.json`, or else the best-matching release, labelled inferred), this CLI's version, the project's files by zone (user, platform, merged, generated, data), every edited platform file with the hook to use instead, and the theme's block types. Offline; `.cloudhal/` is counted, never read. `--json` prints a stable shape with fixed keys and sorted arrays, documented in `packages/cli/src/commands/info.ts`. The CLI now ships a starter index of every released blog starter's files, zones, hooks and content hashes.
+- 0f5f225: New `cloudhal upgrade [--to <version|latest>] [--dry-run] [--allow-downgrade]` (RFC-0049 §6) moves a site project to this CLI's release. In `package.json` it sets only the platform set: every `@cloudhal/*` pinned exactly, plus `astro`, `@astrojs/cloudflare`, `wrangler`, `tailwindcss`, `@tailwindcss/vite` and `better-sqlite3`, at the versions this CLI's own starter uses. Each package stays in the map it is already in (`dependencies`, `devDependencies` or `optionalDependencies`), a missing one goes into `dependencies`, and every other dependency, script and field is kept in its order, with the file's own indentation and line endings. It then updates `starter.version` in `cloudhal.ownership.json` (writing the manifest when it is missing), the AGENTS.md block, the CLAUDE.md line and both copies of the coding-agent skills. It never writes a platform file and never runs an install: it prints the install command for the project's package manager, then `npx cloudhal doctor`.
+  
+  - `--dry-run` prints the dependency changes and the files that would change, and writes nothing.
+  - `--to` takes only an exact version or `latest` and re-runs as `npx @cloudhal/cli@<version> upgrade` with the other flags.
+  - A target older than the project's `starter.version` is refused unless `--allow-downgrade` is passed.
+  
+  The `cloudhal-site-upgrade` skill now runs `info --json`, `upgrade --to <target> --dry-run`, then (on the owner's approval) `upgrade`, the printed install command and `doctor`; a CLI from before `upgrade` uses `npx @cloudhal/cli@latest upgrade`. The AGENTS.md block's stability line now says "To upgrade, run `npx @cloudhal/cli@latest upgrade`", so `cloudhal doctor` reports `agent_files_stale` until `cloudhal upgrade` or `cloudhal doctor --fix` refreshes the block.
+- eecef17: `cloudhal init` now writes the project guide of RFC-0049 into every new project: `cloudhal.ownership.json` (the starter and the CLI version that copied it, with `source: true` from a source checkout), an `AGENTS.md` with the managed `cloudhal-agent-rules` block (which files are yours, which are platform files and the hook to use instead, the shared and generated files, the stability promise), a `CLAUDE.md` with the `@AGENTS.md` line, and two coding-agent skills, `cloudhal-theme-block` and `cloudhal-site-upgrade`, in `.agents/skills/` and `.claude/skills/`. Text outside the block's markers, and anything else in `CLAUDE.md`, is never changed. The blog starter gains an empty `src/styles/site.css`, imported last by `global.css`: put your own CSS there instead of editing the platform stylesheets.
+- 8ca81b7: New projects use the thin layout (RFC-0050 phase D). The blog starter that `cloudhal init` and `npm create cloudhal` copy keeps only its theme: `src/theme.ts` (`defineTheme` with the templates, section components and block components), `src/settings.ts` (the design settings and the data hooks `ARCHIVE_PAGE_SIZE`, `NAV_CATEGORIES`, `RELATED_POSTS` and `collectionIndex`, moved from `theme.ts`), its components, words, fonts, block types and the theme's own CSS. `astro.config.mjs` switches on kit mode, so `@cloudhal/astro-renderer` serves the routes, the endpoints, the layout and the locale middleware, and its `platform.css` styles Cloudhal's markup. `src/pages/`, `src/middleware.ts` and 17 stylesheets in `src/styles/features/` are gone; `global.css` imports the tokens from `@cloudhal/astro-renderer/styles/tokens.css`. New sites render the same pages as before, pixel for pixel, with a compiled stylesheet about 45% smaller.
+  
+  **Existing projects keep working unchanged.** Their own routes, layout and stylesheets stay where they are, `upgrade` never writes them, and `cloudhal deploy` builds them as they are. The starter index keeps the removed paths with their hooks, so `cloudhal info` and `cloudhal doctor` treat them as before.
+  
+  - `deploy --release` refuses a project with its own routes as before; the message now says it has the older release layout and to deploy it with `cloudhal deploy`.
+  - The managed block in `AGENTS.md` lists only the thin starter's platform files (with a line for an older project's copies); the marker stays `v=1`. The `cloudhal-site-upgrade` skill names the same files.
+  - The template sync removes the template's routes, middleware and package stylesheets, and its pull request says why.
+- 6c7c29c: New `cloudhal upgrade --files [--dry-run]` (RFC-0050 §8): moves a project made by an older release to the thin layout, after `cloudhal upgrade` and the install. It refuses unless the installed `@cloudhal/cli` is the CLI you run, the installed `@cloudhal/astro-renderer` has the kit, and every file it removes or rewrites is committed in git (outside git it copies each to `<path>.cloudhal-old` first); each refusal has a stable code (`installed_cli_mismatch`, `kit_unavailable`, `paths_dirty`, `backup_exists`, `cli_behind`, `project_unsupported`, `files_with_to`).
+  
+  - The route unit (`src/pages/[...path].astro`, `src/layouts/Base.astro` and the four chrome components) moves only whole: when none of it is edited, it goes with the unedited endpoints and `src/middleware.ts`, and `kit` is added to `astro.config.mjs` (an edited endpoint stays and keeps its switch off). When any of it is edited, nothing in it moves, kit mode stays off, and the report writes `astro.config.mjs.cloudhal-new` and `src/styles/global.css.cloudhal-new` and names the hook for each edit, such as `overlaysHeader` for a header laid over your own hero.
+  - The unedited package stylesheets go and `global.css` becomes the short one; an edited stylesheet stays, imported by it.
+  - Your files are never written. A file of yours that imports a moved file keeps it in place. The report prints the `defineTheme({ templates })` snippet for `src/theme.ts`.
+  - It writes the manifest, the `AGENTS.md` block and the skills as `cloudhal upgrade` does. The `cloudhal-site-upgrade` skill, the release notes and `deploy --release`'s "older release layout" message now name the step.
+
+### Patch Changes
+
+- 7d1188f: New subpath `@cloudhal/astro-renderer/view` (RFC-0050 phase A): the platform half of a theme's catch-all route. `getStaticPaths({ config, ARCHIVE_PAGE_SIZE })` lists the static build's paths, and `loadView(Astro, options)` answers a request with a `ThemeView` (the route, the menus and chrome, media, the localized head, the layout's props, the theme's words and the route's data) or with the `Response` that answers it instead: the not-published page, the locale 301, a site redirect, the 410. Response headers and cache tags are set exactly as the starter's route set them. Existing exports, including `./kit`, are unchanged.
+  
+  The blog starter's `src/pages/[...path].astro` now calls `loadView` (122 lines instead of 484) and renders the same HTML, apart from the stylesheet's hashed file name: the compiled stylesheet loses one unused rule, Tailwind's `filter` utility, which Tailwind's source scan had picked up from the old route's `.filter(…)` calls. Existing projects keep their own route and need no change.
+- 2ba1204: The blog starter's catch-all route renders `<KitLayout {...view.layout}>` (RFC-0050 phase C). `src/layouts/Base.astro` and the starter's copies of `MenuPanel`, `NavLink`, `NavMenu` and `SearchDialog` are gone: `@cloudhal/astro-renderer` ships them. `src/strings.ts` keeps only the theme's own words; the chrome's words come from the kit's catalog. In English, Turkish and Japanese that catalog has exactly the starter's old words, and other languages now get its translations instead of English. New sites render the same pixels as before. Existing projects keep their own `Base.astro` and route and need no change. The starter index keeps the removed paths with their hooks, so `cloudhal info` and `cloudhal doctor` treat them as before in older projects.
+- 4d3a123: The blog starter's motion styles (`src/styles/features/`) keep `platform.css`'s structure (RFC-0050 §4): the slide page transition, the carousel's smooth scrolling and the search dialog's and overlays' transitions sit inside `@media (prefers-reduced-motion: no-preference)`, the pause control's show rule skips `[hidden]`, and the pause rule matches with an id-level selector. New sites render the same pixels as before; existing projects need no change.
+- 8ea7b1b: The blog starter's README points to the new Upgrading page (RFC-0049 §7), which holds Cloudhal's one stability promise, and release notes now show `npx @cloudhal/cli@<version> upgrade`.
+- Updated dependencies [ea0f13d]
+- Updated dependencies [1cf292b]
+- Updated dependencies [8987113]
+- Updated dependencies [f50db86]
+- Updated dependencies [c639669]
+- Updated dependencies [c639669]
+- Updated dependencies [c639669]
+- Updated dependencies [c639669]
+- Updated dependencies [c639669]
+- Updated dependencies [16505fa]
+- Updated dependencies [16505fa]
+- Updated dependencies [16505fa]
+- Updated dependencies [16505fa]
+- Updated dependencies [ee2735f]
+- Updated dependencies [9220769]
+- Updated dependencies [298a75c]
+- Updated dependencies [8224972]
+- Updated dependencies [c2ee0b1]
+- Updated dependencies [ff334fc]
+- Updated dependencies [89d9c2b]
+- Updated dependencies [2ba1204]
+- Updated dependencies [62211e1]
+- Updated dependencies [a429cc5]
+- Updated dependencies [b0a0e9f]
+- Updated dependencies [82a8f99]
+- Updated dependencies [c9b03e4]
+- Updated dependencies [3b7502d]
+- Updated dependencies [7d1188f]
+- Updated dependencies [e5b9284]
+- Updated dependencies [00fccd0]
+- Updated dependencies [a788644]
+- Updated dependencies [4759626]
+- Updated dependencies [fdbbadf]
+- Updated dependencies [a4d8e42]
+- Updated dependencies [15ac095]
+- Updated dependencies [9592a16]
+- Updated dependencies [941787e]
+- Updated dependencies [19d3756]
+  - @cloudhal/core-ts@0.13.0
+  - @cloudhal/mcp-server@0.13.0
+  - @cloudhal/api@0.13.0
+  - @cloudhal/astro-renderer@0.13.0
+  - @cloudhal/agent-runtime@0.13.0
+  - @cloudhal/cloudflare@0.13.0
+  - @cloudhal/core-contracts@0.13.0
+  - @cloudhal/comments@0.13.0
+  - @cloudhal/analytics@0.13.0
+  - @cloudhal/release-verify@0.13.0
+  - @cloudhal/schedules@0.13.0
+  - @cloudhal/storage@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes

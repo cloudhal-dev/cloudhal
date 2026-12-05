@@ -1,5 +1,19 @@
 # @cloudhal/agent-runtime
 
+## 0.13.0
+
+### Minor Changes
+
+- c639669: RFC-0051 §4: `checkAutoPublish` takes `options.drops` (entry ids) and holds a publish that takes such an entry live for a person (`code: "drops"`), checked after `expires`; `checkAutoRelease` reads `ReleaseItemRisk.drops`.
+
+### Patch Changes
+
+- Updated dependencies [c2ee0b1]
+- Updated dependencies [c9b03e4]
+- Updated dependencies [15ac095]
+  - @cloudhal/core-contracts@0.13.0
+  - @cloudhal/storage@0.13.0
+
 ## 0.12.0
 
 ### Patch Changes

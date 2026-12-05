@@ -1,5 +1,24 @@
 # @cloudhal/comments
 
+## 0.13.0
+
+### Patch Changes
+
+- Updated dependencies [ea0f13d]
+- Updated dependencies [8987113]
+- Updated dependencies [c639669]
+- Updated dependencies [16505fa]
+- Updated dependencies [9220769]
+- Updated dependencies [c2ee0b1]
+- Updated dependencies [89d9c2b]
+- Updated dependencies [82a8f99]
+- Updated dependencies [c9b03e4]
+- Updated dependencies [15ac095]
+- Updated dependencies [9592a16]
+  - @cloudhal/core-ts@0.13.0
+  - @cloudhal/core-contracts@0.13.0
+  - @cloudhal/storage@0.13.0
+
 ## 0.12.0
 
 ### Patch Changes
