@@ -146,10 +146,16 @@ header{position:sticky;top:0;height:80px;color:#fff;margin-bottom:-80px}header a
 <div role="group" aria-roledescription="slide"><img src="b.png" alt="B" width="10" height="10"></div></section>
 <section class="ch-carousel" role="region" aria-roledescription="Karussell" aria-label="Neues Karussell">
 <div class="ch-carousel__slide" role="group" aria-roledescription="Folie"><p>x</p></div></section>
+<section data-slot="carousel" role="region" aria-roledescription="Karussell" aria-label="Teams">
+<div data-slot="carousel-slide" role="group" aria-roledescription="Folie" aria-label="1 von 1">
+<section data-slot="carousel" role="region" aria-roledescription="Karussell" aria-label="Zitate">
+<div data-slot="carousel-slide" role="group" aria-roledescription="Folie"><p>y</p></div></section></div></section>
 </main><footer>f</footer></body></html>`;
     const k = await run("carousels.html", carousels);
     // #413: found by its classes in any language; its name repeats its role description.
-    expect(k("carousel-label")?.count).toBe(4);
+    // RFC-0052 §5: a theme's carousel with slots and no ch- classes is found too, and a carousel
+    // inside a slide owns its slides: its unnamed slide counts once, not again for the outer one.
+    expect(k("carousel-label")?.count).toBe(5);
     expect(k("carousel-label")?.examples).toEqual(
       expect.arrayContaining([
         expect.stringMatching(/its name says carousel/),

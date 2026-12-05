@@ -5,14 +5,18 @@
 export const COMPONENT_CHECKS = String.raw`  // A static preview runs no scripts (its CSP), so checks of what a module does wait for the site.
   const staticPreview = !!document.querySelector('meta[name="generator"][content="Cloudhal preview"]');
   // carousel-label and carousel-lcp: named carousels and slides; a hero's first slide not lazy.
-  // Found by the frozen ch- classes: the role descriptions are words in the page's language.
-  for (const c of document.querySelectorAll(".ch-carousel[aria-roledescription], [aria-roledescription=carousel]")) {
+  // Found by slot (RFC-0052 §5), then by the frozen ch- classes for pages drawn before the slots;
+  // never by the role descriptions, which are words in the page's language.
+  const CAROUSELS = '[data-slot="carousel"], .ch-carousel[aria-roledescription], [aria-roledescription=carousel]';
+  const SLIDES = '[data-slot="carousel-slide"], .ch-carousel__slide[aria-roledescription], [aria-roledescription=slide]';
+  for (const c of document.querySelectorAll(CAROUSELS)) {
     const name = (c.getAttribute("aria-label") || "").trim();
     const kind = (c.getAttribute("aria-roledescription") || "").trim().toLowerCase();
     if (!name) add("carousel-label", c, "a carousel without a name (aria-label)");
     else if (/carousel|karusel/i.test(name) || (kind && name.toLowerCase().includes(kind)))
       add("carousel-label", c, "its name says carousel; name what it shows");
-    const slides = [...c.querySelectorAll(".ch-carousel__slide[aria-roledescription], [aria-roledescription=slide]")];
+    // Its own slides only: a carousel inside a slide has its own.
+    const slides = [...c.querySelectorAll(SLIDES)].filter((s) => s.parentElement && s.parentElement.closest(CAROUSELS) === c);
     for (const s of slides) if (!(s.getAttribute("aria-label") || "").trim()) add("carousel-label", s, "a slide without a name");
     if (!staticPreview && c.querySelector('[data-ch-carousel="prev"][data-ch-pending],[data-ch-carousel="next"][data-ch-pending]'))
       add("carousel-focus", c, "its arrows never appeared: the carousel module did not run");
@@ -57,7 +61,7 @@ export const COMPONENT_CHECKS = String.raw`  // A static preview runs no scripts
 
   // overlay-open: every overlay of the page's sections, opened the way a reader would.
   const isOpen = (t) => !!t.open || t.matches(":popover-open");
-  const overlaysOf = [...document.querySelectorAll("[data-section-id] dialog.ch-dialog, [data-section-id] [popover].ch-popover")];
+  const overlaysOf = [...document.querySelectorAll('[data-section-id] dialog:is([data-slot="dialog"], [data-slot="drawer"], .ch-dialog), [data-section-id] [popover]:is([data-slot="popover"], .ch-popover)')];
   for (const t of overlaysOf) {
     const sel = '[commandfor="' + t.id + '"]:not([command="close"]),[popovertarget="' + t.id + '"]:not([popovertargetaction="hide"]),[data-ch-open="' + t.id + '"],[data-ch-lightbox="' + t.id + '"]';
     const trigger = [...document.querySelectorAll(sel)].find(shown);
