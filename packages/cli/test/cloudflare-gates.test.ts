@@ -47,6 +47,7 @@ import {
 } from "@cloudhal/core-ts";
 import { openLocalStore } from "@cloudhal/core-ts/local";
 import { mediaPath } from "@cloudhal/core-ts/media";
+import { CATALOG_VERSION } from "@cloudhal/core-ts/surfaces";
 import { migrate, migrations } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
@@ -454,11 +455,16 @@ describe("time gates on workerd: the starter's routes, the cache cap, the handsh
     const auth = { authorization: `Bearer ${secrets.CLOUDHAL_PURGE_TOKEN}` };
     const ok = await siteFetch("/__cloudhal/features", { headers: auth });
     expect(ok.status).toBe(200);
-    // RFC-0051 D1: the catalog version and the manifest's hash come with it
+    // RFC-0051 D1: the catalog version and the manifest's hash come with it; RFC-0052 §6: and
+    // the theme's markup version (the starter draws markup 2)
     expect(await ok.json()).toEqual({
       gates: 2,
       fields: 3,
-      catalog: { version: "1.0", hash: expect.stringMatching(/^[0-9a-f]{64}$/) },
+      catalog: {
+        version: CATALOG_VERSION,
+        hash: expect.stringMatching(/^[0-9a-f]{64}$/),
+        markup: 2,
+      },
     });
     expect(ok.headers.get("cloudflare-cdn-cache-control")).toBe("no-store");
     // Workers Cache caches responses without cache headers: every answer here says no-store
