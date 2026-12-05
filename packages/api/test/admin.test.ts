@@ -508,6 +508,7 @@ describe("admin token guard", () => {
     ["GET", "/api/admin/sites/site_x/collections/events/fields/operations/snap_x"],
     ["POST", "/api/admin/sites/site_x/collections/events/fields/operations/snap_x/revert"],
     ["POST", "/api/admin/sites/site_x/blocks/rename"],
+    ["POST", "/api/admin/sites/site_x/catalog/check"],
     ["GET", "/api/admin/sites/site_x/media-placeholders"],
     ["PUT", "/api/admin/sites/site_x/media-placeholders/asset_x"],
     ["GET", "/api/admin/sites/site_x/bundle"],

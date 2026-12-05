@@ -25,6 +25,7 @@ import { analytics } from "./routes/analytics.ts";
 import { approvals } from "./routes/approvals.ts";
 import { assets, siteMedia } from "./routes/assets.ts";
 import { blockTypes } from "./routes/block-types.ts";
+import { brokenBlocks } from "./routes/broken-blocks.ts";
 import { chrome } from "./routes/chrome.ts";
 import { collections } from "./routes/collections.ts";
 import { comments } from "./routes/comments.ts";
@@ -82,6 +83,8 @@ const SITE_AREAS: readonly (readonly [string, Hono<Env>])[] = [
   ["proposals", proposals],
   // RFC-0015: the block registry (built-ins and the theme's types).
   ["block-types", blockTypes],
+  // RFC-0051 §4: blocks the site no longer draws (Studio's health view), and their repair.
+  ["broken-blocks", brokenBlocks],
   ["theme-settings", themeSettings],
   ["chrome", chrome],
   // RFC-0021: the site's design rules (DESIGN.md).
