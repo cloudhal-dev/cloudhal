@@ -116,6 +116,8 @@ export const en = {
   carouselStart: "Start slide rotation",
   /** Under a chart: opens the table of the numbers the chart draws. */
   chartData: "Show the data",
+  /** A button's words while what it started is under way (a form being sent). */
+  sending: "Sending…",
   /** Shown only where JavaScript is off, under a calculator or another tool with fields. */
   needsJavaScript: "This tool needs JavaScript to calculate.",
   /** The button that stops animations that move on their own (WCAG 2.2.2). */

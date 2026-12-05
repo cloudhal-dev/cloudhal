@@ -140,6 +140,9 @@ const MODULES: Record<string, Row> = {
   },
   // RFC-0052 §6: Tabs in markup 2, built from runtime-src/tabs.ts; binds by data-slot only.
   tabs: { module: clientModule("tabs"), budget: 1500 },
+  // Catalog 1.1: a static Slider's shown value and its aria-valuetext, built from
+  // runtime-src/slider.ts; binds by data-slot only.
+  slider: { module: clientModule("slider"), budget: 330 },
   embed: {
     module: EMBED_SCRIPT,
     budget: 600,

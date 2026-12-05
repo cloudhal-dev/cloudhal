@@ -44,5 +44,9 @@ export const CAROUSEL = definePrimitive({
     controls: { tag: "div", legacyClass: "ch-carousel__controls" },
     arrow: { tag: "button", legacyClass: "ch-carousel__arrow" },
     markers: { tag: "nav", legacyClass: "ch-carousel__markers" },
+    // A link to one slide (catalog 1.1): the carousel module marks the slide in view as current
+    // (`aria-current="true"` and `data-current`). The server draws none current: without the
+    // module the reader scrolls freely and a marked link would go stale.
+    marker: { tag: "a", states: ["current"] },
   },
 });

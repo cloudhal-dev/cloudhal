@@ -1,14 +1,9 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CAROUSEL_SCRIPT } from "./carousel-client.ts";
-import { CHROME_SCRIPT } from "./chrome-client.ts";
 import { CLIENT_MODULES, servedModules } from "./client-modules/registry.ts";
 import { SITE_CSP } from "./csp.ts";
 import { EMBED_SCRIPT, withEmbedFrames } from "./embed-client.ts";
-import { MOTION_SCRIPT } from "./motion-client.ts";
-import { OVERLAY_SCRIPT } from "./overlay-client.ts";
-import { PREFS_SCRIPT } from "./prefs-client.ts";
 
 /** Where the Site Worker build writes its hashed scripts (analytics, comments). */
 export const CLOUDHAL_ASSETS_RULE = "/_cloudhal/*";
@@ -85,23 +80,20 @@ export async function writeSurfaceClient(dir: URL | string): Promise<void> {
   }
 }
 
-/** Whether any page of a static build has a live surface, motion or the chrome module (its HTML marks one). */
+/**
+ * Whether any page of a static build has a live surface or loads one of the surface modules (any
+ * path the registry serves except the player's, so a new module such as `tabs` or `slider` is never
+ * left out).
+ */
 export async function buildShowsLiveSurfaces(dir: URL | string): Promise<boolean> {
+  const paths = [...servedModules(CLIENT_MODULES.filter((m) => m.name !== "embed")).keys()];
   const entries = await readdir(rootOf(dir), { recursive: true, withFileTypes: true }).catch(
     () => [],
   );
   for (const e of entries) {
     if (!e.isFile() || !e.name.endsWith(".html")) continue;
     const html = await readFile(path.join(e.parentPath, e.name), "utf8");
-    if (
-      html.includes("data-ch-surface=") ||
-      html.includes(MOTION_SCRIPT.path) ||
-      html.includes(CHROME_SCRIPT.path) ||
-      html.includes(OVERLAY_SCRIPT.path) ||
-      html.includes(CAROUSEL_SCRIPT.path) ||
-      html.includes(PREFS_SCRIPT.path)
-    )
-      return true;
+    if (html.includes("data-ch-surface=") || paths.some((p) => html.includes(p))) return true;
   }
   return false;
 }

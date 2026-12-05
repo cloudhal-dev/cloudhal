@@ -71,6 +71,20 @@ button.ch-button--secondary {
 .ch-input-wrap:has([aria-invalid="true"]) ~ .ch-field__help {
   @apply text-red-700;
 }
+/* RFC-0052 §6's field helper (catalog 1.1): the error under a field while it is invalid. Kept
+   empty by the runtime while a bound check passes, it then takes no room. */
+:where(.ch-surface, .ch-kit) [data-slot="text-field-error"],
+:where(.ch-surface, .ch-kit) [data-slot="number-field-error"] {
+  @apply text-sm font-medium text-red-700;
+}
+:where(.ch-surface, .ch-kit) [data-slot="text-field-error"]:empty,
+:where(.ch-surface, .ch-kit) [data-slot="number-field-error"]:empty {
+  display: none;
+}
+/* Catalog 1.1: a button whose action is under way (RFC-0053's form module sets data-pending). */
+:where(.ch-surface, .ch-kit) [data-slot="button"][data-pending] {
+  cursor: progress;
+}
 .ch-check {
   @apply flex w-fit cursor-pointer items-center gap-2;
 }

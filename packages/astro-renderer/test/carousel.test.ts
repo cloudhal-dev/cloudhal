@@ -44,7 +44,11 @@ describe("carousels (RFC-0027 27a)", () => {
     expect(html).toContain(
       '<nav class="ch-carousel__markers" data-slot="carousel-markers" data-style="numbers" aria-label="Slides">',
     );
-    expect(html).toContain('<a href="#ch-sec_carousel01-root-3" aria-label="Slide 3">3</a>');
+    // Each marker is the `marker` part (catalog 1.1); none is current until the module runs.
+    expect(html).toContain(
+      '<a data-slot="carousel-marker" href="#ch-sec_carousel01-root-3" aria-label="Slide 3">3</a>',
+    );
+    expect(html).not.toContain("aria-current");
     expect(html).toContain(
       'data-ch-carousel="prev" data-ch-pending aria-controls="ch-sec_carousel01-root-track" aria-label="Previous slide"',
     );
@@ -93,12 +97,14 @@ describe("carousels (RFC-0027 27a)", () => {
     expect(html).toContain(`<script type="module" src="${CAROUSEL_SCRIPT.path}"></script>`);
     // Bump `carousel.<n>.js` with any change to the code (`/_cloudhal/*` is cached as immutable).
     expect(createHash("sha256").update(CAROUSEL_SCRIPT.code).digest("hex").slice(0, 12)).toBe(
-      "3d22a6c5655f",
+      "d9a0a536eb46",
     );
-    expect(CAROUSEL_SCRIPT.path).toBe("/_cloudhal/carousel.3.js");
+    // Catalog 1.1: built from runtime-src/carousel.ts (RFC-0052 §7), which marks data-current.
+    expect(CAROUSEL_SCRIPT.path).toBe("/_cloudhal/carousel.4.js");
     expect(CAROUSEL_SCRIPT_ALIASES).toEqual([
       "/_cloudhal/carousel.1.js",
       "/_cloudhal/carousel.2.js",
+      "/_cloudhal/carousel.3.js",
     ]);
     expect(gzipSync(CAROUSEL_SCRIPT.code).length).toBeLessThan(2 * 1024);
     expect(CAROUSEL_SCRIPT.code).not.toMatch(
@@ -141,7 +147,7 @@ describe("carousels (RFC-0027 27a)", () => {
       '<nav class="ch-carousel__markers" data-slot="carousel-markers" data-style="thumbs" aria-label="Slides">',
     );
     expect(html).toMatch(
-      /<a href="#ch-sec_carousel01-root-2" aria-label="Slide 2"><img [^>]*alt=""/,
+      /<a data-slot="carousel-marker" href="#ch-sec_carousel01-root-2" aria-label="Slide 2"><img [^>]*alt=""/,
     );
     // RFC-0028: gallery images show whole, their sides filled by themselves blurred.
     expect(

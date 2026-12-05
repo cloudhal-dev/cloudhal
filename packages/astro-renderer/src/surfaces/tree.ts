@@ -50,6 +50,11 @@ export interface SurfaceNode {
   tip?: string;
   /** RFC-0027: on a hero carousel's first slide, its images load first (not lazy). */
   priority?: boolean;
+  /**
+   * RFC-0052 §6 (catalog 1.1): on a Disclosure in an `exclusive` Accordion, the Accordion's id;
+   * its `<details>` share a `name`, so the browser keeps one open.
+   */
+  group?: string;
   children: SurfaceNode[];
   /**
    * RFC-0051 §4: children that do not draw, each placed before `children[at]` (at the end when
@@ -255,9 +260,10 @@ export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): S
       stagger?: { reveal: string; index: number } | undefined;
       within?: string | undefined;
       priority?: boolean | undefined;
+      group?: string | undefined;
     } = {},
   ): SurfaceNode | undefined => {
-    const { stagger, within, priority } = from;
+    const { stagger, within, priority, group } = from;
     const c = byId.get(id);
     if (!c || unknown.has(id) || depth > 8 || drops.byId.has(id)) return undefined;
     const index = section.components.indexOf(c);
@@ -274,6 +280,9 @@ export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): S
       motion?.stagger === true && (MOTION_STAGGER as readonly string[]).includes(c.component);
     let i = 0;
     const inside = OVERLAY_COMPONENTS.has(c.component) && c.component !== "Tooltip" ? id : within;
+    const props = resolveProps(c.props, data, { locale });
+    // Catalog 1.1: an exclusive Accordion hands its id to its Disclosures.
+    const accordion = c.component === "Accordion" && props.exclusive === true ? id : undefined;
     const children: SurfaceNode[] = [];
     const inPlace: { at: number; dropped: Dropped }[] = [];
     for (const k of c.children ?? []) {
@@ -293,6 +302,7 @@ export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): S
         priority:
           priority ||
           (c.component === "Carousel" && c.props?.variant === "hero" && k === c.children?.[0]),
+        group: accordion,
       });
       if (child) children.push(child);
     }
@@ -307,7 +317,8 @@ export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): S
       ...(overlay ? { overlay } : {}),
       ...(tip ? { tip } : {}),
       ...(priority ? { priority: true } : {}),
-      props: resolveProps(c.props, data, { locale }),
+      ...(group && c.component === "Disclosure" ? { group } : {}),
+      props,
       raw: { ...(c.props ?? {}) },
       ...(live ? { live: true } : {}),
       ...(live && c.visible !== undefined ? { visible: c.visible, hidden: !shown } : {}),

@@ -6,6 +6,28 @@
 import { label, schema } from "../props.ts";
 import { definePrimitive } from "../spec.ts";
 
+/**
+ * RFC-0052 §6's field helper: what a field shows under its control, each named by the control's
+ * `aria-describedby` (help first, then error) — the help text, and (catalog 1.1) the error shown
+ * while the field is invalid. Slots `<field>-help` and `<field>-error`, beside the field's root
+ * (`<field>`) and `<field>-label`; the error is a new part, so it has no `ch-` class.
+ */
+const FIELD_HELP = {
+  help: { tag: "span", legacyClass: "ch-field__help" },
+} as const;
+const FIELD_PARTS = { ...FIELD_HELP, error: { tag: "span" } } as const;
+
+/** Catalog 1.1: the words of the field helper's error part. */
+const error = {
+  type: "string" as const,
+  minLength: 1,
+  maxLength: 200,
+  description: {
+    en: "What to fix, shown under the field while it is invalid (bind invalid to a check); screen readers read it with the field.",
+    tr: "Neyin düzeltileceği; alan geçersizken altında görünür (invalid'i bir denetime bağlayın), ekran okuyucular alanla birlikte okur.",
+  },
+};
+
 export const TOGGLE = definePrimitive({
   name: "Toggle",
   title: { en: "Toggle", tr: "Seçici" },
@@ -57,6 +79,16 @@ export const SELECT = definePrimitive({
         maxItems: 50,
       },
       value: { type: "string", maxLength: 80 },
+      // Catalog 1.1 (RFC-0052 §6).
+      placeholder: {
+        type: "string",
+        minLength: 1,
+        maxLength: 60,
+        description: {
+          en: "A first, unselectable line (e.g. Choose a size), shown while value is none of the options.",
+          tr: "Seçilemeyen ilk satır (ör. Bir boyut seçin); value seçeneklerden biri değilken görünür.",
+        },
+      },
     },
     ["label", "options", "value"],
   ),
@@ -70,6 +102,8 @@ export const SELECT = definePrimitive({
     root: { tag: "label", legacyClass: "ch-field" },
     label: { tag: "span", legacyClass: "ch-field__label" },
     select: { tag: "select", legacyClass: "ch-select" },
+    // Catalog 1.1: the placeholder's `<option value="" disabled>`.
+    placeholder: { tag: "option" },
   },
 });
 
@@ -84,6 +118,16 @@ export const SLIDER = definePrimitive({
       max: { type: "number" },
       step: { type: "number", minimum: 0 },
       value: { type: "number" },
+      // Catalog 1.1 (RFC-0052 §6).
+      valueText: {
+        type: "string",
+        minLength: 1,
+        maxLength: 80,
+        description: {
+          en: "The value in words, read by screen readers and shown beside the slider instead of the bare number (e.g. 5 seats). Bind it to a pluralize or formatNumber of value's path so it follows the slider.",
+          tr: "Değerin sözcüklerle hali; ekran okuyucular okur ve kaydırıcının yanında sayı yerine görünür (ör. 5 koltuk). value'yu izlemesi için bağlayın.",
+        },
+      },
     },
     ["label", "min", "max", "value"],
   ),
@@ -121,6 +165,7 @@ export const NUMBER_FIELD = definePrimitive({
       placeholder: { type: "string", maxLength: 60 },
       help: { type: "string", maxLength: 200 },
       invalid: { type: "boolean" },
+      error,
     },
     ["label", "value"],
   ),
@@ -138,7 +183,7 @@ export const NUMBER_FIELD = definePrimitive({
     wrap: { tag: "span", legacyClass: "ch-input-wrap" },
     input: { tag: "input", legacyClass: "ch-input" },
     unit: { tag: "span", legacyClass: "ch-input__unit" },
-    help: { tag: "span", legacyClass: "ch-field__help" },
+    ...FIELD_PARTS,
   },
 });
 
@@ -159,6 +204,7 @@ export const TEXT_FIELD = definePrimitive({
       kind: { type: "string", enum: ["text", "email"] },
       help: { type: "string", maxLength: 200 },
       invalid: { type: "boolean" },
+      error,
     },
     ["label", "value"],
   ),
@@ -172,7 +218,7 @@ export const TEXT_FIELD = definePrimitive({
     root: { tag: "label", legacyClass: "ch-field" },
     label: { tag: "span", legacyClass: "ch-field__label" },
     input: { tag: "input", legacyClass: "ch-input" },
-    help: { tag: "span", legacyClass: "ch-field__help" },
+    ...FIELD_PARTS,
   },
 });
 
@@ -250,6 +296,6 @@ export const RADIO_GROUP = definePrimitive({
     options: { tag: "span", legacyClass: "ch-radio__options" },
     option: { tag: "label", legacyClass: "ch-radio__option" },
     input: { tag: "input", native: ["checked"] },
-    help: { tag: "span", legacyClass: "ch-field__help" },
+    ...FIELD_HELP,
   },
 });

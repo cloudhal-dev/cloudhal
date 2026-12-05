@@ -44,8 +44,9 @@ export const PATTERN_CASES: readonly PatternCase[] = [
   { pattern: "disclosure", primitive: "Disclosure", variant: "example" },
   { pattern: "radio-group", primitive: "RadioGroup", variant: "example" },
   { pattern: "radio-group", primitive: "RadioGroup", variant: "variant=list" },
-  // Bound to data: only a live slider's shown value follows the input. A static surface ships no
-  // script, so a static slider's output keeps its first value (#413 P3 moves that to a module).
+  // Static (a literal value): the slider module moves its shown value (catalog 1.1, #413 P2d).
+  { pattern: "slider", primitive: "Slider", variant: "example" },
+  // Bound to data: the interaction runtime keeps the shown value in step.
   {
     pattern: "slider",
     primitive: "Slider",

@@ -6,13 +6,14 @@
     "source": "legacy-source"
   },
   "carousel": {
-    "version": 3,
-    "sha256": "3d22a6c5655f2ee4b567a7ef987e9fcf42f236c71aa48c4572e856532117af0a",
+    "version": 4,
+    "sha256": "d9a0a536eb462286763dab1b362398954a064a6becb49c07de4394dfb0b3a2bf",
     "aliases": [
       "/_cloudhal/carousel.1.js",
-      "/_cloudhal/carousel.2.js"
+      "/_cloudhal/carousel.2.js",
+      "/_cloudhal/carousel.3.js"
     ],
-    "source": "legacy-source"
+    "source": "runtime-src"
   },
   "chart": {
     "version": 1,
@@ -64,6 +65,12 @@
     "sha256": "4629ab435f22ff3bd8eb48da1df99d1d165492ebb72480fec7db4eee7b7d8b4a",
     "aliases": [],
     "source": "legacy-source"
+  },
+  "slider": {
+    "version": 1,
+    "sha256": "9987e28a7cda18200ffc9477385ae1086dc3d2821477eb2cb0a72d8810d8da63",
+    "aliases": [],
+    "source": "runtime-src"
   },
   "surface": {
     "version": 11,

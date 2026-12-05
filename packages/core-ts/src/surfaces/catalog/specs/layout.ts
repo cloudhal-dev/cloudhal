@@ -143,7 +143,16 @@ export const DIVIDER = definePrimitive({
   name: "Divider",
   title: { en: "Divider", tr: "Ayraç" },
   category: "layout",
-  props: schema({}),
+  // `decorative` since catalog 1.1 (RFC-0052 §6).
+  props: schema({
+    decorative: {
+      type: "boolean",
+      description: {
+        en: "Only a visual break, not a change of topic: screen readers skip it (role none).",
+        tr: "Yalnızca görsel bir ara, konu değişimi değil: ekran okuyucular atlar (role none).",
+      },
+    },
+  }),
   children: "none",
   example: { props: {} },
   since: "1.0",

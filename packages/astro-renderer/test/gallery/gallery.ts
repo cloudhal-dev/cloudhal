@@ -159,6 +159,9 @@ const NEEDS: Readonly<Record<string, Record<string, unknown>>> = {
   "Carousel.markers=thumbs": { variant: "gallery", aspect: "4:3" },
   // `natural` drops the frame, so a ratio is refused.
   "Image.fit=natural": { ratio: undefined },
+  // Catalog 1.1's field helper: an invalid field shows its error (the `error` part).
+  "TextField.invalid=true": { error: "Enter your name" },
+  "NumberField.invalid=true": { error: "Enter a weight from 30 to 250" },
   // The position only shows with an icon.
   "Button.iconPosition=start": { icon: "arrow-right" },
   "Button.iconPosition=end": { icon: "arrow-right" },

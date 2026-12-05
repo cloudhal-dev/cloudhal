@@ -152,10 +152,14 @@ export const BUTTON = definePrimitive({
   stability: "stable",
   slot: "button",
   traits: { iconProp: "icon" },
+  // Catalog 1.1 (RFC-0052 §6): the `pending` state, set by a runtime while what the button started
+  // is under way (RFC-0053's form module: `data-pending`, `aria-busy="true"`, and the kit word
+  // `sending`). No prop sets it: the server always draws a button ready.
+  strings: ["sending"],
   parts: {
     // An `a` for `href` (and a Dialog's fallback page), else a `button`; the renderer adds the
     // variant's modifier class `ch-button--<variant>`.
-    root: { tag: "a", legacyClass: "ch-button" },
+    root: { tag: "a", legacyClass: "ch-button", states: ["pending"] },
     icon: { tag: "svg", legacyClass: "ch-icon ch-button__icon" },
   },
 });

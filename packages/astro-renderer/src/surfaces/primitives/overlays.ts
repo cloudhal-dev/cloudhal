@@ -65,7 +65,11 @@ function lightboxHtml(p: Record<string, unknown>, ctx: RenderContext<unknown>): 
   return `<div${ctx.part("root")}><ul${ctx.part("grid", ` aria-label="${escapeHtml(title)}"`)}>${thumbs}</ul><dialog id="${id}"${ctx.part("dialog", ` closedby="any" aria-label="${escapeHtml(title)}"`)}><header${ctx.part("head")}><span${ctx.part("count", ' aria-live="polite"')}>${start + 1} / ${items.length}</span>${closeButton(ctx)}</header><div${ctx.part("stage")}>${figures}</div>${nav}</dialog></div>`;
 }
 
-/** Dialog and Drawer: a modal `<dialog>` with a title and a close button. */
+/**
+ * Dialog and Drawer: a modal `<dialog>` with a title and a close button; catalog 1.1's
+ * `description` goes under the header as the `description` part, which the dialog names with
+ * `aria-describedby`.
+ */
 function dialogOrDrawerHtml(node: PrimitiveNode, ctx: RenderContext<unknown>): string {
   const { id } = ctx;
   const p = node.props;
@@ -75,7 +79,14 @@ function dialogOrDrawerHtml(node: PrimitiveNode, ctx: RenderContext<unknown>): s
     str(p.dismiss) as "any"
   ];
   const drawer = node.component === "Drawer";
-  return `<dialog id="${id}"${ctx.part("root")}${attr("size", p.size, ["s", "m", "l"])}${drawer ? attr("placement", p.placement ?? "end", ["start", "end", "bottom"]) : ""} closedby="${closedby ?? "any"}" aria-labelledby="${id}-title"><header${ctx.part("head")}><h2${ctx.part("title", ` id="${id}-title"`)}>${escapeHtml(str(p.title))}</h2>${closeButton(ctx)}</header><div${ctx.part("body")}>${CHILDREN}</div></dialog>`;
+  const about = str(p.description);
+  const described = about
+    ? [
+        ` aria-describedby="${id}-description"`,
+        `<p${ctx.part("description", ` id="${id}-description"`)}>${escapeHtml(about)}</p>`,
+      ]
+    : ["", ""];
+  return `<dialog id="${id}"${ctx.part("root")}${attr("size", p.size, ["s", "m", "l"])}${drawer ? attr("placement", p.placement ?? "end", ["start", "end", "bottom"]) : ""} closedby="${closedby ?? "any"}" aria-labelledby="${id}-title"${described[0]}><header${ctx.part("head")}><h2${ctx.part("title", ` id="${id}-title"`)}>${escapeHtml(str(p.title))}</h2>${closeButton(ctx)}</header>${described[1]}<div${ctx.part("body")}>${CHILDREN}</div></dialog>`;
 }
 
 export const dialogHtml = defineRenderer(specOf("Dialog"), dialogOrDrawerHtml);

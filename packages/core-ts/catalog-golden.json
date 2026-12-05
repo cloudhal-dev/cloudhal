@@ -8,7 +8,11 @@
       "children": ["Disclosure"],
       "props": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "exclusive": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       }
     },
@@ -471,6 +475,11 @@
       "props": {
         "additionalProperties": false,
         "properties": {
+          "description": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
           "dismiss": {
             "enum": ["any", "closerequest", "explicit"],
             "type": "string"
@@ -520,7 +529,11 @@
       "children": "none",
       "props": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "decorative": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       }
     },
@@ -531,6 +544,11 @@
       "props": {
         "additionalProperties": false,
         "properties": {
+          "description": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
           "placement": {
             "enum": ["start", "end", "bottom"],
             "type": "string"
@@ -817,6 +835,11 @@
       "props": {
         "additionalProperties": false,
         "properties": {
+          "error": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
           "help": {
             "maxLength": 200,
             "type": "string"
@@ -1049,6 +1072,11 @@
             "minItems": 1,
             "type": "array"
           },
+          "placeholder": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
           "value": {
             "maxLength": 80,
             "type": "string"
@@ -1082,6 +1110,11 @@
           },
           "value": {
             "type": "number"
+          },
+          "valueText": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": ["label", "min", "max", "value"],
@@ -1316,6 +1349,11 @@
       "props": {
         "additionalProperties": false,
         "properties": {
+          "error": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
           "help": {
             "maxLength": 200,
             "type": "string"
@@ -1745,7 +1783,8 @@
           "root": {
             "slot": "button",
             "tag": "a",
-            "legacyClass": "ch-button"
+            "legacyClass": "ch-button",
+            "states": ["pending"]
           }
         }
       },
@@ -1769,6 +1808,11 @@
             "slot": "carousel-controls",
             "tag": "div",
             "legacyClass": "ch-carousel__controls"
+          },
+          "marker": {
+            "slot": "carousel-marker",
+            "tag": "a",
+            "states": ["current"]
           },
           "markers": {
             "slot": "carousel-markers",
@@ -1934,6 +1978,10 @@
             "tag": "button",
             "legacyClass": "ch-dialog__close"
           },
+          "description": {
+            "slot": "dialog-description",
+            "tag": "p"
+          },
           "head": {
             "slot": "dialog-head",
             "tag": "header",
@@ -1991,6 +2039,10 @@
             "slot": "drawer-close",
             "tag": "button",
             "legacyClass": "ch-dialog__close"
+          },
+          "description": {
+            "slot": "drawer-description",
+            "tag": "p"
           },
           "head": {
             "slot": "drawer-head",
@@ -2199,6 +2251,10 @@
       },
       "NumberField": {
         "parts": {
+          "error": {
+            "slot": "number-field-error",
+            "tag": "span"
+          },
           "help": {
             "slot": "number-field-help",
             "tag": "span",
@@ -2322,6 +2378,10 @@
             "slot": "select-label",
             "tag": "span",
             "legacyClass": "ch-field__label"
+          },
+          "placeholder": {
+            "slot": "select-placeholder",
+            "tag": "option"
           },
           "root": {
             "slot": "select",
@@ -2490,6 +2550,10 @@
       },
       "TextField": {
         "parts": {
+          "error": {
+            "slot": "text-field-error",
+            "tag": "span"
+          },
           "help": {
             "slot": "text-field-help",
             "tag": "span",
@@ -2598,8 +2662,12 @@
       "aliases": []
     },
     "carousel": {
-      "path": "/_cloudhal/carousel.3.js",
-      "aliases": ["/_cloudhal/carousel.1.js", "/_cloudhal/carousel.2.js"]
+      "path": "/_cloudhal/carousel.4.js",
+      "aliases": [
+        "/_cloudhal/carousel.1.js",
+        "/_cloudhal/carousel.2.js",
+        "/_cloudhal/carousel.3.js"
+      ]
     },
     "chart": {
       "path": "/_cloudhal/chart.1.js",
@@ -2633,6 +2701,11 @@
     "search": {
       "path": "/_cloudhal/search.1.js",
       "aliases": []
+    },
+    "slider": {
+      "path": "/_cloudhal/slider.1.js",
+      "aliases": [],
+      "binds": ["slider-control", "slider-value"]
     },
     "surface": {
       "path": "/_cloudhal/surface.11.js",

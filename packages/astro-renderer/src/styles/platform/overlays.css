@@ -54,6 +54,12 @@ html:has(dialog:modal) {
 .ch-dialog__body {
   @apply grid gap-4 px-5 py-5;
 }
+/* Catalog 1.1: a dialog's or drawer's one-sentence description, between its header and body. */
+:where(.ch-surface, .ch-kit) [data-slot="dialog-description"],
+:where(.ch-surface, .ch-kit) [data-slot="drawer-description"] {
+  @apply m-0 px-5 pt-4 text-sm;
+  color: var(--ch-color-text-muted);
+}
 /* Drawers: the full height of an edge, or the bottom (a sheet on phones). */
 .ch-drawer {
   margin: 0;

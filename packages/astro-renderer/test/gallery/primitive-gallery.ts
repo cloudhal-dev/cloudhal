@@ -175,6 +175,7 @@ const RICH: SurfaceSection[] = [
           unit: "kg",
           help: "Your weight",
           invalid: true,
+          error: "Enter your weight",
           min: 1,
           value: { path: "/kg" },
         },
@@ -182,7 +183,13 @@ const RICH: SurfaceSection[] = [
       {
         id: "tf",
         component: "TextField",
-        props: { label: "Name", help: "Full name", value: { path: "/name" } },
+        props: {
+          label: "Name",
+          help: "Full name",
+          value: { path: "/name" },
+          invalid: { path: "/vat" },
+          error: "Enter your name",
+        },
       },
       {
         id: "rg",
@@ -199,7 +206,11 @@ const RICH: SurfaceSection[] = [
         },
       },
       { id: "cb", component: "Checkbox", props: { label: "VAT", checked: { path: "/vat" } } },
-      { id: "se", component: "Select", props: { label: "Size", options: ["s", "m"], value: "m" } },
+      {
+        id: "se",
+        component: "Select",
+        props: { label: "Size", options: ["s", "m"], value: "", placeholder: "Pick a size" },
+      },
       { id: "sl", component: "Slider", props: { label: "Seats", min: 1, max: 9, value: 3 } },
       {
         id: "ch",
@@ -254,12 +265,17 @@ const RICH: SurfaceSection[] = [
       { id: "a1", component: "Text", props: { text: "A1" } },
       { id: "d2", component: "Disclosure", props: { summary: "Q2" }, children: ["a2"] },
       { id: "a2", component: "Text", props: { text: "A2" } },
-      { id: "dlg", component: "Dialog", props: { title: "Terms", size: "m" }, children: ["ok"] },
+      {
+        id: "dlg",
+        component: "Dialog",
+        props: { title: "Terms", description: "What you agree to", size: "m" },
+        children: ["ok"],
+      },
       { id: "ok", component: "Button", props: { label: "OK", onClick: { action: "close" } } },
       {
         id: "drw",
         component: "Drawer",
-        props: { title: "Filters", placement: "start" },
+        props: { title: "Filters", description: "Narrow the list", placement: "start" },
         children: ["dt"],
       },
       { id: "dt", component: "Text", props: { text: "Filter" } },

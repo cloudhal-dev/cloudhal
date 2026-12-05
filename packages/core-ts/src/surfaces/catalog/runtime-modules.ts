@@ -3,8 +3,8 @@
  * compat gate's `runtime` section can pin the served names without core-ts importing
  * astro-renderer. astro-renderer's `test/runtime-modules.test.ts` checks this list equals each
  * module's `*_SCRIPT.path` and `*_SCRIPT_ALIASES`, so a new name or alias is written here too.
- * `binds` lists the `data-slot` values a module selects by (rule 9): today only `tabs` (RFC-0052 §6,
- * markup 2), the first module that binds by slot alone. Data only.
+ * `binds` lists the `data-slot` values a module selects by (rule 9): `tabs` (RFC-0052 §6, markup
+ * 2), the first module that binds by slot alone, and `slider` (catalog 1.1). Data only.
  */
 
 export interface RuntimeModuleEntry {
@@ -18,9 +18,10 @@ export interface RuntimeModuleEntry {
 
 export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Object.freeze({
   ambient: { path: "/_cloudhal/ambient.1.js", aliases: [] },
+  // Built from runtime-src/carousel.ts since catalog 1.1 (the current marker's data-current).
   carousel: {
-    path: "/_cloudhal/carousel.3.js",
-    aliases: ["/_cloudhal/carousel.1.js", "/_cloudhal/carousel.2.js"],
+    path: "/_cloudhal/carousel.4.js",
+    aliases: ["/_cloudhal/carousel.1.js", "/_cloudhal/carousel.2.js", "/_cloudhal/carousel.3.js"],
   },
   chart: { path: "/_cloudhal/chart.1.js", aliases: [] },
   chrome: { path: "/_cloudhal/chrome.2.js", aliases: ["/_cloudhal/chrome.1.js"] },
@@ -37,6 +38,13 @@ export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Obj
   overlay: { path: "/_cloudhal/overlay.2.js", aliases: ["/_cloudhal/overlay.1.js"] },
   prefs: { path: "/_cloudhal/prefs.1.js", aliases: [] },
   search: { path: "/_cloudhal/search.1.js", aliases: [] },
+  // Catalog 1.1: a static Slider's shown value and its aria-valuetext; built from
+  // runtime-src/slider.ts.
+  slider: {
+    path: "/_cloudhal/slider.1.js",
+    aliases: [],
+    binds: ["slider-control", "slider-value"],
+  },
   surface: {
     path: "/_cloudhal/surface.11.js",
     aliases: [
