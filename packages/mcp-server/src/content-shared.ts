@@ -9,14 +9,11 @@ import {
   SnapshotSchema,
 } from "@cloudhal/core-contracts";
 import type { BlockWriter } from "@cloudhal/core-ts";
-import { unknownBlockTypes } from "@cloudhal/core-ts";
-import type { BlockRegistry } from "@cloudhal/core-ts/blocks";
 import { assetRefsOf } from "@cloudhal/core-ts/media";
 import {
   type Catalog,
   type CatalogHolder,
   catalogOfSite,
-  createCatalog,
   siteCatalogOf,
 } from "@cloudhal/core-ts/surfaces";
 import { id, type JsonSchema, str, strip, type ToolContext, ToolError } from "./common.ts";
@@ -24,7 +21,8 @@ import { id, type JsonSchema, str, strip, type ToolContext, ToolError } from "./
 /**
  * RFC-0051 §3: the catalog of the renderer serving this site — on an admin Worker the site
  * Worker's manifest for that binding (an attached site's own theme blocks), on Node this release's
- * catalog — and its version (never newer than this release's). For reads: `get_catalog`.
+ * catalog — and its version (never newer than this release's). For `get_catalog` and the surface
+ * importer's catalog id; the writers check against the same catalog (`checkCatalog`).
  */
 export async function siteCatalog(
   site: Site,
@@ -32,16 +30,6 @@ export async function siteCatalog(
 ): Promise<{ catalog: Catalog; version: string }> {
   const resolved = await siteCatalogOf(ctx.store, site.id);
   return { catalog: catalogOfSite(site.theme.name, resolved), version: resolved.version };
-}
-
-/**
- * The catalog writes are checked against: the installation's bundled registry, as the store's
- * own validation uses. D2: `checkCatalog` moves patch_draft and import_surface (and the store)
- * to the site registry (`siteCatalog`); until then an attached site's theme blocks stay
- * unchecked here and are kept, as before.
- */
-export function bundledCatalog(site: Site, ctx: { store: { blocks: BlockRegistry } }): Catalog {
-  return createCatalog({ name: site.theme.name, blocks: ctx.store.blocks });
 }
 
 /**
@@ -109,27 +97,6 @@ export function coverImage(input: unknown): NonNullable<ContentEntry["coverImage
   // `src` is written by the store from the asset (invariant 8).
   return { assetId: c.assetId, alt: c.alt ?? "", src: `asset:${c.assetId}` };
 }
-
-/** Reported when a write keeps blocks of types this deployment does not know (RFC-0015 §7). */
-export const unknownBlocks = {
-  type: "array",
-  items: { type: "string" },
-  description:
-    "Block types used here that this site does not know (another theme's?): kept as written, not shown on the site. list_block_types shows the known ones.",
-};
-
-export function unknownBlocksOf(
-  ctx: ToolContext,
-  content: Parameters<typeof unknownBlockTypes>[1],
-): { unknownBlocks?: string[] } {
-  // D2: report against the site registry once the writers check against it (`checkCatalog`); a
-  // name the bundle lacks is still kept unchecked, so it is still reported as unknown here.
-  const names = unknownBlockTypes(ctx.store.blocks, content);
-  return names.length ? { unknownBlocks: names } : {};
-}
-
-export const entryMarkdown = (entry: ContentEntry) =>
-  entry.body.format === "markdown" ? entry.body.value : undefined;
 
 /** Agents write markdown only; raw HTML sections are for people in Studio (security review H3). */
 export function assertNoHtmlSections(sections: unknown): void {

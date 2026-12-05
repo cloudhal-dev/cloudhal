@@ -17,17 +17,19 @@ import {
   type BodyOp,
   BodyOpError,
   bodyDiff,
+  type CatalogReport,
   canonicalJson,
   currentBlocks,
   type EditOp,
   expandBlockOps,
   MAX_BODY_OPS,
+  type NodeWriteOptions,
   opTargets,
-  unknownBlockTypes,
 } from "@cloudhal/core-ts";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
 import { directiveProps, parseDirective } from "@cloudhal/core-ts/directives";
 import { siteCatalogOf } from "@cloudhal/core-ts/surfaces";
+import { catalogReport, catalogWarnings, unknownBlocks } from "./catalog-report.ts";
 import {
   autoSnapshot,
   entryLimitCheck,
@@ -160,7 +162,7 @@ interface Located {
   kind: "article" | "page";
   entry?: ContentEntry;
   page?: Page;
-  write: (markdown: string, writer: BlockWriter) => Promise<{ rev: number }>;
+  write: (markdown: string, options: NodeWriteOptions) => Promise<{ rev: number }>;
 }
 
 async function locate(a: Record<string, unknown>, ctx: ToolContext): Promise<Located> {
@@ -183,10 +185,10 @@ async function locate(a: Record<string, unknown>, ctx: ToolContext): Promise<Loc
       title: entry.title,
       kind: "article",
       entry,
-      write: async (markdown, writer) =>
+      write: async (markdown, options) =>
         ctx.store.updateContentEntry(
           { ...entry, body: { ...entry.body, value: markdown } },
-          { writer },
+          options,
         ),
     };
   }
@@ -210,7 +212,7 @@ async function locate(a: Record<string, unknown>, ctx: ToolContext): Promise<Loc
     title: page.title,
     kind: "page",
     page,
-    write: async (markdown, writer) =>
+    write: async (markdown, options) =>
       ctx.store.updatePage(
         {
           ...page,
@@ -218,7 +220,7 @@ async function locate(a: Record<string, unknown>, ctx: ToolContext): Promise<Loc
             s.id === section.id && s.kind === "richText" ? { ...s, body: markdown } : s,
           ),
         },
-        { writer },
+        options,
       ),
   };
 }
@@ -236,9 +238,12 @@ const bodyError = (e: BodyOpError) =>
  */
 async function plan(body: Located, rev: number, edits: EditOp[], ctx: ToolContext) {
   const blocks = await currentBlocks(body.markdown, body.index);
+  // RFC-0051 §3: typed blocks against the site's own registry, asked with the types inserted.
+  const names = edits.flatMap((e) => (e.op === "insertBlock" ? [e.type] : []));
+  const site = await siteCatalogOf(ctx.store, body.siteId, names.length ? { names } : {});
   let ops: BodyOp[];
   try {
-    ops = expandBlockOps(edits, blocks, ctx.store.blocks);
+    ops = expandBlockOps(edits, blocks, site.blocks);
   } catch (e) {
     if (e instanceof BodyOpError) throw bodyError(e);
     throw e;
@@ -315,7 +320,9 @@ export interface BodyEditResult {
   removed: string[];
   words: { added: number; removed: number };
   /** Block types the body uses that this site does not know (RFC-0015 §7). */
-  unknownBlocks?: string[];
+  unknownBlocks?: readonly string[];
+  /** Experimental or deprecated block types the edit added (RFC-0051 §3). */
+  warnings?: CatalogReport["warnings"];
 }
 
 /**
@@ -329,8 +336,9 @@ export async function editBody(
   writer: BlockWriter,
 ): Promise<BodyEditResult> {
   const { body, blocks, markdown } = await prepare(a, ctx);
+  const report = catalogReport();
   try {
-    const saved = await body.write(markdown, writer);
+    const saved = await body.write(markdown, { writer, ...report.options });
     const located = await locate(a, ctx);
     const after = await currentBlocks(located.markdown, located.index);
     const before = new Map(blocks.map((b) => [b.id, b.hash]));
@@ -343,14 +351,27 @@ export async function editBody(
       added: after.filter((b) => !before.has(b.id)).map((b) => b.id),
       removed: blocks.filter((b) => !now.has(b.id)).map((b) => b.id),
       words: bodyDiff(body.markdown, markdown).words,
-      ...(() => {
-        const names = unknownBlockTypes(ctx.store.blocks, { markdown });
-        return names.length ? { unknownBlocks: names } : {};
-      })(),
+      ...report.output(),
     };
   } catch (e) {
     mapError(e);
   }
+}
+
+/** `get_body`: the body, its blocks, and typed blocks' props (the site's registry, RFC-0051 §3). */
+async function readBody(a: Record<string, unknown>, ctx: ToolContext) {
+  const body = await locate(a, ctx);
+  const registry = (await siteCatalogOf(ctx.store, body.siteId)).blocks;
+  return {
+    rev: body.rev,
+    profile: 1,
+    markdown: body.markdown,
+    blocks: (await currentBlocks(body.markdown, body.index)).map((b) => {
+      // Typed blocks (RFC-0015 §2): their props, read for the agent.
+      const d = b.type.startsWith("directive:") ? parseDirective(b.markdown) : undefined;
+      return d ? { ...b, props: directiveProps(registry.get(d.name), d.attrs) } : b;
+    }),
+  };
 }
 
 export function bodyTools(): ToolDefinition[] {
@@ -495,19 +516,7 @@ export function bodyTools(): ToolDefinition[] {
         openWorldHint: false,
       },
       scopes: ["content:read"],
-      handler: async (a, ctx) => {
-        const body = await locate(a, ctx);
-        return {
-          rev: body.rev,
-          profile: 1,
-          markdown: body.markdown,
-          blocks: (await currentBlocks(body.markdown, body.index)).map((b) => {
-            // Typed blocks (RFC-0015 §2): their props, read for the agent.
-            const d = b.type.startsWith("directive:") ? parseDirective(b.markdown) : undefined;
-            return d ? { ...b, props: directiveProps(ctx.store.blocks.get(d.name), d.attrs) } : b;
-          }),
-        };
-      },
+      handler: readBody,
     },
     {
       name: "edit_body",
@@ -535,7 +544,8 @@ export function bodyTools(): ToolDefinition[] {
         added: { type: "array", items: { type: "string" } },
         removed: { type: "array", items: { type: "string" } },
         words: obj({ added: { type: "integer" }, removed: { type: "integer" } }),
-        unknownBlocks: { type: "array", items: { type: "string" } },
+        unknownBlocks,
+        warnings: catalogWarnings,
         snapshot: SNAPSHOT,
         proposal: obj({ id: { type: "string" }, status: { type: "string" } }, ["id", "status"]),
       }),

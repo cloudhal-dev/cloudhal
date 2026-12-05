@@ -242,7 +242,7 @@ export function catalogSuite(label: string, factory: StoreFactory): void {
         { onCatalog: (r) => (report = r) },
       );
       expect(edited.title).toBe("Home, renamed");
-      expect(report?.unknownBlocks).toEqual(["pricing-table"]);
+      expect(report?.unknownBlocks).toEqual(["Hologram", "pricing-table"]);
       // Editing the stale block under its stored name is checked against today's schema.
       const retold = edited.sections.map((s) =>
         s.id === "sec_t0000001" ? component(s.id, "testimonial", { quote: "No" }) : s,

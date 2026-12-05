@@ -14,14 +14,15 @@
  * - **Refusals.** A fresh name the site's renderer does not draw yet: 409 `catalog_unsupported`. A
  *   fresh name no registry of the site knows: 422 `unknown_component`. Both list the nearest names
  *   the site knows (`details.issues[].alternatives`).
- * - **Kept and reported** (`CatalogReport.unknownBlocks`): names a carry-over writer brings
- *   (`carryOver`), stored ones, and fresh unknown ones under the rollback flag
- *   (`unknownComponents: "keep"`). Experimental and deprecated entries are saved with `warnings`.
+ * - **Kept and reported** (`CatalogReport.unknownBlocks`, block types and surface components):
+ *   names a carry-over writer brings (`carryOver`), stored ones, and fresh unknown ones under the
+ *   rollback flag (`unknownComponents: "keep"`). Experimental and deprecated entries are saved
+ *   with `warnings`.
  */
 import type { ContentEntry, Section } from "@cloudhal/core-contracts";
 import { bodyDirectives, unknownBlockTypes } from "../body-blocks.ts";
 import { InvariantError } from "../errors.ts";
-import { createCatalog } from "../surfaces/catalog/index.ts";
+import { type Catalog, createCatalog } from "../surfaces/catalog/index.ts";
 import { siteCatalogOf } from "../surfaces/catalog/support.ts";
 import {
   type CatalogUse,
@@ -122,13 +123,18 @@ export async function checkCatalog(
   if (w.sections) checkComponentSections(catalog, w.sections.next, w.where, changed);
   if (w.markdown && w.markdown.next !== w.markdown.stored)
     checkBodyDirectives(catalog, w.markdown.next, w.where);
-  options.onCatalog?.({
-    warnings: verdict.warnings,
-    unknownBlocks: unknownBlockTypes(site.blocks, {
-      sections: w.sections?.next,
-      markdown: w.markdown?.next,
-    }),
-  });
+  options.onCatalog?.({ warnings: verdict.warnings, unknownBlocks: unknownNames(catalog, w) });
+}
+
+/** Every block type, directive and surface component the written node uses that `catalog` lacks. */
+function unknownNames(catalog: Catalog, w: CatalogWrite): string[] {
+  const names = new Set(
+    unknownBlockTypes(catalog.blocks, { sections: w.sections?.next, markdown: w.markdown?.next }),
+  );
+  for (const s of w.sections?.next ?? [])
+    if (s.kind === "surface")
+      for (const c of s.components) if (!catalog.get(c.component)) names.add(c.component);
+  return [...names].sort();
 }
 
 /** An entry's markdown body: its changed blocks and fresh names, against the site's catalog. */
