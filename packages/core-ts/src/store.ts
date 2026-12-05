@@ -114,6 +114,7 @@ import {
   type SnapshotInput,
 } from "./store/types.ts";
 import { checkReservedPath, diffNodeRefs } from "./store/validation.ts";
+import type { CatalogSupport } from "./surfaces/catalog/support.ts";
 
 export type { TranslationGroup, TranslationMember } from "./store/translations.ts";
 export type {
@@ -152,6 +153,7 @@ export class SiteGraphStore {
     this.themeSettings = options.themeSettings;
     this.themeDesign = options.themeDesign;
     this.fieldTypes = options.fieldTypes;
+    this.catalog = options.catalog;
     this.#onPublished = options.onPublished;
     this.#onHookError = options.onHookError ?? ((e) => console.error("onPublished failed:", e));
     this.proposals = new BodyProposals({
@@ -213,13 +215,11 @@ export class SiteGraphStore {
   readonly #onPublished: SiteGraphStoreOptions["onPublished"];
   readonly #onHookError: (error: unknown) => void;
   readonly #gates: GateSupport | undefined;
-  /** RFC-0015: the block types component sections are checked against. */
-  readonly blocks: BlockRegistry;
-  /** RFC-0017: the theme's design settings, when it declares any. */
-  readonly themeSettings: PropsSchema | undefined;
+  readonly blocks: BlockRegistry; // RFC-0015: what component sections are checked against
+  readonly themeSettings: PropsSchema | undefined; // RFC-0017: the theme's design settings
   readonly themeDesign: string | undefined; // RFC-0021: the theme's DESIGN.md, when it ships one
-  /** RFC-0045 §1: reads reference and repeater fields (absent: both types refused). */
-  readonly fieldTypes: FieldTypeSupport | undefined;
+  readonly fieldTypes: FieldTypeSupport | undefined; // RFC-0045 §1 (absent: both types refused)
+  readonly catalog: CatalogSupport | undefined; // RFC-0051 §3: the site's catalog (reads, D1)
 
   /** S15: the renderer confirmed it enforces gates (`version` 2: derived gates). Imports ask too. */
   async gatesEnforced(siteId: string, version = 1): Promise<boolean> {

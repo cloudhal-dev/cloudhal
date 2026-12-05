@@ -33,6 +33,16 @@ export {
   PRIMITIVES,
 } from "./surfaces/catalog/index.ts";
 export {
+  type ArrivedManifest,
+  buildCatalogManifest,
+  type CatalogManifest,
+  type CatalogManifestBlock,
+  type CatalogManifestInput,
+  catalogManifestHash,
+  manifestBlock,
+  manifestBlockTypes,
+} from "./surfaces/catalog/manifest.ts";
+export {
   AMBIENT_KINDS,
   INPUT_COMPONENTS,
   INPUT_MODEL,
@@ -53,6 +63,16 @@ export {
   removedEntry,
   type StoredProps,
 } from "./surfaces/catalog/removed.ts";
+export {
+  CATALOG_BASELINE,
+  CATALOG_SUPPORTED,
+  type CatalogHolder,
+  type CatalogSupport,
+  catalogOfSite,
+  type SiteCatalog,
+  type SiteCatalogAnswer,
+  siteCatalogOf,
+} from "./surfaces/catalog/support.ts";
 export {
   BUILT_IN_BLOCK_META,
   CATALOG_VERSION,
