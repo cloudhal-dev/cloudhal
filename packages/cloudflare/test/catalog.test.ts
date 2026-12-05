@@ -112,6 +112,16 @@ describe("catalog handshake (admin side)", () => {
     expect(held.SITE?.hash).toBe(v2.hash);
   });
 
+  it("asks features again when the caller asks fresh (the deploy audit)", async () => {
+    const m = await buildCatalogManifest({ blockTypes: [block("testimonial")] });
+    const w = siteWorker(m);
+    const support = siteCatalogSupport({ route: route(w), token: "tok", held: {}, features });
+    await support.catalog("site_a");
+    w.calls.length = 0;
+    expect((await support.catalog("site_a", { fresh: true })).hash).toBe(m.hash);
+    expect(w.calls).toEqual(["/__cloudhal/features"]);
+  });
+
   it("a restarted isolate holds nothing: 1.0 and the admin's bundle until it asks", async () => {
     const m = await buildCatalogManifest({ blockTypes: [block("testimonial")] });
     const w = siteWorker(m);

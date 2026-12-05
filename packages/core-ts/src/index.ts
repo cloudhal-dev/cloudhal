@@ -31,6 +31,26 @@ export {
 export * from "./body-blocks.ts";
 export * from "./body-index.ts";
 export * from "./body-ops.ts";
+export {
+  BROKEN_BLOCKS_MAX_IDS,
+  BROKEN_BLOCKS_PAGE_LIMIT,
+  type BrokenBlock,
+  type BrokenBlocksPage,
+  type BrokenBlocksQuery,
+  type BrokenBlocksState,
+  type BrokenNodeKind,
+  checkPublishedBlocks,
+  droppingEntries,
+  entriesWithDrops,
+  listBrokenBlocks,
+  PUBLISHED_CHECK_CAP,
+  type PublishedBlocksCounts,
+  REPAIR_BLOCKS_MIGRATION,
+  type RepairBlocksOptions,
+  type RepairBlocksResult,
+  type RepairedNode,
+  repairBrokenBlocks,
+} from "./broken-blocks/index.ts";
 export * from "./bundles.ts";
 export * from "./cache-purge.ts";
 export * from "./cache-tags.ts";

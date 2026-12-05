@@ -7,9 +7,10 @@
  * - **Held in isolate memory** (ADR-0012), keyed by binding: the version, the hash and a registry
  *   built from the manifest's data. Nothing awaited across requests is kept; a restarted isolate
  *   holds nothing, so every binding counts as catalog 1.0 with the admin's bundle until asked.
- * - **When it asks.** With nothing held, or when a caller names a block or primitive the held
- *   manifest lacks, it asks `/__cloudhal/features` again; a `catalog.hash` other than the held one
- *   refetches `GET /__cloudhal/catalog`. Otherwise the held registry answers without a request.
+ * - **When it asks.** With nothing held, when a caller names a block or primitive the held
+ *   manifest lacks, or when the caller asks `fresh` (the deploy audit, RFC-0051 §4), it asks
+ *   `/__cloudhal/features` again; a `catalog.hash` other than the held one refetches
+ *   `GET /__cloudhal/catalog`. Otherwise the held registry answers without a request.
  * - **On arrival** the manifest must fit its contract and every block passes `checkBlockType`
  *   (`manifestBlockTypes`); a block that does not is left out and logged.
  * - **No answer**: catalog 1.0 and the admin's own bundle, never remembered, so deploying the site
@@ -134,7 +135,7 @@ export function siteCatalogSupport(options: {
       // from here on a site Worker serves the site: without its manifest, the answer is unconfirmed
       if (!options.token) return CATALOG_UNCONFIRMED;
       const held = options.held[r.key];
-      if (held && knowsAll(held, ask?.names)) return answerOf(held);
+      if (held && !ask?.fresh && knowsAll(held, ask?.names)) return answerOf(held);
       let feature: CatalogFeature | undefined;
       try {
         feature = await options.features(r.fetch, options.token);

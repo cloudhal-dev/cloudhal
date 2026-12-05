@@ -44,11 +44,15 @@ export interface CatalogSupport {
   /**
    * The catalog of the renderer serving `siteId`. `names` are the block or component names the
    * caller is about to use: one the held manifest lacks makes the admin ask the site again.
+   * `fresh` asks the site whatever is held (the deploy audit, RFC-0051 §4, after a deploy).
    */
-  catalog(
-    siteId: string,
-    options?: { readonly names?: readonly string[] },
-  ): Promise<SiteCatalogAnswer>;
+  catalog(siteId: string, options?: CatalogAsk): Promise<SiteCatalogAnswer>;
+}
+
+/** What a caller asks `CatalogSupport.catalog` for. */
+export interface CatalogAsk {
+  readonly names?: readonly string[];
+  readonly fresh?: boolean;
 }
 
 /** Node and the playground: the renderer is this process, at this release's catalog. */
@@ -97,7 +101,7 @@ export interface CatalogHolder {
 export async function siteCatalogOf(
   store: CatalogHolder,
   siteId: string,
-  options?: { readonly names?: readonly string[] },
+  options?: CatalogAsk,
 ): Promise<SiteCatalog> {
   const answer = store.catalog ? await store.catalog.catalog(siteId, options) : CATALOG_BASELINE;
   const drawn = answer.primitives ? new Set(answer.primitives) : undefined;
