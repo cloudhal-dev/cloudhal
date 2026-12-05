@@ -76,6 +76,8 @@ const PASSED_VARS = [
   // RFC-0048: agents' upload links off, or their cap per file.
   "CLOUDHAL_AGENT_UPLOADS",
   "CLOUDHAL_AGENT_UPLOAD_BYTES",
+  // RFC-0051 §3's rollback flag: `keep` keeps fresh unknown components instead of a 422.
+  "CLOUDHAL_CATALOG_UNKNOWN",
 ];
 
 /**

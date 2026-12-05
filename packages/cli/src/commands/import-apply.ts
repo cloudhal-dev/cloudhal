@@ -133,6 +133,8 @@ export async function applyImport(
     mode: options.mode,
     // RFC-0045 §1: the local renderer reads reference and repeater fields (`openLocalStore`).
     fieldTypes: local.store.fieldTypes,
+    // RFC-0051 §3: the local catalog; another theme's names are kept and reported.
+    catalog: local.store,
   });
   const after =
     before && options.bracket

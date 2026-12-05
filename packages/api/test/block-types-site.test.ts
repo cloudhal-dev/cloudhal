@@ -47,7 +47,9 @@ describe("block types of the site's renderer (RFC-0051 §3)", () => {
       },
     });
     expect(names).toEqual(["callout", "button", "embed", "faq", "menu-card"]);
-    expect(asked).toHaveLength(1);
+    // The seed's writes ask too (RFC-0051 D2's checkCatalog); the listing once more.
+    expect(asked.length).toBeGreaterThan(1);
+    expect(new Set(asked).size).toBe(1);
   });
 
   it("no answer: the installation's bundle", async () => {

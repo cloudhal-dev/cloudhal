@@ -224,6 +224,8 @@ export async function pullSite(options: SyncOptions): Promise<{ message: string 
       log,
       // RFC-0045 §1: the local renderer reads reference and repeater fields (`openLocalStore`).
       fieldTypes: local.store.fieldTypes,
+      // RFC-0051 §3: refused when the local renderer cannot draw a component the site uses.
+      catalog: local.store,
     });
     const message = JSON.stringify(result);
     log(`pulled: ${message}`);

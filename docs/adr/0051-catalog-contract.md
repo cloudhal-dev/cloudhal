@@ -104,4 +104,4 @@ The component and block catalog that agents build pages from has no version and 
 Mitigations:
 - the re-ask rules;
 - pure, tested migrations;
-- a one-release flag that turns the 422 back into keep-and-report.
+- a one-release flag (`CLOUDHAL_CATALOG_UNKNOWN=keep`, the store option `unknownComponents`) that turns the 422 back into keep-and-report.

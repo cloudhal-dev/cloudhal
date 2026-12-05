@@ -18,7 +18,7 @@
  */
 
 import { effectiveDesign } from "@cloudhal/core-ts/design";
-import { createCatalog } from "@cloudhal/core-ts/surfaces";
+import { catalogOfSite, siteCatalogOf } from "@cloudhal/core-ts/surfaces";
 import { previewDoc, type RenderDeps } from "@cloudhal/mcp-server/tools";
 import { Hono } from "hono";
 import { AiError, type AiEvent, type AiTransport } from "../ai/client.ts";
@@ -338,7 +338,7 @@ export function aiRoutes(deps: AiDeps | undefined): Hono<Env> {
               transport: t,
               model: settings.model,
               gateway: settings.gateway,
-              catalog: createCatalog({ name: site.theme.name, blocks: graph.blocks }),
+              catalog: catalogOfSite(site.theme.name, await siteCatalogOf(graph, siteId)),
               siteId,
               pageId,
               actor,
