@@ -7,6 +7,7 @@
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
 import type { GateSupport } from "./availability.ts";
 import type { FieldTypeSupport } from "./references/definitions.ts";
+import type { CatalogHolder } from "./surfaces/catalog/support.ts";
 
 export interface StoragePair {
   sql: SqlDriver;
@@ -39,12 +40,20 @@ export interface CopySiteOptions {
    * bundle defining them is refused (`fields_unsupported`), unlike `gates`.
    */
   fieldTypes?: FieldTypeSupport | undefined;
+  /**
+   * RFC-0051 §3: the target's catalog (its store: `blocks` and `catalog`). A bundle using an entry
+   * the target's renderer does not draw yet is refused (`catalog_unsupported`); names it does not
+   * know are kept and reported (`unknownBlocks`). Without it: catalog 1.0 and the built-ins.
+   */
+  catalog?: CatalogHolder | undefined;
 }
 
 export interface CopySiteResult {
   nodes: { inserted: number; deleted: number; unchanged: boolean };
   snapshots: number;
   blobs: number;
+  /** RFC-0051 §3: names the target's catalog does not know, kept as they are. */
+  unknownBlocks?: string[];
 }
 
 export class SyncConflictError extends Error {

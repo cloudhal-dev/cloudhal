@@ -8,6 +8,7 @@ import type { BlockRegistry, PropsSchema } from "./blocks.ts";
 import { rebuildListValues } from "./list-values/backfill.ts";
 import { FIELDS_SUPPORTED } from "./references/definitions.ts";
 import { rebuildEntryRefs } from "./references/rebuild-job.ts";
+import { unknownComponentsFrom } from "./store/catalog-check.ts";
 import { SiteGraphStore, type SiteGraphStoreOptions } from "./store.ts";
 import { CATALOG_SUPPORTED } from "./surfaces/catalog/support.ts";
 
@@ -60,6 +61,9 @@ export async function openLocalStore(
     gates: GATES_ENFORCED,
     fieldTypes: FIELDS_SUPPORTED,
     catalog: CATALOG_SUPPORTED,
+    // RFC-0051 "Rollback": `CLOUDHAL_CATALOG_UNKNOWN=keep` keeps fresh unknown names (until the
+    // next minor release); the 422 otherwise.
+    unknownComponents: unknownComponentsFrom(process.env.CLOUDHAL_CATALOG_UNKNOWN),
     ...(options.blocks ? { blocks: options.blocks } : {}),
     ...(options.themeSettings ? { themeSettings: options.themeSettings } : {}),
     ...(options.themeDesign ? { themeDesign: options.themeDesign } : {}),

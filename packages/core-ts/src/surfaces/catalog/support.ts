@@ -10,8 +10,9 @@
  * - Without the option (or a site with no site Worker) the answer is `UNSTAMPED_VERSION` with the
  *   store's own registry: what an old site Worker or a restarted isolate counts as.
  *
- * Phase D1 uses it for reads only (`get_catalog`, `list_block_types`, `/block-types`, Studio). The
- * writers still validate against `SiteGraphStore.blocks` (D2: `checkCatalog`). Worker-safe.
+ * Reads (`get_catalog`, `list_block_types`, `/block-types`, Studio) and, since phase D2, the
+ * writers' `checkCatalog` (`../../store/catalog-check.ts`) and the bundle asserts
+ * (`../../sync-catalog.ts`) use it. Worker-safe.
  */
 import type { BlockRegistry } from "../../blocks.ts";
 import { type Catalog, createCatalog, PRIMITIVES } from "./index.ts";
@@ -58,6 +59,8 @@ export interface SiteCatalog {
   readonly blocks: BlockRegistry;
   /** Primitives not to offer: the theme's `omit` and any the site's renderer does not draw. */
   readonly omit: readonly string[];
+  /** Of those, the primitives the site's renderer does not draw (an older release's renderer). */
+  readonly unsupported: readonly string[];
   /** `site`: from the site's manifest; `bundle`: the store's own registry. */
   readonly source: "site" | "bundle";
 }
@@ -83,6 +86,7 @@ export async function siteCatalogOf(
     ...(answer.hash ? { hash: answer.hash } : {}),
     blocks: answer.blocks ?? store.blocks,
     omit: [...new Set([...(answer.omit ?? []), ...missing])],
+    unsupported: missing,
     source: answer.blocks ? "site" : "bundle",
   };
 }

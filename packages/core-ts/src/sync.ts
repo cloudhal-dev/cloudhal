@@ -182,6 +182,7 @@ export async function importSite(
     nodes: { inserted: writes.inserted, deleted: writes.deleted, unchanged: plan.unchanged },
     snapshots: writes.snapshots.length,
     blobs: writes.blobs.length,
+    ...(plan.unknownBlocks ? { unknownBlocks: plan.unknownBlocks } : {}),
   };
 }
 
