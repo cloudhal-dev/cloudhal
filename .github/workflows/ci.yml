@@ -43,6 +43,8 @@ jobs:
       - run: node scripts/font-fallbacks.ts --check
       # RFC-0050 §4: the generated platform.css matches its sources.
       - run: node scripts/platform-css.ts --check
+      # RFC-0052 §7: generated runtime modules match runtime-src and lock.json (served bytes never change under a name).
+      - run: node scripts/runtime-modules.ts --check
       - run: node scripts/mcp-tools-doc.ts --check
       # RFC-0039 invariant 7: the committed demo archive's content (its manifest), not its gzip bytes.
       - run: node scripts/demo-archive.ts --check
