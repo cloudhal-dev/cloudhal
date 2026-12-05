@@ -94,6 +94,15 @@ try {
     JSON.stringify({ ...pkg, overrides: transitive }, null, 2),
   );
   run("npm", ["install", "--no-audit", "--no-fund"], site);
+  // RFC-0054 §8: the catalog's docs ship with the installed version, behind their export.
+  const llms = execFileSync(
+    process.execPath,
+    ["-p", 'require.resolve("@cloudhal/core-ts/docs/catalog/llms.txt")'],
+    { cwd: path.join(site, "node_modules/@cloudhal/cli"), encoding: "utf8" },
+  ).trim();
+  if (!(await readFile(llms, "utf8")).startsWith("# Cloudhal surface catalog"))
+    throw new Error(`@cloudhal/core-ts/docs/catalog/llms.txt is not the catalog's (${llms})`);
+  console.log("✓ the catalog docs ship in @cloudhal/core-ts");
   await directPeersInstall(path.join(tmp, "direct-peers"), overrides);
   run("npx", ["cloudhal", "snapshot", "--publish", "--label", "smoke"], site);
   run("npx", ["cloudhal", "build"], site);

@@ -75,6 +75,7 @@ export default defineConfig({
           label: "Reference",
           items: [
             { label: "CLI", link: "/docs/reference/cli" },
+            { label: "Surface catalog", link: "/docs/reference/catalog" },
             { label: "JSON Schemas v1", link: "/schemas/v1/index.json" },
             { label: "Cloudhal-Fetch", link: "/fetch" },
             { label: "llms.txt", link: "/llms.txt" },

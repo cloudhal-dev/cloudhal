@@ -99,6 +99,7 @@ const docsIndex: SitePage = {
 ## Reference
 
 - [CLI](/docs/reference/cli), generated from \`cloudhal --help\`.
+- [Surface catalog](/docs/reference/catalog): every built-in component, what it is for, its props, accessibility and behaviour without JavaScript; generated from the catalog's specs.
 - [JSON Schemas v1](/schemas/v1/index.json).
 
 ## How Cloudhal is built

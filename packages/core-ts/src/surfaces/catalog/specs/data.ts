@@ -13,14 +13,47 @@ export const CHART = definePrimitive({
   category: "content",
   props: schema(
     {
-      kind: { type: "string", enum: ["bar", "line", "area", "donut"] },
-      title: label(120),
-      data: { type: "array", items: { type: "string" }, maxItems: 50 },
-      x: { type: "string", minLength: 1, maxLength: 60 },
+      kind: {
+        type: "string",
+        enum: ["bar", "line", "area", "donut"],
+        description: {
+          en: "bar (the default) compares categories, line or area shows change over time, donut parts of a whole (one series).",
+          tr: "bar (varsayılan) kategorileri karşılaştırır, line ve area zamanla değişimi, donut bütünün parçalarını gösterir (tek seri).",
+        },
+      },
+      title: {
+        ...label(120),
+        description: {
+          en: "The chart's heading and its drawing's accessible name; say what is measured (e.g. Readers per month).",
+          tr: "Grafiğin başlığı ve çiziminin erişilebilir adı; neyin ölçüldüğünü söyleyin (ör. Aylık okur sayısı).",
+        },
+      },
+      data: {
+        type: "array",
+        items: { type: "string" },
+        maxItems: 50,
+        description: {
+          en: "Bind it ({path}) to a list of objects in the surface's data, one per category (at most 50).",
+          tr: "Yüzey verisindeki nesne listesine {path} ile bağlayın; her kategori için bir nesne (en çok 50).",
+        },
+      },
+      x: {
+        type: "string",
+        minLength: 1,
+        maxLength: 60,
+        description: {
+          en: "The field of each row that names its category, shown along the axis (e.g. month).",
+          tr: "Her satırda kategoriyi adlandıran alan; eksen boyunca görünür (ör. month).",
+        },
+      },
       series: {
         type: "array",
         minItems: 1,
         maxItems: 6,
+        description: {
+          en: "1–6 number fields to draw, each with a label for the legend and the data table; donut uses only the first.",
+          tr: "Çizilecek 1–6 sayı alanı, her biri gösterge ve veri tablosu için bir label ile; donut yalnızca ilkini kullanır.",
+        },
         items: {
           type: "object",
           additionalProperties: false,
@@ -31,10 +64,37 @@ export const CHART = definePrimitive({
           },
         },
       },
-      unit: { type: "string", maxLength: 20 },
-      stacked: { type: "boolean" },
-      height: { type: "string", enum: ["s", "m", "l"] },
-      caption: { type: "string", maxLength: 300 },
+      unit: {
+        type: "string",
+        maxLength: 20,
+        description: {
+          en: "A short unit shown after each value in tooltips, a donut's total and the data table, not on the axis (e.g. kg, %).",
+          tr: "İpuçlarında, halkanın toplamında ve veri tablosunda her değerin ardında görünen kısa birim; eksende değil (ör. kg, %).",
+        },
+      },
+      stacked: {
+        type: "boolean",
+        description: {
+          en: "Stacks bar or area series on one another to show their total; a line chart ignores it.",
+          tr: "Çubuk veya alan serilerini toplamlarını göstermek için üst üste dizer; çizgi grafik yok sayar.",
+        },
+      },
+      height: {
+        type: "string",
+        enum: ["s", "m", "l"],
+        description: {
+          en: "The drawing's height: s is short, m (the default) medium, l tall; it scales with the width.",
+          tr: "Çizimin yüksekliği: s kısa, m (varsayılan) orta, l uzun; genişlikle birlikte ölçeklenir.",
+        },
+      },
+      caption: {
+        type: "string",
+        maxLength: 300,
+        description: {
+          en: "A note under the chart, such as where the numbers come from.",
+          tr: "Grafiğin altında bir not; örneğin sayıların kaynağı.",
+        },
+      },
     },
     ["title", "data", "x", "series"],
   ),
@@ -50,6 +110,29 @@ export const CHART = definePrimitive({
   },
   since: "1.0",
   stability: "stable",
+  intent: {
+    job: "show",
+    needs: [
+      "show numbers as a bar, line, area or donut chart",
+      "show change over time or parts of a whole",
+    ],
+    not: "exact values the reader looks up → Table; one headline number → Stat",
+    suggestFor: ["Graph", "BarChart", "LineChart", "PieChart"],
+    cues: ["chart", "graph", "trend", "growth", "statistics", "percentage"],
+  },
+  docs: {
+    summary:
+      "A bar, line, area or donut chart drawn as SVG on the server from rows in the surface's data, with its numbers in a table the reader can open.",
+    tier: "extended",
+    topics: ["bindings"],
+    dont: [
+      "Don't draw a chart for one or two numbers → Stat",
+      "Don't use donut for more than six parts or more than one series",
+      "Don't draw a chart from made-up numbers",
+    ],
+    a11y: "A figure whose figcaption is the title; the SVG is role img named by the title, every bar, point or slice has a title with its value, and a details element holds the same numbers as a table with row and column headers.",
+    noJs: "Everything shows: the chart and its data table are drawn on the server; a live surface redraws it when its data changes only where scripts run.",
+  },
   slot: "chart",
   parts: {
     root: { tag: "figure", legacyClass: "ch-chart" },
@@ -79,12 +162,30 @@ export const TABLE = definePrimitive({
   category: "content",
   props: schema(
     {
-      caption: label(160),
-      rows: { type: "array", items: { type: "string" }, maxItems: 50 },
+      caption: {
+        ...label(160),
+        description: {
+          en: "The table's name, shown above it and read by screen readers (e.g. Plans compared).",
+          tr: "Tablonun adı; üstünde görünür, ekran okuyucular okur (ör. Planların karşılaştırması).",
+        },
+      },
+      rows: {
+        type: "array",
+        items: { type: "string" },
+        maxItems: 50,
+        description: {
+          en: "Bind it ({path}) to a list of objects in the surface's data, one per row (at most 50).",
+          tr: "Yüzey verisindeki nesne listesine {path} ile bağlayın; her satır için bir nesne (en çok 50).",
+        },
+      },
       columns: {
         type: "array",
         minItems: 1,
         maxItems: 8,
+        description: {
+          en: "1–8 columns in order: field and label, then align, format (number, currency, percent, date), digits and hideOnPhone.",
+          tr: "Sırayla 1–8 sütun: field ve label, ardından align, format (number, currency, percent, date), digits ve hideOnPhone.",
+        },
         items: {
           type: "object",
           additionalProperties: false,
@@ -109,8 +210,18 @@ export const TABLE = definePrimitive({
           field: { type: "string", minLength: 1, maxLength: 60 },
           equals: { type: "string", maxLength: 120 },
         },
+        description: {
+          en: "Tints the rows whose field equals this value (e.g. the recommended plan); visual only, so say why in the table.",
+          tr: "field'ı bu değere eşit satırları renklendirir (ör. önerilen plan); yalnızca görseldir, nedenini tabloda söyleyin.",
+        },
       },
-      striped: { type: "boolean" },
+      striped: {
+        type: "boolean",
+        description: {
+          en: "Shades every other row, which helps reading across wide tables.",
+          tr: "Satırları birer atlayarak gölgeler; geniş tablolarda satırı izlemeyi kolaylaştırır.",
+        },
+      },
     },
     ["caption", "rows", "columns"],
   ),
@@ -128,6 +239,28 @@ export const TABLE = definePrimitive({
   },
   since: "1.0",
   stability: "stable",
+  intent: {
+    job: "compare",
+    needs: [
+      "compare items side by side in rows and columns",
+      "list plans, prices or specs with exact values",
+    ],
+    not: "a trend or share at a glance → Chart; a few items with pictures → Grid of Cards",
+    suggestFor: ["DataTable", "DataGrid", "ComparisonTable"],
+    cues: ["table", "compare", "comparison", "pricing", "specs", "columns"],
+  },
+  docs: {
+    summary:
+      "A real table of rows from the surface's data with formatted columns; on phones each row becomes a card.",
+    tier: "extended",
+    topics: ["bindings"],
+    dont: [
+      "Don't fake a table with Markdown or a Grid of Text",
+      "Don't show more than four columns on phones; give the skippable ones hideOnPhone",
+    ],
+    a11y: "A native table: caption is its caption element and every column has a header (th scope col). highlight and striped are visual only. On phones the header row is visually hidden and each cell shows its column's label.",
+    noJs: "Everything shows: the table is drawn on the server.",
+  },
   slot: "table",
   parts: {
     // The scroll wrapper; the table itself is the `table` part.

@@ -4,6 +4,7 @@
  * markup derive from. A spec is a `PrimitiveType` plus its `CatalogEntryMeta`, so every consumer
  * of the catalog keeps working. Data and pure functions only, Worker-safe.
  */
+import type { PrimitiveDocs, PrimitiveIntent } from "./intent.ts";
 import type { PrimitiveType } from "./props.ts";
 import type { CatalogEntryMeta } from "./version.ts";
 
@@ -77,14 +78,6 @@ export interface Traits {
   /** Reserved for RFC-0053. */
   readonly formControl?: true;
 }
-
-/** RFC-0054 §1: what a primitive is for. A placeholder until that RFC lands. */
-// biome-ignore lint/suspicious/noEmptyInterface: filled by RFC-0054.
-export interface PrimitiveIntent {}
-
-/** RFC-0054 §1: a primitive's documentation. A placeholder until that RFC lands. */
-// biome-ignore lint/suspicious/noEmptyInterface: filled by RFC-0054.
-export interface PrimitiveDocs {}
 
 export interface PrimitiveSpec<S = unknown> extends PrimitiveType, CatalogEntryMeta {
   /**

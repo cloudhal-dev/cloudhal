@@ -33,6 +33,16 @@ export {
   PRIMITIVES,
 } from "./surfaces/catalog/index.ts";
 export {
+  JOB_TITLES,
+  JOBS,
+  type Job,
+  NEED_MAX,
+  type PrimitiveDocs,
+  type PrimitiveIntent,
+  TOPIC_IDS,
+  type TopicId,
+} from "./surfaces/catalog/intent.ts";
+export {
   type ArrivedManifest,
   buildCatalogManifest,
   type CatalogManifest,
@@ -104,6 +114,15 @@ export {
   UNSTAMPED_VERSION,
 } from "./surfaces/catalog/version.ts";
 export { checkPageSurfaces, checkSurface, type SurfaceCheck } from "./surfaces/checks/index.ts";
+export {
+  CATALOG_DOCS_DIR,
+  COMPONENTS_MD,
+  catalogDocFiles,
+  catalogLlmsTxt,
+  componentDoc,
+  componentsByIntent,
+  specsByJob,
+} from "./surfaces/docs/index.ts";
 export {
   componentSectionDrop,
   DROP_ISSUES,
