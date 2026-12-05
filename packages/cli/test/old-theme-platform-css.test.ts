@@ -135,11 +135,21 @@ const TABS_PAST_8 = {
   ".ch-tabs[data-overflow] > .ch-tabs__tab": ["display"],
 };
 
+/**
+ * #413 P0: a popover's gap from its trigger is logical. In a left-to-right page it lands on the side
+ * the copy's own unlayered margin already sets, so nothing changes; in a right-to-left page it
+ * mirrors to the side the popover now opens on.
+ */
+const POPOVER_SIDES = {
+  '.ch-popover[data-placement="end"]': ["margin-inline-start"],
+  '.ch-popover[data-placement="start"]': ["margin-inline-end"],
+};
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
-  "v0.3.10": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...TABS_PAST_8 },
-  "v0.4.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...TABS_PAST_8 },
-  "v0.5.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...TABS_PAST_8 },
-  "v0.8.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...TABS_PAST_8 },
+  "v0.3.10": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...TABS_PAST_8, ...POPOVER_SIDES },
+  "v0.4.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...TABS_PAST_8, ...POPOVER_SIDES },
+  "v0.5.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...TABS_PAST_8, ...POPOVER_SIDES },
+  "v0.8.0": { ...KIT_LAYOUT, ...SCROLLY_PANEL, ...NO_IMPORTANT, ...TABS_PAST_8, ...POPOVER_SIDES },
 };
 
 describe("what platform.css fills in for old theme copies", () => {

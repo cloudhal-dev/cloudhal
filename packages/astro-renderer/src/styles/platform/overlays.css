@@ -76,7 +76,7 @@ html:has(dialog:modal) {
 .ch-popover {
   margin: 0;
   inset: auto;
-  position-area: bottom span-right;
+  position-area: block-end span-inline-end;
   position-try-fallbacks: flip-block, flip-inline;
   margin-block-start: 8px;
   width: 18rem;
@@ -95,16 +95,18 @@ html:has(dialog:modal) {
   width: 26rem;
 }
 .ch-popover[data-placement="top"] {
-  position-area: top span-right;
+  position-area: block-start span-inline-end;
   margin-block: 0 8px;
 }
 .ch-popover[data-placement="start"] {
-  position-area: left span-bottom;
-  margin: 0 8px 0 0;
+  position-area: inline-start span-block-end;
+  margin: 0;
+  margin-inline-end: 8px;
 }
 .ch-popover[data-placement="end"] {
-  position-area: right span-bottom;
-  margin: 0 0 0 8px;
+  position-area: inline-end span-block-end;
+  margin: 0;
+  margin-inline-start: 8px;
 }
 .ch-popover > * + * {
   margin-block-start: 0.75rem;
