@@ -62,6 +62,37 @@ describe("surface tools", () => {
     expect(r.tiers.stable).toEqual(expect.arrayContaining(["Stack", "callout"]));
   });
 
+  it("get_catalog gives a tier and the chunks and topics asked for (RFC-0054 §3)", async () => {
+    type Answer = {
+      instructions: string;
+      detail: string;
+      topics: string[];
+      included: { components: string[]; topics: string[] };
+      unknown: string[];
+      tokens: number;
+    };
+    const full = (await call("get_catalog", { siteId })) as Answer;
+    expect(full.detail).toBe("full");
+    const core = (await call("get_catalog", {
+      siteId,
+      detail: "core",
+      components: ["Carousel", "callout", "Slideshow"],
+      topics: ["motion"],
+    })) as Answer;
+    expect(core.tokens).toBeLessThan(full.tokens);
+    expect(core.instructions).toContain("### Carousel (");
+    expect(core.instructions).toContain("### callout (");
+    expect(core.instructions).toContain("## Topic: motion");
+    expect(core.instructions).not.toContain("## Topic: icons");
+    expect(core.included.topics).toEqual(["motion"]);
+    expect(core.unknown).toEqual(["Slideshow"]);
+    expect(core.topics).toContain("calculators");
+    // The index names the theme's blocks too, by their description.
+    const index = (await call("get_catalog", { siteId, detail: "index" })) as Answer;
+    expect(index.instructions).toContain("- callout");
+    expect(index.instructions).not.toContain("## Rules");
+  });
+
   it("patch_draft builds a surface over calls, repairs and reports, and snapshots", async () => {
     const first = (await call("patch_draft", {
       siteId,

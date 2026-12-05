@@ -105,6 +105,9 @@ describe("Build model eval", () => {
     });
     // prose is set aside; the broken step is refused, the misspelt component repaired
     expect(sloppy).toMatchObject({ finished: true, steps: 1, refused: 1, repairs: 1, rounds: 2 });
+    // RFC-0054 §4: a model call per round, and the system prompt's estimated size
+    expect(sloppy.modelCalls).toBe(2);
+    expect(sloppy.promptEstimate).toBeGreaterThan(1000);
     expect(sloppy.samples[0]).toMatch(/one component has id "root"/);
     const broken = await runBuildEvalOnce({
       transport,
@@ -120,6 +123,11 @@ describe("Build model eval", () => {
     expect(summary.map((s) => s.model)).toEqual(["good", "sloppy", "broken"]);
     expect(summary[1]).toMatchObject({ acceptance: 0.5, refusalsPerTurn: 1, repairsPerTurn: 1 });
     expect(buildEvalTable(summary)).toContain("| `good` | 1/1 | 100% |");
+    expect(summary[1]).toMatchObject({ modelCallsPerTurn: 2 });
+    expect(summary[1]?.inputTokensPerTurn).toBeGreaterThanOrEqual(0);
+    expect(buildEvalTable(summary)).toContain(
+      "| Input tokens/turn | Output tokens/turn | Calls/turn |",
+    );
   });
 
   it("holds a step that waits for a later one, and writes them together", async () => {

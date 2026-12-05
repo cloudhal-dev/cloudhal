@@ -12,14 +12,13 @@ import {
 } from "@cloudhal/core-ts/interop";
 import { mediaPath } from "@cloudhal/core-ts/media";
 import {
-  catalogPrompt,
-  catalogTiers,
   type PatchOp,
   patchPage,
   SURFACE_LIMITS,
   SurfacePatchError,
 } from "@cloudhal/core-ts/surfaces";
 import { catalogReport, catalogWarnings, unknownBlocks } from "./catalog-report.ts";
+import { getCatalogTool } from "./catalog-tool.ts";
 import {
   autoSnapshot,
   id,
@@ -35,50 +34,6 @@ import {
 import { assertNoHtmlSections, mcpWriter, PAGE, SNAPSHOT, siteCatalog } from "./content-shared.ts";
 import { PREVIEW_UI_URI } from "./preview-view.ts";
 import { draftCatalog, foreignA2uiCatalog } from "./surface-catalog.ts";
-
-const getCatalogTool: ToolDefinition = {
-  name: "get_catalog",
-  title: "Get the UI catalog",
-  description:
-    "The components a page surface may use on this site (RFC-0020): Cloudhal's layout, content and interactive primitives plus the theme's block types, with their props, child rules, bindings ({path}), named functions, visibility conditions and limits, as instructions to follow. Read it before building or changing surfaces with patch_draft. `catalogVersion` is the core catalog version the site's renderer draws (RFC-0051); `tiers` lists the component names by stability: prefer stable ones, and never write deprecated ones.",
-  inputSchema: obj({ siteId: id }, ["siteId"]),
-  outputSchema: obj(
-    {
-      catalog: { type: "string" },
-      catalogVersion: { type: "string" },
-      components: { type: "array", items: { type: "string" } },
-      tiers: obj(
-        {
-          stable: { type: "array", items: { type: "string" } },
-          experimental: { type: "array", items: { type: "string" } },
-          deprecated: { type: "array", items: { type: "string" } },
-        },
-        ["stable", "experimental", "deprecated"],
-      ),
-      instructions: { type: "string" },
-    },
-    ["catalog", "catalogVersion", "components", "tiers", "instructions"],
-  ),
-  annotations: {
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: false,
-  },
-  scopes: ["content:read"],
-  handler: async (a, ctx) => {
-    const site = await requireSite(ctx, a.siteId as string);
-    // RFC-0051 §3: the catalog the site's renderer draws (its manifest), at its version
-    const { catalog, version } = await siteCatalog(site, ctx);
-    return {
-      catalog: catalog.id,
-      catalogVersion: version,
-      components: catalog.names(),
-      tiers: catalogTiers(catalog.entries()),
-      instructions: catalogPrompt(catalog, site.defaultLocale),
-    };
-  },
-};
 
 const patchDraftTool: ToolDefinition = {
   name: "patch_draft",
