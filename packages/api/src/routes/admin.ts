@@ -38,6 +38,9 @@
  * - `POST /api/admin/sites/:siteId/collections/:key/fields/operations[?continue=<id>]`, `GET
  *   …/operations/:id` and `POST …/operations/:id/revert`: field operations as the operator
  *   (RFC-0041 §6, `cloudhal fields … --remote`; the same handlers as Studio's, `../field-operations.ts`)
+ * - `POST /api/admin/sites/:siteId/blocks/rename` ← {from, to, dryRun?, continued?}: a theme block's
+ *   name moved in the stored drafts, one snapshot after (RFC-0051 §2, `cloudhal blocks rename
+ *   --remote`), see `admin/blocks.ts`
  * - `GET  /api/admin/sites/:siteId/media-placeholders?all=1` → images without a placeholder, and
  *   `PUT …/media-placeholders/:assetId` ← {rev, lqip?, color?}: `cloudhal media placeholders
  *   --remote` draws them in a local Chrome (RFC-0028 §5)
@@ -58,6 +61,7 @@ import type { Env } from "../context.ts";
 import { fieldOperationHandlers } from "../field-operations.ts";
 import { aiAdminRoutes } from "./admin/ai.ts";
 import { analyticsAdminRoutes } from "./admin/analytics.ts";
+import { blocksAdminRoutes } from "./admin/blocks.ts";
 import { commentsAdminRoutes } from "./admin/comments.ts";
 import { ownerAdminRoutes } from "./admin/owner.ts";
 import { schedulesAdminRoutes } from "./admin/schedules.ts";
@@ -95,6 +99,7 @@ export function adminRoutes(
       .route("/", sitesAdminRoutes(deps))
       .route("/", siteWorkersAdminRoutes(deps))
       .route("/", siteOpsAdminRoutes())
+      .route("/", blocksAdminRoutes())
       .route(
         "/sites/:siteId/collections",
         fieldOperationHandlers(() => OPERATOR_ACTOR),

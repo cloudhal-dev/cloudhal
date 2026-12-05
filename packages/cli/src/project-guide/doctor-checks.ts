@@ -1,12 +1,14 @@
 /**
  * `cloudhal doctor`'s checks (RFC-0049 §6), one per stable code, as a dispatch table. Each returns
  * at most one finding, which collects every path (or package) the check found. Only
- * `toolchain_skew` is an error. When the project's release is newer than this CLI (`cli_behind`)
+ * `toolchain_skew` is an error. `block_name_shadows_primitive` is RFC-0051 §2's. When the project's release is newer than this CLI (`cli_behind`)
  * the platform checks are skipped, and so is `agent_files_stale`: this CLI would render older
  * agent files than the ones the project has.
  */
 import { lstat } from "node:fs/promises";
 import path from "node:path";
+import { themeBlockNameProblems } from "@cloudhal/core-ts/block-names";
+import { loadThemeBlockTypes } from "../blocks.ts";
 import { SKILL_NAMES } from "./agent-rules.ts";
 import type { DoctorContext } from "./doctor-context.ts";
 import { MANIFEST_FILE, planProjectGuide, SKILL_ROOTS } from "./guide-files.ts";
@@ -23,6 +25,7 @@ export const DOCTOR_CODES = [
   "toolchain_skew",
   "cli_behind",
   "skills_dir",
+  "block_name_shadows_primitive",
 ] as const;
 export type DoctorCode = (typeof DOCTOR_CODES)[number];
 export type DoctorLevel = "error" | "warn" | "info";
@@ -36,6 +39,7 @@ export const DOCTOR_LEVELS: Readonly<Record<DoctorCode, DoctorLevel>> = {
   toolchain_skew: "error",
   cli_behind: "warn",
   skills_dir: "info",
+  block_name_shadows_primitive: "warn",
 };
 
 export interface DoctorFinding {
@@ -162,6 +166,22 @@ async function skillsDir(ctx: DoctorContext): Promise<Found | undefined> {
   };
 }
 
+/**
+ * RFC-0051 §2: theme block types named like a lowercased primitive (`card` beside `Card`). Never
+ * an error; a `src/blocks.ts` that does not load is left to `deploy` and `dev`, which name it.
+ */
+async function blockNameShadowsPrimitive(ctx: DoctorContext): Promise<Found | undefined> {
+  const types = await loadThemeBlockTypes(ctx.projectDir).catch(() => undefined);
+  const names = (types ?? []).flatMap((t) => (typeof t?.name === "string" ? [t.name] : []));
+  const { warnings } = themeBlockNameProblems(names);
+  if (warnings.length === 0) return undefined;
+  const pairs = warnings.map((w) => `${w.name} beside ${w.primitive}`).join(", ");
+  return {
+    message: `${warnings.length} theme block type(s) read like a primitive (${pairs}): agents and Studio may mix them up; to rename one, change src/blocks.ts and theme.ts, then run \`cloudhal blocks rename <from> <to>\``,
+    paths: ["src/blocks.ts"],
+  };
+}
+
 const CHECKS: Readonly<Record<DoctorCode, Check>> = {
   manifest_missing: manifestMissing,
   platform_edited: platformEdited,
@@ -170,6 +190,7 @@ const CHECKS: Readonly<Record<DoctorCode, Check>> = {
   toolchain_skew: toolchainSkew,
   cli_behind: cliBehind,
   skills_dir: skillsDir,
+  block_name_shadows_primitive: blockNameShadowsPrimitive,
 };
 
 const RANK: Readonly<Record<DoctorLevel, number>> = { error: 0, warn: 1, info: 2 };

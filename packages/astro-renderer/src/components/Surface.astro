@@ -6,7 +6,7 @@
  */
 import type { SurfaceSection } from "@cloudhal/core-contracts";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
-import { themeRegistry } from "../blocks.ts";
+import { themeComponents, themeRegistry } from "../blocks.ts";
 import type { MediaContext } from "../media.ts";
 import { type SurfaceEntryCard, surfaceScope, surfaceTree, surfaceWrapper } from "../surfaces.ts";
 import SurfaceNode from "./SurfaceNode.astro";
@@ -18,7 +18,9 @@ interface Props {
   media?: MediaContext;
   sources?: Record<string, SurfaceEntryCard[]>;
 }
-const { section, blocks = {}, blockTypes, media, sources } = Astro.props;
+const { section, blockTypes, media, sources } = Astro.props;
+// RFC-0051 §2: a theme type a built-in shadows is drawn as the built-in.
+const blocks = themeComponents(Astro.props.blocks ?? {}, blockTypes);
 const preview = media?.preview === true;
 const tree = surfaceTree(section, { registry: themeRegistry(blockTypes), media, sources, preview });
 const [open, close] = surfaceWrapper(

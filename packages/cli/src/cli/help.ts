@@ -99,7 +99,7 @@ const CLOUDFLARE = `  cloudhal deploy [--name <base>] [--dry-run] [--jurisdictio
   cloudhal pull [--replace] [--admin-url <url>]           deployment → local site
 `;
 
-/** export, import, owner, site, migrate, fields: content and sites. */
+/** export, import, owner, site, migrate, fields, blocks: content and sites. */
 const CONTENT = `  cloudhal export [--out <file>] [--site <id>] [--no-media] [--latest-only]
                                                           one site as a .cloudhal file (RFC-0039): its graph,
                                                           snapshots and media; never user accounts, comments,
@@ -140,6 +140,11 @@ const CONTENT = `  cloudhal export [--out <file>] [--site <id>] [--no-media] [--
                                                           change a collection's typed fields with their values
                                                           (RFC-0041): snapshotted, resumable; --dry-run reports
                                                           and greps the theme; revert <id> undoes a run
+  cloudhal blocks rename <from> <to> [--dry-run] [--remote] [--admin-url <url>]
+                                                          move stored content from one theme block name to
+                                                          another declared one (RFC-0051): drafts and one
+                                                          snapshot, never a publish; built-in, primitive and
+                                                          ch- names refused; --dry-run prints the counts
 `;
 
 /** media, analytics, comments, schedules, ai, render, motion, tokens, chrome, search. */

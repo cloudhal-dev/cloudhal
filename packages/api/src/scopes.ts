@@ -97,6 +97,8 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
     "/api/admin/sites/:siteId/collections/:key/fields/operations/:operationId/revert",
     "deploy-token",
   ],
+  // RFC-0051 §2: `cloudhal blocks rename --remote`
+  ["POST", "/api/admin/sites/:siteId/blocks/rename", "deploy-token"],
   // RFC-0028 §5: `cloudhal media placeholders --remote`
   ["GET", "/api/admin/sites/:siteId/media-placeholders", "deploy-token"],
   ["PUT", "/api/admin/sites/:siteId/media-placeholders/:assetId", "deploy-token"],

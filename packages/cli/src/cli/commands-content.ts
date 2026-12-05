@@ -1,3 +1,4 @@
+import { blocksCommand } from "../commands/blocks-rename.ts";
 import {
   commentsExportCli,
   commentsImportCli,
@@ -16,7 +17,7 @@ import { describeReindex, searchReindex } from "../commands/search.ts";
 import { abortOnSignal, type CliCommand, remoteFlags, subcommands } from "./types.ts";
 
 /**
- * `cloudhal migrate`, `fields`, `media`, `search`, `comments`, `export`, `import`: the site's
+ * `cloudhal migrate`, `fields`, `blocks`, `media`, `search`, `comments`, `export`, `import`: the site's
  * content and its stores.
  */
 
@@ -220,6 +221,7 @@ const importCommand: CliCommand = async (rest, values, context) => {
 export const CONTENT_COMMANDS = {
   migrate: migrateCommand,
   fields: fieldsCommand,
+  blocks: blocksCommand,
   media: mediaCommand,
   search: searchCommand,
   comments: commentsCommand,

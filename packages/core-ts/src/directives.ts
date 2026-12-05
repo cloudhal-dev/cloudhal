@@ -94,8 +94,8 @@ function parseAttrs(text: string): { attrs: DirectiveAttrs; end: number } | unde
   }
 }
 
-/** The opening line: fence, name and attributes, or `undefined`. */
-function parseOpening(
+/** The opening line: fence, name and attributes, or `undefined` (also `block-rename/markdown.ts`). */
+export function parseOpening(
   line: string,
 ): { fence: number; name: string; attrs: DirectiveAttrs } | undefined {
   const m = OPEN.exec(line);

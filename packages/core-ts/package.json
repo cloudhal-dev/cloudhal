@@ -34,6 +34,7 @@
     "./automations": "./src/automations.ts",
     "./body-blocks": "./src/body-blocks.ts",
     "./blocks": "./src/blocks.ts",
+    "./block-names": "./src/block-names.ts",
     "./surfaces": "./src/surfaces.ts",
     "./design": "./src/design.ts",
     "./interop": "./src/surface-interop.ts",
@@ -162,6 +163,10 @@
       "./blocks": {
         "types": "./dist/src/blocks.d.ts",
         "default": "./dist/src/blocks.js"
+      },
+      "./block-names": {
+        "types": "./dist/src/block-names.d.ts",
+        "default": "./dist/src/block-names.js"
       },
       "./surfaces": {
         "types": "./dist/src/surfaces.d.ts",

@@ -82,6 +82,7 @@ describe("cloudhal doctor: one fixture per code", () => {
       toolchain_skew: "error",
       cli_behind: "warn",
       skills_dir: "info",
+      block_name_shadows_primitive: "warn", // RFC-0051 §2
     });
     expect([...DOCTOR_CODES].sort()).toEqual(Object.keys(DOCTOR_LEVELS).sort());
   });
@@ -229,6 +230,27 @@ describe("cloudhal doctor: one fixture per code", () => {
     expect(find(r, "cli_behind")?.message).toContain("99.0.0");
     expect(r.fixed).toEqual([]);
     expect(r.manual.join("\n")).toMatch(/newer than this CLI/);
+  });
+
+  it("block_name_shadows_primitive (warn): a theme block named like a lowercased primitive", async () => {
+    // Written before any doctor run: Node caches a src/blocks.ts it imported once.
+    const dir = await starterCopy();
+    const blocks = path.join(dir, "src/blocks.ts");
+    const starter = await readFile(blocks, "utf8");
+    await writeFile(blocks, starter.replace('name: "testimonial"', 'name: "quote"'));
+    const r = await doctor({ projectDir: dir });
+    expect(find(r, "block_name_shadows_primitive")).toMatchObject({
+      level: "warn",
+      paths: ["src/blocks.ts"],
+      message: expect.stringContaining("quote beside Quote"),
+    });
+    expect(r.ok).toBe(true);
+    // A file that does not load is deploy's and dev's to name, not doctor's.
+    const broken = await starterCopy();
+    await writeFile(path.join(broken, "src/blocks.ts"), "export const blockTypes = ;\n");
+    expect(
+      find(await doctor({ projectDir: broken }), "block_name_shadows_primitive"),
+    ).toBeUndefined();
   });
 
   it("skills_dir (info): a skills/ folder", async () => {

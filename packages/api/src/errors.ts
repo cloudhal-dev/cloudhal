@@ -118,6 +118,8 @@ export const INVARIANT_STATUS: Record<InvariantCode, 400 | 409 | 410 | 415 | 422
   // than step 8 is a deploy away (409, like fields_unsupported).
   list_field_type: 422,
   reference_listings_unsupported: 409,
+  // RFC-0051 §2: `cloudhal blocks rename` that can never run as written.
+  block_rename_refused: 422,
   reserved_key: 400,
   immutable_field: 400,
   primary_not_assigned: 422,

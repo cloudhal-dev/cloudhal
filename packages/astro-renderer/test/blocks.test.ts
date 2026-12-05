@@ -1,8 +1,8 @@
 /** RFC-0015 §5: built-in block types render escaped, safe markup; misfits render nothing. */
 import type { ComponentSection } from "@cloudhal/core-contracts";
 import { defineBlockTypes } from "@cloudhal/core-ts/blocks";
-import { describe, expect, it } from "vitest";
-import { renderComponentSection, themeRegistry } from "../src/blocks.ts";
+import { describe, expect, it, vi } from "vitest";
+import { renderComponentSection, themeComponents, themeRegistry } from "../src/blocks.ts";
 import { renderBodyParts, renderMarkdown } from "../src/markdown.ts";
 import { renderSectionHtml } from "../src/preview.ts";
 
@@ -164,5 +164,40 @@ describe("theme block types (RFC-0015 §6)", () => {
     );
     expect(html).toContain("pricing-table: unknown block type");
     expect(html).toContain("testimonial: shown by the theme on the site");
+  });
+});
+
+describe("a theme type named like a built-in (RFC-0051 §2)", () => {
+  it("draws the built-in, drops the theme's component for it and logs once per list", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const types = defineBlockTypes([
+        {
+          name: "callout",
+          title: { en: "Theme callout" },
+          where: ["section"],
+          props: {
+            type: "object",
+            additionalProperties: false,
+            properties: { quote: { type: "string", maxLength: 80 } },
+          },
+          example: { props: { quote: "x" } },
+        },
+      ]);
+      const registry = themeRegistry(types);
+      expect(themeRegistry(types)).toBe(registry);
+      const html = renderComponentSection(section("callout", { tone: "info", content: "Hi" }), {
+        registry,
+      });
+      expect(html).toContain('class="ch-callout ch-callout--info"');
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.[0])).toContain('"event":"cloudhal.block_name_conflict"');
+      const own = { callout: "ThemeCallout", testimonial: "ThemeQuote" };
+      expect(themeComponents(own, types)).toEqual({ testimonial: "ThemeQuote" });
+      // Without its own `callout` type, the theme's component restyles the built-in, as before.
+      expect(themeComponents(own, [])).toBe(own);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

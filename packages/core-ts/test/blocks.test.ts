@@ -142,11 +142,11 @@ describe("block types and the registry", () => {
     expect(registry.checkSection("pricing-table", {})).toBeUndefined(); // not registered: kept
   });
 
-  it("keeps one global namespace: no built-in names, no duplicates, scalars only in bodies", () => {
+  it("keeps one global namespace: no duplicates, scalars only in bodies", () => {
     const registry = createBlockRegistry([pricing]);
     expect(registry.get("pricing-table")?.title).toEqual(pricing.title);
     expect(registry.list("body").map((t) => t.name)).toEqual(["callout", "button", "embed"]);
-    expect(() => createBlockRegistry([{ ...pricing, name: "callout" }])).toThrow(BlockTypeError);
+    expect(() => createBlockRegistry([pricing, pricing])).toThrow(BlockTypeError);
     expect(() => defineBlockTypes([pricing, pricing])).toThrow(/defined twice/);
     expect(() => defineBlockTypes([{ ...pricing, name: "Pricing" }])).toThrow(/name/);
     expect(() => defineBlockTypes([{ ...pricing, where: ["section", "body"] }])).toThrow(
