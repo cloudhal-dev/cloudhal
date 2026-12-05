@@ -115,8 +115,15 @@ describe("templates get today's props plus view (invariant 4)", () => {
     expect(keys(parts.comments)).toEqual(await starterProps("Comments"));
     expect(parts.entry).toMatchObject({ entry: v.route.kind === "entry" && v.route.entry });
     expect(parts.entry?.view).toBe(v);
-    expect(parts.breadcrumbs?.items.at(0)).toEqual({ name: "home:en", href: "/" });
-    expect(parts.breadcrumbs?.items.at(-1)).toEqual({ name: "Hello, world" });
+    // RFC-0055 §3: the route's trail, home named with the kit word, the entry at its own path
+    expect(parts.breadcrumbs?.items.at(0)).toEqual({ name: "breadcrumbHome:en", href: "/" });
+    expect(parts.breadcrumbs?.items.at(-1)).toEqual({
+      name: "Hello, world",
+      href: "/posts/hello-world",
+    });
+    expect(parts.breadcrumbs?.items).toEqual(
+      v.trail.map((t, i) => (i === 0 ? { ...t, name: "breadcrumbHome:en" } : t)),
+    );
     expect(parts.relatedPosts).toMatchObject({ title: "related:en", locale: "en" });
     expect(parts.sections ?? parts.archive ?? parts.search ?? parts.notFound).toBeUndefined();
   });
@@ -156,8 +163,8 @@ describe("templates get today's props plus view (invariant 4)", () => {
     const order = [
       "<Sections {...parts.footerRegion}",
       "<MenuPanel {...menu.panel}",
-      "<Sections {...parts.sections}",
       "<Breadcrumbs {...parts.breadcrumbs}",
+      "<Sections {...parts.sections}",
       "<Entry {...parts.entry}",
       "<PostTerms {...parts.postTerms}",
       "<RelatedPosts {...parts.relatedPosts}",

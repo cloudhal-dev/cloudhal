@@ -1,0 +1,24 @@
+---
+/**
+ * RFC-0055 §3: the kit's breadcrumbs part, for a theme without a `breadcrumbs` template. Draws the
+ * route's trail (`view.trail`, the same list as the head's `BreadcrumbList`) as the Breadcrumb
+ * primitive's markup, with the `ch-breadcrumbs` class older themes style. Plain links, no script;
+ * nothing below two steps.
+ */
+import { breadcrumbHtml, type TrailItem } from "../trail.ts";
+import type { ThemeView } from "../view/types.ts";
+
+interface Props {
+  label: string;
+  /** The trail as shown: its first step already named with the home word. */
+  items: readonly TrailItem[];
+  view: Pick<ThemeView, "locale">;
+}
+const { label, items, view } = Astro.props;
+const html = breadcrumbHtml(items, {
+  locale: view.locale,
+  className: "ch-breadcrumbs",
+  words: { label, home: items[0]?.name },
+});
+---
+{html && <Fragment set:html={html} />}

@@ -51,4 +51,6 @@ export default defineTheme({
   components: { contentList: LatestPosts },
   blocks: { testimonial: Testimonial },
   markup: 2,
+  // RFC-0055 §3: pages below another page show their trail too (`/docs/install`: Home › Docs › Install).
+  breadcrumbs: { pages: true },
 });

@@ -1,6 +1,7 @@
 /**
  * Navigation primitives (RFC-0055 §2–§3, catalog 1.2): Pagination pages one of the surface's
- * entry sources by path (`/…/page/<n>`). No `ch-` classes: they style through `data-slot` (#413 §4.1).
+ * entry sources by path (`/…/page/<n>`); Breadcrumb shows the page's place in the site, the same
+ * trail as its BreadcrumbList (`routeTrail`). No `ch-` classes: they style through `data-slot` (#413 §4.1).
  */
 
 import { schema } from "../props.ts";
@@ -93,5 +94,74 @@ export const PAGINATION = definePrimitive({
     ellipsis: { tag: "span" },
     status: { tag: "span" },
     next: { tag: "a" },
+  },
+});
+
+export const BREADCRUMB = definePrimitive({
+  name: "Breadcrumb",
+  title: { en: "Breadcrumb", tr: "İçerik haritası" },
+  description: {
+    en: "Shows where this page sits in the site: Home, the pages above it, then this page. Without `items` it draws the page's own trail; with them, Home, the items and this page's title. Its list is the page's BreadcrumbList too. One per page, page surfaces only.",
+    tr: "Bu sayfanın sitedeki yerini gösterir: Ana sayfa, üstündeki sayfalar, sonra bu sayfa. `items` olmadan sayfanın kendi yolunu çizer; verilirse Ana sayfa, öğeler ve bu sayfanın başlığı. Listesi sayfanın BreadcrumbList'i de olur. Sayfa başına bir tane, yalnızca sayfa yüzeylerinde.",
+  },
+  category: "interactive",
+  props: schema({
+    items: {
+      type: "array",
+      minItems: 1,
+      maxItems: 5,
+      description: {
+        en: "The steps between Home and this page, in order; each a label and a path on this site such as /docs. Left out, the trail follows the site's pages.",
+        tr: "Ana sayfa ile bu sayfa arasındaki adımlar, sırayla; her biri bir etiket ve bu sitede /docs gibi bir yol. Verilmezse yol sitenin sayfalarını izler.",
+      },
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["label", "href"],
+        properties: {
+          label: { type: "string", minLength: 1, maxLength: 60 },
+          href: { type: "string", format: "path", maxLength: 2048 },
+        },
+      },
+    },
+    separator: {
+      type: "string",
+      enum: ["chevron", "slash"],
+      description: {
+        en: "The mark between steps: chevron (›, mirrored right to left) or slash (/); chevron when left out.",
+        tr: "Adımlar arasındaki işaret: chevron (›, sağdan sola yansıtılır) ya da slash (/); verilmezse chevron.",
+      },
+    },
+  }),
+  children: "none",
+  example: { props: { items: [{ label: "Docs", href: "/docs" }], separator: "chevron" } },
+  since: "1.2",
+  stability: "experimental",
+  intent: {
+    job: "navigate",
+    needs: ["show where this page sits in the site"],
+    not: "the site's menus → the chrome (set_chrome); links between pages of a list → Pagination",
+    suggestFor: ["Breadcrumbs", "Crumbs"],
+    cues: ["breadcrumb", "breadcrumbs", "you are here", "trail", "back to section"],
+  },
+  docs: {
+    summary: "The page's place in the site, Home first, the same trail search engines read.",
+    tier: "extended",
+    dont: [
+      "Don't add a second Breadcrumb to a page",
+      "Don't link outside the site: steps are site paths such as /docs",
+      "Don't use it in an entry body: articles get their trail from the theme",
+    ],
+    a11y: 'A nav landmark named "Breadcrumb" in the page\'s language over an ordered list; the last step is this page, plain text with aria-current=page. Separators are CSS, never read out.',
+    noJs: "Plain links; nothing else exists.",
+  },
+  slot: "breadcrumb",
+  strings: ["breadcrumb", "breadcrumbHome"],
+  parts: {
+    root: { tag: "nav" },
+    list: { tag: "ol" },
+    item: { tag: "li" },
+    link: { tag: "a" },
+    page: { tag: "span" },
   },
 });

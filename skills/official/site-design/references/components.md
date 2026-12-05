@@ -115,3 +115,5 @@ Pick a component by what the reader needs to do, then read its reference (`get_c
   - not for: the main call to action → Button; a whole card as a link → Card href; site navigation → set_chrome
 - page through a long list of posts → **Pagination**
   - not for: a few items the reader swipes through → Carousel; moving between steps of one story → Scrolly
+- show where this page sits in the site → **Breadcrumb**
+  - not for: the site's menus → the chrome (set_chrome); links between pages of a list → Pagination

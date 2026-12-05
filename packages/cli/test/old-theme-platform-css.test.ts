@@ -306,7 +306,7 @@ const CATALOG_1_1 = {
 };
 
 /**
- * RFC-0055 §2 (catalog 1.2): Pagination and the kit's paging, styled by slot. No old copy drew
+ * RFC-0055 §2–§3 (catalog 1.2): Pagination, Breadcrumb and the kit's paging, styled by slot. No old copy drew
  * `data-slot="pagination…"` (archives drew their own `.ch-pagination` links), so every copy gains
  * all of it and nothing it draws today changes.
  */
@@ -346,6 +346,30 @@ const CATALOG_1_2 = {
   [`${V2("pagination-next")}[data-disabled]`]: ["color"],
   [V2("pagination-previous")]: ENDS,
   [`${V2("pagination-previous")}[data-disabled]`]: ["color"],
+  // RFC-0055 §3: Breadcrumb and the kit's breadcrumbs. Old copies drew `.ch-breadcrumbs` without
+  // slots, so they gain these and nothing they draw changes.
+  [V2("breadcrumb-list")]: [
+    "align-items",
+    "color",
+    "display",
+    "flex-wrap",
+    "font-size",
+    "gap",
+    "line-height",
+    "list-style-type",
+    "margin",
+    "padding",
+  ],
+  [`${V2("breadcrumb-item")} + [data-slot="breadcrumb-item"]:before`]: [
+    "content",
+    "display",
+    "margin-inline-end",
+  ],
+  [`${V2("breadcrumb")}[data-separator="slash"] [data-slot="breadcrumb-item"] + [data-slot="breadcrumb-item"]:before`]:
+    ["content"],
+  [`${V2("breadcrumb")}:not([data-separator="slash"]):dir(rtl) [data-slot="breadcrumb-item"] + [data-slot="breadcrumb-item"]:before`]:
+    ["transform"],
+  [V2("breadcrumb-page")]: ["color"],
 };
 
 const EXPECTED: Record<string, Record<string, string[]>> = {

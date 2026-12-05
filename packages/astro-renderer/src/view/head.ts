@@ -23,6 +23,7 @@ import {
 import { pagedPath } from "../surfaces/paging.ts";
 import type { EntryTaxonomy } from "../taxonomy.ts";
 import { themeVariables } from "../theme-settings.ts";
+import { type Trail, withTrailList } from "../trail.ts";
 import type { Resolved } from "./resolve.ts";
 import type { ViewAstro, ViewOptions, ViewStrings } from "./types.ts";
 
@@ -59,6 +60,8 @@ export interface HeadInput {
   readonly terms: EntryTaxonomy;
   readonly t: Pick<ViewStrings, "menu" | "notFoundTitle">;
   readonly options: ViewOptions;
+  /** RFC-0055 §3: the route's trail, the head's `BreadcrumbList`. */
+  readonly trail: Trail;
 }
 
 /** The route's own head, before structured data and localization. */
@@ -119,7 +122,7 @@ export async function loadHead(astro: ViewAstro, input: HeadInput): Promise<View
   const { resolved, origin, media, options } = input;
   const { source, site, route, locale, notFound, shownIn } = resolved;
   const gated = gatedNode(resolved);
-  const baseHead = routeHead(input);
+  const baseHead = withTrailList(routeHead(input), input.trail, origin);
   // RFC-0042 §2: a collection's JSON-LD preset replaces the article's generic BlogPosting.
   const head =
     route.kind === "entry"

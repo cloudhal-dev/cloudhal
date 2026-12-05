@@ -213,7 +213,12 @@ export function checkBodySurfaces(markdown: string, catalog: Catalog): PropsIssu
       out.push({ path: `${at}${i.path}`, message: i.message });
     f.section.components.forEach((c, n) => {
       const entry = catalog.get(c.component);
-      if (entry && !allowedInBody(entry))
+      if (c.component === "Breadcrumb")
+        out.push({
+          path: `${at}/components/${n}/component`,
+          message: "Breadcrumb works in page surfaces only; an article's trail is the theme's",
+        });
+      else if (entry && !allowedInBody(entry))
         out.push({
           path: `${at}/components/${n}/component`,
           message: `${c.component} is a section block of the theme, not allowed in article bodies; put it in a page section`,

@@ -1,7 +1,7 @@
 {
-  "index": 720,
-  "core": 3209,
-  "full": 9517,
+  "index": 737,
+  "core": 3227,
+  "full": 9745,
   "chunks": {
     "Stack": 68,
     "Row": 98,
@@ -47,6 +47,7 @@
     "Tooltip": 120,
     "Lightbox": 162,
     "Pagination": 190,
+    "Breadcrumb": 211,
     "callout": 65,
     "button": 68,
     "embed": 75,

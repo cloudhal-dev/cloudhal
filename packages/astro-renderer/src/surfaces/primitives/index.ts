@@ -46,7 +46,7 @@ import {
   tabsHtml,
 } from "./layout.ts";
 import { counterHtml, marqueeHtml, scrollProgressHtml, scrollyHtml, stepHtml } from "./motion.ts";
-import { paginationNodeHtml } from "./navigation.ts";
+import { breadcrumbNodeHtml, paginationNodeHtml } from "./navigation.ts";
 import { dialogHtml, drawerHtml, lightboxNodeHtml, popoverHtml, tooltipHtml } from "./overlays.ts";
 
 export const PRIMITIVE_HTML = {
@@ -93,6 +93,7 @@ export const PRIMITIVE_HTML = {
   Tooltip: tooltipHtml,
   Lightbox: lightboxNodeHtml,
   Pagination: paginationNodeHtml,
+  Breadcrumb: breadcrumbNodeHtml,
   Disclosure: disclosureHtml,
 } as const satisfies Readonly<Record<string, PrimitiveRenderer>>;
 

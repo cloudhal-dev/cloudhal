@@ -36,6 +36,7 @@ import {
   shownTerm,
   taxonomyIndex,
 } from "./taxonomy.ts";
+import { pageTrail } from "./trail.ts";
 
 function esc(s: string): string {
   return s.replace(
@@ -310,7 +311,11 @@ export function renderPagePreview(
   media?: MediaContext,
   now: number = Date.now(),
 ): PreviewDocument {
-  const ctx = withPreviewPaging(previewMedia(site, media), page, entries);
+  // RFC-0055 §3: a preview knows no pages above the page, only its Breadcrumb's own steps.
+  const ctx = {
+    trail: pageTrail(site, page),
+    ...withPreviewPaging(previewMedia(site, media), page, entries),
+  };
   const body =
     gateNoticeHtml(site, page, now) +
     page.sections.map((s) => renderSectionHtml(s, entries, ctx, { site, now })).join("\n");
