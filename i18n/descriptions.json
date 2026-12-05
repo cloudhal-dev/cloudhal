@@ -16467,6 +16467,78 @@
     "en": "Languages",
     "note": "The language switcher's label."
   },
+  "dialogClose": {
+    "en": "Close",
+    "note": "The button that closes a dialog, drawer or lightbox on a page."
+  },
+  "lightboxImages": {
+    "en": "Images",
+    "note": "The accessible name of a gallery of images that open large, when the page gives it none."
+  },
+  "lightboxPrevious": {
+    "en": "Previous",
+    "note": "The button in an open gallery that shows the image before."
+  },
+  "lightboxNext": {
+    "en": "Next",
+    "note": "The button in an open gallery that shows the image after."
+  },
+  "carousel": {
+    "en": "carousel",
+    "note": "What a screen reader calls a carousel (a row of slides): a short, lowercase noun."
+  },
+  "carouselSlide": {
+    "en": "slide",
+    "note": "What a screen reader calls one slide of a carousel: a short, lowercase noun."
+  },
+  "carouselSlideOf": {
+    "en": "{n} of {total}",
+    "note": "Which slide this is; {n} is its number and {total} how many slides there are."
+  },
+  "carouselSlides": {
+    "en": "Slides",
+    "note": "The accessible name of the row of links to a carousel's slides."
+  },
+  "carouselSlideNumber": {
+    "en": "Slide {n}",
+    "note": "A link to one slide; {n} is its number."
+  },
+  "carouselPrevious": {
+    "en": "Previous slide",
+    "note": "The carousel button that shows the slides before."
+  },
+  "carouselNext": {
+    "en": "Next slide",
+    "note": "The carousel button that shows the slides after."
+  },
+  "carouselStop": {
+    "en": "Stop slide rotation",
+    "note": "The button that stops a carousel that moves on its own."
+  },
+  "carouselStart": {
+    "en": "Start slide rotation",
+    "note": "The button that starts a stopped carousel moving on its own again."
+  },
+  "chartData": {
+    "en": "Show the data",
+    "note": "Under a chart: opens the table of the numbers the chart draws."
+  },
+  "needsJavaScript": {
+    "en": "This tool needs JavaScript to calculate.",
+    "note": "Shown only where JavaScript is off, under a calculator or another tool with fields."
+  },
+  "pauseMotion": {
+    "en": "Pause motion",
+    "note": "The button that stops animations that move on their own (WCAG 2.2.2)."
+  },
+  "footnotes": {
+    "en": "Footnotes",
+    "note": "The heading (for screen readers) of the footnotes at the end of an article."
+  },
+  "footnoteBack": {
+    "en": "Back to the text",
+    "note": "The link from a footnote back to where the text refers to it."
+  },
   "search": {
     "en": "Search",
     "note": "The search form's button."
