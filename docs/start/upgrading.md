@@ -84,6 +84,8 @@ Then check your pages in `npx cloudhal dev`, and deploy with `npx cloudhal deplo
 
 `dev` and `deploy` also refuse a theme block type named `ch-…` (those names are kept for Cloudhal's built-ins) or named like a built-in. Rename the type in `src/blocks.ts` and `theme.ts`, then move the stored content with `npx cloudhal blocks rename <old> <new>` (`--dry-run` first; `--remote` for the deployed site, after deploying the new name).
 
+**Unknown component names are refused.** Since the catalog checks (RFC-0051 §3), a page, article or footer write that adds a component, block type or directive the site does not know is refused with `unknown_component` (422), and the refusal lists the nearest names the site knows. One the site's renderer does not draw yet is refused with `catalog_unsupported` (409): deploy the current site first. Names already stored are kept, and so are names that translations, edition copies, imports of another A2UI catalog, `push`, `pull` and `import` bring along; they are reported as `unknownBlocks`. If a workflow of yours depends on writing such names, set `CLOUDHAL_CATALOG_UNKNOWN=keep` on the admin Worker (a secret, which `deploy` keeps: `npx wrangler secret put CLOUDHAL_CATALOG_UNKNOWN --name <name>-admin`), in the environment of `cloudhal studio`, `dev` and `mcp`, or in the Docker image's `.env`. It keeps and reports them as before, until the next minor release removes the flag.
+
 **With a coding agent.** A project made by `cloudhal init` includes the `cloudhal-site-upgrade` skill. It walks an agent through these same steps and asks you before it changes anything.
 
 ### Projects from 0.12 and older

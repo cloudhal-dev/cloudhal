@@ -10,13 +10,14 @@ import { fillMissingSrc } from "../media/refs.ts";
 import { and, casUpdateStatement, hashIs, OpBatch, runOpBatch } from "../node-sql.ts";
 import { type Creatable, uniquenessKey } from "../nodes.ts";
 import { refuseListingFeatures } from "../references/listing-gate.ts";
+import { checkCatalog } from "./catalog-check.ts";
 import type { StoreContext } from "./context.ts";
 import { canonicalPageQueries, checkPageQueries, pageFeatureUses } from "./page-queries.ts";
 import { checkPagePath, pageGuard } from "./site-permalinks.ts";
 import { stampSections } from "./stamps.ts";
 import { checkLocalizedNode, checkTranslationLinks } from "./translations.ts";
 import type { NodeWriteOptions } from "./types.ts";
-import { checkComponentSections, checkReservedPath } from "./validation.ts";
+import { checkReservedPath } from "./validation.ts";
 
 export class PageEngine {
   readonly #ctx: StoreContext;
@@ -45,7 +46,6 @@ export class PageEngine {
     const stamped = stampSections(draft.sections, undefined);
     draft = { ...draft, sections: stamped.sections };
     assertValid("page", draft);
-    checkComponentSections(this.#ctx.graph.blocks, { ...draft, sections: stamped.migrated });
     if (draft.siteId !== site.id) throw new Error("page.siteId must match site.id");
     checkReservedPath(draft.path);
     checkLocalizedNode("page", site, draft);
@@ -55,6 +55,13 @@ export class PageEngine {
     await refuseListingFeatures(site.id, pageFeatureUses(site, draft), this.#ctx.graph.fieldTypes);
     checkPageQueries(site, draft);
     const linked = await checkTranslationLinks(this.#ctx, { kind: "page", site, node: draft });
+    // RFC-0051 §3: the sections against the site's catalog (all new here).
+    const sections = { next: stamped.migrated, stored: undefined };
+    await checkCatalog(
+      this.#ctx,
+      { siteId: site.id, where: `page ${draft.id}`, sections },
+      options,
+    );
     await this.#ctx.checkGates(site.id, undefined, draft.availability);
     const refs = await this.#ctx.assets.planRefs("page", site.id, draft, undefined);
     const page = refs.node;
@@ -102,8 +109,14 @@ export class PageEngine {
     const stamped = stampSections(draft.sections, stored.sections);
     draft = { ...draft, sections: stamped.sections };
     assertValid("page", draft);
-    checkComponentSections(this.#ctx.graph.blocks, { ...draft, sections: stamped.migrated });
     await assertUnlocked(this.#ctx.sql, stored.siteId, [page.id], options.releaseEdit);
+    // RFC-0051 §3: what this write adds or changes, against the site's catalog.
+    const sections = { next: stamped.migrated, stored: stored.sections };
+    await checkCatalog(
+      this.#ctx,
+      { siteId: stored.siteId, where: `page ${page.id}`, sections },
+      options,
+    );
     await this.#ctx.checkGates(draft.siteId, stored.availability, draft.availability);
     const refs = await this.#ctx.assets.planRefs("page", draft.siteId, draft, stored);
     await checkPagePath(this.#ctx, refs.node);

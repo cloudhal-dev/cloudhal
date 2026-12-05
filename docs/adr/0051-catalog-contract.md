@@ -104,4 +104,5 @@ The component and block catalog that agents build pages from has no version and 
 Mitigations:
 - the re-ask rules;
 - pure, tested migrations;
-- a one-release flag that turns the 422 back into keep-and-report.
+- a one-release flag (`CLOUDHAL_CATALOG_UNKNOWN=keep`, the store option `unknownComponents`) that turns the 422 back into keep-and-report.
+- an attached site whose Worker gives the admin no confirmed manifest (an old Worker, no answer, a manifest that fails its schema) keeps and reports fresh unknown theme block names instead of the 422; primitives stay strict, and Node and the playground still refuse (owner decision 2026-12-05).

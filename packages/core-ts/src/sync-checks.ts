@@ -25,6 +25,7 @@ import {
   unsupportedFieldTypeIssues,
 } from "./references/definitions.ts";
 import { listingFeatureUses, refuseListingFeatures } from "./references/listing-gate.ts";
+import type { CatalogHolder } from "./surfaces/catalog/support.ts";
 import {
   type BundleMedia,
   type NodeRow,
@@ -33,6 +34,7 @@ import {
   type SnapshotRow,
   type StoragePair,
 } from "./sync-bundle.ts";
+import { assertCatalog } from "./sync-catalog.ts";
 
 const SHA256 = /^[0-9a-f]{64}$/;
 
@@ -315,14 +317,18 @@ export async function assertSnapshotFieldTypes(
 /**
  * The checks that need no target, in `importSite`'s order: the format, the site node, rows of this
  * site only, valid rows (`assertValidRows`), distinct rows (`assertDistinctRows`), gates and
- * field types (`assertFieldTypes`; no `fieldTypes` refuses the RFC-0045 types). Returns the
- * validated site row.
+ * field types (`assertFieldTypes`; no `fieldTypes` refuses the RFC-0045 types), and the catalog
+ * (`assertCatalog`, RFC-0051 §3). Returns the validated site row and the block names the target's
+ * catalog does not know (kept).
  */
 export async function checkBundle(
   bundle: SiteBundle,
-  gates: GateSupport | undefined,
-  fieldTypes?: FieldTypeSupport | undefined,
-): Promise<NodeRow> {
+  options: {
+    readonly gates?: GateSupport | undefined;
+    readonly fieldTypes?: FieldTypeSupport | undefined;
+    readonly catalog?: CatalogHolder | undefined;
+  },
+): Promise<{ siteRow: NodeRow; unknownBlocks: string[] }> {
   if (bundle.format !== SITE_BUNDLE_FORMAT)
     throw new Error(`unsupported bundle format ${bundle.format}`);
   const { siteId } = bundle;
@@ -335,9 +341,10 @@ export async function checkBundle(
     throw new Error("bundle contains rows of another site");
   await assertValidRows(siteId, bundle);
   assertDistinctRows(bundle);
-  await assertGates(siteId, bundle, gates);
-  await assertFieldTypes(siteId, bundle, fieldTypes);
-  return siteRow;
+  await assertGates(siteId, bundle, options.gates);
+  await assertFieldTypes(siteId, bundle, options.fieldTypes);
+  const unknownBlocks = await assertCatalog(siteId, bundle, options.catalog);
+  return { siteRow, unknownBlocks };
 }
 
 /**

@@ -110,8 +110,10 @@ import {
   type NodeWriteOptions,
   type PublishChange,
   type SiteGraphStoreOptions,
+  type SiteWriteOptions,
   type SnapshotDiff,
   type SnapshotInput,
+  type UnknownComponents,
 } from "./store/types.ts";
 import { checkReservedPath, diffNodeRefs } from "./store/validation.ts";
 import type { CatalogSupport } from "./surfaces/catalog/support.ts";
@@ -154,6 +156,7 @@ export class SiteGraphStore {
     this.themeDesign = options.themeDesign;
     this.fieldTypes = options.fieldTypes;
     this.catalog = options.catalog;
+    this.unknownComponents = options.unknownComponents ?? "refuse";
     this.#onPublished = options.onPublished;
     this.#onHookError = options.onHookError ?? ((e) => console.error("onPublished failed:", e));
     this.proposals = new BodyProposals({
@@ -219,7 +222,8 @@ export class SiteGraphStore {
   readonly themeSettings: PropsSchema | undefined; // RFC-0017: the theme's design settings
   readonly themeDesign: string | undefined; // RFC-0021: the theme's DESIGN.md, when it ships one
   readonly fieldTypes: FieldTypeSupport | undefined; // RFC-0045 §1 (absent: both types refused)
-  readonly catalog: CatalogSupport | undefined; // RFC-0051 §3: the site's catalog (reads, D1)
+  readonly catalog: CatalogSupport | undefined; // RFC-0051 §3: the site's catalog (reads, writes)
+  readonly unknownComponents: UnknownComponents; // RFC-0051 "Rollback": `keep` until the next minor
 
   /** S15: the renderer confirmed it enforces gates (`version` 2: derived gates). Imports ask too. */
   async gatesEnforced(siteId: string, version = 1): Promise<boolean> {
@@ -246,11 +250,6 @@ export class SiteGraphStore {
       );
   }
 
-  /**
-   * Whether the live (published) version of an entry has been shown: it is published there and
-   * its embargo, if any, has passed. One snapshot row and one body read; only asked when a write
-   * moves an embargo.
-   */
   /** The live version of an entry (in the published snapshot), if any. */
   async #liveEntry(site: Site, id: string): Promise<ContentEntry | undefined> {
     if (!site.publishedSnapshotId) return undefined;
@@ -259,6 +258,7 @@ export class SiteGraphStore {
     return ref ? this.readSnapshotNode<ContentEntry>(ref) : undefined;
   }
 
+  /** Whether that live version has been shown (published, embargo passed); asked on embargo moves. */
   async #shownLive(site: Site, id: string): Promise<boolean> {
     const node = await this.#liveEntry(site, id);
     if (!node) return false;
@@ -359,7 +359,7 @@ export class SiteGraphStore {
     return projectId ? sites.filter((s) => s.projectId === projectId) : sites;
   }
 
-  async updateSite(site: Site, options?: { dryRun?: boolean }): Promise<Site> {
+  async updateSite(site: Site, options?: SiteWriteOptions): Promise<Site> {
     return this.#sites.update(site, undefined, options);
   }
 

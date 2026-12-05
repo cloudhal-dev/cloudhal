@@ -139,9 +139,17 @@ export * from "./search-provider.ts";
 export * from "./seed.ts";
 export * from "./site-delete.ts";
 export * from "./site-search.ts";
+// RFC-0051 §3: the writers' catalog rules (`checkCatalog`), their options and report.
+export { unknownComponentsFrom } from "./store/catalog-check.ts";
 // RFC-0045 §6: an entry's values through the field-operation markers, as the store reads them
 // (MCP's approval prompts describe changes against it).
 export { normalizeEntryFields } from "./store/entry-fields.ts";
+export type {
+  CatalogReport,
+  CatalogWriteOptions,
+  SiteWriteOptions,
+  UnknownComponents,
+} from "./store/types.ts";
 export * from "./store.ts";
 export * from "./sync.ts";
 export {

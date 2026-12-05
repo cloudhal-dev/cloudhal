@@ -268,7 +268,11 @@ export type InvariantCode =
   | "reference_listings_unsupported"
   // ── RFC-0051 (catalog contract) ──
   /** §2: `blocks rename` from or to a built-in, primitive or `ch-` name, or to a name the theme lacks. */
-  | "block_rename_refused";
+  | "block_rename_refused"
+  /** §3: a fresh name no registry of the site knows (422; `details.issues[].alternatives`). */
+  | "unknown_component"
+  /** §3: a fresh entry the site's renderer does not draw yet (409; deploy its site Worker). */
+  | "catalog_unsupported";
 
 export class InvariantError extends Error {
   override readonly name = "InvariantError";

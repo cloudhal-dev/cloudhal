@@ -3,6 +3,7 @@
 import type { ContentEntry, Site } from "@cloudhal/core-contracts";
 import type { CorrectionKind, Creatable, EntryQuery } from "@cloudhal/core-ts";
 import { fieldDefinitions } from "@cloudhal/core-ts/fields";
+import { catalogReport, catalogWarnings, unknownBlocks } from "./catalog-report.ts";
 import { requireRegistered } from "./collection-tools.ts";
 import {
   autoSnapshot,
@@ -18,16 +19,7 @@ import {
   type ToolDefinition,
   ToolError,
 } from "./common.ts";
-import {
-  COVER_INPUT,
-  coverImage,
-  ENTRY,
-  entryMarkdown,
-  mcpWriter,
-  SNAPSHOT,
-  unknownBlocks,
-  unknownBlocksOf,
-} from "./content-shared.ts";
+import { COVER_INPUT, coverImage, ENTRY, mcpWriter, SNAPSHOT } from "./content-shared.ts";
 import { checkEntryWrite, FIELDS_INPUT, FIELDS_PATCH, mergeFields } from "./entry-fields.ts";
 import {
   CLEAR_FIELDS_INPUT,
@@ -227,6 +219,7 @@ const createEntryTool: ToolDefinition = {
       snapshot: SNAPSHOT,
       hint: { type: "string" },
       unknownBlocks,
+      warnings: catalogWarnings,
       droppedItems: DROPPED_ITEMS_OUTPUT,
     },
     ["entry", "snapshot"],
@@ -260,8 +253,12 @@ const createEntryTool: ToolDefinition = {
     const collection = (a.collection as string | undefined) ?? "posts";
     const input = fieldsOf(a, site, collection);
     const draft = await newEntry(ctx, { a, site, fields: input.patch ?? {} });
+    const report = catalogReport();
     try {
-      const entry = await ctx.store.createContentEntry(draft, { writer: mcpWriter(ctx) });
+      const entry = await ctx.store.createContentEntry(draft, {
+        writer: mcpWriter(ctx),
+        ...report.options,
+      });
       await reportDeltas(ctx, undefined, entry);
       const snapshot = await autoSnapshot(ctx, site.id, "create_entry");
       const hint = await menuHint(ctx, site.id, { kind: "contentEntry", id: entry.id });
@@ -270,7 +267,7 @@ const createEntryTool: ToolDefinition = {
         snapshot,
         ...(hint ? { hint } : {}),
         ...dropped(input),
-        ...unknownBlocksOf(ctx, { markdown: entryMarkdown(entry) }),
+        ...report.output(),
       };
     } catch (e) {
       mapError(e);
@@ -307,7 +304,13 @@ const updateEntryTool: ToolDefinition = {
     ["siteId", "entryId", "rev"],
   ),
   outputSchema: obj(
-    { entry: ENTRY, snapshot: SNAPSHOT, unknownBlocks, droppedItems: DROPPED_ITEMS_OUTPUT },
+    {
+      entry: ENTRY,
+      snapshot: SNAPSHOT,
+      unknownBlocks,
+      warnings: catalogWarnings,
+      droppedItems: DROPPED_ITEMS_OUTPUT,
+    },
     ["entry", "snapshot"],
   ),
   annotations: {
@@ -396,15 +399,19 @@ const updateEntryTool: ToolDefinition = {
     });
     const input = fieldsOf(a, site, entry.collection, entry);
     const next = await updatedEntry(ctx, { a, site, entry, input });
+    const report = catalogReport();
     try {
-      const saved = await ctx.store.updateContentEntry(next, { writer: mcpWriter(ctx) });
+      const saved = await ctx.store.updateContentEntry(next, {
+        writer: mcpWriter(ctx),
+        ...report.options,
+      });
       await reportDeltas(ctx, entry, saved);
       const snapshot = await autoSnapshot(ctx, entry.siteId, "update_entry");
       return {
         entry: saved,
         snapshot,
         ...dropped(input),
-        ...unknownBlocksOf(ctx, { markdown: entryMarkdown(saved) }),
+        ...report.output(),
       };
     } catch (e) {
       mapError(e);

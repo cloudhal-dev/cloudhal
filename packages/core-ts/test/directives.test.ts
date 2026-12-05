@@ -139,7 +139,15 @@ describe("store: body directives (RFC-0015 §7)", () => {
       code: "invalid_props",
       details: { type: "button", issues: [{ path: "href" }] },
     });
-    const saved = await write('Text.\n\n::pricing-table{plan="pro"}\n');
+    // RFC-0051 §3: an unknown directive written fresh is refused; carried over, it is kept.
+    await expect(write('Text.\n\n::pricing-table{plan="pro"}\n')).rejects.toMatchObject({
+      code: "unknown_component",
+      details: { issues: [{ path: "/body/value", name: "pricing-table" }] },
+    });
+    const saved = await store.updateContentEntry(
+      { ...entry, body: { format: "markdown", value: 'Text.\n\n::pricing-table{plan="pro"}\n' } },
+      { carryOver: true },
+    );
     expect(saved.body.value).toContain("::pricing-table");
     // Rich-text sections of pages too.
     const home = (await store.listPages(site.id)).find((p) => p.path === "/");

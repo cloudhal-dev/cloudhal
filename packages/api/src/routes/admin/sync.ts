@@ -34,6 +34,7 @@ const KEPT_CODES: ReadonlySet<string> = new Set([
   "invalid_availability",
   "fields_unsupported",
   "reference_listings_unsupported",
+  "catalog_unsupported",
 ]);
 
 export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
@@ -146,6 +147,8 @@ export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
           gates: { enforced: (siteId) => store.gatesEnforced(siteId) },
           // RFC-0045 §1: the types only where the store's renderer reads them (`fields: 2`).
           fieldTypes: store.fieldTypes,
+          // RFC-0051 §3: against the site Worker's catalog; a missing built-in refuses (409).
+          catalog: store,
         });
         const after = await store.getSite(bundle.siteId);
         // A replaced site may point production elsewhere: purge the edge cache like a publish.

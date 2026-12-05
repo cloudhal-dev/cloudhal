@@ -110,6 +110,7 @@ async function planRevert(
         mode: "replace",
         report: true,
         fieldTypes: local.store.fieldTypes,
+        catalog: local.store,
       }),
     };
   } catch (e) {

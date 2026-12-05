@@ -127,7 +127,8 @@ export async function createEdition(
     };
     try {
       site = (await store.getSite(site.id)) as Site;
-      const made = await store.createPage(site, copy as never);
+      // RFC-0051 §3: a cross-site copy carries the source's names in: kept and reported.
+      const made = await store.createPage(site, copy as never, { carryOver: true });
       site = made.site;
       copies.set(src.id, made.page.id);
     } catch (e) {

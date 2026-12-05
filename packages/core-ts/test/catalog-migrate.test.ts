@@ -177,7 +177,7 @@ describe("repairs after migration (RFC-0051 §5)", () => {
       // `text` exists only once the stored `body` has moved to it.
       [{ op: "replace", path: "/sections/0/components/1/props/text", value: "New words" }],
       catalog,
-      TABLES,
+      { tables: TABLES },
     );
     const t = (r.value.sections[0] as SurfaceSection).components[1];
     expect(t?.props).toEqual({ text: "New words" });

@@ -459,7 +459,7 @@
       "lines": 449
     },
     "packages/mcp-server/src/body-tools.ts::bodyTools": {
-      "lines": 321
+      "lines": 310
     },
     "packages/mcp-server/src/chrome-tools.ts::chromeTools": {
       "lines": 167
