@@ -21,7 +21,9 @@ const flat = (o: object, p = ""): Record<string, string> =>
       typeof v === "object" && v ? Object.entries(flat(v, `${p}${k}.`)) : [[`${p}${k}`, String(v)]],
     ),
   );
-const args = (m: string) => [...m.matchAll(/\{([a-z]+)\}/gi)].map((x) => x[1]).sort();
+// A plural message repeats its arguments once per form, and languages have different forms: the
+// set of arguments is what must match.
+const args = (m: string) => [...new Set([...m.matchAll(/\{([a-z]+)\}/gi)].map((x) => x[1]))].sort();
 
 describe("the kit catalog", () => {
   it("has every English message in every language, with the same arguments", () => {

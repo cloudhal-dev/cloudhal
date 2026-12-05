@@ -65,6 +65,7 @@ const DEAD_PROPS: Readonly<Record<string, string>> = {
   "Chart.height=m": "the default",
   "Chart.stacked=true": "stacks series; the example has one series, so nothing moves",
   "Dialog.dismiss=any": 'the default (`closedby="any"`)',
+  "Progress.format=number": "the default",
   "TextField.kind=text": "the default",
 };
 

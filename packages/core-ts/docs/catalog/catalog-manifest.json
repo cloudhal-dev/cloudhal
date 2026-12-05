@@ -46,9 +46,14 @@
     "Tooltip",
     "Lightbox",
     "Pagination",
-    "Breadcrumb"
+    "Breadcrumb",
+    "Timeline",
+    "Progress",
+    "Meter",
+    "Rating",
+    "Avatar"
   ],
   "omit": [],
   "blocks": [],
-  "hash": "b756ece37694caa677def7984a46411b51fa7e32412ad46ba75b0f18114a9555"
+  "hash": "d747998d983e6b6a47ffe8f23008d3cc5f83f1c08a4cf9143889f74e1c756766"
 }

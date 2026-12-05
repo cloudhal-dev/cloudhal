@@ -89,10 +89,15 @@ describe("theme block tiers (Decision 4)", () => {
     expect(checkBlockType({ ...block("x-ray"), stability: "beta" })).toEqual([
       "x-ray: stability: stable, experimental or deprecated",
     ]);
-    // the built-in Pagination and Breadcrumb are experimental in its first minor (RFC-0055 open question 2)
+    // catalog 1.2's built-ins are experimental in its first minor (RFC-0055 open question 2)
     expect(catalogTiers(catalog.entries()).experimental).toEqual([
       "Pagination",
       "Breadcrumb",
+      "Timeline",
+      "Progress",
+      "Meter",
+      "Rating",
+      "Avatar",
       "beta-map",
     ]);
   });
