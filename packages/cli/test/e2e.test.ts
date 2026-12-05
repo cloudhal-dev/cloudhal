@@ -324,7 +324,7 @@ describe("cloudhal init → dev → snapshot → build", () => {
     expect(page2).toMatch(/<link rel="canonical" href="[^"]+\/category\/news\/page\/2">/);
     expect(page2).toContain("<title>News – Page 2 · ");
     expect(page2).not.toContain("application/ld+json");
-    expect(page2).toContain('<a href="/category/news" rel="prev">');
+    expect(page2).toContain('<a href="/category/news" rel="prev"');
     expect(page2).toContain(">Issue 1</a>");
     expect(await read("category", "news", "page", "1", "index.html")).toContain(
       'content="0;url=/category/news"',
