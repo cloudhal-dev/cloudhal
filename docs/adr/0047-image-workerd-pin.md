@@ -28,3 +28,18 @@ Until now the image's pin was a text file (`deploy/docker/workerd-version`). The
 - The image's workerd has a checksum pin for every platform, and it is reviewed in the same diff as the version.
 - One Dependabot PR a week at most, and each one runs the image's whole gate (about 30–40 minutes of CI).
 - A bump that breaks the cluster shows up as a red failover or smoke step on its own PR, never on `main`.
+
+## Addendum (2026-12-05): a green gate does not prove a bucket-format change is safe (#414)
+- **What happened.** workerd 1.20261202.1 renamed the cluster's per-object record in the bucket from `do/<ns>/<actor>/own.json` to `leader.json` ([cloudflare/workerd@e6ae26db0a](https://github.com/cloudflare/workerd/commit/e6ae26db0a3d8a0d74795e92775c362c33e65087)). The new version reads no `own.json`, refuses no bucket that holds one and migrates nothing. The cluster guide's only advice is to start on a new prefix ([workerd.dev/docs/cluster](https://workerd.dev/docs/cluster/)).
+  - An installation from 0.11 or 0.12 would open every Durable Object, `cloudhal-d1` included, as new. It would write over the old epoch-1 log.
+  - During a rolling update, an old and a new instance would each lead the same object.
+- **Why the gate of §4 misses it.** Store conformance, the smokes and the failover test each start from an empty bucket. A bump that changes how an existing bucket is read passes all of them.
+- **Decision.**
+  1. Dependabot ignores `workerd >= 1.20261202.1` until #414 is done.
+  2. The bump past it ships together with three things:
+     - a migration of the bucket's records;
+     - a guard in `cloudhal selfhost start` that refuses a bucket holding the old records;
+     - an upgrade smoke in `docker.yml` that starts the previous pin on a bucket, then the new pin on the same bucket, and checks the data.
+  3. That release is upgraded with a full stop, not a rolling update.
+  4. The upgrade smoke stays in the gate for every later bump.
+- **Reviewing a bump.** A workerd bump's diff under `src/workerd/server/cluster/` is read for changes to bucket keys or record formats, not only judged by CI.
