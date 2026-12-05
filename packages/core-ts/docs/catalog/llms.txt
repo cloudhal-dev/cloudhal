@@ -68,6 +68,7 @@ Surfaces are page sections written as data (RFC-0020). Agents read the catalog t
 
 - [Link](components/Link.md): link to another page in a plain style
 - [Pagination](components/Pagination.md): page through a long list of posts
+- [Breadcrumb](components/Breadcrumb.md): show where this page sits in the site
 
 ## Optional
 

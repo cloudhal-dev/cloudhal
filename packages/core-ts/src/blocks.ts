@@ -14,8 +14,11 @@
 
 import { logBlockNameConflicts } from "./block-conflicts.ts";
 import * as meta from "./block-meta.ts";
-import { ICON_NAMES } from "./icon-names.ts";
+
+export { isBlockUrl, isSitePath } from "./prop-formats.ts";
+
 import { checkOverlaysHeader, type HeroSurface } from "./overlays-header.ts";
+import { COLOR, FORMAT_CHECKS, FORMATS } from "./prop-formats.ts";
 import { type IssueReason, notAProp, patternIssue } from "./surfaces/messages.ts";
 
 /** A string, or one per UI locale (`en` required). */
@@ -39,9 +42,10 @@ export interface StringPropSchema extends Annotations {
   "x-labels"?: Readonly<Record<string, Localized>>;
   /**
    * `url`: a safe link; `asset`: `asset:<id>`; `color`: `#rrggbb`; `markdown`: markdown text;
-   * `icon`: a name of the curated icon set (RFC-0026); `marker`: an icon, `bullet` or `none`.
+   * `icon`: a name of the curated icon set (RFC-0026); `marker`: an icon, `bullet` or `none`;
+   * `path`: a path on this site (`/docs`, RFC-0055 §3).
    */
-  format?: "url" | "asset" | "color" | "markdown" | "icon" | "marker";
+  format?: "url" | "asset" | "color" | "markdown" | "icon" | "marker" | "path";
 }
 
 export interface NumberPropSchema extends Annotations {
@@ -148,9 +152,6 @@ const KEYS: Record<string, readonly string[]> = {
   array: ["type", "items", "minItems", "maxItems", ...ANNOTATIONS],
   object: ["type", "properties", "required", "additionalProperties", "x-contrast", ...ANNOTATIONS],
 };
-const ICON_SET = new Set<string>(ICON_NAMES);
-const isIconName = (v: string) => ICON_SET.has(v);
-const FORMATS = new Set(["url", "asset", "color", "markdown", "icon", "marker"]);
 const WIDGETS = new Set(["textarea", "radio", "asset-picker"]);
 const PROP_NAME = /^[a-z][A-Za-z0-9]{0,40}$/;
 /** Backreferences and lookaround: not linear-time, so not allowed in a theme's patterns. */
@@ -369,8 +370,6 @@ export function contrastRatio(a: string, b: string): number {
 
 // ── validating a value ──────────────────────────────────────────────────────────────────────
 
-const ASSET = /^asset:[a-z]+_[A-Za-z0-9]{6,32}$/;
-const COLOR = /^#[0-9a-fA-F]{6}$/;
 const patterns = new Map<string, RegExp>();
 const patternOf = (p: string) => {
   let re = patterns.get(p);
@@ -380,20 +379,6 @@ const patternOf = (p: string) => {
   }
   return re;
 };
-
-/**
- * A link a block may carry: `https:`, `http:`, `mailto:`, `tel:`, a site-relative path or a
- * fragment, and `asset:<id>`. The renderer applies its own `safeHref` again when it renders.
- */
-export function isBlockUrl(value: string): boolean {
-  const v = value.trim();
-  if (!v || v.length > 2048 || /\s/.test(v)) return false;
-  for (let i = 0; i < v.length; i++) if (v.charCodeAt(i) < 0x20) return false;
-  if (v.startsWith("/") && !v.startsWith("//")) return true;
-  if (v.startsWith("#")) return true;
-  if (ASSET.test(v)) return true;
-  return /^(https?:\/\/[^/\s]|mailto:|tel:)/i.test(v);
-}
 
 function validateScalar(s: ScalarPropSchema, v: unknown, path: string, out: PropsIssue[]) {
   switch (s.type) {
@@ -412,15 +397,8 @@ function validateScalar(s: ScalarPropSchema, v: unknown, path: string, out: Prop
       if (s.enum && !s.enum.includes(v)) out.push({ path, message: `one of ${s.enum.join(", ")}` });
       if (s.pattern && !patternOf(s.pattern).test(v))
         out.push({ path, ...patternIssue(s.pattern, v) });
-      if (s.format === "url" && v && !isBlockUrl(v)) out.push({ path, message: "a safe link" });
-      if (s.format === "asset" && v && !ASSET.test(v))
-        out.push({ path, message: "an asset:<id> reference" });
-      if (s.format === "color" && v && !COLOR.test(v))
-        out.push({ path, message: "a #rrggbb color" });
-      if (s.format === "icon" && v && !isIconName(v))
-        out.push({ path, message: "an icon name of the set (catalogPrompt lists them)" });
-      if (s.format === "marker" && v && v !== "bullet" && v !== "none" && !isIconName(v))
-        out.push({ path, message: "bullet, none or an icon name of the set" });
+      const format = s.format ? FORMAT_CHECKS[s.format] : undefined;
+      if (format && v && !format[0](v)) out.push({ path, message: format[1] });
       return;
     }
     case "number":

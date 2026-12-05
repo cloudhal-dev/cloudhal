@@ -45,9 +45,10 @@
     "Popover",
     "Tooltip",
     "Lightbox",
-    "Pagination"
+    "Pagination",
+    "Breadcrumb"
   ],
   "omit": [],
   "blocks": [],
-  "hash": "f69345980cfb630d04ee3f18e73dc39fe7046a69c0250956a3931ed40bb687a4"
+  "hash": "b756ece37694caa677def7984a46411b51fa7e32412ad46ba75b0f18114a9555"
 }

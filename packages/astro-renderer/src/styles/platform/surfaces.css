@@ -340,3 +340,28 @@ h4.ch-heading {
 :where(.ch-surface, .ch-kit) [data-slot="pagination-ellipsis"] {
   color: var(--ch-color-text-subtle);
 }
+/* RFC-0055 §3: Breadcrumb (catalog 1.2) and the kit's breadcrumbs, styled by slot. The separator is
+   generated content, never read out; the chevron points the reading way, so it turns in RTL. */
+:where(.ch-surface, .ch-kit) [data-slot="breadcrumb-list"] {
+  @apply m-0 flex list-none flex-wrap items-center gap-1 p-0 text-sm;
+  color: var(--ch-color-text-subtle);
+}
+:where(.ch-surface, .ch-kit) [data-slot="breadcrumb-item"] + [data-slot="breadcrumb-item"]::before {
+  @apply me-1 inline-block;
+  content: "›" / "";
+}
+:where(.ch-surface, .ch-kit)
+  [data-slot="breadcrumb"][data-separator="slash"]
+  [data-slot="breadcrumb-item"]
+  + [data-slot="breadcrumb-item"]::before {
+  content: "/" / "";
+}
+:where(.ch-surface, .ch-kit)
+  [data-slot="breadcrumb"]:not([data-separator="slash"]):dir(rtl)
+  [data-slot="breadcrumb-item"]
+  + [data-slot="breadcrumb-item"]::before {
+  transform: scaleX(-1);
+}
+:where(.ch-surface, .ch-kit) [data-slot="breadcrumb-page"] {
+  color: var(--ch-color-text);
+}

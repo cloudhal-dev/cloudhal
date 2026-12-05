@@ -28,6 +28,7 @@ import { layoutProps } from "./layout.ts";
 import { loadMenus } from "./menus.ts";
 import { routePagination } from "./pagination.ts";
 import { resolveRequest } from "./resolve.ts";
+import { loadRouteTrail } from "./trail.ts";
 import type { ThemeView, ViewAstro, ViewOptions, ViewThemeStrings } from "./types.ts";
 
 export { fontLinkHeader } from "./head.ts";
@@ -100,9 +101,19 @@ export async function loadView<S extends ViewThemeStrings>(
     relatedPosts: options.RELATED_POSTS,
   });
   const { paging, ...data } = loaded;
-  // RFC-0055 §2: the page's Pagination draws from the media, like the locale and markup.
-  const media: MediaContext = paging ? { ...base, paging } : base;
-  const head = await loadHead(astro, { resolved, origin, media, terms: data.terms, t, options });
+  // RFC-0055 §3: one trail for the head's BreadcrumbList, the kit's part and a Breadcrumb.
+  const trail = await loadRouteTrail(source, { site, route, terms: data.terms });
+  // RFC-0055 §2–§3: the page's Pagination and Breadcrumb draw from the media, like the locale.
+  const media: MediaContext = { ...base, trail, ...(paging ? { paging } : {}) };
+  const head = await loadHead(astro, {
+    resolved,
+    origin,
+    media,
+    terms: data.terms,
+    t,
+    options,
+    trail,
+  });
   const layout = layoutProps({
     config: options.config,
     resolved,
@@ -126,5 +137,6 @@ export async function loadView<S extends ViewThemeStrings>(
     ...data,
     comments: resolved.comments,
     pagination: routePagination(route),
+    trail,
   };
 }

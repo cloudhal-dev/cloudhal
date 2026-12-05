@@ -30,7 +30,7 @@ import {
 } from "./inputs.ts";
 import { BAND, CARD, COLUMNS, DIVIDER, GRID, ROW, SPACER, STACK } from "./layout.ts";
 import { COUNTER, MARQUEE, SCROLL_PROGRESS, SCROLLY, STEP } from "./motion.ts";
-import { PAGINATION } from "./navigation.ts";
+import { BREADCRUMB, PAGINATION } from "./navigation.ts";
 import { DIALOG, DRAWER, LIGHTBOX, POPOVER, TOOLTIP } from "./overlays.ts";
 
 export const SPECS: readonly PrimitiveSpec[] = Object.freeze([
@@ -83,4 +83,5 @@ export const SPECS: readonly PrimitiveSpec[] = Object.freeze([
   LIGHTBOX,
   // navigation (catalog 1.2, RFC-0055)
   PAGINATION,
+  BREADCRUMB,
 ] as PrimitiveSpec[]);

@@ -7,13 +7,15 @@
  * wraps it) draws the page; `pageParts` (`../view/templates.ts`) gives every template exactly the
  * props the starter's route gave it, plus `view`. A page draws the package's `Sections`; an entry
  * its breadcrumbs, the entry, its terms, related posts, then the package's `Comments`; the `/menu`
- * page is the kit's own. The theme's `head` and `bodyEnd` go to the layout's `head` and `body-end`
- * slots (bundled scripts only, `KitHook`).
+ * page is the kit's own. Breadcrumbs (RFC-0055 §3) come first, on an entry and on an opted-in
+ * page, drawn by the theme's template or else `KitBreadcrumb`. The theme's `head` and `bodyEnd`
+ * go to the layout's `head` and `body-end` slots (bundled scripts only, `KitHook`).
  */
 import config from "virtual:cloudhal/config";
 import themeModule from "virtual:cloudhal/theme";
 import data from "virtual:cloudhal/theme-data";
 import Comments from "../components/Comments.astro";
+import KitBreadcrumb from "../components/KitBreadcrumb.astro";
 import type KitHook from "../components/KitHook.astro";
 import KitLayout from "../components/KitLayout.astro";
 import MenuPanel from "../components/MenuPanel.astro";
@@ -45,7 +47,8 @@ const layoutProps = theme.layout ? { ...view.layout, view } : view.layout;
 const Head = theme.head as typeof KitHook | undefined;
 const BodyEnd = theme.bodyEnd as typeof KitHook | undefined;
 const T = theme.templates as Record<string, typeof KitHook | undefined>;
-const Breadcrumbs = T.breadcrumbs;
+// RFC-0055 §3: the kit's own breadcrumbs when the theme has no template for them.
+const Breadcrumbs = T.breadcrumbs ?? (KitBreadcrumb as typeof KitHook);
 const Entry = T.entry;
 const PostTerms = T.postTerms;
 const RelatedPosts = T.relatedPosts;
@@ -67,8 +70,8 @@ const menu = parts.menu;
       <MenuPanel {...menu.panel} />
     </div>
   )}
+  {parts.breadcrumbs && <Breadcrumbs {...parts.breadcrumbs} />}
   {parts.sections && <Sections {...parts.sections} />}
-  {parts.breadcrumbs && Breadcrumbs && <Breadcrumbs {...parts.breadcrumbs} />}
   {parts.entry && Entry && <Entry {...parts.entry} />}
   {parts.postTerms && PostTerms && <PostTerms {...parts.postTerms} />}
   {parts.relatedPosts && RelatedPosts && <RelatedPosts {...parts.relatedPosts} />}

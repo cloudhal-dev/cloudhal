@@ -31,6 +31,7 @@ import type { RouteResult } from "../routing.ts";
 import type { HeadMeta } from "../seo.ts";
 import type { SurfaceEntryCard } from "../surfaces/tree.ts";
 import type { EntryTaxonomy } from "../taxonomy.ts";
+import type { Trail } from "../trail.ts";
 
 /** The words `loadView` reads that the kit catalog does not carry: the theme's own. */
 export interface ViewThemeStrings {
@@ -160,4 +161,9 @@ export interface ThemeView<S extends ViewThemeStrings = ViewThemeStrings> {
    * routes and on a single page.
    */
   readonly pagination: PaginationLinks | undefined;
+  /**
+   * RFC-0055 §3: where the page sits, home first (`routeTrail`): the head's `BreadcrumbList`, the
+   * kit's breadcrumbs part and a Breadcrumb all draw this list.
+   */
+  readonly trail: Trail;
 }

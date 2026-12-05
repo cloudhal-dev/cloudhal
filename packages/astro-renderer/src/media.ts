@@ -17,6 +17,7 @@ import { formatBytes, MEDIA_TYPES, mediaPath } from "@cloudhal/core-ts/media";
 import type { MarkupVersion } from "@cloudhal/core-ts/surfaces";
 import { shownAssetUrl } from "./preview-media.ts";
 import type { SurfacePaging } from "./surfaces/paging.ts";
+import type { Trail } from "./trail.ts";
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -70,6 +71,8 @@ export interface MediaContext {
   readonly markup?: MarkupVersion | undefined;
   /** RFC-0055 §2: the page's paged source and the links its Pagination draws. */
   readonly paging?: SurfacePaging | undefined;
+  /** RFC-0055 §3: the page's trail (`routeTrail`), which a Breadcrumb draws. */
+  readonly trail?: Trail | undefined;
 }
 
 export interface ImageAttributeOptions {

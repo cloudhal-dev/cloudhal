@@ -25,6 +25,12 @@ const ASSET = {
 
 export const GALLERY_MEDIA: MediaContext = {
   assets: new Map([["ast_example01", ASSET as never]]) as never,
+  // RFC-0055 §3: the page's trail a Breadcrumb draws (`routeTrail`), its own `items` in the middle.
+  trail: [
+    { name: "Gallery", href: "/" },
+    { name: "Docs", href: "/docs" },
+    { name: "Primitives", href: "/docs/primitives" },
+  ],
 };
 
 /** RFC-0055 §2: a Pagination's links in the gallery: page 5 of 10, so both gaps and both ends show. */

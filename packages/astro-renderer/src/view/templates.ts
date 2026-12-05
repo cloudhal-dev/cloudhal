@@ -4,7 +4,8 @@
  * 4: a template that works today works in kit mode), and the package's own `Sections`, `/menu`
  * panel and `Comments`. The kit route (`../routes/page.astro`) only draws them, in this order:
  *
- * - `page`: `sections`;
+ * - `page`: `breadcrumbs` (RFC-0055 §3: when the theme sets `breadcrumbs: { pages: true }`, the
+ *   trail has three steps or more and no Breadcrumb of the page draws it), then `sections`;
  * - `entry`: `breadcrumbs`, `entry`, `postTerms`, `relatedPosts`, then `comments`;
  * - `archive`, `search`, `not-found` (`notFound`): their template;
  * - the `/menu` page (no page there): `menu`, the kit's own;
@@ -15,6 +16,7 @@
 import type { ContentEntry, Section } from "@cloudhal/core-contracts";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
 import type { CommentsView } from "../comments-view.ts";
+import { hasBreadcrumb, shownTrail } from "../trail.ts";
 import type { KitTheme } from "./theme.ts";
 import type { SurfaceSourceMap, ThemeView, ViewThemeStrings } from "./types.ts";
 
@@ -53,11 +55,11 @@ export interface PageParts {
 /** The parts of one request's page (see the module comment). */
 export function pageParts<S extends ViewThemeStrings>(
   v: ThemeView<S>,
-  theme: Pick<KitTheme, "components" | "blocks">,
+  theme: Pick<KitTheme, "components" | "blocks" | "breadcrumbs">,
   blockTypes: readonly BlockType[] | undefined,
 ): PageParts {
   const view = v as unknown as ThemeView;
-  const { route, locale, t, media, terms } = v;
+  const { route, locale, t, media, terms, trail } = v;
   // The theme's own words (its `strings.ts`), which the starter's templates were given
   const words = t as unknown as Readonly<Record<string, string>>;
   const { components, blocks } = theme;
@@ -79,17 +81,19 @@ export function pageParts<S extends ViewThemeStrings>(
     ? { footerRegion: { ...sections([region], {}, v.regionSources), where: "footer" } }
     : {};
   if (v.menu) parts.menu = menuPanel(view);
-  if (route.kind === "page") parts.sections = sections(route.page.sections, v.entries, v.surfaces);
+  // RFC-0055 §3: the route's trail, its first step named with the home word.
+  const breadcrumbs = {
+    label: words.breadcrumb as string,
+    items: shownTrail(trail, words.breadcrumbHome as string),
+    view,
+  };
+  if (route.kind === "page") {
+    const own = hasBreadcrumb(route.page.sections);
+    if (theme.breadcrumbs?.pages && trail.length >= 3 && !own) parts.breadcrumbs = breadcrumbs;
+    parts.sections = sections(route.page.sections, v.entries, v.surfaces);
+  }
   if (route.kind === "entry") {
-    parts.breadcrumbs = {
-      label: words.breadcrumb as string,
-      items: [
-        { name: words.home as string, href: "/" },
-        ...terms.trail.map((s) => ({ name: s.name, href: s.href })),
-        { name: route.entry.title },
-      ],
-      view,
-    };
+    parts.breadcrumbs = breadcrumbs;
     parts.entry = {
       entry: route.entry,
       terms,

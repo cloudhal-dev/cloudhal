@@ -1,7 +1,8 @@
 /**
  * Theme hooks (RFC-0050 §6): what a theme hands the kit, and how kit mode reads it.
  *
- * - `defineTheme({ templates, components, blocks, layout, head, bodyEnd, statusPage, markup })` is
+ * - `defineTheme({ templates, components, blocks, layout, head, bodyEnd, statusPage, markup,
+ *   breadcrumbs })` is
  *   the optional default export of `src/theme.ts`. It only checks names (and `markup`'s value) and
  *   returns its argument: a theme that keeps today's named exports (`components`, `blocks`, and
  *   `templates`, the one addition kit mode needs) works too (`kitTheme`).
@@ -62,6 +63,16 @@ export interface ThemeDefinition {
   readonly statusPage?: StatusPageHook | undefined;
   /** RFC-0052 §6: the markup version surfaces render in; 1 when left out. */
   readonly markup?: MarkupVersion | undefined;
+  /**
+   * RFC-0055 §3: where the kit draws the breadcrumbs part. Entries always have it; `pages: true`
+   * adds it to pages whose trail has three steps or more (home, a page above, the page).
+   */
+  readonly breadcrumbs?: ThemeBreadcrumbs | undefined;
+}
+
+/** `defineTheme`'s `breadcrumbs` (RFC-0055 §3). */
+export interface ThemeBreadcrumbs {
+  readonly pages?: boolean | undefined;
 }
 
 const DEFINITION_KEYS = new Set([
@@ -73,6 +84,7 @@ const DEFINITION_KEYS = new Set([
   "bodyEnd",
   "statusPage",
   "markup",
+  "breadcrumbs",
 ]);
 const TEMPLATES = new Set<string>(TEMPLATE_KEYS);
 
@@ -114,6 +126,8 @@ export interface KitTheme {
   readonly bodyEnd?: ThemeComponent | undefined;
   /** RFC-0052 §6: the default export's `markup`, else the named export, else 1. */
   readonly markup: MarkupVersion;
+  /** RFC-0055 §3: the default export's `breadcrumbs`. */
+  readonly breadcrumbs?: ThemeBreadcrumbs | undefined;
 }
 
 type Module = Readonly<Record<string, unknown>>;
@@ -144,6 +158,7 @@ export function kitTheme(mod: Module): KitTheme {
     head: def.head,
     bodyEnd: def.bodyEnd,
     markup: themeMarkup(mod),
+    ...(def.breadcrumbs ? { breadcrumbs: def.breadcrumbs } : {}),
   };
 }
 

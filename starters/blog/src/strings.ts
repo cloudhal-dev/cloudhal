@@ -14,7 +14,6 @@ import type { KitStrings } from "@cloudhal/astro-renderer/kit-words";
 const STRINGS = {
   en: {
     home: "Home",
-    breadcrumb: "Breadcrumb",
     related: "Related posts",
     newer: "← Newer",
     older: "Older →",
@@ -49,7 +48,6 @@ const STRINGS = {
   },
   tr: {
     home: "Ana sayfa",
-    breadcrumb: "Sayfa yolu",
     related: "İlgili yazılar",
     newer: "← Daha yeni",
     older: "Daha eski →",
@@ -81,7 +79,6 @@ const STRINGS = {
   },
   ja: {
     home: "ホーム",
-    breadcrumb: "パンくずリスト",
     related: "関連記事",
     newer: "← 新しい記事",
     older: "古い記事 →",

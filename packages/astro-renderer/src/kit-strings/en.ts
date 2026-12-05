@@ -137,6 +137,10 @@ export const en = {
   paginationPage: "Page {n}",
   /** Where the reader is in a list of pages; {n} is this page's number and {total} how many. */
   paginationStatus: "Page {n} of {total}",
+  /** RFC-0055 §3: the accessible name of the trail from the home page to this one. */
+  breadcrumb: "Breadcrumb",
+  /** The trail's first step, the home page. */
+  breadcrumbHome: "Home",
   /** The search form's button, and the search page's title before a search. */
   search: "Search",
   /** The search field's accessible name. */
