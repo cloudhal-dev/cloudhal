@@ -4,6 +4,7 @@
  * sources loaded; hidden components left out, dropped ones (RFC-0051 §4) kept in place as drops
  * for the renderer to mark. Worker-safe.
  */
+
 import type { ContentEntry, SurfaceComponent, SurfaceSection } from "@cloudhal/core-contracts";
 import { entryPath, type PermalinkSite } from "@cloudhal/core-ts";
 import type { BlockRegistry } from "@cloudhal/core-ts/blocks";
@@ -21,8 +22,10 @@ import {
   resolveProps,
   surfaceDropIndex,
 } from "@cloudhal/core-ts/surfaces";
+import type { PaginationLinks } from "../kit-pagination.ts";
 import type { MediaContext } from "../media.ts";
 import { type MotionFields, motionAttrs } from "./motion.ts";
+import type { SurfacePaging } from "./paging.ts";
 
 /** One component of a surface, ready to draw. */
 export interface SurfaceNode {
@@ -55,6 +58,8 @@ export interface SurfaceNode {
    * its `<details>` share a `name`, so the browser keeps one open.
    */
   group?: string;
+  /** RFC-0055 §2: on a Pagination, the page's links for its source (`SurfaceContext.paging`). */
+  paging?: PaginationLinks;
   children: SurfaceNode[];
   /**
    * RFC-0051 §4: children that do not draw, each placed before `children[at]` (at the end when
@@ -123,11 +128,12 @@ export function surfaceSources(
   return out;
 }
 
-/** Sorts and trims a source's entries the way the query asks. */
+/** Sorts and trims a source's entries the way the query asks, from `offset` (a paged source's page). */
 export function pickEntries(
   entries: readonly ContentEntry[],
   q: { sort: string; limit: number },
   site?: PermalinkSite,
+  offset = 0,
 ): SurfaceEntryCard[] {
   const at = (e: ContentEntry) => e.publishedAt ?? e.createdAt;
   // The page's source already holds only what this response may show (published, or the draft
@@ -140,7 +146,7 @@ export function pickEntries(
           ? at(a).localeCompare(at(b))
           : at(b).localeCompare(at(a)),
     )
-    .slice(0, q.limit)
+    .slice(offset, offset + q.limit)
     .map((e) => surfaceEntryCard(site, e));
 }
 
@@ -153,6 +159,8 @@ export interface SurfaceContext {
   readonly preview?: boolean | undefined;
   /** RFC-0051 §4: `Dropped.where` (default: the media's, else `sections/<id>`). */
   readonly where?: string | undefined;
+  /** RFC-0055 §2: the page's paged source and its links (default: the media's). */
+  readonly paging?: SurfacePaging | undefined;
 }
 
 const catalogs = new WeakMap<BlockRegistry, Catalog>();
@@ -231,6 +239,12 @@ export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): S
   const byId = new Map(section.components.map((c) => [c.id, c]));
   const unknown = new Set(check.unknown);
   const live = isInteractive(section);
+  // RFC-0055 §2: the page's paged source, when it is one of this surface's lists.
+  const paging = ctx.paging ?? ctx.media?.paging;
+  const pagingOf = (props: Record<string, unknown>) =>
+    paging && paging.section === section.id && paging.key === props.source
+      ? paging.links
+      : undefined;
   // A surface with structural problems (a stored one never has them) draws nothing; a component
   // that is unknown or whose props do not check draws nothing, children included (`drops`).
   // A component's motion that does not check is left out; the component still draws.
@@ -310,6 +324,7 @@ export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): S
     const split = splitOf(c, motion?.reveal);
     const overlay = overlayOf(c, byId, within);
     const tip = c.component === "Button" || c.component === "Link" ? tips.get(id) : undefined;
+    const links = c.component === "Pagination" ? pagingOf(props) : undefined;
     return {
       id,
       component: c.component,
@@ -318,6 +333,7 @@ export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): S
       ...(tip ? { tip } : {}),
       ...(priority ? { priority: true } : {}),
       ...(group && c.component === "Disclosure" ? { group } : {}),
+      ...(links ? { paging: links } : {}),
       props,
       raw: { ...(c.props ?? {}) },
       ...(live ? { live: true } : {}),
@@ -349,29 +365,50 @@ export interface SurfaceEntrySource {
   entriesByFilter(filter: string): Promise<ContentEntry[]>;
 }
 
+/** One surface's entry lists as loaded, before sorting and trimming: data key, query, entries. */
+export interface SourceList {
+  readonly key: string;
+  readonly query: ReturnType<typeof surfaceSources>[number];
+  readonly entries: readonly ContentEntry[];
+}
+
 /**
- * Loads every entry source of the page's surfaces, by section id then data key. A filter that no
- * longer parses (a term was removed) lists nothing rather than failing the page.
+ * Every entry list of the page's surfaces as loaded, by section id. A filter that no longer parses
+ * (a term was removed) lists nothing rather than failing the page.
  */
-export async function loadSurfaceSources(
+export async function loadSourceLists(
   source: SurfaceEntrySource,
   sections: readonly { kind: string }[],
-): Promise<Record<string, Record<string, SurfaceEntryCard[]>>> {
-  const out: Record<string, Record<string, SurfaceEntryCard[]>> = {};
-  const site = sections.some((s) => s.kind === "surface") ? await source.site() : undefined;
+): Promise<Record<string, SourceList[]>> {
+  const out: Record<string, SourceList[]> = {};
   for (const s of sections) {
     if (s.kind !== "surface") continue;
     const section = s as SurfaceSection;
-    const loaded: Record<string, SurfaceEntryCard[]> = {};
+    const lists: SourceList[] = [];
     for (const q of surfaceSources(section)) {
-      const list = q.filter
+      const entries = q.filter
         ? await source
             .entriesByFilter(`collection:${q.collection}+${q.filter}`)
             .catch(() => [] as ContentEntry[])
         : await source.entries(q.collection);
-      loaded[q.key] = pickEntries(list, q, site);
+      lists.push({ key: q.key, query: q, entries });
     }
-    out[section.id] = loaded;
+    out[section.id] = lists;
   }
   return out;
+}
+
+/** Loads every entry source of the page's surfaces, by section id then data key (page 1). */
+export async function loadSurfaceSources(
+  source: SurfaceEntrySource,
+  sections: readonly { kind: string }[],
+): Promise<Record<string, Record<string, SurfaceEntryCard[]>>> {
+  const site = sections.some((s) => s.kind === "surface") ? await source.site() : undefined;
+  const lists = await loadSourceLists(source, sections);
+  return Object.fromEntries(
+    Object.entries(lists).map(([id, ls]) => [
+      id,
+      Object.fromEntries(ls.map((l) => [l.key, pickEntries(l.entries, l.query, site)])),
+    ]),
+  );
 }

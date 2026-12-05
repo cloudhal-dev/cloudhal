@@ -16,9 +16,13 @@ import {
   HASHED_SOURCES,
   stripWording,
 } from "../src/surfaces/catalog/compat.ts";
+import { CATALOG_VERSION } from "../src/surfaces/catalog/version.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const base = catalogGolden({ "rules.ts": "a".repeat(64) });
+/** The minor after today's catalog version: a release this test pretends comes next. */
+const NOW = CATALOG_VERSION;
+const NEXT = `${NOW.split(".")[0]}.${Number(NOW.split(".")[1]) + 1}`;
 
 /** A copy of the golden file to change: `edit` gets plain JSON. */
 // biome-ignore lint/suspicious/noExplicitAny: JSON surgery on a deep copy
@@ -105,8 +109,8 @@ describe("compareGolden", () => {
         badge.properties.label.maxLength = 80;
         g.limits.surface.components = 300;
         g.icons.push("zzz-new");
-        g.catalogVersion = "1.2";
-        g.primitives.Sparkline = { since: "1.2", stability: "experimental", props: {} };
+        g.catalogVersion = NEXT;
+        g.primitives.Sparkline = { since: NEXT, stability: "experimental", props: {} };
       }),
     );
     expect(r).toMatchObject({ ok: true, breaking: [], invalid: [] });
@@ -202,10 +206,10 @@ describe("compareGolden", () => {
   it("refuses a version older than the golden one and a new entry without a newer since", () => {
     expect(
       compareGolden(
-        changed((g) => (g.catalogVersion = "1.2")),
+        changed((g) => (g.catalogVersion = NEXT)),
         base,
       ).invalid,
-    ).toEqual(["CATALOG_VERSION 1.1 is older than the golden 1.2"]);
+    ).toEqual([`CATALOG_VERSION ${NOW} is older than the golden ${NEXT}`]);
     const r = compareGolden(
       base,
       changed((g) => {
@@ -214,7 +218,7 @@ describe("compareGolden", () => {
     );
     expect(r.ok).toBe(false);
     expect(r.invalid).toEqual([
-      "primitive Sparkline: new, so since must be after 1.1 and at most 1.1 (it is 1.0)",
+      `primitive Sparkline: new, so since must be after ${NOW} and at most ${NOW} (it is 1.0)`,
     ]);
   });
 });

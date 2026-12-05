@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.1",
+  "catalogVersion": "1.2",
   "primitives": [
     "Stack",
     "Row",
@@ -44,9 +44,10 @@
     "Drawer",
     "Popover",
     "Tooltip",
-    "Lightbox"
+    "Lightbox",
+    "Pagination"
   ],
   "omit": [],
   "blocks": [],
-  "hash": "0676470d80c2fda49ffc0dbe287314cc2bf6d32da8d33dfcd4add5231d0e0526"
+  "hash": "f69345980cfb630d04ee3f18e73dc39fe7046a69c0250956a3931ed40bb687a4"
 }

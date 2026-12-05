@@ -14,7 +14,7 @@ import type { MarkupVersion, PrimitiveSpec } from "@cloudhal/core-ts/surfaces";
 import { SPECS } from "@cloudhal/core-ts/surfaces";
 import type { MediaContext } from "../../src/media.ts";
 import { renderSurface } from "../../src/surfaces.ts";
-import { GALLERY_MEDIA } from "./primitive-gallery.ts";
+import { GALLERY_MEDIA, GALLERY_PAGING } from "./primitive-gallery.ts";
 
 /** The markup versions a theme can render (RFC-0052 §6: 2 since P3). */
 export const MARKUPS: readonly MarkupVersion[] = [1, 2];
@@ -38,6 +38,8 @@ const DATA: Record<string, unknown> = {
     { name: "Pro", price: 9 },
     { name: "Team", price: 29 },
   ],
+  // RFC-0055 §2: the entry list a Pagination pages (`GALLERY_PAGING` is its page 5 of 10).
+  posts: { $source: "entries", query: { collection: "posts", limit: 10 } },
 };
 
 type Component = SurfaceComponent & { props?: Record<string, unknown>; children?: string[] };
@@ -262,7 +264,10 @@ export function galleryCases(): GalleryCase[] {
 
 /** A case drawn the way a page draws it. */
 export function renderCase(c: GalleryCase, media: MediaContext = GALLERY_MEDIA): string {
-  return renderSurface(c.section, { media: { ...media, locale: c.locale, markup: c.markup } });
+  const paging = { section: c.section.id, key: "posts", links: GALLERY_PAGING };
+  return renderSurface(c.section, {
+    media: { ...media, locale: c.locale, markup: c.markup, paging },
+  });
 }
 
 /** Every string an agent wrote into the surface (props and data), and the media's alt text. */

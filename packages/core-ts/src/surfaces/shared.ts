@@ -24,6 +24,8 @@ export const SURFACE_LIMITS = {
   chooseCases: 20,
   opsPerCall: 500,
   sourceLimit: 50,
+  /** RFC-0055 §2: entries a paged source reaches; pages past `ceil(pagedItems / limit)` are 404. */
+  pagedItems: 1_000,
 } as const;
 
 export const isObj = (v: unknown): v is Record<string, unknown> =>

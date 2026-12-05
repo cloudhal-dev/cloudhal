@@ -17,7 +17,12 @@ import type { SurfaceNode } from "./tree.ts";
 
 /** What a primitive's renderer reads of its node. */
 export type PrimitiveNode = Pick<SurfaceNode, "id" | "component" | "props" | "children"> &
-  Partial<Pick<SurfaceNode, "raw" | "live" | "split" | "overlay" | "tip" | "priority" | "group">>;
+  Partial<
+    Pick<
+      SurfaceNode,
+      "raw" | "live" | "split" | "overlay" | "tip" | "priority" | "group" | "paging"
+    >
+  >;
 
 /**
  * Where a primitive draws: its HTML id (scoped, escaped), the surface's scope, the media, and

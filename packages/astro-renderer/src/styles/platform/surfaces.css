@@ -308,3 +308,35 @@ h4.ch-heading {
 .ch-figure[data-ratio="3:4"] img {
   aspect-ratio: 3 / 4;
 }
+/* RFC-0055 §2: Pagination (catalog 1.2) and the kit's paging, styled by slot. A theme's own
+   unlayered rules (the starter's `.ch-pagination`) win property by property. */
+:where(.ch-surface, .ch-kit) [data-slot="pagination-list"] {
+  @apply m-0 flex list-none flex-wrap items-center gap-1 p-0;
+}
+:where(.ch-surface, .ch-kit)
+  [data-slot="pagination"][data-align="center"]
+  [data-slot="pagination-list"] {
+  @apply justify-center;
+}
+:where(.ch-surface, .ch-kit)
+  [data-slot="pagination"][data-align="end"]
+  [data-slot="pagination-list"] {
+  @apply justify-end;
+}
+:where(.ch-surface, .ch-kit) [data-slot="pagination-item"] {
+  @apply inline-flex min-w-9 items-center justify-center rounded-md px-2 py-1.5 tabular-nums no-underline;
+}
+:where(.ch-surface, .ch-kit) [data-slot="pagination-item"][data-current] {
+  @apply font-semibold;
+  background: var(--ch-color-surface-muted);
+  color: var(--ch-color-text);
+}
+:where(.ch-surface, .ch-kit) [data-slot="pagination-previous"],
+:where(.ch-surface, .ch-kit) [data-slot="pagination-next"] {
+  @apply inline-flex items-center px-2 py-1.5;
+}
+:where(.ch-surface, .ch-kit) [data-slot="pagination-previous"][data-disabled],
+:where(.ch-surface, .ch-kit) [data-slot="pagination-next"][data-disabled],
+:where(.ch-surface, .ch-kit) [data-slot="pagination-ellipsis"] {
+  color: var(--ch-color-text-subtle);
+}
