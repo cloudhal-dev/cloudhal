@@ -2,7 +2,7 @@
   "name": "cloudhal-monorepo",
   "private": true,
   "version": "0.0.0",
-  "description": "Cloudhal — the open-source, agent-native site platform (monorepo root)",
+  "description": "Cloudhal \u2014 the open-source, agent-native site platform (monorepo root)",
   "license": "Apache-2.0",
   "packageManager": "pnpm@12.10.1",
   "engines": {
@@ -42,6 +42,7 @@
     "@biomejs/biome": "catalog:",
     "@capsizecss/unpack": "catalog:",
     "@changesets/cli": "catalog:",
+    "esbuild": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:"
   }
