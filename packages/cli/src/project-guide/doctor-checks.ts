@@ -1,7 +1,9 @@
 /**
  * `cloudhal doctor`'s checks (RFC-0049 §6), one per stable code, as a dispatch table. Each returns
  * at most one finding, which collects every path (or package) the check found. Only
- * `toolchain_skew` is an error. `block_name_shadows_primitive` is RFC-0051 §2's. When the project's release is newer than this CLI (`cli_behind`)
+ * `toolchain_skew` is an error. `block_name_shadows_primitive` is RFC-0051 §2's;
+ * `override_missing_slots` and `legacy_markup_selectors` are RFC-0052 §5–§6's (`doctor-markup.ts`;
+ * the second is info, not warn, under markup 1). When the project's release is newer than this CLI (`cli_behind`)
  * the platform checks are skipped, and so is `agent_files_stale`: this CLI would render older
  * agent files than the ones the project has.
  */
@@ -11,6 +13,7 @@ import { themeBlockNameProblems } from "@cloudhal/core-ts/block-names";
 import { loadThemeBlockTypes } from "../blocks.ts";
 import { SKILL_NAMES } from "./agent-rules.ts";
 import type { DoctorContext } from "./doctor-context.ts";
+import { legacyMarkupSelectors, overrideMissingSlots } from "./doctor-markup.ts";
 import { MANIFEST_FILE, planProjectGuide, SKILL_ROOTS } from "./guide-files.ts";
 import { ProjectGuideError } from "./merged-files.ts";
 import { starterIndex } from "./starter-index.ts";
@@ -26,11 +29,13 @@ export const DOCTOR_CODES = [
   "cli_behind",
   "skills_dir",
   "block_name_shadows_primitive",
+  "override_missing_slots",
+  "legacy_markup_selectors",
 ] as const;
 export type DoctorCode = (typeof DOCTOR_CODES)[number];
 export type DoctorLevel = "error" | "warn" | "info";
 
-/** RFC-0049 §6's table. */
+/** RFC-0049 §6's table; a check may report a lower level (`legacy_markup_selectors` under markup 1). */
 export const DOCTOR_LEVELS: Readonly<Record<DoctorCode, DoctorLevel>> = {
   manifest_missing: "warn",
   platform_edited: "warn",
@@ -40,6 +45,8 @@ export const DOCTOR_LEVELS: Readonly<Record<DoctorCode, DoctorLevel>> = {
   cli_behind: "warn",
   skills_dir: "info",
   block_name_shadows_primitive: "warn",
+  override_missing_slots: "warn",
+  legacy_markup_selectors: "warn",
 };
 
 export interface DoctorFinding {
@@ -54,7 +61,7 @@ export interface DoctorFinding {
   readonly packages: readonly PeerViolation[];
 }
 
-type Found = Pick<DoctorFinding, "message"> & Partial<Omit<DoctorFinding, "code" | "level">>;
+type Found = Pick<DoctorFinding, "message"> & Partial<Omit<DoctorFinding, "code">>;
 type Check = (ctx: DoctorContext) => Promise<Found | undefined>;
 
 const sorted = (xs: readonly string[]) => [...xs].sort((a, b) => (a < b ? -1 : Number(a > b)));
@@ -191,6 +198,8 @@ const CHECKS: Readonly<Record<DoctorCode, Check>> = {
   cli_behind: cliBehind,
   skills_dir: skillsDir,
   block_name_shadows_primitive: blockNameShadowsPrimitive,
+  override_missing_slots: overrideMissingSlots,
+  legacy_markup_selectors: legacyMarkupSelectors,
 };
 
 const RANK: Readonly<Record<DoctorLevel, number>> = { error: 0, warn: 1, info: 2 };
@@ -205,7 +214,7 @@ export async function runChecks(ctx: DoctorContext): Promise<DoctorFinding[]> {
     const hooks = [...(found.hooks ?? [])].sort((a, b) => (a.path < b.path ? -1 : 1));
     out.push({
       code,
-      level: DOCTOR_LEVELS[code],
+      level: found.level ?? DOCTOR_LEVELS[code],
       message: found.message,
       paths,
       hooks,

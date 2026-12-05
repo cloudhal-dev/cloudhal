@@ -1,17 +1,7 @@
 /** Layout primitives (RFC-0020 §2): stacks, rows, grids, bands, cards, tabs and disclosures. */
 import { escapeHtml, safeHref } from "../../markdown.ts";
 import { defineRenderer, specOf } from "../define.ts";
-import {
-  ALIGN,
-  ambientOf,
-  anchor,
-  attr,
-  CHILDREN,
-  type PrimitiveNode,
-  paint,
-  SPACE,
-  str,
-} from "../markup.ts";
+import { ALIGN, ambientOf, anchor, attr, CHILDREN, paint, SPACE, str } from "../markup.ts";
 
 export const stackHtml = defineRenderer(
   specOf("Stack"),
@@ -68,10 +58,6 @@ export const dividerHtml = defineRenderer(
  */
 export const TAB_PANELS_MAX = 24;
 
-/** A tab panel's HTML id: the TabPanel's own (`primitiveHtml`'s), which its tab controls. */
-const panelId = (scope: string, child: PrimitiveNode["children"][number]) =>
-  escapeHtml(`${scope}-${child.id}`);
-
 /**
  * Markup 1, no JavaScript: one radio per panel; the theme's CSS shows the checked one's panel.
  * Markup 2 (RFC-0052 §6): a tablist of buttons, each controlling its panel, the first selected; the
@@ -81,11 +67,9 @@ export const tabsHtml = defineRenderer(specOf("Tabs"), (node, ctx) => {
   const { id } = ctx;
   const panels = node.children.filter((c) => c.component === "TabPanel");
   if (ctx.markup === 2) {
+    // The spec writes each tab's id and the aria-controls of its panel (the n-th child).
     const tabs = panels
-      .map((c, i) => {
-        const p = panelId(ctx.scope, c);
-        return `<button${ctx.part("tab", ` id="${p}-tab" aria-controls="${p}"`, i)}>${escapeHtml(str(c.props.label))}</button>`;
-      })
+      .map((c, i) => `<button${ctx.part("tab", "", i)}>${escapeHtml(str(c.props.label))}</button>`)
       .join("");
     return `<div${ctx.part("root")}><div${ctx.part("list", " data-ch-pending")}>${tabs}</div>${CHILDREN}</div>`;
   }

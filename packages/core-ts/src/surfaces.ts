@@ -43,6 +43,11 @@ export {
   manifestBlockTypes,
 } from "./surfaces/catalog/manifest.ts";
 export {
+  legacyOnlyClasses,
+  overrideSlots,
+  primitiveSpec,
+} from "./surfaces/catalog/override-slots.ts";
+export {
   AMBIENT_KINDS,
   PARTICLE_PRESETS,
   type PrimitiveType,

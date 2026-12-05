@@ -2,12 +2,15 @@
 import type { Position } from "@cloudhal/core-ts/surfaces";
 /**
  * One node of a surface (RFC-0020 §1): the theme's own component when its `blocks` map names the
- * component (primitives included, e.g. `Card`), given `{ props, node, content, contentHtml, media }`
- * with the children in its slot; else Cloudhal's markup around the children.
+ * component (primitives included, e.g. `Card`), given `SurfaceOverrideProps` (`{ props, node,
+ * content, contentHtml, media, slots, t }`, RFC-0052 §5) with the children in its slot; else
+ * Cloudhal's markup around the children. In previews an override of a primitive whose runtime
+ * module binds by slot is preceded by `overrideMarker`'s `<template data-ch-expects>`.
  */
 import { dropHtml } from "../drops.ts";
 import { renderMarkdown } from "../markdown.ts";
 import type { MediaContext } from "../media.ts";
+import { overrideHelpers, overrideMarker } from "../surfaces/override.ts";
 import {
   blockNodeHtml,
   CHILDREN,
@@ -33,6 +36,9 @@ type AnyComponent = (props: never) => unknown;
 const Own = blocks[node.component] as AnyComponent | undefined;
 const content = typeof node.props.content === "string" ? node.props.content : undefined;
 const contentHtml = Own && content !== undefined ? renderMarkdown(content, media) : undefined;
+// RFC-0052 §5: the part attributes and kit words an override needs, and its preview marker.
+const helpers = Own ? overrideHelpers(node, scope, media, position) : undefined;
+const marker = Own ? overrideMarker(node, scope, media, preview === true) : "";
 let leaf = "";
 let open = "";
 let close = "";
@@ -63,8 +69,9 @@ const [motionOpen, motionClose] =
 ---
 {shownOpen && <Fragment set:html={shownOpen} />}
 {motionOpen && <Fragment set:html={motionOpen} />}
+{marker && <Fragment set:html={marker} />}
 {Own ? (
-  <Own props={node.props} node={node} content={content} contentHtml={contentHtml} media={media}>
+  <Own props={node.props} node={node} content={content} contentHtml={contentHtml} media={media} slots={helpers?.slots} t={helpers?.t}>
     {sequence.map((item) => "dropped" in item
       ? <Fragment set:html={drawn(item)} />
       : <Self node={node.children[item.child]} scope={scope} blocks={blocks} media={media} preview={preview} position={{ index: item.child, count: node.children.length }} />)}

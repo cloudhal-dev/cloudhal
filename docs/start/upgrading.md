@@ -76,7 +76,9 @@ npx cloudhal doctor
 - edited platform files, with their hooks;
 - out-of-date agent files;
 - toolchain packages whose versions don't fit together;
-- theme block types named like a surface primitive (`card` beside `Card`), a warning only.
+- theme block types named like a surface primitive (`card` beside `Card`), a warning only;
+- a theme component for a primitive (`blocks: { Tabs: MyTabs }` in `theme.ts`) that lacks a `data-slot` its runtime module binds by (`override_missing_slots`, a warning): spread the `slots(part)` prop the component gets, such as `<div {...slots("list")}>`;
+- CSS on the old Tabs classes (`.ch-tabs__radio`, `.ch-tabs__tab`, …), which markup 2 no longer writes (`legacy_markup_selectors`): a warning when `theme.ts` sets `markup: 2`, a note otherwise, since they stop matching at catalog major 2. Style the parts by `data-slot` instead.
 
 `npx cloudhal doctor --fix` restores the generated files and the tool-owned parts of shared ones.
 

@@ -14,6 +14,8 @@
  * | `cli_behind`        | warn  | the project's release is newer than this CLI                  |
  * | `skills_dir`        | info  | a `skills/` folder replaces the MCP skills                    |
  * | `block_name_shadows_primitive` | warn | a theme block type reads like a primitive (`card`/`Card`, RFC-0051 §2) |
+ * | `override_missing_slots` | warn | a theme component for a primitive lacks a slot its runtime module binds by (RFC-0052 §5) |
+ * | `legacy_markup_selectors` | warn / info | project CSS on `ch-` classes markup 2 no longer writes: warn under `markup: 2`, info under 1 (RFC-0052 §6) |
  *
  * `--json` prints one object with these keys, always all of them:
  *
@@ -31,7 +33,8 @@
  *     "code": "platform_edited",
  *     "level": "error" | "warn" | "info",
  *     "message": "…",
- *     "paths": ["src/pages/[...path].astro"],       // sorted; [] for toolchain_skew; src/blocks.ts for block_name_shadows_primitive
+ *     "paths": ["src/pages/[...path].astro"],       // sorted; [] for toolchain_skew; src/blocks.ts for block_name_shadows_primitive;
+ *                                                   // the component files (override_missing_slots) or stylesheets (legacy_markup_selectors)
  *     "hooks": [{ "path": "…", "hook": "…" }],       // platform_edited only, sorted by path
  *     "packages": [{                                // toolchain_skew only
  *       "name": "wrangler", "version": "4.150.0",

@@ -32,6 +32,7 @@ export type PresenceState =
 /** The ids a part's attributes may point at (`aria-controls`, `for`, …). */
 export interface PartIds {
   readonly root: string;
+  /** The HTML id of the node's `index`-th child (a Tabs' TabPanel), so a part can point at it. */
   child(index: number): string;
   part(name: string, n?: number): string;
 }

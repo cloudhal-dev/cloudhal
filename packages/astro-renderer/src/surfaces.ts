@@ -18,6 +18,13 @@ export {
 } from "./surfaces/html.ts";
 export { CHILDREN } from "./surfaces/markup.ts";
 export { motionAttrs, splitHtml, withMotion } from "./surfaces/motion.ts";
+export {
+  type OverrideSlots,
+  type OverrideWords,
+  overrideHelpers,
+  overrideMarker,
+  type SurfaceOverrideProps,
+} from "./surfaces/override.ts";
 export { primitiveHtml } from "./surfaces/primitives/index.ts";
 export {
   loadSurfaceSources,

@@ -77,6 +77,8 @@ const WHAT: Record<(typeof RENDER_CHECK_IDS)[number], string> = {
   "surface-broken": "interactive blocks that cannot be shown",
   "script-blocked": "scripts blocked by the CSP",
   "block-dropped": "content the live site leaves out",
+  "override-slots": "theme components missing runtime slots",
+  "tabs-module": "tabs that never bound",
 };
 
 function summary(r: RenderPageResult): string {
@@ -153,7 +155,7 @@ export function renderTools(previewDoc: PreviewDoc): ToolDefinition[] {
       name: "render_page",
       title: "Render a page in a browser",
       description:
-        "Look at a page's draft as people will see it: renders it in a real browser at desktop (1440), tablet (768) and phone (390) widths and returns screenshots plus automatic checks (sideways scrolling, alt text, broken images, heading order, text contrast, empty sections, tap targets, line length, motion under reduced motion, layout shift, interactive blocks that cannot be shown, blocks and components the live site leaves out because they no longer fit the catalog, scripts the site's Content-Security-Policy blocks) that name the section and component behind each problem. Use it after building or changing a page and before asking a person to publish; fix what it finds and render again. Read-only. Rate-limited (about 10 a minute); when no browser is available, use preview_page.",
+        "Look at a page's draft as people will see it: renders it in a real browser at desktop (1440), tablet (768) and phone (390) widths and returns screenshots plus automatic checks (sideways scrolling, alt text, broken images, heading order, text contrast, empty sections, tap targets, line length, motion under reduced motion, layout shift, interactive blocks that cannot be shown, blocks and components the live site leaves out because they no longer fit the catalog, theme components missing the slots a runtime module binds by, tabs whose module never ran, scripts the site's Content-Security-Policy blocks) that name the section and component behind each problem. Use it after building or changing a page and before asking a person to publish; fix what it finds and render again. Read-only. Rate-limited (about 10 a minute); when no browser is available, use preview_page.",
       inputSchema: obj(
         {
           siteId: id,

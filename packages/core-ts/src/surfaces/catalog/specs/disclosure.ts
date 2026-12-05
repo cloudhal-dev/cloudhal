@@ -68,7 +68,13 @@ export const TABS = definePrimitive<TabsState>({
         tag: "button",
         role: "tab",
         states: ["selected"],
-        attrs: (_s, _ids, n) => tabAttrs(n),
+        // Each tab controls its panel, the Tabs' n-th child: an override's `slots("tab", n)` gets
+        // the same pair the tabs module binds by.
+        attrs: (_s, ids, n = 0): Readonly<Record<string, string>> => ({
+          ...tabAttrs(n),
+          id: `${ids.child(n)}-tab`,
+          "aria-controls": ids.child(n),
+        }),
       },
       radio: null,
       panels: null,
