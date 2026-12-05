@@ -14,6 +14,9 @@
  *   and inside article and rich-text bodies. Types not listed use Cloudhal's built-in markup.
  * - optional: `layout` (wraps `KitLayout` and fills its slots), `head` and `bodyEnd` (bundled
  *   scripts only), `statusPage` (RFC-0043).
+ * - `markup`: the surface markup version (RFC-0052 §6). 2 draws Tabs as a real tablist with
+ *   `data-slot` parts, loading the small `tabs` module only on pages that have Tabs; 1 (the default
+ *   when left out) keeps the older radio markup.
  * The data hooks (`ARCHIVE_PAGE_SIZE`, `NAV_CATEGORIES`, …) are in `settings.ts`, the theme's words
  * in `strings.ts`.
  */
@@ -41,4 +44,5 @@ export default defineTheme({
   // The article lists on pages draw as cards with covers and reading time.
   components: { contentList: LatestPosts },
   blocks: { testimonial: Testimonial },
+  markup: 2,
 });

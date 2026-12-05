@@ -5,7 +5,10 @@
  * - `GET /__cloudhal/features` says what this Worker enforces, so the admin never writes data an
  *   older site Worker would mishandle: `gates` (RFC-0008 §7.7, RFC-0042 §3.6), `fields` (RFC-0045
  *   §1) and, since RFC-0051 §3, `catalog: { version, hash }`. `catalog` is left out when the
- *   manifest cannot be built (the admin then counts the Worker as catalog 1.0).
+ *   manifest cannot be built (the admin then counts the Worker as catalog 1.0). Since RFC-0052 §6
+ *   `catalog` also carries `markup`, the theme's markup version (`defineTheme({ markup })`), so
+ *   admin previews can match the site; absent (older Workers, or a theme that failed to load)
+ *   means 1. Older admins read `version` and `hash` only and ignore it.
  * - `GET /__cloudhal/catalog` (RFC-0051 §3) answers the catalog manifest: `CATALOG_VERSION`, the
  *   primitives, the theme's omit list and its block types as data, with the hash `features`
  *   reports. The admin builds the binding's block registry from it.
@@ -18,7 +21,12 @@
 import { GATES_FEATURE_VERSION } from "@cloudhal/core-ts/availability";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
 import { FIELDS_FEATURE_VERSION } from "@cloudhal/core-ts/fields";
-import { buildCatalogManifest, type CatalogManifest } from "@cloudhal/core-ts/surfaces";
+import {
+  buildCatalogManifest,
+  type CatalogManifest,
+  type MarkupVersion,
+} from "@cloudhal/core-ts/surfaces";
+import { themeMarkup } from "./view/theme.ts";
 
 export const FEATURES_PATH = "/__cloudhal/features";
 export const CATALOG_PATH = "/__cloudhal/catalog";
@@ -51,6 +59,28 @@ export function siteManifest(
   };
 }
 
+/**
+ * One isolate's markup version: read on first use from the theme module (`src/theme.ts`, loaded
+ * lazily), then kept as a plain value. `undefined` when the theme cannot be loaded or names an
+ * unknown version (logged; `features` then leaves `markup` out, which reads as 1).
+ */
+export function siteMarkup(
+  load: () => Promise<Readonly<Record<string, unknown>>>,
+  log: (message: string, error: unknown) => void = (m, e) => console.error(m, e),
+): () => Promise<MarkupVersion | undefined> {
+  let known: MarkupVersion | undefined;
+  return async () => {
+    if (known) return known;
+    try {
+      known = themeMarkup(await load());
+      return known;
+    } catch (e) {
+      log("cloudhal: the theme's markup version could not be read", e);
+      return undefined;
+    }
+  };
+}
+
 /** The checks both endpoints share: GET (or HEAD) only, the purge token. */
 function refused(request: Request, authorized: boolean): Response | undefined {
   if (request.method !== "GET" && request.method !== "HEAD")
@@ -63,20 +93,24 @@ function refused(request: Request, authorized: boolean): Response | undefined {
   return undefined;
 }
 
-/** `GET /__cloudhal/features`. */
+/** `GET /__cloudhal/features`; `markup` reads the theme's markup version (`siteMarkup`). */
 export async function featuresResponse(
   request: Request,
   authorized: boolean,
   manifest: () => Promise<CatalogManifest | undefined>,
+  markup?: () => Promise<MarkupVersion | undefined>,
 ): Promise<Response> {
   const no = refused(request, authorized);
   if (no) return no;
   const m = await manifest();
+  const v = m ? await markup?.() : undefined;
   return Response.json(
     {
       gates: GATES_FEATURE_VERSION,
       fields: FIELDS_FEATURE_VERSION,
-      ...(m ? { catalog: { version: m.catalogVersion, hash: m.hash } } : {}),
+      ...(m
+        ? { catalog: { version: m.catalogVersion, hash: m.hash, ...(v ? { markup: v } : {}) } }
+        : {}),
     },
     { headers: NO_STORE },
   );

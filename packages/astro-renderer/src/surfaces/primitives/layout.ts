@@ -1,7 +1,17 @@
 /** Layout primitives (RFC-0020 §2): stacks, rows, grids, bands, cards, tabs and disclosures. */
 import { escapeHtml, safeHref } from "../../markdown.ts";
 import { defineRenderer, specOf } from "../define.ts";
-import { ALIGN, ambientOf, anchor, attr, CHILDREN, paint, SPACE, str } from "../markup.ts";
+import {
+  ALIGN,
+  ambientOf,
+  anchor,
+  attr,
+  CHILDREN,
+  type PrimitiveNode,
+  paint,
+  SPACE,
+  str,
+} from "../markup.ts";
 
 export const stackHtml = defineRenderer(
   specOf("Stack"),
@@ -51,13 +61,33 @@ export const dividerHtml = defineRenderer(
   (_node, ctx) => `<hr${ctx.part("root")}>`,
 );
 
-/** Panels the platform CSS can switch between; past this every panel shows (#413 P0). */
+/**
+ * Panels the platform CSS can switch between in markup 1; past this every panel shows (#413 P0).
+ * Markup 2 has no cap: the `tabs` module switches any number.
+ */
 export const TAB_PANELS_MAX = 24;
 
-/** No JavaScript: one radio per panel; the theme's CSS shows the checked one's panel. */
+/** A tab panel's HTML id: the TabPanel's own (`primitiveHtml`'s), which its tab controls. */
+const panelId = (scope: string, child: PrimitiveNode["children"][number]) =>
+  escapeHtml(`${scope}-${child.id}`);
+
+/**
+ * Markup 1, no JavaScript: one radio per panel; the theme's CSS shows the checked one's panel.
+ * Markup 2 (RFC-0052 §6): a tablist of buttons, each controlling its panel, the first selected; the
+ * `tabs` module (loaded by the surface wrapper) binds it and drops `data-ch-pending`.
+ */
 export const tabsHtml = defineRenderer(specOf("Tabs"), (node, ctx) => {
   const { id } = ctx;
   const panels = node.children.filter((c) => c.component === "TabPanel");
+  if (ctx.markup === 2) {
+    const tabs = panels
+      .map((c, i) => {
+        const p = panelId(ctx.scope, c);
+        return `<button${ctx.part("tab", ` id="${p}-tab" aria-controls="${p}"`, i)}>${escapeHtml(str(c.props.label))}</button>`;
+      })
+      .join("");
+    return `<div${ctx.part("root")}><div${ctx.part("list", " data-ch-pending")}>${tabs}</div>${CHILDREN}</div>`;
+  }
   const radios = panels
     .map(
       (c, i) =>
@@ -68,11 +98,17 @@ export const tabsHtml = defineRenderer(specOf("Tabs"), (node, ctx) => {
   return `<div${ctx.part("root", ` data-count="${panels.length}"${overflow}`)}>${radios}<div${ctx.part("panels")}>${CHILDREN}</div></div>`;
 });
 
-export const tabPanelHtml = defineRenderer(
-  specOf("TabPanel"),
-  ({ props: p }, ctx) =>
-    `<div${ctx.part("root", ` aria-label="${escapeHtml(str(p.label))}"`)}>${CHILDREN}</div>`,
-);
+/**
+ * Markup 1: a labelled group the theme's CSS shows. Markup 2: a tabpanel labelled by its tab, the
+ * first selected and the others `hidden="until-found"` (find-in-page and `#fragment` links reveal
+ * them through the module), with its label shown above it only without scripting.
+ */
+export const tabPanelHtml = defineRenderer(specOf("TabPanel"), ({ props: p }, ctx) => {
+  const label = escapeHtml(str(p.label));
+  return ctx.markup === 2
+    ? `<div${ctx.part("root", ` id="${ctx.id}" aria-labelledby="${ctx.id}-tab"`)}><p${ctx.part("label")}>${label}</p>${CHILDREN}</div>`
+    : `<div${ctx.part("root", ` aria-label="${label}"`)}>${CHILDREN}</div>`;
+});
 
 export const accordionHtml = defineRenderer(
   specOf("Accordion"),

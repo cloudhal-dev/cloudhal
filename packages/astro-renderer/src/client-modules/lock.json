@@ -81,5 +81,11 @@
       "/_cloudhal/surface.10.js"
     ],
     "source": "legacy-source"
+  },
+  "tabs": {
+    "version": 1,
+    "sha256": "899ed06c6154a470dc413008d2a768417cac6366232025a66d33357477dc1bdf",
+    "aliases": [],
+    "source": "runtime-src"
   }
 }

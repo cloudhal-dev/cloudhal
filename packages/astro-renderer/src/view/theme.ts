@@ -1,10 +1,13 @@
 /**
  * Theme hooks (RFC-0050 §6): what a theme hands the kit, and how kit mode reads it.
  *
- * - `defineTheme({ templates, components, blocks, layout, head, bodyEnd, statusPage })` is the
- *   optional default export of `src/theme.ts`. It only checks names and returns its argument: a
- *   theme that keeps today's named exports (`components`, `blocks`, and `templates`, the one
- *   addition kit mode needs) works too (`kitTheme`).
+ * - `defineTheme({ templates, components, blocks, layout, head, bodyEnd, statusPage, markup })` is
+ *   the optional default export of `src/theme.ts`. It only checks names (and `markup`'s value) and
+ *   returns its argument: a theme that keeps today's named exports (`components`, `blocks`, and
+ *   `templates`, the one addition kit mode needs) works too (`kitTheme`).
+ * - `markup` (RFC-0052 §6) is the markup version surfaces render in: 1 (the default) or 2, the
+ *   accessible structures (Tabs as a tablist). The kit puts it on the pages' `MediaContext`; feeds
+ *   and `llms.txt` stay on 1, and the site Worker reports it in `/__cloudhal/features`.
  * - Data hooks (`ARCHIVE_PAGE_SIZE`, `NAV_CATEGORIES`, `RELATED_POSTS`, `collectionIndex`) and the
  *   other `ViewOptions` come from the data files (`virtual:cloudhal/theme-data`: `blocks.ts`,
  *   `settings.ts`, `fonts.ts`, `icons.ts`, `strings.ts`) first, then from `theme.ts`'s named
@@ -17,6 +20,7 @@
  * Worker-safe.
  */
 import type { BlockType } from "@cloudhal/core-ts/blocks";
+import type { MarkupVersion } from "@cloudhal/core-ts/surfaces";
 import type { VirtualCloudhalConfig } from "../integration.ts";
 import type { StatusPageHook } from "../status-hook.ts";
 import type { ViewOptions, ViewThemeStrings } from "./types.ts";
@@ -56,6 +60,8 @@ export interface ThemeDefinition {
   readonly bodyEnd?: ThemeComponent | undefined;
   /** RFC-0043 §1.7: the status pages' hook (`status-hook.ts`). */
   readonly statusPage?: StatusPageHook | undefined;
+  /** RFC-0052 §6: the markup version surfaces render in; 1 when left out. */
+  readonly markup?: MarkupVersion | undefined;
 }
 
 const DEFINITION_KEYS = new Set([
@@ -66,10 +72,23 @@ const DEFINITION_KEYS = new Set([
   "head",
   "bodyEnd",
   "statusPage",
+  "markup",
 ]);
 const TEMPLATES = new Set<string>(TEMPLATE_KEYS);
 
-/** The theme, as `src/theme.ts`'s default export. Throws on a name it does not know. */
+/** The markup versions a theme may ask for (RFC-0052 §6). */
+export const MARKUP_VERSIONS: readonly MarkupVersion[] = [1, 2];
+
+/** `markup` as given, `undefined` when left out; throws on anything but 1 or 2. */
+export function markupOf(value: unknown, where: string): MarkupVersion | undefined {
+  if (value === undefined) return undefined;
+  if ((MARKUP_VERSIONS as readonly unknown[]).includes(value)) return value as MarkupVersion;
+  throw new Error(
+    `${where}: markup must be 1 or 2 (RFC-0052 §6), not ${JSON.stringify(value) ?? String(value)}`,
+  );
+}
+
+/** The theme, as `src/theme.ts`'s default export. Throws on a name or `markup` it does not know. */
 export function defineTheme<const T extends ThemeDefinition>(theme: T): T {
   const unknown = [
     ...Object.keys(theme).filter((k) => !DEFINITION_KEYS.has(k)),
@@ -81,6 +100,7 @@ export function defineTheme<const T extends ThemeDefinition>(theme: T): T {
     throw new Error(
       `defineTheme: unknown ${unknown.join(", ")} (known: ${[...DEFINITION_KEYS].join(", ")}; templates: ${TEMPLATE_KEYS.join(", ")})`,
     );
+  markupOf(theme.markup, "defineTheme");
   return theme;
 }
 
@@ -92,6 +112,8 @@ export interface KitTheme {
   readonly layout?: ThemeComponent | undefined;
   readonly head?: ThemeComponent | undefined;
   readonly bodyEnd?: ThemeComponent | undefined;
+  /** RFC-0052 §6: the default export's `markup`, else the named export, else 1. */
+  readonly markup: MarkupVersion;
 }
 
 type Module = Readonly<Record<string, unknown>>;
@@ -106,6 +128,7 @@ export const ROUTE_TEMPLATES_KEY = "cloudhal:routeTemplates";
 /**
  * The theme of `virtual:cloudhal/theme` (the module's exports, `default` among them). Templates:
  * the default export's, else the named export, else the files an older starter's route imported.
+ * `markup`: the default export's, else a named `markup` export, else 1.
  */
 export function kitTheme(mod: Module): KitTheme {
   const def = (mod.default ?? {}) as ThemeDefinition;
@@ -120,7 +143,14 @@ export function kitTheme(mod: Module): KitTheme {
     layout: def.layout,
     head: def.head,
     bodyEnd: def.bodyEnd,
+    markup: themeMarkup(mod),
   };
+}
+
+/** The theme module's markup version (`kitTheme`'s; the site Worker's features answer reads it). */
+export function themeMarkup(mod: Module): MarkupVersion {
+  const def = (mod.default ?? {}) as ThemeDefinition;
+  return markupOf(def.markup ?? mod.markup, "src/theme.ts") ?? 1;
 }
 
 /** The data hooks a theme may set; `settings.ts` is their place in a thin project. */

@@ -5,7 +5,7 @@
  * `ch-` classes the specs declare, and no dead props. Words, purity and parity have their own
  * files. Findings that are real renderer bugs sit in the allowlists with a `bug:` reason.
  */
-import { type PrimitiveSpec, SPECS } from "@cloudhal/core-ts/surfaces";
+import { type MarkupVersion, type PrimitiveSpec, SPECS } from "@cloudhal/core-ts/surfaces";
 import { describe, expect, it } from "vitest";
 import { slotName } from "../../src/surfaces/define.ts";
 import { surfaceProblems } from "../../src/surfaces.ts";
@@ -20,16 +20,24 @@ const CASES = galleryCases().map((c) => {
 /** Unique findings, each `<case>: <what>`, sorted. */
 const report = (lines: Iterable<string>) => [...new Set(lines)].sort();
 
-/** Every `data-slot` value and `ch-` class the specs declare, in every markup version. */
-const DECLARED_SLOTS = new Set<string>();
-const DECLARED_CLASSES = new Set<string>();
-for (const spec of SPECS as readonly PrimitiveSpec[]) {
-  const parts = { ...spec.parts, ...spec.markupParts?.[2] };
-  for (const [name, part] of Object.entries(parts)) {
-    DECLARED_SLOTS.add(slotName(spec, name));
-    for (const cls of part?.legacyClass?.split(" ") ?? []) DECLARED_CLASSES.add(cls);
+/**
+ * Every `data-slot` value and `ch-` class the specs declare, per markup version: markup 2 is v1's
+ * parts with `markupParts[2]` replacing (or, `null`, dropping) them, so a v1-only class (Tabs'
+ * `ch-tabs__radio`) in markup-2 HTML is undeclared there.
+ */
+const DECLARED = new Map(
+  MARKUPS.map((m) => [m, { slots: new Set<string>(), classes: new Set<string>() }]),
+);
+for (const spec of SPECS as readonly PrimitiveSpec[])
+  for (const m of MARKUPS) {
+    const parts = m === 2 ? { ...spec.parts, ...spec.markupParts?.[2] } : spec.parts;
+    const declared = DECLARED.get(m) as { slots: Set<string>; classes: Set<string> };
+    for (const [name, part] of Object.entries(parts)) {
+      if (!part) continue;
+      declared.slots.add(slotName(spec, name));
+      for (const cls of part.legacyClass?.split(" ") ?? []) declared.classes.add(cls);
+    }
   }
-}
 
 /**
  * `ch-` classes in the HTML that no spec part declares, each with its reason. An entry ending in
@@ -60,8 +68,8 @@ const DEAD_PROPS: Readonly<Record<string, string>> = {
   "TextField.kind=text": "the default",
 };
 
-const undeclaredClass = (cls: string) =>
-  !DECLARED_CLASSES.has(cls) &&
+const undeclaredClass = (m: MarkupVersion) => (cls: string) =>
+  !DECLARED.get(m)?.classes.has(cls) &&
   !Object.keys(UNDECLARED_CLASSES).some((k) =>
     k.endsWith("*") ? cls.startsWith(k.slice(0, -1)) : k === cls,
   );
@@ -164,8 +172,8 @@ describe("Node tier: the generated gallery (RFC-0052 §8)", () => {
           .split(" ")
           .filter((t) => t.startsWith("ch-"));
         return [
-          ...(slot !== null && !DECLARED_SLOTS.has(slot) ? [`slot ${slot}`] : []),
-          ...classes.filter(undeclaredClass).map((cls) => `class ${cls}`),
+          ...(slot !== null && !DECLARED.get(c.markup)?.slots.has(slot) ? [`slot ${slot}`] : []),
+          ...classes.filter(undeclaredClass(c.markup)).map((cls) => `class ${cls}`),
         ].map((what) => `${c.spec.name}: ${what}`);
       }),
     );

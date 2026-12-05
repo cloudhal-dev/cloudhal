@@ -2,6 +2,7 @@
 import { AuditLog, defaultScopes, PolicyEngine } from "@cloudhal/agent-runtime";
 import type { Page, SurfaceSection } from "@cloudhal/core-contracts";
 import { SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
+import { CATALOG_VERSION } from "@cloudhal/core-ts/surfaces";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -49,9 +50,12 @@ describe("surface tools", () => {
       expect.arrayContaining(["Stack", "Heading", "Tabs", "callout", "faq"]),
     );
     expect(r.instructions).toContain("## Components");
-    // RFC-0051 §1: the core version, and every component under exactly one tier.
+    // RFC-0051 §1: the site's version (1.0 without a site Worker's answer), this release's core
+    // version, and every component under exactly one tier.
     expect(r.catalogVersion).toBe("1.0");
-    expect(r.instructions.split("\n")[0]).toBe("# Cloudhal surfaces — catalog blog@1 · core 1.0");
+    expect(r.instructions.split("\n")[0]).toBe(
+      `# Cloudhal surfaces — catalog blog@1 · core ${CATALOG_VERSION}`,
+    );
     expect([...r.tiers.stable, ...r.tiers.experimental, ...r.tiers.deprecated].sort()).toEqual(
       [...r.components].sort(),
     );

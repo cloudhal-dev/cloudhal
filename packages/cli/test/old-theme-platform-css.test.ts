@@ -216,6 +216,69 @@ const FOCUS_RINGS = {
   [`@supports (color: color-mix(in lab, red, red)) › ${DIM}`]: ["color"],
 };
 
+/**
+ * RFC-0052 §6 (#413 P3a): Tabs in markup 2, styled by slot inside a surface. Old copies draw markup
+ * 1 (a theme opts in with `defineTheme({ markup: 2 })`, which `cloudhal upgrade --files` never
+ * writes), whose Tabs carry no `data-slot="tabs-list"`, `tabs-tab`, `tabs-panel-label` or presence
+ * states, so these fills match nothing in them and change nothing they draw.
+ */
+const V2 = (slot: string) => `:where(.ch-surface, .ch-kit) [data-slot="${slot}"]`;
+const PANEL_SHOWN = ["display", "flex-direction", "gap", "padding-top"];
+const TEXT = ["--tw-font-weight", "color", "font-size", "font-weight", "line-height"];
+const TABS_V2 = {
+  [V2("tabs")]: ["display", "flex-direction"],
+  [V2("tabs-list")]: [
+    "border-bottom-style",
+    "border-bottom-width",
+    "border-color",
+    "column-gap",
+    "display",
+    "flex-wrap",
+    "position",
+  ],
+  [`${V2("tabs-list")}:not([data-ch-pending]):after`]: [
+    "background-color",
+    "block-size",
+    "content",
+    "inline-size",
+    "inset-block-end",
+    "inset-inline-start",
+    "position",
+  ],
+  [`${V2("tabs-list")}[data-ch-pending] > [data-slot="tabs-tab"][data-selected]`]: ["border-color"],
+  [`${V2("tabs-panel")}[data-selected]`]: PANEL_SHOWN,
+  [V2("tabs-panel-label")]: ["display"],
+  [V2("tabs-tab")]: [
+    "--tw-border-style",
+    "--tw-font-weight",
+    "background-color",
+    "border-bottom-style",
+    "border-bottom-width",
+    "border-color",
+    "border-style",
+    "border-top-left-radius",
+    "border-top-right-radius",
+    "border-width",
+    "color",
+    "cursor",
+    "font-family",
+    "font-size",
+    "font-weight",
+    "line-height",
+    "margin-bottom",
+    "padding-block",
+    "padding-inline",
+  ],
+  [`${V2("tabs-tab")}:focus-visible`]: RING,
+  [`${V2("tabs-panel")}:focus-visible`]: RING,
+  [`${V2("tabs-tab")}[data-selected]`]: ["color"],
+  [`@media (prefers-reduced-motion: no-preference) › ${V2("tabs-list")}:not(:root[data-ch-motion="none"] *):after`]:
+    ["transition"],
+  [`@media (scripting: none) › ${V2("tabs-list")}`]: ["display"],
+  [`@media (scripting: none) › ${V2("tabs-panel")}`]: ["content-visibility", ...PANEL_SHOWN],
+  [`@media (scripting: none) › ${V2("tabs-panel-label")}`]: [...TEXT, "display"].sort(),
+};
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
   "v0.3.10": {
     ...KIT_LAYOUT,
@@ -226,6 +289,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...LOGICAL,
     ...FOCUS_RINGS,
     ...DROPPED,
+    ...TABS_V2,
   },
   "v0.4.0": {
     ...KIT_LAYOUT,
@@ -236,6 +300,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...LOGICAL,
     ...FOCUS_RINGS,
     ...DROPPED,
+    ...TABS_V2,
   },
   "v0.5.0": {
     ...KIT_LAYOUT,
@@ -246,6 +311,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...LOGICAL,
     ...FOCUS_RINGS,
     ...DROPPED,
+    ...TABS_V2,
   },
   "v0.8.0": {
     ...KIT_LAYOUT,
@@ -256,6 +322,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...LOGICAL,
     ...FOCUS_RINGS,
     ...DROPPED,
+    ...TABS_V2,
   },
 };
 

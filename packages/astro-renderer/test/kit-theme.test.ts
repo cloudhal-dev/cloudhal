@@ -2,7 +2,8 @@
  * RFC-0050 §6–7 (phase D1): the theme hooks as kit mode reads them. Templates get exactly the
  * props a released starter's catch-all route passes them, plus `view` (invariant 4); the data hooks come
  * from the data files first, then `theme.ts`'s named exports; `defineTheme` is optional; the status
- * hook reads the default export first; `head`/`bodyEnd` keep bundled scripts only; a theme block
+ * hook reads the default export first; `markup` (RFC-0052 §6) is 1 or 2, 1 when left out;
+ * `head`/`bodyEnd` keep bundled scripts only; a theme block
  * that declares `overlaysHeader` carries the transparent header when the view has the theme's
  * block types.
  */
@@ -241,6 +242,19 @@ describe("defineTheme and the theme module", () => {
     expect(kitTheme({ ...route, templates: { search: T } }).templates).toEqual({ search: T });
     const def = defineTheme({ templates: { notFound: T } });
     expect(kitTheme({ ...route, default: def }).templates).toEqual({ notFound: T });
+  });
+
+  it("markup (RFC-0052 §6): 1 or 2, the default export's first, else the named export, else 1", () => {
+    expect(defineTheme({ markup: 2 }).markup).toBe(2);
+    expect(() => defineTheme({ markup: 3 } as never)).toThrow(
+      "defineTheme: markup must be 1 or 2 (RFC-0052 §6), not 3",
+    );
+    expect(() => defineTheme({ markup: "2" } as never)).toThrow('not "2"');
+    expect(kitTheme({}).markup).toBe(1);
+    expect(kitTheme({ markup: 2 }).markup).toBe(2);
+    expect(kitTheme({ markup: 2, default: defineTheme({ markup: 1 }) }).markup).toBe(1);
+    expect(kitTheme({ markup: 1, default: defineTheme({}) }).markup).toBe(1);
+    expect(() => kitTheme({ markup: 0 })).toThrow("src/theme.ts: markup must be 1 or 2");
   });
 
   it("the status pages read defineTheme's statusPage before the named export", async () => {

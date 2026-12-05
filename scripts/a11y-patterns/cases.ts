@@ -14,6 +14,7 @@ import {
   renderCase,
   variantSection,
 } from "../../packages/astro-renderer/test/gallery/gallery.ts";
+import type { MarkupVersion } from "../../packages/core-ts/src/surfaces/catalog/spec.ts";
 import { colorRolesCss, expandColorTokens } from "../../packages/core-ts/src/tokens.ts";
 
 export type PatternName =
@@ -22,7 +23,8 @@ export type PatternName =
   | "radio-group"
   | "slider"
   | "carousel"
-  | "tooltip";
+  | "tooltip"
+  | "tabs";
 
 export interface PatternCase {
   readonly pattern: PatternName;
@@ -31,6 +33,8 @@ export interface PatternCase {
   readonly variant: string;
   /** Props laid over the variant's, named in the case's label (e.g. a value bound to data). */
   readonly props?: { readonly name: string; readonly values: Record<string, unknown> };
+  /** The markup version the case is drawn in (RFC-0052 §6); 1 when left out. */
+  readonly markup?: MarkupVersion;
 }
 
 /** Each pattern on the primitives that implement it. */
@@ -51,6 +55,15 @@ export const PATTERN_CASES: readonly PatternCase[] = [
   // One slide in view, so previous, next and the slides' arrows always have somewhere to go.
   { pattern: "carousel", primitive: "Carousel", variant: "variant=hero" },
   { pattern: "tooltip", primitive: "Tooltip", variant: "example" },
+  // Markup 2 only: markup 1 draws Tabs as radios, which the radio-group pattern covers. Named, as a
+  // tablist should be (the example leaves `label` out).
+  {
+    pattern: "tabs",
+    primitive: "Tabs",
+    variant: "example",
+    props: { name: "named", values: { label: "Plans" } },
+    markup: 2,
+  },
 ];
 
 export interface Mode {
@@ -70,7 +83,7 @@ export const modeName = (m: Mode): string => `${m.dir} ${m.scheme}`;
 
 /** A pattern case's name in logs and the summary. */
 export const caseName = (pc: PatternCase): string =>
-  `${pc.primitive} ${pc.variant}${pc.props ? ` ${pc.props.name}` : ""}`;
+  `${pc.primitive} ${pc.variant}${pc.props ? ` ${pc.props.name}` : ""}${pc.markup === 2 ? " m2" : ""}`;
 
 /**
  * A fixture that breaks one pattern on purpose, with a script served from 'self' (so the site's
@@ -96,16 +109,29 @@ export const BROKEN: readonly BrokenFixture[] = [
     at: { pattern: "radio-group", primitive: "RadioGroup", variant: "example" },
     script: `document.addEventListener("keydown", (e) => { if (e.key.startsWith("Arrow") && e.target instanceof HTMLInputElement && e.target.type === "radio") e.preventDefault(); }, true);\n`,
   },
+  {
+    name: "tabs-focus-stuck",
+    breaks: "a tabs module that doesn't move focus",
+    at: {
+      pattern: "tabs",
+      primitive: "Tabs",
+      variant: "example",
+      props: { name: "named", values: { label: "Plans" } },
+      markup: 2,
+    },
+    // Swallows the keys before the tabs module's own listener on the list sees them.
+    script: `document.addEventListener("keydown", (e) => { if (/^(Arrow|Home$|End$)/.test(e.key) && e.target instanceof Element && e.target.getAttribute("role") === "tab") e.stopImmediatePropagation(); }, true);\n`,
+  },
 ];
 
-/** The gallery case of a pattern case in one locale (markup 1). */
+/** The gallery case of a pattern case in one locale, in its markup version (1 when left out). */
 export function galleryCase(pc: PatternCase, locale: Mode["locale"]): GalleryCase {
   const c = galleryCases().find(
     (g) =>
       g.spec.name === pc.primitive &&
       g.variant.name === pc.variant &&
       g.locale === locale &&
-      g.markup === 1,
+      g.markup === (pc.markup ?? 1),
   );
   if (!c) throw new Error(`the gallery has no ${pc.primitive} ${pc.variant} in ${locale}`);
   if (!pc.props) return c;
@@ -156,7 +182,7 @@ export function pageHtml(
 }
 
 const slug = (pc: PatternCase) =>
-  `${pc.primitive}-${pc.variant}${pc.props ? `-${pc.props.name}` : ""}`
+  `${pc.primitive}-${pc.variant}${pc.props ? `-${pc.props.name}` : ""}${pc.markup === 2 ? "-m2" : ""}`
     .toLowerCase()
     .replaceAll("=", "-")
     .replaceAll(" ", "-");

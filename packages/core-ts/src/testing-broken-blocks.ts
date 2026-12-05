@@ -25,6 +25,7 @@ import type { SiteGraphStoreOptions } from "./store/types.ts";
 import { SiteGraphStore } from "./store.ts";
 import type { CatalogMigrations } from "./surfaces/catalog/removed.ts";
 import { CATALOG_UNCONFIRMED } from "./surfaces/catalog/support.ts";
+import { CATALOG_VERSION } from "./surfaces/catalog/version.ts";
 import type { StoreFactory } from "./testing.ts";
 
 const human: Actor = { kind: "human", id: "user_01HZX8K3Q9CD", name: "Halil" };
@@ -56,11 +57,16 @@ const surface = (id: string, components: unknown[]): Section =>
   ({ id, kind: "surface", catalog: "blog@1", components }) as Section;
 
 /** Catalog 1.1 removes Heading for a Text that keeps a stray prop: a repair deletes it. */
+/** A hypothetical next minor, always after what writes are stamped with now. */
+const NEXT_MINOR = ((major, minor) => `${major}.${Number(minor) + 1}`)(
+  ...(CATALOG_VERSION.split(".") as [string, string]),
+);
+
 const HEADING_TO_TEXT: CatalogMigrations = {
   removed: [
     {
       name: "Heading",
-      removedIn: "1.1",
+      removedIn: NEXT_MINOR,
       migrate: (p) => ({ component: "Text", props: { text: String(p.text), stray: 1 } }),
     },
   ],
@@ -252,7 +258,7 @@ export function brokenBlocksSuite(label: string, factory: StoreFactory): void {
         component("sec_01HZX8K3Q9C1", "testimonial", { quote: "Hi" }),
       );
       // a changed surface is stamped; the rich text is never rewritten
-      expect(saved.sections[2]).toMatchObject({ catalogVersion: "1.0" });
+      expect(saved.sections[2]).toMatchObject({ catalogVersion: CATALOG_VERSION });
       expect(saved.sections[3]).toMatchObject({ body: DIRECTIVE });
       expect((await listBrokenBlocks(store, site.id)).blocks).toHaveLength(3);
       // nothing is published: the live site still drops all six
@@ -279,7 +285,7 @@ export function brokenBlocksSuite(label: string, factory: StoreFactory): void {
         Section,
         { kind: "surface" }
       >;
-      expect(s.catalogVersion).toBe("1.0");
+      expect(s.catalogVersion).toBe(CATALOG_VERSION);
       expect(s.components[1]).toEqual({ id: "h", component: "Text", props: { text: "Hello" } });
     });
 
@@ -289,7 +295,7 @@ export function brokenBlocksSuite(label: string, factory: StoreFactory): void {
       const r = await listBrokenBlocks(store, site.id);
       expect(r.unconfirmed).toBe(true);
       expect(r.blocks).toEqual([]);
-      // primitives still are: catalog 1.1 turns Heading into a Text with a stray prop
+      // primitives still are: the next minor turns Heading into a Text with a stray prop
       const removed = await listBrokenBlocks(store, site.id, { tables: HEADING_TO_TEXT });
       expect(removed.blocks.map((b) => [b.componentId, b.component, b.reason])).toEqual([
         ["sec_01HZX8K3Q9S1/h", "Text", "props"],
