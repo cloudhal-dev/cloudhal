@@ -162,6 +162,32 @@ export function kitStrings(locale: string, overrides?: unknown): KitStrings {
 }
 
 /**
+ * RFC-0055 §1.4: a kit word for a count in `locale`: the form `Intl.PluralRules` picks from a
+ * `plural` message (a message that is no plural is its own `other`), `#` as the formatted count,
+ * then the simple `{arguments}`.
+ */
+export function kitPlural(
+  locale: string,
+  key: Exclude<PlainKey, "embargoed" | "expired">,
+  count: number,
+  params: Readonly<Record<string, string>> = {},
+): string {
+  return pluralFor(kitStrings(locale)[key], kitLocale(locale), count, params);
+}
+
+/** `message`'s form for `count` in `locale` (`kitPlural`'s rule), `#` and arguments filled. */
+export function pluralFor(
+  message: string,
+  locale: string,
+  count: number,
+  params: Readonly<Record<string, string>> = {},
+): string {
+  const forms = pluralForms(message) as Readonly<Record<string, string>>;
+  const form = forms[new Intl.PluralRules(locale).select(count)] ?? forms.other ?? "";
+  return fill(form.split("#").join(new Intl.NumberFormat(locale).format(count)), params);
+}
+
+/**
  * RFC-0051 §4: the preview's notes for dropped content in `locale` (`kitLocale`), with `{name}`
  * filled. Previews only; a language whose catalog lacks a note reads it in English.
  */

@@ -89,7 +89,8 @@ describe("system pages' heads in the locale", () => {
   it("titles the search page in the request's language, English where it has none", () => {
     expect(searchHead(site, "çay", ORIGIN, "tr").title).toBe("Arama: çay · News");
     expect(searchHead(site, "", ORIGIN, "tr").title).toBe("Ara · News");
-    expect(searchHead(site, "Tee", ORIGIN, "de").title).toBe("Search: Tee · News");
+    expect(searchHead(site, "Tee", ORIGIN, "de").title).toBe("Suche: Tee · News");
+    expect(searchHead(site, "chai", ORIGIN, "sw").title).toBe("Search: chai · News");
     expect(searchHead(site, "tea", ORIGIN).title).toBe("Search: tea · News");
   });
 

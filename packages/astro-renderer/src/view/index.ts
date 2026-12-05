@@ -26,6 +26,7 @@ import { loadRouteData } from "./cache.ts";
 import { loadHead } from "./head.ts";
 import { layoutProps } from "./layout.ts";
 import { loadMenus } from "./menus.ts";
+import { routePagination } from "./pagination.ts";
 import { resolveRequest } from "./resolve.ts";
 import type { ThemeView, ViewAstro, ViewOptions, ViewThemeStrings } from "./types.ts";
 
@@ -121,5 +122,6 @@ export async function loadView<S extends ViewThemeStrings>(
     t,
     ...data,
     comments: resolved.comments,
+    pagination: routePagination(route),
   };
 }

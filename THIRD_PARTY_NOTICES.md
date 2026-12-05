@@ -24,7 +24,9 @@ possible.
 | `scripts/a11y-patterns/patterns/radio-group.ts` | `packages/core/src/testing/pattern-lists.ts` (`radioGroup`), `packages/core/src/testing/composite.ts` (`checkNavigation`, `expectStep`, `returnTo`) | Mapped onto native radios in a `<fieldset>`; arrows mirrored right to left |
 | `scripts/a11y-patterns/patterns/slider.ts` | `packages/core/src/testing/pattern-controls.ts` (`slider`, `checkSliderKeys`, `pressToward`) | Mapped onto native `<input type="range">`; the shown value must follow each key |
 | `scripts/a11y-patterns/patterns/tabs.ts` | `packages/core/src/testing/pattern-lists.ts` (`tabs`, `checkPanels`), `packages/core/src/testing/composite.ts` (`checkNavigation`, `expectStep`, `returnTo`) | Mapped onto markup 2's Tabs (RFC-0052 §6); automatic activation, so each arrow must also select and show its panel; arrows mirrored right to left |
+| `packages/astro-renderer/src/pagination-range.ts` | `packages/core/src/components/pagination/pagination-range.ts` (`paginationRange`, `clampPage`, `pageCountOf`) | House style; `boundaries` fixed at 1; no default exports (RFC-0055 §2) |
 
-These are test scripts run in CI only (`scripts/a11y-patterns.ts`); no published package contains
-them. `scripts/a11y-patterns/patterns/carousel.ts` and `tooltip.ts` are not ported: UI SDK has no
+`pagination-range.ts` ships in `@cloudhal/astro-renderer`, whose published `dist/` carries a copy
+of this file (`scripts/build-packages.ts`). The `scripts/a11y-patterns/` files are test scripts run
+in CI only (`scripts/a11y-patterns.ts`); no published package contains them. `scripts/a11y-patterns/patterns/carousel.ts` and `tooltip.ts` are not ported: UI SDK has no
 carousel or tooltip pattern at that commit.

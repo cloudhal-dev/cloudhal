@@ -6,6 +6,7 @@
 import type { ContentEntry, ImageRef, Page, Site } from "@cloudhal/core-contracts";
 import { entryPath } from "@cloudhal/core-ts";
 import type { ArchiveView } from "./archive.ts";
+import { kitWord } from "./kit-words.ts";
 import { inlineMarkdownText, markdownText, safeSrc } from "./markdown.ts";
 import { assetAlt, imageObject, type MediaContext, socialImageUrl } from "./media.ts";
 import { type EntryTaxonomy, entryTaxonomy, type ShownTerm } from "./taxonomy.ts";
@@ -317,11 +318,10 @@ export function entryHead(
   };
 }
 
-const PAGE_WORD: Record<string, string> = { en: "Page", tr: "Sayfa" };
-
-/** "Page 2" in the locale's language (English for languages without a translation). */
+/** "Page 2" in the locale's language: the kit word `paginationPage` (RFC-0055 §2). */
 export function pageLabel(locale: string, page: number): string {
-  return `${PAGE_WORD[locale.split("-")[0] ?? locale] ?? PAGE_WORD.en} ${page}`;
+  const n = new Intl.NumberFormat(locale, { useGrouping: false }).format(page);
+  return kitWord(locale, "paginationPage", { n });
 }
 
 /**
@@ -444,15 +444,10 @@ function breadcrumbs(items: Array<{ name: string; url: string }>): object {
   };
 }
 
-const SEARCH_WORDS: Record<string, { search: string; results: (q: string) => string }> = {
-  en: { search: "Search", results: (q) => `Search: ${q}` },
-  tr: { search: "Ara", results: (q) => `Arama: ${q}` },
-};
-
 /**
  * `<head>` for the search page (RFC-0019 §3): always `noindex,follow`, canonical without the
- * query (results are not documents), no cards or structured data; its words in `locale`
- * (English for languages without them).
+ * query (results are not documents), no cards or structured data; its words are the kit's in
+ * `locale` (RFC-0055 §2).
  */
 export function searchHead(
   site: Site,
@@ -460,12 +455,10 @@ export function searchHead(
   origin: string,
   locale: string = site.defaultLocale,
 ): HeadMeta {
-  const words =
-    SEARCH_WORDS[locale.split("-")[0] ?? locale] ??
-    (SEARCH_WORDS.en as (typeof SEARCH_WORDS)["en"]);
   const q = query.trim().slice(0, 80);
+  const title = q ? kitWord(locale, "searchResultsTitle", { q }) : kitWord(locale, "search");
   return {
-    title: `${q ? words.results(q) : words.search} · ${site.name}`,
+    title: `${title} · ${site.name}`,
     canonical: `${origin}/search`,
     robots: "noindex,follow",
     lang: locale,

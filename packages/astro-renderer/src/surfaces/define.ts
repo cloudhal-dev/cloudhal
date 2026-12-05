@@ -12,7 +12,7 @@ import {
   type PrimitiveSpec,
   SPECS,
 } from "@cloudhal/core-ts/surfaces";
-import { kitWord } from "../kit-words.ts";
+import { kitPlural, kitWord } from "../kit-words.ts";
 import { escapeHtml } from "../markdown.ts";
 import type { PrimitiveContext, PrimitiveNode, PrimitiveRenderer } from "./markup.ts";
 
@@ -36,6 +36,8 @@ export interface RenderContext<S> extends PrimitiveContext {
   slot(name: string): string;
   /** `kitWord(media.locale, key, params)`, escaped. */
   t(key: KitWordKey, params?: Readonly<Record<string, string>>): string;
+  /** `kitPlural(media.locale, key, n, params)`, escaped (RFC-0055 §1.4). */
+  plural(key: KitWordKey, n: number, params?: Readonly<Record<string, string>>): string;
 }
 
 /** What `slotAttrs` needs besides the part: the state, the ids, the instance and the markup. */
@@ -127,6 +129,7 @@ export function defineRenderer<S>(
         return ` data-slot="${slotName(spec, name)}"`;
       },
       t: (key, params) => escapeHtml(kitWord(locale, key, params)),
+      plural: (key, n, params) => escapeHtml(kitPlural(locale, key, n, params)),
     });
   };
 }

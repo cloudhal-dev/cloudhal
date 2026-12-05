@@ -1,0 +1,23 @@
+---
+/**
+ * RFC-0055 §2: the kit's list of pages for an archive or search results (`view.pagination`).
+ * Plain links, no script; the words are the kit's in the page's language unless the theme passes
+ * its own (`words`). `class` keeps a theme's own class on the `nav` (the starter's
+ * `ch-pagination`). Draws nothing for a single page.
+ */
+import { type PaginationLinks, type PaginationWords, paginationHtml } from "../kit-pagination.ts";
+
+interface Props {
+  pagination: PaginationLinks | undefined;
+  locale: string;
+  variant?: "numbers" | "compact";
+  siblings?: number;
+  class?: string;
+  words?: PaginationWords;
+}
+const { pagination, locale, variant, siblings, class: className, words } = Astro.props;
+const html = pagination
+  ? paginationHtml(pagination, { locale, variant, siblings, className, words })
+  : "";
+---
+{html && <Fragment set:html={html} />}

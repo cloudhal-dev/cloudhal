@@ -180,6 +180,15 @@ export function publishConfigFor(pkg: Json): Json {
   return config;
 }
 
+/** Packages with code ported from another project (THIRD_PARTY_NOTICES.md lists the files). */
+const PORTED_CODE: ReadonlySet<string> = new Set(["astro-renderer"]);
+
+/** RFC-0052 §8: a package that holds code ported from another project ships the notices. */
+async function copyNotices(name: string, dist: string): Promise<void> {
+  if (!PORTED_CODE.has(name)) return;
+  await cp(path.join(ROOT, "THIRD_PARTY_NOTICES.md"), path.join(dist, "THIRD_PARTY_NOTICES.md"));
+}
+
 async function buildPackage(name: string, typesRoot: string): Promise<void> {
   const dir = path.join(ROOT, "packages", name);
   const dist = path.join(dir, "dist");
@@ -215,6 +224,7 @@ async function buildPackage(name: string, typesRoot: string): Promise<void> {
       }
     }
   }
+  await copyNotices(name, dist);
 }
 
 /** The CLI ships the built Studio, the starters (with real dependency versions) and the skills. */

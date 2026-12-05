@@ -5,6 +5,7 @@
  * page's posts and real `<a>` pagination links (every page is its own canonical URL).
  */
 import { type ArchiveView, viewPagePath } from "@cloudhal/astro-renderer/archive";
+import KitPagination from "@cloudhal/astro-renderer/components/KitPagination.astro";
 import { renderMarkdown, safeHref, safeSrc } from "@cloudhal/astro-renderer/markdown";
 import { imageAttributes, type MediaContext } from "@cloudhal/astro-renderer/media";
 import type { ThemeStrings } from "../strings.ts";
@@ -94,15 +95,15 @@ const crumbs = [
     {intro && <div class="ch-richtext" set:html={intro} />}
   </header>
   <EntryList entries={archive.entries} locale={archive.locale} media={media} />
-  {archive.pages > 1 && (
-    <nav aria-label={t.pagination} class="ch-pagination">
-      {archive.page > 1 ? (
-        <a href={viewPagePath(archive, archive.page - 1)} rel="prev">{t.newer}</a>
-      ) : <span />}
-      <span>{t.pageOf(archive.page, archive.pages)}</span>
-      {archive.page < archive.pages ? (
-        <a href={viewPagePath(archive, archive.page + 1)} rel="next">{t.older}</a>
-      ) : <span />}
-    </nav>
-  )}
+  <KitPagination
+    pagination={{ page: archive.page, pages: archive.pages, href: (n) => viewPagePath(archive, n) }}
+    locale={archive.locale}
+    variant="compact"
+    class="ch-pagination"
+    words={{
+      previous: t.newer,
+      next: t.older,
+      status: t.pageOf(archive.page, archive.pages),
+    }}
+  />
 </section>

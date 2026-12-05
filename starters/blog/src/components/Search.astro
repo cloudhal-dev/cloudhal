@@ -1,4 +1,5 @@
 ---
+import KitPagination from "@cloudhal/astro-renderer/components/KitPagination.astro";
 /**
  * The search page (RFC-0019 §3, RFC-0029 §2): an ordinary `<form method="get">` (no JavaScript),
  * the results with their snippets (escaped text, matches in `<mark>`), and real links between
@@ -43,15 +44,19 @@ const date = (iso: string) =>
       ))}
     </ol>
   )}
-  {search.pages > 1 && (
-    <nav aria-label={t.pagination} class="ch-pagination">
-      {search.page > 1 ? (
-        <a href={searchPageHref(search.query, search.page - 1)} rel="prev">{t.previous}</a>
-      ) : <span />}
-      <span>{t.pageOf(search.page, search.pages)}</span>
-      {search.page < search.pages ? (
-        <a href={searchPageHref(search.query, search.page + 1)} rel="next">{t.next}</a>
-      ) : <span />}
-    </nav>
-  )}
+  <KitPagination
+    pagination={{
+      page: search.page,
+      pages: search.pages,
+      href: (n) => searchPageHref(search.query, n),
+    }}
+    locale={locale}
+    variant="compact"
+    class="ch-pagination"
+    words={{
+      previous: t.previous,
+      next: t.next,
+      status: t.pageOf(search.page, search.pages),
+    }}
+  />
 </section>
