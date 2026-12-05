@@ -1,4 +1,5 @@
 ---
+import type { Position } from "@cloudhal/core-ts/surfaces";
 /**
  * One node of a surface (RFC-0020 §1): the theme's own component when its `blocks` map names the
  * component (primitives included, e.g. `Card`), given `{ props, node, content, contentHtml, media }`
@@ -24,8 +25,10 @@ interface Props {
   blocks?: Record<string, unknown>;
   media?: MediaContext;
   preview?: boolean;
+  /** RFC-0052 §2: the node's place among its parent's children (a root's when left out). */
+  position?: Position;
 }
-const { node, scope, blocks = {}, media, preview } = Astro.props;
+const { node, scope, blocks = {}, media, preview, position } = Astro.props;
 type AnyComponent = (props: never) => unknown;
 const Own = blocks[node.component] as AnyComponent | undefined;
 const content = typeof node.props.content === "string" ? node.props.content : undefined;
@@ -37,7 +40,7 @@ if (!Own) {
   const html = withMotion(
     node.entry.kind === "block"
       ? blockNodeHtml(node, media, preview)
-      : primitiveHtml(node, scope, media),
+      : primitiveHtml(node, scope, media, position),
     node.motion,
   );
   const at = html.indexOf(CHILDREN);
@@ -78,7 +81,7 @@ const [motionOpen, motionClose] =
         return (
           <Fragment>
             {slideOpen && <Fragment set:html={slideOpen} />}
-            <Self node={node.children[item.child]} scope={scope} blocks={blocks} media={media} preview={preview} />
+            <Self node={node.children[item.child]} scope={scope} blocks={blocks} media={media} preview={preview} position={{ index: item.child, count: node.children.length }} />
             {slideClose && <Fragment set:html={slideClose} />}
           </Fragment>
         );

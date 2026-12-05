@@ -98,9 +98,11 @@ describe("Chart", () => {
     expect(checkSurface(still, createCatalog()).issues).toEqual([]);
     const html = renderSurface(still);
     expect(html).toContain(
-      '<figure class="ch-chart"><figcaption class="ch-chart__title">Readers</figcaption>',
+      '<figure class="ch-chart" data-slot="chart"><figcaption class="ch-chart__title" data-slot="chart-title">Readers</figcaption>',
     );
-    expect(html).toContain('<p class="ch-chart__caption">Source: the newsroom</p>');
+    expect(html).toContain(
+      '<p class="ch-chart__caption" data-slot="chart-caption">Source: the newsroom</p>',
+    );
     expect(html).not.toContain("<script");
     // with an input it is live: the runtime redraws it from its bindings
     const live = surface(

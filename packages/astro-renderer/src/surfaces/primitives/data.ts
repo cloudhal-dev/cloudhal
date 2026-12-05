@@ -2,12 +2,17 @@
 import { chartInner } from "../../chart.ts";
 import { kitWord } from "../../kit-words.ts";
 import { escapeHtml } from "../../markdown.ts";
-import { json, type PrimitiveRenderer, str } from "../markup.ts";
+import { defineRenderer, specOf } from "../define.ts";
+import { json, str } from "../markup.ts";
 
-/** RFC-0022 §3: drawn here as SVG; a live surface redraws it when its data changes. */
-export const chartHtml: PrimitiveRenderer = (node, { media }) => {
+/**
+ * RFC-0022 §3: drawn here as SVG; a live surface redraws it when its data changes. The body's
+ * inside is `chartInner`, whose bytes are also the served `chart.1.js`: its parts get their slots
+ * with a new module version (RFC-0052 P2), not here.
+ */
+export const chartHtml = defineRenderer(specOf("Chart"), (node, ctx) => {
   const p = node.props;
-  const locale = media?.locale ?? "en";
+  const locale = ctx.media?.locale ?? "en";
   const dataLabel = kitWord(locale, "chartData");
   const live =
     node.live && node.raw
@@ -15,8 +20,8 @@ export const chartHtml: PrimitiveRenderer = (node, { media }) => {
       : "";
   const rows = Array.isArray(p.data) ? p.data : [];
   const caption = str(p.caption);
-  return `<figure class="ch-chart"${live}${rows.length === 0 ? " data-ch-chart-empty" : ""}><figcaption class="ch-chart__title">${escapeHtml(str(p.title))}</figcaption><div class="ch-chart__body">${chartInner(p, locale, { data: dataLabel })}</div>${caption ? `<p class="ch-chart__caption">${escapeHtml(caption)}</p>` : ""}</figure>`;
-};
+  return `<figure${ctx.part("root", `${live}${rows.length === 0 ? " data-ch-chart-empty" : ""}`)}><figcaption${ctx.part("title")}>${escapeHtml(str(p.title))}</figcaption><div${ctx.part("body")}>${chartInner(p, locale, { data: dataLabel })}</div>${caption ? `<p${ctx.part("caption")}>${escapeHtml(caption)}</p>` : ""}</figure>`;
+});
 
 const isRow = (r: unknown): r is Record<string, unknown> =>
   typeof r === "object" && r !== null && !Array.isArray(r);
@@ -58,8 +63,8 @@ function cellText(v: unknown, c: Record<string, unknown>, locale: string): strin
  * RFC-0022 §4: a real table; `data-label` lets the theme stack rows into cards on phones, and
  * `data-phone="hide"` leaves a column out of those cards (never the first, which names the row).
  */
-export const tableHtml: PrimitiveRenderer = ({ props: p }, { media }) => {
-  const locale = media?.locale ?? "en";
+export const tableHtml = defineRenderer(specOf("Table"), ({ props: p }, ctx) => {
+  const locale = ctx.media?.locale ?? "en";
   const rows = (Array.isArray(p.rows) ? p.rows : []).filter(isRow).slice(0, 200);
   const columns = (Array.isArray(p.columns) ? p.columns : []).filter(isRow).slice(0, 8);
   const hl = isRow(p.highlight) ? p.highlight : undefined;
@@ -79,5 +84,5 @@ export const tableHtml: PrimitiveRenderer = ({ props: p }, { media }) => {
         .join("")}</tr>`;
     })
     .join("");
-  return `<div class="ch-table-wrap"><table class="ch-table"${p.striped === true ? ' data-striped="yes"' : ""}><caption>${escapeHtml(str(p.caption))}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
-};
+  return `<div${ctx.part("root")}><table${ctx.part("table", p.striped === true ? ' data-striped="yes"' : "")}><caption>${escapeHtml(str(p.caption))}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+});

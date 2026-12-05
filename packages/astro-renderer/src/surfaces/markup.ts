@@ -5,11 +5,12 @@
 import { type IconOptions, renderIcon } from "@cloudhal/core-ts/icons";
 import {
   AMBIENT_KINDS,
+  type MarkupVersion,
   PARTICLE_PRESETS,
+  type Position,
   SURFACE_STYLES,
   TONE_SURFACE,
 } from "@cloudhal/core-ts/surfaces";
-import { kitWord } from "../kit-words.ts";
 import { escapeHtml } from "../markdown.ts";
 import type { MediaContext } from "../media.ts";
 import type { SurfaceNode } from "./tree.ts";
@@ -18,11 +19,16 @@ import type { SurfaceNode } from "./tree.ts";
 export type PrimitiveNode = Pick<SurfaceNode, "id" | "component" | "props" | "children"> &
   Partial<Pick<SurfaceNode, "raw" | "live" | "split" | "overlay" | "tip" | "priority">>;
 
-/** Where a primitive draws: its HTML id (scoped, escaped), the surface's scope, the media. */
+/**
+ * Where a primitive draws: its HTML id (scoped, escaped), the surface's scope, the media, and
+ * (RFC-0052 §2) the markup version and its place among its siblings where the caller knows them.
+ */
 export interface PrimitiveContext {
   readonly id: string;
   readonly scope: string;
   readonly media?: MediaContext | undefined;
+  readonly markup?: MarkupVersion | undefined;
+  readonly position?: Position | undefined;
 }
 
 /** A primitive's markup around `CHILDREN`, from resolved props (escaped here). */
@@ -55,11 +61,12 @@ export const paint = (p: Record<string, unknown>) => {
 /**
  * RFC-0024 §4: a moving background as attributes the theme draws from the color roles, and for
  * particles the canvas the ambient module paints (hidden from assistive technology, under the
- * content). Only known values pass.
+ * content), with `canvas`'s attributes (a Band's `ambient` part). Only known values pass.
  */
 export const ambientOf = (
   p: Record<string, unknown>,
   cards = false,
+  canvas = "",
 ): { attrs: string; canvas: string } => {
   const a = p.ambient;
   if (typeof a !== "object" || a === null) return { attrs: "", canvas: "" };
@@ -75,7 +82,7 @@ export const ambientOf = (
         : "";
   return {
     attrs: ` data-ch-ambient="${kind}"${preset ? ` data-ch-preset="${preset}"` : ""}${attr("ch-density", amb.density, ["low", "medium", "high"])}${attr("ch-colors", amb.colors, ["brand", "accent", "brand-accent", "neutral"])}${kind === "particles" && amb.interactive === true ? " data-ch-interactive" : ""}`,
-    canvas: kind === "particles" ? '<canvas class="ch-ambient" aria-hidden="true"></canvas>' : "",
+    canvas: kind === "particles" ? `<canvas${canvas} aria-hidden="true"></canvas>` : "",
   };
 };
 /** An anchor for `#links`; never one of the ids the renderer makes itself (`ch-…`). */
@@ -107,13 +114,14 @@ export function model(node: Partial<Pick<SurfaceNode, "raw" | "live">>, prop = "
 }
 
 /**
- * RFC-0022 §2: a field's help text (linked with `aria-describedby`) and its invalid state, which
- * the runtime keeps in step when `invalid` is bound or computed.
+ * RFC-0022 §2: a field's help text (linked with `aria-describedby`; the field's `help` part) and
+ * its invalid state, which the runtime keeps in step when `invalid` is bound or computed.
  */
 export function fieldExtras(
   node: Pick<SurfaceNode, "props"> & Partial<Pick<SurfaceNode, "raw" | "live">>,
-  id: string,
+  ctx: { readonly id: string; part(name: string, extra?: string): string },
 ): { attrs: string; help: string } {
+  const { id } = ctx;
   const help = str(node.props.help);
   const raw = node.raw?.invalid;
   const invalid = node.props.invalid === true;
@@ -121,13 +129,8 @@ export function fieldExtras(
     attrs: `${help ? ` aria-describedby="${id}-help"` : ""}${invalid ? ' aria-invalid="true"' : ""}${
       node.live && isBinding(raw) ? ` data-ch-invalid="${json(raw)}"` : ""
     }`,
-    help: help ? `<span class="ch-field__help" id="${id}-help">${escapeHtml(help)}</span>` : "",
+    help: help ? `<span${ctx.part("help", ` id="${id}-help"`)}>${escapeHtml(help)}</span>` : "",
   };
-}
-
-/** An overlay's close button (Invoker Commands; the overlay module where they are missing). */
-export function closeButton(id: string, media?: MediaContext): string {
-  return `<button type="button" class="ch-dialog__close" command="close" commandfor="${id}" aria-label="${escapeHtml(kitWord(media?.locale ?? "en", "dialogClose"))}">${iconOf("close", media)}</button>`;
 }
 
 /** RFC-0026: an icon in the site's weight and the theme's drawings. */

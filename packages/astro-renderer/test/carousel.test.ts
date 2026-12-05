@@ -32,17 +32,17 @@ describe("carousels (RFC-0027 27a)", () => {
 
   it("draws a labelled region, a focusable track and named slides", () => {
     expect(html).toContain(
-      '<section class="ch-carousel" id="ch-sec_carousel01-root" data-variant="rail" data-per-view="3" data-peek="s" data-gap="m" data-count="4" role="region" aria-roledescription="carousel" aria-label="Features"><div class="ch-carousel__track" id="ch-sec_carousel01-root-track" tabindex="0">',
+      '<section class="ch-carousel" data-slot="carousel" id="ch-sec_carousel01-root" data-variant="rail" data-per-view="3" data-peek="s" data-gap="m" data-count="4" role="region" aria-roledescription="carousel" aria-label="Features"><div class="ch-carousel__track" data-slot="carousel-track" id="ch-sec_carousel01-root-track" tabindex="0">',
     );
     expect(html).toContain(
-      '<div class="ch-carousel__slide" id="ch-sec_carousel01-root-2" role="group" aria-roledescription="slide" aria-label="2 of 4">',
+      '<div class="ch-carousel__slide" data-slot="carousel-slide" id="ch-sec_carousel01-root-2" role="group" aria-roledescription="slide" aria-label="2 of 4">',
     );
-    expect(html.match(/class="ch-carousel__slide"/g)).toHaveLength(4);
+    expect(html.match(/class="ch-carousel__slide" data-slot="carousel-slide"/g)).toHaveLength(4);
   });
 
   it("links markers to the slides and keeps the arrows for the module", () => {
     expect(html).toContain(
-      '<nav class="ch-carousel__markers" data-style="numbers" aria-label="Slides">',
+      '<nav class="ch-carousel__markers" data-slot="carousel-markers" data-style="numbers" aria-label="Slides">',
     );
     expect(html).toContain('<a href="#ch-sec_carousel01-root-3" aria-label="Slide 3">3</a>');
     expect(html).toContain(
@@ -138,13 +138,15 @@ describe("carousels (RFC-0027 27a)", () => {
     );
     expect(html).toContain('data-variant="gallery"');
     expect(html).toContain(
-      '<nav class="ch-carousel__markers" data-style="thumbs" aria-label="Slides">',
+      '<nav class="ch-carousel__markers" data-slot="carousel-markers" data-style="thumbs" aria-label="Slides">',
     );
     expect(html).toMatch(
       /<a href="#ch-sec_carousel01-root-2" aria-label="Slide 2"><img [^>]*alt=""/,
     );
     // RFC-0028: gallery images show whole, their sides filled by themselves blurred.
-    expect(html.match(/<figure class="ch-figure" data-fit="blur-fill">/g)).toHaveLength(2);
+    expect(
+      html.match(/<figure class="ch-figure" data-slot="image" data-fit="blur-fill">/g),
+    ).toHaveLength(2);
   });
 
   it("puts a playing hero's rotation control first, hidden until the module allows motion (27d)", () => {

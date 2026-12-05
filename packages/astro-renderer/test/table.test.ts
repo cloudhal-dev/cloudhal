@@ -34,7 +34,7 @@ describe("Table", () => {
     expect(checkSurface(table(base), createCatalog()).issues).toEqual([]);
     const html = renderSurface(table(base), { media: { locale: "en" } as never });
     expect(html).toContain(
-      '<table class="ch-table" data-striped="yes"><caption>Plans compared</caption><thead><tr><th scope="col">Plan</th><th scope="col" data-align="end">Price</th>',
+      '<table class="ch-table" data-slot="table-table" data-striped="yes"><caption>Plans compared</caption><thead><tr><th scope="col">Plan</th><th scope="col" data-align="end">Price</th>',
     );
     expect(html).toContain('<td data-label="Price" data-align="end">$19.50</td>');
     expect(html).toContain('<td data-label="Share" data-align="end">60%</td>');

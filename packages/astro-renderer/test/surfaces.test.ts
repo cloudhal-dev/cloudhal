@@ -42,11 +42,15 @@ describe("renderSurface (RFC-0020)", () => {
     expect(html).toContain(
       '<section class="ch-surface" data-section-id="sec_surface0001" data-kind="surface" data-catalog="blog@1">',
     );
-    expect(html).toContain('<div class="ch-stack" data-gap="l">');
-    expect(html).toContain('<h1 class="ch-heading">&lt;img src=x onerror=&quot;a()&quot;&gt;</h1>');
+    expect(html).toContain('<div class="ch-stack" data-slot="stack" data-gap="l">');
+    expect(html).toContain(
+      '<h1 class="ch-heading" data-slot="heading">&lt;img src=x onerror=&quot;a()&quot;&gt;</h1>',
+    );
     expect(html).toContain("<strong>for</strong> &lt;you&gt;");
-    expect(html).toContain('<a class="ch-button ch-button--secondary" href="/start">Start</a>');
-    expect(html).toContain('<span class="ch-stat__value">12,500</span>');
+    expect(html).toContain(
+      '<a class="ch-button ch-button--secondary" data-slot="button" href="/start">Start</a>',
+    );
+    expect(html).toContain('<span class="ch-stat__value" data-slot="stat-value">12,500</span>');
     expect(html).not.toContain('onerror="');
   });
 
@@ -71,7 +75,7 @@ describe("renderSurface (RFC-0020)", () => {
         { billing: "monthly", gap: 'huge" onclick="x' },
       ),
     );
-    expect(html).toContain('<div class="ch-row">');
+    expect(html).toContain('<div class="ch-row" data-slot="row">');
     expect(html).toContain("Monthly");
     expect(html).not.toContain("Yearly");
   });
@@ -85,12 +89,14 @@ describe("renderSurface (RFC-0020)", () => {
       value: { path: "/billing" },
     });
     expect(labelled).toContain(
-      '<fieldset class="ch-radio ch-toggle-field"><legend class="ch-field__label">Billing</legend><div class="ch-toggle">',
+      '<fieldset class="ch-radio ch-toggle-field" data-slot="toggle"><legend class="ch-field__label" data-slot="toggle-label">Billing</legend><div class="ch-toggle" data-slot="toggle-group">',
     );
     expect(labelled).not.toContain("aria-label");
     // Without a label there is no name, so no radiogroup role (ARIA requires a name; #413 P0).
     const bare = toggle({ options: ["monthly", "yearly"], value: { path: "/billing" } });
-    expect(bare).toContain('<div class="ch-toggle"><label class="ch-toggle__option">');
+    expect(bare).toContain(
+      '<div class="ch-toggle" data-slot="toggle-group"><label class="ch-toggle__option" data-slot="toggle-option">',
+    );
     expect(bare).not.toContain("radiogroup");
   });
 
@@ -111,8 +117,10 @@ describe("renderSurface (RFC-0020)", () => {
           })),
         ]),
       );
-    expect(many(24)).toContain('<div class="ch-tabs" data-count="24">');
-    expect(many(25)).toContain('<div class="ch-tabs" data-count="25" data-overflow>');
+    expect(many(24)).toContain('<div class="ch-tabs" data-slot="tabs" data-count="24">');
+    expect(many(25)).toContain(
+      '<div class="ch-tabs" data-slot="tabs" data-count="25" data-overflow>',
+    );
   });
 
   it("keeps a slider's name its label: the shown value is hidden from assistive technology", () => {
@@ -125,7 +133,9 @@ describe("renderSurface (RFC-0020)", () => {
         },
       ]),
     );
-    expect(html).toContain('<output class="ch-slider__value" aria-hidden="true">5</output>');
+    expect(html).toContain(
+      '<output class="ch-slider__value" data-slot="slider-value" aria-hidden="true">5</output>',
+    );
   });
 
   it("draws tabs and disclosures that work without JavaScript", () => {
@@ -142,10 +152,14 @@ describe("renderSurface (RFC-0020)", () => {
       ]),
     );
     expect(html).toContain(
-      '<input class="ch-tabs__radio" type="radio" name="ch-sec_surface0001-tabs" id="ch-sec_surface0001-tabs-0" checked><label class="ch-tabs__tab" for="ch-sec_surface0001-tabs-0">Monthly</label>',
+      '<input class="ch-tabs__radio" data-slot="tabs-radio" type="radio" name="ch-sec_surface0001-tabs" id="ch-sec_surface0001-tabs-0" checked><label class="ch-tabs__tab" data-slot="tabs-tab" for="ch-sec_surface0001-tabs-0">Monthly</label>',
     );
-    expect(html).toContain('<div class="ch-tabs__panel" role="group" aria-label="Yearly"></div>');
-    expect(html).toContain('<details class="ch-disclosure"><summary>Cancel?</summary>');
+    expect(html).toContain(
+      '<div class="ch-tabs__panel" data-slot="tabs-panel" role="group" aria-label="Yearly"></div>',
+    );
+    expect(html).toContain(
+      '<details class="ch-disclosure" data-slot="disclosure"><summary data-slot="disclosure-summary">Cancel?</summary>',
+    );
   });
 
   it("drops unsafe links and unresolved images; built-in blocks keep their markup", () => {
@@ -172,7 +186,7 @@ describe("renderSurface (RFC-0020)", () => {
       { id: "x", component: "hologram" },
     ]);
     expect(renderSurface(s)).toBe(
-      '<section class="ch-surface" data-section-id="sec_surface0001" data-kind="surface" data-catalog="blog@1"><div class="ch-stack"><template data-ch-dropped="sec_surface0001/x" data-reason="unknown"></template></div></section>',
+      '<section class="ch-surface" data-section-id="sec_surface0001" data-kind="surface" data-catalog="blog@1"><div class="ch-stack" data-slot="stack"><template data-ch-dropped="sec_surface0001/x" data-reason="unknown"></template></div></section>',
     );
     const preview = "hologram is not shown: this site has no block of that name.";
     expect(renderSurface(s, { preview: true })).toContain(preview);
@@ -186,7 +200,7 @@ describe("renderSurface (RFC-0020)", () => {
       { id: "cta", component: "callout", props: { title: "Note" } },
     ]);
     const preview = renderSurface(s, { preview: true });
-    expect(preview).toContain('<div data-component-id="root" class="ch-stack">');
+    expect(preview).toContain('<div data-component-id="root" class="ch-stack" data-slot="stack">');
     expect(preview).toMatch(/<h2 data-component-id="title"/);
     expect(preview).toMatch(/data-component-id="cta"/);
     expect(renderSurface(s)).not.toContain("data-component-id");
@@ -306,9 +320,13 @@ describe("surface styles and anchors (RFC-0023 §4)", () => {
       ]),
     );
     // `surface` wins over `tone`
-    expect(html).toContain('<div class="ch-band" id="pricing" data-surface="gradient">');
-    expect(html).toContain('<div class="ch-card" data-surface="dots">');
-    expect(html).toContain('<div class="ch-band" data-surface="inverse" data-tone="inverse">');
+    expect(html).toContain(
+      '<div class="ch-band" data-slot="band" id="pricing" data-surface="gradient">',
+    );
+    expect(html).toContain('<div class="ch-card" data-slot="card" data-surface="dots">');
+    expect(html).toContain(
+      '<div class="ch-band" data-slot="band" data-surface="inverse" data-tone="inverse">',
+    );
     // an anchor that could clash with the renderer's own ids is dropped
     expect(html).not.toContain('id="ch-field-1"');
   });
@@ -332,12 +350,12 @@ describe("motion presets (RFC-0024 24a)", () => {
       ]),
     );
     // the grid hands its reveal to its children, a stagger step apart; it does not move itself
-    expect(html).toContain('<div class="ch-grid" data-cols="2">');
+    expect(html).toContain('<div class="ch-grid" data-slot="grid" data-cols="2">');
     expect(html).toContain(
-      '<div data-ch-reveal="rise" data-ch-d="1" data-ch-hover="lift" class="ch-card">',
+      '<div data-ch-reveal="rise" data-ch-d="1" data-ch-hover="lift" class="ch-card" data-slot="card">',
     );
     expect(html).toContain(
-      '<div data-ch-reveal="fade" data-ch-speed="slow" data-ch-d="1" class="ch-card">',
+      '<div data-ch-reveal="fade" data-ch-speed="slow" data-ch-d="1" class="ch-card" data-slot="card">',
     );
     expect(html).toContain(
       '<script type="module" src="/_cloudhal/motion.5.js"></script></section>',
@@ -393,12 +411,14 @@ describe("scroll effects and scroll stories (RFC-0024 24b)", () => {
       ),
     );
     expect(html).toContain(
-      '<div class="ch-progress" data-placement="page" data-tone="accent" aria-hidden="true"><span class="ch-progress__bar"></span></div>',
+      '<div class="ch-progress" data-slot="scroll-progress" data-placement="page" data-tone="accent" aria-hidden="true"><span class="ch-progress__bar" data-slot="scroll-progress-bar"></span></div>',
     );
     expect(html).toContain(
-      '<div class="ch-scrolly" data-side="end" data-ratio="2-1" data-ch-step-path="/step">',
+      '<div class="ch-scrolly" data-slot="scrolly" data-side="end" data-ratio="2-1" data-ch-step-path="/step">',
     );
-    expect(html).toContain('<div class="ch-step"><div class="ch-text"><p>First</p>');
+    expect(html).toContain(
+      '<div class="ch-step" data-slot="step"><div class="ch-text" data-slot="text"><p>First</p>',
+    );
     expect(html).toContain('data-ch-scroll="parallax" data-ch-dep="-2"');
     // the story writes into the data, so the surface is live, and the motion module observes it
     expect(html).toContain('data-ch-surface="ch-sec_surface0001"');
@@ -425,7 +445,7 @@ describe("kinetic type, marquees, counters and loops (RFC-0024 24c)", () => {
       ]),
     );
     expect(html).toContain(
-      '<h1 data-ch-reveal="split-words" class="ch-heading"><span class="sr-only">Ship faster</span>',
+      '<h1 data-ch-reveal="split-words" class="ch-heading" data-slot="heading"><span class="sr-only">Ship faster</span>',
     );
   });
 
@@ -467,15 +487,19 @@ describe("kinetic type, marquees, counters and loops (RFC-0024 24c)", () => {
       ]),
     );
     expect(html).toContain(
-      'Invoices that <span class="sr-only">chase, close</span><span class="ch-rotate" data-ch-rotate aria-hidden="true"><span class="ch-rotate__word" data-active>chase</span><span class="ch-rotate__word">close</span></span>.',
-    );
-    expect(html).toContain('Paid <span class="ch-hl">in days</span>, not months');
-    expect(html).toContain('<span class="ch-gradient-text">Bright</span>');
-    expect(html).toContain(
-      '<div class="ch-marquee" data-speed="slow" data-direction="end" data-hover-pause><div class="ch-marquee__track">',
+      'Invoices that <span class="sr-only">chase, close</span><span class="ch-rotate" data-slot="heading-rotate" data-ch-rotate aria-hidden="true"><span class="ch-rotate__word" data-slot="heading-rotate-word" data-active>chase</span><span class="ch-rotate__word" data-slot="heading-rotate-word">close</span></span>.',
     );
     expect(html).toContain(
-      '<span class="sr-only">38,000</span><span class="ch-counter__num" aria-hidden="true"><span class="ch-counter__hold">38,000</span><span class="ch-counter__live" data-ch-count="38000" data-ch-from="0" data-ch-decimals="0">38,000</span></span>+',
+      'Paid <span class="ch-hl" data-slot="heading-highlight">in days</span>, not months',
+    );
+    expect(html).toContain(
+      '<span class="ch-gradient-text" data-slot="heading-gradient">Bright</span>',
+    );
+    expect(html).toContain(
+      '<div class="ch-marquee" data-slot="marquee" data-speed="slow" data-direction="end" data-hover-pause><div class="ch-marquee__track" data-slot="marquee-track">',
+    );
+    expect(html).toContain(
+      '<span class="sr-only">38,000</span><span class="ch-counter__num" data-slot="counter-num" aria-hidden="true"><span class="ch-counter__hold" data-slot="counter-hold">38,000</span><span class="ch-counter__live" data-slot="counter-live" data-ch-count="38000" data-ch-from="0" data-ch-decimals="0">38,000</span></span>+',
     );
     expect(html).toContain('data-ch-loop="float"');
     expect(html).toContain(
@@ -518,7 +542,7 @@ describe("ambient backgrounds (RFC-0024 24d)", () => {
       ]),
     );
     expect(html).toContain(
-      '<div class="ch-band" data-surface="inverse" data-ch-ambient="particles" data-ch-preset="links" data-ch-density="low" data-ch-colors="brand-accent" data-ch-interactive><canvas class="ch-ambient" aria-hidden="true"></canvas><div class="ch-band__inner">',
+      '<div class="ch-band" data-slot="band" data-surface="inverse" data-ch-ambient="particles" data-ch-preset="links" data-ch-density="low" data-ch-colors="brand-accent" data-ch-interactive><canvas class="ch-ambient" data-slot="band-ambient" aria-hidden="true"></canvas><div class="ch-band__inner" data-slot="band-inner">',
     );
     expect(html).toContain('data-ch-motion-toggle aria-pressed="false">Pause motion</button>');
     // a card takes the CSS kinds, never a canvas
@@ -532,7 +556,9 @@ describe("ambient backgrounds (RFC-0024 24d)", () => {
         },
       ]),
     );
-    expect(card).toContain('<div class="ch-card" data-ch-ambient="beams" data-ch-colors="accent">');
+    expect(card).toContain(
+      '<div class="ch-card" data-slot="card" data-ch-ambient="beams" data-ch-colors="accent">',
+    );
     expect(card).not.toContain("<canvas");
   });
 });
@@ -550,7 +576,7 @@ describe("page transitions (RFC-0024 24e)", () => {
       ]),
     );
     expect(html).toContain(
-      '<div data-ch-hover="lift" style="view-transition-name:ch-m-plan-pro" class="ch-card">',
+      '<div data-ch-hover="lift" style="view-transition-name:ch-m-plan-pro" class="ch-card" data-slot="card">',
     );
   });
 });

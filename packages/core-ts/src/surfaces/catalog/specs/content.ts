@@ -5,6 +5,16 @@
 import { align, COMPONENT_ID, href, icon, label, SURFACE_ACTIONS, schema } from "../props.ts";
 import { definePrimitive } from "../spec.ts";
 
+/**
+ * RFC-0024 24c: a Heading's or Text's `split-*` reveal: the pieces' wrapper, each word, and (for
+ * `split-chars`) each character.
+ */
+const SPLIT_PARTS = {
+  split: { tag: "span", legacyClass: "ch-split" },
+  word: { tag: "span", legacyClass: "ch-w" },
+  char: { tag: "span", legacyClass: "ch-c" },
+} as const;
+
 export const HEADING = definePrimitive({
   name: "Heading",
   title: { en: "Heading", tr: "Başlık" },
@@ -38,6 +48,7 @@ export const HEADING = definePrimitive({
     gradient: { tag: "span", legacyClass: "ch-gradient-text" },
     rotate: { tag: "span", legacyClass: "ch-rotate" },
     "rotate-word": { tag: "span", legacyClass: "ch-rotate__word" },
+    ...SPLIT_PARTS,
   },
 });
 
@@ -60,7 +71,7 @@ export const TEXT = definePrimitive({
   since: "1.0",
   stability: "stable",
   slot: "text",
-  parts: { root: { tag: "div", legacyClass: "ch-text" } },
+  parts: { root: { tag: "div", legacyClass: "ch-text" }, ...SPLIT_PARTS },
 });
 
 export const MARKDOWN = definePrimitive({

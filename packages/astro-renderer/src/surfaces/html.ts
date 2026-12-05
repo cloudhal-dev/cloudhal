@@ -9,6 +9,7 @@ import {
   type Dropped,
   INPUT_MODEL,
   OVERLAY_COMPONENTS,
+  type Position,
   surfaceLoops,
   usesMotion,
 } from "@cloudhal/core-ts/surfaces";
@@ -21,6 +22,7 @@ import type { MediaContext } from "../media.ts";
 import { MOTION_SCRIPT } from "../motion-client.ts";
 import { OVERLAY_SCRIPT } from "../overlay-client.ts";
 import { SURFACE_SCRIPT, scriptJson } from "../surface-client.ts";
+import { slotName, specOf } from "./define.ts";
 import { CHILDREN, json } from "./markup.ts";
 import { withMotion } from "./motion.ts";
 import { primitiveHtml } from "./primitives/index.ts";
@@ -41,6 +43,9 @@ export function blockNodeHtml(node: SurfaceNode, media?: MediaContext, preview?:
     : "";
 }
 
+/** RFC-0052: a slide's `data-slot` (the Carousel's `slide` part). */
+const SLIDE_SLOT = slotName(specOf("Carousel"), "slide");
+
 /**
  * RFC-0027: the box around a Carousel's i-th child (a named slide the markers link to); nothing
  * for other parents. Both renderers (`nodeHtml`, `SurfaceNode.astro`) wrap each child with it.
@@ -56,7 +61,7 @@ export function slideWrapper(
   const n = parent.children.length;
   const id = escapeHtml(`${scope}-${parent.id}-${index + 1}`);
   return [
-    `<div class="ch-carousel__slide" id="${id}" role="group" aria-roledescription="${escapeHtml(kitWord(locale, "carouselSlide"))}" aria-label="${escapeHtml(kitWord(locale, "carouselSlideOf", { n: String(index + 1), total: String(n) }))}">`,
+    `<div class="ch-carousel__slide" data-slot="${SLIDE_SLOT}" id="${id}" role="group" aria-roledescription="${escapeHtml(kitWord(locale, "carouselSlide"))}" aria-label="${escapeHtml(kitWord(locale, "carouselSlideOf", { n: String(index + 1), total: String(n) }))}">`,
     "</div>",
   ];
 }
@@ -100,7 +105,12 @@ export function childSequence(
   return out;
 }
 
-function nodeHtml(node: SurfaceNode, scope: string, ctx: SurfaceContext): string {
+function nodeHtml(
+  node: SurfaceNode,
+  scope: string,
+  ctx: SurfaceContext,
+  position?: Position,
+): string {
   const [open, close] = visibilityWrapper(node);
   if (node.entry.kind === "block")
     return (
@@ -116,13 +126,14 @@ function nodeHtml(node: SurfaceNode, scope: string, ctx: SurfaceContext): string
     .map((item) => {
       if ("dropped" in item) return dropHtml(item.dropped, ctx.media, ctx.preview === true);
       const [open, close] = slideWrapper(node, item.child, scope, ctx.media);
-      return open + nodeHtml(node.children[item.child] as SurfaceNode, scope, ctx) + close;
+      const at = { index: item.child, count: node.children.length };
+      return open + nodeHtml(node.children[item.child] as SurfaceNode, scope, ctx, at) + close;
     })
     .join("");
   return (
     open +
     markComponent(
-      withMotion(primitiveHtml(node, scope, ctx.media), node.motion),
+      withMotion(primitiveHtml(node, scope, ctx.media, position), node.motion),
       node.id,
       ctx,
     ).replace(CHILDREN, inner) +
