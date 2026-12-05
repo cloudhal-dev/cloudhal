@@ -1,0 +1,169 @@
+/**
+ * RFC-0052 §8's Chrome tier: which gallery cases each pattern checks, the four modes (LTR and RTL
+ * × light and dark), the deliberately broken fixtures of the self-test, and the pages, built from
+ * the Node tier's gallery (`packages/astro-renderer/test/gallery/`), never written by hand.
+ *
+ * A page is the case as a site draws it: the platform CSS, the site's colour roles (both schemes,
+ * `light-dark()`, as a site in automatic mode), the real modules from the served-module registry
+ * (the case's own `<script type="module" src="/_cloudhal/…">`), and `SITE_CSP` from the server.
+ */
+
+import {
+  type GalleryCase,
+  galleryCases,
+  renderCase,
+} from "../../packages/astro-renderer/test/gallery/gallery.ts";
+import { colorRolesCss, expandColorTokens } from "../../packages/core-ts/src/tokens.ts";
+
+export type PatternName =
+  | "dialog"
+  | "disclosure"
+  | "radio-group"
+  | "slider"
+  | "carousel"
+  | "tooltip";
+
+export interface PatternCase {
+  readonly pattern: PatternName;
+  readonly primitive: string;
+  /** A gallery variant: `example` or `<prop>=<value>`. */
+  readonly variant: string;
+}
+
+/** Each pattern on the primitives that implement it. */
+export const PATTERN_CASES: readonly PatternCase[] = [
+  { pattern: "dialog", primitive: "Dialog", variant: "example" },
+  { pattern: "dialog", primitive: "Drawer", variant: "example" },
+  { pattern: "disclosure", primitive: "Disclosure", variant: "example" },
+  { pattern: "radio-group", primitive: "RadioGroup", variant: "example" },
+  { pattern: "radio-group", primitive: "RadioGroup", variant: "variant=list" },
+  { pattern: "slider", primitive: "Slider", variant: "example" },
+  // One slide in view, so previous, next and the slides' arrows always have somewhere to go.
+  { pattern: "carousel", primitive: "Carousel", variant: "variant=hero" },
+  { pattern: "tooltip", primitive: "Tooltip", variant: "example" },
+];
+
+export interface Mode {
+  readonly locale: "en" | "ar";
+  readonly dir: "ltr" | "rtl";
+  readonly scheme: "light" | "dark";
+}
+
+export const MODES: readonly Mode[] = [
+  { locale: "en", dir: "ltr", scheme: "light" },
+  { locale: "en", dir: "ltr", scheme: "dark" },
+  { locale: "ar", dir: "rtl", scheme: "light" },
+  { locale: "ar", dir: "rtl", scheme: "dark" },
+];
+
+export const modeName = (m: Mode): string => `${m.dir} ${m.scheme}`;
+
+/**
+ * A fixture that breaks one pattern on purpose, with a script served from 'self' (so the site's
+ * CSP allows it) that runs after the page's modules. Its pattern must report a problem.
+ */
+export interface BrokenFixture {
+  readonly name: string;
+  readonly breaks: string;
+  readonly at: PatternCase;
+  readonly script: string;
+}
+
+export const BROKEN: readonly BrokenFixture[] = [
+  {
+    name: "dialog-focus-lost",
+    breaks: "a dialog whose close doesn't return focus to its trigger",
+    at: { pattern: "dialog", primitive: "Dialog", variant: "example" },
+    script: `for (const d of document.querySelectorAll("dialog")) d.addEventListener("close", () => document.getElementById("a11y-start")?.focus());\n`,
+  },
+  {
+    name: "radio-arrows-dead",
+    breaks: "a radio group whose arrows don't move focus",
+    at: { pattern: "radio-group", primitive: "RadioGroup", variant: "example" },
+    script: `document.addEventListener("keydown", (e) => { if (e.key.startsWith("Arrow") && e.target instanceof HTMLInputElement && e.target.type === "radio") e.preventDefault(); }, true);\n`,
+  },
+];
+
+/** The gallery case of a pattern case in one locale (markup 1). */
+export function galleryCase(pc: PatternCase, locale: Mode["locale"]): GalleryCase {
+  const c = galleryCases().find(
+    (g) =>
+      g.spec.name === pc.primitive &&
+      g.variant.name === pc.variant &&
+      g.locale === locale &&
+      g.markup === 1,
+  );
+  if (!c) throw new Error(`the gallery has no ${pc.primitive} ${pc.variant} in ${locale}`);
+  return c;
+}
+
+/** The site's colour roles for both schemes, as a site in automatic mode serves them. */
+export function siteCss(): string {
+  const roles = colorRolesCss(expandColorTokens({ seed: "#2557d6", mode: "auto" }));
+  return `:root{${roles}}\n.ch-body{margin:0;padding:24px;background:var(--ch-color-surface);color:var(--ch-color-text);font:16px/1.5 system-ui,sans-serif}\n#a11y-root{margin-block:16px}\n`;
+}
+
+const escapeHtml = (s: string) =>
+  s
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+/** One page: the case inside `#a11y-root`, after the harness's focus start, with no inline script. */
+export function pageHtml(
+  c: GalleryCase,
+  dir: Mode["dir"],
+  scripts: readonly string[] = [],
+): string {
+  return [
+    "<!doctype html>",
+    `<html lang="${c.locale}" dir="${dir}" data-ch-mode="auto" data-ch-motion="standard">`,
+    `<head><meta charset="utf-8"><title>${escapeHtml(c.label)}</title>`,
+    '<link rel="stylesheet" href="/_cloudhal/platform.css"><link rel="stylesheet" href="/a11y/site.css"></head>',
+    '<body class="ch-body"><main>',
+    '<button type="button" id="a11y-start">start</button>',
+    `<div id="a11y-root">${renderCase(c)}</div>`,
+    "</main>",
+    ...scripts.map((src) => `<script type="module" src="${escapeHtml(src)}"></script>`),
+    "</body></html>",
+  ].join("\n");
+}
+
+const slug = (pc: PatternCase) =>
+  `${pc.primitive}-${pc.variant}`.toLowerCase().replaceAll("=", "-").replaceAll(" ", "-");
+
+/** A page to check: its path on the local server, what it checks, and how to show it. */
+export interface PlannedPage {
+  readonly path: string;
+  readonly html: string;
+  readonly pc: PatternCase;
+  readonly mode: Mode;
+  readonly broken?: BrokenFixture;
+}
+
+/** Every page of a run: each pattern case in each mode, then each broken fixture in LTR light. */
+export function plan(): { pages: PlannedPage[]; scripts: Map<string, string> } {
+  const pages: PlannedPage[] = [];
+  const html = new Map<string, string>();
+  const pageFor = (pc: PatternCase, mode: Mode, extra: readonly string[] = [], key = slug(pc)) => {
+    const path = `/p/${key}.${mode.locale}.html`;
+    if (!html.has(path)) html.set(path, pageHtml(galleryCase(pc, mode.locale), mode.dir, extra));
+    return { path, html: html.get(path) as string };
+  };
+  for (const pc of PATTERN_CASES)
+    for (const mode of MODES) pages.push({ ...pageFor(pc, mode), pc, mode });
+  const scripts = new Map<string, string>();
+  const ltr = MODES[0] as Mode;
+  for (const b of BROKEN) {
+    const src = `/a11y/fixtures/${b.name}.js`;
+    scripts.set(src, b.script);
+    pages.push({
+      ...pageFor(b.at, ltr, [src], `broken-${b.name}`),
+      pc: b.at,
+      mode: ltr,
+      broken: b,
+    });
+  }
+  return { pages, scripts };
+}
