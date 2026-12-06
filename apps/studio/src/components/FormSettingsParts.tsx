@@ -3,31 +3,16 @@
  * fresh sign-in banner and the privacy snippet (RFC-0057 §7 "the notices").
  */
 import { dateTimeFormat } from "@cloudhal/messages/format";
-import {
-  Badge,
-  Banner,
-  Button,
-  DirectionalIcon,
-  InsetPanel,
-  SensitiveInput,
-  Tabs,
-  Text,
-} from "@cloudhal/ui";
-import { Copy, Info, SignIn, Trash } from "@phosphor-icons/react";
+import { Badge, Banner, Button, DirectionalIcon, SensitiveInput, Text } from "@cloudhal/ui";
+import { Info, SignIn, Trash } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  LOCALE_LIST,
-  LOCALES,
-  type Locale,
-  translate,
-  useI18n,
-  useMessages,
-} from "../i18n/index.tsx";
+import { LOCALE_LIST, translate, useI18n, useMessages, useT } from "../i18n/index.tsx";
 import { api, type FormSecretInfo } from "../lib/api.ts";
 import { apiErrorText } from "../lib/api-errors.ts";
 import { authClient } from "../lib/auth.ts";
+import { PrivacyNotice } from "./PrivacyNotice.tsx";
 import { useToast } from "./Toast.ts";
 
 /** The Turnstile secret: write-only; Studio shows "Saved" with the date and never reads it back. */
@@ -182,64 +167,26 @@ export function FreshSignInBanner() {
 
 /** The privacy snippet for the page a Form's `privacyHref` links to, in any Studio language. */
 export function FormsNotice({ turnstile }: { turnstile: boolean }) {
-  const { t, locale } = useI18n("formsSettings");
+  const t = useT("formsSettings");
   useMessages(["formsSettings"], LOCALE_LIST);
-  const toast = useToast();
-  const [language, setLanguage] = useState<Locale>(locale);
-  const heading = translate(language, "formsSettings.notice.heading");
-  const paragraphs = [
-    translate(language, "formsSettings.notice.base"),
-    ...(turnstile ? [translate(language, "formsSettings.notice.turnstile")] : []),
-  ];
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(`${heading}\n\n${paragraphs.join(" ")}`);
-      toast.success(t("formsSettings.notice.copied"));
-    } catch (e) {
-      toast.error(t("errors.title"), apiErrorText(t, e));
-    }
-  };
   return (
-    <div
-      className="grid min-w-0 grid-cols-1 gap-3 border-kumo-hairline border-t pt-5"
-      data-testid="forms-notice"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid min-w-0 flex-[1_1_16rem] gap-1.5">
-          <Text bold as="h3">
-            {t("formsSettings.notice.title")}
-          </Text>
-          <Text variant="secondary" size="sm">
-            {t("formsSettings.notice.hint")}
-          </Text>
-        </div>
-        <fieldset className="min-w-0 overflow-x-auto">
-          <legend className="sr-only">{t("formsSettings.notice.languages")}</legend>
-          <Tabs
-            variant="segmented"
-            size="sm"
-            value={language}
-            onValueChange={(v) => setLanguage(v as Locale)}
-            tabs={(Object.keys(LOCALES) as Locale[]).map((l) => ({ value: l, label: LOCALES[l] }))}
-          />
-        </fieldset>
-      </div>
-      <InsetPanel variant="recessed" label={t("formsSettings.notice.title")}>
-        <div lang={language} className="grid gap-1.5">
-          <Text bold>{heading}</Text>
-          {paragraphs.map((p) => (
-            <Text key={p}>{p}</Text>
-          ))}
-        </div>
-      </InsetPanel>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Text variant="secondary" size="sm">
-          {t("formsSettings.notice.legal")}
-        </Text>
-        <Button variant="secondary" size="sm" icon={<Copy />} onClick={() => void copy()}>
-          {t("formsSettings.notice.copy")}
-        </Button>
-      </div>
-    </div>
+    <PrivacyNotice
+      testId="forms-notice"
+      words={{
+        title: t("formsSettings.notice.title"),
+        hint: t("formsSettings.notice.hint"),
+        languages: t("formsSettings.notice.languages"),
+        legal: t("formsSettings.notice.legal"),
+        copy: t("formsSettings.notice.copy"),
+        copied: t("formsSettings.notice.copied"),
+      }}
+      text={(language) => ({
+        heading: translate(language, "formsSettings.notice.heading"),
+        paragraphs: [
+          translate(language, "formsSettings.notice.base"),
+          ...(turnstile ? [translate(language, "formsSettings.notice.turnstile")] : []),
+        ],
+      })}
+    />
   );
 }

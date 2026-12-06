@@ -5,7 +5,6 @@ import {
   Button,
   Checkbox,
   Input,
-  InsetPanel,
   LayerDialog,
   Meter,
   Radio,
@@ -13,14 +12,12 @@ import {
   SensitiveInput,
   SkeletonLine,
   Switch,
-  Tabs,
   TagInput,
   Text,
 } from "@cloudhal/ui";
 import {
   ArrowClockwise,
   ChatsCircle,
-  Copy,
   Info,
   LockSimple,
   ShieldCheck,
@@ -31,14 +28,7 @@ import {
 } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
-import {
-  LOCALE_LIST,
-  LOCALES,
-  type Locale,
-  translate,
-  useI18n,
-  useMessages,
-} from "../i18n/index.tsx";
+import { LOCALE_LIST, translate, useI18n, useMessages, useT } from "../i18n/index.tsx";
 import { api, type CommentSettingsPatch, isNotEnabled } from "../lib/api.ts";
 import { apiErrorText, isConflict } from "../lib/api-errors.ts";
 import {
@@ -60,6 +50,7 @@ import {
 import { commentSettingsKey, commentsKey } from "../lib/comments.ts";
 import { ErrorBanner } from "./ErrorBanner.tsx";
 import { ReadOnly } from "./Gating.tsx";
+import { PrivacyNotice } from "./PrivacyNotice.tsx";
 import { SettingsSection } from "./Settings.tsx";
 import { useToast } from "./Toast.ts";
 import { useGate, useMe } from "./useMe.ts";
@@ -101,70 +92,36 @@ function SwitchField({
   );
 }
 
-/** The site owner's disclosure snippet (RFC-0007 §9.6), in English and Turkish, following the switches. */
+/** The site owner's disclosure snippet (RFC-0007 §9.6), in any Studio language, following the switches. */
 function DisclosureNotice({ form, unsaved }: { form: CommentsForm; unsaved: boolean }) {
-  const { t, locale } = useI18n("commentsSettings");
+  const t = useT("commentsSettings");
   useMessages(["commentsSettings"], LOCALE_LIST);
-  const toast = useToast();
-  const [language, setLanguage] = useState<Locale>(locale);
-  const heading = translate(language, "commentsSettings.notice.heading");
-  const paragraphs = [
-    translate(language, "commentsSettings.notice.base"),
-    ...(form.protection === "turnstile"
-      ? [translate(language, "commentsSettings.notice.turnstile")]
-      : []),
-    ...(form.aiLabels === "workers-ai" ? [translate(language, "commentsSettings.notice.ai")] : []),
-  ];
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(`${heading}\n\n${paragraphs.join(" ")}`);
-      toast.success(t("commentsSettings.notice.copied"));
-    } catch (e) {
-      toast.error(t("errors.title"), e ? apiErrorText(t, e) : undefined);
-    }
-  };
   return (
-    <div
-      className="grid min-w-0 grid-cols-1 gap-3 border-kumo-hairline border-t pt-5"
-      data-testid="comments-notice"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid min-w-0 flex-[1_1_16rem] gap-1.5">
-          <Text bold as="h3">
-            {t("commentsSettings.notice.title")}
-          </Text>
-          <Text variant="secondary" size="sm">
-            {unsaved ? t("commentsSettings.notice.hintUnsaved") : t("commentsSettings.notice.hint")}
-          </Text>
-        </div>
-        <fieldset className="min-w-0 overflow-x-auto">
-          <legend className="sr-only">{t("commentsSettings.notice.languages")}</legend>
-          <Tabs
-            variant="segmented"
-            size="sm"
-            value={language}
-            onValueChange={(v) => setLanguage(v as Locale)}
-            tabs={(Object.keys(LOCALES) as Locale[]).map((l) => ({ value: l, label: LOCALES[l] }))}
-          />
-        </fieldset>
-      </div>
-      <InsetPanel variant="recessed" label={t("commentsSettings.notice.title")}>
-        <div lang={language} className="grid gap-1.5">
-          <Text bold>{heading}</Text>
-          {paragraphs.map((p) => (
-            <Text key={p}>{p}</Text>
-          ))}
-        </div>
-      </InsetPanel>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Text variant="secondary" size="sm">
-          {t("commentsSettings.notice.legal")}
-        </Text>
-        <Button variant="secondary" size="sm" icon={<Copy />} onClick={() => void copy()}>
-          {t("commentsSettings.notice.copy")}
-        </Button>
-      </div>
-    </div>
+    <PrivacyNotice
+      testId="comments-notice"
+      words={{
+        title: t("commentsSettings.notice.title"),
+        hint: unsaved
+          ? t("commentsSettings.notice.hintUnsaved")
+          : t("commentsSettings.notice.hint"),
+        languages: t("commentsSettings.notice.languages"),
+        legal: t("commentsSettings.notice.legal"),
+        copy: t("commentsSettings.notice.copy"),
+        copied: t("commentsSettings.notice.copied"),
+      }}
+      text={(language) => ({
+        heading: translate(language, "commentsSettings.notice.heading"),
+        paragraphs: [
+          translate(language, "commentsSettings.notice.base"),
+          ...(form.protection === "turnstile"
+            ? [translate(language, "commentsSettings.notice.turnstile")]
+            : []),
+          ...(form.aiLabels === "workers-ai"
+            ? [translate(language, "commentsSettings.notice.ai")]
+            : []),
+        ],
+      })}
+    />
   );
 }
 
