@@ -1,6 +1,6 @@
 # RFC-0058: Live workspace: presence, claims and live co-editing for people and agents
 
-- Status: Draft. Tracking issue: #416. [ADR-0059](../adr/0059-live-workspace.md) records the decisions.
+- Status: Accepted (2026-12-07, by Halil), with every open question's recommended answer (§"Decisions"). Epic: #416. [ADR-0059](../adr/0059-live-workspace.md) records the decisions.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-05
 - Related:
   - RFC-0001 (CRDT deferred), RFC-0014 / ADR-0028 (body blocks, proposals; "Yjs later, as a transport only"), RFC-0020 §6 (build sessions, `BuildRoom`), RFC-0008 §11.2 (runs, amended here), RFC-0044 (MCP OAuth), RFC-0046 (release bundles), RFC-0054 §3 (planned page patches), RFC-0056 / ADR-0058 (browser agents; Studio's side deferred), ADR-0053 (reference, not dependency), RFC-0047 (self-host on a workerd cluster), ADR-0004 / ADR-0011 (stateless MCP, policy), ADR-0015 (agent modes), RFC-0005 / ADR-0018 (roles).
@@ -532,3 +532,17 @@ Turning it down returns that site to the lower level's behaviour, and `off` to t
 7. **Splitting a page across rooms.** When one page outgrows a room (§6a.8). *Recommend:* only if phase 0 shows a page room below target. Then use one room per section, with the page room ordering structure ops, and keep cross-section moves as two-phase ops in the page room.
 8. **Default budgets.** Are 5 ops/s per agent and 50 agents per principal right? *Recommend:* start there, publish the numbers phase 0 and the swarm gates measure, and let owners raise them.
 9. **Undeclared browser agents in Studio.** Should the room try to detect automated Studio sessions? Possible signals are input timing, CDP and WebDriver hints, and paste size. *Recommend:* no. Detection is an arms race and would mislabel people using assistive technology. Rely on the human op budget, the recorded `client`, and the declared mode above, and leave step-up for approvals to the Studio browser-agents RFC (RFC-0056's deferred list).
+
+## Decisions (2026-12-07)
+
+The owner (Halil) accepted the RFC with the recommended answers ("Yes, accept"). So:
+
+1. **Server-side parsing.** Phase 0 measures parsing a 5,000-block body in workerd. If it is too slow, the room keeps a block list and parses only the blocks being edited.
+2. **Output gates.** Phase 0 measures the bucket-commit hold on SeaweedFS and S3, and whether the op log may use `allowUnconfirmed`. People's steps never wait on the op log; only agents' replies do.
+3. **No CRDT** until long offline editing or branches that last days are a real requirement. Loro is then the first candidate, behind the room interface, with the server still deciding what commits. EmDash's model stays a reference; adopting it would need a new decision.
+4. **The lobby is sharded** by collection only when a site has more than 500 live viewers.
+5. **Scheduled automations** show like agents, with `kind: "system"` and the automation as principal.
+6. **The workerd pin** is resolved (#414).
+7. **Pages split across rooms** only if phase 0 shows a page room below target: one room per section, the page room ordering structure ops, cross-section moves as two-phase ops in the page room.
+8. **Default budgets** start at 5 ops/s per agent (bursts of 20) and 50 agents per principal. Phase 0 and the swarm gates publish the measured numbers, and owners may raise them.
+9. **No detection of undeclared browser agents in Studio.** The human op budget, the recorded `client` and the declared mode are the measures; step-up for approvals stays with the Studio browser-agents RFC.

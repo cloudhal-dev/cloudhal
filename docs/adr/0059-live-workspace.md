@@ -1,6 +1,6 @@
 # ADR-0059: Live workspace: server-authoritative rooms per document, agents through MCP only, claims as leases, a commit-based collab authority for bodies, no CRDT as the source of truth
 
-- Status: Proposed. It becomes Accepted with RFC-0058, unchanged if every open question takes its recommended answer.
+- Status: Accepted (2026-12-07, with RFC-0058 and every open question's recommended answer).
 - Date: 2026-12-05 (revised 2026-12-07 against `origin/main` `a7e12ae5`)
 - Related:
   - [RFC-0058](../rfcs/0058-live-workspace.md) (this decision's design).
