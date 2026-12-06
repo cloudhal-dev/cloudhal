@@ -12,6 +12,9 @@
  * - `data-ch-chart` / `data-ch-table` (surface.12, RFC-0055 §10): a live Chart or a Table with
  *   bound rows is drawn again from its resolved props by `chart.<n>.js` / `table.<n>.js`, imported
  *   on first use (the table keeps the reader's sort);
+ * - RFC-0053 §1 (surface.14): `email` is a linear scanner (the same as core-ts's
+ *   `isSurfaceEmail`), and `daysBetween` and `age` count from the reader's own date when a date
+ *   argument is missing;
  * - RFC-0025 25d: a copy (or a share that copies the link) says so with the words the page's
  *   announcer (`[data-ch-toasts]`, a live region) carries in `data-copied` and `data-link-copied`.
  *   Where the page has RFC-0055 §11's `[data-slot=toast-region]` (surface.13), `toast.<n>.js` is
@@ -34,6 +37,41 @@ import { GENERATED_MODULES } from "./client-modules/index.generated.ts";
 const TABLE_PATH = GENERATED_MODULES.find((m) => m.name === "table")?.path ?? "";
 /** RFC-0055 §11: the toast module (`runtime-src/toast.ts`), imported on the first toast. */
 const TOAST_PATH = GENERATED_MODULES.find((m) => m.name === "toast")?.path ?? "";
+
+/**
+ * The fixed function set (`fn`, with the `email` scanner and the date helpers it calls), kept in
+ * its own string: the same functions as core-ts's `runFunction`, which a test keeps equal.
+ */
+const FUNCTION_CODE = String.raw`const em=(s)=>{if(s.length>384||/\s/.test(s))return false;const a=s.indexOf("@");if(a<1||a>64||s.indexOf("@",a+1)>=0)return false;const d=s.slice(a+1);for(let p=Math.max(1,d.length-64);p<=Math.min(255,d.length-3);p++)if(d[p]===".")return true;return false;};
+const day=(v)=>{const s=typeof v==="string"?v:"";if(!/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(s))return;const y=+s.slice(0,4),m=+s.slice(5,7),dd=+s.slice(8,10),t=new Date(Date.UTC(y,m-1,dd));return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===dd?{y,m,d:dd,n:t.getTime()/864e5}:undefined;};
+const dor=(v)=>{if(!blank(v))return v;const n=new Date();return new Date(n.getTime()-n.getTimezoneOffset()*6e4).toISOString().slice(0,10);};
+const fn=(name,a,loc)=>{const v=a.value;switch(name){
+case"formatDate":{const d=new Date(txt(v));if(Number.isNaN(d.getTime()))return"";const st=["short","medium","long","full"].includes(txt(a.style))?txt(a.style):"medium";return new Intl.DateTimeFormat(loc,{dateStyle:st,timeZone:"UTC"}).format(d);}
+case"formatNumber":{if(blank(v))return"";const n=num(v);if(!Number.isFinite(n))return"";const g=Math.min(Math.max(0,Math.trunc(num(a.digits===undefined?2:a.digits))||0),6);const m=Math.min(Math.max(0,Math.trunc(num(a.minDigits===undefined?0:a.minDigits))||0),6);return new Intl.NumberFormat(loc,{minimumFractionDigits:m,maximumFractionDigits:Math.max(g,m)}).format(n);}
+case"formatCurrency":{if(blank(v))return"";const n=num(v);const c=txt(a.currency).toUpperCase();if(!Number.isFinite(n)||!/^[A-Z]{3}$/.test(c))return"";try{return new Intl.NumberFormat(loc,{style:"currency",currency:c}).format(n);}catch{return"";}}
+case"pluralize":{const n=num(a.count);return(n===1?txt(a.one):txt(a.other)).replace(/#/g,Number.isFinite(n)?String(n):"");}
+case"concat":return(Array.isArray(a.parts)?a.parts:[]).map(txt).join("");
+case"length":return Array.isArray(v)||typeof v==="string"?v.length:0;
+case"required":return!(v===undefined||v===null||v===""||(Array.isArray(v)&&v.length===0));
+case"minLength":return txt(v).length>=num(a.min);
+case"maxLength":return txt(v).length<=num(a.max);
+case"email":return em(txt(v));
+case"range":{const n=num(v);return Number.isFinite(n)&&n>=num(a.min)&&n<=num(a.max);}
+case"add":case"multiply":case"min":case"max":{const l=ns(a.values);if(!l)return"";if(name==="add")return fin(l.reduce((x,y)=>x+y,0));if(name==="multiply")return fin(l.reduce((x,y)=>x*y,1));return fin(name==="min"?Math.min(...l):Math.max(...l));}
+case"subtract":{const x=op(a.a),y=op(a.b);return x===undefined||y===undefined?"":fin(x-y);}
+case"divide":{const x=op(a.a),y=op(a.b);if(x===undefined||y===undefined)return"";return y===0?(a.fallback===undefined||a.fallback===null?"":a.fallback):fin(x/y);}
+case"round":case"floor":case"ceil":{const n=op(v);if(n===undefined)return"";const f=10**dg(a.digits);return fin(Math[name](Number((n*f).toPrecision(12)))/f);}
+case"abs":{const n=op(v);return n===undefined?"":fin(Math.abs(n));}
+case"clamp":{const n=op(v),lo=op(a.min),hi=op(a.max);return n===undefined||lo===undefined||hi===undefined?"":fin(Math.min(Math.max(n,lo),hi));}
+case"power":{const b=op(a.base),e=op(a.exponent);return b===undefined||e===undefined||Math.abs(e)>1000?"":fin(b**e);}
+case"number":{const n=op(v);return n===undefined?(a.fallback===undefined||a.fallback===null?"":a.fallback):fin(n);}
+case"sum":case"average":case"count":{const f=typeof a.field==="string"?a.field:undefined;const p=(Array.isArray(a.list)?a.list:[]).slice(0,1000).map((x)=>f===undefined?x:obj(x)?x[f]:undefined).filter((x)=>!blank(x));if(name==="count")return p.length;const l=p.map(tn).filter((n)=>Number.isFinite(n));if(!l.length)return name==="sum"?0:"";const t=l.reduce((x,y)=>x+y,0);return fin(name==="sum"?t:t/l.length);}
+case"formatPercent":{const n=op(v);if(n===undefined)return"";return new Intl.NumberFormat(loc,{style:"percent",maximumFractionDigits:dg(a.digits)}).format(n);}
+case"calculate":return calc(txt(a.expression),a.vars);
+case"daysBetween":{const x=day(dor(a.from)),y=day(dor(a.to));return x&&y?y.n-x.n:"";}
+case"age":{const b=day(a.birth),o=day(dor(a.on));if(!b||!o||b.n>o.n)return"";return o.y-b.y-(o.m<b.m||(o.m===b.m&&o.d<b.d)?1:0);}}
+return"";};
+`;
 
 const code = String.raw`const toast=(k)=>{const r=document.querySelector("[data-ch-toasts]");const t=r&&r.getAttribute("data-"+k);if(!t)return;
 if(document.querySelector('[data-slot="toast-region"]')){import("${TOAST_PATH}").then((m)=>m.toast(t)).catch(()=>{});return;}
@@ -62,31 +100,7 @@ const pw=()=>{const b=at();if(pk()!=="^")return b;i++;const e=un();if(Math.abs(e
 const te=()=>{let v=un();for(let c=pk();c==="*"||c==="/"||c==="%";c=pk()){i++;const r=un();v=c==="*"?v*r:c==="/"?v/r:v%r;}return v;};
 const ex=()=>{let v=te();for(let c=pk();c==="+"||c==="-";c=pk()){i++;const r=te();v=c==="+"?v+r:v-r;}return v;};
 try{if(!pk())return"";const v=ex();return pk()===undefined?fin(v):"";}catch{return"";}};
-const fn=(name,a,loc)=>{const v=a.value;switch(name){
-case"formatDate":{const d=new Date(txt(v));if(Number.isNaN(d.getTime()))return"";const st=["short","medium","long","full"].includes(txt(a.style))?txt(a.style):"medium";return new Intl.DateTimeFormat(loc,{dateStyle:st,timeZone:"UTC"}).format(d);}
-case"formatNumber":{if(blank(v))return"";const n=num(v);if(!Number.isFinite(n))return"";const g=Math.min(Math.max(0,Math.trunc(num(a.digits===undefined?2:a.digits))||0),6);const m=Math.min(Math.max(0,Math.trunc(num(a.minDigits===undefined?0:a.minDigits))||0),6);return new Intl.NumberFormat(loc,{minimumFractionDigits:m,maximumFractionDigits:Math.max(g,m)}).format(n);}
-case"formatCurrency":{if(blank(v))return"";const n=num(v);const c=txt(a.currency).toUpperCase();if(!Number.isFinite(n)||!/^[A-Z]{3}$/.test(c))return"";try{return new Intl.NumberFormat(loc,{style:"currency",currency:c}).format(n);}catch{return"";}}
-case"pluralize":{const n=num(a.count);return(n===1?txt(a.one):txt(a.other)).replace(/#/g,Number.isFinite(n)?String(n):"");}
-case"concat":return(Array.isArray(a.parts)?a.parts:[]).map(txt).join("");
-case"length":return Array.isArray(v)||typeof v==="string"?v.length:0;
-case"required":return!(v===undefined||v===null||v===""||(Array.isArray(v)&&v.length===0));
-case"minLength":return txt(v).length>=num(a.min);
-case"maxLength":return txt(v).length<=num(a.max);
-case"email":return/^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,63}$/.test(txt(v));
-case"range":{const n=num(v);return Number.isFinite(n)&&n>=num(a.min)&&n<=num(a.max);}
-case"add":case"multiply":case"min":case"max":{const l=ns(a.values);if(!l)return"";if(name==="add")return fin(l.reduce((x,y)=>x+y,0));if(name==="multiply")return fin(l.reduce((x,y)=>x*y,1));return fin(name==="min"?Math.min(...l):Math.max(...l));}
-case"subtract":{const x=op(a.a),y=op(a.b);return x===undefined||y===undefined?"":fin(x-y);}
-case"divide":{const x=op(a.a),y=op(a.b);if(x===undefined||y===undefined)return"";return y===0?(a.fallback===undefined||a.fallback===null?"":a.fallback):fin(x/y);}
-case"round":case"floor":case"ceil":{const n=op(v);if(n===undefined)return"";const f=10**dg(a.digits);return fin(Math[name](Number((n*f).toPrecision(12)))/f);}
-case"abs":{const n=op(v);return n===undefined?"":fin(Math.abs(n));}
-case"clamp":{const n=op(v),lo=op(a.min),hi=op(a.max);return n===undefined||lo===undefined||hi===undefined?"":fin(Math.min(Math.max(n,lo),hi));}
-case"power":{const b=op(a.base),e=op(a.exponent);return b===undefined||e===undefined||Math.abs(e)>1000?"":fin(b**e);}
-case"number":{const n=op(v);return n===undefined?(a.fallback===undefined||a.fallback===null?"":a.fallback):fin(n);}
-case"sum":case"average":case"count":{const f=typeof a.field==="string"?a.field:undefined;const p=(Array.isArray(a.list)?a.list:[]).slice(0,1000).map((x)=>f===undefined?x:obj(x)?x[f]:undefined).filter((x)=>!blank(x));if(name==="count")return p.length;const l=p.map(tn).filter((n)=>Number.isFinite(n));if(!l.length)return name==="sum"?0:"";const t=l.reduce((x,y)=>x+y,0);return fin(name==="sum"?t:t/l.length);}
-case"formatPercent":{const n=op(v);if(n===undefined)return"";return new Intl.NumberFormat(loc,{style:"percent",maximumFractionDigits:dg(a.digits)}).format(n);}
-case"calculate":return calc(txt(a.expression),a.vars);}
-return"";};
-const nil=(o)=>o===undefined||o===null?"":o;
+${FUNCTION_CODE}const nil=(o)=>o===undefined||o===null?"":o;
 const val=(v,d,loc,z=0)=>{if(isPath(v))return get(d,v.path);if(isCall(v)){if(z>=8)return"";const r=obj(v.args)?v.args:{};const at=(x)=>val(x,d,loc,z+1);
 if(v.call==="if")return nil(cond(r.cond,d,loc,z+1)?at(r.ifTrue):at(r.ifFalse));
 if(v.call==="calculate"&&obj(r.vars)){const vs={};for(const[k,x]of Object.entries(r.vars))vs[k]=at(x);return calc(txt(at(r.expression)),vs);}
@@ -133,7 +147,7 @@ render();};
 for(const root of document.querySelectorAll("[data-ch-surface]"))boot(root);
 `;
 
-export const SURFACE_SCRIPT = { path: "/_cloudhal/surface.13.js", code } as const;
+export const SURFACE_SCRIPT = { path: "/_cloudhal/surface.14.js", code } as const;
 
 /**
  * Earlier names of the runtime, served with the current code: pages cached with them keep
@@ -152,6 +166,7 @@ export const SURFACE_SCRIPT_ALIASES = [
   "/_cloudhal/surface.10.js",
   "/_cloudhal/surface.11.js",
   "/_cloudhal/surface.12.js",
+  "/_cloudhal/surface.13.js",
 ] as const;
 
 /** JSON for a `<script type="application/json">`: nothing in it can end the element. */

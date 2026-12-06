@@ -77,8 +77,8 @@
     "source": "runtime-src"
   },
   "surface": {
-    "version": 13,
-    "sha256": "3e27e0378588cf58d1c97e7433ceb43377ad3831363dacde188f83d2c87daeb4",
+    "version": 14,
+    "sha256": "c5104919af1e7de261f2c141089726cc75b2d3ef0a98a124d3224f4174457980",
     "aliases": [
       "/_cloudhal/surface.1.js",
       "/_cloudhal/surface.2.js",
@@ -91,7 +91,8 @@
       "/_cloudhal/surface.9.js",
       "/_cloudhal/surface.10.js",
       "/_cloudhal/surface.11.js",
-      "/_cloudhal/surface.12.js"
+      "/_cloudhal/surface.12.js",
+      "/_cloudhal/surface.13.js"
     ],
     "source": "legacy-source"
   },

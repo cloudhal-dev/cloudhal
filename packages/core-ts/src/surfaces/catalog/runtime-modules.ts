@@ -54,8 +54,9 @@ export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Obj
   },
   surface: {
     // surface.12 (RFC-0055 §10): has the table module redraw a live Table's bound rows;
-    // surface.13 (RFC-0055 §11): imports the toast module where the page has the toast region.
-    path: "/_cloudhal/surface.13.js",
+    // surface.13 (RFC-0055 §11): imports the toast module where the page has the toast region;
+    // surface.14 (RFC-0053 §1): linear `email`, `daysBetween` and `age`.
+    path: "/_cloudhal/surface.14.js",
     aliases: [
       "/_cloudhal/surface.1.js",
       "/_cloudhal/surface.2.js",
@@ -69,6 +70,7 @@ export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Obj
       "/_cloudhal/surface.10.js",
       "/_cloudhal/surface.11.js",
       "/_cloudhal/surface.12.js",
+      "/_cloudhal/surface.13.js",
     ],
   },
   // Catalog 1.2 (RFC-0055 §10): readers sort a Table by its sortable columns, and table.2 redraws

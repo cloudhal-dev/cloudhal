@@ -1,5 +1,7 @@
 /** The fixed function set and `calculate` expressions; nothing a model wrote is evaluated. */
 import { isObj, SURFACE_LIMITS } from "../shared.ts";
+import { runDateFunction } from "./dates.ts";
+import { isSurfaceEmail } from "./email.ts";
 import { num, type ResolveContext, type SurfaceFunction, text } from "./values.ts";
 
 export function runFunction(
@@ -62,7 +64,7 @@ export function runFunction(
     case "maxLength":
       return text(value).length <= num(args.max);
     case "email":
-      return /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,63}$/.test(text(value));
+      return isSurfaceEmail(text(value));
     case "range": {
       const n = num(value);
       return Number.isFinite(n) && n >= num(args.min) && n <= num(args.max);
@@ -120,21 +122,8 @@ export function runFunction(
     }
     case "sum":
     case "average":
-    case "count": {
-      const items = (Array.isArray(args.list) ? args.list : []).slice(
-        0,
-        SURFACE_LIMITS.aggregateItems,
-      );
-      const field = typeof args.field === "string" ? args.field : undefined;
-      const picked = items
-        .map((x) => (field === undefined ? x : isObj(x) ? x[field] : undefined))
-        .filter((x) => !blank(x));
-      if (name === "count") return picked.length;
-      const ns = picked.map(toNumber).filter((n) => Number.isFinite(n));
-      if (ns.length === 0) return name === "sum" ? 0 : "";
-      const total = ns.reduce((a, b) => a + b, 0);
-      return finite(name === "sum" ? total : total / ns.length);
-    }
+    case "count":
+      return aggregate(name, args);
     case "formatPercent": {
       const n = operand(value);
       if (n === undefined) return "";
@@ -144,6 +133,9 @@ export function runFunction(
         maximumFractionDigits: digits,
       }).format(n);
     }
+    case "daysBetween":
+    case "age":
+      return runDateFunction(name, args, ctx.today);
     case "calculate":
       return calculateExpression(text(args.expression), isObj(args.vars) ? args.vars : {});
     // Resolved by `resolveValue`, which needs the data.
@@ -154,6 +146,20 @@ export function runFunction(
 }
 
 export const blank = (v: unknown) => v === undefined || v === null || v === "";
+
+/** `sum`, `average` and `count` over a list (or one field of its objects), blanks skipped. */
+function aggregate(name: "sum" | "average" | "count", args: Record<string, unknown>): number | "" {
+  const items = (Array.isArray(args.list) ? args.list : []).slice(0, SURFACE_LIMITS.aggregateItems);
+  const field = typeof args.field === "string" ? args.field : undefined;
+  const picked = items
+    .map((x) => (field === undefined ? x : isObj(x) ? x[field] : undefined))
+    .filter((x) => !blank(x));
+  if (name === "count") return picked.length;
+  const ns = picked.map(toNumber).filter((n) => Number.isFinite(n));
+  if (ns.length === 0) return name === "sum" ? 0 : "";
+  const total = ns.reduce((a, b) => a + b, 0);
+  return finite(name === "sum" ? total : total / ns.length);
+}
 /** A number from a value; "1,5" reads as 1.5 (a decimal comma, as typed in many locales). */
 export const toNumber = (v: unknown): number =>
   typeof v === "number"

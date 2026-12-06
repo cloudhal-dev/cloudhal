@@ -1,7 +1,7 @@
 {
   "index": 857,
   "core": 3346,
-  "full": 11286,
+  "full": 11290,
   "chunks": {
     "Stack": 68,
     "Row": 98,
@@ -61,7 +61,7 @@
     "faq": 78
   },
   "topics": {
-    "bindings": 236,
+    "bindings": 241,
     "inputs": 120,
     "calculators": 393,
     "motion": 379,

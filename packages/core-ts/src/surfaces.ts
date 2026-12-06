@@ -3,6 +3,9 @@
  * build pipeline run on it, bindings and named functions, deterministic repairs, RFC 6902 patches
  * and the model prompt generated from the catalog. Data only, no `eval`: Worker-safe.
  */
+
+export { ageOn, daysBetween, parseDay } from "./surfaces/bindings/dates.ts";
+export { isSurfaceEmail, SURFACE_EMAIL_MAX } from "./surfaces/bindings/email.ts";
 export { calculateExpression } from "./surfaces/bindings/functions.ts";
 export { evaluateCondition, resolveProps, resolveValue } from "./surfaces/bindings/resolve.ts";
 export {
@@ -122,6 +125,13 @@ export {
   type Stability,
   UNSTAMPED_VERSION,
 } from "./surfaces/catalog/version.ts";
+// RFC-0053 §1: the reader-form text rules (stage B's form checks use them).
+export {
+  FORM_DENY_LIST_VERSION,
+  FORM_DENY_STEMS,
+  FORM_DENY_WORDS,
+  formSensitiveWord,
+} from "./surfaces/checks/form-deny-list.ts";
 export { checkPageSurfaces, checkSurface, type SurfaceCheck } from "./surfaces/checks/index.ts";
 export {
   CATALOG_DOCS_DIR,
