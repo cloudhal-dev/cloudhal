@@ -16,6 +16,7 @@ import {
 } from "./common.ts";
 import {
   bytesToBase64,
+  RENDER_CHECK_GROUPS,
   RENDER_CHECK_IDS,
   RENDER_MOTIONS,
   RENDER_SCHEMES,
@@ -79,7 +80,25 @@ const WHAT: Record<(typeof RENDER_CHECK_IDS)[number], string> = {
   "block-dropped": "content the live site leaves out",
   "override-slots": "theme components missing runtime slots",
   "tabs-module": "tabs that never bound",
+  "agent-name": "browser agents: controls without a name",
+  "agent-autocomplete": "browser agents: autocomplete values",
+  "agent-occluded": "browser agents: controls covered at their centre",
+  "agent-cls": "browser agents: layout shift while loading",
+  "agent-tool-form": "browser agents: WebMCP tool forms",
 };
+
+/** One check in the result; `group` marks the grouped ones (`agent`, RFC-0056 §2). */
+const CHECK_SCHEMA = obj(
+  {
+    id: { type: "string", enum: [...RENDER_CHECK_IDS] },
+    ok: { type: "boolean" },
+    count: { type: "integer" },
+    examples: { type: "array", items: { type: "string" } },
+    widths: { type: "array", items: { type: "integer" } },
+    group: { type: "string", enum: Object.keys(RENDER_CHECK_GROUPS) },
+  },
+  ["id", "ok", "count", "examples", "widths"],
+);
 
 function summary(r: RenderPageResult): string {
   const failed = r.checks.filter((c) => !c.ok);
@@ -96,6 +115,11 @@ function summary(r: RenderPageResult): string {
       (c) =>
         `✗ ${c.id} (${WHAT[c.id]}): ${c.count} at ${c.widths.join(", ")} px\n${c.examples.map((e) => `  - ${e}`).join("\n")}`,
     ),
+    ...(failed.some((c) => c.group === "agent")
+      ? [
+          "agent-* checks: how a browser agent acting for a reader reads the page (the accessibility tree, autocomplete, where it clicks); fix them like accessibility problems.",
+        ]
+      : []),
     ...(failed.length
       ? [
           "Fix what you can in the draft (examples name the section and component), render again, and tell the person about anything you leave.",
@@ -155,7 +179,7 @@ export function renderTools(previewDoc: PreviewDoc): ToolDefinition[] {
       name: "render_page",
       title: "Render a page in a browser",
       description:
-        "Look at a page's draft as people will see it: renders it in a real browser at desktop (1440), tablet (768) and phone (390) widths and returns screenshots plus automatic checks (sideways scrolling, alt text, broken images, heading order, text contrast, empty sections, tap targets, line length, motion under reduced motion, layout shift, interactive blocks that cannot be shown, blocks and components the live site leaves out because they no longer fit the catalog, theme components missing the slots a runtime module binds by, tabs whose module never ran, scripts the site's Content-Security-Policy blocks) that name the section and component behind each problem. Use it after building or changing a page and before asking a person to publish; fix what it finds and render again. Read-only. Rate-limited (about 10 a minute); when no browser is available, use preview_page.",
+        "Look at a page's draft as people will see it: renders it in a real browser at desktop (1440), tablet (768) and phone (390) widths and returns screenshots plus automatic checks (sideways scrolling, alt text, broken images, heading order, text contrast, empty sections, tap targets, line length, motion under reduced motion, layout shift, interactive blocks that cannot be shown, blocks and components the live site leaves out because they no longer fit the catalog, theme components missing the slots a runtime module binds by, tabs whose module never ran, scripts the site's Content-Security-Policy blocks) and the agent group, the page as a browser agent reads it (controls without a name, invalid autocomplete values, controls covered at their centre, layout shift while loading, incomplete WebMCP tool forms), that name the section and component behind each problem. Use it after building or changing a page and before asking a person to publish; fix what it finds and render again. Read-only. Rate-limited (about 10 a minute); when no browser is available, use preview_page.",
       inputSchema: obj(
         {
           siteId: id,
@@ -213,19 +237,7 @@ export function renderTools(previewDoc: PreviewDoc): ToolDefinition[] {
               ["width", "height", "truncated", "images"],
             ),
           },
-          checks: {
-            type: "array",
-            items: obj(
-              {
-                id: { type: "string", enum: [...RENDER_CHECK_IDS] },
-                ok: { type: "boolean" },
-                count: { type: "integer" },
-                examples: { type: "array", items: { type: "string" } },
-                widths: { type: "array", items: { type: "integer" } },
-              },
-              ["id", "ok", "count", "examples", "widths"],
-            ),
-          },
+          checks: { type: "array", items: CHECK_SCHEMA },
         },
         ["url", "path", "widths", "checks"],
       ),

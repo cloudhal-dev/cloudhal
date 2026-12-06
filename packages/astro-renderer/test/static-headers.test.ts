@@ -1,6 +1,7 @@
 /**
  * Static builds carry the Site Worker's security headers in `_headers` (the audit's "no CSP on
- * static installs"): the same `SITE_CSP`, nosniff and referrer policy, never over the owner's rule.
+ * static installs"): the same `SITE_CSP`, nosniff, referrer policy and `tools=()` (RFC-0056 §5),
+ * never over the owner's rule.
  */
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -30,6 +31,7 @@ describe("_headers security rule for static builds", () => {
         `  Content-Security-Policy: ${SITE_CSP}`,
         "  X-Content-Type-Options: nosniff",
         "  Referrer-Policy: strict-origin-when-cross-origin",
+        "  Permissions-Policy: tools=()",
         "",
       ].join("\n"),
     );

@@ -12,6 +12,33 @@
 export const SITE_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self' https: data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
+/**
+ * WebMCP's `tools` permission (RFC-0056 §5): which origins may register tools an in-browser agent
+ * can call. No visitor page registers any yet, so every HTML response says `tools=()`; previews
+ * and status pages always will, and the frames a page embeds (video players) inherit it. Phase B
+ * switches to `tools=(self)` on the visitor pages of a site whose `agents.webmcp` setting is on.
+ * Browsers without WebMCP skip the feature with a console warning ("Unrecognized feature" or
+ * "Origin trial controlled feature not enabled"), never an error.
+ */
+export const TOOLS_POLICY = "tools=()";
+
+/**
+ * A `Permissions-Policy` value with `tools=()` added: the policy already there (a route's or the
+ * owner's) keeps its own `tools` directive if it has one, so one header is sent, never two.
+ */
+export function withToolsPolicy(existing: string | null | undefined): string {
+  const current = (existing ?? "").trim();
+  if (current === "") return TOOLS_POLICY;
+  const named = current.split(",").some((d) => d.trim().toLowerCase().startsWith("tools="));
+  return named ? current : `${current}, ${TOOLS_POLICY}`;
+}
+
+/** Sets `tools=()` on an HTML response's headers (see `withToolsPolicy`); others are left alone. */
+export function addToolsPolicy(headers: Headers): void {
+  if (!(headers.get("content-type") ?? "").includes("text/html")) return;
+  headers.set("permissions-policy", withToolsPolicy(headers.get("permissions-policy")));
+}
+
 /** Cloudflare Turnstile's origin (RFC-0007 §7.6). */
 export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 

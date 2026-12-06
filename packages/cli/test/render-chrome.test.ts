@@ -390,6 +390,43 @@ header{position:sticky;top:0;height:80px;color:#fff;margin-bottom:-80px}header a
     expect(good("override-slots")).toMatchObject({ ok: true });
     expect(good("tabs-module")).toMatchObject({ ok: true });
   }, 90_000);
+
+  it("reads the page as a browser agent does (RFC-0056 §2, the agent group)", async () => {
+    dir ??= await mkdtemp(path.join(os.tmpdir(), "cloudhal-render-test-"));
+    const file = path.join(dir, "agent.html");
+    await writeFile(
+      file,
+      `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width"></head><body><main><h1>Agents</h1><section data-section-id="sec_agent">
+<button type="button" class="icon"><svg width="24" height="24"></svg></button>
+<p><label>Email <input name="email" autocomplete="e-mail"></label></p>
+<div style="position:relative;width:200px"><button type="button">Buy</button><div class="cover" style="position:absolute;inset:0;background:#fff">Sale</div></div>
+<form toolname="Bad-Name"><label>Query <input name="q"></label> <button>Go</button></form>
+<p><a href="#ok">Fine</a></p></section></main></body></html>`,
+    );
+    const r = await renderPage(renderer, pathToFileURL(file).href, {
+      widths: [1440],
+      fullPage: false,
+      timeoutMs: 50_000,
+    });
+    const check = (id: string) => r.checks.find((c) => c.id === id);
+    expect(check("agent-name")).toMatchObject({ ok: false, count: 1, group: "agent" });
+    expect(check("agent-name")?.examples[0]).toMatch(/button\.icon — no accessible name/);
+    expect(check("agent-autocomplete")?.examples).toEqual([
+      expect.stringMatching(/"e-mail" is not an autocomplete field name$/),
+    ]);
+    expect(check("agent-occluded")?.examples).toEqual([
+      expect.stringMatching(/button "Buy" — covered at its centre by section sec_agent div\.cover/),
+    ]);
+    expect(check("agent-tool-form")?.examples).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/toolname "Bad-Name" is not a-z/),
+        expect.stringMatching(/no tooldescription$/),
+        expect.stringMatching(/no toolparamdescription on q$/),
+      ]),
+    );
+    expect(check("agent-cls")).toMatchObject({ ok: true, group: "agent" });
+    expect(check("contrast")?.group).toBeUndefined();
+  }, 90_000);
 });
 
 describe("localRender", () => {

@@ -25,7 +25,7 @@ describe("RENDER_CHECK_SCRIPT", () => {
         parts.push(`${file}: ${name}`);
       }
     }
-    expect(parts).toHaveLength(10);
+    expect(parts).toHaveLength(11);
   });
 
   it("the page receives its whitespace regexes with their backslashes", () => {

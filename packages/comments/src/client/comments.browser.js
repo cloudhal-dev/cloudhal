@@ -12,7 +12,11 @@
  * 3. "Reply" moves the form under a comment and sets `parentId`;
  * 4. "More comments" loads the next page (the same cached HTML) in place;
  * 5. outcomes show the section's own notes (`#comment-pending`, …) and are announced in a polite
- *    live region.
+ *    live region;
+ * 6. the `website` honeypot sits beside each form, not in it (RFC-0056 §2): the first trusted
+ *    input event in a form joins it (`form` attribute), so a plain post or a browser agent filling
+ *    the form's named controls never carries it, and an automated browser typing into every
+ *    field on the page still does.
  *
  * It stores nothing on the device, sets no cookie and sends no identifier. Every step is wrapped,
  * so it never throws into the page; when anything fails the plain form still posts.
@@ -239,7 +243,24 @@ const enhance = (section) => {
   for (const b of section.querySelectorAll("[data-reply]")) b.hidden = !form;
 };
 
+/**
+ * RFC-0056 §2: a form's honeypot joins it (`form` attribute) after the first real keystroke or
+ * paste in that form; scripted events are not trusted, and the honeypot itself is outside it.
+ * @param {HTMLElement} section
+ */
+const joinHoneypots = (section) =>
+  section.addEventListener("input", (e) => {
+    const f = e.isTrusted && e.target.closest?.("form[data-kind]");
+    if (!f?.id || f.dataset.hp) return;
+    f.dataset.hp = "1";
+    for (const hp of section.querySelectorAll("input[data-hp-for]"))
+      if (hp.dataset.hpFor === f.id) hp.setAttribute("form", f.id);
+  });
+
 try {
   const section = document.querySelector("[data-cloudhal-comments]");
-  if (section) enhance(section);
+  if (section) {
+    joinHoneypots(section);
+    enhance(section);
+  }
 } catch {}

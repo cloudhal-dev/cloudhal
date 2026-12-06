@@ -482,7 +482,7 @@
       "lines": 232
     },
     "packages/mcp-server/src/render-tools.ts::renderTools": {
-      "lines": 189
+      "lines": 177
     },
     "packages/mcp-server/src/schedule-tools.ts::decideRelease": {
       "params": 5

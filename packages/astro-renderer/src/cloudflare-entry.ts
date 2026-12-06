@@ -81,7 +81,7 @@ import {
   siteMarkup,
 } from "./catalog-route.ts";
 import { type CommentsRateLimit, isCommentsPath, SiteComments } from "./comments.ts";
-import { SITE_CSP } from "./csp.ts";
+import { addToolsPolicy, SITE_CSP } from "./csp.ts";
 import { EMBED_HEADER, withEmbedFrames } from "./embed-client.ts";
 import { hostRedirect, type RedirectEnv } from "./host-redirect.ts";
 import { PREVIEW_PARAM } from "./resolver.ts";
@@ -476,6 +476,7 @@ function withSecurityHeaders(response: Response): Response {
   }
   headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  addToolsPolicy(headers); // RFC-0056 §5: `tools=()`, previews included
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,

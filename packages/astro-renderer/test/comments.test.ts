@@ -148,10 +148,14 @@ describe("the comments section's HTML (C7)", () => {
     );
     expect(html).toContain('<input type="hidden" name="nodeId" value="entry_render01">');
     expect(html).toContain('<input type="hidden" name="parentId" value="">');
+    // RFC-0056 §2: the honeypot is a sibling after the form, out of the accessibility tree, the tab
+    // order and the form's own controls; the module joins it after a trusted input event.
     expect(html).toContain(
-      '<div class="cloudhal-comment-hp" aria-hidden="true"><label for="comment-website">',
+      '</form><div class="cloudhal-comment-hp" aria-hidden="true"><label for="comment-website">',
     );
-    expect(html).toContain('name="website" tabindex="-1" autocomplete="off"');
+    expect(html).toContain(
+      'name="website" tabindex="-1" autocomplete="off" data-hp-for="comment-form"></div>',
+    );
     expect(html).toContain('<input type="hidden" name="challenge" value="">');
     expect(html).toContain('name="name" required maxlength="80"');
     expect(html).toContain('name="body" required minlength="2" maxlength="5000"');
@@ -172,6 +176,17 @@ describe("the comments section's HTML (C7)", () => {
     expect(html).toContain('data-reply="cmt_top0000001" data-name="&lt;img');
     expect(html).toMatch(/data-reply="cmt_top0000001"[^>]* hidden>/);
     expect(html.match(/action="\/__cloudhal\/comments\/report"/g)).toHaveLength(4);
+    expect(html).toContain(
+      '<form id="report-cmt_top0000001-form" class="cloudhal-report-form" method="post"',
+    );
+    expect(html).toContain(
+      '</form><div class="cloudhal-comment-hp" aria-hidden="true"><label for="report-cmt_top0000001-website">',
+    );
+    // no form holds a honeypot: each <form>…</form> is free of name="website"
+    const forms = html.split("<form").slice(1);
+    expect(forms.length).toBeGreaterThan(1);
+    for (const f of forms) expect(f.slice(0, f.indexOf("</form>"))).not.toContain('name="website"');
+    expect(html.match(/name="website"/g)).toHaveLength(forms.length);
     expect(html).toContain('data-protection="pow"');
   });
 

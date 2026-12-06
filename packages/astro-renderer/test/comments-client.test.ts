@@ -76,6 +76,13 @@ describe("comments client build", () => {
     expect(gzipSync(client.solver.code).byteLength).toBeLessThanOrEqual(SOLVER_GZIP_BUDGET);
   });
 
+  it("joins a form's honeypot only after a trusted input event in it (RFC-0056 §2)", () => {
+    const code = client.module.code;
+    expect(code).toContain("input[data-hp-for]");
+    expect(code).toContain(".isTrusted");
+    expect(code).toMatch(/setAttribute\(["'`]form["'`]/);
+  });
+
   it("uses no device storage, no cookies, no WebAssembly and no third party but opt-in Turnstile", () => {
     for (const { code } of [client.module, client.solver]) {
       expect(code).not.toMatch(/cookie|localStorage|sessionStorage|indexedDB|WebAssembly|eval\(/i);

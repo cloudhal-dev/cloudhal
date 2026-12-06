@@ -8,9 +8,9 @@
  *   noreferrer"`), "in reply to <name>" for replies to replies, and a "Report" disclosure with a
  *   small plain form per comment. A removed top-level comment with approved replies reads
  *   "This comment was removed".
- * - Open threads get the plain HTML form (`method=post action=/__cloudhal/comments`, a honeypot,
- *   hidden challenge fields the module fills) and the module tag; closed ones "Comments are
- *   closed"; hidden and off threads render nothing.
+ * - Open threads get the plain HTML form (`method=post action=/__cloudhal/comments`, a honeypot
+ *   beside it (RFC-0056 §2), hidden challenge fields the module fills) and the module tag; closed
+ *   ones "Comments are closed"; hidden and off threads render nothing.
  * - The outcome notes (`#comment-pending`, `#comment-invalid`, …) are hidden until the fragment
  *   names them (`:target`), so a JavaScript-less post's `303` lands on the cached page and still
  *   explains itself.
@@ -197,12 +197,23 @@ function formatDate(iso: string, locale: string): string {
   }
 }
 
+/**
+ * The `website` honeypot (RFC-0056 §2): a sibling after its form, out of the accessibility tree
+ * and the tab order, and not one of the form's controls. A plain HTML post (no script, or a
+ * browser agent filling the form's named controls) never carries it; the comments module joins it
+ * to the form (`form` attribute) only after the first trusted input event in the form, so an
+ * automated browser that types into every field on the page still lands in it.
+ */
+function honeypot(formId: string, inputId: string, t: CommentStrings): string {
+  return `<div class="cloudhal-comment-hp" aria-hidden="true"><label for="${e(inputId)}">${e(t.website)}</label><input id="${e(inputId)}" name="website" tabindex="-1" autocomplete="off" data-hp-for="${e(formId)}"></div>`;
+}
+
 function reportForm(c: Comment, t: CommentStrings): string {
   const id = `report-${c.id}`;
   const options = Object.entries(t.reasons)
     .map(([value, label]) => `<option value="${e(value)}">${e(label)}</option>`)
     .join("");
-  return `<details class="cloudhal-comment-report"><summary>${e(t.report)}</summary><form class="cloudhal-report-form" method="post" action="${COMMENTS_REPORT_PATH}" data-kind="report"><input type="hidden" name="commentId" value="${e(c.id)}"><p><label for="${id}-reason">${e(t.reportReason)}</label> <select id="${id}-reason" name="reason" required>${options}</select></p><p><label for="${id}-details">${e(t.reportDetails)}</label> <textarea id="${id}-details" name="details" maxlength="1000" rows="3"></textarea></p><p><label for="${id}-email">${e(t.reportEmail)}</label> <input id="${id}-email" name="email" type="email" maxlength="254" autocomplete="email"></p><div class="cloudhal-comment-hp" aria-hidden="true"><label for="${id}-website">${e(t.website)}</label><input id="${id}-website" name="website" tabindex="-1" autocomplete="off"></div><input type="hidden" name="challenge" value=""><input type="hidden" name="solution" value=""><div data-turnstile></div><p><button type="submit">${e(t.sendReport)}</button></p></form></details>`;
+  return `<details class="cloudhal-comment-report"><summary>${e(t.report)}</summary><form id="${id}-form" class="cloudhal-report-form" method="post" action="${COMMENTS_REPORT_PATH}" data-kind="report"><input type="hidden" name="commentId" value="${e(c.id)}"><p><label for="${id}-reason">${e(t.reportReason)}</label> <select id="${id}-reason" name="reason" required>${options}</select></p><p><label for="${id}-details">${e(t.reportDetails)}</label> <textarea id="${id}-details" name="details" maxlength="1000" rows="3"></textarea></p><p><label for="${id}-email">${e(t.reportEmail)}</label> <input id="${id}-email" name="email" type="email" maxlength="254" autocomplete="email"></p><input type="hidden" name="challenge" value=""><input type="hidden" name="solution" value=""><div data-turnstile></div><p><button type="submit">${e(t.sendReport)}</button></p></form>${honeypot(`${id}-form`, `${id}-website`, t)}</details>`;
 }
 
 function commentHtml(
@@ -247,7 +258,7 @@ function formHtml(view: CommentsView, t: CommentStrings): string {
   const noScript = view.allowWithoutScript
     ? ""
     : `<noscript><p class="cloudhal-comment-noscript">${e(t.scriptRequired)}</p></noscript>`;
-  return `<form id="comment-form" class="cloudhal-comment-form" method="post" action="${COMMENTS_PATH}" data-kind="comment" aria-labelledby="comment-form-title"><h3 id="comment-form-title">${e(t.formTitle)}</h3><p class="cloudhal-comment-replying" data-replying hidden></p>${noScript}<input type="hidden" name="nodeId" value="${e(view.nodeId)}"><input type="hidden" name="parentId" value=""><p><label for="comment-name">${e(t.name)}</label> <input id="comment-name" name="name" required maxlength="80" autocomplete="name" aria-describedby="comment-name-hint"> <small id="comment-name-hint">${e(t.nameHint)}</small></p><p><label for="comment-email">${e(t.email)}</label> <input id="comment-email" name="email" type="email" maxlength="254" autocomplete="email" aria-describedby="comment-email-hint"> <small id="comment-email-hint">${e(t.emailHint)}</small></p><p><label for="comment-body">${e(t.comment)}</label> <textarea id="comment-body" name="body" required minlength="2" maxlength="5000" rows="6"></textarea></p><div class="cloudhal-comment-hp" aria-hidden="true"><label for="comment-website">${e(t.website)}</label><input id="comment-website" name="website" tabindex="-1" autocomplete="off"></div><input type="hidden" name="challenge" value=""><input type="hidden" name="solution" value=""><div data-turnstile></div><p class="cloudhal-comment-privacy">${e(t.moderation)}</p><p class="cloudhal-comment-submit"><button type="submit">${e(t.submit)}</button> <button type="button" data-cancel-reply hidden>${e(t.cancelReply)}</button></p></form>`;
+  return `<form id="comment-form" class="cloudhal-comment-form" method="post" action="${COMMENTS_PATH}" data-kind="comment" aria-labelledby="comment-form-title"><h3 id="comment-form-title">${e(t.formTitle)}</h3><p class="cloudhal-comment-replying" data-replying hidden></p>${noScript}<input type="hidden" name="nodeId" value="${e(view.nodeId)}"><input type="hidden" name="parentId" value=""><p><label for="comment-name">${e(t.name)}</label> <input id="comment-name" name="name" required maxlength="80" autocomplete="name" aria-describedby="comment-name-hint"> <small id="comment-name-hint">${e(t.nameHint)}</small></p><p><label for="comment-email">${e(t.email)}</label> <input id="comment-email" name="email" type="email" maxlength="254" autocomplete="email" aria-describedby="comment-email-hint"> <small id="comment-email-hint">${e(t.emailHint)}</small></p><p><label for="comment-body">${e(t.comment)}</label> <textarea id="comment-body" name="body" required minlength="2" maxlength="5000" rows="6"></textarea></p><input type="hidden" name="challenge" value=""><input type="hidden" name="solution" value=""><div data-turnstile></div><p class="cloudhal-comment-privacy">${e(t.moderation)}</p><p class="cloudhal-comment-submit"><button type="submit">${e(t.submit)}</button> <button type="button" data-cancel-reply hidden>${e(t.cancelReply)}</button></p></form>${honeypot("comment-form", "comment-website", t)}`;
 }
 
 /**

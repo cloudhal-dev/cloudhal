@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLIENT_MODULES, servedModules } from "./client-modules/registry.ts";
-import { SITE_CSP } from "./csp.ts";
+import { SITE_CSP, TOOLS_POLICY } from "./csp.ts";
 import { EMBED_SCRIPT, withEmbedFrames } from "./embed-client.ts";
 
 /** Where the Site Worker build writes its hashed scripts (analytics, comments). */
@@ -32,9 +32,9 @@ export const STATIC_SECURITY_RULE = "/*";
 /**
  * Static builds (`cloudhal build`) get the Site Worker's security headers through `_headers`, for
  * hosts that read it (Cloudflare Workers static assets and Pages, Netlify): the same `SITE_CSP`,
- * `nosniff` and referrer policy the Worker adds to HTML (`withSecurityHeaders`). Agent-written
- * content gets the same defence in depth wherever the site is hosted. A `/*` rule already in the
- * file (the owner's own) is kept as it is; idempotent.
+ * `nosniff`, referrer policy and `Permissions-Policy: tools=()` (RFC-0056 §5) the Worker adds to
+ * HTML (`withSecurityHeaders`). Agent-written content gets the same defence in depth wherever the
+ * site is hosted. A `/*` rule already in the file (the owner's own) is kept as it is; idempotent.
  */
 export async function writeStaticSecurityHeaders(
   dir: URL | string,
@@ -49,6 +49,7 @@ export async function writeStaticSecurityHeaders(
     `  Content-Security-Policy: ${options.embeds ? withEmbedFrames(SITE_CSP) : SITE_CSP}`,
     "  X-Content-Type-Options: nosniff",
     "  Referrer-Policy: strict-origin-when-cross-origin",
+    `  Permissions-Policy: ${TOOLS_POLICY}`,
     "",
   ].join("\n");
   const separator =

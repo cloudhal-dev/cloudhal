@@ -1,8 +1,8 @@
 /**
  * RFC-0052 §8's Chrome tier: a small `node:http` server on 127.0.0.1 for the gallery pages. HTML
- * carries the site's policy (`SITE_CSP`) and a report-only `style-src 'self'`, whose violations
- * are recorded for #413's later CSP work; the modules come from the served-module registry, the
- * CSS from the generated `platform.css`.
+ * carries the site's policies (`SITE_CSP`, `tools=()`) and a report-only `style-src 'self'`, whose
+ * violations are recorded for #413's later CSP work; the modules come from the served-module
+ * registry, the CSS from the generated `platform.css`.
  */
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -10,7 +10,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { servedModules } from "../../packages/astro-renderer/src/client-modules/registry.ts";
-import { SITE_CSP } from "../../packages/astro-renderer/src/csp.ts";
+import { SITE_CSP, TOOLS_POLICY } from "../../packages/astro-renderer/src/csp.ts";
 import { siteCss } from "./cases.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -92,6 +92,7 @@ export async function serve(table: ReadonlyMap<string, Body>): Promise<Served> {
         ? {
             "content-security-policy": SITE_CSP,
             "content-security-policy-report-only": REPORT_ONLY_CSP,
+            "permissions-policy": TOOLS_POLICY,
           }
         : {}),
     });
