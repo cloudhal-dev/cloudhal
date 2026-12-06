@@ -64,6 +64,8 @@
   "valueOf": "{value} dari {max}",
   "ratingLabel": "{value, plural, other {Dinilai # dari {max}}}",
   "ratingCount": "{count, plural, other {# ulasan}}",
+  "tableSortedAscending": "Diurutkan menurut {column}, naik",
+  "tableSortedDescending": "Diurutkan menurut {column}, turun",
   "videoDownload": "Unduh video",
   "search": "Cari",
   "searchLabel": "Cari di situs ini",

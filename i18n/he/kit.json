@@ -64,6 +64,8 @@
   "valueOf": "{value} מתוך {max}",
   "ratingLabel": "{value, plural, one {דירוג # מתוך {max}} two {דירוג # מתוך {max}} other {דירוג # מתוך {max}}}",
   "ratingCount": "{count, plural, one {ביקורת אחת} two {שתי ביקורות} other {# ביקורות}}",
+  "tableSortedAscending": "ממוין לפי {column}, בסדר עולה",
+  "tableSortedDescending": "ממוין לפי {column}, בסדר יורד",
   "videoDownload": "הורדת הסרטון",
   "search": "חיפוש",
   "searchLabel": "חיפוש באתר הזה",

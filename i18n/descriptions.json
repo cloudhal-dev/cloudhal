@@ -16760,6 +16760,14 @@
     "en": "{count, plural, one {# review} other {# reviews}}",
     "note": "How many reviews a rating comes from; # is the count."
   },
+  "tableSortedAscending": {
+    "en": "Sorted by {column}, ascending",
+    "note": "RFC-0055 §10: said after a reader sorts a table; {column} is the column header's text."
+  },
+  "tableSortedDescending": {
+    "en": "Sorted by {column}, descending",
+    "note": "The same, in the other order."
+  },
   "videoDownload": {
     "en": "Download the video",
     "note": "RFC-0055 §9: inside a video player, for browsers that cannot play it: a link to the file."

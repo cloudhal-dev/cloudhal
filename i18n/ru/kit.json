@@ -64,6 +64,8 @@
   "valueOf": "{value} из {max}",
   "ratingLabel": "{value, plural, one {Оценка # из {max}} few {Оценка # из {max}} many {Оценка # из {max}} other {Оценка # из {max}}}",
   "ratingCount": "{count, plural, one {# отзыв} few {# отзыва} many {# отзывов} other {# отзыва}}",
+  "tableSortedAscending": "Отсортировано по столбцу «{column}», по возрастанию",
+  "tableSortedDescending": "Отсортировано по столбцу «{column}», по убыванию",
   "videoDownload": "Скачать видео",
   "search": "Найти",
   "searchLabel": "Поиск по сайту",

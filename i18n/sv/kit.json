@@ -64,6 +64,8 @@
   "valueOf": "{value} av {max}",
   "ratingLabel": "{value, plural, one {Betyg # av {max}} other {Betyg # av {max}}}",
   "ratingCount": "{count, plural, one {# recension} other {# recensioner}}",
+  "tableSortedAscending": "Sorterad efter {column}, stigande",
+  "tableSortedDescending": "Sorterad efter {column}, fallande",
   "videoDownload": "Ladda ner videon",
   "search": "Sök",
   "searchLabel": "Sök på webbplatsen",

@@ -64,6 +64,8 @@
   "valueOf": "{value} з {max}",
   "ratingLabel": "{value, plural, one {Оцінка # з {max}} few {Оцінка # з {max}} many {Оцінка # з {max}} other {Оцінка # з {max}}}",
   "ratingCount": "{count, plural, one {# відгук} few {# відгуки} many {# відгуків} other {# відгуку}}",
+  "tableSortedAscending": "Відсортовано за стовпцем «{column}», за зростанням",
+  "tableSortedDescending": "Відсортовано за стовпцем «{column}», за спаданням",
   "videoDownload": "Завантажити відео",
   "search": "Шукати",
   "searchLabel": "Пошук на сайті",

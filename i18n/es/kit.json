@@ -64,6 +64,8 @@
   "valueOf": "{value} de {max}",
   "ratingLabel": "{value, plural, one {Valoración: # de {max}} many {Valoración: # de {max}} other {Valoración: # de {max}}}",
   "ratingCount": "{count, plural, one {# reseña} many {# reseñas} other {# reseñas}}",
+  "tableSortedAscending": "Ordenado por {column}, ascendente",
+  "tableSortedDescending": "Ordenado por {column}, descendente",
   "videoDownload": "Descargar el vídeo",
   "search": "Buscar",
   "searchLabel": "Buscar en este sitio",

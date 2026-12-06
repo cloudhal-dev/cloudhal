@@ -64,6 +64,8 @@
   "valueOf": "{value} van {max}",
   "ratingLabel": "{value, plural, one {Beoordeeld met # van {max}} other {Beoordeeld met # van {max}}}",
   "ratingCount": "{count, plural, one {# beoordeling} other {# beoordelingen}}",
+  "tableSortedAscending": "Gesorteerd op {column}, oplopend",
+  "tableSortedDescending": "Gesorteerd op {column}, aflopend",
   "videoDownload": "De video downloaden",
   "search": "Zoeken",
   "searchLabel": "Zoeken op deze site",

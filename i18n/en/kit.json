@@ -64,6 +64,8 @@
   "valueOf": "{value} of {max}",
   "ratingLabel": "{value, plural, one {Rated # out of {max}} other {Rated # out of {max}}}",
   "ratingCount": "{count, plural, one {# review} other {# reviews}}",
+  "tableSortedAscending": "Sorted by {column}, ascending",
+  "tableSortedDescending": "Sorted by {column}, descending",
   "videoDownload": "Download the video",
   "search": "Search",
   "searchLabel": "Search this site",

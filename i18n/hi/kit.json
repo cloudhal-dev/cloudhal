@@ -64,6 +64,8 @@
   "valueOf": "{max} में से {value}",
   "ratingLabel": "{value, plural, one {{max} में से # रेटिंग} other {{max} में से # रेटिंग}}",
   "ratingCount": "{count, plural, one {# समीक्षा} other {# समीक्षाएँ}}",
+  "tableSortedAscending": "{column} के अनुसार आरोही क्रम में क्रमबद्ध",
+  "tableSortedDescending": "{column} के अनुसार अवरोही क्रम में क्रमबद्ध",
   "videoDownload": "वीडियो डाउनलोड करें",
   "search": "खोजें",
   "searchLabel": "इस साइट पर खोजें",

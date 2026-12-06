@@ -64,6 +64,8 @@
   "valueOf": "{value}/{max}",
   "ratingLabel": "{value, plural, other {评分 #/{max}}}",
   "ratingCount": "{count, plural, other {# 条评价}}",
+  "tableSortedAscending": "已按{column}升序排列",
+  "tableSortedDescending": "已按{column}降序排列",
   "videoDownload": "下载视频",
   "search": "搜索",
   "searchLabel": "搜索本站",

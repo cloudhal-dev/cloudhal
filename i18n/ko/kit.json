@@ -64,6 +64,8 @@
   "valueOf": "{max} 중 {value}",
   "ratingLabel": "{value, plural, other {{max}점 만점에 #점}}",
   "ratingCount": "{count, plural, other {리뷰 #개}}",
+  "tableSortedAscending": "{column} 기준 오름차순 정렬됨",
+  "tableSortedDescending": "{column} 기준 내림차순 정렬됨",
   "videoDownload": "동영상 다운로드",
   "search": "검색",
   "searchLabel": "사이트 검색",

@@ -64,6 +64,8 @@
   "valueOf": "{max} 中 {value}",
   "ratingLabel": "{value, plural, other {{max} 点中 # 点}}",
   "ratingCount": "{count, plural, other {# 件のレビュー}}",
+  "tableSortedAscending": "{column}の昇順で並べ替え済み",
+  "tableSortedDescending": "{column}の降順で並べ替え済み",
   "videoDownload": "動画をダウンロード",
   "search": "検索",
   "searchLabel": "サイト内検索",
