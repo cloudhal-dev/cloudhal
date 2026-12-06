@@ -2512,6 +2512,20 @@
       opacity: .6;
     }
 
+    :where(.ch-surface, .ch-kit) [data-slot="form-field-error"] {
+      font-size: .875rem;
+      line-height: var(--tw-leading, calc(1.25 / .875));
+      --tw-font-weight: 500;
+      color: oklch(50.5% .213 27.518);
+      font-weight: 500;
+      display: block;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="form-submit"][data-pending] {
+      opacity: .8;
+      cursor: progress;
+    }
+
     .ch-radio {
       gap: calc(var(--ch-space-unit, .25rem) * 1.5);
       border-style: var(--tw-border-style);

@@ -17,6 +17,7 @@
     ".": "./src/index.ts",
     "./sql": "./src/sql/index.ts",
     "./client": "./src/client/index.ts",
+    "./client/solver": "./src/client/solver.browser.js",
     "./testing": "./src/testing.ts",
     "./fixtures/*": "./src/fixtures/*"
   },

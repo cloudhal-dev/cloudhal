@@ -269,6 +269,14 @@ button.ch-button--secondary {
 :where(.ch-surface, .ch-kit) [data-slot="form-fields"]:disabled [data-slot="form-submit"] {
   @apply cursor-not-allowed opacity-60;
 }
+/* RFC-0053 §3 (P7e): the form module's field errors, and its send button while a post is under way. */
+:where(.ch-surface, .ch-kit) [data-slot="form-field-error"] {
+  @apply block text-sm font-medium text-red-700;
+}
+:where(.ch-surface, .ch-kit) [data-slot="form-submit"][data-pending] {
+  @apply opacity-80;
+  cursor: progress;
+}
 .ch-radio {
   @apply m-0 grid min-w-0 gap-1.5 border-0 p-0;
 }

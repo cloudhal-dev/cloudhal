@@ -162,6 +162,19 @@ const MODULES: Record<string, Row> = {
   // RFC-0055 §11: the kit's toast region, built from runtime-src/toast.ts and imported by
   // surface.13; binds by data-slot only. RFC-0055's cap is 0.7 KB.
   toast: { module: clientModule("toast"), budget: 700 },
+  // RFC-0053 §3 (P7e): a Form's JSON posts, built from runtime-src/form.ts with the comments
+  // solver bundled in (the module is its own proof-of-work worker); binds by data-slot only.
+  // RFC-0053's cap is 4 KB.
+  form: {
+    module: clientModule("form"),
+    budget: 2700,
+    sinks: {
+      navigation: {
+        count: 1,
+        why: "the Form's data-ch-redirect, drawn from a checked site path and checked again as a same-site path before location.assign",
+      },
+    },
+  },
   embed: {
     module: EMBED_SCRIPT,
     budget: 600,
