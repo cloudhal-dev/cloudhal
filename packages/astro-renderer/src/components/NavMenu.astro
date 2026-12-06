@@ -8,8 +8,12 @@
  * script, and a disclosure button never becomes `role=menu`. A top-level item with `display: mega`
  * (RFC-0025 25d) opens one wide panel under the header instead: each child group is a column of its
  * links (a child with no children of its own joins a first column of links).
+ * RFC-0055 §11: the parts `nav-menu`, `nav-menu-trigger`, `nav-menu-content` and `nav-menu-link`
+ * (the chrome module adds `data-open`); the bar's button is named by the kit word `navSubmenu`
+ * ("{label} submenu"), so it never repeats its link's name.
  */
 import { type IconSet, renderIcon } from "@cloudhal/core-ts/icons";
+import { fill, kitWord } from "../kit-words.ts";
 import type { ActiveNavItem } from "../navigation.ts";
 import NavLink from "./NavLink.astro";
 
@@ -25,37 +29,47 @@ interface Props {
   iconWeight?: string | undefined;
   /** RFC-0026 26d: the theme's own icon drawings. */
   iconSet?: IconSet | undefined;
+  /** The bar's submenu button name, `{label}` the item's (`KitChromeWords.submenu`). */
+  submenu?: string | undefined;
 }
-const { item, on, off, level = 1, popover, iconWeight, iconSet } = Astro.props;
+const { item, on, off, level = 1, popover, iconWeight, iconSet, submenu } = Astro.props;
+const LINK = "nav-menu-link";
+const buttonName = item.href
+  ? submenu
+    ? fill(submenu, { label: item.label })
+    : kitWord("en", "navSubmenu", { label: item.label })
+  : undefined;
 const icon = (name: string, className?: string) =>
   renderIcon(name, { className, weight: iconWeight, set: iconSet });
 const MAX_LEVEL = 3;
 const mega = popover !== undefined && level === 1 && item.display === "mega";
 const columns = mega ? item.children.filter((c) => c.children.length > 0) : [];
 const loose = mega ? item.children.filter((c) => c.children.length === 0) : [];
+const startsOpen = item.inTrail && level > 1 ? true : undefined;
 ---
 {popover ? (
-  <div class="ch-nav-menu" data-popover="">
-    {item.href && <NavLink item={item} on={on} off={off} />}
+  <div class="ch-nav-menu" data-popover="" data-slot="nav-menu">
+    {item.href && <NavLink item={item} on={on} off={off} dataSlot={LINK} />}
     <button
       type="button"
       class:list={["ch-nav-menu__btn", item.current || item.inTrail ? on : off]}
       popovertarget={popover}
-      aria-label={item.href ? item.label : undefined}
+      aria-label={buttonName}
+      data-slot="nav-menu-trigger"
     >{!item.href && item.label}<Fragment set:html={icon("chevron-down")} /></button>
-    <div popover="auto" id={popover} class:list={["ch-nav-menu__pop", mega && "ch-nav-menu__pop--mega"]}>
+    <div popover="auto" id={popover} class:list={["ch-nav-menu__pop", mega && "ch-nav-menu__pop--mega"]} data-slot="nav-menu-content">
       {mega ? (
         <div class="ch-mega">
           {loose.length > 0 && (
             <ul class="ch-mega__col">
-              {loose.map((c) => <li><NavLink item={c} on={on} off={off} /></li>)}
+              {loose.map((c) => <li><NavLink item={c} on={on} off={off} dataSlot={LINK} /></li>)}
             </ul>
           )}
           {columns.map((col) => (
             <div class="ch-mega__col">
-              <p class="ch-mega__heading">{col.href ? <NavLink item={col} on={on} off={off} /> : col.label}</p>
+              <p class="ch-mega__heading">{col.href ? <NavLink item={col} on={on} off={off} dataSlot={LINK} /> : col.label}</p>
               <ul>
-                {col.children.map((c) => <li><NavLink item={c} on={on} off={off} /></li>)}
+                {col.children.map((c) => <li><NavLink item={c} on={on} off={off} dataSlot={LINK} /></li>)}
               </ul>
             </div>
           ))}
@@ -67,7 +81,7 @@ const loose = mega ? item.children.filter((c) => c.children.length === 0) : [];
             {child.children.length > 0 && level + 1 < MAX_LEVEL ? (
               <Astro.self item={child} on={on} off={off} level={level + 1} iconWeight={iconWeight} iconSet={iconSet} />
             ) : (
-              <NavLink item={child} on={on} off={off} />
+              <NavLink item={child} on={on} off={off} dataSlot={LINK} />
             )}
           </li>
         ))}
@@ -76,18 +90,18 @@ const loose = mega ? item.children.filter((c) => c.children.length === 0) : [];
     </div>
   </div>
 ) : (
-<details class="ch-nav-menu" open={item.inTrail && level > 1 ? true : undefined}>
-  <summary class={(item.current || item.inTrail ? on : off) || undefined}>
-    {item.href ? <NavLink item={item} on={on} off={off} /> : <span>{item.label}</span>}
+<details class="ch-nav-menu" open={startsOpen} data-slot="nav-menu" data-open={startsOpen ? "" : undefined}>
+  <summary class={(item.current || item.inTrail ? on : off) || undefined} data-slot="nav-menu-trigger">
+    {item.href ? <NavLink item={item} on={on} off={off} dataSlot={LINK} /> : <span>{item.label}</span>}
     <Fragment set:html={icon("chevron-down", "ch-nav-menu__caret")} />
   </summary>
-  <ul>
+  <ul data-slot="nav-menu-content">
     {item.children.map((child) => (
       <li>
         {child.children.length > 0 && level + 1 < MAX_LEVEL ? (
           <Astro.self item={child} on={on} off={off} level={level + 1} iconWeight={iconWeight} iconSet={iconSet} />
         ) : (
-          <NavLink item={child} on={on} off={off} />
+          <NavLink item={child} on={on} off={off} dataSlot={LINK} />
         )}
       </li>
     ))}

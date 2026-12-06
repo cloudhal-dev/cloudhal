@@ -120,7 +120,7 @@ export function derivedHeader(
 ): string {
   const a = (l: { href: string; label: string; current?: boolean }) =>
     l.current
-      ? `<a href="${l.href}" aria-current="page" class="ch-header__current">${l.label}</a>`
+      ? `<a href="${l.href}" aria-current="page" class="ch-header__current" data-current="page">${l.label}</a>`
       : `<a href="${l.href}" class="ch-header__link">${l.label}</a>`;
   const nav = links.length
     ? `<nav class="ch-header__nav" aria-label="Main">${links.map(a).join("")}</nav>`

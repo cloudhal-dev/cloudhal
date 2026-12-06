@@ -372,11 +372,11 @@ describe("Site Worker on workerd", () => {
     expect(res.headers.get("x-cloudhal-snapshot")).toBe(snap.id);
     const header = headerOf(html);
     expect(header).toContain(
-      '<a href="/about" aria-current="page" class="ch-header__current">Who we are</a>',
+      '<a href="/about" aria-current="page" class="ch-header__current" data-current="page">Who we are</a>',
     );
     expect(header).toContain('<a href="/team" class="ch-header__link">Team</a>');
     // a group in the bar is a popover under its button (RFC-0025 25b)
-    expect(header).toContain('popovertarget="ch-sub-2">Topics');
+    expect(header).toContain('popovertarget="ch-sub-2" data-slot="nav-menu-trigger">Topics');
     expect(header).toContain('rel="noopener noreferrer" target="_blank">GitHub</a>');
     expect(footerOf(html)).toContain(">Status</a>");
     // pages that render a menu carry its node tag and the tags of the terms it shows

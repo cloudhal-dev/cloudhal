@@ -31,7 +31,7 @@ import { EMBED_SCRIPT } from "../src/embed-client.ts";
 import { MOTION_SCRIPT, MOTION_SCRIPT_ALIASES } from "../src/motion-client.ts";
 import { OVERLAY_SCRIPT, OVERLAY_SCRIPT_ALIASES } from "../src/overlay-client.ts";
 import { PREFS_SCRIPT } from "../src/prefs-client.ts";
-import { SEARCH_SCRIPT } from "../src/search-client.ts";
+import { SEARCH_SCRIPT, SEARCH_SCRIPT_ALIASES } from "../src/search-client.ts";
 import { SURFACE_SCRIPT, SURFACE_SCRIPT_ALIASES } from "../src/surface-client.ts";
 
 /** What can write markup, load a URL or navigate; each hit needs a reason below. */
@@ -98,8 +98,17 @@ const MODULES: Record<string, Row> = {
   chrome: {
     module: CHROME_SCRIPT,
     aliases: CHROME_SCRIPT_ALIASES,
-    budget: 1700,
-    fallbacks: ["ch-header", "ch-menu", "ch-nav-menu__pop", "ch-nav-menu__pop--mega"],
+    // RFC-0055 §11 (chrome.3): submenus close on focus-out and Escape, data-open, the bar's
+    // active-item variables; RFC-0055's cap is 1.9 KB.
+    budget: 1900,
+    fallbacks: [
+      "ch-header",
+      "ch-header__current",
+      "ch-header__nav",
+      "ch-menu",
+      "ch-nav-menu__pop",
+      "ch-nav-menu__pop--mega",
+    ],
   },
   prefs: { module: PREFS_SCRIPT, budget: 300 },
   overlay: {
@@ -122,6 +131,7 @@ const MODULES: Record<string, Row> = {
   },
   search: {
     module: SEARCH_SCRIPT,
+    aliases: SEARCH_SCRIPT_ALIASES,
     budget: 2900,
     sinks: {
       innerHTML: {

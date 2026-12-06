@@ -26,13 +26,15 @@ const BEFORE: Record<string, readonly string[]> = {
   // Catalog 1.1: moved to runtime-src with the current marker's data-current (carousel.4).
   d9a0a536eb46: ["carousel.1", "carousel.2", "carousel.3", "carousel.4"],
   "7ca8199a97e8": ["chart.1"],
-  "9e579ae46547": ["chrome.1", "chrome.2"],
+  // RFC-0055 §11: submenus close on focus-out and Escape (chrome.3).
+  "30cadee621aa": ["chrome.1", "chrome.2", "chrome.3"],
   "4e16f1f898ef": ["embed.1"],
   // RFC-0055 §9: ambient video (motion.6); the old names serve its code.
   "83d9fd25bfbd": Array.from({ length: 6 }, (_, i) => `motion.${i + 1}`),
   "70eba9506ac8": ["overlay.1", "overlay.2"],
   b33e24cf5e81: ["prefs.1"],
-  "4629ab435f22": ["search.1"],
+  // RFC-0055 §11: search-option parts and data-active (search.2).
+  "345c1e6ad3b9": ["search.1", "search.2"],
   // RFC-0055 §10: surface.12 has table.2 redraw a live Table's rows.
   "8872c96fa746": Array.from({ length: 12 }, (_, i) => `surface.${i + 1}`),
   // RFC-0052 §6 (P3a): the tabs module.

@@ -33,6 +33,8 @@ export interface KitSearchModal {
   };
   readonly close: string;
   readonly keys: { readonly move: string; readonly open: string; readonly close: string };
+  /** The list of results' own name (RFC-0055 §11); the dialog's label when a theme leaves it out. */
+  readonly results?: string;
 }
 
 type PlainKey = {
@@ -59,7 +61,7 @@ export function kitLocale(locale: string): string {
 }
 
 /** Simple ICU arguments only: `{name}` is replaced, anything else is left as it is. */
-function fill(message: string, params: Readonly<Record<string, string>>): string {
+export function fill(message: string, params: Readonly<Record<string, string>>): string {
   return message.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (all, name: string) =>
     Object.hasOwn(params, name) ? (params[name] as string) : all,
   );

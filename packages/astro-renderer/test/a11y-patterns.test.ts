@@ -248,6 +248,7 @@ describe("the planned pages (RFC-0052 §8: the gallery, platform.css, the module
   it("checks every pattern in four modes, and breaks at least one on purpose", () => {
     expect(Object.keys(PATTERNS).sort()).toEqual([
       "carousel",
+      "combobox",
       "dialog",
       "disclosure",
       "radio-group",
@@ -291,6 +292,17 @@ describe("the planned pages (RFC-0052 §8: the gallery, platform.css, the module
       expect(p.html).not.toContain('type="radio"');
     }
     expect(pages.find((p) => p.broken?.name === "tabs-focus-stuck")?.pc.markup).toBe(2);
+    // RFC-0055 §11: the kit's search modal, drawn by its own renderer, with search.2.js and the
+    // listbox named apart from the dialog, in Arabic on right-to-left pages.
+    const search = pages.filter((p) => p.pc.pattern === "combobox" && !p.broken);
+    expect(search).toHaveLength(MODES.length);
+    for (const p of search) {
+      expect(p.html).toContain('src="/_cloudhal/search.2.js"');
+      expect(p.html).toContain("data-ch-search-open");
+      expect(p.html).toContain('data-slot="search-input"');
+    }
+    expect(search.find((p) => p.mode.dir === "ltr")?.html).toContain('aria-label="Results"');
+    expect(search.find((p) => p.mode.dir === "rtl")?.html).toContain('aria-label="النتائج"');
   });
 });
 

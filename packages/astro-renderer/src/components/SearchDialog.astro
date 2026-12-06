@@ -1,11 +1,12 @@
 ---
 /**
- * The search modal (RFC-0029 §6): markup and words only; `/_cloudhal/search.1.js` wires it. Without
- * the script the dialog never opens and the header form goes to `/search`. Inside, a form still
- * goes to `/search` on Enter when no result is chosen.
+ * The search modal (RFC-0029 §6): markup and words only; `/_cloudhal/search.<n>.js` wires it. The
+ * markup is `searchDialogHtml` (`../search-dialog.ts`), which the Chrome tier's combobox page draws
+ * too (RFC-0055 §11). Without the script the dialog never opens and the header form goes to
+ * `/search`. Inside, a form still goes to `/search` on Enter when no result is chosen.
  */
 import type { KitSearchModal } from "../kit-words.ts";
-import { SEARCH_JSON_PATH, SEARCH_PATH } from "../search.ts";
+import { searchDialogHtml } from "../search-dialog.ts";
 
 interface Props {
   label: string;
@@ -13,34 +14,5 @@ interface Props {
   words: KitSearchModal;
 }
 const { label, placeholder, words } = Astro.props;
-const data = {
-  kinds: words.kinds,
-  all: words.all,
-  none: words.none,
-  recent: words.recent,
-  clear: words.clear,
-  limited: words.limited,
-  error: words.error,
-  updating: words.updating,
-  count: words.count,
-};
 ---
-<dialog id="ch-search" class="ch-search-dialog" aria-label={label} data-ch-search data-endpoint={SEARCH_JSON_PATH} data-page={SEARCH_PATH} data-words={JSON.stringify(data)}>
-  <div class="ch-search-dialog__panel">
-    <form class="ch-search-dialog__bar" method="get" action={SEARCH_PATH} role="search">
-      <label for="ch-search-dialog-q" class="ch-sr-only">{label}</label>
-      <input id="ch-search-dialog-q" type="search" name="q" maxlength="200" autocomplete="off" spellcheck="false" placeholder={placeholder} data-ch-search-input />
-      <button type="button" class="ch-search-dialog__close" data-ch-search-close>{words.close}</button>
-    </form>
-    <div class="ch-search-dialog__body">
-      <div id="ch-search-list" class="ch-search-dialog__list" role="listbox" aria-label={label} data-ch-search-list></div>
-      <p class="ch-search-dialog__note" data-ch-search-note hidden></p>
-    </div>
-    <p class="ch-search-dialog__keys" aria-hidden="true">
-      <span><kbd>↑</kbd><kbd>↓</kbd> {words.keys.move}</span>
-      <span><kbd>↵</kbd> {words.keys.open}</span>
-      <span><kbd>esc</kbd> {words.keys.close}</span>
-    </p>
-    <p class="ch-sr-only" role="status" aria-live="polite" data-ch-search-status></p>
-  </div>
-</dialog>
+<Fragment set:html={searchDialogHtml({ label, placeholder, words })} />

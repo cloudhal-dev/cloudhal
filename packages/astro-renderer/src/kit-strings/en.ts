@@ -23,6 +23,11 @@ export const en = {
   menu: "Menu",
   /** The button that closes the phone menu's drawer. */
   closeMenu: "Close menu",
+  /**
+   * The button that opens a header menu item's submenu, beside the item's own link (RFC-0055 §11),
+   * so the two never share a name; {label} is the item's label.
+   */
+  navSubmenu: "{label} submenu",
   /** The accessible name of the footer's menu. */
   footerMenu: "Footer",
   /** The accessible name of the footer's legal links (imprint, terms, privacy). */
@@ -188,6 +193,8 @@ export const en = {
     count: "{count, plural, one {# result} other {# results}}",
     /** The button that closes the modal. */
     close: "Close",
+    /** The accessible name of the list of results under the search field. */
+    results: "Results",
     /** The keyboard hints at the modal's foot: move through results, open one, close. */
     keys: {
       move: "move",

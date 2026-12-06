@@ -40,6 +40,8 @@ export interface PatternContext {
   press(key: KeyName, options?: { leave?: boolean }): Promise<void>;
   /** Focuses an element, as a script would, and waits for what that schedules. */
   focus(handle: number | null): Promise<void>;
+  /** Types text into the focused field and records the step. */
+  type(text: string): Promise<void>;
   /** Tab from the harness's start through the widget: the page's order, each stop's visible focus. */
   tabWalk(): Promise<void>;
   /** Checks the element shows focus: pixels that change by ≥ 3:1 between focused and not. */
@@ -104,6 +106,16 @@ export function createContext(tab: Tab, rtl: boolean): PatternContext {
         problems.add(
           `${d}: after ${key}, an id reference names no element in the page (ARIA idrefs).`,
         );
+    },
+    async type(text) {
+      const was = await tab.call<string[]>("snapshot");
+      await tab.type(text);
+      await tab.settle();
+      steps.push({
+        key: `type "${text}"`,
+        focus: await describe(await active()),
+        ...diffLines(was, await tab.call<string[]>("snapshot")),
+      });
     },
     async focus(handle) {
       if (handle === null) throw stopped;

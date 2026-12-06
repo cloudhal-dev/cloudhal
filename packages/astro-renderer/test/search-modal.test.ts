@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SearchJson } from "../src/search.ts";
-import { SEARCH_SCRIPT } from "../src/search-client.ts";
+import { SEARCH_SCRIPT, SEARCH_SCRIPT_ALIASES } from "../src/search-client.ts";
 
 /** The bits of the happy-dom globals these tests use (the package's types have no DOM lib). */
 interface El {
@@ -156,6 +156,9 @@ describe("search modal", () => {
     key(m.input, "ArrowDown");
     expect(opts[1]?.getAttribute("aria-selected")).toBe("true");
     expect(m.input.getAttribute("aria-activedescendant")).toBe(opts[1]?.id);
+    // RFC-0055 §11: options are the search-option part, the active one marked data-active alone
+    expect(opts.every((o) => o.getAttribute("data-slot") === "search-option")).toBe(true);
+    expect(opts.map((o) => o.getAttribute("data-active") !== null)).toEqual([false, true, false]);
     key(m.input, "ArrowUp");
     key(m.input, "ArrowUp");
     expect(opts[2]?.getAttribute("aria-selected")).toBe("true"); // wraps
@@ -206,9 +209,12 @@ describe("search modal", () => {
   it("pins its code to its versioned name, stays small and keeps its guards", () => {
     // Bump `search.<n>.js` with any change to the code (`/_cloudhal/*` is cached as immutable).
     expect(createHash("sha256").update(SEARCH_SCRIPT.code).digest("hex").slice(0, 12)).toBe(
-      "4629ab435f22",
+      "345c1e6ad3b9",
     );
-    expect(SEARCH_SCRIPT.path).toBe("/_cloudhal/search.1.js");
+    expect(SEARCH_SCRIPT.path).toBe("/_cloudhal/search.2.js");
+    expect(SEARCH_SCRIPT_ALIASES).toEqual(["/_cloudhal/search.1.js"]);
+    // RFC-0055 §11: every word comes from data-words, none in English here
+    expect(SEARCH_SCRIPT.code).not.toMatch(/\|\|"[A-Z][a-z]/);
     expect(gzipSync(SEARCH_SCRIPT.code).length).toBeLessThan(3 * 1024);
     expect(SEARCH_SCRIPT.code).not.toMatch(/\beval\b|new Function/);
     // innerHTML only for the snippet the server escaped (`snippetHtml`)

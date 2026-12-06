@@ -61,7 +61,7 @@ const panel = {
       )}
       {m.headerNav.length > 0 && (
         <nav class="ch-header__nav" aria-label={w.main}>
-          {m.headerNav.map((item, i) => item.children.length > 0 ? <NavMenu item={item} {...header} popover={`ch-sub-${i}`} iconWeight={m.iconWeight} iconSet={m.iconSet} /> : <NavLink item={item} {...header} />)}
+          {m.headerNav.map((item, i) => item.children.length > 0 ? <NavMenu item={item} {...header} popover={`ch-sub-${i}`} iconWeight={m.iconWeight} iconSet={m.iconSet} submenu={w.submenu} /> : <NavLink item={item} {...header} />)}
         </nav>
       )}
       {m.actions.length > 0 && (

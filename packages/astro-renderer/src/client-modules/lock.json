@@ -22,10 +22,11 @@
     "source": "legacy-source"
   },
   "chrome": {
-    "version": 2,
-    "sha256": "9e579ae46547755954cfd31d0d097affb04692384a0d8f5868f96035c0be4d1b",
+    "version": 3,
+    "sha256": "30cadee621aaf36a158a6433efd6acce75aacb3584d67d3bb5c509ed4487bb30",
     "aliases": [
-      "/_cloudhal/chrome.1.js"
+      "/_cloudhal/chrome.1.js",
+      "/_cloudhal/chrome.2.js"
     ],
     "source": "legacy-source"
   },
@@ -62,9 +63,11 @@
     "source": "legacy-source"
   },
   "search": {
-    "version": 1,
-    "sha256": "4629ab435f22ff3bd8eb48da1df99d1d165492ebb72480fec7db4eee7b7d8b4a",
-    "aliases": [],
+    "version": 2,
+    "sha256": "345c1e6ad3b9fb985c0dc1b75be6acd61c1acd8708b4a913101f44ce966752e2",
+    "aliases": [
+      "/_cloudhal/search.1.js"
+    ],
     "source": "legacy-source"
   },
   "slider": {

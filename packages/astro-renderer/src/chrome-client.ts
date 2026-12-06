@@ -14,6 +14,13 @@
  * - An open disclosure menu closes on Escape or a click elsewhere.
  * - Submenu popovers sit under their button where CSS anchor positioning is missing (a mega panel
  *   spans the page under the header instead).
+ * - RFC-0055 §11 (chrome.3): a submenu popover (`[data-slot=nav-menu-content][popover]`) closes
+ *   when focus leaves both it and its trigger (`popover=auto` already closes on Escape and outside
+ *   clicks); Escape closes the innermost open `details[data-slot=nav-menu]` around focus and
+ *   returns focus to its summary, before the phone menu's Escape; every
+ *   `[data-slot=nav-menu]` mirrors its open state as `data-open`; and the header's bar
+ *   (`.ch-header__nav`) gets `--ch-active-item-inline-start` and `--ch-active-item-inline-size`
+ *   (logical, in px, kept by a `ResizeObserver`) for its current item, for a theme's indicator.
  * - RFC-0025 25d: the announcement's close button and the consent bar's buttons, hidden without
  *   JavaScript, write the reader's choice to a first-party cookie (a year, `SameSite=Lax`) and
  *   mark the root as `prefs.1.js` does on the next page, so the bar goes at once and stays gone;
@@ -50,15 +57,24 @@ const open=(e)=>{e.preventDefault();dlg.showModal();a.setAttribute("aria-expande
 a.addEventListener("click",open);a.addEventListener("keydown",(e)=>{if(e.key===" ")open(e);});
 dlg.addEventListener("close",()=>a.setAttribute("aria-expanded","false"));
 dlg.addEventListener("click",(e)=>{if(e.target===dlg||(e.target instanceof Element&&e.target.closest("a[href]")))dlg.close();});}
-const menus=[...d.querySelectorAll("details.ch-menu")];
-if(menus.length){d.addEventListener("keydown",(e)=>{if(e.key!=="Escape")return;for(const m of menus)if(m.open){m.open=false;m.querySelector("summary")?.focus();}});
-d.addEventListener("click",(e)=>{for(const m of menus)if(m.open&&!(e.target instanceof Node&&m.contains(e.target)))m.open=false;});}
+const nm='[data-slot="nav-menu"]',nc='[popover][data-slot="nav-menu-content"]';
+d.addEventListener("toggle",(e)=>{const t=e.target;if(t.matches?.("details"+nm+","+nc))t.closest(nm).toggleAttribute("data-open",e.newState==="open");},true);
+for(const p of d.querySelectorAll(nc)){const b=d.querySelector('[popovertarget="'+p.id+'"]');
+const out=(e)=>{const t=e.relatedTarget;if(t&&!p.contains(t)&&!b?.contains(t)&&p.matches(":popover-open"))p.hidePopover();};
+p.addEventListener("focusout",out);b?.addEventListener("focusout",out);}
+const nb=d.querySelector(".ch-header__nav"),cur=nb?.querySelector(":scope>.ch-header__current,:scope>:has(>.ch-header__current)");
+if(cur&&"ResizeObserver"in window){const put=()=>{const a=nb.getBoundingClientRect(),b=cur.getBoundingClientRect(),rtl=getComputedStyle(nb).direction==="rtl";
+const st=nb.style;st.setProperty("--ch-active-item-inline-start",(rtl?a.right-b.right:b.left-a.left)+"px");st.setProperty("--ch-active-item-inline-size",b.width+"px");};
+for(const x of[nb,cur])new ResizeObserver(put).observe(x);}
+const menus=[...d.querySelectorAll("details.ch-menu")],shut=(m)=>{m.open=false;m.querySelector("summary")?.focus();};
+d.addEventListener("keydown",(e)=>{if(e.key!=="Escape")return;const m=d.activeElement?.closest("details"+nm+"[open]");if(m)shut(m);else for(const x of menus)if(x.open)shut(x);});
+if(menus.length)d.addEventListener("click",(e)=>{for(const m of menus)if(m.open&&!(e.target instanceof Node&&m.contains(e.target)))m.open=false;});
 if(!(window.CSS&&CSS.supports("anchor-name","--a"))){for(const p of d.querySelectorAll("[popover].ch-nav-menu__pop:not(.ch-nav-menu__pop--mega)")){
 p.addEventListener("toggle",(e)=>{if(e.newState!=="open")return;const b=d.querySelector('[popovertarget="'+p.id+'"]');if(!b)return;
 const r=b.getBoundingClientRect();p.style.position="fixed";p.style.margin="0";p.style.top=Math.round(r.bottom+6)+"px";
 p.style.left=Math.round(Math.max(8,Math.min(r.left,innerWidth-p.offsetWidth-8)))+"px";});}}
 `;
 
-export const CHROME_SCRIPT = { path: "/_cloudhal/chrome.2.js", code } as const;
+export const CHROME_SCRIPT = { path: "/_cloudhal/chrome.3.js", code } as const;
 /** Earlier names, still asked for by cached pages: they get the current code. */
-export const CHROME_SCRIPT_ALIASES = ["/_cloudhal/chrome.1.js"] as const;
+export const CHROME_SCRIPT_ALIASES = ["/_cloudhal/chrome.1.js", "/_cloudhal/chrome.2.js"] as const;
