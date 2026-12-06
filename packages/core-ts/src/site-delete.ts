@@ -39,7 +39,6 @@ export const SITE_TABLES = [
   "comment_threads",
   "comment_secrets",
   "comment_settings",
-  "form_submissions",
   "form_secrets",
   "form_settings",
   "analytics_events",

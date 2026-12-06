@@ -14,6 +14,30 @@ describe("splitStatements", () => {
   });
 });
 
+describe("migration 0036_forms", () => {
+  it("heals a database that ran main's first 0036 (#470, never released)", async () => {
+    const driver = await BetterSqlite3Driver.open(":memory:");
+    const before = migrations.filter((m) => m.name < "0036");
+    await migrate(driver, before);
+    await migrate(driver, [
+      {
+        name: "0036_form_submissions",
+        sql: "CREATE TABLE form_settings (site_id TEXT PRIMARY KEY, daily_cap INTEGER NOT NULL);\nCREATE TABLE form_secrets (site_id TEXT NOT NULL);\nCREATE TABLE form_submissions (id TEXT PRIMARY KEY);\nCREATE TABLE form_salts (month TEXT PRIMARY KEY);",
+      },
+    ]);
+    await migrate(driver, migrations);
+    const tables = await driver.all<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'form_%' ORDER BY name",
+    );
+    expect(tables.map((t) => t.name)).toEqual(["form_secrets", "form_settings"]);
+    const cols = await driver.all<{ name: string }>(
+      "SELECT name FROM pragma_table_info('form_settings')",
+    );
+    expect(cols.map((c) => c.name)).toContain("destinations");
+    expect(cols.map((c) => c.name)).not.toContain("daily_cap");
+  });
+});
+
 describe("migrate", () => {
   it("applies the Cloudhal schema on better-sqlite3, idempotently", async () => {
     const driver = await BetterSqlite3Driver.open(":memory:");
@@ -53,7 +77,7 @@ describe("migrate", () => {
       "0033_entry_refs",
       "0034_entry_refs_state",
       "0035_agent_uploads",
-      "0036_form_submissions",
+      "0036_forms",
     ]);
     expect((await migrate(driver, migrations)).applied).toEqual([]);
     expect(await appliedMigrations(driver)).toEqual([
@@ -92,7 +116,7 @@ describe("migrate", () => {
       "0033_entry_refs",
       "0034_entry_refs_state",
       "0035_agent_uploads",
-      "0036_form_submissions",
+      "0036_forms",
     ]);
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -131,10 +155,8 @@ describe("migrate", () => {
       "entry_list_values",
       "entry_refs",
       "entry_refs_state",
-      "form_salts",
       "form_secrets",
       "form_settings",
-      "form_submissions",
       "invitation",
       "jwks",
       "media_blobs",
@@ -226,7 +248,7 @@ describe("migrate", () => {
       "0033_entry_refs",
       "0034_entry_refs_state",
       "0035_agent_uploads",
-      "0036_form_submissions",
+      "0036_forms",
     ]);
     expect(await appliedMigrations(driver)).toEqual([
       "0001_init",
@@ -264,7 +286,7 @@ describe("migrate", () => {
       "0033_entry_refs",
       "0034_entry_refs_state",
       "0035_agent_uploads",
-      "0036_form_submissions",
+      "0036_forms",
     ]);
     await h.dispose();
   });
@@ -309,7 +331,7 @@ describe("migrate", () => {
       "0033_entry_refs",
       "0034_entry_refs_state",
       "0035_agent_uploads",
-      "0036_form_submissions",
+      "0036_forms",
     ]);
     const ok = await driver.get("SELECT name FROM sqlite_master WHERE name = 'ok'");
     expect(ok).toBeUndefined();

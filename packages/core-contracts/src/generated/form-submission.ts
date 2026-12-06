@@ -41,7 +41,7 @@ export type SurfaceComponentId = string;
  */
 export type Locale = string;
 /**
- * One answer. `personal` holds an email address or a phone number; its `value` is absent when the reader of this record may not see it (agents, people without forms:data).
+ * One answer. `personal` holds an email address or a phone number.
  *
  * This interface was referenced by `FormSubmission`'s JSON-Schema
  * via the `definition` "FormValue".
@@ -68,22 +68,22 @@ export type FieldName = string;
  */
 export type FormLabel = string;
 /**
+ * Absolute URL path of a route the site owns: starts with '/', lower-case slug segments, no trailing slash except root.
+ *
+ * This interface was referenced by `FormSubmission`'s JSON-Schema
+ * via the `definition` "Path".
+ */
+export type Path = string;
+/**
  * RFC 3339 / ISO 8601 instant in UTC.
  *
  * This interface was referenced by `FormSubmission`'s JSON-Schema
  * via the `definition` "Timestamp".
  */
 export type Timestamp = string;
-/**
- * Monotonic per-node revision used for optimistic locking (compare-and-swap on write).
- *
- * This interface was referenced by `FormSubmission`'s JSON-Schema
- * via the `definition` "Revision".
- */
-export type Revision = number;
 
 /**
- * A reader's answer to a published Form (RFC-0053), as REST, MCP and export return it. It lives in form_submissions, outside the site graph: it never enters a snapshot, a diff, a bundle, search or the content tools, and a rollback never changes it. The values are stored sealed; the record is built from them when a reader may see it, and `assertValid("form-submission", …)` runs before every write. The browser's post is not this contract: its field set comes from the published form. There is no field for an IP address, its hash, a challenge or a key: those live in columns this contract cannot express (additionalProperties: false).
+ * The document a form destination receives for one reader's answer to a published Form (RFC-0053, RFC-0057 §4). Cloudhal builds it from a checked post and delivers it; it is never stored: no table, snapshot, diff, bundle, search index or log holds it. The browser's post is not this contract: its field set comes from the published form, and labels are copied from the published page. There is no field for an IP address, its hash, a challenge or a key (additionalProperties: false). `id` is also the `Cloudhal-Delivery-Id` header, so a receiver can drop a repeat.
  */
 export interface FormSubmission {
   schemaVersion: SchemaVersion;
@@ -100,23 +100,11 @@ export interface FormSubmission {
   purpose: "contact" | "feedback" | "quote" | "rsvp" | "newsletter";
   locale?: Locale;
   /**
-   * `new` until a person opens it; `held` for a post without proof of work (no script) and `spam` for one the site's rules caught, both kept 30 days; `unconfirmed` for a newsletter signup awaiting its double opt-in.
-   */
-  status: "new" | "read" | "archived" | "held" | "spam" | "unconfirmed";
-  /**
-   * Why the rules flagged the post. Labels never change what happens to it; only `status` does.
+   * What the checks noticed about the post. Labels never stop a delivery; a receiver may use them to sort.
    *
-   * @maxItems 3
+   * @maxItems 2
    */
-  labels?:
-    | []
-    | ["links" | "no-script" | "blocked-word"]
-    | ["links" | "no-script" | "blocked-word", "links" | "no-script" | "blocked-word"]
-    | [
-        "links" | "no-script" | "blocked-word",
-        "links" | "no-script" | "blocked-word",
-        "links" | "no-script" | "blocked-word",
-      ];
+  labels?: [] | ["links" | "no-script"] | ["links" | "no-script", "links" | "no-script"];
   /**
    * The answers, in the published form's field order, with labels copied from the published page at submission time (never from the browser).
    *
@@ -125,15 +113,17 @@ export interface FormSubmission {
   values: FormValue[];
   consent?: FormConsent;
   /**
-   * How the post proved it came from a person: the proof-of-work challenge, Turnstile, or neither (a post without script, accepted only when the site allows it, and held).
+   * The published page the Form was on.
+   */
+  page?: {
+    path: Path;
+    title?: string;
+  };
+  /**
+   * How the post proved it came from a person: the proof-of-work challenge, Turnstile, or neither (a post without script, accepted only when the site allows it, and labelled `no-script`).
    */
   proof: "pow" | "turnstile" | "no-script";
-  /**
-   * Prefixed, URL-safe identifier, e.g. site_01HZX8K3Q9. The prefix names the entity kind; agents and the MCP server pass these as opaque handles.
-   */
-  promotedTo?: string;
   createdAt: Timestamp;
-  rev: Revision;
 }
 /**
  * Which Form was answered: the node, the surface (a page section's id or an entry body's fence id) and the Form's component id.
@@ -157,10 +147,7 @@ export interface FormPersonalValue {
   name: FieldName;
   label: FormLabel;
   type: "email" | "tel";
-  /**
-   * Absent when the reader may not see it (agents, people without forms:data).
-   */
-  value?: string;
+  value: string;
 }
 export interface FormNumberValue {
   kind: "number";

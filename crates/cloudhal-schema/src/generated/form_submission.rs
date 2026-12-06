@@ -186,7 +186,7 @@ impl<'de> ::serde::Deserialize<'de> for FormRefSurfaceId {
             })
     }
 }
-#[doc = "A reader's answer to a published Form (RFC-0053), as REST, MCP and export return it. It lives in form_submissions, outside the site graph: it never enters a snapshot, a diff, a bundle, search or the content tools, and a rollback never changes it. The values are stored sealed; the record is built from them when a reader may see it, and `assertValid(\"form-submission\", …)` runs before every write. The browser's post is not this contract: its field set comes from the published form. There is no field for an IP address, its hash, a challenge or a key: those live in columns this contract cannot express (additionalProperties: false)."]
+#[doc = "The document a form destination receives for one reader's answer to a published Form (RFC-0053, RFC-0057 §4). Cloudhal builds it from a checked post and delivers it; it is never stored: no table, snapshot, diff, bundle, search index or log holds it. The browser's post is not this contract: its field set comes from the published form, and labels are copied from the published page. There is no field for an IP address, its hash, a challenge or a key (additionalProperties: false). `id` is also the `Cloudhal-Delivery-Id` header, so a receiver can drop a repeat."]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct FormSubmission {
@@ -196,22 +196,17 @@ pub struct FormSubmission {
     pub created_at: Timestamp,
     pub form: FormRef,
     pub id: FormSubmissionId,
-    #[doc = "Why the rules flagged the post. Labels never change what happens to it; only `status` does."]
+    #[doc = "What the checks noticed about the post. Labels never stop a delivery; a receiver may use them to sort."]
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub labels: ::std::option::Option<::std::vec::Vec<FormSubmissionLabelsItem>>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub locale: ::std::option::Option<Locale>,
-    #[doc = "The draft entry a person promoted this submission to (RFC-0053 §8)."]
-    #[serde(
-        rename = "promotedTo",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    pub promoted_to: ::std::option::Option<Id>,
-    #[doc = "How the post proved it came from a person: the proof-of-work challenge, Turnstile, or neither (a post without script, accepted only when the site allows it, and held)."]
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub page: ::std::option::Option<FormSubmissionPage>,
+    #[doc = "How the post proved it came from a person: the proof-of-work challenge, Turnstile, or neither (a post without script, accepted only when the site allows it, and labelled `no-script`)."]
     pub proof: FormSubmissionProof,
     #[doc = "The Form's purpose when the post arrived. `newsletter` is stage C's (RFC-0053 §7)."]
     pub purpose: FormSubmissionPurpose,
-    pub rev: Revision,
     #[serde(rename = "schemaVersion")]
     pub schema_version: SchemaVersion,
     #[serde(rename = "siteId")]
@@ -219,8 +214,6 @@ pub struct FormSubmission {
     #[doc = "The published snapshot the post was checked against."]
     #[serde(rename = "snapshotId")]
     pub snapshot_id: Id,
-    #[doc = "`new` until a person opens it; `held` for a post without proof of work (no script) and `spam` for one the site's rules caught, both kept 30 days; `unconfirmed` for a newsletter signup awaiting its double opt-in."]
-    pub status: FormSubmissionStatus,
     #[doc = "The answers, in the published form's field order, with labels copied from the published page at submission time (never from the browser)."]
     pub values: ::std::vec::Vec<FormValue>,
 }
@@ -296,15 +289,12 @@ pub enum FormSubmissionLabelsItem {
     Links,
     #[serde(rename = "no-script")]
     NoScript,
-    #[serde(rename = "blocked-word")]
-    BlockedWord,
 }
 impl ::std::fmt::Display for FormSubmissionLabelsItem {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Links => f.write_str("links"),
             Self::NoScript => f.write_str("no-script"),
-            Self::BlockedWord => f.write_str("blocked-word"),
         }
     }
 }
@@ -314,7 +304,6 @@ impl ::std::str::FromStr for FormSubmissionLabelsItem {
         match value {
             "links" => Ok(Self::Links),
             "no-script" => Ok(Self::NoScript),
-            "blocked-word" => Ok(Self::BlockedWord),
             _ => Err("invalid value".into()),
         }
     }
@@ -333,7 +322,65 @@ impl ::std::convert::TryFrom<::std::string::String> for FormSubmissionLabelsItem
         value.parse()
     }
 }
-#[doc = "How the post proved it came from a person: the proof-of-work challenge, Turnstile, or neither (a post without script, accepted only when the site allows it, and held)."]
+#[doc = "The published page the Form was on."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct FormSubmissionPage {
+    pub path: Path,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub title: ::std::option::Option<FormSubmissionPageTitle>,
+}
+#[doc = "`FormSubmissionPageTitle`"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct FormSubmissionPageTitle(::std::string::String);
+impl ::std::ops::Deref for FormSubmissionPageTitle {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<FormSubmissionPageTitle> for ::std::string::String {
+    fn from(value: FormSubmissionPageTitle) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for FormSubmissionPageTitle {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 200usize {
+            return Err("longer than 200 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for FormSubmissionPageTitle {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for FormSubmissionPageTitle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for FormSubmissionPageTitle {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "How the post proved it came from a person: the proof-of-work challenge, Turnstile, or neither (a post without script, accepted only when the site allows it, and labelled `no-script`)."]
 #[derive(
     :: serde :: Deserialize,
     :: serde :: Serialize,
@@ -451,74 +498,7 @@ impl ::std::convert::TryFrom<::std::string::String> for FormSubmissionPurpose {
         value.parse()
     }
 }
-#[doc = "`new` until a person opens it; `held` for a post without proof of work (no script) and `spam` for one the site's rules caught, both kept 30 days; `unconfirmed` for a newsletter signup awaiting its double opt-in."]
-#[derive(
-    :: serde :: Deserialize,
-    :: serde :: Serialize,
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
-pub enum FormSubmissionStatus {
-    #[serde(rename = "new")]
-    New,
-    #[serde(rename = "read")]
-    Read,
-    #[serde(rename = "archived")]
-    Archived,
-    #[serde(rename = "held")]
-    Held,
-    #[serde(rename = "spam")]
-    Spam,
-    #[serde(rename = "unconfirmed")]
-    Unconfirmed,
-}
-impl ::std::fmt::Display for FormSubmissionStatus {
-    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-        match *self {
-            Self::New => f.write_str("new"),
-            Self::Read => f.write_str("read"),
-            Self::Archived => f.write_str("archived"),
-            Self::Held => f.write_str("held"),
-            Self::Spam => f.write_str("spam"),
-            Self::Unconfirmed => f.write_str("unconfirmed"),
-        }
-    }
-}
-impl ::std::str::FromStr for FormSubmissionStatus {
-    type Err = self::error::ConversionError;
-    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
-        match value {
-            "new" => Ok(Self::New),
-            "read" => Ok(Self::Read),
-            "archived" => Ok(Self::Archived),
-            "held" => Ok(Self::Held),
-            "spam" => Ok(Self::Spam),
-            "unconfirmed" => Ok(Self::Unconfirmed),
-            _ => Err("invalid value".into()),
-        }
-    }
-}
-impl ::std::convert::TryFrom<&str> for FormSubmissionStatus {
-    type Error = self::error::ConversionError;
-    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<::std::string::String> for FormSubmissionStatus {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: ::std::string::String,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-#[doc = "One answer. `personal` holds an email address or a phone number; its `value` is absent when the reader of this record may not see it (agents, people without forms:data)."]
+#[doc = "One answer. `personal` holds an email address or a phone number."]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
 #[serde(tag = "kind", deny_unknown_fields)]
 pub enum FormValue {
@@ -536,9 +516,7 @@ pub enum FormValue {
         name: FieldName,
         #[serde(rename = "type")]
         type_: FormValueType,
-        #[doc = "Absent when the reader may not see it (agents, people without forms:data)."]
-        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
-        value: ::std::option::Option<FormValueValue>,
+        value: FormValueValue,
     },
     #[doc = "FormNumberValue"]
     #[serde(rename = "number")]
@@ -834,47 +812,64 @@ impl<'de> ::serde::Deserialize<'de> for Locale {
             })
     }
 }
-#[doc = "Monotonic per-node revision used for optimistic locking (compare-and-swap on write)."]
-#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[doc = "Absolute URL path of a route the site owns: starts with '/', lower-case slug segments, no trailing slash except root."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[serde(transparent)]
-pub struct Revision(pub u64);
-impl ::std::ops::Deref for Revision {
-    type Target = u64;
-    fn deref(&self) -> &u64 {
+pub struct Path(::std::string::String);
+impl ::std::ops::Deref for Path {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
         &self.0
     }
 }
-impl ::std::convert::From<Revision> for u64 {
-    fn from(value: Revision) -> Self {
+impl ::std::convert::From<Path> for ::std::string::String {
+    fn from(value: Path) -> Self {
         value.0
     }
 }
-impl ::std::convert::From<u64> for Revision {
-    fn from(value: u64) -> Self {
-        Self(value)
+impl ::std::str::FromStr for Path {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 1024usize {
+            return Err("longer than 1024 characters".into());
+        }
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| {
+                ::regress::Regex::new(
+                    "^/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$",
+                )
+                .unwrap()
+            });
+        if PATTERN.find(value).is_none() {
+            return Err ("doesn't match pattern \"^/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$\"" . into ()) ;
+        }
+        Ok(Self(value.to_string()))
     }
 }
-impl ::std::fmt::Display for Revision {
-    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-        self.0.fmt(f)
-    }
-}
-impl ::std::str::FromStr for Revision {
-    type Err = <u64 as ::std::str::FromStr>::Err;
-    fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
-        Ok(Self(value.parse()?))
-    }
-}
-impl ::std::convert::TryFrom<&str> for Revision {
-    type Error = <u64 as ::std::str::FromStr>::Err;
-    fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
+impl ::std::convert::TryFrom<&str> for Path {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
         value.parse()
     }
 }
-impl ::std::convert::TryFrom<String> for Revision {
-    type Error = <u64 as ::std::str::FromStr>::Err;
-    fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
+impl ::std::convert::TryFrom<::std::string::String> for Path {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
         value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for Path {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
     }
 }
 #[doc = "Version of this contract. Readers reject unknown versions; migrations move documents forward one version at a time."]

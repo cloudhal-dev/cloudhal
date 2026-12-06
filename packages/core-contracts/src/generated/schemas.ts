@@ -10091,7 +10091,7 @@ export const FormSubmissionSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://cloudhal.dev/schemas/v1/form-submission.schema.json",
   "title": "FormSubmission",
-  "description": "A reader's answer to a published Form (RFC-0053), as REST, MCP and export return it. It lives in form_submissions, outside the site graph: it never enters a snapshot, a diff, a bundle, search or the content tools, and a rollback never changes it. The values are stored sealed; the record is built from them when a reader may see it, and `assertValid(\"form-submission\", …)` runs before every write. The browser's post is not this contract: its field set comes from the published form. There is no field for an IP address, its hash, a challenge or a key: those live in columns this contract cannot express (additionalProperties: false).",
+  "description": "The document a form destination receives for one reader's answer to a published Form (RFC-0053, RFC-0057 §4). Cloudhal builds it from a checked post and delivers it; it is never stored: no table, snapshot, diff, bundle, search index or log holds it. The browser's post is not this contract: its field set comes from the published form, and labels are copied from the published page. There is no field for an IP address, its hash, a challenge or a key (additionalProperties: false). `id` is also the `Cloudhal-Delivery-Id` header, so a receiver can drop a repeat.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10101,11 +10101,9 @@ export const FormSubmissionSchema = {
     "form",
     "snapshotId",
     "purpose",
-    "status",
     "values",
     "proof",
-    "createdAt",
-    "rev"
+    "createdAt"
   ],
   "properties": {
     "schemaVersion": {
@@ -10138,29 +10136,16 @@ export const FormSubmissionSchema = {
     "locale": {
       "$ref": "#/$defs/Locale"
     },
-    "status": {
-      "type": "string",
-      "description": "`new` until a person opens it; `held` for a post without proof of work (no script) and `spam` for one the site's rules caught, both kept 30 days; `unconfirmed` for a newsletter signup awaiting its double opt-in.",
-      "enum": [
-        "new",
-        "read",
-        "archived",
-        "held",
-        "spam",
-        "unconfirmed"
-      ]
-    },
     "labels": {
       "type": "array",
-      "description": "Why the rules flagged the post. Labels never change what happens to it; only `status` does.",
-      "maxItems": 3,
+      "description": "What the checks noticed about the post. Labels never stop a delivery; a receiver may use them to sort.",
+      "maxItems": 2,
       "uniqueItems": true,
       "items": {
         "type": "string",
         "enum": [
           "links",
-          "no-script",
-          "blocked-word"
+          "no-script"
         ]
       }
     },
@@ -10175,24 +10160,34 @@ export const FormSubmissionSchema = {
     "consent": {
       "$ref": "#/$defs/FormConsent"
     },
+    "page": {
+      "type": "object",
+      "description": "The published page the Form was on.",
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/Path"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
     "proof": {
       "type": "string",
-      "description": "How the post proved it came from a person: the proof-of-work challenge, Turnstile, or neither (a post without script, accepted only when the site allows it, and held).",
+      "description": "How the post proved it came from a person: the proof-of-work challenge, Turnstile, or neither (a post without script, accepted only when the site allows it, and labelled `no-script`).",
       "enum": [
         "pow",
         "turnstile",
         "no-script"
       ]
     },
-    "promotedTo": {
-      "$ref": "#/$defs/Id",
-      "description": "The draft entry a person promoted this submission to (RFC-0053 §8)."
-    },
     "createdAt": {
       "$ref": "#/$defs/Timestamp"
-    },
-    "rev": {
-      "$ref": "#/$defs/Revision"
     }
   },
   "$defs": {
@@ -10253,7 +10248,7 @@ export const FormSubmissionSchema = {
       "pattern": "^fsub_[A-Za-z0-9]{6,32}$"
     },
     "FormValue": {
-      "description": "One answer. `personal` holds an email address or a phone number; its `value` is absent when the reader of this record may not see it (agents, people without forms:data).",
+      "description": "One answer. `personal` holds an email address or a phone number.",
       "oneOf": [
         {
           "type": "object",
@@ -10292,7 +10287,8 @@ export const FormSubmissionSchema = {
             "kind",
             "name",
             "label",
-            "type"
+            "type",
+            "value"
           ],
           "properties": {
             "kind": {
@@ -10316,8 +10312,7 @@ export const FormSubmissionSchema = {
             },
             "value": {
               "type": "string",
-              "maxLength": 254,
-              "description": "Absent when the reader may not see it (agents, people without forms:data)."
+              "maxLength": 254
             }
           }
         },
@@ -10453,10 +10448,11 @@ export const FormSubmissionSchema = {
       "description": "BCP 47 language tag, e.g. en, tr, en-US.",
       "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
     },
-    "Revision": {
-      "type": "integer",
-      "description": "Monotonic per-node revision used for optimistic locking (compare-and-swap on write).",
-      "minimum": 0
+    "Path": {
+      "type": "string",
+      "description": "Absolute URL path of a route the site owns: starts with '/', lower-case slug segments, no trailing slash except root.",
+      "pattern": "^/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$",
+      "maxLength": 1024
     },
     "SchemaVersion": {
       "type": "integer",
