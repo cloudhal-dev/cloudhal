@@ -29,6 +29,7 @@ export const ROOT_SCHEMAS = [
   "release-yank-list",
   "ownership-manifest",
   "catalog-manifest",
+  "form-submission",
 ] as const;
 
 export type RootSchemaName = (typeof ROOT_SCHEMAS)[number];

@@ -56,6 +56,10 @@
     "design": { "$ref": "#/$defs/Design" },
     "brand": { "$ref": "#/$defs/Brand" },
     "chrome": { "$ref": "#/$defs/Chrome" },
+    "forms": {
+      "$ref": "#/$defs/FormsSettings",
+      "description": "RFC-0053 §5: what readers see around the site's forms. Absent means no notices yet."
+    },
     "timeZone": {
       "$ref": "common.schema.json#/$defs/TimeZone",
       "description": "The site's time zone (RFC-0008): Studio's calendar, schedules entered as wall-clock times and recurring automations use it. Absent means UTC."
@@ -1314,6 +1318,50 @@
         },
         "dismissible": {
           "type": "boolean"
+        }
+      }
+    },
+    "FormsSettings": {
+      "type": "object",
+      "description": "What readers see around the site's forms (RFC-0053): the notice per purpose, versioned. Operational settings (on/off, limits, retention, notifications, webhooks) are not graph data: they live in form_settings.",
+      "additionalProperties": false,
+      "properties": {
+        "privacy": {
+          "$ref": "common.schema.json#/$defs/Path",
+          "description": "The privacy page a Form links to when its own privacyHref is the same; shown in Studio."
+        },
+        "notices": {
+          "type": "object",
+          "description": "The notice shown above a Form's submit button, per purpose (RFC-0053 §7).",
+          "additionalProperties": false,
+          "properties": {
+            "contact": { "$ref": "#/$defs/FormNotice" },
+            "feedback": { "$ref": "#/$defs/FormNotice" },
+            "quote": { "$ref": "#/$defs/FormNotice" },
+            "rsvp": { "$ref": "#/$defs/FormNotice" }
+          }
+        }
+      }
+    },
+    "FormNotice": {
+      "type": "object",
+      "description": "Why the site asks and what it does with the answers (RFC-0053 §5). Each submission stores the version its page showed.",
+      "additionalProperties": false,
+      "required": ["version", "text"],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "description": "Raised by the store whenever text changes; stored on each submission."
+        },
+        "text": {
+          "type": "object",
+          "description": "Why the site asks and what it does with the answers, per locale.",
+          "propertyNames": { "$ref": "common.schema.json#/$defs/Locale" },
+          "minProperties": 1,
+          "maxProperties": 64,
+          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 600 }
         }
       }
     },

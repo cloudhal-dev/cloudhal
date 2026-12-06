@@ -1,0 +1,35 @@
+{
+  "reason": "a notice has text in at least one locale",
+  "data": {
+    "schemaVersion": 1,
+    "id": "site_01HZX8K3Q9FO",
+    "projectId": "proj_01HZX8K3Q9AB",
+    "name": "With forms",
+    "slug": "with-forms",
+    "defaultLocale": "en",
+    "locales": ["en", "tr"],
+    "domains": [],
+    "pageIds": [],
+    "theme": {
+      "name": "blog"
+    },
+    "rev": 0,
+    "createdAt": "2026-10-07T20:00:00Z",
+    "updatedAt": "2026-10-07T20:00:00Z",
+    "forms": {
+      "privacy": "/privacy",
+      "notices": {
+        "contact": {
+          "version": 2,
+          "text": {}
+        },
+        "rsvp": {
+          "version": 1,
+          "text": {
+            "en": "We keep your RSVP until the event is over."
+          }
+        }
+      }
+    }
+  }
+}

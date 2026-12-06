@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "id": "fsub_01HZX8K3Q9AA",
+  "siteId": "site_01HZX8K3Q9EF",
+  "form": {
+    "nodeId": "page_01HZX8K3Q9GH",
+    "surfaceId": "sec_01HZX8K3Q9ST",
+    "componentId": "contact-form"
+  },
+  "snapshotId": "snap_01HZX8K3Q9KL",
+  "purpose": "contact",
+  "locale": "en",
+  "status": "new",
+  "labels": [],
+  "values": [
+    {
+      "kind": "text",
+      "name": "full_name",
+      "label": "Your name",
+      "value": "Ada Example"
+    },
+    {
+      "kind": "personal",
+      "name": "email",
+      "label": "Email",
+      "type": "email",
+      "value": "ada@example.com"
+    },
+    {
+      "kind": "text",
+      "name": "message",
+      "label": "Message",
+      "value": "Hello,\nI would like a quote for a small site."
+    },
+    {
+      "kind": "choices",
+      "name": "topics",
+      "label": "Topics",
+      "values": ["design", "hosting"]
+    },
+    {
+      "kind": "number",
+      "name": "budget",
+      "label": "Budget",
+      "value": 1250.5
+    },
+    {
+      "kind": "date",
+      "name": "start",
+      "label": "Start date",
+      "value": "2027-01-15"
+    },
+    {
+      "kind": "flag",
+      "name": "newsletter_too",
+      "label": "Also send me news",
+      "value": false
+    }
+  ],
+  "consent": {
+    "version": 1,
+    "given": true
+  },
+  "proof": "pow",
+  "createdAt": "2026-12-06T12:00:00Z",
+  "rev": 0
+}

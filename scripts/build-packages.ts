@@ -35,6 +35,7 @@ export const PACKAGES = [
   "analytics",
   "core-ts",
   "comments",
+  "forms",
   "schedules",
   "astro-renderer",
   "agent-runtime",

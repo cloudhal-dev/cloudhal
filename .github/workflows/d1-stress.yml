@@ -73,5 +73,5 @@ jobs:
           trap 'kill $(jobs -p) 2>/dev/null' EXIT
           pnpm turbo run test --concurrency=2 \
             --filter=@cloudhal/storage --filter=@cloudhal/core-ts --filter=@cloudhal/api \
-            --filter=@cloudhal/schedules --filter=@cloudhal/comments --filter=@cloudhal/analytics \
+            --filter=@cloudhal/schedules --filter=@cloudhal/comments --filter=@cloudhal/forms --filter=@cloudhal/analytics \
             -- -t '\(Miniflare\)'

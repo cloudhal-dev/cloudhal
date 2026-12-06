@@ -1,0 +1,213 @@
+{
+  "reason": "a form holds at most 30 fields",
+  "data": {
+    "schemaVersion": 1,
+    "id": "fsub_01HZX8K3Q9AA",
+    "siteId": "site_01HZX8K3Q9EF",
+    "form": {
+      "nodeId": "page_01HZX8K3Q9GH",
+      "surfaceId": "sec_01HZX8K3Q9ST",
+      "componentId": "contact-form"
+    },
+    "snapshotId": "snap_01HZX8K3Q9KL",
+    "purpose": "contact",
+    "locale": "en",
+    "status": "new",
+    "labels": [],
+    "values": [
+      {
+        "kind": "flag",
+        "name": "f0",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f1",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f2",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f3",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f4",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f5",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f6",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f7",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f8",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f9",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f10",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f11",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f12",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f13",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f14",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f15",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f16",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f17",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f18",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f19",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f20",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f21",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f22",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f23",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f24",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f25",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f26",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f27",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f28",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f29",
+        "label": "F",
+        "value": true
+      },
+      {
+        "kind": "flag",
+        "name": "f30",
+        "label": "F",
+        "value": true
+      }
+    ],
+    "consent": {
+      "version": 1,
+      "given": true
+    },
+    "proof": "pow",
+    "createdAt": "2026-12-06T12:00:00Z",
+    "rev": 0
+  }
+}

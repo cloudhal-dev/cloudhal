@@ -10,6 +10,7 @@
       "@cloudhal/analytics",
       "@cloudhal/core-ts",
       "@cloudhal/comments",
+      "@cloudhal/forms",
       "@cloudhal/schedules",
       "@cloudhal/astro-renderer",
       "@cloudhal/agent-runtime",
