@@ -16760,6 +16760,10 @@
     "en": "{count, plural, one {# review} other {# reviews}}",
     "note": "How many reviews a rating comes from; # is the count."
   },
+  "videoDownload": {
+    "en": "Download the video",
+    "note": "RFC-0055 §9: inside a video player, for browsers that cannot play it: a link to the file."
+  },
   "search": {
     "en": "Search",
     "note": "The search form's button, and the search page's title before a search."

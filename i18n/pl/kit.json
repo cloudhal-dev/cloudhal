@@ -64,6 +64,7 @@
   "valueOf": "{value} z {max}",
   "ratingLabel": "{value, plural, one {Ocena # na {max}} few {Ocena # na {max}} many {Ocena # na {max}} other {Ocena # na {max}}}",
   "ratingCount": "{count, plural, one {# opinia} few {# opinie} many {# opinii} other {# opinii}}",
+  "videoDownload": "Pobierz film",
   "search": "Szukaj",
   "searchLabel": "Szukaj w tej witrynie",
   "searchPlaceholder": "Szukaj w witrynie…",

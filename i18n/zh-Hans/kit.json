@@ -64,6 +64,7 @@
   "valueOf": "{value}/{max}",
   "ratingLabel": "{value, plural, other {评分 #/{max}}}",
   "ratingCount": "{count, plural, other {# 条评价}}",
+  "videoDownload": "下载视频",
   "search": "搜索",
   "searchLabel": "搜索本站",
   "searchPlaceholder": "搜索本站…",

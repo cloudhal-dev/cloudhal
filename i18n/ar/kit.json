@@ -64,6 +64,7 @@
   "valueOf": "{value} من {max}",
   "ratingLabel": "{value, plural, zero {التقييم # من {max}} one {التقييم # من {max}} two {التقييم # من {max}} few {التقييم # من {max}} many {التقييم # من {max}} other {التقييم # من {max}}}",
   "ratingCount": "{count, plural, zero {لا مراجعات} one {مراجعة واحدة} two {مراجعتان} few {# مراجعات} many {# مراجعة} other {# مراجعة}}",
+  "videoDownload": "تنزيل الفيديو",
   "search": "بحث",
   "searchLabel": "ابحث في هذا الموقع",
   "searchPlaceholder": "ابحث في الموقع…",

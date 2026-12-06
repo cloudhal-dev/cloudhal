@@ -64,6 +64,7 @@
   "valueOf": "{value} از {max}",
   "ratingLabel": "{value, plural, one {امتیاز # از {max}} other {امتیاز # از {max}}}",
   "ratingCount": "{count, plural, one {# نظر} other {# نظر}}",
+  "videoDownload": "دانلود ویدیو",
   "search": "جستجو",
   "searchLabel": "جستجو در این سایت",
   "searchPlaceholder": "جستجو در سایت…",

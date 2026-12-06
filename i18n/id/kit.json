@@ -64,6 +64,7 @@
   "valueOf": "{value} dari {max}",
   "ratingLabel": "{value, plural, other {Dinilai # dari {max}}}",
   "ratingCount": "{count, plural, other {# ulasan}}",
+  "videoDownload": "Unduh video",
   "search": "Cari",
   "searchLabel": "Cari di situs ini",
   "searchPlaceholder": "Cari di situs…",

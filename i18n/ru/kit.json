@@ -64,6 +64,7 @@
   "valueOf": "{value} из {max}",
   "ratingLabel": "{value, plural, one {Оценка # из {max}} few {Оценка # из {max}} many {Оценка # из {max}} other {Оценка # из {max}}}",
   "ratingCount": "{count, plural, one {# отзыв} few {# отзыва} many {# отзывов} other {# отзыва}}",
+  "videoDownload": "Скачать видео",
   "search": "Найти",
   "searchLabel": "Поиск по сайту",
   "searchPlaceholder": "Искать на сайте…",

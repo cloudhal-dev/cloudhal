@@ -64,6 +64,7 @@
   "valueOf": "{max} üzerinden {value}",
   "ratingLabel": "{value, plural, one {{max} üzerinden # puan} other {{max} üzerinden # puan}}",
   "ratingCount": "{count, plural, one {# değerlendirme} other {# değerlendirme}}",
+  "videoDownload": "Videoyu indir",
   "search": "Ara",
   "searchLabel": "Sitede ara",
   "searchPlaceholder": "Sitede ara…",

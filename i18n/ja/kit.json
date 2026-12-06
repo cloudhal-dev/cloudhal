@@ -64,6 +64,7 @@
   "valueOf": "{max} 中 {value}",
   "ratingLabel": "{value, plural, other {{max} 点中 # 点}}",
   "ratingCount": "{count, plural, other {# 件のレビュー}}",
+  "videoDownload": "動画をダウンロード",
   "search": "検索",
   "searchLabel": "サイト内検索",
   "searchPlaceholder": "サイト内を検索…",

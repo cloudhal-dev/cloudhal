@@ -64,6 +64,7 @@
   "valueOf": "{value} von {max}",
   "ratingLabel": "{value, plural, one {Bewertet mit # von {max}} other {Bewertet mit # von {max}}}",
   "ratingCount": "{count, plural, one {# Bewertung} other {# Bewertungen}}",
+  "videoDownload": "Video herunterladen",
   "search": "Suchen",
   "searchLabel": "Diese Website durchsuchen",
   "searchPlaceholder": "Website durchsuchen…",
