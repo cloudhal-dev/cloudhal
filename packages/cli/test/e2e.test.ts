@@ -443,9 +443,9 @@ describe("cloudhal init → dev → snapshot → build", () => {
     expect(headerOf(await read("posts", "issue-03", "index.html"))).toContain(
       '<button type="button" class="ch-nav-menu__btn ch-header__current" popovertarget="ch-sub-2" data-slot="nav-menu-trigger">Topics',
     );
-    // the home page lists posts, so "Blog" links to it (answer 5)
+    // the home page lists posts, so "Blog" links to it (answer 5); it sits in the Topics submenu
     expect(headerOf(await read("index.html"))).toContain(
-      '<a href="/" aria-current="page" class="ch-header__current" data-current="page">Blog</a>',
+      '<a href="/" aria-current="page" class="ch-header__current" data-current="page" data-slot="nav-menu-link">Blog</a>',
     );
     const footer = footerOf(await read("about", "index.html"));
     expect(footer).toContain(

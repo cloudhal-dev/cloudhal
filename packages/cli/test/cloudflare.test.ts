@@ -376,7 +376,7 @@ describe("Site Worker on workerd", () => {
     );
     expect(header).toContain('<a href="/team" class="ch-header__link">Team</a>');
     // a group in the bar is a popover under its button (RFC-0025 25b)
-    expect(header).toContain('popovertarget="ch-sub-2">Topics');
+    expect(header).toContain('popovertarget="ch-sub-2" data-slot="nav-menu-trigger">Topics');
     expect(header).toContain('rel="noopener noreferrer" target="_blank">GitHub</a>');
     expect(footerOf(html)).toContain(">Status</a>");
     // pages that render a menu carry its node tag and the tags of the terms it shows
