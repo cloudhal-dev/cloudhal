@@ -10,7 +10,7 @@ import {
   roleScopes,
   type ToolPolicy,
 } from "@cloudhal/agent-runtime";
-import type { Section, Site } from "@cloudhal/core-contracts";
+import type { Section, Site, SurfaceSection } from "@cloudhal/core-contracts";
 import { SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { CATALOG_SUPPORTED } from "@cloudhal/core-ts/surfaces";
 import { defaultFormSettings, type FormDestination, type FormSettings } from "@cloudhal/forms";
@@ -63,7 +63,7 @@ const contact: Section = {
   ],
 } as Section;
 
-async function siteWithForm() {
+async function siteWithForm(section: Section = contact) {
   const sql = await BetterSqlite3Driver.open(":memory:");
   const store = new SiteGraphStore({
     sql,
@@ -82,7 +82,7 @@ async function siteWithForm() {
       title: "Contact",
       locale: seeded.defaultLocale,
       status: "published",
-      sections: [contact],
+      sections: [section],
     } as never,
   );
   const site = (await store.getSite(seeded.id)) as Site;
@@ -188,6 +188,49 @@ describe("publishing a reader form (RFC-0053 §6)", () => {
       code: "missing_scope",
     });
     expect(await canDecide(as("editor"), request, "approve")).toEqual({ ok: true });
+  });
+});
+
+describe("a Form asking for personal data needs its purpose's notice (RFC-0053 §7)", () => {
+  const personal = {
+    ...contact,
+    components: (contact as SurfaceSection).components.map((c) =>
+      c.id === "email" ? { ...c, props: { ...c.props, kind: "email" } } : c,
+    ),
+  } as Section;
+
+  it("is refused without the notice, and goes through once the site has one", async () => {
+    const { store, site, snapshot } = await siteWithForm(personal);
+    const refusal = await assertFormsPublish(store, site, {
+      scopes: roleScopes("owner"),
+      snapshotId: snapshot.id,
+    }).then(
+      () => undefined,
+      async (e: unknown) => {
+        const res = (e as HTTPException).getResponse();
+        return { status: res.status, ...((await res.json()) as { error: string; details: Json }) };
+      },
+    );
+    expect(refusal).toMatchObject({
+      status: 409,
+      error: "forms_notice_missing",
+      details: { needsPerson: { code: "forms_notice_missing" }, purposes: ["contact"] },
+    });
+    // the notice goes live with the next snapshot: the current state carries it
+    const noticed = await store.updateSite({
+      ...site,
+      forms: { notices: { contact: { version: 1, text: { en: "We answer and delete it." } } } },
+    });
+    await expect(
+      assertFormsPublish(store, noticed, { scopes: roleScopes("owner") }),
+    ).resolves.toBeUndefined();
+    // the snapshot taken before the notice still lacks it
+    await expect(
+      assertFormsPublish(store, noticed, {
+        scopes: roleScopes("owner"),
+        snapshotId: snapshot.id,
+      }),
+    ).rejects.toBeInstanceOf(HTTPException);
   });
 });
 

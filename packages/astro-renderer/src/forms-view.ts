@@ -5,8 +5,8 @@
  * the fields disabled (fail closed). Pages read nothing for routes without a Form. Worker-safe.
  */
 import { formsBackend } from "@cloudhal/astro-renderer/runtime";
-import type { ContentEntry, Page } from "@cloudhal/core-contracts";
-import { nodeForms } from "@cloudhal/core-ts/surfaces";
+import type { ContentEntry, FormNotice, Page, Site } from "@cloudhal/core-contracts";
+import { nodeForms, noticeText } from "@cloudhal/core-ts/surfaces";
 import type { CloudhalRendererConfig } from "./integration.ts";
 
 type FormRoute =
@@ -42,4 +42,19 @@ export async function formsOn(
   } catch {
     return false;
   }
+}
+
+/** RFC-0053 §7: the site's notice per Form purpose in `locale` (its default language else). */
+export function formNotices(
+  site: Pick<Site, "forms" | "defaultLocale">,
+  locale: string,
+): Record<string, string> | undefined {
+  const notices = site.forms?.notices as Record<string, FormNotice | undefined> | undefined;
+  if (!notices) return undefined;
+  const out: Record<string, string> = {};
+  for (const [purpose, notice] of Object.entries(notices)) {
+    const text = notice && noticeText(notice, locale, site.defaultLocale);
+    if (text) out[purpose] = text;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }

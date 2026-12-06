@@ -18,7 +18,7 @@
  * kit's words under the theme's (`types.ts`). `defineTheme` (`theme.ts`) types `src/theme.ts`'s
  * optional default export for kit mode (RFC-0050 §6). Worker-safe.
  */
-import { formsOn } from "../forms-view.ts";
+import { formNotices, formsOn } from "../forms-view.ts";
 import { kitStrings } from "../kit-words.ts";
 import { linkLocalizer } from "../locales.ts";
 import { loadAssetIndex, type MediaContext, placeholderBudget } from "../media.ts";
@@ -120,6 +120,7 @@ export async function loadView<S extends ViewThemeStrings>(
               route,
               preview: base.preview === true,
             }),
+            notices: formNotices(site, locale),
           },
         }
       : {}),

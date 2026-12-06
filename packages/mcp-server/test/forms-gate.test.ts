@@ -46,6 +46,7 @@ async function setup(
   scopes: string[],
   local = false,
   forms?: Partial<FormSettings>,
+  notice = true,
 ) {
   const sql = await BetterSqlite3Driver.open(":memory:");
   await migrate(sql, migrations);
@@ -82,6 +83,14 @@ async function setup(
   // A person publishes the seed, then adds a contact page with a Form (Studio, `forms:write`).
   const first = await store.createSnapshot(site.id, { actor: owner, reason: "publish" });
   await store.publish((await store.getSite(site.id)) as Site, first.id);
+  // RFC-0053 §7: the Form asks for an email, so its purpose needs the site's notice.
+  if (notice) {
+    const current = (await store.getSite(site.id)) as Site;
+    await store.updateSite({
+      ...current,
+      forms: { notices: { contact: { version: 1, text: { en: "We answer and delete it." } } } },
+    });
+  }
   const { page } = await store.createPage(
     (await store.getSite(site.id)) as Site,
     {
@@ -167,5 +176,17 @@ describe("reader forms over MCP (RFC-0053 §6)", () => {
     expect((await ready.call("publish", { siteId: ready.site.id })).text).toMatch(
       /^approval pending:/,
     );
+  });
+
+  it("refuses a Form asking for personal data while its purpose has no notice (RFC-0053 §7)", async () => {
+    const bare = await setup("bypass", ["*"], true, undefined, false);
+    const pending = await bare.call("pending_changes", { siteId: bare.site.id });
+    expect(
+      (pending.structuredContent as { approval: { verdict: string; reason: string } }).approval,
+    ).toMatchObject({ verdict: "refused", reason: expect.stringMatching(/forms_notice_missing/) });
+    const published = await bare.call("publish", { siteId: bare.site.id });
+    expect(published.isError).toBe(true);
+    expect(published.text).toMatch(/needs a person \(forms_notice_missing\).*\(contact\)/);
+    expect(await bare.approvals.list({ siteId: bare.site.id, status: "pending" })).toHaveLength(0);
   });
 });

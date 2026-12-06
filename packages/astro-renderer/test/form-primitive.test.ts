@@ -98,6 +98,22 @@ describe("Form markup (RFC-0053 stage B)", () => {
     );
   });
 
+  it("draws the site's notice for its purpose before the privacy link (RFC-0053 §7)", () => {
+    const notices = { contact: "We answer within two days & delete <it>.", quote: "Other." };
+    const doc = draw({ forms: { ...ON.forms, notices } });
+    const privacy = doc.querySelector('[data-slot="form-privacy"]');
+    expect(privacy?.textContent).toBe(
+      "We answer within two days & delete <it>. How we use your answers",
+    );
+    expect(privacy?.querySelector("it")).toBeNull();
+    expect(privacy?.querySelector("a")?.getAttribute("href")).toBe("/privacy");
+    // a purpose without a notice draws the link alone
+    const quote = draw({ forms: { ...ON.forms, notices: { contact: "x" } } }, { purpose: "quote" });
+    expect(quote.querySelector('[data-slot="form-privacy"]')?.textContent).toBe(
+      "How we use your answers",
+    );
+  });
+
   it("names its fields, and only its fields", () => {
     const doc = draw(ON, {}, [
       {

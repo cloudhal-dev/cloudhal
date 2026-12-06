@@ -79,6 +79,7 @@ export {
   pendingFormChanges,
   snapshotFormChanges,
 } from "./form-changes.ts";
+export * from "./form-notices.ts";
 export * from "./hash.ts";
 export type { NodeHold } from "./holds.ts";
 export * from "./hosts.ts";
