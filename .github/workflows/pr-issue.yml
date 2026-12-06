@@ -1,0 +1,59 @@
+name: PR closes an issue
+
+# "No issue, no branch" (AGENTS.md, docs/engineering/tracking-work.md, #495): a pull request into
+# main closes at least one issue, with `Closes #N` (or Fixes/Resolves) in its body or an issue
+# linked in its Development sidebar. GitHub's own `closingIssuesReferences` is read, so the body
+# is never parsed here. Bots are exempt (Dependabot, the changesets release PR); Weblate's PRs go
+# to `i18n` and never reach this workflow.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+# Read-only: no checkout, no third-party action, only the preinstalled gh.
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: pr-issue-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  closes-issue:
+    name: PR closes an issue
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look up the issues this PR closes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.event.repository.owner.login }}
+          REPO: ${{ github.event.repository.name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # shellcheck disable=SC2016 # the GraphQL query keeps its $ variables
+          refs=$(gh api graphql -F owner="$OWNER" -F repo="$REPO" -F pr="$PR" -f query='
+            query($owner: String!, $repo: String!, $pr: Int!) {
+              repository(owner: $owner, name: $repo) {
+                pullRequest(number: $pr) {
+                  closingIssuesReferences(first: 20) {
+                    nodes { number title repository { nameWithOwner } }
+                  }
+                }
+              }
+            }' --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[] | "- \(.repository.nameWithOwner)#\(.number) \(.title)"')
+          if [ -z "$refs" ]; then
+            {
+              echo "### This pull request closes no issue"
+              echo
+              echo "Add \`Closes #N\` to the description (or link the issue under Development), then edit or re-run this check."
+              echo 'No issue yet? File one first: docs/engineering/tracking-work.md.'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=No closing issue::Add 'Closes #N' to the pull request description (docs/engineering/tracking-work.md)."
+            exit 1
+          fi
+          { echo "### Closes"; echo; echo "$refs"; } >> "$GITHUB_STEP_SUMMARY"
+          echo "$refs"

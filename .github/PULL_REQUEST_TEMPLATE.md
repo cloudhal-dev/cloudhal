@@ -1,6 +1,8 @@
 ## What
 
-<!-- One paragraph: what changes and why. `Closes #N` for the issue (an RFC phase is its own issue), and link the RFC or ADR. -->
+<!-- One paragraph: what changes and why. `Closes #N` for the issue (an RFC phase is its own issue; the "PR closes an issue" check fails without one), and link the RFC or ADR. -->
+
+Closes #
 
 ## Checklist
 

@@ -77,7 +77,7 @@ Work is planned and claimed in issues and the org project "Cloudhal roadmap" ([d
 - **No issue, no branch.** Find or file the issue first; RFC phases are sub-issues of the RFC issue (`gh issue view N --json parent,subIssues,blockedBy`).
 - **Claim before you start**, and never take an issue that is In progress, In review or blocked by an open issue: set Status "In progress", Session `<agent> <branch> <UTC time>`, comment `Claiming in <branch>`; re-read after 30 s and back off if an earlier claim exists. A claim silent for 48 h is stale: comment, then take it.
 - Discovered work becomes a new issue (`gh issue create --type Task --parent N`, `--blocked-by` where it applies), not a wider PR. Write issues as prompts: goal, acceptance criteria, files, out of scope.
-- PR body says `Closes #N`; set Status "In review" when it opens. A decision only the owner can make: Status "Needs owner", the question in a comment, then stop. Ending without a PR: comment what was done and where, clear Session, Status back to "Ready".
+- PR body says `Closes #N` (the `PR closes an issue` check fails a PR into `main` without one; bots are exempt); set Status "In review" when it opens. A decision only the owner can make: Status "Needs owner", the question in a comment, then stop. Ending without a PR: comment what was done and where, clear Session, Status back to "Ready".
 - Never close RFC or Epic issues, and never change issue types, fields, labels or project settings; the owner does.
 
 ## When unsure

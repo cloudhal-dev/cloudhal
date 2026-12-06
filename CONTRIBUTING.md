@@ -34,7 +34,7 @@ Commit the regenerated files; CI fails on drift. Add a valid and an invalid fixt
 
 ## Pull requests
 
-- Branch from `main`; keep PRs focused and reviewable.
+- Start from an issue and branch from `main`; keep PRs focused and reviewable. The description says `Closes #N`: the **PR closes an issue** check fails without it ([tracking work](docs/engineering/tracking-work.md)). No issue yet? File one first.
 - **Conventional commits**: `feat(contracts): add Redirect node`, `fix(cli): …`, `docs: …`, `chore: …`.
 - **DCO sign-off**: every commit needs `Signed-off-by:` — use `git commit -s`. This certifies the [Developer Certificate of Origin](https://developercertificate.org/); there is no CLA.
 - Add a changeset (`pnpm changeset`) when a published package changes behaviour.

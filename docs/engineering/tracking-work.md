@@ -55,7 +55,7 @@ Every agent session runs as the same GitHub account, so assignees cannot tell se
 2. **Claim it.** Set Status to **In progress**, set Session to `<agent> <branch> <UTC time>`, and comment `Claiming in <branch>`.
 3. **Check for an earlier claim.** Re-read the comments after 30 seconds. GitHub has no compare-and-swap, so the earliest claim comment wins. If another claim came before yours, release yours and pick another issue.
 4. **Stale claims.** A claim with no commit or comment for 48 hours is stale. Say so in a comment, then take the issue over.
-5. **Open the PR.** When it opens, set Status to **In review**. A session that ends without a PR comments on what it did and where, clears Session, and sets Status back to **Ready**.
+5. **Open the PR.** Its description says `Closes #<n>`: the **PR closes an issue** check (`.github/workflows/pr-issue.yml`) fails a pull request into `main` that closes no issue, read from GitHub's own closing references (a `Closes`/`Fixes`/`Resolves` line or the Development sidebar; after linking in the sidebar, re-run the check). Bot PRs are exempt. When it opens, set Status to **In review**. A session that ends without a PR comments on what it did and where, clears Session, and sets Status back to **Ready**.
 
 ## Writing issues
 
