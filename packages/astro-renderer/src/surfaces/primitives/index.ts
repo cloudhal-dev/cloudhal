@@ -29,6 +29,7 @@ import {
   radioGroupHtml,
   selectHtml,
   sliderHtml,
+  switchHtml,
   textFieldHtml,
   toggleHtml,
 } from "./inputs.ts";
@@ -100,6 +101,7 @@ export const PRIMITIVE_HTML = {
   Meter: meterHtml,
   Rating: ratingHtml,
   Avatar: avatarHtml,
+  Switch: switchHtml,
   Disclosure: disclosureHtml,
 } as const satisfies Readonly<Record<string, PrimitiveRenderer>>;
 

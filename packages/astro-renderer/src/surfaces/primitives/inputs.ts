@@ -101,3 +101,15 @@ export const radioGroupHtml = defineRenderer(specOf("RadioGroup"), (node, ctx) =
     .join("");
   return `<fieldset${ctx.part("root", ` data-variant="${p.variant === "buttons" ? "buttons" : "list"}"${x.attrs}`)}><legend${ctx.part("label")}>${escapeHtml(str(p.label))}</legend><span${ctx.part("options")}>${radios}</span>${x.help}</fieldset>`;
 });
+
+/**
+ * RFC-0055 §8: a native checkbox with `role="switch"` inside its label. The input is named by the
+ * label part alone (`aria-labelledby`), so the help line describes it rather than joining its name.
+ * The thumb is drawn by CSS on the input and follows `:checked` (a state the browser owns).
+ */
+export const switchHtml = defineRenderer(specOf("Switch"), (node, ctx) => {
+  const { id } = ctx;
+  const x = fieldExtras(node, ctx);
+  const on = node.props.checked === true ? " checked" : "";
+  return `<label${ctx.part("root")}><input${ctx.part("control", ` type="checkbox" id="${id}" aria-labelledby="${id}-label"${on}${model(node, "checked")}${x.attrs}`)}><span${ctx.part("label", ` id="${id}-label"`)}>${escapeHtml(str(node.props.label))}</span>${x.help}</label>`;
+});

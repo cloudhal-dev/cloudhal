@@ -2159,6 +2159,79 @@
       accent-color: var(--ch-color-brand);
     }
 
+    :where(.ch-surface, .ch-kit) [data-slot="switch"] {
+      cursor: pointer;
+      align-items: center;
+      column-gap: calc(var(--ch-space-unit, .25rem) * 2);
+      row-gap: var(--ch-space-unit, .25rem);
+      grid-template-columns: auto 1fr;
+      width: fit-content;
+      display: grid;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="switch-control"] {
+      height: calc(var(--ch-space-unit, .25rem) * 5);
+      width: calc(var(--ch-space-unit, .25rem) * 9);
+      cursor: pointer;
+      background-color: var(--ch-color-text-subtle);
+      appearance: none;
+      border-radius: 2147483647px;
+      margin: 0;
+      position: relative;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="switch-control"]:before {
+      aspect-ratio: 1;
+      background-color: var(--ch-color-surface-raised);
+      --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, #0000001a), 0 1px 2px -1px var(--tw-shadow-color, #0000001a);
+      box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+      content: "";
+      border-radius: 2147483647px;
+      position: absolute;
+      inset-block: .125rem;
+      inset-inline-start: .125rem;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="switch-control"]:checked {
+      background-color: var(--ch-color-brand);
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="switch-control"]:checked:before {
+      inset-inline-start: calc(100% - 1.125rem);
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="switch-control"]:focus-visible {
+      outline: 2px solid var(--ch-color-brand);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      :where(.ch-surface, .ch-kit) [data-slot="switch-control"], :where(.ch-surface, .ch-kit) [data-slot="switch-control"]:before {
+        transition: background-color .15s, inset-inline-start .15s;
+      }
+    }
+
+    @media (forced-colors: active) {
+      :where(.ch-surface, .ch-kit) [data-slot="switch-control"] {
+        border: 1px solid canvastext;
+      }
+
+      :where(.ch-surface, .ch-kit) [data-slot="switch-control"]:before {
+        background: canvastext;
+      }
+
+      :where(.ch-surface, .ch-kit) [data-slot="switch-control"]:checked {
+        background: highlight;
+      }
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="switch-help"] {
+      font-size: .875rem;
+      line-height: var(--tw-leading, calc(1.25 / .875));
+      color: var(--ch-color-text-muted);
+      grid-column-start: 2;
+    }
+
     .ch-radio {
       gap: calc(var(--ch-space-unit, .25rem) * 1.5);
       border-style: var(--tw-border-style);

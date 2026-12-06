@@ -215,3 +215,20 @@ describe("prop and pattern wording (RFC-0054 §5)", () => {
     expect(Date.now() - t).toBeLessThan(500);
   });
 });
+
+describe("Switch is not Toggle (RFC-0055 §8)", () => {
+  it("no alias, suggestion or repair maps one to the other", () => {
+    for (const [from, to] of [
+      ["Switch", "Toggle"],
+      ["Toggle", "Switch"],
+    ] as const) {
+      expect(aliasOf(from)?.target).not.toBe(to);
+      expect(SUGGESTED.get(from.toLowerCase()) ?? []).not.toContain(to);
+      expect(nearestComponent(from, catalog)).toBe(from);
+    }
+    for (const a of ALIASES.values())
+      expect([a.alias, a.target].sort()).not.toEqual(["Switch", "Toggle"]);
+    // a name a model might reach for lands on Switch, never on Toggle
+    expect(SUGGESTED.get("toggleswitch")).toEqual(["Switch"]);
+  });
+});

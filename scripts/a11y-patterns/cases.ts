@@ -24,7 +24,8 @@ export type PatternName =
   | "slider"
   | "carousel"
   | "tooltip"
-  | "tabs";
+  | "tabs"
+  | "switch";
 
 export interface PatternCase {
   readonly pattern: PatternName;
@@ -65,6 +66,8 @@ export const PATTERN_CASES: readonly PatternCase[] = [
     props: { name: "named", values: { label: "Plans" } },
     markup: 2,
   },
+  // RFC-0055 §8: a native checkbox with role switch, bound so the surface is live.
+  { pattern: "switch", primitive: "Switch", variant: "example" },
 ];
 
 export interface Mode {
@@ -122,6 +125,13 @@ export const BROKEN: readonly BrokenFixture[] = [
     },
     // Swallows the keys before the tabs module's own listener on the list sees them.
     script: `document.addEventListener("keydown", (e) => { if (/^(Arrow|Home$|End$)/.test(e.key) && e.target instanceof Element && e.target.getAttribute("role") === "tab") e.stopImmediatePropagation(); }, true);\n`,
+  },
+  {
+    name: "switch-stuck",
+    breaks: "a switch that Space doesn't flip",
+    at: { pattern: "switch", primitive: "Switch", variant: "example" },
+    // A cancelled click puts a checkbox back as it was.
+    script: `document.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.getAttribute("role") === "switch") e.preventDefault(); }, true);\n`,
   },
 ];
 

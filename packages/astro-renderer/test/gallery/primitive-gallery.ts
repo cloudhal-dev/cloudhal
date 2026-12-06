@@ -76,7 +76,10 @@ export function exampleGallery(media: MediaContext = GALLERY_MEDIA): string {
           : // an Avatar's photo is a part the initials example leaves out
             s.name === "Avatar"
             ? draw(s.name, { ...s.example.props, asset: "asset:ast_example01" })
-            : ""
+            : // and a Switch's help line the example leaves out
+              s.name === "Switch"
+              ? draw(s.name, { ...s.example.props, help: "Prices are per year." })
+              : ""
       }`,
   ).join("\n");
 }
