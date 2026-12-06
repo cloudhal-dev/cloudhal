@@ -65,8 +65,13 @@ interface El {
   dispatchEvent(e: unknown): boolean;
   requestSubmit(submitter?: El): void;
 }
+interface Inert {
+  innerHTML: string;
+  content: { querySelectorAll(s: string): { remove(): void }[] };
+}
 interface Doc {
-  body: { innerHTML: string };
+  body: { innerHTML: string; replaceChildren(...nodes: unknown[]): void };
+  createElement(tag: "template"): Inert;
   activeElement: El | null;
   defaultView: {
     location: { hash: string; assign(url: string): void };
@@ -87,10 +92,11 @@ let loads = 0;
 /** Draws the Form (scripts left out: the test loads the module itself) and loads form.1.js. */
 async function page(on = true, props: object = {}): Promise<void> {
   const media = { forms: { on, node: "page_contact01" }, markup: 2 } as MediaContext;
-  doc().body.innerHTML = renderSurface(section(props), { media }).replace(
-    /<script\b[^>]*><\/script>/g,
-    "",
-  );
+  // parsed inert in a template, then drawn without its script tags
+  const template = doc().createElement("template");
+  template.innerHTML = renderSurface(section(props), { media });
+  for (const script of template.content.querySelectorAll("script")) script.remove();
+  doc().body.replaceChildren(template.content);
   // the browser's own checks pass (the server's are what these tests answer)
   const email = doc().querySelector('[name="email"]');
   if (email) email.value = "ada@example.org";

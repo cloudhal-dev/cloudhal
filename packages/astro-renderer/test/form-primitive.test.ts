@@ -193,8 +193,7 @@ describe("Form markup (RFC-0053 stage B)", () => {
     expect(html).not.toContain("data-ch-model");
     expect(html).not.toContain("ch-noscript");
     // only the form module (P7e), which enhances the post; the fields work without it
-    expect(html.match(/<script[^>]*>/g)).toEqual([
-      `<script type="module" src="${clientModule("form").path}">`,
-    ]);
+    expect(html.split("<script").length - 1).toBe(1);
+    expect(html).toContain(`<script type="module" src="${clientModule("form").path}">`);
   });
 });
