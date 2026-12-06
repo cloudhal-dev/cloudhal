@@ -74,6 +74,7 @@ export * from "./filter.ts";
 export {
   type FormChange,
   formChangeNodes,
+  formRefOf,
   formSourceOf,
   pendingFormChanges,
   snapshotFormChanges,

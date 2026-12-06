@@ -57,7 +57,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Env } from "../context.ts";
 import { apiError, badRequest, notFound, unauthorized } from "../errors.ts";
-import { formsNamed, publishFormChanges } from "../form-publish.ts";
+import { assertFormsPublish, formsNamed, publishFormChanges } from "../form-publish.ts";
 import { ownOnlyPending, ownOnlySnapshot, snapshotPublishState } from "../own.ts";
 import { param } from "../params.ts";
 
@@ -365,6 +365,8 @@ async function publishFor(c: Context<Env>, request: Approval, site: Site) {
             ...(typeof input.label === "string" && input.label ? { label: input.label } : {}),
           })
         ).id;
+  // RFC-0057 §6: the settings may have changed since the request (the scope check is `canDecide`).
+  await assertFormsPublish(store, site, { snapshotId, forms: c.get("forms")?.store });
   const published = await store.publish(site, snapshotId);
   await c.get("audit")?.record({
     at: new Date().toISOString(),

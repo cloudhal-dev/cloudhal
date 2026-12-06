@@ -12,6 +12,7 @@ import {
 import type { Section, Site } from "@cloudhal/core-contracts";
 import { SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { CATALOG_SUPPORTED } from "@cloudhal/core-ts/surfaces";
+import { defaultFormSettings, type FormDestination, type FormSettings } from "@cloudhal/forms";
 import { MemoryBlobStore } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import type { Context } from "hono";
@@ -30,6 +31,14 @@ const PUBLISH: ToolPolicy = {
 };
 
 const owner = { kind: "human" as const, id: "user_owner000001" };
+type Json = Record<string, unknown>;
+
+const HOOK = {
+  id: "dst_0123456789AB",
+  provider: "webhook",
+  label: "Automation",
+  url: "https://hooks.example.net/forms",
+} as const satisfies Omit<FormDestination, "forms">;
 
 const contact: Section = {
   id: "sec_contact0001",
@@ -82,7 +91,10 @@ async function siteWithForm() {
 describe("publishing a reader form (RFC-0053 §6)", () => {
   it("needs forms:write of the person publishing", async () => {
     const { store, site, snapshot } = await siteWithForm();
-    const refused = await assertFormsPublish(store, site, roleScopes("author"), snapshot.id).then(
+    const refused = await assertFormsPublish(store, site, {
+      scopes: roleScopes("author"),
+      snapshotId: snapshot.id,
+    }).then(
       () => undefined,
       (e: unknown) => e,
     );
@@ -91,12 +103,54 @@ describe("publishing a reader form (RFC-0053 §6)", () => {
     const body = (await (refused as HTTPException).getResponse().json()) as { error: string };
     expect(body.error).toBe("missing_scope");
     await expect(
-      assertFormsPublish(store, site, roleScopes("editor"), snapshot.id),
+      assertFormsPublish(store, site, { scopes: roleScopes("editor"), snapshotId: snapshot.id }),
     ).resolves.toBeUndefined();
     // Without a snapshot: the current state against what is live.
-    await expect(assertFormsPublish(store, site, roleScopes("author"))).rejects.toBeInstanceOf(
-      HTTPException,
-    );
+    await expect(
+      assertFormsPublish(store, site, { scopes: roleScopes("author") }),
+    ).rejects.toBeInstanceOf(HTTPException);
+  });
+
+  it("is refused while the site's forms are off or no destination names the Form", async () => {
+    const { store, site, snapshot } = await siteWithForm();
+    const pageId = (await store.listPages(site.id)).find((p) => p.path === "/contact")?.id ?? "";
+    const reader = (settings: Partial<FormSettings>) => ({
+      settings: async () => ({ ...defaultFormSettings(site.id), ...settings }),
+    });
+    const refusal = (forms: ReturnType<typeof reader>) =>
+      assertFormsPublish(store, site, {
+        scopes: roleScopes("owner"),
+        snapshotId: snapshot.id,
+        forms,
+      }).then(
+        () => undefined,
+        async (e: unknown) => {
+          const res = (e as HTTPException).getResponse();
+          return {
+            status: res.status,
+            ...((await res.json()) as { error: string; details: Json }),
+          };
+        },
+      );
+    expect(await refusal(reader({}))).toMatchObject({
+      status: 409,
+      error: "forms_off",
+      details: { needsPerson: { code: "forms_off" } },
+    });
+    const elsewhere = {
+      ...HOOK,
+      forms: [{ nodeId: pageId, surfaceId: "other", componentId: "f" }],
+    };
+    expect(await refusal(reader({ enabled: true, destinations: [elsewhere] }))).toMatchObject({
+      status: 409,
+      error: "forms_no_destination",
+      details: { forms: [{ nodeId: pageId, surfaceId: "sec_contact0001", componentId: "f" }] },
+    });
+    const named = {
+      ...HOOK,
+      forms: [{ nodeId: pageId, surfaceId: "sec_contact0001", componentId: "f" }],
+    };
+    expect(await refusal(reader({ enabled: true, destinations: [named] }))).toBeUndefined();
   });
 
   it("needs forms:write of the person approving an agent's publish", async () => {

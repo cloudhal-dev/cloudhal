@@ -6,6 +6,7 @@ import { AnalyticsService } from "@cloudhal/analytics/service";
 import { SqlAnalytics } from "@cloudhal/analytics/sql";
 import { SqlCommentStore } from "@cloudhal/comments/sql";
 import { SiteGraphStore } from "@cloudhal/core-ts";
+import { SqlFormStore } from "@cloudhal/forms/sql";
 import { SqlScheduleStore } from "@cloudhal/schedules/sql";
 import { MemoryBlobStore } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
@@ -44,6 +45,7 @@ async function fullApp() {
     admin: { deployToken: "route-scopes-deploy-token-0123456789abc", storage: { sql, blobs } },
     analytics: new AnalyticsService({ sql, store: "sql", live: new SqlAnalytics(sql) }),
     comments: { store: new SqlCommentStore(sql) },
+    forms: { store: new SqlFormStore(sql), secrets: false },
     schedules: { store: new SqlScheduleStore(sql) },
   });
 }
@@ -175,6 +177,18 @@ describe("ROUTE_SCOPES (I15)", () => {
     expect(requirementFor("POST", "/api/admin/sites/site_x/analytics/rollup")).toBe("deploy-token");
     expect(requirementFor("GET", "/api/admin/sites/site_x/analytics/status")).toBe("deploy-token");
     expect(requirementFor("GET", "/api/admin/sites/site_x/analytics/export")).toBe("deploy-token");
+  });
+
+  it("reader forms (RFC-0057 §6): settings, destinations and secrets are site:settings", () => {
+    const f = "/api/sites/site_x/forms";
+    for (const [m, p] of [
+      ["GET", `${f}/settings`],
+      ["PUT", `${f}/settings`],
+      ["PUT", `${f}/settings/secrets/turnstile`],
+      ["DELETE", `${f}/settings/secrets/turnstile`],
+      ["POST", `${f}/destinations/dst_0123456789AB/secret`],
+    ] as const)
+      expect(requirementFor(m, p), `${m} ${p}`).toBe("site:settings");
   });
 
   it("reader comments (RFC-0007 §12): reads, own moderation, person-only commenter data", () => {

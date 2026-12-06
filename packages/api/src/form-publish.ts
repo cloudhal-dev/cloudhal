@@ -2,16 +2,21 @@
  * RFC-0053 §6 (kept by RFC-0057 §6) on the REST side: a publish that adds or changes a reader form
  * needs `forms:write` of the person publishing it, or of the person approving someone's request
  * to. Agents never reach the REST API (`scopes.ts`); their publishes wait in the MCP server.
+ * RFC-0057 §6: with form settings on this server, a Form goes live only while the site's forms
+ * are on and a destination names it (409 `forms_off` / `forms_no_destination`, a person's fix).
  */
 import { holds, type Scope } from "@cloudhal/agent-runtime";
 import type { Site } from "@cloudhal/core-contracts";
 import {
   type FormChange,
+  formRefOf,
   pendingFormChanges,
   type SiteGraphStore,
   snapshotFormChanges,
 } from "@cloudhal/core-ts";
-import { missingScope } from "./errors.ts";
+import { needsPerson } from "@cloudhal/core-ts/surfaces";
+import { type FormSettingsReader, formsPublishProblem } from "@cloudhal/forms";
+import { apiError, missingScope } from "./errors.ts";
 import { diffRefs } from "./own.ts";
 
 /** The Forms publishing `snapshotId` (or, without one, the current state) adds or changes. */
@@ -33,18 +38,45 @@ export async function publishFormChanges(
 export const formsNamed = (changes: readonly FormChange[]): string =>
   changes.map((c) => `${c.node.id}:${c.ref}`).join(", ");
 
-/** Throws 403 `missing_scope` when the publish carries a Form and `scopes` lack `forms:write`. */
+export interface FormsPublishCheck {
+  /** The publishing person's scopes; absent on servers without sign-in (no scope check). */
+  readonly scopes?: readonly Scope[] | undefined;
+  /** The snapshot going live; absent: the current state. */
+  readonly snapshotId?: string | undefined;
+  /** The site's form settings (`ApiDeps.forms`); absent: no delivery check. */
+  readonly forms?: FormSettingsReader | undefined;
+}
+
+/**
+ * Throws when the publish carries a Form: 403 `missing_scope` when `scopes` lack `forms:write`,
+ * 409 `forms_off` / `forms_no_destination` when its posts could go nowhere.
+ */
 export async function assertFormsPublish(
   store: SiteGraphStore,
   site: Site,
-  scopes: readonly Scope[],
-  snapshotId?: string,
+  check: FormsPublishCheck,
 ): Promise<void> {
-  if (holds(scopes, "forms:write")) return;
-  const changes = await publishFormChanges(store, site, snapshotId);
+  const scoped = check.scopes === undefined || holds(check.scopes, "forms:write");
+  if (scoped && !check.forms) return;
+  const changes = await publishFormChanges(store, site, check.snapshotId);
   if (changes.length === 0) return;
-  throw missingScope(
-    "forms:write",
-    `this publish adds or changes a reader form (${formsNamed(changes)}); a person who holds forms:write publishes it`,
+  if (!scoped)
+    throw missingScope(
+      "forms:write",
+      `this publish adds or changes a reader form (${formsNamed(changes)}); a person who holds forms:write publishes it`,
+    );
+  if (!check.forms) return;
+  const problem = formsPublishProblem(await check.forms.settings(site.id), changes.map(formRefOf));
+  if (!problem) return;
+  const need = needsPerson(problem.code);
+  throw apiError(
+    409,
+    problem.code,
+    `this publish adds or changes a reader form, but ${
+      problem.code === "forms_off"
+        ? "the site's forms are off"
+        : "no destination of the site's form settings names it"
+    }: ${need.action}, then publish again`,
+    { needsPerson: need, forms: problem.forms },
   );
 }

@@ -95,6 +95,8 @@ const DENY: readonly (readonly [string, string, PlaygroundBlock])[] = [
   ["ALL", `${S}/commenters/*`, "outbound"],
   ["ALL", `${S}/comment-bans`, "outbound"],
   ["ALL", `${S}/comment-bans/*`, "outbound"],
+  // RFC-0057: where reader posts go is outbound by definition.
+  ["ALL", `${S}/forms/*`, "outbound"],
   // Releases and automations need a ticker and may call out; a one-hour session has neither.
   ["ALL", "/api/scheduler", "schedules"],
   ["ALL", `${S}/schedule`, "schedules"],

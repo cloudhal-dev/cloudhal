@@ -4,7 +4,7 @@
  * and a release's risk compare them: any change waits for a person who holds `forms:write`, in
  * every mode, `bypass` included.
  */
-import type { ContentEntry, NodeRef, Page, Site } from "@cloudhal/core-contracts";
+import type { ContentEntry, FormRef, NodeRef, Page, Site } from "@cloudhal/core-contracts";
 import type { SiteNode } from "./nodes.ts";
 import type { SnapshotDiff } from "./store/types.ts";
 import type { SiteGraphStore } from "./store.ts";
@@ -99,3 +99,13 @@ export function snapshotFormChanges(
 /** The ids of the nodes holding the changes (the `auto`-mode check's `forms`). */
 export const formChangeNodes = (changes: readonly FormChange[]): Set<string> =>
   new Set(changes.map((c) => c.node.id));
+
+/** A change's post ref (`FormRef`): its node, and the surface and component of `ref`. */
+export function formRefOf(change: FormChange): FormRef {
+  const at = change.ref.indexOf(":");
+  return {
+    nodeId: change.node.id,
+    surfaceId: change.ref.slice(0, at),
+    componentId: change.ref.slice(at + 1),
+  };
+}

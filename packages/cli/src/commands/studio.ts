@@ -20,6 +20,7 @@ import { readAgentUploads } from "../config-media.ts";
 import { localRender } from "../render-chrome.ts";
 import { localAnalytics, startLocalRollups } from "./analytics.ts";
 import { localComments } from "./comments-local.ts";
+import { localForms } from "./forms-local.ts";
 import { terminalMailSender } from "./mail-local.ts";
 import { resolveSkillsDir } from "./mcp.ts";
 import { automationsEnabled, startLocalScheduler } from "./scheduler-local.ts";
@@ -164,6 +165,8 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
     store: local.store,
     analytics,
     comments,
+    // RFC-0057: the person-only form settings; a Form publishes only where its posts can go.
+    forms: await localForms(local.sql, local.dataDir),
     ...(ticker ? { scheduler: ticker } : {}),
     ...(siteBuild ? { siteBuild } : {}),
     schedules: localSchedules(local, siteBuild),

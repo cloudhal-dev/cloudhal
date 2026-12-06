@@ -287,6 +287,11 @@ export interface Principal {
   person?: PersonRef | undefined;
   /** Agents only: the key's own scopes before narrowing, so `forSite` can narrow them per site. */
   keyScopes?: readonly string[] | undefined;
+  /**
+   * People with a session: when they signed in (ISO time). Changing where reader posts go needs a
+   * recent one (RFC-0057, Security & policy impact).
+   */
+  signedInAt?: string | undefined;
 }
 
 /** A staff member as the policy layer sees them. */

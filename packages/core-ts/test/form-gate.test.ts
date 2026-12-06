@@ -7,7 +7,7 @@ import { MemoryBlobStore } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
 import { InvariantError } from "../src/errors.ts";
-import { pendingFormChanges, snapshotFormChanges } from "../src/form-changes.ts";
+import { formRefOf, pendingFormChanges, snapshotFormChanges } from "../src/form-changes.ts";
 import { seedStarterSite } from "../src/seed.ts";
 import { withoutFormWrites } from "../src/store/form-writes.ts";
 import { SiteGraphStore } from "../src/store.ts";
@@ -187,6 +187,12 @@ describe("the Forms a publish adds or changes", () => {
         (c) => `${c.node.id}:${c.ref}`,
       );
     expect(await pending()).toEqual([`${page.id}:sec_contact0001:f`]);
+    const [change] = await pendingFormChanges(store, site.id, await store.pendingChanges(site.id));
+    expect(change && formRefOf(change)).toEqual({
+      nodeId: page.id,
+      surfaceId: "sec_contact0001",
+      componentId: "f",
+    });
     const first = await store.createSnapshot(site.id, { actor, reason: "publish" });
     const live = await store.publish((await store.getSite(site.id)) as Site, first.id);
     expect(await pending()).toEqual([]);

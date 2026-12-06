@@ -15,11 +15,15 @@ import {
 import {
   droppingEntries,
   expiringEntries,
+  type FormChange,
   formChangeNodes,
+  formRefOf,
   pendingFormChanges,
   type SiteGraphStore,
   type SnapshotDiff,
 } from "@cloudhal/core-ts";
+import { needsPerson } from "@cloudhal/core-ts/surfaces";
+import { formsPublishProblem } from "@cloudhal/forms";
 import { ACTOR_OWNERSHIP, callerPerson, type ToolContext } from "./common.ts";
 
 /**
@@ -115,13 +119,17 @@ export async function formsPublishGate(
   decision: Decision,
   approved = false,
 ): Promise<Decision> {
-  if (decision.kind === "deny" || approved || !siteId) return decision;
+  if (decision.kind === "deny" || !siteId) return decision;
   const changes = await pendingFormChanges(
     ctx.store,
     siteId,
     await ctx.store.pendingChanges(siteId),
   );
   if (changes.length === 0) return decision;
+  // RFC-0057 §6: checked again when an approval is carried out, since settings may have changed.
+  const delivery = await formsDeliveryDenial(ctx, siteId, changes);
+  if (delivery) return delivery;
+  if (approved) return decision;
   const forms = changes.map((c) => `${c.node.id}:${c.ref}`).join(", ");
   if (ctx.principal.actor.kind !== "agent" && !holds(ctx.principal.scopes, "forms:write"))
     return {
@@ -137,6 +145,32 @@ export async function formsPublishGate(
     reason: `it adds or changes a reader form (${forms}): a person who holds forms:write approves it, in every mode`,
     cause: "tool",
     ...(decision.limit ? { limit: decision.limit } : {}),
+  };
+}
+
+/**
+ * RFC-0057 §6: a Form goes live only where its posts can go — the site's forms on, and a
+ * destination naming it. Either is a person's fix ("needs a person"), so the publish is refused
+ * rather than queued. Without form settings on this server (`ctx.forms`) the Forms render
+ * disabled and nothing is refused here.
+ */
+async function formsDeliveryDenial(
+  ctx: ToolContext,
+  siteId: string,
+  changes: readonly FormChange[],
+): Promise<Decision | undefined> {
+  if (!ctx.forms) return undefined;
+  const problem = formsPublishProblem(await ctx.forms.settings(siteId), changes.map(formRefOf));
+  if (!problem) return undefined;
+  const forms = problem.forms.map((f) => `${f.nodeId}:${f.surfaceId}:${f.componentId}`).join(", ");
+  const { action } = needsPerson(problem.code);
+  const why =
+    problem.code === "forms_off"
+      ? "the site's forms are off"
+      : "no destination of the site's form settings names it";
+  return {
+    kind: "deny",
+    reason: `needs a person (${problem.code}): this publish adds or changes a reader form (${forms}) but ${why}; stop and ask a person to ${action}, then publish again`,
   };
 }
 

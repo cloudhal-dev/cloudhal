@@ -10,6 +10,7 @@ import type { AnalyticsService } from "@cloudhal/analytics/service";
 import type { Actor } from "@cloudhal/core-contracts";
 import type { SiteGraphStore, StoragePair } from "@cloudhal/core-ts";
 import type { SchedulerControl } from "@cloudhal/core-ts/releases";
+import type { SqlFormStore } from "@cloudhal/forms/sql";
 import type { CommentsDeps } from "@cloudhal/mcp-server/comments";
 import type { SchedulesDeps } from "@cloudhal/mcp-server/schedules";
 import type { MediaToolOptions, RenderDeps } from "@cloudhal/mcp-server/tools";
@@ -144,6 +145,12 @@ export interface ApiDeps {
    */
   readonly comments?: CommentsDeps;
   /**
+   * Reader forms (RFC-0057): mounts the person-only `/api/sites/:id/forms/*` settings routes, and
+   * the publish of a Form (REST and MCP) is refused while the site's forms are off or no
+   * destination names it.
+   */
+  readonly forms?: FormsDeps;
+  /**
    * Schedules (RFC-0008): mounts the schedule routes (`/api/sites/:id/schedule`, releases, gates,
    * automations, runs, settings) and `/api/scheduler`, the MCP schedule tools and automation runs,
    * the schedule notifications and `features.schedules`. Releases go through core-ts's
@@ -174,6 +181,14 @@ export interface ApiDeps {
    * reports it (with the last `site.build` audit row); without it the route says `enabled: false`.
    */
   readonly siteBuild?: SiteBuildService;
+}
+
+/** Reader forms' settings and sealed secrets (RFC-0057 §3). */
+export interface FormsDeps {
+  /** Built with a keyring when the deployment has `CLOUDHAL_FORMS_KEY`. */
+  readonly store: SqlFormStore;
+  /** Whether `store` can seal secrets (a forms key is configured). */
+  readonly secrets: boolean;
 }
 
 export type Env = {
@@ -209,6 +224,8 @@ export type Env = {
     analytics: AnalyticsService | undefined;
     /** Reader comments (RFC-0007); undefined on servers without them. */
     comments: CommentsDeps | undefined;
+    /** Reader forms (RFC-0057); undefined on servers without them. */
+    forms: FormsDeps | undefined;
     /** Schedules (RFC-0008); undefined on servers without them. */
     schedules: SchedulesDeps | undefined;
     /** The scheduler (RFC-0008); undefined on servers without one. */

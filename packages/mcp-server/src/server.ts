@@ -23,6 +23,7 @@ import {
 } from "@cloudhal/agent-runtime";
 import type { AnalyticsService } from "@cloudhal/analytics/service";
 import type { SiteGraphStore } from "@cloudhal/core-ts";
+import type { FormSettingsReader } from "@cloudhal/forms";
 import { createRequestStateCodec, McpServer } from "@modelcontextprotocol/server";
 import type { CommentsDeps } from "./comments.ts";
 import type { BuildObserver, MediaToolOptions, RenderDeps, UploadLinkDeps } from "./common.ts";
@@ -57,6 +58,8 @@ export interface CloudhalMcpOptions {
   analytics?: AnalyticsService | undefined;
   /** Reader comments for the comment tools (RFC-0007 §11). */
   comments?: CommentsDeps | undefined;
+  /** The site's form settings for the Form publish rule (RFC-0057 §6). */
+  forms?: FormSettingsReader | undefined;
   /** Schedules for the schedule tools and automation runs (RFC-0008 §12). */
   schedules?: SchedulesDeps | undefined;
   /** A browser for `render_page` (RFC-0021 §4). */

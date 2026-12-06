@@ -321,6 +321,12 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", `${CM}/reports`, "comments:moderate:own"],
   ["POST", `${CM}/reports/:reportId/resolve`, "comments:moderate:own"],
   ["GET", `${CM}/export`, "comments:moderate"],
+  // reader forms (RFC-0057 §6): settings, destinations and secrets are people's, `site:settings`
+  ["GET", `${S}/forms/settings`, "site:settings"],
+  ["PUT", `${S}/forms/settings`, "site:settings"],
+  ["PUT", `${S}/forms/settings/secrets/:name`, "site:settings"],
+  ["DELETE", `${S}/forms/settings/secrets/:name`, "site:settings"],
+  ["POST", `${S}/forms/destinations/:destinationId/secret`, "site:settings"],
   ["GET", `${CM}/settings`, "comments:read"],
   ["PUT", `${CM}/settings`, "site:settings"],
   ["PUT", `${CM}/settings/secrets/:name`, "site:settings"],

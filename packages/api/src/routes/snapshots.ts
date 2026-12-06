@@ -122,7 +122,11 @@ async function publishOrRequest(
   const store = c.get("store");
   const principal = c.get("principal");
   // RFC-0053 §6: a reader form goes live only with a person who holds `forms:write`.
-  if (principal) await assertFormsPublish(store, site, principal.scopes, snapshotId);
+  await assertFormsPublish(store, site, {
+    scopes: principal?.scopes,
+    snapshotId,
+    forms: c.get("forms")?.store,
+  });
   if (!publishesAnything(principal)) {
     const check = await ownOnlySnapshot(c, site, snapshotId, personOf(c));
     if (!check.ownOnly) {

@@ -16,6 +16,7 @@ import {
 } from "@cloudhal/agent-runtime";
 import { openLocalStore } from "@cloudhal/core-ts/local";
 import { nodeTransport } from "@cloudhal/core-ts/media-node";
+import { SqlFormStore } from "@cloudhal/forms/sql";
 import { serveCloudhalStdio } from "@cloudhal/mcp-server/stdio";
 import { SqlScheduleStore } from "@cloudhal/schedules/sql";
 import { assetDir } from "../assets.ts";
@@ -93,6 +94,8 @@ export async function mcp(options: McpOptions): Promise<{ stop(): Promise<void> 
     // The analytics tools read the project's SQLite (RFC-0006 L3).
     analytics: localAnalytics(local.sql, cfg),
     comments,
+    // RFC-0057 §6: a Form publishes only while the site's forms can deliver its posts.
+    forms: new SqlFormStore(local.sql),
     // RFC-0008 §12: the schedule tools on the project's SQLite, poking this process's ticker.
     schedules: {
       store: new SqlScheduleStore(local.sql),

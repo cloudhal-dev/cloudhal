@@ -93,7 +93,12 @@ export function createPrincipalResolver(d: AuthDeps): PrincipalResolver {
     const member = await staffStore.member(session.user.id);
     // No membership, no scopes (I1): only /api/me, /api/auth/* and the invite routes answer.
     if (!member) return { actor, scopes: [] };
-    return { actor, scopes: roleScopes(member.role), person: personRef(member) };
+    return {
+      actor,
+      scopes: roleScopes(member.role),
+      person: personRef(member),
+      signedInAt: new Date(session.session.createdAt).toISOString(),
+    };
   };
   return resolvePrincipal;
 }

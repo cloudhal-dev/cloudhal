@@ -6,6 +6,7 @@ import { type AgentMode, ApprovalStore, AuditLog } from "@cloudhal/agent-runtime
 import type { Page, Section, Site } from "@cloudhal/core-contracts";
 import { SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { CATALOG_SUPPORTED } from "@cloudhal/core-ts/surfaces";
+import { defaultFormSettings, type FormSettings } from "@cloudhal/forms";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
@@ -40,7 +41,12 @@ const contact = (label = "Email"): Section =>
     ],
   }) as Section;
 
-async function setup(mode: AgentMode, scopes: string[], local = false) {
+async function setup(
+  mode: AgentMode,
+  scopes: string[],
+  local = false,
+  forms?: Partial<FormSettings>,
+) {
   const sql = await BetterSqlite3Driver.open(":memory:");
   await migrate(sql, migrations);
   const store = new SiteGraphStore({
@@ -61,6 +67,9 @@ async function setup(mode: AgentMode, scopes: string[], local = false) {
       ...(local ? { local: true } : {}),
     },
     stateKey: "forms-gate-test-state-key-0123456789abcdef",
+    ...(forms
+      ? { forms: { settings: async (id: string) => ({ ...defaultFormSettings(id), ...forms }) } }
+      : {}),
   } as Parameters<typeof createCloudhalMcpServer>[0]);
   const client = new Client({ name: "t", version: "1" }, { capabilities: {} });
   const [ct, st] = InMemoryTransport.createLinkedPair();
@@ -129,5 +138,34 @@ describe("reader forms over MCP (RFC-0053 §6)", () => {
     expect(
       (pending.structuredContent as { approval: { autoCheck?: string } }).approval.autoCheck,
     ).toMatch(/reader form/);
+  });
+
+  it("refuses, rather than queues, a Form whose posts could go nowhere (RFC-0057 §6)", async () => {
+    const off = await setup("bypass", ["*"], true, {});
+    const pending = await off.call("pending_changes", { siteId: off.site.id });
+    expect(
+      (pending.structuredContent as { approval: { verdict: string; reason: string } }).approval,
+    ).toMatchObject({ verdict: "refused", reason: expect.stringMatching(/forms_off/) });
+    const published = await off.call("publish", { siteId: off.site.id });
+    expect(published.isError).toBe(true);
+    expect(published.text).toMatch(/needs a person \(forms_off\).*turn on the site's forms/);
+    expect(await off.approvals.list({ siteId: off.site.id, status: "pending" })).toHaveLength(0);
+
+    const orphan = await setup("bypass", ["*"], true, { enabled: true });
+    expect((await orphan.call("publish", { siteId: orphan.site.id })).text).toMatch(
+      /forms_no_destination/,
+    );
+
+    const hook = {
+      id: "dst_0123456789AB",
+      provider: "webhook" as const,
+      label: "Automation",
+      forms: "all" as const,
+      url: "https://hooks.example.net/forms",
+    };
+    const ready = await setup("bypass", ["*"], true, { enabled: true, destinations: [hook] });
+    expect((await ready.call("publish", { siteId: ready.site.id })).text).toMatch(
+      /^approval pending:/,
+    );
   });
 });

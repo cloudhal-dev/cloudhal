@@ -150,6 +150,7 @@ function toolContext(
     uploads: options.uploads,
     analytics: options.analytics,
     comments: options.comments,
+    forms: options.forms,
     schedules: options.schedules,
     render: options.render,
     run,
