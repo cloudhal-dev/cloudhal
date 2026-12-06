@@ -17,6 +17,7 @@
     ".": "./src/index.ts",
     "./sql": "./src/sql/index.ts",
     "./client": "./src/client/index.ts",
+    "./client/solver": "./src/client/solver.browser.js",
     "./testing": "./src/testing.ts",
     "./fixtures/*": "./src/fixtures/*"
   },
@@ -69,6 +70,7 @@
         "types": "./dist/src/client/index.d.ts",
         "default": "./dist/src/client/index.js"
       },
+      "./client/solver": "./dist/src/client/solver.browser.js",
       "./testing": {
         "types": "./dist/src/testing.d.ts",
         "default": "./dist/src/testing.js"

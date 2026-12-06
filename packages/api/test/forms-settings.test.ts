@@ -5,7 +5,7 @@
  */
 import { AuditLog } from "@cloudhal/agent-runtime";
 import { SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
-import { formKeyring } from "@cloudhal/forms";
+import { type FormTransports, formKeyring } from "@cloudhal/forms";
 import { SqlFormStore } from "@cloudhal/forms/sql";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
@@ -25,7 +25,7 @@ const HOOK = {
   url: "https://hooks.example.net/forms",
 };
 
-async function world(purged?: string[]) {
+async function world(purged?: string[], transports?: FormTransports) {
   const database = new Database(":memory:");
   const sql = new BetterSqlite3Driver(database);
   await migrate(sql, migrations);
@@ -53,6 +53,7 @@ async function world(purged?: string[]) {
       store: new SqlFormStore(sql, { keyring }),
       secrets: true,
       ...(purged ? { purgeSite: async (id: string) => void purged.push(id) } : {}),
+      ...(transports ? { transports } : {}),
     },
   });
   const siteId = (await seedStarterSite(store, { name: "Forms", slug: "forms" })).id;
@@ -109,7 +110,7 @@ describe("form settings over REST (RFC-0057 §6)", () => {
       enabled: true,
       destinations: [HOOK],
     });
-    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    expect(put.status).toBe(200);
     const dst = (put.body.settings as { destinations: { id: string }[] }).destinations[0]?.id;
     expect(dst).toMatch(/^dst_/);
     expect((await call("PUT", `${base}/settings`, { rev: 0, rate: 9 })).status).toBe(409);
@@ -156,6 +157,49 @@ describe("form settings over REST (RFC-0057 §6)", () => {
       "everything",
       "none",
     ]);
+  });
+
+  it("sends a sample to every destination, marked as a test, and records codes only", async () => {
+    const hits: { url: string; headers: Record<string, string>; body: string }[] = [];
+    const { call, base, audit, siteId } = await world(undefined, {
+      webhook: async (url, init) => {
+        hits.push({
+          url,
+          headers: init.headers as Record<string, string>,
+          body: String(init.body),
+        });
+        return new Response(null, { status: 204 });
+      },
+    });
+    const put = await call("PUT", `${base}/settings`, {
+      rev: 0,
+      destinations: [
+        HOOK,
+        { provider: "mailbox", label: "Inbox", forms: "all", to: ["a@example.com"] },
+      ],
+    });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    const [hook, mail] = (put.body.settings as { destinations: { id: string }[] }).destinations;
+    await call("POST", `${base}/destinations/${hook?.id}/secret`);
+    const test = await call("POST", `${base}/test`);
+    expect(test.status).toBe(200);
+    expect(test.body.results).toEqual([
+      { destinationId: hook?.id, code: "delivered", status: 204 },
+      { destinationId: mail?.id, code: "no_transport" },
+    ]);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.headers["Cloudhal-Test"] ?? hits[0]?.headers["cloudhal-test"]).toBe("1");
+    expect(JSON.parse(hits[0]?.body ?? "{}")).toMatchObject({
+      siteId,
+      form: { componentId: "test" },
+    });
+    const one = await call("POST", `${base}/test`, { destinationId: mail?.id });
+    expect(one.body.results).toEqual([{ destinationId: mail?.id, code: "no_transport" }]);
+    expect((await call("POST", `${base}/test`, { destinationId: "dst_nope00" })).status).toBe(404);
+    const rows = (await audit.list({ siteId })).filter((r) => r.tool === "forms.test");
+    expect(rows).toHaveLength(2);
+    expect(JSON.stringify(rows)).not.toContain("hooks.example.net");
+    expect(JSON.stringify(rows)).not.toContain("a@example.com");
   });
 
   it("asks for a recent sign-in to change destinations or make a signing secret", async () => {

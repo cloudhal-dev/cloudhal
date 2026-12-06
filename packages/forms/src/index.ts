@@ -19,6 +19,7 @@ export * from "./pipeline.ts";
 export * from "./proof.ts";
 export * from "./publish.ts";
 export * from "./resolve.ts";
+export * from "./sample.ts";
 export * from "./secrets.ts";
 export * from "./settings.ts";
 export * from "./signature.ts";

@@ -136,6 +136,10 @@ export const en = {
   formPrivacy: "How we use your answers",
   /** The label of a hidden trap field that people never see; only bots fill it in. */
   formTrap: "Leave this field empty",
+  /** Under a form field the reader left empty but must answer (shown by the form module). */
+  formFieldMissing: "Please answer this.",
+  /** Under a form field whose answer the site could not take (too long, not an address, …). */
+  formFieldInvalid: "Please check this answer.",
   /** Shown only where JavaScript is off, under a calculator or another tool with fields. */
   needsJavaScript: "This tool needs JavaScript to calculate.",
   /** The button that stops animations that move on their own (WCAG 2.2.2). */

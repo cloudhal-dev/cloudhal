@@ -327,6 +327,7 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["PUT", `${S}/forms/settings/secrets/:name`, "site:settings"],
   ["DELETE", `${S}/forms/settings/secrets/:name`, "site:settings"],
   ["POST", `${S}/forms/destinations/:destinationId/secret`, "site:settings"],
+  ["POST", `${S}/forms/test`, "site:settings"],
   ["GET", `${CM}/settings`, "comments:read"],
   ["PUT", `${CM}/settings`, "site:settings"],
   ["PUT", `${CM}/settings/secrets/:name`, "site:settings"],

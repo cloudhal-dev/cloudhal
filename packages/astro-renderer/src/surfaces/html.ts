@@ -198,6 +198,10 @@ export function surfaceWrapper(
     // Catalog 1.2 (RFC-0055 §10): the table module, only for Tables with a sortable column.
     (section.components.some((c) => c.component === "Table" && tableNeedsModule(c.props))
       ? `<script type="module" src="${clientModule("table").path}"></script>`
+      : "") +
+    // RFC-0053 §3: the form module, only for surfaces with a Form (it skips disabled ones).
+    (section.components.some((c) => c.component === "Form")
+      ? `<script type="module" src="${clientModule("form").path}"></script>`
       : "");
   return [
     `<section class="ch-surface" data-section-id="${escapeHtml(section.id)}" data-kind="surface" data-catalog="${escapeHtml(section.catalog)}"${live ? ` data-ch-surface="${escapeHtml(scope)}"` : ""}>`,

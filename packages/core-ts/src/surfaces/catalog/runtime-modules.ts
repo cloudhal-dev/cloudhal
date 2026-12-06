@@ -82,6 +82,13 @@ export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Obj
     aliases: ["/_cloudhal/table.1.js"],
     binds: ["table", "table-status"],
   },
+  // RFC-0053 §3 (P7e): a Form's posts as JSON with a proof of work solved in a worker (itself),
+  // field errors and the notes; built from runtime-src/form.ts.
+  form: {
+    path: "/_cloudhal/form.1.js",
+    aliases: [],
+    binds: ["form-fields", "form-submit", "form-field-error"],
+  },
   // RFC-0055 §11: the kit's toast region (pause on hover and focus, close, Escape, at most three),
   // imported by surface.13; built from runtime-src/toast.ts.
   toast: {

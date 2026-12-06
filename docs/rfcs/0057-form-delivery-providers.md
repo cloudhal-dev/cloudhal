@@ -209,3 +209,14 @@ The owner (Halil) accepted the RFC with the recommended answers ("Accept, start 
 4. **Delivery health** in v1 is **Send a test** plus Workers logs.
 
 P7a-2 reworks #470 as §9 says. Then P7b (`Form`), P7c (the publish gate and person-only destinations), P7d (the endpoint and the transports), P7e (`form.1.js`) and P7f (the Studio settings screen).
+
+## Implementation notes
+
+- **P7d-3 (deployments).**
+  - `CLOUDHAL_FORMS_KEY` is a deploy secret of both Workers, so the release manifest's `SecretName` gains it (RFC-0046 amendment).
+  - A settings change that alters how Forms draw purges the site.
+  - Key rotation needs a key version in the challenge and sealed-secret formats. Until then a deployment has one key. Rotation, the `FORMS_EMAIL`/`FORMS_RL` provisioning and self-host form mail are #513.
+- **P7e (`form.1.js`).** Two places differ from RFC-0053 §3's sketch, for the same reasons RFC-0052 gives for fixed module names:
+  - **The worker.** The module is its own proof-of-work worker: it starts `new Worker(import.meta.url)`, with the comments solver (`@cloudhal/comments/client/solver`) bundled in. It does not start the comments build's hashed `cw.<hash>.js`, because a module whose bytes never change under its name cannot carry a per-build hash. The solver code is the same.
+  - **Success.** Success shows the Form's own `#<id>-sent` note, as the no-script return does, and moves focus to it. It raises no toast. The note is a `role="status"` region drawn with the published words, so it reads the same with and without scripts, and the module does not import a second module by path.
+  - **Turnstile.** The Turnstile path is not in the module yet. A JS post on a Turnstile site goes without a proof, and the server takes it only where posts without scripts are allowed. Drawing the widget needs the page's Turnstile CSP (`turnstileCsp`), as comments do (#514).

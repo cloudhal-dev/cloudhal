@@ -11,7 +11,9 @@
  * - `website`, a trap field out of sight and reach (a filled one is answered and dropped);
  * - the privacy link and the send button.
  * Until the site takes posts (`media.forms.on`) and the render knows its node, the fields are
- * disabled, and a preview says why. `form.1.js` (P7e) reads `data-ch-form` and `data-ch-redirect`.
+ * disabled, and a preview says why. `form.1.js` (P7e, loaded by the surface wrapper) reads
+ * `data-ch-form`, `data-ch-redirect` and, while the Form takes posts, its words: `data-ch-sending`,
+ * `data-ch-missing` and `data-ch-invalid`.
  */
 import { isSitePath } from "@cloudhal/core-ts/blocks";
 import { escapeHtml } from "../../markdown.ts";
@@ -35,7 +37,7 @@ export const formHtml = defineRenderer(specOf("Form"), (node, ctx) => {
     note("error", ctx.t("formError")) +
     note("busy", ctx.t("formBusy")) +
     (!on && ctx.media?.preview ? `<p${ctx.part("off")}>${ctx.t("formOff")}</p>` : "");
-  const attrs = ` id="${id}" method="post" action="${FORMS_ENDPOINT}" accept-charset="utf-8"${ref ? ` data-ch-form="${escapeHtml(ref)}"` : ""}${isSitePath(redirect) ? ` data-ch-redirect="${escapeHtml(redirect)}"` : ""}`;
+  const attrs = ` id="${id}" method="post" action="${FORMS_ENDPOINT}" accept-charset="utf-8"${ref ? ` data-ch-form="${escapeHtml(ref)}"` : ""}${isSitePath(redirect) ? ` data-ch-redirect="${escapeHtml(redirect)}"` : ""}${on ? ` data-ch-sending="${ctx.t("sending")}" data-ch-missing="${ctx.t("formFieldMissing")}" data-ch-invalid="${ctx.t("formFieldInvalid")}"` : ""}`;
   const trap = `<div${ctx.part("trap", ' aria-hidden="true"')}><label>${ctx.t("formTrap")} <input type="text" name="website" value="" tabindex="-1" autocomplete="off"></label></div>`;
   const link = isSitePath(privacy)
     ? `<p${ctx.part("privacy")}><a href="${escapeHtml(privacy)}">${ctx.t("formPrivacy")}</a></p>`

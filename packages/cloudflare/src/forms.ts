@@ -4,10 +4,12 @@
  * secrets (Turnstile, webhook signing) are sealed only with `CLOUDHAL_FORMS_KEY`, the secret the
  * site Worker opens them with. A destination
  * never points back into this deployment: its own host and `workers.dev` are refused. A change
- * that alters how pages draw their Forms purges the site (`purgeSite`).
+ * that alters how pages draw their Forms purges the site (`purgeSite`). **Send a test** posts
+ * webhooks from here, through the same SSRF-checked `safePost` the site Worker uses.
  */
 import type { FormsDeps } from "@cloudhal/api";
-import { formKeyring } from "@cloudhal/forms";
+import { workersTransport } from "@cloudhal/core-ts/media";
+import { formKeyring, webhookTransport } from "@cloudhal/forms";
 import { SqlFormStore } from "@cloudhal/forms/sql";
 import type { SqlDriver } from "@cloudhal/storage";
 
@@ -33,6 +35,12 @@ export async function adminForms(
       destinations: { ownHosts: [...o.ownHosts, "workers.dev"] },
     }),
     secrets: Boolean(keyring),
+    // Send a test: webhooks from here (mail and service bindings are the site Worker's, #513)
+    transports: {
+      webhook: webhookTransport(workersTransport(), {
+        blockedHosts: [...o.ownHosts, "*.workers.dev"],
+      }),
+    },
     ...(o.purgeSite ? { purgeSite: o.purgeSite } : {}),
   };
 }

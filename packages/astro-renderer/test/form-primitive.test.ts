@@ -5,6 +5,7 @@
  */
 import type { SurfaceComponent, SurfaceSection } from "@cloudhal/core-contracts";
 import { describe, expect, it } from "vitest";
+import { clientModule } from "../src/client-modules/registry.ts";
 import type { MediaContext } from "../src/media.ts";
 import { renderSurface } from "../src/surfaces.ts";
 import { parse } from "./gallery/dom.ts";
@@ -191,6 +192,8 @@ describe("Form markup (RFC-0053 stage B)", () => {
     const html = renderSurface(section(), { media: ON });
     expect(html).not.toContain("data-ch-model");
     expect(html).not.toContain("ch-noscript");
-    expect(html).not.toContain("<script");
+    // only the form module (P7e), which enhances the post; the fields work without it
+    expect(html.split("<script").length - 1).toBe(1);
+    expect(html).toContain(`<script type="module" src="${clientModule("form").path}">`);
   });
 });
