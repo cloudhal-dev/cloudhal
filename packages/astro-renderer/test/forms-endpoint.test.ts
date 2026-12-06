@@ -1,0 +1,160 @@
+/**
+ * RFC-0057 §5 on the site: `SiteForms` answers the form endpoints from the site's settings (a real
+ * SQLite form store), resolves Forms in the published snapshot only, and delivers through the
+ * runtime's transports. `formsOn` draws fields enabled only for a published route with a Form.
+ */
+import type { Page, Site } from "@cloudhal/core-contracts";
+import { type FormKeyring, formKeyring } from "@cloudhal/forms";
+import { SqlFormStore } from "@cloudhal/forms/sql";
+import { TEST_FORMS_KEY } from "@cloudhal/forms/testing";
+import { migrate, migrations } from "@cloudhal/storage";
+import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
+import { describe, expect, it } from "vitest";
+import { FORMS_CHALLENGE_PATH, FORMS_PATH, SiteForms } from "../src/forms.ts";
+import { formsOn } from "../src/forms-view.ts";
+import type { GraphSource } from "../src/source.ts";
+
+const SITE_ID = "site_formsite01";
+const REF = "page_contact01:sec_contact001:f";
+
+const page = {
+  id: "page_contact01",
+  siteId: SITE_ID,
+  locale: "en",
+  status: "published",
+  title: "Contact",
+  path: "/contact",
+  sections: [
+    {
+      id: "sec_contact001",
+      kind: "surface",
+      catalog: "blog@1",
+      components: [
+        { id: "root", component: "Stack", children: ["f"] },
+        {
+          id: "f",
+          component: "Form",
+          props: { purpose: "contact", submitLabel: "Send", successMessage: "Thanks." },
+          children: ["msg"],
+        },
+        {
+          id: "msg",
+          component: "TextArea",
+          props: { label: "Message", name: "message", required: true },
+        },
+      ],
+    },
+  ],
+} as unknown as Page;
+
+const site = {
+  id: SITE_ID,
+  publishedSnapshotId: "snap_formsite01",
+  domains: [{ hostname: "example.com", primary: true }],
+} as unknown as Site;
+
+const source = {
+  site: async () => site,
+  pages: async () => [page],
+  entryById: async () => undefined,
+} as unknown as GraphSource;
+
+async function setup(enabled = true, secret: string | undefined = TEST_FORMS_KEY) {
+  const sql = await BetterSqlite3Driver.open(":memory:");
+  await migrate(sql, migrations);
+  const keyring = await formKeyring({ key: TEST_FORMS_KEY });
+  const store = new SqlFormStore(sql, { keyring });
+  await store.putSettings(
+    SITE_ID,
+    {
+      enabled,
+      allowWithoutScript: true,
+      destinations: [
+        {
+          provider: "webhook",
+          label: "Hook",
+          forms: "all",
+          url: "https://hooks.example.net/in",
+        },
+      ],
+    },
+    0,
+    "usr_owner",
+  );
+  const [dst] = (await store.settings(SITE_ID)).destinations;
+  await store.rotateWebhookSecret(SITE_ID, dst?.id ?? "", "usr_owner");
+  const sent: { url: string; body: string }[] = [];
+  const forms = new SiteForms({
+    siteId: SITE_ID,
+    secret,
+    store: async (_ring: FormKeyring) => store,
+    site: async () => site,
+    snapshot: async () => source,
+    transports: {
+      webhook: async (url, init) => {
+        sent.push({ url, body: String(init.body) });
+        return new Response(null, { status: 204 });
+      },
+    },
+  });
+  return { forms, sent };
+}
+
+const post = (body: object) =>
+  new Request(`https://example.com${FORMS_PATH}`, {
+    method: "POST",
+    headers: {
+      host: "example.com",
+      "sec-fetch-site": "same-origin",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+describe("SiteForms", () => {
+  it("delivers a post to the site's destination, signed, and stores nothing", async () => {
+    const { forms, sent } = await setup();
+    const res = await forms.handle(post({ _form: REF, message: "Hello" }), {
+      clientAddress: "203.0.113.9",
+    });
+    expect(res?.status).toBe(201);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.url).toBe("https://hooks.example.net/in");
+    expect(JSON.parse(sent[0]?.body ?? "{}")).toMatchObject({
+      siteId: SITE_ID,
+      proof: "no-script",
+      page: { path: "/contact", title: "Contact" },
+      values: [{ kind: "text", name: "message", label: "Message", value: "Hello" }],
+    });
+  });
+
+  it("answers 404 while forms are off or the deployment has no key", async () => {
+    const off = await setup(false);
+    expect((await off.forms.handle(post({ _form: REF, message: "x" })))?.status).toBe(404);
+    const keyless = await setup(true, "too-short");
+    expect((await keyless.forms.handle(post({ _form: REF, message: "x" })))?.status).toBe(404);
+  });
+
+  it("issues challenges for published Forms and ignores other paths", async () => {
+    const { forms } = await setup();
+    const res = await forms.handle(
+      new Request(`https://example.com${FORMS_CHALLENGE_PATH}?form=${REF}`),
+    );
+    expect(res?.status).toBe(200);
+    expect(await forms.handle(new Request("https://example.com/contact"))).toBeUndefined();
+  });
+});
+
+describe("formsOn", () => {
+  it("reads nothing for previews, drafts and routes without a Form", async () => {
+    const config = {};
+    const route = { kind: "page", page };
+    expect(await formsOn(config, { siteId: SITE_ID, route, preview: true })).toBe(false);
+    const draft = { kind: "page", page: { ...page, status: "draft" } as Page };
+    expect(await formsOn(config, { siteId: SITE_ID, route: draft, preview: false })).toBe(false);
+    const plain = { kind: "page", page: { ...page, sections: [] } as unknown as Page };
+    expect(await formsOn(config, { siteId: SITE_ID, route: plain, preview: false })).toBe(false);
+    // no data directory: no backend, fields stay disabled
+    expect(await formsOn(config, { siteId: SITE_ID, route, preview: false })).toBe(false);
+  });
+});

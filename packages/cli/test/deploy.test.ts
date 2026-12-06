@@ -164,6 +164,7 @@ describe("cloudhal deploy", () => {
       "BETTER_AUTH_SECRET",
       "CLOUDHAL_COMMENTS_KEY",
       "CLOUDHAL_DEPLOY_TOKEN",
+      "CLOUDHAL_FORMS_KEY",
       "CLOUDHAL_PREVIEW_SECRET",
       "CLOUDHAL_PURGE_TOKEN",
       "CLOUDHAL_SETUP_TOKEN",
@@ -348,11 +349,17 @@ describe("cloudhal deploy", () => {
     expect(first.comments).toEqual({ available: true, cron: true, purged: true });
     expect(first.databaseCreated).toBe("auto");
     expect(secretNames).toEqual([
-      ["CLOUDHAL_COMMENTS_KEY", "CLOUDHAL_PREVIEW_SECRET", "CLOUDHAL_PURGE_TOKEN"],
+      [
+        "CLOUDHAL_COMMENTS_KEY",
+        "CLOUDHAL_FORMS_KEY",
+        "CLOUDHAL_PREVIEW_SECRET",
+        "CLOUDHAL_PURGE_TOKEN",
+      ],
       [
         "BETTER_AUTH_SECRET",
         "CLOUDHAL_COMMENTS_KEY",
         "CLOUDHAL_DEPLOY_TOKEN",
+        "CLOUDHAL_FORMS_KEY",
         "CLOUDHAL_PREVIEW_SECRET",
         "CLOUDHAL_PURGE_TOKEN",
         "CLOUDHAL_SETUP_TOKEN",

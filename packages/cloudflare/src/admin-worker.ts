@@ -76,6 +76,7 @@ import type { BrowserBinding } from "./browser-render.ts";
 import { type BuildRoomsEnv, buildRoomClass, createDurableBuildHub } from "./build-rooms.ts";
 import { adminComments, type CommentsEnv, commentsOn, flushCommentPurges } from "./comments.ts";
 import { featureRoute, type SiteConfirmations, siteSupport } from "./features.ts";
+import { adminForms, type FormsEnv } from "./forms.ts";
 import { adminMail, type MailEnv } from "./mail.ts";
 import { adminSql, instrumentAdmin, watchedBucket } from "./metrics.ts";
 import { purgeSiteCache } from "./purge.ts";
@@ -92,7 +93,13 @@ import {
 } from "./scheduler.ts";
 import { routedSite } from "./site-routes.ts";
 
-export interface AdminEnv extends CommentsEnv, SchedulerEnv, MailEnv, BuildRoomsEnv, AiSearchEnv {
+export interface AdminEnv
+  extends CommentsEnv,
+    FormsEnv,
+    SchedulerEnv,
+    MailEnv,
+    BuildRoomsEnv,
+    AiSearchEnv {
   DB: D1Database;
   BLOBS: R2Bucket;
   /** Workers AI (RFC-0016), bound when cloudhal.json has an `ai` key. */
@@ -283,6 +290,21 @@ async function logPurge(sql: SqlDriver, source: string): Promise<void> {
   }
 }
 
+/** Purges everything of one site through the routed site Worker, or `undefined` without one. */
+function sitePurger(
+  site: ReturnType<typeof routedSite>,
+  token: string | undefined,
+  o: { readonly sql: SqlDriver; readonly source: string; readonly log: (line: string) => void },
+): ((siteId: string) => Promise<void>) | undefined {
+  if (!site || !token) return undefined;
+  return async (siteId) => {
+    const res = await site.fetch(PURGE_URL, sitePurge(token, siteId));
+    await logPurge(o.sql, o.source);
+    o.log(`purge everything for ${o.source} of ${siteId}: ${res.status}`);
+    if (!res.ok) throw new Error(`purge failed: ${res.status}`);
+  };
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export interface AdminWorkerOptions {
@@ -453,16 +475,12 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
                 : PURGE_LIMITS.normalDelayMs,
             ).then(() => flush(siteId)),
           ),
-        ...(siteBinding && purgeToken
-          ? {
-              purgeSite: async (siteId: string) => {
-                const res = await siteBinding.fetch(PURGE_URL, sitePurge(purgeToken, siteId));
-                await logPurge(sql, "comments");
-                log(`purge everything for comments of ${siteId}: ${res.status}`);
-                if (!res.ok) throw new Error(`purge failed: ${res.status}`);
-              },
-            }
-          : {}),
+        purgeSite: sitePurger(siteBinding, purgeToken, { sql, source: "comments", log }),
+      });
+      // RFC-0057: form settings; a change to what pages draw purges the site.
+      const forms = await adminForms(env, sql, {
+        ownHosts: [url.hostname],
+        purgeSite: sitePurger(siteBinding, purgeToken, { sql, source: "forms", log }),
       });
       // Every admin request also flushes what is due (Studio polls every 15–60 s), throttled.
       if (comments && commentsSweepDue()) ctx.waitUntil(flush());
@@ -552,6 +570,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
           : {}),
         analytics: adminAnalytics(env, sql, { log }),
         ...(comments ? { comments } : {}),
+        forms,
         // RFC-0016: settings always; commands only with the binding.
         ai: {
           store: new AiStore(sql),

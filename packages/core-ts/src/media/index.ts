@@ -10,6 +10,7 @@ export * from "./field-refs.ts";
 export * from "./image.ts";
 export * from "./ingest.ts";
 export * from "./placeholders.ts";
+export * from "./post.ts";
 export * from "./refs.ts";
 export * from "./sniff.ts";
 export * from "./svg.ts";

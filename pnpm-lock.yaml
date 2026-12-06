@@ -712,6 +712,9 @@ importers:
       '@cloudhal/core-ts':
         specifier: workspace:*
         version: link:../core-ts
+      '@cloudhal/forms':
+        specifier: workspace:*
+        version: link:../forms
       '@cloudhal/storage':
         specifier: workspace:*
         version: link:../storage
@@ -840,6 +843,9 @@ importers:
       '@cloudhal/core-ts':
         specifier: workspace:*
         version: link:../core-ts
+      '@cloudhal/forms':
+        specifier: workspace:*
+        version: link:../forms
       '@cloudhal/mcp-server':
         specifier: workspace:*
         version: link:../mcp-server

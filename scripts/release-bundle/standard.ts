@@ -32,12 +32,14 @@ export const ADMIN_SECRETS = [
   "CLOUDHAL_SETUP_TOKEN",
   "CLOUDHAL_COMMENTS_KEY",
   "CLOUDHAL_UPLOAD_SECRET",
+  "CLOUDHAL_FORMS_KEY",
 ] as const;
 /** The site Worker's secrets (`SITE_SECRET_KEYS`). */
 export const SITE_SECRETS = [
   "CLOUDHAL_PREVIEW_SECRET",
   "CLOUDHAL_COMMENTS_KEY",
   "CLOUDHAL_PURGE_TOKEN",
+  "CLOUDHAL_FORMS_KEY",
 ] as const;
 
 export const DURABLE_OBJECTS = [

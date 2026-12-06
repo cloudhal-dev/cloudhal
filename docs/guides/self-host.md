@@ -112,6 +112,7 @@ location / {
 | `CLOUDHAL_AUTOMATIONS` | `off` turns scheduled automations off. |
 | `CLOUDHAL_PREVIEW_SECRET` | Also signs the image URLs of Studio's previews (`/api/sites/<site>/preview-media/…`, valid 6 to 12 hours), which Studio serves itself because the site's `/media/…` lives on another host. Unset, a key derived from `BETTER_AUTH_SECRET` signs them. Rotating either only makes open previews reload their images. |
 | `CLOUDHAL_UPLOAD_SECRET` | Optional, at least 32 characters (`_FILE` works too): signs agents' upload links ([agent uploads](agent-uploads.md)). Unset, the preview secret signs them. |
+| `CLOUDHAL_FORMS_KEY` | Optional, at least 32 characters (`_FILE` works too): reader forms (RFC-0057): proof of work, the sealed destination secrets and the rate-limit key. Unset, reader forms stay off; `selfhost secrets` generates one. |
 | `CLOUDHAL_AGENT_UPLOADS`, `CLOUDHAL_AGENT_UPLOAD_BYTES` | `off` turns agents' upload links off; a cap per file in bytes (default 25 MB, at most 100 MB). |
 | `CLOUDHAL_CATALOG_UNKNOWN` | `keep`: writes that add a component name the site does not know keep it and report it instead of the 422 `unknown_component` ([upgrading](../start/upgrading.md#upgrade-a-project)). Until the next minor release. |
 | `CLOUDHAL_SMTP_URL` | The SMTP server for invites and password resets ([mail](#mail)): `smtp://user:password@host:587` (STARTTLS) or `smtps://…:465`. `_FILE` works too. Unset, mail is off. |

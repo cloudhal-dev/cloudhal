@@ -189,6 +189,8 @@ export interface FormsDeps {
   readonly store: SqlFormStore;
   /** Whether `store` can seal secrets (a forms key is configured). */
   readonly secrets: boolean;
+  /** Purges the site's edge cache after a change to how pages draw their Forms (Cloudflare). */
+  readonly purgeSite?: (siteId: string) => Promise<void>;
 }
 
 export type Env = {

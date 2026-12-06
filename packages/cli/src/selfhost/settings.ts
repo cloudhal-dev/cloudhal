@@ -26,7 +26,8 @@ export const REQUIRED_SECRETS = [
  * Secrets the manifest lists that an installation may leave unset (RFC-0048 §2.2: the upload
  * signing key, else the preview secret). Unset, workerd gets an empty value for the binding.
  */
-export const OPTIONAL_SECRETS = ["CLOUDHAL_UPLOAD_SECRET"] as const;
+/** RFC-0057: without `CLOUDHAL_FORMS_KEY` reader forms stay off (an upgrade needs no new secret). */
+export const OPTIONAL_SECRETS = ["CLOUDHAL_UPLOAD_SECRET", "CLOUDHAL_FORMS_KEY"] as const;
 
 /** Read through `_FILE` too, but not handed to the Workers (workerd's own S3 client reads them). */
 const STORE_SECRETS = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"] as const;

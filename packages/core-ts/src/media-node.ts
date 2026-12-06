@@ -55,7 +55,7 @@ export function nodeTransport(options: NodeTransportOptions = {}): FetchTranspor
       return new Promise<TransportResponse>((resolvePromise, reject) => {
         const test = options.testConnect?.(address);
         const common = {
-          method: "GET",
+          method: init.method ?? "GET",
           path: `${url.pathname}${url.search}`,
           headers: { ...init.headers, host: url.host },
           agent: false as const,
@@ -91,7 +91,7 @@ export function nodeTransport(options: NodeTransportOptions = {}): FetchTranspor
             body: Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>,
           });
         });
-        req.end();
+        req.end(init.body);
       });
     },
   };

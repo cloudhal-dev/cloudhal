@@ -25,7 +25,7 @@ const HOOK = {
   url: "https://hooks.example.net/forms",
 };
 
-async function world() {
+async function world(purged?: string[]) {
   const database = new Database(":memory:");
   const sql = new BetterSqlite3Driver(database);
   await migrate(sql, migrations);
@@ -49,7 +49,11 @@ async function world() {
     staff: auth.staff,
     signUp: auth.signUp,
     now: () => new Date(Date.now() + skew),
-    forms: { store: new SqlFormStore(sql, { keyring }), secrets: true },
+    forms: {
+      store: new SqlFormStore(sql, { keyring }),
+      secrets: true,
+      ...(purged ? { purgeSite: async (id: string) => void purged.push(id) } : {}),
+    },
   });
   const siteId = (await seedStarterSite(store, { name: "Forms", slug: "forms" })).id;
   let ip = 1;
@@ -136,6 +140,22 @@ describe("form settings over REST (RFC-0057 §6)", () => {
       turnstile: null,
       webhooks: {},
     });
+  });
+
+  it("purges the site when what pages draw changes, and says so", async () => {
+    const purged: string[] = [];
+    const { call, base, audit, siteId } = await world(purged);
+    const rate = await call("PUT", `${base}/settings`, { rev: 0, rate: 9 });
+    expect(rate.body.purge).toBe("none");
+    expect(purged).toEqual([]);
+    const on = await call("PUT", `${base}/settings`, { rev: 1, enabled: true });
+    expect(on.body.purge).toBe("everything");
+    expect(purged).toEqual([siteId]);
+    const rows = (await audit.list({ siteId })).filter((r) => r.tool === "forms.settings");
+    expect(rows.map((r) => (r.input as { purge?: string }).purge).sort()).toEqual([
+      "everything",
+      "none",
+    ]);
   });
 
   it("asks for a recent sign-in to change destinations or make a signing secret", async () => {

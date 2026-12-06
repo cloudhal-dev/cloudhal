@@ -30,17 +30,25 @@ export interface TransportResponse {
   readonly body: ReadableStream<Uint8Array> | null;
 }
 
+export interface TransportRequest {
+  readonly address?: string;
+  readonly headers: Record<string, string>;
+  readonly signal: AbortSignal;
+  readonly method?: "GET" | "POST";
+  readonly body?: string;
+}
+
 export interface FetchTransport {
   readonly name: string;
   /** True when `request` connects to exactly the `address` it is given (DNS pinning). */
   readonly pins: boolean;
   /** Every A and AAAA address of a name. Without it the transport cannot check addresses. */
   resolve?(hostname: string): Promise<string[]>;
-  /** One GET, never following redirects. `address` is the vetted address to connect to. */
-  request(
-    url: URL,
-    init: { address?: string; headers: Record<string, string>; signal: AbortSignal },
-  ): Promise<TransportResponse>;
+  /**
+   * One request (a GET unless `method` says `POST`, RFC-0057's deliveries), never following
+   * redirects. `address` is the vetted address to connect to.
+   */
+  request(url: URL, init: TransportRequest): Promise<TransportResponse>;
 }
 
 export interface SafeFetchOptions {
@@ -512,10 +520,11 @@ export function workersTransport(
     ...(resolve ? { resolve } : {}),
     async request(url, init) {
       const res = await f(url.toString(), {
-        method: "GET",
+        method: init.method ?? "GET",
         redirect: "manual",
         headers: init.headers,
         signal: init.signal,
+        ...(init.body !== undefined ? { body: init.body } : {}),
       });
       return { status: res.status, headers: res.headers, body: res.body };
     },
