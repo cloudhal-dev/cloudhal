@@ -1,6 +1,7 @@
 # RFC-0053: Reader forms and submissions
 
 - Status: Accepted (2026-12-05, by Halil), with every open question's recommended answer; #424 lists them. Each phase's first implementation PR adds its ADR.
+- Amended by: RFC-0057 (Draft, 2026-12-06): posts are delivered to the owner's destinations and never stored. If it is accepted, §2–§8's store, inbox, read scopes, retention and notifications no longer apply.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-05
 - Related: #413 (§6, §7.2 P6–P8, §8, §9 questions 2 and 6), ADR-0053, RFC-0052 (primitive specs and the markup contract), RFC-0054 (intent table, prompt budget), RFC-0055 (display and navigation primitives), RFC-0051 (catalog contract: compat gate, phase D handshake and 422), RFC-0020 §4 ("Form storage … come with their own RFC"), RFC-0022 §2 (local inputs), RFC-0007 (reader comments: the spam stack reused here), RFC-0005 (roles, I7, I15), ADR-0015 (modes), RFC-0011 (email), RFC-0004 §5.7 (`safeFetch`), RFC-0043 (status pages), RFC-0050 (kit strings)
 - Code read (`origin/main` at `f970adc9`: 0.13.0, with #413 P0 and RFC-0051 phases C, D1, D2 and E merged):
