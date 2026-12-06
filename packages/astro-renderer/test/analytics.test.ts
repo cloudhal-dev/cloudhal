@@ -468,6 +468,27 @@ describe("SiteAnalytics", () => {
     });
   });
 
+  it("classifies by Cloudflare's verified-bot signals before the user agent (RFC-0056 §6)", async () => {
+    const { a, writer } = analytics();
+    const html = () =>
+      new Response("<html></html>", {
+        headers: { "content-type": "text/html", "x-cloudhal-mode": "published" },
+      });
+    const signed = new Request("https://news.example/about", { headers: { "user-agent": CHROME } });
+    Object.defineProperty(signed, "cf", {
+      value: { country: "DE", botManagement: { verifiedBot: true, signedAgent: true } },
+    });
+    await a.render(signed, html(), 5);
+    await a.render(
+      new Request("https://news.example/about", { headers: { "user-agent": CHROME } }),
+      html(),
+      5,
+    );
+    const events = writer.events as AnalyticsEvent[];
+    expect(events[0]).toMatchObject({ device: "bot", crawler: "signed-agent", country: "DE" });
+    expect(events[1]).not.toHaveProperty("crawler");
+  });
+
   it("samples render events past 120 a minute per isolate", async () => {
     const { a, writer } = analytics();
     for (let i = 0; i < 150; i++)

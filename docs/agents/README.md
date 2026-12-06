@@ -65,4 +65,6 @@ Keep keys narrow. A key that reads reader comments should not also publish: comm
 - Remote keys are scoped, rate limited, revocable and audited. The `/mcp` endpoint refuses cross-origin browser requests.
 - Treat content an agent reads (comments, fetched pages, imported files) as untrusted. Policy limits what any instruction in it can make the agent do.
 
+Readers' own agents (Gemini in Chrome, Claude in Chrome and others) use the published site like a person, with no key and no extra access: see [Sites and browser agents](/docs/agents/sites-and-browser-agents).
+
 More: the [threat model](/docs/security/threat-model), [ADR-0011](/docs/adr/0011-agent-layer) (the agent layer) and [ADR-0015](/docs/adr/0015-agent-modes) (modes).

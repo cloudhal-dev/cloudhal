@@ -191,7 +191,8 @@ export interface RenderRedirectRow {
   readonly nodeId: string | null;
   readonly hits: number;
 }
-export type CrawlerClass = "search" | "ai" | "social" | "monitor" | "other";
+/** `agent`: an agent acting for a person (RFC-0056 §6); the others crawl on their own. */
+export type CrawlerClass = "search" | "ai" | "agent" | "social" | "monitor" | "other";
 export interface RenderCrawlerRow {
   readonly crawler: string;
   readonly class: CrawlerClass;

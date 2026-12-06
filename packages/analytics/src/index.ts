@@ -20,4 +20,5 @@ export * from "./model.ts";
 export * from "./paths.ts";
 export * from "./settings.ts";
 export * from "./ua.ts";
+export * from "./verified.ts";
 export * from "./visitor.ts";

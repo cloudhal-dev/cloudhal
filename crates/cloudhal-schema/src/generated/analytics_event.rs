@@ -203,7 +203,7 @@ impl<'de> ::serde::Deserialize<'de> for AnalyticsCountry {
             })
     }
 }
-#[doc = "WAE blob18. A known crawler identified from the user agent (e.g. googlebot, gptbot, claudebot, perplexitybot). The list and each crawler's class (search, AI, social, monitor) live in code."]
+#[doc = "WAE blob18. A known crawler or agent, identified from Cloudflare's verified-bot signals when present and otherwise from the user agent (e.g. googlebot, gptbot, claude-user, signed-agent). The list and each name's class (search, AI, agent acting for a person, social, monitor) live in code. Analytics only: it never decides access."]
 #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[serde(transparent)]
 pub struct AnalyticsCrawlerName(::std::string::String);

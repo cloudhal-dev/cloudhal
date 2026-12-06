@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "kind": "render",
+  "siteId": "site_01HZX8K3Q9ST",
+  "timestamp": "2026-12-07T09:12:44Z",
+  "path": "/contact",
+  "status": 200,
+  "nodeId": "page_01HZX8K3Q9CT",
+  "nodeKind": "page",
+  "country": "DE",
+  "device": "bot",
+  "crawler": "signed-agent",
+  "renderMs": 48
+}

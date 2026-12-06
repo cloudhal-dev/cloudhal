@@ -13,6 +13,7 @@ import type { AnalyticsWriter } from "./model.ts";
 import { hostOfUrl, normaliseBeaconPath, sameSiteHost } from "./paths.ts";
 import type { EffectiveAnalyticsSettings } from "./settings.ts";
 import { classifyUserAgent } from "./ua.ts";
+import { verifiedSignalOf } from "./verified.ts";
 import { hasPrivacySignal, visitorHash } from "./visitor.ts";
 
 export const BEACON_MAX_BYTES = 2048;
@@ -26,6 +27,7 @@ export type BeaconDropReason =
   | "too-large"
   | "no-user-agent"
   | "bot"
+  | "agent"
   | "rate-limited"
   | "invalid-json"
   | "invalid-beacon"
@@ -140,14 +142,18 @@ async function process(request: Request, ctx: BeaconContext): Promise<BeaconOutc
   const length = h.get("content-length");
   if (length !== null && !(Number(length) <= BEACON_MAX_BYTES)) return drop("too-large");
 
-  // 4. agent
+  // 4. agent: Cloudflare's verified-bot signals first (RFC-0056 §6), then the user agent. Page
+  // views are people's; a verified bot or an agent acting for a person is not counted as one
+  // (the answer is the same 204 either way: identity changes what is counted, never the reply).
   const userAgent = h.get("user-agent");
   if (!userAgent?.trim()) return drop("no-user-agent");
   if (userAgent.length > BEACON_MAX_UA) return drop("bot");
-  const ua = classifyUserAgent(userAgent, {
-    mobile: h.get("sec-ch-ua-mobile"),
-    platform: h.get("sec-ch-ua-platform"),
-  });
+  const ua = classifyUserAgent(
+    userAgent,
+    { mobile: h.get("sec-ch-ua-mobile"), platform: h.get("sec-ch-ua-platform") },
+    verifiedSignalOf((request as Request & { cf?: unknown }).cf),
+  );
+  if (ua.crawler?.class === "agent") return drop("agent");
   if (ua.device === "bot") return drop("bot");
 
   const body = await readCapped(request, BEACON_MAX_BYTES);

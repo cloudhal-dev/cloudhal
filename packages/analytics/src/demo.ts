@@ -135,6 +135,9 @@ const CRAWLERS: readonly (readonly [string, number])[] = [
   ["perplexitybot", 8],
   ["ccbot", 6],
   ["applebot", 6],
+  ["chatgpt-user", 5],
+  ["claude-user", 4],
+  ["signed-agent", 3],
 ];
 
 const MISSING = ["/wp-login.php", "/feed.xml", "/posts/old-launch-notes", "/about-us", "/.env"];
