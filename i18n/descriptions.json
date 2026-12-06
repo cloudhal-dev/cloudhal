@@ -16712,6 +16712,26 @@
     "en": "Sending…",
     "note": "A button's words while what it started is under way (a form being sent)."
   },
+  "formError": {
+    "en": "Your answers were not sent. Please try again.",
+    "note": "RFC-0053 §3: a form's note when its answers could not be delivered; the reader may resend."
+  },
+  "formBusy": {
+    "en": "Too many tries right now. Please wait a minute, then send again.",
+    "note": "A form's note when a reader sent too many times in a short while."
+  },
+  "formOff": {
+    "en": "Preview: readers can't send this form until the site's forms are turned on.",
+    "note": "In previews only: why a form's fields are disabled."
+  },
+  "formPrivacy": {
+    "en": "How we use your answers",
+    "note": "The link above a form's send button to the page saying what happens to the answers."
+  },
+  "formTrap": {
+    "en": "Leave this field empty",
+    "note": "The label of a hidden trap field that people never see; only bots fill it in."
+  },
   "needsJavaScript": {
     "en": "This tool needs JavaScript to calculate.",
     "note": "Shown only where JavaScript is off, under a calculator or another tool with fields."
