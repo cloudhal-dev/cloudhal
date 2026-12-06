@@ -11,6 +11,7 @@ import { indexComponents, linkChildren, unreachableFrom } from "./graph.ts";
 import { checkPagePagination, checkPagination } from "./pagination.ts";
 import { checkData, type SurfaceCheck } from "./props.ts";
 import { checkImages, checkMorphsAmbientsSteps, checkOverlays } from "./rules.ts";
+import { checkTables } from "./table.ts";
 import { checkPageVideo, checkVideo } from "./video.ts";
 
 export type { SurfaceCheck } from "./props.ts";
@@ -45,6 +46,7 @@ export function checkSurface(surface: SurfaceSection, catalog: Catalog): Surface
   checkPagination(components, surface.data, issues);
   checkDisplay(components, issues);
   checkVideo(components, issues);
+  checkTables(components, issues);
   const unreachable = unreachableFrom(g, SURFACE_LIMITS.depth);
   checkData(surface.data, issues);
   return { issues, unknown, unreachable };

@@ -147,6 +147,10 @@ export const en = {
   ratingLabel: "{value, plural, one {Rated # out of {max}} other {Rated # out of {max}}}",
   /** How many reviews a rating comes from; # is the count. */
   ratingCount: "{count, plural, one {# review} other {# reviews}}",
+  /** RFC-0055 §10: said after a reader sorts a table; {column} is the column header's text. */
+  tableSortedAscending: "Sorted by {column}, ascending",
+  /** The same, in the other order. */
+  tableSortedDescending: "Sorted by {column}, descending",
   /** RFC-0055 §9: inside a video player, for browsers that cannot play it: a link to the file. */
   videoDownload: "Download the video",
   /** The search form's button, and the search page's title before a search. */

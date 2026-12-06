@@ -596,6 +596,48 @@ const CATALOG_1_2_VIDEO = {
   ],
 };
 
+/**
+ * RFC-0055 §10 (catalog 1.2): a sortable Table's header button (table.1.js) and its status line,
+ * styled by slot. No old copy drew these slots; the table's own `ch-table` rules are unchanged.
+ */
+const SORT = `${V2("table-sort")}`;
+const CATALOG_1_2_TABLE = {
+  [`${V2("table")} [aria-sort="ascending"] > [data-slot="table-sort"]:after`]: [
+    "content",
+    "opacity",
+  ],
+  [`${V2("table")} [aria-sort="descending"] > [data-slot="table-sort"]:after`]: [
+    "content",
+    "opacity",
+  ],
+  [SORT]: [
+    "align-items",
+    "background-color",
+    "border-radius",
+    "border-style",
+    "border-width",
+    "color",
+    "cursor",
+    "display",
+    "font",
+    "gap",
+    "padding",
+  ],
+  [`${SORT}:after`]: ["content", "font-size", "line-height", "opacity"],
+  [`${SORT}:focus-visible`]: ["outline-color", "outline-offset", "outline-style", "outline-width"],
+  [V2("table-status")]: [
+    "border-width",
+    "clip-path",
+    "height",
+    "margin",
+    "overflow",
+    "padding",
+    "position",
+    "white-space",
+    "width",
+  ],
+};
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
   "v0.3.10": {
     ...KIT_LAYOUT,
@@ -612,6 +654,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
     ...CATALOG_1_2_VIDEO,
+    ...CATALOG_1_2_TABLE,
   },
   "v0.4.0": {
     ...KIT_LAYOUT,
@@ -628,6 +671,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
     ...CATALOG_1_2_VIDEO,
+    ...CATALOG_1_2_TABLE,
   },
   "v0.5.0": {
     ...KIT_LAYOUT,
@@ -644,6 +688,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
     ...CATALOG_1_2_VIDEO,
+    ...CATALOG_1_2_TABLE,
   },
   "v0.8.0": {
     ...KIT_LAYOUT,
@@ -660,6 +705,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
     ...CATALOG_1_2_VIDEO,
+    ...CATALOG_1_2_TABLE,
   },
 };
 

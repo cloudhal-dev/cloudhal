@@ -90,6 +90,12 @@
     ],
     "source": "legacy-source"
   },
+  "table": {
+    "version": 1,
+    "sha256": "ac7f635bdee7a779af25aebf8bc3128c41d7b9218eb28272f6b86f62564314b4",
+    "aliases": [],
+    "source": "runtime-src"
+  },
   "tabs": {
     "version": 1,
     "sha256": "899ed06c6154a470dc413008d2a768417cac6366232025a66d33357477dc1bdf",

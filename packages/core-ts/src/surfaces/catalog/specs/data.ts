@@ -183,8 +183,8 @@ export const TABLE = definePrimitive({
         minItems: 1,
         maxItems: 8,
         description: {
-          en: "1–8 columns in order: field and label, then align, format (number, currency, percent, date), digits and hideOnPhone.",
-          tr: "Sırayla 1–8 sütun: field ve label, ardından align, format (number, currency, percent, date), digits ve hideOnPhone.",
+          en: "1–8 columns in order: field and label, then align, format (number, currency, percent, date), digits, hideOnPhone and sortable (a header button readers sort by).",
+          tr: "Sırayla 1–8 sütun: field ve label, ardından align, format (number, currency, percent, date), digits, hideOnPhone ve sortable (okurların sıraladığı başlık düğmesi).",
         },
         items: {
           type: "object",
@@ -199,6 +199,8 @@ export const TABLE = definePrimitive({
             digits: { type: "integer", minimum: 0, maximum: 6 },
             // Left out of the phone card (the first column always shows: it names the row).
             hideOnPhone: { type: "boolean" },
+            // Catalog 1.2 (RFC-0055 §10): the reader may sort by it (table.1.js's header button).
+            sortable: { type: "boolean" },
           },
         },
       },
@@ -220,6 +222,20 @@ export const TABLE = definePrimitive({
         description: {
           en: "Shades every other row, which helps reading across wide tables.",
           tr: "Satırları birer atlayarak gölgeler; geniş tablolarda satırı izlemeyi kolaylaştırır.",
+        },
+      },
+      // Catalog 1.2 (RFC-0055 §10): the server's order, final without JavaScript.
+      sort: {
+        type: "object",
+        additionalProperties: false,
+        required: ["field", "order"],
+        properties: {
+          field: { type: "string", minLength: 1, maxLength: 60 },
+          order: { type: "string", enum: ["ascending", "descending"] },
+        },
+        description: {
+          en: "The rows' order as drawn: field names a column, order ascending or descending (numbers, money, percentages and dates by value, text in the page's language). Columns with sortable: true let readers re-sort.",
+          tr: "Satırların çizildiği sıra: field bir sütunu adlandırır, order ascending ya da descending (sayılar, tutarlar, yüzdeler ve tarihler değerine göre, metin sayfanın diline göre). sortable: true olan sütunları okurlar yeniden sıralayabilir.",
         },
       },
     },
@@ -258,13 +274,21 @@ export const TABLE = definePrimitive({
       "Don't fake a table with Markdown or a Grid of Text",
       "Don't show more than four columns on phones; give the skippable ones hideOnPhone",
     ],
-    a11y: "A native table: caption is its caption element and every column has a header (th scope col). highlight and striped are visual only. On phones the header row is visually hidden and each cell shows its column's label.",
-    noJs: "Everything shows: the table is drawn on the server.",
+    a11y: "A native table: caption is its caption element and every column has a header (th scope col). highlight and striped are visual only. On phones the header row is visually hidden and each cell shows its column's label. A sorted column's header has aria-sort; a sortable one's text is a button, and a status line says how the rows are sorted after each press.",
+    noJs: "Everything shows: the table is drawn on the server, in sort's order; the sort buttons need JavaScript.",
   },
   slot: "table",
+  // RFC-0055 §10: what table.1.js announces after a reader sorts ({column} is the header's text).
+  strings: ["tableSortedAscending", "tableSortedDescending"],
   parts: {
     // The scroll wrapper; the table itself is the `table` part.
     root: { tag: "div", legacyClass: "ch-table-wrap" },
     table: { tag: "table", legacyClass: "ch-table" },
+    // Catalog 1.2: a sortable header's button, drawn by table.1.js around the header's text (with
+    // JavaScript off there is nothing to press and the server's order is final).
+    sort: { tag: "button" },
+    // Catalog 1.2: visually hidden, where table.1.js says how the rows are now sorted. Drawn,
+    // empty, only for a table with a sortable column.
+    status: { tag: "span", role: "status" },
   },
 });

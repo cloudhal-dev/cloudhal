@@ -25,7 +25,8 @@ export type PatternName =
   | "carousel"
   | "tooltip"
   | "tabs"
-  | "switch";
+  | "switch"
+  | "table-sort";
 
 export interface PatternCase {
   readonly pattern: PatternName;
@@ -37,6 +38,25 @@ export interface PatternCase {
   /** The markup version the case is drawn in (RFC-0052 §6); 1 when left out. */
   readonly markup?: MarkupVersion;
 }
+
+/** A Table with sortable columns, sorted by its first (RFC-0055 §10). */
+const SORTABLE = {
+  name: "sortable",
+  values: {
+    columns: [
+      { field: "name", label: "Plan", sortable: true },
+      {
+        field: "price",
+        label: "Price",
+        align: "end",
+        format: "currency",
+        currency: "USD",
+        sortable: true,
+      },
+    ],
+    sort: { field: "name", order: "ascending" },
+  },
+};
 
 /** Each pattern on the primitives that implement it. */
 export const PATTERN_CASES: readonly PatternCase[] = [
@@ -68,6 +88,8 @@ export const PATTERN_CASES: readonly PatternCase[] = [
   },
   // RFC-0055 §8: a native checkbox with role switch, bound so the surface is live.
   { pattern: "switch", primitive: "Switch", variant: "example" },
+  // RFC-0055 §10: sortable columns, sorted by the first; table.1.js draws the header buttons.
+  { pattern: "table-sort", primitive: "Table", variant: "example", props: SORTABLE },
 ];
 
 export interface Mode {
@@ -132,6 +154,13 @@ export const BROKEN: readonly BrokenFixture[] = [
     at: { pattern: "switch", primitive: "Switch", variant: "example" },
     // A cancelled click puts a checkbox back as it was.
     script: `document.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.getAttribute("role") === "switch") e.preventDefault(); }, true);\n`,
+  },
+  {
+    name: "table-sort-dead",
+    breaks: "sort buttons that don't sort",
+    at: { pattern: "table-sort", primitive: "Table", variant: "example", props: SORTABLE },
+    // Stops the click on its way down, before the button's own listener sees it.
+    script: `document.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest('[data-slot="table-sort"]')) e.stopPropagation(); }, true);\n`,
   },
 ];
 

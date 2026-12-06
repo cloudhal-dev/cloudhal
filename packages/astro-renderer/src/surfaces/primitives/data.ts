@@ -4,6 +4,7 @@ import { kitWord } from "../../kit-words.ts";
 import { escapeHtml } from "../../markdown.ts";
 import { defineRenderer, specOf } from "../define.ts";
 import { json, str } from "../markup.ts";
+import { sortKey, sortRows, sortsByNumber } from "./table-sort.ts";
 
 /**
  * RFC-0022 §3: drawn here as SVG; a live surface redraws it when its data changes. The body's
@@ -62,27 +63,58 @@ function cellText(v: unknown, c: Record<string, unknown>, locale: string): strin
 /**
  * RFC-0022 §4: a real table; `data-label` lets the theme stack rows into cards on phones, and
  * `data-phone="hide"` leaves a column out of those cards (never the first, which names the row).
+ * RFC-0055 §10 (catalog 1.2): rows in `sort`'s order with `aria-sort` on that column's header
+ * alone; a `sortable` column's header carries `data-ch-sortable` (`number` or `text`) and, for a
+ * typed column, its cells their sort key (`data-ch-key`), which table.1.js reads; a table with a
+ * sortable column gets the empty status line it speaks in. A table with neither draws as before.
  */
 export const tableHtml = defineRenderer(specOf("Table"), ({ props: p }, ctx) => {
   const locale = ctx.media?.locale ?? "en";
-  const rows = (Array.isArray(p.rows) ? p.rows : []).filter(isRow).slice(0, 200);
   const columns = (Array.isArray(p.columns) ? p.columns : []).filter(isRow).slice(0, 8);
+  const all = (Array.isArray(p.rows) ? p.rows : []).filter(isRow);
+  const rows = sortRows(all, columns, p.sort, locale).slice(0, 200);
+  const sort = isRow(p.sort) ? p.sort : undefined;
   const hl = isRow(p.highlight) ? p.highlight : undefined;
+  const sortable = columns.some((c) => c.sortable === true);
   const extra = (c: Record<string, unknown>, i: number) =>
     `${c.align === "end" ? ' data-align="end"' : ""}${i > 0 && c.hideOnPhone === true ? ' data-phone="hide"' : ""}`;
+  const order = (c: Record<string, unknown>) =>
+    sort && sort.field === c.field
+      ? ` aria-sort="${sort.order === "descending" ? "descending" : "ascending"}"`
+      : "";
+  const sorts = (c: Record<string, unknown>) =>
+    c.sortable === true ? ` data-ch-sortable="${sortsByNumber(c) ? "number" : "text"}"` : "";
   const head = columns
-    .map((c, i) => `<th scope="col"${extra(c, i)}>${escapeHtml(str(c.label))}</th>`)
+    .map(
+      (c, i) =>
+        `<th scope="col"${extra(c, i)}${order(c)}${sorts(c)}>${escapeHtml(str(c.label))}</th>`,
+    )
     .join("");
+  const key = (v: unknown, c: Record<string, unknown>) => {
+    if (c.sortable !== true || !sortsByNumber(c)) return "";
+    const k = sortKey(v, c);
+    return k === undefined ? "" : ` data-ch-key="${k}"`;
+  };
   const body = rows
     .map((r) => {
       const marked = hl && str(r[str(hl.field)]) === str(hl.equals);
       return `<tr${marked ? ' data-highlight="yes"' : ""}>${columns
-        .map(
-          (c, i) =>
-            `<td data-label="${escapeHtml(str(c.label))}"${extra(c, i)}>${escapeHtml(cellText(r[str(c.field)], c, locale))}</td>`,
-        )
+        .map((c, i) => {
+          const v = r[str(c.field)];
+          return `<td data-label="${escapeHtml(str(c.label))}"${extra(c, i)}${key(v, c)}>${escapeHtml(cellText(v, c, locale))}</td>`;
+        })
         .join("")}</tr>`;
     })
     .join("");
-  return `<div${ctx.part("root")}><table${ctx.part("table", p.striped === true ? ' data-striped="yes"' : "")}><caption>${escapeHtml(str(p.caption))}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  // the module fills {column} with the header's text
+  const status = sortable
+    ? `<span${ctx.part("status", ` data-ch-ascending="${ctx.t("tableSortedAscending")}" data-ch-descending="${ctx.t("tableSortedDescending")}"`)}></span>`
+    : "";
+  return `<div${ctx.part("root")}><table${ctx.part("table", p.striped === true ? ' data-striped="yes"' : "")}><caption>${escapeHtml(str(p.caption))}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${status}</div>`;
 });
+
+/** Whether a Table needs table.1.js: one of its columns is sortable. */
+export const tableNeedsModule = (props: unknown): boolean =>
+  isRow(props) &&
+  Array.isArray(props.columns) &&
+  props.columns.some((c) => isRow(c) && c.sortable === true);
