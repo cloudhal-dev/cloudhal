@@ -64,6 +64,7 @@
     "oldPath": "Oud pad",
     "target": "Gaat naar",
     "crawler": "Crawler",
+    "agent": "Agent",
     "kind": "Soort",
     "rendered": "Gerenderde pagina’s"
   },
@@ -219,13 +220,20 @@
     "redirectsNote": "Oude adressen die nog bezoekers brengen, bijvoorbeeld na een gewijzigde slug."
   },
   "crawlers": {
-    "title": "AI- en zoekcrawlers",
+    "title": "Crawlers en agents",
     "cacheMisses": "Alleen cache-missers",
     "description": "Pagina’s die voor crawlers zijn gerenderd als de cache miste; antwoorden uit de cache zijn niet zichtbaar, dus dit zijn ondergrenzen.",
     "empty": "Geen crawler-renders in deze periode",
+    "tabs": {
+      "crawlers": "Crawlers",
+      "agents": "Agents voor personen"
+    },
+    "agentsDescription": "Pagina’s die zijn gerenderd voor agents die namens een persoon handelen, zoals een assistent die een pagina opent waar iemand naar vroeg. Antwoorden uit de cache zijn niet zichtbaar, dus dit zijn ondergrenzen.",
+    "agentsEmpty": "Geen agent-renders in deze periode",
     "classes": {
       "ai": "AI",
       "search": "Zoeken",
+      "agent": "Agent",
       "social": "Sociaal",
       "monitor": "Monitoring",
       "other": "Overig"

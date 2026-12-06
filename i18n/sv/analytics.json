@@ -64,6 +64,7 @@
     "oldPath": "Gammal sökväg",
     "target": "Går till",
     "crawler": "Robot",
+    "agent": "Agent",
     "kind": "Typ",
     "rendered": "Renderade sidor"
   },
@@ -219,13 +220,20 @@
     "redirectsNote": "Gamla adresser som fortfarande ger besökare, till exempel efter en ändrad slug."
   },
   "crawlers": {
-    "title": "AI- och sökrobotar",
+    "title": "Robotar och agenter",
     "cacheMisses": "Endast cachemissar",
     "description": "Sidor som renderades för robotar när cachen missade; cachade svar syns inte, så siffrorna är minimivärden.",
     "empty": "Inga robotrenderingar under perioden",
+    "tabs": {
+      "crawlers": "Robotar",
+      "agents": "Agenter för personer"
+    },
+    "agentsDescription": "Sidor som renderades för agenter som agerar för en person, till exempel en assistent som öppnar en sida som någon frågade om. Cachade svar syns inte, så siffrorna är minimivärden.",
+    "agentsEmpty": "Inga agentrenderingar under perioden",
     "classes": {
       "ai": "AI",
       "search": "Sök",
+      "agent": "Agent",
       "social": "Sociala medier",
       "monitor": "Övervakning",
       "other": "Övriga"

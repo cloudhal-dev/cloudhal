@@ -7542,6 +7542,9 @@
   "analytics.columns.crawler": {
     "en": "Crawler"
   },
+  "analytics.columns.agent": {
+    "en": "Agent"
+  },
   "analytics.columns.kind": {
     "en": "Kind"
   },
@@ -7864,7 +7867,7 @@
     "en": "Old addresses that still bring visitors, for example after a slug change."
   },
   "analytics.crawlers.title": {
-    "en": "AI and search crawlers"
+    "en": "Crawlers and agents"
   },
   "analytics.crawlers.cacheMisses": {
     "en": "Cache misses only"
@@ -7875,11 +7878,26 @@
   "analytics.crawlers.empty": {
     "en": "No crawler renders in this period"
   },
+  "analytics.crawlers.tabs.crawlers": {
+    "en": "Crawlers"
+  },
+  "analytics.crawlers.tabs.agents": {
+    "en": "Agents for people"
+  },
+  "analytics.crawlers.agentsDescription": {
+    "en": "Pages rendered for agents acting for a person, such as an assistant opening a page someone asked about. Cached responses are not seen, so these are lower bounds."
+  },
+  "analytics.crawlers.agentsEmpty": {
+    "en": "No agent renders in this period"
+  },
   "analytics.crawlers.classes.ai": {
     "en": "AI"
   },
   "analytics.crawlers.classes.search": {
     "en": "Search"
+  },
+  "analytics.crawlers.classes.agent": {
+    "en": "Agent"
   },
   "analytics.crawlers.classes.social": {
     "en": "Social"

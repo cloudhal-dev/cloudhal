@@ -64,6 +64,7 @@
     "oldPath": "Eski yol",
     "target": "Hedef",
     "crawler": "Tarayıcı bot",
+    "agent": "Ajan",
     "kind": "Tür",
     "rendered": "Oluşturulan sayfa"
   },
@@ -219,13 +220,20 @@
     "redirectsNote": "Hâlâ ziyaretçi getiren eski adresler; örneğin bir kısa ad değişikliğinden sonra."
   },
   "crawlers": {
-    "title": "Yapay zekâ ve arama botları",
+    "title": "Botlar ve ajanlar",
     "cacheMisses": "Yalnızca önbellek dışı",
     "description": "Önbellekte bulunmadığında botlar için oluşturulan sayfalar; önbellekten verilen yanıtlar görülmez, bu yüzden sayılar alt sınırdır.",
     "empty": "Bu dönemde bot için sayfa oluşturulmadı",
+    "tabs": {
+      "crawlers": "Botlar",
+      "agents": "Kişiler adına ajanlar"
+    },
+    "agentsDescription": "Bir kişi adına çalışan ajanlar için oluşturulan sayfalar; örneğin birinin sorduğu sayfayı açan bir asistan. Önbellekten verilen yanıtlar görülmez, bu yüzden sayılar alt sınırdır.",
+    "agentsEmpty": "Bu dönemde ajan için sayfa oluşturulmadı",
     "classes": {
       "ai": "Yapay zekâ",
       "search": "Arama",
+      "agent": "Ajan",
       "social": "Sosyal",
       "monitor": "İzleme",
       "other": "Diğer"

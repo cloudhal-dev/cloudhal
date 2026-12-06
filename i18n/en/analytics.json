@@ -64,6 +64,7 @@
     "oldPath": "Old path",
     "target": "Goes to",
     "crawler": "Crawler",
+    "agent": "Agent",
     "kind": "Kind",
     "rendered": "Pages rendered"
   },
@@ -219,13 +220,20 @@
     "redirectsNote": "Old addresses that still bring visitors, for example after a slug change."
   },
   "crawlers": {
-    "title": "AI and search crawlers",
+    "title": "Crawlers and agents",
     "cacheMisses": "Cache misses only",
     "description": "Pages rendered for crawlers when the cache missed; cached responses are not seen, so these are lower bounds.",
     "empty": "No crawler renders in this period",
+    "tabs": {
+      "crawlers": "Crawlers",
+      "agents": "Agents for people"
+    },
+    "agentsDescription": "Pages rendered for agents acting for a person, such as an assistant opening a page someone asked about. Cached responses are not seen, so these are lower bounds.",
+    "agentsEmpty": "No agent renders in this period",
     "classes": {
       "ai": "AI",
       "search": "Search",
+      "agent": "Agent",
       "social": "Social",
       "monitor": "Monitor",
       "other": "Other"

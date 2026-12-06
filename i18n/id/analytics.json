@@ -64,6 +64,7 @@
     "oldPath": "Path lama",
     "target": "Menuju ke",
     "crawler": "Crawler",
+    "agent": "Agen",
     "kind": "Jenis",
     "rendered": "Halaman dirender"
   },
@@ -219,13 +220,20 @@
     "redirectsNote": "Alamat lama yang masih mendatangkan pengunjung, misalnya setelah slug diubah."
   },
   "crawlers": {
-    "title": "Crawler AI dan pencarian",
+    "title": "Crawler dan agen",
     "cacheMisses": "Hanya cache miss",
     "description": "Halaman yang dirender untuk crawler saat cache tidak mengenai; respons dari cache tidak terlihat, jadi ini adalah batas bawah.",
     "empty": "Tidak ada render crawler dalam periode ini",
+    "tabs": {
+      "crawlers": "Crawler",
+      "agents": "Agen untuk orang"
+    },
+    "agentsDescription": "Halaman yang dirender untuk agen yang bertindak atas nama seseorang, seperti asisten yang membuka halaman yang ditanyakan seseorang. Respons dari cache tidak terlihat, jadi ini adalah batas bawah.",
+    "agentsEmpty": "Tidak ada render agen dalam periode ini",
     "classes": {
       "ai": "AI",
       "search": "Pencarian",
+      "agent": "Agen",
       "social": "Sosial",
       "monitor": "Pemantau",
       "other": "Lainnya"

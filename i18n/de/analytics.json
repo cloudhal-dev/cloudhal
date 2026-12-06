@@ -64,6 +64,7 @@
     "oldPath": "Alter Pfad",
     "target": "Führt zu",
     "crawler": "Crawler",
+    "agent": "Agent",
     "kind": "Art",
     "rendered": "Gerenderte Seiten"
   },
@@ -219,13 +220,20 @@
     "redirectsNote": "Alte Adressen, die noch Besucher bringen, zum Beispiel nach einer Slug-Änderung."
   },
   "crawlers": {
-    "title": "KI- und Such-Crawler",
+    "title": "Crawler und Agenten",
     "cacheMisses": "Nur Cache-Fehltreffer",
     "description": "Seiten, die für Crawler gerendert wurden, wenn der Cache nicht traf; zwischengespeicherte Antworten sind nicht sichtbar, das sind also Untergrenzen.",
     "empty": "Keine Crawler-Renderings in diesem Zeitraum",
+    "tabs": {
+      "crawlers": "Crawler",
+      "agents": "Agenten für Personen"
+    },
+    "agentsDescription": "Seiten, die für Agenten gerendert wurden, die für eine Person handeln, etwa ein Assistent, der eine Seite öffnet, nach der jemand gefragt hat. Zwischengespeicherte Antworten sind nicht sichtbar, das sind also Untergrenzen.",
+    "agentsEmpty": "Keine Agenten-Renderings in diesem Zeitraum",
     "classes": {
       "ai": "KI",
       "search": "Suche",
+      "agent": "Agent",
       "social": "Soziale Medien",
       "monitor": "Monitoring",
       "other": "Sonstige"

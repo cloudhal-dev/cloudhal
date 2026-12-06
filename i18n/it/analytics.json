@@ -64,6 +64,7 @@
     "oldPath": "Vecchio percorso",
     "target": "Porta a",
     "crawler": "Crawler",
+    "agent": "Agente",
     "kind": "Tipo",
     "rendered": "Pagine renderizzate"
   },
@@ -219,13 +220,20 @@
     "redirectsNote": "Vecchi indirizzi che portano ancora visitatori, per esempio dopo il cambio di uno slug."
   },
   "crawlers": {
-    "title": "Crawler di IA e ricerca",
+    "title": "Crawler e agenti",
     "cacheMisses": "Solo cache miss",
     "description": "Pagine renderizzate per i crawler quando la cache non aveva una risposta; le risposte in cache non sono visibili, quindi questi sono valori minimi.",
     "empty": "Nessun rendering per crawler in questo periodo",
+    "tabs": {
+      "crawlers": "Crawler",
+      "agents": "Agenti per persone"
+    },
+    "agentsDescription": "Pagine renderizzate per agenti che agiscono per conto di una persona, come un assistente che apre una pagina richiesta da qualcuno. Le risposte in cache non sono visibili, quindi questi sono valori minimi.",
+    "agentsEmpty": "Nessun rendering per agenti in questo periodo",
     "classes": {
       "ai": "IA",
       "search": "Ricerca",
+      "agent": "Agente",
       "social": "Social",
       "monitor": "Monitoraggio",
       "other": "Altro"

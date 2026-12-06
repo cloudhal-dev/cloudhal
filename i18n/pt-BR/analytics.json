@@ -64,6 +64,7 @@
     "oldPath": "Caminho antigo",
     "target": "Vai para",
     "crawler": "Rastreador",
+    "agent": "Agente",
     "kind": "Tipo",
     "rendered": "Páginas renderizadas"
   },
@@ -219,13 +220,20 @@
     "redirectsNote": "Endereços antigos que ainda trazem visitantes, por exemplo após uma mudança de slug."
   },
   "crawlers": {
-    "title": "Rastreadores de IA e de busca",
+    "title": "Rastreadores e agentes",
     "cacheMisses": "Só falhas de cache",
     "description": "Páginas renderizadas para rastreadores quando o cache falhou; respostas em cache não são vistas, então estes são limites mínimos.",
     "empty": "Nenhuma renderização para rastreadores neste período",
+    "tabs": {
+      "crawlers": "Rastreadores",
+      "agents": "Agentes de pessoas"
+    },
+    "agentsDescription": "Páginas renderizadas para agentes que agem em nome de uma pessoa, como um assistente que abre uma página sobre a qual alguém perguntou. Respostas em cache não são vistas, então estes são limites mínimos.",
+    "agentsEmpty": "Nenhuma renderização para agentes neste período",
     "classes": {
       "ai": "IA",
       "search": "Busca",
+      "agent": "Agente",
       "social": "Social",
       "monitor": "Monitoramento",
       "other": "Outro"

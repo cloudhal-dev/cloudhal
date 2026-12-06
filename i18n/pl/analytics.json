@@ -64,6 +64,7 @@
     "oldPath": "Stara ścieżka",
     "target": "Prowadzi do",
     "crawler": "Robot",
+    "agent": "Agent",
     "kind": "Rodzaj",
     "rendered": "Wyrenderowane strony"
   },
@@ -219,13 +220,20 @@
     "redirectsNote": "Stare adresy, które wciąż przyprowadzają odwiedzających, np. po zmianie sluga."
   },
   "crawlers": {
-    "title": "Roboty AI i wyszukiwarek",
+    "title": "Roboty i agenci",
     "cacheMisses": "Tylko chybienia pamięci podręcznej",
     "description": "Strony wyrenderowane dla robotów, gdy zabrakło ich w pamięci podręcznej; odpowiedzi z pamięci podręcznej nie są widoczne, więc to wartości minimalne.",
     "empty": "Brak renderowań dla robotów w tym okresie",
+    "tabs": {
+      "crawlers": "Roboty",
+      "agents": "Agenci ludzi"
+    },
+    "agentsDescription": "Strony wyrenderowane dla agentów działających w imieniu osoby, na przykład asystenta, który otwiera stronę, o którą ktoś zapytał. Odpowiedzi z pamięci podręcznej nie są widoczne, więc to wartości minimalne.",
+    "agentsEmpty": "Brak renderowań dla agentów w tym okresie",
     "classes": {
       "ai": "AI",
       "search": "Wyszukiwarki",
+      "agent": "Agent",
       "social": "Społecznościowe",
       "monitor": "Monitoring",
       "other": "Inne"
