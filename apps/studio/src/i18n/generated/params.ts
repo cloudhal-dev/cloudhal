@@ -340,6 +340,14 @@ export interface MessageParams {
   "fields.usedBy.shownBy": { languages: string | number };
   "fields.usedBy.subField": { field: string | number; sub: string | number };
   "forgotPassword.sent": { email: string | number };
+  "formsSettings.destinations.editLabel": { label: string | number };
+  "formsSettings.destinations.removeLabel": { label: string | number };
+  "formsSettings.destinations.someForms": { count: number };
+  "formsSettings.fields.urlHint.formEndpoint": { hosts: string | number };
+  "formsSettings.protection.secretSavedOn": { date: string | number };
+  "formsSettings.secret.dialogTitle": { label: string | number };
+  "formsSettings.secret.savedOn": { date: string | number };
+  "formsSettings.test.status": { status: string | number };
   "gating.abilities.activity.all": { roles: string | number; role: string | number };
   "gating.abilities.agents.manage": { roles: string | number; role: string | number };
   "gating.abilities.ai.invoke": { roles: string | number; role: string | number };

@@ -6,6 +6,7 @@ import { CHROME_SETTINGS_SECTION } from "./ChromeSettings.tsx";
 import { COLLECTION_SETTINGS_SECTION } from "./CollectionSettings.tsx";
 import { COMMENT_SETTINGS_SECTION } from "./CommentSettings.tsx";
 import { DESIGN_RULES_SECTION } from "./DesignRulesSettings.tsx";
+import { FORM_SETTINGS_SECTION } from "./FormSettings.tsx";
 import { GLOSSARY_SETTINGS_SECTION } from "./GlossarySettings.tsx";
 import { LANGUAGE_SETTINGS_SECTION } from "./LanguageSettings.tsx";
 import { SCHEDULE_SETTINGS_SECTION } from "./ScheduleSettings.tsx";
@@ -19,6 +20,7 @@ export const SETTINGS_SECTIONS = [
   DESIGN_RULES_SECTION,
   ANALYTICS_SETTINGS_SECTION,
   COMMENT_SETTINGS_SECTION,
+  FORM_SETTINGS_SECTION,
   SCHEDULE_SETTINGS_SECTION,
   AI_SETTINGS_SECTION,
   LANGUAGE_SETTINGS_SECTION,
@@ -27,10 +29,21 @@ export const SETTINGS_SECTIONS = [
 ] as const;
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
 
+/** The lazy namespaces the page's section titles come from (`useT(...SETTINGS_NAMESPACES)`). */
+export const SETTINGS_NAMESPACES = [
+  "analyticsSettings",
+  "commentsSettings",
+  "formsSettings",
+  "scheduleSettings",
+  "aiSettings",
+  "appearance",
+] as const;
+
 /** Sections whose title comes from their own namespace; the rest are `siteSettings.sections.*`. */
 const TITLES = {
   [ANALYTICS_SETTINGS_SECTION]: "analyticsSettings.title",
   [COMMENT_SETTINGS_SECTION]: "commentsSettings.title",
+  [FORM_SETTINGS_SECTION]: "formsSettings.title",
   [SCHEDULE_SETTINGS_SECTION]: "scheduleSettings.title",
   [AI_SETTINGS_SECTION]: "aiSettings.title",
   [CHROME_SETTINGS_SECTION]: "appearance.chrome.title",

@@ -233,4 +233,31 @@ describe("form settings over REST (RFC-0057 §6)", () => {
     const del = await call("DELETE", `${base}/settings/secrets/turnstile`);
     expect(del.body).toEqual({ name: "turnstile", deleted: true });
   });
+
+  it("serves the local operator on a server without accounts (studio --no-auth)", async () => {
+    const database = new Database(":memory:");
+    const sql = new BetterSqlite3Driver(database);
+    await migrate(sql, migrations);
+    const store = new SiteGraphStore({ sql, blobs: new MemoryBlobStore() });
+    await store.init();
+    const audit = new AuditLog(sql);
+    const keyring = await formKeyring({ key: "forms-settings-test-key-0123456789abcdefghij" });
+    const app = createApi({
+      store,
+      audit,
+      requireAuth: false,
+      forms: { store: new SqlFormStore(sql, { keyring }), secrets: true },
+    });
+    const siteId = (await seedStarterSite(store, { name: "Local", slug: "local" })).id;
+    const base = `${ORIGIN}/api/sites/${siteId}/forms`;
+    expect((await app.request(`${base}/settings`)).status).toBe(200);
+    const put = await app.request(`${base}/settings`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ rev: 0, enabled: true, destinations: [HOOK] }),
+    });
+    expect(put.status).toBe(200);
+    const rows = (await audit.list({ siteId })).filter((r) => r.tool === "forms.settings");
+    expect(rows).toHaveLength(1);
+  });
 });

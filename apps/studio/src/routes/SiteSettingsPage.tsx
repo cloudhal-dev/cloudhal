@@ -46,12 +46,17 @@ import { ConflictBanner } from "../components/ConflictBanner.tsx";
 import { SiteCrumbs } from "../components/Crumbs.tsx";
 import { DesignRulesSettingsSection } from "../components/DesignRulesSettings.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
+import { FormSettingsSection } from "../components/FormSettings.tsx";
 import { ReadOnly, ViewOnlyBanner } from "../components/Gating.tsx";
 import { GlossarySettingsSection } from "../components/GlossarySettings.tsx";
 import { LanguageSettingsSection } from "../components/LanguageSettings.tsx";
 import { ScheduleSettingsSection, TimeZoneField } from "../components/ScheduleSettings.tsx";
 import { SettingRow, SettingsLayout, SettingsSection } from "../components/Settings.tsx";
-import { SETTINGS_SECTIONS, sectionTitleKey } from "../components/settings-sections.ts";
+import {
+  SETTINGS_NAMESPACES,
+  SETTINGS_SECTIONS,
+  sectionTitleKey,
+} from "../components/settings-sections.ts";
 import { useToast } from "../components/Toast.ts";
 import { useGate } from "../components/useMe.ts";
 import { formatDate, useI18n, useT } from "../i18n/index.tsx";
@@ -800,13 +805,7 @@ function PreviewLinksSection({
 
 /** Site › Settings (DESIGN.md §2c settings template, §2k). */
 export function SiteSettingsPage() {
-  const t = useT(
-    "analyticsSettings",
-    "commentsSettings",
-    "scheduleSettings",
-    "aiSettings",
-    "appearance",
-  );
+  const t = useT(...SETTINGS_NAMESPACES);
   const { siteId } = useParams({ from: "/sites/$siteId" });
   const site = useQuery({ queryKey: ["site", siteId], queryFn: () => api.sites.get(siteId) });
   const instance = useQuery({ queryKey: ["instance"], queryFn: api.instance });
@@ -845,6 +844,7 @@ export function SiteSettingsPage() {
         <AnalyticsSettingsSection siteId={siteId} />
         {/* Reader comments (RFC-0007 §14): comments.read to see, comments.settings to change. */}
         <CommentSettingsSection siteId={siteId} />
+        <FormSettingsSection siteId={siteId} />
         {/* Schedules (RFC-0008 §15.1): scheduler health, kill switch, daily cap. */}
         <ScheduleSettingsSection siteId={siteId} />
         {/* In-editor AI (RFC-0016): content readers see it; site:settings changes it. */}
