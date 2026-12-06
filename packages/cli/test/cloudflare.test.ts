@@ -108,6 +108,8 @@ describe("Site Worker on workerd", () => {
     // agent-written content cannot bring scripts: CSP on every HTML response, no inline scripts
     expect(res.headers.get("content-security-policy")).toContain("script-src 'self'");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    // RFC-0056 §5: no page offers browser agents tools yet
+    expect(res.headers.get("permissions-policy")).toBe("tools=()");
     // no inline JavaScript; JSON-LD is a data block (not executed, not subject to script-src)
     expect(html).not.toMatch(/<script(?![^>]*\b(?:src=|type="application\/ld\+json"))[^>]*>/);
     expect(html).toContain('<script type="application/ld+json">');

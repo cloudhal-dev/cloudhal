@@ -43,6 +43,8 @@ export interface Clip {
 export interface Tab {
   /** Calls `window.__a11y.<fn>(...args)` in the page; arguments and result as JSON. */
   call<T>(fn: string, ...args: unknown[]): Promise<T>;
+  /** Evaluates a script in the page, awaiting a promise; the result as JSON. */
+  evaluate<T>(expression: string): Promise<T>;
   key(name: KeyName): Promise<void>;
   /** Types text into the focused field, as an input method commits it (`input` events). */
   type(text: string): Promise<void>;
@@ -195,6 +197,9 @@ export async function openTab(browser: Browser, url: string, view: View): Promis
     async call<T>(fn: string, ...args: unknown[]) {
       const list = args.map((a) => JSON.stringify(a ?? null)).join(",");
       return (await evaluate(`window.__a11y.${fn}(${list})`, true))?.value as T;
+    },
+    async evaluate<T>(expression: string) {
+      return (await evaluate(expression, true))?.value as T;
     },
     async key(name) {
       for (const event of keyEvents(name)) await s("Input.dispatchKeyEvent", event);

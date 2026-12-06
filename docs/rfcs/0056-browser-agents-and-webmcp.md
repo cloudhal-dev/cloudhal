@@ -1,6 +1,6 @@
 # RFC-0056: Browser agents and WebMCP
 
-- Status: Accepted (2026-12-06, by Halil), scoped to visitor sites, with every open question's recommended answer (§"Decisions"). Phase A's first implementation PR adds the ADR.
+- Status: Accepted (2026-12-06, by Halil), scoped to visitor sites, with every open question's recommended answer (§"Decisions"). ADR-0058 records it.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-06
 - Related: RFC-0052 (markup contract, `PrimitiveSpec`, runtime-module pipeline), RFC-0053 (reader forms), RFC-0054 (intents, docs), RFC-0055 (kit search upgrades), RFC-0021 (`render_page`), RFC-0006 (analytics, crawler classes), RFC-0007 (comments, proof of work), `docs/security/threat-model.md` promises 4 and 8.
 - Code read (`origin/main` at `9f74731d`, 0.13.0 plus RFC-0052–0055 docs):

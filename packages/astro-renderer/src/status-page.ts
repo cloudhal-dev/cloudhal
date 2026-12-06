@@ -1,11 +1,13 @@
 /**
  * Status pages (RFC-0043 §1): the one page a site answers with when it cannot show its pages —
  * not published yet, in maintenance, unavailable, failed, or behind an expired preview link —
- * with the right status code, `Retry-After`, `no-store` and its own CSP. Pure and Worker-safe:
- * it imports only the catalog and the template, takes an injected clock, and never throws (a
- * broken input degrades to the English page). Where it is served: `cloudflare-entry.ts` before
- * Astro, `status-middleware.ts` in `cloudhal dev`, and the starter's routes as their fallback.
+ * with the right status code, `Retry-After`, `no-store`, its own CSP and `tools=()` (RFC-0056
+ * §5). Pure and Worker-safe: it imports only the catalog, the template and the header policies,
+ * takes an injected clock, and never throws (a broken input degrades to the English page). Where
+ * it is served: `cloudflare-entry.ts` before Astro, `status-middleware.ts` in `cloudhal dev`, and
+ * the starter's routes as their fallback.
  */
+import { TOOLS_POLICY } from "./csp.ts";
 import {
   messageHtml,
   type StatusDir,
@@ -262,7 +264,11 @@ export function statusHeaders(
   const retry = retryAfter(state, input);
   if (retry) headers.set("retry-after", retry);
   if (NOINDEX.has(state)) headers.set("x-robots-tag", "noindex");
-  if (contentType.startsWith("text/html")) headers.set("content-security-policy", csp);
+  if (contentType.startsWith("text/html")) {
+    headers.set("content-security-policy", csp);
+    // RFC-0056 §5: a status page never offers browser agents tools.
+    headers.set("permissions-policy", TOOLS_POLICY);
+  }
   return headers;
 }
 

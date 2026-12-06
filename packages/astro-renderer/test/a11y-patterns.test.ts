@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { AGENT_SCRIPT } from "../../../scripts/a11y-patterns/agent.ts";
 import { BROKEN, MODES, PATTERN_CASES, plan } from "../../../scripts/a11y-patterns/cases.ts";
 import {
   type Bitmap,
@@ -267,6 +268,13 @@ describe("the planned pages (RFC-0052 §8: the gallery, platform.css, the module
     expect(BROKEN.length).toBeGreaterThan(0);
     expect(typeof runPatterns).toBe("function");
     for (const b of BROKEN) expect(scripts.get(`/a11y/fixtures/${b.name}.js`)).toBe(b.script);
+  });
+
+  it("runs render_page's agent checks after their prelude, as one script (RFC-0056 §2)", () => {
+    // Constructing a Function parses the source without running it (tests only).
+    expect(() => new Function(`return ${AGENT_SCRIPT};`)).not.toThrow();
+    expect(AGENT_SCRIPT).toContain("const settled = performance.now();");
+    expect(AGENT_SCRIPT).toContain('add("agent-occluded"');
   });
 
   it("draws each case from the gallery with its served modules and no inline script", () => {

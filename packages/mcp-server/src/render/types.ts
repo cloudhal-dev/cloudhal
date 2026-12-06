@@ -44,6 +44,8 @@ export interface RenderCheck {
   examples: string[];
   /** The widths it failed at. */
   widths: number[];
+  /** Its group, for the grouped checks (`agent`, RFC-0056 §2). */
+  group?: RenderCheckGroup;
 }
 
 export const RENDER_CHECK_IDS = [
@@ -99,8 +101,35 @@ export const RENDER_CHECK_IDS = [
   "override-slots",
   // RFC-0052 §6: a markup-2 tablist the tabs module never bound (data-ch-pending after load).
   "tabs-module",
+  // RFC-0056 §2, the agent group: the page as a browser agent reads it. A link, button or widget
+  // with no accessible name.
+  "agent-name",
+  // RFC-0056 §2: an autocomplete value outside HTML's autofill grammar.
+  "agent-autocomplete",
+  // RFC-0056 §2: a control another element covers at its centre point.
+  "agent-occluded",
+  // RFC-0056 §2: layout shift above 0.1 before the page settled.
+  "agent-cls",
+  // RFC-0056 §2–§3: a WebMCP form (toolname) that is incomplete, over budget or submits itself.
+  "agent-tool-form",
 ] as const;
 export type RenderCheckId = (typeof RENDER_CHECK_IDS)[number];
+
+/** Check groups (RFC-0056 §2): `agent` holds the checks of how a browser agent reads the page. */
+export const RENDER_CHECK_GROUPS = {
+  agent: ["agent-name", "agent-autocomplete", "agent-occluded", "agent-cls", "agent-tool-form"],
+} as const satisfies Record<string, readonly RenderCheckId[]>;
+export type RenderCheckGroup = keyof typeof RENDER_CHECK_GROUPS;
+
+/** The group a check belongs to, if any. */
+export function checkGroup(id: RenderCheckId): RenderCheckGroup | undefined {
+  for (const [group, ids] of Object.entries(RENDER_CHECK_GROUPS) as [
+    RenderCheckGroup,
+    readonly RenderCheckId[],
+  ][])
+    if (ids.includes(id)) return group;
+  return undefined;
+}
 
 export interface RenderShot {
   width: number;

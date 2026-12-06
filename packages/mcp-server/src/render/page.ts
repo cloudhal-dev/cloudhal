@@ -1,6 +1,7 @@
 /** `renderPage`: checks at each width (one page per width), then the screenshots. */
 import { RENDER_CHECK_SCRIPT } from "./checks/index.ts";
 import {
+  checkGroup,
   type PageRenderer,
   RENDER_CHECK_IDS,
   type RenderCheck,
@@ -118,7 +119,15 @@ export function mergeChecks(
 ): RenderCheck[] {
   const multi = perWidth.length > 1;
   return RENDER_CHECK_IDS.map((id) => {
-    const merged: RenderCheck = { id, ok: true, count: 0, examples: [], widths: [] };
+    const group = checkGroup(id);
+    const merged: RenderCheck = {
+      id,
+      ok: true,
+      count: 0,
+      examples: [],
+      widths: [],
+      ...(group ? { group } : {}),
+    };
     for (const { width, checks } of perWidth) {
       const c = checks.find((x) => x.id === id);
       if (!c || c.count === 0) continue;

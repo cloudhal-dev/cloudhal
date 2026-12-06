@@ -42,6 +42,8 @@ export interface HeadMeta {
   dir?: "ltr" | "rtl";
   /** `<link rel="alternate" hreflang>`: every language version, itself and `x-default` included. */
   alternates?: Array<{ locale: string; href: string }>;
+  /** RFC-0056 §2: `<link rel="alternate" type="text/plain">`, the locale's `llms.txt` when served. */
+  llms?: string;
 }
 
 /** The public origin: the site's primary domain when it has one, else where the request came in. */

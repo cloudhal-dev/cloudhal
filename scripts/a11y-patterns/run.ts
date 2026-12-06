@@ -1,8 +1,10 @@
 /**
  * RFC-0052 §8's Chrome tier: one run. Plans the pages, serves them, launches Chrome, and checks
- * each pattern case in each mode, then each broken fixture; collects problems, the steps' ARIA
- * diffs and the page's CSP violations. Opens one page at a time (CI runners are small).
+ * each pattern case in each mode, then each broken fixture; collects problems (render_page's
+ * agent checks among them, RFC-0056 §2), the steps' ARIA diffs and the page's CSP violations.
+ * Opens one page at a time (CI runners are small).
  */
+import { agentProblems } from "./agent.ts";
 import { type Browser, launchBrowser, openTab } from "./browser.ts";
 import { caseName, modeName, type PlannedPage, plan } from "./cases.ts";
 import { createContext, stopped } from "./context.ts";
@@ -34,6 +36,9 @@ async function checkPage(browser: Browser, origin: string, page: PlannedPage): P
   const ctx = createContext(tab, page.mode.dir === "rtl");
   let error: string | undefined;
   try {
+    // RFC-0056 §2: the page as a browser agent reads it, before any key moves it (real cases
+    // only, so a broken fixture is caught by its own pattern).
+    if (!page.broken) for (const p of await agentProblems(tab)) ctx.problems.add(p);
     await withTimeout(PATTERNS[page.pc.pattern](ctx), CASE_MS, `${label} (${base.mode})`);
   } catch (e) {
     if (e !== stopped) error = e instanceof Error ? e.message : String(e);

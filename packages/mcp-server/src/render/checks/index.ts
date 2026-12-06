@@ -5,12 +5,14 @@
  * One async function in the page, assembled from ordered parts that share its locals: the
  * prelude defines the helpers (`add`, `describe`, `visible`, `imgs`, `W`, `H`); the motion part
  * scrolls the page once and defines `frame`, which the navigation and component parts use; the
- * component part ends back at the top. Keep the order.
+ * component part ends back at the top, and the agent part (RFC-0056 §2), which needs only the
+ * prelude, walks the page again and ends there too. Keep the order.
  *
  * Every part is a `String.raw` template, so a backslash in the page's code (`/\s/`) reaches the
  * page as written: in a plain template `\s` arrives as `s` and `\b` as a control character, and
  * Biome's useless-escape fix deleted the backslash (test/render-script.test.ts checks this).
  */
+import { AGENT_CHECKS } from "./agent.ts";
 import { COMPONENT_CHECKS } from "./components.ts";
 import { CONTENT_CHECKS } from "./content.ts";
 import { CONTRAST_CHECKS } from "./contrast.ts";
@@ -32,6 +34,7 @@ export const RENDER_CHECK_SCRIPT = [
   MOTION_CHECKS,
   NAVIGATION_CHECKS,
   COMPONENT_CHECKS,
+  AGENT_CHECKS,
   "  return ids.map((id) => out[id]);",
   "})()",
 ].join("\n");

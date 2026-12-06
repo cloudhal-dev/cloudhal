@@ -1,5 +1,6 @@
 /**
- * In-page checks, part of `RENDER_CHECK_SCRIPT`: Shared helpers (W, H, ids, out, describe, add, visible), lazy images, fonts, finished entrances.
+ * In-page checks, part of `RENDER_CHECK_SCRIPT`: Shared helpers (W, H, ids, out, describe, add, visible), lazy images, fonts, finished entrances,
+ * then `settled`.
  * Plain source text, run inside the page; it shares the script's locals (see ./index.ts).
  */
 import { RENDER_CHECK_IDS } from "../types.ts";
@@ -61,4 +62,6 @@ export const PRELUDE = String.raw`  const W = document.documentElement.clientWid
       Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))),
       new Promise((r) => setTimeout(r, 2500)),
     ]);
+  // When the page had settled (images, fonts, entrances): RFC-0056's agent-cls counts shifts until then.
+  const settled = performance.now();
 `;

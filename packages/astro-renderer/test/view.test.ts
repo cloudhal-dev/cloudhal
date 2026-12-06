@@ -255,6 +255,35 @@ describe("loadView: views", () => {
   });
 });
 
+describe("loadView: agents' discovery (RFC-0056 §2)", () => {
+  it("links llms.txt only where kit mode serves it", async () => {
+    expect(asView((await view("/")).v).head.llms).toBeUndefined();
+    const served = { ...options(), config: { ...config(), kit: { routes: { llms: true } } } };
+    expect(asView((await view("/", served)).v).head.llms).toBe("https://blog.example/llms.txt");
+    const off = { ...options(), config: { ...config(), kit: { routes: { rss: true } } } };
+    expect(asView((await view("/", off)).v).head.llms).toBeUndefined();
+  });
+
+  it("adds a SearchAction to the home page's WebSite when search answers", async () => {
+    const home = asView((await view("/")).v);
+    const site = home.head.jsonLd.find(
+      (d) => (d as Record<string, unknown>)["@type"] === "WebSite",
+    );
+    expect(site).toBeDefined();
+    const action = (site as Record<string, unknown>).potentialAction;
+    // live mode searches, so the header has its search form and the WebSite its action
+    expect(home.layout.search).toBeDefined();
+    expect(action).toEqual({
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: "https://blog.example/search?q={search_term_string}",
+      },
+      "query-input": "required name=search_term_string",
+    });
+  });
+});
+
 describe("loadView: words (RFC-0050 §3)", () => {
   /** A theme with only its own words: the kit's come from the catalog. */
   const lean = (): ViewOptions => ({
