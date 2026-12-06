@@ -52,9 +52,8 @@ export const usableFormsKey = (secret: string | undefined): secret is string =>
 
 export interface SiteFormsOptions {
   readonly siteId: string;
-  /** `CLOUDHAL_FORMS_KEY`, and the previous key while one is being rotated. */
+  /** `CLOUDHAL_FORMS_KEY` (key rotation is a later step: one key, version 1). */
   readonly secret: string | undefined;
-  readonly previousSecret?: string | undefined;
   /** The settings store; it gets the keyring to open the stored secrets. */
   readonly store: (keyring: FormKeyring) => Promise<SqlFormStore>;
   readonly site: () => Promise<Site | undefined>;
@@ -127,10 +126,7 @@ export class SiteForms {
   }
 
   #keyring(): Promise<FormKeyring> {
-    this.#ring ??= formKeyring({
-      key: this.#o.secret as string,
-      ...(usableFormsKey(this.#o.previousSecret) ? { previous: this.#o.previousSecret } : {}),
-    });
+    this.#ring ??= formKeyring({ key: this.#o.secret as string });
     this.#ring.catch(() => {
       this.#ring = undefined;
     });

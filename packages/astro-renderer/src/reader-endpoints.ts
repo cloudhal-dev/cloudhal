@@ -36,11 +36,9 @@ export interface ReaderEnv {
   /**
    * Reader forms (RFC-0057): the deployment secret the form keys come from (proof of work, sealed
    * destination secrets, the rate-limit key). Without a usable one forms are off: the endpoints
-   * answer `404` and Forms draw disabled. `CLOUDHAL_FORMS_KEY_PREVIOUS` opens secrets sealed
-   * under the key before a rotation.
+   * answer `404` and Forms draw disabled.
    */
   CLOUDHAL_FORMS_KEY?: string;
-  CLOUDHAL_FORMS_KEY_PREVIOUS?: string;
   /** Optional Workers Rate Limiting binding for form posts, keyed by `formRateLimitKey`. */
   FORMS_RL?: CommentsRateLimit;
   /** `send_email` binding for `mailbox` destinations (verified recipients only). */
@@ -128,7 +126,6 @@ export class ReaderEndpoints {
     const forms = new SiteForms({
       siteId,
       secret: env.CLOUDHAL_FORMS_KEY,
-      previousSecret: env.CLOUDHAL_FORMS_KEY_PREVIOUS,
       store: async (keyring) => {
         store ??= new SqlFormStore(sql(), { keyring });
         return store;
