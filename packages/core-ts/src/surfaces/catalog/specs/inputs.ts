@@ -650,7 +650,7 @@ export const RADIO_GROUP = definePrimitive({
     topics: ["inputs", "calculators"],
     dont: [
       "Don't fake a choice with Buttons or Text → RadioGroup or Toggle",
-      "Don't use RadioGroup when several options can be on → Checkboxes",
+      "Don't use RadioGroup when several options can be on → CheckboxGroup",
     ],
     a11y: "A fieldset whose legend is the label, one native radio per option inside its own label; arrow keys move the choice. help is tied to the group with aria-describedby.",
     noJs: "The options can be chosen, but nothing that depends on the choice changes; the surface shows a note that the tool needs JavaScript.",

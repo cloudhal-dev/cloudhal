@@ -5,6 +5,7 @@ import { countCalls } from "../bindings/values.ts";
 import type { Catalog } from "../catalog/index.ts";
 import { isObj, SURFACE_LIMITS } from "../shared.ts";
 import { checkCarousels } from "./carousel.ts";
+import { checkChoices } from "./choices.ts";
 import { checkComponent } from "./component.ts";
 import { checkDisplay } from "./display.ts";
 import { indexComponents, linkChildren, unreachableFrom } from "./graph.ts";
@@ -45,6 +46,7 @@ export function checkSurface(surface: SurfaceSection, catalog: Catalog): Surface
   checkMorphsAmbientsSteps(g);
   checkPagination(components, surface.data, issues);
   checkDisplay(components, issues);
+  checkChoices(components, issues);
   checkVideo(components, issues);
   checkTables(components, issues);
   const unreachable = unreachableFrom(g, SURFACE_LIMITS.depth);

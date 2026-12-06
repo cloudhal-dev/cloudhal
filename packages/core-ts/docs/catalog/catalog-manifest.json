@@ -56,9 +56,10 @@
     "Video",
     "TextArea",
     "DateField",
-    "Fieldset"
+    "Fieldset",
+    "CheckboxGroup"
   ],
   "omit": [],
   "blocks": [],
-  "hash": "24bce49358998a17ebc978d80dbff3764076e8cf9bb4a6426f2f4fedad100a29"
+  "hash": "d028857ba502510145db4d3a2c0682f640c4e2ce61a20db87a0f5cdde0888d03"
 }

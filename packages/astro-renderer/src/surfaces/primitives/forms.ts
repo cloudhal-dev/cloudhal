@@ -1,12 +1,14 @@
 /**
- * RFC-0053 §1 stage A: TextArea, DateField and Fieldset. The two fields are native controls
- * inside their label, with the field helper's help and error (`fieldExtras`); a live surface's
- * runtime writes what the reader types or picks to the bound path, as it does for TextField.
+ * RFC-0053 §1 stage A: TextArea, DateField, CheckboxGroup and Fieldset. The fields are native
+ * controls with the field helper's help and error (`fieldExtras`); a live surface's runtime writes
+ * what the reader types, picks or ticks to the bound path, as it does for TextField.
  */
 import { isDay } from "@cloudhal/core-ts/blocks";
 import { escapeHtml } from "../../markdown.ts";
 import { defineRenderer, specOf } from "../define.ts";
 import { CHILDREN, fieldExtras, model, str } from "../markup.ts";
+
+const isObj = (o: unknown): o is Record<string, unknown> => typeof o === "object" && o !== null;
 
 const int = (v: unknown, lo: number, hi: number, d: number) =>
   Number.isInteger(v) ? Math.min(hi, Math.max(lo, Number(v))) : d;
@@ -34,6 +36,31 @@ export const dateFieldHtml = defineRenderer(specOf("DateField"), (node, ctx) => 
     return isDay(v) ? ` ${k}="${v}"` : "";
   };
   return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><input${ctx.part("input", ` type="date" id="${id}"`)}${at("min")}${at("max")} value="${isDay(str(p.value)) ? str(p.value) : ""}"${model(node)}${x.attrs}>${x.help}${x.error}</label>`;
+});
+
+/**
+ * One native checkbox per option in a fieldset named by its legend. In a live surface each box
+ * carries `data-ch-many` (the group's `maxItems`, 0 for none): the runtime ticks the boxes whose
+ * value is in the bound list, writes the ticked values in the options' order, and disables the
+ * unticked boxes once `maxItems` are ticked. The server draws the same from the data.
+ */
+export const checkboxGroupHtml = defineRenderer(specOf("CheckboxGroup"), (node, ctx) => {
+  const p = node.props;
+  const x = fieldExtras(node, ctx);
+  const options = (Array.isArray(p.options) ? p.options : []).slice(0, 12).filter(isObj);
+  const chosen = new Set(Array.isArray(p.value) ? p.value.map(str) : []);
+  const max = int(p.maxItems, 0, 12, 0);
+  const full = max > 0 && options.filter((o) => chosen.has(str(o.value))).length >= max;
+  const bound = model(node);
+  const many = bound ? ` data-ch-many="${max}"` : "";
+  const boxes = options
+    .map((o, i) => {
+      const on = chosen.has(str(o.value));
+      const state = `${on ? " checked" : ""}${full && !on ? " disabled" : ""}`;
+      return `<label${ctx.part("option", "", i)}><input${ctx.part("input", ` type="checkbox" value="${escapeHtml(str(o.value))}"${state}${bound}${many}`, i)}><span>${escapeHtml(str(o.label))}</span></label>`;
+    })
+    .join("");
+  return `<fieldset${ctx.part("root", x.attrs)}><legend${ctx.part("label")}>${escapeHtml(str(p.label))}</legend><span${ctx.part("options")}>${boxes}</span>${x.help}${x.error}</fieldset>`;
 });
 
 /** The legend names the group; help, under it, describes it. */

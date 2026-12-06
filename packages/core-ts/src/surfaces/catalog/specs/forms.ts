@@ -1,8 +1,9 @@
 /**
  * RFC-0053 §1 stage A (catalog 1.2): the field primitives reader forms add, in local mode first.
  * TextArea and DateField are inputs (`traits.input`) that write to the surface's data in the
- * reader's browser, like TextField; each sets RFC-0052's `traits.formControl`, which stage B's
- * form checks read. Fieldset groups fields under a legend. Nothing here is sent anywhere until
+ * reader's browser, like TextField, and CheckboxGroup writes the list of ticked options' values;
+ * each sets RFC-0052's `traits.formControl`, which stage B's form checks read. Fieldset groups
+ * fields under a legend. Nothing here is sent anywhere until
  * stage B's Form exists. `name`, `required` and `autocomplete` follow on every field (P6c).
  */
 import { label, schema } from "../props.ts";
@@ -183,6 +184,128 @@ export const DATE_FIELD = definePrimitive({
     root: { tag: "label" },
     label: { tag: "span" },
     input: { tag: "input" },
+    help: { tag: "span" },
+    error: { tag: "span" },
+  },
+});
+
+/** How many boxes may be ticked, at least or at most. */
+const count = (en: string, tr: string) => ({
+  type: "integer" as const,
+  minimum: 0,
+  maximum: 12,
+  description: { en, tr },
+});
+
+export const CHECKBOX_GROUP = definePrimitive({
+  name: "CheckboxGroup",
+  title: { en: "Checkbox group", tr: "Onay kutusu grubu" },
+  description: {
+    en: "Any number of a few labelled options; the ticked ones' values are written as a list to value's path (bind it: {path}).",
+    tr: "Birkaç etiketli seçenekten istenen kadarı; işaretlilerin value'ları liste olarak value'nun yoluna yazılır ({path} ile bağlayın).",
+  },
+  category: "interactive",
+  props: schema(
+    {
+      label: {
+        ...label(80),
+        description: {
+          en: "The question, shown as the group's legend and read by screen readers (e.g. Toppings).",
+          tr: "Soru; grubun başlığı olarak görünür, ekran okuyucular okur (ör. Malzemeler).",
+        },
+      },
+      value: {
+        type: "array",
+        maxItems: 12,
+        items: { type: "string", minLength: 1, maxLength: 60 },
+        description: {
+          en: "The ticked options' values, in the options' order; bind it ({path}) to a list in the data, [] for none, so length or visible can read it.",
+          tr: "İşaretli seçeneklerin value'ları, seçenek sırasıyla; length veya visible okuyabilsin diye verideki bir listeye {path} ile bağlayın, hiçbiri için [].",
+        },
+      },
+      options: {
+        type: "array",
+        minItems: 2,
+        maxItems: 12,
+        description: {
+          en: "The 2–12 options: value is what a ticked box writes (unique), label what the reader sees.",
+          tr: "2–12 seçenek: value işaretli kutunun yazdığıdır (benzersiz), label okurun gördüğüdür.",
+        },
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["value", "label"],
+          properties: {
+            value: { type: "string", minLength: 1, maxLength: 60 },
+            label: { type: "string", minLength: 1, maxLength: 80 },
+          },
+        },
+      },
+      minItems: count(
+        "The fewest boxes the reader should tick; bind invalid to a check on length to say so.",
+        "Okurun işaretlemesi gereken en az kutu; bunu söylemek için invalid'i length üzerinde bir denetime bağlayın.",
+      ),
+      maxItems: count(
+        "The most boxes the reader may tick; once that many are ticked, the others are disabled.",
+        "Okurun işaretleyebileceği en çok kutu; o kadarı işaretlenince diğerleri devre dışı kalır.",
+      ),
+      help: {
+        ...help,
+        description: {
+          en: "A line under the options saying how to choose (e.g. Pick up to three); screen readers read it with the group.",
+          tr: "Seçeneklerin altında nasıl seçileceğini söyleyen satır (ör. En çok üç tane seçin); ekran okuyucular grupla birlikte okur.",
+        },
+      },
+      invalid,
+      error,
+    },
+    ["label", "value", "options"],
+  ),
+  children: "none",
+  example: {
+    props: {
+      label: "Toppings",
+      value: { path: "/toppings" },
+      options: [
+        { value: "cheese", label: "Cheese" },
+        { value: "olives", label: "Olives" },
+        { value: "basil", label: "Basil" },
+      ],
+      maxItems: 2,
+    },
+  },
+  since: "1.2",
+  stability: "experimental",
+  intent: {
+    job: "decide",
+    needs: [
+      "let the reader tick any of a few labelled options",
+      "pick extras or interests that change a result",
+    ],
+    not: "exactly one option → RadioGroup; one yes/no → Checkbox",
+    suggestFor: ["MultiSelect", "CheckboxList", "Checkboxes"],
+    cues: ["choose several", "select all that apply", "extras", "interests", "toppings"],
+  },
+  docs: {
+    summary:
+      "Native checkboxes in a fieldset: any of 2–12 labelled options, the ticked values written as a list to the path value is bound to.",
+    tier: "extended",
+    topics: ["inputs", "forms", "calculators"],
+    dont: [
+      "Don't use several Checkboxes for one question → CheckboxGroup",
+      "Don't use CheckboxGroup when only one option can be on → RadioGroup",
+    ],
+    a11y: "A fieldset whose legend is the label, one native checkbox per option inside its own label; help and error are tied to the group with aria-describedby, and invalid sets aria-invalid. Boxes past maxItems are disabled, never hidden.",
+    noJs: "The boxes can be ticked, but nothing that depends on them changes and maxItems is not enforced; the surface shows a note that the tool needs JavaScript.",
+  },
+  slot: "checkbox-group",
+  traits: { input: { model: "value" }, formControl: true },
+  parts: {
+    root: { tag: "fieldset" },
+    label: { tag: "legend" },
+    options: { tag: "span" },
+    option: { tag: "label" },
+    input: { tag: "input", native: ["checked"] },
     help: { tag: "span" },
     error: { tag: "span" },
   },

@@ -3,12 +3,15 @@
  * linear on adversarial input, hard rule 13), the date functions `daysBetween` and `age`, the
  * reader-form deny-list, and the fold helpers' new home in core-ts.
  */
+import type { SurfaceComponent } from "@cloudhal/core-contracts";
 import { describe, expect, it } from "vitest";
+import type { PropsIssue } from "../src/blocks.ts";
 import { FORMAT_CHECKS, isDay } from "../src/prop-formats.ts";
 import { ageOn, daysBetween, parseDay } from "../src/surfaces/bindings/dates.ts";
 import { isSurfaceEmail } from "../src/surfaces/bindings/email.ts";
 import { resolveValue } from "../src/surfaces/bindings/resolve.ts";
 import { SURFACE_FUNCTIONS } from "../src/surfaces/bindings/values.ts";
+import { checkChoices } from "../src/surfaces/checks/choices.ts";
 import {
   FORM_DENY_LIST_VERSION,
   FORM_DENY_WORDS,
@@ -145,5 +148,38 @@ describe("the date prop format (RFC-0053 §1, DateField)", () => {
     for (const v of ["2026-02-30", "2025-02-29", "2026-13-01", "2026-12-6", "2026-12-06T10:00", ""])
       expect(isDay(v), v).toBe(false);
     expect(FORMAT_CHECKS.date?.[0]("2026-12-06")).toBe(true);
+  });
+});
+
+describe("CheckboxGroup's rules (RFC-0053 §1)", () => {
+  const group = (props: Record<string, unknown>) => {
+    const issues: PropsIssue[] = [];
+    checkChoices([{ id: "g", component: "CheckboxGroup", props } as SurfaceComponent], issues);
+    return issues;
+  };
+  const options = [
+    { value: "a", label: "A" },
+    { value: "b", label: "B" },
+    { value: "c", label: "C" },
+  ];
+
+  it("takes unique values and minItems ≤ maxItems ≤ the options", () => {
+    expect(group({ options, minItems: 1, maxItems: 3 })).toEqual([]);
+    expect(group({ options, minItems: 3 })).toEqual([]);
+  });
+
+  it("refuses a repeated value, too high a maxItems and a minItems above it", () => {
+    expect(
+      group({ options: [...options, { value: "a", label: "Again" }], maxItems: 5, minItems: 2 }),
+    ).toEqual([
+      { path: "/components/0/props/options/3/value", message: "unique among the options" },
+      { path: "/components/0/props/maxItems", message: "at most the number of options (4)" },
+    ]);
+    expect(group({ options, minItems: 2, maxItems: 1 })).toEqual([
+      { path: "/components/0/props/minItems", message: "at most maxItems (1)" },
+    ]);
+    expect(group({ options, minItems: 4 })).toEqual([
+      { path: "/components/0/props/minItems", message: "at most the number of options (3)" },
+    ]);
   });
 });

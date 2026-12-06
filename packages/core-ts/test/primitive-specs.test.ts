@@ -74,6 +74,7 @@ const LATER = [
   "TextArea",
   "DateField",
   "Fieldset",
+  "CheckboxGroup",
 ];
 const ORDER = [...ORDER_1_0, ...LATER];
 
@@ -150,6 +151,7 @@ describe("primitive specs", () => {
       "Switch",
       "TextArea",
       "DateField",
+      "CheckboxGroup",
     ]);
     expect(INPUT_MODEL).toEqual({
       NumberField: "value",
@@ -159,7 +161,8 @@ describe("primitive specs", () => {
       Switch: "checked",
       TextArea: "value",
       DateField: "value",
+      CheckboxGroup: "value",
     });
-    expect([...FORM_CONTROLS]).toEqual(["TextArea", "DateField"]);
+    expect([...FORM_CONTROLS]).toEqual(["TextArea", "DateField", "CheckboxGroup"]);
   });
 });
