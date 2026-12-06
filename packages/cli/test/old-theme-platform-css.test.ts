@@ -525,7 +525,7 @@ const CATALOG_1_2_DISPLAY = {
 };
 
 /**
- * RFC-0053 §1 stage A (catalog 1.2): TextArea, DateField and Fieldset, styled by slot. No old copy
+ * RFC-0053 §1 stage A (catalog 1.2): TextArea, DateField, Fieldset and CheckboxGroup, styled by slot. No old copy
  * drew these slots, so every copy gains all of it and nothing it draws today changes.
  */
 const FIELD = ["align-content", "display", "gap"];
@@ -570,6 +570,23 @@ const CATALOG_1_2_FORMS = {
   ],
   [V2("fieldset-label")]: ["--tw-font-weight", "font-weight", "padding"],
   [V2("fieldset-content")]: ["display", "gap", "padding-top"],
+  [V2("checkbox-group")]: [
+    "border-style",
+    "border-width",
+    "display",
+    "gap",
+    "margin",
+    "min-width",
+    "padding",
+  ],
+  [V2("checkbox-group-label")]: [...FIELD_LABEL, "padding"],
+  [V2("checkbox-group-options")]: ["display", "flex-direction", "gap"],
+  [V2("checkbox-group-option")]: ["align-items", "cursor", "display", "gap", "width"],
+  [`${V2("checkbox-group-option")}:has(:disabled)`]: ["cursor", "opacity"],
+  [V2("checkbox-group-input")]: ["accent-color", "height", "width"],
+  [V2("checkbox-group-help")]: FIELD_HELP,
+  [V2("checkbox-group-error")]: ERROR,
+  [`${V2("checkbox-group-error")}:empty`]: ["display"],
 };
 
 /**

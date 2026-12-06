@@ -2357,6 +2357,67 @@
       display: grid;
     }
 
+    :where(.ch-surface, .ch-kit) [data-slot="checkbox-group"] {
+      gap: calc(var(--ch-space-unit, .25rem) * 1.5);
+      border-style: var(--tw-border-style);
+      border-width: 0;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      display: grid;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="checkbox-group-label"] {
+      font-size: .875rem;
+      line-height: var(--tw-leading, calc(1.25 / .875));
+      --tw-font-weight: 500;
+      padding: 0;
+      font-weight: 500;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="checkbox-group-options"] {
+      gap: calc(var(--ch-space-unit, .25rem) * 1.5);
+      flex-direction: column;
+      display: flex;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="checkbox-group-option"] {
+      cursor: pointer;
+      align-items: center;
+      gap: calc(var(--ch-space-unit, .25rem) * 2);
+      width: fit-content;
+      display: flex;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="checkbox-group-option"]:has(:disabled) {
+      cursor: not-allowed;
+      opacity: .6;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="checkbox-group-input"] {
+      width: calc(var(--ch-space-unit, .25rem) * 4);
+      height: calc(var(--ch-space-unit, .25rem) * 4);
+      accent-color: var(--ch-color-brand);
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="checkbox-group-help"] {
+      font-size: .875rem;
+      line-height: var(--tw-leading, calc(1.25 / .875));
+      color: var(--ch-color-text-muted);
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="checkbox-group-error"] {
+      font-size: .875rem;
+      line-height: var(--tw-leading, calc(1.25 / .875));
+      --tw-font-weight: 500;
+      color: oklch(50.5% .213 27.518);
+      font-weight: 500;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="checkbox-group-error"]:empty {
+      display: none;
+    }
+
     .ch-radio {
       gap: calc(var(--ch-space-unit, .25rem) * 1.5);
       border-style: var(--tw-border-style);

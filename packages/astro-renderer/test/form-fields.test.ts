@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * RFC-0053 P6b: TextArea, DateField and Fieldset in local mode. The two fields are native controls
+ * RFC-0053 P6b: TextArea, DateField, Fieldset and (P6b-2) CheckboxGroup in local mode. The two fields are native controls
  * inside their label, with help and error tied by `aria-describedby`; bound with `value: {path}`,
  * the interaction runtime writes what the reader types or picks, and `daysBetween`/`age` compute
  * with a picked day. Fieldset is a native fieldset named by its legend.
@@ -13,10 +13,18 @@ import { renderSurface } from "../src/surfaces.ts";
 interface El {
   textContent: string | null;
   value: string;
+  checked: boolean;
+  disabled: boolean;
   dispatchEvent(event: unknown): boolean;
 }
 const dom = globalThis as unknown as {
-  document: { body: { innerHTML: string; querySelector(s: string): El | null } };
+  document: {
+    body: {
+      innerHTML: string;
+      querySelector(s: string): El | null;
+      querySelectorAll(s: string): Iterable<El>;
+    };
+  };
   Event: new (type: string, init?: { bubbles?: boolean }) => unknown;
 };
 
@@ -164,5 +172,76 @@ describe("Fieldset (RFC-0053 §1)", () => {
       `<fieldset data-slot="fieldset" aria-describedby="${ID}-help"><legend data-slot="fieldset-label">Trip</legend><span data-slot="fieldset-help" id="${ID}-help">Both days are included.</span><div data-slot="fieldset-content">`,
     );
     expect(html).toContain('data-slot="date-field"');
+  });
+});
+
+describe("CheckboxGroup (RFC-0053 §1)", () => {
+  const OPTIONS = [
+    { value: "cheese", label: "Cheese" },
+    { value: "olives", label: "Olives" },
+    { value: "basil", label: "Basil" },
+  ];
+
+  it("is a fieldset of native checkboxes, ticked from the bound list, disabled past maxItems", () => {
+    const html = one(
+      "CheckboxGroup",
+      {
+        label: "Toppings",
+        value: { path: "/t" },
+        options: OPTIONS,
+        maxItems: 1,
+        help: "Pick one.",
+      },
+      { t: ["olives"] },
+    );
+    const box = (v: string, state: string) =>
+      `<input data-slot="checkbox-group-input" type="checkbox" value="${v}"${state} data-ch-model="/t" data-ch-many="1">`;
+    expect(html).toContain(
+      `<fieldset data-slot="checkbox-group" aria-describedby="${ID}-help"><legend data-slot="checkbox-group-label">Toppings</legend><span data-slot="checkbox-group-options"><label data-slot="checkbox-group-option">${box("cheese", " disabled")}<span>Cheese</span></label><label data-slot="checkbox-group-option">${box("olives", " checked")}<span>Olives</span></label>`,
+    );
+    expect(html).toContain(
+      `<span data-slot="checkbox-group-help" id="${ID}-help">Pick one.</span>`,
+    );
+  });
+
+  it("writes the ticked values in the options' order and keeps maxItems in the browser", () => {
+    dom.document.body.innerHTML = renderSurface(
+      surface(
+        [
+          { id: "root", component: "Stack", children: ["g", "n"] },
+          {
+            id: "g",
+            component: "CheckboxGroup",
+            props: { label: "Toppings", value: { path: "/t" }, options: OPTIONS, maxItems: 2 },
+          },
+          {
+            id: "n",
+            component: "Text",
+            props: { text: { call: "length", args: { value: { path: "/t" } } } },
+          },
+        ] as SurfaceComponent[],
+        { t: [] },
+      ),
+    );
+    new Function(SURFACE_SCRIPT.code)();
+    const boxes = [...dom.document.body.querySelectorAll('input[type="checkbox"]')];
+    const count = () => dom.document.body.querySelector('[data-slot="text"]')?.textContent;
+    const tick = (b: El | undefined) => {
+      if (!b) return;
+      b.checked = !b.checked;
+      b.dispatchEvent(new dom.Event("change", { bubbles: true }));
+    };
+    tick(boxes[2]);
+    tick(boxes[0]);
+    expect(count()).toContain("2");
+    expect(boxes.map((b) => [b.checked, b.disabled])).toEqual([
+      [true, false],
+      [false, true],
+      [true, false],
+    ]);
+    tick(boxes[2]);
+    expect(count()).toContain("1");
+    expect(boxes[1]?.disabled).toBe(false);
+    dom.document.body.innerHTML = "";
   });
 });

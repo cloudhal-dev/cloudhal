@@ -188,6 +188,36 @@ button.ch-button--secondary {
 :where(.ch-surface, .ch-kit) [data-slot="fieldset-content"] {
   @apply grid gap-4 pt-1;
 }
+/* RFC-0053 §1: CheckboxGroup, one checkbox per option under a legend; a disabled box (past
+   maxItems) is dimmed, never hidden. */
+:where(.ch-surface, .ch-kit) [data-slot="checkbox-group"] {
+  @apply m-0 grid min-w-0 gap-1.5 border-0 p-0;
+}
+:where(.ch-surface, .ch-kit) [data-slot="checkbox-group-label"] {
+  @apply p-0 text-sm font-medium;
+}
+:where(.ch-surface, .ch-kit) [data-slot="checkbox-group-options"] {
+  @apply flex flex-col gap-1.5;
+}
+:where(.ch-surface, .ch-kit) [data-slot="checkbox-group-option"] {
+  @apply flex w-fit cursor-pointer items-center gap-2;
+}
+:where(.ch-surface, .ch-kit) [data-slot="checkbox-group-option"]:has(:disabled) {
+  @apply cursor-not-allowed opacity-60;
+}
+:where(.ch-surface, .ch-kit) [data-slot="checkbox-group-input"] {
+  @apply size-4;
+  accent-color: var(--ch-color-brand);
+}
+:where(.ch-surface, .ch-kit) [data-slot="checkbox-group-help"] {
+  @apply text-sm text-zinc-600;
+}
+:where(.ch-surface, .ch-kit) [data-slot="checkbox-group-error"] {
+  @apply text-sm font-medium text-red-700;
+}
+:where(.ch-surface, .ch-kit) [data-slot="checkbox-group-error"]:empty {
+  display: none;
+}
 .ch-radio {
   @apply m-0 grid min-w-0 gap-1.5 border-0 p-0;
 }

@@ -35,8 +35,9 @@ const BEFORE: Record<string, readonly string[]> = {
   b33e24cf5e81: ["prefs.1"],
   // RFC-0055 §11: search-option parts and data-active (search.2).
   "345c1e6ad3b9": ["search.1", "search.2"],
-  // RFC-0053 §1: surface.14 checks email linearly and adds daysBetween and age.
-  c5104919af1e: Array.from({ length: 14 }, (_, i) => `surface.${i + 1}`),
+  // RFC-0053 §1: surface.15, CheckboxGroup's boxes share one list (surface.14: linear email,
+  // daysBetween and age).
+  ab04926fbd65: Array.from({ length: 15 }, (_, i) => `surface.${i + 1}`),
   // RFC-0052 §6 (P3a): the tabs module.
   "899ed06c6154": ["tabs.1"],
   // Catalog 1.1: a static Slider's shown value and its aria-valuetext.

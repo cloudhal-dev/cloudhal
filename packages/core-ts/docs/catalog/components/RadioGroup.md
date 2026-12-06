@@ -57,4 +57,4 @@ The options can be chosen, but nothing that depends on the choice changes; the s
 ## Don't
 
 - Don't fake a choice with Buttons or Text → RadioGroup or Toggle
-- Don't use RadioGroup when several options can be on → Checkboxes
+- Don't use RadioGroup when several options can be on → CheckboxGroup

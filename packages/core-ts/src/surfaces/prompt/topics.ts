@@ -30,7 +30,7 @@ const TOPICS: Partial<Record<TopicId, Topic>> = {
     '- A data key may load entries: {"$source":"entries","query":{"collection":"posts","filter":"category:news","sort":"newest","limit":6}}. Body surfaces cannot.',
   ],
   inputs: () => [
-    '- Inputs (NumberField, TextField, TextArea, DateField, Checkbox, RadioGroup, Switch) write only to the surface\'s data in the reader\'s browser: bind value (checked for Checkbox and Switch) with {"path"}, start it in `data` ("" for an empty number), give every input a label, and show the computed result next to it. Buttons may `append` text to a value (keypads) or `set` a computed value, e.g. {"action":"set","path":"/display","value":{"call":"calculate","args":{"expression":{"path":"/display"}}}}.',
+    '- Inputs (NumberField, TextField, TextArea, DateField, Checkbox, CheckboxGroup, RadioGroup, Switch) write only to the surface\'s data in the reader\'s browser: bind value (checked for Checkbox and Switch) with {"path"}, start it in `data` ("" for an empty number), give every input a label, and show the computed result next to it. Buttons may `append` text to a value (keypads) or `set` a computed value, e.g. {"action":"set","path":"/display","value":{"call":"calculate","args":{"expression":{"path":"/display"}}}}.',
   ],
   calculators: () => [
     "- Compute, don't promise: a total, a price for N seats or a result from the reader's choices is a call, never text such as \"calculated at checkout\". " +
@@ -68,7 +68,7 @@ const TOPICS: Partial<Record<TopicId, Topic>> = {
     ...bodyBlockLines(catalog),
   ],
   forms: () => [
-    '- Fields keep what the reader types or picks in the browser; nothing is sent anywhere. TextArea takes several lines (rows 2–12, maxLength up to 5000), TextField one. DateField writes the chosen day as "YYYY-MM-DD" ("" until one is picked, so start the data at ""); min and max are days too.',
+    '- Fields keep what the reader types or picks in the browser; nothing is sent anywhere. TextArea takes several lines (rows 2–12, maxLength up to 5000), TextField one. DateField writes the chosen day as "YYYY-MM-DD" ("" until one is picked, so start the data at ""); min and max are days too. CheckboxGroup writes the values of the ticked options as a list (start it at []); maxItems disables the rest once reached, and {"call":"length","args":{"value":{"path":"/picked"}}} counts them.',
     '- Count with days: {"call":"daysBetween","args":{"from":{"path":"/start"},"to":{"path":"/end"}}} and {"call":"age","args":{"birth":{"path":"/born"}}}. Leave out to (or on) for the reader\'s today; never write today into the data.',
     "- Group related fields (an address, a trip) in a Fieldset whose label is the legend; never a Fieldset around one field. Every field has a label; help says what to enter; bind invalid to a check to show error. Never ask for passwords, card numbers, one-time codes or ID numbers.",
   ],

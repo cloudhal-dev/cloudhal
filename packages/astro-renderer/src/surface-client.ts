@@ -15,6 +15,9 @@
  * - RFC-0053 §1 (surface.14): `email` is a linear scanner (the same as core-ts's
  *   `isSurfaceEmail`), and `daysBetween` and `age` count from the reader's own date when a date
  *   argument is missing;
+ * - RFC-0053 §1 (surface.15): a CheckboxGroup's boxes (`data-ch-many="<maxItems>"`) share one
+ *   bound list: each is ticked while its value is in it, a tick writes the ticked values in the
+ *   options' order, and once `maxItems` are ticked the other boxes are disabled;
  * - RFC-0025 25d: a copy (or a share that copies the link) says so with the words the page's
  *   announcer (`[data-ch-toasts]`, a live region) carries in `data-copied` and `data-link-copied`.
  *   Where the page has RFC-0055 §11's `[data-slot=toast-region]` (surface.13), `toast.<n>.js` is
@@ -126,8 +129,8 @@ const render=()=>{for(const el of root.querySelectorAll("[data-ch-text]"))el.tex
 for(const el of root.querySelectorAll("[data-ch-visible]"))el.hidden=!cond(json(el,"data-ch-visible"),d,loc);
 charts(root,d,loc);tables(root,d,loc);
 for(const el of root.querySelectorAll("[data-ch-invalid]"))el.setAttribute("aria-invalid",truthy(val(json(el,"data-ch-invalid"),d,loc))?"true":"false");
-for(const el of root.querySelectorAll("[data-ch-model]")){const v=get(d,el.getAttribute("data-ch-model"));if(el.type==="radio")el.checked=el.value===txt(v);else if(el.type==="checkbox")el.checked=truthy(v);else if(v!==undefined&&document.activeElement!==el)el.value=txt(v);}};
-const write=(e)=>{const el=e.target instanceof Element?e.target.closest("[data-ch-model]"):null;if(!el||!root.contains(el)||(el.type==="radio"&&!el.checked))return;put(d,el.getAttribute("data-ch-model"),el.type==="checkbox"?el.checked:el.type==="number"?(el.value===""?"":num(el.value)):el.type==="range"?num(el.value):el.value);render();};
+for(const el of root.querySelectorAll("[data-ch-model]")){const v=get(d,el.getAttribute("data-ch-model"));if(el.type==="radio")el.checked=el.value===txt(v);else if(el.hasAttribute("data-ch-many")){const l=Array.isArray(v)?v:[];const mx=+el.getAttribute("data-ch-many");el.checked=l.includes(el.value);el.disabled=!el.checked&&mx>0&&l.length>=mx;}else if(el.type==="checkbox")el.checked=truthy(v);else if(v!==undefined&&document.activeElement!==el)el.value=txt(v);}};
+const write=(e)=>{const el=e.target instanceof Element?e.target.closest("[data-ch-model]"):null;if(!el||!root.contains(el)||(el.type==="radio"&&!el.checked))return;const p=el.getAttribute("data-ch-model");put(d,p,el.hasAttribute("data-ch-many")?[...root.querySelectorAll("[data-ch-many]")].filter((x)=>x.checked&&x.getAttribute("data-ch-model")===p).map((x)=>x.value):el.type==="checkbox"?el.checked:el.type==="number"?(el.value===""?"":num(el.value)):el.type==="range"?num(el.value):el.value);render();};
 root.addEventListener("input",write);root.addEventListener("change",write);
 root.addEventListener("ch:set",(e)=>{const a=e.detail;if(obj(a)&&typeof a.path==="string"&&a.path[0]==="/"&&(typeof a.value==="number"||typeof a.value==="string")){put(d,a.path,a.value);render();}});
 root.addEventListener("click",(e)=>{const el=e.target instanceof Element?e.target.closest("[data-ch-action]"):null;if(!el||!root.contains(el))return;const a=json(el,"data-ch-action");if(!obj(a))return;e.preventDefault();
@@ -147,7 +150,7 @@ render();};
 for(const root of document.querySelectorAll("[data-ch-surface]"))boot(root);
 `;
 
-export const SURFACE_SCRIPT = { path: "/_cloudhal/surface.14.js", code } as const;
+export const SURFACE_SCRIPT = { path: "/_cloudhal/surface.15.js", code } as const;
 
 /**
  * Earlier names of the runtime, served with the current code: pages cached with them keep
@@ -167,6 +170,7 @@ export const SURFACE_SCRIPT_ALIASES = [
   "/_cloudhal/surface.11.js",
   "/_cloudhal/surface.12.js",
   "/_cloudhal/surface.13.js",
+  "/_cloudhal/surface.14.js",
 ] as const;
 
 /** JSON for a `<script type="application/json">`: nothing in it can end the element. */
