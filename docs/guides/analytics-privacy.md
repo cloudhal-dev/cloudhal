@@ -17,7 +17,7 @@ Nothing is loaded from another company. The script stores nothing in the browser
 | Country | Two letters, from Cloudflare (`XX` unknown, `T1` Tor). Never city, region, coordinates or network. |
 | Device | Desktop, mobile or tablet; browser family (Chrome, Safari, …) and operating system family, without versions. |
 | Page speed (sampled) | Core Web Vitals (LCP, INP, CLS, TTFB, FCP) from 1 in 5 page views by default. |
-| Errors and redirects | The requested address of 404, 410 and redirect answers (without the query, at most 256 characters), the page that linked to it when it is on your site, and the names of known crawlers (Googlebot, GPTBot, ClaudeBot, …). |
+| Errors and redirects | The requested address of 404, 410 and redirect answers (without the query, at most 256 characters), the page that linked to it when it is on your site, and the names of known crawlers and agents (Googlebot, GPTBot, ClaudeBot, Claude-User, …). On Cloudflare, the name can also come from Cloudflare's verified-bot signals, such as `signed-agent`; the signals themselves are not stored. |
 
 ## What is never recorded
 - IP addresses. They are used only for a moment, to limit abuse (and, in the unique-visitors mode, to form the daily hash below), and then dropped.

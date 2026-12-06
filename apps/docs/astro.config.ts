@@ -44,6 +44,7 @@ export default defineConfig({
             { label: "Agents and MCP", link: "/docs/agents" },
             { label: "Connect an agent", link: "/docs/agents/clients" },
             { label: "Docs for agents", link: "/docs/agents/docs-for-agents" },
+            { label: "Sites and browser agents", link: "/docs/agents/sites-and-browser-agents" },
           ],
         },
         { label: "Guides", items: [{ autogenerate: { directory: "docs/guides" } }] },

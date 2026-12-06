@@ -64,7 +64,7 @@ export type AnalyticsSampleOneIn = number;
  */
 export type AnalyticsRequestPath = string;
 /**
- * WAE blob18. A known crawler identified from the user agent (e.g. googlebot, gptbot, claudebot, perplexitybot). The list and each crawler's class (search, AI, social, monitor) live in code.
+ * WAE blob18. A known crawler or agent, identified from Cloudflare's verified-bot signals when present and otherwise from the user agent (e.g. googlebot, gptbot, claude-user, signed-agent). The list and each name's class (search, AI, agent acting for a person, social, monitor) live in code. Analytics only: it never decides access.
  */
 export type AnalyticsCrawlerName = string;
 

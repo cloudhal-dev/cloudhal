@@ -65,7 +65,7 @@ describe("user-agent classifier", () => {
     [
       "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ChatGPT-User/1.0; +https://openai.com/bot)",
       "chatgpt-user",
-      "ai",
+      "agent",
     ],
     [
       "Mozilla/5.0 (compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot)",
@@ -77,7 +77,11 @@ describe("user-agent classifier", () => {
       "claudebot",
       "ai",
     ],
-    ["Mozilla/5.0 (compatible; Claude-User/1.0; +Claude-User@anthropic.com)", "claude-user", "ai"],
+    [
+      "Mozilla/5.0 (compatible; Claude-User/1.0; +Claude-User@anthropic.com)",
+      "claude-user",
+      "agent",
+    ],
     [
       "Mozilla/5.0 (compatible; Claude-SearchBot/1.0; +https://www.anthropic.com)",
       "claude-searchbot",
@@ -91,7 +95,7 @@ describe("user-agent classifier", () => {
     [
       "Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
       "perplexity-user",
-      "ai",
+      "agent",
     ],
     ["CCBot/2.0 (https://commoncrawl.org/faq/)", "ccbot", "ai"],
     [

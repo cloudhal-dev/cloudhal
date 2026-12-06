@@ -74,7 +74,11 @@ return handleBeacon(request, {                    // 204 for every outcome, 405 
 });
 ```
 
-`processBeacon` runs the same checks and returns `{ ok: true, event } | { ok: false, reason }` for tests and logs. `buildRenderEvent({ siteId, now, url, status, hosts, userAgent, referer, node?, location?, renderMs?, sampleOneIn?, country? })` builds a server-side render event (use `RenderEventSampler.next()` for the flood cap). Also exported: `classifyUserAgent`, `crawlerClass`, `knownCrawlers`, `classifyChannel`, `normaliseBeaconPath`, `toRequestPath`, `normaliseHost`, `normaliseUtm`, `visitorHash`, `hasPrivacySignal`, `buildPageviewEvent`, `buildVitalsEvent`.
+`processBeacon` runs the same checks and returns `{ ok: true, event } | { ok: false, reason }` for tests and logs. `buildRenderEvent({ siteId, now, url, status, hosts, userAgent, referer, verified?, node?, location?, renderMs?, sampleOneIn?, country? })` builds a server-side render event (use `RenderEventSampler.next()` for the flood cap).
+
+Crawler classes are `search`, `ai`, `agent`, `social`, `monitor` and `other`; `agent` is an agent acting for a person (RFC-0056 §6). On Cloudflare, `verifiedSignalOf(request.cf)` reads the verified-bot signals (`botManagement.verifiedBot`, `botManagement.signedAgent`, `verifiedBotCategory`) and both the beacon handler and `buildRenderEvent` classify by them before the user agent: a signed agent or the "AI Assistant" category is `agent`. They are read for analytics only and never decide an answer or access. A beacon from a verified bot or an agent is not counted as a page view (reasons `bot`, `agent`).
+
+Also exported: `classifyUserAgent`, `crawlerClass`, `knownCrawlers`, `verifiedSignalOf`, `signalClass`, `signalCrawler`, `classifyChannel`, `normaliseBeaconPath`, `toRequestPath`, `normaliseHost`, `normaliseUtm`, `visitorHash`, `hasPrivacySignal`, `buildPageviewEvent`, `buildVitalsEvent`.
 
 ## Admin Worker / Node: reading, rollups, settings
 
