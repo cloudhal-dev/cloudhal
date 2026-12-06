@@ -61,6 +61,14 @@ button.ch-button--secondary {
 .ch-input[aria-invalid="true"] {
   @apply border-red-600;
 }
+/* RFC-0053 §1: a required field left empty, or text shorter than minLength, is marked through
+   the browser's own validity once the reader has been in it (:user-invalid, never on load). */
+.ch-input:user-invalid,
+.ch-select:user-invalid,
+:where(.ch-surface, .ch-kit) [data-slot="text-area-input"]:user-invalid,
+:where(.ch-surface, .ch-kit) [data-slot="date-field-input"]:user-invalid {
+  @apply border-red-600;
+}
 .ch-input__unit {
   @apply shrink-0 text-sm text-zinc-600;
 }

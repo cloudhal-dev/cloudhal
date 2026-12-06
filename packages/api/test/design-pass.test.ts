@@ -343,7 +343,13 @@ describe("the judge check (RFC-0021 21c calibration)", () => {
 describe("tool briefs (RFC-0022 22e)", () => {
   it("fills sample inputs before looking, and reports whether the tool's results show", async () => {
     const { TOOL_EVAL_BRIEFS, withSampleInputs } = await import("../src/build-eval.ts");
-    expect(TOOL_EVAL_BRIEFS.map((b) => b.id)).toEqual(["calories", "loan", "chart", "compare"]);
+    expect(TOOL_EVAL_BRIEFS.map((b) => b.id)).toEqual([
+      "calories",
+      "loan",
+      "chart",
+      "age",
+      "compare",
+    ]);
     const { CAROUSEL_EVAL_BRIEFS, ALL_EVAL_BRIEFS } = await import("../src/build-eval.ts");
     expect(CAROUSEL_EVAL_BRIEFS.map((b) => b.id)).toEqual(["offers", "logos"]);
     expect(new Set(ALL_EVAL_BRIEFS.map((b) => b.id)).size).toBe(ALL_EVAL_BRIEFS.length);
@@ -435,6 +441,30 @@ describe("tool briefs (RFC-0022 22e)", () => {
       ],
     } as never);
     expect((kept.page.sections[0] as { data: unknown }).data).toEqual({ kg: 70 });
+    // RFC-0053 §1 (the age brief): an empty DateField gets its min, else a fixed day
+    const born = withSampleInputs({
+      sections: [
+        {
+          id: "sec_x0000001",
+          kind: "surface",
+          catalog: "blog@1",
+          data: { born: "", from: "" },
+          components: [
+            { id: "root", component: "DateField", props: { label: "B", value: { path: "/born" } } },
+            {
+              id: "from",
+              component: "DateField",
+              props: { label: "F", min: "2026-01-01", value: { path: "/from" } },
+            },
+          ],
+        },
+      ],
+    } as never);
+    expect(born.inputs).toBe(2);
+    expect((born.page.sections[0] as { data: unknown }).data).toEqual({
+      born: "1990-06-15",
+      from: "2026-01-01",
+    });
     // a pointer through a reserved key is skipped: nothing is written to Object.prototype
     for (const path of ["/__proto__/kg", "/constructor/prototype/kg"]) {
       const skipped = withSampleInputs({

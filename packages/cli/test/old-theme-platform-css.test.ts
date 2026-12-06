@@ -587,6 +587,10 @@ const CATALOG_1_2_FORMS = {
   [V2("checkbox-group-help")]: FIELD_HELP,
   [V2("checkbox-group-error")]: ERROR,
   [`${V2("checkbox-group-error")}:empty`]: ["display"],
+  // RFC-0053 §1 (P6c): a required field left empty is marked once the reader has been in it;
+  // Lightning CSS keeps the list in one forgiving :is(), so an older browser drops no rule.
+  [`:is(.ch-input:user-invalid, .ch-select:user-invalid, ${V2("text-area-input")}:user-invalid, ${V2("date-field-input")}:user-invalid)`]:
+    ["border-color"],
 };
 
 /**

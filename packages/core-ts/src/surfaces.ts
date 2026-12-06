@@ -97,6 +97,10 @@ export {
   type PrimitiveSpec,
   type Traits,
 } from "./surfaces/catalog/spec.ts";
+export {
+  AUTOCOMPLETE_TOKENS,
+  RESERVED_FIELD_NAMES,
+} from "./surfaces/catalog/specs/field-props.ts";
 export { SPECS } from "./surfaces/catalog/specs/index.ts";
 export {
   CATALOG_BASELINE,

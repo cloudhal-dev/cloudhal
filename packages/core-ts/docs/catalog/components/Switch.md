@@ -19,6 +19,8 @@ Read with the topics: `inputs`, `calculators`.
 | `label` | text, ≤120 (required) | What the switch turns on (e.g. Show prices with VAT); it names the switch. |
 | `checked` | true\|false (required) | Whether it is on; bind it ({path}) to a true or false in the data so results can use it. |
 | `help` | text, ≤200 | A line under the switch saying what changes; screen readers read it with the switch. |
+| `name` | text | The field's key when a Form sends it (lowercase letters, digits and _; not website); unique within a form. |
+| `required` | true\|false | True when the reader must fill it; the browser marks it and screen readers say required. |
 
 ## Children
 

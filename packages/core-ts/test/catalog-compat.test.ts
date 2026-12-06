@@ -240,3 +240,77 @@ describe("the committed golden file", () => {
     expect(compareGolden(golden, catalogGolden(hashes))).toMatchObject({ ok: true });
   });
 });
+
+/**
+ * RFC-0053 §1: no catalog prop holds a regex, a validator, an action, an endpoint or a URL a form
+ * could post to, ever. The props named so today are site links and the Button's own actions; a new
+ * one, in the catalog or in the committed golden file, fails here. Static `pattern` keywords
+ * Cloudhal writes (a field's `name`, Table's `currency`) are schema, not props, so they pass.
+ */
+describe("no regex, action or endpoint props (RFC-0053 §1)", () => {
+  const FORBIDDEN =
+    /^(pattern|regex|regexp|validate|validator|validation|action|actions|endpoint|url|uri|href|src|webhook|submitUrl|formAction)$/i;
+  const TODAY = [
+    "/blocks/button/props/href",
+    "/blocks/embed/props/url",
+    // RFC-0055 §3 and §4 (catalog 1.2): site paths and links of a trail and a timeline
+    "/primitives/Breadcrumb/props/items/items/href",
+    "/primitives/Button/props/href",
+    "/primitives/Button/props/onClick/action",
+    "/primitives/Button/props/onClick/href",
+    "/primitives/Card/props/href",
+    "/primitives/Link/props/href",
+    "/primitives/Timeline/props/items/items/href",
+  ];
+  /** Every prop path named FORBIDDEN, and every `format: "regex"`, in a golden file. */
+  function offending(g: CatalogGolden): string[] {
+    const out: string[] = [];
+    const walk = (o: unknown, at: string): void => {
+      if (Array.isArray(o)) {
+        for (const x of o) walk(x, at);
+        return;
+      }
+      if (typeof o !== "object" || o === null) return;
+      for (const [k, v] of Object.entries(o)) {
+        if (k === "format" && typeof v === "string" && /regex/i.test(v)) out.push(`${at}/format`);
+        if (k === "properties" && typeof v === "object" && v !== null) {
+          for (const [name, sub] of Object.entries(v)) {
+            if (FORBIDDEN.test(name)) out.push(`${at}/${name}`);
+            walk(sub, `${at}/${name}`);
+          }
+        } else
+          walk(
+            v,
+            k === "props" || k === "items" ? `${at}/${k}` : at === "" ? `/${k}` : `${at}/${k}`,
+          );
+      }
+    };
+    walk({ primitives: g.primitives, blocks: g.blocks }, "");
+    return out.map((p) => p.replace(/\/props\/(?:properties\/)?/, "/props/")).sort();
+  }
+
+  it("the catalog grows none", () => {
+    expect(offending(base)).toEqual(TODAY);
+  });
+
+  it("the committed golden file holds none past those", () => {
+    const golden = JSON.parse(
+      readFileSync(path.join(ROOT, "packages/core-ts/catalog-golden.json"), "utf8"),
+    ) as CatalogGolden;
+    expect(offending(golden).filter((p) => !TODAY.includes(p))).toEqual([]);
+  });
+
+  it("fails on a pattern prop or a regex format", () => {
+    const g = changed((x) => {
+      x.primitives.TextField.props.properties.pattern = { type: "string" };
+      x.primitives.TextField.props.properties.label.format = "regex";
+    });
+    expect(offending(g)).toEqual(
+      [
+        ...TODAY,
+        "/primitives/TextField/props/label/format",
+        "/primitives/TextField/props/pattern",
+      ].sort(),
+    );
+  });
+});

@@ -8,6 +8,7 @@
  */
 import { label, schema } from "../props.ts";
 import { definePrimitive } from "../spec.ts";
+import { FIELD_FORM_PROPS, FILL_FORM_PROPS } from "./field-props.ts";
 import { error, help, invalid } from "./inputs.ts";
 
 /** A `YYYY-MM-DD` day prop (the `date` format, `prop-formats.ts`). */
@@ -69,9 +70,19 @@ export const TEXT_AREA = definePrimitive({
           tr: "Okurun yazabileceği en çok karakter (verilmezse 5000).",
         },
       },
+      minLength: {
+        type: "integer",
+        minimum: 1,
+        maximum: 5000,
+        description: {
+          en: "The fewest characters a filled-in answer needs; the browser marks a shorter one.",
+          tr: "Doldurulmuş bir yanıtın gereken en az karakteri; tarayıcı daha kısasını işaretler.",
+        },
+      },
       help,
       invalid,
       error,
+      ...FILL_FORM_PROPS,
     },
     ["label", "value"],
   ),
@@ -148,6 +159,7 @@ export const DATE_FIELD = definePrimitive({
       help,
       invalid,
       error,
+      ...FILL_FORM_PROPS,
     },
     ["label", "value"],
   ),
@@ -258,6 +270,7 @@ export const CHECKBOX_GROUP = definePrimitive({
       },
       invalid,
       error,
+      ...FIELD_FORM_PROPS,
     },
     ["label", "value", "options"],
   ),

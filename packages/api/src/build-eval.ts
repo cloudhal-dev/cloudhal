@@ -128,7 +128,8 @@ export const BUILD_EVAL_BRIEFS: readonly BuildEvalBrief[] = [
 
 /**
  * RFC-0022 §6: tools — briefs that need computing, inputs, a chart or a table. Run with
- * `--briefs calories,loan,chart,compare`; the design pass fills sample inputs before it looks.
+ * `--briefs calories,loan,chart,age,compare`; the design pass fills sample inputs before it looks.
+ * `age` is RFC-0053's stage A exit brief: a DateField and `age`.
  */
 export const TOOL_EVAL_BRIEFS: readonly BuildEvalBrief[] = [
   {
@@ -145,6 +146,11 @@ export const TOOL_EVAL_BRIEFS: readonly BuildEvalBrief[] = [
     id: "chart",
     brief:
       "A short section on our readership: a heading, one sentence, and a bar chart of readers for the last six months (Apr 1,200; May 1,450; Jun 1,700; Jul 1,650; Aug 2,100; Sep 2,600).",
+  },
+  {
+    id: "age",
+    brief:
+      "An age calculator: the reader picks their date of birth and sees how old they are today, in years, and how many days they have lived.",
   },
   {
     id: "compare",
@@ -440,8 +446,12 @@ export async function runBuildEvalOnce(input: {
 
 /**
  * The page with each empty NumberField's data filled with a sample (the middle of min–max, else
- * min, else 10), and empty RadioGroups with their first option: a calculator then shows a result.
+ * min, else 10), empty RadioGroups with their first option, and empty DateFields with a day
+ * (min, else 1990-06-15): a calculator then shows a result.
  */
+/** The inputs `withSampleInputs` fills. */
+const SAMPLED = new Set(["NumberField", "RadioGroup", "DateField"]);
+
 export function withSampleInputs(page: Page): { page: Page; inputs: number } {
   let inputs = 0;
   const sections = (page.sections ?? []).map((section) => {
@@ -451,7 +461,7 @@ export function withSampleInputs(page: Page): { page: Page; inputs: number } {
       const props = (c.props ?? {}) as Record<string, unknown>;
       const bound = props.value as { path?: unknown } | undefined;
       if (typeof bound?.path !== "string") continue;
-      if (c.component !== "NumberField" && c.component !== "RadioGroup") continue;
+      if (!SAMPLED.has(c.component)) continue;
       inputs++;
       const keys = bound.path.split("/").slice(1);
       // The store refuses these in pointers; checked again here because this writes through them.
@@ -464,6 +474,10 @@ export function withSampleInputs(page: Page): { page: Page; inputs: number } {
       }
       const last = keys[keys.length - 1] as string;
       if (at[last] !== undefined && at[last] !== "") continue;
+      if (c.component === "DateField") {
+        at[last] = typeof props.min === "string" && props.min ? props.min : "1990-06-15";
+        continue;
+      }
       if (c.component === "RadioGroup") {
         const first = Array.isArray(props.options)
           ? (props.options[0] as { value?: unknown })

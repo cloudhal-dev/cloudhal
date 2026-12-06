@@ -70,7 +70,7 @@ const TOPICS: Partial<Record<TopicId, Topic>> = {
   forms: () => [
     '- Fields keep what the reader types or picks in the browser; nothing is sent anywhere. TextArea takes several lines (rows 2–12, maxLength up to 5000), TextField one. DateField writes the chosen day as "YYYY-MM-DD" ("" until one is picked, so start the data at ""); min and max are days too. CheckboxGroup writes the values of the ticked options as a list (start it at []); maxItems disables the rest once reached, and {"call":"length","args":{"value":{"path":"/picked"}}} counts them.',
     '- Count with days: {"call":"daysBetween","args":{"from":{"path":"/start"},"to":{"path":"/end"}}} and {"call":"age","args":{"birth":{"path":"/born"}}}. Leave out to (or on) for the reader\'s today; never write today into the data.',
-    "- Group related fields (an address, a trip) in a Fieldset whose label is the legend; never a Fieldset around one field. Every field has a label; help says what to enter; bind invalid to a check to show error. Never ask for passwords, card numbers, one-time codes or ID numbers.",
+    "- Group related fields (an address, a trip) in a Fieldset whose label is the legend; never a Fieldset around one field. Every field has a label; help says what to enter; bind invalid to a check to show error. required marks a field the reader must fill; autocomplete (email, given-name, postal-code, bday…) lets the browser fill it in; name is the key a Form will send. Never ask for passwords, card numbers, one-time codes or ID numbers.",
   ],
 };
 

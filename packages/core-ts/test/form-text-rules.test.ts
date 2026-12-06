@@ -12,6 +12,7 @@ import { isSurfaceEmail } from "../src/surfaces/bindings/email.ts";
 import { resolveValue } from "../src/surfaces/bindings/resolve.ts";
 import { SURFACE_FUNCTIONS } from "../src/surfaces/bindings/values.ts";
 import { checkChoices } from "../src/surfaces/checks/choices.ts";
+import { checkFields } from "../src/surfaces/checks/fields.ts";
 import {
   FORM_DENY_LIST_VERSION,
   FORM_DENY_WORDS,
@@ -181,5 +182,26 @@ describe("CheckboxGroup's rules (RFC-0053 §1)", () => {
     expect(group({ options, minItems: 4 })).toEqual([
       { path: "/components/0/props/minItems", message: "at most the number of options (3)" },
     ]);
+  });
+});
+
+describe("the field props every field gains (RFC-0053 §1, P6c)", () => {
+  const field = (component: string, props: Record<string, unknown>) => {
+    const issues: PropsIssue[] = [];
+    checkFields([{ id: "f", component, props } as SurfaceComponent], issues);
+    return issues;
+  };
+
+  it("keeps website for the honeypot and minLength at most maxLength", () => {
+    expect(field("TextField", { name: "email", minLength: 2, maxLength: 80 })).toEqual([]);
+    expect(field("Checkbox", { name: "website" })).toEqual([
+      { path: "/components/0/props/name", message: "another name: website is reserved" },
+    ]);
+    expect(field("TextField", { minLength: 90, maxLength: 80 })).toEqual([
+      { path: "/components/0/props/minLength", message: "at most maxLength (80)" },
+    ]);
+    expect(field("TextArea", { minLength: 5000 })).toEqual([]);
+    // only fields: a Text named website is no field
+    expect(field("Text", { name: "website" })).toEqual([]);
   });
 });
