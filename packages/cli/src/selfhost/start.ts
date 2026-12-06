@@ -5,7 +5,9 @@
  *   2. refuse a volume of the Node image (`cloudhal.json` and no v2 marker);
  *   3. check the bundle's files against its manifest;
  *   4. write the workerd config (0600, in the run directory), create the bucket if it is missing
- *      and set its lifecycle rule (store-prep.ts), and start workerd, passing SIGTERM
+ *      and set its lifecycle rule (store-prep.ts), migrate the bucket's cluster records when
+ *      `CLOUDHAL_MIGRATE_BUCKET=1` (migrate-command.ts), refuse a bucket with records of a
+ *      workerd before 1.20261202.1 (bucket-guard.ts, #414), and start workerd, passing SIGTERM
  *      and SIGINT on once, so its cluster handoff runs, and exiting with its code;
  *   5. once `/api/health` answers, create the installation's site under `CLOUDHAL_SITE_ID` unless
  *      it exists (every instance tries; the id makes it idempotent), and print the setup link.
@@ -14,7 +16,9 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { guardBucket } from "./bucket-guard.ts";
 import { checkBundle } from "./bundle-check.ts";
+import { migrateAtStart } from "./migrate-command.ts";
 import { type Env, readSettings, resolveSecretFiles, type SelfhostSettings } from "./settings.ts";
 import { prepareStore } from "./store-prep.ts";
 import { chooseWorkerd } from "./workerd-binary.ts";
@@ -133,6 +137,8 @@ export async function startSelfhost(o: StartOptions): Promise<number> {
   });
   if (chosen.note) log(`selfhost: ${chosen.note}`);
   await prepareStore(settings, env, log);
+  await migrateAtStart(settings, env, log);
+  await guardBucket(settings, env, log);
   const child = spawn(chosen.binary, ["serve", "--experimental", configFile], {
     stdio: "inherit",
     env: env as NodeJS.ProcessEnv,

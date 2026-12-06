@@ -206,6 +206,8 @@ const SELFHOST = `  cloudhal selfhost secrets                               a fr
   cloudhal selfhost fetch <version> --out <dir> [--from <dir>]
                                                           download, verify and extract a release bundle
                                                           (the image build; --from: a folder of its assets)
+  cloudhal selfhost migrate-bucket [--dry-run]            move the cluster's records from own.json to leader.json
+                                                          (workerd 1.20261202.1, #414); every instance stopped
 `;
 
 export const HELP = `cloudhal — agent-native sites

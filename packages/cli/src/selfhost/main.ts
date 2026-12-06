@@ -1,19 +1,23 @@
 /**
- * The self-host image's runtime entry (RFC-0047 §9): `start`, `check`, `config` and `secrets`
- * without the rest of the CLI. The image's last stage carries only this folder (as compiled into
- * `@cloudhal/cli/dist/src/selfhost`), Node, workerd and the release bundle; everything imported
- * from here is a Node built-in or a sibling file. `cloudhal selfhost …` runs the same functions.
+ * The self-host image's runtime entry (RFC-0047 §9): `start`, `check`, `config`, `secrets` and
+ * `migrate-bucket` (#414) without the rest of the CLI. The image's last stage carries only this
+ * folder (as compiled into `@cloudhal/cli/dist/src/selfhost`), Node, workerd and the release
+ * bundle; everything imported from here is a Node built-in or a sibling file. `cloudhal
+ * selfhost …` runs the same functions.
  *
  *   node main.js start|check|config|secrets [--in <bundle>]
+ *   node main.js migrate-bucket [--dry-run]
  */
 import path from "node:path";
 import { checkBundle, readBundleManifest } from "./bundle-check.ts";
+import { runMigrateBucket } from "./migrate-command.ts";
 import { secretsEnv } from "./secrets.ts";
 import { readSettings, resolveSecretFiles } from "./settings.ts";
 import { startSelfhost } from "./start.ts";
 import { workerdConfig } from "./workerd-config.ts";
 
-const USAGE = "usage: cloudhal-selfhost start|check|config|secrets [--in <bundle>]";
+const USAGE =
+  "usage: cloudhal-selfhost start|check|config|secrets [--in <bundle>] | migrate-bucket [--dry-run]";
 
 function bundleDir(args: string[]): string {
   const i = args.indexOf("--in");
@@ -42,6 +46,8 @@ async function run(command: string | undefined, args: string[]): Promise<number>
     case "secrets":
       process.stdout.write(secretsEnv());
       return 0;
+    case "migrate-bucket":
+      return runMigrateBucket({ env: process.env, dryRun: args.includes("--dry-run") });
     default:
       console.error(USAGE);
       return 2;

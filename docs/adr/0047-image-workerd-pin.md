@@ -43,3 +43,8 @@ Until now the image's pin was a text file (`deploy/docker/workerd-version`). The
   3. That release is upgraded with a full stop, not a rolling update.
   4. The upgrade smoke stays in the gate for every later bump.
 - **Reviewing a bump.** A workerd bump's diff under `src/workerd/server/cluster/` is read for changes to bucket keys or record formats, not only judged by CI.
+- **Done (#414).** The image moves to workerd 1.20261203.1 together with all three parts of the decision, and Dependabot's `ignore` is gone.
+  - `cloudhal selfhost start` refuses a bucket that holds `own.json` records (`packages/cli/src/selfhost/bucket-guard.ts`).
+  - `migrate-bucket` moves them to `leader.json` with every instance stopped (`bucket-migrate.ts`; `CLOUDHAL_MIGRATE_BUCKET=1` for Swarm and Helm).
+  - `scripts/upgrade-smoke.ts` runs in `docker.yml`'s gate: the previous release's bucket, then the candidate's refusal, the migration and the data.
+  - The upgrade from 0.13 or older is a full stop, in `docs/guides/self-host.md#upgrades`.

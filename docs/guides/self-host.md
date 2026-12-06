@@ -104,6 +104,8 @@ location / {
 | `BETTER_AUTH_SECRET`, `MCP_STATE_KEY`, `CLOUDHAL_PREVIEW_SECRET`, `CLOUDHAL_PURGE_TOKEN`, `CLOUDHAL_DEPLOY_TOKEN`, `CLOUDHAL_SETUP_TOKEN`, `CLOUDHAL_COMMENTS_KEY` | The Workers' secrets, from `secrets`. Each may instead be read from a file named by `<NAME>_FILE` (Docker and Kubernetes secrets). |
 | `CLOUDHAL_S3_ENDPOINT`, `CLOUDHAL_S3_BUCKET`, `CLOUDHAL_S3_PREFIX`, `CLOUDHAL_S3_REGION` | The S3 store. The compose file defaults to its SeaweedFS and the bucket `cloudhal`. |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | The store's credentials (`_FILE` works too). |
+| `CLOUDHAL_MIGRATE_BUCKET` | `1`: `start` moves the cluster's records to the current workerd's layout before the guard, for Swarm and Kubernetes ([upgrades](#upgrades)). Run one instance with it after a full stop, then remove it. |
+| `CLOUDHAL_BUCKET_GUARD` | `off` skips the check at each start that refuses a bucket written by a workerd before 1.20261202.1 ([upgrades](#upgrades)). Set it only for a bucket that is new or migrated, and only when the guard cannot list the bucket (credentials without static keys). An unmigrated bucket would start on an empty database. |
 | `CLOUDHAL_CLUSTER_ADVERTISE` | The private `host:port` other instances reach this one at; the compose file sets `cloudhal:7000`. |
 | `CLOUDHAL_BASE_URL`, `CLOUDHAL_BEHIND_PROXY` | As above. |
 | `CLOUDHAL_SITE_NAME` | The name of the site the first start creates. |
@@ -267,9 +269,46 @@ The image carries the same version as the npm packages and the release bundle. T
 docker compose pull && docker compose up -d
 ```
 
-Database migrations run when the admin Worker starts. With several instances, restart them one at a time.
+Database migrations run when the admin Worker starts. With several instances, restart them one at a time, except when upgrading from 0.13 or older (below).
 
-The image's workerd is pinned with a checksum for each platform (`deploy/docker/workerd`). A weekly Dependabot PR moves it to the newest workerd. That PR merges only after the store conformance suite, the docker, Swarm and Helm smokes and the cluster failover test pass on the new binary (ADR-0047), so a release carries a workerd that passed all of them.
+The image's workerd is pinned with a checksum for each platform (`deploy/docker/workerd`). A weekly Dependabot PR moves it to the newest workerd. That PR merges only after these checks pass on the new binary (ADR-0047):
+
+- the store conformance suite;
+- the docker, Swarm and Helm smokes;
+- the cluster failover test;
+- the upgrade test, which starts the previous release on a bucket and then this image on the same bucket.
+
+So a release carries a workerd that passed all of them.
+
+### From 0.13 or older: a full stop and `migrate-bucket`
+
+**Upgrade an installation of 0.13 or older with a full stop, never a rolling update.** The release after 0.13 moves to workerd 1.20261203.1. From 1.20261202.1 on, workerd keeps each Durable Object's cluster record in the store under a new name (`leader.json`, not `own.json`) and does not read the old one ([#414](https://github.com/cloudhal-dev/cloudhal/issues/414)). Started on a bucket that was not migrated, it would open the database as a new, empty one. An old and a new instance side by side would each run the same object.
+
+At every start the image checks the bucket. It refuses to start while the bucket holds records of the older workerd, and it names the way out. The steps:
+
+1. **Back up the store** ([backup and restore](#backup-and-restore)).
+2. **Stop every instance.** With compose, `docker compose down` (volumes are kept). With Swarm, `docker service scale <stack>_cloudhal=0`. With Kubernetes, `kubectl scale statefulset <release>-cloudhal --replicas=0`. Wait until no instance runs. The migration refuses to run while any instance's lease in the store is live. A stopped instance clears its lease. A killed one's lease runs out about 20 s later.
+3. **Run `migrate-bucket` with the new image.** It moves each `own.json` to `leader.json` and prints how many it moved. Add `--dry-run` to see the count first.
+
+   ```bash
+   docker compose pull && docker compose run --rm cloudhal migrate-bucket
+   ```
+
+   It needs only the store's settings, the same `.env`. With the CLI, `cloudhal selfhost migrate-bucket` does the same with those variables. Run it again and it finds nothing to move.
+4. **Start the new image:** `docker compose up -d`.
+
+On Swarm and Kubernetes the secrets live in the platform, so use `CLOUDHAL_MIGRATE_BUCKET=1` instead of step 3. Start one instance of the new image with that setting: it migrates before it starts. Then remove the setting and scale back.
+
+- **Swarm:** `docker service update --image ghcr.io/cloudhal-dev/cloudhal:<new> --env-add CLOUDHAL_MIGRATE_BUCKET=1 --replicas 1 <stack>_cloudhal`. Once it is healthy, run `docker service update --env-rm CLOUDHAL_MIGRATE_BUCKET --replicas <n> <stack>_cloudhal`.
+- **Helm:** after scaling to 0, run `helm upgrade <release> oci://ghcr.io/cloudhal-dev/charts/cloudhal --version <new> --reuse-values --set replicaCount=1 --set-json 'extraEnv=[{"name":"CLOUDHAL_MIGRATE_BUCKET","value":"1"}]'`. `--set-json` replaces the whole `extraEnv` list, so add any entries of your own to it. Once the pod is ready, run the same command with `--set replicaCount=<n>` and your own `extraEnv`. The chart has no pre-upgrade hook for this, because the migration must not run while the old pods do.
+
+What the guard and the migration report:
+
+- **`own.json` with no `leader.json`:** not migrated yet. Follow the steps above.
+- **Both, with different contents:** a newer image already ran on the bucket before it was migrated. The objects may have started empty and gone their own way. `migrate-bucket` leaves them alone and exits with code 1. Stop every instance, restore the backup from step 1, and migrate.
+- **Credentials without static keys** (a credentials file or an instance role): the guard cannot list the bucket and refuses to start. Run `migrate-bucket` once with static keys for the bucket. Then set `CLOUDHAL_BUCKET_GUARD=off`, which the log warns about at every start.
+
+**Rollback** means restoring the store's backup from step 1. Never start an older image on a migrated bucket: it reads the stale records, and anything written since is lost.
 
 **From the Node image (0.10.x and older).** That image ran `cloudhal studio` on Node and a static site. The workerd image cannot open its volume, and it refuses to start on one. It names the way out: export the site with the old image, start the new stack on new volumes, and import the archive.
 
