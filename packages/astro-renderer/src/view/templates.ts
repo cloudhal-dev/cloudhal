@@ -77,8 +77,15 @@ export function pageParts<S extends ViewThemeStrings>(
     surfaceSources: sources,
   });
   const region = v.chrome.footer.region;
+  // The footer region is the site's, not the page's: its Forms have no node to post under.
   const parts: Record<string, unknown> = region
-    ? { footerRegion: { ...sections([region], {}, v.regionSources), where: "footer" } }
+    ? {
+        footerRegion: {
+          ...sections([region], {}, v.regionSources),
+          media: { ...media, forms: undefined },
+          where: "footer",
+        },
+      }
     : {};
   if (v.menu) parts.menu = menuPanel(view);
   // RFC-0055 §3: the route's trail, its first step named with the home word.

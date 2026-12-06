@@ -226,6 +226,49 @@ button.ch-button--secondary {
 :where(.ch-surface, .ch-kit) [data-slot="checkbox-group-error"]:empty {
   display: none;
 }
+/* RFC-0053 §1 stage B (RFC-0057): a Form. A note shows only when a post returns to it (the URL's
+   `#<id>-sent`, `-error` or `-busy`); once sent, the fields give way to the success note. The trap
+   field is out of sight; the send button looks like a primary Button. */
+:where(.ch-surface, .ch-kit) [data-slot="form"] {
+  @apply grid gap-4;
+}
+:where(.ch-surface, .ch-kit) [data-slot="form-fields"] {
+  @apply m-0 grid min-w-0 gap-4 border-0 p-0;
+}
+:where(.ch-surface, .ch-kit) [data-slot="form-sent"]:target,
+:where(.ch-surface, .ch-kit) [data-slot="form-error"]:target,
+:where(.ch-surface, .ch-kit) [data-slot="form-busy"]:target {
+  @apply m-0 block rounded-md border px-4 py-3;
+}
+:where(.ch-surface, .ch-kit) [data-slot="form-sent"]:target {
+  @apply border-green-600 bg-green-50 text-green-900;
+}
+:where(.ch-surface, .ch-kit) [data-slot="form-error"]:target,
+:where(.ch-surface, .ch-kit) [data-slot="form-busy"]:target {
+  @apply border-red-600 bg-red-50 text-red-900;
+}
+:where(.ch-surface, .ch-kit)
+  [data-slot="form"]:has([data-slot="form-sent"]:target)
+  [data-slot="form-fields"] {
+  display: none;
+}
+:where(.ch-surface, .ch-kit) [data-slot="form-off"] {
+  @apply m-0 rounded-md border border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-900;
+}
+:where(.ch-surface, .ch-kit) [data-slot="form-trap"] {
+  @apply sr-only;
+}
+:where(.ch-surface, .ch-kit) [data-slot="form-privacy"] {
+  @apply m-0 text-sm text-zinc-600;
+}
+:where(.ch-surface, .ch-kit) [data-slot="form-submit"] {
+  @apply w-fit cursor-pointer rounded border-0 px-4 py-2 font-medium text-(--ch-color-on-brand);
+  background: var(--ch-color-brand);
+  font-family: inherit;
+}
+:where(.ch-surface, .ch-kit) [data-slot="form-fields"]:disabled [data-slot="form-submit"] {
+  @apply cursor-not-allowed opacity-60;
+}
 .ch-radio {
   @apply m-0 grid min-w-0 gap-1.5 border-0 p-0;
 }

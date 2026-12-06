@@ -81,6 +81,10 @@ Surfaces are page sections written as data (RFC-0020). Agents read the catalog t
 - [Pagination](components/Pagination.md): page through a long list of posts
 - [Breadcrumb](components/Breadcrumb.md): show where this page sits in the site
 
+## Contact
+
+- [Form](components/Form.md): let readers send a message, a question or a quote request
+
 ## Optional
 
 - [catalog-manifest.json](catalog-manifest.json): the built-in catalog as RFC-0051's manifest, the one a site Worker without theme blocks reports

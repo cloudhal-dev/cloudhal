@@ -4,7 +4,7 @@
  */
 import { escapeHtml } from "../../markdown.ts";
 import { defineRenderer, specOf } from "../define.ts";
-import { fieldExtras, formAttrs, isBinding, json, model, str } from "../markup.ts";
+import { fieldExtras, formAttrs, isBinding, json, model, nameAttr, str } from "../markup.ts";
 
 export const toggleHtml = defineRenderer(specOf("Toggle"), (node, ctx) => {
   const p = node.props;
@@ -33,7 +33,7 @@ export const selectHtml = defineRenderer(specOf("Select"), (node, ctx) => {
   const first = placeholder
     ? `<option${ctx.part("placeholder", ` value="" disabled${options.includes(str(p.value)) ? "" : " selected"}`)}>${escapeHtml(placeholder)}</option>`
     : "";
-  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><select${ctx.part("select", `${model(node)}${formAttrs(p)}`)}>${first}${options.map((o) => `<option value="${escapeHtml(o)}"${o === str(p.value) ? " selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select></label>`;
+  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><select${ctx.part("select", `${model(node)}${formAttrs(node)}`)}>${first}${options.map((o) => `<option value="${escapeHtml(o)}"${o === str(p.value) ? " selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select></label>`;
 });
 
 /**
@@ -70,7 +70,7 @@ export const numberFieldHtml = defineRenderer(specOf("NumberField"), (node, ctx)
   const n = (v: unknown) => (Number.isFinite(Number(v)) && v !== "" ? ` ${String(Number(v))}` : "");
   const bound = (k: string) => (n(p[k]) ? ` ${k}="${n(p[k]).trim()}"` : "");
   const unit = str(p.unit);
-  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><span${ctx.part("wrap")}><input${ctx.part("input", ` type="number" inputmode="decimal" id="${id}"`)}${bound("min")}${bound("max")}${p.step === undefined ? ' step="any"' : bound("step")}${p.placeholder ? ` placeholder="${escapeHtml(str(p.placeholder))}"` : ""} value="${escapeHtml(str(p.value))}"${model(node)}${formAttrs(p)}${x.attrs}>${unit ? `<span${ctx.part("unit")}>${escapeHtml(unit)}</span>` : ""}</span>${x.help}${x.error}</label>`;
+  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><span${ctx.part("wrap")}><input${ctx.part("input", ` type="number" inputmode="decimal" id="${id}"`)}${bound("min")}${bound("max")}${p.step === undefined ? ' step="any"' : bound("step")}${p.placeholder ? ` placeholder="${escapeHtml(str(p.placeholder))}"` : ""} value="${escapeHtml(str(p.value))}"${model(node)}${formAttrs(node)}${x.attrs}>${unit ? `<span${ctx.part("unit")}>${escapeHtml(unit)}</span>` : ""}</span>${x.help}${x.error}</label>`;
 });
 
 /** RFC-0053 §1: TextField's closed kinds, each its own input type (never password or hidden). */
@@ -85,13 +85,13 @@ export const textFieldHtml = defineRenderer(specOf("TextField"), (node, ctx) => 
     ? ` minlength="${Math.min(max, Number(p.minLength))}"`
     : "";
   const type = TEXT_KINDS.has(str(p.kind)) ? str(p.kind) : "text";
-  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><input${ctx.part("input", ` type="${type}" id="${id}"${min} maxlength="${max}"`)}${p.placeholder ? ` placeholder="${escapeHtml(str(p.placeholder))}"` : ""} value="${escapeHtml(str(p.value))}"${model(node)}${formAttrs(p)}${x.attrs}>${x.help}${x.error}</label>`;
+  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><input${ctx.part("input", ` type="${type}" id="${id}"${min} maxlength="${max}"`)}${p.placeholder ? ` placeholder="${escapeHtml(str(p.placeholder))}"` : ""} value="${escapeHtml(str(p.value))}"${model(node)}${formAttrs(node)}${x.attrs}>${x.help}${x.error}</label>`;
 });
 
 export const checkboxHtml = defineRenderer(
   specOf("Checkbox"),
   (node, ctx) =>
-    `<label${ctx.part("root")}><input${ctx.part("input", ` type="checkbox"${node.props.checked === true ? " checked" : ""}${model(node, "checked")}${formAttrs(node.props, false)}`)}><span>${escapeHtml(str(node.props.label))}</span></label>`,
+    `<label${ctx.part("root")}><input${ctx.part("input", ` type="checkbox"${node.props.checked === true ? " checked" : ""}${model(node, "checked")}${formAttrs(node, false)}`)}><span>${escapeHtml(str(node.props.label))}</span></label>`,
 );
 
 export const radioGroupHtml = defineRenderer(specOf("RadioGroup"), (node, ctx) => {
@@ -103,7 +103,7 @@ export const radioGroupHtml = defineRenderer(specOf("RadioGroup"), (node, ctx) =
   const radios = options
     .map(
       (o, i) =>
-        `<label${ctx.part("option", "", i)}><input${ctx.part("input", ` type="radio" name="${ctx.id}" value="${escapeHtml(str(o.value))}"${model(node)}${str(o.value) === str(p.value) ? " checked" : ""}${formAttrs(p, false)}`, i)}><span>${escapeHtml(str(o.label))}</span></label>`,
+        `<label${ctx.part("option", "", i)}><input${ctx.part("input", ` type="radio"${nameAttr(node) || ` name="${ctx.id}"`} value="${escapeHtml(str(o.value))}"${model(node)}${str(o.value) === str(p.value) ? " checked" : ""}${formAttrs({ props: p }, false)}`, i)}><span>${escapeHtml(str(o.label))}</span></label>`,
     )
     .join("");
   return `<fieldset${ctx.part("root", ` data-variant="${p.variant === "buttons" ? "buttons" : "list"}"${x.attrs}`)}><legend${ctx.part("label")}>${escapeHtml(str(p.label))}</legend><span${ctx.part("options")}>${radios}</span>${x.help}</fieldset>`;
@@ -118,5 +118,5 @@ export const switchHtml = defineRenderer(specOf("Switch"), (node, ctx) => {
   const { id } = ctx;
   const x = fieldExtras(node, ctx);
   const on = node.props.checked === true ? " checked" : "";
-  return `<label${ctx.part("root")}><input${ctx.part("control", ` type="checkbox" id="${id}" aria-labelledby="${id}-label"${on}${model(node, "checked")}${formAttrs(node.props, false)}${x.attrs}`)}><span${ctx.part("label", ` id="${id}-label"`)}>${escapeHtml(str(node.props.label))}</span>${x.help}</label>`;
+  return `<label${ctx.part("root")}><input${ctx.part("control", ` type="checkbox" id="${id}" aria-labelledby="${id}-label"${on}${model(node, "checked")}${formAttrs(node, false)}${x.attrs}`)}><span${ctx.part("label", ` id="${id}-label"`)}>${escapeHtml(str(node.props.label))}</span>${x.help}</label>`;
 });

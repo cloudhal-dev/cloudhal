@@ -1,7 +1,7 @@
 /**
  * The on-demand topics (RFC-0054 §2): today's long rule lines, moved, not rewritten. Each is a
  * function of the catalog so its examples name the catalog's id. `forms` is RFC-0053's (stage A:
- * the field primitives in local mode; stage B adds the Form rules).
+ * the field primitives in local mode; stage B: the Form and its form mode).
  */
 import { ICON_GROUPS } from "../../icon-names.ts";
 import { SURFACE_FUNCTIONS } from "../bindings/values.ts";
@@ -70,7 +70,8 @@ const TOPICS: Partial<Record<TopicId, Topic>> = {
   forms: () => [
     '- Fields keep what the reader types or picks in the browser; nothing is sent anywhere. TextArea takes several lines (rows 2–12, maxLength up to 5000), TextField one. DateField writes the chosen day as "YYYY-MM-DD" ("" until one is picked, so start the data at ""); min and max are days too. CheckboxGroup writes the values of the ticked options as a list (start it at []); maxItems disables the rest once reached, and {"call":"length","args":{"value":{"path":"/picked"}}} counts them.',
     '- Count with days: {"call":"daysBetween","args":{"from":{"path":"/start"},"to":{"path":"/end"}}} and {"call":"age","args":{"birth":{"path":"/born"}}}. Leave out to (or on) for the reader\'s today; never write today into the data.',
-    "- Group related fields (an address, a trip) in a Fieldset whose label is the legend; never a Fieldset around one field. Every field has a label; help says what to enter; bind invalid to a check to show error. required marks a field the reader must fill; autocomplete (email, given-name, postal-code, bday…) lets the browser fill it in; name is the key a Form will send. Never ask for passwords, card numbers, one-time codes or ID numbers.",
+    "- Group related fields (an address, a trip) in a Fieldset whose label is the legend; never a Fieldset around one field. Every field has a label; help says what to enter; bind invalid to a check to show error. required marks a field the reader must fill; autocomplete (email, given-name, postal-code, bday…) lets the browser fill it in.",
+    '- A Form sends the answers to the site\'s owner: {"component":"Form","props":{"purpose":"contact","submitLabel":"Send","successMessage":"Thanks!","privacyHref":"/privacy"}}. It holds only Stack, Grid, Fieldset, Heading, Text and 1–30 fields, and draws its own send button. Each field in it has a unique name (the key sent) and is written out, never bound or ticked in advance; no visible. Never ask for passwords, card numbers, one-time codes or ID numbers: such a Form is refused.',
   ],
 };
 

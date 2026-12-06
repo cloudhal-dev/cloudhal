@@ -141,3 +141,8 @@ Pick a component by what the reader needs to do, then read its reference (`get_c
   - not for: a few items the reader swipes through → Carousel; moving between steps of one story → Scrolly
 - show where this page sits in the site → **Breadcrumb**
   - not for: the site's menus → the chrome (set_chrome); links between pages of a list → Pagination
+
+## Contact
+
+- let readers send a message, a question or a quote request; collect RSVPs or feedback from readers → **Form**
+  - not for: a calculator or filter that stays in the browser → its fields without a Form

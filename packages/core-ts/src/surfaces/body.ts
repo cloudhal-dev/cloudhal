@@ -5,6 +5,7 @@ import type { Catalog, CatalogEntry } from "./catalog/index.ts";
 import { INPUT_COMPONENTS } from "./catalog/traits.ts";
 import { parseCatalogVersion } from "./catalog/version.ts";
 import { checkSurface } from "./checks/index.ts";
+import { formModeIds } from "./form-mode.ts";
 import { isObj } from "./shared.ts";
 
 // ── surfaces in markdown bodies (RFC-0020 §5) ────────────────────────────────────────────────
@@ -150,12 +151,14 @@ export function parseSurfaceFence(
 
 /**
  * Whether a surface needs the interaction runtime (RFC-0020 §4): it has an input, or a button
- * with an action. Everything else is complete as server-rendered HTML.
+ * with an action. Everything else is complete as server-rendered HTML. A field in a Form
+ * (RFC-0053 §1) is not such an input: the browser sends it, nothing writes it to the data.
  */
 export function isInteractive(surface: Pick<SurfaceSection, "components">): boolean {
+  const inForm = formModeIds(surface.components);
   return surface.components.some(
     (c) =>
-      INPUT_COMPONENTS.has(c.component) ||
+      (INPUT_COMPONENTS.has(c.component) && !inForm.has(c.id)) ||
       // Opening and closing overlays is the browser's (and the overlay module's), not the runtime's.
       (c.component === "Button" &&
         isObj(c.props) &&
