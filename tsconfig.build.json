@@ -19,6 +19,7 @@
     "packages/storage/src/testing.ts",
     "packages/analytics/src/testing.ts",
     "packages/comments/src/testing.ts",
+    "packages/forms/src/testing.ts",
     "packages/schedules/src/testing.ts"
   ],
   "include": [
@@ -29,6 +30,7 @@
     "packages/storage/migrations",
     "packages/analytics/src",
     "packages/comments/src",
+    "packages/forms/src",
     "packages/schedules/src",
     "packages/core-ts/src",
     "packages/astro-renderer/src",

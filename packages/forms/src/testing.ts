@@ -178,7 +178,9 @@ function describeInsert(name: string, factory: FormStoreFactory) {
         [p.id],
       );
       const stored = JSON.stringify(row);
-      for (const secret of ["Ada", "example.com", "555", "Hello", "design", "1250"])
+      // canaries base64url and hex cannot hold (a space, ".", "@" or "+"), so random
+      // ciphertext, hashes and HMACs never match by chance
+      for (const secret of ["Ada Example", "Example.com", "+90 555", "1250.5", "Hello\\n"])
         expect(stored, secret).not.toContain(secret);
       expect(JSON.parse(String(row?.field_names))).toEqual(SAMPLE_VALUES.map((v) => v.name));
       expect(row?.subject_hmac).toMatch(/^[0-9a-f]{64}$/);
