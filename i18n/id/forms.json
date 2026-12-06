@@ -1,0 +1,7 @@
+{
+  "title": "{count, plural, =1 {Publikasi ini menambah atau mengubah satu formulir pembaca} other {Publikasi ini menambah atau mengubah # formulir pembaca}}",
+  "description": "Hanya orang yang boleh menyetujui formulir yang dapat menerbitkannya. Jawaban pembaca dikirim ke tujuan di Pengaturan › Formulir, dan Cloudhal tidak menyimpan salinannya.",
+  "collects": "{purpose, select, contact {Formulir kontak mengumpulkan {fields}.} feedback {Formulir masukan mengumpulkan {fields}.} quote {Formulir permintaan penawaran mengumpulkan {fields}.} rsvp {Formulir RSVP mengumpulkan {fields}.} other {Formulir ini mengumpulkan {fields}.}}",
+  "collectsAny": "Formulir ini mengumpulkan {fields}.",
+  "kind": "{kind, select, email {{count, plural, =1 {alamat email} other {# alamat email}}} phone {{count, plural, =1 {nomor telepon} other {# nomor telepon}}} link {{count, plural, =1 {alamat web} other {# alamat web}}} text {{count, plural, =1 {kolom teks} other {# kolom teks}}} longText {{count, plural, =1 {kotak pesan} other {# kotak pesan}}} number {{count, plural, =1 {angka} other {# angka}}} date {{count, plural, =1 {tanggal} other {# tanggal}}} choice {{count, plural, =1 {pilihan} other {# pilihan}}} choices {{count, plural, =1 {daftar kotak centang} other {# daftar kotak centang}}} yesNo {{count, plural, =1 {kotak centang} other {# kotak centang}}} field {{count, plural, =1 {kolom} other {# kolom}}} other {{count, plural, =1 {kolom} other {# kolom}}}}"
+}

@@ -1,0 +1,7 @@
+{
+  "title": "{count, plural, one {This publish adds or changes a reader form} other {This publish adds or changes # reader forms}}",
+  "description": "Only someone who may approve forms can publish it. Readers' answers go to the destinations in Settings › Forms, and Cloudhal keeps no copy.",
+  "collects": "{purpose, select, contact {The contact form collects {fields}.} feedback {The feedback form collects {fields}.} quote {The quote request form collects {fields}.} rsvp {The RSVP form collects {fields}.} other {The form collects {fields}.}}",
+  "collectsAny": "The form collects {fields}.",
+  "kind": "{kind, select, email {{count, plural, one {email address} other {# email addresses}}} phone {{count, plural, one {phone number} other {# phone numbers}}} link {{count, plural, one {web address} other {# web addresses}}} text {{count, plural, one {text field} other {# text fields}}} longText {{count, plural, one {message box} other {# message boxes}}} number {{count, plural, one {number} other {# numbers}}} date {{count, plural, one {date} other {# dates}}} choice {{count, plural, one {choice} other {# choices}}} choices {{count, plural, one {checkbox list} other {# checkbox lists}}} yesNo {{count, plural, one {checkbox} other {# checkboxes}}} field {{count, plural, one {field} other {# fields}}} other {{count, plural, one {field} other {# fields}}}}"
+}
