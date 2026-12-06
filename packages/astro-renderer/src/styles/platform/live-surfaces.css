@@ -285,6 +285,37 @@ button.ch-button--secondary {
     box-shadow: none;
   }
 }
+/* RFC-0055 §10 (catalog 1.2): a sortable header's button (table.1.js) reads as the header's text,
+   with the order beside it (hidden from screen readers, which hear aria-sort); the status line
+   is for screen readers only. */
+:where(.ch-surface, .ch-kit) [data-slot="table-sort"] {
+  @apply inline-flex cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-0 text-inherit;
+  font: inherit;
+}
+:where(.ch-surface, .ch-kit) [data-slot="table-sort"]::after {
+  @apply text-xs opacity-40;
+  content: "↕" / "";
+}
+:where(.ch-surface, .ch-kit)
+  [data-slot="table"]
+  [aria-sort="ascending"]
+  > [data-slot="table-sort"]::after {
+  @apply opacity-100;
+  content: "↑" / "";
+}
+:where(.ch-surface, .ch-kit)
+  [data-slot="table"]
+  [aria-sort="descending"]
+  > [data-slot="table-sort"]::after {
+  @apply opacity-100;
+  content: "↓" / "";
+}
+:where(.ch-surface, .ch-kit) [data-slot="table-sort"]:focus-visible {
+  @apply outline-2 outline-offset-2 outline-current;
+}
+:where(.ch-surface, .ch-kit) [data-slot="table-status"] {
+  @apply sr-only;
+}
 
 /*
  * Corners of controls (src/settings.ts `radius`, RFC-0023 §3): buttons and single-line fields

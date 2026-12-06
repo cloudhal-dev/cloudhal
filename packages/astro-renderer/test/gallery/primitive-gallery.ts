@@ -103,11 +103,32 @@ export function exampleGallery(media: MediaContext = GALLERY_MEDIA): string {
             : // and a Switch's help line the example leaves out
               s.name === "Switch"
               ? draw(s.name, { ...s.example.props, help: "Prices are per year." })
-              : // a Video's visible caption, and its ambient playback
-                s.name === "Video"
-                ? draw(s.name, { ...s.example.props, caption: "Two minutes." }) +
-                  draw(s.name, { ...s.example.props, playback: "ambient" })
-                : ""
+              : // a sortable Table's status line and sorted header (RFC-0055 §10)
+                s.name === "Table"
+                ? draw(s.name, {
+                    ...s.example.props,
+                    rows: [
+                      { name: "Pro", price: 12 },
+                      { name: "Free", price: 0 },
+                    ],
+                    columns: [
+                      { field: "name", label: "Plan", sortable: true },
+                      {
+                        field: "price",
+                        label: "Price",
+                        align: "end",
+                        format: "currency",
+                        currency: "USD",
+                        sortable: true,
+                      },
+                    ],
+                    sort: { field: "price", order: "ascending" },
+                  })
+                : // a Video's visible caption, and its ambient playback
+                  s.name === "Video"
+                  ? draw(s.name, { ...s.example.props, caption: "Two minutes." }) +
+                    draw(s.name, { ...s.example.props, playback: "ambient" })
+                  : ""
       }`,
   ).join("\n");
 }

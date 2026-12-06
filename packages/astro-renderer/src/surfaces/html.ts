@@ -27,6 +27,7 @@ import { SURFACE_SCRIPT, scriptJson } from "../surface-client.ts";
 import { slotName, specOf } from "./define.ts";
 import { CHILDREN, json } from "./markup.ts";
 import { withMotion } from "./motion.ts";
+import { tableNeedsModule } from "./primitives/data.ts";
 import { primitiveHtml } from "./primitives/index.ts";
 import { sliderNeedsModule } from "./primitives/inputs.ts";
 import { type SurfaceContext, type SurfaceNode, surfaceTree } from "./tree.ts";
@@ -193,6 +194,10 @@ export function surfaceWrapper(
     // (a static value), or that say their value in words.
     (section.components.some((c) => c.component === "Slider" && sliderNeedsModule(c.props))
       ? `<script type="module" src="${clientModule("slider").path}"></script>`
+      : "") +
+    // Catalog 1.2 (RFC-0055 §10): the table module, only for Tables with a sortable column.
+    (section.components.some((c) => c.component === "Table" && tableNeedsModule(c.props))
+      ? `<script type="module" src="${clientModule("table").path}"></script>`
       : "");
   return [
     `<section class="ch-surface" data-section-id="${escapeHtml(section.id)}" data-kind="surface" data-catalog="${escapeHtml(section.catalog)}"${live ? ` data-ch-surface="${escapeHtml(scope)}"` : ""}>`,

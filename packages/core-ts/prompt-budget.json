@@ -1,7 +1,7 @@
 {
   "index": 857,
   "core": 3346,
-  "full": 11260,
+  "full": 11286,
   "chunks": {
     "Stack": 68,
     "Row": 98,
@@ -26,7 +26,7 @@
     "Select": 128,
     "Slider": 124,
     "Chart": 298,
-    "Table": 322,
+    "Table": 348,
     "NumberField": 171,
     "TextField": 175,
     "Checkbox": 118,

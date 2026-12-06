@@ -62,6 +62,13 @@ export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Obj
       "/_cloudhal/surface.10.js",
     ],
   },
+  // Catalog 1.2 (RFC-0055 §10): readers sort a Table by its sortable columns; built from
+  // runtime-src/table.ts.
+  table: {
+    path: "/_cloudhal/table.1.js",
+    aliases: [],
+    binds: ["table", "table-status"],
+  },
   // RFC-0052 §6: Tabs in markup 2; built from runtime-src/tabs.ts.
   tabs: {
     path: "/_cloudhal/tabs.1.js",

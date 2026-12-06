@@ -38,6 +38,8 @@ const BEFORE: Record<string, readonly string[]> = {
   "899ed06c6154": ["tabs.1"],
   // Catalog 1.1: a static Slider's shown value and its aria-valuetext.
   "9987e28a7cda": ["slider.1"],
+  // Catalog 1.2 (RFC-0055 §10): sort buttons on sortable Table headers.
+  ac7f635bdee7: ["table.1"],
 };
 const before = new Map(
   Object.entries(BEFORE).flatMap(([hash, names]) =>

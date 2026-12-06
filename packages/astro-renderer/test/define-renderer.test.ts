@@ -16,6 +16,8 @@ import { GALLERY_MEDIA, galleryHtml } from "./gallery/primitive-gallery.ts";
 
 /** Chart parts drawn by `chartInner`, whose bytes are the served `chart.1.js` (slotted in P2). */
 const CHART_INNER = new Set(["legend", "swatch", "svg", "grid", "tick", "total", "empty", "data"]);
+/** Parts only a runtime module draws: a sortable Table's header button (table.1.js). */
+const MODULE_PARTS = new Set(["table-sort"]);
 /** Roots whose tag the props choose (`level`, `ordered`, `href`, an action). */
 const OTHER_TAGS: Readonly<Record<string, readonly string[]>> = {
   heading: ["h1", "h3", "h4"],
@@ -144,10 +146,13 @@ describe("defineRenderer (RFC-0052 §2)", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("draws every part the specs declare, except the chart's inside", () => {
+  it("draws every part the specs declare, except the chart's inside and module parts", () => {
     const seen = new Set(all.map((el) => el.attrs["data-slot"]));
     const unseen = [...BY_SLOT].filter(
-      ([slot, at]) => !seen.has(slot) && !(at.spec.name === "Chart" && CHART_INNER.has(at.part)),
+      ([slot, at]) =>
+        !seen.has(slot) &&
+        !MODULE_PARTS.has(slot) &&
+        !(at.spec.name === "Chart" && CHART_INNER.has(at.part)),
     );
     expect(unseen.map(([slot]) => slot)).toEqual([]);
   });
