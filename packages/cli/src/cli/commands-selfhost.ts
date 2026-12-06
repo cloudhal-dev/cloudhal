@@ -1,5 +1,6 @@
 import path from "node:path";
 import { checkBundle, fetchBundle, readBundleManifest } from "../selfhost/bundle.ts";
+import { runMigrateBucket } from "../selfhost/migrate-command.ts";
 import { secretsEnv } from "../selfhost/secrets.ts";
 import { readSettings, resolveSecretFiles } from "../selfhost/settings.ts";
 import { startSelfhost } from "../selfhost/start.ts";
@@ -51,6 +52,9 @@ const startCommand: CliCommand = async (_rest, values) =>
     ...(process.env.CLOUDHAL_WORKERD ? { workerd: process.env.CLOUDHAL_WORKERD } : {}),
   });
 
+const migrateBucketCommand: CliCommand = async (_rest, values) =>
+  runMigrateBucket({ env: process.env, dryRun: values["dry-run"] === true });
+
 export const SELFHOST_COMMANDS = {
   selfhost: subcommands(
     {
@@ -59,7 +63,8 @@ export const SELFHOST_COMMANDS = {
       config: configCommand,
       secrets: secretsCommand,
       start: startCommand,
+      "migrate-bucket": migrateBucketCommand,
     },
-    "usage: cloudhal selfhost fetch|check|config|secrets|start",
+    "usage: cloudhal selfhost fetch|check|config|secrets|start|migrate-bucket",
   ),
 } satisfies Record<string, CliCommand>;

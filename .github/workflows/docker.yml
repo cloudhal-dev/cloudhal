@@ -13,8 +13,9 @@ name: Docker image
 #   first stops), scripts/failover-smoke.ts (three instances, one killed with SIGKILL while a release
 #   is due, then graceful handoffs under load; #290), scripts/mail-smoke.ts (an invite and a reset
 #   through Mailpit with STARTTLS and AUTH; #291), scripts/render-smoke.ts (render_page through
-#   the Chrome sidecar; #292), scripts/otel-smoke.ts (spans at the collector, /api/metrics; #293) and
-#   Trivy, which fails the job on a CRITICAL
+#   the Chrome sidecar; #292), scripts/otel-smoke.ts (spans at the collector, /api/metrics; #293),
+#   scripts/upgrade-smoke.ts (the previous release's bucket on this image: the guard, migrate-bucket,
+#   the data intact; #414, ADR-0047 addendum) and Trivy, which fails the job on a CRITICAL
 #   vulnerability with a fix;
 # - `smoke-arm64` runs the same smoke test on the arm64 image, on GitHub's native arm64 runner;
 # - `tag` adds the release tags to the very digest that passed, with `imagetools create`, writes
@@ -58,6 +59,7 @@ on:
       - "scripts/mail-smoke.ts"
       - "scripts/render-smoke.ts"
       - "scripts/otel-smoke.ts"
+      - "scripts/upgrade-smoke.ts"
       - "scripts/pack-packages.ts"
       - "scripts/selfhost-edge-bundle.ts"
       - "packages/cli/src/selfhost/**"
@@ -290,6 +292,14 @@ jobs:
       - name: Observability smoke test (collector, /api/metrics)
         timeout-minutes: 10
         run: node scripts/otel-smoke.ts --image cloudhal:ci
+      # Upgrade (#414, ADR-0047 addendum): the previous release (ghcr.io/…/cloudhal:latest) creates
+      # the owner and publishes on SeaweedFS and stops; this image must refuse that bucket while it
+      # holds records of an older workerd (own.json), `migrate-bucket` moves them, and this image
+      # then serves the published site and signs the owner in. The only gate that starts from a
+      # bucket an earlier version wrote: it stays for every later workerd bump. CI only.
+      - name: Upgrade smoke test (previous release → this image)
+        timeout-minutes: 20
+        run: node scripts/upgrade-smoke.ts --image cloudhal:ci --previous "$IMAGE:latest"
       - name: Trivy scan
         timeout-minutes: 15
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
