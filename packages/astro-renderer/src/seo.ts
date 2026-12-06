@@ -44,6 +44,11 @@ export interface HeadMeta {
   alternates?: Array<{ locale: string; href: string }>;
   /** RFC-0056 §2: `<link rel="alternate" type="text/plain">`, the locale's `llms.txt` when served. */
   llms?: string;
+  /**
+   * RFC-0056 §5: `<meta http-equiv="origin-trial">`, the deployment's Chrome origin-trial token
+   * for this host (`origin-trial.ts`); visitor pages only, never a preview or a status page.
+   */
+  originTrial?: string;
 }
 
 /** The public origin: the site's primary domain when it has one, else where the request came in. */

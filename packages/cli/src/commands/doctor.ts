@@ -16,6 +16,9 @@
  * | `block_name_shadows_primitive` | warn | a theme block type reads like a primitive (`card`/`Card`, RFC-0051 §2) |
  * | `override_missing_slots` | warn | a theme component for a primitive lacks a slot its runtime module binds by (RFC-0052 §5) |
  * | `legacy_markup_selectors` | warn / info | project CSS on `ch-` classes markup 2 no longer writes: warn under `markup: 2`, info under 1 (RFC-0052 §6) |
+ * | `origin_trial_expired` | warn | a `cloudhal.json` `agents.originTrialToken` is past its expiry, read from the token (RFC-0056 §5) |
+ * | `origin_trial_unreadable` | warn | such a token is not a string or not in Chrome's token format |
+ * | `origin_trial_origin` | warn | such a token is for another host than its map key, or than `domains.site` |
  *
  * `--json` prints one object with these keys, always all of them:
  *
@@ -34,7 +37,8 @@
  *     "level": "error" | "warn" | "info",
  *     "message": "…",
  *     "paths": ["src/pages/[...path].astro"],       // sorted; [] for toolchain_skew; src/blocks.ts for block_name_shadows_primitive;
- *                                                   // the component files (override_missing_slots) or stylesheets (legacy_markup_selectors)
+ *                                                   // the component files (override_missing_slots) or stylesheets (legacy_markup_selectors);
+ *                                                   // cloudhal.json for the origin_trial_* codes
  *     "hooks": [{ "path": "…", "hook": "…" }],       // platform_edited only, sorted by path
  *     "packages": [{                                // toolchain_skew only
  *       "name": "wrangler", "version": "4.150.0",

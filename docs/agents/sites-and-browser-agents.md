@@ -18,6 +18,7 @@ Nothing here needs WebMCP. A browser without it ignores all of it.
   - `agent-tool-form`: WebMCP tool forms with missing or too long attributes.
 
   They are warnings in `render_page`. Cloudhal's own browser tests treat them as failures on its component gallery.
+- **A limit on site search.** `search.json` and the search page count each reader's requests. A reader is a keyed hash of their network, never the address itself. Past 60 requests in a burst, then one a second, they answer `429` with `Retry-After`. An agent that loops over search slows down. A person typing never notices. Requests that come with no address share one larger allowance.
 - **Discovery.** In kit mode, the page head links the language's `llms.txt` (`<link rel="alternate" type="text/plain">`) when the site serves it. The home page's `WebSite` JSON-LD has a `SearchAction` when site search answers.
 
 ## Agents in analytics
@@ -37,6 +38,16 @@ Being a verified bot or a signed agent changes what analytics count. It never ch
 - No page, form, search or rate limit treats a verified agent differently from anyone else.
 - A verified agent still solves proof of work and Turnstile like a person.
 - A signature proves who runs the agent, not what the person wants. Cloudhal does not check Web Bot Auth signatures itself yet.
+
+## Try a Chrome origin trial
+
+Chrome lets a site turn on an experimental feature, such as WebMCP, for its visitors with an origin-trial token.
+
+1. Register your site's exact origin in Chrome's origin-trials console.
+2. Put the token in `cloudhal.json`: `"agents": { "originTrialToken": "<token>" }`. When the site answers on several hostnames, use a map from hostname to token. A hostname that is not in the map gets the primary domain's token.
+3. Deploy. Visitor pages carry the token as `<meta http-equiv="origin-trial">`. Previews and status pages never do. No script or CSP change comes with it.
+
+Tokens expire. `cloudhal doctor` warns with `origin_trial_expired` when one has, so renew it and deploy again. It also warns when a token cannot be read (`origin_trial_unreadable`) or names another origin (`origin_trial_origin`).
 
 ## Coming next
 

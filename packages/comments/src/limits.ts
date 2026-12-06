@@ -1,9 +1,10 @@
 /**
  * Per-isolate limits and memos for the site Worker (RFC-0007 §6.5). Nothing here is stored and no
  * IP address is kept: clients are counted by HMAC(per-isolate random key, network) — an IPv6
- * address by its /64, like the D1 limits and the IP hash — and the counters are dropped every
- * window. Requests without an address the runtime vouches for share one separate bucket with
- * stricter limits, so they can neither pass as many clients nor use up real clients' allowance.
+ * address by its /64, like the D1 limits and the IP hash (`client-key.ts`) — and the counters are
+ * dropped every window. Requests without an address the runtime vouches for share one separate
+ * bucket with stricter limits, so they can neither pass as many clients nor use up real clients'
+ * allowance.
  *
  * | Limit | Default |
  * |---|---|
@@ -16,8 +17,7 @@
  * pending per entry, reports) are indexed D1 reads in the pipeline; `DailyCount` memoises the daily
  * count for 30 s and increments it locally after each store.
  */
-import { type HmacKey, hmac, toHex, utf8 } from "./crypto.ts";
-import { clientNetwork, isClientAddress } from "./hashes.ts";
+import { IsolateClientKeys, UNKNOWN_CLIENT_KEY } from "./client-key.ts";
 import { MINUTE_MS } from "./model.ts";
 
 export const ISOLATE_LIMITS = {
@@ -28,9 +28,6 @@ export const ISOLATE_LIMITS = {
   unknownChallengesPerMinute: 5,
   unknownSubmissionsPerMinute: 1,
 } as const;
-
-/** The isolate key of requests without a client address (an HMAC key is 24 hex characters). */
-export const UNKNOWN_CLIENT_KEY = "unknown-client";
 
 /** Stored-row limits read from D1 (§6.5). */
 export const STORED_LIMITS = {
@@ -90,7 +87,7 @@ export class CommentLimiter {
   readonly #submissions = new WindowCounter(MINUTE_MS);
   readonly #site = new WindowCounter(MINUTE_MS);
   readonly #limits: Required<Omit<CommentLimiterOptions, "now">>;
-  #key: Promise<HmacKey> | undefined;
+  readonly #keys = new IsolateClientKeys();
 
   constructor(options: CommentLimiterOptions = {}) {
     this.#now = options.now ?? Date.now;
@@ -112,12 +109,8 @@ export class CommentLimiter {
    * address counts by its /64, so rotating within one's own prefix gains nothing; a request
    * without an address gets `UNKNOWN_CLIENT_KEY`.
    */
-  async clientKey(address: string): Promise<string> {
-    if (!isClientAddress(address)) return UNKNOWN_CLIENT_KEY;
-    this.#key ??= crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, false, [
-      "sign",
-    ]) as Promise<HmacKey>;
-    return toHex((await hmac(await this.#key, utf8(clientNetwork(address)))).slice(0, 12));
+  clientKey(address: string): Promise<string> {
+    return this.#keys.of(address);
   }
 
   allowChallenge(clientKey: string): boolean {

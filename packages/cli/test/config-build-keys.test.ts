@@ -60,6 +60,7 @@ describe("the config build keys", () => {
       placement: "smart",
       schedules: { plan: "paid" },
       media: { transform: "none" },
+      agents: { originTrialToken: { "example.com": "QQ==" } },
     };
     expect(buildKeyProblems(more, NO_FEATURES)).toEqual([]);
   });

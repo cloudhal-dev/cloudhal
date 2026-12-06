@@ -1,4 +1,4 @@
-/** RFC-0019 §3: the search route, its helpers and the Site Worker's limit. */
+/** RFC-0019 §3: the search route and its helpers (the Site Worker's limit: `search-limit.test.ts`). */
 import type { ContentEntry, Site } from "@cloudhal/core-contracts";
 import { MARK_CLOSE, MARK_OPEN, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { MemoryBlobStore } from "@cloudhal/storage";
@@ -13,13 +13,6 @@ import {
   searchRequest,
   snippetHtml,
 } from "../src/search.ts";
-import {
-  isSearchPath,
-  SEARCH_COST,
-  SEARCH_RATE_LIMIT,
-  SearchLimiter,
-  searchCost,
-} from "../src/search-limit.ts";
 import { searchHead } from "../src/seo.ts";
 import { type GraphSource, LiveSource, SnapshotSource } from "../src/source.ts";
 
@@ -180,30 +173,5 @@ describe("search route", () => {
       robots: "noindex,follow",
       jsonLd: [],
     });
-  });
-});
-
-describe("SearchLimiter", () => {
-  it("holds a token bucket per client: 30 result pages or 60 modal requests in a burst", () => {
-    let now = 1_000_000;
-    const limiter = new SearchLimiter({ now: () => now });
-    for (let i = 0; i < SEARCH_RATE_LIMIT; i++) expect(limiter.take("203.0.113.7")).toBe(0);
-    expect(SEARCH_RATE_LIMIT).toBe(30);
-    expect(limiter.take("203.0.113.7")).toBe(2); // a page costs 2 tokens, refilled at 1 a second
-    expect(limiter.take("203.0.113.7", SEARCH_COST.json)).toBe(1);
-    expect(limiter.take("198.51.100.1")).toBe(0); // another client is not affected
-    expect(limiter.take(undefined)).toBe(0);
-    now += 1_000;
-    expect(limiter.take("203.0.113.7", SEARCH_COST.json)).toBe(0);
-    expect(limiter.take("203.0.113.7", SEARCH_COST.json)).toBe(1);
-    now += 60_000; // a full bucket, never more
-    for (let i = 0; i < 60; i++) expect(limiter.take("203.0.113.7", SEARCH_COST.json)).toBe(0);
-    expect(limiter.take("203.0.113.7", SEARCH_COST.json)).toBe(1);
-    expect(searchCost("/search")).toBe(SEARCH_COST.page);
-    expect(searchCost("/search/")).toBe(SEARCH_COST.page);
-    expect(searchCost("/search.json")).toBe(SEARCH_COST.json);
-    expect(searchCost("/searching")).toBeUndefined();
-    expect(isSearchPath("/search.json")).toBe(true);
-    expect(isSearchPath("/searching")).toBe(false);
   });
 });

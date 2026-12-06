@@ -3,7 +3,8 @@
  * at most one finding, which collects every path (or package) the check found. Only
  * `toolchain_skew` is an error. `block_name_shadows_primitive` is RFC-0051 §2's;
  * `override_missing_slots` and `legacy_markup_selectors` are RFC-0052 §5–§6's (`doctor-markup.ts`;
- * the second is info, not warn, under markup 1). When the project's release is newer than this CLI (`cli_behind`)
+ * the second is info, not warn, under markup 1); the `origin_trial_*` codes are RFC-0056 §5's
+ * (`doctor-origin-trial.ts`). When the project's release is newer than this CLI (`cli_behind`)
  * the platform checks are skipped, and so is `agent_files_stale`: this CLI would render older
  * agent files than the ones the project has.
  */
@@ -14,6 +15,7 @@ import { loadThemeBlockTypes } from "../blocks.ts";
 import { SKILL_NAMES } from "./agent-rules.ts";
 import type { DoctorContext } from "./doctor-context.ts";
 import { legacyMarkupSelectors, overrideMissingSlots } from "./doctor-markup.ts";
+import { originTrialChecks } from "./doctor-origin-trial.ts";
 import { MANIFEST_FILE, planProjectGuide, SKILL_ROOTS } from "./guide-files.ts";
 import { ProjectGuideError } from "./merged-files.ts";
 import { starterIndex } from "./starter-index.ts";
@@ -31,6 +33,9 @@ export const DOCTOR_CODES = [
   "block_name_shadows_primitive",
   "override_missing_slots",
   "legacy_markup_selectors",
+  "origin_trial_expired",
+  "origin_trial_unreadable",
+  "origin_trial_origin",
 ] as const;
 export type DoctorCode = (typeof DOCTOR_CODES)[number];
 export type DoctorLevel = "error" | "warn" | "info";
@@ -47,6 +52,9 @@ export const DOCTOR_LEVELS: Readonly<Record<DoctorCode, DoctorLevel>> = {
   block_name_shadows_primitive: "warn",
   override_missing_slots: "warn",
   legacy_markup_selectors: "warn",
+  origin_trial_expired: "warn",
+  origin_trial_unreadable: "warn",
+  origin_trial_origin: "warn",
 };
 
 export interface DoctorFinding {
@@ -200,6 +208,7 @@ const CHECKS: Readonly<Record<DoctorCode, Check>> = {
   block_name_shadows_primitive: blockNameShadowsPrimitive,
   override_missing_slots: overrideMissingSlots,
   legacy_markup_selectors: legacyMarkupSelectors,
+  ...originTrialChecks,
 };
 
 const RANK: Readonly<Record<DoctorLevel, number>> = { error: 0, warn: 1, info: 2 };

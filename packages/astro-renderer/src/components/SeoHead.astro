@@ -20,4 +20,5 @@ const { meta } = Astro.props;
 {meta.feeds.map((f) => <link rel="alternate" type="application/rss+xml" title={f.title} href={f.href} />)}
 {meta.alternates?.map((a) => <link rel="alternate" hreflang={a.locale} href={a.href} />)}
 {meta.llms && <link rel="alternate" type="text/plain" href={meta.llms} />}
+{meta.originTrial && <meta http-equiv="origin-trial" content={meta.originTrial} />}
 {meta.jsonLd.map((doc) => <script type="application/ld+json" is:inline set:html={jsonLdText(doc)} />)}

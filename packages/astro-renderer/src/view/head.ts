@@ -2,16 +2,17 @@
  * The page's head (RFC-0033 §4, RFC-0042): the route's meta with its structured data, localized
  * (self-canonical, `lang`/`dir`, `hreflang` from the translation group and the project's language
  * editions), its feeds, `noindex` for fallbacks and misses, the agents' discovery (RFC-0056 §2:
- * `llms.txt`, the WebSite's `SearchAction`); and the `content-language` and font `Link` response
- * headers.
+ * `llms.txt`, the WebSite's `SearchAction`), the origin-trial token (§5); and the
+ * `content-language` and font `Link` response headers.
  */
 
-import { peerEditions } from "@cloudhal/astro-renderer/runtime";
+import { originTrialSetting, peerEditions } from "@cloudhal/astro-renderer/runtime";
 import type { ContentEntry, Page } from "@cloudhal/core-contracts";
 import { llmsHref, searchUrlTemplate, withSearchAction } from "../agent-discovery.ts";
 import { commentsJsonLd } from "../comments-view.ts";
 import { type Alternate, alternatesFor, localizeHead } from "../locales.ts";
 import type { MediaContext } from "../media.ts";
+import { originTrialFor } from "../origin-trial.ts";
 import { searchAvailable } from "../search.ts";
 import {
   archiveHead,
@@ -152,12 +153,20 @@ export async function loadHead(astro: ViewAstro, input: HeadInput): Promise<View
   ];
   // RFC-0056 §2: tell agents only what the site serves (`llms.txt`, site search).
   const llms = llmsHref(options.config, site, shownIn, origin);
+  // RFC-0056 §5: the origin-trial token for this host, on visitor pages only (never a preview).
+  const originTrial = media.preview
+    ? undefined
+    : originTrialFor(originTrialSetting(), {
+        request: astro.url.hostname,
+        primary: new URL(origin).hostname,
+      });
   const meta = {
     ...(searchAvailable(options.config, source)
       ? withSearchAction(localized, searchUrlTemplate(site, shownIn, origin))
       : localized),
     feeds,
     ...(llms ? { llms } : {}),
+    ...(originTrial ? { originTrial } : {}),
     ...(fallback || notFound ? { robots: "noindex,follow" } : {}),
   };
   astro.response.headers.set("content-language", shownIn);

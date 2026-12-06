@@ -7,6 +7,11 @@ import type { SqlDriver } from "@cloudhal/storage";
 import type { CloudhalRendererConfig, VirtualCloudhalConfig } from "./integration.ts";
 import type { PeerEdition } from "./locales.ts";
 import { matchMediaRoute, serveMediaRequest } from "./media-route.ts";
+import {
+  ORIGIN_TRIAL_VAR,
+  type OriginTrialSetting,
+  parseOriginTrialSetting,
+} from "./origin-trial.ts";
 import { SiteResolver } from "./resolver.ts";
 import { type GraphSource, LiveSource, SnapshotSource } from "./source.ts";
 
@@ -202,6 +207,11 @@ export type SiteStateResult =
  */
 export async function siteState(_request: Request, _siteId?: string): Promise<SiteStateResult> {
   return { kind: "serve" };
+}
+
+/** RFC-0056 §5: `cloudhal dev` and `build` set `CLOUDHAL_ORIGIN_TRIAL` from `cloudhal.json`. */
+export function originTrialSetting(): OriginTrialSetting | undefined {
+  return parseOriginTrialSetting(process.env[ORIGIN_TRIAL_VAR]);
 }
 
 /** Shared with the `workerd` runtime so code importing either build sees the same names. */

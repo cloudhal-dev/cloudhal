@@ -9,7 +9,7 @@ import path from "node:path";
 import type { Site } from "@cloudhal/core-contracts";
 import { seedStarterSite } from "@cloudhal/core-ts";
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { listCacheTag, nodeCacheTag, siteCacheTag, termCacheTag } from "../src/cache-tags.ts";
 import { en } from "../src/kit-strings/en.ts";
 import { resetSource } from "../src/runtime.ts";
@@ -281,6 +281,39 @@ describe("loadView: agents' discovery (RFC-0056 §2)", () => {
       },
       "query-input": "required name=search_term_string",
     });
+  });
+});
+
+describe("loadView: the origin-trial token (RFC-0056 §5)", () => {
+  /** Base64 of anything: the head draws the token as given; `doctor` reads its claims. */
+  const TOKEN = "QXRva2Vu";
+  const OTHER = "T3RoZXI=";
+  afterEach(() => {
+    delete process.env.CLOUDHAL_ORIGIN_TRIAL;
+  });
+
+  it("draws one token on every visitor page, and none without the setting", async () => {
+    expect(asView((await view("/")).v).head.originTrial).toBeUndefined();
+    process.env.CLOUDHAL_ORIGIN_TRIAL = TOKEN;
+    expect(asView((await view("/")).v).head.originTrial).toBe(TOKEN);
+    expect(asView((await view("/about")).v).head.originTrial).toBe(TOKEN);
+    expect(asView((await view("/no-such-page")).v).head.originTrial).toBe(TOKEN);
+  });
+
+  it("picks a map's token by the request's hostname", async () => {
+    process.env.CLOUDHAL_ORIGIN_TRIAL = JSON.stringify({ "blog.example": TOKEN, "x.test": OTHER });
+    expect(asView((await view("/")).v).head.originTrial).toBe(TOKEN);
+    process.env.CLOUDHAL_ORIGIN_TRIAL = JSON.stringify({ "x.test": OTHER });
+    expect(asView((await view("/")).v).head.originTrial).toBeUndefined();
+  });
+
+  it("never draws it on a preview, nor from a setting that is not valid", async () => {
+    process.env.CLOUDHAL_ORIGIN_TRIAL = TOKEN;
+    const a = astro("/");
+    a.response.headers.set("x-cloudhal-mode", "preview");
+    expect(asView(await loadView(a, options())).head.originTrial).toBeUndefined();
+    process.env.CLOUDHAL_ORIGIN_TRIAL = "not a token";
+    expect(asView((await view("/")).v).head.originTrial).toBeUndefined();
   });
 });
 

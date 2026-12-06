@@ -90,7 +90,7 @@ import { usableFormsKey } from "./forms.ts";
 import { hostRedirect, type RedirectEnv } from "./host-redirect.ts";
 import { ReaderEndpoints, type ReaderEnv } from "./reader-endpoints.ts";
 import { PREVIEW_PARAM } from "./resolver.ts";
-import { SearchLimiter, searchCost } from "./search-limit.ts";
+import { SearchLimiter, searchLimited } from "./search-limit.ts";
 import {
   type SiteChoice,
   SiteDispatch,
@@ -486,28 +486,13 @@ async function serveSite(
   // Reader comments and forms (RFC-0007 §6.1, RFC-0057 §5): before Astro, never cached.
   const answer = await reader.answer(request, env, siteId);
   if (answer) return answer;
-  // Site search (RFC-0019 §3, RFC-0029 §5): per-client limit before anything renders; the
-  // modal's endpoint answers in JSON.
-  const cost = searchCost(url.pathname);
-  if (cost !== undefined) {
-    const wait = searchLimiter.take(request.headers.get("cf-connecting-ip") ?? undefined, cost);
-    if (wait > 0) {
-      const json = url.pathname.endsWith(".json");
-      return new Response(
-        json
-          ? JSON.stringify({ error: "rate_limited" })
-          : "Too many searches; try again in a minute.",
-        {
-          status: 429,
-          headers: {
-            "retry-after": String(wait),
-            "cache-control": "no-store",
-            "content-type": json ? "application/json; charset=utf-8" : "text/plain; charset=utf-8",
-          },
-        },
-      );
-    }
-  }
+  // Site search (RFC-0019 §3, RFC-0029 §5, RFC-0056 §4): a per-client (HMAC) limit first.
+  const limited = await searchLimited(
+    searchLimiter,
+    url.pathname,
+    request.headers.get("cf-connecting-ip") ?? undefined,
+  );
+  if (limited) return limited;
   const started = Date.now();
   const media = siteId ? await serveMedia(request, { siteId }) : undefined;
   const rendered =

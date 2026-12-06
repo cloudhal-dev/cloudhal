@@ -18,7 +18,11 @@ The design and its reasons are in [RFC-0029](../rfcs/0029-search-providers-and-s
 - **Categories, tags and authors** are found only while at least one article readers can see carries them. This is the same rule that decides whether their archive page exists.
 - **Matching.** Every word must start a word of the title, summary or text, and title matches come first. Accents and Turkish letters are folded, so "cay" finds "Çay".
 - **Language.** Results come in the site's default language.
-- **Limits.** Each reader address has a budget: about 30 result pages, or about 60 modal requests, in quick succession, refilled at one token a second. Queries are never logged or sent to analytics. The modal keeps the last five searches in the reader's own browser only.
+- **Limits.** Each reader has a budget: about 30 result pages, or about 60 `search.json` requests, in quick succession, refilled at one token a second. A person typing in the modal never meets it; a script or a browser agent calling `search.json` in a loop does, and then gets `429` with `Retry-After` (RFC-0056 §4). The budget applies at the root and under a language prefix (`/tr/search.json`).
+  - Readers are counted by an HMAC of their network (an IPv6 address by its /64) under a key that lives only in the Worker's memory, as comments are. No address is stored or logged.
+  - On the self-host image without `CLOUDHAL_BEHIND_PROXY`, the site Worker cannot see addresses, so every reader shares one budget five times as large. Set the proxy setting when a proxy sits in front.
+  - `cloudhal dev` has no limit: it serves one author on their own machine. A static build has no search at all.
+- **Privacy.** Queries are never logged or sent to analytics. The modal keeps the last five searches in the reader's own browser only.
 
 ## Turning on semantic search (Cloudflare AI Search)
 
