@@ -5,6 +5,7 @@ import { menuDelta } from "@cloudhal/core-ts/menu";
 import { type Context, Hono } from "hono";
 import type { Env } from "../context.ts";
 import { badRequest, missingScope, notFound } from "../errors.ts";
+import { assertFormsPublish } from "../form-publish.ts";
 import { fileRoleRequest, ownOnlySnapshot, personOf, publishesAnything } from "../own.ts";
 import { param } from "../params.ts";
 
@@ -120,6 +121,12 @@ async function publishOrRequest(
 ): Promise<{ site: Site } | { request: Approval; reason: string }> {
   const store = c.get("store");
   const principal = c.get("principal");
+  // RFC-0053 §6: a reader form goes live only with a person who holds `forms:write`.
+  await assertFormsPublish(store, site, {
+    scopes: principal?.scopes,
+    snapshotId,
+    forms: c.get("forms")?.store,
+  });
   if (!publishesAnything(principal)) {
     const check = await ownOnlySnapshot(c, site, snapshotId, personOf(c));
     if (!check.ownOnly) {

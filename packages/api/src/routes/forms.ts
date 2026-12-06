@@ -1,0 +1,223 @@
+/**
+ * Reader form settings for people (RFC-0057 §3, §6). Mounted at `/api/sites/:siteId` when the
+ * server has `ApiDeps.forms`; every route is `site:settings` in `ROUTE_SCOPES` and answers people
+ * only, in every mode: an agent that could list or change a destination would be one call away from
+ * sending every reader's answers to an address it controls.
+ *
+ * - `GET /forms/settings` — the settings (destinations included) and which secrets are stored,
+ *   never their values.
+ * - `PUT /forms/settings` — CAS on `rev`. A change to the destinations needs a recent sign-in
+ *   (`fresh_sign_in_required`); a removed destination's signing secret goes with it.
+ * - `POST /forms/destinations/:destinationId/secret` — a new signing secret, shown once (recent
+ *   sign-in too).
+ * - `PUT`/`DELETE /forms/settings/secrets/turnstile` — the write-only Turnstile secret.
+ *
+ * Audit rows name destinations by id and provider only, never an address or a secret.
+ */
+import type { Actor } from "@cloudhal/core-contracts";
+import {
+  applyFormSettingsInput,
+  type FormDestination,
+  type FormSettings,
+  type FormSettingsInput,
+  FormsError,
+  webhookSecretName,
+} from "@cloudhal/forms";
+import { type Context, Hono } from "hono";
+import type { Env, FormsDeps } from "../context.ts";
+import { apiError, badRequest, notFound, unauthorized } from "../errors.ts";
+import { requireSite } from "../governance.ts";
+import { param } from "../params.ts";
+
+type Json = Record<string, unknown>;
+
+/** How long a sign-in counts as recent for destination changes (RFC-0057, Security). */
+export const FRESH_SIGN_IN_MS = 15 * 60_000;
+
+const SETTINGS_KEYS = new Set([
+  "enabled",
+  "protection",
+  "turnstileSiteKey",
+  "allowWithoutScript",
+  "blockedWords",
+  "destinations",
+  "rate",
+]);
+
+const TURNSTILE = "turnstile";
+
+function deps(c: Context<Env>): FormsDeps {
+  const d = c.get("forms");
+  if (!d) throw notFound("reader forms are not enabled on this server");
+  return d;
+}
+
+/** The signed-in person: destinations and secrets are people's, never agents' (RFC-0057 §6). */
+function person(c: Context<Env>): Actor {
+  const actor = c.get("actor");
+  if (!actor) throw unauthorized();
+  if (actor.kind !== "human")
+    throw apiError(403, "forbidden", "only a person can change where reader posts go");
+  return actor;
+}
+
+/**
+ * RFC-0057 (Security & policy impact): changing where readers' answers go is as sensitive as
+ * changing a password, so it needs a sign-in from the last 15 minutes. Servers without accounts
+ * (local Studio) have no sign-in to ask for.
+ */
+export function assertFreshSignIn(c: Context<Env>): void {
+  if (!c.get("staff")) return;
+  const at = c.get("principal")?.signedInAt;
+  const age = at === undefined ? Number.NaN : c.get("now")().getTime() - Date.parse(at);
+  if (age >= 0 && age <= FRESH_SIGN_IN_MS) return;
+  throw apiError(
+    403,
+    "fresh_sign_in_required",
+    "changing where reader posts go needs a recent sign-in: sign in again, then retry",
+    { maxAgeMinutes: FRESH_SIGN_IN_MS / 60_000 },
+  );
+}
+
+/** Forms store errors carry stable codes (`@cloudhal/forms`'s `FormsError`). */
+async function call<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (e) {
+    if (!(e instanceof FormsError)) throw e;
+    const status = e.code === "not_found" ? 404 : e.code === "conflict" ? 409 : 400;
+    throw apiError(status, e.code, e.message);
+  }
+}
+
+async function body(c: Context<Env>): Promise<Json> {
+  const b = (await c.req.json().catch(() => undefined)) as unknown;
+  if (!b || typeof b !== "object" || Array.isArray(b))
+    throw badRequest("a JSON object is required");
+  return b as Json;
+}
+
+async function record(c: Context<Env>, siteId: string, tool: string, input: Json): Promise<void> {
+  const actor = c.get("actor");
+  if (!actor) return;
+  await c.get("audit")?.record({
+    at: c.get("now")().toISOString(),
+    actor,
+    siteId,
+    tool,
+    decision: "allow",
+    outcome: "ok",
+    input,
+  });
+}
+
+/** Destinations as the audit row names them: id and provider only. */
+const named = (list: readonly FormDestination[]) =>
+  list.map((d) => ({ id: d.id, provider: d.provider }));
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Whether `input` would change the destinations (checked as the store will check them). */
+function changesDestinations(current: FormSettings, input: FormSettingsInput): boolean {
+  if (input.destinations === undefined) return false;
+  try {
+    return !same(applyFormSettingsInput(current, input).destinations, current.destinations);
+  } catch {
+    return true; // the store refuses it with the same error, after the sign-in check
+  }
+}
+
+/** Which secrets are stored, and when; never a value. */
+async function secretsOf(d: FormsDeps, s: FormSettings) {
+  const webhooks: Record<string, unknown> = {};
+  for (const dst of s.destinations)
+    if (dst.provider === "webhook" || dst.provider === "sheet-script")
+      webhooks[dst.id] = await d.store.secretInfo(s.siteId, webhookSecretName(dst.id));
+  return { turnstile: await d.store.secretInfo(s.siteId, TURNSTILE), webhooks };
+}
+
+function keysOf(d: FormsDeps): void {
+  if (!d.secrets)
+    throw apiError(
+      503,
+      "forms_key_missing",
+      "this deployment has no CLOUDHAL_FORMS_KEY, so form secrets cannot be stored",
+    );
+}
+
+export const forms = new Hono<Env>()
+  .get("/forms/settings", async (c) => {
+    const d = deps(c);
+    const site = await requireSite(c);
+    person(c);
+    const settings = await d.store.settings(site.id);
+    return c.json({
+      settings,
+      secrets: await secretsOf(d, settings),
+      canStoreSecrets: d.secrets,
+    });
+  })
+  .put("/forms/settings", async (c) => {
+    const d = deps(c);
+    const site = await requireSite(c);
+    const actor = person(c);
+    const b = await body(c);
+    if (!Number.isInteger(b.rev)) throw badRequest("rev is required (0 before the first save)");
+    const unknown = Object.keys(b).filter((k) => k !== "rev" && !SETTINGS_KEYS.has(k));
+    if (unknown.length > 0) throw badRequest(`unknown settings: ${unknown.join(", ")}`);
+    const { rev, ...input } = b as FormSettingsInput & { rev: number };
+    if (changesDestinations(await d.store.settings(site.id), input)) assertFreshSignIn(c);
+    const { before, after } = await call(() => d.store.putSettings(site.id, input, rev, actor.id));
+    const changed = Object.keys(input).filter(
+      (k) => !same((before as unknown as Json)[k], (after as unknown as Json)[k]),
+    );
+    // A removed destination's signing secret goes with it.
+    const kept = new Set(after.destinations.map((x) => x.id));
+    for (const gone of before.destinations.filter((x) => !kept.has(x.id)))
+      await d.store.deleteSecret(site.id, webhookSecretName(gone.id));
+    await record(c, site.id, "forms.settings", {
+      changed,
+      rev: after.rev,
+      ...(changed.includes("destinations") ? { destinations: named(after.destinations) } : {}),
+    });
+    return c.json({ settings: after });
+  })
+  .post("/forms/destinations/:destinationId/secret", async (c) => {
+    const d = deps(c);
+    const site = await requireSite(c);
+    const actor = person(c);
+    keysOf(d);
+    assertFreshSignIn(c);
+    const id = param(c, "destinationId");
+    const secret = await call(() => d.store.rotateWebhookSecret(site.id, id, actor.id));
+    const dst = (await d.store.settings(site.id)).destinations.find((x) => x.id === id);
+    await record(c, site.id, "forms.secret", {
+      name: webhookSecretName(id),
+      action: "rotate",
+      ...(dst ? { provider: dst.provider } : {}),
+    });
+    c.header("cache-control", "no-store");
+    return c.json({ destinationId: id, secret });
+  })
+  .put("/forms/settings/secrets/:name", async (c) => {
+    const d = deps(c);
+    const site = await requireSite(c);
+    const actor = person(c);
+    if (param(c, "name") !== TURNSTILE) throw notFound("unknown secret");
+    keysOf(d);
+    const b = await body(c);
+    if (typeof b.value !== "string") throw badRequest("value is required");
+    const value = b.value;
+    await call(() => d.store.putSecret(site.id, TURNSTILE, value, actor.id));
+    await record(c, site.id, "forms.secret", { name: TURNSTILE, action: "set" });
+    return c.json({ name: TURNSTILE, ...(await d.store.secretInfo(site.id, TURNSTILE)) });
+  })
+  .delete("/forms/settings/secrets/:name", async (c) => {
+    const d = deps(c);
+    const site = await requireSite(c);
+    person(c);
+    if (param(c, "name") !== TURNSTILE) throw notFound("unknown secret");
+    const deleted = await d.store.deleteSecret(site.id, TURNSTILE);
+    if (deleted) await record(c, site.id, "forms.secret", { name: TURNSTILE, action: "delete" });
+    return c.json({ name: TURNSTILE, deleted });
+  });

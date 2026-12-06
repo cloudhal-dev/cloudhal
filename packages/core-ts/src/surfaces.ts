@@ -171,6 +171,14 @@ export {
 } from "./surfaces/drops.ts";
 export { formMembers, formModeIds } from "./surfaces/form-mode.ts";
 export {
+  changedForms,
+  type FormField,
+  type FormInfo,
+  type FormSource,
+  nodeForms,
+  surfaceForms,
+} from "./surfaces/form-signature.ts";
+export {
   closestComponents,
   type IssueReason,
   NEEDS_PERSON_ACTIONS,

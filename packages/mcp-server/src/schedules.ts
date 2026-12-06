@@ -52,7 +52,7 @@ import {
   untrustedEffectiveScopes,
 } from "@cloudhal/schedules";
 import type { ReleaseRecord, SqlScheduleStore } from "@cloudhal/schedules/sql";
-import { releaseRiskFor } from "./release-risk.ts";
+import { releaseForms, releaseRiskFor } from "./release-risk.ts";
 import { titleOf } from "./release-titles.ts";
 import { type SchedulesDeps, schedulesAvailable } from "./schedules-deps.ts";
 
@@ -222,6 +222,10 @@ export async function approvalProblem(
   principal: Pick<Principal, "scopes" | "person" | "actor">,
   items: readonly Pick<StoredReleaseItem, "item" | "deps">[],
 ): Promise<string | undefined> {
+  // RFC-0053 §6: a release that adds or changes a reader form needs a person with `forms:write`.
+  const person = principal.actor.kind !== "agent" && holds(principal.scopes, "forms:write");
+  if (!person && (await releaseForms(graph, items)).size > 0)
+    return "this release adds or changes a reader form; a person who holds forms:write approves it";
   if (holds(principal.scopes, "releases:publish")) return undefined;
   if (!holds(principal.scopes, "releases:publish:own"))
     return "your role cannot approve releases; an Editor approves them";

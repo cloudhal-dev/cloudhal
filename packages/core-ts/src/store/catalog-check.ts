@@ -39,6 +39,7 @@ import {
 import { type CatalogFinding, judgeUses } from "../surfaces/catalog/verdict.ts";
 import { checkCaptions } from "./caption-check.ts";
 import type { StoreContext } from "./context.ts";
+import { checkFormWrites } from "./form-writes.ts";
 import type { CatalogWriteOptions, UnknownComponents } from "./types.ts";
 import { checkBodyDirectives, checkComponentSections } from "./validation.ts";
 
@@ -113,6 +114,15 @@ export async function checkCatalog(
   w: CatalogWrite,
   options: CatalogWriteOptions = {},
 ): Promise<void> {
+  // RFC-0053 §6: a Form change needs `forms:write`, carry-over writers included.
+  checkFormWrites(
+    w.where,
+    {
+      next: { sections: w.sections?.next, markdown: w.markdown?.next },
+      stored: { sections: w.sections?.stored, markdown: w.markdown?.stored },
+    },
+    options,
+  );
   const { uses, changed } = usesOf(w);
   const fresh = [...new Set(uses.filter((u) => u.fresh).map((u) => u.name))];
   const site = await siteCatalogOf(ctx.graph, w.siteId, fresh.length ? { names: fresh } : {});

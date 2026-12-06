@@ -57,6 +57,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Env } from "../context.ts";
 import { apiError, badRequest, notFound, unauthorized } from "../errors.ts";
+import { assertFormsPublish, formsNamed, publishFormChanges } from "../form-publish.ts";
 import { ownOnlyPending, ownOnlySnapshot, snapshotPublishState } from "../own.ts";
 import { param } from "../params.ts";
 
@@ -284,6 +285,17 @@ export async function canDecide(
       "missing_scope",
       `your role cannot approve ${request.tool}: needs ${lacking.join(", ")}`,
     );
+  // RFC-0053 §6: a publish carrying a reader form needs `forms:write` of the person deciding.
+  if (request.tool === "publish" && request.siteId && !holds(principal.scopes, "forms:write")) {
+    const site = await c.get("store").getSite(request.siteId);
+    const snapshotId = typeof input.snapshotId === "string" ? input.snapshotId : undefined;
+    const forms = site ? await publishFormChanges(c.get("store"), site, snapshotId) : [];
+    if (forms.length > 0)
+      return NO(
+        "missing_scope",
+        `this publish adds or changes a reader form (${formsNamed(forms)}); a person who holds forms:write approves it`,
+      );
+  }
   if (RELEASE_TOOLS.has(request.tool)) return releaseDecideCheck(c, request, asPerson);
   const limit = verdict.limit;
   if (!limit) return { ok: true };
@@ -353,6 +365,8 @@ async function publishFor(c: Context<Env>, request: Approval, site: Site) {
             ...(typeof input.label === "string" && input.label ? { label: input.label } : {}),
           })
         ).id;
+  // RFC-0057 §6: the settings may have changed since the request (the scope check is `canDecide`).
+  await assertFormsPublish(store, site, { snapshotId, forms: c.get("forms")?.store });
   const published = await store.publish(site, snapshotId);
   await c.get("audit")?.record({
     at: new Date().toISOString(),

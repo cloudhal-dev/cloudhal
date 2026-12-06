@@ -12,6 +12,7 @@ import type {
 } from "@cloudhal/agent-runtime";
 import type { AnalyticsService } from "@cloudhal/analytics/service";
 import type { AgentUpload, SiteGraphStore } from "@cloudhal/core-ts";
+import type { FormSettingsReader } from "@cloudhal/forms";
 import { createMcpHandler, type McpHttpHandler } from "@modelcontextprotocol/server";
 import type { CommentsDeps } from "./comments.ts";
 import type { BuildObserver, MediaToolOptions, RenderDeps, UploadLinkDeps } from "./common.ts";
@@ -43,6 +44,8 @@ export interface HttpOptions {
   analytics?: AnalyticsService | undefined;
   /** Reader comments for the comment tools (RFC-0007 §11). */
   comments?: CommentsDeps | undefined;
+  /** The site's form settings for the Form publish rule (RFC-0057 §6). */
+  forms?: FormSettingsReader | undefined;
   /** Schedules for the schedule tools and automation runs (RFC-0008 §12). */
   schedules?: SchedulesDeps | undefined;
   /** A browser for `render_page` (RFC-0021 §4). */
@@ -84,6 +87,7 @@ export function createCloudhalMcpHandler(options: HttpOptions): CloudhalMcpHttp 
         uploads: uploadsFor(options, ctx.authInfo?.extra?.origin),
         analytics: options.analytics,
         comments: options.comments,
+        forms: options.forms,
         schedules: options.schedules,
         render: options.render,
         now: options.now,

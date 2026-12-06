@@ -78,7 +78,12 @@ export type AutoCheckCode =
    * RFC-0051 §4: an entry whose blocks do not draw (a theme or catalog change dropped them) would
    * go live with the drops in place.
    */
-  | "drops";
+  | "drops"
+  /**
+   * RFC-0053 §6: the publish adds or changes a reader form. A person who holds `forms:write`
+   * approves it in every mode, `bypass` included (the MCP server's forms gate).
+   */
+  | "forms";
 
 /** The `auto`-mode check behind a publish (stored on audit rows and approvals, ADR-0015). */
 export interface AutoCheck {
@@ -105,6 +110,7 @@ const AUTO_CHECK_TEXT: Record<AutoCheckCode, (c: AutoCheck) => string> = {
   expires: () => "it makes a published article expire sooner (its collection's expiry rule)",
   drops: () =>
     "it publishes an entry with blocks that do not draw (list_broken_blocks, repair_blocks)",
+  forms: () => "it adds or changes a reader form, which a person who holds forms:write approves",
 };
 
 /** English wording of a check, for agents and audit reasons. */
@@ -138,12 +144,15 @@ export function checkAutoPublish(
     corrections?: ReadonlySet<string>;
     expiries?: ReadonlySet<string>;
     drops?: ReadonlySet<string>;
+    /** RFC-0053 §6: nodes whose version to publish adds or changes a Form. */
+    forms?: ReadonlySet<string>;
   } = {},
 ): AutoCheck {
   const riding = options.ridingAssets ?? new Set<string>();
   const corrects = options.corrections ?? new Set<string>();
   const expires = options.expiries ?? new Set<string>();
   const drops = options.drops ?? new Set<string>();
+  const forms = options.forms ?? new Set<string>();
   const rides = (n: PendingChange) => n.kind === "asset" && riding.has(n.id);
   const added = diff.added.filter((n) => !rides(n));
   const touched = [...added, ...diff.changed.map((c) => c.after)];
@@ -157,6 +166,8 @@ export function checkAutoPublish(
   const rules: [AutoCheckCode, () => boolean][] = [
     ["removes-content", () => diff.removed.length > 0],
     ["nothing", () => touched.length === 0],
+    // Before `structure`: a page's Form is named as a form, so `pending_changes` says so.
+    ["forms", () => any((n) => forms.has(n.id))],
     ["structure", () => any((n) => n.kind !== "contentEntry" && n.kind !== "asset")],
     ["media", () => any((n) => n.kind === "asset")],
     ["correction", () => any((n) => corrects.has(n.id))],
@@ -260,6 +271,8 @@ export interface ReleaseItemRisk {
   expires?: boolean;
   /** RFC-0051 §4: the target (an entry) holds blocks that do not draw. */
   drops?: boolean;
+  /** RFC-0053 §6: the target adds or changes a reader form. */
+  forms?: boolean;
 }
 
 /**
@@ -289,6 +302,7 @@ export function checkAutoRelease(items: readonly ReleaseItemRisk[]): AutoCheck {
       corrections: new Set(set.filter((i) => i.corrects).map((i) => i.nodeId)),
       expiries: new Set(set.filter((i) => i.expires).map((i) => i.nodeId)),
       drops: new Set(set.filter((i) => i.drops).map((i) => i.nodeId)),
+      forms: new Set(set.filter((i) => i.forms).map((i) => i.nodeId)),
     },
   );
   return { ...check, rule: "low-risk-release" };

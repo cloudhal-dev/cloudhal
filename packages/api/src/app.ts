@@ -1,11 +1,13 @@
 import {
   defaultScopes,
+  holds,
   type OwnershipResolver,
   PEOPLE_ONLY_OWNERSHIP,
   PolicyEngine,
   type Principal,
 } from "@cloudhal/agent-runtime";
 import { ANALYTICS_OFF } from "@cloudhal/analytics/service";
+import { withoutFormWrites } from "@cloudhal/core-ts";
 import { type SchedulesDeps, schedulesAvailable } from "@cloudhal/mcp-server/schedules";
 import { defineTools, toolPolicies } from "@cloudhal/mcp-server/tools";
 import { type Context, Hono } from "hono";
@@ -31,6 +33,7 @@ import { collections } from "./routes/collections.ts";
 import { comments } from "./routes/comments.ts";
 import { design } from "./routes/design.ts";
 import { entries } from "./routes/entries.ts";
+import { forms } from "./routes/forms.ts";
 import {
   agentModesInfo,
   commentsFeature,
@@ -180,7 +183,7 @@ export function createApi(deps: ApiDeps) {
 
   // Default-deny REST (RFC-0005 I15): every route declares its requirement in `ROUTE_SCOPES`.
   const membership = Boolean(deps.staff || playground); // a playground is checked like a role
-  app.use("/api/*", routeGuard({ requireAuth, membership }));
+  app.use("/api/*", routeGuard({ requireAuth, membership }), formWritesGuard);
 
   // API answers are per person and change with every write: a GET without its own caching header
   // says `no-store`, because Workers Cache was seen caching header-less GET answers (RFC-0008 §13).
@@ -222,6 +225,7 @@ export function createApi(deps: ApiDeps) {
           analytics: deps.analytics?.feature() ?? ANALYTICS_OFF,
           // RFC-0007 §12: whether comments are served, bot protections, purges waiting.
           comments: await commentsFeature(deps.comments),
+          forms: Boolean(deps.forms), // RFC-0057: the person-only form settings routes
           ai: deps.ai?.transport?.kind ?? "none", // RFC-0016: the AI binding, REST, or none
           schedules: schedulesFeature(
             // RFC-0008 §13: whether schedules are served, the ticker, gates, the limits.
@@ -256,20 +260,26 @@ export function createApi(deps: ApiDeps) {
     "/api/sites/:siteId/ai",
     aiRoutes(deps.ai && deps.mcp?.render ? { ...deps.ai, render: deps.mcp.render } : deps.ai),
   );
-  // RFC-0006 §9.2: site analytics (people; agents use the MCP analytics tools).
-  if (deps.analytics) app.route("/api/sites/:siteId/analytics", analytics);
-  // RFC-0007 §12: reader comments (people; agents use the MCP comment tools).
-  if (deps.comments) app.route("/api/sites/:siteId", comments);
-  // RFC-0008 §13: schedules (people; agents use the MCP schedule tools).
-  if (schedules) {
-    app.route("/api/sites/:siteId", scheduleRoutes);
-    app.route("/api/scheduler", schedulerRoute);
-  }
-
+  mountOptionalAreas(app, deps, schedules !== undefined);
   app.notFound((c) =>
     c.json({ error: "not_found", message: `no route for ${c.req.method} ${c.req.path}` }, 404),
   );
   return app;
+}
+
+/** The areas a deployment may leave out; people only, agents use the MCP tools. */
+function mountOptionalAreas(app: Hono<Env>, deps: ApiDeps, schedules: boolean): void {
+  // RFC-0006 §9.2: site analytics.
+  if (deps.analytics) app.route("/api/sites/:siteId/analytics", analytics);
+  // RFC-0007 §12: reader comments.
+  if (deps.comments) app.route("/api/sites/:siteId", comments);
+  // RFC-0057 §6: reader form settings (agents never see destinations).
+  if (deps.forms) app.route("/api/sites/:siteId", forms);
+  // RFC-0008 §13: schedules.
+  if (schedules) {
+    app.route("/api/sites/:siteId", scheduleRoutes);
+    app.route("/api/scheduler", schedulerRoute);
+  }
 }
 
 /**
@@ -322,6 +332,14 @@ function csrfGuard(trusted: ReadonlySet<string>) {
   };
 }
 
+/** RFC-0053 §6: for a person without `forms:write` the writers refuse to add or change a Form. */
+async function formWritesGuard(c: Context<Env>, next: () => Promise<void>): Promise<void> {
+  const principal = c.get("principal");
+  if (principal && !holds(principal.scopes, "forms:write"))
+    c.set("store", withoutFormWrites(c.get("store")));
+  await next();
+}
+
 /** What `createApi` builds once and every request reads next to its `ApiDeps`. */
 interface SharedContext {
   readonly build: BuildHub;
@@ -351,6 +369,7 @@ function setContext(c: Context<Env>, deps: ApiDeps, shared: SharedContext): void
   c.set("uploadSecretShared", shared.uploads.shared);
   c.set("analytics", deps.analytics);
   c.set("comments", deps.comments);
+  c.set("forms", deps.forms);
   c.set("schedules", shared.schedules);
   c.set("scheduler", deps.scheduler);
   c.set("siteBuild", deps.siteBuild);

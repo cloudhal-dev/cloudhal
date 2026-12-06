@@ -88,6 +88,8 @@ describe("role rules (RFC-0005 §2)", () => {
       { scope: "asset:upload", disabled: false },
       { scope: "asset:manage", disabled: true },
       { scope: "site:write", disabled: true },
+      // RFC-0053 §6: reader forms are Editors' and up.
+      { scope: "forms:write", disabled: true },
       { scope: "preview:create", disabled: false },
       { scope: "schedules:write:own", from: "schedules:write", disabled: false },
     ]);

@@ -33,6 +33,7 @@
     "@cloudhal/comments": "workspace:*",
     "@cloudhal/core-contracts": "workspace:*",
     "@cloudhal/core-ts": "workspace:*",
+    "@cloudhal/forms": "workspace:*",
     "@cloudhal/storage": "workspace:*",
     "hono": "catalog:",
     "kysely": "catalog:",

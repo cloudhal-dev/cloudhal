@@ -148,6 +148,7 @@ const EDITOR: AnyScope[] = [
   "schedules:read",
   "schedules:write",
   "automations:manage",
+  "forms:write",
 ];
 
 /** Role → scopes (`ROLE_SCOPES`, RFC-0005 §2.1), for servers that do not report them. */

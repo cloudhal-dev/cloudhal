@@ -11,6 +11,7 @@ export * from "./destinations.ts";
 export * from "./errors.ts";
 export * from "./keys.ts";
 export * from "./model.ts";
+export * from "./publish.ts";
 export * from "./secrets.ts";
 export * from "./settings.ts";
 export * from "./signature.ts";

@@ -29,6 +29,7 @@ import {
 } from "@cloudhal/core-ts";
 import type { BodyDiff } from "@cloudhal/core-ts/body-blocks";
 import type { FetchTransport } from "@cloudhal/core-ts/media";
+import type { FormSettingsReader } from "@cloudhal/forms";
 import { ScheduleConflictError, ScheduleError } from "@cloudhal/schedules";
 import { catalogHint } from "./catalog-hints.ts";
 import type { CommentsDeps } from "./comments.ts";
@@ -243,6 +244,8 @@ export interface ToolContext {
   analytics?: AnalyticsService | undefined;
   /** Reader comments (RFC-0007): the comment tools answer `comments_disabled` without them. */
   comments?: CommentsDeps | undefined;
+  /** The site's form settings (RFC-0057 §6): a Form publish is refused while they cannot deliver. */
+  forms?: FormSettingsReader | undefined;
   /**
    * Set by `runTool`: a person said yes to this call in their own client (or a decided approval
    * is being carried out), so a `person`-class call may run.

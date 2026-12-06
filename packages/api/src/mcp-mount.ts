@@ -40,6 +40,7 @@ export function mountMcp(
     ownership: parts.ownership,
     analytics: deps.analytics,
     comments: deps.comments,
+    forms: deps.forms?.store,
     schedules: parts.schedules,
     // RFC-0048: links to the PUT route, signed like it verifies them, at the configured origin.
     uploads: {

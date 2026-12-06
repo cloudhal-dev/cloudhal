@@ -40,6 +40,7 @@
     "@cloudhal/comments": "workspace:*",
     "@cloudhal/core-contracts": "workspace:*",
     "@cloudhal/core-ts": "workspace:*",
+    "@cloudhal/forms": "workspace:*",
     "@cloudhal/storage": "workspace:*",
     "@modelcontextprotocol/server": "catalog:",
     "@cloudhal/schedules": "workspace:*"

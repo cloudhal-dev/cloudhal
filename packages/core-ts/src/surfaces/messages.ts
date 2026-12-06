@@ -25,6 +25,7 @@ export type NeedsPersonCode =
   | "catalog_unsupported"
   | "omitted_by_theme"
   | "forms_off"
+  | "forms_no_destination"
   | "captions_missing";
 
 export interface NeedsPerson {
@@ -37,6 +38,7 @@ export const NEEDS_PERSON_ACTIONS: Readonly<Record<NeedsPersonCode, string>> = {
   catalog_unsupported: "deploy the current site Worker (cloudhal deploy)",
   omitted_by_theme: "use a theme that draws it, or change the theme's catalog omit list",
   forms_off: "turn on the site's forms",
+  forms_no_destination: "add a destination for the form in the site's form settings",
   captions_missing: "upload a caption track in the page's language",
 };
 

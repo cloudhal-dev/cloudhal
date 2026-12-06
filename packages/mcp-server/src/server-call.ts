@@ -10,12 +10,13 @@
 import {
   forInstallation,
   forSite,
+  holds,
   type LoadedSkill,
   type PolicyEngine,
   type Principal,
 } from "@cloudhal/agent-runtime";
 import type { SiteGraphStore } from "@cloudhal/core-ts";
-import { canonicalJson, sha256Hex } from "@cloudhal/core-ts";
+import { canonicalJson, sha256Hex, withoutFormWrites } from "@cloudhal/core-ts";
 import type {
   CallToolResult,
   createRequestStateCodec,
@@ -134,7 +135,10 @@ function toolContext(
   run: RunContext | undefined,
 ): ToolContext {
   return {
-    store: options.store,
+    // RFC-0053 §6: without `forms:write` the writers refuse to add or change a Form.
+    store: holds(principal.scopes, "forms:write")
+      ? options.store
+      : withoutFormWrites(options.store),
     principal,
     approvals: options.approvals,
     now: options.now,
@@ -146,6 +150,7 @@ function toolContext(
     uploads: options.uploads,
     analytics: options.analytics,
     comments: options.comments,
+    forms: options.forms,
     schedules: options.schedules,
     render: options.render,
     run,

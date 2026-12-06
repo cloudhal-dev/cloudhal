@@ -65,7 +65,9 @@ export type AutoCheckCode =
   /** RFC-0042 §3.5: a live entry gains a derived gate (its collection's expiry) or an earlier one. */
   | "expires"
   /** RFC-0051 §4: the publish takes an entry live with blocks the site does not draw. */
-  | "drops";
+  | "drops"
+  /** RFC-0053 §6: the publish adds or changes a reader form. */
+  | "forms";
 export interface AutoCheck {
   rule: "low-risk-publish";
   lowRisk: boolean;
@@ -113,6 +115,8 @@ export type AgentScope =
   | "schedules:write:own"
   | "releases:publish"
   | "releases:publish:own"
+  /** RFC-0053 §6: adding or changing a reader form, and approving its publish. */
+  | "forms:write"
   | "*";
 
 /** Scopes only a person holds through their role: never on a key (RFC-0005 I7). */

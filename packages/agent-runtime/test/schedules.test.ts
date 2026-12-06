@@ -244,6 +244,11 @@ describe("auto-mode releases (RFC-0008 §10.7, D9)", () => {
       lowRisk: false,
       code: "drops",
     });
+    // RFC-0053 §6: a reader form never goes out without a person
+    expect(checkAutoRelease([{ ...entry("entry_b00001", true), forms: true }])).toMatchObject({
+      lowRisk: false,
+      code: "forms",
+    });
   });
 
   it("the window ends at the elevation's end or after 24 hours, whichever is first", () => {

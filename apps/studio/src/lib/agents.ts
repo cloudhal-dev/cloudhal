@@ -22,6 +22,8 @@ export const SCOPE_GROUPS: Record<ScopeGroup, GrantableScope[]> = {
     "asset:upload",
     "asset:manage",
     "site:write",
+    // RFC-0053 §6: reader forms; their publish still waits for a person.
+    "forms:write",
     "preview:create",
     "schedules:write",
   ],
@@ -43,6 +45,7 @@ const SCOPE_ORDER: GrantableScope[] = [
   "content:draft:own",
   "content:propose",
   "site:write",
+  "forms:write",
   "preview:create",
   "schedules:write",
   "schedules:write:own",

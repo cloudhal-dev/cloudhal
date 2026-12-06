@@ -549,6 +549,8 @@ describe("instance and skills", () => {
           keys: false,
           purge: { pending: 0 },
         },
+        // RFC-0057: no form settings on this server
+        forms: false,
         // RFC-0016: no way to reach Workers AI
         ai: "none",
         // RFC-0008 §13: a server without schedules says so

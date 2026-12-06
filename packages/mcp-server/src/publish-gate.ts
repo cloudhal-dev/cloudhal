@@ -9,14 +9,21 @@ import {
   checkAutoPublish,
   describeAutoCheck,
   describeOwnOnly,
+  holds,
   ownOnlyChangeSet,
 } from "@cloudhal/agent-runtime";
 import {
   droppingEntries,
   expiringEntries,
+  type FormChange,
+  formChangeNodes,
+  formRefOf,
+  pendingFormChanges,
   type SiteGraphStore,
   type SnapshotDiff,
 } from "@cloudhal/core-ts";
+import { needsPerson } from "@cloudhal/core-ts/surfaces";
+import { formsPublishProblem } from "@cloudhal/forms";
 import { ACTOR_OWNERSHIP, callerPerson, type ToolContext } from "./common.ts";
 
 /**
@@ -68,7 +75,8 @@ export async function ownOnlyGate(
 /**
  * What the store knows about a pending publish for the `auto`-mode check: new images riding with
  * articles (RFC-0004 §6.3), corrections (RFC-0019 §2.4) and derived gates added or moved earlier
- * on live articles (RFC-0042 §3.5), and entries whose blocks do not draw (RFC-0051 §4).
+ * on live articles (RFC-0042 §3.5), entries whose blocks do not draw (RFC-0051 §4), and nodes
+ * that add or change a reader form (RFC-0053 §6).
  */
 async function autoPublishFacts(store: SiteGraphStore, siteId: string, pending: SnapshotDiff) {
   return {
@@ -76,6 +84,93 @@ async function autoPublishFacts(store: SiteGraphStore, siteId: string, pending: 
     corrections: await store.correctingEntries(siteId, pending),
     expiries: await expiringEntries(store, siteId, pending),
     drops: await droppingEntries(store, siteId, pending),
+    forms: formChangeNodes(await pendingFormChanges(store, siteId, pending)),
+  };
+}
+
+/**
+ * The gates `runTool` puts in front of a call besides the policy: the own-only rule, and for
+ * `publish` the reader-form rule (RFC-0053 §6). `approved`: an approval was redeemed or confirmed.
+ */
+export async function publishGates(
+  ctx: ToolContext,
+  call: {
+    tool: string;
+    siteId?: string | undefined;
+    approved?: boolean | undefined;
+    confirmed?: boolean | undefined;
+  },
+  decision: Decision,
+): Promise<Decision> {
+  const own = await ownOnlyGate(ctx, call.siteId, decision, call.approved);
+  if (call.tool !== "publish") return own;
+  return formsPublishGate(ctx, call.siteId, own, call.approved === true || call.confirmed === true);
+}
+
+/**
+ * RFC-0053 §6 (kept by RFC-0057 §6): a publish that adds or changes a reader form waits for a
+ * person who holds `forms:write`, in every mode, `bypass` included; the approval check asks the
+ * person deciding for the scope. A person calling over MCP publishes it only with the scope.
+ * `approved`: a person's approval was redeemed or confirmed.
+ */
+export async function formsPublishGate(
+  ctx: ToolContext,
+  siteId: string | undefined,
+  decision: Decision,
+  approved = false,
+): Promise<Decision> {
+  if (decision.kind === "deny" || !siteId) return decision;
+  const changes = await pendingFormChanges(
+    ctx.store,
+    siteId,
+    await ctx.store.pendingChanges(siteId),
+  );
+  if (changes.length === 0) return decision;
+  // RFC-0057 §6: checked again when an approval is carried out, since settings may have changed.
+  const delivery = await formsDeliveryDenial(ctx, siteId, changes);
+  if (delivery) return delivery;
+  if (approved) return decision;
+  const forms = changes.map((c) => `${c.node.id}:${c.ref}`).join(", ");
+  if (ctx.principal.actor.kind !== "agent" && !holds(ctx.principal.scopes, "forms:write"))
+    return {
+      kind: "deny",
+      reason: `missing scope forms:write: this publish adds or changes a reader form (${forms})`,
+      code: "missing_scope",
+      missing: ["forms:write"],
+    };
+  if (ctx.principal.actor.kind !== "agent" && decision.kind === "allow") return decision;
+  // Waits with cause `tool`: `auto`'s low-risk path never applies to it.
+  return {
+    kind: "approval-required",
+    reason: `it adds or changes a reader form (${forms}): a person who holds forms:write approves it, in every mode`,
+    cause: "tool",
+    ...(decision.limit ? { limit: decision.limit } : {}),
+  };
+}
+
+/**
+ * RFC-0057 §6: a Form goes live only where its posts can go — the site's forms on, and a
+ * destination naming it. Either is a person's fix ("needs a person"), so the publish is refused
+ * rather than queued. Without form settings on this server (`ctx.forms`) the Forms render
+ * disabled and nothing is refused here.
+ */
+async function formsDeliveryDenial(
+  ctx: ToolContext,
+  siteId: string,
+  changes: readonly FormChange[],
+): Promise<Decision | undefined> {
+  if (!ctx.forms) return undefined;
+  const problem = formsPublishProblem(await ctx.forms.settings(siteId), changes.map(formRefOf));
+  if (!problem) return undefined;
+  const forms = problem.forms.map((f) => `${f.nodeId}:${f.surfaceId}:${f.componentId}`).join(", ");
+  const { action } = needsPerson(problem.code);
+  const why =
+    problem.code === "forms_off"
+      ? "the site's forms are off"
+      : "no destination of the site's form settings names it";
+  return {
+    kind: "deny",
+    reason: `needs a person (${problem.code}): this publish adds or changes a reader form (${forms}) but ${why}; stop and ask a person to ${action}, then publish again`,
   };
 }
 

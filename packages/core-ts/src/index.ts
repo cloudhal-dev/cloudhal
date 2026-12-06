@@ -71,6 +71,14 @@ export * from "./errors.ts";
 export { advancesDerivedGate, expiringEntries, type GateSide } from "./expiring-entries.ts";
 export * from "./fields-operations/index.ts";
 export * from "./filter.ts";
+export {
+  type FormChange,
+  formChangeNodes,
+  formRefOf,
+  formSourceOf,
+  pendingFormChanges,
+  snapshotFormChanges,
+} from "./form-changes.ts";
 export * from "./hash.ts";
 export type { NodeHold } from "./holds.ts";
 export * from "./hosts.ts";
@@ -164,6 +172,7 @@ export { unknownComponentsFrom } from "./store/catalog-check.ts";
 // RFC-0045 §6: an entry's values through the field-operation markers, as the store reads them
 // (MCP's approval prompts describe changes against it).
 export { normalizeEntryFields } from "./store/entry-fields.ts";
+export { FORMS_WRITE_SCOPE, withoutFormWrites } from "./store/form-writes.ts";
 export type {
   CatalogReport,
   CatalogWriteOptions,
