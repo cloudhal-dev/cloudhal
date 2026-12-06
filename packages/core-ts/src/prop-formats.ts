@@ -1,10 +1,11 @@
 /**
  * Block and primitive prop formats (`PropSchema.format`) and their checks: a safe link, an
  * `asset:<id>`, a `#rrggbb` colour, an icon of the set (RFC-0026), a list marker, a path on this
- * site (RFC-0055 §3). `markdown` has no check. Pure and Worker-safe; `blocks.ts` re-exports
+ * site (RFC-0055 §3), a calendar day (RFC-0053 §1's DateField). `markdown` has no check. Pure and Worker-safe; `blocks.ts` re-exports
  * `isBlockUrl`.
  */
 import { ICON_NAMES } from "./icon-names.ts";
+import { parseDay } from "./surfaces/bindings/dates.ts";
 
 const ICON_SET = new Set<string>(ICON_NAMES);
 const isIconName = (v: string) => ICON_SET.has(v);
@@ -12,7 +13,16 @@ const ASSET = /^asset:[a-z]+_[A-Za-z0-9]{6,32}$/;
 export const COLOR = /^#[0-9a-fA-F]{6}$/;
 
 /** The formats a prop schema may name. */
-export const FORMATS = new Set(["url", "asset", "color", "markdown", "icon", "marker", "path"]);
+export const FORMATS = new Set([
+  "url",
+  "asset",
+  "color",
+  "markdown",
+  "icon",
+  "marker",
+  "path",
+  "date",
+]);
 
 /**
  * A link a block may carry: `https:`, `http:`, `mailto:`, `tel:`, a site-relative path or a
@@ -43,6 +53,10 @@ export function isSitePath(value: string): boolean {
   return true;
 }
 
+/** RFC-0053 §1: a day that exists, as exactly `YYYY-MM-DD` (no time). */
+export const isDay = (value: string): boolean =>
+  value.length === 10 && parseDay(value) !== undefined;
+
 /** Each format's check and what a value must be (`markdown` has none). */
 export const FORMAT_CHECKS: Readonly<Record<string, [(v: string) => boolean, string]>> = {
   url: [isBlockUrl, "a safe link"],
@@ -54,4 +68,5 @@ export const FORMAT_CHECKS: Readonly<Record<string, [(v: string) => boolean, str
     "bullet, none or an icon name of the set",
   ],
   path: [isSitePath, "a path on this site, such as /docs (never //)"],
+  date: [isDay, "a day as YYYY-MM-DD, such as 2026-03-01"],
 };

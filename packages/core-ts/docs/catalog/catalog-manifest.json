@@ -53,9 +53,12 @@
     "Rating",
     "Avatar",
     "Switch",
-    "Video"
+    "Video",
+    "TextArea",
+    "DateField",
+    "Fieldset"
   ],
   "omit": [],
   "blocks": [],
-  "hash": "77be3f2dd0649a4d34d973504411090dfa336d41c3c767c686117d643fc47f35"
+  "hash": "24bce49358998a17ebc978d80dbff3764076e8cf9bb4a6426f2f4fedad100a29"
 }

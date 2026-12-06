@@ -75,7 +75,7 @@ export interface Traits {
   readonly input?: { readonly model?: "value" | "checked" };
   /** The prop that names an icon of the curated set (RFC-0026). */
   readonly iconProp?: string;
-  /** Reserved for RFC-0053. */
+  /** RFC-0053 §1: a field a Form may hold (`FORM_CONTROLS`). */
   readonly formControl?: true;
 }
 

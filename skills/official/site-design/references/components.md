@@ -29,6 +29,9 @@ Pick a component by what the reader needs to do, then read its reference (`get_c
   - not for: content outside Tabs → Stack
 - open a side panel for filters, a cart or settings → **Drawer**
   - not for: short detail centred over the page → Dialog; a small panel by its Button → Popover
+- group related fields under one name, such as an address → **Fieldset**
+  - not for: one set of choices → RadioGroup (already a group); a visual box → Card
+  - also called: FieldGroup
 
 ## Read
 
@@ -122,6 +125,11 @@ Pick a component by what the reader needs to do, then read its reference (`get_c
 - let the reader type one line the surface uses; personalise a preview with a name or email → **TextField**
   - not for: a number → NumberField; one of a few choices → Select or RadioGroup
   - also called: Input
+- let the reader type a few lines the surface uses; preview a longer text, such as a bio or a note → **TextArea**
+  - not for: one line → TextField; a number → NumberField
+- let the reader pick a day the surface computes with; count days or an age from a chosen date → **DateField**
+  - not for: a time or a month alone: not yet; a year alone → NumberField
+  - also called: DateInput, DatePicker
 
 ## Navigate
 

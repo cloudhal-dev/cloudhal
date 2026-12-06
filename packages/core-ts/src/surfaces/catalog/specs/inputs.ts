@@ -18,7 +18,7 @@ const FIELD_HELP = {
 const FIELD_PARTS = { ...FIELD_HELP, error: { tag: "span" } } as const;
 
 /** Catalog 1.1: the words of the field helper's error part. */
-const error = {
+export const error = {
   type: "string" as const,
   minLength: 1,
   maxLength: 200,
@@ -28,8 +28,8 @@ const error = {
   },
 };
 
-/** The help line of NumberField and TextField. */
-const help = {
+/** The help line of the fields (NumberField, TextField, and RFC-0053's in `forms.ts`). */
+export const help = {
   type: "string" as const,
   maxLength: 200,
   description: {
@@ -38,8 +38,8 @@ const help = {
   },
 };
 
-/** Whether NumberField or TextField is invalid. */
-const invalid = {
+/** Whether a field is invalid. */
+export const invalid = {
   type: "boolean" as const,
   description: {
     en: "True marks the field invalid and shows error; bind it to a check so it follows the reader's input.",
@@ -472,7 +472,7 @@ export const TEXT_FIELD = definePrimitive({
     ],
     not: "a number → NumberField; one of a few choices → Select or RadioGroup",
     aliases: ["Input"],
-    suggestFor: ["TextInput", "Textarea"],
+    suggestFor: ["TextInput"],
     cues: ["name", "email", "type", "text", "input"],
   },
   docs: {
@@ -482,7 +482,7 @@ export const TEXT_FIELD = definePrimitive({
     topics: ["inputs", "bindings"],
     dont: [
       "Don't use TextField to collect messages or sign-ups: nothing is sent anywhere",
-      "Don't use TextField for several lines: it holds one line of at most 500 characters",
+      "Don't use TextField for several lines → TextArea",
     ],
     a11y: "A native text or email input inside a label element, so the label names it; help and error are tied to it with aria-describedby, and invalid sets aria-invalid.",
     noJs: "The field can be typed in, but nothing that uses it updates; the surface shows a note that the tool needs JavaScript.",

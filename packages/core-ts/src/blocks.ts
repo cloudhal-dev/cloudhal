@@ -15,7 +15,7 @@
 import { logBlockNameConflicts } from "./block-conflicts.ts";
 import * as meta from "./block-meta.ts";
 
-export { isBlockUrl, isSitePath } from "./prop-formats.ts";
+export { isBlockUrl, isDay, isSitePath } from "./prop-formats.ts";
 
 import { checkOverlaysHeader, type HeroSurface } from "./overlays-header.ts";
 import { COLOR, FORMAT_CHECKS, FORMATS } from "./prop-formats.ts";
@@ -45,7 +45,7 @@ export interface StringPropSchema extends Annotations {
    * `icon`: a name of the curated icon set (RFC-0026); `marker`: an icon, `bullet` or `none`;
    * `path`: a path on this site (`/docs`, RFC-0055 §3).
    */
-  format?: "url" | "asset" | "color" | "markdown" | "icon" | "marker" | "path";
+  format?: "url" | "asset" | "color" | "markdown" | "icon" | "marker" | "path" | "date";
 }
 
 export interface NumberPropSchema extends Annotations {

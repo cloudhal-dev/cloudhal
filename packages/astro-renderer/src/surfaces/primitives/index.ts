@@ -23,6 +23,7 @@ import {
 } from "./content.ts";
 import { chartHtml, tableHtml } from "./data.ts";
 import { avatarHtml, meterHtml, progressHtml, ratingHtml, timelineHtml } from "./display.ts";
+import { dateFieldHtml, fieldsetHtml, textAreaHtml } from "./forms.ts";
 import {
   checkboxHtml,
   numberFieldHtml,
@@ -105,6 +106,9 @@ export const PRIMITIVE_HTML = {
   Switch: switchHtml,
   Video: videoHtml,
   Disclosure: disclosureHtml,
+  TextArea: textAreaHtml,
+  DateField: dateFieldHtml,
+  Fieldset: fieldsetHtml,
 } as const satisfies Readonly<Record<string, PrimitiveRenderer>>;
 
 /** A primitive's name, as the table knows it. */

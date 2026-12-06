@@ -1,6 +1,7 @@
 /**
  * The on-demand topics (RFC-0054 §2): today's long rule lines, moved, not rewritten. Each is a
- * function of the catalog so its examples name the catalog's id. `forms` arrives with RFC-0053.
+ * function of the catalog so its examples name the catalog's id. `forms` is RFC-0053's (stage A:
+ * the field primitives in local mode; stage B adds the Form rules).
  */
 import { ICON_GROUPS } from "../../icon-names.ts";
 import { SURFACE_FUNCTIONS } from "../bindings/values.ts";
@@ -29,7 +30,7 @@ const TOPICS: Partial<Record<TopicId, Topic>> = {
     '- A data key may load entries: {"$source":"entries","query":{"collection":"posts","filter":"category:news","sort":"newest","limit":6}}. Body surfaces cannot.',
   ],
   inputs: () => [
-    '- Inputs (NumberField, TextField, Checkbox, RadioGroup) write only to the surface\'s data in the reader\'s browser: bind value (checked for Checkbox) with {"path"}, start it in `data` ("" for an empty number), give every input a label, and show the computed result next to it. Buttons may `append` text to a value (keypads) or `set` a computed value, e.g. {"action":"set","path":"/display","value":{"call":"calculate","args":{"expression":{"path":"/display"}}}}.',
+    '- Inputs (NumberField, TextField, TextArea, DateField, Checkbox, RadioGroup, Switch) write only to the surface\'s data in the reader\'s browser: bind value (checked for Checkbox and Switch) with {"path"}, start it in `data` ("" for an empty number), give every input a label, and show the computed result next to it. Buttons may `append` text to a value (keypads) or `set` a computed value, e.g. {"action":"set","path":"/display","value":{"call":"calculate","args":{"expression":{"path":"/display"}}}}.',
   ],
   calculators: () => [
     "- Compute, don't promise: a total, a price for N seats or a result from the reader's choices is a call, never text such as \"calculated at checkout\". " +
@@ -65,6 +66,11 @@ const TOPICS: Partial<Record<TopicId, Topic>> = {
     "```",
     "Body surfaces cannot load entries ($source); page surfaces can.",
     ...bodyBlockLines(catalog),
+  ],
+  forms: () => [
+    '- Fields keep what the reader types or picks in the browser; nothing is sent anywhere. TextArea takes several lines (rows 2–12, maxLength up to 5000), TextField one. DateField writes the chosen day as "YYYY-MM-DD" ("" until one is picked, so start the data at ""); min and max are days too.',
+    '- Count with days: {"call":"daysBetween","args":{"from":{"path":"/start"},"to":{"path":"/end"}}} and {"call":"age","args":{"birth":{"path":"/born"}}}. Leave out to (or on) for the reader\'s today; never write today into the data.',
+    "- Group related fields (an address, a trip) in a Fieldset whose label is the legend; never a Fieldset around one field. Every field has a label; help says what to enter; bind invalid to a check to show error. Never ask for passwords, card numbers, one-time codes or ID numbers.",
   ],
 };
 

@@ -100,6 +100,9 @@ describe("theme block tiers (Decision 4)", () => {
       "Avatar",
       "Switch",
       "Video",
+      "TextArea",
+      "DateField",
+      "Fieldset",
       "beta-map",
     ]);
   });

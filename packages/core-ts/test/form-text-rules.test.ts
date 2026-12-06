@@ -4,6 +4,7 @@
  * reader-form deny-list, and the fold helpers' new home in core-ts.
  */
 import { describe, expect, it } from "vitest";
+import { FORMAT_CHECKS, isDay } from "../src/prop-formats.ts";
 import { ageOn, daysBetween, parseDay } from "../src/surfaces/bindings/dates.ts";
 import { isSurfaceEmail } from "../src/surfaces/bindings/email.ts";
 import { resolveValue } from "../src/surfaces/bindings/resolve.ts";
@@ -135,5 +136,14 @@ describe("text-fold (moved from @cloudhal/comments)", () => {
   it("folds the Turkish i and drops format characters", () => {
     expect(foldForMatch("İSTANBUL")).toBe("istanbul");
     expect(wordTokens("fr​ee WordPress")).toEqual(["free", "wordpress"]);
+  });
+});
+
+describe("the date prop format (RFC-0053 §1, DateField)", () => {
+  it("is a day that exists, as exactly YYYY-MM-DD", () => {
+    for (const v of ["2026-12-06", "2024-02-29", "1900-01-01"]) expect(isDay(v), v).toBe(true);
+    for (const v of ["2026-02-30", "2025-02-29", "2026-13-01", "2026-12-6", "2026-12-06T10:00", ""])
+      expect(isDay(v), v).toBe(false);
+    expect(FORMAT_CHECKS.date?.[0]("2026-12-06")).toBe(true);
   });
 });

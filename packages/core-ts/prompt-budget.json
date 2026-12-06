@@ -1,7 +1,7 @@
 {
-  "index": 857,
-  "core": 3346,
-  "full": 11290,
+  "index": 919,
+  "core": 3408,
+  "full": 12024,
   "chunks": {
     "Stack": 68,
     "Row": 98,
@@ -28,7 +28,7 @@
     "Chart": 298,
     "Table": 348,
     "NumberField": 171,
-    "TextField": 175,
+    "TextField": 167,
     "Checkbox": 118,
     "RadioGroup": 197,
     "Tabs": 111,
@@ -55,6 +55,9 @@
     "Avatar": 141,
     "Switch": 139,
     "Video": 292,
+    "TextArea": 169,
+    "DateField": 179,
+    "Fieldset": 118,
     "callout": 65,
     "button": 68,
     "embed": 75,
@@ -62,12 +65,13 @@
   },
   "topics": {
     "bindings": 241,
-    "inputs": 120,
+    "inputs": 130,
     "calculators": 393,
     "motion": 379,
     "effects": 311,
     "icons": 267,
     "overlays": 148,
-    "bodies": 117
+    "bodies": 117,
+    "forms": 204
   }
 }

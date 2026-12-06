@@ -128,7 +128,17 @@ export function exampleGallery(media: MediaContext = GALLERY_MEDIA): string {
                   s.name === "Video"
                   ? draw(s.name, { ...s.example.props, caption: "Two minutes." }) +
                     draw(s.name, { ...s.example.props, playback: "ambient" })
-                  : ""
+                  : // RFC-0053 §1: the fields' help and error, and a Fieldset's help
+                    s.name === "TextArea" || s.name === "DateField"
+                    ? draw(s.name, {
+                        ...s.example.props,
+                        help: "Kept in this browser.",
+                        invalid: true,
+                        error: "Fill this in.",
+                      })
+                    : s.name === "Fieldset"
+                      ? draw(s.name, { ...s.example.props, help: "Both days count." })
+                      : ""
       }`,
   ).join("\n");
 }

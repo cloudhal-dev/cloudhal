@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PRIMITIVES } from "../src/surfaces/catalog/index.ts";
 import { SPECS } from "../src/surfaces/catalog/specs/index.ts";
 import {
+  FORM_CONTROLS,
   ICON_PROPS,
   INPUT_COMPONENTS,
   INPUT_MODEL,
@@ -59,7 +60,7 @@ const ORDER_1_0 = [
   "Lightbox",
 ];
 
-/** Primitives after 1.0, in the order they arrived (RFC-0055: catalog 1.2). */
+/** Primitives after 1.0, in the order they arrived (RFC-0055 and RFC-0053: catalog 1.2). */
 const LATER = [
   "Pagination",
   "Breadcrumb",
@@ -70,6 +71,9 @@ const LATER = [
   "Avatar",
   "Switch",
   "Video",
+  "TextArea",
+  "DateField",
+  "Fieldset",
 ];
 const ORDER = [...ORDER_1_0, ...LATER];
 
@@ -144,6 +148,8 @@ describe("primitive specs", () => {
       "Checkbox",
       "RadioGroup",
       "Switch",
+      "TextArea",
+      "DateField",
     ]);
     expect(INPUT_MODEL).toEqual({
       NumberField: "value",
@@ -151,6 +157,9 @@ describe("primitive specs", () => {
       Checkbox: "checked",
       RadioGroup: "value",
       Switch: "checked",
+      TextArea: "value",
+      DateField: "value",
     });
+    expect([...FORM_CONTROLS]).toEqual(["TextArea", "DateField"]);
   });
 });
