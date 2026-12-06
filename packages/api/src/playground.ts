@@ -123,6 +123,8 @@ export const PLAYGROUND_ALLOW: ReadonlySet<string> = new Set([
   "GET /api/projects",
   `GET ${S}`,
   `GET ${S}/pending`,
+  // RFC-0053 §6: what the pending Forms collect, read beside the pending changes.
+  `GET ${S}/pending/forms`,
   // #150: a playground has no self-hosted rebuild, so this answers `{ enabled: false }`.
   `GET ${S}/site-build`,
   `PUT ${S}`,

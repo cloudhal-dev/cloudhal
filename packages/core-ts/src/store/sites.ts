@@ -1,10 +1,12 @@
 /** Site writes: create, and the CAS update with the footer region, theme config, brand assets and collection permalinks. */
+
 import { assertValid, type Site } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
 import { checkTimeZone, isTimeZone } from "../availability.ts";
 import { casBatch, casRun } from "../cas-settle.ts";
 import { type CollectionCount, type CollectionInfo, collectionRegistry } from "../collections.ts";
 import { ConflictError, InvariantError, isOpGuardViolation, NotFoundError } from "../errors.ts";
+import { stampNotices } from "../form-notices.ts";
 import { nodeHash } from "../hash.ts";
 import { checkHosts, hostStatements, hostsOf } from "../hosts.ts";
 import { ID_PREFIX } from "../ids.ts";
@@ -81,6 +83,8 @@ export class SiteEngine {
     });
     fillMissingSrc("site", next);
     const stored = await this.#ctx.graph.getSite(site.id);
+    // RFC-0053 §7: a notice's version names one text; the store raises it when the text changes.
+    if (next.forms) next.forms = stampNotices(next.forms, stored?.forms);
     // RFC-0051 §5: the region is migrated, and stamped when this write changes it.
     if (next.chrome?.footer?.region)
       next.chrome.footer.region = stampRegion(

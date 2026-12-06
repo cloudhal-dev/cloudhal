@@ -2,6 +2,7 @@
 import type { Actor, Site } from "@cloudhal/core-contracts";
 import type { BodyDiff } from "@cloudhal/core-ts/body-blocks";
 import type { AgentMode, ApprovalCause, AutoCheck, ElevationGrant } from "./agents.ts";
+import type { FormCollect } from "./forms.ts";
 import { json, query, request } from "./http.ts";
 
 /** What a pending approval request would change (RFC-0014 §5): a body, block by block. */
@@ -43,6 +44,8 @@ export interface Approval {
   canDecide?: boolean;
   /** Pending `edit_body` requests: what approving would change now (RFC-0014 §5). */
   changes?: ApprovalChanges;
+  /** A pending publish that adds or changes reader Forms: what each collects (RFC-0053 §6). */
+  forms?: FormCollect[];
   /** A person's own request (cause `role`): why their role could not do it alone (English). */
   reason?: string;
   status: ApprovalStatus;

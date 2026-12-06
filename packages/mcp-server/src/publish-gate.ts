@@ -18,6 +18,7 @@ import {
   type FormChange,
   formChangeNodes,
   formRefOf,
+  formsMissingNotice,
   pendingFormChanges,
   type SiteGraphStore,
   type SnapshotDiff,
@@ -126,6 +127,13 @@ export async function formsPublishGate(
     await ctx.store.pendingChanges(siteId),
   );
   if (changes.length === 0) return decision;
+  // RFC-0053 §7: a Form asking for personal data goes live only with its purpose's notice.
+  const unnoticed = formsMissingNotice(await ctx.store.getSite(siteId), changes);
+  if (unnoticed.length > 0)
+    return {
+      kind: "deny",
+      reason: `needs a person (forms_notice_missing): this publish adds or changes a reader form that asks for personal data (${unnoticed.map((c) => `${c.node.id}:${c.ref}`).join(", ")}) but the site has no notice for its purpose (${[...new Set(unnoticed.map((c) => c.purpose))].join(", ")}); stop and ask a person to ${needsPerson("forms_notice_missing").action}, then publish again`,
+    };
   // RFC-0057 §6: checked again when an approval is carried out, since settings may have changed.
   const delivery = await formsDeliveryDenial(ctx, siteId, changes);
   if (delivery) return delivery;

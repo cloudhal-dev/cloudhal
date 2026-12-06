@@ -4,6 +4,7 @@
  * and the model prompt generated from the catalog. Data only, no `eval`: Worker-safe.
  */
 
+export * from "./form-notices.ts";
 export { ageOn, daysBetween, parseDay } from "./surfaces/bindings/dates.ts";
 export { isSurfaceEmail, SURFACE_EMAIL_MAX } from "./surfaces/bindings/email.ts";
 export { calculateExpression } from "./surfaces/bindings/functions.ts";

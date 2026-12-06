@@ -226,5 +226,31 @@ describe("the delivered document", () => {
       page: { path: "/contact", title: "Contact" },
     });
     expect(Object.keys(doc ?? {}).sort()).not.toContain("ip");
+    expect(doc).not.toHaveProperty("consent");
+  });
+
+  it("names the version of the notice the published site shows for its purpose (RFC-0053 §7)", async () => {
+    const site = {
+      forms: { notices: { contact: { version: 4, text: { en: "We answer and delete it." } } } },
+    };
+    const withSite = { ...nodes(), site: async () => site as never };
+    const resolved = await resolveForm(withSite, REF);
+    expect(resolved?.notice).toBe(4);
+    if (!resolved) throw new Error("no form");
+    const doc = buildFormDocument({
+      id: "fsub_ABCDEFGHIJKLMNOPQRST",
+      siteId: SITE,
+      resolved,
+      values: [{ kind: "text", name: "message", label: "Message", value: "Hi" }],
+      proof: "pow",
+      now: new Date("2026-12-07T10:00:00Z"),
+    });
+    expect(doc?.consent).toEqual({ version: 4, given: false });
+    // another purpose's notice is not this Form's
+    const other = {
+      ...nodes(),
+      site: async () => ({ forms: { notices: { quote: site.forms.notices.contact } } }) as never,
+    };
+    expect((await resolveForm(other, REF))?.notice).toBeUndefined();
   });
 });

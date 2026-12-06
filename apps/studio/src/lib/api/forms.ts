@@ -5,7 +5,7 @@
  * secrets are write-only and shown once. There is no call that reads a post: Cloudhal keeps none.
  */
 import type { FormRef } from "@cloudhal/core-contracts";
-import { json, request } from "./http.ts";
+import { json, query, request } from "./http.ts";
 
 export type FormProvider = "mailbox" | "webhook" | "sheet-script" | "form-endpoint" | "worker";
 
@@ -65,6 +65,27 @@ export interface FormDeliveryResult {
   status?: number;
 }
 
+/** A field of a Form as the person approving it reads it (no answers: Cloudhal keeps none). */
+export interface FormCollectField {
+  name: string;
+  /** The primitive: `TextField`, `TextArea`, `Select`, … */
+  component: string;
+  /** A TextField's `kind`: `email`, `tel`, `url` or `text`. */
+  kind?: string;
+  required: boolean;
+  autocomplete?: string;
+}
+
+/** A Form a publish adds or changes, and what it collects (RFC-0053 §6, P7f-3). */
+export interface FormCollect {
+  nodeId: string;
+  nodeKind: string;
+  /** `<surface>:<component>`. */
+  ref: string;
+  purpose: string;
+  fields: FormCollectField[];
+}
+
 const formsPath = (siteId: string) => `/api/sites/${encodeURIComponent(siteId)}/forms`;
 
 export const formsApi = {
@@ -100,6 +121,11 @@ export const formsApi = {
     request<{ name: string; deleted: boolean }>(`${formsPath(siteId)}/settings/secrets/turnstile`, {
       method: "DELETE",
     }),
+  /** The Forms publishing `snapshotId` (else the current state) would add or change. */
+  pending: (siteId: string, snapshotId?: string) =>
+    request<{ forms: FormCollect[] }>(
+      `/api/sites/${encodeURIComponent(siteId)}/pending/forms${query({ snapshotId })}`,
+    ),
   /** **Send a test**: a sample document to every saved destination, or to one. */
   test: (siteId: string, destinationId?: string) =>
     request<{ results: FormDeliveryResult[] }>(`${formsPath(siteId)}/test`, {

@@ -34,6 +34,8 @@ export function buildFormDocument(input: FormDocumentInput): FormSubmission | un
     ...(resolved.locale ? { locale: resolved.locale } : {}),
     ...(labels.length > 0 ? { labels } : {}),
     values: [...input.values],
+    // RFC-0053 §7: the notice the page showed; `given` is the consent box (newsletter only).
+    ...(resolved.notice ? { consent: { version: resolved.notice, given: false } } : {}),
     page: { path: resolved.page.path, ...(title ? { title } : {}) },
     proof: input.proof,
     createdAt: input.now.toISOString(),

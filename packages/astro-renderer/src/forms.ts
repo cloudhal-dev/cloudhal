@@ -82,6 +82,7 @@ function publishedNodes(siteId: string, snapshotId: string, source: GraphSource)
     snapshotId,
     page: async (id) => (await source.pages()).find((p: Page) => p.id === id),
     entry: async (id) => source.entryById?.(id),
+    site: () => source.site(),
     path: async (node) =>
       node.kind === "page"
         ? node.page.path

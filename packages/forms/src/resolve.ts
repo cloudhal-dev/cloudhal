@@ -4,8 +4,8 @@
  * `404`), as `SiteComments` does for entries. Snapshots never change, so specs are memoised per
  * isolate by `snapshotId + ref` (`FormSpecCache`, at most 256). Worker-safe.
  */
-import type { ContentEntry, FormRef, Page, SurfaceSection } from "@cloudhal/core-contracts";
-import { bodySurfaces } from "@cloudhal/core-ts/surfaces";
+import type { ContentEntry, FormRef, Page, Site, SurfaceSection } from "@cloudhal/core-contracts";
+import { bodySurfaces, noticeOf } from "@cloudhal/core-ts/surfaces";
 import { type FormSpec, formRefString, formSpecOf } from "./spec.ts";
 
 /** What the resolver reads from the published snapshot (the renderer's `GraphSource` gives it). */
@@ -13,6 +13,8 @@ export interface PublishedNodes {
   readonly siteId: string;
   readonly snapshotId: string;
   page(id: string): Promise<Page | undefined>;
+  /** The published site node, for its notices (RFC-0053 §7); absent: no notice is named. */
+  site?(): Promise<Site | undefined>;
   entry(id: string): Promise<ContentEntry | undefined>;
   /** The node's public path in this snapshot (the answer returns there). */
   path(
@@ -32,6 +34,13 @@ export interface ResolvedForm {
   readonly page: { readonly path: string; readonly title?: string };
   /** The node's language, copied into the delivered document. */
   readonly locale?: string;
+  /** RFC-0053 §7: the version of the notice the page showed for the Form's purpose. */
+  readonly notice?: number;
+}
+
+/** The notice version of `purpose` in the published site, when there is one. */
+async function noticeVersion(source: PublishedNodes, purpose: string): Promise<number | undefined> {
+  return noticeOf(await source.site?.(), purpose)?.version;
 }
 
 function sectionOf(
@@ -50,11 +59,13 @@ async function resolveUncached(source: PublishedNodes, ref: FormRef): Promise<Re
     const spec = section && formSpecOf(section, ref);
     if (!spec) return null;
     const path = await source.path({ kind: "page", page });
+    const notice = await noticeVersion(source, spec.purpose);
     return {
       spec,
       snapshotId: source.snapshotId,
       page: { path, title: page.title },
       locale: page.locale,
+      ...(notice ? { notice } : {}),
     };
   }
   const entry = await source.entry(ref.nodeId);
@@ -64,11 +75,13 @@ async function resolveUncached(source: PublishedNodes, ref: FormRef): Promise<Re
   const spec = fence && formSpecOf(fence.section, ref);
   if (!spec) return null;
   const path = await source.path({ kind: "entry", entry });
+  const notice = await noticeVersion(source, spec.purpose);
   return {
     spec,
     snapshotId: source.snapshotId,
     page: { path, title: entry.title },
     locale: entry.locale,
+    ...(notice ? { notice } : {}),
   };
 }
 

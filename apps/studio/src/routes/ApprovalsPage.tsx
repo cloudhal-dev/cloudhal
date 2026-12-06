@@ -42,6 +42,7 @@ import {
   useElevationRequestText,
 } from "../components/ElevationRequest.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
+import { FormCollects } from "../components/FormCollects.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
 import { TableSkeleton } from "../components/TableSkeleton.tsx";
 import { useToast } from "../components/Toast.ts";
@@ -314,7 +315,7 @@ function PendingRequest({
           )}
         </div>
       )}
-      {request.changes?.kind === "body" && <BodyRequestChanges changes={request.changes} />}
+      <RequestChanges request={request} />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
         <span className="flex items-center gap-1.5">
           <Text variant="secondary" size="sm" as="span">
@@ -358,6 +359,16 @@ function PendingRequest({
         </Collapsible.DefaultPanel>
       </Collapsible.Root>
     </div>
+  );
+}
+
+/** What approving changes: an `edit_body`'s blocks, a publish's reader Forms (RFC-0053 §6). */
+function RequestChanges({ request }: { request: Approval }) {
+  return (
+    <>
+      {request.changes?.kind === "body" && <BodyRequestChanges changes={request.changes} />}
+      {request.forms && <FormCollects forms={request.forms} />}
+    </>
   );
 }
 

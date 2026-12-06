@@ -78,7 +78,17 @@ export interface MediaContext {
    * `<node>:<surface>:<component>`, and whether the site takes posts. A Form without a node, or
    * while posts are not taken, is drawn disabled (with a note in previews).
    */
-  readonly forms?: { readonly node?: string | undefined; readonly on?: boolean } | undefined;
+  readonly forms?:
+    | {
+        readonly node?: string | undefined;
+        readonly on?: boolean;
+        /**
+         * RFC-0053 §7: the site's notice per Form purpose, in this render's language, drawn above
+         * the send button with the privacy link.
+         */
+        readonly notices?: Readonly<Record<string, string>> | undefined;
+      }
+    | undefined;
 }
 
 export interface ImageAttributeOptions {

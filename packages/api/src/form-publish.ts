@@ -10,6 +10,7 @@ import type { Site } from "@cloudhal/core-contracts";
 import {
   type FormChange,
   formRefOf,
+  formsMissingNotice,
   pendingFormChanges,
   type SiteGraphStore,
   snapshotFormChanges,
@@ -34,6 +35,28 @@ export async function publishFormChanges(
   return snapshotFormChanges(store, diffRefs(live?.nodes ?? [], target?.nodes ?? []));
 }
 
+/**
+ * What a Form a publish adds or changes collects, for the person approving it (RFC-0053 §6, P7f-3:
+ * "collects: email, phone, 2 text fields"): its node, ref, purpose and fields, without the
+ * signature. Field names and kinds only; never a submitted value (Cloudhal keeps none).
+ */
+export interface FormCollect {
+  readonly nodeId: string;
+  readonly nodeKind: string;
+  readonly ref: string;
+  readonly purpose: string;
+  readonly fields: FormChange["fields"];
+}
+
+export const formsCollected = (changes: readonly FormChange[]): FormCollect[] =>
+  changes.map((c) => ({
+    nodeId: c.node.id,
+    nodeKind: c.node.kind,
+    ref: c.ref,
+    purpose: c.purpose,
+    fields: c.fields,
+  }));
+
 /** The refusal's words: which Forms, by node and ref. */
 export const formsNamed = (changes: readonly FormChange[]): string =>
   changes.map((c) => `${c.node.id}:${c.ref}`).join(", ");
@@ -47,9 +70,17 @@ export interface FormsPublishCheck {
   readonly forms?: FormSettingsReader | undefined;
 }
 
+/** The site node a publish puts live: the snapshot's, else the current one (for its notices). */
+async function liveSiteOf(store: SiteGraphStore, site: Site, snapshotId?: string): Promise<Site> {
+  if (snapshotId === undefined) return site;
+  const ref = (await store.getSnapshot(snapshotId))?.nodes.find((n) => n.kind === "site");
+  return ref ? ((await store.readSnapshotNode<Site>(ref).catch(() => undefined)) ?? site) : site;
+}
+
 /**
- * Throws when the publish carries a Form: 403 `missing_scope` when `scopes` lack `forms:write`,
- * 409 `forms_off` / `forms_no_destination` when its posts could go nowhere.
+ * Throws when the publish carries a Form: 403 `missing_scope` when `scopes` lack `forms:write`;
+ * 409 `forms_notice_missing` when a Form asks for something personal and its purpose has no
+ * notice (RFC-0053 §7); 409 `forms_off` / `forms_no_destination` when its posts could go nowhere.
  */
 export async function assertFormsPublish(
   store: SiteGraphStore,
@@ -57,7 +88,6 @@ export async function assertFormsPublish(
   check: FormsPublishCheck,
 ): Promise<void> {
   const scoped = check.scopes === undefined || holds(check.scopes, "forms:write");
-  if (scoped && !check.forms) return;
   const changes = await publishFormChanges(store, site, check.snapshotId);
   if (changes.length === 0) return;
   if (!scoped)
@@ -65,6 +95,20 @@ export async function assertFormsPublish(
       "forms:write",
       `this publish adds or changes a reader form (${formsNamed(changes)}); a person who holds forms:write publishes it`,
     );
+  const unnoticed = formsMissingNotice(await liveSiteOf(store, site, check.snapshotId), changes);
+  if (unnoticed.length > 0) {
+    const need = needsPerson("forms_notice_missing");
+    throw apiError(
+      409,
+      "forms_notice_missing",
+      `this publish adds or changes a reader form that asks for personal data (${formsNamed(unnoticed)}), but the site has no notice for its purpose: ${need.action}, then publish again`,
+      {
+        needsPerson: need,
+        forms: unnoticed.map(formRefOf),
+        purposes: [...new Set(unnoticed.map((c) => c.purpose))],
+      },
+    );
+  }
   if (!check.forms) return;
   const problem = formsPublishProblem(await check.forms.settings(site.id), changes.map(formRefOf));
   if (!problem) return;

@@ -108,6 +108,8 @@ export type {
   ThemeSettings,
 } from "./api/content.ts";
 export type {
+  FormCollect,
+  FormCollectField,
   FormDeliveryCode,
   FormDeliveryResult,
   FormDestination,
