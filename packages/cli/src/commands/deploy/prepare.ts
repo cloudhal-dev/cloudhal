@@ -289,6 +289,7 @@ export async function siteConfigFor(ctx: DeployContext, input: SiteConfigInput) 
     ...(input.analytics ? { analytics: input.analytics } : {}),
     comments: input.comments,
     observability: input.observability,
+    ...(cfg.agents ? { agents: cfg.agents } : {}),
   });
   await writeWranglerConfig(
     siteConfigPath(options.projectDir),

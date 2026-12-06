@@ -84,6 +84,9 @@ describe("cloudhal doctor: one fixture per code", () => {
       block_name_shadows_primitive: "warn", // RFC-0051 §2
       override_missing_slots: "warn", // RFC-0052 §5
       legacy_markup_selectors: "warn", // RFC-0052 §6: info under markup 1
+      origin_trial_expired: "warn", // RFC-0056 §5
+      origin_trial_unreadable: "warn",
+      origin_trial_origin: "warn",
     });
     expect([...DOCTOR_CODES].sort()).toEqual(Object.keys(DOCTOR_LEVELS).sort());
   });

@@ -25,6 +25,7 @@ import { usableFormsKey } from "./forms.ts";
 import type { CloudhalRendererConfig, VirtualCloudhalConfig } from "./integration.ts";
 import type { PeerEdition } from "./locales.ts";
 import { matchMediaRoute, serveMediaRequest } from "./media-route.ts";
+import { type OriginTrialSetting, parseOriginTrialSetting } from "./origin-trial.ts";
 import { PREVIEW_PARAM, type Resolution, SiteResolver } from "./resolver.ts";
 import type { GraphSource } from "./source.ts";
 import { markInvalidPreview } from "./status-serve.ts";
@@ -41,6 +42,8 @@ export interface SiteWorkerEnv extends AiSearchEnv {
   CLOUDHAL_COMMENTS_KEY?: string;
   /** Reader forms (RFC-0057): the deployment secret the form keys come from; without it forms are off. */
   CLOUDHAL_FORMS_KEY?: string;
+  /** RFC-0056 §5: `cloudhal.json` `agents.originTrialToken`, written by `cloudhal deploy`. */
+  CLOUDHAL_ORIGIN_TRIAL?: string;
 }
 
 /** Minimal shape of the Astro global the page passes in. */
@@ -259,6 +262,11 @@ export function analyticsBackend(
 }
 
 export { CACHE_TAG_PREFIX } from "./cache-tags.ts";
+
+/** RFC-0056 §5: the Worker var `CLOUDHAL_ORIGIN_TRIAL` (`origin-trial.ts`). */
+export function originTrialSetting(): OriginTrialSetting | undefined {
+  return parseOriginTrialSetting((env as unknown as SiteWorkerEnv).CLOUDHAL_ORIGIN_TRIAL);
+}
 
 /**
  * RFC-0034 §6: the other sites of the project that publish a version of `node`'s work (language

@@ -28,6 +28,7 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { type AgentsConfig, originTrialVars } from "../config-agents.ts";
 import { type AgentUploadsConfig, agentUploadVars } from "../config-media.ts";
 
 import { type SearchDeployment, searchBinding, searchBuckets, searchVars } from "./search.ts";
@@ -190,6 +191,8 @@ export function siteWorkerConfig(
     siteHosts?: readonly string[];
     /** Logs sampling and opt-in traces (default: every log, no traces). */
     observability?: ObservabilityDeployment;
+    /** RFC-0056 §5: `cloudhal.json` `agents` (the origin-trial token, `CLOUDHAL_ORIGIN_TRIAL`). */
+    agents?: AgentsConfig;
   },
 ) {
   const a = n.analytics;
@@ -245,6 +248,7 @@ export function siteWorkerConfig(
       ...(n.domain && redirects.length > 0
         ? { CLOUDHAL_REDIRECT_HOSTS: redirects.join(","), CLOUDHAL_REDIRECT_TO: n.domain }
         : {}),
+      ...originTrialVars(n.agents),
     },
     ...customDomain(n.domain, [...(n.domains ?? []), ...redirects]),
     // Workers Cache: published pages are cached until a publish purges `cloudhal-site-<id>`.

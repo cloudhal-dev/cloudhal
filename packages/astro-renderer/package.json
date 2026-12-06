@@ -20,6 +20,7 @@
     "./fields": "./src/fields.ts",
     "./routing": "./src/routing.ts",
     "./search": "./src/search.ts",
+    "./origin-trial": "./src/origin-trial.ts",
     "./seo": "./src/seo.ts",
     "./feeds": "./src/feeds.ts",
     "./collection-feeds": "./src/collection-feeds.ts",
@@ -145,6 +146,10 @@
       "./search": {
         "types": "./dist/src/search.d.ts",
         "default": "./dist/src/search.js"
+      },
+      "./origin-trial": {
+        "types": "./dist/src/origin-trial.d.ts",
+        "default": "./dist/src/origin-trial.js"
       },
       "./seo": {
         "types": "./dist/src/seo.d.ts",

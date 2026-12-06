@@ -40,7 +40,8 @@ const PROJECT = `  cloudhal init <dir> [--name <name>] [--starter blog]   create
   cloudhal info [--json]                                  starter, release, zones and hooks, theme block types
   cloudhal doctor [--json] [--fix]                        check the project against its release (RFC-0049):
                                                           edited platform files with their hooks, stale agent
-                                                          files, toolchain peer-range skew (the only error);
+                                                          files, toolchain peer-range skew (the only error),
+                                                          expired origin-trial tokens (RFC-0056);
                                                           --fix writes only the manifest, the agent files,
                                                           a missing site.css and its import
   cloudhal upgrade [--to <version|latest>] [--dry-run] [--allow-downgrade]

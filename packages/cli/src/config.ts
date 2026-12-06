@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { type AgentsConfig, parseAgentsConfig } from "./config-agents.ts";
 import { parseSearchConfig, type SearchConfig } from "./config-search.ts";
 
 /**
@@ -159,6 +160,8 @@ export interface ProjectConfig {
   readonly placement?: "smart";
   /** The search provider (RFC-0029 §3, `config-search.ts`); absent = FTS5 alone. */
   readonly search?: SearchConfig;
+  /** What sites tell browser agents (RFC-0056 §5, `config-agents.ts`); absent = nothing. */
+  readonly agents?: AgentsConfig;
 }
 
 export const CONFIG_FILE = "cloudhal.json";
@@ -178,6 +181,7 @@ export const OWN_KEYS: ReadonlySet<string> = new Set([
   "observability",
   "placement",
   "search",
+  "agents",
 ]);
 
 const VITALS = [0, 1, 2, 5, 10, 20];
@@ -341,6 +345,7 @@ export async function readProjectConfig(projectDir: string): Promise<ProjectConf
   const ai = cfg.ai === (true as unknown) || (cfg.ai && typeof cfg.ai === "object");
   const observability = parseObservabilityConfig(cfg.observability);
   const search = parseSearchConfig(cfg.search);
+  const agents = parseAgentsConfig(cfg.agents);
   const sites = parseSites(cfg.siteId, cfg.sites);
   return {
     siteId: cfg.siteId,
@@ -359,6 +364,7 @@ export async function readProjectConfig(projectDir: string): Promise<ProjectConf
     ...(observability ? { observability } : {}),
     ...(cfg.placement === "smart" ? { placement: "smart" as const } : {}),
     ...(search ? { search } : {}),
+    ...(agents ? { agents } : {}),
   };
 }
 

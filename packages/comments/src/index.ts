@@ -8,6 +8,7 @@
  * isolate limits, the purge planner and the retention plan. The SQLite/D1 store is
  * `@cloudhal/comments/sql`; the conformance suite `@cloudhal/comments/testing`.
  */
+export * from "./client-key.ts";
 export * from "./crypto.ts";
 export * from "./errors.ts";
 export * from "./hashes.ts";
