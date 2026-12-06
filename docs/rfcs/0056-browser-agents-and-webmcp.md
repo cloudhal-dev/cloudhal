@@ -1,6 +1,6 @@
 # RFC-0056: Browser agents and WebMCP
 
-- Status: Draft
+- Status: Accepted (2026-12-06, by Halil), scoped to visitor sites, with every open question's recommended answer (§"Decisions"). Phase A's first implementation PR adds the ADR.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-06
 - Related: RFC-0052 (markup contract, `PrimitiveSpec`, runtime-module pipeline), RFC-0053 (reader forms), RFC-0054 (intents, docs), RFC-0055 (kit search upgrades), RFC-0021 (`render_page`), RFC-0006 (analytics, crawler classes), RFC-0007 (comments, proof of work), `docs/security/threat-model.md` promises 4 and 8.
 - Code read (`origin/main` at `9f74731d`, 0.13.0 plus RFC-0052–0055 docs):
@@ -200,6 +200,15 @@ Each row is one PR. Phase B depends on RFC-0053 B (submissions); the others do n
 2. **Should `toolautosubmit` ever appear on a reader form?** Recommended: only on forms with no personal-data field, no consent and no redirect, which today means none of RFC-0053's purposes. Keep the rule so search-like forms can use it later.
 3. **Our own Web Bot Auth verification.** Recommended: wait for `draft-ietf-webbotauth-httpsig-protocol` to leave draft. Use Cloudflare's signals meanwhile.
 4. **`respondWith` payload.** Recommended: return the outcome word and the page's own note text in the person's language. Never return field values.
+
+## Decisions (2026-12-06)
+
+The owner (Halil) narrowed the scope to visitor sites ("studio kısmı şimdilik kalsın"; Studio is deferred, see §"Rejected and deferred") and accepted the RFC with the recommended answers ("Yes, accept them"). So:
+
+1. **`agents.webmcp` is on for new sites** and off for existing ones until the owner turns it on in Settings. The release notes announce it.
+2. **`toolautosubmit` appears only on forms with no personal-data field, no consent box and no `redirect`.** Today that is none of RFC-0053's purposes; the rule stays so search-like forms can use it later.
+3. **No Web Bot Auth verification of our own** until `draft-ietf-webbotauth-httpsig-protocol` leaves draft. Cloudflare's verified-bot and signed-agent signals are used meanwhile, for analytics only (§6).
+4. **`respondWith` returns the outcome word and the page's own note text** in the person's language, never a submitted value.
 
 ## Sources
 
