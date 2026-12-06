@@ -100,6 +100,7 @@ export class SiteEngine {
         {
           siteId: site.id,
           where: "chrome.footer.region",
+          locale: next.defaultLocale,
           sections: {
             next: [migrateSurface(region).section],
             stored: was ? [was] : undefined,

@@ -52,9 +52,10 @@
     "Meter",
     "Rating",
     "Avatar",
-    "Switch"
+    "Switch",
+    "Video"
   ],
   "omit": [],
   "blocks": [],
-  "hash": "c5126643d9508319dd7ba30c480911f254182f5f7b1ec1ef35b40cc127a27009"
+  "hash": "77be3f2dd0649a4d34d973504411090dfa336d41c3c767c686117d643fc47f35"
 }

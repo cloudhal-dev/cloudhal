@@ -28,6 +28,10 @@
  * - **Ambient particles** (24d): the ambient module, imported only for a page with a particle band,
  *   at `standard` or above, without Save-Data and with more than 2 GB of memory; otherwise the
  *   band keeps its still poster.
+ * - **Ambient video** (RFC-0055 §9): a `video[data-ch-ambient]` (muted, looping, no `autoplay`
+ *   attribute) is played, muted, only at `standard` or above, without Save-Data, while the page is
+ *   not paused and the tab is visible; pausing or hiding the tab stops it. Otherwise it shows its
+ *   poster.
  * - **Pointer effects.** `tilt`, `magnetic` and `spotlight` follow a fine pointer through
  *   `--ch-mx`/`--ch-my` (0–1), one write per frame.
  * - **Pause control.** `[data-ch-motion-toggle]` buttons pause loops and ambient effects for every
@@ -45,9 +49,11 @@ const level=h.getAttribute("data-ch-motion")||"none";
 const moving=!reduce&&level!=="none";
 const KEY="ch-motion-paused";
 let paused=false;try{paused=localStorage.getItem(KEY)==="1";}catch{}
+const amb=()=>{for(const v of d.querySelectorAll("video[data-ch-ambient]")){if(moving&&level!=="subtle"&&!paused&&!d.hidden&&!(navigator.connection&&navigator.connection.saveData)){v.muted=true;v.play().catch(()=>{});}else v.pause();}};
 const setPaused=(p)=>{paused=p;if(p)h.setAttribute("data-ch-motion-paused","");else h.removeAttribute("data-ch-motion-paused");
 for(const b of d.querySelectorAll("[data-ch-motion-toggle]"))b.setAttribute("aria-pressed",String(p));
-try{if(p)localStorage.setItem(KEY,"1");else localStorage.removeItem(KEY);}catch{}};
+try{if(p)localStorage.setItem(KEY,"1");else localStorage.removeItem(KEY);}catch{}amb();};
+d.addEventListener("visibilitychange",amb);
 const toggles=[...d.querySelectorAll("[data-ch-motion-toggle]")];for(const t of toggles.slice(1))t.hidden=true;
 setPaused(paused);
 d.addEventListener("click",(e)=>{const b=e.target instanceof Element&&e.target.closest("[data-ch-motion-toggle]");if(b)setPaused(!paused);});
@@ -122,7 +128,7 @@ d.addEventListener("pointerout",(e)=>{const el=e.target instanceof Element&&e.ta
 if(el&&!(e.relatedTarget instanceof Node&&el.contains(e.relatedTarget))){el.style.removeProperty("--ch-mx");el.style.removeProperty("--ch-my");}},{passive:true});}
 `;
 
-export const MOTION_SCRIPT = { path: "/_cloudhal/motion.5.js", code } as const;
+export const MOTION_SCRIPT = { path: "/_cloudhal/motion.6.js", code } as const;
 
 /** Earlier names of the module, served with the current code (each version only adds). */
 export const MOTION_SCRIPT_ALIASES = [
@@ -130,4 +136,5 @@ export const MOTION_SCRIPT_ALIASES = [
   "/_cloudhal/motion.2.js",
   "/_cloudhal/motion.3.js",
   "/_cloudhal/motion.4.js",
+  "/_cloudhal/motion.5.js",
 ] as const;

@@ -47,6 +47,7 @@ import {
   tabPanelHtml,
   tabsHtml,
 } from "./layout.ts";
+import { videoHtml } from "./media.ts";
 import { counterHtml, marqueeHtml, scrollProgressHtml, scrollyHtml, stepHtml } from "./motion.ts";
 import { breadcrumbNodeHtml, paginationNodeHtml } from "./navigation.ts";
 import { dialogHtml, drawerHtml, lightboxNodeHtml, popoverHtml, tooltipHtml } from "./overlays.ts";
@@ -102,6 +103,7 @@ export const PRIMITIVE_HTML = {
   Rating: ratingHtml,
   Avatar: avatarHtml,
   Switch: switchHtml,
+  Video: videoHtml,
   Disclosure: disclosureHtml,
 } as const satisfies Readonly<Record<string, PrimitiveRenderer>>;
 

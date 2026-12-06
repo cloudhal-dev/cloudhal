@@ -206,3 +206,33 @@ ol.ch-list {
 .ch-disclosure__body {
   @apply flex flex-col gap-3 pb-4;
 }
+/* RFC-0055 §9: Video (catalog 1.2), styled by slot. The frame keeps its shape while the file
+   loads; the poster fills it, with scripts off too. */
+:where(.ch-surface, .ch-kit) [data-slot="video"] {
+  @apply m-0;
+}
+:where(.ch-surface, .ch-kit) [data-slot="video-media"] {
+  @apply block w-full rounded-lg bg-zinc-900 object-cover;
+  aspect-ratio: 16 / 9;
+}
+:where(.ch-surface, .ch-kit) [data-slot="video"][data-ratio="4:3"] [data-slot="video-media"] {
+  aspect-ratio: 4 / 3;
+}
+:where(.ch-surface, .ch-kit) [data-slot="video"][data-ratio="1:1"] [data-slot="video-media"] {
+  aspect-ratio: 1;
+}
+:where(.ch-surface, .ch-kit) [data-slot="video"][data-ratio="9:16"] [data-slot="video-media"] {
+  @apply mx-auto max-h-[80vh] w-auto max-w-full;
+  aspect-ratio: 9 / 16;
+}
+:where(.ch-surface, .ch-kit) [data-slot="video"][data-ratio="21:9"] [data-slot="video-media"] {
+  aspect-ratio: 21 / 9;
+}
+:where(.ch-surface, .ch-kit)
+  [data-slot="video"][data-playback="ambient"]
+  [data-slot="video-media"] {
+  @apply pointer-events-none;
+}
+:where(.ch-surface, .ch-kit) [data-slot="video-caption"] {
+  @apply mt-2 text-sm text-zinc-500;
+}

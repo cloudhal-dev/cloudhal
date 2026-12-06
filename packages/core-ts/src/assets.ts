@@ -45,6 +45,7 @@ import {
   stageStream,
   streamType,
 } from "./media/stage.ts";
+import { checkAssetKinds } from "./media/surface-refs.ts";
 import { assetKindFor, MEDIA_LIMITS, MEDIA_TYPES, mediaPrefix } from "./media/types.ts";
 import { type Cond, casUpdateStatement, insertNodeStatement, parseRows } from "./node-sql.ts";
 import type { Creatable } from "./nodes.ts";
@@ -827,7 +828,7 @@ export class AssetEngine {
           `${retired.join(", ")} ${retired.length === 1 ? "was" : "were"} retired and cannot be newly used`,
           { ids: retired },
         );
-      return assets;
+      return checkAssetKinds(refs, assets); // RFC-0055 §9: a Video's files are of their kind
     };
     canonicalImageRefs(kind, node, await check());
     const guard: Cond = {
@@ -838,9 +839,7 @@ export class AssetEngine {
       node,
       guard,
       statements,
-      diagnose: async () => {
-        await check();
-      },
+      diagnose: () => check().then(() => {}),
     };
   }
 

@@ -31,6 +31,7 @@ import {
   TOGGLE,
 } from "./inputs.ts";
 import { BAND, CARD, COLUMNS, DIVIDER, GRID, ROW, SPACER, STACK } from "./layout.ts";
+import { VIDEO } from "./media.ts";
 import { COUNTER, MARQUEE, SCROLL_PROGRESS, SCROLLY, STEP } from "./motion.ts";
 import { BREADCRUMB, PAGINATION } from "./navigation.ts";
 import { DIALOG, DRAWER, LIGHTBOX, POPOVER, TOOLTIP } from "./overlays.ts";
@@ -94,4 +95,6 @@ export const SPECS: readonly PrimitiveSpec[] = Object.freeze([
   AVATAR,
   // inputs (catalog 1.2, RFC-0055 §8)
   SWITCH,
+  // media (catalog 1.2, RFC-0055 §9)
+  VIDEO,
 ] as PrimitiveSpec[]);

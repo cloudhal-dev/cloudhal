@@ -81,7 +81,7 @@ const MODULES: Record<string, Row> = {
   motion: {
     module: MOTION_SCRIPT,
     aliases: MOTION_SCRIPT_ALIASES,
-    budget: 3150,
+    budget: 3250,
     fallbacks: [
       "ch-ambient",
       "ch-marquee",

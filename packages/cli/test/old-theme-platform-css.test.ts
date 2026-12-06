@@ -572,6 +572,30 @@ const CATALOG_1_2_SWITCH = {
   ],
 };
 
+/**
+ * RFC-0055 §9 (catalog 1.2): Video, styled by slot. No old copy drew these slots, so every copy
+ * gains all of it and nothing it draws today changes.
+ */
+const VIDEO_MEDIA = (ratio: string) =>
+  `${V2("video")}[data-ratio="${ratio}"] [data-slot="video-media"]`;
+const CATALOG_1_2_VIDEO = {
+  [V2("video")]: ["margin"],
+  [`${V2("video")}[data-playback="ambient"] [data-slot="video-media"]`]: ["pointer-events"],
+  [VIDEO_MEDIA("1:1")]: ["aspect-ratio"],
+  [VIDEO_MEDIA("21:9")]: ["aspect-ratio"],
+  [VIDEO_MEDIA("4:3")]: ["aspect-ratio"],
+  [VIDEO_MEDIA("9:16")]: ["aspect-ratio", "margin-inline", "max-height", "max-width", "width"],
+  [V2("video-caption")]: ["color", "font-size", "line-height", "margin-top"],
+  [V2("video-media")]: [
+    "aspect-ratio",
+    "background-color",
+    "border-radius",
+    "display",
+    "object-fit",
+    "width",
+  ],
+};
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
   "v0.3.10": {
     ...KIT_LAYOUT,
@@ -587,6 +611,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2,
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
+    ...CATALOG_1_2_VIDEO,
   },
   "v0.4.0": {
     ...KIT_LAYOUT,
@@ -602,6 +627,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2,
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
+    ...CATALOG_1_2_VIDEO,
   },
   "v0.5.0": {
     ...KIT_LAYOUT,
@@ -617,6 +643,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2,
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
+    ...CATALOG_1_2_VIDEO,
   },
   "v0.8.0": {
     ...KIT_LAYOUT,
@@ -632,6 +659,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2,
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
+    ...CATALOG_1_2_VIDEO,
   },
 };
 

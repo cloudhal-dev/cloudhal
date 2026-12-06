@@ -27,12 +27,14 @@ export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Obj
   chrome: { path: "/_cloudhal/chrome.2.js", aliases: ["/_cloudhal/chrome.1.js"] },
   embed: { path: "/_cloudhal/embed.1.js", aliases: [] },
   motion: {
-    path: "/_cloudhal/motion.5.js",
+    // motion.6 (RFC-0055 §9): plays and stops ambient videos.
+    path: "/_cloudhal/motion.6.js",
     aliases: [
       "/_cloudhal/motion.1.js",
       "/_cloudhal/motion.2.js",
       "/_cloudhal/motion.3.js",
       "/_cloudhal/motion.4.js",
+      "/_cloudhal/motion.5.js",
     ],
   },
   overlay: { path: "/_cloudhal/overlay.2.js", aliases: ["/_cloudhal/overlay.1.js"] },

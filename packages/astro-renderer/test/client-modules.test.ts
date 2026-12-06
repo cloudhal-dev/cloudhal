@@ -28,7 +28,8 @@ const BEFORE: Record<string, readonly string[]> = {
   "7ca8199a97e8": ["chart.1"],
   "9e579ae46547": ["chrome.1", "chrome.2"],
   "4e16f1f898ef": ["embed.1"],
-  a2da3edc05e4: ["motion.1", "motion.2", "motion.3", "motion.4", "motion.5"],
+  // RFC-0055 §9: ambient video (motion.6); the old names serve its code.
+  "83d9fd25bfbd": Array.from({ length: 6 }, (_, i) => `motion.${i + 1}`),
   "70eba9506ac8": ["overlay.1", "overlay.2"],
   b33e24cf5e81: ["prefs.1"],
   "4629ab435f22": ["search.1"],

@@ -59,7 +59,7 @@ export class PageEngine {
     const sections = { next: stamped.migrated, stored: undefined };
     await checkCatalog(
       this.#ctx,
-      { siteId: site.id, where: `page ${draft.id}`, sections },
+      { siteId: site.id, where: `page ${draft.id}`, locale: draft.locale, sections },
       options,
     );
     await this.#ctx.checkGates(site.id, undefined, draft.availability);
@@ -114,7 +114,7 @@ export class PageEngine {
     const sections = { next: stamped.migrated, stored: stored.sections };
     await checkCatalog(
       this.#ctx,
-      { siteId: stored.siteId, where: `page ${page.id}`, sections },
+      { siteId: stored.siteId, where: `page ${page.id}`, locale: draft.locale, sections },
       options,
     );
     await this.#ctx.checkGates(draft.siteId, stored.availability, draft.availability);

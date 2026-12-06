@@ -67,6 +67,7 @@ const DEAD_PROPS: Readonly<Record<string, string>> = {
   "Dialog.dismiss=any": 'the default (`closedby="any"`)',
   "Progress.format=number": "the default",
   "TextField.kind=text": "the default",
+  "Video.playback=controls": "the default",
 };
 
 const undeclaredClass = (m: MarkupVersion) => (cls: string) =>

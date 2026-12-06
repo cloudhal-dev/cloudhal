@@ -147,6 +147,8 @@ export const en = {
   ratingLabel: "{value, plural, one {Rated # out of {max}} other {Rated # out of {max}}}",
   /** How many reviews a rating comes from; # is the count. */
   ratingCount: "{count, plural, one {# review} other {# reviews}}",
+  /** RFC-0055 §9: inside a video player, for browsers that cannot play it: a link to the file. */
+  videoDownload: "Download the video",
   /** The search form's button, and the search page's title before a search. */
   search: "Search",
   /** The search field's accessible name. */

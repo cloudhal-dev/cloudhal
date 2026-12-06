@@ -69,6 +69,7 @@ const LATER = [
   "Rating",
   "Avatar",
   "Switch",
+  "Video",
 ];
 const ORDER = [...ORDER_1_0, ...LATER];
 
