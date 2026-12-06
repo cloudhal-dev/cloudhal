@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://cloudhal.dev/schemas/v1/form-submission.schema.json",
   "title": "FormSubmission",
-  "description": "A reader's answer to a published Form (RFC-0053), as REST, MCP and export return it. It lives in form_submissions, outside the site graph: it never enters a snapshot, a diff, a bundle, search or the content tools, and a rollback never changes it. The values are stored sealed; the record is built from them when a reader may see it, and `assertValid(\"form-submission\", …)` runs before every write. The browser's post is not this contract: its field set comes from the published form. There is no field for an IP address, its hash, a challenge or a key: those live in columns this contract cannot express (additionalProperties: false).",
+  "description": "The document a form destination receives for one reader's answer to a published Form (RFC-0053, RFC-0057 §4). Cloudhal builds it from a checked post and delivers it; it is never stored: no table, snapshot, diff, bundle, search index or log holds it. The browser's post is not this contract: its field set comes from the published form, and labels are copied from the published page. There is no field for an IP address, its hash, a challenge or a key (additionalProperties: false). `id` is also the `Cloudhal-Delivery-Id` header, so a receiver can drop a repeat.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -12,17 +12,23 @@
     "form",
     "snapshotId",
     "purpose",
-    "status",
     "values",
     "proof",
-    "createdAt",
-    "rev"
+    "createdAt"
   ],
   "properties": {
-    "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
-    "id": { "$ref": "#/$defs/FormSubmissionId" },
-    "siteId": { "$ref": "common.schema.json#/$defs/Id" },
-    "form": { "$ref": "#/$defs/FormRef" },
+    "schemaVersion": {
+      "$ref": "common.schema.json#/$defs/SchemaVersion"
+    },
+    "id": {
+      "$ref": "#/$defs/FormSubmissionId"
+    },
+    "siteId": {
+      "$ref": "common.schema.json#/$defs/Id"
+    },
+    "form": {
+      "$ref": "#/$defs/FormRef"
+    },
     "snapshotId": {
       "$ref": "common.schema.json#/$defs/Id",
       "description": "The published snapshot the post was checked against."
@@ -32,37 +38,53 @@
       "description": "The Form's purpose when the post arrived. `newsletter` is stage C's (RFC-0053 §7).",
       "enum": ["contact", "feedback", "quote", "rsvp", "newsletter"]
     },
-    "locale": { "$ref": "common.schema.json#/$defs/Locale" },
-    "status": {
-      "type": "string",
-      "description": "`new` until a person opens it; `held` for a post without proof of work (no script) and `spam` for one the site's rules caught, both kept 30 days; `unconfirmed` for a newsletter signup awaiting its double opt-in.",
-      "enum": ["new", "read", "archived", "held", "spam", "unconfirmed"]
+    "locale": {
+      "$ref": "common.schema.json#/$defs/Locale"
     },
     "labels": {
       "type": "array",
-      "description": "Why the rules flagged the post. Labels never change what happens to it; only `status` does.",
-      "maxItems": 3,
+      "description": "What the checks noticed about the post. Labels never stop a delivery; a receiver may use them to sort.",
+      "maxItems": 2,
       "uniqueItems": true,
-      "items": { "type": "string", "enum": ["links", "no-script", "blocked-word"] }
+      "items": {
+        "type": "string",
+        "enum": ["links", "no-script"]
+      }
     },
     "values": {
       "type": "array",
       "description": "The answers, in the published form's field order, with labels copied from the published page at submission time (never from the browser).",
       "maxItems": 30,
-      "items": { "$ref": "#/$defs/FormValue" }
+      "items": {
+        "$ref": "#/$defs/FormValue"
+      }
     },
-    "consent": { "$ref": "#/$defs/FormConsent" },
+    "consent": {
+      "$ref": "#/$defs/FormConsent"
+    },
+    "page": {
+      "type": "object",
+      "description": "The published page the Form was on.",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": {
+          "$ref": "common.schema.json#/$defs/Path"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
     "proof": {
       "type": "string",
-      "description": "How the post proved it came from a person: the proof-of-work challenge, Turnstile, or neither (a post without script, accepted only when the site allows it, and held).",
+      "description": "How the post proved it came from a person: the proof-of-work challenge, Turnstile, or neither (a post without script, accepted only when the site allows it, and labelled `no-script`).",
       "enum": ["pow", "turnstile", "no-script"]
     },
-    "promotedTo": {
-      "$ref": "common.schema.json#/$defs/Id",
-      "description": "The draft entry a person promoted this submission to (RFC-0053 §8)."
-    },
-    "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
-    "rev": { "$ref": "common.schema.json#/$defs/Revision" }
+    "createdAt": {
+      "$ref": "common.schema.json#/$defs/Timestamp"
+    }
   },
   "$defs": {
     "FormSubmissionId": {
@@ -86,13 +108,17 @@
       "additionalProperties": false,
       "required": ["nodeId", "surfaceId", "componentId"],
       "properties": {
-        "nodeId": { "$ref": "common.schema.json#/$defs/Id" },
+        "nodeId": {
+          "$ref": "common.schema.json#/$defs/Id"
+        },
         "surfaceId": {
           "type": "string",
           "maxLength": 48,
           "pattern": "^(?:[a-z]+_[A-Za-z0-9]{6,32}|[a-z][a-z0-9-]{0,40})$"
         },
-        "componentId": { "$ref": "common.schema.json#/$defs/SurfaceComponentId" }
+        "componentId": {
+          "$ref": "common.schema.json#/$defs/SurfaceComponentId"
+        }
       }
     },
     "FormConsent": {
@@ -101,12 +127,17 @@
       "additionalProperties": false,
       "required": ["version", "given"],
       "properties": {
-        "version": { "type": "integer", "minimum": 1 },
-        "given": { "type": "boolean" }
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "given": {
+          "type": "boolean"
+        }
       }
     },
     "FormValue": {
-      "description": "One answer. `personal` holds an email address or a phone number; its `value` is absent when the reader of this record may not see it (agents, people without forms:data).",
+      "description": "One answer. `personal` holds an email address or a phone number.",
       "oneOf": [
         {
           "type": "object",
@@ -114,26 +145,45 @@
           "additionalProperties": false,
           "required": ["kind", "name", "label", "value"],
           "properties": {
-            "kind": { "type": "string", "enum": ["text"] },
-            "name": { "$ref": "#/$defs/FieldName" },
-            "label": { "$ref": "#/$defs/FormLabel" },
-            "value": { "type": "string", "maxLength": 5000 }
+            "kind": {
+              "type": "string",
+              "enum": ["text"]
+            },
+            "name": {
+              "$ref": "#/$defs/FieldName"
+            },
+            "label": {
+              "$ref": "#/$defs/FormLabel"
+            },
+            "value": {
+              "type": "string",
+              "maxLength": 5000
+            }
           }
         },
         {
           "type": "object",
           "title": "FormPersonalValue",
           "additionalProperties": false,
-          "required": ["kind", "name", "label", "type"],
+          "required": ["kind", "name", "label", "type", "value"],
           "properties": {
-            "kind": { "type": "string", "enum": ["personal"] },
-            "name": { "$ref": "#/$defs/FieldName" },
-            "label": { "$ref": "#/$defs/FormLabel" },
-            "type": { "type": "string", "enum": ["email", "tel"] },
+            "kind": {
+              "type": "string",
+              "enum": ["personal"]
+            },
+            "name": {
+              "$ref": "#/$defs/FieldName"
+            },
+            "label": {
+              "$ref": "#/$defs/FormLabel"
+            },
+            "type": {
+              "type": "string",
+              "enum": ["email", "tel"]
+            },
             "value": {
               "type": "string",
-              "maxLength": 254,
-              "description": "Absent when the reader may not see it (agents, people without forms:data)."
+              "maxLength": 254
             }
           }
         },
@@ -143,10 +193,19 @@
           "additionalProperties": false,
           "required": ["kind", "name", "label", "value"],
           "properties": {
-            "kind": { "type": "string", "enum": ["number"] },
-            "name": { "$ref": "#/$defs/FieldName" },
-            "label": { "$ref": "#/$defs/FormLabel" },
-            "value": { "type": "number" }
+            "kind": {
+              "type": "string",
+              "enum": ["number"]
+            },
+            "name": {
+              "$ref": "#/$defs/FieldName"
+            },
+            "label": {
+              "$ref": "#/$defs/FormLabel"
+            },
+            "value": {
+              "type": "number"
+            }
           }
         },
         {
@@ -155,10 +214,20 @@
           "additionalProperties": false,
           "required": ["kind", "name", "label", "value"],
           "properties": {
-            "kind": { "type": "string", "enum": ["date"] },
-            "name": { "$ref": "#/$defs/FieldName" },
-            "label": { "$ref": "#/$defs/FormLabel" },
-            "value": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+            "kind": {
+              "type": "string",
+              "enum": ["date"]
+            },
+            "name": {
+              "$ref": "#/$defs/FieldName"
+            },
+            "label": {
+              "$ref": "#/$defs/FormLabel"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
           }
         },
         {
@@ -167,13 +236,23 @@
           "additionalProperties": false,
           "required": ["kind", "name", "label", "values"],
           "properties": {
-            "kind": { "type": "string", "enum": ["choices"] },
-            "name": { "$ref": "#/$defs/FieldName" },
-            "label": { "$ref": "#/$defs/FormLabel" },
+            "kind": {
+              "type": "string",
+              "enum": ["choices"]
+            },
+            "name": {
+              "$ref": "#/$defs/FieldName"
+            },
+            "label": {
+              "$ref": "#/$defs/FormLabel"
+            },
             "values": {
               "type": "array",
               "maxItems": 50,
-              "items": { "type": "string", "maxLength": 80 }
+              "items": {
+                "type": "string",
+                "maxLength": 80
+              }
             }
           }
         },
@@ -183,10 +262,19 @@
           "additionalProperties": false,
           "required": ["kind", "name", "label", "value"],
           "properties": {
-            "kind": { "type": "string", "enum": ["flag"] },
-            "name": { "$ref": "#/$defs/FieldName" },
-            "label": { "$ref": "#/$defs/FormLabel" },
-            "value": { "type": "boolean" }
+            "kind": {
+              "type": "string",
+              "enum": ["flag"]
+            },
+            "name": {
+              "$ref": "#/$defs/FieldName"
+            },
+            "label": {
+              "$ref": "#/$defs/FormLabel"
+            },
+            "value": {
+              "type": "boolean"
+            }
           }
         }
       ]

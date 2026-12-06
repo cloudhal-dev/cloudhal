@@ -1,7 +1,7 @@
 {
   "name": "@cloudhal/forms",
   "version": "0.13.0",
-  "description": "Cloudhal reader forms (RFC-0053): keys, sealed submission values, form settings and the SQLite/D1 submission store. Submissions live outside the site graph. Worker-safe.",
+  "description": "Cloudhal reader forms (RFC-0053, RFC-0057): keys, settings, delivery destinations and providers, the delivery signature, and the SQLite/D1 store of settings and sealed secrets. Posts are delivered, never stored. Worker-safe.",
   "license": "Apache-2.0",
   "homepage": "https://cloudhal.dev",
   "repository": {

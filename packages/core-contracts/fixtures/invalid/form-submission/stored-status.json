@@ -1,5 +1,5 @@
 {
-  "reason": "statuses are a closed list",
+  "reason": "a delivered document has no inbox status",
   "data": {
     "schemaVersion": 1,
     "id": "fsub_01HZX8K3Q9AA",
@@ -12,7 +12,6 @@
     "snapshotId": "snap_01HZX8K3Q9KL",
     "purpose": "contact",
     "locale": "en",
-    "status": "deleted",
     "labels": [],
     "values": [
       {
@@ -44,7 +43,7 @@
         "kind": "number",
         "name": "budget",
         "label": "Budget",
-        "value": 1200
+        "value": 1250.5
       },
       {
         "kind": "date",
@@ -65,6 +64,10 @@
     },
     "proof": "pow",
     "createdAt": "2026-12-06T12:00:00Z",
-    "rev": 0
+    "page": {
+      "path": "/contact",
+      "title": "Contact us"
+    },
+    "status": "new"
   }
 }

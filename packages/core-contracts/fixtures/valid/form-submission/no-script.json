@@ -9,7 +9,6 @@
   },
   "snapshotId": "snap_01HZX8K3Q9KL",
   "purpose": "feedback",
-  "status": "held",
   "values": [
     {
       "kind": "text",
@@ -20,7 +19,6 @@
   ],
   "proof": "no-script",
   "createdAt": "2026-12-06T12:05:00Z",
-  "rev": 0,
   "labels": ["no-script"],
   "locale": "fr"
 }

@@ -1,15 +1,9 @@
 /**
  * Errors of the forms layer. Each carries a stable `code` the API maps to a status:
- * `invalid_settings` / `invalid_input` 400, `not_found` 404, `conflict` 409 (CAS on `rev`),
- * `key_unavailable` 500 (a row sealed under a key this deployment no longer has). Messages never
- * contain a submitted value (RFC-0053 invariant 3).
+ * `invalid_settings` / `invalid_input` 400, `not_found` 404, `conflict` 409 (CAS on `rev`).
+ * Messages never contain a submitted value or a secret (RFC-0057 invariant 1).
  */
-export type FormsErrorCode =
-  | "invalid_settings"
-  | "invalid_input"
-  | "not_found"
-  | "conflict"
-  | "key_unavailable";
+export type FormsErrorCode = "invalid_settings" | "invalid_input" | "not_found" | "conflict";
 
 export class FormsError extends Error {
   override readonly name: string = "FormsError";
@@ -21,7 +15,7 @@ export class FormsError extends Error {
   }
 }
 
-/** A settings value outside its allowed set (400). */
+/** A settings value outside its allowed set, a destination included (400). */
 export class FormSettingsError extends FormsError {
   override readonly name = "FormSettingsError";
   constructor(message: string) {
@@ -29,7 +23,7 @@ export class FormSettingsError extends FormsError {
   }
 }
 
-/** Input a person, agent or pipeline can fix (400). */
+/** Input a person or the pipeline can fix (400). */
 export class FormInputError extends FormsError {
   override readonly name = "FormInputError";
   constructor(message: string) {
@@ -45,18 +39,10 @@ export class FormConflictError extends FormsError {
   }
 }
 
-/** The submission does not exist on this site (404). */
+/** A destination or secret that does not exist on this site (404). */
 export class FormNotFoundError extends FormsError {
   override readonly name = "FormNotFoundError";
   constructor(message = "not found") {
     super("not_found", message);
-  }
-}
-
-/** A row sealed under a key version this deployment does not hold (500). */
-export class FormKeyError extends FormsError {
-  override readonly name = "FormKeyError";
-  constructor(version: number) {
-    super("key_unavailable", `no forms key for version ${version}`);
   }
 }

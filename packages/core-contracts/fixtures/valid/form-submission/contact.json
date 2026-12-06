@@ -10,7 +10,6 @@
   "snapshotId": "snap_01HZX8K3Q9KL",
   "purpose": "contact",
   "locale": "en",
-  "status": "new",
   "labels": [],
   "values": [
     {
@@ -63,5 +62,8 @@
   },
   "proof": "pow",
   "createdAt": "2026-12-06T12:00:00Z",
-  "rev": 0
+  "page": {
+    "path": "/contact",
+    "title": "Contact us"
+  }
 }
