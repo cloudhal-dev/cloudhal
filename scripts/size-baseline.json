@@ -271,7 +271,7 @@
       "lines": 170
     },
     "apps/studio/src/routes/SnapshotsPage.tsx::SnapshotsPage": {
-      "lines": 290
+      "lines": 265
     },
     "apps/studio/src/routes/TaxonomyPage.tsx::TaxonomyPage": {
       "lines": 457

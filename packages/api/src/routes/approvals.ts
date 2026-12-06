@@ -4,9 +4,10 @@
  * (cause `role`, RFC-0005 §6). People only; decisions are audited.
  *
  * - `GET  /?status=pending|approved|denied|consumed|expired` → `{items: (Approval & {canDecide,
- *   changes?})[]}`. With `audit:read` (Editor+) every request; otherwise requests from the
- *   caller's own keys, their own requests, and those they can decide. Pending requests of tools
- *   that describe their effect carry `changes` (RFC-0014 §5: `edit_body`'s block diff, now).
+ *   changes?, forms?})[]}`. With `audit:read` (Editor+) every request; otherwise requests from
+ *   the caller's own keys, their own requests, and those they can decide. Pending requests of tools
+ *   that describe their effect carry `changes` (RFC-0014 §5: `edit_body`'s block diff, now); a
+ *   pending publish that adds or changes a reader form carries `forms`, what each one collects.
  * - `POST /:approvalId/approve` · `POST /:approvalId/deny`
  *   403 `cannot_decide` (details.code: own_request | not_key_creator | mode_above_role |
  *   missing_scope | not_own): only someone who could make the same call right now decides (I8);
@@ -57,7 +58,13 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Env } from "../context.ts";
 import { apiError, badRequest, notFound, unauthorized } from "../errors.ts";
-import { assertFormsPublish, formsNamed, publishFormChanges } from "../form-publish.ts";
+import {
+  assertFormsPublish,
+  type FormCollect,
+  formsCollected,
+  formsNamed,
+  publishFormChanges,
+} from "../form-publish.ts";
 import { ownOnlyPending, ownOnlySnapshot, snapshotPublishState } from "../own.ts";
 import { param } from "../params.ts";
 
@@ -89,6 +96,23 @@ async function changesOf(c: Context<Env>, a: Approval): Promise<ApprovalChanges 
   } catch {
     // The body moved on or the node is gone: the request will not apply as asked anyway.
     return undefined;
+  }
+}
+
+/**
+ * RFC-0053 §6 (P7f-3): what the Forms a pending publish request would add or change collect, so
+ * the card says it before anyone approves. Empty for other requests or when it no longer reads.
+ */
+async function formsOf(c: Context<Env>, a: Approval): Promise<FormCollect[]> {
+  if (a.tool !== "publish" || a.status !== "pending" || !a.siteId) return [];
+  const store = c.get("store");
+  const input = (a.input ?? {}) as Record<string, unknown>;
+  const snapshotId = typeof input.snapshotId === "string" ? input.snapshotId : undefined;
+  try {
+    const site = await store.getSite(a.siteId);
+    return site ? formsCollected(await publishFormChanges(store, site, snapshotId)) : [];
+  } catch {
+    return [];
   }
 }
 
@@ -402,7 +426,11 @@ export const approvals: Hono<Env> = new Hono<Env>()
     const listed = status ? (items ?? []).filter((a) => a.status === status) : (items ?? []);
     const principal = c.get("principal");
     const seesAll = !principal?.person || holds(principal.scopes, "audit:read");
-    const out: (Approval & { canDecide: boolean; changes?: ApprovalChanges })[] = [];
+    const out: (Approval & {
+      canDecide: boolean;
+      changes?: ApprovalChanges;
+      forms?: FormCollect[];
+    })[] = [];
     for (const a of listed) {
       const decidable = a.status === "pending" && (await canDecide(c, a, "approve")).ok;
       const mine =
@@ -411,7 +439,13 @@ export const approvals: Hono<Env> = new Hono<Env>()
           (await c.get("ownership").personOf(a.actor)) === principal.person.id);
       if (!(seesAll || mine || decidable)) continue;
       const changes = await changesOf(c, a);
-      out.push({ ...a, canDecide: decidable, ...(changes ? { changes } : {}) });
+      const forms = await formsOf(c, a);
+      out.push({
+        ...a,
+        canDecide: decidable,
+        ...(changes ? { changes } : {}),
+        ...(forms.length > 0 ? { forms } : {}),
+      });
     }
     return c.json({ items: out });
   })

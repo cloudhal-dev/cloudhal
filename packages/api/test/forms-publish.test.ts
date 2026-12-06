@@ -4,6 +4,7 @@
  */
 import {
   type Approval,
+  ApprovalStore,
   PolicyEngine,
   type Role,
   roleScopes,
@@ -18,6 +19,7 @@ import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { describe, expect, it } from "vitest";
+import { createApi } from "../src/app.ts";
 import type { Env } from "../src/context.ts";
 import { assertFormsPublish } from "../src/form-publish.ts";
 import { canDecide } from "../src/routes/approvals.ts";
@@ -85,7 +87,7 @@ async function siteWithForm() {
   );
   const site = (await store.getSite(seeded.id)) as Site;
   const snapshot = await store.createSnapshot(site.id, { actor: owner, reason: "publish" });
-  return { store, site: (await store.getSite(site.id)) as Site, snapshot };
+  return { sql, store, site: (await store.getSite(site.id)) as Site, snapshot };
 }
 
 describe("publishing a reader form (RFC-0053 §6)", () => {
@@ -186,5 +188,65 @@ describe("publishing a reader form (RFC-0053 §6)", () => {
       code: "missing_scope",
     });
     expect(await canDecide(as("editor"), request, "approve")).toEqual({ ok: true });
+  });
+});
+
+describe("what a Form collects (RFC-0053 §6, P7f-3)", () => {
+  const EMAIL = { name: "email", component: "TextField", required: false };
+
+  it("is listed for the publish dialog and on a pending publish request", async () => {
+    const { sql, store, site, snapshot } = await siteWithForm();
+    const pageId = (await store.listPages(site.id)).find((p) => p.path === "/contact")?.id;
+    const approvals = new ApprovalStore(sql);
+    const app = createApi({
+      store,
+      resolveActor: async () => owner,
+      mcp: { stateKey: "forms-collect-state-key-0123456789abcdef", approvals },
+    });
+    const collects = {
+      nodeId: pageId,
+      nodeKind: "page",
+      ref: "sec_contact0001:f",
+      purpose: "contact",
+      fields: [EMAIL],
+    };
+    const pending = await app.request(`/api/sites/${site.id}/pending/forms`);
+    expect(pending.status).toBe(200);
+    expect(await pending.json()).toEqual({ forms: [collects] });
+    // a snapshot's publish (the Snapshots page)
+    const ofSnapshot = await app.request(
+      `/api/sites/${site.id}/pending/forms?snapshotId=${snapshot.id}`,
+    );
+    expect(await ofSnapshot.json()).toEqual({ forms: [collects] });
+
+    const ask = (tool: string, argsHash: string) =>
+      approvals.request({
+        siteId: site.id,
+        tool,
+        argsHash,
+        input: { siteId: site.id },
+        actor: { kind: "agent", id: "agent_bot", name: "bot" },
+        prompt: "Publish?",
+        stateHash: "s",
+      });
+    const publish = await ask("publish", "a");
+    const other = await ask("create_snapshot", "b");
+    const { items } = (await (
+      await app.request(`/api/sites/${site.id}/approvals?status=pending`)
+    ).json()) as { items: { id: string; forms?: unknown }[] };
+    expect(items.find((a) => a.id === publish.id)?.forms).toEqual([collects]);
+    expect(items.find((a) => a.id === other.id)).not.toHaveProperty("forms");
+  });
+
+  it("is empty when nothing a publish carries holds a Form", async () => {
+    const { store, site } = await siteWithForm();
+    const snapshot = await store.createSnapshot(site.id, { actor: owner, reason: "publish" });
+    await store.publish(site, snapshot.id);
+    const app = createApi({ store, resolveActor: async () => owner });
+    const res = await app.request(`/api/sites/${site.id}/pending/forms`);
+    expect(await res.json()).toEqual({ forms: [] });
+    expect((await app.request("/api/sites/site_missing000001/pending/forms")).status).toBe(404);
+    const unknown = `/api/sites/${site.id}/pending/forms?snapshotId=snap_missing000001`;
+    expect((await app.request(unknown)).status).toBe(404);
   });
 });

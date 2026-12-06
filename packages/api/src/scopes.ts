@@ -159,6 +159,8 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", S, "site:read"],
   // what a publish would carry, as counts (Studio's badge beside Publish)
   ["GET", `${S}/pending`, "site:read"],
+  // RFC-0053 §6 (P7f-3): what the Forms a publish adds or changes collect (the publish dialog)
+  ["GET", `${S}/pending/forms`, "site:read"],
   ["PUT", S, "site:settings"],
   // RFC-0040: the collection registry; declaring or changing one is a site setting
   ["GET", `${S}/collections`, "content:read"],

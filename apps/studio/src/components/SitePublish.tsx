@@ -21,6 +21,10 @@ import { useToast } from "./Toast.ts";
 const ReferenceWarnings = lazy(() =>
   import("./fields/PublishWarnings.tsx").then((m) => ({ default: m.ReferenceWarnings })),
 );
+// RFC-0053 §6: what the reader Forms this publish adds or changes collect (with its words).
+const PublishForms = lazy(() =>
+  import("./FormCollects.tsx").then((m) => ({ default: m.PublishForms })),
+);
 
 /**
  * The site surface's Publish split button (top bar, every site screen): Publish → `ApprovalDialog`
@@ -128,6 +132,9 @@ export function SitePublish({
         <UnpublishedPagesNote siteId={siteId} open={open} onNavigate={() => setOpen(false)} />
         <Suspense fallback={null}>
           <ReferenceWarnings siteId={siteId} open={open} onNavigate={() => setOpen(false)} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <PublishForms siteId={siteId} open={open} />
         </Suspense>
       </ApprovalDialog>
     </>

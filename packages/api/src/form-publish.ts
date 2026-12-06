@@ -34,6 +34,28 @@ export async function publishFormChanges(
   return snapshotFormChanges(store, diffRefs(live?.nodes ?? [], target?.nodes ?? []));
 }
 
+/**
+ * What a Form a publish adds or changes collects, for the person approving it (RFC-0053 §6, P7f-3:
+ * "collects: email, phone, 2 text fields"): its node, ref, purpose and fields, without the
+ * signature. Field names and kinds only; never a submitted value (Cloudhal keeps none).
+ */
+export interface FormCollect {
+  readonly nodeId: string;
+  readonly nodeKind: string;
+  readonly ref: string;
+  readonly purpose: string;
+  readonly fields: FormChange["fields"];
+}
+
+export const formsCollected = (changes: readonly FormChange[]): FormCollect[] =>
+  changes.map((c) => ({
+    nodeId: c.node.id,
+    nodeKind: c.node.kind,
+    ref: c.ref,
+    purpose: c.purpose,
+    fields: c.fields,
+  }));
+
 /** The refusal's words: which Forms, by node and ref. */
 export const formsNamed = (changes: readonly FormChange[]): string =>
   changes.map((c) => `${c.node.id}:${c.ref}`).join(", ");

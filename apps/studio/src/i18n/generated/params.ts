@@ -340,6 +340,10 @@ export interface MessageParams {
   "fields.usedBy.shownBy": { languages: string | number };
   "fields.usedBy.subField": { field: string | number; sub: string | number };
   "forgotPassword.sent": { email: string | number };
+  "forms.collects": { purpose: "contact" | "feedback" | "quote" | "rsvp"; fields: string | number };
+  "forms.collectsAny": { fields: string | number };
+  "forms.kind": { kind: "email" | "phone" | "link" | "text" | "longText" | "number" | "date" | "choice" | "choices" | "yesNo" | "field"; count: number };
+  "forms.title": { count: number };
   "formsSettings.destinations.editLabel": { label: string | number };
   "formsSettings.destinations.removeLabel": { label: string | number };
   "formsSettings.destinations.someForms": { count: number };

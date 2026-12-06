@@ -19,6 +19,7 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { SiteCrumbs } from "../components/Crumbs.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
+import { PublishForms } from "../components/FormCollects.tsx";
 import { usePublishMode, useRequestedNotice } from "../components/Publish.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
 import { SnapshotDiffDialog } from "../components/SnapshotDiffDialog.tsx";
@@ -298,39 +299,77 @@ export function SnapshotsPage() {
         publishedSnapshotId={site.data?.publishedSnapshotId}
         onOpenChange={(o) => !o && setDiff(undefined)}
       />
-      <ApprovalDialog
-        open={pending !== undefined}
-        onOpenChange={(o) => !o && setPending(undefined)}
-        title={
-          pending?.kind === "rollback"
-            ? t("snapshots.rollbackTitle")
-            : request
-              ? t("publishing.requestTitle")
-              : t("snapshots.publishTitle")
-        }
-        description={
-          pending?.kind !== "rollback" && request
-            ? t("publishing.requestDescription")
-            : pending?.kind === "create"
-              ? t("snapshots.createDescription")
-              : pending
-                ? t("snapshots.becomesLive", {
-                    name: pending.snapshot.label ?? pending.snapshot.id,
-                  })
-                : undefined
-        }
-        confirmLabel={
-          pending?.kind === "rollback"
-            ? t("common.rollBack")
-            : request
-              ? t("publishing.sendRequest")
-              : t("common.publish")
-        }
-        cancelLabel={t("common.cancel")}
-        destructive={pending?.kind === "rollback"}
+      <ActionDialog
+        siteId={siteId}
+        pending={pending}
+        request={request}
         busy={act.isPending}
-        onConfirm={() => pending && act.mutate(pending)}
+        onClose={() => setPending(undefined)}
+        onConfirm={(p) => act.mutate(p)}
       />
     </PageLayout>
+  );
+}
+
+/**
+ * The approval publishing, rolling back and snapshot-and-publish pass, with what the reader Forms
+ * going live collect (RFC-0053 §6).
+ */
+function ActionDialog({
+  siteId,
+  pending,
+  request,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  siteId: string;
+  pending: Pending | undefined;
+  request: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (pending: Pending) => void;
+}) {
+  const t = useT();
+  return (
+    <ApprovalDialog
+      open={pending !== undefined}
+      onOpenChange={(o) => !o && onClose()}
+      title={
+        pending?.kind === "rollback"
+          ? t("snapshots.rollbackTitle")
+          : request
+            ? t("publishing.requestTitle")
+            : t("snapshots.publishTitle")
+      }
+      description={
+        pending?.kind !== "rollback" && request
+          ? t("publishing.requestDescription")
+          : pending?.kind === "create"
+            ? t("snapshots.createDescription")
+            : pending
+              ? t("snapshots.becomesLive", {
+                  name: pending.snapshot.label ?? pending.snapshot.id,
+                })
+              : undefined
+      }
+      confirmLabel={
+        pending?.kind === "rollback"
+          ? t("common.rollBack")
+          : request
+            ? t("publishing.sendRequest")
+            : t("common.publish")
+      }
+      cancelLabel={t("common.cancel")}
+      destructive={pending?.kind === "rollback"}
+      busy={busy}
+      onConfirm={() => pending && onConfirm(pending)}
+    >
+      <PublishForms
+        siteId={siteId}
+        open={pending !== undefined && (pending.kind !== "create" || pending.publish)}
+        snapshotId={pending && pending.kind !== "create" ? pending.snapshot.id : undefined}
+      />
+    </ApprovalDialog>
   );
 }
