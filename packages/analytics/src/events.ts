@@ -28,6 +28,7 @@ import {
   toRequestPath,
 } from "./paths.ts";
 import { type ClientHints, classifyUserAgent, type UaClass } from "./ua.ts";
+import type { VerifiedBotSignal } from "./verified.ts";
 
 /** What a path resolved to in the published snapshot. */
 export interface ResolvedNode {
@@ -164,6 +165,8 @@ export interface RenderInput {
   readonly hosts: readonly string[];
   readonly userAgent?: string | null;
   readonly hints?: ClientHints;
+  /** Cloudflare's verified-bot signals (`verifiedSignalOf(request.cf)`), read before the UA. */
+  readonly verified?: VerifiedBotSignal;
   readonly referer?: string | null;
   readonly node?: { readonly nodeId: string; readonly nodeKind: AnalyticsNodeKind };
   /** `Location` of a 3xx answer. */
@@ -184,7 +187,7 @@ export function buildRenderEvent(input: RenderInput): AnalyticsRenderEvent | und
   }
   const path = toRequestPath(url.pathname);
   if (!path || !Number.isInteger(input.status)) return undefined;
-  const ua = classifyUserAgent(input.userAgent, input.hints);
+  const ua = classifyUserAgent(input.userAgent, input.hints, input.verified);
   const ref = hostOfUrl(input.referer);
   const internal = ref ? sameSiteHost(ref.host, input.hosts) : false;
   const refPath = internal && ref ? normaliseBeaconPath(ref.pathname) : undefined;

@@ -45,7 +45,6 @@ import {
   Gauge,
   GlobeHemisphereWest,
   Info,
-  Robot,
   ShieldCheck,
   Signpost,
   WarningCircle,
@@ -137,7 +136,7 @@ export function useSummary(scope: AnalyticsScope, enabled = true) {
 }
 
 /** A card whose report failed: says so where the content would be, with "Try again". */
-function CardError({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
+export function CardError({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
   const t = useT("analytics");
   return (
     <SectionEmpty
@@ -1125,73 +1124,6 @@ export function VitalsCard({
             ? t("analytics.vitals.sampleEvery")
             : t("analytics.vitals.sample", { n: vitalsOneIn })}
         </NoteLine>
-      )}
-    </SectionCard>
-  );
-}
-
-// ---- Crawlers -----------------------------------------------------------------------------------
-
-type CrawlerRow = Extract<AnalyticsRenders, { report: "crawlers" }>["rows"][number];
-
-function crawlerVariant(kind: CrawlerRow["class"]): "info" | "secondary" | "outline" {
-  return kind === "ai" ? "info" : kind === "search" ? "secondary" : "outline";
-}
-
-/** "AI and search crawlers": pages rendered for crawlers, cache misses only (a lower bound). */
-export function CrawlersCard({ scope }: { scope: AnalyticsScope }) {
-  const { t, fmt } = scope.text;
-  const crawlers = useReport(scope, ["renders", "crawlers"], () =>
-    api.analytics.renders(scope.siteId, "crawlers", rangeQuery(scope.range), 20),
-  );
-  const rows: CrawlerRow[] = crawlers.data?.data.rows ?? [];
-  return (
-    <SectionCard
-      id="crawlers"
-      title={t("analytics.crawlers.title")}
-      icon={<Robot size={16} />}
-      actions={<Badge variant="outline">{t("analytics.crawlers.cacheMisses")}</Badge>}
-      description={t("analytics.crawlers.description")}
-      flush
-    >
-      {crawlers.isError ? (
-        <CardError onRetry={() => void crawlers.refetch()} retrying={crawlers.isFetching} />
-      ) : !crawlers.isPending && rows.length === 0 ? (
-        <SectionEmpty
-          icon={<Robot size={32} className="text-kumo-inactive" />}
-          title={t("analytics.crawlers.empty")}
-        />
-      ) : (
-        <Table data-testid="analytics-crawlers">
-          <Table.Header>
-            <Table.Row>
-              <Table.Head>{t("analytics.columns.crawler")}</Table.Head>
-              <Table.Head>{t("analytics.columns.kind")}</Table.Head>
-              <Table.Head className="text-end">{t("analytics.columns.rendered")}</Table.Head>
-            </Table.Row>
-          </Table.Header>
-          {crawlers.isPending ? (
-            <TableSkeleton columns={3} rows={3} />
-          ) : (
-            <Table.Body>
-              {rows.map((r) => (
-                <Table.Row key={r.crawler}>
-                  <Table.Cell>
-                    <Text as="span">{r.crawler}</Text>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <Badge variant={crawlerVariant(r.class)}>
-                      {t(`analytics.crawlers.classes.${r.class}`)}
-                    </Badge>
-                  </Table.Cell>
-                  <Table.Cell className="text-end whitespace-nowrap tabular-nums">
-                    {fmt.number(r.hits)}
-                  </Table.Cell>
-                </Table.Row>
-              ))}
-            </Table.Body>
-          )}
-        </Table>
       )}
     </SectionCard>
   );

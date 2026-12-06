@@ -29,6 +29,7 @@ import {
   RenderEventSampler,
   type ResolvedNode,
   SharedBeaconRateLimiter,
+  verifiedSignalOf,
 } from "@cloudhal/analytics";
 import {
   createSaltProvider,
@@ -324,6 +325,8 @@ export class SiteAnalytics {
       const node = nodePath ? await publishedNode(published.source, nodePath) : undefined;
       const cf = (request as Request & { cf?: { country?: unknown } }).cf;
       const country = typeof cf?.country === "string" ? cf.country : extra.country;
+      // Cloudflare's verified-bot signals, for the crawler class only (RFC-0056 §6, invariant 7).
+      const verified = verifiedSignalOf(cf);
       const h = request.headers;
       const event = buildRenderEvent({
         siteId: this.#o.siteId,
@@ -333,6 +336,7 @@ export class SiteAnalytics {
         hosts: this.#hosts(published.site, url.host),
         userAgent: h.get("user-agent"),
         hints: { mobile: h.get("sec-ch-ua-mobile"), platform: h.get("sec-ch-ua-platform") },
+        ...(verified ? { verified } : {}),
         referer: h.get("referer"),
         ...(node ? { node: { nodeId: node.nodeId, nodeKind: node.nodeKind } } : {}),
         location,

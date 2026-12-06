@@ -84,6 +84,7 @@ const docsIndex: SitePage = {
 - [Connect an agent](/docs/agents/clients): Claude Code, Codex, Cursor, VS Code, Claude Desktop and more.
 - [Remote MCP clients by URL](/docs/guides/mcp-oauth): connect Claude, ChatGPT or Cursor without a key, see and disconnect connected agents, and the operator switches.
 - [Docs for agents](/docs/agents/docs-for-agents): Markdown pages, \`llms.txt\` and the docs MCP server.
+- [Sites and browser agents](/docs/agents/sites-and-browser-agents): what sites send for the agents readers use, agents in analytics, testing with WebMCP.
 - [Harden a Cloudflare deployment](/docs/guides/cloudflare-hardening).
 
 ## Guides
