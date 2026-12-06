@@ -77,7 +77,7 @@ With `RELEASE_BUNDLES` unset, the release runs the same order (tag, draft, npm, 
 
 ## Where to start
 
-Issues labelled `good first issue` and `help wanted` are curated for newcomers; most live in capabilities, starters and docs, which do not touch the core graph. Larger changes start as an RFC in `docs/rfcs/` (see [GOVERNANCE.md](GOVERNANCE.md)).
+Work is planned in issues and the org project "Cloudhal roadmap": issue types (Epic, RFC, Feature, Bug, Task, Chore), `area:*` labels, and RFC phases as sub-issues ([docs/engineering/tracking-work.md](docs/engineering/tracking-work.md)). Issues labelled `good first issue` and `help wanted` are curated for newcomers; most live in capabilities, starters and docs, which do not touch the core graph. Larger changes start as an RFC in `docs/rfcs/` (see [GOVERNANCE.md](GOVERNANCE.md)).
 
 ## Help translate Cloudhal
 

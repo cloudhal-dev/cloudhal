@@ -1,0 +1,67 @@
+name: "Task"
+description: "One well-scoped piece of work, written so a contributor or a coding agent can pick it up"
+type: Task
+body:
+  - type: textarea
+    attributes:
+      label: "Goal"
+      description: "One or two sentences: what is true when this is done?"
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: "Acceptance criteria"
+      description: "Checkable statements, and the tests or commands that prove them."
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: "Where"
+      description: "Packages, files, and the RFC or ADR section to read first."
+  - type: textarea
+    attributes:
+      label: "Out of scope"
+      description: "What the PR must not change."
+  - type: dropdown
+    attributes:
+      label: "Area"
+      description: "The maintainers turn this into an area:* label."
+      options:
+        - "area:contracts"
+        - "area:storage"
+        - "area:core"
+        - "area:surfaces"
+        - "area:schedules"
+        - "area:renderer"
+        - "area:cli"
+        - "area:cloudflare"
+        - "area:selfhost"
+        - "area:agent"
+        - "area:api"
+        - "area:studio"
+        - "area:starter"
+        - "area:release"
+        - "area:ci"
+        - "area:rust"
+        - "area:i18n"
+        - "area:docs"
+        - "not sure"
+  - type: checkboxes
+    attributes:
+      label: "Rules that apply (AGENTS.md hard rules)"
+      options:
+        - label: "Contract change: schema first, then pnpm gen; never edit generated files"
+        - label: "Studio UI: Kumo through @cloudhal/ui, words through useT, pnpm design:lint"
+        - label: "Worker-reachable code: no Node-only imports at top level"
+        - label: "Regexes over external input: linear only"
+        - label: "Published package: add a changeset"
+  - type: input
+    attributes:
+      label: "Parent"
+      description: "The RFC phase, Feature or Epic issue."
+      placeholder: "#413"
+  - type: input
+    attributes:
+      label: "Blocked by"
+      description: "Issues that must close first."
+      placeholder: "#470, #472"

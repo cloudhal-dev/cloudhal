@@ -1,14 +1,47 @@
-name: Bug report
-description: Something does not work as documented
-labels: ["bug", "triage"]
+name: "Bug report"
+description: "Something does not work as documented"
+type: Bug
+labels: ["triage"]
 body:
   - type: textarea
-    attributes: { label: What happened, description: Steps, expected vs actual. Include `cloudhal --version` / commit SHA. }
-    validations: { required: true }
+    attributes:
+      label: "What happened"
+      description: "Steps, expected vs actual."
+    validations:
+      required: true
   - type: dropdown
     attributes:
-      label: Area
-      options: ["area:graph", "area:studio", "area:agent", "area:deploy", "area:cli", "other"]
-    validations: { required: true }
+      label: "Area"
+      description: "The maintainers turn this into an area:* label."
+      options:
+        - "area:contracts"
+        - "area:storage"
+        - "area:core"
+        - "area:surfaces"
+        - "area:schedules"
+        - "area:renderer"
+        - "area:cli"
+        - "area:cloudflare"
+        - "area:selfhost"
+        - "area:agent"
+        - "area:api"
+        - "area:studio"
+        - "area:starter"
+        - "area:release"
+        - "area:ci"
+        - "area:rust"
+        - "area:i18n"
+        - "area:docs"
+        - "not sure"
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: "Version"
+      description: "`cloudhal --version` or the commit SHA."
+    validations:
+      required: true
   - type: textarea
-    attributes: { label: Environment, description: OS, Node version, pnpm version, self-host or Cloud. }
+    attributes:
+      label: "Environment"
+      description: "OS, Node version, pnpm version, self-host or Cloud."

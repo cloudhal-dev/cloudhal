@@ -1,14 +1,48 @@
-name: Feature request
-description: Propose a change. Large changes should become an RFC (docs/rfcs).
-labels: ["enhancement", "triage"]
+name: "Feature request"
+description: "Propose a user-visible change. Large or interface-changing ones become an RFC (docs/rfcs)."
+type: Feature
+labels: ["triage"]
 body:
   - type: textarea
-    attributes: { label: Problem, description: What can't you do today? Who is affected? }
-    validations: { required: true }
+    attributes:
+      label: "Problem"
+      description: "What can't you do today? Who is affected?"
+    validations:
+      required: true
   - type: textarea
-    attributes: { label: Proposal }
+    attributes:
+      label: "Proposal"
+  - type: dropdown
+    attributes:
+      label: "Area"
+      description: "The maintainers turn this into an area:* label."
+      options:
+        - "area:contracts"
+        - "area:storage"
+        - "area:core"
+        - "area:surfaces"
+        - "area:schedules"
+        - "area:renderer"
+        - "area:cli"
+        - "area:cloudflare"
+        - "area:selfhost"
+        - "area:agent"
+        - "area:api"
+        - "area:studio"
+        - "area:starter"
+        - "area:release"
+        - "area:ci"
+        - "area:rust"
+        - "area:i18n"
+        - "area:docs"
+        - "not sure"
   - type: checkboxes
     attributes:
-      label: Scope
+      label: "Scope"
       options:
-        - label: This touches the Site Graph contracts (packages/core-contracts) → needs an RFC
+        - label: "This touches the Site Graph contracts (packages/core-contracts) or another public interface, so it needs an RFC"
+  - type: input
+    attributes:
+      label: "Parent"
+      description: "The Epic or RFC issue this belongs to, if any."
+      placeholder: "#413"
