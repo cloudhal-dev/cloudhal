@@ -48,6 +48,9 @@ export const SURFACE_FUNCTIONS = [
   "count",
   "formatPercent",
   "calculate",
+  // RFC-0053 §1 (stage A): dates; "today" comes from the caller (`ResolveContext.today`).
+  "daysBetween",
+  "age",
 ] as const;
 export type SurfaceFunction = (typeof SURFACE_FUNCTIONS)[number];
 export const FUNCTIONS = new Set<string>(SURFACE_FUNCTIONS);
@@ -252,6 +255,8 @@ export function getPointer(data: unknown, pointer: string): unknown {
 
 export interface ResolveContext {
   readonly locale: string;
+  /** RFC-0053 §1: today as `YYYY-MM-DD` for `daysBetween` and `age` (else the current UTC date). */
+  readonly today?: string | undefined;
 }
 
 export const num = (v: unknown) =>

@@ -64,7 +64,9 @@ const MODULES: Record<string, Row> = {
   surface: {
     module: SURFACE_SCRIPT,
     aliases: SURFACE_SCRIPT_ALIASES,
-    budget: 4550,
+    // 4,550 until surface.14 (RFC-0053 §1: the linear email scanner and the date functions,
+    // 4,590 bytes then).
+    budget: 4800,
     fallbacks: ["ch-chart__body"],
     sinks: {
       innerHTML: {

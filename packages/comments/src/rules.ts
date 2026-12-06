@@ -12,55 +12,26 @@
  *   English and Turkish (label `instruction-like`). It never blocks; it warns people and agents.
  */
 import type { CommentLabel } from "@cloudhal/core-contracts";
+// RFC-0053 §1: the folding helpers live in core-ts (reader forms use them too); re-exported here.
+import {
+  type CompiledWordList,
+  compileWordList,
+  foldForMatch,
+  foldLoose,
+  matchesWordList,
+  wordTokens,
+} from "@cloudhal/core-ts/text-fold";
 import { type LabelName, LINK_HARD_LIMIT } from "./model.ts";
 import type { FieldProblem } from "./normalize.ts";
 
-/** NFKC, Turkish-aware lower-casing, invisible format characters removed. */
-export function foldForMatch(text: string): string {
-  return text
-    .normalize("NFKC")
-    .replace(/[\u0130I\u0131]/g, "i")
-    .toLowerCase()
-    .replace(/i\u0307/g, "i")
-    .replace(/\p{Default_Ignorable_Code_Point}/gu, "");
-}
-
-/** `foldForMatch` with diacritics removed too (`ö` → `o`): the instruction rules only. */
-export function foldLoose(text: string): string {
-  return foldForMatch(text).normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC");
-}
-
-const WORD = /[\p{L}\p{N}\p{M}]+/gu;
-
-/** Whole words of a text, folded. */
-export function wordTokens(text: string): string[] {
-  return foldForMatch(text).match(WORD) ?? [];
-}
-
-/** A word list compiled once per settings value. */
-export type CompiledWordList = readonly (readonly string[])[];
-
-export function compileWordList(words: readonly string[]): CompiledWordList {
-  return words.map((w) => wordTokens(w)).filter((t) => t.length > 0);
-}
-
-/** True when any entry's words occur in a row in `tokens`. */
-export function matchesWordList(tokens: readonly string[], list: CompiledWordList): boolean {
-  for (const entry of list) {
-    const first = entry[0];
-    for (let i = 0; i + entry.length <= tokens.length; i++) {
-      if (tokens[i] !== first) continue;
-      let ok = true;
-      for (let j = 1; j < entry.length; j++)
-        if (tokens[i + j] !== entry[j]) {
-          ok = false;
-          break;
-        }
-      if (ok) return true;
-    }
-  }
-  return false;
-}
+export {
+  type CompiledWordList,
+  compileWordList,
+  foldForMatch,
+  foldLoose,
+  matchesWordList,
+  wordTokens,
+};
 
 /** `https?://` and `www.` occurrences (§6.4). */
 export function countLinks(text: string): number {
