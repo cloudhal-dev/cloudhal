@@ -22,6 +22,9 @@
  * the modal again).
  * Before typing, the last five searches show; they stay in this browser (`localStorage`) and a
  * button clears them. A `429` says to wait and links to the results page.
+ *
+ * RFC-0055 §11 (search.2): each option is the part `search-option` and the active one carries
+ * `data-active` beside `aria-selected`; every word comes from `data-words` (no English fallback).
  */
 
 const code = String.raw`const d=document,dlg=d.querySelector("dialog[data-ch-search]");
@@ -41,10 +44,10 @@ const el=(tag,cls,text)=>{const e=d.createElement(tag);if(cls)e.className=cls;if
 const say=(text)=>{if(status)status.textContent=text||"";};
 const show=(text,link)=>{if(!note)return;note.textContent=text||"";if(link){note.append(" ");const a=el("a","",link.text);a.href=link.href;note.append(a);}note.hidden=!text;};
 const setActive=(i)=>{active=options.length?(i+options.length)%options.length:-1;
-options.forEach((o,j)=>o.setAttribute("aria-selected",String(j===active)));
+options.forEach((o,j)=>{o.setAttribute("aria-selected",String(j===active));o.toggleAttribute("data-active",j===active);});
 if(active<0){input.removeAttribute("aria-activedescendant");return;}
 const o=options[active];input.setAttribute("aria-activedescendant",o.id);if(o.scrollIntoView)o.scrollIntoView({block:"nearest"});};
-const option=(href,parts,onPick)=>{const o=el("a","ch-search-option");o.href=href;o.id="ch-search-o"+options.length;o.setAttribute("role","option");o.tabIndex=-1;
+const option=(href,parts,onPick)=>{const o=el("a","ch-search-option");o.href=href;o.id="ch-search-o"+options.length;o.setAttribute("role","option");o.setAttribute("data-slot","search-option");o.tabIndex=-1;
 for(const p of parts)o.append(p);o.addEventListener("pointermove",()=>{if(options[active]!==o)setActive(options.indexOf(o));});
 o.addEventListener("click",(e)=>{if(onPick){e.preventDefault();onPick();}else remember(query);});options.push(o);return o;};
 const group=(label,items)=>{const g=el("div","ch-search-group");g.setAttribute("role","group");const h=el("div","ch-search-group__label",label);h.id="ch-search-g"+list.children.length;
@@ -52,7 +55,7 @@ h.setAttribute("role","presentation");g.setAttribute("aria-labelledby",h.id);g.a
 const reset=()=>{list.textContent="";options=[];active=-1;input.removeAttribute("aria-activedescendant");show("");};
 const done=()=>{input.setAttribute("aria-expanded",String(options.length>0));};
 const showRecent=()=>{reset();const r=recent();if(r.length){group(W.recent||"",r.map((q)=>option(page+"?q="+encodeURIComponent(q),[el("span","ch-search-option__title",q)],()=>{input.value=q;run(q);})));
-const b=el("button","ch-search-clear",W.clear||"Clear");b.type="button";b.addEventListener("click",()=>{forget();showRecent();input.focus();});note.textContent="";note.append(b);note.hidden=false;}
+const b=el("button","ch-search-clear",W.clear||"");b.type="button";b.addEventListener("click",()=>{forget();showRecent();input.focus();});note.textContent="";note.append(b);note.hidden=false;}
 done();say("");};
 const render=(q,json)=>{reset();const order=[],by={};
 for(const h of json.hits||[]){if(!by[h.kind]){by[h.kind]=[];order.push(h.kind);}const parts=[el("span","ch-search-option__title",h.title)];
@@ -89,4 +92,6 @@ else if(e.key==="/"&&!typing&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!dlg.open){e.pr
 d.documentElement.setAttribute("data-ch-search-ready","");}
 `;
 
-export const SEARCH_SCRIPT = { path: "/_cloudhal/search.1.js", code } as const;
+export const SEARCH_SCRIPT = { path: "/_cloudhal/search.2.js", code } as const;
+/** Earlier names, still asked for by cached pages: they get the current code. */
+export const SEARCH_SCRIPT_ALIASES = ["/_cloudhal/search.1.js"] as const;

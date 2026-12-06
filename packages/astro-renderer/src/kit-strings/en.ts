@@ -193,6 +193,8 @@ export const en = {
     count: "{count, plural, one {# result} other {# results}}",
     /** The button that closes the modal. */
     close: "Close",
+    /** The accessible name of the list of results under the search field. */
+    results: "Results",
     /** The keyboard hints at the modal's foot: move through results, open one, close. */
     keys: {
       move: "move",

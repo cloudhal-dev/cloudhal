@@ -33,7 +33,8 @@ const BEFORE: Record<string, readonly string[]> = {
   "83d9fd25bfbd": Array.from({ length: 6 }, (_, i) => `motion.${i + 1}`),
   "70eba9506ac8": ["overlay.1", "overlay.2"],
   b33e24cf5e81: ["prefs.1"],
-  "4629ab435f22": ["search.1"],
+  // RFC-0055 §11: search-option parts and data-active (search.2).
+  "345c1e6ad3b9": ["search.1", "search.2"],
   // RFC-0055 §10: surface.12 has table.2 redraw a live Table's rows.
   "8872c96fa746": Array.from({ length: 12 }, (_, i) => `surface.${i + 1}`),
   // RFC-0052 §6 (P3a): the tabs module.

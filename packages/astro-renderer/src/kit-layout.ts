@@ -33,7 +33,7 @@
  * - The search modal: a form with `[data-ch-search-open]` opens `dialog#ch-search[data-ch-search]`
  *   (`data-endpoint`, `data-page`, `data-words`), with `[data-ch-search-input]`,
  *   `[data-ch-search-list]`, `[data-ch-search-note]`, `[data-ch-search-status]` and
- *   `[data-ch-search-close]` inside (`/_cloudhal/search.1.js`).
+ *   `[data-ch-search-close]` inside (`/_cloudhal/search.2.js`).
  * - Links: `.ch-header__current` / `.ch-header__link` and `.ch-footer__current` /
  *   `.ch-footer__link` mark the current and the other menu links; `.ch-sr-only` hides a label.
  *   `aria-current` (`page` or `true`) has a `data-current` mirror with the same value.

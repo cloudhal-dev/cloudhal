@@ -18,6 +18,24 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 /** The report-only policy: inline styles named, so the summary can say which ones. */
 export const REPORT_ONLY_CSP = "style-src 'self' 'report-sample'";
 
+/**
+ * RFC-0055 §11: the search modal's answer to any query, two hits of two kinds, as the site's
+ * `/search.json` gives them (the snippet escaped, marks only).
+ */
+export const SEARCH_JSON = JSON.stringify({
+  q: "bread",
+  total: 2,
+  hits: [
+    {
+      kind: "article",
+      title: "Sourdough at home",
+      href: "/sourdough",
+      snippetHtml: "Our <mark>bread</mark> notes",
+    },
+    { kind: "page", title: "About the bakery", href: "/about", context: "Pages" },
+  ],
+});
+
 /** A grey square for every `/media/…` image the gallery's slides ask for. */
 const IMAGE =
   '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#8a8f98"/></svg>';
@@ -48,6 +66,7 @@ export function routes(
     body: readFileSync(path.join(ROOT, "packages/astro-renderer/src/styles/platform.css"), "utf8"),
   });
   out.set("/a11y/site.css", { type: "text/css", body: siteCss() });
+  out.set("/search.json", { type: "application/json", body: SEARCH_JSON });
   return out;
 }
 

@@ -31,7 +31,7 @@ import { EMBED_SCRIPT } from "../src/embed-client.ts";
 import { MOTION_SCRIPT, MOTION_SCRIPT_ALIASES } from "../src/motion-client.ts";
 import { OVERLAY_SCRIPT, OVERLAY_SCRIPT_ALIASES } from "../src/overlay-client.ts";
 import { PREFS_SCRIPT } from "../src/prefs-client.ts";
-import { SEARCH_SCRIPT } from "../src/search-client.ts";
+import { SEARCH_SCRIPT, SEARCH_SCRIPT_ALIASES } from "../src/search-client.ts";
 import { SURFACE_SCRIPT, SURFACE_SCRIPT_ALIASES } from "../src/surface-client.ts";
 
 /** What can write markup, load a URL or navigate; each hit needs a reason below. */
@@ -131,6 +131,7 @@ const MODULES: Record<string, Row> = {
   },
   search: {
     module: SEARCH_SCRIPT,
+    aliases: SEARCH_SCRIPT_ALIASES,
     budget: 2900,
     sinks: {
       innerHTML: {

@@ -43,7 +43,8 @@ export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Obj
   },
   overlay: { path: "/_cloudhal/overlay.2.js", aliases: ["/_cloudhal/overlay.1.js"] },
   prefs: { path: "/_cloudhal/prefs.1.js", aliases: [] },
-  search: { path: "/_cloudhal/search.1.js", aliases: [] },
+  // search.2 (RFC-0055 §11): search-option parts, data-active, no English fallbacks.
+  search: { path: "/_cloudhal/search.2.js", aliases: ["/_cloudhal/search.1.js"] },
   // Catalog 1.1: a static Slider's shown value and its aria-valuetext; built from
   // runtime-src/slider.ts.
   slider: {

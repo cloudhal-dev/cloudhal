@@ -33,6 +33,8 @@ export interface KitSearchModal {
   };
   readonly close: string;
   readonly keys: { readonly move: string; readonly open: string; readonly close: string };
+  /** The list of results' own name (RFC-0055 §11); the dialog's label when a theme leaves it out. */
+  readonly results?: string;
 }
 
 type PlainKey = {

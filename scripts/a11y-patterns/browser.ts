@@ -44,6 +44,8 @@ export interface Tab {
   /** Calls `window.__a11y.<fn>(...args)` in the page; arguments and result as JSON. */
   call<T>(fn: string, ...args: unknown[]): Promise<T>;
   key(name: KeyName): Promise<void>;
+  /** Types text into the focused field, as an input method commits it (`input` events). */
+  type(text: string): Promise<void>;
   /** Two animation frames (or 120 ms), for what a key or a focus schedules. */
   settle(): Promise<void>;
   ax(handle: number): Promise<AxInfo | null>;
@@ -196,6 +198,9 @@ export async function openTab(browser: Browser, url: string, view: View): Promis
     },
     async key(name) {
       for (const event of keyEvents(name)) await s("Input.dispatchKeyEvent", event);
+    },
+    async type(text) {
+      await s("Input.insertText", { text });
     },
     async settle() {
       await tab.call("frames");

@@ -8,6 +8,9 @@
  * (the case's own `<script type="module" src="/_cloudhal/…">`), and `SITE_CSP` from the server.
  */
 
+import { clientModule } from "../../packages/astro-renderer/src/client-modules/registry.ts";
+import { kitStrings } from "../../packages/astro-renderer/src/kit-words.ts";
+import { searchDialogHtml } from "../../packages/astro-renderer/src/search-dialog.ts";
 import {
   type GalleryCase,
   galleryCases,
@@ -26,7 +29,8 @@ export type PatternName =
   | "tooltip"
   | "tabs"
   | "switch"
-  | "table-sort";
+  | "table-sort"
+  | "combobox";
 
 export interface PatternCase {
   readonly pattern: PatternName;
@@ -37,6 +41,11 @@ export interface PatternCase {
   readonly props?: { readonly name: string; readonly values: Record<string, unknown> };
   /** The markup version the case is drawn in (RFC-0052 §6); 1 when left out. */
   readonly markup?: MarkupVersion;
+  /**
+   * A piece of the kit's chrome instead of a gallery case (RFC-0055 §11): `search` is the search
+   * modal from `searchDialogHtml` with a link that opens it, against the server's `/search.json`.
+   */
+  readonly kit?: "search";
 }
 
 /** A Table with sortable columns, sorted by its first (RFC-0055 §10). */
@@ -56,6 +65,14 @@ const SORTABLE = {
     ],
     sort: { field: "name", order: "ascending" },
   },
+};
+
+/** The kit's search modal (RFC-0055 §11), not a gallery case. */
+const SEARCH: PatternCase = {
+  pattern: "combobox",
+  primitive: "SearchDialog",
+  variant: "kit",
+  kit: "search",
 };
 
 /** Each pattern on the primitives that implement it. */
@@ -90,6 +107,8 @@ export const PATTERN_CASES: readonly PatternCase[] = [
   { pattern: "switch", primitive: "Switch", variant: "example" },
   // RFC-0055 §10: sortable columns, sorted by the first; table.1.js draws the header buttons.
   { pattern: "table-sort", primitive: "Table", variant: "example", props: SORTABLE },
+  // RFC-0055 §11: the kit's search modal, a combobox with a listbox popup (search.2.js).
+  SEARCH,
 ];
 
 export interface Mode {
@@ -154,6 +173,13 @@ export const BROKEN: readonly BrokenFixture[] = [
     at: { pattern: "switch", primitive: "Switch", variant: "example" },
     // A cancelled click puts a checkbox back as it was.
     script: `document.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.getAttribute("role") === "switch") e.preventDefault(); }, true);\n`,
+  },
+  {
+    name: "combobox-arrows-dead",
+    breaks: "a combobox whose arrows don't move the active option",
+    at: SEARCH,
+    // Swallows the arrows before the search module's own listener on the field sees them.
+    script: `document.addEventListener("keydown", (e) => { if (/^Arrow(Up|Down)$/.test(e.key) && e.target instanceof Element && e.target.getAttribute("role") === "combobox") e.stopImmediatePropagation(); }, true);\n`,
   },
   {
     name: "table-sort-dead",
@@ -221,6 +247,43 @@ export function pageHtml(
   ].join("\n");
 }
 
+/**
+ * The kit's search modal as a site draws it (RFC-0055 §11): a link that opens it, the modal from
+ * `searchDialogHtml` in the page's language, and the search module from the registry.
+ */
+export function searchPageHtml(
+  locale: Mode["locale"],
+  dir: Mode["dir"],
+  scripts: readonly string[] = [],
+): string {
+  const k = kitStrings(locale);
+  return [
+    "<!doctype html>",
+    `<html lang="${locale}" dir="${dir}" data-ch-mode="auto" data-ch-motion="standard">`,
+    `<head><meta charset="utf-8"><title>SearchDialog kit</title>`,
+    '<link rel="stylesheet" href="/_cloudhal/platform.css"><link rel="stylesheet" href="/a11y/site.css"></head>',
+    '<body class="ch-body"><main>',
+    '<button type="button" id="a11y-start">start</button>',
+    `<div id="a11y-root"><a href="/search" id="a11y-search" data-ch-search-open>${escapeHtml(k.search)}</a>`,
+    searchDialogHtml({
+      label: k.searchLabel,
+      placeholder: k.searchPlaceholder,
+      words: k.searchModal,
+    }),
+    "</div></main>",
+    ...[clientModule("search").path, ...scripts].map(
+      (src) => `<script type="module" src="${escapeHtml(src)}"></script>`,
+    ),
+    "</body></html>",
+  ].join("\n");
+}
+
+/** A case's page: the kit piece it names, else its gallery case. */
+function casePage(pc: PatternCase, mode: Mode, scripts: readonly string[]): string {
+  if (pc.kit === "search") return searchPageHtml(mode.locale, mode.dir, scripts);
+  return pageHtml(galleryCase(pc, mode.locale), mode.dir, scripts);
+}
+
 const slug = (pc: PatternCase) =>
   `${pc.primitive}-${pc.variant}${pc.props ? `-${pc.props.name}` : ""}${pc.markup === 2 ? "-m2" : ""}`
     .toLowerCase()
@@ -242,7 +305,7 @@ export function plan(): { pages: PlannedPage[]; scripts: Map<string, string> } {
   const html = new Map<string, string>();
   const pageFor = (pc: PatternCase, mode: Mode, extra: readonly string[] = [], key = slug(pc)) => {
     const path = `/p/${key}.${mode.locale}.html`;
-    if (!html.has(path)) html.set(path, pageHtml(galleryCase(pc, mode.locale), mode.dir, extra));
+    if (!html.has(path)) html.set(path, casePage(pc, mode, extra));
     return { path, html: html.get(path) as string };
   };
   for (const pc of PATTERN_CASES)

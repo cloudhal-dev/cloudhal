@@ -11,7 +11,7 @@ import { EMBED_SCRIPT } from "../embed-client.ts";
 import { MOTION_SCRIPT, MOTION_SCRIPT_ALIASES } from "../motion-client.ts";
 import { OVERLAY_SCRIPT, OVERLAY_SCRIPT_ALIASES } from "../overlay-client.ts";
 import { PREFS_SCRIPT } from "../prefs-client.ts";
-import { SEARCH_SCRIPT } from "../search-client.ts";
+import { SEARCH_SCRIPT, SEARCH_SCRIPT_ALIASES } from "../search-client.ts";
 import { SURFACE_SCRIPT, SURFACE_SCRIPT_ALIASES } from "../surface-client.ts";
 import type { ClientModule } from "./registry.ts";
 
@@ -36,7 +36,7 @@ export const LEGACY_MODULES: readonly ClientModule[] = [
   // RFC-0025 25d: the bars' preferences, read in <head> before the page paints.
   legacy("prefs", PREFS_SCRIPT),
   // RFC-0029 §6: the search modal (static builds have no search, so they never load it).
-  legacy("search", SEARCH_SCRIPT),
+  legacy("search", SEARCH_SCRIPT, SEARCH_SCRIPT_ALIASES),
   // RFC-0020 §4: the interaction runtime.
   legacy("surface", SURFACE_SCRIPT, SURFACE_SCRIPT_ALIASES),
 ];

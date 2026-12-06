@@ -63,9 +63,11 @@
     "source": "legacy-source"
   },
   "search": {
-    "version": 1,
-    "sha256": "4629ab435f22ff3bd8eb48da1df99d1d165492ebb72480fec7db4eee7b7d8b4a",
-    "aliases": [],
+    "version": 2,
+    "sha256": "345c1e6ad3b9fb985c0dc1b75be6acd61c1acd8708b4a913101f44ce966752e2",
+    "aliases": [
+      "/_cloudhal/search.1.js"
+    ],
     "source": "legacy-source"
   },
   "slider": {
