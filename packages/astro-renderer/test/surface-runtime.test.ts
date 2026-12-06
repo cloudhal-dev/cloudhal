@@ -123,7 +123,7 @@ describe("live surface markup", () => {
     );
     expect(html).toContain('<span data-ch-text="');
     expect(html).toMatch(/<div class="ch-node" data-ch-visible="[^"]+" hidden>/);
-    expect(html).toContain('<script type="module" src="/_cloudhal/surface.12.js"></script>');
+    expect(html).toContain('<script type="module" src="/_cloudhal/surface.13.js"></script>');
     // The data cannot end its script element.
     expect(html).not.toContain("</script><script>alert");
     expect(html).toContain("\\u003c/script\\u003e");
@@ -498,9 +498,9 @@ describe("interaction runtime", () => {
   it("pins the module's code to its versioned name", () => {
     // Bump `surface.<n>.js` with any change to the code (`/_cloudhal/*` is cached as immutable).
     expect(createHash("sha256").update(SURFACE_SCRIPT.code).digest("hex").slice(0, 12)).toBe(
-      "8872c96fa746",
+      "3e27e0378588",
     );
-    expect(SURFACE_SCRIPT.path).toBe("/_cloudhal/surface.12.js");
+    expect(SURFACE_SCRIPT.path).toBe("/_cloudhal/surface.13.js");
     // RFC-0022: pages cached with the first name get the same (compatible) code
     expect(SURFACE_SCRIPT_ALIASES).toEqual([
       "/_cloudhal/surface.1.js",
@@ -514,6 +514,7 @@ describe("interaction runtime", () => {
       "/_cloudhal/surface.9.js",
       "/_cloudhal/surface.10.js",
       "/_cloudhal/surface.11.js",
+      "/_cloudhal/surface.12.js",
     ]);
     // RFC-0025 25d: a copy says so in the page's toast region.
     expect(SURFACE_SCRIPT.code).toContain('.then(()=>toast("copied"))');
@@ -521,8 +522,10 @@ describe("interaction runtime", () => {
     expect(SURFACE_SCRIPT.code).toContain('import("/_cloudhal/chart.1.js")');
     // RFC-0055 §10 (surface.12): live Tables load the table module the same way
     expect(SURFACE_SCRIPT.code).toContain('import("/_cloudhal/table.2.js")');
+    // RFC-0055 §11 (surface.13): where the page has the toast region, the toast module shows it
+    expect(SURFACE_SCRIPT.code).toContain('import("/_cloudhal/toast.1.js")');
     // 11,000 until RFC-0025 25d added the copy toast (about 230 characters); 11,500 until the
-    // live Table redraw (about 320).
-    expect(SURFACE_SCRIPT.code.length).toBeLessThan(11_900);
+    // live Table redraw (about 320); 11,900 until the toast module's import (about 100).
+    expect(SURFACE_SCRIPT.code.length).toBeLessThan(12_000);
   });
 });

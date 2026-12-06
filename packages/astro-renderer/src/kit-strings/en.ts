@@ -62,6 +62,8 @@ export const en = {
   copied: "Copied",
   /** A toast after a link was copied. */
   linkCopied: "Link copied",
+  /** RFC-0055 §11: the accessible name of the region that shows toasts. */
+  notifications: "Notifications",
   /** A preview of a page that is not public yet; {when} is a date and time. Readers never see it. */
   embargoed: "Embargoed until {when}. Only previews show it until then.",
   /** A preview of a page that is no longer public; {when} is a date and time. */

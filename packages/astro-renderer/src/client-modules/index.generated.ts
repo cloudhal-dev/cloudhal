@@ -3,6 +3,7 @@ import { code as code_carousel } from "./carousel.generated.ts";
 import { code as code_slider } from "./slider.generated.ts";
 import { code as code_table } from "./table.generated.ts";
 import { code as code_tabs } from "./tabs.generated.ts";
+import { code as code_toast } from "./toast.generated.ts";
 import type { ClientModule } from "./registry.ts";
 
 export const GENERATED_MODULES: readonly ClientModule[] = [
@@ -10,4 +11,5 @@ export const GENERATED_MODULES: readonly ClientModule[] = [
   { name: "slider", path: "/_cloudhal/slider.1.js", aliases: [], code: code_slider },
   { name: "table", path: "/_cloudhal/table.2.js", aliases: ["/_cloudhal/table.1.js"], code: code_table },
   { name: "tabs", path: "/_cloudhal/tabs.1.js", aliases: [], code: code_tabs },
+  { name: "toast", path: "/_cloudhal/toast.1.js", aliases: [], code: code_toast },
 ];

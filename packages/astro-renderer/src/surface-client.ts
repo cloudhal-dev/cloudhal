@@ -12,9 +12,11 @@
  * - `data-ch-chart` / `data-ch-table` (surface.12, RFC-0055 §10): a live Chart or a Table with
  *   bound rows is drawn again from its resolved props by `chart.<n>.js` / `table.<n>.js`, imported
  *   on first use (the table keeps the reader's sort);
- * - RFC-0025 25d: a copy (or a share that copies the link) says so in the page's toast region
- *   (`[data-ch-toasts]`, a live region the theme renders with the words in `data-copied` and
- *   `data-link-copied`); a toast goes after four seconds.
+ * - RFC-0025 25d: a copy (or a share that copies the link) says so with the words the page's
+ *   announcer (`[data-ch-toasts]`, a live region) carries in `data-copied` and `data-link-copied`.
+ *   Where the page has RFC-0055 §11's `[data-slot=toast-region]` (surface.13), `toast.<n>.js` is
+ *   imported on first use and shows it (pauses, a close button, Escape); else a `p.ch-toast` goes
+ *   into the announcer for four seconds, as before.
  *
  * Nothing a model wrote is evaluated: values are JSON, functions are Cloudhal's fixed set (the
  * same as `@cloudhal/core-ts/surfaces`; a test keeps them equal), text goes in as `textContent`,
@@ -30,8 +32,11 @@ import { GENERATED_MODULES } from "./client-modules/index.generated.ts";
 
 /** RFC-0055 §10: the table module (`runtime-src/table.ts`), imported for live Tables only. */
 const TABLE_PATH = GENERATED_MODULES.find((m) => m.name === "table")?.path ?? "";
+/** RFC-0055 §11: the toast module (`runtime-src/toast.ts`), imported on the first toast. */
+const TOAST_PATH = GENERATED_MODULES.find((m) => m.name === "toast")?.path ?? "";
 
 const code = String.raw`const toast=(k)=>{const r=document.querySelector("[data-ch-toasts]");const t=r&&r.getAttribute("data-"+k);if(!t)return;
+if(document.querySelector('[data-slot="toast-region"]')){import("${TOAST_PATH}").then((m)=>m.toast(t)).catch(()=>{});return;}
 const el=document.createElement("p");el.className="ch-toast";el.textContent=t;r.append(el);setTimeout(()=>el.remove(),4000);};
 const ptr=(p)=>p===""?[]:String(p).slice(1).split("/").map((s)=>s.replace(/~1/g,"/").replace(/~0/g,"~"));
 const BAD=new Set(["__proto__","prototype","constructor"]);
@@ -128,7 +133,7 @@ render();};
 for(const root of document.querySelectorAll("[data-ch-surface]"))boot(root);
 `;
 
-export const SURFACE_SCRIPT = { path: "/_cloudhal/surface.12.js", code } as const;
+export const SURFACE_SCRIPT = { path: "/_cloudhal/surface.13.js", code } as const;
 
 /**
  * Earlier names of the runtime, served with the current code: pages cached with them keep
@@ -146,6 +151,7 @@ export const SURFACE_SCRIPT_ALIASES = [
   "/_cloudhal/surface.9.js",
   "/_cloudhal/surface.10.js",
   "/_cloudhal/surface.11.js",
+  "/_cloudhal/surface.12.js",
 ] as const;
 
 /** JSON for a `<script type="application/json">`: nothing in it can end the element. */

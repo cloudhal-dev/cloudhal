@@ -157,6 +157,9 @@ const MODULES: Record<string, Row> = {
   // its bound rows (table.2, with table-cells.ts bundled in), built from runtime-src/table.ts;
   // binds by data-slot only. RFC-0055's cap is 1.8 KB.
   table: { module: clientModule("table"), aliases: clientModule("table").aliases, budget: 1800 },
+  // RFC-0055 §11: the kit's toast region, built from runtime-src/toast.ts and imported by
+  // surface.13; binds by data-slot only. RFC-0055's cap is 0.7 KB.
+  toast: { module: clientModule("toast"), budget: 700 },
   embed: {
     module: EMBED_SCRIPT,
     budget: 600,

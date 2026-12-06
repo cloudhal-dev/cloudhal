@@ -94,6 +94,7 @@ export function layoutProps(input: LayoutInput): ViewLayoutProps {
       privacyPolicy: t.privacyPolicy,
       copied: t.copied,
       linkCopied: t.linkCopied,
+      notifications: t.notifications,
     },
     themeSettings: input.theme.themeSettings,
     iconSet: input.theme.iconSet,

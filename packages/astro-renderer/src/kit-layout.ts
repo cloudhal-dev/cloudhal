@@ -22,7 +22,11 @@
  *   `[data-ch-consent-bar]` with `button[data-ch-consent-choice=ok|all|essential][hidden]`: the
  *   chrome module shows the buttons, writes the cookies and sets `data-ch-announcement-dismissed`
  *   / `data-ch-consent` on the root; `--ch-consent-h` follows the bar's height.
- * - `.ch-toasts[data-ch-toasts]` (a live region, `data-copied`/`data-link-copied` its words).
+ * - `[data-ch-toasts]` (a visually hidden live region holding text only, `data-copied`/
+ *   `data-link-copied` its words) and RFC-0055 §11's `section.ch-toast-region[data-slot=
+ *   toast-region][hidden]` named by `notifications`, with `ol.ch-toasts` and a `<template>` of
+ *   `li.ch-toast[data-slot=toast]` > `span` + `button[data-slot=toast-close]` (named by
+ *   `dismiss`), which `toast.<n>.js` clones.
  * - `header.ch-header` (`data-layout`, `data-behavior`, `data-width`, `data-surface`,
  *   `data-collapse`, `data-shrink`, `data-transparent`, `data-over`): the module sets
  *   `--ch-header-h` on the root, `data-ch-scrolled` and `data-ch-hidden` on the header.
@@ -89,6 +93,8 @@ export interface KitBarWords {
   readonly privacyPolicy: string;
   readonly copied: string;
   readonly linkCopied: string;
+  /** RFC-0055 §11: the toast region's name (kit catalog when missing). */
+  readonly notifications?: string;
 }
 
 /** RFC-0019 §3: the header's search form; RFC-0029 §6: the modal's words (the field opens it). */
@@ -162,7 +168,10 @@ export const safeHref = (href: string): string =>
 const MOTION = ["none", "subtle", "standard", "expressive"];
 
 /** The kit's words for the props' missing ones, in the page's language and the site's wording. */
-function wordsOf(p: KitLayoutProps): { words: Required<KitChromeWords>; bars: KitBarWords } {
+function wordsOf(p: KitLayoutProps): {
+  words: Required<KitChromeWords>;
+  bars: KitBarWords & { notifications: string };
+} {
   const k = kitStrings(p.meta.lang, p.site.theme.config?.strings);
   const words: Required<KitChromeWords> = {
     skip: k.skipToContent,
@@ -179,7 +188,7 @@ function wordsOf(p: KitLayoutProps): { words: Required<KitChromeWords>; bars: Ki
     submenu: k.navSubmenu,
     ...p.words,
   };
-  return { words, bars: p.barWords ?? k };
+  return { words, bars: { notifications: k.notifications, ...(p.barWords ?? k) } };
 }
 
 /** Everything the layout's components draw, from its props. */
