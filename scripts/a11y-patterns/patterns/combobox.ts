@@ -3,10 +3,10 @@
  * modal. Written for Cloudhal from the APG examples (no UI SDK port):
  * - the link opens the modal with focus in the field, which is a combobox (`aria-autocomplete`
  *   list, `aria-expanded`, `aria-controls` naming the listbox);
- * - the listbox has its own name, not the dialog's;
- * - typing shows options (`aria-expanded` true), each named; DOM focus stays in the field while
- *   ↓ and ↑ move `aria-activedescendant` over the options, with exactly one `aria-selected`
- *   (and `data-active`, RFC-0055 §11) on the active one;
+ * - typing shows options (`aria-expanded` true), each named, in a listbox with its own name, not
+ *   the dialog's (read only then: Chrome leaves an empty listbox out of the tree);
+ * - DOM focus stays in the field while ↓ and ↑ move `aria-activedescendant` over the options,
+ *   with exactly one `aria-selected` (and `data-active`, RFC-0055 §11) on the active one;
  * - Escape closes the modal and focus goes back to the link.
  *
  * APG combobox: https://www.w3.org/WAI/ARIA/apg/patterns/combobox/
@@ -30,12 +30,19 @@ async function semantics(ctx: PatternContext, input: number): Promise<number | n
     await ctx.flag(input, `aria-controls should name its listbox (${SOURCE}).`);
     return null;
   }
+  return list;
+}
+
+/**
+ * The listbox's own name, read once it shows options: Chrome leaves an empty listbox out of the
+ * accessibility tree, so before typing its name reads as empty.
+ */
+async function listName(ctx: PatternContext, list: number): Promise<void> {
   const dialog = await ctx.one("dialog");
   const name = (await ctx.ax(list)).name;
   if (!name) await ctx.flag(list, `has no accessible name (${SOURCE}).`);
   else if (dialog !== null && name === (await ctx.ax(dialog)).name)
     await ctx.flag(list, `repeats the dialog's name "${name}"; it needs its own (RFC-0055 §11).`);
-  return list;
 }
 
 /** The active option: aria-activedescendant names it, and it alone is selected and marked. */
@@ -84,6 +91,7 @@ export async function combobox(ctx: PatternContext): Promise<void> {
     );
     return;
   }
+  if (list !== null) await listName(ctx, list);
   const options = await ctx.all('[role="option"]', list);
   for (const o of options)
     if (!(await ctx.ax(o)).name) await ctx.flag(o, `has no accessible name (${SOURCE}).`);
