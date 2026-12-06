@@ -219,8 +219,8 @@ catalogs:
       specifier: 6.44.2
       version: 6.44.2
     '@hono/node-server':
-      specifier: ^2.1.6
-      version: 2.1.8
+      specifier: ^2.1.11
+      version: 2.1.11
     '@lezer/highlight':
       specifier: 1.2.5
       version: 1.2.5
@@ -675,7 +675,7 @@ importers:
         version: 5.20261007.1
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.8(hono@4.13.23)
+        version: 2.1.11(hono@4.13.23)
       '@modelcontextprotocol/client':
         specifier: 'catalog:'
         version: 2.4.0
@@ -796,7 +796,7 @@ importers:
         version: link:../storage
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.8(hono@4.13.23)
+        version: 2.1.11(hono@4.13.23)
       better-sqlite3:
         specifier: 'catalog:'
         version: 13.2.0
@@ -2341,8 +2341,8 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@hono/node-server@2.1.8':
-    resolution: {integrity: sha512-jdf7FHh6A1lzjpHHQUgxsg2GeER2vMetnAOfeActzcoli6jamlK+NAwL6Dsr5Fl3BS3tYUQzCdtZjU8Qxv7bEA==}
+  '@hono/node-server@2.1.11':
+    resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
@@ -6389,7 +6389,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@hono/node-server@2.1.8(hono@4.13.23)':
+  '@hono/node-server@2.1.11(hono@4.13.23)':
     dependencies:
       hono: 4.13.23
 

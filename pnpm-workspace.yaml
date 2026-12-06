@@ -52,7 +52,7 @@ catalog:
   "@codemirror/lang-markdown": 6.5.2
   "@lezer/highlight": 1.2.5
   hono: ^4.13.22
-  "@hono/node-server": ^2.1.6
+  "@hono/node-server": ^2.1.11
   better-auth: 1.7.29
   # Better Auth's own query builder; @cloudhal/api wraps its SQLite transactions (#342)
   kysely: ^0.29.6
