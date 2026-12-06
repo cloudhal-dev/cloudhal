@@ -321,9 +321,8 @@ async function decideRelease(
   if (isAgent(ctx) && !ctx.principal.local)
     // A remote agent never approves its own release (only `bypass`, local, gets here otherwise).
     return fileRequest(ctx, record, when, tool, verb, "tool");
-  const problem = isAgent(ctx)
-    ? undefined
-    : await approvalProblem(graph, ownership, ctx.principal, record.items);
+  // A local (`bypass`) agent too: it never approves a reader form (RFC-0053 §6).
+  const problem = await approvalProblem(graph, ownership, ctx.principal, record.items);
   if (!problem)
     return {
       release: await scheduleWith(

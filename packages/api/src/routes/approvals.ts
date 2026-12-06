@@ -57,6 +57,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Env } from "../context.ts";
 import { apiError, badRequest, notFound, unauthorized } from "../errors.ts";
+import { formsNamed, publishFormChanges } from "../form-publish.ts";
 import { ownOnlyPending, ownOnlySnapshot, snapshotPublishState } from "../own.ts";
 import { param } from "../params.ts";
 
@@ -284,6 +285,17 @@ export async function canDecide(
       "missing_scope",
       `your role cannot approve ${request.tool}: needs ${lacking.join(", ")}`,
     );
+  // RFC-0053 §6: a publish carrying a reader form needs `forms:write` of the person deciding.
+  if (request.tool === "publish" && request.siteId && !holds(principal.scopes, "forms:write")) {
+    const site = await c.get("store").getSite(request.siteId);
+    const snapshotId = typeof input.snapshotId === "string" ? input.snapshotId : undefined;
+    const forms = site ? await publishFormChanges(c.get("store"), site, snapshotId) : [];
+    if (forms.length > 0)
+      return NO(
+        "missing_scope",
+        `this publish adds or changes a reader form (${formsNamed(forms)}); a person who holds forms:write approves it`,
+      );
+  }
   if (RELEASE_TOOLS.has(request.tool)) return releaseDecideCheck(c, request, asPerson);
   const limit = verdict.limit;
   if (!limit) return { ok: true };

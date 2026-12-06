@@ -101,6 +101,11 @@ export interface CatalogWriteOptions {
   readonly carryOver?: boolean;
   /** Called with what the check found, once the write's checks passed. */
   readonly onCatalog?: (report: CatalogReport) => void;
+  /**
+   * RFC-0053 §6: `keep` when the writer lacks `forms:write`: a write that adds or changes a Form is
+   * refused (`missing_scope`). Set by `withoutFormWrites`, never by hand.
+   */
+  readonly forms?: "write" | "keep";
 }
 
 /** `updateSite`'s options: the MCP precheck, and the catalog rules for the footer region. */

@@ -44,6 +44,8 @@ export type Scope =
   | "automations:manage"
   // RFC-0016: in-editor AI commands (people only: agents bring their own model).
   | "ai:invoke"
+  // RFC-0053 §6: adding or changing a reader form, and approving its publish.
+  | "forms:write"
   | "*";
 
 /**
@@ -85,6 +87,11 @@ export const KEY_SCOPES: readonly Scope[] = [
   "schedules:write:own",
   "releases:publish",
   "releases:publish:own",
+  // RFC-0053 §6 (kept by RFC-0057 §6): adding or changing a reader Form, or any text, field or
+  // purpose under it. Implies nothing and nothing implies it except `*`; in no mode's default set,
+  // so a key holds it only when a person grants it. A Form's publish still waits for a person who
+  // holds it, in every mode.
+  "forms:write",
 ];
 
 /** Scopes only a person holds (through their role): never stored on a key, never satisfy a tool. */

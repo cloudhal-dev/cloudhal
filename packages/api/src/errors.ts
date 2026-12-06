@@ -26,7 +26,7 @@ export interface ApiErrorBody {
  * for a request that can never succeed as written, 422 for a well-formed request the data
  * invariants refuse right now.
  */
-export const INVARIANT_STATUS: Record<InvariantCode, 400 | 409 | 410 | 415 | 422 | 503> = {
+export const INVARIANT_STATUS: Record<InvariantCode, 400 | 403 | 409 | 410 | 415 | 422 | 503> = {
   // RFC-0004 (assets and media)
   unsupported_type: 415,
   type_mismatch: 415,
@@ -125,6 +125,8 @@ export const INVARIANT_STATUS: Record<InvariantCode, 400 | 409 | 410 | 415 | 422
   // the site's renderer does not draw yet (a deploy away, like fields_unsupported).
   unknown_component: 422,
   catalog_unsupported: 409,
+  // RFC-0053 §6: a Form added or changed by someone without `forms:write`.
+  missing_scope: 403,
   reserved_key: 400,
   immutable_field: 400,
   primary_not_assigned: 422,

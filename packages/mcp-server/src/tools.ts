@@ -38,7 +38,7 @@ import { menuTools } from "./menu-tools.ts";
 import { pageRemovalTools, siteAndPageTools } from "./page-tools.ts";
 import { permalinkTools } from "./permalink-tools.ts";
 import { previewDoc } from "./preview-doc.ts";
-import { autoPublishGate, ownOnlyGate } from "./publish-gate.ts";
+import { autoPublishGate, publishGates } from "./publish-gate.ts";
 import { publishTools } from "./publish-tools.ts";
 import { renderTools } from "./render-tools.ts";
 import { scheduleTools } from "./schedule-tools.ts";
@@ -172,8 +172,8 @@ export async function runTool(
     policy: deps.policy,
     ...(deps.audit ? { audit: deps.audit } : {}),
   };
-  // Own-only publish (I10), shared with `pending_changes` (publish-gate.ts).
-  decision = await ownOnlyGate(ctx, siteId, decision, deps.approved);
+  // Own-only publish (I10) and reader forms (RFC-0053 §6), shared with `pending_changes`.
+  decision = await publishGates(ctx, { tool: def.name, siteId, ...deps }, decision);
   const audited = def.auditArgs ? def.auditArgs(args) : args;
   const base = {
     at: new Date().toISOString(),

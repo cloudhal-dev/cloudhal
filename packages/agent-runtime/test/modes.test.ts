@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  AGENT_MODES,
   activeElevation,
   checkAutoPublish,
+  defaultScopes,
   describeAutoCheck,
   effectiveMode,
   elevationProblem,
+  holds,
+  KEY_SCOPES,
   PolicyEngine,
   type Principal,
+  ROLE_SCOPES,
   scopesForMode,
   type ToolPolicy,
 } from "../src/index.ts";
@@ -202,6 +207,25 @@ describe("agent modes", () => {
         { expiries: new Set(["e2"]), drops: new Set(["e2"]) },
       ).code,
     ).toBe("expires");
+    // RFC-0053 §6: a reader form waits too, named before `structure` so a page's Form is a form
+    const page = { id: "page_contact01", kind: "page" };
+    const form = checkAutoPublish(
+      { added: [page], changed: [{ after: entry("e2") }], removed: [] },
+      { forms: new Set([page.id]), drops: new Set(["e2"]) },
+    );
+    expect(form).toMatchObject({ code: "forms", lowRisk: false, changes: 2 });
+    expect(describeAutoCheck(form)).toContain("forms:write");
+  });
+
+  it("forms:write is a key scope Editors hold, in no mode's defaults (RFC-0053 §6)", () => {
+    expect(KEY_SCOPES).toContain("forms:write");
+    expect(ROLE_SCOPES.editor).toContain("forms:write");
+    expect(ROLE_SCOPES.author).not.toContain("forms:write");
+    for (const mode of AGENT_MODES) expect(scopesForMode(mode)).not.toContain("forms:write");
+    expect(defaultScopes({ kind: "agent", id: "agent_forms001" })).not.toContain("forms:write");
+    // `*` grants it; nothing else implies it.
+    expect(holds(["*"], "forms:write")).toBe(true);
+    expect(holds(["site:write", "content:write", "site:publish"], "forms:write")).toBe(false);
   });
 
   it("media rides along with its article only when the store says so (RFC-0004 §6.3)", () => {

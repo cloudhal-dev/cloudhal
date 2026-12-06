@@ -274,7 +274,10 @@ export type InvariantCode =
   /** §3: a fresh name no registry of the site knows (422; `details.issues[].alternatives`). */
   | "unknown_component"
   /** §3: a fresh entry the site's renderer does not draw yet (409; deploy its site Worker). */
-  | "catalog_unsupported";
+  | "catalog_unsupported"
+  // ── RFC-0053 §6 (reader forms) ──
+  /** A write that adds or changes a Form, by a writer without `forms:write` (403; `details.scope`). */
+  | "missing_scope";
 
 export class InvariantError extends Error {
   override readonly name = "InvariantError";

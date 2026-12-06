@@ -42,6 +42,8 @@ const EDITOR: Scope[] = [
   "schedules:read",
   "schedules:write",
   "automations:manage",
+  // RFC-0053 §6: reader forms, and approving their publish.
+  "forms:write",
 ];
 
 /**

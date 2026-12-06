@@ -12,7 +12,7 @@ import type { SnapshotDiff } from "@cloudhal/core-ts";
 import { changedFields } from "./body-tools.ts";
 import { publishCounts, publishLines } from "./changes.ts";
 import { id, obj, requireSite, type ToolContext, type ToolDefinition } from "./common.ts";
-import { autoPublishGate, ownOnlyGate } from "./publish-gate.ts";
+import { autoPublishGate, formsPublishGate, ownOnlyGate } from "./publish-gate.ts";
 
 /** At most this many nodes are listed; `more` counts the rest (as `diff_node`, one site at a time). */
 export const PENDING_NODE_LIMIT = 200;
@@ -70,7 +70,8 @@ async function publishApproval(ctx: ToolContext, siteId: string) {
   let decision: Decision = ctx.policy.evaluate(ctx.principal, "publish", { args: { siteId } });
   decision = await ownOnlyGate(ctx, siteId, decision);
   const gate = await autoPublishGate(ctx, siteId, decision);
-  decision = gate.decision;
+  // RFC-0053 §6: after the `auto` check, so its `forms` code is still reported.
+  decision = await formsPublishGate(ctx, siteId, gate.decision);
   if (decision.kind === "deny") return { verdict: "refused" as const, reason: decision.reason };
   if (decision.kind === "approval-required" && !gate.autoNote)
     return {

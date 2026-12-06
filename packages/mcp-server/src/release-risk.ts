@@ -10,21 +10,28 @@ import {
   addedCorrections,
   advancesDerivedGate,
   entriesWithDrops,
+  formSourceOf,
   type SiteGraphStore,
 } from "@cloudhal/core-ts";
 import { hasExpiryRules } from "@cloudhal/core-ts/fields";
+import { changedForms, nodeForms } from "@cloudhal/core-ts/surfaces";
 import type { StoredReleaseItem } from "@cloudhal/schedules";
 import { nodeVersion } from "./schedules.ts";
 
 type Items = readonly Pick<StoredReleaseItem, "item" | "deps">[];
 
+/** What the graph says about a release's items, by node id (§10.3). */
+export interface ReleaseFacts {
+  readonly corrects?: ReadonlySet<string>;
+  readonly expires?: ReadonlySet<string>;
+  readonly drops?: ReadonlySet<string>;
+  /** RFC-0053 §6: the target adds or changes a reader form. */
+  readonly forms?: ReadonlySet<string>;
+}
+
 /** The items as the low-risk check sees them (§10.3). */
-export function releaseRisk(
-  items: Items,
-  corrects: ReadonlySet<string> = new Set(),
-  expires: ReadonlySet<string> = new Set(),
-  drops: ReadonlySet<string> = new Set(),
-) {
+export function releaseRisk(items: Items, facts: ReleaseFacts = {}) {
+  const has = (set: ReadonlySet<string> | undefined, id: string) => set?.has(id) === true;
   return items.map(
     (p): ReleaseItemRisk => ({
       kind: p.item.kind,
@@ -32,9 +39,10 @@ export function releaseRisk(
       nodeKind: p.item.nodeKind,
       live: p.item.base !== undefined,
       deps: p.deps,
-      ...(corrects.has(p.item.nodeId) ? { corrects: true } : {}),
-      ...(expires.has(p.item.nodeId) ? { expires: true } : {}),
-      ...(drops.has(p.item.nodeId) ? { drops: true } : {}),
+      ...(has(facts.corrects, p.item.nodeId) ? { corrects: true } : {}),
+      ...(has(facts.expires, p.item.nodeId) ? { expires: true } : {}),
+      ...(has(facts.drops, p.item.nodeId) ? { drops: true } : {}),
+      ...(has(facts.forms, p.item.nodeId) ? { forms: true } : {}),
     }),
   );
 }
@@ -106,15 +114,39 @@ export async function releaseDrops(
   return siteId ? entriesWithDrops(graph, siteId, targets) : new Set();
 }
 
+/**
+ * RFC-0053 §6: the release's items whose target adds or changes a reader form against the version
+ * live today. Such a release waits for a person who holds `forms:write`, in every mode.
+ */
+export async function releaseForms(
+  graph: SiteGraphStore,
+  items: readonly Pick<StoredReleaseItem, "item">[],
+): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const { item } of items) {
+    if (item.kind !== "set" || !FORM_NODES.has(item.nodeKind)) continue;
+    const ref = { id: item.nodeId, kind: item.nodeKind };
+    const after = formSourceOf(item.nodeKind, await nodeVersion(graph, { ...ref, ...item.target }));
+    if (!after.sections?.length && !after.markdown?.includes("Form")) continue;
+    const before = item.base
+      ? formSourceOf(item.nodeKind, await nodeVersion(graph, { ...ref, ...item.base }))
+      : {};
+    if (changedForms(nodeForms(before), nodeForms(after)).length > 0) out.add(item.nodeId);
+  }
+  return out;
+}
+
+const FORM_NODES = new Set(["page", "contentEntry", "site"]);
+
 /** Every fact the low-risk check of a release needs, read from the graph. */
 export async function releaseRiskFor(
   graph: SiteGraphStore,
   items: Items,
 ): Promise<ReleaseItemRisk[]> {
-  return releaseRisk(
-    items,
-    await releaseCorrections(graph, items),
-    await releaseExpiries(graph, items),
-    await releaseDrops(graph, items),
-  );
+  return releaseRisk(items, {
+    corrects: await releaseCorrections(graph, items),
+    expires: await releaseExpiries(graph, items),
+    drops: await releaseDrops(graph, items),
+    forms: await releaseForms(graph, items),
+  });
 }

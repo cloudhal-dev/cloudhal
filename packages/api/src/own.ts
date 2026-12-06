@@ -92,7 +92,8 @@ export async function ownOnlyPending(
   });
 }
 
-function diffRefs(before: readonly NodeRef[], after: readonly NodeRef[]) {
+/** The nodes `after` adds, removes or changes against `before` (snapshot node lists). */
+export function diffRefs(before: readonly NodeRef[], after: readonly NodeRef[]) {
   const b = new Map(before.map((n) => [n.id, n]));
   const a = new Map(after.map((n) => [n.id, n]));
   return {

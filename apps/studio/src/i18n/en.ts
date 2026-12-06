@@ -833,6 +833,7 @@ export const en = {
       "schedules:write:own": "Schedule releases of your own pages and articles",
       "releases:publish": "Approve releases; in Auto mode, low-risk ones run without you",
       "releases:publish:own": "Approve releases when every item is your own",
+      "forms:write": "Add and change reader forms; a person approves their publish",
     },
     modes: {
       legend: "Mode",
@@ -1629,6 +1630,7 @@ export const en = {
       correction: "it adds a correction to a published article",
       expires: "it makes a published entry end sooner under its collection's expiry",
       drops: "it publishes an article with blocks the site no longer draws",
+      forms: "it adds or changes a reader form, which someone who can change forms approves",
     },
     noHistory: "No decisions yet",
     noHistoryDescription: "Approved, denied, used and expired requests are listed here.",

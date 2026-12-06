@@ -1,11 +1,13 @@
 import {
   defaultScopes,
+  holds,
   type OwnershipResolver,
   PEOPLE_ONLY_OWNERSHIP,
   PolicyEngine,
   type Principal,
 } from "@cloudhal/agent-runtime";
 import { ANALYTICS_OFF } from "@cloudhal/analytics/service";
+import { withoutFormWrites } from "@cloudhal/core-ts";
 import { type SchedulesDeps, schedulesAvailable } from "@cloudhal/mcp-server/schedules";
 import { defineTools, toolPolicies } from "@cloudhal/mcp-server/tools";
 import { type Context, Hono } from "hono";
@@ -180,7 +182,7 @@ export function createApi(deps: ApiDeps) {
 
   // Default-deny REST (RFC-0005 I15): every route declares its requirement in `ROUTE_SCOPES`.
   const membership = Boolean(deps.staff || playground); // a playground is checked like a role
-  app.use("/api/*", routeGuard({ requireAuth, membership }));
+  app.use("/api/*", routeGuard({ requireAuth, membership }), formWritesGuard);
 
   // API answers are per person and change with every write: a GET without its own caching header
   // says `no-store`, because Workers Cache was seen caching header-less GET answers (RFC-0008 §13).
@@ -320,6 +322,14 @@ function csrfGuard(trusted: ReadonlySet<string>) {
     if (!ok) return c.json({ error: "forbidden", message: "cross-origin request refused" }, 403);
     await next();
   };
+}
+
+/** RFC-0053 §6: for a person without `forms:write` the writers refuse to add or change a Form. */
+async function formWritesGuard(c: Context<Env>, next: () => Promise<void>): Promise<void> {
+  const principal = c.get("principal");
+  if (principal && !holds(principal.scopes, "forms:write"))
+    c.set("store", withoutFormWrites(c.get("store")));
+  await next();
 }
 
 /** What `createApi` builds once and every request reads next to its `ApiDeps`. */
