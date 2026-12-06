@@ -4,6 +4,7 @@
   "secondaryMenu": "Andra meny",
   "menu": "Meny",
   "closeMenu": "Stäng menyn",
+  "navSubmenu": "Undermeny för {label}",
   "footerMenu": "Sidfot",
   "legalMenu": "Juridiskt",
   "socialLinks": "Sociala medier",
@@ -87,6 +88,7 @@
     "updating": "Sökningen håller på att ta in de senaste ändringarna.",
     "count": "{count, plural, one {# resultat} other {# resultat}}",
     "close": "Stäng",
+    "results": "Resultat",
     "keys": {
       "move": "flytta",
       "open": "öppna",

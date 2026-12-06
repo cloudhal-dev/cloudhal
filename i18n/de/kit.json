@@ -4,6 +4,7 @@
   "secondaryMenu": "Zweitmenü",
   "menu": "Menü",
   "closeMenu": "Menü schließen",
+  "navSubmenu": "Untermenü {label}",
   "footerMenu": "Fußzeile",
   "legalMenu": "Rechtliches",
   "socialLinks": "Soziale Netzwerke",
@@ -87,6 +88,7 @@
     "updating": "Die Suche übernimmt gerade die neuesten Änderungen.",
     "count": "{count, plural, one {# Ergebnis} other {# Ergebnisse}}",
     "close": "Schließen",
+    "results": "Ergebnisse",
     "keys": {
       "move": "bewegen",
       "open": "öffnen",

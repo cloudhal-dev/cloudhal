@@ -4,6 +4,7 @@
   "secondaryMenu": "द्वितीयक मेनू",
   "menu": "मेनू",
   "closeMenu": "मेनू बंद करें",
+  "navSubmenu": "{label} उपमेनू",
   "footerMenu": "फ़ुटर",
   "legalMenu": "कानूनी जानकारी",
   "socialLinks": "सोशल लिंक",
@@ -87,6 +88,7 @@
     "updating": "खोज नवीनतम बदलावों को शामिल कर रही है।",
     "count": "{count, plural, one {# परिणाम} other {# परिणाम}}",
     "close": "बंद करें",
+    "results": "परिणाम",
     "keys": {
       "move": "आगे-पीछे जाएँ",
       "open": "खोलें",

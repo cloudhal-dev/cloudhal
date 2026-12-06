@@ -4,6 +4,7 @@
   "secondaryMenu": "次级菜单",
   "menu": "菜单",
   "closeMenu": "关闭菜单",
+  "navSubmenu": "{label}子菜单",
   "footerMenu": "页脚",
   "legalMenu": "法律信息",
   "socialLinks": "社交链接",
@@ -87,6 +88,7 @@
     "updating": "搜索正在同步最新更改。",
     "count": "{count, plural, other {# 个结果}}",
     "close": "关闭",
+    "results": "搜索结果",
     "keys": {
       "move": "移动",
       "open": "打开",

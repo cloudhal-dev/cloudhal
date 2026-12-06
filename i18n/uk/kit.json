@@ -4,6 +4,7 @@
   "secondaryMenu": "Додаткове меню",
   "menu": "Меню",
   "closeMenu": "Закрити меню",
+  "navSubmenu": "Підменю «{label}»",
   "footerMenu": "Нижнє меню",
   "legalMenu": "Правова інформація",
   "socialLinks": "Соціальні мережі",
@@ -87,6 +88,7 @@
     "updating": "Пошук ще враховує останні зміни.",
     "count": "{count, plural, one {# результат} few {# результати} many {# результатів} other {# результату}}",
     "close": "Закрити",
+    "results": "Результати",
     "keys": {
       "move": "перейти",
       "open": "відкрити",

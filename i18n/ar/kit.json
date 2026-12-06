@@ -4,6 +4,7 @@
   "secondaryMenu": "القائمة الثانوية",
   "menu": "القائمة",
   "closeMenu": "إغلاق القائمة",
+  "navSubmenu": "القائمة الفرعية لـ {label}",
   "footerMenu": "التذييل",
   "legalMenu": "المعلومات القانونية",
   "socialLinks": "روابط التواصل الاجتماعي",
@@ -87,6 +88,7 @@
     "updating": "البحث يواكب أحدث التغييرات.",
     "count": "{count, plural, zero {لا نتائج} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}",
     "close": "إغلاق",
+    "results": "النتائج",
     "keys": {
       "move": "تنقّل",
       "open": "فتح",

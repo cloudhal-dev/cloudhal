@@ -4,6 +4,7 @@
   "secondaryMenu": "Secondary",
   "menu": "Menu",
   "closeMenu": "Close menu",
+  "navSubmenu": "{label} submenu",
   "footerMenu": "Footer",
   "legalMenu": "Legal",
   "socialLinks": "Social links",
@@ -87,6 +88,7 @@
     "updating": "Search is catching up with the latest changes.",
     "count": "{count, plural, one {# result} other {# results}}",
     "close": "Close",
+    "results": "Results",
     "keys": {
       "move": "move",
       "open": "open",

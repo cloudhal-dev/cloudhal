@@ -4,6 +4,7 @@
   "secondaryMenu": "Tweede menu",
   "menu": "Menu",
   "closeMenu": "Menu sluiten",
+  "navSubmenu": "Submenu {label}",
   "footerMenu": "Voettekst",
   "legalMenu": "Juridisch",
   "socialLinks": "Sociale media",
@@ -87,6 +88,7 @@
     "updating": "De zoekfunctie verwerkt de laatste wijzigingen nog.",
     "count": "{count, plural, one {# resultaat} other {# resultaten}}",
     "close": "Sluiten",
+    "results": "Resultaten",
     "keys": {
       "move": "bewegen",
       "open": "openen",

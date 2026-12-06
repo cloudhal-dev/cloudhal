@@ -16532,6 +16532,10 @@
     "en": "Close menu",
     "note": "The button that closes the phone menu's drawer."
   },
+  "navSubmenu": {
+    "en": "{label} submenu",
+    "note": "The button that opens a header menu item's submenu, beside the item's own link (RFC-0055 §11), so the two never share a name; {label} is the item's label."
+  },
   "footerMenu": {
     "en": "Footer",
     "note": "The accessible name of the footer's menu."
@@ -16835,6 +16839,10 @@
   "searchModal.close": {
     "en": "Close",
     "note": "The button that closes the modal."
+  },
+  "searchModal.results": {
+    "en": "Results",
+    "note": "The accessible name of the list of results under the search field."
   },
   "searchModal.keys.move": {
     "en": "move"

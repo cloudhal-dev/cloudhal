@@ -4,6 +4,7 @@
   "secondaryMenu": "منوی فرعی",
   "menu": "منو",
   "closeMenu": "بستن منو",
+  "navSubmenu": "زیرمنوی {label}",
   "footerMenu": "پانویس",
   "legalMenu": "اطلاعات حقوقی",
   "socialLinks": "پیوندهای شبکه‌های اجتماعی",
@@ -87,6 +88,7 @@
     "updating": "جستجو در حال به‌روز شدن با آخرین تغییرات است.",
     "count": "{count, plural, one {# نتیجه} other {# نتیجه}}",
     "close": "بستن",
+    "results": "نتایج",
     "keys": {
       "move": "جابه‌جایی",
       "open": "باز کردن",

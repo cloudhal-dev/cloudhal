@@ -4,6 +4,7 @@
   "secondaryMenu": "Secondaire",
   "menu": "Menu",
   "closeMenu": "Fermer le menu",
+  "navSubmenu": "Sous-menu {label}",
   "footerMenu": "Pied de page",
   "legalMenu": "Mentions légales",
   "socialLinks": "Réseaux sociaux",
@@ -87,6 +88,7 @@
     "updating": "La recherche intègre les dernières modifications.",
     "count": "{count, plural, one {# résultat} many {# résultats} other {# résultats}}",
     "close": "Fermer",
+    "results": "Résultats",
     "keys": {
       "move": "naviguer",
       "open": "ouvrir",

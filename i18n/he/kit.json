@@ -4,6 +4,7 @@
   "secondaryMenu": "תפריט משני",
   "menu": "תפריט",
   "closeMenu": "סגירת התפריט",
+  "navSubmenu": "תפריט משנה של {label}",
   "footerMenu": "כותרת תחתונה",
   "legalMenu": "מידע משפטי",
   "socialLinks": "קישורים לרשתות חברתיות",
@@ -87,6 +88,7 @@
     "updating": "החיפוש עדיין מתעדכן בשינויים האחרונים.",
     "count": "{count, plural, one {תוצאה אחת} two {שתי תוצאות} other {# תוצאות}}",
     "close": "סגירה",
+    "results": "תוצאות",
     "keys": {
       "move": "מעבר",
       "open": "פתיחה",

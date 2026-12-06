@@ -4,6 +4,7 @@
   "secondaryMenu": "Menu dodatkowe",
   "menu": "Menu",
   "closeMenu": "Zamknij menu",
+  "navSubmenu": "Podmenu {label}",
   "footerMenu": "Stopka",
   "legalMenu": "Informacje prawne",
   "socialLinks": "Media społecznościowe",
@@ -87,6 +88,7 @@
     "updating": "Wyszukiwanie uwzględnia najnowsze zmiany.",
     "count": "{count, plural, one {# wynik} few {# wyniki} many {# wyników} other {# wyniku}}",
     "close": "Zamknij",
+    "results": "Wyniki",
     "keys": {
       "move": "przejdź",
       "open": "otwórz",

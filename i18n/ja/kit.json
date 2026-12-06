@@ -4,6 +4,7 @@
   "secondaryMenu": "サブメニュー",
   "menu": "メニュー",
   "closeMenu": "メニューを閉じる",
+  "navSubmenu": "{label}のサブメニュー",
   "footerMenu": "フッター",
   "legalMenu": "法的情報",
   "socialLinks": "ソーシャルリンク",
@@ -87,6 +88,7 @@
     "updating": "検索は最新の変更を反映している途中です。",
     "count": "{count, plural, other {# 件}}",
     "close": "閉じる",
+    "results": "検索結果",
     "keys": {
       "move": "移動",
       "open": "開く",
