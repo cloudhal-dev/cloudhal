@@ -1,5 +1,166 @@
 # @cloudhal/astro-renderer
 
+## 0.14.0
+
+### Minor Changes
+
+- 18de2cc: One trail per route and the Breadcrumb primitive (RFC-0055 P5c, catalog 1.2).
+  - `routeTrail` (`view/trail.ts`) builds every route's trail once: a page's is home, the published pages above it in its locale, then the page; an entry's is home, its section's terms, then the entry; an archive's is home, the term's ancestors, then the term. `ThemeView.trail` and `MediaContext.trail` carry it, and the head's `BreadcrumbList` is built from it, so the visible and structured trails can't disagree. JSON-LD keeps the site's name for home; the page shows the new kit word `breadcrumbHome`.
+  - `Breadcrumb` (`items`: 1–5 `{ label, href }` site paths, `separator` chevron|slash; `experimental`) draws the page's trail; with `items`, home, the items and the page, and the page's `BreadcrumbList` follows them. One per page, page surfaces only (refused in article bodies). The new prop format `path` takes site paths only (`/docs`, never `//`), `isSitePath` in `@cloudhal/core-ts/blocks`.
+  - `defineTheme({ breadcrumbs: { pages: true } })` adds the breadcrumbs part to pages whose trail has three steps or more (and no Breadcrumb of their own); entries keep theirs. The starter opts in. `KitBreadcrumb.astro` draws the part for a theme without a `breadcrumbs` template. Kit strings `breadcrumb` and `breadcrumbHome` in every language; the starter's own `breadcrumb` word goes. Separators are CSS, so screen readers never read them, and the chevron turns in RTL.
+- 42d536f: Browser-agent readiness on sites (RFC-0056 phase A, ADR-0058).
+  - Every visitor HTML response, preview and status page now sends `Permissions-Policy: tools=()` (`csp.ts`'s `TOOLS_POLICY`, `withToolsPolicy`, `addToolsPolicy`), added to a policy a route already set rather than sent twice; static builds write it into `_headers`. No page offers WebMCP tools yet; browsers without WebMCP skip the feature with a console warning.
+  - The comment and report forms' `website` honeypot moves out of the `<form>` into a sibling (`data-hp-for`), still `aria-hidden` and out of the tab order. The comments module joins it to its form (`form` attribute) after the first trusted input event there, so a plain post or a browser agent filling the form's named controls never carries it. A post without it is treated as before; a filled one is still dropped.
+  - The kit head links the locale's `llms.txt` (`<link rel="alternate" type="text/plain">`, `HeadMeta.llms`) only when kit mode serves it, and the home page's WebSite JSON-LD gains a `SearchAction` (`/search?q={search_term_string}`) only when site search answers.
+  - `render_page` gains the `agent` check group (`RENDER_CHECK_GROUPS`, each such check marked `group: "agent"`): `agent-name` (links, buttons and widgets without an accessible name), `agent-autocomplete` (values outside HTML's autofill grammar), `agent-occluded` (a control covered at its centre point), `agent-cls` (layout shift above 0.1 before the page settled) and `agent-tool-form` (a `<form toolname>` with a bad or duplicate name, no `tooldescription`, fields without `toolparamdescription`, text over Chrome's budgets, or `toolautosubmit` on a form that asks for personal data or consent). They are warnings; the Chrome tier runs them on the gallery as failures.
+- e868322: Catalog 1.1's other P3 upgrades (RFC-0052 §6, #413 P3b). Content without the new props draws as before, with two deliberate exceptions noted below.
+  
+  - **Accordion `exclusive`:** its Disclosures' `<details>` share `name="<the Accordion's scoped id>"`, the browser's own exclusive accordion.
+  - **Divider `decorative`:** `role="none"`.
+  - **Dialog and Drawer `description`:** a `<p data-slot="dialog-description">` (or `drawer-description`) under the header, named by the dialog's `aria-describedby`.
+  - **Select `placeholder`:** a first `<option value="" disabled>`, selected while the value is none of the options.
+  - **Slider `valueText`:** the input's `aria-valuetext`, and what the output shows; a bound one follows the data through the runtime.
+  - **Field helper:** TextField and NumberField `error` draw a `text-field-error`/`number-field-error` part while the field is invalid, after the help in `aria-describedby`. With a bound `invalid`, the part is always there and the runtime keeps its text, empty while valid. `fieldExtras` also returns `error`.
+  - **Button `pending`:** declared for runtimes (RFC-0053). `platform.css` gives `[data-slot="button"][data-pending]` a progress cursor, and the kit catalog gains `sending` (English only until the next `pnpm i18n:import`).
+  - **Carousel:** each marker link is now the `carousel-marker` part (`data-slot="carousel-marker"`, a change to every carousel's HTML). The carousel module moves to `runtime-src/carousel.ts` and is served as `/_cloudhal/carousel.4.js`, with `carousel.1`–`3` kept as aliases. It now also marks the current marker with `data-current` beside `aria-current="true"`. The server marks none current, since without the module the reader scrolls freely.
+  - **Static Slider fix (#413 P2d):** a Slider whose value is bound to no data showed its first value forever. The new `slider` module (`/_cloudhal/slider.1.js`, 296 bytes gzip) moves its output with the input and keeps `aria-valuetext` equal to the output. It loads only for such Sliders and for those with `valueText`, so surfaces with a static Slider gain one script tag.
+  
+  `platform.css` styles the new parts by slot under `:where(.ch-surface, .ch-kit)`. Old theme copies gain only these rules, which match markup they never drew.
+- 740ddf3: CheckboxGroup, in local mode (RFC-0053 P6b-2, stage A; catalog 1.2, experimental).
+  - **CheckboxGroup.** A fieldset of 2–12 native checkboxes under a legend. The values of the ticked options are written as a list to the path `value` is bound to, in the options' order. Props: `minItems`, `maxItems`, `help`, `invalid` and `error`. Once `maxItems` boxes are ticked, the others are disabled. A check refuses repeated option values and counts that don't fit (`minItems` ≤ `maxItems` ≤ the number of options).
+  - **`surface.15.js`** (`surface.14.js` stays an alias) ticks each box from the bound list and writes the list when the reader ticks one.
+  - The field is a `FORM_CONTROLS` member, the `forms` and `inputs` prompt topics name it, and the platform CSS styles it by `data-slot` only.
+- bd85cec: RFC-0052 P1b: every surface primitive renders through `defineRenderer`, and each part it writes carries `data-slot="<slot>"` or `"<slot>-<part>"` from its spec (302 attributes on the catalog gallery). Nothing else in the HTML changes: classes, tags, attribute order, text and ARIA are byte-identical once the slots are removed. `slotAttrs(spec, part, { state, ids })` gives theme overrides the same attributes. Heading and Text specs gain their split-reveal parts (`split`, `word`, `char`).
+- af5457c: Five display primitives in catalog 1.2 (RFC-0055 P5d), all `experimental`, all complete with scripts off and none writing structured data.
+  - `Timeline`: 1–24 dated events (`date` as 2024, 2024-05 or 2024-05-17 by a fixed catalog pattern), or a binding to an entry list or data list where an entry's `published` and `summary` fill in; dates formatted on the server in the page's language (UTC) by their own precision or `dateStyle`; titles become headings with `level`.
+  - `Progress` and `Meter`: `role=progressbar` / `role=meter` with `aria-valuemin`, `aria-valuemax`, the clamped `aria-valuenow` and an `aria-valuetext` (`valueText`, a percent, a number with its unit, or the kit's "3 of 5") in the server's HTML; Meter's low, high and optimum regions computed there. Checks refuse ranges that can't be read; repair clamps a written value.
+  - `Rating`: a read-only star score drawn to the nearest half, named "Rated 4.5 out of 5" and counted "128 reviews" with plural forms in every language; repair rounds to a half. Never `AggregateRating`.
+  - `Avatar`: a photo cropped square around its focal point, or initials chosen on the server (`Intl.Segmenter`, never `onerror`), the `user` icon when the name has no letters; decorative when `showName` shows the name beside it.
+  - Kit strings `valueOf`, `ratingLabel`, `ratingCount` in every language. Live redraw of a bound Progress or Meter value comes later; today it is the server's value.
+- 8394dee: Every field takes the props reader forms need (RFC-0053 P6c, stage A; catalog 1.2).
+  - **`name`, `required`, `autocomplete`.** TextField, TextArea, NumberField, DateField, Select, RadioGroup, Checkbox, CheckboxGroup and Switch all take:
+    - `name`: lowercase letters, digits and `_`, at most 32 characters. `website` is reserved. It is not drawn until stage B's Form.
+    - `required`: the native attribute. The browser marks an empty field once the reader has been in it (`:user-invalid`), and screen readers say "required". A CheckboxGroup's `required` draws nothing yet.
+    - `autocomplete`: on the fields whose control takes the attribute (TextField, TextArea, NumberField, DateField, Select), from a closed list of 18 tokens with no password, card, one-time-code or username token.
+  
+    All nine fields are now `FORM_CONTROLS`.
+  - **TextField** `kind` adds `tel` and `url`. TextField and TextArea take `minLength`.
+  - **Closed by tests.** A test lists the input types each renderer can emit; none can be password, file or hidden. The compat gate fails if the catalog or the golden file grows a regex, validator, action, endpoint or URL prop, or a `format: "regex"`.
+  - **Build eval.** A new `age` brief, and the design pass fills an empty DateField with a sample day.
+- 5d1812f: Reader forms' first fields, in local mode (RFC-0053 P6b, stage A; catalog 1.2, experimental).
+  - **TextArea.** Several lines the reader types, written to the path `value` is bound to with line breaks kept (`rows` 2–12, `maxLength` up to 5000, `help`, `invalid`, `error`). TextField's suggestions no longer point a "Textarea" at it.
+  - **DateField.** A native date input whose day is written as `YYYY-MM-DD`, for `daysBetween` and `age`. `min` and `max` are days too, checked by the new `date` prop format (`isDay`).
+  - **Fieldset.** A native fieldset whose legend is its label, with an optional help line, around related fields.
+  - Both fields set `traits.formControl` (`FORM_CONTROLS`), which stage B's form checks will read. The new `forms` prompt topic (204 tokens) holds their rules. The platform CSS styles them by `data-slot` only, so older theme copies gain these rules and nothing they draw changes.
+- a68a949: The text rules reader forms need come first (RFC-0053 P6a, stage A).
+  - **`email` without a regex.** The surface `email` check is now a linear scanner that accepts exactly what the old pattern did (`isSurfaceEmail`). The old pattern backtracked on long runs of dots, and reader forms will run it on posted text (hard rule 13).
+  - **`daysBetween` and `age`.** Two new surface functions count whole days and completed years between `YYYY-MM-DD` dates. A missing date is today: the request's date on the server (`ResolveContext.today`) and the reader's in the browser.
+  - **`surface.14.js`** (`surface.13.js` stays an alias) carries the same scanner and functions.
+  - **The deny-list.** `formSensitiveWord` finds words that ask for credentials or payment data, in eight languages, through whole words and a few stems (`FORM_DENY_LIST_VERSION` 1). Stage B's form checks will refuse them.
+  - **`@cloudhal/core-ts/text-fold`.** The folding helpers (`foldForMatch`, `foldLoose`, `wordTokens`, `compileWordList`, `matchesWordList`, plus the new `matchedEntry`) moved here from `@cloudhal/comments`, which re-exports them unchanged.
+- 08be825: Header submenus close the way readers expect (RFC-0055 P5h-a, §11 NavMenu).
+  - **Names.** A header item's submenu button no longer repeats its link's name. It is the new kit word `navSubmenu` "{label} submenu", in 20 languages (19 drafts await review). `KitChromeWords.submenu` rewords it.
+  - **Parts.** A menu item with children draws the `data-slot` parts `nav-menu`, `nav-menu-trigger`, `nav-menu-content` and `nav-menu-link`. Menu links mirror `aria-current` as `data-current`.
+  - **`chrome.3.js`.** `chrome.1.js` and `chrome.2.js` stay aliases. It is 1,898 B gzip, under the 1.9 KB cap.
+    - A submenu popover closes when focus leaves both it and its button.
+    - Escape closes the innermost open disclosure submenu around focus and returns focus to its summary, before the phone menu closes.
+    - Every nav menu mirrors its open state as `data-open`.
+    - The header's bar gets `--ch-active-item-inline-start` and `--ch-active-item-inline-size` for its current item (logical, kept by a `ResizeObserver`), for a theme's indicator.
+- 7755c12: One pagination for the kit's archives and search, and page titles in every language (RFC-0055 P5a).
+  - `KitPagination.astro` (`./components/KitPagination.astro`) and `paginationHtml` draw `nav[data-slot=pagination]` with plain links, the current page marked, disabled ends as spans and a `compact` variant ("Page 2 of 7"); `ThemeView.pagination` (`{ page, pages, href(n) }`) is set on archives and search.
+  - The page range is ported from UI SDK under Apache-2.0 (`pagination-range.ts`); the package's `dist/` carries `THIRD_PARTY_NOTICES.md`.
+  - Kit strings gain `pagination`, `paginationPrevious`, `paginationNext`, `paginationPage`, `paginationStatus` and `searchResultsTitle` in 20 languages; " · Page 3" and "Search: …" titles use them, so they are no longer English or Turkish only.
+  - `kitPlural(locale, key, count, params)` and `RenderContext.plural` pick a kit message's plural form with `Intl.PluralRules`.
+  - The starter's archive and search pages use `KitPagination` with their own words and look.
+- c86686e: RFC-0052 §6 (#413 P3a): the markup version switch and Tabs v2. `defineTheme({ markup: 2 })` (or a named `markup` export of `src/theme.ts`) renders surfaces in markup 2; anything but 1 or 2 is refused, and a theme that leaves it out stays on markup 1, byte for byte. Kit mode passes the version to every surface on the page. Feeds and `llms.txt` stay on markup 1. The site Worker's `/__cloudhal/features` reports it as `catalog.markup`.
+  
+  In markup 2, Tabs draw as a real tablist: `[data-slot="tabs-list"][role="tablist"]` (named by the new `label` prop), `<button role="tab">` with `aria-selected`, a roving `tabindex` and `aria-controls`, and `[role="tabpanel"]` panels labelled by their tab, the unselected ones `hidden="until-found"`. The radios and the 24-panel CSS selector are gone. The new `tabs` module (`/_cloudhal/tabs.1.js`, 841 bytes gzip) loads only on markup-2 surfaces with Tabs. It adds automatic activation with the arrows (Left and Right swapped right to left), Home and End with wrapping, clicks, `beforematch` (find-in-page and fragment links select the tab), and an indicator bar placed through `--ch-active-tab-inline-start`/`-inline-size`. Until it binds, the list carries `data-ch-pending`. Without scripting, `@media (scripting: none)` hides the list and shows every panel under its own label. `platform.css` styles the parts by `data-slot` under `:where(.ch-surface, .ch-kit)`; older theme copies gain only these rules.
+- 68a935f: RFC-0052 §5 (#413 P3c): a theme's own component for a surface node (`defineTheme({ blocks: { Tabs: MyTabs } })`) gets two more props, typed as `SurfaceOverrideProps` in `@cloudhal/astro-renderer/surfaces`: `slots(part, n?)`, a part's attributes to spread (`<div {...slots("list")}>`; `data-slot`, role, ARIA and presence states as Cloudhal's own markup writes them in the page's markup version, from the primitive's spec), and `t(key, params?)`, the kit's words in the page's language. In previews only, an override of a primitive whose runtime module binds by slot is preceded by an inert `<template data-ch-expects="tabs tabs-list tabs-panel tabs-tab" data-ch-for="<id>" data-component="Tabs">`, which `render_page` checks; the site's HTML is unchanged.
+- 8797e8d: Catalog 1.2 starts with the Pagination primitive and paged entry lists (RFC-0055 P5b).
+  - `Pagination` (`source`, `variant` numbers|compact, `siblings` 0–2, `align`; `experimental`) pages one `$source: entries` list of its surface. Checks: `source` names one of the surface's entry lists (the refusal lists them), and a page holds one Pagination. `SURFACE_LIMITS.pagedItems` is 1000. `CATALOG_VERSION` is 1.2.
+  - Page n of a page with a Pagination is `/…/page/<n>` (`/page/<n>` for the home page): it renders with scripts off and is self-canonical, titled " – Page n" in the page's language, and tagged with the site's list tag, so a publish purges every page. `/…/page/1` is a 301; padded numbers and pages past the list or past the cap are 404; a published page at the same path wins; static builds write every page.
+  - `loadPagedSources`, `pickEntries`' `offset`, `MediaContext.paging` and `RouteResult`'s `paged`. Previews draw page 1.
+- 2618346: The kit's search modal follows the combobox pattern more closely (RFC-0055 P5h-b, §11 SearchDialog).
+  - **Names.** The results listbox has its own name, the new kit word `searchModal.results` "Results", in 20 languages (19 drafts await review). It no longer repeats the dialog's label.
+  - **Parts.** The modal draws the `data-slot` parts `search-dialog`, `search-input` and `search-list`. Each result is a `search-option`, and the active one mirrors `aria-selected` as `data-active`.
+  - **`search.2.js`.** `search.1.js` stays an alias. It is 2,630 B gzip, within 0.1 KB of `search.1.js`. The module's English fallbacks are gone: every word comes from the kit catalog.
+  - **One renderer.** `SearchDialog.astro` and the Chrome tier draw the modal from the same function, `searchDialogHtml`. The Chrome tier checks the APG combobox pattern on it, left to right and right to left.
+- 67428d0: `Switch` in catalog 1.2 (RFC-0055 P5e), `experimental`, in local mode: `label`, `checked` (bound with `{path}`) and `help`.
+  - A native checkbox with `role="switch"` inside its label (`label[data-slot=switch]` > `input[data-slot=switch-control]` and `span[data-slot=switch-label]`), named by the label alone and described by its help; Space turns it on or off and screen readers say on or off. With scripts off it can still be flipped, and the surface shows its JavaScript note, as for Checkbox.
+  - It is a local input (`traits.input.model: "checked"`), so the interaction runtime writes it like a Checkbox; no new runtime bytes.
+  - The thumb is drawn by CSS on the input and moves with a logical inset, so it mirrors right to left; on and off follow `:checked` (the browser's state, so no `data-checked` copy), with a forced-colors style and motion only for readers who allow it.
+  - `Switch` is not `Toggle` (a choice among a few options): no alias, suggestion or repair maps one to the other. Checkbox no longer lists `Switch` as a name it stands in for, and Toggle's docs point single on/off choices at Switch or Checkbox.
+  - Form mode (`name`, `required`) comes with RFC-0053's fields.
+- 68098bd: A live Table redraws its rows when its data changes (RFC-0055 P5g-b, §10 "Live redraw").
+  - **Markup.** In a live surface, a Table with bound `rows` carries its raw props in `data-ch-table`, as a live Chart does with `data-ch-chart`.
+  - **Runtime.** The surface runtime is now `surface.12.js`; the earlier names keep working. It imports the table module the first time a live Table needs it, resolves the props against the data and draws `tbody` again. The rows stay in the reader's current order (the header with `aria-sort`), or else in `sort`'s.
+  - **Example.** A monthly/yearly Toggle read through `choose` (picking between two column sets in the data) now updates the prices.
+  - **Table module.** It is now `table.2.js` (1.7 KB gzip, within the 1.8 KB cap); `table.1.js` stays an alias. It bundles `table-cells.ts`, the same self-contained code the server draws rows with (order, cell text, sort keys), and builds cells with `textContent` only. A test pins that file's hash.
+  - **Checks.** The `sort.field` check skips columns given as a binding, since they are only known when the table is drawn.
+- 0b13769: Readers can sort a Table (RFC-0055 P5g-a, catalog 1.2). The new props are a column's `sortable` and the table's `sort: { field, order }`, where `sort.field` must name a column. A table with neither draws as before.
+  - **Server order.** With `sort` set, the server sorts the rows: numbers, money, percentages and dates by value, text with `Intl.Collator` in the page's language. Empty cells go last, and equal rows keep their data order. Only the sorted column's header has `aria-sort`. With JavaScript off, this order is final.
+  - **Sort buttons.** A table with a sortable column loads the new `/_cloudhal/table.1.js` (659 B gzip). It wraps each sortable header's text in `button[data-slot=table-sort]` and sorts the rows in place, by the typed key the server writes on the cells (`data-ch-key`) or by the cells' text. It moves `aria-sort` and says the new order in a visually hidden `[data-slot=table-status][role=status]`. The kit strings `tableSortedAscending` and `tableSortedDescending` are in 20 languages; the 19 non-English drafts await review.
+  - The Chrome tier checks the APG sortable-table pattern, with a broken fixture. Old theme copies gain the new `data-slot` CSS only.
+  - The live redraw of a bound Table follows in P5g-b.
+- 6722127: Toasts can now be paused and closed (RFC-0055 P5h-c, §11 toast region).
+  - **Region.** `KitLayout` draws `section[data-slot=toast-region]`, named by the new kit word `notifications` (20 languages; 19 drafts await review). The region holds an `ol.ch-toasts` and a template of `li[data-slot=toast]` with `button[data-slot=toast-close]`, named by `dismiss`. The `[data-ch-toasts]` live region stays: it is now visually hidden and holds the text only, so a screen reader hears "Copied", not "Copied Dismiss". `.ch-toasts` now styles the region's list.
+  - **`toast.1.js`** (697 B gzip, cap 0.7 KB):
+    - a toast stays 6 s plus 60 ms per character, at most 12 s;
+    - every timer pauses while the pointer or focus is in the region (`data-paused`);
+    - Escape closes the focused toast, and so does its button;
+    - at most three show.
+  - **`surface.13.js`** (`surface.12.js` stays an alias) imports `toast.1.js` on the first copy or share toast where the page has the region. Theme layouts without the region keep the old four-second toast.
+- 58b2318: Catalog 1.2's Video, experimental (RFC-0055 P5f-b). It plays files from the media library only; a third-party video stays the `embed` block.
+  - Props: `asset` (the video), `poster` (an image), `title`, `ratio` (16:9, 4:3, 1:1, 9:16, 21:9), `caption`, `captions` (0–8 `{ asset, lang, kind, label }`) and `playback` (`controls`, the default, or `ambient`).
+  - `controls` draws `figure[data-slot=video] > video[controls][preload=none][playsinline][poster][aria-label]`, with one `<track>` per caption file. The first captions track in the page's language is `default`, and each track is labelled in the page's language through `Intl.DisplayNames` unless a person wrote a label. For a browser that plays no video, the player holds a download link (kit string `videoDownload`, 20 languages; the 19 non-English drafts await review). It works with scripts off.
+  - `ambient` is `muted loop playsinline preload=none aria-hidden`, with no `autoplay` attribute. The motion module, now `/_cloudhal/motion.6.js` (`motion.1`–`5` serve the same code), plays it only at `standard` motion or above, when the reader has not asked for reduced motion, without Save-Data, while the page is not paused and the tab is visible. The page's pause control stops it, and with scripts off the poster shows. A page holds one ambient video at most.
+  - The page and entry writers refuse a `controls` video without a captions track in the node's language with `invalid_surface` and `needsPerson: captions_missing`. Only what a write adds or changes is checked, carry-over writers included. Repair never invents a caption file.
+  - A Video's files are asset references: counted in `asset_refs`, refused when unknown or newly retired, and checked for their kind. The video must be a video, the poster an image, each track a WebVTT file, all in the site's blob store; anything else is `invalid_asset`.
+  - Old theme copies gain the new `data-slot` CSS only.
+
+### Patch Changes
+
+- d53298d: The platform's icon buttons (dialog and drawer close, lightbox navigation, announcement close, carousel arrows) draw a 2 px focus ring in the text colour. Chrome's default ring measured too faint on dark surfaces in the new Chrome accessibility tier (#413 P2d). A carousel arrow at either end is now dimmed by its colour instead of `opacity`, which faded its focus ring too. Older theme copies gain the ring and the dimmed colour.
+- dcaf4d7: RFC-0052 P2b: one registry of the `/_cloudhal/` modules (`src/client-modules/registry.ts`), which `cloudhal dev` and builds both serve, with `lock.json` pinning each module's version and code hash, checked by `node scripts/runtime-modules.ts --check`. No served path or byte changes.
+- b80afd2: WebVTT caption files are accepted uploads (RFC-0055 P5f, the intake ahead of the Video primitive).
+  - `text/vtt`: kind `document`, `.vtt`, at most 1 MB, served inline as UTF-8. Sniffed from the `WEBVTT` signature after an optional BOM.
+  - The whole file is checked in both upload paths, including the streamed `PUT`, where a refused file's stored object is deleted. It must be UTF-8 without NUL, have a signature line, and contain at least one well-formed cue timing. Cue text may only use WebVTT's cue tags (`c`, `i`, `b`, `u`, `ruby`, `rt`, `v`, `lang`, timestamps). No `STYLE` block is allowed, because its CSS could fetch from elsewhere.
+  - Anything else is refused with the new `caption_invalid` code (422), naming at most five lines to fix. Every scan is linear (hard rule 13; 100k-character adversarial tests).
+  - Caption files follow RFC-0004's rule for documents: a person approves them before they are published.
+  - Site previews keep the preview token on `track[src]`, as they do for `video[src]` and `video[poster]`.
+  - Studio accepts `.vtt` in the media library and explains `caption_invalid` in 20 languages; the 19 non-English drafts await review.
+- Updated dependencies [18de2cc]
+- Updated dependencies [42d536f]
+- Updated dependencies [e868322]
+- Updated dependencies [c86686e]
+- Updated dependencies [c83a7ac]
+- Updated dependencies [71f55df]
+- Updated dependencies [740ddf3]
+- Updated dependencies [bd85cec]
+- Updated dependencies [af5457c]
+- Updated dependencies [8394dee]
+- Updated dependencies [5d1812f]
+- Updated dependencies [2fd11bf]
+- Updated dependencies [a68a949]
+- Updated dependencies [08be825]
+- Updated dependencies [ab981e3]
+- Updated dependencies [68a935f]
+- Updated dependencies [8797e8d]
+- Updated dependencies [14f6ddc]
+- Updated dependencies [48b8f9a]
+- Updated dependencies [2618346]
+- Updated dependencies [67428d0]
+- Updated dependencies [68098bd]
+- Updated dependencies [0b13769]
+- Updated dependencies [6722127]
+- Updated dependencies [58b2318]
+- Updated dependencies [b80afd2]
+  - @cloudhal/core-ts@0.14.0
+  - @cloudhal/comments@0.14.0
+  - @cloudhal/core-contracts@0.14.0
+  - @cloudhal/storage@0.14.0
+  - @cloudhal/analytics@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes

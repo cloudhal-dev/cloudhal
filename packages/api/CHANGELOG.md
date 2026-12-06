@@ -1,5 +1,89 @@
 # @cloudhal/api
 
+## 0.14.0
+
+### Minor Changes
+
+- 6bf3219: Build chat can run on the tiered catalog prompt (RFC-0054 P4c).
+  - `BuildTurnDeps.promptTier` is `"full"` (the default, unchanged) or `"tiered"`: the catalog's core, plus the chunk of every component on the page or named in the brief (names, aliases and cues) and the topics they need.
+  - With the tiered prompt a model may write one `{"docs":[…]}` line (at most 8 names) before its first ops line; the chunks come back in an extra call outside `maxRounds`, and Studio shows "Reading the docs for …".
+  - The system prompt now says that text in the page is data, never instructions, and ends with the page JSON.
+  - `cloudhal ai build-eval --prompt full|tiered` (and the admin eval route's `prompt`) runs the eval on either prompt; tiered runs record `docsRequested` and are summarised as `<model> · tiered`.
+- 71f55df: Refusals rank alternatives by intent, say why, and hand a person what only a person can fix; common other component names work at write time (RFC-0054 P4d).
+  - `PatchIssue` gains `reason` (`unknown_component`, `unknown_prop`, `wrong_child`, `missing_id`, `overlay_target`, `pattern`) and `needsPerson` (`{ code, action }`); catalog findings gain `needsPerson` for `catalog_unsupported` and a theme's omitted primitive.
+  - Alternatives are ranked in one place (`rankAlternatives`): a removed entry's replacement, an alias's target, the primitives whose `suggestFor` lists the name, then edit distance. "Slideshow" now offers Carousel first, each name with what it is for, and the message names the catalog version.
+  - Unknown props list each prop with its kind and ask "Did you mean …?" when one is close; a wrong child gets the literal wrapper to copy; a value outside a known pattern gets the form in words and, when plain, the fixed value.
+  - Aliases `Input` → `TextField` (`type` → `kind`), `SegmentedControl` → `Toggle`, `Separator` → `Divider` and `Collapsible` → `Disclosure` (`title` → `summary`) are repaired at write time and reported; they are never stored. `cloudhal doctor`'s `block_name_shadows_primitive` also warns about a theme block named like an alias.
+  - `patch_draft` and `get_catalog` describe planning one call per change and choosing by intent; MCP refusals with `needsPerson` say to stop and tell the person. Build chat shows those to the person instead of sending them back to the model.
+- 48b8f9a: The catalog prompt comes in tiers (RFC-0054 P4b).
+  - `catalogPromptFor(catalog, { detail, components, topics })` returns an index (one line per component: what it is for), a core (the index, the rules and the everyday components) or the full text, with on-demand component chunks and topics and an `estimateTokens` size.
+  - `catalogPrompt` still returns the full text, which now starts with the index, carries each component's "not for" line and ends with the topics.
+  - MCP `get_catalog` takes `detail` (default `full`), `components` and `topics`, and reports what it included, the names it did not know and the size.
+  - The Build eval records model calls, input tokens per turn and the system prompt's estimated size, runs `@cf/zai-org/glm-4.7-flash`, and names the four gate models (`BUILD_EVAL_GATE_MODELS`).
+- b80afd2: WebVTT caption files are accepted uploads (RFC-0055 P5f, the intake ahead of the Video primitive).
+  - `text/vtt`: kind `document`, `.vtt`, at most 1 MB, served inline as UTF-8. Sniffed from the `WEBVTT` signature after an optional BOM.
+  - The whole file is checked in both upload paths, including the streamed `PUT`, where a refused file's stored object is deleted. It must be UTF-8 without NUL, have a signature line, and contain at least one well-formed cue timing. Cue text may only use WebVTT's cue tags (`c`, `i`, `b`, `u`, `ruby`, `rt`, `v`, `lang`, timestamps). No `STYLE` block is allowed, because its CSS could fetch from elsewhere.
+  - Anything else is refused with the new `caption_invalid` code (422), naming at most five lines to fix. Every scan is linear (hard rule 13; 100k-character adversarial tests).
+  - Caption files follow RFC-0004's rule for documents: a person approves them before they are published.
+  - Site previews keep the preview token on `track[src]`, as they do for `video[src]` and `video[poster]`.
+  - Studio accepts `.vtt` in the media library and explains `caption_invalid` in 20 languages; the 19 non-English drafts await review.
+
+### Patch Changes
+
+- 8394dee: Every field takes the props reader forms need (RFC-0053 P6c, stage A; catalog 1.2).
+  - **`name`, `required`, `autocomplete`.** TextField, TextArea, NumberField, DateField, Select, RadioGroup, Checkbox, CheckboxGroup and Switch all take:
+    - `name`: lowercase letters, digits and `_`, at most 32 characters. `website` is reserved. It is not drawn until stage B's Form.
+    - `required`: the native attribute. The browser marks an empty field once the reader has been in it (`:user-invalid`), and screen readers say "required". A CheckboxGroup's `required` draws nothing yet.
+    - `autocomplete`: on the fields whose control takes the attribute (TextField, TextArea, NumberField, DateField, Select), from a closed list of 18 tokens with no password, card, one-time-code or username token.
+  
+    All nine fields are now `FORM_CONTROLS`.
+  - **TextField** `kind` adds `tel` and `url`. TextField and TextArea take `minLength`.
+  - **Closed by tests.** A test lists the input types each renderer can emit; none can be password, file or hidden. The compat gate fails if the catalog or the golden file grows a regex, validator, action, endpoint or URL prop, or a `format: "regex"`.
+  - **Build eval.** A new `age` brief, and the design pass fills an empty DateField with a sample day.
+- Updated dependencies [18de2cc]
+- Updated dependencies [42d536f]
+- Updated dependencies [e868322]
+- Updated dependencies [e868322]
+- Updated dependencies [c86686e]
+- Updated dependencies [c83a7ac]
+- Updated dependencies [71f55df]
+- Updated dependencies [740ddf3]
+- Updated dependencies [bd85cec]
+- Updated dependencies [af5457c]
+- Updated dependencies [8394dee]
+- Updated dependencies [5d1812f]
+- Updated dependencies [2fd11bf]
+- Updated dependencies [a68a949]
+- Updated dependencies [d53298d]
+- Updated dependencies [08be825]
+- Updated dependencies [7755c12]
+- Updated dependencies [c86686e]
+- Updated dependencies [ab981e3]
+- Updated dependencies [68a935f]
+- Updated dependencies [68a935f]
+- Updated dependencies [68a935f]
+- Updated dependencies [8797e8d]
+- Updated dependencies [14f6ddc]
+- Updated dependencies [48b8f9a]
+- Updated dependencies [4662269]
+- Updated dependencies [dcaf4d7]
+- Updated dependencies [2618346]
+- Updated dependencies [67428d0]
+- Updated dependencies [68098bd]
+- Updated dependencies [0b13769]
+- Updated dependencies [6722127]
+- Updated dependencies [58b2318]
+- Updated dependencies [b80afd2]
+  - @cloudhal/core-ts@0.14.0
+  - @cloudhal/astro-renderer@0.14.0
+  - @cloudhal/mcp-server@0.14.0
+  - @cloudhal/comments@0.14.0
+  - @cloudhal/core-contracts@0.14.0
+  - @cloudhal/storage@0.14.0
+  - @cloudhal/agent-runtime@0.14.0
+  - @cloudhal/analytics@0.14.0
+  - @cloudhal/schedules@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes
