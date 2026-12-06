@@ -5,10 +5,7 @@
   "name": "With a newsletter",
   "slug": "with-newsletter",
   "defaultLocale": "en",
-  "locales": [
-    "en",
-    "tr"
-  ],
+  "locales": ["en", "tr"],
   "domains": [],
   "pageIds": [],
   "theme": {
