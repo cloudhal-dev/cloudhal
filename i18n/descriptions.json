@@ -16600,6 +16600,10 @@
     "en": "Link copied",
     "note": "A toast after a link was copied."
   },
+  "notifications": {
+    "en": "Notifications",
+    "note": "RFC-0055 §11: the accessible name of the region that shows toasts."
+  },
   "embargoed": {
     "en": "Embargoed until {when}. Only previews show it until then.",
     "note": "A preview of a page that is not public yet; {when} is a date and time. Readers never see it."

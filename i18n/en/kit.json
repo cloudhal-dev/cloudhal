@@ -22,6 +22,7 @@
   "privacyPolicy": "Privacy policy",
   "copied": "Copied",
   "linkCopied": "Link copied",
+  "notifications": "Notifications",
   "embargoed": "Embargoed until {when}. Only previews show it until then.",
   "expired": "Expired on {when}. Only previews show it now.",
   "dropped": {

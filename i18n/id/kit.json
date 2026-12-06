@@ -22,6 +22,7 @@
   "privacyPolicy": "Kebijakan privasi",
   "copied": "Disalin",
   "linkCopied": "Tautan disalin",
+  "notifications": "Notifikasi",
   "embargoed": "Diembargo hingga {when}. Sampai saat itu hanya terlihat di pratinjau.",
   "expired": "Kedaluwarsa pada {when}. Kini hanya terlihat di pratinjau.",
   "dropped": {

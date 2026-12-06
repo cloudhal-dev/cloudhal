@@ -22,6 +22,7 @@
   "privacyPolicy": "隐私政策",
   "copied": "已复制",
   "linkCopied": "链接已复制",
+  "notifications": "通知",
   "embargoed": "在 {when} 之前处于禁发状态。在此之前仅在预览中显示。",
   "expired": "已于 {when} 过期。现在仅在预览中显示。",
   "dropped": {

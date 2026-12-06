@@ -22,6 +22,7 @@
   "privacyPolicy": "プライバシーポリシー",
   "copied": "コピーしました",
   "linkCopied": "リンクをコピーしました",
+  "notifications": "通知",
   "embargoed": "{when} まで公開を控えています。それまではプレビューでのみ表示されます。",
   "expired": "{when} に掲載期限が切れました。現在はプレビューでのみ表示されます。",
   "dropped": {

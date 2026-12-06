@@ -22,6 +22,7 @@
   "privacyPolicy": "Politique de confidentialité",
   "copied": "Copié",
   "linkCopied": "Lien copié",
+  "notifications": "Notifications",
   "embargoed": "Sous embargo jusqu’au {when}. Visible uniquement en aperçu d’ici là.",
   "expired": "Expiré le {when}. Visible désormais uniquement en aperçu.",
   "dropped": {

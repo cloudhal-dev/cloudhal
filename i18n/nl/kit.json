@@ -22,6 +22,7 @@
   "privacyPolicy": "Privacybeleid",
   "copied": "Gekopieerd",
   "linkCopied": "Link gekopieerd",
+  "notifications": "Meldingen",
   "embargoed": "Onder embargo tot {when}. Tot dan alleen zichtbaar in voorbeelden.",
   "expired": "Verlopen op {when}. Nu alleen nog zichtbaar in voorbeelden.",
   "dropped": {

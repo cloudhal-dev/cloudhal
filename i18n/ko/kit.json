@@ -22,6 +22,7 @@
   "privacyPolicy": "개인정보 처리방침",
   "copied": "복사됨",
   "linkCopied": "링크가 복사되었습니다",
+  "notifications": "알림",
   "embargoed": "{when}까지 공개가 보류되었습니다. 그때까지는 미리보기에서만 보입니다.",
   "expired": "{when}에 게시 기간이 끝났습니다. 이제 미리보기에서만 보입니다.",
   "dropped": {

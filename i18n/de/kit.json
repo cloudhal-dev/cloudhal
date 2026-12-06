@@ -22,6 +22,7 @@
   "privacyPolicy": "Datenschutzerklärung",
   "copied": "Kopiert",
   "linkCopied": "Link kopiert",
+  "notifications": "Benachrichtigungen",
   "embargoed": "Gesperrt bis {when}. Bis dahin nur in Vorschauen sichtbar.",
   "expired": "Abgelaufen am {when}. Jetzt nur noch in Vorschauen sichtbar.",
   "dropped": {

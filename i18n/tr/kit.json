@@ -22,6 +22,7 @@
   "privacyPolicy": "Gizlilik politikası",
   "copied": "Kopyalandı",
   "linkCopied": "Bağlantı kopyalandı",
+  "notifications": "Bildirimler",
   "embargoed": "{when} tarihine kadar ambargolu. O zamana kadar yalnızca önizlemede görünür.",
   "expired": "{when} tarihinde yayından kalktı. Artık yalnızca önizlemede görünür.",
   "dropped": {
