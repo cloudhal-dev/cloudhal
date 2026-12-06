@@ -1,5 +1,87 @@
 # @cloudhal/cli
 
+## 0.14.0
+
+### Minor Changes
+
+- 68a935f: Two new `cloudhal doctor` codes (RFC-0052 §5–§6, #413 P3c), read from the theme's source with plain `indexOf` scanning: `override_missing_slots` (warn) names a `theme.ts` `blocks` component for a primitive whose runtime module binds by slot (Tabs under `markup: 2`) that shows no `slots("<part>")` call or literal `data-slot="…"` for a slot the module needs; `legacy_markup_selectors` names the project stylesheets (`src/**/*.css`, `.astro` `<style>` blocks) that use the Tabs classes markup 2 no longer writes (`.ch-tabs__radio`, …): a warning under `markup: 2` ("these rules no longer match"), a note under markup 1 ("these stop matching at catalog major 2").
+- c86686e: New projects render surfaces in markup 2 (RFC-0052 §6): the blog starter's `src/theme.ts` sets `markup: 2`, so Tabs draw as a real tablist driven by the small `tabs` module. Existing projects stay on markup 1 until they add `markup: 2` to their own `defineTheme`.
+
+### Patch Changes
+
+- 18de2cc: One trail per route and the Breadcrumb primitive (RFC-0055 P5c, catalog 1.2).
+  - `routeTrail` (`view/trail.ts`) builds every route's trail once: a page's is home, the published pages above it in its locale, then the page; an entry's is home, its section's terms, then the entry; an archive's is home, the term's ancestors, then the term. `ThemeView.trail` and `MediaContext.trail` carry it, and the head's `BreadcrumbList` is built from it, so the visible and structured trails can't disagree. JSON-LD keeps the site's name for home; the page shows the new kit word `breadcrumbHome`.
+  - `Breadcrumb` (`items`: 1–5 `{ label, href }` site paths, `separator` chevron|slash; `experimental`) draws the page's trail; with `items`, home, the items and the page, and the page's `BreadcrumbList` follows them. One per page, page surfaces only (refused in article bodies). The new prop format `path` takes site paths only (`/docs`, never `//`), `isSitePath` in `@cloudhal/core-ts/blocks`.
+  - `defineTheme({ breadcrumbs: { pages: true } })` adds the breadcrumbs part to pages whose trail has three steps or more (and no Breadcrumb of their own); entries keep theirs. The starter opts in. `KitBreadcrumb.astro` draws the part for a theme without a `breadcrumbs` template. Kit strings `breadcrumb` and `breadcrumbHome` in every language; the starter's own `breadcrumb` word goes. Separators are CSS, so screen readers never read them, and the chevron turns in RTL.
+- 6bf3219: Build chat can run on the tiered catalog prompt (RFC-0054 P4c).
+  - `BuildTurnDeps.promptTier` is `"full"` (the default, unchanged) or `"tiered"`: the catalog's core, plus the chunk of every component on the page or named in the brief (names, aliases and cues) and the topics they need.
+  - With the tiered prompt a model may write one `{"docs":[…]}` line (at most 8 names) before its first ops line; the chunks come back in an extra call outside `maxRounds`, and Studio shows "Reading the docs for …".
+  - The system prompt now says that text in the page is data, never instructions, and ends with the page JSON.
+  - `cloudhal ai build-eval --prompt full|tiered` (and the admin eval route's `prompt`) runs the eval on either prompt; tiered runs record `docsRequested` and are summarised as `<model> · tiered`.
+- af5457c: Five display primitives in catalog 1.2 (RFC-0055 P5d), all `experimental`, all complete with scripts off and none writing structured data.
+  - `Timeline`: 1–24 dated events (`date` as 2024, 2024-05 or 2024-05-17 by a fixed catalog pattern), or a binding to an entry list or data list where an entry's `published` and `summary` fill in; dates formatted on the server in the page's language (UTC) by their own precision or `dateStyle`; titles become headings with `level`.
+  - `Progress` and `Meter`: `role=progressbar` / `role=meter` with `aria-valuemin`, `aria-valuemax`, the clamped `aria-valuenow` and an `aria-valuetext` (`valueText`, a percent, a number with its unit, or the kit's "3 of 5") in the server's HTML; Meter's low, high and optimum regions computed there. Checks refuse ranges that can't be read; repair clamps a written value.
+  - `Rating`: a read-only star score drawn to the nearest half, named "Rated 4.5 out of 5" and counted "128 reviews" with plural forms in every language; repair rounds to a half. Never `AggregateRating`.
+  - `Avatar`: a photo cropped square around its focal point, or initials chosen on the server (`Intl.Segmenter`, never `onerror`), the `user` icon when the name has no letters; decorative when `showName` shows the name beside it.
+  - Kit strings `valueOf`, `ratingLabel`, `ratingCount` in every language. Live redraw of a bound Progress or Meter value comes later; today it is the server's value.
+- 7755c12: One pagination for the kit's archives and search, and page titles in every language (RFC-0055 P5a).
+  - `KitPagination.astro` (`./components/KitPagination.astro`) and `paginationHtml` draw `nav[data-slot=pagination]` with plain links, the current page marked, disabled ends as spans and a `compact` variant ("Page 2 of 7"); `ThemeView.pagination` (`{ page, pages, href(n) }`) is set on archives and search.
+  - The page range is ported from UI SDK under Apache-2.0 (`pagination-range.ts`); the package's `dist/` carries `THIRD_PARTY_NOTICES.md`.
+  - Kit strings gain `pagination`, `paginationPrevious`, `paginationNext`, `paginationPage`, `paginationStatus` and `searchResultsTitle` in 20 languages; " · Page 3" and "Search: …" titles use them, so they are no longer English or Turkish only.
+  - `kitPlural(locale, key, count, params)` and `RenderContext.plural` pick a kit message's plural form with `Intl.PluralRules`.
+  - The starter's archive and search pages use `KitPagination` with their own words and look.
+- 8797e8d: Catalog 1.2 starts with the Pagination primitive and paged entry lists (RFC-0055 P5b).
+  - `Pagination` (`source`, `variant` numbers|compact, `siblings` 0–2, `align`; `experimental`) pages one `$source: entries` list of its surface. Checks: `source` names one of the surface's entry lists (the refusal lists them), and a page holds one Pagination. `SURFACE_LIMITS.pagedItems` is 1000. `CATALOG_VERSION` is 1.2.
+  - Page n of a page with a Pagination is `/…/page/<n>` (`/page/<n>` for the home page): it renders with scripts off and is self-canonical, titled " – Page n" in the page's language, and tagged with the site's list tag, so a publish purges every page. `/…/page/1` is a 301; padded numbers and pages past the list or past the cap are 404; a published page at the same path wins; static builds write every page.
+  - `loadPagedSources`, `pickEntries`' `offset`, `MediaContext.paging` and `RouteResult`'s `paged`. Previews draw page 1.
+- Updated dependencies [18de2cc]
+- Updated dependencies [42d536f]
+- Updated dependencies [6bf3219]
+- Updated dependencies [e868322]
+- Updated dependencies [e868322]
+- Updated dependencies [c86686e]
+- Updated dependencies [c83a7ac]
+- Updated dependencies [71f55df]
+- Updated dependencies [740ddf3]
+- Updated dependencies [bd85cec]
+- Updated dependencies [af5457c]
+- Updated dependencies [8394dee]
+- Updated dependencies [5d1812f]
+- Updated dependencies [2fd11bf]
+- Updated dependencies [a68a949]
+- Updated dependencies [d53298d]
+- Updated dependencies [08be825]
+- Updated dependencies [7755c12]
+- Updated dependencies [c86686e]
+- Updated dependencies [ab981e3]
+- Updated dependencies [68a935f]
+- Updated dependencies [68a935f]
+- Updated dependencies [68a935f]
+- Updated dependencies [8797e8d]
+- Updated dependencies [14f6ddc]
+- Updated dependencies [48b8f9a]
+- Updated dependencies [4662269]
+- Updated dependencies [dcaf4d7]
+- Updated dependencies [2618346]
+- Updated dependencies [67428d0]
+- Updated dependencies [68098bd]
+- Updated dependencies [0b13769]
+- Updated dependencies [6722127]
+- Updated dependencies [58b2318]
+- Updated dependencies [b80afd2]
+  - @cloudhal/core-ts@0.14.0
+  - @cloudhal/astro-renderer@0.14.0
+  - @cloudhal/mcp-server@0.14.0
+  - @cloudhal/comments@0.14.0
+  - @cloudhal/api@0.14.0
+  - @cloudhal/core-contracts@0.14.0
+  - @cloudhal/storage@0.14.0
+  - @cloudhal/cloudflare@0.14.0
+  - @cloudhal/agent-runtime@0.14.0
+  - @cloudhal/analytics@0.14.0
+  - @cloudhal/release-verify@0.14.0
+  - @cloudhal/schedules@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes

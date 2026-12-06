@@ -1,5 +1,47 @@
 # @cloudhal/cloudflare
 
+## 0.14.0
+
+### Patch Changes
+
+- Updated dependencies [18de2cc]
+- Updated dependencies [42d536f]
+- Updated dependencies [6bf3219]
+- Updated dependencies [e868322]
+- Updated dependencies [c86686e]
+- Updated dependencies [c83a7ac]
+- Updated dependencies [71f55df]
+- Updated dependencies [740ddf3]
+- Updated dependencies [bd85cec]
+- Updated dependencies [af5457c]
+- Updated dependencies [8394dee]
+- Updated dependencies [5d1812f]
+- Updated dependencies [2fd11bf]
+- Updated dependencies [a68a949]
+- Updated dependencies [08be825]
+- Updated dependencies [ab981e3]
+- Updated dependencies [68a935f]
+- Updated dependencies [68a935f]
+- Updated dependencies [8797e8d]
+- Updated dependencies [14f6ddc]
+- Updated dependencies [48b8f9a]
+- Updated dependencies [4662269]
+- Updated dependencies [2618346]
+- Updated dependencies [67428d0]
+- Updated dependencies [68098bd]
+- Updated dependencies [0b13769]
+- Updated dependencies [6722127]
+- Updated dependencies [58b2318]
+- Updated dependencies [b80afd2]
+  - @cloudhal/core-ts@0.14.0
+  - @cloudhal/mcp-server@0.14.0
+  - @cloudhal/comments@0.14.0
+  - @cloudhal/api@0.14.0
+  - @cloudhal/storage@0.14.0
+  - @cloudhal/agent-runtime@0.14.0
+  - @cloudhal/analytics@0.14.0
+  - @cloudhal/schedules@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes

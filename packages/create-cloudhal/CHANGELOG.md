@@ -1,5 +1,22 @@
 # create-cloudhal
 
+## 0.14.0
+
+### Minor Changes
+
+- c86686e: New projects render surfaces in markup 2 (RFC-0052 §6): the blog starter's `src/theme.ts` sets `markup: 2`, so Tabs draw as a real tablist driven by the small `tabs` module. Existing projects stay on markup 1 until they add `markup: 2` to their own `defineTheme`.
+
+### Patch Changes
+
+- Updated dependencies [18de2cc]
+- Updated dependencies [6bf3219]
+- Updated dependencies [af5457c]
+- Updated dependencies [68a935f]
+- Updated dependencies [7755c12]
+- Updated dependencies [8797e8d]
+- Updated dependencies [c86686e]
+  - @cloudhal/cli@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes
