@@ -228,6 +228,7 @@ export interface Site {
   design?: Design;
   brand?: Brand;
   chrome?: Chrome;
+  forms?: FormsSettings;
   /**
    * The site's time zone (RFC-0008): Studio's calendar, schedules entered as wall-clock times and recurring automations use it. Absent means UTC.
    */
@@ -1491,6 +1492,42 @@ export interface Consent {
   policy?: Path;
 }
 /**
+ * RFC-0053 §5: what readers see around the site's forms. Absent means no notices yet.
+ */
+export interface FormsSettings {
+  /**
+   * Absolute URL path of a route the site owns: starts with '/', lower-case slug segments, no trailing slash except root.
+   */
+  privacy?: string;
+  /**
+   * The notice shown above a Form's submit button, per purpose (RFC-0053 §7).
+   */
+  notices?: {
+    contact?: FormNotice;
+    feedback?: FormNotice;
+    quote?: FormNotice;
+    rsvp?: FormNotice;
+  };
+}
+/**
+ * Why the site asks and what it does with the answers (RFC-0053 §5). Each submission stores the version its page showed.
+ *
+ * This interface was referenced by `Site`'s JSON-Schema
+ * via the `definition` "FormNotice".
+ */
+export interface FormNotice {
+  /**
+   * Raised by the store whenever text changes; stored on each submission.
+   */
+  version: number;
+  /**
+   * Why the site asks and what it does with the answers, per locale.
+   */
+  text: {
+    [k: string]: string | undefined;
+  };
+}
+/**
  * Free-form string-to-string map for extensions. Keys should be namespaced (e.g. cloudhal.source).
  *
  * This interface was referenced by `Site`'s JSON-Schema
@@ -1498,4 +1535,25 @@ export interface Consent {
  */
 export interface Metadata {
   [k: string]: string | undefined;
+}
+/**
+ * What readers see around the site's forms (RFC-0053): the notice per purpose, versioned. Operational settings (on/off, limits, retention, notifications, webhooks) are not graph data: they live in form_settings.
+ *
+ * This interface was referenced by `Site`'s JSON-Schema
+ * via the `definition` "FormsSettings".
+ */
+export interface FormsSettings1 {
+  /**
+   * Absolute URL path of a route the site owns: starts with '/', lower-case slug segments, no trailing slash except root.
+   */
+  privacy?: string;
+  /**
+   * The notice shown above a Form's submit button, per purpose (RFC-0053 §7).
+   */
+  notices?: {
+    contact?: FormNotice;
+    feedback?: FormNotice;
+    quote?: FormNotice;
+    rsvp?: FormNotice;
+  };
 }

@@ -34,6 +34,7 @@ import { migration0032OauthClientKindIndex } from "./0032_oauth_client_kind_inde
 import { migration0033EntryRefs } from "./0033_entry_refs.ts";
 import { migration0034EntryRefsState } from "./0034_entry_refs_state.ts";
 import { migration0035AgentUploads } from "./0035_agent_uploads.ts";
+import { migration0036FormSubmissions } from "./0036_form_submissions.ts";
 
 /** All Cloudhal storage migrations, in order. */
 export const migrations: readonly Migration[] = [
@@ -72,4 +73,5 @@ export const migrations: readonly Migration[] = [
   migration0033EntryRefs,
   migration0034EntryRefsState,
   migration0035AgentUploads,
+  migration0036FormSubmissions,
 ];

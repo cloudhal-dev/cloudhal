@@ -185,3 +185,8 @@ fn ownership_manifest() {
 fn catalog_manifest() {
     check::<cloudhal_schema::CatalogManifest>("catalog-manifest");
 }
+
+#[test]
+fn form_submission() {
+    check::<cloudhal_schema::FormSubmission>("form-submission");
+}

@@ -8,6 +8,7 @@ pub mod catalog_manifest;
 pub mod comment;
 pub mod comment_submission;
 pub mod content_entry;
+pub mod form_submission;
 pub mod glossary;
 pub mod menu;
 pub mod ownership_manifest;

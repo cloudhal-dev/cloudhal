@@ -163,6 +163,7 @@ async function directPeersInstall(dir: string, tarballs: Record<string, string>)
     "@cloudhal/storage",
     "@cloudhal/analytics",
     "@cloudhal/comments",
+    "@cloudhal/forms",
     "@cloudhal/schedules",
   ];
   const dependencies = Object.fromEntries(direct.map((name) => [name, tarballs[name]]));

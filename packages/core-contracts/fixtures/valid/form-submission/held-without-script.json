@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "fsub_01HZX8K3Q9AD",
+  "siteId": "site_01HZX8K3Q9EF",
+  "form": {
+    "nodeId": "page_01HZX8K3Q9GH",
+    "surfaceId": "sec_01HZX8K3Q9NW",
+    "componentId": "signup"
+  },
+  "snapshotId": "snap_01HZX8K3Q9KL",
+  "purpose": "feedback",
+  "status": "held",
+  "values": [
+    {
+      "kind": "text",
+      "name": "comment",
+      "label": "Ce qui manque",
+      "value": "Plus d’exemples, s’il vous plaît."
+    }
+  ],
+  "proof": "no-script",
+  "createdAt": "2026-12-06T12:05:00Z",
+  "rev": 0,
+  "labels": ["no-script"],
+  "locale": "fr"
+}

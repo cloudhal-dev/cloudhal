@@ -14,6 +14,7 @@ pub use generated::catalog_manifest::CatalogManifest;
 pub use generated::comment::Comment;
 pub use generated::comment_submission::CommentSubmission;
 pub use generated::content_entry::ContentEntry;
+pub use generated::form_submission::FormSubmission;
 pub use generated::menu::Menu;
 pub use generated::ownership_manifest::OwnershipManifest;
 pub use generated::page::Page;

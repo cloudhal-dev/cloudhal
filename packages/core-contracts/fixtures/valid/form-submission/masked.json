@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "fsub_01HZX8K3Q9AB",
+  "siteId": "site_01HZX8K3Q9EF",
+  "form": {
+    "nodeId": "entry_01HZX8K3Q9EN",
+    "surfaceId": "quote-form",
+    "componentId": "form"
+  },
+  "snapshotId": "snap_01HZX8K3Q9KL",
+  "purpose": "quote",
+  "locale": "en",
+  "status": "read",
+  "labels": ["links"],
+  "values": [
+    {
+      "kind": "text",
+      "name": "full_name",
+      "label": "Your name",
+      "value": "Ada Example"
+    },
+    {
+      "kind": "personal",
+      "name": "email",
+      "label": "Email",
+      "type": "email"
+    },
+    {
+      "kind": "personal",
+      "name": "phone",
+      "label": "Phone",
+      "type": "tel"
+    },
+    {
+      "kind": "text",
+      "name": "message",
+      "label": "Message",
+      "value": "See https://example.com for details."
+    }
+  ],
+  "proof": "pow",
+  "createdAt": "2026-12-06T12:00:00Z",
+  "rev": 2,
+  "promotedTo": "entry_01HZX8K3Q9PR"
+}

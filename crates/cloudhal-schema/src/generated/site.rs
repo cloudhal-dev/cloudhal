@@ -3429,6 +3429,91 @@ impl<'de> ::serde::Deserialize<'de> for FooterColumnHeading {
             })
     }
 }
+#[doc = "Why the site asks and what it does with the answers (RFC-0053 §5). Each submission stores the version its page showed."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct FormNotice {
+    #[doc = "Why the site asks and what it does with the answers, per locale."]
+    pub text: ::std::collections::HashMap<Locale, FormNoticeTextValue>,
+    #[doc = "Raised by the store whenever text changes; stored on each submission."]
+    pub version: ::std::num::NonZeroU64,
+}
+#[doc = "`FormNoticeTextValue`"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct FormNoticeTextValue(::std::string::String);
+impl ::std::ops::Deref for FormNoticeTextValue {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<FormNoticeTextValue> for ::std::string::String {
+    fn from(value: FormNoticeTextValue) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for FormNoticeTextValue {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 600usize {
+            return Err("longer than 600 characters".into());
+        }
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for FormNoticeTextValue {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for FormNoticeTextValue {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for FormNoticeTextValue {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "What readers see around the site's forms (RFC-0053): the notice per purpose, versioned. Operational settings (on/off, limits, retention, notifications, webhooks) are not graph data: they live in form_settings."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct FormsSettings {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub notices: ::std::option::Option<FormsSettingsNotices>,
+    #[doc = "The privacy page a Form links to when its own privacyHref is the same; shown in Studio."]
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub privacy: ::std::option::Option<Path>,
+}
+#[doc = "The notice shown above a Form's submit button, per purpose (RFC-0053 §7)."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct FormsSettingsNotices {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub contact: ::std::option::Option<FormNotice>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub feedback: ::std::option::Option<FormNotice>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub quote: ::std::option::Option<FormNotice>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub rsvp: ::std::option::Option<FormNotice>,
+}
 #[doc = "`HeaderAction`"]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -5102,6 +5187,9 @@ pub struct Site {
     pub design: ::std::option::Option<Design>,
     #[doc = "Hostnames serving this site. Exactly one should be primary: the address canonical links, feeds and previews use. Sites run on their own domains or their Cloudflare account's workers.dev address, never on a Cloudhal domain (ADR-0037)."]
     pub domains: ::std::vec::Vec<Domain>,
+    #[doc = "RFC-0053 §5: what readers see around the site's forms. Absent means no notices yet."]
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub forms: ::std::option::Option<FormsSettings>,
     #[serde(
         rename = "homePageId",
         skip_serializing_if = "::std::option::Option::is_none"

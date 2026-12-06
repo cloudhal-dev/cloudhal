@@ -197,6 +197,10 @@ export const SiteSchema = {
     "chrome": {
       "$ref": "#/$defs/Chrome"
     },
+    "forms": {
+      "$ref": "#/$defs/FormsSettings",
+      "description": "RFC-0053 §5: what readers see around the site's forms. Absent means no notices yet."
+    },
     "timeZone": {
       "$ref": "#/$defs/TimeZone",
       "description": "The site's time zone (RFC-0008): Studio's calendar, schedules entered as wall-clock times and recurring automations use it. Absent means UTC."
@@ -1437,6 +1441,67 @@ export const SiteSchema = {
         "menu": {
           "$ref": "#/$defs/Slug",
           "description": "A menu key (RFC-0003)."
+        }
+      }
+    },
+    "FormNotice": {
+      "type": "object",
+      "description": "Why the site asks and what it does with the answers (RFC-0053 §5). Each submission stores the version its page showed.",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "text"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "description": "Raised by the store whenever text changes; stored on each submission."
+        },
+        "text": {
+          "type": "object",
+          "description": "Why the site asks and what it does with the answers, per locale.",
+          "propertyNames": {
+            "$ref": "#/$defs/Locale"
+          },
+          "minProperties": 1,
+          "maxProperties": 64,
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          }
+        }
+      }
+    },
+    "FormsSettings": {
+      "type": "object",
+      "description": "What readers see around the site's forms (RFC-0053): the notice per purpose, versioned. Operational settings (on/off, limits, retention, notifications, webhooks) are not graph data: they live in form_settings.",
+      "additionalProperties": false,
+      "properties": {
+        "privacy": {
+          "$ref": "#/$defs/Path",
+          "description": "The privacy page a Form links to when its own privacyHref is the same; shown in Studio."
+        },
+        "notices": {
+          "type": "object",
+          "description": "The notice shown above a Form's submit button, per purpose (RFC-0053 §7).",
+          "additionalProperties": false,
+          "properties": {
+            "contact": {
+              "$ref": "#/$defs/FormNotice"
+            },
+            "feedback": {
+              "$ref": "#/$defs/FormNotice"
+            },
+            "quote": {
+              "$ref": "#/$defs/FormNotice"
+            },
+            "rsvp": {
+              "$ref": "#/$defs/FormNotice"
+            }
+          }
         }
       }
     },
@@ -10022,6 +10087,397 @@ export const CatalogManifestSchema = {
   }
 } as const;
 
+export const FormSubmissionSchema = {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cloudhal.dev/schemas/v1/form-submission.schema.json",
+  "title": "FormSubmission",
+  "description": "A reader's answer to a published Form (RFC-0053), as REST, MCP and export return it. It lives in form_submissions, outside the site graph: it never enters a snapshot, a diff, a bundle, search or the content tools, and a rollback never changes it. The values are stored sealed; the record is built from them when a reader may see it, and `assertValid(\"form-submission\", …)` runs before every write. The browser's post is not this contract: its field set comes from the published form. There is no field for an IP address, its hash, a challenge or a key: those live in columns this contract cannot express (additionalProperties: false).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "siteId",
+    "form",
+    "snapshotId",
+    "purpose",
+    "status",
+    "values",
+    "proof",
+    "createdAt",
+    "rev"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "$ref": "#/$defs/SchemaVersion"
+    },
+    "id": {
+      "$ref": "#/$defs/FormSubmissionId"
+    },
+    "siteId": {
+      "$ref": "#/$defs/Id"
+    },
+    "form": {
+      "$ref": "#/$defs/FormRef"
+    },
+    "snapshotId": {
+      "$ref": "#/$defs/Id",
+      "description": "The published snapshot the post was checked against."
+    },
+    "purpose": {
+      "type": "string",
+      "description": "The Form's purpose when the post arrived. `newsletter` is stage C's (RFC-0053 §7).",
+      "enum": [
+        "contact",
+        "feedback",
+        "quote",
+        "rsvp",
+        "newsletter"
+      ]
+    },
+    "locale": {
+      "$ref": "#/$defs/Locale"
+    },
+    "status": {
+      "type": "string",
+      "description": "`new` until a person opens it; `held` for a post without proof of work (no script) and `spam` for one the site's rules caught, both kept 30 days; `unconfirmed` for a newsletter signup awaiting its double opt-in.",
+      "enum": [
+        "new",
+        "read",
+        "archived",
+        "held",
+        "spam",
+        "unconfirmed"
+      ]
+    },
+    "labels": {
+      "type": "array",
+      "description": "Why the rules flagged the post. Labels never change what happens to it; only `status` does.",
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "links",
+          "no-script",
+          "blocked-word"
+        ]
+      }
+    },
+    "values": {
+      "type": "array",
+      "description": "The answers, in the published form's field order, with labels copied from the published page at submission time (never from the browser).",
+      "maxItems": 30,
+      "items": {
+        "$ref": "#/$defs/FormValue"
+      }
+    },
+    "consent": {
+      "$ref": "#/$defs/FormConsent"
+    },
+    "proof": {
+      "type": "string",
+      "description": "How the post proved it came from a person: the proof-of-work challenge, Turnstile, or neither (a post without script, accepted only when the site allows it, and held).",
+      "enum": [
+        "pow",
+        "turnstile",
+        "no-script"
+      ]
+    },
+    "promotedTo": {
+      "$ref": "#/$defs/Id",
+      "description": "The draft entry a person promoted this submission to (RFC-0053 §8)."
+    },
+    "createdAt": {
+      "$ref": "#/$defs/Timestamp"
+    },
+    "rev": {
+      "$ref": "#/$defs/Revision"
+    }
+  },
+  "$defs": {
+    "FieldName": {
+      "type": "string",
+      "description": "A field's `name` on the published Form.",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$"
+    },
+    "FormConsent": {
+      "type": "object",
+      "description": "The notice the page showed (`FormNotice.version`) and whether the reader ticked the platform's consent box.",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "given"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "given": {
+          "type": "boolean"
+        }
+      }
+    },
+    "FormLabel": {
+      "type": "string",
+      "description": "The field's label on the published page when the post arrived.",
+      "maxLength": 200
+    },
+    "FormRef": {
+      "type": "object",
+      "description": "Which Form was answered: the node, the surface (a page section's id or an entry body's fence id) and the Form's component id.",
+      "additionalProperties": false,
+      "required": [
+        "nodeId",
+        "surfaceId",
+        "componentId"
+      ],
+      "properties": {
+        "nodeId": {
+          "$ref": "#/$defs/Id"
+        },
+        "surfaceId": {
+          "type": "string",
+          "maxLength": 48,
+          "pattern": "^(?:[a-z]+_[A-Za-z0-9]{6,32}|[a-z][a-z0-9-]{0,40})$"
+        },
+        "componentId": {
+          "$ref": "#/$defs/SurfaceComponentId"
+        }
+      }
+    },
+    "FormSubmissionId": {
+      "type": "string",
+      "description": "A submission's id: `fsub_` and 6–32 letters or digits.",
+      "pattern": "^fsub_[A-Za-z0-9]{6,32}$"
+    },
+    "FormValue": {
+      "description": "One answer. `personal` holds an email address or a phone number; its `value` is absent when the reader of this record may not see it (agents, people without forms:data).",
+      "oneOf": [
+        {
+          "type": "object",
+          "title": "FormTextValue",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "name",
+            "label",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "text"
+              ]
+            },
+            "name": {
+              "$ref": "#/$defs/FieldName"
+            },
+            "label": {
+              "$ref": "#/$defs/FormLabel"
+            },
+            "value": {
+              "type": "string",
+              "maxLength": 5000
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "FormPersonalValue",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "name",
+            "label",
+            "type"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "personal"
+              ]
+            },
+            "name": {
+              "$ref": "#/$defs/FieldName"
+            },
+            "label": {
+              "$ref": "#/$defs/FormLabel"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "email",
+                "tel"
+              ]
+            },
+            "value": {
+              "type": "string",
+              "maxLength": 254,
+              "description": "Absent when the reader may not see it (agents, people without forms:data)."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "FormNumberValue",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "name",
+            "label",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "number"
+              ]
+            },
+            "name": {
+              "$ref": "#/$defs/FieldName"
+            },
+            "label": {
+              "$ref": "#/$defs/FormLabel"
+            },
+            "value": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "FormDateValue",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "name",
+            "label",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "date"
+              ]
+            },
+            "name": {
+              "$ref": "#/$defs/FieldName"
+            },
+            "label": {
+              "$ref": "#/$defs/FormLabel"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "FormChoicesValue",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "name",
+            "label",
+            "values"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "choices"
+              ]
+            },
+            "name": {
+              "$ref": "#/$defs/FieldName"
+            },
+            "label": {
+              "$ref": "#/$defs/FormLabel"
+            },
+            "values": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "string",
+                "maxLength": 80
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "FormFlagValue",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "name",
+            "label",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "flag"
+              ]
+            },
+            "name": {
+              "$ref": "#/$defs/FieldName"
+            },
+            "label": {
+              "$ref": "#/$defs/FormLabel"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "Id": {
+      "type": "string",
+      "description": "Prefixed, URL-safe identifier, e.g. site_01HZX8K3Q9. The prefix names the entity kind; agents and the MCP server pass these as opaque handles.",
+      "pattern": "^[a-z]+_[A-Za-z0-9]{6,32}$",
+      "minLength": 8,
+      "maxLength": 48
+    },
+    "Locale": {
+      "type": "string",
+      "description": "BCP 47 language tag, e.g. en, tr, en-US.",
+      "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+    },
+    "Revision": {
+      "type": "integer",
+      "description": "Monotonic per-node revision used for optimistic locking (compare-and-swap on write).",
+      "minimum": 0
+    },
+    "SchemaVersion": {
+      "type": "integer",
+      "description": "Version of this contract. Readers reject unknown versions; migrations move documents forward one version at a time.",
+      "enum": [
+        1
+      ]
+    },
+    "SurfaceComponentId": {
+      "type": "string",
+      "description": "A component's id, unique within its surface; `root` is the tree's root (RFC-0020 §1).",
+      "pattern": "^[a-z][a-z0-9-]{0,40}$"
+    },
+    "Timestamp": {
+      "type": "string",
+      "description": "RFC 3339 / ISO 8601 instant in UTC.",
+      "format": "date-time"
+    }
+  }
+} as const;
+
 export const schemas = {
   "project": ProjectSchema,
   "site": SiteSchema,
@@ -10049,4 +10505,5 @@ export const schemas = {
   "release-yank-list": ReleaseYankListSchema,
   "ownership-manifest": OwnershipManifestSchema,
   "catalog-manifest": CatalogManifestSchema,
+  "form-submission": FormSubmissionSchema,
 } as const;

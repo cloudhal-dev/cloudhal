@@ -9,6 +9,7 @@ import type {
   Comment,
   CommentSubmission,
   ContentEntry,
+  FormSubmission,
   Glossary,
   Menu,
   OwnershipManifest,
@@ -58,6 +59,7 @@ export interface ContractTypes {
   "release-yank-list": ReleaseYankList;
   "ownership-manifest": OwnershipManifest;
   "catalog-manifest": CatalogManifest;
+  "form-submission": FormSubmission;
 }
 
 const validators: { [K in RootSchemaName]: v.StandaloneValidator<ContractTypes[K]> } = {
@@ -87,6 +89,7 @@ const validators: { [K in RootSchemaName]: v.StandaloneValidator<ContractTypes[K
   "release-yank-list": v.validateReleaseYankList,
   "ownership-manifest": v.validateOwnershipManifest,
   "catalog-manifest": v.validateCatalogManifest,
+  "form-submission": v.validateFormSubmission,
 };
 
 export class ContractValidationError extends Error {

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "fsub_01HZX8K3Q9AC",
+  "siteId": "site_01HZX8K3Q9EF",
+  "form": {
+    "nodeId": "page_01HZX8K3Q9GH",
+    "surfaceId": "sec_01HZX8K3Q9NW",
+    "componentId": "signup"
+  },
+  "snapshotId": "snap_01HZX8K3Q9KL",
+  "purpose": "newsletter",
+  "status": "unconfirmed",
+  "values": [
+    {
+      "kind": "personal",
+      "name": "email",
+      "label": "Email",
+      "type": "email",
+      "value": "reader@example.org"
+    }
+  ],
+  "consent": {
+    "version": 3,
+    "given": true
+  },
+  "proof": "turnstile",
+  "createdAt": "2026-12-06T12:05:00Z",
+  "rev": 0
+}
