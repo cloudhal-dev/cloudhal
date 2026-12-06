@@ -191,7 +191,7 @@ export type AnalyticsRenders =
       report: "crawlers";
       rows: {
         crawler: string;
-        class: "search" | "ai" | "social" | "monitor" | "other";
+        class: "search" | "ai" | "agent" | "social" | "monitor" | "other";
         hits: number;
       }[];
     };

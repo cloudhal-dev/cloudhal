@@ -258,7 +258,13 @@ function analyticsServer(
         : undefined,
     (url) =>
       url.startsWith(`${A}/renders/crawlers`)
-        ? envelope({ report: "crawlers", rows: [{ crawler: "GPTBot", class: "ai", hits: 31 }] })
+        ? envelope({
+            report: "crawlers",
+            rows: [
+              { crawler: "GPTBot", class: "ai", hits: 31 },
+              { crawler: "signed-agent", class: "agent", hits: 9 },
+            ],
+          })
         : undefined,
   ];
 }
@@ -317,6 +323,24 @@ describe("AnalyticsPage", () => {
     expect(
       analyticsCalls(fetch).some(([u]) => String(u).includes("summary?range=30d&compare=previous")),
     ).toBe(true);
+  });
+
+  it("shows agents acting for a person apart from crawlers (RFC-0056 §6)", async () => {
+    const fetch = serve(...analyticsServer());
+    render(wrap(<AnalyticsPage />));
+    const crawlers = await screen.findByTestId("analytics-crawlers");
+    expect(within(crawlers).getByText("GPTBot")).toBeInTheDocument();
+    expect(within(crawlers).queryByText("signed-agent")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Agents for people" }));
+    const agents = await screen.findByTestId("analytics-agents");
+    expect(within(agents).getByText("signed-agent")).toBeInTheDocument();
+    expect(within(agents).getByText("9")).toBeInTheDocument();
+    expect(within(agents).queryByText("GPTBot")).toBeNull();
+    expect(screen.getByText(/agents acting for a person/)).toBeInTheDocument();
+    // one report feeds both tabs, asked for every name at once
+    const asks = analyticsCalls(fetch).filter(([u]) => String(u).includes("/renders/crawlers"));
+    expect(asks).toHaveLength(1);
+    expect(String(asks[0]?.[0])).toContain("limit=50");
   });
 
   it("keeps the range and compare in the URL", async () => {

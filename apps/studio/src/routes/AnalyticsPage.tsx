@@ -2,7 +2,7 @@
  * Site › Overview › Analytics (RFC-0006 §10.1, DESIGN.md §2v), template `dashboard`: the range in
  * the page header, the banners that explain what can be read, then `Columns 2-1` of `SectionCard`s
  * (components/AnalyticsSections.tsx): Traffic, Top content, Sources, Errors and redirects; aside
- * Countries, Devices, Core Web Vitals, AI and search crawlers, About this data. Lazy-loaded, so
+ * Countries, Devices, Core Web Vitals, Crawlers and agents, About this data. Lazy-loaded, so
  * ECharts and the country shapes reach only people who open it.
  */
 import {
@@ -41,11 +41,11 @@ import {
   useAnalyticsText,
 } from "../components/Analytics.tsx";
 import { BotTrafficBanner, useBotTraffic } from "../components/AnalyticsBots.tsx";
+import { CrawlersCard } from "../components/AnalyticsCrawlers.tsx";
 import {
   AboutCard,
   type AnalyticsScope,
   CountriesCard,
-  CrawlersCard,
   DevicesCard,
   ErrorsCard,
   SourcesCard,
