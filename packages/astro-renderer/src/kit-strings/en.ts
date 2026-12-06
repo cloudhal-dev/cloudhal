@@ -126,6 +126,16 @@ export const en = {
   chartData: "Show the data",
   /** A button's words while what it started is under way (a form being sent). */
   sending: "Sending…",
+  /** RFC-0053 §3: a form's note when its answers could not be delivered; the reader may resend. */
+  formError: "Your answers were not sent. Please try again.",
+  /** A form's note when a reader sent too many times in a short while. */
+  formBusy: "Too many tries right now. Please wait a minute, then send again.",
+  /** In previews only: why a form's fields are disabled. */
+  formOff: "Preview: readers can't send this form until the site's forms are turned on.",
+  /** The link above a form's send button to the page saying what happens to the answers. */
+  formPrivacy: "How we use your answers",
+  /** The label of a hidden trap field that people never see; only bots fill it in. */
+  formTrap: "Leave this field empty",
   /** Shown only where JavaScript is off, under a calculator or another tool with fields. */
   needsJavaScript: "This tool needs JavaScript to calculate.",
   /** The button that stops animations that move on their own (WCAG 2.2.2). */

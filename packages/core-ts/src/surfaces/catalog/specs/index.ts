@@ -20,6 +20,7 @@ import {
 import { CHART, TABLE } from "./data.ts";
 import { ACCORDION, DISCLOSURE, TAB_PANEL, TABS } from "./disclosure.ts";
 import { AVATAR, METER, PROGRESS, RATING, TIMELINE } from "./display.ts";
+import { FORM } from "./form.ts";
 import { CHECKBOX_GROUP, DATE_FIELD, FIELDSET, TEXT_AREA } from "./forms.ts";
 import {
   CHECKBOX,
@@ -103,4 +104,6 @@ export const SPECS: readonly PrimitiveSpec[] = Object.freeze([
   DATE_FIELD,
   FIELDSET,
   CHECKBOX_GROUP,
+  // forms, stage B (catalog 1.2, RFC-0053 §1 and RFC-0057)
+  FORM,
 ] as PrimitiveSpec[]);

@@ -101,6 +101,7 @@ export {
   AUTOCOMPLETE_TOKENS,
   RESERVED_FIELD_NAMES,
 } from "./surfaces/catalog/specs/field-props.ts";
+export { FORM_PURPOSES } from "./surfaces/catalog/specs/form.ts";
 export { SPECS } from "./surfaces/catalog/specs/index.ts";
 export {
   CATALOG_BASELINE,
@@ -141,6 +142,7 @@ export {
   FORM_DENY_WORDS,
   formSensitiveWord,
 } from "./surfaces/checks/form-deny-list.ts";
+export { FORM_LAYOUT, MAX_FORM_FIELDS } from "./surfaces/checks/forms.ts";
 export { checkPageSurfaces, checkSurface, type SurfaceCheck } from "./surfaces/checks/index.ts";
 export {
   CATALOG_DOCS_DIR,
@@ -167,6 +169,7 @@ export {
   surfaceDropIndex,
   surfaceDrops,
 } from "./surfaces/drops.ts";
+export { formMembers, formModeIds } from "./surfaces/form-mode.ts";
 export {
   closestComponents,
   type IssueReason,

@@ -2,7 +2,7 @@
 import type { SurfaceComponent } from "@cloudhal/core-contracts";
 import { checkCondition, checkWrittenPointer, isPathValue } from "../bindings/values.ts";
 import { type CatalogEntry, childRule, PRIMITIVES } from "../catalog/index.ts";
-import { INPUT_COMPONENTS, INPUT_MODEL } from "../catalog/traits.ts";
+import { FORM_CONTROLS, INPUT_COMPONENTS, INPUT_MODEL } from "../catalog/traits.ts";
 import { checkMotion } from "../motion.ts";
 import { isObj } from "../shared.ts";
 import { kidsOf, type SurfaceGraph } from "./graph.ts";
@@ -44,8 +44,12 @@ export function checkComponent(
           reason: "wrong_child",
         });
     });
+  const mark = issues.length;
   checkProps(entry, c.props, `${at}/props`, issues);
-  // RFC-0022 §2: a local input writes to the surface's data, so its value is a binding.
+  if (g.inForm?.has(c.id) && FORM_CONTROLS.has(c.component))
+    optionalModel(c, `${at}/props`, issues, mark);
+  // RFC-0022 §2: a local input writes to the surface's data, so its value is a binding; a field in
+  // a Form (RFC-0053 §1) sends its answer instead and is written out (`checks/forms.ts`).
   // RFC-0022 §4: so does a table.
   if (c.component === "Table" && !(isObj(c.props) && isPathValue(c.props.rows)))
     issues.push({
@@ -59,7 +63,7 @@ export function checkComponent(
       message: 'bind it to a list in the surface\'s data: {"path":"/rows"}',
     });
   const writes = INPUT_MODEL[c.component];
-  if (writes && !(isObj(c.props) && isPathValue(c.props[writes])))
+  if (writes && !g.inForm?.has(c.id) && !(isObj(c.props) && isPathValue(c.props[writes])))
     issues.push({
       path: `${at}/props/${writes}`,
       message: `bind it to the surface's data: {"path":"/…"} (the reader's input is written there)`,
@@ -70,6 +74,21 @@ export function checkComponent(
   if (c.visible !== undefined) checkCondition(c.visible, `${at}/visible`, issues);
   if (c.motion !== undefined) checkMotion(c.motion, c.component, `${at}/motion`, issues);
   checkEffects(g, c, at);
+}
+
+/**
+ * RFC-0053 §1: a field in a Form may start empty, so its model prop (`value`, `checked`) may be
+ * left out there; the "required" issues `checkProps` added from `mark` on for it are dropped.
+ */
+function optionalModel(
+  c: SurfaceComponent,
+  at: string,
+  issues: SurfaceGraph["issues"],
+  mark: number,
+): void {
+  const model = `${at}/${INPUT_MODEL[c.component] ?? "value"}`;
+  for (let i = issues.length - 1; i >= mark; i--)
+    if (issues[i]?.path === model && issues[i]?.message === "required") issues.splice(i, 1);
 }
 
 /** The pointers this component writes through: no reserved keys on the way (see `checkWrittenPointer`). */

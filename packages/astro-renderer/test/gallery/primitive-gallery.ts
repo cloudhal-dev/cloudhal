@@ -55,6 +55,8 @@ export const GALLERY_MEDIA: MediaContext = {
     { name: "Docs", href: "/docs" },
     { name: "Primitives", href: "/docs/primitives" },
   ],
+  // RFC-0053 §2: the page a Form posts under, on a site that takes posts.
+  forms: { node: "page_gallery01", on: true },
 };
 
 /** RFC-0055 §2: a Pagination's links in the gallery: page 5 of 10, so both gaps and both ends show. */

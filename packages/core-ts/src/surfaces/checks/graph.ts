@@ -9,6 +9,8 @@ export interface SurfaceGraph {
   /** Filled while children are linked: each child belongs to one parent. */
   parentOf: Map<string, string>;
   issues: PropsIssue[];
+  /** RFC-0053 §1: the ids a Form holds (form mode: written out, never bound). */
+  inForm?: ReadonlySet<string>;
 }
 
 /** A component's children when they are a list (anything else is reported by `indexComponents`). */

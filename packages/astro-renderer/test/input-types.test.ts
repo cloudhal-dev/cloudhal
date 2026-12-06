@@ -15,6 +15,8 @@ const GOLDEN: Readonly<Record<string, readonly string[]>> = {
   Checkbox: ["input:checkbox"],
   CheckboxGroup: ["input:checkbox"],
   DateField: ["input:date"],
+  // RFC-0053 §3: the trap field (`website`), out of sight; the ref rides on the send button.
+  Form: ["input:text"],
   NumberField: ["input:number"],
   RadioGroup: ["input:radio"],
   Select: ["select"],

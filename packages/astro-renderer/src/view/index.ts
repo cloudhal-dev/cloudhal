@@ -103,8 +103,15 @@ export async function loadView<S extends ViewThemeStrings>(
   const { paging, ...data } = loaded;
   // RFC-0055 §3: one trail for the head's BreadcrumbList, the kit's part and a Breadcrumb.
   const trail = await loadRouteTrail(source, { site, route, terms: data.terms });
-  // RFC-0055 §2–§3: the page's Pagination and Breadcrumb draw from the media, like the locale.
-  const media: MediaContext = { ...base, trail, ...(paging ? { paging } : {}) };
+  // RFC-0055 §2–§3: the page's Pagination and Breadcrumb draw from the media, like the locale;
+  // RFC-0053 §2: a Form posts as a ref under the page or entry it is drawn on.
+  const node = route.kind === "page" ? route.page.id : route.kind === "entry" ? route.entry.id : "";
+  const media: MediaContext = {
+    ...base,
+    trail,
+    ...(paging ? { paging } : {}),
+    ...(node ? { forms: { node } } : {}),
+  };
   const head = await loadHead(astro, {
     resolved,
     origin,

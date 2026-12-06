@@ -75,6 +75,7 @@ const LATER = [
   "DateField",
   "Fieldset",
   "CheckboxGroup",
+  "Form",
 ];
 const ORDER = [...ORDER_1_0, ...LATER];
 

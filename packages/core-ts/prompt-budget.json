@@ -1,7 +1,7 @@
 {
-  "index": 940,
-  "core": 3429,
-  "full": 12720,
+  "index": 961,
+  "core": 3450,
+  "full": 13081,
   "chunks": {
     "Stack": 68,
     "Row": 98,
@@ -59,6 +59,7 @@
     "DateField": 239,
     "Fieldset": 118,
     "CheckboxGroup": 242,
+    "Form": 245,
     "callout": 65,
     "button": 68,
     "embed": 75,
@@ -73,6 +74,6 @@
     "icons": 267,
     "overlays": 148,
     "bodies": 117,
-    "forms": 293
+    "forms": 388
   }
 }

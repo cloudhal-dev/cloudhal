@@ -60,6 +60,13 @@ export interface SurfaceNode {
   group?: string;
   /** RFC-0055 §2: on a Pagination, the page's links for its source (`SurfaceContext.paging`). */
   paging?: PaginationLinks;
+  /** RFC-0053 §1: on a field or anything else a Form holds, the Form's id (form mode). */
+  form?: string;
+  /**
+   * RFC-0053 §2: on a Form, what a post names it by, `<node>:<surface>:<component>`; absent when
+   * the render has no node (`MediaContext.forms`).
+   */
+  formRef?: string;
   children: SurfaceNode[];
   /**
    * RFC-0051 §4: children that do not draw, each placed before `children[at]` (at the end when
@@ -239,6 +246,8 @@ export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): S
   const byId = new Map(section.components.map((c) => [c.id, c]));
   const unknown = new Set(check.unknown);
   const live = isInteractive(section);
+  // RFC-0053 §2: the node this render's Forms belong to.
+  const formNode = ctx.media?.forms?.node;
   // RFC-0055 §2: the page's paged source, when it is one of this surface's lists.
   const paging = ctx.paging ?? ctx.media?.paging;
   const pagingOf = (props: Record<string, unknown>) =>
@@ -275,9 +284,10 @@ export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): S
       within?: string | undefined;
       priority?: boolean | undefined;
       group?: string | undefined;
+      form?: string | undefined;
     } = {},
   ): SurfaceNode | undefined => {
-    const { stagger, within, priority, group } = from;
+    const { stagger, within, priority, group, form } = from;
     const c = byId.get(id);
     if (!c || unknown.has(id) || depth > 8 || drops.byId.has(id)) return undefined;
     const index = section.components.indexOf(c);
@@ -317,6 +327,8 @@ export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): S
           priority ||
           (c.component === "Carousel" && c.props?.variant === "hero" && k === c.children?.[0]),
         group: accordion,
+        // RFC-0053 §1: what a Form holds is in form mode, at any depth.
+        form: c.component === "Form" ? id : form,
       });
       if (child) children.push(child);
     }
@@ -325,6 +337,8 @@ export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): S
     const overlay = overlayOf(c, byId, within);
     const tip = c.component === "Button" || c.component === "Link" ? tips.get(id) : undefined;
     const links = c.component === "Pagination" ? pagingOf(props) : undefined;
+    const formRef =
+      c.component === "Form" && formNode ? `${formNode}:${section.id}:${id}` : undefined;
     return {
       id,
       component: c.component,
@@ -334,6 +348,8 @@ export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): S
       ...(priority ? { priority: true } : {}),
       ...(group && c.component === "Disclosure" ? { group } : {}),
       ...(links ? { paging: links } : {}),
+      ...(form ? { form } : {}),
+      ...(formRef ? { formRef } : {}),
       props,
       raw: { ...(c.props ?? {}) },
       ...(live ? { live: true } : {}),
