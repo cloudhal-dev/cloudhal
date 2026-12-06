@@ -17,7 +17,8 @@ export type IssueReason =
   | "missing_id"
   | "overlay_target"
   | "pattern"
-  | "needs_person";
+  | "needs_person"
+  | "form_sensitive_text";
 
 /** Refusals an agent cannot fix by writing differently (RFC-0054 §5). */
 export type NeedsPersonCode =

@@ -73,6 +73,12 @@ export interface MediaContext {
   readonly paging?: SurfacePaging | undefined;
   /** RFC-0055 §3: the page's trail (`routeTrail`), which a Breadcrumb draws. */
   readonly trail?: Trail | undefined;
+  /**
+   * RFC-0053 §2–§3: the page or entry this render draws, whose Forms post as
+   * `<node>:<surface>:<component>`, and whether the site takes posts. A Form without a node, or
+   * while posts are not taken, is drawn disabled (with a note in previews).
+   */
+  readonly forms?: { readonly node?: string | undefined; readonly on?: boolean } | undefined;
 }
 
 export interface ImageAttributeOptions {

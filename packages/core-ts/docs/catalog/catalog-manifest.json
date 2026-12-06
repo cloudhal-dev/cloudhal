@@ -57,9 +57,10 @@
     "TextArea",
     "DateField",
     "Fieldset",
-    "CheckboxGroup"
+    "CheckboxGroup",
+    "Form"
   ],
   "omit": [],
   "blocks": [],
-  "hash": "d028857ba502510145db4d3a2c0682f640c4e2ce61a20db87a0f5cdde0888d03"
+  "hash": "b1df574e082410a5c90ffe1162e40c8e90abeff9927a294bc8f027ce60a185ab"
 }

@@ -21,7 +21,16 @@ export type PrimitiveNode = Pick<SurfaceNode, "id" | "component" | "props" | "ch
   Partial<
     Pick<
       SurfaceNode,
-      "raw" | "live" | "split" | "overlay" | "tip" | "priority" | "group" | "paging"
+      | "raw"
+      | "live"
+      | "split"
+      | "overlay"
+      | "tip"
+      | "priority"
+      | "group"
+      | "paging"
+      | "form"
+      | "formRef"
     >
   >;
 
@@ -121,14 +130,25 @@ export function model(node: Partial<Pick<SurfaceNode, "raw" | "live">>, prop = "
 
 const FILL = new Set<string>(AUTOCOMPLETE_TOKENS);
 
+/** RFC-0053 §1's field name: the key a Form sends the answer under. */
+const FIELD_NAME = /^[a-z][a-z0-9_]{0,31}$/;
+
+/** A field's `name` as an attribute, in a Form only (`node.form`); "" otherwise. */
+export function nameAttr(node: Pick<PrimitiveNode, "props" | "form">): string {
+  const name = node.props.name;
+  return node.form && typeof name === "string" && FIELD_NAME.test(name) ? ` name="${name}"` : "";
+}
+
 /**
  * RFC-0053 §1: a field's `required` (the native attribute: the browser's own validity, read as
  * "required") and, where the control takes it (`fill`), its `autocomplete`, one of the closed
- * tokens. `name` is not drawn in local mode: it is data for stage B's Form.
+ * tokens. Its `name` is drawn only in a Form (`nameAttr`): in local mode it is data, and two
+ * surfaces' radio groups never merge.
  */
-export function formAttrs(props: Readonly<Record<string, unknown>>, fill = true): string {
+export function formAttrs(node: Pick<PrimitiveNode, "props" | "form">, fill = true): string {
+  const { props } = node;
   const token = typeof props.autocomplete === "string" ? props.autocomplete : "";
-  return `${props.required === true ? " required" : ""}${fill && FILL.has(token) ? ` autocomplete="${token}"` : ""}`;
+  return `${nameAttr(node)}${props.required === true ? " required" : ""}${fill && FILL.has(token) ? ` autocomplete="${token}"` : ""}`;
 }
 
 /**

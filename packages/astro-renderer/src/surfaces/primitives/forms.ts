@@ -6,7 +6,7 @@
 import { isDay } from "@cloudhal/core-ts/blocks";
 import { escapeHtml } from "../../markdown.ts";
 import { defineRenderer, specOf } from "../define.ts";
-import { CHILDREN, fieldExtras, formAttrs, model, str } from "../markup.ts";
+import { CHILDREN, fieldExtras, formAttrs, model, nameAttr, str } from "../markup.ts";
 
 const isObj = (o: unknown): o is Record<string, unknown> => typeof o === "object" && o !== null;
 
@@ -25,7 +25,7 @@ export const textAreaHtml = defineRenderer(specOf("TextArea"), (node, ctx) => {
   const min = Number.isInteger(p.minLength) ? ` minlength="${int(p.minLength, 1, max, 1)}"` : "";
   const attrs = ` id="${id}" rows="${int(p.rows, 2, 12, 4)}"${min} maxlength="${max}"`;
   const hint = p.placeholder ? ` placeholder="${escapeHtml(str(p.placeholder))}"` : "";
-  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><textarea${ctx.part("input", attrs)}${hint}${model(node)}${formAttrs(p)}${x.attrs}>\n${escapeHtml(str(p.value))}</textarea>${x.help}${x.error}</label>`;
+  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><textarea${ctx.part("input", attrs)}${hint}${model(node)}${formAttrs(node)}${x.attrs}>\n${escapeHtml(str(p.value))}</textarea>${x.help}${x.error}</label>`;
 });
 
 /** Only a real `YYYY-MM-DD` day reaches the markup, as `value`, `min` or `max`. */
@@ -37,7 +37,7 @@ export const dateFieldHtml = defineRenderer(specOf("DateField"), (node, ctx) => 
     const v = str(p[k]);
     return isDay(v) ? ` ${k}="${v}"` : "";
   };
-  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><input${ctx.part("input", ` type="date" id="${id}"`)}${at("min")}${at("max")} value="${isDay(str(p.value)) ? str(p.value) : ""}"${model(node)}${formAttrs(p)}${x.attrs}>${x.help}${x.error}</label>`;
+  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><input${ctx.part("input", ` type="date" id="${id}"`)}${at("min")}${at("max")} value="${isDay(str(p.value)) ? str(p.value) : ""}"${model(node)}${formAttrs(node)}${x.attrs}>${x.help}${x.error}</label>`;
 });
 
 /**
@@ -61,7 +61,7 @@ export const checkboxGroupHtml = defineRenderer(specOf("CheckboxGroup"), (node, 
     .map((o, i) => {
       const on = chosen.has(str(o.value));
       const state = `${on ? " checked" : ""}${full && !on ? " disabled" : ""}`;
-      return `<label${ctx.part("option", "", i)}><input${ctx.part("input", ` type="checkbox" value="${escapeHtml(str(o.value))}"${state}${bound}${many}`, i)}><span>${escapeHtml(str(o.label))}</span></label>`;
+      return `<label${ctx.part("option", "", i)}><input${ctx.part("input", ` type="checkbox"${nameAttr(node)} value="${escapeHtml(str(o.value))}"${state}${bound}${many}`, i)}><span>${escapeHtml(str(o.label))}</span></label>`;
     })
     .join("");
   return `<fieldset${ctx.part("root", x.attrs)}><legend${ctx.part("label")}>${escapeHtml(str(p.label))}</legend><span${ctx.part("options")}>${boxes}</span>${x.help}${x.error}</fieldset>`;

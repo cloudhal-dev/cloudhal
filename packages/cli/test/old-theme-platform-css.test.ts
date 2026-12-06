@@ -594,6 +594,79 @@ const CATALOG_1_2_FORMS = {
 };
 
 /**
+ * RFC-0053 §1 stage B (catalog 1.2): the Form, styled by slot. No old copy drew these slots, so
+ * every copy gains all of it and nothing it draws today changes.
+ */
+const FORM_NOTE = [
+  "background-color",
+  "border-color",
+  "border-radius",
+  "border-style",
+  "border-width",
+  "color",
+  "display",
+  "margin",
+  "padding-block",
+  "padding-inline",
+];
+const CATALOG_1_2_FORM = {
+  [V2("form")]: ["display", "gap"],
+  [`${V2("form")}:has([data-slot="form-sent"]:target) [data-slot="form-fields"]`]: ["display"],
+  [`${V2("form-sent")}:target`]: FORM_NOTE,
+  [`${V2("form-error")}:target`]: FORM_NOTE,
+  [`${V2("form-busy")}:target`]: FORM_NOTE,
+  [V2("form-fields")]: [
+    "border-style",
+    "border-width",
+    "display",
+    "gap",
+    "margin",
+    "min-width",
+    "padding",
+  ],
+  [`${V2("form-fields")}:disabled [data-slot="form-submit"]`]: ["cursor", "opacity"],
+  [V2("form-off")]: [
+    "background-color",
+    "border-color",
+    "border-radius",
+    "border-style",
+    "border-width",
+    "color",
+    "font-size",
+    "line-height",
+    "margin",
+    "padding-block",
+    "padding-inline",
+  ],
+  [V2("form-privacy")]: ["color", "font-size", "line-height", "margin"],
+  [V2("form-submit")]: [
+    "--tw-font-weight",
+    "background",
+    "border-radius",
+    "border-style",
+    "border-width",
+    "color",
+    "cursor",
+    "font-family",
+    "font-weight",
+    "padding-block",
+    "padding-inline",
+    "width",
+  ],
+  [V2("form-trap")]: [
+    "border-width",
+    "clip-path",
+    "height",
+    "margin",
+    "overflow",
+    "padding",
+    "position",
+    "white-space",
+    "width",
+  ],
+};
+
+/**
  * RFC-0055 §8 (catalog 1.2): Switch, styled by slot. No old copy drew these slots, so every copy
  * gains all of it and nothing it draws today changes.
  */
@@ -750,6 +823,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
     ...CATALOG_1_2_FORMS,
+    ...CATALOG_1_2_FORM,
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
@@ -769,6 +843,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
     ...CATALOG_1_2_FORMS,
+    ...CATALOG_1_2_FORM,
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
@@ -788,6 +863,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
     ...CATALOG_1_2_FORMS,
+    ...CATALOG_1_2_FORM,
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
@@ -807,6 +883,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
     ...CATALOG_1_2_FORMS,
+    ...CATALOG_1_2_FORM,
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,

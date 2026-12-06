@@ -1,0 +1,196 @@
+/**
+ * RFC-0053 §1–§3 stage B (RFC-0057): the Form's markup. A native form posting to the site's own
+ * endpoint, fields named only in form mode, the ref on the send button, the trap field, the
+ * `:target` notes, and fields disabled until the site takes posts (a preview says why).
+ */
+import type { SurfaceComponent, SurfaceSection } from "@cloudhal/core-contracts";
+import { describe, expect, it } from "vitest";
+import type { MediaContext } from "../src/media.ts";
+import { renderSurface } from "../src/surfaces.ts";
+import { parse } from "./gallery/dom.ts";
+
+const FORM = {
+  purpose: "contact",
+  submitLabel: "Send message",
+  successMessage: "Thanks, we answer within two days.",
+  privacyHref: "/privacy",
+};
+
+const FIELDS = [
+  {
+    id: "email",
+    component: "TextField",
+    props: { label: "Email", name: "email", kind: "email", autocomplete: "email", required: true },
+  },
+  { id: "msg", component: "TextArea", props: { label: "Message", name: "message" } },
+  {
+    id: "how",
+    component: "RadioGroup",
+    props: {
+      label: "Reply by",
+      name: "reply",
+      options: [
+        { value: "mail", label: "Mail" },
+        { value: "call", label: "Call" },
+      ],
+    },
+  },
+  {
+    id: "why",
+    component: "CheckboxGroup",
+    props: {
+      label: "About",
+      name: "topics",
+      value: [],
+      options: [
+        { value: "a", label: "A" },
+        { value: "b", label: "B" },
+      ],
+    },
+  },
+  { id: "ok", component: "Checkbox", props: { label: "Call me", name: "call" } },
+];
+
+const section = (props: object = {}, extra: object[] = []) =>
+  ({
+    id: "sec_contact01",
+    kind: "surface",
+    catalog: "blog@1",
+    components: [
+      {
+        id: "root",
+        component: "Stack",
+        children: ["f", ...extra.map((c) => (c as { id: string }).id)],
+      },
+      {
+        id: "f",
+        component: "Form",
+        props: { ...FORM, ...props },
+        children: FIELDS.map((c) => c.id),
+      },
+      ...FIELDS,
+      ...extra,
+    ] as SurfaceComponent[],
+  }) as SurfaceSection;
+
+const draw = (media: MediaContext, props?: object, extra?: object[]) =>
+  parse(renderSurface(section(props, extra), { media }));
+
+const ON: MediaContext = { forms: { node: "page_contact01", on: true } };
+
+describe("Form markup (RFC-0053 stage B)", () => {
+  it("posts to the site's own endpoint, with its ref on the send button", () => {
+    const doc = draw(ON, { redirect: "/thanks" });
+    const form = doc.querySelector('form[data-slot="form"]');
+    expect(form?.getAttribute("method")).toBe("post");
+    expect(form?.getAttribute("action")).toBe("/__cloudhal/forms");
+    expect(form?.getAttribute("data-ch-form")).toBe("page_contact01:sec_contact01:f");
+    expect(form?.getAttribute("data-ch-redirect")).toBe("/thanks");
+    const send = doc.querySelector('[data-slot="form-submit"]');
+    expect(send?.outerHTML).toBe(
+      '<button data-slot="form-submit" type="submit" name="_form" value="page_contact01:sec_contact01:f">Send message</button>',
+    );
+    expect(doc.querySelector('input[type="hidden"]')).toBeNull();
+    expect(doc.querySelector('[data-slot="form-fields"]')?.hasAttribute("disabled")).toBe(false);
+    expect(doc.querySelector('[data-slot="form-privacy"] a')?.getAttribute("href")).toBe(
+      "/privacy",
+    );
+  });
+
+  it("names its fields, and only its fields", () => {
+    const doc = draw(ON, {}, [
+      {
+        id: "loose",
+        component: "TextField",
+        props: { label: "Loose", name: "loose", value: { path: "/x" } },
+      },
+    ]);
+    expect(
+      doc
+        .querySelector('[data-slot="text-field"] input[name="email"]')
+        ?.getAttribute("autocomplete"),
+    ).toBe("email");
+    expect(doc.querySelector('textarea[name="message"]')).not.toBeNull();
+    expect(
+      [...doc.querySelectorAll('input[type="radio"]')].map((r) => r.getAttribute("name")),
+    ).toEqual(["reply", "reply"]);
+    expect(
+      [...doc.querySelectorAll('[data-slot="checkbox-group-input"]')].map((r) =>
+        r.getAttribute("name"),
+      ),
+    ).toEqual(["topics", "topics"]);
+    expect(doc.querySelector('input[type="checkbox"][name="call"]')).not.toBeNull();
+    // Outside the Form, a field keeps local mode: its name is data, not an attribute.
+    expect(doc.querySelector('input[name="loose"]')).toBeNull();
+  });
+
+  it("draws the trap field out of sight, unnamed by assistive technology", () => {
+    const trap = draw(ON).querySelector('[data-slot="form-trap"]');
+    expect(trap?.getAttribute("aria-hidden")).toBe("true");
+    const input = trap?.querySelector("input");
+    expect([
+      input?.getAttribute("name"),
+      input?.getAttribute("tabindex"),
+      input?.getAttribute("autocomplete"),
+    ]).toEqual(["website", "-1", "off"]);
+  });
+
+  it("draws the notes a post returns to, hidden until the URL names them", () => {
+    const doc = draw(ON);
+    const id = doc.querySelector("form")?.getAttribute("id");
+    const notes = [...doc.querySelectorAll('[data-slot^="form-"][hidden]')].map((n) => [
+      n.getAttribute("data-slot"),
+      n.getAttribute("id"),
+      n.getAttribute("role"),
+      n.textContent,
+    ]);
+    expect(notes).toEqual([
+      ["form-sent", `${id}-sent`, "status", FORM.successMessage],
+      ["form-error", `${id}-error`, "alert", "Your answers were not sent. Please try again."],
+      [
+        "form-busy",
+        `${id}-busy`,
+        "alert",
+        "Too many tries right now. Please wait a minute, then send again.",
+      ],
+    ]);
+  });
+
+  it("disables its fields until the site takes posts, and says why in previews", () => {
+    for (const media of [
+      {},
+      { forms: { node: "page_contact01" } },
+      { forms: { on: true } },
+    ] as MediaContext[]) {
+      const doc = draw(media);
+      expect(
+        doc.querySelector('[data-slot="form-fields"]')?.hasAttribute("disabled"),
+        JSON.stringify(media),
+      ).toBe(true);
+      expect(doc.querySelector('[data-slot="form-off"]')).toBeNull();
+    }
+    expect(draw({ forms: { on: true } }).querySelector("[data-ch-form], [name=_form]")).toBeNull();
+    expect(
+      draw({ preview: true, forms: { node: "page_contact01" } }).querySelector(
+        '[data-slot="form-off"]',
+      )?.textContent,
+    ).toBe("Preview: readers can't send this form until the site's forms are turned on.");
+  });
+
+  it("speaks the reader's language", () => {
+    const doc = draw({ ...ON, locale: "tr" });
+    expect(doc.querySelector('[data-slot="form-error"]')?.textContent).toBe(
+      "Yanıtlarınız gönderilemedi. Lütfen yeniden deneyin.",
+    );
+    expect(doc.querySelector('[data-slot="form-privacy"]')?.textContent).toBe(
+      "Yanıtlarınızı nasıl kullanıyoruz",
+    );
+  });
+
+  it("needs no interaction runtime for its fields", () => {
+    const html = renderSurface(section(), { media: ON });
+    expect(html).not.toContain("data-ch-model");
+    expect(html).not.toContain("ch-noscript");
+    expect(html).not.toContain("<script");
+  });
+});

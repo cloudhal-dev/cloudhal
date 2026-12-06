@@ -3,12 +3,14 @@ import type { Section, SurfaceSection } from "@cloudhal/core-contracts";
 import type { PropsIssue } from "../../blocks.ts";
 import { countCalls } from "../bindings/values.ts";
 import type { Catalog } from "../catalog/index.ts";
+import { formModeIds } from "../form-mode.ts";
 import { isObj, SURFACE_LIMITS } from "../shared.ts";
 import { checkCarousels } from "./carousel.ts";
 import { checkChoices } from "./choices.ts";
 import { checkComponent } from "./component.ts";
 import { checkDisplay } from "./display.ts";
 import { checkFields } from "./fields.ts";
+import { checkForms } from "./forms.ts";
 import { indexComponents, linkChildren, unreachableFrom } from "./graph.ts";
 import { checkPagePagination, checkPagination } from "./pagination.ts";
 import { checkData, type SurfaceCheck } from "./props.ts";
@@ -34,6 +36,7 @@ export function checkSurface(surface: SurfaceSection, catalog: Catalog): Surface
       message: `at most ${SURFACE_LIMITS.callsPerSurface} function calls (this surface has ${calls})`,
     });
   const g = indexComponents(components, issues);
+  g.inForm = formModeIds(components);
   components.forEach((c, i) => {
     const at = `/components/${i}`;
     const entry = catalog.get(c.component);
@@ -49,6 +52,7 @@ export function checkSurface(surface: SurfaceSection, catalog: Catalog): Surface
   checkDisplay(components, issues);
   checkChoices(components, issues);
   checkFields(components, issues);
+  checkForms(components, issues);
   checkVideo(components, issues);
   checkTables(components, issues);
   const unreachable = unreachableFrom(g, SURFACE_LIMITS.depth);

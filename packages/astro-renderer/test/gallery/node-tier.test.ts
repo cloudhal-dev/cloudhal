@@ -67,6 +67,12 @@ const DEAD_PROPS: Readonly<Record<string, string>> = {
   "CheckboxGroup.required=true":
     "at least one box: local mode draws nothing (the native attribute would ask for every box); stage B's Form checks it",
   "Dialog.dismiss=any": 'the default (`closedby="any"`)',
+  "Form.purpose=feedback":
+    "what the answers are for: it is sent with them (and picks stage C's notice); the form looks the same",
+  "Form.purpose=quote":
+    "what the answers are for: it is sent with them (and picks stage C's notice); the form looks the same",
+  "Form.purpose=rsvp":
+    "what the answers are for: it is sent with them (and picks stage C's notice); the form looks the same",
   "Progress.format=number": "the default",
   "TextField.kind=text": "the default",
   "Video.playback=controls": "the default",

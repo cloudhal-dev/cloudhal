@@ -1,0 +1,45 @@
+/**
+ * RFC-0053 §1–§3 stage B (RFC-0057): a Form. A native form that posts to the site's own
+ * `/__cloudhal/forms` (never anywhere else: there is no action prop), so it works without scripts.
+ * Its fields draw their `name` (`node.form`, form mode); around them it draws
+ * - the notes a post returns to, hidden until the URL names them: `#<id>-sent` (the
+ *   `successMessage`), `#<id>-error` and `#<id>-busy` (kit words), shown by `:target`;
+ * - `_form`, the ref a post names it by (`<node>:<surface>:<component>`, `node.formRef`), as the
+ *   send button's name and value: the browser sends a submit button's value both when it is
+ *   pressed and when the reader presses Enter in a field, so no hidden input is drawn
+ *   (RFC-0053 §1: no primitive renders one);
+ * - `website`, a trap field out of sight and reach (a filled one is answered and dropped);
+ * - the privacy link and the send button.
+ * Until the site takes posts (`media.forms.on`) and the render knows its node, the fields are
+ * disabled, and a preview says why. `form.1.js` (P7e) reads `data-ch-form` and `data-ch-redirect`.
+ */
+import { isSitePath } from "@cloudhal/core-ts/blocks";
+import { escapeHtml } from "../../markdown.ts";
+import { defineRenderer, specOf } from "../define.ts";
+import { CHILDREN, str } from "../markup.ts";
+
+/** Where every Form posts. */
+export const FORMS_ENDPOINT = "/__cloudhal/forms";
+
+export const formHtml = defineRenderer(specOf("Form"), (node, ctx) => {
+  const { id } = ctx;
+  const p = node.props;
+  const ref = node.formRef ?? "";
+  const on = ref !== "" && ctx.media?.forms?.on === true;
+  const redirect = str(p.redirect);
+  const privacy = str(p.privacyHref);
+  const note = (part: string, text: string) =>
+    `<p${ctx.part(part, ` id="${id}-${part}" tabindex="-1" hidden`)}>${text}</p>`;
+  const notes =
+    note("sent", escapeHtml(str(p.successMessage))) +
+    note("error", ctx.t("formError")) +
+    note("busy", ctx.t("formBusy")) +
+    (!on && ctx.media?.preview ? `<p${ctx.part("off")}>${ctx.t("formOff")}</p>` : "");
+  const attrs = ` id="${id}" method="post" action="${FORMS_ENDPOINT}" accept-charset="utf-8"${ref ? ` data-ch-form="${escapeHtml(ref)}"` : ""}${isSitePath(redirect) ? ` data-ch-redirect="${escapeHtml(redirect)}"` : ""}`;
+  const trap = `<div${ctx.part("trap", ' aria-hidden="true"')}><label>${ctx.t("formTrap")} <input type="text" name="website" value="" tabindex="-1" autocomplete="off"></label></div>`;
+  const link = isSitePath(privacy)
+    ? `<p${ctx.part("privacy")}><a href="${escapeHtml(privacy)}">${ctx.t("formPrivacy")}</a></p>`
+    : "";
+  const send = ` type="submit"${ref ? ` name="_form" value="${escapeHtml(ref)}"` : ""}`;
+  return `<form${ctx.part("root", attrs)}>${notes}<fieldset${ctx.part("fields", on ? "" : " disabled")}>${CHILDREN}${trap}${link}<button${ctx.part("submit", send)}>${escapeHtml(str(p.submitLabel))}</button></fieldset></form>`;
+});
