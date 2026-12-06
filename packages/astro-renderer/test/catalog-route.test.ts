@@ -55,7 +55,7 @@ describe("site Worker catalog handshake", () => {
     const markup = siteMarkup(load);
     for (let i = 0; i < 2; i++) {
       const body = (await (
-        await featuresResponse(get(FEATURES_PATH), true, manifest, markup)
+        await featuresResponse(get(FEATURES_PATH), true, manifest, { markup })
       ).json()) as { catalog: Record<string, unknown> };
       expect(body.catalog).toEqual({
         version: CATALOG_VERSION,
@@ -69,7 +69,7 @@ describe("site Worker catalog handshake", () => {
     const log = vi.fn();
     const broken = siteMarkup(async () => ({ markup: 3 }), log);
     const body = (await (
-      await featuresResponse(get(FEATURES_PATH), true, manifest, broken)
+      await featuresResponse(get(FEATURES_PATH), true, manifest, { markup: broken })
     ).json()) as { catalog: Record<string, unknown> };
     expect(body.catalog).toEqual({ version: CATALOG_VERSION, hash: (await manifest())?.hash });
     expect(log).toHaveBeenCalled();

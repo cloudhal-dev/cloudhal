@@ -2,6 +2,7 @@ import { SqlCommentStore } from "@cloudhal/comments/sql";
 import type { Site } from "@cloudhal/core-contracts";
 import type { SiteGraphStore } from "@cloudhal/core-ts";
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
+import { SqlFormStore } from "@cloudhal/forms/sql";
 import type { SqlDriver } from "@cloudhal/storage";
 import type { CloudhalRendererConfig, VirtualCloudhalConfig } from "./integration.ts";
 import type { PeerEdition } from "./locales.ts";
@@ -170,6 +171,18 @@ export async function commentsBackend(
   if (!config.commentsScript || !config.dataDir || config.comments?.available === false)
     return undefined;
   return { store: new SqlCommentStore((await localStore(config.dataDir)).sql) };
+}
+
+/**
+ * The form settings for pages on Node (`cloudhal dev`; RFC-0057): the local SQLite store, read for
+ * `enabled` only (no keyring: secrets are the endpoint's). Same name and shape as the `workerd`
+ * build, which reads D1 and needs a usable `CLOUDHAL_FORMS_KEY`.
+ */
+export async function formsBackend(
+  config: Partial<CloudhalRendererConfig>,
+): Promise<{ store: SqlFormStore } | undefined> {
+  if (!config.dataDir) return undefined;
+  return { store: new SqlFormStore((await localStore(config.dataDir)).sql) };
 }
 
 /** RFC-0043 §2.5: the `workerd` build's verdict shape, for code importing either build. */

@@ -181,6 +181,8 @@ const DEV_MIDDLEWARE = [
   "csp-middleware",
   // RFC-0043 §1.8: the status pages drawn on demand at `/__cloudhal/status/<state>`.
   "status-middleware",
+  // RFC-0057 §5: reader forms on SQLite (the Site Worker's entry answers them on Cloudflare).
+  "forms-middleware",
 ].map((m) => ({
   entrypoint: `@cloudhal/astro-renderer/${m}`,
   order: "pre" as const,

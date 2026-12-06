@@ -49,6 +49,8 @@
     "./analytics-middleware": "./src/analytics-middleware.ts",
     "./comments": "./src/comments-view.ts",
     "./comments-middleware": "./src/comments-middleware.ts",
+    "./forms-middleware": "./src/forms-middleware.ts",
+    "./forms-node": "./src/forms-node.ts",
     "./embed-middleware": "./src/embed-middleware.ts",
     "./csp-middleware": "./src/csp-middleware.ts",
     "./embeds": "./src/embed-client.ts",
@@ -91,7 +93,8 @@
     "parse5": "catalog:",
     "@cloudhal/analytics": "workspace:*",
     "vite": "catalog:",
-    "@cloudhal/comments": "workspace:*"
+    "@cloudhal/comments": "workspace:*",
+    "@cloudhal/forms": "workspace:*"
   },
   "peerDependencies": {
     "astro": "^7.4.0",
@@ -249,6 +252,14 @@
       "./comments-middleware": {
         "types": "./dist/src/comments-middleware.d.ts",
         "default": "./dist/src/comments-middleware.js"
+      },
+      "./forms-middleware": {
+        "types": "./dist/src/forms-middleware.d.ts",
+        "default": "./dist/src/forms-middleware.js"
+      },
+      "./forms-node": {
+        "types": "./dist/src/forms-node.d.ts",
+        "default": "./dist/src/forms-node.js"
       },
       "./embed-middleware": {
         "types": "./dist/src/embed-middleware.d.ts",

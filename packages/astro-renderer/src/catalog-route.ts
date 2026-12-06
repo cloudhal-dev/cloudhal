@@ -93,21 +93,28 @@ function refused(request: Request, authorized: boolean): Response | undefined {
   return undefined;
 }
 
-/** `GET /__cloudhal/features`; `markup` reads the theme's markup version (`siteMarkup`). */
+/** RFC-0057 §6: the Worker answers reader form posts (a usable `CLOUDHAL_FORMS_KEY`). */
+export const FORMS_FEATURE_VERSION = 1;
+
+/**
+ * `GET /__cloudhal/features`; `markup` reads the theme's markup version (`siteMarkup`), `forms`
+ * says whether this Worker takes reader form posts.
+ */
 export async function featuresResponse(
   request: Request,
   authorized: boolean,
   manifest: () => Promise<CatalogManifest | undefined>,
-  markup?: () => Promise<MarkupVersion | undefined>,
+  more: { markup?: () => Promise<MarkupVersion | undefined>; forms?: boolean } = {},
 ): Promise<Response> {
   const no = refused(request, authorized);
   if (no) return no;
   const m = await manifest();
-  const v = m ? await markup?.() : undefined;
+  const v = m ? await more.markup?.() : undefined;
   return Response.json(
     {
       gates: GATES_FEATURE_VERSION,
       fields: FIELDS_FEATURE_VERSION,
+      ...(more.forms ? { forms: FORMS_FEATURE_VERSION } : {}),
       ...(m
         ? { catalog: { version: m.catalogVersion, hash: m.hash, ...(v ? { markup: v } : {}) } }
         : {}),

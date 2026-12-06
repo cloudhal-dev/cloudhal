@@ -15,11 +15,13 @@ import { SqlCommentStore } from "@cloudhal/comments/sql";
 import type { Site } from "@cloudhal/core-contracts";
 import { type AiSearchEnv, SiteGraphStore, searchProviderFromEnv } from "@cloudhal/core-ts";
 import { edgeMaxAge } from "@cloudhal/core-ts/availability";
+import { SqlFormStore } from "@cloudhal/forms/sql";
 import type { SqlDriver } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
 import { siteCacheTag } from "./cache-tags.ts";
 import { usableCommentsKey } from "./comments.ts";
+import { usableFormsKey } from "./forms.ts";
 import type { CloudhalRendererConfig, VirtualCloudhalConfig } from "./integration.ts";
 import type { PeerEdition } from "./locales.ts";
 import { matchMediaRoute, serveMediaRequest } from "./media-route.ts";
@@ -37,6 +39,8 @@ export interface SiteWorkerEnv extends AiSearchEnv {
   CLOUDHAL_PREVIEW_SECRET?: string;
   /** Reader comments (RFC-0007 §15.4): without a usable key, comments are off. */
   CLOUDHAL_COMMENTS_KEY?: string;
+  /** Reader forms (RFC-0057): the deployment secret the form keys come from; without it forms are off. */
+  CLOUDHAL_FORMS_KEY?: string;
 }
 
 /** Minimal shape of the Astro global the page passes in. */
@@ -307,6 +311,21 @@ export async function commentsBackend(
   if (!config.commentsScript || !usableCommentsKey(e.CLOUDHAL_COMMENTS_KEY)) return undefined;
   commentStore ??= new SqlCommentStore(new D1Driver(e.DB));
   return { store: commentStore };
+}
+
+let formStore: SqlFormStore | undefined;
+
+/**
+ * The form settings for pages on the Site Worker (RFC-0057): D1, read for `enabled` only.
+ * `undefined` without a usable `CLOUDHAL_FORMS_KEY`: forms are off and the entry answers `404`.
+ */
+export async function formsBackend(
+  _config: Partial<CloudhalRendererConfig>,
+): Promise<{ store: SqlFormStore } | undefined> {
+  const e = env as unknown as SiteWorkerEnv;
+  if (!usableFormsKey(e.CLOUDHAL_FORMS_KEY)) return undefined;
+  formStore ??= new SqlFormStore(new D1Driver(e.DB));
+  return { store: formStore };
 }
 
 /**

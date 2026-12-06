@@ -13,7 +13,8 @@
  *   `{ "gates": 2 }` — every public path checks pages' and entries' time gates per request, and
  *   entries' derived gates from a collection's `expiry` (RFC-0042 §3), and caps the edge cache at
  *   the next one. Writers refuse `availability` below 1 and `expiry` below 2. It also reports
- *   `fields` (RFC-0045) and `catalog: { version, hash, markup }` (RFC-0051 §3, RFC-0052 §6).
+ *   `fields` (RFC-0045), `forms` (RFC-0057) and `catalog: { version, hash, markup }` (RFC-0051 §3,
+ *   RFC-0052 §6).
  * - `GET /__cloudhal/catalog` (same token, `no-store`) answers the catalog manifest the admin
  *   builds this Worker's block registry from (`catalog-route.ts`, RFC-0051 §3).
  * - Redirects (RFC-0002) are answered by the routes themselves (real 301s, `no-store` here like
@@ -35,6 +36,10 @@
  *   render the section themselves (`loadComments`, `<Comments />`) and set their own CSP when an
  *   open form uses Turnstile; `withSecurityHeaders` keeps it. All of it is off without a usable
  *   `CLOUDHAL_COMMENTS_KEY` (or when the build has no comments module).
+ * - Reader forms (RFC-0057 §5): `GET /__cloudhal/forms/challenge` and `POST /__cloudhal/forms` are
+ *   answered beside comments (`reader-endpoints.ts`, `forms.ts`): checked against the published
+ *   Form and delivered to the site's destinations, never stored. Off without a usable
+ *   `CLOUDHAL_FORMS_KEY`; `features` then reports no `forms`.
  * - Status pages (RFC-0043 §1): before Astro, the entry decides the site's state — `not-published`
  *   before the first publish, `preview-expired` for a preview token that does not verify,
  *   `unavailable` for a Worker that serves no site — and answers page paths with the renderer's
@@ -61,7 +66,6 @@ import {
   siteState,
   withRequestSite,
 } from "@cloudhal/astro-renderer/runtime";
-import { SqlCommentStore } from "@cloudhal/comments/sql";
 import { RequestMetrics } from "@cloudhal/core-ts";
 import { D1Driver } from "@cloudhal/storage/d1";
 import {
@@ -80,10 +84,11 @@ import {
   siteManifest,
   siteMarkup,
 } from "./catalog-route.ts";
-import { type CommentsRateLimit, isCommentsPath, SiteComments } from "./comments.ts";
 import { addToolsPolicy, SITE_CSP } from "./csp.ts";
 import { EMBED_HEADER, withEmbedFrames } from "./embed-client.ts";
+import { usableFormsKey } from "./forms.ts";
 import { hostRedirect, type RedirectEnv } from "./host-redirect.ts";
+import { ReaderEndpoints, type ReaderEnv } from "./reader-endpoints.ts";
 import { PREVIEW_PARAM } from "./resolver.ts";
 import { SearchLimiter, searchCost } from "./search-limit.ts";
 import {
@@ -106,7 +111,7 @@ import { renderStatus, themeStatusHook } from "./status-hook.ts";
 import type { SiteState } from "./status-page.ts";
 import { statusInput } from "./status-serve.ts";
 
-interface Env extends RedirectEnv {
+interface Env extends RedirectEnv, ReaderEnv {
   CLOUDHAL_SITE_ID?: string;
   /**
    * RFC-0034 §4: the sites a multi-site Worker serves (comma-separated); the hostname picks one
@@ -136,17 +141,6 @@ interface Env extends RedirectEnv {
    * host. Requests that arrive on a `*.workers.dev` host are always accepted as the site's own.
    */
   CLOUDHAL_SITE_HOSTS?: string;
-  /**
-   * Reader comments (RFC-0007 §15.4): the deployment secret the comment keys are derived from
-   * (proof-of-work MACs, email encryption and hashes, stored owner secrets). Without it — or with
-   * fewer than 32 characters — comments are off: the endpoints answer `404`, pages show none.
-   */
-  CLOUDHAL_COMMENTS_KEY?: string;
-  /**
-   * Optional Workers Rate Limiting binding (`comments.rateLimit` in cloudhal.json, RFC-0007 §6.5):
-   * submissions per client across isolates, keyed by an HMAC under `CLOUDHAL_COMMENTS_KEY`.
-   */
-  COMMENTS_RL?: CommentsRateLimit;
   [binding: string]: unknown;
 }
 
@@ -182,7 +176,6 @@ class PendingWrites {
 const pendingWrites = new PendingWrites();
 /** Per site the isolate has served (one on a single-site Worker). */
 const analyticsBySite = new Map<string, SiteAnalytics>();
-const commentsBySite = new Map<string, SiteComments>();
 let dispatch: SiteDispatch | undefined;
 /** RFC-0043 §1.7: the theme's `statusPage` hook, loaded the first time a status page is drawn. */
 const statusHook = themeStatusHook(loadTheme, (m, e) => console.error(m, e));
@@ -206,31 +199,14 @@ async function siteHosts(env: Env, siteId: string): Promise<string[]> {
   return [...parseHosts(env.CLOUDHAL_SITE_HOSTS), ...((await dispatch?.hosts(siteId)) ?? [])];
 }
 
-/** One per site and isolate: keys, limits, today's count, replay cache, settings and pointer. */
-async function siteComments(env: Env, siteId: string): Promise<SiteComments> {
-  const known = commentsBySite.get(siteId);
-  if (known) return known;
-  const { sql, site, snapshot } = analyticsBackend(siteId);
-  let store: SqlCommentStore | undefined;
-  const comments = new SiteComments({
-    siteId,
-    secret: env.CLOUDHAL_COMMENTS_KEY,
-    // the integration built the module only when `comments.available` is not false
-    available: Boolean(config.commentsScript),
-    store: async () => {
-      store ??= new SqlCommentStore(sql());
-      return store;
-    },
-    site,
-    snapshot,
-    hosts: await siteHosts(env, siteId),
-    acceptRequestHost: (host) => host.endsWith(".workers.dev"),
-    rateLimit: env.COMMENTS_RL,
-    onError: (m, e) => console.error(m, e),
-  });
-  commentsBySite.set(siteId, comments);
-  return comments;
-}
+/** One per isolate: reader comments and forms, per site (`reader-endpoints.ts`). */
+const reader = new ReaderEndpoints({
+  // the integration built the module only when `comments.available` is not false
+  commentsAvailable: Boolean(config.commentsScript),
+  backend: (siteId) => analyticsBackend(siteId),
+  hosts: (env, siteId) => siteHosts(env as Env, siteId),
+  onError: (m, e) => console.error(m, e),
+});
 
 /** One per site and isolate: settings, pointer, rate limits and the render sampler. */
 async function siteAnalytics(env: Env, siteId: string): Promise<SiteAnalytics> {
@@ -377,7 +353,7 @@ async function purge(
   for (const id of only ? [only] : d.siteIds) {
     resetSource(id);
     analyticsBySite.get(id)?.reset();
-    commentsBySite.get(id)?.reset();
+    reader.reset(id);
   }
   if (!tags && d.multi)
     tags = (only ? [only] : [...d.siteIds]).map((id) => `${CACHE_TAG_PREFIX}${id}`).slice(0, 100);
@@ -507,20 +483,9 @@ async function serveSite(
     pendingWrites.flush(ctx);
     return answer;
   }
-  // Reader comments (RFC-0007 §6.1): before Astro, never cached; `404` while comments are off.
-  if (isCommentsPath(url.pathname)) {
-    if (!siteId)
-      return Response.json(
-        { error: "not_found" },
-        { status: 404, headers: { "cache-control": "no-store" } },
-      );
-    // CF-Connecting-IP is set by Cloudflare's edge (a client's own value is overwritten).
-    return (await (
-      await siteComments(env, siteId)
-    ).handle(request, {
-      clientAddress: request.headers.get("cf-connecting-ip") ?? undefined,
-    })) as Response;
-  }
+  // Reader comments and forms (RFC-0007 §6.1, RFC-0057 §5): before Astro, never cached.
+  const answer = await reader.answer(request, env, siteId);
+  if (answer) return answer;
   // Site search (RFC-0019 §3, RFC-0029 §5): per-client limit before anything renders; the
   // modal's endpoint answers in JSON.
   const cost = searchCost(url.pathname);
@@ -635,7 +600,10 @@ export function createSiteWorker(options: { siteId?: string } = {}) {
     const url = new URL(request.url);
     if (url.pathname === "/__cloudhal/purge") return purge(request, env, options.siteId);
     if (url.pathname === FEATURES_PATH)
-      return featuresResponse(request, fromAdmin(request, env), manifest, markup);
+      return featuresResponse(request, fromAdmin(request, env), manifest, {
+        markup,
+        forms: usableFormsKey(env.CLOUDHAL_FORMS_KEY),
+      });
     if (url.pathname === CATALOG_PATH)
       return catalogResponse(request, fromAdmin(request, env), manifest);
     if (url.pathname === "/__cloudhal/metrics") return metricsJson(request, env, metrics);
