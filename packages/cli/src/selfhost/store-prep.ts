@@ -8,7 +8,7 @@
 import { ensureBucket, ensureLifecycle, type S3Target } from "./s3.ts";
 import type { Env, SelfhostSettings } from "./settings.ts";
 
-const off = (v: string | undefined) => /^(0|off|false|no)$/i.test((v ?? "").trim());
+export const off = (v: string | undefined) => /^(0|off|false|no)$/i.test((v ?? "").trim());
 
 export function storeTarget(s: SelfhostSettings, env: Env): S3Target | undefined {
   if (!env.AWS_ACCESS_KEY_ID || !env.AWS_SECRET_ACCESS_KEY) return undefined;

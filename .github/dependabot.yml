@@ -26,20 +26,15 @@ updates:
       codeql-action: { patterns: ["github/codeql-action", "github/codeql-action/*"] }
   # The self-host image's workerd (ADR-0047): the version and every platform's checksum in one
   # weekly PR, which docker.yml gates (store conformance, the docker, Swarm and Helm smokes, the
-  # cluster failover test). Not the Miniflare pin of the test suites (ADR-0012), which lives in the
+  # cluster failover test, and the upgrade test from the previous release's bucket, #414). A
+  # bump's diff under src/workerd/server/cluster/ is also read for bucket key or record changes
+  # (ADR-0047 addendum). Not the Miniflare pin of the test suites (ADR-0012), which lives in the
   # root workspace.
   - package-ecosystem: npm
     directory: /deploy/docker/workerd
     schedule: { interval: weekly }
     allow:
       - dependency-name: workerd
-    ignore:
-      # Held (#414, ADR-0047 addendum): 1.20261202.1 renamed the cluster's per-object bucket record
-      # (own.json -> leader.json) and reads no old one, so an existing installation would start on
-      # an empty database. The gates above all start from an empty bucket and cannot see it. Lift
-      # this in the PR that ships the bucket migration, the startup guard and the upgrade smoke.
-      - dependency-name: workerd
-        versions: [">=1.20261202.1"]
     commit-message: { prefix: "build(docker)" }
   # The self-host image's base image and the compose file's Caddy (docs/guides/self-host.md).
   - package-ecosystem: docker

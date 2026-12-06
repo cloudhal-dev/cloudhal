@@ -117,7 +117,7 @@ export function resolveSecretFiles(
   return out;
 }
 
-const truthy = (v: string | undefined) => /^(1|true|yes|on)$/i.test((v ?? "").trim());
+export const truthy = (v: string | undefined) => /^(1|true|yes|on)$/i.test((v ?? "").trim());
 
 function port(env: Env, name: string, fallback: number): number {
   const raw = env[name];
@@ -151,6 +151,12 @@ function problems(env: Env): string[] {
   return out;
 }
 
+/** `CLOUDHAL_S3_PREFIX` without leading slashes, ending with `/` when not empty. */
+export function storePrefix(raw: string | undefined): string {
+  const prefix = (raw ?? "").replace(/^\/+/, "");
+  return prefix === "" || prefix.endsWith("/") ? prefix : `${prefix}/`;
+}
+
 /** The settings, or one error listing every problem. `env` has its `_FILE`s resolved. */
 export function readSettings(
   env: Env,
@@ -166,14 +172,13 @@ export function readSettings(
   const metricsToken = readMetricsToken(env, found);
   if (found.length > 0)
     throw new Error(`the self-host settings are incomplete:\n  - ${found.join("\n  - ")}`);
-  const prefix = (env.CLOUDHAL_S3_PREFIX ?? "").replace(/^\/+/, "");
   const adminVars: Record<string, string> = {};
   for (const name of PASSED_VARS) if (env[name]) adminVars[name] = env[name] as string;
   return {
     s3: {
       endpoint: env.CLOUDHAL_S3_ENDPOINT as string,
       bucket: env.CLOUDHAL_S3_BUCKET as string,
-      prefix: prefix === "" || prefix.endsWith("/") ? prefix : `${prefix}/`,
+      prefix: storePrefix(env.CLOUDHAL_S3_PREFIX),
       region: env.CLOUDHAL_S3_REGION || "us-east-1",
     },
     cluster: {
