@@ -2,7 +2,7 @@
 /**
  * RFC-0055 P5g-a: a sortable Table. The server draws the rows in `sort`'s order (typed values by
  * value, text by `Intl.Collator`, empty cells last) with `aria-sort` on that column's header alone,
- * and that order is final with JavaScript off. `table.1.js` (`runtime-src/table.ts`) puts a button
+ * and that order is final with JavaScript off. `table.<n>.js` (`runtime-src/table.ts`) puts a button
  * in each sortable header, sorts the rows in place, moves `aria-sort` and says the new order in the
  * table's status line. A table with neither prop draws as before.
  */
@@ -59,10 +59,17 @@ const firstColumn = () =>
 const names = (html: string) =>
   [...html.matchAll(/<tr[^>]*><td data-label="Plan"[^>]*>([^<]*)</g)].map((m) => m[1]);
 
-function mount(props: Record<string, unknown>): void {
+/** Runs the served module as a browser does: a fresh module each time (a cache-busting comment). */
+let loads = 0;
+const runModule = () =>
+  import(
+    /* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(`${clientModule("table").code}\n//${++loads}`).toString("base64")}`
+  );
+
+async function mount(props: Record<string, unknown>): Promise<void> {
   dom.document.body.innerHTML = draw(props);
   for (const script of dom.document.querySelectorAll("script")) script.remove();
-  new Function(clientModule("table").code)();
+  await runModule();
 }
 
 afterEach(() => {
@@ -107,7 +114,7 @@ describe("Table sort on the server (RFC-0055 §10)", () => {
     expect(up).not.toMatch(/data-label="(Plan|Since)"[^>]*data-ch-key/);
   });
 
-  it("loads table.1.js and draws the status line only for a sortable table", () => {
+  it("loads table module and draws the status line only for a sortable table", () => {
     const sortable = draw();
     expect(sortable).toContain(
       `<script type="module" src="${clientModule("table").path}"></script>`,
@@ -116,14 +123,14 @@ describe("Table sort on the server (RFC-0055 §10)", () => {
       '<span data-slot="table-status" role="status" data-ch-ascending="Sorted by {column}, ascending" data-ch-descending="Sorted by {column}, descending"></span>',
     );
     const plain = draw({ columns: COLUMNS.map(({ sortable: _, ...c }) => c) });
-    expect(plain).not.toContain("table.1.js");
+    expect(plain).not.toContain("table module");
     expect(plain).not.toMatch(/table-status|data-ch-sortable|data-ch-key|aria-sort/);
     // a sorted table nobody may re-sort needs no module
     const fixed = draw({
       columns: COLUMNS.map(({ sortable: _, ...c }) => c),
       sort: { field: "price", order: "descending" },
     });
-    expect(fixed).not.toContain("table.1.js");
+    expect(fixed).not.toContain("table module");
     expect(fixed).toContain('aria-sort="descending"');
     expect(draw({}, "tr")).toContain(
       'data-ch-ascending="{column} sütununa göre artan sırada sıralandı"',
@@ -131,9 +138,9 @@ describe("Table sort on the server (RFC-0055 §10)", () => {
   });
 });
 
-describe("the table module (table.1.js)", () => {
-  it("wraps each sortable header in a button and sorts in place, as the server does", () => {
-    mount({ sort: { field: "price", order: "ascending" } });
+describe("the table module (table.<n>.js)", () => {
+  it("wraps each sortable header in a button and sorts in place, as the server does", async () => {
+    await mount({ sort: { field: "price", order: "ascending" } });
     const buttons = [...dom.document.querySelectorAll('[data-slot="table-sort"]')];
     expect(buttons.map((b) => b.textContent)).toEqual(["Plan", "Price"]);
     expect(buttons.every((b) => b.getAttribute("type") === "button")).toBe(true);
@@ -161,9 +168,9 @@ describe("the table module (table.1.js)", () => {
     expect([...dom.document.querySelectorAll("th button")]).toHaveLength(2);
   });
 
-  it("binds once when loaded under two names, and never writes HTML", () => {
-    mount({});
-    new Function(clientModule("table").code)();
+  it("binds once when loaded under two names, and never writes HTML", async () => {
+    await mount({});
+    await runModule();
     expect([...dom.document.querySelectorAll('[data-slot="table-sort"]')]).toHaveLength(2);
     expect(clientModule("table").code).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|eval/);
   });

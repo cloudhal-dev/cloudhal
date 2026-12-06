@@ -16,7 +16,7 @@ import { GALLERY_MEDIA, galleryHtml } from "./gallery/primitive-gallery.ts";
 
 /** Chart parts drawn by `chartInner`, whose bytes are the served `chart.1.js` (slotted in P2). */
 const CHART_INNER = new Set(["legend", "swatch", "svg", "grid", "tick", "total", "empty", "data"]);
-/** Parts only a runtime module draws: a sortable Table's header button (table.1.js). */
+/** Parts only a runtime module draws: a sortable Table's header button (the table module). */
 const MODULE_PARTS = new Set(["table-sort"]);
 /** Roots whose tag the props choose (`level`, `ordered`, `href`, an action). */
 const OTHER_TAGS: Readonly<Record<string, readonly string[]>> = {

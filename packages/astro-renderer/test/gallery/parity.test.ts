@@ -6,14 +6,19 @@
  * DOM (roles, `aria-*`, `tabindex`, `hidden`, slots, presence and native states) is compared with
  * the server's. The server only draws the initial state, so the test asserts the invariants (the
  * same slots, no role or name lost) and pins the exact difference: what the module adds.
- * Focus, the top layer and `interestfor` are the Chrome tier's (happy-dom has none of them).
+ * A live Table (RFC-0055 §10): a Toggle read through `choose` redraws its rows, which must equal
+ * the server's rows for the new data. Focus, the top layer and `interestfor` are the Chrome
+ * tier's (happy-dom has none of them).
  */
+import type { SurfaceSection } from "@cloudhal/core-contracts";
 import type { MarkupVersion } from "@cloudhal/core-ts/surfaces";
 import type { Element } from "happy-dom";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CLIENT_MODULES } from "../../src/client-modules/registry.ts";
+import { renderSurface } from "../../src/surfaces.ts";
 import { accessibleName, all, ariaSnapshot, isInteractive, parse } from "./dom.ts";
 import { galleryCases, renderCase } from "./gallery.ts";
+import { GALLERY_MEDIA, LIVE_TABLE } from "./primitive-gallery.ts";
 
 /** The happy-dom globals these tests use (the package's types have no DOM lib). */
 const dom = globalThis as unknown as {
@@ -221,5 +226,49 @@ describe("server/runtime parity: Tabs in markup 2 (RFC-0052 §6, §8)", () => {
     expect(minus(before, ariaSnapshot(body()))).toEqual([
       "div[tabs-list] data-ch-pending role=tablist",
     ]);
+  });
+});
+
+describe("server/runtime parity: a live Table (RFC-0055 §10)", () => {
+  it("redraws the rows through surface.12 and the table module as the server draws them", async () => {
+    const draw = (billing: string) =>
+      renderSurface({ ...LIVE_TABLE, data: { ...LIVE_TABLE.data, billing } } as SurfaceSection, {
+        media: GALLERY_MEDIA,
+      });
+    const html = draw("monthly");
+    mount(html);
+    // The runtime is a constant string run as a function body, which can't `import()` here: its
+    // import of the table module goes through a hook that imports the served code.
+    const table = CLIENT_MODULES.find((m) => m.name === "table");
+    const surface = CLIENT_MODULES.find((m) => m.name === "surface");
+    if (!table || !surface) throw new Error("no table or surface module");
+    const hook = globalThis as unknown as { chTable: () => Promise<unknown> };
+    hook.chTable = () =>
+      import(
+        /* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(`${table.code}\n//parity`).toString("base64")}`
+      );
+    new Function(surface.code.replace(`import("${table.path}")`, "globalThis.chTable()"))();
+    const sorts = () => all(body()).filter((el) => el.getAttribute("data-slot") === "table-sort");
+    await vi.waitFor(() => expect(sorts()).toHaveLength(2));
+
+    const yearly = all(body()).find((el) => el.getAttribute("value") === "yearly") as unknown as {
+      checked: boolean;
+      dispatchEvent(e: Event): boolean;
+    };
+    yearly.checked = true;
+    yearly.dispatchEvent(new Event("change", { bubbles: true }));
+    const tbody = (root: Element) => root.querySelector("tbody")?.innerHTML;
+    const server = parse(draw("yearly"));
+    await vi.waitFor(() => expect(tbody(body())).toBe(tbody(server)));
+    // the table's header, caption and status line stay; only the sort buttons are the module's
+    // (the Toggle's checked state is a property here, not the server's attribute: left out)
+    const tableOf = (root: Element) => root.querySelector('[data-slot="table"]') as Element;
+    const before = ariaSnapshot(tableOf(server));
+    const after = ariaSnapshot(tableOf(body()));
+    expect(minus(after, before)).toEqual([
+      'button[table-sort] name="Plan"',
+      'button[table-sort] name="Price"',
+    ]);
+    expect(minus(before, after)).toEqual([]);
   });
 });
