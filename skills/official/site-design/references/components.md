@@ -89,6 +89,8 @@ Pick a component by what the reader needs to do, then read its reference (`get_c
   - not for: asking readers for a score → a form (RFC-0053); a measurement in a range → Meter
 - show a person's photo or initials by their name → **Avatar**
   - not for: a logo or any other picture → Image
+- play a video from the media library → **Video**
+  - not for: YouTube or Vimeo → the embed block; a still image → Image
 
 ## Decide
 

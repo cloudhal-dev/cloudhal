@@ -50,6 +50,7 @@ Surfaces are page sections written as data (RFC-0020). Agents read the catalog t
 - [Meter](components/Meter.md): show a measurement within a known range
 - [Rating](components/Rating.md): show a star score a source gives
 - [Avatar](components/Avatar.md): show a person's photo or initials by their name
+- [Video](components/Video.md): play a video from the media library
 
 ## Decide
 

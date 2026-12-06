@@ -23,8 +23,32 @@ const ASSET = {
   status: "active",
 };
 
+/** RFC-0055 §9: a Video's file and its English captions (the example's `ast_example02`/`03`). */
+const FILM = {
+  ...ASSET,
+  id: "ast_example02",
+  kind: "video",
+  mediaType: "video/mp4",
+  slug: "launch-film",
+  image: undefined,
+  sha256: "cd".repeat(32),
+};
+const CAPTIONS = {
+  ...ASSET,
+  id: "ast_example03",
+  kind: "document",
+  mediaType: "text/vtt",
+  slug: "launch-film-en",
+  image: undefined,
+  sha256: "ef".repeat(32),
+};
+
 export const GALLERY_MEDIA: MediaContext = {
-  assets: new Map([["ast_example01", ASSET as never]]) as never,
+  assets: new Map([
+    ["ast_example01", ASSET as never],
+    ["ast_example02", FILM as never],
+    ["ast_example03", CAPTIONS as never],
+  ]) as never,
   // RFC-0055 §3: the page's trail a Breadcrumb draws (`routeTrail`), its own `items` in the middle.
   trail: [
     { name: "Gallery", href: "/" },
@@ -79,7 +103,11 @@ export function exampleGallery(media: MediaContext = GALLERY_MEDIA): string {
             : // and a Switch's help line the example leaves out
               s.name === "Switch"
               ? draw(s.name, { ...s.example.props, help: "Prices are per year." })
-              : ""
+              : // a Video's visible caption, and its ambient playback
+                s.name === "Video"
+                ? draw(s.name, { ...s.example.props, caption: "Two minutes." }) +
+                  draw(s.name, { ...s.example.props, playback: "ambient" })
+                : ""
       }`,
   ).join("\n");
 }

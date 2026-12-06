@@ -358,7 +358,7 @@ describe("motion presets (RFC-0024 24a)", () => {
       '<div data-ch-reveal="fade" data-ch-speed="slow" data-ch-d="1" class="ch-card" data-slot="card">',
     );
     expect(html).toContain(
-      '<script type="module" src="/_cloudhal/motion.5.js"></script></section>',
+      '<script type="module" src="/_cloudhal/motion.6.js"></script></section>',
     );
   });
 
@@ -422,7 +422,7 @@ describe("scroll effects and scroll stories (RFC-0024 24b)", () => {
     expect(html).toContain('data-ch-scroll="parallax" data-ch-dep="-2"');
     // the story writes into the data, so the surface is live, and the motion module observes it
     expect(html).toContain('data-ch-surface="ch-sec_surface0001"');
-    expect(html).toContain('<script type="module" src="/_cloudhal/motion.5.js"></script>');
+    expect(html).toContain('<script type="module" src="/_cloudhal/motion.6.js"></script>');
   });
 });
 
@@ -503,7 +503,7 @@ describe("kinetic type, marquees, counters and loops (RFC-0024 24c)", () => {
     );
     expect(html).toContain('data-ch-loop="float"');
     expect(html).toContain(
-      '<button type="button" class="ch-motion-toggle" data-ch-motion-toggle aria-pressed="false">Pause motion</button><script type="module" src="/_cloudhal/motion.5.js"></script>',
+      '<button type="button" class="ch-motion-toggle" data-ch-motion-toggle aria-pressed="false">Pause motion</button><script type="module" src="/_cloudhal/motion.6.js"></script>',
     );
     // in Turkish, and no control where nothing loops
     const tr = renderSurface(

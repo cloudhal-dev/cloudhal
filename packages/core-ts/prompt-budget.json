@@ -1,7 +1,7 @@
 {
-  "index": 841,
-  "core": 3330,
-  "full": 10952,
+  "index": 857,
+  "core": 3346,
+  "full": 11260,
   "chunks": {
     "Stack": 68,
     "Row": 98,
@@ -54,6 +54,7 @@
     "Rating": 179,
     "Avatar": 141,
     "Switch": 139,
+    "Video": 292,
     "callout": 65,
     "button": 68,
     "embed": 75,

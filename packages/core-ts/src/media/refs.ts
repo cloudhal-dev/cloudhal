@@ -5,6 +5,12 @@
  */
 import type { Asset, ContentEntry, ImageRef, Page, Site, Term } from "@cloudhal/core-contracts";
 import { Lexer, type Token, type Tokens } from "marked";
+import {
+  type AssetExpect,
+  markdownAssetUses,
+  regionAssetUses,
+  sectionAssetUses,
+} from "./surface-refs.ts";
 import { assetUrl } from "./types.ts";
 
 /** `asset:<id>`, exactly: lower-case scheme, no path, query, fragment or whitespace (§7.6). */
@@ -14,6 +20,8 @@ export interface AssetRefUse {
   readonly assetId: string;
   /** The slot: `coverImage`, `seo.ogImage`, `sections.<id>.image`, `body`, `brand.logo`… */
   readonly field: string;
+  /** What the file must be (RFC-0055 §9: a Video's files), checked by `checkAssetKinds`. */
+  readonly expect?: AssetExpect;
 }
 
 /** The site counts for its brand's logos (RFC-0025). */
@@ -115,16 +123,25 @@ export function assetRefsOf(kind: string, node: unknown): AssetRefUse[] {
   const n = node as RefNode;
   const seen = new Set<string>();
   const out: AssetRefUse[] = [];
-  const add = (assetId: string, field: string) => {
+  const add = (assetId: string, field: string, expect?: AssetExpect) => {
     const key = `${assetId}\n${field}`;
     if (seen.has(key)) return;
     seen.add(key);
-    out.push({ assetId, field });
+    out.push(expect ? { assetId, field, expect } : { assetId, field });
   };
   for (const slot of imageSlots(kind, n)) if (slot.ref.assetId) add(slot.ref.assetId, slot.field);
   for (const slot of markdownSlots(kind, n))
     for (const id of markdownAssetIds(slot.text)) add(id, slot.field);
+  for (const u of surfaceAssetUses(kind, n)) add(u.assetId, u.field, u.expect);
   return out.sort((a, b) => a.assetId.localeCompare(b.assetId) || a.field.localeCompare(b.field));
+}
+
+/** A node's Video files (RFC-0055 §9): page sections, an entry's body, the site's footer region. */
+function surfaceAssetUses(kind: RefKind, node: RefNode) {
+  if (kind === "page") return sectionAssetUses((node as Page).sections);
+  if (kind === "site") return regionAssetUses((node as Site).chrome?.footer?.region);
+  const body = kind === "contentEntry" ? (node as ContentEntry).body : undefined;
+  return body?.format === "markdown" ? markdownAssetUses(body.value, "body") : [];
 }
 
 /**

@@ -235,9 +235,14 @@ export function usesMotion(section: Pick<SurfaceSection, "components">): boolean
       c.component === "Marquee" ||
       c.component === "Counter" ||
       (c.component === "Heading" && isObj(c.props) && c.props.effect === "rotate-words") ||
+      ambientVideo(c) ||
       (isObj(c.props) && isObj(c.props.ambient)),
   );
 }
+
+/** RFC-0055 §9: an ambient Video, started and stopped by the motion module only. */
+const ambientVideo = (c: SurfaceSection["components"][number]) =>
+  c.component === "Video" && isObj(c.props) && c.props.playback === "ambient";
 
 /**
  * Whether a surface moves on its own for more than 5 seconds (a marquee, rotating words, a loop),
@@ -249,6 +254,7 @@ export function surfaceLoops(section: Pick<SurfaceSection, "components">): boole
       c.component === "Marquee" ||
       (c.component === "Heading" && isObj(c.props) && c.props.effect === "rotate-words") ||
       (isObj(c.motion) && typeof c.motion.loop === "string") ||
+      ambientVideo(c) ||
       (isObj(c.props) && isObj(c.props.ambient)),
   );
 }

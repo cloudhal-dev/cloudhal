@@ -37,6 +37,7 @@ import {
   sectionUses,
 } from "../surfaces/catalog/uses.ts";
 import { type CatalogFinding, judgeUses } from "../surfaces/catalog/verdict.ts";
+import { checkCaptions } from "./caption-check.ts";
 import type { StoreContext } from "./context.ts";
 import type { CatalogWriteOptions, UnknownComponents } from "./types.ts";
 import { checkBodyDirectives, checkComponentSections } from "./validation.ts";
@@ -46,6 +47,8 @@ export interface CatalogWrite {
   readonly siteId: string;
   /** Opens refusal messages: `page <id>`, `body`, `chrome.footer.region`. */
   readonly where: string;
+  /** The node's language: a `controls` video needs captions in it (RFC-0055 §9). */
+  readonly locale?: string;
   /** Sections as written (migrated), with the stored node's (as stored). */
   readonly sections?: {
     readonly next: readonly Section[];
@@ -133,6 +136,7 @@ export async function checkCatalog(
   if (w.sections) checkComponentSections(catalog, w.sections.next, w.where, changed);
   if (w.markdown && w.markdown.next !== w.markdown.stored)
     checkBodyDirectives(catalog, w.markdown.next, w.where);
+  checkCaptions({ ...w, changed });
   options.onCatalog?.({ warnings: verdict.warnings, unknownBlocks: unknownNames(catalog, w) });
 }
 
@@ -156,5 +160,6 @@ export function checkEntryBody(
   const { draft, stored } = entry;
   const before = stored?.body.format === "markdown" ? stored.body.value : undefined;
   const markdown = { next: draft.body.value, stored: before, path: "/body/value" };
-  return checkCatalog(ctx, { siteId: draft.siteId, where: "body", markdown }, options);
+  const write = { siteId: draft.siteId, where: "body", locale: draft.locale, markdown };
+  return checkCatalog(ctx, write, options);
 }
