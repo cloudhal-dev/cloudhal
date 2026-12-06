@@ -57,6 +57,8 @@
   "formOff": "Vorschau: Leser können dieses Formular erst senden, wenn die Formulare der Website eingeschaltet sind.",
   "formPrivacy": "Wie wir Ihre Antworten verwenden",
   "formTrap": "Dieses Feld leer lassen",
+  "formFieldMissing": "Bitte beantworten Sie dies.",
+  "formFieldInvalid": "Bitte prüfen Sie diese Antwort.",
   "needsJavaScript": "Dieses Werkzeug benötigt JavaScript zum Berechnen.",
   "pauseMotion": "Bewegung anhalten",
   "footnotes": "Fußnoten",

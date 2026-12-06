@@ -57,6 +57,8 @@
   "formOff": "Pratinjau: pembaca belum dapat mengirim formulir ini sampai formulir situs diaktifkan.",
   "formPrivacy": "Cara kami menggunakan jawaban Anda",
   "formTrap": "Biarkan kolom ini kosong",
+  "formFieldMissing": "Harap jawab ini.",
+  "formFieldInvalid": "Harap periksa jawaban ini.",
   "needsJavaScript": "Alat ini memerlukan JavaScript untuk menghitung.",
   "pauseMotion": "Jeda gerakan",
   "footnotes": "Catatan kaki",

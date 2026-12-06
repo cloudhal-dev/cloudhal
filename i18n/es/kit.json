@@ -57,6 +57,8 @@
   "formOff": "Vista previa: los lectores no pueden enviar este formulario hasta que se activen los formularios del sitio.",
   "formPrivacy": "Cómo usamos tus respuestas",
   "formTrap": "Deja este campo vacío",
+  "formFieldMissing": "Responda a esto, por favor.",
+  "formFieldInvalid": "Revise esta respuesta, por favor.",
   "needsJavaScript": "Esta herramienta necesita JavaScript para calcular.",
   "pauseMotion": "Pausar el movimiento",
   "footnotes": "Notas al pie",

@@ -57,6 +57,8 @@
   "formOff": "Podgląd: czytelnicy nie mogą wysłać tego formularza, dopóki formularze witryny nie zostaną włączone.",
   "formPrivacy": "Jak wykorzystujemy Twoje odpowiedzi",
   "formTrap": "Pozostaw to pole puste",
+  "formFieldMissing": "Prosimy odpowiedzieć na to pytanie.",
+  "formFieldInvalid": "Prosimy sprawdzić tę odpowiedź.",
   "needsJavaScript": "To narzędzie potrzebuje JavaScriptu do obliczeń.",
   "pauseMotion": "Wstrzymaj animacje",
   "footnotes": "Przypisy",

@@ -16756,6 +16756,14 @@
     "en": "Leave this field empty",
     "note": "The label of a hidden trap field that people never see; only bots fill it in."
   },
+  "formFieldMissing": {
+    "en": "Please answer this.",
+    "note": "Under a form field the reader left empty but must answer (shown by the form module)."
+  },
+  "formFieldInvalid": {
+    "en": "Please check this answer.",
+    "note": "Under a form field whose answer the site could not take (too long, not an address, …)."
+  },
   "needsJavaScript": {
     "en": "This tool needs JavaScript to calculate.",
     "note": "Shown only where JavaScript is off, under a calculator or another tool with fields."

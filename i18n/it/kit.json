@@ -57,6 +57,8 @@
   "formOff": "Anteprima: i lettori non possono inviare questo modulo finché i moduli del sito non sono attivi.",
   "formPrivacy": "Come usiamo le tue risposte",
   "formTrap": "Lascia vuoto questo campo",
+  "formFieldMissing": "Rispondi a questa domanda.",
+  "formFieldInvalid": "Controlla questa risposta.",
   "needsJavaScript": "Questo strumento richiede JavaScript per calcolare.",
   "pauseMotion": "Metti in pausa le animazioni",
   "footnotes": "Note",

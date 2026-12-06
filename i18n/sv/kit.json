@@ -57,6 +57,8 @@
   "formOff": "Förhandsvisning: läsare kan inte skicka formuläret förrän webbplatsens formulär är påslagna.",
   "formPrivacy": "Hur vi använder dina svar",
   "formTrap": "Lämna det här fältet tomt",
+  "formFieldMissing": "Besvara detta.",
+  "formFieldInvalid": "Kontrollera det här svaret.",
   "needsJavaScript": "Det här verktyget behöver JavaScript för att räkna.",
   "pauseMotion": "Pausa rörelse",
   "footnotes": "Fotnoter",

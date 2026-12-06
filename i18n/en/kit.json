@@ -57,6 +57,8 @@
   "formOff": "Preview: readers can't send this form until the site's forms are turned on.",
   "formPrivacy": "How we use your answers",
   "formTrap": "Leave this field empty",
+  "formFieldMissing": "Please answer this.",
+  "formFieldInvalid": "Please check this answer.",
   "needsJavaScript": "This tool needs JavaScript to calculate.",
   "pauseMotion": "Pause motion",
   "footnotes": "Footnotes",

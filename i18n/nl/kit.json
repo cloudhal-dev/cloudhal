@@ -57,6 +57,8 @@
   "formOff": "Voorbeeld: lezers kunnen dit formulier pas versturen als de formulieren van de site aanstaan.",
   "formPrivacy": "Hoe we je antwoorden gebruiken",
   "formTrap": "Laat dit veld leeg",
+  "formFieldMissing": "Beantwoord dit alstublieft.",
+  "formFieldInvalid": "Controleer dit antwoord alstublieft.",
   "needsJavaScript": "Deze tool heeft JavaScript nodig om te rekenen.",
   "pauseMotion": "Beweging pauzeren",
   "footnotes": "Voetnoten",

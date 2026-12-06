@@ -57,6 +57,8 @@
   "formOff": "プレビュー：サイトのフォームが有効になるまで、読者はこのフォームを送信できません。",
   "formPrivacy": "回答の利用方法",
   "formTrap": "この欄は空欄のままにしてください",
+  "formFieldMissing": "この項目に回答してください。",
+  "formFieldInvalid": "この回答を確認してください。",
   "needsJavaScript": "このツールで計算するには JavaScript が必要です。",
   "pauseMotion": "動きを一時停止",
   "footnotes": "脚注",

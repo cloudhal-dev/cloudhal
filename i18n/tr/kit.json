@@ -57,6 +57,8 @@
   "formOff": "Önizleme: sitenin formları açılana dek okurlar bu formu gönderemez.",
   "formPrivacy": "Yanıtlarınızı nasıl kullanıyoruz",
   "formTrap": "Bu alanı boş bırakın",
+  "formFieldMissing": "Lütfen bu alanı yanıtlayın.",
+  "formFieldInvalid": "Lütfen bu yanıtı kontrol edin.",
   "needsJavaScript": "Bu araç hesaplamak için JavaScript gerektirir.",
   "pauseMotion": "Hareketi duraklat",
   "footnotes": "Dipnotlar",

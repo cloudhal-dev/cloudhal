@@ -57,6 +57,8 @@
   "formOff": "תצוגה מקדימה: קוראים לא יוכלו לשלוח טופס זה עד שהטפסים באתר יופעלו.",
   "formPrivacy": "איך אנחנו משתמשים בתשובות שלך",
   "formTrap": "יש להשאיר שדה זה ריק",
+  "formFieldMissing": "יש לענות על שאלה זו.",
+  "formFieldInvalid": "יש לבדוק תשובה זו.",
   "needsJavaScript": "כלי זה צריך JavaScript כדי לחשב.",
   "pauseMotion": "השהיית התנועה",
   "footnotes": "הערות שוליים",
