@@ -104,12 +104,13 @@
       "canceled": "Gestopt"
     },
     "errors": {
-      "unsupported_type": "Dit bestandstype wordt niet geaccepteerd. Afbeeldingen: JPEG, PNG, WebP, AVIF, GIF, SVG; video: MP4, WebM; audio: MP3, M4A, Ogg, WAV; PDF; gegevens: CSV, TSV, JSON, NDJSON, Parquet.",
+      "unsupported_type": "Dit bestandstype wordt niet geaccepteerd. Afbeeldingen: JPEG, PNG, WebP, AVIF, GIF, SVG; video: MP4, WebM; audio: MP3, M4A, Ogg, WAV; PDF; ondertiteling: WebVTT; gegevens: CSV, TSV, JSON, NDJSON, Parquet.",
       "heic": "HEIC-foto’s kunnen niet door browsers worden getoond. Zet de foto eerst om naar JPEG.",
       "type_mismatch": "De inhoud van het bestand past niet bij het type of de extensie.",
       "too_large": "Dit bestand is groter dan de limiet voor dit type.",
       "too_many_pixels": "Deze afbeelding is te groot: maximaal twaalfduizend pixels per zijde en vijftig megapixels.",
       "svg_unsafe": "SVG-bestanden mogen geen scripts, event handlers of externe verwijzingen bevatten. Verwijder ze en upload opnieuw.",
+      "caption_invalid": "Dit ondertitelingsbestand kan niet worden gebruikt. Ondertitels moeten gewone WebVTT-cues zijn: geen HTML, scripts of STYLE-blokken.",
       "metadata_unsupported": "Deze AVIF bevat locatie- of cameragegevens die nog niet kunnen worden verwijderd. Exporteer hem opnieuw zonder metadata.",
       "quota_exceeded": "De mediaopslag van deze site is vol. Verwijder ongebruikte bestanden, of vraag de beheerder van de server om meer ruimte.",
       "purged": "Dit bestand is op deze site definitief verwijderd. Een eigenaar moet het eerst weer toestaan.",

@@ -104,12 +104,13 @@
       "canceled": "Arrêté"
     },
     "errors": {
-      "unsupported_type": "Ce type de fichier n’est pas accepté. Images : JPEG, PNG, WebP, AVIF, GIF, SVG ; vidéo : MP4, WebM ; audio : MP3, M4A, Ogg, WAV ; PDF ; données : CSV, TSV, JSON, NDJSON, Parquet.",
+      "unsupported_type": "Ce type de fichier n’est pas accepté. Images : JPEG, PNG, WebP, AVIF, GIF, SVG ; vidéo : MP4, WebM ; audio : MP3, M4A, Ogg, WAV ; PDF ; sous-titres : WebVTT ; données : CSV, TSV, JSON, NDJSON, Parquet.",
       "heic": "Les navigateurs ne peuvent pas afficher les photos HEIC. Convertissez-la d’abord en JPEG.",
       "type_mismatch": "Le contenu du fichier ne correspond pas à son type ou à son extension.",
       "too_large": "Ce fichier dépasse la limite de son type.",
       "too_many_pixels": "Cette image est trop grande : douze mille pixels par côté et cinquante mégapixels au maximum.",
       "svg_unsafe": "Les fichiers SVG ne peuvent pas contenir de scripts, de gestionnaires d’événements ni de références externes. Retirez-les et importez de nouveau.",
+      "caption_invalid": "Ce fichier de sous-titres ne peut pas être utilisé. Les sous-titres doivent être de simples cues WebVTT : sans HTML, scripts ni blocs STYLE.",
       "metadata_unsupported": "Cet AVIF contient une localisation ou des informations d’appareil qui ne peuvent pas encore être retirées. Exportez-le de nouveau sans métadonnées.",
       "quota_exceeded": "Le stockage des médias de ce site est plein. Supprimez des fichiers inutilisés ou demandez plus d’espace à l’opérateur.",
       "purged": "Ce fichier a été supprimé définitivement de ce site. Un Propriétaire doit d’abord l’autoriser de nouveau.",

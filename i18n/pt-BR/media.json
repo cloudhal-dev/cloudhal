@@ -104,12 +104,13 @@
       "canceled": "Interrompido"
     },
     "errors": {
-      "unsupported_type": "Este tipo de arquivo não é aceito. Imagens: JPEG, PNG, WebP, AVIF, GIF, SVG; vídeo: MP4, WebM; áudio: MP3, M4A, Ogg, WAV; PDF; dados: CSV, TSV, JSON, NDJSON, Parquet.",
+      "unsupported_type": "Este tipo de arquivo não é aceito. Imagens: JPEG, PNG, WebP, AVIF, GIF, SVG; vídeo: MP4, WebM; áudio: MP3, M4A, Ogg, WAV; PDF; legendas: WebVTT; dados: CSV, TSV, JSON, NDJSON, Parquet.",
       "heic": "Navegadores não exibem fotos HEIC. Converta para JPEG primeiro.",
       "type_mismatch": "O conteúdo do arquivo não corresponde ao tipo ou à extensão.",
       "too_large": "Este arquivo é maior que o limite para o tipo dele.",
       "too_many_pixels": "Esta imagem é grande demais: no máximo 12.000 pixels por lado e 50 megapixels.",
       "svg_unsafe": "Arquivos SVG não podem conter scripts, manipuladores de eventos nem referências externas. Remova-os e envie de novo.",
+      "caption_invalid": "Este arquivo de legendas não pode ser usado. As legendas devem ser cues WebVTT simples: sem HTML, scripts ou blocos STYLE.",
       "metadata_unsupported": "Este AVIF contém localização ou dados da câmera que ainda não podem ser removidos. Exporte-o de novo sem metadados.",
       "quota_exceeded": "O armazenamento de mídia deste site está cheio. Exclua arquivos não usados ou peça mais espaço ao operador.",
       "purged": "Este arquivo foi retirado do ar neste site. Um Proprietário precisa permiti-lo de novo primeiro.",

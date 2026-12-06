@@ -104,12 +104,13 @@
       "canceled": "Abgebrochen"
     },
     "errors": {
-      "unsupported_type": "Dieser Dateityp wird nicht akzeptiert. Bilder: JPEG, PNG, WebP, AVIF, GIF, SVG; Video: MP4, WebM; Audio: MP3, M4A, Ogg, WAV; PDF; Daten: CSV, TSV, JSON, NDJSON, Parquet.",
+      "unsupported_type": "Dieser Dateityp wird nicht akzeptiert. Bilder: JPEG, PNG, WebP, AVIF, GIF, SVG; Video: MP4, WebM; Audio: MP3, M4A, Ogg, WAV; PDF; Untertitel: WebVTT; Daten: CSV, TSV, JSON, NDJSON, Parquet.",
       "heic": "HEIC-Fotos können von Browsern nicht angezeigt werden. Wandle sie zuerst in JPEG um.",
       "type_mismatch": "Der Inhalt der Datei passt nicht zu ihrem Typ oder ihrer Endung.",
       "too_large": "Diese Datei ist größer als das Limit für ihren Typ.",
       "too_many_pixels": "Dieses Bild ist zu groß: höchstens 12.000 Pixel pro Seite und 50 Megapixel.",
       "svg_unsafe": "SVG-Dateien dürfen keine Skripte, Event-Handler oder externen Verweise enthalten. Entferne sie und lade die Datei erneut hoch.",
+      "caption_invalid": "Diese Untertiteldatei kann nicht verwendet werden. Untertitel müssen reine WebVTT-Cues sein: kein HTML, keine Skripte und keine STYLE-Blöcke.",
       "metadata_unsupported": "Diese AVIF-Datei enthält Orts- oder Kameradaten, die noch nicht entfernt werden können. Exportiere sie erneut ohne Metadaten.",
       "quota_exceeded": "Der Medienspeicher dieser Website ist voll. Lösche unbenutzte Dateien oder bitte den Betreiber um mehr Speicherplatz.",
       "purged": "Diese Datei wurde auf dieser Website entfernt. Ein Inhaber muss sie zuerst wieder zulassen.",

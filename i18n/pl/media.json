@@ -104,12 +104,13 @@
       "canceled": "Przerwano"
     },
     "errors": {
-      "unsupported_type": "Ten typ pliku nie jest akceptowany. Obrazy: JPEG, PNG, WebP, AVIF, GIF, SVG; wideo: MP4, WebM; audio: MP3, M4A, Ogg, WAV; PDF; dane: CSV, TSV, JSON, NDJSON, Parquet.",
+      "unsupported_type": "Ten typ pliku nie jest akceptowany. Obrazy: JPEG, PNG, WebP, AVIF, GIF, SVG; wideo: MP4, WebM; audio: MP3, M4A, Ogg, WAV; PDF; napisy: WebVTT; dane: CSV, TSV, JSON, NDJSON, Parquet.",
       "heic": "Przeglądarki nie wyświetlają zdjęć HEIC. Najpierw przekonwertuj je na JPEG.",
       "type_mismatch": "Zawartość pliku nie zgadza się z jego typem ani rozszerzeniem.",
       "too_large": "Ten plik przekracza limit dla swojego typu.",
       "too_many_pixels": "Ten obraz jest za duży: najwyżej dwanaście tysięcy pikseli na bok i pięćdziesiąt megapikseli.",
       "svg_unsafe": "Pliki SVG nie mogą zawierać skryptów, obsługi zdarzeń ani odwołań zewnętrznych. Usuń je i prześlij ponownie.",
+      "caption_invalid": "Tego pliku z napisami nie można użyć. Napisy muszą być zwykłymi cue WebVTT: bez HTML, skryptów i bloków STYLE.",
       "metadata_unsupported": "Ten plik AVIF zawiera lokalizację lub dane aparatu, których nie da się jeszcze usunąć. Wyeksportuj go ponownie bez metadanych.",
       "quota_exceeded": "Magazyn multimediów tej witryny jest pełny. Usuń nieużywane pliki albo poproś operatora o więcej miejsca.",
       "purged": "Ten plik został usunięty z tej witryny na żądanie. Właściciel musi najpierw ponownie na niego zezwolić.",

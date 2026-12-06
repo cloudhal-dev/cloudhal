@@ -104,12 +104,13 @@
       "canceled": "Durduruldu"
     },
     "errors": {
-      "unsupported_type": "Bu dosya türü kabul edilmiyor. Görseller: JPEG, PNG, WebP, AVIF, GIF, SVG; video: MP4, WebM; ses: MP3, M4A, Ogg, WAV; PDF; veri: CSV, TSV, JSON, NDJSON, Parquet.",
+      "unsupported_type": "Bu dosya türü kabul edilmiyor. Görseller: JPEG, PNG, WebP, AVIF, GIF, SVG; video: MP4, WebM; ses: MP3, M4A, Ogg, WAV; PDF; altyazı: WebVTT; veri: CSV, TSV, JSON, NDJSON, Parquet.",
       "heic": "Tarayıcılar HEIC fotoğrafları gösteremez. Önce JPEG'e dönüştür.",
       "type_mismatch": "Dosyanın içeriği türüyle ya da uzantısıyla uyuşmuyor.",
       "too_large": "Bu dosya, türü için belirlenen sınırdan büyük.",
       "too_many_pixels": "Bu görsel çok büyük: kenar başına en fazla 12.000 piksel ve 50 megapiksel.",
       "svg_unsafe": "SVG dosyaları betik, olay işleyicisi ya da dış bağlantı içeremez. Bunları kaldırıp yeniden yükle.",
+      "caption_invalid": "Bu altyazı dosyası kullanılamıyor. Altyazılar düz WebVTT ipuçlarından oluşmalı: HTML, betik veya STYLE bloğu olmamalı.",
       "metadata_unsupported": "Bu AVIF, henüz silinemeyen konum ya da kamera bilgileri taşıyor. Meta veri olmadan yeniden dışa aktar.",
       "quota_exceeded": "Bu sitenin medya alanı dolu. Kullanılmayan dosyaları sil ya da işletmeciden daha fazla alan iste.",
       "purged": "Bu dosya bu sitede yayından kaldırıldı. Önce bir Sahip yeniden izin vermeli.",

@@ -104,12 +104,13 @@
       "canceled": "Avbruten"
     },
     "errors": {
-      "unsupported_type": "Den här filtypen accepteras inte. Bilder: JPEG, PNG, WebP, AVIF, GIF, SVG; video: MP4, WebM; ljud: MP3, M4A, Ogg, WAV; PDF; data: CSV, TSV, JSON, NDJSON, Parquet.",
+      "unsupported_type": "Den här filtypen accepteras inte. Bilder: JPEG, PNG, WebP, AVIF, GIF, SVG; video: MP4, WebM; ljud: MP3, M4A, Ogg, WAV; PDF; undertexter: WebVTT; data: CSV, TSV, JSON, NDJSON, Parquet.",
       "heic": "HEIC-foton kan inte visas av webbläsare. Konvertera fotot till JPEG först.",
       "type_mismatch": "Filens innehåll stämmer inte med dess typ eller filändelse.",
       "too_large": "Filen är större än gränsen för sin typ.",
       "too_many_pixels": "Bilden är för stor: högst 12 000 pixlar per sida och 50 megapixlar.",
       "svg_unsafe": "SVG-filer får inte innehålla skript, händelsehanterare eller externa referenser. Ta bort dem och ladda upp igen.",
+      "caption_invalid": "Den här undertextfilen kan inte användas. Undertexter måste vara vanliga WebVTT-cues: ingen HTML, inga skript eller STYLE-block.",
       "metadata_unsupported": "Den här AVIF-filen innehåller plats- eller kamerainformation som inte kan tas bort än. Exportera den igen utan metadata.",
       "quota_exceeded": "Webbplatsens medielagring är full. Ta bort oanvända filer, eller be operatören om mer utrymme.",
       "purged": "Den här filen har tagits ned på den här webbplatsen. En Ägare måste tillåta den igen först.",

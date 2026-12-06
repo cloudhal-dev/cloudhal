@@ -104,12 +104,13 @@
       "canceled": "已停止"
     },
     "errors": {
-      "unsupported_type": "不接受此文件类型。图片：JPEG、PNG、WebP、AVIF、GIF、SVG；视频：MP4、WebM；音频：MP3、M4A、Ogg、WAV；PDF；数据：CSV、TSV、JSON、NDJSON、Parquet。",
+      "unsupported_type": "不接受此文件类型。图片：JPEG、PNG、WebP、AVIF、GIF、SVG；视频：MP4、WebM；音频：MP3、M4A、Ogg、WAV；PDF；字幕：WebVTT；数据：CSV、TSV、JSON、NDJSON、Parquet。",
       "heic": "浏览器无法显示 HEIC 照片。请先转换为 JPEG。",
       "type_mismatch": "文件内容与其类型或扩展名不符。",
       "too_large": "此文件超过了其类型的大小上限。",
       "too_many_pixels": "此图片过大：每边最多 12,000 像素，总计最多 5000 万像素。",
       "svg_unsafe": "SVG 文件不能包含脚本、事件处理程序或外部引用。请移除后重新上传。",
+      "caption_invalid": "无法使用此字幕文件。字幕必须是纯 WebVTT 提示：不含 HTML、脚本或 STYLE 块。",
       "metadata_unsupported": "此 AVIF 包含暂时无法移除的位置或相机信息。请在不含元数据的情况下重新导出。",
       "quota_exceeded": "此站点的媒体存储已满。请删除未使用的文件，或向运营者申请更多空间。",
       "purged": "此文件已在此站点下架。必须先由所有者重新允许。",

@@ -104,12 +104,13 @@
       "canceled": "中止"
     },
     "errors": {
-      "unsupported_type": "このファイル形式は受け付けていません。画像：JPEG、PNG、WebP、AVIF、GIF、SVG。動画：MP4、WebM。音声：MP3、M4A、Ogg、WAV。PDF。データ：CSV、TSV、JSON、NDJSON、Parquet。",
+      "unsupported_type": "このファイル形式は受け付けていません。画像：JPEG、PNG、WebP、AVIF、GIF、SVG。動画：MP4、WebM。音声：MP3、M4A、Ogg、WAV。PDF。字幕：WebVTT。データ：CSV、TSV、JSON、NDJSON、Parquet。",
       "heic": "HEICの写真はブラウザーで表示できません。先にJPEGに変換してください。",
       "type_mismatch": "ファイルの内容が形式や拡張子と一致しません。",
       "too_large": "このファイルは形式ごとの上限を超えています。",
       "too_many_pixels": "この画像は大きすぎます。1辺あたり最大12,000ピクセル、最大5,000万画素です。",
       "svg_unsafe": "SVGファイルにはスクリプト、イベントハンドラー、外部参照を含めることができません。削除してから再度アップロードしてください。",
+      "caption_invalid": "この字幕ファイルは使えません。字幕はシンプルな WebVTT キューのみにしてください（HTML、スクリプト、STYLE ブロックは不可）。",
       "metadata_unsupported": "このAVIFには、まだ削除できない位置情報やカメラの詳細が含まれています。メタデータなしで再度書き出してください。",
       "quota_exceeded": "このサイトのメディアストレージがいっぱいです。未使用のファイルを削除するか、運営者に容量の追加を依頼してください。",
       "purged": "このファイルはこのサイトで取り下げられました。先にオーナーが再度許可する必要があります。",

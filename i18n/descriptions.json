@@ -12566,7 +12566,7 @@
     "en": "Stopped"
   },
   "media.upload.errors.unsupported_type": {
-    "en": "This file type isn't accepted. Images: JPEG, PNG, WebP, AVIF, GIF, SVG; video: MP4, WebM; audio: MP3, M4A, Ogg, WAV; PDF; data: CSV, TSV, JSON, NDJSON, Parquet."
+    "en": "This file type isn't accepted. Images: JPEG, PNG, WebP, AVIF, GIF, SVG; video: MP4, WebM; audio: MP3, M4A, Ogg, WAV; PDF; captions: WebVTT; data: CSV, TSV, JSON, NDJSON, Parquet."
   },
   "media.upload.errors.heic": {
     "en": "HEIC photos can't be shown by browsers. Convert it to JPEG first."
@@ -12582,6 +12582,9 @@
   },
   "media.upload.errors.svg_unsafe": {
     "en": "SVG files can't contain scripts, event handlers or external references. Remove them and upload again."
+  },
+  "media.upload.errors.caption_invalid": {
+    "en": "This caption file can't be used. Captions must be plain WebVTT cues: no HTML, scripts or STYLE blocks."
   },
   "media.upload.errors.metadata_unsupported": {
     "en": "This AVIF carries location or camera details that can't be removed yet. Export it again without metadata."

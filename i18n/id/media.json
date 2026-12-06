@@ -104,12 +104,13 @@
       "canceled": "Dihentikan"
     },
     "errors": {
-      "unsupported_type": "Tipe file ini tidak diterima. Gambar: JPEG, PNG, WebP, AVIF, GIF, SVG; video: MP4, WebM; audio: MP3, M4A, Ogg, WAV; PDF; data: CSV, TSV, JSON, NDJSON, Parquet.",
+      "unsupported_type": "Tipe file ini tidak diterima. Gambar: JPEG, PNG, WebP, AVIF, GIF, SVG; video: MP4, WebM; audio: MP3, M4A, Ogg, WAV; PDF; teks: WebVTT; data: CSV, TSV, JSON, NDJSON, Parquet.",
       "heic": "Foto HEIC tidak dapat ditampilkan oleh browser. Konversikan ke JPEG terlebih dahulu.",
       "type_mismatch": "Isi file tidak sesuai dengan tipe atau ekstensinya.",
       "too_large": "File ini melebihi batas untuk tipenya.",
       "too_many_pixels": "Gambar ini terlalu besar: paling banyak 12.000 piksel per sisi dan 50 megapiksel.",
       "svg_unsafe": "File SVG tidak boleh berisi skrip, event handler, atau referensi eksternal. Hapus semuanya lalu unggah lagi.",
+      "caption_invalid": "File teks ini tidak bisa dipakai. Teks harus berupa cue WebVTT biasa: tanpa HTML, skrip, atau blok STYLE.",
       "metadata_unsupported": "AVIF ini membawa detail lokasi atau kamera yang belum dapat dihapus. Ekspor ulang tanpa metadata.",
       "quota_exceeded": "Penyimpanan media situs ini penuh. Hapus file yang tidak digunakan, atau minta ruang tambahan kepada operator.",
       "purged": "File ini telah diturunkan di situs ini. Pemilik harus mengizinkannya lagi terlebih dahulu.",
