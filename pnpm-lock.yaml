@@ -992,6 +992,9 @@ importers:
       '@cloudhal/core-contracts':
         specifier: workspace:*
         version: link:../core-contracts
+      '@cloudhal/core-ts':
+        specifier: workspace:*
+        version: link:../core-ts
       '@cloudhal/storage':
         specifier: workspace:*
         version: link:../storage

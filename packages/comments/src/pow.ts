@@ -26,7 +26,7 @@ import {
   utf8,
 } from "./crypto.ts";
 
-export type ChallengeKind = "comment" | "report";
+export type ChallengeKind = "comment" | "report" | "form";
 
 export const CHALLENGE_TTL_S = 600;
 export const MIN_FILL_MS = 3000;
@@ -119,7 +119,7 @@ function parsePayload(segment: string): ChallengePayload | undefined {
   if (
     typeof p.s !== "string" ||
     typeof p.n !== "string" ||
-    (p.k !== "comment" && p.k !== "report") ||
+    (p.k !== "comment" && p.k !== "report" && p.k !== "form") ||
     !int(p.t) ||
     !int(p.e) ||
     !int(p.b) ||
