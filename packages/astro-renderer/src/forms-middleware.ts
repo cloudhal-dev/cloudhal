@@ -25,6 +25,9 @@ const handler = createNodeForms({
       `cloudhal: form delivery ${e.code}${e.destinationId ? ` (${e.destinationId})` : ""}`,
     ),
   onError: (m, e) => console.warn(`cloudhal: ${m}`, e),
+  // RFC-0057 §8: no mail locally; the link (a sealed token, never an answer) is printed
+  confirmMail: async (m) =>
+    console.info(`cloudhal: newsletter signup, open this link to confirm it: ${m.link}`),
 });
 
 export async function onRequest(

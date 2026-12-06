@@ -1500,6 +1500,9 @@ export const SiteSchema = {
             },
             "rsvp": {
               "$ref": "#/$defs/FormNotice"
+            },
+            "newsletter": {
+              "$ref": "#/$defs/FormNotice"
             }
           }
         }

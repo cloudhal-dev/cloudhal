@@ -2492,6 +2492,21 @@
       margin: 0;
     }
 
+    :where(.ch-surface, .ch-kit) [data-slot="form-consent"] {
+      cursor: pointer;
+      align-items: flex-start;
+      gap: calc(var(--ch-space-unit, .25rem) * 2);
+      width: fit-content;
+      font-size: .875rem;
+      line-height: var(--tw-leading, calc(1.25 / .875));
+      display: flex;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="form-consent"] input {
+      margin-top: calc(var(--ch-space-unit, .25rem) * .5);
+      accent-color: var(--ch-color-brand);
+    }
+
     :where(.ch-surface, .ch-kit) [data-slot="form-submit"] {
       cursor: pointer;
       border-radius: var(--ch-radius-s, .25rem);

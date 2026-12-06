@@ -114,6 +114,51 @@ describe("Form markup (RFC-0053 stage B)", () => {
     );
   });
 
+  it("draws a newsletter's notice as its consent box, never ticked (RFC-0057 §8)", () => {
+    // a newsletter Form holds one required email field and at most four fields
+    const signup = (media: MediaContext, purpose = "newsletter") =>
+      parse(
+        renderSurface(
+          {
+            ...section(),
+            components: [
+              { id: "root", component: "Stack", children: ["f"] },
+              {
+                id: "f",
+                component: "Form",
+                props: { ...FORM, purpose },
+                children: ["email"],
+              },
+              FIELDS[0],
+            ],
+          } as SurfaceSection,
+          { media },
+        ),
+      );
+    const notices = { newsletter: "Monthly news & offers." };
+    const doc = signup({ forms: { ...ON.forms, notices } });
+    const consent = doc.querySelector('[data-slot="form-consent"]');
+    const box = consent?.querySelector("input");
+    expect(box?.getAttribute("type")).toBe("checkbox");
+    expect(box?.getAttribute("name")).toBe("_consent");
+    expect(box?.hasAttribute("required")).toBe(true);
+    expect(box?.hasAttribute("checked")).toBe(false);
+    expect(consent?.textContent?.trim()).toBe("Monthly news & offers.");
+    // the notice is the box's label, so the privacy line holds the link alone
+    expect(doc.querySelector('[data-slot="form-privacy"]')?.textContent).toBe(
+      "How we use your answers",
+    );
+    expect(doc.querySelector('[data-slot="form-sent"]')?.textContent).toBe(
+      "Thanks, we answer within two days. Check your inbox and open the link we sent to confirm.",
+    );
+    // without a notice the kit's words label it; other purposes draw no box
+    const bare = signup(ON);
+    expect(bare.querySelector('[data-slot="form-consent"]')?.textContent?.trim()).toBe(
+      "Yes, send me this newsletter by email.",
+    );
+    expect(signup(ON, "contact").querySelector('[data-slot="form-consent"]')).toBeNull();
+  });
+
   it("names its fields, and only its fields", () => {
     const doc = draw(ON, {}, [
       {

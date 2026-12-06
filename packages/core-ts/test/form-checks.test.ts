@@ -140,7 +140,7 @@ describe("Form (RFC-0053 §1 stage B)", () => {
   });
 
   it("checks the Form's own props: purpose, paths, lengths", () => {
-    expect(issues(form([email], { purpose: "newsletter" }))[0]).toMatch(
+    expect(issues(form([email], { purpose: "survey" }))[0]).toMatch(
       /^\/components\/0\/props\/purpose /,
     );
     expect(issues(form([email], { privacyHref: "https://evil.example/p" }))[0]).toMatch(
@@ -357,5 +357,38 @@ describe("form mode", () => {
   it("needs no interaction runtime for a Form's fields alone", () => {
     expect(isInteractive({ components: components.slice(0, 4) } as never)).toBe(false);
     expect(isInteractive({ components } as never)).toBe(true);
+  });
+});
+
+describe("a newsletter Form (RFC-0057 §8, P8c)", () => {
+  const required = { ...email, props: { ...email.props, required: true } };
+  const name = {
+    id: "name",
+    component: "TextField",
+    props: { label: "Name", name: "name", autocomplete: "given-name" },
+  };
+  const news = { purpose: "newsletter", submitLabel: "Sign up" };
+
+  it("holds one required email field and at most four fields", () => {
+    expect(issues(form([required, name], news))).toEqual([]);
+    expect(issues(form([email], news))).toEqual([
+      "/components/1/props/required a newsletter Form's email field is required: set required to true",
+    ]);
+    expect(issues(form([name], news))).toEqual([
+      '/components/0/children a newsletter Form has exactly one TextField of kind "email", where the confirmation link is mailed (this one has 0)',
+    ]);
+    const more = ["a", "b", "c", "d"].map((n) => ({
+      ...name,
+      id: n,
+      props: { ...name.props, name: n },
+    }));
+    expect(issues(form([required, ...more], news))).toEqual([
+      "/components/0/children a newsletter Form holds at most 4 fields (this one has 5): the confirmation link carries every answer",
+    ]);
+    expect(issues(form([required, message], news))).toEqual([
+      "/components/2/component a newsletter Form has no TextArea: ask for a name or a topic, not a message",
+    ]);
+    // the same fields are fine in a contact Form
+    expect(issues(form([email, message]))).toEqual([]);
   });
 });

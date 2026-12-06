@@ -194,7 +194,7 @@ export const messages = {
         "What a form tells readers above its send button: why you ask and what you do with the answers. A form that asks for an email address, a phone number or a name can't be published until its kind of form has a notice.",
       language: "Language",
       purpose:
-        "{purpose, select, contact {Contact forms} feedback {Feedback forms} quote {Quote requests} rsvp {RSVPs} other {Other forms}}",
+        "{purpose, select, contact {Contact forms} feedback {Feedback forms} quote {Quote requests} rsvp {RSVPs} newsletter {Newsletter signups} other {Other forms}}",
       version: "Version {version, number}",
       count: "{count, number} of {max, number} characters",
       tooLong: "Keep it to {max, number} characters.",

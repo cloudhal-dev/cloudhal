@@ -7,7 +7,7 @@
 import type { FormNotice, FormsSettings, Site } from "@cloudhal/core-contracts";
 
 /** The purposes a notice is written for, in the order Studio lists them. */
-export const NOTICE_PURPOSES = ["contact", "feedback", "quote", "rsvp"] as const;
+export const NOTICE_PURPOSES = ["contact", "feedback", "quote", "rsvp", "newsletter"] as const;
 export type NoticePurpose = (typeof NOTICE_PURPOSES)[number];
 
 /** The longest notice text in one language (the site schema's limit). */

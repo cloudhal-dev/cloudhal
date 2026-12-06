@@ -3,7 +3,8 @@
  * `cloudhal dev`. The same `SiteForms` as the Site Worker, on the local SQLite store, with the
  * socket address as the client address and webhooks through the pinning Node transport. Mailboxes
  * and service bindings have no transport here (`no_transport`): those posts answer
- * `not_delivered`, as they would on a deployment missing the binding.
+ * `not_delivered`, as they would on a deployment missing the binding. A newsletter signup's
+ * confirmation link is printed instead of mailed (the reader is the developer).
  *
  * The key is `CLOUDHAL_FORMS_KEY`, else the data directory's `forms.key` (created on first use,
  * 256 random bits, owner-only; `cloudhal studio` uses the same file). Nothing is stored.
@@ -16,7 +17,7 @@ import { nodeTransport } from "@cloudhal/core-ts/media-node";
 import { type FormLogEvent, webhookTransport } from "@cloudhal/forms";
 import { SqlFormStore } from "@cloudhal/forms/sql";
 import type { SqlDriver } from "@cloudhal/storage";
-import { isFormsPath, SiteForms, usableFormsKey } from "./forms.ts";
+import { isFormsPath, SiteForms, type SiteFormsOptions, usableFormsKey } from "./forms.ts";
 import type { GraphSource } from "./source.ts";
 
 /** The data directory's key file. */
@@ -54,6 +55,8 @@ export interface NodeFormsOptions {
   readonly now?: () => Date;
   readonly log?: (event: FormLogEvent) => void;
   readonly onError?: (message: string, error?: unknown) => void;
+  /** Newsletter confirmations (RFC-0057 §8): a local server has no mail, so it shows the link. */
+  readonly confirmMail?: SiteFormsOptions["confirmMail"];
 }
 
 /** A request handler around the page pipeline (`next`). */
@@ -76,6 +79,7 @@ export function createNodeForms(
         // local servers answer on whatever host they are reached by
         acceptRequestHost: () => true,
         transports: { webhook: webhookTransport(nodeTransport()) },
+        ...(options.confirmMail ? { confirmMail: options.confirmMail } : {}),
         ...(options.now ? { now: options.now } : {}),
         ...(options.log ? { log: options.log } : {}),
         ...(options.onError ? { onError: options.onError } : {}),

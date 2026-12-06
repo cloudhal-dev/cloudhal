@@ -144,5 +144,5 @@ Pick a component by what the reader needs to do, then read its reference (`get_c
 
 ## Contact
 
-- let readers send a message, a question or a quote request; collect RSVPs or feedback from readers → **Form**
+- let readers send a message, a question or a quote request; collect RSVPs or feedback from readers; let readers sign up for a newsletter, confirmed by email → **Form**
   - not for: a calculator or filter that stays in the browser → its fields without a Form

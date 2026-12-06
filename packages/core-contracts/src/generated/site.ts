@@ -1507,6 +1507,7 @@ export interface FormsSettings {
     feedback?: FormNotice;
     quote?: FormNotice;
     rsvp?: FormNotice;
+    newsletter?: FormNotice;
   };
 }
 /**
@@ -1555,5 +1556,6 @@ export interface FormsSettings1 {
     feedback?: FormNotice;
     quote?: FormNotice;
     rsvp?: FormNotice;
+    newsletter?: FormNotice;
   };
 }

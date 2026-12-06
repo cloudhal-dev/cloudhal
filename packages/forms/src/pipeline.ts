@@ -30,6 +30,7 @@ import { destinationsFor } from "./destinations.ts";
 import { buildFormDocument } from "./document.ts";
 import type { FormKeys } from "./keys.ts";
 import { FORM_SUBMISSION_ID, type FormLabel, newSubmissionId } from "./model.ts";
+import { askConfirmation, consentGiven, type FormConfirmDeps } from "./newsletter.ts";
 import { checkFormProof, type ProofError } from "./proof.ts";
 import type { ResolvedForm } from "./resolve.ts";
 import type { FormSettings } from "./settings.ts";
@@ -58,6 +59,7 @@ export type FormError =
   | "unknown_field"
   | "rate_limited"
   | "not_delivered"
+  | "unavailable"
   | ProofError;
 
 /** What a log line may carry: codes and ids, never a value. */
@@ -86,6 +88,8 @@ export interface FormPipelineDeps {
   /** The optional `FORMS_RL` binding, keyed by `formRateLimitKey`: true when allowed. */
   readonly rateLimit?: (key: string) => Promise<boolean>;
   readonly delivery: Pick<DeliverOptions, "transports" | "secret" | "timeoutMs" | "totalMs">;
+  /** Newsletter double opt-in (RFC-0057 §8); without it a newsletter post answers 503. */
+  readonly confirm?: FormConfirmDeps;
   readonly log?: (event: FormLogEvent) => void;
 }
 
@@ -236,6 +240,10 @@ export async function handleFormPost(
     return err(400, "unknown_field", form, { to });
   const checked = checkValues(resolved.spec, fields);
   if (!checked.ok) return err(400, "invalid", form, { to, fields: checked.fields });
+  // RFC-0053 §7: a newsletter signup needs the platform's consent box, never pre-ticked
+  const newsletter = resolved.spec.purpose === "newsletter";
+  if (newsletter && !consentGiven(fields._consent))
+    return err(400, "invalid", form, { to, fields: [{ name: "_consent", code: "required" }] });
   if (proof.challenge) deps.replay.add(proof.challenge.id, proof.challenge.expiresS);
   // step 9: content rules
   if (blocked(settings, checked.text)) return received(false);
@@ -252,10 +260,19 @@ export async function handleFormPost(
     proof: proof.proof,
     labels,
     now,
+    ...(newsletter ? { consent: true } : {}),
   });
   if (!doc) {
     deps.log?.({ code: "document_invalid" });
     return err(400, "invalid", form, { to });
+  }
+  // RFC-0057 §8: a newsletter post is only mailed to the reader to confirm
+  if (newsletter) {
+    const asked = await askConfirmation(deps, doc, settings.destinations);
+    if (asked === "sent") return received(true);
+    return asked === "unavailable"
+      ? err(503, "unavailable", form, { to })
+      : err(502, "not_delivered", form, { to });
   }
   return (await deliver(deps, doc, settings))
     ? received(true)

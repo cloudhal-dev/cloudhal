@@ -9,6 +9,8 @@
  * - `GET /__cloudhal/forms/challenge?form=<ref>`: a proof-of-work challenge (`no-store`);
  * - `POST /__cloudhal/forms`: a reader's post, checked against the **published** Form and
  *   delivered to the site's destinations. Nothing is stored (invariant 1).
+ * - `GET`/`POST /__cloudhal/forms/confirm`: a newsletter signup's confirmation (RFC-0057 §8,
+ *   `forms-confirm.ts`); a runtime without `confirmMail` answers a newsletter post `503`.
  *
  * Everything else is `@cloudhal/forms`' pipeline. Without a usable `CLOUDHAL_FORMS_KEY` both
  * endpoints answer `404`: forms are off. Errors are logged by code and destination id only.
@@ -17,6 +19,7 @@ import { CommentLimiter, memoize, ReplayCache, type TurnstileResult } from "@clo
 import type { ContentEntry, FormRef, Page, Site } from "@cloudhal/core-contracts";
 import { entryPath } from "@cloudhal/core-ts";
 import {
+  FORMS_CONFIRM_PATH,
   type FormKeyring,
   type FormLogEvent,
   type FormPipelineDeps,
@@ -27,11 +30,13 @@ import {
   formKeyring,
   formResponse,
   handleFormChallenge,
+  handleFormConfirm,
   handleFormPost,
   type PublishedNodes,
 } from "@cloudhal/forms";
 import type { SqlFormStore } from "@cloudhal/forms/sql";
 import type { CommentsRateLimit } from "./comments.ts";
+import { type ConfirmMessage, confirmMessage, confirmPage } from "./forms-confirm.ts";
 import type { GraphSource } from "./source.ts";
 
 export const FORMS_PATH = "/__cloudhal/forms";
@@ -44,7 +49,7 @@ export const FORMS_MEMO_MS = 60_000;
 export const MIN_FORMS_KEY_LENGTH = 32;
 
 export const isFormsPath = (pathname: string): boolean =>
-  pathname === FORMS_PATH || pathname === FORMS_CHALLENGE_PATH;
+  pathname === FORMS_PATH || pathname === FORMS_CHALLENGE_PATH || pathname === FORMS_CONFIRM_PATH;
 
 /** Whether a deployment secret can carry the form keys (else forms are off). */
 export const usableFormsKey = (secret: string | undefined): secret is string =>
@@ -64,6 +69,8 @@ export interface SiteFormsOptions {
   readonly rateLimit?: CommentsRateLimit | undefined;
   /** What this runtime can deliver through (see `@cloudhal/forms`' `transports.ts`). */
   readonly transports: FormTransports;
+  /** Sends a newsletter confirmation mail to the reader (RFC-0057 §8); absent, signups are off. */
+  readonly confirmMail?: ((message: ConfirmMessage) => Promise<void>) | undefined;
   /** For Turnstile's `siteverify` (tests replace it). */
   readonly fetch?: typeof fetch;
   readonly now?: () => Date;
@@ -214,8 +221,29 @@ export class SiteForms {
         transports: this.#o.transports,
         secret: (name) => store.readSecret(this.#o.siteId, name),
       },
+      ...(this.#o.confirmMail
+        ? { confirm: this.#confirm(ring, request, this.#o.confirmMail) }
+        : {}),
       ...(this.#o.log ? { log: this.#o.log } : {}),
     };
+  }
+
+  /** Newsletter confirmations: the mail is worded here, in the signup's language. */
+  #confirm(
+    keyring: FormKeyring,
+    request: Request,
+    send: (message: ConfirmMessage) => Promise<void>,
+  ): NonNullable<FormPipelineDeps["confirm"]> {
+    const origin = new URL(request.url).origin;
+    return {
+      keyring,
+      mail: async (mail) => send(confirmMessage(mail, origin, await this.#siteName(origin))),
+    };
+  }
+
+  async #siteName(origin: string): Promise<string> {
+    const site = await this.#site().catch(() => undefined);
+    return site?.name ?? new URL(origin).host;
   }
 
   /**
@@ -240,6 +268,14 @@ export class SiteForms {
       const deps = await this.#deps(request, extra.clientAddress?.trim() || "unknown");
       if (url.pathname === FORMS_CHALLENGE_PATH)
         return formChallengeResponse(await handleFormChallenge(request, deps));
+      if (url.pathname === FORMS_CONFIRM_PATH) {
+        const site = await this.#site().catch(() => undefined);
+        return confirmPage(await handleFormConfirm(request, deps), {
+          locale: site?.defaultLocale ?? "en",
+          siteName: await this.#siteName(url.origin),
+          method: request.method,
+        });
+      }
       return formResponse(await handleFormPost(request, deps));
     } catch (error) {
       // a store or keyring failure: never the post's values

@@ -9,12 +9,14 @@
  */
 export * from "./answer.ts";
 export * from "./body.ts";
+export * from "./confirm.ts";
 export * from "./deliver.ts";
 export * from "./destinations.ts";
 export * from "./document.ts";
 export * from "./errors.ts";
 export * from "./keys.ts";
 export * from "./model.ts";
+export * from "./newsletter.ts";
 export * from "./pipeline.ts";
 export * from "./proof.ts";
 export * from "./publish.ts";

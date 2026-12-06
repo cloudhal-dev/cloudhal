@@ -11,6 +11,7 @@ import { migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
 import { FORMS_CHALLENGE_PATH, FORMS_PATH, SiteForms } from "../src/forms.ts";
+import type { ConfirmMessage } from "../src/forms-confirm.ts";
 import { formsOn } from "../src/forms-view.ts";
 import type { GraphSource } from "../src/source.ts";
 
@@ -47,19 +48,53 @@ const page = {
   ],
 } as unknown as Page;
 
+const news = {
+  ...page,
+  id: "page_news00001",
+  title: "News",
+  path: "/news",
+  sections: [
+    {
+      id: "sec_news000001",
+      kind: "surface",
+      catalog: "blog@1",
+      components: [
+        {
+          id: "f",
+          component: "Form",
+          props: { purpose: "newsletter", submitLabel: "Sign up", successMessage: "Almost." },
+          children: ["email"],
+        },
+        {
+          id: "email",
+          component: "TextField",
+          props: { label: "Email", name: "email", kind: "email", required: true },
+        },
+      ],
+    },
+  ],
+} as unknown as Page;
+
 const site = {
   id: SITE_ID,
+  name: "News site",
+  defaultLocale: "en",
+  forms: { notices: { newsletter: { version: 1, text: { en: "Monthly news." } } } },
   publishedSnapshotId: "snap_formsite01",
   domains: [{ hostname: "example.com", primary: true }],
 } as unknown as Site;
 
 const source = {
   site: async () => site,
-  pages: async () => [page],
+  pages: async () => [page, news],
   entryById: async () => undefined,
 } as unknown as GraphSource;
 
-async function setup(enabled = true, secret: string | undefined = TEST_FORMS_KEY) {
+async function setup(
+  enabled = true,
+  secret: string | undefined = TEST_FORMS_KEY,
+  mails?: ConfirmMessage[],
+) {
   const sql = await BetterSqlite3Driver.open(":memory:");
   await migrate(sql, migrations);
   const keyring = await formKeyring({ key: TEST_FORMS_KEY });
@@ -90,6 +125,7 @@ async function setup(enabled = true, secret: string | undefined = TEST_FORMS_KEY
     store: async (_ring: FormKeyring) => store,
     site: async () => site,
     snapshot: async () => source,
+    ...(mails ? { confirmMail: async (m: ConfirmMessage) => void mails.push(m) } : {}),
     transports: {
       webhook: async (url, init) => {
         sent.push({ url, body: String(init.body) });
@@ -142,6 +178,60 @@ describe("SiteForms", () => {
     );
     expect(res?.status).toBe(200);
     expect(await forms.handle(new Request("https://example.com/contact"))).toBeUndefined();
+  });
+});
+
+describe("a newsletter signup on the site (RFC-0057 §8)", () => {
+  it("mails the reader a link, asks on GET and delivers on POST", async () => {
+    const mails: ConfirmMessage[] = [];
+    const { forms, sent } = await setup(true, TEST_FORMS_KEY, mails);
+    const signup = post({
+      _form: "page_news00001:sec_news000001:f",
+      _consent: "1",
+      email: "ada@example.com",
+    });
+    expect((await forms.handle(signup, { clientAddress: "203.0.113.9" }))?.status).toBe(201);
+    expect(sent).toEqual([]);
+    expect(mails).toHaveLength(1);
+    const mail = mails[0] as ConfirmMessage;
+    expect(mail.to).toBe("ada@example.com");
+    expect(mail.subject).toBe("Confirm your signup to News site");
+    expect(mail.link.startsWith("https://example.com/__cloudhal/forms/confirm?t=c1.")).toBe(true);
+    expect(mail.text).toContain(mail.link);
+    expect(mail.text).not.toContain("ada@");
+    const ask = await forms.handle(new Request(mail.link));
+    expect(ask?.status).toBe(200);
+    expect(ask?.headers.get("content-security-policy")).toContain("form-action 'self'");
+    const html = (await ask?.text()) ?? "";
+    expect(html).toContain("Press the button to confirm your signup to News site.");
+    expect(sent).toEqual([]);
+    const token = new URL(mail.link).searchParams.get("t") ?? "";
+    const confirm = new Request("https://example.com/__cloudhal/forms/confirm", {
+      method: "POST",
+      headers: {
+        host: "example.com",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({ t: token }).toString(),
+    });
+    const done = await forms.handle(confirm, { clientAddress: "203.0.113.9" });
+    expect(done?.status).toBe(200);
+    expect(await done?.text()).toContain("Thanks, your signup is confirmed.");
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(sent[0]?.body ?? "{}")).toMatchObject({
+      purpose: "newsletter",
+      consent: { version: 1, given: true },
+    });
+  });
+
+  it("answers a newsletter post 503 where the runtime cannot mail", async () => {
+    const { forms, sent } = await setup();
+    const res = await forms.handle(
+      post({ _form: "page_news00001:sec_news000001:f", _consent: "1", email: "a@b.co" }),
+    );
+    expect(res?.status).toBe(503);
+    expect(sent).toEqual([]);
   });
 });
 

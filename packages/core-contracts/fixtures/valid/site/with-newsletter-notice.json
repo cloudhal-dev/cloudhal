@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "id": "site_01HZX8K3Q9NL",
+  "projectId": "proj_01HZX8K3Q9AB",
+  "name": "With a newsletter",
+  "slug": "with-newsletter",
+  "defaultLocale": "en",
+  "locales": [
+    "en",
+    "tr"
+  ],
+  "domains": [],
+  "pageIds": [],
+  "theme": {
+    "name": "blog"
+  },
+  "rev": 0,
+  "createdAt": "2026-10-07T20:00:00Z",
+  "updatedAt": "2026-10-07T20:00:00Z",
+  "forms": {
+    "privacy": "/privacy",
+    "notices": {
+      "contact": {
+        "version": 2,
+        "text": {
+          "en": "We use your answers only to reply to you and delete them after 90 days.",
+          "tr": "Yanıtlarınızı yalnızca size dönmek için kullanır, 90 gün sonra sileriz."
+        }
+      },
+      "rsvp": {
+        "version": 1,
+        "text": {
+          "en": "We keep your RSVP until the event is over."
+        }
+      },
+      "newsletter": {
+        "version": 1,
+        "text": {
+          "en": "We send you our monthly news by email until you unsubscribe. Your address goes only to our mailing service."
+        }
+      }
+    }
+  }
+}

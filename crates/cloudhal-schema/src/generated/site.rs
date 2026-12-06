@@ -3510,6 +3510,8 @@ pub struct FormsSettingsNotices {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub feedback: ::std::option::Option<FormNotice>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub newsletter: ::std::option::Option<FormNotice>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub quote: ::std::option::Option<FormNotice>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub rsvp: ::std::option::Option<FormNotice>,
