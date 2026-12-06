@@ -625,6 +625,16 @@ const CATALOG_1_2_FORM = {
     "padding",
   ],
   [`${V2("form-fields")}:disabled [data-slot="form-submit"]`]: ["cursor", "opacity"],
+  // P7e: form.1.js's field errors and the pending send button
+  [V2("form-field-error")]: [
+    "--tw-font-weight",
+    "color",
+    "display",
+    "font-size",
+    "font-weight",
+    "line-height",
+  ],
+  [`${V2("form-submit")}[data-pending]`]: ["cursor", "opacity"],
   [V2("form-off")]: [
     "background-color",
     "border-color",
