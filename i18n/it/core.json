@@ -779,7 +779,8 @@
       "schedules:write": "Proporre e programmare release, embarghi e scadenze",
       "schedules:write:own": "Programmare release delle proprie pagine e dei propri articoli",
       "releases:publish": "Approvare release; in modalità Auto, quelle a basso rischio partono senza di te",
-      "releases:publish:own": "Approvare release quando tutti gli elementi sono tuoi"
+      "releases:publish:own": "Approvare release quando tutti gli elementi sono tuoi",
+      "forms:write": "Aggiungere e modificare moduli per i lettori; una persona ne approva la pubblicazione"
     },
     "modes": {
       "legend": "Modalità",
@@ -1536,7 +1537,8 @@
       "outside-window": "verrebbe eseguito dopo la fine dell’autonomia dell’agente",
       "correction": "aggiunge una correzione a un articolo pubblicato",
       "expires": "fa terminare prima una voce pubblicata secondo la scadenza della sua raccolta",
-      "drops": "pubblica un articolo con blocchi che il sito non mostra più"
+      "drops": "pubblica un articolo con blocchi che il sito non mostra più",
+      "forms": "aggiunge o modifica un modulo per i lettori, che approva chi può modificare i moduli"
     },
     "noHistory": "Ancora nessuna decisione",
     "noHistoryDescription": "Qui sono elencate le richieste approvate, rifiutate, usate e scadute.",

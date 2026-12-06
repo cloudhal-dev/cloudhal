@@ -779,7 +779,8 @@
       "schedules:write": "Propor e agendar releases, embargos e expirações",
       "schedules:write:own": "Agendar releases das suas próprias páginas e artigos",
       "releases:publish": "Aprovar releases; no modo Auto, as de baixo risco rodam sem você",
-      "releases:publish:own": "Aprovar releases quando todos os itens forem seus"
+      "releases:publish:own": "Aprovar releases quando todos os itens forem seus",
+      "forms:write": "Adicionar e alterar formulários para leitores; uma pessoa aprova a publicação"
     },
     "modes": {
       "legend": "Modo",
@@ -1536,7 +1537,8 @@
       "outside-window": "rodaria depois que a autonomia do agente terminar",
       "correction": "adiciona uma correção a um artigo publicado",
       "expires": "faz uma entrada publicada terminar mais cedo pela expiração da coleção dela",
-      "drops": "publica um artigo com blocos que o site não exibe mais"
+      "drops": "publica um artigo com blocos que o site não exibe mais",
+      "forms": "adiciona ou altera um formulário para leitores, que alguém que pode alterar formulários aprova"
     },
     "noHistory": "Ainda sem decisões",
     "noHistoryDescription": "Pedidos aprovados, negados, usados e expirados são listados aqui.",

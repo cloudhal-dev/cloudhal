@@ -779,7 +779,8 @@
       "schedules:write": "Yayın paketi, ambargo ve yayından kaldırma önerir ve zamanlar",
       "schedules:write:own": "Kendi sayfa ve makalelerinin yayınını zamanlar",
       "releases:publish": "Yayın paketlerini onaylar; Otomatik modda düşük riskli olanlar sizsiz çalışır",
-      "releases:publish:own": "Tüm öğeler kendisininse yayın paketlerini onaylar"
+      "releases:publish:own": "Tüm öğeler kendisininse yayın paketlerini onaylar",
+      "forms:write": "Okur formları ekler ve değiştirir; yayınlarını bir kişi onaylar"
     },
     "modes": {
       "legend": "Mod",
@@ -1536,7 +1537,8 @@
       "outside-window": "ajanın özerkliği bittikten sonra çalışacak",
       "correction": "yayımlanmış bir makaleye düzeltme ekliyor",
       "expires": "yayımlanmış bir kaydın, koleksiyonunun sona erme ayarına göre daha erken bitmesine yol açıyor",
-      "drops": "sitenin artık görüntülemediği bloklar içeren bir makaleyi yayınlıyor"
+      "drops": "sitenin artık görüntülemediği bloklar içeren bir makaleyi yayınlıyor",
+      "forms": "bir okur formu ekliyor ya da değiştiriyor; bunu formları değiştirebilen biri onaylar"
     },
     "noHistory": "Henüz karar yok",
     "noHistoryDescription": "Onaylanan, reddedilen, kullanılan ve süresi dolan istekler burada listelenir.",

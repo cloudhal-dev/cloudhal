@@ -779,7 +779,8 @@
       "schedules:write": "Mengusulkan dan menjadwalkan rilis, embargo, dan kedaluwarsa",
       "schedules:write:own": "Menjadwalkan rilis halaman dan artikel sendiri",
       "releases:publish": "Menyetujui rilis; dalam mode Otomatis, rilis berisiko rendah berjalan tanpa Anda",
-      "releases:publish:own": "Menyetujui rilis jika semua itemnya milik sendiri"
+      "releases:publish:own": "Menyetujui rilis jika semua itemnya milik sendiri",
+      "forms:write": "Menambah dan mengubah formulir pembaca; seseorang menyetujui penerbitannya"
     },
     "modes": {
       "legend": "Mode",
@@ -1536,7 +1537,8 @@
       "outside-window": "akan berjalan setelah otonomi agen berakhir",
       "correction": "menambahkan koreksi pada artikel yang diterbitkan",
       "expires": "membuat entri terbit berakhir lebih cepat menurut kedaluwarsa koleksinya",
-      "drops": "menerbitkan artikel dengan blok yang tidak lagi ditampilkan situs"
+      "drops": "menerbitkan artikel dengan blok yang tidak lagi ditampilkan situs",
+      "forms": "ini menambah atau mengubah formulir pembaca, yang disetujui oleh orang yang boleh mengubah formulir"
     },
     "noHistory": "Belum ada keputusan",
     "noHistoryDescription": "Permintaan yang disetujui, ditolak, digunakan, dan kedaluwarsa dicantumkan di sini.",

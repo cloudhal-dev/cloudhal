@@ -779,7 +779,8 @@
       "schedules:write": "Proposer et planifier des releases, embargos et expirations",
       "schedules:write:own": "Planifier des releases de ses propres pages et articles",
       "releases:publish": "Approuver des releases ; en mode Auto, celles à faible risque s’exécutent sans vous",
-      "releases:publish:own": "Approuver des releases quand tous les éléments sont les siens"
+      "releases:publish:own": "Approuver des releases quand tous les éléments sont les siens",
+      "forms:write": "Ajouter et modifier des formulaires lecteurs ; une personne approuve leur publication"
     },
     "modes": {
       "legend": "Mode",
@@ -1536,7 +1537,8 @@
       "outside-window": "elle s’exécuterait après la fin de l’autonomie de l’agent",
       "correction": "elle ajoute une correction à un article publié",
       "expires": "elle fait expirer plus tôt une entrée publiée selon l’expiration de sa collection",
-      "drops": "elle publie un article avec des blocs que le site n’affiche plus"
+      "drops": "elle publie un article avec des blocs que le site n’affiche plus",
+      "forms": "elle ajoute ou modifie un formulaire lecteur, qu’approuve une personne autorisée à modifier les formulaires"
     },
     "noHistory": "Pas encore de décisions",
     "noHistoryDescription": "Les demandes approuvées, refusées, utilisées et expirées sont listées ici.",

@@ -779,7 +779,8 @@
       "schedules:write": "Föreslå och schemalägga releaser, embargon och utgångar",
       "schedules:write:own": "Schemalägga releaser av dina egna sidor och artiklar",
       "releases:publish": "Godkänna releaser; i läget Auto körs releaser med låg risk utan dig",
-      "releases:publish:own": "Godkänna releaser när varje objekt är ditt eget"
+      "releases:publish:own": "Godkänna releaser när varje objekt är ditt eget",
+      "forms:write": "Lägga till och ändra läsarformulär; en person godkänner publiceringen"
     },
     "modes": {
       "legend": "Läge",
@@ -1536,7 +1537,8 @@
       "outside-window": "den skulle köras efter att agentens självständighet har upphört",
       "correction": "den lägger till en rättelse i en publicerad artikel",
       "expires": "den får en publicerad post att upphöra tidigare enligt samlingens utgångsregel",
-      "drops": "den publicerar en artikel med block som webbplatsen inte längre visar"
+      "drops": "den publicerar en artikel med block som webbplatsen inte längre visar",
+      "forms": "den lägger till eller ändrar ett läsarformulär, som någon som får ändra formulär godkänner"
     },
     "noHistory": "Inga beslut än",
     "noHistoryDescription": "Godkända, nekade, använda och utgångna begäranden listas här.",

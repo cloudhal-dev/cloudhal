@@ -779,7 +779,8 @@
       "schedules:write": "Proponowanie i planowanie wydań, embarg i wygaśnięć",
       "schedules:write:own": "Planowanie wydań własnych stron i artykułów",
       "releases:publish": "Zatwierdzanie wydań; w trybie Auto te o niskim ryzyku działają bez ciebie",
-      "releases:publish:own": "Zatwierdzanie wydań, gdy każdy element jest własny"
+      "releases:publish:own": "Zatwierdzanie wydań, gdy każdy element jest własny",
+      "forms:write": "Dodawanie i zmienianie formularzy dla czytelników; publikację zatwierdza osoba"
     },
     "modes": {
       "legend": "Tryb",
@@ -1536,7 +1537,8 @@
       "outside-window": "zostałaby wykonana po zakończeniu autonomii agenta",
       "correction": "dodaje sprostowanie do opublikowanego artykułu",
       "expires": "sprawia, że opublikowany wpis kończy się wcześniej zgodnie z wygaśnięciem jego kolekcji",
-      "drops": "publikuje artykuł z blokami, których witryna już nie wyświetla"
+      "drops": "publikuje artykuł z blokami, których witryna już nie wyświetla",
+      "forms": "dodaje lub zmienia formularz dla czytelników, który zatwierdza osoba mogąca zmieniać formularze"
     },
     "noHistory": "Jeszcze brak decyzji",
     "noHistoryDescription": "Tutaj są zatwierdzone, odrzucone, wykorzystane i wygasłe prośby.",

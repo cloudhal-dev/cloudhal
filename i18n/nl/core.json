@@ -779,7 +779,8 @@
       "schedules:write": "Releases, embargo’s en verloopdata voorstellen en inplannen",
       "schedules:write:own": "Releases van eigen pagina’s en artikelen inplannen",
       "releases:publish": "Releases goedkeuren; in modus Auto lopen releases met laag risico zonder jou",
-      "releases:publish:own": "Releases goedkeuren als elk item van jezelf is"
+      "releases:publish:own": "Releases goedkeuren als elk item van jezelf is",
+      "forms:write": "Lezersformulieren toevoegen en wijzigen; een persoon keurt de publicatie goed"
     },
     "modes": {
       "legend": "Modus",
@@ -1536,7 +1537,8 @@
       "outside-window": "hij zou draaien nadat de autonomie van de agent is afgelopen",
       "correction": "hij een correctie toevoegt aan een gepubliceerd artikel",
       "expires": "hij een gepubliceerd item eerder laat aflopen volgens de verloopdatum van de collectie",
-      "drops": "hij een artikel publiceert met blokken die de site niet meer toont"
+      "drops": "hij een artikel publiceert met blokken die de site niet meer toont",
+      "forms": "het een lezersformulier toevoegt of wijzigt, dat iemand goedkeurt die formulieren mag wijzigen"
     },
     "noHistory": "Nog geen besluiten",
     "noHistoryDescription": "Goedgekeurde, geweigerde, gebruikte en verlopen verzoeken staan hier.",

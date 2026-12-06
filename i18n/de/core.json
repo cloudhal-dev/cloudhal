@@ -779,7 +779,8 @@
       "schedules:write": "Releases, Embargos und Abläufe vorschlagen und planen",
       "schedules:write:own": "Releases eigener Seiten und Artikel planen",
       "releases:publish": "Releases freigeben; im Modus Auto laufen risikoarme ohne dich",
-      "releases:publish:own": "Releases freigeben, wenn alle Elemente eigene sind"
+      "releases:publish:own": "Releases freigeben, wenn alle Elemente eigene sind",
+      "forms:write": "Leserformulare hinzufügen und ändern; ihre Veröffentlichung gibt eine Person frei"
     },
     "modes": {
       "legend": "Modus",
@@ -1536,7 +1537,8 @@
       "outside-window": "es nach dem Ende der Autonomie des Agents laufen würde",
       "correction": "es einem veröffentlichten Artikel eine Korrektur hinzufügt",
       "expires": "es einen veröffentlichten Eintrag durch den Ablauf seiner Sammlung früher enden lässt",
-      "drops": "es einen Artikel mit Blöcken veröffentlicht, die die Website nicht mehr darstellt"
+      "drops": "es einen Artikel mit Blöcken veröffentlicht, die die Website nicht mehr darstellt",
+      "forms": "es ein Leserformular hinzufügt oder ändert, das jemand freigibt, der Formulare ändern darf"
     },
     "noHistory": "Noch keine Entscheidungen",
     "noHistoryDescription": "Freigegebene, abgelehnte, genutzte und abgelaufene Anfragen werden hier aufgeführt.",

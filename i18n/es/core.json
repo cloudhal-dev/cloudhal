@@ -779,7 +779,8 @@
       "schedules:write": "Proponer y programar lanzamientos, embargos y caducidades",
       "schedules:write:own": "Programar lanzamientos de sus propias páginas y artículos",
       "releases:publish": "Aprobar lanzamientos; en modo Auto, los de bajo riesgo se ejecutan sin ti",
-      "releases:publish:own": "Aprobar lanzamientos cuando todos los elementos son propios"
+      "releases:publish:own": "Aprobar lanzamientos cuando todos los elementos son propios",
+      "forms:write": "Añadir y cambiar formularios para lectores; una persona aprueba su publicación"
     },
     "modes": {
       "legend": "Modo",
@@ -1536,7 +1537,8 @@
       "outside-window": "se ejecutaría después de que termine la autonomía del agente",
       "correction": "añade una corrección a un artículo publicado",
       "expires": "hace que una entrada publicada termine antes según la caducidad de su colección",
-      "drops": "publica un artículo con bloques que el sitio ya no muestra"
+      "drops": "publica un artículo con bloques que el sitio ya no muestra",
+      "forms": "añade o cambia un formulario para lectores, que aprueba alguien que puede cambiar formularios"
     },
     "noHistory": "Aún no hay decisiones",
     "noHistoryDescription": "Aquí se enumeran las solicitudes aprobadas, denegadas, usadas y caducadas.",

@@ -1941,6 +1941,9 @@
   "agents.scopes.releases:publish:own": {
     "en": "Approve releases when every item is your own"
   },
+  "agents.scopes.forms:write": {
+    "en": "Add and change reader forms; a person approves their publish"
+  },
   "agents.modes.legend": {
     "en": "Mode"
   },
@@ -3704,6 +3707,9 @@
   },
   "approvals.autoCheck.drops": {
     "en": "it publishes an article with blocks the site no longer draws"
+  },
+  "approvals.autoCheck.forms": {
+    "en": "it adds or changes a reader form, which someone who can change forms approves"
   },
   "approvals.noHistory": {
     "en": "No decisions yet"

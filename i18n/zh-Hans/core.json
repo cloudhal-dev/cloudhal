@@ -779,7 +779,8 @@
       "schedules:write": "提议和计划发布批次、禁发期和到期下线",
       "schedules:write:own": "计划自己页面和文章的发布批次",
       "releases:publish": "批准发布批次；在自动模式下，低风险的无需你即可运行",
-      "releases:publish:own": "当所有内容项都是自己的时批准发布批次"
+      "releases:publish:own": "当所有内容项都是自己的时批准发布批次",
+      "forms:write": "添加和更改读者表单；发布需由人批准"
     },
     "modes": {
       "legend": "模式",
@@ -1536,7 +1537,8 @@
       "outside-window": "它将在智能体的自主时段结束后运行",
       "correction": "它为已发布的文章添加了更正",
       "expires": "它使已发布的条目按其集合的到期设置更早结束",
-      "drops": "它发布了一篇包含站点已不再显示的块的文章"
+      "drops": "它发布了一篇包含站点已不再显示的块的文章",
+      "forms": "它添加或更改了读者表单，需由可更改表单的人批准"
     },
     "noHistory": "还没有决定",
     "noHistoryDescription": "已批准、已拒绝、已使用和已过期的请求会列在这里。",
