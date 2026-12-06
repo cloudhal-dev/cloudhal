@@ -133,6 +133,51 @@ export function exampleGallery(media: MediaContext = GALLERY_MEDIA): string {
   ).join("\n");
 }
 
+/**
+ * RFC-0055 §10 "Live redraw" (P5g-b): a monthly/yearly Toggle read through `choose` picks the
+ * price column, and surface.12 has the table module draw the rows again, in the reader's order.
+ */
+const priceColumns = (field: string) => [
+  { field: "name", label: "Plan", sortable: true },
+  { field, label: "Price", format: "currency", currency: "USD", align: "end", sortable: true },
+];
+export const LIVE_TABLE: SurfaceSection = surface(
+  "sec_gallery006",
+  [
+    { id: "root", component: "Stack", children: ["billing", "plans"] },
+    {
+      id: "billing",
+      component: "Toggle",
+      props: { label: "Billing", options: ["monthly", "yearly"], value: { path: "/billing" } },
+    },
+    {
+      id: "plans",
+      component: "Table",
+      props: {
+        caption: "Plans",
+        rows: { path: "/plans" },
+        columns: {
+          call: "choose",
+          args: {
+            value: { path: "/billing" },
+            cases: { monthly: { path: "/columns/monthly" }, yearly: { path: "/columns/yearly" } },
+          },
+        },
+        sort: { field: "name", order: "ascending" },
+      },
+    },
+  ],
+  {
+    billing: "monthly",
+    plans: [
+      { name: "Team", monthly: 30, yearly: 300 },
+      { name: "Free", monthly: 0, yearly: 0 },
+      { name: "Pro", monthly: 12, yearly: 99 },
+    ],
+    columns: { monthly: priceColumns("monthly"), yearly: priceColumns("yearly") },
+  },
+);
+
 const RICH: SurfaceSection[] = [
   surface(
     "sec_gallery002",
@@ -433,6 +478,7 @@ const RICH: SurfaceSection[] = [
     ],
     { name: "Ada", n: 3, vat: true },
   ),
+  LIVE_TABLE,
 ];
 
 /** The rich surfaces, drawn with `renderSurface`, one per line. */

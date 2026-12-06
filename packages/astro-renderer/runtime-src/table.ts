@@ -13,9 +13,16 @@
  *   (`[data-slot=table-status][role=status]`) says how it is sorted, from the words the server put
  *   on it (`data-ch-ascending`, `data-ch-descending`, with `{column}` for the header's text).
  *
+ * - `redraw(wrap, props, locale)` (§10 "Live redraw", table.2): the surface runtime imports this
+ *   module for a live Table whose rows are bound (`data-ch-table`) and calls it with the resolved
+ *   props whenever the data changes. The rows are drawn again from `table-cells.ts`, the code the
+ *   server drew them with, in the reader's current order (the header with `aria-sort`), else in
+ *   `sort`'s. The header and the status line stay as they are.
+ *
  * Binds by `data-slot` only (§3 rule 9). Rows move as nodes; text goes in as `textContent` only.
  * Built by `node scripts/runtime-modules.ts` (never edit the generated file).
  */
+import { tableRows } from "../src/surfaces/primitives/table-cells.ts";
 
 interface Keyed {
   readonly tr: Element;
@@ -73,4 +80,34 @@ for (const wrap of document.querySelectorAll('[data-slot="table"]')) {
       );
     });
   });
+}
+
+/** Draws a live table's rows again from its resolved props, keeping the reader's sort. */
+export function redraw(wrap: Element, props: Record<string, unknown>, locale: string): void {
+  const body = wrap.querySelector("tbody");
+  if (!body) return;
+  // the header the server drew from the same columns (objects only, at most 8)
+  const columns = (Array.isArray(props.columns) ? props.columns : [])
+    .filter(
+      (c): c is Record<string, unknown> => typeof c === "object" && c !== null && !Array.isArray(c),
+    )
+    .slice(0, 8);
+  const heads = [...wrap.querySelectorAll("thead th")];
+  const at = heads.findIndex((th) => th.hasAttribute("aria-sort"));
+  const field = columns[at]?.field;
+  const order = heads[at]?.getAttribute("aria-sort");
+  const sort = field === undefined ? props.sort : { field, order };
+  body.replaceChildren(
+    ...tableRows(props, locale, sort).map((r) => {
+      const tr = document.createElement("tr");
+      if (r.marked) tr.setAttribute("data-highlight", "yes");
+      for (const cell of r.cells) {
+        const td = document.createElement("td");
+        for (const [k, v] of cell.attrs) td.setAttribute(k, v);
+        td.textContent = cell.text;
+        tr.append(td);
+      }
+      return tr;
+    }),
+  );
 }

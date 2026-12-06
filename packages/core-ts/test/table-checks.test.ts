@@ -42,4 +42,12 @@ describe("Table sort (RFC-0055 §10)", () => {
     expect(issues({ sort: { field: "price", order: "up" } }).length).toBe(1);
     expect(issues({ sort: { field: "price" } }).length).toBe(1);
   });
+
+  it("leaves a sort alone when the columns are bound (P5g-b: known only when drawn)", () => {
+    const columns = {
+      call: "choose",
+      args: { value: { path: "/billing" }, cases: { monthly: { path: "/monthly" } } },
+    };
+    expect(issues({ columns, sort: { field: "price", order: "ascending" } })).toEqual([]);
+  });
 });

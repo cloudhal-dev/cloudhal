@@ -74,8 +74,8 @@
     "source": "runtime-src"
   },
   "surface": {
-    "version": 11,
-    "sha256": "c304c0f46e4e3f7c4096b8f55363e89a565905bce7e2a79ce0240558529caa1f",
+    "version": 12,
+    "sha256": "8872c96fa746366c056de76c4a049172f721fe89ff141c0439df19c547ebf75d",
     "aliases": [
       "/_cloudhal/surface.1.js",
       "/_cloudhal/surface.2.js",
@@ -86,14 +86,17 @@
       "/_cloudhal/surface.7.js",
       "/_cloudhal/surface.8.js",
       "/_cloudhal/surface.9.js",
-      "/_cloudhal/surface.10.js"
+      "/_cloudhal/surface.10.js",
+      "/_cloudhal/surface.11.js"
     ],
     "source": "legacy-source"
   },
   "table": {
-    "version": 1,
-    "sha256": "ac7f635bdee7a779af25aebf8bc3128c41d7b9218eb28272f6b86f62564314b4",
-    "aliases": [],
+    "version": 2,
+    "sha256": "bfc313db1ecedafec34f0f196296dac6661312c83fb4073998f1f366aa4e5926",
+    "aliases": [
+      "/_cloudhal/table.1.js"
+    ],
     "source": "runtime-src"
   },
   "tabs": {

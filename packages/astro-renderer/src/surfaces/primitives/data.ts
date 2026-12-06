@@ -3,8 +3,8 @@ import { chartInner } from "../../chart.ts";
 import { kitWord } from "../../kit-words.ts";
 import { escapeHtml } from "../../markdown.ts";
 import { defineRenderer, specOf } from "../define.ts";
-import { json, str } from "../markup.ts";
-import { sortKey, sortRows, sortsByNumber } from "./table-sort.ts";
+import { isBinding, json, str } from "../markup.ts";
+import { type Cell, type DrawnRow, sortsByNumber, tableRows } from "./table-cells.ts";
 
 /**
  * RFC-0022 §3: drawn here as SVG; a live surface redraws it when its data changes. The body's
@@ -27,54 +27,33 @@ export const chartHtml = defineRenderer(specOf("Chart"), (node, ctx) => {
 const isRow = (r: unknown): r is Record<string, unknown> =>
   typeof r === "object" && r !== null && !Array.isArray(r);
 
-/** A table cell in its column's format (numbers, currency, percent, dates in UTC). */
-function cellText(v: unknown, c: Record<string, unknown>, locale: string): string {
-  if (v === undefined || v === null || v === "") return "";
-  const n = typeof v === "number" ? v : Number(v);
-  const digits = Number.isInteger(c.digits) ? Number(c.digits) : undefined;
-  try {
-    if (c.format === "number" && Number.isFinite(n))
-      return new Intl.NumberFormat(locale, { maximumFractionDigits: digits ?? 2 }).format(n);
-    if (c.format === "currency" && Number.isFinite(n) && /^[A-Z]{3}$/.test(str(c.currency)))
-      return new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency: str(c.currency),
-        ...(digits !== undefined ? { maximumFractionDigits: digits } : {}),
-      }).format(n);
-    if (c.format === "percent" && Number.isFinite(n))
-      return new Intl.NumberFormat(locale, {
-        style: "percent",
-        maximumFractionDigits: digits ?? 0,
-      }).format(n);
-    if (c.format === "date") {
-      const d = new Date(str(v));
-      if (!Number.isNaN(d.getTime()))
-        return new Intl.DateTimeFormat(locale, {
-          dateStyle: "medium",
-          timeZone: "UTC",
-        }).format(d);
-    }
-  } catch {
-    // an unknown currency or locale: show the value as it is
-  }
-  return str(v);
-}
+const cellHtml = (cell: Cell) =>
+  `<td${cell.attrs.map(([k, v]) => ` ${k}="${escapeHtml(v)}"`).join("")}>${escapeHtml(cell.text)}</td>`;
+
+/** A Table's `<tbody>` rows as HTML, from `tableRows` (table.<n>.js draws the same as nodes). */
+const rowsHtml = (rows: readonly DrawnRow[]) =>
+  rows
+    .map(
+      (r) => `<tr${r.marked ? ' data-highlight="yes"' : ""}>${r.cells.map(cellHtml).join("")}</tr>`,
+    )
+    .join("");
 
 /**
  * RFC-0022 §4: a real table; `data-label` lets the theme stack rows into cards on phones, and
  * `data-phone="hide"` leaves a column out of those cards (never the first, which names the row).
  * RFC-0055 §10 (catalog 1.2): rows in `sort`'s order with `aria-sort` on that column's header
  * alone; a `sortable` column's header carries `data-ch-sortable` (`number` or `text`) and, for a
- * typed column, its cells their sort key (`data-ch-key`), which table.1.js reads; a table with a
- * sortable column gets the empty status line it speaks in. A table with neither draws as before.
+ * typed column, its cells their sort key (`data-ch-key`), which the table module reads; a table
+ * with a sortable column gets the empty status line it speaks in. A table with neither draws as
+ * before. In a live surface with bound props the root carries them raw (`data-ch-table`, like
+ * `data-ch-chart`), and the surface runtime has the table module redraw the rows when the data
+ * changes (§10 "Live redraw"). The rows come from `table-cells.ts`, which the module bundles.
  */
-export const tableHtml = defineRenderer(specOf("Table"), ({ props: p }, ctx) => {
+export const tableHtml = defineRenderer(specOf("Table"), (node, ctx) => {
+  const p = node.props;
   const locale = ctx.media?.locale ?? "en";
   const columns = (Array.isArray(p.columns) ? p.columns : []).filter(isRow).slice(0, 8);
-  const all = (Array.isArray(p.rows) ? p.rows : []).filter(isRow);
-  const rows = sortRows(all, columns, p.sort, locale).slice(0, 200);
   const sort = isRow(p.sort) ? p.sort : undefined;
-  const hl = isRow(p.highlight) ? p.highlight : undefined;
   const sortable = columns.some((c) => c.sortable === true);
   const extra = (c: Record<string, unknown>, i: number) =>
     `${c.align === "end" ? ' data-align="end"' : ""}${i > 0 && c.hideOnPhone === true ? ' data-phone="hide"' : ""}`;
@@ -90,30 +69,21 @@ export const tableHtml = defineRenderer(specOf("Table"), ({ props: p }, ctx) => 
         `<th scope="col"${extra(c, i)}${order(c)}${sorts(c)}>${escapeHtml(str(c.label))}</th>`,
     )
     .join("");
-  const key = (v: unknown, c: Record<string, unknown>) => {
-    if (c.sortable !== true || !sortsByNumber(c)) return "";
-    const k = sortKey(v, c);
-    return k === undefined ? "" : ` data-ch-key="${k}"`;
-  };
-  const body = rows
-    .map((r) => {
-      const marked = hl && str(r[str(hl.field)]) === str(hl.equals);
-      return `<tr${marked ? ' data-highlight="yes"' : ""}>${columns
-        .map((c, i) => {
-          const v = r[str(c.field)];
-          return `<td data-label="${escapeHtml(str(c.label))}"${extra(c, i)}${key(v, c)}>${escapeHtml(cellText(v, c, locale))}</td>`;
-        })
-        .join("")}</tr>`;
-    })
-    .join("");
   // the module fills {column} with the header's text
   const status = sortable
     ? `<span${ctx.part("status", ` data-ch-ascending="${ctx.t("tableSortedAscending")}" data-ch-descending="${ctx.t("tableSortedDescending")}"`)}></span>`
     : "";
-  return `<div${ctx.part("root")}><table${ctx.part("table", p.striped === true ? ' data-striped="yes"' : "")}><caption>${escapeHtml(str(p.caption))}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${status}</div>`;
+  const live = tableIsLive(node) ? ` data-ch-table="${json(node.raw)}"` : "";
+  return `<div${ctx.part("root", live)}><table${ctx.part("table", p.striped === true ? ' data-striped="yes"' : "")}><caption>${escapeHtml(str(p.caption))}</caption><thead><tr>${head}</tr></thead><tbody>${rowsHtml(tableRows(p, locale))}</tbody></table>${status}</div>`;
 });
 
-/** Whether a Table needs table.1.js: one of its columns is sortable. */
+/** A live surface's Table whose rows come from the data model: the runtime redraws it. */
+const tableIsLive = (node: {
+  live?: boolean | undefined;
+  raw?: Record<string, unknown> | undefined;
+}) => node.live === true && isBinding(node.raw?.rows);
+
+/** Whether a Table needs the table module on load: one of its columns is sortable. */
 export const tableNeedsModule = (props: unknown): boolean =>
   isRow(props) &&
   Array.isArray(props.columns) &&

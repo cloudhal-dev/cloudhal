@@ -33,13 +33,15 @@ const BEFORE: Record<string, readonly string[]> = {
   "70eba9506ac8": ["overlay.1", "overlay.2"],
   b33e24cf5e81: ["prefs.1"],
   "4629ab435f22": ["search.1"],
-  c304c0f46e4e: Array.from({ length: 11 }, (_, i) => `surface.${i + 1}`),
+  // RFC-0055 §10: surface.12 has table.2 redraw a live Table's rows.
+  "8872c96fa746": Array.from({ length: 12 }, (_, i) => `surface.${i + 1}`),
   // RFC-0052 §6 (P3a): the tabs module.
   "899ed06c6154": ["tabs.1"],
   // Catalog 1.1: a static Slider's shown value and its aria-valuetext.
   "9987e28a7cda": ["slider.1"],
-  // Catalog 1.2 (RFC-0055 §10): sort buttons on sortable Table headers.
-  ac7f635bdee7: ["table.1"],
+  // Catalog 1.2 (RFC-0055 §10): sort buttons on sortable Table headers, and (table.2) the live
+  // redraw of a Table's bound rows.
+  bfc313db1ece: ["table.1", "table.2"],
 };
 const before = new Map(
   Object.entries(BEFORE).flatMap(([hash, names]) =>

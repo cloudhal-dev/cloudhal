@@ -143,9 +143,10 @@ const MODULES: Record<string, Row> = {
   // Catalog 1.1: a static Slider's shown value and its aria-valuetext, built from
   // runtime-src/slider.ts; binds by data-slot only.
   slider: { module: clientModule("slider"), budget: 330 },
-  // Catalog 1.2 (RFC-0055 §10): sort buttons on a Table's sortable headers, built from
-  // runtime-src/table.ts; binds by data-slot only. RFC-0055's cap is 1.8 KB with the live redraw.
-  table: { module: clientModule("table"), budget: 800 },
+  // Catalog 1.2 (RFC-0055 §10): sort buttons on a Table's sortable headers and the live redraw of
+  // its bound rows (table.2, with table-cells.ts bundled in), built from runtime-src/table.ts;
+  // binds by data-slot only. RFC-0055's cap is 1.8 KB.
+  table: { module: clientModule("table"), aliases: clientModule("table").aliases, budget: 1800 },
   embed: {
     module: EMBED_SCRIPT,
     budget: 600,
