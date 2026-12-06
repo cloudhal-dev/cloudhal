@@ -1,6 +1,6 @@
 # RFC-0057: Forms carry, they don't keep: delivery providers
 
-- Status: Draft
+- Status: Accepted (2026-12-06, by Halil), with every open question's recommended answer (§"Decisions"). ADR-0057's addendum records it.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-06
 - Amends: RFC-0053 §2 (the answer to a post), §3 (step 11 and the answers), §4 (storage), §5 (the `FormSubmission` contract), §6 (scopes), §7 (stage C) and §8 (the Studio inbox). RFC-0053 §1 (fields, the `Form` primitive, the deny-list), stage A (P6, shipped) and the publish gate in §6 stay as they are.
 - Related: #413 (P7, P8), #470 (stage B's store, merged to `main`, never released), ADR-0057, RFC-0007 (comments: the spam stack), RFC-0011 (email), RFC-0004 §5.7 (`safeFetch` transports), RFC-0047 (self-host SMTP sender).
@@ -198,3 +198,14 @@ One new risk: a destination is where readers' data goes, so changing one is as s
 2. **Partial delivery.** When one of two destinations fails, the reader is asked to try again, and the one that succeeded gets the post twice, with the same `Cloudhal-Delivery-Id`. Recommended: accept this; receivers de-duplicate by id. The alternative, reporting success when any destination succeeded, silently loses posts.
 3. **A per-site daily ceiling.** Without rows there is no daily cap. Recommended: none in v1; the per-minute `FORMS_RL` limits and proof of work bound abuse. If one is needed later, it is a Durable Object counter, not a table.
 4. **Delivery health in Studio.** Seeing that deliveries fail needs a record of failures. Recommended: only **Send a test** in v1, plus Workers logs. A later minor may keep a counter per destination (no values) in a Durable Object.
+
+## Decisions (2026-12-06)
+
+The owner (Halil) accepted the RFC with the recommended answers ("Accept, start P7a-2"):
+
+1. **`Reply-To`** is an opt-in per `mailbox` destination, taken only from a field of kind `email` that passed the linear check, with CR and LF stripped. It is off by default.
+2. **Partial delivery** asks the reader to try again. Receivers de-duplicate by `Cloudhal-Delivery-Id`.
+3. **No daily cap** in v1. The per-minute limits and proof of work bound abuse.
+4. **Delivery health** in v1 is **Send a test** plus Workers logs.
+
+P7a-2 reworks #470 as §9 says. Then P7b (`Form`), P7c (the publish gate and person-only destinations), P7d (the endpoint and the transports), P7e (`form.1.js`) and P7f (the Studio settings screen).

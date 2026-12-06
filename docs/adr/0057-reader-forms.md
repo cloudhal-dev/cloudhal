@@ -38,3 +38,13 @@ Stages: A (P6, fields in local mode), B (P7, `Form` and submissions, after a sec
 - **Positive:** agents can build working forms without a third party; phishing-shaped forms are refused before a person sees them; reader data stays sealed and out of the graph.
 - **Negative:** three stages and a security review before forms post; the deny-list has known false positives (India's "PIN code") and needs upkeep per language.
 - **Risks:** a missed credential word in an unlisted language; the person-at-publish rule is the backstop.
+
+## Addendum (2026-12-06): forms carry, they don't keep (RFC-0057)
+
+Decision 4 is replaced. Cloudhal stores no form submission. A post that passes the checks is delivered to the destinations the site's owner chose, and nothing about it is written to Cloudhal's database, KV, R2, logs or analytics. Destinations are a mailbox, a signed webhook, or another Worker by service binding, plus provider presets over those three.
+
+Only a person with `site:settings` and fresh proof sets destinations. Agents can neither see nor change them. `forms:read`, `forms:data`, the inbox, retention and notifications are dropped.
+
+Decisions 1–3, 5 (a person at publish in every mode) and 6 stand. #470's store, merged and never released, is reworked before any release: migration `0036` keeps `form_settings` and `form_secrets` only.
+
+**Why:** a store means a table of personal data with erasure, export and retention duties, plus spam rows and Worker work. Owners already have the place they want answers to land.
