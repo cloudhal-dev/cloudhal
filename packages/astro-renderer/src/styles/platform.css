@@ -5248,6 +5248,38 @@
       }
     }
 
+    .ch-toast-region > .ch-toasts {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ch-toast-region .ch-toast {
+      pointer-events: auto;
+      align-items: center;
+      gap: calc(var(--ch-space-unit, .25rem) * 2);
+      padding-inline-end: calc(var(--ch-space-unit, .25rem) * 2);
+      display: flex;
+    }
+
+    .ch-toast__close {
+      width: calc(var(--ch-space-unit, .25rem) * 6);
+      height: calc(var(--ch-space-unit, .25rem) * 6);
+      color: inherit;
+      cursor: pointer;
+      background: none;
+      border: 0;
+      border-radius: 2147483647px;
+      justify-content: center;
+      align-items: center;
+      display: inline-flex;
+    }
+
+    .ch-toast__close:focus-visible {
+      outline-offset: 1px;
+      outline: 2px solid;
+    }
+
     .ch-nav-menu__pop--mega {
       position-area: none;
       inset: var(--ch-header-h, 4.75rem) 1rem auto 1rem;

@@ -597,6 +597,33 @@ const CATALOG_1_2_VIDEO = {
 };
 
 /**
+ * RFC-0055 §11: the kit's toast region (toast.1.js): its list, its toasts (which take the pointer,
+ * so hover pauses them) and their close button. No old copy drew the region.
+ */
+const KIT_TOASTS = {
+  ".ch-toast-region .ch-toast": [
+    "align-items",
+    "display",
+    "gap",
+    "padding-inline-end",
+    "pointer-events",
+  ],
+  ".ch-toast-region > .ch-toasts": ["list-style", "margin", "padding"],
+  ".ch-toast__close": [
+    "align-items",
+    "background",
+    "border",
+    "border-radius",
+    "color",
+    "cursor",
+    "display",
+    "height",
+    "justify-content",
+    "width",
+  ],
+  ".ch-toast__close:focus-visible": ["outline", "outline-offset"],
+};
+/**
  * RFC-0055 §10 (catalog 1.2): a sortable Table's header button (table.1.js) and its status line,
  * styled by slot. No old copy drew these slots; the table's own `ch-table` rules are unchanged.
  */
@@ -655,6 +682,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_SWITCH,
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
+    ...KIT_TOASTS,
   },
   "v0.4.0": {
     ...KIT_LAYOUT,
@@ -672,6 +700,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_SWITCH,
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
+    ...KIT_TOASTS,
   },
   "v0.5.0": {
     ...KIT_LAYOUT,
@@ -689,6 +718,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_SWITCH,
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
+    ...KIT_TOASTS,
   },
   "v0.8.0": {
     ...KIT_LAYOUT,
@@ -706,6 +736,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_SWITCH,
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
+    ...KIT_TOASTS,
   },
 };
 

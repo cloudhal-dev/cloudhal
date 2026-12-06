@@ -308,6 +308,27 @@ html:has(dialog:modal) {
     translate: 0 0.5rem;
   }
 }
+/* RFC-0055 §11: the toast region's list and its toasts, which take the pointer (hover pauses them)
+   and carry a close button. */
+.ch-toast-region > .ch-toasts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ch-toast-region .ch-toast {
+  @apply pointer-events-auto flex items-center gap-2 pe-2;
+}
+.ch-toast__close {
+  @apply inline-flex size-6 items-center justify-center rounded-full;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.ch-toast__close:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
 /* A mega panel: under the header, as wide as it, its groups in columns. */
 .ch-nav-menu__pop--mega {
   position-area: none;
