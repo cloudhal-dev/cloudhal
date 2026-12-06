@@ -12,16 +12,21 @@
  * - `POST /forms/destinations/:destinationId/secret` — a new signing secret, shown once (recent
  *   sign-in too).
  * - `PUT`/`DELETE /forms/settings/secrets/turnstile` — the write-only Turnstile secret.
+ * - `POST /forms/test` — **Send a test** (§7): a sample document, never a reader's, to every
+ *   destination (or `{destinationId}`), with `Cloudhal-Test: 1`; answers each one's code and
+ *   status. A destination whose transport this server lacks answers `no_transport`.
  *
  * Audit rows name destinations by id and provider only, never an address or a secret.
  */
 import type { Actor } from "@cloudhal/core-contracts";
 import {
   applyFormSettingsInput,
+  deliverForm,
   type FormDestination,
   type FormSettings,
   type FormSettingsInput,
   FormsError,
+  sampleFormDocument,
   webhookSecretName,
 } from "@cloudhal/forms";
 import { type Context, Hono } from "hono";
@@ -218,6 +223,33 @@ export const forms = new Hono<Env>()
     await call(() => d.store.putSecret(site.id, TURNSTILE, value, actor.id));
     await record(c, site.id, "forms.secret", { name: TURNSTILE, action: "set" });
     return c.json({ name: TURNSTILE, ...(await d.store.secretInfo(site.id, TURNSTILE)) });
+  })
+  .post("/forms/test", async (c) => {
+    const d = deps(c);
+    const site = await requireSite(c);
+    person(c);
+    const b = (await c.req.json().catch(() => ({}))) as Json;
+    const only = typeof b?.destinationId === "string" ? b.destinationId : undefined;
+    const all = (await d.store.settings(site.id)).destinations;
+    const list = only === undefined ? all : all.filter((x) => x.id === only);
+    if (only !== undefined && list.length === 0) throw notFound("no such destination");
+    const now = c.get("now")();
+    const results = await deliverForm(
+      sampleFormDocument({ siteId: site.id, now, locale: site.defaultLocale }),
+      list,
+      {
+        transports: d.transports ?? {},
+        // without the forms key no secret can be opened: a signed destination answers no_secret
+        secret: async (name) => (d.secrets ? d.store.readSecret(site.id, name) : null),
+        now: () => now,
+        test: true,
+      },
+    );
+    await record(c, site.id, "forms.test", {
+      results: results.map((r) => ({ destinationId: r.destinationId, code: r.code })),
+    });
+    c.header("cache-control", "no-store");
+    return c.json({ results });
   })
   .delete("/forms/settings/secrets/:name", async (c) => {
     const d = deps(c);

@@ -10,6 +10,7 @@ import type { AnalyticsService } from "@cloudhal/analytics/service";
 import type { Actor } from "@cloudhal/core-contracts";
 import type { SiteGraphStore, StoragePair } from "@cloudhal/core-ts";
 import type { SchedulerControl } from "@cloudhal/core-ts/releases";
+import type { FormTransports } from "@cloudhal/forms";
 import type { SqlFormStore } from "@cloudhal/forms/sql";
 import type { CommentsDeps } from "@cloudhal/mcp-server/comments";
 import type { SchedulesDeps } from "@cloudhal/mcp-server/schedules";
@@ -191,6 +192,8 @@ export interface FormsDeps {
   readonly secrets: boolean;
   /** Purges the site's edge cache after a change to how pages draw their Forms (Cloudflare). */
   readonly purgeSite?: (siteId: string) => Promise<void>;
+  /** What **Send a test** delivers through on this server (webhooks, at least). */
+  readonly transports?: FormTransports;
 }
 
 export type Env = {
