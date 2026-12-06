@@ -15,6 +15,8 @@ export const SECRET_KEYS = [
   // RFC-0048 §2.2: signs upload tickets and agents' upload links (admin Worker only), so the
   // upload key rotates without breaking preview links.
   "CLOUDHAL_UPLOAD_SECRET",
+  // RFC-0057: proof of work for reader forms, sealed destination secrets; both Workers.
+  "CLOUDHAL_FORMS_KEY",
 ] as const;
 export type DeploySecrets = Record<(typeof SECRET_KEYS)[number], string>;
 /** The secrets the site Worker has too, with the same values as the admin Worker's. */
@@ -22,6 +24,7 @@ export const SITE_SECRET_KEYS = [
   "CLOUDHAL_PREVIEW_SECRET",
   "CLOUDHAL_PURGE_TOKEN",
   "CLOUDHAL_COMMENTS_KEY",
+  "CLOUDHAL_FORMS_KEY",
 ] as const satisfies readonly (typeof SECRET_KEYS)[number][];
 
 export interface DeployState {

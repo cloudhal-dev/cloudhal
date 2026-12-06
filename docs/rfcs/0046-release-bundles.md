@@ -3,6 +3,7 @@
 - Status: Proposed
 - Amendment (2026-11-29, #234): §9 phase 3 (KMS custody) is deferred by decision. The release key stays the `release-signing` environment secret, because `cloudhal deploy --release` already requires the build attestation as a second factor; the triggers and the upgrade path (AWS KMS, or a Cloudflare signing Worker) are recorded in §9. `--allow-single-factor` now prints a warning naming the risk.
 - Amendment (2026-11-29, RFC-0048 step 5): `SecretName` gains `CLOUDHAL_UPLOAD_SECRET`. Verifiers before 0.12 refuse 0.12+ manifests; update the verifier with the CLI. See "Compatibility & migration".
+- Amendment (2026-12-07, RFC-0057 P7d-3): `SecretName` gains `CLOUDHAL_FORMS_KEY`, on both Workers. Verifiers before 0.14 refuse 0.14+ manifests, as for the 0.12 amendment.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-11-12
 - Related:
   - ADR-0001 / ADR-0008 (the contract pipeline, precompiled validators), ADR-0012 (the site and admin Workers), ADR-0013 (npm packaging: one version for the fixed group), ADR-0037 (`cloudhal.dev/schemas/v1` permanent URLs).
@@ -507,6 +508,7 @@ Today `cloudhal deploy` builds the site with Astro and the admin Worker with wra
 - **Rollout:** (1) the contracts and this RFC; (2) the builder, `bundle-build.yml`, `bundle-sign`, the reordered `publish-ci.ts` and the dry run, merged with `RELEASE_BUNDLES` off; (3) the maintainer creates `release-signing` and its secret, runs the dry run and turns `RELEASE_BUNDLES` on; (4) the first bundle ships, preferably on a `next` prerelease.
 - **Rollback:** set `RELEASE_BUNDLES` off. Releases go on without assets in the same order; nothing in an installation depends on a bundle.
 - **Amended 2026-11-29 (RFC-0048 step 5), `SecretName` gains `CLOUDHAL_UPLOAD_SECRET`:** verifiers before 0.12 refuse 0.12+ manifests; update the verifier with the CLI. A 0.12+ manifest lists the secret in `bindingTemplates.admin.secrets`, and an older `@cloudhal/release-verify` (or a portable copy of the schema) rejects the unknown enum value as an invalid manifest. The other direction holds: the new schema still verifies older bundles (CI's "Release verifier on the real v0.9.0 bundle"). `cloudhal deploy --release` is unaffected, because it deploys only the release of its own version with its own bundled verifier. Portable copies must also take the new `RELEASE_SCHEMA_FINGERPRINTS["release-manifest"]`.
+- **Amended 2026-12-07 (RFC-0057 P7d-3), `SecretName` gains `CLOUDHAL_FORMS_KEY`:** the same shape and consequences as the 0.12 amendment above: a 0.14+ manifest lists the reader forms key in both `bindingTemplates.site.secrets` and `bindingTemplates.admin.secrets`, verifiers before 0.14 refuse it, the new schema still verifies older bundles, and portable copies take the new fingerprint.
 
 ## Security & policy impact
 

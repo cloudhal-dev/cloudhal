@@ -29,6 +29,7 @@ const SHARED = [
   "CLOUDHAL_PREVIEW_SECRET",
   "CLOUDHAL_PURGE_TOKEN",
   "CLOUDHAL_COMMENTS_KEY",
+  "CLOUDHAL_FORMS_KEY",
   "CLOUDHAL_DEPLOY_TOKEN",
 ] as const;
 
@@ -104,6 +105,7 @@ export async function deployAttached(options: DeployOptions): Promise<DeployResu
         CLOUDHAL_PREVIEW_SECRET: secrets.CLOUDHAL_PREVIEW_SECRET,
         CLOUDHAL_PURGE_TOKEN: secrets.CLOUDHAL_PURGE_TOKEN,
         CLOUDHAL_COMMENTS_KEY: secrets.CLOUDHAL_COMMENTS_KEY,
+        CLOUDHAL_FORMS_KEY: secrets.CLOUDHAL_FORMS_KEY,
       }),
       { mode: 0o600 },
     );

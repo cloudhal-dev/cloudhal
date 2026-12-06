@@ -22,7 +22,7 @@ import { isValid } from "../src/validate.ts";
 
 /** Shared with every portable copy of the two roots; update all of them in the same change. */
 export const RELEASE_SCHEMA_FINGERPRINTS = {
-  "release-manifest": "a31080365d4be1bd64c25be9d371a25364737829bb79320d8607ca02f0dafad4",
+  "release-manifest": "2fa977fa17be71e24e945ac7c1ba7d9f08a2287f2506d6bad7b7b96798ccfd6d",
   "release-statement": "462eab7d3ca77f0cd2107d533c8f3e8ac201db65e8162cac6ff2b7ab96a38e59",
 } as const;
 

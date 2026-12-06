@@ -37,6 +37,7 @@
     "@cloudhal/api": "workspace:*",
     "@cloudhal/comments": "workspace:*",
     "@cloudhal/core-ts": "workspace:*",
+    "@cloudhal/forms": "workspace:*",
     "@cloudhal/mcp-server": "workspace:*",
     "@cloudhal/schedules": "workspace:*",
     "@cloudhal/storage": "workspace:*",

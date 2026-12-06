@@ -181,11 +181,17 @@ describe("cloudhal deploy in Workers Builds", () => {
       "deploy -c --secrets-file",
     ]);
     expect(sent).toEqual({
-      "my-blog": ["CLOUDHAL_COMMENTS_KEY", "CLOUDHAL_PREVIEW_SECRET", "CLOUDHAL_PURGE_TOKEN"],
+      "my-blog": [
+        "CLOUDHAL_COMMENTS_KEY",
+        "CLOUDHAL_FORMS_KEY",
+        "CLOUDHAL_PREVIEW_SECRET",
+        "CLOUDHAL_PURGE_TOKEN",
+      ],
       "my-blog-admin": [
         "BETTER_AUTH_SECRET",
         "CLOUDHAL_COMMENTS_KEY",
         "CLOUDHAL_DEPLOY_TOKEN",
+        "CLOUDHAL_FORMS_KEY",
         "CLOUDHAL_PREVIEW_SECRET",
         "CLOUDHAL_PURGE_TOKEN",
         "CLOUDHAL_SETUP_TOKEN",

@@ -7,7 +7,8 @@
  * - `GET /forms/settings` — the settings (destinations included) and which secrets are stored,
  *   never their values.
  * - `PUT /forms/settings` — CAS on `rev`. A change to the destinations needs a recent sign-in
- *   (`fresh_sign_in_required`); a removed destination's signing secret goes with it.
+ *   (`fresh_sign_in_required`); a removed destination's signing secret goes with it. A change to
+ *   what pages draw (`enabled`, the protection) purges the site where the server can (`purge`).
  * - `POST /forms/destinations/:destinationId/secret` — a new signing secret, shown once (recent
  *   sign-in too).
  * - `PUT`/`DELETE /forms/settings/secrets/turnstile` — the write-only Turnstile secret.
@@ -45,6 +46,8 @@ const SETTINGS_KEYS = new Set([
 ]);
 
 const TURNSTILE = "turnstile";
+/** Settings a published page draws (a change purges the site's edge cache). */
+const DRAWN = new Set(["enabled", "protection", "turnstileSiteKey", "allowWithoutScript"]);
 
 function deps(c: Context<Env>): FormsDeps {
   const d = c.get("forms");
@@ -175,12 +178,16 @@ export const forms = new Hono<Env>()
     const kept = new Set(after.destinations.map((x) => x.id));
     for (const gone of before.destinations.filter((x) => !kept.has(x.id)))
       await d.store.deleteSecret(site.id, webhookSecretName(gone.id));
+    // Pages draw their Forms from these: enabled fields, the proof the form.1.js module runs.
+    const purge = changed.some((k) => DRAWN.has(k)) && d.purgeSite ? "everything" : "none";
+    if (purge === "everything") await d.purgeSite?.(site.id);
     await record(c, site.id, "forms.settings", {
       changed,
       rev: after.rev,
+      purge,
       ...(changed.includes("destinations") ? { destinations: named(after.destinations) } : {}),
     });
-    return c.json({ settings: after });
+    return c.json({ settings: after, purge });
   })
   .post("/forms/destinations/:destinationId/secret", async (c) => {
     const d = deps(c);

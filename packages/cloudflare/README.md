@@ -19,6 +19,7 @@ export default createAdminWorker({ skills });
 | `CLOUDHAL_PREVIEW_SECRET`, `CLOUDHAL_PURGE_TOKEN` | shared with the site Worker |
 | `CLOUDHAL_DEPLOY_TOKEN` | `cloudhal push` / `pull` |
 | `CLOUDHAL_UPLOAD_SECRET` | signs upload tickets and agents' upload links (RFC-0048; the preview secret without it) |
+| `CLOUDHAL_FORMS_KEY` | reader forms (RFC-0057): seals destination secrets on the admin Worker, which the site Worker opens; proof of work and rate-limit keys; forms are off without it (both Workers) |
 | `CLOUDHAL_AGENT_UPLOADS`, `CLOUDHAL_AGENT_UPLOAD_BYTES` | `off` turns agents' upload links off; their cap per file in bytes |
 | `CLOUDHAL_SIGNUP` | `first-user` (default — only the first account, the owner, can sign up), `closed` or `open` |
 

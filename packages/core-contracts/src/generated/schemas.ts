@@ -9315,7 +9315,8 @@ export const ReleaseManifestSchema = {
         "CLOUDHAL_DEPLOY_TOKEN",
         "CLOUDHAL_SETUP_TOKEN",
         "CLOUDHAL_COMMENTS_KEY",
-        "CLOUDHAL_UPLOAD_SECRET"
+        "CLOUDHAL_UPLOAD_SECRET",
+        "CLOUDHAL_FORMS_KEY"
       ]
     },
     "Sha256Hex": {
