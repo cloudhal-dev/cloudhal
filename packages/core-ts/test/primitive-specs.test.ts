@@ -163,6 +163,16 @@ describe("primitive specs", () => {
       DateField: "value",
       CheckboxGroup: "value",
     });
-    expect([...FORM_CONTROLS]).toEqual(["TextArea", "DateField", "CheckboxGroup"]);
+    expect([...FORM_CONTROLS]).toEqual([
+      "Select",
+      "NumberField",
+      "TextField",
+      "Checkbox",
+      "RadioGroup",
+      "Switch",
+      "TextArea",
+      "DateField",
+      "CheckboxGroup",
+    ]);
   });
 });

@@ -6,7 +6,7 @@
 import { isDay } from "@cloudhal/core-ts/blocks";
 import { escapeHtml } from "../../markdown.ts";
 import { defineRenderer, specOf } from "../define.ts";
-import { CHILDREN, fieldExtras, model, str } from "../markup.ts";
+import { CHILDREN, fieldExtras, formAttrs, model, str } from "../markup.ts";
 
 const isObj = (o: unknown): o is Record<string, unknown> => typeof o === "object" && o !== null;
 
@@ -21,9 +21,11 @@ export const textAreaHtml = defineRenderer(specOf("TextArea"), (node, ctx) => {
   const { id } = ctx;
   const p = node.props;
   const x = fieldExtras(node, ctx);
-  const attrs = ` id="${id}" rows="${int(p.rows, 2, 12, 4)}" maxlength="${int(p.maxLength, 1, 5000, 5000)}"`;
+  const max = int(p.maxLength, 1, 5000, 5000);
+  const min = Number.isInteger(p.minLength) ? ` minlength="${int(p.minLength, 1, max, 1)}"` : "";
+  const attrs = ` id="${id}" rows="${int(p.rows, 2, 12, 4)}"${min} maxlength="${max}"`;
   const hint = p.placeholder ? ` placeholder="${escapeHtml(str(p.placeholder))}"` : "";
-  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><textarea${ctx.part("input", attrs)}${hint}${model(node)}${x.attrs}>\n${escapeHtml(str(p.value))}</textarea>${x.help}${x.error}</label>`;
+  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><textarea${ctx.part("input", attrs)}${hint}${model(node)}${formAttrs(p)}${x.attrs}>\n${escapeHtml(str(p.value))}</textarea>${x.help}${x.error}</label>`;
 });
 
 /** Only a real `YYYY-MM-DD` day reaches the markup, as `value`, `min` or `max`. */
@@ -35,14 +37,16 @@ export const dateFieldHtml = defineRenderer(specOf("DateField"), (node, ctx) => 
     const v = str(p[k]);
     return isDay(v) ? ` ${k}="${v}"` : "";
   };
-  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><input${ctx.part("input", ` type="date" id="${id}"`)}${at("min")}${at("max")} value="${isDay(str(p.value)) ? str(p.value) : ""}"${model(node)}${x.attrs}>${x.help}${x.error}</label>`;
+  return `<label${ctx.part("root")}><span${ctx.part("label")}>${escapeHtml(str(p.label))}</span><input${ctx.part("input", ` type="date" id="${id}"`)}${at("min")}${at("max")} value="${isDay(str(p.value)) ? str(p.value) : ""}"${model(node)}${formAttrs(p)}${x.attrs}>${x.help}${x.error}</label>`;
 });
 
 /**
  * One native checkbox per option in a fieldset named by its legend. In a live surface each box
  * carries `data-ch-many` (the group's `maxItems`, 0 for none): the runtime ticks the boxes whose
  * value is in the bound list, writes the ticked values in the options' order, and disables the
- * unticked boxes once `maxItems` are ticked. The server draws the same from the data.
+ * unticked boxes once `maxItems` are ticked. The server draws the same from the data. Its
+ * `required` (at least one box) draws nothing in local mode: the native attribute on each box would
+ * ask for every one; stage B's Form checks it.
  */
 export const checkboxGroupHtml = defineRenderer(specOf("CheckboxGroup"), (node, ctx) => {
   const p = node.props;

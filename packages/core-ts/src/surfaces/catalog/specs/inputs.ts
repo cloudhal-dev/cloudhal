@@ -5,6 +5,7 @@
  */
 import { label, schema } from "../props.ts";
 import { definePrimitive } from "../spec.ts";
+import { FIELD_FORM_PROPS, FILL_FORM_PROPS } from "./field-props.ts";
 
 /**
  * RFC-0052 §6's field helper: what a field shows under its control, each named by the control's
@@ -164,6 +165,7 @@ export const SELECT = definePrimitive({
           tr: "Seçilemeyen ilk satır (ör. Bir boyut seçin); value seçeneklerden biri değilken görünür.",
         },
       },
+      ...FILL_FORM_PROPS,
     },
     ["label", "options", "value"],
   ),
@@ -194,7 +196,7 @@ export const SELECT = definePrimitive({
     noJs: "The list opens and shows the starting value, but nothing that depends on the choice changes.",
   },
   slot: "select",
-  traits: { input: {} },
+  traits: { input: {}, formControl: true },
   parts: {
     root: { tag: "label", legacyClass: "ch-field" },
     label: { tag: "span", legacyClass: "ch-field__label" },
@@ -361,6 +363,7 @@ export const NUMBER_FIELD = definePrimitive({
       help,
       invalid,
       error,
+      ...FILL_FORM_PROPS,
     },
     ["label", "value"],
   ),
@@ -393,7 +396,7 @@ export const NUMBER_FIELD = definePrimitive({
     noJs: "The field can be typed in, but no result is computed; the surface shows a note that the tool needs JavaScript.",
   },
   slot: "number-field",
-  traits: { input: { model: "value" } },
+  traits: { input: { model: "value" }, formControl: true },
   parts: {
     root: { tag: "label", legacyClass: "ch-field" },
     label: { tag: "span", legacyClass: "ch-field__label" },
@@ -446,17 +449,27 @@ export const TEXT_FIELD = definePrimitive({
           tr: "Okurun yazabileceği en çok karakter (verilmezse 500).",
         },
       },
+      minLength: {
+        type: "integer",
+        minimum: 1,
+        maximum: 500,
+        description: {
+          en: "The fewest characters a filled-in answer needs; the browser marks a shorter one.",
+          tr: "Doldurulmuş bir yanıtın gereken en az karakteri; tarayıcı daha kısasını işaretler.",
+        },
+      },
       kind: {
         type: "string",
-        enum: ["text", "email"],
+        enum: ["text", "email", "tel", "url"],
         description: {
-          en: "text (the default) or email: email gives phones the email keyboard and lets the browser check the format.",
-          tr: "text (varsayılan) veya email: email telefonlarda e-posta klavyesini açar, tarayıcı biçimi denetler.",
+          en: "text (the default), email, tel or url: each gives phones its keyboard, and email and url let the browser check the format.",
+          tr: "text (varsayılan), email, tel veya url: her biri telefonlarda kendi klavyesini açar; email ve url'de tarayıcı biçimi denetler.",
         },
       },
       help,
       invalid,
       error,
+      ...FILL_FORM_PROPS,
     },
     ["label", "value"],
   ),
@@ -477,18 +490,18 @@ export const TEXT_FIELD = definePrimitive({
   },
   docs: {
     summary:
-      "A native one-line text or email input; what the reader types is written to the path value is bound to, and nothing is sent anywhere.",
+      "A native one-line text, email, phone or web address input; what the reader types is written to the path value is bound to, and nothing is sent anywhere.",
     tier: "extended",
     topics: ["inputs", "bindings"],
     dont: [
       "Don't use TextField to collect messages or sign-ups: nothing is sent anywhere",
       "Don't use TextField for several lines → TextArea",
     ],
-    a11y: "A native text or email input inside a label element, so the label names it; help and error are tied to it with aria-describedby, and invalid sets aria-invalid.",
+    a11y: "A native text, email, tel or url input inside a label element, so the label names it; help and error are tied to it with aria-describedby, and invalid sets aria-invalid.",
     noJs: "The field can be typed in, but nothing that uses it updates; the surface shows a note that the tool needs JavaScript.",
   },
   slot: "text-field",
-  traits: { input: { model: "value" } },
+  traits: { input: { model: "value" }, formControl: true },
   parts: {
     root: { tag: "label", legacyClass: "ch-field" },
     label: { tag: "span", legacyClass: "ch-field__label" },
@@ -521,6 +534,7 @@ export const CHECKBOX = definePrimitive({
           tr: "İşaretli olup olmadığı; sonuçlar kullanabilsin diye verideki bir true/false'a {path} ile bağlayın.",
         },
       },
+      ...FIELD_FORM_PROPS,
     },
     ["label", "checked"],
   ),
@@ -550,7 +564,7 @@ export const CHECKBOX = definePrimitive({
     noJs: "The box can be ticked, but nothing that depends on it changes; the surface shows a note that the tool needs JavaScript.",
   },
   slot: "checkbox",
-  traits: { input: { model: "checked" } },
+  traits: { input: { model: "checked" }, formControl: true },
   parts: {
     root: { tag: "label", legacyClass: "ch-check" },
     input: { tag: "input", native: ["checked"] },
@@ -616,6 +630,7 @@ export const RADIO_GROUP = definePrimitive({
           tr: "Seçeneklerin altında nasıl seçileceğini söyleyen satır; ekran okuyucular grupla birlikte okur.",
         },
       },
+      ...FIELD_FORM_PROPS,
     },
     ["label", "value", "options"],
   ),
@@ -656,7 +671,7 @@ export const RADIO_GROUP = definePrimitive({
     noJs: "The options can be chosen, but nothing that depends on the choice changes; the surface shows a note that the tool needs JavaScript.",
   },
   slot: "radio-group",
-  traits: { input: { model: "value" } },
+  traits: { input: { model: "value" }, formControl: true },
   parts: {
     root: { tag: "fieldset", legacyClass: "ch-radio" },
     label: { tag: "legend", legacyClass: "ch-field__label" },
@@ -703,6 +718,7 @@ export const SWITCH = definePrimitive({
           tr: "Anahtarın altında neyin değiştiğini söyleyen satır; ekran okuyucular anahtarla birlikte okur.",
         },
       },
+      ...FIELD_FORM_PROPS,
     },
     ["label", "checked"],
   ),
@@ -730,7 +746,7 @@ export const SWITCH = definePrimitive({
     noJs: "The switch can be flipped, but nothing that depends on it changes; the surface shows a note that the tool needs JavaScript.",
   },
   slot: "switch",
-  traits: { input: { model: "checked" } },
+  traits: { input: { model: "checked" }, formControl: true },
   parts: {
     root: { tag: "label" },
     control: { tag: "input", role: "switch", native: ["checked"] },

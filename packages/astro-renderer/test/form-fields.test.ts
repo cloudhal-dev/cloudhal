@@ -245,3 +245,111 @@ describe("CheckboxGroup (RFC-0053 §1)", () => {
     dom.document.body.innerHTML = "";
   });
 });
+
+describe("name, required and autocomplete on every field (RFC-0053 §1, P6c)", () => {
+  const drawn = (
+    component: string,
+    props: Record<string, unknown>,
+    data: Record<string, unknown>,
+  ) => one(component, { name: "field", ...props }, data);
+
+  it("draws required and the autocomplete token, and never the name, in local mode", () => {
+    const text = drawn(
+      "TextField",
+      {
+        label: "Email",
+        value: { path: "/e" },
+        kind: "email",
+        required: true,
+        autocomplete: "email",
+        minLength: 3,
+      },
+      { e: "" },
+    );
+    expect(text).toContain(
+      `<input class="ch-input" data-slot="text-field-input" type="email" id="${ID}" minlength="3" maxlength="500" value="" data-ch-model="/e" required autocomplete="email">`,
+    );
+    expect(text).not.toContain('name="field"');
+    for (const kind of ["tel", "url"])
+      expect(drawn("TextField", { label: "X", value: { path: "/e" }, kind }, { e: "" })).toContain(
+        `type="${kind}"`,
+      );
+    expect(
+      drawn(
+        "DateField",
+        { label: "Born", value: { path: "/b" }, required: true, autocomplete: "bday" },
+        { b: "" },
+      ),
+    ).toContain('data-ch-model="/b" required autocomplete="bday">');
+    expect(
+      drawn(
+        "TextArea",
+        { label: "Notes", value: { path: "/n" }, minLength: 10, autocomplete: "off" },
+        { n: "" },
+      ),
+    ).toContain('rows="4" minlength="10" maxlength="5000" data-ch-model="/n" autocomplete="off">');
+    expect(
+      drawn(
+        "Select",
+        {
+          label: "Country",
+          value: { path: "/c" },
+          options: ["TR", "DE"],
+          required: true,
+          autocomplete: "country-name",
+        },
+        { c: "TR" },
+      ),
+    ).toContain('data-ch-model="/c" required autocomplete="country-name">');
+  });
+
+  it("draws required alone on checkboxes, radios and switches, and nothing on a CheckboxGroup", () => {
+    const radios = drawn(
+      "RadioGroup",
+      {
+        label: "Size",
+        value: { path: "/s" },
+        options: [
+          { value: "s", label: "S" },
+          { value: "m", label: "M" },
+        ],
+        required: true,
+      },
+      { s: "s" },
+    );
+    expect(radios.match(/ required>/g)).toHaveLength(2);
+    expect(
+      drawn("Checkbox", { label: "Agree", checked: { path: "/a" }, required: true }, { a: false }),
+    ).toContain('data-ch-model="/a" required>');
+    expect(
+      drawn("Switch", { label: "On", checked: { path: "/o" }, required: true }, { o: false }),
+    ).toContain('data-ch-model="/o" required>');
+    const group = drawn(
+      "CheckboxGroup",
+      {
+        label: "Extras",
+        value: { path: "/x" },
+        options: [
+          { value: "a", label: "A" },
+          { value: "b", label: "B" },
+        ],
+        required: true,
+      },
+      { x: [] },
+    );
+    expect(group).toContain('data-slot="checkbox-group"');
+    expect(group).not.toContain(" required");
+  });
+
+  it("refuses a name outside the pattern, and an autocomplete token outside the list", () => {
+    for (const props of [
+      { name: "Email" },
+      { name: "1st" },
+      { autocomplete: "cc-number" },
+      { autocomplete: "current-password" },
+    ])
+      expect(
+        one("TextField", { label: "X", value: { path: "/e" }, ...props }, { e: "" }),
+      ).toContain('data-reason="props"');
+  });
+});

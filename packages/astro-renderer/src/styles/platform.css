@@ -2152,7 +2152,7 @@
       font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
     }
 
-    .ch-input[aria-invalid="true"] {
+    .ch-input[aria-invalid="true"], :is(.ch-input:user-invalid, .ch-select:user-invalid, :where(.ch-surface, .ch-kit) [data-slot="text-area-input"]:user-invalid, :where(.ch-surface, .ch-kit) [data-slot="date-field-input"]:user-invalid) {
       border-color: oklch(57.7% .245 27.325);
     }
 

@@ -64,6 +64,8 @@ const DEAD_PROPS: Readonly<Record<string, string>> = {
   "Carousel.markers=numbers": "the default",
   "Chart.height=m": "the default",
   "Chart.stacked=true": "stacks series; the example has one series, so nothing moves",
+  "CheckboxGroup.required=true":
+    "at least one box: local mode draws nothing (the native attribute would ask for every box); stage B's Form checks it",
   "Dialog.dismiss=any": 'the default (`closedby="any"`)',
   "Progress.format=number": "the default",
   "TextField.kind=text": "the default",

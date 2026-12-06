@@ -5,6 +5,7 @@
 import { type IconOptions, renderIcon } from "@cloudhal/core-ts/icons";
 import {
   AMBIENT_KINDS,
+  AUTOCOMPLETE_TOKENS,
   type MarkupVersion,
   PARTICLE_PRESETS,
   type Position,
@@ -116,6 +117,18 @@ export function text(
 export function model(node: Partial<Pick<SurfaceNode, "raw" | "live">>, prop = "value"): string {
   const v = node.raw?.[prop] as { path?: unknown } | undefined;
   return node.live && typeof v?.path === "string" ? ` data-ch-model="${escapeHtml(v.path)}"` : "";
+}
+
+const FILL = new Set<string>(AUTOCOMPLETE_TOKENS);
+
+/**
+ * RFC-0053 §1: a field's `required` (the native attribute: the browser's own validity, read as
+ * "required") and, where the control takes it (`fill`), its `autocomplete`, one of the closed
+ * tokens. `name` is not drawn in local mode: it is data for stage B's Form.
+ */
+export function formAttrs(props: Readonly<Record<string, unknown>>, fill = true): string {
+  const token = typeof props.autocomplete === "string" ? props.autocomplete : "";
+  return `${props.required === true ? " required" : ""}${fill && FILL.has(token) ? ` autocomplete="${token}"` : ""}`;
 }
 
 /**

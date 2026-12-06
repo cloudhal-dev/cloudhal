@@ -26,6 +26,9 @@ Read with the topics: `inputs`, `forms`, `calculators`.
 | `help` | text, ≤200 | A line under the field saying what to enter; screen readers read it with the field. |
 | `invalid` | true\|false | True marks the field invalid and shows error; bind it to a check so it follows the reader's input. |
 | `error` | text, ≤200 | What to fix, shown under the field while it is invalid (bind invalid to a check); screen readers read it with the field. |
+| `name` | text | The field's key when a Form sends it (lowercase letters, digits and _; not website); unique within a form. |
+| `required` | true\|false | True when the reader must fill it; the browser marks it and screen readers say required. |
+| `autocomplete` | off\|name\|given-name\|family-name\|email\|tel\|organization\|organization-title\|street-address\|address-line1\|address-line2\|address-level1\|address-level2\|postal-code\|country-name\|url\|bday\|language | What the browser may fill in from what it knows (e.g. email, given-name, postal-code, bday); off for none. |
 
 ## Children
 

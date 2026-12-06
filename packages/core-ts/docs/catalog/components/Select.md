@@ -21,6 +21,9 @@ Read with the topics: `inputs`, `bindings`.
 | `options` | list of text, ≤80, ≤50 (required) | The choices (1–50), in order; the chosen one is written to value as it is. |
 | `value` | text, ≤80 (required) | The chosen option; bind it ({path}). Start it at one of options, or at an empty string with a placeholder. |
 | `placeholder` | text, ≤60 | A first, unselectable line (e.g. Choose a size), shown while value is none of the options. |
+| `name` | text | The field's key when a Form sends it (lowercase letters, digits and _; not website); unique within a form. |
+| `required` | true\|false | True when the reader must fill it; the browser marks it and screen readers say required. |
+| `autocomplete` | off\|name\|given-name\|family-name\|email\|tel\|organization\|organization-title\|street-address\|address-line1\|address-line2\|address-level1\|address-level2\|postal-code\|country-name\|url\|bday\|language | What the browser may fill in from what it knows (e.g. email, given-name, postal-code, bday); off for none. |
 
 ## Children
 

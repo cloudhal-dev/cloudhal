@@ -19,6 +19,8 @@ Read with the topics: `inputs`, `calculators`.
 |---|---|---|
 | `label` | text, ≤120 (required) | The text beside the box saying what ticking it means (e.g. Include VAT); it names the checkbox. |
 | `checked` | true\|false (required) | Whether it is ticked; bind it ({path}) to a true or false in the data so results can use it. |
+| `name` | text | The field's key when a Form sends it (lowercase letters, digits and _; not website); unique within a form. |
+| `required` | true\|false | True when the reader must fill it; the browser marks it and screen readers say required. |
 
 ## Children
 
