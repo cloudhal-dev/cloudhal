@@ -222,7 +222,7 @@ function checkFile(
       "unsupported_type",
       /\.hei[cf]$/i.test(filename)
         ? "HEIC photos are not accepted (browsers can't show them); convert to JPEG first"
-        : `${declared ?? "this file type"} is not accepted (images: JPEG, PNG, WebP, AVIF, GIF, SVG; video: MP4, WebM; audio: MP3, M4A, Ogg, WAV; PDF; data: CSV, TSV, JSON, NDJSON, Parquet)`,
+        : `${declared ?? "this file type"} is not accepted (images: JPEG, PNG, WebP, AVIF, GIF, SVG; video: MP4, WebM; audio: MP3, M4A, Ogg, WAV; PDF; captions: WebVTT; data: CSV, TSV, JSON, NDJSON, Parquet)`,
     );
   if (byName && byName !== mediaType)
     throw new FileProblem(

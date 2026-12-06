@@ -53,6 +53,15 @@ export const MEDIA_TYPES: Readonly<Record<string, MediaTypeInfo>> = {
     disposition: "inline",
     label: "PDF",
   },
+  // RFC-0055 §9: caption tracks of the Video primitive; the whole file is checked (vtt.ts).
+  "text/vtt": {
+    kind: "document",
+    ext: "vtt",
+    cap: 1 * MB,
+    disposition: "inline",
+    text: true,
+    label: "WebVTT",
+  },
   "text/csv": {
     kind: "data",
     ext: "csv",
@@ -135,6 +144,7 @@ const EXTENSIONS: Readonly<Record<string, string>> = {
   opus: "audio/ogg",
   wav: "audio/wav",
   pdf: "application/pdf",
+  vtt: "text/vtt",
   csv: "text/csv",
   tsv: "text/tab-separated-values",
   tab: "text/tab-separated-values",

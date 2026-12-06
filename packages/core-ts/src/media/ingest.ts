@@ -18,6 +18,7 @@ import {
   mediaTypeFromFilename,
   normalizeMediaType,
 } from "./types.ts";
+import { vttProblems } from "./vtt.ts";
 
 export interface InspectOptions {
   readonly bytes: Uint8Array;
@@ -68,6 +69,16 @@ function mismatch(sniffed: string, claimed: string, by: "type" | "extension"): n
   );
 }
 
+/** RFC-0055 §9: a caption file that is not plain WebVTT cues is refused with what to fix. */
+export function refuseBadCaptions(problems: readonly string[]): void {
+  if (problems.length)
+    throw new InvariantError(
+      "caption_invalid",
+      `this caption file can't be used; fix it and upload again: ${problems.join("; ")}`,
+      { problems: [...problems] },
+    );
+}
+
 /** Runs §5.2 on buffered bytes; throws `InvariantError` with an actionable message. */
 export async function inspectUpload(options: InspectOptions): Promise<InspectedUpload> {
   const { bytes } = options;
@@ -91,7 +102,7 @@ export async function inspectUpload(options: InspectOptions): Promise<InspectedU
   if (s.kind === "unknown")
     throw new InvariantError(
       "unsupported_type",
-      "this file type is not accepted (images: JPEG, PNG, WebP, AVIF, GIF; video: MP4, WebM; audio: MP3, M4A, Ogg, WAV; PDF; data: CSV, TSV, JSON, NDJSON, Parquet)",
+      "this file type is not accepted (images: JPEG, PNG, WebP, AVIF, GIF; video: MP4, WebM; audio: MP3, M4A, Ogg, WAV; PDF; captions: WebVTT; data: CSV, TSV, JSON, NDJSON, Parquet)",
     );
   if (s.kind === "text") {
     // Text formats look alike: the declared type (or extension) picks one; the bytes must fit it.
@@ -134,6 +145,7 @@ export async function inspectUpload(options: InspectOptions): Promise<InspectedU
       `agents cannot upload ${label(mediaType)} files in this version; use PNG, JPEG or WebP, or ask a person to upload it`,
     );
 
+  if (mediaType === "text/vtt") refuseBadCaptions(vttProblems(bytes));
   let out = bytes;
   let image: InspectedUpload["image"];
   const warnings: ("gps" | "metadata-kept")[] = [];

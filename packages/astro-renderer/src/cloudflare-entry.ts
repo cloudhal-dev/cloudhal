@@ -430,6 +430,7 @@ function keepPreviewInLinks(response: Response, token: string): Response {
       );
     },
   };
+  // RFC-0055 §9: `track[src]` carries a Video's caption files.
   return new HTMLRewriter()
     .on("a[href]", rewrite("href"))
     .on("form[action]", rewrite("action"))
@@ -439,6 +440,7 @@ function keepPreviewInLinks(response: Response, token: string): Response {
     .on("source[src]", rewrite("src"))
     .on("video[src]", rewrite("src"))
     .on("video[poster]", rewrite("poster"))
+    .on("track[src]", rewrite("src"))
     .on("audio[src]", rewrite("src"))
     .transform(response);
 }

@@ -14,3 +14,4 @@ export * from "./refs.ts";
 export * from "./sniff.ts";
 export * from "./svg.ts";
 export * from "./types.ts";
+export * from "./vtt.ts";

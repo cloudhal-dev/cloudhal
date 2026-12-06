@@ -3,6 +3,8 @@
  * type, never the declared type or the file name. Worker-safe, no dependencies.
  */
 
+import { isVttText } from "./vtt.ts";
+
 export type SniffResult =
   /** An accepted binary type. */
   | { kind: "type"; mediaType: string }
@@ -198,6 +200,8 @@ function sniffText(b: Uint8Array): SniffResult {
   } catch {
     return { kind: "unknown" };
   }
+  // RFC-0055 §9: the WEBVTT signature after an optional BOM (the whole file is checked later)
+  if (isVttText(text)) return { kind: "type", mediaType: "text/vtt" };
   if (isSvgText(text)) return { kind: "type", mediaType: "image/svg+xml" };
   if (/^\s*<\?xml/i.test(text.replace(/^﻿/, "")))
     return { kind: "refused", what: "an XML document" };

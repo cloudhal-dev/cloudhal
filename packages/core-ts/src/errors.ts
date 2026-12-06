@@ -127,6 +127,8 @@ export type InvariantCode =
   | "too_many_pixels"
   /** An SVG with script, event handlers, external references or a DTD. */
   | "svg_unsafe"
+  /** RFC-0055 §9: a caption file that is not plain WebVTT cues (markup, STYLE, no cues). */
+  | "caption_invalid"
   /** Metadata that cannot be stripped safely (AVIF with Exif or XMP, answer 14). */
   | "metadata_unsupported"
   /** The site's media storage quota would be exceeded. */
