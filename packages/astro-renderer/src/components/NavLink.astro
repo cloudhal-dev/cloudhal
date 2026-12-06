@@ -1,8 +1,9 @@
 ---
 /**
  * One navigation link (RFC-0003 §7.3). `aria-current` is `page` on the exact match and `true` on a
- * prefix or context match. External links never pass referrer or opener; only `newTab` opens one.
- * A group shown without its children (past the theme's depth) is plain text.
+ * prefix or context match, mirrored as `data-current` (RFC-0055 §11). External links never pass
+ * referrer or opener; only `newTab` opens one. A group shown without its children (past the
+ * theme's depth) is plain text. Inside a `NavMenu` the link is its `nav-menu-link` part (`dataSlot`).
  */
 import type { ActiveNavItem } from "../navigation.ts";
 
@@ -11,8 +12,10 @@ interface Props {
   /** `.ch-*` classes for the current (or in-trail) link and for the others ("" for none). */
   on: string;
   off: string;
+  /** The link's `data-slot` (`nav-menu-link` inside a NavMenu); none when left out. */
+  dataSlot?: string | undefined;
 }
-const { item, on, off } = Astro.props;
+const { item, on, off, dataSlot } = Astro.props;
 ---
 {item.href === undefined ? (
   <span>{item.label}</span>
@@ -23,5 +26,7 @@ const { item, on, off } = Astro.props;
     class={(item.current || item.inTrail ? on : off) || undefined}
     rel={item.external ? "noopener noreferrer" : undefined}
     target={item.newTab ? "_blank" : undefined}
+    data-current={item.current}
+    data-slot={dataSlot}
   >{item.label}</a>
 )}

@@ -98,8 +98,17 @@ const MODULES: Record<string, Row> = {
   chrome: {
     module: CHROME_SCRIPT,
     aliases: CHROME_SCRIPT_ALIASES,
-    budget: 1700,
-    fallbacks: ["ch-header", "ch-menu", "ch-nav-menu__pop", "ch-nav-menu__pop--mega"],
+    // RFC-0055 §11 (chrome.3): submenus close on focus-out and Escape, data-open, the bar's
+    // active-item variables; RFC-0055's cap is 1.9 KB.
+    budget: 1900,
+    fallbacks: [
+      "ch-header",
+      "ch-header__current",
+      "ch-header__nav",
+      "ch-menu",
+      "ch-nav-menu__pop",
+      "ch-nav-menu__pop--mega",
+    ],
   },
   prefs: { module: PREFS_SCRIPT, budget: 300 },
   overlay: {

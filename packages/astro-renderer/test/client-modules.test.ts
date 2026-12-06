@@ -26,7 +26,8 @@ const BEFORE: Record<string, readonly string[]> = {
   // Catalog 1.1: moved to runtime-src with the current marker's data-current (carousel.4).
   d9a0a536eb46: ["carousel.1", "carousel.2", "carousel.3", "carousel.4"],
   "7ca8199a97e8": ["chart.1"],
-  "9e579ae46547": ["chrome.1", "chrome.2"],
+  // RFC-0055 §11: submenus close on focus-out and Escape (chrome.3).
+  "30cadee621aa": ["chrome.1", "chrome.2", "chrome.3"],
   "4e16f1f898ef": ["embed.1"],
   // RFC-0055 §9: ambient video (motion.6); the old names serve its code.
   "83d9fd25bfbd": Array.from({ length: 6 }, (_, i) => `motion.${i + 1}`),

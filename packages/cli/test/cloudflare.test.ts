@@ -372,7 +372,7 @@ describe("Site Worker on workerd", () => {
     expect(res.headers.get("x-cloudhal-snapshot")).toBe(snap.id);
     const header = headerOf(html);
     expect(header).toContain(
-      '<a href="/about" aria-current="page" class="ch-header__current">Who we are</a>',
+      '<a href="/about" aria-current="page" class="ch-header__current" data-current="page">Who we are</a>',
     );
     expect(header).toContain('<a href="/team" class="ch-header__link">Team</a>');
     // a group in the bar is a popover under its button (RFC-0025 25b)

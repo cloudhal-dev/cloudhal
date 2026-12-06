@@ -24,7 +24,11 @@ export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Obj
     aliases: ["/_cloudhal/carousel.1.js", "/_cloudhal/carousel.2.js", "/_cloudhal/carousel.3.js"],
   },
   chart: { path: "/_cloudhal/chart.1.js", aliases: [] },
-  chrome: { path: "/_cloudhal/chrome.2.js", aliases: ["/_cloudhal/chrome.1.js"] },
+  // chrome.3 (RFC-0055 §11): submenus close on focus-out and Escape; the bar's active item.
+  chrome: {
+    path: "/_cloudhal/chrome.3.js",
+    aliases: ["/_cloudhal/chrome.1.js", "/_cloudhal/chrome.2.js"],
+  },
   embed: { path: "/_cloudhal/embed.1.js", aliases: [] },
   motion: {
     // motion.6 (RFC-0055 §9): plays and stops ambient videos.

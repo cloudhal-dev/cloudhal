@@ -412,15 +412,15 @@ describe("cloudhal init → dev → snapshot → build", () => {
 
     const about = headerOf(await read("about", "index.html"));
     expect(about).toContain(
-      '<a href="/about" aria-current="page" class="ch-header__current">Who we are</a>',
+      '<a href="/about" aria-current="page" class="ch-header__current" data-current="page">Who we are</a>',
     );
     expect(about).toContain('<a href="/team" class="ch-header__link">Team</a>');
     // a group in the bar is a popover under its button (RFC-0025 25b), no script needed
     expect(about).toContain(
-      '<button type="button" class="ch-nav-menu__btn ch-header__link" popovertarget="ch-sub-2">Topics',
+      '<button type="button" class="ch-nav-menu__btn ch-header__link" popovertarget="ch-sub-2" data-slot="nav-menu-trigger">Topics',
     );
     expect(about).toContain(
-      '<div popover="auto" id="ch-sub-2" class="ch-nav-menu__pop"><ul><li><a href="/category/news" class="ch-header__link">News</a></li><li><a href="/" class="ch-header__link">Blog</a></li></ul></div>',
+      '<div popover="auto" id="ch-sub-2" class="ch-nav-menu__pop" data-slot="nav-menu-content"><ul><li><a href="/category/news" class="ch-header__link" data-slot="nav-menu-link">News</a></li><li><a href="/" class="ch-header__link" data-slot="nav-menu-link">Blog</a></li></ul></div>',
     );
     // the phone menu repeats the menu, its group as a disclosure, and links to nothing new
     const phone = menuOf(await read("about", "index.html"));
@@ -441,11 +441,11 @@ describe("cloudhal init → dev → snapshot → build", () => {
     expect(about.match(/href="\/category\/news"/g)).toHaveLength(1);
     // context match: a post in News marks the News item (aria-current="true") and opens its trail
     expect(headerOf(await read("posts", "issue-03", "index.html"))).toContain(
-      '<button type="button" class="ch-nav-menu__btn ch-header__current" popovertarget="ch-sub-2">Topics',
+      '<button type="button" class="ch-nav-menu__btn ch-header__current" popovertarget="ch-sub-2" data-slot="nav-menu-trigger">Topics',
     );
     // the home page lists posts, so "Blog" links to it (answer 5)
     expect(headerOf(await read("index.html"))).toContain(
-      '<a href="/" aria-current="page" class="ch-header__current">Blog</a>',
+      '<a href="/" aria-current="page" class="ch-header__current" data-current="page">Blog</a>',
     );
     const footer = footerOf(await read("about", "index.html"));
     expect(footer).toContain(

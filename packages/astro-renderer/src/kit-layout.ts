@@ -36,6 +36,13 @@
  *   `[data-ch-search-close]` inside (`/_cloudhal/search.1.js`).
  * - Links: `.ch-header__current` / `.ch-header__link` and `.ch-footer__current` /
  *   `.ch-footer__link` mark the current and the other menu links; `.ch-sr-only` hides a label.
+ *   `aria-current` (`page` or `true`) has a `data-current` mirror with the same value.
+ * - RFC-0055 §11: a menu item with children is `[data-slot=nav-menu]` (the popover's wrapper in
+ *   the bar, else `details`) with `nav-menu-trigger` (its button or summary), `nav-menu-content`
+ *   (the popover or the list) and `nav-menu-link` (its links); the chrome module mirrors its open
+ *   state as `data-open`, closes a popover when focus leaves it and its button, closes the
+ *   innermost open `details` on Escape, and sets `--ch-active-item-inline-start` /
+ *   `--ch-active-item-inline-size` on `.ch-header__nav` for its current item (`.ch-header__current`).
  *
  * The scripts are external files under `/_cloudhal/` (`SITE_CSP`'s `script-src 'self'`), loaded
  * only where the page needs them: prefs before the body when a bar can be closed, the chrome
@@ -65,6 +72,8 @@ export interface KitChromeWords {
   readonly email?: string;
   /** The footer's RSS link (kit catalog when missing). */
   readonly feed?: string;
+  /** A header submenu's button, `{label}` the item's (kit catalog when missing; RFC-0055 §11). */
+  readonly submenu?: string;
 }
 
 /** RFC-0025 25d: the bars' and toasts' words. */
@@ -167,6 +176,7 @@ function wordsOf(p: KitLayoutProps): { words: Required<KitChromeWords>; bars: Ki
     credit: k.builtWith,
     email: k.socialEmail,
     feed: k.feedLink,
+    submenu: k.navSubmenu,
     ...p.words,
   };
   return { words, bars: p.barWords ?? k };

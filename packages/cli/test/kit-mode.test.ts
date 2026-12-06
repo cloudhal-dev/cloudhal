@@ -303,7 +303,7 @@ describe("kit mode: the thin starter (RFC-0050 phase D)", () => {
     expect(thin).toContain('<section class="ch-band promo-hero" data-surface="inverse">');
     expect(headerTag(thin)).toContain("data-transparent");
     expect(headerTag(thin)).toContain('data-over="inverse"');
-    expect(thin).toContain("/_cloudhal/chrome.2.js");
+    expect(thin).toContain("/_cloudhal/chrome.3.js");
     // a page that opens on prose stays solid
     expect(headerTag(await read(thinDist, "about/index.html"))).not.toContain("data-transparent");
     // the starter declares no promo-hero type: its header stays solid

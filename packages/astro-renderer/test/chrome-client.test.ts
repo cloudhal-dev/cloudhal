@@ -9,10 +9,10 @@ describe("chrome module", () => {
   it("pins its code to its versioned name, stays small and keeps its guards", () => {
     // Bump `chrome.<n>.js` with any change to the code (`/_cloudhal/*` is cached as immutable).
     expect(createHash("sha256").update(CHROME_SCRIPT.code).digest("hex").slice(0, 12)).toBe(
-      "9e579ae46547",
+      "30cadee621aa",
     );
-    expect(CHROME_SCRIPT.path).toBe("/_cloudhal/chrome.2.js");
-    expect(CHROME_SCRIPT_ALIASES).toEqual(["/_cloudhal/chrome.1.js"]);
+    expect(CHROME_SCRIPT.path).toBe("/_cloudhal/chrome.3.js");
+    expect(CHROME_SCRIPT_ALIASES).toEqual(["/_cloudhal/chrome.1.js", "/_cloudhal/chrome.2.js"]);
     // RFC-0025 25d: choices go to first-party cookies, a year, SameSite=Lax.
     expect(CHROME_SCRIPT.code).toContain("Max-Age=31536000; Path=/; SameSite=Lax");
     expect(gzipSync(CHROME_SCRIPT.code).length).toBeLessThan(2 * 1024);

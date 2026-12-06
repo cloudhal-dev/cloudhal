@@ -22,10 +22,11 @@
     "source": "legacy-source"
   },
   "chrome": {
-    "version": 2,
-    "sha256": "9e579ae46547755954cfd31d0d097affb04692384a0d8f5868f96035c0be4d1b",
+    "version": 3,
+    "sha256": "30cadee621aaf36a158a6433efd6acce75aacb3584d67d3bb5c509ed4487bb30",
     "aliases": [
-      "/_cloudhal/chrome.1.js"
+      "/_cloudhal/chrome.1.js",
+      "/_cloudhal/chrome.2.js"
     ],
     "source": "legacy-source"
   },

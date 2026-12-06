@@ -59,7 +59,7 @@ export function kitLocale(locale: string): string {
 }
 
 /** Simple ICU arguments only: `{name}` is replaced, anything else is left as it is. */
-function fill(message: string, params: Readonly<Record<string, string>>): string {
+export function fill(message: string, params: Readonly<Record<string, string>>): string {
   return message.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (all, name: string) =>
     Object.hasOwn(params, name) ? (params[name] as string) : all,
   );
