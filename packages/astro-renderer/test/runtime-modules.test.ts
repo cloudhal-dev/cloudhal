@@ -164,10 +164,11 @@ const MODULES: Record<string, Row> = {
   toast: { module: clientModule("toast"), budget: 700 },
   // RFC-0053 §3 (P7e): a Form's JSON posts, built from runtime-src/form.ts with the comments
   // solver bundled in (the module is its own proof-of-work worker); binds by data-slot only.
-  // RFC-0053's cap is 4 KB.
+  // RFC-0053's cap is 4 KB. form.2 (RFC-0056 §2–§3): the trap, consent and agent answers.
   form: {
     module: clientModule("form"),
-    budget: 2700,
+    aliases: clientModule("form").aliases,
+    budget: 3000,
     sinks: {
       navigation: {
         count: 1,

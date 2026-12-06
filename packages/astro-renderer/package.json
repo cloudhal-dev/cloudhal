@@ -21,6 +21,7 @@
     "./routing": "./src/routing.ts",
     "./search": "./src/search.ts",
     "./origin-trial": "./src/origin-trial.ts",
+    "./webmcp": "./src/webmcp.ts",
     "./seo": "./src/seo.ts",
     "./feeds": "./src/feeds.ts",
     "./collection-feeds": "./src/collection-feeds.ts",
@@ -150,6 +151,10 @@
       "./origin-trial": {
         "types": "./dist/src/origin-trial.d.ts",
         "default": "./dist/src/origin-trial.js"
+      },
+      "./webmcp": {
+        "types": "./dist/src/webmcp.d.ts",
+        "default": "./dist/src/webmcp.js"
       },
       "./seo": {
         "types": "./dist/src/seo.d.ts",

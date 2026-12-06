@@ -18,11 +18,14 @@
  * kit's words under the theme's (`types.ts`). `defineTheme` (`theme.ts`) types `src/theme.ts`'s
  * optional default export for kit mode (RFC-0050 §6). Worker-safe.
  */
-import { formNotices, formsOn } from "../forms-view.ts";
+import { webmcpDefault } from "@cloudhal/astro-renderer/runtime";
+import { TOOLS_HEADER } from "../csp.ts";
+import { formNotices, formsOn, formTools } from "../forms-view.ts";
 import { kitStrings } from "../kit-words.ts";
 import { linkLocalizer } from "../locales.ts";
 import { loadAssetIndex, type MediaContext, placeholderBudget } from "../media.ts";
 import { siteOrigin } from "../seo.ts";
+import { webmcpOn } from "../webmcp.ts";
 import { loadRouteData } from "./cache.ts";
 import { loadHead } from "./head.ts";
 import { layoutProps } from "./layout.ts";
@@ -107,22 +110,19 @@ export async function loadView<S extends ViewThemeStrings>(
   // RFC-0055 §2–§3: the page's Pagination and Breadcrumb draw from the media, like the locale;
   // RFC-0053 §2: a Form posts as a ref under the page or entry it is drawn on.
   const node = route.kind === "page" ? route.page.id : route.kind === "entry" ? route.entry.id : "";
+  // RFC-0056 §3, §5: with `agents.webmcp` on, `tools=(self)` and the Forms as tools.
+  const webmcp = webmcpOn(site, { fallback: webmcpDefault(), preview: base.preview === true });
+  if (webmcp) astro.response.headers.set(TOOLS_HEADER, "self");
+  const on = node
+    ? await formsOn(options.config, { siteId: site.id, route, preview: base.preview === true })
+    : false;
+  const tools = formTools(site, { route, on, webmcp });
   const media: MediaContext = {
     ...base,
     trail,
     ...(paging ? { paging } : {}),
     ...(node
-      ? {
-          forms: {
-            node,
-            on: await formsOn(options.config, {
-              siteId: site.id,
-              route,
-              preview: base.preview === true,
-            }),
-            notices: formNotices(site, locale),
-          },
-        }
+      ? { forms: { node, on, notices: formNotices(site, locale), ...(tools ? { tools } : {}) } }
       : {}),
   };
   const head = await loadHead(astro, {

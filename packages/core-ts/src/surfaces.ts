@@ -179,6 +179,20 @@ export {
   nodeForms,
   surfaceForms,
 } from "./surfaces/form-signature.ts";
+// RFC-0056 §3: a published Form as a WebMCP tool (names, descriptions, the autosubmit rule).
+export {
+  AUTOSUBMIT_PURPOSES,
+  clipTool,
+  formAutoSubmits,
+  formToolDescription,
+  formToolNames,
+  formToolParam,
+  isPersonalField,
+  PERSONAL_AUTOCOMPLETE,
+  TOOL_BUDGETS,
+  type ToolField,
+  toolText,
+} from "./surfaces/form-tools.ts";
 export {
   closestComponents,
   type IssueReason,

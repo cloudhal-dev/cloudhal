@@ -87,8 +87,20 @@ export interface MediaContext {
          * the send button with the privacy link.
          */
         readonly notices?: Readonly<Record<string, string>> | undefined;
+        /** RFC-0056 §3: with `agents.webmcp` on, what the Forms draw as WebMCP tools. */
+        readonly tools?: FormTools | undefined;
       }
     | undefined;
+}
+
+/**
+ * RFC-0056 §3: a page's Forms as WebMCP tools (`forms-view.ts`'s `formTools`): their tool names by
+ * ref without the node (`<surface>:<component>`, unique on the page) and the site's name for the
+ * descriptions. Present only on a published page of a site with `agents.webmcp` on.
+ */
+export interface FormTools {
+  readonly names: ReadonlyMap<string, string>;
+  readonly site: string;
 }
 
 export interface ImageAttributeOptions {

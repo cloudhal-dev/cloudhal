@@ -45,6 +45,8 @@ export const ENVELOPE_KEYS = [
   "_turnstile",
   "_consent",
   "_id",
+  // RFC-0056 §3: `1` when a reader's browser agent sent the post (`SubmitEvent.agentInvoked`)
+  "_agent",
   "website",
 ] as const;
 const ENVELOPE = new Set<string>(ENVELOPE_KEYS);
@@ -250,6 +252,8 @@ export async function handleFormPost(
   const labels: FormLabel[] = [];
   if (countLinks(checked.text) > 0) labels.push("links");
   if (proof.proof === "no-script") labels.push("no-script");
+  // RFC-0056 §3: the form module says so for a post a reader's browser agent sent
+  if (envelopeString(fields._agent) === "1") labels.push("agent");
   // steps 10–11: the document, delivered
   const id = envelopeString(fields._id);
   const doc = buildFormDocument({
