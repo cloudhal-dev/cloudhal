@@ -140,6 +140,54 @@ button.ch-button--secondary {
 :where(.ch-surface, .ch-kit) [data-slot="switch-help"] {
   @apply col-start-2 text-sm text-zinc-600;
 }
+/* RFC-0053 §1 stage A (catalog 1.2): TextArea and DateField, drawn like TextField by slot, and
+   Fieldset, fields grouped under a legend. The error takes no room while a bound check passes. */
+:where(.ch-surface, .ch-kit) [data-slot="text-area"],
+:where(.ch-surface, .ch-kit) [data-slot="date-field"] {
+  @apply grid content-start gap-1.5;
+}
+:where(.ch-surface, .ch-kit) [data-slot="text-area-label"],
+:where(.ch-surface, .ch-kit) [data-slot="date-field-label"] {
+  @apply text-sm font-medium;
+}
+:where(.ch-surface, .ch-kit) [data-slot="text-area-input"],
+:where(.ch-surface, .ch-kit) [data-slot="date-field-input"] {
+  @apply rounded-md border border-zinc-300 bg-white px-3 py-2;
+  font: inherit;
+}
+:where(.ch-surface, .ch-kit) [data-slot="text-area-input"] {
+  @apply w-full max-w-prose;
+  resize: vertical;
+}
+:where(.ch-surface, .ch-kit) [data-slot="date-field-input"] {
+  @apply w-fit max-w-xs tabular-nums;
+}
+:where(.ch-surface, .ch-kit) [data-slot="text-area-input"][aria-invalid="true"],
+:where(.ch-surface, .ch-kit) [data-slot="date-field-input"][aria-invalid="true"] {
+  @apply border-red-600;
+}
+:where(.ch-surface, .ch-kit) [data-slot="text-area-help"],
+:where(.ch-surface, .ch-kit) [data-slot="date-field-help"],
+:where(.ch-surface, .ch-kit) [data-slot="fieldset-help"] {
+  @apply text-sm text-zinc-600;
+}
+:where(.ch-surface, .ch-kit) [data-slot="text-area-error"],
+:where(.ch-surface, .ch-kit) [data-slot="date-field-error"] {
+  @apply text-sm font-medium text-red-700;
+}
+:where(.ch-surface, .ch-kit) [data-slot="text-area-error"]:empty,
+:where(.ch-surface, .ch-kit) [data-slot="date-field-error"]:empty {
+  display: none;
+}
+:where(.ch-surface, .ch-kit) [data-slot="fieldset"] {
+  @apply m-0 grid min-w-0 gap-2 border-0 p-0;
+}
+:where(.ch-surface, .ch-kit) [data-slot="fieldset-label"] {
+  @apply p-0 font-semibold;
+}
+:where(.ch-surface, .ch-kit) [data-slot="fieldset-content"] {
+  @apply grid gap-4 pt-1;
+}
 .ch-radio {
   @apply m-0 grid min-w-0 gap-1.5 border-0 p-0;
 }

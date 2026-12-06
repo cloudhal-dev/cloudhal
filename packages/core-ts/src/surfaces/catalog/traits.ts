@@ -27,3 +27,8 @@ export const INPUT_COMPONENTS = having((t) => t.input);
 export const INPUT_MODEL: Readonly<Record<string, string>> = Object.fromEntries(
   SPECS.flatMap((s) => (s.traits?.input?.model ? [[s.name, s.traits.input.model]] : [])),
 );
+/**
+ * RFC-0053 §1: the field primitives a Form may hold (`traits.formControl`); stage B's form checks
+ * read it. Stage A's own fields are here; P6c adds the older ones with `name` and `required`.
+ */
+export const FORM_CONTROLS = having((t) => t.formControl);

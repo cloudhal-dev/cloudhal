@@ -47,13 +47,15 @@ describe("Node tier: purity (RFC-0052 invariant 2)", () => {
   });
 
   it("names no ambient global in the spec sources", () => {
-    const BANNED = ["Date", "Math.random", "crypto", "globalThis", "document", "window"];
+    const BANNED = ["Math.random", "crypto", "globalThis", "document", "window"];
     const hits: string[] = [];
     for (const file of readdirSync(SPEC_DIR).filter((f) => f.endsWith(".ts"))) {
       const source = readFileSync(path.join(SPEC_DIR, file), "utf8");
       for (const word of BANNED)
         if (new RegExp(`(?<![\\w$.])${word.replace(".", "\\.")}(?![\\w$])`).test(source))
           hits.push(`${file}: ${word}`);
+      // the clock as code (`Date.now()`, `new Date`), not the word in a title ("Date field")
+      if (/(?<![\w$.])Date\s*[.(]|\bnew\s+Date\b/.test(source)) hits.push(`${file}: Date`);
     }
     expect(hits).toEqual([]);
   });

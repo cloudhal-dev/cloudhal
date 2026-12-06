@@ -13,6 +13,7 @@ import {
   estimateTokens,
   PROMPT_CAPS,
   PROMPT_TOPICS,
+  type TopicId,
 } from "../src/surfaces.ts";
 
 const now = measurePrompt();
@@ -65,13 +66,13 @@ describe("prompt budget (RFC-0054 §2)", () => {
     const r = catalogPromptFor(catalog, {
       detail: "core",
       components: ["Carousel", "Stack", "Slideshow"],
-      topics: ["motion", "forms"],
+      topics: ["motion", "nope" as TopicId],
     });
     expect(r.text).toContain("### Carousel (");
     expect(r.text).toContain("## Topic: motion");
     expect(r.included.topics).toEqual(["motion"]);
     expect(r.included.components).toContain("Carousel");
-    expect(r.unknown).toEqual(["Slideshow", "topic:forms"]);
+    expect(r.unknown).toEqual(["Slideshow", "topic:nope"]);
     expect(r.tokens).toBe(estimateTokens(r.text));
   });
 

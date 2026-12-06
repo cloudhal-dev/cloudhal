@@ -20,6 +20,7 @@ import {
 import { CHART, TABLE } from "./data.ts";
 import { ACCORDION, DISCLOSURE, TAB_PANEL, TABS } from "./disclosure.ts";
 import { AVATAR, METER, PROGRESS, RATING, TIMELINE } from "./display.ts";
+import { DATE_FIELD, FIELDSET, TEXT_AREA } from "./forms.ts";
 import {
   CHECKBOX,
   NUMBER_FIELD,
@@ -97,4 +98,8 @@ export const SPECS: readonly PrimitiveSpec[] = Object.freeze([
   SWITCH,
   // media (catalog 1.2, RFC-0055 §9)
   VIDEO,
+  // forms, stage A (catalog 1.2, RFC-0053 §1)
+  TEXT_AREA,
+  DATE_FIELD,
+  FIELDSET,
 ] as PrimitiveSpec[]);

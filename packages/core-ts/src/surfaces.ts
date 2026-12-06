@@ -111,7 +111,12 @@ export {
   type SiteCatalogAnswer,
   siteCatalogOf,
 } from "./surfaces/catalog/support.ts";
-export { INPUT_COMPONENTS, INPUT_MODEL, OVERLAY_COMPONENTS } from "./surfaces/catalog/traits.ts";
+export {
+  FORM_CONTROLS,
+  INPUT_COMPONENTS,
+  INPUT_MODEL,
+  OVERLAY_COMPONENTS,
+} from "./surfaces/catalog/traits.ts";
 export {
   BUILT_IN_BLOCK_META,
   CATALOG_VERSION,

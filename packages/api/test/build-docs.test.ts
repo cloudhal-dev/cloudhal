@@ -118,7 +118,7 @@ describe("Build chat's docs line (RFC-0054 §3)", () => {
   });
 
   it("answers names it does not know without failing", () => {
-    expect(docsAnswer(catalog, ["topic:forms", "Nope"], "en")).toContain("not found: topic:forms");
+    expect(docsAnswer(catalog, ["topic:nope", "Nope"], "en")).toContain("not found: topic:nope");
   });
 });
 

@@ -525,6 +525,54 @@ const CATALOG_1_2_DISPLAY = {
 };
 
 /**
+ * RFC-0053 §1 stage A (catalog 1.2): TextArea, DateField and Fieldset, styled by slot. No old copy
+ * drew these slots, so every copy gains all of it and nothing it draws today changes.
+ */
+const FIELD = ["align-content", "display", "gap"];
+const FIELD_LABEL = ["--tw-font-weight", "font-size", "font-weight", "line-height"];
+const FIELD_INPUT = [
+  "background-color",
+  "border-color",
+  "border-radius",
+  "border-style",
+  "border-width",
+  "font",
+  "max-width",
+  "padding-block",
+  "padding-inline",
+  "width",
+];
+const FIELD_HELP = ["color", "font-size", "line-height"];
+const CATALOG_1_2_FORMS = {
+  [V2("text-area")]: FIELD,
+  [V2("date-field")]: FIELD,
+  [V2("text-area-label")]: FIELD_LABEL,
+  [V2("date-field-label")]: FIELD_LABEL,
+  [V2("text-area-input")]: [...FIELD_INPUT, "resize"].sort(),
+  [V2("date-field-input")]: [...FIELD_INPUT, "--tw-numeric-spacing", "font-variant-numeric"].sort(),
+  [`${V2("text-area-input")}[aria-invalid="true"]`]: ["border-color"],
+  [`${V2("date-field-input")}[aria-invalid="true"]`]: ["border-color"],
+  [V2("text-area-help")]: FIELD_HELP,
+  [V2("date-field-help")]: FIELD_HELP,
+  [V2("fieldset-help")]: FIELD_HELP,
+  [V2("text-area-error")]: ERROR,
+  [V2("date-field-error")]: ERROR,
+  [`${V2("text-area-error")}:empty`]: ["display"],
+  [`${V2("date-field-error")}:empty`]: ["display"],
+  [V2("fieldset")]: [
+    "border-style",
+    "border-width",
+    "display",
+    "gap",
+    "margin",
+    "min-width",
+    "padding",
+  ],
+  [V2("fieldset-label")]: ["--tw-font-weight", "font-weight", "padding"],
+  [V2("fieldset-content")]: ["display", "gap", "padding-top"],
+};
+
+/**
  * RFC-0055 §8 (catalog 1.2): Switch, styled by slot. No old copy drew these slots, so every copy
  * gains all of it and nothing it draws today changes.
  */
@@ -680,6 +728,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2,
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
+    ...CATALOG_1_2_FORMS,
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
@@ -698,6 +747,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2,
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
+    ...CATALOG_1_2_FORMS,
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
@@ -716,6 +766,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2,
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
+    ...CATALOG_1_2_FORMS,
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
@@ -734,6 +785,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2,
     ...CATALOG_1_2_DISPLAY,
     ...CATALOG_1_2_SWITCH,
+    ...CATALOG_1_2_FORMS,
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,

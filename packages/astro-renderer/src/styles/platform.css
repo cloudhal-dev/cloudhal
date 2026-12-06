@@ -2276,6 +2276,87 @@
       grid-column-start: 2;
     }
 
+    :where(.ch-surface, .ch-kit) [data-slot="text-area"], :where(.ch-surface, .ch-kit) [data-slot="date-field"] {
+      align-content: flex-start;
+      gap: calc(var(--ch-space-unit, .25rem) * 1.5);
+      display: grid;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="text-area-label"], :where(.ch-surface, .ch-kit) [data-slot="date-field-label"] {
+      font-size: .875rem;
+      line-height: var(--tw-leading, calc(1.25 / .875));
+      --tw-font-weight: 500;
+      font-weight: 500;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="text-area-input"], :where(.ch-surface, .ch-kit) [data-slot="date-field-input"] {
+      border-radius: var(--ch-radius-m, .375rem);
+      border-style: var(--tw-border-style);
+      border-width: 1px;
+      border-color: var(--ch-color-border-strong);
+      background-color: var(--ch-color-surface-raised);
+      padding-inline: calc(var(--ch-space-unit, .25rem) * 3);
+      padding-block: calc(var(--ch-space-unit, .25rem) * 2);
+      font: inherit;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="text-area-input"] {
+      resize: vertical;
+      width: 100%;
+      max-width: 65ch;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="date-field-input"] {
+      --tw-numeric-spacing: tabular-nums;
+      font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+      width: fit-content;
+      max-width: 20rem;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="text-area-input"][aria-invalid="true"], :where(.ch-surface, .ch-kit) [data-slot="date-field-input"][aria-invalid="true"] {
+      border-color: oklch(57.7% .245 27.325);
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="text-area-help"], :where(.ch-surface, .ch-kit) [data-slot="date-field-help"], :where(.ch-surface, .ch-kit) [data-slot="fieldset-help"] {
+      font-size: .875rem;
+      line-height: var(--tw-leading, calc(1.25 / .875));
+      color: var(--ch-color-text-muted);
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="text-area-error"], :where(.ch-surface, .ch-kit) [data-slot="date-field-error"] {
+      font-size: .875rem;
+      line-height: var(--tw-leading, calc(1.25 / .875));
+      --tw-font-weight: 500;
+      color: oklch(50.5% .213 27.518);
+      font-weight: 500;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="text-area-error"]:empty, :where(.ch-surface, .ch-kit) [data-slot="date-field-error"]:empty {
+      display: none;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="fieldset"] {
+      gap: calc(var(--ch-space-unit, .25rem) * 2);
+      border-style: var(--tw-border-style);
+      border-width: 0;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      display: grid;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="fieldset-label"] {
+      --tw-font-weight: 600;
+      padding: 0;
+      font-weight: 600;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="fieldset-content"] {
+      gap: calc(var(--ch-space-unit, .25rem) * 4);
+      padding-top: var(--ch-space-unit, .25rem);
+      display: grid;
+    }
+
     .ch-radio {
       gap: calc(var(--ch-space-unit, .25rem) * 1.5);
       border-style: var(--tw-border-style);

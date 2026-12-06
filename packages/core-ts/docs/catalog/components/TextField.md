@@ -61,4 +61,4 @@ The field can be typed in, but nothing that uses it updates; the surface shows a
 ## Don't
 
 - Don't use TextField to collect messages or sign-ups: nothing is sent anywhere
-- Don't use TextField for several lines: it holds one line of at most 500 characters
+- Don't use TextField for several lines → TextArea
