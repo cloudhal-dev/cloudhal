@@ -30,6 +30,7 @@
   "dependencies": {
     "@cloudhal/comments": "workspace:*",
     "@cloudhal/core-contracts": "workspace:*",
+    "@cloudhal/core-ts": "workspace:*",
     "@cloudhal/storage": "workspace:*"
   },
   "peerDependencies": {
