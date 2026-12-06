@@ -110,7 +110,8 @@ export async function loadView<S extends ViewThemeStrings>(
   // RFC-0055 §2–§3: the page's Pagination and Breadcrumb draw from the media, like the locale;
   // RFC-0053 §2: a Form posts as a ref under the page or entry it is drawn on.
   const node = route.kind === "page" ? route.page.id : route.kind === "entry" ? route.entry.id : "";
-  // RFC-0056 §3, §5: with `agents.webmcp` on, `tools=(self)` and the Forms as tools.
+  // RFC-0056 §3–§5: with `agents.webmcp` on, `tools=(self)`, the Forms as tools and (the layout's
+  // `agentTools`) `search_site`.
   const webmcp = webmcpOn(site, { fallback: webmcpDefault(), preview: base.preview === true });
   if (webmcp) astro.response.headers.set(TOOLS_HEADER, "self");
   const on = node
@@ -141,6 +142,7 @@ export async function loadView<S extends ViewThemeStrings>(
     origin,
     t,
     theme: options,
+    webmcp,
     ...head,
   });
   return {

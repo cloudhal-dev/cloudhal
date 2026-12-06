@@ -2,7 +2,8 @@
 /**
  * The page layout of the platform kit (RFC-0050 §3): the document, its head, the bars, the
  * header, the reading column with the preview and translation notices, the footer, the consent
- * bar, toasts and the search modal, with the external scripts that drive them. A theme's
+ * bar, toasts and the search modal, with the external scripts that drive them (and, where WebMCP
+ * is on, RFC-0056 §4's read-only tools). A theme's
  * catch-all route spreads `view.layout` (`loadView`) into it:
  *
  *   <KitLayout {...view.layout}>
@@ -29,7 +30,7 @@ import SearchDialog from "./SearchDialog.astro";
 import SeoHead from "./SeoHead.astro";
 
 type Props = KitLayoutProps;
-const { site, meta, notice, translation, search } = Astro.props;
+const { site, meta, notice, translation, search, agentTools } = Astro.props;
 const m = kitModel(Astro.props);
 const { announce, consent, bars: bw, look } = m;
 ---
@@ -107,6 +108,8 @@ const { announce, consent, bars: bw, look } = m;
     {/* RFC-0029 §6: the search modal, where the deployment answers searches. */}
     {search?.modal && <SearchDialog label={search.label} placeholder={search.placeholder} words={search.modal} />}
     {search?.modal && <script type="module" src={SEARCH_SCRIPT.path}></script>}
+    {/* RFC-0056 §4: search_site for the reader's browser agent, where WebMCP is on. */}
+    {agentTools && <script type="module" src={agentTools.src} data-ch-agent-tools data-endpoint={agentTools.endpoint}></script>}
     <slot name="body-end" />
   </body>
 </html>

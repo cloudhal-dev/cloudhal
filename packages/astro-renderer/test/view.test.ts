@@ -284,6 +284,35 @@ describe("loadView: agents' discovery (RFC-0056 §2)", () => {
   });
 });
 
+describe("loadView: search_site (RFC-0056 §4)", () => {
+  const TOOLS = { src: "/_cloudhal/agent-tools.1.js", endpoint: "/search.json" };
+
+  it("loads the module where agents.webmcp is on and search answers", async () => {
+    // seeded sites have agents.webmcp on; live mode answers searches
+    expect(site.agents?.webmcp).toBe(true);
+    const { a, v } = await view("/");
+    expect(asView(v).layout.search).toBeDefined();
+    expect(asView(v).layout.agentTools).toEqual(TOOLS);
+    expect(a.response.headers.get("x-cloudhal-tools")).toBe("self");
+    expect(asView((await view("/about")).v).layout.agentTools).toEqual(TOOLS);
+  });
+
+  it("never on a preview", async () => {
+    const a = astro("/");
+    a.response.headers.set("x-cloudhal-mode", "preview");
+    expect(asView(await loadView(a, options())).layout.agentTools).toBeUndefined();
+  });
+
+  it("never where the site's agents.webmcp is off", async () => {
+    site = await local.store.updateSite({ ...site, agents: { webmcp: false } });
+    try {
+      expect(asView((await view("/")).v).layout.agentTools).toBeUndefined();
+    } finally {
+      site = await local.store.updateSite({ ...site, agents: { webmcp: true } });
+    }
+  });
+});
+
 describe("loadView: the origin-trial token (RFC-0056 §5)", () => {
   /** Base64 of anything: the head draws the token as given; `doctor` reads its claims. */
   const TOKEN = "QXRva2Vu";
