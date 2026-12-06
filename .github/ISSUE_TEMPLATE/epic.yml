@@ -1,0 +1,21 @@
+name: "Epic"
+description: "A goal that spans several RFCs or phases; its sub-issues are RFCs, Features and Tasks. Maintainers open these."
+type: Epic
+labels: ["triage"]
+body:
+  - type: textarea
+    attributes:
+      label: "Goal"
+      description: "What changes for people when this is done?"
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: "Plan"
+      description: "The RFCs and phases, in order. They are added as sub-issues."
+  - type: textarea
+    attributes:
+      label: "Research and references"
+  - type: textarea
+    attributes:
+      label: "Out of scope"

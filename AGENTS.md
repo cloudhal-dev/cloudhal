@@ -72,6 +72,14 @@ node scripts/release-bundle.ts build|verify …   # RFC-0046 release bundle: det
 ## Versions (pinned via pnpm catalog / Cargo workspace)
 Node 24 · pnpm 12 · TypeScript 7.0 · Biome 2.6 · Vitest 5 · Turborepo 2.11 · Rust 2024 edition · json-schema-to-typescript 16.0.0 · cargo-typify 0.8.0 · ajv 8.20 · jsonschema 0.60 · better-sqlite3 13 · miniflare 4.20260730 (last stable 4.x, patched for #190; its sharp overridden to 0.35.5; see ADR-0012) · wrangler 4.168 · @astrojs/cloudflare 14.4 · Astro 7.4 · Tailwind 4.3 · marked 18 · Hono 4.13 · Better Auth 1.7.28 · Kumo 2.18 · React 19.3 · TanStack Router 1.170 / Query 5.104 · Vite 8.3.
 
+## Tracking work (GitHub is the map)
+Work is planned and claimed in issues and the org project "Cloudhal roadmap" ([docs/engineering/tracking-work.md](docs/engineering/tracking-work.md)). Issue types: Epic, RFC, Feature, Bug, Task, Chore; parts of the repo are `area:*` labels.
+- **No issue, no branch.** Find or file the issue first; RFC phases are sub-issues of the RFC issue (`gh issue view N --json parent,subIssues,blockedBy`).
+- **Claim before you start**, and never take an issue that is In progress, In review or blocked by an open issue: set Status "In progress", Session `<agent> <branch> <UTC time>`, comment `Claiming in <branch>`; re-read after 30 s and back off if an earlier claim exists. A claim silent for 48 h is stale: comment, then take it.
+- Discovered work becomes a new issue (`gh issue create --type Task --parent N`, `--blocked-by` where it applies), not a wider PR. Write issues as prompts: goal, acceptance criteria, files, out of scope.
+- PR body says `Closes #N`; set Status "In review" when it opens. A decision only the owner can make: Status "Needs owner", the question in a comment, then stop. Ending without a PR: comment what was done and where, clear Session, Status back to "Ready".
+- Never close RFC or Epic issues, and never change issue types, fields, labels or project settings; the owner does.
+
 ## When unsure
 Read `docs/adr/README.md` and the relevant ADR; each ADR links its primary sources. If the change alters a contract or a public interface, write an RFC first (`.agents/skills/write-rfc`).
 

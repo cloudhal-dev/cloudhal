@@ -5,7 +5,7 @@ The text of one GitHub issue per machine-translated Studio language (not Turkish
 They link to the Weblate project, https://hosted.weblate.org/engage/cloudhal/. Open them once its components are set up (docs/guides/translations-weblate.md §3), so the link leads to strings to review. For each file:
 
 ```bash
-gh issue create --repo cloudhal-dev/cloudhal --title "<title>" --body-file docs/i18n-review/calls/<locale>.md --label "help wanted" --label i18n
+gh issue create --repo cloudhal-dev/cloudhal --title "<title>" --body-file docs/i18n-review/calls/<locale>.md --type Task --label "help wanted" --label area:i18n
 ```
 
 | Locale | Language | Issue title | Body | Open items |

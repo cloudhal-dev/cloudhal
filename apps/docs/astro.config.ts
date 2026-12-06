@@ -53,6 +53,7 @@ export default defineConfig({
           items: [
             { label: "How to contribute", link: "/docs/contributing" },
             { label: "Code structure", link: "/docs/engineering/code-structure" },
+            { label: "Tracking work", link: "/docs/engineering/tracking-work" },
             { label: "Threat model", link: "/docs/security/threat-model" },
             {
               label: "Studio design",

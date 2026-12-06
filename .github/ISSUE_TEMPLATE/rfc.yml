@@ -1,0 +1,51 @@
+name: "RFC tracking issue"
+description: "Tracks one docs/rfcs/NNNN from draft to shipped; its rollout phases become sub-issues. Maintainers open these."
+type: RFC
+labels: ["triage"]
+body:
+  - type: input
+    attributes:
+      label: "RFC number"
+      placeholder: "0056"
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: "Document"
+      placeholder: "docs/rfcs/0056-browser-agents-and-webmcp.md"
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: "Status"
+      options:
+        - "Draft PR"
+        - "Discussion"
+        - "Accepted"
+        - "Rejected"
+        - "Shipped"
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: "Decided"
+      description: "Who accepted or rejected it, and when."
+      placeholder: "Halil, 2026-12-06"
+  - type: textarea
+    attributes:
+      label: "Rollout phases"
+      description: "One line per phase from the RFC's rollout table. Each becomes a Feature or Task sub-issue, blocked by the one before where the RFC says so."
+      placeholder: |
+        A: headers, honeypot, render_page agent group
+        B: declarative attributes on Form (blocked by RFC-0053 B)
+  - type: input
+    attributes:
+      label: "ADRs"
+      placeholder: "ADR-0058"
+  - type: input
+    attributes:
+      label: "Parent epic"
+      placeholder: "#413"
+  - type: textarea
+    attributes:
+      label: "Open questions for the owner"
