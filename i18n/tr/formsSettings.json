@@ -1,0 +1,172 @@
+{
+  "title": "Formlar",
+  "description": "Sitendeki formlara okurların verdiği yanıtların gittiği yer. Cloudhal her gönderimi iletir ve kopyasını tutmaz.",
+  "status": {
+    "on": "Açık",
+    "off": "Kapalı",
+    "unavailable": "Kullanılamıyor"
+  },
+  "noAccessTitle": "Form ayarlarını yalnızca yöneticiler görür",
+  "unavailableTitle": "Bu sunucuda formlar kullanılamıyor",
+  "unavailableDescription": "Bu Cloudhal sunucusu okur formlarını sunmuyor. Sayfalarındaki formlar devre dışı kalır.",
+  "keyMissingTitle": "Bu kurulumda form anahtarı yok",
+  "keyMissingDescription": "Gönderimleri kabul etmek ve imzalama gizli anahtarlarını saklamak için CLOUDHAL_FORMS_KEY gizli anahtarını tanımla. Bu ayarları yine de değiştirip kaydedebilirsin.",
+  "enabled": {
+    "label": "Form gönderimlerini kabul et",
+    "hint": "Kapalıyken yayımlanmış sayfalardaki formların alanları devre dışı görünür ve hiçbir şey gönderilmez."
+  },
+  "noDestinationTitle": "Gönderimlerin henüz gidecek yeri yok",
+  "noDestinationDescription": "Bir hedef ekle. Gönderimlerini alan bir hedef olmadıkça formlu bir sayfa yayımlanamaz.",
+  "destinations": {
+    "title": "Gönderimlerin gittiği yer",
+    "hint": "En çok beş. Her gönderim, formunu alan tüm hedeflere gider. Okurların gönderdiği hiçbir şey Cloudhal'da saklanmaz.",
+    "add": "Hedef ekle",
+    "limit": "Bir sitenin en çok beş hedefi olabilir.",
+    "emptyTitle": "Hedef yok",
+    "emptyDescription": "Gönderimleri bir e-posta kutusuna, bir webhook'a, bir tablo betiğine, bir form hizmetine ya da başka bir Worker'a gönder.",
+    "editLabel": "{label} hedefini düzenle",
+    "removeLabel": "{label} hedefini kaldır",
+    "test": "Deneme gönder",
+    "allForms": "Tüm formlar",
+    "someForms": "{count, plural, one {# form} other {# form}}",
+    "unsaved": "Henüz kaydedilmedi"
+  },
+  "providers": {
+    "mailbox": "E-posta kutusu",
+    "webhook": "Webhook",
+    "sheetScript": "Tablo (Apps Script)",
+    "formEndpoint": "Form hizmeti",
+    "worker": "Bu hesaptaki Worker"
+  },
+  "providerHints": {
+    "mailbox": "Yanıtların JSON olarak eklendiği düz metin bir e-posta; e-posta kurulumunun gönderebildiği adreslere.",
+    "webhook": "Bir otomasyon aracına ya da kendi arka ucuna imzalı bir JSON gönderimi.",
+    "sheetScript": "Tablona bir satır ekleyen bir Google Apps Script web uygulamasına imzalı bir JSON gönderimi.",
+    "formEndpoint": "Barındırılan bir form hizmetine düz bir form gönderimi: Formspree, Getform, Basin ya da Formcarry.",
+    "worker": "Site Worker'ının service binding'i üzerinden başka bir Worker'a JSON gönderimi. Hesabından hiç çıkmaz."
+  },
+  "dialog": {
+    "addTitle": "Hedef ekle",
+    "editTitle": "Hedefi düzenle",
+    "description": "Gönderimlerin gittiği yerdeki bir değişiklik diğer ayarlarla birlikte kaydedilir ve yakın zamanda yapılmış bir oturum açma gerektirir.",
+    "apply": "Uygula"
+  },
+  "fields": {
+    "provider": "Tür",
+    "label": "Ad",
+    "labelHint": "Yalnızca Studio'da gösterilir.",
+    "labelInvalid": "En çok 60 karakterlik bir ad ver.",
+    "to": "Adresler",
+    "toHint": "E-posta kurulumunun gönderebildiği bir ile beş arası adres.",
+    "toInvalid": "Bir ile beş arası e-posta adresi gir.",
+    "replyTo": "Yanıt adresi alanı",
+    "replyToHint": "İsteğe bağlı. Okurun e-postasını tutan form alanının adı: yanıtların oraya gider.",
+    "replyToInvalid": "Bir alan adı kullan: küçük harfler, rakamlar ve alt çizgiler.",
+    "url": "Adres (URL)",
+    "urlHint": {
+      "webhook": "Bir https adresi. Her gönderim Cloudhal-Signature ile imzalanır.",
+      "sheetScript": "Apps Script web uygulamanın script.google.com üzerindeki, /exec ile biten adresi.",
+      "formEndpoint": "Formunun {hosts} üzerindeki uç noktası."
+    },
+    "urlInvalid": "Bu tür hedefin kabul ettiği bir https adresi gir.",
+    "binding": "Service Binding",
+    "bindingHint": "Site Worker'ının alıcı Worker'a bağlaması, örneğin FORM_CRM.",
+    "bindingInvalid": "FORM_ ve ardından büyük harfler, rakamlar ya da alt çizgiler kullan."
+  },
+  "secret": {
+    "label": "İmzalama gizli anahtarı",
+    "none": "Henüz yok. Bu hedefe giden gönderimler, bir gizli anahtarı olana dek gönderilmez.",
+    "savedOn": "{date} tarihinde oluşturuldu",
+    "create": "Gizli anahtar oluştur",
+    "replace": "Gizli anahtarı değiştir",
+    "saveFirst": "Gizli anahtarını oluşturmak için ayarları kaydet.",
+    "keyMissing": "Bu kurulumda CLOUDHAL_FORMS_KEY gerekir.",
+    "failed": "Gizli anahtar oluşturulamadı",
+    "dialogTitle": "{label} için imzalama gizli anahtarı",
+    "dialogDescription": "Alıcın her gönderimin Cloudhal-Signature başlığını bu gizli anahtarla doğrular.",
+    "onceTitle": "Şimdi kopyala",
+    "once": "Cloudhal bunu bir daha göstermez. Kaybolursa değiştir ve alıcını güncelle.",
+    "done": "Kopyaladım"
+  },
+  "freshSignIn": {
+    "title": "Gönderimlerin gittiği yeri değiştirmek için yeniden oturum aç",
+    "description": "Bunun için son 15 dakika içinde oturum açmış olman gerekir. Oturumu kapattığında buradaki kaydedilmemiş değişikliklerin kaybolur.",
+    "action": "Yeniden oturum aç"
+  },
+  "test": {
+    "hint": "Kayıtlı her hedefe Cloudhal-Test: 1 ile işaretlenmiş örnek bir gönderim yollar. Okurların gönderdiği hiçbir şey kullanılmaz.",
+    "button": "Deneme gönder",
+    "saveFirst": "Önce değişikliklerini kaydet: deneme kayıtlı hedeflere gider.",
+    "none": "Deneme göndermek için bir hedef ekleyip kaydet.",
+    "failed": "Deneme gönderilemedi",
+    "status": "HTTP {status}"
+  },
+  "codes": {
+    "delivered": "Teslim edildi",
+    "refused": "Reddedildi",
+    "timeout": "Zaman aşımı",
+    "failed": "Bağlanılamadı",
+    "noTransport": "Burada kullanılamıyor",
+    "noSecret": "İmzalama gizli anahtarı yok"
+  },
+  "codeHints": {
+    "delivered": "Hedef örnek gönderimi aldı.",
+    "refused": "Hedef yanıt verdi ama başarılı değil.",
+    "timeout": "Hedef beş saniye içinde yanıt vermedi.",
+    "failed": "Adrese ulaşılamadı.",
+    "noTransport": "Bu sunucu bu tür bir hedefe gönderemez. E-posta için FORMS_EMAIL bağlaması gerekir; Worker bağlamaları yalnızca site Worker'ında çalışır.",
+    "noSecret": "Önce imzalama gizli anahtarını oluştur, sonra yeniden dene."
+  },
+  "protection": {
+    "legend": "Bot koruması",
+    "pow": "İş kanıtı (proof of work)",
+    "powBadge": "Gizlilik dostu",
+    "powHint": "Okurun tarayıcısı küçük bir bulmaca çözer. Üçüncü taraf yok, çerez yok.",
+    "turnstile": "Cloudflare Turnstile",
+    "turnstileHint": "Cloudflare'in doğrulaması. Formlar Turnstile bileşenini Cloudhal'ın sonraki bir sürümünde alacak; o zamana dek iş kanıtını kullanmaya devam et.",
+    "siteKey": "Turnstile site anahtarı",
+    "siteKeyHint": "Cloudflare panelinden. Herkese açıktır: sayfalar onu gösterir.",
+    "siteKeyInvalid": "Cloudflare panelindeki site anahtarını gir.",
+    "secret": "Turnstile gizli anahtarı",
+    "secretHint": "Yalnızca yazılır: Studio onu bir daha göstermez.",
+    "needsSecret": "Turnstile'ın yanıtları denetlemesi için gizli anahtarı gerekir.",
+    "secretSave": "Gizli anahtarı kaydet",
+    "secretSavedOn": "{date} tarihinde kaydedildi",
+    "secretReplace": "Değiştir",
+    "secretRemove": "Kaldır",
+    "secretSavedToast": "Turnstile gizli anahtarı kaydedildi",
+    "secretRemovedToast": "Turnstile gizli anahtarı kaldırıldı",
+    "secretFailed": "Gizli anahtar kaydedilemedi"
+  },
+  "noScript": {
+    "label": "JavaScript olmadan gönderimleri kabul et",
+    "hint": "Betikleri kapalı okurlar da gönderebilir. Gönderimleri bot denetimini atlar ve no-script etiketiyle gelir."
+  },
+  "rate": {
+    "label": "Dakikada gönderim",
+    "hint": "Okur başına, sitedeki tüm formlarda. 1 ile 60 arası.",
+    "invalid": "1 ile 60 arasında bir tam sayı kullan."
+  },
+  "words": {
+    "label": "Engellenen kelimeler",
+    "hint": "Bunlardan birini içeren bir gönderim her zamanki teşekkür mesajını alır ve hiçbir yere gitmez.",
+    "invalid": "En çok 64 karakterlik en çok 200 kelime."
+  },
+  "saved": "Form ayarları kaydedildi",
+  "savedPurged": "Formlu sayfalar yenileniyor.",
+  "failed": "Form ayarları kaydedilemedi",
+  "conflictTitle": "Bu ayarları başka biri değiştirdi",
+  "conflictDescription": "Son hâlini yükle. Diğer değişikliklerin kalır; sonra gözden geçirip yeniden kaydet.",
+  "loadLatest": "Son hâlini yükle",
+  "notice": {
+    "title": "Gizlilik bildirimin için",
+    "hint": "Bunu formlarının bağlantı verdiği gizlilik sayfasına yapıştır. Yukarıdaki ayarları izler.",
+    "languages": "Metnin dili",
+    "heading": "Bu sitedeki formlar",
+    "base": "Bu sitede bir form gönderdiğinizde yanıtlarınız, e-postayla ya da site sahibinin seçtiği bir hizmet aracılığıyla site sahibine iletilir. Bu site bir kopyasını saklamaz.",
+    "turnstile": "Formlar, tarayıcınızla ilgili teknik verileri işleyebilecek olan Cloudflare Turnstile ile korunur.",
+    "legal": "Bir başlangıç noktasıdır, hukuki tavsiye değildir.",
+    "copy": "Kopyala",
+    "copied": "Metin kopyalandı"
+  }
+}

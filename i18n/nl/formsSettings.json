@@ -1,0 +1,172 @@
+{
+  "title": "Formulieren",
+  "description": "Waar de antwoorden van lezers op de formulieren van je site naartoe gaan. Cloudhal stuurt elke inzending door en bewaart geen kopie.",
+  "status": {
+    "on": "Aan",
+    "off": "Uit",
+    "unavailable": "Niet beschikbaar"
+  },
+  "noAccessTitle": "Alleen beheerders zien de formulierinstellingen",
+  "unavailableTitle": "Formulieren zijn niet beschikbaar op deze server",
+  "unavailableDescription": "Deze Cloudhal-server ondersteunt geen lezersformulieren. Formulieren op je pagina’s blijven uitgeschakeld.",
+  "keyMissingTitle": "Deze deployment heeft geen formuliersleutel",
+  "keyMissingDescription": "Stel het geheim CLOUDHAL_FORMS_KEY in om inzendingen te accepteren en ondertekeningsgeheimen te bewaren. Je kunt deze instellingen nog steeds wijzigen en opslaan.",
+  "enabled": {
+    "label": "Formulierinzendingen accepteren",
+    "hint": "Als dit uit staat, tonen formulieren op gepubliceerde pagina’s hun velden uitgeschakeld en wordt er niets verstuurd."
+  },
+  "noDestinationTitle": "Inzendingen kunnen nog nergens heen",
+  "noDestinationDescription": "Voeg een bestemming toe. Een pagina met een formulier kan niet worden gepubliceerd zolang geen bestemming de inzendingen ervan ontvangt.",
+  "destinations": {
+    "title": "Waar inzendingen heen gaan",
+    "hint": "Maximaal vijf. Elke inzending gaat naar elke bestemming die het formulier ervan ontvangt. Niets wat lezers versturen wordt in Cloudhal opgeslagen.",
+    "add": "Bestemming toevoegen",
+    "limit": "Een site kan maximaal vijf bestemmingen hebben.",
+    "emptyTitle": "Geen bestemmingen",
+    "emptyDescription": "Stuur inzendingen naar een mailbox, een webhook, een spreadsheetscript, een formulierdienst of een andere Worker.",
+    "editLabel": "{label} bewerken",
+    "removeLabel": "{label} verwijderen",
+    "test": "Test versturen",
+    "allForms": "Alle formulieren",
+    "someForms": "{count, plural, one {# formulier} other {# formulieren}}",
+    "unsaved": "Nog niet opgeslagen"
+  },
+  "providers": {
+    "mailbox": "Mailbox",
+    "webhook": "Webhook",
+    "sheetScript": "Spreadsheet (Apps Script)",
+    "formEndpoint": "Formulierdienst",
+    "worker": "Worker in dit account"
+  },
+  "providerHints": {
+    "mailbox": "Een e-mail in platte tekst met de antwoorden als JSON-bijlage, naar adressen waar je mailinstellingen naartoe kunnen sturen.",
+    "webhook": "Een ondertekende JSON-post naar een automatiseringstool of je eigen backend.",
+    "sheetScript": "Een ondertekende JSON-post naar een Google Apps Script-webapp die een rij aan je sheet toevoegt.",
+    "formEndpoint": "Een gewone formulierpost naar een gehoste formulierdienst: Formspree, Getform, Basin of Formcarry.",
+    "worker": "Een JSON-post naar een andere Worker via de service binding van de site-Worker. Hij verlaat je account nooit."
+  },
+  "dialog": {
+    "addTitle": "Bestemming toevoegen",
+    "editTitle": "Bestemming bewerken",
+    "description": "Een wijziging in waar inzendingen heen gaan wordt samen met de rest van de instellingen opgeslagen en vereist een recente aanmelding.",
+    "apply": "Toepassen"
+  },
+  "fields": {
+    "provider": "Soort",
+    "label": "Naam",
+    "labelHint": "Alleen zichtbaar in Studio.",
+    "labelInvalid": "Geef een naam van maximaal 60 tekens.",
+    "to": "Adressen",
+    "toHint": "Een tot vijf adressen waar je mailinstellingen naartoe kunnen sturen.",
+    "toInvalid": "Voer een tot vijf e-mailadressen in.",
+    "replyTo": "Veld voor antwoordadres",
+    "replyToHint": "Optioneel. De naam van een formulierveld met het e-mailadres van de lezer: je antwoorden gaan daarheen.",
+    "replyToInvalid": "Gebruik een veldnaam: kleine letters, cijfers en underscores.",
+    "url": "Adres (URL)",
+    "urlHint": {
+      "webhook": "Een https-adres. Elke inzending wordt ondertekend met Cloudhal-Signature.",
+      "sheetScript": "Het adres van je Apps Script-webapp op script.google.com, eindigend op /exec.",
+      "formEndpoint": "Het endpoint van je formulier op {hosts}."
+    },
+    "urlInvalid": "Voer een https-adres in dat dit soort bestemming accepteert.",
+    "binding": "Service Binding",
+    "bindingHint": "De binding van de site-Worker naar de ontvangende Worker, bijvoorbeeld FORM_CRM.",
+    "bindingInvalid": "Gebruik FORM_ gevolgd door hoofdletters, cijfers of underscores."
+  },
+  "secret": {
+    "label": "Ondertekeningsgeheim",
+    "none": "Nog geen. Inzendingen naar deze bestemming worden pas verstuurd als die er een heeft.",
+    "savedOn": "Aangemaakt op {date}",
+    "create": "Geheim aanmaken",
+    "replace": "Geheim vervangen",
+    "saveFirst": "Sla de instellingen op om het geheim aan te maken.",
+    "keyMissing": "Vereist CLOUDHAL_FORMS_KEY op deze deployment.",
+    "failed": "Kan het geheim niet aanmaken",
+    "dialogTitle": "Ondertekeningsgeheim voor {label}",
+    "dialogDescription": "Je ontvanger controleert de Cloudhal-Signature-header van elke inzending met dit geheim.",
+    "onceTitle": "Kopieer het nu",
+    "once": "Cloudhal toont het niet opnieuw. Raak je het kwijt, vervang het dan en werk je ontvanger bij.",
+    "done": "Ik heb het gekopieerd"
+  },
+  "freshSignIn": {
+    "title": "Meld je opnieuw aan om te wijzigen waar inzendingen heen gaan",
+    "description": "Hiervoor is een aanmelding van de afgelopen 15 minuten nodig. Je niet-opgeslagen wijzigingen hier gaan verloren als je je afmeldt.",
+    "action": "Opnieuw aanmelden"
+  },
+  "test": {
+    "hint": "Stuurt een voorbeeldinzending gemarkeerd met Cloudhal-Test: 1 naar elke opgeslagen bestemming. Niets wat een lezer heeft verstuurd wordt gebruikt.",
+    "button": "Test versturen",
+    "saveFirst": "Sla eerst je wijzigingen op: een test gaat naar de opgeslagen bestemmingen.",
+    "none": "Voeg een bestemming toe en sla die op om een test te versturen.",
+    "failed": "Kan de test niet versturen",
+    "status": "HTTP {status}"
+  },
+  "codes": {
+    "delivered": "Afgeleverd",
+    "refused": "Geweigerd",
+    "timeout": "Time-out",
+    "failed": "Kan geen verbinding maken",
+    "noTransport": "Hier niet beschikbaar",
+    "noSecret": "Geen ondertekeningsgeheim"
+  },
+  "codeHints": {
+    "delivered": "De bestemming heeft de voorbeeldinzending aangenomen.",
+    "refused": "De bestemming antwoordde, maar niet met succes.",
+    "timeout": "De bestemming antwoordde niet binnen vijf seconden.",
+    "failed": "Het adres was niet bereikbaar.",
+    "noTransport": "Deze server kan niet naar dit soort bestemming versturen. Mail vereist de binding FORMS_EMAIL, en Worker-bindings werken alleen op de site-Worker.",
+    "noSecret": "Maak het ondertekeningsgeheim aan en test daarna opnieuw."
+  },
+  "protection": {
+    "legend": "Botbescherming",
+    "pow": "Proof of work",
+    "powBadge": "Privé",
+    "powHint": "De browser van de lezer lost een kleine puzzel op. Geen derden, geen cookies.",
+    "turnstile": "Cloudflare Turnstile",
+    "turnstileHint": "De controle van Cloudflare. Formulieren krijgen de Turnstile-widget in een latere versie van Cloudhal; houd tot dan proof of work aan.",
+    "siteKey": "Turnstile-sitesleutel",
+    "siteKeyHint": "Uit het Cloudflare-dashboard. Hij is openbaar: pagina’s tonen hem.",
+    "siteKeyInvalid": "Voer de sitesleutel uit het Cloudflare-dashboard in.",
+    "secret": "Geheime Turnstile-sleutel",
+    "secretHint": "Alleen schrijven: Studio toont hem nooit meer.",
+    "needsSecret": "Turnstile heeft zijn geheime sleutel nodig om antwoorden te controleren.",
+    "secretSave": "Geheim opslaan",
+    "secretSavedOn": "Opgeslagen op {date}",
+    "secretReplace": "Vervangen",
+    "secretRemove": "Verwijderen",
+    "secretSavedToast": "Turnstile-geheim opgeslagen",
+    "secretRemovedToast": "Turnstile-geheim verwijderd",
+    "secretFailed": "Kan het geheim niet opslaan"
+  },
+  "noScript": {
+    "label": "Inzendingen zonder JavaScript accepteren",
+    "hint": "Lezers met scripts uit kunnen nog steeds versturen. Hun inzendingen slaan de botcontrole over en komen aan met het label no-script."
+  },
+  "rate": {
+    "label": "Inzendingen per minuut",
+    "hint": "Per lezer, over alle formulieren van de site. Van 1 tot 60.",
+    "invalid": "Gebruik een geheel getal van 1 tot 60."
+  },
+  "words": {
+    "label": "Geblokkeerde woorden",
+    "hint": "Een inzending met een van deze woorden krijgt het gebruikelijke bedankje en gaat nergens heen.",
+    "invalid": "Maximaal tweehonderd woorden van elk hooguit 64 tekens."
+  },
+  "saved": "Formulierinstellingen opgeslagen",
+  "savedPurged": "Pagina’s met formulieren worden vernieuwd.",
+  "failed": "Kan de formulierinstellingen niet opslaan",
+  "conflictTitle": "Iemand anders heeft deze instellingen gewijzigd",
+  "conflictDescription": "Laad de nieuwste versie. Je andere wijzigingen blijven behouden; controleer ze daarna en sla opnieuw op.",
+  "loadLatest": "Nieuwste laden",
+  "notice": {
+    "title": "Voor je privacyverklaring",
+    "hint": "Plak dit in de privacypagina waarnaar je formulieren linken. Het volgt de instellingen hierboven.",
+    "languages": "Taal van de tekst",
+    "heading": "Formulieren op deze site",
+    "base": "Wanneer u op deze site een formulier verstuurt, worden uw antwoorden doorgegeven aan de eigenaar van de site, per e-mail of aan een dienst die de eigenaar heeft gekozen. Deze site bewaart geen kopie.",
+    "turnstile": "Formulieren worden beschermd door Cloudflare Turnstile, dat technische gegevens over uw browser kan verwerken.",
+    "legal": "Een uitgangspunt, geen juridisch advies.",
+    "copy": "Kopiëren",
+    "copied": "Tekst gekopieerd"
+  }
+}

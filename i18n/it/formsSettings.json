@@ -1,0 +1,172 @@
+{
+  "title": "Moduli",
+  "description": "Dove vanno le risposte dei lettori ai moduli del tuo sito. Cloudhal inoltra ogni invio e non ne conserva alcuna copia.",
+  "status": {
+    "on": "Attivi",
+    "off": "Disattivati",
+    "unavailable": "Non disponibili"
+  },
+  "noAccessTitle": "Solo gli amministratori vedono le impostazioni dei moduli",
+  "unavailableTitle": "I moduli non sono disponibili su questo server",
+  "unavailableDescription": "Questo server Cloudhal non gestisce i moduli per i lettori. I moduli nelle tue pagine restano disattivati.",
+  "keyMissingTitle": "Questo deployment non ha una chiave per i moduli",
+  "keyMissingDescription": "Imposta il secret CLOUDHAL_FORMS_KEY per accettare invii e conservare i secret di firma. Puoi comunque modificare e salvare queste impostazioni.",
+  "enabled": {
+    "label": "Accetta invii dai moduli",
+    "hint": "Se disattivato, i moduli nelle pagine pubblicate mostrano i campi disattivati e non viene inviato nulla."
+  },
+  "noDestinationTitle": "Gli invii non hanno ancora una destinazione",
+  "noDestinationDescription": "Aggiungi una destinazione. Una pagina con un modulo non può essere pubblicata finché nessuna destinazione ne riceve gli invii.",
+  "destinations": {
+    "title": "Dove vanno gli invii",
+    "hint": "Fino a cinque. Ogni invio va a tutte le destinazioni che ricevono il suo modulo. Niente di ciò che inviano i lettori viene salvato in Cloudhal.",
+    "add": "Aggiungi destinazione",
+    "limit": "Un sito può avere al massimo cinque destinazioni.",
+    "emptyTitle": "Nessuna destinazione",
+    "emptyDescription": "Invia gli invii a una casella di posta, un webhook, uno script per fogli di calcolo, un servizio di moduli o un altro Worker.",
+    "editLabel": "Modifica {label}",
+    "removeLabel": "Rimuovi {label}",
+    "test": "Invia un test",
+    "allForms": "Tutti i moduli",
+    "someForms": "{count, plural, one {# modulo} many {# di moduli} other {# moduli}}",
+    "unsaved": "Non ancora salvata"
+  },
+  "providers": {
+    "mailbox": "Casella di posta",
+    "webhook": "Webhook",
+    "sheetScript": "Foglio di calcolo (Apps Script)",
+    "formEndpoint": "Servizio di moduli",
+    "worker": "Worker di questo account"
+  },
+  "providerHints": {
+    "mailbox": "Un’email in testo semplice con le risposte allegate in JSON, a indirizzi a cui la tua configurazione di posta può inviare.",
+    "webhook": "Un invio JSON firmato a uno strumento di automazione o al tuo backend.",
+    "sheetScript": "Un invio JSON firmato a un’app web di Google Apps Script che aggiunge una riga al tuo foglio.",
+    "formEndpoint": "Un semplice invio di modulo a un servizio di moduli in hosting: Formspree, Getform, Basin o Formcarry.",
+    "worker": "Un invio JSON a un altro Worker tramite il service binding del Worker del sito. Non lascia mai il tuo account."
+  },
+  "dialog": {
+    "addTitle": "Aggiungi una destinazione",
+    "editTitle": "Modifica destinazione",
+    "description": "Una modifica alla destinazione degli invii viene salvata con il resto delle impostazioni e richiede un accesso recente.",
+    "apply": "Applica"
+  },
+  "fields": {
+    "provider": "Tipo",
+    "label": "Nome",
+    "labelHint": "Mostrato solo in Studio.",
+    "labelInvalid": "Dagli un nome di massimo 60 caratteri.",
+    "to": "Indirizzi",
+    "toHint": "Da uno a cinque indirizzi a cui la tua configurazione di posta può inviare.",
+    "toInvalid": "Inserisci da uno a cinque indirizzi email.",
+    "replyTo": "Campo di risposta",
+    "replyToHint": "Facoltativo. Il nome di un campo del modulo che contiene l’email del lettore: le tue risposte andranno lì.",
+    "replyToInvalid": "Usa un nome di campo: lettere minuscole, cifre e trattini bassi.",
+    "url": "Indirizzo (URL)",
+    "urlHint": {
+      "webhook": "Un indirizzo https. Ogni invio è firmato con Cloudhal-Signature.",
+      "sheetScript": "L’indirizzo della tua app web di Apps Script su script.google.com, che termina con /exec.",
+      "formEndpoint": "L’endpoint del tuo modulo su {hosts}."
+    },
+    "urlInvalid": "Inserisci un indirizzo https accettato da questo tipo di destinazione.",
+    "binding": "Service Binding",
+    "bindingHint": "Il binding del Worker del sito verso il Worker ricevente, per esempio FORM_CRM.",
+    "bindingInvalid": "Usa FORM_ seguito da lettere maiuscole, cifre o trattini bassi."
+  },
+  "secret": {
+    "label": "Secret di firma",
+    "none": "Ancora nessuno. Gli invii a questa destinazione non partono finché non ne ha uno.",
+    "savedOn": "Creato il {date}",
+    "create": "Crea secret",
+    "replace": "Sostituisci secret",
+    "saveFirst": "Salva le impostazioni per creare il suo secret.",
+    "keyMissing": "Serve CLOUDHAL_FORMS_KEY su questo deployment.",
+    "failed": "Impossibile creare il secret",
+    "dialogTitle": "Secret di firma per {label}",
+    "dialogDescription": "Il tuo ricevitore verifica l’intestazione Cloudhal-Signature di ogni invio con questo secret.",
+    "onceTitle": "Copialo ora",
+    "once": "Cloudhal non lo mostrerà più. Se lo perdi, sostituiscilo e aggiorna il tuo ricevitore.",
+    "done": "L’ho copiato"
+  },
+  "freshSignIn": {
+    "title": "Accedi di nuovo per cambiare la destinazione degli invii",
+    "description": "Serve un accesso effettuato negli ultimi 15 minuti. Le modifiche non salvate qui vanno perse quando esci.",
+    "action": "Accedi di nuovo"
+  },
+  "test": {
+    "hint": "Invia un esempio contrassegnato con Cloudhal-Test: 1 a ogni destinazione salvata. Non viene usato nulla di ciò che ha inviato un lettore.",
+    "button": "Invia un test",
+    "saveFirst": "Salva prima le modifiche: il test va alle destinazioni salvate.",
+    "none": "Aggiungi e salva una destinazione per inviare un test.",
+    "failed": "Impossibile inviare il test",
+    "status": "HTTP {status}"
+  },
+  "codes": {
+    "delivered": "Consegnato",
+    "refused": "Rifiutato",
+    "timeout": "Tempo scaduto",
+    "failed": "Connessione non riuscita",
+    "noTransport": "Non disponibile qui",
+    "noSecret": "Nessun secret di firma"
+  },
+  "codeHints": {
+    "delivered": "La destinazione ha accettato l’invio di esempio.",
+    "refused": "La destinazione ha risposto, ma non con un esito positivo.",
+    "timeout": "La destinazione non ha risposto entro cinque secondi.",
+    "failed": "Impossibile raggiungere l’indirizzo.",
+    "noTransport": "Questo server non può inviare a questo tipo di destinazione. La posta richiede il binding FORMS_EMAIL, e i binding dei Worker funzionano solo sul Worker del sito.",
+    "noSecret": "Crea il suo secret di firma, poi riprova il test."
+  },
+  "protection": {
+    "legend": "Protezione dai bot",
+    "pow": "Proof of work",
+    "powBadge": "Privato",
+    "powHint": "Il browser del lettore risolve un piccolo rompicapo. Nessuna terza parte, nessun cookie.",
+    "turnstile": "Cloudflare Turnstile",
+    "turnstileHint": "La verifica di Cloudflare. I moduli riceveranno il widget Turnstile in una versione successiva di Cloudhal; fino ad allora mantieni la proof of work.",
+    "siteKey": "Site key di Turnstile",
+    "siteKeyHint": "Dalla dashboard di Cloudflare. È pubblica: le pagine la mostrano.",
+    "siteKeyInvalid": "Inserisci la site key della dashboard di Cloudflare.",
+    "secret": "Secret key di Turnstile",
+    "secretHint": "Solo scrittura: Studio non la mostra più.",
+    "needsSecret": "Turnstile ha bisogno della sua secret key per verificare le risposte.",
+    "secretSave": "Salva secret",
+    "secretSavedOn": "Salvata il {date}",
+    "secretReplace": "Sostituisci",
+    "secretRemove": "Rimuovi",
+    "secretSavedToast": "Secret di Turnstile salvato",
+    "secretRemovedToast": "Secret di Turnstile rimosso",
+    "secretFailed": "Impossibile salvare il secret"
+  },
+  "noScript": {
+    "label": "Accetta invii senza JavaScript",
+    "hint": "I lettori con gli script disattivati possono comunque inviare. I loro invii saltano il controllo anti-bot e arrivano contrassegnati come no-script."
+  },
+  "rate": {
+    "label": "Invii al minuto",
+    "hint": "Per lettore, su tutti i moduli del sito. Da 1 a 60.",
+    "invalid": "Usa un numero intero da 1 a 60."
+  },
+  "words": {
+    "label": "Parole bloccate",
+    "hint": "Un invio che contiene una di queste parole riceve il solito ringraziamento e non va da nessuna parte.",
+    "invalid": "Al massimo 200 parole di massimo 64 caratteri ciascuna."
+  },
+  "saved": "Impostazioni dei moduli salvate",
+  "savedPurged": "Le pagine con moduli sono in aggiornamento.",
+  "failed": "Impossibile salvare le impostazioni dei moduli",
+  "conflictTitle": "Qualcun altro ha modificato queste impostazioni",
+  "conflictDescription": "Carica l’ultima copia. Le tue altre modifiche restano; poi controllale e salva di nuovo.",
+  "loadLatest": "Carica l’ultima versione",
+  "notice": {
+    "title": "Per la tua informativa sulla privacy",
+    "hint": "Incolla questo testo nella pagina privacy a cui rimandano i tuoi moduli. Segue le impostazioni qui sopra.",
+    "languages": "Lingua del testo",
+    "heading": "Moduli di questo sito",
+    "base": "Quando si invia un modulo su questo sito, le risposte vengono trasmesse al titolare del sito, via email o a un servizio da lui scelto. Questo sito non ne conserva alcuna copia.",
+    "turnstile": "I moduli sono protetti da Cloudflare Turnstile, che può trattare dati tecnici relativi al browser utilizzato.",
+    "legal": "Un punto di partenza, non una consulenza legale.",
+    "copy": "Copia",
+    "copied": "Testo copiato"
+  }
+}

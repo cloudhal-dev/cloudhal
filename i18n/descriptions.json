@@ -11913,6 +11913,408 @@
   "fields.report.becomes": {
     "en": "becomes"
   },
+  "formsSettings.title": {
+    "en": "Forms"
+  },
+  "formsSettings.description": {
+    "en": "Where readers' answers to your site's forms go. Cloudhal passes each post on and keeps no copy."
+  },
+  "formsSettings.status.on": {
+    "en": "On"
+  },
+  "formsSettings.status.off": {
+    "en": "Off"
+  },
+  "formsSettings.status.unavailable": {
+    "en": "Not available"
+  },
+  "formsSettings.noAccessTitle": {
+    "en": "Only administrators see form settings"
+  },
+  "formsSettings.unavailableTitle": {
+    "en": "Forms aren't available on this server"
+  },
+  "formsSettings.unavailableDescription": {
+    "en": "This Cloudhal server doesn't serve reader forms. Forms on your pages stay disabled."
+  },
+  "formsSettings.keyMissingTitle": {
+    "en": "This deployment has no forms key"
+  },
+  "formsSettings.keyMissingDescription": {
+    "en": "Set the CLOUDHAL_FORMS_KEY secret to accept posts and keep signing secrets. You can still change and save these settings."
+  },
+  "formsSettings.enabled.label": {
+    "en": "Accept form posts"
+  },
+  "formsSettings.enabled.hint": {
+    "en": "When off, forms on published pages show their fields disabled and nothing is sent."
+  },
+  "formsSettings.noDestinationTitle": {
+    "en": "Posts have nowhere to go yet"
+  },
+  "formsSettings.noDestinationDescription": {
+    "en": "Add a destination. A page with a form can't be published while no destination takes its posts."
+  },
+  "formsSettings.destinations.title": {
+    "en": "Where posts go"
+  },
+  "formsSettings.destinations.hint": {
+    "en": "Up to five. Each post goes to every destination that takes its form. Nothing readers send is stored in Cloudhal."
+  },
+  "formsSettings.destinations.add": {
+    "en": "Add destination"
+  },
+  "formsSettings.destinations.limit": {
+    "en": "A site can have at most five destinations."
+  },
+  "formsSettings.destinations.emptyTitle": {
+    "en": "No destinations"
+  },
+  "formsSettings.destinations.emptyDescription": {
+    "en": "Send posts to a mailbox, a webhook, a spreadsheet script, a form service or another Worker."
+  },
+  "formsSettings.destinations.editLabel": {
+    "en": "Edit {label}"
+  },
+  "formsSettings.destinations.removeLabel": {
+    "en": "Remove {label}"
+  },
+  "formsSettings.destinations.test": {
+    "en": "Send a test"
+  },
+  "formsSettings.destinations.allForms": {
+    "en": "All forms"
+  },
+  "formsSettings.destinations.someForms": {
+    "en": "{count, plural, one {# form} other {# forms}}"
+  },
+  "formsSettings.destinations.unsaved": {
+    "en": "Not saved yet"
+  },
+  "formsSettings.providers.mailbox": {
+    "en": "Mailbox"
+  },
+  "formsSettings.providers.webhook": {
+    "en": "Webhook"
+  },
+  "formsSettings.providers.sheetScript": {
+    "en": "Spreadsheet (Apps Script)"
+  },
+  "formsSettings.providers.formEndpoint": {
+    "en": "Form service"
+  },
+  "formsSettings.providers.worker": {
+    "en": "Worker on this account"
+  },
+  "formsSettings.providerHints.mailbox": {
+    "en": "Plain-text mail with the answers attached as JSON, to addresses your mail setup can send to."
+  },
+  "formsSettings.providerHints.webhook": {
+    "en": "A signed JSON post to an automation tool or your own backend."
+  },
+  "formsSettings.providerHints.sheetScript": {
+    "en": "A signed JSON post to a Google Apps Script web app that adds a row to your sheet."
+  },
+  "formsSettings.providerHints.formEndpoint": {
+    "en": "A plain form post to a hosted form service: Formspree, Getform, Basin or Formcarry."
+  },
+  "formsSettings.providerHints.worker": {
+    "en": "A JSON post to another Worker through the site Worker's service binding. It never leaves your account."
+  },
+  "formsSettings.dialog.addTitle": {
+    "en": "Add a destination"
+  },
+  "formsSettings.dialog.editTitle": {
+    "en": "Edit destination"
+  },
+  "formsSettings.dialog.description": {
+    "en": "A change to where posts go is saved with the rest of the settings and needs a recent sign-in."
+  },
+  "formsSettings.dialog.apply": {
+    "en": "Apply"
+  },
+  "formsSettings.fields.provider": {
+    "en": "Kind"
+  },
+  "formsSettings.fields.label": {
+    "en": "Name"
+  },
+  "formsSettings.fields.labelHint": {
+    "en": "Shown only in Studio."
+  },
+  "formsSettings.fields.labelInvalid": {
+    "en": "Give it a name of up to 60 characters."
+  },
+  "formsSettings.fields.to": {
+    "en": "Addresses"
+  },
+  "formsSettings.fields.toHint": {
+    "en": "One to five addresses your mail setup can send to."
+  },
+  "formsSettings.fields.toInvalid": {
+    "en": "Enter one to five email addresses."
+  },
+  "formsSettings.fields.replyTo": {
+    "en": "Reply-to field"
+  },
+  "formsSettings.fields.replyToHint": {
+    "en": "Optional. The name of a form field that holds the reader's email: your replies go there."
+  },
+  "formsSettings.fields.replyToInvalid": {
+    "en": "Use a field name: lower-case letters, digits and underscores."
+  },
+  "formsSettings.fields.url": {
+    "en": "Address (URL)"
+  },
+  "formsSettings.fields.urlHint.webhook": {
+    "en": "An https address. Each post is signed with Cloudhal-Signature."
+  },
+  "formsSettings.fields.urlHint.sheetScript": {
+    "en": "Your Apps Script web app's address on script.google.com, ending in /exec."
+  },
+  "formsSettings.fields.urlHint.formEndpoint": {
+    "en": "Your form's endpoint on {hosts}."
+  },
+  "formsSettings.fields.urlInvalid": {
+    "en": "Enter an https address this kind of destination accepts."
+  },
+  "formsSettings.fields.binding": {
+    "en": "Service Binding"
+  },
+  "formsSettings.fields.bindingHint": {
+    "en": "The site Worker's binding to the receiving Worker, such as FORM_CRM."
+  },
+  "formsSettings.fields.bindingInvalid": {
+    "en": "Use FORM_ followed by capital letters, digits or underscores."
+  },
+  "formsSettings.secret.label": {
+    "en": "Signing secret"
+  },
+  "formsSettings.secret.none": {
+    "en": "None yet. Posts to this destination aren't sent until it has one."
+  },
+  "formsSettings.secret.savedOn": {
+    "en": "Created {date}"
+  },
+  "formsSettings.secret.create": {
+    "en": "Create secret"
+  },
+  "formsSettings.secret.replace": {
+    "en": "Replace secret"
+  },
+  "formsSettings.secret.saveFirst": {
+    "en": "Save the settings to create its secret."
+  },
+  "formsSettings.secret.keyMissing": {
+    "en": "Needs CLOUDHAL_FORMS_KEY on this deployment."
+  },
+  "formsSettings.secret.failed": {
+    "en": "Couldn't create the secret"
+  },
+  "formsSettings.secret.dialogTitle": {
+    "en": "Signing secret for {label}"
+  },
+  "formsSettings.secret.dialogDescription": {
+    "en": "Your receiver checks each post's Cloudhal-Signature header with this secret."
+  },
+  "formsSettings.secret.onceTitle": {
+    "en": "Copy it now"
+  },
+  "formsSettings.secret.once": {
+    "en": "Cloudhal won't show it again. If it's lost, replace it and update your receiver."
+  },
+  "formsSettings.secret.done": {
+    "en": "I've copied it"
+  },
+  "formsSettings.freshSignIn.title": {
+    "en": "Sign in again to change where posts go"
+  },
+  "formsSettings.freshSignIn.description": {
+    "en": "This needs a sign-in from the last 15 minutes. Your unsaved changes here are lost when you sign out."
+  },
+  "formsSettings.freshSignIn.action": {
+    "en": "Sign in again"
+  },
+  "formsSettings.test.hint": {
+    "en": "Sends a sample post marked Cloudhal-Test: 1 to every saved destination. Nothing a reader sent is used."
+  },
+  "formsSettings.test.button": {
+    "en": "Send a test"
+  },
+  "formsSettings.test.saveFirst": {
+    "en": "Save your changes first: a test goes to the saved destinations."
+  },
+  "formsSettings.test.none": {
+    "en": "Add and save a destination to send a test."
+  },
+  "formsSettings.test.failed": {
+    "en": "Couldn't send the test"
+  },
+  "formsSettings.test.status": {
+    "en": "HTTP {status}"
+  },
+  "formsSettings.codes.delivered": {
+    "en": "Delivered"
+  },
+  "formsSettings.codes.refused": {
+    "en": "Refused"
+  },
+  "formsSettings.codes.timeout": {
+    "en": "Timed out"
+  },
+  "formsSettings.codes.failed": {
+    "en": "Couldn't connect"
+  },
+  "formsSettings.codes.noTransport": {
+    "en": "Not available here"
+  },
+  "formsSettings.codes.noSecret": {
+    "en": "No signing secret"
+  },
+  "formsSettings.codeHints.delivered": {
+    "en": "The destination took the sample post."
+  },
+  "formsSettings.codeHints.refused": {
+    "en": "The destination answered, but not with success."
+  },
+  "formsSettings.codeHints.timeout": {
+    "en": "The destination didn't answer within five seconds."
+  },
+  "formsSettings.codeHints.failed": {
+    "en": "The address couldn't be reached."
+  },
+  "formsSettings.codeHints.noTransport": {
+    "en": "This server can't send to this kind of destination. Mail needs the FORMS_EMAIL binding, and Worker bindings work only on the site Worker."
+  },
+  "formsSettings.codeHints.noSecret": {
+    "en": "Create its signing secret, then test again."
+  },
+  "formsSettings.protection.legend": {
+    "en": "Bot protection"
+  },
+  "formsSettings.protection.pow": {
+    "en": "Proof of work"
+  },
+  "formsSettings.protection.powBadge": {
+    "en": "Private"
+  },
+  "formsSettings.protection.powHint": {
+    "en": "The reader's browser solves a small puzzle. No third party, no cookies."
+  },
+  "formsSettings.protection.turnstile": {
+    "en": "Cloudflare Turnstile"
+  },
+  "formsSettings.protection.turnstileHint": {
+    "en": "Cloudflare's challenge. Forms get the Turnstile widget in a later Cloudhal release; keep proof of work until then."
+  },
+  "formsSettings.protection.siteKey": {
+    "en": "Turnstile site key"
+  },
+  "formsSettings.protection.siteKeyHint": {
+    "en": "From the Cloudflare dashboard. It is public: pages show it."
+  },
+  "formsSettings.protection.siteKeyInvalid": {
+    "en": "Enter the site key from the Cloudflare dashboard."
+  },
+  "formsSettings.protection.secret": {
+    "en": "Turnstile secret key"
+  },
+  "formsSettings.protection.secretHint": {
+    "en": "Write-only: Studio never shows it again."
+  },
+  "formsSettings.protection.needsSecret": {
+    "en": "Turnstile needs its secret key to check answers."
+  },
+  "formsSettings.protection.secretSave": {
+    "en": "Save secret"
+  },
+  "formsSettings.protection.secretSavedOn": {
+    "en": "Saved {date}"
+  },
+  "formsSettings.protection.secretReplace": {
+    "en": "Replace"
+  },
+  "formsSettings.protection.secretRemove": {
+    "en": "Remove"
+  },
+  "formsSettings.protection.secretSavedToast": {
+    "en": "Turnstile secret saved"
+  },
+  "formsSettings.protection.secretRemovedToast": {
+    "en": "Turnstile secret removed"
+  },
+  "formsSettings.protection.secretFailed": {
+    "en": "Couldn't save the secret"
+  },
+  "formsSettings.noScript.label": {
+    "en": "Accept posts without JavaScript"
+  },
+  "formsSettings.noScript.hint": {
+    "en": "Readers with scripts off can still send. Their posts skip the bot check and arrive labelled no-script."
+  },
+  "formsSettings.rate.label": {
+    "en": "Posts per minute"
+  },
+  "formsSettings.rate.hint": {
+    "en": "Per reader, across the site's forms. From 1 to 60."
+  },
+  "formsSettings.rate.invalid": {
+    "en": "Use a whole number from 1 to 60."
+  },
+  "formsSettings.words.label": {
+    "en": "Blocked words"
+  },
+  "formsSettings.words.hint": {
+    "en": "A post with one of these gets the usual thank-you and goes nowhere."
+  },
+  "formsSettings.words.invalid": {
+    "en": "Up to 200 words of at most 64 characters each."
+  },
+  "formsSettings.saved": {
+    "en": "Form settings saved"
+  },
+  "formsSettings.savedPurged": {
+    "en": "Pages with forms are being refreshed."
+  },
+  "formsSettings.failed": {
+    "en": "Couldn't save the form settings"
+  },
+  "formsSettings.conflictTitle": {
+    "en": "Someone else changed these settings"
+  },
+  "formsSettings.conflictDescription": {
+    "en": "Load the latest copy. Your other changes stay; then review and save again."
+  },
+  "formsSettings.loadLatest": {
+    "en": "Load latest"
+  },
+  "formsSettings.notice.title": {
+    "en": "For your privacy notice"
+  },
+  "formsSettings.notice.hint": {
+    "en": "Paste this into the privacy page your forms link to. It follows the settings above."
+  },
+  "formsSettings.notice.languages": {
+    "en": "Language of the snippet"
+  },
+  "formsSettings.notice.heading": {
+    "en": "Forms on this site"
+  },
+  "formsSettings.notice.base": {
+    "en": "When you send a form on this site, your answers are passed on to the site owner, by email or to a service they chose. This site does not keep a copy."
+  },
+  "formsSettings.notice.turnstile": {
+    "en": "Forms are protected by Cloudflare Turnstile, which may process technical data about your browser."
+  },
+  "formsSettings.notice.legal": {
+    "en": "A starting point, not legal advice."
+  },
+  "formsSettings.notice.copy": {
+    "en": "Copy"
+  },
+  "formsSettings.notice.copied": {
+    "en": "Snippet copied"
+  },
   "listings.listFields.title": {
     "en": "Listing fields"
   },

@@ -1,0 +1,172 @@
+{
+  "title": "Formulários",
+  "description": "Para onde vão as respostas dos leitores aos formulários do seu site. O Cloudhal encaminha cada envio e não guarda nenhuma cópia.",
+  "status": {
+    "on": "Ativados",
+    "off": "Desativados",
+    "unavailable": "Indisponíveis"
+  },
+  "noAccessTitle": "Só administradores veem as configurações de formulários",
+  "unavailableTitle": "Os formulários não estão disponíveis neste servidor",
+  "unavailableDescription": "Este servidor Cloudhal não atende formulários de leitores. Os formulários das suas páginas continuam desativados.",
+  "keyMissingTitle": "Esta implantação não tem chave de formulários",
+  "keyMissingDescription": "Defina o segredo CLOUDHAL_FORMS_KEY para aceitar envios e guardar segredos de assinatura. Você ainda pode alterar e salvar estas configurações.",
+  "enabled": {
+    "label": "Aceitar envios de formulários",
+    "hint": "Quando desativado, os formulários das páginas publicadas mostram os campos desativados e nada é enviado."
+  },
+  "noDestinationTitle": "Os envios ainda não têm para onde ir",
+  "noDestinationDescription": "Adicione um destino. Uma página com formulário não pode ser publicada enquanto nenhum destino receber os envios dele.",
+  "destinations": {
+    "title": "Para onde vão os envios",
+    "hint": "Até cinco. Cada envio vai para todos os destinos que recebem o formulário dele. Nada do que os leitores enviam fica guardado no Cloudhal.",
+    "add": "Adicionar destino",
+    "limit": "Um site pode ter no máximo cinco destinos.",
+    "emptyTitle": "Nenhum destino",
+    "emptyDescription": "Mande os envios para uma caixa de e-mail, um webhook, um script de planilha, um serviço de formulários ou outro Worker.",
+    "editLabel": "Editar {label}",
+    "removeLabel": "Remover {label}",
+    "test": "Enviar um teste",
+    "allForms": "Todos os formulários",
+    "someForms": "{count, plural, one {# formulário} many {# de formulários} other {# formulários}}",
+    "unsaved": "Ainda não salvo"
+  },
+  "providers": {
+    "mailbox": "Caixa de e-mail",
+    "webhook": "Webhook",
+    "sheetScript": "Planilha (Apps Script)",
+    "formEndpoint": "Serviço de formulários",
+    "worker": "Worker desta conta"
+  },
+  "providerHints": {
+    "mailbox": "Um e-mail em texto simples com as respostas anexadas em JSON, para endereços aos quais sua configuração de e-mail consegue enviar.",
+    "webhook": "Um envio JSON assinado para uma ferramenta de automação ou para o seu próprio backend.",
+    "sheetScript": "Um envio JSON assinado para um app da Web do Google Apps Script que adiciona uma linha à sua planilha.",
+    "formEndpoint": "Um envio de formulário simples para um serviço de formulários hospedado: Formspree, Getform, Basin ou Formcarry.",
+    "worker": "Um envio JSON para outro Worker pelo service binding do Worker do site. Ele nunca sai da sua conta."
+  },
+  "dialog": {
+    "addTitle": "Adicionar um destino",
+    "editTitle": "Editar destino",
+    "description": "Uma alteração no destino dos envios é salva com o restante das configurações e exige um login recente.",
+    "apply": "Aplicar"
+  },
+  "fields": {
+    "provider": "Tipo",
+    "label": "Nome",
+    "labelHint": "Exibido apenas no Studio.",
+    "labelInvalid": "Dê a ele um nome de até 60 caracteres.",
+    "to": "Endereços",
+    "toHint": "De um a cinco endereços aos quais sua configuração de e-mail consegue enviar.",
+    "toInvalid": "Informe de um a cinco endereços de e-mail.",
+    "replyTo": "Campo de resposta",
+    "replyToHint": "Opcional. O nome de um campo do formulário que contém o e-mail do leitor: suas respostas vão para ele.",
+    "replyToInvalid": "Use um nome de campo: letras minúsculas, dígitos e sublinhados.",
+    "url": "Endereço (URL)",
+    "urlHint": {
+      "webhook": "Um endereço https. Cada envio é assinado com Cloudhal-Signature.",
+      "sheetScript": "O endereço do seu app da Web do Apps Script em script.google.com, terminando em /exec.",
+      "formEndpoint": "O endpoint do seu formulário em {hosts}."
+    },
+    "urlInvalid": "Informe um endereço https que este tipo de destino aceite.",
+    "binding": "Service Binding",
+    "bindingHint": "O binding do Worker do site para o Worker que recebe, por exemplo FORM_CRM.",
+    "bindingInvalid": "Use FORM_ seguido de letras maiúsculas, dígitos ou sublinhados."
+  },
+  "secret": {
+    "label": "Segredo de assinatura",
+    "none": "Nenhum ainda. Os envios para este destino só saem quando ele tiver um.",
+    "savedOn": "Criado em {date}",
+    "create": "Criar segredo",
+    "replace": "Substituir segredo",
+    "saveFirst": "Salve as configurações para criar o segredo dele.",
+    "keyMissing": "Precisa de CLOUDHAL_FORMS_KEY nesta implantação.",
+    "failed": "Não foi possível criar o segredo",
+    "dialogTitle": "Segredo de assinatura de {label}",
+    "dialogDescription": "Seu receptor verifica o cabeçalho Cloudhal-Signature de cada envio com este segredo.",
+    "onceTitle": "Copie agora",
+    "once": "O Cloudhal não vai mostrá-lo de novo. Se ele se perder, substitua-o e atualize seu receptor.",
+    "done": "Já copiei"
+  },
+  "freshSignIn": {
+    "title": "Entre de novo para alterar o destino dos envios",
+    "description": "Isso exige um login feito nos últimos 15 minutos. Suas alterações não salvas aqui se perdem quando você sai.",
+    "action": "Entrar de novo"
+  },
+  "test": {
+    "hint": "Envia um exemplo marcado com Cloudhal-Test: 1 para cada destino salvo. Nada do que um leitor enviou é usado.",
+    "button": "Enviar um teste",
+    "saveFirst": "Salve suas alterações primeiro: o teste vai para os destinos salvos.",
+    "none": "Adicione e salve um destino para enviar um teste.",
+    "failed": "Não foi possível enviar o teste",
+    "status": "HTTP {status}"
+  },
+  "codes": {
+    "delivered": "Entregue",
+    "refused": "Recusado",
+    "timeout": "Tempo esgotado",
+    "failed": "Falha na conexão",
+    "noTransport": "Indisponível aqui",
+    "noSecret": "Sem segredo de assinatura"
+  },
+  "codeHints": {
+    "delivered": "O destino aceitou o envio de exemplo.",
+    "refused": "O destino respondeu, mas não com sucesso.",
+    "timeout": "O destino não respondeu em cinco segundos.",
+    "failed": "Não foi possível alcançar o endereço.",
+    "noTransport": "Este servidor não consegue enviar para este tipo de destino. O e-mail precisa do binding FORMS_EMAIL, e bindings de Worker só funcionam no Worker do site.",
+    "noSecret": "Crie o segredo de assinatura dele e teste de novo."
+  },
+  "protection": {
+    "legend": "Proteção contra bots",
+    "pow": "Prova de trabalho",
+    "powBadge": "Privado",
+    "powHint": "O navegador do leitor resolve um pequeno desafio. Sem terceiros, sem cookies.",
+    "turnstile": "Cloudflare Turnstile",
+    "turnstileHint": "O desafio da Cloudflare. Os formulários vão receber o widget Turnstile em uma versão futura do Cloudhal; até lá, mantenha a prova de trabalho.",
+    "siteKey": "Chave do site do Turnstile",
+    "siteKeyHint": "Do painel da Cloudflare. Ela é pública: as páginas a exibem.",
+    "siteKeyInvalid": "Informe a chave do site do painel da Cloudflare.",
+    "secret": "Chave secreta do Turnstile",
+    "secretHint": "Somente gravação: o Studio nunca mais a mostra.",
+    "needsSecret": "O Turnstile precisa da chave secreta para verificar as respostas.",
+    "secretSave": "Salvar segredo",
+    "secretSavedOn": "Salva em {date}",
+    "secretReplace": "Substituir",
+    "secretRemove": "Remover",
+    "secretSavedToast": "Segredo do Turnstile salvo",
+    "secretRemovedToast": "Segredo do Turnstile removido",
+    "secretFailed": "Não foi possível salvar o segredo"
+  },
+  "noScript": {
+    "label": "Aceitar envios sem JavaScript",
+    "hint": "Leitores com scripts desativados ainda podem enviar. Os envios deles pulam a verificação de bots e chegam marcados como no-script."
+  },
+  "rate": {
+    "label": "Envios por minuto",
+    "hint": "Por leitor, somando todos os formulários do site. De 1 a 60.",
+    "invalid": "Use um número inteiro de 1 a 60."
+  },
+  "words": {
+    "label": "Palavras bloqueadas",
+    "hint": "Um envio com uma destas palavras recebe o agradecimento de sempre e não vai para lugar nenhum.",
+    "invalid": "No máximo 200 palavras de até 64 caracteres cada."
+  },
+  "saved": "Configurações de formulários salvas",
+  "savedPurged": "As páginas com formulários estão sendo atualizadas.",
+  "failed": "Não foi possível salvar as configurações de formulários",
+  "conflictTitle": "Outra pessoa alterou estas configurações",
+  "conflictDescription": "Carregue a cópia mais recente. Suas outras alterações permanecem; depois revise e salve de novo.",
+  "loadLatest": "Carregar a mais recente",
+  "notice": {
+    "title": "Para o seu aviso de privacidade",
+    "hint": "Cole isto na página de privacidade para a qual seus formulários apontam. Ele acompanha as configurações acima.",
+    "languages": "Idioma do texto",
+    "heading": "Formulários deste site",
+    "base": "Quando você envia um formulário neste site, suas respostas são encaminhadas ao proprietário do site, por e-mail ou para um serviço escolhido por ele. Este site não guarda nenhuma cópia.",
+    "turnstile": "Os formulários são protegidos pelo Cloudflare Turnstile, que pode processar dados técnicos sobre o seu navegador.",
+    "legal": "Um ponto de partida, não aconselhamento jurídico.",
+    "copy": "Copiar",
+    "copied": "Texto copiado"
+  }
+}

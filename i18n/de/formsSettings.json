@@ -1,0 +1,172 @@
+{
+  "title": "Formulare",
+  "description": "Wohin die Antworten der Leser auf die Formulare deiner Website gehen. Cloudhal leitet jede Einsendung weiter und behält keine Kopie.",
+  "status": {
+    "on": "An",
+    "off": "Aus",
+    "unavailable": "Nicht verfügbar"
+  },
+  "noAccessTitle": "Nur Administratoren sehen die Formulareinstellungen",
+  "unavailableTitle": "Formulare sind auf diesem Server nicht verfügbar",
+  "unavailableDescription": "Dieser Cloudhal-Server stellt keine Leserformulare bereit. Formulare auf deinen Seiten bleiben deaktiviert.",
+  "keyMissingTitle": "Dieses Deployment hat keinen Formularschlüssel",
+  "keyMissingDescription": "Setze das Secret CLOUDHAL_FORMS_KEY, um Einsendungen anzunehmen und Signatur-Secrets aufzubewahren. Du kannst diese Einstellungen trotzdem ändern und speichern.",
+  "enabled": {
+    "label": "Formulareinsendungen annehmen",
+    "hint": "Wenn aus, zeigen Formulare auf veröffentlichten Seiten ihre Felder deaktiviert an und es wird nichts gesendet."
+  },
+  "noDestinationTitle": "Einsendungen haben noch kein Ziel",
+  "noDestinationDescription": "Füge ein Ziel hinzu. Eine Seite mit Formular kann nicht veröffentlicht werden, solange kein Ziel seine Einsendungen annimmt.",
+  "destinations": {
+    "title": "Wohin Einsendungen gehen",
+    "hint": "Bis zu fünf. Jede Einsendung geht an jedes Ziel, das ihr Formular annimmt. Nichts, was Leser senden, wird in Cloudhal gespeichert.",
+    "add": "Ziel hinzufügen",
+    "limit": "Eine Website kann höchstens fünf Ziele haben.",
+    "emptyTitle": "Keine Ziele",
+    "emptyDescription": "Sende Einsendungen an ein Postfach, einen Webhook, ein Tabellenskript, einen Formulardienst oder einen anderen Worker.",
+    "editLabel": "{label} bearbeiten",
+    "removeLabel": "{label} entfernen",
+    "test": "Test senden",
+    "allForms": "Alle Formulare",
+    "someForms": "{count, plural, one {# Formular} other {# Formulare}}",
+    "unsaved": "Noch nicht gespeichert"
+  },
+  "providers": {
+    "mailbox": "Postfach",
+    "webhook": "Webhook",
+    "sheetScript": "Tabelle (Apps Script)",
+    "formEndpoint": "Formulardienst",
+    "worker": "Worker in diesem Konto"
+  },
+  "providerHints": {
+    "mailbox": "Eine Nur-Text-E-Mail mit den Antworten als JSON-Anhang, an Adressen, an die dein Mail-Setup senden kann.",
+    "webhook": "Ein signierter JSON-POST an ein Automatisierungstool oder dein eigenes Backend.",
+    "sheetScript": "Ein signierter JSON-POST an eine Google-Apps-Script-Web-App, die deiner Tabelle eine Zeile hinzufügt.",
+    "formEndpoint": "Eine einfache Formulareinsendung an einen gehosteten Formulardienst: Formspree, Getform, Basin oder Formcarry.",
+    "worker": "Ein JSON-POST an einen anderen Worker über das Service Binding des Site-Workers. Er verlässt nie dein Konto."
+  },
+  "dialog": {
+    "addTitle": "Ziel hinzufügen",
+    "editTitle": "Ziel bearbeiten",
+    "description": "Eine Änderung daran, wohin Einsendungen gehen, wird mit den übrigen Einstellungen gespeichert und erfordert eine kürzliche Anmeldung.",
+    "apply": "Übernehmen"
+  },
+  "fields": {
+    "provider": "Art",
+    "label": "Name",
+    "labelHint": "Wird nur in Studio angezeigt.",
+    "labelInvalid": "Gib einen Namen mit bis zu 60 Zeichen ein.",
+    "to": "Adressen",
+    "toHint": "Eine bis fünf Adressen, an die dein Mail-Setup senden kann.",
+    "toInvalid": "Gib eine bis fünf E-Mail-Adressen ein.",
+    "replyTo": "Feld für die Antwortadresse",
+    "replyToHint": "Optional. Der Name eines Formularfelds, das die E-Mail-Adresse des Lesers enthält: Deine Antworten gehen dorthin.",
+    "replyToInvalid": "Verwende einen Feldnamen: Kleinbuchstaben, Ziffern und Unterstriche.",
+    "url": "Adresse (URL)",
+    "urlHint": {
+      "webhook": "Eine https-Adresse. Jede Einsendung wird mit Cloudhal-Signature signiert.",
+      "sheetScript": "Die Adresse deiner Apps-Script-Web-App auf script.google.com, endend auf /exec.",
+      "formEndpoint": "Der Endpunkt deines Formulars auf {hosts}."
+    },
+    "urlInvalid": "Gib eine https-Adresse ein, die diese Art von Ziel annimmt.",
+    "binding": "Service Binding",
+    "bindingHint": "Das Binding des Site-Workers zum empfangenden Worker, zum Beispiel FORM_CRM.",
+    "bindingInvalid": "Verwende FORM_ gefolgt von Großbuchstaben, Ziffern oder Unterstrichen."
+  },
+  "secret": {
+    "label": "Signatur-Secret",
+    "none": "Noch keins. Einsendungen an dieses Ziel werden erst gesendet, wenn es eins hat.",
+    "savedOn": "Erstellt am {date}",
+    "create": "Secret erstellen",
+    "replace": "Secret ersetzen",
+    "saveFirst": "Speichere die Einstellungen, um sein Secret zu erstellen.",
+    "keyMissing": "Benötigt CLOUDHAL_FORMS_KEY in diesem Deployment.",
+    "failed": "Das Secret konnte nicht erstellt werden",
+    "dialogTitle": "Signatur-Secret für {label}",
+    "dialogDescription": "Dein Empfänger prüft mit diesem Secret den Cloudhal-Signature-Header jeder Einsendung.",
+    "onceTitle": "Kopiere es jetzt",
+    "once": "Cloudhal zeigt es nicht noch einmal an. Wenn es verloren geht, ersetze es und aktualisiere deinen Empfänger.",
+    "done": "Ich habe es kopiert"
+  },
+  "freshSignIn": {
+    "title": "Melde dich erneut an, um zu ändern, wohin Einsendungen gehen",
+    "description": "Dafür ist eine Anmeldung aus den letzten 15 Minuten nötig. Deine ungespeicherten Änderungen hier gehen verloren, wenn du dich abmeldest.",
+    "action": "Erneut anmelden"
+  },
+  "test": {
+    "hint": "Sendet eine mit Cloudhal-Test: 1 markierte Beispieleinsendung an jedes gespeicherte Ziel. Nichts, was ein Leser gesendet hat, wird verwendet.",
+    "button": "Test senden",
+    "saveFirst": "Speichere zuerst deine Änderungen: Ein Test geht an die gespeicherten Ziele.",
+    "none": "Füge ein Ziel hinzu und speichere es, um einen Test zu senden.",
+    "failed": "Der Test konnte nicht gesendet werden",
+    "status": "HTTP {status}"
+  },
+  "codes": {
+    "delivered": "Zugestellt",
+    "refused": "Abgelehnt",
+    "timeout": "Zeitüberschreitung",
+    "failed": "Keine Verbindung",
+    "noTransport": "Hier nicht verfügbar",
+    "noSecret": "Kein Signatur-Secret"
+  },
+  "codeHints": {
+    "delivered": "Das Ziel hat die Beispieleinsendung angenommen.",
+    "refused": "Das Ziel hat geantwortet, aber nicht mit Erfolg.",
+    "timeout": "Das Ziel hat nicht innerhalb von fünf Sekunden geantwortet.",
+    "failed": "Die Adresse war nicht erreichbar.",
+    "noTransport": "Dieser Server kann nicht an diese Art von Ziel senden. Mail benötigt das Binding FORMS_EMAIL, und Worker-Bindings funktionieren nur im Site-Worker.",
+    "noSecret": "Erstelle sein Signatur-Secret und teste dann erneut."
+  },
+  "protection": {
+    "legend": "Bot-Schutz",
+    "pow": "Proof of Work",
+    "powBadge": "Privat",
+    "powHint": "Der Browser des Lesers löst eine kleine Rechenaufgabe. Keine Dritten, keine Cookies.",
+    "turnstile": "Cloudflare Turnstile",
+    "turnstileHint": "Die Prüfung von Cloudflare. Formulare erhalten das Turnstile-Widget in einer späteren Cloudhal-Version; bleib bis dahin bei Proof of Work.",
+    "siteKey": "Turnstile Site Key",
+    "siteKeyHint": "Aus dem Cloudflare-Dashboard. Er ist öffentlich: Seiten zeigen ihn an.",
+    "siteKeyInvalid": "Gib den Site Key aus dem Cloudflare-Dashboard ein.",
+    "secret": "Turnstile Secret Key",
+    "secretHint": "Nur schreibbar: Studio zeigt ihn nie wieder an.",
+    "needsSecret": "Turnstile braucht seinen Secret Key, um Antworten zu prüfen.",
+    "secretSave": "Secret speichern",
+    "secretSavedOn": "Gespeichert am {date}",
+    "secretReplace": "Ersetzen",
+    "secretRemove": "Entfernen",
+    "secretSavedToast": "Turnstile-Secret gespeichert",
+    "secretRemovedToast": "Turnstile-Secret entfernt",
+    "secretFailed": "Das Secret konnte nicht gespeichert werden"
+  },
+  "noScript": {
+    "label": "Einsendungen ohne JavaScript annehmen",
+    "hint": "Leser mit deaktivierten Skripten können trotzdem senden. Ihre Einsendungen überspringen die Bot-Prüfung und kommen mit der Kennzeichnung no-script an."
+  },
+  "rate": {
+    "label": "Einsendungen pro Minute",
+    "hint": "Pro Leser, über alle Formulare der Website. Von 1 bis 60.",
+    "invalid": "Verwende eine ganze Zahl von 1 bis 60."
+  },
+  "words": {
+    "label": "Gesperrte Wörter",
+    "hint": "Eine Einsendung mit einem dieser Wörter erhält das übliche Dankeschön und geht nirgendwohin.",
+    "invalid": "Höchstens 200 Wörter mit je bis zu 64 Zeichen."
+  },
+  "saved": "Formulareinstellungen gespeichert",
+  "savedPurged": "Seiten mit Formularen werden aktualisiert.",
+  "failed": "Die Formulareinstellungen konnten nicht gespeichert werden",
+  "conflictTitle": "Jemand anderes hat diese Einstellungen geändert",
+  "conflictDescription": "Lade die neueste Fassung. Deine anderen Änderungen bleiben erhalten; prüfe sie dann und speichere erneut.",
+  "loadLatest": "Neueste laden",
+  "notice": {
+    "title": "Für deinen Datenschutzhinweis",
+    "hint": "Füge dies in die Datenschutzseite ein, auf die deine Formulare verlinken. Es folgt den Einstellungen oben.",
+    "languages": "Sprache des Textbausteins",
+    "heading": "Formulare auf dieser Website",
+    "base": "Wenn Sie auf dieser Website ein Formular absenden, werden Ihre Antworten per E-Mail oder über einen von ihm gewählten Dienst an den Betreiber der Website weitergeleitet. Diese Website speichert keine Kopie.",
+    "turnstile": "Formulare werden durch Cloudflare Turnstile geschützt, das technische Daten über Ihren Browser verarbeiten kann.",
+    "legal": "Ein Ausgangspunkt, keine Rechtsberatung.",
+    "copy": "Kopieren",
+    "copied": "Textbaustein kopiert"
+  }
+}

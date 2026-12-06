@@ -1,0 +1,172 @@
+{
+  "title": "表单",
+  "description": "读者对你站点表单的回答会发往何处。Cloudhal 会转交每次提交，不保留任何副本。",
+  "status": {
+    "on": "开",
+    "off": "关",
+    "unavailable": "不可用"
+  },
+  "noAccessTitle": "只有管理员可以查看表单设置",
+  "unavailableTitle": "此服务器不支持表单",
+  "unavailableDescription": "此 Cloudhal 服务器不提供读者表单。你页面上的表单将保持禁用。",
+  "keyMissingTitle": "此部署没有表单密钥",
+  "keyMissingDescription": "设置密钥 CLOUDHAL_FORMS_KEY 后才能接受提交并保存签名密钥。你仍可以更改并保存这些设置。",
+  "enabled": {
+    "label": "接受表单提交",
+    "hint": "关闭时，已发布页面上的表单字段会显示为禁用，且不会发送任何内容。"
+  },
+  "noDestinationTitle": "提交尚无去处",
+  "noDestinationDescription": "请添加一个目标。在没有目标接收其提交之前，含有表单的页面无法发布。",
+  "destinations": {
+    "title": "提交去向",
+    "hint": "最多五个。每次提交都会发往接收该表单的所有目标。读者发送的任何内容都不会存储在 Cloudhal 中。",
+    "add": "添加目标",
+    "limit": "一个站点最多可有五个目标。",
+    "emptyTitle": "无目标",
+    "emptyDescription": "将提交发送到邮箱、Webhook、电子表格脚本、表单服务或其他 Worker。",
+    "editLabel": "编辑 {label}",
+    "removeLabel": "移除 {label}",
+    "test": "发送测试",
+    "allForms": "所有表单",
+    "someForms": "{count, plural, other {# 个表单}}",
+    "unsaved": "尚未保存"
+  },
+  "providers": {
+    "mailbox": "邮箱",
+    "webhook": "Webhook",
+    "sheetScript": "电子表格（Apps Script）",
+    "formEndpoint": "表单服务",
+    "worker": "此账户中的 Worker"
+  },
+  "providerHints": {
+    "mailbox": "纯文本邮件，回答以 JSON 附件形式附上，发往你的邮件设置可以发送到的地址。",
+    "webhook": "向自动化工具或你自己的后端发送签名的 JSON。",
+    "sheetScript": "向 Google Apps Script Web 应用发送签名的 JSON，由其在你的表格中添加一行。",
+    "formEndpoint": "向托管表单服务发送普通表单提交：Formspree、Getform、Basin 或 Formcarry。",
+    "worker": "通过站点 Worker 的服务绑定向另一个 Worker 发送 JSON。数据始终不会离开你的账户。"
+  },
+  "dialog": {
+    "addTitle": "添加目标",
+    "editTitle": "编辑目标",
+    "description": "对提交去向的更改会与其他设置一起保存，并且需要近期登录。",
+    "apply": "应用"
+  },
+  "fields": {
+    "provider": "类型",
+    "label": "名称",
+    "labelHint": "仅在 Studio 中显示。",
+    "labelInvalid": "请输入不超过 60 个字符的名称。",
+    "to": "地址",
+    "toHint": "你的邮件设置可以发送到的 1 至 5 个地址。",
+    "toInvalid": "请输入 1 至 5 个电子邮件地址。",
+    "replyTo": "回复地址字段",
+    "replyToHint": "可选。包含读者电子邮件的表单字段名称：你的回复会发往该地址。",
+    "replyToInvalid": "请使用字段名：小写字母、数字和下划线。",
+    "url": "地址（URL）",
+    "urlHint": {
+      "webhook": "https 地址。每次提交都会使用 Cloudhal-Signature 签名。",
+      "sheetScript": "你的 Apps Script Web 应用在 script.google.com 上的地址，以 /exec 结尾。",
+      "formEndpoint": "你的表单在 {hosts} 上的端点。"
+    },
+    "urlInvalid": "请输入此类目标接受的 https 地址。",
+    "binding": "服务绑定",
+    "bindingHint": "站点 Worker 到接收方 Worker 的绑定，例如 FORM_CRM。",
+    "bindingInvalid": "请使用 FORM_ 后跟大写字母、数字或下划线。"
+  },
+  "secret": {
+    "label": "签名密钥",
+    "none": "尚无。在有密钥之前，不会向此目标发送提交。",
+    "savedOn": "创建于 {date}",
+    "create": "创建密钥",
+    "replace": "替换密钥",
+    "saveFirst": "保存设置后即可创建其密钥。",
+    "keyMissing": "此部署需要 CLOUDHAL_FORMS_KEY。",
+    "failed": "无法创建密钥",
+    "dialogTitle": "{label} 的签名密钥",
+    "dialogDescription": "你的接收方使用此密钥校验每次提交的 Cloudhal-Signature 标头。",
+    "onceTitle": "立即复制",
+    "once": "Cloudhal 不会再次显示它。如果丢失，请替换它并更新你的接收方。",
+    "done": "我已复制"
+  },
+  "freshSignIn": {
+    "title": "重新登录以更改提交去向",
+    "description": "此操作需要最近 15 分钟内的登录。退出登录时，你在此处未保存的更改将会丢失。",
+    "action": "重新登录"
+  },
+  "test": {
+    "hint": "向每个已保存的目标发送一份标记为 Cloudhal-Test: 1 的示例提交。不会使用任何读者发送的内容。",
+    "button": "发送测试",
+    "saveFirst": "请先保存更改：测试会发往已保存的目标。",
+    "none": "添加并保存一个目标后即可发送测试。",
+    "failed": "无法发送测试",
+    "status": "HTTP {status}"
+  },
+  "codes": {
+    "delivered": "已送达",
+    "refused": "被拒绝",
+    "timeout": "超时",
+    "failed": "无法连接",
+    "noTransport": "此处不可用",
+    "noSecret": "无签名密钥"
+  },
+  "codeHints": {
+    "delivered": "目标已接收示例提交。",
+    "refused": "目标有响应，但未返回成功。",
+    "timeout": "目标未在五秒内响应。",
+    "failed": "无法访问该地址。",
+    "noTransport": "此服务器无法向此类目标发送。邮件需要 FORMS_EMAIL 绑定，Worker 绑定仅在站点 Worker 上可用。",
+    "noSecret": "请创建其签名密钥，然后再次测试。"
+  },
+  "protection": {
+    "legend": "机器人防护",
+    "pow": "工作量证明",
+    "powBadge": "注重隐私",
+    "powHint": "读者的浏览器会解一个小谜题。无第三方，无 Cookie。",
+    "turnstile": "Cloudflare Turnstile",
+    "turnstileHint": "Cloudflare 的质询。表单将在之后的 Cloudhal 版本中获得 Turnstile 小组件；在此之前请保留工作量证明。",
+    "siteKey": "Turnstile 站点密钥",
+    "siteKeyHint": "来自 Cloudflare 控制台。它是公开的：页面会显示它。",
+    "siteKeyInvalid": "请输入 Cloudflare 控制台中的站点密钥。",
+    "secret": "Turnstile 密钥",
+    "secretHint": "只写：Studio 不会再显示它。",
+    "needsSecret": "Turnstile 需要其密钥来校验回答。",
+    "secretSave": "保存密钥",
+    "secretSavedOn": "保存于 {date}",
+    "secretReplace": "替换",
+    "secretRemove": "移除",
+    "secretSavedToast": "Turnstile 密钥已保存",
+    "secretRemovedToast": "Turnstile 密钥已移除",
+    "secretFailed": "无法保存密钥"
+  },
+  "noScript": {
+    "label": "接受无 JavaScript 的提交",
+    "hint": "关闭脚本的读者仍可发送。他们的提交会跳过机器人检查，并带有 no-script 标签。"
+  },
+  "rate": {
+    "label": "每分钟提交数",
+    "hint": "按读者计算，涵盖站点所有表单。范围为 1 至 60。",
+    "invalid": "请使用 1 至 60 之间的整数。"
+  },
+  "words": {
+    "label": "屏蔽词",
+    "hint": "含有其中任一词的提交会照常显示感谢信息，但不会发往任何地方。",
+    "invalid": "最多 200 个词，每个不超过 64 个字符。"
+  },
+  "saved": "表单设置已保存",
+  "savedPurged": "含表单的页面正在刷新。",
+  "failed": "无法保存表单设置",
+  "conflictTitle": "其他人更改了这些设置",
+  "conflictDescription": "请加载最新版本。你的其他更改会保留；然后检查并再次保存。",
+  "loadLatest": "加载最新版本",
+  "notice": {
+    "title": "用于你的隐私声明",
+    "hint": "将此内容粘贴到你的表单所链接的隐私页面。它会随上方设置变化。",
+    "languages": "片段语言",
+    "heading": "本站表单",
+    "base": "当你在本站提交表单时，你的回答会通过电子邮件或站点所有者选择的服务转交给站点所有者。本站不保留副本。",
+    "turnstile": "表单受 Cloudflare Turnstile 保护，它可能会处理有关你浏览器的技术数据。",
+    "legal": "仅作参考起点，不构成法律建议。",
+    "copy": "复制",
+    "copied": "片段已复制"
+  }
+}
