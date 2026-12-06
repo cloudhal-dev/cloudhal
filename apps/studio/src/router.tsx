@@ -130,6 +130,7 @@ const SiteSettingsPage = lazyRouteComponent(
       [
         "analyticsSettings",
         "commentsSettings",
+        "formsSettings",
         "scheduleSettings",
         "aiSettings",
         "appearance",

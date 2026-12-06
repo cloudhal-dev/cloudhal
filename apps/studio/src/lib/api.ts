@@ -108,6 +108,16 @@ export type {
   ThemeSettings,
 } from "./api/content.ts";
 export type {
+  FormDeliveryCode,
+  FormDeliveryResult,
+  FormDestination,
+  FormDestinationInput,
+  FormProvider,
+  FormSecretInfo,
+  FormSettings,
+  FormSettingsPatch,
+} from "./api/forms.ts";
+export type {
   AssignmentDelta,
   BodyProposal,
   ProposalItem,
@@ -222,6 +232,7 @@ import { approvalsApi } from "./api/approvals.ts";
 import { collectionsApi } from "./api/collections.ts";
 import { commentsApi } from "./api/comments.ts";
 import { contentApi } from "./api/content.ts";
+import { formsApi } from "./api/forms.ts";
 import { historyApi } from "./api/history.ts";
 import { mediaApi } from "./api/media.ts";
 import { menusApi } from "./api/menus.ts";
@@ -269,6 +280,7 @@ export const api = {
   assets: mediaApi,
   analytics: analyticsApi,
   comments: commentsApi,
+  forms: formsApi,
   preview: contentApi.preview,
   search: searchApi,
   translations: translationsApi,

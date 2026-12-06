@@ -32,7 +32,7 @@ import {
 import { type Context, Hono } from "hono";
 import type { Env, FormsDeps } from "../context.ts";
 import { apiError, badRequest, notFound, unauthorized } from "../errors.ts";
-import { requireSite } from "../governance.ts";
+import { API_ACTOR, actorOf, requireSite } from "../governance.ts";
 import { param } from "../params.ts";
 
 type Json = Record<string, unknown>;
@@ -60,10 +60,17 @@ function deps(c: Context<Env>): FormsDeps {
   return d;
 }
 
-/** The signed-in person: destinations and secrets are people's, never agents' (RFC-0057 §6). */
+/**
+ * The signed-in person: destinations and secrets are people's, never agents' (RFC-0057 §6). A
+ * server without accounts (`cloudhal studio --no-auth`, loopback only) is the one place the route
+ * guard lets a request without a principal through: whoever reaches it is the local operator.
+ */
 function person(c: Context<Env>): Actor {
   const actor = c.get("actor");
-  if (!actor) throw unauthorized();
+  if (!actor) {
+    if (c.get("staff")) throw unauthorized();
+    return API_ACTOR;
+  }
   if (actor.kind !== "human")
     throw apiError(403, "forbidden", "only a person can change where reader posts go");
   return actor;
@@ -106,11 +113,9 @@ async function body(c: Context<Env>): Promise<Json> {
 }
 
 async function record(c: Context<Env>, siteId: string, tool: string, input: Json): Promise<void> {
-  const actor = c.get("actor");
-  if (!actor) return;
   await c.get("audit")?.record({
     at: c.get("now")().toISOString(),
-    actor,
+    actor: actorOf(c),
     siteId,
     tool,
     decision: "allow",
