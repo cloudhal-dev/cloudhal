@@ -1,0 +1,75 @@
+/** Shared pieces for the `@cloudhal/core-ts/live` tests: a clock, actors and locators. */
+import {
+  isValid,
+  type LiveActor,
+  type LiveFrame,
+  type LiveLocator,
+} from "@cloudhal/core-contracts";
+import { expect } from "vitest";
+import { PresenceRoom } from "../src/live/index.ts";
+
+export const SITE = "site_01HZX8K3Q9";
+export const NODE = { kind: "page", id: "page_01J0CD34EF" } as const;
+export const T0 = Date.parse("2026-12-07T14:00:00Z");
+
+export interface Clock {
+  now: () => number;
+  advance: (ms: number) => void;
+  set: (ms: number) => void;
+}
+
+export function clock(start = T0): Clock {
+  let t = start;
+  return {
+    now: () => t,
+    advance: (ms) => {
+      t += ms;
+    },
+    set: (ms) => {
+      t = ms;
+    },
+  };
+}
+
+export const person = (id: string, name = "Ada"): LiveActor => ({
+  kind: "human",
+  id,
+  name,
+  color: "#2f6fdb",
+  client: "studio",
+});
+
+export const agent = (id: string, runId?: string): LiveActor => {
+  const actor: LiveActor = {
+    kind: "agent",
+    id,
+    name: "Copy editor",
+    color: "#8a3ffc",
+    principal: { kind: "human", id: "user_01HZX9AA11", name: "Ada" },
+    mode: "edits",
+    client: "mcp Claude",
+  };
+  if (runId !== undefined) actor.runId = runId;
+  return actor;
+};
+
+export const at = (extra: Partial<LiveLocator> = {}): LiveLocator => ({
+  siteId: SITE,
+  node: { ...NODE },
+  ...extra,
+});
+
+export const presenceFrame = (
+  extra: Partial<LiveLocator> = {},
+  activity: string = "editing",
+): Record<string, unknown> => ({ schemaVersion: 1, kind: "presence", at: at(extra), activity });
+
+export function room(c: Clock): PresenceRoom {
+  return new PresenceRoom({ siteId: SITE, node: NODE, now: c.now });
+}
+
+/** Asserts every frame conforms to the `live-frame` contract. */
+export function expectFrames(frames: readonly LiveFrame[]): void {
+  for (const frame of frames)
+    expect(isValid("live-frame", frame), JSON.stringify(frame)).toBe(true);
+}

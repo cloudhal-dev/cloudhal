@@ -1,0 +1,364 @@
+/**
+ * A document room's presence (RFC-0058 §2–§3), without a runtime: the Durable Object and the
+ * Node rooms add sockets, storage and alarms; this decides what everyone sees.
+ *
+ * - People join per connection, say where they are with `presence` frames (at most ten applied
+ *   per second per connection, the rest coalesced), and are heard through heartbeats. A
+ *   connection that drops leaves its entry in place, so a reconnect inside the window restores
+ *   it without a remove/add flicker.
+ * - Agents appear through `touch` from their tool calls, after the policy decision.
+ * - The runtime calls `flush` every 50 ms (sending the frames it returns and closing the
+ *   connections it names), `takeRollup` to feed the lobby, and wakes at `nextWake`.
+ *
+ * Pure and Worker-safe; `now` is injected.
+ */
+import type {
+  LiveActor,
+  LiveHelloFrame,
+  LiveLocator,
+  LivePresence,
+  LivePresenceDeltaFrame,
+  LivePresenceFrame,
+  LiveWelcomeFrame,
+} from "@cloudhal/core-contracts";
+import { DeltaQueue } from "./deltas.ts";
+import {
+  entryState,
+  nextChange,
+  presenceOf,
+  type RoomEntry,
+  sameActor,
+  sameLocator,
+  shownActivity,
+} from "./entry.ts";
+import { type FrameProblem, parseClientFrame } from "./frames.ts";
+import { PERSON_REMOVE_MS, PRESENCE_GAP_MS } from "./limits.ts";
+import { type NodeRollup, nodeLevel, RollupSchedule } from "./rollup.ts";
+import { groupByRun, type LiveRun, type PresenceGroups } from "./runs.ts";
+import { activityOfTool, stepOf, type ToolCall } from "./steps.ts";
+
+export interface PresenceRoomOptions {
+  siteId: string;
+  node: LiveLocator["node"];
+  now: () => number;
+  /** The room's document version, for `welcome` (phase D's rooms hold a document). */
+  version?: () => number | undefined;
+}
+
+/** Why a client frame changed nothing. */
+export type RoomProblem = FrameProblem | "not_joined" | "wrong_node" | "server_activity";
+
+export type ReceiveResult =
+  | { ok: true; reply?: LiveWelcomeFrame }
+  | { ok: false; problem: RoomProblem };
+
+export interface FlushResult {
+  frames: LivePresenceDeltaFrame[];
+  /** Connections silent past the removal window: the runtime closes them. */
+  close: string[];
+}
+
+interface Connection {
+  actorId: string;
+  heard: number;
+  /** The newest presence frame not applied yet (coalesced). */
+  pending?: LivePresenceFrame;
+  /** When this connection's last presence frame was applied. */
+  applied: number;
+}
+
+export class PresenceRoom {
+  readonly #siteId: string;
+  readonly #node: LiveLocator["node"];
+  readonly #now: () => number;
+  readonly #version: () => number | undefined;
+  readonly #entries = new Map<string, RoomEntry>();
+  readonly #conns = new Map<string, Connection>();
+  readonly #runs = new Map<string, LiveRun>();
+  readonly #deltas = new DeltaQueue();
+  readonly #rollup = new RollupSchedule();
+
+  constructor(options: PresenceRoomOptions) {
+    this.#siteId = options.siteId;
+    this.#node = { kind: options.node.kind, id: options.node.id };
+    this.#now = options.now;
+    this.#version = options.version ?? (() => undefined);
+  }
+
+  /** The room's `seq`: the last frame it sent. */
+  get seq(): number {
+    return this.#deltas.seq;
+  }
+
+  /** How many entries are present. */
+  get size(): number {
+    return this.#entries.size;
+  }
+
+  /**
+   * A person's connection opened (after the join token was checked). Their entry appears at
+   * node level as `viewing`, or, on a reconnect inside the window, is restored as it was.
+   */
+  join(connId: string, actor: LiveActor): void {
+    const now = this.#now();
+    this.leave(connId, { gone: true });
+    this.#conns.set(connId, { actorId: actor.id, heard: now, applied: -Infinity });
+    const entry = this.#entries.get(actor.id);
+    if (entry && !entry.agent) {
+      entry.conns.add(connId);
+      if (!sameActor(entry.actor, actor)) {
+        entry.actor = actor;
+        this.#changed(entry, false);
+      }
+      this.#hear(entry, now);
+      return;
+    }
+    this.#add({
+      actor,
+      agent: false,
+      at: this.#nodeLocator(),
+      activity: "viewing",
+      since: now,
+      heard: now,
+      stalled: false,
+      conns: new Set([connId]),
+    });
+  }
+
+  /**
+   * A connection closed. Its entry stays for the reconnect window unless `gone` (the person
+   * closed the document) and no other connection of theirs is open.
+   */
+  leave(connId: string, options: { gone?: boolean } = {}): void {
+    const conn = this.#conns.get(connId);
+    if (!conn) return;
+    this.#conns.delete(connId);
+    const entry = this.#entries.get(conn.actorId);
+    if (!entry || entry.agent) return;
+    entry.conns.delete(connId);
+    if (options.gone && entry.conns.size === 0) this.#remove(entry);
+  }
+
+  /** A heartbeat (or the runtime's last auto-response time) from a connection. */
+  heard(connId: string, at = this.#now()): void {
+    const conn = this.#conns.get(connId);
+    if (!conn || at <= conn.heard) return;
+    conn.heard = at;
+    const entry = this.#entries.get(conn.actorId);
+    if (entry && !entry.agent) this.#hear(entry, at);
+  }
+
+  /** One client frame, as text or parsed JSON. `hello` is answered with a `welcome`. */
+  receive(connId: string, input: unknown): ReceiveResult {
+    const conn = this.#conns.get(connId);
+    if (!conn) return { ok: false, problem: "not_joined" };
+    const parsed = parseClientFrame(input);
+    if (!parsed.ok) return parsed;
+    this.heard(connId);
+    const frame = parsed.frame;
+    if (frame.kind === "hello") return { ok: true, reply: this.welcome(frame) };
+    if (!this.#isHere(frame.at)) return { ok: false, problem: "wrong_node" };
+    if (frame.activity === "stalled") return { ok: false, problem: "server_activity" };
+    conn.pending = frame;
+    this.#applyPending(conn, this.#now());
+    return { ok: true };
+  }
+
+  /**
+   * An agent's tool call on this node, after the policy decision (allowed or refused). The
+   * activity follows from the tool unless the call names one; `step` is built from the tool's
+   * name. With `run`, the agent's run is known to be open. False when the locator is elsewhere.
+   */
+  touch(actor: LiveActor, at: LiveLocator, call: ToolCall, run?: LiveRun): boolean {
+    if (!this.#isHere(at)) return false;
+    if (run && actor.runId === run.runId) this.openRun(run);
+    const now = this.#now();
+    const activity = call.activity ?? activityOfTool(call.tool);
+    const step = stepOf(call);
+    const entry = this.#entries.get(actor.id);
+    if (!entry?.agent) {
+      if (entry) this.#remove(entry);
+      const added: RoomEntry = {
+        actor,
+        agent: true,
+        at,
+        activity,
+        since: now,
+        heard: now,
+        stalled: false,
+        conns: new Set(),
+      };
+      if (step !== undefined) added.step = step;
+      this.#add(added);
+      return true;
+    }
+    const before = shownActivity(entry);
+    const moved =
+      !sameLocator(entry.at, at) || !sameActor(entry.actor, actor) || entry.step !== step;
+    entry.actor = actor;
+    entry.at = at;
+    entry.activity = activity;
+    if (step === undefined) delete entry.step;
+    else entry.step = step;
+    entry.heard = now;
+    entry.stalled = false;
+    if (shownActivity(entry) !== before) this.#changed(entry, true, now);
+    else if (moved) this.#changed(entry, false);
+    return true;
+  }
+
+  /** A run is open (`open_run`, `begin_run`): its agents stay while it lasts. */
+  openRun(run: LiveRun): void {
+    const known = this.#runs.get(run.runId);
+    if (known && known.parentRunId === run.parentRunId && known.label === run.label) return;
+    this.#runs.set(run.runId, { ...run });
+    this.#rollup.changed();
+  }
+
+  /** A run closed: its agents linger 90 s after their last call, then go. */
+  closeRun(runId: string): void {
+    if (this.#runs.delete(runId)) this.#rollup.changed();
+  }
+
+  /** Applies timers and coalesced frames due at `now`, and returns the batch to send. */
+  flush(): FlushResult {
+    const now = this.#now();
+    const close: string[] = [];
+    for (const [connId, conn] of this.#conns) {
+      if (now - conn.heard >= PERSON_REMOVE_MS) {
+        close.push(connId);
+        this.leave(connId);
+      } else this.#applyPending(conn, now);
+    }
+    for (const entry of [...this.#entries.values()]) this.#age(entry, now);
+    return { frames: this.#deltas.flush(), close };
+  }
+
+  /** The `welcome` for a client saying `hello`: everyone present now. */
+  welcome(_hello?: LiveHelloFrame): LiveWelcomeFrame {
+    return this.#deltas.welcome(this.presence(), this.#version());
+  }
+
+  /** Everyone present, people first. */
+  presence(): LivePresence[] {
+    const entries = [...this.#entries.values()];
+    entries.sort((a, b) => Number(a.agent) - Number(b.agent));
+    return entries.map(presenceOf);
+  }
+
+  /** Presence grouped by run, child runs under their parents. */
+  groups(): PresenceGroups {
+    return groupByRun(this.presence(), this.#runs);
+  }
+
+  /** The open runs this room knows of. */
+  runs(): LiveRun[] {
+    return [...this.#runs.values()];
+  }
+
+  /** The roll-up for the lobby when one is due (then counted as pushed), else nothing. */
+  takeRollup(): NodeRollup | undefined {
+    const now = this.#now();
+    const occupied = this.#entries.size > 0;
+    if (!this.#rollup.due(now, occupied)) return undefined;
+    this.#rollup.pushed(now);
+    const presence = this.presence();
+    const here = new Set(presence.map((entry) => entry.actor.runId));
+    return {
+      siteId: this.#siteId,
+      node: { ...this.#node },
+      presence: presence.map(nodeLevel),
+      runs: this.runs().filter((run) => here.has(run.runId)),
+    };
+  }
+
+  /** When the runtime should wake the room next (a timer, a coalesced frame, a roll-up). */
+  nextWake(): number | undefined {
+    const now = this.#now();
+    let next = this.#rollup.nextAt(this.#entries.size > 0);
+    const consider = (at: number): void => {
+      if (next === undefined || at < next) next = at;
+    };
+    for (const entry of this.#entries.values())
+      consider(nextChange(entry, now, this.#runOpen(entry)));
+    for (const conn of this.#conns.values()) {
+      if (conn.pending) consider(conn.applied + PRESENCE_GAP_MS);
+      consider(conn.heard + PERSON_REMOVE_MS);
+    }
+    return next;
+  }
+
+  #applyPending(conn: Connection, now: number): void {
+    const frame = conn.pending;
+    if (!frame || now - conn.applied < PRESENCE_GAP_MS) return;
+    delete conn.pending;
+    conn.applied = now;
+    const entry = this.#entries.get(conn.actorId);
+    if (!entry || entry.agent) return;
+    const before = shownActivity(entry);
+    const moved = !sameLocator(entry.at, frame.at);
+    entry.at = frame.at;
+    entry.activity = frame.activity;
+    entry.stalled = false;
+    if (shownActivity(entry) !== before) this.#changed(entry, true, now);
+    else if (moved) this.#changed(entry, false);
+  }
+
+  /** Applies an entry's timers at `now`. */
+  #age(entry: RoomEntry, now: number): void {
+    const state = entryState(entry, now, this.#runOpen(entry));
+    if (state === "gone") {
+      this.#remove(entry);
+      for (const connId of entry.conns) this.#conns.delete(connId);
+    } else if (state === "stalled" && !entry.stalled) {
+      entry.stalled = true;
+      this.#changed(entry, true, now);
+    }
+  }
+
+  #hear(entry: RoomEntry, at: number): void {
+    if (at > entry.heard) entry.heard = at;
+    if (entry.stalled && entryState(entry, at, false) === "live") {
+      entry.stalled = false;
+      this.#changed(entry, true, at);
+    }
+  }
+
+  #runOpen(entry: RoomEntry): boolean {
+    const runId = entry.actor.runId;
+    return runId !== undefined && this.#runs.has(runId);
+  }
+
+  #isHere(at: LiveLocator): boolean {
+    return (
+      at.siteId === this.#siteId && at.node.kind === this.#node.kind && at.node.id === this.#node.id
+    );
+  }
+
+  #nodeLocator(): LiveLocator {
+    return { siteId: this.#siteId, node: { ...this.#node } };
+  }
+
+  #add(entry: RoomEntry): void {
+    this.#entries.set(entry.actor.id, entry);
+    this.#changed(entry, true);
+  }
+
+  #remove(entry: RoomEntry): void {
+    if (this.#entries.get(entry.actor.id) !== entry) return;
+    this.#entries.delete(entry.actor.id);
+    this.#deltas.remove({ actorId: entry.actor.id, node: { ...this.#node } });
+    this.#rollup.changed();
+  }
+
+  /** Queues an entry's upsert; `activity` when the shown activity changed (the lobby cares). */
+  #changed(entry: RoomEntry, activity: boolean, at?: number): void {
+    if (activity) {
+      if (at !== undefined) entry.since = at;
+      this.#rollup.changed();
+    }
+    this.#deltas.upsert({ actorId: entry.actor.id, node: this.#node }, () =>
+      this.#entries.get(entry.actor.id) === entry ? presenceOf(entry) : undefined,
+    );
+  }
+}
