@@ -18,6 +18,7 @@ import { issueChallenge } from "@cloudhal/comments";
 import type { Site } from "@cloudhal/core-contracts";
 import { copySite, SiteGraphStore } from "@cloudhal/core-ts";
 import { openLocalStore } from "@cloudhal/core-ts/local";
+import { CATALOG_SUPPORTED } from "@cloudhal/core-ts/surfaces";
 import { deriveFormKeys } from "@cloudhal/forms";
 import { SqlFormStore } from "@cloudhal/forms/sql";
 import { TEST_FORMS_KEY } from "@cloudhal/forms/testing";
@@ -92,7 +93,8 @@ describe("Site Worker reader forms on workerd (RFC-0057 §5)", () => {
     const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
     await copySite(local, target, siteId);
     await local.close();
-    const remote = new SiteGraphStore(target);
+    // the Worker under test draws this release's catalog (Form and TextArea are 1.2)
+    const remote = new SiteGraphStore({ ...target, catalog: CATALOG_SUPPORTED });
     // A contact Form asking nothing personal (no notice needed), published.
     const { page } = await remote.createPage(
       (await remote.getSite(siteId)) as Site,
