@@ -22,7 +22,7 @@ import type { ClaimRequest, ClaimResult } from "./claim-types.ts";
 import type { ClaimBook } from "./claims.ts";
 import { IdDeltas } from "./id-deltas.ts";
 import { WORK_ITEM_KEEP_MS, WORK_ITEMS_PER_NODE } from "./limits.ts";
-import { scopeOf } from "./scopes.ts";
+import { sameNode, scopeOf } from "./scopes.ts";
 
 export interface WorkPlanOptions {
   siteId: string;
@@ -74,6 +74,12 @@ interface Kept {
   item: LiveWorkItem;
   /** When the item last changed (ms). */
   changed: number;
+}
+
+/** What a room saves of its work board (§6a.5: plans live in the room's storage). */
+export interface SavedWork {
+  /** Each item and when it last changed (ms). */
+  items: { item: LiveWorkItem; changed: number }[];
 }
 
 export class WorkPlan {
@@ -196,6 +202,24 @@ export class WorkPlan {
       upsert: batch.upsert,
       remove: batch.remove,
     }));
+  }
+
+  /** What the room saves. */
+  save(): SavedWork {
+    return { items: [...this.#items.values()].map((kept) => ({ ...kept })) };
+  }
+
+  /**
+   * Rebuilds a fresh board from `save()` (restore the claim book first). Nothing is sent; items
+   * of another node and items past the cap are dropped.
+   */
+  restore(saved: SavedWork): void {
+    if (this.#items.size > 0) throw new Error("restore needs a fresh plan");
+    const node = { siteId: this.#here.siteId, node: this.#here.node };
+    for (const kept of saved.items.slice(0, WORK_ITEMS_PER_NODE)) {
+      if (kept.item.scope.every((at) => sameNode(at, node)))
+        this.#items.set(kept.item.id, { item: kept.item, changed: kept.changed });
+    }
   }
 
   /** When the next item is due to be pruned. */

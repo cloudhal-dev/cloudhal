@@ -44,12 +44,13 @@ import {
   issueOf,
   partsOf,
   type RenewResult,
+  type SavedClaims,
   type TakeoverResult,
 } from "./claim-types.ts";
 import { IdDeltas } from "./id-deltas.ts";
 import { CLAIM_QUEUE_CAP, CLAIM_RENEW_SHOWN_MS, CLAIMS_PER_ACTOR, FRAME_ITEMS } from "./limits.ts";
 import { type AddressedNotice, nonEmpty } from "./notices.ts";
-import { blockLocator, overlaps, scopeOf, scopesOverlap } from "./scopes.ts";
+import { blockLocator, overlaps, sameNode, scopeOf, scopesOverlap } from "./scopes.ts";
 
 interface Held {
   claim: LiveClaim;
@@ -358,6 +359,36 @@ export class ClaimBook {
       if (next === undefined || h.expires < next) next = h.expires;
     const queued = this.#queue.nextExpiry();
     return queued !== undefined && (next === undefined || queued < next) ? queued : next;
+  }
+
+  /** What the room saves (§2: claims live in the room's storage; lost ones simply expire). */
+  save(): SavedClaims {
+    return {
+      held: [...this.#held.values()].map((h) => ({
+        claim: h.claim,
+        expires: h.expires,
+        ttlMs: h.ttlMs,
+      })),
+      queue: this.#queue.all(),
+      notices: [...this.#notices],
+    };
+  }
+
+  /**
+   * Rebuilds a fresh book from `save()`. Nothing is sent and listeners hear nothing (clients and
+   * the work plan saw it all); claims that lapsed meanwhile expire on the next call, as usual.
+   * Claims of another node are dropped.
+   */
+  restore(saved: SavedClaims): void {
+    if (this.#held.size > 0 || this.#queue.size > 0) throw new Error("restore needs a fresh book");
+    const here = (scope: readonly LiveLocator[]) =>
+      scope.every((at) => sameNode(at, { ...this.#here }));
+    for (const h of saved.held) {
+      if (!here(h.claim.scope)) continue;
+      this.#held.set(h.claim.id, { ...h, shown: h.expires });
+    }
+    this.#queue.restore(saved.queue.filter((w) => here(w.scope)));
+    this.#notices = [...saved.notices];
   }
 
   /** Applies expiry due now (and grants what it frees); every other call does this first. */

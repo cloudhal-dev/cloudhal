@@ -70,12 +70,12 @@ describe("parseClientFrame", () => {
 });
 
 describe("PresenceRoom and phase B frames", () => {
-  it("reads them but does not act on them yet", () => {
+  it("hands them to the runtime's coordination and changes no presence", () => {
     const r = room(clock());
     r.join("c1", person("user_01HZX9AA11"));
     r.flush();
     for (const frame of Object.values(PHASE_B))
-      expect(r.receive("c1", frame)).toEqual({ ok: false, problem: "not_yet" });
+      expect(r.receive("c1", frame)).toEqual({ ok: true, claim: frame });
     expect(r.flush().frames).toEqual([]);
   });
 });

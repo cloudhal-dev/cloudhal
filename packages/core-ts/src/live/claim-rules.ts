@@ -11,6 +11,15 @@ import { blocksOf, isBlockSized, sameNode } from "./scopes.ts";
 export type LiveRole = "owner" | "administrator" | "editor" | "author" | "contributor";
 
 const EDITOR_OR_ABOVE: ReadonlySet<LiveRole> = new Set(["owner", "administrator", "editor"]);
+const ROLES: ReadonlySet<unknown> = new Set([
+  "owner",
+  "administrator",
+  "editor",
+  "author",
+  "contributor",
+]);
+
+export const isLiveRole = (value: unknown): value is LiveRole => ROLES.has(value);
 
 export const isEditorOrAbove = (role: LiveRole | undefined): boolean =>
   role !== undefined && EDITOR_OR_ABOVE.has(role);

@@ -31,7 +31,7 @@ import {
   sameLocator,
   shownActivity,
 } from "./entry.ts";
-import { type FrameProblem, parseClientFrame } from "./frames.ts";
+import { type FrameProblem, type LiveClaimClientFrame, parseClientFrame } from "./frames.ts";
 import { PERSON_REMOVE_MS, PRESENCE_GAP_MS } from "./limits.ts";
 import { type NodeRollup, nodeLevel, RollupSchedule } from "./rollup.ts";
 import { groupByRun, type LiveRun, type PresenceGroups } from "./runs.ts";
@@ -46,19 +46,15 @@ export interface PresenceRoomOptions {
   version?: () => number | undefined;
 }
 
-/**
- * Why a client frame changed nothing. `not_yet`: a valid client frame this room does not act on
- * yet (phase B's claim frames, until the room holds claims).
- */
-export type RoomProblem =
-  | FrameProblem
-  | "not_joined"
-  | "wrong_node"
-  | "server_activity"
-  | "not_yet";
+/** Why a client frame changed nothing. */
+export type RoomProblem = FrameProblem | "not_joined" | "wrong_node" | "server_activity";
 
+/**
+ * A frame read. `claim` is a phase B frame (`claim`, `release`, `takeover`, `stop`) for the
+ * runtime's `Coordination`: presence only counts it as a heartbeat.
+ */
 export type ReceiveResult =
-  | { ok: true; reply?: LiveWelcomeFrame }
+  | { ok: true; reply?: LiveWelcomeFrame; claim?: LiveClaimClientFrame }
   | { ok: false; problem: RoomProblem };
 
 export interface FlushResult {
@@ -164,7 +160,7 @@ export class PresenceRoom {
 
   /**
    * One client frame, as text or parsed JSON. `hello` is answered with a `welcome`; the claim
-   * frames are read but not acted on yet (`not_yet`).
+   * frames are handed back (`claim`) for the runtime's `Coordination`.
    */
   receive(connId: string, input: unknown): ReceiveResult {
     const conn = this.#conns.get(connId);
@@ -174,7 +170,7 @@ export class PresenceRoom {
     this.heard(connId);
     const frame = parsed.frame;
     if (frame.kind === "hello") return { ok: true, reply: this.welcome(frame) };
-    if (frame.kind !== "presence") return { ok: false, problem: "not_yet" };
+    if (frame.kind !== "presence") return { ok: true, claim: frame };
     if (!this.#isHere(frame.at)) return { ok: false, problem: "wrong_node" };
     if (frame.activity === "stalled") return { ok: false, problem: "server_activity" };
     conn.pending = frame;

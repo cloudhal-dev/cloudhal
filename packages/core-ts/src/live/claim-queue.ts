@@ -44,6 +44,17 @@ export class ClaimQueue {
     return this.#waiters.find((w) => w.id === id);
   }
 
+  /** Every request, oldest first (copies: what the room saves). */
+  all(): Waiter[] {
+    return this.#waiters.map((w) => ({ ...w }));
+  }
+
+  /** Puts saved requests back, in their order (a fresh queue only). */
+  restore(waiters: readonly Waiter[]): void {
+    if (this.#waiters.length > 0) throw new Error("restore needs an empty queue");
+    this.#waiters = waiters.map((w) => ({ ...w }));
+  }
+
   push(waiter: Waiter): void {
     this.#waiters.push(waiter);
   }

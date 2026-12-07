@@ -3,6 +3,7 @@ import type { LiveActor, LiveClaim, LiveIssue, LiveLocator } from "@cloudhal/cor
 import type { Waiter } from "./claim-queue.ts";
 import type { ClaimProblem, LiveRole } from "./claim-rules.ts";
 import { NEAREST_FREE_SCOPES } from "./limits.ts";
+import type { AddressedNotice } from "./notices.ts";
 import { nearestFree, overlapping } from "./scopes.ts";
 
 export interface ClaimBookOptions {
@@ -67,6 +68,16 @@ export type ClaimEndReason =
 export type ClaimEvent =
   | { type: "granted"; claim: LiveClaim }
   | { type: "ended"; claim: LiveClaim; why: ClaimEndReason };
+
+/**
+ * What a room keeps of its claims in its own storage (RFC-0058 §2): the open claims with their
+ * expiry, the queue in order, and notices not taken yet. Times are milliseconds.
+ */
+export interface SavedClaims {
+  held: { claim: LiveClaim; expires: number; ttlMs: number }[];
+  queue: Waiter[];
+  notices: AddressedNotice[];
+}
 
 export type ExclusiveCheck = { ok: true } | { ok: false; code: "claimed"; issues: LiveIssue[] };
 
