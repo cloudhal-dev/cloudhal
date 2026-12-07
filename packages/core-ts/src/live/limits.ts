@@ -127,3 +127,16 @@ export const SEGMENT_QUIET_MS = 10 * 60_000;
 export const WRITE_DUPLICATE_MS = 60_000;
 /** Answers a room remembers by `requestId`, so a retried request is applied once (§9). */
 export const WRITE_ANSWERS_KEPT = 256;
+
+/* Phase B5: listening agents (RFC-0058 §6a.1, §6a.6, §10). */
+
+/** Listening agents one room holds (§10); a further listen is refused (`listen_full`). */
+export const ROOM_LISTENER_CAP = 500;
+/** A listener hears what changed outside its scopes at most this often (§6a.6's `digest`). */
+export const DIGEST_MS = 1_000;
+/** Scope locators one listen may name (each is a block, a field or a JSON Pointer). */
+export const LISTEN_SCOPES_MAX = 16;
+/** A listen stream ends after this long and is opened again, authorized again (§2's rejoin). */
+export const LISTEN_TTL_MS = 15 * 60_000;
+/** A listening agent shows in presence: its relay touches the room this often (`AGENT_LINGER_MS` keeps it). */
+export const LISTEN_TOUCH_MS = 60_000;

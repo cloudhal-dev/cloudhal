@@ -101,6 +101,16 @@ export {
   type PageChange,
 } from "./landing.ts";
 export * from "./limits.ts";
+export {
+  changedBlocksOf,
+  type ListenerSpec,
+  ListenerView,
+  listenerBatch,
+  listenerWelcome,
+  type PresenceCounts,
+  presenceCounts,
+  RoomListeners,
+} from "./listeners.ts";
 export { type LobbyOptions, LobbyRollup } from "./lobby.ts";
 export type {
   AddressedNotice,
