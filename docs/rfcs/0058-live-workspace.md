@@ -495,10 +495,10 @@ Turning it down returns that site to the lower level's behaviour, and `off` to t
   |---|---|---|
   | 50 | 286 ops/s; people 7.6 ms; 10/10 | 286 ops/s; people 5.4 ms; 10/10 |
   | 200 | 996 ops/s; agents 7.7 / 30.6 ms; people 21.2 ms; 10/10 | 1,001 ops/s; agents 5.9 / 18.6 ms; people 20.1 ms; 10/10 |
-  | 500 | 2,381 ops/s; agents 673 ms p50; people 11.5 s (backlogged) | 2,423 ops/s; agents 12.7 / 31.3 ms; people 44.8 ms; 10/10 |
+  | 500 | 2,423 ops/s; agents 10.5 / 43.1 ms; people 50.4 ms; 10/10 | 2,423 ops/s; agents 12.7 / 31.3 ms; people 44.8 ms; 10/10 |
   | 200, op log `allowUnconfirmed` | 1,000 ops/s; people 17.7 ms; 10/10 | 1,001 ops/s; agents 1.6 / 4.8 ms; people 8.8 ms; 10/10 |
 
-  One room meets §10's target (≥ 500 ops/s with 200 agents) twice over on both runtimes. At 500 agents the cluster keeps up; Miniflare, one local process, falls behind and catches up only after the load stops.
+  One room meets §10's target (≥ 500 ops/s with 200 agents) twice over on both runtimes, and keeps up with 500. In two earlier Miniflare runs the 500-agent swarm fell behind (people's p95 8–11 s): people's batches aged past the room's 10,000-step rebase window, the room answered `resync`, and that path exposed reused batch ids (§4). At 500 agents the load generator itself uses about one core (`driverCores` 1.1), so larger swarms need more than one driver process. A run with a 3-step window (`swarmResync`) forces about 66 resyncs per run and still converges.
 - **Gates.** §11a's gates 1, 3, 4, 6 and 7 run on the room core (`scripts/live-gates.ts`): 3 people and an agent, the same with a policy check refusing one person's steps, and a crowd of 10 people and 3 agents in 3 paragraphs. 500 seeds per pull request and 3,000 nightly, all green.
 - **Findings that change the design** are written into §4: the client shows its in-flight batch through the room's own rebase, and agents' edits become minimal-range steps.
 
