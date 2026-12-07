@@ -348,6 +348,11 @@ export interface MessageParams {
   "formsSettings.destinations.removeLabel": { label: string | number };
   "formsSettings.destinations.someForms": { count: number };
   "formsSettings.fields.urlHint.formEndpoint": { hosts: string | number };
+  "formsSettings.notices.count": { count: number; max: number };
+  "formsSettings.notices.missing": { languages: string | number };
+  "formsSettings.notices.purpose": { purpose: "contact" | "feedback" | "quote" | "rsvp" };
+  "formsSettings.notices.tooLong": { max: number };
+  "formsSettings.notices.version": { version: number };
   "formsSettings.protection.secretSavedOn": { date: string | number };
   "formsSettings.secret.dialogTitle": { label: string | number };
   "formsSettings.secret.savedOn": { date: string | number };
