@@ -1,8 +1,15 @@
 /**
  * RFC-0058 B4b over REST: a person's save inside an agent's claim preempts it, `live.maxAgents` is
- * the Owner's, and the person behind a run cannot accept what the run proposed.
+ * the Owner's, the person behind a run accepts its proposals like any other, and (§6) is not the
+ * one to approve a publish request that carries the run's work.
  */
-import { type OwnershipResolver, type Principal, roleScopes } from "@cloudhal/agent-runtime";
+import {
+  ApprovalStore,
+  AuditLog,
+  type OwnershipResolver,
+  type Principal,
+  roleScopes,
+} from "@cloudhal/agent-runtime";
 import type { ContentEntry, LiveActor } from "@cloudhal/core-contracts";
 import { LiveSettingsStore, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
@@ -72,9 +79,11 @@ async function world() {
     { writer: { actor: olive, via: "studio" } },
   );
   const live = new MemoryLiveRooms({ store: { sql, blobs: new MemoryBlobStore() } });
+  const approvals = new ApprovalStore(sql);
   const app = createApi({
     store,
     live: live.mcp,
+    mcp: { stateKey: "live-landings-state-key-0123456789abcdef", approvals },
     staff: { ownership } as unknown as NonNullable<ApiDeps["staff"]>,
     resolvePrincipal: async (c) => PEOPLE[c.req.header("x-test-user") ?? ""],
   });
@@ -90,7 +99,18 @@ async function world() {
     const raw = await res.text();
     return { status: res.status, body: (raw ? JSON.parse(raw) : {}) as Json };
   };
-  return { sql, store, siteId, entry, live, call };
+  /** Ada's key asks to publish the site's current state. */
+  const askPublish = (argsHash: string) =>
+    approvals.request({
+      siteId,
+      tool: "publish",
+      argsHash,
+      input: { siteId },
+      actor: { kind: "agent", id: KEY, name: "Ada's key" },
+      prompt: "Publish?",
+      stateHash: "s",
+    });
+  return { sql, store, siteId, entry, live, call, askPublish };
 }
 
 describe("live landings over REST (B4b)", () => {
@@ -146,8 +166,16 @@ describe("live landings over REST (B4b)", () => {
     });
   });
 
-  it("refuses the run's own person as the one to accept its proposal; another person may", async () => {
-    const { store, siteId, entry, call } = await world();
+  it("lets the run's own person accept its proposal, but not approve its publish alone", async () => {
+    const { store, siteId, entry, call, askPublish } = await world();
+    const decide = (id: string, user: string, how = "approve") =>
+      call("POST", `/api/sites/${siteId}/approvals/${id}/${how}`, user, {});
+    // Before any run's work: the key's creator approves their agent's publish, as before.
+    const plain = await askPublish("before");
+    const before = await decide(plain.id, "ada");
+    expect(before.status, JSON.stringify(before.body)).toBe(200);
+
+    // Ada edits with her own agent; its write became a proposal while she was present. She accepts.
     const block = (entry.body.blocks ?? [])[1];
     const proposal = await store.proposals.land({
       siteId,
@@ -157,17 +185,54 @@ describe("live landings over REST (B4b)", () => {
       runId: "run_01J0GH78JK",
       landing: "run_branch",
     });
-    const path = `/api/sites/${siteId}/proposals/${proposal.id}`;
-    const own = await call("POST", `${path}/accept`, "ada", {});
-    expect(own.status).toBe(403);
-    expect(own.body).toMatchObject({
-      error: "cannot_decide",
-      details: { code: "own_run", runId: "run_01J0GH78JK" },
-    });
-    const other = await call("POST", `${path}/accept`, "olive", {});
-    expect(other.status, JSON.stringify(other.body)).toBe(200);
+    const accepted = await call(
+      "POST",
+      `/api/sites/${siteId}/proposals/${proposal.id}/accept`,
+      "ada",
+      {},
+    );
+    expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
     expect(((await store.getContentEntry(entry.id)) as ContentEntry).body.value).toBe(
       "One.\n\nDos.\n\nThree.\n",
     );
+
+    // Publishing it: Ada started the run, so another person approves (she may still deny).
+    const request = await askPublish("after");
+    const own = await decide(request.id, "ada");
+    expect(own.status).toBe(403);
+    expect(own.body).toMatchObject({ error: "cannot_decide", details: { code: "own_run" } });
+    const listed = await call("GET", `/api/sites/${siteId}/approvals?status=pending`, "ada");
+    const item = (listed.body.items as { id: string; canDecide?: boolean }[]).find(
+      (a) => a.id === request.id,
+    );
+    expect(item?.canDecide).toBe(false);
+    const other = await decide(request.id, "olive");
+    expect(other.status, JSON.stringify(other.body)).toBe(200);
+    const denied = await decide((await askPublish("deny")).id, "ada", "deny");
+    expect(denied.status, JSON.stringify(denied.body)).toBe(200);
+  });
+
+  it("counts a run's writes from the audit rows", async () => {
+    const { sql, siteId, entry, call, askPublish } = await world();
+    await new AuditLog(sql).record({
+      at: new Date().toISOString(),
+      actor: { kind: "agent", id: KEY, name: "Ada's key" },
+      siteId,
+      tool: "edit_body",
+      decision: "allow",
+      outcome: "ok",
+      node: { kind: "entry", id: entry.id },
+      runId: "run_01J0GH78JK",
+      channel: "mcp",
+    });
+    const request = await askPublish("audit");
+    const own = await call(
+      "POST",
+      `/api/sites/${siteId}/approvals/${request.id}/approve`,
+      "ada",
+      {},
+    );
+    expect(own.status).toBe(403);
+    expect(own.body).toMatchObject({ details: { code: "own_run" } });
   });
 });
