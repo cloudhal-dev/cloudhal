@@ -115,7 +115,7 @@ export const FORM = definePrimitive({
       "Don't ask for passwords, card or bank details, ID numbers or sign-in codes: such a Form is refused",
       "Don't draw a consent box in a newsletter Form: the site draws it from the notice; give it one required email field and at most four fields",
     ],
-    a11y: "A native form element; fields keep their labels, required and autocomplete, the send button is a native submit button, and the note a post returns to is a status (sent) or an alert (not sent).",
+    a11y: "A native form element; fields keep their labels, required and autocomplete, the send button is a native submit button, and the note a post returns to is a status (sent) or an alert (not sent). Where the site turns browser agents on (agents.webmcp), it is also a WebMCP tool a reader's agent can fill, named by its first Heading and described field by field by help or label, and the reader still sends it.",
     noJs: "Works without scripts: the browser posts the form and the site answers with the page at its sent or error note.",
   },
   slot: "form",

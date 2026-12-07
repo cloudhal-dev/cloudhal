@@ -14,6 +14,7 @@ import {
 } from "@cloudhal/core-ts/surfaces";
 import { escapeHtml } from "../markdown.ts";
 import type { MediaContext } from "../media.ts";
+import { toolParamAttr } from "./primitives/form-tool.ts";
 import type { SurfaceNode } from "./tree.ts";
 
 /** What a primitive's renderer reads of its node. */
@@ -133,10 +134,18 @@ const FILL = new Set<string>(AUTOCOMPLETE_TOKENS);
 /** RFC-0053 §1's field name: the key a Form sends the answer under. */
 const FIELD_NAME = /^[a-z][a-z0-9_]{0,31}$/;
 
-/** A field's `name` as an attribute, in a Form only (`node.form`); "" otherwise. */
-export function nameAttr(node: Pick<PrimitiveNode, "props" | "form">): string {
+/**
+ * A field's `name` as an attribute, in a Form only (`node.form`); "" otherwise. RFC-0056 §3: while
+ * the page's Forms are tools (`media.forms.tools`), its `toolparamdescription` follows it.
+ */
+export function nameAttr(
+  node: Pick<PrimitiveNode, "props" | "form">,
+  media?: MediaContext,
+): string {
   const name = node.props.name;
-  return node.form && typeof name === "string" && FIELD_NAME.test(name) ? ` name="${name}"` : "";
+  return node.form && typeof name === "string" && FIELD_NAME.test(name)
+    ? ` name="${name}"${toolParamAttr(node, media)}`
+    : "";
 }
 
 /**
@@ -145,10 +154,14 @@ export function nameAttr(node: Pick<PrimitiveNode, "props" | "form">): string {
  * tokens. Its `name` is drawn only in a Form (`nameAttr`): in local mode it is data, and two
  * surfaces' radio groups never merge.
  */
-export function formAttrs(node: Pick<PrimitiveNode, "props" | "form">, fill = true): string {
+export function formAttrs(
+  node: Pick<PrimitiveNode, "props" | "form">,
+  fill = true,
+  media?: MediaContext,
+): string {
   const { props } = node;
   const token = typeof props.autocomplete === "string" ? props.autocomplete : "";
-  return `${nameAttr(node)}${props.required === true ? " required" : ""}${fill && FILL.has(token) ? ` autocomplete="${token}"` : ""}`;
+  return `${nameAttr(node, media)}${props.required === true ? " required" : ""}${fill && FILL.has(token) ? ` autocomplete="${token}"` : ""}`;
 }
 
 /**

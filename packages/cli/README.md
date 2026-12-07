@@ -196,6 +196,8 @@ An archive holds the site's graph, snapshots, media and takedown ledger, never u
 - Tokens are public by design, so `cloudhal deploy` writes the setting as the plain var `CLOUDHAL_ORIGIN_TRIAL` on the site Worker (`deploy --release` too: it is a deploy key). `cloudhal dev` and `build` read it from `cloudhal.json` directly.
 - Tokens expire. `cloudhal doctor` reads each token's expiry and origin from the token itself, offline, and warns with `origin_trial_expired`, `origin_trial_origin` (the token names another host than its map key, or than `domains.site`) or `origin_trial_unreadable` (cut short when copied). Renew the registration, replace the token and deploy.
 
+**Reader forms as browser-agent tools (RFC-0056 §3).** Each site has a setting, `agents.webmcp`, in its site document. New sites are created with it on. With it on, published Forms describe themselves to a reader's browser agent with WebMCP's attributes, and pages send `Permissions-Policy: tools=(self)`. Sites created before the setting follow `cloudhal.json`'s `"agents": { "webmcp": true }` (absent: off), which `cloudhal deploy` writes on the site Worker as `CLOUDHAL_WEBMCP` and `dev` and `build` read directly. A site's own setting wins. See [Sites and browser agents](../../docs/agents/sites-and-browser-agents.md).
+
 **Operations and hardening.** Both Workers send logs to Workers Logs with query strings redacted. In `cloudhal.json`:
 - `"observability": { "logs": 0.25, "traces": 0.05 }` samples logs and switches on Workers Traces (off by default);
 - `"placement": "smart"` tries Smart Placement on the admin Worker.

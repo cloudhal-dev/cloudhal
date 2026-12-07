@@ -18,7 +18,7 @@ import {
   type SiteFormsOptions,
 } from "../src/forms.ts";
 import type { ConfirmMessage } from "../src/forms-confirm.ts";
-import { formsOn } from "../src/forms-view.ts";
+import { formsOn, formTools } from "../src/forms-view.ts";
 import type { GraphSource } from "../src/source.ts";
 
 const SITE_ID = "site_formsite01";
@@ -278,5 +278,18 @@ describe("formsOn", () => {
     expect(await formsOn(config, { siteId: SITE_ID, route: plain, preview: false })).toEqual(off);
     // no data directory: no backend, fields stay disabled
     expect(await formsOn(config, { siteId: SITE_ID, route, preview: false })).toEqual(off);
+  });
+});
+
+describe("formTools (RFC-0056 §3)", () => {
+  const route = { kind: "page", page };
+  it("names the route's Forms only while they take posts and agents.webmcp is on", () => {
+    const tools = formTools({ name: "Acme" }, { route, on: true, webmcp: true });
+    expect(tools?.site).toBe("Acme");
+    expect([...(tools?.names ?? [])]).toEqual([["sec_contact001:f", "f"]]);
+    expect(formTools({ name: "Acme" }, { route, on: false, webmcp: true })).toBeUndefined();
+    expect(formTools({ name: "Acme" }, { route, on: true, webmcp: false })).toBeUndefined();
+    const plain = { kind: "page", page: { ...page, sections: [] } as unknown as Page };
+    expect(formTools({ name: "Acme" }, { route: plain, on: true, webmcp: true })).toBeUndefined();
   });
 });

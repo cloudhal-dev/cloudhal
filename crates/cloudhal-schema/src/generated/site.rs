@@ -119,6 +119,14 @@ impl<'de> ::serde::Deserialize<'de> for ActorName {
             })
     }
 }
+#[doc = "RFC-0056: browser agents on the site's pages. New sites are created with webmcp on; a site without the setting follows the deployment."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AgentsSettings {
+    #[doc = "RFC-0056 §3, §5: published Forms describe themselves to in-browser agents with WebMCP's declarative attributes, and visitor pages send Permissions-Policy tools=(self) instead of tools=(). The person still reviews and sends every form."]
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub webmcp: ::std::option::Option<bool>,
+}
 #[doc = "`Announcement`"]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -5171,6 +5179,9 @@ impl<'de> ::serde::Deserialize<'de> for SectionType {
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Site {
+    #[doc = "RFC-0056 §3: what the site offers the browser agents its readers use. Absent means the deployment's default (off unless cloudhal.json agents.webmcp says otherwise)."]
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub agents: ::std::option::Option<AgentsSettings>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub brand: ::std::option::Option<Brand>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]

@@ -196,7 +196,7 @@ pub struct FormSubmission {
     pub created_at: Timestamp,
     pub form: FormRef,
     pub id: FormSubmissionId,
-    #[doc = "What the checks noticed about the post. Labels never stop a delivery; a receiver may use them to sort."]
+    #[doc = "What the checks noticed about the post: links in the text, a post without the form module (no-script), and (RFC-0056 §3) a post a browser agent sent for the reader (agent). Labels never stop a delivery; a receiver may use them to sort."]
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub labels: ::std::option::Option<::std::vec::Vec<FormSubmissionLabelsItem>>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -289,12 +289,15 @@ pub enum FormSubmissionLabelsItem {
     Links,
     #[serde(rename = "no-script")]
     NoScript,
+    #[serde(rename = "agent")]
+    Agent,
 }
 impl ::std::fmt::Display for FormSubmissionLabelsItem {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Links => f.write_str("links"),
             Self::NoScript => f.write_str("no-script"),
+            Self::Agent => f.write_str("agent"),
         }
     }
 }
@@ -304,6 +307,7 @@ impl ::std::str::FromStr for FormSubmissionLabelsItem {
         match value {
             "links" => Ok(Self::Links),
             "no-script" => Ok(Self::NoScript),
+            "agent" => Ok(Self::Agent),
             _ => Err("invalid value".into()),
         }
     }

@@ -1,6 +1,7 @@
 /**
  * RFC-0056 §5: `cloudhal.json` `agents.originTrialToken`, checked when the config is read, written
  * on the site Worker as `CLOUDHAL_ORIGIN_TRIAL` and set for `cloudhal dev`/`build`'s own render.
+ * §3: `agents.webmcp`, the default of sites without their own setting, as `CLOUDHAL_WEBMCP`.
  */
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -8,7 +9,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { siteWorkerConfig } from "../src/cloudflare/config.ts";
 import { readProjectConfig } from "../src/config.ts";
-import { originTrialVars, parseAgentsConfig, setOriginTrialEnv } from "../src/config-agents.ts";
+import { agentsVars, parseAgentsConfig, setAgentsEnv } from "../src/config-agents.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -55,16 +56,41 @@ describe("cloudhal.json agents", () => {
       CLOUDHAL_ORIGIN_TRIAL: "QQ==",
     });
     const map = { "www.example.com": "QQ==" };
-    expect(originTrialVars({ originTrialToken: map })).toEqual({
+    expect(agentsVars({ originTrialToken: map })).toEqual({
       CLOUDHAL_ORIGIN_TRIAL: JSON.stringify(map),
     });
   });
 
   it("sets dev's and build's var from the config, and clears one the config does not hold", () => {
-    const env: Record<string, string | undefined> = { CLOUDHAL_ORIGIN_TRIAL: "stale" };
-    setOriginTrialEnv({ originTrialToken: "QQ==" }, env);
+    const env: Record<string, string | undefined> = {
+      CLOUDHAL_ORIGIN_TRIAL: "stale",
+      CLOUDHAL_WEBMCP: "on",
+    };
+    setAgentsEnv({ originTrialToken: "QQ==" }, env);
     expect(env.CLOUDHAL_ORIGIN_TRIAL).toBe("QQ==");
-    setOriginTrialEnv(undefined, env);
-    expect(env).not.toHaveProperty("CLOUDHAL_ORIGIN_TRIAL");
+    expect(env).not.toHaveProperty("CLOUDHAL_WEBMCP");
+    setAgentsEnv({ webmcp: false }, env);
+    expect(env).toEqual({ CLOUDHAL_WEBMCP: "off" });
+    setAgentsEnv(undefined, env);
+    expect(env).toEqual({});
+  });
+
+  it("reads webmcp as a boolean and writes it as CLOUDHAL_WEBMCP (RFC-0056 §3)", async () => {
+    expect(
+      (await readProjectConfig(await configWith({ agents: { webmcp: true } }))).agents,
+    ).toEqual({ webmcp: true });
+    expect(parseAgentsConfig({ webmcp: false, originTrialToken: "QQ==" })).toEqual({
+      webmcp: false,
+      originTrialToken: "QQ==",
+    });
+    await expect(
+      readProjectConfig(await configWith({ agents: { webmcp: "yes" } })),
+    ).rejects.toThrow(/agents\.webmcp must be true or false/);
+    const n = { name: "news", siteId: "site_abcdefgh" };
+    expect(siteWorkerConfig(n).vars).not.toHaveProperty("CLOUDHAL_WEBMCP");
+    expect(siteWorkerConfig({ ...n, agents: { webmcp: true } }).vars).toMatchObject({
+      CLOUDHAL_WEBMCP: "on",
+    });
+    expect(agentsVars({ webmcp: false })).toEqual({ CLOUDHAL_WEBMCP: "off" });
   });
 });

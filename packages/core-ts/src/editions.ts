@@ -90,6 +90,8 @@ export async function createEdition(
     theme: from.theme,
     ...(from.design ? { design: from.design } : {}),
     ...(from.timeZone ? { timeZone: from.timeZone } : {}),
+    // RFC-0056 §3: a new site's browser-agent setting is on, unless its source turned it off.
+    agents: { webmcp: from.agents?.webmcp ?? true },
   };
   let site: Site;
   try {

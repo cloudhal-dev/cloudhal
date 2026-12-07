@@ -4,25 +4,44 @@
  * a route that holds a Form; previews, drafts, deployments without forms and a read error all draw
  * the fields disabled (fail closed). Pages read nothing for routes without a Form. On a site whose
  * protection is Turnstile it also returns the widget's site key, so the Form draws it for the form
- * module and the route is served with Turnstile's CSP (RFC-0057 §5, #514). Worker-safe.
+ * module and the route is served with Turnstile's CSP (RFC-0057 §5, #514). RFC-0056 §3:
+ * `formTools` names a route's Forms as WebMCP tools while `agents.webmcp` is on. Worker-safe.
  */
 import { formsBackend } from "@cloudhal/astro-renderer/runtime";
 import type { ContentEntry, FormNotice, Page, Site } from "@cloudhal/core-contracts";
-import { nodeForms, noticeText } from "@cloudhal/core-ts/surfaces";
+import { type FormInfo, formToolNames, nodeForms, noticeText } from "@cloudhal/core-ts/surfaces";
 import type { CloudhalRendererConfig } from "./integration.ts";
+import type { FormTools } from "./media.ts";
 
 type FormRoute =
   | { readonly kind: "page"; readonly page: Page }
   | { readonly kind: "entry"; readonly entry: ContentEntry }
   | { readonly kind: string };
 
-function holdsForm(route: FormRoute): boolean {
-  if (route.kind === "page" && "page" in route) return nodeForms(route.page).size > 0;
+/** The route's Forms by ref (`<surface>:<component>`), in page order. */
+function routeForms(route: FormRoute): ReadonlyMap<string, FormInfo> {
+  if (route.kind === "page" && "page" in route) return nodeForms(route.page);
   if (route.kind === "entry" && "entry" in route) {
     const body = route.entry.body;
-    return body.format === "markdown" && nodeForms({ markdown: body.value }).size > 0;
+    if (body.format === "markdown") return nodeForms({ markdown: body.value });
   }
-  return false;
+  return new Map();
+}
+
+const holdsForm = (route: FormRoute): boolean => routeForms(route).size > 0;
+
+/**
+ * RFC-0056 §3: the route's Forms as WebMCP tools, for a page whose Forms take posts while the
+ * site's `agents.webmcp` is on (`webmcp.ts`); undefined otherwise, and then no Form draws a tool
+ * attribute.
+ */
+export function formTools(
+  site: Pick<Site, "name">,
+  input: { readonly route: FormRoute; readonly on: boolean; readonly webmcp: boolean },
+): FormTools | undefined {
+  if (!input.on || !input.webmcp) return undefined;
+  const forms = routeForms(input.route);
+  return forms.size > 0 ? { names: formToolNames(forms.keys()), site: site.name } : undefined;
 }
 
 /** Whether a route's Forms take posts, and the Turnstile site key they prove with, if any. */

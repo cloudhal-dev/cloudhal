@@ -2,7 +2,7 @@ import path from "node:path";
 import { openLocalStore } from "@cloudhal/core-ts/local";
 import { loadBlockRegistry } from "../blocks.ts";
 import { readProjectConfig } from "../config.ts";
-import { setOriginTrialEnv } from "../config-agents.ts";
+import { setAgentsEnv } from "../config-agents.ts";
 import { type StaticState, writeStatusBuild } from "./build-status.ts";
 import { startLocalScheduler } from "./scheduler-local.ts";
 import { resolveBuildSnapshot, resolvePublishedBuild } from "./snapshot.ts";
@@ -24,7 +24,7 @@ export async function dev(
   // RFC-0051 §2: a reserved (`ch-*`) or built-in block name stops dev, as it stops deploy.
   await loadBlockRegistry(options.projectDir, { strict: true });
   process.env.CLOUDHAL_SOURCE = "live";
-  setOriginTrialEnv(cfg.agents); // RFC-0056 §5: the kit head's origin-trial token
+  setAgentsEnv(cfg.agents); // RFC-0056: the origin-trial token, the sites' webmcp default
   // Note: Astro skips its dev middleware entirely when `process.env.VITEST` is set, so a dev
   // server cannot be started inside a Vitest worker; tests spawn the CLI as a child process.
   const astro = await import("astro");
@@ -125,7 +125,7 @@ async function astroBuild(
 ): Promise<{ snapshotId: string; outDir: string }> {
   process.env.CLOUDHAL_SOURCE = `snapshot:${snapshotId}`;
   const cfg = await readProjectConfig(projectDir);
-  setOriginTrialEnv(cfg.agents); // RFC-0056 §5: the kit head's origin-trial token
+  setAgentsEnv(cfg.agents); // RFC-0056: the origin-trial token, the sites' webmcp default
   const astro = await import("astro");
   const root = path.resolve(projectDir);
   // A static build has no request: without `site`, Astro's URLs (canonical links, the sitemap,

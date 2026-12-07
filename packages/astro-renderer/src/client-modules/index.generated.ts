@@ -10,7 +10,7 @@ import type { ClientModule } from "./registry.ts";
 
 export const GENERATED_MODULES: readonly ClientModule[] = [
   { name: "carousel", path: "/_cloudhal/carousel.4.js", aliases: ["/_cloudhal/carousel.1.js", "/_cloudhal/carousel.2.js", "/_cloudhal/carousel.3.js"], code: code_carousel },
-  { name: "form", path: "/_cloudhal/form.1.js", aliases: [], code: code_form },
+  { name: "form", path: "/_cloudhal/form.2.js", aliases: ["/_cloudhal/form.1.js"], code: code_form },
   { name: "slider", path: "/_cloudhal/slider.1.js", aliases: [], code: code_slider },
   { name: "stepper", path: "/_cloudhal/stepper.1.js", aliases: [], code: code_stepper },
   { name: "table", path: "/_cloudhal/table.2.js", aliases: ["/_cloudhal/table.1.js"], code: code_table },

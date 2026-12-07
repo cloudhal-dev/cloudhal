@@ -14,6 +14,7 @@ import {
 } from "./origin-trial.ts";
 import { SiteResolver } from "./resolver.ts";
 import { type GraphSource, LiveSource, SnapshotSource } from "./source.ts";
+import { parseWebmcpVar, WEBMCP_VAR } from "./webmcp.ts";
 
 let cached: { key: string; source: Promise<GraphSource> } | undefined;
 
@@ -212,6 +213,11 @@ export async function siteState(_request: Request, _siteId?: string): Promise<Si
 /** RFC-0056 §5: `cloudhal dev` and `build` set `CLOUDHAL_ORIGIN_TRIAL` from `cloudhal.json`. */
 export function originTrialSetting(): OriginTrialSetting | undefined {
   return parseOriginTrialSetting(process.env[ORIGIN_TRIAL_VAR]);
+}
+
+/** RFC-0056 §3: `cloudhal dev` and `build` set `CLOUDHAL_WEBMCP` from `cloudhal.json`. */
+export function webmcpDefault(): boolean {
+  return parseWebmcpVar(process.env[WEBMCP_VAR]);
 }
 
 /** Shared with the `workerd` runtime so code importing either build sees the same names. */

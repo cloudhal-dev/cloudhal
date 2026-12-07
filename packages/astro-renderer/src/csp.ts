@@ -14,29 +14,48 @@ export const SITE_CSP =
 
 /**
  * WebMCP's `tools` permission (RFC-0056 §5): which origins may register tools an in-browser agent
- * can call. No visitor page registers any yet, so every HTML response says `tools=()`; previews
- * and status pages always will, and the frames a page embeds (video players) inherit it. Phase B
- * switches to `tools=(self)` on the visitor pages of a site whose `agents.webmcp` setting is on.
- * Browsers without WebMCP skip the feature with a console warning ("Unrecognized feature" or
- * "Origin trial controlled feature not enabled"), never an error.
+ * can call. Every HTML response says `tools=()`, previews and status pages always, and the frames
+ * a page embeds (video players) inherit it. A published page of a site whose `agents.webmcp` is on
+ * (`webmcp.ts`) says `tools=(self)`: the view marks the response with `TOOLS_HEADER`, which
+ * `addToolsPolicy` turns into the policy and removes. Browsers without WebMCP skip the feature with
+ * a console warning ("Unrecognized feature" or "Origin trial controlled feature not enabled"),
+ * never an error.
  */
 export const TOOLS_POLICY = "tools=()";
+/** RFC-0056 §5: a site with `agents.webmcp` on, on its published pages only. */
+export const TOOLS_SELF_POLICY = "tools=(self)";
+/** The view's internal mark (`self`) for `tools=(self)`; never sent to the browser. */
+export const TOOLS_HEADER = "x-cloudhal-tools";
 
 /**
- * A `Permissions-Policy` value with `tools=()` added: the policy already there (a route's or the
- * owner's) keeps its own `tools` directive if it has one, so one header is sent, never two.
+ * A `Permissions-Policy` value with `tools` added (`tools=()` unless `policy` says otherwise): the
+ * policy already there (a route's or the owner's) keeps its own `tools` directive if it has one,
+ * so one header is sent, never two.
  */
-export function withToolsPolicy(existing: string | null | undefined): string {
+export function withToolsPolicy(
+  existing: string | null | undefined,
+  policy = TOOLS_POLICY,
+): string {
   const current = (existing ?? "").trim();
-  if (current === "") return TOOLS_POLICY;
+  if (current === "") return policy;
   const named = current.split(",").some((d) => d.trim().toLowerCase().startsWith("tools="));
-  return named ? current : `${current}, ${TOOLS_POLICY}`;
+  return named ? current : `${current}, ${policy}`;
 }
 
-/** Sets `tools=()` on an HTML response's headers (see `withToolsPolicy`); others are left alone. */
+/**
+ * Sets the `tools` policy on an HTML response's headers (see `withToolsPolicy`); others are left
+ * alone. `tools=(self)` only where the view marked a published page (`TOOLS_HEADER: self` and
+ * `x-cloudhal-mode: published`); a preview or a status page stays `tools=()`. The mark is removed.
+ */
 export function addToolsPolicy(headers: Headers): void {
+  const self =
+    headers.get(TOOLS_HEADER) === "self" && headers.get("x-cloudhal-mode") === "published";
+  headers.delete(TOOLS_HEADER);
   if (!(headers.get("content-type") ?? "").includes("text/html")) return;
-  headers.set("permissions-policy", withToolsPolicy(headers.get("permissions-policy")));
+  headers.set(
+    "permissions-policy",
+    withToolsPolicy(headers.get("permissions-policy"), self ? TOOLS_SELF_POLICY : TOOLS_POLICY),
+  );
 }
 
 /** Cloudflare Turnstile's origin (RFC-0007 §7.6). */

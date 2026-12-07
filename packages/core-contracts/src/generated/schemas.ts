@@ -201,6 +201,10 @@ export const SiteSchema = {
       "$ref": "#/$defs/FormsSettings",
       "description": "RFC-0053 §5: what readers see around the site's forms. Absent means no notices yet."
     },
+    "agents": {
+      "$ref": "#/$defs/AgentsSettings",
+      "description": "RFC-0056 §3: what the site offers the browser agents its readers use. Absent means the deployment's default (off unless cloudhal.json agents.webmcp says otherwise)."
+    },
     "timeZone": {
       "$ref": "#/$defs/TimeZone",
       "description": "The site's time zone (RFC-0008): Studio's calendar, schedules entered as wall-clock times and recurring automations use it. Absent means UTC."
@@ -251,6 +255,17 @@ export const SiteSchema = {
         "agent",
         "system"
       ]
+    },
+    "AgentsSettings": {
+      "type": "object",
+      "description": "RFC-0056: browser agents on the site's pages. New sites are created with webmcp on; a site without the setting follows the deployment.",
+      "additionalProperties": false,
+      "properties": {
+        "webmcp": {
+          "type": "boolean",
+          "description": "RFC-0056 §3, §5: published Forms describe themselves to in-browser agents with WebMCP's declarative attributes, and visitor pages send Permissions-Policy tools=(self) instead of tools=(). The person still reviews and sends every form."
+        }
+      }
     },
     "Announcement": {
       "type": "object",
@@ -10142,14 +10157,15 @@ export const FormSubmissionSchema = {
     },
     "labels": {
       "type": "array",
-      "description": "What the checks noticed about the post. Labels never stop a delivery; a receiver may use them to sort.",
-      "maxItems": 2,
+      "description": "What the checks noticed about the post: links in the text, a post without the form module (no-script), and (RFC-0056 §3) a post a browser agent sent for the reader (agent). Labels never stop a delivery; a receiver may use them to sort.",
+      "maxItems": 3,
       "uniqueItems": true,
       "items": {
         "type": "string",
         "enum": [
           "links",
-          "no-script"
+          "no-script",
+          "agent"
         ]
       }
     },
