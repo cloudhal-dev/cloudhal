@@ -79,7 +79,7 @@ async function buildEvents(c: Context<Env>) {
   let off: () => void;
   try {
     // Following starts before the snapshot is read, so no change between the two is missed.
-    off = await hub.subscribe(page.id, (change) => {
+    off = await hub.subscribe({ siteId: site.id, pageId: page.id }, (change) => {
       queue.push(change);
       wake?.();
     });

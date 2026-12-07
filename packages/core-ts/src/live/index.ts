@@ -23,4 +23,5 @@ export {
 } from "./presence-room.ts";
 export { type NodeRollup, nodeLevel, RollupSchedule } from "./rollup.ts";
 export { groupByRun, groupSize, type LiveRun, type PresenceGroups, type RunGroup } from "./runs.ts";
+export type { RestoredConn, SavedEntry, SavedRoom } from "./saved.ts";
 export { activityOfTool, isToolName, stepOf, type ToolCall } from "./steps.ts";

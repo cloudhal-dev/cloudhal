@@ -170,11 +170,14 @@ describe("cloudhal deploy", () => {
         bindings: [
           { name: "SCHEDULER_CLOCK", class_name: "SchedulerClock" },
           { name: "BUILD_ROOMS", class_name: "BuildRoom" },
+          { name: "ROOMS", class_name: "WorkspaceRoom" },
+          { name: "LOBBIES", class_name: "SiteLobby" },
         ],
       },
       migrations: [
         { tag: "v1", new_sqlite_classes: ["SchedulerClock"] },
         { tag: "v2", new_sqlite_classes: ["BuildRoom"] },
+        { tag: "v3", new_sqlite_classes: ["WorkspaceRoom", "SiteLobby"] },
       ],
     });
     expect(r.scheduler).toBe("cron");
@@ -184,6 +187,9 @@ describe("cloudhal deploy", () => {
     );
     expect(await readFile(path.join(deployDir, "admin/worker.ts"), "utf8")).toContain(
       'export { BuildRoom } from "@cloudhal/cloudflare/admin";',
+    );
+    expect(await readFile(path.join(deployDir, "admin/worker.ts"), "utf8")).toContain(
+      'export { SiteLobby, WorkspaceRoom } from "@cloudhal/cloudflare/admin";',
     );
     expect(JSON.stringify(admin)).not.toContain("CLOUDHAL_COMMENTS_KEY");
     const secretsFile = path.join(deployDir, "secrets.json");
@@ -728,6 +734,8 @@ describe("cloudhal deploy", () => {
       bindings: [
         { name: "SCHEDULER_CLOCK", class_name: "SchedulerClock" },
         { name: "BUILD_ROOMS", class_name: "BuildRoom" },
+        { name: "ROOMS", class_name: "WorkspaceRoom" },
+        { name: "LOBBIES", class_name: "SiteLobby" },
       ],
     });
     expect(purges).toHaveLength(2);

@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { DURABLE_OBJECTS } from "../../../scripts/release-bundle/standard.ts";
 import { inCidr, resolveAdvertise } from "../src/selfhost/advertise.ts";
 import { checkBundle, fetchBundle, readBundleManifest } from "../src/selfhost/bundle.ts";
 import { FRONT_WORKER_SOURCE } from "../src/selfhost/front-worker.ts";
@@ -444,6 +445,17 @@ describe("selfhost workerd config", () => {
     expect(durableObjectKey("SchedulerClock")).toBe("cloudhal-scheduler-clock");
     expect(durableObjectKey("BuildRoom")).toBe("cloudhal-build-room");
     expect(() => durableObjectKey("not-a-class")).toThrow();
+  });
+
+  it("pins the live objects' keys (RFC-0058 §2): a changed key would start them empty", () => {
+    expect(durableObjectKey("WorkspaceRoom")).toBe("cloudhal-workspace-room");
+    expect(durableObjectKey("SiteLobby")).toBe("cloudhal-site-lobby");
+    expect(DURABLE_OBJECTS.map((d) => durableObjectKey(d.className))).toEqual([
+      "cloudhal-scheduler-clock",
+      "cloudhal-build-room",
+      "cloudhal-workspace-room",
+      "cloudhal-site-lobby",
+    ]);
   });
 });
 

@@ -73,7 +73,7 @@ import { R2BlobStore } from "@cloudhal/storage/r2";
 import { agentUploadMedia } from "./agent-uploads.ts";
 import { adminRender, type DevtoolsBinding } from "./browser-cdp.ts";
 import type { BrowserBinding } from "./browser-render.ts";
-import { type BuildRoomsEnv, buildRoomClass, createDurableBuildHub } from "./build-rooms.ts";
+import { type BuildRoomsEnv, createDurableBuildHub } from "./build-rooms.ts";
 import { adminComments, type CommentsEnv, commentsOn, flushCommentPurges } from "./comments.ts";
 import { featureRoute, type SiteConfirmations, siteSupport } from "./features.ts";
 import { adminForms, type FormsEnv } from "./forms.ts";
@@ -543,8 +543,8 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
         // RFC-0011: emailed invites and reset links when `cloudhal deploy` bound a sender.
         ...(mail ? { mail } : {}),
         defer: (task) => ctx.waitUntil(task),
-        // RFC-0020 §6: build events cross isolates through one Durable Object per page.
-        ...(env.BUILD_ROOMS ? { build: createDurableBuildHub(env.BUILD_ROOMS) } : {}),
+        // RFC-0020 §6, RFC-0058 §2: build events cross isolates as frames of the page's room.
+        ...(env.ROOMS ? { build: createDurableBuildHub(env.ROOMS) } : {}),
         mcp: {
           stateKey: required(env, "MCP_STATE_KEY"),
           audit,
@@ -637,11 +637,15 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
 }
 
 /**
- * Build rooms (RFC-0020 §6): one Durable Object per page carrying Studio's Build view events
- * between isolates (`BUILD_ROOMS`, SQLite-backed, hibernatable WebSockets). The generated admin
- * entry re-exports it.
+ * RFC-0058 §2's live objects, declared by every deploy (migration v3, SQLite-backed, hibernatable
+ * WebSockets): one `WorkspaceRoom` per document (`ROOMS`), which also carries Studio's Build view
+ * events, and one `SiteLobby` per site (`LOBBIES`). RFC-0020 §6's `BuildRoom` (`BUILD_ROOMS`, v2)
+ * stays as a forwarder to the page's room: the release manifest cannot delete a class. The
+ * generated admin entry re-exports all three.
  */
-export const BuildRoom = buildRoomClass();
+export { BuildRoom } from "./build-rooms.ts";
+export { SiteLobby } from "./site-lobby.ts";
+export { WorkspaceRoom } from "./workspace-room.ts";
 
 /** Migrations applied by this isolate's clock (a plain value, like the Worker's own flag). */
 let clockMigrated = false;

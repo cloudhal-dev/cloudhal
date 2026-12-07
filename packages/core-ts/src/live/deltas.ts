@@ -31,6 +31,14 @@ export class DeltaQueue {
     return this.#seq;
   }
 
+  /**
+   * Continues the sequence after the runtime lost its memory (a Durable Object woken from
+   * hibernation): `seq` never goes back for clients still connected. Lower values are ignored.
+   */
+  resume(seq: number): void {
+    if (Number.isSafeInteger(seq) && seq > this.#seq) this.#seq = seq;
+  }
+
   /** True when a flush would send something. */
   get pending(): boolean {
     return this.#upserts.size > 0 || this.#removes.size > 0;

@@ -221,7 +221,7 @@ describe("build chat", () => {
       [heading(2), '{"done":true}'],
     ]);
     const seen: BuildChange[] = [];
-    await build.subscribe(about.id, (c) => seen.push(c));
+    await build.subscribe({ siteId: site.id, pageId: about.id }, (c) => seen.push(c));
     expect((await send("POST", `/build/${about.id}`, { message: "A heading" })).status).toBe(409);
     await send("PUT", "/settings", {
       enabled: true,

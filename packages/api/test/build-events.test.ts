@@ -131,7 +131,9 @@ describe("build events", () => {
   it("refuses more than the viewer limit on one page", async () => {
     const { site, home, build, app } = await setup();
     const offs = await Promise.all(
-      Array.from({ length: BUILD_VIEWER_LIMIT }, () => build.subscribe(home.id, () => {})),
+      Array.from({ length: BUILD_VIEWER_LIMIT }, () =>
+        build.subscribe({ siteId: site.id, pageId: home.id }, () => {}),
+      ),
     );
     const res = await app.request(`/api/sites/${site.id}/pages/${home.id}/build/events`, {
       headers: { "x-test-user": "1" },
