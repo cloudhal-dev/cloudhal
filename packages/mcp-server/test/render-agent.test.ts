@@ -4,8 +4,11 @@
  * helpers are stubbed, `elementFromPoint` and `PerformanceObserver` stand in for Chrome's layout
  * and its layout-shift entries, and every element is laid out at the viewport's centre.
  */
-import { AUTOCOMPLETE_TOKENS } from "@cloudhal/core-ts/surfaces";
+
+import { TOOL_BUDGETS } from "@cloudhal/core-ts/form-tools";
+import { AUTOCOMPLETE_TOKENS, TOOL_BUDGETS as SURFACE_BUDGETS } from "@cloudhal/core-ts/surfaces";
 import { afterEach, describe, expect, it } from "vitest";
+import * as agentTokens from "../src/render/agent-tokens.ts";
 import { AUTOCOMPLETE_CONTACT_FIELDS, AUTOCOMPLETE_FIELDS } from "../src/render/agent-tokens.ts";
 import { AGENT_CHECKS } from "../src/render/checks/agent.ts";
 import { checkGroup, RENDER_CHECK_GROUPS, RENDER_CHECK_IDS } from "../src/render.ts";
@@ -250,5 +253,13 @@ describe("agent-tool-form", () => {
       'agent-tool-form: a second form named "ok_tool"',
       "agent-tool-form: toolparamdescription over 150 characters",
     ]);
+  });
+
+  it("checks by the budgets the renderer draws by, from core-ts (#553)", () => {
+    expect(TOOL_BUDGETS).toBe(SURFACE_BUDGETS);
+    expect(agentTokens).not.toHaveProperty("TOOL_BUDGETS");
+    expect(AGENT_CHECKS).toContain(`[a-z0-9_]{0,${TOOL_BUDGETS.name - 1}}`);
+    expect(AGENT_CHECKS).toContain(`said.length > ${TOOL_BUDGETS.description}`);
+    expect(AGENT_CHECKS).toContain(`.length > ${TOOL_BUDGETS.parameter}`);
   });
 });

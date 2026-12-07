@@ -65,6 +65,3 @@ export const AUTOCOMPLETE_CONTACT_FIELDS = [
   "email",
   "impp",
 ] as const;
-
-/** WebMCP's declarative budgets in Chrome (RFC-0056 invariant 5). */
-export const TOOL_BUDGETS = { name: 30, description: 500, parameter: 150 } as const;
