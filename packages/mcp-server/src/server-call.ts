@@ -27,6 +27,7 @@ import type {
 import { isBoundState } from "./comments.ts";
 import type { ToolContext } from "./common.ts";
 import { clientOf, type SessionRunRef } from "./live-actor.ts";
+import { errorTextWithNotices, wantsNotices, withReplyNotices } from "./live-notices.ts";
 import { type CallReport, touchAfterCall } from "./live-touch.ts";
 import { type RunContext, resolveRun, runPrincipal } from "./schedules.ts";
 import type { CloudhalMcpOptions } from "./server.ts";
@@ -269,8 +270,14 @@ export async function handleToolCall(
   const clear = await clearance(call, approvalId, confirmToken);
   if ("content" in clear) return clear;
 
-  // RFC-0058 §3: after the decision, allowed or refused, the call touches its node's room.
-  const report: CallReport = { def, args, client: clientOf(run, clientName(rt)) };
+  // RFC-0058 §3: after the decision, allowed or refused, the call touches its node's room; B4b:
+  // the touch brings the agent's waiting notices back for the reply (`live-notices.ts`).
+  const report: CallReport = {
+    def,
+    args,
+    client: clientOf(run, clientName(rt)),
+    ...(wantsNotices(def) ? { notices: true } : {}),
+  };
   toolCtx.client = report.client;
   let outcome: Outcome;
   try {
@@ -282,7 +289,9 @@ export async function handleToolCall(
     });
   } catch (e) {
     await touchAfterCall(toolCtx, report);
-    if (e instanceof ToolError) return errorResult(`${e.code}: ${e.message}`);
+    const notices = toolCtx.liveCall?.notices;
+    if (e instanceof ToolError)
+      return errorResult(errorTextWithNotices(`${e.code}: ${e.message}`, notices));
     throw e;
   }
   await touchAfterCall(toolCtx, {
@@ -290,8 +299,10 @@ export async function handleToolCall(
     decision: outcome.decision.kind,
     result: outcome.result,
   });
-  if (outcome.decision.kind === "deny") return errorResult(`denied: ${outcome.decision.reason}`);
+  const notices = toolCtx.liveCall?.notices ?? [];
+  if (outcome.decision.kind === "deny")
+    return errorResult(errorTextWithNotices(`denied: ${outcome.decision.reason}`, notices));
   if (outcome.decision.kind === "approval-required")
     return approvalRequired(call, outcome, outcome.decision);
-  return toCallResult(def, outcome.result);
+  return toCallResult(def, withReplyNotices(outcome.result, notices));
 }

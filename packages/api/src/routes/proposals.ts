@@ -9,6 +9,12 @@
  * - `POST /:proposalId/preview` `{ ops: number[] }` → `{ diff } | { problem }`: what accepting only
  *   those operations would change now (Studio's per-operation choice)
  * - `POST /:proposalId/accept` `{ ops?: number[] }` · `POST /:proposalId/reject`
+ *
+ * RFC-0058 §6 (B4b): a proposal a live room filed for a run (`runId`: a write a person was in the
+ * way of, or the run's branch) is not accepted by the person who started that run alone: 403
+ * `cannot_decide` (`details.code: own_run`); another person who may decide accepts it. Rejecting
+ * stays open to them. Servers without a membership source (local, auth-less) skip this, as
+ * `canDecide` does.
  */
 import { checkEntryLimit, holds } from "@cloudhal/agent-runtime";
 import {
@@ -71,6 +77,21 @@ async function checkDecider(c: Context<Env>, proposal: BodyProposal): Promise<vo
     owner: c.get("ownership"),
     stored: entry,
   });
+}
+
+/** §6: the person behind the run's agent may not be the only one to accept what it proposed. */
+async function checkNotOwnRun(c: Context<Env>, proposal: BodyProposal): Promise<void> {
+  if (!proposal.runId || !c.get("staff")) return;
+  const decider = c.get("principal")?.person?.id;
+  if (!decider) return;
+  const starter = await c.get("ownership").personOf(proposal.actor);
+  if (starter === decider)
+    throw apiError(
+      403,
+      "cannot_decide",
+      "you started the run that proposed this; another person who may edit it accepts it (you may reject it)",
+      { code: "own_run", runId: proposal.runId },
+    );
 }
 
 /** The operation indexes a request body chose, if any. */
@@ -158,6 +179,7 @@ export const proposals: Hono<Env> = new Hono<Env>()
   .post("/:proposalId/accept", async (c) => {
     const proposal = await load(c);
     await checkDecider(c, proposal);
+    await checkNotOwnRun(c, proposal);
     const ops = await chosenOps(c);
     try {
       const decided = await c

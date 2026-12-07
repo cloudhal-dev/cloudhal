@@ -1,0 +1,173 @@
+/**
+ * RFC-0058 B4b over REST: a person's save inside an agent's claim preempts it, `live.maxAgents` is
+ * the Owner's, and the person behind a run cannot accept what the run proposed.
+ */
+import { type OwnershipResolver, type Principal, roleScopes } from "@cloudhal/agent-runtime";
+import type { ContentEntry, LiveActor } from "@cloudhal/core-contracts";
+import { LiveSettingsStore, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
+import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
+import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
+import Database from "better-sqlite3";
+import { describe, expect, it } from "vitest";
+import { createApi } from "../src/app.ts";
+import type { ApiDeps } from "../src/context.ts";
+import { MemoryLiveRooms } from "../src/live/memory-rooms.ts";
+
+type Json = Record<string, unknown>;
+
+const person = (
+  id: string,
+  name: string,
+  role: "owner" | "administrator" | "editor",
+): Principal => ({
+  actor: { kind: "human", id, name },
+  scopes: roleScopes(role),
+  person: { id, userId: id, role, name },
+});
+const OLIVE = "user_01HZX9OO11";
+const ADA = "user_01HZX9AA11";
+const KEY = "agent_adaskey001";
+const PEOPLE: Record<string, Principal> = {
+  olive: person(OLIVE, "Olive", "owner"),
+  ada: person(ADA, "Ada", "editor"),
+  ivy: person("user_01HZX9II33", "Ivy", "administrator"),
+};
+/** Ada's key is hers: the run it starts is hers. */
+const ownership: OwnershipResolver = {
+  async personOf(actor) {
+    if (actor.kind === "human") return actor.id;
+    return actor.id === KEY ? ADA : undefined;
+  },
+};
+const agent: LiveActor = {
+  kind: "agent",
+  id: KEY,
+  name: "Ada's key",
+  color: "#8a3ffc",
+  principal: { kind: "human", id: ADA, name: "Ada" },
+  mode: "edits",
+  client: "mcp Claude",
+};
+
+async function world() {
+  const sql = new BetterSqlite3Driver(new Database(":memory:"));
+  await migrate(sql, migrations);
+  const store = new SiteGraphStore({ sql, blobs: new MemoryBlobStore() });
+  await store.init();
+  const siteId = (await seedStarterSite(store, { name: "A", slug: "a" })).id;
+  const olive = { kind: "human" as const, id: OLIVE, name: "Olive" };
+  const entry = await store.createContentEntry(
+    {
+      siteId,
+      collection: "posts",
+      slug: "claimed",
+      locale: "en",
+      status: "draft",
+      title: "Claimed",
+      body: { format: "markdown", value: "One.\n\nTwo.\n\nThree.\n" },
+      fields: {},
+      tags: [],
+      author: olive,
+    },
+    { writer: { actor: olive, via: "studio" } },
+  );
+  const live = new MemoryLiveRooms({ store: { sql, blobs: new MemoryBlobStore() } });
+  const app = createApi({
+    store,
+    live: live.mcp,
+    staff: { ownership } as unknown as NonNullable<ApiDeps["staff"]>,
+    resolvePrincipal: async (c) => PEOPLE[c.req.header("x-test-user") ?? ""],
+  });
+  const call = async (method: string, path: string, user: string, json?: unknown) => {
+    const res = await app.request(`http://studio.test${path}`, {
+      method,
+      headers: {
+        "x-test-user": user,
+        ...(json !== undefined ? { "content-type": "application/json" } : {}),
+      },
+      ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
+    });
+    const raw = await res.text();
+    return { status: res.status, body: (raw ? JSON.parse(raw) : {}) as Json };
+  };
+  return { sql, store, siteId, entry, live, call };
+}
+
+describe("live landings over REST (B4b)", () => {
+  it("ends an agent's claim over the blocks a person's save changed, and tells the agent", async () => {
+    const { sql, siteId, entry, live, call } = await world();
+    await new LiveSettingsStore(sql).save(siteId, "coordination", 0, OLIVE);
+    const node = { kind: "entry" as const, id: entry.id };
+    const [first, second] = entry.body.blocks ?? [];
+    const coord = live.mcp.coord;
+    if (!coord) throw new Error("no coordination");
+    const at = (block?: string) => ({ siteId, node, field: "body", block: block as string });
+    const claimed = await coord(siteId, node, {
+      actor: agent,
+      op: "claim",
+      scope: [at(first?.id), at(second?.id)],
+      intent: "Tone pass",
+      mode: "soft",
+      ttlSec: 300,
+    });
+    expect(claimed).toMatchObject({ status: "granted" });
+    const saved = await call("PATCH", `/api/sites/${siteId}/entries/${entry.id}/body`, "olive", {
+      rev: entry.rev,
+      ops: [{ op: "replace", block: first?.id, markdown: "Uno." }],
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const view = await coord(siteId, node, { actor: agent, op: "view" });
+    expect(view.notices).toContainEqual(
+      expect.objectContaining({ code: "preempted", blocks: [first?.id] }),
+    );
+    if (view.status !== "view") throw new Error("no view");
+    expect(view.claims[0]?.claim.scope).toEqual([at(second?.id)]);
+  });
+
+  it("leaves maxAgents to the Owner", async () => {
+    const { sql, siteId, call } = await world();
+    const base = `/api/sites/${siteId}/live/settings`;
+    expect((await call("GET", base, "olive")).body.settings).toMatchObject({ maxAgents: 50 });
+    const set = await call("PUT", base, "olive", { live: "coordination", rev: 0, maxAgents: 8 });
+    expect(set.status, JSON.stringify(set.body)).toBe(200);
+    expect(set.body.settings).toMatchObject({ live: "coordination", maxAgents: 8, rev: 1 });
+    expect(
+      (await call("PUT", base, "olive", { live: "presence", rev: 1, maxAgents: 0 })).status,
+    ).toBe(400);
+    // An administrator may change the level, and send the value back unchanged, but not change it.
+    const editor = await call("PUT", base, "ivy", { live: "presence", rev: 1, maxAgents: 9 });
+    expect(editor.status).toBe(403);
+    expect(editor.body.error).toBe("owner_only");
+    const same = await call("PUT", base, "ivy", { live: "presence", rev: 1, maxAgents: 8 });
+    expect(same.status, JSON.stringify(same.body)).toBe(200);
+    expect(await new LiveSettingsStore(sql).settings(siteId)).toMatchObject({
+      maxAgents: 8,
+      rev: 2,
+    });
+  });
+
+  it("refuses the run's own person as the one to accept its proposal; another person may", async () => {
+    const { store, siteId, entry, call } = await world();
+    const block = (entry.body.blocks ?? [])[1];
+    const proposal = await store.proposals.land({
+      siteId,
+      nodeId: entry.id,
+      ops: [{ op: "replace", block: block?.id as string, markdown: "Dos." }],
+      actor: { kind: "agent", id: KEY, name: "Ada's key" },
+      runId: "run_01J0GH78JK",
+      landing: "run_branch",
+    });
+    const path = `/api/sites/${siteId}/proposals/${proposal.id}`;
+    const own = await call("POST", `${path}/accept`, "ada", {});
+    expect(own.status).toBe(403);
+    expect(own.body).toMatchObject({
+      error: "cannot_decide",
+      details: { code: "own_run", runId: "run_01J0GH78JK" },
+    });
+    const other = await call("POST", `${path}/accept`, "olive", {});
+    expect(other.status, JSON.stringify(other.body)).toBe(200);
+    expect(((await store.getContentEntry(entry.id)) as ContentEntry).body.value).toBe(
+      "One.\n\nDos.\n\nThree.\n",
+    );
+  });
+});

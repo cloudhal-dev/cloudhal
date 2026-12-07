@@ -101,6 +101,8 @@ export interface TouchBody {
   at: LiveLocator;
   call: ToolCall;
   run?: LiveRun;
+  /** B4b: answer with the agent's waiting notices (200 `{notices}`; 204 when none wait). */
+  notices?: boolean;
 }
 
 export interface BuildBody {
@@ -189,6 +191,7 @@ export function isTouchBody(body: unknown): body is TouchBody {
   const b = body as Record<string, unknown>;
   if (!isToolCall(b.call)) return false;
   if (b.run !== undefined && !isRun(b.run)) return false;
+  if (b.notices !== undefined && typeof b.notices !== "boolean") return false;
   // `stalled` is the room's to derive, never a caller's.
   const activity: LiveActivity = (b.call as ToolCall).activity ?? "viewing";
   return activity !== "stalled" && isPresenceShape(b.actor, b.at, activity);

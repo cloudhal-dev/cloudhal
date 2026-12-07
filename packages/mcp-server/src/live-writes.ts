@@ -16,7 +16,8 @@
  *   the tool itself (`writeInRoom`), so a refusal reads as it would outside a room.
  * - **The reply.** The tool's own fields, plus `seq`, `pending` (true while the op waits for a
  *   checkpoint; `rev` is then the last committed one) and `notices` when the room has any for the
- *   caller. A room that does not answer in time fails the call with the retryable
+ *   caller. A write a person was in the way of (B4b, §6) answers as `edit_body`'s `propose` mode
+ *   does (`proposal`), with `notices` naming why; it has no `seq`. A room that does not answer in time fails the call with the retryable
  *   `room_unavailable`; retrying with the same `ifHash` is safe (a duplicate is refused by hash).
  */
 import { holds } from "@cloudhal/agent-runtime";
@@ -29,7 +30,7 @@ import {
   type RoomWriteTool,
 } from "@cloudhal/core-ts/live";
 import { type JsonSchema, type ToolContext, type ToolDefinition, ToolError } from "./common.ts";
-import { type LiveNode, liveLevel } from "./live.ts";
+import { type LiveNode, liveLevel, liveMaxAgents } from "./live.ts";
 import { liveActor } from "./live-actor.ts";
 import { touchOf } from "./live-touch.ts";
 import { defsClosure } from "./schema-transforms.ts";
@@ -102,6 +103,7 @@ export async function roomRequest(
     ...(ctx.claimId ? { claimId: ctx.claimId } : {}),
     ...(touch ? { touch: { call: touch.call, ...(touch.run ? { run: touch.run } : {}) } } : {}),
     at: touch?.at ?? { siteId, node },
+    maxAgents: await liveMaxAgents(ctx, siteId),
   };
   return { siteId, node, request };
 }
@@ -149,6 +151,8 @@ function roomHandler(def: ToolDefinition): ToolDefinition["handler"] {
         ...(answer.notices.length ? { notices: answer.notices } : {}),
       });
     }
+    if (answer.status === "proposed")
+      return { ...answer.result, ...(answer.notices.length ? { notices: answer.notices } : {}) };
     ctx.report?.({ seq: answer.seq, pending: answer.pending });
     return {
       ...answer.result,

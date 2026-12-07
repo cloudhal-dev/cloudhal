@@ -14,7 +14,10 @@ class RoomRefused extends Error {}
 function isAnswer(body: unknown): body is RoomWriteAnswer {
   if (typeof body !== "object" || body === null) return false;
   const b = body as Record<string, unknown>;
-  return (b.status === "applied" || b.status === "refused") && Array.isArray(b.notices);
+  return (
+    (b.status === "applied" || b.status === "proposed" || b.status === "refused") &&
+    Array.isArray(b.notices)
+  );
 }
 
 async function once(

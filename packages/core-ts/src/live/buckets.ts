@@ -158,13 +158,14 @@ export class Buckets {
 
   /**
    * An agent starts working on the node: refused past `live.maxAgents` identities for its
-   * principal. People are always admitted.
+   * principal (`maxAgents`, the site's setting when the caller knows it). People are always
+   * admitted.
    */
-  admit(actor: LiveActor): AdmitResult {
+  admit(actor: LiveActor, maxAgents = this.#maxAgents): AdmitResult {
     if (actor.kind === "human") return { ok: true };
     const key = principalKey(actor);
     const agents = this.#agents.get(key) ?? new Set<string>();
-    if (!agents.has(actor.id) && agents.size >= this.#maxAgents)
+    if (!agents.has(actor.id) && agents.size >= maxAgents)
       return { ok: false, problem: "too_many_agents" };
     agents.add(actor.id);
     this.#agents.set(key, agents);
@@ -184,6 +185,17 @@ export class Buckets {
     if (bucket) {
       bucket.refill(this.#now());
       if (bucket.full) this.#actors.delete(id);
+    }
+  }
+
+  /**
+   * Keeps the admissions of the agents in `present` only (the room's presence): an agent that
+   * left the node no longer counts against its principal's `live.maxAgents`.
+   */
+  retain(present: ReadonlySet<string>): void {
+    for (const [key, agents] of this.#agents) {
+      for (const id of agents) if (!present.has(id)) agents.delete(id);
+      if (agents.size === 0) this.#agents.delete(key);
     }
   }
 

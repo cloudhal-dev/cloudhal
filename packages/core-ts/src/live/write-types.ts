@@ -50,6 +50,11 @@ export interface RoomWriteRequest {
    * shows it there, and the exclusive claims of others covering it refuse the call (§6).
    */
   at: LiveLocator;
+  /**
+   * The site's `live.maxAgents` as the server read it (B4b, §6a.7): the agent identities one
+   * principal may run on the node at once. Absent: the default (50).
+   */
+  maxAgents?: number;
 }
 
 /** A refusal: the tool error the MCP server throws (`code: message`). */
@@ -67,6 +72,15 @@ export type RoomWriteAnswer =
       /** True while the op waits for a checkpoint: `rev` in `result` is the last committed one. */
       pending: boolean;
       /** The tool's reply, as the tool builds it. */
+      result: Record<string, unknown>;
+      notices: LiveNotice[];
+    }
+  | {
+      /**
+       * B4b (§6): a person was in the way, so the write became a proposal or joined its run's
+       * branch; nothing changed on the node. `result` is the tool's propose reply (`proposal`).
+       */
+      status: "proposed";
       result: Record<string, unknown>;
       notices: LiveNotice[];
     }

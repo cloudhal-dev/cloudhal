@@ -50,6 +50,7 @@ import type {
   LiveTouch,
   LobbyView,
   RoomView,
+  TouchAnswer,
 } from "@cloudhal/mcp-server/tools";
 import type { LiveJoin, LiveRoomRef, LiveSender, LiveStream, LiveTarget } from "./hub.ts";
 import {
@@ -204,6 +205,10 @@ class MemoryRoom {
       now: this.#now,
       ticked: () => this.changed(),
       log: this.#host.log,
+      notify: (actorId, notice) => {
+        this.coord.tell(actorId, notice);
+        this.changed();
+      },
     });
     try {
       return await this.#writes.write(this.core, this.coord, request);
@@ -468,7 +473,7 @@ export class MemoryLiveRooms {
     if (this.#rooms.get(keyOf(room.ref)) === room) this.#rooms.delete(keyOf(room.ref));
   }
 
-  #touch(touch: LiveTouch): boolean {
+  #touch(touch: LiveTouch): TouchAnswer {
     const { at } = touch;
     const room = this.#room({ siteId: at.siteId, kind: at.node.kind, nodeId: at.node.id });
     // A stopped run's calls no longer show (§6: Stop refuses the run from now on).
@@ -476,7 +481,9 @@ export class MemoryLiveRooms {
     room.coord.touch(touch.actor);
     const ok = room.core.touch(touch.actor, at, touch.call, touch.run);
     room.changed();
-    return ok;
+    // B4b (§6): a call whose reply carries notices takes the agent's waiting ones along.
+    const notices = ok && touch.notices ? room.coord.noticesFor(touch.actor) : [];
+    return notices.length > 0 ? { notices } : ok;
   }
 
   #room(ref: LiveRoomRef): MemoryRoom {

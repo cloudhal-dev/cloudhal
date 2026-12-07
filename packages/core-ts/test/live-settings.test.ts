@@ -18,12 +18,18 @@ async function store() {
 describe("LiveSettingsStore (RFC-0058 §11)", () => {
   it("is off until saved, then CAS on rev", async () => {
     const { sql, live } = await store();
-    expect(await live.settings("site_a")).toEqual({ siteId: "site_a", live: "off", rev: 0 });
+    expect(await live.settings("site_a")).toEqual({
+      siteId: "site_a",
+      live: "off",
+      maxAgents: 50,
+      rev: 0,
+    });
     const first = await live.save("site_a", "presence", 0, "user_a");
     expect(first.before.rev).toBe(0);
     expect(first.after).toEqual({
       siteId: "site_a",
       live: "presence",
+      maxAgents: 50,
       rev: 1,
       updatedAt: "2026-12-07T12:00:00.000Z",
       updatedBy: "user_a",
@@ -53,6 +59,24 @@ describe("LiveSettingsStore (RFC-0058 §11)", () => {
         code: "invalid",
       });
     expect((await live.settings("site_a")).rev).toBe(0);
+    await sql.close();
+  });
+
+  it("saves maxAgents (B4b) within its range, and keeps it when a save leaves it out", async () => {
+    const { sql, live } = await store();
+    const first = await live.update("site_a", {
+      live: "coordination",
+      rev: 0,
+      by: "user_a",
+      maxAgents: 3,
+    });
+    expect(first.after).toMatchObject({ live: "coordination", maxAgents: 3, rev: 1 });
+    expect((await live.save("site_a", "presence", 1, "user_a")).after.maxAgents).toBe(3);
+    for (const maxAgents of [0, 1_001, 2.5, "9"])
+      await expect(
+        live.update("site_a", { live: "presence", rev: 2, by: "user_a", maxAgents }),
+      ).rejects.toMatchObject({ code: "invalid" });
+    expect(await live.settings("site_a")).toMatchObject({ maxAgents: 3, rev: 2 });
     await sql.close();
   });
 

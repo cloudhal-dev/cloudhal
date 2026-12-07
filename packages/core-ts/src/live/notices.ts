@@ -17,6 +17,7 @@ export type {
   LiveNotice,
   LivePreemptedNotice,
   LiveRunStoppedNotice,
+  LiveSaveRefusedNotice,
   LiveSlowDownNotice,
   LiveTakenOverNotice,
 } from "@cloudhal/core-contracts";

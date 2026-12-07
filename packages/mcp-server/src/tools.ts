@@ -36,6 +36,7 @@ import { elevationTools } from "./elevation-tools.ts";
 import { entryTools } from "./entry-tools.ts";
 import { fieldTools } from "./field-tools.ts";
 import { claimTools } from "./live-claim-tools.ts";
+import { withNoticesOutput } from "./live-notices.ts";
 import { planTools } from "./live-plan-tools.ts";
 import { stopTools } from "./live-stop.ts";
 import { liveTools } from "./live-tools.ts";
@@ -69,7 +70,14 @@ export {
   type ToolErrorCode,
   toToolError,
 } from "./common.ts";
-export type { LiveNode, LiveRooms, LiveTouch, LobbyView, RoomView } from "./live.ts";
+export type {
+  LiveNode,
+  LiveRooms,
+  LiveTouch,
+  LobbyView,
+  RoomView,
+  TouchAnswer,
+} from "./live.ts";
 export { plainLabel } from "./live-actor.ts";
 export { callerRole } from "./live-coord.ts";
 export { type StopRunInput, type StopRunResult, stopRun } from "./live-stop.ts";
@@ -127,7 +135,8 @@ export function defineTools(options: FieldTypeOptions = {}): ToolDefinition[] {
     ...stopTools(),
   ].map((tool) => {
     // RFC-0058 §6a.3: at `coordination`, agents' node writes go through the node's live room.
-    const t = withRoomWrites(tool);
+    // RFC-0058 §6 (B4b): every node tool's reply may carry `notices[]`.
+    const t = withNoticesOutput(withRoomWrites(tool));
     return {
       ...t,
       inputSchema: relaxImageRefs(hoistDefs(t.inputSchema)),

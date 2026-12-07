@@ -5,6 +5,7 @@
  * time, and each fresh schema object stayed in the validator's cache for good.
  */
 import { fromJsonSchema } from "@modelcontextprotocol/server";
+import { isNodeTool } from "./live-notices.ts";
 import { defineTools, type ToolDefinition } from "./tools.ts";
 
 const defaultTools = new Map<boolean, ToolDefinition[]>();
@@ -60,12 +61,9 @@ const CLAIM_ID_ARG = {
     "Optional: the id of your claim on this node (claim_work), when the call works inside it.",
 };
 
-/** Arguments that make a tool a node tool (it reads or writes one entry, page, term or menu). */
-const NODE_ARGS = ["entryId", "pageId", "termId", "menuId"];
-
 /** True for a tool that takes `claimId`: a node tool without a `claimId` of its own. */
 export const takesClaimId = (own: Record<string, unknown>): boolean =>
-  !Object.hasOwn(own, "claimId") && NODE_ARGS.some((key) => Object.hasOwn(own, key));
+  !Object.hasOwn(own, "claimId") && isNodeTool(own);
 
 /**
  * The input schema a tool is registered with. Any tool that writes can need a person (manual mode

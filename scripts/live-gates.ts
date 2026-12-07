@@ -4,13 +4,16 @@
  * three paragraphs. Then §6a.9's "queued claims granted in order" on the claim book: 12 agents
  * queueing on a 10-block body while people preempt and an editor takes over. Nightly in
  * .github/workflows/live-spike.yml, where a failure opens an issue; a failing seed replays with
- * `--from <seed> --seeds 1`.
+ * `--from <seed> --seeds 1`. Gate 5 (every agent op lands exactly once: an apply, a proposal or a
+ * run branch) runs on the landing desk: agents in runs beside people who sit in blocks, claim and
+ * save, budgets, `maxAgents` and replayed checkpoints.
  *
  *   node scripts/live-gates.ts [--seeds 300] [--from 1] [--out gates.json]
  */
 import { writeFileSync } from "node:fs";
 import { type GateReport, runConvergence } from "../packages/core-ts/src/body-doc/gates/run.ts";
 import { runClaimQueue } from "../packages/core-ts/src/live/gates/claim-queue.ts";
+import { runLandings } from "../packages/core-ts/src/live/gates/landings.ts";
 
 const arg = (name: string, fallback: number) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -75,11 +78,25 @@ console.log(
   `${failed.some((f) => f.scenario === claimsName) ? "✗" : "✓"} ${claimsName}: ${JSON.stringify(claimTotals)}`,
 );
 
+// §11a gate 5: every agent op lands exactly once. Cheap too (about 3 ms a seed).
+const landingsName = "gate 5: agent ops land once (8 agents, 2 people, 40 blocks)";
+const landingTotals: Record<string, number> = { runs: 0 };
+for (let seed = from; seed < from + seeds; seed++) {
+  const r = runLandings({ seed });
+  landingTotals.runs = (landingTotals.runs ?? 0) + 1;
+  for (const [k, v] of Object.entries(r.stats)) landingTotals[k] = (landingTotals[k] ?? 0) + v;
+  if (r.failures.length)
+    failed.push({ scenario: landingsName, seed, failures: r.failures.slice(0, 5) });
+}
+console.log(
+  `${failed.some((f) => f.scenario === landingsName) ? "✗" : "✓"} ${landingsName}: ${JSON.stringify(landingTotals)}`,
+);
+
 const report = {
   seeds,
   from,
   ms: Math.round(performance.now() - began),
-  totals: { ...totals, [claimsName]: claimTotals },
+  totals: { ...totals, [claimsName]: claimTotals, [landingsName]: landingTotals },
   failed,
 };
 if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);

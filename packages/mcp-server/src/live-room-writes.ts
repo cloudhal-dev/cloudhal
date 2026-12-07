@@ -25,13 +25,31 @@
  * - **Rebuilt from storage.** A room evicted or crashed keeps its written log: on the next call or
  *   tick it loads the node from the store, finds whether its last checkpoint landed (its audit
  *   rows), and applies the rest again. Ops mint their ids from the log's salt and their `seq`
- *   (`seededIds`), so ids agents were told stay the same. A room with no log loads from the store.
+ *   (`seededIds`), so ids agents were told stay the same. That holds for `patch_draft` too: its
+ *   section and component ids are the agent's own (in the ops), and the only ids it mints (new
+ *   body blocks of a rich-text section) come from the store's `newId`, which is the seeded one.
+ *   A room with no log loads from the store.
  * - **Snapshots** (§4): one when a session segment starts (the first write, before it: the state
  *   to roll back to, carried as `snapshot` in replies) and one when it ends (10 minutes without a
  *   write, after the last checkpoint).
+ * - **Landings** (§6, B4b): a write is planned first, then judged (`Lander`, `live-landing.ts`)
+ *   before it changes the room's node. Applied, it enters the log; a proposal or the run's branch
+ *   is filed from the room's node (`fileLanding`) and never enters the log, so a replay never
+ *   files it again; held back, it is refused. The room's `desk` keeps the budgets and the run
+ *   tallies, and is reset when the segment ends.
+ * - **Two queues** (§6a.7): people's writes run before agents' whenever both wait (`FairQueue`).
+ * - **Refused saves**: ops dropped by a replay, and a checkpoint the store refuses, are told to
+ *   their actors (`notify`, `save_refused`).
  */
 import { AuditLog } from "@cloudhal/agent-runtime";
-import type { Actor, ContentEntry, Page, Snapshot } from "@cloudhal/core-contracts";
+import type {
+  Actor,
+  ContentEntry,
+  LiveActor,
+  LiveNotice,
+  Page,
+  Snapshot,
+} from "@cloudhal/core-contracts";
 import {
   ConflictError,
   canonicalJson,
@@ -44,6 +62,8 @@ import {
   CHECKPOINT_RETRY_MS,
   checkpointDue,
   checkpointWake,
+  FairQueue,
+  LandingDesk,
   type LoggedOp,
   OPLOG_FLUSH_MS,
   OpLog,
@@ -57,7 +77,9 @@ import {
 import type { SqlDriver } from "@cloudhal/storage";
 import { type ToolContext, ToolError, toToolError } from "./common.ts";
 import type { LiveNode } from "./live.ts";
+import type { Lander, Verdict } from "./live-landing.ts";
 import { type HeldNode, RoomGraph, roomToolStore } from "./live-room-graph.ts";
+import { fileLanding } from "./live-room-propose.ts";
 import { roomTool } from "./live-room-tools.ts";
 
 /** Where a room keeps its op log (the Durable Object's storage; nothing on Node). */
@@ -83,10 +105,15 @@ export interface RoomWritesOptions {
   /** Asks the runtime to call `tick()` at `at` (or earlier). */
   wake: (at: number) => void;
   log?: (line: string) => void;
+  /** Tells an actor something about its ops (`save_refused`): the room's coordination routes it. */
+  notify?: (actorId: string, notice: LiveNotice) => void;
 }
 
 type Applied = { status: "applied"; seq: number; result: Record<string, unknown> };
 type Refused = Extract<RoomWriteAnswer, { status: "refused" }>;
+type Proposed = Extract<RoomWriteAnswer, { status: "proposed" }>;
+/** What one op's run of its tool came to: applied to the room's node, or judged elsewhere. */
+type Executed = { result: Record<string, unknown>; verdict?: Verdict };
 
 /** The system actor a room's closing snapshot is written as. */
 const ROOM_ACTOR: Actor = { kind: "system", id: "sys_liveroom", name: "Live room" };
@@ -110,6 +137,8 @@ const runOf = (op: LoggedOp) => op.run?.runId ?? op.actor.runId;
 const newSalt = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
 
 export class RoomWrites {
+  /** Budgets and run tallies for the landing decision (§6, §6a.7). */
+  readonly desk: LandingDesk;
   readonly #o: RoomWritesOptions;
   readonly #now: () => number;
   readonly #plain: SiteGraphStore;
@@ -118,7 +147,11 @@ export class RoomWrites {
   readonly #log = new OpLog();
   readonly #answers = new Map<string, Promise<RoomWriteAnswer>>();
   #waiters: { seq: number; resolve: () => void }[] = [];
-  #queue: Promise<unknown> = Promise.resolve();
+  readonly #queue = new FairQueue();
+  /** Digests of filed proposals (a repeated call files nothing twice). */
+  readonly #filed = new Map<string, number>();
+  /** Ops up to this one were told their checkpoint was refused. */
+  #refusedThrough = 0;
   #held: HeldNode | undefined;
   #working: HeldNode | undefined;
   #ids: (prefix: string) => string = seededIds(newSalt());
@@ -138,6 +171,7 @@ export class RoomWrites {
   constructor(options: RoomWritesOptions) {
     this.#o = options;
     this.#now = options.now ?? Date.now;
+    this.desk = new LandingDesk({ now: this.#now });
     this.#plain = new SiteGraphStore(options.store);
     this.#sql = options.store.sql;
     this.#graph = new RoomGraph(
@@ -180,12 +214,23 @@ export class RoomWrites {
     return this.#answers.get(requestId);
   }
 
-  /** One write call (see the module comment). Refusals are answers; never throws for them. */
-  write(request: RoomWriteRequest): Promise<RoomWriteAnswer> {
+  /** Actors whose ops wait for a checkpoint. */
+  pendingActors(): LiveActor[] {
+    const seen = new Map<string, LiveActor>();
+    for (const op of this.#log.pending()) seen.set(op.actor.id, op.actor);
+    return [...seen.values()];
+  }
+
+  /**
+   * One write call (see the module comment), judged by `lander` once planned (without one it
+   * applies). Refusals are answers; never throws for them.
+   */
+  write(request: RoomWriteRequest, lander?: Lander): Promise<RoomWriteAnswer> {
     const seen = this.#answers.get(request.requestId);
     if (seen) return seen;
-    const answer = this.#enqueue(() => this.#apply(request)).then(async (applied) => {
-      if (applied.status === "refused") return applied;
+    const lane = request.actor.kind === "human" ? "people" : "agents";
+    const answer = this.#enqueue(() => this.#apply(request, lander), lane).then(async (applied) => {
+      if (applied.status !== "applied") return applied;
       await this.#durable(applied.seq);
       return this.#answer(applied);
     });
@@ -224,14 +269,12 @@ export class RoomWrites {
     this.#wakeNext();
   }
 
-  /** Runs `work` after everything before it (writes, ticks): the log has one order. */
-  #enqueue<T>(work: () => Promise<T>): Promise<T> {
-    const run = this.#queue.then(work, work);
-    this.#queue = run.catch(() => undefined);
-    return run;
+  /** Runs `work` after what waits before it (people's first): the log has one order. */
+  #enqueue<T>(work: () => Promise<T>, lane: "people" | "agents" = "agents"): Promise<T> {
+    return this.#queue.run(lane, work);
   }
 
-  async #apply(request: RoomWriteRequest): Promise<Applied | Refused> {
+  async #apply(request: RoomWriteRequest, lander?: Lander): Promise<Applied | Proposed | Refused> {
     try {
       await this.#ensureLoaded();
     } catch (e) {
@@ -242,6 +285,14 @@ export class RoomWrites {
       canonicalJson({ actor: request.actor.id, tool: request.tool, args: request.args }),
     );
     const dup = this.#log.duplicate(request.actor.id, digest, now);
+    const filedAt = this.#filed.get(digest);
+    if (filedAt !== undefined && now - filedAt < 60_000)
+      return refused(
+        new ToolError(
+          "conflict",
+          "this exact call was filed as a proposal a moment ago; read the node again before you repeat a change",
+        ),
+      );
     if (dup)
       return refused(
         new ToolError(
@@ -262,12 +313,14 @@ export class RoomWrites {
       args: request.args,
       formsWrite: request.formsWrite,
     };
-    let result: Record<string, unknown>;
+    let executed: Executed;
     try {
-      result = await this.#execute(op, this.#log.seq + 1, false);
+      executed = await this.#execute(op, this.#log.seq + 1, false, lander);
     } catch (e) {
       return refused(e);
     }
+    const { result, verdict } = executed;
+    if (verdict && verdict.route !== "apply") return this.#landElsewhere(op, verdict, digest);
     const entry = this.#log.append(op);
     this.#lastWriteAt = now;
     this.#firstPendingAt ??= now;
@@ -277,12 +330,75 @@ export class RoomWrites {
     return { status: "applied", seq: entry.seq, result };
   }
 
+  /**
+   * A write judged a proposal or the run's branch is filed from the room's node; one held back
+   * (a page or field write a person is in the way of) is refused with the reason.
+   */
+  async #landElsewhere(
+    op: Omit<LoggedOp, "seq">,
+    verdict: Verdict,
+    digest: string,
+  ): Promise<Proposed | Refused> {
+    const notice = verdict.landing.mode === "apply" ? undefined : verdict.landing.notice;
+    if (verdict.route === "held" || !notice)
+      return refused(
+        new ToolError(
+          "conflict",
+          `a person is working on this part (${notice?.reason ?? "occupied"}) and pages and fields take no proposals yet, so this write was not applied. Wait for them (claim_work with wait: true queues you) or work on another part`,
+          {
+            landing: verdict.landing.mode,
+            ...(notice ? { reason: notice.reason, holders: notice.holders } : {}),
+          },
+        ),
+      );
+    this.#ids = seededIds(`${this.#salt}:proposal:${op.requestId}`);
+    try {
+      const result = await fileLanding(
+        { ...op.args },
+        this.#opContext(op, this.#held as HeldNode),
+        verdict,
+        runOf(op as LoggedOp),
+      );
+      this.#filed.set(digest, this.#now());
+      if (this.#filed.size > WRITE_ANSWERS_KEPT) {
+        const [oldest] = this.#filed.keys();
+        if (oldest !== undefined) this.#filed.delete(oldest);
+      }
+      return { status: "proposed", result, notices: [notice] };
+    } catch (e) {
+      return refused(e);
+    }
+  }
+
+  /** The tool context an op runs in: the room's node through `roomToolStore`, as its writer. */
+  #opContext(op: Omit<LoggedOp, "seq">, held: HeldNode): ToolContext {
+    const store = roomToolStore(this.#graph, {
+      held: () => this.#working ?? held,
+      wrote: (next) => {
+        this.#working = next;
+      },
+      snapshot: (siteId, input) => this.#segmentSnapshot(siteId, input),
+      formsWrite: op.formsWrite,
+    });
+    return {
+      store,
+      principal: {
+        actor: op.writer.actor,
+        scopes: op.writer.scopes as ToolContext["principal"]["scopes"],
+        ...(op.writer.mode ? { mode: op.writer.mode as ToolContext["principal"]["mode"] } : {}),
+      },
+      client: op.client,
+      report: () => {},
+    };
+  }
+
   /** Runs one op's tool against the room's node; the node changes only when it succeeds. */
   async #execute(
     op: Omit<LoggedOp, "seq">,
     seq: number,
     replay: boolean,
-  ): Promise<Record<string, unknown>> {
+    lander?: Lander,
+  ): Promise<Executed> {
     const held = this.#held as HeldNode;
     const args = { ...op.args };
     // The room's own checkpoints move `rev` under its writers; ops are fenced by `ifHash` and the
@@ -295,28 +411,14 @@ export class RoomWrites {
       args.rev = held.node.rev;
     this.#ids = seededIds(`${this.#salt}:${seq}`);
     this.#working = undefined;
-    const store = roomToolStore(this.#graph, {
-      held: () => this.#working ?? held,
-      wrote: (next) => {
-        this.#working = next;
-      },
-      snapshot: (siteId, input) => this.#segmentSnapshot(siteId, input),
-      formsWrite: op.formsWrite,
-    });
-    const ctx: ToolContext = {
-      store,
-      principal: {
-        actor: op.writer.actor,
-        scopes: op.writer.scopes as ToolContext["principal"]["scopes"],
-        ...(op.writer.mode ? { mode: op.writer.mode as ToolContext["principal"]["mode"] } : {}),
-      },
-      client: op.client,
-      report: () => {},
-    };
+    const ctx = this.#opContext(op, held);
     try {
       const result = (await roomTool(op.tool).handler(args, ctx)) as Record<string, unknown>;
-      if (this.#working) this.#held = this.#working;
-      return result;
+      const planned = this.#working;
+      // A replayed op was judged when it first arrived: it applies again, never lands elsewhere.
+      const verdict = planned && lander && !replay ? lander(held, planned) : undefined;
+      if (planned && (!verdict || verdict.route === "apply")) this.#held = planned;
+      return verdict ? { result, verdict } : { result };
     } finally {
       this.#working = undefined;
     }
@@ -387,8 +489,31 @@ export class RoomWrites {
         await this.#auditDropped(op, e).catch(() => undefined);
       }
     }
-    if (failed.size > 0) this.#log.drop(failed);
+    if (failed.size > 0) {
+      this.#tellRefused(
+        this.#log.pending().filter((op) => failed.has(op.seq)),
+        true,
+      );
+      this.#log.drop(failed);
+    }
     this.#o.storage.save([], this.#meta());
+  }
+
+  /** Tells each actor which of its ops were not saved (`save_refused`), once per op. */
+  #tellRefused(ops: readonly LoggedOp[], dropped: boolean): void {
+    const notify = this.#o.notify;
+    if (!notify) return;
+    const byActor = new Map<string, number[]>();
+    for (const op of ops) {
+      if (!dropped && op.seq <= this.#refusedThrough) continue;
+      byActor.set(op.actor.id, [...(byActor.get(op.actor.id) ?? []), op.seq]);
+    }
+    if (!dropped) this.#refusedThrough = Math.max(this.#refusedThrough, ...ops.map((o) => o.seq));
+    for (const [actorId, seqs] of byActor) {
+      const [first, ...rest] = seqs.slice(-1000);
+      if (first !== undefined)
+        notify(actorId, { code: "save_refused", seqs: [first, ...rest], dropped });
+    }
   }
 
   async #auditDropped(op: LoggedOp, e: unknown): Promise<void> {
@@ -565,6 +690,7 @@ export class RoomWrites {
       }
       this.#retryAt = this.#now() + CHECKPOINT_RETRY_MS;
       this.#o.storage.save([], this.#meta());
+      this.#tellRefused(ops, false);
       this.#o.log?.(
         `live room ${this.#o.node.kind} ${this.#o.node.id}: checkpoint refused: ${e instanceof Error ? e.message : String(e)}`,
       );
@@ -574,6 +700,7 @@ export class RoomWrites {
   /** The segment is over: its closing snapshot, and the next write starts a new one. */
   async #endSegment(): Promise<void> {
     this.#segment = false;
+    this.desk.endSegment();
     const opened = this.#snapshotId;
     this.#snapshot = undefined;
     this.#snapshotId = undefined;
