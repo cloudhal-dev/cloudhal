@@ -32,6 +32,7 @@ export {
   isEditorOrAbove,
   isLiveRole,
   type LiveRole,
+  roleOfActor,
   scopeProblem,
   shapeProblem,
   takeoverProblem,

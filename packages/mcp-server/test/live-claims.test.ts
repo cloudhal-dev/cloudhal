@@ -157,13 +157,14 @@ describe("claim_work, plan_work, takeover_claim and stop_run", () => {
     });
     const claim = mine.data.claim as { id: string; fence: { hashes?: Record<string, string> } };
     expect(Object.keys(claim.fence.hashes ?? {})).toEqual([blocks[0]]);
-    // The room saw the agent as presence shows it, with its role and a request id.
+    // The room saw the agent as presence shows it, with a request id and no role: an agent never
+    // carries its key creator's role (RFC-0058 §6), its mode decides.
     expect(fake.requests[0]).toMatchObject({
       actor: { kind: "agent", id: orchestrator.id, mode: "auto", client: "mcp Claude" },
-      role: "owner",
       requestId: expect.stringMatching(/^[A-Za-z0-9]{32}$/),
       touch: { call: { tool: "claim_work" } },
     });
+    expect(fake.requests[0]).not.toHaveProperty("role");
 
     const clash = await b("claim_work", {
       siteId,
@@ -313,7 +314,17 @@ describe("claim_work, plan_work, takeover_claim and stop_run", () => {
       ttlSec: 300,
     });
     const claimId = (held.data.claim as { id: string }).id;
-    const editor = await connect({ actor: orchestrator, scopes: ["*"], mode: "auto", person });
+    // An agent key whose person is the site's owner is still an agent: no Take over.
+    const ownersAgent = await connect({ actor: orchestrator, scopes: ["*"], mode: "auto", person });
+    expect(
+      (await ownersAgent("takeover_claim", { siteId, target: target(), claimId })).text,
+    ).toMatch(/^denied: Take over needs/);
+    // The person herself may.
+    const editor = await connect({
+      actor: { kind: "human", id: person.id, name: "Ada" },
+      scopes: ["*"],
+      person,
+    });
     const taken = await editor("takeover_claim", { siteId, target: target(), claimId });
     expect(taken.data).toMatchObject({ status: "taken" });
     const next = await holder("get_activity", { siteId, node: target() });
@@ -350,6 +361,18 @@ describe("claim_work, plan_work, takeover_claim and stop_run", () => {
       person: { ...author, id: "user_stranger01" },
     });
     expect((await stranger("stop_run", { siteId, runId: root })).text).toMatch(/^denied: /);
+    // An agent key of the owner (an editor and above) is no person: it may not stop another
+    // person's runs.
+    const ownersAgent = await connect({
+      actor: { kind: "agent", id: "agent_ownerkey01", name: "Owner's key" },
+      scopes: ["*"],
+      mode: "auto",
+      person,
+    });
+    expect((await ownersAgent("stop_run", { siteId, runId: root })).text).toMatch(
+      /^denied: only the person/,
+    );
+    expect(fake.stops).toEqual([]);
     // The owner (editor and above) stops the root: both runs end.
     const owner = await connect({
       actor: { kind: "human", id: person.id, name: "Ada" },

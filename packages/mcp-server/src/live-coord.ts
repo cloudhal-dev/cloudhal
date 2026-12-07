@@ -92,12 +92,18 @@ export const COORDINATION = {
 };
 
 /**
- * A person's role on the site (`forSite` applied it), for exclusive claims and Take over. A
- * principal without a membership source (local Studio, a local key) that holds `content:write`
- * counts as an editor.
+ * A person's role on the site (`forSite` applied it), for exclusive claims, Take over and Stop.
+ * Only people have one (RFC-0058 §6: people win; Take over and Stop are people's controls): an
+ * agent key or OAuth client never gets its creator's role, and neither does an automation. Their
+ * rights come from their mode (exclusive claims in `auto`/`bypass`, the room's rule) and, for
+ * Stop, from owning the run (`live-stop.ts`).
+ *
+ * A person-less human principal holding `content:write` counts as an editor: that is the
+ * auth-less local server (`cloudhal studio` without a membership source), whose one user is
+ * the site's owner in all but name.
  */
 export function callerRole(principal: Principal | undefined): LiveRole | undefined {
-  if (!principal) return undefined;
+  if (principal?.actor.kind !== "human") return undefined;
   const role = principal.person?.role;
   if (isLiveRole(role)) return role;
   return !principal.person && holds(principal.scopes, "content:write") ? "editor" : undefined;
@@ -274,40 +280,9 @@ export async function nodeShape(
   node: LiveNode,
   claimed: readonly LiveLocator[] = [],
 ): Promise<NodeShape> {
-  const base = { siteId, node: { kind: node.kind, id: node.id } };
-  if (node.kind === "entry") {
-    const entry = await ctx.store.getContentEntry(node.id);
-    if (!entry || entry.siteId !== siteId)
-      throw new ToolError("not_found", `entry ${node.id} not found`);
-    if (ctx.limit) await entryLimitCheck(ctx, "update", entry);
-    const blocks = entry.body.blocks ?? [];
-    const wanted = new Set(claimed.flatMap((at) => (at.block ? [at.block] : [])));
-    const hashes: Record<string, string> = {};
-    for (const blk of blocks) if (wanted.has(blk.id)) hashes[blk.id] = blk.hash;
-    const custom = Object.keys(entry.fields ?? {}).map((k) => `fields.${k}`);
-    return {
-      fence: { rev: entry.rev, ...(Object.keys(hashes).length > 0 ? { hashes } : {}) },
-      candidates: [
-        ...["title", "summary"].map((field) => ({ ...base, field })),
-        ...blocks.map((blk) => ({ ...base, field: "body", block: blk.id })),
-        ...custom.map((field) => ({ ...base, field })),
-      ],
-    };
-  }
+  if (node.kind === "entry") return entryShape(ctx, siteId, node.id, claimed);
   if (ctx.limit) throw new ToolError("denied", "you may claim and plan only on your own articles");
-  if (node.kind === "page") {
-    const page = await ctx.store.getPage(node.id);
-    if (!page || page.siteId !== siteId)
-      throw new ToolError("not_found", `page ${node.id} not found`);
-    return {
-      fence: { rev: page.rev },
-      candidates: [
-        { ...base, pointer: "/title" },
-        { ...base, pointer: "/seo" },
-        ...page.sections.map((_s, i) => ({ ...base, pointer: `/sections/${i}` })),
-      ],
-    };
-  }
+  if (node.kind === "page") return pageShape(ctx, siteId, node.id);
   const other =
     node.kind === "site"
       ? node.id === siteId
@@ -319,4 +294,43 @@ export async function nodeShape(
   if (!other || ("siteId" in other && other.siteId !== siteId))
     throw new ToolError("not_found", `${node.kind} ${node.id} not found`);
   return { fence: { rev: other.rev }, candidates: [] };
+}
+
+async function entryShape(
+  ctx: ToolContext,
+  siteId: string,
+  id: string,
+  claimed: readonly LiveLocator[],
+): Promise<NodeShape> {
+  const base = { siteId, node: { kind: "entry" as const, id } };
+  const entry = await ctx.store.getContentEntry(id);
+  if (!entry || entry.siteId !== siteId) throw new ToolError("not_found", `entry ${id} not found`);
+  if (ctx.limit) await entryLimitCheck(ctx, "update", entry);
+  const blocks = entry.body.blocks ?? [];
+  const wanted = new Set(claimed.flatMap((at) => (at.block ? [at.block] : [])));
+  const hashes: Record<string, string> = {};
+  for (const blk of blocks) if (wanted.has(blk.id)) hashes[blk.id] = blk.hash;
+  const custom = Object.keys(entry.fields ?? {}).map((k) => `fields.${k}`);
+  return {
+    fence: { rev: entry.rev, ...(Object.keys(hashes).length > 0 ? { hashes } : {}) },
+    candidates: [
+      ...["title", "summary"].map((field) => ({ ...base, field })),
+      ...blocks.map((blk) => ({ ...base, field: "body", block: blk.id })),
+      ...custom.map((field) => ({ ...base, field })),
+    ],
+  };
+}
+
+async function pageShape(ctx: ToolContext, siteId: string, id: string): Promise<NodeShape> {
+  const base = { siteId, node: { kind: "page" as const, id } };
+  const page = await ctx.store.getPage(id);
+  if (!page || page.siteId !== siteId) throw new ToolError("not_found", `page ${id} not found`);
+  return {
+    fence: { rev: page.rev },
+    candidates: [
+      { ...base, pointer: "/title" },
+      { ...base, pointer: "/seo" },
+      ...page.sections.map((_s, i) => ({ ...base, pointer: `/sections/${i}` })),
+    ],
+  };
 }

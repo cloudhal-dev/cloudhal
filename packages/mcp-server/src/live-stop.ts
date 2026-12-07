@@ -2,8 +2,10 @@
  * Stop (RFC-0058 §6, §6b.1): a person ends a run and its child runs at once. MCP's `stop_run`
  * and Studio's `POST /api/sites/:siteId/live/runs/:runId/stop` both call `stopRun`.
  *
- * 1. Who may: the run's own person (the person the session's key acts for, or the key itself),
- *    or a role of editor and above. Anyone else is refused `not_allowed`.
+ * 1. Who may: the run's own person (the person the session's key acts for), the key itself or
+ *    another key of the same person, or a person whose role is editor and above. Agents never
+ *    carry a role (`callerRole`), so an editor's agent key stops only its own person's runs.
+ *    Anyone else is refused `not_allowed`.
  * 2. What ends: the run and every run under it (`parentRunId`, `SqlSessionRuns.tree`, ≤ 500).
  *    Their session runs are marked `killed` with `run_stopped`, so `attachSession` refuses their
  *    later calls and no child opens under them. Automation runs are left to their own budgets

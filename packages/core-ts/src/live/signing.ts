@@ -198,6 +198,9 @@ function isJoinClaims(v: unknown): v is JoinClaims {
   );
 }
 
+const isPerson = (actor: unknown): boolean =>
+  typeof actor === "object" && actor !== null && (actor as { kind?: unknown }).kind === "human";
+
 function isSignedActor(v: unknown): v is SignedActor {
   if (typeof v !== "object" || v === null) return false;
   const c = v as Record<string, unknown>;
@@ -205,7 +208,8 @@ function isSignedActor(v: unknown): v is SignedActor {
   if (c.jti !== undefined && !(typeof c.jti === "string" && JTI.test(c.jti))) return false;
   if (c.conn !== undefined && !(typeof c.conn === "string" && CONN.test(c.conn))) return false;
   if (c.until !== undefined && !isTime(c.until)) return false;
-  if (c.role !== undefined && !isLiveRole(c.role)) return false;
+  // A role is a person's only (§6): never signed for an agent.
+  if (c.role !== undefined && !(isLiveRole(c.role) && isPerson(c.actor))) return false;
   if (c.coordination !== undefined && typeof c.coordination !== "boolean") return false;
   return isLiveActor(c.actor);
 }

@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { createApi } from "../src/app.ts";
 import type { ApiDeps } from "../src/context.ts";
+import { roleOf } from "../src/live/admit.ts";
 import { type NodeLive, nodeLive, serveNode } from "../src/node.ts";
 
 type Json = Record<string, unknown>;
@@ -28,6 +29,12 @@ const person = (id: string, name: string, role: "editor" | "author"): Principal 
 const PEOPLE: Record<string, Principal> = {
   ada: person("user_01HZX9AA11", "Ada", "editor"),
   dee: person("user_01HZX9DD44", "Dee", "author"),
+  // Ada's agent key: her role is hers, never its own (RFC-0058 §6).
+  adasKey: {
+    actor: { kind: "agent", id: "agent_adaskey001", name: "Ada's key" },
+    scopes: roleScopes("editor"),
+    person: { id: "user_01HZX9AA11", userId: "user_01HZX9AA11", role: "editor", name: "Ada" },
+  },
 };
 const CREDENTIAL = "agent_copyedit01";
 
@@ -166,6 +173,20 @@ const coord = (request: CoordRequest) =>
     requestId: `req_${String(++n).padStart(8, "0")}`,
   });
 
+describe("roles on REST (RFC-0058 §6)", () => {
+  it("are people's only: an agent key gets none, whoever created it", () => {
+    const ctx = (principal: Principal) => ({ get: () => principal }) as never;
+    expect(roleOf(ctx(PEOPLE.ada as Principal))).toBe("editor");
+    expect(roleOf(ctx(PEOPLE.adasKey as Principal))).toBeUndefined();
+    // An auth-less local server's person-less user with content:write counts as an editor.
+    const local: Principal = { actor: { kind: "human", id: "user_local0001" }, scopes: ["*"] };
+    expect(roleOf(ctx(local))).toBe("editor");
+    expect(roleOf(ctx({ ...local, actor: { kind: "agent", id: "agent_local0001" } }))).toBe(
+      undefined,
+    );
+  });
+});
+
 describe("Stop and Take over on Node (B3)", () => {
   it("answer coordination_off below the level, for routes and frames", async () => {
     const stopped = await call("POST", `/api/sites/${siteId}/live/runs/run_01J0GH78JK/stop`, "ada");
@@ -216,6 +237,11 @@ describe("Stop and Take over on Node (B3)", () => {
       status: 403,
       body: { error: "missing_scope" },
     });
+    // Ada's agent key is no person: Stop and Take over are people's controls.
+    expect(await call("POST", path, "adasKey")).toMatchObject({
+      status: 403,
+      body: { error: "forbidden" },
+    });
     const taken = await call("POST", path, "ada", { ttlSec: 120 });
     expect(taken).toMatchObject({ status: 200, body: { status: "taken" } });
     const view = await coord({ actor: agent(), op: "view" });
@@ -246,6 +272,10 @@ describe("Stop and Take over on Node (B3)", () => {
     expect(await call("POST", path, "dee")).toMatchObject({
       status: 403,
       body: { error: "not_allowed" },
+    });
+    expect(await call("POST", path, "adasKey")).toMatchObject({
+      status: 403,
+      body: { error: "forbidden" },
     });
     const stopped = await call("POST", path, "ada");
     expect(stopped).toMatchObject({

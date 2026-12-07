@@ -129,7 +129,9 @@ export function parseCoordRequest(body: unknown): CoordRequest | undefined {
   if (!isObject(body) || typeof body.op !== "string" || !Object.hasOwn(OPS, body.op))
     return undefined;
   if (!isLiveActor(body.actor)) return undefined;
-  if (body.role !== undefined && !isLiveRole(body.role)) return undefined;
+  // A role is a person's only (§6): a request giving an agent one is not a request.
+  if (body.role !== undefined && !(isLiveRole(body.role) && body.actor.kind === "human"))
+    return undefined;
   if (
     body.requestId !== undefined &&
     !(typeof body.requestId === "string" && REQUEST_ID.test(body.requestId))

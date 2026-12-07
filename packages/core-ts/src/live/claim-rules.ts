@@ -24,6 +24,13 @@ export const isLiveRole = (value: unknown): value is LiveRole => ROLES.has(value
 export const isEditorOrAbove = (role: LiveRole | undefined): boolean =>
   role !== undefined && EDITOR_OR_ABOVE.has(role);
 
+/**
+ * A role counts for people only (§6: people win; Take over and Stop are people's controls). An
+ * agent or automation never carries one, whoever created its key: its rights come from its mode.
+ */
+export const roleOfActor = (actor: LiveActor, role: LiveRole | undefined): LiveRole | undefined =>
+  actor.kind === "human" ? role : undefined;
+
 /** Why a claim request (or a release, renew or takeover) was refused before any overlap. */
 export type ClaimProblem =
   | "wrong_node"

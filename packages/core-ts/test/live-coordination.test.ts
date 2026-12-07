@@ -133,6 +133,10 @@ describe("Coordination: the room API", () => {
     const co = coordination(clock());
     co.touch(ADA);
     const claim = granted(co.apply(claimReq(A1, 1)));
+    // An agent never carries a role, whatever the server sent: no Take over (§6).
+    expect(co.apply({ actor: A2, role: "owner", op: "takeover", claimId: claim.id })).toMatchObject(
+      { status: "refused", problem: "takeover_needs_role" },
+    );
     const taken = co.apply({ actor: BOB, role: "editor", op: "takeover", claimId: claim.id });
     expect(taken).toMatchObject({ status: "taken", ended: [{ id: claim.id }] });
     const notice = { code: "taken_over", claimId: claim.id, by: BOB };
@@ -226,6 +230,10 @@ describe("Coordination: people's frames", () => {
     granted(co.apply(claimReq(A2, 2)));
     const runs = [{ runId: ROOT }, { runId: CHILD, parentRunId: ROOT }];
     const stop = { schemaVersion: 1, kind: "stop", runId: ROOT } as const;
+    // An agent with an owner's role (a server bug) is still no person: Stop is refused.
+    expect(co.receive(editor(A2, { role: "owner" }), stop, { runs, presence: [] })).toMatchObject({
+      code: "not_allowed",
+    });
     const bobAuthor = editor(BOB, { role: "author" });
     expect(co.receive(bobAuthor, stop, { runs, presence: [] })).toMatchObject({
       code: "not_allowed",
@@ -296,6 +304,9 @@ describe("room API requests and Stop's run tree", () => {
     expect(parseCoordRequest({ ...ok, intent: "a‮b" })).toBeUndefined();
     expect(parseCoordRequest({ ...ok, fence: { rev: -1 } })).toBeUndefined();
     expect(parseCoordRequest({ ...ok, role: "root" })).toBeUndefined();
+    // A role is a person's: an agent's request with one is refused.
+    expect(parseCoordRequest({ ...ok, role: "editor" })).toBeUndefined();
+    expect(parseCoordRequest({ ...ok, actor: ADA, role: "editor" })).toBeDefined();
     expect(parseCoordRequest({ actor: A1, op: "stop", runIds: ["nope"] })).toBeUndefined();
     expect(
       parseCoordRequest({

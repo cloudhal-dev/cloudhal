@@ -30,7 +30,7 @@ import type {
   LiveWorkDeltaFrame,
   LiveWorkItem,
 } from "@cloudhal/core-contracts";
-import { isEditorOrAbove } from "./claim-rules.ts";
+import { isEditorOrAbove, roleOfActor } from "./claim-rules.ts";
 import type { ClaimResult } from "./claim-types.ts";
 import { ClaimBook } from "./claims.ts";
 import type {
@@ -137,9 +137,13 @@ export class Coordination {
   }
 
   /** One room API request (§7's tools, Studio's REST); refusals are answers, never throws. */
-  apply(req: CoordRequest): CoordAnswer {
-    const seen = req.requestId === undefined ? undefined : this.#answers.get(req.requestId);
+  apply(asked: CoordRequest): CoordAnswer {
+    const seen = asked.requestId === undefined ? undefined : this.#answers.get(asked.requestId);
     if (seen) return seen;
+    // Only people hold a role, whatever the server sent (§6).
+    const { role: _role, ...rest } = asked;
+    const role = roleOfActor(asked.actor, asked.role);
+    const req = (role ? { ...rest, role } : rest) as CoordRequest;
     this.#know(req.actor);
     this.#prune();
     const result = this.#ops[req.op](req);
@@ -164,7 +168,9 @@ export class Coordination {
     if (!sender.coordination) return this.#rejected("coordination_off");
     if (sender.access !== "edit") return this.#rejected("view_only");
     this.touch(sender.actor);
-    const fail = this.#frame(sender, frame, context);
+    const role = roleOfActor(sender.actor, sender.role);
+    const { role: _role, ...rest } = sender;
+    const fail = this.#frame(role ? { ...rest, role } : rest, frame, context);
     this.#route();
     this.#changed = true;
     return fail;
