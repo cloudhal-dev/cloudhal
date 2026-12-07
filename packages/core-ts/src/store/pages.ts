@@ -1,6 +1,6 @@
 /** Page writes: create (with the site's page list), update (path changes, redirects), delete. */
 import { assertValid, type Page, type Site } from "@cloudhal/core-contracts";
-import { type BlockWriter, indexMarkdown, withoutIndex } from "../body-index.ts";
+import { type BlockWriter, indexMarkdown, keptIndex, withoutIndex } from "../body-index.ts";
 import { casBatch } from "../cas-settle.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
 import { nodeHash } from "../hash.ts";
@@ -41,7 +41,7 @@ export class PageEngine {
       updatedAt: ts,
     });
     fillMissingSrc("page", draft);
-    draft = await this.#indexSections(draft, undefined, ts, options.writer);
+    draft = await this.#indexSections(draft, undefined, ts, options);
     // RFC-0051 §5: migrated, and stamped where this write changes a section.
     const stamped = stampSections(draft.sections, undefined);
     draft = { ...draft, sections: stamped.sections };
@@ -105,7 +105,7 @@ export class PageEngine {
     if (!stored || stored.rev !== page.rev)
       throw new ConflictError("page", page.id, page.rev, stored?.rev);
     checkReservedPath(draft.path, stored.path);
-    draft = await this.#indexSections(draft, stored, ts, options.writer);
+    draft = await this.#indexSections(draft, stored, ts, options);
     const stamped = stampSections(draft.sections, stored.sections);
     draft = { ...draft, sections: stamped.sections };
     assertValid("page", draft);
@@ -146,8 +146,11 @@ export class PageEngine {
       newPath: next.path,
       source: { kind: "page", id: next.id },
     });
+    // `NodeWriteOptions.dryRun` (RFC-0058 §4: a live room's per-op checks).
+    if (options.dryRun) return next;
     const key = uniquenessKey("page", next);
-    const extra = refs.statements(await nodeHash(next));
+    const hash = await nodeHash(next);
+    const extra = [...refs.statements(hash), ...(options.anchored?.(hash) ?? [])];
     if (!plan) {
       const r = await this.#ctx.runUnique(
         await casUpdateStatement(
@@ -220,19 +223,25 @@ export class PageEngine {
     return nextSite;
   }
 
-  /** A page with its markdown rich-text sections indexed against `stored`'s (RFC-0014 §3). */
+  /**
+   * A page with its markdown rich-text sections indexed against `stored`'s (RFC-0014 §3), or with
+   * the index the caller sent when `keepIndex` and it fits (RFC-0058 §6a.3).
+   */
   async #indexSections(
     page: Page,
     stored: Page | undefined,
     ts: string,
-    writer: BlockWriter | undefined,
+    options: Pick<NodeWriteOptions, "writer" | "keepIndex">,
   ): Promise<Page> {
+    const writer: BlockWriter | undefined = options.writer;
     const before = new Map((stored?.sections ?? []).map((s) => [s.id, s]));
     const sections = await Promise.all(
       page.sections.map(async (section) => {
         if (section.kind !== "richText") return section;
         const bare = withoutIndex(section) as typeof section;
         if (bare.format !== "markdown") return bare;
+        const kept = options.keepIndex ? await keptIndex(bare.body, section.blocks) : undefined;
+        if (kept) return { ...bare, ...kept };
         const old = before.get(section.id);
         const previous = old?.kind === "richText" && old.format === "markdown" ? old : undefined;
         const index = await indexMarkdown({

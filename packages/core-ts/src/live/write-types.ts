@@ -1,0 +1,112 @@
+/**
+ * RFC-0058 §6a.3's room-sequenced writes as data: what the MCP server sends a node's room for one
+ * write call, what the room answers, and what it keeps in its op log. One request per call (a
+ * `fetch()` to the Durable Object, a method call on Node); the call's touch rides along (§6a.8).
+ *
+ * The actor, the writer's scopes and mode, and whether it may change a Form come from the server
+ * that authorized the call, never from the caller's arguments. A `requestId` makes a retried
+ * request answer what the first one did (§9).
+ */
+import type { Actor, LiveActor, LiveLocator } from "@cloudhal/core-contracts";
+import type { LiveRole } from "./claim-rules.ts";
+import type { CoordTouch } from "./coordination-types.ts";
+import type { LiveNotice } from "./notices.ts";
+import type { LiveRun } from "./runs.ts";
+
+/** The tools whose writes a live room sequences (§6a.3). */
+export const ROOM_WRITE_TOOLS = ["edit_body", "patch_draft", "update_entry"] as const;
+export type RoomWriteTool = (typeof ROOM_WRITE_TOOLS)[number];
+
+export const isRoomWriteTool = (tool: unknown): tool is RoomWriteTool =>
+  typeof tool === "string" && (ROOM_WRITE_TOOLS as readonly string[]).includes(tool);
+
+/** Who writes, as the policy engine decided the call: the room runs the per-op checks as it. */
+export interface RoomWriter {
+  actor: Actor;
+  scopes: string[];
+  mode?: string;
+}
+
+export interface RoomWriteRequest {
+  requestId: string;
+  /** The actor as presence and claims see it (`coordActor`). */
+  actor: LiveActor;
+  /** A person's role on the site (agents have none, §6). */
+  role?: LiveRole;
+  writer: RoomWriter;
+  /** `mcp <client name>` (`clientOf`). */
+  client: string;
+  tool: RoomWriteTool;
+  /** The tool's arguments, as the call passed them (without `runId` and `claimId`). */
+  args: Record<string, unknown>;
+  /** The writer holds `forms:write` (RFC-0053 §6); without it the room checks through `withoutFormWrites`. */
+  formsWrite: boolean;
+  /** The claim the call says it works under (§7). */
+  claimId?: string;
+  /** The call's touch (§3): shown in presence in the same request, unless its run was stopped. */
+  touch?: CoordTouch;
+  /**
+   * Where the call is on the node (`locatorOf`, as precise as its arguments allow): presence
+   * shows it there, and the exclusive claims of others covering it refuse the call (§6).
+   */
+  at: LiveLocator;
+}
+
+/** A refusal: the tool error the MCP server throws (`code: message`). */
+export interface RoomWriteError {
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
+}
+
+export type RoomWriteAnswer =
+  | {
+      status: "applied";
+      /** The op's place in the room's log (`audit.seq`). */
+      seq: number;
+      /** True while the op waits for a checkpoint: `rev` in `result` is the last committed one. */
+      pending: boolean;
+      /** The tool's reply, as the tool builds it. */
+      result: Record<string, unknown>;
+      notices: LiveNotice[];
+    }
+  | { status: "refused"; error: RoomWriteError; notices: LiveNotice[] };
+
+/** One op of the room's log: the call as it was applied, enough to apply it again. */
+export interface LoggedOp {
+  seq: number;
+  /** When it was applied (ms). */
+  at: number;
+  requestId: string;
+  /** SHA-256 of the actor and the canonical call: a repeated call is a duplicate (§6a.3). */
+  digest: string;
+  actor: LiveActor;
+  writer: RoomWriter;
+  client: string;
+  run?: LiveRun;
+  tool: RoomWriteTool;
+  args: Record<string, unknown>;
+  formsWrite: boolean;
+}
+
+/** What a room keeps of its op log between flushes (`OpLog.meta`). */
+export interface OpLogMeta {
+  v: 1;
+  /** The last sequence number handed out. */
+  seq: number;
+  /** Ops up to this one are in the store. */
+  checkpointed: number;
+  /** The `rev` the last checkpoint wrote (or the room loaded). */
+  rev: number;
+  /** A checkpoint in flight: ops up to `through` were being written (§9: did it land?). */
+  inflight?: { through: number };
+  /** The segment's snapshot (§4), carried in replies. */
+  snapshotId?: string;
+  /** Seeds the ids the log's ops mint (`seededIds`), so applying them again mints the same ids. */
+  salt?: string;
+  /**
+   * The `rev` the room loaded the node at: a call's `rev` from here to the current one is the
+   * room's own (only room ops came between), so it is taken as current; an older one is stale.
+   */
+  base?: number;
+}

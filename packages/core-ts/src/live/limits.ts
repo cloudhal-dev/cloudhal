@@ -106,3 +106,24 @@ export const RETRY_AFTER_MAX_MS = 3_600_000;
 
 /** A run touching more than this many blocks of one body lands as a run branch (§6). */
 export const RUN_BRANCH_BLOCKS = 20;
+
+/* Phase B4a: room-sequenced agent writes and group commit (RFC-0058 §4, §6a.3, §9). */
+
+/** The op log is written to room storage this often; an agent's reply waits for its batch. */
+export const OPLOG_FLUSH_MS = 250;
+/** A checkpoint is taken after this long without a write (§4). */
+export const CHECKPOINT_QUIET_MS = 2_000;
+/** …or once this many ops wait (§4). */
+export const CHECKPOINT_EVERY_OPS = 50;
+/** …and at least this often while writes continue (§4). */
+export const CHECKPOINT_MAX_MS = 30_000;
+/** A checkpoint the store refused (not a conflict) is tried again after this long. */
+export const CHECKPOINT_RETRY_MS = 30_000;
+/** A room stays live this long after an agent's last write (§6a.3). */
+export const ROOM_AGENT_LIVE_MS = 10 * 60_000;
+/** A session segment ends after this long without a write: the room's closing snapshot (§4). */
+export const SEGMENT_QUIET_MS = 10 * 60_000;
+/** The same actor's identical call within this long is a duplicate retry, refused (§6a.3). */
+export const WRITE_DUPLICATE_MS = 60_000;
+/** Answers a room remembers by `requestId`, so a retried request is applied once (§9). */
+export const WRITE_ANSWERS_KEPT = 256;
