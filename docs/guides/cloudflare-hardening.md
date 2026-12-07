@@ -64,13 +64,13 @@ The WAF works only on a zone, so it applies when you serve the site or Studio on
 
    With **20 requests per 10 seconds** per IP and the action **Block**, people are never affected: a person needs a handful of these requests a minute. Paid plans allow more rules, longer periods and matching on method and host.
 
-## Rate Limiting binding (analytics beacon, comment submissions)
+## Rate Limiting binding (analytics beacon, comment submissions, form posts)
 
-`analytics.rateLimit` and `comments.rateLimit` in `cloudhal.json` add a [Workers Rate Limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). It is a limit shared across isolates in a Cloudflare location, on top of Cloudhal's own checks: proof of work and per-key limits for comments, the beacon's own checks for analytics.
+`analytics.rateLimit`, `comments.rateLimit` and `forms.rateLimit` ([reader forms](forms.md)) in `cloudhal.json` add a [Workers Rate Limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). It is a limit shared across isolates in a Cloudflare location, on top of Cloudhal's own checks: proof of work and per-key limits for comments and forms, the beacon's own checks for analytics.
 
 - The binding has been generally available since 2025-09-19, and its documentation names no plan restriction.
 - Whether it deploys on Workers Free has **not been verified** yet, so it stays opt-in.
-- To try it, set `"rateLimit": true` under `analytics` or `comments` and deploy. If wrangler refuses the binding, remove the key: the app-level checks keep working without it.
+- To try it, set `"rateLimit": true` under `analytics`, `comments` or `forms` and deploy. If wrangler refuses the binding, remove the key: the app-level checks keep working without it.
 - The binding fails open: when it cannot answer, the request goes through.
 
 ## Remote MCP clients (OAuth)

@@ -145,6 +145,37 @@ describe("POST /__cloudhal/forms", () => {
     expect(doc.values.map((v) => v.name)).toEqual(["email", "message", "call"]);
   });
 
+  it("still takes a challenge signed before a key rotation, until it expires (#546)", async () => {
+    const { deps, challenge } = await setup();
+    const issuedBefore = await challenge(); // under TEST_FORMS_KEY, now the previous key
+    const fresh = await deriveFormKeys(`${TEST_FORMS_KEY}-rotated`);
+    const post = (keys: Partial<FormPipelineDeps>, id: string) =>
+      handleFormPost(
+        request({
+          _form: REF_STRING,
+          _challenge: issuedBefore,
+          _solution: "0",
+          _id: id,
+          ...answers,
+        }),
+        { ...deps, keys: fresh, replay: new ReplayCache(), ...keys },
+      );
+    // without the previous key the old challenge reads as forged: dropped, nothing sent
+    expect(await post({}, "fsub_ROTATE0000001")).toMatchObject({
+      kind: "received",
+      delivered: false,
+    });
+    expect(await post({ previousKeys: deps.keys }, "fsub_ROTATE0000002")).toMatchObject({
+      kind: "received",
+      delivered: true,
+    });
+    const expired = await post(
+      { previousKeys: deps.keys, now: () => new Date(T0.getTime() + 24 * 3600_000) },
+      "fsub_ROTATE0000003",
+    );
+    expect(expired).toMatchObject({ status: 400 });
+  });
+
   it("sends a form post to the Form's notes with 303s", async () => {
     const { deps, challenge } = await setup();
     const ok = await handleFormPost(
@@ -255,6 +286,29 @@ describe("POST /__cloudhal/forms", () => {
     const doc = JSON.parse(open.sent[0]?.init.body as string) as FormSubmission;
     expect(doc.proof).toBe("no-script");
     expect(doc.labels).toEqual(["links", "no-script"]);
+  });
+
+  it("labels a post a browser agent sent for the reader (RFC-0056 §3), and only with _agent=1", async () => {
+    const { deps, sent, challenge } = await setup();
+    const post = async (agent?: string) =>
+      handleFormPost(
+        request({
+          _form: REF_STRING,
+          _challenge: await challenge(),
+          _solution: "0",
+          ...(agent === undefined ? {} : { _agent: agent }),
+          ...answers,
+        }),
+        deps,
+      );
+    expect(await post("1")).toMatchObject({ kind: "received", delivered: true });
+    expect(await post("yes")).toMatchObject({ kind: "received", delivered: true });
+    expect(await post()).toMatchObject({ kind: "received", delivered: true });
+    const labels = sent.map((s) => (JSON.parse(s.init.body as string) as FormSubmission).labels);
+    expect(labels).toEqual([["agent"], undefined, undefined]);
+    // the envelope key is never an answer
+    const doc = JSON.parse(sent[0]?.init.body as string) as FormSubmission;
+    expect(doc.values.map((v) => v.name)).not.toContain("_agent");
   });
 
   it("refuses unknown fields and names invalid ones", async () => {

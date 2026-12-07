@@ -17,6 +17,9 @@ export interface RuntimeModuleEntry {
 }
 
 export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Object.freeze({
+  // RFC-0056 §4 (phase C): the read-only WebMCP tool `search_site`, loaded where `agents.webmcp`
+  // is on and search answers; built from runtime-src/agent-tools.ts. Binds by no slot.
+  "agent-tools": { path: "/_cloudhal/agent-tools.1.js", aliases: [] },
   ambient: { path: "/_cloudhal/ambient.1.js", aliases: [] },
   // Built from runtime-src/carousel.ts since catalog 1.1 (the current marker's data-current).
   carousel: {
@@ -83,10 +86,11 @@ export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Obj
     binds: ["table", "table-status"],
   },
   // RFC-0053 §3 (P7e): a Form's posts as JSON with a proof of work solved in a worker (itself),
-  // field errors and the notes; built from runtime-src/form.ts.
+  // field errors and the notes; built from runtime-src/form.ts. form.2 (RFC-0056 §2–§3): the trap
+  // beside the form, the consent box's `_consent`, agent-invoked posts (`_agent`, `respondWith`).
   form: {
-    path: "/_cloudhal/form.1.js",
-    aliases: [],
+    path: "/_cloudhal/form.2.js",
+    aliases: ["/_cloudhal/form.1.js"],
     binds: ["form-fields", "form-submit", "form-field-error"],
   },
   // RFC-0053 §1 stage C (P8d): a Form's steps one at a time, Next after the step's checks, the

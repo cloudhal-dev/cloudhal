@@ -13,7 +13,7 @@ import type {
 import { type CatalogCheck, catalogAudit } from "./catalog-audit.ts";
 import type { DeployContext } from "./context.ts";
 import type { DeployResult } from "./options.ts";
-import { commentsResult } from "./settings.ts";
+import { commentsResult, formsResult } from "./settings.ts";
 import { afterDeploy, purgeIfSwitched } from "./ship.ts";
 import {
   type DeploySecrets,
@@ -116,6 +116,7 @@ export async function finishDeploy(
         }
       : { enabled: false, ...(purged && analyticsChanged ? { purged } : {}) },
     comments: commentsResult(comments, scheduler, purged && commentsChanged),
+    ...formsResult(cfg, base.name),
     ...(input.databaseCreated ? { databaseCreated: input.databaseCreated } : {}),
     ...audited,
   };

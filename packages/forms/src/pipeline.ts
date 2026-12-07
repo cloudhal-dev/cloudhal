@@ -45,6 +45,8 @@ export const ENVELOPE_KEYS = [
   "_turnstile",
   "_consent",
   "_id",
+  // RFC-0056 §3: `1` when a reader's browser agent sent the post (`SubmitEvent.agentInvoked`)
+  "_agent",
   "website",
 ] as const;
 const ENVELOPE = new Set<string>(ENVELOPE_KEYS);
@@ -79,6 +81,8 @@ export interface FormPipelineDeps {
   /** The site's settings, or `null` when forms are unavailable on this deployment. */
   readonly settings: () => Promise<FormSettings | null>;
   readonly keys: FormKeys;
+  /** The keys before a rotation (#546): an open challenge they signed still counts until it expires. */
+  readonly previousKeys?: FormKeys | undefined;
   /** The isolate's buckets; the caller builds it with the site's `rate` per minute. */
   readonly limiter: CommentLimiter;
   readonly replay: ReplayCache;
@@ -223,13 +227,17 @@ export async function handleFormPost(
   if (envelopeString(fields.website) !== undefined) return received(false);
   // step 6: proof
   const now = deps.now();
-  const proof = await checkFormProof({ ...deps, pow: deps.keys.pow }, settings, {
-    challenge: envelopeString(fields._challenge),
-    solution: envelopeString(fields._solution),
-    turnstile: envelopeString(fields._turnstile),
-    target: formRefString(ref),
-    now,
-  });
+  const proof = await checkFormProof(
+    { ...deps, pow: deps.keys.pow, previousPow: deps.previousKeys?.pow },
+    settings,
+    {
+      challenge: envelopeString(fields._challenge),
+      solution: envelopeString(fields._solution),
+      turnstile: envelopeString(fields._turnstile),
+      target: formRefString(ref),
+      now,
+    },
+  );
   if (!proof.ok) return proof.drop ? received(false) : err(proof.status, proof.error, form, { to });
   // step 7: rate limits
   const retryAfter = await limited(deps);
@@ -250,6 +258,8 @@ export async function handleFormPost(
   const labels: FormLabel[] = [];
   if (countLinks(checked.text) > 0) labels.push("links");
   if (proof.proof === "no-script") labels.push("no-script");
+  // RFC-0056 §3: the form module says so for a post a reader's browser agent sent
+  if (envelopeString(fields._agent) === "1") labels.push("agent");
   // steps 10–11: the document, delivered
   const id = envelopeString(fields._id);
   const doc = buildFormDocument({

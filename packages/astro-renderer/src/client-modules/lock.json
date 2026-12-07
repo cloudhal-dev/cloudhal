@@ -1,4 +1,10 @@
 {
+  "agent-tools": {
+    "version": 1,
+    "sha256": "6d37d7abc38f1a286714ef743e2f47d7053a1ddd22d581d0b961e6724e36638b",
+    "aliases": [],
+    "source": "runtime-src"
+  },
   "ambient": {
     "version": 1,
     "sha256": "710768e8ec6661e1e66daffedd2b50f69cf72b1f41b38681ba27435c2b3cc9ac",
@@ -37,9 +43,11 @@
     "source": "legacy-source"
   },
   "form": {
-    "version": 1,
-    "sha256": "ce85c33d63fbcaef595c4729e65a922bb4efc41e6dae72394605631f99312a4e",
-    "aliases": [],
+    "version": 2,
+    "sha256": "936fb890245e542cde64615dfbdd8a382ae7931568f65eca1c270fe583fe4dc3",
+    "aliases": [
+      "/_cloudhal/form.1.js"
+    ],
     "source": "runtime-src"
   },
   "motion": {

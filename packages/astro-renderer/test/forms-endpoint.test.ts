@@ -3,16 +3,22 @@
  * SQLite form store), resolves Forms in the published snapshot only, and delivers through the
  * runtime's transports. `formsOn` draws fields enabled only for a published route with a Form.
  */
+import { issueChallenge } from "@cloudhal/comments";
 import type { Page, Site } from "@cloudhal/core-contracts";
-import { type FormKeyring, formKeyring } from "@cloudhal/forms";
+import { deriveFormKeys, type FormKeyring, formKeyring } from "@cloudhal/forms";
 import { SqlFormStore } from "@cloudhal/forms/sql";
 import { TEST_FORMS_KEY } from "@cloudhal/forms/testing";
 import { migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
-import { FORMS_CHALLENGE_PATH, FORMS_PATH, SiteForms } from "../src/forms.ts";
+import {
+  FORMS_CHALLENGE_PATH,
+  FORMS_PATH,
+  SiteForms,
+  type SiteFormsOptions,
+} from "../src/forms.ts";
 import type { ConfirmMessage } from "../src/forms-confirm.ts";
-import { formsOn } from "../src/forms-view.ts";
+import { formsOn, formTools } from "../src/forms-view.ts";
 import type { GraphSource } from "../src/source.ts";
 
 const SITE_ID = "site_formsite01";
@@ -94,6 +100,7 @@ async function setup(
   enabled = true,
   secret: string | undefined = TEST_FORMS_KEY,
   mails?: ConfirmMessage[],
+  rotation?: SiteFormsOptions["rotation"],
 ) {
   const sql = await BetterSqlite3Driver.open(":memory:");
   await migrate(sql, migrations);
@@ -122,6 +129,7 @@ async function setup(
   const forms = new SiteForms({
     siteId: SITE_ID,
     secret,
+    ...(rotation ? { rotation } : {}),
     store: async (_ring: FormKeyring) => store,
     site: async () => site,
     snapshot: async () => source,
@@ -178,6 +186,29 @@ describe("SiteForms", () => {
     );
     expect(res?.status).toBe(200);
     expect(await forms.handle(new Request("https://example.com/contact"))).toBeUndefined();
+  });
+});
+
+describe("a rotated forms key (#546)", () => {
+  it("takes a challenge issued under the previous key, and only with it", async () => {
+    const { challenge } = await issueChallenge((await deriveFormKeys(TEST_FORMS_KEY)).pow, {
+      siteId: SITE_ID,
+      target: REF,
+      kind: "form",
+      bits: 0,
+      now: new Date(Date.now() - 10_000),
+    });
+    const body = { _form: REF, _challenge: challenge, _solution: "0", message: "Hello" };
+    const fresh = `${TEST_FORMS_KEY}-rotated`;
+    const without = await setup(true, fresh);
+    expect((await without.forms.handle(post(body)))?.status).toBe(201);
+    expect(without.sent).toHaveLength(0); // read as forged: dropped like a bot
+    const rotated = await setup(true, fresh, undefined, {
+      CLOUDHAL_FORMS_KEY_PREVIOUS: TEST_FORMS_KEY,
+      CLOUDHAL_FORMS_KEY_VERSION: "2",
+    });
+    expect((await rotated.forms.handle(post(body)))?.status).toBe(201);
+    expect(rotated.sent).toHaveLength(1);
   });
 });
 
@@ -238,13 +269,27 @@ describe("a newsletter signup on the site (RFC-0057 §8)", () => {
 describe("formsOn", () => {
   it("reads nothing for previews, drafts and routes without a Form", async () => {
     const config = {};
+    const off = { on: false, turnstile: null };
     const route = { kind: "page", page };
-    expect(await formsOn(config, { siteId: SITE_ID, route, preview: true })).toBe(false);
+    expect(await formsOn(config, { siteId: SITE_ID, route, preview: true })).toEqual(off);
     const draft = { kind: "page", page: { ...page, status: "draft" } as Page };
-    expect(await formsOn(config, { siteId: SITE_ID, route: draft, preview: false })).toBe(false);
+    expect(await formsOn(config, { siteId: SITE_ID, route: draft, preview: false })).toEqual(off);
     const plain = { kind: "page", page: { ...page, sections: [] } as unknown as Page };
-    expect(await formsOn(config, { siteId: SITE_ID, route: plain, preview: false })).toBe(false);
+    expect(await formsOn(config, { siteId: SITE_ID, route: plain, preview: false })).toEqual(off);
     // no data directory: no backend, fields stay disabled
-    expect(await formsOn(config, { siteId: SITE_ID, route, preview: false })).toBe(false);
+    expect(await formsOn(config, { siteId: SITE_ID, route, preview: false })).toEqual(off);
+  });
+});
+
+describe("formTools (RFC-0056 §3)", () => {
+  const route = { kind: "page", page };
+  it("names the route's Forms only while they take posts and agents.webmcp is on", () => {
+    const tools = formTools({ name: "Acme" }, { route, on: true, webmcp: true });
+    expect(tools?.site).toBe("Acme");
+    expect([...(tools?.names ?? [])]).toEqual([["sec_contact001:f", "f"]]);
+    expect(formTools({ name: "Acme" }, { route, on: false, webmcp: true })).toBeUndefined();
+    expect(formTools({ name: "Acme" }, { route, on: true, webmcp: false })).toBeUndefined();
+    const plain = { kind: "page", page: { ...page, sections: [] } as unknown as Page };
+    expect(formTools({ name: "Acme" }, { route: plain, on: true, webmcp: true })).toBeUndefined();
   });
 });

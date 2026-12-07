@@ -52,6 +52,8 @@ export interface NodeFormsOptions {
   readonly siteId: string;
   readonly backend: NodeFormsBackend;
   readonly secret: () => Promise<string | undefined>;
+  /** #546: `CLOUDHAL_FORMS_KEY_PREVIOUS`/`_VERSION`; `process.env` when absent. */
+  readonly rotation?: SiteFormsOptions["rotation"];
   readonly now?: () => Date;
   readonly log?: (event: FormLogEvent) => void;
   readonly onError?: (message: string, error?: unknown) => void;
@@ -70,6 +72,7 @@ export function createNodeForms(
       return new SiteForms({
         siteId: options.siteId,
         secret: await options.secret(),
+        rotation: options.rotation ?? process.env,
         store: async (keyring) => {
           store ??= new SqlFormStore(await options.backend.open(), { keyring });
           return store;

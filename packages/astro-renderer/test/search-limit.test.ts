@@ -33,7 +33,8 @@ describe("SearchLimiter", () => {
     const limiter = new SearchLimiter();
     const v4 = await limiter.clientKey("203.0.113.7");
     expect(v4).toMatch(/^[0-9a-f]{24}$/);
-    expect(v4).not.toContain("203");
+    // hex may hold "203" by chance (about 1 in 190); the address itself never
+    expect(v4).not.toContain("203.0.113");
     expect(await limiter.clientKey("203.0.113.7")).toBe(v4);
     expect(await limiter.clientKey("::ffff:203.0.113.7")).toBe(v4);
     expect(await limiter.clientKey("198.51.100.1")).not.toBe(v4);

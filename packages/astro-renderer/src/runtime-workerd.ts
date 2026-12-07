@@ -29,6 +29,7 @@ import { type OriginTrialSetting, parseOriginTrialSetting } from "./origin-trial
 import { PREVIEW_PARAM, type Resolution, SiteResolver } from "./resolver.ts";
 import type { GraphSource } from "./source.ts";
 import { markInvalidPreview } from "./status-serve.ts";
+import { parseWebmcpVar } from "./webmcp.ts";
 
 /** RFC-0029 §3: `AI_SEARCH`, `SEARCH_BUCKET` and `CLOUDHAL_SEARCH_*` turn on semantic search. */
 export interface SiteWorkerEnv extends AiSearchEnv {
@@ -44,6 +45,8 @@ export interface SiteWorkerEnv extends AiSearchEnv {
   CLOUDHAL_FORMS_KEY?: string;
   /** RFC-0056 §5: `cloudhal.json` `agents.originTrialToken`, written by `cloudhal deploy`. */
   CLOUDHAL_ORIGIN_TRIAL?: string;
+  /** RFC-0056 §3: `cloudhal.json` `agents.webmcp` (`on`/`off`), written by `cloudhal deploy`. */
+  CLOUDHAL_WEBMCP?: string;
 }
 
 /** Minimal shape of the Astro global the page passes in. */
@@ -266,6 +269,11 @@ export { CACHE_TAG_PREFIX } from "./cache-tags.ts";
 /** RFC-0056 §5: the Worker var `CLOUDHAL_ORIGIN_TRIAL` (`origin-trial.ts`). */
 export function originTrialSetting(): OriginTrialSetting | undefined {
   return parseOriginTrialSetting((env as unknown as SiteWorkerEnv).CLOUDHAL_ORIGIN_TRIAL);
+}
+
+/** RFC-0056 §3: the Worker var `CLOUDHAL_WEBMCP`, the default of sites without the setting. */
+export function webmcpDefault(): boolean {
+  return parseWebmcpVar((env as unknown as SiteWorkerEnv).CLOUDHAL_WEBMCP);
 }
 
 /**

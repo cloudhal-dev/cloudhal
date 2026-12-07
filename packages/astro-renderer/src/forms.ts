@@ -25,6 +25,7 @@ import {
   type FormPipelineDeps,
   type FormSettings,
   FormSpecCache,
+  type FormsKeyEnv,
   type FormTransports,
   formChallengeResponse,
   formKeyring,
@@ -32,6 +33,7 @@ import {
   handleFormChallenge,
   handleFormConfirm,
   handleFormPost,
+  keyringInputOf,
   type PublishedNodes,
 } from "@cloudhal/forms";
 import type { SqlFormStore } from "@cloudhal/forms/sql";
@@ -57,8 +59,13 @@ export const usableFormsKey = (secret: string | undefined): secret is string =>
 
 export interface SiteFormsOptions {
   readonly siteId: string;
-  /** `CLOUDHAL_FORMS_KEY` (key rotation is a later step: one key, version 1). */
+  /** `CLOUDHAL_FORMS_KEY`. */
   readonly secret: string | undefined;
+  /**
+   * #546: after a rotation, `CLOUDHAL_FORMS_KEY_PREVIOUS` and `CLOUDHAL_FORMS_KEY_VERSION`: open
+   * challenges, confirmation links and stored secrets of the previous key still work.
+   */
+  readonly rotation?: FormsKeyEnv | undefined;
   /** The settings store; it gets the keyring to open the stored secrets. */
   readonly store: (keyring: FormKeyring) => Promise<SqlFormStore>;
   readonly site: () => Promise<Site | undefined>;
@@ -134,7 +141,7 @@ export class SiteForms {
   }
 
   #keyring(): Promise<FormKeyring> {
-    this.#ring ??= formKeyring({ key: this.#o.secret as string });
+    this.#ring ??= formKeyring(keyringInputOf(this.#o.secret as string, this.#o.rotation));
     this.#ring.catch(() => {
       this.#ring = undefined;
     });
@@ -210,6 +217,7 @@ export class SiteForms {
       now: this.#now,
       settings: async () => settings,
       keys: ring.keys,
+      ...(ring.previous ? { previousKeys: ring.previous.keys } : {}),
       limiter: this.#limit(settings.rate),
       replay: this.#replay,
       resolve: (ref) => this.#resolve(ref),

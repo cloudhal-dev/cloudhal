@@ -21,6 +21,7 @@ import {
   type CommentsDeployment,
   DEFAULT_SCHEDULES_DEPLOYMENT,
   type DeploymentNames,
+  type FormsDeployment,
   type ObservabilityDeployment,
   readExistingIds,
   readExistingVars,
@@ -58,6 +59,7 @@ import {
   commentsRateLimitDeployment,
   DEFAULT_QUERY_BUDGET,
   decideAnalytics,
+  formsDeployment,
   jurisdictionChooser,
   observabilityOf,
   rateLimitDeployment,
@@ -275,6 +277,12 @@ export interface SiteConfigInput {
   observability: ObservabilityDeployment;
 }
 
+/** `cloudhal.json` `forms` as `siteWorkerConfig`'s option, when there is one (#513). */
+function formsOf(cfg: DeployContext["cfg"], name: string): { forms?: FormsDeployment } {
+  const forms = formsDeployment(cfg, name);
+  return forms ? { forms } : {};
+}
+
 /** 3a. the site Worker's config (RFC-0034 §4–5: with the other sites it serves), written as today. */
 export async function siteConfigFor(ctx: DeployContext, input: SiteConfigInput) {
   const { options, cfg, site } = ctx;
@@ -290,6 +298,7 @@ export async function siteConfigFor(ctx: DeployContext, input: SiteConfigInput) 
     comments: input.comments,
     observability: input.observability,
     ...(cfg.agents ? { agents: cfg.agents } : {}),
+    ...formsOf(cfg, input.withIds.name),
   });
   await writeWranglerConfig(
     siteConfigPath(options.projectDir),

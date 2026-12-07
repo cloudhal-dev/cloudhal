@@ -1321,6 +1321,34 @@ export const en = {
       saved: "Appearance saved",
       failed: "Could not save the appearance",
     },
+    /** RFC-0056 §3: the site setting agents.webmcp. "Browser agents" are the AI agents in readers' browsers (Gemini in Chrome, Claude in Chrome). Keep "search_site", "Permissions-Policy: tools=(self)" and "cloudhal.json" as written. */
+    browserAgents: {
+      title: "Browser agents",
+      description:
+        "When on, the site's published forms become tools your readers' browser agents can fill in (the reader still reviews and sends them), pages offer the read-only search_site tool, and pages send Permissions-Policy: tools=(self).",
+      legend: "Tools for browser agents",
+      choices: {
+        deployment: "Follow the deployment",
+        on: "On",
+        off: "Off",
+      },
+      hints: {
+        deployment:
+          "Follows the deployment setting (cloudhal.json). This site has no setting of its own.",
+        on: "Offer forms and site search as tools on this site, whatever the deployment says.",
+        off: "Offer no tools on this site, whatever the deployment says.",
+      },
+      /** The badge beside the title: the saved setting. */
+      badges: {
+        deployment: "Deployment setting",
+        on: "On",
+        off: "Off",
+      },
+      publishHint: "A saved change reaches the site at its next publish.",
+      docs: "Sites and browser agents",
+      saved: "Browser agent setting saved",
+      failed: "Could not save the browser agent setting",
+    },
     /** RFC-0038 §5: where each collection's entries live (the part of the address before the slug). */
     collections: {
       description:

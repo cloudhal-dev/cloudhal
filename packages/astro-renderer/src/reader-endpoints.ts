@@ -39,6 +39,9 @@ export interface ReaderEnv {
    * answer `404` and Forms draw disabled.
    */
   CLOUDHAL_FORMS_KEY?: string;
+  /** #546: the key before a rotation, and the current key's version (see `FormsKeyEnv`). */
+  CLOUDHAL_FORMS_KEY_PREVIOUS?: string;
+  CLOUDHAL_FORMS_KEY_VERSION?: string;
   /** Optional Workers Rate Limiting binding for form posts, keyed by `formRateLimitKey`. */
   FORMS_RL?: CommentsRateLimit;
   /** `send_email` binding for `mailbox` destinations (verified recipients only). */
@@ -149,6 +152,7 @@ export class ReaderEndpoints {
     const forms = new SiteForms({
       siteId,
       secret: env.CLOUDHAL_FORMS_KEY,
+      rotation: env,
       store: async (keyring) => {
         store ??= new SqlFormStore(sql(), { keyring });
         return store;

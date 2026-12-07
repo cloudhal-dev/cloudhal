@@ -10,10 +10,11 @@
 import path from "node:path";
 import type { ReleaseManifest } from "@cloudhal/release-verify";
 import { BROWSER_FLAGS, browserAdminBindings, browserServices } from "./browser-sidecar.ts";
+import { formsKeyBindings } from "./forms-keys.ts";
 import { FRONT_WORKER_SOURCE } from "./front-worker.ts";
 import { metricsBindings, otlpService } from "./otel.ts";
 import type { SelfhostSettings } from "./settings.ts";
-import { smtpAdminBindings, smtpServices } from "./smtp-service.ts";
+import { smtpAdminBindings, smtpServices, smtpSiteBindings } from "./smtp-service.ts";
 
 /** The compatibility date of workerd's own bundled Workers (D1, R2, cron). */
 const BUILTIN_DATE = "2026-11-01";
@@ -150,6 +151,7 @@ export function workerdConfig(input: ConfigInput): string {
       siteId,
       ...Object.entries(s.adminVars).map(([k, v]) => text(k, v)),
       ...smtpAdminBindings(s),
+      ...formsKeyBindings(s.formsKey),
       ...browserAdminBindings(s.browser),
       ...metricsBindings(s.metricsToken),
     ],
@@ -161,6 +163,8 @@ export function workerdConfig(input: ConfigInput): string {
       R2,
       `(name = "ASSETS", service = (name = "site-assets", entrypoint = "AssetWorker"))`,
       siteId,
+      ...smtpSiteBindings(s),
+      ...formsKeyBindings(s.formsKey),
     ],
   });
   const cron = m.bindingTemplates.admin.cron ?? "* * * * *";

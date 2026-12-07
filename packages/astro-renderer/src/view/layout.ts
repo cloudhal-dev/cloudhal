@@ -4,6 +4,7 @@
  * package layout cannot import from the project (design settings, icon drawings, font preloads).
  */
 
+import { agentTools } from "../agent-tools.ts";
 import { gateNotice } from "../gates.ts";
 import type { VirtualCloudhalConfig } from "../integration.ts";
 import type { Alternate } from "../locales.ts";
@@ -26,6 +27,8 @@ export interface LayoutInput {
   readonly origin: string;
   readonly t: ViewStrings;
   readonly theme: Pick<ViewOptions, "themeSettings" | "iconSet">;
+  /** RFC-0056: whether this render offers WebMCP (`webmcpOn`). */
+  readonly webmcp: boolean;
 }
 
 export function layoutProps(input: LayoutInput): ViewLayoutProps {
@@ -66,6 +69,8 @@ export function layoutProps(input: LayoutInput): ViewLayoutProps {
       t,
     }),
     search,
+    // RFC-0056 §4: `search_site` where WebMCP is on and search answers (as the form above).
+    agentTools: agentTools({ webmcp: input.webmcp, search: search !== undefined }),
     motion: route.kind === "page" ? route.page.motion : undefined,
     chrome: menus.chrome,
     menus: menus.menus,
