@@ -39,6 +39,7 @@ import { claimTools } from "./live-claim-tools.ts";
 import { planTools } from "./live-plan-tools.ts";
 import { stopTools } from "./live-stop.ts";
 import { liveTools } from "./live-tools.ts";
+import { withRoomWrites } from "./live-writes.ts";
 import { menuTools } from "./menu-tools.ts";
 import { pageRemovalTools, siteAndPageTools } from "./page-tools.ts";
 import { permalinkTools } from "./permalink-tools.ts";
@@ -124,11 +125,15 @@ export function defineTools(options: FieldTypeOptions = {}): ToolDefinition[] {
     ...claimTools(),
     ...planTools(),
     ...stopTools(),
-  ].map((t) => ({
-    ...t,
-    inputSchema: relaxImageRefs(hoistDefs(t.inputSchema)),
-    outputSchema: hoistDefs(t.outputSchema),
-  }));
+  ].map((tool) => {
+    // RFC-0058 §6a.3: at `coordination`, agents' node writes go through the node's live room.
+    const t = withRoomWrites(tool);
+    return {
+      ...t,
+      inputSchema: relaxImageRefs(hoistDefs(t.inputSchema)),
+      outputSchema: hoistDefs(t.outputSchema),
+    };
+  });
 }
 
 export function toolPolicies(tools: ToolDefinition[]): ToolPolicy[] {

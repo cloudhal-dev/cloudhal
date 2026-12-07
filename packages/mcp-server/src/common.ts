@@ -276,6 +276,11 @@ export interface ToolContext {
   /** RFC-0058 §3: the channel and client the call came through (`mcp Claude`, `schedule`). */
   client?: string | undefined;
   /**
+   * RFC-0058 §6a.3: shared by every copy of the call's context; a write its node's room
+   * sequenced sets `roomTouched` (the room showed it in presence, so the server touches no more).
+   */
+  liveCall?: { roomTouched?: boolean } | undefined;
+  /**
    * Set by `runTool` for a `handlesApproval` tool whose decision waits for a person: the handler
    * files the request itself (or takes the `auto` low-risk path).
    */

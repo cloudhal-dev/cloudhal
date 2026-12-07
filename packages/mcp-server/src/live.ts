@@ -20,6 +20,8 @@ import type {
   CoordRequest,
   LiveRun,
   NodeRollup,
+  RoomWriteAnswer,
+  RoomWriteRequest,
   ToolCall,
 } from "@cloudhal/core-ts/live";
 import type { ToolContext } from "./common.ts";
@@ -77,6 +79,12 @@ export interface LiveRooms {
    * from now on (`run_stopped`). `runIds` is the run and its child runs.
    */
   stop?(siteId: string, runIds: string[], by: LiveActor): Promise<void>;
+  /**
+   * Phase B4a (§6a.3): one write call for the node's room to sequence (`writeInRoom`). Refusals
+   * are answers; a throw means the room did not answer (`room_unavailable`). A runtime without it
+   * writes to the store as before.
+   */
+  write?(siteId: string, node: LiveNode, request: RoomWriteRequest): Promise<RoomWriteAnswer>;
   /** The memory to use instead of the isolate's (tests). */
   readonly memory?: LiveMemory | undefined;
 }

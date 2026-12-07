@@ -17,6 +17,7 @@
     ".": "./src/index.ts",
     "./tools": "./src/tools.ts",
     "./body": "./src/body-tools.ts",
+    "./live-room": "./src/live-room.ts",
     "./analytics": "./src/analytics-reports.ts",
     "./comments": "./src/comments.ts",
     "./schedules": "./src/schedules.ts",
@@ -71,6 +72,10 @@
       "./body": {
         "types": "./dist/src/body-tools.d.ts",
         "default": "./dist/src/body-tools.js"
+      },
+      "./live-room": {
+        "types": "./dist/src/live-room.d.ts",
+        "default": "./dist/src/live-room.js"
       },
       "./analytics": {
         "types": "./dist/src/analytics-reports.d.ts",
