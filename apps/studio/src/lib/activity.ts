@@ -94,6 +94,14 @@ export const KNOWN_TOOLS = [
   "open_run",
   "close_run",
   "get_activity",
+  // RFC-0058 §6 claims, planned work and Stop
+  "claim_work",
+  "renew_claim",
+  "release_claim",
+  "takeover_claim",
+  "plan_work",
+  "update_work",
+  "stop_run",
 ] as const;
 export type KnownTool = (typeof KNOWN_TOOLS)[number];
 

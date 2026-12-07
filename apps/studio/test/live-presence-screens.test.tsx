@@ -103,9 +103,9 @@ describe("the dashboard's Now card", () => {
 });
 
 describe("Site settings › Live presence", () => {
-  const settings = (live: string, rev: number) => ({
+  const settings = (live: string, rev: number, levels = ["off", "presence", "coordination"]) => ({
     status: 200,
-    body: { settings: { siteId: "site_1", live, rev }, levels: ["off", "presence"] },
+    body: { settings: { siteId: "site_1", live, rev }, levels },
   });
 
   it("saves the level with its rev", async () => {
@@ -121,6 +121,28 @@ describe("Site settings › Live presence", () => {
       expect(bodyOf(fetch, "PUT", SETTINGS)).toEqual({ live: "presence", rev: 3 }),
     );
     expect(await screen.findByText("On")).toBeInTheDocument();
+  });
+
+  it("offers coordination where the server knows it (RFC-0058 B3)", async () => {
+    const fetch = serve(
+      ...asRole("administrator"),
+      on("GET", SETTINGS, settings("presence", 4)),
+      on("PUT", SETTINGS, { status: 200, body: settings("coordination", 5).body }),
+    );
+    render(wrap(<LiveSettingsSection siteId="site_1" />));
+    fireEvent.click(await screen.findByRole("radio", { name: /Presence and coordination/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(bodyOf(fetch, "PUT", SETTINGS)).toEqual({ live: "coordination", rev: 4 }),
+    );
+    expect(await screen.findByText("Coordinating")).toBeInTheDocument();
+  });
+
+  it("offers only the levels an older server knows", async () => {
+    serve(...asRole("administrator"), on("GET", SETTINGS, settings("off", 1, ["off", "presence"])));
+    render(wrap(<LiveSettingsSection siteId="site_1" />));
+    expect(await screen.findByRole("radio", { name: /Show who's here/ })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Presence and coordination/ })).toBeNull();
   });
 
   it("is read-only below Administrator", async () => {

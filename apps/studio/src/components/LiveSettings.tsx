@@ -1,7 +1,7 @@
 /**
- * Site settings › Live presence (RFC-0058 §11, phase A7): the site's `live` setting, `off` (the
- * default, Studio as before) or `presence` (who else is on a page or article, in lists and on the
- * dashboard). Saved with `rev` (CAS, 409 `conflict`) by Administrators (`site:settings`); turning
+ * Site settings › Live presence (RFC-0058 §11, phases A7 and B3): the site's `live` setting, `off`
+ * (the default, Studio as before), `presence` (who else is on a page or article, in lists and on
+ * the dashboard) or `coordination` (presence, plus claims, planned work, Stop and Take over). Saved with `rev` (CAS, 409 `conflict`) by Administrators (`site:settings`); turning
  * it off is the live workspace's own rollback.
  */
 import { Badge, Banner, Button, Radio, SkeletonLine } from "@cloudhal/ui";
@@ -21,8 +21,8 @@ import { useGate } from "./useMe.ts";
 /** The section's id in the settings table of contents (`#live` deep links land here). */
 export const LIVE_SETTINGS_SECTION = "live";
 
-const CHOICES: readonly LiveLevel[] = ["off", "presence"];
-const BADGES = { off: "secondary", presence: "success" } as const;
+const CHOICES: readonly LiveLevel[] = ["off", "presence", "coordination"];
+const BADGES = { off: "secondary", presence: "success", coordination: "success" } as const;
 
 const liveKey = (siteId: string) => ["live", siteId, "settings"] as const;
 const isChoice = (value: string | undefined): value is LiveLevel =>
