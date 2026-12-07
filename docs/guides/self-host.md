@@ -117,6 +117,8 @@ location / {
 | `CLOUDHAL_FORMS_MAIL_TO` | The only addresses reader forms may mail, comma-separated, at most 50 ([form mail](#form-mail)). Recommended. |
 | `CLOUDHAL_FORMS_NEWSLETTER` | `true`: newsletter Forms mail their confirmation link to the address the reader typed ([form mail](#form-mail)). |
 | `CLOUDHAL_AGENT_UPLOADS`, `CLOUDHAL_AGENT_UPLOAD_BYTES` | `off` turns agents' upload links off; a cap per file in bytes (default 25 MB, at most 100 MB). |
+| `CLOUDHAL_WEBMCP` | `on` or `off`: whether sites without their own setting offer their Forms and search to browser agents as WebMCP tools ([sites and browser agents](../agents/sites-and-browser-agents.md)), as `cloudhal.json` `agents.webmcp` does on Cloudflare. Unset, off. A site's own setting in Studio always wins. |
+| `CLOUDHAL_ORIGIN_TRIAL` | Optional: a Chrome origin-trial token for WebMCP, or a JSON object from hostname to token, as `cloudhal.json` `agents.originTrialToken` takes it. The site's pages draw it in their head. |
 | `CLOUDHAL_CATALOG_UNKNOWN` | `keep`: writes that add a component name the site does not know keep it and report it instead of the 422 `unknown_component` ([upgrading](../start/upgrading.md#upgrade-a-project)). Until the next minor release. |
 | `CLOUDHAL_SMTP_URL` | The SMTP server for invites and password resets ([mail](#mail)): `smtp://user:password@host:587` (STARTTLS) or `smtps://…:465`. `_FILE` works too. Unset, mail is off. |
 | `CLOUDHAL_MAIL_FROM`, `CLOUDHAL_MAIL_FROM_NAME` | The one sender address mail goes out from, and its display name. The address is required with `CLOUDHAL_SMTP_URL`. |

@@ -165,6 +165,8 @@ export function workerdConfig(input: ConfigInput): string {
       siteId,
       ...smtpSiteBindings(s),
       ...formsKeyBindings(s.formsKey),
+      // #550: RFC-0056's browser-agent vars, as `cloudhal deploy` writes them on the site Worker.
+      ...Object.entries(s.siteVars).map(([k, v]) => text(k, v)),
     ],
   });
   const cron = m.bindingTemplates.admin.cron ?? "* * * * *";

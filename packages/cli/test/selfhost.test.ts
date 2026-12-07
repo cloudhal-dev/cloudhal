@@ -122,6 +122,32 @@ describe("selfhost settings", () => {
       CLOUDHAL_AGENT_UPLOADS: "off",
     });
   });
+
+  it("passes RFC-0056's browser-agent vars to the site Worker only when set, and checks them (#550)", () => {
+    expect(readSettings(ENV).siteVars).toEqual({});
+    const token = "A".repeat(40);
+    const map = JSON.stringify({ "www.example.com": token, "example.org": `${token}==` });
+    expect(
+      readSettings({ ...ENV, CLOUDHAL_WEBMCP: "on", CLOUDHAL_ORIGIN_TRIAL: token }).siteVars,
+    ).toEqual({ CLOUDHAL_WEBMCP: "on", CLOUDHAL_ORIGIN_TRIAL: token });
+    expect(readSettings({ ...ENV, CLOUDHAL_ORIGIN_TRIAL: map }).siteVars).toEqual({
+      CLOUDHAL_ORIGIN_TRIAL: map,
+    });
+    expect(readSettings({ ...ENV, CLOUDHAL_WEBMCP: "off" }).adminVars).not.toHaveProperty(
+      "CLOUDHAL_WEBMCP",
+    );
+    for (const [env, problem] of [
+      [{ CLOUDHAL_WEBMCP: "yes" }, /CLOUDHAL_WEBMCP: on or off/],
+      [{ CLOUDHAL_ORIGIN_TRIAL: "not a token" }, /CLOUDHAL_ORIGIN_TRIAL is not a token/],
+      [{ CLOUDHAL_ORIGIN_TRIAL: "A".repeat(6145) }, /longer than 6144/],
+      [{ CLOUDHAL_ORIGIN_TRIAL: "{nope" }, /not a JSON object/],
+      [{ CLOUDHAL_ORIGIN_TRIAL: "[]" }, /is not a token/],
+      [{ CLOUDHAL_ORIGIN_TRIAL: "{}" }, /names 1 to 50 hostnames/],
+      [{ CLOUDHAL_ORIGIN_TRIAL: JSON.stringify({ "WWW.example.com": token }) }, /lower-case/],
+      [{ CLOUDHAL_ORIGIN_TRIAL: JSON.stringify({ "example.com": 1 }) }, /\["example.com"\] is not/],
+    ] as const)
+      expect(() => readSettings({ ...ENV, ...env })).toThrow(problem);
+  });
 });
 
 async function extracted() {
@@ -395,6 +421,8 @@ describe("selfhost workerd config", () => {
         CLOUDHAL_BASE_URL: "https://studio.example.com",
         OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel:4318/v1/traces",
         CLOUDHAL_AUTOMATIONS: "off",
+        CLOUDHAL_WEBMCP: "on",
+        CLOUDHAL_ORIGIN_TRIAL: "QUJD",
       }),
     });
     expect(proxied).toContain('forwardedProtoHeader = "X-Forwarded-Proto"');
@@ -402,6 +430,14 @@ describe("selfhost workerd config", () => {
     expect(proxied).toContain('tracing = (otlp = "otlp")');
     expect(proxied).toContain('external = (address = "otel:4318"');
     expect(proxied).toContain('(name = "CLOUDHAL_AUTOMATIONS", text = "off")');
+    // #550: the browser-agent vars go to the site Worker alone
+    for (const binding of [
+      '(name = "CLOUDHAL_WEBMCP", text = "on")',
+      '(name = "CLOUDHAL_ORIGIN_TRIAL", text = "QUJD")',
+    ]) {
+      expect(c).not.toContain(binding);
+      expect(proxied.split(binding)).toHaveLength(2);
+    }
   });
 
   it("derives one Durable Object key per class, never from anything that changes", () => {
