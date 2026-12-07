@@ -15,6 +15,7 @@
  * another room or not signed by the key reads as nothing.
  */
 import { isValid, type LiveActor } from "@cloudhal/core-contracts";
+import { isLiveRole, type LiveRole } from "./claim-rules.ts";
 
 export type LiveAccess = "edit" | "view";
 export type LivePurpose = "join" | "actor";
@@ -47,6 +48,10 @@ export interface SignedActor {
   conn?: string;
   /** A join: when the connection must rejoin (RFC-0058 §2, every 15 minutes). */
   until?: number;
+  /** A join: the person's role on the site (exclusive claims and takeover need editor or above). */
+  role?: LiveRole;
+  /** A join: the site's `live` level reached `coordination` (claims, plans, Stop, Take over). */
+  coordination?: boolean;
 }
 
 /** How long a signed actor header is good for. */
@@ -193,6 +198,9 @@ function isJoinClaims(v: unknown): v is JoinClaims {
   );
 }
 
+const isPerson = (actor: unknown): boolean =>
+  typeof actor === "object" && actor !== null && (actor as { kind?: unknown }).kind === "human";
+
 function isSignedActor(v: unknown): v is SignedActor {
   if (typeof v !== "object" || v === null) return false;
   const c = v as Record<string, unknown>;
@@ -200,6 +208,9 @@ function isSignedActor(v: unknown): v is SignedActor {
   if (c.jti !== undefined && !(typeof c.jti === "string" && JTI.test(c.jti))) return false;
   if (c.conn !== undefined && !(typeof c.conn === "string" && CONN.test(c.conn))) return false;
   if (c.until !== undefined && !isTime(c.until)) return false;
+  // A role is a person's only (§6): never signed for an agent.
+  if (c.role !== undefined && !(isLiveRole(c.role) && isPerson(c.actor))) return false;
+  if (c.coordination !== undefined && typeof c.coordination !== "boolean") return false;
   return isLiveActor(c.actor);
 }
 

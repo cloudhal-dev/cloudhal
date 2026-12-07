@@ -15,7 +15,13 @@
  */
 import type { LiveActor, LiveLocator, LivePresence } from "@cloudhal/core-contracts";
 import { type LiveLevel, LiveSettingsStore } from "@cloudhal/core-ts";
-import type { LiveRun, NodeRollup, ToolCall } from "@cloudhal/core-ts/live";
+import type {
+  CoordAnswer,
+  CoordRequest,
+  LiveRun,
+  NodeRollup,
+  ToolCall,
+} from "@cloudhal/core-ts/live";
 import type { ToolContext } from "./common.ts";
 
 /** A touch never holds a tool call up longer than this (§3). */
@@ -60,6 +66,17 @@ export interface LiveRooms {
   closeRun(siteId: string, runId: string): Promise<void>;
   room(siteId: string, node: LiveNode): Promise<RoomView>;
   lobby(siteId: string): Promise<LobbyView>;
+  /**
+   * Phase B (§6, §6a.4–5): one room API request to the node's room (claims, work items, Take
+   * over, its view). Refusals are answers; a throw means the room did not answer. A runtime
+   * without it answers the claim tools `room_unavailable`.
+   */
+  coord?(siteId: string, node: LiveNode, request: CoordRequest): Promise<CoordAnswer>;
+  /**
+   * Stop (§6): every room of the site showing one of `runIds` ends their claims and refuses them
+   * from now on (`run_stopped`). `runIds` is the run and its child runs.
+   */
+  stop?(siteId: string, runIds: string[], by: LiveActor): Promise<void>;
   /** The memory to use instead of the isolate's (tests). */
   readonly memory?: LiveMemory | undefined;
 }

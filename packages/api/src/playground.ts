@@ -178,6 +178,8 @@ export const PLAYGROUND_ALLOW: ReadonlySet<string> = new Set([
   `GET ${S}/live/:kind/:nodeId`,
   `POST ${S}/live/:kind/:nodeId/join`,
   `POST ${S}/live/:kind/:nodeId/frames`,
+  `POST ${S}/live/runs/:runId/stop`,
+  `POST ${S}/live/:kind/:nodeId/claims/:claimId/takeover`,
   `GET ${S}/chrome`,
   `PUT ${S}/chrome`,
   `GET ${S}/design`,

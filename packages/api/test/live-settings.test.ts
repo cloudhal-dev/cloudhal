@@ -81,7 +81,7 @@ describe("the live setting over REST (RFC-0058 §11)", () => {
     expect(first.status).toBe(200);
     expect(first.body).toEqual({
       settings: { siteId, live: "off", rev: 0 },
-      levels: ["off", "presence"],
+      levels: ["off", "presence", "coordination"],
     });
     const put = await call("PUT", base, { live: "presence", rev: 0 });
     expect(put.status).toBe(200);
@@ -103,6 +103,9 @@ describe("the live setting over REST (RFC-0058 §11)", () => {
       decision: "allow",
       input: { live: "presence", from: "off", rev: 1 },
     });
+    // RFC-0058 B3: `coordination` comes after `presence`.
+    const on = await call("PUT", base, { live: "coordination", rev: 1 });
+    expect(on.body.settings).toMatchObject({ live: "coordination", rev: 2 });
   });
 });
 

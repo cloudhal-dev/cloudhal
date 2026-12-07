@@ -7,11 +7,22 @@
  *
  * `MemoryLiveRooms` serves both sides of a Node server: the `/live` routes (`stream`, `frame`,
  * `lobby` of `LiveHub`; `@cloudhal/api/node`'s `nodeLive()` adds the WebSocket upgrade) and the
- * MCP server's `LiveRooms` (`mcp`: agents' touches and runs, `get_activity`), so a local agent's
- * calls show in a local Studio as they do on Cloudflare. Nothing here is stored: a restart forgets
- * presence, as a Durable Object's eviction does.
+ * MCP server's `LiveRooms` (`mcp`: agents' touches and runs, `get_activity`, and phase B's room
+ * API: claims, work items, Stop and Take over), so a local agent's calls show in a local Studio as
+ * they do on Cloudflare.
+ *
+ * Phase B3: each room keeps a `Coordination` (claims and the work board) beside its presence. On
+ * Node the room's storage is the process's memory: the process that runs the rooms is the one that
+ * holds them, so a restart forgets claims and plans as a Durable Object's lost storage would (§9:
+ * claims lost with a room's storage simply expire). A room with claims or work items stays until
+ * they are gone.
  */
+import type { LiveWelcomeFrame } from "@cloudhal/core-contracts";
 import {
+  applyInRoom,
+  type CoordAnswer,
+  Coordination,
+  type CoordRequest,
   FLUSH_MS,
   FrameRate,
   JOIN_TOKEN_TTL_MS,
@@ -23,8 +34,16 @@ import {
   parseClientFrame,
   ReplayCache,
   ROOM_PEOPLE_CAP,
+  receiveInRoom,
+  stopInRoom,
 } from "@cloudhal/core-ts/live";
-import type { LiveRooms, LiveTouch, LobbyView, RoomView } from "@cloudhal/mcp-server/tools";
+import type {
+  LiveNode,
+  LiveRooms,
+  LiveTouch,
+  LobbyView,
+  RoomView,
+} from "@cloudhal/mcp-server/tools";
 import type { LiveJoin, LiveRoomRef, LiveSender, LiveStream, LiveTarget } from "./hub.ts";
 import {
   admitFrame,
@@ -47,12 +66,20 @@ export type FrameAnswer =
 export type Admission = "ok" | "used" | "full";
 
 const keyOf = (ref: LiveRoomRef) => `${ref.siteId}:${ref.kind}:${ref.nodeId}`;
+const refOf = (siteId: string, node: LiveNode): LiveRoomRef => ({
+  siteId,
+  kind: node.kind,
+  nodeId: node.id,
+});
 
 function newConn(join: LiveJoin, peer: LivePeer): MemoryConn {
   return {
     peer,
+    actor: join.actor,
     actorId: join.actor.id,
     access: join.access,
+    role: join.role,
+    coordination: join.coordination === true,
     until: join.until,
     noticed: false,
     rate: new FrameRate(),
@@ -72,6 +99,7 @@ function connFor(
 class MemoryRoom {
   readonly ref: LiveRoomRef;
   readonly core: PresenceRoom;
+  readonly coord: Coordination;
   readonly conns = new Map<string, MemoryConn>();
   readonly #host: MemoryLiveRooms;
   readonly #now: () => number;
@@ -85,6 +113,12 @@ class MemoryRoom {
       siteId: ref.siteId,
       node: { kind: ref.kind, id: ref.nodeId },
       now,
+    });
+    this.coord = new Coordination({
+      siteId: ref.siteId,
+      node: { kind: ref.kind, id: ref.nodeId },
+      now,
+      nextSeq: () => this.core.nextSeq(),
     });
     this.#wakeup = new Wakeup(() => this.#tick(), now);
   }
@@ -109,9 +143,19 @@ class MemoryRoom {
     if (verdict.kind === "slow_down")
       return { status: 429, error: "slow_down", retryAfterMs: verdict.retryAfterMs };
     if (verdict.kind === "close") return { status: 429, error: "slow_down" };
-    // Phase A's client frames (`hello`, `presence`) are a viewer's too; later kinds need edit.
+    // `hello` and `presence` are a viewer's too; claim frames need edit (the coordination says).
     const result = this.core.receive(connId, text);
-    if (result.ok && result.reply) conn.peer.send(JSON.stringify(result.reply));
+    if (result.ok && result.reply) conn.peer.send(JSON.stringify(this.#welcome(result.reply)));
+    else if (result.ok && result.claim) {
+      const sender = { actor: conn.actor, access: conn.access, coordination: conn.coordination };
+      const rejected = receiveInRoom(
+        this.core,
+        this.coord,
+        conn.role ? { ...sender, role: conn.role } : sender,
+        result.claim,
+      );
+      if (rejected) conn.peer.send(JSON.stringify(rejected));
+    } else if (result.ok) this.coord.touch(conn.actor);
     else if (!result.ok && result.problem === "not_joined") {
       this.conns.delete(connId);
       conn.peer.close(1012, "rejoin");
@@ -135,6 +179,19 @@ class MemoryRoom {
     return { seq: this.core.seq, presence: this.core.presence(), runs: this.core.runs() };
   }
 
+  /** One room API request (phase B); an agent's call touches presence in the same request. */
+  apply(request: CoordRequest): CoordAnswer {
+    const node = { siteId: this.ref.siteId, node: { kind: this.ref.kind, id: this.ref.nodeId } };
+    const answer = applyInRoom(this.core, this.coord, node, request);
+    this.changed();
+    return answer;
+  }
+
+  /** The `welcome` with the claims and the work board. */
+  #welcome(reply: LiveWelcomeFrame): LiveWelcomeFrame {
+    return { ...reply, ...this.coord.welcome() };
+  }
+
   /** Something changed: the next batch goes out within `FLUSH_MS`. */
   changed(): void {
     this.#wakeup.at(this.#now() + FLUSH_MS);
@@ -149,8 +206,13 @@ class MemoryRoom {
   #tick(): void {
     const now = this.#now();
     const { frames, close } = this.core.flush();
-    const texts = frames.map((f) => JSON.stringify(f));
+    const coordination = this.coord.flush();
+    const texts = [...frames, ...coordination.frames].map((f) => JSON.stringify(f));
     for (const conn of this.conns.values()) for (const text of texts) conn.peer.send(text);
+    for (const { actorId, frame } of coordination.notices) {
+      const text = JSON.stringify(frame);
+      for (const conn of this.conns.values()) if (conn.actorId === actorId) conn.peer.send(text);
+    }
     for (const connId of close) {
       const conn = this.conns.get(connId);
       this.conns.delete(connId);
@@ -160,8 +222,8 @@ class MemoryRoom {
     for (const connId of rejoin.closed) this.core.leave(connId);
     const rollup = this.core.takeRollup();
     if (rollup) this.#host.pushRollup(rollup);
-    const wake = earliest(this.core.nextWake(), rejoin.wake);
-    if (wake === undefined && this.conns.size === 0 && this.core.size === 0)
+    const wake = earliest(earliest(this.core.nextWake(), rejoin.wake), this.coord.nextWake());
+    if (wake === undefined && this.conns.size === 0 && this.core.size === 0 && this.coord.empty)
       this.#host.dropRoom(this);
     else this.#wakeup.at(wake);
   }
@@ -261,6 +323,14 @@ export class MemoryLiveRooms {
           runs: [],
         },
       lobby: async (siteId) => this.lobbyView(siteId),
+      coord: async (siteId, node, request) => this.#room(refOf(siteId, node)).apply(request),
+      stop: async (siteId, runIds, by) => {
+        for (const room of this.#rooms.values()) {
+          if (room.ref.siteId !== siteId) continue;
+          stopInRoom(room.core, room.coord, by, runIds);
+          room.changed();
+        }
+      },
     };
   }
 
@@ -351,6 +421,9 @@ export class MemoryLiveRooms {
   #touch(touch: LiveTouch): boolean {
     const { at } = touch;
     const room = this.#room({ siteId: at.siteId, kind: at.node.kind, nodeId: at.node.id });
+    // A stopped run's calls no longer show (§6: Stop refuses the run from now on).
+    if (room.coord.isStopped(touch.actor.runId)) return false;
+    room.coord.touch(touch.actor);
     const ok = room.core.touch(touch.actor, at, touch.call, touch.run);
     room.changed();
     return ok;

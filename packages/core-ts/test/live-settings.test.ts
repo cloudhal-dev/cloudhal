@@ -59,7 +59,7 @@ describe("LiveSettingsStore (RFC-0058 §11)", () => {
   it("reads a level a later release wrote as the highest one known here", async () => {
     const { sql, live } = await store();
     await sql.run(
-      "INSERT INTO live_settings (site_id, live, rev, updated_at, updated_by) VALUES ('site_a', 'coordination', 3, 'x', 'y')",
+      "INSERT INTO live_settings (site_id, live, rev, updated_at, updated_by) VALUES ('site_a', 'bodies', 3, 'x', 'y')",
     );
     expect(await live.level("site_a")).toBe(LIVE_LEVELS[LIVE_LEVELS.length - 1]);
     await sql.close();
@@ -69,5 +69,8 @@ describe("LiveSettingsStore (RFC-0058 §11)", () => {
     expect(liveAtLeast("presence", "off")).toBe(true);
     expect(liveAtLeast("off", "presence")).toBe(false);
     expect(liveAtLeast("presence", "presence")).toBe(true);
+    // RFC-0058 B3: `coordination` comes after `presence`.
+    expect(liveAtLeast("coordination", "presence")).toBe(true);
+    expect(liveAtLeast("presence", "coordination")).toBe(false);
   });
 });

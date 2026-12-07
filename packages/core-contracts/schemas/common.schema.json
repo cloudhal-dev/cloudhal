@@ -605,6 +605,18 @@
         },
         {
           "type": "object",
+          "title": "LiveTakenOverNotice",
+          "description": "An editor or above took over the claim (§6): it ended, and `by` holds its scope now. Sent to the holder and its principal. Re-read before writing that scope again.",
+          "additionalProperties": false,
+          "required": ["code", "claimId", "by"],
+          "properties": {
+            "code": { "type": "string", "enum": ["taken_over"] },
+            "claimId": { "$ref": "#/$defs/LiveClaimId" },
+            "by": { "$ref": "#/$defs/LiveActor" }
+          }
+        },
+        {
+          "type": "object",
           "title": "LiveClaimExpiredNotice",
           "description": "The claim expired without activity; a work item it took is `planned` again.",
           "additionalProperties": false,

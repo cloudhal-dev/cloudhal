@@ -10678,7 +10678,7 @@ export const LiveFrameSchema = {
     {
       "type": "object",
       "title": "LiveNoticeFrame",
-      "description": "Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `claim_expired`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes.",
+      "description": "Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes.",
       "additionalProperties": false,
       "required": [
         "schemaVersion",
@@ -11510,6 +11510,31 @@ export const LiveFrameSchema = {
             },
             "runId": {
               "$ref": "#/$defs/LiveRunId"
+            },
+            "by": {
+              "$ref": "#/$defs/LiveActor"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveTakenOverNotice",
+          "description": "An editor or above took over the claim (§6): it ended, and `by` holds its scope now. Sent to the holder and its principal. Re-read before writing that scope again.",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "claimId",
+            "by"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "taken_over"
+              ]
+            },
+            "claimId": {
+              "$ref": "#/$defs/LiveClaimId"
             },
             "by": {
               "$ref": "#/$defs/LiveActor"

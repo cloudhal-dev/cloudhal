@@ -5,8 +5,14 @@
  */
 import { holds } from "@cloudhal/agent-runtime";
 import type { LiveActor } from "@cloudhal/core-contracts";
-import { actorColor, isLiveActor, type LiveAccess, liveKey } from "@cloudhal/core-ts/live";
-import { plainLabel } from "@cloudhal/mcp-server/tools";
+import {
+  actorColor,
+  isLiveActor,
+  type LiveAccess,
+  type LiveRole,
+  liveKey,
+} from "@cloudhal/core-ts/live";
+import { callerRole, plainLabel } from "@cloudhal/mcp-server/tools";
 import type { Context } from "hono";
 import type { Env } from "../context.ts";
 import { apiError, notFound } from "../errors.ts";
@@ -84,6 +90,14 @@ export function accessOf(c: Context<Env>): LiveAccess {
   const principal = c.get("principal");
   return principal && holds(principal.scopes, "content:write") ? "edit" : "view";
 }
+
+/**
+ * The person's role on this site (`forSite` already applied it to the principal), for phase B's
+ * claim rules: exclusive claims and takeover need editor or above. A server without a membership
+ * source (local Studio) has no roles: whoever holds `content:write` counts as an editor there.
+ * The same rule as the MCP tools' (`callerRole`).
+ */
+export const roleOf = (c: Context<Env>): LiveRole | undefined => callerRole(c.get("principal"));
 
 /** This process's join key when the deployment passed no secret (Node: rooms are in-process). */
 let processSecret: Uint8Array | undefined;

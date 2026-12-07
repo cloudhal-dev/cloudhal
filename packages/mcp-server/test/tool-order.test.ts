@@ -123,6 +123,13 @@ const ORDER = [
   "get_activity",
   "open_run",
   "close_run",
+  "claim_work",
+  "renew_claim",
+  "release_claim",
+  "takeover_claim",
+  "plan_work",
+  "update_work",
+  "stop_run",
 ];
 
 describe("defineTools", () => {

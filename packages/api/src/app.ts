@@ -46,6 +46,7 @@ import {
 } from "./routes/instance.ts";
 import { inviteRoutes } from "./routes/invites.ts";
 import { liveRoutes } from "./routes/live.ts";
+import { liveControlRoutes } from "./routes/live-control.ts";
 import { liveSettings } from "./routes/live-settings.ts";
 import { meHandler } from "./routes/me.ts";
 import { memberRoutes } from "./routes/members.ts";
@@ -262,7 +263,8 @@ export function createApi(deps: ApiDeps) {
   app.route("/api/notifications", notificationRoutes(clock));
   app.route("/api/sites", sites).route("/api/projects", projects);
   for (const [area, routes] of SITE_AREAS) app.route(`/api/sites/:siteId/${area}`, routes);
-  // RFC-0058 §2: rooms and the lobby, beside the `live` setting.
+  // RFC-0058 §2: rooms and the lobby, beside the `live` setting; §6's Stop and Take over.
+  app.route("/api/sites/:siteId/live", liveControlRoutes({ live: deps.live }));
   app.route("/api/sites/:siteId/live", liveRoutes({ hub: deps.liveHub, secret: deps.liveSecret }));
   // RFC-0016: in-editor AI settings, the model picker and commands.
   // RFC-0021 21c: Build chat renders with the same browser as `render_page`.

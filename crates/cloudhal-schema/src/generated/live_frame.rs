@@ -1083,7 +1083,7 @@ pub enum LiveFrame {
         seq: LiveSeq,
         upsert: ::std::vec::Vec<LivePresence>,
     },
-    #[doc = "LiveNoticeFrame\n\nRoom → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `claim_expired`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes."]
+    #[doc = "LiveNoticeFrame\n\nRoom → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes."]
     #[serde(rename = "notice")]
     Notice {
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
@@ -1669,6 +1669,13 @@ pub enum LiveNotice {
         by: ::std::option::Option<LiveActor>,
         #[serde(rename = "runId")]
         run_id: LiveRunId,
+    },
+    #[doc = "LiveTakenOverNotice\n\nAn editor or above took over the claim (§6): it ended, and `by` holds its scope now. Sent to the holder and its principal. Re-read before writing that scope again."]
+    #[serde(rename = "taken_over")]
+    TakenOver {
+        by: LiveActor,
+        #[serde(rename = "claimId")]
+        claim_id: LiveClaimId,
     },
     #[doc = "LiveClaimExpiredNotice\n\nThe claim expired without activity; a work item it took is `planned` again."]
     #[serde(rename = "claim_expired")]

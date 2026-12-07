@@ -1,7 +1,8 @@
 /**
  * RFC-0058 §11: a site's `live` setting, how much of the live workspace it has. The levels follow
  * the rollout and each includes the ones before it: `off` (today's behaviour, the default),
- * `presence` (phase A); later phases add `coordination` and `bodies` to the end of `LIVE_LEVELS`.
+ * `presence` (phase A), `coordination` (phase B: claims, work items, Stop and Take over); phase D
+ * adds `bodies` to the end of `LIVE_LEVELS`.
  *
  * Table `live_settings` (migration `0037_audit_live`): one row per site, a missing row = off, CAS on
  * `rev`, every write one statement (AGENTS.md rule 4). It is an operational setting like the form
@@ -11,7 +12,7 @@
 import type { SqlDriver } from "@cloudhal/storage";
 
 /** The levels in rollout order; each includes the ones before it. Append, never reorder. */
-export const LIVE_LEVELS = ["off", "presence"] as const;
+export const LIVE_LEVELS = ["off", "presence", "coordination"] as const;
 export type LiveLevel = (typeof LIVE_LEVELS)[number];
 
 export interface LiveSettings {

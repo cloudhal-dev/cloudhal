@@ -96,6 +96,21 @@ describe("signed actor headers", () => {
     const header = await signActor(key, { actor, access: "edit", room: ROOM, exp: NOW + 1_000 });
     expect(await verifyActor(key, header, ROOM, NOW)).toBeUndefined();
   });
+
+  it("carry a role for a person only (RFC-0058 §6)", async () => {
+    const key = await liveKey(secret(), "actor");
+    const signed = {
+      access: "edit" as const,
+      room: ROOM,
+      exp: NOW + 1_000,
+      role: "editor" as const,
+    };
+    const person = await signActor(key, { ...signed, actor: ADA });
+    expect(await verifyActor(key, person, ROOM, NOW)).toMatchObject({ role: "editor" });
+    const agent: LiveActor = { ...ADA, kind: "agent", id: "key_01J0EF56GH" };
+    const forged = await signActor(key, { ...signed, actor: agent });
+    expect(await verifyActor(key, forged, ROOM, NOW)).toBeUndefined();
+  });
 });
 
 describe("per connection", () => {

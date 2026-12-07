@@ -11,7 +11,7 @@
  * The frames are the same on every runtime and both transports.
  */
 import type { LiveActor, LiveNoticeFrame } from "@cloudhal/core-contracts";
-import type { LiveAccess } from "@cloudhal/core-ts/live";
+import type { LiveAccess, LiveRole } from "@cloudhal/core-ts/live";
 import type { LobbyView } from "@cloudhal/mcp-server/tools";
 import type { Context } from "hono";
 
@@ -37,6 +37,10 @@ export interface LiveJoin {
   readonly conn: string;
   /** When the connection must rejoin (15 minutes after it joined). */
   readonly until: number;
+  /** The person's role on the site (phase B: exclusive claims and takeover need editor+). */
+  readonly role?: LiveRole | undefined;
+  /** The site's `live` level reached `coordination` when the connection joined (phase B). */
+  readonly coordination?: boolean | undefined;
 }
 
 /** A fallback frame's sender: the connection, and the person it must belong to. */

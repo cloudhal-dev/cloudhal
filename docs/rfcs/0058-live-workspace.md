@@ -1,6 +1,7 @@
 # RFC-0058: Live workspace: presence, claims and live co-editing for people and agents
 
 - Status: Accepted (2026-12-07, by Halil), with every open question's recommended answer (§"Decisions"). Epic: #416. [ADR-0059](../adr/0059-live-workspace.md) records the decisions.
+- Amended in B3 (2026-12-08, #585): rooms are per node, so every claim and plan tool takes `siteId` and `target` (§7); `takeover_claim` and `stop_run` are tools; Take over sends the notice `taken_over` (§1, §6); a role counts for people only, so an agent never carries its person's role and its rights come from its mode (§6).
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-05
 - Related:
   - RFC-0001 (CRDT deferred), RFC-0014 / ADR-0028 (body blocks, proposals; "Yjs later, as a transport only"), RFC-0020 §6 (build sessions, `BuildRoom`), RFC-0008 §11.2 (runs, amended here), RFC-0044 (MCP OAuth), RFC-0046 (release bundles), RFC-0054 §3 (planned page patches), RFC-0056 / ADR-0058 (browser agents; Studio's side deferred), ADR-0053 (reference, not dependency), RFC-0047 (self-host on a workerd cluster), ADR-0004 / ADR-0011 (stateless MCP, policy), ADR-0015 (agent modes), RFC-0005 / ADR-0018 (roles).
@@ -135,7 +136,7 @@ A new root schema, `live-frame.schema.json`, describes every frame a room sends 
 }
 ```
 
-Frames are a `oneOf` discriminated by `kind` (hard rule 2), one inline variant per frame in §2. RFC-0020's AG-UI build events keep their own `type` and travel wrapped as `{kind: "build", event}`, so their shape is unchanged.
+Frames are a `oneOf` discriminated by `kind` (hard rule 2), one inline variant per frame in §2. A `notice` frame's `code` is one of `preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over {claimId, by}` (§6) and `claim_expired`; the same notices travel in MCP replies' `notices[]`. RFC-0020's AG-UI build events keep their own `type` and travel wrapped as `{kind: "build", event}`, so their shape is unchanged.
 
 `range` offsets are positions in the room's document at the frame's `version` (§4), so a cursor never refers to a stale offset. Each presence entry is `{ actor, at: LiveLocator, activity, step?, since }`. `step` is free text of at most 140 characters. For agents the server fills it from the tool being called, for example "edit_body · 3 ops"; it is never agent-written prose.
 
@@ -269,7 +270,8 @@ Writes that don't go through the room keep working: REST saves from old clients,
 - **Exclusive claims** refuse other actors' room operations on the scope, with `rejected {code:"claimed"}`.
   - Agents may take exclusive claims only in `auto` or `bypass` mode, and on at most 20 blocks.
   - People may take them only with a role of editor or above.
-- **Takeover.** An editor or above can take over any claim. The holder's unflushed work is checkpointed first, and the holder's principal is notified (WordPress and Arc XP "take over").
+- **Takeover.** An editor or above can take over any claim (`takeover_claim`, or Studio's **Take over**). The holder's unflushed work is checkpointed first, and the holder and the holder's principal get `notice {code:"taken_over", claimId, by}` (WordPress and Arc XP "take over"). An agent never takes over a person's claim.
+- **Roles are people's.** A role (editor and above) counts only for a person. An agent or automation never carries one, whoever created its key: its rights come from its mode, and for Stop from owning the run (amended in B3).
 - **Fencing comes for free.** Writes already carry `rev` or block hashes, so a write by a holder whose claim expired fails CAS like any stale write.
 
 **How an agent's write lands.** The policy engine decides per write, after scopes and mode, in this order:
@@ -288,7 +290,7 @@ Writes that don't go through the room keep working: REST saves from old clients,
 - The agent must re-read (`get_body`) before it writes those blocks again. Its stale `ifHash` would fail anyway.
 
 **Stop and steer.**
-- Studio's presence chip for an agent has **Stop**, for the run's principal and for editors and above. Stop ends the run's claims, refuses the run's further writes with `run_stopped`, and leaves anything already applied for review (one snapshot step to roll back).
+- Studio's presence chip for an agent has **Stop** (MCP `stop_run`), for the run's principal and for people who are editors and above. Stop ends the run's claims, refuses the run's further writes with `run_stopped`, and leaves anything already applied for review (one snapshot step to roll back).
 - **Steer** is a comment addressed to the run. The agent reads it with `get_activity`. It is data, never an instruction the server acts on.
 
 ### 6a. Many agents on one document (the design target)
@@ -382,8 +384,11 @@ All tools are stateless (ADR-0004) and re-authorized per call:
 |---|---|---|
 | `get_activity {siteId, node?}` | `content:read` | Presence, claims and open runs for a node, or the site's lobby roll-up. Its `free` part lists free scopes and queue lengths, so planners know where they can work (§6b.4) |
 | `open_run {siteId, parentRunId?, label?}` / `close_run {runId}` | any agent key or OAuth client | Session runs, nested for clients' sub-agents (§6b.1). `begin_run`/`end_run` stay for automations |
-| `claim_work` / `renew_claim` / `release_claim` | `content:write`, its `:own` variant, `content:draft:own` on one's own draft, or `content:propose` (soft only) | §6 claims. `claim_work` also takes `wait` (queue) and `workItemId` (take a planned item), §6a |
-| `plan_work {siteId, target, items[]}` / `update_work {workItemId, state?, order?}` | as `claim_work`, without `content:propose` | An orchestrator posts and maintains planned work items (§6a.5) |
+| `claim_work {siteId, target, scope, intent, mode, ttlSec, wait?, workItemId?}` | `content:write`, its `:own` variant, `content:draft:own` on one's own draft, or `content:propose` (soft only) | §6 claims. `wait` queues, `workItemId` takes a planned item (§6a) |
+| `renew_claim {siteId, target, claimId, ttlSec?}` / `release_claim {siteId, target, claimId}` | `content:propose` (one's own claims only) | Keep a claim alive, end it or leave the queue. Rooms are per node, so they take `siteId` and `target` |
+| `takeover_claim {siteId, target, claimId, ttlSec?}` | `content:write`; people who are editors and above | §6 Take over; the holder and its principal get `taken_over`. An agent never takes over a person's claim |
+| `plan_work {siteId, target, items[]}` / `update_work {siteId, target, workItemId, state?, order?}` | as `claim_work`, without `content:propose` | An orchestrator posts and maintains planned work items (§6a.5) |
+| `stop_run {siteId, runId}` | `content:read`; the run's person (or the key itself, or another key of the same person), or people who are editors and above | §6 Stop for a run and every run under it |
 | (every node tool) | as today | Gains `runId?` and `claimId?` arguments, and `notices[]` in the reply |
 
 **Push to agents** is `subscriptions/listen` on `/mcp` (§6a.1), in phase B. Clients that can't listen lose nothing: `notices[]` and `get_activity` tell an agent what changed on its next call.

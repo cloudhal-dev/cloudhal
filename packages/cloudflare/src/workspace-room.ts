@@ -22,17 +22,30 @@
  *   when the room empties) in its own storage and, when it is constructed again, restores it with
  *   the sockets from `getWebSockets()` and their attachments. Clients see nothing; `seq` goes on
  *   from the highest `lastAck`.
+ * - **Coordination** (phase B3, §6): the room's `Coordination` holds its claims, queue, work board,
+ *   stopped runs and agents' notices. People's claim frames arrive on their sockets (their role
+ *   and the site's level signed at the join, kept in the attachment); the MCP server and Studio's
+ *   REST routes call `POST /coord`. Claim and work deltas go out with presence; notices go to the
+ *   person's sockets (`a:<actorId>`). It is saved in the room's storage (`coordination`) after
+ *   every change and restored when the room is built again, so eviction loses no claim; it is
+ *   deleted when nothing is left. Expiry runs on the alarm.
  * - Every endpoint is idempotent: a touch or a run is an upsert, a build event carries an id,
- *   a roll-up replaces the last. Every request names the room (`Cloudhal-Room`).
+ *   a roll-up replaces the last, a `/coord` request carries a `requestId`. Every request names
+ *   the room (`Cloudhal-Room`).
  */
 import {
+  applyInRoom,
   BUILD_LISTENER_CAP,
+  Coordination,
   type LiveRun,
   MAX_CLIENT_FRAME_BYTES,
   PING_TEXT,
   PresenceRoom,
+  parseCoordRequest,
   type RestoredConn,
   ROOM_PEOPLE_CAP,
+  receiveInRoom,
+  type SavedCoordination,
   type SavedRoom,
 } from "@cloudhal/core-ts/live";
 import { pushRollup } from "./live-client.ts";
@@ -78,6 +91,7 @@ export interface WorkspaceRoomEnv {
 
 const NAME_KEY = "room";
 const SAVED_KEY = "presence";
+const COORD_KEY = "coordination";
 /** The room saves its presence at most this often. */
 const SAVE_GAP_MS = 1_000;
 /** A saved presence larger than this is not written (far above 600 entries; workerd#8275). */
@@ -101,6 +115,7 @@ export class WorkspaceRoom {
   readonly env: WorkspaceRoomEnv;
   #ref: RoomRef | undefined;
   #room: PresenceRoom | undefined;
+  #coord: Coordination | undefined;
   readonly #pacer: Pacer;
   readonly #outbox: string[] = [];
   readonly #seen: string[] = [];
@@ -116,6 +131,7 @@ export class WorkspaceRoom {
     [`POST ${ROOM_PATHS.openRun}`]: (r) => this.#openRun(r),
     [`POST ${ROOM_PATHS.closeRun}`]: (r) => this.#closeRun(r),
     [`GET ${ROOM_PATHS.state}`]: () => this.#stateOf(),
+    [`POST ${ROOM_PATHS.coord}`]: (r) => this.#coordinate(r),
   };
 
   constructor(state: DurableObjectState, env: WorkspaceRoomEnv, runtime = workerdRuntime) {
@@ -149,15 +165,30 @@ export class WorkspaceRoom {
   }
 
   /**
-   * One client frame on `ws`, after the rate check. Phase A's client frames are `hello` and
-   * `presence`, which viewers may send too; later kinds will be edit access only.
+   * One client frame on `ws`, after the rate check. `hello` and `presence` are a viewer's too;
+   * the claim frames go to the coordination, which refuses viewers and a site below
+   * `coordination`.
    */
   #receive(ws: WebSocket, a: Attachment, message: string): void {
     const room = this.#room as PresenceRoom;
+    const coord = this.#coord as Coordination;
     const result = room.receive(a.connId, message);
+    const actor = room.actorOf(a.connId);
     if (result.ok && result.reply) {
-      sendText(ws, JSON.stringify(result.reply));
+      sendText(ws, JSON.stringify({ ...result.reply, ...coord.welcome() }));
       attach(ws, { ...a, lastAck: Math.max(a.lastAck, result.reply.seq) });
+    } else if (result.ok && result.claim && actor) {
+      const sender = {
+        actor,
+        access: a.access ?? "view",
+        coordination: a.coordination === true,
+        ...(a.role ? { role: a.role } : {}),
+      };
+      const rejected = receiveInRoom(room, coord, sender, result.claim);
+      if (rejected) sendText(ws, JSON.stringify(rejected));
+      this.#saveCoord();
+    } else if (result.ok && actor) {
+      coord.touch(actor);
     } else if (!result.ok && result.problem === "not_joined") {
       closeQuietly(ws, 1012, "rejoin");
     }
@@ -189,7 +220,20 @@ export class WorkspaceRoom {
       now: () => Date.now(),
     });
     this.#room = room;
+    const coord = new Coordination({
+      siteId: ref.siteId,
+      node: { kind: ref.kind, id: ref.nodeId },
+      now: () => Date.now(),
+      nextSeq: () => room.nextSeq(),
+    });
+    this.#coord = coord;
     if (!waking) return;
+    const kept = this.state.storage.kv.get<SavedCoordination>(COORD_KEY);
+    if (kept) {
+      coord.restore(kept);
+      coord.takeChanged();
+      this.#pacer.soon();
+    }
     const saved = this.state.storage.kv.get<SavedRoom>(SAVED_KEY);
     const sockets = this.#people();
     if (!saved && sockets.length === 0) return;
@@ -229,6 +273,8 @@ export class WorkspaceRoom {
       lastAck: room.seq,
       access,
       ...(signed.until ? { until: signed.until } : {}),
+      ...(signed.role ? { role: signed.role } : {}),
+      ...(signed.coordination ? { coordination: true } : {}),
     });
     room.join(connId, actor);
     this.#changed();
@@ -286,9 +332,30 @@ export class WorkspaceRoom {
     const body = await readJson(request, MAX_BODY);
     if (!isTouchBody(body)) return problem(400, "touch_invalid");
     const room = this.#room as PresenceRoom;
+    const coord = this.#coord as Coordination;
+    // A stopped run's calls no longer show (§6: Stop refuses the run from now on).
+    if (coord.isStopped(body.actor.runId)) return problem(409, "run_stopped");
     if (!room.touch(body.actor, body.at, body.call, body.run)) return problem(422, "wrong_node");
+    coord.touch(body.actor);
     this.#changed();
     return noContent();
+  }
+
+  /** Phase B's room API: one request, answered with the room's answer (refusals included). */
+  async #coordinate(request: Request): Promise<Response> {
+    const parsed = parseCoordRequest(await readJson(request, MAX_BODY));
+    if (!parsed) return problem(400, "coord_invalid");
+    const ref = this.#ref as RoomRef;
+    const node = { siteId: ref.siteId, node: { kind: ref.kind, id: ref.nodeId } };
+    const answer = applyInRoom(
+      this.#room as PresenceRoom,
+      this.#coord as Coordination,
+      node,
+      parsed,
+    );
+    this.#saveCoord();
+    this.#changed();
+    return Response.json(answer);
   }
 
   async #openRun(request: Request): Promise<Response> {
@@ -339,12 +406,19 @@ export class WorkspaceRoom {
       if (heard !== undefined) room.heard(a.connId, heard);
     }
     const { frames, close } = room.flush();
-    const last = frames.at(-1)?.seq ?? 0;
+    const coord = this.#coord as Coordination;
+    const coordination = coord.flush();
+    const out = [...frames, ...coordination.frames];
+    const last = Math.max(0, ...out.map((f) => f.seq));
     sendFrames(
       people,
-      frames.map((f) => JSON.stringify(f)),
+      out.map((f) => JSON.stringify(f)),
       last,
     );
+    for (const { actorId, frame } of coordination.notices)
+      for (const ws of this.state.getWebSockets(`a:${actorId}`))
+        sendText(ws, JSON.stringify(frame));
+    this.#saveCoord();
     if (frames.length > 0 || close.length > 0) this.#dirty = true;
     for (const connId of close) {
       const ws = byConn.get(connId);
@@ -356,7 +430,7 @@ export class WorkspaceRoom {
     this.#push(room);
     this.#save(room);
     const saveAt = this.#dirty ? this.#savedAt + SAVE_GAP_MS : undefined;
-    const wake = earliest(room.nextWake(), rejoin.wake);
+    const wake = earliest(earliest(room.nextWake(), rejoin.wake), coord.nextWake());
     this.#pacer.at(earliest(wake, saveAt));
   }
 
@@ -388,6 +462,24 @@ export class WorkspaceRoom {
     }
     // Rooms past this size forget presence on a wake rather than risk a failed commit.
     if (JSON.stringify(saved).length <= SAVE_MAX_CHARS) kv.put(SAVED_KEY, saved);
+  }
+
+  /**
+   * Saves the coordination when it changed: at once, since a granted claim must survive an
+   * eviction (claims are rare next to presence frames). Deleted when nothing is left.
+   */
+  #saveCoord(): void {
+    const coord = this.#coord;
+    if (!coord?.takeChanged()) return;
+    const kv = this.state.storage.kv;
+    if (coord.empty) {
+      kv.delete(COORD_KEY);
+      return;
+    }
+    const saved = coord.save();
+    // Past this a wake forgets the claims (they would expire within 15 minutes anyway).
+    if (JSON.stringify(saved).length <= SAVE_MAX_CHARS) kv.put(COORD_KEY, saved);
+    else kv.delete(COORD_KEY);
   }
 
   #people(): WebSocket[] {

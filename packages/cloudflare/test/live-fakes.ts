@@ -6,17 +6,27 @@
  * `live-rooms-workerd.test.ts`.
  */
 import type { LiveActor, LivePresence, LivePresenceKey } from "@cloudhal/core-contracts";
-import { JOIN_TTL_MS, PING_TEXT, PONG_TEXT } from "@cloudhal/core-ts/live";
+import { JOIN_TTL_MS, type LiveRole, PING_TEXT, PONG_TEXT } from "@cloudhal/core-ts/live";
 import type { LiveAccess, SignedJoin } from "../src/live-protocol.ts";
 import type { LiveRuntime } from "../src/live-sockets.ts";
 
-/** A join as the `/live` routes hand it to the objects: a fresh token id and connection. */
-export const joinAs = (actor: LiveActor, access: LiveAccess = "edit"): Required<SignedJoin> => ({
+export type FullJoin = SignedJoin & Required<Pick<SignedJoin, "conn" | "jti" | "until">>;
+
+/**
+ * A join as the `/live` routes hand it to the objects: a fresh token id and connection; with
+ * `coord`, the person's role and the site at `coordination` (phase B).
+ */
+export const joinAs = (
+  actor: LiveActor,
+  access: LiveAccess = "edit",
+  coord?: { role?: LiveRole },
+): FullJoin => ({
   actor,
   access,
   conn: crypto.randomUUID(),
   jti: crypto.randomUUID(),
   until: Date.now() + JOIN_TTL_MS,
+  ...(coord ? { coordination: true, ...(coord.role ? { role: coord.role } : {}) } : {}),
 });
 
 /** A frame as the tests read it: the fields they look at, whatever the kind. */

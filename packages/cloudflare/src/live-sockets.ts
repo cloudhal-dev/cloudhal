@@ -4,7 +4,7 @@
  * answer, and the pacer that batches frames and wakes the object.
  */
 import type { LiveNoticeFrame } from "@cloudhal/core-contracts";
-import { FLUSH_MS, PING_TEXT, PONG_TEXT } from "@cloudhal/core-ts/live";
+import { FLUSH_MS, isLiveRole, type LiveRole, PING_TEXT, PONG_TEXT } from "@cloudhal/core-ts/live";
 
 /** What the objects need from the runtime; workerd's globals by default, fakes in tests. */
 export interface LiveRuntime {
@@ -37,6 +37,9 @@ export interface Attachment {
   access?: "edit" | "view";
   until?: number;
   noticed?: boolean;
+  /** Phase B: the person's role and whether the site was at `coordination` when they joined. */
+  role?: LiveRole;
+  coordination?: boolean;
 }
 
 const MAX_ATTACHMENT = 2 * 1024;
@@ -57,6 +60,8 @@ export function attachmentOf(ws: WebSocket): Attachment | undefined {
     ...(a.access === "edit" || a.access === "view" ? { access: a.access } : {}),
     ...(Number.isSafeInteger(a.until) ? { until: a.until as number } : {}),
     ...(a.noticed === true ? { noticed: true } : {}),
+    ...(isLiveRole(a.role) ? { role: a.role } : {}),
+    ...(a.coordination === true ? { coordination: true } : {}),
   };
 }
 

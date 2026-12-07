@@ -45,6 +45,12 @@ export interface LiveRunStoppedNotice {
   runId: string;
   by?: LiveActor;
 }
+/** An editor or above took the claim over (§6); `by` holds its scope now. */
+export interface LiveTakenOverNotice {
+  code: "taken_over";
+  claimId: string;
+  by: LiveActor;
+}
 export interface LiveClaimExpiredNotice {
   code: "claim_expired";
   claimId: string;
@@ -56,6 +62,7 @@ export type LiveNotice =
   | LiveSlowDownNotice
   | LiveDowngradedNotice
   | LiveRunStoppedNotice
+  | LiveTakenOverNotice
   | LiveClaimExpiredNotice;
 
 /** A notice for one actor: the room sends it on their stream, MCP in their next reply. */

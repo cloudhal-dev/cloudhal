@@ -6,7 +6,7 @@
  */
 import "../../../src/workerd-prelude.ts";
 import type { LiveActor } from "@cloudhal/core-contracts";
-import { JOIN_TTL_MS } from "@cloudhal/core-ts/live";
+import { type CoordRequest, isLiveRole, JOIN_TTL_MS } from "@cloudhal/core-ts/live";
 import { createDurableBuildHub } from "../../../src/build-rooms.ts";
 import {
   connectLobby,
@@ -16,6 +16,7 @@ import {
   roomState,
   touchRoom,
 } from "../../../src/live-client.ts";
+import { coordRoom } from "../../../src/live-coord-client.ts";
 import { durableLiveHub } from "../../../src/live-hub.ts";
 import {
   decodeActor,
@@ -35,13 +36,22 @@ interface Env {
   BETTER_AUTH_SECRET: string;
 }
 
-const join = (actor: LiveActor, url: URL): Required<SignedJoin> => ({
-  actor,
-  access: "edit",
-  conn: url.searchParams.get("conn") ?? crypto.randomUUID(),
-  jti: url.searchParams.get("jti") ?? crypto.randomUUID(),
-  until: Date.now() + JOIN_TTL_MS,
-});
+/** `?role=editor` and `?coord=1`: a phase B join (the person's role, the site at coordination). */
+const join = (
+  actor: LiveActor,
+  url: URL,
+): SignedJoin & Required<Pick<SignedJoin, "conn" | "jti" | "until">> => {
+  const role = url.searchParams.get("role");
+  return {
+    actor,
+    access: "edit",
+    conn: url.searchParams.get("conn") ?? crypto.randomUUID(),
+    jti: url.searchParams.get("jti") ?? crypto.randomUUID(),
+    until: Date.now() + JOIN_TTL_MS,
+    ...(url.searchParams.get("coord") ? { coordination: true } : {}),
+    ...(isLiveRole(role) ? { role } : {}),
+  };
+};
 
 /** The secret to sign with: the deployment's, or (`?forge=1`) one the objects do not know. */
 const secretOf = (env: Env, url: URL): string =>
@@ -109,6 +119,10 @@ export default {
         return Response.json({
           ok: await touchRoom(env.ROOMS, (await request.json()) as TouchBody),
         });
+      case "POST /room/coord":
+        return Response.json(
+          await coordRoom(env.ROOMS, pageRef(url), (await request.json()) as CoordRequest),
+        );
       case "GET /lobby/connect":
         return connectLobby(
           env.LOBBIES,

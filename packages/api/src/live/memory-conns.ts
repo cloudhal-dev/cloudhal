@@ -3,8 +3,8 @@
  * rules as the Durable Objects' `ConnGuard` (RFC-0058 §2, §10), on peers instead of hibernatable
  * sockets. Worker-safe (no Node imports), though only Node runs it.
  */
-import type { LiveNoticeFrame } from "@cloudhal/core-contracts";
-import type { LiveAccess } from "@cloudhal/core-ts/live";
+import type { LiveActor, LiveNoticeFrame } from "@cloudhal/core-contracts";
+import type { LiveAccess, LiveRole } from "@cloudhal/core-ts/live";
 import { type FrameRate, type FrameVerdict, joinDue, joinWake } from "@cloudhal/core-ts/live";
 
 /** A connection's far end: a WebSocket or a server-sent events stream. */
@@ -16,8 +16,12 @@ export interface LivePeer {
 
 export interface MemoryConn {
   readonly peer: LivePeer;
+  readonly actor: LiveActor;
   readonly actorId: string;
   readonly access: LiveAccess;
+  /** Phase B: the person's role and whether the site was at `coordination` at the join. */
+  readonly role?: LiveRole | undefined;
+  readonly coordination: boolean;
   readonly until: number;
   noticed: boolean;
   readonly rate: FrameRate;

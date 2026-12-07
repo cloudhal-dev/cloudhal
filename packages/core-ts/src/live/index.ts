@@ -30,7 +30,9 @@ export {
   type ClaimProblem,
   exclusiveProblem,
   isEditorOrAbove,
+  isLiveRole,
   type LiveRole,
+  roleOfActor,
   scopeProblem,
   shapeProblem,
   takeoverProblem,
@@ -44,10 +46,36 @@ export type {
   ClaimResult,
   ExclusiveCheck,
   RenewResult,
+  SavedClaims,
   TakeoverResult,
 } from "./claim-types.ts";
 export { ClaimBook } from "./claims.ts";
 export { ACTOR_COLORS, actorColor } from "./color.ts";
+export {
+  Coordination,
+  type CoordinationFlush,
+  type CoordinationOptions,
+  type FrameContext,
+  type FrameSender,
+  MAILBOX_KEEP_MS,
+  MAILBOX_PER_ACTOR,
+  STOPPED_KEEP_MS,
+} from "./coordination.ts";
+export { CANDIDATES_MAX, parseCoordRequest } from "./coordination-parse.ts";
+export {
+  type ClaimFence,
+  type ClaimView,
+  type CoordAnswer,
+  type CoordCaller,
+  type CoordOp,
+  type CoordProblem,
+  type CoordRequest,
+  type CoordResult,
+  type CoordTouch,
+  type RoomState,
+  runTree,
+  type SavedCoordination,
+} from "./coordination-types.ts";
 export { DeltaQueue, keyOf, presenceKey } from "./deltas.ts";
 export { type EntryState, entryState, nextChange, presenceOf, type RoomEntry } from "./entry.ts";
 export {
@@ -76,6 +104,7 @@ export type {
   LivePreemptedNotice,
   LiveRunStoppedNotice,
   LiveSlowDownNotice,
+  LiveTakenOverNotice,
 } from "./notices.ts";
 export { type NonEmpty, nonEmpty, noticeFrame, rejectedFrame } from "./notices.ts";
 export {
@@ -86,6 +115,7 @@ export {
   type RoomProblem,
 } from "./presence-room.ts";
 export { type NodeRollup, nodeLevel, RollupSchedule } from "./rollup.ts";
+export { applyInRoom, receiveInRoom, stopInRoom } from "./room-coordination.ts";
 export { groupByRun, groupSize, type LiveRun, type PresenceGroups, type RunGroup } from "./runs.ts";
 export type { RestoredConn, SavedEntry, SavedRoom } from "./saved.ts";
 export {
@@ -120,6 +150,7 @@ export { activityOfTool, isToolName, stepOf, type ToolCall } from "./steps.ts";
 export {
   type PlanItemInput,
   type PlanResult,
+  type SavedWork,
   type TakeRequest,
   type UpdateResult,
   type WorkChange,

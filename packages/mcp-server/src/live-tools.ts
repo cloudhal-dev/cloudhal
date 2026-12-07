@@ -7,7 +7,9 @@
  * - `get_activity` (§6b.4, `content:read`): who is on a node, grouped by run, and its free scopes;
  *   or, without a node, the site lobby's roll-up. With the site's `live` setting `off` it says so.
  *
- * Phase B adds the claim and plan tools here.
+ * At the `coordination` level `get_activity` also lists a node's claims (intents, queue lengths)
+ * and work items, and carries the caller's notices. Phase B's claim, plan and Stop tools are in
+ * `live-claim-tools.ts`, `live-plan-tools.ts` and `live-stop.ts`.
  */
 import { LIVE_LEVELS, liveAtLeast } from "@cloudhal/core-ts";
 import { SqlSessionRuns } from "@cloudhal/schedules/sql";
@@ -22,7 +24,14 @@ import {
   ToolError,
 } from "./common.ts";
 import { type LiveNode, liveLevel, TOUCH_BUDGET_MS, withinBudget } from "./live.ts";
-import { freeScopes, lobbyActivity, nodeParts, roomActivity } from "./live-activity.ts";
+import {
+  coordinatedActivity,
+  freeScopes,
+  lobbyActivity,
+  nodeParts,
+  roomActivity,
+} from "./live-activity.ts";
+import { askRoom } from "./live-coord.ts";
 import { forgetSession } from "./session-attach.ts";
 
 const RUN_ID = { type: "string", pattern: "^run_[A-Za-z0-9]{6,32}$" };
@@ -180,6 +189,11 @@ async function activity(a: Record<string, unknown>, ctx: ToolContext) {
   }
   const node = { kind: raw.kind, id: raw.id } as LiveNode;
   const parts = await nodeParts(ctx, siteId, node);
+  if (liveAtLeast(level, "coordination") && live.coord) {
+    const answer = await askRoom(ctx, { siteId, node, tool: "get_activity", op: { op: "view" } });
+    if (answer.status !== "view" || !answer.room) throw unavailable();
+    return { live: level, node, ...coordinatedActivity(parts, answer) };
+  }
   const view = await withinBudget(() => live.room(siteId, node), undefined, READ_BUDGET_MS);
   if (!view) throw unavailable();
   const free = freeScopes(parts, view.presence);
@@ -191,7 +205,7 @@ function getActivity(): ToolDefinition {
     name: "get_activity",
     title: "Who is working where",
     description:
-      "Read first before a large edit. With node: who is on that article or page now (people and agents, grouped by run, with what they do and where) and its free scopes: the fields, blocks or sections nobody is at, where you can work without meeting anyone. Without node: the site's nodes with someone on them, and the runs in progress. Says so when live presence is off.",
+      "Read first before a large edit. With node: who is on that article or page now (people and agents, grouped by run, with what they do and where) and its free scopes: the fields, blocks or sections nobody is at or has claimed, where you can work without meeting anyone; with coordination on, also the claims (intent, queue length) and planned work items. Without node: the site's nodes with someone on them, and the runs in progress. Says so when live presence is off.",
     inputSchema: obj(
       {
         siteId: id,

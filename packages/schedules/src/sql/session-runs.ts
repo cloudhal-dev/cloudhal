@@ -13,6 +13,11 @@
  *   that down for a site (called when runs are opened or closed), with `ended_at` the moment it went
  *   idle. The scheduler does not sweep them (its modules are on the size baseline).
  *
+ * - **Stop** (RFC-0058 §6, phase B3): `tree` reads a run and the runs nested under it
+ *   (`parent_run_id`), `stop` marks the session runs among them `killed` with the error
+ *   `run_stopped`, so calls naming them are refused from then on and no child run opens under
+ *   them. Other kinds of run (automations, releases) are left to their own lifecycle.
+ *
  * Every write is one statement (AGENTS.md rule 4). Worker-safe.
  */
 import { isValid, type ScheduleRun } from "@cloudhal/core-contracts";
@@ -42,6 +47,20 @@ export interface SessionRunRecord {
 export type OpenSessionResult =
   | { ok: true; run: ScheduleRun }
   | { ok: false; code: "invalid_label" | "parent_not_open" | "too_many_runs" };
+
+/** One run of a Stop's tree (`tree`): enough to decide who may stop it and what to end. */
+export interface RunTreeNode {
+  id: string;
+  /** `session`, `automation` or `release`. */
+  kind: string;
+  /** A session run's credential (the agent's actor id); another run's subject id. */
+  subjectId: string;
+  parentRunId?: string;
+  state: ScheduleRun["state"];
+}
+
+/** Runs one Stop reads and ends at most (a root and its descendants). */
+export const STOP_TREE_MAX = 500;
 
 export interface OpenSessionInput {
   siteId: string;
@@ -184,6 +203,56 @@ export class SqlSessionRuns {
       [id],
     );
     return row?.subject_id === credential ? "already" : "not_found";
+  }
+
+  /**
+   * The run `rootId` of `siteId` and every run nested under it, the root first (breadth first, at
+   * most `STOP_TREE_MAX`). Empty when the root is not a run of the site.
+   */
+  async tree(siteId: string, rootId: string): Promise<RunTreeNode[]> {
+    const rows = await this.#sql.all<{
+      id: string;
+      subject_kind: string;
+      subject_id: string;
+      parent_run_id: string | null;
+      state: ScheduleRun["state"];
+      depth: number;
+    }>(
+      `WITH RECURSIVE tree(id, depth) AS (
+         SELECT id, 0 FROM schedule_runs WHERE id = ? AND site_id = ?
+         UNION
+         SELECT c.id, t.depth + 1 FROM schedule_runs c JOIN tree t ON c.parent_run_id = t.id
+         WHERE c.site_id = ? AND t.depth < 32
+       )
+       SELECT r.id, r.subject_kind, r.subject_id, r.parent_run_id, r.state, t.depth
+       FROM tree t JOIN schedule_runs r ON r.id = t.id ORDER BY t.depth, r.id LIMIT ?`,
+      [rootId, siteId, siteId, STOP_TREE_MAX],
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      kind: r.subject_kind,
+      subjectId: r.subject_id,
+      ...(r.parent_run_id ? { parentRunId: r.parent_run_id } : {}),
+      state: r.state,
+    }));
+  }
+
+  /**
+   * Stop: the running session runs among `ids` (of `siteId`) end as `killed` with the error
+   * `run_stopped`. Returns how many it ended; ending one twice changes nothing.
+   */
+  async stop(siteId: string, ids: readonly string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const at = this.#now().toISOString();
+    const list = ids.slice(0, STOP_TREE_MAX);
+    const marks = list.map(() => "?").join(", ");
+    const error = JSON.stringify({ code: "run_stopped", message: "Stopped by a person" });
+    const res = await this.#sql.run(
+      `UPDATE schedule_runs SET state = 'killed', error = ?, ended_at = ?, lease_until = NULL, rev = rev + 1, updated_at = ?
+       WHERE site_id = ? AND subject_kind = 'session' AND state = 'running' AND id IN (${marks})`,
+      [error, at, at, siteId, ...list],
+    );
+    return res.changes;
   }
 
   /** Writes down that a site's idle session runs closed (when they went idle). */
