@@ -4,12 +4,30 @@
  * the room kinds are theirs to send.
  */
 
-import type { LiveFrame, LiveHelloFrame, LivePresenceFrame } from "@cloudhal/core-contracts";
+import type {
+  LiveClaimFrame,
+  LiveFrame,
+  LiveHelloFrame,
+  LivePresenceFrame,
+  LiveReleaseFrame,
+  LiveStopFrame,
+  LiveTakeoverFrame,
+} from "@cloudhal/core-contracts";
 import { isValid } from "@cloudhal/core-contracts";
 import { MAX_CLIENT_FRAME_BYTES } from "./limits.ts";
 
 /** The frames a client may send in phase A. */
-export type LiveClientFrame = LiveHelloFrame | LivePresenceFrame;
+export type LivePresenceClientFrame = LiveHelloFrame | LivePresenceFrame;
+
+/** The frames a client may send from phase B on (§6): claims, takeover and Stop. */
+export type LiveClaimClientFrame =
+  | LiveClaimFrame
+  | LiveReleaseFrame
+  | LiveTakeoverFrame
+  | LiveStopFrame;
+
+/** Every frame a client may send. */
+export type LiveClientFrame = LivePresenceClientFrame | LiveClaimClientFrame;
 
 /** Why a client frame was not read. */
 export type FrameProblem = "too_large" | "not_json" | "invalid_frame" | "not_a_client_frame";
@@ -18,7 +36,14 @@ export type ParsedFrame =
   | { ok: true; frame: LiveClientFrame }
   | { ok: false; problem: FrameProblem };
 
-const CLIENT_KINDS: ReadonlySet<string> = new Set(["hello", "presence"]);
+const CLIENT_KINDS: ReadonlySet<string> = new Set<LiveClientFrame["kind"]>([
+  "hello",
+  "presence",
+  "claim",
+  "release",
+  "takeover",
+  "stop",
+]);
 
 /**
  * Reads one client frame, from the socket's text or an already parsed body (the server-sent

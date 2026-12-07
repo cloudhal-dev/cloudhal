@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "kind": "rejected",
+  "seq": 15,
+  "code": "structure_moved",
+  "issues": [{ "code": "parent_removed", "pointer": "/sections/2/props/title" }]
+}

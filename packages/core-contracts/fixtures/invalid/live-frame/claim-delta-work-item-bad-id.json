@@ -1,0 +1,49 @@
+{
+  "reason": "a claim's work item is a wki_ id",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "claimDelta",
+    "seq": 1,
+    "upsert": [
+      {
+        "id": "clm_01J0KL90MN",
+        "actor": {
+          "kind": "agent",
+          "id": "key_01J0EF56GH",
+          "name": "Translator",
+          "color": "#8a3ffc",
+          "principal": { "kind": "human", "id": "user_01HZX9AA11", "name": "Ada" },
+          "runId": "run_01J0GH78JK",
+          "mode": "auto",
+          "client": "mcp Claude"
+        },
+        "workItem": "work_01J0PQ12RS",
+        "scope": [
+          {
+            "siteId": "site_01HZX8K3Q9",
+            "node": { "kind": "entry", "id": "entry_01J0AB12CD" },
+            "field": "body",
+            "block": "blk_7Hq2LmN9"
+          },
+          {
+            "siteId": "site_01HZX8K3Q9",
+            "node": { "kind": "entry", "id": "entry_01J0AB12CD" },
+            "field": "body",
+            "block": "blk_8Jr3MnP0"
+          }
+        ],
+        "intent": "Translating §3 into Turkish",
+        "mode": "exclusive",
+        "expiresAt": "2026-12-07T14:17:40Z",
+        "fence": {
+          "rev": 42,
+          "hashes": {
+            "blk_7Hq2LmN9": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+            "blk_8Jr3MnP0": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      }
+    ],
+    "remove": []
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "kind": "rejected",
+  "seq": 14,
+  "code": "claim_conflict",
+  "issues": [
+    {
+      "code": "claimed",
+      "block": "blk_7Hq2LmN9",
+      "claimId": "clm_01J0KL90MN",
+      "holders": [
+        {
+          "kind": "agent",
+          "id": "key_01J0EF56GH",
+          "name": "Translator",
+          "color": "#8a3ffc",
+          "principal": { "kind": "human", "id": "user_01HZX9AA11", "name": "Ada" },
+          "runId": "run_01J0GH78JK",
+          "mode": "auto",
+          "client": "mcp Claude"
+        }
+      ]
+    }
+  ]
+}

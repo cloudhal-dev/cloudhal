@@ -46,8 +46,16 @@ export interface PresenceRoomOptions {
   version?: () => number | undefined;
 }
 
-/** Why a client frame changed nothing. */
-export type RoomProblem = FrameProblem | "not_joined" | "wrong_node" | "server_activity";
+/**
+ * Why a client frame changed nothing. `not_yet`: a valid client frame this room does not act on
+ * yet (phase B's claim frames, until the room holds claims).
+ */
+export type RoomProblem =
+  | FrameProblem
+  | "not_joined"
+  | "wrong_node"
+  | "server_activity"
+  | "not_yet";
 
 export type ReceiveResult =
   | { ok: true; reply?: LiveWelcomeFrame }
@@ -149,7 +157,10 @@ export class PresenceRoom {
     if (entry && !entry.agent) this.#hear(entry, at);
   }
 
-  /** One client frame, as text or parsed JSON. `hello` is answered with a `welcome`. */
+  /**
+   * One client frame, as text or parsed JSON. `hello` is answered with a `welcome`; the claim
+   * frames are read but not acted on yet (`not_yet`).
+   */
   receive(connId: string, input: unknown): ReceiveResult {
     const conn = this.#conns.get(connId);
     if (!conn) return { ok: false, problem: "not_joined" };
@@ -158,6 +169,7 @@ export class PresenceRoom {
     this.heard(connId);
     const frame = parsed.frame;
     if (frame.kind === "hello") return { ok: true, reply: this.welcome(frame) };
+    if (frame.kind !== "presence") return { ok: false, problem: "not_yet" };
     if (!this.#isHere(frame.at)) return { ok: false, problem: "wrong_node" };
     if (frame.activity === "stalled") return { ok: false, problem: "server_activity" };
     conn.pending = frame;

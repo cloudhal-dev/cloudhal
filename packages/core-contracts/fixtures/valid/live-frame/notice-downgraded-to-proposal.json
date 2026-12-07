@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "kind": "notice",
+  "seq": 17,
+  "code": "downgraded_to_proposal",
+  "reason": "occupied",
+  "holders": [
+    {
+      "kind": "human",
+      "id": "user_01HZX9AA11",
+      "name": "Ada",
+      "color": "#2f6fdb",
+      "client": "studio"
+    }
+  ]
+}

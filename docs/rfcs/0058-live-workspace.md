@@ -179,6 +179,7 @@ Frames are a `oneOf` discriminated by `kind` (hard rule 2), one inline variant p
   - `welcome {seq, version, presence[], claims[], doc?}`
   - `presenceDelta {seq, upsert[], remove[]}`
   - `claimDelta {seq, upsert[], remove[]}`
+  - `workDelta {seq, upsert[], remove[]}` (the work board's items, §6a.5)
   - `accepted {seq, version, clientId, batchId, steps}` (the batch as committed, §4)
   - `rejected {seq, code, issues[]}`
   - `steps {seq, version, steps, clientIds, actors}`

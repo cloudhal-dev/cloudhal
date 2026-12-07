@@ -6,7 +6,7 @@
  */
 
 /**
- * RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.
+ * RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Phase B's: `claim`, `release`, `takeover` and `stop` from clients; `claimDelta`, `workDelta`, `digest` and `rejected` from rooms, and `welcome`'s `claims` and `workItems`. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.
  */
 export type LiveFrame =
   | LiveHelloFrame
@@ -14,7 +14,15 @@ export type LiveFrame =
   | LiveWelcomeFrame
   | LivePresenceDeltaFrame
   | LiveNoticeFrame
-  | LiveBuildFrame;
+  | LiveBuildFrame
+  | LiveClaimFrame
+  | LiveReleaseFrame
+  | LiveTakeoverFrame
+  | LiveStopFrame
+  | LiveClaimDeltaFrame
+  | LiveWorkDeltaFrame
+  | LiveDigestFrame
+  | LiveRejectedFrame;
 /**
  * Version of this contract. Readers reject unknown versions; migrations move documents forward one version at a time.
  */
@@ -52,6 +60,38 @@ export type ActorKind = "human" | "agent" | "system";
  * RFC 3339 / ISO 8601 instant in UTC.
  */
 export type Timestamp = string;
+/**
+ * RFC-0058 §1: a claim's id.
+ */
+export type LiveClaimId = string;
+/**
+ * RFC-0058 §6: what a claim or work item is for, in a few words ("Rewriting §3 for tone"). Shown to people as text, never acted on.
+ */
+export type LiveIntent = string;
+/**
+ * Monotonic per-node revision used for optimistic locking (compare-and-swap on write).
+ */
+export type Revision = number;
+/**
+ * RFC-0058 §1: a work item's id.
+ */
+export type LiveWorkItemId = string;
+/**
+ * A body block's id (RFC-0014 §3).
+ */
+export type LiveBlockId = string;
+/**
+ * RFC-0058 §6: why an `apply` became a proposal: a person occupies (`occupied`) or claims (`claimed`) a target block, the entry's owner is present (`owner_present`), or the run's ops were gathered into one proposal (`run_branch`).
+ */
+export type LiveDowngradeReason = "occupied" | "claimed" | "owner_present" | "run_branch";
+/**
+ * RFC-0058 §6b.1: an agent run (a session run from `open_run`, or an automation's run).
+ */
+export type LiveRunId = string;
+/**
+ * A machine-readable code, lower snake case.
+ */
+export type LiveCode = string;
 
 /**
  * Client → room, first frame on a connection: what it saw last, if it is reconnecting.
@@ -96,7 +136,7 @@ export interface LiveLocator {
   };
 }
 /**
- * Room → client, the answer to `hello`: everyone present now. A lobby's entries are located at node level only.
+ * Room → client, the answer to `hello`: everyone present now, and (phase B) the node's claims and work board. A lobby's entries are located at node level only.
  */
 export interface LiveWelcomeFrame {
   schemaVersion: SchemaVersion;
@@ -107,6 +147,16 @@ export interface LiveWelcomeFrame {
    * @maxItems 1000
    */
   presence: LivePresence[];
+  /**
+   * @maxItems 1000
+   */
+  claims?: LiveClaim[];
+  /**
+   * The node's work board (§6a.5): at most 200 items per node.
+   *
+   * @maxItems 200
+   */
+  workItems?: LiveWorkItem[];
 }
 /**
  * RFC-0058 §1: one presence entry, one per actor per node. Ephemeral: never stored in D1, snapshots or archives.
@@ -156,6 +206,54 @@ export interface Actor {
   name?: string;
 }
 /**
+ * RFC-0058 §1, §6: a lease on part of a node, held by a person or an agent. Overlap is checked when it is made; soft claims are advisory, exclusive claims refuse other actors' room operations on the scope. It renews on activity and expires at `expiresAt`. `fence` records the node's `rev` and the scope's block hashes at claim time.
+ */
+export interface LiveClaim {
+  id: LiveClaimId;
+  actor: LiveActor;
+  /**
+   * The work item this claim takes, if any (§6a.5).
+   */
+  workItem?: string;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  scope: [LiveLocator, ...LiveLocator[]];
+  intent: LiveIntent;
+  mode: "soft" | "exclusive";
+  expiresAt: Timestamp;
+  fence: {
+    rev: Revision;
+    /**
+     * The scope's block hashes at claim time, by block id (lower-case hex SHA-256, as `BodyBlock.hash`).
+     */
+    hashes?: {
+      [k: string]: string | undefined;
+    };
+  };
+}
+/**
+ * RFC-0058 §6a.5: a planned piece of work on a node, posted by an orchestrator (`plan_work`). Not a lease: taking it opens an ordinary claim (`claimId`, set while `active`). A released claim marks it `done`; an expired one puts it back to `planned`.
+ */
+export interface LiveWorkItem {
+  id: LiveWorkItemId;
+  parentId?: LiveWorkItemId;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  scope: [LiveLocator, ...LiveLocator[]];
+  intent: LiveIntent;
+  state: "planned" | "active" | "done" | "abandoned";
+  /**
+   * RFC-0058 §1: a claim's id.
+   */
+  claimId?: string;
+  createdBy: LiveActor;
+  order: number;
+}
+/**
  * Room → client: entries that appeared or changed, and actors that left. Batched every 50 ms.
  */
 export interface LivePresenceDeltaFrame {
@@ -181,7 +279,7 @@ export interface LivePresenceKey {
   };
 }
 /**
- * Room → client: something the client must act on, by code: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Later phases add codes.
+ * Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `claim_expired`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes.
  */
 export interface LiveNoticeFrame {
   schemaVersion: SchemaVersion;
@@ -189,6 +287,20 @@ export interface LiveNoticeFrame {
   seq?: LiveSeq;
   code: string;
   retryAfterMs?: number;
+  claimId?: LiveClaimId;
+  /**
+   * @minItems 1
+   * @maxItems 1000
+   */
+  blocks?: [LiveBlockId, ...LiveBlockId[]];
+  by?: LiveActor;
+  reason?: LiveDowngradeReason;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  holders?: [LiveActor, ...LiveActor[]];
+  runId?: LiveRunId;
 }
 /**
  * Room → client: an RFC-0020 build event (AG-UI `STATE_SNAPSHOT`, `STATE_DELTA`, `CUSTOM`) for the page's Build view, wrapped unchanged.
@@ -203,4 +315,124 @@ export interface LiveBuildFrame {
   event: {
     [k: string]: unknown | undefined;
   };
+}
+/**
+ * Client → room (phase B): claim part of the node (§6). Overlap is checked now; the answer is a `claimDelta` with the claim, or `rejected` (`claim_conflict`, with the holders). The room fills the actor, the expiry and the fence.
+ */
+export interface LiveClaimFrame {
+  schemaVersion: SchemaVersion;
+  kind: "claim";
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  scope: [LiveLocator, ...LiveLocator[]];
+  intent: LiveIntent;
+  mode: "soft" | "exclusive";
+  /**
+   * How long the claim lives without activity, at most 15 minutes.
+   */
+  ttlSec: number;
+}
+/**
+ * Client → room (phase B): end one's own claim.
+ */
+export interface LiveReleaseFrame {
+  schemaVersion: SchemaVersion;
+  kind: "release";
+  claimId: LiveClaimId;
+}
+/**
+ * Client → room (phase B): an editor or above takes over someone else's claim (§6). The holder's unflushed work is checkpointed first and its principal is told.
+ */
+export interface LiveTakeoverFrame {
+  schemaVersion: SchemaVersion;
+  kind: "takeover";
+  claimId: LiveClaimId;
+}
+/**
+ * Client → room (phase B): Stop an agent run (§6), for the run's principal and editors and above. The run's claims end and its further writes are refused with `run_stopped`.
+ */
+export interface LiveStopFrame {
+  schemaVersion: SchemaVersion;
+  kind: "stop";
+  runId: LiveRunId;
+}
+/**
+ * Room → client (phase B): claims made or changed, and claims that ended, by id.
+ */
+export interface LiveClaimDeltaFrame {
+  schemaVersion: SchemaVersion;
+  kind: "claimDelta";
+  seq: LiveSeq;
+  /**
+   * @maxItems 1000
+   */
+  upsert: LiveClaim[];
+  /**
+   * @maxItems 1000
+   */
+  remove: LiveClaimId[];
+}
+/**
+ * Room → client (phase B): work items posted or changed, and items removed, by id (§6a.5).
+ */
+export interface LiveWorkDeltaFrame {
+  schemaVersion: SchemaVersion;
+  kind: "workDelta";
+  seq: LiveSeq;
+  /**
+   * @maxItems 200
+   */
+  upsert: LiveWorkItem[];
+  /**
+   * @maxItems 200
+   */
+  remove: LiveWorkItemId[];
+}
+/**
+ * Room → listening agent (phase B, §6a.6): every second, what changed outside its subscribed scopes: the blocks changed since the last digest and how many are present.
+ */
+export interface LiveDigestFrame {
+  schemaVersion: SchemaVersion;
+  kind: "digest";
+  seq: LiveSeq;
+  /**
+   * @maxItems 1000
+   */
+  changedBlocks: LiveBlockId[];
+  presenceCounts: {
+    people: number;
+    agents: number;
+  };
+}
+/**
+ * Room → client (phase B): the client's last operation was refused, by code (`claimed`, `claim_conflict`, `run_stopped`, …), with what it concerned in `issues`.
+ */
+export interface LiveRejectedFrame {
+  schemaVersion: SchemaVersion;
+  kind: "rejected";
+  seq: LiveSeq;
+  code: LiveCode;
+  /**
+   * @maxItems 100
+   */
+  issues: LiveIssue[];
+}
+/**
+ * One thing a `rejected` frame concerns: a block, a JSON Pointer, a field or a claim, and for a conflict the actors holding it.
+ */
+export interface LiveIssue {
+  code: LiveCode;
+  block?: LiveBlockId;
+  /**
+   * A JSON Pointer inside a section or surface.
+   */
+  pointer?: string;
+  field?: string;
+  claimId?: LiveClaimId;
+  /**
+   * @maxItems 50
+   */
+  holders?: LiveActor[];
 }

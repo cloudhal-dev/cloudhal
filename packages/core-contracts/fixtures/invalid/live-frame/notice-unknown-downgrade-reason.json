@@ -1,0 +1,19 @@
+{
+  "reason": "a downgrade's reason is a closed code, never prose",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "notice",
+    "seq": 4,
+    "code": "downgraded_to_proposal",
+    "reason": "Ada is typing here",
+    "holders": [
+      {
+        "kind": "human",
+        "id": "user_01HZX9AA11",
+        "name": "Ada",
+        "color": "#2f6fdb",
+        "client": "studio"
+      }
+    ]
+  }
+}

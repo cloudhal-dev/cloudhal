@@ -21,7 +21,9 @@ export { DeltaQueue, keyOf, presenceKey } from "./deltas.ts";
 export { type EntryState, entryState, nextChange, presenceOf, type RoomEntry } from "./entry.ts";
 export {
   type FrameProblem,
+  type LiveClaimClientFrame,
   type LiveClientFrame,
+  type LivePresenceClientFrame,
   type ParsedFrame,
   parseClientFrame,
 } from "./frames.ts";
