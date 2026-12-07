@@ -2,6 +2,7 @@
 import { AI_SETTINGS_SECTION } from "./AiSettings.tsx";
 import { ANALYTICS_SETTINGS_SECTION } from "./AnalyticsSettings.tsx";
 import { APPEARANCE_SETTINGS_SECTION } from "./AppearanceSettings.tsx";
+import { BROWSER_AGENTS_SECTION } from "./BrowserAgentsSettings.tsx";
 import { CHROME_SETTINGS_SECTION } from "./ChromeSettings.tsx";
 import { COLLECTION_SETTINGS_SECTION } from "./CollectionSettings.tsx";
 import { COMMENT_SETTINGS_SECTION } from "./CommentSettings.tsx";
@@ -23,6 +24,7 @@ export const SETTINGS_SECTIONS = [
   COMMENT_SETTINGS_SECTION,
   FORM_SETTINGS_SECTION,
   FORM_NOTICES_SECTION,
+  BROWSER_AGENTS_SECTION,
   SCHEDULE_SETTINGS_SECTION,
   AI_SETTINGS_SECTION,
   LANGUAGE_SETTINGS_SECTION,
@@ -47,6 +49,7 @@ const TITLES = {
   [COMMENT_SETTINGS_SECTION]: "commentsSettings.title",
   [FORM_SETTINGS_SECTION]: "formsSettings.title",
   [FORM_NOTICES_SECTION]: "formsSettings.notices.title",
+  [BROWSER_AGENTS_SECTION]: "siteSettings.browserAgents.title",
   [SCHEDULE_SETTINGS_SECTION]: "scheduleSettings.title",
   [AI_SETTINGS_SECTION]: "aiSettings.title",
   [CHROME_SETTINGS_SECTION]: "appearance.chrome.title",
