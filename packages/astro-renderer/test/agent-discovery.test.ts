@@ -1,10 +1,12 @@
 /**
  * RFC-0056 §2's discovery: the `llms.txt` link only where kit mode serves it (in the locale's own
  * URL), and the WebSite's `SearchAction` pointing at the search page's `q`. RFC-0056 §4: the
- * `agent-tools` module's tag only where WebMCP is on and search answers, naming the locale's
- * `search.json` on the page's own origin.
+ * `agent-tools` module's tag only where WebMCP is on and search answers, naming `/search.json`
+ * like the search modal so the locale middleware leads both to the page's locale exactly once
+ * (#551).
  */
 import type { Site } from "@cloudhal/core-contracts";
+import { localizedPath } from "@cloudhal/core-ts/locale-paths";
 import { describe, expect, it } from "vitest";
 import {
   llmsHref,
@@ -12,9 +14,12 @@ import {
   searchUrlTemplate,
   withSearchAction,
 } from "../src/agent-discovery.ts";
-import { agentTools, searchJsonPath } from "../src/agent-tools.ts";
+import { agentTools } from "../src/agent-tools.ts";
 import { clientModule } from "../src/client-modules/registry.ts";
+import { kitStrings } from "../src/kit-words.ts";
+import { localizeLinks } from "../src/locales.ts";
 import { searchRequest } from "../src/search.ts";
+import { searchDialogHtml } from "../src/search-dialog.ts";
 import type { HeadMeta } from "../src/seo.ts";
 
 const site = {
@@ -88,22 +93,45 @@ describe("withSearchAction", () => {
 });
 
 describe("agentTools (RFC-0056 §4)", () => {
-  it("names the locale's search.json the search routes answer, on the page's origin", () => {
-    expect(searchJsonPath(site, "en")).toBe("/search.json");
-    expect(searchJsonPath(site, "tr")).toBe("/tr/search.json");
-    // a locale with its own domain answers at its root, in its host's locale
-    expect(searchJsonPath(site, "de")).toBe("/search.json");
+  /** The tag as `KitLayout` draws it, then the locale middleware's rewrite (`linkLocalizer`'s
+   * fallback for platform answers: the page's locale, or the root on its own domain). */
+  const served = (html: string, locale: string) =>
+    localizeLinks(html, (p) =>
+      site.localization?.domains?.[locale] ? p : localizedPath(site, locale, p),
+    );
+  const tag = (endpoint: string) =>
+    `<script type="module" src="/_cloudhal/agent-tools.1.js" data-ch-agent-tools data-endpoint="${endpoint}"></script>`;
+  const endpointOf = (html: string) => html.match(/data-endpoint="([^"]*)"/)?.[1];
+
+  it("leads search_site and the search modal to the page's locale's search.json once (#551)", () => {
+    const tools = agentTools({ webmcp: true, search: true });
+    const modal = searchDialogHtml({
+      label: "x",
+      placeholder: "",
+      words: kitStrings("tr").searchModal,
+    });
+    for (const [locale, want] of [
+      ["tr", "/tr/search.json"],
+      ["de", "/search.json"],
+    ] as const) {
+      expect(endpointOf(served(tag(tools?.endpoint ?? ""), locale))).toBe(want);
+      expect(endpointOf(served(modal, locale))).toBe(want);
+    }
+    // the default locale's pages are not rewritten
+    expect(tools?.endpoint).toBe("/search.json");
     const all = { ...site, localization: { routing: "prefix-all" } } as unknown as Site;
-    expect(searchJsonPath(all, "en")).toBe("/en/search.json");
+    expect(localizeLinks(tag("/search.json"), (p) => localizedPath(all, "en", p))).toContain(
+      'data-endpoint="/en/search.json"',
+    );
   });
 
   it("is the module's tag only where WebMCP is on and search answers", () => {
-    expect(agentTools(site, { locale: "tr", webmcp: true, search: true })).toEqual({
+    expect(agentTools({ webmcp: true, search: true })).toEqual({
       src: clientModule("agent-tools").path,
-      endpoint: "/tr/search.json",
+      endpoint: "/search.json",
     });
     expect(clientModule("agent-tools").path).toBe("/_cloudhal/agent-tools.1.js");
-    expect(agentTools(site, { locale: "en", webmcp: false, search: true })).toBeUndefined();
-    expect(agentTools(site, { locale: "en", webmcp: true, search: false })).toBeUndefined();
+    expect(agentTools({ webmcp: false, search: true })).toBeUndefined();
+    expect(agentTools({ webmcp: true, search: false })).toBeUndefined();
   });
 });

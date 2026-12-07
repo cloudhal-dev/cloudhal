@@ -5,14 +5,13 @@
  * answers (`searchAvailable`, the same test as the header's search form and the `SearchAction`).
  * Status pages and the players' frames never draw `KitLayout`, so they never load it.
  *
- * The tag names the page's locale's `search.json` in `data-endpoint`: `/<locale>/search.json` where
- * the locale has a path prefix, `/search.json` at the root of the default locale or of a locale
- * with its own domain (which answers in its host's locale). `KitLayout` draws
+ * The tag names `/search.json` in `data-endpoint`, like the search modal: on a localized page the
+ * locale middleware (`locales.ts`'s `localizeLinks`) rewrites it to that locale's endpoint
+ * (`/tr/search.json`; the root on a locale's own domain). Writing the locale's path here would be
+ * prefixed twice (`/tr/tr/search.json`, #551). `KitLayout` draws
  * `<script type="module" src data-ch-agent-tools data-endpoint>`: `'self'`, no inline script, the
  * CSP unchanged (invariant 8). Pure and Worker-safe.
  */
-import type { Site } from "@cloudhal/core-contracts";
-import { localizedPath } from "@cloudhal/core-ts/locale-paths";
 import { clientModule } from "./client-modules/registry.ts";
 import { SEARCH_JSON_PATH } from "./search.ts";
 
@@ -20,21 +19,15 @@ import { SEARCH_JSON_PATH } from "./search.ts";
 export interface KitAgentTools {
   /** `/_cloudhal/agent-tools.<n>.js`. */
   readonly src: string;
-  /** The locale's `search.json`, a path on the page's own origin. */
+  /** `/search.json`; the locale middleware localizes it with the page's other links. */
   readonly endpoint: string;
 }
 
-/** The page's locale's `search.json` path (see the module comment). */
-export function searchJsonPath(site: Pick<Site, "defaultLocale" | "localization">, locale: string) {
-  if (site.localization?.domains?.[locale]) return SEARCH_JSON_PATH;
-  return localizedPath(site, locale, SEARCH_JSON_PATH);
-}
-
 /** The module's tag for this page, or undefined when WebMCP is off or search does not answer. */
-export function agentTools(
-  site: Pick<Site, "defaultLocale" | "localization">,
-  input: { readonly locale: string; readonly webmcp: boolean; readonly search: boolean },
-): KitAgentTools | undefined {
+export function agentTools(input: {
+  readonly webmcp: boolean;
+  readonly search: boolean;
+}): KitAgentTools | undefined {
   if (!input.webmcp || !input.search) return undefined;
-  return { src: clientModule("agent-tools").path, endpoint: searchJsonPath(site, input.locale) };
+  return { src: clientModule("agent-tools").path, endpoint: SEARCH_JSON_PATH };
 }
