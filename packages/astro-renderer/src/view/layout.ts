@@ -70,7 +70,7 @@ export function layoutProps(input: LayoutInput): ViewLayoutProps {
     }),
     search,
     // RFC-0056 §4: `search_site` where WebMCP is on and search answers (as the form above).
-    agentTools: agentTools(site, { locale, webmcp: input.webmcp, search: search !== undefined }),
+    agentTools: agentTools({ webmcp: input.webmcp, search: search !== undefined }),
     motion: route.kind === "page" ? route.page.motion : undefined,
     chrome: menus.chrome,
     menus: menus.menus,
