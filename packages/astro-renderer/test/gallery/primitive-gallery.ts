@@ -140,7 +140,10 @@ export function exampleGallery(media: MediaContext = GALLERY_MEDIA): string {
                       })
                     : s.name === "Fieldset"
                       ? draw(s.name, { ...s.example.props, help: "Both days count." })
-                      : ""
+                      : // RFC-0057 §8: a newsletter Form's consent box
+                        s.name === "Form"
+                        ? draw(s.name, { ...s.example.props, purpose: "newsletter" })
+                        : ""
       }`,
   ).join("\n");
 }

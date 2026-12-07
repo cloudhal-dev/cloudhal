@@ -10,7 +10,9 @@
  *   (RFC-0053 §1: no primitive renders one);
  * - `website`, a trap field out of sight and reach (a filled one is answered and dropped);
  * - the site's notice for the Form's purpose (`media.forms.notices`, RFC-0053 §7), the privacy
- *   link and the send button.
+ *   link and the send button; a `newsletter` Form (RFC-0057 §8) draws the notice as the label of
+ *   the platform's consent box (`_consent`, required, never ticked) and its sent note says to
+ *   check the inbox for the confirmation link.
  * Until the site takes posts (`media.forms.on`) and the render knows its node, the fields are
  * disabled, and a preview says why. `form.1.js` (P7e, loaded by the surface wrapper) reads
  * `data-ch-form`, `data-ch-redirect` and, while the Form takes posts, its words: `data-ch-sending`,
@@ -31,10 +33,14 @@ export const formHtml = defineRenderer(specOf("Form"), (node, ctx) => {
   const on = ref !== "" && ctx.media?.forms?.on === true;
   const redirect = str(p.redirect);
   const privacy = str(p.privacyHref);
+  const newsletter = str(p.purpose) === "newsletter";
   const note = (part: string, text: string) =>
     `<p${ctx.part(part, ` id="${id}-${part}" tabindex="-1" hidden`)}>${text}</p>`;
   const notes =
-    note("sent", escapeHtml(str(p.successMessage))) +
+    note(
+      "sent",
+      `${escapeHtml(str(p.successMessage))}${newsletter ? ` ${ctx.t("formCheckInbox")}` : ""}`,
+    ) +
     note("error", ctx.t("formError")) +
     note("busy", ctx.t("formBusy")) +
     (!on && ctx.media?.preview ? `<p${ctx.part("off")}>${ctx.t("formOff")}</p>` : "");
@@ -45,10 +51,14 @@ export const formHtml = defineRenderer(specOf("Form"), (node, ctx) => {
   const anchor = isSitePath(privacy)
     ? `<a href="${escapeHtml(privacy)}">${ctx.t("formPrivacy")}</a>`
     : "";
+  const consent = newsletter
+    ? `<label${ctx.part("consent")}><input type="checkbox" name="_consent" value="1" required> <span>${notice ? escapeHtml(notice) : ctx.t("formConsent")}</span></label>`
+    : "";
+  const shown = newsletter ? undefined : notice;
   const link =
-    notice || anchor
-      ? `<p${ctx.part("privacy")}>${notice ? `${escapeHtml(notice)}${anchor ? " " : ""}` : ""}${anchor}</p>`
+    shown || anchor
+      ? `<p${ctx.part("privacy")}>${shown ? `${escapeHtml(shown)}${anchor ? " " : ""}` : ""}${anchor}</p>`
       : "";
   const send = ` type="submit"${ref ? ` name="_form" value="${escapeHtml(ref)}"` : ""}`;
-  return `<form${ctx.part("root", attrs)}>${notes}<fieldset${ctx.part("fields", on ? "" : " disabled")}>${CHILDREN}${trap}${link}<button${ctx.part("submit", send)}>${escapeHtml(str(p.submitLabel))}</button></fieldset></form>`;
+  return `<form${ctx.part("root", attrs)}>${notes}<fieldset${ctx.part("fields", on ? "" : " disabled")}>${CHILDREN}${trap}${consent}${link}<button${ctx.part("submit", send)}>${escapeHtml(str(p.submitLabel))}</button></fieldset></form>`;
 });

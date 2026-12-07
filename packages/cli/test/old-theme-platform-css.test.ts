@@ -635,6 +635,17 @@ const CATALOG_1_2_FORM = {
     "line-height",
   ],
   [`${V2("form-submit")}[data-pending]`]: ["cursor", "opacity"],
+  // P8c: a newsletter Form's consent box (RFC-0057 §8)
+  [V2("form-consent")]: [
+    "align-items",
+    "cursor",
+    "display",
+    "font-size",
+    "gap",
+    "line-height",
+    "width",
+  ],
+  [`${V2("form-consent")} input`]: ["accent-color", "margin-top"],
   [V2("form-off")]: [
     "background-color",
     "border-color",

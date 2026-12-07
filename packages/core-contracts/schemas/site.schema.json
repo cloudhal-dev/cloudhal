@@ -1338,7 +1338,8 @@
             "contact": { "$ref": "#/$defs/FormNotice" },
             "feedback": { "$ref": "#/$defs/FormNotice" },
             "quote": { "$ref": "#/$defs/FormNotice" },
-            "rsvp": { "$ref": "#/$defs/FormNotice" }
+            "rsvp": { "$ref": "#/$defs/FormNotice" },
+            "newsletter": { "$ref": "#/$defs/FormNotice" }
           }
         }
       }

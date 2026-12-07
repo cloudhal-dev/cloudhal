@@ -15,6 +15,8 @@ export interface FormDocumentInput {
   readonly proof: FormProof;
   readonly labels?: readonly FormLabel[];
   readonly now: Date;
+  /** The platform's consent box was ticked (newsletter Forms). */
+  readonly consent?: boolean;
 }
 
 const TITLE_MAX = 200;
@@ -35,7 +37,9 @@ export function buildFormDocument(input: FormDocumentInput): FormSubmission | un
     ...(labels.length > 0 ? { labels } : {}),
     values: [...input.values],
     // RFC-0053 §7: the notice the page showed; `given` is the consent box (newsletter only).
-    ...(resolved.notice ? { consent: { version: resolved.notice, given: false } } : {}),
+    ...(resolved.notice
+      ? { consent: { version: resolved.notice, given: input.consent === true } }
+      : {}),
     page: { path: resolved.page.path, ...(title ? { title } : {}) },
     proof: input.proof,
     createdAt: input.now.toISOString(),

@@ -17,7 +17,7 @@ import {
 } from "@cloudhal/forms";
 import { SqlFormStore } from "@cloudhal/forms/sql";
 import { type CommentsRateLimit, isCommentsPath, SiteComments } from "./comments.ts";
-import { isFormsPath, SiteForms } from "./forms.ts";
+import { isFormsPath, SiteForms, type SiteFormsOptions } from "./forms.ts";
 import type { GraphSource } from "./source.ts";
 
 export interface ReaderEnv {
@@ -43,6 +43,12 @@ export interface ReaderEnv {
   FORMS_RL?: CommentsRateLimit;
   /** `send_email` binding for `mailbox` destinations (verified recipients only). */
   FORMS_EMAIL?: FormMailBinding;
+  /**
+   * RFC-0057 §8: an unrestricted `send_email` binding (Email Service) for newsletter confirmation
+   * mails to the address a reader typed: kit words and a link, never an answer. Without it,
+   * newsletter Forms answer `503` and nothing is sent.
+   */
+  FORMS_CONFIRM_EMAIL?: FormMailBinding;
   /** The sender of form mail (`forms.mailFrom`), else `CLOUDHAL_MAIL_FROM`. */
   CLOUDHAL_FORMS_FROM?: string;
   CLOUDHAL_MAIL_FROM?: string;
@@ -74,6 +80,23 @@ function formTransports(env: ReaderEnv, ownHosts: readonly string[]): FormTransp
     webhook: webhookTransport(workersTransport(), { blockedHosts: ownHosts }),
     service: serviceTransport(env),
     ...(env.FORMS_EMAIL && from ? { email: mailTransport(env.FORMS_EMAIL, { email: from }) } : {}),
+  };
+}
+
+/** Newsletter confirmations through `FORMS_CONFIRM_EMAIL`, from the forms sender. */
+function confirmMailer(env: ReaderEnv): SiteFormsOptions["confirmMail"] {
+  const from = env.CLOUDHAL_FORMS_FROM ?? env.CLOUDHAL_MAIL_FROM;
+  const binding = env.FORMS_CONFIRM_EMAIL;
+  if (!binding || !from) return undefined;
+  return async (m) => {
+    await binding.send({
+      to: m.to,
+      from: { email: from },
+      subject: m.subject,
+      text: m.text,
+      // RFC 3834: auto-responders must not answer.
+      headers: { "Auto-Submitted": "auto-generated" },
+    });
   };
 }
 
@@ -137,6 +160,7 @@ export class ReaderEndpoints {
       rateLimit: env.FORMS_RL,
       // a webhook never posts back into this deployment
       transports: formTransports(env, [...hosts, "*.workers.dev"]),
+      confirmMail: confirmMailer(env),
       log: (e) =>
         console.warn(
           `cloudhal: form delivery ${e.code}${e.destinationId ? ` ${e.destinationId}` : ""}${e.status ? ` ${e.status}` : ""}`,

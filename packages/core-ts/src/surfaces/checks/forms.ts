@@ -16,6 +16,7 @@ import { FORM_CONTROLS } from "../catalog/traits.ts";
 import { formMembers } from "../form-mode.ts";
 import { isObj } from "../shared.ts";
 import { formSensitiveWord } from "./form-deny-list.ts";
+import { checkNewsletter, type FormField } from "./newsletter.ts";
 
 /** At most this many fields in one Form (RFC-0053 §1). */
 export const MAX_FORM_FIELDS = 30;
@@ -113,7 +114,7 @@ export function checkForms(components: readonly SurfaceComponent[], issues: Prop
     const fi = index.get(formId) as number;
     checkProps(components[fi] as SurfaceComponent, `/components/${fi}`, issues);
     const names = new Map<string, string>();
-    let fields = 0;
+    const fields: FormField[] = [];
     for (const id of members) {
       const i = index.get(id) as number;
       const c = components[i] as SurfaceComponent;
@@ -139,13 +140,14 @@ export function checkForms(components: readonly SurfaceComponent[], issues: Prop
         });
       checkProps(c, at, issues);
       if (!FORM_CONTROLS.has(c.component)) continue;
-      fields++;
+      fields.push({ c, at });
       checkField(c, at, names, issues);
     }
-    if (fields === 0 || fields > MAX_FORM_FIELDS)
+    if (fields.length === 0 || fields.length > MAX_FORM_FIELDS)
       issues.push({
         path: `/components/${fi}/children`,
-        message: `a Form holds 1 to ${MAX_FORM_FIELDS} fields (this one has ${fields})`,
+        message: `a Form holds 1 to ${MAX_FORM_FIELDS} fields (this one has ${fields.length})`,
       });
+    checkNewsletter(components[fi] as SurfaceComponent, `/components/${fi}`, fields, issues);
   }
 }

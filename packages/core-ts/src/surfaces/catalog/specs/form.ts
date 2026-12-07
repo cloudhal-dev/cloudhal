@@ -9,8 +9,8 @@
 import { label, schema } from "../props.ts";
 import { definePrimitive } from "../spec.ts";
 
-/** RFC-0053 §1's purposes; stage C adds `newsletter`. */
-export const FORM_PURPOSES = ["contact", "feedback", "quote", "rsvp"] as const;
+/** RFC-0053 §1's purposes, with stage C's `newsletter` (RFC-0057 §8: confirmed by email). */
+export const FORM_PURPOSES = ["contact", "feedback", "quote", "rsvp", "newsletter"] as const;
 
 /** A path on this site (`path` format: one leading `/`, never `//`). */
 const sitePath = (en: string, tr: string) => ({
@@ -34,8 +34,8 @@ export const FORM = definePrimitive({
         type: "string",
         enum: [...FORM_PURPOSES],
         description: {
-          en: "What the answers are for: contact, feedback, quote (a price request) or rsvp; it picks the notice readers see.",
-          tr: "Yanıtların ne için olduğu: contact, feedback, quote (fiyat isteği) veya rsvp; okurların gördüğü bildirimi seçer.",
+          en: "What the answers are for: contact, feedback, quote (a price request), rsvp or newsletter (a signup the reader confirms by email); it picks the notice readers see.",
+          tr: "Yanıtların ne için olduğu: contact, feedback, quote (fiyat isteği), rsvp veya newsletter (okurun e-postayla onayladığı kayıt); okurların gördüğü bildirimi seçer.",
         },
       },
       submitLabel: {
@@ -81,10 +81,28 @@ export const FORM = definePrimitive({
     needs: [
       "let readers send a message, a question or a quote request",
       "collect RSVPs or feedback from readers",
+      "let readers sign up for a newsletter, confirmed by email",
     ],
     not: "a calculator or filter that stays in the browser → its fields without a Form",
-    suggestFor: ["ContactForm", "FeedbackForm", "QuoteForm", "RsvpForm", "Survey"],
-    cues: ["contact", "get in touch", "send us", "quote", "rsvp", "enquiry", "feedback"],
+    suggestFor: [
+      "ContactForm",
+      "FeedbackForm",
+      "QuoteForm",
+      "RsvpForm",
+      "Survey",
+      "NewsletterSignup",
+    ],
+    cues: [
+      "contact",
+      "get in touch",
+      "send us",
+      "quote",
+      "rsvp",
+      "enquiry",
+      "feedback",
+      "newsletter",
+      "subscribe",
+    ],
   },
   docs: {
     summary:
@@ -95,12 +113,21 @@ export const FORM = definePrimitive({
       "Don't put a Button, Link, overlay or another Form inside a Form: it draws its own send button",
       "Don't bind a field inside a Form ({path}): write its first value; the answer is sent, not kept in the data",
       "Don't ask for passwords, card or bank details, ID numbers or sign-in codes: such a Form is refused",
+      "Don't draw a consent box in a newsletter Form: the site draws it from the notice; give it one required email field and at most four fields",
     ],
     a11y: "A native form element; fields keep their labels, required and autocomplete, the send button is a native submit button, and the note a post returns to is a status (sent) or an alert (not sent).",
     noJs: "Works without scripts: the browser posts the form and the site answers with the page at its sent or error note.",
   },
   slot: "form",
-  strings: ["formPrivacy", "formError", "formBusy", "formOff", "formTrap"],
+  strings: [
+    "formPrivacy",
+    "formError",
+    "formBusy",
+    "formOff",
+    "formTrap",
+    "formCheckInbox",
+    "formConsent",
+  ],
   parts: {
     root: { tag: "form" },
     sent: { tag: "p", role: "status" },
@@ -110,6 +137,7 @@ export const FORM = definePrimitive({
     fields: { tag: "fieldset" },
     trap: { tag: "div" },
     privacy: { tag: "p" },
+    consent: { tag: "label" },
     submit: { tag: "button" },
   },
 });

@@ -350,7 +350,7 @@ export interface MessageParams {
   "formsSettings.fields.urlHint.formEndpoint": { hosts: string | number };
   "formsSettings.notices.count": { count: number; max: number };
   "formsSettings.notices.missing": { languages: string | number };
-  "formsSettings.notices.purpose": { purpose: "contact" | "feedback" | "quote" | "rsvp" };
+  "formsSettings.notices.purpose": { purpose: "contact" | "feedback" | "quote" | "rsvp" | "newsletter" };
   "formsSettings.notices.tooLong": { max: number };
   "formsSettings.notices.version": { version: number };
   "formsSettings.protection.secretSavedOn": { date: string | number };

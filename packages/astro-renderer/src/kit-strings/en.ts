@@ -134,6 +134,32 @@ export const en = {
   formOff: "Preview: readers can't send this form until the site's forms are turned on.",
   /** The link above a form's send button to the page saying what happens to the answers. */
   formPrivacy: "How we use your answers",
+  /** After a newsletter signup is sent: the reader must confirm through the mailed link. */
+  formCheckInbox: "Check your inbox and open the link we sent to confirm.",
+  /** A newsletter form's consent box when the site has written no notice for it. */
+  formConsent: "Yes, send me this newsletter by email.",
+  /** The page a newsletter confirmation link opens: its title. */
+  formConfirmTitle: "Confirm your signup",
+  /** That page's text above the button; {site} is the site's name. */
+  formConfirmAsk: "Press the button to confirm your signup to {site}.",
+  /** That page's button. */
+  formConfirmButton: "Confirm",
+  /** After the button: the signup is confirmed. */
+  formConfirmDone: "Thanks, your signup is confirmed.",
+  /** The link is more than 48 hours old. */
+  formConfirmExpired: "This link has expired. Please sign up again.",
+  /** The link is broken or not from this site. */
+  formConfirmInvalid: "This link doesn't work. Please sign up again.",
+  /** The confirmation could not be passed on; the reader may press again later. */
+  formConfirmFailed: "We couldn't confirm your signup just now. Please try again later.",
+  /** The confirmation mail's subject; {site} is the site's name. */
+  formConfirmSubject: "Confirm your signup to {site}",
+  /** The confirmation mail's text before the link; {site} is the site's name. */
+  formConfirmMail:
+    "Someone, hopefully you, signed up to {site} with this email address. To confirm, open this link within 48 hours:",
+  /** The confirmation mail's text after the link. */
+  formConfirmIgnore:
+    "If it wasn't you, ignore this email: nothing happens unless the link is opened.",
   /** The label of a hidden trap field that people never see; only bots fill it in. */
   formTrap: "Leave this field empty",
   /** Under a form field the reader left empty but must answer (shown by the form module). */
