@@ -50,12 +50,15 @@
  *
  * The scripts are external files under `/_cloudhal/` (`SITE_CSP`'s `script-src 'self'`), loaded
  * only where the page needs them: prefs before the body when a bar can be closed, the chrome
- * module when a bar or the header asks for it, search with its modal.
+ * module when a bar or the header asks for it, search with its modal, and RFC-0056 §4's
+ * `agent-tools.<n>.js` (`script[data-ch-agent-tools][data-endpoint]`, `agent-tools.ts`) where
+ * WebMCP is on and search answers.
  */
 import type { Site } from "@cloudhal/core-contracts";
 import type { PropsSchema } from "@cloudhal/core-ts/blocks";
 import { copyrightText, type ResolvedChrome, resolveChrome } from "@cloudhal/core-ts/chrome";
 import { type IconSet, renderIcon } from "@cloudhal/core-ts/icons";
+import type { KitAgentTools } from "./agent-tools.ts";
 import { type KitSearchModal, kitStrings } from "./kit-words.ts";
 import type { ActiveNavItem } from "./navigation.ts";
 import type { HeadMeta } from "./seo.ts";
@@ -129,6 +132,8 @@ export interface KitLayoutProps {
     | undefined;
   /** The header's search form, where the deployment answers searches. */
   readonly search?: KitSearchForm | undefined;
+  /** RFC-0056 §4: the read-only WebMCP tools' module, where WebMCP is on and search answers. */
+  readonly agentTools?: KitAgentTools | undefined;
   /** RFC-0024 §1: the page's own motion level, over the site's. */
   readonly motion?: string | undefined;
   /** RFC-0025: the page's header and footer (`resolveChrome`), and the menus they name by key. */

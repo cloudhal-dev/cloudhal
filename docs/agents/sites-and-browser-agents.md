@@ -50,6 +50,18 @@ A reader form (the `Form` component) can describe itself to the reader's browser
 
 Without WebMCP the attributes do nothing, and the form works as before.
 
+## A search tool for the reader's agent
+
+With `agents.webmcp` on, a page also offers one read-only tool, `search_site`, where the site's search answers (the same pages that show the search form). It lets the reader's agent search the site without typing into the search box.
+
+- **Where.** Published pages of a site with the setting on and search that answers: the Cloudflare site Worker and `cloudhal dev`, not a static build. Never on previews or status pages.
+- **How it loads.** The page loads the first-party module `/_cloudhal/agent-tools.1.js` with `<script type="module" src>`, like Cloudhal's other scripts. No inline script, no CSP change. It is at most 1.5 KB gzipped.
+- **What it does.** Nothing, unless the browser has WebMCP (`'modelContext' in document`). Then it registers `search_site` with `document.modelContext.registerTool`. The tool is same-origin only (no `exposedTo`), marked `readOnlyHint`, and marked `untrustedContentHint`, because results are text that people and agents wrote.
+- **Input.** `query` (1 to 200 characters), and optionally `kind` (`page`, `article`, `term` or `author`) and `page` (1 to 50). The module checks the input itself and refuses anything else.
+- **Answer.** `{ total, hits: [{ title, href, kind, snippet }] }` from the page's own `search.json`, in the page's language (`/tr/search.json` under `/tr/`). Snippets are plain text, 1,500 characters in all. Links to other origins are dropped. It never calls another origin.
+- **Limits.** The search limit above applies. Past it, the tool answers `{ error: "busy", retryAfter }` with the seconds from `Retry-After`, and the agent should wait. Other failures answer `{ error: "unavailable" }` or `{ error: "invalid_input" }`, never an exception.
+- **No write tools.** Writes from a reader's browser stay forms, which the person reviews and sends.
+
 ## Agents in analytics
 
 Studio's Analytics screen has a **Crawlers and agents** card. Its **Agents for people** tab lists agents acting for a person, apart from crawlers.
@@ -78,20 +90,15 @@ Chrome lets a site turn on an experimental feature, such as WebMCP, for its visi
 
 Tokens expire. `cloudhal doctor` warns with `origin_trial_expired` when one has, so renew it and deploy again. It also warns when a token cannot be read (`origin_trial_unreadable`) or names another origin (`origin_trial_origin`).
 
-## Coming next
-
-This is planned and not shipped yet.
-
-- **A search tool.** A read-only `search_site` tool for the reader's agent, behind the same `agents.webmcp` setting.
-
 ## Test with a browser agent
 
 1. In Chrome, open `chrome://flags/#enable-webmcp-testing`, set it to **Enabled** and relaunch.
 2. Open your site. In the console, `'modelContext' in document` is `true` when WebMCP is there.
 3. Check the response headers: HTML pages send `Permissions-Policy: tools=()`, or `tools=(self)` on a site with `agents.webmcp` on.
 4. On a published page with a Form, open the WebMCP inspector extension: the form is listed under its `toolname`. Ask the agent to fill it. The browser focuses the send button and waits for you.
-5. Run `render_page` on the page and fix what the `agent` checks report, like accessibility problems.
+5. On a page with the search form, the inspector also lists `search_site`. Call it with `{ "query": "…" }` and compare the hits with the search page.
+6. Run `render_page` on the page and fix what the `agent` checks report, like accessibility problems.
 
 In browsers without WebMCP, or in tests, load [`@w3c/webmcp-polyfill`](https://www.npmjs.com/package/@w3c/webmcp-polyfill) in your test page to call the same API. Use it in tests only, not on the live site. Chrome's [WebMCP guide](https://developer.chrome.com/docs/ai/webmcp) also lists an inspector extension.
 
-WebMCP is a draft and still changes. Cloudhal will use only `document.modelContext`, behind feature detection, so a page works the same with and without it.
+WebMCP is a draft and still changes. Cloudhal uses only `document.modelContext`, behind feature detection, so a page works the same with and without it.
