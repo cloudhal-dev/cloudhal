@@ -7,6 +7,7 @@
  * - `closeRun` asks the lobby where the run shows and closes it in those rooms, in parallel.
  * - `room` and `lobby` read `GET /state`; an answer that is not the expected shape is an error.
  * - `coord` (phase B3) is one `POST /coord` to the node's room (`live-coord-client.ts`).
+ * - `write` (phase B4a) is one `POST /write` to the node's room (`live-write-client.ts`).
  * - `stop` asks the lobby which rooms show one of the runs and sends each a `stop` request, in
  *   parallel. A room where a stopped run holds a claim but no longer shows (its agent left
  *   presence) is not reached: its claims expire within their TTL, and the run's calls are refused
@@ -18,6 +19,7 @@ import { createDurableBuildHub } from "./build-rooms.ts";
 import { closeRoomRun, lobbyState, roomState, touchRoom } from "./live-client.ts";
 import { coordRoom } from "./live-coord-client.ts";
 import { durableLiveHub } from "./live-hub.ts";
+import { writeRoom } from "./live-write-client.ts";
 
 function isView(body: unknown, list: "presence" | "nodes"): boolean {
   if (typeof body !== "object" || body === null) return false;
@@ -54,6 +56,8 @@ export function durableLiveRooms(
     },
     coord: (siteId, node, request) =>
       coordRoom(rooms, { siteId, kind: node.kind, nodeId: node.id }, request),
+    write: (siteId, node, request) =>
+      writeRoom(rooms, { siteId, kind: node.kind, nodeId: node.id }, request),
     async stop(siteId, runIds, by) {
       const lobby = await lobbyState(lobbies, siteId);
       if (!isView(lobby, "nodes")) throw new Error("the lobby answered no state");

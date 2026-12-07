@@ -15,7 +15,7 @@ import type { PlanItemInput } from "./work-plan.ts";
 /** Candidates one claim request carries for `claim_conflict`'s `free` (the node's first ones). */
 export const CANDIDATES_MAX = 1_000;
 const WORK_ITEM_ID = /^wki_[0-9A-Za-z]{8,24}$/;
-const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
+export const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const HASH = /^[0-9a-f]{64}$/;
 
 type Body = Record<string, unknown>;
@@ -107,7 +107,7 @@ const OPS: Record<CoordOp["op"], (b: Body) => boolean> = {
 const RUN_ID = /^run_[A-Za-z0-9]{6,32}$/;
 const TOOL = /^[a-z][a-z0-9_]{0,63}$/;
 
-function isTouch(v: unknown): boolean {
+export function isTouch(v: unknown): boolean {
   if (!isObject(v) || !isObject(v.call)) return false;
   const { call, run } = v;
   if (typeof call.tool !== "string" || !TOOL.test(call.tool)) return false;

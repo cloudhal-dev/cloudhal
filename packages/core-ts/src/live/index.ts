@@ -2,7 +2,7 @@
  * `@cloudhal/core-ts/live`: RFC-0058 phase A's room core without a runtime. Presence for one
  * document's room, agents' presence derived from their tool calls, grouping by run, and the
  * site lobby's roll-up. Phase B adds the claim book, the work plan, buckets and the landing
- * decision (§6, §6a). Worker-safe; every clock is injected. The Durable Objects and the Node
+ * decision (§6, §6a), and B4a the op log and the checkpoint clock of room-sequenced writes (§6a.3). Worker-safe; every clock is injected. The Durable Objects and the Node
  * rooms add sockets, storage and alarms around it.
  */
 export {
@@ -25,6 +25,13 @@ export {
   runKey,
   type SpendResult,
 } from "./buckets.ts";
+export {
+  type CheckpointReason,
+  type CheckpointState,
+  checkpointDue,
+  checkpointWake,
+  seededIds,
+} from "./checkpoint.ts";
 export type { WaitingClaim } from "./claim-queue.ts";
 export {
   type ClaimProblem,
@@ -107,6 +114,7 @@ export type {
   LiveTakenOverNotice,
 } from "./notices.ts";
 export { type NonEmpty, nonEmpty, noticeFrame, rejectedFrame } from "./notices.ts";
+export { OpLog } from "./op-log.ts";
 export {
   type FlushResult,
   PresenceRoom,
@@ -158,3 +166,15 @@ export {
   type WorkPlanOptions,
   type WorkProblem,
 } from "./work-plan.ts";
+export { parseRoomWrite } from "./write-parse.ts";
+export {
+  isRoomWriteTool,
+  type LoggedOp,
+  type OpLogMeta,
+  ROOM_WRITE_TOOLS,
+  type RoomWriteAnswer,
+  type RoomWriteError,
+  type RoomWriteRequest,
+  type RoomWriter,
+  type RoomWriteTool,
+} from "./write-types.ts";

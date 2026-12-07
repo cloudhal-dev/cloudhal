@@ -93,6 +93,8 @@ export function touchOf(ctx: ToolContext, call: CallReport): LiveTouch | undefin
 export async function touchAfterCall(ctx: ToolContext, call: CallReport): Promise<boolean> {
   const live = ctx.live;
   if (!live) return false;
+  // A room-sequenced write showed in presence in its own request (§6a.8).
+  if (ctx.liveCall?.roomTouched) return true;
   const touch = touchOf(ctx, call);
   if (!touch) return false;
   const write = call.def.annotations.readOnlyHint !== true;

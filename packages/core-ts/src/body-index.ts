@@ -38,6 +38,28 @@ export async function blockHashes(markdown: string): Promise<string[]> {
   return Promise.all(blockTexts(markdown).map((t) => sha256Hex(t)));
 }
 
+const BLOCK_ID = /^blk_[0-9A-Za-z]{8,24}$/;
+
+/**
+ * `sent` as the index of `markdown` when it fits block by block: as many entries as blocks, each
+ * with the block's hash and a well-formed id, no id twice. Otherwise nothing (the caller indexes
+ * the body itself). RFC-0058 §6a.3: a live room's checkpoint keeps the ids it gave blocks.
+ */
+export async function keptIndex(
+  markdown: string,
+  sent: readonly BodyBlock[] | undefined,
+): Promise<BodyIndex | undefined> {
+  if (!sent) return undefined;
+  const hashes = await blockHashes(markdown);
+  if (hashes.length > MAX_INDEXED_BLOCKS || sent.length !== hashes.length) return undefined;
+  const ids = new Set<string>();
+  for (const [i, block] of sent.entries()) {
+    if (block.hash !== hashes[i] || !BLOCK_ID.test(block.id) || ids.has(block.id)) return undefined;
+    ids.add(block.id);
+  }
+  return { profile: 1, blocks: sent.map((b) => ({ ...b })) };
+}
+
 /**
  * The index for `markdown`.
  *

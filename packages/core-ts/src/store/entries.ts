@@ -1,6 +1,6 @@
 /** Content entry writes: corrections, the block index, gates, terms, assets and path changes. */
 import { assertValid, type ContentEntry } from "@cloudhal/core-contracts";
-import { indexMarkdown, withoutIndex } from "../body-index.ts";
+import { indexMarkdown, keptIndex, withoutIndex } from "../body-index.ts";
 import { casBatch } from "../cas-settle.ts";
 import { prepareCorrections } from "../corrections.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
@@ -42,6 +42,8 @@ export class EntryEngine {
     options: NodeWriteOptions = {},
   ): Promise<ContentEntry> {
     fillMissingSrc("contentEntry", draft);
+    // RFC-0058 §6a.3: a live room's checkpoint keeps the index it sent when it fits.
+    const sent = options.keepIndex ? draft.body.blocks : undefined;
     // The block index is the store's (RFC-0014 §3): a client's is dropped before validation.
     draft = { ...draft, body: withoutIndex(draft.body) };
     const site = await this.#ctx.graph.getSite(draft.siteId);
@@ -87,19 +89,7 @@ export class EntryEngine {
     });
     if (stored)
       await assertUnlocked(this.#ctx.sql, stored.siteId, [stored.id], options.releaseEdit);
-    if (draft.body.format === "markdown") {
-      await checkEntryBody(this.#ctx, { draft, stored }, options); // RFC-0051 §3
-      const previous = stored?.body.format === "markdown" ? stored.body : undefined;
-      const index = await indexMarkdown({
-        markdown: draft.body.value,
-        previous: previous?.blocks,
-        previousMarkdown: previous?.value,
-        writer: options.writer,
-        at: ts,
-        newId: () => this.#ctx.newId(ID_PREFIX.block),
-      });
-      draft = { ...draft, body: { ...draft.body, ...index } };
-    }
+    draft = await this.#indexBody(draft, stored, { sent, ts, options });
     await this.#ctx.checkGates(site.id, stored?.availability, draft.availability);
     // §7.5: an entry not shown yet keeps its date on its embargo. When a write moves `from` and
     // the caller left `publishedAt` alone, the date follows, until the entry has been shown.
@@ -134,7 +124,7 @@ export class EntryEngine {
       ...integrity.statements(hash),
       ...lists(hash),
     ];
-    const extra = [...own, ...(await forward(hash))];
+    const extra = [...own, ...(await forward(hash)), ...(options.anchored?.(hash) ?? [])];
     const key = uniquenessKey("contentEntry", entry);
     const sameLocale = stored?.locale === entry.locale;
     const plan = await this.#ctx.tax.planPathChange(site, ts, {
@@ -184,6 +174,31 @@ export class EntryEngine {
       },
     });
     return entry;
+  }
+
+  /**
+   * A markdown body's checks (RFC-0051 §3) and block index (RFC-0014 §3); a live room's
+   * checkpoint keeps the index it sent when it fits the body (RFC-0058 §6a.3).
+   */
+  async #indexBody(
+    draft: ContentEntry,
+    stored: ContentEntry | undefined,
+    at: { sent: ContentEntry["body"]["blocks"]; ts: string; options: NodeWriteOptions },
+  ): Promise<ContentEntry> {
+    if (draft.body.format !== "markdown") return draft;
+    await checkEntryBody(this.#ctx, { draft, stored }, at.options);
+    const previous = stored?.body.format === "markdown" ? stored.body : undefined;
+    const index =
+      (await keptIndex(draft.body.value, at.sent)) ??
+      (await indexMarkdown({
+        markdown: draft.body.value,
+        previous: previous?.blocks,
+        previousMarkdown: previous?.value,
+        writer: at.options.writer,
+        at: at.ts,
+        newId: () => this.#ctx.newId(ID_PREFIX.block),
+      }));
+    return { ...draft, body: { ...draft.body, ...index } };
   }
 
   /**

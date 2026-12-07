@@ -61,13 +61,19 @@ import { SqlCommentStore } from "@cloudhal/comments/sql";
 import {
   type AiSearchEnv,
   SiteGraphStore,
+  type SiteGraphStoreOptions,
   searchProviderFromEnv,
   unknownComponentsFrom,
 } from "@cloudhal/core-ts";
-import { type BlockType, createBlockRegistry, type PropsSchema } from "@cloudhal/core-ts/blocks";
+import {
+  type BlockRegistry,
+  type BlockType,
+  createBlockRegistry,
+  type PropsSchema,
+} from "@cloudhal/core-ts/blocks";
 import { workersTransport } from "@cloudhal/core-ts/media";
 import { SqlScheduleStore } from "@cloudhal/schedules/sql";
-import { migrate, migrations, type SqlDriver } from "@cloudhal/storage";
+import { type BlobStore, migrate, migrations, type SqlDriver } from "@cloudhal/storage";
 import type { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
 import { agentUploadMedia } from "./agent-uploads.ts";
@@ -81,6 +87,7 @@ import { liveDeps } from "./live-mcp.ts";
 import { adminMail, type MailEnv } from "./mail.ts";
 import { adminSql, instrumentAdmin, watchedBucket } from "./metrics.ts";
 import { purgeSiteCache } from "./purge.ts";
+import { setRoomStore } from "./room-store.ts";
 import {
   type BackstopState,
   cronTick,
@@ -338,6 +345,41 @@ function storeExtras(options: AdminWorkerOptions, env: AdminEnv, sql: SqlDriver)
 }
 
 /**
+ * The store's options every admin request opens it with, but the publish hooks (a live room's
+ * checkpoints never publish): D1, the blobs, the theme's block types and settings, search, and
+ * S15, RFC-0045 §1: gates and reference/repeater fields only once the site's Worker says so;
+ * RFC-0051 §3: its catalog manifest, per binding (`catalog.ts`).
+ */
+function adminStoreOptions(
+  isolate: {
+    options: AdminWorkerOptions;
+    blocks: BlockRegistry;
+    confirmed: SiteConfirmations;
+    log: (line: string) => void;
+  },
+  env: AdminEnv,
+  opened: { sql: SqlDriver; blobs: BlobStore } = {
+    sql: adminSql(env),
+    blobs: new R2BlobStore(watchedBucket(env.BLOBS)),
+  },
+): SiteGraphStoreOptions {
+  const { options, blocks, confirmed, log } = isolate;
+  const { sql, blobs } = opened;
+  return {
+    sql,
+    blobs,
+    blocks,
+    ...storeExtras(options, env, sql),
+    ...siteSupport({
+      route: (id) => featureRoute(env, id),
+      token: env.CLOUDHAL_PURGE_TOKEN,
+      confirmed,
+      log,
+    }),
+  };
+}
+
+/**
  * What `apps/studio/public/_headers` sets on Studio's static files, also on the shell this Worker
  * serves for client routes: Studio is the most privileged origin of a deployment (sessions,
  * approvals, members), so it is never framed, loads no plugins and keeps its `<base>`.
@@ -404,6 +446,8 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
   const backstop: BackstopState = { lastCheck: 0, lastRun: 0 };
   /** What site Workers confirmed: gates (RFC-0008, RFC-0042), fields (RFC-0045), catalog (0051). */
   const confirmed: SiteConfirmations = { gates: {}, fields: {}, catalog: {} };
+  // RFC-0058 B4a: live rooms checkpoint agents' writes through the same store (`room-store.ts`).
+  setRoomStore((env) => adminStoreOptions({ options, blocks, confirmed, log }, env as AdminEnv));
   const ensureMigrated = async (sql: SqlDriver) => {
     if (migrated) return;
     // Safe against concurrent requests, isolates and instances: `migrate` skips what a peer applied.
@@ -486,13 +530,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
       // Every admin request also flushes what is due (Studio polls every 15–60 s), throttled.
       if (comments && commentsSweepDue()) ctx.waitUntil(flush());
       const store: SiteGraphStore = new SiteGraphStore({
-        sql,
-        blobs,
-        blocks,
-        ...storeExtras(options, env, sql),
-        // S15, RFC-0045 §1: gates and reference/repeater fields only once the site's Worker says
-        // so; RFC-0051 §3: its catalog manifest, per binding (`catalog.ts`).
-        ...siteSupport({ route: (id) => featureRoute(env, id), token: purgeToken, confirmed, log }),
+        ...adminStoreOptions({ options, blocks, confirmed, log }, env, { sql, blobs }),
         onPublished: async (site, change) => {
           const binding = routedSite(env);
           if (!binding || !env.CLOUDHAL_PURGE_TOKEN) return;

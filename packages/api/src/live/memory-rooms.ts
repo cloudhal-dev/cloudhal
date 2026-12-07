@@ -16,8 +16,13 @@
  * holds them, so a restart forgets claims and plans as a Durable Object's lost storage would (§9:
  * claims lost with a room's storage simply expire). A room with claims or work items stays until
  * they are gone.
+ *
+ * Phase B4a: with the store's options (`MemoryLiveRoomsOptions.store`), agents' node writes at
+ * `coordination` are sequenced here (`mcp.write`, `memory-writes.ts`: one CAS per 250 ms batch).
+ * A room with writes waiting, or a session segment open, stays until they are done.
  */
 import type { LiveWelcomeFrame } from "@cloudhal/core-contracts";
+import type { SiteGraphStoreOptions } from "@cloudhal/core-ts";
 import {
   applyInRoom,
   type CoordAnswer,
@@ -34,6 +39,8 @@ import {
   parseClientFrame,
   ReplayCache,
   ROOM_PEOPLE_CAP,
+  type RoomWriteAnswer,
+  type RoomWriteRequest,
   receiveInRoom,
   stopInRoom,
 } from "@cloudhal/core-ts/live";
@@ -55,6 +62,7 @@ import {
   streamPeer,
   Wakeup,
 } from "./memory-conns.ts";
+import { MemoryRoomWrites } from "./memory-writes.ts";
 
 /** What a fallback frame got: the HTTP answer the route gives. */
 export type FrameAnswer =
@@ -104,6 +112,7 @@ class MemoryRoom {
   readonly #host: MemoryLiveRooms;
   readonly #now: () => number;
   readonly #wakeup: Wakeup;
+  #writes: MemoryRoomWrites | undefined;
 
   constructor(ref: LiveRoomRef, host: MemoryLiveRooms, now: () => number) {
     this.ref = ref;
@@ -187,6 +196,22 @@ class MemoryRoom {
     return answer;
   }
 
+  /** One agent write for the room to sequence (B4a); the store's options open its log. */
+  async write(request: RoomWriteRequest, store: SiteGraphStoreOptions): Promise<RoomWriteAnswer> {
+    this.#writes ??= new MemoryRoomWrites({
+      ref: this.ref,
+      store,
+      now: this.#now,
+      ticked: () => this.changed(),
+      log: this.#host.log,
+    });
+    try {
+      return await this.#writes.write(this.core, this.coord, request);
+    } finally {
+      this.changed();
+    }
+  }
+
   /** The `welcome` with the claims and the work board. */
   #welcome(reply: LiveWelcomeFrame): LiveWelcomeFrame {
     return { ...reply, ...this.coord.welcome() };
@@ -199,6 +224,7 @@ class MemoryRoom {
 
   stop(): void {
     this.#wakeup.stop();
+    this.#writes?.stop();
     for (const conn of this.conns.values()) conn.peer.close(1001, "going away");
     this.conns.clear();
   }
@@ -223,7 +249,14 @@ class MemoryRoom {
     const rollup = this.core.takeRollup();
     if (rollup) this.#host.pushRollup(rollup);
     const wake = earliest(earliest(this.core.nextWake(), rejoin.wake), this.coord.nextWake());
-    if (wake === undefined && this.conns.size === 0 && this.core.size === 0 && this.coord.empty)
+    const quiet = this.#writes?.idle ?? true;
+    if (
+      wake === undefined &&
+      quiet &&
+      this.conns.size === 0 &&
+      this.core.size === 0 &&
+      this.coord.empty
+    )
       this.#host.dropRoom(this);
     else this.#wakeup.at(wake);
   }
@@ -294,6 +327,13 @@ class MemoryLobby {
 export interface MemoryLiveRoomsOptions {
   /** The clock (tests); `Date.now` by default. */
   readonly now?: () => number;
+  /**
+   * B4a: how to open the store (the server's own options). With it, agents' node writes at
+   * `coordination` go through the rooms (`mcp.write`); without it they go to the store.
+   */
+  readonly store?: SiteGraphStoreOptions | undefined;
+  /** Where a room reports a checkpoint it could not make. */
+  readonly log?: ((line: string) => void) | undefined;
 }
 
 /** The process's rooms and lobbies. */
@@ -302,11 +342,15 @@ export class MemoryLiveRooms {
   readonly #lobbies = new Map<string, MemoryLobby>();
   readonly #replay = new ReplayCache();
   readonly #now: () => number;
+  /** @internal Where rooms report. */
+  readonly log: ((line: string) => void) | undefined;
   /** The MCP server's side: agents' touches and runs, `get_activity`. */
   readonly mcp: LiveRooms;
 
   constructor(options: MemoryLiveRoomsOptions = {}) {
     this.#now = options.now ?? Date.now;
+    this.log = options.log;
+    const store = options.store;
     this.mcp = {
       touch: async (touch) => this.#touch(touch),
       closeRun: async (siteId, runId) => {
@@ -331,6 +375,12 @@ export class MemoryLiveRooms {
           room.changed();
         }
       },
+      ...(store
+        ? {
+            write: (siteId: string, node: LiveNode, request: RoomWriteRequest) =>
+              this.#room(refOf(siteId, node)).write(request, store),
+          }
+        : {}),
     };
   }
 

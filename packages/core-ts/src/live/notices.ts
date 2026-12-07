@@ -1,14 +1,24 @@
 /**
- * RFC-0058 §6, §6a's notices as data: `LiveNotice` (common `$defs`, one variant per closed
- * `code`) is no root schema, so its TypeScript shape lives here. MCP replies carry these in
+ * RFC-0058 §6, §6a's notices as data: `LiveNotice` (one variant per closed `code`, generated
+ * from the live-frame contract's `$defs` since phase B4a). MCP replies carry these in
  * `notices[]`; a room wraps one in a `notice` frame. Server-written only, never prose.
  */
 import type {
-  LiveActor,
-  LiveDowngradeReason,
   LiveIssue,
+  LiveNotice,
   LiveNoticeFrame,
   LiveRejectedFrame,
+} from "@cloudhal/core-contracts";
+
+export type {
+  LiveClaimExpiredNotice,
+  LiveClaimGrantedNotice,
+  LiveDowngradedNotice,
+  LiveNotice,
+  LivePreemptedNotice,
+  LiveRunStoppedNotice,
+  LiveSlowDownNotice,
+  LiveTakenOverNotice,
 } from "@cloudhal/core-contracts";
 
 /** An array of at least one (the contract's `minItems: 1`). */
@@ -20,50 +30,6 @@ export function nonEmpty<T>(items: readonly T[]): NonEmpty<T> {
   if (first === undefined) throw new Error("expected at least one item");
   return [first, ...rest];
 }
-
-export interface LivePreemptedNotice {
-  code: "preempted";
-  claimId: string;
-  blocks: NonEmpty<string>;
-  by: LiveActor;
-}
-export interface LiveClaimGrantedNotice {
-  code: "claim_granted";
-  claimId: string;
-}
-export interface LiveSlowDownNotice {
-  code: "slow_down";
-  retryAfterMs: number;
-}
-export interface LiveDowngradedNotice {
-  code: "downgraded_to_proposal";
-  reason: LiveDowngradeReason;
-  holders: NonEmpty<LiveActor>;
-}
-export interface LiveRunStoppedNotice {
-  code: "run_stopped";
-  runId: string;
-  by?: LiveActor;
-}
-/** An editor or above took the claim over (§6); `by` holds its scope now. */
-export interface LiveTakenOverNotice {
-  code: "taken_over";
-  claimId: string;
-  by: LiveActor;
-}
-export interface LiveClaimExpiredNotice {
-  code: "claim_expired";
-  claimId: string;
-}
-
-export type LiveNotice =
-  | LivePreemptedNotice
-  | LiveClaimGrantedNotice
-  | LiveSlowDownNotice
-  | LiveDowngradedNotice
-  | LiveRunStoppedNotice
-  | LiveTakenOverNotice
-  | LiveClaimExpiredNotice;
 
 /** A notice for one actor: the room sends it on their stream, MCP in their next reply. */
 export interface AddressedNotice {

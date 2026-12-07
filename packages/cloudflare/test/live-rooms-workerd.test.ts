@@ -8,7 +8,7 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { LiveActor, LivePresence } from "@cloudhal/core-contracts";
+import type { ContentEntry, LiveActor, LivePresence } from "@cloudhal/core-contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestHarness } from "wrangler";
 import { encodeActor } from "../src/live-protocol.ts";
@@ -283,6 +283,62 @@ describe("live rooms on workerd (RFC-0058 A4)", () => {
       claims: [{ claim: { intent: "Rewrite the hero" } }],
     });
     ada.ws.close(1000);
+  }, 60_000);
+
+  it("keeps an acknowledged write through an eviction and never applies a retry twice (B4a)", async () => {
+    const seeded = await harness.fetch(`${ORIGIN}/seed`, { method: "POST" });
+    expect(seeded.status).toBe(200);
+    const entry = (await seeded.json()) as ContentEntry;
+    const block = entry.body.blocks?.[0];
+    const agent: LiveActor = { ...person("key_01J0EF56GJ", "Writer"), kind: "agent" };
+    const request = {
+      requestId: "rw_workerd_000000001",
+      actor: agent,
+      writer: { actor: { kind: "agent", id: agent.id, name: agent.name }, scopes: ["*"] },
+      client: "mcp Claude",
+      tool: "edit_body",
+      args: {
+        siteId: entry.siteId,
+        entryId: entry.id,
+        rev: entry.rev,
+        ops: [{ op: "replace", block: block?.id, ifHash: block?.hash, markdown: "Uno." }],
+      },
+      formsWrite: false,
+      at: { siteId: entry.siteId, node: { kind: "entry", id: entry.id } },
+      touch: { call: { tool: "edit_body", ops: 1 } },
+    };
+    const write = async () => {
+      const res = await harness.fetch(
+        `${ORIGIN}/room/write?site=${entry.siteId}&entry=${entry.id}`,
+        { method: "POST", body: JSON.stringify(request) },
+      );
+      expect(res.status).toBe(200);
+      return (await res.json()) as Record<string, unknown>;
+    };
+    const read = async () => {
+      const res = await harness.fetch(`${ORIGIN}/entry?id=${entry.id}`);
+      return (await res.json()) as {
+        entry: ContentEntry;
+        audit: { seq: number; actor_id: string; outcome: string }[];
+      };
+    };
+    // Answered once the op log holding it is durable in the room's storage, before D1 has it.
+    expect(await write()).toMatchObject({ status: "applied", seq: 1, pending: true });
+    expect((await read()).entry.rev).toBe(entry.rev);
+    // Evicted before its checkpoint: the room's memory, timers and answer cache are gone.
+    const name = `${entry.siteId}:entry:${entry.id}`;
+    await harness.getWorker().evictDurableObject("ROOMS", { name });
+    // The retried request wakes the rebuilt room: refused by its hash, not applied again.
+    expect(await write()).toMatchObject({ status: "refused", error: { code: "conflict" } });
+    // The rebuilt room applies its log and commits it (2 s after its last write).
+    let saved = await read();
+    for (let i = 0; i < 50 && saved.entry.rev === entry.rev; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      saved = await read();
+    }
+    expect(saved.entry.rev).toBe(entry.rev + 1);
+    expect(saved.entry.body.value).toBe("Uno.\n\nTwo.\n");
+    expect(saved.audit).toEqual([{ seq: 1, actor_id: agent.id, outcome: "ok" }]);
   }, 60_000);
 
   it("streams build events from the page room to the Build view, also through BuildRoom", async () => {

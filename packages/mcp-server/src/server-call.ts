@@ -160,6 +160,7 @@ function toolContext(
     render: options.render,
     run,
     live: options.live,
+    liveCall: {},
     session,
   };
 }

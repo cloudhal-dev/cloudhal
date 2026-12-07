@@ -287,6 +287,17 @@ export class Coordination {
     return changed;
   }
 
+  /**
+   * The notices waiting for an agent's next call (B4a: a room write's reply carries them, §6),
+   * after expiry and the claim book's latest are routed. A person's go to their sockets instead.
+   */
+  noticesFor(actor: LiveActor): LiveNotice[] {
+    this.#know(actor);
+    this.#prune();
+    this.#route();
+    return this.#drain(actor.id);
+  }
+
   /** True when nothing is kept: no claim, request, item, stopped run or waiting notice. */
   get empty(): boolean {
     this.#prune();

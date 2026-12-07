@@ -355,10 +355,10 @@
       "params": 5
     },
     "packages/cloudflare/src/admin-worker.ts::createAdminWorker": {
-      "lines": 244
+      "lines": 240
     },
     "packages/cloudflare/src/admin-worker.ts::createAdminWorker>fetch": {
-      "lines": 186
+      "lines": 180
     },
     "packages/comments/src/client/comments.browser.js::enhance": {
       "lines": 205

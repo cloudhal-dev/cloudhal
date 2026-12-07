@@ -1,6 +1,6 @@
 /** The store's public option and result types. */
 import type { Actor, ContentEntry, NodeRef, Site, Snapshot } from "@cloudhal/core-contracts";
-import type { BlobStore, SqlDriver } from "@cloudhal/storage";
+import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import type { GateSupport } from "../availability.ts";
 import type { BlockRegistry, PropsSchema } from "../blocks.ts";
 import type { BlockWriter } from "../body-index.ts";
@@ -137,12 +137,28 @@ export interface NodeWriteOptions extends CatalogWriteOptions {
    */
   readonly correctionEdit?: boolean;
   /**
-   * Entries only: plan the write and throw its plan-time refusals (values, `requiredToPublish`,
+   * RFC-0058 §6a.3: keep the body index the caller sent (an entry's `body.blocks`, a page's
+   * markdown sections' `blocks`) when it fits the markdown block by block (`keptIndex`), so a live
+   * room's checkpoint keeps the ids and provenance its ops gave blocks. An index that does not fit
+   * is ignored and the body indexed as usual. Only the live room's checkpoint sets it.
+   */
+  readonly keepIndex?: boolean;
+  /**
+   * RFC-0058 §6a.3: statements written in the same atomic `batch()` as the node, last. The caller
+   * anchors each on the node's new content `hash` (hard rule 4), e.g. a live checkpoint's audit
+   * rows: `WHERE EXISTS (SELECT 1 FROM nodes WHERE id = ? AND hash = ?)`.
+   */
+  readonly anchored?: (hash: string) => SqlStatement[];
+  /**
+   * Entries and pages: plan the write and throw its plan-time refusals (values, `requiredToPublish`,
    * assets, translation links, reference targets, a move or group change, a release hold, time
    * gates, term invariants such as `required_term`), then return the planned entry, canonical ids
    * and terms included, without writing anything (MCP's precheck, RFC-0045 §6). Not planned: the
    * path change (redirects, `path_conflict`), a collection's first entry, list values and
-   * source-forward; the batch-time guards and uniqueness still decide the real write.
+   * source-forward; the batch-time guards and uniqueness still decide the real write. A page's
+   * dry run returns the planned page after its checks (catalog, gates, path, queries, links); its
+   * `rev` is the stored one plus one, as the write would make it (RFC-0058 §4: a live room's
+   * per-op checks).
    */
   readonly dryRun?: boolean;
 }

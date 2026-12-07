@@ -14,6 +14,8 @@ import { CATALOG_SUPPORTED } from "./surfaces/catalog/support.ts";
 
 export interface LocalStore {
   readonly store: SiteGraphStore;
+  /** The options `store` was opened with (RFC-0058 B4a: a live room opens its own view of it). */
+  readonly options?: SiteGraphStoreOptions;
   /** The underlying driver, for services that keep their own tables (audit log, auth). */
   readonly sql: SqlDriver;
   readonly blobs: BlobStore;
@@ -55,7 +57,7 @@ export async function openLocalStore(
   // The renderer that serves this store runs in the same process: it enforces gates (S15), reads
   // reference and repeater fields (RFC-0045 §1, rollout step 7) and draws this release's catalog
   // with the same block types (RFC-0051 §3).
-  const store = new SiteGraphStore({
+  const storeOptions: SiteGraphStoreOptions = {
     sql,
     blobs,
     gates: GATES_ENFORCED,
@@ -68,6 +70,7 @@ export async function openLocalStore(
     ...(options.themeSettings ? { themeSettings: options.themeSettings } : {}),
     ...(options.themeDesign ? { themeDesign: options.themeDesign } : {}),
     ...(options.onPublished ? { onPublished: options.onPublished } : {}),
-  });
-  return { store, sql, blobs, dataDir: dir, close: () => sql.close() };
+  };
+  const store = new SiteGraphStore(storeOptions);
+  return { store, options: storeOptions, sql, blobs, dataDir: dir, close: () => sql.close() };
 }
