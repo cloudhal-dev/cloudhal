@@ -198,6 +198,8 @@ try {
   await step("handoff", () => handoff(t, a));
   for (const agents of quick ? [20] : [50, 200, 500])
     await step(`swarm${agents}`, () => swarm(t, { agents, seconds: quick ? 4 : 20 }));
+  // A rebase window of 3 steps: people fall out of it and must reload (resync).
+  await step("swarmResync", () => swarm(t, { agents: 20, seconds: 4, keep: 3 }));
   if (!quick)
     await step("swarm200Unconfirmed", () => swarm(t, { agents: 200, log: "unconfirmed" }));
   const failed = problems(report);

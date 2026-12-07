@@ -24,7 +24,12 @@ export {
   type CommittedStep,
   type StepBatch,
 } from "./collab/authority.ts";
-export { type ClientStats, CommitClient, type Committed } from "./collab/client.ts";
+export {
+  type ClientStats,
+  CommitClient,
+  type CommitClientOptions,
+  type Committed,
+} from "./collab/client.ts";
 export {
   type LocalRebase,
   type Rebaseable,

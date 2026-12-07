@@ -103,7 +103,7 @@ class GateRun {
       onCommit: (step, before) => stepWords(step, before, this.saved),
     });
     const peer = (id: string, kind: Peer["kind"]): Peer => ({
-      client: new CommitClient(id, start, 0),
+      client: new CommitClient(id, start, 0, { session: "g" }),
       kind,
       inbox: [],
       online: true,

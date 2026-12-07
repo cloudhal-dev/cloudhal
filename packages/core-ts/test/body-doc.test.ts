@@ -5,7 +5,7 @@
  */
 import type { JSONContent } from "@tiptap/core";
 import { type NodeType, Node as PMNode } from "@tiptap/pm/model";
-import { type Step, Transform } from "@tiptap/pm/transform";
+import { Step, Transform } from "@tiptap/pm/transform";
 import { describe, expect, it } from "vitest";
 import { personEdit, prng, wordMaker } from "../src/body-doc/gates/edits.ts";
 import { runConvergence } from "../src/body-doc/gates/run.ts";
@@ -14,6 +14,7 @@ import {
   blockIdsOf,
   bodyExtensions,
   bodySchema,
+  CommitClient,
   createMarkdownCodec,
   rebaseBatch,
   replaceBlockSteps,
@@ -229,6 +230,21 @@ describe("BodyAuthority", () => {
     });
     expect(answer).toMatchObject({ kind: "accepted", refused: 2, code: "refused" });
     expect(answer.kind === "accepted" && answer.steps).toHaveLength(1);
+  });
+
+  it("commits a reloaded client's batches: batch ids are not reused across reloads", () => {
+    const room = new BodyAuthority(start());
+    const before = new CommitClient("p", start(), 0);
+    before.apply(insert(start(), 1, "X").map((json) => Step.fromJSON(schema, json)));
+    const first = before.send();
+    expect(first && room.receive(first)).toMatchObject({ kind: "accepted", version: 0 });
+    // After a resync the person's tab builds a new client with the same id.
+    const after = new CommitClient("p", room.doc, room.version);
+    after.apply(insert(room.doc, 1, "Y").map((json) => Step.fromJSON(schema, json)));
+    const second = after.send();
+    expect(second?.batchId).not.toBe(first?.batchId);
+    expect(second && room.receive(second)).toMatchObject({ kind: "accepted", version: 1 });
+    expect(room.doc.textContent.startsWith("YX")).toBe(true);
   });
 
   it("restores its log after a restart, so clients catch up and retries are recognised", () => {

@@ -49,6 +49,21 @@ interface InFlight {
   view: Rebaseable[];
 }
 
+export interface CommitClientOptions {
+  /**
+   * Makes this client's batch ids unique across reloads: the room answers a batch id it has seen
+   * with its remembered answer, so a client rebuilt after a resync must not reuse the old ids.
+   * Random by default; the gates pass a fixed one to stay reproducible.
+   */
+  session?: string;
+}
+
+/** Six random bytes in hex (WebCrypto: Workers, browsers and Node). */
+const randomSession = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+
 export class CommitClient {
   readonly clientId: string;
   /** The document with every unconfirmed step. */
@@ -62,9 +77,11 @@ export class CommitClient {
   /** Local steps after the batch in flight. */
   #pending: Rebaseable[] = [];
   #batches = 0;
+  readonly #session: string;
 
-  constructor(clientId: string, doc: PMNode, version: number) {
+  constructor(clientId: string, doc: PMNode, version: number, options: CommitClientOptions = {}) {
     this.clientId = clientId;
+    this.#session = options.session ?? randomSession();
     this.doc = doc;
     this.confirmed = doc;
     this.version = version;
@@ -95,7 +112,7 @@ export class CommitClient {
   send(): StepBatch | undefined {
     if (this.#inflight || this.#pending.length === 0) return undefined;
     this.#inflight = {
-      batchId: `${this.clientId}:${++this.#batches}`,
+      batchId: `${this.clientId}:${this.#session}:${++this.#batches}`,
       base: this.version,
       sent: this.#pending.map((r) => r.step),
       since: [],

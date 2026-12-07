@@ -113,35 +113,72 @@ export async function wsHop(t: Targets, n = 60) {
 }
 
 interface Person {
+  id: string;
+  base: string;
   client: CommitClient;
   ws: WebSocket;
   sentAt: Map<string, number>;
   latencies: number[];
+  /** Frames held while the person reloads the document after a `resync`. */
+  held: { version: number; steps: unknown[]; clientId: string; batchId: string }[] | undefined;
+  resyncs: number;
+}
+
+/**
+ * A person fell out of the room's rebase window (`resync`) or missed a frame: load the document
+ * as a real client would, then apply the frames that came meanwhile. Their unsent typing is lost.
+ */
+async function resync(p: Person): Promise<void> {
+  if (p.held) return;
+  p.held = [];
+  p.resyncs++;
+  p.sentAt.clear();
+  const d = (await fetch(`${p.base}/doc`).then((r) => r.json())) as {
+    version: number;
+    doc: unknown;
+  };
+  p.client = new CommitClient(p.id, PMNode.fromJSON(bodySchema(), d.doc), d.version);
+  const held = p.held;
+  p.held = undefined;
+  for (const frame of held) if (!p.client.receive(frame)) return resync(p);
 }
 
 /** A person: a socket and a commit client typing into random paragraphs. */
 async function person(base: string, id: string, start: PMNode, version: number): Promise<Person> {
   const ws = await socket(`${base}/ws`);
   const p: Person = {
+    id,
+    base,
     client: new CommitClient(id, start, version),
     ws,
     sentAt: new Map(),
     latencies: [],
+    held: undefined,
+    resyncs: 0,
   };
   ws.addEventListener("message", (e) => {
     const frame = JSON.parse(String(e.data));
+    if (frame.kind === "resync") {
+      void resync(p);
+      return;
+    }
     if (frame.kind !== "accepted") return;
+    if (p.held) {
+      p.held.push(frame);
+      return;
+    }
     const sent = p.sentAt.get(frame.batchId);
     if (sent !== undefined) {
       p.latencies.push(performance.now() - sent);
       p.sentAt.delete(frame.batchId);
     }
-    p.client.receive(frame);
+    if (!p.client.receive(frame)) void resync(p);
   });
   return p;
 }
 
 function type(p: Person, rand: () => number): void {
+  if (p.held) return;
   const doc = p.client.doc;
   const i = Math.floor(rand() * doc.childCount);
   let pos = 1;
@@ -165,6 +202,8 @@ export interface SwarmOptions {
   callsPerSecond?: number;
   blocks?: number;
   log?: "sql" | "unconfirmed";
+  /** Committed steps the room keeps for rebasing (default 10,000); a small one forces resyncs. */
+  keep?: number;
 }
 
 /**
@@ -172,10 +211,11 @@ export interface SwarmOptions {
  * sockets. Reports sustained committed ops/s, people's op latency and agents' call latency.
  */
 export async function swarm(t: Targets, o: SwarmOptions) {
-  const room = `swarm-${o.agents}-${o.log ?? "sql"}`;
+  const room = `swarm-${o.agents}-${o.log ?? "sql"}-${o.keep ?? "all"}`;
   const blocks = o.blocks ?? 200;
   const seconds = o.seconds ?? 20;
-  await fetch(`${t.a}/room/${room}/reset?blocks=${blocks}&log=${o.log ?? "sql"}`, {
+  const keep = o.keep ?? 10_000;
+  await fetch(`${t.a}/room/${room}/reset?blocks=${blocks}&log=${o.log ?? "sql"}&keep=${keep}`, {
     method: "POST",
   });
   const state = (await fetch(`${t.a}/room/${room}/doc`).then((r) => r.json())) as {
@@ -228,8 +268,10 @@ export async function swarm(t: Targets, o: SwarmOptions) {
   })();
   const startVersion = state.version;
   const began = performance.now();
+  const cpu = process.cpuUsage();
   await Promise.all([typing, ...Array.from({ length: o.agents }, (_, i) => agent(i))]);
   const elapsed = (performance.now() - began) / 1000;
+  const used = process.cpuUsage(cpu);
   // A room that fell behind keeps sending: wait (up to 60 s) until every person has caught up to
   // the room before judging convergence, and report how long that took.
   const drainStart = performance.now();
@@ -238,7 +280,8 @@ export async function swarm(t: Targets, o: SwarmOptions) {
     doc: unknown;
   };
   while (performance.now() - drainStart < 60_000) {
-    if (people.every((p) => p.client.version >= end.version && !p.client.inflight)) break;
+    if (people.every((p) => !p.held && p.client.version >= end.version && !p.client.inflight))
+      break;
     await sleep(250);
     end = (await fetch(`${t.a}/room/${room}/doc`).then((r) => r.json())) as typeof end;
   }
@@ -256,6 +299,10 @@ export async function swarm(t: Targets, o: SwarmOptions) {
     personOp: quantiles(people.flatMap((p) => p.latencies)),
     converged: `${converged}/${people.length}`,
     drainMs,
+    /** People who fell out of the room's rebase window and reloaded the document. */
+    resyncs: people.reduce((n, p) => n + p.resyncs, 0),
+    /** This driver's CPU over the load, in cores: near 1 means the load generator, not the room, was the limit. */
+    driverCores: Math.round(((used.user + used.system) / 1e6 / elapsed) * 100) / 100,
     refused: people.reduce((n, p) => n + p.client.stats.refused, 0),
     slowDowns,
     errors,

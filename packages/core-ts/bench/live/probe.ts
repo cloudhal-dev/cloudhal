@@ -10,7 +10,7 @@
  *   - `read`, `sql-write`, `kv-write[?unconfirmed=1]`: commit and output-gate latency (Open
  *     question 2);
  *   - `big?bytes=N`, `big-read`: one large write (workerd#8275);
- *   - `reset?blocks=N&log=sql|unconfirmed`, `doc`, `agent` (POST `{ops:[{block,text}]}`): the
+ *   - `reset?blocks=N&log=sql|unconfirmed&keep=N`, `doc`, `agent` (POST `{ops:[{block,text}]}`): the
  *     room core with a durable op log, for the swarm runs (§6a.8);
  *   - `ws`: a hibernatable socket taking `ping`, `bcast`, `hello` and `steps` frames; the room
  *     sends `accepted` for every commit and `saved {version}` once the op log holds it.
@@ -97,7 +97,8 @@ export class SpikeRoom extends DurableObject<Env> {
     );
     const blocks = Number(meta.get("blocks") ?? 50);
     this.#log = meta.get("log") === "unconfirmed" ? "unconfirmed" : "sql";
-    const room = new BodyAuthority(loadDoc(blocks), 0);
+    const keep = Number(meta.get("keep") ?? 10_000);
+    const room = new BodyAuthority(loadDoc(blocks), 0, { keep });
     room.restore(
       sql
         .exec<{ steps: string; batch: string }>("SELECT steps, batch FROM ops ORDER BY version")
@@ -218,11 +219,13 @@ export class SpikeRoom extends DurableObject<Env> {
     const sql = this.ctx.storage.sql;
     const blocks = Number(url.searchParams.get("blocks") ?? 50);
     const log = url.searchParams.get("log") === "unconfirmed" ? "unconfirmed" : "sql";
+    const keep = Number(url.searchParams.get("keep") ?? 10_000);
     sql.exec("DELETE FROM ops");
     sql.exec(
-      "INSERT OR REPLACE INTO meta (k, v) VALUES ('blocks', ?), ('log', ?)",
+      "INSERT OR REPLACE INTO meta (k, v) VALUES ('blocks', ?), ('log', ?), ('keep', ?)",
       String(blocks),
       log,
+      String(keep),
     );
     this.#authority = undefined;
     this.#pending = [];
