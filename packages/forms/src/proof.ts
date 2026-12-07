@@ -37,6 +37,8 @@ export interface ProofDeps {
   readonly hosts: readonly string[];
   readonly clientAddress: string;
   readonly pow: HmacKey;
+  /** The `pow` key before a rotation (#546): checks challenges it signed, never signs new ones. */
+  readonly previousPow?: HmacKey | undefined;
   readonly replay: ReplayCache;
   /** Required when the site uses Turnstile; absent → `503 try_again` (fail closed). */
   readonly turnstile?: TurnstileVerify;
@@ -88,12 +90,16 @@ export async function checkFormProof(
   if (settings.protection === "turnstile")
     return turnstile === undefined ? fail(403, "proof_failed") : checkTurnstile(deps, turnstile);
   if (challenge === undefined || solution === undefined) return DROP;
-  const check = await verifyChallenge(deps.pow, challenge, solution, {
+  const expect = {
     siteId: deps.siteId,
     target: input.target,
-    kind: "form",
+    kind: "form" as const,
     now: input.now,
-  });
+  };
+  let check = await verifyChallenge(deps.pow, challenge, solution, expect);
+  // #546: a challenge issued before a key rotation is still checked, until it expires
+  if (!check.ok && check.reason === "bad_mac" && deps.previousPow)
+    check = await verifyChallenge(deps.previousPow, challenge, solution, expect);
   if (!check.ok) return check.reason === "expired" ? fail(400, "challenge_expired") : DROP;
   if (deps.replay.has(check.id, input.now)) return DROP;
   return { ok: true, proof: "pow", challenge: { id: check.id, expiresS: check.payload.e } };

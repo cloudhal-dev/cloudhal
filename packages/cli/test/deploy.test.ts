@@ -60,6 +60,13 @@ describe("cloudhal deploy", () => {
         ...withLimit,
         analytics: { enabled: true, rateLimit: { limit: 60 } },
         comments: { available: true, rateLimit: true },
+        // #513: reader forms' mail bindings and post limit, which wrangler must accept too
+        forms: {
+          mailFrom: "forms@deploy-me.example",
+          mailTo: ["owner@deploy-me.example"],
+          newsletter: true,
+          rateLimit: true,
+        },
       }),
     );
     const r = await deploy({ projectDir, studioDir, dryRun: true });
@@ -90,7 +97,16 @@ describe("cloudhal deploy", () => {
           uniqueVisitors: false,
           vitalsOneIn: 5,
         }),
+        CLOUDHAL_FORMS_FROM: "forms@deploy-me.example",
       },
+      send_email: [
+        {
+          name: "FORMS_EMAIL",
+          allowed_sender_addresses: ["forms@deploy-me.example"],
+          allowed_destination_addresses: ["owner@deploy-me.example"],
+        },
+        { name: "FORMS_CONFIRM_EMAIL", allowed_sender_addresses: ["forms@deploy-me.example"] },
+      ],
       ratelimits: [
         {
           name: "ANALYTICS_RL",
@@ -102,6 +118,11 @@ describe("cloudhal deploy", () => {
           namespace_id: rateLimitNamespaceId("deploy-me", "comments"),
           simple: { limit: 10, period: 60 },
         },
+        {
+          name: "FORMS_RL",
+          namespace_id: rateLimitNamespaceId("deploy-me", "forms"),
+          simple: { limit: 10, period: 60 },
+        },
       ],
     });
     expect(rateLimitNamespaceId("deploy_me_events")).toMatch(/^1\d{9}$/);
@@ -111,6 +132,14 @@ describe("cloudhal deploy", () => {
     );
     expect(r.analytics).toEqual({ enabled: true, dataset: "deploy_me_events", cron: true });
     expect(r.comments).toEqual({ available: true, cron: true, rateLimit: true });
+    expect(r.forms).toEqual({
+      mail: "forms@deploy-me.example",
+      recipients: 1,
+      newsletter: true,
+      rateLimit: true,
+    });
+    // the forms key is a secret, never a var
+    expect(JSON.stringify(site)).not.toContain("CLOUDHAL_FORMS_KEY");
     // the comments key is a secret (`--secrets-file`), never a var in a generated config
     expect(JSON.stringify(site)).not.toContain("CLOUDHAL_COMMENTS_KEY");
     const admin = await jsonc(r.adminConfig);

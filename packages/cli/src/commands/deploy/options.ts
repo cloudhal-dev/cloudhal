@@ -113,6 +113,19 @@ export interface DeployResult {
     /** The site's cache was purged because availability changed. */
     purged?: boolean;
   };
+  /**
+   * #513: reader forms' site Worker bindings from `cloudhal.json` `forms`: the mail sender, how many
+   * recipients `FORMS_EMAIL` may mail (`any`: Cloudflare's plan rule), newsletter confirmations
+   * (`FORMS_CONFIRM_EMAIL`) and `FORMS_RL`. Absent: none (webhook destinations still work).
+   */
+  forms?:
+    | {
+        mail?: string;
+        recipients?: number | "any";
+        newsletter?: boolean;
+        rateLimit?: boolean;
+      }
+    | undefined;
   /** Set when this deploy created the D1 database: where it lives (RFC-0007 D7). */
   databaseCreated?: Jurisdiction;
   /**

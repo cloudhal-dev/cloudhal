@@ -7,6 +7,9 @@
  * - `CLOUDHAL_MAIL_FROM`, `CLOUDHAL_MAIL_FROM_NAME`: the sender, as on Cloudflare.
  * - `CLOUDHAL_SMTP_CA_FILE`: PEM certificates to trust besides the browser CAs (a private relay, the
  *   compose file's Mailpit).
+ * - #546, reader forms (as `cloudhal.json` `forms` on Cloudflare): `CLOUDHAL_FORMS_MAIL_TO`, the
+ *   only addresses mailbox destinations may mail (comma-separated, at most 50; recommended), and
+ *   `CLOUDHAL_FORMS_NEWSLETTER=true` for newsletter confirmations. Both need mail on.
  */
 import { parseSmtpUrl, plainAddress } from "./smtp-client.ts";
 
@@ -17,6 +20,26 @@ export interface MailSettings {
   readonly helo: string;
   /** Each PEM certificate of `CLOUDHAL_SMTP_CA_FILE`. */
   readonly caCertificates: readonly string[];
+  /** `CLOUDHAL_FORMS_MAIL_TO`: the only recipients of form mail; empty is any (#546). */
+  readonly formsTo: readonly string[];
+  /** `CLOUDHAL_FORMS_NEWSLETTER=true`: newsletter confirmations go out (#546). */
+  readonly formsNewsletter: boolean;
+}
+
+/** As `cloudhal.json` `forms.mailTo`: Email Service's recipient limit. */
+const MAX_FORMS_TO = 50;
+
+function formsMail(env: Env, problems: string[]): { to: string[]; newsletter: boolean } {
+  const raw = env.CLOUDHAL_FORMS_MAIL_TO?.trim() ?? "";
+  const to = raw === "" ? [] : [...new Set(raw.split(",").map((a) => a.trim()))];
+  if (to.length > MAX_FORMS_TO || !to.every(plainAddress))
+    problems.push(
+      `CLOUDHAL_FORMS_MAIL_TO must list 1 to ${MAX_FORMS_TO} plain addresses, comma-separated`,
+    );
+  const flag = env.CLOUDHAL_FORMS_NEWSLETTER?.trim() ?? "";
+  if (flag !== "" && flag !== "true" && flag !== "false")
+    problems.push("CLOUDHAL_FORMS_NEWSLETTER must be true or false");
+  return { to, newsletter: flag === "true" };
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -51,7 +74,12 @@ export function readMailSettings(
   read: (file: string) => string,
 ): MailSettings | undefined {
   const url = env.CLOUDHAL_SMTP_URL?.trim();
-  if (!url) return undefined;
+  if (!url) {
+    if (env.CLOUDHAL_FORMS_MAIL_TO?.trim() || env.CLOUDHAL_FORMS_NEWSLETTER?.trim() === "true")
+      problems.push("CLOUDHAL_FORMS_MAIL_TO and CLOUDHAL_FORMS_NEWSLETTER need CLOUDHAL_SMTP_URL");
+    return undefined;
+  }
+  const forms = formsMail(env, problems);
   try {
     parseSmtpUrl(url);
   } catch (e) {
@@ -79,5 +107,7 @@ export function readMailSettings(
     fromName: name ? name : undefined,
     helo: heloName(env.CLOUDHAL_BASE_URL),
     caCertificates,
+    formsTo: forms.to,
+    formsNewsletter: forms.newsletter,
   };
 }

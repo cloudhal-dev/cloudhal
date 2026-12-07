@@ -325,6 +325,8 @@ describe("SMTP settings and config", () => {
       fromName: "Studio",
       helo: "studio.example.com",
       caCertificates: [`${PEM}\n`, `${PEM}\n`],
+      formsTo: [],
+      formsNewsletter: false,
     });
     expect(smtpAdminBindings(s)).toEqual([
       '(name = "EMAIL", service = "smtp")',

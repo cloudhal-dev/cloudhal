@@ -81,6 +81,8 @@ export interface FormPipelineDeps {
   /** The site's settings, or `null` when forms are unavailable on this deployment. */
   readonly settings: () => Promise<FormSettings | null>;
   readonly keys: FormKeys;
+  /** The keys before a rotation (#546): an open challenge they signed still counts until it expires. */
+  readonly previousKeys?: FormKeys | undefined;
   /** The isolate's buckets; the caller builds it with the site's `rate` per minute. */
   readonly limiter: CommentLimiter;
   readonly replay: ReplayCache;
@@ -225,13 +227,17 @@ export async function handleFormPost(
   if (envelopeString(fields.website) !== undefined) return received(false);
   // step 6: proof
   const now = deps.now();
-  const proof = await checkFormProof({ ...deps, pow: deps.keys.pow }, settings, {
-    challenge: envelopeString(fields._challenge),
-    solution: envelopeString(fields._solution),
-    turnstile: envelopeString(fields._turnstile),
-    target: formRefString(ref),
-    now,
-  });
+  const proof = await checkFormProof(
+    { ...deps, pow: deps.keys.pow, previousPow: deps.previousKeys?.pow },
+    settings,
+    {
+      challenge: envelopeString(fields._challenge),
+      solution: envelopeString(fields._solution),
+      turnstile: envelopeString(fields._turnstile),
+      target: formRefString(ref),
+      now,
+    },
+  );
   if (!proof.ok) return proof.drop ? received(false) : err(proof.status, proof.error, form, { to });
   // step 7: rate limits
   const retryAfter = await limited(deps);

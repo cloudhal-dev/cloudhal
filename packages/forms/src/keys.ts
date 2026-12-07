@@ -92,6 +92,31 @@ export async function formKeyring(input: {
   };
 }
 
+/**
+ * The deployment's key settings (#546). After a rotation the new secret is `CLOUDHAL_FORMS_KEY`,
+ * the old one `CLOUDHAL_FORMS_KEY_PREVIOUS`, and `CLOUDHAL_FORMS_KEY_VERSION` the new version (2 on
+ * the first rotation, one more on each later one).
+ */
+export interface FormsKeyEnv {
+  readonly CLOUDHAL_FORMS_KEY_PREVIOUS?: string | undefined;
+  readonly CLOUDHAL_FORMS_KEY_VERSION?: string | undefined;
+}
+
+/** `formKeyring`'s input: `key`, plus the previous key and version when set (blank is unset). */
+export function keyringInputOf(
+  key: string,
+  env: FormsKeyEnv = {},
+): { key: string; previous?: string; version?: number } {
+  const previous = env.CLOUDHAL_FORMS_KEY_PREVIOUS?.trim();
+  const version = env.CLOUDHAL_FORMS_KEY_VERSION?.trim();
+  return {
+    key,
+    ...(previous ? { previous } : {}),
+    // "2x" is NaN, which formKeyring refuses with the rule
+    ...(version ? { version: Number(version) } : {}),
+  };
+}
+
 /** The keys of `version` (a challenge's or token's), or `undefined` when the keyring lacks them. */
 export function keysForVersion(ring: FormKeyring, version: number): FormKeys | undefined {
   if (version === ring.version) return ring.keys;

@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { resolveAdvertise } from "./advertise.ts";
 import { type BrowserSettings, readBrowserSettings } from "./browser-sidecar.ts";
+import { type FormsKeySettings, readFormsKeySettings } from "./forms-keys.ts";
 import { type OtlpSettings, readMetricsToken, readOtlp } from "./otel.ts";
 import { type MailSettings, readMailSettings } from "./smtp-settings.ts";
 
@@ -65,6 +66,8 @@ export interface SelfhostSettings {
   readonly mail: MailSettings | undefined;
   /** The Chrome sidecar for `render_page` (#292), when `CLOUDHAL_BROWSER_URL` is set. */
   readonly browser: BrowserSettings | undefined;
+  /** #546: a rotated `CLOUDHAL_FORMS_KEY` (the previous key and the version). */
+  readonly formsKey: FormsKeySettings;
 }
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -98,6 +101,7 @@ export function resolveSecretFiles(
     "CLOUDHAL_SITE_ID",
     "CLOUDHAL_SMTP_URL",
     "CLOUDHAL_METRICS_TOKEN",
+    "CLOUDHAL_FORMS_KEY_PREVIOUS",
     "OTEL_EXPORTER_OTLP_HEADERS",
   ]) {
     const file = env[`${name}_FILE`];
@@ -170,6 +174,7 @@ export function readSettings(
   const advertise = resolveAdvertise(env.CLOUDHAL_CLUSTER_ADVERTISE, clusterPort);
   const otlp = readOtlp(env, advertise, found);
   const metricsToken = readMetricsToken(env, found);
+  const formsKey = readFormsKeySettings(env, found);
   if (found.length > 0)
     throw new Error(`the self-host settings are incomplete:\n  - ${found.join("\n  - ")}`);
   const adminVars: Record<string, string> = {};
@@ -200,5 +205,6 @@ export function readSettings(
     adminVars,
     mail,
     browser,
+    formsKey,
   };
 }
