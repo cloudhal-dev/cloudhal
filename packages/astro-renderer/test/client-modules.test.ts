@@ -47,9 +47,10 @@ const BEFORE: Record<string, readonly string[]> = {
   bfc313db1ece: ["table.1", "table.2"],
   // RFC-0055 §11: the kit's toast region.
   "358a7c80aa7e": ["toast.1"],
-  // RFC-0053 §3 (P7e): a Form's JSON posts with a proof of work; RFC-0056 §2–§3 (form.2): the
-  // trap beside the form, the consent box, agent-invoked posts and their answer.
-  "8a4fa8b70173": ["form.1", "form.2"],
+  // RFC-0053 §3 (P7e): a Form's JSON posts with a proof of work, or a Turnstile token (#514);
+  // RFC-0056 §2–§3 (form.2): the trap beside the form, the consent box, agent-invoked posts and
+  // their answer.
+  "936fb890245e": ["form.1", "form.2"],
   // RFC-0053 §1 stage C (P8d): a Form's steps.
   "83d1cf77321b": ["stepper.1"],
   // RFC-0056 §4 (phase C): the read-only WebMCP tool search_site.

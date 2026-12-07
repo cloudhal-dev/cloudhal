@@ -238,14 +238,15 @@ describe("a newsletter signup on the site (RFC-0057 §8)", () => {
 describe("formsOn", () => {
   it("reads nothing for previews, drafts and routes without a Form", async () => {
     const config = {};
+    const off = { on: false, turnstile: null };
     const route = { kind: "page", page };
-    expect(await formsOn(config, { siteId: SITE_ID, route, preview: true })).toBe(false);
+    expect(await formsOn(config, { siteId: SITE_ID, route, preview: true })).toEqual(off);
     const draft = { kind: "page", page: { ...page, status: "draft" } as Page };
-    expect(await formsOn(config, { siteId: SITE_ID, route: draft, preview: false })).toBe(false);
+    expect(await formsOn(config, { siteId: SITE_ID, route: draft, preview: false })).toEqual(off);
     const plain = { kind: "page", page: { ...page, sections: [] } as unknown as Page };
-    expect(await formsOn(config, { siteId: SITE_ID, route: plain, preview: false })).toBe(false);
+    expect(await formsOn(config, { siteId: SITE_ID, route: plain, preview: false })).toEqual(off);
     // no data directory: no backend, fields stay disabled
-    expect(await formsOn(config, { siteId: SITE_ID, route, preview: false })).toBe(false);
+    expect(await formsOn(config, { siteId: SITE_ID, route, preview: false })).toEqual(off);
   });
 });
 

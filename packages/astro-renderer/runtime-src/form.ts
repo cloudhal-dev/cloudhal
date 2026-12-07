@@ -7,8 +7,12 @@
  * - on the first focus in the form it asks `/__cloudhal/forms/challenge` for a proof-of-work
  *   challenge and solves it off the page's thread, in a worker that is this same module (the
  *   comments solver bundled in, `@cloudhal/comments/client/solver`): it answers `{c, b}` with the
- *   solution. No challenge (Turnstile on, or the challenge refused) posts without a proof, which
- *   the server takes only where the owner allows posts without scripts;
+ *   solution. A refused challenge posts without a proof, which the server takes only where the
+ *   owner allows posts without scripts;
+ * - on a site that proves posts with Turnstile (`data-ch-turnstile`, its public site key; #514)
+ *   it loads Cloudflare's widget on the first focus instead (`action: "form"`, the route's CSP
+ *   allows it), draws it before the send button and posts its token as `_turnstile`; a post needs
+ *   a token, so without one it shows the error note and never posts without a proof;
  * - on submit it posts JSON with the proof and a submission id (`fsub_…`) it keeps until the post
  *   is received, so a receiver can drop a repeat (RFC-0057 §5). While the post is pending the send
  *   button has `data-pending`, `aria-busy`, `aria-disabled` and the kit word `sending`, and the form
@@ -44,11 +48,69 @@ const EARLY_MS = 60_000;
 const ID = "abcdefghijklmnopqrstuvwxyz234567";
 const MISSING = new Set(["required", "too_few"]);
 
+/** Cloudflare Turnstile's script, rendered explicitly (RFC-0007 §7.6). */
+const TURNSTILE = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+/** A Turnstile token lives 300 s. */
+const TOKEN_MS = 300_000;
+
+/** A post's proof: the fields it adds, when it was issued (proof of work) and when it expires. */
 interface Proof {
-  readonly challenge: string;
-  readonly solution: string;
-  readonly issued: number;
+  readonly fields: Readonly<Record<string, string>>;
+  readonly issued?: number;
   readonly expires: number;
+}
+
+interface TurnstileApi {
+  render(el: HTMLElement, options: Record<string, unknown>): string;
+  reset(widget: string): void;
+}
+
+let turnstileApi: Promise<TurnstileApi> | undefined;
+
+/** Loads Turnstile's script once per page; a failed load may be tried again. */
+function loadTurnstile(): Promise<TurnstileApi> {
+  turnstileApi ??= new Promise<TurnstileApi>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.async = true;
+    script.onload = () => {
+      const api = (window as { turnstile?: TurnstileApi }).turnstile;
+      if (api) resolve(api);
+      else reject(new Error("turnstile"));
+    };
+    script.onerror = () => reject(new Error("turnstile"));
+    script.src = TURNSTILE;
+    document.head.append(script);
+  }).catch((e) => {
+    turnstileApi = undefined;
+    throw e;
+  });
+  return turnstileApi;
+}
+
+/** A form's Turnstile widget: drawn on first use before `before`, reset for each later token. */
+function turnstileProver(key: string, before: HTMLElement): () => Promise<Proof | null> {
+  let widget: string | undefined;
+  let settle: ((token: string | null) => void) | undefined;
+  return async () => {
+    const api = await loadTurnstile().catch(() => null);
+    if (!api) return null;
+    const token = new Promise<string | null>((r) => {
+      settle = r;
+    });
+    if (widget === undefined) {
+      const box = document.createElement("div");
+      before.before(box);
+      widget = api.render(box, {
+        sitekey: key,
+        action: "form",
+        "response-field": false,
+        callback: (t: string) => settle?.(t),
+        "error-callback": () => settle?.(null),
+      });
+    } else api.reset(widget);
+    const t = await token;
+    return t ? { fields: { _turnstile: t }, expires: Date.now() + TOKEN_MS } : null;
+  };
 }
 
 /** What a WebMCP tool call hears back: never a submitted value. */
@@ -96,7 +158,13 @@ async function prove(ref: string): Promise<Proof | null> {
     };
     worker.postMessage({ c: challenge, b: bits });
   }).catch(() => "");
-  return solution ? { challenge, solution, issued, expires: Date.parse(expiresAt) } : null;
+  return solution
+    ? {
+        fields: { _challenge: challenge, _solution: solution },
+        issued,
+        expires: Date.parse(expiresAt),
+      }
+    : null;
 }
 
 /** The form's answers: one key a string, a repeated key (CheckboxGroup) a list. */
@@ -212,8 +280,10 @@ function bind(form: HTMLFormElement): void {
   form.addEventListener("input", (e) => {
     joined ||= e.isTrusted;
   });
+  const key = form.dataset.chTurnstile ?? "";
+  const ask = key ? turnstileProver(key, send) : () => prove(ref);
   const ready = () => {
-    proof ??= prove(ref);
+    proof ??= ask();
     return proof;
   };
   form.addEventListener("focusin", () => void ready(), { once: true });
@@ -257,21 +327,23 @@ function bind(form: HTMLFormElement): void {
     extra: Record<string, string>,
   ): Promise<Outcome> => {
     let p = await ready();
-    if (p && p.expires - Date.now() < EARLY_MS) {
-      proof = prove(ref);
+    if (!p || p.expires - Date.now() < EARLY_MS) {
+      proof = ask();
       p = await proof;
     }
-    if (p) await wait(p.issued + MIN_FILL_MS - Date.now());
+    // a proof is single use: the next post needs a new one
+    proof = undefined;
+    // Turnstile's sites never post without a token
+    if (!p && key) return show("error");
+    if (p?.issued) await wait(p.issued + MIN_FILL_MS - Date.now());
     const body = {
       ...answers(form, submitter),
       ...(joined && trap ? { website: trap.value } : {}),
       ...extra,
       _form: ref,
       _id: id,
-      ...(p ? { _challenge: p.challenge, _solution: p.solution } : {}),
+      ...p?.fields,
     };
-    // a challenge is single use: the next post needs a new one
-    proof = undefined;
     const { res, answer } = await postJson(body);
     if (res?.ok) return sent();
     if (answer?.error === "challenge_expired" && !again) return post(submitter, true, extra);

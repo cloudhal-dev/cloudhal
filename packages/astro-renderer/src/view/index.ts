@@ -19,7 +19,7 @@
  * optional default export for kit mode (RFC-0050 §6). Worker-safe.
  */
 import { webmcpDefault } from "@cloudhal/astro-renderer/runtime";
-import { TOOLS_HEADER } from "../csp.ts";
+import { TOOLS_HEADER, turnstileCsp } from "../csp.ts";
 import { formNotices, formsOn, formTools } from "../forms-view.ts";
 import { kitStrings } from "../kit-words.ts";
 import { linkLocalizer } from "../locales.ts";
@@ -114,16 +114,27 @@ export async function loadView<S extends ViewThemeStrings>(
   // `agentTools`) `search_site`.
   const webmcp = webmcpOn(site, { fallback: webmcpDefault(), preview: base.preview === true });
   if (webmcp) astro.response.headers.set(TOOLS_HEADER, "self");
-  const on = node
+  const forms = node
     ? await formsOn(options.config, { siteId: site.id, route, preview: base.preview === true })
-    : false;
+    : undefined;
+  const on = forms?.on ?? false;
+  // #514: a route whose Forms prove with Turnstile allows its script and frame (RFC-0007 §7.6).
+  if (forms?.turnstile) astro.response.headers.set("content-security-policy", turnstileCsp());
   const tools = formTools(site, { route, on, webmcp });
   const media: MediaContext = {
     ...base,
     trail,
     ...(paging ? { paging } : {}),
     ...(node
-      ? { forms: { node, on, notices: formNotices(site, locale), ...(tools ? { tools } : {}) } }
+      ? {
+          forms: {
+            node,
+            on,
+            notices: formNotices(site, locale),
+            ...(forms?.turnstile ? { turnstile: forms.turnstile } : {}),
+            ...(tools ? { tools } : {}),
+          },
+        }
       : {}),
   };
   const head = await loadHead(astro, {
