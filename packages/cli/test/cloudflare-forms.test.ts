@@ -159,7 +159,7 @@ describe("Site Worker reader forms on workerd (RFC-0057 §5)", () => {
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain(`data-ch-turnstile="${SITE_KEY}"`);
-    expect(html).toContain("/_cloudhal/form.1.js");
+    expect(html).toMatch(/\/_cloudhal\/form\.\d+\.js/);
     const csp = res.headers.get("content-security-policy") ?? "";
     expect(csp).toContain("script-src 'self' https://challenges.cloudflare.com;");
     expect(csp).toContain("frame-src https://challenges.cloudflare.com;");

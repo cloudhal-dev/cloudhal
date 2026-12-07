@@ -227,7 +227,9 @@ describe("a newsletter signup", () => {
     const token = await sealConfirmation(ring, doc, T0);
     expect(await openConfirmation(ring, SITE, token, T0)).toMatchObject({ ok: true });
     const parts = token.split(".");
-    const flipped = [...parts.slice(0, 3), `A${parts[3]?.slice(1)}`, parts[4]].join(".");
+    // change the first character of the ciphertext (to another one: it may already be "A")
+    const first = parts[3]?.[0] === "A" ? "B" : "A";
+    const flipped = [...parts.slice(0, 3), `${first}${parts[3]?.slice(1)}`, parts[4]].join(".");
     expect(await openConfirmation(ring, SITE, flipped, T0)).toEqual({
       ok: false,
       error: "invalid",
