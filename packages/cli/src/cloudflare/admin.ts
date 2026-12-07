@@ -59,6 +59,8 @@ export function adminEntry(
     'export { SchedulerClock } from "@cloudhal/cloudflare/admin";',
     "// Build rooms for Studio's Build view (RFC-0020 §6), declared by every deploy.",
     'export { BuildRoom } from "@cloudhal/cloudflare/admin";',
+    "// Live rooms and site lobbies (RFC-0058 §2), declared by every deploy.",
+    'export { SiteLobby, WorkspaceRoom } from "@cloudhal/cloudflare/admin";',
     "",
     `export default createAdminWorker({ ${options.join(", ")} });`,
     "",

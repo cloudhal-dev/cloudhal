@@ -34,3 +34,18 @@ export const LOBBY_NODE_TTL_MS = 150_000;
 export const FRAME_ITEMS = 1_000;
 /** The largest client frame a room parses (§10). */
 export const MAX_CLIENT_FRAME_BYTES = 256 * 1024;
+
+/** The runtime batches outgoing frames this often (§2). */
+export const FLUSH_MS = 50;
+/** Clients ping every 20 s; the runtime answers without waking the room (§2). */
+export const CLIENT_PING_MS = 20_000;
+/** The text of a client's ping, and of the runtime's automatic answer. */
+export const PING_TEXT = "ping";
+export const PONG_TEXT = "pong";
+
+/** People's connections one room holds (§10); a further one is told `full` and closed. */
+export const ROOM_PEOPLE_CAP = 100;
+/** Connections one site lobby holds (§10); past it, lists poll. */
+export const LOBBY_CONNECTION_CAP = 500;
+/** Build listeners (the Build view's streams) one page room holds (RFC-0020 §6). */
+export const BUILD_LISTENER_CAP = 20;

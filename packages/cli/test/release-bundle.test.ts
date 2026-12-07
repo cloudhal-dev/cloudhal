@@ -242,7 +242,20 @@ describe("standard manifest facts follow the CLI", () => {
     expect(standard.DURABLE_OBJECTS.map((d) => [d.className, d.migration])).toEqual([
       [cfg.SCHEDULER_CLOCK_CLASS, cfg.SCHEDULER_CLOCK_MIGRATION],
       [cfg.BUILD_ROOMS_CLASS, cfg.BUILD_ROOMS_MIGRATION],
+      [cfg.ROOMS_CLASS, cfg.LIVE_MIGRATION],
+      [cfg.LOBBIES_CLASS, cfg.LIVE_MIGRATION],
     ]);
+    expect(standard.DURABLE_OBJECTS.map((d) => d.name)).toEqual([
+      cfg.SCHEDULER_CLOCK_BINDING,
+      cfg.BUILD_ROOMS_BINDING,
+      cfg.ROOMS_BINDING,
+      cfg.LOBBIES_BINDING,
+    ]);
+    // RFC-0058 phase A adds Durable Object classes: code is never rolled back past it (RFC-0046 §8).
+    expect(standard.STANDARD_MANIFEST_FIELDS.durableObjects).toEqual({
+      bindings: standard.DURABLE_OBJECTS,
+      lifecycleChange: true,
+    });
     expect(standard.ADMIN_CRON).toBe(cfg.MINUTE_CRON);
     const config = readFileSync(path.join(ROOT, "packages/cli/src/cloudflare/config.ts"), "utf8");
     expect(config).toContain(

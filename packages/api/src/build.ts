@@ -3,10 +3,12 @@
  * Studio saves report here; `GET …/pages/:pageId/build/events` streams it to Studio's Build view.
  *
  * `createBuildHub` is in-process: on Node (`cloudhal studio`) one process is the whole
- * deployment. On Cloudflare, `@cloudhal/cloudflare` implements the same interface with a Durable
- * Object per page, so a change made on one isolate reaches viewers streaming from any other.
+ * deployment. On Cloudflare, `@cloudhal/cloudflare` implements the same interface over the page's
+ * `WorkspaceRoom` (RFC-0058 §2), so a change made on one isolate reaches viewers streaming from
+ * any other: each change travels as the room's `build` frame (`buildFrame`, `changeOfFrame`).
  */
-import type { Actor, Page } from "@cloudhal/core-contracts";
+import type { Actor, LiveBuildFrame, Page } from "@cloudhal/core-contracts";
+import { BUILD_LISTENER_CAP } from "@cloudhal/core-ts/live";
 import type { BuildObserver } from "@cloudhal/mcp-server";
 
 export type BuildChange =
@@ -30,19 +32,61 @@ export type BuildChange =
       readonly at: string;
     };
 
+/** The page a Build view follows. Rooms are per site (RFC-0058 §2), so both ids travel. */
+export interface BuildPageRef {
+  readonly siteId: string;
+  readonly pageId: string;
+}
+
 export interface BuildHub extends BuildObserver {
   /**
    * Follows one page; resolves to the function that stops following. Refuses a viewer past
    * `BUILD_VIEWER_LIMIT` with `BuildViewerLimitError`.
    */
   subscribe(
-    pageId: string,
+    page: BuildPageRef,
     listener: (change: BuildChange) => void,
   ): (() => void) | Promise<() => void>;
 }
 
 /** Most viewers one page may have; a further stream is refused (429) rather than kept. */
-export const BUILD_VIEWER_LIMIT = 20;
+export const BUILD_VIEWER_LIMIT = BUILD_LISTENER_CAP;
+
+/**
+ * The AG-UI `CUSTOM` event's name for a change in a page room's `build` frame. The room relays
+ * the event unchanged; each Build view stream turns it into `STATE_DELTA` or `validation_failed`
+ * with its own preview, as before (Studio's Build view and the RFC-0020 stream are unchanged).
+ */
+export const BUILD_CHANGE_EVENT = "cloudhal.build_change";
+
+/** A change as the page room's `build` frame carries it. */
+export function buildFrame(change: BuildChange): LiveBuildFrame {
+  return {
+    schemaVersion: 1,
+    kind: "build",
+    event: { type: "CUSTOM", name: BUILD_CHANGE_EVENT, value: change },
+  };
+}
+
+/** The change in a room's frame, or nothing for any other frame. */
+export function changeOfFrame(frame: unknown): BuildChange | undefined {
+  if (typeof frame !== "object" || frame === null) return undefined;
+  const f = frame as {
+    kind?: unknown;
+    event?: { type?: unknown; name?: unknown; value?: unknown };
+  };
+  if (f.kind !== "build" || f.event?.type !== "CUSTOM" || f.event.name !== BUILD_CHANGE_EVENT)
+    return undefined;
+  const change = f.event.value as Partial<BuildChange> | undefined;
+  if (change?.kind !== "changed" && change?.kind !== "rejected") return undefined;
+  return change as BuildChange;
+}
+
+/** The page a change is about. */
+export const pageOfChange = (change: BuildChange): BuildPageRef => ({
+  siteId: change.siteId,
+  pageId: change.kind === "changed" ? change.page.id : change.pageId,
+});
 
 export class BuildViewerLimitError extends Error {
   override readonly name = "BuildViewerLimitError";
@@ -84,7 +128,8 @@ export function createBuildHub(now: () => Date = () => new Date()): LocalBuildHu
     patchRejected(rejection) {
       emit(rejection.pageId, buildChange({ kind: "rejected", ...rejection }, now()));
     },
-    subscribe(pageId, listener) {
+    subscribe({ pageId }, listener) {
+      // Page ids are unique in one store, so the in-process hub needs no site id.
       let set = byPage.get(pageId);
       if (!set) {
         set = new Set();

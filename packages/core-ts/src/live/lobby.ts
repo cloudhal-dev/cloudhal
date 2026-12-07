@@ -47,6 +47,23 @@ export class LobbyRollup {
 
   /** A room's roll-up. False (and ignored) when it names another site. */
   apply(rollup: NodeRollup): boolean {
+    return this.#set(rollup, this.#now(), true);
+  }
+
+  /**
+   * A roll-up the runtime saved before it lost its memory (a Durable Object woken from
+   * hibernation), refreshed at `refreshed`. Nothing is sent: clients saw it already.
+   */
+  restore(rollup: NodeRollup, refreshed: number): boolean {
+    return this.#set(rollup, refreshed, false);
+  }
+
+  /** Continues `seq` after a loss of memory, from the last one any connection was sent. */
+  resume(seq: number): void {
+    this.#deltas.resume(seq);
+  }
+
+  #set(rollup: NodeRollup, refreshed: number, send: boolean): boolean {
     if (rollup.siteId !== this.#siteId) return false;
     const key = nodeKey(rollup.node);
     const state = this.#nodes.get(key) ?? { rollup, entries: new Map(), refreshed: 0 };
@@ -56,12 +73,12 @@ export class LobbyRollup {
       const entry = nodeLevel(raw);
       const json = JSON.stringify(entry);
       next.set(entry.actor.id, { entry, json });
-      if (state.entries.get(entry.actor.id)?.json !== json) {
+      if (send && state.entries.get(entry.actor.id)?.json !== json) {
         this.#deltas.upsert(keyOf(entry), () => this.#current(key, entry.actor.id));
       }
     }
     for (const [actorId, old] of state.entries) {
-      if (!next.has(actorId)) this.#deltas.remove(keyOf(old.entry));
+      if (send && !next.has(actorId)) this.#deltas.remove(keyOf(old.entry));
     }
     if (next.size === 0) {
       this.#nodes.delete(key);
@@ -69,7 +86,7 @@ export class LobbyRollup {
     }
     state.rollup = rollup;
     state.entries = next;
-    state.refreshed = this.#now();
+    state.refreshed = refreshed;
     this.#nodes.set(key, state);
     return true;
   }

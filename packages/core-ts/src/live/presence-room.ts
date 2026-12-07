@@ -35,6 +35,7 @@ import { type FrameProblem, parseClientFrame } from "./frames.ts";
 import { PERSON_REMOVE_MS, PRESENCE_GAP_MS } from "./limits.ts";
 import { type NodeRollup, nodeLevel, RollupSchedule } from "./rollup.ts";
 import { groupByRun, type LiveRun, type PresenceGroups } from "./runs.ts";
+import { type RestoredConn, roomEntry, type SavedRoom, savedEntry } from "./saved.ts";
 import { activityOfTool, stepOf, type ToolCall } from "./steps.ts";
 
 export interface PresenceRoomOptions {
@@ -218,6 +219,46 @@ export class PresenceRoom {
   /** A run closed: its agents linger 90 s after their last call, then go. */
   closeRun(runId: string): void {
     if (this.#runs.delete(runId)) this.#rollup.changed();
+  }
+
+  /** What the runtime saves to survive a loss of memory (hibernation, eviction). */
+  save(): SavedRoom {
+    return {
+      seq: this.#deltas.seq,
+      entries: [...this.#entries.values()].map(savedEntry),
+      runs: this.runs(),
+    };
+  }
+
+  /**
+   * Rebuilds a fresh room from what was saved and the connections the runtime still holds. Nothing
+   * is sent: clients saw all of it already. `seq` continues from the saved one, or `seq` when the
+   * runtime knows a later one. Returns the connections whose actor was not saved (they joined
+   * after the last save); the runtime closes them so they join again.
+   */
+  restore(saved: SavedRoom, conns: readonly RestoredConn[], seq = 0): string[] {
+    if (this.#entries.size > 0 || this.#conns.size > 0)
+      throw new Error("restore needs a fresh room");
+    this.#deltas.resume(Math.max(saved.seq, seq));
+    for (const run of saved.runs) this.#runs.set(run.runId, { ...run });
+    for (const raw of saved.entries) {
+      if (this.#isHere(raw.at)) this.#entries.set(raw.actor.id, roomEntry(raw));
+    }
+    const unknown: string[] = [];
+    for (const conn of conns) {
+      const entry = this.#entries.get(conn.actorId);
+      if (!entry || entry.agent) {
+        unknown.push(conn.connId);
+        continue;
+      }
+      entry.conns.add(conn.connId);
+      const heard = Math.max(entry.heard, conn.heard ?? -Infinity);
+      entry.heard = heard;
+      this.#conns.set(conn.connId, { actorId: conn.actorId, heard, applied: -Infinity });
+    }
+    // The lobby may have dropped this node while the room was away: push once on wake.
+    if (this.#entries.size > 0) this.#rollup.changed();
+    return unknown;
   }
 
   /** Applies timers and coalesced frames due at `now`, and returns the batch to send. */

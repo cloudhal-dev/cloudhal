@@ -840,6 +840,9 @@ importers:
       '@cloudhal/comments':
         specifier: workspace:*
         version: link:../comments
+      '@cloudhal/core-contracts':
+        specifier: workspace:*
+        version: link:../core-contracts
       '@cloudhal/core-ts':
         specifier: workspace:*
         version: link:../core-ts

@@ -69,10 +69,20 @@ export const SCHEDULER_CLOCK_BINDING = "SCHEDULER_CLOCK";
 export const SCHEDULER_CLOCK_CLASS = "SchedulerClock";
 export const SCHEDULER_CLOCK_MIGRATION = "v1";
 
-/** Build rooms (RFC-0020 §6): one Durable Object per page for Studio's Build view. */
+/** Build rooms (RFC-0020 §6): since RFC-0058, forwarders to the page's `WorkspaceRoom`. */
 export const BUILD_ROOMS_BINDING = "BUILD_ROOMS";
 export const BUILD_ROOMS_CLASS = "BuildRoom";
 export const BUILD_ROOMS_MIGRATION = "v2";
+
+/**
+ * RFC-0058 §2's live objects, added together by one migration: a `WorkspaceRoom` per document
+ * (`ROOMS`) and a `SiteLobby` per site (`LOBBIES`). A Durable Object lifecycle change (RFC-0046 §8).
+ */
+export const ROOMS_BINDING = "ROOMS";
+export const ROOMS_CLASS = "WorkspaceRoom";
+export const LOBBIES_BINDING = "LOBBIES";
+export const LOBBIES_CLASS = "SiteLobby";
+export const LIVE_MIGRATION = "v3";
 
 /** What the generated configs need for reader comments (RFC-0007 §15.3–15.4). */
 export interface CommentsDeployment {
@@ -458,12 +468,16 @@ export function adminWorkerConfig(
       bindings: [
         { name: SCHEDULER_CLOCK_BINDING, class_name: SCHEDULER_CLOCK_CLASS },
         { name: BUILD_ROOMS_BINDING, class_name: BUILD_ROOMS_CLASS },
+        { name: ROOMS_BINDING, class_name: ROOMS_CLASS },
+        { name: LOBBIES_BINDING, class_name: LOBBIES_CLASS },
       ],
     },
-    // Migrations only ever append: v1 is the clock, v2 the build rooms (RFC-0020 §6).
+    // Migrations only ever append: v1 is the clock, v2 the build rooms (RFC-0020 §6), v3 the
+    // live rooms and lobbies (RFC-0058 §2).
     migrations: [
       { tag: SCHEDULER_CLOCK_MIGRATION, new_sqlite_classes: [SCHEDULER_CLOCK_CLASS] },
       { tag: BUILD_ROOMS_MIGRATION, new_sqlite_classes: [BUILD_ROOMS_CLASS] },
+      { tag: LIVE_MIGRATION, new_sqlite_classes: [ROOMS_CLASS, LOBBIES_CLASS] },
     ],
     triggers: { crons: scheduler === "cron" ? [MINUTE_CRON] : [] },
     ...customDomain(n.domain),

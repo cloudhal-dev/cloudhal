@@ -15,13 +15,18 @@ export {
 export { AiStore, DEFAULT_AI_MODEL } from "./ai/store.ts";
 export { type CloudhalApi, createApi } from "./app.ts";
 export {
+  BUILD_CHANGE_EVENT,
   BUILD_VIEWER_LIMIT,
   type BuildChange,
   type BuildHub,
+  type BuildPageRef,
   BuildViewerLimitError,
   buildChange,
+  buildFrame,
+  changeOfFrame,
   createBuildHub,
   type LocalBuildHub,
+  pageOfChange,
 } from "./build.ts";
 export {
   ALL_EVAL_BRIEFS,

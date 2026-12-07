@@ -160,11 +160,14 @@ describe("the scheduler on workerd (RFC-0008 step 6)", () => {
         bindings: [
           { name: "SCHEDULER_CLOCK", class_name: "SchedulerClock" },
           { name: "BUILD_ROOMS", class_name: "BuildRoom" },
+          { name: "ROOMS", class_name: "WorkspaceRoom" },
+          { name: "LOBBIES", class_name: "SiteLobby" },
         ],
       },
       migrations: [
         { tag: "v1", new_sqlite_classes: ["SchedulerClock"] },
         { tag: "v2", new_sqlite_classes: ["BuildRoom"] },
+        { tag: "v3", new_sqlite_classes: ["WorkspaceRoom", "SiteLobby"] },
       ],
     });
   });

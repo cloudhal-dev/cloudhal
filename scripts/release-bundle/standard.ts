@@ -2,7 +2,8 @@
  * The manifest facts of the standard Cloudhal release (RFC-0046 §3): what a remote deployer needs
  * to know before it uploads the standard `cloudhal init` starter. They mirror the CLI that builds
  * the bundle: `packages/cli/src/cloudflare/config.ts` (COMPATIBILITY_DATE, the admin
- * `run_worker_first`, the SchedulerClock v1 and BuildRoom v2 Durable Objects, the minute cron) and
+ * `run_worker_first`, the SchedulerClock v1, BuildRoom v2 and WorkspaceRoom/SiteLobby v3 Durable
+ * Objects, the minute cron) and
  * `packages/cli/src/commands/deploy/state.ts` (SECRET_KEYS, SITE_SECRET_KEYS).
  * `packages/cli/test/release-bundle.test.ts` fails when the CLI moves and this file does not.
  */
@@ -45,7 +46,17 @@ export const SITE_SECRETS = [
 export const DURABLE_OBJECTS = [
   { name: "SCHEDULER_CLOCK", className: "SchedulerClock", migration: "v1" },
   { name: "BUILD_ROOMS", className: "BuildRoom", migration: "v2" },
+  // RFC-0058 §2: one migration adds both classes.
+  { name: "ROOMS", className: "WorkspaceRoom", migration: "v3" },
+  { name: "LOBBIES", className: "SiteLobby", migration: "v3" },
 ] as const;
+
+/**
+ * RFC-0046 §8: true marks a release that changes the Durable Object classes, so code is never
+ * rolled back past it. RFC-0058 phase A's release adds `WorkspaceRoom` and `SiteLobby` (v3);
+ * set it back to false for the release after it.
+ */
+export const DURABLE_OBJECTS_LIFECYCLE_CHANGE = true;
 
 export const ADMIN_CRON = "* * * * *";
 
@@ -55,7 +66,7 @@ const b = (name: string, type: string, required: boolean) => ({ name, type, requ
 export const STANDARD_MANIFEST_FIELDS: Readonly<Record<string, unknown>> = {
   contracts: { schemaVersion: 1 },
   levels: { schedules: 1, gates: 2 },
-  durableObjects: { bindings: DURABLE_OBJECTS, lifecycleChange: false },
+  durableObjects: { bindings: DURABLE_OBJECTS, lifecycleChange: DURABLE_OBJECTS_LIFECYCLE_CHANGE },
   skills: [],
   bindingTemplates: {
     site: {
@@ -82,6 +93,8 @@ export const STANDARD_MANIFEST_FIELDS: Readonly<Record<string, unknown>> = {
         b("ASSETS", "assets", true),
         b("SCHEDULER_CLOCK", "durable_object_namespace", true),
         b("BUILD_ROOMS", "durable_object_namespace", true),
+        b("ROOMS", "durable_object_namespace", true),
+        b("LOBBIES", "durable_object_namespace", true),
         b("ANALYTICS_SQL", "analytics_sql", false),
         b("EMAIL", "send_email", false),
         b("AI", "ai", false),
