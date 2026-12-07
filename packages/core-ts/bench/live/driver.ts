@@ -126,9 +126,6 @@ interface Person {
   ws: WebSocket;
   sentAt: Map<string, number>;
   latencies: number[];
-  /** Frames received since the last flush. */
-  queue: Frame[];
-  flushing: boolean;
   /** Frames held while the person reloads the document after a `resync`. */
   held: Frame[] | undefined;
   resyncs: number;
@@ -163,8 +160,6 @@ async function person(base: string, id: string, start: PMNode, version: number):
     ws,
     sentAt: new Map(),
     latencies: [],
-    queue: [],
-    flushing: false,
     held: undefined,
     resyncs: 0,
   };
@@ -184,47 +179,12 @@ async function person(base: string, id: string, start: PMNode, version: number):
       p.latencies.push(performance.now() - sent);
       p.sentAt.delete(frame.batchId);
     }
-    p.queue.push(frame);
-    if (!p.flushing) {
-      p.flushing = true;
-      setImmediate(() => flush(p));
-    }
+    // One receive per frame: the client rebases its batch in flight only when it is read (#561).
+    if (!p.client.receive(frame)) return void resync(p);
+    // Answered: the steps typed meanwhile go out at once, as a real client sends its next batch.
+    if (sent !== undefined) sendNext(p);
   });
   return p;
-}
-
-/**
- * Apply the frames received since the last turn, as an editor does once per animation frame:
- * consecutive frames of others join into one, because the client rebases its batch in flight over
- * every step since that batch's base on each `receive` (one call per frame is quadratic while the
- * room is slow to answer). The person's own answer is applied on its own, and then the steps typed
- * meanwhile go out at once, as a real client sends its next batch when the last one is answered.
- */
-function flush(p: Person): void {
-  p.flushing = false;
-  const frames = p.queue.splice(0);
-  if (p.held) {
-    p.held.push(...frames);
-    return;
-  }
-  const mine = (f: Frame) => f.batchId === p.client.inflight;
-  let run: Frame | undefined;
-  for (const f of frames) {
-    if (
-      run &&
-      !mine(run) &&
-      !mine(f) &&
-      run.version >= p.client.version &&
-      run.version + run.steps.length === f.version
-    ) {
-      run.steps.push(...f.steps);
-      continue;
-    }
-    if (run && !p.client.receive(run)) return void resync(p);
-    run = { ...f, steps: [...f.steps] };
-  }
-  if (run && !p.client.receive(run)) return void resync(p);
-  sendNext(p);
 }
 
 /** Send the steps waiting behind the batch in flight, if none is in flight now. */
@@ -336,12 +296,7 @@ export async function swarm(t: Targets, o: SwarmOptions) {
     doc: unknown;
   };
   while (performance.now() - drainStart < 60_000) {
-    if (
-      people.every(
-        (p) =>
-          !p.held && !p.queue.length && p.client.version >= end.version && !p.client.unconfirmed,
-      )
-    )
+    if (people.every((p) => !p.held && p.client.version >= end.version && !p.client.unconfirmed))
       break;
     for (const p of people) sendNext(p);
     await sleep(250);
@@ -387,29 +342,29 @@ export function welcomeBatches(
   return out;
 }
 
-/**
- * What fails a run: a swarm whose people did not converge or whose calls errored, and a handoff
- * that lost or duplicated a saved word or did not converge. Measurements (latencies, the 2 MB
- * write) are reported, not judged.
- */
-/** §10's target: swarms up to this many agents must converge; larger ones are measured only. */
-export const TARGET_AGENTS = 200;
+/** Swarms up to this many agents must converge; larger ones are measured only (§10's is 200). */
+export const TARGET_AGENTS = 500;
 
 const full = (s: unknown) => typeof s === "string" && s.split("/")[0] === s.split("/")[1];
 const overTarget = (v: Record<string, unknown>) => Number(v.agents) > TARGET_AGENTS;
 
 /**
- * Swarms above the target that did not converge. Not failures until #561: on one shared runner
- * the driver's ten clients (one Node process) can fall behind a room committing ~2,400 ops/s.
+ * Swarms above the target that did not converge: printed, not failed. Larger swarms need more
+ * than one driver process, so a row above the target says more about the runner than the room.
  */
 export function notes(report: Record<string, unknown>): string[] {
   return Object.entries(report)
     .filter(([name]) => name.startsWith("swarm"))
     .map(([name, value]) => [name, value as Record<string, unknown>] as const)
     .filter(([, v]) => v && !("error" in v) && overTarget(v) && !full(v.converged))
-    .map(([name, v]) => `${name}: converged ${String(v.converged)} (above the target; #561)`);
+    .map(([name, v]) => `${name}: converged ${String(v.converged)} (above the target)`);
 }
 
+/**
+ * What fails a run: a swarm whose people did not converge or whose calls errored, and a handoff
+ * that lost or duplicated a saved word or did not converge. Measurements (latencies, the 2 MB
+ * write) are reported, not judged.
+ */
 export function problems(report: Record<string, unknown>): string[] {
   const out: string[] = [];
   for (const [name, value] of Object.entries(report)) {

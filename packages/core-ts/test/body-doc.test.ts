@@ -15,6 +15,7 @@ import {
   bodyExtensions,
   bodySchema,
   CommitClient,
+  type Committed,
   createMarkdownCodec,
   rebaseBatch,
   replaceBlockSteps,
@@ -245,6 +246,68 @@ describe("BodyAuthority", () => {
     expect(second?.batchId).not.toBe(first?.batchId);
     expect(second && room.receive(second)).toMatchObject({ kind: "accepted", version: 1 });
     expect(room.doc.textContent.startsWith("YX")).toBe(true);
+  });
+
+  /** Another writer commits `n` one-letter inserts; `each` sees every answer as a broadcast. */
+  const others = (room: BodyAuthority, n: number, each: (a: Committed) => void) => {
+    for (let i = 0; i < n; i++) {
+      const answer = room.receive({
+        version: room.version,
+        steps: insert(room.doc, 1 + (i % 3), "z"),
+        clientId: "w",
+        batchId: `w${i}`,
+      });
+      if (answer.kind === "accepted") each(answer);
+    }
+  };
+  const typed = (client: CommitClient, pos: number, text: string) =>
+    client.apply(insert(client.doc, pos, text).map((json) => Step.fromJSON(schema, json)));
+
+  it("rebases its batch in flight once per read, not once per frame (#561)", () => {
+    // 20,000 frames while a 3-step batch waits: about 0.2 s here, about 6 s when every frame
+    // rebased the batch over all steps since its base. The room keeps them all for the rebase.
+    const room = new BodyAuthority(start(), 0, { keep: 30_000 });
+    const p = new CommitClient("p", start(), 0, { session: "t" });
+    typed(p, 6, "Y");
+    typed(p, 2, "Q");
+    typed(p, 4, "R");
+    const batch = p.send();
+    const began = performance.now();
+    others(room, 20_000, (a) => expect(p.receive(a)).toBe(true));
+    const answer = batch && room.receive(batch);
+    expect(answer && p.answer(answer)).toBe(true);
+    expect(performance.now() - began).toBeLessThan(2000);
+    expect(p.stats.mismatches).toBe(0);
+    expect(p.doc.toJSON()).toEqual(room.doc.toJSON());
+  });
+
+  it("shows the same batch in flight whether read after every frame or once", () => {
+    // Two rooms with the same history: one client is read after every frame, one only at the end.
+    const run = (readEachFrame: boolean) => {
+      const room = new BodyAuthority(start());
+      const c = new CommitClient("p", start(), 0, { session: "t" });
+      typed(c, 6, "Y");
+      const batch = c.send();
+      typed(c, 2, "Q");
+      others(room, 200, (a) => {
+        c.receive(a);
+        if (readEachFrame) expect(c.doc.childCount).toBe(2);
+      });
+      const shown = c.doc.toJSON();
+      const answer = batch && room.receive(batch);
+      expect(answer && c.answer(answer)).toBe(true);
+      const next = c.send();
+      const last = next && room.receive(next);
+      expect(last && c.answer(last)).toBe(true);
+      expect(c.unconfirmed).toBe(0);
+      expect(c.doc.toJSON()).toEqual(room.doc.toJSON());
+      return { shown, stats: c.stats };
+    };
+    const eager = run(true);
+    const lazy = run(false);
+    expect(lazy.shown).toEqual(eager.shown);
+    expect(lazy.stats).toEqual(eager.stats);
+    expect(lazy.stats.mismatches).toBe(0);
   });
 
   it("restores its log after a restart, so clients catch up and retries are recognised", () => {
