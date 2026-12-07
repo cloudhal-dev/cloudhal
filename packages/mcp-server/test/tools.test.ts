@@ -158,6 +158,10 @@ describe("Cloudhal tools (SDK-independent)", () => {
       "pause_automation",
       "get_mode",
       "request_elevation",
+      // RFC-0058 §7
+      "get_activity",
+      "open_run",
+      "close_run",
     ]);
     for (const t of tools) {
       expect(typeof t.annotations.readOnlyHint).toBe("boolean");

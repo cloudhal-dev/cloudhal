@@ -1,10 +1,11 @@
 /**
  * What a tool call's audit rows are about, beyond the call itself: the automation run and release
- * (RFC-0008 §5.1), the channel and the node (RFC-0058 phase A, `audit.channel`, `audit.node_kind`,
- * `audit.node_id`). The node is filled only where the arguments name it without doubt; `seq` stays
+ * (RFC-0008 §5.1), a session run (RFC-0058 §6b.1), the channel and the node (RFC-0058 phase A,
+ * `audit.channel`, `audit.node_kind`, `audit.node_id`). The node is filled only where the arguments name it without doubt; `seq` stays
  * unset until rooms sequence writes (RFC-0058 phases B and D).
  */
 import type { AuditEntry, AuditNode } from "@cloudhal/agent-runtime";
+import type { SessionRunRef } from "./live-actor.ts";
 import type { RunContext } from "./schedules.ts";
 
 /** Arguments that always name one kind of node, in the order they are read. */
@@ -47,6 +48,7 @@ export function auditSubject(
   tool: string,
   args: Record<string, unknown>,
   run: RunContext | undefined,
+  session?: SessionRunRef,
 ): Pick<AuditEntry, "channel" | "node" | "runId" | "automationId" | "releaseId"> {
   const node = nodeOfArgs(tool, args);
   return {
@@ -54,6 +56,8 @@ export function auditSubject(
     channel: run ? "schedule" : "mcp",
     ...(node ? { node } : {}),
     ...(run ? { runId: run.run.id, automationId: run.automation.id } : {}),
+    // RFC-0058 §6b.1: a call attached to a session run (`runId`) names it.
+    ...(session && !run ? { runId: session.runId } : {}),
     ...(typeof args.releaseId === "string" ? { releaseId: args.releaseId } : {}),
   };
 }

@@ -73,10 +73,11 @@ import { R2BlobStore } from "@cloudhal/storage/r2";
 import { agentUploadMedia } from "./agent-uploads.ts";
 import { adminRender, type DevtoolsBinding } from "./browser-cdp.ts";
 import type { BrowserBinding } from "./browser-render.ts";
-import { type BuildRoomsEnv, createDurableBuildHub } from "./build-rooms.ts";
+import type { BuildRoomsEnv } from "./build-rooms.ts";
 import { adminComments, type CommentsEnv, commentsOn, flushCommentPurges } from "./comments.ts";
 import { featureRoute, type SiteConfirmations, siteSupport } from "./features.ts";
 import { adminForms, type FormsEnv } from "./forms.ts";
+import { liveDeps } from "./live-mcp.ts";
 import { adminMail, type MailEnv } from "./mail.ts";
 import { adminSql, instrumentAdmin, watchedBucket } from "./metrics.ts";
 import { purgeSiteCache } from "./purge.ts";
@@ -543,8 +544,8 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
         // RFC-0011: emailed invites and reset links when `cloudhal deploy` bound a sender.
         ...(mail ? { mail } : {}),
         defer: (task) => ctx.waitUntil(task),
-        // RFC-0020 §6, RFC-0058 §2: build events cross isolates as frames of the page's room.
-        ...(env.ROOMS ? { build: createDurableBuildHub(env.ROOMS) } : {}),
+        // RFC-0020 §6, RFC-0058 §2–§3: build events as page-room frames; agents' presence touches.
+        ...liveDeps(env),
         mcp: {
           stateKey: required(env, "MCP_STATE_KEY"),
           audit,

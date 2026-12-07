@@ -44,10 +44,19 @@ const gated = (def: ToolDefinition) =>
   // classified calls may need a person (RFC-0007 §10.2)
   def.classify !== undefined;
 
+/** RFC-0058 §6b.1: any call may name the caller's open session run (`open_run`'s). */
+const RUN_ID_ARG = {
+  type: "string",
+  pattern: "^run_[A-Za-z0-9]{6,32}$",
+  description:
+    "Optional: the id of your open session run (open_run), so this call shows under that run in presence and the audit log.",
+};
+
 /**
  * The input schema a tool is registered with. Any tool that writes can need a person (manual mode
  * makes every write gated), so with out-of-band approvals it also takes `approvalId`, and with the
- * local fallback `confirmToken`.
+ * local fallback `confirmToken`. Every tool takes `runId` (RFC-0058 §7) unless it has a `runId`
+ * of its own (`get_run`, `end_run`, `close_run`).
  */
 export function registeredInputSchema(
   def: ToolDefinition,
@@ -55,33 +64,31 @@ export function registeredInputSchema(
 ) {
   const extended = gated(def) || (approvals && def.annotations.readOnlyHint !== true);
   const variant = extended ? `${approvals ? "a" : ""}${fallback ? "c" : ""}` : "";
-  return compiledSchema(def.inputSchema, variant, () =>
-    extended
-      ? {
-          ...def.inputSchema,
-          properties: {
-            ...(def.inputSchema.properties as Record<string, unknown>),
-            ...(approvals
-              ? {
-                  approvalId: {
-                    type: "string",
-                    pattern: "^appr_[A-Z0-9]{10,40}$",
-                    description:
-                      "After a person approved your earlier request in Studio: the approvalId it returned. Same arguments as that request.",
-                  },
-                }
-              : {}),
-            ...(fallback
-              ? {
-                  confirmToken: {
-                    type: "string",
-                    description:
-                      "Only after a person approved this exact call: the token the server handed back with the approval request.",
-                  },
-                }
-              : {}),
-          },
-        }
-      : def.inputSchema,
-  );
+  const own = (def.inputSchema.properties as Record<string, unknown> | undefined) ?? {};
+  return compiledSchema(def.inputSchema, `r${variant}`, () => ({
+    ...def.inputSchema,
+    properties: {
+      ...own,
+      ...(Object.hasOwn(own, "runId") ? {} : { runId: RUN_ID_ARG }),
+      ...(extended && approvals
+        ? {
+            approvalId: {
+              type: "string",
+              pattern: "^appr_[A-Z0-9]{10,40}$",
+              description:
+                "After a person approved your earlier request in Studio: the approvalId it returned. Same arguments as that request.",
+            },
+          }
+        : {}),
+      ...(extended && fallback
+        ? {
+            confirmToken: {
+              type: "string",
+              description:
+                "Only after a person approved this exact call: the token the server handed back with the approval request.",
+            },
+          }
+        : {}),
+    },
+  }));
 }

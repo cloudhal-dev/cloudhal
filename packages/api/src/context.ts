@@ -14,7 +14,7 @@ import type { FormTransports } from "@cloudhal/forms";
 import type { SqlFormStore } from "@cloudhal/forms/sql";
 import type { CommentsDeps } from "@cloudhal/mcp-server/comments";
 import type { SchedulesDeps } from "@cloudhal/mcp-server/schedules";
-import type { MediaToolOptions, RenderDeps } from "@cloudhal/mcp-server/tools";
+import type { LiveRooms, MediaToolOptions, RenderDeps } from "@cloudhal/mcp-server/tools";
 import type { Context } from "hono";
 import type { OauthServer } from "./auth/types.ts";
 import type { AgentKeyService, StaffService } from "./auth.ts";
@@ -59,6 +59,11 @@ export interface ApiDeps {
   readonly store: SiteGraphStore;
   /** Studio's Build view (RFC-0020 §6): where page changes are reported; in-process by default. */
   readonly build?: BuildHub;
+  /**
+   * RFC-0058: the live rooms agents' MCP calls touch and `get_activity` reads (the Durable Objects
+   * on Cloudflare). Absent: nothing is touched (Node until #571).
+   */
+  readonly live?: LiveRooms;
   /** Auth is pluggable; when absent, every request is anonymous (tests, local scripts). */
   readonly resolveActor?: ActorResolver;
   /** When absent, principals derive from `resolveActor` with the actor kind's default scopes. */

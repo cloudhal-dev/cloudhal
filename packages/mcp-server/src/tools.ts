@@ -35,6 +35,7 @@ import { designTools } from "./design-tools.ts";
 import { elevationTools } from "./elevation-tools.ts";
 import { entryTools } from "./entry-tools.ts";
 import { fieldTools } from "./field-tools.ts";
+import { liveTools } from "./live-tools.ts";
 import { menuTools } from "./menu-tools.ts";
 import { pageRemovalTools, siteAndPageTools } from "./page-tools.ts";
 import { permalinkTools } from "./permalink-tools.ts";
@@ -64,6 +65,7 @@ export {
   type ToolErrorCode,
   toToolError,
 } from "./common.ts";
+export type { LiveRooms, LiveTouch, LobbyView, RoomView } from "./live.ts";
 export { previewDoc } from "./preview-doc.ts";
 export { ownOnlyPublish } from "./publish-gate.ts";
 export { hoistDefs, relaxImageRefs } from "./schema-transforms.ts";
@@ -111,6 +113,8 @@ export function defineTools(options: FieldTypeOptions = {}): ToolDefinition[] {
     // RFC-0008 §12: the schedule, releases, gates and automation runs.
     ...scheduleTools(),
     ...elevationTools(),
+    // RFC-0058 §7: session runs and who is working where.
+    ...liveTools(),
   ].map((t) => ({
     ...t,
     inputSchema: relaxImageRefs(hoistDefs(t.inputSchema)),
@@ -188,7 +192,7 @@ export async function runTool(
       ? { elevation: ctx.principal.elevation }
       : {}),
     // RFC-0008 §5.1: the run, its automation, the release; RFC-0058: the channel and the node.
-    ...auditSubject(def.name, args, ctx.run),
+    ...auditSubject(def.name, args, ctx.run, ctx.session),
   };
   // Inside an automation run (RFC-0008 §11.4–§11.5): the run's site, the taint rule, the budget.
   const run = ctx.run;

@@ -26,6 +26,8 @@ import type {
 } from "@modelcontextprotocol/server";
 import { isBoundState } from "./comments.ts";
 import type { ToolContext } from "./common.ts";
+import { clientOf, type SessionRunRef } from "./live-actor.ts";
+import { type CallReport, touchAfterCall } from "./live-touch.ts";
 import { type RunContext, resolveRun, runPrincipal } from "./schedules.ts";
 import type { CloudhalMcpOptions } from "./server.ts";
 import {
@@ -37,6 +39,7 @@ import {
   errorResult,
   type Outcome,
 } from "./server-approvals.ts";
+import { attachSession } from "./session-attach.ts";
 import { runTool, type ToolDefinition, ToolError } from "./tools.ts";
 
 export const SKILL_META_KEY = "cloudhal.skill";
@@ -134,6 +137,7 @@ function toolContext(
   options: CloudhalMcpOptions,
   principal: Principal,
   run: RunContext | undefined,
+  session: SessionRunRef | undefined,
 ): ToolContext {
   return {
     // RFC-0053 §6: without `forms:write` the writers refuse to add or change a Form.
@@ -155,6 +159,8 @@ function toolContext(
     schedules: options.schedules,
     render: options.render,
     run,
+    live: options.live,
+    session,
   };
 }
 
@@ -218,6 +224,15 @@ function toCallResult(def: ToolDefinition, result: unknown): CallToolResult {
     : okResult(result);
 }
 
+/** The MCP client's own name (`initialize`'s, or the 2026-07-28 request envelope's). */
+function clientName(rt: CallRuntime): string | undefined {
+  try {
+    return rt.server.server.getClientVersion()?.name;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The `registerTool` callback for `def`. */
 export async function handleToolCall(
   rt: CallRuntime,
@@ -225,13 +240,13 @@ export async function handleToolCall(
   rawArgs: unknown,
   ctx: ServerContext,
 ): Promise<CallToolResult | InputRequiredResult> {
-  const { confirmToken, approvalId, ...args } = rawArgs as Record<string, unknown> & {
+  const { confirmToken, approvalId, ...passed } = rawArgs as Record<string, unknown> & {
     confirmToken?: unknown;
     approvalId?: unknown;
   };
   const declared = declaredPrincipal(rt, ctx);
   if ("content" in declared) return declared;
-  const siteId = typeof args.siteId === "string" ? args.siteId : undefined;
+  const siteId = typeof passed.siteId === "string" ? passed.siteId : undefined;
   // RFC-0034 A2: a person limited to sites (and their keys) acts with that site's role; another
   // site does not exist for them.
   const sited = siteId ? forSite(declared, siteId) : forInstallation(declared);
@@ -239,14 +254,21 @@ export async function handleToolCall(
   const scope = await runScope(rt, def, sited, siteId);
   if ("content" in scope) return scope;
   const { principal, run } = scope;
+  // RFC-0058 §6b.1: `runId` attaches the call to the caller's open session run.
+  const { store, now } = rt.options;
+  const attached = await attachSession({ def, args: passed, principal, run, store, now });
+  if ("refused" in attached) return errorResult(attached.refused);
+  const args = attached.args;
   const argsHash = await sha256Hex(canonicalJson(args));
-  const toolCtx = toolContext(rt.options, principal, run);
+  const toolCtx = toolContext(rt.options, principal, run, attached.session);
   const binding = bindingFor({ def, args, toolCtx, store: rt.options.store, siteId, argsHash });
   const call: Call = { rt, def, args, ctx, principal, run, siteId, binding };
 
   const clear = await clearance(call, approvalId, confirmToken);
   if ("content" in clear) return clear;
 
+  // RFC-0058 §3: after the decision, allowed or refused, the call touches its node's room.
+  const report: CallReport = { def, args, client: clientOf(run, clientName(rt)) };
   let outcome: Outcome;
   try {
     outcome = await runTool(def, args, toolCtx, {
@@ -256,9 +278,15 @@ export async function handleToolCall(
       approved: clear.approved,
     });
   } catch (e) {
+    await touchAfterCall(toolCtx, report);
     if (e instanceof ToolError) return errorResult(`${e.code}: ${e.message}`);
     throw e;
   }
+  await touchAfterCall(toolCtx, {
+    ...report,
+    decision: outcome.decision.kind,
+    result: outcome.result,
+  });
   if (outcome.decision.kind === "deny") return errorResult(`denied: ${outcome.decision.reason}`);
   if (outcome.decision.kind === "approval-required")
     return approvalRequired(call, outcome, outcome.decision);

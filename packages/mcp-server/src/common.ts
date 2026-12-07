@@ -34,6 +34,8 @@ import { ScheduleConflictError, ScheduleError } from "@cloudhal/schedules";
 import { catalogHint } from "./catalog-hints.ts";
 import type { CommentsDeps } from "./comments.ts";
 import { fieldHint } from "./field-hints.ts";
+import type { LiveRooms } from "./live.ts";
+import type { SessionRunRef } from "./live-actor.ts";
 import type { PageRenderer, RenderLimiter } from "./render.ts";
 import { type RunContext, ScheduleRequestError, type SchedulesDeps } from "./schedules.ts";
 
@@ -262,6 +264,10 @@ export interface ToolContext {
   render?: RenderDeps | undefined;
   /** Set by the server for an automation key's call: its open run (RFC-0008 §11.2). */
   run?: RunContext | undefined;
+  /** RFC-0058: the runtime's live rooms (agents' calls touch them; `get_activity` reads them). */
+  live?: LiveRooms | undefined;
+  /** RFC-0058 §6b.1: set by the server when the call passed the `runId` of its session run. */
+  session?: SessionRunRef | undefined;
   /**
    * Set by `runTool` for a `handlesApproval` tool whose decision waits for a person: the handler
    * files the request itself (or takes the `auto` low-risk path).
@@ -335,7 +341,9 @@ export type ToolErrorCode =
   // RFC-0021 §4: render_page
   | "render_unavailable"
   | "render_limited"
-  | "render_failed";
+  | "render_failed"
+  // RFC-0058: live rooms and session runs
+  | "room_unavailable";
 
 /** What an approval request would change (RFC-0014 §5): a body, block by block. */
 export interface ApprovalChanges {

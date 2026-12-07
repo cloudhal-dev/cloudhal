@@ -1,0 +1,62 @@
+/**
+ * The MCP server's live rooms on Cloudflare (RFC-0058 §3, §7; phase A6): `@cloudhal/mcp-server`'s
+ * `LiveRooms` over the `WorkspaceRoom` and `SiteLobby` Durable Objects, through `live-client.ts`.
+ *
+ * - `touch` is `touchRoom`: one request to the node's room, within its 250 ms budget. The MCP
+ *   server coalesces reads in isolate memory before calling it.
+ * - `closeRun` asks the lobby where the run shows and closes it in those rooms, in parallel.
+ * - `room` and `lobby` read `GET /state`; an answer that is not the expected shape is an error.
+ */
+import type { LiveRooms, LobbyView, RoomView } from "@cloudhal/mcp-server/tools";
+import { createDurableBuildHub } from "./build-rooms.ts";
+import { closeRoomRun, lobbyState, roomState, touchRoom } from "./live-client.ts";
+
+function isView(body: unknown, list: "presence" | "nodes"): boolean {
+  if (typeof body !== "object" || body === null) return false;
+  const b = body as Record<string, unknown>;
+  return typeof b.seq === "number" && Array.isArray(b[list]) && Array.isArray(b.runs);
+}
+
+/** `LiveRooms` over the `ROOMS` and `LOBBIES` bindings. */
+export function durableLiveRooms(
+  rooms: DurableObjectNamespace,
+  lobbies: DurableObjectNamespace,
+): LiveRooms {
+  return {
+    touch: (touch) => touchRoom(rooms, touch),
+    async closeRun(siteId, runId) {
+      const lobby = await lobbyState(lobbies, siteId);
+      if (!isView(lobby, "nodes")) return;
+      const nodes = (lobby as LobbyView).nodes.filter((n) => n.runs.some((r) => r.runId === runId));
+      await Promise.allSettled(
+        nodes.map((n) =>
+          closeRoomRun(rooms, { siteId, kind: n.node.kind, nodeId: n.node.id }, runId),
+        ),
+      );
+    },
+    async room(siteId, node) {
+      const body = await roomState(rooms, { siteId, kind: node.kind, nodeId: node.id });
+      if (!isView(body, "presence")) throw new Error("the room answered no state");
+      return body as RoomView;
+    },
+    async lobby(siteId) {
+      const body = await lobbyState(lobbies, siteId);
+      if (!isView(body, "nodes")) throw new Error("the lobby answered no state");
+      return body as LobbyView;
+    },
+  };
+}
+
+/**
+ * The live parts of the admin Worker's API (RFC-0020 §6, RFC-0058 §2): build events as frames of
+ * the page's room, and the rooms agents' MCP calls touch.
+ */
+export function liveDeps(env: {
+  ROOMS?: DurableObjectNamespace;
+  LOBBIES?: DurableObjectNamespace;
+}): { build?: ReturnType<typeof createDurableBuildHub>; live?: LiveRooms } {
+  return {
+    ...(env.ROOMS ? { build: createDurableBuildHub(env.ROOMS) } : {}),
+    ...(env.ROOMS && env.LOBBIES ? { live: durableLiveRooms(env.ROOMS, env.LOBBIES) } : {}),
+  };
+}

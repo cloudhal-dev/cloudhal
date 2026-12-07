@@ -1,8 +1,9 @@
 /**
  * Row ↔ contract mapping for the tables of migration `0017_schedules`.
  *
- * `schedule_runs.subject_kind` is `release`, `builtin` or `agent-task` (the contract's subject kind,
- * with an automation's job kind folded in so a run maps back to its `ScheduleRunSubject` alone).
+ * `schedule_runs.subject_kind` is `release`, `builtin`, `agent-task` (the contract's subject kind,
+ * with an automation's job kind folded in so a run maps back to its `ScheduleRunSubject` alone) or
+ * `session` (RFC-0058 §6b.1, migration `0038_session_runs`: `parent_run_id` and `label`).
  */
 import type {
   Actor,
@@ -188,8 +189,12 @@ export function cursorOf(row: AutomationRow): BuiltinCursor | undefined {
 export interface RunRow extends Record<string, unknown> {
   id: string;
   site_id: string;
-  subject_kind: "release" | "builtin" | "agent-task";
+  subject_kind: "release" | "builtin" | "agent-task" | "session";
   subject_id: string;
+  /** Session runs: the run it is nested under (migration `0038_session_runs`). */
+  parent_run_id?: string | null;
+  /** Session runs: the agent's plain-text label. */
+  label?: string | null;
   occurrence_at: string;
   state: ScheduleRun["state"];
   outcome: ScheduleRun["outcome"] | null;
@@ -215,11 +220,20 @@ export interface RunRow extends Record<string, unknown> {
   updated_at: string;
 }
 
+/** What ran: the release, the automation (with its job kind) or the agent's session. */
+function subjectOf(row: RunRow): ScheduleRun["subject"] {
+  if (row.subject_kind === "release") return { kind: "release", releaseId: row.subject_id };
+  if (row.subject_kind === "session")
+    return {
+      kind: "session",
+      ...(row.parent_run_id ? { parentRunId: row.parent_run_id } : {}),
+      ...(row.label != null ? { label: row.label } : {}),
+    };
+  return { kind: "automation", automationId: row.subject_id, job: row.subject_kind };
+}
+
 export function toRun(row: RunRow): ScheduleRun {
-  const subject: ScheduleRun["subject"] =
-    row.subject_kind === "release"
-      ? { kind: "release", releaseId: row.subject_id }
-      : { kind: "automation", automationId: row.subject_id, job: row.subject_kind };
+  const subject = subjectOf(row);
   const usage = parse<ScheduleRun["usage"]>(row.usage);
   const taint = parse<ScheduleRun["taint"]>(row.taint);
   const counts = parse<ScheduleRun["counts"]>(row.counts);

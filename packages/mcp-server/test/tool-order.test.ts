@@ -119,6 +119,10 @@ const ORDER = [
   "pause_automation",
   "get_mode",
   "request_elevation",
+  // RFC-0058 §7
+  "get_activity",
+  "open_run",
+  "close_run",
 ];
 
 describe("defineTools", () => {
