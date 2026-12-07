@@ -33,6 +33,7 @@ const VALID: Record<string, object> = {
     holders: [ada],
   },
   run_stopped: { code: "run_stopped", runId: "run_01J0GH78JK", by: ada },
+  taken_over: { code: "taken_over", claimId: CLAIM, by: ada },
   claim_expired: { code: "claim_expired", claimId: CLAIM },
 };
 
@@ -43,7 +44,7 @@ describe("LiveNotice", () => {
   });
 
   it("refuses an unknown code", () => {
-    expect(notice({ code: "taken_over", claimId: CLAIM })).toBe(false);
+    expect(notice({ code: "handed_back", claimId: CLAIM })).toBe(false);
     expect(notice({ code: "live_off" })).toBe(false);
   });
 
@@ -53,6 +54,7 @@ describe("LiveNotice", () => {
     expect(notice({ code: "preempted", claimId: CLAIM, blocks: ["blk_7Hq2LmN9"] })).toBe(false);
     expect(notice({ code: "slow_down" })).toBe(false);
     expect(notice({ code: "run_stopped" })).toBe(false);
+    expect(notice({ code: "taken_over", claimId: CLAIM })).toBe(false);
   });
 
   it("refuses prose and bad ids", () => {
