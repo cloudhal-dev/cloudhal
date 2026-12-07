@@ -187,14 +187,20 @@ describe("Form markup (RFC-0053 stage B)", () => {
   });
 
   it("draws the trap field out of sight, unnamed by assistive technology", () => {
-    const trap = draw(ON).querySelector('[data-slot="form-trap"]');
+    const doc = draw(ON);
+    const trap = doc.querySelector('[data-slot="form-trap"]');
     expect(trap?.getAttribute("aria-hidden")).toBe("true");
     const input = trap?.querySelector("input");
     expect([
       input?.getAttribute("name"),
       input?.getAttribute("tabindex"),
       input?.getAttribute("autocomplete"),
-    ]).toEqual(["website", "-1", "off"]);
+      input?.getAttribute("data-ch-trap-for"),
+    ]).toEqual(["website", "-1", "off", doc.querySelector("form")?.getAttribute("id")]);
+    // RFC-0056 §2: beside the form, not one of its controls (an agent never fills it)
+    expect(trap?.closest("form")).toBeNull();
+    expect(trap?.previousElementSibling?.tagName).toBe("FORM");
+    expect(doc.querySelector('form [name="website"]')).toBeNull();
   });
 
   it("draws the notes a post returns to, hidden until the URL names them", () => {
@@ -256,5 +262,100 @@ describe("Form markup (RFC-0053 stage B)", () => {
     // only the form module (P7e), which enhances the post; the fields work without it
     expect(html.split("<script").length - 1).toBe(1);
     expect(html).toContain(`<script type="module" src="${clientModule("form").path}">`);
+  });
+});
+
+/** RFC-0056 §3: a published page of a site with `agents.webmcp` on. */
+const TOOLS: MediaContext = {
+  forms: {
+    node: "page_contact01",
+    on: true,
+    tools: { names: new Map([["sec_contact01:f", "contact_form"]]), site: "Acme" },
+  },
+};
+
+describe("Form as a WebMCP tool (RFC-0056 §3)", () => {
+  const heading = { id: "h", component: "Heading", props: { text: "Write to us", level: 2 } };
+  it("names and describes the form, and each field by its help or label", () => {
+    const doc = parse(
+      renderSurface(
+        {
+          ...section(),
+          components: [
+            ...section().components.map((c) =>
+              c.id === "f" ? { ...c, children: ["h", ...(c.children ?? [])] } : c,
+            ),
+            heading,
+          ],
+        } as unknown as SurfaceSection,
+        { media: TOOLS },
+      ),
+    );
+    const form = doc.querySelector("form");
+    expect(form?.getAttribute("toolname")).toBe("contact_form");
+    expect(form?.getAttribute("tooldescription")).toBe(
+      "Write to us: Send a message to Acme. The reader reviews the answers and sends the form.",
+    );
+    const said = (s: string) =>
+      [...doc.querySelectorAll(s)].map((el) => el.getAttribute("toolparamdescription"));
+    expect(said('[name="email"]')).toEqual(["Email"]);
+    expect(said('[name="message"]')).toEqual(["Message"]);
+    expect(said('[name="reply"]')).toEqual(["Reply by", "Reply by"]);
+    expect(said('[name="topics"]')).toEqual(["About", "About"]);
+    expect(said('[name="call"]')).toEqual(["Call me"]);
+    // every named control of the form is described: the trap is not one of them
+    const bare = [...(form?.querySelectorAll("[name]") ?? [])].filter(
+      (el) => el.getAttribute("name") !== "_form" && !el.hasAttribute("toolparamdescription"),
+    );
+    expect(bare).toEqual([]);
+  });
+
+  it("keeps a newsletter's consent box out of the tool's parameters (invariant 3)", () => {
+    const doc = parse(
+      renderSurface(
+        {
+          ...section(),
+          components: [
+            { id: "root", component: "Stack", children: ["f"] },
+            {
+              id: "f",
+              component: "Form",
+              props: { ...FORM, purpose: "newsletter" },
+              children: ["email"],
+            },
+            FIELDS[0],
+          ],
+        } as SurfaceSection,
+        { media: TOOLS },
+      ),
+    );
+    expect(doc.querySelector("form")?.getAttribute("toolname")).toBe("contact_form");
+    const box = doc.querySelector('[data-slot="form-consent"] input');
+    // unnamed while the Form is a tool: `form.2.js` sends `_consent` from `data-ch-consent`
+    expect(box?.hasAttribute("name")).toBe(false);
+    expect(box?.hasAttribute("data-ch-consent")).toBe(true);
+    expect(box?.hasAttribute("required")).toBe(true);
+    expect(box?.hasAttribute("toolparamdescription")).toBe(false);
+  });
+
+  it("never submits itself: personal data, a redirect or any RFC-0053 purpose", () => {
+    for (const props of [{}, { redirect: "/thanks" }, { purpose: "feedback" }])
+      expect(draw(TOOLS, props).querySelector("form")?.hasAttribute("toolautosubmit")).toBe(false);
+  });
+
+  it("draws nothing of WebMCP without the setting, while forms are off, or for a Form it does not name", () => {
+    const plain = renderSurface(section(), { media: ON });
+    expect(plain).not.toContain("tool");
+    const off = renderSurface(section(), {
+      media: { forms: { ...TOOLS.forms, on: false } } as MediaContext,
+    });
+    expect(off).not.toContain("toolname");
+    expect(off).not.toContain("toolparamdescription");
+    const other = renderSurface(section(), {
+      media: {
+        forms: { ...TOOLS.forms, tools: { names: new Map(), site: "Acme" } },
+      } as MediaContext,
+    });
+    expect(other).not.toContain("toolname");
   });
 });

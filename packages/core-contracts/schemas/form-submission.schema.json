@@ -43,12 +43,12 @@
     },
     "labels": {
       "type": "array",
-      "description": "What the checks noticed about the post. Labels never stop a delivery; a receiver may use them to sort.",
-      "maxItems": 2,
+      "description": "What the checks noticed about the post: links in the text, a post without the form module (no-script), and (RFC-0056 §3) a post a browser agent sent for the reader (agent). Labels never stop a delivery; a receiver may use them to sort.",
+      "maxItems": 3,
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "enum": ["links", "no-script"]
+        "enum": ["links", "no-script", "agent"]
       }
     },
     "values": {

@@ -229,6 +229,7 @@ export interface Site {
   brand?: Brand;
   chrome?: Chrome;
   forms?: FormsSettings;
+  agents?: AgentsSettings;
   /**
    * The site's time zone (RFC-0008): Studio's calendar, schedules entered as wall-clock times and recurring automations use it. Absent means UTC.
    */
@@ -1529,6 +1530,15 @@ export interface FormNotice {
   };
 }
 /**
+ * RFC-0056 §3: what the site offers the browser agents its readers use. Absent means the deployment's default (off unless cloudhal.json agents.webmcp says otherwise).
+ */
+export interface AgentsSettings {
+  /**
+   * RFC-0056 §3, §5: published Forms describe themselves to in-browser agents with WebMCP's declarative attributes, and visitor pages send Permissions-Policy tools=(self) instead of tools=(). The person still reviews and sends every form.
+   */
+  webmcp?: boolean;
+}
+/**
  * Free-form string-to-string map for extensions. Keys should be namespaced (e.g. cloudhal.source).
  *
  * This interface was referenced by `Site`'s JSON-Schema
@@ -1536,6 +1546,18 @@ export interface FormNotice {
  */
 export interface Metadata {
   [k: string]: string | undefined;
+}
+/**
+ * RFC-0056: browser agents on the site's pages. New sites are created with webmcp on; a site without the setting follows the deployment.
+ *
+ * This interface was referenced by `Site`'s JSON-Schema
+ * via the `definition` "AgentsSettings".
+ */
+export interface AgentsSettings1 {
+  /**
+   * RFC-0056 §3, §5: published Forms describe themselves to in-browser agents with WebMCP's declarative attributes, and visitor pages send Permissions-Policy tools=(self) instead of tools=(). The person still reviews and sends every form.
+   */
+  webmcp?: boolean;
 }
 /**
  * What readers see around the site's forms (RFC-0053): the notice per purpose, versioned. Operational settings (on/off, limits, retention, notifications, webhooks) are not graph data: they live in form_settings.

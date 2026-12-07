@@ -1,5 +1,5 @@
 {
-  "reason": "labels are links and no-script only; a blocked word is never delivered",
+  "reason": "labels are links, no-script and agent only; a blocked word is never delivered",
   "data": {
     "schemaVersion": 1,
     "id": "fsub_01HZX8K3Q9AA",

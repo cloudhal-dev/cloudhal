@@ -257,6 +257,29 @@ describe("POST /__cloudhal/forms", () => {
     expect(doc.labels).toEqual(["links", "no-script"]);
   });
 
+  it("labels a post a browser agent sent for the reader (RFC-0056 §3), and only with _agent=1", async () => {
+    const { deps, sent, challenge } = await setup();
+    const post = async (agent?: string) =>
+      handleFormPost(
+        request({
+          _form: REF_STRING,
+          _challenge: await challenge(),
+          _solution: "0",
+          ...(agent === undefined ? {} : { _agent: agent }),
+          ...answers,
+        }),
+        deps,
+      );
+    expect(await post("1")).toMatchObject({ kind: "received", delivered: true });
+    expect(await post("yes")).toMatchObject({ kind: "received", delivered: true });
+    expect(await post()).toMatchObject({ kind: "received", delivered: true });
+    const labels = sent.map((s) => (JSON.parse(s.init.body as string) as FormSubmission).labels);
+    expect(labels).toEqual([["agent"], undefined, undefined]);
+    // the envelope key is never an answer
+    const doc = JSON.parse(sent[0]?.init.body as string) as FormSubmission;
+    expect(doc.values.map((v) => v.name)).not.toContain("_agent");
+  });
+
   it("refuses unknown fields and names invalid ones", async () => {
     const { deps, challenge } = await setup();
     expect(
