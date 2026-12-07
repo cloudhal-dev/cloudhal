@@ -3,13 +3,23 @@
  * grouped by run, and where nobody is (`free`); or, for the site, each node with a count of who is
  * there and the runs in progress.
  *
- * `free` is judged from presence only in phase A: a block, section or field is free when no one
- * present points at it. Phase B's claims refine it (claimed scopes, their intents, queue lengths).
+ * `free` is judged from presence at the `presence` level: a block, section or field is free when
+ * no one present points at it. At `coordination` (phase B) claimed scopes are busy too, and
+ * `claimed` lists the claims with their intents and how many wait on each.
  */
-import type { LiveActivity, LivePresence } from "@cloudhal/core-contracts";
-import { groupByRun, type LiveRun, type NodeRollup, type RunGroup } from "@cloudhal/core-ts/live";
+import type { LiveActivity, LiveLocator, LivePresence } from "@cloudhal/core-contracts";
+import {
+  type ClaimView,
+  type CoordAnswer,
+  groupByRun,
+  type LiveRun,
+  type NodeRollup,
+  type RunGroup,
+} from "@cloudhal/core-ts/live";
 import { type ToolContext, ToolError } from "./common.ts";
 import type { LiveNode, LobbyView, RoomView } from "./live.ts";
+
+type ViewAnswer = Extract<CoordAnswer, { status: "view" }>;
 
 /** Most items one list of a reply carries; the rest is counted in `more`. */
 const LIST_CAP = 200;
@@ -32,8 +42,8 @@ export interface ActivityGroup {
 }
 
 export interface FreeScopes {
-  /** What `free` is judged from: presence now; claims from phase B on. */
-  basis: "presence";
+  /** What `free` is judged from: presence, or presence and claims (`coordination`). */
+  basis: "presence" | "claims";
   fields: string[];
   /** An article's body blocks no one is at (from the stored block index). */
   blocks?: string[];
@@ -113,6 +123,7 @@ export function lobbyActivity(view: LobbyView) {
 
 /** Keeps at most `LIST_CAP` items over all the lists, counting the rest. */
 function capped(free: FreeScopes): FreeScopes {
+  const basis = free.basis;
   let room = LIST_CAP;
   let more = 0;
   const take = (list: string[] | undefined): string[] | undefined => {
@@ -126,7 +137,7 @@ function capped(free: FreeScopes): FreeScopes {
   const blocks = take(free.blocks);
   const sections = take(free.sections);
   return {
-    basis: "presence",
+    basis,
     fields,
     ...(blocks ? { blocks } : {}),
     ...(sections ? { sections } : {}),
@@ -134,12 +145,12 @@ function capped(free: FreeScopes): FreeScopes {
   };
 }
 
-/** What the entries present point at. */
-function busy(presence: readonly LivePresence[]) {
+/** What the entries present (and the claims held) point at. */
+function busy(ats: readonly LiveLocator[]) {
   const fields = new Set<string>();
   const blocks = new Set<string>();
   const pointers: string[] = [];
-  for (const { at } of presence) {
+  for (const at of ats) {
     if (at.block !== undefined) blocks.add(at.block);
     else if (at.pointer !== undefined) pointers.push(at.pointer);
     else if (at.field !== undefined) fields.add(at.field);
@@ -201,11 +212,16 @@ export async function nodeParts(
 export function freeScopes(
   parts: NodeParts,
   presence: readonly LivePresence[],
+  claims?: readonly ClaimView[],
 ): FreeScopes | undefined {
-  const b = busy(presence);
+  const b = busy([
+    ...presence.map((p) => p.at),
+    ...(claims ?? []).flatMap((view) => view.claim.scope),
+  ]);
+  const basis = claims ? "claims" : "presence";
   if (parts.kind === "entry")
     return capped({
-      basis: "presence",
+      basis,
       fields: parts.fields.filter((f) => !b.fields.has(f) && !(f === "body" && b.blocks.size > 0)),
       blocks: b.fields.has("body") ? [] : parts.blocks.filter((blk) => !b.blocks.has(blk)),
     });
@@ -218,10 +234,67 @@ export function freeScopes(
       )
       .map((section) => section.id);
     return capped({
-      basis: "presence",
+      basis,
       fields: ["title", "seo"].filter((f) => !b.fields.has(f) && !b.under(`/${f}`)),
       sections,
     });
   }
   return undefined;
+}
+
+/** One claim as `get_activity` lists it. */
+export interface ClaimedScope {
+  claimId: string;
+  actor: Pick<LivePresence["actor"], "kind" | "id" | "name">;
+  runId?: string;
+  scope: Omit<LiveLocator, "siteId" | "node">[];
+  intent: string;
+  mode: "soft" | "exclusive";
+  expiresAt: string;
+  /** How many requests wait on the scope. */
+  queue: number;
+  workItem?: string;
+}
+
+/** The claims on a node, compact (`get_activity` at `coordination`), longest queues first. */
+export function claimedOf(claims: readonly ClaimView[]): ClaimedScope[] {
+  return [...claims]
+    .sort((a, b) => b.queue - a.queue)
+    .slice(0, LIST_CAP)
+    .map(({ claim, queue }) => ({
+      claimId: claim.id,
+      actor: { kind: claim.actor.kind, id: claim.actor.id, name: claim.actor.name },
+      ...(claim.actor.runId ? { runId: claim.actor.runId } : {}),
+      scope: claim.scope.map(({ siteId: _s, node: _n, ...part }) => part),
+      intent: claim.intent,
+      mode: claim.mode,
+      expiresAt: claim.expiresAt,
+      queue,
+      ...(claim.workItem ? { workItem: claim.workItem } : {}),
+    }));
+}
+
+/** A node's activity at `coordination`: presence, claims, work items and the caller's notices. */
+export function coordinatedActivity(parts: NodeParts, answer: ViewAnswer): Record<string, unknown> {
+  const room = answer.room ?? { seq: 0, presence: [], runs: [] };
+  const free = freeScopes(parts, room.presence, answer.claims);
+  const claimed = claimedOf(answer.claims);
+  const items = answer.workItems.slice(0, LIST_CAP).map((item) => ({
+    workItemId: item.id,
+    intent: item.intent,
+    state: item.state,
+    order: item.order,
+    ...(item.parentId ? { parentId: item.parentId } : {}),
+    ...(item.claimId ? { claimId: item.claimId } : {}),
+  }));
+  return {
+    ...roomActivity(room),
+    free: { ...(free ?? { basis: "claims" as const, fields: [] }), claimed },
+    ...(items.length > 0 ? { workItems: items } : {}),
+    ...(answer.workItems.length > LIST_CAP
+      ? { moreWorkItems: answer.workItems.length - LIST_CAP }
+      : {}),
+    ...(answer.stopped.length > 0 ? { stoppedRuns: answer.stopped.slice(0, LIST_CAP) } : {}),
+    ...(answer.notices.length > 0 ? { notices: answer.notices } : {}),
+  };
 }

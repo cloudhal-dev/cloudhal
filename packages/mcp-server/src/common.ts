@@ -269,6 +269,13 @@ export interface ToolContext {
   /** RFC-0058 §6b.1: set by the server when the call passed the `runId` of its session run. */
   session?: SessionRunRef | undefined;
   /**
+   * RFC-0058 §7: the claim a node tool's call says it works under (`claimId`). Phase B4a's
+   * room-sequenced writes check it; until then it is carried, never required.
+   */
+  claimId?: string | undefined;
+  /** RFC-0058 §3: the channel and client the call came through (`mcp Claude`, `schedule`). */
+  client?: string | undefined;
+  /**
    * Set by `runTool` for a `handlesApproval` tool whose decision waits for a person: the handler
    * files the request itself (or takes the `auto` low-risk path).
    */
@@ -342,8 +349,10 @@ export type ToolErrorCode =
   | "render_unavailable"
   | "render_limited"
   | "render_failed"
-  // RFC-0058: live rooms and session runs
-  | "room_unavailable";
+  // RFC-0058: live rooms and session runs; phase B's claims, plans and Stop
+  | "room_unavailable"
+  | "coordination_off"
+  | "run_stopped";
 
 /** What an approval request would change (RFC-0014 §5): a body, block by block. */
 export interface ApprovalChanges {

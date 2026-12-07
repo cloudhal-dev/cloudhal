@@ -162,6 +162,13 @@ describe("Cloudhal tools (SDK-independent)", () => {
       "get_activity",
       "open_run",
       "close_run",
+      "claim_work",
+      "renew_claim",
+      "release_claim",
+      "takeover_claim",
+      "plan_work",
+      "update_work",
+      "stop_run",
     ]);
     for (const t of tools) {
       expect(typeof t.annotations.readOnlyHint).toBe("boolean");

@@ -52,11 +52,26 @@ const RUN_ID_ARG = {
     "Optional: the id of your open session run (open_run), so this call shows under that run in presence and the audit log.",
 };
 
+/** RFC-0058 §7: a node tool's call may name the claim it works under (`claim_work`'s). */
+const CLAIM_ID_ARG = {
+  type: "string",
+  pattern: "^clm_[0-9A-Za-z]{8,24}$",
+  description:
+    "Optional: the id of your claim on this node (claim_work), when the call works inside it.",
+};
+
+/** Arguments that make a tool a node tool (it reads or writes one entry, page, term or menu). */
+const NODE_ARGS = ["entryId", "pageId", "termId", "menuId"];
+
+/** True for a tool that takes `claimId`: a node tool without a `claimId` of its own. */
+export const takesClaimId = (own: Record<string, unknown>): boolean =>
+  !Object.hasOwn(own, "claimId") && NODE_ARGS.some((key) => Object.hasOwn(own, key));
+
 /**
  * The input schema a tool is registered with. Any tool that writes can need a person (manual mode
  * makes every write gated), so with out-of-band approvals it also takes `approvalId`, and with the
  * local fallback `confirmToken`. Every tool takes `runId` (RFC-0058 §7) unless it has a `runId`
- * of its own (`get_run`, `end_run`, `close_run`).
+ * of its own (`get_run`, `end_run`, `close_run`, `stop_run`), and every node tool `claimId`.
  */
 export function registeredInputSchema(
   def: ToolDefinition,
@@ -70,6 +85,7 @@ export function registeredInputSchema(
     properties: {
       ...own,
       ...(Object.hasOwn(own, "runId") ? {} : { runId: RUN_ID_ARG }),
+      ...(takesClaimId(own) ? { claimId: CLAIM_ID_ARG } : {}),
       ...(extended && approvals
         ? {
             approvalId: {

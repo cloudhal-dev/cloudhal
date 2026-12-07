@@ -35,6 +35,9 @@ import { designTools } from "./design-tools.ts";
 import { elevationTools } from "./elevation-tools.ts";
 import { entryTools } from "./entry-tools.ts";
 import { fieldTools } from "./field-tools.ts";
+import { claimTools } from "./live-claim-tools.ts";
+import { planTools } from "./live-plan-tools.ts";
+import { stopTools } from "./live-stop.ts";
 import { liveTools } from "./live-tools.ts";
 import { menuTools } from "./menu-tools.ts";
 import { pageRemovalTools, siteAndPageTools } from "./page-tools.ts";
@@ -65,8 +68,10 @@ export {
   type ToolErrorCode,
   toToolError,
 } from "./common.ts";
-export type { LiveRooms, LiveTouch, LobbyView, RoomView } from "./live.ts";
+export type { LiveNode, LiveRooms, LiveTouch, LobbyView, RoomView } from "./live.ts";
 export { plainLabel } from "./live-actor.ts";
+export { callerRole } from "./live-coord.ts";
+export { type StopRunInput, type StopRunResult, stopRun } from "./live-stop.ts";
 export { previewDoc } from "./preview-doc.ts";
 export { ownOnlyPublish } from "./publish-gate.ts";
 export { hoistDefs, relaxImageRefs } from "./schema-transforms.ts";
@@ -114,8 +119,11 @@ export function defineTools(options: FieldTypeOptions = {}): ToolDefinition[] {
     // RFC-0008 §12: the schedule, releases, gates and automation runs.
     ...scheduleTools(),
     ...elevationTools(),
-    // RFC-0058 §7: session runs and who is working where.
+    // RFC-0058 §7: session runs and who is working where; phase B's claims, plans and Stop.
     ...liveTools(),
+    ...claimTools(),
+    ...planTools(),
+    ...stopTools(),
   ].map((t) => ({
     ...t,
     inputSchema: relaxImageRefs(hoistDefs(t.inputSchema)),

@@ -261,6 +261,7 @@ export async function handleToolCall(
   const args = attached.args;
   const argsHash = await sha256Hex(canonicalJson(args));
   const toolCtx = toolContext(rt.options, principal, run, attached.session);
+  if (attached.claimId !== undefined) toolCtx.claimId = attached.claimId;
   const binding = bindingFor({ def, args, toolCtx, store: rt.options.store, siteId, argsHash });
   const call: Call = { rt, def, args, ctx, principal, run, siteId, binding };
 
@@ -269,6 +270,7 @@ export async function handleToolCall(
 
   // RFC-0058 §3: after the decision, allowed or refused, the call touches its node's room.
   const report: CallReport = { def, args, client: clientOf(run, clientName(rt)) };
+  toolCtx.client = report.client;
   let outcome: Outcome;
   try {
     outcome = await runTool(def, args, toolCtx, {
