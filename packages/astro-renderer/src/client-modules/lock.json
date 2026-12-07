@@ -37,9 +37,11 @@
     "source": "legacy-source"
   },
   "form": {
-    "version": 1,
-    "sha256": "8fdabf71df364c590c6548df7fc6c04e49b4e5df4f1aa0ec24b0c9914010a5d2",
-    "aliases": [],
+    "version": 2,
+    "sha256": "936fb890245e542cde64615dfbdd8a382ae7931568f65eca1c270fe583fe4dc3",
+    "aliases": [
+      "/_cloudhal/form.1.js"
+    ],
     "source": "runtime-src"
   },
   "motion": {

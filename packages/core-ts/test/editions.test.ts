@@ -33,6 +33,9 @@ describe("createEdition (RFC-0034 §6)", () => {
     expect(r.site.projectId).toBe(source.projectId);
     expect(r.site.defaultLocale).toBe("en");
     expect(r.site.theme).toEqual(((await store.getSite(source.id)) as Site).theme);
+    // RFC-0056 §3: new sites, the seeded one and its edition, offer their Forms to browser agents
+    expect(source.agents).toEqual({ webmcp: true });
+    expect(r.site.agents).toEqual({ webmcp: true });
     expect(r.skipped).toEqual([]);
     expect(r.pages).toBe(2);
     const pages = await store.listPages(r.site.id);

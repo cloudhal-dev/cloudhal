@@ -3,11 +3,13 @@
  * `formSpecOf`, `resolveForm`), a post's answers are checked against it (`checkValues`), its body
  * is read with caps (`readFormBody`), and the delivered document passes the contract.
  */
+import { MAX_FORM_FIELDS } from "@cloudhal/core-ts/surfaces";
 import { describe, expect, it } from "vitest";
 import {
   buildFormDocument,
   checkValues,
   cleanText,
+  ENVELOPE_KEYS,
   FormSpecCache,
   formDomId,
   formSpecOf,
@@ -186,6 +188,13 @@ describe("a post's body", () => {
     });
     expect(await readFormBody(post(`a=${"x".repeat(70_000)}`))).toMatchObject({ status: 413 });
     expect(await readFormBody(post(`a=${"x".repeat(17_000)}`))).toMatchObject({ status: 413 });
+    // 30 fields, every envelope key (RFC-0056 §3's `_agent` and `_consent` included) and the trap
+    expect(MAX_FORM_KEYS).toBe(MAX_FORM_FIELDS + ENVELOPE_KEYS.length);
+    const full = [
+      ...Array.from({ length: MAX_FORM_FIELDS }, (_, i) => `f${i}=1`),
+      ...ENVELOPE_KEYS.map((k) => `${k}=1`),
+    ].join("&");
+    expect((await readFormBody(post(full))).ok).toBe(true);
     const keys = Array.from({ length: MAX_FORM_KEYS + 1 }, (_, i) => `k${i}=1`).join("&");
     expect(await readFormBody(post(keys))).toMatchObject({ status: 400 });
     const bad = new Request("https://example.com/", {

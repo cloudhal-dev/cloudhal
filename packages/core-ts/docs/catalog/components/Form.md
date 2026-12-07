@@ -53,7 +53,7 @@ Themes style parts by `data-slot` under `.ch-surface` or `.ch-kit` (RFC-0052 §3
 
 ## Accessibility
 
-A native form element; fields keep their labels, required and autocomplete, the send button is a native submit button, and the note a post returns to is a status (sent) or an alert (not sent).
+A native form element; fields keep their labels, required and autocomplete, the send button is a native submit button, and the note a post returns to is a status (sent) or an alert (not sent). Where the site turns browser agents on (agents.webmcp), it is also a WebMCP tool a reader's agent can fill, named by its first Heading and described field by field by help or label, and the reader still sends it.
 
 ## Without JavaScript
 

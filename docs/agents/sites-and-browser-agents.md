@@ -8,8 +8,8 @@ This page is about the sites Cloudhal builds and the agents their readers use. A
 
 Nothing here needs WebMCP. A browser without it ignores all of it.
 
-- **`Permissions-Policy: tools=()`.** Every HTML page, preview and status page sends it. It says the page registers no WebMCP tools, and frames inside the page cannot either. A policy you set yourself keeps its own `tools` value.
-- **No trap for agents.** The comment form's hidden `website` field is a trap for spam bots. It sits outside the `<form>` element and joins the form only after a person types. An agent that fills every field of the form never sees it. Reader forms keep their trap out of the accessibility tree.
+- **`Permissions-Policy: tools=()`.** Every HTML page, preview and status page sends it, unless the site offers its forms as tools ([below](#reader-forms-as-tools)). It says the page registers no WebMCP tools, and frames inside the page cannot either. A policy you set yourself keeps its own `tools` value.
+- **No trap for agents.** The comment form's and reader forms' hidden `website` field is a trap for spam bots. It sits outside the `<form>` element and joins a post only after a person types in the form. An agent that fills every field of the form never sees it, and neither does WebMCP's list of the form's fields. It also stays out of the accessibility tree.
 - **Checks as an agent reads the page.** `render_page` has an `agent` group of checks:
   - `agent-name`: links, buttons and widgets without an accessible name;
   - `agent-autocomplete`: `autocomplete` values that are not valid;
@@ -20,6 +20,35 @@ Nothing here needs WebMCP. A browser without it ignores all of it.
   They are warnings in `render_page`. Cloudhal's own browser tests treat them as failures on its component gallery.
 - **A limit on site search.** `search.json` and the search page count each reader's requests. A reader is a keyed hash of their network, never the address itself. Past 60 requests in a burst, then one a second, they answer `429` with `Retry-After`. An agent that loops over search slows down. A person typing never notices. Requests that come with no address share one larger allowance.
 - **Discovery.** In kit mode, the page head links the language's `llms.txt` (`<link rel="alternate" type="text/plain">`) when the site serves it. The home page's `WebSite` JSON-LD has a `SearchAction` when site search answers.
+
+## Reader forms as tools
+
+A reader form (the `Form` component) can describe itself to the reader's browser agent with WebMCP's declarative attributes. A browser with WebMCP then lists the form as a tool. The agent fills it for the person, and the person reviews it and presses send.
+
+**The setting.** The site setting `agents.webmcp` turns this on.
+
+- New sites are created with it on. Sites created before it are off until you turn it on.
+- Turn it on or off by writing `"agents": { "webmcp": true }` (or `false`) into the site document: the REST API's `PUT /api/sites/:siteId`, or Studio's site settings once they show it. It takes effect at the next publish.
+- A whole deployment can set the default for sites that have no setting yet: `"agents": { "webmcp": true }` in `cloudhal.json`. `cloudhal deploy` writes it on the site Worker as `CLOUDHAL_WEBMCP`. A site's own setting always wins.
+- Previews never offer tools.
+
+**What a page with the setting on carries.**
+
+- `Permissions-Policy: tools=(self)` on its published pages, instead of `tools=()`. Previews and status pages keep `tools=()`.
+- On each Form whose site takes posts:
+  - `toolname`: the Form's component id, with `-` as `_` (`contact_form`), at most 30 characters and unique on the page;
+  - `tooldescription`: the Form's first Heading, a platform sentence for its purpose that names the site ("Send a message to Acme."), and a note that the reader reviews and sends it, at most 500 characters;
+  - `toolparamdescription` on each field: its help, else its label, at most 150 characters. A Form whose field help is longer is refused when it is written.
+- Never `toolautosubmit`. The platform decides it, and no component prop can set it. It is never drawn on a form with a consent box, a personal-data field (email, phone, name or address) or a `redirect`. Today that covers every form purpose, so the person always presses send.
+
+**What the agent can and cannot do.**
+
+- It cannot tick consent. A consent box has no `name`, so it is never one of the tool's parameters. Its state travels in the post as `_consent`, set by the page's form script.
+- Its posts are labelled. When the browser says an agent submitted the form (`SubmitEvent.agentInvoked`), the post carries `_agent=1` and the delivered submission has the label `agent`. Nothing is stored: the label travels with the delivery, as `links` and `no-script` do.
+- It hears back what the page shows. The form script answers the agent (`respondWith`) with the outcome (`sent`, `error` or `busy`) and the page's own note in the reader's language. For fields to fix, it also gets their names. It never gets a submitted value back.
+- Proof of work and Turnstile run as for a person.
+
+Without WebMCP the attributes do nothing, and the form works as before.
 
 ## Agents in analytics
 
@@ -51,19 +80,17 @@ Tokens expire. `cloudhal doctor` warns with `origin_trial_expired` when one has,
 
 ## Coming next
 
-These are planned and not shipped yet.
+This is planned and not shipped yet.
 
-- **Forms as tools.** Reader forms will describe themselves with WebMCP's declarative attributes, behind a site setting, `agents.webmcp`. The person still reviews and sends the form. Consent is never something the agent can tick.
-- **A search tool.** A read-only `search_site` tool for the reader's agent, behind the same setting.
-
-When they ship, pages with the setting on will send `tools=(self)` instead of `tools=()`.
+- **A search tool.** A read-only `search_site` tool for the reader's agent, behind the same `agents.webmcp` setting.
 
 ## Test with a browser agent
 
 1. In Chrome, open `chrome://flags/#enable-webmcp-testing`, set it to **Enabled** and relaunch.
 2. Open your site. In the console, `'modelContext' in document` is `true` when WebMCP is there.
-3. Check the response headers: HTML pages send `Permissions-Policy: tools=()`.
-4. Run `render_page` on the page and fix what the `agent` checks report, like accessibility problems.
+3. Check the response headers: HTML pages send `Permissions-Policy: tools=()`, or `tools=(self)` on a site with `agents.webmcp` on.
+4. On a published page with a Form, open the WebMCP inspector extension: the form is listed under its `toolname`. Ask the agent to fill it. The browser focuses the send button and waits for you.
+5. Run `render_page` on the page and fix what the `agent` checks report, like accessibility problems.
 
 In browsers without WebMCP, or in tests, load [`@w3c/webmcp-polyfill`](https://www.npmjs.com/package/@w3c/webmcp-polyfill) in your test page to call the same API. Use it in tests only, not on the live site. Chrome's [WebMCP guide](https://developer.chrome.com/docs/ai/webmcp) also lists an inspector extension.
 

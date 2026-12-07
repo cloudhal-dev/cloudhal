@@ -100,11 +100,19 @@ export interface FormSubmission {
   purpose: "contact" | "feedback" | "quote" | "rsvp" | "newsletter";
   locale?: Locale;
   /**
-   * What the checks noticed about the post. Labels never stop a delivery; a receiver may use them to sort.
+   * What the checks noticed about the post: links in the text, a post without the form module (no-script), and (RFC-0056 §3) a post a browser agent sent for the reader (agent). Labels never stop a delivery; a receiver may use them to sort.
    *
-   * @maxItems 2
+   * @maxItems 3
    */
-  labels?: [] | ["links" | "no-script"] | ["links" | "no-script", "links" | "no-script"];
+  labels?:
+    | []
+    | ["links" | "no-script" | "agent"]
+    | ["links" | "no-script" | "agent", "links" | "no-script" | "agent"]
+    | [
+        "links" | "no-script" | "agent",
+        "links" | "no-script" | "agent",
+        "links" | "no-script" | "agent",
+      ];
   /**
    * The answers, in the published form's field order, with labels copied from the published page at submission time (never from the browser).
    *

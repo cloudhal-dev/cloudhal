@@ -43,6 +43,8 @@ export async function seedStarterSite(store: SiteGraphStore, options: SeedOption
     domains: [],
     pageIds: [],
     theme: { name: options.theme ?? "blog" },
+    // RFC-0056 §3: new sites offer their Forms to readers' browser agents (existing ones opt in).
+    agents: { webmcp: true },
   });
   await store.updateProject({ ...project, siteIds: [...project.siteIds, site.id] });
   ({ site } = await store.createPage(site, {

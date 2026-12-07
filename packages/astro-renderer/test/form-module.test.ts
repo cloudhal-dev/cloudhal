@@ -1,9 +1,12 @@
 // @vitest-environment happy-dom
 /**
- * RFC-0053 §3 (P7e): form.1.js on a Form the renderer draws with forms on. It posts the answers as
- * JSON with a submission id it keeps until a post is received, solves the challenge in a worker,
- * marks field errors by code, shows the page's notes as the no-script return does, follows only a
- * same-site redirect, and leaves a Form whose fields are disabled alone.
+ * RFC-0053 §3 (P7e): the form module (form.2.js) on a Form the renderer draws with forms on. It
+ * posts the answers as JSON with a submission id it keeps until a post is received, solves the
+ * challenge in a worker, marks field errors by code, shows the page's notes as the no-script
+ * return does, follows only a same-site redirect, and leaves a Form whose fields are disabled
+ * alone. RFC-0056 §2–§3 (form.2): the trap beside the form joins a post only after trusted input,
+ * a consent box sends `_consent`, and a submit a browser agent invoked sends `_agent` and answers
+ * through `respondWith` with the outcome and the page's note, never a value.
  */
 import type { SurfaceComponent, SurfaceSection } from "@cloudhal/core-contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -89,7 +92,7 @@ const dataUrl = (code: string) =>
   `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`;
 let loads = 0;
 
-/** Draws the Form (scripts left out: the test loads the module itself) and loads form.1.js. */
+/** Draws the Form (scripts left out: the test loads the module itself) and loads the module. */
 async function page(on = true, props: object = {}, forms: object = {}): Promise<void> {
   const media = { forms: { on, node: "page_contact01", ...forms }, markup: 2 } as MediaContext;
   // parsed inert in a template, then drawn without its script tags
@@ -145,7 +148,7 @@ afterEach(() => {
   doc().body.innerHTML = "";
 });
 
-describe("form.1.js (RFC-0053 §3, P7e)", () => {
+describe("the form module (RFC-0053 §3, P7e)", () => {
   it("posts the answers as JSON and shows the success note", async () => {
     await page();
     for (const box of doc().querySelectorAll('[name="topics"]')) box.checked = true;
@@ -155,10 +158,13 @@ describe("form.1.js (RFC-0053 §3, P7e)", () => {
     expect(post?.body).toMatchObject({
       email: "ada@example.org",
       topics: ["a", "b"],
-      website: "",
       _form: REF,
     });
     expect(String(post?.body?._id)).toMatch(/^fsub_[a-z2-7]{20}$/);
+    // RFC-0056 §2: the trap is beside the form; no trusted input joined it; no agent, no consent
+    expect(post?.body).not.toHaveProperty("website");
+    expect(post?.body).not.toHaveProperty("_agent");
+    expect(post?.body).not.toHaveProperty("_consent");
     // no challenge (it answered 404): no proof is sent
     expect(post?.body).not.toHaveProperty("_challenge");
     expect(doc().defaultView?.location.hash).toBe(`#${FORM_ID}-sent`);
@@ -404,5 +410,89 @@ describe("form.1.js on a Turnstile site (#514)", () => {
     await submit();
     expect(posts()).toHaveLength(0);
     expect(doc().defaultView?.location.hash).toBe(`#${FORM_ID}-error`);
+  });
+});
+
+/** A submit event as a WebMCP browser dispatches it for a tool call (feature-detected fields). */
+function agentSubmit(): { event: unknown; answer: () => Promise<unknown> | undefined } {
+  let answer: Promise<unknown> | undefined;
+  const event = new DomEvent("submit", { cancelable: true });
+  Object.defineProperty(event, "agentInvoked", { value: true });
+  Object.defineProperty(event, "respondWith", {
+    value: (p: Promise<unknown>) => {
+      answer = p;
+    },
+  });
+  return { event, answer: () => answer };
+}
+
+describe("the form module with browser agents (RFC-0056 §3)", () => {
+  it("labels a post an agent invoked and answers it with the outcome and the page's note", async () => {
+    await page();
+    answers.push(Response.json({ status: "received" }, { status: 201 }));
+    const { event, answer } = agentSubmit();
+    $("form").dispatchEvent(event);
+    expect(await answer()).toEqual({ outcome: "sent", message: "Thanks." });
+    expect(posts()[0]?.body).toMatchObject({ _agent: "1", email: "ada@example.org" });
+  });
+
+  it("answers field problems by name and the page's words, never a value", async () => {
+    await page();
+    answers.push(
+      Response.json(
+        { error: "invalid", fields: [{ name: "email", code: "invalid_email" }] },
+        {
+          status: 400,
+        },
+      ),
+    );
+    const { event, answer } = agentSubmit();
+    $("form").dispatchEvent(event);
+    const said = await answer();
+    expect(said).toEqual({
+      outcome: "error",
+      message: "Please check this answer.",
+      fields: ["email"],
+    });
+    expect(JSON.stringify(said)).not.toContain("ada@example.org");
+  });
+
+  it("answers busy and error as the page shows them", async () => {
+    await page();
+    answers.push(Response.json({ error: "rate_limited" }, { status: 429 }));
+    const busy = agentSubmit();
+    $("form").dispatchEvent(busy.event);
+    expect(await busy.answer()).toEqual({
+      outcome: "busy",
+      message: "Too many tries right now. Please wait a minute, then send again.",
+    });
+    answers.push(Response.json({ error: "not_delivered" }, { status: 502 }));
+    const error = agentSubmit();
+    $("form").dispatchEvent(error.event);
+    expect(await error.answer()).toEqual({
+      outcome: "error",
+      message: "Your answers were not sent. Please try again.",
+    });
+  });
+
+  it("asks nothing of a submit the reader made, and sends a ticked consent box as _consent", async () => {
+    await page();
+    // a platform consent box (stage C) has no name: it is never a field or a tool parameter
+    const box = doc().createElement("template");
+    box.innerHTML = '<label><input type="checkbox" data-ch-consent> I agree</label>';
+    const form = $("form") as unknown as { prepend(n: unknown): void };
+    form.prepend(box.content);
+    const consent = $("input[data-ch-consent]");
+    expect(consent.getAttribute("name")).toBeNull();
+    consent.checked = true;
+    const respond = vi.fn();
+    const event = new DomEvent("submit", { cancelable: true });
+    Object.defineProperty(event, "respondWith", { value: respond });
+    answers.push(Response.json({ status: "received" }, { status: 201 }));
+    $("form").dispatchEvent(event);
+    for (let i = 0; i < 10; i++) await settle();
+    expect(respond).not.toHaveBeenCalled();
+    expect(posts()[0]?.body).toMatchObject({ _consent: "1" });
+    expect(posts()[0]?.body).not.toHaveProperty("_agent");
   });
 });

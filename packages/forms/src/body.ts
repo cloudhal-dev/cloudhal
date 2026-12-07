@@ -1,14 +1,15 @@
 /**
  * RFC-0053 §3 step 3 (open question 4): a post's body is urlencoded or JSON (multipart is `415`),
- * at most 64 KiB raw, read with a hard stop, strict UTF-8, at most 36 keys (30 fields, the envelope
- * and the honeypot) and 16 KiB of decoded text in all. Unlike a comment's, a form's urlencoded body
- * may repeat a key: a CheckboxGroup posts one pair per ticked box. Worker-safe.
+ * at most 64 KiB raw, read with a hard stop, strict UTF-8, at most 38 keys (30 fields, the seven
+ * envelope keys and the honeypot, `ENVELOPE_KEYS`) and 16 KiB of decoded text in all. Unlike a
+ * comment's, a form's urlencoded body may repeat a key: a CheckboxGroup posts one pair per ticked
+ * box. Worker-safe.
  */
 import type { RawAnswer } from "./values.ts";
 
 export const MAX_FORM_BODY_BYTES = 64 * 1024;
 export const MAX_FORM_TEXT = 16 * 1024;
-export const MAX_FORM_KEYS = 36;
+export const MAX_FORM_KEYS = 38;
 /** The most values one repeated key may carry (a CheckboxGroup's options). */
 export const MAX_REPEATS = 50;
 

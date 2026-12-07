@@ -8,7 +8,8 @@ import type { FormSubmission } from "@cloudhal/core-contracts";
 
 export type FormPurpose = FormSubmission["purpose"];
 export type FormProof = FormSubmission["proof"];
-export type FormLabel = "links" | "no-script";
+/** `links`, `no-script` and (RFC-0056 §3) `agent`: a post a reader's browser agent sent. */
+export type FormLabel = "links" | "no-script" | "agent";
 
 export const FORM_PURPOSES: readonly FormPurpose[] = [
   "contact",
@@ -22,7 +23,7 @@ export const FORM_SUBMISSION_ID = /^fsub_[A-Za-z0-9]{6,32}$/;
 
 /**
  * A fresh submission id: `fsub_` and 20 random base-32 characters. It is also the
- * `Cloudhal-Delivery-Id` header; `form.1.js` keeps it across retries so a receiver can drop a
+ * `Cloudhal-Delivery-Id` header; the form module (`form.N.js`) keeps it across retries so a receiver can drop a
  * repeat (RFC-0057 §5).
  */
 export const newSubmissionId = (): string => newCommentsId("fsub", 20);

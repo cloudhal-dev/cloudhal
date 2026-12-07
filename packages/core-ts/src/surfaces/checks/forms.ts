@@ -9,12 +9,16 @@
  * 3. No box is ticked in advance (`Checkbox`, `Switch`, `CheckboxGroup`).
  * 4. The deny-list (`form-deny-list.ts`): no text of the Form or anything in it, field names
  *    included, asks for credentials, payment or identity data. A hit is never repaired.
+ * 5. RFC-0056 §3: a field's help is at most 150 characters, the budget of the description a
+ *    browser agent reads for it (`toolparamdescription`, `form-tools.ts`). A Form's title is a
+ *    Heading (at most 300), which always fits its tool description.
  */
 import type { SurfaceComponent } from "@cloudhal/core-contracts";
 import type { PropsIssue } from "../../blocks.ts";
 import { isDynamic } from "../bindings/values.ts";
 import { FORM_CONTROLS } from "../catalog/traits.ts";
 import { formMembers } from "../form-mode.ts";
+import { TOOL_BUDGETS } from "../form-tools.ts";
 import { isObj } from "../shared.ts";
 import { formSensitiveWord } from "./form-deny-list.ts";
 import { checkNewsletter, type FormField } from "./newsletter.ts";
@@ -80,7 +84,10 @@ function checkProps(c: SurfaceComponent, at: string, issues: PropsIssue[]): void
   }
 }
 
-/** Rules 1 and 3 for one field: its name, unique in the Form, and nothing ticked in advance. */
+/**
+ * Rules 1, 3 and 5 for one field: its name, unique in the Form, nothing ticked in advance, and its
+ * help within the agent budget.
+ */
 function checkField(
   c: SurfaceComponent,
   at: string,
@@ -100,6 +107,11 @@ function checkField(
       message: `"${p.name}" already names "${names.get(p.name)}" in this Form: one name per field`,
     });
   else names.set(p.name, c.id);
+  if (typeof p.help === "string" && p.help.length > TOOL_BUDGETS.parameter)
+    issues.push({
+      path: `${at}/props/help`,
+      message: `in a Form, help is at most ${TOOL_BUDGETS.parameter} characters (this one has ${p.help.length}): a reader's browser agent reads it as the field's description`,
+    });
   const ticked =
     ((c.component === "Checkbox" || c.component === "Switch") && p.checked === true) ||
     (c.component === "CheckboxGroup" && Array.isArray(p.value) && p.value.length > 0);

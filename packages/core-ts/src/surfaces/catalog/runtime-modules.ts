@@ -83,10 +83,11 @@ export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Obj
     binds: ["table", "table-status"],
   },
   // RFC-0053 §3 (P7e): a Form's posts as JSON with a proof of work solved in a worker (itself),
-  // field errors and the notes; built from runtime-src/form.ts.
+  // field errors and the notes; built from runtime-src/form.ts. form.2 (RFC-0056 §2–§3): the trap
+  // beside the form, the consent box's `_consent`, agent-invoked posts (`_agent`, `respondWith`).
   form: {
-    path: "/_cloudhal/form.1.js",
-    aliases: [],
+    path: "/_cloudhal/form.2.js",
+    aliases: ["/_cloudhal/form.1.js"],
     binds: ["form-fields", "form-submit", "form-field-error"],
   },
   // RFC-0053 §1 stage C (P8d): a Form's steps one at a time, Next after the step's checks, the

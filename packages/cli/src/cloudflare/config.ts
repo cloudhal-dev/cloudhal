@@ -28,7 +28,7 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { type AgentsConfig, originTrialVars } from "../config-agents.ts";
+import { type AgentsConfig, agentsVars } from "../config-agents.ts";
 import { type AgentUploadsConfig, agentUploadVars } from "../config-media.ts";
 
 import { type SearchDeployment, searchBinding, searchBuckets, searchVars } from "./search.ts";
@@ -226,7 +226,7 @@ export function siteWorkerConfig(
     siteHosts?: readonly string[];
     /** Logs sampling and opt-in traces (default: every log, no traces). */
     observability?: ObservabilityDeployment;
-    /** RFC-0056 §5: `cloudhal.json` `agents` (the origin-trial token, `CLOUDHAL_ORIGIN_TRIAL`). */
+    /** RFC-0056: `cloudhal.json` `agents` (`CLOUDHAL_ORIGIN_TRIAL`, `CLOUDHAL_WEBMCP`). */
     agents?: AgentsConfig;
     /** #513: reader forms' mail and rate-limit bindings (`cloudhal.json` `forms`). */
     forms?: FormsDeployment;
@@ -297,7 +297,7 @@ export function siteWorkerConfig(
       ...(n.domain && redirects.length > 0
         ? { CLOUDHAL_REDIRECT_HOSTS: redirects.join(","), CLOUDHAL_REDIRECT_TO: n.domain }
         : {}),
-      ...originTrialVars(n.agents),
+      ...agentsVars(n.agents),
       ...(n.forms?.mail ? { CLOUDHAL_FORMS_FROM: n.forms.mail.from } : {}),
     },
     ...customDomain(n.domain, [...(n.domains ?? []), ...redirects]),
