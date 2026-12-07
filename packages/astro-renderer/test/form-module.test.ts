@@ -90,8 +90,8 @@ const dataUrl = (code: string) =>
 let loads = 0;
 
 /** Draws the Form (scripts left out: the test loads the module itself) and loads form.1.js. */
-async function page(on = true, props: object = {}): Promise<void> {
-  const media = { forms: { on, node: "page_contact01" }, markup: 2 } as MediaContext;
+async function page(on = true, props: object = {}, forms: object = {}): Promise<void> {
+  const media = { forms: { on, node: "page_contact01", ...forms }, markup: 2 } as MediaContext;
   // parsed inert in a template, then drawn without its script tags
   const template = doc().createElement("template");
   template.innerHTML = renderSurface(section(props), { media });
@@ -314,5 +314,95 @@ describe("form.1.js (RFC-0053 §3, P7e)", () => {
     $("form").dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
     expect(sent).toHaveLength(0);
+  });
+});
+
+/** A stand-in for Turnstile's script: the widget it renders hands out tokens `t1`, `t2`, … */
+interface Widget {
+  options: Record<string, unknown>;
+  box: unknown;
+}
+const SITE_KEY = "0x4AAAAAAAformtest";
+let widgets: Widget[];
+let scripts: { src: string }[];
+let issued: number;
+let failing: boolean;
+
+function fakeTurnstile(): void {
+  widgets = [];
+  scripts = [];
+  issued = 0;
+  failing = false;
+  const give = (w: Widget) =>
+    setTimeout(() =>
+      failing
+        ? (w.options["error-callback"] as () => void)()
+        : (w.options.callback as (t: string) => void)(`t${++issued}`),
+    );
+  const api = {
+    render: (box: unknown, options: Record<string, unknown>) => {
+      const w = { options, box };
+      widgets.push(w);
+      give(w);
+      return `w${widgets.length}`;
+    },
+    reset: () => give(widgets[0] as Widget),
+  };
+  const head = (doc() as unknown as { head: { append(s: unknown): void } }).head;
+  vi.spyOn(head, "append").mockImplementation((s: unknown) => {
+    const script = s as { src: string; onload?: () => void };
+    scripts.push(script);
+    (globalThis as { turnstile?: unknown }).turnstile = api;
+    setTimeout(() => script.onload?.());
+  });
+}
+
+describe("form.1.js on a Turnstile site (#514)", () => {
+  beforeEach(() => fakeTurnstile());
+  afterEach(() => {
+    delete (globalThis as { turnstile?: unknown }).turnstile;
+  });
+
+  it("draws the site key only while the Form takes posts", async () => {
+    await page(true, {}, { turnstile: SITE_KEY });
+    expect($("form").getAttribute("data-ch-turnstile")).toBe(SITE_KEY);
+    await page(false, {}, { turnstile: SITE_KEY });
+    expect($("form").hasAttribute("data-ch-turnstile")).toBe(false);
+  });
+
+  it("loads the widget once, draws it before the send button and posts its token", async () => {
+    await page(true, {}, { turnstile: SITE_KEY });
+    answers.push(Response.json({ status: "received" }, { status: 201 }));
+    await submit();
+    expect(scripts.map((s) => s.src)).toEqual([
+      "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",
+    ]);
+    expect(widgets).toHaveLength(1);
+    expect(widgets[0]?.options).toMatchObject({
+      sitekey: SITE_KEY,
+      action: "form",
+      "response-field": false,
+    });
+    const box = widgets[0]?.box as { nextElementSibling: unknown };
+    expect(box.nextElementSibling).toBe($('[data-slot="form-submit"]'));
+    // no proof-of-work challenge is asked for
+    expect(sent.some((s) => s.url.startsWith("/__cloudhal/forms/challenge"))).toBe(false);
+    expect(posts()[0]?.body).toMatchObject({ _form: REF, _turnstile: "t1" });
+    expect(posts()[0]?.body).not.toHaveProperty("_challenge");
+    // a token is single use: the next post resets the same widget for a new one
+    $('[name="email"]').value = "ada@example.org";
+    answers.push(Response.json({ status: "received" }, { status: 201 }));
+    await submit();
+    expect(scripts).toHaveLength(1);
+    expect(widgets).toHaveLength(1);
+    expect(posts()[1]?.body).toMatchObject({ _turnstile: "t2" });
+  });
+
+  it("never posts without a token: a widget error shows the error note", async () => {
+    await page(true, {}, { turnstile: SITE_KEY });
+    failing = true;
+    await submit();
+    expect(posts()).toHaveLength(0);
+    expect(doc().defaultView?.location.hash).toBe(`#${FORM_ID}-error`);
   });
 });

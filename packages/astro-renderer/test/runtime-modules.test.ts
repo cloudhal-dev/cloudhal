@@ -164,14 +164,18 @@ const MODULES: Record<string, Row> = {
   toast: { module: clientModule("toast"), budget: 700 },
   // RFC-0053 §3 (P7e): a Form's JSON posts, built from runtime-src/form.ts with the comments
   // solver bundled in (the module is its own proof-of-work worker); binds by data-slot only.
-  // RFC-0053's cap is 4 KB.
+  // RFC-0053's cap is 4 KB. 2,700 until #514 (the Turnstile widget, 2,748 bytes then).
   form: {
     module: clientModule("form"),
-    budget: 2700,
+    budget: 3000,
     sinks: {
       navigation: {
         count: 1,
         why: "the Form's data-ch-redirect, drawn from a checked site path and checked again as a same-site path before location.assign",
+      },
+      "src or href": {
+        count: 1,
+        why: "a script element's src set to the constant Turnstile URL (challenges.cloudflare.com, render=explicit), only on a Form whose site proves posts with Turnstile, whose route's CSP allows that origin (#514)",
       },
     },
   },

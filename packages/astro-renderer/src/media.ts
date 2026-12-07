@@ -87,6 +87,11 @@ export interface MediaContext {
          * the send button with the privacy link.
          */
         readonly notices?: Readonly<Record<string, string>> | undefined;
+        /**
+         * #514: the Turnstile site key while the site proves posts with Turnstile; the Form draws
+         * it as `data-ch-turnstile` for the form module.
+         */
+        readonly turnstile?: string | undefined;
       }
     | undefined;
 }

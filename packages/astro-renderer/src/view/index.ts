@@ -18,6 +18,7 @@
  * kit's words under the theme's (`types.ts`). `defineTheme` (`theme.ts`) types `src/theme.ts`'s
  * optional default export for kit mode (RFC-0050 §6). Worker-safe.
  */
+import { turnstileCsp } from "../csp.ts";
 import { formNotices, formsOn } from "../forms-view.ts";
 import { kitStrings } from "../kit-words.ts";
 import { linkLocalizer } from "../locales.ts";
@@ -107,20 +108,22 @@ export async function loadView<S extends ViewThemeStrings>(
   // RFC-0055 §2–§3: the page's Pagination and Breadcrumb draw from the media, like the locale;
   // RFC-0053 §2: a Form posts as a ref under the page or entry it is drawn on.
   const node = route.kind === "page" ? route.page.id : route.kind === "entry" ? route.entry.id : "";
+  const forms = node
+    ? await formsOn(options.config, { siteId: site.id, route, preview: base.preview === true })
+    : undefined;
+  // #514: a route whose Forms prove with Turnstile allows its script and frame (RFC-0007 §7.6).
+  if (forms?.turnstile) astro.response.headers.set("content-security-policy", turnstileCsp());
   const media: MediaContext = {
     ...base,
     trail,
     ...(paging ? { paging } : {}),
-    ...(node
+    ...(node && forms
       ? {
           forms: {
             node,
-            on: await formsOn(options.config, {
-              siteId: site.id,
-              route,
-              preview: base.preview === true,
-            }),
+            on: forms.on,
             notices: formNotices(site, locale),
+            ...(forms.turnstile ? { turnstile: forms.turnstile } : {}),
           },
         }
       : {}),
