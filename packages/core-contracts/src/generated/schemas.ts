@@ -10678,7 +10678,7 @@ export const LiveFrameSchema = {
     {
       "type": "object",
       "title": "LiveNoticeFrame",
-      "description": "Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes.",
+      "description": "Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes.",
       "additionalProperties": false,
       "required": [
         "schemaVersion",
@@ -10734,6 +10734,18 @@ export const LiveFrameSchema = {
         },
         "runId": {
           "$ref": "#/$defs/LiveRunId"
+        },
+        "seqs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "dropped": {
+          "type": "boolean"
         }
       }
     },
@@ -11559,6 +11571,37 @@ export const LiveFrameSchema = {
             },
             "claimId": {
               "$ref": "#/$defs/LiveClaimId"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveSaveRefusedNotice",
+          "description": "RFC-0058 §4, §6a.3: the room could not save some of the agent's ops (`seqs`, their places in the room's log). `dropped`: an outside write changed what they wrote, so they are gone; read the node again and redo them. Otherwise the store refused the checkpoint and the room keeps them and tries again.",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "seqs",
+            "dropped"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "save_refused"
+              ]
+            },
+            "seqs": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1000,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "dropped": {
+              "type": "boolean"
             }
           }
         }

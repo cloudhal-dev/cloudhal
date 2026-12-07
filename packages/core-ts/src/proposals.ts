@@ -10,6 +10,7 @@ import type { SqlDriver } from "@cloudhal/storage";
 import { currentBlocks } from "./body-index.ts";
 import { applyBodyOps, type BodyOp, BodyOpError, opTargets } from "./body-ops.ts";
 import { NotFoundError } from "./errors.ts";
+import { appendToBranch, openBranch, repeatedTargets } from "./proposal-branch.ts";
 
 export type ProposalStatus = "open" | "accepted" | "partial" | "rejected" | "stale";
 
@@ -34,7 +35,17 @@ export interface BodyProposal {
   acceptedOps?: number[];
   /** The node's `rev` after accepting. */
   resultRev?: number;
+  /**
+   * RFC-0058 §6 (B4b): the run whose agent's write a live room turned into this proposal, and how
+   * (`proposal`: one write a person was in the way of; `run_branch`: the run's branch on this body,
+   * its operations appended as the run went on). Absent for `edit_body {mode: "propose"}`.
+   */
+  runId?: string;
+  landing?: ProposalLanding;
 }
+
+/** How a live room filed a proposal (RFC-0058 §6). */
+export type ProposalLanding = "proposal" | "run_branch";
 
 /** Why a proposal cannot be decided as asked. */
 export class ProposalError extends Error {
@@ -61,6 +72,8 @@ interface Row extends Record<string, unknown> {
   decided_at: string | null;
   accepted_ops: string | null;
   result_rev: number | null;
+  run_id?: string | null;
+  landing?: ProposalLanding | null;
 }
 
 function fromRow(r: Row): BodyProposal {
@@ -80,6 +93,8 @@ function fromRow(r: Row): BodyProposal {
     ...(r.decided_at ? { decidedAt: r.decided_at } : {}),
     ...(r.accepted_ops ? { acceptedOps: JSON.parse(r.accepted_ops) as number[] } : {}),
     ...(r.result_rev !== null ? { resultRev: r.result_rev } : {}),
+    ...(r.run_id ? { runId: r.run_id } : {}),
+    ...(r.landing ? { landing: r.landing } : {}),
   };
 }
 
@@ -231,14 +246,11 @@ export class BodyProposals {
     ops: BodyOp[];
     actor: Actor;
     note?: string | undefined;
+    /** RFC-0058 §6: a live room's landing (`land` files branches). */
+    runId?: string | undefined;
+    landing?: ProposalLanding | undefined;
   }): Promise<BodyProposal> {
-    const target = await this.target(input.siteId, input.nodeId, input.sectionId);
-    const blocks = await currentBlocks(target.markdown, target.blocks);
-    applyBodyOps(target.markdown, blocks, input.ops); // throws BodyOpError when it cannot apply
-    const hashes = new Map(blocks.map((b) => [b.id, b.hash]));
-    const base = Object.fromEntries(
-      input.ops.flatMap(opTargets).map((id) => [id, hashes.get(id) as string]),
-    );
+    const { target, base } = await this.#checked(input);
     const proposal: BodyProposal = {
       id: this.#newId(),
       siteId: input.siteId,
@@ -251,10 +263,12 @@ export class BodyProposals {
       ...(input.note?.trim() ? { note: input.note.trim().slice(0, 1000) } : {}),
       status: "open",
       createdAt: this.#now(),
+      ...(input.runId ? { runId: input.runId } : {}),
+      ...(input.landing ? { landing: input.landing } : {}),
     };
     await this.#sql.run(
-      `INSERT INTO body_proposals (id, site_id, node_id, section_id, base_rev, base, ops, actor, note, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
+      `INSERT INTO body_proposals (id, site_id, node_id, section_id, base_rev, base, ops, actor, note, status, created_at, run_id, landing)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
       [
         proposal.id,
         proposal.siteId,
@@ -266,9 +280,56 @@ export class BodyProposals {
         JSON.stringify(proposal.actor),
         proposal.note ?? null,
         proposal.createdAt,
+        proposal.runId ?? null,
+        proposal.landing ?? null,
       ],
     );
     return proposal;
+  }
+
+  /**
+   * RFC-0058 §6: a live room files an agent's write a person was in the way of. `proposal`: a
+   * proposal of its own. `run_branch`: the run's branch on this body (one per run per body), the
+   * operations appended to it when it is open, else a new one. Every operation must apply to the
+   * body as it is now, as `create` checks.
+   */
+  async land(input: {
+    siteId: string;
+    nodeId: string;
+    sectionId?: string | undefined;
+    ops: BodyOp[];
+    actor: Actor;
+    runId?: string | undefined;
+    landing: ProposalLanding;
+  }): Promise<BodyProposal> {
+    if (input.landing !== "run_branch" || !input.runId) return this.create(input);
+    const key = { ...input, runId: input.runId };
+    for (let tries = 0; tries < 3; tries++) {
+      const open = await openBranch(this.#sql, key);
+      if (!open) return this.create(input);
+      const { base } = await this.#checked(input);
+      const appended = await appendToBranch(this.#sql, open, input.ops, base);
+      if (appended === "full") return this.create(input);
+      if (appended) return fromRow(appended as Row);
+    }
+    throw new ProposalError("not_open", "the run's branch changed while it was being added to");
+  }
+
+  /** The body a new proposal's operations must apply to, and the hashes of what they name. */
+  async #checked(input: {
+    siteId: string;
+    nodeId: string;
+    sectionId?: string | undefined;
+    ops: BodyOp[];
+  }): Promise<{ target: ProposalTarget; base: Record<string, string> }> {
+    const target = await this.target(input.siteId, input.nodeId, input.sectionId);
+    const blocks = await currentBlocks(target.markdown, target.blocks);
+    applyBodyOps(target.markdown, blocks, input.ops); // throws BodyOpError when it cannot apply
+    const hashes = new Map(blocks.map((b) => [b.id, b.hash]));
+    const base = Object.fromEntries(
+      input.ops.flatMap(opTargets).map((id) => [id, hashes.get(id) as string]),
+    );
+    return { target, base };
   }
 
   async get(id: string): Promise<BodyProposal | undefined> {
@@ -299,16 +360,25 @@ export class BodyProposals {
     return rows.map(fromRow);
   }
 
-  /** The operations `selected` (default: all) as they would apply now, each checked against `base`. */
+  /**
+   * The operations `selected` (default: all) as they would apply now, each checked against `base`.
+   * In a run branch, a block an earlier operation of the branch changed is checked only once, by
+   * that first operation (`branchOps`).
+   */
   #pinned(p: BodyProposal, selected?: readonly number[]): BodyOp[] {
     const pick = selected ?? p.ops.map((_, i) => i);
     if (pick.length === 0 || pick.some((i) => !Number.isInteger(i) || i < 0 || i >= p.ops.length))
       throw new ProposalError("invalid", "choose operations by their index");
+    const repeated = p.landing === "run_branch" ? repeatedTargets(p.ops) : new Set<number>();
     return [...new Set(pick)]
       .sort((a, b) => a - b)
       .map((i) => {
         const op = p.ops[i] as BodyOp;
         if (op.op === "insert") return op;
+        if (repeated.has(i)) {
+          const { ifHash: _stale, ...rest } = op;
+          return rest as BodyOp;
+        }
         const ifHash = p.base[op.block] ?? op.ifHash;
         return ifHash === undefined ? op : { ...op, ifHash };
       });

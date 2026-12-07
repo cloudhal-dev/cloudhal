@@ -129,11 +129,15 @@ async function hubStream(env: Env, url: URL, actor: LiveActor): Promise<Response
   return new Response(readable, { headers: { "content-type": "application/x-ndjson" } });
 }
 
-const pageRef = (url: URL): RoomRef => ({
-  siteId: url.searchParams.get("site") ?? "",
-  kind: "page",
-  nodeId: url.searchParams.get("page") ?? "",
-});
+/** The page's room, or (`?entry=`) an article's. */
+const pageRef = (url: URL): RoomRef => {
+  const entry = url.searchParams.get("entry");
+  return {
+    siteId: url.searchParams.get("site") ?? "",
+    kind: entry ? "entry" : "page",
+    nodeId: entry ?? url.searchParams.get("page") ?? "",
+  };
+};
 
 /** A Build view stream as NDJSON: one line per change the hub hears. */
 async function hubEvents(env: Env, url: URL): Promise<Response> {

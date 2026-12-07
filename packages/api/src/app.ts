@@ -15,6 +15,7 @@ import { requestAudit } from "./audit-channel.ts";
 import { type BuildHub, createBuildHub } from "./build.ts";
 import type { ApiDeps, Env } from "./context.ts";
 import { errorHandler } from "./errors.ts";
+import { preemptOnSave } from "./live/preempt.ts";
 import { mountMcp } from "./mcp-mount.ts";
 import { fencedOauthPath, mountClientRegistration, mountOauthServer } from "./oauth-server.ts";
 import { PLAYGROUND_PRINCIPAL, playgroundGuard } from "./playground.ts";
@@ -123,6 +124,16 @@ const SITE_AREAS: readonly (readonly [string, Hono<Env>])[] = [
   // RFC-0058 §11: the site's `live` setting.
   ["live", liveSettings],
 ];
+
+/**
+ * Mounts `SITE_AREAS`, after RFC-0058 §6's (B4b) preemption: a person's save inside an agent's
+ * claim ends that part of it, so it runs before the entry and page routes answer.
+ */
+function mountSiteAreas(app: Hono<Env>, live: ApiDeps["live"]): void {
+  for (const area of ["entries", "pages"])
+    app.use(`/api/sites/:siteId/${area}/*`, preemptOnSave(live));
+  for (const [area, routes] of SITE_AREAS) app.route(`/api/sites/:siteId/${area}`, routes);
+}
 
 /**
  * Builds the Cloudhal API as a Hono app (a `fetch` handler). The same app runs on Node
@@ -262,7 +273,7 @@ export function createApi(deps: ApiDeps) {
   app.route("/api/activity", deploymentActivity);
   app.route("/api/notifications", notificationRoutes(clock));
   app.route("/api/sites", sites).route("/api/projects", projects);
-  for (const [area, routes] of SITE_AREAS) app.route(`/api/sites/:siteId/${area}`, routes);
+  mountSiteAreas(app, deps.live);
   // RFC-0058 §2: rooms and the lobby, beside the `live` setting; §6's Stop and Take over.
   app.route("/api/sites/:siteId/live", liveControlRoutes({ live: deps.live }));
   app.route("/api/sites/:siteId/live", liveRoutes({ hub: deps.liveHub, secret: deps.liveSecret }));

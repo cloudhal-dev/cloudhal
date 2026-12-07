@@ -85,6 +85,7 @@ export {
 } from "./coordination-types.ts";
 export { DeltaQueue, keyOf, presenceKey } from "./deltas.ts";
 export { type EntryState, entryState, nextChange, presenceOf, type RoomEntry } from "./entry.ts";
+export { FairQueue, type Lane } from "./fair-queue.ts";
 export {
   type FrameProblem,
   type LiveClaimClientFrame,
@@ -100,6 +101,15 @@ export {
   landWrite,
   type PageChange,
 } from "./landing.ts";
+export {
+  type Admission,
+  LandingDesk,
+  type LandingRoute,
+  type PlannedWrite,
+  routeOf,
+  type WriteKind,
+} from "./landing-desk.ts";
+export { RunTally, TALLY_KEYS } from "./landing-tally.ts";
 export * from "./limits.ts";
 export { type LobbyOptions, LobbyRollup } from "./lobby.ts";
 export type {
@@ -110,11 +120,13 @@ export type {
   LiveNotice,
   LivePreemptedNotice,
   LiveRunStoppedNotice,
+  LiveSaveRefusedNotice,
   LiveSlowDownNotice,
   LiveTakenOverNotice,
 } from "./notices.ts";
 export { type NonEmpty, nonEmpty, noticeFrame, rejectedFrame } from "./notices.ts";
 export { OpLog } from "./op-log.ts";
+export { pageChangeOf, type SectionChanges, sectionChanges } from "./page-change.ts";
 export {
   type FlushResult,
   PresenceRoom,

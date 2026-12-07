@@ -80,7 +80,7 @@ describe("the live setting over REST (RFC-0058 §11)", () => {
     const first = await call("GET", base);
     expect(first.status).toBe(200);
     expect(first.body).toEqual({
-      settings: { siteId, live: "off", rev: 0 },
+      settings: { siteId, live: "off", maxAgents: 50, rev: 0 },
       levels: ["off", "presence", "coordination"],
     });
     const put = await call("PUT", base, { live: "presence", rev: 0 });

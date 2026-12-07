@@ -355,7 +355,11 @@ export class WorkspaceRoom {
     if (!room.touch(body.actor, body.at, body.call, body.run)) return problem(422, "wrong_node");
     coord.touch(body.actor);
     this.#changed();
-    return noContent();
+    // B4b (§6): a call whose reply carries notices takes the agent's waiting ones along.
+    const notices = body.notices === true ? coord.noticesFor(body.actor) : [];
+    if (notices.length === 0) return noContent();
+    this.#saveCoord();
+    return Response.json({ notices });
   }
 
   /** Phase B's room API: one request, answered with the room's answer (refusals included). */
@@ -411,6 +415,12 @@ export class WorkspaceRoom {
       durability: "log",
       wake: (at) => this.#pacer.at(at),
       log: (line) => console.log(line),
+      // `save_refused` (B4b) to the op's actor: a person's sockets, an agent's mailbox.
+      notify: (actorId, notice) => {
+        this.#coord?.tell(actorId, notice);
+        this.#saveCoord();
+        this.#changed();
+      },
     });
     return this.#writes;
   }

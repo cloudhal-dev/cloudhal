@@ -81,6 +81,11 @@ export type CoordOp =
     }
   /** Stop (§6): the runs given (a root and its child runs), already checked by the server. */
   | { op: "stop"; runIds: string[] }
+  /**
+   * Preemption (§6, phase B4b): a person's write outside the room (a REST save) changed these
+   * blocks; the parts of agents' claims over them end. People only.
+   */
+  | { op: "preempt"; blocks: string[] }
   | { op: "view" };
 
 /**
@@ -111,6 +116,7 @@ export type CoordResult =
   | { status: "planned"; items: LiveWorkItem[] }
   | { status: "updated"; item: LiveWorkItem }
   | { status: "stopped"; runIds: string[]; ended: LiveClaim[] }
+  | { status: "preempted"; claimIds: string[] }
   | {
       status: "view";
       claims: ClaimView[];

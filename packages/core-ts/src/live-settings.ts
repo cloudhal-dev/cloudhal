@@ -8,8 +8,13 @@
  * `rev`, every write one statement (AGENTS.md rule 4). It is an operational setting like the form
  * settings, not graph data, so a snapshot rollback never changes it: turning it down is the
  * rollback. Worker-safe.
+ *
+ * Phase B4b adds `maxAgents` (`live.maxAgents`, RFC-0058 §6a.7: the agent identities one principal
+ * may run on a node at once; default 50, column `max_agents` of migration `0039_live_landings`,
+ * null = the default). It is the owner's to change (the API checks the role).
  */
 import type { SqlDriver } from "@cloudhal/storage";
+import { MAX_AGENTS_PER_PRINCIPAL } from "./live/limits.ts";
 
 /** The levels in rollout order; each includes the ones before it. Append, never reorder. */
 export const LIVE_LEVELS = ["off", "presence", "coordination"] as const;
@@ -18,6 +23,8 @@ export type LiveLevel = (typeof LIVE_LEVELS)[number];
 export interface LiveSettings {
   siteId: string;
   live: LiveLevel;
+  /** `live.maxAgents`: agent identities per principal per node (default 50). */
+  maxAgents: number;
   /** 0 until first saved. */
   rev: number;
   updatedAt?: string;
@@ -32,6 +39,23 @@ export class LiveSettingsError extends Error {
     this.code = code;
   }
 }
+
+/** One save of the live settings (`maxAgents` left out keeps the current one). */
+export interface LiveSettingsChange {
+  live: unknown;
+  /** The revision read (0: never saved). */
+  rev: number;
+  by: string;
+  maxAgents?: unknown;
+}
+
+/** The bounds of `live.maxAgents`. */
+export const MAX_AGENTS_RANGE = { min: 1, max: 1_000 } as const;
+
+const isMaxAgents = (value: unknown): value is number =>
+  Number.isInteger(value) &&
+  (value as number) >= MAX_AGENTS_RANGE.min &&
+  (value as number) <= MAX_AGENTS_RANGE.max;
 
 export const isLiveLevel = (value: unknown): value is LiveLevel =>
   (LIVE_LEVELS as readonly unknown[]).includes(value);
@@ -50,6 +74,7 @@ function levelOf(stored: string): LiveLevel {
 
 interface Row extends Record<string, unknown> {
   live: string;
+  max_agents: number | null;
   rev: number;
   updated_at: string;
   updated_by: string;
@@ -67,13 +92,14 @@ export class LiveSettingsStore {
   /** The stored settings, or the defaults (`rev: 0`, `off`). */
   async settings(siteId: string): Promise<LiveSettings> {
     const row = await this.#sql.get<Row>(
-      "SELECT live, rev, updated_at, updated_by FROM live_settings WHERE site_id = ?",
+      "SELECT live, max_agents, rev, updated_at, updated_by FROM live_settings WHERE site_id = ?",
       [siteId],
     );
-    if (!row) return { siteId, live: "off", rev: 0 };
+    if (!row) return { siteId, live: "off", maxAgents: MAX_AGENTS_PER_PRINCIPAL, rev: 0 };
     return {
       siteId,
       live: levelOf(row.live),
+      maxAgents: isMaxAgents(row.max_agents) ? row.max_agents : MAX_AGENTS_PER_PRINCIPAL,
       rev: row.rev,
       updatedAt: row.updated_at,
       updatedBy: row.updated_by,
@@ -85,35 +111,53 @@ export class LiveSettingsStore {
     return (await this.settings(siteId)).live;
   }
 
-  /**
-   * Saves `live` over the settings read at `rev` (0: never saved). One statement: `rev` 0 inserts
-   * the first row, later writes need the current `rev`; a stale `rev` throws `conflict` and
-   * changes nothing.
-   */
-  async save(
+  /** Saves `live` over the settings read at `rev` (0: never saved); `maxAgents` stays. */
+  save(
     siteId: string,
     live: unknown,
     rev: number,
     by: string,
   ): Promise<{ before: LiveSettings; after: LiveSettings }> {
+    return this.update(siteId, { live, rev, by });
+  }
+
+  /**
+   * Saves `live` (and `maxAgents`, when given; else it stays) over the settings read at `rev`
+   * (0: never saved). One statement: `rev` 0 inserts the first row, later writes need the current
+   * `rev`; a stale `rev` throws `conflict` and changes nothing.
+   */
+  async update(
+    siteId: string,
+    change: LiveSettingsChange,
+  ): Promise<{ before: LiveSettings; after: LiveSettings }> {
+    const { live, rev, by, maxAgents: asked } = change;
     if (!isLiveLevel(live))
       throw new LiveSettingsError("invalid", `live: one of ${LIVE_LEVELS.join(", ")}`);
     if (!Number.isInteger(rev) || rev < 0)
       throw new LiveSettingsError("invalid", "rev: the revision you read (0 for never saved)");
+    if (asked !== undefined && !isMaxAgents(asked))
+      throw new LiveSettingsError(
+        "invalid",
+        `maxAgents: a whole number from ${MAX_AGENTS_RANGE.min} to ${MAX_AGENTS_RANGE.max}`,
+      );
     const before = await this.settings(siteId);
+    const maxAgents = (asked as number | undefined) ?? before.maxAgents;
     const at = this.#now().toISOString();
     const res =
       rev === 0
         ? await this.#sql.run(
-            "INSERT INTO live_settings (site_id, live, rev, updated_at, updated_by) VALUES (?, ?, 1, ?, ?) ON CONFLICT (site_id) DO NOTHING",
-            [siteId, live, at, by],
+            "INSERT INTO live_settings (site_id, live, max_agents, rev, updated_at, updated_by) VALUES (?, ?, ?, 1, ?, ?) ON CONFLICT (site_id) DO NOTHING",
+            [siteId, live, maxAgents, at, by],
           )
         : await this.#sql.run(
-            "UPDATE live_settings SET live = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE site_id = ? AND rev = ?",
-            [live, at, by, siteId, rev],
+            "UPDATE live_settings SET live = ?, max_agents = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE site_id = ? AND rev = ?",
+            [live, maxAgents, at, by, siteId, rev],
           );
     if (res.changes !== 1)
       throw new LiveSettingsError("conflict", "the live setting changed somewhere else");
-    return { before, after: { siteId, live, rev: rev + 1, updatedAt: at, updatedBy: by } };
+    return {
+      before,
+      after: { siteId, live, maxAgents, rev: rev + 1, updatedAt: at, updatedBy: by },
+    };
   }
 }

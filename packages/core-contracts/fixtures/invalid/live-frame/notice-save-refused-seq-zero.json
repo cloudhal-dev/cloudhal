@@ -1,0 +1,11 @@
+{
+  "reason": "save_refused names ops by their place in the room's log, which starts at 1",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "notice",
+    "seq": 31,
+    "code": "save_refused",
+    "seqs": [0],
+    "dropped": false
+  }
+}
