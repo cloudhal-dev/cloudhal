@@ -21,7 +21,12 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": { target: process.env.CLOUDHAL_API ?? "http://localhost:8787", changeOrigin: true },
+      // `ws`: the live rooms' sockets (RFC-0058 §2) upgrade through the dev proxy too.
+      "/api": {
+        target: process.env.CLOUDHAL_API ?? "http://localhost:8787",
+        changeOrigin: true,
+        ws: true,
+      },
       // Agents use the same origin's /mcp (the Build view and Agents page show it).
       "/mcp": { target: process.env.CLOUDHAL_API ?? "http://localhost:8787", changeOrigin: true },
     },
