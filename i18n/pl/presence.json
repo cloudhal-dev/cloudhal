@@ -49,15 +49,18 @@
     "legend": "Obecność na żywo",
     "choices": {
       "off": "Wyłączona",
-      "presence": "Pokazuj, kto tu jest"
+      "presence": "Pokazuj, kto tu jest",
+      "coordination": "Obecność i koordynacja"
     },
     "hints": {
       "off": "Studio działa jak dotąd: bez połączenia na żywo, niczyja obecność nie jest pokazywana.",
-      "presence": "Edytory, listy i panel pokazują osoby i agentów podczas pracy. Agenci zawsze pokazują, w czyim imieniu działają, i swój tryb; adresy e-mail nigdy się nie pojawiają."
+      "presence": "Edytory, listy i panel pokazują osoby i agentów podczas pracy. Agenci zawsze pokazują, w czyim imieniu działają, i swój tryb; adresy e-mail nigdy się nie pojawiają.",
+      "coordination": "Obecność oraz rezerwacje i zaplanowana praca: osoby i agenci oznaczają części, nad którymi pracują, aby inni pracowali gdzie indziej, a redaktorzy mogą przejąć rezerwację lub zatrzymać uruchomienie agenta."
     },
     "badges": {
       "off": "Wyłączona",
-      "presence": "Włączona"
+      "presence": "Włączona",
+      "coordination": "Koordynacja"
     },
     "saved": "Zapisano obecność na żywo",
     "failed": "Nie zapisano obecności na żywo",

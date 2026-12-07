@@ -49,15 +49,18 @@
     "legend": "Canlı varlık",
     "choices": {
       "off": "Kapalı",
-      "presence": "Burada kim var göster"
+      "presence": "Burada kim var göster",
+      "coordination": "Varlık ve koordinasyon"
     },
     "hints": {
       "off": "Studio eskisi gibi çalışır: canlı bağlantı yok, kimsenin varlığı gösterilmez.",
-      "presence": "Düzenleyiciler, listeler ve pano kişileri ve ajanları çalışırken gösterir. Ajanlar her zaman kimin adına ve hangi modda çalıştıklarını gösterir; e-postalar asla görünmez."
+      "presence": "Düzenleyiciler, listeler ve pano kişileri ve ajanları çalışırken gösterir. Ajanlar her zaman kimin adına ve hangi modda çalıştıklarını gösterir; e-postalar asla görünmez.",
+      "coordination": "Varlık, artı sahiplenmeler ve planlanan işler: kişiler ve ajanlar üzerinde çalıştıkları bölümleri işaretler, böylece diğerleri başka yerde çalışır; editörler bir sahiplenmeyi devralabilir ya da bir ajanın çalıştırmasını durdurabilir."
     },
     "badges": {
       "off": "Kapalı",
-      "presence": "Açık"
+      "presence": "Açık",
+      "coordination": "Koordinasyon açık"
     },
     "saved": "Canlı varlık kaydedildi",
     "failed": "Canlı varlık kaydedilmedi",

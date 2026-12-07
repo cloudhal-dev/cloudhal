@@ -49,15 +49,18 @@
     "legend": "Présence en direct",
     "choices": {
       "off": "Désactivée",
-      "presence": "Montrer qui est là"
+      "presence": "Montrer qui est là",
+      "coordination": "Présence et coordination"
     },
     "hints": {
       "off": "Studio fonctionne comme avant : pas de connexion en direct, la présence de personne n’est affichée.",
-      "presence": "Les éditeurs, les listes et le tableau de bord montrent les personnes et les agents pendant qu’ils travaillent. Les agents montrent toujours pour qui ils agissent et leur mode ; les e-mails ne s’affichent jamais."
+      "presence": "Les éditeurs, les listes et le tableau de bord montrent les personnes et les agents pendant qu’ils travaillent. Les agents montrent toujours pour qui ils agissent et leur mode ; les e-mails ne s’affichent jamais.",
+      "coordination": "La présence, plus les réservations et le travail planifié : personnes et agents marquent les parties sur lesquelles ils travaillent pour que les autres travaillent ailleurs, et les éditeurs peuvent reprendre une réservation ou arrêter l’exécution d’un agent."
     },
     "badges": {
       "off": "Désactivée",
-      "presence": "Activée"
+      "presence": "Activée",
+      "coordination": "Coordination"
     },
     "saved": "Présence en direct enregistrée",
     "failed": "La présence en direct n’a pas été enregistrée",

@@ -49,15 +49,18 @@
     "legend": "Presença ao vivo",
     "choices": {
       "off": "Desativada",
-      "presence": "Mostrar quem está aqui"
+      "presence": "Mostrar quem está aqui",
+      "coordination": "Presença e coordenação"
     },
     "hints": {
       "off": "O Studio funciona como antes: sem conexão ao vivo, a presença de ninguém é mostrada.",
-      "presence": "Editores, listas e o painel mostram pessoas e agentes enquanto trabalham. Os agentes sempre mostram para quem agem e seu modo; e-mails nunca aparecem."
+      "presence": "Editores, listas e o painel mostram pessoas e agentes enquanto trabalham. Os agentes sempre mostram para quem agem e seu modo; e-mails nunca aparecem.",
+      "coordination": "Presença, mais reservas e trabalho planejado: pessoas e agentes marcam as partes em que trabalham para que os outros trabalhem em outro lugar, e editores podem assumir uma reserva ou parar a execução de um agente."
     },
     "badges": {
       "off": "Desativada",
-      "presence": "Ativada"
+      "presence": "Ativada",
+      "coordination": "Coordenando"
     },
     "saved": "Presença ao vivo salva",
     "failed": "A presença ao vivo não foi salva",

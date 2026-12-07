@@ -49,15 +49,18 @@
     "legend": "Live-Präsenz",
     "choices": {
       "off": "Aus",
-      "presence": "Zeigen, wer hier ist"
+      "presence": "Zeigen, wer hier ist",
+      "coordination": "Präsenz und Koordination"
     },
     "hints": {
       "off": "Studio arbeitet wie bisher: keine Live-Verbindung, niemandes Präsenz wird angezeigt.",
-      "presence": "Editoren, Listen und das Dashboard zeigen Personen und Agenten bei der Arbeit. Agenten zeigen immer, für wen sie handeln und in welchem Modus; E-Mail-Adressen erscheinen nie."
+      "presence": "Editoren, Listen und das Dashboard zeigen Personen und Agenten bei der Arbeit. Agenten zeigen immer, für wen sie handeln und in welchem Modus; E-Mail-Adressen erscheinen nie.",
+      "coordination": "Präsenz, dazu Claims und geplante Arbeit: Personen und Agenten markieren die Teile, an denen sie arbeiten, damit andere woanders arbeiten, und Redakteure können einen Claim übernehmen oder den Lauf eines Agenten stoppen."
     },
     "badges": {
       "off": "Aus",
-      "presence": "An"
+      "presence": "An",
+      "coordination": "Koordiniert"
     },
     "saved": "Live-Präsenz gespeichert",
     "failed": "Live-Präsenz wurde nicht gespeichert",

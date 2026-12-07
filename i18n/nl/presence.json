@@ -49,15 +49,18 @@
     "legend": "Live aanwezigheid",
     "choices": {
       "off": "Uit",
-      "presence": "Laten zien wie er is"
+      "presence": "Laten zien wie er is",
+      "coordination": "Aanwezigheid en coördinatie"
     },
     "hints": {
       "off": "Studio werkt zoals voorheen: geen liveverbinding, niemands aanwezigheid wordt getoond.",
-      "presence": "Editors, lijsten en het dashboard tonen mensen en agents terwijl ze werken. Agents tonen altijd namens wie ze handelen en hun modus; e-mailadressen worden nooit getoond."
+      "presence": "Editors, lijsten en het dashboard tonen mensen en agents terwijl ze werken. Agents tonen altijd namens wie ze handelen en hun modus; e-mailadressen worden nooit getoond.",
+      "coordination": "Aanwezigheid, plus claims en gepland werk: mensen en agents markeren de delen waaraan ze werken zodat anderen ergens anders werken, en redacteuren kunnen een claim overnemen of de uitvoering van een agent stoppen."
     },
     "badges": {
       "off": "Uit",
-      "presence": "Aan"
+      "presence": "Aan",
+      "coordination": "Coördineert"
     },
     "saved": "Live aanwezigheid opgeslagen",
     "failed": "Live aanwezigheid is niet opgeslagen",

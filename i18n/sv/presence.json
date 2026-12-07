@@ -49,15 +49,18 @@
     "legend": "Live-närvaro",
     "choices": {
       "off": "Av",
-      "presence": "Visa vem som är här"
+      "presence": "Visa vem som är här",
+      "coordination": "Närvaro och samordning"
     },
     "hints": {
       "off": "Studio fungerar som förut: ingen liveanslutning, ingens närvaro visas.",
-      "presence": "Redigerare, listor och översikten visar personer och agenter medan de arbetar. Agenter visar alltid vem de agerar åt och sitt läge; e-postadresser visas aldrig."
+      "presence": "Redigerare, listor och översikten visar personer och agenter medan de arbetar. Agenter visar alltid vem de agerar åt och sitt läge; e-postadresser visas aldrig.",
+      "coordination": "Närvaro, plus anspråk och planerat arbete: personer och agenter markerar de delar de arbetar med så att andra arbetar någon annanstans, och redaktörer kan ta över ett anspråk eller stoppa en agents körning."
     },
     "badges": {
       "off": "Av",
-      "presence": "På"
+      "presence": "På",
+      "coordination": "Samordnar"
     },
     "saved": "Live-närvaro sparad",
     "failed": "Live-närvaro sparades inte",

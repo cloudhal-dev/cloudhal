@@ -4209,6 +4209,27 @@
   "tools.get_activity": {
     "en": "Get activity"
   },
+  "tools.claim_work": {
+    "en": "Claim work"
+  },
+  "tools.renew_claim": {
+    "en": "Renew a claim"
+  },
+  "tools.release_claim": {
+    "en": "Release a claim"
+  },
+  "tools.takeover_claim": {
+    "en": "Take over a claim"
+  },
+  "tools.plan_work": {
+    "en": "Plan work"
+  },
+  "tools.update_work": {
+    "en": "Update planned work"
+  },
+  "tools.stop_run": {
+    "en": "Stop a run"
+  },
   "tools.get_mode": {
     "en": "Get mode"
   },
@@ -14711,17 +14732,26 @@
   "presence.settings.choices.presence": {
     "en": "Show who's here"
   },
+  "presence.settings.choices.coordination": {
+    "en": "Presence and coordination"
+  },
   "presence.settings.hints.off": {
     "en": "Studio works as before: no live connection, nobody's presence is shown."
   },
   "presence.settings.hints.presence": {
     "en": "Editors, lists and the dashboard show people and agents as they work. Agents always show whom they act for and their mode; emails never show."
   },
+  "presence.settings.hints.coordination": {
+    "en": "Presence, plus claims and planned work: people and agents mark the parts they work on so others work elsewhere, and editors can take over a claim or stop an agent's run."
+  },
   "presence.settings.badges.off": {
     "en": "Off"
   },
   "presence.settings.badges.presence": {
     "en": "On"
+  },
+  "presence.settings.badges.coordination": {
+    "en": "Coordinating"
   },
   "presence.settings.saved": {
     "en": "Live presence saved"
