@@ -168,5 +168,17 @@
     "legal": "Un punto de partida, no asesoramiento legal.",
     "copy": "Copiar",
     "copied": "Texto copiado"
+  },
+  "notices": {
+    "title": "Avisos de formularios",
+    "description": "Lo que un formulario dice a los lectores encima del botón de envío: por qué preguntas y qué haces con las respuestas. Un formulario que pide una dirección de correo, un número de teléfono o un nombre no se puede publicar hasta que su tipo de formulario tenga un aviso.",
+    "language": "Idioma",
+    "purpose": "{purpose, select, contact {Formularios de contacto} feedback {Formularios de opinión} quote {Solicitudes de presupuesto} rsvp {Confirmaciones de asistencia} other {Otros formularios}}",
+    "version": "Versión {version, number}",
+    "count": "{count, number} de {max, number} caracteres",
+    "tooLong": "Máximo {max, number} caracteres.",
+    "missing": "Aún no hay texto en {languages}.",
+    "saved": "Avisos de formularios guardados",
+    "failed": "No se pudieron guardar los avisos de formularios"
   }
 }

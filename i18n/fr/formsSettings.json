@@ -168,5 +168,17 @@
     "legal": "Un point de départ, pas un conseil juridique.",
     "copy": "Copier",
     "copied": "Texte copié"
+  },
+  "notices": {
+    "title": "Mentions des formulaires",
+    "description": "Ce qu’un formulaire indique aux lecteurs au-dessus du bouton d’envoi : pourquoi vous demandez et ce que vous faites des réponses. Un formulaire qui demande une adresse e-mail, un numéro de téléphone ou un nom ne peut pas être publié tant que son type de formulaire n’a pas de mention.",
+    "language": "Langue",
+    "purpose": "{purpose, select, contact {Formulaires de contact} feedback {Formulaires d’avis} quote {Demandes de devis} rsvp {Réponses aux invitations} other {Autres formulaires}}",
+    "version": "Version {version, number}",
+    "count": "{count, number} sur {max, number} caractères",
+    "tooLong": "{max, number} caractères au maximum.",
+    "missing": "Pas encore de texte en {languages}.",
+    "saved": "Mentions des formulaires enregistrées",
+    "failed": "Impossible d’enregistrer les mentions des formulaires"
   }
 }

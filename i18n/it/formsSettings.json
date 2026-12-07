@@ -168,5 +168,17 @@
     "legal": "Un punto di partenza, non una consulenza legale.",
     "copy": "Copia",
     "copied": "Testo copiato"
+  },
+  "notices": {
+    "title": "Informative dei moduli",
+    "description": "Ciò che un modulo dice ai lettori sopra il pulsante di invio: perché chiedi e cosa fai delle risposte. Un modulo che chiede un indirizzo email, un numero di telefono o un nome non può essere pubblicato finché il suo tipo di modulo non ha un’informativa.",
+    "language": "Lingua",
+    "purpose": "{purpose, select, contact {Moduli di contatto} feedback {Moduli di feedback} quote {Richieste di preventivo} rsvp {Conferme di partecipazione} other {Altri moduli}}",
+    "version": "Versione {version, number}",
+    "count": "{count, number} di {max, number} caratteri",
+    "tooLong": "Al massimo {max, number} caratteri.",
+    "missing": "Ancora nessun testo in {languages}.",
+    "saved": "Informative dei moduli salvate",
+    "failed": "Impossibile salvare le informative dei moduli"
   }
 }

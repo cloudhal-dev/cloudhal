@@ -12335,6 +12335,36 @@
   "formsSettings.notice.copied": {
     "en": "Snippet copied"
   },
+  "formsSettings.notices.title": {
+    "en": "Form notices"
+  },
+  "formsSettings.notices.description": {
+    "en": "What a form tells readers above its send button: why you ask and what you do with the answers. A form that asks for an email address, a phone number or a name can't be published until its kind of form has a notice."
+  },
+  "formsSettings.notices.language": {
+    "en": "Language"
+  },
+  "formsSettings.notices.purpose": {
+    "en": "{purpose, select, contact {Contact forms} feedback {Feedback forms} quote {Quote requests} rsvp {RSVPs} other {Other forms}}"
+  },
+  "formsSettings.notices.version": {
+    "en": "Version {version, number}"
+  },
+  "formsSettings.notices.count": {
+    "en": "{count, number} of {max, number} characters"
+  },
+  "formsSettings.notices.tooLong": {
+    "en": "Keep it to {max, number} characters."
+  },
+  "formsSettings.notices.missing": {
+    "en": "No text yet in {languages}."
+  },
+  "formsSettings.notices.saved": {
+    "en": "Form notices saved"
+  },
+  "formsSettings.notices.failed": {
+    "en": "Couldn't save the form notices"
+  },
   "listings.listFields.title": {
     "en": "Listing fields"
   },

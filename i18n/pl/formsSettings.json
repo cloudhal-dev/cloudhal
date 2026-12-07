@@ -168,5 +168,17 @@
     "legal": "Punkt wyjścia, nie porada prawna.",
     "copy": "Kopiuj",
     "copied": "Skopiowano fragment"
+  },
+  "notices": {
+    "title": "Informacje formularzy",
+    "description": "Co formularz mówi czytelnikom nad przyciskiem wysyłania: dlaczego pytasz i co robisz z odpowiedziami. Formularza, który prosi o adres e-mail, numer telefonu lub imię i nazwisko, nie można opublikować, dopóki jego rodzaj formularza nie ma informacji.",
+    "language": "Język",
+    "purpose": "{purpose, select, contact {Formularze kontaktowe} feedback {Formularze opinii} quote {Zapytania ofertowe} rsvp {Potwierdzenia obecności} other {Inne formularze}}",
+    "version": "Wersja {version, number}",
+    "count": "{count, number} z {max, number} znaków",
+    "tooLong": "Maksymalnie {max, number} znaków.",
+    "missing": "Brak jeszcze tekstu w języku: {languages}.",
+    "saved": "Zapisano informacje formularzy",
+    "failed": "Nie udało się zapisać informacji formularzy"
   }
 }

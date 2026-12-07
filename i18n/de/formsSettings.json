@@ -168,5 +168,17 @@
     "legal": "Ein Ausgangspunkt, keine Rechtsberatung.",
     "copy": "Kopieren",
     "copied": "Textbaustein kopiert"
+  },
+  "notices": {
+    "title": "Formularhinweise",
+    "description": "Was ein Formular Lesern über dem Senden-Knopf sagt: warum du fragst und was du mit den Antworten machst. Ein Formular, das nach einer E-Mail-Adresse, einer Telefonnummer oder einem Namen fragt, kann erst veröffentlicht werden, wenn seine Art von Formular einen Hinweis hat.",
+    "language": "Sprache",
+    "purpose": "{purpose, select, contact {Kontaktformulare} feedback {Feedbackformulare} quote {Angebotsanfragen} rsvp {Zusagen} other {Andere Formulare}}",
+    "version": "Version {version, number}",
+    "count": "{count, number} von {max, number} Zeichen",
+    "tooLong": "Höchstens {max, number} Zeichen.",
+    "missing": "Noch kein Text auf {languages}.",
+    "saved": "Formularhinweise gespeichert",
+    "failed": "Formularhinweise konnten nicht gespeichert werden"
   }
 }
