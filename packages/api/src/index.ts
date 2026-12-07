@@ -57,6 +57,13 @@ export type {
   LiveTarget,
 } from "./live/hub.ts";
 export { MailError, type MailMessage, type MailSender } from "./mail.ts";
+// RFC-0058 B5: `cloudhal mcp`'s local mode (the token `cloudhal studio` writes; its headers).
+export {
+  LOCAL_MODE_HEADER,
+  LOCAL_SCOPES_HEADER,
+  LOCAL_TOKEN_HEADER,
+  type McpLocalOptions,
+} from "./mcp-local.ts";
 export { oauthClientsPruneJob } from "./oauth-prune-job.ts";
 export {
   isBlockedInPlayground,

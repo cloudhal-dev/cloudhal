@@ -1,7 +1,8 @@
 /**
  * `/mcp` (ADR-0011): the API resolves the caller, then hands the request and its `Principal` to
  * the stateless MCP handler. With `McpMountOptions.oauth` (RFC-0044 §1) the route also speaks
- * OAuth discovery: the challenge on 401, the protected resource metadata, the step-up 403.
+ * OAuth discovery: the challenge on 401, the protected resource metadata, the step-up 403. With
+ * `McpMountOptions.local` it also takes `cloudhal mcp`'s local token from loopback (`mcp-local.ts`).
  */
 import type { OwnershipResolver } from "@cloudhal/agent-runtime";
 import { createCloudhalMcpHandler } from "@cloudhal/mcp-server/http";
@@ -9,6 +10,7 @@ import type { Hono } from "hono";
 import type { BuildHub } from "./build.ts";
 import type { ApiDeps, Env } from "./context.ts";
 import { unauthorized } from "./errors.ts";
+import { localPrincipal } from "./mcp-local.ts";
 import {
   assertMcpOauth,
   MCP_PATH,
@@ -31,11 +33,12 @@ export function mountMcp(
   deps: ApiDeps & { readonly mcp: NonNullable<ApiDeps["mcp"]> },
   parts: McpMountParts,
 ): void {
+  const { local, ...mcpOptions } = deps.mcp;
   const mcp = createCloudhalMcpHandler({
     store: deps.store,
     build: parts.build,
     live: deps.live,
-    ...deps.mcp,
+    ...mcpOptions,
     previewSecret: deps.mcp.previewSecret ?? deps.preview?.secret,
     now: deps.now,
     ownership: parts.ownership,
@@ -63,6 +66,11 @@ export function mountMcp(
         { error: "forbidden", message: "cross-origin MCP requests are not allowed" },
         403,
       );
+    // RFC-0058 B5: `cloudhal mcp` in local mode, through this process's rooms (`mcp-local.ts`).
+    const address = deps.clientAddressHeader ? c.req.header(deps.clientAddressHeader) : undefined;
+    const fromLocal = localPrincipal(c.req.raw.headers, local, address);
+    if (fromLocal === "refused") throw unauthorized();
+    if (fromLocal) return mcp.fetch(c.req.raw, fromLocal);
     const principal = c.get("principal");
     if (!principal) {
       if (oauth) return unauthorizedChallenge(oauth, c.req.raw);

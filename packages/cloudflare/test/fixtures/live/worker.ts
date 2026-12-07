@@ -5,6 +5,7 @@
  * harness's generated `BETTER_AUTH_SECRET` (`?forge=1` signs it under another key instead).
  * Phase B4a: the rooms' store is the fixture's D1, registered as the admin Worker registers its
  * own (`setRoomStore`); `/seed` migrates it and makes an article, `/room/write` sends a write.
+ * B5: `/room/listen` is an agent's listen as the MCP server opens it (`listenRoom`), as NDJSON.
  */
 import "../../../src/workerd-prelude.ts";
 import type { LiveActor } from "@cloudhal/core-contracts";
@@ -28,6 +29,7 @@ import {
 } from "../../../src/live-client.ts";
 import { coordRoom } from "../../../src/live-coord-client.ts";
 import { durableLiveHub } from "../../../src/live-hub.ts";
+import { listenRoom } from "../../../src/live-listen-client.ts";
 import {
   decodeActor,
   type RoomRef,
@@ -135,6 +137,36 @@ const pageRef = (url: URL): RoomRef => ({
   nodeId: url.searchParams.get("page") ?? "",
 });
 
+/** B5: an agent's listen on the page's room (`?scopes=` JSON), one NDJSON line per frame. */
+async function listenStream(env: Env, url: URL, actor: LiveActor): Promise<Response> {
+  const ref = pageRef(url);
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const writer = writable.getWriter();
+  const line = (value: unknown) =>
+    writer.write(new TextEncoder().encode(`${JSON.stringify(value)}\n`)).catch(() => {});
+  const opened = await listenRoom(env.ROOMS, env.BETTER_AUTH_SECRET, {
+    siteId: ref.siteId,
+    node: { kind: "page", id: ref.nodeId },
+    request: {
+      listenerId: url.searchParams.get("conn") ?? `lsn-${crypto.randomUUID().slice(0, 8)}`,
+      actor,
+      scopes: JSON.parse(url.searchParams.get("scopes") ?? "[]"),
+      sink: {
+        frames: (frames) => {
+          for (const frame of frames) void line(frame);
+        },
+        end: (reason) => {
+          void line({ end: reason });
+          void writer.close().catch(() => {});
+        },
+      },
+    },
+  });
+  if (opened.status === "full") return Response.json({ error: "listen_full" }, { status: 429 });
+  writer.closed.finally(() => opened.close()).catch(() => {});
+  return new Response(readable, { headers: { "content-type": "application/x-ndjson" } });
+}
+
 /** A Build view stream as NDJSON: one line per change the hub hears. */
 async function hubEvents(env: Env, url: URL): Promise<Response> {
   const ref = pageRef(url);
@@ -160,6 +192,8 @@ export default {
         return connectRoom(env.ROOMS, pageRef(url), join(actor, url), secretOf(env, url));
       case "GET /hub/stream":
         return hubStream(env, url, actor);
+      case "GET /room/listen":
+        return listenStream(env, url, actor);
       case "POST /hub/frame":
         return durableLiveHub(env).frame(
           pageRef(url),

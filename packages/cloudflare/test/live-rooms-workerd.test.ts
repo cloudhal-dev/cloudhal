@@ -4,7 +4,8 @@
  * hibernation keeps everyone, and build events reach a Build view stream as the page room's
  * `build` frames (also when posted through the old `BuildRoom`). Phase A5: the objects refuse a
  * forged actor and a used join token, and the server-sent events fallback (`durableLiveHub`)
- * relays the room's frames and carries frames up.
+ * relays the room's frames and carries frames up. B5: a listening agent gets its scope's frames
+ * (no carets), a digest, and a fresh welcome after hibernation.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -339,6 +340,73 @@ describe("live rooms on workerd (RFC-0058 A4)", () => {
     expect(saved.entry.rev).toBe(entry.rev + 1);
     expect(saved.entry.body.value).toBe("Uno.\n\nTwo.\n");
     expect(saved.audit).toEqual([{ seq: 1, actor_id: agent.id, outcome: "ok" }]);
+  }, 60_000);
+
+  it("relays a room to a listening agent: its scope, no carets, a digest, a wake (B5)", async () => {
+    const page = "page_01J0LS77TN";
+    const q = (actor: LiveActor) => `site=${SITE}&page=${page}&actor=${encodeActor(actor)}`;
+    const agent: LiveActor = { ...person("agent_listen0001", "Listener"), kind: "agent" };
+    const title = { siteId: SITE, node: { kind: "page", id: page }, field: "title" };
+    const scopes = encodeURIComponent(JSON.stringify([title]));
+    const res = await harness.fetch(`${ORIGIN}/room/listen?${q(agent)}&scopes=${scopes}`);
+    expect(res.status).toBe(200);
+    const reader = (res.body as unknown as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const seen: Frame[] = [];
+    const next = async (test: (f: Frame) => boolean): Promise<Frame> => {
+      const had = seen.find(test);
+      if (had) return had;
+      for (;;) {
+        const nl = buffer.indexOf("\n");
+        if (nl >= 0) {
+          const frame = JSON.parse(buffer.slice(0, nl)) as Frame;
+          buffer = buffer.slice(nl + 1);
+          seen.push(frame);
+          if (test(frame)) return frame;
+          continue;
+        }
+        const { value, done } = await reader.read();
+        if (done) throw new Error("stream ended");
+        buffer += decoder.decode(value, { stream: true });
+      }
+    };
+    await next((f) => f.kind === "welcome");
+
+    const ada = await open(`/room/connect?${q(ADA)}`);
+    ada.send({ kind: "hello" });
+    await ada.next((f) => f.kind === "welcome");
+    const bob = await open(`/room/connect?${q(BOB)}`);
+    bob.send({ kind: "hello" });
+    // Bob types in the title (in scope) with a caret; Ada reads the summary (out of scope).
+    bob.send({
+      kind: "presence",
+      at: { ...title, range: { anchor: 1, head: 3 } },
+      activity: "editing",
+    });
+    ada.send({ kind: "presence", at: { ...title, field: "summary" }, activity: "viewing" });
+    const bobs = await next(upserts(BOB.id, (p) => p.at.field === "title"));
+    expect(JSON.stringify(bobs)).not.toContain('"range"');
+    expect(JSON.stringify(bobs)).not.toContain('"avatar"');
+    const digest = await next((f) => f.kind === "digest");
+    expect(digest).toMatchObject({ presenceCounts: { people: expect.any(Number) } });
+    expect(seen.some(upserts(ADA.id, (p) => p.at.field === "summary"))).toBe(false);
+    // People still get everything: Ada sees Bob's caret.
+    await ada.next(upserts(BOB.id, (p) => p.at.range !== undefined));
+
+    // Hibernation keeps the listener: the woken room sends it a fresh scoped welcome.
+    const welcomes = seen.filter((f) => f.kind === "welcome").length;
+    await harness.getWorker().evictDurableObject("ROOMS", {
+      name: `${SITE}:page:${page}`,
+      webSockets: "hibernate",
+    });
+    bob.send({ kind: "presence", at: title, activity: "viewing" });
+    await next(
+      (f) => f.kind === "welcome" && seen.filter((w) => w.kind === "welcome").length > welcomes,
+    );
+    await reader.cancel();
+    ada.ws.close(1000);
+    bob.ws.close(1000);
   }, 60_000);
 
   it("streams build events from the page room to the Build view, also through BuildRoom", async () => {

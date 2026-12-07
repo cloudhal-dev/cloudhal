@@ -107,9 +107,15 @@ const studioCommand: CliCommand = async (_rest, values, { projectDir }) => {
   return 0;
 };
 
-const mcpCommand: CliCommand = async (_rest, values, { projectDir }) => {
+const mcpCommand: CliCommand = async (rest, values, { projectDir }) => {
+  // RFC-0058 B5: `--remote <origin>` (the flag is a switch elsewhere, so the origin is positional).
+  if (values.remote && !rest[0])
+    throw new Error("--remote needs an origin: cloudhal mcp --remote <origin>");
+  if (values["key-file"] && !values.remote) throw new Error("--key-file is for --remote");
   const server = await mcp({
     projectDir,
+    ...(values.remote ? { remote: rest[0] as string } : {}),
+    ...(values["key-file"] ? { keyFile: values["key-file"] } : {}),
     ...(values.scopes ? { scopes: values.scopes.split(",").map((s) => s.trim()) as Scope[] } : {}),
     ...(values.skills ? { skillsDir: values.skills } : {}),
     ...(values["preview-url"] ? { previewUrl: values["preview-url"] } : {}),

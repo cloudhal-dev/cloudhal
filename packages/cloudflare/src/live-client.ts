@@ -51,7 +51,7 @@ async function post(stub: DurableObjectStub, url: string, headers: HeadersInit, 
 const roomHeaders = (ref: RoomRef) => ({ [ROOM_HEADER]: roomName(ref) });
 
 /** The `Cloudhal-Actor` header for the object `room` (signed; good for a minute). */
-async function actorHeader(secret: string, room: string, join: SignedJoin) {
+export async function actorHeader(secret: string, room: string, join: SignedJoin) {
   const key = await liveKey(secret, "actor");
   const value = await signActor(key, {
     actor: join.actor,
