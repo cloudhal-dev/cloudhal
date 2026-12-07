@@ -65,8 +65,12 @@ export const STANDARD_MANIFEST_FIELDS: Readonly<Record<string, unknown>> = {
         b("ANALYTICS", "analytics_engine", false),
         b("ANALYTICS_RL", "ratelimit", false),
         b("COMMENTS_RL", "ratelimit", false),
+        // #513: reader forms' mail (mailbox destinations, newsletter confirmations) and post limit
+        b("FORMS_EMAIL", "send_email", false),
+        b("FORMS_CONFIRM_EMAIL", "send_email", false),
+        b("FORMS_RL", "ratelimit", false),
       ],
-      vars: ["CLOUDHAL_SITE_ID", "CLOUDHAL_SITE_HOSTS"],
+      vars: ["CLOUDHAL_SITE_ID", "CLOUDHAL_SITE_HOSTS", "CLOUDHAL_FORMS_FROM"],
       secrets: SITE_SECRETS,
       cache: true,
     },

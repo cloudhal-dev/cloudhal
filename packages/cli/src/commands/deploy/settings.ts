@@ -5,6 +5,8 @@ import {
   type CommentsDeployment,
   DEFAULT_BEACON_RATE_LIMIT,
   DEFAULT_COMMENTS_RATE_LIMIT,
+  DEFAULT_FORMS_RATE_LIMIT,
+  type FormsDeployment,
   type ObservabilityDeployment,
   rateLimitNamespaceId,
   type SchedulerTicker,
@@ -44,6 +46,46 @@ export function commentsRateLimitDeployment(
     rateLimit: {
       namespaceId: o.namespaceId ?? rateLimitNamespaceId(name, "comments"),
       limit: o.limit ?? DEFAULT_COMMENTS_RATE_LIMIT,
+    },
+  };
+}
+
+/** `cloudhal.json` `forms` as the site Worker's config needs it (#513); `undefined` when absent. */
+export function formsDeployment(
+  cfg: Pick<ProjectConfig, "forms">,
+  name: string,
+): FormsDeployment | undefined {
+  const f = cfg.forms;
+  if (!f) return undefined;
+  const r = f.rateLimit;
+  const o = r && r !== true ? r : {};
+  const out: FormsDeployment = {
+    ...(f.mailFrom ? { mail: { from: f.mailFrom, ...(f.mailTo ? { to: f.mailTo } : {}) } } : {}),
+    ...(f.mailFrom && f.newsletter ? { newsletter: true } : {}),
+    ...(r
+      ? {
+          rateLimit: {
+            namespaceId: o.namespaceId ?? rateLimitNamespaceId(name, "forms"),
+            limit: o.limit ?? DEFAULT_FORMS_RATE_LIMIT,
+          },
+        }
+      : {}),
+  };
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** What `DeployResult.forms` reports (#513): which form bindings the site Worker got. */
+export function formsResult(
+  cfg: Pick<ProjectConfig, "forms">,
+  name: string,
+): Pick<DeployResult, "forms"> {
+  const f = formsDeployment(cfg, name);
+  if (!f) return {};
+  return {
+    forms: {
+      ...(f.mail ? { mail: f.mail.from, recipients: f.mail.to?.length ?? "any" } : {}),
+      ...(f.newsletter ? { newsletter: true } : {}),
+      ...(f.rateLimit ? { rateLimit: true } : {}),
     },
   };
 }

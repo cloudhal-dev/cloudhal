@@ -43,8 +43,12 @@ export function serviceTransport(
 }
 
 /**
- * The part of Cloudflare's `send_email` binding (`FORMS_EMAIL`, its `allowed_destination_addresses`
- * the owner's verified recipients) a mailbox destination uses.
+ * The part of Cloudflare's Email Service `send_email` binding (`env.FORMS_EMAIL.send(…)`) a mailbox
+ * destination uses, as the binding documents it
+ * (https://developers.cloudflare.com/email-service/api/send-emails/workers-api/): `replyTo` in
+ * camel case; an attachment's `content` a base64 string (or bytes), its MIME `type` and its
+ * `disposition`; custom headers only from Email Service's allowlist or named `X-…`, else the whole
+ * send is refused (`E_HEADER_NOT_ALLOWED`). The self-host SMTP sender takes the same message.
  */
 export interface FormMailBinding {
   send(message: {
@@ -54,8 +58,36 @@ export interface FormMailBinding {
     text: string;
     replyTo?: string;
     headers?: Record<string, string>;
-    attachments?: { filename: string; content: string; type: string }[];
+    attachments?: {
+      filename: string;
+      content: string;
+      type: string;
+      disposition: "attachment";
+    }[];
   }): Promise<unknown>;
+}
+
+/** UTF-8 text as base64, in chunks (a 64 KiB document never spreads past the call-stack limit). */
+export function base64Utf8(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+/**
+ * The delivery headers as mail headers: Email Service takes custom headers only as `X-…` (or from
+ * its allowlist, where `Auto-Submitted` is), so `Cloudhal-Delivery-Id` goes as
+ * `X-Cloudhal-Delivery-Id`. Webhooks keep the unprefixed names.
+ */
+export function mailHeaders(headers: Readonly<Record<string, string>>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(headers))
+    out[/^x-/i.test(name) ? name : `X-${name}`] = value;
+  // RFC 3834: auto-responders must not answer.
+  out["Auto-Submitted"] = "auto-generated";
+  return out;
 }
 
 /** Mail through a structured `send()` binding, one message per recipient. */
@@ -64,6 +96,7 @@ export function mailTransport(
   from: { readonly email: string; readonly name?: string },
 ): NonNullable<FormTransports["email"]> {
   return async (mail: FormMail, signal: AbortSignal) => {
+    const content = base64Utf8(mail.attachment.json);
     for (const to of mail.to) {
       signal.throwIfAborted();
       await binding.send({
@@ -72,13 +105,13 @@ export function mailTransport(
         subject: mail.subject,
         text: mail.text,
         ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
-        // RFC 3834: auto-responders must not answer.
-        headers: { ...mail.headers, "Auto-Submitted": "auto-generated" },
+        headers: mailHeaders(mail.headers),
         attachments: [
           {
             filename: mail.attachment.filename,
-            content: mail.attachment.json,
+            content,
             type: "application/json",
+            disposition: "attachment",
           },
         ],
       });

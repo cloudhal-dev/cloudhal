@@ -66,6 +66,7 @@ export const CONFIG_KEY_CLASSES: ConfigKeyTable = {
   placement: "deploy",
   search: "deploy", // only searchDeploymentOf
   agents: "deploy", // RFC-0056 §5: the site Worker's CLOUDHAL_ORIGIN_TRIAL; no Worker build reads it
+  forms: "deploy", // #513: the site Worker's FORMS_EMAIL, FORMS_CONFIRM_EMAIL, FORMS_RL and CLOUDHAL_FORMS_FROM
   media: {
     transform: { build: true, runtimeWith: "mediaTransformVar" },
     agentUploads: "deploy", // the admin Worker's CLOUDHAL_AGENT_UPLOADS

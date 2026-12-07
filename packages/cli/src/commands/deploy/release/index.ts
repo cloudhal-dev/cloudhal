@@ -45,7 +45,7 @@ import {
 } from "../prepare.ts";
 import { downgradeGuard } from "../schedules-guard.ts";
 import { attachedWorkers } from "../served-sites.ts";
-import { commentsResult } from "../settings.ts";
+import { commentsResult, formsResult } from "../settings.ts";
 import { shipWorkers } from "../ship.ts";
 import { deployDir } from "../state.ts";
 import { checkBuildKeys, checkProjectShape, checkTheme, checkWrangler } from "./checks.ts";
@@ -266,6 +266,7 @@ export async function deployRelease(options: DeployOptions): Promise<DeployResul
         ? { enabled: true, dataset: analytics.dataset, cron: settings.scheduler === "cron" }
         : { enabled: false },
       comments: commentsResult(comments, settings.scheduler),
+      ...formsResult(ctx.cfg, ctx.base.name),
       release: result,
     };
   }

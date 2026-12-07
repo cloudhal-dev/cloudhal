@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { type AgentsConfig, parseAgentsConfig } from "./config-agents.ts";
+import { type FormsConfig, parseFormsConfig } from "./config-forms.ts";
 import { parseSearchConfig, type SearchConfig } from "./config-search.ts";
 
 /**
@@ -162,6 +163,8 @@ export interface ProjectConfig {
   readonly search?: SearchConfig;
   /** What sites tell browser agents (RFC-0056 §5, `config-agents.ts`); absent = nothing. */
   readonly agents?: AgentsConfig;
+  /** Reader forms' mail and rate-limit bindings (RFC-0057, `config-forms.ts`); absent = none. */
+  readonly forms?: FormsConfig;
 }
 
 export const CONFIG_FILE = "cloudhal.json";
@@ -182,6 +185,7 @@ export const OWN_KEYS: ReadonlySet<string> = new Set([
   "placement",
   "search",
   "agents",
+  "forms",
 ]);
 
 const VITALS = [0, 1, 2, 5, 10, 20];
@@ -275,7 +279,7 @@ export function commentsAvailable(cfg: Pick<ProjectConfig, "comments">): boolean
   return cfg.comments?.available !== false;
 }
 
-function rateLimitOf(v: unknown): { rateLimit?: boolean | AnalyticsRateLimitConfig } {
+export function rateLimitOf(v: unknown): { rateLimit?: boolean | AnalyticsRateLimitConfig } {
   if (typeof v === "boolean") return { rateLimit: v };
   if (!v || typeof v !== "object" || Array.isArray(v)) return {};
   const o = v as Record<string, unknown>;
@@ -346,6 +350,7 @@ export async function readProjectConfig(projectDir: string): Promise<ProjectConf
   const observability = parseObservabilityConfig(cfg.observability);
   const search = parseSearchConfig(cfg.search);
   const agents = parseAgentsConfig(cfg.agents);
+  const forms = parseFormsConfig(cfg.forms);
   const sites = parseSites(cfg.siteId, cfg.sites);
   return {
     siteId: cfg.siteId,
@@ -365,6 +370,7 @@ export async function readProjectConfig(projectDir: string): Promise<ProjectConf
     ...(cfg.placement === "smart" ? { placement: "smart" as const } : {}),
     ...(search ? { search } : {}),
     ...(agents ? { agents } : {}),
+    ...(forms ? { forms } : {}),
   };
 }
 

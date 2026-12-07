@@ -72,7 +72,7 @@ import {
 import { deployRelease } from "./deploy/release/index.ts";
 import { downgradeGuard } from "./deploy/schedules-guard.ts";
 import { attachedWorkers } from "./deploy/served-sites.ts";
-import { commentsResult } from "./deploy/settings.ts";
+import { commentsResult, formsResult } from "./deploy/settings.ts";
 import { shipWorkers } from "./deploy/ship.ts";
 import { resolveSkillsDir } from "./mcp.ts";
 
@@ -177,6 +177,7 @@ export async function deploy(options: DeployOptions): Promise<DeployResult> {
         ? { enabled: true, dataset: analytics.dataset, cron: settings.scheduler === "cron" }
         : { enabled: false },
       comments: commentsResult(comments, settings.scheduler),
+      ...formsResult(cfg, ctx.base.name),
     };
   }
 

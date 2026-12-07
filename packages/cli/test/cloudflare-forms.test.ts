@@ -5,14 +5,20 @@
  * site key for `form.1.js` and is served with Turnstile's CSP; other pages keep the site's own. A
  * post with a token is answered as a Turnstile post (without a stored secret it fails closed,
  * siteverify is never asked), and a post with no proof is refused, never taken as `no-script`.
+ *
+ * #513: the Worker is configured as `cloudhal deploy` writes `cloudhal.json` `forms` (`FORMS_EMAIL`
+ * locked to the sender, `CLOUDHAL_FORMS_FROM`), and a mailbox destination's message goes through
+ * the binding as Email Service takes it (base64 attachment, `X-` headers): the post is delivered.
  */
 import { mkdtemp, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { issueChallenge } from "@cloudhal/comments";
 import type { Site } from "@cloudhal/core-contracts";
 import { copySite, SiteGraphStore } from "@cloudhal/core-ts";
 import { openLocalStore } from "@cloudhal/core-ts/local";
+import { deriveFormKeys } from "@cloudhal/forms";
 import { SqlFormStore } from "@cloudhal/forms/sql";
 import { TEST_FORMS_KEY } from "@cloudhal/forms/testing";
 import { migrate, migrations } from "@cloudhal/storage";
@@ -31,6 +37,7 @@ const PURGE_TOKEN = "forms-test-purge-token";
 const HOST = "edge.example";
 const SITE_KEY = "0x4AAAAAAAformtest";
 const PATH = "/write-to-us";
+const FROM = "forms@edge.example";
 const human = { kind: "human" as const, id: "user_cfforms0001", name: "Halil" };
 
 describe("Site Worker reader forms on workerd (RFC-0057 §5)", () => {
@@ -38,6 +45,7 @@ describe("Site Worker reader forms on workerd (RFC-0057 §5)", () => {
   let projectDir: string;
   let siteId: string;
   let ref: string;
+  let forms: SqlFormStore;
   let harness: ReturnType<typeof createTestHarness>;
   let ip = 10;
   /** A fresh client address per post (the isolate's limiter counts per client). */
@@ -53,6 +61,8 @@ describe("Site Worker reader forms on workerd (RFC-0057 §5)", () => {
       name: "forms-test",
       siteId,
       databaseId: "00000000-0000-0000-0000-00000000f0f5",
+      // what `cloudhal.json` `forms: { mailFrom }` gives the site Worker (#513)
+      forms: { mail: { from: FROM } },
     });
     await writeWranglerConfig(
       siteConfigPath(projectDir),
@@ -118,7 +128,7 @@ describe("Site Worker reader forms on workerd (RFC-0057 §5)", () => {
     ref = `${page.id}:sec_formtest01:f`;
     const snap = await remote.createSnapshot(siteId, { actor: human, reason: "publish" });
     await remote.publish((await remote.getSite(siteId)) as Site, snap.id);
-    const forms = new SqlFormStore(sql);
+    forms = new SqlFormStore(sql);
     await forms.putSettings(
       siteId,
       { enabled: true, protection: "turnstile", turnstileSiteKey: SITE_KEY },
@@ -171,5 +181,49 @@ describe("Site Worker reader forms on workerd (RFC-0057 §5)", () => {
     const bare = await post(message);
     expect(bare.status).toBe(403);
     expect(await bare.json()).toMatchObject({ error: "script_required" });
+  });
+
+  it("delivers a mailbox destination's message through FORMS_EMAIL (#513)", async () => {
+    const before = await forms.settings(siteId);
+    await forms.putSettings(
+      siteId,
+      {
+        protection: "pow",
+        destinations: [
+          {
+            id: "dst_mailbox00001",
+            provider: "mailbox",
+            label: "Inbox",
+            forms: "all",
+            to: ["owner@edge.example"],
+          },
+        ],
+      },
+      before.rev,
+      human.id,
+    );
+    // a settings change purges the site, which also drops the isolate's memoised settings
+    const purged = await get("/__cloudhal/purge", {
+      method: "POST",
+      headers: { authorization: `Bearer ${PURGE_TOKEN}` },
+    });
+    expect(purged.status, await purged.clone().text()).toBe(200);
+    const keys = await deriveFormKeys(TEST_FORMS_KEY);
+    const { challenge } = await issueChallenge(keys.pow, {
+      siteId,
+      target: ref,
+      kind: "form",
+      bits: 0,
+      now: new Date(Date.now() - 10_000),
+    });
+    const res = await post({
+      _form: ref,
+      _id: "fsub_mailboxtest00000000",
+      _challenge: challenge,
+      _solution: "0",
+      message: "Hello, şöyle ✓",
+    });
+    expect(res.status, await res.clone().text()).toBe(201);
+    expect(await res.json()).toMatchObject({ status: "received" });
   });
 });

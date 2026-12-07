@@ -82,6 +82,41 @@ export interface CommentsDeployment {
   readonly rateLimit?: { readonly namespaceId: string; readonly limit: number };
 }
 
+/**
+ * What the site Worker's config needs for reader forms (#513, `cloudhal.json` `forms`): the mail
+ * bindings and their sender, and the posts' Rate Limiting binding. Forms work without any of it
+ * (webhooks need nothing more than `CLOUDHAL_FORMS_KEY`).
+ */
+export interface FormsDeployment {
+  /** `FORMS_EMAIL` for mailbox destinations: locked to `from`, and to `to` when given. */
+  readonly mail?: { readonly from: string; readonly to?: readonly string[] };
+  /** `FORMS_CONFIRM_EMAIL` for newsletter confirmations (RFC-0057 §8): locked to the sender only. */
+  readonly newsletter?: boolean;
+  readonly rateLimit?: { readonly namespaceId: string; readonly limit: number };
+}
+
+/** Reader forms' bindings (#513). */
+export const FORMS_MAIL_BINDING = "FORMS_EMAIL";
+export const FORMS_CONFIRM_BINDING = "FORMS_CONFIRM_EMAIL";
+export const FORMS_RATE_LIMIT_BINDING = "FORMS_RL";
+/** Form posts per client per 60 s per Cloudflare location, unless cloudhal.json says otherwise. */
+export const DEFAULT_FORMS_RATE_LIMIT = 10;
+
+/** The `send_email` bindings of reader forms: mailbox destinations, newsletter confirmations. */
+function formsMailBindings(f: FormsDeployment | undefined) {
+  if (!f?.mail) return [];
+  const sender = { allowed_sender_addresses: [f.mail.from] };
+  return [
+    {
+      name: FORMS_MAIL_BINDING,
+      ...sender,
+      ...(f.mail.to?.length ? { allowed_destination_addresses: [...f.mail.to] } : {}),
+    },
+    // RFC-0057 §8: the reader's own address, so no recipient lock; kit words and a link only.
+    ...(f.newsletter ? [{ name: FORMS_CONFIRM_BINDING, ...sender }] : []),
+  ];
+}
+
 /** The comment submissions' Rate Limiting binding name (RFC-0007 §6.5). */
 export const COMMENTS_RATE_LIMIT_BINDING = "COMMENTS_RL";
 /** Submissions per client per 60 s per Cloudflare location, unless cloudhal.json says otherwise. */
@@ -113,7 +148,7 @@ export const DEFAULT_BEACON_RATE_LIMIT = 120;
  */
 export function rateLimitNamespaceId(
   dataset: string,
-  kind: "beacon" | "comments" = "beacon",
+  kind: "beacon" | "comments" | "forms" = "beacon",
 ): string {
   let h = 0x811c9dc5;
   for (const ch of new TextEncoder().encode(`cloudhal-${kind}:${dataset}`)) {
@@ -193,6 +228,8 @@ export function siteWorkerConfig(
     observability?: ObservabilityDeployment;
     /** RFC-0056 §5: `cloudhal.json` `agents` (the origin-trial token, `CLOUDHAL_ORIGIN_TRIAL`). */
     agents?: AgentsConfig;
+    /** #513: reader forms' mail and rate-limit bindings (`cloudhal.json` `forms`). */
+    forms?: FormsDeployment;
   },
 ) {
   const a = n.analytics;
@@ -220,7 +257,18 @@ export function siteWorkerConfig(
           },
         ]
       : []),
+    // Optional cross-isolate form post limit (#513), keyed by `formRateLimitKey`.
+    ...(n.forms?.rateLimit
+      ? [
+          {
+            name: FORMS_RATE_LIMIT_BINDING,
+            namespace_id: n.forms.rateLimit.namespaceId,
+            simple: { limit: n.forms.rateLimit.limit, period: 60 },
+          },
+        ]
+      : []),
   ];
+  const sendEmail = formsMailBindings(n.forms);
   return {
     $schema: "node_modules/wrangler/config-schema.json",
     name: workerNames(n).site,
@@ -231,6 +279,7 @@ export function siteWorkerConfig(
     // Analytics (RFC-0006 §4): one write binding; the dataset is created on its first write.
     ...(a ? { analytics_engine_datasets: [{ binding: "ANALYTICS", dataset: a.dataset }] } : {}),
     ...(ratelimits.length > 0 ? { ratelimits } : {}),
+    ...(sendEmail.length > 0 ? { send_email: sendEmail } : {}),
     ...searchBinding(n.search),
     vars: {
       ...(n.siteIds && n.siteIds.length > 0
@@ -249,6 +298,7 @@ export function siteWorkerConfig(
         ? { CLOUDHAL_REDIRECT_HOSTS: redirects.join(","), CLOUDHAL_REDIRECT_TO: n.domain }
         : {}),
       ...originTrialVars(n.agents),
+      ...(n.forms?.mail ? { CLOUDHAL_FORMS_FROM: n.forms.mail.from } : {}),
     },
     ...customDomain(n.domain, [...(n.domains ?? []), ...redirects]),
     // Workers Cache: published pages are cached until a publish purges `cloudhal-site-<id>`.
