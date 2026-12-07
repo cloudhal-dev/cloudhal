@@ -1,8 +1,11 @@
 import { isIP } from "node:net";
 import { type ServerType, serve } from "@hono/node-server";
 import type { CloudhalApi } from "./app.ts";
+import { listenForUpgrades, type NodeLive } from "./node-live.ts";
 import { CLIENT_ADDRESS_HEADER } from "./tokens.ts";
 
+export { MemoryLiveRooms, type MemoryLiveRoomsOptions } from "./live/memory-rooms.ts";
+export { type NodeLive, nodeLive } from "./node-live.ts";
 export { CLIENT_ADDRESS_HEADER } from "./tokens.ts";
 
 export interface ServeNodeOptions {
@@ -18,6 +21,11 @@ export interface ServeNodeOptions {
    * any origin and any address.
    */
   readonly trustProxy?: boolean | undefined;
+  /**
+   * RFC-0058 §2: the in-process live rooms (`nodeLive()`, also passed to `createApi` as `liveHub`
+   * and `live`). With them the server takes WebSocket upgrades, which reach the app as requests.
+   */
+  readonly live?: NodeLive | undefined;
 }
 
 /**
@@ -39,6 +47,7 @@ export function serveNode(
         resolve({ server, port: info.port });
       },
     );
+    if (options.live) listenForUpgrades(server, (request, env) => fetch(request, env));
   });
 }
 

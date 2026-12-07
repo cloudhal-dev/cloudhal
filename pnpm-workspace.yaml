@@ -53,6 +53,9 @@ catalog:
   "@lezer/highlight": 1.2.5
   hono: ^4.13.22
   "@hono/node-server": ^2.1.11
+  # RFC-0058 A5: WebSockets on Node (`@cloudhal/api/node`'s live rooms); exact, the override's floor
+  ws: 8.23.1
+  "@types/ws": 8.18.2
   better-auth: 1.7.29
   # Better Auth's own query builder; @cloudhal/api wraps its SQLite transactions (#342)
   kysely: ^0.29.6
@@ -110,9 +113,9 @@ minimumReleaseAgeExclude:
 # other undici 7.x in the tree is already 7.30.1+. Remove when Miniflare 4 is no longer pinned.
 # ws 8.x below 8.23.0 answers pings without bound (GHSA-37g9-w4hg-h9qr, Dependabot alert #46,
 # 2026-12-01). Miniflare (4.20260730.0 and the 5.x betas) pins ws 8.21.0 and
-# @cloudflare/vite-plugin 1.70.2 pins 8.22.0 exactly; their latest releases still do. Nothing in
-# Cloudhal imports ws, and these are dev and test tools only. Remove when `pnpm why -r ws` shows
-# nothing below 8.23.0 without it.
+# @cloudflare/vite-plugin 1.70.2 pins 8.22.0 exactly; their latest releases still do. Those are dev
+# and test tools only; Cloudhal's own import of ws (`@cloudhal/api/node`, RFC-0058 A5) is the
+# catalog's 8.23.1. Remove when `pnpm why -r ws` shows nothing below 8.23.0 without it.
 overrides:
   "sharp@<0.35.5": 0.35.5
   "undici@<7.30.1": 7.30.2

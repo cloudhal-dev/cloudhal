@@ -2,7 +2,9 @@
  * RFC-0058 A4 on real workerd (wrangler's test harness): people join a page's `WorkspaceRoom` and
  * see each other's presence, the room's roll-up reaches the `SiteLobby`, a room woken from
  * hibernation keeps everyone, and build events reach a Build view stream as the page room's
- * `build` frames (also when posted through the old `BuildRoom`).
+ * `build` frames (also when posted through the old `BuildRoom`). Phase A5: the objects refuse a
+ * forged actor and a used join token, and the server-sent events fallback (`durableLiveHub`)
+ * relays the room's frames and carries frames up.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,9 +82,15 @@ describe("live rooms on workerd (RFC-0058 A4)", () => {
   let harness: ReturnType<typeof createTestHarness>;
 
   beforeAll(async () => {
+    // A generated session secret (never a fixed one in a fixture).
+    const secret = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
     harness = createTestHarness({
       root,
-      workers: [{ configPath: path.join(root, "wrangler.jsonc") }],
+      workers: [
+        { configPath: path.join(root, "wrangler.jsonc"), secrets: { BETTER_AUTH_SECRET: secret } },
+      ],
     });
     await harness.listen();
   }, 300_000);
@@ -157,6 +165,75 @@ describe("live rooms on workerd (RFC-0058 A4)", () => {
       (f) => f.kind === "presenceDelta" && f.remove.some((k) => k.actorId === ADA.id),
     );
     for (const c of [bob, late, list]) c.ws.close(1000);
+  }, 60_000);
+
+  it("refuses a forged actor and a used join token (A5)", async () => {
+    const forged = await harness.fetch(`${ORIGIN}/room/connect?${query(ADA)}&forge=1`, {
+      headers: { upgrade: "websocket" },
+    });
+    expect(forged.status).toBe(401);
+    await forged.body?.cancel();
+    const lobbyForged = await harness.fetch(`${ORIGIN}/lobby/connect?${query(ADA)}&forge=1`, {
+      headers: { upgrade: "websocket" },
+    });
+    expect(lobbyForged.status).toBe(401);
+    await lobbyForged.body?.cancel();
+    const jti = crypto.randomUUID();
+    const first = await open(`/room/connect?${query(ADA)}&jti=${jti}`);
+    const again = await harness.fetch(`${ORIGIN}/room/connect?${query(ADA)}&jti=${jti}`, {
+      headers: { upgrade: "websocket" },
+    });
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ error: "join_token_used" });
+    first.ws.close(1000);
+  }, 60_000);
+
+  it("relays a room over the server-sent events fallback, frames up and down (A5)", async () => {
+    const res = await harness.fetch(`${ORIGIN}/hub/stream?${query(BOB)}`);
+    const reader = (res.body as unknown as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const nextLine = async (): Promise<Frame & { conn?: string }> => {
+      for (;;) {
+        const nl = buffer.indexOf("\n");
+        if (nl >= 0) {
+          const text = buffer.slice(0, nl);
+          buffer = buffer.slice(nl + 1);
+          return JSON.parse(text) as Frame & { conn?: string };
+        }
+        const { value, done } = await reader.read();
+        if (done) throw new Error("stream ended");
+        buffer += decoder.decode(value, { stream: true });
+      }
+    };
+    const { conn } = await nextLine();
+    expect(conn).toMatch(/^[0-9a-f-]{36}$/);
+    const post = (body: string, as: LiveActor = BOB) =>
+      harness.fetch(`${ORIGIN}/hub/frame?${query(as)}&conn=${conn}`, { method: "POST", body });
+    const hello = await post(JSON.stringify({ schemaVersion: 1, kind: "hello" }));
+    expect(hello.status).toBe(204);
+    // The room's batch with Bob's own arrival may come first.
+    let early = await nextLine();
+    while (early.kind !== "welcome") early = await nextLine();
+    // Another person cannot write into Bob's connection.
+    const other = await post(JSON.stringify({ schemaVersion: 1, kind: "hello" }), ADA);
+    expect(other.status).toBe(404);
+    await other.body?.cancel();
+    expect((await post("ping")).status).toBe(204);
+    const moved = await post(
+      JSON.stringify({
+        schemaVersion: 1,
+        kind: "presence",
+        at: { siteId: SITE, node: { kind: "page", id: PAGE }, field: "title" },
+        activity: "editing",
+      }),
+    );
+    expect(moved.status).toBe(204);
+    for (;;) {
+      const line = await nextLine();
+      if (line.kind === "presenceDelta" && line.upsert.some((p) => p.at.field === "title")) break;
+    }
+    await reader.cancel();
   }, 60_000);
 
   it("streams build events from the page room to the Build view, also through BuildRoom", async () => {

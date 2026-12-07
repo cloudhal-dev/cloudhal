@@ -6,8 +6,11 @@
  * - Every request names its object: `Cloudhal-Room: <siteId>:<kind>:<nodeId>` for a room,
  *   `Cloudhal-Site: <siteId>` for a lobby. The objects never read `ctx.id.name`, which a forwarded
  *   request on a workerd cluster may lack (workerd#9017).
- * - The Worker authenticates; the objects trust the actor it sends (`Cloudhal-Actor`) and never
- *   read cookies. Only the Worker holds the bindings.
+ * - The Worker authenticates; the objects trust only the actor it signs (`Cloudhal-Actor`, phase
+ *   A5: `@cloudhal/core-ts/live`'s `signActor`, HMAC under a key derived from `BETTER_AUTH_SECRET`,
+ *   naming the room and expiring after a minute) and never read cookies. An unsigned, forged,
+ *   expired or other room's header is refused (401 `actor_unsigned`). Only the Worker holds the
+ *   bindings.
  * - Bodies are checked with the precompiled `live-frame` validator (hard rule 6), by placing the
  *   actor, locator or presence in a frame of the contract.
  */
@@ -17,18 +20,35 @@ import {
   type LiveActor,
   type LiveLocator,
 } from "@cloudhal/core-contracts";
-import type { LiveRun, NodeRollup, ToolCall } from "@cloudhal/core-ts/live";
+import {
+  type LiveAccess,
+  type LiveRun,
+  liveKey,
+  type NodeRollup,
+  type SignedActor,
+  type ToolCall,
+  verifyActor,
+} from "@cloudhal/core-ts/live";
+
+export type { LiveAccess } from "@cloudhal/core-ts/live";
 
 export const ROOM_HEADER = "cloudhal-room";
 export const SITE_HEADER = "cloudhal-site";
-/** The actor as base64url JSON (names may be any language; headers are bytes). */
+/** The signed actor (`SignedActor`: actor, access, room, expiry; a join's token id and connection). */
 export const ACTOR_HEADER = "cloudhal-actor";
-/** `edit` or `view` (§2's admission); view when absent. */
-export const ACCESS_HEADER = "cloudhal-access";
 
 export const ROOM_PATHS = {
-  /** `GET`, WebSocket upgrade: a person joins (`Cloudhal-Actor`, `Cloudhal-Access`). */
+  /**
+   * `GET`, WebSocket upgrade: a person joins (`Cloudhal-Actor` with `jti`, taken once, `conn` and
+   * `until`, the 15-minute rejoin).
+   */
   connect: "/connect",
+  /**
+   * `POST`, a client frame of a server-sent events connection (the fallback): the body as the
+   * socket would carry it, `ping` included; `Cloudhal-Actor` names the `conn`, which must be the
+   * actor's. 204, 404 `connection_unknown`, 429 `slow_down` (`retryAfterMs`).
+   */
+  frames: "/frames",
   /** `GET` upgrade: a build listener (the Build view's stream). `POST` `BuildBody`: an event. */
   build: "/build",
   /** `POST` `TouchBody`: an agent's tool call on the node. */
@@ -54,7 +74,6 @@ export const ROOM_ORIGIN = "https://workspace-room";
 export const LOBBY_ORIGIN = "https://site-lobby";
 
 export type LiveNodeKind = LiveLocator["node"]["kind"];
-export type LiveAccess = "edit" | "view";
 
 /** One room: a node of a site. */
 export interface RoomRef {
@@ -179,7 +198,7 @@ export function isRollup(body: unknown): body is NodeRollup {
   return isPresenceList(b.presence);
 }
 
-/** The actor header's value. */
+/** An actor as unsigned base64url JSON (test fixtures pass one in a query). */
 export function encodeActor(actor: LiveActor): string {
   const bytes = new TextEncoder().encode(JSON.stringify(actor));
   let binary = "";
@@ -187,7 +206,7 @@ export function encodeActor(actor: LiveActor): string {
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
-/** Reads the actor header; nothing when it is missing or not an actor of the contract. */
+/** Reads `encodeActor`'s value; nothing when it is missing or not an actor of the contract. */
 export function decodeActor(header: string | null): LiveActor | undefined {
   if (!header || header.length > MAX_ACTOR_HEADER) return undefined;
   try {
@@ -203,5 +222,27 @@ export function decodeActor(header: string | null): LiveActor | undefined {
   }
 }
 
-export const readAccess = (header: string | null): LiveAccess =>
-  header === "edit" ? "edit" : "view";
+/** The person a join or a fallback frame is for, as the Worker decided it. */
+export interface SignedJoin {
+  actor: LiveActor;
+  access: LiveAccess;
+  /** The connection (the Worker chooses it, so the fallback's frames can name it). */
+  conn: string;
+  /** A join's token id (the object takes it once) and when the connection must rejoin. */
+  jti?: string;
+  until?: number;
+}
+
+/**
+ * The signed actor of a request to the object `room`, or nothing when the header is missing,
+ * forged, expired or another room's, or the object has no secret to check it with.
+ */
+export async function readSigned(
+  request: Request,
+  room: string,
+  secret: string | undefined,
+): Promise<SignedActor | undefined> {
+  if (!secret || secret.length < 32) return undefined;
+  const key = await liveKey(secret, "actor");
+  return verifyActor(key, request.headers.get(ACTOR_HEADER), room, Date.now());
+}

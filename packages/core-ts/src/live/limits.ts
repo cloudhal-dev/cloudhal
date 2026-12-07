@@ -34,6 +34,10 @@ export const LOBBY_NODE_TTL_MS = 150_000;
 export const FRAME_ITEMS = 1_000;
 /** The largest client frame a room parses (§10). */
 export const MAX_CLIENT_FRAME_BYTES = 256 * 1024;
+/** Client frames one connection may send per second (§10); past it `slow_down`, then 1008. */
+export const CLIENT_FRAMES_PER_SECOND = 30;
+/** How often a list past the lobby's cap polls `GET …/live` (§2). */
+export const LOBBY_POLL_MS = 15_000;
 
 /** The runtime batches outgoing frames this often (§2). */
 export const FLUSH_MS = 50;

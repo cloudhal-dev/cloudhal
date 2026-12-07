@@ -9,21 +9,18 @@
  * next push, deleted when the node empties or expires), so a lobby woken from hibernation still
  * knows what its lists were sent and can remove it later. Like the room, it answers pings without
  * waking, batches frames every 50 ms and wakes on the alarm to expire nodes whose room went quiet.
+ * Lists join like people join rooms (phase A5): a signed actor, a token taken once, the 15-minute
+ * rejoin and the frame rate (`ConnGuard`).
  */
 import {
   LOBBY_CONNECTION_CAP,
   LobbyRollup,
+  lobbyKey,
   type NodeRollup,
   parseClientFrame,
 } from "@cloudhal/core-ts/live";
-import {
-  ACTOR_HEADER,
-  decodeActor,
-  isRollup,
-  isSiteId,
-  LOBBY_PATHS,
-  SITE_HEADER,
-} from "./live-protocol.ts";
+import { ConnGuard } from "./live-conns.ts";
+import { isRollup, isSiteId, LOBBY_PATHS, readSigned, SITE_HEADER } from "./live-protocol.ts";
 import {
   attach,
   attachmentOf,
@@ -62,9 +59,16 @@ export class SiteLobby {
   #lobby: LobbyRollup | undefined;
   readonly #stored = new Set<string>();
   readonly #pacer: Pacer;
+  readonly #guard = new ConnGuard();
+  readonly #secret: string | undefined;
 
-  constructor(state: DurableObjectState, _env: unknown, runtime = workerdRuntime) {
+  constructor(
+    state: DurableObjectState,
+    env: { BETTER_AUTH_SECRET?: string } | undefined,
+    runtime = workerdRuntime,
+  ) {
     this.state = state;
+    this.#secret = env?.BETTER_AUTH_SECRET;
     this.#runtime = runtime;
     this.#pacer = new Pacer(state.storage, () => this.#tick());
     autoRespond(state, runtime);
@@ -91,6 +95,7 @@ export class SiteLobby {
     const lobby = this.#lobby;
     const a = attachmentOf(ws);
     if (!lobby || !a || typeof message !== "string") return;
+    if (this.#guard.admit(ws, a.connId).kind !== "ok") return;
     const parsed = parseClientFrame(message);
     if (!parsed.ok || parsed.frame.kind !== "hello") return;
     const welcome = lobby.welcome();
@@ -99,6 +104,8 @@ export class SiteLobby {
   }
 
   webSocketClose(ws: WebSocket, code: number): void {
+    const a = attachmentOf(ws);
+    if (a) this.#guard.forget(a.connId);
     closeQuietly(ws, code);
   }
 
@@ -119,15 +126,25 @@ export class SiteLobby {
     this.#pacer.at(lobby.nextWake());
   }
 
-  #connect(request: Request): Response {
+  async #connect(request: Request): Promise<Response> {
     if (!isUpgrade(request)) return problem(426, "websocket_expected");
-    const actor = decodeActor(request.headers.get(ACTOR_HEADER));
-    if (!actor) return problem(400, "actor_invalid");
+    const room = lobbyKey(this.#siteId as string);
+    const signed = await readSigned(request, room, this.#secret);
+    if (!signed?.conn) return problem(401, "actor_unsigned");
+    if (!this.#guard.takeJoin(signed.jti)) return problem(409, "join_token_used");
     if (this.state.getWebSockets().length >= LOBBY_CONNECTION_CAP) return refuseFull(this.#runtime);
     const [client, server] = this.#runtime.pair();
-    this.state.acceptWebSocket(server, [`a:${actor.id}`, "r:list"]);
+    const { actor, conn } = signed;
+    this.state.acceptWebSocket(server, [`a:${actor.id}`, "r:list", `c:${conn}`]);
     const seq = this.#lobby?.seq ?? 0;
-    attach(server, { actorId: actor.id, connId: crypto.randomUUID(), lastAck: seq });
+    attach(server, {
+      actorId: actor.id,
+      connId: conn,
+      lastAck: seq,
+      access: "view",
+      ...(signed.until ? { until: signed.until } : {}),
+    });
+    this.#pacer.soon();
     return this.#runtime.upgrade(client);
   }
 
@@ -159,11 +176,13 @@ export class SiteLobby {
     if (!lobby) return;
     const frames = lobby.flush();
     const last = frames.at(-1)?.seq ?? 0;
+    const lists = this.state.getWebSockets();
     sendFrames(
-      this.state.getWebSockets(),
+      lists,
       frames.map((f) => JSON.stringify(f)),
       last,
     );
+    const rejoin = this.#guard.rejoins(lists);
     // Nodes the flush expired leave storage too.
     const live = new Set(lobby.nodes().map(nodeKey));
     for (const key of [...this.#stored]) {
@@ -171,6 +190,11 @@ export class SiteLobby {
       this.state.storage.kv.delete(key);
       this.#stored.delete(key);
     }
-    this.#pacer.at(lobby.nextWake());
+    const wake = lobby.nextWake();
+    this.#pacer.at(
+      wake === undefined || rejoin.wake === undefined
+        ? (wake ?? rejoin.wake)
+        : Math.min(wake, rejoin.wake),
+    );
   }
 }

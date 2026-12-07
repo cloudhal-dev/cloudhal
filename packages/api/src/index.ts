@@ -47,6 +47,15 @@ export {
 export type { ActorResolver, ApiDeps, FormsDeps } from "./context.ts";
 export { EMAIL_MAX_LENGTH, isEmailAddress, isMailAddress } from "./email.ts";
 export type { ApiErrorBody } from "./errors.ts";
+export type {
+  LiveHub,
+  LiveJoin,
+  LiveNodeKind,
+  LiveRoomRef,
+  LiveSender,
+  LiveStream,
+  LiveTarget,
+} from "./live/hub.ts";
 export { MailError, type MailMessage, type MailSender } from "./mail.ts";
 export { oauthClientsPruneJob } from "./oauth-prune-job.ts";
 export {

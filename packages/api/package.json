@@ -49,7 +49,8 @@
     "@cloudhal/agent-runtime": "workspace:*",
     "@cloudhal/mcp-server": "workspace:*",
     "@cloudhal/astro-renderer": "workspace:*",
-    "@cloudhal/schedules": "workspace:*"
+    "@cloudhal/schedules": "workspace:*",
+    "ws": "catalog:"
   },
   "peerDependencies": {
     "@hono/node-server": "^2.0.0",
@@ -68,6 +69,7 @@
     "@hono/node-server": "catalog:",
     "@types/better-sqlite3": "catalog:",
     "@types/node": "catalog:",
+    "@types/ws": "catalog:",
     "better-sqlite3": "catalog:",
     "miniflare": "catalog:",
     "typescript": "catalog:",

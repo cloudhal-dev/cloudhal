@@ -224,6 +224,12 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   // RFC-0058 §11: the live workspace's level (operational; a rollback never changes it)
   ["GET", `${S}/live/settings`, "site:settings"],
   ["PUT", `${S}/live/settings`, "site:settings"],
+  // RFC-0058 §2 (A5): rooms and the lobby; the node is checked to be the site's (`routes/live.ts`)
+  ["GET", `${S}/live`, "content:read"],
+  ["POST", `${S}/live/join`, "content:read"],
+  ["GET", `${S}/live/:kind/:nodeId`, "content:read"],
+  ["POST", `${S}/live/:kind/:nodeId/join`, "content:read"],
+  ["POST", `${S}/live/:kind/:nodeId/frames`, "content:read"],
   ["POST", `${S}/ai/commands`, "ai:invoke"],
   // RFC-0020 §6: Studio's Build chat changes a page draft (and counts as an AI command).
   ["POST", `${S}/ai/build/:pageId`, "content:write"],

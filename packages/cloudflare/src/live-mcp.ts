@@ -7,9 +7,11 @@
  * - `closeRun` asks the lobby where the run shows and closes it in those rooms, in parallel.
  * - `room` and `lobby` read `GET /state`; an answer that is not the expected shape is an error.
  */
+import type { LiveHub } from "@cloudhal/api";
 import type { LiveRooms, LobbyView, RoomView } from "@cloudhal/mcp-server/tools";
 import { createDurableBuildHub } from "./build-rooms.ts";
 import { closeRoomRun, lobbyState, roomState, touchRoom } from "./live-client.ts";
+import { durableLiveHub } from "./live-hub.ts";
 
 function isView(body: unknown, list: "presence" | "nodes"): boolean {
   if (typeof body !== "object" || body === null) return false;
@@ -49,14 +51,33 @@ export function durableLiveRooms(
 
 /**
  * The live parts of the admin Worker's API (RFC-0020 §6, RFC-0058 §2): build events as frames of
- * the page's room, and the rooms agents' MCP calls touch.
+ * the page's room, the rooms agents' MCP calls touch, and Studio's `/live` connections, whose join
+ * tokens and signed actor headers derive their keys from `BETTER_AUTH_SECRET`.
  */
 export function liveDeps(env: {
   ROOMS?: DurableObjectNamespace;
   LOBBIES?: DurableObjectNamespace;
-}): { build?: ReturnType<typeof createDurableBuildHub>; live?: LiveRooms } {
+  BETTER_AUTH_SECRET?: string;
+}): {
+  build?: ReturnType<typeof createDurableBuildHub>;
+  live?: LiveRooms;
+  liveHub?: LiveHub;
+  liveSecret?: string;
+} {
+  const secret = env.BETTER_AUTH_SECRET;
+  const both = env.ROOMS && env.LOBBIES ? { rooms: env.ROOMS, lobbies: env.LOBBIES } : undefined;
   return {
     ...(env.ROOMS ? { build: createDurableBuildHub(env.ROOMS) } : {}),
-    ...(env.ROOMS && env.LOBBIES ? { live: durableLiveRooms(env.ROOMS, env.LOBBIES) } : {}),
+    ...(both ? { live: durableLiveRooms(both.rooms, both.lobbies) } : {}),
+    ...(both && secret && secret.length >= 32
+      ? {
+          liveHub: durableLiveHub({
+            ROOMS: both.rooms,
+            LOBBIES: both.lobbies,
+            BETTER_AUTH_SECRET: secret,
+          }),
+          liveSecret: secret,
+        }
+      : {}),
   };
 }

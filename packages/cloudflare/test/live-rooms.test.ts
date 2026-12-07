@@ -15,7 +15,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectLobby, connectRoom, lobbyState, roomState, touchRoom } from "../src/live-client.ts";
 import { SiteLobby } from "../src/site-lobby.ts";
 import { WorkspaceRoom } from "../src/workspace-room.ts";
-import { FakeNamespace, type FakeSocket, fakeRuntime, type TestFrame } from "./live-fakes.ts";
+import {
+  FakeNamespace,
+  type FakeSocket,
+  fakeRuntime,
+  joinAs,
+  type TestFrame,
+} from "./live-fakes.ts";
 
 const SITE = "site_01HZX8K3Q9";
 const PAGE = "page_01J0CD34EF";
@@ -48,17 +54,25 @@ const at = (extra: Partial<LiveLocator> = {}): LiveLocator => ({
   ...extra,
 });
 
+/** A generated session secret per run (never a fixed one in code). */
+const SECRET = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
+  b.toString(16).padStart(2, "0"),
+).join("");
+
 function setup() {
-  const lobbies = new FakeNamespace((state) => new SiteLobby(state, {}, fakeRuntime));
+  const lobbies = new FakeNamespace(
+    (state, env) => new SiteLobby(state, env as never, fakeRuntime),
+  );
+  lobbies.env = { BETTER_AUTH_SECRET: SECRET };
   const rooms = new FakeNamespace(
     (state, env) => new WorkspaceRoom(state, env as never, fakeRuntime),
   );
-  rooms.env = { LOBBIES: lobbies.asNamespace() };
+  rooms.env = { LOBBIES: lobbies.asNamespace(), BETTER_AUTH_SECRET: SECRET };
   return { rooms, lobbies, ns: rooms.asNamespace(), lns: lobbies.asNamespace() };
 }
 
 async function join(rooms: DurableObjectNamespace, actor: LiveActor): Promise<FakeSocket> {
-  const res = await connectRoom(rooms, ref, { actor, access: "edit" });
+  const res = await connectRoom(rooms, ref, joinAs(actor), SECRET);
   expect(res.status).toBe(101);
   const ws = res.webSocket as unknown as FakeSocket;
   ws.accept();
@@ -111,7 +125,7 @@ describe("WorkspaceRoom", () => {
     const bad = await ns.get(ns.idFromName(NAME)).fetch("https://workspace-room/connect", {
       headers: { upgrade: "websocket", "cloudhal-room": NAME, "cloudhal-actor": "e30" },
     });
-    expect(bad.status).toBe(400);
+    expect(bad.status).toBe(401);
   });
 
   it("shows agents from touches and keeps them while their run is open", async () => {
@@ -200,7 +214,7 @@ describe("WorkspaceRoom", () => {
     const { ns } = setup();
     for (let i = 0; i < ROOM_PEOPLE_CAP; i++)
       await join(ns, person(`user_${String(i).padStart(8, "0")}`, `P${i}`));
-    const res = await connectRoom(ns, ref, { actor: BOB, access: "view" });
+    const res = await connectRoom(ns, ref, joinAs(BOB, "view"), SECRET);
     const ws = res.webSocket as unknown as FakeSocket;
     ws.addEventListener("message", () => {});
     expect(ws.frames()).toEqual([{ schemaVersion: 1, kind: "notice", code: "full" }]);
@@ -211,7 +225,7 @@ describe("WorkspaceRoom", () => {
 describe("SiteLobby", () => {
   it("sends lists the site's presence, removes who left, and survives hibernation", async () => {
     const { ns, lns, lobbies } = setup();
-    const listRes = await connectLobby(lns, SITE, BOB);
+    const listRes = await connectLobby(lns, SITE, joinAs(BOB, "view"), SECRET);
     const list = listRes.webSocket as unknown as FakeSocket;
     list.addEventListener("message", () => {});
     send(list, { kind: "hello" });
@@ -234,8 +248,9 @@ describe("SiteLobby", () => {
 
   it("caps connections at 500 and refuses a roll-up of another site", async () => {
     const { lns, lobbies } = setup();
-    for (let i = 0; i < LOBBY_CONNECTION_CAP; i++) await connectLobby(lns, SITE, BOB);
-    const res = await connectLobby(lns, SITE, BOB);
+    for (let i = 0; i < LOBBY_CONNECTION_CAP; i++)
+      await connectLobby(lns, SITE, joinAs(BOB, "view"), SECRET);
+    const res = await connectLobby(lns, SITE, joinAs(BOB, "view"), SECRET);
     const ws = res.webSocket as unknown as FakeSocket;
     ws.addEventListener("message", () => {});
     expect(ws.frames()).toEqual([{ schemaVersion: 1, kind: "notice", code: "full" }]);

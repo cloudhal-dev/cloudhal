@@ -3,8 +3,12 @@
  * <nodeId>")`, bound as `ROOMS`. It wraps `@cloudhal/core-ts/live`'s `PresenceRoom` with sockets,
  * storage and the alarm; the presence rules are the core's.
  *
- * - **People** join over a hibernatable WebSocket (`GET /connect`), tagged with their actor id
- *   and access, the attachment `{actorId, connId, lastAck}`. Pings are answered by the runtime
+ * - **People** join over a hibernatable WebSocket (`GET /connect`) with the actor the Worker
+ *   signed (`readSigned`; phase A5): the join's token id is taken once, the connection id is the
+ *   Worker's, and the socket is tagged with the actor id, access and connection, the attachment
+ *   `{actorId, connId, lastAck, access, until}`. A join ends after 15 minutes (`notice rejoin` a
+ *   minute before, then 1012); a socket over 30 frames a second is told `slow_down`, then closed
+ *   (1008), by `ConnGuard`. The server-sent events fallback's frames arrive as `POST /frames`. Pings are answered by the runtime
  *   (`setWebSocketAutoResponse`) without waking the room; on each tick the room reads
  *   `getWebSocketAutoResponseTimestamp` and counts it as a heartbeat, so a socket that stopped
  *   pinging stalls at 45 s and is closed at 120 s.
@@ -24,17 +28,17 @@
 import {
   BUILD_LISTENER_CAP,
   type LiveRun,
+  MAX_CLIENT_FRAME_BYTES,
+  PING_TEXT,
   PresenceRoom,
   type RestoredConn,
   ROOM_PEOPLE_CAP,
   type SavedRoom,
 } from "@cloudhal/core-ts/live";
 import { pushRollup } from "./live-client.ts";
+import { ConnGuard } from "./live-conns.ts";
 import {
-  ACCESS_HEADER,
-  ACTOR_HEADER,
   type BuildBody,
-  decodeActor,
   isBuildBody,
   isRun,
   isRunId,
@@ -43,10 +47,11 @@ import {
   ROOM_HEADER,
   ROOM_PATHS,
   type RoomRef,
-  readAccess,
+  readSigned,
   roomName,
 } from "./live-protocol.ts";
 import {
+  type Attachment,
   attach,
   attachmentOf,
   autoRespond,
@@ -67,6 +72,8 @@ import {
 export interface WorkspaceRoomEnv {
   /** The site lobbies the room pushes its roll-up to. */
   LOBBIES?: DurableObjectNamespace;
+  /** The session secret the signed actor's key derives from; without it no one joins. */
+  BETTER_AUTH_SECRET?: string;
 }
 
 const NAME_KEY = "room";
@@ -97,10 +104,12 @@ export class WorkspaceRoom {
   readonly #pacer: Pacer;
   readonly #outbox: string[] = [];
   readonly #seen: string[] = [];
+  readonly #guard = new ConnGuard();
   #dirty = false;
   #savedAt = Number.NEGATIVE_INFINITY;
   readonly #routes: Record<string, Handler> = {
     [`GET ${ROOM_PATHS.connect}`]: (r) => this.#connect(r),
+    [`POST ${ROOM_PATHS.frames}`]: (r) => this.#frames(r),
     [`GET ${ROOM_PATHS.build}`]: (r) => this.#listen(r),
     [`POST ${ROOM_PATHS.build}`]: (r) => this.#build(r),
     [`POST ${ROOM_PATHS.touch}`]: (r) => this.#touch(r),
@@ -131,9 +140,20 @@ export class WorkspaceRoom {
   }
 
   webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): void {
-    const room = this.#room;
     const a = attachmentOf(ws);
-    if (!room || !a || typeof message !== "string") return;
+    if (!this.#room || !a || typeof message !== "string") return;
+    const verdict = this.#guard.admit(ws, a.connId);
+    if (verdict.kind === "close") this.#left(ws, false);
+    if (verdict.kind !== "ok") return;
+    this.#receive(ws, a, message);
+  }
+
+  /**
+   * One client frame on `ws`, after the rate check. Phase A's client frames are `hello` and
+   * `presence`, which viewers may send too; later kinds will be edit access only.
+   */
+  #receive(ws: WebSocket, a: Attachment, message: string): void {
+    const room = this.#room as PresenceRoom;
     const result = room.receive(a.connId, message);
     if (result.ok && result.reply) {
       sendText(ws, JSON.stringify(result.reply));
@@ -145,6 +165,8 @@ export class WorkspaceRoom {
   }
 
   webSocketClose(ws: WebSocket, code: number): void {
+    const a = attachmentOf(ws);
+    if (a) this.#guard.forget(a.connId);
     this.#left(ws, code === 1000);
     closeQuietly(ws, code);
   }
@@ -186,20 +208,57 @@ export class WorkspaceRoom {
     this.#pacer.soon();
   }
 
-  #connect(request: Request): Response {
+  #signed(request: Request) {
+    return readSigned(request, roomName(this.#ref as RoomRef), this.env.BETTER_AUTH_SECRET);
+  }
+
+  async #connect(request: Request): Promise<Response> {
     const room = this.#room as PresenceRoom;
     if (!isUpgrade(request)) return problem(426, "websocket_expected");
-    const actor = decodeActor(request.headers.get(ACTOR_HEADER));
-    if (!actor) return problem(400, "actor_invalid");
-    const access = readAccess(request.headers.get(ACCESS_HEADER));
+    const signed = await this.#signed(request);
+    if (!signed?.conn) return problem(401, "actor_unsigned");
+    if (!this.#guard.takeJoin(signed.jti)) return problem(409, "join_token_used");
     if (this.#people().length >= ROOM_PEOPLE_CAP) return refuseFull(this.#runtime);
+    const { actor, access, conn: connId } = signed;
+    if (this.state.getWebSockets(`c:${connId}`).length > 0) return problem(409, "connection_taken");
     const [client, server] = this.#runtime.pair();
-    this.state.acceptWebSocket(server, [`a:${actor.id}`, `r:${access}`]);
-    const connId = crypto.randomUUID();
-    attach(server, { actorId: actor.id, connId, lastAck: room.seq });
+    this.state.acceptWebSocket(server, [`a:${actor.id}`, `r:${access}`, `c:${connId}`]);
+    attach(server, {
+      actorId: actor.id,
+      connId,
+      lastAck: room.seq,
+      access,
+      ...(signed.until ? { until: signed.until } : {}),
+    });
     room.join(connId, actor);
     this.#changed();
     return this.#runtime.upgrade(client);
+  }
+
+  /** A frame of a server-sent events connection: the socket the Worker relays for it. */
+  async #frames(request: Request): Promise<Response> {
+    const signed = await this.#signed(request);
+    if (!signed?.conn) return problem(401, "actor_unsigned");
+    const ws = this.state.getWebSockets(`c:${signed.conn}`)[0];
+    const a = ws ? attachmentOf(ws) : undefined;
+    if (!ws || !a || a.actorId !== signed.actor.id) return problem(404, "connection_unknown");
+    const text = await request.text();
+    if (text.length > MAX_CLIENT_FRAME_BYTES) return problem(413, "frame_too_large");
+    if (text === PING_TEXT) {
+      this.#room?.heard(a.connId);
+      this.#changed();
+      return noContent();
+    }
+    const verdict = this.#guard.admit(ws, a.connId);
+    if (verdict.kind === "close") this.#left(ws, false);
+    if (verdict.kind === "slow_down")
+      return Response.json(
+        { error: "slow_down", retryAfterMs: verdict.retryAfterMs },
+        { status: 429 },
+      );
+    if (verdict.kind === "close") return problem(429, "slow_down");
+    this.#receive(ws, a, text);
+    return noContent();
   }
 
   #listen(request: Request): Response {
@@ -291,11 +350,13 @@ export class WorkspaceRoom {
       const ws = byConn.get(connId);
       if (ws) closeQuietly(ws, 1001, "stalled");
     }
+    const rejoin = this.#guard.rejoins(people.filter((ws) => !close.includes(connOf(ws))));
+    for (const connId of rejoin.closed) room.leave(connId);
     this.#sendBuild();
     this.#push(room);
     this.#save(room);
     const saveAt = this.#dirty ? this.#savedAt + SAVE_GAP_MS : undefined;
-    const wake = room.nextWake();
+    const wake = earliest(room.nextWake(), rejoin.wake);
     this.#pacer.at(earliest(wake, saveAt));
   }
 
@@ -343,6 +404,8 @@ export class WorkspaceRoom {
 function buildFrame(body: BuildBody) {
   return { schemaVersion: 1, kind: "build", event: body.event } as const;
 }
+
+const connOf = (ws: WebSocket): string => attachmentOf(ws)?.connId ?? "";
 
 function earliest(a: number | undefined, b: number | undefined): number | undefined {
   if (a === undefined) return b;
