@@ -197,7 +197,8 @@ async function person(base: string, id: string, start: PMNode, version: number):
  * Apply the frames received since the last turn, as an editor does once per animation frame:
  * consecutive frames of others join into one, because the client rebases its batch in flight over
  * every step since that batch's base on each `receive` (one call per frame is quadratic while the
- * room is slow to answer). The person's own answer is applied on its own.
+ * room is slow to answer). The person's own answer is applied on its own, and then the steps typed
+ * meanwhile go out at once, as a real client sends its next batch when the last one is answered.
  */
 function flush(p: Person): void {
   p.flushing = false;
@@ -222,7 +223,17 @@ function flush(p: Person): void {
     if (run && !p.client.receive(run)) return void resync(p);
     run = { ...f, steps: [...f.steps] };
   }
-  if (run && !p.client.receive(run)) void resync(p);
+  if (run && !p.client.receive(run)) return void resync(p);
+  sendNext(p);
+}
+
+/** Send the steps waiting behind the batch in flight, if none is in flight now. */
+function sendNext(p: Person): void {
+  if (p.held) return;
+  const batch = p.client.send();
+  if (!batch) return;
+  p.sentAt.set(batch.batchId, performance.now());
+  p.ws.send(JSON.stringify({ kind: "steps", ...batch }));
 }
 
 function type(p: Person, rand: () => number): void {
@@ -234,11 +245,7 @@ function type(p: Person, rand: () => number): void {
   const at = pos + Math.floor(rand() * doc.child(i).content.size);
   const tr = new Transform(doc).insert(at, bodySchema().text("x"));
   p.client.apply(tr.steps);
-  const batch = p.client.send();
-  if (batch) {
-    p.sentAt.set(batch.batchId, performance.now());
-    p.ws.send(JSON.stringify({ kind: "steps", ...batch }));
-  }
+  sendNext(p);
 }
 
 export interface SwarmOptions {
@@ -321,7 +328,8 @@ export async function swarm(t: Targets, o: SwarmOptions) {
   const elapsed = (performance.now() - began) / 1000;
   const used = process.cpuUsage(cpu);
   // A room that fell behind keeps sending: wait (up to 60 s) until every person has caught up to
-  // the room before judging convergence, and report how long that took.
+  // the room and has nothing unconfirmed (steps typed behind a batch in flight go out when it is
+  // answered) before judging convergence, and report how long that took.
   const drainStart = performance.now();
   let end = (await fetch(`${t.a}/room/${room}/doc`).then((r) => r.json())) as {
     version: number;
@@ -330,10 +338,12 @@ export async function swarm(t: Targets, o: SwarmOptions) {
   while (performance.now() - drainStart < 60_000) {
     if (
       people.every(
-        (p) => !p.held && !p.queue.length && p.client.version >= end.version && !p.client.inflight,
+        (p) =>
+          !p.held && !p.queue.length && p.client.version >= end.version && !p.client.unconfirmed,
       )
     )
       break;
+    for (const p of people) sendNext(p);
     await sleep(250);
     end = (await fetch(`${t.a}/room/${room}/doc`).then((r) => r.json())) as typeof end;
   }
