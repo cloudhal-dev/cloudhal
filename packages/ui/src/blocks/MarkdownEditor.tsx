@@ -34,7 +34,7 @@ const SourceEditor = lazy(() =>
  * the source, and markdown as the only thing that is ever stored.
  *
  * - **Minimal diff:** blocks nobody touched are saved with their original bytes; only edited or
- *   new blocks are written anew (`editor/markdown-blocks.ts`).
+ *   new blocks are written anew (`@cloudhal/core-ts/body-doc`'s `mergeBlocks`).
  * - **Nothing silently dropped:** a block the editor would change the meaning of (raw HTML, link
  *   definitions, syntax it does not model) is shown read-only as a source block and saved as is;
  *   Markdown mode edits it.

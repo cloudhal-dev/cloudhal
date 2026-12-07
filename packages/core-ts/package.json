@@ -44,6 +44,7 @@
     "./chrome": "./src/chrome.ts",
     "./icons": "./src/icons.ts",
     "./structured-data": "./src/structured-data/index.ts",
+    "./body-doc": "./src/body-doc/index.ts",
     "./docs/catalog/*": "./docs/catalog/*"
   },
   "files": [
@@ -61,6 +62,13 @@
     "@cloudhal/core-contracts": "workspace:*",
     "@cloudhal/schedules": "workspace:*",
     "@cloudhal/storage": "workspace:*",
+    "@tiptap/core": "catalog:",
+    "@tiptap/extension-image": "catalog:",
+    "@tiptap/extension-list": "catalog:",
+    "@tiptap/extension-table": "catalog:",
+    "@tiptap/markdown": "catalog:",
+    "@tiptap/pm": "catalog:",
+    "@tiptap/starter-kit": "catalog:",
     "marked": "catalog:",
     "temporal-polyfill": "catalog:"
   },
@@ -206,6 +214,10 @@
       "./structured-data": {
         "types": "./dist/src/structured-data/index.d.ts",
         "default": "./dist/src/structured-data/index.js"
+      },
+      "./body-doc": {
+        "types": "./dist/src/body-doc/index.d.ts",
+        "default": "./dist/src/body-doc/index.js"
       },
       "./docs/catalog/*": "./docs/catalog/*"
     }

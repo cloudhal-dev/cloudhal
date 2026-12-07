@@ -1,7 +1,8 @@
 /** #174 item 6: the editor's newline trims answer as `/\n*$/` did, in linear time. */
+
+import { mergeBlocks, splitMarkdown } from "@cloudhal/core-ts/body-doc";
 import { trimEndChar } from "@cloudhal/core-ts/names";
 import { describe, expect, it } from "vitest";
-import { mergeBlocks, splitMarkdown } from "../src/blocks/editor/markdown-blocks.ts";
 
 describe("markdown block trims (#174)", () => {
   it("trimEndChar on newlines is the old /\\n*$/ replace", () => {

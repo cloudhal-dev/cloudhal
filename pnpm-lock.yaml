@@ -948,6 +948,27 @@ importers:
       '@cloudhal/storage':
         specifier: workspace:*
         version: link:../storage
+      '@tiptap/core':
+        specifier: 'catalog:'
+        version: 3.35.1(@tiptap/pm@3.35.1)
+      '@tiptap/extension-image':
+        specifier: 'catalog:'
+        version: 3.35.1(@tiptap/core@3.35.1(@tiptap/pm@3.35.1))
+      '@tiptap/extension-list':
+        specifier: 'catalog:'
+        version: 3.35.1(@tiptap/core@3.35.1(@tiptap/pm@3.35.1))(@tiptap/pm@3.35.1)
+      '@tiptap/extension-table':
+        specifier: 'catalog:'
+        version: 3.35.1(@tiptap/core@3.35.1(@tiptap/pm@3.35.1))(@tiptap/pm@3.35.1)
+      '@tiptap/markdown':
+        specifier: 'catalog:'
+        version: 3.35.1(@tiptap/core@3.35.1(@tiptap/pm@3.35.1))(@tiptap/pm@3.35.1)
+      '@tiptap/pm':
+        specifier: 'catalog:'
+        version: 3.35.1
+      '@tiptap/starter-kit':
+        specifier: 'catalog:'
+        version: 3.35.1
       marked:
         specifier: 'catalog:'
         version: 18.1.1

@@ -4,10 +4,10 @@
  * edits are emitted once).
  */
 import { cn } from "@cloudflare/kumo";
+import { createMarkdownCodec, type LoadedMarkdown } from "@cloudhal/core-ts/body-doc";
 import type { Editor, JSONContent } from "@tiptap/core";
 import { useEditor } from "@tiptap/react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { createMarkdownCodec, type LoadedMarkdown } from "./codec.ts";
 import { editorExtensions } from "./extensions.tsx";
 import { pasteMarkdown } from "./paste.ts";
 import { blockSlashItems, slashItems } from "./SlashMenu.tsx";

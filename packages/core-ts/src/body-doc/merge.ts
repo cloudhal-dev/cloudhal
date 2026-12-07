@@ -1,24 +1,24 @@
 /**
- * Block-level bookkeeping for the markdown editor (RFC-0014 phase 1): the body stays markdown, and
- * the editor only rewrites the blocks a person actually changed.
+ * Block-level bookkeeping for the markdown editor and the room (RFC-0014 phase 1, RFC-0058 §4):
+ * the body stays markdown, and only the blocks someone actually changed are rewritten.
  *
- * - `splitMarkdown` (from `@cloudhal/core-ts/body-blocks`, the store's splitter) cuts a body into
+ * - `splitMarkdown` (from `../body-blocks.ts`, the store's splitter) cuts a body into
  *   top-level blocks; joining every block's `text` and the prefix gives back the source exactly.
  * - `isLossy` tells whether a block would change meaning after a trip through the editor: both
  *   versions are rendered with `marked` and compared as HTML.
  * - `mergeBlocks` builds the saved markdown: blocks equal to what the editor would produce for an
  *   original block keep that block's original bytes; only edited or new blocks are written anew.
  */
+import { Marked } from "marked";
 import {
   lcsPairs as lcs,
   type MarkdownUnit,
   type SplitMarkdown,
   splitMarkdown,
-} from "@cloudhal/core-ts/body-blocks";
-import { trimEndChar } from "@cloudhal/core-ts/names";
-import { Marked } from "marked";
+} from "../body-blocks.ts";
+import { trimEndChar } from "../names.ts";
 
-export type { MarkdownUnit, SplitMarkdown } from "@cloudhal/core-ts/body-blocks";
+export type { MarkdownUnit, SplitMarkdown } from "../body-blocks.ts";
 // One splitter for the editor and the store (RFC-0014 §2).
 export { splitMarkdown };
 
