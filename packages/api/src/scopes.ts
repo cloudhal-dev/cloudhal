@@ -221,6 +221,9 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", `${S}/ai/settings`, "content:read"],
   ["PUT", `${S}/ai/settings`, "site:settings"],
   ["GET", `${S}/ai/models`, "site:settings"],
+  // RFC-0058 §11: the live workspace's level (operational; a rollback never changes it)
+  ["GET", `${S}/live/settings`, "site:settings"],
+  ["PUT", `${S}/live/settings`, "site:settings"],
   ["POST", `${S}/ai/commands`, "ai:invoke"],
   // RFC-0020 §6: Studio's Build chat changes a page draft (and counts as an AI command).
   ["POST", `${S}/ai/build/:pageId`, "content:write"],

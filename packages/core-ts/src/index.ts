@@ -91,6 +91,8 @@ export {
   type RebuiltCollection,
   rebuildListValues,
 } from "./list-values/backfill.ts";
+// RFC-0058 §11: the site's `live` setting (operational, never rolled back with a snapshot).
+export * from "./live-settings.ts";
 export * from "./locale-paths.ts";
 export {
   AGENT_UPLOAD_ATTEMPTS,

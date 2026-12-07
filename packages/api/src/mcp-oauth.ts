@@ -207,6 +207,7 @@ export async function stepUpChallenge(options: StepUpOptions): Promise<Response 
     reason,
     mode: effectiveMode(principal),
     outcome: "error",
+    channel: "mcp",
   });
   return Response.json(
     {

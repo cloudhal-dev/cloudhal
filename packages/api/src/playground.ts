@@ -168,6 +168,9 @@ export const PLAYGROUND_ALLOW: ReadonlySet<string> = new Set([
   `POST ${S}/broken-blocks/repair`,
   `GET ${S}/theme-settings`,
   `PUT ${S}/theme-settings`,
+  // RFC-0058 §11: the session's own site's `live` level (kept in the session's database).
+  `GET ${S}/live/settings`,
+  `PUT ${S}/live/settings`,
   `GET ${S}/chrome`,
   `PUT ${S}/chrome`,
   `GET ${S}/design`,

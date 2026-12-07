@@ -83,6 +83,7 @@ export function siteBuildAuditEntry(siteId: string, r: SiteBuildResult): AuditEn
     actor: SITE_BUILD_ACTOR,
     siteId,
     tool: SITE_BUILD_TOOL,
+    channel: "cli", // RFC-0058: the `cloudhal` process builds the site
     decision: "allow",
     outcome: r.ok ? "ok" : "error",
     durationMs: r.durationMs,
