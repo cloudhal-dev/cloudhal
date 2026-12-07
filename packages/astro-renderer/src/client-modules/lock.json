@@ -1,4 +1,10 @@
 {
+  "agent-tools": {
+    "version": 1,
+    "sha256": "6d37d7abc38f1a286714ef743e2f47d7053a1ddd22d581d0b961e6724e36638b",
+    "aliases": [],
+    "source": "runtime-src"
+  },
   "ambient": {
     "version": 1,
     "sha256": "710768e8ec6661e1e66daffedd2b50f69cf72b1f41b38681ba27435c2b3cc9ac",

@@ -197,6 +197,16 @@ describe("KitLayout components", () => {
     expect(source("KitFooter")).toContain('<slot name="region" />');
   });
 
+  it("loads agent-tools as an external module from its props only (RFC-0056 §4)", () => {
+    const tags = [...source("KitLayout").matchAll(/<script[^>]*agentTools[^>]*>/g)].map(
+      (m) => m[0],
+    );
+    expect(tags).toEqual([
+      '<script type="module" src={agentTools.src} data-ch-agent-tools data-endpoint={agentTools.endpoint}>',
+    ]);
+    expect(source("KitLayout")).toContain("{agentTools && <script");
+  });
+
   it("uses only .ch-* classes, never utilities", () => {
     for (const name of COMPONENTS) {
       for (const m of source(name).matchAll(/class="([^"]*)"/g))

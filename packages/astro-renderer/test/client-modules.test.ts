@@ -53,6 +53,8 @@ const BEFORE: Record<string, readonly string[]> = {
   "936fb890245e": ["form.1", "form.2"],
   // RFC-0053 §1 stage C (P8d): a Form's steps.
   "83d1cf77321b": ["stepper.1"],
+  // RFC-0056 §4 (phase C): the read-only WebMCP tool search_site.
+  "6d37d7abc38f": ["agent-tools.1"],
 };
 const before = new Map(
   Object.entries(BEFORE).flatMap(([hash, names]) =>
