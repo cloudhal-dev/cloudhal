@@ -36,6 +36,7 @@ import { migration0034EntryRefsState } from "./0034_entry_refs_state.ts";
 import { migration0035AgentUploads } from "./0035_agent_uploads.ts";
 import { migration0036Forms } from "./0036_forms.ts";
 import { migration0037AuditLive } from "./0037_audit_live.ts";
+import { migration0038SessionRuns } from "./0038_session_runs.ts";
 
 /** All Cloudhal storage migrations, in order. */
 export const migrations: readonly Migration[] = [
@@ -76,4 +77,5 @@ export const migrations: readonly Migration[] = [
   migration0035AgentUploads,
   migration0036Forms,
   migration0037AuditLive,
+  migration0038SessionRuns,
 ];

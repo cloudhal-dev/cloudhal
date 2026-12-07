@@ -1,0 +1,129 @@
+/**
+ * RFC-0058 §3 and §7: what the MCP server needs from a runtime's live rooms, and the isolate
+ * memory that keeps agents' presence cheap.
+ *
+ * - `LiveRooms` is the runtime's side, like `BuildObserver`: `@cloudhal/cloudflare` implements it
+ *   over the `WorkspaceRoom` and `SiteLobby` Durable Objects (`live-mcp.ts`). Node (`cloudhal
+ *   studio`, `cloudhal mcp`) passes none, so its calls touch nothing and `get_activity` says rooms
+ *   are unavailable — TODO(#571): pass the in-process rooms once phase A5 lands them.
+ * - `LiveMemory` holds, per isolate, the site's `live` level for 10 s and when each agent last
+ *   touched each node, so reads touch a room at most once per agent per node every 10 s (§3,
+ *   §6a.8's request budget). Writes always touch.
+ * - Every room call runs inside `withinBudget`: 250 ms, never thrown (a touch never fails or slows
+ *   a tool call beyond that).
+ */
+import type { LiveActor, LiveLocator, LivePresence } from "@cloudhal/core-contracts";
+import { type LiveLevel, LiveSettingsStore } from "@cloudhal/core-ts";
+import type { LiveRun, NodeRollup, ToolCall } from "@cloudhal/core-ts/live";
+import type { ToolContext } from "./common.ts";
+
+/** A touch never holds a tool call up longer than this (§3). */
+export const TOUCH_BUDGET_MS = 250;
+/** A read touches a node again only after this long (per agent, per node, per isolate). */
+export const READ_TOUCH_GAP_MS = 10_000;
+/** How long an isolate trusts a site's `live` level it read. */
+export const LEVEL_TTL_MS = 10_000;
+/** Most (agent, node) pairs an isolate remembers; past it the stale ones are dropped. */
+const MAX_REMEMBERED = 10_000;
+
+export type LiveNode = LiveLocator["node"];
+
+/** One agent's tool call on one node, after the policy decision. */
+export interface LiveTouch {
+  actor: LiveActor;
+  at: LiveLocator;
+  call: ToolCall;
+  /** The agent's run, when one is open (the room keeps the agent while it lasts). */
+  run?: LiveRun;
+}
+
+/** A room's presence now. */
+export interface RoomView {
+  seq: number;
+  presence: LivePresence[];
+  runs: LiveRun[];
+}
+
+/** A site lobby's picture now. */
+export interface LobbyView {
+  seq: number;
+  nodes: NodeRollup[];
+  runs: LiveRun[];
+}
+
+/** The runtime's live rooms (RFC-0058 §2), as the MCP server uses them. */
+export interface LiveRooms {
+  /** Sends one touch to the locator's room; true when the room took it. */
+  touch(touch: LiveTouch): Promise<boolean>;
+  /** A session run closed: the rooms showing it let its agents go. */
+  closeRun(siteId: string, runId: string): Promise<void>;
+  room(siteId: string, node: LiveNode): Promise<RoomView>;
+  lobby(siteId: string): Promise<LobbyView>;
+  /** The memory to use instead of the isolate's (tests). */
+  readonly memory?: LiveMemory | undefined;
+}
+
+/** Resolves to `fallback` after `ms`, or when `work` fails; never throws. */
+export async function withinBudget<T>(work: () => Promise<T>, fallback: T, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  try {
+    return await Promise.race([work().catch(() => fallback), late]);
+  } catch {
+    return fallback;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Per-isolate memory: the sites' `live` levels and the agents' last read touches. */
+export class LiveMemory {
+  readonly #levels = new Map<string, { level: LiveLevel; at: number }>();
+  readonly #touched = new Map<string, number>();
+  readonly #now: () => number;
+
+  constructor(now: () => number = Date.now) {
+    this.#now = now;
+  }
+
+  /** The site's level, read at most once per `LEVEL_TTL_MS`; `off` when it cannot be read. */
+  async level(siteId: string, read: () => Promise<LiveLevel>): Promise<LiveLevel> {
+    const now = this.#now();
+    const known = this.#levels.get(siteId);
+    if (known && now - known.at < LEVEL_TTL_MS) return known.level;
+    const level = await read().catch(() => "off" as const);
+    if (this.#levels.size >= MAX_REMEMBERED) this.#levels.clear();
+    this.#levels.set(siteId, { level, at: now });
+    return level;
+  }
+
+  /**
+   * Whether a call should touch its node now: writes always, reads when this key has not
+   * touched within `READ_TOUCH_GAP_MS`. Records the touch it allows.
+   */
+  admit(key: string, write: boolean): boolean {
+    const now = this.#now();
+    const last = this.#touched.get(key);
+    if (!write && last !== undefined && now - last < READ_TOUCH_GAP_MS) return false;
+    if (this.#touched.size >= MAX_REMEMBERED) this.#prune(now);
+    this.#touched.set(key, now);
+    return true;
+  }
+
+  #prune(now: number): void {
+    for (const [key, at] of this.#touched)
+      if (now - at >= READ_TOUCH_GAP_MS) this.#touched.delete(key);
+    if (this.#touched.size >= MAX_REMEMBERED) this.#touched.clear();
+  }
+}
+
+/** The isolate's memory (module scope: Workers build a server per request). */
+export const isolateMemory = new LiveMemory();
+
+/** The site's `live` level, from the isolate's memory or the store. */
+export function liveLevel(ctx: ToolContext, siteId: string): Promise<LiveLevel> {
+  const memory = ctx.live?.memory ?? isolateMemory;
+  return memory.level(siteId, () => new LiveSettingsStore(ctx.store.sql).level(siteId));
+}

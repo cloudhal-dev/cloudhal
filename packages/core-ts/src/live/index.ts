@@ -4,6 +4,7 @@
  * site lobby's roll-up. Worker-safe; every clock is injected. The Durable Objects and the Node
  * rooms add sockets, storage and alarms around it.
  */
+export { ACTOR_COLORS, actorColor } from "./color.ts";
 export { DeltaQueue, keyOf, presenceKey } from "./deltas.ts";
 export { type EntryState, entryState, nextChange, presenceOf, type RoomEntry } from "./entry.ts";
 export {

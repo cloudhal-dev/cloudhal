@@ -16,6 +16,7 @@ import type { FormSettingsReader } from "@cloudhal/forms";
 import { createMcpHandler, type McpHttpHandler } from "@modelcontextprotocol/server";
 import type { CommentsDeps } from "./comments.ts";
 import type { BuildObserver, MediaToolOptions, RenderDeps, UploadLinkDeps } from "./common.ts";
+import type { LiveRooms } from "./live.ts";
 import type { SchedulesDeps } from "./schedules.ts";
 import { createCloudhalMcpServer } from "./server.ts";
 
@@ -50,6 +51,11 @@ export interface HttpOptions {
   schedules?: SchedulesDeps | undefined;
   /** A browser for `render_page` (RFC-0021 §4). */
   render?: RenderDeps | undefined;
+  /**
+   * RFC-0058: the runtime's live rooms. Agents' calls touch them and `get_activity` reads them;
+   * without them (Node until #571) nothing is touched.
+   */
+  live?: LiveRooms | undefined;
   /** Shared secret (≥ 32 bytes) so approval state survives across instances/requests. */
   stateKey: Uint8Array | string;
   /** Told about page writes and refused builds (RFC-0020 §6, Studio's Build view). */
@@ -90,6 +96,7 @@ export function createCloudhalMcpHandler(options: HttpOptions): CloudhalMcpHttp 
         forms: options.forms,
         schedules: options.schedules,
         render: options.render,
+        live: options.live,
         now: options.now,
         stateKey: options.stateKey,
         confirmTokenFallback: options.confirmTokenFallback,

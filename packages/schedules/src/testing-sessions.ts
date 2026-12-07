@@ -1,0 +1,152 @@
+/**
+ * Conformance for RFC-0058 §6b.1's session runs (`SqlSessionRuns`, migration `0038_session_runs`),
+ * run against better-sqlite3 and Miniflare D1: opening with the derived id, nesting under an open
+ * run of the same site only, the plain-text label, the per-credential cap, closing by the opener
+ * only, the 30-minute idle close (read lazily, written by `closeIdle`) and the throttled keep-alive.
+ * Every run read back is checked against the contract.
+ */
+import { isValid } from "@cloudhal/core-contracts";
+import type { SqlDriver } from "@cloudhal/storage";
+import { describe, expect, it } from "vitest";
+import { runId } from "./ids.ts";
+import {
+  SESSION_IDLE_MS,
+  SESSION_KEEPALIVE_MS,
+  SESSION_RUNS_PER_CREDENTIAL,
+  SqlSessionRuns,
+} from "./sql/session-runs.ts";
+import { SqlScheduleStore } from "./sql/store.ts";
+import type { ScheduleStoreFactory } from "./testing.ts";
+
+const SITE = "site_sessions01";
+const OTHER_SITE = "site_sessions02";
+const KEY = "agent_orchestr01";
+const SUB = "agent_subagent01";
+const T0 = Date.parse("2026-12-07T10:00:00.000Z");
+
+export function describeSessionRunConformance(label: string, factory: ScheduleStoreFactory): void {
+  describe(`session runs: ${label}`, () => {
+    async function setup() {
+      const sql: SqlDriver = await factory.create();
+      let now = T0;
+      const clock = {
+        now: () => new Date(now),
+        advance: (ms: number) => {
+          now += ms;
+        },
+      };
+      return { sql, clock, runs: new SqlSessionRuns(sql, { now: clock.now }) };
+    }
+
+    it("opens a run with the derived id, readable as a session run of the contract", async () => {
+      const { sql, runs } = await setup();
+      const opened = await runs.open({ siteId: SITE, credential: KEY, label: "Launch post" });
+      if (!opened.ok) throw new Error(opened.code);
+      const at = new Date(T0).toISOString();
+      expect(opened.run.id).toBe(await runId(KEY, at));
+      expect(opened.run).toMatchObject({
+        subject: { kind: "session", label: "Launch post" },
+        occurrenceAt: at,
+        state: "running",
+        attempt: 1,
+      });
+      const read = await runs.get(opened.run.id);
+      expect(read?.open).toBe(true);
+      expect(read?.credential).toBe(KEY);
+      expect(read?.idleAt).toBe(new Date(T0 + SESSION_IDLE_MS).toISOString());
+      expect(isValid("schedule-run", read?.run)).toBe(true);
+      // The schedule store lists it with its subject.
+      const listed = await new SqlScheduleStore(sql).getRun(SITE, opened.run.id);
+      expect(listed?.subject).toEqual({ kind: "session", label: "Launch post" });
+      // Two opens in one millisecond get two runs.
+      const second = await runs.open({ siteId: SITE, credential: KEY });
+      expect(second.ok && second.run.id).not.toBe(opened.run.id);
+    });
+
+    it("nests under an open run of the same site only", async () => {
+      const { clock, runs } = await setup();
+      const root = await runs.open({ siteId: SITE, credential: KEY });
+      if (!root.ok) throw new Error(root.code);
+      const child = await runs.open({ siteId: SITE, credential: SUB, parentRunId: root.run.id });
+      expect(child.ok && child.run.subject).toEqual({ kind: "session", parentRunId: root.run.id });
+      expect(
+        await runs.open({ siteId: OTHER_SITE, credential: SUB, parentRunId: root.run.id }),
+      ).toEqual({ ok: false, code: "parent_not_open" });
+      expect(
+        await runs.open({ siteId: SITE, credential: SUB, parentRunId: "run_unknown0001" }),
+      ).toEqual({ ok: false, code: "parent_not_open" });
+      expect(await runs.close(root.run.id, KEY)).toBe("closed");
+      clock.advance(1);
+      expect(await runs.open({ siteId: SITE, credential: SUB, parentRunId: root.run.id })).toEqual({
+        ok: false,
+        code: "parent_not_open",
+      });
+    });
+
+    it("refuses a label that is not plain text of at most 200 characters", async () => {
+      const { runs } = await setup();
+      for (const bad of ["a\u0007b", "line\nbreak", "‮evil", "x".repeat(201)])
+        expect(await runs.open({ siteId: SITE, credential: KEY, label: bad })).toEqual({
+          ok: false,
+          code: "invalid_label",
+        });
+      expect((await runs.open({ siteId: SITE, credential: KEY, label: "x".repeat(200) })).ok).toBe(
+        true,
+      );
+    });
+
+    it("caps the open runs of one credential on one site", async () => {
+      const { clock, runs } = await setup();
+      for (let i = 0; i < SESSION_RUNS_PER_CREDENTIAL; i++) {
+        expect((await runs.open({ siteId: SITE, credential: KEY })).ok).toBe(true);
+        clock.advance(1);
+      }
+      expect(await runs.open({ siteId: SITE, credential: KEY })).toEqual({
+        ok: false,
+        code: "too_many_runs",
+      });
+      expect((await runs.open({ siteId: SITE, credential: SUB })).ok).toBe(true);
+      expect((await runs.open({ siteId: OTHER_SITE, credential: KEY })).ok).toBe(true);
+    }, 30_000);
+
+    it("closes for its opener only", async () => {
+      const { runs } = await setup();
+      const opened = await runs.open({ siteId: SITE, credential: KEY });
+      if (!opened.ok) throw new Error(opened.code);
+      expect(await runs.close(opened.run.id, SUB)).toBe("not_found");
+      expect(await runs.close("run_unknown0001", KEY)).toBe("not_found");
+      expect(await runs.close(opened.run.id, KEY)).toBe("closed");
+      expect(await runs.close(opened.run.id, KEY)).toBe("already");
+      const read = await runs.get(opened.run.id);
+      expect(read?.open).toBe(false);
+      expect(read?.run).toMatchObject({ state: "succeeded", endedAt: new Date(T0).toISOString() });
+      expect(isValid("schedule-run", read?.run)).toBe(true);
+    });
+
+    it("closes itself after 30 idle minutes; calls keep it open, writing at most every 5 minutes", async () => {
+      const { clock, runs } = await setup();
+      const opened = await runs.open({ siteId: SITE, credential: KEY });
+      if (!opened.ok) throw new Error(opened.code);
+      const id = opened.run.id;
+      clock.advance(SESSION_KEEPALIVE_MS - 1);
+      let read = await runs.get(id);
+      expect(read && (await runs.keepAlive(read))).toBe(false);
+      clock.advance(2);
+      read = await runs.get(id);
+      expect(read && (await runs.keepAlive(read))).toBe(true);
+      const idleAt = T0 + SESSION_KEEPALIVE_MS + 1 + SESSION_IDLE_MS;
+      expect((await runs.get(id))?.idleAt).toBe(new Date(idleAt).toISOString());
+      clock.advance(SESSION_IDLE_MS);
+      read = await runs.get(id);
+      expect(read?.open).toBe(false);
+      expect(read && (await runs.keepAlive(read))).toBe(false);
+      expect(await runs.closeIdle(SITE)).toBe(1);
+      read = await runs.get(id);
+      expect(read?.run).toMatchObject({
+        state: "succeeded",
+        endedAt: new Date(idleAt).toISOString(),
+      });
+      expect(await runs.closeIdle(SITE)).toBe(0);
+    });
+  });
+}

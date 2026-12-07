@@ -34,6 +34,7 @@ export function mountMcp(
   const mcp = createCloudhalMcpHandler({
     store: deps.store,
     build: parts.build,
+    live: deps.live,
     ...deps.mcp,
     previewSecret: deps.mcp.previewSecret ?? deps.preview?.secret,
     now: deps.now,

@@ -27,6 +27,7 @@ import type { FormSettingsReader } from "@cloudhal/forms";
 import { createRequestStateCodec, McpServer } from "@modelcontextprotocol/server";
 import type { CommentsDeps } from "./comments.ts";
 import type { BuildObserver, MediaToolOptions, RenderDeps, UploadLinkDeps } from "./common.ts";
+import type { LiveRooms } from "./live.ts";
 import type { SchedulesDeps } from "./schedules.ts";
 import type { ApprovalState } from "./server-approvals.ts";
 import { type CallRuntime, handleToolCall } from "./server-call.ts";
@@ -64,6 +65,11 @@ export interface CloudhalMcpOptions {
   schedules?: SchedulesDeps | undefined;
   /** A browser for `render_page` (RFC-0021 §4). */
   render?: RenderDeps | undefined;
+  /**
+   * RFC-0058: the runtime's live rooms. Agents' calls touch them and `get_activity` reads them;
+   * without them (Node until #571) nothing is touched.
+   */
+  live?: LiveRooms | undefined;
   /**
    * HMAC key (≥ 32 bytes) for the approval state. Every instance that may receive a retried round
    * must share it: a random per-process key is fine for stdio, a configured secret for HTTP.
