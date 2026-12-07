@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "kind": "workDelta",
+  "seq": 13,
+  "upsert": [
+    {
+      "id": "wki_01J0PQ00AA",
+      "scope": [
+        {
+          "siteId": "site_01HZX8K3Q9",
+          "node": { "kind": "entry", "id": "entry_01J0AB12CD" },
+          "field": "body"
+        }
+      ],
+      "intent": "Translate the article",
+      "state": "active",
+      "createdBy": {
+        "kind": "agent",
+        "id": "key_01J0EF56GH",
+        "name": "Translator",
+        "color": "#8a3ffc",
+        "principal": { "kind": "human", "id": "user_01HZX9AA11", "name": "Ada" },
+        "runId": "run_01J0GH78JK",
+        "mode": "auto",
+        "client": "mcp Claude"
+      },
+      "order": 0
+    },
+    {
+      "id": "wki_01J0PQ12RS",
+      "parentId": "wki_01J0PQ00AA",
+      "scope": [
+        {
+          "siteId": "site_01HZX8K3Q9",
+          "node": { "kind": "entry", "id": "entry_01J0AB12CD" },
+          "field": "body",
+          "block": "blk_7Hq2LmN9"
+        },
+        {
+          "siteId": "site_01HZX8K3Q9",
+          "node": { "kind": "entry", "id": "entry_01J0AB12CD" },
+          "field": "body",
+          "block": "blk_8Jr3MnP0"
+        }
+      ],
+      "intent": "Translate §3",
+      "state": "active",
+      "claimId": "clm_01J0KL90MN",
+      "createdBy": {
+        "kind": "agent",
+        "id": "key_01J0EF56GH",
+        "name": "Translator",
+        "color": "#8a3ffc",
+        "principal": { "kind": "human", "id": "user_01HZX9AA11", "name": "Ada" },
+        "runId": "run_01J0GH78JK",
+        "mode": "auto",
+        "client": "mcp Claude"
+      },
+      "order": 3
+    },
+    {
+      "id": "wki_01J0PQ34TU",
+      "parentId": "wki_01J0PQ00AA",
+      "scope": [
+        {
+          "siteId": "site_01HZX8K3Q9",
+          "node": { "kind": "entry", "id": "entry_01J0AB12CD" },
+          "field": "body",
+          "block": "blk_9Ks4NpQ1"
+        }
+      ],
+      "intent": "Translate §4",
+      "state": "planned",
+      "createdBy": {
+        "kind": "agent",
+        "id": "key_01J0EF56GH",
+        "name": "Translator",
+        "color": "#8a3ffc",
+        "principal": { "kind": "human", "id": "user_01HZX9AA11", "name": "Ada" },
+        "runId": "run_01J0GH78JK",
+        "mode": "auto",
+        "client": "mcp Claude"
+      },
+      "order": 4
+    }
+  ],
+  "remove": ["wki_01J0ZZ99YY"]
+}

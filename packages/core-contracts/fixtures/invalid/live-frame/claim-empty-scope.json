@@ -1,0 +1,11 @@
+{
+  "reason": "a claim names at least one locator",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "claim",
+    "scope": [],
+    "intent": "Rewriting §3 for tone",
+    "mode": "soft",
+    "ttlSec": 900
+  }
+}

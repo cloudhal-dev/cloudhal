@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "kind": "notice",
+  "seq": 19,
+  "code": "run_stopped",
+  "runId": "run_01J0GH78JK",
+  "by": {
+    "kind": "human",
+    "id": "user_01HZX9AA11",
+    "name": "Ada",
+    "color": "#2f6fdb",
+    "client": "studio"
+  }
+}

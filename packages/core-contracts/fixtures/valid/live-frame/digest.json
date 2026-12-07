@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "kind": "digest",
+  "seq": 40,
+  "changedBlocks": ["blk_9Ks4NpQ1", "blk_2Ab3Cd4E"],
+  "presenceCounts": { "people": 3, "agents": 23 }
+}

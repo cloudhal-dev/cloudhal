@@ -618,7 +618,418 @@ impl<'de> ::serde::Deserialize<'de> for LiveActorRunId {
             })
     }
 }
-#[doc = "RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last."]
+#[doc = "A body block's id (RFC-0014 §3)."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct LiveBlockId(::std::string::String);
+impl ::std::ops::Deref for LiveBlockId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveBlockId> for ::std::string::String {
+    fn from(value: LiveBlockId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for LiveBlockId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| {
+                ::regress::Regex::new("^blk_[0-9A-Za-z]{8,24}$").unwrap()
+            });
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^blk_[0-9A-Za-z]{8,24}$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveBlockId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveBlockId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for LiveBlockId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "RFC-0058 §1, §6: a lease on part of a node, held by a person or an agent. Overlap is checked when it is made; soft claims are advisory, exclusive claims refuse other actors' room operations on the scope. It renews on activity and expires at `expiresAt`. `fence` records the node's `rev` and the scope's block hashes at claim time."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LiveClaim {
+    pub actor: LiveActor,
+    #[serde(rename = "expiresAt")]
+    pub expires_at: Timestamp,
+    pub fence: LiveClaimFence,
+    pub id: LiveClaimId,
+    pub intent: LiveIntent,
+    pub mode: LiveClaimMode,
+    pub scope: ::std::vec::Vec<LiveLocator>,
+    #[doc = "The work item this claim takes, if any (§6a.5)."]
+    #[serde(
+        rename = "workItem",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub work_item: ::std::option::Option<LiveWorkItemId>,
+}
+#[doc = "`LiveClaimFence`"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LiveClaimFence {
+    #[doc = "The scope's block hashes at claim time, by block id (lower-case hex SHA-256, as `BodyBlock.hash`)."]
+    #[serde(
+        default,
+        skip_serializing_if = ":: std :: collections :: HashMap::is_empty"
+    )]
+    pub hashes: ::std::collections::HashMap<::std::string::String, LiveClaimFenceHashesValue>,
+    pub rev: Revision,
+}
+#[doc = "`LiveClaimFenceHashesValue`"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct LiveClaimFenceHashesValue(::std::string::String);
+impl ::std::ops::Deref for LiveClaimFenceHashesValue {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveClaimFenceHashesValue> for ::std::string::String {
+    fn from(value: LiveClaimFenceHashesValue) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for LiveClaimFenceHashesValue {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[0-9a-f]{64}$").unwrap());
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^[0-9a-f]{64}$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveClaimFenceHashesValue {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveClaimFenceHashesValue {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for LiveClaimFenceHashesValue {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`LiveClaimFrameMode`"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum LiveClaimFrameMode {
+    #[serde(rename = "soft")]
+    Soft,
+    #[serde(rename = "exclusive")]
+    Exclusive,
+}
+impl ::std::fmt::Display for LiveClaimFrameMode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Soft => f.write_str("soft"),
+            Self::Exclusive => f.write_str("exclusive"),
+        }
+    }
+}
+impl ::std::str::FromStr for LiveClaimFrameMode {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "soft" => Ok(Self::Soft),
+            "exclusive" => Ok(Self::Exclusive),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveClaimFrameMode {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveClaimFrameMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[doc = "RFC-0058 §1: a claim's id."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct LiveClaimId(::std::string::String);
+impl ::std::ops::Deref for LiveClaimId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveClaimId> for ::std::string::String {
+    fn from(value: LiveClaimId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for LiveClaimId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| {
+                ::regress::Regex::new("^clm_[0-9A-Za-z]{8,24}$").unwrap()
+            });
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^clm_[0-9A-Za-z]{8,24}$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveClaimId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveClaimId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for LiveClaimId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`LiveClaimMode`"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum LiveClaimMode {
+    #[serde(rename = "soft")]
+    Soft,
+    #[serde(rename = "exclusive")]
+    Exclusive,
+}
+impl ::std::fmt::Display for LiveClaimMode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Soft => f.write_str("soft"),
+            Self::Exclusive => f.write_str("exclusive"),
+        }
+    }
+}
+impl ::std::str::FromStr for LiveClaimMode {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "soft" => Ok(Self::Soft),
+            "exclusive" => Ok(Self::Exclusive),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveClaimMode {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveClaimMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[doc = "A machine-readable code, lower snake case."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct LiveCode(::std::string::String);
+impl ::std::ops::Deref for LiveCode {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveCode> for ::std::string::String {
+    fn from(value: LiveCode) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for LiveCode {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[a-z][a-z_]{0,63}$").unwrap());
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^[a-z][a-z_]{0,63}$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveCode {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveCode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for LiveCode {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`LiveDigestFramePresenceCounts`"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LiveDigestFramePresenceCounts {
+    pub agents: u64,
+    pub people: u64,
+}
+#[doc = "RFC-0058 §6: why an `apply` became a proposal: a person occupies (`occupied`) or claims (`claimed`) a target block, the entry's owner is present (`owner_present`), or the run's ops were gathered into one proposal (`run_branch`)."]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum LiveDowngradeReason {
+    #[serde(rename = "occupied")]
+    Occupied,
+    #[serde(rename = "claimed")]
+    Claimed,
+    #[serde(rename = "owner_present")]
+    OwnerPresent,
+    #[serde(rename = "run_branch")]
+    RunBranch,
+}
+impl ::std::fmt::Display for LiveDowngradeReason {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Occupied => f.write_str("occupied"),
+            Self::Claimed => f.write_str("claimed"),
+            Self::OwnerPresent => f.write_str("owner_present"),
+            Self::RunBranch => f.write_str("run_branch"),
+        }
+    }
+}
+impl ::std::str::FromStr for LiveDowngradeReason {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "occupied" => Ok(Self::Occupied),
+            "claimed" => Ok(Self::Claimed),
+            "owner_present" => Ok(Self::OwnerPresent),
+            "run_branch" => Ok(Self::RunBranch),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveDowngradeReason {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveDowngradeReason {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[doc = "RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Phase B's: `claim`, `release`, `takeover` and `stop` from clients; `claimDelta`, `workDelta`, `digest` and `rejected` from rooms, and `welcome`'s `claims` and `workItems`. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last."]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
 #[serde(tag = "kind", deny_unknown_fields)]
 pub enum LiveFrame {
@@ -643,15 +1054,24 @@ pub enum LiveFrame {
         #[serde(rename = "schemaVersion")]
         schema_version: SchemaVersion,
     },
-    #[doc = "LiveWelcomeFrame\n\nRoom → client, the answer to `hello`: everyone present now. A lobby's entries are located at node level only."]
+    #[doc = "LiveWelcomeFrame\n\nRoom → client, the answer to `hello`: everyone present now, and (phase B) the node's claims and work board. A lobby's entries are located at node level only."]
     #[serde(rename = "welcome")]
     Welcome {
+        #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+        claims: ::std::vec::Vec<LiveClaim>,
         presence: ::std::vec::Vec<LivePresence>,
         #[serde(rename = "schemaVersion")]
         schema_version: SchemaVersion,
         seq: LiveSeq,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         version: ::std::option::Option<LiveVersion>,
+        #[doc = "The node's work board (§6a.5): at most 200 items per node."]
+        #[serde(
+            rename = "workItems",
+            default,
+            skip_serializing_if = "::std::vec::Vec::is_empty"
+        )]
+        work_items: ::std::vec::Vec<LiveWorkItem>,
     },
     #[doc = "LivePresenceDeltaFrame\n\nRoom → client: entries that appeared or changed, and actors that left. Batched every 50 ms."]
     #[serde(rename = "presenceDelta")]
@@ -663,15 +1083,33 @@ pub enum LiveFrame {
         seq: LiveSeq,
         upsert: ::std::vec::Vec<LivePresence>,
     },
-    #[doc = "LiveNoticeFrame\n\nRoom → client: something the client must act on, by code: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Later phases add codes."]
+    #[doc = "LiveNoticeFrame\n\nRoom → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `claim_expired`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes."]
     #[serde(rename = "notice")]
     Notice {
+        #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+        blocks: ::std::vec::Vec<LiveBlockId>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        by: ::std::option::Option<LiveActor>,
+        #[serde(
+            rename = "claimId",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        claim_id: ::std::option::Option<LiveClaimId>,
         code: LiveNoticeFrameCode,
+        #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+        holders: ::std::vec::Vec<LiveActor>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        reason: ::std::option::Option<LiveDowngradeReason>,
         #[serde(
             rename = "retryAfterMs",
             skip_serializing_if = "::std::option::Option::is_none"
         )]
         retry_after_ms: ::std::option::Option<i64>,
+        #[serde(
+            rename = "runId",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        run_id: ::std::option::Option<LiveRunId>,
         #[serde(rename = "schemaVersion")]
         schema_version: SchemaVersion,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -687,6 +1125,261 @@ pub enum LiveFrame {
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         seq: ::std::option::Option<LiveSeq>,
     },
+    #[doc = "LiveClaimFrame\n\nClient → room (phase B): claim part of the node (§6). Overlap is checked now; the answer is a `claimDelta` with the claim, or `rejected` (`claim_conflict`, with the holders). The room fills the actor, the expiry and the fence."]
+    #[serde(rename = "claim")]
+    Claim {
+        intent: LiveIntent,
+        mode: LiveClaimFrameMode,
+        #[serde(rename = "schemaVersion")]
+        schema_version: SchemaVersion,
+        scope: ::std::vec::Vec<LiveLocator>,
+        #[doc = "How long the claim lives without activity, at most 15 minutes."]
+        #[serde(rename = "ttlSec")]
+        ttl_sec: ::std::num::NonZeroU64,
+    },
+    #[doc = "LiveReleaseFrame\n\nClient → room (phase B): end one's own claim."]
+    #[serde(rename = "release")]
+    Release {
+        #[serde(rename = "claimId")]
+        claim_id: LiveClaimId,
+        #[serde(rename = "schemaVersion")]
+        schema_version: SchemaVersion,
+    },
+    #[doc = "LiveTakeoverFrame\n\nClient → room (phase B): an editor or above takes over someone else's claim (§6). The holder's unflushed work is checkpointed first and its principal is told."]
+    #[serde(rename = "takeover")]
+    Takeover {
+        #[serde(rename = "claimId")]
+        claim_id: LiveClaimId,
+        #[serde(rename = "schemaVersion")]
+        schema_version: SchemaVersion,
+    },
+    #[doc = "LiveStopFrame\n\nClient → room (phase B): Stop an agent run (§6), for the run's principal and editors and above. The run's claims end and its further writes are refused with `run_stopped`."]
+    #[serde(rename = "stop")]
+    Stop {
+        #[serde(rename = "runId")]
+        run_id: LiveRunId,
+        #[serde(rename = "schemaVersion")]
+        schema_version: SchemaVersion,
+    },
+    #[doc = "LiveClaimDeltaFrame\n\nRoom → client (phase B): claims made or changed, and claims that ended, by id."]
+    #[serde(rename = "claimDelta")]
+    ClaimDelta {
+        remove: ::std::vec::Vec<LiveClaimId>,
+        #[serde(rename = "schemaVersion")]
+        schema_version: SchemaVersion,
+        seq: LiveSeq,
+        upsert: ::std::vec::Vec<LiveClaim>,
+    },
+    #[doc = "LiveWorkDeltaFrame\n\nRoom → client (phase B): work items posted or changed, and items removed, by id (§6a.5)."]
+    #[serde(rename = "workDelta")]
+    WorkDelta {
+        remove: ::std::vec::Vec<LiveWorkItemId>,
+        #[serde(rename = "schemaVersion")]
+        schema_version: SchemaVersion,
+        seq: LiveSeq,
+        upsert: ::std::vec::Vec<LiveWorkItem>,
+    },
+    #[doc = "LiveDigestFrame\n\nRoom → listening agent (phase B, §6a.6): every second, what changed outside its subscribed scopes: the blocks changed since the last digest and how many are present."]
+    #[serde(rename = "digest")]
+    Digest {
+        #[serde(rename = "changedBlocks")]
+        changed_blocks: ::std::vec::Vec<LiveBlockId>,
+        #[serde(rename = "presenceCounts")]
+        presence_counts: LiveDigestFramePresenceCounts,
+        #[serde(rename = "schemaVersion")]
+        schema_version: SchemaVersion,
+        seq: LiveSeq,
+    },
+    #[doc = "LiveRejectedFrame\n\nRoom → client (phase B): the client's last operation was refused, by code (`claimed`, `claim_conflict`, `run_stopped`, …), with what it concerned in `issues`."]
+    #[serde(rename = "rejected")]
+    Rejected {
+        code: LiveCode,
+        issues: ::std::vec::Vec<LiveIssue>,
+        #[serde(rename = "schemaVersion")]
+        schema_version: SchemaVersion,
+        seq: LiveSeq,
+    },
+}
+#[doc = "RFC-0058 §6: what a claim or work item is for, in a few words (\"Rewriting §3 for tone\"). Shown to people as text, never acted on."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct LiveIntent(::std::string::String);
+impl ::std::ops::Deref for LiveIntent {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveIntent> for ::std::string::String {
+    fn from(value: LiveIntent) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for LiveIntent {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 280usize {
+            return Err("longer than 280 characters".into());
+        }
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| {
+                ::regress::Regex::new("^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$")
+                    .unwrap()
+            });
+        if PATTERN.find(value).is_none() {
+            return Err(
+                "doesn't match pattern \"^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$\""
+                    .into(),
+            );
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveIntent {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveIntent {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for LiveIntent {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "One thing a `rejected` frame concerns: a block, a JSON Pointer, a field or a claim, and for a conflict the actors holding it."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LiveIssue {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub block: ::std::option::Option<LiveBlockId>,
+    #[serde(
+        rename = "claimId",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub claim_id: ::std::option::Option<LiveClaimId>,
+    pub code: LiveCode,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub field: ::std::option::Option<LiveIssueField>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub holders: ::std::vec::Vec<LiveActor>,
+    #[doc = "A JSON Pointer inside a section or surface."]
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub pointer: ::std::option::Option<LiveIssuePointer>,
+}
+#[doc = "`LiveIssueField`"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct LiveIssueField(::std::string::String);
+impl ::std::ops::Deref for LiveIssueField {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveIssueField> for ::std::string::String {
+    fn from(value: LiveIssueField) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for LiveIssueField {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 200usize {
+            return Err("longer than 200 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveIssueField {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveIssueField {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for LiveIssueField {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "A JSON Pointer inside a section or surface."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct LiveIssuePointer(::std::string::String);
+impl ::std::ops::Deref for LiveIssuePointer {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveIssuePointer> for ::std::string::String {
+    fn from(value: LiveIssuePointer) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for LiveIssuePointer {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 1024usize {
+            return Err("longer than 1024 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveIssuePointer {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveIssuePointer {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for LiveIssuePointer {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
 }
 #[doc = "RFC-0058 §1: where someone is, coarse to fine. `range` offsets are positions in the room's document at the frame's `version`."]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
@@ -939,6 +1632,51 @@ impl ::std::convert::TryFrom<::std::string::String> for LiveNodeKind {
         value.parse()
     }
 }
+#[doc = "RFC-0058 §6, §6a: something about a node an agent or a client must act on, by `code`. MCP replies on a live node carry these in `structuredContent.notices[]`; a room sends the same fields in a `notice` frame. Filled by the server only, never agent-written prose."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(tag = "code", deny_unknown_fields)]
+pub enum LiveNotice {
+    #[doc = "LivePreemptedNotice\n\nA person's steps touched blocks inside the agent's claim; that part of the claim ended. Re-read before writing those blocks again."]
+    #[serde(rename = "preempted")]
+    Preempted {
+        blocks: ::std::vec::Vec<LiveBlockId>,
+        by: LiveActor,
+        #[serde(rename = "claimId")]
+        claim_id: LiveClaimId,
+    },
+    #[doc = "LiveClaimGrantedNotice\n\nA queued claim (`claim_work {wait: true}`) was granted (§6a.4)."]
+    #[serde(rename = "claim_granted")]
+    ClaimGranted {
+        #[serde(rename = "claimId")]
+        claim_id: LiveClaimId,
+    },
+    #[doc = "LiveSlowDownNotice\n\nOver a frame limit or the agent's op budget (§6a.7): wait `retryAfterMs` before the next write. Not an error."]
+    #[serde(rename = "slow_down")]
+    SlowDown {
+        #[serde(rename = "retryAfterMs")]
+        retry_after_ms: i64,
+    },
+    #[doc = "LiveDowngradedNotice\n\nAn `apply` became a proposal (§6), for `reason`. `holders` are the people (or the others present) it gave way to."]
+    #[serde(rename = "downgraded_to_proposal")]
+    DowngradedToProposal {
+        holders: ::std::vec::Vec<LiveActor>,
+        reason: LiveDowngradeReason,
+    },
+    #[doc = "LiveRunStoppedNotice\n\nSomeone pressed Stop on the run (§6): its claims ended and its further writes are refused. What it already applied stays for review."]
+    #[serde(rename = "run_stopped")]
+    RunStopped {
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        by: ::std::option::Option<LiveActor>,
+        #[serde(rename = "runId")]
+        run_id: LiveRunId,
+    },
+    #[doc = "LiveClaimExpiredNotice\n\nThe claim expired without activity; a work item it took is `planned` again."]
+    #[serde(rename = "claim_expired")]
+    ClaimExpired {
+        #[serde(rename = "claimId")]
+        claim_id: LiveClaimId,
+    },
+}
 #[doc = "`LiveNoticeFrameCode`"]
 #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[serde(transparent)]
@@ -989,6 +1727,26 @@ impl<'de> ::serde::Deserialize<'de> for LiveNoticeFrameCode {
             .map_err(|e: self::error::ConversionError| {
                 <D::Error as ::serde::de::Error>::custom(e.to_string())
             })
+    }
+}
+#[doc = "RFC-0058 §6: the notices an MCP reply on a live node carries in `structuredContent.notices[]` (phase B4a)."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(transparent)]
+pub struct LiveNotices(pub ::std::vec::Vec<LiveNotice>);
+impl ::std::ops::Deref for LiveNotices {
+    type Target = ::std::vec::Vec<LiveNotice>;
+    fn deref(&self) -> &::std::vec::Vec<LiveNotice> {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveNotices> for ::std::vec::Vec<LiveNotice> {
+    fn from(value: LiveNotices) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<::std::vec::Vec<LiveNotice>> for LiveNotices {
+    fn from(value: ::std::vec::Vec<LiveNotice>) -> Self {
+        Self(value)
     }
 }
 #[doc = "RFC-0058 §1: one presence entry, one per actor per node. Ephemeral: never stored in D1, snapshots or archives."]
@@ -1068,6 +1826,60 @@ impl ::std::convert::TryFrom<::std::string::String> for LivePresenceStep {
     }
 }
 impl<'de> ::serde::Deserialize<'de> for LivePresenceStep {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "RFC-0058 §6b.1: an agent run (a session run from `open_run`, or an automation's run)."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct LiveRunId(::std::string::String);
+impl ::std::ops::Deref for LiveRunId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveRunId> for ::std::string::String {
+    fn from(value: LiveRunId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for LiveRunId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| {
+                ::regress::Regex::new("^run_[A-Za-z0-9]{6,32}$").unwrap()
+            });
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^run_[A-Za-z0-9]{6,32}$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveRunId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveRunId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for LiveRunId {
     fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
     where
         D: ::serde::Deserializer<'de>,
@@ -1165,6 +1977,142 @@ impl ::std::convert::TryFrom<String> for LiveVersion {
         value.parse()
     }
 }
+#[doc = "RFC-0058 §6a.5: a planned piece of work on a node, posted by an orchestrator (`plan_work`). Not a lease: taking it opens an ordinary claim (`claimId`, set while `active`). A released claim marks it `done`; an expired one puts it back to `planned`."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LiveWorkItem {
+    #[doc = "The claim working on it, while `active`."]
+    #[serde(
+        rename = "claimId",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub claim_id: ::std::option::Option<LiveClaimId>,
+    #[serde(rename = "createdBy")]
+    pub created_by: LiveActor,
+    pub id: LiveWorkItemId,
+    pub intent: LiveIntent,
+    pub order: u64,
+    #[serde(
+        rename = "parentId",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub parent_id: ::std::option::Option<LiveWorkItemId>,
+    pub scope: ::std::vec::Vec<LiveLocator>,
+    pub state: LiveWorkItemState,
+}
+#[doc = "RFC-0058 §1: a work item's id."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct LiveWorkItemId(::std::string::String);
+impl ::std::ops::Deref for LiveWorkItemId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveWorkItemId> for ::std::string::String {
+    fn from(value: LiveWorkItemId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for LiveWorkItemId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| {
+                ::regress::Regex::new("^wki_[0-9A-Za-z]{8,24}$").unwrap()
+            });
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^wki_[0-9A-Za-z]{8,24}$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveWorkItemId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveWorkItemId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for LiveWorkItemId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`LiveWorkItemState`"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum LiveWorkItemState {
+    #[serde(rename = "planned")]
+    Planned,
+    #[serde(rename = "active")]
+    Active,
+    #[serde(rename = "done")]
+    Done,
+    #[serde(rename = "abandoned")]
+    Abandoned,
+}
+impl ::std::fmt::Display for LiveWorkItemState {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Planned => f.write_str("planned"),
+            Self::Active => f.write_str("active"),
+            Self::Done => f.write_str("done"),
+            Self::Abandoned => f.write_str("abandoned"),
+        }
+    }
+}
+impl ::std::str::FromStr for LiveWorkItemState {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "planned" => Ok(Self::Planned),
+            "active" => Ok(Self::Active),
+            "done" => Ok(Self::Done),
+            "abandoned" => Ok(Self::Abandoned),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveWorkItemState {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveWorkItemState {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
 #[doc = "BCP 47 language tag, e.g. en, tr, en-US."]
 #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[serde(transparent)]
@@ -1217,6 +2165,49 @@ impl<'de> ::serde::Deserialize<'de> for Locale {
             .map_err(|e: self::error::ConversionError| {
                 <D::Error as ::serde::de::Error>::custom(e.to_string())
             })
+    }
+}
+#[doc = "Monotonic per-node revision used for optimistic locking (compare-and-swap on write)."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(transparent)]
+pub struct Revision(pub u64);
+impl ::std::ops::Deref for Revision {
+    type Target = u64;
+    fn deref(&self) -> &u64 {
+        &self.0
+    }
+}
+impl ::std::convert::From<Revision> for u64 {
+    fn from(value: Revision) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<u64> for Revision {
+    fn from(value: u64) -> Self {
+        Self(value)
+    }
+}
+impl ::std::fmt::Display for Revision {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+impl ::std::str::FromStr for Revision {
+    type Err = <u64 as ::std::str::FromStr>::Err;
+    fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
+        Ok(Self(value.parse()?))
+    }
+}
+impl ::std::convert::TryFrom<&str> for Revision {
+    type Error = <u64 as ::std::str::FromStr>::Err;
+    fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<String> for Revision {
+    type Error = <u64 as ::std::str::FromStr>::Err;
+    fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
+        value.parse()
     }
 }
 #[doc = "Version of this contract. Readers reject unknown versions; migrations move documents forward one version at a time."]

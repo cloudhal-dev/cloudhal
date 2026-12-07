@@ -1,0 +1,24 @@
+{
+  "reason": "a claim lives at most 900 s without activity",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "claim",
+    "scope": [
+      {
+        "siteId": "site_01HZX8K3Q9",
+        "node": { "kind": "entry", "id": "entry_01J0AB12CD" },
+        "field": "body",
+        "block": "blk_7Hq2LmN9"
+      },
+      {
+        "siteId": "site_01HZX8K3Q9",
+        "node": { "kind": "entry", "id": "entry_01J0AB12CD" },
+        "field": "body",
+        "block": "blk_8Jr3MnP0"
+      }
+    ],
+    "intent": "Rewriting §3 for tone",
+    "mode": "soft",
+    "ttlSec": 901
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "reason": "a digest counts people and agents",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "digest",
+    "seq": 2,
+    "changedBlocks": [],
+    "presenceCounts": { "people": 1 }
+  }
+}

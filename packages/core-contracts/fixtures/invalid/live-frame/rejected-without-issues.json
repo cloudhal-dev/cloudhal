@@ -1,0 +1,4 @@
+{
+  "reason": "a rejection lists what it concerns",
+  "data": { "schemaVersion": 1, "kind": "rejected", "seq": 3, "code": "claimed" }
+}

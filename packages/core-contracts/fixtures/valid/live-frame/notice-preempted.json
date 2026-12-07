@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "kind": "notice",
+  "seq": 16,
+  "code": "preempted",
+  "claimId": "clm_01J0KL90MN",
+  "blocks": ["blk_7Hq2LmN9"],
+  "by": {
+    "kind": "human",
+    "id": "user_01HZX9AA11",
+    "name": "Ada",
+    "color": "#2f6fdb",
+    "client": "studio"
+  }
+}

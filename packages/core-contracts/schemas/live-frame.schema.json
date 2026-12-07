@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://cloudhal.dev/schemas/v1/live-frame.schema.json",
   "title": "LiveFrame",
-  "description": "RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.",
+  "description": "RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Phase B's: `claim`, `release`, `takeover` and `stop` from clients; `claimDelta`, `workDelta`, `digest` and `rejected` from rooms, and `welcome`'s `claims` and `workItems`. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.",
   "oneOf": [
     {
       "type": "object",
@@ -33,7 +33,7 @@
     {
       "type": "object",
       "title": "LiveWelcomeFrame",
-      "description": "Room → client, the answer to `hello`: everyone present now. A lobby's entries are located at node level only.",
+      "description": "Room → client, the answer to `hello`: everyone present now, and (phase B) the node's claims and work board. A lobby's entries are located at node level only.",
       "additionalProperties": false,
       "required": ["schemaVersion", "kind", "seq", "presence"],
       "properties": {
@@ -45,6 +45,17 @@
           "type": "array",
           "maxItems": 1000,
           "items": { "$ref": "common.schema.json#/$defs/LivePresence" }
+        },
+        "claims": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": { "$ref": "common.schema.json#/$defs/LiveClaim" }
+        },
+        "workItems": {
+          "type": "array",
+          "description": "The node's work board (§6a.5): at most 200 items per node.",
+          "maxItems": 200,
+          "items": { "$ref": "common.schema.json#/$defs/LiveWorkItem" }
         }
       }
     },
@@ -74,7 +85,7 @@
     {
       "type": "object",
       "title": "LiveNoticeFrame",
-      "description": "Room → client: something the client must act on, by code: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Later phases add codes.",
+      "description": "Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `claim_expired`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes.",
       "additionalProperties": false,
       "required": ["schemaVersion", "kind", "code"],
       "properties": {
@@ -82,7 +93,23 @@
         "kind": { "type": "string", "enum": ["notice"] },
         "seq": { "$ref": "#/$defs/LiveSeq" },
         "code": { "type": "string", "pattern": "^[a-z][a-z_]{0,63}$" },
-        "retryAfterMs": { "type": "integer", "minimum": 0, "maximum": 3600000 }
+        "retryAfterMs": { "type": "integer", "minimum": 0, "maximum": 3600000 },
+        "claimId": { "$ref": "common.schema.json#/$defs/LiveClaimId" },
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": { "$ref": "common.schema.json#/$defs/LiveBlockId" }
+        },
+        "by": { "$ref": "common.schema.json#/$defs/LiveActor" },
+        "reason": { "$ref": "common.schema.json#/$defs/LiveDowngradeReason" },
+        "holders": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": { "$ref": "common.schema.json#/$defs/LiveActor" }
+        },
+        "runId": { "$ref": "common.schema.json#/$defs/LiveRunId" }
       }
     },
     {
@@ -100,6 +127,151 @@
           "description": "The build event as RFC-0020 defines it; its `type` names the event.",
           "additionalProperties": true
         }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveClaimFrame",
+      "description": "Client → room (phase B): claim part of the node (§6). Overlap is checked now; the answer is a `claimDelta` with the claim, or `rejected` (`claim_conflict`, with the holders). The room fills the actor, the expiry and the fence.",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "scope", "intent", "mode", "ttlSec"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["claim"] },
+        "scope": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": { "$ref": "common.schema.json#/$defs/LiveLocator" }
+        },
+        "intent": { "$ref": "common.schema.json#/$defs/LiveIntent" },
+        "mode": { "type": "string", "enum": ["soft", "exclusive"] },
+        "ttlSec": {
+          "type": "integer",
+          "description": "How long the claim lives without activity, at most 15 minutes.",
+          "minimum": 1,
+          "maximum": 900
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveReleaseFrame",
+      "description": "Client → room (phase B): end one's own claim.",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "claimId"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["release"] },
+        "claimId": { "$ref": "common.schema.json#/$defs/LiveClaimId" }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveTakeoverFrame",
+      "description": "Client → room (phase B): an editor or above takes over someone else's claim (§6). The holder's unflushed work is checkpointed first and its principal is told.",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "claimId"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["takeover"] },
+        "claimId": { "$ref": "common.schema.json#/$defs/LiveClaimId" }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveStopFrame",
+      "description": "Client → room (phase B): Stop an agent run (§6), for the run's principal and editors and above. The run's claims end and its further writes are refused with `run_stopped`.",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "runId"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["stop"] },
+        "runId": { "$ref": "common.schema.json#/$defs/LiveRunId" }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveClaimDeltaFrame",
+      "description": "Room → client (phase B): claims made or changed, and claims that ended, by id.",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "seq", "upsert", "remove"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["claimDelta"] },
+        "seq": { "$ref": "#/$defs/LiveSeq" },
+        "upsert": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": { "$ref": "common.schema.json#/$defs/LiveClaim" }
+        },
+        "remove": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": { "$ref": "common.schema.json#/$defs/LiveClaimId" }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveWorkDeltaFrame",
+      "description": "Room → client (phase B): work items posted or changed, and items removed, by id (§6a.5).",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "seq", "upsert", "remove"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["workDelta"] },
+        "seq": { "$ref": "#/$defs/LiveSeq" },
+        "upsert": {
+          "type": "array",
+          "maxItems": 200,
+          "items": { "$ref": "common.schema.json#/$defs/LiveWorkItem" }
+        },
+        "remove": {
+          "type": "array",
+          "maxItems": 200,
+          "items": { "$ref": "common.schema.json#/$defs/LiveWorkItemId" }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveDigestFrame",
+      "description": "Room → listening agent (phase B, §6a.6): every second, what changed outside its subscribed scopes: the blocks changed since the last digest and how many are present.",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "seq", "changedBlocks", "presenceCounts"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["digest"] },
+        "seq": { "$ref": "#/$defs/LiveSeq" },
+        "changedBlocks": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": { "$ref": "common.schema.json#/$defs/LiveBlockId" }
+        },
+        "presenceCounts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["people", "agents"],
+          "properties": {
+            "people": { "type": "integer", "minimum": 0 },
+            "agents": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveRejectedFrame",
+      "description": "Room → client (phase B): the client's last operation was refused, by code (`claimed`, `claim_conflict`, `run_stopped`, …), with what it concerned in `issues`.",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "seq", "code", "issues"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["rejected"] },
+        "seq": { "$ref": "#/$defs/LiveSeq" },
+        "code": { "$ref": "#/$defs/LiveCode" },
+        "issues": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/LiveIssue" } }
       }
     }
   ],
@@ -130,6 +302,39 @@
           }
         }
       }
+    },
+    "LiveCode": {
+      "type": "string",
+      "description": "A machine-readable code, lower snake case.",
+      "pattern": "^[a-z][a-z_]{0,63}$"
+    },
+    "LiveIssue": {
+      "type": "object",
+      "description": "One thing a `rejected` frame concerns: a block, a JSON Pointer, a field or a claim, and for a conflict the actors holding it.",
+      "additionalProperties": false,
+      "required": ["code"],
+      "properties": {
+        "code": { "$ref": "#/$defs/LiveCode" },
+        "block": { "$ref": "common.schema.json#/$defs/LiveBlockId" },
+        "pointer": {
+          "type": "string",
+          "description": "A JSON Pointer inside a section or surface.",
+          "maxLength": 1024
+        },
+        "field": { "type": "string", "maxLength": 200 },
+        "claimId": { "$ref": "common.schema.json#/$defs/LiveClaimId" },
+        "holders": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "common.schema.json#/$defs/LiveActor" }
+        }
+      }
+    },
+    "LiveNotices": {
+      "type": "array",
+      "description": "RFC-0058 §6: the notices an MCP reply on a live node carries in `structuredContent.notices[]` (phase B4a).",
+      "maxItems": 50,
+      "items": { "$ref": "common.schema.json#/$defs/LiveNotice" }
     }
   }
 }
