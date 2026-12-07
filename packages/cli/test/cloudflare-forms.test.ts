@@ -114,7 +114,12 @@ describe("Site Worker reader forms on workerd (RFC-0057 §5)", () => {
               {
                 id: "f",
                 component: "Form",
-                props: { purpose: "contact", submitLabel: "Send", successMessage: "Thanks." },
+                props: {
+                  purpose: "contact",
+                  submitLabel: "Send",
+                  successMessage: "Thanks.",
+                  privacyHref: "/privacy",
+                },
                 children: ["msg"],
               },
               {
