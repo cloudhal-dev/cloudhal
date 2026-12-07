@@ -112,6 +112,13 @@ export async function wsHop(t: Targets, n = 60) {
   };
 }
 
+interface Frame {
+  version: number;
+  steps: unknown[];
+  clientId: string;
+  batchId: string;
+}
+
 interface Person {
   id: string;
   base: string;
@@ -119,8 +126,11 @@ interface Person {
   ws: WebSocket;
   sentAt: Map<string, number>;
   latencies: number[];
+  /** Frames received since the last flush. */
+  queue: Frame[];
+  flushing: boolean;
   /** Frames held while the person reloads the document after a `resync`. */
-  held: { version: number; steps: unknown[]; clientId: string; batchId: string }[] | undefined;
+  held: Frame[] | undefined;
   resyncs: number;
 }
 
@@ -153,6 +163,8 @@ async function person(base: string, id: string, start: PMNode, version: number):
     ws,
     sentAt: new Map(),
     latencies: [],
+    queue: [],
+    flushing: false,
     held: undefined,
     resyncs: 0,
   };
@@ -172,9 +184,45 @@ async function person(base: string, id: string, start: PMNode, version: number):
       p.latencies.push(performance.now() - sent);
       p.sentAt.delete(frame.batchId);
     }
-    if (!p.client.receive(frame)) void resync(p);
+    p.queue.push(frame);
+    if (!p.flushing) {
+      p.flushing = true;
+      setImmediate(() => flush(p));
+    }
   });
   return p;
+}
+
+/**
+ * Apply the frames received since the last turn, as an editor does once per animation frame:
+ * consecutive frames of others join into one, because the client rebases its batch in flight over
+ * every step since that batch's base on each `receive` (one call per frame is quadratic while the
+ * room is slow to answer). The person's own answer is applied on its own.
+ */
+function flush(p: Person): void {
+  p.flushing = false;
+  const frames = p.queue.splice(0);
+  if (p.held) {
+    p.held.push(...frames);
+    return;
+  }
+  const mine = (f: Frame) => f.batchId === p.client.inflight;
+  let run: Frame | undefined;
+  for (const f of frames) {
+    if (
+      run &&
+      !mine(run) &&
+      !mine(f) &&
+      run.version >= p.client.version &&
+      run.version + run.steps.length === f.version
+    ) {
+      run.steps.push(...f.steps);
+      continue;
+    }
+    if (run && !p.client.receive(run)) return void resync(p);
+    run = { ...f, steps: [...f.steps] };
+  }
+  if (run && !p.client.receive(run)) void resync(p);
 }
 
 function type(p: Person, rand: () => number): void {
@@ -280,7 +328,11 @@ export async function swarm(t: Targets, o: SwarmOptions) {
     doc: unknown;
   };
   while (performance.now() - drainStart < 60_000) {
-    if (people.every((p) => !p.held && p.client.version >= end.version && !p.client.inflight))
+    if (
+      people.every(
+        (p) => !p.held && !p.queue.length && p.client.version >= end.version && !p.client.inflight,
+      )
+    )
       break;
     await sleep(250);
     end = (await fetch(`${t.a}/room/${room}/doc`).then((r) => r.json())) as typeof end;
