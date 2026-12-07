@@ -53,6 +53,7 @@ import { videoHtml } from "./media.ts";
 import { counterHtml, marqueeHtml, scrollProgressHtml, scrollyHtml, stepHtml } from "./motion.ts";
 import { breadcrumbNodeHtml, paginationNodeHtml } from "./navigation.ts";
 import { dialogHtml, drawerHtml, lightboxNodeHtml, popoverHtml, tooltipHtml } from "./overlays.ts";
+import { stepperHtml } from "./stepper.ts";
 
 export const PRIMITIVE_HTML = {
   Stack: stackHtml,
@@ -112,6 +113,7 @@ export const PRIMITIVE_HTML = {
   Fieldset: fieldsetHtml,
   CheckboxGroup: checkboxGroupHtml,
   Form: formHtml,
+  Stepper: stepperHtml,
 } as const satisfies Readonly<Record<string, PrimitiveRenderer>>;
 
 /** A primitive's name, as the table knows it. */

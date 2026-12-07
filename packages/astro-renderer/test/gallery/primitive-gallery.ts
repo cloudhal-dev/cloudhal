@@ -86,7 +86,16 @@ export function exampleGallery(media: MediaContext = GALLERY_MEDIA): string {
         id: name.toLowerCase(),
         component: name,
         props,
-        children: [],
+        // a Stepper's list of steps is drawn from its Fieldsets' labels (RFC-0053 §1 stage C)
+        children:
+          name === "Stepper"
+            ? (["You", "When"].map((label, i) => ({
+                id: `step${i + 1}`,
+                component: "Fieldset",
+                props: { label },
+                children: [],
+              })) as never[]) // only the label is read
+            : [],
         // a Pagination draws from the page's links (`SurfaceNode.paging`)
         ...(name === "Pagination" ? { paging: GALLERY_PAGING } : {}),
       },

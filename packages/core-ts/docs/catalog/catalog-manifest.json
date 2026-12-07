@@ -58,9 +58,10 @@
     "DateField",
     "Fieldset",
     "CheckboxGroup",
-    "Form"
+    "Form",
+    "Stepper"
   ],
   "omit": [],
   "blocks": [],
-  "hash": "b1df574e082410a5c90ffe1162e40c8e90abeff9927a294bc8f027ce60a185ab"
+  "hash": "5fe66d0a30f7a3cffdba404f7683712729e8f4015ae7843f8ca647fe417099c1"
 }

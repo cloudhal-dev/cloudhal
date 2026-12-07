@@ -37,6 +37,7 @@ import { VIDEO } from "./media.ts";
 import { COUNTER, MARQUEE, SCROLL_PROGRESS, SCROLLY, STEP } from "./motion.ts";
 import { BREADCRUMB, PAGINATION } from "./navigation.ts";
 import { DIALOG, DRAWER, LIGHTBOX, POPOVER, TOOLTIP } from "./overlays.ts";
+import { STEPPER } from "./stepper.ts";
 
 export const SPECS: readonly PrimitiveSpec[] = Object.freeze([
   // layout
@@ -106,4 +107,6 @@ export const SPECS: readonly PrimitiveSpec[] = Object.freeze([
   CHECKBOX_GROUP,
   // forms, stage B (catalog 1.2, RFC-0053 §1 and RFC-0057)
   FORM,
+  // forms, stage C (catalog 1.2, RFC-0053 §1 and RFC-0057 §8)
+  STEPPER,
 ] as PrimitiveSpec[]);

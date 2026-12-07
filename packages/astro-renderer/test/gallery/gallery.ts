@@ -147,6 +147,17 @@ const CONTEXT: Readonly<Record<string, (it: Component[]) => Component[]>> = {
     ...it,
   ],
   Lightbox: (it) => [{ id: "root", component: "Row", children: ["it"] }, ...it],
+  // RFC-0053 §1 stage C: a Stepper stands directly in a Form, which holds a field.
+  Stepper: (it) => [
+    {
+      id: "root",
+      component: "Form",
+      props: { ...specNamed("Form").example.props },
+      children: ["ctx-name", "it"],
+    },
+    { id: "ctx-name", component: "TextField", props: { label: "Name", name: "name" } },
+    ...it,
+  ],
   ...Object.fromEntries(
     ["Dialog", "Drawer", "Popover"].map((name) => [
       name,

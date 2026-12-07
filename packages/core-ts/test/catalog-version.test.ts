@@ -105,6 +105,7 @@ describe("theme block tiers (Decision 4)", () => {
       "Fieldset",
       "CheckboxGroup",
       "Form",
+      "Stepper",
       "beta-map",
     ]);
   });

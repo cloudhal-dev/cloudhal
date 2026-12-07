@@ -15,6 +15,7 @@ import { indexComponents, linkChildren, unreachableFrom } from "./graph.ts";
 import { checkPagePagination, checkPagination } from "./pagination.ts";
 import { checkData, type SurfaceCheck } from "./props.ts";
 import { checkImages, checkMorphsAmbientsSteps, checkOverlays } from "./rules.ts";
+import { checkSteppers } from "./stepper.ts";
 import { checkTables } from "./table.ts";
 import { checkPageVideo, checkVideo } from "./video.ts";
 
@@ -48,6 +49,7 @@ export function checkSurface(surface: SurfaceSection, catalog: Catalog): Surface
   checkImages(g);
   checkCarousels(g);
   checkMorphsAmbientsSteps(g);
+  checkSteppers(g);
   checkPagination(components, surface.data, issues);
   checkDisplay(components, issues);
   checkChoices(components, issues);

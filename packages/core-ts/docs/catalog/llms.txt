@@ -18,6 +18,7 @@ Surfaces are page sections written as data (RFC-0020). Agents read the catalog t
 - [TabPanel](components/TabPanel.md): hold one labelled view inside Tabs
 - [Drawer](components/Drawer.md): open a side panel for filters, a cart or settings
 - [Fieldset](components/Fieldset.md): group related fields under one name, such as an address
+- [Stepper](components/Stepper.md): split a long form into a few steps, one at a time
 
 ## Read
 

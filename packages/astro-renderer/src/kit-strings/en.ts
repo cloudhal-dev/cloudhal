@@ -166,6 +166,14 @@ export const en = {
   formFieldMissing: "Please answer this.",
   /** Under a form field whose answer the site could not take (too long, not an address, …). */
   formFieldInvalid: "Please check this answer.",
+  /** The accessible name of a form's list of steps when the site gave it none. */
+  stepperSteps: "Steps",
+  /** Which step of a form is shown; {n} is its number and {total} how many steps there are. */
+  stepperStatus: "Step {n} of {total}",
+  /** The button that goes back to a form's step before. */
+  stepperBack: "Back",
+  /** The button that goes on to a form's next step once this one is filled in. */
+  stepperNext: "Next",
   /** Shown only where JavaScript is off, under a calculator or another tool with fields. */
   needsJavaScript: "This tool needs JavaScript to calculate.",
   /** The button that stops animations that move on their own (WCAG 2.2.2). */
