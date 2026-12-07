@@ -198,7 +198,7 @@ describe("Site Worker reader forms on workerd (RFC-0057 §5)", () => {
         protection: "pow",
         destinations: [
           {
-            id: "dst_mailbox00001",
+            id: "dst_0123456789AB",
             provider: "mailbox",
             label: "Inbox",
             forms: "all",
