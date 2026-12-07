@@ -230,11 +230,19 @@ export async function swarm(t: Targets, o: SwarmOptions) {
   const began = performance.now();
   await Promise.all([typing, ...Array.from({ length: o.agents }, (_, i) => agent(i))]);
   const elapsed = (performance.now() - began) / 1000;
-  await sleep(1500);
-  const end = (await fetch(`${t.a}/room/${room}/doc`).then((r) => r.json())) as {
+  // A room that fell behind keeps sending: wait (up to 60 s) until every person has caught up to
+  // the room before judging convergence, and report how long that took.
+  const drainStart = performance.now();
+  let end = (await fetch(`${t.a}/room/${room}/doc`).then((r) => r.json())) as {
     version: number;
     doc: unknown;
   };
+  while (performance.now() - drainStart < 60_000) {
+    if (people.every((p) => p.client.version >= end.version && !p.client.inflight)) break;
+    await sleep(250);
+    end = (await fetch(`${t.a}/room/${room}/doc`).then((r) => r.json())) as typeof end;
+  }
+  const drainMs = Math.round(performance.now() - drainStart);
   const final = JSON.stringify(end.doc);
   const converged = people.filter((p) => JSON.stringify(p.client.doc.toJSON()) === final).length;
   for (const p of people) p.ws.close();
@@ -247,6 +255,7 @@ export async function swarm(t: Targets, o: SwarmOptions) {
     agentCall: quantiles(agentLatency),
     personOp: quantiles(people.flatMap((p) => p.latencies)),
     converged: `${converged}/${people.length}`,
+    drainMs,
     refused: people.reduce((n, p) => n + p.client.stats.refused, 0),
     slowDowns,
     errors,

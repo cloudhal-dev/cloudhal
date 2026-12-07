@@ -214,12 +214,13 @@ All co-editing goes through the room. The room orders operations, checks them an
 - **Accepting steps.** Clients send `steps {version, steps, clientId, batchId}`.
   - **If `version` is stale, the room rebases the batch itself.** It maps the steps over everything committed since `version` (ProseMirror `Mapping`, the step-level twin of RFC-0014 §4.2's block rebase), with the same algorithm as the client's `rebaseSteps`, so both sides get the same result.
   - **This needs a commit-based client protocol, not stock prosemirror-collab.** The stock `receiveTransaction` treats only the steps at the start of an incoming batch as the client's own. A batch the room rebased and committed after other people's steps would therefore be applied twice. So each batch carries a `batchId`, and the room's `accepted {batchId, version, steps}` returns the steps as committed. The client drops its unconfirmed batch and takes the committed steps in their place. `prosemirror-collab-commit` works this way, and phase D adapts that approach rather than taking a dependency (ADR-0053).
+  - **The client shows its in-flight batch as the room will commit it.** Phase 0 found that a client rebasing its unconfirmed steps one commit at a time can end with a different document from the room's single rebase over the same commits. So the client keeps the batch as sent, with its base version, and recomputes its view with the room's own `rebaseBatch` over everything committed since. Gate 7 then holds by construction (`@cloudhal/core-ts/body-doc`'s `CommitClient`).
   - **Refusal is a suffix.** A step that no longer maps is refused together with every later step of its batch, because each step depends on the ones before it. The client rebases what is left locally and resends.
   - This matters with dozens of people typing in one place. With refusal by default, a slow client could be refused over and over and never get a batch through. The room also counts each client's refusals: after three in a row it serves that client's next batch first.
   - Otherwise the room maps the steps to the top-level blocks they touch and runs the policy check (`content:write` on the node, its `:own` variant, or `content:draft:own` on the contributor's own draft). It then applies the steps, checks the profile (RFC-0014 §1) and size limits, assigns `version + n` and broadcasts.
   - A step that would break the schema or the profile is refused with `rejected`, and the client drops it.
 - **Agents.**
-  - `edit_body` in `apply` mode on a live node is sent by the MCP server to the room (§6a.3), which turns it into steps that replace whole top-level nodes. The room applies them like a client's steps, so people see the agent's edit land in place.
+  - `edit_body` in `apply` mode on a live node is sent by the MCP server to the room (§6a.3), which turns it into steps over the smallest changed range of each block it touches (`replaceBlockSteps`), not steps that replace whole top-level nodes. The room applies them like a client's steps, so people see the agent's edit land in place. In phase 0's harness, replacing whole nodes dropped people's concurrent typing in the same paragraph (2,256 dropped steps over 40 seeds); the minimal range cut that to 115, all where the agent rewrote the very words being typed.
   - `ifHash` guards still apply against the room's current block hashes.
   - Agents keep their whole-block granularity. Only people type character by character.
 - **Checkpoints.** The room serializes the document back to Markdown with the codec's minimal-diff save, so untouched blocks keep their bytes. It writes through the store with CAS on the `rev` it last committed.
@@ -408,9 +409,9 @@ All UI follows DESIGN.md and Kumo through `@cloudhal/ui`. New blocks go in `pack
   - Reconnects use exponential backoff with jitter, starting between 1 and 5 s.
 - **The hot path never waits for storage.** Steps are applied and broadcast from memory. The op log is written to the room's SQLite in batches every 250 ms, and a checkpoint writes D1. People's steps don't wait for the batch; agents' replies do (§6a.3).
   - On a workerd cluster a DO commit is acknowledged only after the S3 upload, and output gates may hold sends behind it. Batching keeps that off the per-keystroke path.
-  - Phase A measures the effect on Cloudflare, SeaweedFS and S3, and decides whether the op-log batch can use `allowUnconfirmed` (research §3).
+  - Phase 0 measured it on a 2-instance cluster over SeaweedFS (§11b): a confirmed op-log write held its reply 3.1 ms at p50 (3.5 ms p95), against 1.0 ms with `allowUnconfirmed`. Both kinds keep the confirmed write: agents' replies wait for it, people's steps never do, and *Saved* is sent only after it. Phase A repeats the measurement on S3 and on Cloudflare.
 - **Handoff and crash.**
-  - workerd closes a room's sockets on a graceful handoff (SIGTERM), and clients resync.
+  - workerd closes a room's sockets on a graceful handoff (SIGTERM), and clients resync. In phase 0 the stopped instance took about 5 s to exit and the other instance served the room 13 ms later; four typists reconnected and resynced from `hello {version}` with no saved word lost or duplicated (§11b).
   - A crashed instance leaves its rooms unavailable until the ~20 s lease ends. Clients show "Offline", keep editing locally and resync. A person's typing is lost only if the browser tab also closes in that window.
   - Ops the room had not logged yet are re-sent by the clients that wrote them. An agent's write is acknowledged only once its op-log batch is durable, so a crash loses no acknowledged agent write. An unacknowledged call fails with `room_unavailable`, and the agent retries.
 - **Store before save.** Every checkpoint flushes the op log first, so room storage always holds everything that was saved.
@@ -418,7 +419,7 @@ All UI follows DESIGN.md and Kumo through `@cloudhal/ui`. New blocks go in `pack
 - **Response bodies.** Every request the Worker makes to a room reads or cancels the response body, because an unread body holds up a workerd handoff (research §3).
 - **Every room endpoint is idempotent.** Since 2026-11-05 Cloudflare's runtime retries some failed Durable Object calls by itself. On a workerd cluster a `fetch()` to a room that moved is forwarded, but a JS RPC call may fail once. So frames carry `batchId`, writes carry `ifHash`, touches are upserts, and the Worker calls rooms with `fetch()` or retries an RPC once.
 - **Known workerd cluster issues (2026-12-07), checked in phase 0:**
-  - [workerd#8275](https://github.com/cloudflare/workerd/issues/8275): a request that writes about 2 MB or more can fail to commit ("capture lost"). Op-log batches and checkpoint bookkeeping stay far below 1 MB per request, and phase 0 runs a 2 MB write on purpose.
+  - [workerd#8275](https://github.com/cloudflare/workerd/issues/8275): a request that writes about 2 MB or more can fail to commit ("capture lost"). Op-log batches and checkpoint bookkeeping stay far below 1 MB per request. Phase 0's deliberate 1 MB and 2 MB writes committed on workerd 1.20261203.1 over SeaweedFS 4.56; the nightly run keeps the 2 MB write as a canary.
   - [workerd#9017](https://github.com/cloudflare/workerd/issues/9017): on a forwarded request `ctx.id.name` can be undefined. Rooms never rely on it; the node id travels in every request.
   - [workerd#8155](https://github.com/cloudflare/workerd/issues/8155): no zero-downtime deploys, and no mixed versions in one cluster while clustering is experimental. Upgrades are full-stop (#414), so rooms must survive a full restart, which resync already covers.
   - The 20 s lease after a crash is a fixed constant ([workerd#9015](https://github.com/cloudflare/workerd/issues/9015), closed as not planned).
@@ -435,7 +436,7 @@ All UI follows DESIGN.md and Kumo through `@cloudhal/ui`. New blocks go in `pack
 | Agent live writes | 5 ops/s per agent, bursts of 20; a per-document budget; 20 blocks per exclusive claim | Above that: `slow_down`, then a run branch (§6a.7), never an error |
 | Agents per principal | `live.maxAgents`, default 50 per site | Set by the owner |
 | Claim queue | 50 waiting per scope | |
-| Room throughput target | ≥ 500 ops/s with 200 agents and 10 people | Measured in phase 0 (§6a.8) |
+| Room throughput target | ≥ 500 ops/s with 200 agents and 10 people | Phase 0: ≈ 1,000 ops/s, people's p95 ≈ 20 ms (§11b) |
 | Claims | 5 open per actor per node, TTL ≤ 15 min | |
 | Work items | 200 per node, kept 7 days after their last change | Plans outlive claims (§6a.5) |
 | Room requests | ≈ 1,000/s soft limit per object | Writes batch ops; read touches coalesced (§6a.8) |
@@ -468,6 +469,37 @@ Each phase ships behind a site setting, `live`, kept with the site's settings in
 - `bodies` (D, once §11a's gates are green; E's features come with it).
 
 Turning it down returns that site to the lower level's behaviour, and `off` to today's.
+
+**11b. Phase 0 results (2026-12-07).** From `.github/workflows/live-spike.yml` on GitHub's runners (#533): the probe Worker in `packages/core-ts/bench/live/` on Miniflare and on a 2-instance workerd cluster (1.20261203.1) over SeaweedFS 4.56. Times are taken outside the Worker, because workerd's clock does not move during CPU work; parse times are net of an empty request. S3 and Cloudflare were not measured; phase A does.
+
+- **The split.** The Tiptap schema, the Markdown codec and the block merge moved from `@cloudhal/ui` to the Worker-safe `@cloudhal/core-ts/body-doc` (the editor extends the same nodes with its views). It runs on workerd and maps steps to top-level block ids.
+- **Bundle.** `body-doc` adds 512 KB raw and 161 KB gzipped to the admin Worker (5.94 MB and 1.45 MB without it). Most of it is `prosemirror-view`, which `@tiptap/core` imports, then `marked` and `@tiptap/core`.
+- **Parsing a body** (Miniflare, p50 / p95): 500 blocks 20 / 36 ms, 2,000 blocks 111 / 117 ms, 5,000 blocks 301 / 337 ms.
+- **Commits** (p50 / p95; a reply that waits for the write, so the output gate is included):
+
+  | | Miniflare | Cluster over SeaweedFS |
+  |---|---|---|
+  | Read only | 1.3 ms | 0.5 / 0.8 ms |
+  | SQLite op-log write | 1.8 ms | 3.1 / 3.5 ms |
+  | KV write | 1.7 ms | 3.0 / 4.8 ms |
+  | KV write, `allowUnconfirmed` | 1.6 ms | 1.0 / 1.3 ms |
+  | SQLite write through the other instance | — | 3.2 / 3.9 ms |
+
+- **Large writes.** 1 MB and 2 MB in one request committed on both; workerd#8275 did not reproduce.
+- **Socket hop.** 0.3 ms p50 on Miniflare; 0.2 ms on the cluster, on the same instance and across instances.
+- **Handoff smoke.** SIGTERM to the instance holding the room: exit after 5.0 s, the room served by the other instance at 5.02 s, all four typists resynced by 5.05 s; 320 saved words before the stop, none lost or duplicated, all converged.
+- **Swarms** (10 people typing, each agent 5 ops/s in calls of 5, 200 paragraphs, 20 s; committed ops/s, agents' call p50 / p95, people's p95, replicas converged):
+
+  | Agents | Miniflare | Cluster |
+  |---|---|---|
+  | 50 | 286 ops/s; people 7.6 ms; 10/10 | 286 ops/s; people 5.4 ms; 10/10 |
+  | 200 | 996 ops/s; agents 7.7 / 30.6 ms; people 21.2 ms; 10/10 | 1,001 ops/s; agents 5.9 / 18.6 ms; people 20.1 ms; 10/10 |
+  | 500 | 2,381 ops/s; agents 673 ms p50; people 11.5 s (backlogged) | 2,423 ops/s; agents 12.7 / 31.3 ms; people 44.8 ms; 10/10 |
+  | 200, op log `allowUnconfirmed` | 1,000 ops/s; people 17.7 ms; 10/10 | 1,001 ops/s; agents 1.6 / 4.8 ms; people 8.8 ms; 10/10 |
+
+  One room meets §10's target (≥ 500 ops/s with 200 agents) twice over on both runtimes. At 500 agents the cluster keeps up; Miniflare, one local process, falls behind and catches up only after the load stops.
+- **Gates.** §11a's gates 1, 3, 4, 6 and 7 run on the room core (`scripts/live-gates.ts`): 3 people and an agent, the same with a policy check refusing one person's steps, and a crowd of 10 people and 3 agents in 3 paragraphs. 500 seeds per pull request and 3,000 nightly, all green.
+- **Findings that change the design** are written into §4: the client shows its in-flight batch through the room's own rebase, and agents' edits become minimal-range steps.
 
 ## Alternatives considered
 
@@ -523,14 +555,14 @@ Turning it down returns that site to the lower level's behaviour, and `off` to t
 
 ## Open questions
 
-1. **Step mapping on the server.** Can the Tiptap schema and `@tiptap/markdown` run Worker-safe and fast enough to parse a 5,000-block body on room load? *Recommend:* phase 0 measures it. If parsing is too slow, the room keeps a block list and parses only the blocks being edited.
-2. **workerd output gates.** They do hold outgoing messages until the bucket commit (`io/actor-sqlite.c++`, research §3). How long is that on SeaweedFS and S3, and may the op log use `allowUnconfirmed` given that agents' replies wait for durability anyway? *Recommend:* measure in phase 0; people's steps never wait on the op log, and only agents' replies do.
+1. **Step mapping on the server.** Can the Tiptap schema and `@tiptap/markdown` run Worker-safe and fast enough to parse a 5,000-block body on room load? *Recommend:* phase 0 measures it. If parsing is too slow, the room keeps a block list and parses only the blocks being edited. *Measured (§11b):* yes. 5,000 blocks parse in about 0.3 s, once per room load; the bundle grows by 161 KB gzipped. Rooms parse the whole body.
+2. **workerd output gates.** They do hold outgoing messages until the bucket commit (`io/actor-sqlite.c++`, research §3). How long is that on SeaweedFS and S3, and may the op log use `allowUnconfirmed` given that agents' replies wait for durability anyway? *Recommend:* measure in phase 0; people's steps never wait on the op log, and only agents' replies do. *Measured (§11b):* on SeaweedFS a confirmed write holds its reply about 3 ms, against 1 ms unconfirmed. Keep confirmed writes for both: people's op log is written once per 250 ms batch, so 3 ms is off their path, and a confirmed write is what lets the room tell a client *Saved* (gate 3). `allowUnconfirmed` stays an option only for writes that never back a *Saved*. S3 still to measure in phase A.
 3. **When to adopt a CRDT.** *Recommend:* not before a real requirement for long offline editing or for branches that last days. Loro is then the first candidate, behind the same room interface, with the server still deciding what commits. EmDash's Yjs-room model stays a reference only (Direction, 2026-12-05). If phase 0 or D shows a problem in our authority, we fix it in our own design. Adopting EmDash's model would need a new decision, because it gives up per-op policy.
 4. **Lobby fan-out for very large newsrooms.** One lobby per site may be too coarse. *Recommend:* shard the lobby by collection only when a site has more than 500 live viewers.
 5. **Presence of scheduled automations** (RFC-0008). *Recommend:* show them like agents, with `kind: "system"` and the automation as principal.
 6. **The workerd pin.** *Resolved (#414, 2026-12-06):* v1.20261202.1's bucket change (`own.json` → `leader.json`) is handled by `cloudhal selfhost migrate-bucket` and a start-up guard, and the image pins 1.20261203.1. Phase 0 runs on whatever pin is current.
-7. **Splitting a page across rooms.** When one page outgrows a room (§6a.8). *Recommend:* only if phase 0 shows a page room below target. Then use one room per section, with the page room ordering structure ops, and keep cross-section moves as two-phase ops in the page room.
-8. **Default budgets.** Are 5 ops/s per agent and 50 agents per principal right? *Recommend:* start there, publish the numbers phase 0 and the swarm gates measure, and let owners raise them.
+7. **Splitting a page across rooms.** When one page outgrows a room (§6a.8). *Recommend:* only if phase 0 shows a page room below target. *Measured (§11b):* not needed; one room commits about 1,000 ops/s with 200 agents and about 2,400 with 500 on the cluster. If it is ever needed, use one room per section, with the page room ordering structure ops, and keep cross-section moves as two-phase ops in the page room.
+8. **Default budgets.** Are 5 ops/s per agent and 50 agents per principal right? *Recommend:* start there, publish the numbers phase 0 and the swarm gates measure, and let owners raise them. *Measured (§11b):* at those budgets one room carries 500 agents on the cluster with people's p95 under 50 ms, so the defaults stand.
 9. **Undeclared browser agents in Studio.** Should the room try to detect automated Studio sessions? Possible signals are input timing, CDP and WebDriver hints, and paste size. *Recommend:* no. Detection is an arms race and would mislabel people using assistive technology. Rely on the human op budget, the recorded `client`, and the declared mode above, and leave step-up for approvals to the Studio browser-agents RFC (RFC-0056's deferred list).
 
 ## Decisions (2026-12-07)
