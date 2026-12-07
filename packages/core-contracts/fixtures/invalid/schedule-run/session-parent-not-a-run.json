@@ -1,0 +1,15 @@
+{
+  "reason": "a session run's parent is another run",
+  "data": {
+    "schemaVersion": 1,
+    "id": "run_01J0GH78JKLM",
+    "siteId": "site_01HZX8K3Q9EF",
+    "subject": { "kind": "session", "parentRunId": "key_01J0EF56GH" },
+    "occurrenceAt": "2026-12-07T14:02:00Z",
+    "state": "running",
+    "attempt": 1,
+    "createdAt": "2026-12-07T14:02:00Z",
+    "updatedAt": "2026-12-07T14:02:00Z",
+    "rev": 0
+  }
+}

@@ -331,6 +331,114 @@
           "additionalProperties": true
         }
       }
+    },
+    "LiveActor": {
+      "type": "object",
+      "description": "RFC-0058 §1: who a live room shows, a person or an agent. Never an email. Signed by the server (an agent's comes from its credential, a person's from the session); clients never supply it. Agents always show their principal, mode and run.",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "color"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/ActorKind" },
+        "id": { "$ref": "#/$defs/Id" },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"
+        },
+        "color": { "type": "string", "pattern": "^#[0-9a-f]{6}$" },
+        "avatar": {
+          "type": "string",
+          "description": "An asset URL for a person's avatar. Never shown for agents, which carry a fixed agent glyph.",
+          "maxLength": 2048
+        },
+        "principal": {
+          "$ref": "#/$defs/Actor",
+          "description": "Agents: the person or automation the agent acts for."
+        },
+        "runId": {
+          "type": "string",
+          "description": "Agents: the run the call belongs to (a session run from `open_run`, or an automation's run), so presence can be grouped by run.",
+          "pattern": "^run_[A-Za-z0-9]{6,32}$"
+        },
+        "mode": {
+          "type": "string",
+          "description": "Agents: the agent mode the policy engine applied (ADR-0015).",
+          "enum": ["plan", "manual", "edits", "auto", "bypass"]
+        },
+        "client": {
+          "type": "string",
+          "description": "The channel (`studio`, `rest`, `mcp`, `schedule`, `cli`), and for MCP the client's name after a space.",
+          "maxLength": 100,
+          "pattern": "^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"
+        }
+      }
+    },
+    "LiveNodeKind": {
+      "type": "string",
+      "description": "RFC-0058 §2: the kinds of node a live room serves.",
+      "enum": ["entry", "page", "menu", "term", "site"]
+    },
+    "LiveLocator": {
+      "type": "object",
+      "description": "RFC-0058 §1: where someone is, coarse to fine. `range` offsets are positions in the room's document at the frame's `version`.",
+      "additionalProperties": false,
+      "required": ["siteId", "node"],
+      "properties": {
+        "siteId": { "$ref": "#/$defs/Id" },
+        "node": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id"],
+          "properties": {
+            "kind": { "$ref": "#/$defs/LiveNodeKind" },
+            "id": { "$ref": "#/$defs/Id" }
+          }
+        },
+        "locale": { "$ref": "#/$defs/Locale" },
+        "field": {
+          "type": "string",
+          "description": "The field: `title`, `summary`, `fields.price`, `body`, `sections`.",
+          "maxLength": 200
+        },
+        "block": { "type": "string", "pattern": "^blk_[0-9A-Za-z]{8,24}$" },
+        "pointer": {
+          "type": "string",
+          "description": "A JSON Pointer inside a section or surface.",
+          "maxLength": 1024
+        },
+        "range": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["anchor", "head"],
+          "properties": {
+            "anchor": { "type": "integer", "minimum": 0 },
+            "head": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "LiveActivity": {
+      "type": "string",
+      "description": "RFC-0058 §3: what someone is doing. People send `viewing`, `editing` and `idle`; the room derives `stalled`; agents' activity comes from the tool they called.",
+      "enum": ["viewing", "editing", "reviewing", "drafting", "waiting_approval", "idle", "stalled"]
+    },
+    "LivePresence": {
+      "type": "object",
+      "description": "RFC-0058 §1: one presence entry, one per actor per node. Ephemeral: never stored in D1, snapshots or archives.",
+      "additionalProperties": false,
+      "required": ["actor", "at", "activity", "since"],
+      "properties": {
+        "actor": { "$ref": "#/$defs/LiveActor" },
+        "at": { "$ref": "#/$defs/LiveLocator" },
+        "activity": { "$ref": "#/$defs/LiveActivity" },
+        "step": {
+          "type": "string",
+          "description": "For agents, filled by the server from the tool being called (\"edit_body · 3 ops\"); never agent-written prose.",
+          "maxLength": 140,
+          "pattern": "^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"
+        },
+        "since": { "$ref": "#/$defs/Timestamp" }
+      }
     }
   }
 }

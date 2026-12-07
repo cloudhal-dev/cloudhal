@@ -1,0 +1,10 @@
+{
+  "reason": "clients never supply the actor; the room fills it from the signed connection",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "presence",
+    "actor": { "kind": "agent", "id": "key_01J0EF56GH", "name": "x", "color": "#000000" },
+    "at": { "siteId": "site_01HZX8K3Q9", "node": { "kind": "page", "id": "page_01J0CD34EF" } },
+    "activity": "editing"
+  }
+}

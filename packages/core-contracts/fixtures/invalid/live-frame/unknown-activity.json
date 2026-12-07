@@ -1,0 +1,9 @@
+{
+  "reason": "activity is one of the RFC-0058 §1 values",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "presence",
+    "at": { "siteId": "site_01HZX8K3Q9", "node": { "kind": "page", "id": "page_01J0CD34EF" } },
+    "activity": "typing"
+  }
+}

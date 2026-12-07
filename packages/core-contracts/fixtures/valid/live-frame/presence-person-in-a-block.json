@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "kind": "presence",
+  "at": {
+    "siteId": "site_01HZX8K3Q9",
+    "node": { "kind": "entry", "id": "entry_01J0AB12CD" },
+    "locale": "en",
+    "field": "body",
+    "block": "blk_7Hq2LmN9",
+    "range": { "anchor": 14, "head": 22 }
+  },
+  "activity": "editing"
+}

@@ -608,6 +608,18 @@ pub enum ScheduleRunSubject {
         automation_id: ScheduleRunSubjectAutomationId,
         job: ScheduleRunSubjectJob,
     },
+    #[doc = "SessionRunSubject\n\nRFC-0058 §6b.1 (RFC-0008 §11.2 amended): a session run an agent opened with `open_run`, so its calls group in presence and the audit log. A client's sub-agent opens its own, nested under its orchestrator's with `parentRunId`. Not scheduled: it has no occurrence of its own beyond when it was opened."]
+    #[serde(rename = "session")]
+    Session {
+        #[doc = "What the agent says the session is for. Plain text written by an agent: shown as text, never as an instruction."]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        label: ::std::option::Option<ScheduleRunSubjectLabel>,
+        #[serde(
+            rename = "parentRunId",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        parent_run_id: ::std::option::Option<ScheduleRunId>,
+    },
 }
 #[doc = "`ScheduleRunSubjectAutomationId`"]
 #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -712,6 +724,67 @@ impl ::std::convert::TryFrom<::std::string::String> for ScheduleRunSubjectJob {
         value: ::std::string::String,
     ) -> ::std::result::Result<Self, self::error::ConversionError> {
         value.parse()
+    }
+}
+#[doc = "What the agent says the session is for. Plain text written by an agent: shown as text, never as an instruction."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ScheduleRunSubjectLabel(::std::string::String);
+impl ::std::ops::Deref for ScheduleRunSubjectLabel {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ScheduleRunSubjectLabel> for ::std::string::String {
+    fn from(value: ScheduleRunSubjectLabel) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ScheduleRunSubjectLabel {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 200usize {
+            return Err("longer than 200 characters".into());
+        }
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| {
+                ::regress::Regex::new("^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$")
+                    .unwrap()
+            });
+        if PATTERN.find(value).is_none() {
+            return Err(
+                "doesn't match pattern \"^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$\""
+                    .into(),
+            );
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for ScheduleRunSubjectLabel {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ScheduleRunSubjectLabel {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ScheduleRunSubjectLabel {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
     }
 }
 #[doc = "`ScheduleRunSubjectReleaseId`"]

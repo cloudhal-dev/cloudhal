@@ -1,0 +1,15 @@
+{
+  "reason": "a session label is plain text without control or bidi override characters",
+  "data": {
+    "schemaVersion": 1,
+    "id": "run_01J0GH78JKLM",
+    "siteId": "site_01HZX8K3Q9EF",
+    "subject": { "kind": "session", "label": "Tone pass‮txt.exe" },
+    "occurrenceAt": "2026-12-07T14:02:00Z",
+    "state": "running",
+    "attempt": 1,
+    "createdAt": "2026-12-07T14:02:00Z",
+    "updatedAt": "2026-12-07T14:02:00Z",
+    "rev": 0
+  }
+}

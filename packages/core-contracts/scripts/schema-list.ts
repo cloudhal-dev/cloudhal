@@ -30,6 +30,7 @@ export const ROOT_SCHEMAS = [
   "ownership-manifest",
   "catalog-manifest",
   "form-submission",
+  "live-frame",
 ] as const;
 
 export type RootSchemaName = (typeof ROOT_SCHEMAS)[number];

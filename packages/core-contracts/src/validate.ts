@@ -11,6 +11,7 @@ import type {
   ContentEntry,
   FormSubmission,
   Glossary,
+  LiveFrame,
   Menu,
   OwnershipManifest,
   Page,
@@ -60,6 +61,7 @@ export interface ContractTypes {
   "ownership-manifest": OwnershipManifest;
   "catalog-manifest": CatalogManifest;
   "form-submission": FormSubmission;
+  "live-frame": LiveFrame;
 }
 
 const validators: { [K in RootSchemaName]: v.StandaloneValidator<ContractTypes[K]> } = {
@@ -90,6 +92,7 @@ const validators: { [K in RootSchemaName]: v.StandaloneValidator<ContractTypes[K
   "ownership-manifest": v.validateOwnershipManifest,
   "catalog-manifest": v.validateCatalogManifest,
   "form-submission": v.validateFormSubmission,
+  "live-frame": v.validateLiveFrame,
 };
 
 export class ContractValidationError extends Error {

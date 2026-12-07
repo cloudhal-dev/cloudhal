@@ -1,0 +1,4 @@
+{
+  "reason": "notice codes are lower snake case",
+  "data": { "schemaVersion": 1, "kind": "notice", "code": "Slow_Down" }
+}

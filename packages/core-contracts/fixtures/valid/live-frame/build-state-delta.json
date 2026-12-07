@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "kind": "build",
+  "seq": 91,
+  "event": {
+    "type": "STATE_DELTA",
+    "delta": [{ "op": "replace", "path": "/sections/0/props/title", "value": "Hello" }]
+  }
+}

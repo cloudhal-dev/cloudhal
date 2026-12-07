@@ -32,7 +32,7 @@ export type Id = string;
  * This interface was referenced by `ScheduleRun`'s JSON-Schema
  * via the `definition` "ScheduleRunSubject".
  */
-export type ScheduleRunSubject = ReleaseRunSubject | AutomationRunSubject;
+export type ScheduleRunSubject = ReleaseRunSubject | AutomationRunSubject | SessionRunSubject;
 /**
  * RFC 3339 / ISO 8601 instant in UTC.
  *
@@ -122,6 +122,17 @@ export interface AutomationRunSubject {
   kind: "automation";
   automationId: string;
   job: "builtin" | "agent-task";
+}
+/**
+ * RFC-0058 §6b.1 (RFC-0008 §11.2 amended): a session run an agent opened with `open_run`, so its calls group in presence and the audit log. A client's sub-agent opens its own, nested under its orchestrator's with `parentRunId`. Not scheduled: it has no occurrence of its own beyond when it was opened.
+ */
+export interface SessionRunSubject {
+  kind: "session";
+  parentRunId?: ScheduleRunId;
+  /**
+   * What the agent says the session is for. Plain text written by an agent: shown as text, never as an instruction.
+   */
+  label?: string;
 }
 /**
  * An agent task's run window: the automation's key is valid only between `opensAt` and `closesAt`, and only inside a run it began.
