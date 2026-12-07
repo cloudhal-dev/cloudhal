@@ -111,20 +111,27 @@ export function SectionList({
                 </>
               }
             >
-              <SectionForm
-                section={s}
-                onChange={(next) => updateSection(i, next)}
-                media={{
-                  siteId,
-                  defaultLocale: ed.site.data?.defaultLocale ?? draft.locale,
-                  host: ed.host,
-                  nodeId: draft.id,
-                  locale: draft.locale,
-                }}
-                blocks={blockTypes}
-                readOnly={readOnly}
-                queryIssues={sectionQueryIssues(ed.save.error, i)}
-              />
+              {/* Live presence (RFC-0058 §3): the section as agents' patch_draft names it. */}
+              <div
+                className="contents"
+                data-live-field="sections"
+                data-live-pointer={`/sections/${i}`}
+              >
+                <SectionForm
+                  section={s}
+                  onChange={(next) => updateSection(i, next)}
+                  media={{
+                    siteId,
+                    defaultLocale: ed.site.data?.defaultLocale ?? draft.locale,
+                    host: ed.host,
+                    nodeId: draft.id,
+                    locale: draft.locale,
+                  }}
+                  blocks={blockTypes}
+                  readOnly={readOnly}
+                  queryIssues={sectionQueryIssues(ed.save.error, i)}
+                />
+              </div>
               {s.kind === "richText" && s.format === "markdown" && (
                 <BodyProposals
                   siteId={siteId}

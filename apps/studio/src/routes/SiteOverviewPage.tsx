@@ -1,3 +1,4 @@
+import type { Page } from "@cloudhal/core-contracts";
 import { BUILT_IN_COLLECTION } from "@cloudhal/core-ts/collections";
 import {
   Button,
@@ -22,6 +23,7 @@ import { PendingApprovalsBanner } from "../components/PendingApprovalsBanner.tsx
 import { OverviewAnalyticsCard } from "../components/Readers.tsx";
 import { RecentActivity } from "../components/RecentActivity.tsx";
 import { Status } from "../components/Status.tsx";
+import { NowCard } from "../components/site-overview/NowCard.tsx";
 import { RecentContentCard } from "../components/site-overview/RecentContentCard.tsx";
 import { SiteBuildCard } from "../components/site-overview/SiteBuildCard.tsx";
 import { SiteStatusCard } from "../components/site-overview/SiteStatusCard.tsx";
@@ -41,6 +43,14 @@ function useSchedulerStalled() {
   const stalled =
     !!status && !status.healthy && (status.state !== "unknown" || status.dueWithin24h);
   return stalled ? status : undefined;
+}
+
+/** The site's first five pages, in its own order. */
+function topPagesOf(pageIds: readonly string[] | undefined, pages: readonly Page[] | undefined) {
+  const order = new Map((pageIds ?? []).map((id, i) => [id, i]));
+  return [...(pages ?? [])]
+    .sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9))
+    .slice(0, 5);
 }
 
 export function SiteOverviewPage() {
@@ -72,10 +82,7 @@ export function SiteOverviewPage() {
       await navigate({ to: "/sites/$siteId/pages/$pageId", params: { siteId, pageId: page.id } });
     },
   });
-  const order = new Map((site.data?.pageIds ?? []).map((id, i) => [id, i]));
-  const topPages = [...(pages.data ?? [])]
-    .sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9))
-    .slice(0, 5);
+  const topPages = topPagesOf(site.data?.pageIds, pages.data);
 
   const viewAll = (href: string) => (
     <LinkButton href={href} variant="ghost" size="sm">
@@ -187,6 +194,7 @@ export function SiteOverviewPage() {
           <RecentContentCard siteId={siteId} site={site.data} />
         </div>
         <div className="grid min-w-0 content-start gap-6">
+          <NowCard siteId={siteId} />
           <OverviewAnalyticsCard siteId={siteId} />
           <SiteStatusCard
             siteId={siteId}

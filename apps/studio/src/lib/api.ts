@@ -141,6 +141,7 @@ export {
   query,
   request,
 } from "./api/http.ts";
+export type { LiveLevel, LiveSettings } from "./api/live.ts";
 export type {
   AssetDetail,
   AssetListItem,
@@ -236,6 +237,7 @@ import { commentsApi } from "./api/comments.ts";
 import { contentApi } from "./api/content.ts";
 import { formsApi } from "./api/forms.ts";
 import { historyApi } from "./api/history.ts";
+import { liveApi } from "./api/live.ts";
 import { mediaApi } from "./api/media.ts";
 import { menusApi } from "./api/menus.ts";
 import { notificationsApi } from "./api/notifications.ts";
@@ -283,6 +285,7 @@ export const api = {
   analytics: analyticsApi,
   comments: commentsApi,
   forms: formsApi,
+  live: liveApi,
   preview: contentApi.preview,
   search: searchApi,
   translations: translationsApi,

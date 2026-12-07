@@ -29,6 +29,7 @@ import {
   useListViews,
 } from "../components/ListViews.tsx";
 import { PageLiveItems } from "../components/LiveRowItems.tsx";
+import { RowPresence } from "../components/live/RowPresence.tsx";
 import {
   InMenuBadge,
   MenuDeleteNotice,
@@ -245,6 +246,7 @@ function PageRow({
               </span>
             </Tooltip>
           )}
+          <RowPresence siteId={siteId} kind="page" nodeId={p.id} />
         </span>
       </Table.Cell>
       <Table.Cell>

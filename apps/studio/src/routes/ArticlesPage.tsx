@@ -41,6 +41,7 @@ import {
   useListViews,
 } from "../components/ListViews.tsx";
 import { EntryLiveItems } from "../components/LiveRowItems.tsx";
+import { RowPresence } from "../components/live/RowPresence.tsx";
 import { useMenuReferences } from "../components/Menus.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
 import { RowMenu } from "../components/RowMenu.tsx";
@@ -460,6 +461,7 @@ function ArticleRow({
             </Link>
             <EntryPath siteId={siteId} entry={e} truncate />
           </div>
+          <RowPresence siteId={siteId} kind="entry" nodeId={e.id} />
         </div>
       </Table.Cell>
       {fields && (

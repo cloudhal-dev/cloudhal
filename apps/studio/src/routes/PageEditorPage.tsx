@@ -123,6 +123,7 @@ export function PageEditorPage() {
               disabled={readOnly}
               className="grid min-w-0 content-start gap-6"
               data-read-only={readOnlyReason || locked ? "true" : undefined}
+              {...ed.live.focus}
             >
               <SectionCard title={t("editor.page")}>
                 <Grid variant="2up" gap="none" className={FIELD_ROW}>
@@ -131,6 +132,7 @@ export function PageEditorPage() {
                     value={draft.title}
                     onValueChange={(v) => setDraft({ ...draft, title: v })}
                     className="w-full"
+                    data-live-field="title"
                   />
                   <Input
                     label={t("editor.path")}
@@ -138,6 +140,7 @@ export function PageEditorPage() {
                     onValueChange={(v) => setDraft({ ...draft, path: v })}
                     description={t("editor.pathHint")}
                     className="w-full font-mono"
+                    data-live-field="path"
                   />
                 </Grid>
                 <PageAddress siteId={siteId} page={draft} />

@@ -1,4 +1,7 @@
-/** The page editor's header actions: preview, View live, Build live, status, schedule and Save. */
+/**
+ * The page editor's header actions: who else is here (RFC-0058 §8), preview, View live, Build live,
+ * status, schedule and Save.
+ */
 import type { Page, PublishStatus } from "@cloudhal/core-contracts";
 import { Button, DropdownMenu, LinkButton, Tooltip } from "@cloudhal/ui";
 import { Copy, Lightning, Trash } from "@phosphor-icons/react";
@@ -6,6 +9,7 @@ import { useT } from "../../i18n/index.tsx";
 import { PreviewToggle } from "../EditorLayout.tsx";
 import { ScheduleAction } from "../EditorSchedule.tsx";
 import { ViewLiveButton } from "../LiveAddress.tsx";
+import { RoomPresence } from "../live/RoomPresence.tsx";
 import { StatusActions } from "../StatusActions.tsx";
 import type { PageEditorState } from "./usePageEditor.ts";
 
@@ -27,6 +31,7 @@ export function PageEditorActions({
   const { save, readOnlyReason, lockedReason, locked, dirty, setPublishOpen } = ed;
   return (
     <>
+      <RoomPresence room={ed.live.room} />
       <PreviewToggle visible={ed.previewVisible} onChange={ed.setPreviewVisible} />
       <ViewLiveButton siteId={siteId} item={draft} />
       <Tooltip content={t("editor.buildLiveHint")}>

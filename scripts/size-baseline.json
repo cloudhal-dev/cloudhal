@@ -178,7 +178,7 @@
       "lines": 191
     },
     "apps/studio/src/routes/ArticleEditorPage.tsx::ArticleEditorPage": {
-      "lines": 439
+      "lines": 431
     },
     "apps/studio/src/routes/ArticlesPage.tsx::ArticlesPage": {
       "lines": 192
@@ -253,13 +253,10 @@
       "lines": 258
     },
     "apps/studio/src/routes/SiteOverviewPage.tsx::SiteOverviewPage": {
-      "lines": 168
+      "lines": 166
     },
     "apps/studio/src/routes/SiteSettingsPage.tsx::DomainsSection": {
       "lines": 216
-    },
-    "apps/studio/src/routes/SiteSettingsPage.tsx::GeneralSection": {
-      "lines": 151
     },
     "apps/studio/src/routes/SiteSettingsPage.tsx::PreviewLinksSection": {
       "lines": 164
