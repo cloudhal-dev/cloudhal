@@ -180,6 +180,7 @@ export function agentGrantRoutes(server: OauthServer): Hono<Env> {
           at: now().toISOString(),
           actor: personActor(person.userId, person.name ?? null),
           tool: "connect_agent",
+          channel: "studio", // the consent screen and connections list
           decision: "allow",
           outcome: "ok",
           mode,
@@ -201,6 +202,7 @@ export function agentGrantRoutes(server: OauthServer): Hono<Env> {
           at: now().toISOString(),
           actor: personActor(person.userId, person.name ?? null),
           tool: "revoke_agent",
+          channel: "studio", // the consent screen and connections list
           decision: "allow",
           outcome: "ok",
           reason: `${grant.clientName} disconnected`,

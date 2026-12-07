@@ -97,6 +97,7 @@ async function audit(
     decision: decision === "accepted" ? "allow" : "deny",
     outcome: "ok",
     reason: `${decision} proposal ${proposal.id} from ${proposal.actor.name ?? proposal.actor.id}`,
+    node: { kind: proposal.sectionId ? "page" : "entry", id: proposal.nodeId }, // RFC-0058
     input: {
       proposalId: proposal.id,
       nodeId: proposal.nodeId,

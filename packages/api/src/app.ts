@@ -11,6 +11,7 @@ import { withoutFormWrites } from "@cloudhal/core-ts";
 import { type SchedulesDeps, schedulesAvailable } from "@cloudhal/mcp-server/schedules";
 import { defineTools, toolPolicies } from "@cloudhal/mcp-server/tools";
 import { type Context, Hono } from "hono";
+import { requestAudit } from "./audit-channel.ts";
 import { type BuildHub, createBuildHub } from "./build.ts";
 import type { ApiDeps, Env } from "./context.ts";
 import { errorHandler } from "./errors.ts";
@@ -44,6 +45,7 @@ import {
   schedulesFeature,
 } from "./routes/instance.ts";
 import { inviteRoutes } from "./routes/invites.ts";
+import { liveSettings } from "./routes/live-settings.ts";
 import { meHandler } from "./routes/me.ts";
 import { memberRoutes } from "./routes/members.ts";
 import { menus } from "./routes/menus.ts";
@@ -116,6 +118,8 @@ const SITE_AREAS: readonly (readonly [string, Hono<Env>])[] = [
   ["preview-media", previewMedia],
   // #150: the self-hosted static site's rebuild on publish (`enabled: false` elsewhere).
   ["site-build", siteBuild],
+  // RFC-0058 §11: the site's `live` setting.
+  ["live", liveSettings],
 ];
 
 /**
@@ -178,6 +182,7 @@ export function createApi(deps: ApiDeps) {
     const principal = await resolvePrincipal(c, deps);
     c.set("principal", principal);
     c.set("actor", principal?.actor);
+    c.set("audit", requestAudit(c.get("audit"), c.req.path, principal)); // RFC-0058: `channel`
     await next();
   });
 

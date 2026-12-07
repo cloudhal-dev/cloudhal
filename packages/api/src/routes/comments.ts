@@ -16,7 +16,7 @@
  * the same batch where the store allows it; visible changes queue purges (C6) and wake the
  * flusher through `CommentsDeps.onQueued`.
  */
-import { AuditLog, holds, type Principal, type Scope } from "@cloudhal/agent-runtime";
+import { holds, type Principal, type Scope } from "@cloudhal/agent-runtime";
 import {
   type AuditStatement,
   type BanSubject,
@@ -129,12 +129,12 @@ function audit(
   input: Json,
   reason?: string,
 ): AuditStatement[] {
-  if (!c.get("audit")) return [];
-  const actor = c.get("actor") as Actor;
+  const log = c.get("audit");
+  if (!log) return [];
   return [
-    AuditLog.statement({
+    log.statementOf({
       at: c.get("now")().toISOString(),
-      actor,
+      actor: c.get("actor") as Actor,
       siteId,
       tool,
       decision: "allow",

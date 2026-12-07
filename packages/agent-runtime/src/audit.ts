@@ -1,7 +1,20 @@
-import type { Actor } from "@cloudhal/core-contracts";
+import type { Actor, LiveNodeKind } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
 import type { AutoCheck } from "./modes.ts";
 import type { ApprovalCause } from "./policy.ts";
+
+/**
+ * How a call came in (RFC-0056's proposed column, planned by RFC-0058): Studio (a person's session),
+ * the REST API with a key, an MCP client, an automation run, or the `cloudhal` CLI.
+ */
+export const AUDIT_CHANNELS = ["studio", "rest", "mcp", "schedule", "cli"] as const;
+export type AuditChannel = (typeof AUDIT_CHANNELS)[number];
+
+/** RFC-0058: the node a row is about, by the kinds a live room serves. */
+export interface AuditNode {
+  kind: LiveNodeKind;
+  id: string;
+}
 
 export interface AuditEntry {
   at: string;
@@ -32,6 +45,12 @@ export interface AuditEntry {
   releaseId?: string | undefined;
   /** RFC-0008 §11.5: the automation whose key made the call (`audit.automation_id`). */
   automationId?: string | undefined;
+  /** RFC-0058: the node the call touched (`audit.node_kind`, `audit.node_id`); unset on older rows. */
+  node?: AuditNode | undefined;
+  /** RFC-0058 §6a: the room's sequence number of a live write (`audit.seq`). */
+  seq?: number | undefined;
+  /** RFC-0058: how the call came in (`audit.channel`); unset on older rows. */
+  channel?: AuditChannel | undefined;
 }
 
 export interface AuditRow extends AuditEntry {
@@ -73,8 +92,16 @@ function parseJson<T>(raw: string): T | undefined {
 /** Append-only record of every policy decision and tool call (table `audit`, migration 0003). */
 export class AuditLog {
   readonly #sql: SqlDriver;
-  constructor(sql: SqlDriver) {
+  readonly #channel: AuditChannel | undefined;
+  /** `channel`: filled into every row recorded through this log that names no channel itself. */
+  constructor(sql: SqlDriver, options: { channel?: AuditChannel | undefined } = {}) {
     this.#sql = sql;
+    this.#channel = options.channel;
+  }
+
+  /** The same log, recording `channel` on rows that name none (one per request or transport). */
+  withChannel(channel: AuditChannel): AuditLog {
+    return new AuditLog(this.#sql, { channel });
   }
 
   /**
@@ -83,7 +110,7 @@ export class AuditLog {
    */
   static statement(entry: AuditEntry): { sql: string; params: (string | number | null)[] } {
     return {
-      sql: "INSERT INTO audit (at, actor_kind, actor_id, actor_name, site_id, tool, decision, reason, skill, input, outcome, snapshot_id, duration_ms, mode, cause, auto_check, elevation, run_id, release_id, automation_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      sql: "INSERT INTO audit (at, actor_kind, actor_id, actor_name, site_id, tool, decision, reason, skill, input, outcome, snapshot_id, duration_ms, mode, cause, auto_check, elevation, run_id, release_id, automation_id, node_kind, node_id, seq, channel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       params: [
         entry.at,
         entry.actor.kind,
@@ -105,12 +132,23 @@ export class AuditLog {
         entry.runId ?? null,
         entry.releaseId ?? null,
         entry.automationId ?? null,
+        entry.node?.kind ?? null,
+        entry.node?.id ?? null,
+        entry.seq ?? null,
+        entry.channel ?? null,
       ],
     };
   }
 
+  /** `statement`, with this log's channel on a row that names none. */
+  statementOf(entry: AuditEntry): { sql: string; params: (string | number | null)[] } {
+    return AuditLog.statement(
+      entry.channel || !this.#channel ? entry : { ...entry, channel: this.#channel },
+    );
+  }
+
   async record(entry: AuditEntry): Promise<number> {
-    const { sql, params } = AuditLog.statement(entry);
+    const { sql, params } = this.statementOf(entry);
     const r = await this.#sql.run(sql, params);
     return r.lastRowId ?? 0;
   }
@@ -133,6 +171,10 @@ export class AuditLog {
       runId?: string | undefined;
       /** RFC-0008: only the rows about one release. */
       releaseId?: string | undefined;
+      /** RFC-0058: only the rows about one node (with `siteId`, the `audit_node` index). */
+      node?: AuditNode | undefined;
+      /** RFC-0058: only the rows that came in through one channel. */
+      channel?: AuditChannel | undefined;
       limit?: number | undefined;
     } = {},
   ): Promise<AuditRow[]> {
@@ -173,37 +215,54 @@ export class AuditLog {
       where.push("release_id = ?");
       params.push(filter.releaseId);
     }
+    if (filter.node) {
+      where.push("node_kind = ? AND node_id = ?");
+      params.push(filter.node.kind, filter.node.id);
+    }
+    if (filter.channel) {
+      where.push("channel = ?");
+      params.push(filter.channel);
+    }
     params.push(filter.limit ?? 100);
     const rows = await this.#sql.all<Record<string, unknown>>(
       `SELECT * FROM audit ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY id DESC LIMIT ?`,
       params,
     );
-    return rows.map((r) => ({
-      id: r.id as number,
-      at: r.at as string,
-      actor: {
-        kind: r.actor_kind as Actor["kind"],
-        id: r.actor_id as string,
-        ...(r.actor_name ? { name: r.actor_name as string } : {}),
-      },
-      siteId: (r.site_id as string | null) ?? undefined,
-      tool: r.tool as string,
-      decision: r.decision as AuditEntry["decision"],
-      reason: (r.reason as string | null) ?? undefined,
-      skill: (r.skill as string | null) ?? undefined,
-      input: parseAuditInput(r.input as string | null),
-      outcome: (r.outcome as AuditEntry["outcome"] | null) ?? undefined,
-      snapshotId: (r.snapshot_id as string | null) ?? undefined,
-      durationMs: (r.duration_ms as number | null) ?? undefined,
-      mode: (r.mode as string | null) ?? undefined,
-      ...(r.cause ? { cause: r.cause as ApprovalCause } : {}),
-      ...(r.auto_check ? { autoCheck: parseJson<AutoCheck>(r.auto_check as string) } : {}),
-      ...(r.elevation
-        ? { elevation: parseJson<{ from: string; until: string }>(r.elevation as string) }
-        : {}),
-      ...(r.run_id ? { runId: r.run_id as string } : {}),
-      ...(r.release_id ? { releaseId: r.release_id as string } : {}),
-      ...(r.automation_id ? { automationId: r.automation_id as string } : {}),
-    }));
+    return rows.map(toRow);
   }
+}
+
+function toRow(r: Record<string, unknown>): AuditRow {
+  return {
+    id: r.id as number,
+    at: r.at as string,
+    actor: {
+      kind: r.actor_kind as Actor["kind"],
+      id: r.actor_id as string,
+      ...(r.actor_name ? { name: r.actor_name as string } : {}),
+    },
+    siteId: (r.site_id as string | null) ?? undefined,
+    tool: r.tool as string,
+    decision: r.decision as AuditEntry["decision"],
+    reason: (r.reason as string | null) ?? undefined,
+    skill: (r.skill as string | null) ?? undefined,
+    input: parseAuditInput(r.input as string | null),
+    outcome: (r.outcome as AuditEntry["outcome"] | null) ?? undefined,
+    snapshotId: (r.snapshot_id as string | null) ?? undefined,
+    durationMs: (r.duration_ms as number | null) ?? undefined,
+    mode: (r.mode as string | null) ?? undefined,
+    ...(r.cause ? { cause: r.cause as ApprovalCause } : {}),
+    ...(r.auto_check ? { autoCheck: parseJson<AutoCheck>(r.auto_check as string) } : {}),
+    ...(r.elevation
+      ? { elevation: parseJson<{ from: string; until: string }>(r.elevation as string) }
+      : {}),
+    ...(r.run_id ? { runId: r.run_id as string } : {}),
+    ...(r.release_id ? { releaseId: r.release_id as string } : {}),
+    ...(r.automation_id ? { automationId: r.automation_id as string } : {}),
+    ...(r.node_kind && r.node_id
+      ? { node: { kind: r.node_kind as LiveNodeKind, id: r.node_id as string } }
+      : {}),
+    ...(typeof r.seq === "number" ? { seq: r.seq } : {}),
+    ...(r.channel ? { channel: r.channel as AuditChannel } : {}),
+  };
 }

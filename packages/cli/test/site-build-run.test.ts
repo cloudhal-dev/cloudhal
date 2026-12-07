@@ -411,6 +411,7 @@ describe("siteBuildAuditEntry", () => {
       actor: { kind: "system", id: "sys_sitebuild", name: "Site build" },
       siteId: "site_aaaaaaaa",
       tool: "site.build",
+      channel: "cli",
       decision: "allow",
       outcome: "error",
       durationMs: 4200,

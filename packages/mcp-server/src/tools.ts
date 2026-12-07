@@ -23,6 +23,7 @@ import {
 } from "@cloudhal/schedules";
 import { analyticsTools } from "./analytics-tools.ts";
 import { assetTools } from "./asset-tools.ts";
+import { auditSubject, createdNode } from "./audit-subject.ts";
 import { bodyTools } from "./body-tools.ts";
 import { brokenBlockTools } from "./broken-block-tools.ts";
 import { chromeTools } from "./chrome-tools.ts";
@@ -186,9 +187,8 @@ export async function runTool(
     ...(ctx.principal.actor.kind === "agent" && ctx.principal.elevation
       ? { elevation: ctx.principal.elevation }
       : {}),
-    // RFC-0008 §5.1: a run's rows carry the run and its automation; release tools the release.
-    ...(ctx.run ? { runId: ctx.run.run.id, automationId: ctx.run.automation.id } : {}),
-    ...(typeof args.releaseId === "string" ? { releaseId: args.releaseId } : {}),
+    // RFC-0008 §5.1: the run, its automation, the release; RFC-0058: the channel and the node.
+    ...auditSubject(def.name, args, ctx.run),
   };
   // Inside an automation run (RFC-0008 §11.4–§11.5): the run's site, the taint rule, the budget.
   const run = ctx.run;
@@ -328,6 +328,7 @@ export async function runTool(
         : undefined);
     await deps.audit?.record({
       ...base,
+      ...(base.node ? {} : createdNode(def.name, result)),
       ...(effect ? { input: { ...audited, effect } } : {}),
       ...(releaseId ? { releaseId } : {}),
       decision: "allow",

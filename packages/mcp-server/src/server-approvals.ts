@@ -124,6 +124,7 @@ async function elicitedClearance(
       skill: principal.skill?.name,
       input: def.auditArgs ? def.auditArgs(args) : args,
       outcome: "error",
+      channel: "mcp",
     });
     return errorResult(`${def.name} was not approved; nothing changed.`);
   }

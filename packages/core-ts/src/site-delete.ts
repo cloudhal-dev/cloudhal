@@ -41,6 +41,7 @@ export const SITE_TABLES = [
   "comment_settings",
   "form_secrets",
   "form_settings",
+  "live_settings",
   "analytics_events",
   "analytics_rollup_runs",
   "analytics_daily",

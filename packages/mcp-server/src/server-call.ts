@@ -122,6 +122,7 @@ async function runScope(
       decision: "deny",
       reason: `outside_run: ${resolved.message}`,
       outcome: "error",
+      channel: "mcp",
       ...(resolved.automation ? { automationId: resolved.automation.id } : {}),
     });
     return errorResult(`outside_run: ${resolved.message}`);
