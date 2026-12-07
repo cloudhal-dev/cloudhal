@@ -8,7 +8,7 @@ import {
   type OauthServer,
   oauthRegistrationFrom,
 } from "@cloudhal/api/auth";
-import { CLIENT_ADDRESS_HEADER, serveNode } from "@cloudhal/api/node";
+import { CLIENT_ADDRESS_HEADER, nodeLive, serveNode } from "@cloudhal/api/node";
 import type { SiteGraphStore } from "@cloudhal/core-ts";
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
 import { nodeTransport } from "@cloudhal/core-ts/media-node";
@@ -161,8 +161,12 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
           ...(siteBuild ? { onReleasePublished: siteBuild.onReleasePublished } : {}),
         });
   const origins = studioAuthOrigins(server, env);
+  // RFC-0058 §2: the live rooms in this process, for Studio's sockets and the MCP server's touches.
+  const live = nodeLive();
   let deps: Parameters<typeof createApi>[0] = {
     store: local.store,
+    live: live.rooms,
+    liveHub: live.hub,
     analytics,
     comments,
     // RFC-0057: the person-only form settings; a Form publishes only where its posts can go.
@@ -230,6 +234,7 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
     port: server.port,
     hostname: server.hostname,
     trustProxy: server.behindProxy,
+    live,
   });
   // #150: one build at start, through the same queue and audit row as a publish's (the served site
   // follows the new image, and a new volume gets its status page).
@@ -248,6 +253,7 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
     stop: async () => {
       stopRollups();
       ticker?.stop();
+      live.close();
       await shutDown({
         server: listening.server,
         siteBuild,

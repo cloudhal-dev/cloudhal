@@ -1,0 +1,377 @@
+/**
+ * RFC-0058 §2's rooms and lobbies in the process (phase A5): what `cloudhal studio` runs instead
+ * of the Durable Objects. Each wraps the same core as the objects (`PresenceRoom`,
+ * `LobbyRollup`), speaks the same frames, and applies the same per-connection rules (a join token
+ * taken once, the 15-minute rejoin, 30 frames a second, the caps). Timers are `setTimeout`s tied
+ * to the core's `nextWake`, stopped when a room empties or `close()` is called.
+ *
+ * `MemoryLiveRooms` serves both sides of a Node server: the `/live` routes (`stream`, `frame`,
+ * `lobby` of `LiveHub`; `@cloudhal/api/node`'s `nodeLive()` adds the WebSocket upgrade) and the
+ * MCP server's `LiveRooms` (`mcp`: agents' touches and runs, `get_activity`), so a local agent's
+ * calls show in a local Studio as they do on Cloudflare. Nothing here is stored: a restart forgets
+ * presence, as a Durable Object's eviction does.
+ */
+import {
+  FLUSH_MS,
+  FrameRate,
+  JOIN_TOKEN_TTL_MS,
+  LOBBY_CONNECTION_CAP,
+  LobbyRollup,
+  type NodeRollup,
+  PING_TEXT,
+  PresenceRoom,
+  parseClientFrame,
+  ReplayCache,
+  ROOM_PEOPLE_CAP,
+} from "@cloudhal/core-ts/live";
+import type { LiveRooms, LiveTouch, LobbyView, RoomView } from "@cloudhal/mcp-server/tools";
+import type { LiveJoin, LiveRoomRef, LiveSender, LiveStream, LiveTarget } from "./hub.ts";
+import {
+  admitFrame,
+  applyRejoins,
+  earliest,
+  type LivePeer,
+  type MemoryConn,
+  noticeText,
+  streamPeer,
+  Wakeup,
+} from "./memory-conns.ts";
+
+/** What a fallback frame got: the HTTP answer the route gives. */
+export type FrameAnswer =
+  | { status: 204 }
+  | { status: 404; error: "connection_unknown" }
+  | { status: 429; error: "slow_down"; retryAfterMs?: number };
+
+/** Whether a join may open: `used` for a token taken before, `full` past the cap. */
+export type Admission = "ok" | "used" | "full";
+
+const keyOf = (ref: LiveRoomRef) => `${ref.siteId}:${ref.kind}:${ref.nodeId}`;
+
+function newConn(join: LiveJoin, peer: LivePeer): MemoryConn {
+  return {
+    peer,
+    actorId: join.actor.id,
+    access: join.access,
+    until: join.until,
+    noticed: false,
+    rate: new FrameRate(),
+  };
+}
+
+/** Which conns a frame may come from: the connection must be the sender's (fallback frames). */
+function connFor(
+  conns: Map<string, MemoryConn>,
+  connId: string,
+  actorId?: string,
+): MemoryConn | undefined {
+  const conn = conns.get(connId);
+  return conn && (actorId === undefined || conn.actorId === actorId) ? conn : undefined;
+}
+
+class MemoryRoom {
+  readonly ref: LiveRoomRef;
+  readonly core: PresenceRoom;
+  readonly conns = new Map<string, MemoryConn>();
+  readonly #host: MemoryLiveRooms;
+  readonly #now: () => number;
+  readonly #wakeup: Wakeup;
+
+  constructor(ref: LiveRoomRef, host: MemoryLiveRooms, now: () => number) {
+    this.ref = ref;
+    this.#host = host;
+    this.#now = now;
+    this.core = new PresenceRoom({
+      siteId: ref.siteId,
+      node: { kind: ref.kind, id: ref.nodeId },
+      now,
+    });
+    this.#wakeup = new Wakeup(() => this.#tick(), now);
+  }
+
+  attach(join: LiveJoin, peer: LivePeer): void {
+    this.conns.set(join.conn, newConn(join, peer));
+    this.core.join(join.conn, join.actor);
+    this.changed();
+  }
+
+  /** One client frame (socket text or a fallback POST); `actorId` when it must be theirs. */
+  receive(connId: string, text: string, actorId?: string): FrameAnswer {
+    const conn = connFor(this.conns, connId, actorId);
+    if (!conn) return { status: 404, error: "connection_unknown" };
+    if (text === PING_TEXT) {
+      this.core.heard(connId);
+      this.changed();
+      return { status: 204 };
+    }
+    const verdict = admitFrame(conn, this.#now());
+    if (verdict.kind === "close") this.leave(connId, false);
+    if (verdict.kind === "slow_down")
+      return { status: 429, error: "slow_down", retryAfterMs: verdict.retryAfterMs };
+    if (verdict.kind === "close") return { status: 429, error: "slow_down" };
+    // Phase A's client frames (`hello`, `presence`) are a viewer's too; later kinds need edit.
+    const result = this.core.receive(connId, text);
+    if (result.ok && result.reply) conn.peer.send(JSON.stringify(result.reply));
+    else if (!result.ok && result.problem === "not_joined") {
+      this.conns.delete(connId);
+      conn.peer.close(1012, "rejoin");
+    }
+    this.changed();
+    return { status: 204 };
+  }
+
+  heard(connId: string): void {
+    this.core.heard(connId);
+    this.changed();
+  }
+
+  leave(connId: string, gone: boolean): void {
+    this.conns.delete(connId);
+    this.core.leave(connId, { gone });
+    this.changed();
+  }
+
+  view(): RoomView {
+    return { seq: this.core.seq, presence: this.core.presence(), runs: this.core.runs() };
+  }
+
+  /** Something changed: the next batch goes out within `FLUSH_MS`. */
+  changed(): void {
+    this.#wakeup.at(this.#now() + FLUSH_MS);
+  }
+
+  stop(): void {
+    this.#wakeup.stop();
+    for (const conn of this.conns.values()) conn.peer.close(1001, "going away");
+    this.conns.clear();
+  }
+
+  #tick(): void {
+    const now = this.#now();
+    const { frames, close } = this.core.flush();
+    const texts = frames.map((f) => JSON.stringify(f));
+    for (const conn of this.conns.values()) for (const text of texts) conn.peer.send(text);
+    for (const connId of close) {
+      const conn = this.conns.get(connId);
+      this.conns.delete(connId);
+      conn?.peer.close(1001, "stalled");
+    }
+    const rejoin = applyRejoins(this.conns, now);
+    for (const connId of rejoin.closed) this.core.leave(connId);
+    const rollup = this.core.takeRollup();
+    if (rollup) this.#host.pushRollup(rollup);
+    const wake = earliest(this.core.nextWake(), rejoin.wake);
+    if (wake === undefined && this.conns.size === 0 && this.core.size === 0)
+      this.#host.dropRoom(this);
+    else this.#wakeup.at(wake);
+  }
+}
+
+class MemoryLobby {
+  readonly siteId: string;
+  readonly core: LobbyRollup;
+  readonly conns = new Map<string, MemoryConn>();
+  readonly #now: () => number;
+  readonly #wakeup: Wakeup;
+
+  constructor(siteId: string, now: () => number) {
+    this.siteId = siteId;
+    this.#now = now;
+    this.core = new LobbyRollup({ siteId, now });
+    this.#wakeup = new Wakeup(() => this.#tick(), now);
+  }
+
+  attach(join: LiveJoin, peer: LivePeer): void {
+    this.conns.set(join.conn, newConn({ ...join, access: "view" }, peer));
+    this.changed();
+  }
+
+  apply(rollup: NodeRollup): void {
+    this.core.apply(rollup);
+    this.changed();
+  }
+
+  /** Lists only listen: `hello` is answered with a `welcome`, anything else is ignored. */
+  receive(connId: string, text: string): void {
+    const conn = this.conns.get(connId);
+    if (!conn || text === PING_TEXT) return;
+    const verdict = admitFrame(conn, this.#now());
+    if (verdict.kind === "close") this.conns.delete(connId);
+    if (verdict.kind !== "ok") return;
+    const parsed = parseClientFrame(text);
+    if (parsed.ok && parsed.frame.kind === "hello")
+      conn.peer.send(JSON.stringify(this.core.welcome()));
+  }
+
+  leave(connId: string): void {
+    this.conns.delete(connId);
+  }
+
+  view(): LobbyView {
+    return { seq: this.core.seq, nodes: this.core.nodes(), runs: this.core.runs() };
+  }
+
+  changed(): void {
+    this.#wakeup.at(this.#now() + FLUSH_MS);
+  }
+
+  stop(): void {
+    this.#wakeup.stop();
+    for (const conn of this.conns.values()) conn.peer.close(1001, "going away");
+    this.conns.clear();
+  }
+
+  #tick(): void {
+    const texts = this.core.flush().map((f) => JSON.stringify(f));
+    for (const conn of this.conns.values()) for (const text of texts) conn.peer.send(text);
+    const rejoin = applyRejoins(this.conns, this.#now());
+    this.#wakeup.at(earliest(this.core.nextWake(), rejoin.wake));
+  }
+}
+
+export interface MemoryLiveRoomsOptions {
+  /** The clock (tests); `Date.now` by default. */
+  readonly now?: () => number;
+}
+
+/** The process's rooms and lobbies. */
+export class MemoryLiveRooms {
+  readonly #rooms = new Map<string, MemoryRoom>();
+  readonly #lobbies = new Map<string, MemoryLobby>();
+  readonly #replay = new ReplayCache();
+  readonly #now: () => number;
+  /** The MCP server's side: agents' touches and runs, `get_activity`. */
+  readonly mcp: LiveRooms;
+
+  constructor(options: MemoryLiveRoomsOptions = {}) {
+    this.#now = options.now ?? Date.now;
+    this.mcp = {
+      touch: async (touch) => this.#touch(touch),
+      closeRun: async (siteId, runId) => {
+        for (const room of this.#rooms.values()) {
+          if (room.ref.siteId !== siteId) continue;
+          room.core.closeRun(runId);
+          room.changed();
+        }
+      },
+      room: async (siteId, node) =>
+        this.#rooms.get(keyOf({ siteId, kind: node.kind, nodeId: node.id }))?.view() ?? {
+          seq: 0,
+          presence: [],
+          runs: [],
+        },
+      lobby: async (siteId) => this.lobbyView(siteId),
+    };
+  }
+
+  /**
+   * Whether `join` may open on `target`: its token is taken here (once per process) and the cap
+   * is checked. Call before accepting the socket.
+   */
+  admit(target: LiveTarget, join: LiveJoin): Admission {
+    const now = this.#now();
+    if (!this.#replay.take(join.jti, now + JOIN_TOKEN_TTL_MS, now)) return "used";
+    const conns =
+      "room" in target
+        ? this.#rooms.get(keyOf(target.room))?.conns.size
+        : this.#lobbies.get(target.lobby)?.conns.size;
+    const cap = "room" in target ? ROOM_PEOPLE_CAP : LOBBY_CONNECTION_CAP;
+    return (conns ?? 0) >= cap ? "full" : "ok";
+  }
+
+  /** An admitted connection opened. */
+  attach(target: LiveTarget, join: LiveJoin, peer: LivePeer): void {
+    if ("room" in target) this.#room(target.room).attach(join, peer);
+    else this.#lobby(target.lobby).attach(join, peer);
+  }
+
+  /** A socket's text (`ping` is answered by the transport and only counted here). */
+  receive(target: LiveTarget, connId: string, text: string): void {
+    if ("room" in target) this.#rooms.get(keyOf(target.room))?.receive(connId, text);
+    else this.#lobbies.get(target.lobby)?.receive(connId, text);
+  }
+
+  /** A connection closed; `gone` when the client closed it normally (1000). */
+  leave(target: LiveTarget, connId: string, gone: boolean): void {
+    if ("room" in target) this.#rooms.get(keyOf(target.room))?.leave(connId, gone);
+    else this.#lobbies.get(target.lobby)?.leave(connId);
+  }
+
+  /** The fallback: a room connection read as a stream. */
+  stream(ref: LiveRoomRef, join: LiveJoin): LiveStream | Response {
+    const admission = this.admit({ room: ref }, join);
+    if (admission === "used") return Response.json({ error: "join_token_used" }, { status: 409 });
+    const target = { room: ref };
+    const { peer, stream } = streamPeer(join.conn, {
+      ping: () => this.#rooms.get(keyOf(ref))?.heard(join.conn),
+      gone: () => this.leave(target, join.conn, false),
+    });
+    if (admission === "full") {
+      peer.send(noticeText("full"));
+      peer.close(1013, "full");
+      return stream;
+    }
+    this.attach(target, join, peer);
+    return stream;
+  }
+
+  /** One frame of a fallback connection, from `sender`. */
+  frame(ref: LiveRoomRef, sender: LiveSender, text: string): Response {
+    const room = this.#rooms.get(keyOf(ref));
+    const answer: FrameAnswer = room
+      ? room.receive(sender.conn, text, sender.actor.id)
+      : { status: 404, error: "connection_unknown" };
+    if (answer.status === 204) return new Response(null, { status: 204 });
+    const { status, ...body } = answer;
+    return Response.json(body, { status });
+  }
+
+  lobbyView(siteId: string): LobbyView {
+    return this.#lobbies.get(siteId)?.view() ?? { seq: 0, nodes: [], runs: [] };
+  }
+
+  /** Stops every timer and closes every connection (the server is stopping). */
+  close(): void {
+    for (const room of this.#rooms.values()) room.stop();
+    for (const lobby of this.#lobbies.values()) lobby.stop();
+    this.#rooms.clear();
+    this.#lobbies.clear();
+  }
+
+  /** @internal A room's roll-up, straight to its site's lobby. */
+  pushRollup(rollup: NodeRollup): void {
+    this.#lobby(rollup.siteId).apply(rollup);
+  }
+
+  /** @internal A room that emptied and has nothing left to do. */
+  dropRoom(room: MemoryRoom): void {
+    if (this.#rooms.get(keyOf(room.ref)) === room) this.#rooms.delete(keyOf(room.ref));
+  }
+
+  #touch(touch: LiveTouch): boolean {
+    const { at } = touch;
+    const room = this.#room({ siteId: at.siteId, kind: at.node.kind, nodeId: at.node.id });
+    const ok = room.core.touch(touch.actor, at, touch.call, touch.run);
+    room.changed();
+    return ok;
+  }
+
+  #room(ref: LiveRoomRef): MemoryRoom {
+    const key = keyOf(ref);
+    let room = this.#rooms.get(key);
+    if (!room) {
+      room = new MemoryRoom(ref, this, this.#now);
+      this.#rooms.set(key, room);
+    }
+    return room;
+  }
+
+  #lobby(siteId: string): MemoryLobby {
+    let lobby = this.#lobbies.get(siteId);
+    if (!lobby) {
+      lobby = new MemoryLobby(siteId, this.#now);
+      this.#lobbies.set(siteId, lobby);
+    }
+    return lobby;
+  }
+}

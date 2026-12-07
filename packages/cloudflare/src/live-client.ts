@@ -5,14 +5,17 @@
  * header (workerd#9017), and reads or cancels the response body, because an unread body holds up
  * a workerd handoff.
  */
-import type { LiveActor } from "@cloudhal/core-contracts";
-import type { LiveRun, NodeRollup } from "@cloudhal/core-ts/live";
 import {
-  ACCESS_HEADER,
+  type LiveRun,
+  liveKey,
+  lobbyKey,
+  type NodeRollup,
+  SIGNED_ACTOR_TTL_MS,
+  signActor,
+} from "@cloudhal/core-ts/live";
+import {
   ACTOR_HEADER,
   type BuildBody,
-  encodeActor,
-  type LiveAccess,
   LOBBY_ORIGIN,
   LOBBY_PATHS,
   ROOM_HEADER,
@@ -21,6 +24,7 @@ import {
   type RoomRef,
   roomName,
   SITE_HEADER,
+  type SignedJoin,
   type TouchBody,
 } from "./live-protocol.ts";
 
@@ -46,22 +50,59 @@ async function post(stub: DurableObjectStub, url: string, headers: HeadersInit, 
 
 const roomHeaders = (ref: RoomRef) => ({ [ROOM_HEADER]: roomName(ref) });
 
+/** The `Cloudhal-Actor` header for the object `room` (signed; good for a minute). */
+async function actorHeader(secret: string, room: string, join: SignedJoin) {
+  const key = await liveKey(secret, "actor");
+  const value = await signActor(key, {
+    actor: join.actor,
+    access: join.access,
+    room,
+    exp: Date.now() + SIGNED_ACTOR_TTL_MS,
+    conn: join.conn,
+    ...(join.jti ? { jti: join.jti } : {}),
+    ...(join.until ? { until: join.until } : {}),
+  });
+  return { [ACTOR_HEADER]: value };
+}
+
 /**
- * Forwards a person's WebSocket upgrade to the room, with the actor the Worker authenticated.
- * The answer (101, or a refusal) goes back to the client as it is.
+ * Forwards a person's WebSocket upgrade to the room, with the actor the Worker authenticated,
+ * signed under `secret` (`BETTER_AUTH_SECRET`). The answer (101, or a refusal) goes back to the
+ * client as it is.
  */
-export function connectRoom(
+export async function connectRoom(
   rooms: DurableObjectNamespace,
   ref: RoomRef,
-  join: { actor: LiveActor; access: LiveAccess },
+  join: SignedJoin,
+  secret: string,
 ): Promise<Response> {
   return roomStub(rooms, ref).fetch(`${ROOM_ORIGIN}${ROOM_PATHS.connect}`, {
     headers: {
       upgrade: "websocket",
       ...roomHeaders(ref),
-      [ACTOR_HEADER]: encodeActor(join.actor),
-      [ACCESS_HEADER]: join.access,
+      ...(await actorHeader(secret, roomName(ref), join)),
     },
+  });
+}
+
+/**
+ * One client frame of a server-sent events connection (`join.conn`), as the socket would carry
+ * it. The room's answer goes back as it is: 204, 404 `connection_unknown`, 429 `slow_down`.
+ */
+export async function postRoomFrame(
+  rooms: DurableObjectNamespace,
+  ref: RoomRef,
+  join: SignedJoin,
+  input: { text: string; secret: string },
+): Promise<Response> {
+  return roomStub(rooms, ref).fetch(`${ROOM_ORIGIN}${ROOM_PATHS.frames}`, {
+    method: "POST",
+    headers: {
+      ...roomHeaders(ref),
+      ...(await actorHeader(input.secret, roomName(ref), join)),
+      "content-type": "application/json",
+    },
+    body: input.text,
   });
 }
 
@@ -129,14 +170,19 @@ export async function roomState(rooms: DurableObjectNamespace, ref: RoomRef): Pr
   return res.json();
 }
 
-/** Forwards a list's WebSocket upgrade to the site's lobby. */
-export function connectLobby(
+/** Forwards a list's WebSocket upgrade to the site's lobby, the actor signed like a room's. */
+export async function connectLobby(
   lobbies: DurableObjectNamespace,
   siteId: string,
-  actor: LiveActor,
+  join: SignedJoin,
+  secret: string,
 ): Promise<Response> {
   return lobbyStub(lobbies, siteId).fetch(`${LOBBY_ORIGIN}${LOBBY_PATHS.connect}`, {
-    headers: { upgrade: "websocket", [SITE_HEADER]: siteId, [ACTOR_HEADER]: encodeActor(actor) },
+    headers: {
+      upgrade: "websocket",
+      [SITE_HEADER]: siteId,
+      ...(await actorHeader(secret, lobbyKey(siteId), join)),
+    },
   });
 }
 

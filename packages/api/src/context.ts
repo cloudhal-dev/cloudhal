@@ -19,6 +19,7 @@ import type { Context } from "hono";
 import type { OauthServer } from "./auth/types.ts";
 import type { AgentKeyService, StaffService } from "./auth.ts";
 import type { BuildHub } from "./build.ts";
+import type { LiveHub } from "./live/hub.ts";
 import type { MailSender } from "./mail.ts";
 import type { McpOauthOptions } from "./mcp-oauth.ts";
 import type { PlaygroundOptions } from "./playground.ts";
@@ -61,9 +62,20 @@ export interface ApiDeps {
   readonly build?: BuildHub;
   /**
    * RFC-0058: the live rooms agents' MCP calls touch and `get_activity` reads (the Durable Objects
-   * on Cloudflare). Absent: nothing is touched (Node until #571).
+   * on Cloudflare, `nodeLive().rooms` on Node). Absent: nothing is touched.
    */
   readonly live?: LiveRooms;
+  /**
+   * RFC-0058 §2 (A5): the rooms Studio connects to through `/api/sites/:siteId/live…` (the
+   * Durable Objects on Cloudflare, `nodeLive()` on Node). Absent: those routes answer 503.
+   */
+  readonly liveHub?: LiveHub;
+  /**
+   * The session secret (Better Auth's) the join tokens' key derives from (HKDF, `cloudhal/live/
+   * join/v1`), so every isolate reads every token and rotating the secret rotates the key.
+   * Absent: a key of this process, which is enough where the rooms are in the process (Node).
+   */
+  readonly liveSecret?: string | Uint8Array | undefined;
   /** Auth is pluggable; when absent, every request is anonymous (tests, local scripts). */
   readonly resolveActor?: ActorResolver;
   /** When absent, principals derive from `resolveActor` with the actor kind's default scopes. */

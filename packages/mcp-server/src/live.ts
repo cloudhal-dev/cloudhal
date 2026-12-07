@@ -3,9 +3,10 @@
  * memory that keeps agents' presence cheap.
  *
  * - `LiveRooms` is the runtime's side, like `BuildObserver`: `@cloudhal/cloudflare` implements it
- *   over the `WorkspaceRoom` and `SiteLobby` Durable Objects (`live-mcp.ts`). Node (`cloudhal
- *   studio`, `cloudhal mcp`) passes none, so its calls touch nothing and `get_activity` says rooms
- *   are unavailable — TODO(#571): pass the in-process rooms once phase A5 lands them.
+ *   over the `WorkspaceRoom` and `SiteLobby` Durable Objects (`live-mcp.ts`), and `cloudhal
+ *   studio` over its in-process rooms (`@cloudhal/api/node`'s `nodeLive()`, phase A5), so a local
+ *   agent shows in the local Studio. `cloudhal mcp` (stdio, a process apart from any Studio)
+ *   passes none: its calls touch nothing and `get_activity` says rooms are unavailable.
  * - `LiveMemory` holds, per isolate, the site's `live` level for 10 s and when each agent last
  *   touched each node, so reads touch a room at most once per agent per node every 10 s (§3,
  *   §6a.8's request budget). Writes always touch.

@@ -25,13 +25,18 @@ export const workerdRuntime: LiveRuntime = {
 };
 
 /**
- * A socket's attachment, kept by the runtime across hibernation (at most 2 KiB; this is ≈ 120
+ * A socket's attachment, kept by the runtime across hibernation (at most 2 KiB; this is ≈ 200
  * bytes). `lastAck` is the last `seq` the socket was sent, so `seq` never goes back after a wake.
+ * `until` is when the join ends (RFC-0058 §2's 15-minute rejoin), `noticed` once the socket was
+ * told `rejoin`.
  */
 export interface Attachment {
   actorId: string;
   connId: string;
   lastAck: number;
+  access?: "edit" | "view";
+  until?: number;
+  noticed?: boolean;
 }
 
 const MAX_ATTACHMENT = 2 * 1024;
@@ -45,7 +50,14 @@ export function attach(ws: WebSocket, attachment: Attachment): void {
 export function attachmentOf(ws: WebSocket): Attachment | undefined {
   const a = ws.deserializeAttachment() as Partial<Attachment> | null;
   if (!a || typeof a.actorId !== "string" || typeof a.connId !== "string") return undefined;
-  return { actorId: a.actorId, connId: a.connId, lastAck: Number(a.lastAck) || 0 };
+  return {
+    actorId: a.actorId,
+    connId: a.connId,
+    lastAck: Number(a.lastAck) || 0,
+    ...(a.access === "edit" || a.access === "view" ? { access: a.access } : {}),
+    ...(Number.isSafeInteger(a.until) ? { until: a.until as number } : {}),
+    ...(a.noticed === true ? { noticed: true } : {}),
+  };
 }
 
 /** Sends text; false when the socket is closing (the runtime then drops it). */
@@ -105,17 +117,24 @@ export async function readJson(request: Request, max: number): Promise<unknown> 
 }
 
 /**
- * Over the connection cap (§10): the socket is accepted outside hibernation only to say
- * `notice {code: "full"}` and close (1013, try again later); the client polls instead.
+ * Answers an upgrade with one notice and a close, the socket accepted outside hibernation: over
+ * the connection cap (§10) `full` and 1013 (try again later; the client polls instead), and the
+ * `/live` routes' `live_off` and `reload`.
  */
-export function refuseFull(runtime: LiveRuntime): Response {
+export function refuseWith(
+  runtime: LiveRuntime,
+  code: LiveNoticeFrame["code"],
+  closeCode: number,
+): Response {
   const [client, server] = runtime.pair();
   server.accept();
-  const notice: LiveNoticeFrame = { schemaVersion: 1, kind: "notice", code: "full" };
+  const notice: LiveNoticeFrame = { schemaVersion: 1, kind: "notice", code };
   sendText(server, JSON.stringify(notice));
-  closeQuietly(server, 1013, "full");
+  closeQuietly(server, closeCode, code);
   return runtime.upgrade(client);
 }
+
+export const refuseFull = (runtime: LiveRuntime): Response => refuseWith(runtime, "full", 1013);
 
 /** Sets the ping's automatic answer, so pings never wake the object. */
 export function autoRespond(state: DurableObjectState, runtime: LiveRuntime): void {

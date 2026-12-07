@@ -5,9 +5,19 @@
  * same state, as workerd does after hibernation. The same objects run on workerd in
  * `live-rooms-workerd.test.ts`.
  */
-import type { LivePresence, LivePresenceKey } from "@cloudhal/core-contracts";
-import { PING_TEXT, PONG_TEXT } from "@cloudhal/core-ts/live";
+import type { LiveActor, LivePresence, LivePresenceKey } from "@cloudhal/core-contracts";
+import { JOIN_TTL_MS, PING_TEXT, PONG_TEXT } from "@cloudhal/core-ts/live";
+import type { LiveAccess, SignedJoin } from "../src/live-protocol.ts";
 import type { LiveRuntime } from "../src/live-sockets.ts";
+
+/** A join as the `/live` routes hand it to the objects: a fresh token id and connection. */
+export const joinAs = (actor: LiveActor, access: LiveAccess = "edit"): Required<SignedJoin> => ({
+  actor,
+  access,
+  conn: crypto.randomUUID(),
+  jti: crypto.randomUUID(),
+  until: Date.now() + JOIN_TTL_MS,
+});
 
 /** A frame as the tests read it: the fields they look at, whatever the kind. */
 export interface TestFrame {

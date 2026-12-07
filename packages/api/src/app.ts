@@ -45,6 +45,7 @@ import {
   schedulesFeature,
 } from "./routes/instance.ts";
 import { inviteRoutes } from "./routes/invites.ts";
+import { liveRoutes } from "./routes/live.ts";
 import { liveSettings } from "./routes/live-settings.ts";
 import { meHandler } from "./routes/me.ts";
 import { memberRoutes } from "./routes/members.ts";
@@ -194,6 +195,8 @@ export function createApi(deps: ApiDeps) {
   // says `no-store`, because Workers Cache was seen caching header-less GET answers (RFC-0008 §13).
   app.use("/api/*", async (c, next) => {
     await next();
+    // A WebSocket's 101 (RFC-0058 §2) is the room's own answer, its headers immutable.
+    if (c.res.status === 101) return;
     if ((c.req.method === "GET" || c.req.method === "HEAD") && !c.res.headers.has("cache-control"))
       c.res.headers.set("cache-control", "no-store");
   });
@@ -259,6 +262,8 @@ export function createApi(deps: ApiDeps) {
   app.route("/api/notifications", notificationRoutes(clock));
   app.route("/api/sites", sites).route("/api/projects", projects);
   for (const [area, routes] of SITE_AREAS) app.route(`/api/sites/:siteId/${area}`, routes);
+  // RFC-0058 §2: rooms and the lobby, beside the `live` setting.
+  app.route("/api/sites/:siteId/live", liveRoutes({ hub: deps.liveHub, secret: deps.liveSecret }));
   // RFC-0016: in-editor AI settings, the model picker and commands.
   // RFC-0021 21c: Build chat renders with the same browser as `render_page`.
   app.route(

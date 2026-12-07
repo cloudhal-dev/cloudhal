@@ -66,6 +66,7 @@ export {
   toToolError,
 } from "./common.ts";
 export type { LiveRooms, LiveTouch, LobbyView, RoomView } from "./live.ts";
+export { plainLabel } from "./live-actor.ts";
 export { previewDoc } from "./preview-doc.ts";
 export { ownOnlyPublish } from "./publish-gate.ts";
 export { hoistDefs, relaxImageRefs } from "./schema-transforms.ts";

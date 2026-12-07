@@ -168,7 +168,7 @@ async function activity(a: Record<string, unknown>, ctx: ToolContext) {
     return {
       live: level,
       available: false,
-      note: "This server has no live rooms (a local cloudhal studio or cloudhal mcp); presence is not tracked here.",
+      note: "This server has no live rooms (cloudhal mcp over stdio runs apart from Studio); presence is not tracked here.",
     };
   const unavailable = () =>
     new ToolError("room_unavailable", "the live room did not answer; call get_activity again");
