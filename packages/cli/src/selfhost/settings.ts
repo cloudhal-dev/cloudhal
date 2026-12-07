@@ -7,6 +7,7 @@
  */
 import { readFileSync } from "node:fs";
 import { resolveAdvertise } from "./advertise.ts";
+import { readAgentsVars } from "./agents-vars.ts";
 import { type BrowserSettings, readBrowserSettings } from "./browser-sidecar.ts";
 import { type FormsKeySettings, readFormsKeySettings } from "./forms-keys.ts";
 import { type OtlpSettings, readMetricsToken, readOtlp } from "./otel.ts";
@@ -62,6 +63,8 @@ export interface SelfhostSettings {
   readonly metricsToken: string | undefined;
   /** Optional admin vars passed through when set (`CLOUDHAL_AUTOMATIONS`, …). */
   readonly adminVars: Readonly<Record<string, string>>;
+  /** #550: the site Worker's browser-agent vars (`CLOUDHAL_WEBMCP`, `CLOUDHAL_ORIGIN_TRIAL`), when set. */
+  readonly siteVars: Readonly<Record<string, string>>;
   /** The SMTP sender behind `EMAIL` (#291), when `CLOUDHAL_SMTP_URL` is set. */
   readonly mail: MailSettings | undefined;
   /** The Chrome sidecar for `render_page` (#292), when `CLOUDHAL_BROWSER_URL` is set. */
@@ -175,6 +178,7 @@ export function readSettings(
   const otlp = readOtlp(env, advertise, found);
   const metricsToken = readMetricsToken(env, found);
   const formsKey = readFormsKeySettings(env, found);
+  const siteVars = readAgentsVars(env, found);
   if (found.length > 0)
     throw new Error(`the self-host settings are incomplete:\n  - ${found.join("\n  - ")}`);
   const adminVars: Record<string, string> = {};
@@ -203,6 +207,7 @@ export function readSettings(
     otlp,
     metricsToken,
     adminVars,
+    siteVars,
     mail,
     browser,
     formsKey,

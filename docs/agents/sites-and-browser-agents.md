@@ -29,7 +29,7 @@ A reader form (the `Form` component) can describe itself to the reader's browser
 
 - New sites are created with it on. Sites created before it are off until you turn it on.
 - Turn it on or off in Studio's **Site settings › Browser agents** (Administrators): *Follow the deployment*, *On* or *Off*. Or write `"agents": { "webmcp": true }` (or `false`) into the site document with the REST API's `PUT /api/sites/:siteId`; leave `webmcp` out to follow the deployment again. It takes effect at the next publish.
-- A whole deployment can set the default for sites that have no setting yet: `"agents": { "webmcp": true }` in `cloudhal.json`. `cloudhal deploy` writes it on the site Worker as `CLOUDHAL_WEBMCP`. A site's own setting always wins.
+- A whole deployment can set the default for sites that have no setting yet: `"agents": { "webmcp": true }` in `cloudhal.json`. `cloudhal deploy` writes it on the site Worker as `CLOUDHAL_WEBMCP`. On a [self-hosted](../guides/self-host.md) installation, set `CLOUDHAL_WEBMCP=on` in the environment instead. A site's own setting always wins.
 - Previews never offer tools.
 
 **What a page with the setting on carries.**
@@ -86,7 +86,7 @@ Chrome lets a site turn on an experimental feature, such as WebMCP, for its visi
 
 1. Register your site's exact origin in Chrome's origin-trials console.
 2. Put the token in `cloudhal.json`: `"agents": { "originTrialToken": "<token>" }`. When the site answers on several hostnames, use a map from hostname to token. A hostname that is not in the map gets the primary domain's token.
-3. Deploy. Visitor pages carry the token as `<meta http-equiv="origin-trial">`. Previews and status pages never do. No script or CSP change comes with it.
+3. Deploy. On a self-hosted installation, put the token (or the map as JSON) in the `CLOUDHAL_ORIGIN_TRIAL` environment variable instead and restart. Visitor pages carry the token as `<meta http-equiv="origin-trial">`. Previews and status pages never do. No script or CSP change comes with it.
 
 Tokens expire. `cloudhal doctor` warns with `origin_trial_expired` when one has, so renew it and deploy again. It also warns when a token cannot be read (`origin_trial_unreadable`) or names another origin (`origin_trial_origin`).
 
