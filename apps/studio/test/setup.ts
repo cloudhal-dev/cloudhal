@@ -2,6 +2,11 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 import { LOCALE_LIST, loadLocale, loadNamespace, NAMESPACES } from "../src/i18n/index.tsx";
+import { configureLive } from "../src/lib/use-live.ts";
+
+// Live presence (RFC-0058, src/lib/live-client.ts) makes no join calls in screen tests: their fetch
+// mocks answer what each screen asks. test/live-client.test.ts drives it with fakes.
+configureLive(null);
 
 // Lazy message namespaces (src/i18n/namespaces.ts) arrive with their routes in the app. Screens
 // rendered on their own in tests get them up front, in every locale; test/i18n.test.tsx covers

@@ -50,6 +50,7 @@ import { EntryStatus } from "../components/EntryStatus.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { ViewOnlyBanner } from "../components/Gating.tsx";
 import { EntryAddress, ViewLiveButton } from "../components/LiveAddress.tsx";
+import { RoomPresence } from "../components/live/RoomPresence.tsx";
 import { useMenuReferences } from "../components/Menus.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
 import { ArticleSeoPreviewCard, CountedHint, CoverImageCard } from "../components/Seo.tsx";
@@ -68,6 +69,7 @@ import { entryAccess } from "../lib/roles.ts";
 import { cleanImageRef, hasErrors, SEO_LIMITS, validateImageRef } from "../lib/seo.ts";
 import { primaryHostname } from "../lib/site-settings.ts";
 import { missingPrimaries } from "../lib/taxonomy.ts";
+import { useEditorPresence } from "../lib/use-live.ts";
 import { isDirty, setOptional } from "../lib/util.ts";
 import { slugify } from "../lib/workflow.ts";
 
@@ -150,10 +152,43 @@ const READ_ONLY_REASON = {
   published: "gating.entryPublished",
 } as const;
 
+/** The article's ⋯ menu: Duplicate, and Delete (disabled with the reason when read-only). */
+function ArticleMenuItems({
+  readOnlyReason,
+  onDuplicate,
+  onDelete,
+}: {
+  readOnlyReason: string | undefined;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}) {
+  const t = useT();
+  return (
+    <>
+      <DropdownMenu.Item icon={Copy} onClick={onDuplicate}>
+        {t("editor.duplicate")}
+      </DropdownMenu.Item>
+      {readOnlyReason ? (
+        // A disabled item takes no pointer events, so the tooltip hangs on a wrapper.
+        <Tooltip content={readOnlyReason} side="left" render={<div />}>
+          <DropdownMenu.Item icon={Trash} variant="danger" disabled>
+            {t("editor.deleteArticle")}
+          </DropdownMenu.Item>
+        </Tooltip>
+      ) : (
+        <DropdownMenu.Item icon={Trash} variant="danger" onClick={onDelete}>
+          {t("editor.deleteArticle")}
+        </DropdownMenu.Item>
+      )}
+    </>
+  );
+}
+
 export function ArticleEditorPage() {
   const t = useT();
   const params = useParams({ from: "/sites/$siteId/collections/$collection/$entryId" });
   const { siteId, entryId } = params;
+  const live = useEditorPresence(siteId, "entry", entryId);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
@@ -297,6 +332,7 @@ export function ArticleEditorPage() {
       }
       actions={
         <>
+          <RoomPresence room={live.room} />
           <PreviewToggle visible={previewVisible} onChange={setPreviewVisible} />
           <ViewLiveButton siteId={siteId} item={draft} />
           <StatusActions
@@ -310,27 +346,11 @@ export function ArticleEditorPage() {
             publishReason={publishGate.reason}
             readOnlyReason={readOnlyReason ?? lockedReason}
             menu={
-              <>
-                <DropdownMenu.Item icon={Copy} onClick={() => duplicate.mutate(draft)}>
-                  {t("editor.duplicate")}
-                </DropdownMenu.Item>
-                {readOnlyReason ? (
-                  // A disabled item takes no pointer events, so the tooltip hangs on a wrapper.
-                  <Tooltip content={readOnlyReason} side="left" render={<div />}>
-                    <DropdownMenu.Item icon={Trash} variant="danger" disabled>
-                      {t("editor.deleteArticle")}
-                    </DropdownMenu.Item>
-                  </Tooltip>
-                ) : (
-                  <DropdownMenu.Item
-                    icon={Trash}
-                    variant="danger"
-                    onClick={() => setDeleteOpen(true)}
-                  >
-                    {t("editor.deleteArticle")}
-                  </DropdownMenu.Item>
-                )}
-              </>
+              <ArticleMenuItems
+                readOnlyReason={readOnlyReason}
+                onDuplicate={() => duplicate.mutate(draft)}
+                onDelete={() => setDeleteOpen(true)}
+              />
             }
           />
           <ScheduleAction
@@ -398,6 +418,7 @@ export function ArticleEditorPage() {
             disabled={readOnlyReason !== undefined || locked}
             className="grid min-w-0 content-start gap-6"
             data-read-only={readOnlyReason || locked ? "true" : undefined}
+            {...live.focus}
           >
             <SectionCard title={t("editor.article")}>
               <Input
@@ -411,6 +432,7 @@ export function ArticleEditorPage() {
                   })
                 }
                 className="w-full"
+                data-live-field="title"
               />
               <Field
                 label={t("editor.slug")}
@@ -424,6 +446,7 @@ export function ArticleEditorPage() {
                   </InputGroup.Addon>
                   <InputGroup.Input
                     aria-label={t("editor.slug")}
+                    data-live-field="slug"
                     value={draft.slug}
                     onChange={(e) => set("slug", slugify((e.target as HTMLInputElement).value))}
                   />
@@ -432,6 +455,7 @@ export function ArticleEditorPage() {
               <EntryAddress siteId={siteId} entry={draft} />
               <InputArea
                 label={t("editor.summary")}
+                data-live-field="summary"
                 value={draft.summary ?? ""}
                 onValueChange={(v) => setDraft(setOptional(draft, "summary", v))}
                 description={
@@ -484,45 +508,47 @@ export function ArticleEditorPage() {
                 </Text>
               }
             >
-              {draft.body.format === "markdown" && (
-                <BodyProposals
-                  siteId={siteId}
-                  nodeId={draft.id}
-                  dirty={dirty}
-                  readOnly={readOnlyReason !== undefined || locked}
-                  onDecided={() => query.refetch()}
-                />
-              )}
-              {draft.body.format === "markdown" ? (
-                <BodyEditor
-                  siteId={siteId}
-                  defaultLocale={site.data?.defaultLocale ?? draft.locale}
-                  host={host}
-                  nodeId={draft.id}
-                  pageLocale={draft.locale}
-                  value={draft.body.value}
-                  onChange={(v) => set("body", { ...draft.body, value: v })}
-                  readOnly={readOnlyReason !== undefined || locked}
-                  focusSave={{
-                    dirty,
-                    saving: save.isPending,
-                    disabled: readOnlyReason !== undefined || locked,
-                    onSave: () => {
-                      if (valid()) save.mutate(draft);
-                    },
-                  }}
-                />
-              ) : (
-                <InputArea
-                  aria-label={t("editor.body")}
-                  value={draft.body.value}
-                  onValueChange={(v) => set("body", { ...draft.body, value: v })}
-                  autoResize
-                  minRows={12}
-                  maxRows={32}
-                  className="w-full font-mono"
-                />
-              )}
+              <div className="contents" data-live-field="body">
+                {draft.body.format === "markdown" && (
+                  <BodyProposals
+                    siteId={siteId}
+                    nodeId={draft.id}
+                    dirty={dirty}
+                    readOnly={readOnlyReason !== undefined || locked}
+                    onDecided={() => query.refetch()}
+                  />
+                )}
+                {draft.body.format === "markdown" ? (
+                  <BodyEditor
+                    siteId={siteId}
+                    defaultLocale={site.data?.defaultLocale ?? draft.locale}
+                    host={host}
+                    nodeId={draft.id}
+                    pageLocale={draft.locale}
+                    value={draft.body.value}
+                    onChange={(v) => set("body", { ...draft.body, value: v })}
+                    readOnly={readOnlyReason !== undefined || locked}
+                    focusSave={{
+                      dirty,
+                      saving: save.isPending,
+                      disabled: readOnlyReason !== undefined || locked,
+                      onSave: () => {
+                        if (valid()) save.mutate(draft);
+                      },
+                    }}
+                  />
+                ) : (
+                  <InputArea
+                    aria-label={t("editor.body")}
+                    value={draft.body.value}
+                    onValueChange={(v) => set("body", { ...draft.body, value: v })}
+                    autoResize
+                    minRows={12}
+                    maxRows={32}
+                    className="w-full font-mono"
+                  />
+                )}
+              </div>
             </SectionCard>
             <ArticleCorrectionsCard
               entry={draft}

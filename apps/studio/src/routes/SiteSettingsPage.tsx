@@ -50,6 +50,7 @@ import { FormSections } from "../components/FormNotices.tsx";
 import { ReadOnly, ViewOnlyBanner } from "../components/Gating.tsx";
 import { GlossarySettingsSection } from "../components/GlossarySettings.tsx";
 import { LanguageSettingsSection } from "../components/LanguageSettings.tsx";
+import { LiveSettingsSection } from "../components/LiveSettings.tsx";
 import { ScheduleSettingsSection, TimeZoneField } from "../components/ScheduleSettings.tsx";
 import { SettingRow, SettingsLayout, SettingsSection } from "../components/Settings.tsx";
 import {
@@ -168,8 +169,7 @@ function GeneralSection({
     ?.features.schedules?.available;
   const [timeZone, setTimeZone] = useState(site?.timeZone ?? "");
   const [attempted, setAttempted] = useState(false);
-  // When the saved values change (our save, or "Load latest" after a conflict), the form follows.
-  // A domain save bumps `rev` without touching these, so it keeps unsaved edits here.
+  // The form follows saved values (our save, "Load latest"); a domain save keeps unsaved edits.
   const savedName = site?.name;
   const savedLocale = site?.defaultLocale;
   const savedZone = site?.timeZone ?? "";
@@ -810,8 +810,7 @@ export function SiteSettingsPage() {
   const site = useQuery({ queryKey: ["site", siteId], queryFn: () => api.sites.get(siteId) });
   const instance = useQuery({ queryKey: ["instance"], queryFn: api.instance });
   const reload = () => void site.refetch();
-  // The Site node carries domains: Administrators change it (RFC-0005 §1); everyone reads it and
-  // may still create preview links (`preview:create`).
+  // Administrators change the Site node and its domains (RFC-0005 §1); anyone may share previews.
   const settings = useGate("settings.write");
   return (
     <PageLayout
@@ -845,6 +844,7 @@ export function SiteSettingsPage() {
         {/* Reader comments (RFC-0007 §14): comments.read to see, comments.settings to change. */}
         <CommentSettingsSection siteId={siteId} />
         <FormSections siteId={siteId} />
+        <LiveSettingsSection siteId={siteId} />
         {/* Schedules (RFC-0008 §15.1): scheduler health, kill switch, daily cap. */}
         <ScheduleSettingsSection siteId={siteId} />
         {/* In-editor AI (RFC-0016): content readers see it; site:settings changes it. */}

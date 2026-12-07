@@ -91,6 +91,9 @@ export const KNOWN_TOOLS = [
   "begin_run",
   "end_run",
   "pause_automation",
+  "open_run",
+  "close_run",
+  "get_activity",
 ] as const;
 export type KnownTool = (typeof KNOWN_TOOLS)[number];
 

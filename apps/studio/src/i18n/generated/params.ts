@@ -655,6 +655,14 @@ export interface MessageParams {
   "pickers.under": { path: string | number };
   "pickers.viaSynonym": { value: string | number };
   "playground.description": { count: number };
+  "presence.agent": { name: string | number; principal: string | number; mode: string | number; activity: string | number };
+  "presence.agentNoPrincipal": { name: string | number; mode: string | number; activity: string | number };
+  "presence.more": { count: number };
+  "presence.moreLabel": { count: number; names: string | number };
+  "presence.now.agents": { count: number };
+  "presence.now.places": { count: number };
+  "presence.now.run": { id: string | number };
+  "presence.person": { name: string | number; activity: string | number };
   "preview.frameTitle": { name: string | number };
   "projects.waiting": { count: number };
   "proposals.acceptSome": { count: string | number; total: string | number };

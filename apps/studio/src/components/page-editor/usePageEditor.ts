@@ -7,6 +7,7 @@ import { useT } from "../../i18n/index.tsx";
 import { api } from "../../lib/api.ts";
 import { cleanSeo } from "../../lib/seo.ts";
 import { primaryHostname } from "../../lib/site-settings.ts";
+import { useEditorPresence } from "../../lib/use-live.ts";
 import { isDirty } from "../../lib/util.ts";
 import { useBlockTitle, useBlockTypes } from "../BlockSection.tsx";
 import { usePreviewVisible } from "../EditorLayout.tsx";
@@ -17,6 +18,8 @@ import { useGate } from "../useMe.ts";
 import { duplicateOf } from "./sections.ts";
 
 export function usePageEditor(siteId: string, pageId: string) {
+  // RFC-0058 §8: the page's live room, for the header's presence and the form's focus.
+  const live = useEditorPresence(siteId, "page", pageId);
   const t = useT();
   const blockTypes = useBlockTypes(siteId);
   const blockTitle = useBlockTitle(blockTypes);
@@ -76,6 +79,7 @@ export function usePageEditor(siteId: string, pageId: string) {
     },
   });
   return {
+    live,
     blockTypes,
     blockTitle,
     toast,

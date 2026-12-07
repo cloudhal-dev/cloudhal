@@ -50,11 +50,13 @@ const ArticleEditorPage = lazyRouteComponent(
       "menus",
       "fields",
       "blockHealth",
+      "presence",
     ]),
   "ArticleEditorPage",
 );
 const ArticlesPage = lazyRouteComponent(
-  () => withMessages(import("./routes/ArticlesPage.tsx"), ["readers", "menus", "listings"]),
+  () =>
+    withMessages(import("./routes/ArticlesPage.tsx"), ["readers", "menus", "listings", "presence"]),
   "ArticlesPage",
 );
 const CollectionsPage = lazyRouteComponent(
@@ -107,6 +109,7 @@ const PageEditorPage = lazyRouteComponent(
       "menus",
       "listings",
       "blockHealth",
+      "presence",
     ]),
   "PageEditorPage",
 );
@@ -115,11 +118,11 @@ const BuildPage = lazyRouteComponent(
   "BuildPage",
 );
 const PagesPage = lazyRouteComponent(
-  () => withMessages(import("./routes/PagesPage.tsx"), ["readers", "menus"]),
+  () => withMessages(import("./routes/PagesPage.tsx"), ["readers", "menus", "presence"]),
   "PagesPage",
 );
 const SiteOverviewPage = lazyRouteComponent(
-  () => withMessages(import("./routes/SiteOverviewPage.tsx"), ["readers"]),
+  () => withMessages(import("./routes/SiteOverviewPage.tsx"), ["readers", "presence"]),
   "SiteOverviewPage",
 );
 const SiteSettingsPage = lazyRouteComponent(
@@ -135,6 +138,7 @@ const SiteSettingsPage = lazyRouteComponent(
         "aiSettings",
         "appearance",
         "media",
+        "presence",
       ],
       LOCALE_LIST,
     ),

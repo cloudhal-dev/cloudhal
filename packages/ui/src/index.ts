@@ -370,6 +370,13 @@ export {
   type PlaygroundBarProps,
 } from "./blocks/PlaygroundBar.tsx";
 export {
+  type PresenceMember,
+  PresenceStack,
+  type PresenceStackProps,
+  type PresenceStackSize,
+  type PresenceState,
+} from "./blocks/PresenceStack.tsx";
+export {
   morphPreview,
   PREVIEW_DEVICE_WIDTH,
   type PreviewDevice,

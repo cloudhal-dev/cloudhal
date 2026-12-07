@@ -11,6 +11,7 @@ import { FORM_NOTICES_SECTION } from "./FormNotices.tsx";
 import { FORM_SETTINGS_SECTION } from "./FormSettings.tsx";
 import { GLOSSARY_SETTINGS_SECTION } from "./GlossarySettings.tsx";
 import { LANGUAGE_SETTINGS_SECTION } from "./LanguageSettings.tsx";
+import { LIVE_SETTINGS_SECTION } from "./LiveSettings.tsx";
 import { SCHEDULE_SETTINGS_SECTION } from "./ScheduleSettings.tsx";
 
 export const SETTINGS_SECTIONS = [
@@ -25,6 +26,7 @@ export const SETTINGS_SECTIONS = [
   FORM_SETTINGS_SECTION,
   FORM_NOTICES_SECTION,
   BROWSER_AGENTS_SECTION,
+  LIVE_SETTINGS_SECTION,
   SCHEDULE_SETTINGS_SECTION,
   AI_SETTINGS_SECTION,
   LANGUAGE_SETTINGS_SECTION,
@@ -41,6 +43,7 @@ export const SETTINGS_NAMESPACES = [
   "scheduleSettings",
   "aiSettings",
   "appearance",
+  "presence",
 ] as const;
 
 /** Sections whose title comes from their own namespace; the rest are `siteSettings.sections.*`. */
@@ -55,6 +58,7 @@ const TITLES = {
   [CHROME_SETTINGS_SECTION]: "appearance.chrome.title",
   [LANGUAGE_SETTINGS_SECTION]: "languages.title",
   [GLOSSARY_SETTINGS_SECTION]: "glossary.title",
+  [LIVE_SETTINGS_SECTION]: "presence.settings.title",
 } as const;
 type Titled = keyof typeof TITLES;
 
