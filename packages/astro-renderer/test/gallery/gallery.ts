@@ -60,12 +60,20 @@ const ANY_CHILDREN: Readonly<Record<string, (id: string) => Component[]>> = {
       props: { asset: "asset:ast_example01", alt: `Slide ${i} photo` },
     })),
   Marquee: (id) => [1, 2, 3].map((i) => text(`${id}-m${i}`, `Item ${i}`)),
-  // RFC-0053 §1: a Form holds at least one named field.
+  // RFC-0053 §1: a Form holds at least one named field (one required email, for any purpose).
   Form: (id) => [
     {
       id: `${id}-email`,
       component: "TextField",
-      props: { label: "Email", name: "email", kind: "email", value: "", autocomplete: "email" },
+      props: {
+        label: "Email",
+        name: "email",
+        kind: "email",
+        value: "",
+        autocomplete: "email",
+        // RFC-0057 §8: a newsletter Form's email field is required
+        required: true,
+      },
     },
   ],
   // The first child stays in view; the Steps scroll past.
