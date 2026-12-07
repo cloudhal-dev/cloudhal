@@ -6,7 +6,9 @@
  * needs only the prelude's (`add`, `visible`, `describe`, `clip`, `W`, `H`, `settled`). Its own
  * locals stay inside one block. Scrolls the page and ends back at the top.
  */
-import { AUTOCOMPLETE_CONTACT_FIELDS, AUTOCOMPLETE_FIELDS, TOOL_BUDGETS } from "../agent-tokens.ts";
+// WebMCP's declarative budgets in Chrome (RFC-0056 invariant 5), the same the renderer draws by.
+import { TOOL_BUDGETS } from "@cloudhal/core-ts/form-tools";
+import { AUTOCOMPLETE_CONTACT_FIELDS, AUTOCOMPLETE_FIELDS } from "../agent-tokens.ts";
 
 export const AGENT_CHECKS = String.raw`  {
   // Out of the accessibility tree, so out of an agent's reading of the page too.

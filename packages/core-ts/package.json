@@ -19,6 +19,7 @@
     "./filter": "./src/filter.ts",
     "./names": "./src/names.ts",
     "./text-fold": "./src/text-fold.ts",
+    "./form-tools": "./src/surfaces/form-tools.ts",
     "./permalinks": "./src/permalinks.ts",
     "./collections": "./src/collections.ts",
     "./fields": "./src/fields/index.ts",
@@ -106,6 +107,10 @@
       "./text-fold": {
         "types": "./dist/src/text-fold.d.ts",
         "default": "./dist/src/text-fold.js"
+      },
+      "./form-tools": {
+        "types": "./dist/src/surfaces/form-tools.d.ts",
+        "default": "./dist/src/surfaces/form-tools.js"
       },
       "./permalinks": {
         "types": "./dist/src/permalinks.d.ts",
