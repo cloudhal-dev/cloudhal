@@ -17,6 +17,9 @@ export interface RuntimeModuleEntry {
 }
 
 export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Object.freeze({
+  // RFC-0056 §4 (phase C): the read-only WebMCP tool `search_site`, loaded where `agents.webmcp`
+  // is on and search answers; built from runtime-src/agent-tools.ts. Binds by no slot.
+  "agent-tools": { path: "/_cloudhal/agent-tools.1.js", aliases: [] },
   ambient: { path: "/_cloudhal/ambient.1.js", aliases: [] },
   // Built from runtime-src/carousel.ts since catalog 1.1 (the current marker's data-current).
   carousel: {
