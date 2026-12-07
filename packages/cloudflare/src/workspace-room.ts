@@ -29,25 +29,34 @@
  *   person's sockets (`a:<actorId>`). It is saved in the room's storage (`coordination`) after
  *   every change and restored when the room is built again, so eviction loses no claim; it is
  *   deleted when nothing is left. Expiry runs on the alarm.
+ * - **Writes** (phase B4a, §6a.3): at `coordination` the MCP server sends agents' node writes as
+ *   `POST /write`. The room applies them one at a time (`writeInRoom`, the same checks as on Node),
+ *   writes its op log to its storage every 250 ms (`room-oplog.ts`) and answers once the batch is
+ *   durable, then commits to D1 by checkpoint (`RoomWrites`, opened with the admin Worker's store,
+ *   `room-store.ts`). A room evicted with ops waiting applies its log again when it wakes; an
+ *   alarm 30 s out stands behind the checkpoint timer.
  * - Every endpoint is idempotent: a touch or a run is an upsert, a build event carries an id,
- *   a roll-up replaces the last, a `/coord` request carries a `requestId`. Every request names
+ *   a roll-up replaces the last, a `/coord` or `/write` request carries a `requestId`. Every request names
  *   the room (`Cloudhal-Room`).
  */
 import {
   applyInRoom,
   BUILD_LISTENER_CAP,
+  CHECKPOINT_MAX_MS,
   Coordination,
   type LiveRun,
   MAX_CLIENT_FRAME_BYTES,
   PING_TEXT,
   PresenceRoom,
   parseCoordRequest,
+  parseRoomWrite,
   type RestoredConn,
   ROOM_PEOPLE_CAP,
   receiveInRoom,
   type SavedCoordination,
   type SavedRoom,
 } from "@cloudhal/core-ts/live";
+import { RoomWrites, writeInRoom } from "@cloudhal/mcp-server/live-room";
 import { pushRollup } from "./live-client.ts";
 import { ConnGuard } from "./live-conns.ts";
 import {
@@ -81,6 +90,8 @@ import {
   sendText,
   workerdRuntime,
 } from "./live-sockets.ts";
+import { hasOpLog, kvOpLog } from "./room-oplog.ts";
+import { roomStoreOf } from "./room-store.ts";
 
 export interface WorkspaceRoomEnv {
   /** The site lobbies the room pushes its roll-up to. */
@@ -100,6 +111,8 @@ const SAVE_MAX_CHARS = 1_000_000;
 const SEEN_IDS = 64;
 const MAX_BODY = 512 * 1024;
 const MAX_BUILD_BODY = 8 * 1024 * 1024;
+/** A write's arguments: a 500-op `patch_draft` with its values fits. */
+const MAX_WRITE_BODY = 1024 * 1024;
 const PEOPLE = ["r:edit", "r:view"] as const;
 const BUILD = "r:build";
 
@@ -116,6 +129,7 @@ export class WorkspaceRoom {
   #ref: RoomRef | undefined;
   #room: PresenceRoom | undefined;
   #coord: Coordination | undefined;
+  #writes: RoomWrites | undefined;
   readonly #pacer: Pacer;
   readonly #outbox: string[] = [];
   readonly #seen: string[] = [];
@@ -132,6 +146,7 @@ export class WorkspaceRoom {
     [`POST ${ROOM_PATHS.closeRun}`]: (r) => this.#closeRun(r),
     [`GET ${ROOM_PATHS.state}`]: () => this.#stateOf(),
     [`POST ${ROOM_PATHS.coord}`]: (r) => this.#coordinate(r),
+    [`POST ${ROOM_PATHS.write}`]: (r) => this.#write(r),
   };
 
   constructor(state: DurableObjectState, env: WorkspaceRoomEnv, runtime = workerdRuntime) {
@@ -228,6 +243,8 @@ export class WorkspaceRoom {
     });
     this.#coord = coord;
     if (!waking) return;
+    // Ops acknowledged before an eviction: the log is applied again and checkpointed.
+    if (hasOpLog(this.state.storage)) this.#openWrites();
     const kept = this.state.storage.kv.get<SavedCoordination>(COORD_KEY);
     if (kept) {
       coord.restore(kept);
@@ -358,6 +375,46 @@ export class WorkspaceRoom {
     return Response.json(answer);
   }
 
+  /** Phase B4a: one agent write to sequence, answered once its op is durable here. */
+  async #write(request: Request): Promise<Response> {
+    const body = await readJson(request, MAX_WRITE_BODY);
+    if (body === undefined) return problem(413, "write_too_large");
+    const parsed = parseRoomWrite(body);
+    if (!parsed) return problem(400, "write_invalid");
+    const writes = this.#writes ?? this.#openWrites();
+    if (!writes) return problem(503, "room_store_missing");
+    const ref = this.#ref as RoomRef;
+    const answer = await writeInRoom(
+      {
+        room: this.#room as PresenceRoom,
+        coord: this.#coord as Coordination,
+        writes,
+        at: { siteId: ref.siteId, node: { kind: ref.kind, id: ref.nodeId } },
+      },
+      parsed,
+    );
+    this.#saveCoord();
+    this.#changed();
+    return Response.json(answer);
+  }
+
+  /** The room's writes, with the store the admin Worker registered; nothing without one. */
+  #openWrites(): RoomWrites | undefined {
+    const store = roomStoreOf(this.env);
+    const ref = this.#ref;
+    if (!store || !ref) return undefined;
+    this.#writes = new RoomWrites({
+      siteId: ref.siteId,
+      node: { kind: ref.kind, id: ref.nodeId },
+      store,
+      storage: kvOpLog(this.state.storage),
+      durability: "log",
+      wake: (at) => this.#pacer.at(at),
+      log: (line) => console.log(line),
+    });
+    return this.#writes;
+  }
+
   async #openRun(request: Request): Promise<Response> {
     const body = (await readJson(request, MAX_BODY)) as { run?: LiveRun } | undefined;
     if (!isRun(body?.run)) return problem(400, "run_invalid");
@@ -429,9 +486,18 @@ export class WorkspaceRoom {
     this.#sendBuild();
     this.#push(room);
     this.#save(room);
+    this.#tickWrites();
     const saveAt = this.#dirty ? this.#savedAt + SAVE_GAP_MS : undefined;
     const wake = earliest(earliest(room.nextWake(), rejoin.wake), coord.nextWake());
     this.#pacer.at(earliest(wake, saveAt));
+  }
+
+  /** The op log's flush and checkpoint; a durable alarm stands behind them while ops wait. */
+  #tickWrites(): void {
+    const writes = this.#writes;
+    if (!writes) return;
+    this.state.waitUntil(writes.tick());
+    if (writes.pending > 0) this.#pacer.at(Date.now() + CHECKPOINT_MAX_MS);
   }
 
   #sendBuild(): void {

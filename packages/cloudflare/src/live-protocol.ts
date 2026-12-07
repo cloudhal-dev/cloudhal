@@ -65,6 +65,13 @@ export const ROOM_PATHS = {
    * answered as the first time.
    */
   coord: "/coord",
+  /**
+   * `POST` a `RoomWriteRequest` (phase B4a, §6a.3: an agent's write for the room to sequence):
+   * 200 with the `RoomWriteAnswer` once the op is durable in the room's storage, refusals
+   * included; 400 `write_invalid`, 413 `write_too_large`, 503 `room_store_missing`. A repeated
+   * `requestId` is answered as the first time.
+   */
+  write: "/write",
 } as const;
 
 export const LOBBY_PATHS = {

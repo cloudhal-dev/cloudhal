@@ -1,0 +1,72 @@
+/**
+ * RFC-0058 §6a.3's room-sequenced writes in a Node room (`MemoryLiveRooms`): the room's
+ * `RoomWrites` with a `setTimeout` clock.
+ *
+ * Durability is `commit`: every 250 ms flush is a checkpoint, and a call is answered once its op
+ * is in the store (`pending: false`). On Node the room and the store share one process and one
+ * SQLite file, so the only storage that outlives the process is the store itself; a second op log
+ * on disk would add a migration and a second write per batch for no write it could save that the
+ * store does not. Ops not yet committed when the process stops were never answered, so no
+ * acknowledged write is lost. The batching is the same: many agents' ops, one CAS per flush.
+ */
+import type { SiteGraphStoreOptions } from "@cloudhal/core-ts";
+import type {
+  Coordination,
+  PresenceRoom,
+  RoomWriteAnswer,
+  RoomWriteRequest,
+} from "@cloudhal/core-ts/live";
+import { NO_STORAGE, RoomWrites, writeInRoom } from "@cloudhal/mcp-server/live-room";
+import type { LiveRoomRef } from "./hub.ts";
+import { Wakeup } from "./memory-conns.ts";
+
+export interface MemoryWritesInput {
+  ref: LiveRoomRef;
+  store: SiteGraphStoreOptions;
+  now: () => number;
+  /** After every tick: the room checks whether it may go. */
+  ticked: () => void;
+  log?: ((line: string) => void) | undefined;
+}
+
+export class MemoryRoomWrites {
+  readonly writes: RoomWrites;
+  readonly #wakeup: Wakeup;
+  readonly #ref: LiveRoomRef;
+
+  constructor(input: MemoryWritesInput) {
+    this.#ref = input.ref;
+    this.#wakeup = new Wakeup(() => {
+      void this.writes.tick().then(input.ticked);
+    }, input.now);
+    this.writes = new RoomWrites({
+      siteId: input.ref.siteId,
+      node: { kind: input.ref.kind, id: input.ref.nodeId },
+      store: input.store,
+      storage: NO_STORAGE,
+      durability: "commit",
+      now: input.now,
+      wake: (at) => this.#wakeup.at(at),
+      ...(input.log ? { log: input.log } : {}),
+    });
+  }
+
+  /** One write through the room's checks (`writeInRoom`). */
+  write(
+    room: PresenceRoom,
+    coord: Coordination,
+    request: RoomWriteRequest,
+  ): Promise<RoomWriteAnswer> {
+    const at = { siteId: this.#ref.siteId, node: { kind: this.#ref.kind, id: this.#ref.nodeId } };
+    return writeInRoom({ room, coord, writes: this.writes, at }, request);
+  }
+
+  /** True when the room may go: no op waiting, no open segment. */
+  get idle(): boolean {
+    return this.writes.idle;
+  }
+
+  stop(): void {
+    this.#wakeup.stop();
+  }
+}

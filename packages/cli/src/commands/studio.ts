@@ -161,8 +161,12 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
           ...(siteBuild ? { onReleasePublished: siteBuild.onReleasePublished } : {}),
         });
   const origins = studioAuthOrigins(server, env);
-  // RFC-0058 §2: the live rooms in this process, for Studio's sockets and the MCP server's touches.
-  const live = nodeLive();
+  // RFC-0058 §2: the live rooms in this process, for Studio's sockets and the MCP server's touches;
+  // B4a: at `coordination` they sequence agents' node writes on the project's store.
+  const live = nodeLive({
+    store: local.options,
+    log: options.log ?? ((l) => console.log(`  ${l}`)),
+  });
   let deps: Parameters<typeof createApi>[0] = {
     store: local.store,
     live: live.rooms,

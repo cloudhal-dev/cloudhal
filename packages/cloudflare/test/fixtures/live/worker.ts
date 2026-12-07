@@ -3,10 +3,20 @@
  * them the way the admin Worker does (the build hub) and the way phase A5's `/live` routes do
  * (`live-client.ts`, `live-hub.ts`). The actor comes from the query here, signed under the
  * harness's generated `BETTER_AUTH_SECRET` (`?forge=1` signs it under another key instead).
+ * Phase B4a: the rooms' store is the fixture's D1, registered as the admin Worker registers its
+ * own (`setRoomStore`); `/seed` migrates it and makes an article, `/room/write` sends a write.
  */
 import "../../../src/workerd-prelude.ts";
 import type { LiveActor } from "@cloudhal/core-contracts";
-import { type CoordRequest, isLiveRole, JOIN_TTL_MS } from "@cloudhal/core-ts/live";
+import { SiteGraphStore, type SiteGraphStoreOptions, seedStarterSite } from "@cloudhal/core-ts";
+import {
+  type CoordRequest,
+  isLiveRole,
+  JOIN_TTL_MS,
+  type RoomWriteRequest,
+} from "@cloudhal/core-ts/live";
+import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
+import { D1Driver } from "@cloudhal/storage/d1";
 import { createDurableBuildHub } from "../../../src/build-rooms.ts";
 import {
   connectLobby,
@@ -24,6 +34,8 @@ import {
   type SignedJoin,
   type TouchBody,
 } from "../../../src/live-protocol.ts";
+import { writeRoom } from "../../../src/live-write-client.ts";
+import { setRoomStore } from "../../../src/room-store.ts";
 
 export { BuildRoom } from "../../../src/build-rooms.ts";
 export { SiteLobby } from "../../../src/site-lobby.ts";
@@ -34,6 +46,49 @@ interface Env {
   LOBBIES: DurableObjectNamespace;
   BUILD_ROOMS: DurableObjectNamespace;
   BETTER_AUTH_SECRET: string;
+  DB: D1Database;
+}
+
+const storeOf = (env: Env): SiteGraphStoreOptions => ({
+  sql: new D1Driver(env.DB),
+  blobs: new MemoryBlobStore(),
+});
+setRoomStore((env) => storeOf(env as Env));
+
+/** Migrates the fixture's D1 and makes a site with one article. */
+async function seed(env: Env): Promise<Response> {
+  const options = storeOf(env);
+  await migrate(options.sql, migrations);
+  const store = new SiteGraphStore(options);
+  const site = await seedStarterSite(store, { name: "Live", slug: `live-${Date.now()}` });
+  const ada = { kind: "human" as const, id: "user_01HZX9AA11", name: "Ada" };
+  const entry = await store.createContentEntry(
+    {
+      siteId: site.id,
+      collection: "posts",
+      slug: "room-writes",
+      locale: "en",
+      status: "draft",
+      title: "Room writes",
+      body: { format: "markdown", value: "One.\n\nTwo.\n" },
+      fields: {},
+      tags: [],
+      author: ada,
+    },
+    { writer: { actor: ada, via: "studio" } },
+  );
+  return Response.json(entry);
+}
+
+/** The article as the store has it, with its audit rows that carry a room `seq`. */
+async function stored(env: Env, id: string): Promise<Response> {
+  const options = storeOf(env);
+  const entry = await new SiteGraphStore(options).getContentEntry(id);
+  const audit = await options.sql.all(
+    "SELECT seq, actor_id, outcome FROM audit WHERE node_id = ? AND seq IS NOT NULL ORDER BY id",
+    [id],
+  );
+  return Response.json({ entry, audit });
 }
 
 /** `?role=editor` and `?coord=1`: a phase B join (the person's role, the site at coordination). */
@@ -119,6 +174,20 @@ export default {
         return Response.json({
           ok: await touchRoom(env.ROOMS, (await request.json()) as TouchBody),
         });
+      case "POST /seed":
+        return seed(env);
+      case "GET /entry":
+        return stored(env, url.searchParams.get("id") ?? "");
+      case "POST /room/write": {
+        const ref = {
+          siteId: url.searchParams.get("site") ?? "",
+          kind: "entry",
+          nodeId: url.searchParams.get("entry") ?? "",
+        } as const;
+        return Response.json(
+          await writeRoom(env.ROOMS, ref, (await request.json()) as RoomWriteRequest),
+        );
+      }
       case "POST /room/coord":
         return Response.json(
           await coordRoom(env.ROOMS, pageRef(url), (await request.json()) as CoordRequest),

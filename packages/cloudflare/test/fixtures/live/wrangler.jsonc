@@ -11,6 +11,14 @@
       { "name": "LOBBIES", "class_name": "SiteLobby" }
     ]
   },
+  // RFC-0058 B4a: the store rooms checkpoint agents' writes to (`/seed` migrates it).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "live-test",
+      "database_id": "00000000-0000-0000-0000-000000000058"
+    }
+  ],
   "migrations": [
     { "tag": "v2", "new_sqlite_classes": ["BuildRoom"] },
     { "tag": "v3", "new_sqlite_classes": ["WorkspaceRoom", "SiteLobby"] }
