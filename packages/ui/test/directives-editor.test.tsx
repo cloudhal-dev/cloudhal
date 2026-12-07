@@ -4,11 +4,11 @@
  * through the form generated from their type, and are offered in the `/` menu.
  */
 import { BUILT_IN_BLOCK_TYPES } from "@cloudhal/core-ts/blocks";
+import { createMarkdownCodec } from "@cloudhal/core-ts/body-doc";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Editor, JSONContent } from "@tiptap/core";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createMarkdownCodec } from "../src/blocks/editor/codec.ts";
 import { editorExtensions } from "../src/blocks/editor/extensions.tsx";
 import { type EditorBlocks, MarkdownEditor, type MarkdownEditorLabels } from "../src/editor.ts";
 

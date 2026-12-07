@@ -10,9 +10,9 @@
  */
 import { Badge, Button, Popover, Text } from "@cloudflare/kumo";
 import { type BlockType, localized, validateProps } from "@cloudhal/core-ts/blocks";
+import { DirectiveContainerNode, DirectiveLeafNode } from "@cloudhal/core-ts/body-doc";
 import { directiveAttrsText, directiveProps, writeDirective } from "@cloudhal/core-ts/directives";
 import { PencilSimple, SlidersHorizontal } from "@phosphor-icons/react";
-import { Node } from "@tiptap/core";
 import {
   NodeViewContent,
   NodeViewWrapper,
@@ -165,61 +165,15 @@ function DirectiveView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   );
 }
 
-const attributes = () => ({
-  name: { default: "" },
-  props: { default: {} },
-});
-
-/** `::name{…}`: a block with no inner text. */
-export const DirectiveLeaf = Node.create({
-  name: "directiveLeaf",
-  group: "block",
-  atom: true,
-  selectable: true,
-  draggable: false,
-  addAttributes: attributes,
-  parseHTML() {
-    return [{ tag: "div[data-directive-leaf]" }];
-  },
-  renderHTML({ node }) {
-    return ["div", { "data-directive-leaf": String(node.attrs.name ?? "") }];
-  },
-  renderMarkdown(node) {
-    return writeDirective(String(node.attrs?.name ?? ""), (node.attrs?.props ?? {}) as Props);
-  },
+/** `::name{…}` (`DirectiveLeafNode`), drawn as a framed block with its type's form. */
+export const DirectiveLeaf = DirectiveLeafNode.extend({
   addNodeView() {
     return ReactNodeViewRenderer(DirectiveView);
   },
 });
 
-/**
- * `:::name{…}` … `:::`: a block wrapping markdown. `base` holds what the codec needs to keep the
- * untouched inner blocks' bytes (`codec.ts`); it is never rendered.
- */
-export const DirectiveContainer = Node.create({
-  name: "directiveContainer",
-  group: "block",
-  content: "block+",
-  defining: true,
-  isolating: true,
-  draggable: false,
-  addAttributes() {
-    return { ...attributes(), base: { default: null, rendered: false } };
-  },
-  parseHTML() {
-    return [{ tag: "div[data-directive-container]" }];
-  },
-  renderHTML({ node }) {
-    return ["div", { "data-directive-container": String(node.attrs.name ?? "") }, 0];
-  },
-  renderMarkdown(node, helpers) {
-    const inner = (node.content ?? []).map((child) => helpers.renderChildren([child]).trimEnd());
-    return writeDirective(
-      String(node.attrs?.name ?? ""),
-      (node.attrs?.props ?? {}) as Props,
-      inner.filter(Boolean).join("\n\n"),
-    );
-  },
+/** `:::name{…}` … `:::` (`DirectiveContainerNode`), with its inner text edited in place. */
+export const DirectiveContainer = DirectiveContainerNode.extend({
   addNodeView() {
     return ReactNodeViewRenderer(DirectiveView);
   },

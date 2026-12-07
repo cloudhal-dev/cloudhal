@@ -1,6 +1,7 @@
 /** Pasting markdown: plain text that looks like markdown is parsed into blocks. */
+
+import type { MarkdownCodec } from "@cloudhal/core-ts/body-doc";
 import type { Editor } from "@tiptap/core";
-import type { MarkdownCodec } from "./codec.ts";
 
 /**
  * Pasted text that reads as markdown (and no richer HTML came with it) arrives as blocks, through

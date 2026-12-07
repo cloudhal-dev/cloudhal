@@ -3,11 +3,11 @@
  * edited writes back the same bytes; editing one block rewrites that block only; anything the
  * editor would change the meaning of stays as a source block.
  */
+
+import { createMarkdownCodec, mergeBlocks, splitMarkdown } from "@cloudhal/core-ts/body-doc";
 import type { JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
-import { createMarkdownCodec } from "../src/blocks/editor/codec.ts";
 import { editorExtensions } from "../src/blocks/editor/extensions.tsx";
-import { mergeBlocks, splitMarkdown } from "../src/blocks/editor/markdown-blocks.ts";
 
 const SAMPLE = [
   "Intro with __bold__ and *em* and a [link](https://example.com) and [media](asset:ast_123).",

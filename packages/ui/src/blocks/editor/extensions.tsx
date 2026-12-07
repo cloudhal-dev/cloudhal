@@ -1,29 +1,23 @@
 /**
- * The editor's schema (RFC-0014 phase 1): CommonMark + GFM as the site renders it (`marked` with
- * GFM in `@cloudhal/astro-renderer`), plus `sourceBlock` for anything the editor must not rewrite
- * and the body directive nodes (RFC-0015).
+ * The editor's extensions (RFC-0014 phase 1): the body schema of `@cloudhal/core-ts/body-doc`
+ * (CommonMark + GFM as the site renders it, `sourceBlock`, the body directive nodes of RFC-0015,
+ * block ids), with the editor's node views and editing extensions on top. The room parses and
+ * saves bodies with the same schema (RFC-0058 §4).
  * Every extension is MIT (ADR: no paid Tiptap add-ons).
  */
 import { Badge, Button, Text } from "@cloudflare/kumo";
+import { allowedHref, bodyExtensions, SourceBlockNode } from "@cloudhal/core-ts/body-doc";
 import { Code, PencilSimple } from "@phosphor-icons/react";
-import { type AnyExtension, Node } from "@tiptap/core";
+import type { AnyExtension } from "@tiptap/core";
 import Image, { type ImageOptions } from "@tiptap/extension-image";
-import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { TableKit } from "@tiptap/extension-table";
 import { Focus, Placeholder } from "@tiptap/extensions";
 import { NodeViewWrapper, type ReactNodeViewProps, ReactNodeViewRenderer } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef, useState } from "react";
 import { InsetPanel } from "../InsetPanel.tsx";
 import { DirectiveContainer, DirectiveLeaf } from "./directives.tsx";
 import { SlashCommand, type SlashOptions } from "./slash.ts";
 
-/** Link targets the site keeps (the renderer's `safeHref`, plus `asset:` media links). */
-export function allowedHref(url: string): boolean {
-  const value = url.replace(/[\t\n\r]/g, "").trim();
-  if (/^(https?:|mailto:|tel:|asset:)/i.test(value)) return true;
-  return !/^[a-z][a-z0-9+.-]*:/i.test(value) && !/^[/\\]{2}/.test(value);
-}
+export { allowedHref };
 
 export interface SourceBlockLabels {
   /** Badge on a block kept exactly as written, e.g. "Markdown". */
@@ -153,30 +147,13 @@ function SourceBlockView({ node, extension, editor }: ReactNodeViewProps) {
 }
 
 /**
- * A block kept exactly as written: raw HTML, link definitions, or markdown the editor would
- * change the meaning of. It renders read-only and serializes to its own bytes.
+ * A block kept exactly as written (`SourceBlockNode`), drawn read-only with a way to open it in
+ * Markdown mode.
  */
-export const SourceBlock = Node.create<SourceBlockOptions>({
-  name: "sourceBlock",
-  group: "block",
-  atom: true,
-  selectable: true,
-  draggable: false,
+export const SourceBlock = SourceBlockNode.extend<SourceBlockOptions>({
   addOptions() {
     // No words of its own: the editor passes them (`sourceBlock`); the codec draws nothing.
     return { labels: { badge: "", hint: "" } };
-  },
-  addAttributes() {
-    return { markdown: { default: "" } };
-  },
-  parseHTML() {
-    return [{ tag: "div[data-source-block]" }];
-  },
-  renderHTML({ node }) {
-    return ["div", { "data-source-block": "" }, ["pre", {}, String(node.attrs.markdown ?? "")]];
-  },
-  renderMarkdown(node) {
-    return String(node.attrs?.markdown ?? "");
   },
   addNodeView() {
     return ReactNodeViewRenderer(SourceBlockView);
@@ -228,37 +205,24 @@ export interface EditorExtensionOptions {
   spotlight?: boolean;
 }
 
-/** The schema shared by the editor and its markdown codec. */
+/** The body schema with the editor's views, plus its editing extensions. */
 export function editorExtensions(options: EditorExtensionOptions = {}): AnyExtension[] {
   return [
-    StarterKit.configure({
-      // Markdown has no underline; the renderer would show it as literal `<u>`.
-      underline: false,
-      link: {
-        openOnClick: false,
-        autolink: true,
-        linkOnPaste: true,
-        protocols: ["asset"],
-        isAllowedUri: (url) => allowedHref(url),
-        shouldAutoLink: (url) => allowedHref(url),
-      },
+    ...bodyExtensions({
+      image: AssetImage.configure({
+        inline: false,
+        allowBase64: true,
+        ...(options.resolveSrc ? { resolveSrc: options.resolveSrc } : {}),
+      }),
+      sourceBlock: SourceBlock.configure({
+        ...(options.sourceBlock ? { labels: options.sourceBlock } : {}),
+        onEdit: options.onEditSource,
+        preview: options.previewSource,
+      }),
+      // Body directives (RFC-0015); their views read `DirectiveContext`.
+      directiveLeaf: DirectiveLeaf,
+      directiveContainer: DirectiveContainer,
     }),
-    TableKit.configure({ table: { resizable: false } }),
-    TaskList,
-    TaskItem.configure({ nested: true }),
-    AssetImage.configure({
-      inline: false,
-      allowBase64: true,
-      ...(options.resolveSrc ? { resolveSrc: options.resolveSrc } : {}),
-    }),
-    SourceBlock.configure({
-      ...(options.sourceBlock ? { labels: options.sourceBlock } : {}),
-      onEdit: options.onEditSource,
-      preview: options.previewSource,
-    }),
-    // Body directives (RFC-0015); their views read `DirectiveContext`.
-    DirectiveLeaf,
-    DirectiveContainer,
     Placeholder.configure({ placeholder: options.placeholder ?? "" }),
     ...(options.spotlight ? [Focus.configure({ className: "has-focus", mode: "shallowest" })] : []),
     ...(options.slash ? [SlashCommand.configure(options.slash)] : []),

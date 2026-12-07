@@ -1,5 +1,6 @@
 /**
- * Markdown ↔ editor document for `MarkdownEditor` (RFC-0014 phase 1). Loading builds the document
+ * Markdown ↔ editor document (RFC-0014 phase 1), shared by `MarkdownEditor` and the room
+ * (RFC-0058 §4). Loading builds the document
  * block by block: a block the editor would change the meaning of (task-list syntax it lacks, raw
  * HTML, link definitions, anything `isLossy` flags) becomes a `sourceBlock` that carries its exact
  * markdown, so nothing is ever silently dropped. Saving writes back only the blocks that changed.
@@ -7,10 +8,10 @@
  * Body directives (RFC-0015) load as `directiveLeaf` / `directiveContainer` nodes; a container's
  * inner text loads block by block the same way, and keeps the bytes of its untouched blocks.
  */
-import { parseDirective, writeDirective } from "@cloudhal/core-ts/directives";
 import type { AnyExtension, JSONContent } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
-import { isLossy, mergeBlocks, type SplitMarkdown, splitMarkdown } from "./markdown-blocks.ts";
+import { parseDirective, writeDirective } from "../directives.ts";
+import { isLossy, mergeBlocks, type SplitMarkdown, splitMarkdown } from "./merge.ts";
 
 /** Block types the editor never models: kept verbatim as source blocks. */
 const SOURCE_ONLY = new Set(["html", "def"]);

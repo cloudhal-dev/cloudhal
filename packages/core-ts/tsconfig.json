@@ -5,5 +5,5 @@
     "noEmit": true,
     "types": ["node", "@cloudflare/workers-types"]
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "bench"]
 }

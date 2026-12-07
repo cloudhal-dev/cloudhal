@@ -1,12 +1,12 @@
 /** The menu over selected text (inline formats, the link, AI on the selection) and the blocks a selection covers. */
 import { Toolbar } from "@cloudflare/kumo";
+import type { MarkdownCodec } from "@cloudhal/core-ts/body-doc";
 import { Code, Sparkle, TextB, TextItalic, TextStrikethrough } from "@phosphor-icons/react";
 import type { Editor, JSONContent } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { useRef } from "react";
-import type { MarkdownCodec } from "./codec.ts";
 import { ToolbarButton, type ToolbarItem } from "./FormatToolbar.tsx";
 import { LinkButton } from "./LinkButton.tsx";
 import type { AiSelection, MarkdownEditorLabels } from "./types.ts";
