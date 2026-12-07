@@ -53,3 +53,56 @@ export const ROOM_PEOPLE_CAP = 100;
 export const LOBBY_CONNECTION_CAP = 500;
 /** Build listeners (the Build view's streams) one page room holds (RFC-0020 §6). */
 export const BUILD_LISTENER_CAP = 20;
+
+/* Phase B: claims, work items, fairness and landing (RFC-0058 §6, §6a, §10). */
+
+/** A claim lives at most this long without activity (§6 `ttlSec ≤ 900`, §10 "TTL ≤ 15 min"). */
+export const CLAIM_TTL_MAX_SEC = 900;
+/** Open claims (queued ones included) one actor may hold on one node (§10). */
+export const CLAIMS_PER_ACTOR = 5;
+/** Locators in one claim's or work item's scope (the contract's `maxItems`). */
+export const CLAIM_SCOPE_MAX = 50;
+/** Actors waiting on one scope (§6a.4, §10 "Claim queue"). */
+export const CLAIM_QUEUE_CAP = 50;
+/** An agent's exclusive claim covers at most this many blocks (§6, §10). */
+export const AGENT_EXCLUSIVE_BLOCKS = 20;
+/** `claim_conflict` names at most this many nearest free scopes (§6b.4). */
+export const NEAREST_FREE_SCOPES = 5;
+/**
+ * A renewal on activity is sent to clients only once it moves `expiresAt` by this much (or by a
+ * quarter of the claim's TTL, if less): activity renews a claim on every op, clients need not
+ * hear each one.
+ */
+export const CLAIM_RENEW_SHOWN_MS = 60_000;
+
+/** Work items one node's plan holds (§6a.5, §10). */
+export const WORK_ITEMS_PER_NODE = 200;
+/** A work item is kept this long after its last change (§6a.5, §10). */
+export const WORK_ITEM_KEEP_MS = 7 * 24 * 60 * 60_000;
+
+/** An agent's live writes: ops per second and burst (§6a.7, §10; configurable per site). */
+export const AGENT_OPS_PER_SECOND = 5;
+export const AGENT_OPS_BURST = 20;
+/** A person's live writes per connection: ops per second and burst (§10). */
+export const PERSON_OPS_PER_SECOND = 30;
+export const PERSON_OPS_BURST = 100;
+/**
+ * The per-document budget all agents on one node share (§6a.7). Phase 0 measured one room at
+ * about 1,000 ops/s (§11b) and a Durable Object's soft limit is about 1,000 requests/s (§6a.8),
+ * so agents together stay at the room's measured rate; people's ops are never charged to it.
+ */
+export const DOCUMENT_AGENT_OPS_PER_SECOND = 1_000;
+export const DOCUMENT_AGENT_OPS_BURST = 2_000;
+/**
+ * A run that is told `slow_down` this many times inside `SLOW_DOWN_WINDOW_MS` "keeps going over"
+ * and is flagged for a run branch (§6a.7).
+ */
+export const SLOW_DOWN_STRIKES = 10;
+export const SLOW_DOWN_WINDOW_MS = 60_000;
+/** `live.maxAgents`: agent identities one principal runs at once on a site (§6a.7, §10). */
+export const MAX_AGENTS_PER_PRINCIPAL = 50;
+/** The largest `retryAfterMs` a `slow_down` notice carries (the contract's maximum). */
+export const RETRY_AFTER_MAX_MS = 3_600_000;
+
+/** A run touching more than this many blocks of one body lands as a run branch (§6). */
+export const RUN_BRANCH_BLOCKS = 20;

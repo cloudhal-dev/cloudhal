@@ -99,6 +99,11 @@ export class PresenceRoom {
     return this.#deltas.seq;
   }
 
+  /** Takes the room's next `seq` for a frame it sends besides presence (claims, work, notices). */
+  nextSeq(): number {
+    return this.#deltas.next();
+  }
+
   /** How many entries are present. */
   get size(): number {
     return this.#entries.size;
