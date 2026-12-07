@@ -22,7 +22,7 @@ export type { CommentId, CommentAuthor, CommentDisplayName, CommentStatus, Comme
 export type { CommentSubmission, SubmissionChallenge, SubmissionSolution, SubmissionTurnstileToken, SubmissionHoneypot, SubmissionCommentId, CommentPostSubmission, CommentReportSubmission } from "./comment-submission.ts";
 export type { ReleaseId, ReleaseItem, ReleaseNodeKind, ReleaseWhen, LocalDateTime, ReleaseState, ReleaseHash, ReleaseApproval, ReleaseOutcome, Release, ReleaseSetItem, ReleaseNodeVersion, ReleaseRemoveItem, ReleaseAt, ReleaseOnApproval, ReleasePersonApproval, ReleasePerson, ReleaseAutoApproval, ReleasePublishedOutcome, ReleaseConflictOutcome, ReleaseConflict, ReleaseFailedOutcome, ReleaseMissedOutcome, ReleaseExpiredOutcome, ReleaseCanceledOutcome } from "./release.ts";
 export type { AutomationId, AutomationJob, AutomationRule, AutomationState, Automation, BuiltinAutomationJob, AgentTaskAutomationJob, AutomationBudget, AutomationRecurrence, AutomationOwner } from "./automation.ts";
-export type { ScheduleRunId, ScheduleRunSubject, ScheduleRunState, ScheduleRun, ReleaseRunSubject, AutomationRunSubject, ScheduleRunWindow, ScheduleRunUsage, ScheduleRunTaint, ScheduleRunError } from "./schedule-run.ts";
+export type { ScheduleRunId, ScheduleRunSubject, ScheduleRunState, ScheduleRun, ReleaseRunSubject, AutomationRunSubject, SessionRunSubject, ScheduleRunWindow, ScheduleRunUsage, ScheduleRunTaint, ScheduleRunError } from "./schedule-run.ts";
 export type { Glossary, GlossaryEntry } from "./glossary.ts";
 export type { ReleaseManifest, WorkerArtifact, BindingTemplate } from "./release-manifest.ts";
 export type { ReleaseStatement, StatementAsset } from "./release-statement.ts";
@@ -31,3 +31,4 @@ export type { ReleaseYankList } from "./release-yank-list.ts";
 export type { OwnershipManifest } from "./ownership-manifest.ts";
 export type { CatalogManifest, CatalogManifestBlock, CatalogText } from "./catalog-manifest.ts";
 export type { FormSubmissionId, FormValue, FieldName, FormLabel, FormSubmission, FormRef, FormTextValue, FormPersonalValue, FormNumberValue, FormDateValue, FormChoicesValue, FormFlagValue, FormConsent } from "./form-submission.ts";
+export type { LiveFrame, LiveSeq, LiveVersion, LiveNodeKind, LiveActivity, LiveHelloFrame, LivePresenceFrame, LiveLocator, LiveWelcomeFrame, LivePresence, LiveActor, LivePresenceDeltaFrame, LivePresenceKey, LiveNoticeFrame, LiveBuildFrame } from "./live-frame.ts";

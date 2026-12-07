@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "kind": "welcome",
+  "seq": 0,
+  "version": 1830,
+  "presence": [
+    {
+      "actor": {
+        "kind": "human",
+        "id": "user_01HZX9AA11",
+        "name": "Ada",
+        "color": "#2f6fdb",
+        "client": "studio"
+      },
+      "at": {
+        "siteId": "site_01HZX8K3Q9",
+        "node": { "kind": "page", "id": "page_01J0CD34EF" },
+        "pointer": "/sections/2/props/title"
+      },
+      "activity": "viewing",
+      "since": "2026-12-07T14:01:05Z"
+    },
+    {
+      "actor": {
+        "kind": "agent",
+        "id": "key_01J0EF56GH",
+        "name": "Copy editor",
+        "color": "#8a3ffc",
+        "principal": { "kind": "human", "id": "user_01HZX9AA11", "name": "Ada" },
+        "runId": "run_01J0GH78JK",
+        "mode": "edits",
+        "client": "mcp Claude"
+      },
+      "at": { "siteId": "site_01HZX8K3Q9", "node": { "kind": "page", "id": "page_01J0CD34EF" } },
+      "activity": "editing",
+      "step": "patch_draft · 3 ops",
+      "since": "2026-12-07T14:02:40Z"
+    }
+  ]
+}

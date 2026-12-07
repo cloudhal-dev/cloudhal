@@ -190,3 +190,8 @@ fn catalog_manifest() {
 fn form_submission() {
     check::<cloudhal_schema::FormSubmission>("form-submission");
 }
+
+#[test]
+fn live_frame() {
+    check::<cloudhal_schema::LiveFrame>("live-frame");
+}

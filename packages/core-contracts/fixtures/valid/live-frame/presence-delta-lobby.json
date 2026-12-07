@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "kind": "presenceDelta",
+  "seq": 88,
+  "upsert": [
+    {
+      "actor": { "kind": "human", "id": "user_01HZX9BB22", "name": "Lin", "color": "#0f9d58" },
+      "at": { "siteId": "site_01HZX8K3Q9", "node": { "kind": "entry", "id": "entry_01J0AB12CD" } },
+      "activity": "idle",
+      "since": "2026-12-07T14:05:00Z"
+    }
+  ],
+  "remove": [{ "actorId": "key_01J0EF56GH", "node": { "kind": "page", "id": "page_01J0CD34EF" } }]
+}

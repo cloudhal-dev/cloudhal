@@ -10,6 +10,7 @@ pub mod comment_submission;
 pub mod content_entry;
 pub mod form_submission;
 pub mod glossary;
+pub mod live_frame;
 pub mod menu;
 pub mod ownership_manifest;
 pub mod page;

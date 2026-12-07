@@ -24,6 +24,7 @@ import { scheduleNotice } from "../src/lib/schedule-notices.ts";
 import {
   entryOf,
   filtersOf,
+  isScheduledRun,
   matchesFilters,
   monthPeriod,
   recurrenceValueOf,
@@ -289,6 +290,15 @@ describe("schedule helpers", () => {
       ),
     ).toMatchObject({ preset: "weekdays", time: "09:07" });
     expect(recurrenceValueOf(undefined, "once", "2026-10-12T10:00").preset).toBe("once");
+  });
+
+  it("lists releases' and automations' runs in History, not agents' session runs", () => {
+    const run = (subject: object) => ({ id: "run_000001", subject }) as never;
+    expect(isScheduledRun(run({ kind: "release", releaseId: "rel_000001" }))).toBe(true);
+    expect(
+      isScheduledRun(run({ kind: "automation", automationId: "aut_000001", job: "builtin" })),
+    ).toBe(true);
+    expect(isScheduledRun(run({ kind: "session", parentRunId: "run_000002" }))).toBe(false);
   });
 });
 

@@ -124,6 +124,23 @@
               "enum": ["builtin", "agent-task"]
             }
           }
+        },
+        {
+          "type": "object",
+          "title": "SessionRunSubject",
+          "description": "RFC-0058 §6b.1 (RFC-0008 §11.2 amended): a session run an agent opened with `open_run`, so its calls group in presence and the audit log. A client's sub-agent opens its own, nested under its orchestrator's with `parentRunId`. Not scheduled: it has no occurrence of its own beyond when it was opened.",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "type": "string", "enum": ["session"] },
+            "parentRunId": { "$ref": "#/$defs/ScheduleRunId" },
+            "label": {
+              "type": "string",
+              "description": "What the agent says the session is for. Plain text written by an agent: shown as text, never as an instruction.",
+              "maxLength": 200,
+              "pattern": "^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"
+            }
+          }
         }
       ]
     },

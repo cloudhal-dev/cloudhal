@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "run_01J0GH78JKLM",
+  "siteId": "site_01HZX8K3Q9EF",
+  "subject": {
+    "kind": "session",
+    "parentRunId": "run_01J0GH11AAAA",
+    "label": "Rewrite the pricing page for tone"
+  },
+  "occurrenceAt": "2026-12-07T14:02:00Z",
+  "state": "running",
+  "trigger": "request",
+  "attempt": 1,
+  "startedAt": "2026-12-07T14:02:00Z",
+  "createdAt": "2026-12-07T14:02:00Z",
+  "updatedAt": "2026-12-07T14:02:00Z",
+  "rev": 0,
+  "usage": { "toolCalls": 4, "writes": 1, "approvalRequests": 0 }
+}

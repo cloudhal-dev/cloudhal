@@ -8,7 +8,12 @@
  * Loads with the schedule screens only (`bundle-budget.ts` `LAZY_ONLY`).
  */
 
-import type { Release } from "@cloudhal/core-contracts";
+import type {
+  AutomationRunSubject,
+  Release,
+  ReleaseRunSubject,
+  ScheduleRun,
+} from "@cloudhal/core-contracts";
 import { dateTimeFormat, numberFormat } from "@cloudhal/messages/format";
 import {
   DEFAULT_RECURRENCE,
@@ -609,3 +614,10 @@ export function recurrenceValueOf(
   }
   return value;
 }
+
+/** A run of a release or an automation: what Schedules › History lists. */
+export type ScheduledRun = ScheduleRun & { subject: ReleaseRunSubject | AutomationRunSubject };
+
+/** Session runs (RFC-0058 §6b.1) are opened by agents, not scheduled; the activity views show them. */
+export const isScheduledRun = (run: ScheduleRun): run is ScheduledRun =>
+  run.subject.kind !== "session";

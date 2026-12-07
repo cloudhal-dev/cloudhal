@@ -1,0 +1,4 @@
+{
+  "reason": "frames are discriminated by a known kind",
+  "data": { "schemaVersion": 1, "kind": "steps", "version": 3, "steps": [] }
+}

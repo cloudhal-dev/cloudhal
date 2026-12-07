@@ -1,0 +1,9 @@
+{
+  "reason": "a locator names its node",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "presence",
+    "at": { "siteId": "site_01HZX8K3Q9" },
+    "activity": "viewing"
+  }
+}

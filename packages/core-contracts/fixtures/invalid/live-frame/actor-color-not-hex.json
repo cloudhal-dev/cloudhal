@@ -1,0 +1,16 @@
+{
+  "reason": "colours are #rrggbb in lower case",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "welcome",
+    "seq": 0,
+    "presence": [
+      {
+        "actor": { "kind": "human", "id": "user_01HZX9AA11", "name": "Ada", "color": "blue" },
+        "at": { "siteId": "site_01HZX8K3Q9", "node": { "kind": "page", "id": "page_01J0CD34EF" } },
+        "activity": "viewing",
+        "since": "2026-12-07T14:01:05Z"
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "reason": "step is at most 140 characters",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "presenceDelta",
+    "seq": 1,
+    "upsert": [
+      {
+        "actor": { "kind": "agent", "id": "key_01J0EF56GH", "name": "a", "color": "#8a3ffc" },
+        "at": { "siteId": "site_01HZX8K3Q9", "node": { "kind": "page", "id": "page_01J0CD34EF" } },
+        "activity": "editing",
+        "step": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "since": "2026-12-07T14:02:40Z"
+      }
+    ],
+    "remove": []
+  }
+}

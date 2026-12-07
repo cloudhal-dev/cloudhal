@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cloudhal.dev/schemas/v1/live-frame.schema.json",
+  "title": "LiveFrame",
+  "description": "RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.",
+  "oneOf": [
+    {
+      "type": "object",
+      "title": "LiveHelloFrame",
+      "description": "Client → room, first frame on a connection: what it saw last, if it is reconnecting.",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["hello"] },
+        "lastSeq": { "$ref": "#/$defs/LiveSeq" },
+        "version": { "$ref": "#/$defs/LiveVersion" }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LivePresenceFrame",
+      "description": "Client → room: where the person is and what they are doing. Clients send at most 10 per second; the room coalesces. The room fills the actor and the time from the connection, never from the frame.",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "at", "activity"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["presence"] },
+        "at": { "$ref": "common.schema.json#/$defs/LiveLocator" },
+        "activity": { "$ref": "common.schema.json#/$defs/LiveActivity" }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveWelcomeFrame",
+      "description": "Room → client, the answer to `hello`: everyone present now. A lobby's entries are located at node level only.",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "seq", "presence"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["welcome"] },
+        "seq": { "$ref": "#/$defs/LiveSeq" },
+        "version": { "$ref": "#/$defs/LiveVersion" },
+        "presence": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": { "$ref": "common.schema.json#/$defs/LivePresence" }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LivePresenceDeltaFrame",
+      "description": "Room → client: entries that appeared or changed, and actors that left. Batched every 50 ms.",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "seq", "upsert", "remove"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["presenceDelta"] },
+        "seq": { "$ref": "#/$defs/LiveSeq" },
+        "upsert": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": { "$ref": "common.schema.json#/$defs/LivePresence" }
+        },
+        "remove": {
+          "type": "array",
+          "description": "Entries that ended, by actor and node (a lobby's entries span nodes).",
+          "maxItems": 1000,
+          "items": { "$ref": "#/$defs/LivePresenceKey" }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveNoticeFrame",
+      "description": "Room → client: something the client must act on, by code: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Later phases add codes.",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "code"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["notice"] },
+        "seq": { "$ref": "#/$defs/LiveSeq" },
+        "code": { "type": "string", "pattern": "^[a-z][a-z_]{0,63}$" },
+        "retryAfterMs": { "type": "integer", "minimum": 0, "maximum": 3600000 }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveBuildFrame",
+      "description": "Room → client: an RFC-0020 build event (AG-UI `STATE_SNAPSHOT`, `STATE_DELTA`, `CUSTOM`) for the page's Build view, wrapped unchanged.",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "event"],
+      "properties": {
+        "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+        "kind": { "type": "string", "enum": ["build"] },
+        "seq": { "$ref": "#/$defs/LiveSeq" },
+        "event": {
+          "type": "object",
+          "description": "The build event as RFC-0020 defines it; its `type` names the event.",
+          "additionalProperties": true
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "LiveSeq": {
+      "type": "integer",
+      "description": "The room's frame sequence number, increasing per room.",
+      "minimum": 0
+    },
+    "LiveVersion": {
+      "type": "integer",
+      "description": "The room's document version (RFC-0058 §4): the number of steps it has committed.",
+      "minimum": 0
+    },
+    "LivePresenceKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actorId", "node"],
+      "properties": {
+        "actorId": { "$ref": "common.schema.json#/$defs/Id" },
+        "node": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id"],
+          "properties": {
+            "kind": { "$ref": "common.schema.json#/$defs/LiveNodeKind" },
+            "id": { "$ref": "common.schema.json#/$defs/Id" }
+          }
+        }
+      }
+    }
+  }
+}

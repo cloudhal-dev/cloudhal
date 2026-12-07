@@ -31,6 +31,7 @@ import {
 } from "../components/Schedules.tsx";
 import { TableSkeleton } from "../components/TableSkeleton.tsx";
 import { useGate } from "../components/useMe.ts";
+import { isScheduledRun, type ScheduledRun } from "../lib/schedules.ts";
 import { schedulesApi } from "../lib/schedules-api.ts";
 import { type HistorySearch, validateSchedulesSearch } from "../lib/schedules-search.ts";
 
@@ -38,7 +39,7 @@ const ROUTE = "/sites/$siteId/schedules/history" as const;
 type KindFilter = "all" | "release" | "builtin" | "agent-task";
 type OriginFilter = "all" | "scheduler" | "person";
 
-const kindOf = (run: ScheduleRun): Exclude<KindFilter, "all"> =>
+const kindOf = (run: ScheduledRun): Exclude<KindFilter, "all"> =>
   run.subject.kind === "release" ? "release" : run.subject.job;
 
 /**
@@ -112,8 +113,8 @@ export function ScheduleHistoryPage() {
   const releaseById = new Map((releases.data ?? []).map((r) => [r.id, r]));
   const automationById = new Map((automations.data ?? []).map((a) => [a.id, a]));
 
-  const loaded = (runs.data?.pages ?? []).flatMap((p) => p.runs);
-  const rowOf = (run: ScheduleRun): ScheduleRunRowData => {
+  const loaded = (runs.data?.pages ?? []).flatMap((p) => p.runs).filter(isScheduledRun);
+  const rowOf = (run: ScheduledRun): ScheduleRunRowData => {
     const subject = run.subject;
     const release = subject.kind === "release" ? releaseById.get(subject.releaseId) : undefined;
     const automation =

@@ -8577,6 +8577,32 @@ export const ScheduleRunSchema = {
               ]
             }
           }
+        },
+        {
+          "type": "object",
+          "title": "SessionRunSubject",
+          "description": "RFC-0058 §6b.1 (RFC-0008 §11.2 amended): a session run an agent opened with `open_run`, so its calls group in presence and the audit log. A client's sub-agent opens its own, nested under its orchestrator's with `parentRunId`. Not scheduled: it has no occurrence of its own beyond when it was opened.",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "session"
+              ]
+            },
+            "parentRunId": {
+              "$ref": "#/$defs/ScheduleRunId"
+            },
+            "label": {
+              "type": "string",
+              "description": "What the agent says the session is for. Plain text written by an agent: shown as text, never as an instruction.",
+              "maxLength": 200,
+              "pattern": "^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"
+            }
+          }
         }
       ]
     },
@@ -10494,6 +10520,486 @@ export const FormSubmissionSchema = {
   }
 } as const;
 
+export const LiveFrameSchema = {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cloudhal.dev/schemas/v1/live-frame.schema.json",
+  "title": "LiveFrame",
+  "description": "RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.",
+  "oneOf": [
+    {
+      "type": "object",
+      "title": "LiveHelloFrame",
+      "description": "Client → room, first frame on a connection: what it saw last, if it is reconnecting.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "hello"
+          ]
+        },
+        "lastSeq": {
+          "$ref": "#/$defs/LiveSeq"
+        },
+        "version": {
+          "$ref": "#/$defs/LiveVersion"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LivePresenceFrame",
+      "description": "Client → room: where the person is and what they are doing. Clients send at most 10 per second; the room coalesces. The room fills the actor and the time from the connection, never from the frame.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "at",
+        "activity"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "presence"
+          ]
+        },
+        "at": {
+          "$ref": "#/$defs/LiveLocator"
+        },
+        "activity": {
+          "$ref": "#/$defs/LiveActivity"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveWelcomeFrame",
+      "description": "Room → client, the answer to `hello`: everyone present now. A lobby's entries are located at node level only.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "seq",
+        "presence"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "welcome"
+          ]
+        },
+        "seq": {
+          "$ref": "#/$defs/LiveSeq"
+        },
+        "version": {
+          "$ref": "#/$defs/LiveVersion"
+        },
+        "presence": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/LivePresence"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LivePresenceDeltaFrame",
+      "description": "Room → client: entries that appeared or changed, and actors that left. Batched every 50 ms.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "seq",
+        "upsert",
+        "remove"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "presenceDelta"
+          ]
+        },
+        "seq": {
+          "$ref": "#/$defs/LiveSeq"
+        },
+        "upsert": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/LivePresence"
+          }
+        },
+        "remove": {
+          "type": "array",
+          "description": "Entries that ended, by actor and node (a lobby's entries span nodes).",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/LivePresenceKey"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveNoticeFrame",
+      "description": "Room → client: something the client must act on, by code: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Later phases add codes.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "code"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "notice"
+          ]
+        },
+        "seq": {
+          "$ref": "#/$defs/LiveSeq"
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z][a-z_]{0,63}$"
+        },
+        "retryAfterMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3600000
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveBuildFrame",
+      "description": "Room → client: an RFC-0020 build event (AG-UI `STATE_SNAPSHOT`, `STATE_DELTA`, `CUSTOM`) for the page's Build view, wrapped unchanged.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "event"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "build"
+          ]
+        },
+        "seq": {
+          "$ref": "#/$defs/LiveSeq"
+        },
+        "event": {
+          "type": "object",
+          "description": "The build event as RFC-0020 defines it; its `type` names the event.",
+          "additionalProperties": true
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "Actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ActorKind"
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "ActorKind": {
+      "type": "string",
+      "description": "Who performed an action. Humans and agents share one actor model so the policy engine treats them uniformly.",
+      "enum": [
+        "human",
+        "agent",
+        "system"
+      ]
+    },
+    "Id": {
+      "type": "string",
+      "description": "Prefixed, URL-safe identifier, e.g. site_01HZX8K3Q9. The prefix names the entity kind; agents and the MCP server pass these as opaque handles.",
+      "pattern": "^[a-z]+_[A-Za-z0-9]{6,32}$",
+      "minLength": 8,
+      "maxLength": 48
+    },
+    "LiveActivity": {
+      "type": "string",
+      "description": "RFC-0058 §3: what someone is doing. People send `viewing`, `editing` and `idle`; the room derives `stalled`; agents' activity comes from the tool they called.",
+      "enum": [
+        "viewing",
+        "editing",
+        "reviewing",
+        "drafting",
+        "waiting_approval",
+        "idle",
+        "stalled"
+      ]
+    },
+    "LiveActor": {
+      "type": "object",
+      "description": "RFC-0058 §1: who a live room shows, a person or an agent. Never an email. Signed by the server (an agent's comes from its credential, a person's from the session); clients never supply it. Agents always show their principal, mode and run.",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "name",
+        "color"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ActorKind"
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "avatar": {
+          "type": "string",
+          "description": "An asset URL for a person's avatar. Never shown for agents, which carry a fixed agent glyph.",
+          "maxLength": 2048
+        },
+        "principal": {
+          "$ref": "#/$defs/Actor",
+          "description": "Agents: the person or automation the agent acts for."
+        },
+        "runId": {
+          "type": "string",
+          "description": "Agents: the run the call belongs to (a session run from `open_run`, or an automation's run), so presence can be grouped by run.",
+          "pattern": "^run_[A-Za-z0-9]{6,32}$"
+        },
+        "mode": {
+          "type": "string",
+          "description": "Agents: the agent mode the policy engine applied (ADR-0015).",
+          "enum": [
+            "plan",
+            "manual",
+            "edits",
+            "auto",
+            "bypass"
+          ]
+        },
+        "client": {
+          "type": "string",
+          "description": "The channel (`studio`, `rest`, `mcp`, `schedule`, `cli`), and for MCP the client's name after a space.",
+          "maxLength": 100,
+          "pattern": "^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"
+        }
+      }
+    },
+    "LiveLocator": {
+      "type": "object",
+      "description": "RFC-0058 §1: where someone is, coarse to fine. `range` offsets are positions in the room's document at the frame's `version`.",
+      "additionalProperties": false,
+      "required": [
+        "siteId",
+        "node"
+      ],
+      "properties": {
+        "siteId": {
+          "$ref": "#/$defs/Id"
+        },
+        "node": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id"
+          ],
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/LiveNodeKind"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            }
+          }
+        },
+        "locale": {
+          "$ref": "#/$defs/Locale"
+        },
+        "field": {
+          "type": "string",
+          "description": "The field: `title`, `summary`, `fields.price`, `body`, `sections`.",
+          "maxLength": 200
+        },
+        "block": {
+          "type": "string",
+          "pattern": "^blk_[0-9A-Za-z]{8,24}$"
+        },
+        "pointer": {
+          "type": "string",
+          "description": "A JSON Pointer inside a section or surface.",
+          "maxLength": 1024
+        },
+        "range": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "anchor",
+            "head"
+          ],
+          "properties": {
+            "anchor": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "head": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "LiveNodeKind": {
+      "type": "string",
+      "description": "RFC-0058 §2: the kinds of node a live room serves.",
+      "enum": [
+        "entry",
+        "page",
+        "menu",
+        "term",
+        "site"
+      ]
+    },
+    "LivePresence": {
+      "type": "object",
+      "description": "RFC-0058 §1: one presence entry, one per actor per node. Ephemeral: never stored in D1, snapshots or archives.",
+      "additionalProperties": false,
+      "required": [
+        "actor",
+        "at",
+        "activity",
+        "since"
+      ],
+      "properties": {
+        "actor": {
+          "$ref": "#/$defs/LiveActor"
+        },
+        "at": {
+          "$ref": "#/$defs/LiveLocator"
+        },
+        "activity": {
+          "$ref": "#/$defs/LiveActivity"
+        },
+        "step": {
+          "type": "string",
+          "description": "For agents, filled by the server from the tool being called (\"edit_body · 3 ops\"); never agent-written prose.",
+          "maxLength": 140,
+          "pattern": "^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"
+        },
+        "since": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "LivePresenceKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actorId",
+        "node"
+      ],
+      "properties": {
+        "actorId": {
+          "$ref": "#/$defs/Id"
+        },
+        "node": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id"
+          ],
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/LiveNodeKind"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            }
+          }
+        }
+      }
+    },
+    "LiveSeq": {
+      "type": "integer",
+      "description": "The room's frame sequence number, increasing per room.",
+      "minimum": 0
+    },
+    "LiveVersion": {
+      "type": "integer",
+      "description": "The room's document version (RFC-0058 §4): the number of steps it has committed.",
+      "minimum": 0
+    },
+    "Locale": {
+      "type": "string",
+      "description": "BCP 47 language tag, e.g. en, tr, en-US.",
+      "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+    },
+    "SchemaVersion": {
+      "type": "integer",
+      "description": "Version of this contract. Readers reject unknown versions; migrations move documents forward one version at a time.",
+      "enum": [
+        1
+      ]
+    },
+    "Timestamp": {
+      "type": "string",
+      "description": "RFC 3339 / ISO 8601 instant in UTC.",
+      "format": "date-time"
+    }
+  }
+} as const;
+
 export const schemas = {
   "project": ProjectSchema,
   "site": SiteSchema,
@@ -10522,4 +11028,5 @@ export const schemas = {
   "ownership-manifest": OwnershipManifestSchema,
   "catalog-manifest": CatalogManifestSchema,
   "form-submission": FormSubmissionSchema,
+  "live-frame": LiveFrameSchema,
 } as const;
