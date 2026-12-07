@@ -1,0 +1,216 @@
+/**
+ * RFC-0058 phase 0 on a 2-instance workerd cluster over SeaweedFS (the self-host store, RFC-0047):
+ * commit and output-gate latency with the bucket behind it, a 2 MB write (workerd#8275), the
+ * socket hop across instances, the SIGTERM handoff smoke and the swarm runs. CI-only
+ * (`.github/workflows/live-spike.yml`): it needs Docker and the image's workerd
+ * (`npm ci --prefix deploy/docker/workerd`).
+ *
+ *   node packages/core-ts/bench/live/cluster.ts --workerd <path> [--out report.json] [--quick]
+ */
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { ensureBucket } from "../../../cli/src/selfhost/s3.ts";
+import { probeDir } from "./build.ts";
+import { bigWrite, commits, problems, swarm, wsHop } from "./driver.ts";
+import { handoff } from "./handoff.ts";
+
+const arg = (name: string) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i === -1 ? undefined : process.argv[i + 1];
+};
+const quick = process.argv.includes("--quick");
+const workerd = arg("workerd") ?? "workerd";
+const out = arg("out");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
+const STORE_IMAGE = /image: (chrislusf\/seaweedfs:\S+)/.exec(
+  readFileSync(path.join(root, "deploy/docker/compose.yml"), "utf8"),
+)?.[1];
+if (!STORE_IMAGE) throw new Error("compose.yml names no SeaweedFS image");
+
+const store = `cloudhal-live-${process.pid}`;
+/** Random hex (WebCrypto: core-ts types node:crypto for Workers). */
+const hex = (bytes: number) =>
+  Buffer.from(crypto.getRandomValues(new Uint8Array(bytes))).toString("hex");
+const creds = { key: hex(12), secret: hex(24) };
+const S3 = "http://127.0.0.1:18333";
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const docker = (args: string[]) => execFileSync("docker", args, { encoding: "utf8" }).trim();
+
+function startStore(): void {
+  const config = JSON.stringify({
+    identities: [
+      {
+        name: "live",
+        credentials: [{ accessKey: creds.key, secretKey: creds.secret }],
+        actions: ["Admin", "Read", "Write", "List", "Tagging"],
+      },
+    ],
+  });
+  docker([
+    "run",
+    "-d",
+    "--name",
+    store,
+    "-p",
+    "127.0.0.1:18333:8333",
+    "-e",
+    `S3_CONFIG=${config}`,
+    "--entrypoint",
+    "/bin/sh",
+    STORE_IMAGE as string,
+    "-c",
+    'printf "%s" "$S3_CONFIG" > /tmp/s3.json && exec weed server -dir=/data -s3 -s3.config=/tmp/s3.json -master.volumeSizeLimitMB=256',
+  ]);
+}
+
+async function bucket(): Promise<void> {
+  const target = {
+    endpoint: S3,
+    bucket: "live",
+    region: "us-east-1",
+    key: creds.key,
+    secret: creds.secret,
+  };
+  for (let i = 0; ; i++) {
+    try {
+      await ensureBucket(target);
+      return;
+    } catch (error) {
+      if (i > 60) throw error;
+      await sleep(1000);
+    }
+  }
+}
+
+const q = (s: string) => JSON.stringify(s);
+
+function config(n: 1 | 2, dir: string, key: string): string {
+  return `using Workerd = import "/workerd/workerd.capnp";
+
+const config :Workerd.Config = (
+  cluster = (
+    bucket = ${q("s3://live/cluster")},
+    bucketOptions = [${q(`aws_endpoint=${S3}`)}, ${q("aws_region=us-east-1")}],
+    address = ${q(`127.0.0.1:1700${n}`)},
+    advertise = ${q(`127.0.0.1:1700${n}`)},
+    key = ${q(key)},
+  ),
+  services = [
+    (name = "do-storage", disk = (path = ${q(path.join(dir, `do-${n}`))}, writable = true)),
+    (name = "probe", worker = (
+      compatibilityDate = "2026-07-01",
+      modules = [(name = "probe.js", esModule = embed "probe.js")],
+      durableObjectNamespaces = [(className = "SpikeRoom", uniqueKey = "cloudhal-live-spike-room", enableSql = true)],
+      durableObjectStorage = (localDisk = "do-storage"),
+      bindings = [(name = "ROOMS", durableObjectNamespace = "SpikeRoom")],
+    )),
+  ],
+  sockets = [(name = "http", address = ${q(`127.0.0.1:1880${n}`)}, http = (), service = "probe")],
+);
+`;
+}
+
+class Instance {
+  child: ChildProcess | undefined;
+  readonly n: 1 | 2;
+  readonly file: string;
+  readonly url: string;
+  readonly log: string[] = [];
+
+  constructor(n: 1 | 2, file: string) {
+    this.n = n;
+    this.file = file;
+    this.url = `http://127.0.0.1:1880${n}`;
+  }
+
+  async start(): Promise<void> {
+    const child = spawn(workerd, ["serve", "--experimental", this.file], {
+      env: { ...process.env, AWS_ACCESS_KEY_ID: creds.key, AWS_SECRET_ACCESS_KEY: creds.secret },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const keep = (b: Buffer) => this.log.push(...String(b).split("\n").filter(Boolean).slice(-50));
+    child.stdout?.on("data", keep);
+    child.stderr?.on("data", keep);
+    this.child = child;
+    for (let i = 0; i < 120; i++) {
+      if (child.exitCode !== null)
+        throw new Error(`instance ${this.n} exited: ${this.log.slice(-10).join("\n")}`);
+      const ok = await fetch(`${this.url}/noop`).then(
+        (r) => r.ok,
+        () => false,
+      );
+      if (ok) return;
+      await sleep(500);
+    }
+    throw new Error(`instance ${this.n} did not answer`);
+  }
+
+  stop(): Promise<number> {
+    const child = this.child;
+    if (!child || child.exitCode !== null) return Promise.resolve(0);
+    const began = performance.now();
+    return new Promise((resolve) => {
+      child.once("exit", () => resolve(Math.round(performance.now() - began)));
+      child.kill("SIGTERM");
+    });
+  }
+}
+
+const probe = await probeDir();
+const key = hex(32);
+const instances = ([1, 2] as const).map((n) => {
+  const file = path.join(probe.dir, `config-${n}.capnp`);
+  mkdirSync(path.join(probe.dir, `do-${n}`), { recursive: true });
+  writeFileSync(file, config(n, probe.dir, key));
+  return new Instance(n, file);
+});
+const [a, b] = instances as [Instance, Instance];
+const report: Record<string, unknown> = {
+  runtime: "workerd-cluster",
+  workerd: execFileSync(workerd, ["--version"], { encoding: "utf8" }).trim(),
+  store: STORE_IMAGE,
+};
+const step = async (name: string, run: () => Promise<unknown>) => {
+  const began = performance.now();
+  try {
+    report[name] = await run();
+  } catch (error) {
+    report[name] = { error: String(error) };
+  }
+  console.log(
+    `✓ ${name} (${Math.round(performance.now() - began)} ms)`,
+    JSON.stringify(report[name]),
+  );
+};
+
+startStore();
+try {
+  await bucket();
+  await a.start();
+  await b.start();
+  const t = { a: a.url, b: b.url };
+  await step("commits", () => commits(t, "commit", quick ? 10 : 40));
+  await step("write1MB", () => bigWrite(t, 1_048_576));
+  await step("write2MB", () => bigWrite(t, 2_097_152));
+  await step("wsHop", () => wsHop(t, quick ? 10 : 60));
+  await step("handoff", () => handoff(t, a));
+  for (const agents of quick ? [20] : [50, 200, 500])
+    await step(`swarm${agents}`, () => swarm(t, { agents, seconds: quick ? 4 : 20 }));
+  if (!quick)
+    await step("swarm200Unconfirmed", () => swarm(t, { agents: 200, log: "unconfirmed" }));
+  const failed = problems(report);
+  for (const p of failed) console.log(`✗ ${p}`);
+  if (failed.length) process.exitCode = 1;
+} finally {
+  report.logs = { a: a.log.slice(-20), b: b.log.slice(-20) };
+  if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
+  await Promise.all(instances.map((i) => i.stop()));
+  try {
+    docker(["rm", "-f", store]);
+  } catch {
+    // already gone
+  }
+  probe.dispose();
+}

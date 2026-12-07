@@ -1,0 +1,134 @@
+name: Live spike (RFC-0058)
+
+# RFC-0058 phase 0 (#533): §11a's invariant gates on the live-body room core
+# (packages/core-ts/src/body-doc), and the spike's measurements on Miniflare and on a 2-instance
+# workerd cluster over SeaweedFS (packages/core-ts/bench/live). Nightly; a failed nightly run opens
+# (or comments on) an issue. Pull requests that touch the room core or the bench run it too.
+# Heavy by design: never run the benches on a laptop (they spawn hundreds of clients).
+
+on:
+  schedule:
+    - cron: "29 2 * * *" # 02:29 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - packages/core-ts/src/body-doc/**
+      - packages/core-ts/bench/live/**
+      - scripts/live-gates.ts
+      - .github/workflows/live-spike.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: §11a gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Gates on many seeds
+        env:
+          SEEDS: ${{ github.event_name == 'schedule' && '3000' || '500' }}
+        run: node scripts/live-gates.ts --seeds "$SEEDS" --out live-gates.json
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-gates
+          path: live-gates.json
+          if-no-files-found: ignore
+
+  miniflare:
+    name: Measurements (Miniflare)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Parse, commits, sockets, swarm
+        run: node packages/core-ts/bench/live/miniflare.ts --out live-miniflare.json
+      - if: ${{ !cancelled() }}
+        name: Summary
+        run: |
+          if [ -f live-miniflare.json ]; then
+            { echo '### Miniflare'; echo '```json'; cat live-miniflare.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-miniflare
+          path: live-miniflare.json
+          if-no-files-found: ignore
+
+  cluster:
+    name: Measurements (workerd cluster on SeaweedFS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The image's workerd, from its lockfile (ADR-0047); no install scripts run.
+      - name: Pinned workerd
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix deploy/docker/workerd
+      - name: Commits, 2 MB write, socket hop, SIGTERM handoff, swarm
+        run: |
+          node packages/core-ts/bench/live/cluster.ts \
+            --workerd deploy/docker/workerd/node_modules/@cloudflare/workerd-linux-64/bin/workerd \
+            --out live-cluster.json
+      - if: ${{ !cancelled() }}
+        name: Summary
+        run: |
+          if [ -f live-cluster.json ]; then
+            { echo '### workerd cluster'; echo '```json'; cat live-cluster.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-cluster
+          path: live-cluster.json
+          if-no-files-found: ignore
+
+  report:
+    name: Open an issue on a failed nightly run
+    needs: [gates, miniflare, cluster]
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # one issue per streak of failures; nothing else
+    steps:
+      - name: Open or comment on the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          title="Live spike nightly failed"
+          body="The RFC-0058 live spike failed: ${run_url}. A gate failure names its scenario and seed; replay it with \`node scripts/live-gates.ts --from <seed> --seeds 1\`."
+          existing="$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

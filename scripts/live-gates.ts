@@ -1,0 +1,65 @@
+/**
+ * RFC-0058 §11a's invariant gates on the live-body room core, many seeds: 3 people and 1 agent
+ * (with and without a check refusing one person's steps), and a crowd of 10 people and 3 agents in
+ * three paragraphs. Nightly in .github/workflows/live-spike.yml, where a failure opens an issue;
+ * a failing seed replays with `--from <seed> --seeds 1`.
+ *
+ *   node scripts/live-gates.ts [--seeds 300] [--from 1] [--out gates.json]
+ */
+import { writeFileSync } from "node:fs";
+import { type GateReport, runConvergence } from "../packages/core-ts/src/body-doc/gates/run.ts";
+
+const arg = (name: string, fallback: number) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i === -1 ? fallback : Number(process.argv[i + 1]);
+};
+const seeds = arg("seeds", 300);
+const from = arg("from", 1);
+const outIndex = process.argv.indexOf("--out");
+const out = outIndex === -1 ? undefined : process.argv[outIndex + 1];
+
+const scenarios: { name: string; run: (seed: number) => GateReport }[] = [
+  { name: "3 people + 1 agent", run: (seed) => runConvergence({ seed }) },
+  {
+    name: "3 people + 1 agent, refusals",
+    run: (seed) => runConvergence({ seed, lockFirstBlockFor: "p1" }),
+  },
+  {
+    name: "crowd: 10 people + 3 agents, 3 paragraphs",
+    run: (seed) => runConvergence({ seed, people: 10, agents: 3, blocks: 3, ticks: 3000 }),
+  },
+];
+
+const began = performance.now();
+const failed: { scenario: string; seed: number; failures: string[] }[] = [];
+const totals: Record<
+  string,
+  { runs: number; versions: number; rebased: number; refused: number; dropped: number }
+> = {};
+for (const s of scenarios) {
+  const t = { runs: 0, versions: 0, rebased: 0, refused: 0, dropped: 0 };
+  // The crowd is ten times the work of the others: a tenth of the seeds.
+  const count = s.name.startsWith("crowd") ? Math.max(1, Math.round(seeds / 10)) : seeds;
+  for (let seed = from; seed < from + count; seed++) {
+    const r = s.run(seed);
+    t.runs++;
+    t.versions += r.stats.version;
+    t.rebased += r.stats.rebased;
+    t.refused += r.stats.refused;
+    t.dropped += r.stats.dropped;
+    if (r.failures.length)
+      failed.push({ scenario: s.name, seed, failures: r.failures.slice(0, 5) });
+  }
+  totals[s.name] = t;
+  console.log(
+    `${failed.some((f) => f.scenario === s.name) ? "✗" : "✓"} ${s.name}: ${JSON.stringify(t)}`,
+  );
+}
+const report = { seeds, from, ms: Math.round(performance.now() - began), totals, failed };
+if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
+for (const f of failed.slice(0, 20))
+  console.log(`✗ ${f.scenario}, seed ${f.seed}: ${f.failures.join("; ")}`);
+if (failed.length) {
+  console.log(`${failed.length} failing runs`);
+  process.exit(1);
+}

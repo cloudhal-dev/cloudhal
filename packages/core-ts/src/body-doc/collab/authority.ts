@@ -120,6 +120,34 @@ export class BodyAuthority {
     return answer;
   }
 
+  /**
+   * Re-commit batches read back from the room's op log (after a restart or a move to another
+   * instance), so clients can catch up from versions before it. No checks: they passed them once.
+   */
+  restore(
+    batches: readonly { steps: readonly unknown[]; clientId: string; batchId: string }[],
+  ): void {
+    for (const b of batches) {
+      for (const json of b.steps) {
+        const step = Step.fromJSON(this.#schema, json);
+        const next = step.apply(this.doc).doc;
+        if (!next) throw new Error(`restore: a logged step does not apply at v${this.version}`);
+        this.#log.push({ step, clientId: b.clientId, batchId: b.batchId });
+        this.doc = next;
+        this.version++;
+      }
+      this.#remember(b.batchId, {
+        kind: "accepted",
+        version: this.version - b.steps.length,
+        clientId: b.clientId,
+        batchId: b.batchId,
+        steps: [...b.steps],
+        refused: 0,
+      });
+    }
+    this.#trim();
+  }
+
   /** Committed steps since `version`, for a client catching up; `undefined` if too old. */
   since(version: number): CommittedStep[] | undefined {
     if (version < this.#logStart || version > this.version) return undefined;

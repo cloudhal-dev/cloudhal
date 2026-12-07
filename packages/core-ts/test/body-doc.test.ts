@@ -231,6 +231,39 @@ describe("BodyAuthority", () => {
     expect(answer.kind === "accepted" && answer.steps).toHaveLength(1);
   });
 
+  it("restores its log after a restart, so clients catch up and retries are recognised", () => {
+    const first = new BodyAuthority(start());
+    const a = first.receive({
+      version: 0,
+      steps: insert(start(), 1, "X"),
+      clientId: "a",
+      batchId: "a1",
+    });
+    first.receive({ version: 1, steps: insert(first.doc, 7, "Y"), clientId: "b", batchId: "b1" });
+    const log = (first.since(0) ?? []).map((c) => ({
+      steps: [c.step.toJSON()],
+      clientId: c.clientId,
+      batchId: c.batchId,
+    }));
+    const again = new BodyAuthority(start());
+    again.restore(log);
+    expect(again.version).toBe(2);
+    expect(again.doc.eq(first.doc)).toBe(true);
+    expect(again.since(1)?.map((c) => c.batchId)).toEqual(["b1"]);
+    const retry = again.receive({
+      version: 0,
+      steps: insert(start(), 1, "X"),
+      clientId: "a",
+      batchId: "a1",
+    });
+    expect(retry).toMatchObject({
+      kind: "accepted",
+      version: 0,
+      steps: a.kind === "accepted" ? a.steps : [],
+    });
+    expect(again.version).toBe(2);
+  });
+
   it("asks a client to resync when its version is too old or ahead", () => {
     const room = new BodyAuthority(start(), 0, { keep: 1 });
     room.receive({ version: 0, steps: insert(start(), 1, "X"), clientId: "a", batchId: "a1" });
