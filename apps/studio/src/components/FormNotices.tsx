@@ -26,6 +26,7 @@ import {
   withNotices,
 } from "../lib/form-notices.ts";
 import { languageName } from "../lib/languages.ts";
+import { BrowserAgentsSettingsSection } from "./BrowserAgentsSettings.tsx";
 import { FormSettingsSection } from "./FormSettings.tsx";
 import { ReadOnly } from "./Gating.tsx";
 import { SettingsSection } from "./Settings.tsx";
@@ -199,12 +200,16 @@ export function FormNoticesSection({ siteId }: { siteId: string }) {
   );
 }
 
-/** Site settings' two forms sections: where posts go, then what readers are told. */
+/**
+ * Site settings' forms sections: where posts go, what readers are told, then whether readers'
+ * browser agents may fill the forms (and search the site) as tools (RFC-0056 §3).
+ */
 export function FormSections({ siteId }: { siteId: string }) {
   return (
     <>
       <FormSettingsSection siteId={siteId} />
       <FormNoticesSection siteId={siteId} />
+      <BrowserAgentsSettingsSection siteId={siteId} />
     </>
   );
 }

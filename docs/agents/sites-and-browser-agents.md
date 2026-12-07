@@ -28,7 +28,7 @@ A reader form (the `Form` component) can describe itself to the reader's browser
 **The setting.** The site setting `agents.webmcp` turns this on.
 
 - New sites are created with it on. Sites created before it are off until you turn it on.
-- Turn it on or off by writing `"agents": { "webmcp": true }` (or `false`) into the site document: the REST API's `PUT /api/sites/:siteId`, or Studio's site settings once they show it. It takes effect at the next publish.
+- Turn it on or off in Studio's **Site settings › Browser agents** (Administrators): *Follow the deployment*, *On* or *Off*. Or write `"agents": { "webmcp": true }` (or `false`) into the site document with the REST API's `PUT /api/sites/:siteId`; leave `webmcp` out to follow the deployment again. It takes effect at the next publish.
 - A whole deployment can set the default for sites that have no setting yet: `"agents": { "webmcp": true }` in `cloudhal.json`. `cloudhal deploy` writes it on the site Worker as `CLOUDHAL_WEBMCP`. A site's own setting always wins.
 - Previews never offer tools.
 
