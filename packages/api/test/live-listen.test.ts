@@ -57,7 +57,8 @@ beforeAll(async () => {
   stop = async () => {
     for (const c of clients.splice(0)) await c.close().catch(() => undefined);
     live.close();
-    served.server.closeAllConnections?.();
+    // Node's HTTP/1 server: drop the kept-alive sockets so `close` returns.
+    (served.server as { closeAllConnections?: () => void }).closeAllConnections?.();
     await new Promise<void>((resolve) => served.server.close(() => resolve()));
     sql.close();
   };

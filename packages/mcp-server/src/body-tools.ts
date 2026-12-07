@@ -225,7 +225,7 @@ async function locate(a: Record<string, unknown>, ctx: ToolContext): Promise<Loc
   };
 }
 
-const bodyError = (e: BodyOpError) =>
+export const bodyError = (e: BodyOpError) =>
   new ToolError(
     e.code,
     `${e.op !== undefined ? `op ${e.op}: ` : ""}${e.message}${e.code === "conflict" || e.code === "not_found" ? "; read the body again (get_body)" : ""}`,
@@ -300,7 +300,7 @@ function summary(ops: readonly EditOp[]): string {
 }
 
 /** The body a call names, checked against the caller's own limit, and what `ops` make of it. */
-async function prepare(a: Record<string, unknown>, ctx: ToolContext) {
+export async function prepare(a: Record<string, unknown>, ctx: ToolContext) {
   const body = await locate(a, ctx);
   if (ctx.limit) {
     if (!body.entry)

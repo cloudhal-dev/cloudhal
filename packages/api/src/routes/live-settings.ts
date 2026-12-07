@@ -4,10 +4,14 @@
  * snapshot), so a rollback of the site leaves it alone; turning it down is the live workspace's
  * own rollback.
  *
- * - `GET  /settings` → `{ settings: { siteId, live, rev, updatedAt?, updatedBy? }, levels }`: `off`
- *   and `rev: 0` until first saved; `levels` are the values this server knows, in rollout order.
- * - `PUT  /settings` `{ live, rev }` → `{ settings }`. CAS on `rev` (409 `conflict`), 400 `invalid`
- *   for an unknown level or key. Audited as `live.settings` with the level before and after.
+ * - `GET  /settings` → `{ settings: { siteId, live, maxAgents, rev, updatedAt?, updatedBy? },
+ *   levels }`: `off`, `maxAgents: 50` and `rev: 0` until first saved; `levels` are the values this
+ *   server knows, in rollout order.
+ * - `PUT  /settings` `{ live, rev, maxAgents? }` → `{ settings }`. CAS on `rev` (409 `conflict`),
+ *   400 `invalid` for an unknown level or key, or a `maxAgents` outside 1–1,000. `maxAgents`
+ *   (`live.maxAgents`, RFC-0058 §6a.7: agent identities per principal per node) is the Owner's to
+ *   change: anyone else sending a different value gets 403 `owner_only`. Audited as
+ *   `live.settings` with the level (and `maxAgents`) before and after.
  */
 import { LIVE_LEVELS, LiveSettingsError, LiveSettingsStore } from "@cloudhal/core-ts";
 import { type Context, Hono } from "hono";
@@ -15,7 +19,7 @@ import type { Env } from "../context.ts";
 import { apiError, badRequest } from "../errors.ts";
 import { actorOf, requireSite } from "../governance.ts";
 
-const KEYS = new Set(["live", "rev"]);
+const KEYS = new Set(["live", "rev", "maxAgents"]);
 
 const storeOf = (c: Context<Env>) =>
   new LiveSettingsStore(c.get("store").sql, { now: c.get("now") });
@@ -35,8 +39,20 @@ export const liveSettings = new Hono<Env>()
     if (unknown.length > 0) throw badRequest(`unknown settings: ${unknown.join(", ")}`);
     if (typeof body.rev !== "number") throw badRequest("rev is required (0 before the first save)");
     const actor = actorOf(c);
+    const store = storeOf(c);
+    if (body.maxAgents !== undefined) {
+      const person = c.get("principal")?.person;
+      const current = await store.settings(site.id);
+      if (person && person.role !== "owner" && body.maxAgents !== current.maxAgents)
+        throw apiError(403, "owner_only", "only the Owner changes how many agents a key may run");
+    }
     try {
-      const { before, after } = await storeOf(c).save(site.id, body.live, body.rev, actor.id);
+      const { before, after } = await store.update(site.id, {
+        live: body.live,
+        rev: body.rev,
+        by: actor.id,
+        maxAgents: body.maxAgents,
+      });
       await c.get("audit")?.record({
         at: c.get("now")().toISOString(),
         actor,
@@ -44,7 +60,14 @@ export const liveSettings = new Hono<Env>()
         tool: "live.settings",
         decision: "allow",
         outcome: "ok",
-        input: { live: after.live, from: before.live, rev: after.rev },
+        input: {
+          live: after.live,
+          from: before.live,
+          rev: after.rev,
+          ...(after.maxAgents !== before.maxAgents
+            ? { maxAgents: after.maxAgents, fromMaxAgents: before.maxAgents }
+            : {}),
+        },
       });
       return c.json({ settings: after });
     } catch (e) {

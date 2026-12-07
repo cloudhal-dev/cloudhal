@@ -279,7 +279,7 @@ export interface LivePresenceKey {
   };
 }
 /**
- * Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes.
+ * Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes.
  */
 export interface LiveNoticeFrame {
   schemaVersion: SchemaVersion;
@@ -301,6 +301,12 @@ export interface LiveNoticeFrame {
    */
   holders?: [LiveActor, ...LiveActor[]];
   runId?: LiveRunId;
+  /**
+   * @minItems 1
+   * @maxItems 1000
+   */
+  seqs?: [number, ...number[]];
+  dropped?: boolean;
 }
 /**
  * Room → client: an RFC-0020 build event (AG-UI `STATE_SNAPSHOT`, `STATE_DELTA`, `CUSTOM`) for the page's Build view, wrapped unchanged.
@@ -446,7 +452,8 @@ export type LiveNotice =
   | LiveDowngradedNotice
   | LiveRunStoppedNotice
   | LiveTakenOverNotice
-  | LiveClaimExpiredNotice;
+  | LiveClaimExpiredNotice
+  | LiveSaveRefusedNotice;
 /**
  * RFC-0058 §6: the notices an MCP reply on a live node carries in `structuredContent.notices[]` (phase B4a).
  *
@@ -514,4 +521,16 @@ export interface LiveTakenOverNotice {
 export interface LiveClaimExpiredNotice {
   code: "claim_expired";
   claimId: LiveClaimId;
+}
+/**
+ * RFC-0058 §4, §6a.3: the room could not save some of the agent's ops (`seqs`, their places in the room's log). `dropped`: an outside write changed what they wrote, so they are gone; read the node again and redo them. Otherwise the store refused the checkpoint and the room keeps them and tries again.
+ */
+export interface LiveSaveRefusedNotice {
+  code: "save_refused";
+  /**
+   * @minItems 1
+   * @maxItems 1000
+   */
+  seqs: [number, ...number[]];
+  dropped: boolean;
 }

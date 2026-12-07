@@ -12,104 +12,18 @@ import {
   type SiteGraphStoreOptions,
   seedStarterSite,
 } from "@cloudhal/core-ts";
-import {
-  Coordination,
-  type LoggedOp,
-  type OpLogMeta,
-  PresenceRoom,
-  type RoomWriteRequest,
-} from "@cloudhal/core-ts/live";
+import type { RoomWriteRequest } from "@cloudhal/core-ts/live";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { LiveMemory, type LiveNode, type LiveRooms } from "../src/live.ts";
-import { type OpLogStorage, RoomWrites, writeInRoom } from "../src/live-room.ts";
+import { RoomWrites } from "../src/live-room.ts";
 import { createCloudhalMcpServer } from "../src/server.ts";
+import { liveRooms, memoryLog, type Rooms } from "./live-room-fixture.ts";
 
 const person = { id: "user_owner00001", userId: "u1", role: "owner" as const, name: "Ada" };
 const one = { kind: "agent" as const, id: "agent_writer0001", name: "One" };
 const two = { kind: "agent" as const, id: "agent_writer0002", name: "Two" };
-
-/** An op log kept in memory, as a Durable Object keeps it in its storage. */
-function memoryLog() {
-  const kept: { meta?: OpLogMeta; entries: Map<number, LoggedOp> } = { entries: new Map() };
-  const storage: OpLogStorage = {
-    load: () => (kept.meta ? { meta: kept.meta, entries: [...kept.entries.values()] } : undefined),
-    save(entries, meta) {
-      for (const e of entries) kept.entries.set(e.seq, structuredClone(e));
-      kept.meta = structuredClone(meta);
-    },
-    trim(meta) {
-      for (const seq of [...kept.entries.keys()])
-        if (seq <= meta.checkpointed) kept.entries.delete(seq);
-      kept.meta = structuredClone(meta);
-    },
-  };
-  return { kept, storage };
-}
-
-interface Rooms {
-  rooms: LiveRooms;
-  requests: RoomWriteRequest[];
-  writesOf(node: LiveNode): RoomWrites;
-  /** Moves the rooms' clock on and runs every room's tick. */
-  advance(ms: number): Promise<void>;
-}
-
-function liveRooms(store: SiteGraphStoreOptions, durability: "log" | "commit" = "log"): Rooms {
-  const clock = { skew: 0 };
-  const now = () => Date.now() + clock.skew;
-  const byNode = new Map<string, { room: PresenceRoom; coord: Coordination; writes: RoomWrites }>();
-  const side = (siteId: string, node: LiveNode) => {
-    const key = `${node.kind}:${node.id}`;
-    let s = byNode.get(key);
-    if (!s) {
-      const room = new PresenceRoom({ siteId, node, now });
-      const coord = new Coordination({ siteId, node, now, nextSeq: () => room.nextSeq() });
-      const writes: RoomWrites = new RoomWrites({
-        siteId,
-        node,
-        store,
-        storage: memoryLog().storage,
-        durability,
-        now,
-        wake: (at) => {
-          setTimeout(() => void writes.tick(), Math.max(0, at - now()));
-        },
-      });
-      s = { room, coord, writes };
-      byNode.set(key, s);
-    }
-    return s;
-  };
-  const out: Rooms = {
-    requests: [],
-    writesOf: (node) => {
-      const s = byNode.get(`${node.kind}:${node.id}`);
-      if (!s) throw new Error("no room");
-      return s.writes;
-    },
-    advance: async (ms) => {
-      clock.skew += ms;
-      for (const s of byNode.values()) await s.writes.tick();
-    },
-    rooms: {
-      memory: new LiveMemory(),
-      touch: async () => true,
-      closeRun: async () => {},
-      room: async () => ({ seq: 0, presence: [], runs: [] }),
-      lobby: async () => ({ seq: 0, nodes: [], runs: [] }),
-      coord: async (siteId, node, request) => side(siteId, node).coord.apply(request),
-      write: async (siteId, node, request) => {
-        out.requests.push(request);
-        const s = side(siteId, node);
-        return writeInRoom({ ...s, at: { siteId, node } }, request);
-      },
-    },
-  };
-  return out;
-}
 
 type Structured = Record<string, unknown>;
 

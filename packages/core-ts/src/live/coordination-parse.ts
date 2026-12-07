@@ -101,6 +101,14 @@ const OPS: Record<CoordOp["op"], (b: Body) => boolean> = {
     b.runIds.length >= 1 &&
     b.runIds.length <= 500 &&
     b.runIds.every(isRunId),
+  preempt: (b) =>
+    Array.isArray(b.blocks) &&
+    isValid("live-frame", {
+      schemaVersion: 1,
+      kind: "notice",
+      code: "preempted",
+      blocks: b.blocks,
+    }),
   view: () => true,
 };
 

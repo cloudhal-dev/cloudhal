@@ -18,7 +18,14 @@ import {
 } from "@cloudhal/agent-runtime";
 import type { AnalyticsService } from "@cloudhal/analytics/service";
 import { CommentsError } from "@cloudhal/comments";
-import type { Actor, ContentEntry, Page, Site, Snapshot } from "@cloudhal/core-contracts";
+import type {
+  Actor,
+  ContentEntry,
+  LiveNotice,
+  Page,
+  Site,
+  Snapshot,
+} from "@cloudhal/core-contracts";
 import type { AgentUpload, InvariantCode, SiteGraphStore } from "@cloudhal/core-ts";
 import {
   ConflictError,
@@ -279,7 +286,7 @@ export interface ToolContext {
    * RFC-0058 §6a.3: shared by every copy of the call's context; a write its node's room
    * sequenced sets `roomTouched` (the room showed it in presence, so the server touches no more).
    */
-  liveCall?: { roomTouched?: boolean } | undefined;
+  liveCall?: { roomTouched?: boolean; notices?: LiveNotice[] } | undefined;
   /**
    * Set by `runTool` for a `handlesApproval` tool whose decision waits for a person: the handler
    * files the request itself (or takes the `auto` low-risk path).
@@ -357,7 +364,9 @@ export type ToolErrorCode =
   // RFC-0058: live rooms and session runs; phase B's claims, plans and Stop
   | "room_unavailable"
   | "coordination_off"
-  | "run_stopped";
+  | "run_stopped"
+  // B4b: `live.maxAgents` (§6a.7)
+  | "too_many_agents";
 
 /** What an approval request would change (RFC-0014 §5): a body, block by block. */
 export interface ApprovalChanges {

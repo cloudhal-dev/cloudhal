@@ -5,7 +5,8 @@
  * `build` frames (also when posted through the old `BuildRoom`). Phase A5: the objects refuse a
  * forged actor and a used join token, and the server-sent events fallback (`durableLiveHub`)
  * relays the room's frames and carries frames up. B5: a listening agent gets its scope's frames
- * (no carets), a digest, and a fresh welcome after hibernation.
+ * (no carets), a digest, and a fresh welcome after hibernation. B4b: a write over a block a person
+ * is in is filed as a proposal.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -407,6 +408,60 @@ describe("live rooms on workerd (RFC-0058 A4)", () => {
     await reader.cancel();
     ada.ws.close(1000);
     bob.ws.close(1000);
+  }, 60_000);
+
+  it("files a write over the block a person is in as a proposal in D1, not in the log (B4b)", async () => {
+    const seeded = await harness.fetch(`${ORIGIN}/seed`, { method: "POST" });
+    const entry = (await seeded.json()) as ContentEntry;
+    const block = entry.body.blocks?.[0];
+    const q = `site=${entry.siteId}&entry=${entry.id}`;
+    const ada = await open(`/room/connect?${q}&actor=${encodeActor(ADA)}&coord=1&role=editor`);
+    ada.send({ kind: "hello" });
+    await ada.next((f) => f.kind === "welcome");
+    const node = { kind: "entry", id: entry.id };
+    ada.send({
+      kind: "presence",
+      at: { siteId: entry.siteId, node, field: "body", block: block?.id },
+      activity: "editing",
+    });
+    await ada.next(upserts(ADA.id, (p) => p.at.block === block?.id));
+    const agent: LiveActor = { ...person("key_01J0EF56GK", "Writer"), kind: "agent" };
+    const res = await harness.fetch(`${ORIGIN}/room/write?${q}`, {
+      method: "POST",
+      body: JSON.stringify({
+        requestId: "rw_workerd_landing01",
+        actor: agent,
+        writer: { actor: { kind: "agent", id: agent.id, name: agent.name }, scopes: ["*"] },
+        client: "mcp Claude",
+        tool: "edit_body",
+        args: {
+          siteId: entry.siteId,
+          entryId: entry.id,
+          rev: entry.rev,
+          ops: [{ op: "replace", block: block?.id, ifHash: block?.hash, markdown: "Mine." }],
+        },
+        formsWrite: false,
+        at: { siteId: entry.siteId, node },
+        touch: { call: { tool: "edit_body", ops: 1 } },
+      }),
+    });
+    expect(res.status).toBe(200);
+    const answer = (await res.json()) as Record<string, unknown>;
+    expect(answer).toMatchObject({
+      status: "proposed",
+      result: { proposal: { status: "open" } },
+      notices: [{ code: "downgraded_to_proposal", reason: "occupied" }],
+    });
+    expect(answer).not.toHaveProperty("seq");
+    // Nothing waits for a checkpoint: the entry stays as Ada left it.
+    await new Promise((r) => setTimeout(r, 2_500));
+    expect(
+      (await (await harness.fetch(`${ORIGIN}/entry?id=${entry.id}`)).json()) as object,
+    ).toMatchObject({
+      entry: { rev: entry.rev },
+      audit: [],
+    });
+    ada.ws.close(1000);
   }, 60_000);
 
   it("streams build events from the page room to the Build view, also through BuildRoom", async () => {

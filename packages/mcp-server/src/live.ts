@@ -15,14 +15,16 @@
  */
 import type { LiveActor, LiveFrame, LiveLocator, LivePresence } from "@cloudhal/core-contracts";
 import { type LiveLevel, LiveSettingsStore } from "@cloudhal/core-ts";
-import type {
-  CoordAnswer,
-  CoordRequest,
-  LiveRun,
-  NodeRollup,
-  RoomWriteAnswer,
-  RoomWriteRequest,
-  ToolCall,
+import {
+  type CoordAnswer,
+  type CoordRequest,
+  type LiveNotice,
+  type LiveRun,
+  MAX_AGENTS_PER_PRINCIPAL,
+  type NodeRollup,
+  type RoomWriteAnswer,
+  type RoomWriteRequest,
+  type ToolCall,
 } from "@cloudhal/core-ts/live";
 import type { ToolContext } from "./common.ts";
 
@@ -44,7 +46,15 @@ export interface LiveTouch {
   call: ToolCall;
   /** The agent's run, when one is open (the room keeps the agent while it lasts). */
   run?: LiveRun;
+  /**
+   * B4b (§6): the call's reply can carry `notices[]`, so the room hands over the agent's waiting
+   * notices with its answer.
+   */
+  notices?: boolean;
 }
+
+/** A room's answer to a touch: taken or not, and the agent's notices when it asked for them. */
+export type TouchAnswer = boolean | { notices: LiveNotice[] };
 
 /** A room's presence now. */
 export interface RoomView {
@@ -76,8 +86,11 @@ export type RoomListen = { status: "open"; close(): void } | { status: "full" };
 
 /** The runtime's live rooms (RFC-0058 §2), as the MCP server uses them. */
 export interface LiveRooms {
-  /** Sends one touch to the locator's room; true when the room took it. */
-  touch(touch: LiveTouch): Promise<boolean>;
+  /**
+   * Sends one touch to the locator's room; true (or the agent's notices, when the touch asked for
+   * them and some were waiting) when the room took it.
+   */
+  touch(touch: LiveTouch): Promise<TouchAnswer>;
   /** A session run closed: the rooms showing it let its agents go. */
   closeRun(siteId: string, runId: string): Promise<void>;
   room(siteId: string, node: LiveNode): Promise<RoomView>;
@@ -127,6 +140,7 @@ export async function withinBudget<T>(work: () => Promise<T>, fallback: T, ms: n
 /** Per-isolate memory: the sites' `live` levels and the agents' last read touches. */
 export class LiveMemory {
   readonly #levels = new Map<string, { level: LiveLevel; at: number }>();
+  readonly #maxAgents = new Map<string, { value: number; at: number }>();
   readonly #touched = new Map<string, number>();
   readonly #now: () => number;
 
@@ -143,6 +157,17 @@ export class LiveMemory {
     if (this.#levels.size >= MAX_REMEMBERED) this.#levels.clear();
     this.#levels.set(siteId, { level, at: now });
     return level;
+  }
+
+  /** The site's `live.maxAgents`, read at most once per `LEVEL_TTL_MS`; the default when unread. */
+  async maxAgents(siteId: string, read: () => Promise<number>): Promise<number> {
+    const now = this.#now();
+    const known = this.#maxAgents.get(siteId);
+    if (known && now - known.at < LEVEL_TTL_MS) return known.value;
+    const value = await read().catch(() => MAX_AGENTS_PER_PRINCIPAL);
+    if (this.#maxAgents.size >= MAX_REMEMBERED) this.#maxAgents.clear();
+    this.#maxAgents.set(siteId, { value, at: now });
+    return value;
   }
 
   /**
@@ -172,4 +197,13 @@ export const isolateMemory = new LiveMemory();
 export function liveLevel(ctx: ToolContext, siteId: string): Promise<LiveLevel> {
   const memory = ctx.live?.memory ?? isolateMemory;
   return memory.level(siteId, () => new LiveSettingsStore(ctx.store.sql).level(siteId));
+}
+
+/** The site's `live.maxAgents` (B4b, §6a.7), from the isolate's memory or the store. */
+export function liveMaxAgents(ctx: ToolContext, siteId: string): Promise<number> {
+  const memory = ctx.live?.memory ?? isolateMemory;
+  return memory.maxAgents(
+    siteId,
+    async () => (await new LiveSettingsStore(ctx.store.sql).settings(siteId)).maxAgents,
+  );
 }

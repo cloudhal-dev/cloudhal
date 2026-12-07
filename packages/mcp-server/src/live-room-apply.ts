@@ -8,18 +8,26 @@
  * 3. The call shows in presence (its touch rides along, §6a.8) and the caller's claims renew.
  * 4. A `claimId` the call names must be open and the caller's own.
  * 5. Someone else's exclusive claim over the call's locator refuses it (`conflict`, `claimed`).
- * 6. `landingOf` decides how it lands. Phase B4a applies every write; B4b calls `landWrite` there
- *    (proposals, run branches, preemption).
- * 7. The room's log applies it (`RoomWrites.write`), and the reply carries the caller's notices.
+ * 6. Fairness (§6a.7, B4b): an agent past `live.maxAgents` for its principal on this node is
+ *    refused (`too_many_agents`); an actor over its budget goes on, and its reply carries
+ *    `slow_down {retryAfterMs}`.
+ * 7. The room plans the write (`RoomWrites.write`) and `landingOf`'s judge decides how it lands
+ *    (`landWrite`, B4b): applied to the log; a proposal or the run's branch (bodies); or held back
+ *    (pages and fields, until phase C's page proposals) and refused with the reason. A downgrade's
+ *    reply carries `downgraded_to_proposal {reason, holders}`.
+ * 8. The reply carries the caller's notices (its mailbox: `preempted`, `claim_granted`,
+ *    `claim_expired`, `run_stopped`, `taken_over`, `save_refused`), and the run's tally counts
+ *    what landed.
  */
 import type { LiveActor, LiveLocator } from "@cloudhal/core-contracts";
 import type {
   Coordination,
-  Landing,
+  LiveNotice,
   PresenceRoom,
   RoomWriteAnswer,
   RoomWriteRequest,
 } from "@cloudhal/core-ts/live";
+import { type Lander, landerFor, type Verdict } from "./live-landing.ts";
 import type { RoomWrites } from "./live-room-writes.ts";
 
 export interface RoomSide {
@@ -40,12 +48,30 @@ const refusal = (
 });
 
 /**
- * How the write lands (§6). The seam phase B4b fills with `landWrite` (who is present, the
- * claims, the run's size and budget); until then every write applies directly.
+ * How the write lands (§6): the judge `RoomWrites` asks once the write is planned, with who is
+ * present, the claims, the entry's owner, the ops waiting for a checkpoint, the run's size and
+ * budget (`live-landing.ts`). It remembers its verdict, so the room's tally can count what landed.
  */
-export function landingOf(_side: RoomSide, _request: RoomWriteRequest): Landing {
-  return { mode: "apply" };
+export function landingOf(
+  side: RoomSide,
+  request: RoomWriteRequest,
+): Lander & { verdict?: Verdict } {
+  const judge = landerFor(request, {
+    room: side.room,
+    claims: () => side.coord.book.claims(),
+    desk: side.writes.desk,
+    unflushed: () => side.writes.pendingActors(),
+  });
+  const lander: Lander & { verdict?: Verdict } = (before, after) => {
+    lander.verdict = judge(before, after);
+    return lander.verdict;
+  };
+  return lander;
 }
+
+/** Operations a call carries (what it spends from its bucket). */
+const opsOf = (request: RoomWriteRequest): number =>
+  Array.isArray(request.args.ops) ? request.args.ops.length : 1;
 
 const sameNode = (a: Pick<LiveLocator, "siteId" | "node">, b: LiveLocator) =>
   a.siteId === b.siteId && a.node.kind === b.node.kind && a.node.id === b.node.id;
@@ -97,6 +123,23 @@ export async function writeInRoom(
         { code: check.code, issues: check.issues },
       ),
     );
-  landingOf(side, request);
-  return withNotices(await writes.write(request));
+  const admitted = writes.desk.admit(actor, {
+    ops: opsOf(request),
+    ...(request.maxAgents !== undefined ? { maxAgents: request.maxAgents } : {}),
+    present: new Set(room.presence().map((p) => p.actor.id)),
+  });
+  if (!admitted.ok)
+    return withNotices(
+      refusal(
+        "too_many_agents",
+        "your principal already runs the most agents this site allows on this node (live.maxAgents); finish or close another agent's run first",
+      ),
+    );
+  const lander = landingOf(side, request);
+  const answer = await writes.write(request, lander);
+  const verdict = lander.verdict;
+  if (verdict && answer.status !== "refused")
+    writes.desk.landed(verdict.write, verdict.route, verdict.sections);
+  const slow: LiveNotice[] = admitted.notices;
+  return withNotices({ ...answer, notices: [...slow, ...answer.notices] });
 }

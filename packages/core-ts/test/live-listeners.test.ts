@@ -191,6 +191,37 @@ describe("room listeners (RFC-0058 §6a.6)", () => {
     expect(s.listeners.add({ id: "l1", actorId: "key_z", scopes: [] })).toBeUndefined();
   });
 
+  it("hands each notice to a listening agent once: on its reply or its stream, never both", () => {
+    const c = clock();
+    const s = setup(c);
+    const one = s.listeners.add({ id: "l1", actorId: LISTENER.id, scopes: [block(B1)] });
+    const two = s.listeners.add({ id: "l2", actorId: LISTENER.id, scopes: [] });
+    if (!one || !two) throw new Error("no view");
+    const refused = (seq: number) => ({
+      code: "save_refused" as const,
+      seqs: [seq] as [number],
+      dropped: true,
+    });
+    const onStream = (batch: Map<string, LiveFrame[]>) =>
+      [...batch.values()].flat().filter((f) => f.kind === "notice" && f.code === "save_refused");
+
+    // B4b's reply takes it first (a call with `notices`): the stream does not repeat it.
+    s.coord.tell(LISTENER.id, refused(4));
+    expect(s.coord.noticesFor(LISTENER)).toEqual([refused(4)]);
+    expect(onStream(tick(s, c).batch)).toEqual([]);
+
+    // The stream takes it first: one take from the mailbox, so no reply repeats it. Each of the
+    // agent's open streams carries that one notice under one `seq`, so a client holding two
+    // can tell it is the same.
+    s.coord.tell(LISTENER.id, refused(7));
+    const heard = onStream(tick(s, c).batch);
+    expect(heard).toHaveLength(2);
+    expect(heard[0]).toMatchObject({ seqs: [7], dropped: true });
+    expect(new Set(heard.map((f) => (f.kind === "notice" ? f.seq : undefined))).size).toBe(1);
+    expect(s.coord.noticesFor(LISTENER)).toEqual([]);
+    expect(onStream(tick(s, c).batch)).toEqual([]);
+  });
+
   it("reads the blocks a room write changed", () => {
     expect(
       changedBlocksOf({

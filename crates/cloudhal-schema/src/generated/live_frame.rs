@@ -1083,7 +1083,7 @@ pub enum LiveFrame {
         seq: LiveSeq,
         upsert: ::std::vec::Vec<LivePresence>,
     },
-    #[doc = "LiveNoticeFrame\n\nRoom → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes."]
+    #[doc = "LiveNoticeFrame\n\nRoom → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes."]
     #[serde(rename = "notice")]
     Notice {
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
@@ -1096,6 +1096,8 @@ pub enum LiveFrame {
         )]
         claim_id: ::std::option::Option<LiveClaimId>,
         code: LiveNoticeFrameCode,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        dropped: ::std::option::Option<bool>,
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
         holders: ::std::vec::Vec<LiveActor>,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
@@ -1114,6 +1116,8 @@ pub enum LiveFrame {
         schema_version: SchemaVersion,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         seq: ::std::option::Option<LiveSeq>,
+        #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+        seqs: ::std::vec::Vec<::std::num::NonZeroU64>,
     },
     #[doc = "LiveBuildFrame\n\nRoom → client: an RFC-0020 build event (AG-UI `STATE_SNAPSHOT`, `STATE_DELTA`, `CUSTOM`) for the page's Build view, wrapped unchanged."]
     #[serde(rename = "build")]
@@ -1682,6 +1686,12 @@ pub enum LiveNotice {
     ClaimExpired {
         #[serde(rename = "claimId")]
         claim_id: LiveClaimId,
+    },
+    #[doc = "LiveSaveRefusedNotice\n\nRFC-0058 §4, §6a.3: the room could not save some of the agent's ops (`seqs`, their places in the room's log). `dropped`: an outside write changed what they wrote, so they are gone; read the node again and redo them. Otherwise the store refused the checkpoint and the room keeps them and tries again."]
+    #[serde(rename = "save_refused")]
+    SaveRefused {
+        dropped: bool,
+        seqs: ::std::vec::Vec<::std::num::NonZeroU64>,
     },
 }
 #[doc = "`LiveNoticeFrameCode`"]

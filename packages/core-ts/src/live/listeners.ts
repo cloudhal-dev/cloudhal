@@ -10,8 +10,11 @@
  *   listener if it was told of it, so its picture stays right without the rest of the room.
  * - **What agents see of people** is what `get_activity` shows them: never a caret or selection
  *   (`range`) and never an avatar.
- * - **Notices** for the listening actor (a granted claim, a preemption) go on its stream and are
- *   taken from its mailbox (`Coordination.takeMail`), so its next call does not repeat them.
+ * - **Notices** for the listening actor (a granted claim, a preemption, B4b's `save_refused`) go
+ *   on its stream and are taken from its mailbox (`Coordination.takeMail`). Replies take from the
+ *   same mailbox (`noticesFor`), so each notice reaches the agent once: on whichever comes first,
+ *   its next call or the room's next tick. An agent with several streams on the room gets the
+ *   one notice on each under one `seq`.
  * - At most `ROOM_LISTENER_CAP` listeners per room; the runtime refuses more (`listen_full`).
  *
  * Pure and Worker-safe; the runtime (the Durable Object, Node's rooms) owns sockets and timers.

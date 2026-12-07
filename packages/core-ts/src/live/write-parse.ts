@@ -55,5 +55,10 @@ export function parseRoomWrite(body: unknown): RoomWriteRequest | undefined {
   if (body.claimId !== undefined && !isClaimId(body.claimId)) return undefined;
   if (body.touch !== undefined && !isTouch(body.touch)) return undefined;
   if (!isAt(body.at)) return undefined;
+  if (
+    body.maxAgents !== undefined &&
+    !(Number.isInteger(body.maxAgents) && (body.maxAgents as number) >= 1)
+  )
+    return undefined;
   return body as unknown as RoomWriteRequest;
 }

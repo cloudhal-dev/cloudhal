@@ -23,6 +23,8 @@ export interface CallReport {
   /** The decision `runTool` reached; absent when the call threw. */
   decision?: Decision["kind"] | undefined;
   result?: unknown;
+  /** B4b: the reply can carry `notices[]` (`wantsNotices`); the touch asks the room for them. */
+  notices?: boolean;
 }
 
 const EPOCH = "1970-01-01T00:00:00.000Z";
@@ -89,6 +91,7 @@ export function touchOf(ctx: ToolContext, call: CallReport): LiveTouch | undefin
 /**
  * Touches the call's node, within the budget. True when a room took a touch; false when nothing
  * was sent (no node, not an agent, live off, a read coalesced) or the room did not answer in time.
+ * Notices the room handed over (B4b, `CallReport.notices`) go to `ctx.liveCall.notices`.
  */
 export async function touchAfterCall(ctx: ToolContext, call: CallReport): Promise<boolean> {
   const live = ctx.live;
@@ -104,7 +107,11 @@ export async function touchAfterCall(ctx: ToolContext, call: CallReport): Promis
     async () => {
       if (!liveAtLeast(await liveLevel(ctx, touch.at.siteId), "presence")) return false;
       if (!memory.admit(key, write)) return false;
-      return live.touch(touch);
+      const answer = await live.touch(call.notices ? { ...touch, notices: true } : touch);
+      if (typeof answer === "boolean") return answer;
+      if (ctx.liveCall && answer.notices.length > 0)
+        ctx.liveCall.notices = [...(ctx.liveCall.notices ?? []), ...answer.notices];
+      return true;
     },
     false,
     TOUCH_BUDGET_MS,

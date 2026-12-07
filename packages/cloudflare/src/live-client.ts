@@ -6,6 +6,7 @@
  * a workerd handoff.
  */
 import {
+  type LiveNotice,
   type LiveRun,
   liveKey,
   lobbyKey,
@@ -128,17 +129,17 @@ export function postBuildEvent(
  * An agent's tool call on a node, after the policy decision (§3). The room is the locator's.
  * Never throws and never waits past `TOUCH_BUDGET_MS`: true when the room took it in time.
  */
-export async function touchRoom(rooms: DurableObjectNamespace, touch: TouchBody): Promise<boolean> {
+export async function touchRoom(
+  rooms: DurableObjectNamespace,
+  touch: TouchBody,
+): Promise<boolean | { notices: LiveNotice[] }> {
   const ref: RoomRef = {
     siteId: touch.at.siteId,
     kind: touch.at.node.kind,
     nodeId: touch.at.node.id,
   };
   const url = `${ROOM_ORIGIN}${ROOM_PATHS.touch}`;
-  const sent = post(roomStub(rooms, ref), url, roomHeaders(ref), touch).then(
-    (status) => status === 204,
-    () => false,
-  );
+  const sent = sendTouch(roomStub(rooms, ref), url, roomHeaders(ref), touch).catch(() => false);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<boolean>((resolve) => {
     timer = setTimeout(() => resolve(false), TOUCH_BUDGET_MS);
@@ -148,6 +149,26 @@ export async function touchRoom(rooms: DurableObjectNamespace, touch: TouchBody)
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** One touch: 204 taken, 200 taken with the agent's notices (B4b), anything else not taken. */
+async function sendTouch(
+  stub: DurableObjectStub,
+  url: string,
+  headers: HeadersInit,
+  touch: TouchBody,
+): Promise<boolean | { notices: LiveNotice[] }> {
+  const res = await stub.fetch(url, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify(touch),
+  });
+  if (res.status !== 200) {
+    await res.body?.cancel();
+    return res.status === 204;
+  }
+  const body = (await res.json()) as { notices?: unknown };
+  return Array.isArray(body.notices) ? { notices: body.notices as LiveNotice[] } : true;
 }
 
 /** A run opened on the node (`open_run`, `begin_run`). */

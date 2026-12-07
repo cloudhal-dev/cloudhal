@@ -12,6 +12,7 @@
 import type { SiteGraphStoreOptions } from "@cloudhal/core-ts";
 import type {
   Coordination,
+  LiveNotice,
   PresenceRoom,
   RoomWriteAnswer,
   RoomWriteRequest,
@@ -27,6 +28,8 @@ export interface MemoryWritesInput {
   /** After every tick: the room checks whether it may go. */
   ticked: () => void;
   log?: ((line: string) => void) | undefined;
+  /** `save_refused` (B4b) for the op's actor, through the room's coordination. */
+  notify?: (actorId: string, notice: LiveNotice) => void;
 }
 
 export class MemoryRoomWrites {
@@ -48,6 +51,7 @@ export class MemoryRoomWrites {
       now: input.now,
       wake: (at) => this.#wakeup.at(at),
       ...(input.log ? { log: input.log } : {}),
+      ...(input.notify ? { notify: input.notify } : {}),
     });
   }
 

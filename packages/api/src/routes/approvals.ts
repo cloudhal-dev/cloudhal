@@ -9,9 +9,11 @@
  *   that describe their effect carry `changes` (RFC-0014 §5: `edit_body`'s block diff, now); a
  *   pending publish that adds or changes a reader form carries `forms`, what each one collects.
  * - `POST /:approvalId/approve` · `POST /:approvalId/deny`
- *   403 `cannot_decide` (details.code: own_request | not_key_creator | mode_above_role |
+ *   403 `cannot_decide` (details.code: own_request | own_run | not_key_creator | mode_above_role |
  *   missing_scope | not_own): only someone who could make the same call right now decides (I8);
- *   nobody approves their own request; the key's creator may always deny their agent's requests.
+ *   nobody approves their own request, nor (RFC-0058 §6, `own_run`) a publish carrying changes
+ *   from a run they started (`run-publish.ts`); the key's creator may always deny their agent's
+ *   requests.
  *   409 `conflict`: no longer pending · 409 `elevation_conflict`: still pending, but the agent's key
  *   cannot take the elevation · 409 `state_changed`: a person's request no longer matches the site
  *   (it is denied; publish the current state yourself)
@@ -67,6 +69,7 @@ import {
 } from "../form-publish.ts";
 import { ownOnlyPending, ownOnlySnapshot, snapshotPublishState } from "../own.ts";
 import { param } from "../params.ts";
+import { startedRunIn } from "../run-publish.ts";
 
 const REQUEST_ELEVATION = "request_elevation";
 
@@ -251,6 +254,8 @@ async function releaseDecideCheck(
   return problem ? NO("cannot_approve", problem) : { ok: true };
 }
 
+const depsOf = (c: Context<Env>) => ({ store: c.get("store"), ownership: c.get("ownership") });
+
 /** Who the person behind a request is (an agent's key creator, or the person themselves). */
 async function requesterPerson(c: Context<Env>, request: Approval): Promise<string | undefined> {
   return c.get("ownership").personOf(request.actor);
@@ -280,6 +285,12 @@ export async function canDecide(
     request.actor.kind === "agent" && (await requesterPerson(c, request)) === person.id;
   if (decision === "deny" && (ownRequest || byMyAgent)) return { ok: true };
   if (ownRequest) return NO("own_request", "nobody approves their own request");
+  // RFC-0058 §6: nor the person who started a run the publish carries the work of.
+  if (decision === "approve" && (await startedRunIn(depsOf(c), request, person.id)))
+    return NO(
+      "own_run",
+      "this publish carries changes from a run you started; another person who may publish approves it",
+    );
 
   if (request.tool === REQUEST_ELEVATION) {
     const input = elevationInput(request);

@@ -132,6 +132,7 @@ export class Coordination {
       plan: (r) => this.#planItems(r as CoordRequest & { op: "plan" }),
       update: (r) => this.#update(r as CoordRequest & { op: "update" }),
       stop: (r) => this.stop(r.actor, (r as CoordRequest & { op: "stop" }).runIds),
+      preempt: (r) => this.#preempt(r as CoordRequest & { op: "preempt" }),
       view: () => this.#view(),
     };
   }
@@ -235,6 +236,15 @@ export class Coordination {
     }
     this.#changed = true;
     return { status: "stopped", runIds: [...runs], ended };
+  }
+
+  /**
+   * A notice from outside the claim book (B4b: the room's writes, `save_refused`): to a person's
+   * sockets or an agent's mailbox, like the book's own.
+   */
+  tell(actorId: string, notice: LiveNotice): void {
+    this.#notify(actorId, notice);
+    this.#changed = true;
   }
 
   /** True when the run was stopped here (its claims, plans and touches answer `run_stopped`). */
@@ -413,6 +423,12 @@ export class Coordination {
         this.#outbox.push({ actorId: principal.id, notice });
     }
     return { status: "taken", claim: r.claim, ended: r.ended };
+  }
+
+  /** §6: a person changed blocks outside the room; agents' claims over them end there. */
+  #preempt(req: CoordRequest & { op: "preempt" }): CoordResult {
+    if (req.actor.kind !== "human") return refused("not_allowed");
+    return { status: "preempted", claimIds: this.book.preempt(req.actor, req.blocks) };
   }
 
   #planItems(req: CoordRequest & { op: "plan" }): CoordResult {
