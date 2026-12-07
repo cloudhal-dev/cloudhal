@@ -22,6 +22,7 @@ import {
 } from "@cloudhal/core-contracts";
 import {
   type LiveAccess,
+  type LiveRole,
   type LiveRun,
   liveKey,
   type NodeRollup,
@@ -58,6 +59,12 @@ export const ROOM_PATHS = {
   closeRun: "/runs/close",
   /** `GET`: `{seq, presence, runs}` (the polling fallback, diagnostics). */
   state: "/state",
+  /**
+   * `POST` a `CoordRequest` (phase B's room API: claims, work items, Take over, Stop, the view):
+   * 200 with the `CoordAnswer`, refusals included; 400 `coord_invalid`. A repeated `requestId` is
+   * answered as the first time.
+   */
+  coord: "/coord",
 } as const;
 
 export const LOBBY_PATHS = {
@@ -231,6 +238,9 @@ export interface SignedJoin {
   /** A join's token id (the object takes it once) and when the connection must rejoin. */
   jti?: string;
   until?: number;
+  /** Phase B: the person's role on the site, and whether the site is at `coordination`. */
+  role?: LiveRole | undefined;
+  coordination?: boolean | undefined;
 }
 
 /**

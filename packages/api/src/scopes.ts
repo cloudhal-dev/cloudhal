@@ -230,6 +230,10 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", `${S}/live/:kind/:nodeId`, "content:read"],
   ["POST", `${S}/live/:kind/:nodeId/join`, "content:read"],
   ["POST", `${S}/live/:kind/:nodeId/frames`, "content:read"],
+  // RFC-0058 §6 (B3): Stop (the run's own person or editor and above, checked in the handler)
+  // and Take over (editor and above, the room's rule)
+  ["POST", `${S}/live/runs/:runId/stop`, "content:read"],
+  ["POST", `${S}/live/:kind/:nodeId/claims/:claimId/takeover`, "content:write"],
   ["POST", `${S}/ai/commands`, "ai:invoke"],
   // RFC-0020 §6: Studio's Build chat changes a page draft (and counts as an AI command).
   ["POST", `${S}/ai/build/:pageId`, "content:write"],

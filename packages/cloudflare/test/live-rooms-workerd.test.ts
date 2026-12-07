@@ -236,6 +236,55 @@ describe("live rooms on workerd (RFC-0058 A4)", () => {
     await reader.cancel();
   }, 60_000);
 
+  it("keeps claims through the room API and people's frames, across hibernation (B3)", async () => {
+    const page = "page_01J0CD34EG";
+    const q = (actor: LiveActor) => `site=${SITE}&page=${page}&actor=${encodeActor(actor)}`;
+    const at = { siteId: SITE, node: { kind: "page", id: page }, pointer: "/sections/0" };
+    const agent: LiveActor = {
+      ...person("key_01J0EF56GH", "Copy editor"),
+      kind: "agent",
+      mode: "auto",
+      runId: "run_01J0GH78JK",
+    };
+    const coord = async (body: Record<string, unknown>) => {
+      const res = await harness.fetch(`${ORIGIN}/room/coord?site=${SITE}&page=${page}`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      expect(res.status).toBe(200);
+      return (await res.json()) as Record<string, unknown>;
+    };
+    const ada = await open(`/room/connect?${q(ADA)}&coord=1&role=editor`);
+    ada.send({ kind: "hello" });
+    await ada.next((f) => f.kind === "welcome");
+    const claim = {
+      actor: agent,
+      op: "claim",
+      scope: [at],
+      intent: "Rewrite the hero",
+      mode: "soft",
+      ttlSec: 300,
+      requestId: "req_workerd01",
+    };
+    const granted = await coord(claim);
+    expect(granted).toMatchObject({ status: "granted", claim: { intent: "Rewrite the hero" } });
+    expect(await coord(claim)).toEqual(granted);
+    await ada.next((f) => f.kind === "claimDelta" && (f.upsert as unknown[]).length === 1);
+    ada.send({ kind: "claim", scope: [at], intent: "Mine", mode: "soft", ttlSec: 60 });
+    expect(await ada.next((f) => f.kind === "rejected")).toMatchObject({ code: "claim_conflict" });
+
+    // The claim is in the room's storage: an evicted room still holds it.
+    await new Promise((r) => setTimeout(r, 1_200));
+    const name = `${SITE}:page:${page}`;
+    await harness.getWorker().evictDurableObject("ROOMS", { name, webSockets: "hibernate" });
+    const view = await coord({ actor: BOB, op: "view" });
+    expect(view).toMatchObject({
+      status: "view",
+      claims: [{ claim: { intent: "Rewrite the hero" } }],
+    });
+    ada.ws.close(1000);
+  }, 60_000);
+
   it("streams build events from the page room to the Build view, also through BuildRoom", async () => {
     const res = await harness.fetch(`${ORIGIN}/hub/events?${query()}`);
     const reader = (res.body as unknown as ReadableStream<Uint8Array>).getReader();

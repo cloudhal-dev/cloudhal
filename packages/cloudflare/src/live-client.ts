@@ -61,6 +61,8 @@ async function actorHeader(secret: string, room: string, join: SignedJoin) {
     conn: join.conn,
     ...(join.jti ? { jti: join.jti } : {}),
     ...(join.until ? { until: join.until } : {}),
+    ...(join.role ? { role: join.role } : {}),
+    ...(join.coordination ? { coordination: true } : {}),
   });
   return { [ACTOR_HEADER]: value };
 }

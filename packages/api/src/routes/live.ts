@@ -42,7 +42,7 @@ import { type Context, Hono } from "hono";
 import type { Env } from "../context.ts";
 import { apiError, badRequest } from "../errors.ts";
 import { requireSite } from "../governance.ts";
-import { accessOf, isConnId, joinKey, personActor, requireNode } from "../live/admit.ts";
+import { accessOf, isConnId, joinKey, personActor, requireNode, roleOf } from "../live/admit.ts";
 import type { LiveHub, LiveJoin, LiveRoomRef, LiveTarget } from "../live/hub.ts";
 import { noticeStream, relayStream } from "../live/sse.ts";
 import { param } from "../params.ts";
@@ -131,6 +131,7 @@ export function liveRoutes(options: LiveRouteOptions): Hono<Env> {
     c: Context<Env>,
     room: string,
     checkFingerprint: boolean,
+    level: LiveLevel = "presence",
   ): Promise<LiveJoin | Response> {
     const h = needHub(hub);
     const actor = personActor(c);
@@ -142,7 +143,17 @@ export function liveRoutes(options: LiveRouteOptions): Hono<Env> {
       return isUpgrade(c) ? h.refuse(c, "reload", 1000) : noticeStream(c, "reload");
     // Access only narrows: a person who lost `content:write` since the token was minted views.
     const access = claims.access === "edit" ? accessOf(c) : "view";
-    return { actor, access, jti: claims.jti, conn: liveId(), until: now + JOIN_TTL_MS };
+    const role = roleOf(c);
+    return {
+      actor,
+      access,
+      jti: claims.jti,
+      conn: liveId(),
+      until: now + JOIN_TTL_MS,
+      // Phase B: claims need the person's role and the site at `coordination` (§6, §11).
+      coordination: liveAtLeast(level, "coordination"),
+      ...(role ? { role } : {}),
+    };
   }
 
   /** Step 2 for a room: a socket, or the server-sent events fallback. */
@@ -153,9 +164,10 @@ export function liveRoutes(options: LiveRouteOptions): Hono<Env> {
     const upgrade = isUpgrade(c);
     if (!upgrade && !wantsEvents(c))
       throw apiError(426, "websocket_expected", "open a WebSocket or ask for text/event-stream");
-    if (!liveAtLeast(await levelOf(c, site.id), "presence"))
+    const level = await levelOf(c, site.id);
+    if (!liveAtLeast(level, "presence"))
       return upgrade ? h.refuse(c, "live_off", 1000) : noticeStream(c, "live_off");
-    const join = await admit(c, roomKey(ref), true);
+    const join = await admit(c, roomKey(ref), true, level);
     if (join instanceof Response) return join;
     if (upgrade) return h.socket(c, { room: ref } satisfies LiveTarget, join);
     const stream = await h.stream(ref, join);
