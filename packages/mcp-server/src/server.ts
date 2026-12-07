@@ -27,6 +27,7 @@ import type { FormSettingsReader } from "@cloudhal/forms";
 import { createRequestStateCodec, McpServer } from "@modelcontextprotocol/server";
 import type { CommentsDeps } from "./comments.ts";
 import type { BuildObserver, MediaToolOptions, RenderDeps, UploadLinkDeps } from "./common.ts";
+import { registerActivityResource } from "./listen-resource.ts";
 import type { LiveRooms } from "./live.ts";
 import type { SchedulesDeps } from "./schedules.ts";
 import type { ApprovalState } from "./server-approvals.ts";
@@ -95,6 +96,11 @@ export interface CloudhalMcpOptions {
   now?: (() => Date) | undefined;
   /** Approval tokens/state expire after this many seconds. Default 600. */
   approvalTtlSeconds?: number | undefined;
+  /**
+   * RFC-0058 §6a.1: advertise `resources.subscribe`, so 2026-07-28 clients may listen to activity
+   * (`subscriptions/listen`, served by `listen-http.ts`). Off for 2025-era clients.
+   */
+  subscriptions?: boolean | undefined;
   tools?: ToolDefinition[] | undefined;
   policy?: PolicyEngine | undefined;
   serverInfo?: { name?: string; version?: string } | undefined;
@@ -121,7 +127,7 @@ export function createCloudhalMcpServer(options: CloudhalMcpOptions): McpServer 
       websiteUrl: "https://github.com/cloudhal-dev/cloudhal",
     },
     {
-      capabilities: { tools: {}, resources: {} },
+      capabilities: { tools: {}, resources: options.subscriptions ? { subscribe: true } : {} },
       instructions: serverInstructions(options.principal, {
         uploads: uploadCapability(options).signedUrl,
       }),
@@ -146,5 +152,8 @@ export function createCloudhalMcpServer(options: CloudhalMcpOptions): McpServer 
     );
 
   registerResources(server, skills);
+  // RFC-0058 §6a.1: the activity a listen stream follows, readable like `get_activity`.
+  const activity = tools.find((t) => t.name === "get_activity");
+  if (activity) registerActivityResource(server, rt, activity);
   return server;
 }

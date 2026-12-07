@@ -69,7 +69,15 @@ export {
   type ToolErrorCode,
   toToolError,
 } from "./common.ts";
-export type { LiveNode, LiveRooms, LiveTouch, LobbyView, RoomView } from "./live.ts";
+export type {
+  LiveNode,
+  LiveRooms,
+  LiveTouch,
+  LobbyView,
+  RoomListen,
+  RoomListenRequest,
+  RoomView,
+} from "./live.ts";
 export { plainLabel } from "./live-actor.ts";
 export { callerRole } from "./live-coord.ts";
 export { type StopRunInput, type StopRunResult, stopRun } from "./live-stop.ts";

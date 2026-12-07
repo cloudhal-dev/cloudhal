@@ -13,7 +13,7 @@
  * - Every room call runs inside `withinBudget`: 250 ms, never thrown (a touch never fails or slows
  *   a tool call beyond that).
  */
-import type { LiveActor, LiveLocator, LivePresence } from "@cloudhal/core-contracts";
+import type { LiveActor, LiveFrame, LiveLocator, LivePresence } from "@cloudhal/core-contracts";
 import { type LiveLevel, LiveSettingsStore } from "@cloudhal/core-ts";
 import type {
   CoordAnswer,
@@ -60,6 +60,20 @@ export interface LobbyView {
   runs: LiveRun[];
 }
 
+/** One listening agent on one node's room (§6a.1). */
+export interface RoomListenRequest {
+  /** Unique per stream and target: 8-64 of `[A-Za-z0-9-]` (the room signs it as a connection). */
+  listenerId: string;
+  /** The listening agent; its notices come on the stream. */
+  actor: LiveActor;
+  /** Locators on the node; none is the whole node. */
+  scopes: LiveLocator[];
+  /** Where the room's frames go, batched; `end` once when the room ends the stream. */
+  sink: { frames(frames: LiveFrame[]): void; end(reason: string): void };
+}
+
+export type RoomListen = { status: "open"; close(): void } | { status: "full" };
+
 /** The runtime's live rooms (RFC-0058 §2), as the MCP server uses them. */
 export interface LiveRooms {
   /** Sends one touch to the locator's room; true when the room took it. */
@@ -85,6 +99,12 @@ export interface LiveRooms {
    * writes to the store as before.
    */
   write?(siteId: string, node: LiveNode, request: RoomWriteRequest): Promise<RoomWriteAnswer>;
+  /**
+   * Phase B5 (§6a.1, §6a.6): a listening agent's stream of the node's room. The room sends the
+   * sink its scoped frames and the digest; `close()` ends it. A full room answers `full`; a throw
+   * means the room did not answer. A runtime without it refuses `subscriptions/listen`.
+   */
+  listen?(siteId: string, node: LiveNode, request: RoomListenRequest): Promise<RoomListen>;
   /** The memory to use instead of the isolate's (tests). */
   readonly memory?: LiveMemory | undefined;
 }
