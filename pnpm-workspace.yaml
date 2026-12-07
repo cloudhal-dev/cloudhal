@@ -9,7 +9,7 @@ catalogMode: strict
 
 catalog:
   "@capsizecss/unpack": 4.0.1
-  "@biomejs/biome": 2.6.9
+  "@biomejs/biome": 2.6.10
   # RFC-0052 §7: builds the runtime modules from runtime-src/; exact, so a bump shows as a reviewed --check diff
   esbuild: 0.28.2
   "@changesets/cli": 3.1.0
@@ -26,7 +26,7 @@ catalog:
   better-sqlite3: 13.2.0
   "@types/better-sqlite3": ^9.6.0
   miniflare: 4.20260730.0
-  "@cloudflare/workers-types": ^5.20261007.1
+  "@cloudflare/workers-types": ^5.20261202.1
   astro: ^7.4.13
   "@astrojs/cloudflare": 14.4.9
   "@astrojs/starlight": 0.42.6
@@ -49,10 +49,10 @@ catalog:
   "@codemirror/state": 6.7.6
   "@codemirror/commands": 6.11.1
   "@codemirror/language": 6.13.1
-  "@codemirror/lang-markdown": 6.5.2
+  "@codemirror/lang-markdown": 6.5.3
   "@lezer/highlight": 1.2.5
   hono: ^4.13.22
-  "@hono/node-server": ^2.1.6
+  "@hono/node-server": ^2.1.11
   better-auth: 1.7.29
   # Better Auth's own query builder; @cloudhal/api wraps its SQLite transactions (#342)
   kysely: ^0.29.6
@@ -61,7 +61,7 @@ catalog:
   "@better-auth/oauth-provider": 1.7.29
   "@better-auth/mcp": 1.7.29
   "@better-auth/cimd": 1.7.29
-  jose: 6.2.18
+  jose: 6.2.19
   "@better-auth/utils": 0.5.1
   better-call: 1.4.6
   "@modelcontextprotocol/server": 2.4.0
