@@ -173,7 +173,7 @@
     "title": "Form bildirimleri",
     "description": "Bir formun gönder düğmesinin üstünde okurlara söyledikleri: neden sorduğun ve yanıtlarla ne yaptığın. E-posta adresi, telefon numarası ya da ad soran bir form, türünün bildirimi olmadan yayımlanamaz.",
     "language": "Dil",
-    "purpose": "{purpose, select, contact {İletişim formları} feedback {Geri bildirim formları} quote {Teklif istekleri} rsvp {Katılım yanıtları} other {Diğer formlar}}",
+    "purpose": "{purpose, select, contact {İletişim formları} feedback {Geri bildirim formları} quote {Teklif istekleri} rsvp {Katılım yanıtları} newsletter {Bülten kayıtları} other {Diğer formlar}}",
     "version": "Sürüm {version, number}",
     "count": "{count, number} / {max, number} karakter",
     "tooLong": "En çok {max, number} karakter yaz.",

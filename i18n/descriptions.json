@@ -12345,7 +12345,7 @@
     "en": "Language"
   },
   "formsSettings.notices.purpose": {
-    "en": "{purpose, select, contact {Contact forms} feedback {Feedback forms} quote {Quote requests} rsvp {RSVPs} other {Other forms}}"
+    "en": "{purpose, select, contact {Contact forms} feedback {Feedback forms} quote {Quote requests} rsvp {RSVPs} newsletter {Newsletter signups} other {Other forms}}"
   },
   "formsSettings.notices.version": {
     "en": "Version {version, number}"
@@ -17203,6 +17203,54 @@
   "formPrivacy": {
     "en": "How we use your answers",
     "note": "The link above a form's send button to the page saying what happens to the answers."
+  },
+  "formCheckInbox": {
+    "en": "Check your inbox and open the link we sent to confirm.",
+    "note": "After a newsletter signup is sent: the reader must confirm through the mailed link."
+  },
+  "formConsent": {
+    "en": "Yes, send me this newsletter by email.",
+    "note": "A newsletter form's consent box when the site has written no notice for it."
+  },
+  "formConfirmTitle": {
+    "en": "Confirm your signup",
+    "note": "The page a newsletter confirmation link opens: its title."
+  },
+  "formConfirmAsk": {
+    "en": "Press the button to confirm your signup to {site}.",
+    "note": "That page's text above the button; {site} is the site's name."
+  },
+  "formConfirmButton": {
+    "en": "Confirm",
+    "note": "That page's button."
+  },
+  "formConfirmDone": {
+    "en": "Thanks, your signup is confirmed.",
+    "note": "After the button: the signup is confirmed."
+  },
+  "formConfirmExpired": {
+    "en": "This link has expired. Please sign up again.",
+    "note": "The link is more than 48 hours old."
+  },
+  "formConfirmInvalid": {
+    "en": "This link doesn't work. Please sign up again.",
+    "note": "The link is broken or not from this site."
+  },
+  "formConfirmFailed": {
+    "en": "We couldn't confirm your signup just now. Please try again later.",
+    "note": "The confirmation could not be passed on; the reader may press again later."
+  },
+  "formConfirmSubject": {
+    "en": "Confirm your signup to {site}",
+    "note": "The confirmation mail's subject; {site} is the site's name."
+  },
+  "formConfirmMail": {
+    "en": "Someone, hopefully you, signed up to {site} with this email address. To confirm, open this link within 48 hours:",
+    "note": "The confirmation mail's text before the link; {site} is the site's name."
+  },
+  "formConfirmIgnore": {
+    "en": "If it wasn't you, ignore this email: nothing happens unless the link is opened.",
+    "note": "The confirmation mail's text after the link."
   },
   "formTrap": {
     "en": "Leave this field empty",

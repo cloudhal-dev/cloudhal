@@ -173,7 +173,7 @@
     "title": "Formulärmeddelanden",
     "description": "Det ett formulär säger till läsare ovanför skicka-knappen: varför du frågar och vad du gör med svaren. Ett formulär som frågar efter e-postadress, telefonnummer eller namn kan inte publiceras förrän dess typ av formulär har ett meddelande.",
     "language": "Språk",
-    "purpose": "{purpose, select, contact {Kontaktformulär} feedback {Feedbackformulär} quote {Offertförfrågningar} rsvp {OSA} other {Andra formulär}}",
+    "purpose": "{purpose, select, contact {Kontaktformulär} feedback {Feedbackformulär} quote {Offertförfrågningar} rsvp {OSA} newsletter {Nyhetsbrevsanmälningar} other {Andra formulär}}",
     "version": "Version {version, number}",
     "count": "{count, number} av {max, number} tecken",
     "tooLong": "Högst {max, number} tecken.",

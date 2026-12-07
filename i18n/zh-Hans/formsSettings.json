@@ -173,7 +173,7 @@
     "title": "表单告知",
     "description": "表单在发送按钮上方告诉读者的内容:你为什么询问,以及如何处理回答。询问电子邮件地址、电话号码或姓名的表单,在其表单类型有告知之前无法发布。",
     "language": "语言",
-    "purpose": "{purpose, select, contact {联系表单} feedback {反馈表单} quote {报价请求} rsvp {出席回复} other {其他表单}}",
+    "purpose": "{purpose, select, contact {联系表单} feedback {反馈表单} quote {报价请求} rsvp {出席回复} newsletter {简报订阅} other {其他表单}}",
     "version": "版本 {version, number}",
     "count": "{count, number}/{max, number} 个字符",
     "tooLong": "最多 {max, number} 个字符。",

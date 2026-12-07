@@ -173,7 +173,7 @@
     "title": "양식 안내",
     "description": "보내기 버튼 위에서 양식이 독자에게 알리는 내용: 왜 묻는지, 답변으로 무엇을 하는지. 이메일 주소, 전화번호 또는 이름을 묻는 양식은 해당 양식 종류에 안내가 있어야 게시할 수 있습니다.",
     "language": "언어",
-    "purpose": "{purpose, select, contact {문의 양식} feedback {피드백 양식} quote {견적 요청} rsvp {참석 회신} other {기타 양식}}",
+    "purpose": "{purpose, select, contact {문의 양식} feedback {피드백 양식} quote {견적 요청} rsvp {참석 회신} newsletter {뉴스레터 구독} other {기타 양식}}",
     "version": "버전 {version, number}",
     "count": "{count, number}/{max, number}자",
     "tooLong": "{max, number}자 이내로 작성하세요.",

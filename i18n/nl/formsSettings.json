@@ -173,7 +173,7 @@
     "title": "Formuliermeldingen",
     "description": "Wat een formulier lezers boven de verzendknop vertelt: waarom je het vraagt en wat je met de antwoorden doet. Een formulier dat om een e-mailadres, telefoonnummer of naam vraagt, kan pas worden gepubliceerd als zijn soort formulier een melding heeft.",
     "language": "Taal",
-    "purpose": "{purpose, select, contact {Contactformulieren} feedback {Feedbackformulieren} quote {Offerteaanvragen} rsvp {Aanmeldingen} other {Andere formulieren}}",
+    "purpose": "{purpose, select, contact {Contactformulieren} feedback {Feedbackformulieren} quote {Offerteaanvragen} rsvp {Aanmeldingen} newsletter {Nieuwsbriefaanmeldingen} other {Andere formulieren}}",
     "version": "Versie {version, number}",
     "count": "{count, number} van {max, number} tekens",
     "tooLong": "Maximaal {max, number} tekens.",

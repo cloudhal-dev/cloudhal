@@ -173,7 +173,7 @@
     "title": "הודעות טפסים",
     "description": "מה שטופס אומר לקוראים מעל כפתור השליחה: למה אתם שואלים ומה אתם עושים עם התשובות. אי אפשר לפרסם טופס שמבקש כתובת אימייל, מספר טלפון או שם עד שלסוג הטופס יש הודעה.",
     "language": "שפה",
-    "purpose": "{purpose, select, contact {טופסי יצירת קשר} feedback {טופסי משוב} quote {בקשות להצעת מחיר} rsvp {אישורי הגעה} other {טפסים אחרים}}",
+    "purpose": "{purpose, select, contact {טופסי יצירת קשר} feedback {טופסי משוב} quote {בקשות להצעת מחיר} rsvp {אישורי הגעה} newsletter {הרשמות לניוזלטר} other {טפסים אחרים}}",
     "version": "גרסה {version, number}",
     "count": "{count, number} מתוך {max, number} תווים",
     "tooLong": "עד {max, number} תווים.",

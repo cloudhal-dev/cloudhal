@@ -173,7 +173,7 @@
     "title": "Avisos dos formulários",
     "description": "O que um formulário diz aos leitores acima do botão de envio: por que você pergunta e o que faz com as respostas. Um formulário que pede um e-mail, um telefone ou um nome não pode ser publicado até que seu tipo de formulário tenha um aviso.",
     "language": "Idioma",
-    "purpose": "{purpose, select, contact {Formulários de contato} feedback {Formulários de feedback} quote {Pedidos de orçamento} rsvp {Confirmações de presença} other {Outros formulários}}",
+    "purpose": "{purpose, select, contact {Formulários de contato} feedback {Formulários de feedback} quote {Pedidos de orçamento} rsvp {Confirmações de presença} newsletter {Inscrições no boletim} other {Outros formulários}}",
     "version": "Versão {version, number}",
     "count": "{count, number} de {max, number} caracteres",
     "tooLong": "No máximo {max, number} caracteres.",

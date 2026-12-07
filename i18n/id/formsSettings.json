@@ -173,7 +173,7 @@
     "title": "Pemberitahuan formulir",
     "description": "Apa yang dikatakan formulir kepada pembaca di atas tombol kirim: mengapa Anda bertanya dan apa yang Anda lakukan dengan jawabannya. Formulir yang meminta alamat email, nomor telepon, atau nama tidak dapat diterbitkan sampai jenis formulirnya punya pemberitahuan.",
     "language": "Bahasa",
-    "purpose": "{purpose, select, contact {Formulir kontak} feedback {Formulir masukan} quote {Permintaan penawaran} rsvp {Konfirmasi kehadiran} other {Formulir lain}}",
+    "purpose": "{purpose, select, contact {Formulir kontak} feedback {Formulir masukan} quote {Permintaan penawaran} rsvp {Konfirmasi kehadiran} newsletter {Pendaftaran buletin} other {Formulir lain}}",
     "version": "Versi {version, number}",
     "count": "{count, number} dari {max, number} karakter",
     "tooLong": "Maksimal {max, number} karakter.",

@@ -173,7 +173,7 @@
     "title": "Informacje formularzy",
     "description": "Co formularz mówi czytelnikom nad przyciskiem wysyłania: dlaczego pytasz i co robisz z odpowiedziami. Formularza, który prosi o adres e-mail, numer telefonu lub imię i nazwisko, nie można opublikować, dopóki jego rodzaj formularza nie ma informacji.",
     "language": "Język",
-    "purpose": "{purpose, select, contact {Formularze kontaktowe} feedback {Formularze opinii} quote {Zapytania ofertowe} rsvp {Potwierdzenia obecności} other {Inne formularze}}",
+    "purpose": "{purpose, select, contact {Formularze kontaktowe} feedback {Formularze opinii} quote {Zapytania ofertowe} rsvp {Potwierdzenia obecności} newsletter {Zapisy do newslettera} other {Inne formularze}}",
     "version": "Wersja {version, number}",
     "count": "{count, number} z {max, number} znaków",
     "tooLong": "Maksymalnie {max, number} znaków.",

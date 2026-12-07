@@ -173,7 +173,7 @@
     "title": "フォームのお知らせ",
     "description": "送信ボタンの上でフォームが読者に伝える内容:質問する理由と回答の扱い。メールアドレス、電話番号、名前を尋ねるフォームは、その種類のフォームにお知らせがあるまで公開できません。",
     "language": "言語",
-    "purpose": "{purpose, select, contact {お問い合わせフォーム} feedback {フィードバックフォーム} quote {見積もり依頼} rsvp {出欠の返信} other {その他のフォーム}}",
+    "purpose": "{purpose, select, contact {お問い合わせフォーム} feedback {フィードバックフォーム} quote {見積もり依頼} rsvp {出欠の返信} newsletter {ニュースレターの登録} other {その他のフォーム}}",
     "version": "バージョン {version, number}",
     "count": "{count, number} / {max, number} 文字",
     "tooLong": "{max, number} 文字以内にしてください。",
