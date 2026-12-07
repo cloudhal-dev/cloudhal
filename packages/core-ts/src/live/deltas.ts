@@ -39,6 +39,15 @@ export class DeltaQueue {
     if (Number.isSafeInteger(seq) && seq > this.#seq) this.#seq = seq;
   }
 
+  /**
+   * Takes the next `seq` for a frame sent outside this queue (claims, work items, notices),
+   * so every frame of the room is numbered in one sequence.
+   */
+  next(): number {
+    this.#seq += 1;
+    return this.#seq;
+  }
+
   /** True when a flush would send something. */
   get pending(): boolean {
     return this.#upserts.size > 0 || this.#removes.size > 0;

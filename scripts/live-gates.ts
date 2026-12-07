@@ -1,13 +1,16 @@
 /**
  * RFC-0058 §11a's invariant gates on the live-body room core, many seeds: 3 people and 1 agent
  * (with and without a check refusing one person's steps), and a crowd of 10 people and 3 agents in
- * three paragraphs. Nightly in .github/workflows/live-spike.yml, where a failure opens an issue;
- * a failing seed replays with `--from <seed> --seeds 1`.
+ * three paragraphs. Then §6a.9's "queued claims granted in order" on the claim book: 12 agents
+ * queueing on a 10-block body while people preempt and an editor takes over. Nightly in
+ * .github/workflows/live-spike.yml, where a failure opens an issue; a failing seed replays with
+ * `--from <seed> --seeds 1`.
  *
  *   node scripts/live-gates.ts [--seeds 300] [--from 1] [--out gates.json]
  */
 import { writeFileSync } from "node:fs";
 import { type GateReport, runConvergence } from "../packages/core-ts/src/body-doc/gates/run.ts";
+import { runClaimQueue } from "../packages/core-ts/src/live/gates/claim-queue.ts";
 
 const arg = (name: string, fallback: number) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -55,7 +58,30 @@ for (const s of scenarios) {
     `${failed.some((f) => f.scenario === s.name) ? "✗" : "✓"} ${s.name}: ${JSON.stringify(t)}`,
   );
 }
-const report = { seeds, from, ms: Math.round(performance.now() - began), totals, failed };
+// §6a.9: queued claims granted in order. Cheap (about 4 ms a seed), so every seed runs it.
+const claimsName = "claims: 12 agents queueing on 10 blocks";
+const claimTotals = { runs: 0, granted: 0, queued: 0, grantedFromQueue: 0, expired: 0 };
+for (let seed = from; seed < from + seeds; seed++) {
+  const r = runClaimQueue({ seed });
+  claimTotals.runs++;
+  claimTotals.granted += r.stats.granted;
+  claimTotals.queued += r.stats.queued;
+  claimTotals.grantedFromQueue += r.stats.grantedFromQueue;
+  claimTotals.expired += r.stats.expired;
+  if (r.failures.length)
+    failed.push({ scenario: claimsName, seed, failures: r.failures.slice(0, 5) });
+}
+console.log(
+  `${failed.some((f) => f.scenario === claimsName) ? "✗" : "✓"} ${claimsName}: ${JSON.stringify(claimTotals)}`,
+);
+
+const report = {
+  seeds,
+  from,
+  ms: Math.round(performance.now() - began),
+  totals: { ...totals, [claimsName]: claimTotals },
+  failed,
+};
 if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
 for (const f of failed.slice(0, 20))
   console.log(`✗ ${f.scenario}, seed ${f.seed}: ${f.failures.join("; ")}`);

@@ -73,3 +73,38 @@ export function expectFrames(frames: readonly LiveFrame[]): void {
   for (const frame of frames)
     expect(isValid("live-frame", frame), JSON.stringify(frame)).toBe(true);
 }
+
+/** A body block's locator on the test node. */
+export const block = (id: string, extra: Partial<LiveLocator> = {}): LiveLocator =>
+  at({ field: "body", block: id, ...extra });
+
+/** An agent in a given mode (exclusive claims need `auto` or `bypass`). */
+export const agentIn = (
+  id: string,
+  mode: NonNullable<LiveActor["mode"]>,
+  runId?: string,
+): LiveActor => ({
+  ...agent(id, runId),
+  mode,
+});
+
+/** Mints `clm_`/`wki_` ids from a counter, so tests can name them. */
+export function ids(prefix: "clm" | "wki"): () => string {
+  let n = 0;
+  return () => `${prefix}_test${String(++n).padStart(4, "0")}`;
+}
+
+/** Asserts every notice is a valid `notice` frame once wrapped in its envelope. */
+export function expectNotices(notices: readonly object[]): void {
+  expectFrames(
+    notices.map(
+      (notice, i) => ({ schemaVersion: 1, kind: "notice", seq: i + 1, ...notice }) as LiveFrame,
+    ),
+  );
+}
+
+/** A counter standing in for the room's `seq`. */
+export function seqs(): () => number {
+  let n = 0;
+  return () => ++n;
+}
