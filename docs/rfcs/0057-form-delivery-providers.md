@@ -1,6 +1,6 @@
 # RFC-0057: Forms carry, they don't keep: delivery providers
 
-- Status: Accepted (2026-12-06, by Halil), with every open question's recommended answer (§"Decisions"). ADR-0057's addendum records it.
+- Status: Accepted (2026-12-06, by Halil), with every open question's recommended answer (§"Decisions"). ADR-0057's addendum records it. Amended 2026-12-07 (§"Amendment (2026-12-07)": the mail recipient lock).
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-06
 - Amends: RFC-0053 §2 (the answer to a post), §3 (step 11 and the answers), §4 (storage), §5 (the `FormSubmission` contract), §6 (scopes), §7 (stage C) and §8 (the Studio inbox). RFC-0053 §1 (fields, the `Form` primitive, the deny-list), stage A (P6, shipped) and the publish gate in §6 stay as they are.
 - Related: #413 (P7, P8), #470 (stage B's store, merged to `main`, never released), ADR-0057, RFC-0007 (comments: the spam stack), RFC-0011 (email), RFC-0004 §5.7 (`safeFetch` transports), RFC-0047 (self-host SMTP sender).
@@ -45,7 +45,7 @@ A **destination** is where a site's form posts go. The owner sets them in Studio
 
 | Transport | Cloudflare | Node / self-host | Notes |
 |---|---|---|---|
-| `email` | The admin's `send_email` binding pattern (RFC-0011), added to the site Worker as `FORMS_EMAIL`, with `allowed_destination_addresses` from the settings. | The SMTP sender (RFC-0047, `smtp-*.ts`). | Plain text plus a JSON attachment. Recipients are verified addresses the owner entered, never an address taken from the form. |
+| `email` | The admin's `send_email` binding pattern (RFC-0011), added to the site Worker as `FORMS_EMAIL`, with `allowed_destination_addresses` from the deploy config (`cloudhal.json` `forms.mailTo`, §"Amendment (2026-12-07)"). | The SMTP sender (RFC-0047, `smtp-*.ts`), its `FormsMail` entrypoint locked to `CLOUDHAL_FORMS_MAIL_TO`. | Plain text plus a JSON attachment. Recipients are verified addresses the owner entered, never an address taken from the form. |
 | `webhook` | `workersTransport()` | `nodeTransport()` | https only, a DNS name, port 443, never one of the deployment's own hosts. No redirects are followed (but see `sheet-script` below). 5 s timeout. |
 | `service` | A service binding named `FORM_<NAME>` in the site Worker's config. | Not available; the settings say so. | Calls the bound Worker's `fetch` with the JSON document. Stays inside the account, so no public endpoint is needed. |
 
@@ -170,7 +170,7 @@ There is no list of posts anywhere in Studio.
 
 - **Unreleased.** #470's contract, migration and package exist only on `main`. They change before the next release, so `schemaVersion` stays `1` and no data moves.
 - **Catalog.** No change: `Form` and its fields are RFC-0053 §1's.
-- **Site Worker config.** `FORMS_EMAIL` (`send_email`, with destination addresses) and optional `FORM_*` service bindings are added by `cloudhal deploy` from the settings. A Worker without them can't use those transports, and Studio says so.
+- **Site Worker config.** `FORMS_EMAIL` (`send_email`, with destination addresses) and optional `FORM_*` service bindings are added by `cloudhal deploy`: `FORMS_EMAIL` from `cloudhal.json` `forms` (§"Amendment (2026-12-07)"), the service bindings from the settings. A Worker without them can't use those transports, and Studio says so.
 - **Rollback.** Turning forms off answers 404 at once. Removing a destination stops delivery to it. There is no data to purge.
 - **ADR-0057** gains an addendum on acceptance: sealed submissions → delivery only.
 
@@ -209,6 +209,21 @@ The owner (Halil) accepted the RFC with the recommended answers ("Accept, start 
 4. **Delivery health** in v1 is **Send a test** plus Workers logs.
 
 P7a-2 reworks #470 as §9 says. Then P7b (`Form`), P7c (the publish gate and person-only destinations), P7d (the endpoint and the transports), P7e (`form.1.js`) and P7f (the Studio settings screen).
+
+## Amendment (2026-12-07): the mail recipient lock
+
+The owner (Halil) decided to keep the recipient lock in the deploy config, as #513 shipped it (#547, #548), rather than derive it from the settings as the destinations table first said:
+
+- **Cloudflare.** `cloudhal.json` `forms.mailTo` (1–50 plain addresses, Email Service's recipient limit) becomes `FORMS_EMAIL`'s `allowed_destination_addresses` on `cloudhal deploy`. `forms.mailFrom` is the sender; `forms.newsletter` adds `FORMS_CONFIRM_EMAIL`, which has no lock because it mails the address the reader typed (§8). `docs/guides/forms.md` documents the block.
+- **Self-host.** `CLOUDHAL_FORMS_MAIL_TO` locks the SMTP sender's `FormsMail` entrypoint the same way, and `CLOUDHAL_FORMS_NEWSLETTER=true` adds the confirmation binding.
+- **Without a lock**, Cloudflare's rule for the account applies: Workers Free reaches only the account's verified destination addresses, Workers Paid any address. `mailTo` is recommended.
+
+Why:
+
+1. A `send_email` binding's allowlist is fixed when the Worker is deployed. A lock that followed the settings would need a redeploy for every change in Studio, or would silently lag behind it.
+2. The deploy config is a ceiling under the settings. A mailbox destination's `to` is still entered only by a person with `site:settings` (§2, §6) and is never taken from a form; the lock bounds even a person's mistake or a stolen session to the addresses whoever deploys the site chose. With the lock, the binding refuses any other recipient, and **Send a test** shows the failure.
+
+Nothing else changes: destinations stay person-only, and nothing holds a submitted value.
 
 ## Implementation notes
 
