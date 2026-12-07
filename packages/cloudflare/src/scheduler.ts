@@ -65,12 +65,13 @@ import { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
 import { flushCommentPurges, runCommentsHourly } from "./comments.ts";
 import { entryRefsJob } from "./entry-refs-job.ts";
+import { type FormsEnv, formsResealJob } from "./forms.ts";
 import { listValuesJob } from "./list-values-job.ts";
 import { PURGE_MAX_REQUESTS, PURGE_TAGS_PER_REQUEST } from "./purge.ts";
 import { attachedSite, bindingFor, routedSite } from "./site-routes.ts";
 
 /** What the scheduler reads from the admin Worker's environment. */
-export interface SchedulerEnv extends AiSearchEnv {
+export interface SchedulerEnv extends AiSearchEnv, FormsEnv {
   DB: D1Database;
   BLOBS: R2Bucket;
   SITE?: Fetcher;
@@ -277,6 +278,8 @@ export function adminSystemJobs(
     entryRefsJob(sql, { paid: env.CLOUDHAL_TICK_BUDGET === "paid", log }),
     oauthClientsPruneJob(sql, log),
   ];
+  const reseal = formsResealJob(env, sql, { next: hourlyAt(43), log });
+  if (reseal) jobs.push(reseal);
   if (o.commentsOn)
     jobs.push({
       name: "comments.hourly",

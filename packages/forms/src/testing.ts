@@ -229,6 +229,30 @@ function describeSecrets(name: string, factory: FormStoreFactory) {
       await expect(ctx.store.readSecret(SITE, "turnstile")).rejects.toThrow();
     });
 
+    it("seals secrets again under the current key, so the previous one can go (#546)", async () => {
+      const old = new SqlFormStore(ctx.sql, { keyring: await formKeyring({ key: OTHER_KEY }) });
+      await old.putSecret(SITE, "turnstile", "before-rotation", "usr_owner");
+      await old.putSecret(OTHER, "turnstile", "other-site", "usr_owner");
+      await ctx.store.putSecret(SITE, webhookSecretName(SAMPLE_DESTINATIONS[1].id), "new", "usr_b");
+      const rotated = new SqlFormStore(ctx.sql, {
+        keyring: await formKeyring({ key: TEST_FORMS_KEY, previous: OTHER_KEY, version: 2 }),
+      });
+      const before = await rotated.secretInfo(SITE, "turnstile");
+      expect(await rotated.resealSecrets()).toEqual({ resealed: 2, current: 1, unreadable: 0 });
+      expect(await rotated.resealSecrets()).toEqual({ resealed: 0, current: 3, unreadable: 0 });
+      // the current key alone opens them now; nobody changed the values
+      expect(await ctx.store.readSecret(SITE, "turnstile")).toBe("before-rotation");
+      expect(await ctx.store.readSecret(OTHER, "turnstile")).toBe("other-site");
+      expect(await rotated.secretInfo(SITE, "turnstile")).toEqual(before);
+      // a secret no key of the ring opens stays as it is
+      const lost = new SqlFormStore(ctx.sql, {
+        keyring: await formKeyring({ key: `${OTHER_KEY}-third` }),
+      });
+      await lost.putSecret(SITE, "turnstile", "lost", "usr_owner");
+      expect(await rotated.resealSecrets()).toEqual({ resealed: 0, current: 2, unreadable: 1 });
+      expect(await lost.readSecret(SITE, "turnstile")).toBe("lost");
+    });
+
     it("has no table a submitted value could land in", async () => {
       const tables = await ctx.sql.all<{ name: string }>(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'form%' ORDER BY name",

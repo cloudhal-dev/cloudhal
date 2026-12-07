@@ -145,6 +145,37 @@ describe("POST /__cloudhal/forms", () => {
     expect(doc.values.map((v) => v.name)).toEqual(["email", "message", "call"]);
   });
 
+  it("still takes a challenge signed before a key rotation, until it expires (#546)", async () => {
+    const { deps, challenge } = await setup();
+    const issuedBefore = await challenge(); // under TEST_FORMS_KEY, now the previous key
+    const fresh = await deriveFormKeys(`${TEST_FORMS_KEY}-rotated`);
+    const post = (keys: Partial<FormPipelineDeps>, id: string) =>
+      handleFormPost(
+        request({
+          _form: REF_STRING,
+          _challenge: issuedBefore,
+          _solution: "0",
+          _id: id,
+          ...answers,
+        }),
+        { ...deps, keys: fresh, replay: new ReplayCache(), ...keys },
+      );
+    // without the previous key the old challenge reads as forged: dropped, nothing sent
+    expect(await post({}, "fsub_ROTATE0000001")).toMatchObject({
+      kind: "received",
+      delivered: false,
+    });
+    expect(await post({ previousKeys: deps.keys }, "fsub_ROTATE0000002")).toMatchObject({
+      kind: "received",
+      delivered: true,
+    });
+    const expired = await post(
+      { previousKeys: deps.keys, now: () => new Date(T0.getTime() + 24 * 3600_000) },
+      "fsub_ROTATE0000003",
+    );
+    expect(expired).toMatchObject({ status: 400 });
+  });
+
   it("sends a form post to the Form's notes with 303s", async () => {
     const { deps, challenge } = await setup();
     const ok = await handleFormPost(

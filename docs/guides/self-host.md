@@ -113,6 +113,9 @@ location / {
 | `CLOUDHAL_PREVIEW_SECRET` | Also signs the image URLs of Studio's previews (`/api/sites/<site>/preview-media/…`, valid 6 to 12 hours), which Studio serves itself because the site's `/media/…` lives on another host. Unset, a key derived from `BETTER_AUTH_SECRET` signs them. Rotating either only makes open previews reload their images. |
 | `CLOUDHAL_UPLOAD_SECRET` | Optional, at least 32 characters (`_FILE` works too): signs agents' upload links ([agent uploads](agent-uploads.md)). Unset, the preview secret signs them. |
 | `CLOUDHAL_FORMS_KEY` | Optional, at least 32 characters (`_FILE` works too): reader forms (RFC-0057): proof of work, the sealed destination secrets and the rate-limit key. Unset, reader forms stay off; `selfhost secrets` generates one. |
+| `CLOUDHAL_FORMS_KEY_PREVIOUS`, `CLOUDHAL_FORMS_KEY_VERSION` | Only while rotating the forms key ([rotating the key](forms.md#rotating-the-key)): the old key (`_FILE` works too) and the new key's version, 2 or more. |
+| `CLOUDHAL_FORMS_MAIL_TO` | The only addresses reader forms may mail, comma-separated, at most 50 ([form mail](#form-mail)). Recommended. |
+| `CLOUDHAL_FORMS_NEWSLETTER` | `true`: newsletter Forms mail their confirmation link to the address the reader typed ([form mail](#form-mail)). |
 | `CLOUDHAL_AGENT_UPLOADS`, `CLOUDHAL_AGENT_UPLOAD_BYTES` | `off` turns agents' upload links off; a cap per file in bytes (default 25 MB, at most 100 MB). |
 | `CLOUDHAL_CATALOG_UNKNOWN` | `keep`: writes that add a component name the site does not know keep it and report it instead of the 422 `unknown_component` ([upgrading](../start/upgrading.md#upgrade-a-project)). Until the next minor release. |
 | `CLOUDHAL_SMTP_URL` | The SMTP server for invites and password resets ([mail](#mail)): `smtp://user:password@host:587` (STARTTLS) or `smtps://…:465`. `_FILE` works too. Unset, mail is off. |
@@ -206,6 +209,20 @@ docker compose --profile mail up -d
 ```
 
 CI sends an invite and a password reset through Mailpit with every image, with STARTTLS and SMTP AUTH required ([`scripts/mail-smoke.ts`](https://github.com/cloudhal-dev/cloudhal/blob/main/scripts/mail-smoke.ts)).
+
+### Form mail
+
+With mail on, reader forms' mailbox destinations ([reader forms](forms.md)) go out through the same sender, from `CLOUDHAL_MAIL_FROM`. The site Worker gets the `FORMS_EMAIL` binding that `cloudhal.json` `forms.mailFrom` gives it on Cloudflare. Each message carries the post as text, with the JSON document attached (`multipart/mixed`, base64), and `Reply-To` only where the destination opted in.
+
+```bash
+CLOUDHAL_FORMS_MAIL_TO=owner@example.com,team@example.com
+CLOUDHAL_FORMS_NEWSLETTER=true
+```
+
+- `CLOUDHAL_FORMS_MAIL_TO` limits form mail to these recipients, as `forms.mailTo` does on Cloudflare. Without it, form mail reaches any address a person entered as a destination in Studio. It never reaches an address from a form.
+- `CLOUDHAL_FORMS_NEWSLETTER=true` adds `FORMS_CONFIRM_EMAIL`, which mails a newsletter signup's confirmation link to the address the reader typed. Without it, newsletter Forms answer `503` and send nothing.
+
+Both need `CLOUDHAL_SMTP_URL`. Forms themselves need `CLOUDHAL_FORMS_KEY`.
 
 ## Screenshots for agents
 

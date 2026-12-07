@@ -25,6 +25,17 @@ export interface SmtpTarget {
   pass?: string;
 }
 
+/**
+ * A file of the message, as Email Service takes it: `content` is base64 text (or the bytes), `type`
+ * its MIME type (#546: a form's JSON document).
+ */
+export interface MailAttachment {
+  content: string | Uint8Array | ArrayBuffer;
+  filename: string;
+  type: string;
+  disposition?: "attachment" | "inline";
+}
+
 /** The structured message of the `send_email` binding (`@cloudhal/cloudflare`'s `mail.ts`). */
 export interface StructuredMail {
   to: string;
@@ -33,7 +44,14 @@ export interface StructuredMail {
   text: string;
   html?: string;
   headers?: Record<string, string>;
+  /** A plain address, or `{ email, name? }` (#546: a reader's answer, where the owner opted in). */
+  replyTo?: string | { email: string; name?: string };
+  attachments?: readonly MailAttachment[];
 }
+
+/** Email Service's own limit on a message's attachments (25 MiB), as base64. */
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+const MAX_ATTACHMENTS = 10;
 
 /** The part of a `cloudflare:sockets` Socket the client uses. */
 export interface SmtpSocket {
@@ -171,6 +189,8 @@ const RESERVED = new Set([
   "mime-version",
   "content-type",
   "content-transfer-encoding",
+  "content-disposition",
+  "reply-to",
 ]);
 
 function extraHeaders(headers: Record<string, string> | undefined): string[] {
@@ -191,7 +211,84 @@ function extraHeaders(headers: Record<string, string> | undefined): string[] {
 const part = (type: string, text: string) =>
   `Content-Type: ${type}; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${wrap(base64(text))}`;
 
-/** The RFC 5322 message, CRLF line ends, before dot-stuffing. */
+const isB64 = (c: string) =>
+  (c >= "A" && c <= "Z") || (c >= "a" && c <= "z") || (c >= "0" && c <= "9") || "+/=".includes(c);
+
+/** An attachment's content as base64 with no whitespace; anything but base64 is refused. */
+function attachmentBase64(content: MailAttachment["content"]): string {
+  if (typeof content !== "string") {
+    let binary = "";
+    for (const byte of content instanceof Uint8Array ? content : new Uint8Array(content))
+      binary += String.fromCharCode(byte);
+    return btoa(binary);
+  }
+  let out = "";
+  for (const c of content) {
+    if (c === "\r" || c === "\n" || c === " " || c === "\t") continue;
+    if (!isB64(c)) throw new SmtpError("E_SMTP_ATTACHMENT", "an attachment is not base64", false);
+    out += c;
+  }
+  return out;
+}
+
+/** `type/subtype` of token characters, else `application/octet-stream`. */
+function mimeType(type: unknown): string {
+  if (typeof type !== "string" || type.length > 100) return "application/octet-stream";
+  const slash = type.indexOf("/");
+  let ok = slash > 0 && slash < type.length - 1;
+  for (const c of type)
+    if (
+      !(
+        (c >= "a" && c <= "z") ||
+        (c >= "A" && c <= "Z") ||
+        (c >= "0" && c <= "9") ||
+        "/.+-".includes(c)
+      )
+    )
+      ok = false;
+  return ok ? type.toLowerCase() : "application/octet-stream";
+}
+
+/** A file name of letters, digits, `.`, `_` and `-` (at most 100), else `attachment`. */
+function fileName(name: unknown): string {
+  if (typeof name !== "string" || name === "" || name.length > 100) return "attachment";
+  for (const c of name)
+    if (
+      !(
+        (c >= "a" && c <= "z") ||
+        (c >= "A" && c <= "Z") ||
+        (c >= "0" && c <= "9") ||
+        "._-".includes(c)
+      )
+    )
+      return "attachment";
+  return name;
+}
+
+function attachmentPart(a: MailAttachment): string {
+  const name = fileName(a.filename);
+  const disposition = a.disposition === "inline" ? "inline" : "attachment";
+  return `Content-Type: ${mimeType(a.type)}; name="${name}"\r\nContent-Disposition: ${disposition}; filename="${name}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${wrap(attachmentBase64(a.content))}`;
+}
+
+/** The text, or the text and its HTML as `multipart/alternative` under boundary `b`. */
+function bodyPart(mail: StructuredMail, b: string): string {
+  if (!mail.html) return part("text/plain", mail.text);
+  return `Content-Type: multipart/alternative; boundary="${b}"\r\n\r\n--${b}\r\n${part("text/plain", mail.text)}\r\n--${b}\r\n${part("text/html", mail.html)}\r\n--${b}--`;
+}
+
+function replyToHeader(replyTo: StructuredMail["replyTo"]): string[] {
+  if (replyTo === undefined) return [];
+  const r = typeof replyTo === "string" ? { email: replyTo } : replyTo;
+  if (!plainAddress(r?.email))
+    throw new SmtpError("E_SMTP_ADDRESS", "the reply address is not a plain address", false);
+  return [`Reply-To: ${fromHeader(r.email, r.name)}`];
+}
+
+/**
+ * The RFC 5322 message, CRLF line ends, before dot-stuffing. With attachments it is
+ * `multipart/mixed`: the body first (text, or `multipart/alternative`), then each file in base64.
+ */
 export function buildMessage(
   mail: StructuredMail,
   opts: { messageId: string; date: Date; boundary: string },
@@ -199,15 +296,23 @@ export function buildMessage(
   const head = [
     `From: ${fromHeader(mail.from.email, mail.from.name)}`,
     `To: <${mail.to}>`,
+    ...replyToHeader(mail.replyTo),
     `Subject: ${encodeHeader(mail.subject)}`,
     `Date: ${opts.date.toUTCString()}`,
     `Message-ID: ${opts.messageId}`,
     "MIME-Version: 1.0",
     ...extraHeaders(mail.headers),
-  ];
-  if (!mail.html) return `${head.join("\r\n")}\r\n${part("text/plain", mail.text)}\r\n`;
+  ].join("\r\n");
+  const files = mail.attachments ?? [];
+  if (!Array.isArray(files) || files.length > MAX_ATTACHMENTS)
+    throw new SmtpError("E_SMTP_ATTACHMENT", `at most ${MAX_ATTACHMENTS} attachments`, false);
   const b = opts.boundary;
-  return `${head.join("\r\n")}\r\nContent-Type: multipart/alternative; boundary="${b}"\r\n\r\n--${b}\r\n${part("text/plain", mail.text)}\r\n--${b}\r\n${part("text/html", mail.html)}\r\n--${b}--\r\n`;
+  if (files.length === 0) return `${head}\r\n${bodyPart(mail, b)}\r\n`;
+  const parts = [bodyPart(mail, `${b}-alt`), ...files.map(attachmentPart)];
+  const size = parts.reduce((n, p) => n + p.length, 0);
+  if (size > MAX_ATTACHMENT_BYTES * 1.4)
+    throw new SmtpError("E_SMTP_ATTACHMENT", "the attachments are over 25 MiB", false);
+  return `${head}\r\nContent-Type: multipart/mixed; boundary="${b}"\r\n\r\n${parts.map((p) => `--${b}\r\n${p}\r\n`).join("")}--${b}--\r\n`;
 }
 
 /** RFC 5321 §4.5.2: a line that starts with "." gets one more. */

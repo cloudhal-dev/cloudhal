@@ -11,7 +11,13 @@ import type { SqlDriver, SqlValue } from "@cloudhal/storage";
 import { type DestinationCheckOptions, webhookSecretName } from "../destinations.ts";
 import { FormConflictError, FormInputError, FormNotFoundError } from "../errors.ts";
 import type { FormKeyring } from "../keys.ts";
-import { MAX_SECRET_LENGTH, openWithKeyring, SECRET_NAME, sealFormSecret } from "../secrets.ts";
+import {
+  MAX_SECRET_LENGTH,
+  openFormSecret,
+  openWithKeyring,
+  SECRET_NAME,
+  sealFormSecret,
+} from "../secrets.ts";
 import {
   applyFormSettingsInput,
   defaultFormSettings,
@@ -186,6 +192,49 @@ export class SqlFormStore {
       [siteId, name],
     );
     return row ? { updatedAt: row.updated_at, updatedBy: row.updated_by } : null;
+  }
+
+  /**
+   * #546, after a key rotation: every stored secret only the previous key opens is sealed again
+   * under the current one, so the previous key can be dropped. One statement per secret, CAS on its
+   * old ciphertext (a secret replaced meanwhile is left as it is); `updated_at`/`updated_by` stay,
+   * since no person changed the value. `unreadable` counts secrets neither key opens (sealed under
+   * an older key still): they stay as they are and must be entered again.
+   */
+  async resealSecrets(): Promise<{ resealed: number; current: number; unreadable: number }> {
+    const ring = this.#ring;
+    const rows = await this.sql.all<{
+      site_id: string;
+      name: string;
+      ciphertext: string;
+      iv: string;
+    }>("SELECT site_id, name, ciphertext, iv FROM form_secrets ORDER BY site_id, name");
+    const out = { resealed: 0, current: 0, unreadable: 0 };
+    for (const row of rows) {
+      const sealed = { ciphertext: row.ciphertext, iv: row.iv };
+      const now = await openFormSecret(ring.keys, row.site_id, row.name, sealed).then(
+        () => true,
+        () => false,
+      );
+      if (now) {
+        out.current++;
+        continue;
+      }
+      const value = ring.previous
+        ? await openFormSecret(ring.previous.keys, row.site_id, row.name, sealed).catch(() => null)
+        : null;
+      if (value === null) {
+        out.unreadable++;
+        continue;
+      }
+      const next = await sealFormSecret(ring.keys, row.site_id, row.name, value);
+      const res = await this.sql.run(
+        "UPDATE form_secrets SET ciphertext = ?, iv = ? WHERE site_id = ? AND name = ? AND ciphertext = ? AND iv = ?",
+        [next.ciphertext, next.iv, row.site_id, row.name, row.ciphertext, row.iv],
+      );
+      if (res.changes === 1) out.resealed++;
+    }
+    return out;
   }
 
   async deleteSecret(siteId: string, name: string): Promise<boolean> {
