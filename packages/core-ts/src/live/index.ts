@@ -70,6 +70,7 @@ export {
   type CoordProblem,
   type CoordRequest,
   type CoordResult,
+  type CoordTouch,
   type RoomState,
   runTree,
   type SavedCoordination,
@@ -113,6 +114,7 @@ export {
   type RoomProblem,
 } from "./presence-room.ts";
 export { type NodeRollup, nodeLevel, RollupSchedule } from "./rollup.ts";
+export { applyInRoom, receiveInRoom, stopInRoom } from "./room-coordination.ts";
 export { groupByRun, groupSize, type LiveRun, type PresenceGroups, type RunGroup } from "./runs.ts";
 export type { RestoredConn, SavedEntry, SavedRoom } from "./saved.ts";
 export {

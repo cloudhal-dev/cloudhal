@@ -21,6 +21,7 @@ import type { ClaimProblem, LiveRole } from "./claim-rules.ts";
 import type { SavedClaims } from "./claim-types.ts";
 import type { AddressedNotice, LiveNotice } from "./notices.ts";
 import type { LiveRun } from "./runs.ts";
+import type { ToolCall } from "./steps.ts";
 import type { PlanItemInput, SavedWork, WorkProblem } from "./work-plan.ts";
 
 /**
@@ -82,7 +83,16 @@ export type CoordOp =
   | { op: "stop"; runIds: string[] }
   | { op: "view" };
 
-export type CoordRequest = CoordCaller & CoordOp & { requestId?: string };
+/**
+ * An agent's call shows in presence (§3): the room touches the node for it in the same request
+ * (§6a.8: a write's touch rides along), unless its run was stopped.
+ */
+export interface CoordTouch {
+  call: ToolCall;
+  run?: LiveRun;
+}
+
+export type CoordRequest = CoordCaller & CoordOp & { requestId?: string; touch?: CoordTouch };
 
 /** A claim with the number of requests waiting on its scope (`get_activity`, §6b.4). */
 export interface ClaimView {

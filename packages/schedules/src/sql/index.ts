@@ -7,11 +7,13 @@ export { toAutomation, toRelease, toRun } from "./rows.ts";
 export {
   type OpenSessionInput,
   type OpenSessionResult,
+  type RunTreeNode,
   SESSION_IDLE_MS,
   SESSION_KEEPALIVE_MS,
   SESSION_RUNS_PER_CREDENTIAL,
   type SessionRunRecord,
   SqlSessionRuns,
+  STOP_TREE_MAX,
 } from "./session-runs.ts";
 export {
   type CreateAutomationInput,

@@ -104,6 +104,26 @@ const OPS: Record<CoordOp["op"], (b: Body) => boolean> = {
   view: () => true,
 };
 
+const RUN_ID = /^run_[A-Za-z0-9]{6,32}$/;
+const TOOL = /^[a-z][a-z0-9_]{0,63}$/;
+
+function isTouch(v: unknown): boolean {
+  if (!isObject(v) || !isObject(v.call)) return false;
+  const { call, run } = v;
+  if (typeof call.tool !== "string" || !TOOL.test(call.tool)) return false;
+  if (call.ops !== undefined && !isCount(call.ops)) return false;
+  // The activity follows from the tool's name here; a caller never sets it.
+  if (call.activity !== undefined) return false;
+  if (run === undefined) return true;
+  if (!isObject(run) || typeof run.runId !== "string" || !RUN_ID.test(run.runId)) return false;
+  if (
+    run.parentRunId !== undefined &&
+    !(typeof run.parentRunId === "string" && RUN_ID.test(run.parentRunId))
+  )
+    return false;
+  return run.label === undefined || (typeof run.label === "string" && run.label.length <= 200);
+}
+
 /** The request a body holds, or nothing when it is not one. */
 export function parseCoordRequest(body: unknown): CoordRequest | undefined {
   if (!isObject(body) || typeof body.op !== "string" || !Object.hasOwn(OPS, body.op))
@@ -115,6 +135,7 @@ export function parseCoordRequest(body: unknown): CoordRequest | undefined {
     !(typeof body.requestId === "string" && REQUEST_ID.test(body.requestId))
   )
     return undefined;
+  if (body.touch !== undefined && !isTouch(body.touch)) return undefined;
   if (!OPS[body.op as CoordOp["op"]](body)) return undefined;
   return body as unknown as CoordRequest;
 }

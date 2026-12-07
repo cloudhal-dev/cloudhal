@@ -5,11 +5,13 @@
 import type { LiveActor, LiveClaimFrame } from "@cloudhal/core-contracts";
 import { describe, expect, it } from "vitest";
 import {
+  applyInRoom,
   type CoordAnswer,
   Coordination,
   type CoordRequest,
   type FrameSender,
   MAILBOX_KEEP_MS,
+  PresenceRoom,
   parseCoordRequest,
   runTree,
   STOPPED_KEEP_MS,
@@ -315,5 +317,33 @@ describe("room API requests and Stop's run tree", () => {
       runTree("run_root01", [{ runId: "run_child1", parentRunId: "run_root01" }, runs[1] as never]),
     ).toEqual(["run_root01", "run_child1", "run_grand1"]);
     expect(runTree("run_other1", runs)).toEqual(["run_other1"]);
+  });
+
+  it("joins a room's presence and coordination: touches ride along, Stop reaches the tree", () => {
+    const c = clock();
+    const room = new PresenceRoom({ siteId: SITE, node: NODE, now: c.now });
+    const coord = new Coordination({
+      siteId: SITE,
+      node: NODE,
+      now: c.now,
+      nextSeq: () => room.nextSeq(),
+      newClaimId: ids("clm"),
+    });
+    const where = { siteId: SITE, node: NODE };
+    const touch = { call: { tool: "claim_work" }, run: { runId: CHILD, parentRunId: ROOT } };
+    const granted = applyInRoom(room, coord, where, { ...claimReq(A2, 1), touch });
+    expect(granted.status).toBe("granted");
+    expect(room.presence().map((p) => p.actor.id)).toEqual([A2.id]);
+    room.join("conn_1", ADA);
+    expect(room.actorOf("conn_1")).toEqual(ADA);
+    expect(room.actorOf("conn_2")).toBeUndefined();
+    const view = applyInRoom(room, coord, where, { actor: ADA, op: "view" });
+    expect(view.room?.presence.map((p) => p.actor.id).sort()).toEqual([A2.id, ADA.id].sort());
+    // Stop names the root only; the room finds the child run and tells its agent.
+    const stopped = applyInRoom(room, coord, where, { actor: ADA, op: "stop", runIds: [ROOT] });
+    expect(stopped).toMatchObject({ status: "stopped", runIds: [ROOT, CHILD] });
+    const after = applyInRoom(room, coord, where, { ...claimReq(A2, 2), touch });
+    expect(after).toMatchObject({ status: "refused", problem: "run_stopped" });
+    expect(after.notices).toEqual([expect.objectContaining({ code: "run_stopped", runId: CHILD })]);
   });
 });

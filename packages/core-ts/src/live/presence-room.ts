@@ -149,6 +149,12 @@ export class PresenceRoom {
     if (options.gone && entry.conns.size === 0) this.#remove(entry);
   }
 
+  /** The person a connection belongs to, as their entry shows them (phase B's claim frames). */
+  actorOf(connId: string): LiveActor | undefined {
+    const conn = this.#conns.get(connId);
+    return conn ? this.#entries.get(conn.actorId)?.actor : undefined;
+  }
+
   /** A heartbeat (or the runtime's last auto-response time) from a connection. */
   heard(connId: string, at = this.#now()): void {
     const conn = this.#conns.get(connId);

@@ -2,7 +2,8 @@
  * Conformance for RFC-0058 §6b.1's session runs (`SqlSessionRuns`, migration `0038_session_runs`),
  * run against better-sqlite3 and Miniflare D1: opening with the derived id, nesting under an open
  * run of the same site only, the plain-text label, the per-credential cap, closing by the opener
- * only, the 30-minute idle close (read lazily, written by `closeIdle`) and the throttled keep-alive.
+ * only, the 30-minute idle close (read lazily, written by `closeIdle`), the throttled keep-alive,
+ * and Stop's run tree (`tree`, `stop`: RFC-0058 §6, phase B3).
  * Every run read back is checked against the contract.
  */
 import { isValid } from "@cloudhal/core-contracts";
@@ -147,6 +148,37 @@ export function describeSessionRunConformance(label: string, factory: ScheduleSt
         endedAt: new Date(idleAt).toISOString(),
       });
       expect(await runs.closeIdle(SITE)).toBe(0);
+    });
+
+    it("reads a run's tree and stops its session runs, once", async () => {
+      const { runs } = await setup();
+      const root = await runs.open({ siteId: SITE, credential: KEY, label: "Launch" });
+      if (!root.ok) throw new Error(root.code);
+      const child = await runs.open({ siteId: SITE, credential: SUB, parentRunId: root.run.id });
+      if (!child.ok) throw new Error(child.code);
+      const grand = await runs.open({ siteId: SITE, credential: SUB, parentRunId: child.run.id });
+      if (!grand.ok) throw new Error(grand.code);
+      const other = await runs.open({ siteId: SITE, credential: KEY });
+      if (!other.ok) throw new Error(other.code);
+      const tree = await runs.tree(SITE, root.run.id);
+      expect(tree.map((n) => n.id)).toEqual([root.run.id, child.run.id, grand.run.id]);
+      expect(tree[1]).toMatchObject({ kind: "session", subjectId: SUB, parentRunId: root.run.id });
+      expect(await runs.tree(OTHER_SITE, root.run.id)).toEqual([]);
+      const ids = tree.map((n) => n.id);
+      expect(await runs.stop(SITE, ids)).toBe(3);
+      expect(await runs.stop(SITE, ids)).toBe(0);
+      const read = await runs.get(grand.run.id);
+      expect(read?.open).toBe(false);
+      expect(read?.run).toMatchObject({ state: "killed", error: { code: "run_stopped" } });
+      expect(isValid("schedule-run", read?.run)).toBe(true);
+      expect((await runs.get(other.run.id))?.open).toBe(true);
+      // Nothing opens under a stopped run.
+      expect(await runs.open({ siteId: SITE, credential: SUB, parentRunId: child.run.id })).toEqual(
+        {
+          ok: false,
+          code: "parent_not_open",
+        },
+      );
     });
   });
 }
