@@ -202,6 +202,10 @@ export function surfaceWrapper(
     // RFC-0053 §3: the form module, only for surfaces with a Form (it skips disabled ones).
     (section.components.some((c) => c.component === "Form")
       ? `<script type="module" src="${clientModule("form").path}"></script>`
+      : "") +
+    // RFC-0053 §1 stage C: the stepper module, only for surfaces with a Stepper.
+    (section.components.some((c) => c.component === "Stepper")
+      ? `<script type="module" src="${clientModule("stepper").path}"></script>`
       : "");
   return [
     `<section class="ch-surface" data-section-id="${escapeHtml(section.id)}" data-kind="surface" data-catalog="${escapeHtml(section.catalog)}"${live ? ` data-ch-surface="${escapeHtml(scope)}"` : ""}>`,

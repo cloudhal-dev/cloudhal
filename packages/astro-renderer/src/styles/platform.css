@@ -2541,6 +2541,76 @@
       cursor: progress;
     }
 
+    :where(.ch-surface, .ch-kit) [data-slot="stepper"] {
+      gap: calc(var(--ch-space-unit, .25rem) * 4);
+      display: grid;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="stepper-steps"]:not([hidden]) {
+      column-gap: calc(var(--ch-space-unit, .25rem) * 4);
+      row-gap: var(--ch-space-unit, .25rem);
+      font-size: .875rem;
+      line-height: var(--tw-leading, calc(1.25 / .875));
+      color: var(--ch-color-text-muted);
+      flex-wrap: wrap;
+      margin: 0;
+      padding: 0;
+      list-style-type: none;
+      display: flex;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="stepper-step"][data-current] {
+      --tw-font-weight: 600;
+      color: var(--ch-color-text);
+      font-weight: 600;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="stepper-status"] {
+      font-size: .875rem;
+      line-height: var(--tw-leading, calc(1.25 / .875));
+      color: var(--ch-color-text-muted);
+      margin: 0;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="stepper-content"] {
+      gap: calc(var(--ch-space-unit, .25rem) * 6);
+      display: grid;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="stepper-content"] > [hidden] {
+      display: none;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="stepper-nav"]:not([hidden]) {
+      gap: calc(var(--ch-space-unit, .25rem) * 2);
+      flex-wrap: wrap;
+      display: flex;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="stepper-back"], :where(.ch-surface, .ch-kit) [data-slot="stepper-next"] {
+      cursor: pointer;
+      border-radius: var(--ch-radius-s, .25rem);
+      border-style: var(--tw-border-style);
+      width: fit-content;
+      padding-inline: calc(var(--ch-space-unit, .25rem) * 4);
+      padding-block: calc(var(--ch-space-unit, .25rem) * 2);
+      --tw-font-weight: 500;
+      border-width: 1px;
+      font-family: inherit;
+      font-weight: 500;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="stepper-back"] {
+      border-color: var(--ch-color-border-strong);
+      background-color: #0000;
+    }
+
+    :where(.ch-surface, .ch-kit) [data-slot="stepper-next"] {
+      color: var(--ch-color-on-brand);
+      background: var(--ch-color-brand);
+      border-color: #0000;
+    }
+
     .ch-radio {
       gap: calc(var(--ch-space-unit, .25rem) * 1.5);
       border-style: var(--tw-border-style);

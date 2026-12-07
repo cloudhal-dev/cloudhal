@@ -284,6 +284,42 @@ button.ch-button--secondary {
   @apply opacity-80;
   cursor: progress;
 }
+/* RFC-0053 §1 stage C (P8d): a Form's steps. Without scripts every step shows and the list,
+   status and buttons stay hidden; the stepper module hides all steps but one (a fieldset's own
+   grid would keep a hidden one drawn, so the hidden rule is the more specific one). */
+:where(.ch-surface, .ch-kit) [data-slot="stepper"] {
+  @apply grid gap-4;
+}
+:where(.ch-surface, .ch-kit) [data-slot="stepper-steps"]:not([hidden]) {
+  @apply m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-zinc-600;
+}
+:where(.ch-surface, .ch-kit) [data-slot="stepper-step"][data-current] {
+  @apply font-semibold text-zinc-900;
+}
+:where(.ch-surface, .ch-kit) [data-slot="stepper-status"] {
+  @apply m-0 text-sm text-zinc-600;
+}
+:where(.ch-surface, .ch-kit) [data-slot="stepper-content"] {
+  @apply grid gap-6;
+}
+:where(.ch-surface, .ch-kit) [data-slot="stepper-content"] > [hidden] {
+  display: none;
+}
+:where(.ch-surface, .ch-kit) [data-slot="stepper-nav"]:not([hidden]) {
+  @apply flex flex-wrap gap-2;
+}
+:where(.ch-surface, .ch-kit) [data-slot="stepper-back"],
+:where(.ch-surface, .ch-kit) [data-slot="stepper-next"] {
+  @apply w-fit cursor-pointer rounded border px-4 py-2 font-medium;
+  font-family: inherit;
+}
+:where(.ch-surface, .ch-kit) [data-slot="stepper-back"] {
+  @apply border-zinc-300 bg-transparent;
+}
+:where(.ch-surface, .ch-kit) [data-slot="stepper-next"] {
+  @apply border-transparent text-(--ch-color-on-brand);
+  background: var(--ch-color-brand);
+}
 .ch-radio {
   @apply m-0 grid min-w-0 gap-1.5 border-0 p-0;
 }

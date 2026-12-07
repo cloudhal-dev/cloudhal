@@ -178,10 +178,10 @@ describe("Form (RFC-0053 §1 stage B)", () => {
       ]).map((c) => (c.id === "root" ? { ...c, children: ["email", "b", "l", "inner"] } : c)),
     );
     expect(out).toContain(
-      '/components/2/component a Form holds only Stack, Grid, Fieldset, Heading, Text and fields: "b" is a Button (the Form draws its own send button)',
+      '/components/2/component a Form holds only Stack, Grid, Fieldset, Heading, Text, Stepper and fields: "b" is a Button (the Form draws its own send button)',
     );
     expect(out).toContain(
-      '/components/3/component a Form holds only Stack, Grid, Fieldset, Heading, Text and fields: "l" is a Link (the Form draws its own send button)',
+      '/components/3/component a Form holds only Stack, Grid, Fieldset, Heading, Text, Stepper and fields: "l" is a Link (the Form draws its own send button)',
     );
     expect(out).toContain("/components/4/component a Form never holds another Form");
   });

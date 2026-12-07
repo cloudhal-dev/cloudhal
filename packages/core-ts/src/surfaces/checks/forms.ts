@@ -3,7 +3,8 @@
  * 1. A field in a Form has a `name`, unique within the Form. Nothing inside a Form is bound or
  *    computed, and nothing has `visible`: the published page is the schema a post is checked
  *    against, so it says everything literally.
- * 2. A Form holds only `Stack`, `Grid`, `Fieldset`, `Heading`, `Text` and fields, 1 to 30 fields,
+ * 2. A Form holds only `Stack`, `Grid`, `Fieldset`, `Heading`, `Text`, `Stepper` (`stepper.ts`)
+ *    and fields, 1 to 30 fields,
  *    and never another Form. It draws its own send button, so no Button, Link or overlay.
  * 3. No box is ticked in advance (`Checkbox`, `Switch`, `CheckboxGroup`).
  * 4. The deny-list (`form-deny-list.ts`): no text of the Form or anything in it, field names
@@ -21,7 +22,14 @@ import { checkNewsletter, type FormField } from "./newsletter.ts";
 /** At most this many fields in one Form (RFC-0053 §1). */
 export const MAX_FORM_FIELDS = 30;
 /** What a Form holds besides its fields. */
-export const FORM_LAYOUT: readonly string[] = ["Stack", "Grid", "Fieldset", "Heading", "Text"];
+export const FORM_LAYOUT: readonly string[] = [
+  "Stack",
+  "Grid",
+  "Fieldset",
+  "Heading",
+  "Text",
+  "Stepper",
+];
 /** Props that hold a path or a closed token, not words a reader reads. */
 const NOT_TEXT = new Set(["autocomplete", "purpose", "privacyHref", "redirect"]);
 /** How deep a prop's value is walked for bindings and words (an option list is two levels). */

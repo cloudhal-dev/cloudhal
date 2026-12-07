@@ -76,6 +76,7 @@ const LATER = [
   "Fieldset",
   "CheckboxGroup",
   "Form",
+  "Stepper",
 ];
 const ORDER = [...ORDER_1_0, ...LATER];
 

@@ -109,7 +109,8 @@ export interface PrimitiveSpec<S = unknown> extends PrimitiveType, CatalogEntryM
     | "ambient"
     | "tabs"
     | "table"
-    | "form";
+    | "form"
+    | "stepper";
   /** Kit-strings keys the renderer prints; checked against `en.ts` in astro-renderer. */
   readonly strings?: readonly string[];
   readonly intent?: PrimitiveIntent;

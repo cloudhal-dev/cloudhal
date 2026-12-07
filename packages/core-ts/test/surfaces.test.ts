@@ -524,7 +524,7 @@ describe("patchPage", () => {
       {
         code: "VALIDATION_FAILED",
         path: "/sections/0/components/0/component",
-        message: `"Hologram" is not in the catalog (blog@1 (${CATALOG_VERSION})). Closest: Form (let readers send a message, a question or a quote request), Columns (set text beside an image or a sidebar), Dialog (show short optional detail over the page, from a Button); get_catalog lists all 62`,
+        message: `"Hologram" is not in the catalog (blog@1 (${CATALOG_VERSION})). Closest: Form (let readers send a message, a question or a quote request), Columns (set text beside an image or a sidebar), Dialog (show short optional detail over the page, from a Button); get_catalog lists all 63`,
         alternatives: ["Form", "Columns", "Dialog"],
         reason: "unknown_component",
       },

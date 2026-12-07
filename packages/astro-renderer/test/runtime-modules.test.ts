@@ -175,6 +175,9 @@ const MODULES: Record<string, Row> = {
       },
     },
   },
+  // RFC-0053 §1 stage C (P8d): a Form's steps, built from runtime-src/stepper.ts; binds by
+  // data-slot only (and the root's data-ch-stepper).
+  stepper: { module: clientModule("stepper"), budget: 1000 },
   embed: {
     module: EMBED_SCRIPT,
     budget: 600,

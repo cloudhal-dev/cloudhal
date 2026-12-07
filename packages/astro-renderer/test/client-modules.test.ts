@@ -49,6 +49,8 @@ const BEFORE: Record<string, readonly string[]> = {
   "358a7c80aa7e": ["toast.1"],
   // RFC-0053 §3 (P7e): a Form's JSON posts with a proof of work.
   ce85c33d63fb: ["form.1"],
+  // RFC-0053 §1 stage C (P8d): a Form's steps.
+  "83d1cf77321b": ["stepper.1"],
 };
 const before = new Map(
   Object.entries(BEFORE).flatMap(([hash, names]) =>

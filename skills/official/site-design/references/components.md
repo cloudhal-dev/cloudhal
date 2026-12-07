@@ -32,6 +32,9 @@ Pick a component by what the reader needs to do, then read its reference (`get_c
 - group related fields under one name, such as an address → **Fieldset**
   - not for: one set of choices → RadioGroup (already a group); a visual box → Card
   - also called: FieldGroup
+- split a long form into a few steps, one at a time → **Stepper**
+  - not for: panels of content to switch between → Tabs; a short form → its fields in a Fieldset or two
+  - also called: FormSteps, Wizard
 
 ## Read
 
