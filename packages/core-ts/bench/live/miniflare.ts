@@ -8,7 +8,7 @@
 import { writeFileSync } from "node:fs";
 import { Miniflare } from "miniflare";
 import { bundleSizes, probeDir } from "./build.ts";
-import { bigWrite, commits, parse, problems, swarm, wsHop } from "./driver.ts";
+import { bigWrite, commits, notes, parse, problems, swarm, wsHop } from "./driver.ts";
 
 const quick = process.argv.includes("--quick");
 const outIndex = process.argv.indexOf("--out");
@@ -52,6 +52,7 @@ try {
   if (!quick)
     await step("swarm200Unconfirmed", () => swarm(t, { agents: 200, log: "unconfirmed" }));
   if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
+  for (const n of notes(report)) console.log(`! ${n}`);
   const failed = problems(report);
   for (const p of failed) console.log(`✗ ${p}`);
   if (failed.length) process.exitCode = 1;

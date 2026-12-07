@@ -382,15 +382,33 @@ export function welcomeBatches(
  * that lost or duplicated a saved word or did not converge. Measurements (latencies, the 2 MB
  * write) are reported, not judged.
  */
+/** §10's target: swarms up to this many agents must converge; larger ones are measured only. */
+export const TARGET_AGENTS = 200;
+
+const full = (s: unknown) => typeof s === "string" && s.split("/")[0] === s.split("/")[1];
+const overTarget = (v: Record<string, unknown>) => Number(v.agents) > TARGET_AGENTS;
+
+/**
+ * Swarms above the target that did not converge. Not failures until #561: on one shared runner
+ * the driver's ten clients (one Node process) can fall behind a room committing ~2,400 ops/s.
+ */
+export function notes(report: Record<string, unknown>): string[] {
+  return Object.entries(report)
+    .filter(([name]) => name.startsWith("swarm"))
+    .map(([name, value]) => [name, value as Record<string, unknown>] as const)
+    .filter(([, v]) => v && !("error" in v) && overTarget(v) && !full(v.converged))
+    .map(([name, v]) => `${name}: converged ${String(v.converged)} (above the target; #561)`);
+}
+
 export function problems(report: Record<string, unknown>): string[] {
   const out: string[] = [];
   for (const [name, value] of Object.entries(report)) {
     const v = value as Record<string, unknown> | undefined;
     if (!v || typeof v !== "object") continue;
-    const full = (s: unknown) => typeof s === "string" && s.split("/")[0] === s.split("/")[1];
+    const gated = name === "handoff" || (name.startsWith("swarm") && !overTarget(v));
     if (name.startsWith("swarm") || name === "handoff") {
       if ("error" in v) out.push(`${name}: ${String(v.error)}`);
-      else if (!full(v.converged)) out.push(`${name}: converged ${String(v.converged)}`);
+      else if (gated && !full(v.converged)) out.push(`${name}: converged ${String(v.converged)}`);
     }
     if (name.startsWith("swarm") && Number(v.errors) > 0) out.push(`${name}: ${v.errors} errors`);
     if (name === "handoff" && (Number(v.lostSaved) > 0 || Number(v.duplicated) > 0))

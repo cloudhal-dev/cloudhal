@@ -13,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ensureBucket } from "../../../cli/src/selfhost/s3.ts";
 import { probeDir } from "./build.ts";
-import { bigWrite, commits, problems, swarm, wsHop } from "./driver.ts";
+import { bigWrite, commits, notes, problems, swarm, wsHop } from "./driver.ts";
 import { handoff } from "./handoff.ts";
 
 const arg = (name: string) => {
@@ -202,6 +202,7 @@ try {
   await step("swarmResync", () => swarm(t, { agents: 20, seconds: 4, keep: 3 }));
   if (!quick)
     await step("swarm200Unconfirmed", () => swarm(t, { agents: 200, log: "unconfirmed" }));
+  for (const n of notes(report)) console.log(`! ${n}`);
   const failed = problems(report);
   for (const p of failed) console.log(`✗ ${p}`);
   if (failed.length) process.exitCode = 1;
