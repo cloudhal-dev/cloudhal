@@ -184,6 +184,10 @@ const MODULES: Record<string, Row> = {
   // RFC-0053 §1 stage C (P8d): a Form's steps, built from runtime-src/stepper.ts; binds by
   // data-slot only (and the root's data-ch-stepper).
   stepper: { module: clientModule("stepper"), budget: 1000 },
+  // RFC-0056 §4 (phase C): the read-only WebMCP tool search_site, built from
+  // runtime-src/agent-tools.ts; loaded where agents.webmcp is on and search answers; binds by
+  // data-ch-agent-tools only and writes nothing into the page. RFC-0056's cap is 1.5 KB.
+  "agent-tools": { module: clientModule("agent-tools"), budget: 1500 },
   embed: {
     module: EMBED_SCRIPT,
     budget: 600,
