@@ -1245,6 +1245,30 @@
       "saved": "Apparence enregistrée",
       "failed": "Impossible d’enregistrer l’apparence"
     },
+    "browserAgents": {
+      "title": "Agents de navigateur",
+      "description": "Une fois activé, les formulaires publiés du site deviennent des outils que les agents de navigateur de vos lecteurs peuvent remplir (le lecteur les vérifie et les envoie toujours lui-même), les pages proposent l’outil en lecture seule search_site et envoient Permissions-Policy: tools=(self).",
+      "legend": "Outils pour les agents de navigateur",
+      "choices": {
+        "deployment": "Suivre le déploiement",
+        "on": "Activé",
+        "off": "Désactivé"
+      },
+      "hints": {
+        "deployment": "Suit le réglage du déploiement (cloudhal.json). Ce site n’a pas de réglage propre.",
+        "on": "Proposer les formulaires et la recherche du site comme outils sur ce site, quel que soit le réglage du déploiement.",
+        "off": "Ne proposer aucun outil sur ce site, quel que soit le réglage du déploiement."
+      },
+      "badges": {
+        "deployment": "Réglage du déploiement",
+        "on": "Activé",
+        "off": "Désactivé"
+      },
+      "publishHint": "Une modification enregistrée s’applique au site lors de la prochaine publication.",
+      "docs": "Sites et agents de navigateur",
+      "saved": "Réglage des agents de navigateur enregistré",
+      "failed": "Impossible d’enregistrer le réglage des agents de navigateur"
+    },
     "collections": {
       "description": "L'emplacement des entrées de chaque collection sur le site. Modifier un préfixe déplace l'adresse de chaque entrée de cette collection ; les anciennes adresses continuent de fonctionner grâce à une redirection permanente. Laissez un champ vide pour la valeur par défaut, le nom de la collection. Les nouvelles adresses sont en ligne à la prochaine publication.",
       "preview": "Les entrées se trouvent à des adresses comme {url}",

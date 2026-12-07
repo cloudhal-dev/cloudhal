@@ -1245,6 +1245,30 @@
       "saved": "Erscheinungsbild gespeichert",
       "failed": "Das Erscheinungsbild konnte nicht gespeichert werden"
     },
+    "browserAgents": {
+      "title": "Browser-Agenten",
+      "description": "Wenn aktiviert, werden die veröffentlichten Formulare der Website zu Tools, die die Browser-Agenten deiner Leser ausfüllen können (die Leser prüfen und senden sie weiterhin selbst), Seiten bieten das schreibgeschützte Tool search_site an und senden Permissions-Policy: tools=(self).",
+      "legend": "Tools für Browser-Agenten",
+      "choices": {
+        "deployment": "Dem Deployment folgen",
+        "on": "An",
+        "off": "Aus"
+      },
+      "hints": {
+        "deployment": "Folgt der Einstellung des Deployments (cloudhal.json). Diese Website hat keine eigene Einstellung.",
+        "on": "Formulare und die Websitesuche auf dieser Website als Tools anbieten, unabhängig vom Deployment.",
+        "off": "Auf dieser Website keine Tools anbieten, unabhängig vom Deployment."
+      },
+      "badges": {
+        "deployment": "Deployment-Einstellung",
+        "on": "An",
+        "off": "Aus"
+      },
+      "publishHint": "Eine gespeicherte Änderung erreicht die Website bei der nächsten Veröffentlichung.",
+      "docs": "Websites und Browser-Agenten",
+      "saved": "Einstellung für Browser-Agenten gespeichert",
+      "failed": "Die Einstellung für Browser-Agenten konnte nicht gespeichert werden"
+    },
     "collections": {
       "description": "Wo die Einträge jeder Sammlung auf der Website liegen. Ein geändertes Präfix verschiebt die Adresse jedes Eintrags dieser Sammlung; alte Adressen funktionieren über eine dauerhafte Weiterleitung weiter. Lass ein Feld leer für den Standard, den Namen der Sammlung selbst. Neue Adressen gehen mit der nächsten Veröffentlichung live.",
       "preview": "Einträge liegen unter Adressen wie {url}",

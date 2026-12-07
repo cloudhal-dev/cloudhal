@@ -3039,6 +3039,54 @@
   "siteSettings.appearance.failed": {
     "en": "Could not save the appearance"
   },
+  "siteSettings.browserAgents.title": {
+    "en": "Browser agents"
+  },
+  "siteSettings.browserAgents.description": {
+    "en": "When on, the site's published forms become tools your readers' browser agents can fill in (the reader still reviews and sends them), pages offer the read-only search_site tool, and pages send Permissions-Policy: tools=(self)."
+  },
+  "siteSettings.browserAgents.legend": {
+    "en": "Tools for browser agents"
+  },
+  "siteSettings.browserAgents.choices.deployment": {
+    "en": "Follow the deployment"
+  },
+  "siteSettings.browserAgents.choices.on": {
+    "en": "On"
+  },
+  "siteSettings.browserAgents.choices.off": {
+    "en": "Off"
+  },
+  "siteSettings.browserAgents.hints.deployment": {
+    "en": "Follows the deployment setting (cloudhal.json). This site has no setting of its own."
+  },
+  "siteSettings.browserAgents.hints.on": {
+    "en": "Offer forms and site search as tools on this site, whatever the deployment says."
+  },
+  "siteSettings.browserAgents.hints.off": {
+    "en": "Offer no tools on this site, whatever the deployment says."
+  },
+  "siteSettings.browserAgents.badges.deployment": {
+    "en": "Deployment setting"
+  },
+  "siteSettings.browserAgents.badges.on": {
+    "en": "On"
+  },
+  "siteSettings.browserAgents.badges.off": {
+    "en": "Off"
+  },
+  "siteSettings.browserAgents.publishHint": {
+    "en": "A saved change reaches the site at its next publish."
+  },
+  "siteSettings.browserAgents.docs": {
+    "en": "Sites and browser agents"
+  },
+  "siteSettings.browserAgents.saved": {
+    "en": "Browser agent setting saved"
+  },
+  "siteSettings.browserAgents.failed": {
+    "en": "Could not save the browser agent setting"
+  },
   "siteSettings.collections.description": {
     "en": "Where each collection's entries live on the site. Changing a prefix moves the address of every entry in that collection; old addresses keep working through a permanent redirect. Leave a field empty for the default, the collection's own name. New addresses go live with the next publish."
   },

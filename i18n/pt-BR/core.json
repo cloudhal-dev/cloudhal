@@ -1245,6 +1245,30 @@
       "saved": "Aparência salva",
       "failed": "Não foi possível salvar a aparência"
     },
+    "browserAgents": {
+      "title": "Agentes de navegador",
+      "description": "Quando ativado, os formulários publicados do site viram ferramentas que os agentes de navegador dos seus leitores podem preencher (o leitor ainda revisa e envia), as páginas oferecem a ferramenta somente leitura search_site e enviam Permissions-Policy: tools=(self).",
+      "legend": "Ferramentas para agentes de navegador",
+      "choices": {
+        "deployment": "Seguir a implantação",
+        "on": "Ativado",
+        "off": "Desativado"
+      },
+      "hints": {
+        "deployment": "Segue a configuração da implantação (cloudhal.json). Este site não tem configuração própria.",
+        "on": "Oferecer formulários e a busca do site como ferramentas neste site, independentemente da implantação.",
+        "off": "Não oferecer nenhuma ferramenta neste site, independentemente da implantação."
+      },
+      "badges": {
+        "deployment": "Configuração da implantação",
+        "on": "Ativado",
+        "off": "Desativado"
+      },
+      "publishHint": "Uma alteração salva chega ao site na próxima publicação.",
+      "docs": "Sites e agentes de navegador",
+      "saved": "Configuração de agentes de navegador salva",
+      "failed": "Não foi possível salvar a configuração de agentes de navegador"
+    },
     "collections": {
       "description": "Onde ficam as entradas de cada coleção no site. Alterar um prefixo move o endereço de todas as entradas dessa coleção; os endereços antigos continuam funcionando por meio de um redirecionamento permanente. Deixe um campo vazio para usar o padrão, o próprio nome da coleção. Os novos endereços entram no ar na próxima publicação.",
       "preview": "As entradas ficam em endereços como {url}",

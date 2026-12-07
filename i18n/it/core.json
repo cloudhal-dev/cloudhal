@@ -1245,6 +1245,30 @@
       "saved": "Aspetto salvato",
       "failed": "Impossibile salvare l’aspetto"
     },
+    "browserAgents": {
+      "title": "Agenti del browser",
+      "description": "Se attivo, i moduli pubblicati del sito diventano strumenti che gli agenti del browser dei tuoi lettori possono compilare (il lettore li controlla e li invia comunque di persona), le pagine offrono lo strumento di sola lettura search_site e inviano Permissions-Policy: tools=(self).",
+      "legend": "Strumenti per gli agenti del browser",
+      "choices": {
+        "deployment": "Segui il deployment",
+        "on": "Attivo",
+        "off": "Disattivo"
+      },
+      "hints": {
+        "deployment": "Segue l’impostazione del deployment (cloudhal.json). Questo sito non ha un’impostazione propria.",
+        "on": "Offri i moduli e la ricerca del sito come strumenti su questo sito, qualunque cosa dica il deployment.",
+        "off": "Non offrire alcuno strumento su questo sito, qualunque cosa dica il deployment."
+      },
+      "badges": {
+        "deployment": "Impostazione del deployment",
+        "on": "Attivo",
+        "off": "Disattivo"
+      },
+      "publishHint": "Una modifica salvata arriva sul sito alla prossima pubblicazione.",
+      "docs": "Siti e agenti del browser",
+      "saved": "Impostazione degli agenti del browser salvata",
+      "failed": "Impossibile salvare l’impostazione degli agenti del browser"
+    },
     "collections": {
       "description": "Dove si trovano sul sito le voci di ogni raccolta. Cambiare un prefisso sposta l'indirizzo di ogni voce di quella raccolta; i vecchi indirizzi continuano a funzionare tramite un reindirizzamento permanente. Lascia un campo vuoto per il valore predefinito, il nome della raccolta stessa. I nuovi indirizzi vanno online con la prossima pubblicazione.",
       "preview": "Le voci si trovano a indirizzi come {url}",

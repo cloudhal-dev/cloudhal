@@ -1245,6 +1245,30 @@
       "saved": "Utseendet har sparats",
       "failed": "Det gick inte att spara utseendet"
     },
+    "browserAgents": {
+      "title": "Webbläsaragenter",
+      "description": "När den är på blir webbplatsens publicerade formulär verktyg som dina läsares webbläsaragenter kan fylla i (läsaren granskar och skickar dem fortfarande själv), sidorna erbjuder det skrivskyddade verktyget search_site och skickar Permissions-Policy: tools=(self).",
+      "legend": "Verktyg för webbläsaragenter",
+      "choices": {
+        "deployment": "Följ installationen",
+        "on": "På",
+        "off": "Av"
+      },
+      "hints": {
+        "deployment": "Följer installationens inställning (cloudhal.json). Den här webbplatsen har ingen egen inställning.",
+        "on": "Erbjud formulär och webbplatssökning som verktyg på den här webbplatsen, oavsett vad installationen säger.",
+        "off": "Erbjud inga verktyg på den här webbplatsen, oavsett vad installationen säger."
+      },
+      "badges": {
+        "deployment": "Installationens inställning",
+        "on": "På",
+        "off": "Av"
+      },
+      "publishHint": "En sparad ändring når webbplatsen vid nästa publicering.",
+      "docs": "Webbplatser och webbläsaragenter",
+      "saved": "Inställningen för webbläsaragenter har sparats",
+      "failed": "Det gick inte att spara inställningen för webbläsaragenter"
+    },
     "collections": {
       "description": "Var varje samlings poster finns på webbplatsen. Om du ändrar ett prefix flyttas adressen för varje post i samlingen; gamla adresser fortsätter att fungera via en permanent omdirigering. Lämna ett fält tomt för standardvärdet, samlingens eget namn. Nya adresser går live vid nästa publicering.",
       "preview": "Posterna finns på adresser som {url}",

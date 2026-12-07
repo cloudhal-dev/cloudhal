@@ -1245,6 +1245,30 @@
       "saved": "Zapisano wygląd",
       "failed": "Nie udało się zapisać wyglądu"
     },
+    "browserAgents": {
+      "title": "Agenci przeglądarki",
+      "description": "Gdy włączone, opublikowane formularze witryny stają się narzędziami, które agenci przeglądarki Twoich czytelników mogą wypełniać (czytelnik nadal sam je sprawdza i wysyła), strony oferują narzędzie tylko do odczytu search_site i wysyłają Permissions-Policy: tools=(self).",
+      "legend": "Narzędzia dla agentów przeglądarki",
+      "choices": {
+        "deployment": "Zgodnie z wdrożeniem",
+        "on": "Włączone",
+        "off": "Wyłączone"
+      },
+      "hints": {
+        "deployment": "Stosuje ustawienie wdrożenia (cloudhal.json). Ta witryna nie ma własnego ustawienia.",
+        "on": "Oferuj formularze i wyszukiwanie w witrynie jako narzędzia w tej witrynie, niezależnie od wdrożenia.",
+        "off": "Nie oferuj żadnych narzędzi w tej witrynie, niezależnie od wdrożenia."
+      },
+      "badges": {
+        "deployment": "Ustawienie wdrożenia",
+        "on": "Włączone",
+        "off": "Wyłączone"
+      },
+      "publishHint": "Zapisana zmiana trafi do witryny przy następnej publikacji.",
+      "docs": "Witryny i agenci przeglądarki",
+      "saved": "Zapisano ustawienie agentów przeglądarki",
+      "failed": "Nie udało się zapisać ustawienia agentów przeglądarki"
+    },
     "collections": {
       "description": "Gdzie na stronie znajdują się wpisy każdej kolekcji. Zmiana prefiksu przenosi adres każdego wpisu w tej kolekcji; stare adresy nadal działają dzięki stałemu przekierowaniu. Zostaw pole puste, aby użyć domyślnego, czyli nazwy samej kolekcji. Nowe adresy zaczną działać po następnej publikacji.",
       "preview": "Wpisy są pod adresami takimi jak {url}",

@@ -1245,6 +1245,30 @@
       "saved": "Tampilan disimpan",
       "failed": "Tampilan tidak dapat disimpan"
     },
+    "browserAgents": {
+      "title": "Agen browser",
+      "description": "Saat aktif, formulir situs yang diterbitkan menjadi alat yang dapat diisi oleh agen browser pembaca Anda (pembaca tetap meninjau dan mengirimkannya sendiri), halaman menawarkan alat baca-saja search_site dan mengirim Permissions-Policy: tools=(self).",
+      "legend": "Alat untuk agen browser",
+      "choices": {
+        "deployment": "Ikuti deployment",
+        "on": "Aktif",
+        "off": "Nonaktif"
+      },
+      "hints": {
+        "deployment": "Mengikuti pengaturan deployment (cloudhal.json). Situs ini tidak memiliki pengaturan sendiri.",
+        "on": "Tawarkan formulir dan pencarian situs sebagai alat di situs ini, apa pun pengaturan deployment.",
+        "off": "Jangan tawarkan alat apa pun di situs ini, apa pun pengaturan deployment."
+      },
+      "badges": {
+        "deployment": "Pengaturan deployment",
+        "on": "Aktif",
+        "off": "Nonaktif"
+      },
+      "publishHint": "Perubahan yang disimpan sampai ke situs pada penerbitan berikutnya.",
+      "docs": "Situs dan agen browser",
+      "saved": "Pengaturan agen browser disimpan",
+      "failed": "Tidak dapat menyimpan pengaturan agen browser"
+    },
     "collections": {
       "description": "Tempat entri setiap koleksi berada di situs. Mengubah awalan memindahkan alamat setiap entri dalam koleksi itu; alamat lama tetap berfungsi melalui pengalihan permanen. Biarkan kolom kosong untuk bawaan, yaitu nama koleksi itu sendiri. Alamat baru tayang pada publikasi berikutnya.",
       "preview": "Entri berada di alamat seperti {url}",

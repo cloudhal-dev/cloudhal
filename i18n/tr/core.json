@@ -1245,6 +1245,30 @@
       "saved": "Görünüm kaydedildi",
       "failed": "Görünüm kaydedilemedi"
     },
+    "browserAgents": {
+      "title": "Tarayıcı agent'ları",
+      "description": "Açıkken sitenin yayımlanmış formları, okurlarının tarayıcı agent'larının doldurabileceği araçlara dönüşür (okur yine de formu gözden geçirip kendisi gönderir), sayfalar salt okunur search_site aracını sunar ve Permissions-Policy: tools=(self) gönderir.",
+      "legend": "Tarayıcı agent'ları için araçlar",
+      "choices": {
+        "deployment": "Kurulumu izle",
+        "on": "Açık",
+        "off": "Kapalı"
+      },
+      "hints": {
+        "deployment": "Kurulumun ayarını (cloudhal.json) izler. Bu sitenin kendine ait bir ayarı yok.",
+        "on": "Kurulum ne derse desin, bu sitede formları ve site aramasını araç olarak sun.",
+        "off": "Kurulum ne derse desin, bu sitede hiçbir araç sunma."
+      },
+      "badges": {
+        "deployment": "Kurulum ayarı",
+        "on": "Açık",
+        "off": "Kapalı"
+      },
+      "publishHint": "Kaydedilen değişiklik siteye bir sonraki yayında ulaşır.",
+      "docs": "Siteler ve tarayıcı agent'ları",
+      "saved": "Tarayıcı agent'ı ayarı kaydedildi",
+      "failed": "Tarayıcı agent'ı ayarı kaydedilemedi"
+    },
     "collections": {
       "description": "Her koleksiyonun girdilerinin sitede nerede durduğu. Bir öneki değiştirmek o koleksiyondaki her girdinin adresini taşır; eski adresler kalıcı bir yönlendirmeyle çalışmaya devam eder. Varsayılan için, yani koleksiyonun kendi adı için alanı boş bırak. Yeni adresler bir sonraki yayında canlıya çıkar.",
       "preview": "Girdiler {url} gibi adreslerde duruyor",
