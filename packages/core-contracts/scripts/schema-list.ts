@@ -49,4 +49,16 @@ export const INDEX_EXPORTS: Partial<Record<RootSchemaName, readonly string[]>> =
   "release-yank-list": ["ReleaseYankList"],
 };
 
+/**
+ * `$defs` a root's module declares although nothing in the root references them: json-schema-to-
+ * typescript emits only what the root reaches (its `unreachableDefinitions` does nothing for a
+ * root that is a `oneOf`), so gen-ts compiles each from the root's `$defs` and adds the
+ * declarations the module lacks. RFC-0058 B4a: `LiveNotices` is what MCP replies on a live node
+ * carry (`notices[]`, the tools' output schemas), not part of a frame. Typify emits every `$defs`
+ * entry already.
+ */
+export const EMIT_DEFS: Partial<Record<RootSchemaName, readonly string[]>> = {
+  "live-frame": ["LiveNotices"],
+};
+
 export const COMMON_SCHEMA = "common";

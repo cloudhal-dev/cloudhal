@@ -436,3 +436,82 @@ export interface LiveIssue {
    */
   holders?: LiveActor[];
 }
+/**
+ * RFC-0058 §6, §6a: something about a node an agent or a client must act on, by `code`. MCP replies on a live node carry these in `structuredContent.notices[]`; a room sends the same fields in a `notice` frame. Filled by the server only, never agent-written prose.
+ */
+export type LiveNotice =
+  | LivePreemptedNotice
+  | LiveClaimGrantedNotice
+  | LiveSlowDownNotice
+  | LiveDowngradedNotice
+  | LiveRunStoppedNotice
+  | LiveTakenOverNotice
+  | LiveClaimExpiredNotice;
+/**
+ * RFC-0058 §6: the notices an MCP reply on a live node carries in `structuredContent.notices[]` (phase B4a).
+ *
+ * @maxItems 50
+ */
+export type LiveNotices = LiveNotice[];
+/**
+ * A person's steps touched blocks inside the agent's claim; that part of the claim ended. Re-read before writing those blocks again.
+ */
+export interface LivePreemptedNotice {
+  code: "preempted";
+  claimId: LiveClaimId;
+  /**
+   * @minItems 1
+   * @maxItems 1000
+   */
+  blocks: [LiveBlockId, ...LiveBlockId[]];
+  by: LiveActor;
+}
+/**
+ * A queued claim (`claim_work {wait: true}`) was granted (§6a.4).
+ */
+export interface LiveClaimGrantedNotice {
+  code: "claim_granted";
+  claimId: LiveClaimId;
+}
+/**
+ * Over a frame limit or the agent's op budget (§6a.7): wait `retryAfterMs` before the next write. Not an error.
+ */
+export interface LiveSlowDownNotice {
+  code: "slow_down";
+  retryAfterMs: number;
+}
+/**
+ * An `apply` became a proposal (§6), for `reason`. `holders` are the people (or the others present) it gave way to.
+ */
+export interface LiveDowngradedNotice {
+  code: "downgraded_to_proposal";
+  reason: LiveDowngradeReason;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  holders: [LiveActor, ...LiveActor[]];
+}
+/**
+ * Someone pressed Stop on the run (§6): its claims ended and its further writes are refused. What it already applied stays for review.
+ */
+export interface LiveRunStoppedNotice {
+  code: "run_stopped";
+  runId: LiveRunId;
+  by?: LiveActor;
+}
+/**
+ * An editor or above took over the claim (§6): it ended, and `by` holds its scope now. Sent to the holder and its principal. Re-read before writing that scope again.
+ */
+export interface LiveTakenOverNotice {
+  code: "taken_over";
+  claimId: LiveClaimId;
+  by: LiveActor;
+}
+/**
+ * The claim expired without activity; a work item it took is `planned` again.
+ */
+export interface LiveClaimExpiredNotice {
+  code: "claim_expired";
+  claimId: LiveClaimId;
+}

@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compile } from "json-schema-to-typescript";
 import { writeBundled } from "./bundle.ts";
-import { INDEX_EXPORTS, ROOT_SCHEMAS } from "./schema-list.ts";
+import { EMIT_DEFS, INDEX_EXPORTS, ROOT_SCHEMAS } from "./schema-list.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = path.resolve(here, "../src/generated");
@@ -19,6 +19,45 @@ const BANNER = `/* eslint-disable */
  * Source: packages/core-contracts/schemas/*.schema.json  (run \`pnpm gen\`)
  */
 `;
+
+const OPTIONS = {
+  additionalProperties: false,
+  strictIndexSignatures: true,
+  declareExternallyReferenced: true,
+  unreachableDefinitions: true,
+  style: { semi: true, singleQuote: false, trailingComma: "all", printWidth: 100 },
+} as const;
+
+const declaredIn = (ts: string) =>
+  [...ts.matchAll(/^export (?:interface|type) (\w+)/gm)].map((m) => m[1] as string);
+
+/**
+ * The declarations of `EMIT_DEFS[name]` (and what they reach) that `ts` lacks, compiled from the
+ * root's `$defs`: top-level declarations, each with the doc comment above it.
+ */
+async function emittedDefs(name: string, schema: Record<string, unknown>, ts: string) {
+  const have = new Set(declaredIn(ts));
+  const out: string[] = [];
+  for (const def of EMIT_DEFS[name as keyof typeof EMIT_DEFS] ?? []) {
+    // biome-ignore lint/suspicious/noExplicitAny: json-schema-to-typescript's JSONSchema4 typing
+    const aux = await compile({ $defs: schema.$defs, $ref: `#/$defs/${def}` } as any, def, {
+      ...OPTIONS,
+      bannerComment: "",
+    });
+    if (!declaredIn(aux).includes(def)) throw new Error(`EMIT_DEFS: ${name} has no ${def}`);
+    // Top-level declarations start at column 0; a doc comment belongs to the one below it.
+    const chunks = aux.split(/^(?=\/\*\*|export )/m);
+    for (let i = 0; i < chunks.length; i++) {
+      let chunk = chunks[i] as string;
+      if (chunk.startsWith("/**") && chunks[i + 1]?.startsWith("export ")) chunk += chunks[++i];
+      const id = declaredIn(chunk)[0];
+      if (!id || have.has(id)) continue;
+      have.add(id);
+      out.push(chunk.trimEnd());
+    }
+  }
+  return out.length ? `${ts.trimEnd()}\n${out.join("\n")}\n` : ts;
+}
 
 const bundled = await writeBundled();
 await mkdir(OUT_DIR, { recursive: true });
@@ -32,19 +71,11 @@ for (const name of ROOT_SCHEMAS) {
   const schema = bundled.get(name);
   if (!schema) throw new Error(`missing bundled schema ${name}`);
   // biome-ignore lint/suspicious/noExplicitAny: json-schema-to-typescript's JSONSchema4 typing is looser than ours
-  const ts = await compile(schema as any, name, {
-    bannerComment: BANNER,
-    additionalProperties: false,
-    strictIndexSignatures: true,
-    declareExternallyReferenced: true,
-    unreachableDefinitions: true,
-    style: { semi: true, singleQuote: false, trailingComma: "all", printWidth: 100 },
-  });
+  const compiled = await compile(schema as any, name, { ...OPTIONS, bannerComment: BANNER });
+  const ts = await emittedDefs(name, schema as Record<string, unknown>, compiled);
   await writeFile(path.join(OUT_DIR, `${name}.ts`), ts);
   const names: string[] = [];
-  const declared = [...ts.matchAll(/^export (?:interface|type) (\w+)/gm)].map(
-    (m) => m[1] as string,
-  );
+  const declared = declaredIn(ts);
   const only = INDEX_EXPORTS[name];
   for (const id of only ?? []) {
     if (!declared.includes(id)) throw new Error(`INDEX_EXPORTS: ${name} declares no ${id}`);
