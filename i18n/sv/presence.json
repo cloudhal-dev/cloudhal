@@ -1,0 +1,68 @@
+{
+  "here": "Också här",
+  "rowHere": "Här nu",
+  "more": "+{count, number}",
+  "moreLabel": "{count, plural, one {# till} other {# till}}: {names}",
+  "person": "{name} · {activity}",
+  "agent": "{name} åt {principal} · {mode} · {activity}",
+  "agentNoPrincipal": "{name} · {mode} · {activity}",
+  "activity": {
+    "viewing": "Tittar",
+    "editing": "Redigerar",
+    "reviewing": "Granskar",
+    "drafting": "Skriver utkast",
+    "waiting_approval": "Väntar på godkännande",
+    "idle": "Borta",
+    "stalled": "Svarar inte"
+  },
+  "status": {
+    "live": "Live",
+    "reconnecting": "Ansluter igen…",
+    "offline": "Offline",
+    "reload": "Ladda om för att vara live"
+  },
+  "statusHint": {
+    "live": "Du ser direkt vem mer som är här.",
+    "reconnecting": "Försöker nå liverummet igen. Dina ändringar sparas som vanligt.",
+    "offline": "Liverummet går inte att nå. Dina ändringar sparas som vanligt; Studio fortsätter försöka.",
+    "reload": "Studio har uppdaterats. Ladda om sidan för att se vem mer som är här."
+  },
+  "now": {
+    "title": "Nu",
+    "empty": "Ingen annan arbetar med den här webbplatsen just nu.",
+    "who": "Vem",
+    "where": "Var",
+    "agents": "{count, plural, one {# agent} other {# agenter}}",
+    "run": "Körning {id}",
+    "places": "{count, plural, one {# plats till} other {# platser till}}",
+    "node": {
+      "entry": "En post",
+      "page": "En sida",
+      "menu": "Navigering",
+      "term": "En kategori eller tagg",
+      "site": "Webbplatsinställningar"
+    }
+  },
+  "settings": {
+    "title": "Live-närvaro",
+    "description": "Visar vem mer, person eller agent, som är på en sida eller artikel, i listorna och på översikten. Inget av det sparas, och sparandet fungerar som förut.",
+    "legend": "Live-närvaro",
+    "choices": {
+      "off": "Av",
+      "presence": "Visa vem som är här"
+    },
+    "hints": {
+      "off": "Studio fungerar som förut: ingen liveanslutning, ingens närvaro visas.",
+      "presence": "Redigerare, listor och översikten visar personer och agenter medan de arbetar. Agenter visar alltid vem de agerar åt och sitt läge; e-postadresser visas aldrig."
+    },
+    "badges": {
+      "off": "Av",
+      "presence": "På"
+    },
+    "saved": "Live-närvaro sparad",
+    "failed": "Live-närvaro sparades inte",
+    "noAccessTitle": "Bara administratörer ändrar live-närvaro",
+    "unavailableTitle": "Live-närvaro finns inte på den här servern",
+    "unavailableDescription": "Den här Cloudhal-servern har inga liverum. Studio fungerar som förut, utan närvaro."
+  }
+}

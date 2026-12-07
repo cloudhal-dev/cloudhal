@@ -1,0 +1,68 @@
+{
+  "here": "Também aqui",
+  "rowHere": "Aqui agora",
+  "more": "+{count, number}",
+  "moreLabel": "{count, plural, one {mais #} many {mais #} other {mais #}}: {names}",
+  "person": "{name} · {activity}",
+  "agent": "{name} para {principal} · {mode} · {activity}",
+  "agentNoPrincipal": "{name} · {mode} · {activity}",
+  "activity": {
+    "viewing": "Visualizando",
+    "editing": "Editando",
+    "reviewing": "Revisando",
+    "drafting": "Rascunhando",
+    "waiting_approval": "Aguardando aprovação",
+    "idle": "Ausente",
+    "stalled": "Sem resposta"
+  },
+  "status": {
+    "live": "Ao vivo",
+    "reconnecting": "Reconectando…",
+    "offline": "Offline",
+    "reload": "Recarregue para continuar ao vivo"
+  },
+  "statusHint": {
+    "live": "Você vê na hora quem mais está aqui.",
+    "reconnecting": "Tentando alcançar a sala ao vivo de novo. Suas alterações continuam sendo salvas como sempre.",
+    "offline": "Não foi possível alcançar a sala ao vivo. Suas alterações continuam sendo salvas como sempre; o Studio continua tentando.",
+    "reload": "O Studio foi atualizado. Recarregue a página para ver quem mais está aqui."
+  },
+  "now": {
+    "title": "Agora",
+    "empty": "Ninguém mais está trabalhando neste site agora.",
+    "who": "Quem",
+    "where": "Onde",
+    "agents": "{count, plural, one {# agente} many {# agentes} other {# agentes}}",
+    "run": "Execução {id}",
+    "places": "{count, plural, one {mais # lugar} many {mais # lugares} other {mais # lugares}}",
+    "node": {
+      "entry": "Uma entrada",
+      "page": "Uma página",
+      "menu": "Navegação",
+      "term": "Uma categoria ou tag",
+      "site": "Configurações do site"
+    }
+  },
+  "settings": {
+    "title": "Presença ao vivo",
+    "description": "Mostra quem mais, pessoa ou agente, está em uma página ou artigo, nas listas e no painel. Nada disso é armazenado, e salvar continua funcionando como antes.",
+    "legend": "Presença ao vivo",
+    "choices": {
+      "off": "Desativada",
+      "presence": "Mostrar quem está aqui"
+    },
+    "hints": {
+      "off": "O Studio funciona como antes: sem conexão ao vivo, a presença de ninguém é mostrada.",
+      "presence": "Editores, listas e o painel mostram pessoas e agentes enquanto trabalham. Os agentes sempre mostram para quem agem e seu modo; e-mails nunca aparecem."
+    },
+    "badges": {
+      "off": "Desativada",
+      "presence": "Ativada"
+    },
+    "saved": "Presença ao vivo salva",
+    "failed": "A presença ao vivo não foi salva",
+    "noAccessTitle": "Só administradores alteram a presença ao vivo",
+    "unavailableTitle": "A presença ao vivo não está disponível neste servidor",
+    "unavailableDescription": "Este servidor Cloudhal não tem salas ao vivo. O Studio funciona como antes, sem presença."
+  }
+}

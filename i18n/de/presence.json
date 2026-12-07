@@ -1,0 +1,68 @@
+{
+  "here": "Auch hier",
+  "rowHere": "Gerade hier",
+  "more": "+{count, number}",
+  "moreLabel": "{count, plural, one {# weitere} other {# weitere}}: {names}",
+  "person": "{name} · {activity}",
+  "agent": "{name} für {principal} · {mode} · {activity}",
+  "agentNoPrincipal": "{name} · {mode} · {activity}",
+  "activity": {
+    "viewing": "Sieht zu",
+    "editing": "Bearbeitet",
+    "reviewing": "Prüft",
+    "drafting": "Entwirft",
+    "waiting_approval": "Wartet auf Freigabe",
+    "idle": "Abwesend",
+    "stalled": "Reagiert nicht"
+  },
+  "status": {
+    "live": "Live",
+    "reconnecting": "Verbinde neu…",
+    "offline": "Offline",
+    "reload": "Neu laden, um live zu bleiben"
+  },
+  "statusHint": {
+    "live": "Du siehst sofort, wer sonst hier ist.",
+    "reconnecting": "Der Live-Raum wird erneut erreicht. Deine Änderungen werden weiter wie gewohnt gespeichert.",
+    "offline": "Der Live-Raum ist nicht erreichbar. Deine Änderungen werden weiter wie gewohnt gespeichert; Studio versucht es weiter.",
+    "reload": "Studio wurde aktualisiert. Lade die Seite neu, um zu sehen, wer sonst hier ist."
+  },
+  "now": {
+    "title": "Jetzt",
+    "empty": "Gerade arbeitet niemand sonst an dieser Website.",
+    "who": "Wer",
+    "where": "Wo",
+    "agents": "{count, plural, one {# Agent} other {# Agenten}}",
+    "run": "Lauf {id}",
+    "places": "{count, plural, one {# weiterer Ort} other {# weitere Orte}}",
+    "node": {
+      "entry": "Ein Eintrag",
+      "page": "Eine Seite",
+      "menu": "Navigation",
+      "term": "Eine Kategorie oder ein Schlagwort",
+      "site": "Website-Einstellungen"
+    }
+  },
+  "settings": {
+    "title": "Live-Präsenz",
+    "description": "Zeigt, wer sonst – Person oder Agent – auf einer Seite oder einem Artikel ist, in den Listen und auf dem Dashboard. Nichts davon wird gespeichert, und das Speichern funktioniert wie bisher.",
+    "legend": "Live-Präsenz",
+    "choices": {
+      "off": "Aus",
+      "presence": "Zeigen, wer hier ist"
+    },
+    "hints": {
+      "off": "Studio arbeitet wie bisher: keine Live-Verbindung, niemandes Präsenz wird angezeigt.",
+      "presence": "Editoren, Listen und das Dashboard zeigen Personen und Agenten bei der Arbeit. Agenten zeigen immer, für wen sie handeln und in welchem Modus; E-Mail-Adressen erscheinen nie."
+    },
+    "badges": {
+      "off": "Aus",
+      "presence": "An"
+    },
+    "saved": "Live-Präsenz gespeichert",
+    "failed": "Live-Präsenz wurde nicht gespeichert",
+    "noAccessTitle": "Nur Administratoren ändern die Live-Präsenz",
+    "unavailableTitle": "Live-Präsenz ist auf diesem Server nicht verfügbar",
+    "unavailableDescription": "Dieser Cloudhal-Server hat keine Live-Räume. Studio arbeitet wie bisher, ohne Präsenz."
+  }
+}

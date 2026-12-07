@@ -1,0 +1,68 @@
+{
+  "here": "Ook hier",
+  "rowHere": "Nu hier",
+  "more": "+{count, number}",
+  "moreLabel": "{count, plural, one {nog #} other {nog #}}: {names}",
+  "person": "{name} · {activity}",
+  "agent": "{name} voor {principal} · {mode} · {activity}",
+  "agentNoPrincipal": "{name} · {mode} · {activity}",
+  "activity": {
+    "viewing": "Bekijkt",
+    "editing": "Bewerkt",
+    "reviewing": "Beoordeelt",
+    "drafting": "Schrijft concept",
+    "waiting_approval": "Wacht op goedkeuring",
+    "idle": "Afwezig",
+    "stalled": "Reageert niet"
+  },
+  "status": {
+    "live": "Live",
+    "reconnecting": "Opnieuw verbinden…",
+    "offline": "Offline",
+    "reload": "Herlaad om live te blijven"
+  },
+  "statusHint": {
+    "live": "Je ziet direct wie er nog meer is.",
+    "reconnecting": "De liveruimte wordt opnieuw bereikt. Je wijzigingen worden gewoon opgeslagen.",
+    "offline": "De liveruimte is niet bereikbaar. Je wijzigingen worden gewoon opgeslagen; Studio blijft het proberen.",
+    "reload": "Studio is bijgewerkt. Herlaad de pagina om te zien wie er nog meer is."
+  },
+  "now": {
+    "title": "Nu",
+    "empty": "Niemand anders werkt op dit moment aan deze site.",
+    "who": "Wie",
+    "where": "Waar",
+    "agents": "{count, plural, one {# agent} other {# agents}}",
+    "run": "Uitvoering {id}",
+    "places": "{count, plural, one {nog # plek} other {nog # plekken}}",
+    "node": {
+      "entry": "Een item",
+      "page": "Een pagina",
+      "menu": "Navigatie",
+      "term": "Een categorie of tag",
+      "site": "Site-instellingen"
+    }
+  },
+  "settings": {
+    "title": "Live aanwezigheid",
+    "description": "Laat zien wie er nog meer, persoon of agent, op een pagina of artikel is, in de lijsten en op het dashboard. Er wordt niets van bewaard, en opslaan werkt zoals voorheen.",
+    "legend": "Live aanwezigheid",
+    "choices": {
+      "off": "Uit",
+      "presence": "Laten zien wie er is"
+    },
+    "hints": {
+      "off": "Studio werkt zoals voorheen: geen liveverbinding, niemands aanwezigheid wordt getoond.",
+      "presence": "Editors, lijsten en het dashboard tonen mensen en agents terwijl ze werken. Agents tonen altijd namens wie ze handelen en hun modus; e-mailadressen worden nooit getoond."
+    },
+    "badges": {
+      "off": "Uit",
+      "presence": "Aan"
+    },
+    "saved": "Live aanwezigheid opgeslagen",
+    "failed": "Live aanwezigheid is niet opgeslagen",
+    "noAccessTitle": "Alleen beheerders wijzigen live aanwezigheid",
+    "unavailableTitle": "Live aanwezigheid is niet beschikbaar op deze server",
+    "unavailableDescription": "Deze Cloudhal-server heeft geen liveruimtes. Studio werkt zoals voorheen, zonder aanwezigheid."
+  }
+}

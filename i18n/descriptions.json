@@ -4200,6 +4200,15 @@
   "tools.pause_automation": {
     "en": "Pause an automation"
   },
+  "tools.open_run": {
+    "en": "Open a session run"
+  },
+  "tools.close_run": {
+    "en": "Close a session run"
+  },
+  "tools.get_activity": {
+    "en": "Get activity"
+  },
   "tools.get_mode": {
     "en": "Get mode"
   },
@@ -14584,6 +14593,150 @@
   },
   "oauthConsent.deny": {
     "en": "Deny"
+  },
+  "presence.here": {
+    "en": "Also here"
+  },
+  "presence.rowHere": {
+    "en": "Here now"
+  },
+  "presence.more": {
+    "en": "+{count, number}"
+  },
+  "presence.moreLabel": {
+    "en": "{count, plural, one {# more} other {# more}}: {names}"
+  },
+  "presence.person": {
+    "en": "{name} · {activity}"
+  },
+  "presence.agent": {
+    "en": "{name} for {principal} · {mode} · {activity}"
+  },
+  "presence.agentNoPrincipal": {
+    "en": "{name} · {mode} · {activity}"
+  },
+  "presence.activity.viewing": {
+    "en": "Viewing"
+  },
+  "presence.activity.editing": {
+    "en": "Editing"
+  },
+  "presence.activity.reviewing": {
+    "en": "Reviewing"
+  },
+  "presence.activity.drafting": {
+    "en": "Drafting"
+  },
+  "presence.activity.waiting_approval": {
+    "en": "Waiting for approval"
+  },
+  "presence.activity.idle": {
+    "en": "Away"
+  },
+  "presence.activity.stalled": {
+    "en": "Not responding"
+  },
+  "presence.status.live": {
+    "en": "Live"
+  },
+  "presence.status.reconnecting": {
+    "en": "Reconnecting…"
+  },
+  "presence.status.offline": {
+    "en": "Offline"
+  },
+  "presence.status.reload": {
+    "en": "Reload to stay live"
+  },
+  "presence.statusHint.live": {
+    "en": "You see who else is here as it happens."
+  },
+  "presence.statusHint.reconnecting": {
+    "en": "Trying to reach the live room again. Your changes still save as usual."
+  },
+  "presence.statusHint.offline": {
+    "en": "The live room can't be reached. Your changes still save as usual; Studio keeps trying."
+  },
+  "presence.statusHint.reload": {
+    "en": "Studio was updated. Reload the page to see who else is here."
+  },
+  "presence.now.title": {
+    "en": "Now"
+  },
+  "presence.now.empty": {
+    "en": "Nobody else is working on this site right now."
+  },
+  "presence.now.who": {
+    "en": "Who"
+  },
+  "presence.now.where": {
+    "en": "Where"
+  },
+  "presence.now.agents": {
+    "en": "{count, plural, one {# agent} other {# agents}}"
+  },
+  "presence.now.run": {
+    "en": "Run {id}"
+  },
+  "presence.now.places": {
+    "en": "{count, plural, one {# more place} other {# more places}}"
+  },
+  "presence.now.node.entry": {
+    "en": "An entry"
+  },
+  "presence.now.node.page": {
+    "en": "A page"
+  },
+  "presence.now.node.menu": {
+    "en": "Navigation"
+  },
+  "presence.now.node.term": {
+    "en": "A category or tag"
+  },
+  "presence.now.node.site": {
+    "en": "Site settings"
+  },
+  "presence.settings.title": {
+    "en": "Live presence"
+  },
+  "presence.settings.description": {
+    "en": "Show who else, person or agent, is on a page or article, in the lists and on the dashboard. Nothing about it is stored, and saving still works as before."
+  },
+  "presence.settings.legend": {
+    "en": "Live presence"
+  },
+  "presence.settings.choices.off": {
+    "en": "Off"
+  },
+  "presence.settings.choices.presence": {
+    "en": "Show who's here"
+  },
+  "presence.settings.hints.off": {
+    "en": "Studio works as before: no live connection, nobody's presence is shown."
+  },
+  "presence.settings.hints.presence": {
+    "en": "Editors, lists and the dashboard show people and agents as they work. Agents always show whom they act for and their mode; emails never show."
+  },
+  "presence.settings.badges.off": {
+    "en": "Off"
+  },
+  "presence.settings.badges.presence": {
+    "en": "On"
+  },
+  "presence.settings.saved": {
+    "en": "Live presence saved"
+  },
+  "presence.settings.failed": {
+    "en": "Live presence wasn't saved"
+  },
+  "presence.settings.noAccessTitle": {
+    "en": "Only administrators change live presence"
+  },
+  "presence.settings.unavailableTitle": {
+    "en": "Live presence isn't available on this server"
+  },
+  "presence.settings.unavailableDescription": {
+    "en": "This Cloudhal server has no live rooms. Studio works as before, without presence."
   },
   "readers.title": {
     "en": "Readers"

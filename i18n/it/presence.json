@@ -1,0 +1,68 @@
+{
+  "here": "Anche qui",
+  "rowHere": "Qui ora",
+  "more": "+{count, number}",
+  "moreLabel": "{count, plural, one {altri #} many {altri #} other {altri #}}: {names}",
+  "person": "{name} · {activity}",
+  "agent": "{name} per {principal} · {mode} · {activity}",
+  "agentNoPrincipal": "{name} · {mode} · {activity}",
+  "activity": {
+    "viewing": "Sta guardando",
+    "editing": "Sta modificando",
+    "reviewing": "Sta revisionando",
+    "drafting": "Sta scrivendo una bozza",
+    "waiting_approval": "In attesa di approvazione",
+    "idle": "Assente",
+    "stalled": "Non risponde"
+  },
+  "status": {
+    "live": "Live",
+    "reconnecting": "Riconnessione…",
+    "offline": "Offline",
+    "reload": "Ricarica per restare live"
+  },
+  "statusHint": {
+    "live": "Vedi subito chi altro è qui.",
+    "reconnecting": "Nuovo tentativo di raggiungere la stanza live. Le tue modifiche si salvano comunque come sempre.",
+    "offline": "La stanza live non è raggiungibile. Le tue modifiche si salvano comunque come sempre; Studio continua a provare.",
+    "reload": "Studio è stato aggiornato. Ricarica la pagina per vedere chi altro è qui."
+  },
+  "now": {
+    "title": "Ora",
+    "empty": "Nessun altro sta lavorando a questo sito in questo momento.",
+    "who": "Chi",
+    "where": "Dove",
+    "agents": "{count, plural, one {# agente} many {# agenti} other {# agenti}}",
+    "run": "Esecuzione {id}",
+    "places": "{count, plural, one {# altro posto} many {altri # posti} other {altri # posti}}",
+    "node": {
+      "entry": "Una voce",
+      "page": "Una pagina",
+      "menu": "Navigazione",
+      "term": "Una categoria o un tag",
+      "site": "Impostazioni del sito"
+    }
+  },
+  "settings": {
+    "title": "Presenza live",
+    "description": "Mostra chi altro, persona o agente, è su una pagina o un articolo, negli elenchi e nella dashboard. Non viene salvato nulla, e il salvataggio funziona come prima.",
+    "legend": "Presenza live",
+    "choices": {
+      "off": "Disattivata",
+      "presence": "Mostra chi è qui"
+    },
+    "hints": {
+      "off": "Studio funziona come prima: nessuna connessione live, non viene mostrata la presenza di nessuno.",
+      "presence": "Editor, elenchi e dashboard mostrano persone e agenti mentre lavorano. Gli agenti mostrano sempre per chi agiscono e la loro modalità; le email non compaiono mai."
+    },
+    "badges": {
+      "off": "Disattivata",
+      "presence": "Attiva"
+    },
+    "saved": "Presenza live salvata",
+    "failed": "Presenza live non salvata",
+    "noAccessTitle": "Solo gli amministratori modificano la presenza live",
+    "unavailableTitle": "La presenza live non è disponibile su questo server",
+    "unavailableDescription": "Questo server Cloudhal non ha stanze live. Studio funziona come prima, senza presenza."
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "here": "Również tutaj",
+  "rowHere": "Teraz tutaj",
+  "more": "+{count, number}",
+  "moreLabel": "{count, plural, one {jeszcze #} few {jeszcze #} many {jeszcze #} other {jeszcze #}}: {names}",
+  "person": "{name} · {activity}",
+  "agent": "{name} w imieniu: {principal} · {mode} · {activity}",
+  "agentNoPrincipal": "{name} · {mode} · {activity}",
+  "activity": {
+    "viewing": "Przegląda",
+    "editing": "Edytuje",
+    "reviewing": "Sprawdza",
+    "drafting": "Pisze szkic",
+    "waiting_approval": "Czeka na zatwierdzenie",
+    "idle": "Nieobecny",
+    "stalled": "Nie odpowiada"
+  },
+  "status": {
+    "live": "Na żywo",
+    "reconnecting": "Ponowne łączenie…",
+    "offline": "Offline",
+    "reload": "Odśwież, aby pozostać na żywo"
+  },
+  "statusHint": {
+    "live": "Od razu widzisz, kto jeszcze tu jest.",
+    "reconnecting": "Ponowna próba połączenia z pokojem na żywo. Twoje zmiany nadal zapisują się jak zwykle.",
+    "offline": "Nie można połączyć się z pokojem na żywo. Twoje zmiany nadal zapisują się jak zwykle; Studio wciąż próbuje.",
+    "reload": "Studio zostało zaktualizowane. Odśwież stronę, aby zobaczyć, kto jeszcze tu jest."
+  },
+  "now": {
+    "title": "Teraz",
+    "empty": "Nikt inny nie pracuje teraz nad tą witryną.",
+    "who": "Kto",
+    "where": "Gdzie",
+    "agents": "{count, plural, one {# agent} few {# agenci} many {# agentów} other {# agenta}}",
+    "run": "Uruchomienie {id}",
+    "places": "{count, plural, one {jeszcze # miejsce} few {jeszcze # miejsca} many {jeszcze # miejsc} other {jeszcze # miejsca}}",
+    "node": {
+      "entry": "Wpis",
+      "page": "Strona",
+      "menu": "Nawigacja",
+      "term": "Kategoria lub tag",
+      "site": "Ustawienia witryny"
+    }
+  },
+  "settings": {
+    "title": "Obecność na żywo",
+    "description": "Pokazuje, kto jeszcze – osoba lub agent – jest na stronie lub w artykule, na listach i w panelu. Nic z tego nie jest przechowywane, a zapisywanie działa jak dotąd.",
+    "legend": "Obecność na żywo",
+    "choices": {
+      "off": "Wyłączona",
+      "presence": "Pokazuj, kto tu jest"
+    },
+    "hints": {
+      "off": "Studio działa jak dotąd: bez połączenia na żywo, niczyja obecność nie jest pokazywana.",
+      "presence": "Edytory, listy i panel pokazują osoby i agentów podczas pracy. Agenci zawsze pokazują, w czyim imieniu działają, i swój tryb; adresy e-mail nigdy się nie pojawiają."
+    },
+    "badges": {
+      "off": "Wyłączona",
+      "presence": "Włączona"
+    },
+    "saved": "Zapisano obecność na żywo",
+    "failed": "Nie zapisano obecności na żywo",
+    "noAccessTitle": "Tylko administratorzy zmieniają obecność na żywo",
+    "unavailableTitle": "Obecność na żywo jest niedostępna na tym serwerze",
+    "unavailableDescription": "Ten serwer Cloudhal nie ma pokojów na żywo. Studio działa jak dotąd, bez obecności."
+  }
+}
