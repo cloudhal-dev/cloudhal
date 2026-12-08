@@ -1,13 +1,17 @@
 /**
  * An editor header's live presence (RFC-0058 §8): who else is in the document's room and the
- * connection's state ("Live", "Reconnecting…", "Offline"). Nothing while live is off, unavailable
- * or still connecting, so Studio looks as it did without it.
+ * connection's state ("Live", "Reconnecting…", "Offline"), and while the site coordinates (phase
+ * B6) the room's activity panel (runs with Stop, claims with Release and Take over). The room's
+ * notices and refusals for the person show as toasts. Nothing while live is off, unavailable or
+ * still connecting, so Studio looks as it did without it.
  */
 import { PresenceStack, StatusIndicator, type StatusTone, Tooltip } from "@cloudhal/ui";
 import type { LiveStatus } from "../../lib/live-client.ts";
 import { byActor, others } from "../../lib/live-presence.ts";
 import type { LiveRoomState } from "../../lib/use-live.ts";
 import { useMe } from "../useMe.ts";
+import { RoomActivity } from "./RoomActivity.tsx";
+import { useLiveNotices } from "./useLiveControls.ts";
 import { usePresenceWords } from "./usePresenceWords.ts";
 
 type Shown = Extract<LiveStatus, "live" | "reconnecting" | "offline" | "reload">;
@@ -22,6 +26,7 @@ const TONE: Record<Shown, StatusTone> = {
 const shown = (status: LiveStatus): status is Shown => status in TONE;
 
 export function RoomPresence({ room }: { room: LiveRoomState }) {
+  useLiveNotices(room);
   if (!shown(room.status)) return null;
   return <RoomPresenceShown room={room} status={room.status} />;
 }
@@ -44,6 +49,7 @@ function RoomPresenceShown({ room, status }: { room: LiveRoomState; status: Show
           active={status === "reconnecting"}
         />
       </Tooltip>
+      <RoomActivity room={room} />
     </span>
   );
 }

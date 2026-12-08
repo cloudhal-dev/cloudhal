@@ -14,6 +14,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -25,6 +26,7 @@ import {
   type LiveTarget,
   targetKey,
 } from "./live-client.ts";
+import type { LiveEvent } from "./live-coord.ts";
 
 /** How long a connection outlives its last subscriber. */
 const RELEASE_MS = 2_000;
@@ -96,7 +98,7 @@ function release(key: string, conn: LiveConnection): void {
   }, RELEASE_MS);
 }
 
-const OFF: LiveSnapshot = { status: "off", presence: [], runs: [] };
+const OFF: LiveSnapshot = { status: "off", presence: [], runs: [], claims: [], workItems: [] };
 const noSubscribe = () => () => {};
 const offSnapshot = () => OFF;
 
@@ -125,9 +127,18 @@ function useConnection(target: LiveTarget | undefined): {
 }
 
 export interface LiveRoomState extends LiveSnapshot {
+  /** The room's site and node (Stop, Take over and the work board call REST with them). */
+  siteId: string;
+  node: { kind: LiveNodeKind; id: string } | undefined;
   /** Says where the person is in the node (at most 10 frames a second reach the room). */
   report: (at: LiveFiner, activity: LiveActivity) => void;
+  /** Ends one of the person's own claims (phase B); false while not connected. */
+  release: (claimId: string) => boolean;
+  /** Hears the room's notices and refusals for this person; returns the unsubscribe. */
+  onEvent: (listener: (event: LiveEvent) => void) => () => void;
 }
+
+const noEvents = () => () => {};
 
 /** A document's room: who is in it, the connection's state, and the person's own presence. */
 export function useLiveRoom(
@@ -144,7 +155,29 @@ export function useLiveRoom(
     (at: LiveFiner, activity: LiveActivity) => conn?.report(at, activity),
     [conn],
   );
-  return { ...snapshot, report };
+  const release = useCallback(
+    (claimId: string) => conn?.send({ kind: "release", claimId }) ?? false,
+    [conn],
+  );
+  return {
+    ...snapshot,
+    siteId,
+    node: target?.node,
+    report,
+    release,
+    onEvent: conn?.onEvent ?? noEvents,
+  };
+}
+
+/** Calls `listener` for each notice or refusal the room sends this person. */
+export function useLiveEvents(
+  room: Pick<LiveRoomState, "onEvent">,
+  listener: (event: LiveEvent) => void,
+): void {
+  const { onEvent } = room;
+  const latest = useRef(listener);
+  latest.current = listener;
+  useEffect(() => onEvent((event) => latest.current(event)), [onEvent]);
 }
 
 /** The site's lobby: everyone present on the site at node level, and the open runs. */

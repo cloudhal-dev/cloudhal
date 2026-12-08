@@ -5,6 +5,8 @@ import type { LivePresence } from "@cloudhal/core-contracts";
 import * as core from "@cloudhal/core-ts/live";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IDLE_AFTER_MS, LiveConnection, type LiveDeps } from "../src/lib/live-client.ts";
+import type { LiveEvent } from "../src/lib/live-coord.ts";
+import { boardOrder, moveChanges, workSummary } from "../src/lib/live-coord.ts";
 import {
   CLIENT_PING_MS,
   EDITOR_SCHEMA_FINGERPRINT,
@@ -449,6 +451,168 @@ describe("the lobby", () => {
     await flush();
     expect(net.calls.filter((c) => c.method === "GET")).toHaveLength(1);
     expect(conn.snapshot().runs).toEqual([{ runId: "r1", label: "Fix links" }]);
+  });
+});
+
+describe("a room's coordination (RFC-0058 B6)", () => {
+  const claim = (id: string, actorId = "a1") => ({
+    id,
+    actor: { kind: "agent", id: actorId, name: "Writer", color: "#123456", runId: "run_r1" },
+    scope: [{ siteId: "s1", node: { kind: "page", id: "p1" }, pointer: "/sections/0" }],
+    intent: "Rewrite the hero",
+    mode: "soft",
+    expiresAt: "2026-12-08T10:00:00.000Z",
+    fence: { rev: 3 },
+  });
+  const item = (id: string, order: number, state = "planned") => ({
+    id,
+    scope: [{ siteId: "s1", node: { kind: "page", id: "p1" }, pointer: `/sections/${order}` }],
+    intent: `Item ${id}`,
+    state,
+    createdBy: { kind: "agent", id: "a1", name: "Planner", color: "#123456" },
+    order,
+  });
+
+  it("knows the level and access from the join, and the claims and board by seq", async () => {
+    const { conn, socket } = await room(
+      {},
+      {
+        [`POST ${ROOM}/join`]: {
+          status: 200,
+          body: { ...joined.body, live: "coordination", access: "edit" },
+        },
+      },
+    );
+    socket.open();
+    socket.frame({
+      schemaVersion: 1,
+      kind: "welcome",
+      seq: 3,
+      presence: [],
+      claims: [claim("clm_one")],
+      workItems: [item("wki_a", 0), item("wki_b", 1)],
+    });
+    expect(conn.snapshot()).toMatchObject({
+      status: "live",
+      level: "coordination",
+      access: "edit",
+    });
+    expect(conn.snapshot().claims.map((c) => c.id)).toEqual(["clm_one"]);
+    socket.frame({
+      schemaVersion: 1,
+      kind: "claimDelta",
+      seq: 4,
+      upsert: [claim("clm_two")],
+      remove: ["clm_one"],
+    });
+    expect(conn.snapshot().claims.map((c) => c.id)).toEqual(["clm_two"]);
+    socket.frame({
+      schemaVersion: 1,
+      kind: "workDelta",
+      seq: 5,
+      upsert: [item("wki_a", 0, "done")],
+      remove: ["wki_b"],
+    });
+    expect(conn.snapshot().workItems).toEqual([
+      expect.objectContaining({ id: "wki_a", state: "done" }),
+    ]);
+    // Old news (a seq already seen) changes nothing, whatever its kind.
+    socket.frame({
+      schemaVersion: 1,
+      kind: "claimDelta",
+      seq: 5,
+      upsert: [claim("clm_old")],
+      remove: [],
+    });
+    socket.frame({
+      schemaVersion: 1,
+      kind: "presenceDelta",
+      seq: 4,
+      upsert: [presence("u9")],
+      remove: [],
+    });
+    expect(conn.snapshot().claims.map((c) => c.id)).toEqual(["clm_two"]);
+    expect(conn.snapshot().presence).toEqual([]);
+  });
+
+  it("tells the person's notices and refusals, and sends Release as a frame", async () => {
+    const { conn, socket } = await liveRoom();
+    const events: LiveEvent[] = [];
+    const off = conn.onEvent((e) => events.push(e));
+    socket.frame({
+      schemaVersion: 1,
+      kind: "notice",
+      seq: 2,
+      code: "taken_over",
+      claimId: "clm_one",
+      by: { kind: "human", id: "u7", name: "Ada", color: "#123456" },
+    });
+    socket.frame({
+      schemaVersion: 1,
+      kind: "rejected",
+      seq: 3,
+      code: "claim_conflict",
+      issues: [{ code: "claim_conflict" }],
+    });
+    // Agents' notices and phase A's own codes are not the person's to read.
+    socket.frame({
+      schemaVersion: 1,
+      kind: "notice",
+      seq: 4,
+      code: "preempted",
+      claimId: "clm_x",
+      blocks: ["blk_aaaaaaaa"],
+    });
+    expect(events).toEqual([
+      {
+        kind: "notice",
+        code: "taken_over",
+        claimId: "clm_one",
+        by: expect.objectContaining({ name: "Ada" }),
+      },
+      { kind: "rejected", code: "claim_conflict", issues: [{ code: "claim_conflict" }] },
+    ]);
+    off();
+    expect(conn.send({ kind: "release", claimId: "clm_one" })).toBe(true);
+    expect(socket.frames().at(-1)).toEqual({
+      schemaVersion: 1,
+      kind: "release",
+      claimId: "clm_one",
+    });
+  });
+
+  it("sums up the board and moves items among the open ones", () => {
+    const items = [
+      item("wki_c", 2, "done"),
+      item("wki_a", 0),
+      item("wki_b", 1, "active"),
+      item("wki_d", 3, "abandoned"),
+    ] as never[];
+    const agents = [
+      presence("a1", { kind: "agent" }),
+      presence("a2", { kind: "agent" }),
+      presence("u1"),
+    ];
+    expect(workSummary(items, agents)).toEqual({ done: 1, total: 3, agents: 2 });
+    expect(boardOrder(items).map((i: { id: string }) => i.id)).toEqual([
+      "wki_a",
+      "wki_b",
+      "wki_c",
+      "wki_d",
+    ]);
+    expect(moveChanges(items, "wki_b", "up")).toEqual([
+      { id: "wki_b", order: 0 },
+      { id: "wki_a", order: 1 },
+    ]);
+    // The first open item cannot move up; done and cancelled items are not moved past.
+    expect(moveChanges(items, "wki_a", "up")).toEqual([]);
+    expect(moveChanges(items, "wki_b", "down")).toEqual([]);
+    // Equal orders still swap: the one moved down gets one more.
+    const tied = [item("wki_x", 4), item("wki_y", 4)] as never[];
+    expect(moveChanges(tied, "wki_x", "down")).toEqual([
+      { id: "wki_y", order: 4 },
+      { id: "wki_x", order: 5 },
+    ]);
   });
 });
 

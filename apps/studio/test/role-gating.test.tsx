@@ -284,6 +284,18 @@ describe("approvals follow the role (RFC-0005 §6)", { timeout: 45_000 }, () => 
     expect(within(update).getByRole("button", { name: "Approve" })).toBeEnabled();
   });
 
+  it("says a publish carrying the person's own run waits for someone else (RFC-0058 §6)", async () => {
+    approvalsServer("editor", [{ ...AGENT_PUBLISH, cannotDecide: "own_run" }]);
+    render(wrap(<ApprovalsPage />));
+    const publish = await rowOf("appr_agent");
+    expect(publish).toHaveAttribute("data-can-decide", "false");
+    expect(
+      within(publish).getByText(
+        "This publish carries changes from an agent run you started. Another person who may publish approves it.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("approving a person's publish request publishes it", async () => {
     approvalsServer("editor", [{ ...ROLE_REQUEST, canDecide: true }], {
       ...ROLE_REQUEST,

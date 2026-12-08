@@ -202,10 +202,11 @@ describe("live landings over REST (B4b)", () => {
     expect(own.status).toBe(403);
     expect(own.body).toMatchObject({ error: "cannot_decide", details: { code: "own_run" } });
     const listed = await call("GET", `/api/sites/${siteId}/approvals?status=pending`, "ada");
-    const item = (listed.body.items as { id: string; canDecide?: boolean }[]).find(
-      (a) => a.id === request.id,
-    );
+    const item = (
+      listed.body.items as { id: string; canDecide?: boolean; cannotDecide?: string }[]
+    ).find((a) => a.id === request.id);
     expect(item?.canDecide).toBe(false);
+    expect(item?.cannotDecide).toBe("own_run");
     const other = await decide(request.id, "olive");
     expect(other.status, JSON.stringify(other.body)).toBe(200);
     const denied = await decide((await askPublish("deny")).id, "ada", "deny");

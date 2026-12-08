@@ -13,18 +13,24 @@
  *    `slow_down` holds presence for `retryAfterMs`, `full` polls (lobby) or backs off (room).
  * 5. Anything else that ends a connection reconnects with backoff and jitter (1–5 s, doubling,
  *    at most a minute); "Offline" after three failures in a row.
+ * 6. Phase B (`live-coord.ts`): a room's claims and work board from `welcome`, `claimDelta` and
+ *    `workDelta` (by the same `seq`), the person's notices and refusals as events, and `send` for
+ *    the claim frames (Release). The join says the site's level and the person's access.
  *
  * No React here (`use-live.ts` has the hooks). The browser's `fetch`, `WebSocket`, `EventSource`
  * and `document` come in through `LiveDeps`, so tests drive it with fakes and fake timers.
  */
 import type {
   LiveActivity,
+  LiveClaim,
   LiveFrame,
   LiveLocator,
   LiveNodeKind,
   LivePresence,
+  LiveWorkItem,
 } from "@cloudhal/core-contracts";
 import type { LiveRun } from "@cloudhal/core-ts/live";
+import { applyCoord, type CoordState, emptyCoord, eventOf, type LiveEvent } from "./live-coord.ts";
 import {
   applyFrame,
   CLIENT_PING_MS,
@@ -71,8 +77,15 @@ export interface LiveSnapshot {
   status: LiveStatus;
   /** Everyone present: a room's entries, or the lobby's at node level. */
   presence: readonly LivePresence[];
-  /** The lobby's open runs (labels and parents), for grouping agents by run. */
+  /** The open runs (labels and parents), for grouping agents by run. */
   runs: readonly LiveRun[];
+  /** A room's claims and work board (phase B; empty below `coordination`). */
+  claims: readonly LiveClaim[];
+  workItems: readonly LiveWorkItem[];
+  /** The site's level as the join said (`coordination` shows phase B's controls). */
+  level?: string;
+  /** Whether the person may claim (`edit`) or only watch (`view`). */
+  access?: "edit" | "view";
 }
 
 interface SocketLike {
@@ -115,7 +128,7 @@ export const IDLE_AFTER_MS = 60_000;
 /** A lobby fetches its runs' labels at most this often. */
 const RUNS_GAP_MS = 10_000;
 
-const EMPTY: LiveSnapshot = { status: "idle", presence: [], runs: [] };
+const EMPTY: LiveSnapshot = { status: "idle", presence: [], runs: [], claims: [], workItems: [] };
 
 export function targetKey(target: LiveTarget): string {
   return target.node
@@ -131,6 +144,10 @@ export class LiveConnection {
   #status: LiveStatus = "idle";
   #presence = new Map<string, LivePresence>();
   #runs = new Map<string, LiveRun>();
+  #coord: CoordState = emptyCoord();
+  #level: string | undefined;
+  #access: "edit" | "view" | undefined;
+  readonly #eventListeners = new Set<(event: LiveEvent) => void>();
   #snapshot: LiveSnapshot = EMPTY;
   #seq: number | undefined;
   #gen = 0;
@@ -172,6 +189,18 @@ export class LiveConnection {
 
   snapshot = (): LiveSnapshot => this.#snapshot;
 
+  /** What the room tells this person (notices, refusals); returns the unsubscribe. */
+  onEvent = (listener: (event: LiveEvent) => void): (() => void) => {
+    this.#eventListeners.add(listener);
+    return () => this.#eventListeners.delete(listener);
+  };
+
+  /** A claim frame up (`release`, `claim`, …), rooms only; false while not connected. */
+  send(frame: { kind: string } & Record<string, unknown>): boolean {
+    if (!this.isRoom || this.#status !== "live") return false;
+    return this.#send({ schemaVersion: 1, ...frame });
+  }
+
   start(): void {
     if (this.#stopped || this.#gen > 0) return;
     this.#deps.document?.addEventListener("visibilitychange", this.#onVisibility);
@@ -191,6 +220,7 @@ export class LiveConnection {
     this.#socketFailures = 0;
     this.#seq = undefined;
     this.#presence.clear();
+    this.#coord = emptyCoord();
     this.#setStatus("connecting");
     this.#emit();
     void this.#connect();
@@ -236,6 +266,8 @@ export class LiveConnection {
     if (answer.kind === "off") return this.#end("off");
     if (answer.kind === "reload") return this.#end("reload");
     if (answer.kind === "retry") return this.#retry();
+    this.#level = answer.level;
+    this.#access = answer.access;
     if (this.isRoom && (this.#useEvents || !this.#deps.WebSocket)) {
       if (this.#deps.EventSource) return this.#openEvents(gen, answer.token);
       return this.#end("off");
@@ -383,6 +415,7 @@ export class LiveConnection {
     this.#timers.clear();
     this.#presence.clear();
     this.#runs.clear();
+    this.#coord = emptyCoord();
     this.#setStatus(status);
   }
 
@@ -418,9 +451,8 @@ export class LiveConnection {
     this.#timer("poll", pollMs, () => void this.#poll(gen));
   }
 
-  /** The lobby's run labels (its frames carry none), when an unknown run shows up. */
+  /** Run labels (frames carry none) from the lobby's roll-up, when an unknown run shows up. */
   async #refreshRuns(): Promise<void> {
-    if (this.isRoom) return;
     const unknown = [...this.#presence.values()].some(
       (p) => p.actor.runId !== undefined && !this.#runs.has(p.actor.runId),
     );
@@ -429,7 +461,7 @@ export class LiveConnection {
     this.#runsAt = now;
     const gen = this.#gen;
     try {
-      const res = await this.#deps.fetch(this.#base, {
+      const res = await this.#deps.fetch(this.#lobbyBase(), {
         credentials: "include",
         headers: { accept: "application/json" },
       });
@@ -449,10 +481,20 @@ export class LiveConnection {
     if (text === PONG_TEXT) return;
     const frame = parseFrame(text) as LiveFrame | undefined;
     if (!frame || typeof frame !== "object") return;
+    const event = eventOf(frame);
+    if (event) for (const listener of this.#eventListeners) listener(event);
     if (frame.kind === "notice") {
       this.#onNotice(frame.code, frame.retryAfterMs);
       return;
     }
+    if (frame.kind === "claimDelta" || frame.kind === "workDelta") {
+      if (this.#seq !== undefined && frame.seq <= this.#seq) return;
+      this.#coord = applyCoord(this.#coord, frame) ?? this.#coord;
+      this.#seq = frame.seq;
+      this.#emit();
+      return;
+    }
+    if (frame.kind === "welcome") this.#coord = applyCoord(this.#coord, frame) ?? this.#coord;
     const result = applyFrame(this.#presence, this.#seq, frame);
     if (!result) return;
     this.#presence = result.presence;
@@ -551,11 +593,19 @@ export class LiveConnection {
     this.#emit();
   }
 
+  #lobbyBase(): string {
+    return `/api/sites/${encodeURIComponent(this.#target.siteId)}/live`;
+  }
+
   #emit(): void {
     this.#snapshot = {
       status: this.#status,
       presence: [...this.#presence.values()],
       runs: [...this.#runs.values()],
+      claims: [...this.#coord.claims.values()],
+      workItems: [...this.#coord.work.values()],
+      ...(this.#level !== undefined ? { level: this.#level } : {}),
+      ...(this.#access !== undefined ? { access: this.#access } : {}),
     };
     for (const listener of this.#listeners) listener();
   }

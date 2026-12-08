@@ -1,10 +1,12 @@
 /**
- * Site settings › Live presence (RFC-0058 §11, phases A7 and B3): the site's `live` setting, `off`
- * (the default, Studio as before), `presence` (who else is on a page or article, in lists and on
- * the dashboard) or `coordination` (presence, plus claims, planned work, Stop and Take over). Saved with `rev` (CAS, 409 `conflict`) by Administrators (`site:settings`); turning
- * it off is the live workspace's own rollback.
+ * Site settings › Live presence (RFC-0058 §11, phases A7, B3 and B6): the site's `live` setting,
+ * `off` (the default, Studio as before), `presence` (who else is on a page or article, in lists
+ * and on the dashboard) or `coordination` (presence, plus claims, planned work, Stop and Take
+ * over), and `maxAgents` (agent identities per person per document, §6a.7: the Owner's to change,
+ * read-only for everyone else). Saved with `rev` (CAS, 409 `conflict`) by Administrators
+ * (`site:settings`); turning it off is the live workspace's own rollback.
  */
-import { Badge, Banner, Button, Radio, SkeletonLine } from "@cloudhal/ui";
+import { Badge, Banner, Button, Input, Radio, SkeletonLine } from "@cloudhal/ui";
 import { LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -16,7 +18,7 @@ import { ConflictBanner } from "./ConflictBanner.tsx";
 import { ErrorBanner } from "./ErrorBanner.tsx";
 import { SettingsSection } from "./Settings.tsx";
 import { useToast } from "./Toast.ts";
-import { useGate } from "./useMe.ts";
+import { useGate, useMe } from "./useMe.ts";
 
 /** The section's id in the settings table of contents (`#live` deep links land here). */
 export const LIVE_SETTINGS_SECTION = "live";
@@ -28,6 +30,14 @@ const liveKey = (siteId: string) => ["live", siteId, "settings"] as const;
 const isChoice = (value: string | undefined): value is LiveLevel =>
   (CHOICES as readonly (string | undefined)[]).includes(value);
 
+/** The server's default and range for `maxAgents` (§6a.7). */
+const MAX_AGENTS_DEFAULT = 50;
+const MAX_AGENTS_LIMIT = 1000;
+const agentsValid = (value: string): boolean =>
+  /^\d{1,4}$/.test(value) && Number(value) >= 1 && Number(value) <= MAX_AGENTS_LIMIT;
+
+type SaveBody = { live: LiveLevel; rev: number; maxAgents?: number };
+
 type Loaded = Awaited<ReturnType<typeof api.live.settings>>;
 
 function useSaveLevel(siteId: string) {
@@ -35,7 +45,7 @@ function useSaveLevel(siteId: string) {
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation({
-    mutationFn: (body: { live: LiveLevel; rev: number }) => api.live.saveSettings(siteId, body),
+    mutationFn: (body: SaveBody) => api.live.saveSettings(siteId, body),
     onSuccess: ({ settings }) => {
       qc.setQueryData<Loaded>(liveKey(siteId), (old) => ({
         levels: old?.levels ?? [...CHOICES],
@@ -99,14 +109,22 @@ function LiveSettingsEditor({
 }) {
   const t = useT("presence");
   const save = useSaveLevel(siteId);
+  const role = useMe().data?.role;
+  // The Owner's to change; a server without roles lets the server decide.
+  const ownerOnly = role !== undefined && role !== null && role !== "owner";
   const saved = loaded.settings.live;
+  const savedAgents = String(loaded.settings.maxAgents ?? MAX_AGENTS_DEFAULT);
   const [choice, setChoice] = useState<string>(saved);
+  const [agents, setAgents] = useState(savedAgents);
   // The draft follows the saved value (our save, or "Load latest" after a conflict).
   useEffect(() => setChoice(saved), [saved]);
-  const dirty = choice !== saved;
+  useEffect(() => setAgents(savedAgents), [savedAgents]);
+  const agentsChanged = agents !== savedAgents;
+  const dirty = choice !== saved || agentsChanged;
   const levels = CHOICES.filter((c) => loaded.levels.includes(c));
   const discard = () => {
     setChoice(saved);
+    setAgents(savedAgents);
     save.reset();
   };
   return (
@@ -128,10 +146,13 @@ function LiveSettingsEditor({
           )}
           <Button
             variant="primary"
-            disabled={!dirty || !isChoice(choice)}
+            disabled={!dirty || !isChoice(choice) || !agentsValid(agents)}
             loading={save.isPending}
             onClick={() => {
-              if (isChoice(choice)) save.mutate({ live: choice, rev: loaded.settings.rev });
+              if (!isChoice(choice)) return;
+              const body: SaveBody = { live: choice, rev: loaded.settings.rev };
+              if (agentsChanged) body.maxAgents = Number(agents);
+              save.mutate(body);
             }}
           >
             {t("common.saveChanges")}
@@ -172,6 +193,22 @@ function LiveSettingsEditor({
           />
         ))}
       </Radio.Group>
+      <Input
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={MAX_AGENTS_LIMIT}
+        label={t("presence.settings.maxAgents")}
+        description={
+          ownerOnly ? t("presence.settings.maxAgentsOwner") : t("presence.settings.maxAgentsHint")
+        }
+        value={agents}
+        onValueChange={(v: string) => setAgents(v)}
+        readOnly={ownerOnly}
+        error={agentsValid(agents) ? undefined : t("presence.settings.maxAgentsHint")}
+        className="w-full"
+        data-live-max-agents
+      />
     </SettingsSection>
   );
 }

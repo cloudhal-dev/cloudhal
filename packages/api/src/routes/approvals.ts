@@ -4,7 +4,8 @@
  * (cause `role`, RFC-0005 §6). People only; decisions are audited.
  *
  * - `GET  /?status=pending|approved|denied|consumed|expired` → `{items: (Approval & {canDecide,
- *   changes?, forms?})[]}`. With `audit:read` (Editor+) every request; otherwise requests from
+ *   cannotDecide?, changes?, forms?})[]}`; `cannotDecide` is the 403's `details.code` below for a
+ *   pending request the caller may not approve (Studio words the card with it). With `audit:read` (Editor+) every request; otherwise requests from
  *   the caller's own keys, their own requests, and those they can decide. Pending requests of tools
  *   that describe their effect carry `changes` (RFC-0014 §5: `edit_body`'s block diff, now); a
  *   pending publish that adds or changes a reader form carries `forms`, what each one collects.
@@ -439,11 +440,13 @@ export const approvals: Hono<Env> = new Hono<Env>()
     const seesAll = !principal?.person || holds(principal.scopes, "audit:read");
     const out: (Approval & {
       canDecide: boolean;
+      cannotDecide?: string;
       changes?: ApprovalChanges;
       forms?: FormCollect[];
     })[] = [];
     for (const a of listed) {
-      const decidable = a.status === "pending" && (await canDecide(c, a, "approve")).ok;
+      const check = a.status === "pending" ? await canDecide(c, a, "approve") : undefined;
+      const decidable = check?.ok === true;
       const mine =
         a.actor.id === principal?.actor.id ||
         (principal?.person !== undefined &&
@@ -454,6 +457,7 @@ export const approvals: Hono<Env> = new Hono<Env>()
       out.push({
         ...a,
         canDecide: decidable,
+        ...(check && !check.ok ? { cannotDecide: check.code } : {}),
         ...(changes ? { changes } : {}),
         ...(forms.length > 0 ? { forms } : {}),
       });

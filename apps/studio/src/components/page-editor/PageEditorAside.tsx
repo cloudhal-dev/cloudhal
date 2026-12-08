@@ -1,10 +1,14 @@
-/** The page editor's side column: schedule, readers, menus, details and the danger zone. */
+/**
+ * The page editor's side column: the live work board (RFC-0058 B6, only while the site
+ * coordinates), schedule, readers, menus, details and the danger zone.
+ */
 import type { Page } from "@cloudhal/core-contracts";
 import { InlineCopyText, Text } from "@cloudhal/ui";
 import { useT } from "../../i18n/index.tsx";
 import { setOptional } from "../../lib/util.ts";
 import { DangerZoneCard, DetailsCard } from "../EditorLayout.tsx";
 import { ScheduleAside } from "../EditorSchedule.tsx";
+import { WorkBoard } from "../live/WorkBoard.tsx";
 import { UsedInMenusCard } from "../Menus.tsx";
 import { ReadersCard } from "../Readers.tsx";
 import { RelativeTime } from "../RelativeTime.tsx";
@@ -24,6 +28,7 @@ export function PageEditorAside({
   const { readOnlyReason, locked } = ed;
   return (
     <>
+      <WorkBoard room={ed.live.room} />
       <ScheduleAside
         siteId={siteId}
         nodeId={draft.id}

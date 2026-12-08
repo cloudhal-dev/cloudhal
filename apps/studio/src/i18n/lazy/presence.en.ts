@@ -1,7 +1,7 @@
 /**
  * English `presence.*`, a lazy message namespace (`../namespaces.ts`, DESIGN.md §1): live presence
- * (RFC-0058 §8, phase A7), loaded with the editors, the page and content lists, the dashboard and
- * site settings. The source of truth for its keys; every other `presence.<locale>.ts` is typed
+ * (RFC-0058 §8, phase A7) and coordination (phase B6: claims, Stop, Take over, the work board),
+ * loaded with the editors, the page and content lists, the dashboard and site settings. The source of truth for its keys; every other `presence.<locale>.ts` is typed
  * against it.
  */
 export const messages = {
@@ -51,6 +51,75 @@ export const messages = {
         site: "Site settings",
       },
     },
+    panel: {
+      title: "Live activity",
+      trigger:
+        "{claims, plural, =0 {No claims} one {# claim} other {# claims}} · {agents, plural, one {# agent} other {# agents}}",
+      label: "Live activity: {summary}",
+      runs: "Agent runs",
+      claims: "Claims",
+    },
+    runs: {
+      title: "{count, plural, one {# agent} other {# agents}} · {label}",
+      for: "For {principal} · {mode}",
+      stop: "Stop",
+      stopLabel: "Stop {label}",
+      confirmTitle: "Stop this run?",
+      confirmDescription:
+        "{label} and its child runs stop: their claims end and their further changes are refused. What they already changed stays for review.",
+      confirm: "Stop run",
+      stopped: "{count, plural, one {Run stopped} other {# runs stopped}}",
+    },
+    claims: {
+      you: "You",
+      detail:
+        "{name} · {mode, select, exclusive {Exclusive} soft {Shared} other {Shared}} · {where}",
+      section: "Section {n, number}",
+      field: "Field {field}",
+      block: "A block of the body",
+      node: "The whole document",
+      andMore: "{first} and {count, plural, one {# more} other {# more}}",
+      release: "Release",
+      releaseLabel: "Release {intent}",
+      takeOver: "Take over",
+      takeOverLabel: "Take over {intent}",
+      taken: "You hold this part now",
+      failed: "The claim wasn't changed",
+    },
+    work: {
+      title: "Planned work",
+      summary:
+        "{done, number} of {total, plural, one {# item} other {# items}} done · {agents, plural, one {# agent} other {# agents}}",
+      show: "Show the plan",
+      list: "Work items",
+      state: {
+        planned: "Planned",
+        active: "In progress",
+        done: "Done",
+        abandoned: "Cancelled",
+      },
+      heldBy: "{name} is on it",
+      plannedBy: "Planned by {name}",
+      moveUp: "Move up",
+      moveUpLabel: "Move {intent} up",
+      moveDown: "Move down",
+      moveDownLabel: "Move {intent} down",
+      take: "Take it",
+      takeLabel: "Take {intent} yourself",
+      cancel: "Cancel",
+      cancelLabel: "Cancel {intent}",
+      taken: "You took this item",
+      failed: "The plan wasn't changed",
+    },
+    notices: {
+      taken_over: "{name} took over your claim",
+      claim_expired: "Your claim ended after a while without activity",
+      claim_granted: "Your claim was granted",
+      run_stopped: "{name} stopped an agent run",
+    },
+    rejectedTitle: "Not done",
+    rejected:
+      "{code, select, claim_conflict {Someone else holds part of that already.} not_allowed {You can't do that here.} view_only {You can only view this document.} coordination_off {Claims are off on this site.} not_found {That claim has ended.} takeover_needs_role {Only Editors and above can take over a claim.} run_stopped {That run was stopped.} other {The live room refused that.}}",
     settings: {
       title: "Live presence",
       description:
@@ -69,6 +138,10 @@ export const messages = {
           "Presence, plus claims and planned work: people and agents mark the parts they work on so others work elsewhere, and editors can take over a claim or stop an agent's run.",
       },
       badges: { off: "Off", presence: "On", coordination: "Coordinating" },
+      maxAgents: "Agents per person on a document",
+      maxAgentsHint:
+        "How many agent identities one person's keys may run on the same page or article at once (1–1,000).",
+      maxAgentsOwner: "Only the Owner changes how many agents a person may run.",
       saved: "Live presence saved",
       failed: "Live presence wasn't saved",
       noAccessTitle: "Only administrators change live presence",

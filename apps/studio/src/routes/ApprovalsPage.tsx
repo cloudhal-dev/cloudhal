@@ -132,6 +132,8 @@ function useDecideReason() {
   const me = useMe().data;
   return (request: Approval, who: Requester): string => {
     if (who.mine) return t("approvals.decide.own_request");
+    // RFC-0058 §6: the publish carries changes from a run the person started.
+    if (request.cannotDecide === "own_run") return t("approvals.decide.own_run");
     if (request.tool === "request_elevation") {
       if (!who.myAgent) return t("approvals.decide.not_key_creator");
       const cap = me?.role ? rules.modeCaps[me.role] : undefined;
@@ -148,7 +150,14 @@ function useDecideReason() {
 function cannotDecideMessage(t: TFunction, error: unknown): string | undefined {
   if (errorCode(error) !== "cannot_decide") return undefined;
   const code = errorDetail(error, "code");
-  const known = ["own_request", "not_key_creator", "mode_above_role", "missing_scope", "not_own"];
+  const known = [
+    "own_request",
+    "own_run",
+    "not_key_creator",
+    "mode_above_role",
+    "missing_scope",
+    "not_own",
+  ];
   return code && known.includes(code)
     ? t(`approvals.decide.${code}` as MessageKey, { mode: "" })
     : t("approvals.decide.missing_scope");

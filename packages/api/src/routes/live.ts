@@ -6,7 +6,8 @@
  *
  * The order Studio follows:
  * 1. `POST /:kind/:nodeId/join` `{fingerprint}` (or `POST /join` for the site's lobby) →
- *    `{token, expiresAt, access, fingerprint, rejoinMs}`. A POST, so the CSRF guard's Origin
+ *    `{token, expiresAt, access, fingerprint, rejoinMs, live}` (`live`: the site's level, so
+ *    Studio shows phase B's controls only at `coordination`). A POST, so the CSRF guard's Origin
  *    check applies: a page on another origin cannot mint a token, and so cannot open a socket
  *    with this person's cookie (cross-site WebSocket hijacking). The token is good for 60 s, once,
  *    for this room, this person, this access and this editor schema fingerprint.
@@ -103,7 +104,8 @@ export function liveRoutes(options: LiveRouteOptions): Hono<Env> {
     const actor = personActor(c);
     const key = await room(site.id);
     const fingerprint = await joinBody(c);
-    if (!liveAtLeast(await levelOf(c, site.id), "presence")) throw liveOff();
+    const level = await levelOf(c, site.id);
+    if (!liveAtLeast(level, "presence")) throw liveOff();
     const access = accessOf(c);
     const exp = Date.now() + JOIN_TOKEN_TTL_MS;
     const token = await mintJoin(await joinKey(secret), {
@@ -120,6 +122,7 @@ export function liveRoutes(options: LiveRouteOptions): Hono<Env> {
       access,
       fingerprint: EDITOR_SCHEMA_FINGERPRINT,
       rejoinMs: JOIN_TTL_MS,
+      live: level,
     });
   }
 

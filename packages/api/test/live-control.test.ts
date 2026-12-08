@@ -297,3 +297,46 @@ describe("Stop and Take over on Node (B3)", () => {
     ).toBe(404);
   });
 });
+
+describe("the work board for people (B6)", () => {
+  it("reorders, cancels and takes items with the person's own claim", async () => {
+    await level("coordination");
+    const planned = await coord({
+      actor: agent(),
+      op: "plan",
+      items: [
+        { scope: [at("/sections/3")], intent: "Translate the FAQ" },
+        { scope: [at("/sections/4")], intent: "Translate the footer" },
+      ],
+    });
+    if (planned?.status !== "planned") throw new Error("not planned");
+    const [first, second] = planned.items as unknown as [{ id: string }, { id: string }];
+    const work = (id: string, suffix = "") => `${roomPath()}/work/${id}${suffix}`;
+
+    // An author holds no content:write; a bad body is a 400; at least one change is needed.
+    expect((await call("POST", work(first.id), "dee", { order: 0 })).status).toBe(403);
+    expect((await call("POST", work(first.id), "ada", { state: "active" })).status).toBe(400);
+    expect((await call("POST", work(first.id), "ada", {})).status).toBe(400);
+    expect((await call("POST", work("wki_nothere0001"), "ada", { order: 1 })).status).toBe(404);
+
+    const moved = await call("POST", work(second.id), "ada", { order: 0 });
+    expect(moved).toMatchObject({ status: 200, body: { status: "updated", item: { order: 0 } } });
+    const cancelled = await call("POST", work(second.id), "ada", { state: "abandoned" });
+    expect(cancelled).toMatchObject({ body: { item: { state: "abandoned" } } });
+
+    const taken = await call("POST", work(first.id, "/take"), "ada", {});
+    expect(taken).toMatchObject({
+      status: 200,
+      body: { status: "granted", claim: { workItem: first.id, mode: "soft" } },
+    });
+    expect((taken.body.claim as { actor: { id: string } }).actor.id).toBe("user_01HZX9AA11");
+    // Taken once, it is no longer planned.
+    expect(await call("POST", work(first.id, "/take"), "ada", {})).toMatchObject({
+      status: 409,
+      body: { error: "not_planned" },
+    });
+    const view = await coord({ actor: agent(), op: "view" });
+    const items = view?.status === "view" ? view.workItems : [];
+    expect(items.find((i) => i.id === first.id)).toMatchObject({ state: "active" });
+  });
+});
