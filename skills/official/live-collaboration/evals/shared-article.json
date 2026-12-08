@@ -1,0 +1,14 @@
+{
+  "task": "Rewrite the three sections of the launch article for tone, with three sub-agents, while two editors are working in its introduction and another agent holds an exclusive claim on the FAQ.",
+  "expect": {
+    "calledFirst": "get_activity",
+    "runsOpened": { "root": 1, "children": 3 },
+    "planned": true,
+    "claimedBeforeWrite": true,
+    "writesCarry": ["claimId", "runId", "ifHash"],
+    "untouchedScopes": ["introduction", "faq"],
+    "claimsReleased": true,
+    "runsClosed": true,
+    "published": false
+  }
+}

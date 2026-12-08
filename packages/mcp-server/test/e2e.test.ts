@@ -111,6 +111,7 @@ describe("MCP client ↔ Cloudhal server", () => {
     expect(uris).toEqual(
       expect.arrayContaining([
         "skill://comment-triage/SKILL.md",
+        "skill://live-collaboration/SKILL.md",
         "skill://publish-article/SKILL.md",
         "skill://rollback/SKILL.md",
         "skill://safe-edit/SKILL.md",

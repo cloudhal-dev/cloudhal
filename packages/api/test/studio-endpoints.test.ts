@@ -666,6 +666,7 @@ describe("instance and skills", () => {
     }[];
     expect(skills.map((s) => s.name)).toEqual([
       "comment-triage",
+      "live-collaboration",
       "publish-article",
       "rollback",
       "safe-edit",
