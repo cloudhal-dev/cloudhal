@@ -12,9 +12,9 @@
  *   structure (`pageChangeOf`: removing or moving sections someone else touched, or replacing more
  *   than half), and the run's budget flag (`Buckets.flagged`).
  *
- * `routeOf` then says where it goes: a body write applies, becomes a proposal, or joins its run's
- * branch; a page or field write a person is in the way of is held back (refused with the reason),
- * because pages and fields have no proposals before phase C.
+ * `routeOf` then says where it goes: a body or page write applies, becomes a proposal, or joins
+ * its run's branch (page proposals since phase C3); a field write a person is in the way of is held
+ * back (refused with the reason), because fields have no proposals.
  */
 import type {
   BodyBlock,
