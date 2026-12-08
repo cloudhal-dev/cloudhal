@@ -270,10 +270,9 @@ try {
     }),
   );
   await step(quick ? "phaseB12" : "phaseB200", () => phaseB());
-  // The crowd's people latency is reported here, judged on Miniflare (phase-b/verdict.ts, #605).
-  const verdict = { crowdLatency: "report" } as const;
-  for (const n of [...notes(report), ...crowdNotes(report, verdict)]) console.log(`! ${n}`);
-  const failed = [...problems(report), ...phaseBProblems(report, verdict)];
+  // The crowd's people latency is reported, not judged (phase-b/verdict.ts, #605).
+  for (const n of [...notes(report), ...crowdNotes(report)]) console.log(`! ${n}`);
+  const failed = [...problems(report), ...phaseBProblems(report)];
   for (const p of failed) console.log(`✗ ${p}`);
   if (failed.length) process.exitCode = 1;
 } finally {
