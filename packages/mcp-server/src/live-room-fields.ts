@@ -216,6 +216,11 @@ export class RoomFields {
     }
   }
 
+  /** §5: fields an outside write changed, already in the store: sent with the next batch. */
+  external(changes: readonly LiveFieldChange[]): void {
+    for (const change of changes) this.#out.push({ seq: 0, change });
+  }
+
   /** What a checkpoint starting now writes (pass it to `checkpointed`). */
   writing(): FieldWrite[] {
     return this.#register.dirty();

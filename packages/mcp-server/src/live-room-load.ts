@@ -5,6 +5,7 @@
  */
 import type { ContentEntry, Page } from "@cloudhal/core-contracts";
 import type { SiteGraphStore } from "@cloudhal/core-ts";
+import type { RoomWriteAnswer } from "@cloudhal/core-ts/live";
 import type { SqlDriver } from "@cloudhal/storage";
 import { ToolError } from "./common.ts";
 import type { AuditTarget } from "./live-room-audit.ts";
@@ -42,4 +43,23 @@ export async function landed(sql: SqlDriver, target: AuditTarget, seq: number): 
     [target.siteId, target.node.kind, target.node.id, seq],
   );
   return row !== undefined;
+}
+
+/**
+ * An applied write's answer once its op is durable: `pending` until a checkpoint stored it; then
+ * its `rev` (and node) the committed ones, from the room's held node.
+ */
+export function appliedAnswer(
+  applied: { seq: number; result: Record<string, unknown> },
+  checkpointedSeq: number,
+  held: HeldNode | undefined,
+): RoomWriteAnswer {
+  const pending = applied.seq > checkpointedSeq;
+  const result = pending || !held ? applied.result : { ...applied.result };
+  if (!pending && held) {
+    if (typeof result.rev === "number") result.rev = held.node.rev;
+    if (held.kind === "entry" && typeof result.entry === "object") result.entry = held.node;
+    if (held.kind === "page" && typeof result.page === "object") result.page = held.node;
+  }
+  return { status: "applied", seq: applied.seq, pending, result, notices: [] };
 }

@@ -16,7 +16,7 @@ import {
   type Principal,
 } from "@cloudhal/agent-runtime";
 import type { SiteGraphStore } from "@cloudhal/core-ts";
-import { canonicalJson, sha256Hex, withoutFormWrites } from "@cloudhal/core-ts";
+import { canonicalJson, sha256Hex, withLiveNotices, withoutFormWrites } from "@cloudhal/core-ts";
 import type {
   CallToolResult,
   createRequestStateCodec,
@@ -140,11 +140,17 @@ function toolContext(
   run: RunContext | undefined,
   session: SessionRunRef | undefined,
 ): ToolContext {
+  const liveCall: NonNullable<ToolContext["liveCall"]> = {};
+  // RFC-0053 §6: without `forms:write` the writers refuse to add or change a Form.
+  const store = holds(principal.scopes, "forms:write")
+    ? options.store
+    : withoutFormWrites(options.store);
   return {
-    // RFC-0053 §6: without `forms:write` the writers refuse to add or change a Form.
-    store: holds(principal.scopes, "forms:write")
-      ? options.store
-      : withoutFormWrites(options.store),
+    // RFC-0058 §5 (C5): a write outside its node's live room brings the room's notices back
+    // (`merged_live`), for the reply's `notices` like the agent's own.
+    store: withLiveNotices(store, (notices) => {
+      liveCall.notices = [...(liveCall.notices ?? []), ...notices];
+    }),
     principal,
     approvals: options.approvals,
     now: options.now,
@@ -161,7 +167,7 @@ function toolContext(
     render: options.render,
     run,
     live: options.live,
-    liveCall: {},
+    liveCall,
     session,
   };
 }

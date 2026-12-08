@@ -48,6 +48,8 @@
  *   is one `PageSequencer` versioned by this log's `seq`. People's patches and whole-page saves
  *   (`pages`) and agents' `patch_draft` (its `patchPage` is the sequencer's,
  *   `ToolContext.pagePatcher`) are rebased on it and go out as `pagePatched` once durable.
+ * - **Outside writes** (§5, C5, `live-room-external.ts`): told by the store (`external`); the room's
+ *   own store has no observer (`withoutLiveObserver`), so its checkpoints are never an echo.
  */
 import type { LiveActor, LiveFieldChange, LiveFieldPath, Snapshot } from "@cloudhal/core-contracts";
 import {
@@ -56,6 +58,7 @@ import {
   SiteGraphStore,
   type SnapshotInput,
   sha256Hex,
+  withoutLiveObserver,
 } from "@cloudhal/core-ts";
 import {
   CHECKPOINT_RETRY_MS,
@@ -80,9 +83,10 @@ import type { SqlDriver } from "@cloudhal/storage";
 import { type ToolContext, ToolError } from "./common.ts";
 import type { Lander, Verdict } from "./live-landing.ts";
 import { anchoredAudit, auditDropped, runOf } from "./live-room-audit.ts";
+import { type ExternalHost, RoomExternal } from "./live-room-external.ts";
 import { fieldSetOp, RoomFields, withHeldFields } from "./live-room-fields.ts";
 import { type HeldNode, RoomGraph, roomToolStore } from "./live-room-graph.ts";
-import { landed, loadHeld, seqBase } from "./live-room-load.ts";
+import { appliedAnswer, landed, loadHeld, seqBase } from "./live-room-load.ts";
 import { RoomPages } from "./live-room-pages.ts";
 import { type PatchHost, RoomPatches } from "./live-room-patches.ts";
 import { fileLanding, filePageLanding } from "./live-room-propose.ts";
@@ -127,11 +131,14 @@ export class RoomWrites {
   readonly #snapshots: SegmentSnapshots;
   /** A page room's draft: people's patches and saves, and the `pagePatched` frames (C4b). */
   readonly pages: RoomPatches;
+  /** Writes outside the room, and their `changed` frames (§5, C5). */
+  readonly external: RoomExternal;
   /** Digests of filed proposals (a repeated call files nothing twice). */
   readonly #filed = new Map<string, number>();
   /** Ops up to this one were told their checkpoint was refused. */
   #refusedThrough = 0;
   #held: HeldNode | undefined;
+  #stored: HeldNode | undefined; // as the store held it at the last load or checkpoint (§5)
   #working: HeldNode | undefined;
   #ids: (prefix: string) => string = seededIds(newSalt());
   #salt = newSalt();
@@ -157,13 +164,14 @@ export class RoomWrites {
     this.#o = options;
     this.#now = options.now ?? Date.now;
     this.desk = new LandingDesk({ now: this.#now });
-    this.#plain = new SiteGraphStore(options.store);
+    const store = withoutLiveObserver(options.store);
+    this.#plain = new SiteGraphStore(store);
     this.#snapshots = new SegmentSnapshots(this.#plain, () =>
       this.#o.storage.save([], this.#meta()),
     );
-    this.#sql = options.store.sql;
+    this.#sql = store.sql;
     this.#graph = new RoomGraph(
-      { ...options.store, idGen: (p) => this.#ids(p) },
+      { ...store, idGen: (p) => this.#ids(p) },
       () => this.#working ?? this.#held,
     );
     const kept = options.storage.load();
@@ -182,6 +190,7 @@ export class RoomWrites {
       }
     }
     this.pages = new RoomPatches(this.#patchHost());
+    this.external = new RoomExternal(this.#externalHost());
     this.#wakeNext();
   }
 
@@ -223,7 +232,7 @@ export class RoomWrites {
     const answer = this.#enqueue(() => this.#apply(request, lander), lane).then(async (applied) => {
       if (applied.status !== "applied") return applied;
       await this.#durable(applied.seq);
-      return this.#answer(applied);
+      return appliedAnswer(applied, this.#log.checkpointedSeq, this.#held);
     });
     this.#answers.set(request.requestId, answer);
     if (this.#answers.size > WRITE_ANSWERS_KEPT) {
@@ -353,6 +362,30 @@ export class RoomWrites {
         this.#wakeNext();
         return wait;
       },
+    };
+  }
+
+  /** The room's state as an outside write reads and changes it (`live-room-external.ts`). */
+  #externalHost(): ExternalHost {
+    return {
+      siteId: this.#o.siteId,
+      node: this.#o.node,
+      now: () => this.#now(),
+      held: () => this.#held,
+      stored: () => this.#stored,
+      load: () => this.#load(),
+      log: () => ({ rev: this.#log.rev, size: this.#log.size }),
+      reapply: (node) => this.#reapply(node),
+      fields: () => this.#fields,
+      pages: () => this.#pages,
+      skip: () => this.#log.skip(),
+      saveMeta: () => this.#o.storage.save([], this.#meta()),
+      checkpoint: async () => {
+        await this.#checkpoint();
+        this.#release();
+        this.#wakeNext();
+      },
+      enqueue: (work) => this.#enqueue(work, "people"),
     };
   }
 
@@ -565,6 +598,7 @@ export class RoomWrites {
       this.#log.start(node.node.rev, seq);
       await this.#openFields(node, this.#log.seq);
       this.#held = node;
+      this.#stored = node;
       this.#base = node.node.rev;
       return;
     }
@@ -590,6 +624,7 @@ export class RoomWrites {
   async #reapply(node: HeldNode): Promise<void> {
     await this.#openFields(node, this.#log.checkpointedSeq);
     this.#held = node;
+    this.#stored = node;
     this.#base = node.node.rev;
     this.#log.rebased(node.node.rev);
     const failed = new Set<number>();
@@ -693,23 +728,6 @@ export class RoomWrites {
     return this.#waiters.durable(seq);
   }
 
-  #answer(applied: Applied): RoomWriteAnswer {
-    const pending = applied.seq > this.#log.checkpointedSeq;
-    const result = pending ? applied.result : this.#committed(applied.result);
-    return { status: "applied", seq: applied.seq, pending, result, notices: [] };
-  }
-
-  /** A reply whose op is in the store: its `rev` (and node) the committed ones. */
-  #committed(result: Record<string, unknown>): Record<string, unknown> {
-    const held = this.#held;
-    if (!held) return result;
-    const out = { ...result };
-    if (typeof out.rev === "number") out.rev = held.node.rev;
-    if (held.kind === "entry" && typeof out.entry === "object") out.entry = held.node;
-    if (held.kind === "page" && typeof out.page === "object") out.page = held.node;
-    return out;
-  }
-
   /** One CAS for every op since the last checkpoint (see the module comment). */
   async #checkpoint(): Promise<void> {
     const held = this.#held;
@@ -741,6 +759,7 @@ export class RoomWrites {
           : ({ kind: "page", node: await this.#plain.updatePage(held.node, options) } as const);
       this.#checkpointing = undefined;
       this.#held = saved;
+      this.#stored = saved;
       this.#log.checkpointed(last.seq, saved.node.rev);
       this.#fields?.checkpointed(last.seq, written);
       if (saved.kind === "page") this.#pages?.checkpointed(saved.node);

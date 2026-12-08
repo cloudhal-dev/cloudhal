@@ -82,6 +82,13 @@ export type {
 } from "./live.ts";
 export { plainLabel } from "./live-actor.ts";
 export { callerRole } from "./live-coord.ts";
+export { liveObserver } from "./live-observer.ts";
+export type {
+  ExternalAnswer,
+  ExternalChange,
+  YieldAnswer,
+  YieldRequest,
+} from "./live-room-external.ts";
 export type { PageSaveAnswer, PageSaveRefusal, PageSaveRequest } from "./live-room-save.ts";
 export { type StopRunInput, type StopRunResult, stopRun } from "./live-stop.ts";
 export { previewDoc } from "./preview-doc.ts";

@@ -97,6 +97,8 @@ export type BatchAnswer =
 interface Out {
   frame: PagePatched;
   page: Page;
+  /** An outside write's change (§5): in the store already, so durable as soon as what is before it. */
+  ready?: true;
 }
 
 /** The site's catalog for a patch whose ops carry `values`, as `patch_draft` asks it. */
@@ -330,10 +332,32 @@ export class RoomPages {
     if (this.#bases.length > BASES_KEPT) this.#bases.shift();
   }
 
+  /**
+   * §5: an outside write changed the draft to `page` (in the store already): recorded at
+   * `version` and sent as `pagePatched` by its writer, behind the commits waiting before it.
+   */
+  external(change: {
+    version: number;
+    page: Page;
+    ops: readonly PatchOp[];
+    actor: LiveActor;
+  }): void {
+    this.sequencer.record(change.page, change.version);
+    this.#last = change.actor;
+    const frame = frameOf({ rev: change.version, ops: change.ops, actor: change.actor });
+    this.#out.push({ frame, page: change.page, ready: true });
+  }
+
   /** The commits whose ops are durable through `durable`, in order, as `pagePatched` frames. */
   take(durable: number): PagePatched[] {
-    const ready = this.#out.filter((o) => o.frame.rev <= durable);
-    this.#out = this.#out.filter((o) => o.frame.rev > durable);
+    let n = 0;
+    while (n < this.#out.length) {
+      const o = this.#out[n] as Out;
+      if (!o.ready && o.frame.rev > durable) break;
+      n++;
+    }
+    const ready = this.#out.slice(0, n);
+    this.#out = this.#out.slice(n);
     const last = ready.at(-1);
     if (last) this.#shown = { version: last.frame.rev, page: last.page, actor: last.frame.actor };
     for (const { frame } of ready)
