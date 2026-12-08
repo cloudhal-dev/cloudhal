@@ -16,6 +16,9 @@
  * Phase C4b: people's `patch` frames go to the page's sequencer the same way (`patchInRoom`), and
  * their `pagePatched` goes out once in the store; a whole-page REST save is sequenced as a patch
  * (`save`).
+ *
+ * Phase C5: writes that did not go through the room are folded in (`external`) after the store
+ * asked it first (`yieldTo`); their `changed` frames go out first in the next batch.
  */
 
 import type { LiveFieldSetFrame, LiveFrame, LivePatchFrame } from "@cloudhal/core-contracts";
@@ -28,10 +31,15 @@ import type {
   RoomWriteRequest,
 } from "@cloudhal/core-ts/live";
 import {
+  changedFrames,
+  type ExternalAnswer,
+  type ExternalChange,
+  externalInRoom,
   type FieldSender,
   type FieldSetReply,
   fieldFrames,
   fieldSetInRoom,
+  listenedNode,
   NO_STORAGE,
   type PageSaveAnswer,
   type PageSaveRequest,
@@ -42,6 +50,8 @@ import {
   unsavedFrames,
   unsavedPageFrames,
   writeInRoom,
+  type YieldAnswer,
+  type YieldRequest,
 } from "@cloudhal/mcp-server/live-room";
 import type { LiveRoomRef } from "./hub.ts";
 import { Wakeup } from "./memory-conns.ts";
@@ -121,9 +131,31 @@ export class MemoryRoomWrites {
     return this.writes.pages.save(request);
   }
 
-  /** The batch's frames: field changes now in the store, the fields saved, then page commits. */
+  /** C5: an outside write committed (`present`: people or listeners are in the room). */
+  external(change: ExternalChange, present: boolean): Promise<ExternalAnswer> {
+    return externalInRoom({ writes: this.writes, at: this.#at(), present, change });
+  }
+
+  /** C5: an outside write about to commit; the room checkpoints first when it must. */
+  yieldTo(request: YieldRequest): Promise<YieldAnswer> {
+    return this.writes.external.yieldTo(request);
+  }
+
+  /** The room's node and stored `rev`, for its listeners' summaries. */
+  listened() {
+    return listenedNode(this.writes, this.#at());
+  }
+
+  /**
+   * The batch's frames: outside writes' `changed`, field changes now in the store, the fields
+   * saved, then page commits.
+   */
   frames(nextSeq: () => number): LiveFrame[] {
-    return [...fieldFrames(this.writes, nextSeq), ...pageFrames(this.writes, nextSeq)];
+    return [
+      ...changedFrames(this.writes, nextSeq),
+      ...fieldFrames(this.writes, nextSeq),
+      ...pageFrames(this.writes, nextSeq),
+    ];
   }
 
   /** A joining tab's unsaved field values and draft, after its `welcome`. */

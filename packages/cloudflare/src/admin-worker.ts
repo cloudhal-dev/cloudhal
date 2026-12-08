@@ -83,7 +83,7 @@ import type { BuildRoomsEnv } from "./build-rooms.ts";
 import { adminComments, type CommentsEnv, commentsOn, flushCommentPurges } from "./comments.ts";
 import { featureRoute, type SiteConfirmations, siteSupport } from "./features.ts";
 import { adminForms, type FormsEnv } from "./forms.ts";
-import { liveDeps } from "./live-mcp.ts";
+import { liveDeps, liveStoreObserver } from "./live-mcp.ts";
 import { adminMail, type MailEnv } from "./mail.ts";
 import { adminSql, instrumentAdmin, watchedBucket } from "./metrics.ts";
 import { purgeSiteCache } from "./purge.ts";
@@ -370,6 +370,8 @@ function adminStoreOptions(
     blobs,
     blocks,
     ...storeExtras(options, env, sql),
+    // RFC-0058 §5 (C5): writes outside a node's live room tell it (the rooms' own store skips it).
+    ...liveStoreObserver(env, sql),
     ...siteSupport({
       route: (id) => featureRoute(env, id),
       token: env.CLOUDHAL_PURGE_TOKEN,

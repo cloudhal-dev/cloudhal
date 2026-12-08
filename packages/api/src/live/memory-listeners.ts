@@ -8,6 +8,7 @@
 import type { LiveFrame, LiveLocator } from "@cloudhal/core-contracts";
 import {
   type Coordination,
+  type ListenedNode,
   listenerBatch,
   listenerWelcome,
   type PresenceRoom,
@@ -62,6 +63,8 @@ export class MemoryListeners {
     coord: Coordination;
     frames: readonly LiveFrame[];
     now: number;
+    /** The room's node and stored `rev` (C5's summaries of the document's changes). */
+    node?: ListenedNode | undefined;
   }): void {
     if (this.#listeners.size === 0) return;
     const batch = listenerBatch({ listeners: this.#listeners, room: input.core, ...input });

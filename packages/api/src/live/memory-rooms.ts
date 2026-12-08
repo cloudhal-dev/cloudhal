@@ -63,9 +63,13 @@ import {
   stopInRoom,
 } from "@cloudhal/core-ts/live";
 import {
+  type ExternalAnswer,
+  type ExternalChange,
   type PageSaveAnswer,
   type PageSaveRequest,
   takesFieldSets,
+  type YieldAnswer,
+  type YieldRequest,
 } from "@cloudhal/mcp-server/live-room";
 import type {
   LiveNode,
@@ -195,6 +199,24 @@ class MemoryRoom {
     } finally {
       this.changed();
     }
+  }
+
+  /** C5: a write outside the room committed; folded in, or told to whoever is here. */
+  async external(change: ExternalChange, store: SiteGraphStoreOptions): Promise<ExternalAnswer> {
+    const present = this.conns.size > 0 || this.listeners.size > 0;
+    try {
+      return await this.#openWrites(store).external(change, present);
+    } finally {
+      this.changed();
+    }
+  }
+
+  /** C5: a write outside the room is about to commit; `live` when the room holds or shows it. */
+  async yieldTo(request: YieldRequest): Promise<YieldAnswer> {
+    const present = this.conns.size > 0 || this.listeners.size > 0;
+    const answer = (await this.#writes?.yieldTo(request)) ?? { live: false, checkpointed: false };
+    if (answer.checkpointed) this.changed();
+    return { ...answer, live: answer.live || present };
   }
 
   /** One client frame (socket text or a fallback POST); `actorId` when it must be theirs. */
@@ -378,8 +400,10 @@ class MemoryRoom {
       const text = JSON.stringify(frame);
       for (const conn of this.conns.values()) if (conn.actorId === actorId) conn.peer.send(text);
     }
-    const all = [...frames, ...coordination.frames];
-    this.listeners.flush({ core: this.core, coord: this.coord, frames: all, now });
+    // C5: listeners hear where the document changed (`changed`, summaries of fields and patches).
+    const all = [...frames, ...coordination.frames, ...fields];
+    const node = this.#writes?.listened();
+    this.listeners.flush({ core: this.core, coord: this.coord, frames: all, now, node });
     for (const connId of close) {
       const conn = this.conns.get(connId);
       this.conns.delete(connId);
@@ -533,6 +557,17 @@ export class MemoryLiveRooms {
               (await this.#rooms
                 .get(keyOf({ siteId, kind: "page", nodeId: pageId }))
                 ?.savePage(request, store)) ?? { status: "store" as const },
+            // C5: outside writes, for rooms that exist (no room is made for one).
+            external: async (siteId: string, node: LiveNode, change: ExternalChange) =>
+              (await this.#rooms.get(keyOf(refOf(siteId, node)))?.external(change, store)) ?? {
+                live: false,
+                notices: [],
+              },
+            yieldTo: async (siteId: string, node: LiveNode, request: YieldRequest) =>
+              (await this.#rooms.get(keyOf(refOf(siteId, node)))?.yieldTo(request)) ?? {
+                live: false,
+                checkpointed: false,
+              },
           }
         : {}),
     };

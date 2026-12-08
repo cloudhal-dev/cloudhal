@@ -9,9 +9,10 @@ import {
   oauthRegistrationFrom,
 } from "@cloudhal/api/auth";
 import { CLIENT_ADDRESS_HEADER, nodeLive, serveNode } from "@cloudhal/api/node";
-import type { SiteGraphStore } from "@cloudhal/core-ts";
+import { type LiveObserver, LiveObserverSlot, type SiteGraphStore } from "@cloudhal/core-ts";
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
 import { nodeTransport } from "@cloudhal/core-ts/media-node";
+import { liveObserver } from "@cloudhal/mcp-server/tools";
 import { SqlScheduleStore } from "@cloudhal/schedules/sql";
 import { assetDir } from "../assets.ts";
 import { loadBlockRegistry, loadThemeDesign, loadThemeSettings } from "../blocks.ts";
@@ -135,7 +136,10 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
       log(`created a new "${scaffold.starter}" project in ${options.projectDir}`);
   }
   const cfg = await readProjectConfig(options.projectDir);
-  const { local, siteBuild } = await openStudioStore(options, cfg, env);
+  // RFC-0058 §5: writes outside a live room (REST, push, field operations) tell it; the rooms
+  // are made after the store, so the store gets a slot they attach to.
+  const liveSlot = new LiveObserverSlot();
+  const { local, siteBuild } = await openStudioStore(options, cfg, env, liveSlot);
   const studioDist = options.studioDist ?? (await assetDir("studio")) ?? "";
   const serveStudio = await exists(path.join(studioDist, "index.html"));
 
@@ -157,6 +161,7 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
     store: local.options,
     log: options.log ?? ((l) => console.log(`  ${l}`)),
   });
+  liveSlot.attach(liveObserver(live.rooms, local.sql));
   let deps: Parameters<typeof createApi>[0] = {
     store: local.store,
     live: live.rooms,
@@ -351,9 +356,11 @@ async function openStudioStore(
   options: StudioOptions,
   cfg: Awaited<ReturnType<typeof readProjectConfig>>,
   env: Readonly<Record<string, string | undefined>>,
+  live: LiveObserver,
 ): Promise<{ local: LocalStore; siteBuild: LocalSiteBuild | undefined }> {
   let siteBuild: LocalSiteBuild | undefined;
   const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir), {
+    live,
     blocks: await loadBlockRegistry(options.projectDir),
     themeSettings: await loadThemeSettings(options.projectDir),
     themeDesign: await loadThemeDesign(options.projectDir),

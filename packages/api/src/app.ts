@@ -15,6 +15,7 @@ import { requestAudit } from "./audit-channel.ts";
 import { type BuildHub, createBuildHub } from "./build.ts";
 import type { ApiDeps, Env } from "./context.ts";
 import { errorHandler } from "./errors.ts";
+import { liveNoticesHeader } from "./live/notices-header.ts";
 import { preemptOnSave } from "./live/preempt.ts";
 import { mountMcp } from "./mcp-mount.ts";
 import { fencedOauthPath, mountClientRegistration, mountOauthServer } from "./oauth-server.ts";
@@ -204,7 +205,7 @@ export function createApi(deps: ApiDeps) {
 
   // Default-deny REST (RFC-0005 I15): every route declares its requirement in `ROUTE_SCOPES`.
   const membership = Boolean(deps.staff || playground); // a playground is checked like a role
-  app.use("/api/*", routeGuard({ requireAuth, membership }), formWritesGuard);
+  app.use("/api/*", routeGuard({ requireAuth, membership }), formWritesGuard, liveNoticesHeader);
 
   // API answers are per person and change with every write: a GET without its own caching header
   // says `no-store`, because Workers Cache was seen caching header-less GET answers (RFC-0008 §13).

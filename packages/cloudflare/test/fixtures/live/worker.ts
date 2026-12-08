@@ -10,10 +10,17 @@
  * C4b: `/seed-page` makes a page of two surfaces (`/page` reads it back with its audit rows),
  * `/room/write?page=` sends an agent's `patch_draft`, `/room/save` a person's whole-page save, and
  * `?forms=1` signs a join with `forms:write`.
+ * C5: `/outside-save` saves a page past its room (as an API key's `PUT` does) through a store
+ * opened with the admin Worker's observer (`liveStoreObserver`), the site at `coordination`.
  */
 import "../../../src/workerd-prelude.ts";
-import type { LiveActor } from "@cloudhal/core-contracts";
-import { SiteGraphStore, type SiteGraphStoreOptions, seedStarterSite } from "@cloudhal/core-ts";
+import type { LiveActor, Page } from "@cloudhal/core-contracts";
+import {
+  LiveSettingsStore,
+  SiteGraphStore,
+  type SiteGraphStoreOptions,
+  seedStarterSite,
+} from "@cloudhal/core-ts";
 import {
   type CoordRequest,
   isLiveRole,
@@ -35,6 +42,7 @@ import {
 import { coordRoom } from "../../../src/live-coord-client.ts";
 import { durableLiveHub } from "../../../src/live-hub.ts";
 import { listenRoom } from "../../../src/live-listen-client.ts";
+import { liveStoreObserver } from "../../../src/live-mcp.ts";
 import {
   decodeActor,
   type RoomRef,
@@ -143,6 +151,22 @@ async function storedPage(env: Env, id: string): Promise<Response> {
     [id],
   );
   return Response.json({ page, audit });
+}
+
+/** C5: a whole-page save that bypasses the page's room; the room hears of it after the commit. */
+async function outsideSave(env: Env, request: Request): Promise<Response> {
+  const { page } = (await request.json()) as { page: Page };
+  const options = storeOf(env);
+  const settings = new LiveSettingsStore(options.sql);
+  if ((await settings.level(page.siteId)) !== "coordination")
+    await settings.save(page.siteId, "coordination", 0, "user_01HZX9OO44");
+  const store = new SiteGraphStore({ ...options, ...liveStoreObserver(env, options.sql) });
+  const olive = { kind: "human" as const, id: "user_01HZX9OO44", name: "Olive" };
+  try {
+    return Response.json(await store.updatePage(page, { writer: { actor: olive, via: "api" } }));
+  } catch (error) {
+    return Response.json({ error: String(error) }, { status: 409 });
+  }
 }
 
 /** The article as the store has it, with its audit rows that carry a room `seq`. */
@@ -290,6 +314,8 @@ export default {
         );
       case "POST /seed-page":
         return seedPage(env);
+      case "POST /outside-save":
+        return outsideSave(env, request);
       case "GET /page":
         return storedPage(env, url.searchParams.get("id") ?? "");
       case "POST /room/coord":

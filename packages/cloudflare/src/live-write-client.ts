@@ -6,9 +6,20 @@
  *
  * Phase C4b: a person's whole-page save is one `POST /save` (`saveRoom`), sent once: it has no
  * `requestId`, and a caller whose save the room did not answer writes to the store instead.
+ *
+ * Phase C5: a write outside the room is one `POST /yield` before it (`yieldRoom`) and one
+ * `POST /external` after its commit (`externalRoom`), each sent once; the store's observer bounds
+ * them and goes on without an answer.
  */
 import type { RoomWriteAnswer, RoomWriteRequest } from "@cloudhal/core-ts/live";
-import type { PageSaveAnswer, PageSaveRequest } from "@cloudhal/mcp-server/tools";
+import type {
+  ExternalAnswer,
+  ExternalChange,
+  PageSaveAnswer,
+  PageSaveRequest,
+  YieldAnswer,
+  YieldRequest,
+} from "@cloudhal/mcp-server/tools";
 import { roomStub } from "./live-client.ts";
 import { ROOM_HEADER, ROOM_ORIGIN, ROOM_PATHS, type RoomRef, roomName } from "./live-protocol.ts";
 
@@ -78,4 +89,49 @@ export async function saveRoom(
   if (typeof body?.status !== "string" || !SAVE_STATUSES.has(body.status))
     throw new RoomRefused("the room answered no save");
   return body as PageSaveAnswer;
+}
+
+/** One JSON request to the room, its 200 answer's body; throws on anything else. */
+async function postRoom(
+  rooms: DurableObjectNamespace,
+  ref: RoomRef,
+  path: string,
+  body: unknown,
+): Promise<Record<string, unknown>> {
+  const res = await roomStub(rooms, ref).fetch(`${ROOM_ORIGIN}${path}`, {
+    method: "POST",
+    headers: { [ROOM_HEADER]: roomName(ref), "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (res.status !== 200) {
+    await res.body?.cancel();
+    throw new RoomRefused(`the room answered ${res.status}`);
+  }
+  const answer: unknown = await res.json();
+  if (typeof answer !== "object" || answer === null) throw new RoomRefused("no answer");
+  return answer as Record<string, unknown>;
+}
+
+/** C5: a write outside the node's room committed; the room's notices for the writer. */
+export async function externalRoom(
+  rooms: DurableObjectNamespace,
+  ref: RoomRef,
+  change: ExternalChange,
+): Promise<ExternalAnswer> {
+  const body = await postRoom(rooms, ref, ROOM_PATHS.external, change);
+  if (typeof body.live !== "boolean" || !Array.isArray(body.notices))
+    throw new RoomRefused("the room answered no fold");
+  return body as unknown as ExternalAnswer;
+}
+
+/** C5: a write outside the node's room is about to commit; the room checkpoints first if it must. */
+export async function yieldRoom(
+  rooms: DurableObjectNamespace,
+  ref: RoomRef,
+  request: YieldRequest,
+): Promise<YieldAnswer> {
+  const body = await postRoom(rooms, ref, ROOM_PATHS.yield, request);
+  if (typeof body.live !== "boolean" || typeof body.checkpointed !== "boolean")
+    throw new RoomRefused("the room answered no yield");
+  return body as unknown as YieldAnswer;
 }

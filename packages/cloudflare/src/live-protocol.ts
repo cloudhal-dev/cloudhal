@@ -85,6 +85,18 @@ export const ROOM_PATHS = {
    * `connection_taken`, 413 `listen_scopes_too_large`, 429 `listen_full` past 500 listeners.
    */
   listen: "/listen",
+  /**
+   * `POST` an `ExternalChange` (phase C5, §5: a page or entry write outside the room committed
+   * `rev`): 200 `{live, notices}` once the room folded it in (its `changed` goes out with the next
+   * batch); 400 `external_invalid`.
+   */
+  external: "/external",
+  /**
+   * `POST` a `YieldRequest` (phase C5, §5: such a write about to commit, with the node it writes):
+   * 200 `{live, checkpointed}`, after a checkpoint when the write touches the room's unsaved ops;
+   * 400 `yield_invalid`, 413 `yield_too_large`.
+   */
+  yield: "/yield",
 } as const;
 
 export const LOBBY_PATHS = {

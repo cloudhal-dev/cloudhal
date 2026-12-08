@@ -8,7 +8,8 @@
  * - `room` and `lobby` read `GET /state`; an answer that is not the expected shape is an error.
  * - `coord` (phase B3) is one `POST /coord` to the node's room (`live-coord-client.ts`).
  * - `write` (phase B4a) is one `POST /write` to the node's room (`live-write-client.ts`), and
- *   `savePage` (C4b, a person's REST save of a page) one `POST /save`.
+ *   `savePage` (C4b, a person's REST save of a page) one `POST /save`; `yieldTo` and `external`
+ *   (C5, a write outside the room, before and after it) one `POST /yield` and `/external`.
  * - `listen` (B5) opens the node's room's listener socket (`live-listen-client.ts`), with the
  *   agent signed under `secret`; without a secret agents cannot listen.
  * - `stop` asks the lobby which rooms show one of the runs and sends each a `stop` request, in
@@ -17,19 +18,22 @@
  *   by the MCP server all the same (its session runs are stopped in D1).
  */
 import type { LiveHub } from "@cloudhal/api";
-import type {
-  LiveNode,
-  LiveRooms,
-  LobbyView,
-  RoomListenRequest,
-  RoomView,
+import type { LiveObserver } from "@cloudhal/core-ts";
+import {
+  type LiveNode,
+  type LiveRooms,
+  type LobbyView,
+  liveObserver,
+  type RoomListenRequest,
+  type RoomView,
 } from "@cloudhal/mcp-server/tools";
+import type { SqlDriver } from "@cloudhal/storage";
 import { createDurableBuildHub } from "./build-rooms.ts";
 import { closeRoomRun, lobbyState, roomState, touchRoom } from "./live-client.ts";
 import { coordRoom } from "./live-coord-client.ts";
 import { durableLiveHub } from "./live-hub.ts";
 import { listenRoom } from "./live-listen-client.ts";
-import { saveRoom, writeRoom } from "./live-write-client.ts";
+import { externalRoom, saveRoom, writeRoom, yieldRoom } from "./live-write-client.ts";
 
 function isView(body: unknown, list: "presence" | "nodes"): boolean {
   if (typeof body !== "object" || body === null) return false;
@@ -77,6 +81,10 @@ export function durableLiveRooms(
       writeRoom(rooms, { siteId, kind: node.kind, nodeId: node.id }, request),
     savePage: (siteId, pageId, request) =>
       saveRoom(rooms, { siteId, kind: "page", nodeId: pageId }, request),
+    external: (siteId, node, change) =>
+      externalRoom(rooms, { siteId, kind: node.kind, nodeId: node.id }, change),
+    yieldTo: (siteId, node, request) =>
+      yieldRoom(rooms, { siteId, kind: node.kind, nodeId: node.id }, request),
     async stop(siteId, runIds, by) {
       const lobby = await lobbyState(lobbies, siteId);
       if (!isView(lobby, "nodes")) throw new Error("the lobby answered no state");
@@ -94,6 +102,18 @@ export function durableLiveRooms(
       );
     },
   };
+}
+
+/**
+ * Phase C5 (§5): the store's observer over the rooms (`SiteGraphStoreOptions.live`), so a page or
+ * entry write that did not go through its room is told to it; nothing without the bindings.
+ */
+export function liveStoreObserver(
+  env: { ROOMS?: DurableObjectNamespace; LOBBIES?: DurableObjectNamespace },
+  sql: SqlDriver,
+): { live?: LiveObserver } {
+  if (!env.ROOMS || !env.LOBBIES) return {};
+  return { live: liveObserver(durableLiveRooms(env.ROOMS, env.LOBBIES), sql) };
 }
 
 /**

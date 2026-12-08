@@ -18,6 +18,7 @@ import {
   type Coordination,
   LISTEN_SCOPES_MAX,
   LISTEN_TTL_MS,
+  type ListenedNode,
   listenerBatch,
   listenerWelcome,
   type PresenceRoom,
@@ -100,6 +101,11 @@ export class RoomListenerSockets {
     this.#runtime = runtime;
   }
 
+  /** How many agents listen. */
+  get size(): number {
+    return this.#listeners.size;
+  }
+
   #sockets(): WebSocket[] {
     return this.#state.getWebSockets(LISTEN_TAG);
   }
@@ -166,7 +172,13 @@ export class RoomListenerSockets {
   }
 
   /** One tick: each listener's scoped frames and digest; sockets past `until` closed. */
-  flush(input: { room: PresenceRoom; coord: Coordination; frames: readonly LiveFrame[] }): void {
+  flush(input: {
+    room: PresenceRoom;
+    coord: Coordination;
+    frames: readonly LiveFrame[];
+    /** The room's node and stored `rev` (C5's summaries of the document's changes). */
+    node?: ListenedNode | undefined;
+  }): void {
     if (this.#listeners.size === 0) return;
     const now = Date.now();
     const byId = new Map<string, WebSocket>();

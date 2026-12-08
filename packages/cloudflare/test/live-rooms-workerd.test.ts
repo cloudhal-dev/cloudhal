@@ -9,7 +9,9 @@
  * is in is filed as a proposal. C4a: people's live fields land, move and survive an eviction.
  * C4b: people's page patches and an agent's patch_draft land together through one sequencer,
  * structure wins with a pointer, the welcome's version survives an eviction, and a person's
- * whole-page save is sequenced as their patch.
+ * whole-page save is sequenced as their patch. C5: a save that bypassed the room is told to it
+ * after the commit (the admin Worker's observer): `changed`, then the change as a patch by its
+ * writer, both kept at the room's checkpoint.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -650,6 +652,60 @@ describe("live rooms on workerd (RFC-0058 A4)", () => {
     });
     await carol.c.next(patched(5));
     for (const { c } of [ada, bob, carol]) c.ws.close(1000);
+  }, 60_000);
+
+  it("tells a page's room about a save that bypassed it: changed, then the patch (C5)", async () => {
+    const seeded = await harness.fetch(`${ORIGIN}/seed-page`, { method: "POST" });
+    const page = (await seeded.json()) as Page;
+    const q = `site=${page.siteId}&page=${page.id}`;
+    const ada = await open(`/room/connect?${q}&actor=${encodeActor(ADA)}&coord=1`);
+    ada.send({ kind: "hello" });
+    await ada.next((f) => f.kind === "welcome");
+    ada.send({
+      kind: "patch",
+      rev: 0,
+      ops: [{ op: "replace", path: "/sections/1/components/1/props/text", value: "B0 by Ada" }],
+      clientId: "tab-1",
+      batchId: "tab-1:c5:1",
+    });
+    await ada.next((f) => f.kind === "pagePatched" && (f as { rev?: number }).rev === 1);
+    // Olive's save of the stored page (Ada's patch not in it) changes another section.
+    const sent = structuredClone(page);
+    ((sent.sections[0] as SurfaceSection).components[1] as { props: unknown }).props = {
+      text: "A0 by Olive",
+      level: 2,
+    };
+    const res = await harness.fetch(`${ORIGIN}/outside-save`, {
+      method: "POST",
+      body: JSON.stringify({ page: sent }),
+    });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const changed = await ada.next((f) => f.kind === "changed");
+    expect(changed).toMatchObject({
+      rev: page.rev + 1,
+      via: "api",
+      actor: { id: "user_01HZX9OO44" },
+      changed: [{ pointer: "/sections/0/components/1" }],
+    });
+    const olives = await ada.next(
+      (f) => f.kind === "pagePatched" && (f as { rev?: number }).rev === 2,
+    );
+    expect(olives).toMatchObject({ actor: { id: "user_01HZX9OO44" } });
+    // The room's checkpoint keeps both edits.
+    const text = (p: Page, s: number) =>
+      (p.sections[s] as SurfaceSection).components.find((x) => x.id === "h0")?.props?.text;
+    let saved = (await (await harness.fetch(`${ORIGIN}/page?id=${page.id}`)).json()) as {
+      page: Page;
+    };
+    for (let i = 0; i < 50 && saved.page.rev < page.rev + 2; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      saved = (await (await harness.fetch(`${ORIGIN}/page?id=${page.id}`)).json()) as {
+        page: Page;
+      };
+    }
+    expect([text(saved.page, 0), text(saved.page, 1)]).toEqual(["A0 by Olive", "B0 by Ada"]);
+    expect(ada.frames.filter((f) => f.kind === "changed")).toHaveLength(1);
+    ada.ws.close(1000);
   }, 60_000);
 
   it("streams build events from the page room to the Build view, also through BuildRoom", async () => {
