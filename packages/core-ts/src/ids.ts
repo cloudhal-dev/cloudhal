@@ -40,4 +40,7 @@ export const ID_PREFIX = {
   correction: "crx",
   /** RFC-0014 body proposals (`body_proposals.id`). */
   proposal: "prop",
+  /** RFC-0058 §6 page proposals (`page_proposals.id`), and the writes one holds. */
+  pageProposal: "pprop",
+  pagePatch: "ppatch",
 } as const;

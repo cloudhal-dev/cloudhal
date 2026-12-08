@@ -8,8 +8,8 @@
  *    `slow_down {retryAfterMs}`; a run told so again and again is flagged).
  * 2. `land`, once the write is planned (what it does to the node is known): `landWrite` with the
  *    run's blocks of this body in this session segment and the flag. `routeOf` says where it goes:
- *    applied, a proposal, the run's branch, or, for a page or a field (no proposals before
- *    phase C), held back and refused with the reason.
+ *    applied, a proposal, the run's branch (a body's or, since phase C3, a page's), or, for
+ *    fields (they take no proposals), held back and refused with the reason.
  *
  * After a write landed, `landed` counts its blocks and sections for the next decision;
  * `endSegment` forgets them. Pure and Worker-safe; `now` is injected.
@@ -20,7 +20,7 @@ import { type Landing, landWrite, type PageChange } from "./landing.ts";
 import { RunTally } from "./landing-tally.ts";
 import type { LiveNotice } from "./notices.ts";
 
-/** What a write changes: a markdown body (proposals exist), a page's sections, or fields. */
+/** What a write changes: a markdown body, a page's sections (both take proposals), or fields. */
 export type WriteKind = "body" | "page" | "fields";
 
 /**
@@ -32,7 +32,7 @@ export type LandingRoute = "apply" | "proposal" | "run_branch" | "held";
 /** The route of a landing for a write of `kind`. */
 export function routeOf(kind: WriteKind, landing: Landing): LandingRoute {
   if (landing.mode === "apply") return "apply";
-  if (kind !== "body") return "held";
+  if (kind === "fields") return "held";
   return landing.mode === "propose" ? "proposal" : "run_branch";
 }
 

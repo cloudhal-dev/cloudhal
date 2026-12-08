@@ -34,9 +34,18 @@ export interface RebaseInput {
   ours: PageShape;
   /** What patches committed since the writer's draft removed and moved. */
   changes: StructureChanges;
+  /**
+   * Indexes of ops left out (C3's per-component accept): each still moves the writer's draft on,
+   * so later pointers are read where the writer wrote them, but it is not mapped, applied to the
+   * room's draft or returned.
+   */
+  skip?: ReadonlySet<number>;
 }
 
-export type RebaseResult = { ok: true; ops: PatchOp[] } | { ok: false; issues: LiveIssue[] };
+/** On failure, `failed` holds the indexes (into `ops`) of the ops in conflict. */
+export type RebaseResult =
+  | { ok: true; ops: PatchOp[] }
+  | { ok: false; issues: LiveIssue[]; failed: number[] };
 
 type Mapped = { pointer: string } | { conflict: RebaseConflict };
 
@@ -156,7 +165,16 @@ export function rebaseOps(input: RebaseInput): RebaseResult {
   let ours = input.ours;
   const out: PatchOp[] = [];
   const issues: LiveIssue[] = [];
-  for (const op of input.ops) {
+  const failed = new Set<number>();
+  for (const [index, op] of input.ops.entries()) {
+    if (input.skip?.has(index)) {
+      theirs = applyToShape(theirs, op);
+      continue;
+    }
+    const conflict = (code: RebaseConflict, pointer: string) => {
+      issues.push({ code, pointer });
+      failed.add(index);
+    };
     const mapped: PatchOp = { ...op };
     if (op.op === "move" || op.op === "copy") {
       if (typeof op.from !== "string") {
@@ -164,7 +182,7 @@ export function rebaseOps(input: RebaseInput): RebaseResult {
         continue;
       }
       const from = mapPointer(op.from, { theirs, ours, changes: input.changes }, false);
-      if ("conflict" in from) issues.push({ code: from.conflict, pointer: op.from });
+      if ("conflict" in from) conflict(from.conflict, op.from);
       else mapped.from = from.pointer;
     }
     // A move inserts into the list as it is once its source is gone.
@@ -177,11 +195,11 @@ export function rebaseOps(input: RebaseInput): RebaseResult {
       { theirs: taken(theirs, op.from), ours: taken(ours, mapped.from), changes: input.changes },
       INSERTS.has(op.op),
     );
-    if ("conflict" in path) issues.push({ code: path.conflict, pointer: op.path });
+    if ("conflict" in path) conflict(path.conflict, op.path);
     else mapped.path = path.pointer;
     theirs = applyToShape(theirs, op);
     ours = applyToShape(ours, mapped);
     out.push(mapped);
   }
-  return issues.length ? { ok: false, issues } : { ok: true, ops: out };
+  return issues.length ? { ok: false, issues, failed: [...failed] } : { ok: true, ops: out };
 }

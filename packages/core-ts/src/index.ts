@@ -114,6 +114,7 @@ export {
 } from "./media-import.ts";
 export * from "./menu.ts";
 export * from "./names.ts";
+export * from "./page-proposals/index.ts";
 export * from "./permalinks.ts";
 export * from "./preview-media.ts";
 export * from "./preview-token.ts";

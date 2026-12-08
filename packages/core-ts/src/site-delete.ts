@@ -25,6 +25,7 @@ export const SITE_TABLES = [
   "ai_usage",
   "ai_settings",
   "body_proposals",
+  "page_proposals",
   "release_items",
   "releases",
   "automations",

@@ -58,6 +58,7 @@ import { MenuEngine } from "./menu-store.ts";
 import type { Resolution } from "./names.ts";
 import { type Cond, casBatch, casRun, mapUniqueViolation, type Row } from "./node-sql.ts";
 import type { Creatable, NodeKind, SiteNode } from "./nodes.ts";
+import { PageProposals } from "./page-proposals/store.ts";
 import { BodyProposals } from "./proposals.ts";
 import type { RedirectMatch } from "./redirects.ts";
 import type { FieldTypeSupport } from "./references/definitions.ts";
@@ -134,6 +135,7 @@ export class SiteGraphStore {
   readonly #now: () => Date;
   readonly #newId: (prefix: string) => string;
   readonly proposals: BodyProposals; // RFC-0014 §5: body operations filed for a person
+  readonly pageProposals: PageProposals; // RFC-0058 §6: page writes a live room filed
   readonly uploads: AgentUploads; // RFC-0048: agents' signed upload links
   readonly glossary: GlossaryEngine; // RFC-0033: the site's translation glossary
   readonly #tax: TaxonomyEngine;
@@ -159,12 +161,9 @@ export class SiteGraphStore {
     this.unknownComponents = options.unknownComponents ?? "refuse";
     this.#onPublished = options.onPublished;
     this.#onHookError = options.onHookError ?? ((e) => console.error("onPublished failed:", e));
-    this.proposals = new BodyProposals({
-      sql: this.#sql,
-      graph: this,
-      newId: () => this.#newId(ID_PREFIX.proposal),
-      now: () => this.#stamp(),
-    });
+    const deps = { sql: this.#sql, graph: this, now: () => this.#stamp() };
+    this.proposals = new BodyProposals({ ...deps, newId: () => this.#newId(ID_PREFIX.proposal) });
+    this.pageProposals = new PageProposals({ ...deps, newId: (p) => this.#newId(p) });
     this.#assets = new AssetEngine({
       sql: this.#sql,
       blobs: this.#blobs,

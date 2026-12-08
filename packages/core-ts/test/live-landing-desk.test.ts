@@ -95,13 +95,15 @@ describe("LandingDesk", () => {
     expect(desk.land(bodyWrite([30], people)).mode).toBe("apply");
   });
 
-  it("holds a page or field write a person is in, and proposes a body write", () => {
+  it("holds a field write a person is in, and proposes a body or page write", () => {
     const desk = new LandingDesk({ now: clock().now });
     const landing = desk.land(bodyWrite([90], [here()]));
     expect(landing).toMatchObject({ mode: "propose", notice: { reason: "occupied" } });
     expect(routeOf("body", landing)).toBe("proposal");
-    expect(routeOf("page", landing)).toBe("held");
+    expect(routeOf("page", landing)).toBe("proposal");
     expect(routeOf("fields", landing)).toBe("held");
+    if (landing.mode !== "apply")
+      expect(routeOf("page", { ...landing, mode: "run_branch" })).toBe("run_branch");
   });
 });
 
