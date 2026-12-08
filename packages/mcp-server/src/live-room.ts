@@ -3,7 +3,8 @@
  * inside a runtime's room (the `WorkspaceRoom` Durable Object, Node's in-process rooms): the op
  * log with its checkpoints (`RoomWrites`), the order of a write's checks (`writeInRoom`), and
  * people's live fields (§4, phase C4a: `fieldSetInRoom`, the batch's `fieldFrames`, a joining
- * tab's `unsavedFrames`).
+ * tab's `unsavedFrames`) and pages (§4, phase C4b: `patchInRoom`, the batch's `pageFrames`, a
+ * joining tab's `unsavedPageFrames`, and a whole-page save's request and answer).
  */
 export { landingOf, type RoomSide, writeInRoom } from "./live-room-apply.ts";
 export {
@@ -14,6 +15,18 @@ export {
   takesFieldSets,
   unsavedFrames,
 } from "./live-room-field-set.ts";
+export {
+  type PatchReply,
+  pageFrames,
+  patchInRoom,
+  unsavedPageFrames,
+} from "./live-room-patch.ts";
+export {
+  type PageSaveAnswer,
+  type PageSaveRefusal,
+  type PageSaveRequest,
+  parsePageSave,
+} from "./live-room-save.ts";
 export {
   type FieldSetAnswer,
   type FieldSetRequest,

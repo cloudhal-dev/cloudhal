@@ -41,29 +41,19 @@
  * - **Two queues** (§6a.7): people's writes run before agents' whenever both wait (`FairQueue`).
  * - **Refused saves**: ops dropped by a replay, and a checkpoint the store refuses, are told to
  *   their actors (`notify`, `save_refused`).
- * - **Fields** (§4, phase C4a, `live-room-fields.ts`): the node's `FieldRegister` stays beside the
- *   held node. A person's `fieldSet` (`setField`, people's lane) is checked and applied by it, the
- *   held node takes the value (`withLiveFields`) and the log a `field_set` op (`channel: "studio"`
- *   in the audit), with no store access. An agent's call that changes fields goes through it too
- *   once planned and landed: someone else's change under 5 s old that the agent had not seen
- *   refuses the call (`field_moved`). Changes go out as `fieldDelta` once their op is durable
- *   (`takeFields`; a `log` runtime writes the log first, `flushFields`), and a field counts as
- *   saved once a checkpoint holding its last change landed. Applied again after a restart, a
- *   `field_set` op sets its value once more, unjudged; a value now refused is dropped and told.
+ * - **Fields** (§4, phase C4a, `live-room-fields.ts`): the node's `FieldRegister` beside the held
+ *   node; people's `fieldSet` (`setField`) and agents' field changes go through it, out as
+ *   `fieldDelta` once durable (`takeFields`; a `log` runtime writes the log first, `flushFields`).
+ * - **Pages** (§4, phase C4b, `live-room-pages.ts`, `live-room-patches.ts`): a page room's draft
+ *   is one `PageSequencer` versioned by this log's `seq`. People's patches and whole-page saves
+ *   (`pages`) and agents' `patch_draft` (its `patchPage` is the sequencer's,
+ *   `ToolContext.pagePatcher`) are rebased on it and go out as `pagePatched` once durable.
  */
-import type {
-  Actor,
-  LiveActor,
-  LiveFieldChange,
-  LiveFieldPath,
-  LiveNotice,
-  Snapshot,
-} from "@cloudhal/core-contracts";
+import type { LiveActor, LiveFieldChange, LiveFieldPath, Snapshot } from "@cloudhal/core-contracts";
 import {
   ConflictError,
   canonicalJson,
   SiteGraphStore,
-  type SiteGraphStoreOptions,
   type SnapshotInput,
   sha256Hex,
 } from "@cloudhal/core-ts";
@@ -73,93 +63,52 @@ import {
   checkpointWake,
   FairQueue,
   FIELD_SET_OP,
-  type FieldSetInput,
-  type FieldSetResult,
   LandingDesk,
   type LoggedOp,
   OPLOG_FLUSH_MS,
   OpLog,
   type OpLogMeta,
+  PAGE_PATCH_OP,
   type RoomWriteAnswer,
   type RoomWriteRequest,
   SEGMENT_QUIET_MS,
   seededIds,
   WRITE_ANSWERS_KEPT,
 } from "@cloudhal/core-ts/live";
+import type { PagePatchResult } from "@cloudhal/core-ts/surfaces";
 import type { SqlDriver } from "@cloudhal/storage";
-import { type ToolContext, ToolError, toToolError } from "./common.ts";
-import type { LiveNode } from "./live.ts";
+import { type ToolContext, ToolError } from "./common.ts";
 import type { Lander, Verdict } from "./live-landing.ts";
 import { anchoredAudit, auditDropped, runOf } from "./live-room-audit.ts";
-import { FieldMovedError, fieldSetOp, RoomFields, withHeldFields } from "./live-room-fields.ts";
+import { fieldSetOp, RoomFields, withHeldFields } from "./live-room-fields.ts";
 import { type HeldNode, RoomGraph, roomToolStore } from "./live-room-graph.ts";
 import { landed, loadHeld, seqBase } from "./live-room-load.ts";
+import { RoomPages } from "./live-room-pages.ts";
+import { type PatchHost, RoomPatches } from "./live-room-patches.ts";
 import { fileLanding, filePageLanding } from "./live-room-propose.ts";
+import { refused, tellRefused } from "./live-room-refusals.ts";
+import { OPENING, SegmentSnapshots } from "./live-room-segment.ts";
 import { roomTool } from "./live-room-tools.ts";
+import { RoomWaiters } from "./live-room-waiters.ts";
+import type {
+  FieldSetAnswer,
+  FieldSetRequest,
+  RoomWritesOptions,
+} from "./live-room-writes-options.ts";
 
-/** Where a room keeps its op log (the Durable Object's storage; nothing on Node). */
-export interface OpLogStorage {
-  load(): { meta: OpLogMeta; entries: LoggedOp[] } | undefined;
-  /** Writes `entries` and `meta`. On a Durable Object the output gate holds every reply until it is durable. */
-  save(entries: readonly LoggedOp[], meta: OpLogMeta): void;
-  /** Drops the entries up to `meta.checkpointed` and writes `meta`. */
-  trim(meta: OpLogMeta): void;
-}
-
-/** Nothing kept: the `commit` runtimes' storage. */
-export const NO_STORAGE: OpLogStorage = { load: () => undefined, save: () => {}, trim: () => {} };
-
-export interface RoomWritesOptions {
-  siteId: string;
-  node: LiveNode;
-  /** How to open the store (the deployment's options: blocks, catalog support, …). */
-  store: SiteGraphStoreOptions;
-  storage: OpLogStorage;
-  durability: "log" | "commit";
-  now?: () => number;
-  /** Asks the runtime to call `tick()` at `at` (or earlier). */
-  wake: (at: number) => void;
-  log?: (line: string) => void;
-  /** Tells an actor something about its ops (`save_refused`): the room's coordination routes it. */
-  notify?: (actorId: string, notice: LiveNotice) => void;
-  /** Field changes or saves wait to be sent (`takeFields`): the runtime sends its next batch soon. */
-  fieldsReady?: () => void;
-}
-
-/** A person's field set as the room takes it (the time is the room's). */
-export type FieldSetRequest = Omit<FieldSetInput, "now">;
-
-/** What a person's field set came to; `unavailable` when the room could not load its node. */
-export type FieldSetAnswer = FieldSetResult | { status: "unavailable"; message: string };
+export {
+  type FieldSetAnswer,
+  type FieldSetRequest,
+  NO_STORAGE,
+  type OpLogStorage,
+  type RoomWritesOptions,
+} from "./live-room-writes-options.ts";
 
 type Applied = { status: "applied"; seq: number; result: Record<string, unknown> };
 type Refused = Extract<RoomWriteAnswer, { status: "refused" }>;
 type Proposed = Extract<RoomWriteAnswer, { status: "proposed" }>;
 /** What one op's run of its tool came to: applied to the room's node, or judged elsewhere. */
 type Executed = { result: Record<string, unknown>; verdict?: Verdict };
-
-/** The system actor a room's segment snapshots are written as. */
-const ROOM_ACTOR: Actor = { kind: "system", id: "sys_liveroom", name: "Live room" };
-/** The opening snapshot of a segment no tool call snapshotted (people's field sets, C4a). */
-const OPENING: SnapshotInput = {
-  actor: ROOM_ACTOR,
-  reason: "manual",
-  label: "Live room: session started",
-};
-
-const refused = (e: unknown): Refused => {
-  const err = toToolError(e);
-  if (!(err instanceof ToolError)) throw err;
-  return {
-    status: "refused",
-    error: {
-      code: err.code,
-      message: err.message,
-      ...(Object.keys(err.details).length ? { details: { ...err.details } } : {}),
-    },
-    notices: e instanceof FieldMovedError ? [e.notice] : [],
-  };
-};
 
 const newSalt = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
 
@@ -173,8 +122,11 @@ export class RoomWrites {
   readonly #graph: RoomGraph;
   readonly #log = new OpLog();
   readonly #answers = new Map<string, Promise<RoomWriteAnswer>>();
-  #waiters: { seq: number; resolve: () => void }[] = [];
+  readonly #waiters = new RoomWaiters();
   readonly #queue = new FairQueue();
+  readonly #snapshots: SegmentSnapshots;
+  /** A page room's draft: people's patches and saves, and the `pagePatched` frames (C4b). */
+  readonly pages: RoomPatches;
   /** Digests of filed proposals (a repeated call files nothing twice). */
   readonly #filed = new Map<string, number>();
   /** Ops up to this one were told their checkpoint was refused. */
@@ -183,8 +135,6 @@ export class RoomWrites {
   #working: HeldNode | undefined;
   #ids: (prefix: string) => string = seededIds(newSalt());
   #salt = newSalt();
-  #snapshotId: string | undefined;
-  #snapshot: Snapshot | undefined;
   #firstPendingAt: number | undefined;
   #lastWriteAt: number | undefined;
   #flushAt: number | undefined;
@@ -198,12 +148,19 @@ export class RoomWrites {
   #checkpointing: number | undefined;
   /** The node's live fields, opened with the node (§4, C4a). */
   #fields: RoomFields | undefined;
+  /** A page's draft and its sequencer, opened with the node (§4, C4b). */
+  #pages: RoomPages | undefined;
+  /** A REST save waits for a checkpoint: the next tick makes one. */
+  #checkpointAsked = false;
 
   constructor(options: RoomWritesOptions) {
     this.#o = options;
     this.#now = options.now ?? Date.now;
     this.desk = new LandingDesk({ now: this.#now });
     this.#plain = new SiteGraphStore(options.store);
+    this.#snapshots = new SegmentSnapshots(this.#plain, () =>
+      this.#o.storage.save([], this.#meta()),
+    );
     this.#sql = options.store.sql;
     this.#graph = new RoomGraph(
       { ...options.store, idGen: (p) => this.#ids(p) },
@@ -213,7 +170,7 @@ export class RoomWrites {
     if (kept) {
       this.#log.restore(kept.meta, kept.entries);
       this.#salt = kept.meta.salt ?? this.#salt;
-      this.#snapshotId = kept.meta.snapshotId;
+      this.#snapshots.restore(kept.meta.snapshotId);
       this.#base = kept.meta.base;
       this.#inflight = kept.meta.inflight?.through;
       if (this.#log.size > 0) {
@@ -224,6 +181,7 @@ export class RoomWrites {
         this.#flushAt = this.#now();
       }
     }
+    this.pages = new RoomPatches(this.#patchHost());
     this.#wakeNext();
   }
 
@@ -239,7 +197,7 @@ export class RoomWrites {
 
   /** True when the room keeps nothing of its writes: no op, no open segment. */
   get idle(): boolean {
-    return this.#log.size === 0 && !this.#segment && this.#waiters.length === 0;
+    return this.#log.size === 0 && !this.#segment && this.#waiters.size === 0;
   }
 
   /** The answer to a request this room took before, if it still remembers it (§9). */
@@ -300,17 +258,24 @@ export class RoomWrites {
   }
 
   /**
-   * A `log` runtime about to send a batch: writes the unflushed ops when field changes wait on
-   * them, so the batch carrying their `fieldDelta` goes out behind the write (a Durable Object's
-   * output gate holds it until the write is confirmed).
+   * A `log` runtime about to send a batch: writes the unflushed ops when field changes or page
+   * patches wait on them, so the batch carrying their `fieldDelta` and `pagePatched` goes out
+   * behind the write (a Durable Object's output gate holds it until the write is confirmed).
    */
   flushFields(): void {
-    if (this.#o.durability === "log" && this.#fields?.undurable) this.#flush();
+    if (this.#o.durability === "log" && (this.#fields?.undurable || this.#pages?.undurable))
+      this.#flush();
+  }
+
+  /** Loads the node now (a page room's `welcome` then carries its version). Never throws. */
+  async ready(): Promise<void> {
+    await this.#enqueue(() => this.#ensureLoaded(), "people").catch(() => undefined);
   }
 
   /** When `tick` should run next, if anything is due. */
   nextWake(): number | undefined {
     const at: number[] = [];
+    if (this.#checkpointAsked) at.push(this.#now());
     if (this.#flushAt !== undefined) at.push(this.#flushAt);
     if (this.#o.durability === "log") {
       const cp = checkpointWake(this.#clock());
@@ -351,8 +316,44 @@ export class RoomWrites {
     this.#held = withHeldFields(this.#held as HeldNode, { [request.field]: request.value });
     const entry = this.#log.append(fieldSetOp(request, result.change.hash, now));
     fields.applied(entry.seq, [result.change]);
+    this.pages.fieldSet(entry.seq, request.actor);
     this.#wrote(now);
     return result;
+  }
+
+  /** The room's state as people's patches read and change it (`live-room-patches.ts`). */
+  #patchHost(): PatchHost {
+    return {
+      siteId: this.#o.siteId,
+      plain: this.#plain,
+      graph: this.#graph,
+      now: () => this.#now(),
+      held: () => this.#held,
+      setHeld: (node) => {
+        this.#held = node;
+      },
+      pages: () => this.#pages,
+      fields: () => this.#fields as RoomFields,
+      log: () => ({ seq: this.#log.seq, size: this.#log.size }),
+      append: (op) => {
+        const entry = this.#log.append(op);
+        this.#wrote(op.at);
+        return entry.seq;
+      },
+      ensureLoaded: () => this.#ensureLoaded(),
+      snapshot: (siteId, input) => this.#segmentSnapshot(siteId, input),
+      enqueue: (work) => this.#enqueue(work, "people"),
+      durableSeq: () => this.#durableSeq(),
+      stored: (seq) => {
+        const held = this.#held;
+        if (seq <= this.#log.checkpointedSeq && held?.kind === "page")
+          return Promise.resolve(held.node);
+        this.#checkpointAsked = true;
+        const wait = this.#waiters.stored(seq);
+        this.#wakeNext();
+        return wait;
+      },
+    };
   }
 
   /** An op entered the log at `now`: the segment, the flush and the checkpoint clocks. */
@@ -490,8 +491,15 @@ export class RoomWrites {
       await this.#replayField(op, seq);
       return { result: {} };
     }
+    if (op.tool === PAGE_PATCH_OP) {
+      await this.pages.replay(op, seq);
+      return { result: {} };
+    }
     const held = this.#held as HeldNode;
     const args = { ...op.args };
+    // C4b: on a page, the version of the draft the agent read (its base for the rebase).
+    const pages = held.kind === "page" ? this.#pages : undefined;
+    const version = replay ? pages?.sequencer.rev : pages?.versionFor(op.actor.id, args.rev);
     // The room's own checkpoints move `rev` under its writers; ops are fenced by `ifHash` and the
     // tool's checks against the room's node (§6a.3). An op applied again is rebased the same way.
     const rev = args.rev;
@@ -502,7 +510,11 @@ export class RoomWrites {
       args.rev = held.node.rev;
     this.#ids = seededIds(`${this.#salt}:${seq}`);
     this.#working = undefined;
-    const ctx = this.#opContext(op, held);
+    let patched: PagePatchResult | undefined;
+    const patcher = pages?.agentPatcher(version ?? pages.sequencer.rev, (r) => {
+      patched = r;
+    });
+    const ctx = { ...this.#opContext(op, held), ...(patcher ? { pagePatcher: patcher } : {}) };
     try {
       const result = (await roomTool(op.tool).handler(args, ctx)) as Record<string, unknown>;
       const planned = this.#working;
@@ -516,6 +528,7 @@ export class RoomWrites {
           before: held,
           after: planned,
         });
+        this.pages.landed(op, { seq, replay, before: held, after: planned, patched });
         this.#held = planned;
       }
       return verdict ? { result, verdict } : { result };
@@ -528,12 +541,18 @@ export class RoomWrites {
   async #replayField(op: Omit<LoggedOp, "seq">, seq: number): Promise<void> {
     const values = await (this.#fields as RoomFields).replay(op, seq);
     this.#held = withHeldFields(this.#held as HeldNode, values);
+    this.pages.fieldSet(seq, op.actor);
   }
 
-  /** The node's fields, opened (or, on a reload, reopened) over `node` as stored. */
-  async #openFields(node: HeldNode): Promise<void> {
+  /**
+   * The node's fields, opened (or, on a reload, reopened) over `node` as stored; a page's draft
+   * too, at `version` (the log's `seq` of the stored state).
+   */
+  async #openFields(node: HeldNode, version: number): Promise<void> {
     if (this.#fields) await this.#fields.reload(this.#plain, node);
     else this.#fields = await RoomFields.open(this.#plain, node);
+    if (node.kind === "page")
+      this.#pages = await RoomPages.open(this.#plain, node.node, version, this.#pages);
   }
 
   /** The node from the store; with a kept log, the log applied again on top. */
@@ -543,8 +562,8 @@ export class RoomWrites {
     const kept = this.#log.pending();
     if (kept.length === 0) {
       const seq = await seqBase(this.#sql, this.#o);
-      await this.#openFields(node);
       this.#log.start(node.node.rev, seq);
+      await this.#openFields(node, this.#log.seq);
       this.#held = node;
       this.#base = node.node.rev;
       return;
@@ -569,7 +588,7 @@ export class RoomWrites {
 
   /** `node` from the store, with every logged op applied again in order; failures dropped. */
   async #reapply(node: HeldNode): Promise<void> {
-    await this.#openFields(node);
+    await this.#openFields(node, this.#log.checkpointedSeq);
     this.#held = node;
     this.#base = node.node.rev;
     this.#log.rebased(node.node.rev);
@@ -588,48 +607,27 @@ export class RoomWrites {
         true,
       );
       this.#log.drop(failed);
+      this.#pages?.dropped(failed);
     }
+    this.#pages?.replayed();
     this.#o.storage.save([], this.#meta());
   }
 
   /** Tells each actor which of its ops were not saved (`save_refused`), once per op. */
   #tellRefused(ops: readonly LoggedOp[], dropped: boolean): void {
-    const notify = this.#o.notify;
-    if (!notify) return;
-    const byActor = new Map<string, number[]>();
-    for (const op of ops) {
-      if (!dropped && op.seq <= this.#refusedThrough) continue;
-      byActor.set(op.actor.id, [...(byActor.get(op.actor.id) ?? []), op.seq]);
-    }
-    if (!dropped) this.#refusedThrough = Math.max(this.#refusedThrough, ...ops.map((o) => o.seq));
-    for (const [actorId, seqs] of byActor) {
-      const [first, ...rest] = seqs.slice(-1000);
-      if (first !== undefined)
-        notify(actorId, { code: "save_refused", seqs: [first, ...rest], dropped });
-    }
+    const told = { dropped, through: this.#refusedThrough };
+    this.#refusedThrough = tellRefused(this.#o.notify, ops, told);
   }
 
-  async #segmentSnapshot(siteId: string, input: SnapshotInput): Promise<Snapshot> {
-    if (this.#snapshot) return this.#snapshot;
-    if (this.#snapshotId) {
-      const kept = await this.#plain.getSnapshot(this.#snapshotId);
-      if (kept) {
-        this.#snapshot = kept;
-        return kept;
-      }
-    }
-    const made = await this.#plain.createSnapshot(siteId, input);
-    this.#snapshot = made;
-    this.#snapshotId = made.id;
-    this.#o.storage.save([], this.#meta());
-    return made;
+  #segmentSnapshot(siteId: string, input: SnapshotInput): Promise<Snapshot> {
+    return this.#snapshots.opening(siteId, input);
   }
 
   #meta(inflight = this.#checkpointing): OpLogMeta {
     return this.#log.meta({
       salt: this.#salt,
       ...(this.#base !== undefined ? { base: this.#base } : {}),
-      ...(this.#snapshotId ? { snapshotId: this.#snapshotId } : {}),
+      ...(this.#snapshots.id ? { snapshotId: this.#snapshots.id } : {}),
       ...(inflight !== undefined ? { inflight: { through: inflight } } : {}),
     });
   }
@@ -655,7 +653,10 @@ export class RoomWrites {
         if (this.#log.size > 0) this.#flushAt = this.#retryAt ?? now + OPLOG_FLUSH_MS;
       } else this.#flush();
     }
-    if (this.#o.durability === "log" && checkpointDue(this.#clock())) await this.#checkpoint();
+    if (this.#checkpointAsked || (this.#o.durability === "log" && checkpointDue(this.#clock()))) {
+      this.#checkpointAsked = false;
+      await this.#checkpoint();
+    }
     this.#release();
     if (
       this.#segment &&
@@ -677,10 +678,7 @@ export class RoomWrites {
 
   /** Answers the calls whose ops are durable (or, on `commit`, whose checkpoint was tried). */
   #release(): void {
-    const through = this.#o.durability === "commit" ? this.#log.seq : this.#log.flushedSeq;
-    const ready = this.#waiters.filter((w) => w.seq <= through);
-    this.#waiters = this.#waiters.filter((w) => w.seq > through);
-    for (const w of ready) w.resolve();
+    this.#waiters.released(this.#o.durability === "commit" ? this.#log.seq : this.#log.flushedSeq);
   }
 
   /** Ops up to this one are durable: in room storage (`log`), in the store (`commit`). */
@@ -692,7 +690,7 @@ export class RoomWrites {
     if (this.#o.durability === "log" && seq <= this.#log.flushedSeq) return Promise.resolve();
     if (this.#o.durability === "commit" && seq <= this.#log.checkpointedSeq)
       return Promise.resolve();
-    return new Promise((resolve) => this.#waiters.push({ seq, resolve }));
+    return this.#waiters.durable(seq);
   }
 
   #answer(applied: Applied): RoomWriteAnswer {
@@ -718,8 +716,9 @@ export class RoomWrites {
     const ops = this.#log.pending();
     const last = ops.at(-1);
     if (!held || !last) return;
-    // A segment a person's field set opened has no snapshot yet: the store still holds its start.
-    if (this.#snapshotId === undefined && ops.some((op) => op.tool === FIELD_SET_OP))
+    // A segment a person's field set or patch opened has no snapshot yet: the store still holds
+    // its start.
+    if (this.#snapshots.id === undefined && ops.some((op) => op.writer.actor.kind === "human"))
       await this.#segmentSnapshot(this.#o.siteId, OPENING);
     const written = this.#fields?.writing() ?? [];
     this.#checkpointing = last.seq;
@@ -744,6 +743,8 @@ export class RoomWrites {
       this.#held = saved;
       this.#log.checkpointed(last.seq, saved.node.rev);
       this.#fields?.checkpointed(last.seq, written);
+      if (saved.kind === "page") this.#pages?.checkpointed(saved.node);
+      this.#waiters.checkpointed(last.seq, saved.kind === "page" ? saved.node : undefined);
       this.#firstPendingAt = undefined;
       this.#retryAt = undefined;
       this.#o.storage.trim(this.#meta());
@@ -753,8 +754,10 @@ export class RoomWrites {
       if (e instanceof ConflictError) {
         await this.#reapply(await this.#load());
         this.#o.storage.save([], this.#meta());
+        this.#checkpointAsked ||= this.#waiters.size > 0;
         return;
       }
+      this.#waiters.checkpointed(last.seq, undefined);
       this.#retryAt = this.#now() + CHECKPOINT_RETRY_MS;
       this.#o.storage.save([], this.#meta());
       this.#tellRefused(ops, false);
@@ -768,16 +771,7 @@ export class RoomWrites {
   async #endSegment(): Promise<void> {
     this.#segment = false;
     this.desk.endSegment();
-    const opened = this.#snapshotId;
-    this.#snapshot = undefined;
-    this.#snapshotId = undefined;
-    this.#o.storage.save([], this.#meta());
-    if (!opened) return;
-    await this.#plain.createSnapshot(this.#o.siteId, {
-      actor: ROOM_ACTOR,
-      reason: "agentMutation",
-      label: "Live room: agents' session ended",
-    });
+    await this.#snapshots.end(this.#o.siteId);
   }
 
   #wakeNext(): void {

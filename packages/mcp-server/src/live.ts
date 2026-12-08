@@ -27,6 +27,7 @@ import {
   type ToolCall,
 } from "@cloudhal/core-ts/live";
 import type { ToolContext } from "./common.ts";
+import type { PageSaveAnswer, PageSaveRequest } from "./live-room-save.ts";
 
 /** A touch never holds a tool call up longer than this (§3). */
 export const TOUCH_BUDGET_MS = 250;
@@ -118,6 +119,13 @@ export interface LiveRooms {
    * means the room did not answer. A runtime without it refuses `subscriptions/listen`.
    */
   listen?(siteId: string, node: LiveNode, request: RoomListenRequest): Promise<RoomListen>;
+  /**
+   * Phase C4b (§4): a person's whole-page save (REST `PUT`, Build chat) for the page's room while
+   * it is live: applied as their patch and answered once a checkpoint stored it, or `store` when
+   * the room is not live (the caller writes to the store as before). A throw means the room did
+   * not answer; the caller writes to the store.
+   */
+  savePage?(siteId: string, pageId: string, request: PageSaveRequest): Promise<PageSaveAnswer>;
   /** The memory to use instead of the isolate's (tests). */
   readonly memory?: LiveMemory | undefined;
 }

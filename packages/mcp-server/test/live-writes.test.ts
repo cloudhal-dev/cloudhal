@@ -17,6 +17,7 @@ import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { BuildObserver } from "../src/common.ts";
 import { RoomWrites } from "../src/live-room.ts";
 import { createCloudhalMcpServer } from "../src/server.ts";
 import { liveRooms, memoryLog, type Rooms } from "./live-room-fixture.ts";
@@ -67,7 +68,7 @@ describe("room-sequenced writes (B4a)", () => {
     rooms = liveRooms(options);
   });
 
-  async function connect(actor: typeof one) {
+  async function connect(actor: typeof one, build?: BuildObserver) {
     const principal: Principal = { actor, scopes: ["*"], mode: "auto", person };
     const server = createCloudhalMcpServer({
       store,
@@ -75,6 +76,7 @@ describe("room-sequenced writes (B4a)", () => {
       audit: new AuditLog(sql),
       stateKey: "live-test-key-at-least-thirty-two-bytes-long",
       live: rooms.rooms,
+      ...(build ? { build } : {}),
     });
     const mcp = new Client({ name: "Claude", version: "1.0.0" });
     const [ct, st] = InMemoryTransport.createLinkedPair();
@@ -294,6 +296,38 @@ describe("room-sequenced writes (B4a)", () => {
     expect(res.error, res.text).toBe(false);
     expect(res.data).toMatchObject({ seq: 1, pending: false, rev: entry.rev + 1 });
     expect((await store.getContentEntry(entry.id))?.body.value).toBe("Uno.\n\nTwo.\n\nThree.\n");
+  });
+
+  it("sends a Build view server's patch_draft through the room and tells the view (C4b)", async () => {
+    await level("coordination");
+    const changed: { tool: string; page: Page; ops?: readonly unknown[] | undefined }[] = [];
+    const rejected: { issues: readonly unknown[] }[] = [];
+    const build: BuildObserver = {
+      pageChanged: (c) => {
+        changed.push(c);
+      },
+      patchRejected: (r) => {
+        rejected.push(r);
+      },
+    };
+    const a = await connect(one, build);
+    const home = (await store.listPages(siteId)).find((p) => p.path === "/") as Page;
+    const ops = [{ op: "replace", path: "/title", value: "Home, live" }];
+    const res = await a.call("patch_draft", { siteId, pageId: home.id, rev: home.rev, ops });
+    expect(res.error, res.text).toBe(false);
+    expect(res.data).toMatchObject({ seq: 1, pending: true });
+    expect(rooms.requests).toHaveLength(1);
+    expect(changed).toMatchObject([{ tool: "patch_draft", page: { title: "Home, live" }, ops }]);
+    const bad = await a.call("patch_draft", {
+      siteId,
+      pageId: home.id,
+      rev: home.rev,
+      ops: [{ op: "replace", path: "/sections/0/nope", value: 1 }],
+    });
+    expect(bad.error).toBe(true);
+    expect(rooms.requests).toHaveLength(2);
+    // Refused as `invalid_surface` in the room: the view sees the agent's issues, as outside one.
+    expect(rejected).toMatchObject([{ issues: [expect.objectContaining({})] }]);
   });
 
   it("keeps the tools' replies compatible: new fields optional, old ones unchanged", async () => {
