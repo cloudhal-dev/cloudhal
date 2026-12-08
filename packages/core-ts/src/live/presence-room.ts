@@ -14,6 +14,7 @@
  */
 import type {
   LiveActor,
+  LiveFieldSetFrame,
   LiveHelloFrame,
   LiveLocator,
   LivePresence,
@@ -51,10 +52,7 @@ export interface PresenceRoomOptions {
   version?: () => number | undefined;
 }
 
-/**
- * Why a client frame changed nothing. `not_yet`: a phase C edit frame (`fieldSet`, `patch`),
- * which no room acts on yet.
- */
+/** Why a client frame changed nothing. `not_yet`: a `patch` frame, which no room acts on yet (C4b). */
 export type RoomProblem =
   | FrameProblem
   | "not_joined"
@@ -64,10 +62,17 @@ export type RoomProblem =
 
 /**
  * A frame read. `claim` is a phase B frame (`claim`, `release`, `takeover`, `stop`) for the
- * runtime's `Coordination`: presence only counts it as a heartbeat.
+ * runtime's `Coordination`, and `field` a `fieldSet` (phase C4a) for the runtime's room writes,
+ * which take it only from an edit connection at `coordination`: presence only counts either as
+ * a heartbeat.
  */
 export type ReceiveResult =
-  | { ok: true; reply?: LiveWelcomeFrame; claim?: LiveClaimClientFrame }
+  | {
+      ok: true;
+      reply?: LiveWelcomeFrame;
+      claim?: LiveClaimClientFrame;
+      field?: LiveFieldSetFrame;
+    }
   | { ok: false; problem: RoomProblem };
 
 export interface FlushResult {
@@ -179,8 +184,8 @@ export class PresenceRoom {
 
   /**
    * One client frame, as text or parsed JSON. `hello` is answered with a `welcome`; the claim
-   * frames are handed back (`claim`) for the runtime's `Coordination`; the edit frames (phase C)
-   * answer `not_yet`.
+   * frames are handed back (`claim`) for the runtime's `Coordination` and `fieldSet` (`field`) for
+   * its room writes; `patch` answers `not_yet`.
    */
   receive(connId: string, input: unknown): ReceiveResult {
     const conn = this.#conns.get(connId);
@@ -190,6 +195,7 @@ export class PresenceRoom {
     this.heard(connId);
     const frame = parsed.frame;
     if (frame.kind === "hello") return { ok: true, reply: this.welcome(frame) };
+    if (frame.kind === "fieldSet") return { ok: true, field: frame };
     if (isEditFrame(frame)) return { ok: false, problem: "not_yet" };
     if (frame.kind !== "presence") return { ok: true, claim: frame };
     if (!this.#isHere(frame.at)) return { ok: false, problem: "wrong_node" };

@@ -20,6 +20,16 @@ export type RoomWriteTool = (typeof ROOM_WRITE_TOOLS)[number];
 export const isRoomWriteTool = (tool: unknown): tool is RoomWriteTool =>
   typeof tool === "string" && (ROOM_WRITE_TOOLS as readonly string[]).includes(tool);
 
+/**
+ * A person's `fieldSet` (§4, phase C4a) as the op log keeps it: `args` is `{field, value}`. It
+ * enters the same log as agents' calls, so a checkpoint writes it in the same CAS and a room
+ * rebuilt from its log applies it again, once.
+ */
+export const FIELD_SET_OP = "field_set";
+
+/** What one logged op ran: a room-sequenced tool, or a person's field set. */
+export type LoggedTool = RoomWriteTool | typeof FIELD_SET_OP;
+
 /** Who writes, as the policy engine decided the call: the room runs the per-op checks as it. */
 export interface RoomWriter {
   actor: Actor;
@@ -98,7 +108,7 @@ export interface LoggedOp {
   writer: RoomWriter;
   client: string;
   run?: LiveRun;
-  tool: RoomWriteTool;
+  tool: LoggedTool;
   args: Record<string, unknown>;
   formsWrite: boolean;
 }

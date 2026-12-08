@@ -151,6 +151,83 @@ describe("FieldRegister.set (§4)", () => {
   });
 });
 
+describe("FieldRegister.setAll (C4a)", () => {
+  it("sets every field of one write, leaving unchanged ones out", async () => {
+    const r = await entry();
+    const res = await r.setAll([
+      { field: "title", value: "Launch", baseHash: r.get("title").hash, actor: BOT, now: T0 },
+      { field: "summary", value: "Today", baseHash: r.get("summary").hash, actor: BOT, now: T0 },
+      {
+        field: "fields.price",
+        value: 12,
+        baseHash: r.get("fields.price").hash,
+        actor: BOT,
+        now: T0,
+      },
+    ]);
+    expect(res).toMatchObject({
+      status: "applied",
+      changes: [
+        { field: "summary", value: "Today", actor: BOT },
+        { field: "fields.price", value: 12, actor: BOT },
+      ],
+    });
+    expect(
+      r
+        .dirty()
+        .map((d) => d.field)
+        .sort(),
+    ).toEqual(["fields.price", "summary"]);
+  });
+
+  it("sets nothing when one field moved or is refused", async () => {
+    const r = await entry();
+    const seen = r.get("summary").hash;
+    await r.set({ field: "summary", value: "Ada's", baseHash: seen, actor: ADA, now: T0 });
+    const moved = await r.setAll([
+      { field: "title", value: "Bot's", baseHash: r.get("title").hash, actor: BOT, now: T0 + 10 },
+      { field: "summary", value: "Bot's", baseHash: seen, actor: BOT, now: T0 + 10 },
+    ]);
+    expect(moved).toMatchObject({
+      status: "moved",
+      notice: { code: "field_moved", field: "summary" },
+    });
+    const refused = await r.setAll([
+      { field: "title", value: "Bot's", baseHash: r.get("title").hash, actor: BOT, now: T0 + 10 },
+      {
+        field: "fields.price",
+        value: 0.1,
+        baseHash: r.get("fields.price").hash,
+        actor: BOT,
+        now: T0 + 10,
+      },
+    ]);
+    expect(refused).toMatchObject({ status: "refused" });
+    expect(r.get("title").value).toBe("Launch");
+    // `checked` skips the value checks; `force` (a logged op applied again) never answers moved.
+    expect(
+      await r.setAll(
+        [{ field: "summary", value: "Replayed", baseHash: seen, actor: BOT, now: T0 + 10 }],
+        { force: true },
+      ),
+    ).toMatchObject({ status: "applied", changes: [{ field: "summary", value: "Replayed" }] });
+    expect(
+      await r.setAll(
+        [
+          {
+            field: "fields.price",
+            value: 0.1,
+            baseHash: r.get("fields.price").hash,
+            actor: BOT,
+            now: T0,
+          },
+        ],
+        { checked: true },
+      ),
+    ).toMatchObject({ status: "applied" });
+  });
+});
+
 describe("value checks", () => {
   const current = { title: "T", "fields.price": 10 };
   const rules = { node: "entry" as const, definitions: EVENT_FIELDS };

@@ -61,6 +61,11 @@ export type FieldSetResult =
   /** The value or the field is refused: a `rejected` frame with `code` and `issues`. */
   | { status: "refused"; code: string; issues: LiveIssue[]; messages: string[] };
 
+/** What `setAll` did: every field set (or none, with the reason). */
+export type FieldSetAllResult =
+  | { status: "applied"; changes: LiveFieldChange[] }
+  | Extract<FieldSetResult, { status: "moved" | "refused" }>;
+
 /** A field the next checkpoint writes. */
 export interface FieldWrite {
   field: LiveFieldPath;
@@ -127,11 +132,53 @@ export class FieldRegister {
   /** §4's `fieldSet`: checked, then last writer wins unless someone else's fresh change moved it. */
   async set(input: FieldSetInput): Promise<FieldSetResult> {
     const hash = await valueHash(input.value);
-    const refused = fieldRefusal(input.field, input.value, this.#rules, this.values());
-    if (refused) return { status: "refused", ...refused };
+    const decided = this.#decide(input, hash, {});
+    if (decided.status !== "apply") return decided;
+    return { status: "applied", change: this.#apply(input, hash) };
+  }
+
+  /**
+   * Several fields set by one write (an agent's `update_entry` in a room, phase C4a), all or
+   * none: the first that is refused or moved answers for the write and nothing is set. Fields
+   * that already hold their value are left out of `changes`.
+   *
+   * - `checked`: the caller checked the values against the whole node (the store's writer did), so
+   *   the per-field checks are skipped (they read the others as they are, not as the write leaves
+   *   them).
+   * - `force`: never `moved` (a logged op applied again after a restart: it was judged when it
+   *   arrived).
+   */
+  async setAll(
+    inputs: readonly FieldSetInput[],
+    options: { checked?: boolean; force?: boolean } = {},
+  ): Promise<FieldSetAllResult> {
+    const hashes = await Promise.all(inputs.map((i) => valueHash(i.value)));
+    const apply: number[] = [];
+    for (const [i, input] of inputs.entries()) {
+      const decided = this.#decide(input, hashes[i] as LiveValueHash, options);
+      if (decided.status === "apply") apply.push(i);
+      else if (decided.status !== "unchanged") return decided;
+    }
+    return {
+      status: "applied",
+      changes: apply.map((i) => this.#apply(inputs[i] as FieldSetInput, hashes[i] as string)),
+    };
+  }
+
+  /** What a set would do, without doing it. */
+  #decide(
+    input: FieldSetInput,
+    hash: LiveValueHash,
+    options: { checked?: boolean; force?: boolean },
+  ): Exclude<FieldSetResult, { status: "applied" }> | { status: "apply" } {
+    if (!options.checked) {
+      const refused = fieldRefusal(input.field, input.value, this.#rules, this.values());
+      if (refused) return { status: "refused", ...refused };
+    }
     const current = this.get(input.field);
     if (current.hash === hash) return { status: "unchanged", hash };
     const fresh =
+      !options.force &&
       current.by !== undefined &&
       current.by.id !== input.actor.id &&
       current.at !== undefined &&
@@ -147,9 +194,13 @@ export class FieldRegister {
           by: current.by as LiveActor,
         },
       };
+    return { status: "apply" };
+  }
+
+  #apply(input: FieldSetInput, hash: LiveValueHash): LiveFieldChange {
     const next: LiveFieldState = { value: input.value, hash, by: input.actor, at: input.now };
     this.#put(input.field, next);
-    return { status: "applied", change: change(input.field, next, input.actor, input.now) };
+    return change(input.field, next, input.actor, input.now);
   }
 
   /** The room's unflushed changes: fields whose value differs from their merge base. */
