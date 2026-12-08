@@ -165,12 +165,12 @@ describe("PresenceRoom and phase B frames", () => {
 });
 
 describe("PresenceRoom and phase C frames", () => {
-  it("hands a field set to the runtime's room writes and does not act on a patch yet", () => {
+  it("hands a field set and a page patch to the runtime's room writes", () => {
     const r = room(clock());
     r.join("c1", person("user_01HZX9AA11"));
     r.flush();
     expect(r.receive("c1", PHASE_C.fieldSet)).toEqual({ ok: true, field: PHASE_C.fieldSet });
-    expect(r.receive("c1", PHASE_C.patch)).toEqual({ ok: false, problem: "not_yet" });
+    expect(r.receive("c1", PHASE_C.patch)).toEqual({ ok: true, patch: PHASE_C.patch });
     expect(r.flush().frames).toEqual([]);
   });
 });

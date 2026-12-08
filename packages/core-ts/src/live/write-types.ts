@@ -27,8 +27,15 @@ export const isRoomWriteTool = (tool: unknown): tool is RoomWriteTool =>
  */
 export const FIELD_SET_OP = "field_set";
 
-/** What one logged op ran: a room-sequenced tool, or a person's field set. */
-export type LoggedTool = RoomWriteTool | typeof FIELD_SET_OP;
+/**
+ * A person's page `patch` (§4, phase C4b) as the op log keeps it: `args` is `{ops, clientId?,
+ * batchId?, rest?}`, the ops as the room committed them (after rebase and repairs), so applying the
+ * log again needs no rebase; `rest` marks a whole-page REST save the room turned into a patch.
+ */
+export const PAGE_PATCH_OP = "page_patch";
+
+/** What one logged op ran: a room-sequenced tool, a person's field set or page patch. */
+export type LoggedTool = RoomWriteTool | typeof FIELD_SET_OP | typeof PAGE_PATCH_OP;
 
 /** Who writes, as the policy engine decided the call: the room runs the per-op checks as it. */
 export interface RoomWriter {

@@ -163,11 +163,13 @@ export type {
 export { type NonEmpty, nonEmpty, noticeFrame, rejectedFrame } from "./notices.ts";
 export { OpLog } from "./op-log.ts";
 export { pageChangeOf, type SectionChanges, sectionChanges } from "./page-change.ts";
+export { type PageDiff, pageDiff } from "./page-diff.ts";
 export { mapPointer, type RebaseConflict, rebaseOps } from "./page-rebase.ts";
 export {
   type PageApplyResult,
   type PageCommit,
   type PagePatchInput,
+  type PagePlanResult,
   type PageRefusal,
   PageSequencer,
   type PageSequencerOptions,
@@ -237,6 +239,7 @@ export {
   type LoggedOp,
   type LoggedTool,
   type OpLogMeta,
+  PAGE_PATCH_OP,
   ROOM_WRITE_TOOLS,
   type RoomWriteAnswer,
   type RoomWriteError,

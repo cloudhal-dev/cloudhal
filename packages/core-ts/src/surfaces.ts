@@ -226,6 +226,7 @@ export { applyPatch, PatchError, type PatchOp } from "./surfaces/patch/json-patc
 export {
   type PagePatchResult,
   type PatchIssue,
+  type PatchOptions,
   type PatchResult,
   patchPage,
   SurfacePatchError,

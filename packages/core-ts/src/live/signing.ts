@@ -52,6 +52,8 @@ export interface SignedActor {
   role?: LiveRole;
   /** A join: the site's `live` level reached `coordination` (claims, plans, Stop, Take over). */
   coordination?: boolean;
+  /** A join: the person holds `forms:write` (RFC-0053 §6), so their page patches may change a Form. */
+  formsWrite?: boolean;
 }
 
 /** How long a signed actor header is good for. */
@@ -211,6 +213,7 @@ function isSignedActor(v: unknown): v is SignedActor {
   // A role is a person's only (§6): never signed for an agent.
   if (c.role !== undefined && !(isLiveRole(c.role) && isPerson(c.actor))) return false;
   if (c.coordination !== undefined && typeof c.coordination !== "boolean") return false;
+  if (c.formsWrite !== undefined && !(c.formsWrite === true && isPerson(c.actor))) return false;
   return isLiveActor(c.actor);
 }
 
