@@ -203,6 +203,12 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   // (own limits in the handler) or, for page sections, full content:write
   ["GET", `${S}/proposals`, "content:read"],
   ["POST", `${S}/proposals/:proposalId/preview`, "content:read"],
+  // RFC-0058 §6: page proposals; deciding writes the page, so it needs full content:write
+  ["GET", `${S}/page-proposals`, "content:read"],
+  ["GET", `${S}/page-proposals/:proposalId`, "content:read"],
+  ["POST", `${S}/page-proposals/:proposalId/preview`, "content:read"],
+  ["POST", `${S}/page-proposals/:proposalId/accept`, "content:write"],
+  ["POST", `${S}/page-proposals/:proposalId/reject`, "content:write"],
   // RFC-0015: the block registry, for Studio's section menu and forms
   ["GET", `${S}/block-types`, "content:read"],
   // RFC-0051 §4: blocks the site no longer draws, and their repair (drafts only)

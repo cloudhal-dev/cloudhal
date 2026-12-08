@@ -11,7 +11,9 @@
  * the live snapshot was made:
  * - audit rows with a `run_id` (session runs and automation runs) of tools that write, allowed and
  *   `ok` (a live room's checkpoint writes one per op, with its run);
- * - body proposals a run filed (`body_proposals.run_id`) and someone accepted.
+ * - body proposals a run filed (`body_proposals.run_id`) and someone accepted;
+ * - page proposals a run filed (`page_proposals.run_id`, RFC-0058 C3) and someone accepted, all of
+ *   it or some components (`partial`).
  */
 import type { Approval, OwnershipResolver } from "@cloudhal/agent-runtime";
 import type { Actor, Site } from "@cloudhal/core-contracts";
@@ -81,7 +83,12 @@ async function runActors(
          AND run_id IS NOT NULL AND status = 'accepted' AND decided_at > ?`,
       [siteId, ...ids, scope.since],
     );
-    for (const r of accepted) {
+    const pages = await store.sql.all<{ actor: string }>(
+      `SELECT DISTINCT actor FROM page_proposals WHERE site_id = ? AND node_id IN (${marks})
+         AND run_id IS NOT NULL AND status IN ('accepted', 'partial') AND decided_at > ?`,
+      [siteId, ...ids, scope.since],
+    );
+    for (const r of [...accepted, ...pages]) {
       const actor = JSON.parse(r.actor) as Actor;
       out.set(actor.id, actor);
     }

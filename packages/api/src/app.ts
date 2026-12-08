@@ -54,6 +54,7 @@ import { memberRoutes } from "./routes/members.ts";
 import { menus } from "./routes/menus.ts";
 import { migrations } from "./routes/migrations.ts";
 import { notificationRoutes } from "./routes/notifications.ts";
+import { pageProposals } from "./routes/page-proposals.ts";
 import { pages } from "./routes/pages.ts";
 import { passwordResetRoutes } from "./routes/password-reset.ts";
 import { previewLinks } from "./routes/preview-links.ts";
@@ -89,6 +90,8 @@ const SITE_AREAS: readonly (readonly [string, Hono<Env>])[] = [
   // RFC-0040: the collection registry.
   ["collections", collections],
   ["proposals", proposals],
+  // RFC-0058 §6: page writes a live room filed for people, accepted per component.
+  ["page-proposals", pageProposals],
   // RFC-0015: the block registry (built-ins and the theme's types).
   ["block-types", blockTypes],
   // RFC-0051 §4: blocks the site no longer draws (Studio's health view), and their repair.

@@ -10,7 +10,7 @@ import {
   type Principal,
   roleScopes,
 } from "@cloudhal/agent-runtime";
-import type { ContentEntry, LiveActor } from "@cloudhal/core-contracts";
+import type { ContentEntry, LiveActor, Page } from "@cloudhal/core-contracts";
 import { LiveSettingsStore, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
@@ -211,6 +211,75 @@ describe("live landings over REST (B4b)", () => {
     expect(other.status, JSON.stringify(other.body)).toBe(200);
     const denied = await decide((await askPublish("deny")).id, "ada", "deny");
     expect(denied.status, JSON.stringify(denied.body)).toBe(200);
+  });
+
+  it("lists, previews and decides page proposals per component, and keeps own_run for them", async () => {
+    const { store, siteId, call, askPublish } = await world();
+    const home = (await store.listPages(siteId)).find((p) => p.path === "/") as Page;
+    const base = `/api/sites/${siteId}/page-proposals`;
+    const filed = (ops: { op: "replace"; path: string; value: unknown }[]) =>
+      store.pageProposals.land({
+        siteId,
+        nodeId: home.id,
+        ops,
+        actor: { kind: "agent", id: KEY, name: "Ada's key" },
+        runId: "run_01J0GH78JK",
+        landing: "run_branch",
+      });
+    await filed([{ op: "replace", path: "/sections/0/heading", value: "Proposed" }]);
+    const branch = await filed([{ op: "replace", path: "/sections/1/limit", value: 3 }]);
+    const [hero, posts] = home.sections.map((s) => `s:${s.id}`);
+
+    const listed = await call("GET", `${base}?nodeId=${home.id}`, "ivy");
+    expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+    const [item] = listed.body.items as {
+      proposal: { id: string };
+      components: { id: string }[];
+    }[];
+    expect(item?.proposal.id).toBe(branch.id);
+    expect(item?.components.map((x) => x.id)).toEqual([hero, posts]);
+    const got = await call("GET", `${base}/${branch.id}`, "ivy");
+    expect(got.body).toMatchObject({ proposal: { id: branch.id, landing: "run_branch" } });
+    const preview = await call("POST", `${base}/${branch.id}/preview`, "ivy", {
+      components: [posts],
+    });
+    expect(preview.body).toMatchObject({ applied: [posts], stale: [] });
+    expect((preview.body.page as Page).sections[1]).toMatchObject({ limit: 3 });
+    expect(
+      (await call("POST", `${base}/${branch.id}/preview`, "ivy", { components: ["s:nope"] }))
+        .status,
+    ).toBe(400);
+
+    // Ada, whose key's run filed it, accepts one component.
+    const accepted = await call("POST", `${base}/${branch.id}/accept`, "ada", {
+      components: [posts],
+    });
+    expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
+    expect(accepted.body.proposal).toMatchObject({ status: "partial", accepted: [posts] });
+    const page = (await store.getPage(home.id)) as Page;
+    expect(page.sections[1]).toMatchObject({ limit: 3 });
+    expect(page.sections[0]).toEqual(home.sections[0]);
+    expect((await call("POST", `${base}/${branch.id}/accept`, "ada", {})).status).toBe(409);
+
+    // Publishing it: Ada started the run, so another person approves.
+    const request = await askPublish("page");
+    const own = await call(
+      "POST",
+      `/api/sites/${siteId}/approvals/${request.id}/approve`,
+      "ada",
+      {},
+    );
+    expect(own.status).toBe(403);
+    expect(own.body).toMatchObject({ details: { code: "own_run" } });
+
+    // The run's next write opens a new branch; a person rejects it.
+    const next = await filed([{ op: "replace", path: "/sections/0/heading", value: "Again" }]);
+    expect(next.id).not.toBe(branch.id);
+    const rejected = await call("POST", `${base}/${next.id}/reject`, "ivy", {});
+    expect(rejected.status, JSON.stringify(rejected.body)).toBe(200);
+    expect(rejected.body.proposal).toMatchObject({ status: "rejected" });
+    expect((await call("GET", base, "ivy")).body.items).toEqual([]);
+    expect((await call("GET", `${base}?status=bogus`, "ivy")).status).toBe(400);
   });
 
   it("counts a run's writes from the audit rows", async () => {
