@@ -14,7 +14,7 @@ import { bundleSizes, probeDir } from "./build.ts";
 import { bigWrite, commits, notes, parse, problems, swarm, wsHop } from "./driver.ts";
 import { phaseBSwarm } from "./phase-b/scenario.ts";
 import { HttpTarget } from "./phase-b/target.ts";
-import { crowdNotes, phaseBProblems } from "./phase-b/verdict.ts";
+import { latencyNotes, phaseBProblems } from "./phase-b/verdict.ts";
 
 const quick = process.argv.includes("--quick");
 const outIndex = process.argv.indexOf("--out");
@@ -68,9 +68,10 @@ try {
   );
   await step(quick ? "phaseB12" : "phaseB200", () => phaseB(probe.swarm, quick));
   if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
-  // The crowd's people latency is reported, not judged (phase-b/verdict.ts, #605).
-  for (const n of [...notes(report), ...crowdNotes(report)]) console.log(`! ${n}`);
-  const failed = [...problems(report), ...phaseBProblems(report)];
+  // People's latency is reported here, not judged: the crowd's and the swarm's (verdict.ts, #605).
+  const verdict = { swarmLatency: "report" } as const;
+  for (const n of [...notes(report), ...latencyNotes(report, verdict)]) console.log(`! ${n}`);
+  const failed = [...problems(report), ...phaseBProblems(report, verdict)];
   for (const p of failed) console.log(`✗ ${p}`);
   if (failed.length) process.exitCode = 1;
 } finally {

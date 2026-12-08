@@ -22,6 +22,7 @@ import { checkSwarm, type StoredEntry } from "./checks.ts";
 import { Ledger, type Seeded } from "./ledger.ts";
 import { behave, crowd, leave } from "./people.ts";
 import { getJson, type SwarmTarget, sleep } from "./target.ts";
+import { LATENCY_FAILURE } from "./verdict.ts";
 
 export interface PhaseBOptions {
   agents: number;
@@ -141,8 +142,7 @@ export async function phaseBSwarm(t: SwarmTarget, o: PhaseBOptions) {
     failures.push("no person took over an agent's work item");
   const personOp = quantiles(ledger.personOps);
   const limit = o.personP95Ms ?? 150;
-  if (!(personOp.p95 < limit))
-    failures.push(`people's p95 op latency ${personOp.p95} ms ≥ ${limit} ms`);
+  if (!(personOp.p95 < limit)) failures.push(`${LATENCY_FAILURE} ${personOp.p95} ms ≥ ${limit} ms`);
   const landings: Record<string, number> = {};
   for (const op of ledger.ops) landings[op.landing] = (landings[op.landing] ?? 0) + 1;
   const refusals: Record<string, number> = {};
