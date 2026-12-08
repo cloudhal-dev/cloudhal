@@ -581,6 +581,58 @@ describe("a room's coordination (RFC-0058 B6)", () => {
     });
   });
 
+  it("hands the document's frames to onDoc, and a refusal it shows is no toast too", async () => {
+    const { conn, socket } = await liveRoom();
+    const events: LiveEvent[] = [];
+    conn.onEvent((e) => events.push(e));
+    const docs: string[] = [];
+    conn.onDoc((f) => {
+      docs.push(f.kind);
+      return f.kind === "notice" && (f as { code?: string }).code === "field_moved";
+    }, false);
+    socket.frame({ schemaVersion: 1, kind: "fieldDelta", seq: 2, fields: [] });
+    socket.frame({
+      schemaVersion: 1,
+      kind: "notice",
+      seq: 3,
+      code: "field_moved",
+      field: "title",
+      value: "x",
+      hash: "h",
+      by: { kind: "human", id: "u7", name: "Ada", color: "#123456" },
+    });
+    socket.frame({
+      schemaVersion: 1,
+      kind: "rejected",
+      seq: 4,
+      code: "claim_conflict",
+      issues: [{ code: "claim_conflict" }],
+    });
+    expect(docs).toEqual(["fieldDelta", "notice", "rejected"]);
+    expect(events.map((e) => e.kind)).toEqual(["rejected"]);
+  });
+
+  it("joins again for a document listener that came after the welcome", async () => {
+    const { conn, net } = await liveRoom();
+    const joins = () => net.calls.filter((c) => c.url === `${ROOM}/join`).length;
+    expect(joins()).toBe(1);
+    // One that keeps no copy of the document needs no welcome of its own.
+    conn.onDoc(() => undefined, false);
+    await flush();
+    expect(joins()).toBe(1);
+    const kinds: string[] = [];
+    conn.onDoc((f) => {
+      kinds.push(f.kind);
+      return undefined;
+    });
+    await flush();
+    expect(joins()).toBe(2);
+    const socket = FakeSocket.all.at(-1) as FakeSocket;
+    socket.open();
+    socket.frame({ schemaVersion: 1, kind: "welcome", seq: 1, version: 9, presence: [] });
+    expect(kinds).toEqual(["welcome"]);
+  });
+
   it("sums up the board and moves items among the open ones", () => {
     const items = [
       item("wki_c", 2, "done"),

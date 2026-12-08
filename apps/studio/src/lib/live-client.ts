@@ -16,6 +16,10 @@
  * 6. Phase B (`live-coord.ts`): a room's claims and work board from `welcome`, `claimDelta` and
  *    `workDelta` (by the same `seq`), the person's notices and refusals as events, and `send` for
  *    the claim frames (Release). The join says the site's level and the person's access.
+ * 7. Phase C (`live-fields.ts`, `live-page.ts`): the document's frames — `welcome` (its
+ *    `version`), `fieldDelta`, `pagePatched`, `changed`, `rejected` and notices — go to `onDoc`
+ *    listeners first; a refusal one of them answers for is not an event as well. `send` carries
+ *    `fieldSet` and `patch` up.
  *
  * No React here (`use-live.ts` has the hooks). The browser's `fetch`, `WebSocket`, `EventSource`
  * and `document` come in through `LiveDeps`, so tests drive it with fakes and fake timers.
@@ -49,6 +53,19 @@ import {
 } from "./live-frames.ts";
 
 export { presenceKey };
+
+/** Hears a document frame (phase C); true when it shows a refusal itself. */
+export type DocListener = (frame: LiveFrame) => boolean | undefined;
+
+/** The frames a document's listeners hear (`welcome` once the connection is live again). */
+const DOC_KINDS: ReadonlySet<string> = new Set([
+  "welcome",
+  "fieldDelta",
+  "pagePatched",
+  "changed",
+  "rejected",
+  "notice",
+]);
 
 /**
  * What Studio shows: nothing while `connecting`, `off` or `idle`; "Live" while `live` (a socket or
@@ -148,8 +165,11 @@ export class LiveConnection {
   #level: string | undefined;
   #access: "edit" | "view" | undefined;
   readonly #eventListeners = new Set<(event: LiveEvent) => void>();
+  readonly #docListeners = new Set<DocListener>();
   #snapshot: LiveSnapshot = EMPTY;
   #seq: number | undefined;
+  /** This connection's `welcome` came (`onDoc`'s fresh listeners need another). */
+  #welcomed = false;
   #gen = 0;
   #stopped = false;
   #everLive = false;
@@ -195,7 +215,24 @@ export class LiveConnection {
     return () => this.#eventListeners.delete(listener);
   };
 
-  /** A claim frame up (`release`, `claim`, …), rooms only; false while not connected. */
+  /**
+   * The document's frames (phase C): `welcome`, `fieldDelta`, `pagePatched`, `changed`, `rejected`
+   * and notices, in order. A listener returns true for a refusal it shows itself (a field's, a
+   * patch's), which is then not an event too. A listener that keeps a copy of the document needs
+   * the `welcome` and the room's unsaved draft behind it: on a connection past its `welcome`
+   * already (another screen of the same room) it joins again (`fresh`, the default). Returns the
+   * unsubscribe.
+   */
+  onDoc = (listener: DocListener, fresh = true): (() => void) => {
+    this.#docListeners.add(listener);
+    if (fresh && this.#welcomed) {
+      this.#welcomed = false;
+      queueMicrotask(() => this.restart());
+    }
+    return () => this.#docListeners.delete(listener);
+  };
+
+  /** A frame up (`release`, `claim`, `fieldSet`, `patch`, …), rooms only; false while not connected. */
   send(frame: { kind: string } & Record<string, unknown>): boolean {
     if (!this.isRoom || this.#status !== "live") return false;
     return this.#send({ schemaVersion: 1, ...frame });
@@ -246,6 +283,7 @@ export class LiveConnection {
 
   async #connect(): Promise<void> {
     const gen = ++this.#gen;
+    this.#welcomed = false;
     this.#closeTransport();
     this.#notice = undefined;
     // A lobby past its cap (or without sockets) polls its roll-up, which needs no join.
@@ -481,7 +519,8 @@ export class LiveConnection {
     if (text === PONG_TEXT) return;
     const frame = parseFrame(text) as LiveFrame | undefined;
     if (!frame || typeof frame !== "object") return;
-    const event = eventOf(frame);
+    const handled = frame.kind !== "welcome" && DOC_KINDS.has(frame.kind) && this.#doc(frame);
+    const event = handled ? undefined : eventOf(frame);
     if (event) for (const listener of this.#eventListeners) listener(event);
     if (frame.kind === "notice") {
       this.#onNotice(frame.code, frame.retryAfterMs);
@@ -503,10 +542,19 @@ export class LiveConnection {
       this.#failures = 0;
       this.#socketFailures = 0;
       this.#sent = undefined;
+      this.#welcomed = true;
       this.#live();
       this.#sendPresence();
+      this.#doc(frame);
     } else this.#emit();
     void this.#refreshRuns();
+  }
+
+  /** A document frame to its listeners; true when one of them answered for it. */
+  #doc(frame: LiveFrame): boolean {
+    let handled = false;
+    for (const listener of this.#docListeners) if (listener(frame) === true) handled = true;
+    return handled;
   }
 
   #onNotice(code: string, retryAfterMs: number | undefined): void {

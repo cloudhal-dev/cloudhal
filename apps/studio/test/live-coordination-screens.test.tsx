@@ -78,6 +78,9 @@ function roomOf(over: Partial<LiveRoomState> = {}): LiveRoomState {
     node: { kind: "page", id: PAGE },
     report: () => {},
     release: vi.fn(() => true),
+    onDoc: () => () => {},
+    send: () => false,
+    resync: () => {},
     onEvent: () => () => {},
     ...over,
   };
