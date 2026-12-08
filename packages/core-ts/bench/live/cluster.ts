@@ -1,7 +1,10 @@
 /**
  * RFC-0058 phase 0 on a 2-instance workerd cluster over SeaweedFS (the self-host store, RFC-0047):
  * commit and output-gate latency with the bucket behind it, a 2 MB write (workerd#8275), the
- * socket hop across instances, the SIGTERM handoff smoke and the swarm runs. CI-only
+ * socket hop across instances, the SIGTERM handoff smoke and the swarm runs. Phase B (B7, §6a.9):
+ * the crowd on the probe's room core, and the 200-agent swarm on the real `WorkspaceRoom` (the
+ * swarm Worker, `phase-b/worker.ts`, a second service over workerd's own D1) with a SIGTERM
+ * handoff of the instance holding the room halfway through. CI-only
  * (`.github/workflows/live-spike.yml`): it needs Docker and the image's workerd
  * (`npm ci --prefix deploy/docker/workerd`).
  *
@@ -15,6 +18,9 @@ import { ensureBucket } from "../../../cli/src/selfhost/s3.ts";
 import { probeDir } from "./build.ts";
 import { bigWrite, commits, notes, problems, swarm, wsHop } from "./driver.ts";
 import { handoff } from "./handoff.ts";
+import { phaseBSwarm } from "./phase-b/scenario.ts";
+import { HttpTarget } from "./phase-b/target.ts";
+import { phaseBProblems } from "./phase-b/verdict.ts";
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -86,6 +92,32 @@ async function bucket(): Promise<void> {
 
 const q = (s: string) => JSON.stringify(s);
 
+/** The swarm Worker's session secret: generated per run, never a fixed one. */
+const swarmSecret = hex(32);
+const D1 = `(name = "DB", wrapped = (moduleName = "cloudflare-internal:d1-api", innerBindings = [(name = "fetcher", service = (name = "swarm-d1", props = (json = ${q(JSON.stringify({ database: "swarm" }))})))]))`;
+
+/** The real `WorkspaceRoom` over workerd's own D1, as the self-host config wires it (RFC-0047). */
+const swarmServices = () => `
+    (name = "swarm", worker = (
+      compatibilityDate = "2026-07-01",
+      compatibilityFlags = ["nodejs_compat"],
+      modules = [(name = "swarm.js", esModule = embed "swarm.js")],
+      durableObjectNamespaces = [(className = "WorkspaceRoom", uniqueKey = "cloudhal-live-swarm-room", enableSql = true)],
+      durableObjectStorage = (localDisk = "do-storage"),
+      bindings = [
+        (name = "ROOMS", durableObjectNamespace = "WorkspaceRoom"),
+        (name = "BETTER_AUTH_SECRET", text = ${q(swarmSecret)}),
+        ${D1},
+      ],
+    )),
+    (name = "swarm-d1", worker = (
+      compatibilityDate = "2026-11-01",
+      modules = [(name = "d1", bundled = "/workerd/d1.js")],
+      durableObjectNamespaces = [(className = "D1Database", uniqueKey = "cloudhal-live-swarm-d1", enableSql = true)],
+      durableObjectStorage = (localDisk = "do-storage"),
+      bindings = [(name = "DATABASE", durableObjectNamespace = "D1Database")],
+    )),`;
+
 function config(n: 1 | 2, dir: string, key: string): string {
   return `using Workerd = import "/workerd/workerd.capnp";
 
@@ -105,9 +137,12 @@ const config :Workerd.Config = (
       durableObjectNamespaces = [(className = "SpikeRoom", uniqueKey = "cloudhal-live-spike-room", enableSql = true)],
       durableObjectStorage = (localDisk = "do-storage"),
       bindings = [(name = "ROOMS", durableObjectNamespace = "SpikeRoom")],
-    )),
+    )),${swarmServices()}
   ],
-  sockets = [(name = "http", address = ${q(`127.0.0.1:1880${n}`)}, http = (), service = "probe")],
+  sockets = [
+    (name = "http", address = ${q(`127.0.0.1:1880${n}`)}, http = (), service = "probe"),
+    (name = "swarm-http", address = ${q(`127.0.0.1:1890${n}`)}, http = (), service = "swarm"),
+  ],
 );
 `;
 }
@@ -185,6 +220,29 @@ const step = async (name: string, run: () => Promise<unknown>) => {
   );
 };
 
+/**
+ * §6a.9's swarm on the real room across both instances, with one handoff: at 40 % of the run the
+ * instance holding the room (the first, which seeded it) gets SIGTERM; everyone goes on through
+ * the other, then it comes back.
+ */
+async function phaseB() {
+  const target = new HttpTarget([1, 2].map((n) => `http://127.0.0.1:1890${n}`));
+  return phaseBSwarm(target, {
+    agents: quick ? 12 : 200,
+    people: quick ? 3 : 10,
+    seconds: quick ? 6 : 30,
+    callEveryMs: quick ? 400 : 4_000,
+    handoff: async () => {
+      target.down(0);
+      const exitMs = await a.stop();
+      const began = performance.now();
+      await a.start();
+      target.back(0);
+      return { exitMs, restartMs: Math.round(performance.now() - began) };
+    },
+  });
+}
+
 startStore();
 try {
   await bucket();
@@ -202,8 +260,18 @@ try {
   await step("swarmResync", () => swarm(t, { agents: 20, seconds: 4, keep: 3 }));
   if (!quick)
     await step("swarm200Unconfirmed", () => swarm(t, { agents: 200, log: "unconfirmed" }));
+  // §6a.9's crowd: people typing in the last four paragraphs, agents rewriting the others.
+  await step(quick ? "crowd10" : "crowd40", () =>
+    swarm(t, {
+      agents: quick ? 10 : 100,
+      people: quick ? 10 : 40,
+      hot: 4,
+      seconds: quick ? 4 : 20,
+    }),
+  );
+  await step(quick ? "phaseB12" : "phaseB200", () => phaseB());
   for (const n of notes(report)) console.log(`! ${n}`);
-  const failed = problems(report);
+  const failed = [...problems(report), ...phaseBProblems(report)];
   for (const p of failed) console.log(`✗ ${p}`);
   if (failed.length) process.exitCode = 1;
 } finally {

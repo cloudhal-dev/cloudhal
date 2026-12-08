@@ -76,12 +76,35 @@ export async function bundleSizes(): Promise<BundleSizes> {
   return report;
 }
 
-/** Writes the probe bundle to a temporary directory (Miniflare and workerd read files). */
-export async function probeDir(): Promise<{ dir: string; file: string; dispose(): void }> {
+/**
+ * RFC-0058 B7's swarm Worker (`phase-b/worker.ts`) as one ES module: the real `WorkspaceRoom` and
+ * the code it runs (the room writes, the MCP server's body tools, the store over D1).
+ */
+export async function bundleSwarm(): Promise<string> {
+  const out = await build({
+    ...WORKER,
+    minify: false,
+    entryPoints: [path.join(here, "phase-b/worker.ts")],
+  });
+  return out.outputFiles?.[0]?.text ?? "";
+}
+
+/**
+ * Writes the probe bundle (`probe.js`) and the swarm Worker's (`swarm.js`) to a temporary
+ * directory (Miniflare and workerd read files).
+ */
+export async function probeDir(): Promise<{
+  dir: string;
+  file: string;
+  swarm: string;
+  dispose(): void;
+}> {
   const dir = mkdtempSync(path.join(os.tmpdir(), "cloudhal-live-probe-"));
   const file = path.join(dir, "probe.js");
   writeFileSync(file, await bundleProbe());
-  return { dir, file, dispose: () => rmSync(dir, { recursive: true, force: true }) };
+  const swarm = path.join(dir, "swarm.js");
+  writeFileSync(swarm, await bundleSwarm());
+  return { dir, file, swarm, dispose: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv.includes("--sizes")) {

@@ -1,14 +1,20 @@
 /**
  * RFC-0058 phase 0 on Miniflare: parse time, commit latency, one large write, a socket hop and the
- * swarm runs, against the probe Worker. CI-only by default (`.github/workflows/live-spike.yml`);
+ * swarm runs, against the probe Worker. Phase B (B7, §6a.9): the crowd on the probe's room core,
+ * and the 200-agent swarm on the real `WorkspaceRoom` through the swarm Worker
+ * (`phase-b/worker.ts`, over D1). CI-only by default (`.github/workflows/live-spike.yml`);
  * `--quick` runs small sizes for a local check.
  *
  *   node packages/core-ts/bench/live/miniflare.ts [--quick] [--out report.json]
  */
 import { writeFileSync } from "node:fs";
+import path from "node:path";
 import { Miniflare } from "miniflare";
 import { bundleSizes, probeDir } from "./build.ts";
 import { bigWrite, commits, notes, parse, problems, swarm, wsHop } from "./driver.ts";
+import { phaseBSwarm } from "./phase-b/scenario.ts";
+import { HttpTarget } from "./phase-b/target.ts";
+import { phaseBProblems } from "./phase-b/verdict.ts";
 
 const quick = process.argv.includes("--quick");
 const outIndex = process.argv.indexOf("--out");
@@ -51,12 +57,49 @@ try {
   await step("swarmResync", () => swarm(t, { agents: 20, seconds: 4, keep: 3 }));
   if (!quick)
     await step("swarm200Unconfirmed", () => swarm(t, { agents: 200, log: "unconfirmed" }));
+  // §6a.9's crowd: people typing in the last four paragraphs, agents rewriting the others.
+  await step(quick ? "crowd10" : "crowd40", () =>
+    swarm(t, {
+      agents: quick ? 10 : 100,
+      people: quick ? 10 : 40,
+      hot: 4,
+      seconds: quick ? 4 : 20,
+    }),
+  );
+  await step(quick ? "phaseB12" : "phaseB200", () => phaseB(probe.swarm, quick));
   if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
   for (const n of notes(report)) console.log(`! ${n}`);
-  const failed = problems(report);
+  const failed = [...problems(report), ...phaseBProblems(report)];
   for (const p of failed) console.log(`✗ ${p}`);
   if (failed.length) process.exitCode = 1;
 } finally {
   await mf.dispose();
   probe.dispose();
+}
+
+/** §6a.9's swarm on the real room: its own Miniflare, with D1 and a generated session secret. */
+async function phaseB(script: string, small: boolean) {
+  const secret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex");
+  const swarmMf = new Miniflare({
+    modules: true,
+    scriptPath: script,
+    modulesRoot: path.dirname(script),
+    compatibilityDate: "2026-07-01",
+    compatibilityFlags: ["nodejs_compat"],
+    durableObjects: { ROOMS: { className: "WorkspaceRoom", useSQLite: true } },
+    d1Databases: ["DB"],
+    bindings: { BETTER_AUTH_SECRET: secret },
+    port: 0,
+  });
+  try {
+    const url = (await swarmMf.ready).toString().replace(/\/$/, "");
+    return await phaseBSwarm(new HttpTarget([url]), {
+      agents: small ? 12 : 200,
+      people: small ? 3 : 10,
+      seconds: small ? 4 : 30,
+      callEveryMs: small ? 400 : 4_000,
+    });
+  } finally {
+    await swarmMf.dispose();
+  }
 }

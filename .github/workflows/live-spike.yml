@@ -1,9 +1,14 @@
 name: Live spike (RFC-0058)
 
 # RFC-0058 phase 0 (#533): §11a's invariant gates on the live-body room core
-# (packages/core-ts/src/body-doc), and the spike's measurements on Miniflare and on a 2-instance
-# workerd cluster over SeaweedFS (packages/core-ts/bench/live). Nightly; a failed nightly run opens
-# (or comments on) an issue. Pull requests that touch the room core or the bench run it too.
+# (packages/core-ts/src/body-doc) and the claim core (packages/core-ts/src/live), and the spike's
+# measurements on Miniflare and on a 2-instance workerd cluster over SeaweedFS
+# (packages/core-ts/bench/live). Phase B (#590, §6a.9): the measurement jobs also run the crowd
+# (40 people typing in four paragraphs beside 100 agents) and the 200-agent swarm on the real
+# `WorkspaceRoom` (claims with queues, orchestrated plans, writes through the room; a SIGTERM
+# handoff on the cluster). Nightly; a failed nightly run opens (or comments on) an issue.
+# Pull requests that touch the room cores run the gates; the measurement jobs run on pull requests
+# only when the bench, the body-doc core or this workflow change (the `changes` job).
 # Heavy by design: never run the benches on a laptop (they spawn hundreds of clients).
 
 on:
@@ -13,6 +18,7 @@ on:
   pull_request:
     paths:
       - packages/core-ts/src/body-doc/**
+      - packages/core-ts/src/live/**
       - packages/core-ts/bench/live/**
       - scripts/live-gates.ts
       - .github/workflows/live-spike.yml
@@ -25,6 +31,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Which jobs a pull request needs: the gates run for every path above, the measurements only
+  # for the bench, the body-doc core and this workflow (not for packages/core-ts/src/live alone).
+  changes:
+    name: Paths
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      measure: ${{ steps.diff.outputs.measure }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          changed="$(git diff --name-only "$BASE...$HEAD")"
+          if grep -qE '^(packages/core-ts/src/body-doc/|packages/core-ts/bench/live/|\.github/workflows/live-spike\.yml$)' <<<"$changed"; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "measure=false" >> "$GITHUB_OUTPUT"
+          fi
+
   gates:
     name: §11a gates
     runs-on: ubuntu-latest
@@ -50,8 +82,10 @@ jobs:
 
   miniflare:
     name: Measurements (Miniflare)
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.measure == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -60,7 +94,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Parse, commits, sockets, swarm
+      - name: Parse, commits, sockets, swarm, crowd, phase B swarm
         run: node packages/core-ts/bench/live/miniflare.ts --out live-miniflare.json
       - if: ${{ !cancelled() }}
         name: Summary
@@ -77,8 +111,10 @@ jobs:
 
   cluster:
     name: Measurements (workerd cluster on SeaweedFS)
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.measure == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -90,7 +126,7 @@ jobs:
       # The image's workerd, from its lockfile (ADR-0047); no install scripts run.
       - name: Pinned workerd
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix deploy/docker/workerd
-      - name: Commits, 2 MB write, socket hop, SIGTERM handoff, swarm
+      - name: Commits, 2 MB write, socket hop, SIGTERM handoff, swarm, crowd, phase B swarm
         run: |
           node packages/core-ts/bench/live/cluster.ts \
             --workerd deploy/docker/workerd/node_modules/@cloudflare/workerd-linux-64/bin/workerd \
@@ -125,7 +161,7 @@ jobs:
           set -euo pipefail
           run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           title="Live spike nightly failed"
-          body="The RFC-0058 live spike failed: ${run_url}. A gate failure names its scenario and seed; replay it with \`node scripts/live-gates.ts --from <seed> --seeds 1\`."
+          body="The RFC-0058 live spike failed: ${run_url}. A gate failure names its scenario and seed; replay it with \`node scripts/live-gates.ts --from <seed> --seeds 1\`. A swarm, crowd or phase B failure is listed in the job's log and its report artifact (\`phaseB200.failures\`, \`crowd40\`)."
           existing="$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number // empty')"
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body "$body"
