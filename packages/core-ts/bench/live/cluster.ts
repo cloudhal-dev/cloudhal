@@ -20,7 +20,7 @@ import { bigWrite, commits, notes, problems, swarm, wsHop } from "./driver.ts";
 import { handoff } from "./handoff.ts";
 import { phaseBSwarm } from "./phase-b/scenario.ts";
 import { HttpTarget } from "./phase-b/target.ts";
-import { phaseBProblems } from "./phase-b/verdict.ts";
+import { crowdNotes, phaseBProblems } from "./phase-b/verdict.ts";
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -270,8 +270,10 @@ try {
     }),
   );
   await step(quick ? "phaseB12" : "phaseB200", () => phaseB());
-  for (const n of notes(report)) console.log(`! ${n}`);
-  const failed = [...problems(report), ...phaseBProblems(report)];
+  // The crowd's people latency is reported here, judged on Miniflare (phase-b/verdict.ts, #605).
+  const verdict = { crowdLatency: "report" } as const;
+  for (const n of [...notes(report), ...crowdNotes(report, verdict)]) console.log(`! ${n}`);
+  const failed = [...problems(report), ...phaseBProblems(report, verdict)];
   for (const p of failed) console.log(`✗ ${p}`);
   if (failed.length) process.exitCode = 1;
 } finally {

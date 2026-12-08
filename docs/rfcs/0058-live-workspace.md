@@ -346,6 +346,7 @@ The target is tens to hundreds of agents on one article or page at once, beside 
      - that no client goes 5 s without an accepted batch;
      - people's p95 op latency under 150 ms;
      - convergence.
+   - For now the crowd's p95 latency is judged on Miniflare only. On the workerd cluster it is reported but not judged, because there the single-process test driver shares the CI runner with both instances and the store, and it reaches that CPU limit before the room does. How to judge it there waits on real usage (#605).
 
 ### 6b. Model clients' own sub-agents: we make their job easier
 
