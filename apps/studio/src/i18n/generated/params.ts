@@ -663,6 +663,9 @@ export interface MessageParams {
   "presence.claims.releaseLabel": { intent: string | number };
   "presence.claims.section": { n: number };
   "presence.claims.takeOverLabel": { intent: string | number };
+  "presence.fields.movedTitle": { name: string | number };
+  "presence.fields.movedValue": { value: string | number };
+  "presence.fields.refused": { code: "claimed" | "field_not_localized" | "invalid_value" | "required_field" | "too_large" };
   "presence.more": { count: number };
   "presence.moreLabel": { count: number; names: string | number };
   "presence.notices.run_stopped": { name: string | number };
@@ -672,6 +675,7 @@ export interface MessageParams {
   "presence.now.run": { id: string | number };
   "presence.panel.label": { summary: string | number };
   "presence.panel.trigger": { claims: number; agents: number };
+  "presence.patches.refused": { code: "structure_changed" | "claimed" | "catalog_unsupported" | "unknown_component" | "missing_scope" | "captions_missing" | "invalid" };
   "presence.person": { name: string | number; activity: string | number };
   "presence.rejected": { code: "claim_conflict" | "not_allowed" | "view_only" | "coordination_off" | "not_found" | "takeover_needs_role" | "run_stopped" };
   "presence.runs.confirmDescription": { label: string | number };

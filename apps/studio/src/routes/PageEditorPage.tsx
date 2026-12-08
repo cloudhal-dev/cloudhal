@@ -9,6 +9,7 @@ import { isScheduleError, ScheduleLock } from "../components/EditorSchedule.tsx"
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { ViewOnlyBanner } from "../components/Gating.tsx";
 import { PageAddress } from "../components/LiveAddress.tsx";
+import { LiveField, LiveFields } from "../components/live/LiveField.tsx";
 import { PageEditorActions } from "../components/page-editor/PageEditorActions.tsx";
 import { PageEditorAside } from "../components/page-editor/PageEditorAside.tsx";
 import { PageEditorDialogs } from "../components/page-editor/PageEditorDialogs.tsx";
@@ -119,42 +120,45 @@ export function PageEditorPage() {
           }
           main={
             // Read-only for roles below Editor: one disabled fieldset turns every field off (§2s).
-            <fieldset
-              disabled={readOnly}
-              className="grid min-w-0 content-start gap-6"
-              data-read-only={readOnlyReason || locked ? "true" : undefined}
-              {...ed.live.focus}
-            >
-              <SectionCard title={t("editor.page")}>
-                <Grid variant="2up" gap="none" className={FIELD_ROW}>
-                  <Input
-                    label={t("editor.title")}
-                    value={draft.title}
-                    onValueChange={(v) => setDraft({ ...draft, title: v })}
-                    className="w-full"
-                    data-live-field="title"
-                  />
-                  <Input
-                    label={t("editor.path")}
-                    value={draft.path}
-                    onValueChange={(v) => setDraft({ ...draft, path: v })}
-                    description={t("editor.pathHint")}
-                    className="w-full font-mono"
-                    data-live-field="path"
-                  />
-                </Grid>
-                <PageAddress siteId={siteId} page={draft} />
-              </SectionCard>
-              <PageSeoCard
-                page={draft}
-                siteName={ed.site.data?.name ?? ""}
-                host={ed.host}
-                errors={seoErrors}
-                showErrors={ed.showErrors}
-                onChange={setDraft}
-              />
-              <SectionList ed={ed} draft={draft} siteId={siteId} readOnly={readOnly} />
-            </fieldset>
+            <LiveFields room={ed.live.room} self={ed.self} doc={ed.doc}>
+              <fieldset
+                disabled={readOnly}
+                className="grid min-w-0 content-start gap-6"
+                data-read-only={readOnlyReason || locked ? "true" : undefined}
+                {...ed.live.focus}
+              >
+                <SectionCard title={t("editor.page")}>
+                  <Grid variant="2up" gap="none" className={FIELD_ROW}>
+                    <LiveField field="title">
+                      <Input
+                        label={t("editor.title")}
+                        value={draft.title}
+                        onValueChange={(v) => setDraft((d) => d && { ...d, title: v })}
+                        className="w-full"
+                      />
+                    </LiveField>
+                    <Input
+                      label={t("editor.path")}
+                      value={draft.path}
+                      onValueChange={(v) => setDraft((d) => d && { ...d, path: v })}
+                      description={t("editor.pathHint")}
+                      className="w-full font-mono"
+                      data-live-field="path"
+                    />
+                  </Grid>
+                  <PageAddress siteId={siteId} page={draft} />
+                </SectionCard>
+                <PageSeoCard
+                  page={draft}
+                  siteName={ed.site.data?.name ?? ""}
+                  host={ed.host}
+                  errors={seoErrors}
+                  showErrors={ed.showErrors}
+                  onChange={setDraft}
+                />
+                <SectionList ed={ed} draft={draft} siteId={siteId} readOnly={readOnly} />
+              </fieldset>
+            </LiveFields>
           }
           aside={<PageEditorAside ed={ed} draft={draft} siteId={siteId} />}
         />

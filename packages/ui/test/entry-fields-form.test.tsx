@@ -112,6 +112,24 @@ describe("EntryFieldsForm", () => {
     expect(within(field("tracks")).getAllByRole("checkbox")).toHaveLength(2);
   });
 
+  it("wraps each field's control when asked (Studio's live fields)", () => {
+    render(
+      <EntryFieldsForm
+        definitions={DEFS.slice(0, 1)}
+        value={{}}
+        onChange={() => {}}
+        locale="en"
+        defaultLocale="en"
+        timeZone="UTC"
+        zoneLabel={(z) => z}
+        labels={labels}
+        wrapField={(key, control) => <div data-wrapped={key}>{control}</div>}
+      />,
+    );
+    const wrapped = field("venue").querySelector('[data-wrapped="venue"]') as HTMLElement;
+    expect(within(wrapped).getByRole("textbox", { name: /Venue/ })).toBeInTheDocument();
+  });
+
   it("labels follow the Studio language, then the site's default", () => {
     render(<Harness locale="tr" />);
     expect(screen.getByRole("textbox", { name: /Mekan/ })).toBeInTheDocument();

@@ -31,7 +31,7 @@ export function PageEditorActions({
   const { save, readOnlyReason, lockedReason, locked, dirty, setPublishOpen } = ed;
   return (
     <>
-      <RoomPresence room={ed.live.room} />
+      <RoomPresence room={ed.live.room} sync={ed.doc} />
       <PreviewToggle visible={ed.previewVisible} onChange={ed.setPreviewVisible} />
       <ViewLiveButton siteId={siteId} item={draft} />
       <Tooltip content={t("editor.buildLiveHint")}>

@@ -36,6 +36,7 @@ import {
 } from "../lib/seo.ts";
 import { setOptional } from "../lib/util.ts";
 import { useSitePermalinks } from "./EntryPath.tsx";
+import { LiveField } from "./live/LiveField.tsx";
 import { ImageRefField } from "./MediaPicker.tsx";
 import { SettingRow } from "./Settings.tsx";
 
@@ -338,8 +339,6 @@ export function SeoFields({
 }) {
   const t = useT();
   const seo = value ?? {};
-  const [advancedOpen, setAdvancedOpen] = useState(Boolean(seo.canonical));
-  const [canonicalTouched, setCanonicalTouched] = useState(false);
   const title = seo.title ?? "";
   const description = seo.description ?? "";
   const canonical = seo.canonical ?? "";
@@ -347,51 +346,97 @@ export function SeoFields({
   const shownDescription = description.trim()
     ? truncateForSearch(description).text
     : t("seo.preview.noDescription");
-  const canonicalError =
-    errors.canonical && (showErrors || canonicalTouched)
-      ? t(CANONICAL_ERROR[errors.canonical])
-      : undefined;
   return (
     <>
-      <Input
-        label={t("seo.page.seoTitle")}
-        value={title}
-        placeholder={fallbackTitle}
-        onValueChange={(v) => onChange(patchSeo(seo, { title: v }))}
-        description={
-          <CountedHint
-            hint={kind === "archive" ? t("seo.archive.seoTitleHint") : t("seo.page.seoTitleHint")}
-            count={title.trim().length}
-            recommended={SEO_LIMITS.titleRecommended}
-          />
-        }
-        error={errors.title ? t("seo.page.errors.titleTooLong") : undefined}
-        maxLength={SEO_LIMITS.titleMax}
-        required={false}
-        className="w-full"
-        data-testid="seo-title"
+      <LiveField field="seo.title">
+        <Input
+          label={t("seo.page.seoTitle")}
+          value={title}
+          placeholder={fallbackTitle}
+          onValueChange={(v) => onChange(patchSeo(seo, { title: v }))}
+          description={
+            <CountedHint
+              hint={kind === "archive" ? t("seo.archive.seoTitleHint") : t("seo.page.seoTitleHint")}
+              count={title.trim().length}
+              recommended={SEO_LIMITS.titleRecommended}
+            />
+          }
+          error={errors.title ? t("seo.page.errors.titleTooLong") : undefined}
+          maxLength={SEO_LIMITS.titleMax}
+          required={false}
+          className="w-full"
+          data-testid="seo-title"
+        />
+      </LiveField>
+      <LiveField field="seo.description">
+        <InputArea
+          label={t("seo.page.seoDescription")}
+          value={description}
+          placeholder={t("seo.page.seoDescriptionPlaceholder")}
+          onValueChange={(v) => onChange(patchSeo(seo, { description: v }))}
+          description={
+            <CountedHint
+              hint={t("seo.page.seoDescriptionHint")}
+              count={description.trim().length}
+              recommended={SEO_LIMITS.descriptionRecommended}
+            />
+          }
+          error={errors.description ? t("seo.page.errors.descriptionTooLong") : undefined}
+          maxLength={SEO_LIMITS.descriptionMax}
+          autoResize
+          minRows={2}
+          maxRows={6}
+          required={false}
+          className="w-full"
+          data-testid="seo-description"
+        />
+      </LiveField>
+      <NoindexField seo={seo} onChange={onChange} kind={kind} />
+      <CanonicalField
+        seo={seo}
+        onChange={onChange}
+        host={host}
+        errors={errors}
+        showErrors={showErrors}
       />
-      <InputArea
-        label={t("seo.page.seoDescription")}
-        value={description}
-        placeholder={t("seo.page.seoDescriptionPlaceholder")}
-        onValueChange={(v) => onChange(patchSeo(seo, { description: v }))}
-        description={
-          <CountedHint
-            hint={t("seo.page.seoDescriptionHint")}
-            count={description.trim().length}
-            recommended={SEO_LIMITS.descriptionRecommended}
+      <div className="grid gap-2">
+        <Text bold as="span">
+          {t("seo.page.searchPreview")}
+        </Text>
+        <InsetPanel>
+          <SearchResultPreview
+            siteName={siteName}
+            breadcrumb={searchBreadcrumb(host, path, canonical)}
+            title={shownTitle}
+            description={shownDescription}
+            placeholder={!description.trim()}
+            footer={
+              seo.noindex ? (
+                <Badge variant="warning" icon={<EyeSlash />}>
+                  {t("seo.page.hidden")}
+                </Badge>
+              ) : undefined
+            }
           />
-        }
-        error={errors.description ? t("seo.page.errors.descriptionTooLong") : undefined}
-        maxLength={SEO_LIMITS.descriptionMax}
-        autoResize
-        minRows={2}
-        maxRows={6}
-        required={false}
-        className="w-full"
-        data-testid="seo-description"
-      />
+        </InsetPanel>
+      </div>
+    </>
+  );
+}
+
+/** The noindex `Switch`, its hint and, while on, its warning. */
+function NoindexField({
+  seo,
+  onChange,
+  kind,
+}: {
+  seo: Seo;
+  onChange: (seo: Seo | undefined) => void;
+  kind: "page" | "archive";
+}) {
+  const t = useT();
+  return (
+    <LiveField field="seo.noindex">
       <div className="grid gap-1.5">
         <Switch
           label={t("seo.page.noindex")}
@@ -418,15 +463,43 @@ export function SeoFields({
           data-testid="noindex-warning"
         />
       )}
-      <Collapsible.Root open={advancedOpen} onOpenChange={setAdvancedOpen}>
-        <Collapsible.DefaultTrigger>
-          <span className="flex flex-wrap items-center gap-2">
-            <span>{t("seo.page.advanced")}</span>
-            {canonical.trim() && <Badge variant="info">{t("seo.page.custom")}</Badge>}
-          </span>
-        </Collapsible.DefaultTrigger>
-        <Collapsible.DefaultPanel>
-          <div className="pt-1">
+    </LiveField>
+  );
+}
+
+/** "Advanced": the canonical URL, open from the start when one is set. */
+function CanonicalField({
+  seo,
+  onChange,
+  host,
+  errors,
+  showErrors,
+}: {
+  seo: Seo;
+  onChange: (seo: Seo | undefined) => void;
+  host: string | undefined;
+  errors: SeoErrors;
+  showErrors: boolean;
+}) {
+  const t = useT();
+  const canonical = seo.canonical ?? "";
+  const [advancedOpen, setAdvancedOpen] = useState(Boolean(seo.canonical));
+  const [canonicalTouched, setCanonicalTouched] = useState(false);
+  const canonicalError =
+    errors.canonical && (showErrors || canonicalTouched)
+      ? t(CANONICAL_ERROR[errors.canonical])
+      : undefined;
+  return (
+    <Collapsible.Root open={advancedOpen} onOpenChange={setAdvancedOpen}>
+      <Collapsible.DefaultTrigger>
+        <span className="flex flex-wrap items-center gap-2">
+          <span>{t("seo.page.advanced")}</span>
+          {canonical.trim() && <Badge variant="info">{t("seo.page.custom")}</Badge>}
+        </span>
+      </Collapsible.DefaultTrigger>
+      <Collapsible.DefaultPanel>
+        <div className="pt-1">
+          <LiveField field="seo.canonical">
             <Input
               label={t("seo.page.canonical")}
               value={canonical}
@@ -444,31 +517,10 @@ export function SeoFields({
               className="w-full font-mono"
               data-testid="seo-canonical"
             />
-          </div>
-        </Collapsible.DefaultPanel>
-      </Collapsible.Root>
-      <div className="grid gap-2">
-        <Text bold as="span">
-          {t("seo.page.searchPreview")}
-        </Text>
-        <InsetPanel>
-          <SearchResultPreview
-            siteName={siteName}
-            breadcrumb={searchBreadcrumb(host, path, canonical)}
-            title={shownTitle}
-            description={shownDescription}
-            placeholder={!description.trim()}
-            footer={
-              seo.noindex ? (
-                <Badge variant="warning" icon={<EyeSlash />}>
-                  {t("seo.page.hidden")}
-                </Badge>
-              ) : undefined
-            }
-          />
-        </InsetPanel>
-      </div>
-    </>
+          </LiveField>
+        </div>
+      </Collapsible.DefaultPanel>
+    </Collapsible.Root>
   );
 }
 

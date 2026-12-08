@@ -82,6 +82,11 @@ export interface EntryFieldsFormProps {
    */
   onItemRemoved?: (removed: { field: string; legend: string; undo: () => boolean }) => void;
   disabled?: boolean;
+  /**
+   * Wraps one field's control, by key (Studio: the field's live presence and conflicts,
+   * RFC-0058 §4). Without it the control stands alone.
+   */
+  wrapField?: (key: string, control: ReactNode) => ReactNode;
 }
 
 /**
@@ -173,43 +178,44 @@ export function EntryFieldsForm(props: EntryFieldsFormProps) {
         // Over the latest value and handler: a repeater's undo can run seconds later.
         const set = (v: unknown) =>
           latest.current.onChange(writeField(latest.current.value, def, v));
+        const control =
+          def.type === "repeater" && !changing ? (
+            <EntryRepeater
+              def={def}
+              label={label}
+              description={description}
+              errors={nested.get(def.key) ?? { field: undefined, items: new Map() }}
+              value={shown}
+              onChange={set}
+              readOnly={readOnly}
+              context={context}
+              labels={labels}
+              referenceTitle={props.referenceTitle}
+              onRemoved={
+                props.onItemRemoved
+                  ? (r) => props.onItemRemoved?.({ field: def.key, legend: r.legend, undo: r.undo })
+                  : undefined
+              }
+            />
+          ) : (
+            <FieldControl
+              def={def}
+              path={def.key}
+              label={label}
+              description={description}
+              error={errorUnder(props.errors, def.key)}
+              value={shown}
+              onChange={set}
+              readOnly={readOnly}
+              placeholder={fallback && HAS_PLACEHOLDER.has(def.type) ? fallback : undefined}
+              fallbackValue={fallbackValue}
+              asStored={changing}
+              context={context}
+            />
+          );
         return (
           <div key={def.key} className="min-w-0" data-field={def.key} data-field-type={def.type}>
-            {def.type === "repeater" && !changing ? (
-              <EntryRepeater
-                def={def}
-                label={label}
-                description={description}
-                errors={nested.get(def.key) ?? { field: undefined, items: new Map() }}
-                value={shown}
-                onChange={set}
-                readOnly={readOnly}
-                context={context}
-                labels={labels}
-                referenceTitle={props.referenceTitle}
-                onRemoved={
-                  props.onItemRemoved
-                    ? (r) =>
-                        props.onItemRemoved?.({ field: def.key, legend: r.legend, undo: r.undo })
-                    : undefined
-                }
-              />
-            ) : (
-              <FieldControl
-                def={def}
-                path={def.key}
-                label={label}
-                description={description}
-                error={errorUnder(props.errors, def.key)}
-                value={shown}
-                onChange={set}
-                readOnly={readOnly}
-                placeholder={fallback && HAS_PLACEHOLDER.has(def.type) ? fallback : undefined}
-                fallbackValue={fallbackValue}
-                asStored={changing}
-                context={context}
-              />
-            )}
+            {props.wrapField ? props.wrapField(def.key, control) : control}
           </div>
         );
       })}

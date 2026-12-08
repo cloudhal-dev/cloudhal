@@ -1,15 +1,11 @@
 import type { ContentEntry, PublishStatus, Site } from "@cloudhal/core-contracts";
-import { collectionPermalink, permalinkPrefix } from "@cloudhal/core-ts/permalinks";
 import {
   ApprovalDialog,
   Button,
   DropdownMenu,
-  Field,
   type ImagePreviewStatus,
   InlineCopyText,
-  Input,
   InputArea,
-  InputGroup,
   LayerCard,
   PageLayout,
   SectionCard,
@@ -24,6 +20,8 @@ import { useEffect, useState } from "react";
 import { ArticleCorrectionsCard } from "../components/ArticleCorrections.tsx";
 import { ArticleTermsCard } from "../components/ArticleTerms.tsx";
 import { ArticleReachCards } from "../components/article-editor/ArticleAside.tsx";
+import { ArticleMainCard } from "../components/article-editor/ArticleMainCard.tsx";
+import { useArticleLive } from "../components/article-editor/useArticleLive.ts";
 import { BodyEditor } from "../components/BodyEditor.tsx";
 import { BodyProposals } from "../components/BodyProposals.tsx";
 import { BrokenBlocksBanner } from "../components/BrokenBlocks.tsx";
@@ -49,12 +47,13 @@ import { EntryPath } from "../components/EntryPath.tsx";
 import { EntryStatus } from "../components/EntryStatus.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { ViewOnlyBanner } from "../components/Gating.tsx";
-import { EntryAddress, ViewLiveButton } from "../components/LiveAddress.tsx";
+import { ViewLiveButton } from "../components/LiveAddress.tsx";
+import { LiveFields } from "../components/live/LiveField.tsx";
 import { RoomPresence } from "../components/live/RoomPresence.tsx";
 import { WorkBoard } from "../components/live/WorkBoard.tsx";
 import { useMenuReferences } from "../components/Menus.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
-import { ArticleSeoPreviewCard, CountedHint, CoverImageCard } from "../components/Seo.tsx";
+import { ArticleSeoPreviewCard, CoverImageCard } from "../components/Seo.tsx";
 import { StatusActions } from "../components/StatusActions.tsx";
 import { TagsMigrationBanner } from "../components/TagsMigration.tsx";
 import { useTaxonomyData } from "../components/Taxonomy.tsx";
@@ -67,12 +66,11 @@ import { api, type NewEntry } from "../lib/api.ts";
 import { withoutEmptyItems } from "../lib/empty-items.ts";
 import { entryRoute } from "../lib/entry-href.ts";
 import { entryAccess } from "../lib/roles.ts";
-import { cleanImageRef, hasErrors, SEO_LIMITS, validateImageRef } from "../lib/seo.ts";
+import { cleanImageRef, hasErrors, validateImageRef } from "../lib/seo.ts";
 import { primaryHostname } from "../lib/site-settings.ts";
 import { missingPrimaries } from "../lib/taxonomy.ts";
 import { useEditorPresence } from "../lib/use-live.ts";
-import { isDirty, setOptional } from "../lib/util.ts";
-import { slugify } from "../lib/workflow.ts";
+import { setOptional } from "../lib/util.ts";
 
 /** A copy of the article as a new draft with a free slug (no empty repeater item, RFC-0045 §1). */
 export function duplicateOf(
@@ -213,20 +211,34 @@ export function ArticleEditorPage() {
   const [previewVisible, setPreviewVisible] = usePreviewVisible();
   // A release holds this article (RFC-0008 §6.2): it publishes as pinned, so the form is locked.
   const [locked, setLocked] = useState(false);
-  useEffect(() => {
-    if (query.data) setDraft(query.data);
-  }, [query.data]);
-  const dirty = isDirty(draft, query.data);
   // Own work (RFC-0005 §4, I9): Editors change any article, Authors their own, Contributors their
   // own until it is published. Cosmetic — the server answers 403 `not_own` either way.
   const editAny = useCan("entries.editAny");
   const editOwnPublished = useCan("entries.editOwnPublished");
   const publishGate = useGate("entries.editOwnPublished");
   const self = useSelf();
+  const access = draft ? entryAccess(draft, { editAny, editOwnPublished }, self) : undefined;
+  const doc = useArticleLive({
+    room: live.room,
+    self: self.actorId,
+    siteId,
+    entryId,
+    site: site.data,
+    draft,
+    setDraft,
+    canEdit: access === "edit" && !locked,
+    // A write outside the room: the stored copy again, unless the person has unsaved changes.
+    onOutside: () => !doc.dirty(draft, query.data) && void query.refetch(),
+  });
+  useEffect(() => {
+    if (query.data) setDraft((d) => (query.data ? doc.merge(query.data, d) : d));
+  }, [query.data, doc.merge]);
+  const dirty = doc.dirty(draft, query.data);
   const save = useMutation({
-    mutationFn: (entry: ContentEntry) => api.entries.update(forSave(entry, site.data)),
+    mutationFn: async (entry: ContentEntry) =>
+      api.entries.update(forSave(await doc.prepare(entry), site.data)),
     onSuccess: async (saved) => {
-      setDraft(saved);
+      setDraft((d) => doc.merge(saved, d));
       setShowErrors(false);
       setMissing([]);
       qc.setQueryData(["entry", siteId, entryId], saved);
@@ -308,8 +320,8 @@ export function ArticleEditorPage() {
     if (valid(next)) save.mutate({ ...draft, status: next });
   };
   const migrated = (taxonomy.taxonomies.data?.length ?? 0) > 0;
-  const access = entryAccess(draft, { editAny, editOwnPublished }, self);
-  const readOnlyReason = access === "edit" ? undefined : t(READ_ONLY_REASON[access]);
+  const readOnlyReason =
+    access === "edit" || access === undefined ? undefined : t(READ_ONLY_REASON[access]);
   const lockedReason = locked ? t("editor.locked") : undefined;
   // Contributors move their drafts to review; Authors and above set every status.
   const allowedStatuses: PublishStatus[] | undefined = editOwnPublished
@@ -335,7 +347,7 @@ export function ArticleEditorPage() {
       }
       actions={
         <>
-          <RoomPresence room={live.room} />
+          <RoomPresence room={live.room} sync={doc} />
           <PreviewToggle visible={previewVisible} onChange={setPreviewVisible} />
           <ViewLiveButton siteId={siteId} item={draft} />
           <StatusActions
@@ -413,148 +425,99 @@ export function ArticleEditorPage() {
         main={
           // Someone else's article (or a Contributor's published one) is read-only: one disabled
           // fieldset turns every field off at once; the banner above says why (§2s).
-          <fieldset
-            disabled={readOnlyReason !== undefined || locked}
-            className="grid min-w-0 content-start gap-6"
-            data-read-only={readOnlyReason || locked ? "true" : undefined}
-            {...live.focus}
-          >
-            <SectionCard title={t("editor.article")}>
-              <Input
-                label={t("editor.title")}
-                value={draft.title}
-                onValueChange={(v) =>
-                  setDraft({
-                    ...draft,
-                    title: v,
-                    slug: draft.slug.startsWith("untitled") ? slugify(v) : draft.slug,
-                  })
-                }
-                className="w-full"
-                data-live-field="title"
+          <LiveFields room={live.room} self={self.actorId} doc={doc}>
+            <fieldset
+              disabled={readOnlyReason !== undefined || locked}
+              className="grid min-w-0 content-start gap-6"
+              data-read-only={readOnlyReason || locked ? "true" : undefined}
+              {...live.focus}
+            >
+              <ArticleMainCard siteId={siteId} site={site.data} draft={draft} setDraft={setDraft} />
+              <EntryFieldCards
+                siteId={siteId}
+                site={site.data}
+                entry={draft}
+                onChange={(fields) => setDraft((d) => d && { ...d, fields })}
+                save={save}
+                disabled={readOnlyReason !== undefined || locked}
               />
-              <Field
-                label={t("editor.slug")}
-                description={
-                  draft.publishedAt ? t("articleTerms.slugRedirect") : t("editor.slugHint")
+              <ArticleTermsCard
+                entry={draft}
+                onChange={(next) => {
+                  setDraft(next);
+                  if (missing.length) setMissing([]);
+                }}
+                data={taxonomy}
+                missing={missing}
+              />
+              <CoverImageCard
+                siteId={siteId}
+                defaultLocale={site.data?.defaultLocale ?? draft.locale}
+                image={draft.coverImage}
+                savedSrc={query.data?.coverImage?.src}
+                host={host}
+                errors={coverErrors}
+                showErrors={showErrors}
+                onChange={(image) => setDraft(setOptional(draft, "coverImage", image))}
+                onStatusChange={setCoverStatus}
+              />
+              <SectionCard
+                title={t("editor.bodyTitle")}
+                actions={
+                  <Text variant="secondary" size="sm" as="span">
+                    {t("editor.markdown")} · {t("editor.words", { count: words })}
+                  </Text>
                 }
               >
-                <InputGroup className="w-full">
-                  <InputGroup.Addon>
-                    {permalinkPrefix(collectionPermalink(site.data, draft.collection))}/
-                  </InputGroup.Addon>
-                  <InputGroup.Input
-                    aria-label={t("editor.slug")}
-                    data-live-field="slug"
-                    value={draft.slug}
-                    onChange={(e) => set("slug", slugify((e.target as HTMLInputElement).value))}
-                  />
-                </InputGroup>
-              </Field>
-              <EntryAddress siteId={siteId} entry={draft} />
-              <InputArea
-                label={t("editor.summary")}
-                data-live-field="summary"
-                value={draft.summary ?? ""}
-                onValueChange={(v) => setDraft(setOptional(draft, "summary", v))}
-                description={
-                  <CountedHint
-                    hint={t("editor.summaryHint")}
-                    count={draft.summary?.trim().length ?? 0}
-                    recommended={SEO_LIMITS.descriptionRecommended}
-                  />
-                }
-                required={false}
-                autoResize
-                minRows={2}
-                maxRows={6}
-                className="w-full"
+                <div className="contents" data-live-field="body">
+                  {draft.body.format === "markdown" && (
+                    <BodyProposals
+                      siteId={siteId}
+                      nodeId={draft.id}
+                      dirty={dirty}
+                      readOnly={readOnlyReason !== undefined || locked}
+                      onDecided={() => query.refetch()}
+                    />
+                  )}
+                  {draft.body.format === "markdown" ? (
+                    <BodyEditor
+                      siteId={siteId}
+                      defaultLocale={site.data?.defaultLocale ?? draft.locale}
+                      host={host}
+                      nodeId={draft.id}
+                      pageLocale={draft.locale}
+                      value={draft.body.value}
+                      onChange={(v) => set("body", { ...draft.body, value: v })}
+                      readOnly={readOnlyReason !== undefined || locked}
+                      focusSave={{
+                        dirty,
+                        saving: save.isPending,
+                        disabled: readOnlyReason !== undefined || locked,
+                        onSave: () => {
+                          if (valid()) save.mutate(draft);
+                        },
+                      }}
+                    />
+                  ) : (
+                    <InputArea
+                      aria-label={t("editor.body")}
+                      value={draft.body.value}
+                      onValueChange={(v) => set("body", { ...draft.body, value: v })}
+                      autoResize
+                      minRows={12}
+                      maxRows={32}
+                      className="w-full font-mono"
+                    />
+                  )}
+                </div>
+              </SectionCard>
+              <ArticleCorrectionsCard
+                entry={draft}
+                onChange={setDraft}
+                disabled={readOnlyReason !== undefined || locked}
               />
-            </SectionCard>
-            <EntryFieldCards
-              siteId={siteId}
-              site={site.data}
-              entry={draft}
-              onChange={(fields) => setDraft((d) => d && { ...d, fields })}
-              save={save}
-              disabled={readOnlyReason !== undefined || locked}
-            />
-            <ArticleTermsCard
-              entry={draft}
-              onChange={(next) => {
-                setDraft(next);
-                if (missing.length) setMissing([]);
-              }}
-              data={taxonomy}
-              missing={missing}
-            />
-            <CoverImageCard
-              siteId={siteId}
-              defaultLocale={site.data?.defaultLocale ?? draft.locale}
-              image={draft.coverImage}
-              savedSrc={query.data?.coverImage?.src}
-              host={host}
-              errors={coverErrors}
-              showErrors={showErrors}
-              onChange={(image) => setDraft(setOptional(draft, "coverImage", image))}
-              onStatusChange={setCoverStatus}
-            />
-            <SectionCard
-              title={t("editor.bodyTitle")}
-              actions={
-                <Text variant="secondary" size="sm" as="span">
-                  {t("editor.markdown")} · {t("editor.words", { count: words })}
-                </Text>
-              }
-            >
-              <div className="contents" data-live-field="body">
-                {draft.body.format === "markdown" && (
-                  <BodyProposals
-                    siteId={siteId}
-                    nodeId={draft.id}
-                    dirty={dirty}
-                    readOnly={readOnlyReason !== undefined || locked}
-                    onDecided={() => query.refetch()}
-                  />
-                )}
-                {draft.body.format === "markdown" ? (
-                  <BodyEditor
-                    siteId={siteId}
-                    defaultLocale={site.data?.defaultLocale ?? draft.locale}
-                    host={host}
-                    nodeId={draft.id}
-                    pageLocale={draft.locale}
-                    value={draft.body.value}
-                    onChange={(v) => set("body", { ...draft.body, value: v })}
-                    readOnly={readOnlyReason !== undefined || locked}
-                    focusSave={{
-                      dirty,
-                      saving: save.isPending,
-                      disabled: readOnlyReason !== undefined || locked,
-                      onSave: () => {
-                        if (valid()) save.mutate(draft);
-                      },
-                    }}
-                  />
-                ) : (
-                  <InputArea
-                    aria-label={t("editor.body")}
-                    value={draft.body.value}
-                    onValueChange={(v) => set("body", { ...draft.body, value: v })}
-                    autoResize
-                    minRows={12}
-                    maxRows={32}
-                    className="w-full font-mono"
-                  />
-                )}
-              </div>
-            </SectionCard>
-            <ArticleCorrectionsCard
-              entry={draft}
-              onChange={setDraft}
-              disabled={readOnlyReason !== undefined || locked}
-            />
-          </fieldset>
+            </fieldset>
+          </LiveFields>
         }
         aside={
           <>
