@@ -223,6 +223,7 @@ export {
 } from "./surfaces/motion.ts";
 export { applyPatch, PatchError, type PatchOp } from "./surfaces/patch/json-patch.ts";
 export {
+  type PagePatchResult,
   type PatchIssue,
   type PatchResult,
   patchPage,

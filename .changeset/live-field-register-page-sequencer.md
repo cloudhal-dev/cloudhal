@@ -1,0 +1,9 @@
+---
+"@cloudhal/core-ts": minor
+---
+
+RFC-0058 phase C2: the room-core rules for live fields and sequenced page patches in `@cloudhal/core-ts/live`. Plain data in, decisions out; no room acts on them yet (C4b).
+- **`FieldRegister`** (per node). It holds each field's value, its hash (`valueHash`: SHA-256 of canonical JSON) and the last writer, plus a merge base per field. `set` is last writer wins; a stale `baseHash` answers `field_moved` only while someone else's change is younger than 5 s (`FIELD_MOVED_MS`). Values are checked by RFC-0041's `checkFieldValues` (typed fields) and by the contract's own limits (title, summary, SEO; `fieldRefusal`). `dirty`/`checkpointed` move the merge base, and `mergeExternal` (§5) takes what only the store changed and keeps the room's value where both did, reporting `merged_live`. `liveFieldsOf` and `withLiveFields` read and write a node's fields by `LiveFieldPath`. `open`, `set` and `mergeExternal` are async (WebCrypto); each decides in one synchronous step after hashing.
+- **`PageSequencer`** (per page). `apply({rev, ops, actor})` runs `patchPage` (migrations, repairs, JSON Patch, surface checks) against the room's draft. A patch based on an older `rev` is rebased by section and component id (`rebaseOps`, within `PAGE_REBASE_WINDOW` commits; older ones answer `resync`), so edits on different components commute and one property resolves last writer wins. An op inside a section or component that a patch committed since then removed or moved is rejected `structure_changed` with the writer's pointer. A commit carries the ops as applied after repairs (`pagePatchedFrame`) and both drafts for `pageChangeOf`.
+- **Gates.** §11a's gates 1 and 4 run on both with 3 people and 1 agent (`scripts/live-gates.ts`, and a few seeds in the tests).
+- `patchPage` also returns the operations as it applied them (`PagePatchResult.ops`); `patch_draft` is unchanged.

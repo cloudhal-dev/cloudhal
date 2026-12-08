@@ -14,6 +14,8 @@ export type {
   LiveClaimExpiredNotice,
   LiveClaimGrantedNotice,
   LiveDowngradedNotice,
+  LiveFieldMovedNotice,
+  LiveMergedLiveNotice,
   LiveNotice,
   LivePreemptedNotice,
   LiveRunStoppedNotice,

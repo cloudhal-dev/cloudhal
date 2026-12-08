@@ -140,3 +140,18 @@ export const LISTEN_SCOPES_MAX = 16;
 export const LISTEN_TTL_MS = 15 * 60_000;
 /** A listening agent shows in presence: its relay touches the room this often (`AGENT_LINGER_MS` keeps it). */
 export const LISTEN_TOUCH_MS = 60_000;
+
+/* Phase C2: live fields and sequenced page patches (RFC-0058 §4, §5). */
+
+/**
+ * A `fieldSet` whose `baseHash` is stale is refused (`field_moved`) only while someone else's
+ * change to the field is younger than this (§4); an older stale hash applies, last writer wins.
+ */
+export const FIELD_MOVED_MS = 5_000;
+/** The most fields one `fieldDelta` frame or `merged_live` notice names (the contract's `maxItems`). */
+export const FIELD_ITEMS = 100;
+/**
+ * Committed page patches a room can rebase a stale `patch` over (§4). A patch based on an older
+ * `rev` is answered `resync`: the client reloads the draft, as a body client past the step window does.
+ */
+export const PAGE_REBASE_WINDOW = 1_000;
