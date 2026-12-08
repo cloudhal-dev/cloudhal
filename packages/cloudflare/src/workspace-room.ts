@@ -35,6 +35,12 @@
  *   durable, then commits to D1 by checkpoint (`RoomWrites`, opened with the admin Worker's store,
  *   `room-store.ts`). A room evicted with ops waiting applies its log again when it wakes; an
  *   alarm 30 s out stands behind the checkpoint timer.
+ * - **Live fields** (C4a, §4): a person's `fieldSet` on an edit socket at `coordination` goes
+ *   into the same log (`fieldSetInRoom`, in people's lane), never waiting for storage beyond the
+ *   node's first load; the sender alone hears `field_moved`, `rejected` or `slow_down`. A batch
+ *   that carries field changes writes the log first (`flushFields`), so the output gate holds
+ *   their `fieldDelta` until the ops are durable: an eviction loses no set anyone saw. `saved`
+ *   notices follow a checkpoint; a joining tab gets the unsaved values after its `welcome`.
  * - **Listening agents** (B5, §6a.1): the Worker holds an agent's MCP `subscriptions/listen`
  *   stream and opens `GET /listen` here, a hibernatable socket per target; it gets its scopes'
  *   frames and a 1 s digest, never people's carets (`room-listeners.ts`, at most 500).
@@ -42,6 +48,7 @@
  *   a roll-up replaces the last, a `/coord` or `/write` request carries a `requestId`. Every request names
  *   the room (`Cloudhal-Room`).
  */
+import type { LiveActor, LiveFieldSetFrame } from "@cloudhal/core-contracts";
 import {
   applyInRoom,
   BUILD_LISTENER_CAP,
@@ -60,7 +67,14 @@ import {
   type SavedCoordination,
   type SavedRoom,
 } from "@cloudhal/core-ts/live";
-import { RoomWrites, writeInRoom } from "@cloudhal/mcp-server/live-room";
+import {
+  fieldFrames,
+  fieldSetInRoom,
+  RoomWrites,
+  takesFieldSets,
+  unsavedFrames,
+  writeInRoom,
+} from "@cloudhal/mcp-server/live-room";
 import { pushRollup } from "./live-client.ts";
 import { ConnGuard } from "./live-conns.ts";
 import {
@@ -201,6 +215,12 @@ export class WorkspaceRoom {
     if (result.ok && result.reply) {
       sendText(ws, JSON.stringify({ ...result.reply, ...coord.welcome() }));
       attach(ws, { ...a, lastAck: Math.max(a.lastAck, result.reply.seq) });
+      // C4a: the room's unsaved field values (`welcome` has no place for them).
+      if (this.#writes)
+        for (const f of unsavedFrames(this.#writes, () => room.nextSeq()))
+          sendText(ws, JSON.stringify(f));
+    } else if (result.ok && result.field && actor) {
+      this.state.waitUntil(this.#fieldSet(ws, a, actor, result.field));
     } else if (result.ok && result.claim && actor) {
       const sender = {
         actor,
@@ -216,6 +236,35 @@ export class WorkspaceRoom {
     } else if (!result.ok && result.problem === "not_joined") {
       closeQuietly(ws, 1012, "rejoin");
     }
+    this.#changed();
+  }
+
+  /** C4a: a person's field set; only from an edit socket at `coordination`, with a store. */
+  async #fieldSet(
+    ws: WebSocket,
+    a: Attachment,
+    actor: LiveActor,
+    frame: LiveFieldSetFrame,
+  ): Promise<void> {
+    const sender = {
+      actor,
+      connId: a.connId,
+      access: a.access ?? "view",
+      coordination: a.coordination === true,
+    };
+    if (!takesFieldSets(sender)) return;
+    const writes = this.#writes ?? this.#openWrites();
+    if (!writes) return;
+    const ref = this.#ref as RoomRef;
+    const side = {
+      room: this.#room as PresenceRoom,
+      coord: this.#coord as Coordination,
+      writes,
+      at: { siteId: ref.siteId, node: { kind: ref.kind, id: ref.nodeId } },
+    };
+    const reply = await fieldSetInRoom(side, sender, frame);
+    if (reply) sendText(ws, JSON.stringify(reply));
+    this.#saveCoord();
     this.#changed();
   }
 
@@ -458,6 +507,7 @@ export class WorkspaceRoom {
         this.#saveCoord();
         this.#changed();
       },
+      fieldsReady: () => this.#changed(),
     });
     return this.#writes;
   }
@@ -513,10 +563,13 @@ export class WorkspaceRoom {
     const coord = this.#coord as Coordination;
     const coordination = coord.flush();
     const out = [...frames, ...coordination.frames];
-    const last = Math.max(0, ...out.map((f) => f.seq));
+    // C4a: ops behind field changes are written first; the output gate holds the batch until then.
+    this.#writes?.flushFields();
+    const fields = this.#writes ? fieldFrames(this.#writes, () => room.nextSeq()) : [];
+    const last = Math.max(0, ...[...out, ...fields].map((f) => f.seq ?? 0));
     sendFrames(
       people,
-      out.map((f) => JSON.stringify(f)),
+      [...out, ...fields].map((f) => JSON.stringify(f)),
       last,
     );
     for (const { actorId, frame } of coordination.notices)

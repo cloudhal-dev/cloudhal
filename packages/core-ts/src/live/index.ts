@@ -92,6 +92,7 @@ export {
   type ExternalMerge,
   FieldRegister,
   type FieldRegisterOptions,
+  type FieldSetAllResult,
   type FieldSetInput,
   type FieldSetResult,
   type FieldWrite,
@@ -231,8 +232,10 @@ export {
 } from "./work-plan.ts";
 export { parseRoomWrite } from "./write-parse.ts";
 export {
+  FIELD_SET_OP,
   isRoomWriteTool,
   type LoggedOp,
+  type LoggedTool,
   type OpLogMeta,
   ROOM_WRITE_TOOLS,
   type RoomWriteAnswer,

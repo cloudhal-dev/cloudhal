@@ -6,6 +6,7 @@
  * Phase B4a: the rooms' store is the fixture's D1, registered as the admin Worker registers its
  * own (`setRoomStore`); `/seed` migrates it and makes an article, `/room/write` sends a write.
  * B5: `/room/listen` is an agent's listen as the MCP server opens it (`listenRoom`), as NDJSON.
+ * C4a: the seeded site's posts have one typed field, `price` (at least 0.5).
  */
 import "../../../src/workerd-prelude.ts";
 import type { LiveActor } from "@cloudhal/core-contracts";
@@ -57,12 +58,28 @@ const storeOf = (env: Env): SiteGraphStoreOptions => ({
 });
 setRoomStore((env) => storeOf(env as Env));
 
+/** The posts' one typed field (C4a's live fields): a price of at least 0.5. */
+const PRICE = {
+  key: "price",
+  type: "number",
+  labels: { en: { label: "Price" } },
+  localized: false,
+  minimum: 0.5,
+} as const;
+
 /** Migrates the fixture's D1 and makes a site with one article. */
 async function seed(env: Env): Promise<Response> {
   const options = storeOf(env);
   await migrate(options.sql, migrations);
   const store = new SiteGraphStore(options);
-  const site = await seedStarterSite(store, { name: "Live", slug: `live-${Date.now()}` });
+  const seeded = await seedStarterSite(store, { name: "Live", slug: `live-${Date.now()}` });
+  const site = await store.updateSite({
+    ...seeded,
+    collections: {
+      ...seeded.collections,
+      posts: { ...seeded.collections?.posts, fields: [PRICE] },
+    },
+  });
   const ada = { kind: "human" as const, id: "user_01HZX9AA11", name: "Ada" };
   const entry = await store.createContentEntry(
     {

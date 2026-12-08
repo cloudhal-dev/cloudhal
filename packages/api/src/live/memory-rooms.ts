@@ -23,8 +23,14 @@
  *
  * Phase B5: agents may listen to a room over MCP (`mcp.listen`, `memory-listeners.ts`): scoped
  * frames and a 1 s digest, at most 500 per room; a room with listeners stays.
+ *
+ * Phase C4a: with the store's options, people's `fieldSet` frames from edit connections at
+ * `coordination` join the same log (`MemoryRoomWrites.fieldSet`); the sender alone hears
+ * `field_moved`, `rejected` or `slow_down`, and everyone gets the `fieldDelta` and `saved` frames in
+ * the batch once the change is in the store. A joining tab gets the unsaved values after `welcome`.
+ * Without the store's options, field sets are ignored (Studio saves over REST).
  */
-import type { LiveWelcomeFrame } from "@cloudhal/core-contracts";
+import type { LiveFieldSetFrame, LiveWelcomeFrame } from "@cloudhal/core-contracts";
 import type { SiteGraphStoreOptions } from "@cloudhal/core-ts";
 import {
   applyInRoom,
@@ -48,6 +54,7 @@ import {
   receiveInRoom,
   stopInRoom,
 } from "@cloudhal/core-ts/live";
+import { takesFieldSets } from "@cloudhal/mcp-server/live-room";
 import type {
   LiveNode,
   LiveRooms,
@@ -172,7 +179,8 @@ class MemoryRoom {
     if (verdict.kind === "close") return { status: 429, error: "slow_down" };
     // `hello` and `presence` are a viewer's too; claim frames need edit (the coordination says).
     const result = this.core.receive(connId, text);
-    if (result.ok && result.reply) conn.peer.send(JSON.stringify(this.#welcome(result.reply)));
+    if (result.ok && result.reply) this.#hello(conn, result.reply);
+    else if (result.ok && result.field) this.#fieldSet(conn, connId, result.field);
     else if (result.ok && result.claim) {
       const sender = { actor: conn.actor, access: conn.access, coordination: conn.coordination };
       const rejected = receiveInRoom(
@@ -214,8 +222,8 @@ class MemoryRoom {
     return answer;
   }
 
-  /** One agent write for the room to sequence (B4a); the store's options open its log. */
-  async write(request: RoomWriteRequest, store: SiteGraphStoreOptions): Promise<RoomWriteAnswer> {
+  /** The room's writes (B4a), opened with the store's options. */
+  #openWrites(store: SiteGraphStoreOptions): MemoryRoomWrites {
     this.#writes ??= new MemoryRoomWrites({
       ref: this.ref,
       store,
@@ -226,9 +234,44 @@ class MemoryRoom {
         this.coord.tell(actorId, notice);
         this.changed();
       },
+      fieldsReady: () => this.changed(),
     });
+    return this.#writes;
+  }
+
+  /** A person's `fieldSet` (C4a): only from an edit connection at `coordination`, with a store. */
+  #fieldSet(conn: MemoryConn, connId: string, frame: LiveFieldSetFrame): void {
+    const store = this.#host.store;
+    const sender = {
+      actor: conn.actor,
+      connId,
+      access: conn.access,
+      coordination: conn.coordination,
+    };
+    if (!store || !takesFieldSets(sender)) return;
+    this.#openWrites(store)
+      .fieldSet(this.core, this.coord, sender, frame)
+      .then(
+        (reply) => {
+          if (reply) conn.peer.send(JSON.stringify(reply));
+        },
+        (e) => this.#host.log?.(`live room ${this.ref.kind} ${this.ref.nodeId}: ${String(e)}`),
+      )
+      .finally(() => this.changed());
+  }
+
+  /** The `welcome`, then the room's unsaved field values (C4a: `welcome` has no place for them). */
+  #hello(conn: MemoryConn, reply: LiveWelcomeFrame): void {
+    conn.peer.send(JSON.stringify(this.#welcome(reply)));
+    for (const frame of this.#writes?.unsaved(() => this.core.nextSeq()) ?? [])
+      conn.peer.send(JSON.stringify(frame));
+  }
+
+  /** One agent write for the room to sequence (B4a); the store's options open its log. */
+  async write(request: RoomWriteRequest, store: SiteGraphStoreOptions): Promise<RoomWriteAnswer> {
+    const writes = this.#openWrites(store);
     try {
-      const answer = await this.#writes.write(this.core, this.coord, request);
+      const answer = await writes.write(this.core, this.coord, request);
       const at = { siteId: this.ref.siteId, node: { kind: this.ref.kind, id: this.ref.nodeId } };
       this.listeners.changed(changedBlocksOf(answer), at);
       return answer;
@@ -259,7 +302,8 @@ class MemoryRoom {
     const now = this.#now();
     const { frames, close } = this.core.flush();
     const coordination = this.coord.flush();
-    const texts = [...frames, ...coordination.frames].map((f) => JSON.stringify(f));
+    const fields = this.#writes?.frames(() => this.core.nextSeq()) ?? [];
+    const texts = [...frames, ...coordination.frames, ...fields].map((f) => JSON.stringify(f));
     for (const conn of this.conns.values()) for (const text of texts) conn.peer.send(text);
     for (const { actorId, frame } of coordination.notices) {
       const text = JSON.stringify(frame);
@@ -376,6 +420,8 @@ export class MemoryLiveRooms {
   readonly #now: () => number;
   /** @internal Where rooms report. */
   readonly log: ((line: string) => void) | undefined;
+  /** @internal The store's options (B4a, C4a): rooms take writes and field sets only with them. */
+  readonly store: SiteGraphStoreOptions | undefined;
   /** The MCP server's side: agents' touches and runs, `get_activity`. */
   readonly mcp: LiveRooms;
 
@@ -383,6 +429,7 @@ export class MemoryLiveRooms {
     this.#now = options.now ?? Date.now;
     this.log = options.log;
     const store = options.store;
+    this.store = store;
     this.mcp = {
       touch: async (touch) => this.#touch(touch),
       closeRun: async (siteId, runId) => {

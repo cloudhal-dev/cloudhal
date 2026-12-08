@@ -4,7 +4,8 @@
  * what its arguments say.
  *
  * - **Targets**: the body blocks it changes (by id and hash, before against after), the page's
- *   top-level sections (`/sections/<i>`), or the entry's fields.
+ *   top-level sections (`/sections/<i>`), or the entry's fields by live path (`title`,
+ *   `fields.price`, C4a).
  * - **Who is in the way**: the room's presence and open claims, the entry's author when a person,
  *   and the actors whose ops wait for a checkpoint.
  * - **How big**: the run's blocks of this body in this session segment (`RunTally`), the page's
@@ -29,6 +30,7 @@ import {
   type Landing,
   type LandingDesk,
   type LandingRoute,
+  liveFieldsOf,
   type PlannedWrite,
   type PresenceRoom,
   pageChangeOf,
@@ -77,13 +79,24 @@ const blocksOfSection = (page: Page, sectionId: string): readonly BodyBlock[] =>
   return s?.kind === "richText" ? (s.blocks ?? []) : [];
 };
 
-/** The entry's top-level fields a write changes (a room's `update_entry` keeps to these). */
-const FIELDS = ["title", "summary", "body", "fields", "coverImage"] as const;
+/** The entry's parts a write changes as wholes (a room's `update_entry` keeps to these and the fields). */
+const WHOLE = ["body", "coverImage"] as const;
 
+/**
+ * What an entry write changes: `body`, `coverImage`, and its live fields by path (`title`,
+ * `summary`, `fields.price`, §4), so a person at one typed field holds back only writes to it.
+ */
 function changedFields(before: ContentEntry, after: ContentEntry): string[] {
   const get = (e: ContentEntry, k: string) =>
     k === "body" ? e.body.value : (e as unknown as Record<string, unknown>)[k];
-  return FIELDS.filter((k) => canonicalJson(get(before, k)) !== canonicalJson(get(after, k)));
+  const out: string[] = WHOLE.filter(
+    (k) => canonicalJson(get(before, k)) !== canonicalJson(get(after, k)),
+  );
+  const was = liveFieldsOf(before);
+  const now = liveFieldsOf(after);
+  for (const field of new Set([...Object.keys(was), ...Object.keys(now)]))
+    if (canonicalJson(was[field] ?? null) !== canonicalJson(now[field] ?? null)) out.push(field);
+  return out;
 }
 
 interface Shape {
