@@ -43,7 +43,15 @@ import { type Context, Hono } from "hono";
 import type { Env } from "../context.ts";
 import { apiError, badRequest } from "../errors.ts";
 import { requireSite } from "../governance.ts";
-import { accessOf, isConnId, joinKey, personActor, requireNode, roleOf } from "../live/admit.ts";
+import {
+  accessOf,
+  formsWriteOf,
+  isConnId,
+  joinKey,
+  personActor,
+  requireNode,
+  roleOf,
+} from "../live/admit.ts";
 import type { LiveHub, LiveJoin, LiveRoomRef, LiveTarget } from "../live/hub.ts";
 import { noticeStream, relayStream } from "../live/sse.ts";
 import { param } from "../params.ts";
@@ -156,6 +164,8 @@ export function liveRoutes(options: LiveRouteOptions): Hono<Env> {
       // Phase B: claims need the person's role and the site at `coordination` (§6, §11).
       coordination: liveAtLeast(level, "coordination"),
       ...(role ? { role } : {}),
+      // C4b: a page patch that adds or changes a Form needs `forms:write` (RFC-0053 §6).
+      ...(formsWriteOf(c) ? { formsWrite: true } : {}),
     };
   }
 

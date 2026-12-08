@@ -41,6 +41,8 @@ export interface LiveJoin {
   readonly role?: LiveRole | undefined;
   /** The site's `live` level reached `coordination` when the connection joined (phase B). */
   readonly coordination?: boolean | undefined;
+  /** The person holds `forms:write` (phase C4b: their page patches may change a Form). */
+  readonly formsWrite?: boolean | undefined;
 }
 
 /** A fallback frame's sender: the connection, and the person it must belong to. */

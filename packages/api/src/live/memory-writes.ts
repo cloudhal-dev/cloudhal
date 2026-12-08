@@ -12,9 +12,13 @@
  * Phase C4a: people's `fieldSet` frames go through the same log (`fieldSetInRoom`). With `commit`
  * a field change is durable once it is in the store, so its `fieldDelta` goes out with the room's
  * first batch after the commit (`frames`): a stopped process never showed a set it lost.
+ *
+ * Phase C4b: people's `patch` frames go to the page's sequencer the same way (`patchInRoom`), and
+ * their `pagePatched` goes out once in the store; a whole-page REST save is sequenced as a patch
+ * (`save`).
  */
 
-import type { LiveFieldSetFrame, LiveFrame } from "@cloudhal/core-contracts";
+import type { LiveFieldSetFrame, LiveFrame, LivePatchFrame } from "@cloudhal/core-contracts";
 import type { SiteGraphStoreOptions } from "@cloudhal/core-ts";
 import type {
   Coordination,
@@ -29,8 +33,14 @@ import {
   fieldFrames,
   fieldSetInRoom,
   NO_STORAGE,
+  type PageSaveAnswer,
+  type PageSaveRequest,
+  type PatchReply,
+  pageFrames,
+  patchInRoom,
   RoomWrites,
   unsavedFrames,
+  unsavedPageFrames,
   writeInRoom,
 } from "@cloudhal/mcp-server/live-room";
 import type { LiveRoomRef } from "./hub.ts";
@@ -96,14 +106,29 @@ export class MemoryRoomWrites {
     return fieldSetInRoom({ room, coord, writes: this.writes, at: this.#at() }, sender, frame);
   }
 
-  /** The batch's field frames: changes now in the store, then the fields saved. */
-  frames(nextSeq: () => number): LiveFrame[] {
-    return fieldFrames(this.writes, nextSeq);
+  /** A person's page `patch` (C4b); the reply is the sender's alone. */
+  patch(
+    room: PresenceRoom,
+    coord: Coordination,
+    sender: FieldSender & { formsWrite: boolean },
+    frame: LivePatchFrame,
+  ): Promise<PatchReply | undefined> {
+    return patchInRoom({ room, coord, writes: this.writes, at: this.#at() }, sender, frame);
   }
 
-  /** A joining tab's unsaved field values, after its `welcome`. */
+  /** A person's whole-page save while the room is live (C4b). */
+  save(request: PageSaveRequest): Promise<PageSaveAnswer> {
+    return this.writes.pages.save(request);
+  }
+
+  /** The batch's frames: field changes now in the store, the fields saved, then page commits. */
+  frames(nextSeq: () => number): LiveFrame[] {
+    return [...fieldFrames(this.writes, nextSeq), ...pageFrames(this.writes, nextSeq)];
+  }
+
+  /** A joining tab's unsaved field values and draft, after its `welcome`. */
   unsaved(nextSeq: () => number): LiveFrame[] {
-    return unsavedFrames(this.writes, nextSeq);
+    return [...unsavedFrames(this.writes, nextSeq), ...unsavedPageFrames(this.writes, nextSeq)];
   }
 
   /** True when the room may go: no op waiting, no open segment. */

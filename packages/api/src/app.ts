@@ -381,6 +381,7 @@ interface SharedContext {
 function setContext(c: Context<Env>, deps: ApiDeps, shared: SharedContext): void {
   c.set("store", deps.store);
   c.set("build", shared.build);
+  c.set("live", deps.live);
   c.set("audit", deps.audit ?? deps.mcp?.audit);
   c.set("previewSecret", deps.preview?.secret);
   c.set("approvals", deps.mcp?.approvals);

@@ -9,6 +9,7 @@ import type { Env } from "../context.ts";
 import { pageDraft } from "../drafts.ts";
 import { badRequest, notFound } from "../errors.ts";
 import { writerOf } from "../governance.ts";
+import { savePage } from "../live/page-save.ts";
 import { param } from "../params.ts";
 import { type DraftPreview, previewResponse } from "../preview.ts";
 import { previewMediaFor } from "../preview-media.ts";
@@ -186,7 +187,8 @@ export const pages: Hono<Env> = new Hono<Env>()
     const body = (await c.req.json()) as Page;
     if (body.id !== param(c, "pageId") || body.siteId !== param(c, "siteId"))
       throw badRequest("ids must match the URL");
-    const saved = await c.get("store").updatePage(body, { writer: writerOf(c) });
+    // RFC-0058 C4b: while the page's room is live, the save is sequenced there as a patch.
+    const saved = await savePage(c, body, writerOf(c));
     await notifyBuild(() =>
       c.get("build").pageChanged({
         siteId: saved.siteId,

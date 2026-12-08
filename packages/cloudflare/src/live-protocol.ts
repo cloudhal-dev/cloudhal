@@ -73,6 +73,12 @@ export const ROOM_PATHS = {
    */
   write: "/write",
   /**
+   * `POST` a `PageSaveRequest` (phase C4b, §4: a person's whole-page REST save while the page's
+   * room is live): 200 with the `PageSaveAnswer` once a checkpoint stored it (`store` when nobody
+   * is in the room and nothing waits); 400 `save_invalid`, 413 `save_too_large`.
+   */
+  save: "/save",
+  /**
    * `GET`, WebSocket upgrade (B5, §6a.1): an agent's `subscriptions/listen` stream, held by the
    * Worker. `Cloudhal-Actor` signed with `conn` (the listener id) and `until`; the scopes in
    * `Cloudhal-Listen-Scopes` (`room-listeners.ts`). 101; 400 `listen_scopes_invalid`, 401, 409
@@ -258,6 +264,8 @@ export interface SignedJoin {
   /** Phase B: the person's role on the site, and whether the site is at `coordination`. */
   role?: LiveRole | undefined;
   coordination?: boolean | undefined;
+  /** Phase C4b: the person holds `forms:write`, so their page patches may change a Form. */
+  formsWrite?: boolean | undefined;
 }
 
 /**

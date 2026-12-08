@@ -14,6 +14,18 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { AuthError } from "./auth.ts";
 
+/** A 409's details; RFC-0058 C4b adds `issues`, the pointers a structural change took. */
+function conflictDetails(err: ConflictError): Record<string, unknown> {
+  const issues = (err as { issues?: unknown }).issues;
+  return {
+    kind: err.kind,
+    id: err.id,
+    expectedRev: err.expectedRev,
+    actualRev: err.actualRev,
+    ...(Array.isArray(issues) ? { issues } : {}),
+  };
+}
+
 export interface ApiErrorBody {
   error: string;
   message: string;
@@ -190,12 +202,7 @@ export function errorHandler(err: Error, c: Context): Response {
       {
         error: "conflict",
         message: err.message,
-        details: {
-          kind: err.kind,
-          id: err.id,
-          expectedRev: err.expectedRev,
-          actualRev: err.actualRev,
-        },
+        details: conflictDetails(err),
       },
       409,
     );

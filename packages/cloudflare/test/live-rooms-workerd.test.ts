@@ -7,10 +7,19 @@
  * relays the room's frames and carries frames up. B5: a listening agent gets its scope's frames
  * (no carets), a digest, and a fresh welcome after hibernation. B4b: a write over a block a person
  * is in is filed as a proposal. C4a: people's live fields land, move and survive an eviction.
+ * C4b: people's page patches and an agent's patch_draft land together through one sequencer,
+ * structure wins with a pointer, the welcome's version survives an eviction, and a person's
+ * whole-page save is sequenced as their patch.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ContentEntry, LiveActor, LivePresence } from "@cloudhal/core-contracts";
+import type {
+  ContentEntry,
+  LiveActor,
+  LivePresence,
+  Page,
+  SurfaceSection,
+} from "@cloudhal/core-contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestHarness } from "wrangler";
 import { encodeActor } from "../src/live-protocol.ts";
@@ -532,6 +541,113 @@ describe("live rooms on workerd (RFC-0058 A4)", () => {
     await set(dan, "title", "Dan's", "Room, live");
     await carol.next(changed("title", "Dan's"));
     for (const c of [carol, dan]) c.ws.close(1000);
+  }, 60_000);
+
+  it("sequences people's page patches with an agent's patch_draft, through an eviction (C4b)", async () => {
+    const seeded = await harness.fetch(`${ORIGIN}/seed-page`, { method: "POST" });
+    expect(seeded.status).toBe(200);
+    const page = (await seeded.json()) as Page;
+    const q = `site=${page.siteId}&page=${page.id}`;
+    const join = async (actor: LiveActor) => {
+      const c = await open(`/room/connect?${q}&actor=${encodeActor(actor)}&coord=1`);
+      c.send({ kind: "hello" });
+      const welcome = await c.next((f) => f.kind === "welcome");
+      return { c, version: (welcome as { version?: number }).version };
+    };
+    let batch = 0;
+    const patch = (c: Client, rev: number, ops: unknown[]) =>
+      c.send({ kind: "patch", rev, ops, clientId: "tab-1", batchId: `tab-1:s:${++batch}` });
+    const setText = (section: number, index: number, value: string) => ({
+      op: "replace",
+      path: `/sections/${section}/components/${index + 1}/props/text`,
+      value,
+    });
+    const patched = (rev: number) => (f: Frame) =>
+      f.kind === "pagePatched" && (f as { rev?: number }).rev === rev;
+    const read = async () =>
+      (await (await harness.fetch(`${ORIGIN}/page?id=${page.id}`)).json()) as {
+        page: Page;
+        audit: { seq: number; actor_id: string; tool: string; channel: string }[];
+      };
+    const text = (p: Page, s: number, id: string) =>
+      (p.sections[s] as SurfaceSection).components.find((x) => x.id === id)?.props?.text;
+    const ada = await join(ADA);
+    const bob = await join(BOB);
+    expect(ada.version).toBe(0);
+    // Two people and an agent, all from version 0, on different components: no 409.
+    patch(ada.c, 0, [setText(0, 0, "A0 by Ada")]);
+    patch(bob.c, 0, [setText(1, 0, "B0 by Bob")]);
+    const agent: LiveActor = { ...person("key_01J0EF56GL", "Writer"), kind: "agent" };
+    const res = await harness.fetch(`${ORIGIN}/room/write?${q}`, {
+      method: "POST",
+      body: JSON.stringify({
+        requestId: "rw_workerd_pages0001",
+        actor: agent,
+        writer: { actor: { kind: "agent", id: agent.id, name: agent.name }, scopes: ["*"] },
+        client: "mcp Claude",
+        tool: "patch_draft",
+        args: { siteId: page.siteId, pageId: page.id, rev: page.rev, ops: [setText(0, 2, "A2")] },
+        formsWrite: false,
+        at: { siteId: page.siteId, node: { kind: "page", id: page.id } },
+        touch: { call: { tool: "patch_draft", ops: 1 } },
+      }),
+    });
+    expect(await res.json()).toMatchObject({ status: "applied", seq: 3, pending: true });
+    for (const { c } of [ada, bob]) for (const rev of [1, 2, 3]) await c.next(patched(rev));
+    // Structure wins: Bob removes h1, Ada (still at 3) edits it and alone hears the pointer.
+    patch(bob.c, 3, [
+      { op: "remove", path: "/sections/0/components/0/children/1" },
+      { op: "remove", path: "/sections/0/components/2" },
+    ]);
+    await ada.c.next(patched(4));
+    patch(ada.c, 3, [setText(0, 1, "A1 by Ada")]);
+    const rejected = await ada.c.next((f) => f.kind === "rejected");
+    expect(rejected).toMatchObject({ code: "structure_changed" });
+    expect(JSON.stringify(rejected)).toContain("/sections/0/components/2");
+    // Evicted before the checkpoint: the rebuilt room applies its log once, at the same versions.
+    await harness
+      .getWorker()
+      .evictDurableObject("ROOMS", { name: `${page.siteId}:page:${page.id}` });
+    let saved = await read();
+    for (let i = 0; i < 50 && saved.page.rev === page.rev; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      saved = await read();
+    }
+    expect(saved.page.rev).toBe(page.rev + 1);
+    expect([
+      text(saved.page, 0, "h0"),
+      text(saved.page, 1, "h0"),
+      text(saved.page, 0, "h2"),
+    ]).toEqual(["A0 by Ada", "B0 by Bob", "A2"]);
+    expect(saved.audit.map((a) => [a.seq, a.tool, a.channel])).toEqual([
+      [1, "page_patch", "studio"],
+      [2, "page_patch", "studio"],
+      [3, "patch_draft", "mcp"],
+      [4, "page_patch", "studio"],
+    ]);
+    const carol = await join(person("user_01HZX9CC33", "Carol"));
+    expect(carol.version).toBe(4);
+    // A whole-page save from the stored page is sequenced as the person's patch.
+    const sent = structuredClone(saved.page);
+    ((sent.sections[1] as SurfaceSection).components[1] as { props: unknown }).props = {
+      text: "B0 by Carol",
+      level: 2,
+    };
+    const save = await harness.fetch(`${ORIGIN}/room/save?${q}`, {
+      method: "POST",
+      body: JSON.stringify({
+        page: sent,
+        actor: person("user_01HZX9CC33", "Carol"),
+        formsWrite: false,
+      }),
+    });
+    expect(await save.json()).toMatchObject({
+      status: "saved",
+      pending: false,
+      page: { rev: page.rev + 2 },
+    });
+    await carol.c.next(patched(5));
+    for (const { c } of [ada, bob, carol]) c.ws.close(1000);
   }, 60_000);
 
   it("streams build events from the page room to the Build view, also through BuildRoom", async () => {

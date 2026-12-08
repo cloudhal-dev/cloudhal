@@ -29,8 +29,16 @@
  * `field_moved`, `rejected` or `slow_down`, and everyone gets the `fieldDelta` and `saved` frames in
  * the batch once the change is in the store. A joining tab gets the unsaved values after `welcome`.
  * Without the store's options, field sets are ignored (Studio saves over REST).
+ *
+ * Phase C4b: in a page room, people's `patch` frames go to the page's sequencer the same way
+ * (`MemoryRoomWrites.patch`); everyone gets `pagePatched` in the batch once the commit is in the
+ * store, the sender alone `rejected`, `slow_down` or a resent batch's answer. The `welcome` carries
+ * the draft's version (the room loads the page when an edit connection joins), and a joining tab
+ * gets the unsaved draft after it. A person's REST save of the page while the room is live
+ * (`mcp.savePage`) is sequenced as their patch; a room with nobody in it and nothing waiting
+ * answers `store`.
  */
-import type { LiveFieldSetFrame, LiveWelcomeFrame } from "@cloudhal/core-contracts";
+import type { LiveFieldSetFrame, LivePatchFrame, LiveWelcomeFrame } from "@cloudhal/core-contracts";
 import type { SiteGraphStoreOptions } from "@cloudhal/core-ts";
 import {
   applyInRoom,
@@ -54,7 +62,11 @@ import {
   receiveInRoom,
   stopInRoom,
 } from "@cloudhal/core-ts/live";
-import { takesFieldSets } from "@cloudhal/mcp-server/live-room";
+import {
+  type PageSaveAnswer,
+  type PageSaveRequest,
+  takesFieldSets,
+} from "@cloudhal/mcp-server/live-room";
 import type {
   LiveNode,
   LiveRooms,
@@ -103,6 +115,7 @@ function newConn(join: LiveJoin, peer: LivePeer): MemoryConn {
     access: join.access,
     role: join.role,
     coordination: join.coordination === true,
+    formsWrite: join.formsWrite === true,
     until: join.until,
     noticed: false,
     rate: new FrameRate(),
@@ -139,6 +152,8 @@ class MemoryRoom {
       siteId: ref.siteId,
       node: { kind: ref.kind, id: ref.nodeId },
       now,
+      // C4b: a page room's `welcome` carries its draft's version.
+      version: () => this.#writes?.writes.pages.version,
     });
     this.coord = new Coordination({
       siteId: ref.siteId,
@@ -160,7 +175,26 @@ class MemoryRoom {
   attach(join: LiveJoin, peer: LivePeer): void {
     this.conns.set(join.conn, newConn(join, peer));
     this.core.join(join.conn, join.actor);
+    // C4b: an editor's page room loads its draft now, so the `welcome` carries its version.
+    const store = this.#host.store;
+    if (
+      store &&
+      this.ref.kind === "page" &&
+      takesFieldSets(this.conns.get(join.conn) as MemoryConn)
+    )
+      void this.#openWrites(store).writes.ready();
     this.changed();
+  }
+
+  /** A person's whole-page save (C4b): `store` unless someone is here or writes wait. */
+  async savePage(request: PageSaveRequest, store: SiteGraphStoreOptions): Promise<PageSaveAnswer> {
+    if (this.ref.kind !== "page" || (this.conns.size === 0 && (this.#writes?.idle ?? true)))
+      return { status: "store" };
+    try {
+      return await this.#openWrites(store).save(request);
+    } finally {
+      this.changed();
+    }
   }
 
   /** One client frame (socket text or a fallback POST); `actorId` when it must be theirs. */
@@ -181,6 +215,7 @@ class MemoryRoom {
     const result = this.core.receive(connId, text);
     if (result.ok && result.reply) this.#hello(conn, result.reply);
     else if (result.ok && result.field) this.#fieldSet(conn, connId, result.field);
+    else if (result.ok && result.patch) this.#patch(conn, connId, result.patch);
     else if (result.ok && result.claim) {
       const sender = { actor: conn.actor, access: conn.access, coordination: conn.coordination };
       const rejected = receiveInRoom(
@@ -260,11 +295,45 @@ class MemoryRoom {
       .finally(() => this.changed());
   }
 
+  /** A person's page `patch` (C4b): only from an edit connection at `coordination`, with a store. */
+  #patch(conn: MemoryConn, connId: string, frame: LivePatchFrame): void {
+    const store = this.#host.store;
+    const sender = {
+      actor: conn.actor,
+      connId,
+      access: conn.access,
+      coordination: conn.coordination,
+      formsWrite: conn.formsWrite,
+    };
+    if (!store || this.ref.kind !== "page" || !takesFieldSets(sender)) return;
+    this.#openWrites(store)
+      .patch(this.core, this.coord, sender, frame)
+      .then(
+        (reply) => {
+          if (reply) conn.peer.send(JSON.stringify(reply));
+        },
+        (e) => this.#host.log?.(`live room ${this.ref.kind} ${this.ref.nodeId}: ${String(e)}`),
+      )
+      .finally(() => this.changed());
+  }
+
   /** The `welcome`, then the room's unsaved field values (C4a: `welcome` has no place for them). */
   #hello(conn: MemoryConn, reply: LiveWelcomeFrame): void {
-    conn.peer.send(JSON.stringify(this.#welcome(reply)));
-    for (const frame of this.#writes?.unsaved(() => this.core.nextSeq()) ?? [])
-      conn.peer.send(JSON.stringify(frame));
+    const send = (welcome: LiveWelcomeFrame) => {
+      conn.peer.send(JSON.stringify(this.#welcome(welcome)));
+      for (const frame of this.#writes?.unsaved(() => this.core.nextSeq()) ?? [])
+        conn.peer.send(JSON.stringify(frame));
+    };
+    // C4b: an editor's page draft still loading (`attach` started it): the `welcome` waits for it.
+    const writes = this.#writes?.writes;
+    if (reply.version !== undefined || !writes || !takesFieldSets(conn)) {
+      send(reply);
+      return;
+    }
+    void writes.ready().then(() => {
+      const version = writes.pages.version;
+      send(version === undefined ? reply : { ...reply, version });
+    });
   }
 
   /** One agent write for the room to sequence (B4a); the store's options open its log. */
@@ -459,6 +528,11 @@ export class MemoryLiveRooms {
         ? {
             write: (siteId: string, node: LiveNode, request: RoomWriteRequest) =>
               this.#room(refOf(siteId, node)).write(request, store),
+            // C4b: a room nobody opened answers `store` without being made.
+            savePage: async (siteId: string, pageId: string, request: PageSaveRequest) =>
+              (await this.#rooms
+                .get(keyOf({ siteId, kind: "page", nodeId: pageId }))
+                ?.savePage(request, store)) ?? { status: "store" as const },
           }
         : {}),
     };
