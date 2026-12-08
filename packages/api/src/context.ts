@@ -21,6 +21,7 @@ import type { AgentKeyService, StaffService } from "./auth.ts";
 import type { BuildHub } from "./build.ts";
 import type { LiveHub } from "./live/hub.ts";
 import type { MailSender } from "./mail.ts";
+import type { McpLocalOptions } from "./mcp-local.ts";
 import type { McpOauthOptions } from "./mcp-oauth.ts";
 import type { PlaygroundOptions } from "./playground.ts";
 import type { PreviewMediaSigner } from "./preview-media.ts";
@@ -54,6 +55,11 @@ export interface McpMountOptions {
    * documents, the `insufficient_scope` step-up). Absent: `/mcp` answers a bare 401, as before.
    */
   readonly oauth?: McpOauthOptions | undefined;
+  /**
+   * RFC-0058 B5: the token `cloudhal studio` writes for `cloudhal mcp`'s local mode. Requests from
+   * a loopback address carrying it act as the local MCP client (`mcp-local.ts`). Absent: refused.
+   */
+  readonly local?: McpLocalOptions | undefined;
 }
 
 export interface ApiDeps {

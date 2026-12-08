@@ -20,6 +20,9 @@
  * Phase B4a: with the store's options (`MemoryLiveRoomsOptions.store`), agents' node writes at
  * `coordination` are sequenced here (`mcp.write`, `memory-writes.ts`: one CAS per 250 ms batch).
  * A room with writes waiting, or a session segment open, stays until they are done.
+ *
+ * Phase B5: agents may listen to a room over MCP (`mcp.listen`, `memory-listeners.ts`): scoped
+ * frames and a 1 s digest, at most 500 per room; a room with listeners stays.
  */
 import type { LiveWelcomeFrame } from "@cloudhal/core-contracts";
 import type { SiteGraphStoreOptions } from "@cloudhal/core-ts";
@@ -28,6 +31,7 @@ import {
   type CoordAnswer,
   Coordination,
   type CoordRequest,
+  changedBlocksOf,
   FLUSH_MS,
   FrameRate,
   JOIN_TOKEN_TTL_MS,
@@ -49,6 +53,8 @@ import type {
   LiveRooms,
   LiveTouch,
   LobbyView,
+  RoomListen,
+  RoomListenRequest,
   RoomView,
   TouchAnswer,
 } from "@cloudhal/mcp-server/tools";
@@ -63,6 +69,7 @@ import {
   streamPeer,
   Wakeup,
 } from "./memory-conns.ts";
+import { MemoryListeners } from "./memory-listeners.ts";
 import { MemoryRoomWrites } from "./memory-writes.ts";
 
 /** What a fallback frame got: the HTTP answer the route gives. */
@@ -110,6 +117,8 @@ class MemoryRoom {
   readonly core: PresenceRoom;
   readonly coord: Coordination;
   readonly conns = new Map<string, MemoryConn>();
+  /** B5: agents listening over MCP (`subscriptions/listen`), scoped. */
+  readonly listeners: MemoryListeners;
   readonly #host: MemoryLiveRooms;
   readonly #now: () => number;
   readonly #wakeup: Wakeup;
@@ -131,6 +140,14 @@ class MemoryRoom {
       nextSeq: () => this.core.nextSeq(),
     });
     this.#wakeup = new Wakeup(() => this.#tick(), now);
+    this.listeners = new MemoryListeners(() => this.changed());
+  }
+
+  /** An agent's listen stream (B5); `full` past `ROOM_LISTENER_CAP`. */
+  listen(request: RoomListenRequest): RoomListen {
+    const opened = this.listeners.open(this.core, this.coord, request);
+    this.changed();
+    return opened;
   }
 
   attach(join: LiveJoin, peer: LivePeer): void {
@@ -211,7 +228,10 @@ class MemoryRoom {
       },
     });
     try {
-      return await this.#writes.write(this.core, this.coord, request);
+      const answer = await this.#writes.write(this.core, this.coord, request);
+      const at = { siteId: this.ref.siteId, node: { kind: this.ref.kind, id: this.ref.nodeId } };
+      this.listeners.changed(changedBlocksOf(answer), at);
+      return answer;
     } finally {
       this.changed();
     }
@@ -230,6 +250,7 @@ class MemoryRoom {
   stop(): void {
     this.#wakeup.stop();
     this.#writes?.stop();
+    this.listeners.stop("closed");
     for (const conn of this.conns.values()) conn.peer.close(1001, "going away");
     this.conns.clear();
   }
@@ -244,6 +265,8 @@ class MemoryRoom {
       const text = JSON.stringify(frame);
       for (const conn of this.conns.values()) if (conn.actorId === actorId) conn.peer.send(text);
     }
+    const all = [...frames, ...coordination.frames];
+    this.listeners.flush({ core: this.core, coord: this.coord, frames: all, now });
     for (const connId of close) {
       const conn = this.conns.get(connId);
       this.conns.delete(connId);
@@ -253,12 +276,16 @@ class MemoryRoom {
     for (const connId of rejoin.closed) this.core.leave(connId);
     const rollup = this.core.takeRollup();
     if (rollup) this.#host.pushRollup(rollup);
-    const wake = earliest(earliest(this.core.nextWake(), rejoin.wake), this.coord.nextWake());
+    const wake = earliest(
+      earliest(earliest(this.core.nextWake(), rejoin.wake), this.coord.nextWake()),
+      this.listeners.nextWake(),
+    );
     const quiet = this.#writes?.idle ?? true;
     if (
       wake === undefined &&
       quiet &&
       this.conns.size === 0 &&
+      this.listeners.size === 0 &&
       this.core.size === 0 &&
       this.coord.empty
     )
@@ -380,6 +407,7 @@ export class MemoryLiveRooms {
           room.changed();
         }
       },
+      listen: async (siteId, node, request) => this.#room(refOf(siteId, node)).listen(request),
       ...(store
         ? {
             write: (siteId: string, node: LiveNode, request: RoomWriteRequest) =>

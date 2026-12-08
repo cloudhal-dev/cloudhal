@@ -10,15 +10,24 @@ import type {
   OwnershipResolver,
   Principal,
 } from "@cloudhal/agent-runtime";
+import { PolicyEngine } from "@cloudhal/agent-runtime";
 import type { AnalyticsService } from "@cloudhal/analytics/service";
 import type { AgentUpload, SiteGraphStore } from "@cloudhal/core-ts";
 import type { FormSettingsReader } from "@cloudhal/forms";
-import { createMcpHandler, type McpHttpHandler } from "@modelcontextprotocol/server";
+import {
+  type AuthInfo,
+  createMcpHandler,
+  type McpHttpHandler,
+  type McpServerFactory,
+} from "@modelcontextprotocol/server";
 import type { CommentsDeps } from "./comments.ts";
 import type { BuildObserver, MediaToolOptions, RenderDeps, UploadLinkDeps } from "./common.ts";
+import { isListenRequest, serveListen } from "./listen-http.ts";
 import type { LiveRooms } from "./live.ts";
 import type { SchedulesDeps } from "./schedules.ts";
 import { createCloudhalMcpServer } from "./server.ts";
+import { defaultToolList } from "./server-schema.ts";
+import { toolPolicies } from "./tools.ts";
 
 export interface HttpOptions {
   store: SiteGraphStore;
@@ -77,48 +86,68 @@ export interface CloudhalMcpHttp {
 }
 
 export function createCloudhalMcpHandler(options: HttpOptions): CloudhalMcpHttp {
-  const handler: McpHttpHandler = createMcpHandler(
-    (ctx) => {
-      const principal = ctx.authInfo?.extra?.principal as Principal | undefined;
-      if (!principal) throw new Error("mcp handler called without a principal");
-      return createCloudhalMcpServer({
-        store: options.store,
-        principal,
-        audit: options.audit,
-        skills: options.skills,
-        previewBaseUrl: options.previewBaseUrl,
-        previewSecret: options.previewSecret,
-        build: options.build,
-        media: options.media,
-        uploads: uploadsFor(options, ctx.authInfo?.extra?.origin),
-        analytics: options.analytics,
-        comments: options.comments,
-        forms: options.forms,
-        schedules: options.schedules,
-        render: options.render,
-        live: options.live,
-        now: options.now,
-        stateKey: options.stateKey,
-        confirmTokenFallback: options.confirmTokenFallback,
-        approvals: options.approvals,
-        ownership: options.ownership,
-      });
-    },
-    {
-      ...(options.legacy ? { legacy: options.legacy } : {}),
-      ...(options.onerror ? { onerror: options.onerror } : {}),
-    },
-  );
+  // RFC-0058 §6a.1: modern clients may listen when the runtime's rooms can be listened to.
+  const listens = options.live?.listen !== undefined;
+  const factory: McpServerFactory = (ctx) => {
+    const principal = ctx.authInfo?.extra?.principal as Principal | undefined;
+    if (!principal) throw new Error("mcp handler called without a principal");
+    return createCloudhalMcpServer({
+      store: options.store,
+      principal,
+      audit: options.audit,
+      skills: options.skills,
+      previewBaseUrl: options.previewBaseUrl,
+      previewSecret: options.previewSecret,
+      build: options.build,
+      media: options.media,
+      uploads: uploadsFor(options, ctx.authInfo?.extra?.origin),
+      analytics: options.analytics,
+      comments: options.comments,
+      forms: options.forms,
+      schedules: options.schedules,
+      render: options.render,
+      live: options.live,
+      now: options.now,
+      stateKey: options.stateKey,
+      confirmTokenFallback: options.confirmTokenFallback,
+      approvals: options.approvals,
+      ownership: options.ownership,
+      subscriptions: listens && ctx.era === "modern",
+    });
+  };
+  const handler: McpHttpHandler = createMcpHandler(factory, {
+    ...(options.legacy ? { legacy: options.legacy } : {}),
+    ...(options.onerror ? { onerror: options.onerror } : {}),
+    // Listen streams are served per principal (`listen-http.ts`), never from the shared bus.
+    maxSubscriptions: 0,
+  });
+  let policy: PolicyEngine | undefined;
+  const authInfoOf = (request: Request, principal: Principal): AuthInfo => ({
+    token: "",
+    clientId: principal.actor.id,
+    scopes: principal.scopes,
+    extra: { principal, origin: new URL(request.url).origin },
+  });
   return {
-    fetch: (request, principal) =>
-      handler.fetch(request, {
-        authInfo: {
-          token: "",
-          clientId: principal.actor.id,
-          scopes: principal.scopes,
-          extra: { principal, origin: new URL(request.url).origin },
-        },
-      }),
+    fetch: async (request, principal) => {
+      const authInfo = authInfoOf(request, principal);
+      if (isListenRequest(request)) {
+        policy ??= new PolicyEngine(
+          toolPolicies(defaultToolList(options.store.fieldTypes !== undefined)),
+        );
+        const listened = await serveListen({
+          request,
+          principal,
+          authInfo,
+          factory,
+          policy,
+          options,
+          onerror: options.onerror,
+        });
+        if (listened) return listened;
+      }
+      return handler.fetch(request, { authInfo });
+    },
     close: () => handler.close(),
   };
 }

@@ -23,6 +23,7 @@ import { localComments } from "./comments-local.ts";
 import { localForms } from "./forms-local.ts";
 import { terminalMailSender } from "./mail-local.ts";
 import { resolveSkillsDir } from "./mcp.ts";
+import { announceLocal, newLocalToken } from "./mcp-local-file.ts";
 import { automationsEnabled, startLocalScheduler } from "./scheduler-local.ts";
 import {
   type LocalSiteBuild,
@@ -33,6 +34,7 @@ import {
   assertNoAuthLocal,
   assertProxyHasBaseUrl,
   hasAccounts,
+  isLoopbackHost,
   noBaseUrlWarning,
   resolveSetupToken,
   type SetupToken,
@@ -146,21 +148,9 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
     : () => {};
   // RFC-0007 §12: the comment routes on the project's SQLite.
   const comments = await localComments(local.sql, local.dataDir);
-  // RFC-0008 §8.4: the scheduler's Node ticker (releases, automations, and the hourly comments
-  // job behind its watermark) while Studio runs, with a catch-up tick now.
-  const ticker =
-    options.scheduler === false || options.commentsJob === false
-      ? undefined
-      : startLocalScheduler({
-          sql: local.sql,
-          blobs: local.blobs,
-          graph: local.store,
-          // RFC-0008 §11.1: the broken-link sweep's 404 rows
-          ...(analytics.feature().enabled ? { analytics } : {}),
-          // #150: a release run is a publish too
-          ...(siteBuild ? { onReleasePublished: siteBuild.onReleasePublished } : {}),
-        });
+  const ticker = studioTicker(options, { local, analytics, siteBuild });
   const origins = studioAuthOrigins(server, env);
+  const localMcp = localMcpOf(server); // RFC-0058 B5: `cloudhal mcp`'s local mode
   // RFC-0058 §2: the live rooms in this process, for Studio's sockets and the MCP server's touches;
   // B4a: at `coordination` they sequence agents' node writes on the project's store.
   const live = nodeLive({
@@ -200,6 +190,7 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
       media: { fetchTransport: nodeTransport(), ...(await readAgentUploads(options.projectDir)) },
       // RFC-0021 §4: render_page with the local Chrome, when there is one.
       render: localRender(),
+      local: localMcp,
     },
   };
   let firstOwner: SetupToken | undefined;
@@ -240,6 +231,12 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
     trustProxy: server.behindProxy,
     live,
   });
+  const localFile = await announceLocalMcp(localMcp, {
+    dataDir: local.dataDir,
+    hostname: server.hostname,
+    port: listening.port,
+    log: options.log,
+  });
   // #150: one build at start, through the same queue and audit row as a publish's (the served site
   // follows the new image, and a new volume gets its status page).
   siteBuild?.rebuilder.schedule("start");
@@ -255,6 +252,7 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
     warnings: warning ? [warning] : [],
     ...siteBuildHandle(siteBuild),
     stop: async () => {
+      await localFile?.remove();
       stopRollups();
       ticker?.stop();
       live.close();
@@ -266,6 +264,48 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
       });
     },
   };
+}
+
+/**
+ * RFC-0008 §8.4: the scheduler's Node ticker (releases, automations, and the hourly comments job
+ * behind its watermark) while Studio runs, with a catch-up tick now; none when switched off.
+ */
+function studioTicker(
+  options: Pick<StudioOptions, "scheduler" | "commentsJob">,
+  o: {
+    local: LocalStore;
+    analytics: ReturnType<typeof localAnalytics>;
+    siteBuild: LocalSiteBuild | undefined;
+  },
+): ReturnType<typeof startLocalScheduler> | undefined {
+  if (options.scheduler === false || options.commentsJob === false) return undefined;
+  return startLocalScheduler({
+    sql: o.local.sql,
+    blobs: o.local.blobs,
+    graph: o.local.store,
+    // RFC-0008 §11.1: the broken-link sweep's 404 rows
+    ...(o.analytics.feature().enabled ? { analytics: o.analytics } : {}),
+    // #150: a release run is a publish too
+    ...(o.siteBuild ? { onReleasePublished: o.siteBuild.onReleasePublished } : {}),
+  });
+}
+
+/**
+ * B5: `cloudhal mcp` finds a running Studio through a token file and acts through its rooms; only
+ * for a Studio on this machine (a loopback address, no proxy in front).
+ */
+function localMcpOf(server: ReturnType<typeof resolveStudioServer>): { token: string } | undefined {
+  return isLoopbackHost(server.hostname) && !server.behindProxy
+    ? { token: newLocalToken() }
+    : undefined;
+}
+
+/** Writes `mcp-local.json` for the token, when there is one (removed again on stop). */
+function announceLocalMcp(
+  localMcp: { token: string } | undefined,
+  o: Omit<Parameters<typeof announceLocal>[0], "token">,
+): Promise<{ remove(): Promise<void> } | undefined> {
+  return localMcp ? announceLocal({ ...o, token: localMcp.token }) : Promise.resolve(undefined);
 }
 
 /** How long a stop waits for open requests (and the site build), inside Docker's 10 s grace. */

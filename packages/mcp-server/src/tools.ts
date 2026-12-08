@@ -75,6 +75,8 @@ export type {
   LiveRooms,
   LiveTouch,
   LobbyView,
+  RoomListen,
+  RoomListenRequest,
   RoomView,
   TouchAnswer,
 } from "./live.ts";

@@ -308,6 +308,18 @@ export class Coordination {
     return this.#drain(actor.id);
   }
 
+  /**
+   * A listening agent's waiting notices (§6a.1, §6a.4: they arrive "on its next call or on its
+   * stream"): taken like `noticesFor`, so the next call does not repeat them. Nothing for an
+   * actor without mail, and nothing changes then.
+   */
+  takeMail(actorId: string): LiveNotice[] {
+    this.#route();
+    if (!this.#mailbox.has(actorId)) return [];
+    this.#prune();
+    return this.#drain(actorId);
+  }
+
   /** True when nothing is kept: no claim, request, item, stopped run or waiting notice. */
   get empty(): boolean {
     this.#prune();

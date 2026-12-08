@@ -35,6 +35,9 @@
  *   durable, then commits to D1 by checkpoint (`RoomWrites`, opened with the admin Worker's store,
  *   `room-store.ts`). A room evicted with ops waiting applies its log again when it wakes; an
  *   alarm 30 s out stands behind the checkpoint timer.
+ * - **Listening agents** (B5, §6a.1): the Worker holds an agent's MCP `subscriptions/listen`
+ *   stream and opens `GET /listen` here, a hibernatable socket per target; it gets its scopes'
+ *   frames and a 1 s digest, never people's carets (`room-listeners.ts`, at most 500).
  * - Every endpoint is idempotent: a touch or a run is an upsert, a build event carries an id,
  *   a roll-up replaces the last, a `/coord` or `/write` request carries a `requestId`. Every request names
  *   the room (`Cloudhal-Room`).
@@ -44,6 +47,7 @@ import {
   BUILD_LISTENER_CAP,
   CHECKPOINT_MAX_MS,
   Coordination,
+  changedBlocksOf,
   type LiveRun,
   MAX_CLIENT_FRAME_BYTES,
   PING_TEXT,
@@ -90,6 +94,7 @@ import {
   sendText,
   workerdRuntime,
 } from "./live-sockets.ts";
+import { isListenSocket, RoomListenerSockets } from "./room-listeners.ts";
 import { hasOpLog, kvOpLog } from "./room-oplog.ts";
 import { roomStoreOf } from "./room-store.ts";
 
@@ -134,6 +139,8 @@ export class WorkspaceRoom {
   readonly #outbox: string[] = [];
   readonly #seen: string[] = [];
   readonly #guard = new ConnGuard();
+  /** B5: agents' `subscriptions/listen` sockets (`room-listeners.ts`). */
+  readonly #listeners: RoomListenerSockets;
   #dirty = false;
   #savedAt = Number.NEGATIVE_INFINITY;
   readonly #routes: Record<string, Handler> = {
@@ -147,12 +154,14 @@ export class WorkspaceRoom {
     [`GET ${ROOM_PATHS.state}`]: () => this.#stateOf(),
     [`POST ${ROOM_PATHS.coord}`]: (r) => this.#coordinate(r),
     [`POST ${ROOM_PATHS.write}`]: (r) => this.#write(r),
+    [`GET ${ROOM_PATHS.listen}`]: (r) => this.#agentListen(r),
   };
 
   constructor(state: DurableObjectState, env: WorkspaceRoomEnv, runtime = workerdRuntime) {
     this.state = state;
     this.env = env;
     this.#runtime = runtime;
+    this.#listeners = new RoomListenerSockets(state, runtime);
     this.#pacer = new Pacer(state.storage, () => this.#tick());
     autoRespond(state, runtime);
     const ref = parseRoomName(state.storage.kv.get<string>(NAME_KEY));
@@ -172,7 +181,7 @@ export class WorkspaceRoom {
 
   webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): void {
     const a = attachmentOf(ws);
-    if (!this.#room || !a || typeof message !== "string") return;
+    if (!this.#room || !a || typeof message !== "string" || isListenSocket(ws)) return;
     const verdict = this.#guard.admit(ws, a.connId);
     if (verdict.kind === "close") this.#left(ws, false);
     if (verdict.kind !== "ok") return;
@@ -211,6 +220,11 @@ export class WorkspaceRoom {
   }
 
   webSocketClose(ws: WebSocket, code: number): void {
+    if (isListenSocket(ws)) {
+      this.#listeners.left(ws);
+      closeQuietly(ws, code);
+      return;
+    }
     const a = attachmentOf(ws);
     if (a) this.#guard.forget(a.connId);
     this.#left(ws, code === 1000);
@@ -218,7 +232,8 @@ export class WorkspaceRoom {
   }
 
   webSocketError(ws: WebSocket): void {
-    this.#left(ws, false);
+    if (isListenSocket(ws)) this.#listeners.left(ws);
+    else this.#left(ws, false);
   }
 
   alarm(): void {
@@ -253,7 +268,10 @@ export class WorkspaceRoom {
     }
     const saved = this.state.storage.kv.get<SavedRoom>(SAVED_KEY);
     const sockets = this.#people();
-    if (!saved && sockets.length === 0) return;
+    if (!saved && sockets.length === 0) {
+      this.#listeners.restore(room, coord);
+      return;
+    }
     const conns: RestoredConn[] = [];
     for (const ws of sockets) {
       const a = attachmentOf(ws);
@@ -266,6 +284,7 @@ export class WorkspaceRoom {
       const a = attachmentOf(ws);
       if (a && unknown.has(a.connId)) closeQuietly(ws, 1012, "rejoin");
     }
+    this.#listeners.restore(room, coord);
     this.#pacer.soon();
   }
 
@@ -322,6 +341,20 @@ export class WorkspaceRoom {
     if (verdict.kind === "close") return problem(429, "slow_down");
     this.#receive(ws, a, text);
     return noContent();
+  }
+
+  /** B5: an agent's listen stream (the Worker holds it; `room-listeners.ts`). */
+  async #agentListen(request: Request): Promise<Response> {
+    if (!isUpgrade(request)) return problem(426, "websocket_expected");
+    const response = this.#listeners.accept({
+      request,
+      signed: await this.#signed(request),
+      ref: this.#ref as RoomRef,
+      room: this.#room as PresenceRoom,
+      coord: this.#coord as Coordination,
+    });
+    this.#pacer.soon();
+    return response;
   }
 
   #listen(request: Request): Response {
@@ -397,6 +430,10 @@ export class WorkspaceRoom {
       },
       parsed,
     );
+    this.#listeners.changed(changedBlocksOf(answer), {
+      siteId: ref.siteId,
+      node: { kind: ref.kind, id: ref.nodeId },
+    });
     this.#saveCoord();
     this.#changed();
     return Response.json(answer);
@@ -485,6 +522,7 @@ export class WorkspaceRoom {
     for (const { actorId, frame } of coordination.notices)
       for (const ws of this.state.getWebSockets(`a:${actorId}`))
         sendText(ws, JSON.stringify(frame));
+    this.#listeners.flush({ room, coord, frames: out });
     this.#saveCoord();
     if (frames.length > 0 || close.length > 0) this.#dirty = true;
     for (const connId of close) {
@@ -498,7 +536,10 @@ export class WorkspaceRoom {
     this.#save(room);
     this.#tickWrites();
     const saveAt = this.#dirty ? this.#savedAt + SAVE_GAP_MS : undefined;
-    const wake = earliest(earliest(room.nextWake(), rejoin.wake), coord.nextWake());
+    const wake = earliest(
+      earliest(earliest(room.nextWake(), rejoin.wake), coord.nextWake()),
+      this.#listeners.nextWake(),
+    );
     this.#pacer.at(earliest(wake, saveAt));
   }
 

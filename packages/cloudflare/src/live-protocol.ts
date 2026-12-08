@@ -72,6 +72,13 @@ export const ROOM_PATHS = {
    * `requestId` is answered as the first time.
    */
   write: "/write",
+  /**
+   * `GET`, WebSocket upgrade (B5, §6a.1): an agent's `subscriptions/listen` stream, held by the
+   * Worker. `Cloudhal-Actor` signed with `conn` (the listener id) and `until`; the scopes in
+   * `Cloudhal-Listen-Scopes` (`room-listeners.ts`). 101; 400 `listen_scopes_invalid`, 401, 409
+   * `connection_taken`, 413 `listen_scopes_too_large`, 429 `listen_full` past 500 listeners.
+   */
+  listen: "/listen",
 } as const;
 
 export const LOBBY_PATHS = {

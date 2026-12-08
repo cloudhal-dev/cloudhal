@@ -23,6 +23,33 @@ Do not use `npx -y @cloudhal/cli mcp` for a local server: it downloads a separat
 
 `--mode` is one of `plan`, `manual`, `edits` (default), `auto` or `bypass` ([modes](/docs/agents#modes)). `cloudhal mcp --preview-url http://localhost:4321` makes preview links point at your running `cloudhal dev`.
 
+### With `cloudhal studio` running (local mode)
+
+When `cloudhal studio` runs for the same project on this machine, `cloudhal mcp` relays to it instead of opening the store itself. Studio writes `mcp-local.json` to the project's data directory (`.cloudhal/` by default) when it starts on a loopback address: its `/mcp` address and a random token made for that start, readable only by you (mode 0600). It removes the file when it stops. `cloudhal mcp` uses the file only when it is a plain file of yours with mode 0600, names a loopback address, its process still runs and Studio answers with the token; otherwise it serves in process, as without Studio. It prints one line on stderr saying which it does, never the token.
+
+Through Studio, the agent's node writes and live listens go through Studio's rooms, so people editing in Studio and other agents see them as they happen, and calls that need approval wait under **Approvals** in Studio. `--mode` and `--scopes` still apply; `--skills` and `--preview-url` are Studio's own then. Studio started with `--host` beyond this machine or `--behind-proxy` writes no file. `cloudhal dev` runs no rooms and writes none.
+
+### A deployment over stdio (`--remote`)
+
+A client that only speaks stdio can reach a deployment's `/mcp` through `cloudhal mcp --remote <origin>`, with an agent key from Studio:
+
+```sh
+export CLOUDHAL_MCP_KEY="<the key from Studio>"
+npx cloudhal mcp --remote https://studio.example.com
+```
+
+or with the key in a file only you can read (`chmod 600`):
+
+```sh
+npx cloudhal mcp --remote https://studio.example.com --key-file ~/.config/cloudhal/agent-key
+```
+
+The key is read from `CLOUDHAL_MCP_KEY` or the `--key-file` path, never from the command line itself, and goes only to that origin as `Authorization: Bearer`. The origin must be `https://` (`http://` only for `localhost`). The command relays every request and answer, and a live listen's updates arrive as resource notifications.
+
+### Following a document live (`subscriptions/listen`)
+
+Clients on MCP 2026-07-28 can follow who works where on an article or page without polling `get_activity`: they listen to `cloudhal://sites/<siteId>/activity/<entry|page>/<nodeId>`, narrowed with `?block=<id>`, `?field=<name>` or `?pointer=<json-pointer>` (up to 16, repeated). The server advertises `resources.subscribe` only to such clients; older clients see no change. Each listen is authorized like a call (an agent key or OAuth token with `content:read` on the site, the node on that site, live presence on), and at most 500 agents listen to one document. The stream carries the document's presence, claims and work items inside the scopes, the agent's own notices, and a digest each second of the rest; never people's cursors. It ends after 15 minutes, and the client listens again, so revoked access stops within that time. Reading the same URI answers what `get_activity` answers.
+
 For the remote examples, put the key in an environment variable instead of the file:
 
 ```sh
@@ -239,4 +266,6 @@ A client that cannot send headers can reach the remote server through [`mcp-remo
 - **A connected client stops working.** It was disconnected in Studio, its member left, its 90-day limit passed, or the operator rotated `BETTER_AUTH_SECRET`. Connect it again.
 - **`401 unauthorized` remotely.** The key is missing, revoked, or sent in another header. Cloudhal reads `Authorization: Bearer <key>` and `x-api-key`; on `/mcp` a bearer must be an agent key, not the deployment token.
 - **`403 not_a_member`.** The key's owner no longer belongs to the deployment; create a new key.
-- **A call says it is waiting for approval.** Accept it in your client, or in Studio under **Approvals** on a deployment.
+- **A call says it is waiting for approval.** Accept it in your client, or in Studio under **Approvals** on a deployment (and locally while `cloudhal mcp` relays to a running `cloudhal studio`).
+- **`cloudhal mcp` says it is not using the local Studio file.** The file is another user's, readable by others, a link, or left by a Studio that stopped without removing it. Restart `cloudhal studio`, or delete `.cloudhal/mcp-local.json`.
+- **`--remote` says it needs an agent key.** Set `CLOUDHAL_MCP_KEY` or pass `--key-file <path>`; the key itself is never an argument.

@@ -8,17 +8,26 @@
  * - `room` and `lobby` read `GET /state`; an answer that is not the expected shape is an error.
  * - `coord` (phase B3) is one `POST /coord` to the node's room (`live-coord-client.ts`).
  * - `write` (phase B4a) is one `POST /write` to the node's room (`live-write-client.ts`).
+ * - `listen` (B5) opens the node's room's listener socket (`live-listen-client.ts`), with the
+ *   agent signed under `secret`; without a secret agents cannot listen.
  * - `stop` asks the lobby which rooms show one of the runs and sends each a `stop` request, in
  *   parallel. A room where a stopped run holds a claim but no longer shows (its agent left
  *   presence) is not reached: its claims expire within their TTL, and the run's calls are refused
  *   by the MCP server all the same (its session runs are stopped in D1).
  */
 import type { LiveHub } from "@cloudhal/api";
-import type { LiveRooms, LobbyView, RoomView } from "@cloudhal/mcp-server/tools";
+import type {
+  LiveNode,
+  LiveRooms,
+  LobbyView,
+  RoomListenRequest,
+  RoomView,
+} from "@cloudhal/mcp-server/tools";
 import { createDurableBuildHub } from "./build-rooms.ts";
 import { closeRoomRun, lobbyState, roomState, touchRoom } from "./live-client.ts";
 import { coordRoom } from "./live-coord-client.ts";
 import { durableLiveHub } from "./live-hub.ts";
+import { listenRoom } from "./live-listen-client.ts";
 import { writeRoom } from "./live-write-client.ts";
 
 function isView(body: unknown, list: "presence" | "nodes"): boolean {
@@ -31,8 +40,15 @@ function isView(body: unknown, list: "presence" | "nodes"): boolean {
 export function durableLiveRooms(
   rooms: DurableObjectNamespace,
   lobbies: DurableObjectNamespace,
+  secret?: string,
 ): LiveRooms {
   return {
+    ...(secret && secret.length >= 32
+      ? {
+          listen: (siteId: string, node: LiveNode, request: RoomListenRequest) =>
+            listenRoom(rooms, secret, { siteId, node, request }),
+        }
+      : {}),
     touch: (touch) => touchRoom(rooms, touch),
     async closeRun(siteId, runId) {
       const lobby = await lobbyState(lobbies, siteId);
@@ -96,7 +112,7 @@ export function liveDeps(env: {
   const both = env.ROOMS && env.LOBBIES ? { rooms: env.ROOMS, lobbies: env.LOBBIES } : undefined;
   return {
     ...(env.ROOMS ? { build: createDurableBuildHub(env.ROOMS) } : {}),
-    ...(both ? { live: durableLiveRooms(both.rooms, both.lobbies) } : {}),
+    ...(both ? { live: durableLiveRooms(both.rooms, both.lobbies, secret) } : {}),
     ...(both && secret && secret.length >= 32
       ? {
           liveHub: durableLiveHub({

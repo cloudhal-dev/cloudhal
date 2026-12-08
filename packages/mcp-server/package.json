@@ -23,7 +23,8 @@
     "./schedules": "./src/schedules.ts",
     "./render": "./src/render.ts",
     "./stdio": "./src/stdio.ts",
-    "./http": "./src/http.ts"
+    "./http": "./src/http.ts",
+    "./proxy": "./src/proxy.ts"
   },
   "files": [
     "dist",
@@ -100,6 +101,10 @@
       "./http": {
         "types": "./dist/src/http.d.ts",
         "default": "./dist/src/http.js"
+      },
+      "./proxy": {
+        "types": "./dist/src/proxy.d.ts",
+        "default": "./dist/src/proxy.js"
       }
     }
   }

@@ -37,6 +37,7 @@ export const OPTIONS = {
   "include-markdown": { type: "boolean" },
   "allow-host": { type: "string", multiple: true },
   remote: { type: "boolean" },
+  "key-file": { type: "string" },
   all: { type: "boolean" },
   redo: { type: "boolean" },
   days: { type: "string" },
@@ -111,6 +112,7 @@ const ONLY_FOR: Readonly<
   "no-doctor": { commands: ["deploy"] },
   "allow-downgrade": { commands: ["upgrade"] },
   files: { commands: ["upgrade"] },
+  "key-file": { commands: ["mcp"], note: "; it names the file holding an agent key for --remote" },
 };
 
 /**

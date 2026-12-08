@@ -36,7 +36,16 @@ const PROJECT = `  cloudhal init <dir> [--name <name>] [--starter blog]   create
                                                           image) runs its site-build at start and after every
                                                           publish, debounced, one build at a time
   cloudhal mcp [--mode plan|manual|edits|auto|bypass] [--scopes a,b] [--skills <dir>] [--preview-url <url>]
-                                                          MCP server over stdio for this project
+                                                          MCP server over stdio for this project; with a
+                                                          cloudhal studio running for it (its owner-only
+                                                          <dataDir>/mcp-local.json), relays to Studio's /mcp
+                                                          so writes and live listens go through its rooms
+                                                          and approvals wait in Studio; else in process
+  cloudhal mcp --remote <origin> [--key-file <path>]      stdio relay to a deployment's /mcp with an agent
+                                                          key from CLOUDHAL_MCP_KEY or --key-file (never the
+                                                          key itself on the command line); https only
+                                                          (http for localhost); listen streams arrive as
+                                                          resource notifications
   cloudhal info [--json]                                  starter, release, zones and hooks, theme block types
   cloudhal doctor [--json] [--fix]                        check the project against its release (RFC-0049):
                                                           edited platform files with their hooks, stale agent
