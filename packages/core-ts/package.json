@@ -47,6 +47,7 @@
     "./structured-data": "./src/structured-data/index.ts",
     "./body-doc": "./src/body-doc/index.ts",
     "./live": "./src/live/index.ts",
+    "./live-page": "./src/live-page.ts",
     "./docs/catalog/*": "./docs/catalog/*"
   },
   "files": [
@@ -228,6 +229,10 @@
       "./live": {
         "types": "./dist/src/live/index.d.ts",
         "default": "./dist/src/live/index.js"
+      },
+      "./live-page": {
+        "types": "./dist/src/live-page.d.ts",
+        "default": "./dist/src/live-page.js"
       },
       "./docs/catalog/*": "./docs/catalog/*"
     }
