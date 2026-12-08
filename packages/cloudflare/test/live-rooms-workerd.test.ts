@@ -6,7 +6,7 @@
  * forged actor and a used join token, and the server-sent events fallback (`durableLiveHub`)
  * relays the room's frames and carries frames up. B5: a listening agent gets its scope's frames
  * (no carets), a digest, and a fresh welcome after hibernation. B4b: a write over a block a person
- * is in is filed as a proposal.
+ * is in is filed as a proposal. C4a: people's live fields land, move and survive an eviction.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -462,6 +462,76 @@ describe("live rooms on workerd (RFC-0058 A4)", () => {
       audit: [],
     });
     ada.ws.close(1000);
+  }, 60_000);
+
+  it("lands people's live fields, field_moved then last writer wins, through an eviction (C4a)", async () => {
+    const seeded = await harness.fetch(`${ORIGIN}/seed`, { method: "POST" });
+    const entry = (await seeded.json()) as ContentEntry;
+    const q = `site=${entry.siteId}&entry=${entry.id}`;
+    const join = async (actor: LiveActor) => {
+      const c = await open(`/room/connect?${q}&actor=${encodeActor(actor)}&coord=1`);
+      c.send({ kind: "hello" });
+      await c.next((f) => f.kind === "welcome");
+      return c;
+    };
+    const hash = async (value: unknown) => {
+      const bytes = new TextEncoder().encode(JSON.stringify(value));
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+      return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+    };
+    const set = async (c: Client, field: string, value: unknown, base: unknown) =>
+      c.send({ kind: "fieldSet", field, value, baseHash: await hash(base) });
+    const changed = (field: string, value: unknown) => (f: Frame) =>
+      f.kind === "fieldDelta" &&
+      (f.fields as { field: string; value: unknown }[]).some(
+        (c) => c.field === field && c.value === value,
+      );
+    const read = async () =>
+      (await (await harness.fetch(`${ORIGIN}/entry?id=${entry.id}`)).json()) as {
+        entry: ContentEntry;
+        audit: { seq: number; actor_id: string; outcome: string }[];
+      };
+    const ada = await join(ADA);
+    const bob = await join(BOB);
+    // Two people on two fields: both land, and both see both.
+    await set(ada, "title", "Room, live", "Room writes");
+    await set(bob, "fields.price", 12, null);
+    for (const c of [ada, bob]) {
+      await c.next(changed("title", "Room, live"));
+      await c.next(changed("fields.price", 12));
+    }
+    // Everyone saw them, so they are in the room's storage: evicted before the checkpoint, the
+    // rebuilt room (woken by its alarm) applies its log once and commits it.
+    const name = `${entry.siteId}:entry:${entry.id}`;
+    await harness.getWorker().evictDurableObject("ROOMS", { name });
+    let saved = await read();
+    for (let i = 0; i < 50 && saved.entry.rev === entry.rev; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      saved = await read();
+    }
+    expect(saved.entry).toMatchObject({ title: "Room, live", fields: { price: 12 } });
+    expect(saved.entry.rev).toBe(entry.rev + 1);
+    expect(saved.audit.map((a) => a.actor_id)).toEqual([ADA.id, BOB.id]);
+    const carol = await join(person("user_01HZX9CC33", "Carol"));
+    // The same field inside 5 s: the stale writer alone hears field_moved.
+    await set(carol, "title", "Carol's", "Room, live");
+    await carol.next(changed("title", "Carol's"));
+    const dan = await join(person("user_01HZX9DD44", "Dan"));
+    await set(dan, "title", "Dan's", "Room, live");
+    expect(await dan.next((f) => f.kind === "notice" && f.code === "field_moved")).toMatchObject({
+      field: "title",
+      value: "Carol's",
+    });
+    // An invalid typed value is refused.
+    await set(dan, "fields.price", 0.1, 12);
+    expect(await dan.next((f) => f.kind === "rejected")).toMatchObject({
+      issues: [{ field: "fields.price" }],
+    });
+    // After 5 s the last writer wins.
+    await new Promise((r) => setTimeout(r, 5_200));
+    await set(dan, "title", "Dan's", "Room, live");
+    await carol.next(changed("title", "Dan's"));
+    for (const c of [carol, dan]) c.ws.close(1000);
   }, 60_000);
 
   it("streams build events from the page room to the Build view, also through BuildRoom", async () => {
