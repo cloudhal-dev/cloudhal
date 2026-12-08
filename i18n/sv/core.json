@@ -1580,7 +1580,8 @@
       "not_key_creator": "Bara personen som skapade den här agentens nyckel kan ge den mer självständighet.",
       "mode_above_role": "Din roll tillåter agentnycklar upp till läget {mode}, så du kan inte bevilja detta.",
       "missing_scope": "Din roll kan inte göra den här ändringen, så du kan inte godkänna den.",
-      "not_own": "Detta omfattar arbete som inte är ditt. En Redaktör eller högre roll beslutar om det."
+      "not_own": "Detta omfattar arbete som inte är ditt. En Redaktör eller högre roll beslutar om det.",
+      "own_run": "Den här publiceringen innehåller ändringar från en agentkörning som du startade. En annan person som får publicera godkänner den."
     },
     "role": {
       "waiting": "Väntar på en Redaktör",

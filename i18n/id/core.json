@@ -1580,7 +1580,8 @@
       "not_key_creator": "Hanya orang yang membuat kunci agen ini yang dapat memberinya otonomi lebih.",
       "mode_above_role": "Peran Anda mengizinkan kunci agen hingga mode {mode}, jadi Anda tidak dapat memberikan ini.",
       "missing_scope": "Peran Anda tidak dapat melakukan perubahan ini, jadi Anda tidak dapat menyetujuinya.",
-      "not_own": "Ini mencakup pekerjaan yang bukan milik Anda. Editor ke atas yang memutuskan."
+      "not_own": "Ini mencakup pekerjaan yang bukan milik Anda. Editor ke atas yang memutuskan.",
+      "own_run": "Publikasi ini membawa perubahan dari eksekusi agen yang Anda mulai. Orang lain yang dapat memublikasikan yang menyetujuinya."
     },
     "role": {
       "waiting": "Menunggu Editor",

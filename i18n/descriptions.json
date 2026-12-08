@@ -3807,6 +3807,9 @@
   "approvals.decide.not_own": {
     "en": "This includes work that isn't yours. An Editor or above decides it."
   },
+  "approvals.decide.own_run": {
+    "en": "This publish carries changes from an agent run you started. Another person who may publish approves it."
+  },
   "approvals.role.waiting": {
     "en": "Waiting for an Editor"
   },
@@ -14717,6 +14720,162 @@
   "presence.now.node.site": {
     "en": "Site settings"
   },
+  "presence.panel.title": {
+    "en": "Live activity"
+  },
+  "presence.panel.trigger": {
+    "en": "{claims, plural, =0 {No claims} one {# claim} other {# claims}} · {agents, plural, one {# agent} other {# agents}}"
+  },
+  "presence.panel.label": {
+    "en": "Live activity: {summary}"
+  },
+  "presence.panel.runs": {
+    "en": "Agent runs"
+  },
+  "presence.panel.claims": {
+    "en": "Claims"
+  },
+  "presence.runs.title": {
+    "en": "{count, plural, one {# agent} other {# agents}} · {label}"
+  },
+  "presence.runs.for": {
+    "en": "For {principal} · {mode}"
+  },
+  "presence.runs.stop": {
+    "en": "Stop"
+  },
+  "presence.runs.stopLabel": {
+    "en": "Stop {label}"
+  },
+  "presence.runs.confirmTitle": {
+    "en": "Stop this run?"
+  },
+  "presence.runs.confirmDescription": {
+    "en": "{label} and its child runs stop: their claims end and their further changes are refused. What they already changed stays for review."
+  },
+  "presence.runs.confirm": {
+    "en": "Stop run"
+  },
+  "presence.runs.stopped": {
+    "en": "{count, plural, one {Run stopped} other {# runs stopped}}"
+  },
+  "presence.claims.you": {
+    "en": "You"
+  },
+  "presence.claims.detail": {
+    "en": "{name} · {mode, select, exclusive {Exclusive} soft {Shared} other {Shared}} · {where}"
+  },
+  "presence.claims.section": {
+    "en": "Section {n, number}"
+  },
+  "presence.claims.field": {
+    "en": "Field {field}"
+  },
+  "presence.claims.block": {
+    "en": "A block of the body"
+  },
+  "presence.claims.node": {
+    "en": "The whole document"
+  },
+  "presence.claims.andMore": {
+    "en": "{first} and {count, plural, one {# more} other {# more}}"
+  },
+  "presence.claims.release": {
+    "en": "Release"
+  },
+  "presence.claims.releaseLabel": {
+    "en": "Release {intent}"
+  },
+  "presence.claims.takeOver": {
+    "en": "Take over"
+  },
+  "presence.claims.takeOverLabel": {
+    "en": "Take over {intent}"
+  },
+  "presence.claims.taken": {
+    "en": "You hold this part now"
+  },
+  "presence.claims.failed": {
+    "en": "The claim wasn't changed"
+  },
+  "presence.work.title": {
+    "en": "Planned work"
+  },
+  "presence.work.summary": {
+    "en": "{done, number} of {total, plural, one {# item} other {# items}} done · {agents, plural, one {# agent} other {# agents}}"
+  },
+  "presence.work.show": {
+    "en": "Show the plan"
+  },
+  "presence.work.list": {
+    "en": "Work items"
+  },
+  "presence.work.state.planned": {
+    "en": "Planned"
+  },
+  "presence.work.state.active": {
+    "en": "In progress"
+  },
+  "presence.work.state.done": {
+    "en": "Done"
+  },
+  "presence.work.state.abandoned": {
+    "en": "Cancelled"
+  },
+  "presence.work.heldBy": {
+    "en": "{name} is on it"
+  },
+  "presence.work.plannedBy": {
+    "en": "Planned by {name}"
+  },
+  "presence.work.moveUp": {
+    "en": "Move up"
+  },
+  "presence.work.moveUpLabel": {
+    "en": "Move {intent} up"
+  },
+  "presence.work.moveDown": {
+    "en": "Move down"
+  },
+  "presence.work.moveDownLabel": {
+    "en": "Move {intent} down"
+  },
+  "presence.work.take": {
+    "en": "Take it"
+  },
+  "presence.work.takeLabel": {
+    "en": "Take {intent} yourself"
+  },
+  "presence.work.cancel": {
+    "en": "Cancel"
+  },
+  "presence.work.cancelLabel": {
+    "en": "Cancel {intent}"
+  },
+  "presence.work.taken": {
+    "en": "You took this item"
+  },
+  "presence.work.failed": {
+    "en": "The plan wasn't changed"
+  },
+  "presence.notices.taken_over": {
+    "en": "{name} took over your claim"
+  },
+  "presence.notices.claim_expired": {
+    "en": "Your claim ended after a while without activity"
+  },
+  "presence.notices.claim_granted": {
+    "en": "Your claim was granted"
+  },
+  "presence.notices.run_stopped": {
+    "en": "{name} stopped an agent run"
+  },
+  "presence.rejectedTitle": {
+    "en": "Not done"
+  },
+  "presence.rejected": {
+    "en": "{code, select, claim_conflict {Someone else holds part of that already.} not_allowed {You can't do that here.} view_only {You can only view this document.} coordination_off {Claims are off on this site.} not_found {That claim has ended.} takeover_needs_role {Only Editors and above can take over a claim.} run_stopped {That run was stopped.} other {The live room refused that.}}"
+  },
   "presence.settings.title": {
     "en": "Live presence"
   },
@@ -14752,6 +14911,15 @@
   },
   "presence.settings.badges.coordination": {
     "en": "Coordinating"
+  },
+  "presence.settings.maxAgents": {
+    "en": "Agents per person on a document"
+  },
+  "presence.settings.maxAgentsHint": {
+    "en": "How many agent identities one person's keys may run on the same page or article at once (1–1,000)."
+  },
+  "presence.settings.maxAgentsOwner": {
+    "en": "Only the Owner changes how many agents a person may run."
   },
   "presence.settings.saved": {
     "en": "Live presence saved"

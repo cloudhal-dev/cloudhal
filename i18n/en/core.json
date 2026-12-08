@@ -1580,7 +1580,8 @@
       "not_key_creator": "Only the person who created this agent's key can grant it more autonomy.",
       "mode_above_role": "Your role allows agent keys up to {mode} mode, so you can't grant this.",
       "missing_scope": "Your role can't make this change, so you can't approve it.",
-      "not_own": "This includes work that isn't yours. An Editor or above decides it."
+      "not_own": "This includes work that isn't yours. An Editor or above decides it.",
+      "own_run": "This publish carries changes from an agent run you started. Another person who may publish approves it."
     },
     "role": {
       "waiting": "Waiting for an Editor",

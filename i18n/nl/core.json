@@ -1580,7 +1580,8 @@
       "not_key_creator": "Alleen degene die de sleutel van deze agent heeft gemaakt, kan hem meer autonomie geven.",
       "mode_above_role": "Je rol staat agentsleutels toe tot en met modus {mode}, dus je kunt dit niet toekennen.",
       "missing_scope": "Je rol kan deze wijziging niet maken, dus je kunt hem niet goedkeuren.",
-      "not_own": "Dit bevat werk dat niet van jou is. Een redacteur of hoger beslist."
+      "not_own": "Dit bevat werk dat niet van jou is. Een redacteur of hoger beslist.",
+      "own_run": "Deze publicatie bevat wijzigingen uit een agentuitvoering die jij hebt gestart. Een andere persoon die mag publiceren, keurt die goed."
     },
     "role": {
       "waiting": "Wacht op een redacteur",

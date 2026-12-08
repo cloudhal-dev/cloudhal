@@ -43,6 +43,70 @@
       "site": "Paramètres du site"
     }
   },
+  "panel": {
+    "title": "Activité en direct",
+    "trigger": "{claims, plural, =0 {Aucune réservation} one {# réservation} many {# réservations} other {# réservations}} · {agents, plural, one {# agent} many {# agents} other {# agents}}",
+    "label": "Activité en direct : {summary}",
+    "runs": "Exécutions d’agents",
+    "claims": "Réservations"
+  },
+  "runs": {
+    "title": "{count, plural, one {# agent} many {# agents} other {# agents}} · {label}",
+    "for": "Pour {principal} · {mode}",
+    "stop": "Arrêter",
+    "stopLabel": "Arrêter {label}",
+    "confirmTitle": "Arrêter cette exécution ?",
+    "confirmDescription": "{label} et ses exécutions enfants s’arrêtent : leurs réservations prennent fin et leurs modifications suivantes sont refusées. Ce qu’elles ont déjà modifié reste à relire.",
+    "confirm": "Arrêter l’exécution",
+    "stopped": "{count, plural, one {Exécution arrêtée} many {# exécutions arrêtées} other {# exécutions arrêtées}}"
+  },
+  "claims": {
+    "you": "Vous",
+    "detail": "{name} · {mode, select, exclusive {Exclusive} soft {Partagée} other {Partagée}} · {where}",
+    "section": "Section {n, number}",
+    "field": "Champ {field}",
+    "block": "Un bloc du corps du texte",
+    "node": "Le document entier",
+    "andMore": "{first} et {count, plural, one {# autre endroit} many {# autres endroits} other {# autres endroits}}",
+    "release": "Libérer",
+    "releaseLabel": "Libérer {intent}",
+    "takeOver": "Reprendre",
+    "takeOverLabel": "Reprendre {intent}",
+    "taken": "Cette partie est maintenant à vous",
+    "failed": "La réservation n’a pas été modifiée"
+  },
+  "work": {
+    "title": "Travail planifié",
+    "summary": "Avancement : {done, number} sur {total, plural, one {# tâche} many {# tâches} other {# tâches}} · {agents, plural, one {# agent} many {# agents} other {# agents}}",
+    "show": "Afficher le plan",
+    "list": "Tâches",
+    "state": {
+      "planned": "Planifiée",
+      "active": "En cours",
+      "done": "Terminée",
+      "abandoned": "Annulée"
+    },
+    "heldBy": "{name} s’en occupe",
+    "plannedBy": "Planifiée par {name}",
+    "moveUp": "Monter",
+    "moveUpLabel": "Monter {intent}",
+    "moveDown": "Descendre",
+    "moveDownLabel": "Descendre {intent}",
+    "take": "La prendre",
+    "takeLabel": "Prendre {intent} vous-même",
+    "cancel": "Annuler",
+    "cancelLabel": "Annuler {intent}",
+    "taken": "Vous avez pris cette tâche",
+    "failed": "Le plan n’a pas été modifié"
+  },
+  "notices": {
+    "taken_over": "{name} a repris votre réservation",
+    "claim_expired": "Votre réservation a pris fin après un moment sans activité",
+    "claim_granted": "Votre réservation a été accordée",
+    "run_stopped": "{name} a arrêté l’exécution d’un agent"
+  },
+  "rejectedTitle": "Non effectué",
+  "rejected": "{code, select, claim_conflict {Quelqu’un d’autre en détient déjà une partie.} not_allowed {Vous ne pouvez pas faire cela ici.} view_only {Vous pouvez seulement consulter ce document.} coordination_off {Les réservations sont désactivées sur ce site.} not_found {Cette réservation a pris fin.} takeover_needs_role {Seul un Éditeur ou un rôle supérieur peut reprendre une réservation.} run_stopped {Cette exécution a été arrêtée.} other {La salle en direct a refusé cette action.}}",
   "settings": {
     "title": "Présence en direct",
     "description": "Montre qui d’autre, personne ou agent, se trouve sur une page ou un article, dans les listes et sur le tableau de bord. Rien n’en est conservé, et l’enregistrement fonctionne comme avant.",
@@ -62,6 +126,9 @@
       "presence": "Activée",
       "coordination": "Coordination"
     },
+    "maxAgents": "Agents par personne sur un document",
+    "maxAgentsHint": "Combien d’identités d’agent les clés d’une personne peuvent exécuter en même temps sur la même page ou le même article (1–1 000).",
+    "maxAgentsOwner": "Seul le Propriétaire modifie le nombre d’agents qu’une personne peut exécuter.",
     "saved": "Présence en direct enregistrée",
     "failed": "La présence en direct n’a pas été enregistrée",
     "noAccessTitle": "Seuls les administrateurs modifient la présence en direct",

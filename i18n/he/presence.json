@@ -43,6 +43,70 @@
       "site": "הגדרות האתר"
     }
   },
+  "panel": {
+    "title": "פעילות חיה",
+    "trigger": "{claims, plural, =0 {אין תפיסות} one {תפיסה אחת} two {שתי תפיסות} other {# תפיסות}} · {agents, plural, one {סוכן אחד} two {שני סוכנים} other {# סוכנים}}",
+    "label": "פעילות חיה: {summary}",
+    "runs": "ריצות סוכנים",
+    "claims": "תפיסות"
+  },
+  "runs": {
+    "title": "{count, plural, one {סוכן אחד} two {שני סוכנים} other {# סוכנים}} · {label}",
+    "for": "בשם {principal} · {mode}",
+    "stop": "עצירה",
+    "stopLabel": "עצירת {label}",
+    "confirmTitle": "לעצור את הריצה הזו?",
+    "confirmDescription": "{label} והריצות הנגזרות ממנה נעצרות: התפיסות שלהן מסתיימות ושינויים נוספים שלהן נדחים. מה שכבר שינו נשאר לבדיקה.",
+    "confirm": "עצירת הריצה",
+    "stopped": "{count, plural, one {הריצה נעצרה} two {שתי ריצות נעצרו} other {# ריצות נעצרו}}"
+  },
+  "claims": {
+    "you": "את/ה",
+    "detail": "{name} · {mode, select, exclusive {בלעדית} soft {משותפת} other {משותפת}} · {where}",
+    "section": "מקטע {n, number}",
+    "field": "שדה {field}",
+    "block": "בלוק מגוף הטקסט",
+    "node": "המסמך כולו",
+    "andMore": "{first} ו{count, plural, one {עוד אחד} two {עוד שניים} other {עוד #}}",
+    "release": "שחרור",
+    "releaseLabel": "שחרור {intent}",
+    "takeOver": "השתלטות",
+    "takeOverLabel": "השתלטות על {intent}",
+    "taken": "החלק הזה בידיים שלך עכשיו",
+    "failed": "התפיסה לא שונתה"
+  },
+  "work": {
+    "title": "עבודה מתוכננת",
+    "summary": "הושלמו {done, number} מתוך {total, plural, one {פריט אחד} two {שני פריטים} other {# פריטים}} · {agents, plural, one {סוכן אחד} two {שני סוכנים} other {# סוכנים}}",
+    "show": "הצגת התוכנית",
+    "list": "פריטי עבודה",
+    "state": {
+      "planned": "מתוכנן",
+      "active": "בביצוע",
+      "done": "הושלם",
+      "abandoned": "בוטל"
+    },
+    "heldBy": "{name} עובד על זה",
+    "plannedBy": "תוכנן על ידי {name}",
+    "moveUp": "העברה למעלה",
+    "moveUpLabel": "העברת {intent} למעלה",
+    "moveDown": "העברה למטה",
+    "moveDownLabel": "העברת {intent} למטה",
+    "take": "לקיחה",
+    "takeLabel": "לקיחת {intent} לעצמך",
+    "cancel": "ביטול",
+    "cancelLabel": "ביטול {intent}",
+    "taken": "לקחת את הפריט הזה",
+    "failed": "התוכנית לא שונתה"
+  },
+  "notices": {
+    "taken_over": "{name} השתלט על התפיסה שלך",
+    "claim_expired": "התפיסה שלך הסתיימה אחרי זמן מה ללא פעילות",
+    "claim_granted": "התפיסה שלך אושרה",
+    "run_stopped": "{name} עצר ריצה של סוכן"
+  },
+  "rejectedTitle": "לא בוצע",
+  "rejected": "{code, select, claim_conflict {מישהו אחר כבר תופס חלק מזה.} not_allowed {אי אפשר לעשות את זה כאן.} view_only {אפשר רק לצפות במסמך הזה.} coordination_off {תפיסות כבויות באתר הזה.} not_found {התפיסה הזו הסתיימה.} takeover_needs_role {רק עורך ומעלה יכולים להשתלט על תפיסה.} run_stopped {הריצה הזו נעצרה.} other {החדר החי דחה את זה.}}",
   "settings": {
     "title": "נוכחות חיה",
     "description": "מציגה מי עוד, אדם או סוכן, נמצא בדף או במאמר, ברשימות ובלוח הבקרה. שום דבר מזה לא נשמר, והשמירה עובדת כמו קודם.",
@@ -62,6 +126,9 @@
       "presence": "פעילה",
       "coordination": "מתאם"
     },
+    "maxAgents": "סוכנים לאדם במסמך",
+    "maxAgentsHint": "כמה זהויות סוכן המפתחות של אדם אחד יכולים להריץ בו־זמנית על אותו דף או מאמר (1–1,000).",
+    "maxAgentsOwner": "רק הבעלים משנים כמה סוכנים אדם יכול להריץ.",
     "saved": "הנוכחות החיה נשמרה",
     "failed": "הנוכחות החיה לא נשמרה",
     "noAccessTitle": "רק מנהלים משנים את הנוכחות החיה",

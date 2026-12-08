@@ -1580,7 +1580,8 @@
       "not_key_creator": "Só a pessoa que criou a chave deste agente pode conceder mais autonomia a ela.",
       "mode_above_role": "Sua função permite chaves de agente até o modo {mode}, então você não pode conceder isto.",
       "missing_scope": "Sua função não pode fazer esta alteração, então você não pode aprová-la.",
-      "not_own": "Isto inclui trabalho que não é seu. Um Editor ou acima decide."
+      "not_own": "Isto inclui trabalho que não é seu. Um Editor ou acima decide.",
+      "own_run": "Esta publicação traz alterações de uma execução de agente que você iniciou. Outra pessoa que pode publicar a aprova."
     },
     "role": {
       "waiting": "Aguardando um Editor",

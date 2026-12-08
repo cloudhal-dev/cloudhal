@@ -43,6 +43,70 @@
       "site": "साइट सेटिंग्स"
     }
   },
+  "panel": {
+    "title": "लाइव गतिविधि",
+    "trigger": "{claims, plural, =0 {कोई दावा नहीं} one {# दावा} other {# दावे}} · {agents, plural, one {# एजेंट} other {# एजेंट}}",
+    "label": "लाइव गतिविधि: {summary}",
+    "runs": "एजेंट रन",
+    "claims": "दावे"
+  },
+  "runs": {
+    "title": "{count, plural, one {# एजेंट} other {# एजेंट}} · {label}",
+    "for": "{principal} की ओर से · {mode}",
+    "stop": "रोकें",
+    "stopLabel": "{label} रोकें",
+    "confirmTitle": "यह रन रोकें?",
+    "confirmDescription": "{label} और उसके चाइल्ड रन रुक जाते हैं: उनके दावे खत्म हो जाते हैं और उनके आगे के बदलाव अस्वीकार किए जाते हैं। वे जो पहले ही बदल चुके हैं, वह समीक्षा के लिए बना रहता है।",
+    "confirm": "रन रोकें",
+    "stopped": "{count, plural, one {रन रोका गया} other {# रन रोके गए}}"
+  },
+  "claims": {
+    "you": "आप",
+    "detail": "{name} · {mode, select, exclusive {अनन्य} soft {साझा} other {साझा}} · {where}",
+    "section": "सेक्शन {n, number}",
+    "field": "फ़ील्ड {field}",
+    "block": "मुख्य भाग का एक ब्लॉक",
+    "node": "पूरा दस्तावेज़",
+    "andMore": "{first} और {count, plural, one {# और} other {# और}}",
+    "release": "छोड़ें",
+    "releaseLabel": "{intent} छोड़ें",
+    "takeOver": "अपने हाथ में लें",
+    "takeOverLabel": "{intent} अपने हाथ में लें",
+    "taken": "यह हिस्सा अब आपके पास है",
+    "failed": "दावा नहीं बदला गया"
+  },
+  "work": {
+    "title": "नियोजित काम",
+    "summary": "{total, plural, one {# आइटम} other {# आइटम}} में से {done, number} पूरे · {agents, plural, one {# एजेंट} other {# एजेंट}}",
+    "show": "योजना दिखाएँ",
+    "list": "काम के आइटम",
+    "state": {
+      "planned": "नियोजित",
+      "active": "प्रगति में",
+      "done": "पूरा",
+      "abandoned": "रद्द"
+    },
+    "heldBy": "{name} इस पर काम कर रहे हैं",
+    "plannedBy": "{name} द्वारा नियोजित",
+    "moveUp": "ऊपर ले जाएँ",
+    "moveUpLabel": "{intent} को ऊपर ले जाएँ",
+    "moveDown": "नीचे ले जाएँ",
+    "moveDownLabel": "{intent} को नीचे ले जाएँ",
+    "take": "इसे लें",
+    "takeLabel": "{intent} खुद लें",
+    "cancel": "रद्द करें",
+    "cancelLabel": "{intent} रद्द करें",
+    "taken": "आपने यह आइटम ले लिया",
+    "failed": "योजना नहीं बदली गई"
+  },
+  "notices": {
+    "taken_over": "{name} ने आपका दावा अपने हाथ में ले लिया",
+    "claim_expired": "कुछ समय तक कोई गतिविधि न होने पर आपका दावा खत्म हो गया",
+    "claim_granted": "आपका दावा स्वीकार किया गया",
+    "run_stopped": "{name} ने एक एजेंट रन रोक दिया"
+  },
+  "rejectedTitle": "नहीं हुआ",
+  "rejected": "{code, select, claim_conflict {उसके एक हिस्से पर पहले से किसी और का दावा है।} not_allowed {आप यहाँ ऐसा नहीं कर सकते।} view_only {आप यह दस्तावेज़ केवल देख सकते हैं।} coordination_off {इस साइट पर दावे बंद हैं।} not_found {वह दावा खत्म हो चुका है।} takeover_needs_role {केवल संपादक और उससे ऊपर की भूमिकाएँ किसी दावे को अपने हाथ में ले सकती हैं।} run_stopped {वह रन रोक दिया गया था।} other {लाइव रूम ने इसे अस्वीकार कर दिया।}}",
   "settings": {
     "title": "लाइव उपस्थिति",
     "description": "किसी पेज या लेख पर, सूचियों में और डैशबोर्ड पर दिखाता है कि और कौन — व्यक्ति या एजेंट — मौजूद है। इसकी कोई जानकारी संग्रहीत नहीं होती, और सहेजना पहले की तरह काम करता है।",
@@ -62,6 +126,9 @@
       "presence": "चालू",
       "coordination": "समन्वय चालू"
     },
+    "maxAgents": "किसी दस्तावेज़ पर प्रति व्यक्ति एजेंट",
+    "maxAgentsHint": "एक व्यक्ति की कुंजियाँ एक ही पेज या लेख पर एक साथ कितनी एजेंट पहचानें चला सकती हैं (1–1,000)।",
+    "maxAgentsOwner": "केवल स्वामी बदलते हैं कि कोई व्यक्ति कितने एजेंट चला सकता है।",
     "saved": "लाइव उपस्थिति सहेजी गई",
     "failed": "लाइव उपस्थिति सहेजी नहीं गई",
     "noAccessTitle": "केवल एडमिनिस्ट्रेटर लाइव उपस्थिति बदलते हैं",

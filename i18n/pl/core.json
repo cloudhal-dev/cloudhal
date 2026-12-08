@@ -1580,7 +1580,8 @@
       "not_key_creator": "Tylko osoba, która utworzyła klucz tego agenta, może przyznać mu więcej autonomii.",
       "mode_above_role": "Twoja rola pozwala na klucze agentów najwyżej w trybie {mode}, więc nie możesz tego przyznać.",
       "missing_scope": "Twoja rola nie może wprowadzić tej zmiany, więc nie możesz jej zatwierdzić.",
-      "not_own": "Obejmuje to cudzą pracę. Decyduje Redaktor lub wyżej."
+      "not_own": "Obejmuje to cudzą pracę. Decyduje Redaktor lub wyżej.",
+      "own_run": "Ta publikacja zawiera zmiany z uruchomienia agenta rozpoczętego przez Ciebie. Zatwierdza ją inna osoba, która może publikować."
     },
     "role": {
       "waiting": "Czeka na Redaktora",

@@ -43,6 +43,70 @@
       "site": "إعدادات الموقع"
     }
   },
+  "panel": {
+    "title": "النشاط المباشر",
+    "trigger": "{claims, plural, =0 {لا مطالبات} zero {# مطالبات} one {مطالبة واحدة} two {مطالبتان} few {# مطالبات} many {# مطالبةً} other {# مطالبة}} · {agents, plural, zero {# وكلاء} one {وكيل واحد} two {وكيلان} few {# وكلاء} many {# وكيلًا} other {# وكيل}}",
+    "label": "النشاط المباشر: {summary}",
+    "runs": "عمليات تشغيل الوكلاء",
+    "claims": "المطالبات"
+  },
+  "runs": {
+    "title": "{count, plural, zero {# وكلاء} one {وكيل واحد} two {وكيلان} few {# وكلاء} many {# وكيلًا} other {# وكيل}} · {label}",
+    "for": "نيابةً عن {principal} · {mode}",
+    "stop": "إيقاف",
+    "stopLabel": "إيقاف {label}",
+    "confirmTitle": "أتريد إيقاف هذا التشغيل؟",
+    "confirmDescription": "يتوقف {label} وعمليات التشغيل التابعة له: تنتهي مطالباتها وتُرفض تغييراتها اللاحقة. أما ما غيّرته بالفعل فيبقى للمراجعة.",
+    "confirm": "إيقاف التشغيل",
+    "stopped": "{count, plural, zero {أُوقفت # عمليات تشغيل} one {أُوقف التشغيل} two {أُوقفت عمليتا تشغيل} few {أُوقفت # عمليات تشغيل} many {أُوقفت # عملية تشغيل} other {أُوقفت # عملية تشغيل}}"
+  },
+  "claims": {
+    "you": "أنت",
+    "detail": "{name} · {mode, select, exclusive {حصرية} soft {مشتركة} other {مشتركة}} · {where}",
+    "section": "القسم {n, number}",
+    "field": "الحقل {field}",
+    "block": "كتلة من المتن",
+    "node": "المستند كاملًا",
+    "andMore": "{first} و{count, plural, zero {# آخرون} one {واحد آخر} two {اثنان آخران} few {# آخرون} many {# آخرين} other {# آخرين}}",
+    "release": "تحرير",
+    "releaseLabel": "تحرير {intent}",
+    "takeOver": "تولّي",
+    "takeOverLabel": "تولّي {intent}",
+    "taken": "أصبح هذا الجزء لك الآن",
+    "failed": "لم تتغيّر المطالبة"
+  },
+  "work": {
+    "title": "العمل المخطط",
+    "summary": "أُنجز {done, number} من {total, plural, zero {# عناصر} one {عنصر واحد} two {عنصرين} few {# عناصر} many {# عنصرًا} other {# عنصر}} · {agents, plural, zero {# وكلاء} one {وكيل واحد} two {وكيلان} few {# وكلاء} many {# وكيلًا} other {# وكيل}}",
+    "show": "اعرض الخطة",
+    "list": "عناصر العمل",
+    "state": {
+      "planned": "مخطط",
+      "active": "قيد التنفيذ",
+      "done": "مُنجز",
+      "abandoned": "أُلغي"
+    },
+    "heldBy": "يعمل عليه {name}",
+    "plannedBy": "خطّط له {name}",
+    "moveUp": "نقل لأعلى",
+    "moveUpLabel": "نقل {intent} لأعلى",
+    "moveDown": "نقل لأسفل",
+    "moveDownLabel": "نقل {intent} لأسفل",
+    "take": "تولَّه",
+    "takeLabel": "تولَّ {intent} بنفسك",
+    "cancel": "إلغاء",
+    "cancelLabel": "إلغاء {intent}",
+    "taken": "توليت هذا العنصر",
+    "failed": "لم تتغيّر الخطة"
+  },
+  "notices": {
+    "taken_over": "تولّى {name} مطالبتك",
+    "claim_expired": "انتهت مطالبتك بعد فترة دون نشاط",
+    "claim_granted": "مُنحت مطالبتك",
+    "run_stopped": "أوقف {name} تشغيل وكيل"
+  },
+  "rejectedTitle": "لم يتم",
+  "rejected": "{code, select, claim_conflict {شخص آخر يطالب بجزء من ذلك بالفعل.} not_allowed {لا يمكنك فعل ذلك هنا.} view_only {يمكنك عرض هذا المستند فقط.} coordination_off {المطالبات متوقفة على هذا الموقع.} not_found {انتهت تلك المطالبة.} takeover_needs_role {لا يتولّى مطالبةً إلا المحرر ومن هو أعلى.} run_stopped {أُوقف ذلك التشغيل.} other {رفضت الغرفة المباشرة ذلك.}}",
   "settings": {
     "title": "الحضور المباشر",
     "description": "يعرض من غيرك، شخصًا كان أو وكيلًا، موجود في صفحة أو مقال، وفي القوائم ولوحة المعلومات. لا يُخزَّن أي شيء من ذلك، ويعمل الحفظ كما كان.",
@@ -62,6 +126,9 @@
       "presence": "مفعّل",
       "coordination": "تنسيق"
     },
+    "maxAgents": "الوكلاء لكل شخص في المستند",
+    "maxAgentsHint": "عدد هويات الوكلاء التي يمكن لمفاتيح شخص واحد تشغيلها على الصفحة أو المقال نفسه في الوقت ذاته (1–1,000).",
+    "maxAgentsOwner": "لا يغيّر عدد الوكلاء الذي يمكن للشخص تشغيله إلا المالك.",
     "saved": "تم حفظ الحضور المباشر",
     "failed": "لم يُحفظ الحضور المباشر",
     "noAccessTitle": "لا يغيّر الحضور المباشر إلا المسؤولون",

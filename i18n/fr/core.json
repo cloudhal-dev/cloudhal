@@ -1580,7 +1580,8 @@
       "not_key_creator": "Seule la personne qui a créé la clé de cet agent peut lui accorder plus d’autonomie.",
       "mode_above_role": "Votre rôle autorise les clés d’agent jusqu’au mode {mode} ; vous ne pouvez donc pas accorder ceci.",
       "missing_scope": "Votre rôle ne permet pas cette modification ; vous ne pouvez donc pas l’approuver.",
-      "not_own": "Ceci inclut du travail qui n’est pas le vôtre. Un Éditeur ou un rôle supérieur décide."
+      "not_own": "Ceci inclut du travail qui n’est pas le vôtre. Un Éditeur ou un rôle supérieur décide.",
+      "own_run": "Cette publication contient des modifications d’une exécution d’agent que vous avez lancée. Une autre personne autorisée à publier l’approuve."
     },
     "role": {
       "waiting": "En attente d’un Éditeur",

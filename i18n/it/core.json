@@ -1580,7 +1580,8 @@
       "not_key_creator": "Solo la persona che ha creato la chiave di questo agente può concedergli più autonomia.",
       "mode_above_role": "Il tuo ruolo consente chiavi agente fino alla modalità {mode}, quindi non puoi concedere questo.",
       "missing_scope": "Il tuo ruolo non può fare questa modifica, quindi non puoi approvarla.",
-      "not_own": "Include lavoro che non è tuo. Decide un Editor o un ruolo superiore."
+      "not_own": "Include lavoro che non è tuo. Decide un Editor o un ruolo superiore.",
+      "own_run": "Questa pubblicazione contiene modifiche di un’esecuzione di agente che hai avviato tu. La approva un’altra persona che può pubblicare."
     },
     "role": {
       "waiting": "In attesa di un Editor",

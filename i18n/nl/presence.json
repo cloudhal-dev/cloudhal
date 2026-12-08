@@ -43,6 +43,70 @@
       "site": "Site-instellingen"
     }
   },
+  "panel": {
+    "title": "Live activiteit",
+    "trigger": "{claims, plural, =0 {Geen claims} one {# claim} other {# claims}} · {agents, plural, one {# agent} other {# agents}}",
+    "label": "Live activiteit: {summary}",
+    "runs": "Agentuitvoeringen",
+    "claims": "Claims"
+  },
+  "runs": {
+    "title": "{count, plural, one {# agent} other {# agents}} · {label}",
+    "for": "Voor {principal} · {mode}",
+    "stop": "Stoppen",
+    "stopLabel": "{label} stoppen",
+    "confirmTitle": "Deze uitvoering stoppen?",
+    "confirmDescription": "{label} en de onderliggende uitvoeringen stoppen: hun claims eindigen en hun verdere wijzigingen worden geweigerd. Wat ze al hebben gewijzigd, blijft staan voor beoordeling.",
+    "confirm": "Uitvoering stoppen",
+    "stopped": "{count, plural, one {Uitvoering gestopt} other {# uitvoeringen gestopt}}"
+  },
+  "claims": {
+    "you": "Jij",
+    "detail": "{name} · {mode, select, exclusive {Exclusief} soft {Gedeeld} other {Gedeeld}} · {where}",
+    "section": "Sectie {n, number}",
+    "field": "Veld {field}",
+    "block": "Een blok van de hoofdtekst",
+    "node": "Het hele document",
+    "andMore": "{first} en {count, plural, one {nog # plek} other {nog # plekken}}",
+    "release": "Vrijgeven",
+    "releaseLabel": "{intent} vrijgeven",
+    "takeOver": "Overnemen",
+    "takeOverLabel": "{intent} overnemen",
+    "taken": "Dit deel is nu van jou",
+    "failed": "De claim is niet gewijzigd"
+  },
+  "work": {
+    "title": "Gepland werk",
+    "summary": "{done, number} van {total, plural, one {# taak} other {# taken}} klaar · {agents, plural, one {# agent} other {# agents}}",
+    "show": "Plan tonen",
+    "list": "Taken",
+    "state": {
+      "planned": "Gepland",
+      "active": "Bezig",
+      "done": "Klaar",
+      "abandoned": "Geannuleerd"
+    },
+    "heldBy": "{name} is ermee bezig",
+    "plannedBy": "Gepland door {name}",
+    "moveUp": "Omhoog",
+    "moveUpLabel": "{intent} omhoog verplaatsen",
+    "moveDown": "Omlaag",
+    "moveDownLabel": "{intent} omlaag verplaatsen",
+    "take": "Zelf oppakken",
+    "takeLabel": "{intent} zelf oppakken",
+    "cancel": "Annuleren",
+    "cancelLabel": "{intent} annuleren",
+    "taken": "Je hebt deze taak opgepakt",
+    "failed": "Het plan is niet gewijzigd"
+  },
+  "notices": {
+    "taken_over": "{name} heeft je claim overgenomen",
+    "claim_expired": "Je claim is beëindigd na een tijd zonder activiteit",
+    "claim_granted": "Je claim is toegekend",
+    "run_stopped": "{name} heeft een agentuitvoering gestopt"
+  },
+  "rejectedTitle": "Niet uitgevoerd",
+  "rejected": "{code, select, claim_conflict {Iemand anders heeft daar al een deel van.} not_allowed {Dat kun je hier niet doen.} view_only {Je kunt dit document alleen bekijken.} coordination_off {Claims staan uit op deze site.} not_found {Die claim is beëindigd.} takeover_needs_role {Alleen redacteuren en hoger kunnen een claim overnemen.} run_stopped {Die uitvoering is gestopt.} other {De liveruimte heeft dat geweigerd.}}",
   "settings": {
     "title": "Live aanwezigheid",
     "description": "Laat zien wie er nog meer, persoon of agent, op een pagina of artikel is, in de lijsten en op het dashboard. Er wordt niets van bewaard, en opslaan werkt zoals voorheen.",
@@ -62,6 +126,9 @@
       "presence": "Aan",
       "coordination": "Coördineert"
     },
+    "maxAgents": "Agents per persoon in een document",
+    "maxAgentsHint": "Hoeveel agentidentiteiten de sleutels van één persoon tegelijk op dezelfde pagina of in hetzelfde artikel mogen draaien (1–1.000).",
+    "maxAgentsOwner": "Alleen de Eigenaar wijzigt hoeveel agents een persoon mag draaien.",
     "saved": "Live aanwezigheid opgeslagen",
     "failed": "Live aanwezigheid is niet opgeslagen",
     "noAccessTitle": "Alleen beheerders wijzigen live aanwezigheid",

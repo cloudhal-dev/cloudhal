@@ -43,6 +43,70 @@
       "site": "站点设置"
     }
   },
+  "panel": {
+    "title": "实时活动",
+    "trigger": "{claims, plural, =0 {无认领} other {# 个认领}} · {agents, plural, other {# 个代理}}",
+    "label": "实时活动：{summary}",
+    "runs": "代理运行",
+    "claims": "认领"
+  },
+  "runs": {
+    "title": "{count, plural, other {# 个代理}} · {label}",
+    "for": "代表 {principal} · {mode}",
+    "stop": "停止",
+    "stopLabel": "停止 {label}",
+    "confirmTitle": "停止此运行？",
+    "confirmDescription": "{label} 及其子运行将停止：它们的认领结束，后续更改将被拒绝。已做的更改会保留以供审阅。",
+    "confirm": "停止运行",
+    "stopped": "{count, plural, other {已停止 # 个运行}}"
+  },
+  "claims": {
+    "you": "你",
+    "detail": "{name} · {mode, select, exclusive {独占} soft {共享} other {共享}} · {where}",
+    "section": "第 {n, number} 节",
+    "field": "字段 {field}",
+    "block": "正文中的一个区块",
+    "node": "整个文档",
+    "andMore": "{first} 及另外 {count, plural, other {# 个}}",
+    "release": "释放",
+    "releaseLabel": "释放 {intent}",
+    "takeOver": "接管",
+    "takeOverLabel": "接管 {intent}",
+    "taken": "此部分现在由你持有",
+    "failed": "认领未更改"
+  },
+  "work": {
+    "title": "计划的工作",
+    "summary": "{total, plural, other {# 项}}中已完成 {done, number} 项 · {agents, plural, other {# 个代理}}",
+    "show": "显示计划",
+    "list": "工作项",
+    "state": {
+      "planned": "已计划",
+      "active": "进行中",
+      "done": "已完成",
+      "abandoned": "已取消"
+    },
+    "heldBy": "{name} 正在处理",
+    "plannedBy": "由 {name} 计划",
+    "moveUp": "上移",
+    "moveUpLabel": "上移 {intent}",
+    "moveDown": "下移",
+    "moveDownLabel": "下移 {intent}",
+    "take": "接手",
+    "takeLabel": "自己接手 {intent}",
+    "cancel": "取消",
+    "cancelLabel": "取消 {intent}",
+    "taken": "你已接手此项",
+    "failed": "计划未更改"
+  },
+  "notices": {
+    "taken_over": "{name} 接管了你的认领",
+    "claim_expired": "你的认领因一段时间没有活动而结束",
+    "claim_granted": "你的认领已获准",
+    "run_stopped": "{name} 停止了一个代理运行"
+  },
+  "rejectedTitle": "未完成",
+  "rejected": "{code, select, claim_conflict {其他人已持有其中一部分。} not_allowed {你不能在这里执行该操作。} view_only {你只能查看此文档。} coordination_off {此站点已关闭认领。} not_found {该认领已结束。} takeover_needs_role {只有编辑者及以上角色可以接管认领。} run_stopped {该运行已停止。} other {实时房间拒绝了该操作。}}",
   "settings": {
     "title": "实时在场",
     "description": "在页面或文章、列表和仪表板上显示还有谁（人或代理）在场。不会存储任何相关内容，保存照常工作。",
@@ -62,6 +126,9 @@
       "presence": "开启",
       "coordination": "协调中"
     },
+    "maxAgents": "每人在单个文档上的代理数",
+    "maxAgentsHint": "一个人的密钥可在同一页面或文章上同时运行的代理身份数量（1–1,000）。",
+    "maxAgentsOwner": "只有所有者可以更改一个人可运行的代理数量。",
     "saved": "已保存实时在场设置",
     "failed": "未能保存实时在场设置",
     "noAccessTitle": "只有管理员可以更改实时在场设置",

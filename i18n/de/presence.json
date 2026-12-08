@@ -43,6 +43,70 @@
       "site": "Website-Einstellungen"
     }
   },
+  "panel": {
+    "title": "Live-Aktivität",
+    "trigger": "{claims, plural, =0 {Keine Claims} one {# Claim} other {# Claims}} · {agents, plural, one {# Agent} other {# Agenten}}",
+    "label": "Live-Aktivität: {summary}",
+    "runs": "Agent-Läufe",
+    "claims": "Claims"
+  },
+  "runs": {
+    "title": "{count, plural, one {# Agent} other {# Agenten}} · {label}",
+    "for": "Für {principal} · {mode}",
+    "stop": "Stoppen",
+    "stopLabel": "{label} stoppen",
+    "confirmTitle": "Diesen Lauf stoppen?",
+    "confirmDescription": "{label} und die untergeordneten Läufe werden gestoppt: Ihre Claims enden, und weitere Änderungen von ihnen werden abgelehnt. Was sie bereits geändert haben, bleibt zur Prüfung erhalten.",
+    "confirm": "Lauf stoppen",
+    "stopped": "{count, plural, one {Lauf gestoppt} other {# Läufe gestoppt}}"
+  },
+  "claims": {
+    "you": "Du",
+    "detail": "{name} · {mode, select, exclusive {Exklusiv} soft {Geteilt} other {Geteilt}} · {where}",
+    "section": "Abschnitt {n, number}",
+    "field": "Feld {field}",
+    "block": "Ein Block im Haupttext",
+    "node": "Das ganze Dokument",
+    "andMore": "{first} und {count, plural, one {# weitere Stelle} other {# weitere Stellen}}",
+    "release": "Abgeben",
+    "releaseLabel": "{intent} abgeben",
+    "takeOver": "Übernehmen",
+    "takeOverLabel": "{intent} übernehmen",
+    "taken": "Dieser Teil gehört jetzt dir",
+    "failed": "Der Claim wurde nicht geändert"
+  },
+  "work": {
+    "title": "Geplante Arbeit",
+    "summary": "{done, number} von {total, plural, one {# Aufgabe} other {# Aufgaben}} erledigt · {agents, plural, one {# Agent} other {# Agenten}}",
+    "show": "Plan anzeigen",
+    "list": "Aufgaben",
+    "state": {
+      "planned": "Geplant",
+      "active": "In Arbeit",
+      "done": "Erledigt",
+      "abandoned": "Abgebrochen"
+    },
+    "heldBy": "{name} ist dran",
+    "plannedBy": "Geplant von {name}",
+    "moveUp": "Nach oben",
+    "moveUpLabel": "{intent} nach oben verschieben",
+    "moveDown": "Nach unten",
+    "moveDownLabel": "{intent} nach unten verschieben",
+    "take": "Selbst machen",
+    "takeLabel": "{intent} selbst übernehmen",
+    "cancel": "Abbrechen",
+    "cancelLabel": "{intent} abbrechen",
+    "taken": "Du hast diese Aufgabe übernommen",
+    "failed": "Der Plan wurde nicht geändert"
+  },
+  "notices": {
+    "taken_over": "{name} hat deinen Claim übernommen",
+    "claim_expired": "Dein Claim ist nach einer Weile ohne Aktivität abgelaufen",
+    "claim_granted": "Dein Claim wurde gewährt",
+    "run_stopped": "{name} hat einen Agent-Lauf gestoppt"
+  },
+  "rejectedTitle": "Nicht ausgeführt",
+  "rejected": "{code, select, claim_conflict {Jemand anderes hält bereits einen Teil davon.} not_allowed {Das kannst du hier nicht tun.} view_only {Du kannst dieses Dokument nur ansehen.} coordination_off {Claims sind auf dieser Website ausgeschaltet.} not_found {Dieser Claim ist beendet.} takeover_needs_role {Nur Redakteure und höher können einen Claim übernehmen.} run_stopped {Dieser Lauf wurde gestoppt.} other {Der Live-Raum hat das abgelehnt.}}",
   "settings": {
     "title": "Live-Präsenz",
     "description": "Zeigt, wer sonst – Person oder Agent – auf einer Seite oder einem Artikel ist, in den Listen und auf dem Dashboard. Nichts davon wird gespeichert, und das Speichern funktioniert wie bisher.",
@@ -62,6 +126,9 @@
       "presence": "An",
       "coordination": "Koordiniert"
     },
+    "maxAgents": "Agenten pro Person in einem Dokument",
+    "maxAgentsHint": "Wie viele Agent-Identitäten die Schlüssel einer Person gleichzeitig auf derselben Seite oder demselben Artikel ausführen dürfen (1–1.000).",
+    "maxAgentsOwner": "Nur der Inhaber ändert, wie viele Agenten eine Person ausführen darf.",
     "saved": "Live-Präsenz gespeichert",
     "failed": "Live-Präsenz wurde nicht gespeichert",
     "noAccessTitle": "Nur Administratoren ändern die Live-Präsenz",

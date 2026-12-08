@@ -1580,7 +1580,8 @@
       "not_key_creator": "Bu agent'a daha fazla bağımsızlığı yalnızca anahtarını oluşturan kişi verebilir.",
       "mode_above_role": "Rolün agent anahtarlarına en fazla {mode} modunu verebilir, bu yüzden bunu veremezsin.",
       "missing_scope": "Rolün bu değişikliği yapamıyor, bu yüzden onaylayamazsın.",
-      "not_own": "İçinde sana ait olmayan işler var. Bir Editör ya da üstü karar verir."
+      "not_own": "İçinde sana ait olmayan işler var. Bir Editör ya da üstü karar verir.",
+      "own_run": "Bu yayın, senin başlattığın bir agent çalıştırmasından gelen değişiklikler içeriyor. Yayınlama yetkisi olan başka biri onaylar."
     },
     "role": {
       "waiting": "Bir Editör bekleniyor",
