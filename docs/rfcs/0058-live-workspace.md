@@ -346,6 +346,7 @@ The target is tens to hundreds of agents on one article or page at once, beside 
      - that no client goes 5 s without an accepted batch;
      - people's p95 op latency under 150 ms;
      - convergence.
+   - For now people's p95 latency is judged only where it has held steady. The 200-agent swarm's is judged on the workerd cluster (31–82 ms over three runs) and reported on Miniflare, where the same code gave 50, 137 and 173 ms. The crowd's is reported, not judged, on both runtimes: at the same load it settles from run to run either in a fast state (p95 about 50 ms) or in a slow one (p50 about 530 ms). Whether that comes from the test driver's CPU or from a congestion collapse in phase 0's room core is still open. The owner decides how to judge both from real usage, and phase D measures the crowd again on the real room (#605).
 
 ### 6b. Model clients' own sub-agents: we make their job easier
 

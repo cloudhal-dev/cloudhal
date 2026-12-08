@@ -129,6 +129,14 @@ interface Person {
   /** Frames held while the person reloads the document after a `resync`. */
   held: Frame[] | undefined;
   resyncs: number;
+  /** The crowd's numbers (§6a.9): each batch's version and size as sent, and how it came back. */
+  sent: Map<string, { version: number; steps: number }>;
+  batches: number;
+  rebased: number;
+  stepsSent: number;
+  stepsRefused: number;
+  /** Type only into the last `hot` paragraphs (the crowd), or anywhere. */
+  hot: number | undefined;
 }
 
 /**
@@ -151,17 +159,27 @@ async function resync(p: Person): Promise<void> {
 }
 
 /** A person: a socket and a commit client typing into random paragraphs. */
-async function person(base: string, id: string, start: PMNode, version: number): Promise<Person> {
+async function person(
+  base: string,
+  id: string,
+  start: { doc: PMNode; version: number; hot?: number | undefined },
+): Promise<Person> {
   const ws = await socket(`${base}/ws`);
   const p: Person = {
     id,
     base,
-    client: new CommitClient(id, start, version),
+    client: new CommitClient(id, start.doc, start.version),
     ws,
     sentAt: new Map(),
     latencies: [],
     held: undefined,
     resyncs: 0,
+    sent: new Map(),
+    batches: 0,
+    rebased: 0,
+    stepsSent: 0,
+    stepsRefused: 0,
+    hot: start.hot,
   };
   ws.addEventListener("message", (e) => {
     const frame = JSON.parse(String(e.data));
@@ -178,6 +196,7 @@ async function person(base: string, id: string, start: PMNode, version: number):
     if (sent !== undefined) {
       p.latencies.push(performance.now() - sent);
       p.sentAt.delete(frame.batchId);
+      tally(p, frame as Frame & { refused?: number });
     }
     // One receive per frame: the client rebases its batch in flight only when it is read (#561).
     if (!p.client.receive(frame)) return void resync(p);
@@ -187,19 +206,33 @@ async function person(base: string, id: string, start: PMNode, version: number):
   return p;
 }
 
+/** The crowd's numbers for one of the person's own batches, answered. */
+function tally(p: Person, frame: Frame & { refused?: number }): void {
+  const sent = p.sent.get(frame.batchId);
+  if (!sent) return;
+  p.sent.delete(frame.batchId);
+  p.batches++;
+  // Committed at a later version than it was sent at: the room rebased it over others' steps.
+  if (frame.version !== sent.version) p.rebased++;
+  p.stepsSent += sent.steps;
+  p.stepsRefused += frame.refused ?? 0;
+}
+
 /** Send the steps waiting behind the batch in flight, if none is in flight now. */
 function sendNext(p: Person): void {
   if (p.held) return;
   const batch = p.client.send();
   if (!batch) return;
   p.sentAt.set(batch.batchId, performance.now());
+  p.sent.set(batch.batchId, { version: batch.version, steps: batch.steps.length });
   p.ws.send(JSON.stringify({ kind: "steps", ...batch }));
 }
 
 function type(p: Person, rand: () => number): void {
   if (p.held) return;
   const doc = p.client.doc;
-  const i = Math.floor(rand() * doc.childCount);
+  const hot = Math.min(p.hot ?? doc.childCount, doc.childCount);
+  const i = doc.childCount - hot + Math.floor(rand() * hot);
   let pos = 1;
   for (let j = 0; j < i; j++) pos += doc.child(j).nodeSize;
   const at = pos + Math.floor(rand() * doc.child(i).content.size);
@@ -219,6 +252,11 @@ export interface SwarmOptions {
   log?: "sql" | "unconfirmed";
   /** Committed steps the room keeps for rebasing (default 10,000); a small one forces resyncs. */
   keep?: number;
+  /**
+   * The crowd (§6a.9): people type only into the last `hot` paragraphs, and agents rewrite the
+   * others, so every person's batch is rebased over the others' and the agents' steps.
+   */
+  hot?: number;
 }
 
 /**
@@ -226,7 +264,7 @@ export interface SwarmOptions {
  * sockets. Reports sustained committed ops/s, people's op latency and agents' call latency.
  */
 export async function swarm(t: Targets, o: SwarmOptions) {
-  const room = `swarm-${o.agents}-${o.log ?? "sql"}-${o.keep ?? "all"}`;
+  const room = `swarm-${o.agents}-${o.log ?? "sql"}-${o.keep ?? "all"}-${o.hot ?? "all"}`;
   const blocks = o.blocks ?? 200;
   const seconds = o.seconds ?? 20;
   const keep = o.keep ?? 10_000;
@@ -245,7 +283,13 @@ export async function swarm(t: Targets, o: SwarmOptions) {
   };
   const people: Person[] = [];
   for (let i = 0; i < (o.people ?? 10); i++)
-    people.push(await person(`${i % 2 ? t.b : t.a}/room/${room}`, `p${i}`, start, state.version));
+    people.push(
+      await person(`${i % 2 ? t.b : t.a}/room/${room}`, `p${i}`, {
+        doc: start,
+        version: state.version,
+        hot: o.hot,
+      }),
+    );
   const until = performance.now() + seconds * 1000;
   const agentLatency: number[] = [];
   let slowDowns = 0;
@@ -256,7 +300,7 @@ export async function swarm(t: Targets, o: SwarmOptions) {
     await sleep(rand() * period);
     while (performance.now() < until) {
       const ops = Array.from({ length: o.opsPerCall ?? 5 }, () => ({
-        block: Math.floor(rand() * blocks),
+        block: Math.floor(rand() * (blocks - (o.hot ?? 0))),
         text: `Agent ${n} call ${calls}: ${Math.floor(rand() * 1e6)}`,
       }));
       const began = performance.now();
@@ -287,6 +331,9 @@ export async function swarm(t: Targets, o: SwarmOptions) {
   await Promise.all([typing, ...Array.from({ length: o.agents }, (_, i) => agent(i))]);
   const elapsed = (performance.now() - began) / 1000;
   const used = process.cpuUsage(cpu);
+  // The longest any person waited for a batch, counting batches still unanswered when typing ended.
+  const now = performance.now();
+  const waiting = people.flatMap((p) => [...p.sentAt.values()].map((at) => now - at));
   // A room that fell behind keeps sending: wait (up to 60 s) until every person has caught up to
   // the room and has nothing unconfirmed (steps typed behind a batch in flight go out when it is
   // answered) before judging convergence, and report how long that took.
@@ -323,6 +370,21 @@ export async function swarm(t: Targets, o: SwarmOptions) {
     refused: people.reduce((n, p) => n + p.client.stats.refused, 0),
     slowDowns,
     errors,
+    ...(o.hot ? { crowd: crowdNumbers(people, waiting) } : {}),
+  };
+}
+
+/** §6a.9's crowd numbers: how often the room rebased people's batches, and refused steps. */
+function crowdNumbers(people: Person[], waiting: number[]) {
+  const sum = (f: (p: Person) => number) => people.reduce((n, p) => n + f(p), 0);
+  const batches = sum((p) => p.batches);
+  const steps = sum((p) => p.stepsSent);
+  const longest = Math.max(0, ...people.flatMap((p) => p.latencies), ...waiting);
+  return {
+    batches,
+    rebaseRate: batches ? Math.round((sum((p) => p.rebased) / batches) * 1000) / 1000 : 0,
+    refusalRate: steps ? Math.round((sum((p) => p.stepsRefused) / steps) * 1000) / 1000 : 0,
+    maxBatchWaitMs: Math.round(longest),
   };
 }
 

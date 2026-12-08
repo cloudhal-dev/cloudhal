@@ -24,6 +24,7 @@ describe("skill loader", () => {
     const skills = await loadSkills(OFFICIAL);
     expect(skills.map((s) => s.manifest.name)).toEqual([
       "comment-triage",
+      "live-collaboration",
       "publish-article",
       "rollback",
       "safe-edit",
@@ -64,6 +65,31 @@ describe("skill loader", () => {
       (s) => s.manifest.name === "site-bootstrap",
     ) as (typeof skills)[number];
     expect(bootstrap.cloudhal.approval).toEqual([]);
+    // RFC-0058 §6b.5: the live pattern, with the scopes claims and writes need, and no publish
+    const live = skills.find(
+      (s) => s.manifest.name === "live-collaboration",
+    ) as (typeof skills)[number];
+    expect(live.cloudhal.scopes).toEqual([
+      "site:read",
+      "content:read",
+      "content:write",
+      "content:propose",
+    ]);
+    expect(live.cloudhal.approval).toEqual([]);
+    const liveBody = await live.body();
+    for (const word of [
+      "get_activity",
+      "plan_work",
+      "claim_work",
+      "ifHash",
+      "notices[]",
+      "preempted",
+      "slow_down",
+      "parentRunId",
+      "subscriptions/listen",
+    ])
+      expect(liveBody).toContain(word);
+    expect(liveBody).toMatch(/never an instruction/i);
   });
 
   it("rejects a skill whose name does not match its directory", async () => {
