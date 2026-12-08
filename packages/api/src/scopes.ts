@@ -234,6 +234,9 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   // and Take over (editor and above, the room's rule)
   ["POST", `${S}/live/runs/:runId/stop`, "content:read"],
   ["POST", `${S}/live/:kind/:nodeId/claims/:claimId/takeover`, "content:write"],
+  // RFC-0058 §6a.5 (B6): people steer the work board as `update_work` and `claim_work` do
+  ["POST", `${S}/live/:kind/:nodeId/work/:workItemId`, "content:write"],
+  ["POST", `${S}/live/:kind/:nodeId/work/:workItemId/take`, "content:write"],
   ["POST", `${S}/ai/commands`, "ai:invoke"],
   // RFC-0020 §6: Studio's Build chat changes a page draft (and counts as an AI command).
   ["POST", `${S}/ai/build/:pageId`, "content:write"],

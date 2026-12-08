@@ -45,7 +45,14 @@ export function parseFrame(text: string): unknown {
 
 /** What a join answered: a token, or why there is none. */
 export type JoinAnswer =
-  | { kind: "token"; token: string }
+  | {
+      kind: "token";
+      token: string;
+      /** The site's level (`coordination` shows claims, Stop and the work board). */
+      level?: string;
+      /** `edit` may claim and take work; `view` only watches. */
+      access?: "edit" | "view";
+    }
   /** Live is off on the site, the server has no rooms, or the person may not join: REST only. */
   | { kind: "off" }
   /** The server speaks another editor schema: reload Studio. */
@@ -58,12 +65,17 @@ export async function joinAnswer(res: Response): Promise<JoinAnswer> {
   if (res.status === 429 || res.status === 408) return { kind: "retry" };
   if (!res.ok) return { kind: "off" };
   const body = (await res.json().catch(() => undefined)) as
-    | { token?: unknown; fingerprint?: unknown }
+    | { token?: unknown; fingerprint?: unknown; live?: unknown; access?: unknown }
     | undefined;
   if (!body || typeof body.token !== "string" || body.token === "") return { kind: "off" };
   if (typeof body.fingerprint === "string" && body.fingerprint !== EDITOR_SCHEMA_FINGERPRINT)
     return { kind: "reload" };
-  return { kind: "token", token: body.token };
+  return {
+    kind: "token",
+    token: body.token,
+    ...(typeof body.live === "string" ? { level: body.live } : {}),
+    ...(body.access === "edit" || body.access === "view" ? { access: body.access } : {}),
+  };
 }
 
 const isPresence = (value: unknown): value is LivePresence => {

@@ -51,8 +51,17 @@ const STATE: Record<PresenceState, string | undefined> = {
   stalled: "border-dashed opacity-40",
 };
 
-/** One chip: a person's initials in a round tint, or an agent's glyph on a rounded square. */
-function Chip({ member, size }: { member: PresenceMember; size: PresenceStackSize }) {
+/**
+ * One chip: a person's initials in a round tint, or an agent's glyph on a rounded square, named by
+ * `member.label` (also its tooltip). The stack draws these; `LivePanel` rows lead with one.
+ */
+export function PresenceChip({
+  member,
+  size = "base",
+}: {
+  member: PresenceMember;
+  size?: PresenceStackSize;
+}) {
   const agent = member.kind === "agent";
   const state = member.state ?? "active";
   return (
@@ -112,7 +121,7 @@ export function PresenceStack({
     <ul aria-label={label} className={cn("flex min-w-0 items-center", className)} data-presence>
       {shown.map((member, i) => (
         <li key={member.id} className={cn("flex", i > 0 && "-ms-1.5")}>
-          <Chip member={member} size={size} />
+          <PresenceChip member={member} size={size} />
         </li>
       ))}
       {overflow && (

@@ -199,6 +199,7 @@ describe("join tokens (POST …/join)", () => {
       access: "edit",
       fingerprint: EDITOR_SCHEMA_FINGERPRINT,
       rejoinMs: 15 * 60_000,
+      live: "presence",
     });
     expect(Date.parse(ada.body.expiresAt as string) - Date.now()).toBeLessThanOrEqual(60_000);
     expect((await call("POST", `${roomPath()}/join`, "dee")).body).toMatchObject({

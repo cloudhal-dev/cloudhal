@@ -12,82 +12,30 @@
  *   (editors and above; the holder and the person it acts for get `notice taken_over`).
  *   `content:write`. → `{status: "taken", claim, ended}`; 403 `takeover_needs_role`, 404
  *   `not_found`, 409 for the room's other refusals.
+ *
+ * The work board's routes (reorder, cancel, take an item) are `live-work.ts`'s, mounted here.
  */
-import { LiveSettingsStore, liveAtLeast } from "@cloudhal/core-ts";
-import type { CoordProblem } from "@cloudhal/core-ts/live";
-import { type LiveRooms, stopRun } from "@cloudhal/mcp-server/tools";
-import { type Context, Hono } from "hono";
+import { stopRun } from "@cloudhal/mcp-server/tools";
+import { Hono } from "hono";
 import type { Env } from "../context.ts";
-import { apiError, badRequest, notFound } from "../errors.ts";
+import { apiError, notFound } from "../errors.ts";
 import { requireSite } from "../governance.ts";
 import { personActor, requireNode, roleOf } from "../live/admit.ts";
+import {
+  coordinationOn,
+  FORBIDDEN,
+  inTime,
+  type LiveControlOptions,
+  needRooms,
+  ttlOf,
+} from "../live/control.ts";
 import { param } from "../params.ts";
+import { liveWorkRoutes } from "./live-work.ts";
+
+export type { LiveControlOptions };
 
 const RUN_ID = /^run_[A-Za-z0-9]{6,32}$/;
 const CLAIM_ID = /^clm_[0-9A-Za-z]{8,24}$/;
-const MAX_BODY = 1024;
-/** How long a Take over waits for the room. */
-const ROOM_BUDGET_MS = 5_000;
-
-const FORBIDDEN: ReadonlySet<CoordProblem> = new Set([
-  "takeover_needs_role",
-  "person_claim",
-  "not_allowed",
-  "view_only",
-]);
-
-export interface LiveControlOptions {
-  /** The runtime's rooms (`ApiDeps.live`); without them these answer 503 `live_unavailable`. */
-  live?: LiveRooms | undefined;
-}
-
-async function coordinationOn(c: Context<Env>, siteId: string): Promise<void> {
-  const level = await new LiveSettingsStore(c.get("store").sql).level(siteId);
-  if (!liveAtLeast(level, "coordination"))
-    throw apiError(
-      409,
-      "coordination_off",
-      "live coordination is off on this site; turn on Presence and coordination in Site settings › Live",
-    );
-}
-
-function needRooms(live: LiveRooms | undefined): LiveRooms {
-  if (!live) throw apiError(503, "live_unavailable", "this server has no live rooms");
-  return live;
-}
-
-/** An optional `{ttlSec}` body (1–900). */
-async function ttlOf(c: Context<Env>): Promise<{ ttlSec?: number }> {
-  const text = await c.req.text();
-  if (text.length > MAX_BODY) throw badRequest("the body is too large");
-  if (text.trim() === "") return {};
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    throw badRequest("the body is not JSON");
-  }
-  const ttl = (body as { ttlSec?: unknown } | null)?.ttlSec;
-  if (ttl === undefined) return {};
-  if (!Number.isInteger(ttl) || (ttl as number) < 1 || (ttl as number) > 900)
-    throw badRequest("ttlSec: 1–900 seconds");
-  return { ttlSec: ttl as number };
-}
-
-async function inTime<T>(work: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("late")), ROOM_BUDGET_MS);
-  });
-  try {
-    return await Promise.race([work, late]);
-  } catch {
-    throw apiError(503, "room_unavailable", "the live room did not answer; try again");
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 export function liveControlRoutes(options: LiveControlOptions): Hono<Env> {
   const app = new Hono<Env>();
 
@@ -155,5 +103,6 @@ export function liveControlRoutes(options: LiveControlOptions): Hono<Env> {
     return c.json(rest);
   });
 
+  app.route("/", liveWorkRoutes(options));
   return app;
 }

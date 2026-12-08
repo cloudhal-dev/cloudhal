@@ -317,6 +317,15 @@ export {
   type ListToolbarSelect,
 } from "./blocks/ListToolbar.tsx";
 export {
+  LiveList,
+  type LiveListProps,
+  LiveListRow,
+  type LiveListRowProps,
+  LivePanel,
+  type LivePanelProps,
+  LivePanelSection,
+} from "./blocks/LivePanel.tsx";
+export {
   MediaDropZone,
   type MediaDropZoneLabels,
   type MediaDropZoneProps,
@@ -370,6 +379,7 @@ export {
   type PlaygroundBarProps,
 } from "./blocks/PlaygroundBar.tsx";
 export {
+  PresenceChip,
   type PresenceMember,
   PresenceStack,
   type PresenceStackProps,

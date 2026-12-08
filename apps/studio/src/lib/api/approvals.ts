@@ -42,6 +42,11 @@ export interface Approval {
    * it (everyone could decide).
    */
   canDecide?: boolean;
+  /**
+   * Why the caller may not approve it, when the server says (the 403 `cannot_decide` codes:
+   * `own_request`, `own_run`, `not_key_creator`, `mode_above_role`, `missing_scope`, `not_own`).
+   */
+  cannotDecide?: string;
   /** Pending `edit_body` requests: what approving would change now (RFC-0014 §5). */
   changes?: ApprovalChanges;
   /** A pending publish that adds or changes reader Forms: what each collects (RFC-0053 §6). */

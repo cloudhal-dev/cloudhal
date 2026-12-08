@@ -51,6 +51,7 @@ import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { ViewOnlyBanner } from "../components/Gating.tsx";
 import { EntryAddress, ViewLiveButton } from "../components/LiveAddress.tsx";
 import { RoomPresence } from "../components/live/RoomPresence.tsx";
+import { WorkBoard } from "../components/live/WorkBoard.tsx";
 import { useMenuReferences } from "../components/Menus.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
 import { ArticleSeoPreviewCard, CountedHint, CoverImageCard } from "../components/Seo.tsx";
@@ -317,6 +318,8 @@ export function ArticleEditorPage() {
   const title = draft.title || t("articles.untitled");
   const words = wordCount(draft.body.value);
   const details = detailRows(t, draft);
+  const editorError =
+    (isScheduleError(save.error) ? undefined : save.error) ?? remove.error ?? duplicate.error;
 
   return (
     <PageLayout
@@ -382,11 +385,7 @@ export function ArticleEditorPage() {
         </>
       }
     >
-      <ErrorBanner
-        error={
-          (isScheduleError(save.error) ? undefined : save.error) ?? remove.error ?? duplicate.error
-        }
-      />
+      <ErrorBanner error={editorError} />
       {taxonomy.taxonomies.isSuccess && !migrated && <TagsMigrationBanner siteId={siteId} />}
       <ViewOnlyBanner reason={readOnlyReason} />
       <BrokenBlocksBanner siteId={siteId} kind="entry" node={draft} dirty={dirty} />
@@ -559,6 +558,7 @@ export function ArticleEditorPage() {
         }
         aside={
           <>
+            <WorkBoard room={live.room} />
             <ScheduleAside
               siteId={siteId}
               nodeId={draft.id}
