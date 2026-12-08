@@ -86,6 +86,25 @@ describe("FieldSync", () => {
     expect(applied).toEqual([{ summary: "From Ada" }]);
   });
 
+  it("writes the person's own value from another tab into this one", async () => {
+    const { sync, sent, applied } = fields();
+    sync.receive(
+      frame({
+        kind: "fieldDelta",
+        fields: [{ field: "summary", value: "From my other tab", hash: "h", actor: me, at: "t" }],
+      }),
+    );
+    expect(applied).toEqual([{ summary: "From my other tab" }]);
+    // Not this tab's set: nothing waits for `saved`, and the next set is based on the new value.
+    expect(sync.state).not.toBe("saving");
+    sync.edit({ title: "Hello", summary: "From my other tab, and this one" });
+    await settle(FIELD_DEBOUNCE_MS);
+    expect(sent.at(-1)).toMatchObject({
+      field: "summary",
+      baseHash: await valueHash("From my other tab"),
+    });
+  });
+
   it("shows field_moved until the person keeps theirs or takes the other", async () => {
     const { sync, sent, applied } = fields();
     sync.edit({ title: "Mine", summary: null });

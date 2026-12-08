@@ -7,9 +7,10 @@
  *   is sent as `fieldSet` once typing pauses (`FIELD_DEBOUNCE_MS`), with `baseHash` the hash of
  *   the room's value the person last saw (`seen`). A value the editor holds back (an empty title,
  *   a canonical address that is not one yet) or the room refused is not sent again.
- * - **Down.** A `fieldDelta` is the room's value (`base`). The person's own set coming back is
- *   just that; someone else's is written into the editor unless the person is changing the field
- *   themselves, in which case the room judges their next set by what they last saw.
+ * - **Down.** A `fieldDelta` is the room's value (`base`). This tab's own set coming back is
+ *   just that; anyone else's, the same person's from another tab or device included, is written
+ *   into the editor unless the person is changing the field here, in which case the room judges
+ *   their next set by what they last saw.
  * - **Moved.** `notice {code: "field_moved"}` means someone else changed the field moments before
  *   the person's set, which was not applied: the field shows the other value and who set it until
  *   the person keeps theirs (sent again over the new value) or takes the other (written into the
@@ -301,7 +302,8 @@ export class FieldSync {
       // The person's own set (this tab's, or one sent before a reconnect) is the room's now.
       slot.seen = value;
       slot.unsaved = true;
-    } else if (!mine) {
+    } else {
+      // Someone else's set, or the same person's from another tab or device: the room's value.
       slot.unsaved = false;
       if (slot.conflict) slot.conflict = { field, value, by: actor };
       else if (!this.#busy(field, slot)) {
