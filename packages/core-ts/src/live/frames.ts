@@ -6,8 +6,10 @@
 
 import type {
   LiveClaimFrame,
+  LiveFieldSetFrame,
   LiveFrame,
   LiveHelloFrame,
+  LivePatchFrame,
   LivePresenceFrame,
   LiveReleaseFrame,
   LiveStopFrame,
@@ -26,8 +28,11 @@ export type LiveClaimClientFrame =
   | LiveTakeoverFrame
   | LiveStopFrame;
 
+/** The frames a client may send from phase C on (§4): a field set and a page patch. */
+export type LiveEditClientFrame = LiveFieldSetFrame | LivePatchFrame;
+
 /** Every frame a client may send. */
-export type LiveClientFrame = LivePresenceClientFrame | LiveClaimClientFrame;
+export type LiveClientFrame = LivePresenceClientFrame | LiveClaimClientFrame | LiveEditClientFrame;
 
 /** Why a client frame was not read. */
 export type FrameProblem = "too_large" | "not_json" | "invalid_frame" | "not_a_client_frame";
@@ -43,7 +48,11 @@ const CLIENT_KINDS: ReadonlySet<string> = new Set<LiveClientFrame["kind"]>([
   "release",
   "takeover",
   "stop",
+  "fieldSet",
+  "patch",
 ]);
+
+const EDIT_KINDS: ReadonlySet<string> = new Set<LiveEditClientFrame["kind"]>(["fieldSet", "patch"]);
 
 /**
  * Reads one client frame, from the socket's text or an already parsed body (the server-sent
@@ -69,6 +78,11 @@ export function parseClientFrame(input: unknown): ParsedFrame {
 
 function isClientFrame(frame: LiveFrame): frame is LiveClientFrame {
   return CLIENT_KINDS.has(frame.kind);
+}
+
+/** A phase C edit frame (`fieldSet`, `patch`): read, but no room acts on it yet. */
+export function isEditFrame(frame: LiveClientFrame): frame is LiveEditClientFrame {
+  return EDIT_KINDS.has(frame.kind);
 }
 
 function utf8Length(text: string): number {

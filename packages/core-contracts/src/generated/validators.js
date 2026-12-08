@@ -52950,7 +52950,7 @@ return errors === 0;
 validate272.evaluated = {"props":true,"dynamicProps":false,"dynamicItems":false};
 
 export const validateLiveFrame = validate277;
-const schema667 = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://cloudhal.dev/schemas/v1/live-frame.schema.json","title":"LiveFrame","description":"RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Phase B's: `claim`, `release`, `takeover` and `stop` from clients; `claimDelta`, `workDelta`, `digest` and `rejected` from rooms, and `welcome`'s `claims` and `workItems`. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.","oneOf":[{"type":"object","title":"LiveHelloFrame","description":"Client → room, first frame on a connection: what it saw last, if it is reconnecting.","additionalProperties":false,"required":["schemaVersion","kind"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["hello"]},"lastSeq":{"$ref":"#/$defs/LiveSeq"},"version":{"$ref":"#/$defs/LiveVersion"}}},{"type":"object","title":"LivePresenceFrame","description":"Client → room: where the person is and what they are doing. Clients send at most 10 per second; the room coalesces. The room fills the actor and the time from the connection, never from the frame.","additionalProperties":false,"required":["schemaVersion","kind","at","activity"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["presence"]},"at":{"$ref":"#/$defs/LiveLocator"},"activity":{"$ref":"#/$defs/LiveActivity"}}},{"type":"object","title":"LiveWelcomeFrame","description":"Room → client, the answer to `hello`: everyone present now, and (phase B) the node's claims and work board. A lobby's entries are located at node level only.","additionalProperties":false,"required":["schemaVersion","kind","seq","presence"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["welcome"]},"seq":{"$ref":"#/$defs/LiveSeq"},"version":{"$ref":"#/$defs/LiveVersion"},"presence":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/LivePresence"}},"claims":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/LiveClaim"}},"workItems":{"type":"array","description":"The node's work board (§6a.5): at most 200 items per node.","maxItems":200,"items":{"$ref":"#/$defs/LiveWorkItem"}}}},{"type":"object","title":"LivePresenceDeltaFrame","description":"Room → client: entries that appeared or changed, and actors that left. Batched every 50 ms.","additionalProperties":false,"required":["schemaVersion","kind","seq","upsert","remove"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["presenceDelta"]},"seq":{"$ref":"#/$defs/LiveSeq"},"upsert":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/LivePresence"}},"remove":{"type":"array","description":"Entries that ended, by actor and node (a lobby's entries span nodes).","maxItems":1000,"items":{"$ref":"#/$defs/LivePresenceKey"}}}},{"type":"object","title":"LiveNoticeFrame","description":"Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes.","additionalProperties":false,"required":["schemaVersion","kind","code"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["notice"]},"seq":{"$ref":"#/$defs/LiveSeq"},"code":{"type":"string","pattern":"^[a-z][a-z_]{0,63}$"},"retryAfterMs":{"type":"integer","minimum":0,"maximum":3600000},"claimId":{"$ref":"#/$defs/LiveClaimId"},"blocks":{"type":"array","minItems":1,"maxItems":1000,"items":{"$ref":"#/$defs/LiveBlockId"}},"by":{"$ref":"#/$defs/LiveActor"},"reason":{"$ref":"#/$defs/LiveDowngradeReason"},"holders":{"type":"array","minItems":1,"maxItems":50,"items":{"$ref":"#/$defs/LiveActor"}},"runId":{"$ref":"#/$defs/LiveRunId"},"seqs":{"type":"array","minItems":1,"maxItems":1000,"items":{"type":"integer","minimum":1}},"dropped":{"type":"boolean"}}},{"type":"object","title":"LiveBuildFrame","description":"Room → client: an RFC-0020 build event (AG-UI `STATE_SNAPSHOT`, `STATE_DELTA`, `CUSTOM`) for the page's Build view, wrapped unchanged.","additionalProperties":false,"required":["schemaVersion","kind","event"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["build"]},"seq":{"$ref":"#/$defs/LiveSeq"},"event":{"type":"object","description":"The build event as RFC-0020 defines it; its `type` names the event.","additionalProperties":true}}},{"type":"object","title":"LiveClaimFrame","description":"Client → room (phase B): claim part of the node (§6). Overlap is checked now; the answer is a `claimDelta` with the claim, or `rejected` (`claim_conflict`, with the holders). The room fills the actor, the expiry and the fence.","additionalProperties":false,"required":["schemaVersion","kind","scope","intent","mode","ttlSec"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["claim"]},"scope":{"type":"array","minItems":1,"maxItems":50,"items":{"$ref":"#/$defs/LiveLocator"}},"intent":{"$ref":"#/$defs/LiveIntent"},"mode":{"type":"string","enum":["soft","exclusive"]},"ttlSec":{"type":"integer","description":"How long the claim lives without activity, at most 15 minutes.","minimum":1,"maximum":900}}},{"type":"object","title":"LiveReleaseFrame","description":"Client → room (phase B): end one's own claim.","additionalProperties":false,"required":["schemaVersion","kind","claimId"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["release"]},"claimId":{"$ref":"#/$defs/LiveClaimId"}}},{"type":"object","title":"LiveTakeoverFrame","description":"Client → room (phase B): an editor or above takes over someone else's claim (§6). The holder's unflushed work is checkpointed first and its principal is told.","additionalProperties":false,"required":["schemaVersion","kind","claimId"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["takeover"]},"claimId":{"$ref":"#/$defs/LiveClaimId"}}},{"type":"object","title":"LiveStopFrame","description":"Client → room (phase B): Stop an agent run (§6), for the run's principal and editors and above. The run's claims end and its further writes are refused with `run_stopped`.","additionalProperties":false,"required":["schemaVersion","kind","runId"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["stop"]},"runId":{"$ref":"#/$defs/LiveRunId"}}},{"type":"object","title":"LiveClaimDeltaFrame","description":"Room → client (phase B): claims made or changed, and claims that ended, by id.","additionalProperties":false,"required":["schemaVersion","kind","seq","upsert","remove"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["claimDelta"]},"seq":{"$ref":"#/$defs/LiveSeq"},"upsert":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/LiveClaim"}},"remove":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/LiveClaimId"}}}},{"type":"object","title":"LiveWorkDeltaFrame","description":"Room → client (phase B): work items posted or changed, and items removed, by id (§6a.5).","additionalProperties":false,"required":["schemaVersion","kind","seq","upsert","remove"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["workDelta"]},"seq":{"$ref":"#/$defs/LiveSeq"},"upsert":{"type":"array","maxItems":200,"items":{"$ref":"#/$defs/LiveWorkItem"}},"remove":{"type":"array","maxItems":200,"items":{"$ref":"#/$defs/LiveWorkItemId"}}}},{"type":"object","title":"LiveDigestFrame","description":"Room → listening agent (phase B, §6a.6): every second, what changed outside its subscribed scopes: the blocks changed since the last digest and how many are present.","additionalProperties":false,"required":["schemaVersion","kind","seq","changedBlocks","presenceCounts"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["digest"]},"seq":{"$ref":"#/$defs/LiveSeq"},"changedBlocks":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/LiveBlockId"}},"presenceCounts":{"type":"object","additionalProperties":false,"required":["people","agents"],"properties":{"people":{"type":"integer","minimum":0},"agents":{"type":"integer","minimum":0}}}}},{"type":"object","title":"LiveRejectedFrame","description":"Room → client (phase B): the client's last operation was refused, by code (`claimed`, `claim_conflict`, `run_stopped`, …), with what it concerned in `issues`.","additionalProperties":false,"required":["schemaVersion","kind","seq","code","issues"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["rejected"]},"seq":{"$ref":"#/$defs/LiveSeq"},"code":{"$ref":"#/$defs/LiveCode"},"issues":{"type":"array","maxItems":100,"items":{"$ref":"#/$defs/LiveIssue"}}}}],"$defs":{"Actor":{"type":"object","additionalProperties":false,"required":["kind","id"],"properties":{"kind":{"$ref":"#/$defs/ActorKind"},"id":{"$ref":"#/$defs/Id"},"name":{"type":"string","maxLength":200}}},"ActorKind":{"type":"string","description":"Who performed an action. Humans and agents share one actor model so the policy engine treats them uniformly.","enum":["human","agent","system"]},"Id":{"type":"string","description":"Prefixed, URL-safe identifier, e.g. site_01HZX8K3Q9. The prefix names the entity kind; agents and the MCP server pass these as opaque handles.","pattern":"^[a-z]+_[A-Za-z0-9]{6,32}$","minLength":8,"maxLength":48},"LiveActivity":{"type":"string","description":"RFC-0058 §3: what someone is doing. People send `viewing`, `editing` and `idle`; the room derives `stalled`; agents' activity comes from the tool they called.","enum":["viewing","editing","reviewing","drafting","waiting_approval","idle","stalled"]},"LiveActor":{"type":"object","description":"RFC-0058 §1: who a live room shows, a person or an agent. Never an email. Signed by the server (an agent's comes from its credential, a person's from the session); clients never supply it. Agents always show their principal, mode and run.","additionalProperties":false,"required":["kind","id","name","color"],"properties":{"kind":{"$ref":"#/$defs/ActorKind"},"id":{"$ref":"#/$defs/Id"},"name":{"type":"string","maxLength":200,"pattern":"^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"},"color":{"type":"string","pattern":"^#[0-9a-f]{6}$"},"avatar":{"type":"string","description":"An asset URL for a person's avatar. Never shown for agents, which carry a fixed agent glyph.","maxLength":2048},"principal":{"$ref":"#/$defs/Actor","description":"Agents: the person or automation the agent acts for."},"runId":{"type":"string","description":"Agents: the run the call belongs to (a session run from `open_run`, or an automation's run), so presence can be grouped by run.","pattern":"^run_[A-Za-z0-9]{6,32}$"},"mode":{"type":"string","description":"Agents: the agent mode the policy engine applied (ADR-0015).","enum":["plan","manual","edits","auto","bypass"]},"client":{"type":"string","description":"The channel (`studio`, `rest`, `mcp`, `schedule`, `cli`), and for MCP the client's name after a space.","maxLength":100,"pattern":"^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"}}},"LiveBlockId":{"type":"string","description":"A body block's id (RFC-0014 §3).","pattern":"^blk_[0-9A-Za-z]{8,24}$"},"LiveClaim":{"type":"object","description":"RFC-0058 §1, §6: a lease on part of a node, held by a person or an agent. Overlap is checked when it is made; soft claims are advisory, exclusive claims refuse other actors' room operations on the scope. It renews on activity and expires at `expiresAt`. `fence` records the node's `rev` and the scope's block hashes at claim time.","additionalProperties":false,"required":["id","actor","scope","intent","mode","expiresAt","fence"],"properties":{"id":{"$ref":"#/$defs/LiveClaimId"},"actor":{"$ref":"#/$defs/LiveActor"},"workItem":{"$ref":"#/$defs/LiveWorkItemId","description":"The work item this claim takes, if any (§6a.5)."},"scope":{"type":"array","minItems":1,"maxItems":50,"items":{"$ref":"#/$defs/LiveLocator"}},"intent":{"$ref":"#/$defs/LiveIntent"},"mode":{"type":"string","enum":["soft","exclusive"]},"expiresAt":{"$ref":"#/$defs/Timestamp"},"fence":{"type":"object","additionalProperties":false,"required":["rev"],"properties":{"rev":{"$ref":"#/$defs/Revision"},"hashes":{"type":"object","description":"The scope's block hashes at claim time, by block id (lower-case hex SHA-256, as `BodyBlock.hash`).","additionalProperties":{"type":"string","pattern":"^[0-9a-f]{64}$"}}}}}},"LiveClaimId":{"type":"string","description":"RFC-0058 §1: a claim's id.","pattern":"^clm_[0-9A-Za-z]{8,24}$"},"LiveCode":{"type":"string","description":"A machine-readable code, lower snake case.","pattern":"^[a-z][a-z_]{0,63}$"},"LiveDowngradeReason":{"type":"string","description":"RFC-0058 §6: why an `apply` became a proposal: a person occupies (`occupied`) or claims (`claimed`) a target block, the entry's owner is present (`owner_present`), or the run's ops were gathered into one proposal (`run_branch`).","enum":["occupied","claimed","owner_present","run_branch"]},"LiveIntent":{"type":"string","description":"RFC-0058 §6: what a claim or work item is for, in a few words (\"Rewriting §3 for tone\"). Shown to people as text, never acted on.","maxLength":280,"pattern":"^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"},"LiveIssue":{"type":"object","description":"One thing a `rejected` frame concerns: a block, a JSON Pointer, a field or a claim, and for a conflict the actors holding it.","additionalProperties":false,"required":["code"],"properties":{"code":{"$ref":"#/$defs/LiveCode"},"block":{"$ref":"#/$defs/LiveBlockId"},"pointer":{"type":"string","description":"A JSON Pointer inside a section or surface.","maxLength":1024},"field":{"type":"string","maxLength":200},"claimId":{"$ref":"#/$defs/LiveClaimId"},"holders":{"type":"array","maxItems":50,"items":{"$ref":"#/$defs/LiveActor"}}}},"LiveLocator":{"type":"object","description":"RFC-0058 §1: where someone is, coarse to fine. `range` offsets are positions in the room's document at the frame's `version`.","additionalProperties":false,"required":["siteId","node"],"properties":{"siteId":{"$ref":"#/$defs/Id"},"node":{"type":"object","additionalProperties":false,"required":["kind","id"],"properties":{"kind":{"$ref":"#/$defs/LiveNodeKind"},"id":{"$ref":"#/$defs/Id"}}},"locale":{"$ref":"#/$defs/Locale"},"field":{"type":"string","description":"The field: `title`, `summary`, `fields.price`, `body`, `sections`.","maxLength":200},"block":{"type":"string","pattern":"^blk_[0-9A-Za-z]{8,24}$"},"pointer":{"type":"string","description":"A JSON Pointer inside a section or surface.","maxLength":1024},"range":{"type":"object","additionalProperties":false,"required":["anchor","head"],"properties":{"anchor":{"type":"integer","minimum":0},"head":{"type":"integer","minimum":0}}}}},"LiveNodeKind":{"type":"string","description":"RFC-0058 §2: the kinds of node a live room serves.","enum":["entry","page","menu","term","site"]},"LiveNotice":{"description":"RFC-0058 §6, §6a: something about a node an agent or a client must act on, by `code`. MCP replies on a live node carry these in `structuredContent.notices[]`; a room sends the same fields in a `notice` frame. Filled by the server only, never agent-written prose.","oneOf":[{"type":"object","title":"LivePreemptedNotice","description":"A person's steps touched blocks inside the agent's claim; that part of the claim ended. Re-read before writing those blocks again.","additionalProperties":false,"required":["code","claimId","blocks","by"],"properties":{"code":{"type":"string","enum":["preempted"]},"claimId":{"$ref":"#/$defs/LiveClaimId"},"blocks":{"type":"array","minItems":1,"maxItems":1000,"items":{"$ref":"#/$defs/LiveBlockId"}},"by":{"$ref":"#/$defs/LiveActor"}}},{"type":"object","title":"LiveClaimGrantedNotice","description":"A queued claim (`claim_work {wait: true}`) was granted (§6a.4).","additionalProperties":false,"required":["code","claimId"],"properties":{"code":{"type":"string","enum":["claim_granted"]},"claimId":{"$ref":"#/$defs/LiveClaimId"}}},{"type":"object","title":"LiveSlowDownNotice","description":"Over a frame limit or the agent's op budget (§6a.7): wait `retryAfterMs` before the next write. Not an error.","additionalProperties":false,"required":["code","retryAfterMs"],"properties":{"code":{"type":"string","enum":["slow_down"]},"retryAfterMs":{"type":"integer","minimum":0,"maximum":3600000}}},{"type":"object","title":"LiveDowngradedNotice","description":"An `apply` became a proposal (§6), for `reason`. `holders` are the people (or the others present) it gave way to.","additionalProperties":false,"required":["code","reason","holders"],"properties":{"code":{"type":"string","enum":["downgraded_to_proposal"]},"reason":{"$ref":"#/$defs/LiveDowngradeReason"},"holders":{"type":"array","minItems":1,"maxItems":50,"items":{"$ref":"#/$defs/LiveActor"}}}},{"type":"object","title":"LiveRunStoppedNotice","description":"Someone pressed Stop on the run (§6): its claims ended and its further writes are refused. What it already applied stays for review.","additionalProperties":false,"required":["code","runId"],"properties":{"code":{"type":"string","enum":["run_stopped"]},"runId":{"$ref":"#/$defs/LiveRunId"},"by":{"$ref":"#/$defs/LiveActor"}}},{"type":"object","title":"LiveTakenOverNotice","description":"An editor or above took over the claim (§6): it ended, and `by` holds its scope now. Sent to the holder and its principal. Re-read before writing that scope again.","additionalProperties":false,"required":["code","claimId","by"],"properties":{"code":{"type":"string","enum":["taken_over"]},"claimId":{"$ref":"#/$defs/LiveClaimId"},"by":{"$ref":"#/$defs/LiveActor"}}},{"type":"object","title":"LiveClaimExpiredNotice","description":"The claim expired without activity; a work item it took is `planned` again.","additionalProperties":false,"required":["code","claimId"],"properties":{"code":{"type":"string","enum":["claim_expired"]},"claimId":{"$ref":"#/$defs/LiveClaimId"}}},{"type":"object","title":"LiveSaveRefusedNotice","description":"RFC-0058 §4, §6a.3: the room could not save some of the agent's ops (`seqs`, their places in the room's log). `dropped`: an outside write changed what they wrote, so they are gone; read the node again and redo them. Otherwise the store refused the checkpoint and the room keeps them and tries again.","additionalProperties":false,"required":["code","seqs","dropped"],"properties":{"code":{"type":"string","enum":["save_refused"]},"seqs":{"type":"array","minItems":1,"maxItems":1000,"items":{"type":"integer","minimum":1}},"dropped":{"type":"boolean"}}}]},"LiveNotices":{"type":"array","description":"RFC-0058 §6: the notices an MCP reply on a live node carries in `structuredContent.notices[]` (phase B4a).","maxItems":50,"items":{"$ref":"#/$defs/LiveNotice"}},"LivePresence":{"type":"object","description":"RFC-0058 §1: one presence entry, one per actor per node. Ephemeral: never stored in D1, snapshots or archives.","additionalProperties":false,"required":["actor","at","activity","since"],"properties":{"actor":{"$ref":"#/$defs/LiveActor"},"at":{"$ref":"#/$defs/LiveLocator"},"activity":{"$ref":"#/$defs/LiveActivity"},"step":{"type":"string","description":"For agents, filled by the server from the tool being called (\"edit_body · 3 ops\"); never agent-written prose.","maxLength":140,"pattern":"^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"},"since":{"$ref":"#/$defs/Timestamp"}}},"LivePresenceKey":{"type":"object","additionalProperties":false,"required":["actorId","node"],"properties":{"actorId":{"$ref":"#/$defs/Id"},"node":{"type":"object","additionalProperties":false,"required":["kind","id"],"properties":{"kind":{"$ref":"#/$defs/LiveNodeKind"},"id":{"$ref":"#/$defs/Id"}}}}},"LiveRunId":{"type":"string","description":"RFC-0058 §6b.1: an agent run (a session run from `open_run`, or an automation's run).","pattern":"^run_[A-Za-z0-9]{6,32}$"},"LiveSeq":{"type":"integer","description":"The room's frame sequence number, increasing per room.","minimum":0},"LiveVersion":{"type":"integer","description":"The room's document version (RFC-0058 §4): the number of steps it has committed.","minimum":0},"LiveWorkItem":{"type":"object","description":"RFC-0058 §6a.5: a planned piece of work on a node, posted by an orchestrator (`plan_work`). Not a lease: taking it opens an ordinary claim (`claimId`, set while `active`). A released claim marks it `done`; an expired one puts it back to `planned`.","additionalProperties":false,"required":["id","scope","intent","state","createdBy","order"],"properties":{"id":{"$ref":"#/$defs/LiveWorkItemId"},"parentId":{"$ref":"#/$defs/LiveWorkItemId"},"scope":{"type":"array","minItems":1,"maxItems":50,"items":{"$ref":"#/$defs/LiveLocator"}},"intent":{"$ref":"#/$defs/LiveIntent"},"state":{"type":"string","enum":["planned","active","done","abandoned"]},"claimId":{"$ref":"#/$defs/LiveClaimId","description":"The claim working on it, while `active`."},"createdBy":{"$ref":"#/$defs/LiveActor"},"order":{"type":"integer","minimum":0}}},"LiveWorkItemId":{"type":"string","description":"RFC-0058 §1: a work item's id.","pattern":"^wki_[0-9A-Za-z]{8,24}$"},"Locale":{"type":"string","description":"BCP 47 language tag, e.g. en, tr, en-US.","pattern":"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"},"Revision":{"type":"integer","description":"Monotonic per-node revision used for optimistic locking (compare-and-swap on write).","minimum":0},"SchemaVersion":{"type":"integer","description":"Version of this contract. Readers reject unknown versions; migrations move documents forward one version at a time.","enum":[1]},"Timestamp":{"type":"string","description":"RFC 3339 / ISO 8601 instant in UTC.","format":"date-time"}}};
+const schema667 = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://cloudhal.dev/schemas/v1/live-frame.schema.json","title":"LiveFrame","description":"RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Phase B's: `claim`, `release`, `takeover` and `stop` from clients; `claimDelta`, `workDelta`, `digest` and `rejected` from rooms, and `welcome`'s `claims` and `workItems`. Phase C's: `fieldSet` and `patch` from clients; `fieldDelta`, `pagePatched` and `changed` from rooms. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.","oneOf":[{"type":"object","title":"LiveHelloFrame","description":"Client → room, first frame on a connection: what it saw last, if it is reconnecting.","additionalProperties":false,"required":["schemaVersion","kind"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["hello"]},"lastSeq":{"$ref":"#/$defs/LiveSeq"},"version":{"$ref":"#/$defs/LiveVersion"}}},{"type":"object","title":"LivePresenceFrame","description":"Client → room: where the person is and what they are doing. Clients send at most 10 per second; the room coalesces. The room fills the actor and the time from the connection, never from the frame.","additionalProperties":false,"required":["schemaVersion","kind","at","activity"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["presence"]},"at":{"$ref":"#/$defs/LiveLocator"},"activity":{"$ref":"#/$defs/LiveActivity"}}},{"type":"object","title":"LiveWelcomeFrame","description":"Room → client, the answer to `hello`: everyone present now, and (phase B) the node's claims and work board. A lobby's entries are located at node level only.","additionalProperties":false,"required":["schemaVersion","kind","seq","presence"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["welcome"]},"seq":{"$ref":"#/$defs/LiveSeq"},"version":{"$ref":"#/$defs/LiveVersion"},"presence":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/LivePresence"}},"claims":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/LiveClaim"}},"workItems":{"type":"array","description":"The node's work board (§6a.5): at most 200 items per node.","maxItems":200,"items":{"$ref":"#/$defs/LiveWorkItem"}}}},{"type":"object","title":"LivePresenceDeltaFrame","description":"Room → client: entries that appeared or changed, and actors that left. Batched every 50 ms.","additionalProperties":false,"required":["schemaVersion","kind","seq","upsert","remove"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["presenceDelta"]},"seq":{"$ref":"#/$defs/LiveSeq"},"upsert":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/LivePresence"}},"remove":{"type":"array","description":"Entries that ended, by actor and node (a lobby's entries span nodes).","maxItems":1000,"items":{"$ref":"#/$defs/LivePresenceKey"}}}},{"type":"object","title":"LiveNoticeFrame","description":"Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Phase C adds `LiveNotice`'s `field_moved` (`field`, `value` as any JSON, `hash`, `by`) and `merged_live` (`fields`). Later phases add codes.","additionalProperties":false,"required":["schemaVersion","kind","code"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["notice"]},"seq":{"$ref":"#/$defs/LiveSeq"},"code":{"type":"string","pattern":"^[a-z][a-z_]{0,63}$"},"retryAfterMs":{"type":"integer","minimum":0,"maximum":3600000},"claimId":{"$ref":"#/$defs/LiveClaimId"},"blocks":{"type":"array","minItems":1,"maxItems":1000,"items":{"$ref":"#/$defs/LiveBlockId"}},"by":{"$ref":"#/$defs/LiveActor"},"reason":{"$ref":"#/$defs/LiveDowngradeReason"},"holders":{"type":"array","minItems":1,"maxItems":50,"items":{"$ref":"#/$defs/LiveActor"}},"runId":{"$ref":"#/$defs/LiveRunId"},"seqs":{"type":"array","minItems":1,"maxItems":1000,"items":{"type":"integer","minimum":1}},"dropped":{"type":"boolean"},"field":{"$ref":"#/$defs/LiveFieldPath"},"value":{},"hash":{"$ref":"#/$defs/LiveValueHash"},"fields":{"type":"array","minItems":1,"maxItems":100,"uniqueItems":true,"items":{"$ref":"#/$defs/LiveFieldPath"}}}},{"type":"object","title":"LiveBuildFrame","description":"Room → client: an RFC-0020 build event (AG-UI `STATE_SNAPSHOT`, `STATE_DELTA`, `CUSTOM`) for the page's Build view, wrapped unchanged.","additionalProperties":false,"required":["schemaVersion","kind","event"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["build"]},"seq":{"$ref":"#/$defs/LiveSeq"},"event":{"type":"object","description":"The build event as RFC-0020 defines it; its `type` names the event.","additionalProperties":true}}},{"type":"object","title":"LiveClaimFrame","description":"Client → room (phase B): claim part of the node (§6). Overlap is checked now; the answer is a `claimDelta` with the claim, or `rejected` (`claim_conflict`, with the holders). The room fills the actor, the expiry and the fence.","additionalProperties":false,"required":["schemaVersion","kind","scope","intent","mode","ttlSec"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["claim"]},"scope":{"type":"array","minItems":1,"maxItems":50,"items":{"$ref":"#/$defs/LiveLocator"}},"intent":{"$ref":"#/$defs/LiveIntent"},"mode":{"type":"string","enum":["soft","exclusive"]},"ttlSec":{"type":"integer","description":"How long the claim lives without activity, at most 15 minutes.","minimum":1,"maximum":900}}},{"type":"object","title":"LiveReleaseFrame","description":"Client → room (phase B): end one's own claim.","additionalProperties":false,"required":["schemaVersion","kind","claimId"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["release"]},"claimId":{"$ref":"#/$defs/LiveClaimId"}}},{"type":"object","title":"LiveTakeoverFrame","description":"Client → room (phase B): an editor or above takes over someone else's claim (§6). The holder's unflushed work is checkpointed first and its principal is told.","additionalProperties":false,"required":["schemaVersion","kind","claimId"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["takeover"]},"claimId":{"$ref":"#/$defs/LiveClaimId"}}},{"type":"object","title":"LiveStopFrame","description":"Client → room (phase B): Stop an agent run (§6), for the run's principal and editors and above. The run's claims end and its further writes are refused with `run_stopped`.","additionalProperties":false,"required":["schemaVersion","kind","runId"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["stop"]},"runId":{"$ref":"#/$defs/LiveRunId"}}},{"type":"object","title":"LiveFieldSetFrame","description":"Client → room (phase C, §4): set one field (title, summary, SEO, a typed field) to `value` (any JSON; `null` clears it), last writer wins. `baseHash` is the hash of the value the client last saw; when it is stale and someone else changed the field in the last 5 seconds, nothing is set and the room answers `notice {code: \"field_moved\"}` with the current value. The room checks the value (RFC-0041), broadcasts it in a `fieldDelta` and commits it at the next checkpoint.","additionalProperties":false,"required":["schemaVersion","kind","field","value","baseHash"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["fieldSet"]},"field":{"$ref":"#/$defs/LiveFieldPath"},"value":{},"baseHash":{"$ref":"#/$defs/LiveValueHash"}}},{"type":"object","title":"LivePatchFrame","description":"Client → room (phase C, §4): RFC 6902 operations on a page draft, as `patch_draft` takes them, run through its pipeline (policy, repair, validate) against the room's draft. `rev` is the draft the client based them on. The room answers a `batchId` it has seen with the answer it gave (§9). Committed ops come back to everyone as `pagePatched`; refused ones as `rejected` with the pointer.","additionalProperties":false,"required":["schemaVersion","kind","rev","ops","clientId","batchId"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["patch"]},"rev":{"$ref":"#/$defs/Revision"},"ops":{"type":"array","minItems":1,"maxItems":500,"items":{"$ref":"#/$defs/LivePatchOp"}},"clientId":{"$ref":"#/$defs/LiveClientId"},"batchId":{"$ref":"#/$defs/LiveBatchId"}}},{"type":"object","title":"LiveClaimDeltaFrame","description":"Room → client (phase B): claims made or changed, and claims that ended, by id.","additionalProperties":false,"required":["schemaVersion","kind","seq","upsert","remove"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["claimDelta"]},"seq":{"$ref":"#/$defs/LiveSeq"},"upsert":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/LiveClaim"}},"remove":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/LiveClaimId"}}}},{"type":"object","title":"LiveWorkDeltaFrame","description":"Room → client (phase B): work items posted or changed, and items removed, by id (§6a.5).","additionalProperties":false,"required":["schemaVersion","kind","seq","upsert","remove"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["workDelta"]},"seq":{"$ref":"#/$defs/LiveSeq"},"upsert":{"type":"array","maxItems":200,"items":{"$ref":"#/$defs/LiveWorkItem"}},"remove":{"type":"array","maxItems":200,"items":{"$ref":"#/$defs/LiveWorkItemId"}}}},{"type":"object","title":"LiveDigestFrame","description":"Room → listening agent (phase B, §6a.6): every second, what changed outside its subscribed scopes: the blocks changed since the last digest and how many are present.","additionalProperties":false,"required":["schemaVersion","kind","seq","changedBlocks","presenceCounts"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["digest"]},"seq":{"$ref":"#/$defs/LiveSeq"},"changedBlocks":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/LiveBlockId"}},"presenceCounts":{"type":"object","additionalProperties":false,"required":["people","agents"],"properties":{"people":{"type":"integer","minimum":0},"agents":{"type":"integer","minimum":0}}}}},{"type":"object","title":"LiveRejectedFrame","description":"Room → client (phase B): the client's last operation was refused, by code (`claimed`, `claim_conflict`, `run_stopped`, …), with what it concerned in `issues`.","additionalProperties":false,"required":["schemaVersion","kind","seq","code","issues"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["rejected"]},"seq":{"$ref":"#/$defs/LiveSeq"},"code":{"$ref":"#/$defs/LiveCode"},"issues":{"type":"array","maxItems":100,"items":{"$ref":"#/$defs/LiveIssue"}}}},{"type":"object","title":"LiveFieldDeltaFrame","description":"Room → client (phase C, §4): fields set, each with its new value, the value's hash, who set it and when. Batched every 50 ms; a field set twice in a batch appears once, with its last value.","additionalProperties":false,"required":["schemaVersion","kind","seq","fields"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["fieldDelta"]},"seq":{"$ref":"#/$defs/LiveSeq"},"fields":{"type":"array","minItems":1,"maxItems":100,"items":{"$ref":"#/$defs/LiveFieldChange"}}}},{"type":"object","title":"LivePagePatchedFrame","description":"Room → client (phase C, §4): a page patch the room committed, as applied after repairs, and the draft's `rev` it made. `clientId` and `batchId` name the `patch` frame it answers; a patch from an agent's `patch_draft` has none.","additionalProperties":false,"required":["schemaVersion","kind","seq","rev","ops","actor"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["pagePatched"]},"seq":{"$ref":"#/$defs/LiveSeq"},"rev":{"$ref":"#/$defs/Revision"},"ops":{"type":"array","minItems":1,"maxItems":500,"items":{"$ref":"#/$defs/LivePatchOp"}},"actor":{"$ref":"#/$defs/LiveActor"},"clientId":{"$ref":"#/$defs/LiveClientId"},"batchId":{"$ref":"#/$defs/LiveBatchId"}}},{"type":"object","title":"LiveChangedFrame","description":"Room → client (phase C, §5): a write that did not go through the room (a REST save, an import, `cloudhal push`, a field operation) committed `rev`. `changed` locates what it changed; the room has taken it into its document, and steps or a `fieldDelta` attributed to `actor` follow.","additionalProperties":false,"required":["schemaVersion","kind","seq","rev","changed","actor","via"],"properties":{"schemaVersion":{"$ref":"#/$defs/SchemaVersion"},"kind":{"type":"string","enum":["changed"]},"seq":{"$ref":"#/$defs/LiveSeq"},"rev":{"$ref":"#/$defs/Revision"},"changed":{"type":"array","minItems":1,"maxItems":1000,"items":{"$ref":"#/$defs/LiveLocator"}},"actor":{"$ref":"#/$defs/LiveActor"},"via":{"$ref":"#/$defs/LiveWriteVia"}}}],"$defs":{"Actor":{"type":"object","additionalProperties":false,"required":["kind","id"],"properties":{"kind":{"$ref":"#/$defs/ActorKind"},"id":{"$ref":"#/$defs/Id"},"name":{"type":"string","maxLength":200}}},"ActorKind":{"type":"string","description":"Who performed an action. Humans and agents share one actor model so the policy engine treats them uniformly.","enum":["human","agent","system"]},"Id":{"type":"string","description":"Prefixed, URL-safe identifier, e.g. site_01HZX8K3Q9. The prefix names the entity kind; agents and the MCP server pass these as opaque handles.","pattern":"^[a-z]+_[A-Za-z0-9]{6,32}$","minLength":8,"maxLength":48},"LiveActivity":{"type":"string","description":"RFC-0058 §3: what someone is doing. People send `viewing`, `editing` and `idle`; the room derives `stalled`; agents' activity comes from the tool they called.","enum":["viewing","editing","reviewing","drafting","waiting_approval","idle","stalled"]},"LiveActor":{"type":"object","description":"RFC-0058 §1: who a live room shows, a person or an agent. Never an email. Signed by the server (an agent's comes from its credential, a person's from the session); clients never supply it. Agents always show their principal, mode and run.","additionalProperties":false,"required":["kind","id","name","color"],"properties":{"kind":{"$ref":"#/$defs/ActorKind"},"id":{"$ref":"#/$defs/Id"},"name":{"type":"string","maxLength":200,"pattern":"^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"},"color":{"type":"string","pattern":"^#[0-9a-f]{6}$"},"avatar":{"type":"string","description":"An asset URL for a person's avatar. Never shown for agents, which carry a fixed agent glyph.","maxLength":2048},"principal":{"$ref":"#/$defs/Actor","description":"Agents: the person or automation the agent acts for."},"runId":{"type":"string","description":"Agents: the run the call belongs to (a session run from `open_run`, or an automation's run), so presence can be grouped by run.","pattern":"^run_[A-Za-z0-9]{6,32}$"},"mode":{"type":"string","description":"Agents: the agent mode the policy engine applied (ADR-0015).","enum":["plan","manual","edits","auto","bypass"]},"client":{"type":"string","description":"The channel (`studio`, `rest`, `mcp`, `schedule`, `cli`), and for MCP the client's name after a space.","maxLength":100,"pattern":"^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"}}},"LiveBatchId":{"type":"string","description":"RFC-0058 §4, §9: a client's batch, unique across reloads (`<clientId>:<session>:<n>`); the room answers a batch id it has seen with the answer it gave.","maxLength":200,"pattern":"^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$"},"LiveBlockId":{"type":"string","description":"A body block's id (RFC-0014 §3).","pattern":"^blk_[0-9A-Za-z]{8,24}$"},"LiveClaim":{"type":"object","description":"RFC-0058 §1, §6: a lease on part of a node, held by a person or an agent. Overlap is checked when it is made; soft claims are advisory, exclusive claims refuse other actors' room operations on the scope. It renews on activity and expires at `expiresAt`. `fence` records the node's `rev` and the scope's block hashes at claim time.","additionalProperties":false,"required":["id","actor","scope","intent","mode","expiresAt","fence"],"properties":{"id":{"$ref":"#/$defs/LiveClaimId"},"actor":{"$ref":"#/$defs/LiveActor"},"workItem":{"$ref":"#/$defs/LiveWorkItemId","description":"The work item this claim takes, if any (§6a.5)."},"scope":{"type":"array","minItems":1,"maxItems":50,"items":{"$ref":"#/$defs/LiveLocator"}},"intent":{"$ref":"#/$defs/LiveIntent"},"mode":{"type":"string","enum":["soft","exclusive"]},"expiresAt":{"$ref":"#/$defs/Timestamp"},"fence":{"type":"object","additionalProperties":false,"required":["rev"],"properties":{"rev":{"$ref":"#/$defs/Revision"},"hashes":{"type":"object","description":"The scope's block hashes at claim time, by block id (lower-case hex SHA-256, as `BodyBlock.hash`).","additionalProperties":{"type":"string","pattern":"^[0-9a-f]{64}$"}}}}}},"LiveClaimId":{"type":"string","description":"RFC-0058 §1: a claim's id.","pattern":"^clm_[0-9A-Za-z]{8,24}$"},"LiveClientId":{"type":"string","description":"RFC-0058 §4: the editor instance that sent a batch, chosen by the client.","pattern":"^[A-Za-z0-9_-]{1,64}$"},"LiveCode":{"type":"string","description":"A machine-readable code, lower snake case.","pattern":"^[a-z][a-z_]{0,63}$"},"LiveDowngradeReason":{"type":"string","description":"RFC-0058 §6: why an `apply` became a proposal: a person occupies (`occupied`) or claims (`claimed`) a target block, the entry's owner is present (`owner_present`), or the run's ops were gathered into one proposal (`run_branch`).","enum":["occupied","claimed","owner_present","run_branch"]},"LiveFieldChange":{"type":"object","description":"RFC-0058 §4: a field's new value in a `fieldDelta` (any JSON; `null` when it was cleared), its hash (the next `fieldSet`'s `baseHash`), who set it and when.","additionalProperties":false,"required":["field","value","hash","actor","at"],"properties":{"field":{"$ref":"#/$defs/LiveFieldPath"},"value":{},"hash":{"$ref":"#/$defs/LiveValueHash"},"actor":{"$ref":"#/$defs/LiveActor"},"at":{"$ref":"#/$defs/Timestamp"}}},"LiveFieldPath":{"type":"string","description":"RFC-0058 §4: a node's field a live room sets as a whole, last writer wins, named as `LiveLocator.field` names it: `title`, `summary`, `seo.description`, `fields.price`. One to three dot-separated keys, each a field key's shape (lower camel case, at most 40 characters).","maxLength":200,"pattern":"^[a-z][A-Za-z0-9]{0,39}(?:\\.[a-z][A-Za-z0-9]{0,39}){0,2}$"},"LiveIntent":{"type":"string","description":"RFC-0058 §6: what a claim or work item is for, in a few words (\"Rewriting §3 for tone\"). Shown to people as text, never acted on.","maxLength":280,"pattern":"^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"},"LiveIssue":{"type":"object","description":"One thing a `rejected` frame concerns: a block, a JSON Pointer, a field or a claim, and for a conflict the actors holding it.","additionalProperties":false,"required":["code"],"properties":{"code":{"$ref":"#/$defs/LiveCode"},"block":{"$ref":"#/$defs/LiveBlockId"},"pointer":{"type":"string","description":"A JSON Pointer inside a section or surface.","maxLength":1024},"field":{"type":"string","maxLength":200},"claimId":{"$ref":"#/$defs/LiveClaimId"},"holders":{"type":"array","maxItems":50,"items":{"$ref":"#/$defs/LiveActor"}}}},"LiveLocator":{"type":"object","description":"RFC-0058 §1: where someone is, coarse to fine. `range` offsets are positions in the room's document at the frame's `version`.","additionalProperties":false,"required":["siteId","node"],"properties":{"siteId":{"$ref":"#/$defs/Id"},"node":{"type":"object","additionalProperties":false,"required":["kind","id"],"properties":{"kind":{"$ref":"#/$defs/LiveNodeKind"},"id":{"$ref":"#/$defs/Id"}}},"locale":{"$ref":"#/$defs/Locale"},"field":{"type":"string","description":"The field: `title`, `summary`, `fields.price`, `body`, `sections`.","maxLength":200},"block":{"type":"string","pattern":"^blk_[0-9A-Za-z]{8,24}$"},"pointer":{"type":"string","description":"A JSON Pointer inside a section or surface.","maxLength":1024},"range":{"type":"object","additionalProperties":false,"required":["anchor","head"],"properties":{"anchor":{"type":"integer","minimum":0},"head":{"type":"integer","minimum":0}}}}},"LiveNodeKind":{"type":"string","description":"RFC-0058 §2: the kinds of node a live room serves.","enum":["entry","page","menu","term","site"]},"LiveNotice":{"description":"RFC-0058 §6, §6a: something about a node an agent or a client must act on, by `code`. MCP replies on a live node carry these in `structuredContent.notices[]`; a room sends the same fields in a `notice` frame. Filled by the server only, never agent-written prose.","oneOf":[{"type":"object","title":"LivePreemptedNotice","description":"A person's steps touched blocks inside the agent's claim; that part of the claim ended. Re-read before writing those blocks again.","additionalProperties":false,"required":["code","claimId","blocks","by"],"properties":{"code":{"type":"string","enum":["preempted"]},"claimId":{"$ref":"#/$defs/LiveClaimId"},"blocks":{"type":"array","minItems":1,"maxItems":1000,"items":{"$ref":"#/$defs/LiveBlockId"}},"by":{"$ref":"#/$defs/LiveActor"}}},{"type":"object","title":"LiveClaimGrantedNotice","description":"A queued claim (`claim_work {wait: true}`) was granted (§6a.4).","additionalProperties":false,"required":["code","claimId"],"properties":{"code":{"type":"string","enum":["claim_granted"]},"claimId":{"$ref":"#/$defs/LiveClaimId"}}},{"type":"object","title":"LiveSlowDownNotice","description":"Over a frame limit or the agent's op budget (§6a.7): wait `retryAfterMs` before the next write. Not an error.","additionalProperties":false,"required":["code","retryAfterMs"],"properties":{"code":{"type":"string","enum":["slow_down"]},"retryAfterMs":{"type":"integer","minimum":0,"maximum":3600000}}},{"type":"object","title":"LiveDowngradedNotice","description":"An `apply` became a proposal (§6), for `reason`. `holders` are the people (or the others present) it gave way to.","additionalProperties":false,"required":["code","reason","holders"],"properties":{"code":{"type":"string","enum":["downgraded_to_proposal"]},"reason":{"$ref":"#/$defs/LiveDowngradeReason"},"holders":{"type":"array","minItems":1,"maxItems":50,"items":{"$ref":"#/$defs/LiveActor"}}}},{"type":"object","title":"LiveRunStoppedNotice","description":"Someone pressed Stop on the run (§6): its claims ended and its further writes are refused. What it already applied stays for review.","additionalProperties":false,"required":["code","runId"],"properties":{"code":{"type":"string","enum":["run_stopped"]},"runId":{"$ref":"#/$defs/LiveRunId"},"by":{"$ref":"#/$defs/LiveActor"}}},{"type":"object","title":"LiveTakenOverNotice","description":"An editor or above took over the claim (§6): it ended, and `by` holds its scope now. Sent to the holder and its principal. Re-read before writing that scope again.","additionalProperties":false,"required":["code","claimId","by"],"properties":{"code":{"type":"string","enum":["taken_over"]},"claimId":{"$ref":"#/$defs/LiveClaimId"},"by":{"$ref":"#/$defs/LiveActor"}}},{"type":"object","title":"LiveClaimExpiredNotice","description":"The claim expired without activity; a work item it took is `planned` again.","additionalProperties":false,"required":["code","claimId"],"properties":{"code":{"type":"string","enum":["claim_expired"]},"claimId":{"$ref":"#/$defs/LiveClaimId"}}},{"type":"object","title":"LiveSaveRefusedNotice","description":"RFC-0058 §4, §6a.3: the room could not save some of the agent's ops (`seqs`, their places in the room's log). `dropped`: an outside write changed what they wrote, so they are gone; read the node again and redo them. Otherwise the store refused the checkpoint and the room keeps them and tries again.","additionalProperties":false,"required":["code","seqs","dropped"],"properties":{"code":{"type":"string","enum":["save_refused"]},"seqs":{"type":"array","minItems":1,"maxItems":1000,"items":{"type":"integer","minimum":1}},"dropped":{"type":"boolean"}}},{"type":"object","title":"LiveFieldMovedNotice","description":"RFC-0058 §4: a `fieldSet`'s `baseHash` was stale and `by` changed the field in the last 5 seconds, so nothing was set. `value` (any JSON, `null` when the field has none) and `hash` are the field's current value and its hash; set it again from them.","additionalProperties":false,"required":["code","field","value","hash","by"],"properties":{"code":{"type":"string","enum":["field_moved"]},"field":{"$ref":"#/$defs/LiveFieldPath"},"value":{},"hash":{"$ref":"#/$defs/LiveValueHash"},"by":{"$ref":"#/$defs/LiveActor"}}},{"type":"object","title":"LiveMergedLiveNotice","description":"RFC-0058 §5: a write from outside the room changed `fields` that the room had changed too since its last checkpoint. The room's values won for those fields; the write's other changes were taken. Read the node again to see them.","additionalProperties":false,"required":["code","fields"],"properties":{"code":{"type":"string","enum":["merged_live"]},"fields":{"type":"array","minItems":1,"maxItems":100,"uniqueItems":true,"items":{"$ref":"#/$defs/LiveFieldPath"}}}}]},"LiveNotices":{"type":"array","description":"RFC-0058 §6: the notices an MCP reply on a live node carries in `structuredContent.notices[]` (phase B4a).","maxItems":50,"items":{"$ref":"#/$defs/LiveNotice"}},"LivePatchOp":{"description":"RFC 6902: one JSON Patch operation on a page, as `patch_draft` takes it: a JSON Pointer `path` under `/title`, `/sections` or `/seo`, `from` for `move` and `copy`, `value` for `add`, `replace` and `test`.","oneOf":[{"type":"object","title":"LivePatchAdd","additionalProperties":false,"required":["op","path","value"],"properties":{"op":{"type":"string","enum":["add"]},"path":{"$ref":"#/$defs/LivePointer"},"value":{}}},{"type":"object","title":"LivePatchRemove","additionalProperties":false,"required":["op","path"],"properties":{"op":{"type":"string","enum":["remove"]},"path":{"$ref":"#/$defs/LivePointer"}}},{"type":"object","title":"LivePatchReplace","additionalProperties":false,"required":["op","path","value"],"properties":{"op":{"type":"string","enum":["replace"]},"path":{"$ref":"#/$defs/LivePointer"},"value":{}}},{"type":"object","title":"LivePatchMove","additionalProperties":false,"required":["op","from","path"],"properties":{"op":{"type":"string","enum":["move"]},"from":{"$ref":"#/$defs/LivePointer"},"path":{"$ref":"#/$defs/LivePointer"}}},{"type":"object","title":"LivePatchCopy","additionalProperties":false,"required":["op","from","path"],"properties":{"op":{"type":"string","enum":["copy"]},"from":{"$ref":"#/$defs/LivePointer"},"path":{"$ref":"#/$defs/LivePointer"}}},{"type":"object","title":"LivePatchTest","additionalProperties":false,"required":["op","path","value"],"properties":{"op":{"type":"string","enum":["test"]},"path":{"$ref":"#/$defs/LivePointer"},"value":{}}}]},"LivePointer":{"type":"string","description":"A JSON Pointer (RFC 6901) into a page.","maxLength":1024},"LivePresence":{"type":"object","description":"RFC-0058 §1: one presence entry, one per actor per node. Ephemeral: never stored in D1, snapshots or archives.","additionalProperties":false,"required":["actor","at","activity","since"],"properties":{"actor":{"$ref":"#/$defs/LiveActor"},"at":{"$ref":"#/$defs/LiveLocator"},"activity":{"$ref":"#/$defs/LiveActivity"},"step":{"type":"string","description":"For agents, filled by the server from the tool being called (\"edit_body · 3 ops\"); never agent-written prose.","maxLength":140,"pattern":"^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"},"since":{"$ref":"#/$defs/Timestamp"}}},"LivePresenceKey":{"type":"object","additionalProperties":false,"required":["actorId","node"],"properties":{"actorId":{"$ref":"#/$defs/Id"},"node":{"type":"object","additionalProperties":false,"required":["kind","id"],"properties":{"kind":{"$ref":"#/$defs/LiveNodeKind"},"id":{"$ref":"#/$defs/Id"}}}}},"LiveRunId":{"type":"string","description":"RFC-0058 §6b.1: an agent run (a session run from `open_run`, or an automation's run).","pattern":"^run_[A-Za-z0-9]{6,32}$"},"LiveSeq":{"type":"integer","description":"The room's frame sequence number, increasing per room.","minimum":0},"LiveValueHash":{"type":"string","description":"RFC-0058 §4, §5: SHA-256 (lower-case hex) of a field value's canonical JSON (`canonicalJson`, absent as `null`).","pattern":"^[0-9a-f]{64}$"},"LiveVersion":{"type":"integer","description":"The room's document version (RFC-0058 §4): the number of steps it has committed.","minimum":0},"LiveWorkItem":{"type":"object","description":"RFC-0058 §6a.5: a planned piece of work on a node, posted by an orchestrator (`plan_work`). Not a lease: taking it opens an ordinary claim (`claimId`, set while `active`). A released claim marks it `done`; an expired one puts it back to `planned`.","additionalProperties":false,"required":["id","scope","intent","state","createdBy","order"],"properties":{"id":{"$ref":"#/$defs/LiveWorkItemId"},"parentId":{"$ref":"#/$defs/LiveWorkItemId"},"scope":{"type":"array","minItems":1,"maxItems":50,"items":{"$ref":"#/$defs/LiveLocator"}},"intent":{"$ref":"#/$defs/LiveIntent"},"state":{"type":"string","enum":["planned","active","done","abandoned"]},"claimId":{"$ref":"#/$defs/LiveClaimId","description":"The claim working on it, while `active`."},"createdBy":{"$ref":"#/$defs/LiveActor"},"order":{"type":"integer","minimum":0}}},"LiveWorkItemId":{"type":"string","description":"RFC-0058 §1: a work item's id.","pattern":"^wki_[0-9A-Za-z]{8,24}$"},"LiveWriteVia":{"type":"string","description":"RFC-0058 §5: the channel of a write that did not go through the room, from the store's writer (`BodyBlock.via`'s values; never `live`, which is the room's own).","enum":["studio","mcp","api","import","ai-command","proposal"]},"Locale":{"type":"string","description":"BCP 47 language tag, e.g. en, tr, en-US.","pattern":"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"},"Revision":{"type":"integer","description":"Monotonic per-node revision used for optimistic locking (compare-and-swap on write).","minimum":0},"SchemaVersion":{"type":"integer","description":"Version of this contract. Readers reject unknown versions; migrations move documents forward one version at a time.","enum":[1]},"Timestamp":{"type":"string","description":"RFC 3339 / ISO 8601 instant in UTC.","format":"date-time"}}};
 const schema668 = {"type":"integer","description":"Version of this contract. Readers reject unknown versions; migrations move documents forward one version at a time.","enum":[1]};
 const schema669 = {"type":"integer","description":"The room's frame sequence number, increasing per room.","minimum":0};
 const schema670 = {"type":"integer","description":"The room's document version (RFC-0058 §4): the number of steps it has committed.","minimum":0};
@@ -52959,9 +52959,15 @@ const schema691 = {"type":"string","description":"RFC-0058 §1: a claim's id.","
 const schema710 = {"type":"string","description":"A body block's id (RFC-0014 §3).","pattern":"^blk_[0-9A-Za-z]{8,24}$"};
 const schema711 = {"type":"string","description":"RFC-0058 §6: why an `apply` became a proposal: a person occupies (`occupied`) or claims (`claimed`) a target block, the entry's owner is present (`owner_present`), or the run's ops were gathered into one proposal (`run_branch`).","enum":["occupied","claimed","owner_present","run_branch"]};
 const schema712 = {"type":"string","description":"RFC-0058 §6b.1: an agent run (a session run from `open_run`, or an automation's run).","pattern":"^run_[A-Za-z0-9]{6,32}$"};
+const schema713 = {"type":"string","description":"RFC-0058 §4: a node's field a live room sets as a whole, last writer wins, named as `LiveLocator.field` names it: `title`, `summary`, `seo.description`, `fields.price`. One to three dot-separated keys, each a field key's shape (lower camel case, at most 40 characters).","maxLength":200,"pattern":"^[a-z][A-Za-z0-9]{0,39}(?:\\.[a-z][A-Za-z0-9]{0,39}){0,2}$"};
+const schema714 = {"type":"string","description":"RFC-0058 §4, §5: SHA-256 (lower-case hex) of a field value's canonical JSON (`canonicalJson`, absent as `null`).","pattern":"^[0-9a-f]{64}$"};
 const schema693 = {"type":"string","description":"RFC-0058 §6: what a claim or work item is for, in a few words (\"Rewriting §3 for tone\"). Shown to people as text, never acted on.","maxLength":280,"pattern":"^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"};
+const schema695 = {"type":"integer","description":"Monotonic per-node revision used for optimistic locking (compare-and-swap on write).","minimum":0};
+const schema740 = {"type":"string","description":"RFC-0058 §4: the editor instance that sent a batch, chosen by the client.","pattern":"^[A-Za-z0-9_-]{1,64}$"};
+const schema741 = {"type":"string","description":"RFC-0058 §4, §9: a client's batch, unique across reloads (`<clientId>:<session>:<n>`); the room answers a batch id it has seen with the answer it gave.","maxLength":200,"pattern":"^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$"};
 const schema692 = {"type":"string","description":"RFC-0058 §1: a work item's id.","pattern":"^wki_[0-9A-Za-z]{8,24}$"};
-const schema734 = {"type":"string","description":"A machine-readable code, lower snake case.","pattern":"^[a-z][a-z_]{0,63}$"};
+const schema753 = {"type":"string","description":"A machine-readable code, lower snake case.","pattern":"^[a-z][a-z_]{0,63}$"};
+const schema772 = {"type":"string","description":"RFC-0058 §5: the channel of a write that did not go through the room, from the store's writer (`BodyBlock.via`'s values; never `live`, which is the room's own).","enum":["studio","mcp","api","import","ai-command","proposal"]};
 const schema672 = {"type":"object","description":"RFC-0058 §1: where someone is, coarse to fine. `range` offsets are positions in the room's document at the frame's `version`.","additionalProperties":false,"required":["siteId","node"],"properties":{"siteId":{"$ref":"#/$defs/Id"},"node":{"type":"object","additionalProperties":false,"required":["kind","id"],"properties":{"kind":{"$ref":"#/$defs/LiveNodeKind"},"id":{"$ref":"#/$defs/Id"}}},"locale":{"$ref":"#/$defs/Locale"},"field":{"type":"string","description":"The field: `title`, `summary`, `fields.price`, `body`, `sections`.","maxLength":200},"block":{"type":"string","pattern":"^blk_[0-9A-Za-z]{8,24}$"},"pointer":{"type":"string","description":"A JSON Pointer inside a section or surface.","maxLength":1024},"range":{"type":"object","additionalProperties":false,"required":["anchor","head"],"properties":{"anchor":{"type":"integer","minimum":0},"head":{"type":"integer","minimum":0}}}}};
 const schema673 = {"type":"string","description":"Prefixed, URL-safe identifier, e.g. site_01HZX8K3Q9. The prefix names the entity kind; agents and the MCP server pass these as opaque handles.","pattern":"^[a-z]+_[A-Za-z0-9]{6,32}$","minLength":8,"maxLength":48};
 const schema674 = {"type":"string","description":"RFC-0058 §2: the kinds of node a live room serves.","enum":["entry","page","menu","term","site"]};
@@ -54039,7 +54045,6 @@ return errors === 0;
 validate280.evaluated = {"props":true,"dynamicProps":false,"dynamicItems":false};
 
 const schema690 = {"type":"object","description":"RFC-0058 §1, §6: a lease on part of a node, held by a person or an agent. Overlap is checked when it is made; soft claims are advisory, exclusive claims refuse other actors' room operations on the scope. It renews on activity and expires at `expiresAt`. `fence` records the node's `rev` and the scope's block hashes at claim time.","additionalProperties":false,"required":["id","actor","scope","intent","mode","expiresAt","fence"],"properties":{"id":{"$ref":"#/$defs/LiveClaimId"},"actor":{"$ref":"#/$defs/LiveActor"},"workItem":{"$ref":"#/$defs/LiveWorkItemId","description":"The work item this claim takes, if any (§6a.5)."},"scope":{"type":"array","minItems":1,"maxItems":50,"items":{"$ref":"#/$defs/LiveLocator"}},"intent":{"$ref":"#/$defs/LiveIntent"},"mode":{"type":"string","enum":["soft","exclusive"]},"expiresAt":{"$ref":"#/$defs/Timestamp"},"fence":{"type":"object","additionalProperties":false,"required":["rev"],"properties":{"rev":{"$ref":"#/$defs/Revision"},"hashes":{"type":"object","description":"The scope's block hashes at claim time, by block id (lower-case hex SHA-256, as `BodyBlock.hash`).","additionalProperties":{"type":"string","pattern":"^[0-9a-f]{64}$"}}}}}};
-const schema695 = {"type":"integer","description":"Monotonic per-node revision used for optimistic locking (compare-and-swap on write).","minimum":0};
 const pattern393 = new RegExp("^clm_[0-9A-Za-z]{8,24}$", "u");
 const pattern394 = new RegExp("^wki_[0-9A-Za-z]{8,24}$", "u");
 
@@ -54963,13 +54968,790 @@ return errors === 0;
 }
 validate296.evaluated = {"props":true,"dynamicProps":false,"dynamicItems":false};
 
-const schema735 = {"type":"object","description":"One thing a `rejected` frame concerns: a block, a JSON Pointer, a field or a claim, and for a conflict the actors holding it.","additionalProperties":false,"required":["code"],"properties":{"code":{"$ref":"#/$defs/LiveCode"},"block":{"$ref":"#/$defs/LiveBlockId"},"pointer":{"type":"string","description":"A JSON Pointer inside a section or surface.","maxLength":1024},"field":{"type":"string","maxLength":200},"claimId":{"$ref":"#/$defs/LiveClaimId"},"holders":{"type":"array","maxItems":50,"items":{"$ref":"#/$defs/LiveActor"}}}};
-const pattern403 = new RegExp("^[a-z][a-z_]{0,63}$", "u");
+const schema731 = {"description":"RFC 6902: one JSON Patch operation on a page, as `patch_draft` takes it: a JSON Pointer `path` under `/title`, `/sections` or `/seo`, `from` for `move` and `copy`, `value` for `add`, `replace` and `test`.","oneOf":[{"type":"object","title":"LivePatchAdd","additionalProperties":false,"required":["op","path","value"],"properties":{"op":{"type":"string","enum":["add"]},"path":{"$ref":"#/$defs/LivePointer"},"value":{}}},{"type":"object","title":"LivePatchRemove","additionalProperties":false,"required":["op","path"],"properties":{"op":{"type":"string","enum":["remove"]},"path":{"$ref":"#/$defs/LivePointer"}}},{"type":"object","title":"LivePatchReplace","additionalProperties":false,"required":["op","path","value"],"properties":{"op":{"type":"string","enum":["replace"]},"path":{"$ref":"#/$defs/LivePointer"},"value":{}}},{"type":"object","title":"LivePatchMove","additionalProperties":false,"required":["op","from","path"],"properties":{"op":{"type":"string","enum":["move"]},"from":{"$ref":"#/$defs/LivePointer"},"path":{"$ref":"#/$defs/LivePointer"}}},{"type":"object","title":"LivePatchCopy","additionalProperties":false,"required":["op","from","path"],"properties":{"op":{"type":"string","enum":["copy"]},"from":{"$ref":"#/$defs/LivePointer"},"path":{"$ref":"#/$defs/LivePointer"}}},{"type":"object","title":"LivePatchTest","additionalProperties":false,"required":["op","path","value"],"properties":{"op":{"type":"string","enum":["test"]},"path":{"$ref":"#/$defs/LivePointer"},"value":{}}}]};
+const schema732 = {"type":"string","description":"A JSON Pointer (RFC 6901) into a page.","maxLength":1024};
 
-function validate303(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}){
+function validate301(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}){
 let vErrors = null;
 let errors = 0;
-const evaluated0 = validate303.evaluated;
+const evaluated0 = validate301.evaluated;
+if(evaluated0.dynamicProps){
+evaluated0.props = undefined;
+}
+if(evaluated0.dynamicItems){
+evaluated0.items = undefined;
+}
+const _errs0 = errors;
+let valid0 = false;
+let passing0 = null;
+const _errs1 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.op === undefined){
+const err0 = {instancePath,schemaPath:"#/oneOf/0/required",keyword:"required",params:{missingProperty: "op"},message:"must have required property '"+"op"+"'"};
+if(vErrors === null){
+vErrors = [err0];
+}
+else {
+vErrors.push(err0);
+}
+errors++;
+}
+if(data.path === undefined){
+const err1 = {instancePath,schemaPath:"#/oneOf/0/required",keyword:"required",params:{missingProperty: "path"},message:"must have required property '"+"path"+"'"};
+if(vErrors === null){
+vErrors = [err1];
+}
+else {
+vErrors.push(err1);
+}
+errors++;
+}
+if(data.value === undefined){
+const err2 = {instancePath,schemaPath:"#/oneOf/0/required",keyword:"required",params:{missingProperty: "value"},message:"must have required property '"+"value"+"'"};
+if(vErrors === null){
+vErrors = [err2];
+}
+else {
+vErrors.push(err2);
+}
+errors++;
+}
+for(const key0 in data){
+if(!(((key0 === "op") || (key0 === "path")) || (key0 === "value"))){
+const err3 = {instancePath,schemaPath:"#/oneOf/0/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key0},message:"must NOT have additional properties"};
+if(vErrors === null){
+vErrors = [err3];
+}
+else {
+vErrors.push(err3);
+}
+errors++;
+}
+}
+if(data.op !== undefined){
+let data0 = data.op;
+if(typeof data0 !== "string"){
+const err4 = {instancePath:instancePath+"/op",schemaPath:"#/oneOf/0/properties/op/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err4];
+}
+else {
+vErrors.push(err4);
+}
+errors++;
+}
+if(!(data0 === "add")){
+const err5 = {instancePath:instancePath+"/op",schemaPath:"#/oneOf/0/properties/op/enum",keyword:"enum",params:{allowedValues: schema731.oneOf[0].properties.op.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err5];
+}
+else {
+vErrors.push(err5);
+}
+errors++;
+}
+}
+if(data.path !== undefined){
+let data1 = data.path;
+if(typeof data1 === "string"){
+if(func2(data1) > 1024){
+const err6 = {instancePath:instancePath+"/path",schemaPath:"#/$defs/LivePointer/maxLength",keyword:"maxLength",params:{limit: 1024},message:"must NOT have more than 1024 characters"};
+if(vErrors === null){
+vErrors = [err6];
+}
+else {
+vErrors.push(err6);
+}
+errors++;
+}
+}
+else {
+const err7 = {instancePath:instancePath+"/path",schemaPath:"#/$defs/LivePointer/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err7];
+}
+else {
+vErrors.push(err7);
+}
+errors++;
+}
+}
+}
+else {
+const err8 = {instancePath,schemaPath:"#/oneOf/0/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err8];
+}
+else {
+vErrors.push(err8);
+}
+errors++;
+}
+var _valid0 = _errs1 === errors;
+if(_valid0){
+valid0 = true;
+passing0 = 0;
+var props0 = true;
+}
+const _errs9 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.op === undefined){
+const err9 = {instancePath,schemaPath:"#/oneOf/1/required",keyword:"required",params:{missingProperty: "op"},message:"must have required property '"+"op"+"'"};
+if(vErrors === null){
+vErrors = [err9];
+}
+else {
+vErrors.push(err9);
+}
+errors++;
+}
+if(data.path === undefined){
+const err10 = {instancePath,schemaPath:"#/oneOf/1/required",keyword:"required",params:{missingProperty: "path"},message:"must have required property '"+"path"+"'"};
+if(vErrors === null){
+vErrors = [err10];
+}
+else {
+vErrors.push(err10);
+}
+errors++;
+}
+for(const key1 in data){
+if(!((key1 === "op") || (key1 === "path"))){
+const err11 = {instancePath,schemaPath:"#/oneOf/1/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key1},message:"must NOT have additional properties"};
+if(vErrors === null){
+vErrors = [err11];
+}
+else {
+vErrors.push(err11);
+}
+errors++;
+}
+}
+if(data.op !== undefined){
+let data2 = data.op;
+if(typeof data2 !== "string"){
+const err12 = {instancePath:instancePath+"/op",schemaPath:"#/oneOf/1/properties/op/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err12];
+}
+else {
+vErrors.push(err12);
+}
+errors++;
+}
+if(!(data2 === "remove")){
+const err13 = {instancePath:instancePath+"/op",schemaPath:"#/oneOf/1/properties/op/enum",keyword:"enum",params:{allowedValues: schema731.oneOf[1].properties.op.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err13];
+}
+else {
+vErrors.push(err13);
+}
+errors++;
+}
+}
+if(data.path !== undefined){
+let data3 = data.path;
+if(typeof data3 === "string"){
+if(func2(data3) > 1024){
+const err14 = {instancePath:instancePath+"/path",schemaPath:"#/$defs/LivePointer/maxLength",keyword:"maxLength",params:{limit: 1024},message:"must NOT have more than 1024 characters"};
+if(vErrors === null){
+vErrors = [err14];
+}
+else {
+vErrors.push(err14);
+}
+errors++;
+}
+}
+else {
+const err15 = {instancePath:instancePath+"/path",schemaPath:"#/$defs/LivePointer/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err15];
+}
+else {
+vErrors.push(err15);
+}
+errors++;
+}
+}
+}
+else {
+const err16 = {instancePath,schemaPath:"#/oneOf/1/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err16];
+}
+else {
+vErrors.push(err16);
+}
+errors++;
+}
+var _valid0 = _errs9 === errors;
+if(_valid0 && valid0){
+valid0 = false;
+passing0 = [passing0, 1];
+}
+else {
+if(_valid0){
+valid0 = true;
+passing0 = 1;
+if(props0 !== true){
+props0 = true;
+}
+}
+const _errs17 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.op === undefined){
+const err17 = {instancePath,schemaPath:"#/oneOf/2/required",keyword:"required",params:{missingProperty: "op"},message:"must have required property '"+"op"+"'"};
+if(vErrors === null){
+vErrors = [err17];
+}
+else {
+vErrors.push(err17);
+}
+errors++;
+}
+if(data.path === undefined){
+const err18 = {instancePath,schemaPath:"#/oneOf/2/required",keyword:"required",params:{missingProperty: "path"},message:"must have required property '"+"path"+"'"};
+if(vErrors === null){
+vErrors = [err18];
+}
+else {
+vErrors.push(err18);
+}
+errors++;
+}
+if(data.value === undefined){
+const err19 = {instancePath,schemaPath:"#/oneOf/2/required",keyword:"required",params:{missingProperty: "value"},message:"must have required property '"+"value"+"'"};
+if(vErrors === null){
+vErrors = [err19];
+}
+else {
+vErrors.push(err19);
+}
+errors++;
+}
+for(const key2 in data){
+if(!(((key2 === "op") || (key2 === "path")) || (key2 === "value"))){
+const err20 = {instancePath,schemaPath:"#/oneOf/2/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key2},message:"must NOT have additional properties"};
+if(vErrors === null){
+vErrors = [err20];
+}
+else {
+vErrors.push(err20);
+}
+errors++;
+}
+}
+if(data.op !== undefined){
+let data4 = data.op;
+if(typeof data4 !== "string"){
+const err21 = {instancePath:instancePath+"/op",schemaPath:"#/oneOf/2/properties/op/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err21];
+}
+else {
+vErrors.push(err21);
+}
+errors++;
+}
+if(!(data4 === "replace")){
+const err22 = {instancePath:instancePath+"/op",schemaPath:"#/oneOf/2/properties/op/enum",keyword:"enum",params:{allowedValues: schema731.oneOf[2].properties.op.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err22];
+}
+else {
+vErrors.push(err22);
+}
+errors++;
+}
+}
+if(data.path !== undefined){
+let data5 = data.path;
+if(typeof data5 === "string"){
+if(func2(data5) > 1024){
+const err23 = {instancePath:instancePath+"/path",schemaPath:"#/$defs/LivePointer/maxLength",keyword:"maxLength",params:{limit: 1024},message:"must NOT have more than 1024 characters"};
+if(vErrors === null){
+vErrors = [err23];
+}
+else {
+vErrors.push(err23);
+}
+errors++;
+}
+}
+else {
+const err24 = {instancePath:instancePath+"/path",schemaPath:"#/$defs/LivePointer/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err24];
+}
+else {
+vErrors.push(err24);
+}
+errors++;
+}
+}
+}
+else {
+const err25 = {instancePath,schemaPath:"#/oneOf/2/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err25];
+}
+else {
+vErrors.push(err25);
+}
+errors++;
+}
+var _valid0 = _errs17 === errors;
+if(_valid0 && valid0){
+valid0 = false;
+passing0 = [passing0, 2];
+}
+else {
+if(_valid0){
+valid0 = true;
+passing0 = 2;
+if(props0 !== true){
+props0 = true;
+}
+}
+const _errs25 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.op === undefined){
+const err26 = {instancePath,schemaPath:"#/oneOf/3/required",keyword:"required",params:{missingProperty: "op"},message:"must have required property '"+"op"+"'"};
+if(vErrors === null){
+vErrors = [err26];
+}
+else {
+vErrors.push(err26);
+}
+errors++;
+}
+if(data.from === undefined){
+const err27 = {instancePath,schemaPath:"#/oneOf/3/required",keyword:"required",params:{missingProperty: "from"},message:"must have required property '"+"from"+"'"};
+if(vErrors === null){
+vErrors = [err27];
+}
+else {
+vErrors.push(err27);
+}
+errors++;
+}
+if(data.path === undefined){
+const err28 = {instancePath,schemaPath:"#/oneOf/3/required",keyword:"required",params:{missingProperty: "path"},message:"must have required property '"+"path"+"'"};
+if(vErrors === null){
+vErrors = [err28];
+}
+else {
+vErrors.push(err28);
+}
+errors++;
+}
+for(const key3 in data){
+if(!(((key3 === "op") || (key3 === "from")) || (key3 === "path"))){
+const err29 = {instancePath,schemaPath:"#/oneOf/3/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key3},message:"must NOT have additional properties"};
+if(vErrors === null){
+vErrors = [err29];
+}
+else {
+vErrors.push(err29);
+}
+errors++;
+}
+}
+if(data.op !== undefined){
+let data6 = data.op;
+if(typeof data6 !== "string"){
+const err30 = {instancePath:instancePath+"/op",schemaPath:"#/oneOf/3/properties/op/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err30];
+}
+else {
+vErrors.push(err30);
+}
+errors++;
+}
+if(!(data6 === "move")){
+const err31 = {instancePath:instancePath+"/op",schemaPath:"#/oneOf/3/properties/op/enum",keyword:"enum",params:{allowedValues: schema731.oneOf[3].properties.op.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err31];
+}
+else {
+vErrors.push(err31);
+}
+errors++;
+}
+}
+if(data.from !== undefined){
+let data7 = data.from;
+if(typeof data7 === "string"){
+if(func2(data7) > 1024){
+const err32 = {instancePath:instancePath+"/from",schemaPath:"#/$defs/LivePointer/maxLength",keyword:"maxLength",params:{limit: 1024},message:"must NOT have more than 1024 characters"};
+if(vErrors === null){
+vErrors = [err32];
+}
+else {
+vErrors.push(err32);
+}
+errors++;
+}
+}
+else {
+const err33 = {instancePath:instancePath+"/from",schemaPath:"#/$defs/LivePointer/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err33];
+}
+else {
+vErrors.push(err33);
+}
+errors++;
+}
+}
+if(data.path !== undefined){
+let data8 = data.path;
+if(typeof data8 === "string"){
+if(func2(data8) > 1024){
+const err34 = {instancePath:instancePath+"/path",schemaPath:"#/$defs/LivePointer/maxLength",keyword:"maxLength",params:{limit: 1024},message:"must NOT have more than 1024 characters"};
+if(vErrors === null){
+vErrors = [err34];
+}
+else {
+vErrors.push(err34);
+}
+errors++;
+}
+}
+else {
+const err35 = {instancePath:instancePath+"/path",schemaPath:"#/$defs/LivePointer/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err35];
+}
+else {
+vErrors.push(err35);
+}
+errors++;
+}
+}
+}
+else {
+const err36 = {instancePath,schemaPath:"#/oneOf/3/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err36];
+}
+else {
+vErrors.push(err36);
+}
+errors++;
+}
+var _valid0 = _errs25 === errors;
+if(_valid0 && valid0){
+valid0 = false;
+passing0 = [passing0, 3];
+}
+else {
+if(_valid0){
+valid0 = true;
+passing0 = 3;
+if(props0 !== true){
+props0 = true;
+}
+}
+const _errs36 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.op === undefined){
+const err37 = {instancePath,schemaPath:"#/oneOf/4/required",keyword:"required",params:{missingProperty: "op"},message:"must have required property '"+"op"+"'"};
+if(vErrors === null){
+vErrors = [err37];
+}
+else {
+vErrors.push(err37);
+}
+errors++;
+}
+if(data.from === undefined){
+const err38 = {instancePath,schemaPath:"#/oneOf/4/required",keyword:"required",params:{missingProperty: "from"},message:"must have required property '"+"from"+"'"};
+if(vErrors === null){
+vErrors = [err38];
+}
+else {
+vErrors.push(err38);
+}
+errors++;
+}
+if(data.path === undefined){
+const err39 = {instancePath,schemaPath:"#/oneOf/4/required",keyword:"required",params:{missingProperty: "path"},message:"must have required property '"+"path"+"'"};
+if(vErrors === null){
+vErrors = [err39];
+}
+else {
+vErrors.push(err39);
+}
+errors++;
+}
+for(const key4 in data){
+if(!(((key4 === "op") || (key4 === "from")) || (key4 === "path"))){
+const err40 = {instancePath,schemaPath:"#/oneOf/4/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key4},message:"must NOT have additional properties"};
+if(vErrors === null){
+vErrors = [err40];
+}
+else {
+vErrors.push(err40);
+}
+errors++;
+}
+}
+if(data.op !== undefined){
+let data9 = data.op;
+if(typeof data9 !== "string"){
+const err41 = {instancePath:instancePath+"/op",schemaPath:"#/oneOf/4/properties/op/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err41];
+}
+else {
+vErrors.push(err41);
+}
+errors++;
+}
+if(!(data9 === "copy")){
+const err42 = {instancePath:instancePath+"/op",schemaPath:"#/oneOf/4/properties/op/enum",keyword:"enum",params:{allowedValues: schema731.oneOf[4].properties.op.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err42];
+}
+else {
+vErrors.push(err42);
+}
+errors++;
+}
+}
+if(data.from !== undefined){
+let data10 = data.from;
+if(typeof data10 === "string"){
+if(func2(data10) > 1024){
+const err43 = {instancePath:instancePath+"/from",schemaPath:"#/$defs/LivePointer/maxLength",keyword:"maxLength",params:{limit: 1024},message:"must NOT have more than 1024 characters"};
+if(vErrors === null){
+vErrors = [err43];
+}
+else {
+vErrors.push(err43);
+}
+errors++;
+}
+}
+else {
+const err44 = {instancePath:instancePath+"/from",schemaPath:"#/$defs/LivePointer/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err44];
+}
+else {
+vErrors.push(err44);
+}
+errors++;
+}
+}
+if(data.path !== undefined){
+let data11 = data.path;
+if(typeof data11 === "string"){
+if(func2(data11) > 1024){
+const err45 = {instancePath:instancePath+"/path",schemaPath:"#/$defs/LivePointer/maxLength",keyword:"maxLength",params:{limit: 1024},message:"must NOT have more than 1024 characters"};
+if(vErrors === null){
+vErrors = [err45];
+}
+else {
+vErrors.push(err45);
+}
+errors++;
+}
+}
+else {
+const err46 = {instancePath:instancePath+"/path",schemaPath:"#/$defs/LivePointer/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err46];
+}
+else {
+vErrors.push(err46);
+}
+errors++;
+}
+}
+}
+else {
+const err47 = {instancePath,schemaPath:"#/oneOf/4/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err47];
+}
+else {
+vErrors.push(err47);
+}
+errors++;
+}
+var _valid0 = _errs36 === errors;
+if(_valid0 && valid0){
+valid0 = false;
+passing0 = [passing0, 4];
+}
+else {
+if(_valid0){
+valid0 = true;
+passing0 = 4;
+if(props0 !== true){
+props0 = true;
+}
+}
+const _errs47 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.op === undefined){
+const err48 = {instancePath,schemaPath:"#/oneOf/5/required",keyword:"required",params:{missingProperty: "op"},message:"must have required property '"+"op"+"'"};
+if(vErrors === null){
+vErrors = [err48];
+}
+else {
+vErrors.push(err48);
+}
+errors++;
+}
+if(data.path === undefined){
+const err49 = {instancePath,schemaPath:"#/oneOf/5/required",keyword:"required",params:{missingProperty: "path"},message:"must have required property '"+"path"+"'"};
+if(vErrors === null){
+vErrors = [err49];
+}
+else {
+vErrors.push(err49);
+}
+errors++;
+}
+if(data.value === undefined){
+const err50 = {instancePath,schemaPath:"#/oneOf/5/required",keyword:"required",params:{missingProperty: "value"},message:"must have required property '"+"value"+"'"};
+if(vErrors === null){
+vErrors = [err50];
+}
+else {
+vErrors.push(err50);
+}
+errors++;
+}
+for(const key5 in data){
+if(!(((key5 === "op") || (key5 === "path")) || (key5 === "value"))){
+const err51 = {instancePath,schemaPath:"#/oneOf/5/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key5},message:"must NOT have additional properties"};
+if(vErrors === null){
+vErrors = [err51];
+}
+else {
+vErrors.push(err51);
+}
+errors++;
+}
+}
+if(data.op !== undefined){
+let data12 = data.op;
+if(typeof data12 !== "string"){
+const err52 = {instancePath:instancePath+"/op",schemaPath:"#/oneOf/5/properties/op/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err52];
+}
+else {
+vErrors.push(err52);
+}
+errors++;
+}
+if(!(data12 === "test")){
+const err53 = {instancePath:instancePath+"/op",schemaPath:"#/oneOf/5/properties/op/enum",keyword:"enum",params:{allowedValues: schema731.oneOf[5].properties.op.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err53];
+}
+else {
+vErrors.push(err53);
+}
+errors++;
+}
+}
+if(data.path !== undefined){
+let data13 = data.path;
+if(typeof data13 === "string"){
+if(func2(data13) > 1024){
+const err54 = {instancePath:instancePath+"/path",schemaPath:"#/$defs/LivePointer/maxLength",keyword:"maxLength",params:{limit: 1024},message:"must NOT have more than 1024 characters"};
+if(vErrors === null){
+vErrors = [err54];
+}
+else {
+vErrors.push(err54);
+}
+errors++;
+}
+}
+else {
+const err55 = {instancePath:instancePath+"/path",schemaPath:"#/$defs/LivePointer/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err55];
+}
+else {
+vErrors.push(err55);
+}
+errors++;
+}
+}
+}
+else {
+const err56 = {instancePath,schemaPath:"#/oneOf/5/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err56];
+}
+else {
+vErrors.push(err56);
+}
+errors++;
+}
+var _valid0 = _errs47 === errors;
+if(_valid0 && valid0){
+valid0 = false;
+passing0 = [passing0, 5];
+}
+else {
+if(_valid0){
+valid0 = true;
+passing0 = 5;
+if(props0 !== true){
+props0 = true;
+}
+}
+}
+}
+}
+}
+}
+if(!valid0){
+const err57 = {instancePath,schemaPath:"#/oneOf",keyword:"oneOf",params:{passingSchemas: passing0},message:"must match exactly one schema in oneOf"};
+if(vErrors === null){
+vErrors = [err57];
+}
+else {
+vErrors.push(err57);
+}
+errors++;
+}
+else {
+errors = _errs0;
+if(vErrors !== null){
+if(_errs0){
+vErrors.length = _errs0;
+}
+else {
+vErrors = null;
+}
+}
+}
+validate301.errors = vErrors;
+evaluated0.props = props0;
+return errors === 0;
+}
+validate301.evaluated = {"dynamicProps":true,"dynamicItems":false};
+
+const schema754 = {"type":"object","description":"One thing a `rejected` frame concerns: a block, a JSON Pointer, a field or a claim, and for a conflict the actors holding it.","additionalProperties":false,"required":["code"],"properties":{"code":{"$ref":"#/$defs/LiveCode"},"block":{"$ref":"#/$defs/LiveBlockId"},"pointer":{"type":"string","description":"A JSON Pointer inside a section or surface.","maxLength":1024},"field":{"type":"string","maxLength":200},"claimId":{"$ref":"#/$defs/LiveClaimId"},"holders":{"type":"array","maxItems":50,"items":{"$ref":"#/$defs/LiveActor"}}}};
+const pattern403 = new RegExp("^[a-z][a-z_]{0,63}$", "u");
+
+function validate305(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}){
+let vErrors = null;
+let errors = 0;
+const evaluated0 = validate305.evaluated;
 if(evaluated0.dynamicProps){
 evaluated0.props = undefined;
 }
@@ -55167,11 +55949,196 @@ vErrors.push(err14);
 }
 errors++;
 }
-validate303.errors = vErrors;
+validate305.errors = vErrors;
 return errors === 0;
 }
-validate303.evaluated = {"props":true,"dynamicProps":false,"dynamicItems":false};
+validate305.evaluated = {"props":true,"dynamicProps":false,"dynamicItems":false};
 
+const schema760 = {"type":"object","description":"RFC-0058 §4: a field's new value in a `fieldDelta` (any JSON; `null` when it was cleared), its hash (the next `fieldSet`'s `baseHash`), who set it and when.","additionalProperties":false,"required":["field","value","hash","actor","at"],"properties":{"field":{"$ref":"#/$defs/LiveFieldPath"},"value":{},"hash":{"$ref":"#/$defs/LiveValueHash"},"actor":{"$ref":"#/$defs/LiveActor"},"at":{"$ref":"#/$defs/Timestamp"}}};
+const pattern407 = new RegExp("^[a-z][A-Za-z0-9]{0,39}(?:\\.[a-z][A-Za-z0-9]{0,39}){0,2}$", "u");
+
+function validate308(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}){
+let vErrors = null;
+let errors = 0;
+const evaluated0 = validate308.evaluated;
+if(evaluated0.dynamicProps){
+evaluated0.props = undefined;
+}
+if(evaluated0.dynamicItems){
+evaluated0.items = undefined;
+}
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.field === undefined){
+const err0 = {instancePath,schemaPath:"#/required",keyword:"required",params:{missingProperty: "field"},message:"must have required property '"+"field"+"'"};
+if(vErrors === null){
+vErrors = [err0];
+}
+else {
+vErrors.push(err0);
+}
+errors++;
+}
+if(data.value === undefined){
+const err1 = {instancePath,schemaPath:"#/required",keyword:"required",params:{missingProperty: "value"},message:"must have required property '"+"value"+"'"};
+if(vErrors === null){
+vErrors = [err1];
+}
+else {
+vErrors.push(err1);
+}
+errors++;
+}
+if(data.hash === undefined){
+const err2 = {instancePath,schemaPath:"#/required",keyword:"required",params:{missingProperty: "hash"},message:"must have required property '"+"hash"+"'"};
+if(vErrors === null){
+vErrors = [err2];
+}
+else {
+vErrors.push(err2);
+}
+errors++;
+}
+if(data.actor === undefined){
+const err3 = {instancePath,schemaPath:"#/required",keyword:"required",params:{missingProperty: "actor"},message:"must have required property '"+"actor"+"'"};
+if(vErrors === null){
+vErrors = [err3];
+}
+else {
+vErrors.push(err3);
+}
+errors++;
+}
+if(data.at === undefined){
+const err4 = {instancePath,schemaPath:"#/required",keyword:"required",params:{missingProperty: "at"},message:"must have required property '"+"at"+"'"};
+if(vErrors === null){
+vErrors = [err4];
+}
+else {
+vErrors.push(err4);
+}
+errors++;
+}
+for(const key0 in data){
+if(!(((((key0 === "field") || (key0 === "value")) || (key0 === "hash")) || (key0 === "actor")) || (key0 === "at"))){
+const err5 = {instancePath,schemaPath:"#/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key0},message:"must NOT have additional properties"};
+if(vErrors === null){
+vErrors = [err5];
+}
+else {
+vErrors.push(err5);
+}
+errors++;
+}
+}
+if(data.field !== undefined){
+let data0 = data.field;
+if(typeof data0 === "string"){
+if(func2(data0) > 200){
+const err6 = {instancePath:instancePath+"/field",schemaPath:"#/$defs/LiveFieldPath/maxLength",keyword:"maxLength",params:{limit: 200},message:"must NOT have more than 200 characters"};
+if(vErrors === null){
+vErrors = [err6];
+}
+else {
+vErrors.push(err6);
+}
+errors++;
+}
+if(!pattern407.test(data0)){
+const err7 = {instancePath:instancePath+"/field",schemaPath:"#/$defs/LiveFieldPath/pattern",keyword:"pattern",params:{pattern: "^[a-z][A-Za-z0-9]{0,39}(?:\\.[a-z][A-Za-z0-9]{0,39}){0,2}$"},message:"must match pattern \""+"^[a-z][A-Za-z0-9]{0,39}(?:\\.[a-z][A-Za-z0-9]{0,39}){0,2}$"+"\""};
+if(vErrors === null){
+vErrors = [err7];
+}
+else {
+vErrors.push(err7);
+}
+errors++;
+}
+}
+else {
+const err8 = {instancePath:instancePath+"/field",schemaPath:"#/$defs/LiveFieldPath/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err8];
+}
+else {
+vErrors.push(err8);
+}
+errors++;
+}
+}
+if(data.hash !== undefined){
+let data1 = data.hash;
+if(typeof data1 === "string"){
+if(!pattern68.test(data1)){
+const err9 = {instancePath:instancePath+"/hash",schemaPath:"#/$defs/LiveValueHash/pattern",keyword:"pattern",params:{pattern: "^[0-9a-f]{64}$"},message:"must match pattern \""+"^[0-9a-f]{64}$"+"\""};
+if(vErrors === null){
+vErrors = [err9];
+}
+else {
+vErrors.push(err9);
+}
+errors++;
+}
+}
+else {
+const err10 = {instancePath:instancePath+"/hash",schemaPath:"#/$defs/LiveValueHash/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err10];
+}
+else {
+vErrors.push(err10);
+}
+errors++;
+}
+}
+if(data.actor !== undefined){
+if(!(validate281(data.actor, {instancePath:instancePath+"/actor",parentData:data,parentDataProperty:"actor",rootData,dynamicAnchors}))){
+vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+errors = vErrors.length;
+}
+}
+if(data.at !== undefined){
+let data3 = data.at;
+if(typeof data3 === "string"){
+if(!(formats0.validate(data3))){
+const err11 = {instancePath:instancePath+"/at",schemaPath:"#/$defs/Timestamp/format",keyword:"format",params:{format: "date-time"},message:"must match format \""+"date-time"+"\""};
+if(vErrors === null){
+vErrors = [err11];
+}
+else {
+vErrors.push(err11);
+}
+errors++;
+}
+}
+else {
+const err12 = {instancePath:instancePath+"/at",schemaPath:"#/$defs/Timestamp/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err12];
+}
+else {
+vErrors.push(err12);
+}
+errors++;
+}
+}
+}
+else {
+const err13 = {instancePath,schemaPath:"#/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err13];
+}
+else {
+vErrors.push(err13);
+}
+errors++;
+}
+validate308.errors = vErrors;
+return errors === 0;
+}
+validate308.evaluated = {"props":true,"dynamicProps":false,"dynamicItems":false};
+
+const pattern416 = new RegExp("^[A-Za-z0-9_-]{1,64}$", "u");
+const pattern417 = new RegExp("^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$", "u");
 
 function validate277(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}){
 /*# sourceURL="https://cloudhal.dev/schemas/v1/live-frame.schema.json" */;
@@ -56410,14 +57377,165 @@ vErrors.push(err95);
 errors++;
 }
 }
-}
-else {
-const err96 = {instancePath,schemaPath:"#/oneOf/4/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(data.field !== undefined){
+let data41 = data.field;
+if(typeof data41 === "string"){
+if(func2(data41) > 200){
+const err96 = {instancePath:instancePath+"/field",schemaPath:"#/$defs/LiveFieldPath/maxLength",keyword:"maxLength",params:{limit: 200},message:"must NOT have more than 200 characters"};
 if(vErrors === null){
 vErrors = [err96];
 }
 else {
 vErrors.push(err96);
+}
+errors++;
+}
+if(!pattern407.test(data41)){
+const err97 = {instancePath:instancePath+"/field",schemaPath:"#/$defs/LiveFieldPath/pattern",keyword:"pattern",params:{pattern: "^[a-z][A-Za-z0-9]{0,39}(?:\\.[a-z][A-Za-z0-9]{0,39}){0,2}$"},message:"must match pattern \""+"^[a-z][A-Za-z0-9]{0,39}(?:\\.[a-z][A-Za-z0-9]{0,39}){0,2}$"+"\""};
+if(vErrors === null){
+vErrors = [err97];
+}
+else {
+vErrors.push(err97);
+}
+errors++;
+}
+}
+else {
+const err98 = {instancePath:instancePath+"/field",schemaPath:"#/$defs/LiveFieldPath/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err98];
+}
+else {
+vErrors.push(err98);
+}
+errors++;
+}
+}
+if(data.hash !== undefined){
+let data42 = data.hash;
+if(typeof data42 === "string"){
+if(!pattern68.test(data42)){
+const err99 = {instancePath:instancePath+"/hash",schemaPath:"#/$defs/LiveValueHash/pattern",keyword:"pattern",params:{pattern: "^[0-9a-f]{64}$"},message:"must match pattern \""+"^[0-9a-f]{64}$"+"\""};
+if(vErrors === null){
+vErrors = [err99];
+}
+else {
+vErrors.push(err99);
+}
+errors++;
+}
+}
+else {
+const err100 = {instancePath:instancePath+"/hash",schemaPath:"#/$defs/LiveValueHash/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err100];
+}
+else {
+vErrors.push(err100);
+}
+errors++;
+}
+}
+if(data.fields !== undefined){
+let data43 = data.fields;
+if(Array.isArray(data43)){
+if(data43.length > 100){
+const err101 = {instancePath:instancePath+"/fields",schemaPath:"#/oneOf/4/properties/fields/maxItems",keyword:"maxItems",params:{limit: 100},message:"must NOT have more than 100 items"};
+if(vErrors === null){
+vErrors = [err101];
+}
+else {
+vErrors.push(err101);
+}
+errors++;
+}
+if(data43.length < 1){
+const err102 = {instancePath:instancePath+"/fields",schemaPath:"#/oneOf/4/properties/fields/minItems",keyword:"minItems",params:{limit: 1},message:"must NOT have fewer than 1 items"};
+if(vErrors === null){
+vErrors = [err102];
+}
+else {
+vErrors.push(err102);
+}
+errors++;
+}
+const len8 = data43.length;
+for(let i8=0; i8<len8; i8++){
+let data44 = data43[i8];
+if(typeof data44 === "string"){
+if(func2(data44) > 200){
+const err103 = {instancePath:instancePath+"/fields/" + i8,schemaPath:"#/$defs/LiveFieldPath/maxLength",keyword:"maxLength",params:{limit: 200},message:"must NOT have more than 200 characters"};
+if(vErrors === null){
+vErrors = [err103];
+}
+else {
+vErrors.push(err103);
+}
+errors++;
+}
+if(!pattern407.test(data44)){
+const err104 = {instancePath:instancePath+"/fields/" + i8,schemaPath:"#/$defs/LiveFieldPath/pattern",keyword:"pattern",params:{pattern: "^[a-z][A-Za-z0-9]{0,39}(?:\\.[a-z][A-Za-z0-9]{0,39}){0,2}$"},message:"must match pattern \""+"^[a-z][A-Za-z0-9]{0,39}(?:\\.[a-z][A-Za-z0-9]{0,39}){0,2}$"+"\""};
+if(vErrors === null){
+vErrors = [err104];
+}
+else {
+vErrors.push(err104);
+}
+errors++;
+}
+}
+else {
+const err105 = {instancePath:instancePath+"/fields/" + i8,schemaPath:"#/$defs/LiveFieldPath/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err105];
+}
+else {
+vErrors.push(err105);
+}
+errors++;
+}
+}
+let i9 = data43.length;
+let j0;
+if(i9 > 1){
+outer0:
+for(;i9--;){
+for(j0 = i9; j0--;){
+if(func0(data43[i9], data43[j0])){
+const err106 = {instancePath:instancePath+"/fields",schemaPath:"#/oneOf/4/properties/fields/uniqueItems",keyword:"uniqueItems",params:{i: i9, j: j0},message:"must NOT have duplicate items (items ## "+j0+" and "+i9+" are identical)"};
+if(vErrors === null){
+vErrors = [err106];
+}
+else {
+vErrors.push(err106);
+}
+errors++;
+break outer0;
+}
+}
+}
+}
+}
+else {
+const err107 = {instancePath:instancePath+"/fields",schemaPath:"#/oneOf/4/properties/fields/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(vErrors === null){
+vErrors = [err107];
+}
+else {
+vErrors.push(err107);
+}
+errors++;
+}
+}
+}
+else {
+const err108 = {instancePath,schemaPath:"#/oneOf/4/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err108];
+}
+else {
+vErrors.push(err108);
 }
 errors++;
 }
@@ -56434,148 +57552,148 @@ if(props0 !== true){
 props0 = true;
 }
 }
-const _errs106 = errors;
+const _errs117 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.schemaVersion === undefined){
-const err97 = {instancePath,schemaPath:"#/oneOf/5/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
+const err109 = {instancePath,schemaPath:"#/oneOf/5/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
 if(vErrors === null){
-vErrors = [err97];
+vErrors = [err109];
 }
 else {
-vErrors.push(err97);
+vErrors.push(err109);
 }
 errors++;
 }
 if(data.kind === undefined){
-const err98 = {instancePath,schemaPath:"#/oneOf/5/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
+const err110 = {instancePath,schemaPath:"#/oneOf/5/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
 if(vErrors === null){
-vErrors = [err98];
+vErrors = [err110];
 }
 else {
-vErrors.push(err98);
+vErrors.push(err110);
 }
 errors++;
 }
 if(data.event === undefined){
-const err99 = {instancePath,schemaPath:"#/oneOf/5/required",keyword:"required",params:{missingProperty: "event"},message:"must have required property '"+"event"+"'"};
+const err111 = {instancePath,schemaPath:"#/oneOf/5/required",keyword:"required",params:{missingProperty: "event"},message:"must have required property '"+"event"+"'"};
 if(vErrors === null){
-vErrors = [err99];
+vErrors = [err111];
 }
 else {
-vErrors.push(err99);
+vErrors.push(err111);
 }
 errors++;
 }
 for(const key5 in data){
 if(!((((key5 === "schemaVersion") || (key5 === "kind")) || (key5 === "seq")) || (key5 === "event"))){
-const err100 = {instancePath,schemaPath:"#/oneOf/5/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key5},message:"must NOT have additional properties"};
+const err112 = {instancePath,schemaPath:"#/oneOf/5/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key5},message:"must NOT have additional properties"};
 if(vErrors === null){
-vErrors = [err100];
+vErrors = [err112];
 }
 else {
-vErrors.push(err100);
+vErrors.push(err112);
 }
 errors++;
 }
 }
 if(data.schemaVersion !== undefined){
-let data41 = data.schemaVersion;
-if(!(((typeof data41 == "number") && (!(data41 % 1) && !isNaN(data41))) && (isFinite(data41)))){
-const err101 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+let data45 = data.schemaVersion;
+if(!(((typeof data45 == "number") && (!(data45 % 1) && !isNaN(data45))) && (isFinite(data45)))){
+const err113 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
-vErrors = [err101];
+vErrors = [err113];
 }
 else {
-vErrors.push(err101);
+vErrors.push(err113);
 }
 errors++;
 }
-if(!(data41 === 1)){
-const err102 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
+if(!(data45 === 1)){
+const err114 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
-vErrors = [err102];
+vErrors = [err114];
 }
 else {
-vErrors.push(err102);
+vErrors.push(err114);
 }
 errors++;
 }
 }
 if(data.kind !== undefined){
-let data42 = data.kind;
-if(typeof data42 !== "string"){
-const err103 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/5/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
+let data46 = data.kind;
+if(typeof data46 !== "string"){
+const err115 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/5/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err103];
+vErrors = [err115];
 }
 else {
-vErrors.push(err103);
+vErrors.push(err115);
 }
 errors++;
 }
-if(!(data42 === "build")){
-const err104 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/5/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[5].properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(!(data46 === "build")){
+const err116 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/5/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[5].properties.kind.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
-vErrors = [err104];
+vErrors = [err116];
 }
 else {
-vErrors.push(err104);
+vErrors.push(err116);
 }
 errors++;
 }
 }
 if(data.seq !== undefined){
-let data43 = data.seq;
-if(!(((typeof data43 == "number") && (!(data43 % 1) && !isNaN(data43))) && (isFinite(data43)))){
-const err105 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+let data47 = data.seq;
+if(!(((typeof data47 == "number") && (!(data47 % 1) && !isNaN(data47))) && (isFinite(data47)))){
+const err117 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
-vErrors = [err105];
+vErrors = [err117];
 }
 else {
-vErrors.push(err105);
+vErrors.push(err117);
 }
 errors++;
 }
-if((typeof data43 == "number") && (isFinite(data43))){
-if(data43 < 0 || isNaN(data43)){
-const err106 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if((typeof data47 == "number") && (isFinite(data47))){
+if(data47 < 0 || isNaN(data47)){
+const err118 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
 if(vErrors === null){
-vErrors = [err106];
+vErrors = [err118];
 }
 else {
-vErrors.push(err106);
+vErrors.push(err118);
 }
 errors++;
 }
 }
 }
 if(data.event !== undefined){
-let data44 = data.event;
-if(data44 && typeof data44 == "object" && !Array.isArray(data44)){
+let data48 = data.event;
+if(data48 && typeof data48 == "object" && !Array.isArray(data48)){
 }
 else {
-const err107 = {instancePath:instancePath+"/event",schemaPath:"#/oneOf/5/properties/event/type",keyword:"type",params:{type: "object"},message:"must be object"};
+const err119 = {instancePath:instancePath+"/event",schemaPath:"#/oneOf/5/properties/event/type",keyword:"type",params:{type: "object"},message:"must be object"};
 if(vErrors === null){
-vErrors = [err107];
+vErrors = [err119];
 }
 else {
-vErrors.push(err107);
+vErrors.push(err119);
 }
 errors++;
 }
 }
 }
 else {
-const err108 = {instancePath,schemaPath:"#/oneOf/5/type",keyword:"type",params:{type: "object"},message:"must be object"};
+const err120 = {instancePath,schemaPath:"#/oneOf/5/type",keyword:"type",params:{type: "object"},message:"must be object"};
 if(vErrors === null){
-vErrors = [err108];
+vErrors = [err120];
 }
 else {
-vErrors.push(err108);
+vErrors.push(err120);
 }
 errors++;
 }
-var _valid0 = _errs106 === errors;
+var _valid0 = _errs117 === errors;
 if(_valid0 && valid0){
 valid0 = false;
 passing0 = [passing0, 5];
@@ -56588,141 +57706,10 @@ if(props0 !== true){
 props0 = true;
 }
 }
-const _errs120 = errors;
+const _errs131 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.schemaVersion === undefined){
-const err109 = {instancePath,schemaPath:"#/oneOf/6/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
-if(vErrors === null){
-vErrors = [err109];
-}
-else {
-vErrors.push(err109);
-}
-errors++;
-}
-if(data.kind === undefined){
-const err110 = {instancePath,schemaPath:"#/oneOf/6/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
-if(vErrors === null){
-vErrors = [err110];
-}
-else {
-vErrors.push(err110);
-}
-errors++;
-}
-if(data.scope === undefined){
-const err111 = {instancePath,schemaPath:"#/oneOf/6/required",keyword:"required",params:{missingProperty: "scope"},message:"must have required property '"+"scope"+"'"};
-if(vErrors === null){
-vErrors = [err111];
-}
-else {
-vErrors.push(err111);
-}
-errors++;
-}
-if(data.intent === undefined){
-const err112 = {instancePath,schemaPath:"#/oneOf/6/required",keyword:"required",params:{missingProperty: "intent"},message:"must have required property '"+"intent"+"'"};
-if(vErrors === null){
-vErrors = [err112];
-}
-else {
-vErrors.push(err112);
-}
-errors++;
-}
-if(data.mode === undefined){
-const err113 = {instancePath,schemaPath:"#/oneOf/6/required",keyword:"required",params:{missingProperty: "mode"},message:"must have required property '"+"mode"+"'"};
-if(vErrors === null){
-vErrors = [err113];
-}
-else {
-vErrors.push(err113);
-}
-errors++;
-}
-if(data.ttlSec === undefined){
-const err114 = {instancePath,schemaPath:"#/oneOf/6/required",keyword:"required",params:{missingProperty: "ttlSec"},message:"must have required property '"+"ttlSec"+"'"};
-if(vErrors === null){
-vErrors = [err114];
-}
-else {
-vErrors.push(err114);
-}
-errors++;
-}
-for(const key6 in data){
-if(!((((((key6 === "schemaVersion") || (key6 === "kind")) || (key6 === "scope")) || (key6 === "intent")) || (key6 === "mode")) || (key6 === "ttlSec"))){
-const err115 = {instancePath,schemaPath:"#/oneOf/6/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key6},message:"must NOT have additional properties"};
-if(vErrors === null){
-vErrors = [err115];
-}
-else {
-vErrors.push(err115);
-}
-errors++;
-}
-}
-if(data.schemaVersion !== undefined){
-let data45 = data.schemaVersion;
-if(!(((typeof data45 == "number") && (!(data45 % 1) && !isNaN(data45))) && (isFinite(data45)))){
-const err116 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
-if(vErrors === null){
-vErrors = [err116];
-}
-else {
-vErrors.push(err116);
-}
-errors++;
-}
-if(!(data45 === 1)){
-const err117 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
-if(vErrors === null){
-vErrors = [err117];
-}
-else {
-vErrors.push(err117);
-}
-errors++;
-}
-}
-if(data.kind !== undefined){
-let data46 = data.kind;
-if(typeof data46 !== "string"){
-const err118 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/6/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err118];
-}
-else {
-vErrors.push(err118);
-}
-errors++;
-}
-if(!(data46 === "claim")){
-const err119 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/6/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[6].properties.kind.enum},message:"must be equal to one of the allowed values"};
-if(vErrors === null){
-vErrors = [err119];
-}
-else {
-vErrors.push(err119);
-}
-errors++;
-}
-}
-if(data.scope !== undefined){
-let data47 = data.scope;
-if(Array.isArray(data47)){
-if(data47.length > 50){
-const err120 = {instancePath:instancePath+"/scope",schemaPath:"#/oneOf/6/properties/scope/maxItems",keyword:"maxItems",params:{limit: 50},message:"must NOT have more than 50 items"};
-if(vErrors === null){
-vErrors = [err120];
-}
-else {
-vErrors.push(err120);
-}
-errors++;
-}
-if(data47.length < 1){
-const err121 = {instancePath:instancePath+"/scope",schemaPath:"#/oneOf/6/properties/scope/minItems",keyword:"minItems",params:{limit: 1},message:"must NOT have fewer than 1 items"};
+const err121 = {instancePath,schemaPath:"#/oneOf/6/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
 if(vErrors === null){
 vErrors = [err121];
 }
@@ -56731,16 +57718,8 @@ vErrors.push(err121);
 }
 errors++;
 }
-const len8 = data47.length;
-for(let i8=0; i8<len8; i8++){
-if(!(validate278(data47[i8], {instancePath:instancePath+"/scope/" + i8,parentData:data47,parentDataProperty:i8,rootData,dynamicAnchors}))){
-vErrors = vErrors === null ? validate278.errors : vErrors.concat(validate278.errors);
-errors = vErrors.length;
-}
-}
-}
-else {
-const err122 = {instancePath:instancePath+"/scope",schemaPath:"#/oneOf/6/properties/scope/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(data.kind === undefined){
+const err122 = {instancePath,schemaPath:"#/oneOf/6/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
 if(vErrors === null){
 vErrors = [err122];
 }
@@ -56749,12 +57728,8 @@ vErrors.push(err122);
 }
 errors++;
 }
-}
-if(data.intent !== undefined){
-let data49 = data.intent;
-if(typeof data49 === "string"){
-if(func2(data49) > 280){
-const err123 = {instancePath:instancePath+"/intent",schemaPath:"#/$defs/LiveIntent/maxLength",keyword:"maxLength",params:{limit: 280},message:"must NOT have more than 280 characters"};
+if(data.scope === undefined){
+const err123 = {instancePath,schemaPath:"#/oneOf/6/required",keyword:"required",params:{missingProperty: "scope"},message:"must have required property '"+"scope"+"'"};
 if(vErrors === null){
 vErrors = [err123];
 }
@@ -56763,8 +57738,8 @@ vErrors.push(err123);
 }
 errors++;
 }
-if(!pattern291.test(data49)){
-const err124 = {instancePath:instancePath+"/intent",schemaPath:"#/$defs/LiveIntent/pattern",keyword:"pattern",params:{pattern: "^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"},message:"must match pattern \""+"^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"+"\""};
+if(data.intent === undefined){
+const err124 = {instancePath,schemaPath:"#/oneOf/6/required",keyword:"required",params:{missingProperty: "intent"},message:"must have required property '"+"intent"+"'"};
 if(vErrors === null){
 vErrors = [err124];
 }
@@ -56773,9 +57748,8 @@ vErrors.push(err124);
 }
 errors++;
 }
-}
-else {
-const err125 = {instancePath:instancePath+"/intent",schemaPath:"#/$defs/LiveIntent/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.mode === undefined){
+const err125 = {instancePath,schemaPath:"#/oneOf/6/required",keyword:"required",params:{missingProperty: "mode"},message:"must have required property '"+"mode"+"'"};
 if(vErrors === null){
 vErrors = [err125];
 }
@@ -56784,11 +57758,8 @@ vErrors.push(err125);
 }
 errors++;
 }
-}
-if(data.mode !== undefined){
-let data50 = data.mode;
-if(typeof data50 !== "string"){
-const err126 = {instancePath:instancePath+"/mode",schemaPath:"#/oneOf/6/properties/mode/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.ttlSec === undefined){
+const err126 = {instancePath,schemaPath:"#/oneOf/6/required",keyword:"required",params:{missingProperty: "ttlSec"},message:"must have required property '"+"ttlSec"+"'"};
 if(vErrors === null){
 vErrors = [err126];
 }
@@ -56797,8 +57768,9 @@ vErrors.push(err126);
 }
 errors++;
 }
-if(!((data50 === "soft") || (data50 === "exclusive"))){
-const err127 = {instancePath:instancePath+"/mode",schemaPath:"#/oneOf/6/properties/mode/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[6].properties.mode.enum},message:"must be equal to one of the allowed values"};
+for(const key6 in data){
+if(!((((((key6 === "schemaVersion") || (key6 === "kind")) || (key6 === "scope")) || (key6 === "intent")) || (key6 === "mode")) || (key6 === "ttlSec"))){
+const err127 = {instancePath,schemaPath:"#/oneOf/6/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key6},message:"must NOT have additional properties"};
 if(vErrors === null){
 vErrors = [err127];
 }
@@ -56808,10 +57780,10 @@ vErrors.push(err127);
 errors++;
 }
 }
-if(data.ttlSec !== undefined){
-let data51 = data.ttlSec;
-if(!(((typeof data51 == "number") && (!(data51 % 1) && !isNaN(data51))) && (isFinite(data51)))){
-const err128 = {instancePath:instancePath+"/ttlSec",schemaPath:"#/oneOf/6/properties/ttlSec/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(data.schemaVersion !== undefined){
+let data49 = data.schemaVersion;
+if(!(((typeof data49 == "number") && (!(data49 % 1) && !isNaN(data49))) && (isFinite(data49)))){
+const err128 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
 vErrors = [err128];
 }
@@ -56820,9 +57792,8 @@ vErrors.push(err128);
 }
 errors++;
 }
-if((typeof data51 == "number") && (isFinite(data51))){
-if(data51 > 900 || isNaN(data51)){
-const err129 = {instancePath:instancePath+"/ttlSec",schemaPath:"#/oneOf/6/properties/ttlSec/maximum",keyword:"maximum",params:{comparison: "<=", limit: 900},message:"must be <= 900"};
+if(!(data49 === 1)){
+const err129 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
 vErrors = [err129];
 }
@@ -56831,8 +57802,11 @@ vErrors.push(err129);
 }
 errors++;
 }
-if(data51 < 1 || isNaN(data51)){
-const err130 = {instancePath:instancePath+"/ttlSec",schemaPath:"#/oneOf/6/properties/ttlSec/minimum",keyword:"minimum",params:{comparison: ">=", limit: 1},message:"must be >= 1"};
+}
+if(data.kind !== undefined){
+let data50 = data.kind;
+if(typeof data50 !== "string"){
+const err130 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/6/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
 vErrors = [err130];
 }
@@ -56841,11 +57815,8 @@ vErrors.push(err130);
 }
 errors++;
 }
-}
-}
-}
-else {
-const err131 = {instancePath,schemaPath:"#/oneOf/6/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(!(data50 === "claim")){
+const err131 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/6/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[6].properties.kind.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
 vErrors = [err131];
 }
@@ -56854,7 +57825,154 @@ vErrors.push(err131);
 }
 errors++;
 }
-var _valid0 = _errs120 === errors;
+}
+if(data.scope !== undefined){
+let data51 = data.scope;
+if(Array.isArray(data51)){
+if(data51.length > 50){
+const err132 = {instancePath:instancePath+"/scope",schemaPath:"#/oneOf/6/properties/scope/maxItems",keyword:"maxItems",params:{limit: 50},message:"must NOT have more than 50 items"};
+if(vErrors === null){
+vErrors = [err132];
+}
+else {
+vErrors.push(err132);
+}
+errors++;
+}
+if(data51.length < 1){
+const err133 = {instancePath:instancePath+"/scope",schemaPath:"#/oneOf/6/properties/scope/minItems",keyword:"minItems",params:{limit: 1},message:"must NOT have fewer than 1 items"};
+if(vErrors === null){
+vErrors = [err133];
+}
+else {
+vErrors.push(err133);
+}
+errors++;
+}
+const len9 = data51.length;
+for(let i10=0; i10<len9; i10++){
+if(!(validate278(data51[i10], {instancePath:instancePath+"/scope/" + i10,parentData:data51,parentDataProperty:i10,rootData,dynamicAnchors}))){
+vErrors = vErrors === null ? validate278.errors : vErrors.concat(validate278.errors);
+errors = vErrors.length;
+}
+}
+}
+else {
+const err134 = {instancePath:instancePath+"/scope",schemaPath:"#/oneOf/6/properties/scope/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(vErrors === null){
+vErrors = [err134];
+}
+else {
+vErrors.push(err134);
+}
+errors++;
+}
+}
+if(data.intent !== undefined){
+let data53 = data.intent;
+if(typeof data53 === "string"){
+if(func2(data53) > 280){
+const err135 = {instancePath:instancePath+"/intent",schemaPath:"#/$defs/LiveIntent/maxLength",keyword:"maxLength",params:{limit: 280},message:"must NOT have more than 280 characters"};
+if(vErrors === null){
+vErrors = [err135];
+}
+else {
+vErrors.push(err135);
+}
+errors++;
+}
+if(!pattern291.test(data53)){
+const err136 = {instancePath:instancePath+"/intent",schemaPath:"#/$defs/LiveIntent/pattern",keyword:"pattern",params:{pattern: "^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"},message:"must match pattern \""+"^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"+"\""};
+if(vErrors === null){
+vErrors = [err136];
+}
+else {
+vErrors.push(err136);
+}
+errors++;
+}
+}
+else {
+const err137 = {instancePath:instancePath+"/intent",schemaPath:"#/$defs/LiveIntent/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err137];
+}
+else {
+vErrors.push(err137);
+}
+errors++;
+}
+}
+if(data.mode !== undefined){
+let data54 = data.mode;
+if(typeof data54 !== "string"){
+const err138 = {instancePath:instancePath+"/mode",schemaPath:"#/oneOf/6/properties/mode/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err138];
+}
+else {
+vErrors.push(err138);
+}
+errors++;
+}
+if(!((data54 === "soft") || (data54 === "exclusive"))){
+const err139 = {instancePath:instancePath+"/mode",schemaPath:"#/oneOf/6/properties/mode/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[6].properties.mode.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err139];
+}
+else {
+vErrors.push(err139);
+}
+errors++;
+}
+}
+if(data.ttlSec !== undefined){
+let data55 = data.ttlSec;
+if(!(((typeof data55 == "number") && (!(data55 % 1) && !isNaN(data55))) && (isFinite(data55)))){
+const err140 = {instancePath:instancePath+"/ttlSec",schemaPath:"#/oneOf/6/properties/ttlSec/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err140];
+}
+else {
+vErrors.push(err140);
+}
+errors++;
+}
+if((typeof data55 == "number") && (isFinite(data55))){
+if(data55 > 900 || isNaN(data55)){
+const err141 = {instancePath:instancePath+"/ttlSec",schemaPath:"#/oneOf/6/properties/ttlSec/maximum",keyword:"maximum",params:{comparison: "<=", limit: 900},message:"must be <= 900"};
+if(vErrors === null){
+vErrors = [err141];
+}
+else {
+vErrors.push(err141);
+}
+errors++;
+}
+if(data55 < 1 || isNaN(data55)){
+const err142 = {instancePath:instancePath+"/ttlSec",schemaPath:"#/oneOf/6/properties/ttlSec/minimum",keyword:"minimum",params:{comparison: ">=", limit: 1},message:"must be >= 1"};
+if(vErrors === null){
+vErrors = [err142];
+}
+else {
+vErrors.push(err142);
+}
+errors++;
+}
+}
+}
+}
+else {
+const err143 = {instancePath,schemaPath:"#/oneOf/6/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err143];
+}
+else {
+vErrors.push(err143);
+}
+errors++;
+}
+var _valid0 = _errs131 === errors;
 if(_valid0 && valid0){
 valid0 = false;
 passing0 = [passing0, 6];
@@ -56867,133 +57985,133 @@ if(props0 !== true){
 props0 = true;
 }
 }
-const _errs138 = errors;
+const _errs149 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.schemaVersion === undefined){
-const err132 = {instancePath,schemaPath:"#/oneOf/7/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
+const err144 = {instancePath,schemaPath:"#/oneOf/7/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
 if(vErrors === null){
-vErrors = [err132];
+vErrors = [err144];
 }
 else {
-vErrors.push(err132);
+vErrors.push(err144);
 }
 errors++;
 }
 if(data.kind === undefined){
-const err133 = {instancePath,schemaPath:"#/oneOf/7/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
+const err145 = {instancePath,schemaPath:"#/oneOf/7/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
 if(vErrors === null){
-vErrors = [err133];
+vErrors = [err145];
 }
 else {
-vErrors.push(err133);
+vErrors.push(err145);
 }
 errors++;
 }
 if(data.claimId === undefined){
-const err134 = {instancePath,schemaPath:"#/oneOf/7/required",keyword:"required",params:{missingProperty: "claimId"},message:"must have required property '"+"claimId"+"'"};
+const err146 = {instancePath,schemaPath:"#/oneOf/7/required",keyword:"required",params:{missingProperty: "claimId"},message:"must have required property '"+"claimId"+"'"};
 if(vErrors === null){
-vErrors = [err134];
+vErrors = [err146];
 }
 else {
-vErrors.push(err134);
+vErrors.push(err146);
 }
 errors++;
 }
 for(const key7 in data){
 if(!(((key7 === "schemaVersion") || (key7 === "kind")) || (key7 === "claimId"))){
-const err135 = {instancePath,schemaPath:"#/oneOf/7/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key7},message:"must NOT have additional properties"};
+const err147 = {instancePath,schemaPath:"#/oneOf/7/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key7},message:"must NOT have additional properties"};
 if(vErrors === null){
-vErrors = [err135];
+vErrors = [err147];
 }
 else {
-vErrors.push(err135);
+vErrors.push(err147);
 }
 errors++;
 }
 }
 if(data.schemaVersion !== undefined){
-let data52 = data.schemaVersion;
-if(!(((typeof data52 == "number") && (!(data52 % 1) && !isNaN(data52))) && (isFinite(data52)))){
-const err136 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+let data56 = data.schemaVersion;
+if(!(((typeof data56 == "number") && (!(data56 % 1) && !isNaN(data56))) && (isFinite(data56)))){
+const err148 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
-vErrors = [err136];
+vErrors = [err148];
 }
 else {
-vErrors.push(err136);
+vErrors.push(err148);
 }
 errors++;
 }
-if(!(data52 === 1)){
-const err137 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
+if(!(data56 === 1)){
+const err149 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
-vErrors = [err137];
+vErrors = [err149];
 }
 else {
-vErrors.push(err137);
+vErrors.push(err149);
 }
 errors++;
 }
 }
 if(data.kind !== undefined){
-let data53 = data.kind;
-if(typeof data53 !== "string"){
-const err138 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/7/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
+let data57 = data.kind;
+if(typeof data57 !== "string"){
+const err150 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/7/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err138];
+vErrors = [err150];
 }
 else {
-vErrors.push(err138);
+vErrors.push(err150);
 }
 errors++;
 }
-if(!(data53 === "release")){
-const err139 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/7/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[7].properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(!(data57 === "release")){
+const err151 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/7/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[7].properties.kind.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
-vErrors = [err139];
+vErrors = [err151];
 }
 else {
-vErrors.push(err139);
+vErrors.push(err151);
 }
 errors++;
 }
 }
 if(data.claimId !== undefined){
-let data54 = data.claimId;
-if(typeof data54 === "string"){
-if(!pattern393.test(data54)){
-const err140 = {instancePath:instancePath+"/claimId",schemaPath:"#/$defs/LiveClaimId/pattern",keyword:"pattern",params:{pattern: "^clm_[0-9A-Za-z]{8,24}$"},message:"must match pattern \""+"^clm_[0-9A-Za-z]{8,24}$"+"\""};
+let data58 = data.claimId;
+if(typeof data58 === "string"){
+if(!pattern393.test(data58)){
+const err152 = {instancePath:instancePath+"/claimId",schemaPath:"#/$defs/LiveClaimId/pattern",keyword:"pattern",params:{pattern: "^clm_[0-9A-Za-z]{8,24}$"},message:"must match pattern \""+"^clm_[0-9A-Za-z]{8,24}$"+"\""};
 if(vErrors === null){
-vErrors = [err140];
+vErrors = [err152];
 }
 else {
-vErrors.push(err140);
+vErrors.push(err152);
 }
 errors++;
 }
 }
 else {
-const err141 = {instancePath:instancePath+"/claimId",schemaPath:"#/$defs/LiveClaimId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+const err153 = {instancePath:instancePath+"/claimId",schemaPath:"#/$defs/LiveClaimId/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err141];
+vErrors = [err153];
 }
 else {
-vErrors.push(err141);
+vErrors.push(err153);
 }
 errors++;
 }
 }
 }
 else {
-const err142 = {instancePath,schemaPath:"#/oneOf/7/type",keyword:"type",params:{type: "object"},message:"must be object"};
+const err154 = {instancePath,schemaPath:"#/oneOf/7/type",keyword:"type",params:{type: "object"},message:"must be object"};
 if(vErrors === null){
-vErrors = [err142];
+vErrors = [err154];
 }
 else {
-vErrors.push(err142);
+vErrors.push(err154);
 }
 errors++;
 }
-var _valid0 = _errs138 === errors;
+var _valid0 = _errs149 === errors;
 if(_valid0 && valid0){
 valid0 = false;
 passing0 = [passing0, 7];
@@ -57006,133 +58124,133 @@ if(props0 !== true){
 props0 = true;
 }
 }
-const _errs149 = errors;
+const _errs160 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.schemaVersion === undefined){
-const err143 = {instancePath,schemaPath:"#/oneOf/8/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
+const err155 = {instancePath,schemaPath:"#/oneOf/8/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
 if(vErrors === null){
-vErrors = [err143];
+vErrors = [err155];
 }
 else {
-vErrors.push(err143);
+vErrors.push(err155);
 }
 errors++;
 }
 if(data.kind === undefined){
-const err144 = {instancePath,schemaPath:"#/oneOf/8/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
+const err156 = {instancePath,schemaPath:"#/oneOf/8/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
 if(vErrors === null){
-vErrors = [err144];
+vErrors = [err156];
 }
 else {
-vErrors.push(err144);
+vErrors.push(err156);
 }
 errors++;
 }
 if(data.claimId === undefined){
-const err145 = {instancePath,schemaPath:"#/oneOf/8/required",keyword:"required",params:{missingProperty: "claimId"},message:"must have required property '"+"claimId"+"'"};
+const err157 = {instancePath,schemaPath:"#/oneOf/8/required",keyword:"required",params:{missingProperty: "claimId"},message:"must have required property '"+"claimId"+"'"};
 if(vErrors === null){
-vErrors = [err145];
+vErrors = [err157];
 }
 else {
-vErrors.push(err145);
+vErrors.push(err157);
 }
 errors++;
 }
 for(const key8 in data){
 if(!(((key8 === "schemaVersion") || (key8 === "kind")) || (key8 === "claimId"))){
-const err146 = {instancePath,schemaPath:"#/oneOf/8/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key8},message:"must NOT have additional properties"};
+const err158 = {instancePath,schemaPath:"#/oneOf/8/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key8},message:"must NOT have additional properties"};
 if(vErrors === null){
-vErrors = [err146];
+vErrors = [err158];
 }
 else {
-vErrors.push(err146);
+vErrors.push(err158);
 }
 errors++;
 }
 }
 if(data.schemaVersion !== undefined){
-let data55 = data.schemaVersion;
-if(!(((typeof data55 == "number") && (!(data55 % 1) && !isNaN(data55))) && (isFinite(data55)))){
-const err147 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+let data59 = data.schemaVersion;
+if(!(((typeof data59 == "number") && (!(data59 % 1) && !isNaN(data59))) && (isFinite(data59)))){
+const err159 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
-vErrors = [err147];
+vErrors = [err159];
 }
 else {
-vErrors.push(err147);
+vErrors.push(err159);
 }
 errors++;
 }
-if(!(data55 === 1)){
-const err148 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
+if(!(data59 === 1)){
+const err160 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
-vErrors = [err148];
+vErrors = [err160];
 }
 else {
-vErrors.push(err148);
+vErrors.push(err160);
 }
 errors++;
 }
 }
 if(data.kind !== undefined){
-let data56 = data.kind;
-if(typeof data56 !== "string"){
-const err149 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/8/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
+let data60 = data.kind;
+if(typeof data60 !== "string"){
+const err161 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/8/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err149];
+vErrors = [err161];
 }
 else {
-vErrors.push(err149);
+vErrors.push(err161);
 }
 errors++;
 }
-if(!(data56 === "takeover")){
-const err150 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/8/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[8].properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(!(data60 === "takeover")){
+const err162 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/8/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[8].properties.kind.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
-vErrors = [err150];
+vErrors = [err162];
 }
 else {
-vErrors.push(err150);
+vErrors.push(err162);
 }
 errors++;
 }
 }
 if(data.claimId !== undefined){
-let data57 = data.claimId;
-if(typeof data57 === "string"){
-if(!pattern393.test(data57)){
-const err151 = {instancePath:instancePath+"/claimId",schemaPath:"#/$defs/LiveClaimId/pattern",keyword:"pattern",params:{pattern: "^clm_[0-9A-Za-z]{8,24}$"},message:"must match pattern \""+"^clm_[0-9A-Za-z]{8,24}$"+"\""};
+let data61 = data.claimId;
+if(typeof data61 === "string"){
+if(!pattern393.test(data61)){
+const err163 = {instancePath:instancePath+"/claimId",schemaPath:"#/$defs/LiveClaimId/pattern",keyword:"pattern",params:{pattern: "^clm_[0-9A-Za-z]{8,24}$"},message:"must match pattern \""+"^clm_[0-9A-Za-z]{8,24}$"+"\""};
 if(vErrors === null){
-vErrors = [err151];
+vErrors = [err163];
 }
 else {
-vErrors.push(err151);
+vErrors.push(err163);
 }
 errors++;
 }
 }
 else {
-const err152 = {instancePath:instancePath+"/claimId",schemaPath:"#/$defs/LiveClaimId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+const err164 = {instancePath:instancePath+"/claimId",schemaPath:"#/$defs/LiveClaimId/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err152];
+vErrors = [err164];
 }
 else {
-vErrors.push(err152);
+vErrors.push(err164);
 }
 errors++;
 }
 }
 }
 else {
-const err153 = {instancePath,schemaPath:"#/oneOf/8/type",keyword:"type",params:{type: "object"},message:"must be object"};
+const err165 = {instancePath,schemaPath:"#/oneOf/8/type",keyword:"type",params:{type: "object"},message:"must be object"};
 if(vErrors === null){
-vErrors = [err153];
+vErrors = [err165];
 }
 else {
-vErrors.push(err153);
+vErrors.push(err165);
 }
 errors++;
 }
-var _valid0 = _errs149 === errors;
+var _valid0 = _errs160 === errors;
 if(_valid0 && valid0){
 valid0 = false;
 passing0 = [passing0, 8];
@@ -57145,133 +58263,133 @@ if(props0 !== true){
 props0 = true;
 }
 }
-const _errs160 = errors;
+const _errs171 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.schemaVersion === undefined){
-const err154 = {instancePath,schemaPath:"#/oneOf/9/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
+const err166 = {instancePath,schemaPath:"#/oneOf/9/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
 if(vErrors === null){
-vErrors = [err154];
+vErrors = [err166];
 }
 else {
-vErrors.push(err154);
+vErrors.push(err166);
 }
 errors++;
 }
 if(data.kind === undefined){
-const err155 = {instancePath,schemaPath:"#/oneOf/9/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
+const err167 = {instancePath,schemaPath:"#/oneOf/9/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
 if(vErrors === null){
-vErrors = [err155];
+vErrors = [err167];
 }
 else {
-vErrors.push(err155);
+vErrors.push(err167);
 }
 errors++;
 }
 if(data.runId === undefined){
-const err156 = {instancePath,schemaPath:"#/oneOf/9/required",keyword:"required",params:{missingProperty: "runId"},message:"must have required property '"+"runId"+"'"};
+const err168 = {instancePath,schemaPath:"#/oneOf/9/required",keyword:"required",params:{missingProperty: "runId"},message:"must have required property '"+"runId"+"'"};
 if(vErrors === null){
-vErrors = [err156];
+vErrors = [err168];
 }
 else {
-vErrors.push(err156);
+vErrors.push(err168);
 }
 errors++;
 }
 for(const key9 in data){
 if(!(((key9 === "schemaVersion") || (key9 === "kind")) || (key9 === "runId"))){
-const err157 = {instancePath,schemaPath:"#/oneOf/9/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key9},message:"must NOT have additional properties"};
+const err169 = {instancePath,schemaPath:"#/oneOf/9/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key9},message:"must NOT have additional properties"};
 if(vErrors === null){
-vErrors = [err157];
+vErrors = [err169];
 }
 else {
-vErrors.push(err157);
+vErrors.push(err169);
 }
 errors++;
 }
 }
 if(data.schemaVersion !== undefined){
-let data58 = data.schemaVersion;
-if(!(((typeof data58 == "number") && (!(data58 % 1) && !isNaN(data58))) && (isFinite(data58)))){
-const err158 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+let data62 = data.schemaVersion;
+if(!(((typeof data62 == "number") && (!(data62 % 1) && !isNaN(data62))) && (isFinite(data62)))){
+const err170 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
-vErrors = [err158];
+vErrors = [err170];
 }
 else {
-vErrors.push(err158);
+vErrors.push(err170);
 }
 errors++;
 }
-if(!(data58 === 1)){
-const err159 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
+if(!(data62 === 1)){
+const err171 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
-vErrors = [err159];
+vErrors = [err171];
 }
 else {
-vErrors.push(err159);
+vErrors.push(err171);
 }
 errors++;
 }
 }
 if(data.kind !== undefined){
-let data59 = data.kind;
-if(typeof data59 !== "string"){
-const err160 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/9/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
+let data63 = data.kind;
+if(typeof data63 !== "string"){
+const err172 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/9/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err160];
+vErrors = [err172];
 }
 else {
-vErrors.push(err160);
+vErrors.push(err172);
 }
 errors++;
 }
-if(!(data59 === "stop")){
-const err161 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/9/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[9].properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(!(data63 === "stop")){
+const err173 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/9/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[9].properties.kind.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
-vErrors = [err161];
+vErrors = [err173];
 }
 else {
-vErrors.push(err161);
+vErrors.push(err173);
 }
 errors++;
 }
 }
 if(data.runId !== undefined){
-let data60 = data.runId;
-if(typeof data60 === "string"){
-if(!pattern302.test(data60)){
-const err162 = {instancePath:instancePath+"/runId",schemaPath:"#/$defs/LiveRunId/pattern",keyword:"pattern",params:{pattern: "^run_[A-Za-z0-9]{6,32}$"},message:"must match pattern \""+"^run_[A-Za-z0-9]{6,32}$"+"\""};
+let data64 = data.runId;
+if(typeof data64 === "string"){
+if(!pattern302.test(data64)){
+const err174 = {instancePath:instancePath+"/runId",schemaPath:"#/$defs/LiveRunId/pattern",keyword:"pattern",params:{pattern: "^run_[A-Za-z0-9]{6,32}$"},message:"must match pattern \""+"^run_[A-Za-z0-9]{6,32}$"+"\""};
 if(vErrors === null){
-vErrors = [err162];
+vErrors = [err174];
 }
 else {
-vErrors.push(err162);
+vErrors.push(err174);
 }
 errors++;
 }
 }
 else {
-const err163 = {instancePath:instancePath+"/runId",schemaPath:"#/$defs/LiveRunId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+const err175 = {instancePath:instancePath+"/runId",schemaPath:"#/$defs/LiveRunId/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err163];
+vErrors = [err175];
 }
 else {
-vErrors.push(err163);
+vErrors.push(err175);
 }
 errors++;
 }
 }
 }
 else {
-const err164 = {instancePath,schemaPath:"#/oneOf/9/type",keyword:"type",params:{type: "object"},message:"must be object"};
+const err176 = {instancePath,schemaPath:"#/oneOf/9/type",keyword:"type",params:{type: "object"},message:"must be object"};
 if(vErrors === null){
-vErrors = [err164];
+vErrors = [err176];
 }
 else {
-vErrors.push(err164);
+vErrors.push(err176);
 }
 errors++;
 }
-var _valid0 = _errs160 === errors;
+var _valid0 = _errs171 === errors;
 if(_valid0 && valid0){
 valid0 = false;
 passing0 = [passing0, 9];
@@ -57284,146 +58402,10 @@ if(props0 !== true){
 props0 = true;
 }
 }
-const _errs171 = errors;
+const _errs182 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.schemaVersion === undefined){
-const err165 = {instancePath,schemaPath:"#/oneOf/10/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
-if(vErrors === null){
-vErrors = [err165];
-}
-else {
-vErrors.push(err165);
-}
-errors++;
-}
-if(data.kind === undefined){
-const err166 = {instancePath,schemaPath:"#/oneOf/10/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
-if(vErrors === null){
-vErrors = [err166];
-}
-else {
-vErrors.push(err166);
-}
-errors++;
-}
-if(data.seq === undefined){
-const err167 = {instancePath,schemaPath:"#/oneOf/10/required",keyword:"required",params:{missingProperty: "seq"},message:"must have required property '"+"seq"+"'"};
-if(vErrors === null){
-vErrors = [err167];
-}
-else {
-vErrors.push(err167);
-}
-errors++;
-}
-if(data.upsert === undefined){
-const err168 = {instancePath,schemaPath:"#/oneOf/10/required",keyword:"required",params:{missingProperty: "upsert"},message:"must have required property '"+"upsert"+"'"};
-if(vErrors === null){
-vErrors = [err168];
-}
-else {
-vErrors.push(err168);
-}
-errors++;
-}
-if(data.remove === undefined){
-const err169 = {instancePath,schemaPath:"#/oneOf/10/required",keyword:"required",params:{missingProperty: "remove"},message:"must have required property '"+"remove"+"'"};
-if(vErrors === null){
-vErrors = [err169];
-}
-else {
-vErrors.push(err169);
-}
-errors++;
-}
-for(const key10 in data){
-if(!(((((key10 === "schemaVersion") || (key10 === "kind")) || (key10 === "seq")) || (key10 === "upsert")) || (key10 === "remove"))){
-const err170 = {instancePath,schemaPath:"#/oneOf/10/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key10},message:"must NOT have additional properties"};
-if(vErrors === null){
-vErrors = [err170];
-}
-else {
-vErrors.push(err170);
-}
-errors++;
-}
-}
-if(data.schemaVersion !== undefined){
-let data61 = data.schemaVersion;
-if(!(((typeof data61 == "number") && (!(data61 % 1) && !isNaN(data61))) && (isFinite(data61)))){
-const err171 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
-if(vErrors === null){
-vErrors = [err171];
-}
-else {
-vErrors.push(err171);
-}
-errors++;
-}
-if(!(data61 === 1)){
-const err172 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
-if(vErrors === null){
-vErrors = [err172];
-}
-else {
-vErrors.push(err172);
-}
-errors++;
-}
-}
-if(data.kind !== undefined){
-let data62 = data.kind;
-if(typeof data62 !== "string"){
-const err173 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/10/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err173];
-}
-else {
-vErrors.push(err173);
-}
-errors++;
-}
-if(!(data62 === "claimDelta")){
-const err174 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/10/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[10].properties.kind.enum},message:"must be equal to one of the allowed values"};
-if(vErrors === null){
-vErrors = [err174];
-}
-else {
-vErrors.push(err174);
-}
-errors++;
-}
-}
-if(data.seq !== undefined){
-let data63 = data.seq;
-if(!(((typeof data63 == "number") && (!(data63 % 1) && !isNaN(data63))) && (isFinite(data63)))){
-const err175 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
-if(vErrors === null){
-vErrors = [err175];
-}
-else {
-vErrors.push(err175);
-}
-errors++;
-}
-if((typeof data63 == "number") && (isFinite(data63))){
-if(data63 < 0 || isNaN(data63)){
-const err176 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
-if(vErrors === null){
-vErrors = [err176];
-}
-else {
-vErrors.push(err176);
-}
-errors++;
-}
-}
-}
-if(data.upsert !== undefined){
-let data64 = data.upsert;
-if(Array.isArray(data64)){
-if(data64.length > 1000){
-const err177 = {instancePath:instancePath+"/upsert",schemaPath:"#/oneOf/10/properties/upsert/maxItems",keyword:"maxItems",params:{limit: 1000},message:"must NOT have more than 1000 items"};
+const err177 = {instancePath,schemaPath:"#/oneOf/10/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
 if(vErrors === null){
 vErrors = [err177];
 }
@@ -57432,16 +58414,8 @@ vErrors.push(err177);
 }
 errors++;
 }
-const len9 = data64.length;
-for(let i9=0; i9<len9; i9++){
-if(!(validate287(data64[i9], {instancePath:instancePath+"/upsert/" + i9,parentData:data64,parentDataProperty:i9,rootData,dynamicAnchors}))){
-vErrors = vErrors === null ? validate287.errors : vErrors.concat(validate287.errors);
-errors = vErrors.length;
-}
-}
-}
-else {
-const err178 = {instancePath:instancePath+"/upsert",schemaPath:"#/oneOf/10/properties/upsert/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(data.kind === undefined){
+const err178 = {instancePath,schemaPath:"#/oneOf/10/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
 if(vErrors === null){
 vErrors = [err178];
 }
@@ -57450,12 +58424,8 @@ vErrors.push(err178);
 }
 errors++;
 }
-}
-if(data.remove !== undefined){
-let data66 = data.remove;
-if(Array.isArray(data66)){
-if(data66.length > 1000){
-const err179 = {instancePath:instancePath+"/remove",schemaPath:"#/oneOf/10/properties/remove/maxItems",keyword:"maxItems",params:{limit: 1000},message:"must NOT have more than 1000 items"};
+if(data.field === undefined){
+const err179 = {instancePath,schemaPath:"#/oneOf/10/required",keyword:"required",params:{missingProperty: "field"},message:"must have required property '"+"field"+"'"};
 if(vErrors === null){
 vErrors = [err179];
 }
@@ -57464,12 +58434,8 @@ vErrors.push(err179);
 }
 errors++;
 }
-const len10 = data66.length;
-for(let i10=0; i10<len10; i10++){
-let data67 = data66[i10];
-if(typeof data67 === "string"){
-if(!pattern393.test(data67)){
-const err180 = {instancePath:instancePath+"/remove/" + i10,schemaPath:"#/$defs/LiveClaimId/pattern",keyword:"pattern",params:{pattern: "^clm_[0-9A-Za-z]{8,24}$"},message:"must match pattern \""+"^clm_[0-9A-Za-z]{8,24}$"+"\""};
+if(data.value === undefined){
+const err180 = {instancePath,schemaPath:"#/oneOf/10/required",keyword:"required",params:{missingProperty: "value"},message:"must have required property '"+"value"+"'"};
 if(vErrors === null){
 vErrors = [err180];
 }
@@ -57478,9 +58444,8 @@ vErrors.push(err180);
 }
 errors++;
 }
-}
-else {
-const err181 = {instancePath:instancePath+"/remove/" + i10,schemaPath:"#/$defs/LiveClaimId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.baseHash === undefined){
+const err181 = {instancePath,schemaPath:"#/oneOf/10/required",keyword:"required",params:{missingProperty: "baseHash"},message:"must have required property '"+"baseHash"+"'"};
 if(vErrors === null){
 vErrors = [err181];
 }
@@ -57489,10 +58454,9 @@ vErrors.push(err181);
 }
 errors++;
 }
-}
-}
-else {
-const err182 = {instancePath:instancePath+"/remove",schemaPath:"#/oneOf/10/properties/remove/type",keyword:"type",params:{type: "array"},message:"must be array"};
+for(const key10 in data){
+if(!(((((key10 === "schemaVersion") || (key10 === "kind")) || (key10 === "field")) || (key10 === "value")) || (key10 === "baseHash"))){
+const err182 = {instancePath,schemaPath:"#/oneOf/10/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key10},message:"must NOT have additional properties"};
 if(vErrors === null){
 vErrors = [err182];
 }
@@ -57502,9 +58466,10 @@ vErrors.push(err182);
 errors++;
 }
 }
-}
-else {
-const err183 = {instancePath,schemaPath:"#/oneOf/10/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(data.schemaVersion !== undefined){
+let data65 = data.schemaVersion;
+if(!(((typeof data65 == "number") && (!(data65 % 1) && !isNaN(data65))) && (isFinite(data65)))){
+const err183 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
 vErrors = [err183];
 }
@@ -57513,7 +58478,112 @@ vErrors.push(err183);
 }
 errors++;
 }
-var _valid0 = _errs171 === errors;
+if(!(data65 === 1)){
+const err184 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err184];
+}
+else {
+vErrors.push(err184);
+}
+errors++;
+}
+}
+if(data.kind !== undefined){
+let data66 = data.kind;
+if(typeof data66 !== "string"){
+const err185 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/10/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err185];
+}
+else {
+vErrors.push(err185);
+}
+errors++;
+}
+if(!(data66 === "fieldSet")){
+const err186 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/10/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[10].properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err186];
+}
+else {
+vErrors.push(err186);
+}
+errors++;
+}
+}
+if(data.field !== undefined){
+let data67 = data.field;
+if(typeof data67 === "string"){
+if(func2(data67) > 200){
+const err187 = {instancePath:instancePath+"/field",schemaPath:"#/$defs/LiveFieldPath/maxLength",keyword:"maxLength",params:{limit: 200},message:"must NOT have more than 200 characters"};
+if(vErrors === null){
+vErrors = [err187];
+}
+else {
+vErrors.push(err187);
+}
+errors++;
+}
+if(!pattern407.test(data67)){
+const err188 = {instancePath:instancePath+"/field",schemaPath:"#/$defs/LiveFieldPath/pattern",keyword:"pattern",params:{pattern: "^[a-z][A-Za-z0-9]{0,39}(?:\\.[a-z][A-Za-z0-9]{0,39}){0,2}$"},message:"must match pattern \""+"^[a-z][A-Za-z0-9]{0,39}(?:\\.[a-z][A-Za-z0-9]{0,39}){0,2}$"+"\""};
+if(vErrors === null){
+vErrors = [err188];
+}
+else {
+vErrors.push(err188);
+}
+errors++;
+}
+}
+else {
+const err189 = {instancePath:instancePath+"/field",schemaPath:"#/$defs/LiveFieldPath/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err189];
+}
+else {
+vErrors.push(err189);
+}
+errors++;
+}
+}
+if(data.baseHash !== undefined){
+let data68 = data.baseHash;
+if(typeof data68 === "string"){
+if(!pattern68.test(data68)){
+const err190 = {instancePath:instancePath+"/baseHash",schemaPath:"#/$defs/LiveValueHash/pattern",keyword:"pattern",params:{pattern: "^[0-9a-f]{64}$"},message:"must match pattern \""+"^[0-9a-f]{64}$"+"\""};
+if(vErrors === null){
+vErrors = [err190];
+}
+else {
+vErrors.push(err190);
+}
+errors++;
+}
+}
+else {
+const err191 = {instancePath:instancePath+"/baseHash",schemaPath:"#/$defs/LiveValueHash/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err191];
+}
+else {
+vErrors.push(err191);
+}
+errors++;
+}
+}
+}
+else {
+const err192 = {instancePath,schemaPath:"#/oneOf/10/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err192];
+}
+else {
+vErrors.push(err192);
+}
+errors++;
+}
+var _valid0 = _errs182 === errors;
 if(_valid0 && valid0){
 valid0 = false;
 passing0 = [passing0, 10];
@@ -57526,107 +58596,10 @@ if(props0 !== true){
 props0 = true;
 }
 }
-const _errs190 = errors;
+const _errs196 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.schemaVersion === undefined){
-const err184 = {instancePath,schemaPath:"#/oneOf/11/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
-if(vErrors === null){
-vErrors = [err184];
-}
-else {
-vErrors.push(err184);
-}
-errors++;
-}
-if(data.kind === undefined){
-const err185 = {instancePath,schemaPath:"#/oneOf/11/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
-if(vErrors === null){
-vErrors = [err185];
-}
-else {
-vErrors.push(err185);
-}
-errors++;
-}
-if(data.seq === undefined){
-const err186 = {instancePath,schemaPath:"#/oneOf/11/required",keyword:"required",params:{missingProperty: "seq"},message:"must have required property '"+"seq"+"'"};
-if(vErrors === null){
-vErrors = [err186];
-}
-else {
-vErrors.push(err186);
-}
-errors++;
-}
-if(data.upsert === undefined){
-const err187 = {instancePath,schemaPath:"#/oneOf/11/required",keyword:"required",params:{missingProperty: "upsert"},message:"must have required property '"+"upsert"+"'"};
-if(vErrors === null){
-vErrors = [err187];
-}
-else {
-vErrors.push(err187);
-}
-errors++;
-}
-if(data.remove === undefined){
-const err188 = {instancePath,schemaPath:"#/oneOf/11/required",keyword:"required",params:{missingProperty: "remove"},message:"must have required property '"+"remove"+"'"};
-if(vErrors === null){
-vErrors = [err188];
-}
-else {
-vErrors.push(err188);
-}
-errors++;
-}
-for(const key11 in data){
-if(!(((((key11 === "schemaVersion") || (key11 === "kind")) || (key11 === "seq")) || (key11 === "upsert")) || (key11 === "remove"))){
-const err189 = {instancePath,schemaPath:"#/oneOf/11/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key11},message:"must NOT have additional properties"};
-if(vErrors === null){
-vErrors = [err189];
-}
-else {
-vErrors.push(err189);
-}
-errors++;
-}
-}
-if(data.schemaVersion !== undefined){
-let data68 = data.schemaVersion;
-if(!(((typeof data68 == "number") && (!(data68 % 1) && !isNaN(data68))) && (isFinite(data68)))){
-const err190 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
-if(vErrors === null){
-vErrors = [err190];
-}
-else {
-vErrors.push(err190);
-}
-errors++;
-}
-if(!(data68 === 1)){
-const err191 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
-if(vErrors === null){
-vErrors = [err191];
-}
-else {
-vErrors.push(err191);
-}
-errors++;
-}
-}
-if(data.kind !== undefined){
-let data69 = data.kind;
-if(typeof data69 !== "string"){
-const err192 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/11/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err192];
-}
-else {
-vErrors.push(err192);
-}
-errors++;
-}
-if(!(data69 === "workDelta")){
-const err193 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/11/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[11].properties.kind.enum},message:"must be equal to one of the allowed values"};
+const err193 = {instancePath,schemaPath:"#/oneOf/11/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
 if(vErrors === null){
 vErrors = [err193];
 }
@@ -57635,11 +58608,8 @@ vErrors.push(err193);
 }
 errors++;
 }
-}
-if(data.seq !== undefined){
-let data70 = data.seq;
-if(!(((typeof data70 == "number") && (!(data70 % 1) && !isNaN(data70))) && (isFinite(data70)))){
-const err194 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(data.kind === undefined){
+const err194 = {instancePath,schemaPath:"#/oneOf/11/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
 if(vErrors === null){
 vErrors = [err194];
 }
@@ -57648,9 +58618,8 @@ vErrors.push(err194);
 }
 errors++;
 }
-if((typeof data70 == "number") && (isFinite(data70))){
-if(data70 < 0 || isNaN(data70)){
-const err195 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(data.rev === undefined){
+const err195 = {instancePath,schemaPath:"#/oneOf/11/required",keyword:"required",params:{missingProperty: "rev"},message:"must have required property '"+"rev"+"'"};
 if(vErrors === null){
 vErrors = [err195];
 }
@@ -57659,13 +58628,8 @@ vErrors.push(err195);
 }
 errors++;
 }
-}
-}
-if(data.upsert !== undefined){
-let data71 = data.upsert;
-if(Array.isArray(data71)){
-if(data71.length > 200){
-const err196 = {instancePath:instancePath+"/upsert",schemaPath:"#/oneOf/11/properties/upsert/maxItems",keyword:"maxItems",params:{limit: 200},message:"must NOT have more than 200 items"};
+if(data.ops === undefined){
+const err196 = {instancePath,schemaPath:"#/oneOf/11/required",keyword:"required",params:{missingProperty: "ops"},message:"must have required property '"+"ops"+"'"};
 if(vErrors === null){
 vErrors = [err196];
 }
@@ -57674,16 +58638,8 @@ vErrors.push(err196);
 }
 errors++;
 }
-const len11 = data71.length;
-for(let i11=0; i11<len11; i11++){
-if(!(validate291(data71[i11], {instancePath:instancePath+"/upsert/" + i11,parentData:data71,parentDataProperty:i11,rootData,dynamicAnchors}))){
-vErrors = vErrors === null ? validate291.errors : vErrors.concat(validate291.errors);
-errors = vErrors.length;
-}
-}
-}
-else {
-const err197 = {instancePath:instancePath+"/upsert",schemaPath:"#/oneOf/11/properties/upsert/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(data.clientId === undefined){
+const err197 = {instancePath,schemaPath:"#/oneOf/11/required",keyword:"required",params:{missingProperty: "clientId"},message:"must have required property '"+"clientId"+"'"};
 if(vErrors === null){
 vErrors = [err197];
 }
@@ -57692,12 +58648,8 @@ vErrors.push(err197);
 }
 errors++;
 }
-}
-if(data.remove !== undefined){
-let data73 = data.remove;
-if(Array.isArray(data73)){
-if(data73.length > 200){
-const err198 = {instancePath:instancePath+"/remove",schemaPath:"#/oneOf/11/properties/remove/maxItems",keyword:"maxItems",params:{limit: 200},message:"must NOT have more than 200 items"};
+if(data.batchId === undefined){
+const err198 = {instancePath,schemaPath:"#/oneOf/11/required",keyword:"required",params:{missingProperty: "batchId"},message:"must have required property '"+"batchId"+"'"};
 if(vErrors === null){
 vErrors = [err198];
 }
@@ -57706,12 +58658,9 @@ vErrors.push(err198);
 }
 errors++;
 }
-const len12 = data73.length;
-for(let i12=0; i12<len12; i12++){
-let data74 = data73[i12];
-if(typeof data74 === "string"){
-if(!pattern394.test(data74)){
-const err199 = {instancePath:instancePath+"/remove/" + i12,schemaPath:"#/$defs/LiveWorkItemId/pattern",keyword:"pattern",params:{pattern: "^wki_[0-9A-Za-z]{8,24}$"},message:"must match pattern \""+"^wki_[0-9A-Za-z]{8,24}$"+"\""};
+for(const key11 in data){
+if(!((((((key11 === "schemaVersion") || (key11 === "kind")) || (key11 === "rev")) || (key11 === "ops")) || (key11 === "clientId")) || (key11 === "batchId"))){
+const err199 = {instancePath,schemaPath:"#/oneOf/11/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key11},message:"must NOT have additional properties"};
 if(vErrors === null){
 vErrors = [err199];
 }
@@ -57721,8 +58670,10 @@ vErrors.push(err199);
 errors++;
 }
 }
-else {
-const err200 = {instancePath:instancePath+"/remove/" + i12,schemaPath:"#/$defs/LiveWorkItemId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.schemaVersion !== undefined){
+let data69 = data.schemaVersion;
+if(!(((typeof data69 == "number") && (!(data69 % 1) && !isNaN(data69))) && (isFinite(data69)))){
+const err200 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
 vErrors = [err200];
 }
@@ -57731,10 +58682,8 @@ vErrors.push(err200);
 }
 errors++;
 }
-}
-}
-else {
-const err201 = {instancePath:instancePath+"/remove",schemaPath:"#/oneOf/11/properties/remove/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(!(data69 === 1)){
+const err201 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
 vErrors = [err201];
 }
@@ -57744,9 +58693,10 @@ vErrors.push(err201);
 errors++;
 }
 }
-}
-else {
-const err202 = {instancePath,schemaPath:"#/oneOf/11/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(data.kind !== undefined){
+let data70 = data.kind;
+if(typeof data70 !== "string"){
+const err202 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/11/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
 vErrors = [err202];
 }
@@ -57755,7 +58705,156 @@ vErrors.push(err202);
 }
 errors++;
 }
-var _valid0 = _errs190 === errors;
+if(!(data70 === "patch")){
+const err203 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/11/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[11].properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err203];
+}
+else {
+vErrors.push(err203);
+}
+errors++;
+}
+}
+if(data.rev !== undefined){
+let data71 = data.rev;
+if(!(((typeof data71 == "number") && (!(data71 % 1) && !isNaN(data71))) && (isFinite(data71)))){
+const err204 = {instancePath:instancePath+"/rev",schemaPath:"#/$defs/Revision/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err204];
+}
+else {
+vErrors.push(err204);
+}
+errors++;
+}
+if((typeof data71 == "number") && (isFinite(data71))){
+if(data71 < 0 || isNaN(data71)){
+const err205 = {instancePath:instancePath+"/rev",schemaPath:"#/$defs/Revision/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(vErrors === null){
+vErrors = [err205];
+}
+else {
+vErrors.push(err205);
+}
+errors++;
+}
+}
+}
+if(data.ops !== undefined){
+let data72 = data.ops;
+if(Array.isArray(data72)){
+if(data72.length > 500){
+const err206 = {instancePath:instancePath+"/ops",schemaPath:"#/oneOf/11/properties/ops/maxItems",keyword:"maxItems",params:{limit: 500},message:"must NOT have more than 500 items"};
+if(vErrors === null){
+vErrors = [err206];
+}
+else {
+vErrors.push(err206);
+}
+errors++;
+}
+if(data72.length < 1){
+const err207 = {instancePath:instancePath+"/ops",schemaPath:"#/oneOf/11/properties/ops/minItems",keyword:"minItems",params:{limit: 1},message:"must NOT have fewer than 1 items"};
+if(vErrors === null){
+vErrors = [err207];
+}
+else {
+vErrors.push(err207);
+}
+errors++;
+}
+const len10 = data72.length;
+for(let i11=0; i11<len10; i11++){
+if(!(validate301(data72[i11], {instancePath:instancePath+"/ops/" + i11,parentData:data72,parentDataProperty:i11,rootData,dynamicAnchors}))){
+vErrors = vErrors === null ? validate301.errors : vErrors.concat(validate301.errors);
+errors = vErrors.length;
+}
+}
+}
+else {
+const err208 = {instancePath:instancePath+"/ops",schemaPath:"#/oneOf/11/properties/ops/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(vErrors === null){
+vErrors = [err208];
+}
+else {
+vErrors.push(err208);
+}
+errors++;
+}
+}
+if(data.clientId !== undefined){
+let data74 = data.clientId;
+if(typeof data74 === "string"){
+if(!pattern416.test(data74)){
+const err209 = {instancePath:instancePath+"/clientId",schemaPath:"#/$defs/LiveClientId/pattern",keyword:"pattern",params:{pattern: "^[A-Za-z0-9_-]{1,64}$"},message:"must match pattern \""+"^[A-Za-z0-9_-]{1,64}$"+"\""};
+if(vErrors === null){
+vErrors = [err209];
+}
+else {
+vErrors.push(err209);
+}
+errors++;
+}
+}
+else {
+const err210 = {instancePath:instancePath+"/clientId",schemaPath:"#/$defs/LiveClientId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err210];
+}
+else {
+vErrors.push(err210);
+}
+errors++;
+}
+}
+if(data.batchId !== undefined){
+let data75 = data.batchId;
+if(typeof data75 === "string"){
+if(func2(data75) > 200){
+const err211 = {instancePath:instancePath+"/batchId",schemaPath:"#/$defs/LiveBatchId/maxLength",keyword:"maxLength",params:{limit: 200},message:"must NOT have more than 200 characters"};
+if(vErrors === null){
+vErrors = [err211];
+}
+else {
+vErrors.push(err211);
+}
+errors++;
+}
+if(!pattern417.test(data75)){
+const err212 = {instancePath:instancePath+"/batchId",schemaPath:"#/$defs/LiveBatchId/pattern",keyword:"pattern",params:{pattern: "^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$"},message:"must match pattern \""+"^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$"+"\""};
+if(vErrors === null){
+vErrors = [err212];
+}
+else {
+vErrors.push(err212);
+}
+errors++;
+}
+}
+else {
+const err213 = {instancePath:instancePath+"/batchId",schemaPath:"#/$defs/LiveBatchId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err213];
+}
+else {
+vErrors.push(err213);
+}
+errors++;
+}
+}
+}
+else {
+const err214 = {instancePath,schemaPath:"#/oneOf/11/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err214];
+}
+else {
+vErrors.push(err214);
+}
+errors++;
+}
+var _valid0 = _errs196 === errors;
 if(_valid0 && valid0){
 valid0 = false;
 passing0 = [passing0, 11];
@@ -57768,146 +58867,10 @@ if(props0 !== true){
 props0 = true;
 }
 }
-const _errs209 = errors;
+const _errs216 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.schemaVersion === undefined){
-const err203 = {instancePath,schemaPath:"#/oneOf/12/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
-if(vErrors === null){
-vErrors = [err203];
-}
-else {
-vErrors.push(err203);
-}
-errors++;
-}
-if(data.kind === undefined){
-const err204 = {instancePath,schemaPath:"#/oneOf/12/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
-if(vErrors === null){
-vErrors = [err204];
-}
-else {
-vErrors.push(err204);
-}
-errors++;
-}
-if(data.seq === undefined){
-const err205 = {instancePath,schemaPath:"#/oneOf/12/required",keyword:"required",params:{missingProperty: "seq"},message:"must have required property '"+"seq"+"'"};
-if(vErrors === null){
-vErrors = [err205];
-}
-else {
-vErrors.push(err205);
-}
-errors++;
-}
-if(data.changedBlocks === undefined){
-const err206 = {instancePath,schemaPath:"#/oneOf/12/required",keyword:"required",params:{missingProperty: "changedBlocks"},message:"must have required property '"+"changedBlocks"+"'"};
-if(vErrors === null){
-vErrors = [err206];
-}
-else {
-vErrors.push(err206);
-}
-errors++;
-}
-if(data.presenceCounts === undefined){
-const err207 = {instancePath,schemaPath:"#/oneOf/12/required",keyword:"required",params:{missingProperty: "presenceCounts"},message:"must have required property '"+"presenceCounts"+"'"};
-if(vErrors === null){
-vErrors = [err207];
-}
-else {
-vErrors.push(err207);
-}
-errors++;
-}
-for(const key12 in data){
-if(!(((((key12 === "schemaVersion") || (key12 === "kind")) || (key12 === "seq")) || (key12 === "changedBlocks")) || (key12 === "presenceCounts"))){
-const err208 = {instancePath,schemaPath:"#/oneOf/12/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key12},message:"must NOT have additional properties"};
-if(vErrors === null){
-vErrors = [err208];
-}
-else {
-vErrors.push(err208);
-}
-errors++;
-}
-}
-if(data.schemaVersion !== undefined){
-let data75 = data.schemaVersion;
-if(!(((typeof data75 == "number") && (!(data75 % 1) && !isNaN(data75))) && (isFinite(data75)))){
-const err209 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
-if(vErrors === null){
-vErrors = [err209];
-}
-else {
-vErrors.push(err209);
-}
-errors++;
-}
-if(!(data75 === 1)){
-const err210 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
-if(vErrors === null){
-vErrors = [err210];
-}
-else {
-vErrors.push(err210);
-}
-errors++;
-}
-}
-if(data.kind !== undefined){
-let data76 = data.kind;
-if(typeof data76 !== "string"){
-const err211 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/12/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err211];
-}
-else {
-vErrors.push(err211);
-}
-errors++;
-}
-if(!(data76 === "digest")){
-const err212 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/12/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[12].properties.kind.enum},message:"must be equal to one of the allowed values"};
-if(vErrors === null){
-vErrors = [err212];
-}
-else {
-vErrors.push(err212);
-}
-errors++;
-}
-}
-if(data.seq !== undefined){
-let data77 = data.seq;
-if(!(((typeof data77 == "number") && (!(data77 % 1) && !isNaN(data77))) && (isFinite(data77)))){
-const err213 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
-if(vErrors === null){
-vErrors = [err213];
-}
-else {
-vErrors.push(err213);
-}
-errors++;
-}
-if((typeof data77 == "number") && (isFinite(data77))){
-if(data77 < 0 || isNaN(data77)){
-const err214 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
-if(vErrors === null){
-vErrors = [err214];
-}
-else {
-vErrors.push(err214);
-}
-errors++;
-}
-}
-}
-if(data.changedBlocks !== undefined){
-let data78 = data.changedBlocks;
-if(Array.isArray(data78)){
-if(data78.length > 1000){
-const err215 = {instancePath:instancePath+"/changedBlocks",schemaPath:"#/oneOf/12/properties/changedBlocks/maxItems",keyword:"maxItems",params:{limit: 1000},message:"must NOT have more than 1000 items"};
+const err215 = {instancePath,schemaPath:"#/oneOf/12/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
 if(vErrors === null){
 vErrors = [err215];
 }
@@ -57916,12 +58879,8 @@ vErrors.push(err215);
 }
 errors++;
 }
-const len13 = data78.length;
-for(let i13=0; i13<len13; i13++){
-let data79 = data78[i13];
-if(typeof data79 === "string"){
-if(!pattern67.test(data79)){
-const err216 = {instancePath:instancePath+"/changedBlocks/" + i13,schemaPath:"#/$defs/LiveBlockId/pattern",keyword:"pattern",params:{pattern: "^blk_[0-9A-Za-z]{8,24}$"},message:"must match pattern \""+"^blk_[0-9A-Za-z]{8,24}$"+"\""};
+if(data.kind === undefined){
+const err216 = {instancePath,schemaPath:"#/oneOf/12/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
 if(vErrors === null){
 vErrors = [err216];
 }
@@ -57930,9 +58889,8 @@ vErrors.push(err216);
 }
 errors++;
 }
-}
-else {
-const err217 = {instancePath:instancePath+"/changedBlocks/" + i13,schemaPath:"#/$defs/LiveBlockId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.seq === undefined){
+const err217 = {instancePath,schemaPath:"#/oneOf/12/required",keyword:"required",params:{missingProperty: "seq"},message:"must have required property '"+"seq"+"'"};
 if(vErrors === null){
 vErrors = [err217];
 }
@@ -57941,10 +58899,8 @@ vErrors.push(err217);
 }
 errors++;
 }
-}
-}
-else {
-const err218 = {instancePath:instancePath+"/changedBlocks",schemaPath:"#/oneOf/12/properties/changedBlocks/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(data.upsert === undefined){
+const err218 = {instancePath,schemaPath:"#/oneOf/12/required",keyword:"required",params:{missingProperty: "upsert"},message:"must have required property '"+"upsert"+"'"};
 if(vErrors === null){
 vErrors = [err218];
 }
@@ -57953,12 +58909,8 @@ vErrors.push(err218);
 }
 errors++;
 }
-}
-if(data.presenceCounts !== undefined){
-let data80 = data.presenceCounts;
-if(data80 && typeof data80 == "object" && !Array.isArray(data80)){
-if(data80.people === undefined){
-const err219 = {instancePath:instancePath+"/presenceCounts",schemaPath:"#/oneOf/12/properties/presenceCounts/required",keyword:"required",params:{missingProperty: "people"},message:"must have required property '"+"people"+"'"};
+if(data.remove === undefined){
+const err219 = {instancePath,schemaPath:"#/oneOf/12/required",keyword:"required",params:{missingProperty: "remove"},message:"must have required property '"+"remove"+"'"};
 if(vErrors === null){
 vErrors = [err219];
 }
@@ -57967,8 +58919,9 @@ vErrors.push(err219);
 }
 errors++;
 }
-if(data80.agents === undefined){
-const err220 = {instancePath:instancePath+"/presenceCounts",schemaPath:"#/oneOf/12/properties/presenceCounts/required",keyword:"required",params:{missingProperty: "agents"},message:"must have required property '"+"agents"+"'"};
+for(const key12 in data){
+if(!(((((key12 === "schemaVersion") || (key12 === "kind")) || (key12 === "seq")) || (key12 === "upsert")) || (key12 === "remove"))){
+const err220 = {instancePath,schemaPath:"#/oneOf/12/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key12},message:"must NOT have additional properties"};
 if(vErrors === null){
 vErrors = [err220];
 }
@@ -57977,9 +58930,11 @@ vErrors.push(err220);
 }
 errors++;
 }
-for(const key13 in data80){
-if(!((key13 === "people") || (key13 === "agents"))){
-const err221 = {instancePath:instancePath+"/presenceCounts",schemaPath:"#/oneOf/12/properties/presenceCounts/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key13},message:"must NOT have additional properties"};
+}
+if(data.schemaVersion !== undefined){
+let data76 = data.schemaVersion;
+if(!(((typeof data76 == "number") && (!(data76 % 1) && !isNaN(data76))) && (isFinite(data76)))){
+const err221 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
 vErrors = [err221];
 }
@@ -57988,11 +58943,8 @@ vErrors.push(err221);
 }
 errors++;
 }
-}
-if(data80.people !== undefined){
-let data81 = data80.people;
-if(!(((typeof data81 == "number") && (!(data81 % 1) && !isNaN(data81))) && (isFinite(data81)))){
-const err222 = {instancePath:instancePath+"/presenceCounts/people",schemaPath:"#/oneOf/12/properties/presenceCounts/properties/people/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(!(data76 === 1)){
+const err222 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
 vErrors = [err222];
 }
@@ -58001,9 +58953,11 @@ vErrors.push(err222);
 }
 errors++;
 }
-if((typeof data81 == "number") && (isFinite(data81))){
-if(data81 < 0 || isNaN(data81)){
-const err223 = {instancePath:instancePath+"/presenceCounts/people",schemaPath:"#/oneOf/12/properties/presenceCounts/properties/people/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+}
+if(data.kind !== undefined){
+let data77 = data.kind;
+if(typeof data77 !== "string"){
+const err223 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/12/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
 vErrors = [err223];
 }
@@ -58012,12 +58966,8 @@ vErrors.push(err223);
 }
 errors++;
 }
-}
-}
-if(data80.agents !== undefined){
-let data82 = data80.agents;
-if(!(((typeof data82 == "number") && (!(data82 % 1) && !isNaN(data82))) && (isFinite(data82)))){
-const err224 = {instancePath:instancePath+"/presenceCounts/agents",schemaPath:"#/oneOf/12/properties/presenceCounts/properties/agents/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(!(data77 === "claimDelta")){
+const err224 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/12/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[12].properties.kind.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
 vErrors = [err224];
 }
@@ -58026,9 +58976,11 @@ vErrors.push(err224);
 }
 errors++;
 }
-if((typeof data82 == "number") && (isFinite(data82))){
-if(data82 < 0 || isNaN(data82)){
-const err225 = {instancePath:instancePath+"/presenceCounts/agents",schemaPath:"#/oneOf/12/properties/presenceCounts/properties/agents/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+}
+if(data.seq !== undefined){
+let data78 = data.seq;
+if(!(((typeof data78 == "number") && (!(data78 % 1) && !isNaN(data78))) && (isFinite(data78)))){
+const err225 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
 vErrors = [err225];
 }
@@ -58037,11 +58989,9 @@ vErrors.push(err225);
 }
 errors++;
 }
-}
-}
-}
-else {
-const err226 = {instancePath:instancePath+"/presenceCounts",schemaPath:"#/oneOf/12/properties/presenceCounts/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if((typeof data78 == "number") && (isFinite(data78))){
+if(data78 < 0 || isNaN(data78)){
+const err226 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
 if(vErrors === null){
 vErrors = [err226];
 }
@@ -58052,8 +59002,11 @@ errors++;
 }
 }
 }
-else {
-const err227 = {instancePath,schemaPath:"#/oneOf/12/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(data.upsert !== undefined){
+let data79 = data.upsert;
+if(Array.isArray(data79)){
+if(data79.length > 1000){
+const err227 = {instancePath:instancePath+"/upsert",schemaPath:"#/oneOf/12/properties/upsert/maxItems",keyword:"maxItems",params:{limit: 1000},message:"must NOT have more than 1000 items"};
 if(vErrors === null){
 vErrors = [err227];
 }
@@ -58062,7 +59015,88 @@ vErrors.push(err227);
 }
 errors++;
 }
-var _valid0 = _errs209 === errors;
+const len11 = data79.length;
+for(let i12=0; i12<len11; i12++){
+if(!(validate287(data79[i12], {instancePath:instancePath+"/upsert/" + i12,parentData:data79,parentDataProperty:i12,rootData,dynamicAnchors}))){
+vErrors = vErrors === null ? validate287.errors : vErrors.concat(validate287.errors);
+errors = vErrors.length;
+}
+}
+}
+else {
+const err228 = {instancePath:instancePath+"/upsert",schemaPath:"#/oneOf/12/properties/upsert/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(vErrors === null){
+vErrors = [err228];
+}
+else {
+vErrors.push(err228);
+}
+errors++;
+}
+}
+if(data.remove !== undefined){
+let data81 = data.remove;
+if(Array.isArray(data81)){
+if(data81.length > 1000){
+const err229 = {instancePath:instancePath+"/remove",schemaPath:"#/oneOf/12/properties/remove/maxItems",keyword:"maxItems",params:{limit: 1000},message:"must NOT have more than 1000 items"};
+if(vErrors === null){
+vErrors = [err229];
+}
+else {
+vErrors.push(err229);
+}
+errors++;
+}
+const len12 = data81.length;
+for(let i13=0; i13<len12; i13++){
+let data82 = data81[i13];
+if(typeof data82 === "string"){
+if(!pattern393.test(data82)){
+const err230 = {instancePath:instancePath+"/remove/" + i13,schemaPath:"#/$defs/LiveClaimId/pattern",keyword:"pattern",params:{pattern: "^clm_[0-9A-Za-z]{8,24}$"},message:"must match pattern \""+"^clm_[0-9A-Za-z]{8,24}$"+"\""};
+if(vErrors === null){
+vErrors = [err230];
+}
+else {
+vErrors.push(err230);
+}
+errors++;
+}
+}
+else {
+const err231 = {instancePath:instancePath+"/remove/" + i13,schemaPath:"#/$defs/LiveClaimId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err231];
+}
+else {
+vErrors.push(err231);
+}
+errors++;
+}
+}
+}
+else {
+const err232 = {instancePath:instancePath+"/remove",schemaPath:"#/oneOf/12/properties/remove/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(vErrors === null){
+vErrors = [err232];
+}
+else {
+vErrors.push(err232);
+}
+errors++;
+}
+}
+}
+else {
+const err233 = {instancePath,schemaPath:"#/oneOf/12/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err233];
+}
+else {
+vErrors.push(err233);
+}
+errors++;
+}
+var _valid0 = _errs216 === errors;
 if(_valid0 && valid0){
 valid0 = false;
 passing0 = [passing0, 12];
@@ -58075,74 +59109,10 @@ if(props0 !== true){
 props0 = true;
 }
 }
-const _errs232 = errors;
+const _errs235 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.schemaVersion === undefined){
-const err228 = {instancePath,schemaPath:"#/oneOf/13/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
-if(vErrors === null){
-vErrors = [err228];
-}
-else {
-vErrors.push(err228);
-}
-errors++;
-}
-if(data.kind === undefined){
-const err229 = {instancePath,schemaPath:"#/oneOf/13/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
-if(vErrors === null){
-vErrors = [err229];
-}
-else {
-vErrors.push(err229);
-}
-errors++;
-}
-if(data.seq === undefined){
-const err230 = {instancePath,schemaPath:"#/oneOf/13/required",keyword:"required",params:{missingProperty: "seq"},message:"must have required property '"+"seq"+"'"};
-if(vErrors === null){
-vErrors = [err230];
-}
-else {
-vErrors.push(err230);
-}
-errors++;
-}
-if(data.code === undefined){
-const err231 = {instancePath,schemaPath:"#/oneOf/13/required",keyword:"required",params:{missingProperty: "code"},message:"must have required property '"+"code"+"'"};
-if(vErrors === null){
-vErrors = [err231];
-}
-else {
-vErrors.push(err231);
-}
-errors++;
-}
-if(data.issues === undefined){
-const err232 = {instancePath,schemaPath:"#/oneOf/13/required",keyword:"required",params:{missingProperty: "issues"},message:"must have required property '"+"issues"+"'"};
-if(vErrors === null){
-vErrors = [err232];
-}
-else {
-vErrors.push(err232);
-}
-errors++;
-}
-for(const key14 in data){
-if(!(((((key14 === "schemaVersion") || (key14 === "kind")) || (key14 === "seq")) || (key14 === "code")) || (key14 === "issues"))){
-const err233 = {instancePath,schemaPath:"#/oneOf/13/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key14},message:"must NOT have additional properties"};
-if(vErrors === null){
-vErrors = [err233];
-}
-else {
-vErrors.push(err233);
-}
-errors++;
-}
-}
-if(data.schemaVersion !== undefined){
-let data83 = data.schemaVersion;
-if(!(((typeof data83 == "number") && (!(data83 % 1) && !isNaN(data83))) && (isFinite(data83)))){
-const err234 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+const err234 = {instancePath,schemaPath:"#/oneOf/13/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
 if(vErrors === null){
 vErrors = [err234];
 }
@@ -58151,8 +59121,8 @@ vErrors.push(err234);
 }
 errors++;
 }
-if(!(data83 === 1)){
-const err235 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
+if(data.kind === undefined){
+const err235 = {instancePath,schemaPath:"#/oneOf/13/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
 if(vErrors === null){
 vErrors = [err235];
 }
@@ -58161,11 +59131,8 @@ vErrors.push(err235);
 }
 errors++;
 }
-}
-if(data.kind !== undefined){
-let data84 = data.kind;
-if(typeof data84 !== "string"){
-const err236 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/13/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.seq === undefined){
+const err236 = {instancePath,schemaPath:"#/oneOf/13/required",keyword:"required",params:{missingProperty: "seq"},message:"must have required property '"+"seq"+"'"};
 if(vErrors === null){
 vErrors = [err236];
 }
@@ -58174,8 +59141,8 @@ vErrors.push(err236);
 }
 errors++;
 }
-if(!(data84 === "rejected")){
-const err237 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/13/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[13].properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(data.upsert === undefined){
+const err237 = {instancePath,schemaPath:"#/oneOf/13/required",keyword:"required",params:{missingProperty: "upsert"},message:"must have required property '"+"upsert"+"'"};
 if(vErrors === null){
 vErrors = [err237];
 }
@@ -58184,11 +59151,8 @@ vErrors.push(err237);
 }
 errors++;
 }
-}
-if(data.seq !== undefined){
-let data85 = data.seq;
-if(!(((typeof data85 == "number") && (!(data85 % 1) && !isNaN(data85))) && (isFinite(data85)))){
-const err238 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(data.remove === undefined){
+const err238 = {instancePath,schemaPath:"#/oneOf/13/required",keyword:"required",params:{missingProperty: "remove"},message:"must have required property '"+"remove"+"'"};
 if(vErrors === null){
 vErrors = [err238];
 }
@@ -58197,9 +59161,9 @@ vErrors.push(err238);
 }
 errors++;
 }
-if((typeof data85 == "number") && (isFinite(data85))){
-if(data85 < 0 || isNaN(data85)){
-const err239 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+for(const key13 in data){
+if(!(((((key13 === "schemaVersion") || (key13 === "kind")) || (key13 === "seq")) || (key13 === "upsert")) || (key13 === "remove"))){
+const err239 = {instancePath,schemaPath:"#/oneOf/13/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key13},message:"must NOT have additional properties"};
 if(vErrors === null){
 vErrors = [err239];
 }
@@ -58209,12 +59173,10 @@ vErrors.push(err239);
 errors++;
 }
 }
-}
-if(data.code !== undefined){
-let data86 = data.code;
-if(typeof data86 === "string"){
-if(!pattern403.test(data86)){
-const err240 = {instancePath:instancePath+"/code",schemaPath:"#/$defs/LiveCode/pattern",keyword:"pattern",params:{pattern: "^[a-z][a-z_]{0,63}$"},message:"must match pattern \""+"^[a-z][a-z_]{0,63}$"+"\""};
+if(data.schemaVersion !== undefined){
+let data83 = data.schemaVersion;
+if(!(((typeof data83 == "number") && (!(data83 % 1) && !isNaN(data83))) && (isFinite(data83)))){
+const err240 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
 vErrors = [err240];
 }
@@ -58223,9 +59185,8 @@ vErrors.push(err240);
 }
 errors++;
 }
-}
-else {
-const err241 = {instancePath:instancePath+"/code",schemaPath:"#/$defs/LiveCode/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(!(data83 === 1)){
+const err241 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
 vErrors = [err241];
 }
@@ -58235,11 +59196,10 @@ vErrors.push(err241);
 errors++;
 }
 }
-if(data.issues !== undefined){
-let data87 = data.issues;
-if(Array.isArray(data87)){
-if(data87.length > 100){
-const err242 = {instancePath:instancePath+"/issues",schemaPath:"#/oneOf/13/properties/issues/maxItems",keyword:"maxItems",params:{limit: 100},message:"must NOT have more than 100 items"};
+if(data.kind !== undefined){
+let data84 = data.kind;
+if(typeof data84 !== "string"){
+const err242 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/13/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
 vErrors = [err242];
 }
@@ -58248,16 +59208,8 @@ vErrors.push(err242);
 }
 errors++;
 }
-const len14 = data87.length;
-for(let i14=0; i14<len14; i14++){
-if(!(validate303(data87[i14], {instancePath:instancePath+"/issues/" + i14,parentData:data87,parentDataProperty:i14,rootData,dynamicAnchors}))){
-vErrors = vErrors === null ? validate303.errors : vErrors.concat(validate303.errors);
-errors = vErrors.length;
-}
-}
-}
-else {
-const err243 = {instancePath:instancePath+"/issues",schemaPath:"#/oneOf/13/properties/issues/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(!(data84 === "workDelta")){
+const err243 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/13/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[13].properties.kind.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
 vErrors = [err243];
 }
@@ -58267,9 +59219,10 @@ vErrors.push(err243);
 errors++;
 }
 }
-}
-else {
-const err244 = {instancePath,schemaPath:"#/oneOf/13/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(data.seq !== undefined){
+let data85 = data.seq;
+if(!(((typeof data85 == "number") && (!(data85 % 1) && !isNaN(data85))) && (isFinite(data85)))){
+const err244 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
 vErrors = [err244];
 }
@@ -58278,7 +59231,114 @@ vErrors.push(err244);
 }
 errors++;
 }
-var _valid0 = _errs232 === errors;
+if((typeof data85 == "number") && (isFinite(data85))){
+if(data85 < 0 || isNaN(data85)){
+const err245 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(vErrors === null){
+vErrors = [err245];
+}
+else {
+vErrors.push(err245);
+}
+errors++;
+}
+}
+}
+if(data.upsert !== undefined){
+let data86 = data.upsert;
+if(Array.isArray(data86)){
+if(data86.length > 200){
+const err246 = {instancePath:instancePath+"/upsert",schemaPath:"#/oneOf/13/properties/upsert/maxItems",keyword:"maxItems",params:{limit: 200},message:"must NOT have more than 200 items"};
+if(vErrors === null){
+vErrors = [err246];
+}
+else {
+vErrors.push(err246);
+}
+errors++;
+}
+const len13 = data86.length;
+for(let i14=0; i14<len13; i14++){
+if(!(validate291(data86[i14], {instancePath:instancePath+"/upsert/" + i14,parentData:data86,parentDataProperty:i14,rootData,dynamicAnchors}))){
+vErrors = vErrors === null ? validate291.errors : vErrors.concat(validate291.errors);
+errors = vErrors.length;
+}
+}
+}
+else {
+const err247 = {instancePath:instancePath+"/upsert",schemaPath:"#/oneOf/13/properties/upsert/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(vErrors === null){
+vErrors = [err247];
+}
+else {
+vErrors.push(err247);
+}
+errors++;
+}
+}
+if(data.remove !== undefined){
+let data88 = data.remove;
+if(Array.isArray(data88)){
+if(data88.length > 200){
+const err248 = {instancePath:instancePath+"/remove",schemaPath:"#/oneOf/13/properties/remove/maxItems",keyword:"maxItems",params:{limit: 200},message:"must NOT have more than 200 items"};
+if(vErrors === null){
+vErrors = [err248];
+}
+else {
+vErrors.push(err248);
+}
+errors++;
+}
+const len14 = data88.length;
+for(let i15=0; i15<len14; i15++){
+let data89 = data88[i15];
+if(typeof data89 === "string"){
+if(!pattern394.test(data89)){
+const err249 = {instancePath:instancePath+"/remove/" + i15,schemaPath:"#/$defs/LiveWorkItemId/pattern",keyword:"pattern",params:{pattern: "^wki_[0-9A-Za-z]{8,24}$"},message:"must match pattern \""+"^wki_[0-9A-Za-z]{8,24}$"+"\""};
+if(vErrors === null){
+vErrors = [err249];
+}
+else {
+vErrors.push(err249);
+}
+errors++;
+}
+}
+else {
+const err250 = {instancePath:instancePath+"/remove/" + i15,schemaPath:"#/$defs/LiveWorkItemId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err250];
+}
+else {
+vErrors.push(err250);
+}
+errors++;
+}
+}
+}
+else {
+const err251 = {instancePath:instancePath+"/remove",schemaPath:"#/oneOf/13/properties/remove/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(vErrors === null){
+vErrors = [err251];
+}
+else {
+vErrors.push(err251);
+}
+errors++;
+}
+}
+}
+else {
+const err252 = {instancePath,schemaPath:"#/oneOf/13/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err252];
+}
+else {
+vErrors.push(err252);
+}
+errors++;
+}
+var _valid0 = _errs235 === errors;
 if(_valid0 && valid0){
 valid0 = false;
 passing0 = [passing0, 13];
@@ -58289,6 +59349,1302 @@ valid0 = true;
 passing0 = 13;
 if(props0 !== true){
 props0 = true;
+}
+}
+const _errs254 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.schemaVersion === undefined){
+const err253 = {instancePath,schemaPath:"#/oneOf/14/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
+if(vErrors === null){
+vErrors = [err253];
+}
+else {
+vErrors.push(err253);
+}
+errors++;
+}
+if(data.kind === undefined){
+const err254 = {instancePath,schemaPath:"#/oneOf/14/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
+if(vErrors === null){
+vErrors = [err254];
+}
+else {
+vErrors.push(err254);
+}
+errors++;
+}
+if(data.seq === undefined){
+const err255 = {instancePath,schemaPath:"#/oneOf/14/required",keyword:"required",params:{missingProperty: "seq"},message:"must have required property '"+"seq"+"'"};
+if(vErrors === null){
+vErrors = [err255];
+}
+else {
+vErrors.push(err255);
+}
+errors++;
+}
+if(data.changedBlocks === undefined){
+const err256 = {instancePath,schemaPath:"#/oneOf/14/required",keyword:"required",params:{missingProperty: "changedBlocks"},message:"must have required property '"+"changedBlocks"+"'"};
+if(vErrors === null){
+vErrors = [err256];
+}
+else {
+vErrors.push(err256);
+}
+errors++;
+}
+if(data.presenceCounts === undefined){
+const err257 = {instancePath,schemaPath:"#/oneOf/14/required",keyword:"required",params:{missingProperty: "presenceCounts"},message:"must have required property '"+"presenceCounts"+"'"};
+if(vErrors === null){
+vErrors = [err257];
+}
+else {
+vErrors.push(err257);
+}
+errors++;
+}
+for(const key14 in data){
+if(!(((((key14 === "schemaVersion") || (key14 === "kind")) || (key14 === "seq")) || (key14 === "changedBlocks")) || (key14 === "presenceCounts"))){
+const err258 = {instancePath,schemaPath:"#/oneOf/14/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key14},message:"must NOT have additional properties"};
+if(vErrors === null){
+vErrors = [err258];
+}
+else {
+vErrors.push(err258);
+}
+errors++;
+}
+}
+if(data.schemaVersion !== undefined){
+let data90 = data.schemaVersion;
+if(!(((typeof data90 == "number") && (!(data90 % 1) && !isNaN(data90))) && (isFinite(data90)))){
+const err259 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err259];
+}
+else {
+vErrors.push(err259);
+}
+errors++;
+}
+if(!(data90 === 1)){
+const err260 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err260];
+}
+else {
+vErrors.push(err260);
+}
+errors++;
+}
+}
+if(data.kind !== undefined){
+let data91 = data.kind;
+if(typeof data91 !== "string"){
+const err261 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/14/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err261];
+}
+else {
+vErrors.push(err261);
+}
+errors++;
+}
+if(!(data91 === "digest")){
+const err262 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/14/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[14].properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err262];
+}
+else {
+vErrors.push(err262);
+}
+errors++;
+}
+}
+if(data.seq !== undefined){
+let data92 = data.seq;
+if(!(((typeof data92 == "number") && (!(data92 % 1) && !isNaN(data92))) && (isFinite(data92)))){
+const err263 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err263];
+}
+else {
+vErrors.push(err263);
+}
+errors++;
+}
+if((typeof data92 == "number") && (isFinite(data92))){
+if(data92 < 0 || isNaN(data92)){
+const err264 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(vErrors === null){
+vErrors = [err264];
+}
+else {
+vErrors.push(err264);
+}
+errors++;
+}
+}
+}
+if(data.changedBlocks !== undefined){
+let data93 = data.changedBlocks;
+if(Array.isArray(data93)){
+if(data93.length > 1000){
+const err265 = {instancePath:instancePath+"/changedBlocks",schemaPath:"#/oneOf/14/properties/changedBlocks/maxItems",keyword:"maxItems",params:{limit: 1000},message:"must NOT have more than 1000 items"};
+if(vErrors === null){
+vErrors = [err265];
+}
+else {
+vErrors.push(err265);
+}
+errors++;
+}
+const len15 = data93.length;
+for(let i16=0; i16<len15; i16++){
+let data94 = data93[i16];
+if(typeof data94 === "string"){
+if(!pattern67.test(data94)){
+const err266 = {instancePath:instancePath+"/changedBlocks/" + i16,schemaPath:"#/$defs/LiveBlockId/pattern",keyword:"pattern",params:{pattern: "^blk_[0-9A-Za-z]{8,24}$"},message:"must match pattern \""+"^blk_[0-9A-Za-z]{8,24}$"+"\""};
+if(vErrors === null){
+vErrors = [err266];
+}
+else {
+vErrors.push(err266);
+}
+errors++;
+}
+}
+else {
+const err267 = {instancePath:instancePath+"/changedBlocks/" + i16,schemaPath:"#/$defs/LiveBlockId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err267];
+}
+else {
+vErrors.push(err267);
+}
+errors++;
+}
+}
+}
+else {
+const err268 = {instancePath:instancePath+"/changedBlocks",schemaPath:"#/oneOf/14/properties/changedBlocks/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(vErrors === null){
+vErrors = [err268];
+}
+else {
+vErrors.push(err268);
+}
+errors++;
+}
+}
+if(data.presenceCounts !== undefined){
+let data95 = data.presenceCounts;
+if(data95 && typeof data95 == "object" && !Array.isArray(data95)){
+if(data95.people === undefined){
+const err269 = {instancePath:instancePath+"/presenceCounts",schemaPath:"#/oneOf/14/properties/presenceCounts/required",keyword:"required",params:{missingProperty: "people"},message:"must have required property '"+"people"+"'"};
+if(vErrors === null){
+vErrors = [err269];
+}
+else {
+vErrors.push(err269);
+}
+errors++;
+}
+if(data95.agents === undefined){
+const err270 = {instancePath:instancePath+"/presenceCounts",schemaPath:"#/oneOf/14/properties/presenceCounts/required",keyword:"required",params:{missingProperty: "agents"},message:"must have required property '"+"agents"+"'"};
+if(vErrors === null){
+vErrors = [err270];
+}
+else {
+vErrors.push(err270);
+}
+errors++;
+}
+for(const key15 in data95){
+if(!((key15 === "people") || (key15 === "agents"))){
+const err271 = {instancePath:instancePath+"/presenceCounts",schemaPath:"#/oneOf/14/properties/presenceCounts/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key15},message:"must NOT have additional properties"};
+if(vErrors === null){
+vErrors = [err271];
+}
+else {
+vErrors.push(err271);
+}
+errors++;
+}
+}
+if(data95.people !== undefined){
+let data96 = data95.people;
+if(!(((typeof data96 == "number") && (!(data96 % 1) && !isNaN(data96))) && (isFinite(data96)))){
+const err272 = {instancePath:instancePath+"/presenceCounts/people",schemaPath:"#/oneOf/14/properties/presenceCounts/properties/people/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err272];
+}
+else {
+vErrors.push(err272);
+}
+errors++;
+}
+if((typeof data96 == "number") && (isFinite(data96))){
+if(data96 < 0 || isNaN(data96)){
+const err273 = {instancePath:instancePath+"/presenceCounts/people",schemaPath:"#/oneOf/14/properties/presenceCounts/properties/people/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(vErrors === null){
+vErrors = [err273];
+}
+else {
+vErrors.push(err273);
+}
+errors++;
+}
+}
+}
+if(data95.agents !== undefined){
+let data97 = data95.agents;
+if(!(((typeof data97 == "number") && (!(data97 % 1) && !isNaN(data97))) && (isFinite(data97)))){
+const err274 = {instancePath:instancePath+"/presenceCounts/agents",schemaPath:"#/oneOf/14/properties/presenceCounts/properties/agents/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err274];
+}
+else {
+vErrors.push(err274);
+}
+errors++;
+}
+if((typeof data97 == "number") && (isFinite(data97))){
+if(data97 < 0 || isNaN(data97)){
+const err275 = {instancePath:instancePath+"/presenceCounts/agents",schemaPath:"#/oneOf/14/properties/presenceCounts/properties/agents/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(vErrors === null){
+vErrors = [err275];
+}
+else {
+vErrors.push(err275);
+}
+errors++;
+}
+}
+}
+}
+else {
+const err276 = {instancePath:instancePath+"/presenceCounts",schemaPath:"#/oneOf/14/properties/presenceCounts/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err276];
+}
+else {
+vErrors.push(err276);
+}
+errors++;
+}
+}
+}
+else {
+const err277 = {instancePath,schemaPath:"#/oneOf/14/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err277];
+}
+else {
+vErrors.push(err277);
+}
+errors++;
+}
+var _valid0 = _errs254 === errors;
+if(_valid0 && valid0){
+valid0 = false;
+passing0 = [passing0, 14];
+}
+else {
+if(_valid0){
+valid0 = true;
+passing0 = 14;
+if(props0 !== true){
+props0 = true;
+}
+}
+const _errs277 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.schemaVersion === undefined){
+const err278 = {instancePath,schemaPath:"#/oneOf/15/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
+if(vErrors === null){
+vErrors = [err278];
+}
+else {
+vErrors.push(err278);
+}
+errors++;
+}
+if(data.kind === undefined){
+const err279 = {instancePath,schemaPath:"#/oneOf/15/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
+if(vErrors === null){
+vErrors = [err279];
+}
+else {
+vErrors.push(err279);
+}
+errors++;
+}
+if(data.seq === undefined){
+const err280 = {instancePath,schemaPath:"#/oneOf/15/required",keyword:"required",params:{missingProperty: "seq"},message:"must have required property '"+"seq"+"'"};
+if(vErrors === null){
+vErrors = [err280];
+}
+else {
+vErrors.push(err280);
+}
+errors++;
+}
+if(data.code === undefined){
+const err281 = {instancePath,schemaPath:"#/oneOf/15/required",keyword:"required",params:{missingProperty: "code"},message:"must have required property '"+"code"+"'"};
+if(vErrors === null){
+vErrors = [err281];
+}
+else {
+vErrors.push(err281);
+}
+errors++;
+}
+if(data.issues === undefined){
+const err282 = {instancePath,schemaPath:"#/oneOf/15/required",keyword:"required",params:{missingProperty: "issues"},message:"must have required property '"+"issues"+"'"};
+if(vErrors === null){
+vErrors = [err282];
+}
+else {
+vErrors.push(err282);
+}
+errors++;
+}
+for(const key16 in data){
+if(!(((((key16 === "schemaVersion") || (key16 === "kind")) || (key16 === "seq")) || (key16 === "code")) || (key16 === "issues"))){
+const err283 = {instancePath,schemaPath:"#/oneOf/15/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key16},message:"must NOT have additional properties"};
+if(vErrors === null){
+vErrors = [err283];
+}
+else {
+vErrors.push(err283);
+}
+errors++;
+}
+}
+if(data.schemaVersion !== undefined){
+let data98 = data.schemaVersion;
+if(!(((typeof data98 == "number") && (!(data98 % 1) && !isNaN(data98))) && (isFinite(data98)))){
+const err284 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err284];
+}
+else {
+vErrors.push(err284);
+}
+errors++;
+}
+if(!(data98 === 1)){
+const err285 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err285];
+}
+else {
+vErrors.push(err285);
+}
+errors++;
+}
+}
+if(data.kind !== undefined){
+let data99 = data.kind;
+if(typeof data99 !== "string"){
+const err286 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/15/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err286];
+}
+else {
+vErrors.push(err286);
+}
+errors++;
+}
+if(!(data99 === "rejected")){
+const err287 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/15/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[15].properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err287];
+}
+else {
+vErrors.push(err287);
+}
+errors++;
+}
+}
+if(data.seq !== undefined){
+let data100 = data.seq;
+if(!(((typeof data100 == "number") && (!(data100 % 1) && !isNaN(data100))) && (isFinite(data100)))){
+const err288 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err288];
+}
+else {
+vErrors.push(err288);
+}
+errors++;
+}
+if((typeof data100 == "number") && (isFinite(data100))){
+if(data100 < 0 || isNaN(data100)){
+const err289 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(vErrors === null){
+vErrors = [err289];
+}
+else {
+vErrors.push(err289);
+}
+errors++;
+}
+}
+}
+if(data.code !== undefined){
+let data101 = data.code;
+if(typeof data101 === "string"){
+if(!pattern403.test(data101)){
+const err290 = {instancePath:instancePath+"/code",schemaPath:"#/$defs/LiveCode/pattern",keyword:"pattern",params:{pattern: "^[a-z][a-z_]{0,63}$"},message:"must match pattern \""+"^[a-z][a-z_]{0,63}$"+"\""};
+if(vErrors === null){
+vErrors = [err290];
+}
+else {
+vErrors.push(err290);
+}
+errors++;
+}
+}
+else {
+const err291 = {instancePath:instancePath+"/code",schemaPath:"#/$defs/LiveCode/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err291];
+}
+else {
+vErrors.push(err291);
+}
+errors++;
+}
+}
+if(data.issues !== undefined){
+let data102 = data.issues;
+if(Array.isArray(data102)){
+if(data102.length > 100){
+const err292 = {instancePath:instancePath+"/issues",schemaPath:"#/oneOf/15/properties/issues/maxItems",keyword:"maxItems",params:{limit: 100},message:"must NOT have more than 100 items"};
+if(vErrors === null){
+vErrors = [err292];
+}
+else {
+vErrors.push(err292);
+}
+errors++;
+}
+const len16 = data102.length;
+for(let i17=0; i17<len16; i17++){
+if(!(validate305(data102[i17], {instancePath:instancePath+"/issues/" + i17,parentData:data102,parentDataProperty:i17,rootData,dynamicAnchors}))){
+vErrors = vErrors === null ? validate305.errors : vErrors.concat(validate305.errors);
+errors = vErrors.length;
+}
+}
+}
+else {
+const err293 = {instancePath:instancePath+"/issues",schemaPath:"#/oneOf/15/properties/issues/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(vErrors === null){
+vErrors = [err293];
+}
+else {
+vErrors.push(err293);
+}
+errors++;
+}
+}
+}
+else {
+const err294 = {instancePath,schemaPath:"#/oneOf/15/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err294];
+}
+else {
+vErrors.push(err294);
+}
+errors++;
+}
+var _valid0 = _errs277 === errors;
+if(_valid0 && valid0){
+valid0 = false;
+passing0 = [passing0, 15];
+}
+else {
+if(_valid0){
+valid0 = true;
+passing0 = 15;
+if(props0 !== true){
+props0 = true;
+}
+}
+const _errs294 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.schemaVersion === undefined){
+const err295 = {instancePath,schemaPath:"#/oneOf/16/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
+if(vErrors === null){
+vErrors = [err295];
+}
+else {
+vErrors.push(err295);
+}
+errors++;
+}
+if(data.kind === undefined){
+const err296 = {instancePath,schemaPath:"#/oneOf/16/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
+if(vErrors === null){
+vErrors = [err296];
+}
+else {
+vErrors.push(err296);
+}
+errors++;
+}
+if(data.seq === undefined){
+const err297 = {instancePath,schemaPath:"#/oneOf/16/required",keyword:"required",params:{missingProperty: "seq"},message:"must have required property '"+"seq"+"'"};
+if(vErrors === null){
+vErrors = [err297];
+}
+else {
+vErrors.push(err297);
+}
+errors++;
+}
+if(data.fields === undefined){
+const err298 = {instancePath,schemaPath:"#/oneOf/16/required",keyword:"required",params:{missingProperty: "fields"},message:"must have required property '"+"fields"+"'"};
+if(vErrors === null){
+vErrors = [err298];
+}
+else {
+vErrors.push(err298);
+}
+errors++;
+}
+for(const key17 in data){
+if(!((((key17 === "schemaVersion") || (key17 === "kind")) || (key17 === "seq")) || (key17 === "fields"))){
+const err299 = {instancePath,schemaPath:"#/oneOf/16/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key17},message:"must NOT have additional properties"};
+if(vErrors === null){
+vErrors = [err299];
+}
+else {
+vErrors.push(err299);
+}
+errors++;
+}
+}
+if(data.schemaVersion !== undefined){
+let data104 = data.schemaVersion;
+if(!(((typeof data104 == "number") && (!(data104 % 1) && !isNaN(data104))) && (isFinite(data104)))){
+const err300 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err300];
+}
+else {
+vErrors.push(err300);
+}
+errors++;
+}
+if(!(data104 === 1)){
+const err301 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err301];
+}
+else {
+vErrors.push(err301);
+}
+errors++;
+}
+}
+if(data.kind !== undefined){
+let data105 = data.kind;
+if(typeof data105 !== "string"){
+const err302 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/16/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err302];
+}
+else {
+vErrors.push(err302);
+}
+errors++;
+}
+if(!(data105 === "fieldDelta")){
+const err303 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/16/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[16].properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err303];
+}
+else {
+vErrors.push(err303);
+}
+errors++;
+}
+}
+if(data.seq !== undefined){
+let data106 = data.seq;
+if(!(((typeof data106 == "number") && (!(data106 % 1) && !isNaN(data106))) && (isFinite(data106)))){
+const err304 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err304];
+}
+else {
+vErrors.push(err304);
+}
+errors++;
+}
+if((typeof data106 == "number") && (isFinite(data106))){
+if(data106 < 0 || isNaN(data106)){
+const err305 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(vErrors === null){
+vErrors = [err305];
+}
+else {
+vErrors.push(err305);
+}
+errors++;
+}
+}
+}
+if(data.fields !== undefined){
+let data107 = data.fields;
+if(Array.isArray(data107)){
+if(data107.length > 100){
+const err306 = {instancePath:instancePath+"/fields",schemaPath:"#/oneOf/16/properties/fields/maxItems",keyword:"maxItems",params:{limit: 100},message:"must NOT have more than 100 items"};
+if(vErrors === null){
+vErrors = [err306];
+}
+else {
+vErrors.push(err306);
+}
+errors++;
+}
+if(data107.length < 1){
+const err307 = {instancePath:instancePath+"/fields",schemaPath:"#/oneOf/16/properties/fields/minItems",keyword:"minItems",params:{limit: 1},message:"must NOT have fewer than 1 items"};
+if(vErrors === null){
+vErrors = [err307];
+}
+else {
+vErrors.push(err307);
+}
+errors++;
+}
+const len17 = data107.length;
+for(let i18=0; i18<len17; i18++){
+if(!(validate308(data107[i18], {instancePath:instancePath+"/fields/" + i18,parentData:data107,parentDataProperty:i18,rootData,dynamicAnchors}))){
+vErrors = vErrors === null ? validate308.errors : vErrors.concat(validate308.errors);
+errors = vErrors.length;
+}
+}
+}
+else {
+const err308 = {instancePath:instancePath+"/fields",schemaPath:"#/oneOf/16/properties/fields/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(vErrors === null){
+vErrors = [err308];
+}
+else {
+vErrors.push(err308);
+}
+errors++;
+}
+}
+}
+else {
+const err309 = {instancePath,schemaPath:"#/oneOf/16/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err309];
+}
+else {
+vErrors.push(err309);
+}
+errors++;
+}
+var _valid0 = _errs294 === errors;
+if(_valid0 && valid0){
+valid0 = false;
+passing0 = [passing0, 16];
+}
+else {
+if(_valid0){
+valid0 = true;
+passing0 = 16;
+if(props0 !== true){
+props0 = true;
+}
+}
+const _errs308 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.schemaVersion === undefined){
+const err310 = {instancePath,schemaPath:"#/oneOf/17/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
+if(vErrors === null){
+vErrors = [err310];
+}
+else {
+vErrors.push(err310);
+}
+errors++;
+}
+if(data.kind === undefined){
+const err311 = {instancePath,schemaPath:"#/oneOf/17/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
+if(vErrors === null){
+vErrors = [err311];
+}
+else {
+vErrors.push(err311);
+}
+errors++;
+}
+if(data.seq === undefined){
+const err312 = {instancePath,schemaPath:"#/oneOf/17/required",keyword:"required",params:{missingProperty: "seq"},message:"must have required property '"+"seq"+"'"};
+if(vErrors === null){
+vErrors = [err312];
+}
+else {
+vErrors.push(err312);
+}
+errors++;
+}
+if(data.rev === undefined){
+const err313 = {instancePath,schemaPath:"#/oneOf/17/required",keyword:"required",params:{missingProperty: "rev"},message:"must have required property '"+"rev"+"'"};
+if(vErrors === null){
+vErrors = [err313];
+}
+else {
+vErrors.push(err313);
+}
+errors++;
+}
+if(data.ops === undefined){
+const err314 = {instancePath,schemaPath:"#/oneOf/17/required",keyword:"required",params:{missingProperty: "ops"},message:"must have required property '"+"ops"+"'"};
+if(vErrors === null){
+vErrors = [err314];
+}
+else {
+vErrors.push(err314);
+}
+errors++;
+}
+if(data.actor === undefined){
+const err315 = {instancePath,schemaPath:"#/oneOf/17/required",keyword:"required",params:{missingProperty: "actor"},message:"must have required property '"+"actor"+"'"};
+if(vErrors === null){
+vErrors = [err315];
+}
+else {
+vErrors.push(err315);
+}
+errors++;
+}
+for(const key18 in data){
+if(!((((((((key18 === "schemaVersion") || (key18 === "kind")) || (key18 === "seq")) || (key18 === "rev")) || (key18 === "ops")) || (key18 === "actor")) || (key18 === "clientId")) || (key18 === "batchId"))){
+const err316 = {instancePath,schemaPath:"#/oneOf/17/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key18},message:"must NOT have additional properties"};
+if(vErrors === null){
+vErrors = [err316];
+}
+else {
+vErrors.push(err316);
+}
+errors++;
+}
+}
+if(data.schemaVersion !== undefined){
+let data109 = data.schemaVersion;
+if(!(((typeof data109 == "number") && (!(data109 % 1) && !isNaN(data109))) && (isFinite(data109)))){
+const err317 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err317];
+}
+else {
+vErrors.push(err317);
+}
+errors++;
+}
+if(!(data109 === 1)){
+const err318 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err318];
+}
+else {
+vErrors.push(err318);
+}
+errors++;
+}
+}
+if(data.kind !== undefined){
+let data110 = data.kind;
+if(typeof data110 !== "string"){
+const err319 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/17/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err319];
+}
+else {
+vErrors.push(err319);
+}
+errors++;
+}
+if(!(data110 === "pagePatched")){
+const err320 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/17/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[17].properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err320];
+}
+else {
+vErrors.push(err320);
+}
+errors++;
+}
+}
+if(data.seq !== undefined){
+let data111 = data.seq;
+if(!(((typeof data111 == "number") && (!(data111 % 1) && !isNaN(data111))) && (isFinite(data111)))){
+const err321 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err321];
+}
+else {
+vErrors.push(err321);
+}
+errors++;
+}
+if((typeof data111 == "number") && (isFinite(data111))){
+if(data111 < 0 || isNaN(data111)){
+const err322 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(vErrors === null){
+vErrors = [err322];
+}
+else {
+vErrors.push(err322);
+}
+errors++;
+}
+}
+}
+if(data.rev !== undefined){
+let data112 = data.rev;
+if(!(((typeof data112 == "number") && (!(data112 % 1) && !isNaN(data112))) && (isFinite(data112)))){
+const err323 = {instancePath:instancePath+"/rev",schemaPath:"#/$defs/Revision/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err323];
+}
+else {
+vErrors.push(err323);
+}
+errors++;
+}
+if((typeof data112 == "number") && (isFinite(data112))){
+if(data112 < 0 || isNaN(data112)){
+const err324 = {instancePath:instancePath+"/rev",schemaPath:"#/$defs/Revision/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(vErrors === null){
+vErrors = [err324];
+}
+else {
+vErrors.push(err324);
+}
+errors++;
+}
+}
+}
+if(data.ops !== undefined){
+let data113 = data.ops;
+if(Array.isArray(data113)){
+if(data113.length > 500){
+const err325 = {instancePath:instancePath+"/ops",schemaPath:"#/oneOf/17/properties/ops/maxItems",keyword:"maxItems",params:{limit: 500},message:"must NOT have more than 500 items"};
+if(vErrors === null){
+vErrors = [err325];
+}
+else {
+vErrors.push(err325);
+}
+errors++;
+}
+if(data113.length < 1){
+const err326 = {instancePath:instancePath+"/ops",schemaPath:"#/oneOf/17/properties/ops/minItems",keyword:"minItems",params:{limit: 1},message:"must NOT have fewer than 1 items"};
+if(vErrors === null){
+vErrors = [err326];
+}
+else {
+vErrors.push(err326);
+}
+errors++;
+}
+const len18 = data113.length;
+for(let i19=0; i19<len18; i19++){
+if(!(validate301(data113[i19], {instancePath:instancePath+"/ops/" + i19,parentData:data113,parentDataProperty:i19,rootData,dynamicAnchors}))){
+vErrors = vErrors === null ? validate301.errors : vErrors.concat(validate301.errors);
+errors = vErrors.length;
+}
+}
+}
+else {
+const err327 = {instancePath:instancePath+"/ops",schemaPath:"#/oneOf/17/properties/ops/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(vErrors === null){
+vErrors = [err327];
+}
+else {
+vErrors.push(err327);
+}
+errors++;
+}
+}
+if(data.actor !== undefined){
+if(!(validate281(data.actor, {instancePath:instancePath+"/actor",parentData:data,parentDataProperty:"actor",rootData,dynamicAnchors}))){
+vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+errors = vErrors.length;
+}
+}
+if(data.clientId !== undefined){
+let data116 = data.clientId;
+if(typeof data116 === "string"){
+if(!pattern416.test(data116)){
+const err328 = {instancePath:instancePath+"/clientId",schemaPath:"#/$defs/LiveClientId/pattern",keyword:"pattern",params:{pattern: "^[A-Za-z0-9_-]{1,64}$"},message:"must match pattern \""+"^[A-Za-z0-9_-]{1,64}$"+"\""};
+if(vErrors === null){
+vErrors = [err328];
+}
+else {
+vErrors.push(err328);
+}
+errors++;
+}
+}
+else {
+const err329 = {instancePath:instancePath+"/clientId",schemaPath:"#/$defs/LiveClientId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err329];
+}
+else {
+vErrors.push(err329);
+}
+errors++;
+}
+}
+if(data.batchId !== undefined){
+let data117 = data.batchId;
+if(typeof data117 === "string"){
+if(func2(data117) > 200){
+const err330 = {instancePath:instancePath+"/batchId",schemaPath:"#/$defs/LiveBatchId/maxLength",keyword:"maxLength",params:{limit: 200},message:"must NOT have more than 200 characters"};
+if(vErrors === null){
+vErrors = [err330];
+}
+else {
+vErrors.push(err330);
+}
+errors++;
+}
+if(!pattern417.test(data117)){
+const err331 = {instancePath:instancePath+"/batchId",schemaPath:"#/$defs/LiveBatchId/pattern",keyword:"pattern",params:{pattern: "^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$"},message:"must match pattern \""+"^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$"+"\""};
+if(vErrors === null){
+vErrors = [err331];
+}
+else {
+vErrors.push(err331);
+}
+errors++;
+}
+}
+else {
+const err332 = {instancePath:instancePath+"/batchId",schemaPath:"#/$defs/LiveBatchId/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err332];
+}
+else {
+vErrors.push(err332);
+}
+errors++;
+}
+}
+}
+else {
+const err333 = {instancePath,schemaPath:"#/oneOf/17/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err333];
+}
+else {
+vErrors.push(err333);
+}
+errors++;
+}
+var _valid0 = _errs308 === errors;
+if(_valid0 && valid0){
+valid0 = false;
+passing0 = [passing0, 17];
+}
+else {
+if(_valid0){
+valid0 = true;
+passing0 = 17;
+if(props0 !== true){
+props0 = true;
+}
+}
+const _errs332 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.schemaVersion === undefined){
+const err334 = {instancePath,schemaPath:"#/oneOf/18/required",keyword:"required",params:{missingProperty: "schemaVersion"},message:"must have required property '"+"schemaVersion"+"'"};
+if(vErrors === null){
+vErrors = [err334];
+}
+else {
+vErrors.push(err334);
+}
+errors++;
+}
+if(data.kind === undefined){
+const err335 = {instancePath,schemaPath:"#/oneOf/18/required",keyword:"required",params:{missingProperty: "kind"},message:"must have required property '"+"kind"+"'"};
+if(vErrors === null){
+vErrors = [err335];
+}
+else {
+vErrors.push(err335);
+}
+errors++;
+}
+if(data.seq === undefined){
+const err336 = {instancePath,schemaPath:"#/oneOf/18/required",keyword:"required",params:{missingProperty: "seq"},message:"must have required property '"+"seq"+"'"};
+if(vErrors === null){
+vErrors = [err336];
+}
+else {
+vErrors.push(err336);
+}
+errors++;
+}
+if(data.rev === undefined){
+const err337 = {instancePath,schemaPath:"#/oneOf/18/required",keyword:"required",params:{missingProperty: "rev"},message:"must have required property '"+"rev"+"'"};
+if(vErrors === null){
+vErrors = [err337];
+}
+else {
+vErrors.push(err337);
+}
+errors++;
+}
+if(data.changed === undefined){
+const err338 = {instancePath,schemaPath:"#/oneOf/18/required",keyword:"required",params:{missingProperty: "changed"},message:"must have required property '"+"changed"+"'"};
+if(vErrors === null){
+vErrors = [err338];
+}
+else {
+vErrors.push(err338);
+}
+errors++;
+}
+if(data.actor === undefined){
+const err339 = {instancePath,schemaPath:"#/oneOf/18/required",keyword:"required",params:{missingProperty: "actor"},message:"must have required property '"+"actor"+"'"};
+if(vErrors === null){
+vErrors = [err339];
+}
+else {
+vErrors.push(err339);
+}
+errors++;
+}
+if(data.via === undefined){
+const err340 = {instancePath,schemaPath:"#/oneOf/18/required",keyword:"required",params:{missingProperty: "via"},message:"must have required property '"+"via"+"'"};
+if(vErrors === null){
+vErrors = [err340];
+}
+else {
+vErrors.push(err340);
+}
+errors++;
+}
+for(const key19 in data){
+if(!(((((((key19 === "schemaVersion") || (key19 === "kind")) || (key19 === "seq")) || (key19 === "rev")) || (key19 === "changed")) || (key19 === "actor")) || (key19 === "via"))){
+const err341 = {instancePath,schemaPath:"#/oneOf/18/additionalProperties",keyword:"additionalProperties",params:{additionalProperty: key19},message:"must NOT have additional properties"};
+if(vErrors === null){
+vErrors = [err341];
+}
+else {
+vErrors.push(err341);
+}
+errors++;
+}
+}
+if(data.schemaVersion !== undefined){
+let data118 = data.schemaVersion;
+if(!(((typeof data118 == "number") && (!(data118 % 1) && !isNaN(data118))) && (isFinite(data118)))){
+const err342 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err342];
+}
+else {
+vErrors.push(err342);
+}
+errors++;
+}
+if(!(data118 === 1)){
+const err343 = {instancePath:instancePath+"/schemaVersion",schemaPath:"#/$defs/SchemaVersion/enum",keyword:"enum",params:{allowedValues: schema668.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err343];
+}
+else {
+vErrors.push(err343);
+}
+errors++;
+}
+}
+if(data.kind !== undefined){
+let data119 = data.kind;
+if(typeof data119 !== "string"){
+const err344 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/18/properties/kind/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err344];
+}
+else {
+vErrors.push(err344);
+}
+errors++;
+}
+if(!(data119 === "changed")){
+const err345 = {instancePath:instancePath+"/kind",schemaPath:"#/oneOf/18/properties/kind/enum",keyword:"enum",params:{allowedValues: schema667.oneOf[18].properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err345];
+}
+else {
+vErrors.push(err345);
+}
+errors++;
+}
+}
+if(data.seq !== undefined){
+let data120 = data.seq;
+if(!(((typeof data120 == "number") && (!(data120 % 1) && !isNaN(data120))) && (isFinite(data120)))){
+const err346 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err346];
+}
+else {
+vErrors.push(err346);
+}
+errors++;
+}
+if((typeof data120 == "number") && (isFinite(data120))){
+if(data120 < 0 || isNaN(data120)){
+const err347 = {instancePath:instancePath+"/seq",schemaPath:"#/$defs/LiveSeq/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(vErrors === null){
+vErrors = [err347];
+}
+else {
+vErrors.push(err347);
+}
+errors++;
+}
+}
+}
+if(data.rev !== undefined){
+let data121 = data.rev;
+if(!(((typeof data121 == "number") && (!(data121 % 1) && !isNaN(data121))) && (isFinite(data121)))){
+const err348 = {instancePath:instancePath+"/rev",schemaPath:"#/$defs/Revision/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err348];
+}
+else {
+vErrors.push(err348);
+}
+errors++;
+}
+if((typeof data121 == "number") && (isFinite(data121))){
+if(data121 < 0 || isNaN(data121)){
+const err349 = {instancePath:instancePath+"/rev",schemaPath:"#/$defs/Revision/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(vErrors === null){
+vErrors = [err349];
+}
+else {
+vErrors.push(err349);
+}
+errors++;
+}
+}
+}
+if(data.changed !== undefined){
+let data122 = data.changed;
+if(Array.isArray(data122)){
+if(data122.length > 1000){
+const err350 = {instancePath:instancePath+"/changed",schemaPath:"#/oneOf/18/properties/changed/maxItems",keyword:"maxItems",params:{limit: 1000},message:"must NOT have more than 1000 items"};
+if(vErrors === null){
+vErrors = [err350];
+}
+else {
+vErrors.push(err350);
+}
+errors++;
+}
+if(data122.length < 1){
+const err351 = {instancePath:instancePath+"/changed",schemaPath:"#/oneOf/18/properties/changed/minItems",keyword:"minItems",params:{limit: 1},message:"must NOT have fewer than 1 items"};
+if(vErrors === null){
+vErrors = [err351];
+}
+else {
+vErrors.push(err351);
+}
+errors++;
+}
+const len19 = data122.length;
+for(let i20=0; i20<len19; i20++){
+if(!(validate278(data122[i20], {instancePath:instancePath+"/changed/" + i20,parentData:data122,parentDataProperty:i20,rootData,dynamicAnchors}))){
+vErrors = vErrors === null ? validate278.errors : vErrors.concat(validate278.errors);
+errors = vErrors.length;
+}
+}
+}
+else {
+const err352 = {instancePath:instancePath+"/changed",schemaPath:"#/oneOf/18/properties/changed/type",keyword:"type",params:{type: "array"},message:"must be array"};
+if(vErrors === null){
+vErrors = [err352];
+}
+else {
+vErrors.push(err352);
+}
+errors++;
+}
+}
+if(data.actor !== undefined){
+if(!(validate281(data.actor, {instancePath:instancePath+"/actor",parentData:data,parentDataProperty:"actor",rootData,dynamicAnchors}))){
+vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+errors = vErrors.length;
+}
+}
+if(data.via !== undefined){
+let data125 = data.via;
+if(typeof data125 !== "string"){
+const err353 = {instancePath:instancePath+"/via",schemaPath:"#/$defs/LiveWriteVia/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err353];
+}
+else {
+vErrors.push(err353);
+}
+errors++;
+}
+if(!((((((data125 === "studio") || (data125 === "mcp")) || (data125 === "api")) || (data125 === "import")) || (data125 === "ai-command")) || (data125 === "proposal"))){
+const err354 = {instancePath:instancePath+"/via",schemaPath:"#/$defs/LiveWriteVia/enum",keyword:"enum",params:{allowedValues: schema772.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err354];
+}
+else {
+vErrors.push(err354);
+}
+errors++;
+}
+}
+}
+else {
+const err355 = {instancePath,schemaPath:"#/oneOf/18/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err355];
+}
+else {
+vErrors.push(err355);
+}
+errors++;
+}
+var _valid0 = _errs332 === errors;
+if(_valid0 && valid0){
+valid0 = false;
+passing0 = [passing0, 18];
+}
+else {
+if(_valid0){
+valid0 = true;
+passing0 = 18;
+if(props0 !== true){
+props0 = true;
+}
+}
+}
+}
+}
 }
 }
 }
@@ -58305,12 +60661,12 @@ props0 = true;
 }
 }
 if(!valid0){
-const err245 = {instancePath,schemaPath:"#/oneOf",keyword:"oneOf",params:{passingSchemas: passing0},message:"must match exactly one schema in oneOf"};
+const err356 = {instancePath,schemaPath:"#/oneOf",keyword:"oneOf",params:{passingSchemas: passing0},message:"must match exactly one schema in oneOf"};
 if(vErrors === null){
-vErrors = [err245];
+vErrors = [err356];
 }
 else {
-vErrors.push(err245);
+vErrors.push(err356);
 }
 errors++;
 }

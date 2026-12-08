@@ -31,7 +31,12 @@ import {
   sameLocator,
   shownActivity,
 } from "./entry.ts";
-import { type FrameProblem, type LiveClaimClientFrame, parseClientFrame } from "./frames.ts";
+import {
+  type FrameProblem,
+  isEditFrame,
+  type LiveClaimClientFrame,
+  parseClientFrame,
+} from "./frames.ts";
 import { PERSON_REMOVE_MS, PRESENCE_GAP_MS } from "./limits.ts";
 import { type NodeRollup, nodeLevel, RollupSchedule } from "./rollup.ts";
 import { groupByRun, type LiveRun, type PresenceGroups } from "./runs.ts";
@@ -46,8 +51,16 @@ export interface PresenceRoomOptions {
   version?: () => number | undefined;
 }
 
-/** Why a client frame changed nothing. */
-export type RoomProblem = FrameProblem | "not_joined" | "wrong_node" | "server_activity";
+/**
+ * Why a client frame changed nothing. `not_yet`: a phase C edit frame (`fieldSet`, `patch`),
+ * which no room acts on yet.
+ */
+export type RoomProblem =
+  | FrameProblem
+  | "not_joined"
+  | "wrong_node"
+  | "server_activity"
+  | "not_yet";
 
 /**
  * A frame read. `claim` is a phase B frame (`claim`, `release`, `takeover`, `stop`) for the
@@ -166,7 +179,8 @@ export class PresenceRoom {
 
   /**
    * One client frame, as text or parsed JSON. `hello` is answered with a `welcome`; the claim
-   * frames are handed back (`claim`) for the runtime's `Coordination`.
+   * frames are handed back (`claim`) for the runtime's `Coordination`; the edit frames (phase C)
+   * answer `not_yet`.
    */
   receive(connId: string, input: unknown): ReceiveResult {
     const conn = this.#conns.get(connId);
@@ -176,6 +190,7 @@ export class PresenceRoom {
     this.heard(connId);
     const frame = parsed.frame;
     if (frame.kind === "hello") return { ok: true, reply: this.welcome(frame) };
+    if (isEditFrame(frame)) return { ok: false, problem: "not_yet" };
     if (frame.kind !== "presence") return { ok: true, claim: frame };
     if (!this.#isHere(frame.at)) return { ok: false, problem: "wrong_node" };
     if (frame.activity === "stalled") return { ok: false, problem: "server_activity" };

@@ -1,0 +1,43 @@
+{
+  "reason": "a patch needs a batchId, so the room can answer a repeated one with the same answer",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "patch",
+    "rev": 42,
+    "ops": [
+      {
+        "op": "replace",
+        "path": "/sections/0/surface/components/1/props/text",
+        "value": "Book a table"
+      },
+      {
+        "op": "add",
+        "path": "/sections/-",
+        "value": {
+          "kind": "surface",
+          "id": "sec_01J0QR56ST"
+        }
+      },
+      {
+        "op": "move",
+        "from": "/sections/3",
+        "path": "/sections/1"
+      },
+      {
+        "op": "remove",
+        "path": "/seo/description"
+      },
+      {
+        "op": "copy",
+        "from": "/sections/0",
+        "path": "/sections/-"
+      },
+      {
+        "op": "test",
+        "path": "/title",
+        "value": "Menu"
+      }
+    ],
+    "clientId": "studio-7f3a"
+  }
+}

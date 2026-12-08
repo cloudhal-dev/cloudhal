@@ -1,0 +1,10 @@
+{
+  "reason": "a field path is dot-separated field keys, never a JSON Pointer",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "fieldSet",
+    "field": "/fields/price",
+    "value": "Spring menu, revised",
+    "baseHash": "3f1a9c0d5e7b2a4c6d8e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+  }
+}

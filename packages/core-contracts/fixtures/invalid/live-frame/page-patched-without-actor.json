@@ -1,0 +1,16 @@
+{
+  "reason": "a committed patch names its actor",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "pagePatched",
+    "seq": 91,
+    "rev": 44,
+    "ops": [
+      {
+        "op": "replace",
+        "path": "/title",
+        "value": "Spring menu"
+      }
+    ]
+  }
+}

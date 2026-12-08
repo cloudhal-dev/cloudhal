@@ -466,6 +466,17 @@
       "maxLength": 280,
       "pattern": "^[^\\x00-\\x1F\\x7F\\u202A-\\u202E\\u2066-\\u2069]*$"
     },
+    "LiveFieldPath": {
+      "type": "string",
+      "description": "RFC-0058 §4: a node's field a live room sets as a whole, last writer wins, named as `LiveLocator.field` names it: `title`, `summary`, `seo.description`, `fields.price`. One to three dot-separated keys, each a field key's shape (lower camel case, at most 40 characters).",
+      "maxLength": 200,
+      "pattern": "^[a-z][A-Za-z0-9]{0,39}(?:\\.[a-z][A-Za-z0-9]{0,39}){0,2}$"
+    },
+    "LiveValueHash": {
+      "type": "string",
+      "description": "RFC-0058 §4, §5: SHA-256 (lower-case hex) of a field value's canonical JSON (`canonicalJson`, absent as `null`).",
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "LiveClaim": {
       "type": "object",
       "description": "RFC-0058 §1, §6: a lease on part of a node, held by a person or an agent. Overlap is checked when it is made; soft claims are advisory, exclusive claims refuse other actors' room operations on the scope. It renews on activity and expires at `expiresAt`. `fence` records the node's `rev` and the scope's block hashes at claim time.",
@@ -641,6 +652,37 @@
               "items": { "type": "integer", "minimum": 1 }
             },
             "dropped": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveFieldMovedNotice",
+          "description": "RFC-0058 §4: a `fieldSet`'s `baseHash` was stale and `by` changed the field in the last 5 seconds, so nothing was set. `value` (any JSON, `null` when the field has none) and `hash` are the field's current value and its hash; set it again from them.",
+          "additionalProperties": false,
+          "required": ["code", "field", "value", "hash", "by"],
+          "properties": {
+            "code": { "type": "string", "enum": ["field_moved"] },
+            "field": { "$ref": "#/$defs/LiveFieldPath" },
+            "value": {},
+            "hash": { "$ref": "#/$defs/LiveValueHash" },
+            "by": { "$ref": "#/$defs/LiveActor" }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveMergedLiveNotice",
+          "description": "RFC-0058 §5: a write from outside the room changed `fields` that the room had changed too since its last checkpoint. The room's values won for those fields; the write's other changes were taken. Read the node again to see them.",
+          "additionalProperties": false,
+          "required": ["code", "fields"],
+          "properties": {
+            "code": { "type": "string", "enum": ["merged_live"] },
+            "fields": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/LiveFieldPath" }
+            }
           }
         }
       ]

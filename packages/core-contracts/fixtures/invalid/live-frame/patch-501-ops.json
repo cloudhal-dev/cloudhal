@@ -1,0 +1,2016 @@
+{
+  "reason": "a patch carries at most 500 operations, as patch_draft takes them",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "patch",
+    "rev": 42,
+    "ops": [
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      },
+      {
+        "op": "remove",
+        "path": "/sections/0"
+      }
+    ],
+    "clientId": "studio-7f3a",
+    "batchId": "studio-7f3a:a1b2c3d4e5f6:4"
+  }
+}

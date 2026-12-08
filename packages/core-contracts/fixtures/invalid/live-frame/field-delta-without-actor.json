@@ -1,0 +1,16 @@
+{
+  "reason": "every field in a delta names who set it",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "fieldDelta",
+    "seq": 88,
+    "fields": [
+      {
+        "field": "title",
+        "value": "Menu",
+        "hash": "3f1a9c0d5e7b2a4c6d8e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e",
+        "at": "2026-12-08T10:15:02Z"
+      }
+    ]
+  }
+}

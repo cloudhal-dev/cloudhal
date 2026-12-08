@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "kind": "pagePatched",
+  "seq": 91,
+  "rev": 44,
+  "ops": [
+    {
+      "op": "replace",
+      "path": "/title",
+      "value": "Spring menu"
+    }
+  ],
+  "actor": {
+    "kind": "agent",
+    "id": "key_01J0EF56GH",
+    "name": "Copy editor",
+    "color": "#8a3ffc",
+    "principal": {
+      "kind": "human",
+      "id": "user_01HZX9AA11",
+      "name": "Ada"
+    },
+    "runId": "run_01J0GH78JK",
+    "mode": "edits",
+    "client": "mcp Claude"
+  }
+}

@@ -88,8 +88,10 @@ export { type EntryState, entryState, nextChange, presenceOf, type RoomEntry } f
 export { FairQueue, type Lane } from "./fair-queue.ts";
 export {
   type FrameProblem,
+  isEditFrame,
   type LiveClaimClientFrame,
   type LiveClientFrame,
+  type LiveEditClientFrame,
   type LivePresenceClientFrame,
   type ParsedFrame,
   parseClientFrame,

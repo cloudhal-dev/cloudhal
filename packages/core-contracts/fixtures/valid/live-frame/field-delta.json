@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "kind": "fieldDelta",
+  "seq": 88,
+  "fields": [
+    {
+      "field": "title",
+      "value": "Spring menu, revised",
+      "hash": "9b2e4f6a8c0d1e3f5a7b9c1d3e5f7a9b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f",
+      "actor": {
+        "kind": "human",
+        "id": "user_01HZX9AA11",
+        "name": "Ada",
+        "color": "#2f6fdb",
+        "client": "studio"
+      },
+      "at": "2026-12-08T10:15:02Z"
+    },
+    {
+      "field": "fields.tags",
+      "value": ["seasonal", "dinner"],
+      "hash": "3f1a9c0d5e7b2a4c6d8e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e",
+      "actor": {
+        "kind": "agent",
+        "id": "key_01J0EF56GH",
+        "name": "Copy editor",
+        "color": "#8a3ffc",
+        "principal": {
+          "kind": "human",
+          "id": "user_01HZX9AA11",
+          "name": "Ada"
+        },
+        "runId": "run_01J0GH78JK",
+        "mode": "edits",
+        "client": "mcp Claude"
+      },
+      "at": "2026-12-08T10:15:02Z"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "reason": "RFC 6902 has no merge operation",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "patch",
+    "rev": 42,
+    "ops": [
+      {
+        "op": "merge",
+        "path": "/title",
+        "value": "Menu"
+      }
+    ],
+    "clientId": "studio-7f3a",
+    "batchId": "studio-7f3a:a1b2c3d4e5f6:4"
+  }
+}
