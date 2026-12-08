@@ -1,0 +1,16 @@
+{
+  "reason": "replace needs value",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "patch",
+    "rev": 42,
+    "ops": [
+      {
+        "op": "replace",
+        "path": "/title"
+      }
+    ],
+    "clientId": "studio-7f3a",
+    "batchId": "studio-7f3a:a1b2c3d4e5f6:4"
+  }
+}

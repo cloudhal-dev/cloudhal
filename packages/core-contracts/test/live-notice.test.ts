@@ -22,6 +22,7 @@ const frame = (data: unknown) => ajv.validate("live-frame", data);
 
 const ada = { kind: "human", id: "user_01HZX9AA11", name: "Ada", color: "#2f6fdb" };
 const CLAIM = "clm_01J0KL90MN";
+const HASH = "9b2e4f6a8c0d1e3f5a7b9c1d3e5f7a9b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f";
 
 const VALID: Record<string, object> = {
   preempted: { code: "preempted", claimId: CLAIM, blocks: ["blk_7Hq2LmN9"], by: ada },
@@ -35,6 +36,8 @@ const VALID: Record<string, object> = {
   run_stopped: { code: "run_stopped", runId: "run_01J0GH78JK", by: ada },
   taken_over: { code: "taken_over", claimId: CLAIM, by: ada },
   claim_expired: { code: "claim_expired", claimId: CLAIM },
+  field_moved: { code: "field_moved", field: "fields.price", value: 12.5, hash: HASH, by: ada },
+  merged_live: { code: "merged_live", fields: ["title", "seo.description"] },
 };
 
 describe("LiveNotice", () => {
@@ -46,6 +49,21 @@ describe("LiveNotice", () => {
   it("refuses an unknown code", () => {
     expect(notice({ code: "handed_back", claimId: CLAIM })).toBe(false);
     expect(notice({ code: "live_off" })).toBe(false);
+    expect(notice({ code: "field_changed", field: "title" })).toBe(false);
+    expect(notice({ code: "merged", fields: ["title"] })).toBe(false);
+  });
+
+  it("phase C: a field_moved value is any JSON, its field a field path", () => {
+    for (const value of [null, "Menu", 0, false, ["a"], { src: "/a.jpg", alt: "" }])
+      expect(notice({ ...VALID.field_moved, value })).toBe(true);
+    expect(notice({ ...VALID.field_moved, field: "/fields/price" })).toBe(false);
+    expect(notice({ ...VALID.field_moved, field: "fields.price.amount.cents" })).toBe(false);
+    expect(notice({ ...VALID.field_moved, hash: "9b2e4f6a" })).toBe(false);
+    expect(notice({ code: "field_moved", field: "title", value: "x", hash: HASH })).toBe(false);
+    expect(notice({ code: "field_moved", field: "title", hash: HASH, by: ada })).toBe(false);
+    expect(notice({ code: "merged_live", fields: [] })).toBe(false);
+    expect(notice({ code: "merged_live", fields: ["title", "title"] })).toBe(false);
+    expect(notice({ ...VALID.merged_live, by: ada })).toBe(false);
   });
 
   it("refuses another code's fields and a missing required field", () => {

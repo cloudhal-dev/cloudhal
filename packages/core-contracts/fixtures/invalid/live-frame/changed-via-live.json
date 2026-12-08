@@ -1,0 +1,26 @@
+{
+  "reason": "changed reports writes from outside the room; live is the room's own channel",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "changed",
+    "seq": 95,
+    "rev": 45,
+    "changed": [
+      {
+        "siteId": "site_01HZX8K3Q9",
+        "node": {
+          "kind": "entry",
+          "id": "ent_01J0AB12CD"
+        }
+      }
+    ],
+    "actor": {
+      "kind": "human",
+      "id": "user_01HZXBB22C",
+      "name": "Grace",
+      "color": "#0f9d58",
+      "client": "rest"
+    },
+    "via": "live"
+  }
+}

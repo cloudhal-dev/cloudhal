@@ -1,0 +1,10 @@
+{
+  "reason": "merged_live names at least one field",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "notice",
+    "seq": 97,
+    "code": "merged_live",
+    "fields": []
+  }
+}

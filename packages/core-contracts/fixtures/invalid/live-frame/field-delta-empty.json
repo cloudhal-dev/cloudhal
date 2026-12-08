@@ -1,0 +1,9 @@
+{
+  "reason": "a field delta carries at least one field",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "fieldDelta",
+    "seq": 88,
+    "fields": []
+  }
+}

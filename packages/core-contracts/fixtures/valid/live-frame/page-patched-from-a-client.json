@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "kind": "pagePatched",
+  "seq": 90,
+  "rev": 43,
+  "ops": [
+    {
+      "op": "replace",
+      "path": "/sections/0/surface/components/1/props/text",
+      "value": "Book a table"
+    },
+    {
+      "op": "add",
+      "path": "/sections/-",
+      "value": {
+        "kind": "surface",
+        "id": "sec_01J0QR56ST"
+      }
+    }
+  ],
+  "actor": {
+    "kind": "human",
+    "id": "user_01HZX9AA11",
+    "name": "Ada",
+    "color": "#2f6fdb",
+    "client": "studio"
+  },
+  "clientId": "studio-7f3a",
+  "batchId": "studio-7f3a:a1b2c3d4e5f6:4"
+}

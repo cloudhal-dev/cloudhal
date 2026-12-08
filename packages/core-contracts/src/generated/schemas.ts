@@ -10524,7 +10524,7 @@ export const LiveFrameSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://cloudhal.dev/schemas/v1/live-frame.schema.json",
   "title": "LiveFrame",
-  "description": "RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Phase B's: `claim`, `release`, `takeover` and `stop` from clients; `claimDelta`, `workDelta`, `digest` and `rejected` from rooms, and `welcome`'s `claims` and `workItems`. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.",
+  "description": "RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Phase B's: `claim`, `release`, `takeover` and `stop` from clients; `claimDelta`, `workDelta`, `digest` and `rejected` from rooms, and `welcome`'s `claims` and `workItems`. Phase C's: `fieldSet` and `patch` from clients; `fieldDelta`, `pagePatched` and `changed` from rooms. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.",
   "oneOf": [
     {
       "type": "object",
@@ -10678,7 +10678,7 @@ export const LiveFrameSchema = {
     {
       "type": "object",
       "title": "LiveNoticeFrame",
-      "description": "Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Later phases add codes.",
+      "description": "Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Phase C adds `LiveNotice`'s `field_moved` (`field`, `value` as any JSON, `hash`, `by`) and `merged_live` (`fields`). Later phases add codes.",
       "additionalProperties": false,
       "required": [
         "schemaVersion",
@@ -10746,6 +10746,22 @@ export const LiveFrameSchema = {
         },
         "dropped": {
           "type": "boolean"
+        },
+        "field": {
+          "$ref": "#/$defs/LiveFieldPath"
+        },
+        "value": {},
+        "hash": {
+          "$ref": "#/$defs/LiveValueHash"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/LiveFieldPath"
+          }
         }
       }
     },
@@ -10900,6 +10916,79 @@ export const LiveFrameSchema = {
         },
         "runId": {
           "$ref": "#/$defs/LiveRunId"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveFieldSetFrame",
+      "description": "Client → room (phase C, §4): set one field (title, summary, SEO, a typed field) to `value` (any JSON; `null` clears it), last writer wins. `baseHash` is the hash of the value the client last saw; when it is stale and someone else changed the field in the last 5 seconds, nothing is set and the room answers `notice {code: \"field_moved\"}` with the current value. The room checks the value (RFC-0041), broadcasts it in a `fieldDelta` and commits it at the next checkpoint.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "field",
+        "value",
+        "baseHash"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "fieldSet"
+          ]
+        },
+        "field": {
+          "$ref": "#/$defs/LiveFieldPath"
+        },
+        "value": {},
+        "baseHash": {
+          "$ref": "#/$defs/LiveValueHash"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LivePatchFrame",
+      "description": "Client → room (phase C, §4): RFC 6902 operations on a page draft, as `patch_draft` takes them, run through its pipeline (policy, repair, validate) against the room's draft. `rev` is the draft the client based them on. The room answers a `batchId` it has seen with the answer it gave (§9). Committed ops come back to everyone as `pagePatched`; refused ones as `rejected` with the pointer.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "rev",
+        "ops",
+        "clientId",
+        "batchId"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "patch"
+          ]
+        },
+        "rev": {
+          "$ref": "#/$defs/Revision"
+        },
+        "ops": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "$ref": "#/$defs/LivePatchOp"
+          }
+        },
+        "clientId": {
+          "$ref": "#/$defs/LiveClientId"
+        },
+        "batchId": {
+          "$ref": "#/$defs/LiveBatchId"
         }
       }
     },
@@ -11073,6 +11162,134 @@ export const LiveFrameSchema = {
           }
         }
       }
+    },
+    {
+      "type": "object",
+      "title": "LiveFieldDeltaFrame",
+      "description": "Room → client (phase C, §4): fields set, each with its new value, the value's hash, who set it and when. Batched every 50 ms; a field set twice in a batch appears once, with its last value.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "seq",
+        "fields"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "fieldDelta"
+          ]
+        },
+        "seq": {
+          "$ref": "#/$defs/LiveSeq"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/LiveFieldChange"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LivePagePatchedFrame",
+      "description": "Room → client (phase C, §4): a page patch the room committed, as applied after repairs, and the draft's `rev` it made. `clientId` and `batchId` name the `patch` frame it answers; a patch from an agent's `patch_draft` has none.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "seq",
+        "rev",
+        "ops",
+        "actor"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "pagePatched"
+          ]
+        },
+        "seq": {
+          "$ref": "#/$defs/LiveSeq"
+        },
+        "rev": {
+          "$ref": "#/$defs/Revision"
+        },
+        "ops": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "$ref": "#/$defs/LivePatchOp"
+          }
+        },
+        "actor": {
+          "$ref": "#/$defs/LiveActor"
+        },
+        "clientId": {
+          "$ref": "#/$defs/LiveClientId"
+        },
+        "batchId": {
+          "$ref": "#/$defs/LiveBatchId"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveChangedFrame",
+      "description": "Room → client (phase C, §5): a write that did not go through the room (a REST save, an import, `cloudhal push`, a field operation) committed `rev`. `changed` locates what it changed; the room has taken it into its document, and steps or a `fieldDelta` attributed to `actor` follow.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "seq",
+        "rev",
+        "changed",
+        "actor",
+        "via"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "changed"
+          ]
+        },
+        "seq": {
+          "$ref": "#/$defs/LiveSeq"
+        },
+        "rev": {
+          "$ref": "#/$defs/Revision"
+        },
+        "changed": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/LiveLocator"
+          }
+        },
+        "actor": {
+          "$ref": "#/$defs/LiveActor"
+        },
+        "via": {
+          "$ref": "#/$defs/LiveWriteVia"
+        }
+      }
     }
   ],
   "$defs": {
@@ -11184,6 +11401,12 @@ export const LiveFrameSchema = {
         }
       }
     },
+    "LiveBatchId": {
+      "type": "string",
+      "description": "RFC-0058 §4, §9: a client's batch, unique across reloads (`<clientId>:<session>:<n>`); the room answers a batch id it has seen with the answer it gave.",
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)*$"
+    },
     "LiveBlockId": {
       "type": "string",
       "description": "A body block's id (RFC-0014 §3).",
@@ -11261,6 +11484,11 @@ export const LiveFrameSchema = {
       "description": "RFC-0058 §1: a claim's id.",
       "pattern": "^clm_[0-9A-Za-z]{8,24}$"
     },
+    "LiveClientId": {
+      "type": "string",
+      "description": "RFC-0058 §4: the editor instance that sent a batch, chosen by the client.",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
     "LiveCode": {
       "type": "string",
       "description": "A machine-readable code, lower snake case.",
@@ -11275,6 +11503,39 @@ export const LiveFrameSchema = {
         "owner_present",
         "run_branch"
       ]
+    },
+    "LiveFieldChange": {
+      "type": "object",
+      "description": "RFC-0058 §4: a field's new value in a `fieldDelta` (any JSON; `null` when it was cleared), its hash (the next `fieldSet`'s `baseHash`), who set it and when.",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "value",
+        "hash",
+        "actor",
+        "at"
+      ],
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/LiveFieldPath"
+        },
+        "value": {},
+        "hash": {
+          "$ref": "#/$defs/LiveValueHash"
+        },
+        "actor": {
+          "$ref": "#/$defs/LiveActor"
+        },
+        "at": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    },
+    "LiveFieldPath": {
+      "type": "string",
+      "description": "RFC-0058 §4: a node's field a live room sets as a whole, last writer wins, named as `LiveLocator.field` names it: `title`, `summary`, `seo.description`, `fields.price`. One to three dot-separated keys, each a field key's shape (lower camel case, at most 40 characters).",
+      "maxLength": 200,
+      "pattern": "^[a-z][A-Za-z0-9]{0,39}(?:\\.[a-z][A-Za-z0-9]{0,39}){0,2}$"
     },
     "LiveIntent": {
       "type": "string",
@@ -11604,6 +11865,64 @@ export const LiveFrameSchema = {
               "type": "boolean"
             }
           }
+        },
+        {
+          "type": "object",
+          "title": "LiveFieldMovedNotice",
+          "description": "RFC-0058 §4: a `fieldSet`'s `baseHash` was stale and `by` changed the field in the last 5 seconds, so nothing was set. `value` (any JSON, `null` when the field has none) and `hash` are the field's current value and its hash; set it again from them.",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "field",
+            "value",
+            "hash",
+            "by"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "field_moved"
+              ]
+            },
+            "field": {
+              "$ref": "#/$defs/LiveFieldPath"
+            },
+            "value": {},
+            "hash": {
+              "$ref": "#/$defs/LiveValueHash"
+            },
+            "by": {
+              "$ref": "#/$defs/LiveActor"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveMergedLiveNotice",
+          "description": "RFC-0058 §5: a write from outside the room changed `fields` that the room had changed too since its last checkpoint. The room's values won for those fields; the write's other changes were taken. Read the node again to see them.",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "fields"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "merged_live"
+              ]
+            },
+            "fields": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/LiveFieldPath"
+              }
+            }
+          }
         }
       ]
     },
@@ -11614,6 +11933,150 @@ export const LiveFrameSchema = {
       "items": {
         "$ref": "#/$defs/LiveNotice"
       }
+    },
+    "LivePatchOp": {
+      "description": "RFC 6902: one JSON Patch operation on a page, as `patch_draft` takes it: a JSON Pointer `path` under `/title`, `/sections` or `/seo`, `from` for `move` and `copy`, `value` for `add`, `replace` and `test`.",
+      "oneOf": [
+        {
+          "type": "object",
+          "title": "LivePatchAdd",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "add"
+              ]
+            },
+            "path": {
+              "$ref": "#/$defs/LivePointer"
+            },
+            "value": {}
+          }
+        },
+        {
+          "type": "object",
+          "title": "LivePatchRemove",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "path"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "remove"
+              ]
+            },
+            "path": {
+              "$ref": "#/$defs/LivePointer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LivePatchReplace",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "replace"
+              ]
+            },
+            "path": {
+              "$ref": "#/$defs/LivePointer"
+            },
+            "value": {}
+          }
+        },
+        {
+          "type": "object",
+          "title": "LivePatchMove",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "from",
+            "path"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "move"
+              ]
+            },
+            "from": {
+              "$ref": "#/$defs/LivePointer"
+            },
+            "path": {
+              "$ref": "#/$defs/LivePointer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LivePatchCopy",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "from",
+            "path"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "copy"
+              ]
+            },
+            "from": {
+              "$ref": "#/$defs/LivePointer"
+            },
+            "path": {
+              "$ref": "#/$defs/LivePointer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LivePatchTest",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "test"
+              ]
+            },
+            "path": {
+              "$ref": "#/$defs/LivePointer"
+            },
+            "value": {}
+          }
+        }
+      ]
+    },
+    "LivePointer": {
+      "type": "string",
+      "description": "A JSON Pointer (RFC 6901) into a page.",
+      "maxLength": 1024
     },
     "LivePresence": {
       "type": "object",
@@ -11685,6 +12148,11 @@ export const LiveFrameSchema = {
       "description": "The room's frame sequence number, increasing per room.",
       "minimum": 0
     },
+    "LiveValueHash": {
+      "type": "string",
+      "description": "RFC-0058 §4, §5: SHA-256 (lower-case hex) of a field value's canonical JSON (`canonicalJson`, absent as `null`).",
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "LiveVersion": {
       "type": "integer",
       "description": "The room's document version (RFC-0058 §4): the number of steps it has committed.",
@@ -11746,6 +12214,18 @@ export const LiveFrameSchema = {
       "type": "string",
       "description": "RFC-0058 §1: a work item's id.",
       "pattern": "^wki_[0-9A-Za-z]{8,24}$"
+    },
+    "LiveWriteVia": {
+      "type": "string",
+      "description": "RFC-0058 §5: the channel of a write that did not go through the room, from the store's writer (`BodyBlock.via`'s values; never `live`, which is the room's own).",
+      "enum": [
+        "studio",
+        "mcp",
+        "api",
+        "import",
+        "ai-command",
+        "proposal"
+      ]
     },
     "Locale": {
       "type": "string",

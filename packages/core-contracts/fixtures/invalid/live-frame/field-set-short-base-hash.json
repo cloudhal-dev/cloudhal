@@ -1,0 +1,10 @@
+{
+  "reason": "baseHash is a SHA-256 in lower-case hex",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "fieldSet",
+    "field": "title",
+    "value": "Spring menu, revised",
+    "baseHash": "3f1a9c0d"
+  }
+}

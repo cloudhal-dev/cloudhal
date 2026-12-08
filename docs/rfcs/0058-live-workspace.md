@@ -173,7 +173,7 @@ Frames are a `oneOf` discriminated by `kind` (hard rule 2), one inline variant p
   - `release {claimId}`
   - `steps {version, steps, clientId, batchId}` (§4)
   - `fieldSet {field, value, baseHash}` (§4)
-  - `patch {rev, ops}` (§4)
+  - `patch {rev, ops, clientId, batchId}` (§4; `batchId` makes it idempotent, §9)
   - `takeover {claimId}`
   - `stop {runId}`
 - **Room → client:**
@@ -184,6 +184,8 @@ Frames are a `oneOf` discriminated by `kind` (hard rule 2), one inline variant p
   - `accepted {seq, version, clientId, batchId, steps}` (the batch as committed, §4)
   - `rejected {seq, code, issues[]}`
   - `steps {seq, version, steps, clientIds, actors}`
+  - `fieldDelta {seq, fields[]}` (fields set, each `{field, value, hash, actor, at}`, §4)
+  - `pagePatched {seq, rev, ops, actor, clientId?, batchId?}` (a page patch as committed, after repairs, §4)
   - `changed {seq, rev, changed[], actor, via}` (external writes, §5)
   - `notice {code, …}`
   - the RFC-0020 build frames
