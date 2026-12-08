@@ -20,6 +20,7 @@ import { fieldOperationsReferencesSuite } from "./testing-field-operations-refer
 import { fieldsSuite } from "./testing-fields.ts";
 import { listingsSuite } from "./testing-listings.ts";
 import { menuSuite } from "./testing-menu.ts";
+import { pageProposalsSuite } from "./testing-page-proposals.ts";
 import { permalinksSuite } from "./testing-permalinks.ts";
 import { referenceGateSuite } from "./testing-reference-gate.ts";
 import { referenceReadsSuite } from "./testing-reference-reads.ts";
@@ -291,5 +292,6 @@ export function describeSiteGraphStore(label: string, factory: StoreFactory): vo
     referenceReadsSuite(suite);
     listingsSuite(suite);
     entryQuerySuite(suite);
+    pageProposalsSuite(suite);
   });
 }

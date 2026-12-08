@@ -81,6 +81,7 @@ describe("migrate", () => {
       "0037_audit_live",
       "0038_session_runs",
       "0039_live_landings",
+      "0040_page_proposals",
     ]);
     expect((await migrate(driver, migrations)).applied).toEqual([]);
     expect(await appliedMigrations(driver)).toEqual([
@@ -123,6 +124,7 @@ describe("migrate", () => {
       "0037_audit_live",
       "0038_session_runs",
       "0039_live_landings",
+      "0040_page_proposals",
     ]);
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -179,6 +181,7 @@ describe("migrate", () => {
       "oauthResource",
       "op_guards",
       "organization",
+      "page_proposals",
       "password_reset",
       "projects",
       "rateLimit",
@@ -259,6 +262,7 @@ describe("migrate", () => {
       "0037_audit_live",
       "0038_session_runs",
       "0039_live_landings",
+      "0040_page_proposals",
     ]);
     expect(await appliedMigrations(driver)).toEqual([
       "0001_init",
@@ -300,6 +304,7 @@ describe("migrate", () => {
       "0037_audit_live",
       "0038_session_runs",
       "0039_live_landings",
+      "0040_page_proposals",
     ]);
     await h.dispose();
   });
@@ -348,6 +353,7 @@ describe("migrate", () => {
       "0037_audit_live",
       "0038_session_runs",
       "0039_live_landings",
+      "0040_page_proposals",
     ]);
     const ok = await driver.get("SELECT name FROM sqlite_master WHERE name = 'ok'");
     expect(ok).toBeUndefined();

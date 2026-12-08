@@ -1,6 +1,6 @@
 /**
  * RFC-0058 B4b over a real MCP client ↔ server pair: a write a person is in the way of lands as a
- * proposal or the run's branch, a page or field write is held back, over-budget writes carry
+ * proposal or the run's branch (a page's since C3), a field write is held back, over-budget writes carry
  * `slow_down`, `live.maxAgents` refuses one agent too many, and a checkpoint that dropped an op
  * tells its agent on its next reply on the node.
  */
@@ -189,7 +189,7 @@ describe("landings (B4b)", () => {
     expect((await store.getContentEntry(entry.id))?.rev).toBe(entry.rev);
   });
 
-  it("holds a field or page write a person is in, with the reason", async () => {
+  it("holds a field write a person is in, with the reason", async () => {
     await settings();
     adaAt(entryNode(), { field: "title" });
     const call = await connect(one);
@@ -201,26 +201,79 @@ describe("landings (B4b)", () => {
     });
     expect(held.error).toBe(true);
     expect(held.text).toMatch(/^conflict: /);
+    expect(held.text).toMatch(/fields take no proposals/);
     expect(held.text).toMatch(/claim_work/);
+    expect((await store.getContentEntry(entry.id))?.title).toBe(entry.title);
+  });
+
+  it("files a patch_draft a person is in as a page proposal once, even when the log replays", async () => {
+    await settings();
     const home = (await store.listPages(siteId)).find((p) => p.path === "/") as Page;
     const node = { kind: "page" as const, id: home.id };
-    rooms.sideOf(siteId, node).room.join("conn_ada0002", ada);
-    rooms.sideOf(siteId, node).room.receive("conn_ada0002", {
-      schemaVersion: 1,
-      kind: "presence",
-      at: { siteId, node, pointer: "/sections/0" },
-      activity: "editing",
-    });
-    const page = await call("patch_draft", {
+    adaAt(node, { pointer: "/sections/0" });
+    const call = await connect(one);
+    const heading = { op: "replace", path: "/sections/0/heading", value: "Theirs" };
+    const res = await call("patch_draft", {
       siteId,
       pageId: home.id,
       rev: home.rev,
-      ops: [{ op: "remove", path: "/sections/0" }],
+      ops: [heading],
     });
-    expect(page.error).toBe(true);
-    expect(page.text).toMatch(/^conflict: /);
-    expect((await store.getPage(home.id))?.sections).toEqual(home.sections);
-    expect(await store.proposals.list(siteId)).toEqual([]);
+    expect(res.error, res.text).toBe(false);
+    expect(res.data.proposal).toMatchObject({ status: "open" });
+    expect(res.data.notices).toContainEqual(
+      expect.objectContaining({ code: "downgraded_to_proposal", reason: "occupied" }),
+    );
+    const filed = await store.pageProposals.list(siteId, { nodeId: home.id });
+    expect(filed).toHaveLength(1);
+    expect(filed[0]).toMatchObject({
+      id: (res.data.proposal as { id: string }).id,
+      landing: "proposal",
+      actor: { id: one.id },
+      baseRev: home.rev,
+    });
+    expect(rooms.writesOf(node).pending).toBe(0);
+    // The same call again files nothing.
+    const again = await call("patch_draft", {
+      siteId,
+      pageId: home.id,
+      rev: home.rev,
+      ops: [heading],
+    });
+    expect(again.error).toBe(true);
+    expect(again.text).toMatch(/filed as a proposal a moment ago/);
+    // A write on a section nobody is in applies through the room; an outside save then makes
+    // the checkpoint lose its CAS, and the room applies its log again.
+    const applied = await call("patch_draft", {
+      siteId,
+      pageId: home.id,
+      rev: home.rev,
+      ops: [{ op: "replace", path: "/sections/1/limit", value: 3 }],
+    });
+    expect(applied.data, applied.text).toMatchObject({ seq: 1, pending: true });
+    const current = (await store.getPage(home.id)) as Page;
+    await store.updatePage({ ...current, title: "Outside" });
+    // The first checkpoint loses its CAS and the room applies its log again; the next one lands.
+    await rooms.advance(3_000);
+    expect(rooms.writesOf(node).pending).toBe(1);
+    await rooms.advance(3_000);
+    expect(rooms.writesOf(node).pending).toBe(0);
+    const saved = (await store.getPage(home.id)) as Page;
+    expect(saved.title).toBe("Outside");
+    expect(saved.sections[1]).toMatchObject({ limit: 3 });
+    expect(saved.sections[0]).toEqual(home.sections[0]);
+    // The proposal was filed once: the replay applied the log, it filed nothing.
+    expect(await store.pageProposals.list(siteId, { status: "all" })).toHaveLength(1);
+    // A person accepts it onto the page as it is now.
+    const accepted = await store.pageProposals.accept(filed[0]?.id as string, {
+      kind: "human",
+      id: person.id,
+      name: "Ada",
+    });
+    expect(accepted.proposal.status).toBe("accepted");
+    expect(accepted.page.sections[0]).toMatchObject({ heading: "Theirs" });
+    expect(accepted.page.sections[1]).toMatchObject({ limit: 3 });
+    expect(accepted.page.title).toBe("Outside");
   });
 
   it("refuses one agent past live.maxAgents on the node", async () => {

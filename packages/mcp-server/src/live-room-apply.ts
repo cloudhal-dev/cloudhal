@@ -12,9 +12,9 @@
  *    refused (`too_many_agents`); an actor over its budget goes on, and its reply carries
  *    `slow_down {retryAfterMs}`.
  * 7. The room plans the write (`RoomWrites.write`) and `landingOf`'s judge decides how it lands
- *    (`landWrite`, B4b): applied to the log; a proposal or the run's branch (bodies); or held back
- *    (pages and fields, until phase C's page proposals) and refused with the reason. A downgrade's
- *    reply carries `downgraded_to_proposal {reason, holders}`.
+ *    (`landWrite`, B4b): applied to the log; a proposal or the run's branch (bodies, and pages
+ *    since C3); or held back (fields, which take no proposals) and refused with the reason. A
+ *    downgrade's reply carries `downgraded_to_proposal {reason, holders}`.
  * 8. The reply carries the caller's notices (its mailbox: `preempted`, `claim_granted`,
  *    `claim_expired`, `run_stopped`, `taken_over`, `save_refused`), and the run's tally counts
  *    what landed.

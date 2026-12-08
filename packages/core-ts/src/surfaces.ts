@@ -65,6 +65,7 @@ export {
   manifestBlock,
   manifestBlockTypes,
 } from "./surfaces/catalog/manifest.ts";
+export { namesIn } from "./surfaces/catalog/names-in.ts";
 export {
   legacyOnlyClasses,
   overrideSlots,

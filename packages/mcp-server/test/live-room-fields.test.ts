@@ -41,7 +41,9 @@ describe("live fields in a room's log (C4a)", () => {
   let store: SiteGraphStore;
   let entry: ContentEntry;
   let skew = 0;
-  const now = () => Date.now() + skew;
+  /** A frozen clock for tests that count tokens (the human write limit refills with time). */
+  let frozen: number | undefined;
+  const now = () => (frozen ?? Date.now()) + skew;
 
   beforeEach(async () => {
     sql = await BetterSqlite3Driver.open(":memory:");
@@ -66,6 +68,7 @@ describe("live fields in a room's log (C4a)", () => {
       { writer: { actor: dee, via: "studio" } },
     );
     skew = 0;
+    frozen = undefined;
   });
 
   /** A Durable Object's room: presence, coordination and writes over `storage`. */
@@ -168,6 +171,8 @@ describe("live fields in a room's log (C4a)", () => {
   });
 
   it("slows a connection down past its burst and refuses a field under another's exclusive claim", async () => {
+    // No refill between the sets, however slow the machine: 100 sets take well over 33 ms on CI.
+    frozen = Date.now();
     const r = room(memoryLog().storage);
     for (let i = 0; i < PERSON_OPS_BURST; i++)
       expect(

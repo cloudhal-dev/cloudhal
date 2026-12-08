@@ -32,10 +32,11 @@
  * - **Snapshots** (§4): one when a session segment starts (the first write, before it: the state
  *   to roll back to, carried as `snapshot` in replies) and one when it ends (10 minutes without a
  *   write, after the last checkpoint).
- * - **Landings** (§6, B4b): a write is planned first, then judged (`Lander`, `live-landing.ts`)
- *   before it changes the room's node. Applied, it enters the log; a proposal or the run's branch
- *   is filed from the room's node (`fileLanding`) and never enters the log, so a replay never
- *   files it again; held back, it is refused. The room's `desk` keeps the budgets and the run
+ * - **Landings** (§6, B4b, C3): a write is planned first, then judged (`Lander`,
+ *   `live-landing.ts`) before it changes the room's node. Applied, it enters the log; a proposal
+ *   or the run's branch (a body's, `fileLanding`, or a page's, `filePageLanding`) is filed from
+ *   the room's node and never enters the log, so a replay never files it again; held back (a
+ *   field write), it is refused. The room's `desk` keeps the budgets and the run
  *   tallies, and is reset when the segment ends.
  * - **Two queues** (§6a.7): people's writes run before agents' whenever both wait (`FairQueue`).
  * - **Refused saves**: ops dropped by a replay, and a checkpoint the store refuses, are told to
@@ -93,7 +94,7 @@ import { anchoredAudit, auditDropped, runOf } from "./live-room-audit.ts";
 import { FieldMovedError, fieldSetOp, RoomFields, withHeldFields } from "./live-room-fields.ts";
 import { type HeldNode, RoomGraph, roomToolStore } from "./live-room-graph.ts";
 import { landed, loadHeld, seqBase } from "./live-room-load.ts";
-import { fileLanding } from "./live-room-propose.ts";
+import { fileLanding, filePageLanding } from "./live-room-propose.ts";
 import { roomTool } from "./live-room-tools.ts";
 
 /** Where a room keeps its op log (the Durable Object's storage; nothing on Node). */
@@ -417,7 +418,7 @@ export class RoomWrites {
 
   /**
    * A write judged a proposal or the run's branch is filed from the room's node; one held back
-   * (a page or field write a person is in the way of) is refused with the reason.
+   * (a field write a person is in the way of) is refused with the reason.
    */
   async #landElsewhere(
     op: Omit<LoggedOp, "seq">,
@@ -429,7 +430,7 @@ export class RoomWrites {
       return refused(
         new ToolError(
           "conflict",
-          `a person is working on this part (${notice?.reason ?? "occupied"}) and pages and fields take no proposals yet, so this write was not applied. Wait for them (claim_work with wait: true queues you) or work on another part`,
+          `a person is working on this part (${notice?.reason ?? "occupied"}) and fields take no proposals, so this write was not applied. Wait for them (claim_work with wait: true queues you) or work on another part`,
           {
             landing: verdict.landing.mode,
             ...(notice ? { reason: notice.reason, holders: notice.holders } : {}),
@@ -438,7 +439,8 @@ export class RoomWrites {
       );
     this.#ids = seededIds(`${this.#salt}:proposal:${op.requestId}`);
     try {
-      const result = await fileLanding(
+      const file = verdict.write.kind === "page" ? filePageLanding : fileLanding;
+      const result = await file(
         { ...op.args },
         this.#opContext(op, this.#held as HeldNode),
         verdict,

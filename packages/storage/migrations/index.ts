@@ -38,6 +38,7 @@ import { migration0036Forms } from "./0036_forms.ts";
 import { migration0037AuditLive } from "./0037_audit_live.ts";
 import { migration0038SessionRuns } from "./0038_session_runs.ts";
 import { migration0039LiveLandings } from "./0039_live_landings.ts";
+import { migration0040PageProposals } from "./0040_page_proposals.ts";
 
 /** All Cloudhal storage migrations, in order. */
 export const migrations: readonly Migration[] = [
@@ -80,4 +81,5 @@ export const migrations: readonly Migration[] = [
   migration0037AuditLive,
   migration0038SessionRuns,
   migration0039LiveLandings,
+  migration0040PageProposals,
 ];

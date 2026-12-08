@@ -8,16 +8,16 @@
  *
  * The room is modelled as the runtimes run it: an applied op goes to the log (and only the log
  * is replayed after a lost CAS; a landing is never decided twice), a proposal is filed once, a
- * run branch is one per run per body with its ops appended, and a page or field write a person
- * is in the way of is held back (refused with the reason, phase C adds page proposals).
+ * run branch is one per run per body or page with its ops appended, and a field write a person
+ * is in the way of is held back (refused with the reason: fields take no proposals).
  *
  * Checked:
  * 1. every op ends in exactly one place: the log, a proposal, a run branch, held, or refused at
  *    admission (`too_many_agents`), and every answer says which;
  * 2. a replay applies the log's ops once each, in order (the node equals its log);
- * 3. one open branch per run per body, holding exactly the ops routed to it, in order;
+ * 3. one open branch per run per body or page, holding exactly the ops routed to it, in order;
  * 4. a direct apply never lands on a block a person occupies or claims; a run branch only while
- *    another person is present; `held` only for pages and fields; every downgrade names holders;
+ *    another person is present; `held` only for fields; every downgrade names holders;
  * 5. admitted agents of one principal never exceed `maxAgents`.
  */
 import type { LiveActor, LiveClaim, LiveLocator, LivePresence } from "@cloudhal/core-contracts";
@@ -67,6 +67,9 @@ function agent(i: number, runs: number): LiveActor {
 
 type Where = { route: LandingRoute | "refused"; key?: string };
 
+/** Which branch of its run a write joins: the body's or the page's (fields have none). */
+const BRANCH_OF: Readonly<Record<WriteKind, string>> = { body: "entry", page: "page", fields: "" };
+
 /** One landing as the gate saw it: what was asked, who was there and where it went. */
 interface Seen {
   actor: LiveActor;
@@ -105,7 +108,7 @@ class LandingGate {
   log: number[] = [];
   node: number[] = [];
   readonly proposals: number[][] = [];
-  /** Open branches by `run\nbody`. */
+  /** Open branches by `run\nentry` (the body) or `run\npage`. */
   readonly branches = new Map<string, number[]>();
   ops = 0;
   claimIds = 0;
@@ -231,7 +234,7 @@ class LandingGate {
     const route = routeOf(kind, landing);
     this.check({ actor, claims: write.claims, presence, landing, route, kind, targets });
     this.desk.landed(write, route);
-    const runKey = `${actor.runId}\nentry`;
+    const runKey = `${actor.runId}\n${BRANCH_OF[kind]}`;
     if (route === "apply") this.log.push(op);
     if (route === "proposal") this.proposals.push([op]);
     if (route === "run_branch") {
@@ -246,7 +249,7 @@ class LandingGate {
   check(seen: Seen): void {
     const { actor, claims, presence, landing, route, kind, targets } = seen;
     const people = presence.filter((p) => p.actor.kind === "human");
-    if (route === "held" && kind === "body") this.fail("a body write was held back");
+    if (route === "held" && kind !== "fields") this.fail(`a ${kind} write was held back`);
     if (route !== "apply" && landing.mode !== "apply" && landing.notice.holders.length === 0)
       this.fail("a downgrade without holders");
     if (landing.mode === "run_branch" && people.length === 0)
