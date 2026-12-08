@@ -47,7 +47,7 @@ export interface FieldRefusal {
   messages: string[];
 }
 
-type Schema = Record<string, unknown>;
+export type Schema = Record<string, unknown>;
 
 interface TopField {
   schema: Schema;
@@ -86,6 +86,13 @@ const TOP: Record<LiveFieldNode, Map<string, TopField>> = {
     ...SEO_FIELDS,
   }),
 };
+
+/** The contract schemas of a node's top-level live fields (for the keyword test). */
+export function topFieldSchemas(
+  node: LiveFieldNode,
+): ReadonlyMap<string, { schema: Schema; root: Schema }> {
+  return TOP[node];
+}
 
 const patterns = new Map<string, RegExp>();
 const pattern = (source: string): RegExp => {
@@ -126,13 +133,47 @@ function numberIssues(schema: Schema, value: number, path: string, out: string[]
 }
 
 /**
+ * The keywords `contractIssues` checks, plus annotations it may ignore (`description`, `title`).
+ * Any other keyword fails closed: the field is refused rather than let a rule it cannot check
+ * through, so a contract change never weakens the room's check against the store's
+ * (`test/live-field-register.test.ts` walks every live field's schema against this list).
+ */
+export const CHECKED_KEYWORDS: ReadonlySet<string> = new Set([
+  "type",
+  "minLength",
+  "maxLength",
+  "pattern",
+  "minimum",
+  "maximum",
+  "required",
+  "properties",
+  "additionalProperties",
+  "$ref",
+  "description",
+  "title",
+]);
+
+/** A keyword of `schema` this interpreter does not check, if any. */
+export function uncheckedKeyword(schema: Schema): string | undefined {
+  for (const key of Object.keys(schema)) if (!CHECKED_KEYWORDS.has(key)) return key;
+  // Only `false` is checked; `true` or a schema for extra properties is a rule it cannot apply.
+  if ("additionalProperties" in schema && schema.additionalProperties !== false)
+    return "additionalProperties";
+  return undefined;
+}
+
+/**
  * The contract's keywords on the top-level fields (`type`, lengths, `pattern`, bounds, `required`,
- * `properties`, `additionalProperties: false`, local `$ref`), interpreted; nothing compiled.
+ * `properties`, `additionalProperties: false`, local `$ref`), interpreted; nothing compiled. A
+ * schema with any other keyword refuses every value (`CHECKED_KEYWORDS`).
  */
 function contractIssues(schema: Schema, value: unknown, root: Schema, path: string): string[] {
   const out: string[] = [];
   const s = resolve(schema, root);
   if (!s) return [`${path} has no schema here`];
+  // The referring schema's own keywords count too (a `$ref` with sibling rules).
+  if (uncheckedKeyword(schema) !== undefined || uncheckedKeyword(s) !== undefined)
+    return [`${path} has a rule a live field cannot check`];
   switch (s.type) {
     case "string":
       if (typeof value !== "string") out.push(`${path} is a string`);

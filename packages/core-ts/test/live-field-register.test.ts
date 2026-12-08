@@ -1,6 +1,12 @@
 import type { ContentEntry, LiveFrame, Page } from "@cloudhal/core-contracts";
 import { describe, expect, it } from "vitest";
 import { sha256Hex } from "../src/hash.ts";
+import {
+  CHECKED_KEYWORDS,
+  type Schema,
+  topFieldSchemas,
+  uncheckedKeyword,
+} from "../src/live/field-values.ts";
 import { runFieldGate } from "../src/live/gates/fields.ts";
 import {
   FIELD_MOVED_MS,
@@ -211,6 +217,58 @@ describe("value checks", () => {
     });
     expect(res).toMatchObject({ status: "refused", code: "invalid_value" });
     expect(r.get("fields.price").value).toBe(10);
+  });
+});
+
+describe("the top-level fields' contract keywords", () => {
+  /** Every keyword of `schema` and what it reaches: local `$ref`s and nested properties. */
+  function keywords(schema: Schema, root: Schema, path: string, seen: Set<Schema>, out: string[]) {
+    if (seen.has(schema)) return;
+    seen.add(schema);
+    for (const key of Object.keys(schema)) out.push(`${path}: ${key}`);
+    if ("additionalProperties" in schema && schema.additionalProperties !== false)
+      out.push(`${path}: additionalProperties ${JSON.stringify(schema.additionalProperties)}`);
+    const ref = schema.$ref;
+    if (typeof ref === "string") {
+      expect(ref, path).toMatch(/^#\/\$defs\//);
+      const target = (root.$defs as Record<string, Schema>)[ref.slice(8)];
+      expect(target, `${path} → ${ref}`).toBeDefined();
+      keywords(target as Schema, root, `${path} → ${ref}`, seen, out);
+    }
+    for (const [key, prop] of Object.entries((schema.properties as Record<string, Schema>) ?? {}))
+      keywords(prop, root, `${path}.${key}`, seen, out);
+  }
+
+  it("are all ones the room checks, so a contract change fails here, not at a checkpoint", () => {
+    const found: string[] = [];
+    let fields = 0;
+    for (const node of ["entry", "page"] as const)
+      for (const [field, { schema, root }] of topFieldSchemas(node)) {
+        fields++;
+        keywords(schema, root, `${node} ${field}`, new Set(), found);
+      }
+    expect(fields).toBeGreaterThanOrEqual(8);
+    // seo.ogImage reaches ImageRef, and its assetId reaches Id.
+    expect(found).toContainEqual(
+      expect.stringMatching(
+        /seo\.ogImage → #\/\$defs\/ImageRef\.assetId → #\/\$defs\/Id: pattern$/,
+      ),
+    );
+    const unchecked = found.filter((k) => {
+      const keyword = k.slice(k.lastIndexOf(": ") + 2);
+      return !CHECKED_KEYWORDS.has(keyword);
+    });
+    expect(unchecked).toEqual([]);
+  });
+
+  it("fails closed on a keyword it does not check", () => {
+    expect(uncheckedKeyword({ type: "string", maxLength: 3 })).toBeUndefined();
+    expect(uncheckedKeyword({ type: "string", enum: ["a"] })).toBe("enum");
+    expect(uncheckedKeyword({ type: "string", format: "uri" })).toBe("format");
+    expect(uncheckedKeyword({ type: "object", additionalProperties: true })).toBe(
+      "additionalProperties",
+    );
+    expect(uncheckedKeyword({ type: "object", additionalProperties: false })).toBeUndefined();
   });
 });
 
