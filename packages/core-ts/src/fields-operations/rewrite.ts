@@ -20,6 +20,7 @@ import type { FieldRows } from "../fields/text-reference.ts";
 import { sameJson } from "../fields/types.ts";
 import { nodeHash } from "../hash.ts";
 import { passResetStatement } from "../list-values/state-sql.ts";
+import { STORE_ACTOR } from "../live-observer.ts";
 import { fieldAssetRefs } from "../media/field-refs.ts";
 import { and, type Cond, casUpdateStatement, hashIs } from "../node-sql.ts";
 import { hasReferenceFields } from "../references/issues.ts";
@@ -207,6 +208,26 @@ function resetKeys(keys: readonly string[], planned: readonly Planned[]): string
   return [...out];
 }
 
+/**
+ * RFC-0058 §5: the entries a pass rewrote, told to their live rooms after the batches committed
+ * (a room keeps its own unsaved value of a field and takes the rest). In parallel, within the
+ * observer's budget; never fails the pass.
+ */
+async function tellRooms(ctx: OperationContext, entries: readonly ContentEntry[]): Promise<void> {
+  if (entries.length === 0) return;
+  await Promise.all(
+    entries.map((e) =>
+      ctx.store.liveChanged({
+        siteId: e.siteId,
+        node: { kind: "entry", id: e.id },
+        rev: e.rev,
+        actor: STORE_ACTOR,
+        via: "api",
+      }),
+    ),
+  );
+}
+
 /** One pass over the rows: plan, then write in batches until done or out of budget. */
 export async function rewritePass(input: PassInput): Promise<PassResult> {
   const { ctx } = input;
@@ -236,6 +257,7 @@ export async function rewritePass(input: PassInput): Promise<PassResult> {
         });
       return out;
     }
+  const told: ContentEntry[] = [];
   let i = 0;
   while (i < planned.length) {
     if (outOfBudget(ctx, input.done + out.rewritten)) {
@@ -263,8 +285,10 @@ export async function rewritePass(input: PassInput): Promise<PassResult> {
       if (results[index]?.changes === 1) {
         out.rewritten++;
         out.written.push({ id, decision: decisions.get(id) });
+        told.push(p.next);
       } else out.skipped.push({ entryId: id, reason: "changed during the operation; retried" });
     }
   }
+  await tellRooms(ctx, told);
   return out;
 }

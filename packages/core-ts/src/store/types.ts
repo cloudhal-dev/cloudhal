@@ -1,9 +1,17 @@
 /** The store's public option and result types. */
-import type { Actor, ContentEntry, NodeRef, Site, Snapshot } from "@cloudhal/core-contracts";
+import type {
+  Actor,
+  ContentEntry,
+  LiveNotice,
+  NodeRef,
+  Site,
+  Snapshot,
+} from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import type { GateSupport } from "../availability.ts";
 import type { BlockRegistry, PropsSchema } from "../blocks.ts";
 import type { BlockWriter } from "../body-index.ts";
+import type { LiveObserver } from "../live-observer.ts";
 import type { FieldTypeSupport } from "../references/definitions.ts";
 import type { SearchProvider } from "../search-provider.ts";
 import type { CatalogSupport } from "../surfaces/catalog/support.ts";
@@ -75,6 +83,11 @@ export interface SiteGraphStoreOptions {
    * it is there until the next minor release.
    */
   readonly unknownComponents?: UnknownComponents;
+  /**
+   * RFC-0058 §5: the runtime's live rooms, told about page and entry writes before their CAS and
+   * after their commit (`live-observer.ts`). A live room's own store has none (no echo).
+   */
+  readonly live?: LiveObserver;
 }
 
 /** What a fresh name no registry of the site knows gets (RFC-0051 "Rollback"). */
@@ -161,6 +174,11 @@ export interface NodeWriteOptions extends CatalogWriteOptions {
    * per-op checks).
    */
   readonly dryRun?: boolean;
+  /**
+   * RFC-0058 §5: the notices the node's live room had for this write (`merged_live`: the room's
+   * unsaved value of a field won over the write's), for the writer's reply. Called only with some.
+   */
+  readonly onLive?: (notices: readonly LiveNotice[]) => void;
 }
 
 export interface SnapshotInput {

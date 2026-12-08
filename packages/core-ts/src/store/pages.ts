@@ -97,6 +97,15 @@ export class PageEngine {
     return { page, site: nextSite };
   }
 
+  /** A site's pages in creation order. */
+  async list(siteId: string): Promise<Page[]> {
+    const rows = await this.#ctx.sql.all<{ body: string }>(
+      "SELECT body FROM nodes WHERE site_id = ? AND kind = 'page' ORDER BY created_at, id",
+      [siteId],
+    );
+    return rows.map((r) => JSON.parse(r.body) as Page);
+  }
+
   async updatePage(page: Page, options: NodeWriteOptions = {}): Promise<Page> {
     const ts = this.#ctx.stamp();
     let draft: Page = structuredClone({ ...page, rev: page.rev + 1, updatedAt: ts });

@@ -87,6 +87,7 @@ export {
 } from "./coordination-types.ts";
 export { DeltaQueue, keyOf, presenceKey } from "./deltas.ts";
 export { type EntryState, entryState, nextChange, presenceOf, type RoomEntry } from "./entry.ts";
+export { changedParts, touchesUnflushed } from "./external-parts.ts";
 export { FairQueue, type Lane } from "./fair-queue.ts";
 export {
   type ExternalMerge,
@@ -135,6 +136,7 @@ export {
 } from "./landing-desk.ts";
 export { RunTally, TALLY_KEYS } from "./landing-tally.ts";
 export * from "./limits.ts";
+export { type ListenedNode, listenedFrames, viaOf } from "./listener-changes.ts";
 export {
   changedBlocksOf,
   type ListenerSpec,

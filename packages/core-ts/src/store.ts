@@ -41,7 +41,7 @@ import { type CachePurgeOptions, type CachePurgePlan, planCachePurge } from "./c
 import type { CollectionInfo } from "./collections.ts";
 import { addedCorrections, type CorrectionInput } from "./corrections.ts";
 import { ConflictError, InvariantError, NotFoundError } from "./errors.ts";
-import { canonicalJson, nodeHash, sha256Hex } from "./hash.ts";
+import { canonicalJson, sha256Hex } from "./hash.ts";
 import {
   assertHoldsKept,
   assertUnlocked,
@@ -100,6 +100,7 @@ export {
 import type { StoreContext } from "./store/context.ts";
 import { EntryEngine } from "./store/entries.ts";
 import { GlossaryEngine } from "./store/glossary.ts";
+import { LiveNotifier } from "./store/live-notify.ts";
 import { PageEngine } from "./store/pages.ts";
 import { withoutBookkeeping } from "./store/publish-bookkeeping.ts";
 import { SearchEngine } from "./store/search.ts";
@@ -146,8 +147,10 @@ export class SiteGraphStore {
   readonly #entries: EntryEngine;
   readonly #snapshots: SnapshotEngine;
   readonly #search: SearchEngine;
+  readonly #live: LiveNotifier; // RFC-0058 §5: the node's live room, told about outside writes
 
   constructor(options: SiteGraphStoreOptions) {
+    this.#live = new LiveNotifier(options.live);
     this.#sql = options.sql;
     this.#blobs = options.blobs;
     this.#now = options.now ?? (() => new Date());
@@ -379,20 +382,17 @@ export class SiteGraphStore {
     return this.#getNode<Page>("page", id);
   }
 
-  async listPages(siteId: string): Promise<Page[]> {
-    const rows = await this.#sql.all<Row>(
-      "SELECT body FROM nodes WHERE site_id = ? AND kind = 'page' ORDER BY created_at, id",
-      [siteId],
-    );
-    return rows.map((r) => JSON.parse(r.body) as Page);
+  listPages(siteId: string): Promise<Page[]> {
+    return this.#pages.list(siteId);
   }
 
   /**
    * CAS update. The path may not enter an archive base path (invariant 13); a published page in the
-   * default locale whose path changes leaves a 301 redirect (RFC-0002 accepted answer 5).
+   * default locale whose path changes leaves a 301 redirect (RFC-0002 accepted answer 5). Its live
+   * room is told before and after (RFC-0058 §5), as for entries.
    */
   async updatePage(page: Page, options: NodeWriteOptions = {}): Promise<Page> {
-    return this.#pages.updatePage(page, options);
+    return this.#live.around("page", page, options, () => this.#pages.updatePage(page, options));
   }
 
   /** Deletes a page and removes it from `Site.pageIds` atomically (CAS on both). */
@@ -458,7 +458,13 @@ export class SiteGraphStore {
       updatedAt: ts,
       ...firstPublication(entry, ts),
     };
-    return this.#entries.write(entry, next, ts, options);
+    const write = () => this.#entries.write(entry, next, ts, options);
+    return this.#live.around("entry", entry, options, write);
+  }
+
+  /** RFC-0058 §5: a batch writer's committed node change, for its live room; the room's notices. */
+  liveChanged(change: Parameters<LiveNotifier["changed"]>[0]) {
+    return this.#live.changed(change);
   }
 
   /**
@@ -882,10 +888,7 @@ export class SiteGraphStore {
     return this.#blobs;
   }
 
-  /**
-   * The SQL driver, for packages that keep their own tables in the same database and must write
-   * in step with the graph (`@cloudhal/core-ts/releases` over `@cloudhal/schedules`).
-   */
+  /** The SQL driver, for packages that write in step with the graph (`core-ts/releases`). */
   get sql(): SqlDriver {
     return this.#sql;
   }
@@ -1060,11 +1063,7 @@ export class SiteGraphStore {
     });
   }
 
-  /**
-   * Which edge-cache tags a pointer move from `change.from` to `change.to` must purge (RFC-0002
-   * §7): the tags of the nodes that differ between the two snapshots, or everything when that
-   * cannot be worked out. See `cache-purge.ts` for the rules.
-   */
+  /** The edge-cache tags a pointer move must purge (RFC-0002 §7; rules in `cache-purge.ts`). */
   planCachePurge(change: PublishChange, options?: CachePurgeOptions): Promise<CachePurgePlan> {
     return planCachePurge(this, change.from, change.to, options);
   }
