@@ -58,7 +58,7 @@ catalog:
   "@types/ws": 8.18.2
   better-auth: 1.7.29
   # Better Auth's own query builder; @cloudhal/api wraps its SQLite transactions (#342)
-  kysely: ^0.29.6
+  kysely: ^0.29.9
   "@better-auth/api-key": 1.7.29
   "@better-auth/core": 1.7.29
   "@better-auth/oauth-provider": 1.7.29
