@@ -28,6 +28,14 @@ export interface PatchResult<T> {
   notes: string[];
 }
 
+/**
+ * A patched page and the operations as applied, after repairs: on the page as migrated (the stored
+ * page itself when nothing needed migrating, `notes` say) they give `value`.
+ */
+export interface PagePatchResult extends PatchResult<Page> {
+  ops: PatchOp[];
+}
+
 export interface PatchIssue extends Allowed {
   code: "VALIDATION_FAILED";
   /** JSON Pointer into the page. */
@@ -81,7 +89,7 @@ export function patchPage(
   ops: readonly PatchOp[],
   catalog: Catalog,
   options: PatchOptions = {},
-): PatchResult<Page> {
+): PagePatchResult {
   const tables = options.tables ?? CATALOG_MIGRATIONS;
   const notes: string[] = [];
   const page = migratePage(stored, tables, notes);
@@ -162,7 +170,7 @@ export function patchPage(
     });
   }
   if (issues.length) throw new SurfacePatchError(issues);
-  return { value, notes };
+  return { value, notes, ops: repaired };
 }
 
 /** The page with its surface and component sections migrated; the same page when none moved. */

@@ -6,14 +6,18 @@
  * .github/workflows/live-spike.yml, where a failure opens an issue; a failing seed replays with
  * `--from <seed> --seeds 1`. Gate 5 (every agent op lands exactly once: an apply, a proposal or a
  * run branch) runs on the landing desk: agents in runs beside people who sit in blocks, claim and
- * save, budgets, `maxAgents` and replayed checkpoints.
+ * save, budgets, `maxAgents` and replayed checkpoints. Gates 1 and 4 also run on phase C's live
+ * fields (the field register, with checkpoints and outside writes) and sequenced page patches (the
+ * page sequencer's rebase by component id): 3 people and 1 agent each.
  *
  *   node scripts/live-gates.ts [--seeds 300] [--from 1] [--out gates.json]
  */
 import { writeFileSync } from "node:fs";
 import { type GateReport, runConvergence } from "../packages/core-ts/src/body-doc/gates/run.ts";
 import { runClaimQueue } from "../packages/core-ts/src/live/gates/claim-queue.ts";
+import { runFieldGate } from "../packages/core-ts/src/live/gates/fields.ts";
 import { runLandings } from "../packages/core-ts/src/live/gates/landings.ts";
+import { runPageGate } from "../packages/core-ts/src/live/gates/pages.ts";
 
 const arg = (name: string, fallback: number) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -92,11 +96,38 @@ console.log(
   `${failed.some((f) => f.scenario === landingsName) ? "✗" : "✓"} ${landingsName}: ${JSON.stringify(landingTotals)}`,
 );
 
+// Phase C: gates 1 and 4 on live fields and page patches (about 2 ms and 7 ms a seed).
+const editTotals: Record<string, Record<string, number>> = {};
+const editGates: {
+  name: string;
+  run: (seed: number) => Promise<{ failures: string[]; stats: Record<string, number> }>;
+}[] = [
+  {
+    name: "fields: 3 people + 1 agent, checkpoints, outside writes",
+    run: (seed) => runFieldGate({ seed }),
+  },
+  { name: "pages: 3 people + 1 agent, stale patches", run: async (seed) => runPageGate({ seed }) },
+];
+for (const g of editGates) {
+  const t: Record<string, number> = { runs: 0 };
+  for (let seed = from; seed < from + seeds; seed++) {
+    const r = await g.run(seed);
+    t.runs = (t.runs ?? 0) + 1;
+    for (const [k, v] of Object.entries(r.stats)) t[k] = (t[k] ?? 0) + v;
+    if (r.failures.length)
+      failed.push({ scenario: g.name, seed, failures: r.failures.slice(0, 5) });
+  }
+  editTotals[g.name] = t;
+  console.log(
+    `${failed.some((f) => f.scenario === g.name) ? "✗" : "✓"} ${g.name}: ${JSON.stringify(t)}`,
+  );
+}
+
 const report = {
   seeds,
   from,
   ms: Math.round(performance.now() - began),
-  totals: { ...totals, [claimsName]: claimTotals, [landingsName]: landingTotals },
+  totals: { ...totals, [claimsName]: claimTotals, [landingsName]: landingTotals, ...editTotals },
   failed,
 };
 if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
