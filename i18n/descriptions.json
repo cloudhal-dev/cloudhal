@@ -14858,6 +14858,54 @@
   "presence.work.failed": {
     "en": "The plan wasn't changed"
   },
+  "presence.editing.offline": {
+    "en": "Offline: changes are kept and will sync"
+  },
+  "presence.editing.hint.live": {
+    "en": "Your changes reach everyone here as you make them."
+  },
+  "presence.editing.hint.reconnecting": {
+    "en": "Trying to reach the live room again. Your changes are kept and will sync."
+  },
+  "presence.editing.hint.offline": {
+    "en": "The live room can't be reached. Your changes are kept here and sync once it's back."
+  },
+  "presence.editing.saving": {
+    "en": "Saving…"
+  },
+  "presence.editing.saved": {
+    "en": "Saved"
+  },
+  "presence.fields.inField": {
+    "en": "In this field"
+  },
+  "presence.fields.movedTitle": {
+    "en": "{name} changed this field while you were editing"
+  },
+  "presence.fields.movedValue": {
+    "en": "It now says: {value}"
+  },
+  "presence.fields.empty": {
+    "en": "(empty)"
+  },
+  "presence.fields.keepMine": {
+    "en": "Keep mine"
+  },
+  "presence.fields.useTheirs": {
+    "en": "Use theirs"
+  },
+  "presence.fields.refused": {
+    "en": "{code, select, claimed {Someone else is working on this field, so your change wasn't saved.} field_not_localized {This field is shared by every language. Change it on the original.} invalid_value {This value can't be saved here.} required_field {This field needs a value.} too_large {This value is too large to save.} other {The live room didn't save this value.}}"
+  },
+  "presence.patches.refusedTitle": {
+    "en": "This change wasn't applied"
+  },
+  "presence.patches.refused": {
+    "en": "{code, select, structure_changed {Someone removed or moved this part while you were changing it.} claimed {Someone else is working on this part.} catalog_unsupported {The site's theme can't show this.} unknown_component {The site's theme doesn't have this component.} missing_scope {You need permission to change forms to do this.} captions_missing {A video here needs captions in this page's language.} invalid {This change would leave the page invalid.} other {The live room didn't take this change.}}"
+  },
+  "presence.patches.dismiss": {
+    "en": "Dismiss"
+  },
   "presence.notices.taken_over": {
     "en": "{name} took over your claim"
   },

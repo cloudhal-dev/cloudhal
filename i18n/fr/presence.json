@@ -99,6 +99,30 @@
     "taken": "Vous avez pris cette tâche",
     "failed": "Le plan n’a pas été modifié"
   },
+  "editing": {
+    "offline": "Hors ligne : les modifications sont conservées et seront synchronisées",
+    "hint": {
+      "live": "Vos modifications parviennent à tous ceux qui sont ici au fur et à mesure.",
+      "reconnecting": "Nouvelle tentative de connexion à la salle en direct. Vos modifications sont conservées et seront synchronisées.",
+      "offline": "La salle en direct est injoignable. Vos modifications sont conservées ici et seront synchronisées dès son retour."
+    },
+    "saving": "Enregistrement…",
+    "saved": "Enregistré"
+  },
+  "fields": {
+    "inField": "Dans ce champ",
+    "movedTitle": "{name} a modifié ce champ pendant que vous le modifiiez",
+    "movedValue": "Il contient maintenant : {value}",
+    "empty": "(vide)",
+    "keepMine": "Garder la mienne",
+    "useTheirs": "Prendre la sienne",
+    "refused": "{code, select, claimed {Quelqu’un d’autre travaille sur ce champ, votre modification n’a donc pas été enregistrée.} field_not_localized {Ce champ est commun à toutes les langues. Modifiez-le dans l’original.} invalid_value {Cette valeur ne peut pas être enregistrée ici.} required_field {Ce champ doit avoir une valeur.} too_large {Cette valeur est trop volumineuse pour être enregistrée.} other {La salle en direct n’a pas enregistré cette valeur.}}"
+  },
+  "patches": {
+    "refusedTitle": "Cette modification n’a pas été appliquée",
+    "refused": "{code, select, structure_changed {Quelqu’un a supprimé ou déplacé cette partie pendant que vous la modifiiez.} claimed {Quelqu’un d’autre travaille sur cette partie.} catalog_unsupported {Le thème du site ne peut pas afficher ceci.} unknown_component {Le thème du site ne dispose pas de ce composant.} missing_scope {Il vous faut l’autorisation de modifier les formulaires pour faire ceci.} captions_missing {Une vidéo ici a besoin de sous-titres dans la langue de cette page.} invalid {Cette modification rendrait la page non valide.} other {La salle en direct n’a pas pris cette modification.}}",
+    "dismiss": "Fermer"
+  },
   "notices": {
     "taken_over": "{name} a repris votre réservation",
     "claim_expired": "Votre réservation a pris fin après un moment sans activité",

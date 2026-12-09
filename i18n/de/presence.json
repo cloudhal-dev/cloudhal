@@ -99,6 +99,30 @@
     "taken": "Du hast diese Aufgabe übernommen",
     "failed": "Der Plan wurde nicht geändert"
   },
+  "editing": {
+    "offline": "Offline: Änderungen bleiben erhalten und werden synchronisiert",
+    "hint": {
+      "live": "Deine Änderungen erreichen alle hier, während du sie machst.",
+      "reconnecting": "Der Live-Raum wird erneut erreicht. Deine Änderungen bleiben erhalten und werden synchronisiert.",
+      "offline": "Der Live-Raum ist nicht erreichbar. Deine Änderungen bleiben hier erhalten und werden synchronisiert, sobald er wieder da ist."
+    },
+    "saving": "Wird gespeichert…",
+    "saved": "Gespeichert"
+  },
+  "fields": {
+    "inField": "In diesem Feld",
+    "movedTitle": "{name} hat dieses Feld geändert, während du es bearbeitet hast",
+    "movedValue": "Jetzt steht hier: {value}",
+    "empty": "(leer)",
+    "keepMine": "Meins behalten",
+    "useTheirs": "Ihres übernehmen",
+    "refused": "{code, select, claimed {Jemand anderes arbeitet an diesem Feld, daher wurde deine Änderung nicht gespeichert.} field_not_localized {Dieses Feld gilt für alle Sprachen. Ändere es im Original.} invalid_value {Dieser Wert kann hier nicht gespeichert werden.} required_field {Dieses Feld braucht einen Wert.} too_large {Dieser Wert ist zu groß zum Speichern.} other {Der Live-Raum hat diesen Wert nicht gespeichert.}}"
+  },
+  "patches": {
+    "refusedTitle": "Diese Änderung wurde nicht übernommen",
+    "refused": "{code, select, structure_changed {Jemand hat diesen Teil entfernt oder verschoben, während du ihn geändert hast.} claimed {Jemand anderes arbeitet an diesem Teil.} catalog_unsupported {Das Theme der Website kann das nicht anzeigen.} unknown_component {Das Theme der Website hat diese Komponente nicht.} missing_scope {Dafür brauchst du die Berechtigung, Formulare zu ändern.} captions_missing {Ein Video hier braucht Untertitel in der Sprache dieser Seite.} invalid {Durch diese Änderung wäre die Seite ungültig.} other {Der Live-Raum hat diese Änderung nicht übernommen.}}",
+    "dismiss": "Schließen"
+  },
   "notices": {
     "taken_over": "{name} hat deinen Claim übernommen",
     "claim_expired": "Dein Claim ist nach einer Weile ohne Aktivität abgelaufen",

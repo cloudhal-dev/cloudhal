@@ -99,6 +99,30 @@
     "taken": "你已接手此项",
     "failed": "计划未更改"
   },
+  "editing": {
+    "offline": "离线：更改会保留并稍后同步",
+    "hint": {
+      "live": "你的更改会随时送达这里的每个人。",
+      "reconnecting": "正在尝试重新连接实时房间。你的更改会保留并同步。",
+      "offline": "无法连接实时房间。你的更改会保留在这里，连接恢复后同步。"
+    },
+    "saving": "正在保存…",
+    "saved": "已保存"
+  },
+  "fields": {
+    "inField": "在此字段中",
+    "movedTitle": "你编辑时，{name} 更改了此字段",
+    "movedValue": "现在的值：{value}",
+    "empty": "（空）",
+    "keepMine": "保留我的",
+    "useTheirs": "使用对方的",
+    "refused": "{code, select, claimed {其他人正在处理此字段，因此你的更改未保存。} field_not_localized {此字段由所有语言共用。请在原文中更改。} invalid_value {此值无法在此保存。} required_field {此字段需要一个值。} too_large {此值太大，无法保存。} other {实时房间未保存此值。}}"
+  },
+  "patches": {
+    "refusedTitle": "此更改未应用",
+    "refused": "{code, select, structure_changed {你更改时，有人删除或移动了这一部分。} claimed {其他人正在处理这一部分。} catalog_unsupported {网站主题无法显示此内容。} unknown_component {网站主题没有此组件。} missing_scope {你需要更改表单的权限才能执行此操作。} captions_missing {这里的视频需要此页面语言的字幕。} invalid {此更改会使页面无效。} other {实时房间未接受此更改。}}",
+    "dismiss": "关闭"
+  },
   "notices": {
     "taken_over": "{name} 接管了你的认领",
     "claim_expired": "你的认领因一段时间没有活动而结束",

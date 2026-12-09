@@ -99,6 +99,30 @@
     "taken": "To zadanie jest teraz Twoje",
     "failed": "Nie zmieniono planu"
   },
+  "editing": {
+    "offline": "Offline: zmiany są zachowane i zostaną zsynchronizowane",
+    "hint": {
+      "live": "Twoje zmiany docierają do wszystkich tutaj na bieżąco.",
+      "reconnecting": "Ponowna próba połączenia z pokojem na żywo. Twoje zmiany są zachowane i zostaną zsynchronizowane.",
+      "offline": "Pokój na żywo jest nieosiągalny. Twoje zmiany są tu zachowane i zsynchronizują się, gdy wróci."
+    },
+    "saving": "Zapisywanie…",
+    "saved": "Zapisano"
+  },
+  "fields": {
+    "inField": "W tym polu",
+    "movedTitle": "{name} zmienił(a) to pole podczas twojej edycji",
+    "movedValue": "Teraz jest tu: {value}",
+    "empty": "(puste)",
+    "keepMine": "Zachowaj moje",
+    "useTheirs": "Użyj cudzego",
+    "refused": "{code, select, claimed {Ktoś inny pracuje nad tym polem, więc twoja zmiana nie została zapisana.} field_not_localized {To pole jest wspólne dla wszystkich języków. Zmień je w oryginale.} invalid_value {Tej wartości nie można tu zapisać.} required_field {To pole wymaga wartości.} too_large {Ta wartość jest zbyt duża, aby ją zapisać.} other {Pokój na żywo nie zapisał tej wartości.}}"
+  },
+  "patches": {
+    "refusedTitle": "Ta zmiana nie została zastosowana",
+    "refused": "{code, select, structure_changed {Ktoś usunął lub przeniósł tę część, gdy ją zmieniałeś(-aś).} claimed {Ktoś inny pracuje nad tą częścią.} catalog_unsupported {Motyw witryny nie może tego wyświetlić.} unknown_component {Motyw witryny nie ma tego komponentu.} missing_scope {Aby to zrobić, potrzebujesz uprawnień do zmiany formularzy.} captions_missing {Film tutaj potrzebuje napisów w języku tej strony.} invalid {Ta zmiana uczyniłaby stronę nieprawidłową.} other {Pokój na żywo nie przyjął tej zmiany.}}",
+    "dismiss": "Zamknij"
+  },
   "notices": {
     "taken_over": "Twoja rezerwacja została przejęta przez: {name}",
     "claim_expired": "Twoja rezerwacja wygasła po okresie bezczynności",
