@@ -40,7 +40,7 @@ import {
   type ToolDefinition,
   ToolError,
 } from "./common.ts";
-import { ENTRY, mcpWriter, PAGE, SNAPSHOT, sectionInput } from "./content-shared.ts";
+import { ENTRY, mcpWriter, PAGE, SNAPSHOT_SUMMARY, sectionInput } from "./content-shared.ts";
 import {
   checkSourceRev,
   refuseSharedFields,
@@ -237,7 +237,7 @@ const saveTranslationTool: ToolDefinition = {
     {
       node: { oneOf: [PAGE, ENTRY] },
       checks: { type: "array", items: { type: "object" } },
-      snapshot: SNAPSHOT,
+      snapshot: SNAPSHOT_SUMMARY,
       unknownBlocks,
       warnings: catalogWarnings,
     },

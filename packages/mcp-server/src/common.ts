@@ -427,18 +427,32 @@ export async function requireSite(ctx: ToolContext, siteId: string): Promise<Sit
   return site;
 }
 
+/**
+ * A snapshot as tool results carry it (#645): everything but `nodes`, whose one ref per node of the
+ * site made every write's answer grow with the site. `diff_snapshots` and `diff_node` read the refs.
+ */
+export type SnapshotSummary = Omit<Snapshot, "nodes">;
+
+/** `s` without its node refs (`SNAPSHOT_SUMMARY` in `content-shared.ts` is its schema). */
+export function snapshotSummary(s: Snapshot): SnapshotSummary {
+  const { nodes: _nodes, ...summary } = s;
+  return summary;
+}
+
+/** The snapshot after an agent's write, summarized for the tool's result. */
 export async function autoSnapshot(
   ctx: ToolContext,
   siteId: string,
   tool: string,
   metadata?: Record<string, string>,
-): Promise<Snapshot> {
-  return ctx.store.createSnapshot(siteId, {
+): Promise<SnapshotSummary> {
+  const snapshot = await ctx.store.createSnapshot(siteId, {
     actor: ctx.principal.actor,
     reason: "agentMutation",
     label: `${tool} by ${ctx.principal.actor.name ?? ctx.principal.actor.id}`,
     ...(metadata ? { metadata } : {}),
   });
+  return snapshotSummary(snapshot);
 }
 
 /** What to do next, per invariant (RFC-0002 §3). */

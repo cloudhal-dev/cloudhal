@@ -21,7 +21,7 @@ import {
   PAGE,
   type Seo,
   SITE,
-  SNAPSHOT,
+  SNAPSHOT_SUMMARY,
   sectionInput,
 } from "./content-shared.ts";
 import { menuHint, menuItemsHiddenBy } from "./menu-tools.ts";
@@ -134,7 +134,7 @@ const createPageTool: ToolDefinition = {
     {
       page: PAGE,
       site: SITE,
-      snapshot: SNAPSHOT,
+      snapshot: SNAPSHOT_SUMMARY,
       hint: { type: "string" },
       unknownBlocks,
       warnings: catalogWarnings,
@@ -217,10 +217,10 @@ const updatePageTool: ToolDefinition = {
     },
     ["siteId", "pageId", "rev"],
   ),
-  outputSchema: obj({ page: PAGE, snapshot: SNAPSHOT, unknownBlocks, warnings: catalogWarnings }, [
-    "page",
-    "snapshot",
-  ]),
+  outputSchema: obj(
+    { page: PAGE, snapshot: SNAPSHOT_SUMMARY, unknownBlocks, warnings: catalogWarnings },
+    ["page", "snapshot"],
+  ),
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -295,7 +295,7 @@ const deletePageTool: ToolDefinition = {
     "pageId",
     "rev",
   ]),
-  outputSchema: obj({ site: SITE, snapshot: SNAPSHOT }, ["site", "snapshot"]),
+  outputSchema: obj({ site: SITE, snapshot: SNAPSHOT_SUMMARY }, ["site", "snapshot"]),
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,

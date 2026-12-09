@@ -10,7 +10,6 @@
  * - `diff_node` compares a node across snapshots (or with its current draft), body block by block.
  */
 import type { ContentEntry, Page, Snapshot } from "@cloudhal/core-contracts";
-import { SnapshotSchema } from "@cloudhal/core-contracts";
 import {
   applyBodyOps,
   type BlockWriter,
@@ -39,13 +38,11 @@ import {
   obj,
   quote,
   str,
-  strip,
   type ToolContext,
   type ToolDefinition,
   ToolError,
 } from "./common.ts";
-
-const SNAPSHOT = strip(SnapshotSchema);
+import { SNAPSHOT_SUMMARY } from "./content-shared.ts";
 
 /** Where a body lives: an article's, or one rich-text section of a page. */
 const TARGET = {
@@ -546,7 +543,7 @@ export function bodyTools(): ToolDefinition[] {
         words: obj({ added: { type: "integer" }, removed: { type: "integer" } }),
         unknownBlocks,
         warnings: catalogWarnings,
-        snapshot: SNAPSHOT,
+        snapshot: SNAPSHOT_SUMMARY,
         proposal: obj({ id: { type: "string" }, status: { type: "string" } }, ["id", "status"]),
       }),
       annotations: {

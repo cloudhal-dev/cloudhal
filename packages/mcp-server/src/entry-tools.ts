@@ -19,7 +19,7 @@ import {
   type ToolDefinition,
   ToolError,
 } from "./common.ts";
-import { COVER_INPUT, coverImage, ENTRY, mcpWriter, SNAPSHOT } from "./content-shared.ts";
+import { COVER_INPUT, coverImage, ENTRY, mcpWriter, SNAPSHOT_SUMMARY } from "./content-shared.ts";
 import { checkEntryWrite, FIELDS_INPUT, FIELDS_PATCH, mergeFields } from "./entry-fields.ts";
 import {
   CLEAR_FIELDS_INPUT,
@@ -216,7 +216,7 @@ const createEntryTool: ToolDefinition = {
   outputSchema: obj(
     {
       entry: ENTRY,
-      snapshot: SNAPSHOT,
+      snapshot: SNAPSHOT_SUMMARY,
       hint: { type: "string" },
       unknownBlocks,
       warnings: catalogWarnings,
@@ -306,7 +306,7 @@ const updateEntryTool: ToolDefinition = {
   outputSchema: obj(
     {
       entry: ENTRY,
-      snapshot: SNAPSHOT,
+      snapshot: SNAPSHOT_SUMMARY,
       unknownBlocks,
       warnings: catalogWarnings,
       droppedItems: DROPPED_ITEMS_OUTPUT,
@@ -442,7 +442,7 @@ const addCorrectionTool: ToolDefinition = {
     },
     ["siteId", "entryId", "rev", "kind", "note"],
   ),
-  outputSchema: obj({ entry: ENTRY, snapshot: SNAPSHOT }, ["entry", "snapshot"]),
+  outputSchema: obj({ entry: ENTRY, snapshot: SNAPSHOT_SUMMARY }, ["entry", "snapshot"]),
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -500,7 +500,7 @@ const deleteEntryTool: ToolDefinition = {
     "entryId",
     "rev",
   ]),
-  outputSchema: obj({ snapshot: SNAPSHOT }, ["snapshot"]),
+  outputSchema: obj({ snapshot: SNAPSHOT_SUMMARY }, ["snapshot"]),
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,

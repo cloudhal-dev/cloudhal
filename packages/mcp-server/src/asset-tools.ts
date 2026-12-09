@@ -7,7 +7,7 @@
  */
 import { holds } from "@cloudhal/agent-runtime";
 import type { Asset, Site } from "@cloudhal/core-contracts";
-import { AssetSchema, SnapshotSchema } from "@cloudhal/core-contracts";
+import { AssetSchema } from "@cloudhal/core-contracts";
 import { termName } from "@cloudhal/core-ts";
 import {
   formatBytes,
@@ -35,9 +35,9 @@ import {
   type ToolDefinition,
   ToolError,
 } from "./common.ts";
+import { SNAPSHOT_SUMMARY } from "./content-shared.ts";
 
 const ASSET = strip(AssetSchema);
-const SNAPSHOT = strip(SnapshotSchema);
 const ASSET_DEFS = (ASSET.$defs ?? {}) as Record<string, JsonSchema>;
 
 const READ = {
@@ -83,7 +83,7 @@ export const ASSET_OUT = obj(
     existing: { type: "boolean", description: "The site already had these bytes" },
     url: { type: "string", description: "Site-relative URL (live once published)" },
     usage: { type: "integer" },
-    snapshot: SNAPSHOT,
+    snapshot: SNAPSHOT_SUMMARY,
   },
   ["asset", "existing", "url", "usage"],
 );
@@ -269,7 +269,7 @@ export function assetTools(): ToolDefinition[] {
     title,
     description,
     inputSchema: revInput,
-    outputSchema: obj({ asset: ASSET, snapshot: SNAPSHOT }, ["asset", "snapshot"]),
+    outputSchema: obj({ asset: ASSET, snapshot: SNAPSHOT_SUMMARY }, ["asset", "snapshot"]),
     annotations: { ...WRITE, idempotentHint: true },
     scopes: ["asset:manage"],
     handler: async (a, ctx) => {
@@ -606,7 +606,7 @@ export function assetTools(): ToolDefinition[] {
         },
         ["siteId", "assetId", "rev"],
       ),
-      outputSchema: obj({ asset: ASSET, snapshot: SNAPSHOT }, ["asset", "snapshot"]),
+      outputSchema: obj({ asset: ASSET, snapshot: SNAPSHOT_SUMMARY }, ["asset", "snapshot"]),
       annotations: WRITE,
       scopes: ["asset:upload"],
       precheck: ownOrManage,
@@ -657,7 +657,7 @@ export function assetTools(): ToolDefinition[] {
       description:
         "Delete a file from the media library. Refused while anything uses it (the error lists the uses). Its bytes stay as long as a snapshot needs them, so rollback keeps working. Destructive: requires approval.",
       inputSchema: revInput,
-      outputSchema: obj({ snapshot: SNAPSHOT }, ["snapshot"]),
+      outputSchema: obj({ snapshot: SNAPSHOT_SUMMARY }, ["snapshot"]),
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
