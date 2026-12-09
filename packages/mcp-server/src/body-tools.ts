@@ -359,6 +359,15 @@ export async function editBody(
 }
 
 /** `get_body`: the body, its blocks, and typed blocks' props (the site's registry, RFC-0051 §3). */
+/** A block as `get_body` shows it: a typed block with its props, read for the agent (RFC-0015 §2). */
+export function blockView<B extends { type: string; markdown: string }>(
+  b: B,
+  registry: Awaited<ReturnType<typeof siteCatalogOf>>["blocks"],
+): B & { props?: Record<string, unknown> } {
+  const d = b.type.startsWith("directive:") ? parseDirective(b.markdown) : undefined;
+  return d ? { ...b, props: directiveProps(registry.get(d.name), d.attrs) } : b;
+}
+
 async function readBody(a: Record<string, unknown>, ctx: ToolContext) {
   const body = await locate(a, ctx);
   const registry = (await siteCatalogOf(ctx.store, body.siteId)).blocks;
@@ -366,11 +375,7 @@ async function readBody(a: Record<string, unknown>, ctx: ToolContext) {
     rev: body.rev,
     profile: 1,
     markdown: body.markdown,
-    blocks: (await currentBlocks(body.markdown, body.index)).map((b) => {
-      // Typed blocks (RFC-0015 §2): their props, read for the agent.
-      const d = b.type.startsWith("directive:") ? parseDirective(b.markdown) : undefined;
-      return d ? { ...b, props: directiveProps(registry.get(d.name), d.attrs) } : b;
-    }),
+    blocks: (await currentBlocks(body.markdown, body.index)).map((b) => blockView(b, registry)),
   };
 }
 
@@ -498,7 +503,7 @@ export function bodyTools(): ToolDefinition[] {
       name: "get_body",
       title: "Read body by blocks",
       description:
-        "Read a markdown body (an article's, or a page's rich-text section) as blocks: each with its id, hash, type, markdown and who last changed it. Use the ids and hashes with edit_body.",
+        "Read a markdown body (an article's, or a page's rich-text section) as blocks: each with its id, hash, type, markdown and who last changed it. Use the ids and hashes with edit_body. While people edit an article's body live, you read it as they have it now (rev is its last save).",
       inputSchema: obj({ siteId: id, ...TARGET }, ["siteId"]),
       outputSchema: obj(
         {

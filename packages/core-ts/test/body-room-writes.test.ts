@@ -4,6 +4,8 @@
  * minimal-range steps checked against the room's block hashes; the client splits its sends at the
  * frame's limits and runs normalizers on its own edits only; and the fuzz over lists, quotes and
  * tables that decided how loose the schema stays (it stays as Tiptap has it), pinned.
+ * Phase D4: agents name a block people made since the last checkpoint by its virtual id, their
+ * inserted blocks get ids of their own, and an agent's batch commits whole or not at all.
  */
 import type { Actor, BodyBlock } from "@cloudhal/core-contracts";
 import { Node as PMNode } from "@tiptap/pm/model";
@@ -12,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { runConvergence } from "../src/body-doc/gates/run.ts";
 import {
   agentBatch,
+  agentBlocks,
   type BodyAuthority,
   BodyStepError,
   bodyCodec,
@@ -143,6 +146,87 @@ describe("agents' ops on a live body", () => {
       await code(run([{ op: "replaceText", block: "blk_00000001", find: "五", replace: "x" }])),
     ).toBe("ok");
     expect(new BodyStepError("invalid", "x")).toBeInstanceOf(Error);
+  });
+
+  it("name a block people made by its virtual id, and give inserted blocks ids (D4)", async () => {
+    const a = room();
+    // Ada makes a new paragraph after the first one: it has no id until a checkpoint.
+    const made = new Transform(a.doc).insert(
+      posOf(a.doc, 1),
+      schema.node("paragraph", null, [schema.text("新しい")]),
+    ).steps;
+    a.receive(
+      { version: a.version, steps: made.map((s) => s.toJSON()), clientId: "p", batchId: "new" },
+      { actor: ADA },
+    );
+    const texts = a.blockTexts();
+    const { ids, hashes } = await agentBlocks(a.doc, texts);
+    expect(ids[0]).toBe("blk_00000000");
+    expect(ids[1]).toMatch(/^blk_v[0-9a-f]{18}$/);
+    expect(hashes[1]).toBe(await sha256Hex("新しい"));
+    // The preview is what a checkpoint would write, and does not become its base.
+    const preview = a.preview();
+    expect(preview.markdown).toBe("一二三\n\n新しい\n\n四五六\n\n七八九\n");
+    expect(preview.blocks?.map((b) => b.id)).toEqual([
+      "blk_00000000",
+      null,
+      "blk_00000001",
+      "blk_00000002",
+    ]);
+    expect(a.stored().markdown).toBe(STORED);
+    let k = 0;
+    const steps = await bodyOpSteps({
+      doc: a.doc,
+      texts,
+      ops: [
+        {
+          op: "replace",
+          block: ids[1] as string,
+          ifHash: hashes[1] as string,
+          markdown: "新しい文",
+        },
+        { op: "insert", after: ids[1] as string, markdown: "追加" },
+      ],
+      newId: () => `blk_new${String(++k).padStart(5, "0")}`,
+    });
+    const answer = a.receive(
+      { version: a.version, steps: steps.map((s) => s.toJSON()), clientId: "agent", batchId: "a1" },
+      { actor: BOT, whole: true },
+    );
+    expect(answer).toMatchObject({ refused: 0 });
+    expect(a.checkpoint().blocks?.map((b) => b.id)).toEqual([
+      "blk_00000000",
+      ids[1],
+      "blk_new00001",
+      "blk_00000001",
+      "blk_00000002",
+    ]);
+  });
+
+  it("commit an agent's batch whole or not at all", () => {
+    const strict = loadBodyAuthority({
+      markdown: STORED,
+      blocks: index(3),
+      // A policy that refuses from the batch's second step on.
+      policy: ({ steps }) =>
+        steps.length > 1 ? { ok: false, code: "nope", from: 1 } : { ok: true },
+    });
+    const two = new Transform(strict.doc).insert(1, schema.text("甲")).insert(5, schema.text("乙"));
+    const batch = (batchId: string) => ({
+      version: strict.version,
+      steps: two.steps.map((s) => s.toJSON()),
+      clientId: "agent",
+      batchId,
+    });
+    // A person's batch commits its prefix; an agent's commits nothing.
+    expect(strict.receive(batch("whole"), { actor: BOT, whole: true })).toMatchObject({
+      steps: [],
+      refused: 2,
+      code: "nope",
+    });
+    expect(strict.doc.textContent).toBe("一二三四五六七八九");
+    expect(strict.receive(batch("prefix"), { actor: ADA })).toMatchObject({ refused: 1 });
+    expect(strict.doc.textContent).toBe("甲一二三四五六七八九");
   });
 });
 

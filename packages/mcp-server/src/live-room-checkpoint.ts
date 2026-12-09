@@ -29,7 +29,7 @@ export async function storeCheckpoint(c: CheckpointWrite): Promise<HeldNode> {
   const { store, held, ops, target } = c;
   const last = ops.at(-1);
   if (!last) throw new Error("a checkpoint holds at least one op");
-  const live = ops.some((op) => op.tool === BODY_STEPS_OP);
+  const live = ops.some((op) => op.tool === BODY_STEPS_OP || op.body !== undefined);
   const writer = { actor: last.writer.actor, via: live ? ("live" as const) : ("mcp" as const) };
   const options = {
     keepIndex: true,

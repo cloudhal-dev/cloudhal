@@ -171,7 +171,8 @@ const listEntriesTool: ToolDefinition = {
 const getEntryTool: ToolDefinition = {
   name: "get_entry",
   title: "Get article",
-  description: "One content entry with its body and current revision.",
+  description:
+    "One content entry with its body and current revision. While people edit its body live, the body is theirs as it is now (rev is its last save).",
   inputSchema: obj({ siteId: id, entryId: id }, ["siteId", "entryId"]),
   outputSchema: obj({ entry: ENTRY }, ["entry"]),
   annotations: {

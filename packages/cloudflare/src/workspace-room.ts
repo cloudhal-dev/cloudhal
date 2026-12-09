@@ -137,7 +137,7 @@ import {
   workerdRuntime,
 } from "./live-sockets.ts";
 import { lastEditor, sendBodyFrames, senderOf, sendWelcome, stepsOnSocket } from "./room-body.ts";
-import { externalRequest, type OutsideHandler, yieldRequest } from "./room-external.ts";
+import { bodyRead, externalRequest, type OutsideHandler, yieldRequest } from "./room-external.ts";
 import { isListenSocket, RoomListenerSockets } from "./room-listeners.ts";
 import { hasOpLog, kvOpLog } from "./room-oplog.ts";
 import { roomStoreOf } from "./room-store.ts";
@@ -202,6 +202,7 @@ export class WorkspaceRoom {
     [`GET ${ROOM_PATHS.listen}`]: (r) => this.#agentListen(r),
     [`POST ${ROOM_PATHS.external}`]: (r) => this.#outside(r, externalRequest),
     [`POST ${ROOM_PATHS.yield}`]: (r) => this.#outside(r, yieldRequest),
+    [`GET ${ROOM_PATHS.body}`]: (r) => this.#outside(r, bodyRead),
   };
 
   constructor(state: DurableObjectState, env: WorkspaceRoomEnv, runtime = workerdRuntime) {

@@ -11,8 +11,9 @@
  * - `If-Match` with a stale ETag refused, with the current one accepted;
  * - multipart above 8 MiB (two parts), ListParts, completion, abort;
  * - ListObjectsV2 paging with continuation tokens.
- * Reported, not required: a lifecycle rule that aborts incomplete multipart uploads (the guide
- * asks operators to set one; a store without it keeps abandoned parts).
+ * Reported, not required: a lifecycle configuration with a rule that aborts incomplete multipart
+ * uploads and one that expires a prefix, as the image sets at start (a store without them keeps
+ * abandoned parts, and snapshot bundles until the image's daily sweep; #643).
  *
  *   node scripts/store-conformance.ts --endpoint http://host:8333 --bucket b --key K --secret S
  *   node scripts/store-conformance.ts --docker seaweedfs|rustfs
@@ -22,6 +23,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { bundleRule } from "../packages/cli/src/selfhost/bundle-expiry.ts";
+import { withRule } from "../packages/cli/src/selfhost/lifecycle.ts";
 import {
   ABORT_MPU_LIFECYCLE,
   type S3Target,
@@ -161,10 +164,10 @@ const CHECKS: Check[] = [
     },
   },
   {
-    name: "lifecycle rule that aborts incomplete multipart uploads",
+    name: "lifecycle rules that abort incomplete multipart uploads and expire a prefix",
     required: false,
     async run(st) {
-      const body = ABORT_MPU_LIFECYCLE;
+      const body = withRule(ABORT_MPU_LIFECYCLE, bundleRule("")) as string;
       const md5 = createHash("md5").update(body).digest("base64");
       const r = await s3(st, "PUT", "", {
         query: { lifecycle: "" },

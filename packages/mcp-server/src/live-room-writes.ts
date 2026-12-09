@@ -50,7 +50,8 @@
  * - **Outside writes** (§5, C5, `live-room-external.ts`): told by the store (`external`); the room's
  *   own store has no observer (`withoutLiveObserver`), so its checkpoints are never an echo.
  * - **Bodies** (§4, D3, `live-room-body.ts`): an entry's body people edit live (`body`); its steps
- *   enter this log as `body_steps` ops, and on `commit` a log of only those follows the clock.
+ *   enter this log as `body_steps` ops, and on `commit` a log of only those follows the clock. An
+ *   agent's `edit_body` there becomes steps too (D4), logged with its batch (`LoggedOp.body`).
  */
 import type {
   Actor,
@@ -115,20 +116,11 @@ import type {
   RoomWritesOptions,
 } from "./live-room-writes-options.ts";
 
-export {
-  type FieldSetAnswer,
-  type FieldSetRequest,
-  type KeptBody,
-  NO_STORAGE,
-  type OpLogStorage,
-  type RoomWritesOptions,
-} from "./live-room-writes-options.ts";
-
 type Applied = { status: "applied"; seq: number; result: Record<string, unknown> };
 type Refused = Extract<RoomWriteAnswer, { status: "refused" }>;
 type Proposed = Extract<RoomWriteAnswer, { status: "proposed" }>;
-/** What one op's run of its tool came to: applied to the room's node, or judged elsewhere. */
-type Executed = { result: Record<string, unknown>; verdict?: Verdict };
+/** What one op's run of its tool came to: applied (`logged` enters the log), or judged elsewhere. */
+type Executed = { result: Record<string, unknown>; verdict?: Verdict; logged?: LoggedOp["body"] };
 
 const newSalt = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
 
@@ -476,9 +468,9 @@ export class RoomWrites {
     } catch (e) {
       return refused(e);
     }
-    const { result, verdict } = executed;
+    const { result, verdict, logged } = executed;
     if (verdict && verdict.route !== "apply") return this.#filing.land(op, verdict, digest);
-    const entry = this.#log.append(op);
+    const entry = this.#log.append(logged ? { ...op, body: logged } : op);
     this.#wrote(now);
     return { status: "applied", seq: entry.seq, result };
   }
@@ -510,7 +502,7 @@ export class RoomWrites {
       await this.pages.replay(op, seq);
       return { result: {} };
     }
-    if (op.tool === BODY_STEPS_OP) {
+    if (op.tool === BODY_STEPS_OP || op.body) {
       this.body.replay(op);
       return { result: {} };
     }
@@ -529,6 +521,10 @@ export class RoomWrites {
       args.rev = held.node.rev;
     this.#ids = seededIds(`${this.#salt}:${seq}`);
     this.#working = undefined;
+    if (!replay && op.tool === "edit_body" && held.kind === "entry" && this.body.live) {
+      const ctx = this.#opContext(op, held);
+      return this.body.agentEdit({ op, args, held, ctx, lander, newId: this.#ids });
+    }
     let patched: PagePatchResult | undefined;
     const patcher = pages?.agentPatcher(version ?? pages.sequencer.rev, (r) => {
       patched = r;
