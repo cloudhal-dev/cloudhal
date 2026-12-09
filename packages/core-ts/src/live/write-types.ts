@@ -130,6 +130,12 @@ export interface LoggedOp {
   tool: LoggedTool;
   args: Record<string, unknown>;
   formsWrite: boolean;
+  /**
+   * An agent's `edit_body` on a body people edit live (§4 "Agents", phase D4): the batch of steps
+   * the room committed for it (`steps` never empty), so the log applies it again as a person's
+   * batch (`BODY_STEPS_OP`'s `args`), never by running the tool again.
+   */
+  body?: { steps: unknown[]; clientId: string; batchId: string };
 }
 
 /** What a room keeps of its op log between flushes (`OpLog.meta`). */

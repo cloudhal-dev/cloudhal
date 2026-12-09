@@ -62,8 +62,8 @@ export function landingOf(
     desk: side.writes.desk,
     unflushed: () => side.writes.pendingActors(),
   });
-  const lander: Lander & { verdict?: Verdict } = (before, after) => {
-    lander.verdict = judge(before, after);
+  const lander: Lander & { verdict?: Verdict } = (before, after, blocks) => {
+    lander.verdict = judge(before, after, blocks);
     return lander.verdict;
   };
   return lander;

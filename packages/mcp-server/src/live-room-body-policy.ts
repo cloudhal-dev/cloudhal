@@ -19,6 +19,8 @@ export interface BodyWriter {
   formsWrite: boolean;
   /** Someone else's exclusive claim on one of these stored blocks refuses the step (`claimed`). */
   claimed?: (ids: readonly string[]) => boolean;
+  /** Told the store's refusal of a step (an agent's call answers with its message, D4). */
+  refused?: (refusal: { code: string; message: string }) => void;
 }
 
 export interface PolicyContext {
@@ -50,7 +52,10 @@ export function bodyPolicy(context: PolicyContext): BodyPolicy {
         stored,
         formsWrite: writer.formsWrite,
       });
-      if (refusal) return { ok: false, code: refusal.code, from: i };
+      if (refusal) {
+        writer.refused?.(refusal);
+        return { ok: false, code: refusal.code, from: i };
+      }
     }
     return { ok: true };
   };

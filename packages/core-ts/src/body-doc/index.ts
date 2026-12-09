@@ -19,7 +19,15 @@ export {
   type LoadedMarkdown,
   type MarkdownCodec,
 } from "./codec.ts";
-export { agentBatch, type BodyOpInput, BodyStepError, bodyOpSteps } from "./collab/agent-ops.ts";
+export {
+  type AgentBlocks,
+  agentBatch,
+  agentBlocks,
+  agentNameSteps,
+  type BodyOpInput,
+  BodyStepError,
+  bodyOpSteps,
+} from "./collab/agent-ops.ts";
 export {
   type AuthorityOptions,
   type BatchAnswer,

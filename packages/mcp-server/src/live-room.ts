@@ -13,6 +13,11 @@ export { landingOf, type RoomSide, writeInRoom } from "./live-room-apply.ts";
 export { ROOM_LIVE_ACTOR } from "./live-room-body.ts";
 export type { NumberedBodyFrame } from "./live-room-body-frames.ts";
 export {
+  type LiveBodyBlock,
+  type LiveBodyRead,
+  parseLiveBodyRead,
+} from "./live-room-body-read.ts";
+export {
   type Changed,
   changedFrames,
   type ExternalAnswer,
@@ -56,12 +61,12 @@ export {
   stepsInRoom,
   takesSteps,
 } from "./live-room-steps.ts";
+export { RoomWrites } from "./live-room-writes.ts";
 export {
   type FieldSetAnswer,
   type FieldSetRequest,
   type KeptBody,
   NO_STORAGE,
   type OpLogStorage,
-  RoomWrites,
   type RoomWritesOptions,
-} from "./live-room-writes.ts";
+} from "./live-room-writes-options.ts";
