@@ -12,6 +12,7 @@ import type {
   LivePatchFrame,
   LivePresenceFrame,
   LiveReleaseFrame,
+  LiveStepsFrame,
   LiveStopFrame,
   LiveTakeoverFrame,
 } from "@cloudhal/core-contracts";
@@ -28,8 +29,11 @@ export type LiveClaimClientFrame =
   | LiveTakeoverFrame
   | LiveStopFrame;
 
-/** The frames a client may send from phase C on (§4): a field set and a page patch. */
-export type LiveEditClientFrame = LiveFieldSetFrame | LivePatchFrame;
+/**
+ * The frames a client may send from phase C on (§4): a field set and a page patch, and from
+ * phase D a batch of body steps.
+ */
+export type LiveEditClientFrame = LiveFieldSetFrame | LivePatchFrame | LiveStepsFrame;
 
 /** Every frame a client may send. */
 export type LiveClientFrame = LivePresenceClientFrame | LiveClaimClientFrame | LiveEditClientFrame;
@@ -50,9 +54,14 @@ const CLIENT_KINDS: ReadonlySet<string> = new Set<LiveClientFrame["kind"]>([
   "stop",
   "fieldSet",
   "patch",
+  "steps",
 ]);
 
-const EDIT_KINDS: ReadonlySet<string> = new Set<LiveEditClientFrame["kind"]>(["fieldSet", "patch"]);
+const EDIT_KINDS: ReadonlySet<string> = new Set<LiveEditClientFrame["kind"]>([
+  "fieldSet",
+  "patch",
+  "steps",
+]);
 
 /**
  * Reads one client frame, from the socket's text or an already parsed body (the server-sent
@@ -80,7 +89,7 @@ function isClientFrame(frame: LiveFrame): frame is LiveClientFrame {
   return CLIENT_KINDS.has(frame.kind);
 }
 
-/** A phase C edit frame (`fieldSet`, `patch`): read, but no room acts on it yet. */
+/** An edit frame (`fieldSet`, `patch`; phase D's `steps`, read but acted on by no room yet). */
 export function isEditFrame(frame: LiveClientFrame): frame is LiveEditClientFrame {
   return EDIT_KINDS.has(frame.kind);
 }

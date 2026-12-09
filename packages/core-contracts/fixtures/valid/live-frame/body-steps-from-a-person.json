@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "kind": "bodySteps",
+  "seq": 515,
+  "version": 134,
+  "steps": [
+    {
+      "stepType": "replace",
+      "from": 52,
+      "to": 52,
+      "slice": {
+        "content": [
+          {
+            "type": "text",
+            "text": "and olives"
+          }
+        ]
+      }
+    }
+  ],
+  "actor": {
+    "kind": "human",
+    "id": "user_01HZX9BB22",
+    "name": "Bea",
+    "color": "#d0632a",
+    "client": "studio"
+  },
+  "clientId": "studio-2c9e",
+  "batchId": "studio-2c9e:0f1e2d3c4b5a:31"
+}

@@ -1334,9 +1334,9 @@ export interface BodyBlock {
   hash: string;
   by?: Actor;
   /**
-   * The channel of that change.
+   * The channel of that change. `live`: a live room's checkpoint (RFC-0058 §4), with `by` the actor of the block's last step.
    */
-  via?: "studio" | "mcp" | "api" | "import" | "ai-command" | "proposal";
+  via?: "studio" | "mcp" | "api" | "import" | "ai-command" | "proposal" | "live";
   at?: Timestamp;
 }
 /**

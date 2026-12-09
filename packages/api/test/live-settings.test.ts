@@ -90,7 +90,12 @@ describe("the live setting over REST (RFC-0058 §11)", () => {
 
     expect((await call("PUT", base, { live: "off", rev: 0 })).body.error).toBe("conflict");
     expect((await call("PUT", base, { live: "off", rev: 0 })).status).toBe(409);
-    expect((await call("PUT", base, { live: "bodies", rev: 1 })).status).toBe(400);
+    expect((await call("PUT", base, { live: "later", rev: 1 })).status).toBe(400);
+    // RFC-0058 D1: `bodies` is known, and refused with a stable code until phase D7.
+    const bodies = await call("PUT", base, { live: "bodies", rev: 1 });
+    expect(bodies.status).toBe(409);
+    expect(bodies.body.error).toBe("level_unavailable");
+    expect((await call("GET", base)).body.settings).toMatchObject({ live: "presence", rev: 1 });
     expect((await call("PUT", base, { live: "off", rev: 1, colour: "red" })).status).toBe(400);
     expect((await call("PUT", base, { live: "off" })).status).toBe(400);
     expect((await call("PUT", base, ["off"])).status).toBe(400);

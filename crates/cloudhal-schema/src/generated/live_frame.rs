@@ -729,6 +729,390 @@ impl<'de> ::serde::Deserialize<'de> for LiveBlockId {
             })
     }
 }
+#[doc = "A node's or mark's attributes by name, any JSON each (`blockId` is `null` on a block typed since the last checkpoint)."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(transparent)]
+pub struct LiveBodyAttrs(pub ::serde_json::Map<::std::string::String, ::serde_json::Value>);
+impl ::std::ops::Deref for LiveBodyAttrs {
+    type Target = ::serde_json::Map<::std::string::String, ::serde_json::Value>;
+    fn deref(&self) -> &::serde_json::Map<::std::string::String, ::serde_json::Value> {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveBodyAttrs>
+    for ::serde_json::Map<::std::string::String, ::serde_json::Value>
+{
+    fn from(value: LiveBodyAttrs) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>>
+    for LiveBodyAttrs
+{
+    fn from(value: ::serde_json::Map<::std::string::String, ::serde_json::Value>) -> Self {
+        Self(value)
+    }
+}
+#[doc = "RFC-0058 §4: a body as a ProseMirror document (`Node.toJSON()`) in `@cloudhal/core-ts/body-doc`'s schema, its top-level blocks carrying their `blockId`. At most 5,000 top-level blocks (§10: bodies over it stay on REST saves)."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LiveBodyDoc {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub attrs: ::std::option::Option<LiveBodyAttrs>,
+    pub content: ::std::vec::Vec<LiveBodyNode>,
+    #[serde(rename = "type")]
+    pub type_: LiveBodyDocType,
+}
+#[doc = "`LiveBodyDocType`"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum LiveBodyDocType {
+    #[serde(rename = "doc")]
+    Doc,
+}
+impl ::std::fmt::Display for LiveBodyDocType {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Doc => f.write_str("doc"),
+        }
+    }
+}
+impl ::std::str::FromStr for LiveBodyDocType {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "doc" => Ok(Self::Doc),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveBodyDocType {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveBodyDocType {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[doc = "One ProseMirror mark as `Mark.toJSON()` writes it (`bold`, `link` with its `href`, …)."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LiveBodyMark {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub attrs: ::std::option::Option<LiveBodyAttrs>,
+    #[serde(rename = "type")]
+    pub type_: LiveBodyTypeName,
+}
+#[doc = "One ProseMirror node as `Node.toJSON()` writes it: a type, its attributes, its children, its marks, and a text node's `text`. The room checks it against the body's schema when it reads a step (`Step.fromJSON`); this contract checks its shape."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LiveBodyNode {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub attrs: ::std::option::Option<LiveBodyAttrs>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub content: ::std::vec::Vec<LiveBodyNode>,
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub marks: ::std::vec::Vec<LiveBodyMark>,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub text: ::std::option::Option<LiveBodyNodeText>,
+    #[serde(rename = "type")]
+    pub type_: LiveBodyTypeName,
+}
+#[doc = "`LiveBodyNodeText`"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct LiveBodyNodeText(::std::string::String);
+impl ::std::ops::Deref for LiveBodyNodeText {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveBodyNodeText> for ::std::string::String {
+    fn from(value: LiveBodyNodeText) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for LiveBodyNodeText {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveBodyNodeText {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveBodyNodeText {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for LiveBodyNodeText {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "The content a replace step inserts (`Slice.toJSON()`): nodes, and how deep the slice is open at each end. ProseMirror leaves an empty slice out of the step."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LiveBodySlice {
+    pub content: ::std::vec::Vec<LiveBodyNode>,
+    #[serde(
+        rename = "openEnd",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub open_end: ::std::option::Option<u64>,
+    #[serde(
+        rename = "openStart",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub open_start: ::std::option::Option<u64>,
+}
+#[doc = "RFC-0058 §4: one ProseMirror step as `Step.toJSON()` writes it, one variant per `stepType` (prosemirror-transform's registered steps). Positions are offsets in the body at the step's place in its batch. The room reads it with `Step.fromJSON` against the body's schema; one that does not fit answers `resync` (`invalid`)."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(tag = "stepType", deny_unknown_fields)]
+pub enum LiveBodyStep {
+    #[doc = "LiveBodyReplaceStep"]
+    #[serde(rename = "replace")]
+    Replace {
+        from: u64,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        slice: ::std::option::Option<LiveBodySlice>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        structure: ::std::option::Option<bool>,
+        to: u64,
+    },
+    #[doc = "LiveBodyReplaceAroundStep"]
+    #[serde(rename = "replaceAround")]
+    ReplaceAround {
+        from: u64,
+        #[serde(rename = "gapFrom")]
+        gap_from: u64,
+        #[serde(rename = "gapTo")]
+        gap_to: u64,
+        insert: u64,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        slice: ::std::option::Option<LiveBodySlice>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        structure: ::std::option::Option<bool>,
+        to: u64,
+    },
+    #[doc = "LiveBodyAddMarkStep"]
+    #[serde(rename = "addMark")]
+    AddMark {
+        from: u64,
+        mark: LiveBodyMark,
+        to: u64,
+    },
+    #[doc = "LiveBodyRemoveMarkStep"]
+    #[serde(rename = "removeMark")]
+    RemoveMark {
+        from: u64,
+        mark: LiveBodyMark,
+        to: u64,
+    },
+    #[doc = "LiveBodyAddNodeMarkStep"]
+    #[serde(rename = "addNodeMark")]
+    AddNodeMark { mark: LiveBodyMark, pos: u64 },
+    #[doc = "LiveBodyRemoveNodeMarkStep"]
+    #[serde(rename = "removeNodeMark")]
+    RemoveNodeMark { mark: LiveBodyMark, pos: u64 },
+    #[doc = "LiveBodyAttrStep"]
+    #[serde(rename = "attr")]
+    Attr {
+        attr: LiveBodyStepAttr,
+        pos: u64,
+        value: ::serde_json::Value,
+    },
+    #[doc = "LiveBodyDocAttrStep"]
+    #[serde(rename = "docAttr")]
+    DocAttr {
+        attr: LiveBodyStepAttr,
+        value: ::serde_json::Value,
+    },
+}
+#[doc = "`LiveBodyStepAttr`"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct LiveBodyStepAttr(::std::string::String);
+impl ::std::ops::Deref for LiveBodyStepAttr {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveBodyStepAttr> for ::std::string::String {
+    fn from(value: LiveBodyStepAttr) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for LiveBodyStepAttr {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 64usize {
+            return Err("longer than 64 characters".into());
+        }
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveBodyStepAttr {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveBodyStepAttr {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for LiveBodyStepAttr {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "A node or mark type of the body's schema (`paragraph`, `bulletList`, `bold`, …)."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct LiveBodyTypeName(::std::string::String);
+impl ::std::ops::Deref for LiveBodyTypeName {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveBodyTypeName> for ::std::string::String {
+    fn from(value: LiveBodyTypeName) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for LiveBodyTypeName {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| {
+                ::regress::Regex::new("^[A-Za-z][A-Za-z0-9_]{0,63}$").unwrap()
+            });
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^[A-Za-z][A-Za-z0-9_]{0,63}$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveBodyTypeName {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LiveBodyTypeName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for LiveBodyTypeName {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "RFC-0058 §4: a live body's version, prosemirror-collab's: how many steps the room has committed to the body. Dense, unlike a room's `LiveVersion`: a batch based on version `v` whose `n` steps are committed takes the body from `v` to `v + n`, and clients count from it. A room that loads the body from the store without its op log starts a new count, and a client ahead of it resyncs."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(transparent)]
+pub struct LiveBodyVersion(pub u64);
+impl ::std::ops::Deref for LiveBodyVersion {
+    type Target = u64;
+    fn deref(&self) -> &u64 {
+        &self.0
+    }
+}
+impl ::std::convert::From<LiveBodyVersion> for u64 {
+    fn from(value: LiveBodyVersion) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<u64> for LiveBodyVersion {
+    fn from(value: u64) -> Self {
+        Self(value)
+    }
+}
+impl ::std::fmt::Display for LiveBodyVersion {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+impl ::std::str::FromStr for LiveBodyVersion {
+    type Err = <u64 as ::std::str::FromStr>::Err;
+    fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
+        Ok(Self(value.parse()?))
+    }
+}
+impl ::std::convert::TryFrom<&str> for LiveBodyVersion {
+    type Error = <u64 as ::std::str::FromStr>::Err;
+    fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<String> for LiveBodyVersion {
+    type Error = <u64 as ::std::str::FromStr>::Err;
+    fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
+        value.parse()
+    }
+}
 #[doc = "RFC-0058 §1, §6: a lease on part of a node, held by a person or an agent. Overlap is checked when it is made; soft claims are advisory, exclusive claims refuse other actors' room operations on the scope. It renews on activity and expires at `expiresAt`. `fence` records the node's `rev` and the scope's block hashes at claim time."]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -1206,13 +1590,19 @@ impl<'de> ::serde::Deserialize<'de> for LiveFieldPath {
             })
     }
 }
-#[doc = "RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Phase B's: `claim`, `release`, `takeover` and `stop` from clients; `claimDelta`, `workDelta`, `digest` and `rejected` from rooms, and `welcome`'s `claims` and `workItems`. Phase C's: `fieldSet` and `patch` from clients; `fieldDelta`, `pagePatched` and `changed` from rooms. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last."]
+#[doc = "RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Phase B's: `claim`, `release`, `takeover` and `stop` from clients; `claimDelta`, `workDelta`, `digest` and `rejected` from rooms, and `welcome`'s `claims` and `workItems`. Phase C's: `fieldSet` and `patch` from clients; `fieldDelta`, `pagePatched` and `changed` from rooms. Phase D's (live bodies): `steps` from clients, `presence`'s `viewport` and `hello`'s `bodyVersion`; `accepted` and `bodySteps` from rooms, `welcome`'s `body`, and `rejected`'s `batchId` with the `resync` code. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last."]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
 #[serde(tag = "kind", deny_unknown_fields)]
 pub enum LiveFrame {
     #[doc = "LiveHelloFrame\n\nClient → room, first frame on a connection: what it saw last, if it is reconnecting."]
     #[serde(rename = "hello")]
     Hello {
+        #[doc = "Phase D (§9): the body version the client holds. The room sends the `bodySteps` committed since, if its log still has them; otherwise `welcome`'s `body` carries the document."]
+        #[serde(
+            rename = "bodyVersion",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        body_version: ::std::option::Option<LiveBodyVersion>,
         #[serde(
             rename = "lastSeq",
             skip_serializing_if = "::std::option::Option::is_none"
@@ -1223,17 +1613,21 @@ pub enum LiveFrame {
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         version: ::std::option::Option<LiveVersion>,
     },
-    #[doc = "LivePresenceFrame\n\nClient → room: where the person is and what they are doing. Clients send at most 10 per second; the room coalesces. The room fills the actor and the time from the connection, never from the frame."]
+    #[doc = "LivePresenceFrame\n\nClient → room: where the person is and what they are doing. Clients send at most 10 per second; the room coalesces. The room fills the actor and the time from the connection, never from the frame. Phase D (§8): `viewport` is the part of the body the person can see, so the room sends them full carets only there."]
     #[serde(rename = "presence")]
     Presence {
         activity: LiveActivity,
         at: LiveLocator,
         #[serde(rename = "schemaVersion")]
         schema_version: SchemaVersion,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        viewport: ::std::option::Option<LiveViewport>,
     },
-    #[doc = "LiveWelcomeFrame\n\nRoom → client, the answer to `hello`: everyone present now, and (phase B) the node's claims and work board. A lobby's entries are located at node level only."]
+    #[doc = "LiveWelcomeFrame\n\nRoom → client, the answer to `hello`: everyone present now, (phase B) the node's claims and work board, and (phase D) a body room's `body`. A lobby's entries are located at node level only."]
     #[serde(rename = "welcome")]
     Welcome {
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        body: ::std::option::Option<LiveWelcomeBody>,
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
         claims: ::std::vec::Vec<LiveClaim>,
         presence: ::std::vec::Vec<LivePresence>,
@@ -1260,7 +1654,7 @@ pub enum LiveFrame {
         seq: LiveSeq,
         upsert: ::std::vec::Vec<LivePresence>,
     },
-    #[doc = "LiveNoticeFrame\n\nRoom → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Phase C adds `LiveNotice`'s `field_moved` (`field`, `value` as any JSON, `hash`, `by`) and `merged_live` (`fields`). Later phases add codes."]
+    #[doc = "LiveNoticeFrame\n\nRoom → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Phase C adds `LiveNotice`'s `field_moved` (`field`, `value` as any JSON, `hash`, `by`) and `merged_live` (`fields`). Phase D (§4), in a body room: `saved` with `version` (a stored checkpoint holds every step of the body up to it, so *Saved* shows once it covers the client's last own step); `save_refused` with `version` (the store refused the checkpoint at that version; the room keeps its document and tries again) and, when the store named them, `blocks`; and `LiveNotice`'s `recovery_saved` (`rev`, `version`). Later phases add codes."]
     #[serde(rename = "notice")]
     Notice {
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
@@ -1290,6 +1684,8 @@ pub enum LiveFrame {
             skip_serializing_if = "::std::option::Option::is_none"
         )]
         retry_after_ms: ::std::option::Option<i64>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        rev: ::std::option::Option<Revision>,
         #[serde(
             rename = "runId",
             skip_serializing_if = "::std::option::Option::is_none"
@@ -1303,6 +1699,8 @@ pub enum LiveFrame {
         seqs: ::std::vec::Vec<::std::num::NonZeroU64>,
         #[serde(skip_serializing_if = "::std::option::Option::is_none")]
         value: ::std::option::Option<::serde_json::Value>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        version: ::std::option::Option<LiveBodyVersion>,
     },
     #[doc = "LiveBuildFrame\n\nRoom → client: an RFC-0020 build event (AG-UI `STATE_SNAPSHOT`, `STATE_DELTA`, `CUSTOM`) for the page's Build view, wrapped unchanged."]
     #[serde(rename = "build")]
@@ -1372,6 +1770,18 @@ pub enum LiveFrame {
         #[serde(rename = "schemaVersion")]
         schema_version: SchemaVersion,
     },
+    #[doc = "LiveStepsFrame\n\nClient → room (phase D, §4): a batch of ProseMirror steps on the body, made on the body at `version`. One batch is in flight per client; the room rebases a stale batch itself, commits the prefix that maps and passes its checks, and answers with `accepted` (the batch as committed), or `rejected {code: \"resync\"}`. A `batchId` it has answered gets the same answer again (§9). At most 1,000 steps, and the frame at most 256 KiB (§10), measured before it is read: a client with more sends the rest in its next batch."]
+    #[serde(rename = "steps")]
+    Steps {
+        #[serde(rename = "batchId")]
+        batch_id: LiveBatchId,
+        #[serde(rename = "clientId")]
+        client_id: LiveClientId,
+        #[serde(rename = "schemaVersion")]
+        schema_version: SchemaVersion,
+        steps: ::std::vec::Vec<LiveBodyStep>,
+        version: LiveBodyVersion,
+    },
     #[doc = "LiveClaimDeltaFrame\n\nRoom → client (phase B): claims made or changed, and claims that ended, by id."]
     #[serde(rename = "claimDelta")]
     ClaimDelta {
@@ -1401,9 +1811,14 @@ pub enum LiveFrame {
         schema_version: SchemaVersion,
         seq: LiveSeq,
     },
-    #[doc = "LiveRejectedFrame\n\nRoom → client (phase B): the client's last operation was refused, by code (`claimed`, `claim_conflict`, `run_stopped`, …), with what it concerned in `issues`."]
+    #[doc = "LiveRejectedFrame\n\nRoom → client (phase B): the client's last operation was refused, by code (`claimed`, `claim_conflict`, `run_stopped`, …), with what it concerned in `issues`. `batchId` names the `patch` or `steps` batch it answers. `resync` (phases C and D): the room cannot take the batch where it stands; nothing of it was applied. For a body batch the issue's code says why: `ahead` (the room does not know `version`), `too_old` (`version` is past its rebase window) or `invalid` (a step does not fit the body's schema). The client sends `hello {bodyVersion}` and resends what it still holds."]
     #[serde(rename = "rejected")]
     Rejected {
+        #[serde(
+            rename = "batchId",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        batch_id: ::std::option::Option<LiveBatchId>,
         code: LiveCode,
         issues: ::std::vec::Vec<LiveIssue>,
         #[serde(rename = "schemaVersion")]
@@ -1448,6 +1863,44 @@ pub enum LiveFrame {
         schema_version: SchemaVersion,
         seq: LiveSeq,
         via: LiveWriteVia,
+    },
+    #[doc = "LiveAcceptedFrame\n\nRoom → the client that sent a `steps` batch (phase D, §4): the batch as committed. `steps` start at `version` (they take the body to `version` plus their count) and are the batch rebased over what others committed since it was made; the client drops its own steps and takes these in their place, so nothing is applied twice. `refused` steps at the end of the batch were not committed (each step depends on the ones before it), for `code`: `unmappable` (they no longer apply) or `refused` (a check under the sender refused one). A batch refused whole has no `steps`. Everyone else gets the steps as `bodySteps`."]
+    #[serde(rename = "accepted")]
+    Accepted {
+        #[serde(rename = "batchId")]
+        batch_id: LiveBatchId,
+        #[serde(rename = "clientId")]
+        client_id: LiveClientId,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        code: ::std::option::Option<LiveCode>,
+        #[doc = "How many steps at the end of the batch were refused; absent or 0 when none were."]
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        refused: ::std::option::Option<i64>,
+        #[serde(rename = "schemaVersion")]
+        schema_version: SchemaVersion,
+        seq: LiveSeq,
+        steps: ::std::vec::Vec<LiveBodyStep>,
+        version: LiveBodyVersion,
+    },
+    #[doc = "LiveBodyStepsFrame\n\nRoom → client (phase D, §4): steps others committed to the body, starting at `version`, by `actor`: a person's batch (with its `clientId` and `batchId`), an agent's `edit_body` as minimal-range steps, or a write from outside the room (§5, after a `changed`). A client whose version is not `version` has missed steps and sends `hello {bodyVersion}`."]
+    #[serde(rename = "bodySteps")]
+    BodySteps {
+        actor: LiveActor,
+        #[serde(
+            rename = "batchId",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        batch_id: ::std::option::Option<LiveBatchId>,
+        #[serde(
+            rename = "clientId",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        client_id: ::std::option::Option<LiveClientId>,
+        #[serde(rename = "schemaVersion")]
+        schema_version: SchemaVersion,
+        seq: LiveSeq,
+        steps: ::std::vec::Vec<LiveBodyStep>,
+        version: LiveBodyVersion,
     },
 }
 #[doc = "RFC-0058 §6: what a claim or work item is for, in a few words (\"Rewriting §3 for tone\"). Shown to people as text, never acted on."]
@@ -1952,6 +2405,12 @@ pub enum LiveNotice {
     MergedLive {
         fields: ::std::vec::Vec<LiveFieldPath>,
     },
+    #[doc = "LiveRecoverySavedNotice\n\nRFC-0058 §4: the store refused the room's checkpoints of a body for an hour, so the room wrote its document as revision `rev` without validation (a recovery revision), holding every step up to `version`. Nothing was dropped; an editor fixes what validation refuses, or rolls back to an earlier snapshot."]
+    #[serde(rename = "recovery_saved")]
+    RecoverySaved {
+        rev: Revision,
+        version: LiveBodyVersion,
+    },
 }
 #[doc = "`LiveNoticeFrameCode`"]
 #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -2392,6 +2851,21 @@ impl ::std::convert::TryFrom<String> for LiveVersion {
     fn try_from(value: String) -> ::std::result::Result<Self, Self::Error> {
         value.parse()
     }
+}
+#[doc = "RFC-0058 §8: the top-level blocks of a body a person can see, from the first (`from`) to the last (`to`), by block id. Ids, not indexes: a presence frame carries no version, and an index shifts when someone inserts or removes a block above it while an id stays on its block. A block typed since the last checkpoint has no id yet, so the client names the nearest block with one outside the visible part: the range only grows, and a viewer may get a few carets more, never fewer. A client with no block ids in view leaves it out, and gets every caret."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LiveViewport {
+    pub from: LiveBlockId,
+    pub to: LiveBlockId,
+}
+#[doc = "RFC-0058 §4, §9: a body room's body in `welcome`, at `version`. `doc` comes on a first join, and on a rejoin whose `bodyVersion` the room's log no longer covers: the client loads it and rebases what it has not had confirmed. Without `doc`, the steps since the client's `bodyVersion` follow as `bodySteps`."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct LiveWelcomeBody {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub doc: ::std::option::Option<LiveBodyDoc>,
+    pub version: LiveBodyVersion,
 }
 #[doc = "RFC-0058 §6a.5: a planned piece of work on a node, posted by an orchestrator (`plan_work`). Not a lease: taking it opens an ordinary claim (`claimId`, set while `active`). A released claim marks it `done`; an expired one puts it back to `planned`."]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]

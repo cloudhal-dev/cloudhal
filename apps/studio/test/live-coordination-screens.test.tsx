@@ -172,6 +172,13 @@ describe("the editor's live activity", () => {
     expect(within(panel).getByRole("button", { name: "Stop Translation run" })).toBeInTheDocument();
   });
 
+  it("coordinates at a level above coordination (RFC-0058 D1: bodies)", async () => {
+    serve(...asRole("editor"));
+    render(wrap(<RoomActivity room={roomOf({ presence, runs, level: "bodies" })} />));
+    const panel = await openPanel();
+    expect(within(panel).getByRole("button", { name: "Stop Translation run" })).toBeInTheDocument();
+  });
+
   it("draws nothing below coordination", async () => {
     serve(...asRole("editor"));
     const { container } = render(

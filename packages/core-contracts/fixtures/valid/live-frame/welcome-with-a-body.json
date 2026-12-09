@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "kind": "welcome",
+  "seq": 0,
+  "presence": [],
+  "body": {
+    "version": 120,
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "blockId": "blk_7Hq2LmN9",
+            "level": 1
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Spring menu"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "blockId": "blk_3Kd8PqR2"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Book a table for "
+            },
+            {
+              "type": "text",
+              "marks": [
+                {
+                  "type": "bold"
+                }
+              ],
+              "text": "two"
+            },
+            {
+              "type": "text",
+              "text": "."
+            }
+          ]
+        },
+        {
+          "type": "bulletList",
+          "attrs": {
+            "blockId": "blk_9Wx4TzB6"
+          },
+          "content": [
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "blockId": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "soup"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "blockId": null
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "bread"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

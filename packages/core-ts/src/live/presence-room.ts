@@ -53,7 +53,7 @@ export interface PresenceRoomOptions {
   version?: () => number | undefined;
 }
 
-/** Why a client frame changed nothing. `not_yet`: an edit frame no room acts on yet (none since C4b). */
+/** Why a client frame changed nothing. `not_yet`: an edit frame no room acts on yet (`steps`). */
 export type RoomProblem =
   | FrameProblem
   | "not_joined"
@@ -187,7 +187,8 @@ export class PresenceRoom {
   /**
    * One client frame, as text or parsed JSON. `hello` is answered with a `welcome`; the claim
    * frames are handed back (`claim`) for the runtime's `Coordination`, and `fieldSet` (`field`)
-   * and `patch` (`patch`) for its room writes.
+   * and `patch` (`patch`) for its room writes. Phase D's `steps` answer `not_yet` until a room
+   * holds bodies.
    */
   receive(connId: string, input: unknown): ReceiveResult {
     const conn = this.#conns.get(connId);

@@ -1,0 +1,24 @@
+{
+  "reason": "a viewport has both ends",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "presence",
+    "at": {
+      "siteId": "site_01HZX7K2M4",
+      "node": {
+        "kind": "entry",
+        "id": "entry_01HZXAB12C"
+      },
+      "field": "body",
+      "block": "blk_3Kd8PqR2",
+      "range": {
+        "anchor": 20,
+        "head": 20
+      }
+    },
+    "activity": "editing",
+    "viewport": {
+      "from": "blk_7Hq2LmN9"
+    }
+  }
+}

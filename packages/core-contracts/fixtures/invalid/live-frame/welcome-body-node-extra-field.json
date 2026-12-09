@@ -1,0 +1,21 @@
+{
+  "reason": "nodes carry only Node.toJSON()'s fields",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "welcome",
+    "seq": 0,
+    "presence": [],
+    "body": {
+      "version": 1,
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "html": "<p>x</p>"
+          }
+        ]
+      }
+    }
+  }
+}

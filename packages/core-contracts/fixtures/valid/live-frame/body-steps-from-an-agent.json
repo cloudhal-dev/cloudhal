@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "kind": "bodySteps",
+  "seq": 516,
+  "version": 135,
+  "steps": [
+    {
+      "stepType": "replace",
+      "from": 14,
+      "to": 18,
+      "slice": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Reserve"
+          }
+        ]
+      }
+    }
+  ],
+  "actor": {
+    "kind": "agent",
+    "id": "agent_01J0AB12CD",
+    "name": "Copy editor",
+    "color": "#8a4fd8",
+    "principal": {
+      "kind": "human",
+      "id": "user_01HZX9AA11",
+      "name": "Ada"
+    },
+    "runId": "run_01J0GH78JK",
+    "mode": "edits",
+    "client": "mcp claude"
+  }
+}

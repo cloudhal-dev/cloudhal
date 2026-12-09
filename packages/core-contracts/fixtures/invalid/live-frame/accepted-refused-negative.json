@@ -1,0 +1,35 @@
+{
+  "reason": "refused counts steps",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "accepted",
+    "seq": 512,
+    "version": 131,
+    "clientId": "studio-7f3a",
+    "batchId": "studio-7f3a:a1b2c3d4e5f6:7",
+    "steps": [
+      {
+        "stepType": "replace",
+        "from": 37,
+        "to": 37,
+        "slice": {
+          "content": [
+            {
+              "type": "text",
+              "text": "four or "
+            }
+          ]
+        }
+      },
+      {
+        "stepType": "addMark",
+        "mark": {
+          "type": "italic"
+        },
+        "from": 20,
+        "to": 24
+      }
+    ],
+    "refused": -1
+  }
+}

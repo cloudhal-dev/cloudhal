@@ -2,7 +2,8 @@
  * The store's side of RFC-0058 §5 (`live-observer.ts`): a page or entry update asks the node's
  * live room first (`beforeWrite`: a room whose unflushed ops the write touches checkpoints, so the
  * CAS below fails as usual), commits, then tells the room (`nodeChanged`) and hands its notices to
- * `onLive`. A dry run, a store without an observer, and a write no room holds are left alone.
+ * `onLive`. A dry run, a store without an observer, a room's own checkpoint (`via: "live"`) and a
+ * write no room holds are left alone.
  * Batch writers that bypass `updatePage`/`updateContentEntry` (field operations, a pushed bundle)
  * call `changed` themselves after their batch.
  */
@@ -39,7 +40,9 @@ export class LiveNotifier {
     write: () => Promise<T>,
   ): Promise<T> {
     const observer = this.#observer;
-    if (!observer || options.dryRun) return write();
+    const via = options.writer?.via ?? "api";
+    // A live room's own checkpoint (`via: "live"`, RFC-0058 phase D) is never told back to a room.
+    if (!observer || options.dryRun || via === "live") return write();
     const ref = { siteId: next.siteId, node: { kind, id: next.id } };
     const before = observer.beforeWrite?.bind(observer);
     const held = before ? await withinLiveBudget(() => before({ ...ref, next }), true) : true;
@@ -49,7 +52,7 @@ export class LiveNotifier {
       ...ref,
       rev: saved.rev,
       actor: options.writer?.actor ?? STORE_ACTOR,
-      via: options.writer?.via ?? "api",
+      via,
     });
     if (notices.length > 0) options.onLive?.(notices);
     return saved;

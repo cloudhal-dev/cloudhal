@@ -1,0 +1,81 @@
+{
+  "reason": "a batch names itself, so a retry is answered once (§9)",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "steps",
+    "version": 120,
+    "steps": [
+      {
+        "stepType": "replace",
+        "from": 31,
+        "to": 31,
+        "slice": {
+          "content": [
+            {
+              "type": "text",
+              "text": "four or "
+            }
+          ]
+        }
+      },
+      {
+        "stepType": "addMark",
+        "mark": {
+          "type": "italic"
+        },
+        "from": 14,
+        "to": 18
+      },
+      {
+        "stepType": "replace",
+        "from": 31,
+        "to": 31,
+        "slice": {
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "blockId": "blk_3Kd8PqR2"
+              }
+            },
+            {
+              "type": "paragraph",
+              "attrs": {
+                "blockId": null
+              }
+            }
+          ],
+          "openStart": 1,
+          "openEnd": 1
+        },
+        "structure": true
+      },
+      {
+        "stepType": "replaceAround",
+        "from": 0,
+        "to": 13,
+        "gapFrom": 1,
+        "gapTo": 12,
+        "insert": 1,
+        "slice": {
+          "content": [
+            {
+              "type": "heading",
+              "attrs": {
+                "blockId": "blk_7Hq2LmN9",
+                "level": 2
+              }
+            }
+          ]
+        },
+        "structure": true
+      },
+      {
+        "stepType": "replace",
+        "from": 1,
+        "to": 8
+      }
+    ],
+    "clientId": "studio-7f3a"
+  }
+}

@@ -5,7 +5,7 @@
  * as allowed.
  */
 import type { LiveLocator, LivePresence } from "@cloudhal/core-contracts";
-import type { Me } from "../../lib/api.ts";
+import { liveAtLeast, type Me } from "../../lib/api.ts";
 import { rank } from "../../lib/roles.ts";
 import type { LiveRoomState } from "../../lib/use-live.ts";
 import type { PresenceT } from "./usePresenceWords.ts";
@@ -43,7 +43,10 @@ export function mayStop(me: Me | undefined, agents: readonly LivePresence[]): bo
   return self !== undefined && agents.some((p) => p.actor.principal?.id === self);
 }
 
-/** Whether the room coordinates (claims, Stop, the work board): the site is at `coordination`. */
+/**
+ * Whether the room coordinates (claims, Stop, the work board): the site is at `coordination` or
+ * above (phase D's `bodies` includes it).
+ */
 export const coordinating = (room: Pick<LiveRoomState, "level" | "status">): boolean =>
-  room.level === "coordination" &&
+  liveAtLeast(room.level, "coordination") &&
   (room.status === "live" || room.status === "reconnecting" || room.status === "offline");

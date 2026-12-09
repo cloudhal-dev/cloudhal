@@ -1,0 +1,32 @@
+{
+  "reason": "a step carries only ProseMirror's fields; the room fills the actor",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "steps",
+    "version": 120,
+    "steps": [
+      {
+        "stepType": "replace",
+        "from": 14,
+        "to": 14,
+        "slice": {
+          "content": [
+            {
+              "type": "text",
+              "text": "a"
+            }
+          ]
+        },
+        "actor": {
+          "kind": "human",
+          "id": "user_01HZX9AA11",
+          "name": "Ada",
+          "color": "#2f6fdb",
+          "client": "studio"
+        }
+      }
+    ],
+    "clientId": "studio-7f3a",
+    "batchId": "studio-7f3a:a1b2c3d4e5f6:7"
+  }
+}

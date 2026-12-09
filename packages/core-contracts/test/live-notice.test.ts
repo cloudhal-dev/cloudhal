@@ -38,6 +38,8 @@ const VALID: Record<string, object> = {
   claim_expired: { code: "claim_expired", claimId: CLAIM },
   field_moved: { code: "field_moved", field: "fields.price", value: 12.5, hash: HASH, by: ada },
   merged_live: { code: "merged_live", fields: ["title", "seo.description"] },
+  save_refused: { code: "save_refused", seqs: [12, 14], dropped: false },
+  recovery_saved: { code: "recovery_saved", rev: 58, version: 4210 },
 };
 
 describe("LiveNotice", () => {
@@ -64,6 +66,20 @@ describe("LiveNotice", () => {
     expect(notice({ code: "merged_live", fields: [] })).toBe(false);
     expect(notice({ code: "merged_live", fields: ["title", "title"] })).toBe(false);
     expect(notice({ ...VALID.merged_live, by: ada })).toBe(false);
+  });
+
+  it("phase D: a recovery revision names its rev and the body version it holds", () => {
+    expect(notice({ code: "recovery_saved", rev: 58 })).toBe(false);
+    expect(notice({ code: "recovery_saved", version: 4210 })).toBe(false);
+    expect(notice({ ...VALID.recovery_saved, version: 1.5 })).toBe(false);
+    expect(notice({ ...VALID.recovery_saved, rev: -1 })).toBe(false);
+    expect(notice({ ...VALID.recovery_saved, by: ada })).toBe(false);
+    // A body room's `saved` and `save_refused` frames carry the body version, outside `LiveNotice`.
+    expect(frame({ schemaVersion: 1, kind: "notice", seq: 9, code: "saved", version: 135 })).toBe(
+      true,
+    );
+    const refused = { code: "save_refused", version: 135, blocks: ["blk_9Wx4TzB6"] };
+    expect(frame({ schemaVersion: 1, kind: "notice", seq: 9, ...refused })).toBe(true);
   });
 
   it("refuses another code's fields and a missing required field", () => {

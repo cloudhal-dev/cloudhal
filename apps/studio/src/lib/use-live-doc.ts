@@ -20,6 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { liveAtLeast } from "./api/live.ts";
 import { type FieldConflict, FieldSync, type SyncState } from "./live-fields.ts";
 import { PageSync, type PatchRefusal } from "./live-page.ts";
 import type { LiveRoomState } from "./use-live.ts";
@@ -101,7 +102,7 @@ async function until(done: () => boolean, ms: number): Promise<void> {
 export function useLiveDoc<N extends { rev: number }>(spec: LiveDocSpec<N>): LiveDoc<N> {
   const { room } = spec;
   // The room carries the document's live parts (others' changes arrive even to a reader)…
-  const tracking = room.level === "coordination" && LIVE.has(room.status);
+  const tracking = liveAtLeast(room.level, "coordination") && LIVE.has(room.status);
   // …and the person's own go up through it.
   const editing = tracking && spec.canEdit && room.access === "edit";
   const ref = useRef({ spec, editing, tracking });

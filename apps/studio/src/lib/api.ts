@@ -142,6 +142,7 @@ export {
   request,
 } from "./api/http.ts";
 export type { LiveLevel, LiveSettings } from "./api/live.ts";
+export { liveAtLeast } from "./api/live.ts";
 export type {
   AssetDetail,
   AssetListItem,
