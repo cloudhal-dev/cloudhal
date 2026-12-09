@@ -1,5 +1,35 @@
 # @cloudhal/analytics
 
+## 0.14.0
+
+### Patch Changes
+
+- bfbb0e9: Agents acting for a person are a crawler class of their own in analytics (RFC-0056 phase D, ADR-0058).
+  - New class `agent` (`CrawlerClass`). `UA_TABLE_VERSION` is 2: ChatGPT-User, Claude-User and Perplexity-User, which fetch a page because a person just asked, move from `ai` to `agent`. The class is looked up by the stored name, so older rows of these three show as agents too.
+  - On Cloudflare, `verifiedSignalOf(request.cf)` reads the verified-bot signals (`botManagement.verifiedBot`, `botManagement.signedAgent`, `verifiedBotCategory`) and `classifyUserAgent`, `buildRenderEvent` (`verified`) and the beacon handler classify by them before the user agent. A signed agent or the "AI Assistant" category is `agent`; other categories map to `search`, `ai`, `social`, `monitor` or `other`. A verified client whose user agent names no crawler of the same class is stored as `signed-agent` or `verified-*`. A beacon from a verified bot or agent is not counted as a page view (reason `bot` or `agent`); the reply is the same `204`.
+  - The signals are read for analytics only: no answer, access check or proof step depends on them (invariant 7). The site Worker's render events pass them on; nothing else reads them.
+  - `analytics-event`'s `AnalyticsCrawlerName` description says the name can come from the verified-bot signals (no shape change).
+- Updated dependencies [e91447a]
+- Updated dependencies [bfbb0e9]
+- Updated dependencies [2fd11bf]
+- Updated dependencies [1c8f1bc]
+- Updated dependencies [abace72]
+- Updated dependencies [5223f99]
+- Updated dependencies [f80e377]
+- Updated dependencies [aebdcc3]
+- Updated dependencies [2077754]
+- Updated dependencies [197fc9e]
+- Updated dependencies [753cca5]
+- Updated dependencies [09fbdd3]
+- Updated dependencies [c2319ec]
+- Updated dependencies [c8a462c]
+- Updated dependencies [f0ed39a]
+- Updated dependencies [d18c2fc]
+- Updated dependencies [1d09c70]
+- Updated dependencies [d4f5b67]
+  - @cloudhal/core-contracts@0.14.0
+  - @cloudhal/storage@0.14.0
+
 ## 0.13.0
 
 ### Patch Changes

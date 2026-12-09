@@ -1,5 +1,0 @@
----
-"@cloudhal/mcp-server": minor
----
-
-Write tools and `list_snapshots` return snapshot summaries (#645). A tool result's `snapshot` (and each of `list_snapshots`' `snapshots`) is now the Snapshot without `nodes`: `id`, `siteId`, `parentId`, `siteRev`, `reason`, `label`, `actor`, `summary` (added, changed, removed), `createdAt` and `metadata`. The node refs, one per node of the site, made every write's answer and `list_snapshots` (up to 200 snapshots) grow with the site. The output schemas say so: one `SnapshotSummary` schema derived from the Snapshot contract. This covers every tool that snapshots after a write (pages, surfaces, entries, translations, bodies, terms, taxonomies, redirects, collections, menus, assets and uploads) and `create_snapshot`, `publish` and `rollback`. The store still keeps each snapshot whole. An agent that needs what a snapshot holds node by node calls `diff_snapshots` (added, changed and removed nodes between two snapshots) or `diff_node` (one page or article across two snapshots).
