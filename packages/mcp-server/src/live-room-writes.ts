@@ -20,8 +20,9 @@
  *   with one CAS carrying every op since the last checkpoint, `keepIndex` (the ids and provenance
  *   the ops gave blocks) and one audit row per op (`node_kind`, `node_id`, `seq`, actor, run,
  *   `channel`) anchored on the new hash in the same batch. The store's writer runs its checks once
- *   more as a backstop. A conflict (an outside write) reloads the node and applies the log again
- *   on top; an op that no longer applies is dropped and audited as an error.
+ *   more as a backstop (`live-room-checkpoint.ts`; after an hour of refusals, a live body's
+ *   recovery revision, D3b). A conflict (an outside write) reloads the node and applies the log
+ *   again on top; an op that no longer applies is dropped and audited as an error.
  * - **Rebuilt from storage.** A room evicted or crashed keeps its written log: on the next call or
  *   tick it loads the node from the store, finds whether its last checkpoint landed (its audit
  *   rows), and applies the rest again. Ops mint their ids from the log's salt and their `seq`
@@ -88,7 +89,7 @@ import type { PagePatchResult } from "@cloudhal/core-ts/surfaces";
 import type { SqlDriver } from "@cloudhal/storage";
 import type { ToolContext } from "./common.ts";
 import type { Lander, Verdict } from "./live-landing.ts";
-import { anchoredAudit, auditDropped } from "./live-room-audit.ts";
+import { auditDropped } from "./live-room-audit.ts";
 import {
   type BodyHost,
   bodyOnly,
@@ -96,6 +97,7 @@ import {
   pendingWeight,
   RoomBody,
 } from "./live-room-body.ts";
+import { storeCheckpoint } from "./live-room-checkpoint.ts";
 import { type ExternalHost, RoomExternal } from "./live-room-external.ts";
 import { fieldSetOp, RoomFields, withHeldFields } from "./live-room-fields.ts";
 import { RoomFiling } from "./live-room-filing.ts";
@@ -207,6 +209,7 @@ export class RoomWrites {
     this.pages = new RoomPatches(this.#patchHost());
     this.external = new RoomExternal(this.#externalHost());
     this.body = new RoomBody(this.#bodyHost());
+    this.body.recovery.restore(kept?.meta.recovery);
     this.#filing = new RoomFiling({
       now: () => this.#now(),
       seed: (ids) => {
@@ -651,6 +654,7 @@ export class RoomWrites {
       ...(this.#base !== undefined ? { base: this.#base } : {}),
       ...(this.#snapshots.id ? { snapshotId: this.#snapshots.id } : {}),
       ...(inflight !== undefined ? { inflight: { through: inflight } } : {}),
+      ...(this.body.recovery.state ? { recovery: this.body.recovery.state } : {}),
     });
   }
 
@@ -738,23 +742,9 @@ export class RoomWrites {
       this.#flush();
       this.#o.storage.save([], this.#meta());
     }
-    const live = ops.some((op) => op.tool === BODY_STEPS_OP);
-    const options = {
-      keepIndex: true,
-      writer: { actor: last.writer.actor, via: live ? ("live" as const) : ("mcp" as const) },
-      anchored: (hash: string) => anchoredAudit(this.#o, ops, hash),
-    };
     try {
-      const saved =
-        held.kind === "entry"
-          ? ({
-              kind: "entry",
-              node: await this.#plain.updateContentEntry(
-                await this.body.checkpointEntry(held.node),
-                options,
-              ),
-            } as const)
-          : ({ kind: "page", node: await this.#plain.updatePage(held.node, options) } as const);
+      const at = { store: this.#plain, held, ops, body: this.body, target: this.#o };
+      const saved = await storeCheckpoint(at);
       this.#checkpointing = undefined;
       this.#held = saved;
       this.#stored = saved;
@@ -769,7 +759,7 @@ export class RoomWrites {
       this.#o.fieldsReady?.();
     } catch (e) {
       this.#checkpointing = undefined;
-      this.body.failed(!(e instanceof ConflictError));
+      this.body.failed(!(e instanceof ConflictError), e);
       if (e instanceof ConflictError) {
         await this.#reapply(await this.#load());
         this.#o.storage.save([], this.#meta());

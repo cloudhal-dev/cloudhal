@@ -13,6 +13,9 @@
  * D3: `?bodies=1` signs a join at `bodies`, so an entry's body goes through its room.
  * C5: `/outside-save` saves a page past its room (as an API key's `PUT` does) through a store
  * opened with the admin Worker's observer (`liveStoreObserver`), the site at `coordination`.
+ * D3b: `/catalog?unconfirmed=1` makes the site's manifest unconfirmed (`CATALOG_UNCONFIRMED`, kept
+ * in D1 so every isolate sees it), and `/room/clock?ms=` moves an entry room's writes' clock on
+ * and ticks it (`WorkspaceRoom` here is the real room with that clock, kept in its storage).
  */
 import "../../../src/workerd-prelude.ts";
 import type { LiveActor, Page } from "@cloudhal/core-contracts";
@@ -28,6 +31,11 @@ import {
   JOIN_TTL_MS,
   type RoomWriteRequest,
 } from "@cloudhal/core-ts/live";
+import {
+  CATALOG_BASELINE,
+  CATALOG_UNCONFIRMED,
+  type CatalogSupport,
+} from "@cloudhal/core-ts/surfaces";
 import type { PageSaveRequest } from "@cloudhal/mcp-server/tools";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
@@ -52,10 +60,28 @@ import {
 } from "../../../src/live-protocol.ts";
 import { saveRoom, writeRoom } from "../../../src/live-write-client.ts";
 import { setRoomStore } from "../../../src/room-store.ts";
+import { WorkspaceRoom as Room } from "../../../src/workspace-room.ts";
 
 export { BuildRoom } from "../../../src/build-rooms.ts";
 export { SiteLobby } from "../../../src/site-lobby.ts";
-export { WorkspaceRoom } from "../../../src/workspace-room.ts";
+
+const SKEW = "test:skew";
+
+/** D3b: the real room, its writes' clock moved on by `POST /test/clock?ms=` (then a tick). */
+export class WorkspaceRoom extends Room {
+  protected override clock(): number {
+    return Date.now() + (this.state.storage.kv.get<number>(SKEW) ?? 0);
+  }
+
+  override async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname !== "/test/clock") return super.fetch(request);
+    const kv = this.state.storage.kv;
+    kv.put(SKEW, (kv.get<number>(SKEW) ?? 0) + Number(url.searchParams.get("ms")));
+    this.alarm();
+    return new Response(null, { status: 204 });
+  }
+}
 
 interface Env {
   ROOMS: DurableObjectNamespace;
@@ -65,10 +91,39 @@ interface Env {
   DB: D1Database;
 }
 
-const storeOf = (env: Env): SiteGraphStoreOptions => ({
-  sql: new D1Driver(env.DB),
-  blobs: new MemoryBlobStore(),
+/** D3b: a site listed in `fixture_unconfirmed` has no confirmed manifest. */
+const catalogOf = (sql: D1Driver): CatalogSupport => ({
+  catalog: async (siteId) => {
+    const row = await sql
+      .get("SELECT 1 AS one FROM fixture_unconfirmed WHERE site_id = ?", [siteId])
+      .catch(() => undefined);
+    return row ? CATALOG_UNCONFIRMED : CATALOG_BASELINE;
+  },
 });
+
+const storeOf = (env: Env): SiteGraphStoreOptions => {
+  const sql = new D1Driver(env.DB);
+  return { sql, blobs: new MemoryBlobStore(), catalog: catalogOf(sql) };
+};
+
+/** D3b: `?site=` with (`unconfirmed=1`) or without a confirmed manifest. */
+async function setCatalog(env: Env, url: URL): Promise<Response> {
+  const sql = new D1Driver(env.DB);
+  const site = url.searchParams.get("site") ?? "";
+  if (url.searchParams.get("unconfirmed") === "1")
+    await sql.run("INSERT OR IGNORE INTO fixture_unconfirmed (site_id) VALUES (?)", [site]);
+  else await sql.run("DELETE FROM fixture_unconfirmed WHERE site_id = ?", [site]);
+  return new Response(null, { status: 204 });
+}
+
+/** D3b: moves the entry room's writes' clock on by `?ms=` and ticks it. */
+function moveClock(env: Env, url: URL): Promise<Response> {
+  const ref = pageRef(url);
+  const room = env.ROOMS.get(env.ROOMS.idFromName(`${ref.siteId}:${ref.kind}:${ref.nodeId}`));
+  return room.fetch(`https://room/test/clock?ms=${url.searchParams.get("ms") ?? "0"}`, {
+    method: "POST",
+  });
+}
 setRoomStore((env) => storeOf(env as Env));
 
 /** The posts' one typed field (C4a's live fields): a price of at least 0.5. */
@@ -84,6 +139,9 @@ const PRICE = {
 async function seed(env: Env): Promise<Response> {
   const options = storeOf(env);
   await migrate(options.sql, migrations);
+  await options.sql.run(
+    "CREATE TABLE IF NOT EXISTS fixture_unconfirmed (site_id TEXT PRIMARY KEY)",
+  );
   const store = new SiteGraphStore(options);
   const seeded = await seedStarterSite(store, { name: "Live", slug: `live-${Date.now()}` });
   const site = await store.updateSite({
@@ -178,7 +236,12 @@ async function stored(env: Env, id: string): Promise<Response> {
     "SELECT seq, actor_id, outcome FROM audit WHERE node_id = ? AND seq IS NOT NULL ORDER BY id",
     [id],
   );
-  return Response.json({ entry, audit });
+  // D3b: a recovery revision's own row.
+  const recovery = await options.sql.all(
+    "SELECT actor_id, reason FROM audit WHERE node_id = ? AND tool = 'live_recovery' ORDER BY id",
+    [id],
+  );
+  return Response.json({ entry, audit, recovery });
 }
 
 /**
@@ -309,6 +372,10 @@ export default {
         return seed(env);
       case "GET /entry":
         return stored(env, url.searchParams.get("id") ?? "");
+      case "POST /catalog":
+        return setCatalog(env, url);
+      case "POST /room/clock":
+        return moveClock(env, url);
       case "POST /room/write":
         return Response.json(
           await writeRoom(env.ROOMS, pageRef(url), (await request.json()) as RoomWriteRequest),

@@ -21,6 +21,9 @@
  *   gave them (attribute steps from the room, never logged: an id changes no position), and the
  *   document is kept in room storage for a wake. A refused checkpoint keeps the document and tells
  *   everyone `save_refused {version}`; the room tries again.
+ * - **Recovery** (phase D3b, `live-room-recovery.ts`): once refusals have lasted an hour, the next
+ *   checkpoint is a recovery revision that skips the body's checks; everyone then hears
+ *   `recovery_saved {rev, version}` in place of `saved`, and checkpoints go on as before.
  * - **A wake** (`replay`): a room rebuilt from its storage commits its logged batches again on the
  *   document it kept at its last checkpoint. Without that document (it was too large to keep, or a
  *   crash fell between the store and the room's storage) the batches are dropped and reported.
@@ -67,6 +70,7 @@ import {
 import { type BodyWriter, bodyPolicy } from "./live-room-body-policy.ts";
 import { liveActorOf } from "./live-room-external.ts";
 import type { HeldNode } from "./live-room-graph.ts";
+import { BodyRecovery, type Recovering } from "./live-room-recovery.ts";
 import type { OpLogStorage } from "./live-room-writes-options.ts";
 
 /** The room itself, as the actor of the steps that name its blocks. */
@@ -172,15 +176,19 @@ export class RoomBody {
   readonly #actors = new Map<string, LiveActor>();
   /** The version the last stored checkpoint holds. */
   #saved = 0;
-  /** The checkpoint being written: its version, and the stored body before it. */
-  #writing: { version: number; was: string } | undefined;
-  /** The first refused checkpoint since the last stored one (ms). */
-  #refusedSince: number | undefined;
+  /**
+   * The checkpoint being written: its version, the stored body before it, the last op it holds,
+   * and whether it goes as a recovery revision.
+   */
+  #writing: { version: number; was: string; seq: number; recovery: boolean } | undefined;
+  /** Refused checkpoints and the recovery revision (D3b). */
+  readonly recovery: BodyRecovery;
   /** The last editor left: the body closes once its steps are stored. */
   #closing = false;
 
   constructor(host: BodyHost) {
     this.#h = host;
+    this.recovery = new BodyRecovery(() => host.now());
   }
 
   /** The authority holds the body: steps are taken, `welcome` carries it. */
@@ -200,7 +208,22 @@ export class RoomBody {
 
   /** When checkpoints began to be refused (ms), while they are. */
   get refusedSince(): number | undefined {
-    return this.#refusedSince;
+    return this.recovery.since;
+  }
+
+  /** The checkpoint being written goes as a recovery revision (D3b): what its audit says. */
+  get recovering(): Recovering | undefined {
+    const w = this.#writing;
+    const since = this.recovery.since;
+    if (!w?.recovery || since === undefined) return undefined;
+    const refusal = this.recovery.refusal;
+    return {
+      at: this.#h.now(),
+      since,
+      version: w.version,
+      by: toActor(ROOM_LIVE_ACTOR),
+      ...(refusal ? { refusal } : {}),
+    };
   }
 
   /** Frames wait to be sent (a `log` runtime writes its log first). */
@@ -315,14 +338,15 @@ export class RoomBody {
 
   /**
    * The entry as a checkpoint writes it: the body as the room holds it, with each block's id,
-   * hash and provenance (`keepIndex`). Unchanged when no body is live.
+   * hash and provenance (`keepIndex`), holding the log's ops up to `seq`. Unchanged when no body
+   * is live.
    */
-  async checkpointEntry(entry: ContentEntry): Promise<ContentEntry> {
+  async checkpointEntry(entry: ContentEntry, seq: number): Promise<ContentEntry> {
     const a = this.#authority;
     if (!a || !this.#live || entry.body.format !== "markdown") return entry;
     const was = a.stored().markdown;
     const cp = a.checkpoint();
-    this.#writing = { version: cp.version, was };
+    this.#writing = { version: cp.version, was, seq, recovery: this.recovery.due(seq) };
     const { blocks: _old, ...body } = entry.body;
     const blocks = await indexOf(cp);
     return { ...entry, body: { ...body, value: cp.markdown, ...(blocks ? { blocks } : {}) } };
@@ -335,8 +359,16 @@ export class RoomBody {
     this.#writing = undefined;
     if (!a || !w || saved.kind !== "entry") return;
     this.#saved = w.version;
-    this.#refusedSince = undefined;
-    this.#out.push({ frame: bodyNotice({ code: "saved", version: w.version }) });
+    this.recovery.stored();
+    const rev = saved.node.rev;
+    this.#out.push({
+      frame: bodyNotice(
+        w.recovery
+          ? { code: "recovery_saved", version: w.version, rev }
+          : { code: "saved", version: w.version },
+      ),
+    });
+    if (w.recovery) this.#h.log(`live body: recovery revision ${rev} at version ${w.version}`);
     // Naming changes no content: a body saved as it is stays saved once its blocks are named.
     const current = a.version === w.version;
     this.#name(a, saved.node);
@@ -347,16 +379,16 @@ export class RoomBody {
 
   /**
    * The checkpoint was not stored: an outside write came first (`refused` false: the room reloads
-   * and tries again), or the store refused it (everyone hears `save_refused`).
+   * and tries again), or the store refused it (`why`; everyone hears `save_refused`).
    */
-  failed(refused: boolean): void {
+  failed(refused: boolean, why?: unknown): void {
     const a = this.#authority;
     const w = this.#writing;
     this.#writing = undefined;
     if (!a || !w) return;
     a.storedAs(w.was);
     if (!refused) return;
-    this.#refusedSince ??= this.#h.now();
+    this.recovery.refused(why, w.recovery ? { seq: w.seq } : undefined);
     this.#out.push({ frame: bodyNotice({ code: "save_refused", version: w.version }) });
   }
 

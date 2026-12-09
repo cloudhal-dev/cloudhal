@@ -119,6 +119,11 @@ export const CHECKPOINT_EVERY_OPS = 50;
 export const CHECKPOINT_MAX_MS = 30_000;
 /** A checkpoint the store refused (not a conflict) is tried again after this long. */
 export const CHECKPOINT_RETRY_MS = 30_000;
+/**
+ * A live body whose checkpoints the store has refused this long is written as a recovery revision
+ * that skips the body's checks (§4, phase D3b), at the first try after it.
+ */
+export const RECOVERY_AFTER_MS = 60 * 60_000;
 /** A room stays live this long after an agent's last write (§6a.3). */
 export const ROOM_AGENT_LIVE_MS = 10 * 60_000;
 /** A session segment ends after this long without a write: the room's closing snapshot (§4). */

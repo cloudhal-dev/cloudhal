@@ -24,6 +24,7 @@ import { entersCollection, planNewCollection } from "./collection-paths.ts";
 import type { StoreContext } from "./context.ts";
 import { normalizeWrite, planEntryFields } from "./entry-fields.ts";
 import { planEntryIntegrity } from "./entry-integrity.ts";
+import { assertRecoverable, isRecoveryWrite } from "./recovery-write.ts";
 import { planSourceForward } from "./source-forward.ts";
 import { checkLocalizedNode } from "./translations.ts";
 import type { NodeWriteOptions } from "./types.ts";
@@ -186,7 +187,9 @@ export class EntryEngine {
     at: { sent: ContentEntry["body"]["blocks"]; ts: string; options: NodeWriteOptions },
   ): Promise<ContentEntry> {
     if (draft.body.format !== "markdown") return draft;
-    await checkEntryBody(this.#ctx, { draft, stored }, at.options);
+    // RFC-0058 §4 (D3b): a live room's recovery revision skips the body's checks, not its caps.
+    const recovery = isRecoveryWrite(at.options);
+    if (!recovery) await checkEntryBody(this.#ctx, { draft, stored }, at.options);
     const previous = stored?.body.format === "markdown" ? stored.body : undefined;
     const index =
       (await keptIndex(draft.body.value, at.sent)) ??
@@ -198,7 +201,9 @@ export class EntryEngine {
         at: at.ts,
         newId: () => this.#ctx.newId(ID_PREFIX.block),
       }));
-    return { ...draft, body: { ...draft.body, ...index } };
+    const body = { ...draft.body, ...index };
+    if (recovery) assertRecoverable(body);
+    return { ...draft, body };
   }
 
   /**

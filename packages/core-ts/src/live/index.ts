@@ -4,9 +4,16 @@
  * site lobby's roll-up. Phase B adds the claim book, the work plan, buckets and the landing
  * decision (§6, §6a), and B4a the op log and the checkpoint clock of room-sequenced writes (§6a.3).
  * Phase C2 adds live fields (`FieldRegister`, §4–§5) and sequenced page patches (`PageSequencer`,
- * §4). Worker-safe; every clock is injected. The Durable Objects and the Node
+ * §4). Phase D3b adds the store's recovery revision (`writeRecoveryRevision`, §4), for the live
+ * room alone. Worker-safe; every clock is injected. The Durable Objects and the Node
  * rooms add sockets, storage and alarms around it.
  */
+
+export {
+  type RecoveryWriteOptions,
+  type RecoveryWriter,
+  writeRecoveryRevision,
+} from "../store/recovery-write.ts";
 export {
   EDITOR_SCHEMA_FINGERPRINT,
   FRAME_STRIKES,

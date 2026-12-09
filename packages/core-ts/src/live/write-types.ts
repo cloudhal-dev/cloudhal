@@ -152,4 +152,10 @@ export interface OpLogMeta {
    * room's own (only room ops came between), so it is taken as current; an older one is stale.
    */
   base?: number;
+  /**
+   * A live body's refused checkpoints (§4, phase D3b): when the refusals began (ms), and the last
+   * op a refused recovery revision held (`tried`), so a room rebuilt from its storage keeps its
+   * hour and does not try the same recovery again.
+   */
+  recovery?: { since: number; tried?: number };
 }
