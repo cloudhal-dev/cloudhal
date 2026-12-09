@@ -97,6 +97,11 @@ export const ROOM_PATHS = {
    * 400 `yield_invalid`, 413 `yield_too_large`.
    */
   yield: "/yield",
+  /**
+   * `GET` (phase D4, §4 "Agents"): an entry's body as an agent reads it while people edit it live,
+   * 200 `{read}` with the `LiveBodyRead`, or `null` when it is not live in this room.
+   */
+  body: "/body",
 } as const;
 
 export const LOBBY_PATHS = {

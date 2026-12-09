@@ -149,7 +149,12 @@ The R2 binding and the cluster's bucket always go to an S3-compatible store. wor
 
 CI runs it against SeaweedFS and RustFS.
 
-**Incomplete uploads.** At each start the image gives the bucket a lifecycle rule that aborts incomplete multipart uploads after a day. Without that rule, an upload that is cut off keeps its parts forever. The image adds the rule only when the bucket has no lifecycle configuration at all, because writing one replaces the whole configuration. Set the rule yourself on a bucket that already has rules, or set `CLOUDHAL_S3_LIFECYCLE=off` to skip this step.
+**Lifecycle rules.** At each start the image adds two lifecycle rules to the bucket when they are missing:
+
+- `cloudhal-abort-incomplete-multipart` aborts incomplete multipart uploads after a day. Without it, an upload that is cut off keeps its parts forever. A rule of your own that aborts uploads counts too.
+- `cloudhal-bundles` expires snapshot bundles (`<prefix>cluster/v1/services/blobs/media/bundles/`) after 30 days, as `cloudhal deploy` does on Cloudflare. Bundles are a cache: the site writes a missing one again on its next load.
+
+Writing a lifecycle configuration replaces the whole configuration, so the image reads the bucket's rules and sends them back with its own added; it never removes or changes a rule. A store that refuses a rule (GCS's XML API uses another format) gets a warning in the log, never a failed start. Some stores keep a rule without acting on it, such as SeaweedFS without its admin's lifecycle worker. So, while it runs, the image also deletes bundle objects older than 30 days once a day; where the rule works, it finds none. Both need `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Set `CLOUDHAL_S3_LIFECYCLE=off` to skip the rules and the sweep and manage the bucket yourself.
 
 ## Several instances
 

@@ -3,6 +3,7 @@
 import { BUNDLE_PREFIX } from "@cloudhal/core-ts";
 import type { workerNames } from "../../cloudflare/config.ts";
 import type { WranglerRunner } from "../../cloudflare/wrangler.ts";
+import { BUNDLE_LIFECYCLE_DAYS, BUNDLE_LIFECYCLE_RULE } from "../../selfhost/bundle-expiry.ts";
 import type { Jurisdiction } from "./state.ts";
 
 export async function ensureResources(
@@ -69,9 +70,11 @@ export async function ensureResources(
   return { databaseId, ...(made ? { created: made } : {}) };
 }
 
-/** The R2 lifecycle rule that expires snapshot bundles (RFC-0010 "Retention"). */
-export const BUNDLE_LIFECYCLE_RULE = "cloudhal-bundles";
-export const BUNDLE_LIFECYCLE_DAYS = 30;
+/**
+ * The R2 lifecycle rule that expires snapshot bundles (RFC-0010 "Retention"); self-host sets the
+ * same rule, and its image may import only its own folder, so the constants live there (#643).
+ */
+export { BUNDLE_LIFECYCLE_DAYS, BUNDLE_LIFECYCLE_RULE };
 
 /**
  * Expires `bundles/` after 30 days, once per bucket. Bundles are a cache the site Worker rewrites

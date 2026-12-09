@@ -50,8 +50,11 @@ export interface Verdict {
   sections: string[];
 }
 
-/** The judge a room write is planned with: before and after, the verdict. */
-export type Lander = (before: HeldNode, after: HeldNode) => Verdict;
+/**
+ * The judge a room write is planned with: before and after, the verdict. An agent's edit of a live
+ * body (D4) names the blocks it changes (`blocks`): the held node does not hold that body.
+ */
+export type Lander = (before: HeldNode, after: HeldNode, blocks?: readonly string[]) => Verdict;
 
 /** What the room knows around the write, read when the write is judged. */
 export interface LandingContext {
@@ -107,33 +110,48 @@ interface Shape {
   page?: { before: readonly Section[]; after: readonly Section[] };
 }
 
-/** What the write changes, as locators on the room's node. */
-function shapeOf(request: RoomWriteRequest, before: HeldNode, after: HeldNode): Shape {
+/** An `edit_body`'s shape: the blocks it names (`given`), or those its plan changed. */
+function bodyShapeOf(
+  request: RoomWriteRequest,
+  before: HeldNode,
+  after: HeldNode,
+  given?: readonly string[],
+): Shape {
   const here = { siteId: request.at.siteId, node: request.at.node };
-  if (request.tool === "edit_body") {
-    const sectionId = typeof request.args.sectionId === "string" ? request.args.sectionId : "";
-    const blocks =
-      before.kind === "entry" && after.kind === "entry"
-        ? changedBlocks(before.node.body.blocks ?? [], after.node.body.blocks ?? [])
-        : before.kind === "page" && after.kind === "page"
-          ? changedBlocks(
-              blocksOfSection(before.node, sectionId),
-              blocksOfSection(after.node, sectionId),
-            )
-          : [];
-    const field = before.kind === "page" ? "sections" : "body";
-    const targets = blocks.length
-      ? blocks.map((block) =>
-          field === "body" ? blockLocator(here, block) : { ...here, field, block },
-        )
-      : [{ ...here, field }];
-    return {
-      kind: "body",
-      targets,
-      body: { key: before.kind === "page" ? `page:${sectionId}` : "entry", blocks },
-      sections: before.kind === "page" ? [sectionId] : [],
-    };
-  }
+  const sectionId = typeof request.args.sectionId === "string" ? request.args.sectionId : "";
+  const blocks = given
+    ? [...given]
+    : before.kind === "entry" && after.kind === "entry"
+      ? changedBlocks(before.node.body.blocks ?? [], after.node.body.blocks ?? [])
+      : before.kind === "page" && after.kind === "page"
+        ? changedBlocks(
+            blocksOfSection(before.node, sectionId),
+            blocksOfSection(after.node, sectionId),
+          )
+        : [];
+  const field = before.kind === "page" ? "sections" : "body";
+  const targets = blocks.length
+    ? blocks.map((block) =>
+        field === "body" ? blockLocator(here, block) : { ...here, field, block },
+      )
+    : [{ ...here, field }];
+  return {
+    kind: "body",
+    targets,
+    body: { key: before.kind === "page" ? `page:${sectionId}` : "entry", blocks },
+    sections: before.kind === "page" ? [sectionId] : [],
+  };
+}
+
+/** What the write changes, as locators on the room's node. */
+function shapeOf(
+  request: RoomWriteRequest,
+  before: HeldNode,
+  after: HeldNode,
+  given?: readonly string[],
+): Shape {
+  const here = { siteId: request.at.siteId, node: request.at.node };
+  if (request.tool === "edit_body") return bodyShapeOf(request, before, after, given);
   if (before.kind === "page" && after.kind === "page") {
     const c = sectionChanges(before.node.sections, after.node.sections);
     const index = (list: readonly Section[], id: string) => list.findIndex((s) => s.id === id);
@@ -171,8 +189,8 @@ function buildsPage(request: RoomWriteRequest): boolean {
 
 /** The judge for one request (see the module comment). */
 export function landerFor(request: RoomWriteRequest, context: LandingContext): Lander {
-  return (before, after) => {
-    const shape = shapeOf(request, before, after);
+  return (before, after, blocks) => {
+    const shape = shapeOf(request, before, after, blocks);
     const author = before.kind === "entry" ? before.node.author : undefined;
     const write: PlannedWrite = {
       actor: request.actor,

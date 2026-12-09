@@ -70,12 +70,18 @@ function modules(input: ConfigInput, role: "site" | "admin"): string[] {
 const env = (name: string) => `(name = ${q(name)}, fromEnvironment = ${q(name)})`;
 const text = (name: string, value: string) => `(name = ${q(name)}, text = ${q(value)})`;
 const D1 = `(name = "DB", wrapped = (moduleName = "cloudflare-internal:d1-api", innerBindings = [(name = "fetcher", service = (name = "d1", props = (json = ${q(JSON.stringify({ database: "cloudhal" }))})))]))`;
-const R2 = `(name = "BLOBS", r2Bucket = (name = "r2", props = (json = ${q(JSON.stringify({ bucket: "media" }))})))`;
+/**
+ * Where R2 objects live: `r2.js` keeps each at `<R2_BUCKET>/<key>` in the `blobs` bucket service,
+ * which workerd puts at `<cluster root>services/<BLOBS_PATH>/` (bundle-expiry.ts reads both).
+ */
+export const BLOBS_PATH = "blobs";
+export const R2_BUCKET = "media";
+const R2 = `(name = "BLOBS", r2Bucket = (name = "r2", props = (json = ${q(JSON.stringify({ bucket: R2_BUCKET }))})))`;
 
 function builtins(cron: string): string[] {
   return [
     `(name = "do-storage", disk = (path = ${q("{DATA}/do")}, writable = true))`,
-    `(name = "blobs", bucket = (path = "blobs"))`,
+    `(name = "blobs", bucket = (path = ${q(BLOBS_PATH)}))`,
     `(name = "r2", worker = (compatibilityDate = ${q(BUILTIN_DATE)}, modules = [(name = "r2", bundled = "/workerd/r2.js")], bindings = [(name = "BLOBS", service = "blobs")]))`,
     `(name = "d1", worker = (compatibilityDate = ${q(BUILTIN_DATE)}, modules = [(name = "d1", bundled = "/workerd/d1.js")], durableObjectNamespaces = [(className = "D1Database", uniqueKey = ${q(UNIQUE_KEYS.d1)}, enableSql = true)], durableObjectStorage = (localDisk = "do-storage"), bindings = [(name = "DATABASE", durableObjectNamespace = "D1Database")]))`,
     `(name = "cron", worker = (compatibilityDate = ${q(BUILTIN_DATE)}, compatibilityFlags = ["service_binding_extra_handlers"], modules = [(name = "cron", bundled = "/workerd/cron.js")], durableObjectNamespaces = [(className = "Schedule", uniqueKey = ${q(UNIQUE_KEYS.cron)}, enableSql = true)], durableObjectStorage = (localDisk = "do-storage"), bindings = [(name = "SCHEDULE", durableObjectNamespace = "Schedule"), (name = "CRONS", json = ${q(JSON.stringify({ admin: [cron] }))}), (name = "admin", service = "admin")]))`,

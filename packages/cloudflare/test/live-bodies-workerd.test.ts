@@ -9,6 +9,10 @@
  * D3b: once the store has refused a body's checkpoints for an hour (the room's writes' clock moved
  * on, `/room/clock`), the room writes a recovery revision and says `recovery_saved {rev, version}`;
  * every frame of that test is checked against `live-frame`.
+ * D4: an agent's `edit_body` (`/room/write`) beside a person typing in another paragraph is
+ * applied as steps the person hears by the agent and saved with their typing, nothing lost; and
+ * an article's body saved past the room (`/outside-save`, as an API key's `PUT`) over unsaved
+ * typing gets a 409 after the room checkpoints, then, saved again, comes in as steps by its writer.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,6 +42,8 @@ const person = (id: string, name: string): LiveActor => ({
   client: "studio",
 });
 const ADA = person("user_01HZXBAA11", "Ada");
+const BOT: LiveActor = { ...person("key_01J0EFB0T1", "Bot"), kind: "agent" };
+const OLIVE = "user_01HZX9OO44";
 const BOB = person("user_01HZXBBB22", "Bob");
 const CAROL = person("user_01HZXBCC33", "Carol");
 
@@ -114,6 +120,7 @@ function deliver(tab: Tab): void {
 const send = (tab: Tab) => tab.s.send({ kind: "steps", ...(tab.client.send() as StepBatch) });
 const accepted = (f: Frame) => f.kind === "accepted";
 const bodySteps = (f: Frame) => f.kind === "bodySteps";
+const by = (f: Frame) => (f.actor as { id?: string } | undefined)?.id;
 
 describe("live bodies on workerd (RFC-0058 D3)", () => {
   let harness: ReturnType<typeof createTestHarness>;
@@ -172,7 +179,57 @@ describe("live bodies on workerd (RFC-0058 D3)", () => {
       );
       return { s, client, version: body.version, read: s.frames.length };
     };
-    return { entry, join, stored, name: `${entry.siteId}:entry:${entry.id}` };
+    const q = `site=${entry.siteId}&entry=${entry.id}`;
+    /** An agent's read of the live body (`readBodyRoom`). */
+    const readBody = async () =>
+      (
+        (await (await harness.fetch(`${ORIGIN}/room/body?${q}`)).json()) as {
+          read: { markdown: string; blocks: { id: string; hash: string }[] } | null;
+        }
+      ).read;
+    /** An agent's `edit_body` through the room (`writeRoom`). */
+    const agentEdit = async (ops: unknown[]) => {
+      const res = await harness.fetch(`${ORIGIN}/room/write?${q}`, {
+        method: "POST",
+        body: JSON.stringify({
+          requestId: `rw_${crypto.randomUUID().replaceAll("-", "")}`,
+          actor: BOT,
+          writer: { actor: { kind: "agent", id: BOT.id, name: BOT.name }, scopes: ["*"] },
+          client: "mcp Claude",
+          tool: "edit_body",
+          args: { siteId: entry.siteId, entryId: entry.id, rev: entry.rev, ops },
+          formsWrite: false,
+          at: { siteId: entry.siteId, node: { kind: "entry", id: entry.id } },
+          touch: { call: { tool: "edit_body", ops: ops.length } },
+        }),
+      });
+      expect(res.status).toBe(200);
+      return (await res.json()) as Record<string, unknown>;
+    };
+    /** The article saved past its room by Olive's API key, with `value` as its body. */
+    const outsideSave = (from: ContentEntry, value: string) =>
+      harness.fetch(`${ORIGIN}/outside-save`, {
+        method: "POST",
+        body: JSON.stringify({ entry: { ...from, body: { format: "markdown", value } } }),
+      });
+    return {
+      entry,
+      join,
+      stored,
+      readBody,
+      agentEdit,
+      outsideSave,
+      name: `${entry.siteId}:entry:${entry.id}`,
+    };
+  }
+
+  /** The tab types `text` at `pos` and takes the room's answer. */
+  async function type(tab: Tab, pos: number, text: string) {
+    tab.client.apply(typing(pos, text));
+    send(tab);
+    const batchId = tab.client.inflight;
+    await tab.s.next((f) => accepted(f) && f.batchId === batchId);
+    deliver(tab);
   }
 
   it("commits two people's batches, a stale one rebased once, and checkpoints them as live", async () => {
@@ -183,6 +240,8 @@ describe("live bodies on workerd (RFC-0058 D3)", () => {
     ada.client.apply(typing(1, "A"));
     bob.client.apply(typing(10, "B"));
     send(ada);
+    // Two sockets do not order their frames: Bob sends once Ada's batch is in.
+    await ada.s.next(accepted);
     // Bob's batch is made on the version before Ada's: the room rebases it once.
     send(bob);
     for (const tab of [ada, bob]) {
@@ -291,6 +350,60 @@ describe("live bodies on workerd (RFC-0058 D3)", () => {
       { actor_id: "sys_liveroom", reason: expect.stringContaining(ADA.id) },
     ]);
     for (const f of ada.s.frames) expect(isValid("live-frame", f), JSON.stringify(f)).toBe(true);
+    ada.s.ws.close(1000);
+  }, 60_000);
+
+  it("applies an agent's edit_body beside a person typing in another paragraph (D4)", async () => {
+    const { entry, join, stored, readBody, agentEdit } = await seeded();
+    const ada = await join(ADA);
+    await type(ada, 1, "A");
+    // The agent reads the body as the room holds it, Ada's typing included.
+    const read = await readBody();
+    expect(read?.markdown).toBe("AOne.\n\nTwo.\n");
+    const two = read?.blocks[1];
+    expect(two?.id).toBe(entry.body.blocks?.[1]?.id);
+    // Answered once its op is in the room's storage; Ada hears it as the agent's steps.
+    expect(
+      await agentEdit([{ op: "replace", block: two?.id, ifHash: two?.hash, markdown: "Dos." }]),
+    ).toMatchObject({ status: "applied", pending: true, result: { changed: [two?.id] } });
+    const theirs = await ada.s.next((f) => bodySteps(f) && by(f) === BOT.id);
+    expect(theirs.clientId).toBe("mcp_agent");
+    deliver(ada);
+    await type(ada, 1, "!");
+    expect(ada.client.doc.textContent).toBe("!AOne.Dos.");
+    const saved = await stored((e) => e.body.value === "!AOne.\n\nDos.\n");
+    expect(saved.entry.body.value).toBe("!AOne.\n\nDos.\n");
+    if (saved.entry.body.format !== "markdown") throw new Error("markdown");
+    expect(saved.entry.body.blocks?.map((b) => [b.via, b.by?.id])).toEqual([
+      ["live", ADA.id],
+      ["live", BOT.id],
+    ]);
+    expect(saved.audit.map((a) => a.actor_id)).toContain(BOT.id);
+    ada.s.ws.close(1000);
+  }, 60_000);
+
+  it("checkpoints before an outside body save over unsaved typing (409), then takes it in as steps (D4)", async () => {
+    const { entry, join, stored, outsideSave } = await seeded();
+    const ada = await join(ADA);
+    await type(ada, 1, "A");
+    // Saved as Olive read it, past the room: the room checkpoints Ada's typing first.
+    expect((await outsideSave(entry, "One.\n\nDeux.\n")).status).toBe(409);
+    const now = await stored((e) => e.rev !== entry.rev);
+    expect(now.entry.body.value).toBe("AOne.\n\nTwo.\n");
+    // Read again and saved again: it comes into the room as steps by Olive, after `changed`.
+    const seen = ada.s.frames.length;
+    expect((await outsideSave(now.entry, "AOne.\n\nDeux.\n")).status).toBe(200);
+    const theirs = await ada.s.next(
+      (f) => ada.s.frames.indexOf(f) >= seen && bodySteps(f) && by(f) === OLIVE,
+    );
+    const changed = ada.s.frames.findIndex((f, i) => i >= seen && f.kind === "changed");
+    expect(changed).toBeGreaterThanOrEqual(seen);
+    expect(changed).toBeLessThan(ada.s.frames.indexOf(theirs));
+    deliver(ada);
+    expect(ada.client.doc.textContent).toBe("AOne.Deux.");
+    await type(ada, 1, "^");
+    const saved = await stored((e) => e.body.value === "^AOne.\n\nDeux.\n");
+    expect(saved.entry.body.value).toBe("^AOne.\n\nDeux.\n");
     ada.s.ws.close(1000);
   }, 60_000);
 });

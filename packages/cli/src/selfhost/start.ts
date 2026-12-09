@@ -5,12 +5,13 @@
  *   2. refuse a volume of the Node image (`cloudhal.json` and no v2 marker);
  *   3. check the bundle's files against its manifest;
  *   4. write the workerd config (0600, in the run directory), create the bucket if it is missing
- *      and set its lifecycle rule (store-prep.ts), migrate the bucket's cluster records when
+ *      and merge its lifecycle rules (store-prep.ts), migrate the bucket's cluster records when
  *      `CLOUDHAL_MIGRATE_BUCKET=1` (migrate-command.ts), refuse a bucket with records of a
  *      workerd before 1.20261202.1 (bucket-guard.ts, #414), and start workerd, passing SIGTERM
  *      and SIGINT on once, so its cluster handoff runs, and exiting with its code;
  *   5. once `/api/health` answers, create the installation's site under `CLOUDHAL_SITE_ID` unless
- *      it exists (every instance tries; the id makes it idempotent), and print the setup link.
+ *      it exists (every instance tries; the id makes it idempotent), and print the setup link;
+ *      while workerd runs, sweep expired snapshot bundles daily (bundle-expiry.ts, #643).
  */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -20,7 +21,7 @@ import { guardBucket } from "./bucket-guard.ts";
 import { checkBundle } from "./bundle-check.ts";
 import { migrateAtStart } from "./migrate-command.ts";
 import { type Env, readSettings, resolveSecretFiles, type SelfhostSettings } from "./settings.ts";
-import { prepareStore } from "./store-prep.ts";
+import { prepareStore, startStoreSweep } from "./store-prep.ts";
 import { chooseWorkerd } from "./workerd-binary.ts";
 import { workerdConfig } from "./workerd-config.ts";
 
@@ -151,6 +152,7 @@ export async function startSelfhost(o: StartOptions): Promise<number> {
   };
   process.on("SIGTERM", forward("SIGTERM"));
   process.on("SIGINT", forward("SIGINT"));
+  const stopSweep = startStoreSweep(settings, env, log);
   ensureFirstSite({
     settings,
     deployToken: env.CLOUDHAL_DEPLOY_TOKEN as string,
@@ -158,9 +160,13 @@ export async function startSelfhost(o: StartOptions): Promise<number> {
   }).catch((e: Error) => log(e.message));
   return new Promise((resolve) => {
     child.on("error", (e) => {
+      stopSweep();
       log(`selfhost: cannot start workerd (${e.message})`);
       resolve(1);
     });
-    child.on("exit", (code, signal) => resolve(code ?? (signal === "SIGTERM" ? 0 : 1)));
+    child.on("exit", (code, signal) => {
+      stopSweep();
+      resolve(code ?? (signal === "SIGTERM" ? 0 : 1));
+    });
   });
 }

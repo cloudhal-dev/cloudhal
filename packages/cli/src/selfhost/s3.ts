@@ -1,7 +1,8 @@
 /**
  * A minimal S3 client for the self-host image (RFC-0047 §3): path-style URLs, SigV4 with
  * `UNSIGNED-PAYLOAD`, as workerd's own bucket client signs them. Node built-ins only (main.ts).
- * Used for the bucket's lifecycle rule at start and by scripts/store-conformance.ts.
+ * Used for the bucket and its lifecycle rules at start (lifecycle.ts) and by
+ * scripts/store-conformance.ts.
  */
 import { createHash, createHmac } from "node:crypto";
 
@@ -102,26 +103,11 @@ export function xmlTag(xml: string, name: string): string | undefined {
   return close === -1 ? undefined : xml.slice(open + name.length + 2, close);
 }
 
-export const ABORT_MPU_LIFECYCLE =
-  "<LifecycleConfiguration><Rule><ID>cloudhal-abort-incomplete-multipart</ID><Filter><Prefix></Prefix></Filter><Status>Enabled</Status><AbortIncompleteMultipartUpload><DaysAfterInitiation>1</DaysAfterInitiation></AbortIncompleteMultipartUpload></Rule></LifecycleConfiguration>";
-
-/**
- * The bucket's lifecycle rule for incomplete multipart uploads (RFC-0047 §3), only when the bucket
- * has no lifecycle configuration at all: a PUT replaces the whole configuration, so a bucket with
- * rules of its own is left as it is. Returns what happened, for the log.
- */
-export async function ensureLifecycle(t: S3Target): Promise<"set" | "kept" | "unsupported"> {
-  const current = await s3Request(t, "GET", "", { query: { lifecycle: "" } });
-  if (current.status === 200) return "kept";
-  if (current.status !== 404) return "unsupported";
-  const md5 = createHash("md5").update(ABORT_MPU_LIFECYCLE).digest("base64");
-  const put = await s3Request(t, "PUT", "", {
-    query: { lifecycle: "" },
-    headers: { "content-md5": md5, "content-type": "application/xml" },
-    body: ABORT_MPU_LIFECYCLE,
-  });
-  return put.status === 200 ? "set" : "unsupported";
-}
+/** The rule that aborts incomplete multipart uploads after a day (RFC-0047 §3), whole bucket. */
+export const ABORT_MPU_RULE_ID = "cloudhal-abort-incomplete-multipart";
+export const ABORT_MPU_RULE = `<Rule><ID>${ABORT_MPU_RULE_ID}</ID><Filter><Prefix></Prefix></Filter><Status>Enabled</Status><AbortIncompleteMultipartUpload><DaysAfterInitiation>1</DaysAfterInitiation></AbortIncompleteMultipartUpload></Rule>`;
+/** A lifecycle configuration of that rule alone (scripts/store-conformance.ts). */
+export const ABORT_MPU_LIFECYCLE = `<LifecycleConfiguration>${ABORT_MPU_RULE}</LifecycleConfiguration>`;
 
 /**
  * The bucket, created when missing (RFC-0047 §5): workerd's cluster cannot start without it.

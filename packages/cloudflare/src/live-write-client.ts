@@ -10,8 +10,12 @@
  * Phase C5: a write outside the room is one `POST /yield` before it (`yieldRoom`) and one
  * `POST /external` after its commit (`externalRoom`), each sent once; the store's observer bounds
  * them and goes on without an answer.
+ *
+ * Phase D4: an agent's read of a live body is one `GET /body` (`readBodyRoom`), sent once; the
+ * MCP server bounds it and reads the store without an answer.
  */
 import type { RoomWriteAnswer, RoomWriteRequest } from "@cloudhal/core-ts/live";
+import { type LiveBodyRead, parseLiveBodyRead } from "@cloudhal/mcp-server/live-room";
 import type {
   ExternalAnswer,
   ExternalChange,
@@ -134,4 +138,19 @@ export async function yieldRoom(
   if (typeof body.live !== "boolean" || typeof body.checkpointed !== "boolean")
     throw new RoomRefused("the room answered no yield");
   return body as unknown as YieldAnswer;
+}
+
+/** D4: the entry's body as an agent reads it while it is live in its room (else `undefined`). */
+export async function readBodyRoom(
+  rooms: DurableObjectNamespace,
+  ref: RoomRef,
+): Promise<LiveBodyRead | undefined> {
+  const res = await roomStub(rooms, ref).fetch(`${ROOM_ORIGIN}${ROOM_PATHS.body}`, {
+    headers: { [ROOM_HEADER]: roomName(ref) },
+  });
+  if (res.status !== 200) {
+    await res.body?.cancel();
+    throw new RoomRefused(`the room answered ${res.status}`);
+  }
+  return parseLiveBodyRead(await res.json());
 }

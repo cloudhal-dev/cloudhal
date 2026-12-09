@@ -1,7 +1,8 @@
 /**
  * An in-memory S3 store behind `globalThis.fetch`, for the self-host bucket guard and migration
  * (#414): path-style `GET ?list-type=2` with small pages and continuation tokens, object GET, PUT
- * (with `If-None-Match: *`, or a store that ignores or refuses it) and DELETE.
+ * (with `If-None-Match: *`, or a store that ignores or refuses it) and DELETE. A key in
+ * `modified` is listed with that `LastModified` (#643's bundle sweep).
  */
 export interface FakeS3Options {
   /** Keys per listing page (default 2, so that paging is exercised). */
@@ -14,6 +15,8 @@ export interface FakeS3Options {
 
 export interface FakeS3 {
   readonly objects: Map<string, string>;
+  /** `LastModified` (ISO 8601) by key; listed only for keys set here. */
+  readonly modified: Map<string, string>;
   readonly calls: { method: string; key: string }[];
   /** Runs before each object PUT is applied (a racing writer). */
   beforePut?: (key: string) => void;
@@ -25,6 +28,7 @@ const esc = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 
 export function fakeS3(endpoint: string, bucket: string, o: FakeS3Options = {}): FakeS3 {
   const objects = new Map<string, string>();
+  const modified = new Map<string, string>();
   const calls: { method: string; key: string }[] = [];
   const pageSize = o.pageSize ?? 2;
   const real = globalThis.fetch;
@@ -37,7 +41,10 @@ export function fakeS3(endpoint: string, bucket: string, o: FakeS3Options = {}):
     const page = keys.slice(from, from + pageSize);
     const more = from + pageSize < keys.length;
     const xml = `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><Name>${bucket}</Name><Prefix>${esc(prefix)}</Prefix><KeyCount>${page.length}</KeyCount>${page
-      .map((k) => `<Contents><Key>${esc(k)}</Key><Size>1</Size></Contents>`)
+      .map((k) => {
+        const at = modified.get(k);
+        return `<Contents><Key>${esc(k)}</Key>${at ? `<LastModified>${at}</LastModified>` : ""}<Size>1</Size></Contents>`;
+      })
       .join("")}<IsTruncated>${more}</IsTruncated>${
       more ? `<NextContinuationToken>${from + pageSize}</NextContinuationToken>` : ""
     }</ListBucketResult>`;
@@ -77,6 +84,7 @@ export function fakeS3(endpoint: string, bucket: string, o: FakeS3Options = {}):
   };
   const fake: FakeS3 = {
     objects,
+    modified,
     calls,
     install() {
       globalThis.fetch = handle as typeof fetch;
