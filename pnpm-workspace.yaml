@@ -64,7 +64,7 @@ catalog:
   "@better-auth/oauth-provider": 1.7.30
   "@better-auth/mcp": 1.7.30
   "@better-auth/cimd": 1.7.30
-  jose: 6.2.19
+  jose: 6.3.0
   "@better-auth/utils": 0.5.2
   better-call: 1.4.6
   "@modelcontextprotocol/server": 2.4.0
