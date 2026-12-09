@@ -90,6 +90,7 @@ const docsIndex: SitePage = {
 ## Guides
 
 - [Search](/docs/guides/search), [schedules](/docs/guides/schedules), [comments](/docs/guides/comments)
+- [Live workspace](/docs/guides/live-workspace): people and agents on one page, live fields and page proposals
 - [Typed custom fields](/docs/guides/fields): definitions, operations, languages and themes
 - [Structured data, expiry and listings](/docs/guides/structured-data): JSON-LD presets, entries that end on a date, listings by field and collection feeds
 - [Several sites in one deployment](/docs/guides/multi-site)

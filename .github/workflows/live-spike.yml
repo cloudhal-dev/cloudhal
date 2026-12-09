@@ -7,8 +7,11 @@ name: Live spike (RFC-0058)
 # (40 people typing in four paragraphs beside 100 agents) and the 200-agent swarm on the real
 # `WorkspaceRoom` (claims with queues, orchestrated plans, writes through the room; a SIGTERM
 # handoff on the cluster). Nightly; a failed nightly run opens (or comments on) an issue.
-# Pull requests that touch the room cores run the gates; the measurement jobs run on pull requests
-# only when the bench, the body-doc core or this workflow change (the `changes` job).
+# Phase C (#614): the gates job also runs two people and an agent on one page through the real
+# rooms and MCP, on Node rooms and on workerd (packages/core-ts/bench/live/phase-c; a few seconds
+# a seed, so cheap). Pull requests that touch the room cores run the gates; the measurement jobs
+# run on pull requests only when the bench (not its phase C gate), the body-doc core or this
+# workflow change (the `changes` job).
 # Heavy by design: never run the benches on a laptop (they spawn hundreds of clients).
 
 on:
@@ -20,6 +23,12 @@ on:
       - packages/core-ts/src/body-doc/**
       - packages/core-ts/src/live/**
       - packages/core-ts/bench/live/**
+      - packages/mcp-server/src/live-room*.ts
+      - packages/api/src/live/**
+      - packages/cloudflare/src/workspace-room.ts
+      - packages/api/test/live-gate-c.test.ts
+      - packages/cloudflare/test/live-gate-c-workerd.test.ts
+      - packages/cloudflare/test/fixtures/live-gate/**
       - scripts/live-gates.ts
       - .github/workflows/live-spike.yml
 
@@ -50,7 +59,8 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          changed="$(git diff --name-only "$BASE...$HEAD")"
+          # Phase C's gate is the gates job's alone: it never asks for the measurements.
+          changed="$(git diff --name-only "$BASE...$HEAD" | grep -v '^packages/core-ts/bench/live/phase-c/' || true)"
           if grep -qE '^(packages/core-ts/src/body-doc/|packages/core-ts/bench/live/|\.github/workflows/live-spike\.yml$)' <<<"$changed"; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           else
@@ -73,6 +83,19 @@ jobs:
         env:
           SEEDS: ${{ github.event_name == 'schedule' && '3000' || '500' }}
         run: node scripts/live-gates.ts --seeds "$SEEDS" --out live-gates.json
+      # RFC-0058 phase C (#614): `pnpm check` runs 2 seeds on Node rooms and 1 on workerd.
+      - name: Phase C gate on Node rooms
+        if: ${{ !cancelled() }}
+        working-directory: packages/api
+        env:
+          LIVE_GATE_C_SEEDS: ${{ github.event_name == 'schedule' && '40' || '8' }}
+        run: pnpm exec vitest run test/live-gate-c.test.ts --silent=false
+      - name: Phase C gate on workerd
+        if: ${{ !cancelled() }}
+        working-directory: packages/cloudflare
+        env:
+          LIVE_GATE_C_SEEDS: ${{ github.event_name == 'schedule' && '20' || '4' }}
+        run: pnpm exec vitest run test/live-gate-c-workerd.test.ts --silent=false
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
@@ -161,7 +184,7 @@ jobs:
           set -euo pipefail
           run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           title="Live spike nightly failed"
-          body="The RFC-0058 live spike failed: ${run_url}. A gate failure names its scenario and seed; replay it with \`node scripts/live-gates.ts --from <seed> --seeds 1\`. A swarm, crowd or phase B failure is listed in the job's log and its report artifact (\`phaseB200.failures\`, \`crowd40\`)."
+          body="The RFC-0058 live spike failed: ${run_url}. A gate failure names its scenario and seed; replay it with \`node scripts/live-gates.ts --from <seed> --seeds 1\`. A phase C gate failure names its seed in the test's title; replay it with \`LIVE_GATE_C_FROM=<seed> LIVE_GATE_C_SEEDS=1 pnpm exec vitest run test/live-gate-c.test.ts\` in packages/api (or \`test/live-gate-c-workerd.test.ts\` in packages/cloudflare). A swarm, crowd or phase B failure is listed in the job's log and its report artifact (\`phaseB200.failures\`, \`crowd40\`)."
           existing="$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number // empty')"
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body "$body"

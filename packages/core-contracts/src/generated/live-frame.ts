@@ -37,7 +37,7 @@ export type SchemaVersion = 1;
  */
 export type LiveSeq = number;
 /**
- * The room's document version (RFC-0058 §4): the number of steps it has committed.
+ * The room's document version (RFC-0058 §4): the op-log `seq` of the commit that made the room's current draft. It only grows, but it is sparse (other ops, such as field sets, take seqs too), so it is not a count of steps: clients compare versions and never count from them.
  */
 export type LiveVersion = number;
 /**

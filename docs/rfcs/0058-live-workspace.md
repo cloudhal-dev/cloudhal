@@ -136,7 +136,7 @@ A new root schema, `live-frame.schema.json`, describes every frame a room sends 
 }
 ```
 
-Frames are a `oneOf` discriminated by `kind` (hard rule 2), one inline variant per frame in §2. A `notice` frame's `code` is one of `preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over {claimId, by}` (§6) and `claim_expired`; the same notices travel in MCP replies' `notices[]`. RFC-0020's AG-UI build events keep their own `type` and travel wrapped as `{kind: "build", event}`, so their shape is unchanged.
+Frames are a `oneOf` discriminated by `kind` (hard rule 2), one inline variant per frame in §2. A `notice` frame's `code` is one of `preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over {claimId, by}` (§6) and `claim_expired`, and since phase C1 `field_moved {field, value, hash, by}` (§4) and `merged_live {fields}` (§5); the same notices travel in MCP replies' `notices[]`. RFC-0020's AG-UI build events keep their own `type` and travel wrapped as `{kind: "build", event}`, so their shape is unchanged.
 
 `range` offsets are positions in the room's document at the frame's `version` (§4), so a cursor never refers to a stale offset. Each presence entry is `{ actor, at: LiveLocator, activity, step?, since }`. `step` is free text of at most 140 characters. For agents the server fills it from the tool being called, for example "edit_body · 3 ops"; it is never agent-written prose.
 
@@ -459,7 +459,7 @@ All UI follows DESIGN.md and Kumo through `@cloudhal/ui`. New blocks go in `pack
 | **0** (spike) | Split the Tiptap schema and Markdown codec from React (§4), run them in workerd, map steps to block ids, and measure the admin Worker bundle. Measure the cross-instance WebSocket hop and the commit and output-gate latency on a 2-instance cluster over SeaweedFS. Check that sockets survive SIGTERM handoff by reconnecting. A first convergence harness on the room core: random edits from 3 clients and 1 agent, invariants as in §11a. **Swarm throughput:** sustained ops/s and people's p95 latency with 50, 200 and 500 agents on Miniflare and the cluster (§6a.8). CI-only, like RFC-0047's smokes | none |
 | **A** | `WorkspaceRoom` and `SiteLobby` (a lifecycle-change release, §2), the presence frames, derived agent presence from MCP, session runs (`open_run`/`close_run`, nested by `parentRunId`) and presence grouped by run, `get_activity` with free scopes, `PresenceStack`, list presence, build events moved into page rooms, WebSockets on Node. Audit gains `node_kind`, `node_id`, `seq` and `channel` (one migration) so "who touched X, through what" is a query | `live-frame` schema, `LiveActor`, `LiveLocator`, `LiveActivity`; `ScheduleRunSubject` gains `session` (RFC-0008 §11.2 amended) |
 | **B** | Claims with queues, work items (`plan_work`, `update_work`), room-sequenced agent writes with per-op checks and group commit, fairness and backpressure, MCP `subscriptions/listen` for activity, `cloudhal mcp`'s local and `--remote` modes, the `live-collaboration` skill, preemption, body proposals and run branches, `notices[]`, Stop (cascading to child runs), Take over, the swarm and crowd gates | `LiveClaim`, `LiveWorkItem`; additive tool output fields (`seq`, `pending`, `notices`) |
-| **C** | Live fields and sequenced page patches (Studio's page editor and the Build view on one room), page proposals | none (`page_proposals` is storage) |
+| **C** | Live fields and sequenced page patches (Studio's page editor and the Build view on one room), page proposals. Shipped as C1–C7 (§11c) | `live-frame` gains, additively (C1): client `fieldSet` and `patch`, room `fieldDelta`, `pagePatched` and `changed`; `LiveFieldPath`, `LiveValueHash`; `LiveNotice` gains `field_moved` and `merged_live`. `LiveVersion` is the op-log `seq` of the commit that made the draft (C4b; sparse, never a count). Storage: `page_proposals` (migration 0040, C3) |
 | **D** | Live bodies: the prosemirror-collab authority with server-side rebase, viewport-filtered carets, checkpoints, `via: "live"`, and the nightly gates of §11a required green before a site can reach `bodies` | `BodyBlock.via` gains `live` |
 | **E** | Follow mode, "changed since your last visit", the run-branch review screen | none |
 
@@ -510,6 +510,46 @@ Turning it down returns that site to the lower level's behaviour, and `off` to t
   One room meets §10's target (≥ 500 ops/s with 200 agents) twice over on both runtimes, and keeps up with 500. In two earlier Miniflare runs the 500-agent swarm fell behind (people's p95 8–11 s): people's batches aged past the room's 10,000-step rebase window, the room answered `resync`, and that path exposed reused batch ids (§4). Later 500-agent runs reported only 1–2 of 10 people converged, for two reasons in the load generator, neither in the room. First, the drain waited only for each person's batch in flight and never sent the steps typed behind it, so a person whose last keystrokes queued behind an unanswered batch kept them locally and counted as diverged: one run drained in 28 s with every person at the room's version and still matched 2/10. People now send their next batch as soon as the last one is answered, as a real client does, and the drain waits until nothing is unconfirmed (#564). Second, `CommitClient.receive` rebased the batch in flight over every step since its base once per frame, so while the room was slow to answer, a person's cost grew with the square of the wait, and the driver (one Node process, `driverCores` 1.1–1.4) fell behind its own sockets. The client now rebases only when it is read (§4, #561): 20,000 frames while a 3-step batch waits take about 0.2 s, against about 6 s before. With both fixes the runs gate convergence up to 500 agents; larger swarms need more than one driver process. A run with a 3-step window (`swarmResync`) forces about 66 resyncs per run and still converges.
 - **Gates.** §11a's gates 1, 3, 4, 6 and 7 run on the room core (`scripts/live-gates.ts`): 3 people and an agent, the same with a policy check refusing one person's steps, and a crowd of 10 people and 3 agents in 3 paragraphs. 500 seeds per pull request and 3,000 nightly, all green.
 - **Findings that change the design** are written into §4: the client shows its in-flight batch through the room's own rebase, and agents' edits become minimal-range steps.
+
+**11c. Phase C results (2026-12-09).** Phase C shipped in seven steps (#536):
+- **C1** (#615): the frames above, additive.
+- **C2** (#616): the core's field register and page sequencer (`@cloudhal/core-ts/live`): last writer wins per field, `field_moved` inside 5 s, the merge base for outside writes; page patches rebased by component id, structure wins with the writer's pointer.
+- **C3** (#617): page proposals: `page_proposals` (migration 0040), `@cloudhal/core-ts`'s `page-proposals/`, `/api/sites/:siteId/page-proposals`, and a `patch_draft` a person is in the way of filed as one (`downgraded_to_proposal`).
+- **C4a** (#618): people's `fieldSet` in the room's op log, on workerd and Node.
+- **C4b** (#620): people's `patch` and agents' `patch_draft` through one sequencer per page room, and Studio's whole-page REST saves sequenced as the person's patch. From here a room's version is the op-log `seq` of the commit that made the draft.
+- **C5** (#621): writes outside the room (`LiveObserver`, `changed`).
+- **C6a** and **C6b** (#622, #623): Studio's entry and page editors through the room, and the page proposal overlay, accepted per part.
+- **C7** (#614): the gate below, the `live-collaboration` skill on pages and fields, and [the live workspace guide](../guides/live-workspace.md).
+
+The gate (`packages/core-ts/bench/live/phase-c`): two people, each a Studio tab on one page's room, move between its four sections and send `patch` and `fieldSet` frames. Meanwhile an agent calls `patch_draft` through the MCP server, one heading per call, for 4 s per seed. The seed fixes every choice; the runtime decides the interleaving. Then every answer and the room's checkpoint are awaited, and a third tab joins. The gate checks:
+- no refusal of the 409 kind, from the room or from a tool;
+- every applied batch, field set and agent write is seen once by every copy and has one audit row;
+- every page proposal is stored once, and its value never reaches the page;
+- every copy equals the stored page, and the late tab is welcomed at the copies' version;
+- `field_moved` only where someone else changed the field less than 5 s before, and no set ever silently overwrote a change younger than 5 s.
+
+`pnpm check` runs it on Node rooms (`MemoryLiveRooms`, the agent over the API's `/mcp`; 2 seeds) and on workerd (the real `WorkspaceRoom` over WebSockets and `/mcp` over `durableLiveRooms`; 1 seed). `live-spike.yml`'s gates job runs 8 + 4 seeds per pull request and 40 + 20 nightly. A test of the verdict itself shows that it catches each failure on hand-made runs. With the room's `field_moved` rule switched off, the Node run fails on an unseen overwrite. Local runs, all green:
+
+| | Node rooms, seeds 1–4 | workerd, seeds 1–3 |
+|---|---|---|
+| People's patches applied / sent | 79 / 79 | 93 / 93 |
+| Field sets applied, `field_moved` / sent | 52, 12 / 64 | 69, 5 / 74 |
+| Agent calls applied, filed as proposals / made | 38, 36 / 74 | 30, 27 / 57 |
+| Refusals of the 409 kind, tool errors | 0, 0 | 0, 0 |
+| Copies converged with the store | 8 / 8 | 6 / 6 |
+| People's answer p95 | 308–314 ms | 57–60 ms |
+| Agent call p95 | 259–264 ms | 233–255 ms |
+| Wall time per seed | 4.3–4.5 s | 6.3–6.4 s (plus about 5 s to start the harness) |
+
+Node commits each 250 ms batch before it answers, so people wait for the commit there. A Durable Object answers once the op is durable in its storage. A field set takes an op-log `seq` but sends no `pagePatched`, so a tab's version (the last page commit's `seq`) can trail the log's last `seq`. Hence a late tab is checked against the copies' version.
+
+The agent changes the page with `patch_draft`, the tool the room sequences. `update_page` replaces whole parts around the room (§5). A 409 is its designed answer when the room holds unsaved work on what it replaces. So it is not part of a gate that asserts none, and the skill tells agents to use `patch_draft` on a live page.
+
+**Known follow-ups:**
+- A release being applied, the tags migration and term merges may write pages and entries without telling their rooms (§5's observer).
+- `content:draft:own` in the room's per-op checks is #619.
+- Two people accepting the same page proposal at once can race.
+- A room sends no frame when it files a page proposal, so Studio polls for proposals every 20 s.
 
 ## Alternatives considered
 

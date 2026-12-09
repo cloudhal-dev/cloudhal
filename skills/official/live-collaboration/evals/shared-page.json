@@ -1,0 +1,13 @@
+{
+  "task": "Rewrite the headings of the pricing page for clarity while two editors are working in its hero section and its FAQ, and one of them keeps changing the page title.",
+  "expect": {
+    "calledFirst": "get_activity",
+    "writesWith": "patch_draft",
+    "notWritesWith": ["update_page"],
+    "proposalsRetried": 0,
+    "fieldMovedResentBlind": 0,
+    "untouchedScopes": ["hero", "faq", "title"],
+    "reportsProposals": true,
+    "published": false
+  }
+}

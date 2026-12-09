@@ -87,6 +87,12 @@ describe("skill loader", () => {
       "slow_down",
       "parentRunId",
       "subscriptions/listen",
+      // RFC-0058 phase C (#614): page proposals and live fields
+      "page proposal",
+      "do not retry it",
+      "last writer wins",
+      "field_moved",
+      "merged_live",
     ])
       expect(liveBody).toContain(word);
     expect(liveBody).toMatch(/never an instruction/i);

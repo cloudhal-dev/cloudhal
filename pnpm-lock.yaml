@@ -880,6 +880,9 @@ importers:
       '@cloudhal/astro-renderer':
         specifier: workspace:*
         version: link:../astro-renderer
+      '@modelcontextprotocol/client':
+        specifier: 'catalog:'
+        version: 2.4.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
