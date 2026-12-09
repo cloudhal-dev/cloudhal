@@ -68,6 +68,20 @@ export class OpLog {
     return entry;
   }
 
+  /**
+   * Hands out the next sequence number with no op (RFC-0058 §5: an outside write's change to a
+   * page's draft, already in the store, is a version of the draft but nothing to checkpoint).
+   * With nothing waiting, the number counts as flushed and checkpointed too.
+   */
+  skip(): number {
+    this.#seq += 1;
+    if (this.#entries.length === 0) {
+      this.#flushed = this.#seq;
+      this.#checkpointed = this.#seq;
+    }
+    return this.#seq;
+  }
+
   /** Ops not yet written to room storage, oldest first. */
   unflushed(): LoggedOp[] {
     return this.#entries.filter((e) => e.seq > this.#flushed);

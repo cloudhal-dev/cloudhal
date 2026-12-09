@@ -43,6 +43,11 @@ export async function openLocalStore(
      * Node server rebuilds its static site (#150). Failures go to the store's hook error log.
      */
     onPublished?: SiteGraphStoreOptions["onPublished"] | undefined;
+    /**
+     * RFC-0058 §5: the live rooms told about writes outside them (`cloudhal studio` opens its
+     * store first and attaches its rooms to a `LiveObserverSlot`).
+     */
+    live?: SiteGraphStoreOptions["live"] | undefined;
   } = {},
 ): Promise<LocalStore> {
   const dir = path.resolve(dataDir);
@@ -70,6 +75,7 @@ export async function openLocalStore(
     ...(options.themeSettings ? { themeSettings: options.themeSettings } : {}),
     ...(options.themeDesign ? { themeDesign: options.themeDesign } : {}),
     ...(options.onPublished ? { onPublished: options.onPublished } : {}),
+    ...(options.live ? { live: options.live } : {}),
   };
   const store = new SiteGraphStore(storeOptions);
   return { store, options: storeOptions, sql, blobs, dataDir: dir, close: () => sql.close() };

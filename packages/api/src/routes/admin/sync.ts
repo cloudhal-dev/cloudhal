@@ -8,7 +8,9 @@ import {
   mediaBlobKey,
   normalizeHostname,
   type SiteBundle,
+  type SiteGraphStore,
   SyncConflictError,
+  tellChangedNodes,
   withPrimaryDomain,
 } from "@cloudhal/core-ts";
 import { ReleaseService, releaseSummary } from "@cloudhal/core-ts/releases";
@@ -140,6 +142,7 @@ export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
       }
       try {
         const before = (await store.getSite(bundle.siteId))?.publishedSnapshotId;
+        const told = await tellAfterImport(store, bundle.siteId);
         const result = await importSite(storage, bundle, {
           mode,
           // Publishing is Studio's (an approved publish or rollback); a push never moves it back.
@@ -150,6 +153,7 @@ export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
           // RFC-0051 §3: against the site Worker's catalog; a missing built-in refuses (409).
           catalog: store,
         });
+        await told();
         const after = await store.getSite(bundle.siteId);
         // A replaced site may point production elsewhere: purge the edge cache like a publish.
         if (after && after.publishedSnapshotId !== before)
@@ -166,4 +170,20 @@ export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
         throw e;
       }
     });
+}
+
+/**
+ * RFC-0058 §5 (C5): reads the site's node hashes before an import; the returned call tells the
+ * live rooms of the nodes the import changed (nothing for a new site: no room can hold it).
+ */
+async function tellAfterImport(
+  store: SiteGraphStore,
+  siteId: string,
+): Promise<() => Promise<void>> {
+  if (!(await store.getSite(siteId))) return async () => {};
+  const before = await store.currentNodeRefs(siteId);
+  return async () => {
+    const after = await store.currentNodeRefs(siteId);
+    await tellChangedNodes(store, { siteId, before, after, actor: OPERATOR_ACTOR, via: "import" });
+  };
 }

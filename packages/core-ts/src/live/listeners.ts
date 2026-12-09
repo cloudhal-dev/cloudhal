@@ -15,12 +15,15 @@
  *   same mailbox (`noticesFor`), so each notice reaches the agent once: on whichever comes first,
  *   its next call or the room's next tick. An agent with several streams on the room gets the
  *   one notice on each under one `seq`.
+ * - **Changes** (§5, phase C5): where the document changed, never what to (`listener-changes.ts`):
+ *   a `changed` frame's locators in the scopes; the blocks outside them go in the digest.
  * - At most `ROOM_LISTENER_CAP` listeners per room; the runtime refuses more (`listen_full`).
  *
  * Pure and Worker-safe; the runtime (the Durable Object, Node's rooms) owns sockets and timers.
  */
 import type {
   LiveActor,
+  LiveChangedFrame,
   LiveClaim,
   LiveDigestFrame,
   LiveFrame,
@@ -33,7 +36,8 @@ import type {
 import type { Coordination } from "./coordination.ts";
 import { keyOf, presenceKey } from "./deltas.ts";
 import { DIGEST_MS, FRAME_ITEMS, ROOM_LISTENER_CAP } from "./limits.ts";
-import { noticeFrame } from "./notices.ts";
+import { type ListenedNode, listenedFrames } from "./listener-changes.ts";
+import { nonEmpty, noticeFrame } from "./notices.ts";
 import type { PresenceRoom } from "./presence-room.ts";
 import { overlaps } from "./scopes.ts";
 import type { RoomWriteAnswer } from "./write-types.ts";
@@ -154,6 +158,8 @@ export class ListenerView {
         const d = this.#delta(frame.upsert, frame.remove, this.#work);
         return d ? { ...frame, upsert: d.upsert.map(workView), remove: d.remove } : undefined;
       }
+      case "changed":
+        return this.#changedFrame(frame);
       default:
         // Build events, welcomes and refusals are a person's; notices come by actor.
         return undefined;
@@ -174,6 +180,15 @@ export class ListenerView {
     for (const key of frame.remove) if (this.#presence.delete(presenceKey(key))) remove.push(key);
     if (upsert.length === 0 && remove.length === 0) return undefined;
     return { ...frame, upsert, remove };
+  }
+
+  /** The locators in scope; the blocks outside go in the next digest. */
+  #changedFrame(frame: LiveChangedFrame): LiveChangedFrame | undefined {
+    const inScope = frame.changed.filter((at) => this.covers(at));
+    for (const at of frame.changed)
+      if (at.block !== undefined && !inScope.includes(at)) this.changed([at.block], at);
+    if (inScope.length === 0) return undefined;
+    return { ...frame, changed: nonEmpty(inScope), actor: agentView(frame.actor) };
   }
 
   /** Claims or work items: the ones in scope, and removes for what the listener knew. */
@@ -294,10 +309,13 @@ export function listenerBatch(input: {
   coord: Coordination;
   frames: readonly LiveFrame[];
   now: number;
+  /** The room's node and stored `rev`: with it, the document's changes are summed up too. */
+  node?: ListenedNode | undefined;
 }): Map<string, LiveFrame[]> {
-  const { listeners, room, coord, frames, now } = input;
+  const { listeners, room, coord, now } = input;
   const out = new Map<string, LiveFrame[]>();
   if (listeners.size === 0) return out;
+  const frames = listenedFrames(input.frames, input.node);
   const counts = presenceCounts(room.presence());
   const mail = new Map<string, LiveFrame[]>();
   for (const view of listeners.views()) {

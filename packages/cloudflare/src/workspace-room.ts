@@ -46,6 +46,9 @@
  *   behind the log's write. An editor's join loads the page first, so the `welcome` carries the
  *   draft's version; a joining tab gets the unsaved draft after it. A person's REST save of the
  *   page arrives as `POST /save` and is sequenced as their patch while the room is live.
+ * - **Outside writes** (C5, §5): the admin Worker's store asks `POST /yield` before a page or entry
+ *   write that did not come here and tells `POST /external` after it (`room-external.ts`); the
+ *   room folds it in and everyone, listeners included, hears `changed` first in the next batch.
  * - **Listening agents** (B5, §6a.1): the Worker holds an agent's MCP `subscriptions/listen`
  *   stream and opens `GET /listen` here, a hibernatable socket per target; it gets its scopes'
  *   frames and a 1 s digest, never people's carets (`room-listeners.ts`, at most 500).
@@ -73,8 +76,10 @@ import {
   type SavedRoom,
 } from "@cloudhal/core-ts/live";
 import {
+  changedFrames,
   fieldFrames,
   fieldSetInRoom,
+  listenedNode,
   pageFrames,
   parsePageSave,
   patchInRoom,
@@ -117,6 +122,7 @@ import {
   sendText,
   workerdRuntime,
 } from "./live-sockets.ts";
+import { externalRequest, type OutsideHandler, yieldRequest } from "./room-external.ts";
 import { isListenSocket, RoomListenerSockets } from "./room-listeners.ts";
 import { hasOpLog, kvOpLog } from "./room-oplog.ts";
 import { roomStoreOf } from "./room-store.ts";
@@ -179,6 +185,8 @@ export class WorkspaceRoom {
     [`POST ${ROOM_PATHS.write}`]: (r) => this.#write(r),
     [`POST ${ROOM_PATHS.save}`]: (r) => this.#savePage(r),
     [`GET ${ROOM_PATHS.listen}`]: (r) => this.#agentListen(r),
+    [`POST ${ROOM_PATHS.external}`]: (r) => this.#outside(r, externalRequest),
+    [`POST ${ROOM_PATHS.yield}`]: (r) => this.#outside(r, yieldRequest),
   };
 
   constructor(state: DurableObjectState, env: WorkspaceRoomEnv, runtime = workerdRuntime) {
@@ -319,6 +327,19 @@ export class WorkspaceRoom {
     const answer = await writes.pages.save(parsed);
     this.#changed();
     return Response.json(answer);
+  }
+
+  /** C5: a write outside the room, before (`/yield`) or after (`/external`) it. */
+  async #outside(request: Request, handle: OutsideHandler): Promise<Response> {
+    const ref = this.#ref as RoomRef;
+    const response = await handle(request, {
+      at: { siteId: ref.siteId, node: { kind: ref.kind, id: ref.nodeId } },
+      present: this.#people().length > 0 || this.#listeners.size > 0,
+      writes: this.#writes,
+      open: () => this.#writes ?? this.#openWrites(),
+    });
+    this.#changed();
+    return response;
   }
 
   webSocketClose(ws: WebSocket, code: number): void {
@@ -629,7 +650,9 @@ export class WorkspaceRoom {
     this.#writes?.flushFields();
     const writes = this.#writes;
     const next = () => room.nextSeq();
-    const fields = writes ? [...fieldFrames(writes, next), ...pageFrames(writes, next)] : [];
+    const fields = writes
+      ? [...changedFrames(writes, next), ...fieldFrames(writes, next), ...pageFrames(writes, next)]
+      : [];
     const last = Math.max(0, ...[...out, ...fields].map((f) => f.seq ?? 0));
     sendFrames(
       people,
@@ -639,7 +662,11 @@ export class WorkspaceRoom {
     for (const { actorId, frame } of coordination.notices)
       for (const ws of this.state.getWebSockets(`a:${actorId}`))
         sendText(ws, JSON.stringify(frame));
-    this.#listeners.flush({ room, coord, frames: out });
+    // C5: listeners also hear where the document changed (`changed`, field and patch summaries).
+    const ref = this.#ref as RoomRef;
+    const at = { siteId: ref.siteId, node: { kind: ref.kind, id: ref.nodeId } };
+    const node = listenedNode(writes, at);
+    this.#listeners.flush({ room, coord, frames: [...out, ...fields], node });
     this.#saveCoord();
     if (frames.length > 0 || close.length > 0) this.#dirty = true;
     for (const connId of close) {

@@ -4,9 +4,24 @@
  * log with its checkpoints (`RoomWrites`), the order of a write's checks (`writeInRoom`), and
  * people's live fields (§4, phase C4a: `fieldSetInRoom`, the batch's `fieldFrames`, a joining
  * tab's `unsavedFrames`) and pages (§4, phase C4b: `patchInRoom`, the batch's `pageFrames`, a
- * joining tab's `unsavedPageFrames`, and a whole-page save's request and answer).
+ * joining tab's `unsavedPageFrames`, and a whole-page save's request and answer), and writes
+ * that did not go through the room (§5, phase C5: `externalInRoom`, `yieldTo`, `changedFrames`).
  */
 export { landingOf, type RoomSide, writeInRoom } from "./live-room-apply.ts";
+export {
+  type Changed,
+  changedFrames,
+  type ExternalAnswer,
+  type ExternalChange,
+  externalInRoom,
+  listenedNode,
+  liveActorOf,
+  nodeChangedFrame,
+  parseExternal,
+  parseYield,
+  type YieldAnswer,
+  type YieldRequest,
+} from "./live-room-external.ts";
 export {
   type FieldSender,
   type FieldSetReply,

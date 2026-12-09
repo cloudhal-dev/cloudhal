@@ -27,6 +27,12 @@ import {
   type ToolCall,
 } from "@cloudhal/core-ts/live";
 import type { ToolContext } from "./common.ts";
+import type {
+  ExternalAnswer,
+  ExternalChange,
+  YieldAnswer,
+  YieldRequest,
+} from "./live-room-external.ts";
 import type { PageSaveAnswer, PageSaveRequest } from "./live-room-save.ts";
 
 /** A touch never holds a tool call up longer than this (§3). */
@@ -126,6 +132,17 @@ export interface LiveRooms {
    * not answer; the caller writes to the store.
    */
   savePage?(siteId: string, pageId: string, request: PageSaveRequest): Promise<PageSaveAnswer>;
+  /**
+   * Phase C5 (§5): a page or entry write that did not go through the node's room committed. The
+   * room folds it in, tells everyone `changed`, and answers the notices for the writer
+   * (`merged_live`). A throw means the room did not answer; the write stands either way.
+   */
+  external?(siteId: string, node: LiveNode, change: ExternalChange): Promise<ExternalAnswer>;
+  /**
+   * Phase C5 (§5): such a write about to commit. A room whose unsaved ops it touches checkpoints
+   * first, so the write's CAS fails (409) instead of overwriting them.
+   */
+  yieldTo?(siteId: string, node: LiveNode, request: YieldRequest): Promise<YieldAnswer>;
   /** The memory to use instead of the isolate's (tests). */
   readonly memory?: LiveMemory | undefined;
 }

@@ -91,6 +91,8 @@ export {
   type RebuiltCollection,
   rebuildListValues,
 } from "./list-values/backfill.ts";
+// RFC-0058 §5: writes outside a live room tell the room (`SiteGraphStoreOptions.live`).
+export * from "./live-observer.ts";
 // RFC-0058 §11: the site's `live` setting (operational, never rolled back with a snapshot).
 export * from "./live-settings.ts";
 export * from "./locale-paths.ts";
@@ -177,6 +179,7 @@ export { unknownComponentsFrom } from "./store/catalog-check.ts";
 // (MCP's approval prompts describe changes against it).
 export { normalizeEntryFields } from "./store/entry-fields.ts";
 export { FORMS_WRITE_SCOPE, withoutFormWrites } from "./store/form-writes.ts";
+export { LIVE_BATCH_MAX, tellChangedNodes, withLiveNotices } from "./store/live-notify.ts";
 export type {
   CatalogReport,
   CatalogWriteOptions,
