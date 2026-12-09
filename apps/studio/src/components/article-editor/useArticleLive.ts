@@ -1,12 +1,16 @@
 /**
  * The article editor's live document (RFC-0058 §4, phase C6a): its title, summary and typed fields
- * through the entry's room while the site coordinates (`useLiveDoc`), else nothing changes.
+ * through the entry's room while the site coordinates (`useLiveDoc`), else nothing changes. At
+ * `bodies` (phase D5) the body goes through the room as well (`useArticleBody`): it is then one of
+ * the parts a REST save leaves as stored, and the editor's "Saving…" and "Saved" cover it too.
  */
 import type { ContentEntry, Site } from "@cloudhal/core-contracts";
 import type { Dispatch, SetStateAction } from "react";
 import { api } from "../../lib/api.ts";
 import { withoutEmptyItems } from "../../lib/empty-items.ts";
+import type { SyncState } from "../../lib/live-fields.ts";
 import {
+  ENTRY_BODY_LIVE_KEYS,
   ENTRY_LIVE_KEYS,
   entryFieldValues,
   holdLiveField,
@@ -14,6 +18,15 @@ import {
 } from "../../lib/live-node.ts";
 import type { LiveRoomState } from "../../lib/use-live.ts";
 import { type LiveDoc, useLiveDoc } from "../../lib/use-live-doc.ts";
+import { type ArticleBody, useArticleBody } from "./useArticleBody.ts";
+
+export interface ArticleLive extends LiveDoc<ContentEntry> {
+  body: ArticleBody;
+}
+
+/** Saving while either part is; saved once one is and neither is still saving. */
+const both = (a: SyncState, b: SyncState): SyncState =>
+  a === "saving" || b === "saving" ? "saving" : a === "saved" || b === "saved" ? "saved" : "idle";
 
 export function useArticleLive(o: {
   room: LiveRoomState;
@@ -25,9 +38,10 @@ export function useArticleLive(o: {
   setDraft: Dispatch<SetStateAction<ContentEntry | undefined>>;
   canEdit: boolean;
   onOutside: () => void;
-}): LiveDoc<ContentEntry> {
+}): ArticleLive {
   const { site } = o;
-  return useLiveDoc({
+  const body = useArticleBody(o.room, o.canEdit);
+  const doc = useLiveDoc({
     room: o.room,
     self: o.self,
     draft: o.draft,
@@ -40,9 +54,10 @@ export function useArticleLive(o: {
         site?.collections?.[entry.collection]?.fields,
       ),
     write: writeLiveFields,
-    liveKeys: ENTRY_LIVE_KEYS,
+    liveKeys: body.host ? ENTRY_BODY_LIVE_KEYS : ENTRY_LIVE_KEYS,
     hold: holdLiveField,
     fetch: () => api.entries.get(o.siteId, o.entryId),
     onOutside: o.onOutside,
   });
+  return { ...doc, state: both(doc.state, body.state), body };
 }

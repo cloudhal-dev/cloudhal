@@ -113,6 +113,9 @@ html:lang(hi) {
 .ch-md-content [data-source-block].ProseMirror-selectednode {
   @apply rounded-md ring-2 ring-kumo-focus;
 }
+.ch-md-content .ch-live-refused {
+  @apply rounded-md bg-kumo-danger-tint ring-2 ring-kumo-danger;
+}
 .ch-md-content p.is-editor-empty:first-child::before {
   @apply pointer-events-none float-left h-0 text-kumo-placeholder;
   content: attr(data-placeholder);

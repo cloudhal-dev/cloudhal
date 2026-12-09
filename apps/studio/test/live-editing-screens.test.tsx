@@ -67,6 +67,7 @@ function fakeRoom(over: Partial<LiveRoomState> = {}) {
     report: () => {},
     release: () => true,
     onEvent: () => () => {},
+    onHello: () => () => {},
     onDoc: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

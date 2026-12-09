@@ -13,7 +13,8 @@ import { useEffect, useRef } from "react";
 
 export interface SourceEditorProps {
   value: string;
-  onChange: (value: string) => void;
+  /** The new text; `before` reads the text the change was made on (a live body's base). */
+  onChange: (value: string, before?: () => string) => void;
   /** Accessible name (e.g. "Body"). */
   label: string;
   placeholder?: string;
@@ -60,6 +61,23 @@ const theme = EditorView.theme({
   },
   ".cm-placeholder": { color: "var(--text-color-kumo-placeholder)" },
 });
+
+/** The one change that turns `from` into `to`: what lies between their common start and end. */
+export function changedStretch(
+  from: string,
+  to: string,
+): { from: number; to: number; insert: string } {
+  const most = Math.min(from.length, to.length);
+  let start = 0;
+  while (start < most && from.charCodeAt(start) === to.charCodeAt(start)) start++;
+  let end = 0;
+  while (
+    end < most - start &&
+    from.charCodeAt(from.length - 1 - end) === to.charCodeAt(to.length - 1 - end)
+  )
+    end++;
+  return { from: start, to: from.length - end, insert: to.slice(start, to.length - end) };
+}
 
 export function SourceEditor({
   value,
@@ -108,7 +126,8 @@ export function SourceEditor({
             spellcheck: "true",
           }),
           EditorView.updateListener.of((u) => {
-            if (u.docChanged) onChangeRef.current(u.state.doc.toString());
+            if (u.docChanged)
+              onChangeRef.current(u.state.doc.toString(), () => u.startState.doc.toString());
           }),
         ],
       }),
@@ -130,12 +149,13 @@ export function SourceEditor({
     };
   }, []);
 
-  // A value from outside (the rich editor, a reload) replaces the text.
+  // A value from outside (the rich editor, a reload, someone else's live edit) replaces only the
+  // stretch that differs, so the caret and the selection elsewhere stay where they are.
   useEffect(() => {
     const v = view.current;
     if (!v) return;
     const current = v.state.doc.toString();
-    if (current !== value) v.dispatch({ changes: { from: 0, to: current.length, insert: value } });
+    if (current !== value) v.dispatch({ changes: changedStretch(current, value) });
   }, [value]);
 
   useEffect(() => {

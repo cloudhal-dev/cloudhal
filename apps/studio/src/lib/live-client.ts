@@ -20,6 +20,9 @@
  *    `version`), `fieldDelta`, `pagePatched`, `changed`, `rejected` and notices — go to `onDoc`
  *    listeners first; a refusal one of them answers for is not an event as well. `send` carries
  *    `fieldSet` and `patch` up.
+ * 8. Phase D (`live-body.ts`): a live body's `accepted` and `bodySteps` go to `onDoc` listeners
+ *    too, `send` carries `steps`, and `onHello` adds the body's version to every `hello`
+ *    (`bodyVersion`), so a rejoin catches up from it.
  *
  * No React here (`use-live.ts` has the hooks). The browser's `fetch`, `WebSocket`, `EventSource`
  * and `document` come in through `LiveDeps`, so tests drive it with fakes and fake timers.
@@ -62,6 +65,8 @@ const DOC_KINDS: ReadonlySet<string> = new Set([
   "welcome",
   "fieldDelta",
   "pagePatched",
+  "accepted",
+  "bodySteps",
   "changed",
   "rejected",
   "notice",
@@ -166,6 +171,7 @@ export class LiveConnection {
   #access: "edit" | "view" | undefined;
   readonly #eventListeners = new Set<(event: LiveEvent) => void>();
   readonly #docListeners = new Set<DocListener>();
+  readonly #helloParts = new Set<() => Record<string, unknown>>();
   #snapshot: LiveSnapshot = EMPTY;
   #seq: number | undefined;
   /** This connection's `welcome` came (`onDoc`'s fresh listeners need another). */
@@ -230,6 +236,12 @@ export class LiveConnection {
       queueMicrotask(() => this.restart());
     }
     return () => this.#docListeners.delete(listener);
+  };
+
+  /** Adds what `part` returns to every `hello` (phase D's `bodyVersion`); returns the removal. */
+  onHello = (part: () => Record<string, unknown>): (() => void) => {
+    this.#helloParts.add(part);
+    return () => this.#helloParts.delete(part);
   };
 
   /** A frame up (`release`, `claim`, `fieldSet`, `patch`, …), rooms only; false while not connected. */
@@ -364,7 +376,9 @@ export class LiveConnection {
   }
 
   #hello(): object {
+    const parts = [...this.#helloParts].map((part) => part());
     return {
+      ...Object.assign({}, ...parts),
       schemaVersion: 1,
       kind: "hello",
       ...(this.#seq !== undefined ? { lastSeq: this.#seq } : {}),

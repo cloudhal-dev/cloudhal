@@ -17,6 +17,17 @@ export {
   type EditorBlocks,
 } from "./blocks/editor/directives.tsx";
 export { allowedHref, editorExtensions } from "./blocks/editor/extensions.tsx";
+export {
+  EditorLiveBody,
+  type LiveBodyHost,
+  type LiveBodyPort,
+  type LiveBodyRefusal,
+  type LiveBodyStatus,
+  type LiveCommittedFrame,
+  REFUSED_MARK_MS,
+} from "./blocks/editor/live-body.ts";
+export { liveBodyKey, liveBodyPlugin } from "./blocks/editor/live-body-plugin.ts";
+export { STEP_BYTES, splitOversized } from "./blocks/editor/live-body-split.ts";
 export { filterSlashItems, type SlashItem } from "./blocks/editor/slash.ts";
 export {
   type AiSelection,

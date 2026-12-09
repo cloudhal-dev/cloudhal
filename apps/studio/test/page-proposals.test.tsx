@@ -111,6 +111,7 @@ function fakeRoom() {
     report: () => {},
     release: () => true,
     onEvent: () => () => {},
+    onHello: () => () => {},
     onDoc: (listener: DocListener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

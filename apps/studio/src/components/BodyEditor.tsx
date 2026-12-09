@@ -1,10 +1,5 @@
 import { Button, InputArea, Text } from "@cloudhal/ui";
-import type {
-  AiSelection,
-  EditorBlocks,
-  MarkdownEditorLabels,
-  PickedImage,
-} from "@cloudhal/ui/editor";
+import type { AiSelection, EditorBlocks, LiveBodyHost, PickedImage } from "@cloudhal/ui/editor";
 import { useQuery } from "@tanstack/react-query";
 import {
   createContext,
@@ -22,6 +17,7 @@ import { previewImageUrl } from "../lib/seo.ts";
 import { AiCommandDialog } from "./AiCommandDialog.tsx";
 import { useBlockEnumLabel, useBlockTypes } from "./BlockSection.tsx";
 import { AssetPickerDialog } from "./MediaPicker.tsx";
+import { useBodyEditorLabels } from "./useBodyEditorLabels.ts";
 import { useGate } from "./useMe.ts";
 
 /** What the media picker hands back: an image, or nothing when it was closed. */
@@ -79,6 +75,7 @@ export function BodyEditor({
   size = "base",
   readOnly = false,
   focusSave: ownSave,
+  live,
 }: {
   siteId: string;
   /** The page or article (in-editor AI, RFC-0016): without it, no "Ask AI". */
@@ -94,6 +91,8 @@ export function BodyEditor({
   readOnly?: boolean;
   /** Focus mode keeps the page's save at hand: whether there is something to save, and how. */
   focusSave?: FocusSave;
+  /** A live body (RFC-0058 phase D5): the editor edits through the room. */
+  live?: LiveBodyHost | undefined;
 }) {
   const t = useT("bodyEditor");
   const pageSave = useContext(FocusSaveContext);
@@ -116,59 +115,7 @@ export function BodyEditor({
       }),
     [],
   );
-  const labels = useMemo<MarkdownEditorLabels>(
-    () => ({
-      rich: t("bodyEditor.rich"),
-      markdown: t("bodyEditor.markdown"),
-      toolbar: t("bodyEditor.toolbar"),
-      bold: t("bodyEditor.bold"),
-      italic: t("bodyEditor.italic"),
-      strike: t("bodyEditor.strike"),
-      code: t("bodyEditor.code"),
-      heading2: t("bodyEditor.heading2"),
-      heading3: t("bodyEditor.heading3"),
-      bulletList: t("bodyEditor.bulletList"),
-      orderedList: t("bodyEditor.orderedList"),
-      taskList: t("bodyEditor.taskList"),
-      quote: t("bodyEditor.quote"),
-      codeBlock: t("bodyEditor.codeBlock"),
-      table: t("bodyEditor.table"),
-      rule: t("bodyEditor.rule"),
-      link: t("bodyEditor.link"),
-      undo: t("bodyEditor.undo"),
-      redo: t("bodyEditor.redo"),
-      linkTitle: t("bodyEditor.linkTitle"),
-      linkUrl: t("bodyEditor.linkUrl"),
-      linkApply: t("bodyEditor.linkApply"),
-      linkRemove: t("bodyEditor.linkRemove"),
-      linkInvalid: t("bodyEditor.linkInvalid"),
-      image: t("bodyEditor.image"),
-      paragraph: t("bodyEditor.paragraph"),
-      insertMenu: t("bodyEditor.insertMenu"),
-      noMatches: t("bodyEditor.noMatches"),
-      selectionToolbar: t("bodyEditor.selectionToolbar"),
-      sourceBadge: t("bodyEditor.sourceBadge"),
-      sourceHint: t("bodyEditor.sourceHint"),
-      editSource: t("bodyEditor.editSource"),
-      outline: t("bodyEditor.outline"),
-      outlineEmpty: t("bodyEditor.outlineEmpty"),
-      outlineSkipped: t("bodyEditor.outlineSkipped"),
-      outlineExtraH1: t("bodyEditor.outlineExtraH1"),
-      askAi: t("bodyEditor.ai.ask"),
-      surfacePreview: t("bodyEditor.surfacePreview"),
-      showCode: t("bodyEditor.showCode"),
-      hideCode: t("bodyEditor.hideCode"),
-      focus: t("bodyEditor.focus"),
-      focusExit: t("bodyEditor.focusExit"),
-      spotlight: t("bodyEditor.spotlight"),
-      focusShortcut: t("bodyEditor.focusShortcut", {
-        keys: /Mac|iP(hone|ad)/.test(globalThis.navigator?.platform ?? "")
-          ? "⌘⇧\\"
-          : "Ctrl+Shift+\\",
-      }),
-    }),
-    [t],
-  );
+  const labels = useBodyEditorLabels();
   // Typed blocks (RFC-0015): the body types in the `/` menu, edited through their forms.
   const blockTypes = useBlockTypes(siteId);
   const enumLabel = useBlockEnumLabel();
@@ -237,6 +184,7 @@ export function BodyEditor({
           locale={locale}
           blocks={blocks}
           previewSource={previewSource}
+          {...(live ? { live } : {})}
           {...(focusSave
             ? {
                 focusActions: (

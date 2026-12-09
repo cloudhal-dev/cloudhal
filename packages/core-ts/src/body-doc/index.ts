@@ -45,6 +45,7 @@ export { type ChangedBlocks, changedBlocks } from "./collab/changed.ts";
 export type { BodyCheckpoint, CheckpointBlock } from "./collab/checkpoint.ts";
 export { BodyChecks, type BodyLimits, type CheckCode } from "./collab/checks.ts";
 export {
+  type ClientRebase,
   type ClientStats,
   CommitClient,
   type CommitClientOptions,

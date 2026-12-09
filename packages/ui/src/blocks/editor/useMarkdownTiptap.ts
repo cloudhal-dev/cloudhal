@@ -1,7 +1,8 @@
 /**
  * The rich editor: its markdown codec and extensions (source blocks, slash menu, previews), the
  * Tiptap editor, and the sync with `value` (a value from outside is loaded again; the editor's own
- * edits are emitted once).
+ * edits are emitted once). On a live body (`live`, RFC-0058 phase D5) a value from outside becomes
+ * steps over the blocks it changed instead of a new document (`useLiveBody.ts`).
  */
 import { cn } from "@cloudflare/kumo";
 import { createMarkdownCodec, type LoadedMarkdown } from "@cloudhal/core-ts/body-doc";
@@ -9,10 +10,12 @@ import type { Editor, JSONContent } from "@tiptap/core";
 import { useEditor } from "@tiptap/react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { editorExtensions } from "./extensions.tsx";
+import { fromSource } from "./live-body-plugin.ts";
 import { pasteMarkdown } from "./paste.ts";
 import { blockSlashItems, slashItems } from "./SlashMenu.tsx";
 import type { SlashState } from "./slash.ts";
 import type { MarkdownEditorMode, MarkdownEditorProps } from "./types.ts";
+import { useLiveBody } from "./useLiveBody.ts";
 
 type TiptapProps = Pick<
   MarkdownEditorProps,
@@ -26,6 +29,7 @@ type TiptapProps = Pick<
   | "onAskAi"
   | "blocks"
   | "previewSource"
+  | "live"
 > & {
   size: NonNullable<MarkdownEditorProps["size"]>;
   readOnly: boolean;
@@ -66,6 +70,7 @@ export function useMarkdownTiptap(props: TiptapProps) {
     onAskAi,
     blocks,
     previewSource,
+    live,
     setMode,
     setSourceFocus,
     setSlash,
@@ -155,6 +160,7 @@ export function useMarkdownTiptap(props: TiptapProps) {
   // What the editor was loaded from, and the last markdown it emitted: a `value` that differs from
   // both came from outside (Markdown mode, a reload) and is loaded again.
   const loaded = useRef<LoadedMarkdown>(codec.load(value));
+  const loadedValue = useRef(value);
   const emitted = useRef(value);
 
   const editor = useEditor(
@@ -170,7 +176,8 @@ export function useMarkdownTiptap(props: TiptapProps) {
           return e ? pasteMarkdown(e, codec, event) : false;
         },
       },
-      onUpdate: ({ editor: e }) => {
+      onUpdate: ({ editor: e, transaction }) => {
+        if (fromSource(transaction)) return; // Markdown mode's own, on a live body: shown there
         const next = codec.save(e.getJSON() as JSONContent, loaded.current.base);
         if (next === emitted.current) return; // e.g. a selection-only transaction
         emitted.current = next;
@@ -180,17 +187,20 @@ export function useMarkdownTiptap(props: TiptapProps) {
     [extensions],
   );
   editorRef.current = editor;
-
-  useEffect(() => {
-    if (!editor || value === emitted.current) return;
-    loaded.current = codec.load(value);
-    emitted.current = value;
-    editor.commands.setContent(loaded.current.doc, { emitUpdate: false });
-  }, [editor, codec, value]);
+  const liveBody = useLiveBody({
+    editor,
+    live,
+    codec,
+    value,
+    loaded,
+    loadedValue,
+    emitted,
+    onChange,
+  });
 
   useEffect(() => {
     editor?.setEditable(!readOnly);
   }, [editor, readOnly]);
 
-  return { editor, editorRef, codec, insertImage, askRef };
+  return { editor, editorRef, codec, insertImage, askRef, liveBody };
 }
