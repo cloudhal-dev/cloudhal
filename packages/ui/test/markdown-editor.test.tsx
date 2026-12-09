@@ -74,6 +74,9 @@ const editable = () => screen.getByRole("textbox", { name: "Body" });
 /** The Tiptap editor behind the rich editing area (Tiptap keeps it on its DOM node). */
 const tiptap = () => (editable() as HTMLElement & { editor: Editor }).editor;
 
+/** CodeMirror loads lazily; a loaded CI runner can take over the default 1 s to import it. */
+const CODEMIRROR_LOAD = { timeout: 5_000 };
+
 describe("MarkdownEditor", () => {
   afterEach(cleanup);
 
@@ -198,7 +201,7 @@ describe("MarkdownEditor", () => {
       const el = document.querySelector<HTMLElement>("[data-source-editor] .cm-editor");
       expect(el).not.toBeNull();
       return el as HTMLElement;
-    });
+    }, CODEMIRROR_LOAD);
     expect(source.querySelector(".cm-content")?.textContent).toContain("Hello");
     const view = EditorView.findFromDOM(source) as EditorView;
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "## Changed\n" } });
@@ -214,7 +217,7 @@ describe("MarkdownEditor", () => {
       const el = document.querySelector<HTMLElement>("[data-source-editor] .cm-editor");
       expect(el).not.toBeNull();
       return el as HTMLElement;
-    });
+    }, CODEMIRROR_LOAD);
     const view = EditorView.findFromDOM(source) as EditorView;
     const { from, to } = view.state.selection.main;
     expect(view.state.sliceDoc(from, to)).toBe("<div>raw</div>");
