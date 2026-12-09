@@ -89,7 +89,7 @@ function isClientFrame(frame: LiveFrame): frame is LiveClientFrame {
   return CLIENT_KINDS.has(frame.kind);
 }
 
-/** An edit frame (`fieldSet`, `patch`; phase D's `steps`, read but acted on by no room yet). */
+/** An edit frame (`fieldSet`, `patch`, and phase D's body `steps`). */
 export function isEditFrame(frame: LiveClientFrame): frame is LiveEditClientFrame {
   return EDIT_KINDS.has(frame.kind);
 }

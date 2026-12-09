@@ -18,7 +18,8 @@ import {
   type SnapshotInput,
   withoutFormWrites,
 } from "@cloudhal/core-ts";
-import { ToolError } from "./common.ts";
+import type { RoomWriter } from "@cloudhal/core-ts/live";
+import { type ToolContext, ToolError } from "./common.ts";
 
 /** The node a room holds: an article or a page, at the `rev` of its last checkpoint. */
 export type HeldNode = { kind: "entry"; node: ContentEntry } | { kind: "page"; node: Page };
@@ -95,4 +96,22 @@ export function roomToolStore(graph: RoomGraph, hooks: RoomOpHooks): SiteGraphSt
       return value.bind(target);
     },
   });
+}
+
+/** The tool context an op runs in: the room's node through `roomToolStore`, as the op's writer. */
+export function roomOpContext(
+  graph: RoomGraph,
+  op: { writer: RoomWriter; client: string },
+  hooks: RoomOpHooks,
+): ToolContext {
+  return {
+    store: roomToolStore(graph, hooks),
+    principal: {
+      actor: op.writer.actor,
+      scopes: op.writer.scopes as ToolContext["principal"]["scopes"],
+      ...(op.writer.mode ? { mode: op.writer.mode as ToolContext["principal"]["mode"] } : {}),
+    },
+    client: op.client as ToolContext["client"],
+    report: () => {},
+  };
 }

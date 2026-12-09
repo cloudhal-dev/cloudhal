@@ -3,9 +3,9 @@
  * itself, where its log numbers on from (the node's highest audit `seq`), and whether a checkpoint
  * in flight when the room stopped landed (its audit rows are in its batch).
  */
-import type { ContentEntry, Page } from "@cloudhal/core-contracts";
+import type { ContentEntry, LiveActor, Page } from "@cloudhal/core-contracts";
 import type { SiteGraphStore } from "@cloudhal/core-ts";
-import type { RoomWriteAnswer } from "@cloudhal/core-ts/live";
+import { type LoggedOp, type RoomWriteAnswer, WRITE_ANSWERS_KEPT } from "@cloudhal/core-ts/live";
 import type { SqlDriver } from "@cloudhal/storage";
 import { ToolError } from "./common.ts";
 import type { AuditTarget } from "./live-room-audit.ts";
@@ -62,4 +62,20 @@ export function appliedAnswer(
     if (held.kind === "page" && typeof result.page === "object") result.page = held.node;
   }
   return { status: "applied", seq: applied.seq, pending, result, notices: [] };
+}
+
+/** Each actor whose ops wait for a checkpoint, once. */
+export function actorsOf(ops: readonly LoggedOp[]): LiveActor[] {
+  const seen = new Map<string, LiveActor>();
+  for (const op of ops) seen.set(op.actor.id, op.actor);
+  return [...seen.values()];
+}
+
+/** Remembers `value` under `key`, forgetting the oldest past `WRITE_ANSWERS_KEPT`. */
+export function remember<V>(map: Map<string, V>, key: string, value: V): void {
+  map.set(key, value);
+  if (map.size > WRITE_ANSWERS_KEPT) {
+    const [oldest] = map.keys();
+    if (oldest !== undefined) map.delete(oldest);
+  }
 }

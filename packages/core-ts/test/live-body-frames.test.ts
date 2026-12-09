@@ -191,12 +191,12 @@ describe("the body frames match the collab core (RFC-0058 D1)", () => {
 });
 
 describe("PresenceRoom and phase D frames", () => {
-  it("answers steps not_yet and reads a presence viewport, changing nothing else", () => {
+  it("hands steps to the runtime and reads a presence viewport, changing nothing else", () => {
     const r = room(clock());
     r.join("c1", person("user_01HZX9AA11"));
     r.flush();
     const steps = stepsFrame(edits(body()).map((s) => s.toJSON()));
-    expect(r.receive("c1", steps)).toEqual({ ok: false, problem: "not_yet" });
+    expect(r.receive("c1", steps)).toEqual({ ok: true, steps });
     const viewport = { from: IDS[0], to: IDS[2] };
     const presence = { ...presenceFrame(block(IDS[1] as string)), viewport };
     expect(r.receive("c1", presence)).toEqual({ ok: true });

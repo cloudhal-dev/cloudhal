@@ -5,14 +5,14 @@
  *
  * - **Before the write** (`yieldTo`): when the write touches what the room changed and has not
  *   checkpointed (by id: page sections, entry body blocks, other non-field keys; live fields merge
- *   instead, `touchesUnflushed`) and is based on the room's last checkpoint, the room checkpoints
+ *   instead, `touchesUnflushed`; a live body's unsaved steps, D3) and is based on the room's last checkpoint, the room checkpoints
  *   now. The write's CAS then fails as the store's would (409) and the writer reads the node again,
  *   with the room's ops in it. A checkpoint that fails leaves the write to go on as before.
  * - **After the commit** (`fold`): the room reads the stored node. The one it last loaded or
  *   stored itself (its own checkpoint told back, an echo) changes nothing. Otherwise the fields merge (`FieldRegister.mergeExternal`:
  *   a field only the store changed is taken, one both changed keeps the room's value and the writer
  *   is told `merged_live`), the node is loaded again with the room's unsaved ops applied on top (as
- *   after a refused checkpoint), and everyone hears `changed {rev, changed[], actor, via}` first,
+ *   after a refused checkpoint; a live body takes the write as steps by its writer), and everyone hears `changed {rev, changed[], actor, via}` first,
  *   then the fields as a `fieldDelta` by the writer, and a page's new draft as one `pagePatched` at
  *   a new version (the difference from the draft the tabs held, sections and components by id).
  * - A room that has not loaded its node holds nothing to fold: the runtime tells the people there
@@ -83,7 +83,8 @@ export interface ExternalHost {
   /** The `rev` of the room's last checkpoint or load, and how many ops wait for the next. */
   log(): { rev: number; size: number };
   /** Loads `node` as the room's base and applies the waiting ops again on top. */
-  reapply(node: HeldNode): Promise<void>;
+  /** Loads `node` again with the room's ops on top; a live body takes its change by `actor`. */
+  reapply(node: HeldNode, actor?: Actor): Promise<void>;
   fields(): RoomFields | undefined;
   pages(): RoomPages | undefined;
   /** A version for a change that is in the store already (`OpLog.skip`). */
@@ -92,6 +93,8 @@ export interface ExternalHost {
   saveMeta(): void;
   checkpoint(): Promise<void>;
   enqueue<T>(work: () => Promise<T>): Promise<T>;
+  /** The write would replace body steps the room has not checkpointed (D3). */
+  bodyTouched(next: Page | ContentEntry): boolean;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -191,8 +194,9 @@ export class RoomExternal {
       if (!held || !stored) return { live: false, checkpointed: false };
       if (log.size === 0 || request.next.rev !== log.rev)
         return { live: true, checkpointed: false };
-      if (!touchesUnflushed(stored.node, held.node, request.next))
-        return { live: true, checkpointed: false };
+      const touched =
+        touchesUnflushed(stored.node, held.node, request.next) || this.#h.bodyTouched(request.next);
+      if (!touched) return { live: true, checkpointed: false };
       await this.#h.checkpoint();
       return { live: true, checkpointed: this.#h.log().rev !== log.rev };
     });
@@ -218,7 +222,7 @@ export class RoomExternal {
     const merge = await this.#h
       .fields()
       ?.register.mergeExternal(liveFieldsOf(stored.node), { actor, now: this.#h.now() });
-    await this.#h.reapply(stored);
+    await this.#h.reapply(stored, change.actor);
     this.#out.push({
       schemaVersion: 1,
       kind: "changed",

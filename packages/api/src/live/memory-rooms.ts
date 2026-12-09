@@ -37,8 +37,20 @@
  * gets the unsaved draft after it. A person's REST save of the page while the room is live
  * (`mcp.savePage`) is sequenced as their patch; a room with nobody in it and nothing waiting
  * answers `store`.
+ *
+ * Phase D3: in an entry's room on a site at `bodies`, an editor's join loads the body, the
+ * `welcome` carries it, and people's `steps` go to the room's body authority
+ * (`MemoryRoomWrites.steps`); the sender gets `accepted`, everyone else `bodySteps`, in the next
+ * batch. The last editor leaving checkpoints the body.
  */
-import type { LiveFieldSetFrame, LivePatchFrame, LiveWelcomeFrame } from "@cloudhal/core-contracts";
+import type {
+  LiveFieldSetFrame,
+  LiveFrame,
+  LiveHelloFrame,
+  LivePatchFrame,
+  LiveStepsFrame,
+  LiveWelcomeFrame,
+} from "@cloudhal/core-contracts";
 import type { SiteGraphStoreOptions } from "@cloudhal/core-ts";
 import {
   applyInRoom,
@@ -63,11 +75,13 @@ import {
   stopInRoom,
 } from "@cloudhal/core-ts/live";
 import {
+  bodyFrameReaches,
   type ExternalAnswer,
   type ExternalChange,
   type PageSaveAnswer,
   type PageSaveRequest,
   takesFieldSets,
+  takesSteps,
   type YieldAnswer,
   type YieldRequest,
 } from "@cloudhal/mcp-server/live-room";
@@ -93,7 +107,7 @@ import {
   Wakeup,
 } from "./memory-conns.ts";
 import { MemoryListeners } from "./memory-listeners.ts";
-import { MemoryRoomWrites } from "./memory-writes.ts";
+import { MemoryRoomWrites, stepsSender } from "./memory-writes.ts";
 
 /** What a fallback frame got: the HTTP answer the route gives. */
 export type FrameAnswer =
@@ -120,6 +134,7 @@ function newConn(join: LiveJoin, peer: LivePeer): MemoryConn {
     role: join.role,
     coordination: join.coordination === true,
     formsWrite: join.formsWrite === true,
+    bodies: join.bodies === true,
     until: join.until,
     noticed: false,
     rate: new FrameRate(),
@@ -187,6 +202,10 @@ class MemoryRoom {
       takesFieldSets(this.conns.get(join.conn) as MemoryConn)
     )
       void this.#openWrites(store).writes.ready();
+    // D3: an editor's entry room loads its body now, so the `welcome` carries it.
+    const conn = this.conns.get(join.conn) as MemoryConn;
+    if (store && this.ref.kind === "entry" && takesSteps(conn))
+      void this.#openWrites(store).readyBody(stepsSender(conn, join.conn));
     this.changed();
   }
 
@@ -235,7 +254,8 @@ class MemoryRoom {
     if (verdict.kind === "close") return { status: 429, error: "slow_down" };
     // `hello` and `presence` are a viewer's too; claim frames need edit (the coordination says).
     const result = this.core.receive(connId, text);
-    if (result.ok && result.reply) this.#hello(conn, result.reply);
+    if (result.ok && result.reply) this.#hello(conn, connId, result.reply, result.hello);
+    else if (result.ok && result.steps) this.#steps(conn, connId, result.steps);
     else if (result.ok && result.field) this.#fieldSet(conn, connId, result.field);
     else if (result.ok && result.patch) this.#patch(conn, connId, result.patch);
     else if (result.ok && result.claim) {
@@ -262,8 +282,13 @@ class MemoryRoom {
   }
 
   leave(connId: string, gone: boolean): void {
+    const conn = this.conns.get(connId);
     this.conns.delete(connId);
     this.core.leave(connId, { gone });
+    // D3: the last editor of a live body left: it is checkpointed now, then closed.
+    const body = this.#writes?.writes.body;
+    if (conn && body?.live && takesSteps(conn) && ![...this.conns.values()].some(takesSteps))
+      void body.leave().then(() => this.changed());
     this.changed();
   }
 
@@ -317,6 +342,22 @@ class MemoryRoom {
       .finally(() => this.changed());
   }
 
+  /** A person's body `steps` (D3): only from an edit connection at `bodies`, with a store. */
+  #steps(conn: MemoryConn, connId: string, frame: LiveStepsFrame): void {
+    const store = this.#host.store;
+    const sender = stepsSender(conn, connId);
+    if (!store || this.ref.kind !== "entry" || !takesSteps(sender)) return;
+    this.#openWrites(store)
+      .steps(this.core, this.coord, sender, frame)
+      .then(
+        (reply) => {
+          if (reply) conn.peer.send(JSON.stringify(reply));
+        },
+        (e) => this.#host.log?.(`live room ${this.ref.kind} ${this.ref.nodeId}: ${String(e)}`),
+      )
+      .finally(() => this.changed());
+  }
+
   /** A person's page `patch` (C4b): only from an edit connection at `coordination`, with a store. */
   #patch(conn: MemoryConn, connId: string, frame: LivePatchFrame): void {
     const store = this.#host.store;
@@ -339,13 +380,24 @@ class MemoryRoom {
       .finally(() => this.changed());
   }
 
-  /** The `welcome`, then the room's unsaved field values (C4a: `welcome` has no place for them). */
-  #hello(conn: MemoryConn, reply: LiveWelcomeFrame): void {
-    const send = (welcome: LiveWelcomeFrame) => {
+  /**
+   * The `welcome`, then what it has no place for: a body room's catch-up `bodySteps` (D3), the
+   * room's unsaved field values (C4a) and draft (C4b).
+   */
+  #hello(conn: MemoryConn, connId: string, reply: LiveWelcomeFrame, hello?: LiveHelloFrame): void {
+    const send = (welcome: LiveWelcomeFrame, after: LiveFrame[] = []) => {
       conn.peer.send(JSON.stringify(this.#welcome(welcome)));
-      for (const frame of this.#writes?.unsaved(() => this.core.nextSeq()) ?? [])
+      for (const frame of [...after, ...(this.#writes?.unsaved(() => this.core.nextSeq()) ?? [])])
         conn.peer.send(JSON.stringify(frame));
     };
+    // D3: an entry room at `bodies` carries the body (an editor's is loaded first).
+    const bodies = this.#writes;
+    if (bodies && hello && this.ref.kind === "entry" && conn.bodies) {
+      void bodies
+        .hello(hello, stepsSender(conn, connId), () => this.core.nextSeq())
+        .then(({ body, frames }) => send(body ? { ...reply, body } : reply, frames));
+      return;
+    }
     // C4b: an editor's page draft still loading (`attach` started it): the `welcome` waits for it.
     const writes = this.#writes?.writes;
     if (reply.version !== undefined || !writes || !takesFieldSets(conn)) {
@@ -396,6 +448,12 @@ class MemoryRoom {
     const fields = this.#writes?.frames(() => this.core.nextSeq()) ?? [];
     const texts = [...frames, ...coordination.frames, ...fields].map((f) => JSON.stringify(f));
     for (const conn of this.conns.values()) for (const text of texts) conn.peer.send(text);
+    // D3: the sender's `accepted`, everyone else's `bodySteps`, the body's notices.
+    for (const routed of this.#writes?.bodyFrames(() => this.core.nextSeq()) ?? []) {
+      const text = JSON.stringify(routed.frame);
+      for (const [connId, conn] of this.conns)
+        if (bodyFrameReaches(routed, connId)) conn.peer.send(text);
+    }
     for (const { actorId, frame } of coordination.notices) {
       const text = JSON.stringify(frame);
       for (const conn of this.conns.values()) if (conn.actorId === actorId) conn.peer.send(text);

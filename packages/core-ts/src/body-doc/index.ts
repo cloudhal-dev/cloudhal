@@ -53,11 +53,13 @@ export { RefusalStreaks } from "./collab/fairness.ts";
 export {
   BODY_MAX_BLOCKS,
   BODY_MAX_CHARS,
+  freshBodyVersion,
   MAX_BATCH_BYTES,
   MAX_BATCH_STEPS,
   REFUSAL_STREAK,
 } from "./collab/limits.ts";
 export { type LoadBody, loadBodyAuthority } from "./collab/load.ts";
+export { nameSteps } from "./collab/naming.ts";
 export type { BlockProvenance } from "./collab/provenance.ts";
 export {
   type AcceptStep,
@@ -69,6 +71,7 @@ export {
   rebaseLocal,
 } from "./collab/rebase.ts";
 export { type BatchLimits, batchLength } from "./collab/split.ts";
+export { stepsFromJSON } from "./collab/steps-json.ts";
 export {
   isLossy,
   type MarkdownUnit,

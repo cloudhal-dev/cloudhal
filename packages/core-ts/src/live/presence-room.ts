@@ -21,6 +21,7 @@ import type {
   LivePresence,
   LivePresenceDeltaFrame,
   LivePresenceFrame,
+  LiveStepsFrame,
   LiveWelcomeFrame,
 } from "@cloudhal/core-contracts";
 import { DeltaQueue } from "./deltas.ts";
@@ -33,12 +34,7 @@ import {
   sameLocator,
   shownActivity,
 } from "./entry.ts";
-import {
-  type FrameProblem,
-  isEditFrame,
-  type LiveClaimClientFrame,
-  parseClientFrame,
-} from "./frames.ts";
+import { type FrameProblem, type LiveClaimClientFrame, parseClientFrame } from "./frames.ts";
 import { PERSON_REMOVE_MS, PRESENCE_GAP_MS } from "./limits.ts";
 import { type NodeRollup, nodeLevel, RollupSchedule } from "./rollup.ts";
 import { groupByRun, type LiveRun, type PresenceGroups } from "./runs.ts";
@@ -53,27 +49,26 @@ export interface PresenceRoomOptions {
   version?: () => number | undefined;
 }
 
-/** Why a client frame changed nothing. `not_yet`: an edit frame no room acts on yet (`steps`). */
-export type RoomProblem =
-  | FrameProblem
-  | "not_joined"
-  | "wrong_node"
-  | "server_activity"
-  | "not_yet";
+/** Why a client frame changed nothing. */
+export type RoomProblem = FrameProblem | "not_joined" | "wrong_node" | "server_activity";
 
 /**
  * A frame read. `claim` is a phase B frame (`claim`, `release`, `takeover`, `stop`) for the
- * runtime's `Coordination`, `field` a `fieldSet` (phase C4a) and `patch` a page `patch` (phase
- * C4b) for the runtime's room writes, which take them only from an edit connection at
- * `coordination`: presence only counts any of them as a heartbeat.
+ * runtime's `Coordination`, `field` a `fieldSet` (phase C4a), `patch` a page `patch` (phase C4b)
+ * and `steps` a batch of body steps (phase D3) for the runtime's room writes, which take them only
+ * from an edit connection at `coordination` (`steps` at `bodies`): presence only counts any of
+ * them as a heartbeat. A `hello` comes back with its `welcome` (`reply`), for a body room's
+ * `bodyVersion`.
  */
 export type ReceiveResult =
   | {
       ok: true;
       reply?: LiveWelcomeFrame;
+      hello?: LiveHelloFrame;
       claim?: LiveClaimClientFrame;
       field?: LiveFieldSetFrame;
       patch?: LivePatchFrame;
+      steps?: LiveStepsFrame;
     }
   | { ok: false; problem: RoomProblem };
 
@@ -186,9 +181,8 @@ export class PresenceRoom {
 
   /**
    * One client frame, as text or parsed JSON. `hello` is answered with a `welcome`; the claim
-   * frames are handed back (`claim`) for the runtime's `Coordination`, and `fieldSet` (`field`)
-   * and `patch` (`patch`) for its room writes. Phase D's `steps` answer `not_yet` until a room
-   * holds bodies.
+   * frames are handed back (`claim`) for the runtime's `Coordination`, and `fieldSet` (`field`),
+   * `patch` (`patch`) and `steps` (`steps`) for its room writes.
    */
   receive(connId: string, input: unknown): ReceiveResult {
     const conn = this.#conns.get(connId);
@@ -197,10 +191,10 @@ export class PresenceRoom {
     if (!parsed.ok) return parsed;
     this.heard(connId);
     const frame = parsed.frame;
-    if (frame.kind === "hello") return { ok: true, reply: this.welcome(frame) };
+    if (frame.kind === "hello") return { ok: true, reply: this.welcome(frame), hello: frame };
     if (frame.kind === "fieldSet") return { ok: true, field: frame };
     if (frame.kind === "patch") return { ok: true, patch: frame };
-    if (isEditFrame(frame)) return { ok: false, problem: "not_yet" };
+    if (frame.kind === "steps") return { ok: true, steps: frame };
     if (frame.kind !== "presence") return { ok: true, claim: frame };
     if (!this.#isHere(frame.at)) return { ok: false, problem: "wrong_node" };
     if (frame.activity === "stalled") return { ok: false, problem: "server_activity" };

@@ -34,8 +34,20 @@ export const FIELD_SET_OP = "field_set";
  */
 export const PAGE_PATCH_OP = "page_patch";
 
-/** What one logged op ran: a room-sequenced tool, a person's field set or page patch. */
-export type LoggedTool = RoomWriteTool | typeof FIELD_SET_OP | typeof PAGE_PATCH_OP;
+/**
+ * A batch of body steps (§4, phase D3) as the op log keeps it: `args` is `{steps, clientId,
+ * batchId}` (`steps`: the batch as the room committed it, after rebase, never empty) and, for the
+ * room's own naming steps after a checkpoint, `carry: true`. The log keeps them in commit order, so
+ * a room rebuilt from its storage commits them again on the body it checkpointed.
+ */
+export const BODY_STEPS_OP = "body_steps";
+
+/** What one logged op ran: a room-sequenced tool, a person's field set, page patch or body steps. */
+export type LoggedTool =
+  | RoomWriteTool
+  | typeof FIELD_SET_OP
+  | typeof PAGE_PATCH_OP
+  | typeof BODY_STEPS_OP;
 
 /** Who writes, as the policy engine decided the call: the room runs the per-op checks as it. */
 export interface RoomWriter {
