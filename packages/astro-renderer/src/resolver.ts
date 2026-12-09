@@ -12,6 +12,7 @@
  */
 import type { Site } from "@cloudhal/core-contracts";
 import { type SiteGraphStore, verifyPreviewToken } from "@cloudhal/core-ts";
+import type { LoadBudget } from "./load-budget.ts";
 import { type GraphSource, LiveSource, SnapshotSource } from "./source.ts";
 
 export const PREVIEW_PARAM = "cloudhal-preview";
@@ -56,6 +57,8 @@ export interface SiteResolverOptions {
    * it, the published snapshot gets a bundle the first time it renders without one.
    */
   persistBundle?: ((task: Promise<unknown>) => void) | undefined;
+  /** Bounds each snapshot's first body read (#642); the Site Worker passes `SITE_WORKER_LOAD_BUDGET`. */
+  loadBudget?: LoadBudget | undefined;
   now?: () => number;
 }
 
@@ -78,6 +81,7 @@ export class SiteResolver {
     now: () => number;
     previewSecret?: string;
     persistBundle?: (task: Promise<unknown>) => void;
+    loadBudget?: LoadBudget;
   };
   #pointer: { site: Site; at: number } | undefined;
   readonly #snapshots = new Map<string, Promise<SnapshotSource>>();
@@ -92,6 +96,7 @@ export class SiteResolver {
       now: options.now ?? Date.now,
       ...(options.previewSecret ? { previewSecret: options.previewSecret } : {}),
       ...(options.persistBundle ? { persistBundle: options.persistBundle } : {}),
+      ...(options.loadBudget ? { loadBudget: options.loadBudget } : {}),
     };
   }
 
@@ -135,7 +140,7 @@ export class SiteResolver {
       this.#snapshots.set(id, entry);
       return entry;
     }
-    entry = SnapshotSource.open(this.#o.store, id);
+    entry = SnapshotSource.open(this.#o.store, id, { budget: this.#o.loadBudget });
     entry.catch(() => this.#snapshots.delete(id));
     this.#snapshots.set(id, entry);
     while (this.#snapshots.size > this.#o.snapshotCacheSize) {
