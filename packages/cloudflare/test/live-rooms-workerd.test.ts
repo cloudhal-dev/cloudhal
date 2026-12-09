@@ -577,6 +577,8 @@ describe("live rooms on workerd (RFC-0058 A4)", () => {
     // Two people and an agent, all from version 0, on different components: no 409.
     patch(ada.c, 0, [setText(0, 0, "A0 by Ada")]);
     patch(bob.c, 0, [setText(1, 0, "B0 by Bob")]);
+    // Both sockets' patches are in the room before the agent's request (a separate connection).
+    for (const rev of [1, 2]) await ada.c.next(patched(rev));
     const agent: LiveActor = { ...person("key_01J0EF56GL", "Writer"), kind: "agent" };
     const res = await harness.fetch(`${ORIGIN}/room/write?${q}`, {
       method: "POST",
