@@ -123,6 +123,15 @@
     "refused": "{code, select, structure_changed {변경하는 동안 누군가 이 부분을 삭제하거나 옮겼습니다.} claimed {다른 사람이 이 부분에서 작업 중입니다.} catalog_unsupported {사이트 테마에서 이것을 표시할 수 없습니다.} unknown_component {사이트 테마에 이 컴포넌트가 없습니다.} missing_scope {이 작업을 하려면 양식 변경 권한이 필요합니다.} captions_missing {이곳의 동영상에는 이 페이지 언어의 자막이 필요합니다.} invalid {이 변경 사항은 페이지를 유효하지 않게 만듭니다.} other {라이브 룸이 이 변경 사항을 받아들이지 않았습니다.}}",
     "dismiss": "닫기"
   },
+  "body": {
+    "refusedTitle": "본문 변경 사항이 유지되지 않았습니다",
+    "refused": "{code, select, claimed {다른 사람이 본문의 이 부분에서 작업 중입니다.} too_large {이 변경 사항은 한 번에 보내기에 너무 큽니다. 더 작은 부분으로 나누어 진행하세요.} conflict {Markdown에서 편집하는 동안 다른 사람이 본문의 같은 부분을 변경했습니다. 이제 본문에 그 변경 사항이 표시됩니다.} missing_scope {이 작업을 하려면 양식을 변경할 권한이 필요합니다.} catalog_unsupported {사이트 테마에서 이것을 표시할 수 없습니다.} unknown_component {사이트 테마에 이 컴포넌트가 없습니다.} captions_missing {여기 있는 동영상에 이 글의 언어로 된 자막이 필요합니다.} invalid {이 변경 사항으로 본문이 유효하지 않게 됩니다.} other {라이브 룸이 이 변경 사항을 받아들이지 않았습니다.}}",
+    "refusedMark": "이 변경 사항은 유지되지 않았습니다",
+    "saveRefusedTitle": "본문이 저장되지 않고 있습니다",
+    "saveRefused": "라이브 룸은 모든 변경 사항을 유지하고 다시 저장을 시도하지만, 마지막 저장이 거부되었습니다. 사이트가 저장할 수 없는 블록이 본문에 있는지 확인하세요.",
+    "recoverySaved": "본문이 복구 리비전 {rev}(으)로 저장되었습니다",
+    "recoveryHint": "최근 저장이 거부되어 룸이 변경 사항을 리비전으로 보관했습니다."
+  },
   "notices": {
     "taken_over": "{name}이(가) 내 선점을 넘겨받았습니다",
     "claim_expired": "한동안 활동이 없어 선점이 종료되었습니다",

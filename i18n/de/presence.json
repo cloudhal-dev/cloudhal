@@ -123,6 +123,15 @@
     "refused": "{code, select, structure_changed {Jemand hat diesen Teil entfernt oder verschoben, während du ihn geändert hast.} claimed {Jemand anderes arbeitet an diesem Teil.} catalog_unsupported {Das Theme der Website kann das nicht anzeigen.} unknown_component {Das Theme der Website hat diese Komponente nicht.} missing_scope {Dafür brauchst du die Berechtigung, Formulare zu ändern.} captions_missing {Ein Video hier braucht Untertitel in der Sprache dieser Seite.} invalid {Durch diese Änderung wäre die Seite ungültig.} other {Der Live-Raum hat diese Änderung nicht übernommen.}}",
     "dismiss": "Schließen"
   },
+  "body": {
+    "refusedTitle": "Deine Änderung am Inhalt wurde nicht übernommen",
+    "refused": "{code, select, claimed {Jemand anderes arbeitet an diesem Teil des Inhalts.} too_large {Diese Änderung ist zu groß, um sie auf einmal zu senden. Nimm sie in kleineren Teilen vor.} conflict {Jemand hat denselben Teil des Inhalts geändert, während du ihn in Markdown bearbeitet hast. Der Inhalt zeigt jetzt seine Änderung.} missing_scope {Dafür brauchst du die Berechtigung, Formulare zu ändern.} catalog_unsupported {Das Theme der Website kann das nicht anzeigen.} unknown_component {Das Theme der Website hat diese Komponente nicht.} captions_missing {Ein Video hier braucht Untertitel in der Sprache dieses Artikels.} invalid {Durch diese Änderung wäre der Inhalt ungültig.} other {Der Live-Raum hat diese Änderung nicht übernommen.}}",
+    "refusedMark": "Diese Änderung wurde nicht übernommen",
+    "saveRefusedTitle": "Der Inhalt wird nicht gespeichert",
+    "saveRefused": "Der Live-Raum behält jede Änderung und versucht erneut zu speichern, aber das letzte Speichern wurde abgelehnt. Prüfe den Inhalt auf einen Block, den die Website nicht speichern kann.",
+    "recoverySaved": "Der Inhalt wurde als Wiederherstellungsrevision {rev} gespeichert",
+    "recoveryHint": "Die letzten Speicherversuche wurden abgelehnt, deshalb hat der Raum deine Änderungen als Revision behalten."
+  },
   "notices": {
     "taken_over": "{name} hat deinen Claim übernommen",
     "claim_expired": "Dein Claim ist nach einer Weile ohne Aktivität abgelaufen",

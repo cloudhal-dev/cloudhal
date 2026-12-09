@@ -123,6 +123,15 @@
     "refused": "{code, select, structure_changed {Någon tog bort eller flyttade den här delen medan du ändrade den.} claimed {Någon annan arbetar med den här delen.} catalog_unsupported {Webbplatsens tema kan inte visa det här.} unknown_component {Webbplatsens tema har inte den här komponenten.} missing_scope {Du behöver behörighet att ändra formulär för att göra det här.} captions_missing {En video här behöver undertexter på den här sidans språk.} invalid {Ändringen skulle göra sidan ogiltig.} other {Liverummet tog inte emot ändringen.}}",
     "dismiss": "Stäng"
   },
+  "body": {
+    "refusedTitle": "Din ändring i brödtexten sparades inte",
+    "refused": "{code, select, claimed {Någon annan arbetar med den här delen av brödtexten.} too_large {Ändringen är för stor för att skickas på en gång. Gör den i mindre delar.} conflict {Någon ändrade samma del av brödtexten medan du redigerade den i Markdown. Brödtexten visar nu deras ändring.} missing_scope {Du behöver behörighet att ändra formulär för att göra det här.} catalog_unsupported {Webbplatsens tema kan inte visa det här.} unknown_component {Webbplatsens tema har inte den här komponenten.} captions_missing {En video här behöver undertexter på artikelns språk.} invalid {Ändringen skulle göra brödtexten ogiltig.} other {Liverummet tog inte emot ändringen.}}",
+    "refusedMark": "Ändringen sparades inte",
+    "saveRefusedTitle": "Brödtexten sparas inte",
+    "saveRefused": "Liverummet behåller varje ändring och försöker spara igen, men den senaste sparningen nekades. Kontrollera om brödtexten har ett block som webbplatsen inte kan lagra.",
+    "recoverySaved": "Brödtexten sparades som återställningsrevision {rev}",
+    "recoveryHint": "De senaste sparningarna nekades, så rummet behöll dina ändringar som en revision."
+  },
   "notices": {
     "taken_over": "{name} tog över ditt anspråk",
     "claim_expired": "Ditt anspråk upphörde efter en tids inaktivitet",

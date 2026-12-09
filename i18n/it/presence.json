@@ -123,6 +123,15 @@
     "refused": "{code, select, structure_changed {Qualcuno ha rimosso o spostato questa parte mentre la modificavi.} claimed {Qualcun altro sta lavorando su questa parte.} catalog_unsupported {Il tema del sito non può mostrare questo.} unknown_component {Il tema del sito non ha questo componente.} missing_scope {Per farlo ti serve il permesso di modificare i moduli.} captions_missing {Un video qui ha bisogno dei sottotitoli nella lingua di questa pagina.} invalid {Questa modifica renderebbe la pagina non valida.} other {La stanza live non ha accettato questa modifica.}}",
     "dismiss": "Chiudi"
   },
+  "body": {
+    "refusedTitle": "La tua modifica al corpo non è stata mantenuta",
+    "refused": "{code, select, claimed {Qualcun altro sta lavorando su questa parte del corpo.} too_large {Questa modifica è troppo grande per essere inviata in una volta. Falla in parti più piccole.} conflict {Qualcuno ha cambiato la stessa parte del corpo mentre la modificavi in Markdown. Il corpo ora mostra la sua modifica.} missing_scope {Ti serve il permesso di modificare i moduli per farlo.} catalog_unsupported {Il tema del sito non può mostrare questo.} unknown_component {Il tema del sito non ha questo componente.} captions_missing {Un video qui ha bisogno di sottotitoli nella lingua di questo articolo.} invalid {Questa modifica renderebbe il corpo non valido.} other {La stanza live non ha accettato questa modifica.}}",
+    "refusedMark": "Questa modifica non è stata mantenuta",
+    "saveRefusedTitle": "Il corpo non viene salvato",
+    "saveRefused": "La stanza live mantiene ogni modifica e riprova a salvare, ma l’ultimo salvataggio è stato rifiutato. Controlla se il corpo contiene un blocco che il sito non può memorizzare.",
+    "recoverySaved": "Il corpo è stato salvato come revisione di recupero {rev}",
+    "recoveryHint": "I suoi ultimi salvataggi sono stati rifiutati, quindi la stanza ha conservato le tue modifiche come revisione."
+  },
   "notices": {
     "taken_over": "{name} ha rilevato la tua prenotazione",
     "claim_expired": "La tua prenotazione è terminata dopo un periodo senza attività",

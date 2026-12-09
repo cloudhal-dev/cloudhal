@@ -123,6 +123,15 @@
     "refused": "{code, select, structure_changed {Quelqu’un a supprimé ou déplacé cette partie pendant que vous la modifiiez.} claimed {Quelqu’un d’autre travaille sur cette partie.} catalog_unsupported {Le thème du site ne peut pas afficher ceci.} unknown_component {Le thème du site ne dispose pas de ce composant.} missing_scope {Il vous faut l’autorisation de modifier les formulaires pour faire ceci.} captions_missing {Une vidéo ici a besoin de sous-titres dans la langue de cette page.} invalid {Cette modification rendrait la page non valide.} other {La salle en direct n’a pas pris cette modification.}}",
     "dismiss": "Fermer"
   },
+  "body": {
+    "refusedTitle": "Ta modification du corps n’a pas été conservée",
+    "refused": "{code, select, claimed {Quelqu’un d’autre travaille sur cette partie du corps.} too_large {Cette modification est trop volumineuse pour être envoyée d’un coup. Fais-la en plusieurs parties.} conflict {Quelqu’un a modifié la même partie du corps pendant que tu la modifiais en Markdown. Le corps affiche maintenant sa modification.} missing_scope {Tu as besoin de l’autorisation de modifier les formulaires pour faire cela.} catalog_unsupported {Le thème du site ne peut pas afficher ceci.} unknown_component {Le thème du site n’a pas ce composant.} captions_missing {Une vidéo ici a besoin de sous-titres dans la langue de cet article.} invalid {Cette modification rendrait le corps invalide.} other {La salle en direct n’a pas pris cette modification.}}",
+    "refusedMark": "Cette modification n’a pas été conservée",
+    "saveRefusedTitle": "Le corps n’est pas enregistré",
+    "saveRefused": "La salle en direct conserve chaque modification et réessaie d’enregistrer, mais le dernier enregistrement a été refusé. Vérifie si le corps contient un bloc que le site ne peut pas stocker.",
+    "recoverySaved": "Le corps a été enregistré comme révision de récupération {rev}",
+    "recoveryHint": "Ses derniers enregistrements ont été refusés, la salle a donc conservé tes modifications dans une révision."
+  },
   "notices": {
     "taken_over": "{name} a repris votre réservation",
     "claim_expired": "Votre réservation a pris fin après un moment sans activité",

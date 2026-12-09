@@ -123,6 +123,15 @@
     "refused": "{code, select, structure_changed {Someone removed or moved this part while you were changing it.} claimed {Someone else is working on this part.} catalog_unsupported {The site's theme can't show this.} unknown_component {The site's theme doesn't have this component.} missing_scope {You need permission to change forms to do this.} captions_missing {A video here needs captions in this page's language.} invalid {This change would leave the page invalid.} other {The live room didn't take this change.}}",
     "dismiss": "Dismiss"
   },
+  "body": {
+    "refusedTitle": "Your change to the body wasn't kept",
+    "refused": "{code, select, claimed {Someone else is working on this part of the body.} too_large {This change is too large to send at once. Make it in smaller parts.} conflict {Someone changed the same part of the body while you were editing it in Markdown. The body now shows their change.} missing_scope {You need permission to change forms to do this.} catalog_unsupported {The site's theme can't show this.} unknown_component {The site's theme doesn't have this component.} captions_missing {A video here needs captions in this article's language.} invalid {This change would leave the body invalid.} other {The live room didn't take this change.}}",
+    "refusedMark": "This change wasn't kept",
+    "saveRefusedTitle": "The body isn't being saved",
+    "saveRefused": "The live room keeps every change and tries to save again, but the last save was refused. Check the body for a block the site can't store.",
+    "recoverySaved": "The body was saved as recovery revision {rev}",
+    "recoveryHint": "Its last saves were refused, so the room kept your changes as a revision."
+  },
   "notices": {
     "taken_over": "{name} took over your claim",
     "claim_expired": "Your claim ended after a while without activity",

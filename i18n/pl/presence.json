@@ -123,6 +123,15 @@
     "refused": "{code, select, structure_changed {Ktoś usunął lub przeniósł tę część, gdy ją zmieniałeś(-aś).} claimed {Ktoś inny pracuje nad tą częścią.} catalog_unsupported {Motyw witryny nie może tego wyświetlić.} unknown_component {Motyw witryny nie ma tego komponentu.} missing_scope {Aby to zrobić, potrzebujesz uprawnień do zmiany formularzy.} captions_missing {Film tutaj potrzebuje napisów w języku tej strony.} invalid {Ta zmiana uczyniłaby stronę nieprawidłową.} other {Pokój na żywo nie przyjął tej zmiany.}}",
     "dismiss": "Zamknij"
   },
+  "body": {
+    "refusedTitle": "Twoja zmiana w treści nie została zachowana",
+    "refused": "{code, select, claimed {Ktoś inny pracuje nad tą częścią treści.} too_large {Ta zmiana jest zbyt duża, by wysłać ją naraz. Wprowadź ją w mniejszych częściach.} conflict {Ktoś zmienił tę samą część treści, gdy edytowałeś ją w Markdown. Treść pokazuje teraz jego zmianę.} missing_scope {Aby to zrobić, potrzebujesz uprawnienia do zmiany formularzy.} catalog_unsupported {Motyw witryny nie może tego wyświetlić.} unknown_component {Motyw witryny nie ma tego komponentu.} captions_missing {Wideo tutaj potrzebuje napisów w języku tego artykułu.} invalid {Ta zmiana uczyniłaby treść nieprawidłową.} other {Pokój na żywo nie przyjął tej zmiany.}}",
+    "refusedMark": "Ta zmiana nie została zachowana",
+    "saveRefusedTitle": "Treść nie jest zapisywana",
+    "saveRefused": "Pokój na żywo zachowuje każdą zmianę i próbuje zapisać ponownie, ale ostatni zapis został odrzucony. Sprawdź, czy w treści nie ma bloku, którego witryna nie może przechować.",
+    "recoverySaved": "Treść zapisano jako wersję odzyskiwania {rev}",
+    "recoveryHint": "Ostatnie zapisy zostały odrzucone, więc pokój zachował twoje zmiany jako wersję."
+  },
   "notices": {
     "taken_over": "Twoja rezerwacja została przejęta przez: {name}",
     "claim_expired": "Twoja rezerwacja wygasła po okresie bezczynności",
