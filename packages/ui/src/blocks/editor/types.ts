@@ -1,6 +1,7 @@
 /** The markdown editor's public types: labels, props, the AI selection, picked images. */
 import type { ReactNode } from "react";
 import type { EditorBlocks } from "./directives.tsx";
+import type { LiveBodyHost } from "./live-body.ts";
 
 /** Every word the editor shows; Studio passes them through `useT()`. */
 export interface MarkdownEditorLabels {
@@ -132,4 +133,10 @@ export interface MarkdownEditorProps {
    * in a frame without scripts), or `undefined` to show only its code.
    */
   previewSource?: (markdown: string) => Promise<string | undefined>;
+  /**
+   * A live body (RFC-0058 phase D5): the editor edits through the host's room (steps up, others'
+   * steps down, its own undo) instead of handing `onChange` a body to save. `onChange` still
+   * reports the markdown as it is. Without it the editor works as before.
+   */
+  live?: LiveBodyHost;
 }

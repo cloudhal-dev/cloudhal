@@ -143,6 +143,8 @@ export interface LiveRoomState extends LiveSnapshot {
   send: (frame: { kind: string } & Record<string, unknown>) => boolean;
   /** Joins again from scratch (a client that lost track of the document). */
   resync: () => void;
+  /** Adds to every `hello` (phase D: the body's `bodyVersion`); returns the removal. */
+  onHello: (part: () => Record<string, unknown>) => () => void;
 }
 
 const noEvents = () => () => {};
@@ -181,6 +183,7 @@ export function useLiveRoom(
     release,
     onEvent: conn?.onEvent ?? noEvents,
     onDoc: conn?.onDoc ?? noEvents,
+    onHello: conn?.onHello ?? noEvents,
     send: conn ? send : noSend,
     resync: conn ? resync : noResync,
   };

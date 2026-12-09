@@ -5,7 +5,6 @@ import {
   DropdownMenu,
   type ImagePreviewStatus,
   InlineCopyText,
-  InputArea,
   LayerCard,
   PageLayout,
   SectionCard,
@@ -20,10 +19,9 @@ import { useEffect, useState } from "react";
 import { ArticleCorrectionsCard } from "../components/ArticleCorrections.tsx";
 import { ArticleTermsCard } from "../components/ArticleTerms.tsx";
 import { ArticleReachCards } from "../components/article-editor/ArticleAside.tsx";
+import { ArticleBodyField } from "../components/article-editor/ArticleBodyField.tsx";
 import { ArticleMainCard } from "../components/article-editor/ArticleMainCard.tsx";
 import { useArticleLive } from "../components/article-editor/useArticleLive.ts";
-import { BodyEditor } from "../components/BodyEditor.tsx";
-import { BodyProposals } from "../components/BodyProposals.tsx";
 import { BrokenBlocksBanner } from "../components/BrokenBlocks.tsx";
 import { SiteCrumbs } from "../components/Crumbs.tsx";
 import { DraftEditorPreview } from "../components/DraftPreview.tsx";
@@ -73,6 +71,8 @@ import { useEditorPresence } from "../lib/use-live.ts";
 import { setOptional } from "../lib/util.ts";
 
 /** A copy of the article as a new draft with a free slug (no empty repeater item, RFC-0045 §1). */
+const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
 export function duplicateOf(
   draft: ContentEntry,
   t: ReturnType<typeof useT>,
@@ -96,8 +96,6 @@ export function duplicateOf(
     ...(entry.metadata ? { metadata: entry.metadata } : {}),
   };
 }
-
-const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 /** What is sent: the cover image's fields trimmed, and no empty repeater item (RFC-0045 §1). */
 function forSave(draft: ContentEntry, site: Site | undefined): ContentEntry {
@@ -328,7 +326,6 @@ export function ArticleEditorPage() {
     ? undefined
     : ["draft", "review"];
   const title = draft.title || t("articles.untitled");
-  const words = wordCount(draft.body.value);
   const details = detailRows(t, draft);
   const editorError =
     (isScheduleError(save.error) ? undefined : save.error) ?? remove.error ?? duplicate.error;
@@ -465,51 +462,26 @@ export function ArticleEditorPage() {
                 title={t("editor.bodyTitle")}
                 actions={
                   <Text variant="secondary" size="sm" as="span">
-                    {t("editor.markdown")} · {t("editor.words", { count: words })}
+                    {t("editor.markdown")} ·{" "}
+                    {t("editor.words", { count: wordCount(draft.body.value) })}
                   </Text>
                 }
               >
-                <div className="contents" data-live-field="body">
-                  {draft.body.format === "markdown" && (
-                    <BodyProposals
-                      siteId={siteId}
-                      nodeId={draft.id}
-                      dirty={dirty}
-                      readOnly={readOnlyReason !== undefined || locked}
-                      onDecided={() => query.refetch()}
-                    />
-                  )}
-                  {draft.body.format === "markdown" ? (
-                    <BodyEditor
-                      siteId={siteId}
-                      defaultLocale={site.data?.defaultLocale ?? draft.locale}
-                      host={host}
-                      nodeId={draft.id}
-                      pageLocale={draft.locale}
-                      value={draft.body.value}
-                      onChange={(v) => set("body", { ...draft.body, value: v })}
-                      readOnly={readOnlyReason !== undefined || locked}
-                      focusSave={{
-                        dirty,
-                        saving: save.isPending,
-                        disabled: readOnlyReason !== undefined || locked,
-                        onSave: () => {
-                          if (valid()) save.mutate(draft);
-                        },
-                      }}
-                    />
-                  ) : (
-                    <InputArea
-                      aria-label={t("editor.body")}
-                      value={draft.body.value}
-                      onValueChange={(v) => set("body", { ...draft.body, value: v })}
-                      autoResize
-                      minRows={12}
-                      maxRows={32}
-                      className="w-full font-mono"
-                    />
-                  )}
-                </div>
+                <ArticleBodyField
+                  siteId={siteId}
+                  entry={draft}
+                  host={host}
+                  defaultLocale={site.data?.defaultLocale ?? draft.locale}
+                  dirty={dirty}
+                  saving={save.isPending}
+                  readOnly={readOnlyReason !== undefined || locked}
+                  live={doc.body}
+                  onChange={(body) => set("body", body)}
+                  onSave={() => {
+                    if (valid()) save.mutate(draft);
+                  }}
+                  onDecided={() => query.refetch()}
+                />
               </SectionCard>
               <ArticleCorrectionsCard
                 entry={draft}

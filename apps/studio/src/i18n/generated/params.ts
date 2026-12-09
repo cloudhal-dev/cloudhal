@@ -676,6 +676,8 @@ export interface MessageParams {
   "playground.description": { count: number };
   "presence.agent": { name: string | number; principal: string | number; mode: string | number; activity: string | number };
   "presence.agentNoPrincipal": { name: string | number; mode: string | number; activity: string | number };
+  "presence.body.recoverySaved": { rev: string | number };
+  "presence.body.refused": { code: "claimed" | "too_large" | "conflict" | "missing_scope" | "catalog_unsupported" | "unknown_component" | "captions_missing" | "invalid" };
   "presence.claims.andMore": { first: string | number; count: number };
   "presence.claims.detail": { name: string | number; mode: "exclusive" | "soft"; where: string | number };
   "presence.claims.field": { field: string | number };

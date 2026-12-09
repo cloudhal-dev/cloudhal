@@ -27,6 +27,14 @@ export function liveAtLeast(level: string | undefined, wanted: LiveLevel): boole
   return (at < 0 ? LIVE_ORDER.length : at) >= LIVE_ORDER.indexOf(wanted);
 }
 
+/**
+ * Whether the site's level carries live bodies (phase D's `bodies`): a level this Studio's settings
+ * do not offer yet (`bodies` opens in phase D7), which `liveAtLeast` reads as above all it knows.
+ */
+export function liveBodies(level: string | undefined): boolean {
+  return level !== undefined && !LIVE_ORDER.includes(level);
+}
+
 /** What Stop ended: the run and its child runs, and how many session runs it stopped. */
 export interface StoppedRun {
   runId: string;

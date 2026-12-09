@@ -43,44 +43,34 @@ const SourceEditor = lazy(() =>
  * - `/` opens a menu of blocks, a selection gets a small formatting toolbar, pasted markdown
  *   arrives as blocks, and Markdown mode is CodeMirror (loaded on first use).
  */
-export function MarkdownEditor({
-  value,
-  onChange,
-  label,
-  labels,
-  placeholder,
-  resolveSrc,
-  defaultMode = "rich",
-  size = "base",
-  readOnly = false,
-  className,
-  onPickImage,
-  locale = "en",
-  onAskAi,
-  blocks,
-  focusActions,
-  previewSource,
-}: MarkdownEditorProps) {
+export function MarkdownEditor(props: MarkdownEditorProps) {
+  const {
+    value,
+    onChange,
+    label,
+    labels,
+    placeholder,
+    defaultMode = "rich",
+    size = "base",
+    readOnly = false,
+    className,
+    onPickImage,
+    locale = "en",
+    onAskAi,
+    blocks,
+    focusActions,
+  } = props;
   const [mode, setMode] = useState<MarkdownEditorMode>(defaultMode);
   const [spotlight, setSpotlight] = useState(readSpotlight);
   const rootRef = useRef<HTMLDivElement>(null);
   // The text a source block asked to open in Markdown mode (selected there once).
   const [sourceFocus, setSourceFocus] = useState<string | undefined>();
   const [slash, setSlash] = useState<SlashState | null>(null);
-  const { editor, editorRef, codec, insertImage, askRef } = useMarkdownTiptap({
-    value,
-    onChange,
-    label,
-    labels,
-    placeholder,
-    resolveSrc,
+  const { editor, editorRef, codec, insertImage, askRef, liveBody } = useMarkdownTiptap({
+    ...props,
     size,
     readOnly,
-    onPickImage,
     locale,
-    onAskAi,
-    blocks,
-    previewSource,
     setMode,
     setSourceFocus,
     setSlash,
@@ -223,7 +213,7 @@ export function MarkdownEditor({
         >
           <SourceEditor
             value={value}
-            onChange={onChange}
+            onChange={liveBody.onSource}
             label={label}
             readOnly={readOnly}
             minRows={size === "sm" ? 6 : 12}

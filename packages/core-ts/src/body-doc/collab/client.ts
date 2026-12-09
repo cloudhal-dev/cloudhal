@@ -15,9 +15,17 @@
  * `unconfirmed`, `apply`, `send`, or its own answer), not per frame: others' steps only move
  * `confirmed` and wait in `#incoming`. Frames received between two reads cost one rebase, not one
  * each (#561), and the result is the same, since the rebase is a function of the steps since base.
+ *
+ * An editor that shows the client's document keeps its own copy (ProseMirror's state, with its
+ * selection and undo history). With `record` the client keeps every change it makes to its document
+ * other than a local edit (`takeRebases`): the steps from the old document to the new, in
+ * prosemirror-collab's shape (the unconfirmed steps inverted, the committed ones, the unconfirmed
+ * ones again), with the pairs that mirror each other, so the editor replays them as one transaction
+ * and `prosemirror-history` maps the person's own undo steps through them (phase D5).
  */
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
-import { Step, type StepMap } from "@tiptap/pm/transform";
+import { Mapping, Step, type StepMap } from "@tiptap/pm/transform";
+import { stepRange } from "../blocks.ts";
 import type { BatchAnswer, StepBatch } from "./authority.ts";
 import { type Rebaseable, rebaseable, rebaseBatch, rebaseLocal } from "./rebase.ts";
 import { type BatchLimits, batchLength } from "./split.ts";
@@ -42,6 +50,27 @@ export interface ClientStats {
   dropped: number;
   /** Own batches the room committed differently from what this client showed (gate 7). */
   mismatches: number;
+}
+
+/**
+ * One change the client made to its document other than a local edit (with `record`): an answer to
+ * its batch, or steps others committed. Applying `steps` in order to the document as it was gives
+ * the client's document now.
+ */
+export interface ClientRebase {
+  /** The unconfirmed steps inverted (last first), then the committed steps, then the kept ones. */
+  steps: Step[];
+  /** Index pairs in `steps`: an inverted step and the step that applies it again (a `Mapping` mirror). */
+  mirrors: [number, number][];
+  /** How many unconfirmed steps were inverted first (`prosemirror-history`'s `rebased`). */
+  rebased: number;
+  /**
+   * The answer to this client's batch refused its suffix: how many steps, and where the first of
+   * them was in the document before this rebase (it is gone after).
+   */
+  refused?: { count: number; at: number };
+  /** Local steps that stopped applying and were dropped. */
+  dropped: number;
 }
 
 interface InFlight {
@@ -70,6 +99,8 @@ export interface CommitClientOptions {
   normalize?: (doc: PMNode) => readonly Step[];
   /** How large one batch may be (default: the frame's 1,000 steps and 256 KiB). */
   batch?: BatchLimits;
+  /** Keep every rebase of the document for `takeRebases` (an editor replays them). */
+  record?: boolean;
 }
 
 /** Fix-up rounds after one local edit, as ProseMirror repeats `appendTransaction`. */
@@ -96,6 +127,7 @@ export class CommitClient {
   /** Steps others committed that `#doc` and the batch in flight do not reflect yet. */
   #incoming: Step[] = [];
   #batches = 0;
+  #rebases: ClientRebase[] = [];
   readonly #session: string;
   readonly #options: CommitClientOptions;
 
@@ -112,6 +144,21 @@ export class CommitClient {
   /** The batch in flight, if any. */
   get inflight(): string | undefined {
     return this.#inflight?.batchId;
+  }
+
+  /** The session part of this client's batch ids (unique per load). */
+  get session(): string {
+    return this.#session;
+  }
+
+  /**
+   * The changes made to the document since the last call (with `record`), oldest first. Read the
+   * document (`doc`) first: the rebase of steps others committed runs then.
+   */
+  takeRebases(): ClientRebase[] {
+    const out = this.#rebases;
+    this.#rebases = [];
+    return out;
   }
 
   /** The document with every unconfirmed step. */
@@ -232,20 +279,59 @@ export class CommitClient {
         (s, i) => JSON.stringify(s.toJSON()) === JSON.stringify(f.view[i]?.step.toJSON()),
       );
     if (!same) this.stats.mismatches++;
+    this.stats.committed += steps.length;
+    this.stats.refused += f.sent.length - steps.length;
+    this.#inflight = undefined;
+    // Committed as shown, whole: the document and the steps after it stay as they are.
+    if (same && steps.length === f.view.length) return;
     const mirrors = new Map(steps.map((_, i) => [i, i] as [number, number]));
+    const unconfirmed = [...f.view, ...this.#pending];
+    const refusedAt =
+      this.#options.record && steps.length < f.view.length
+        ? this.#where(unconfirmed, steps.length)
+        : undefined;
     const rebased = rebaseLocal({
       doc: this.#doc,
-      unconfirmed: [...f.view, ...this.#pending],
+      unconfirmed,
       over: steps,
       mirrors,
       skip: f.view.length,
     });
+    this.#record({ unconfirmed, over: steps, mirrors, kept: rebased.kept, lost: rebased.lost });
+    if (refusedAt !== undefined) {
+      const last = this.#rebases.at(-1) as ClientRebase;
+      last.refused = { count: f.view.length - steps.length, at: refusedAt };
+    }
     this.#doc = rebased.doc;
     this.#pending = rebased.kept.map(({ step, inverted }) => ({ step, inverted }));
-    this.stats.committed += steps.length;
-    this.stats.refused += f.sent.length - steps.length;
     this.stats.dropped += rebased.lost.length;
-    this.#inflight = undefined;
+  }
+
+  /** Where unconfirmed step `k` starts in the client's document (mapped through the ones after). */
+  #where(unconfirmed: readonly Rebaseable[], k: number): number {
+    const range = stepRange((unconfirmed[k] as Rebaseable).step);
+    const mapping = new Mapping(unconfirmed.slice(k + 1).map((r) => r.step.getMap()));
+    return mapping.map(range?.from ?? 0, -1);
+  }
+
+  /** Keeps one rebase for the editor (with `record`): see `ClientRebase`. */
+  #record(input: {
+    unconfirmed: readonly Rebaseable[];
+    over: readonly Step[];
+    mirrors: ReadonlyMap<number, number> | undefined;
+    kept: readonly { step: Step; from: number }[];
+    lost: readonly number[];
+  }): void {
+    if (!this.#options.record) return;
+    const { unconfirmed, over, kept } = input;
+    const n = unconfirmed.length;
+    const steps: Step[] = [];
+    for (let i = n - 1; i >= 0; i--) steps.push((unconfirmed[i] as Rebaseable).inverted);
+    steps.push(...over, ...kept.map((k) => k.step));
+    const mirrors: [number, number][] = [];
+    for (const [j, i] of input.mirrors ?? []) mirrors.push([n - 1 - i, n + j]);
+    for (const [k, { from }] of kept.entries()) mirrors.push([n - 1 - from, n + over.length + k]);
+    this.#rebases.push({ steps, mirrors, rebased: n, dropped: input.lost.length });
   }
 
   /** Steps others committed: show the batch in flight as the room would commit it now. */
@@ -271,6 +357,7 @@ export class CommitClient {
       ...(mirrors ? { mirrors } : {}),
       skip: unconfirmed.length - this.#pending.length,
     });
+    this.#record({ unconfirmed, over, mirrors, kept: rebased.kept, lost: rebased.lost });
     this.#doc = rebased.doc;
     this.#pending = rebased.kept.map(({ step, inverted }) => ({ step, inverted }));
     this.stats.dropped += rebased.lost.length;

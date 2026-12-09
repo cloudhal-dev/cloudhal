@@ -10,6 +10,8 @@ import { hasErrors, SEO_LIMITS, validateCanonical, validateImageRef } from "./se
 
 /** The entry parts live owns (kept from the editor over a stored copy while editing live). */
 export const ENTRY_LIVE_KEYS = ["title", "summary", "fields"] as const;
+/** …and with a live body (phase D5) the body too: the room stores it, a REST save leaves it be. */
+export const ENTRY_BODY_LIVE_KEYS = [...ENTRY_LIVE_KEYS, "body"] as const;
 /** The page parts live owns: title and SEO as fields, sections as patches. */
 export const PAGE_LIVE_KEYS = ["title", "seo", "sections"] as const;
 

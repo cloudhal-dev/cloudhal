@@ -61,7 +61,7 @@
       "lines": 483
     },
     "apps/studio/src/components/BodyEditor.tsx::BodyEditor": {
-      "lines": 214
+      "lines": 166
     },
     "apps/studio/src/components/BuildChat.tsx::BuildChat": {
       "lines": 186
@@ -175,7 +175,7 @@
       "lines": 191
     },
     "apps/studio/src/routes/ArticleEditorPage.tsx::ArticleEditorPage": {
-      "lines": 395
+      "lines": 369
     },
     "apps/studio/src/routes/ArticlesPage.tsx::ArticlesPage": {
       "lines": 192
@@ -552,7 +552,7 @@
       "lines": 169
     },
     "packages/ui/src/blocks/MarkdownEditor.tsx::MarkdownEditor": {
-      "lines": 193
+      "lines": 183
     },
     "packages/ui/src/blocks/MenuTree.tsx::MenuTree": {
       "lines": 426
