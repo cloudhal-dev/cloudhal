@@ -2,7 +2,7 @@
 import type { Section } from "@cloudhal/core-contracts";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
 import { Grid, Input, InputArea, Select } from "@cloudhal/ui";
-import { lazy, Suspense } from "react";
+import { lazy, type ReactNode, Suspense } from "react";
 import { useT } from "../../i18n/index.tsx";
 import { validateImageRef } from "../../lib/seo.ts";
 import { setOptional } from "../../lib/util.ts";
@@ -34,6 +34,7 @@ export function SectionForm({
   blocks,
   readOnly,
   queryIssues = [],
+  marks,
 }: {
   section: Section;
   onChange: (s: Section) => void;
@@ -44,6 +45,8 @@ export function SectionForm({
   readOnly: boolean;
   /** A content list's `invalid_query` issues from the last save (RFC-0042). */
   queryIssues?: readonly { path: string; message: string }[];
+  /** A surface component's page-proposal marks (RFC-0058 C6b), shown on its outline row. */
+  marks?: ((componentId: string) => ReactNode) | undefined;
 }) {
   const t = useT();
   switch (section.kind) {
@@ -55,6 +58,7 @@ export function SectionForm({
           onChange={onChange}
           readOnly={readOnly}
           blocks={blocks}
+          marks={marks}
           buildHref={(componentId) =>
             `/sites/${media.siteId}/pages/${media.nodeId}/build?section=${encodeURIComponent(section.id)}${componentId ? `&component=${encodeURIComponent(componentId)}` : ""}`
           }

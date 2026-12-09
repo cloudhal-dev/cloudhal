@@ -161,6 +161,13 @@ export type {
   RoleChangedNotification,
   StudioNotification,
 } from "./api/notifications.ts";
+export type {
+  PageComponent,
+  PageProposal,
+  PageProposalItem,
+  PageProposalPreview,
+  PageProposalStatus,
+} from "./api/page-proposals.ts";
 export type { Project, ProjectSite } from "./api/projects.ts";
 export type {
   AutomationInput,
@@ -241,6 +248,7 @@ import { liveApi } from "./api/live.ts";
 import { mediaApi } from "./api/media.ts";
 import { menusApi } from "./api/menus.ts";
 import { notificationsApi } from "./api/notifications.ts";
+import { pageProposalsApi } from "./api/page-proposals.ts";
 import { projectsApi } from "./api/projects.ts";
 import { searchApi } from "./api/search.ts";
 import { siteBuildApi } from "./api/site-build.ts";
@@ -272,6 +280,7 @@ export const api = {
   blockTypes: contentApi.blockTypes,
   ai: aiApi,
   proposals: historyApi.proposals,
+  pageProposals: pageProposalsApi,
   snapshots: historyApi.snapshots,
   taxonomies: taxonomyApi.taxonomies,
   terms: taxonomyApi.terms,

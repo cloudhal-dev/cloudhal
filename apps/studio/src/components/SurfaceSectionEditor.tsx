@@ -18,7 +18,7 @@ import {
   type SurfaceOutlineNode,
 } from "@cloudhal/ui";
 import { Sparkle } from "@phosphor-icons/react";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { listOf, type TFunction, useI18n } from "../i18n/index.tsx";
 
 const builtIns = createCatalog();
@@ -134,6 +134,7 @@ export function SurfaceSectionEditor({
   readOnly,
   buildHref,
   blocks,
+  marks,
 }: {
   section: SurfaceSection;
   onChange: (s: SurfaceSection) => void;
@@ -142,6 +143,8 @@ export function SurfaceSectionEditor({
   buildHref: (componentId?: string) => string;
   /** The site's block types (`/block-types`): titles and texts of its theme blocks. */
   blocks?: readonly BlockType[];
+  /** A component's page-proposal marks (RFC-0058 C6b), shown as its row's state. */
+  marks?: ((componentId: string) => ReactNode) | undefined;
 }) {
   const { t, locale } = useI18n();
   const catalog = useMemo(() => siteCatalog(blocks), [blocks]);
@@ -157,10 +160,12 @@ export function SurfaceSectionEditor({
         .map((k) => node(k, next))
         .filter((n): n is SurfaceOutlineNode => n !== undefined);
       const summary = [summaryOf(c, t), motionOf(c)].filter(Boolean).join(" · ");
+      const mark = marks?.(c.id);
       return {
         id: c.id,
         title: titleOf(catalog, c, locale),
         ...(summary ? { summary } : {}),
+        ...(mark ? { status: mark } : {}),
         fields: fieldsOf(catalog, c, locale),
         ...(children.length ? { children } : {}),
       };
@@ -176,11 +181,11 @@ export function SurfaceSectionEditor({
           title: titleOf(catalog, c, locale),
           ...(summary ? { summary } : {}),
           fields: fieldsOf(catalog, c, locale),
-          status: t("editor.surface.notPlaced"),
+          status: marks?.(c.id) ?? t("editor.surface.notPlaced"),
         };
       });
     return [...(root ? [root] : []), ...loose];
-  }, [section, catalog, locale, t]);
+  }, [section, catalog, locale, t, marks]);
 
   const setField = (id: string, prop: string, value: string) =>
     onChange({

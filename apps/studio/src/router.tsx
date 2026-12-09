@@ -110,6 +110,7 @@ const PageEditorPage = lazyRouteComponent(
       "listings",
       "blockHealth",
       "presence",
+      "pageProposals",
     ]),
   "PageEditorPage",
 );
