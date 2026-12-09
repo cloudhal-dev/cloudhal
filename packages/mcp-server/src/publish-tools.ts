@@ -7,12 +7,12 @@ import {
   obj,
   quote,
   requireSite,
+  snapshotSummary,
   str,
-  type ToolContext,
   type ToolDefinition,
   ToolError,
 } from "./common.ts";
-import { SITE, SNAPSHOT } from "./content-shared.ts";
+import { SITE, SNAPSHOT_SUMMARY } from "./content-shared.ts";
 import { pendingChangesTool } from "./pending-changes.ts";
 import { previewDoc } from "./preview-doc.ts";
 import { PREVIEW_UI_URI } from "./preview-view.ts";
@@ -24,7 +24,7 @@ const createSnapshotTool: ToolDefinition = {
   inputSchema: obj({ siteId: id, label: str("Short label, e.g. 'Before: retitle about page'") }, [
     "siteId",
   ]),
-  outputSchema: obj({ snapshot: SNAPSHOT }, ["snapshot"]),
+  outputSchema: obj({ snapshot: SNAPSHOT_SUMMARY }, ["snapshot"]),
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -34,27 +34,27 @@ const createSnapshotTool: ToolDefinition = {
   scopes: ["content:draft:own"],
   handler: async (a, ctx) => {
     await requireSite(ctx, a.siteId as string);
-    return {
-      snapshot: await ctx.store.createSnapshot(a.siteId as string, {
-        actor: ctx.principal.actor,
-        reason: "manual",
-        ...(a.label ? { label: a.label as string } : {}),
-      }),
-    };
+    const snapshot = await ctx.store.createSnapshot(a.siteId as string, {
+      actor: ctx.principal.actor,
+      reason: "manual",
+      ...(a.label ? { label: a.label as string } : {}),
+    });
+    return { snapshot: snapshotSummary(snapshot) };
   },
 };
 
 const listSnapshotsTool: ToolDefinition = {
   name: "list_snapshots",
   title: "List snapshots",
-  description: "Snapshots of a site, newest first, and which one is live.",
+  description:
+    "Snapshots of a site, newest first, and which one is live. Each is a summary (counts, no node refs); diff_snapshots and diff_node compare two of them.",
   inputSchema: obj(
     { siteId: id, limit: { type: "integer", minimum: 1, maximum: 200, default: 20 } },
     ["siteId"],
   ),
   outputSchema: obj(
     {
-      snapshots: { type: "array", items: SNAPSHOT },
+      snapshots: { type: "array", items: SNAPSHOT_SUMMARY },
       publishedSnapshotId: { type: ["string", "null"] },
     },
     ["snapshots", "publishedSnapshotId"],
@@ -68,8 +68,9 @@ const listSnapshotsTool: ToolDefinition = {
   scopes: ["site:read"],
   handler: async (a, ctx) => {
     const site = await requireSite(ctx, a.siteId as string);
+    const snapshots = await ctx.store.listSnapshots(site.id, (a.limit as number | undefined) ?? 20);
     return {
-      snapshots: await ctx.store.listSnapshots(site.id, (a.limit as number | undefined) ?? 20),
+      snapshots: snapshots.map(snapshotSummary),
       publishedSnapshotId: site.publishedSnapshotId ?? null,
     };
   },
@@ -144,7 +145,7 @@ const publishTool: ToolDefinition = {
   description:
     "Snapshot the current state and make it live. Waits for a person, except a low-risk article publish in `auto` mode (only articles added or edited, nothing removed, within the mode's limits; get_mode shows your mode).",
   inputSchema: obj({ siteId: id, label: str("Label for the published snapshot") }, ["siteId"]),
-  outputSchema: obj({ site: SITE, snapshot: SNAPSHOT }, ["site", "snapshot"]),
+  outputSchema: obj({ site: SITE, snapshot: SNAPSHOT_SUMMARY }, ["site", "snapshot"]),
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,
@@ -169,7 +170,10 @@ const publishTool: ToolDefinition = {
       ...(a.label ? { label: a.label as string } : {}),
     });
     try {
-      return { site: await ctx.store.publish(site, snapshot.id), snapshot };
+      return {
+        site: await ctx.store.publish(site, snapshot.id),
+        snapshot: snapshotSummary(snapshot),
+      };
     } catch (e) {
       mapError(e);
     }
@@ -182,7 +186,7 @@ const rollbackTool: ToolDefinition = {
   description:
     "Point production at an earlier snapshot (must be an ancestor of the live one). Always asks for human approval.",
   inputSchema: obj({ siteId: id, snapshotId: id }, ["siteId", "snapshotId"]),
-  outputSchema: obj({ site: SITE, snapshot: SNAPSHOT }, ["site", "snapshot"]),
+  outputSchema: obj({ site: SITE, snapshot: SNAPSHOT_SUMMARY }, ["site", "snapshot"]),
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,
@@ -198,7 +202,8 @@ const rollbackTool: ToolDefinition = {
   handler: async (a, ctx) => {
     const site = await requireSite(ctx, a.siteId as string);
     try {
-      return await ctx.store.rollback(site, a.snapshotId as string, ctx.principal.actor);
+      const rolled = await ctx.store.rollback(site, a.snapshotId as string, ctx.principal.actor);
+      return { site: rolled.site, snapshot: snapshotSummary(rolled.snapshot) };
     } catch (e) {
       if (e instanceof Error && /not an ancestor|no published snapshot/.test(e.message))
         throw new ToolError("invalid", e.message);

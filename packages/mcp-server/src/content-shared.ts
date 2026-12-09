@@ -16,7 +16,8 @@ import {
   catalogOfSite,
   siteCatalogOf,
 } from "@cloudhal/core-ts/surfaces";
-import { id, type JsonSchema, str, strip, type ToolContext, ToolError } from "./common.ts";
+import { id, type JsonSchema, obj, str, strip, type ToolContext, ToolError } from "./common.ts";
+import { defsClosure } from "./schema-transforms.ts";
 
 /**
  * RFC-0051 §3: the catalog of the renderer serving this site — on an admin Worker the site
@@ -47,6 +48,24 @@ function withoutStoreStamps(schema: JsonSchema): JsonSchema {
   return variants ? { ...schema, oneOf: variants } : schema;
 }
 
+/**
+ * #645: the Snapshot contract without `nodes` (`snapshotSummary`'s shape), derived so it follows
+ * the contract; only the `$defs` the rest still reaches are kept.
+ */
+function withoutNodes(schema: JsonSchema): JsonSchema {
+  const { $defs: _defs, properties: all, required: req, ...rest } = schema;
+  const { nodes: _nodes, ...properties } = all as Record<string, JsonSchema>;
+  const summary: JsonSchema = {
+    ...rest,
+    title: "SnapshotSummary",
+    description:
+      "A snapshot (the site's node set at one instant) without its node refs: `summary` counts the nodes it added, changed and removed; diff_snapshots and diff_node compare two snapshots node by node.",
+    properties,
+    required: (req as string[]).filter((k) => k !== "nodes"),
+  };
+  return { ...summary, $defs: defsClosure(schema, summary) };
+}
+
 /** Body blocks an agent changes carry it and the MCP channel (RFC-0014 §3). */
 export function mcpWriter(ctx: { principal: { actor: Actor } }): BlockWriter {
   return { actor: ctx.principal.actor, via: "mcp" };
@@ -55,7 +74,10 @@ export function mcpWriter(ctx: { principal: { actor: Actor } }): BlockWriter {
 export const SITE = strip(SiteSchema);
 export const PAGE = strip(PageSchema);
 export const ENTRY = strip(ContentEntrySchema);
-export const SNAPSHOT = strip(SnapshotSchema);
+export const SNAPSHOT_SUMMARY = withoutNodes(strip(SnapshotSchema));
+/** A write's result: the node it wrote under `key`, and the snapshot after it (summarized). */
+export const withSnapshot = (key: string, schema: JsonSchema): JsonSchema =>
+  obj({ [key]: schema, snapshot: SNAPSHOT_SUMMARY }, [key, "snapshot"]);
 export const SECTION = withoutStoreStamps(strip(SectionSchema));
 export type Seo = NonNullable<Page["seo"]>;
 

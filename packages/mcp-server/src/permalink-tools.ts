@@ -19,7 +19,7 @@ import {
   ToolError,
   toToolError,
 } from "./common.ts";
-import { SITE, SNAPSHOT } from "./content-shared.ts";
+import { SITE, SNAPSHOT_SUMMARY } from "./content-shared.ts";
 
 /** The schema's v1 pattern (`site.schema.json` → `CollectionSettings.permalink`). */
 export const PERMALINK_PATTERN = "^(/[a-z0-9]+(?:-[a-z0-9]+)*)+/\\{slug\\}$";
@@ -208,7 +208,7 @@ export function permalinkTools(): ToolDefinition[] {
         ["siteId", "collection", "permalink"],
       ),
       outputSchema: obj(
-        { plan: PLAN_OUT, dryRun: { type: "boolean" }, site: SITE, snapshot: SNAPSHOT },
+        { plan: PLAN_OUT, dryRun: { type: "boolean" }, site: SITE, snapshot: SNAPSHOT_SUMMARY },
         ["plan", "dryRun"],
       ),
       annotations: {

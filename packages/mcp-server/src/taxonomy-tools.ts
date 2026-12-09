@@ -11,12 +11,7 @@ import {
   termReviewProblem,
 } from "@cloudhal/agent-runtime";
 import type { Redirect, Site, Taxonomy, Term } from "@cloudhal/core-contracts";
-import {
-  RedirectSchema,
-  SnapshotSchema,
-  TaxonomySchema,
-  TermSchema,
-} from "@cloudhal/core-contracts";
+import { RedirectSchema, TaxonomySchema, TermSchema } from "@cloudhal/core-contracts";
 import type { GovernanceResult, Resolution, TermUsage } from "@cloudhal/core-ts";
 import {
   REPORT_THRESHOLDS as CORE_REPORT_THRESHOLDS,
@@ -42,11 +37,11 @@ import {
   ToolError,
   toToolError,
 } from "./common.ts";
+import { SNAPSHOT_SUMMARY, withSnapshot } from "./content-shared.ts";
 
 const TAXONOMY = strip(TaxonomySchema);
 const TERM = strip(TermSchema);
 const REDIRECT = strip(RedirectSchema);
-const SNAPSHOT = strip(SnapshotSchema);
 const TERM_DEFS = (TERM.$defs ?? {}) as Record<string, JsonSchema>;
 const TAX_PROPS = TAXONOMY.properties as Record<string, JsonSchema>;
 const REDIRECT_PROPS = REDIRECT.properties as Record<string, JsonSchema>;
@@ -102,7 +97,7 @@ const OPERATION = obj(
   },
   ["opId", "entries", "terms", "redirects"],
 );
-const GOVERNANCE_OUT = obj({ operation: OPERATION, snapshot: SNAPSHOT }, ["operation", "snapshot"]);
+const GOVERNANCE_OUT = withSnapshot("operation", OPERATION);
 const TAXONOMY_KEY = str("Taxonomy key, e.g. category or tag (list_taxonomies)", {
   pattern: SLUG_PATTERN,
   maxLength: 128,
@@ -651,7 +646,7 @@ export function taxonomyTools(): ToolDefinition[] {
           term: TERM,
           existing: { type: "boolean" },
           via: { type: "string" },
-          snapshot: SNAPSHOT,
+          snapshot: SNAPSHOT_SUMMARY,
         },
         ["term", "existing"],
       ),
@@ -747,7 +742,7 @@ export function taxonomyTools(): ToolDefinition[] {
         },
         ["siteId", "termId", "rev"],
       ),
-      outputSchema: obj({ term: TERM, snapshot: SNAPSHOT }, ["term", "snapshot"]),
+      outputSchema: withSnapshot("term", TERM),
       annotations: WRITE,
       scopes: ["content:write"],
       approvalPrompt: async (a, ctx) => {
@@ -1166,7 +1161,7 @@ export function taxonomyTools(): ToolDefinition[] {
           ],
         ),
       ),
-      outputSchema: obj({ taxonomy: TAXONOMY, snapshot: SNAPSHOT }, ["taxonomy", "snapshot"]),
+      outputSchema: withSnapshot("taxonomy", TAXONOMY),
       annotations: WRITE,
       scopes: ["site:write"],
       requiresApproval: true,
@@ -1209,7 +1204,7 @@ export function taxonomyTools(): ToolDefinition[] {
           ["siteId", "taxonomyId", "rev"],
         ),
       ),
-      outputSchema: obj({ taxonomy: TAXONOMY, snapshot: SNAPSHOT }, ["taxonomy", "snapshot"]),
+      outputSchema: withSnapshot("taxonomy", TAXONOMY),
       annotations: WRITE,
       scopes: ["site:write"],
       requiresApproval: true,
@@ -1276,7 +1271,7 @@ export function taxonomyTools(): ToolDefinition[] {
         },
         ["siteId", "from", "to"],
       ),
-      outputSchema: obj({ redirect: REDIRECT, snapshot: SNAPSHOT }, ["redirect", "snapshot"]),
+      outputSchema: withSnapshot("redirect", REDIRECT),
       annotations: WRITE,
       scopes: ["site:write"],
       requiresApproval: true,
@@ -1311,7 +1306,7 @@ export function taxonomyTools(): ToolDefinition[] {
       description:
         "Delete a redirect; its old path then answers 404 unless something serves it. Always waits for a person. Snapshots afterwards.",
       inputSchema: obj({ siteId: id, redirectId: id }, ["siteId", "redirectId"]),
-      outputSchema: obj({ snapshot: SNAPSHOT }, ["snapshot"]),
+      outputSchema: obj({ snapshot: SNAPSHOT_SUMMARY }, ["snapshot"]),
       annotations: { ...WRITE, destructiveHint: true },
       scopes: ["site:write"],
       requiresApproval: true,

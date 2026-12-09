@@ -40,7 +40,7 @@ import {
   ToolError,
   toToolError,
 } from "./common.ts";
-import { SITE, SNAPSHOT } from "./content-shared.ts";
+import { SITE, SNAPSHOT_SUMMARY } from "./content-shared.ts";
 import { PERMALINK_PATTERN } from "./permalink-tools.ts";
 import { previewStructuredDataTool } from "./structured-data-tools.ts";
 
@@ -299,7 +299,7 @@ function writeTool(mode: "create" | "update", options: FieldTypeOptions = {}): T
         prompt: { type: "string" },
         dryRun: { type: "boolean" },
         site: SITE,
-        snapshot: SNAPSHOT,
+        snapshot: SNAPSHOT_SUMMARY,
         warnings: { type: "array", items: { type: "object" } },
       },
       ["prompt", "dryRun"],

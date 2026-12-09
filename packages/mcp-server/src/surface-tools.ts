@@ -31,7 +31,13 @@ import {
   type ToolDefinition,
   ToolError,
 } from "./common.ts";
-import { assertNoHtmlSections, mcpWriter, PAGE, SNAPSHOT, siteCatalog } from "./content-shared.ts";
+import {
+  assertNoHtmlSections,
+  mcpWriter,
+  PAGE,
+  SNAPSHOT_SUMMARY,
+  siteCatalog,
+} from "./content-shared.ts";
 import { PREVIEW_UI_URI } from "./preview-view.ts";
 import { draftCatalog, foreignA2uiCatalog } from "./surface-catalog.ts";
 
@@ -66,7 +72,7 @@ const patchDraftTool: ToolDefinition = {
   outputSchema: obj(
     {
       page: PAGE,
-      snapshot: SNAPSHOT,
+      snapshot: SNAPSHOT_SUMMARY,
       repairs: { type: "array", items: { type: "string" } },
       unknownBlocks,
       warnings: catalogWarnings,
@@ -118,7 +124,7 @@ const importSurfaceTool: ToolDefinition = {
   outputSchema: obj(
     {
       page: PAGE,
-      snapshot: SNAPSHOT,
+      snapshot: SNAPSHOT_SUMMARY,
       sectionId: id,
       notes: { type: "array", items: { type: "string" } },
       repairs: { type: "array", items: { type: "string" } },

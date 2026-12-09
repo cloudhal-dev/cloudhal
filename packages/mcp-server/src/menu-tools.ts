@@ -7,7 +7,7 @@
  */
 import { type LookupData, menuLookup } from "@cloudhal/astro-renderer/navigation";
 import type { Menu, MenuItem, Site } from "@cloudhal/core-contracts";
-import { MenuSchema, SnapshotSchema } from "@cloudhal/core-contracts";
+import { MenuSchema } from "@cloudhal/core-contracts";
 import type { SnapshotDiff } from "@cloudhal/core-ts";
 import { ID_PREFIX, newId } from "@cloudhal/core-ts";
 import {
@@ -47,9 +47,9 @@ import {
   ToolError,
   toToolError,
 } from "./common.ts";
+import { SNAPSHOT_SUMMARY } from "./content-shared.ts";
 
 const MENU = strip(MenuSchema);
-const SNAPSHOT = strip(SnapshotSchema);
 
 const READ = {
   readOnlyHint: true,
@@ -958,7 +958,7 @@ export function menuTools(): ToolDefinition[] {
         ),
         $defs: DEFS,
       },
-      outputSchema: obj({ menu: MENU, delta: DELTA_OUT, snapshot: SNAPSHOT }, [
+      outputSchema: obj({ menu: MENU, delta: DELTA_OUT, snapshot: SNAPSHOT_SUMMARY }, [
         "menu",
         "delta",
         "snapshot",
@@ -994,7 +994,7 @@ export function menuTools(): ToolDefinition[] {
         ),
         $defs: DEFS,
       },
-      outputSchema: obj({ menu: MENU, delta: DELTA_OUT, snapshot: SNAPSHOT }, [
+      outputSchema: obj({ menu: MENU, delta: DELTA_OUT, snapshot: SNAPSHOT_SUMMARY }, [
         "menu",
         "delta",
         "snapshot",
@@ -1017,7 +1017,7 @@ export function menuTools(): ToolDefinition[] {
         "key",
         "rev",
       ]),
-      outputSchema: obj({ snapshot: SNAPSHOT }, ["snapshot"]),
+      outputSchema: obj({ snapshot: SNAPSHOT_SUMMARY }, ["snapshot"]),
       annotations: { ...WRITE, destructiveHint: true },
       ...writeCommon,
       precheck: async (a, ctx) => {
