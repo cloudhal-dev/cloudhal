@@ -7,6 +7,7 @@ import { NotFoundError } from "../errors.ts";
 import { canonicalJson } from "../hash.ts";
 import { composeWithHolds, readHolds } from "../holds.ts";
 import { ID_PREFIX } from "../ids.ts";
+import { nodeHistoryStatements } from "../node-history.ts";
 import type { StoreContext } from "./context.ts";
 import { type RefRow, readSnapshotRows } from "./snapshot-rows.ts";
 import type { SnapshotInput } from "./types.ts";
@@ -111,6 +112,8 @@ export class SnapshotEngine {
         ],
       },
       ...(blobs ? [blobs] : []),
+      // #644: one row per node this snapshot adds, changes or removes, in the same batch.
+      ...nodeHistoryStatements(snapshot, diff),
     ]);
     // RFC-0010: a snapshot made to be published gets its bundle now, while the bodies are at hand,
     // so the site Worker's first render after the flip reads a few shards. A bundle is a cache:

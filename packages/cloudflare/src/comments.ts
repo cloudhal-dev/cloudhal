@@ -33,7 +33,7 @@ import {
   threadClosesAt,
 } from "@cloudhal/comments";
 import { SqlCommentStore } from "@cloudhal/comments/sql";
-import type { SiteGraphStore } from "@cloudhal/core-ts";
+import { removedAt, type SiteGraphStore } from "@cloudhal/core-ts";
 import type { SqlDriver } from "@cloudhal/storage";
 import type { SiteFetch } from "./purge.ts";
 
@@ -145,9 +145,11 @@ export interface HourlyReport {
 const CLOSING_WINDOW_MS = 65 * 60_000;
 
 /**
- * When missing entries were deleted, from the site's snapshots (the graph keeps no deletion time):
- * the first snapshot after the newest one that still had the entry; when none of the recent
- * snapshots has it, the oldest of them (a later time than the real one, so never too early).
+ * When missing entries were deleted. #644: the snapshot that removed it, from `node_history`, one
+ * indexed read. Entries the history does not cover (removed before it existed, or deleted since the
+ * last snapshot) fall back to the site's snapshots: the first snapshot after the newest one that
+ * still had the entry; when none of the recent snapshots has it, the oldest of them (a later time
+ * than the real one, so never too early).
  */
 async function deletionTimes(
   graph: SiteGraphStore,
@@ -155,18 +157,24 @@ async function deletionTimes(
   missing: readonly string[],
   now: Date,
 ): Promise<{ nodeId: string; deletedAt: string }[]> {
+  const known = await removedAt(graph.sql, siteId, missing);
+  const times = [...known].map(([nodeId, deletedAt]) => ({ nodeId, deletedAt }));
+  const rest = missing.filter((id) => !known.has(id));
+  if (rest.length === 0) return times;
   const snaps = await graph.listSnapshots(siteId, 200); // newest first
-  if (snaps.length === 0) return [];
-  return missing.map((nodeId) => {
-    const i = snaps.findIndex((s) => s.nodes.some((n) => n.id === nodeId));
-    const deletedAt =
-      i < 0
-        ? (snaps.at(-1)?.createdAt ?? now.toISOString())
-        : i === 0
-          ? now.toISOString()
-          : (snaps[i - 1]?.createdAt ?? now.toISOString());
-    return { nodeId, deletedAt };
-  });
+  if (snaps.length === 0) return times;
+  return times.concat(
+    rest.map((nodeId) => {
+      const i = snaps.findIndex((s) => s.nodes.some((n) => n.id === nodeId));
+      const deletedAt =
+        i < 0
+          ? (snaps.at(-1)?.createdAt ?? now.toISOString())
+          : i === 0
+            ? now.toISOString()
+            : (snaps[i - 1]?.createdAt ?? now.toISOString());
+      return { nodeId, deletedAt };
+    }),
+  );
 }
 
 /** The hourly comments job (§8.5, §9.3): bounded work per site; a missed run is caught up later. */
