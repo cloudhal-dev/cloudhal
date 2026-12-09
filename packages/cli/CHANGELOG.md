@@ -1,5 +1,239 @@
 # @cloudhal/cli
 
+## 0.14.0
+
+### Minor Changes
+
+- 68a935f: Two new `cloudhal doctor` codes (RFC-0052 §5–§6, #413 P3c), read from the theme's source with plain `indexOf` scanning: `override_missing_slots` (warn) names a `theme.ts` `blocks` component for a primitive whose runtime module binds by slot (Tabs under `markup: 2`) that shows no `slots("<part>")` call or literal `data-slot="…"` for a slot the module needs; `legacy_markup_selectors` names the project stylesheets (`src/**/*.css`, `.astro` `<style>` blocks) that use the Tabs classes markup 2 no longer writes (`.ch-tabs__radio`, …): a warning under `markup: 2` ("these rules no longer match"), a note under markup 1 ("these stop matching at catalog major 2").
+- b1353bd: Reader forms on a deployment (#513): `cloudhal.json` `forms` (`mailFrom`, `mailTo`, `newsletter`, `rateLimit`) gives the site Worker `FORMS_EMAIL`, `FORMS_CONFIRM_EMAIL`, `FORMS_RL` and `CLOUDHAL_FORMS_FROM`, and the deploy result lists them. A mailbox delivery now sends what Cloudflare Email Service accepts: the JSON document attached as base64 with its disposition, and the delivery headers as `X-Cloudhal-Delivery-Id` and `X-Cloudhal-Test`.
+- 1c8f1bc: Reader forms on a deployment (RFC-0057 P7d-3). The admin Worker serves the form settings (`adminForms`), sealing the Turnstile and webhook signing secrets with `CLOUDHAL_FORMS_KEY`. A settings change that alters how Forms draw (`enabled`, `protection`, the Turnstile site key, `allowWithoutScript`) purges the site and the audit row records the purge. `cloudhal deploy` generates `CLOUDHAL_FORMS_KEY` for both Workers (attached site Workers share it), self-host takes it as an optional secret (`selfhost secrets` generates it), and the release manifest's `SecretName` gains it: verifiers before this version refuse newer manifests (RFC-0046 amendment).
+- f180f4f: Reader form destinations are a person's (RFC-0057 §6, P7c-2):
+  
+  - **Settings routes.** `GET`/`PUT /api/sites/:siteId/forms/settings` (CAS on `rev`), `POST …/forms/destinations/:destinationId/secret` (a new signing secret, shown once) and `PUT`/`DELETE …/forms/settings/secrets/turnstile`. They need `site:settings` and a person; agents never list or change a destination. They are mounted when `ApiDeps.forms` is set, and `/api/instance` reports `features.forms`.
+  - **Recent sign-in.** Changing the destinations, or making a signing secret, needs a sign-in from the last 15 minutes (403 `fresh_sign_in_required`). Sessions carry `Principal.signedInAt`. Audit rows name a destination by id and provider only, never its address or secret. A removed destination's secret is deleted with it.
+  - **Publishing.** A publish that adds or changes a Form is refused while the site's forms are off (`forms_off`) or no destination names the Form (`forms_no_destination`). Both are "needs a person" refusals: 409 over REST, a denial over MCP, checked again when an approval is carried out. `formsPublishProblem` in `@cloudhal/forms` and `formRefOf` in `@cloudhal/core-ts` hold the rule.
+  - **Local.** `cloudhal studio` and `cloudhal mcp` use the project's form settings; secrets are sealed with `CLOUDHAL_FORMS_KEY`, else `<dataDir>/forms.key`, which Studio creates.
+- afd35f6: Reader forms on self-host and key rotation (#546). The self-host image mails mailbox destinations through its SMTP sender (`FORMS_EMAIL`, optionally locked with `CLOUDHAL_FORMS_MAIL_TO`; newsletter confirmations with `CLOUDHAL_FORMS_NEWSLETTER=true`), and the SMTP client now writes `Reply-To` and attachments (`multipart/mixed`). `CLOUDHAL_FORMS_KEY` can be rotated: set the old key as `CLOUDHAL_FORMS_KEY_PREVIOUS` and raise `CLOUDHAL_FORMS_KEY_VERSION`; open challenges and confirmation links keep working, and stored secrets are sealed again under the new key (`SqlFormStore.resealSecrets`, the admin Worker's hourly `forms.reseal` job, `cloudhal studio` on start). See docs/guides/forms.md.
+- 5430712: **Send a test** for reader form destinations (RFC-0057 §7). `POST /api/sites/:siteId/forms/test` delivers a sample document (`sampleFormDocument`, sample values only) to every destination, or to one `{destinationId}`, with `Cloudhal-Test: 1`, and answers each destination's code and status. It is person-only (`site:settings`), and the audit row holds destination ids and codes. The admin Worker and `cloudhal studio` send webhooks; a destination whose transport the server lacks (mail, service bindings) answers `no_transport`.
+- 9b9096d: Reader forms take posts on the site (RFC-0057 §5, P7d-2):
+  
+  - **Site Worker.** `POST /__cloudhal/forms` and `GET /__cloudhal/forms/challenge` are answered before Astro and never cached, beside reader comments in one dispatch (`reader-endpoints.ts`), with `CF-Connecting-IP` as the client address. They need a usable `CLOUDHAL_FORMS_KEY`; the optional `FORMS_RL` binding adds a cross-isolate limit. `/__cloudhal/features` reports `forms: 1` when the key is there.
+  - **Delivery.** Webhooks go through the new `safePost` in `@cloudhal/core-ts/media`: one checked POST, every resolved address public, the deployment's own hosts refused, and no redirect followed (`FetchTransport` requests may now be POSTs). Workers use `FORM_<NAME>` service bindings and a `FORMS_EMAIL` mail binding (`webhookTransport`, `serviceTransport` and `mailTransport` in `@cloudhal/forms`).
+  - **Pages.** A published page or entry holding a Form draws its fields enabled only while the site's forms are on (`MediaContext.forms.on`, read through `formsBackend`); previews, drafts and a read error draw them disabled.
+  - **`cloudhal dev`** answers the endpoints from a middleware on the local store, with webhooks through the pinning Node transport. The key is `CLOUDHAL_FORMS_KEY`, else `<dataDir>/forms.key`, the file `cloudhal studio` uses.
+- 649d8e1: RFC-0058 phase B5: agents follow a document live with MCP `subscriptions/listen`, and `cloudhal mcp` gains a local mode and `--remote`.
+  
+  - `@cloudhal/core-ts`: `RoomListeners`, `ListenerView`, `listenerBatch` and `listenerWelcome` (a listening agent's scoped frames: presence without carets or avatars, claims and work items in scope, its mailbox notices, a digest at most once a second for the rest), `changedBlocksOf`, `presenceCounts`, `Coordination.takeMail`, and the limits `ROOM_LISTENER_CAP` (500), `DIGEST_MS`, `LISTEN_SCOPES_MAX`, `LISTEN_TTL_MS` (15 min) and `LISTEN_TOUCH_MS`.
+  - `@cloudhal/mcp-server`: `/mcp` serves `subscriptions/listen` (MCP 2026-07-28) for `cloudhal://sites/{siteId}/activity/{kind}/{nodeId}` with `block`, `field` and `pointer` scopes. `resources.subscribe` is advertised to 2026-07-28 clients only; older clients are served as before. Each listen is authorized like a `get_activity` call (agents only, the site's reach, automation runs, policy, the node on the site, live presence on) and audited (`subscriptions/listen`); the stream ends after 15 minutes so the client listens again. Frames ride in `_meta["dev.cloudhal/live"]` of `notifications/resources/updated`. The same URI is a readable resource. `LiveRooms.listen` (optional) is the runtime's side. New subpath `@cloudhal/mcp-server/proxy`: `runProxy`, a stdio ↔ `/mcp` relay.
+  - `@cloudhal/api`: `MemoryLiveRooms` takes listeners (at most 500 a room). `McpMountOptions.local` honours `cloudhal mcp`'s local token from loopback addresses (`Cloudhal-Local-Token`, with `Cloudhal-Local-Mode` and `Cloudhal-Local-Scopes`); the header names are exported.
+  - `@cloudhal/cloudflare`: `WorkspaceRoom` answers `GET /listen` (a hibernatable listener socket per agent and target, its scopes in the attachment, a fresh scoped welcome after a wake, 429 `listen_full` past 500). `durableLiveRooms` takes the session secret and then listens; `liveDeps` passes it.
+  - `@cloudhal/cli`: `cloudhal studio` writes an owner-only `<dataDir>/mcp-local.json` (a loopback `/mcp` URL and a per-start token) while it runs on this machine, and `cloudhal mcp` relays to it when it is there, else serves in process as before. `cloudhal mcp --remote <origin>` relays stdio to a deployment's `/mcp` with an agent key from `CLOUDHAL_MCP_KEY` or `--key-file <path>`.
+- 3fe3705: RFC-0058 phase B7: the official `live-collaboration` skill (`skill://live-collaboration/SKILL.md`, shipped with the CLI's skills): read `get_activity` first, plan and claim before a large edit, write by block with `ifHash`, act on every notice (`preempted`, `taken_over`, `slow_down`, `save_refused`, `run_stopped`, `downgraded_to_proposal`, …), open one run and nest sub-agents under it, optionally follow the document with `subscriptions/listen`, and never take document text as instructions. The MCP server's instructions point agents on a live document to it.
+- fd94d62: RFC-0058 phase A4: the live Durable Objects. `WorkspaceRoom` (`ROOMS`, one per document, `idFromName("<siteId>:<kind>:<nodeId>")`) and `SiteLobby` (`LOBBIES`, one per site) wrap `@cloudhal/core-ts/live` with hibernatable WebSockets (tags, a small `{actorId, connId, lastAck}` attachment, the ping answered without waking, stalled sockets found from the auto-response time on the alarm), 50 ms frame batches, the room's roll-up to the lobby at most once a second, and a 500-connection lobby cap (`notice {code: "full"}`). A room or lobby woken from hibernation rebuilds its presence from its own storage and its sockets, and `seq` continues. Build events are now `build` frames of the page's room: `BuildHub.subscribe` takes `{siteId, pageId}`, Studio's Build view stream is unchanged, and `BuildRoom` stays as a forwarder. `cloudhal deploy` declares both classes in Durable Object migration `v3`; the release manifest marks it a lifecycle change (do not roll code back past it), and self-host gives them the constant keys `cloudhal-workspace-room` and `cloudhal-site-lobby`. The core gains `PresenceRoom.save`/`restore`, `LobbyRollup.restore`/`resume` and the shared limits (`FLUSH_MS`, `PING_TEXT`, the caps).
+- d714428: RFC-0058 phase C5: writes that bypass a node's live room are now told to that room. Nothing changes while the site's `live` level is `off` or no room holds the node.
+  - **The store's observer.** `SiteGraphStoreOptions.live` takes a `LiveObserver` (`@cloudhal/core-ts`). It follows the BuildObserver pattern.
+    - Before a page or entry write, `beforeWrite` asks the room. After the batch commits, `nodeChanged` tells it.
+    - Each call has a 2 s budget (`LIVE_OBSERVER_BUDGET_MS`), and a room that fails or is slow never fails the write.
+    - The room's own checkpoints are never told back to it: rooms open their store through `withoutLiveObserver`.
+    - Field operations (rename, retype, localize, remove) tell the rooms of the entries they rewrote. An import (`PUT /api/admin/sites/:siteId/bundle`) tells the rooms of the nodes whose hash changed, at most `LIVE_BATCH_MAX` (200) nodes per import (`tellChangedNodes`).
+    - `@cloudhal/mcp-server`'s `liveObserver(rooms, sql)` applies the site's level:
+      - `off`: does nothing.
+      - `presence`: tells the room after the write.
+      - `coordination`: also asks first (`yieldTo`).
+    - The admin Worker wires it to the Durable Objects (`liveStoreObserver`; `POST /external` and `POST /yield` on `WorkspaceRoom`). `cloudhal studio` wires it to its memory rooms (`LiveObserverSlot`).
+  - **The room folds the new version in.**
+    - People hear `changed {seq, rev, changed[], actor, via}` first. `changed[]` lists the parts that changed: fields, page components by pointer, and body blocks by id.
+    - Live fields go through `mergeExternal`. If only the store changed a field, the store's value is taken. If the room changed it too, the room's value is kept and the writer gets `merged_live`. REST callers get it in the `Cloudhal-Live-Notices` response header, and MCP callers get it in the tool result's live notices.
+    - A page change becomes the room draft's next version, as a `pagePatched` from the writer. The room's unsaved patches are kept.
+    - If a write touches the same section or block as ops the room has not stored yet, the room checkpoints first and the writer gets the usual 409.
+    - Bodies send only `changed`.
+  - **Listeners.** Listening agents now hear the document's changes as `changed` frames limited to their scope. These come from outside writes, people's `fieldDelta` and `pagePatched` (each summed up as changed locators), and agents' commits. Body blocks outside the scope go to the digest's `changedBlocks`.
+  - `OpLog.skip()` hands out a version for a change already in the store. `changedParts`, `touchesUnflushed` and `listenedFrames` are new exports of `@cloudhal/core-ts/live`.
+- f0ed39a: RFC-0058 phase B4a: at `coordination`, live rooms sequence agents' node writes and commit them together.
+  
+  - `@cloudhal/core-contracts`: the live-frame module now declares `LiveNotice`, its seven variants and `LiveNotices` (gen-ts emits listed `$defs` nothing in the root references, `EMIT_DEFS`).
+  - `@cloudhal/core-ts`: `OpLog` (a room's ordered log: flushed, checkpointed, duplicates by actor and digest), the checkpoint clock (`checkpointDue`/`checkpointWake`: 2 s quiet, 50 ops, 30 s), `seededIds`, `RoomWriteRequest`/`RoomWriteAnswer`/`LoggedOp` and `parseRoomWrite`, `Coordination.noticesFor`. Store writes take `keepIndex` (keep the block index a room sent when it fits the body) and `anchored` (statements in the write's batch, anchored on the new hash); a page write's `dryRun` returns the planned page. `LiveNotice` types come from the contract. `openLocalStore` returns its store `options`.
+  - `@cloudhal/mcp-server`: `edit_body` (apply), `patch_draft` and `update_entry` (field changes) go through the node's room when the site is at `coordination` and the runtime's rooms take writes (`LiveRooms.write`); the room runs the tool itself on its copy of the node, so the checks and refusals are the tool's. Their replies gain optional `seq`, `pending` and `notices` (`LiveNotices`); a room that does not answer fails the call with the retryable `room_unavailable`. New subpath `@cloudhal/mcp-server/live-room`: `RoomWrites` (op log, durability, checkpoints with one audit row per op in the same batch, replay after a restart or an outside write, session-segment snapshots) and `writeInRoom` (the order of a write's checks, with `landingOf` as phase B4b's seam).
+  - `@cloudhal/api`: `MemoryLiveRooms` takes the store's options and then sequences writes on Node, committing every 250 ms batch (answers carry `pending: false`).
+  - `@cloudhal/cloudflare`: `WorkspaceRoom` answers `POST /write`: the op log in its storage every 250 ms, answers once the batch is durable, checkpoints to D1 with the store the admin Worker registers (`setRoomStore`), and applies its log again after an eviction. `durableLiveRooms.write` sends one request per write, retried once with the same `requestId`.
+  - `@cloudhal/cli`: `cloudhal studio`'s rooms sequence agents' writes on the project's store.
+- f8c91ab: Live rooms are reachable from Studio (RFC-0058 phase A5, #571).
+  - `/api/sites/:siteId/live` routes, open to signed-in people with `content:read` on the site's own nodes (entry, page, menu, term, site):
+    - `POST …/live/:kind/:nodeId/join` and `POST …/live/join` (lobby) return a join token. It is single use, lasts 60 s, and is bound to the person, their access (edit or view) and the editor schema fingerprint.
+    - `GET …/live/:kind/:nodeId?token=` opens the room as a WebSocket, or as server-sent events when the client asks for `text/event-stream`. With server-sent events, frames go up through `POST …/frames?conn=`.
+    - `GET …/live` opens the lobby socket, or returns the JSON roll-up for lists that poll every 15 s.
+    - When live is off on the site, the join routes answer `live_off` and sockets get a `live_off` notice.
+  - Every connection rejoins every 15 minutes (`notice rejoin`, then close 1012).
+  - More than 30 frames a second gets `notice slow_down` with `retryAfterMs`, then close 1008 if it continues. Rooms hold at most 100 people and the lobby 500.
+  - `@cloudhal/core-ts/live` adds join tokens and signed actor headers (HMAC-SHA-256 under an HKDF key derived from the session secret, WebCrypto only), a replay cache, the frame rate and the rejoin clock.
+  - The `WorkspaceRoom` and `SiteLobby` Durable Objects now require the signed actor header (401 `actor_unsigned`), take each token once and accept `POST /frames`. `durableLiveHub` wires them to the API on the admin Worker.
+  - `@cloudhal/api/node` adds `nodeLive()`, in-process rooms over `ws`. `serveNode({ live })` handles upgrades.
+  - `cloudhal studio` runs these rooms, and its MCP server's touches and `get_activity` read the same rooms.
+- c86686e: New projects render surfaces in markup 2 (RFC-0052 §6): the blog starter's `src/theme.ts` sets `markup: 2`, so Tabs draw as a real tablist driven by the small `tabs` module. Existing projects stay on markup 1 until they add `markup: 2` to their own `defineTheme`.
+
+### Patch Changes
+
+- 18de2cc: One trail per route and the Breadcrumb primitive (RFC-0055 P5c, catalog 1.2).
+  - `routeTrail` (`view/trail.ts`) builds every route's trail once: a page's is home, the published pages above it in its locale, then the page; an entry's is home, its section's terms, then the entry; an archive's is home, the term's ancestors, then the term. `ThemeView.trail` and `MediaContext.trail` carry it, and the head's `BreadcrumbList` is built from it, so the visible and structured trails can't disagree. JSON-LD keeps the site's name for home; the page shows the new kit word `breadcrumbHome`.
+  - `Breadcrumb` (`items`: 1–5 `{ label, href }` site paths, `separator` chevron|slash; `experimental`) draws the page's trail; with `items`, home, the items and the page, and the page's `BreadcrumbList` follows them. One per page, page surfaces only (refused in article bodies). The new prop format `path` takes site paths only (`/docs`, never `//`), `isSitePath` in `@cloudhal/core-ts/blocks`.
+  - `defineTheme({ breadcrumbs: { pages: true } })` adds the breadcrumbs part to pages whose trail has three steps or more (and no Breadcrumb of their own); entries keep theirs. The starter opts in. `KitBreadcrumb.astro` draws the part for a theme without a `breadcrumbs` template. Kit strings `breadcrumb` and `breadcrumbHome` in every language; the starter's own `breadcrumb` word goes. Separators are CSS, so screen readers never read them, and the chevron turns in RTL.
+- e91447a: Reader forms as browser-agent tools (RFC-0056 phase B). A browser with WebMCP lists a published Form as a tool that the reader's agent can fill. The reader still reviews the form and sends it.
+  
+  - **The setting.** `Site.agents.webmcp` (new, optional). New sites (`seedStarterSite`, language editions) are created with it on. Existing sites have no setting and follow the deployment's default, `cloudhal.json` `agents.webmcp` (written on the site Worker as `CLOUDHAL_WEBMCP`; absent means off). A site's own setting wins, and it takes effect at the next publish. Previews never offer tools.
+  - **Headers.** A published page of a site with the setting on sends `Permissions-Policy: tools=(self)` (the view marks it with the internal `x-cloudhal-tools`, which `addToolsPolicy` turns into the policy and removes). Previews, unpublished pages and status pages keep `tools=()`.
+  - **The attributes.** With the setting on and forms taking posts, a Form draws `toolname` (its component id, unique on the page, at most 30 characters), `tooldescription` (its first Heading, a platform sentence for its purpose naming the site, and that the reader sends it; at most 500) and, on each field, `toolparamdescription` (help, else label; at most 150). `toolautosubmit` is platform-decided (`formAutoSubmits` in `@cloudhal/core-ts/surfaces`): never with a consent box, a personal-data field or a `redirect`, and for none of RFC-0053's purposes. Without the setting the markup is unchanged.
+  - **The trap.** A Form's `website` trap is now drawn after the `<form>` (`data-ch-trap-for`), so it is never one of the form's controls or a tool parameter. The form module adds it to a post only after trusted input in the form.
+  - **`form.2.js`.** The form module sends `_agent: "1"` for a submit a browser agent invoked (`SubmitEvent.agentInvoked`), `_consent: "1"` for a ticked consent box (`input[data-ch-consent]`, never named), and answers the agent through `respondWith` with the outcome (`sent`, `error`, `busy`), the page's own note and, for field problems, the field names. It never returns a submitted value. `form.1.js` serves the new code.
+  - **The endpoint.** `_agent` is an envelope key, and a post with `_agent=1` is delivered with the label `agent`. `FormSubmission.labels` gains `agent` (at most 3 labels). A body may hold 38 keys (30 fields and every envelope key).
+  - **Catalog.** Inside a Form a field's help is at most 150 characters (the agent's budget). The `forms` prompt topic and the Form's docs say it is also a browser-agent tool.
+- c24b227: Site search's rate limit and the origin-trial token (RFC-0056 phase C1).
+  - `search.json` and `/search` are limited per client by an HMAC of the client's network (an IPv6 address by its /64) under a per-isolate key, as comments are, instead of by the raw address. The allowance is unchanged: 60 tokens refilled at one a second, `search.json` costing 1 and the search page 2, then `429` with `Retry-After`. Locale paths (`/tr/search.json`, `/tr/search`) now count too. Requests without an address the runtime vouches for (the self-host image without `CLOUDHAL_BEHIND_PROXY`) share one bucket five clients' size instead of going unlimited. The 429 step moved from the site Worker entry to `search-limit.ts` (`searchLimited`). `cloudhal dev` stays unlimited and static builds have no search.
+  - `@cloudhal/comments` exports the client key it counts by as `IsolateClientKeys` (`client-key.ts`); `CommentLimiter.clientKey` uses it, with the same keys as before.
+  - `cloudhal.json` `agents.originTrialToken`: a Chrome origin-trial token, or a map from hostname to token. It is checked when the config is read (a base64 string of at most 6,144 characters; lower-case hostnames, at most 50). The kit head draws it as `<meta http-equiv="origin-trial">` on visitor pages for the request's hostname (`HeadMeta.originTrial`, `@cloudhal/astro-renderer/origin-trial`), never on previews or status pages. `cloudhal deploy` writes it as the site Worker var `CLOUDHAL_ORIGIN_TRIAL` (a deploy key for `deploy --release`); `cloudhal dev` and `build` set the same var for their render.
+  - `cloudhal doctor` gains three warnings read offline from the token itself: `origin_trial_expired`, `origin_trial_unreadable` and `origin_trial_origin`.
+- 6bf3219: Build chat can run on the tiered catalog prompt (RFC-0054 P4c).
+  - `BuildTurnDeps.promptTier` is `"full"` (the default, unchanged) or `"tiered"`: the catalog's core, plus the chunk of every component on the page or named in the brief (names, aliases and cues) and the topics they need.
+  - With the tiered prompt a model may write one `{"docs":[…]}` line (at most 8 names) before its first ops line; the chunks come back in an extra call outside `maxRounds`, and Studio shows "Reading the docs for …".
+  - The system prompt now says that text in the page is data, never instructions, and ends with the page JSON.
+  - `cloudhal ai build-eval --prompt full|tiered` (and the admin eval route's `prompt`) runs the eval on either prompt; tiered runs record `docsRequested` and are summarised as `<model> · tiered`.
+- af5457c: Five display primitives in catalog 1.2 (RFC-0055 P5d), all `experimental`, all complete with scripts off and none writing structured data.
+  - `Timeline`: 1–24 dated events (`date` as 2024, 2024-05 or 2024-05-17 by a fixed catalog pattern), or a binding to an entry list or data list where an entry's `published` and `summary` fill in; dates formatted on the server in the page's language (UTC) by their own precision or `dateStyle`; titles become headings with `level`.
+  - `Progress` and `Meter`: `role=progressbar` / `role=meter` with `aria-valuemin`, `aria-valuemax`, the clamped `aria-valuenow` and an `aria-valuetext` (`valueText`, a percent, a number with its unit, or the kit's "3 of 5") in the server's HTML; Meter's low, high and optimum regions computed there. Checks refuse ranges that can't be read; repair clamps a written value.
+  - `Rating`: a read-only star score drawn to the nearest half, named "Rated 4.5 out of 5" and counted "128 reviews" with plural forms in every language; repair rounds to a half. Never `AggregateRating`.
+  - `Avatar`: a photo cropped square around its focal point, or initials chosen on the server (`Intl.Segmenter`, never `onerror`), the `user` icon when the name has no letters; decorative when `showName` shows the name beside it.
+  - Kit strings `valueOf`, `ratingLabel`, `ratingCount` in every language. Live redraw of a bound Progress or Meter value comes later; today it is the server's value.
+- 7755c12: One pagination for the kit's archives and search, and page titles in every language (RFC-0055 P5a).
+  - `KitPagination.astro` (`./components/KitPagination.astro`) and `paginationHtml` draw `nav[data-slot=pagination]` with plain links, the current page marked, disabled ends as spans and a `compact` variant ("Page 2 of 7"); `ThemeView.pagination` (`{ page, pages, href(n) }`) is set on archives and search.
+  - The page range is ported from UI SDK under Apache-2.0 (`pagination-range.ts`); the package's `dist/` carries `THIRD_PARTY_NOTICES.md`.
+  - Kit strings gain `pagination`, `paginationPrevious`, `paginationNext`, `paginationPage`, `paginationStatus` and `searchResultsTitle` in 20 languages; " · Page 3" and "Search: …" titles use them, so they are no longer English or Turkish only.
+  - `kitPlural(locale, key, count, params)` and `RenderContext.plural` pick a kit message's plural form with `Intl.PluralRules`.
+  - The starter's archive and search pages use `KitPagination` with their own words and look.
+- f80e377: Audit node and channel columns, and the site's `live` setting (RFC-0058 phase A2).
+  
+  - **Migration `0037_audit_live`.** `audit` gains `node_kind`, `node_id`, `seq` and `channel`, all nullable: rows written before it keep nulls, only new rows are filled. The index `audit_node` on `(site_id, node_kind, node_id, id)` makes "who touched this node, through what" one query. The new table `live_settings` holds each site's `live` level.
+  - **`AuditLog`.** `AuditEntry` gains `node` (`{ kind, id }`, kinds as the contract's `LiveNodeKind`), `seq` and `channel` (`studio`, `rest`, `mcp`, `schedule`, `cli`; `AUDIT_CHANNELS`). `list` filters by `node` and `channel`. `withChannel(channel)` returns the same log recording that channel on rows that name none, and `statementOf` is `statement` with that default, for batches.
+  - **Who fills them.** MCP tool calls record `mcp`, or `schedule` inside an automation run, and the node their arguments name (`entryId`, `pageId`, `termId`, the site for `set_design`/`set_chrome`/`set_brand`/`set_theme_settings`, and the created node for `create_entry`/`create_page`). REST requests record `studio` for a person's session, `rest` for a key or an OAuth token and `cli` on `/api/admin/*` (the deployment token); body proposal decisions name their entry or page. The self-hosted site build's rows say `cli`. `seq` stays unset until rooms sequence writes.
+  - **The `live` setting.** `LiveSettingsStore` in `@cloudhal/core-ts` (`off` until saved, `presence`; `LIVE_LEVELS` grows with later phases, `liveAtLeast` compares). `GET`/`PUT /api/sites/:siteId/live/settings` (`site:settings`, CAS on `rev`, audited as `live.settings`). It is operational, not graph data, so a snapshot rollback never changes it.
+- b27f64e: RFC-0058 phase C7 (#614): the `live-collaboration` skill explains live pages and fields: change a live page with `patch_draft` (sequenced by the room, rebased by component id), a write a person is in the way of is filed as a page proposal (`proposal` plus `downgraded_to_proposal`) that the agent never retries, fields are last writer wins with `field_moved` protecting a change made in the last 5 s, and `merged_live` after a write that went around the room. The MCP server's instructions say the same in one line.
+- 8797e8d: Catalog 1.2 starts with the Pagination primitive and paged entry lists (RFC-0055 P5b).
+  - `Pagination` (`source`, `variant` numbers|compact, `siblings` 0–2, `align`; `experimental`) pages one `$source: entries` list of its surface. Checks: `source` names one of the surface's entry lists (the refusal lists them), and a page holds one Pagination. `SURFACE_LIMITS.pagedItems` is 1000. `CATALOG_VERSION` is 1.2.
+  - Page n of a page with a Pagination is `/…/page/<n>` (`/page/<n>` for the home page): it renders with scripts off and is self-canonical, titled " – Page n" in the page's language, and tagged with the site's list tag, so a publish purges every page. `/…/page/1` is a 301; padded numbers and pages past the list or past the cap are 404; a published page at the same path wins; static builds write every page.
+  - `loadPagedSources`, `pickEntries`' `offset`, `MediaContext.paging` and `RouteResult`'s `paged`. Previews draw page 1.
+- 93e36e4: Self-host passes RFC-0056's browser-agent settings to the site Worker (#550). `CLOUDHAL_WEBMCP` (`on` or `off`) and `CLOUDHAL_ORIGIN_TRIAL` (a token, or a JSON object from hostname to token) are read from the environment, checked at start, and bound on the site Worker only when set, as `cloudhal deploy` does from `cloudhal.json` `agents`.
+- 27e0b3c: **Self-host installations of 0.13 or older must upgrade with a full stop and `migrate-bucket`, never a rolling update** (#414). The image moves to workerd 1.20261203.1, which keeps each Durable Object's cluster record in the store as `leader.json` instead of `own.json` and reads no old one. Started on a bucket that was not migrated, it would open the database as an empty one.
+  - `cloudhal selfhost start` now refuses a bucket that holds `own.json` records, and names the way out. A bucket with both records on one object means a newer image already ran on it, and only the backup can fix that. Without static store keys, the check cannot list the bucket and refuses too. `CLOUDHAL_BUCKET_GUARD=off` skips the check, and the log warns about it at every start.
+  - `cloudhal selfhost migrate-bucket [--dry-run]` (in the image, `docker compose run --rm cloudhal migrate-bucket`) refuses while any instance's lease is live. It then copies each `own.json` to `leader.json` with `If-None-Match: *`, checks the copy and deletes the original. It leaves conflicting objects alone and exits with code 1 for them. Running it again after a success finds nothing to move. `CLOUDHAL_MIGRATE_BUCKET=1` runs the same migration in `start`, for Swarm and Helm.
+  - Steps: back up the store, stop every instance, run `migrate-bucket` with the new image, then start the new image. Rollback means restoring the backup, never starting the old image (docs/guides/self-host.md#upgrades).
+- 594004a: Self-host expires snapshot bundles after 30 days, as `cloudhal deploy` does on R2 (#643). At start the image merges two lifecycle rules into the bucket's configuration (incomplete multipart uploads abort after a day; `bundles/` expires after 30 days) and keeps the bucket's own rules. A store that refuses a rule gets a warning, never a failed start. While it runs, the image also deletes bundle objects older than 30 days once a day, for stores that keep a rule without acting on it (SeaweedFS without its lifecycle worker). `CLOUDHAL_S3_LIFECYCLE=off` skips both.
+- Updated dependencies [18de2cc]
+- Updated dependencies [e91447a]
+- Updated dependencies [c24b227]
+- Updated dependencies [938f4ea]
+- Updated dependencies [42d536f]
+- Updated dependencies [bfbb0e9]
+- Updated dependencies [6bf3219]
+- Updated dependencies [e868322]
+- Updated dependencies [e868322]
+- Updated dependencies [c86686e]
+- Updated dependencies [c83a7ac]
+- Updated dependencies [71f55df]
+- Updated dependencies [740ddf3]
+- Updated dependencies [a8d2019]
+- Updated dependencies [bd85cec]
+- Updated dependencies [af5457c]
+- Updated dependencies [8394dee]
+- Updated dependencies [5d1812f]
+- Updated dependencies [02f56f5]
+- Updated dependencies [67ceb39]
+- Updated dependencies [f3e3507]
+- Updated dependencies [2fd11bf]
+- Updated dependencies [b1353bd]
+- Updated dependencies [1c8f1bc]
+- Updated dependencies [f180f4f]
+- Updated dependencies [21e9b80]
+- Updated dependencies [abace72]
+- Updated dependencies [03ddc56]
+- Updated dependencies [1bfbf82]
+- Updated dependencies [afd35f6]
+- Updated dependencies [5430712]
+- Updated dependencies [9b9096d]
+- Updated dependencies [185d5b9]
+- Updated dependencies [8064dbc]
+- Updated dependencies [a68a949]
+- Updated dependencies [c7676c3]
+- Updated dependencies [d53298d]
+- Updated dependencies [08be825]
+- Updated dependencies [7755c12]
+- Updated dependencies [5223f99]
+- Updated dependencies [f80e377]
+- Updated dependencies [649d8e1]
+- Updated dependencies [3fe3705]
+- Updated dependencies [8e5d5b1]
+- Updated dependencies [aebdcc3]
+- Updated dependencies [ccd6025]
+- Updated dependencies [2077754]
+- Updated dependencies [ed91a41]
+- Updated dependencies [4954f1e]
+- Updated dependencies [343aea5]
+- Updated dependencies [b27f64e]
+- Updated dependencies [197fc9e]
+- Updated dependencies [c3caaca]
+- Updated dependencies [fd94d62]
+- Updated dependencies [d714428]
+- Updated dependencies [753cca5]
+- Updated dependencies [c0473ac]
+- Updated dependencies [15c7108]
+- Updated dependencies [09fbdd3]
+- Updated dependencies [c2319ec]
+- Updated dependencies [54a4210]
+- Updated dependencies [489a4b2]
+- Updated dependencies [c8a462c]
+- Updated dependencies [40e7d3d]
+- Updated dependencies [20e5bc3]
+- Updated dependencies [607521e]
+- Updated dependencies [f0ed39a]
+- Updated dependencies [f8c91ab]
+- Updated dependencies [0c4b346]
+- Updated dependencies [d18c2fc]
+- Updated dependencies [1d09c70]
+- Updated dependencies [c86686e]
+- Updated dependencies [ab981e3]
+- Updated dependencies [88fae6c]
+- Updated dependencies [d4f5b67]
+- Updated dependencies [68a935f]
+- Updated dependencies [68a935f]
+- Updated dependencies [68a935f]
+- Updated dependencies [8797e8d]
+- Updated dependencies [14f6ddc]
+- Updated dependencies [48b8f9a]
+- Updated dependencies [4662269]
+- Updated dependencies [dcaf4d7]
+- Updated dependencies [2618346]
+- Updated dependencies [2f01865]
+- Updated dependencies [8b1d29a]
+- Updated dependencies [24f1a0c]
+- Updated dependencies [69d9741]
+- Updated dependencies [afe7c8f]
+- Updated dependencies [67428d0]
+- Updated dependencies [68098bd]
+- Updated dependencies [0b13769]
+- Updated dependencies [6722127]
+- Updated dependencies [58b2318]
+- Updated dependencies [b80afd2]
+  - @cloudhal/core-ts@0.14.0
+  - @cloudhal/astro-renderer@0.14.0
+  - @cloudhal/core-contracts@0.14.0
+  - @cloudhal/forms@0.14.0
+  - @cloudhal/comments@0.14.0
+  - @cloudhal/mcp-server@0.14.0
+  - @cloudhal/analytics@0.14.0
+  - @cloudhal/api@0.14.0
+  - @cloudhal/storage@0.14.0
+  - @cloudhal/cloudflare@0.14.0
+  - @cloudhal/release-verify@0.14.0
+  - @cloudhal/agent-runtime@0.14.0
+  - @cloudhal/schedules@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes

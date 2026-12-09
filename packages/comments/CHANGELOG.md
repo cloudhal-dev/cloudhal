@@ -1,5 +1,110 @@
 # @cloudhal/comments
 
+## 0.14.0
+
+### Minor Changes
+
+- 21e9b80: The reader form endpoint's core (RFC-0053 §3 as amended by RFC-0057 §5, P7d-1), all Worker-safe and storing nothing:
+  
+  - **The published page is the schema.** `parseFormRef` splits a post's `_form` with `indexOf`; `resolveForm` finds the Form in the published snapshot only (pages and entry body fences; drafts, other sites and unknown ids give `null`), memoised per isolate by `FormSpecCache`; `formSpecOf` reads its fields as published.
+  - **Answers are checked against it.** `checkValues` cleans text (NFC, control characters out, a TextArea keeps line breaks), checks emails, phones, https URLs, numbers, days, options and flags with bounded loops and anchored patterns, and names fields and codes only. `readFormBody` takes urlencoded or JSON (multipart is 415), 64 KiB raw, 16 KiB of text and 36 keys, and keeps a CheckboxGroup's repeated key as a list.
+  - **The pipeline.** `handleFormPost` runs origin, body, Form, honeypot, proof (proof of work with the new `ChallengeKind` `"form"`, Turnstile, or no script when the site allows it, labelled `no-script`), rate limits (`CommentLimiter` and the optional `FORMS_RL` binding keyed by `formRateLimitKey`), fields and blocked words, then builds the `FormSubmission` and delivers it. `handleFormChallenge` issues challenges; `formResponse` answers JSON or a `303` to `#<form id>-sent|-error|-busy`.
+  - **Delivery.** `deliverForm` sends to every destination in parallel (5 s each, 10 s in all): signed JSON for webhooks and sheet scripts (a `302` counts only for a sheet script, and no redirect is followed), urlencoded fields for form endpoints, a mail with the JSON attached for mailboxes (`Reply-To` only when opted in), and a request to a `FORM_<NAME>` service binding. Failures are reported by code and destination id only.
+
+### Patch Changes
+
+- c24b227: Site search's rate limit and the origin-trial token (RFC-0056 phase C1).
+  - `search.json` and `/search` are limited per client by an HMAC of the client's network (an IPv6 address by its /64) under a per-isolate key, as comments are, instead of by the raw address. The allowance is unchanged: 60 tokens refilled at one a second, `search.json` costing 1 and the search page 2, then `429` with `Retry-After`. Locale paths (`/tr/search.json`, `/tr/search`) now count too. Requests without an address the runtime vouches for (the self-host image without `CLOUDHAL_BEHIND_PROXY`) share one bucket five clients' size instead of going unlimited. The 429 step moved from the site Worker entry to `search-limit.ts` (`searchLimited`). `cloudhal dev` stays unlimited and static builds have no search.
+  - `@cloudhal/comments` exports the client key it counts by as `IsolateClientKeys` (`client-key.ts`); `CommentLimiter.clientKey` uses it, with the same keys as before.
+  - `cloudhal.json` `agents.originTrialToken`: a Chrome origin-trial token, or a map from hostname to token. It is checked when the config is read (a base64 string of at most 6,144 characters; lower-case hostnames, at most 50). The kit head draws it as `<meta http-equiv="origin-trial">` on visitor pages for the request's hostname (`HeadMeta.originTrial`, `@cloudhal/astro-renderer/origin-trial`), never on previews or status pages. `cloudhal deploy` writes it as the site Worker var `CLOUDHAL_ORIGIN_TRIAL` (a deploy key for `deploy --release`); `cloudhal dev` and `build` set the same var for their render.
+  - `cloudhal doctor` gains three warnings read offline from the token itself: `origin_trial_expired`, `origin_trial_unreadable` and `origin_trial_origin`.
+- 42d536f: Browser-agent readiness on sites (RFC-0056 phase A, ADR-0058).
+  - Every visitor HTML response, preview and status page now sends `Permissions-Policy: tools=()` (`csp.ts`'s `TOOLS_POLICY`, `withToolsPolicy`, `addToolsPolicy`), added to a policy a route already set rather than sent twice; static builds write it into `_headers`. No page offers WebMCP tools yet; browsers without WebMCP skip the feature with a console warning.
+  - The comment and report forms' `website` honeypot moves out of the `<form>` into a sibling (`data-hp-for`), still `aria-hidden` and out of the tab order. The comments module joins it to its form (`form` attribute) after the first trusted input event there, so a plain post or a browser agent filling the form's named controls never carries it. A post without it is treated as before; a filled one is still dropped.
+  - The kit head links the locale's `llms.txt` (`<link rel="alternate" type="text/plain">`, `HeadMeta.llms`) only when kit mode serves it, and the home page's WebSite JSON-LD gains a `SearchAction` (`/search?q={search_term_string}`) only when site search answers.
+  - `render_page` gains the `agent` check group (`RENDER_CHECK_GROUPS`, each such check marked `group: "agent"`): `agent-name` (links, buttons and widgets without an accessible name), `agent-autocomplete` (values outside HTML's autofill grammar), `agent-occluded` (a control covered at its centre point), `agent-cls` (layout shift above 0.1 before the page settled) and `agent-tool-form` (a `<form toolname>` with a bad or duplicate name, no `tooldescription`, fields without `toolparamdescription`, text over Chrome's budgets, or `toolautosubmit` on a form that asks for personal data or consent). They are warnings; the Chrome tier runs them on the gallery as failures.
+- 02f56f5: `form.1.js` (RFC-0053 §3, RFC-0057 P7e). A surface that holds a Form loads the new form module. It posts the answers as JSON with a proof of work, solved off the page's thread in a worker that is the module itself. It keeps the submission id until a post is received, so a receiver can drop a repeat. While the post is pending, the send button shows "Sending…". Field errors are marked by code (`aria-invalid`, a `form-field-error` part, the new kit words `formFieldMissing` and `formFieldInvalid`, drafted in every language), and focus moves to the first one. The notes show as they do without scripts. Only a same-site redirect is followed. `@cloudhal/comments` exports its solver as `./client/solver` for the build.
+- a68a949: The text rules reader forms need come first (RFC-0053 P6a, stage A).
+  - **`email` without a regex.** The surface `email` check is now a linear scanner that accepts exactly what the old pattern did (`isSurfaceEmail`). The old pattern backtracked on long runs of dots, and reader forms will run it on posted text (hard rule 13).
+  - **`daysBetween` and `age`.** Two new surface functions count whole days and completed years between `YYYY-MM-DD` dates. A missing date is today: the request's date on the server (`ResolveContext.today`) and the reader's in the browser.
+  - **`surface.14.js`** (`surface.13.js` stays an alias) carries the same scanner and functions.
+  - **The deny-list.** `formSensitiveWord` finds words that ask for credentials or payment data, in eight languages, through whole words and a few stems (`FORM_DENY_LIST_VERSION` 1). Stage B's form checks will refuse them.
+  - **`@cloudhal/core-ts/text-fold`.** The folding helpers (`foldForMatch`, `foldLoose`, `wordTokens`, `compileWordList`, `matchesWordList`, plus the new `matchedEntry`) moved here from `@cloudhal/comments`, which re-exports them unchanged.
+- Updated dependencies [18de2cc]
+- Updated dependencies [e91447a]
+- Updated dependencies [938f4ea]
+- Updated dependencies [bfbb0e9]
+- Updated dependencies [e868322]
+- Updated dependencies [c86686e]
+- Updated dependencies [c83a7ac]
+- Updated dependencies [71f55df]
+- Updated dependencies [740ddf3]
+- Updated dependencies [a8d2019]
+- Updated dependencies [bd85cec]
+- Updated dependencies [af5457c]
+- Updated dependencies [8394dee]
+- Updated dependencies [5d1812f]
+- Updated dependencies [02f56f5]
+- Updated dependencies [67ceb39]
+- Updated dependencies [2fd11bf]
+- Updated dependencies [1c8f1bc]
+- Updated dependencies [f180f4f]
+- Updated dependencies [abace72]
+- Updated dependencies [03ddc56]
+- Updated dependencies [1bfbf82]
+- Updated dependencies [9b9096d]
+- Updated dependencies [185d5b9]
+- Updated dependencies [a68a949]
+- Updated dependencies [08be825]
+- Updated dependencies [5223f99]
+- Updated dependencies [f80e377]
+- Updated dependencies [649d8e1]
+- Updated dependencies [8e5d5b1]
+- Updated dependencies [aebdcc3]
+- Updated dependencies [ccd6025]
+- Updated dependencies [2077754]
+- Updated dependencies [ed91a41]
+- Updated dependencies [4954f1e]
+- Updated dependencies [343aea5]
+- Updated dependencies [197fc9e]
+- Updated dependencies [c3caaca]
+- Updated dependencies [fd94d62]
+- Updated dependencies [d714428]
+- Updated dependencies [753cca5]
+- Updated dependencies [c0473ac]
+- Updated dependencies [15c7108]
+- Updated dependencies [09fbdd3]
+- Updated dependencies [c2319ec]
+- Updated dependencies [54a4210]
+- Updated dependencies [489a4b2]
+- Updated dependencies [c8a462c]
+- Updated dependencies [40e7d3d]
+- Updated dependencies [20e5bc3]
+- Updated dependencies [607521e]
+- Updated dependencies [f0ed39a]
+- Updated dependencies [f8c91ab]
+- Updated dependencies [d18c2fc]
+- Updated dependencies [1d09c70]
+- Updated dependencies [ab981e3]
+- Updated dependencies [d4f5b67]
+- Updated dependencies [68a935f]
+- Updated dependencies [8797e8d]
+- Updated dependencies [14f6ddc]
+- Updated dependencies [48b8f9a]
+- Updated dependencies [2618346]
+- Updated dependencies [8b1d29a]
+- Updated dependencies [69d9741]
+- Updated dependencies [afe7c8f]
+- Updated dependencies [67428d0]
+- Updated dependencies [68098bd]
+- Updated dependencies [0b13769]
+- Updated dependencies [6722127]
+- Updated dependencies [58b2318]
+- Updated dependencies [b80afd2]
+  - @cloudhal/core-ts@0.14.0
+  - @cloudhal/core-contracts@0.14.0
+  - @cloudhal/storage@0.14.0
+
 ## 0.13.0
 
 ### Patch Changes
