@@ -12155,7 +12155,7 @@ export const LiveFrameSchema = {
     },
     "LiveVersion": {
       "type": "integer",
-      "description": "The room's document version (RFC-0058 §4): the number of steps it has committed.",
+      "description": "The room's document version (RFC-0058 §4): the op-log `seq` of the commit that made the room's current draft. It only grows, but it is sparse (other ops, such as field sets, take seqs too), so it is not a count of steps: clients compare versions and never count from them.",
       "minimum": 0
     },
     "LiveWorkItem": {
