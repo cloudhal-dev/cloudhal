@@ -6,8 +6,8 @@ import { NotFoundError } from "../errors.ts";
 import { canonicalJson } from "../hash.ts";
 import { composeWithHolds, readHolds } from "../holds.ts";
 import { ID_PREFIX } from "../ids.ts";
-import type { Row } from "../node-sql.ts";
 import type { StoreContext } from "./context.ts";
+import { type RefRow, readSnapshotRows } from "./snapshot-rows.ts";
 import type { SnapshotInput } from "./types.ts";
 import { diffNodeRefs } from "./validation.ts";
 
@@ -21,9 +21,21 @@ export class SnapshotEngine {
   async create(siteId: string, input: SnapshotInput): Promise<Snapshot> {
     const site = await this.#ctx.graph.getSite(siteId);
     if (!site) throw new NotFoundError("site", siteId);
-    let rows = await this.#ctx.sql.all<Row>("SELECT * FROM nodes WHERE site_id = ? ORDER BY id", [
-      siteId,
-    ]);
+    // Node bodies are content-addressed and never deleted, so a hash the previous snapshot holds is
+    // already stored: only new hashes are read, checked and written, a few at a time. (Every agent
+    // edit snapshots; reading or checking every node cost O(site size) per edit, #638.)
+    const parent = await this.#ctx.graph.latestSnapshot(siteId);
+    const stored = new Set((parent?.nodes ?? []).map((n) => n.hash));
+    const read = await readSnapshotRows(this.#ctx.sql, siteId, {
+      all: input.reason === "publish",
+      stored,
+    });
+    const bodyOf = (r: RefRow): string => {
+      const body = read.bodies.get(r.id);
+      if (body === undefined) throw new Error(`snapshot of ${siteId}: no body read for ${r.id}`);
+      return body;
+    };
+    let rows = read.rows;
     // RFC-0008 §6.2 (S5): an ordinary publish keeps nodes held by a release at their live version
     // (or leaves them out when they are not live). History snapshots capture the whole working copy.
     let heldRefs: NodeRef[] = [];
@@ -37,13 +49,8 @@ export class SnapshotEngine {
         heldRefs = (live?.nodes ?? []).filter((n) => held.has(n.id));
       }
     }
-    // Node bodies are content-addressed and never deleted, so a hash the previous snapshot holds is
-    // already stored: only new hashes are checked and written, a few at a time. (Every agent edit
-    // snapshots; checking each node in turn cost one blob round trip per node of the site.)
-    const parent = await this.#ctx.graph.latestSnapshot(siteId);
-    const stored = new Set((parent?.nodes ?? []).map((n) => n.hash));
     const fresh = new Map<string, string>();
-    for (const row of rows) if (!stored.has(row.hash)) fresh.set(row.hash, row.body);
+    for (const row of rows) if (!stored.has(row.hash)) fresh.set(row.hash, bodyOf(row));
     await eachLimited([...fresh], BLOB_CONCURRENCY, async ([hash, body]) => {
       const key = `nodes/${hash}.json`;
       if (!(await this.#ctx.blobs.head(key)))
@@ -83,7 +90,7 @@ export class SnapshotEngine {
         .map(async (r) => canonicalJson(await this.#ctx.graph.readSnapshotNode(r))),
     );
     const blobs = this.#ctx.assets.snapshotBlobsStatement(snapshot.id, siteId, [
-      ...rows.filter((r) => r.kind === "asset").map((r) => r.body),
+      ...rows.filter((r) => r.kind === "asset").map(bodyOf),
       ...heldAssets,
     ]);
     // #324: a snapshot that exists after a transient error was written; one that does not, was not.
@@ -108,7 +115,7 @@ export class SnapshotEngine {
     // so the site Worker's first render after the flip reads a few shards. A bundle is a cache:
     // failing to write it never fails the snapshot (the site Worker writes it on first render).
     if (input.reason === "publish") {
-      const bodies = new Map(rows.map((r) => [r.hash, r.body]));
+      const bodies = new Map(rows.map((r) => [r.hash, bodyOf(r)]));
       await this.#ctx.graph.writeSnapshotBundle(snapshot, bodies).catch(() => {});
     }
     return snapshot;
