@@ -28,7 +28,7 @@ services:
     restart: unless-stopped
     # workerd hands its Durable Objects to its peers and exits within 8 s of SIGTERM.
     stop_grace_period: 15s
-    # The entrypoint creates the bucket and its lifecycle rule (cloudhal-selfhost start).
+    # The entrypoint creates the bucket and its lifecycle rules (cloudhal-selfhost start).
     depends_on:
       seaweedfs:
         condition: service_healthy
