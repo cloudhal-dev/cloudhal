@@ -59,9 +59,17 @@ export interface Rooms {
 export function liveRooms(
   store: SiteGraphStoreOptions,
   durability: "log" | "commit" = "log",
+  /**
+   * `timers`: every wake-up runs on its real timer. `short`: the rooms' clock moves only through
+   * wake-ups and `advance`; a wake-up due within a second (a batch, a log flush) runs at once with
+   * the clock moved to it, a later one (a timed checkpoint) waits for `advance`. So a slow runner
+   * cannot land a quiet checkpoint in the middle of a test.
+   */
+  wakes: "timers" | "short" = "timers",
 ): Rooms {
   const clock = { skew: 0 };
-  const now = () => Date.now() + clock.skew;
+  const start = Date.now();
+  const now = () => (wakes === "short" ? start : Date.now()) + clock.skew;
   const byNode = new Map<string, RoomSide>();
   const side = (siteId: string, node: LiveNode): RoomSide => {
     const key = `${node.kind}:${node.id}`;
@@ -77,7 +85,13 @@ export function liveRooms(
         durability,
         now,
         wake: (at) => {
-          setTimeout(() => void writes.tick(), Math.max(0, at - now()));
+          const wait = Math.max(0, at - now());
+          if (wakes === "timers") setTimeout(() => void writes.tick(), wait);
+          else if (wait < 1_000)
+            setTimeout(() => {
+              clock.skew = Math.max(clock.skew, at - start);
+              void writes.tick();
+            }, 0);
         },
         notify: (actorId, notice) => coord.tell(actorId, notice),
       });

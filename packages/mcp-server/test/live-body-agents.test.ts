@@ -70,7 +70,8 @@ describe("agents on a live body (D4)", () => {
       "INSERT INTO live_settings (site_id, live, max_agents, rev, updated_at, updated_by) VALUES (?, 'bodies', 50, 1, ?, ?)",
       [siteId, new Date(0).toISOString(), person.id],
     );
-    rooms = liveRooms(options);
+    // Timed checkpoints wait for the test: none lands between a read's store half and room half.
+    rooms = liveRooms(options, "log", "short");
   });
 
   async function connect() {
