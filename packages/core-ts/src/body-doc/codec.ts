@@ -12,6 +12,7 @@ import type { AnyExtension, JSONContent } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
 import { parseDirective, writeDirective } from "../directives.ts";
 import { isLossy, mergeBlocks, type SplitMarkdown, splitMarkdown } from "./merge.ts";
+import { bodyExtensions } from "./schema.ts";
 
 /** Block types the editor never models: kept verbatim as source blocks. */
 const SOURCE_ONLY = new Set(["html", "def"]);
@@ -82,6 +83,19 @@ export function createMarkdownCodec(extensions: AnyExtension[]): MarkdownCodec {
     return node.type === "table" ? compactTable(text.trimStart()) : text;
   };
 
+  /**
+   * What the serializer writes for a parsed node, or nothing when it cannot (Tiptap parses an
+   * empty ordered item, `1.`, into an item with no paragraph, which its serializer throws on): the
+   * block is then kept as source, like any block the editor would change.
+   */
+  const writtenOrNothing = (node: JSONContent): string | undefined => {
+    try {
+      return block(node);
+    } catch {
+      return undefined;
+    }
+  };
+
   const loadUnits = (
     markdown: string,
   ): { content: JSONContent[]; base: LoadedMarkdown["base"] } => {
@@ -117,8 +131,8 @@ export function createMarkdownCodec(extensions: AnyExtension[]): MarkdownCodec {
         (n) => !(n.type === "paragraph" && !n.content?.length),
       );
       const node = nodes.length === 1 ? (nodes[0] as JSONContent) : undefined;
-      const written = node ? block(node) : "";
-      if (!node || isLossy(unit.raw, written)) {
+      const written = node ? writtenOrNothing(node) : undefined;
+      if (!node || written === undefined || isLossy(unit.raw, written)) {
         content.push(sourceNode);
         normalized.push(source);
       } else {
@@ -143,4 +157,12 @@ export function createMarkdownCodec(extensions: AnyExtension[]): MarkdownCodec {
       return mergeBlocks(base.split, base.normalized, current);
     },
   };
+}
+
+let shared: MarkdownCodec | undefined;
+
+/** The codec over `bodyExtensions()`, the room's (built once per isolate, like `bodySchema`). */
+export function bodyCodec(): MarkdownCodec {
+  shared ??= createMarkdownCodec(bodyExtensions());
+  return shared;
 }

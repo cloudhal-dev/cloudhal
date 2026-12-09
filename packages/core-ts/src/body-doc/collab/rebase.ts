@@ -6,7 +6,8 @@
  * - it builds the `Mapping` itself, from step maps, so the room needs no copy of the document as
  *   the client saw it: a step's inverse map is `getMap().invert()`;
  * - a step that no longer maps refuses the rest of its batch (a suffix), because each step of a
- *   batch depends on the ones before it. Stock `rebaseSteps` drops it and goes on.
+ *   batch depends on the ones before it. Stock `rebaseSteps` drops it and goes on. So does a step
+ *   the room's `accept` refuses (schema, profile, size: `checks.ts`).
  */
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Mapping, type Step, type StepMap } from "@tiptap/pm/transform";
@@ -30,7 +31,20 @@ export interface RebasedBatch {
   before: PMNode[];
   /** How many steps at the end of the batch were refused (0: none). */
   refused: number;
+  /** Why the first refused step was refused: `unmappable`, or the code `accept` answered. */
+  code?: string;
 }
+
+/**
+ * The room's per-step check, after the step applies: a refusal code, or `undefined` to accept.
+ * `before` and `after` are the documents around the step; `index` is its place in the batch.
+ */
+export type AcceptStep = (
+  step: Step,
+  before: PMNode,
+  after: PMNode,
+  index: number,
+) => string | undefined;
 
 /**
  * The room's rebase. `doc` is the room's document now; `batch` was made on an older version;
@@ -40,7 +54,7 @@ export function rebaseBatch(
   doc: PMNode,
   batch: readonly Step[],
   over: readonly StepMap[],
-  accept: (step: Step, doc: PMNode, index: number) => boolean = () => true,
+  accept?: AcceptStep,
 ): RebasedBatch {
   const mapping = new Mapping();
   for (let i = batch.length - 1; i >= 0; i--)
@@ -51,12 +65,14 @@ export function rebaseBatch(
   const before: PMNode[] = [];
   for (let i = 0; i < batch.length; i++) {
     const mapped = over.length ? (batch[i] as Step).map(mapping.slice(batch.length - i)) : batch[i];
-    const result = mapped && accept(mapped, current, i) ? mapped.apply(current) : undefined;
-    if (!mapped || !result?.doc) return { doc: current, steps, before, refused: batch.length - i };
+    const next = mapped?.apply(current).doc;
+    const code = !mapped || !next ? "unmappable" : accept?.(mapped, current, next, i);
+    if (code !== undefined || !mapped || !next)
+      return { doc: current, steps, before, refused: batch.length - i, code: code ?? "unmappable" };
     mapping.appendMap(mapped.getMap(), batch.length - 1 - i);
     steps.push(mapped);
     before.push(current);
-    current = result.doc;
+    current = next;
   }
   return { doc: current, steps, before, refused: 0 };
 }

@@ -215,9 +215,12 @@ describe("BodyAuthority", () => {
     expect(room.version).toBe(2);
   });
 
-  it("refuses a suffix that a check refuses, and says why", () => {
+  it("refuses a suffix that the policy refuses, and says why", () => {
     const room = new BodyAuthority(start(), 0, {
-      check: (step) => (step as unknown as { from: number }).from < 5,
+      policy: ({ steps }) => {
+        const from = steps.findIndex((s) => (s.step as unknown as { from: number }).from >= 5);
+        return from === -1 ? { ok: true } : { ok: false, code: "forbidden", from };
+      },
     });
     const tr = new Transform(start())
       .insert(1, schema.text("1"))
@@ -229,7 +232,7 @@ describe("BodyAuthority", () => {
       clientId: "a",
       batchId: "a1",
     });
-    expect(answer).toMatchObject({ kind: "accepted", refused: 2, code: "refused" });
+    expect(answer).toMatchObject({ kind: "accepted", refused: 2, code: "forbidden" });
     expect(answer.kind === "accepted" && answer.steps).toHaveLength(1);
   });
 

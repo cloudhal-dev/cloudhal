@@ -114,7 +114,9 @@ describe("the body frames match the collab core (RFC-0058 D1)", () => {
 
   it("the authority's answers are accepted, bodySteps and rejected frames", () => {
     let refuse = false;
-    const authority = new BodyAuthority(body(), 0, { check: () => !refuse });
+    const authority = new BodyAuthority(body(), 0, {
+      policy: () => (refuse ? { ok: false } : { ok: true }),
+    });
     const ada = person("user_01HZX9AA11");
     // Bea commits first; Ada's batch, made on version 0, is rebased over it.
     const bea = new Transform(authority.doc).insert(14, schema.text("Please ")).steps;

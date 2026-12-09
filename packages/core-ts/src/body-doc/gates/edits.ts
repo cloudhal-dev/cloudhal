@@ -137,11 +137,3 @@ export function stepWords(step: Step, before: PMNode, into: Map<string, number>)
   if (s.slice)
     countWords(s.slice.content.textBetween(0, s.slice.content.size, "\n", "\n"), into, 1);
 }
-
-/** Whether a step starts inside the first block, while that block is still `id`. */
-export function inFirstBlock(step: Step, doc: PMNode, id: string | undefined): boolean {
-  const from = (step as unknown as { from?: number }).from;
-  if (typeof from !== "number" || doc.childCount === 0) return false;
-  const first = doc.child(0);
-  return first.attrs.blockId === id && from < first.nodeSize;
-}
