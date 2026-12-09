@@ -56,16 +56,16 @@ catalog:
   # RFC-0058 A5: WebSockets on Node (`@cloudhal/api/node`'s live rooms); exact, the override's floor
   ws: 8.23.1
   "@types/ws": 8.18.2
-  better-auth: 1.7.29
+  better-auth: 1.7.30
   # Better Auth's own query builder; @cloudhal/api wraps its SQLite transactions (#342)
   kysely: ^0.29.9
-  "@better-auth/api-key": 1.7.29
-  "@better-auth/core": 1.7.29
-  "@better-auth/oauth-provider": 1.7.29
-  "@better-auth/mcp": 1.7.29
-  "@better-auth/cimd": 1.7.29
+  "@better-auth/api-key": 1.7.30
+  "@better-auth/core": 1.7.30
+  "@better-auth/oauth-provider": 1.7.30
+  "@better-auth/mcp": 1.7.30
+  "@better-auth/cimd": 1.7.30
   jose: 6.2.19
-  "@better-auth/utils": 0.5.1
+  "@better-auth/utils": 0.5.2
   better-call: 1.4.6
   "@modelcontextprotocol/server": 2.4.0
   "@modelcontextprotocol/client": 2.4.0
