@@ -78,6 +78,7 @@ import {
   bodyFrameReaches,
   type ExternalAnswer,
   type ExternalChange,
+  type LiveBodyRead,
   type PageSaveAnswer,
   type PageSaveRequest,
   takesFieldSets,
@@ -228,6 +229,11 @@ class MemoryRoom {
     } finally {
       this.changed();
     }
+  }
+
+  /** D4: the entry's body as an agent reads it while it is live here. */
+  readBody(): Promise<LiveBodyRead | undefined> {
+    return this.#writes?.writes.body.read() ?? Promise.resolve(undefined);
   }
 
   /** C5: a write outside the room is about to commit; `live` when the room holds or shows it. */
@@ -626,6 +632,9 @@ export class MemoryLiveRooms {
                 live: false,
                 checkpointed: false,
               },
+            // D4: agents read a live body from its room, when one is open.
+            readBody: async (siteId: string, node: LiveNode) =>
+              this.#rooms.get(keyOf(refOf(siteId, node)))?.readBody(),
           }
         : {}),
     };

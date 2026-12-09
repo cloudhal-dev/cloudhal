@@ -116,6 +116,7 @@ export function liveRooms(
         const s = side(siteId, node);
         return writeInRoom({ ...s, at: { siteId, node } }, request);
       },
+      readBody: async (_siteId, node) => byNode.get(`${node.kind}:${node.id}`)?.writes.body.read(),
     },
   };
   return out;

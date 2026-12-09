@@ -30,6 +30,9 @@
  * - **Outside writes** (`reload`, `touchedBy`): a stored body the room did not write is brought in
  *   as steps (`receiveExternal`); before such a write commits, unsaved steps are checkpointed first.
  * - **The last editor leaving** (`leave`): a checkpoint, and the body closes once it is stored.
+ * - **Agents** (phase D4, `live-room-body-agent.ts`): an agent's `edit_body` becomes a batch of
+ *   steps the authority commits whole under the agent's writer (`agentEdit`, `commitAgent`);
+ *   agents read the body as the room holds it (`read`, `live-room-body-read.ts`).
  */
 import type {
   Actor,
@@ -49,6 +52,7 @@ import {
   sha256Hex,
 } from "@cloudhal/core-ts";
 import {
+  type BatchAnswer,
   BODY_MAX_BLOCKS,
   type BodyAuthority,
   type BodyCheckpoint,
@@ -56,10 +60,18 @@ import {
   loadBodyAuthority,
   nameSteps,
   receiveExternal,
+  type StepBatch,
   splitMarkdown,
 } from "@cloudhal/core-ts/body-doc";
 import { BODY_STEPS_OP, type LoggedOp } from "@cloudhal/core-ts/live";
 import { ToolError } from "./common.ts";
+import {
+  type AgentEditInput,
+  type AgentEditOutcome,
+  type Committed,
+  editLiveBody,
+  type Steps,
+} from "./live-room-body-agent.ts";
 import {
   acceptedFrame,
   bodyNotice,
@@ -68,6 +80,7 @@ import {
   type RoutedBodyFrame,
 } from "./live-room-body-frames.ts";
 import { type BodyWriter, bodyPolicy } from "./live-room-body-policy.ts";
+import { type LiveBodyRead, readLiveBody } from "./live-room-body-read.ts";
 import { liveActorOf } from "./live-room-external.ts";
 import type { HeldNode } from "./live-room-graph.ts";
 import { BodyRecovery, type Recovering } from "./live-room-recovery.ts";
@@ -137,20 +150,27 @@ export function pendingWeight(ops: readonly LoggedOp[]): number {
   return n;
 }
 
-/** Every op waiting is a batch of body steps (people never wait for their checkpoint, §9). */
+/**
+ * Every op waiting is a person's batch of body steps (people never wait for their checkpoint, §9;
+ * an agent's call waits for its own, D4).
+ */
 export const bodyOnly = (ops: readonly LoggedOp[]): boolean =>
   ops.length > 0 && ops.every((op) => op.tool === BODY_STEPS_OP);
 
+/** An op whose steps the live body holds: a person's batch, or an agent's `edit_body` (D4). */
+export const bodyStepsOf = (op: Omit<LoggedOp, "seq">) =>
+  op.body ?? (op.tool === BODY_STEPS_OP ? (op.args as NonNullable<LoggedOp["body"]>) : undefined);
+
 /**
- * An agent's write that would change a body people edit live is refused until agents' body ops
- * go through the room's authority (phase D4).
+ * An agent's write that would replace a body people edit live as a whole (`update_entry`'s `body`)
+ * is refused; `edit_body` changes it through the room's authority (phase D4).
  */
 export function liveBodyRefusal(before: HeldNode, after: HeldNode): ToolError | undefined {
   if (before.kind !== "entry" || after.kind !== "entry") return undefined;
   if (before.node.body.value === after.node.body.value) return undefined;
   return new ToolError(
     "conflict",
-    "people are editing this body live in the room, so this write was not applied: change the entry's other fields, or wait until they leave",
+    "people are editing this body live in the room, so it cannot be replaced as a whole: change it with edit_body (read it with get_body), or change the entry's other fields",
     { reason: "live_body" },
   );
 }
@@ -314,6 +334,61 @@ export class RoomBody {
     return this.#out.splice(0);
   }
 
+  /** An agent's `edit_body` while the body is live (D4), from inside the room's queue. */
+  agentEdit(input: AgentEditInput): Promise<AgentEditOutcome> {
+    const authority = this.#authority as BodyAuthority;
+    const body = this;
+    return editLiveBody(
+      {
+        authority,
+        store: this.#h.store,
+        get unsaved() {
+          return body.unsaved;
+        },
+        checkpoint: () => this.#h.checkpoint(),
+        commit: (batch, actor, formsWrite) => this.commitAgent(batch, actor, formsWrite),
+        name: (steps) => this.#nameAs(authority, steps),
+      },
+      input,
+    );
+  }
+
+  /**
+   * An agent's batch, committed whole under its writer or not at all (D4); everyone hears it as
+   * `bodySteps` by the agent. The policy's refusal comes back with the store's message.
+   */
+  commitAgent(batch: StepBatch, actor: LiveActor, formsWrite: boolean): Committed {
+    const a = this.#authority as BodyAuthority;
+    let refusal: Committed["refusal"];
+    this.#writer = {
+      formsWrite,
+      refused: (r) => {
+        refusal = r;
+      },
+    };
+    let answer: BatchAnswer;
+    try {
+      answer = a.receive(batch, { actor: toActor(actor), whole: true });
+    } finally {
+      this.#writer = undefined;
+    }
+    if (answer.kind === "accepted" && answer.steps.length > 0) {
+      this.#remember(actor);
+      this.#out.push({ frame: bodyStepsFrame({ ...answer, actor }) });
+    }
+    return { answer, ...(refusal ? { refusal } : {}) };
+  }
+
+  /** The body as an agent reads it now (D4), or nothing while it is not live. */
+  read(): Promise<LiveBodyRead | undefined> {
+    return this.#h.enqueue(async () => {
+      const a = this.#authority;
+      const held = this.#h.held();
+      if (!a || !this.#live || held?.kind !== "entry") return undefined;
+      return readLiveBody(a, held.node.rev);
+    });
+  }
+
   /**
    * A client's `hello`: `welcome.body` and the `bodySteps` that follow it (see the module comment);
    * nothing while no body is live.
@@ -430,7 +505,7 @@ export class RoomBody {
     if (this.#broken) throw new Error("an earlier batch of this body could not be applied again");
     try {
       const a = this.#authority ?? this.#reopen();
-      const args = op.args as { steps: unknown[]; clientId: string; batchId: string };
+      const args = bodyStepsOf(op) as NonNullable<LoggedOp["body"]>;
       a.restore([
         {
           steps: args.steps,
@@ -511,7 +586,14 @@ export class RoomBody {
   #name(a: BodyAuthority, saved: ContentEntry): void {
     const ids = saved.body.format === "markdown" ? saved.body.blocks?.map((b) => b.id) : undefined;
     if (!ids) return;
-    const steps = nameSteps(a.doc, ids, (block) => a.markdownOf(block));
+    this.#nameAs(
+      a,
+      nameSteps(a.doc, ids, (block) => a.markdownOf(block)),
+    );
+  }
+
+  /** Naming steps, committed as the room's and heard by everyone (never logged). */
+  #nameAs(a: BodyAuthority, steps: Steps): void {
     if (steps.length === 0) return;
     const answer = a.receive(
       {

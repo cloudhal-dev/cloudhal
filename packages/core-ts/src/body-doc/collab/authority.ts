@@ -105,6 +105,11 @@ export interface BatchFrom {
    * checkpoint, phase D3: an id is no change of content). Only with `external`.
    */
   carry?: boolean;
+  /**
+   * An agent's `edit_body` (phase D4): one write, so a step refused refuses the whole batch and
+   * nothing commits (`accepted` with no steps, `refused` the batch's length and the `code`).
+   */
+  whole?: boolean;
 }
 
 export interface AuthorityOptions {
@@ -251,6 +256,14 @@ export class BodyAuthority {
         code: result.code ?? "too_large",
       };
     if (!from.external) result = this.#police(batch, from.actor, result);
+    if (from.whole && result.refused > 0)
+      result = {
+        doc: this.doc,
+        steps: [],
+        before: [],
+        refused: steps.length,
+        code: result.code ?? "refused",
+      };
     const start = this.version;
     this.#commit(batch, { actor: from.actor, carry: from.external && from.carry }, result);
     if (!from.external) this.#streaks.note(batch.clientId, result.refused > 0);
@@ -371,6 +384,19 @@ export class BodyAuthority {
       version: this.version,
       markdown: out.markdown,
       ...(out.blocks ? { blocks: out.blocks } : {}),
+    };
+  }
+
+  /**
+   * The body as a checkpoint now would write it, without making it the next one's base: what an
+   * agent reads of a live body (phase D4, `get_body`).
+   */
+  preview(): Omit<BodyCheckpoint, "version"> & { texts: string[] } {
+    const out = this.#serialize();
+    return {
+      markdown: out.markdown,
+      ...(out.blocks ? { blocks: out.blocks } : {}),
+      texts: out.texts,
     };
   }
 
