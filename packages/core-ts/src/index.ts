@@ -116,6 +116,7 @@ export {
 } from "./media-import.ts";
 export * from "./menu.ts";
 export * from "./names.ts";
+export * from "./node-history.ts";
 export * from "./page-proposals/index.ts";
 export * from "./permalinks.ts";
 export * from "./preview-media.ts";
