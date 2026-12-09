@@ -1,0 +1,26 @@
+// Test-only Worker for RFC-0058 phase C's gate (#614), run by test/live-gate-c-workerd.test.ts.
+{
+  "name": "live-gate-test",
+  "main": "worker.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [
+      { "name": "BUILD_ROOMS", "class_name": "BuildRoom" },
+      { "name": "ROOMS", "class_name": "WorkspaceRoom" },
+      { "name": "LOBBIES", "class_name": "SiteLobby" }
+    ]
+  },
+  // The store the rooms checkpoint to and the MCP server reads (`/gate/seed` migrates it).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "live-gate-test",
+      "database_id": "00000000-0000-0000-0000-000000000614"
+    }
+  ],
+  "migrations": [
+    { "tag": "v2", "new_sqlite_classes": ["BuildRoom"] },
+    { "tag": "v3", "new_sqlite_classes": ["WorkspaceRoom", "SiteLobby"] }
+  ]
+}
