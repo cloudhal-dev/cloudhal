@@ -6,16 +6,20 @@
  * rows and says `saved`; a refused suffix reaches its sender only; and steps that were only in the
  * room's op log survive an eviction: the rebuilt room commits them again on the document it kept,
  * and a returning tab gets the whole document. Waits are for frames and for D1, never fixed.
+ * D3b: once the store has refused a body's checkpoints for an hour (the room's writes' clock moved
+ * on, `/room/clock`), the room writes a recovery revision and says `recovery_saved {rev, version}`;
+ * every frame of that test is checked against `live-frame`.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ContentEntry, LiveActor } from "@cloudhal/core-contracts";
+import { type ContentEntry, isValid, type LiveActor } from "@cloudhal/core-contracts";
 import {
   bodySchema,
   CommitClient,
   type StepBatch,
   stepsFromJSON,
 } from "@cloudhal/core-ts/body-doc";
+import { RECOVERY_AFTER_MS } from "@cloudhal/core-ts/live";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestHarness } from "wrangler";
 import { encodeActor } from "../src/live-protocol.ts";
@@ -139,6 +143,7 @@ describe("live bodies on workerd (RFC-0058 D3)", () => {
       (await (await harness.fetch(`${ORIGIN}/entry?id=${entry.id}`)).json()) as {
         entry: ContentEntry;
         audit: { seq: number; actor_id: string; outcome: string }[];
+        recovery: { actor_id: string; reason: string }[];
       };
     /** D1's entry once `done` holds (polled; the room writes it on its own clock). */
     const stored = async (done: (e: ContentEntry) => boolean) => {
@@ -247,5 +252,45 @@ describe("live bodies on workerd (RFC-0058 D3)", () => {
     expect(carol.version).not.toBe(ada.version + 1);
     expect(carol.client.doc.toJSON()).toEqual(before);
     carol.s.ws.close(1000);
+  }, 60_000);
+  it("writes a recovery revision once the store has refused the body's checkpoints for an hour", async () => {
+    const { entry, join, stored } = await seeded();
+    const q = `site=${entry.siteId}&entry=${entry.id}`;
+    const manifest = async (unconfirmed: boolean) =>
+      expect(
+        (
+          await harness.fetch(`${ORIGIN}/catalog?${q}&unconfirmed=${unconfirmed ? 1 : 0}`, {
+            method: "POST",
+          })
+        ).status,
+      ).toBe(204);
+    // Without a confirmed manifest a fresh theme block name is kept, so the room takes it.
+    await manifest(true);
+    const ada = await join(ADA);
+    const end = ada.client.doc.content.size + 1;
+    ada.client.apply([
+      ...typing(1, "A"),
+      ...insert(end, [{ type: "directiveLeaf", attrs: { name: "nope", props: {} } }]),
+    ]);
+    send(ada);
+    expect((await ada.s.next(accepted)).refused ?? 0).toBe(0);
+    // The manifest comes: the store refuses the checkpoint after 2 s of quiet.
+    await manifest(false);
+    const refused = await ada.s.next((f) => f.code === "save_refused" && "version" in f);
+    // An hour on (the room's writes' clock), the next try is the recovery revision.
+    const moved = await harness.fetch(`${ORIGIN}/room/clock?${q}&ms=${RECOVERY_AFTER_MS}`, {
+      method: "POST",
+    });
+    expect(moved.status).toBe(204);
+    const recovered = await ada.s.next((f) => f.code === "recovery_saved");
+    const saved = await stored((e) => e.rev !== entry.rev);
+    expect(recovered).toMatchObject({ rev: saved.entry.rev, version: refused.version });
+    expect(saved.entry.body.value).toBe("AOne.\n\nTwo.\n\n::nope\n");
+    expect(saved.audit.map((a) => a.actor_id)).toEqual([ADA.id]);
+    expect(saved.recovery).toEqual([
+      { actor_id: "sys_liveroom", reason: expect.stringContaining(ADA.id) },
+    ]);
+    for (const f of ada.s.frames) expect(isValid("live-frame", f), JSON.stringify(f)).toBe(true);
+    ada.s.ws.close(1000);
   }, 60_000);
 });

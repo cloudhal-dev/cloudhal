@@ -49,7 +49,8 @@
  * - **Live bodies** (D3, §4): in an entry's room at `bodies`, a person's `steps` go to the room's
  *   body authority (`room-body.ts`, `stepsInRoom`); the sender gets `accepted`, everyone else
  *   `bodySteps`, behind the log's write like field changes. An editor's join loads the body, so
- *   the `welcome` carries it; the last editor leaving checkpoints it.
+ *   the `welcome` carries it; the last editor leaving checkpoints it. After an hour of refused
+ *   checkpoints the next is a recovery revision (D3b, the writes' `now`, kept in the op log).
  * - **Outside writes** (C5, §5): the admin Worker's store asks `POST /yield` before a page or entry
  *   write that did not come here and tells `POST /external` after it (`room-external.ts`); the
  *   room folds it in and everyone, listeners included, hears `changed` first in the next batch.
@@ -599,7 +600,8 @@ export class WorkspaceRoom {
       store,
       storage: kvOpLog(this.state.storage),
       durability: "log",
-      wake: (at) => this.#pacer.at(at),
+      now: () => this.clock(),
+      wake: (at) => this.#pacer.at(at - this.clock() + Date.now()),
       log: (line) => console.log(line),
       // `save_refused` (B4b) to the op's actor: a person's sockets, an agent's mailbox.
       notify: (actorId, notice) => {
@@ -610,6 +612,11 @@ export class WorkspaceRoom {
       fieldsReady: () => this.#changed(),
     });
     return this.#writes;
+  }
+
+  /** The clock of the room's writes (D3b: a test Worker's subclass moves it on by an hour). */
+  protected clock(): number {
+    return Date.now();
   }
 
   async #openRun(request: Request): Promise<Response> {

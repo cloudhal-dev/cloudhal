@@ -139,7 +139,9 @@ export class OpLog {
   }
 
   /** What a runtime keeps beside the entries. */
-  meta(extra: Pick<OpLogMeta, "inflight" | "snapshotId" | "salt" | "base"> = {}): OpLogMeta {
+  meta(
+    extra: Pick<OpLogMeta, "inflight" | "snapshotId" | "salt" | "base" | "recovery"> = {},
+  ): OpLogMeta {
     return { v: 1, seq: this.#seq, checkpointed: this.#checkpointed, rev: this.#rev, ...extra };
   }
 
