@@ -20,6 +20,7 @@ import type { Node as PMNode, Schema } from "@tiptap/pm/model";
 import { Step, type StepMap } from "@tiptap/pm/transform";
 import type { BatchAnswer, StepBatch } from "./authority.ts";
 import { type Rebaseable, rebaseable, rebaseBatch, rebaseLocal } from "./rebase.ts";
+import { type BatchLimits, batchLength } from "./split.ts";
 
 /** Steps the room committed: a broadcast, or the answer to this client's batch. */
 export interface Committed {
@@ -61,7 +62,18 @@ export interface CommitClientOptions {
    * Random by default; the gates pass a fixed one to stay reproducible.
    */
   session?: string;
+  /**
+   * Editor fix-ups (a missing table cell, `appendTransaction`'s kind): steps to append after a
+   * local edit, or none. Run on this client's own edits only, never on steps others committed,
+   * so no fix is made once per client (§4, from EmDash).
+   */
+  normalize?: (doc: PMNode) => readonly Step[];
+  /** How large one batch may be (default: the frame's 1,000 steps and 256 KiB). */
+  batch?: BatchLimits;
 }
+
+/** Fix-up rounds after one local edit, as ProseMirror repeats `appendTransaction`. */
+const NORMALIZE_ROUNDS = 5;
 
 /** Six random bytes in hex (WebCrypto: Workers, browsers and Node). */
 const randomSession = () =>
@@ -85,10 +97,12 @@ export class CommitClient {
   #incoming: Step[] = [];
   #batches = 0;
   readonly #session: string;
+  readonly #options: CommitClientOptions;
 
   constructor(clientId: string, doc: PMNode, version: number, options: CommitClientOptions = {}) {
     this.clientId = clientId;
     this.#session = options.session ?? randomSession();
+    this.#options = options;
     this.#doc = doc;
     this.confirmed = doc;
     this.version = version;
@@ -112,9 +126,19 @@ export class CommitClient {
     return (this.#inflight?.view.length ?? 0) + this.#pending.length;
   }
 
-  /** A local edit: apply it and keep it until the room commits it. */
+  /** A local edit: apply it, then the fix-ups it calls for, and keep them until committed. */
   apply(steps: readonly Step[]): void {
     this.#settle();
+    this.#local(steps);
+    const normalize = this.#options.normalize;
+    for (let round = 0; normalize && round < NORMALIZE_ROUNDS; round++) {
+      const fixes = normalize(this.#doc);
+      if (fixes.length === 0) break;
+      this.#local(fixes);
+    }
+  }
+
+  #local(steps: readonly Step[]): void {
     for (const step of steps) {
       const result = step.apply(this.#doc);
       if (!result.doc) throw new Error(`a local step does not apply: ${result.failed}`);
@@ -123,19 +147,27 @@ export class CommitClient {
     }
   }
 
-  /** The next batch to send, or `undefined` (one in flight already, or nothing to send). */
+  /**
+   * The next batch to send, or `undefined` (one in flight already, or nothing to send). A batch
+   * takes at most 1,000 steps and 256 KiB of frame; the rest goes in the next one.
+   */
   send(): StepBatch | undefined {
     if (this.#inflight) return undefined;
     this.#settle();
     if (this.#pending.length === 0) return undefined;
+    const n = batchLength(
+      this.#pending.map((r) => r.step),
+      this.#options.batch,
+    );
+    const view = this.#pending.slice(0, n);
     this.#inflight = {
       batchId: `${this.clientId}:${this.#session}:${++this.#batches}`,
       base: this.version,
-      sent: this.#pending.map((r) => r.step),
+      sent: view.map((r) => r.step),
       since: [],
-      view: this.#pending,
+      view,
     };
-    this.#pending = [];
+    this.#pending = this.#pending.slice(n);
     this.stats.sent += this.#inflight.sent.length;
     return this.resend();
   }

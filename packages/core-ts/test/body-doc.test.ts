@@ -215,9 +215,12 @@ describe("BodyAuthority", () => {
     expect(room.version).toBe(2);
   });
 
-  it("refuses a suffix that a check refuses, and says why", () => {
+  it("refuses a suffix that the policy refuses, and says why", () => {
     const room = new BodyAuthority(start(), 0, {
-      check: (step) => (step as unknown as { from: number }).from < 5,
+      policy: ({ steps }) => {
+        const from = steps.findIndex((s) => (s.step as unknown as { from: number }).from >= 5);
+        return from === -1 ? { ok: true } : { ok: false, code: "forbidden", from };
+      },
     });
     const tr = new Transform(start())
       .insert(1, schema.text("1"))
@@ -229,7 +232,7 @@ describe("BodyAuthority", () => {
       clientId: "a",
       batchId: "a1",
     });
-    expect(answer).toMatchObject({ kind: "accepted", refused: 2, code: "refused" });
+    expect(answer).toMatchObject({ kind: "accepted", refused: 2, code: "forbidden" });
     expect(answer.kind === "accepted" && answer.steps).toHaveLength(1);
   });
 
@@ -272,11 +275,18 @@ describe("BodyAuthority", () => {
     typed(p, 2, "Q");
     typed(p, 4, "R");
     const batch = p.send();
-    const began = performance.now();
-    others(room, 20_000, (a) => expect(p.receive(a)).toBe(true));
+    // Only the client's time counts: the room's own checks per step (D2) are not what #561 is about.
+    let spent = 0;
+    const timed = <T>(f: () => T): T => {
+      const began = performance.now();
+      const out = f();
+      spent += performance.now() - began;
+      return out;
+    };
+    others(room, 20_000, (a) => expect(timed(() => p.receive(a))).toBe(true));
     const answer = batch && room.receive(batch);
-    expect(answer && p.answer(answer)).toBe(true);
-    expect(performance.now() - began).toBeLessThan(2000);
+    expect(answer && timed(() => p.answer(answer))).toBe(true);
+    expect(spent).toBeLessThan(2000);
     expect(p.stats.mismatches).toBe(0);
     expect(p.doc.toJSON()).toEqual(room.doc.toJSON());
   });

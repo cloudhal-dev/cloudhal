@@ -12,24 +12,32 @@
  * 5. every agent op lands exactly once, retries included;
  * 6. the Markdown round trip is stable: parse → serialize → parse gives the same blocks;
  * 7. the room commits what the client showed for its batch, so no client applies its steps twice.
+ *
+ * Phase D2 runs them through the production authority: its policy hook (one person may not touch
+ * the first block), its size limit (a small `maxChars`), refusals as a suffix, batches served
+ * together (`receiveMany`, refusal streaks first), checkpoints with provenance, and an outside
+ * writer whose saves land while people type (§5).
  */
+import type { Actor } from "@cloudhal/core-contracts";
 import type { JSONContent } from "@tiptap/core";
 import { Node as PMNode } from "@tiptap/pm/model";
 import { withBlockIds } from "../blocks.ts";
-import { createMarkdownCodec, type LoadedMarkdown, type MarkdownCodec } from "../codec.ts";
-import { BodyAuthority, type StepBatch } from "../collab/authority.ts";
+import { bodyCodec, type LoadedMarkdown, type MarkdownCodec } from "../codec.ts";
+import { type BatchAnswer, BodyAuthority, type StepBatch } from "../collab/authority.ts";
 import { CommitClient, type Committed } from "../collab/client.ts";
-import { bodyExtensions, bodySchema } from "../schema.ts";
+import { receiveExternal } from "../collab/external.ts";
+import { bodySchema } from "../schema.ts";
 import {
   agentEdit,
   countWords,
-  inFirstBlock,
   personEdit,
   prng,
   startingBody,
   stepWords,
   wordMaker,
 } from "./edits.ts";
+import { type OutsideWrite, outsideWrite } from "./outside.ts";
+import { structuredBody, structureEdit } from "./structure.ts";
 
 export interface GateOptions {
   seed: number;
@@ -41,8 +49,14 @@ export interface GateOptions {
   ticks?: number;
   /** Paragraphs in the starting body (default 6). */
   blocks?: number;
-  /** A check that refuses this client's steps in the first block, to exercise refusals. */
+  /** A policy that refuses this client's steps in the first block, to exercise refusals. */
   lockFirstBlockFor?: string | undefined;
+  /** The body's size limit in markdown characters, to exercise `too_large` refusals. */
+  maxChars?: number;
+  /** An outside writer saving the stored body while people type (§5). */
+  outside?: boolean;
+  /** Lists, a quote and a table, with structural edits (`structure.ts`). */
+  structure?: boolean;
   /** How an agent's paragraph rewrite becomes steps: the differing range (default) or the node. */
   agentSteps?: "minimal" | "whole";
 }
@@ -58,12 +72,17 @@ export interface GateReport {
     dropped: number;
     checkpoints: number;
     agentOps: number;
+    outsideWrites: number;
+    conflicts: number;
+    /** Checkpoints whose blocks did not line up with the document (adjacent lists merge). */
+    unaligned: number;
   };
 }
 
 interface Peer {
   client: CommitClient;
   kind: "person" | "agent";
+  actor: Actor;
   inbox: Committed[];
   online: boolean;
 }
@@ -82,29 +101,46 @@ class GateRun {
   readonly outbox: { peer: Peer; batch: StepBatch }[] = [];
   /** Agent batches and how many times the room applied each (gate 5: exactly once). */
   readonly agentBatches = new Map<string, number>();
-  readonly answered = new Set<object>();
+  readonly seenAnswers = new Set<object>();
   batches = 0;
   rebased = 0;
   checkpoints = 0;
+  outsideWrites = 0;
+  conflicts = 0;
+  unaligned = 0;
+  /** An outside save made on the last checkpoint, landing a few ticks later. */
+  pendingOutside: { write: OutsideWrite; due: number } | undefined;
+  ticks = 0;
 
   readonly options: GateOptions;
 
   constructor(options: GateOptions) {
     this.options = options;
     this.rand = prng(options.seed);
-    this.codec = createMarkdownCodec(bodyExtensions());
-    this.loaded = this.codec.load(startingBody(options.blocks ?? 6, this.word));
+    this.codec = bodyCodec();
+    this.loaded = this.codec.load(
+      options.structure ? structuredBody(this.word) : startingBody(options.blocks ?? 6, this.word),
+    );
     const ids = (this.loaded.doc.content ?? []).map((_, i) => `blk_${String(i).padStart(8, "0")}`);
     const start = PMNode.fromJSON(bodySchema(), withBlockIds(this.loaded.doc, ids));
     countWords(start.textContent, this.saved, 1);
     const lockFor = options.lockFirstBlockFor;
     this.authority = new BodyAuthority(start, 0, {
-      check: (step, doc, clientId) => clientId !== lockFor || !inFirstBlock(step, doc, ids[0]),
+      codec: this.codec,
+      base: this.loaded.base,
+      ...(options.maxChars ? { limits: { chars: options.maxChars } } : {}),
+      now: () => `2026-12-09T00:00:${String(this.ticks % 60).padStart(2, "0")}.000Z`,
+      policy: ({ batch, steps }) => {
+        if (batch.clientId !== lockFor) return { ok: true };
+        const from = steps.findIndex((s) => s.blocks.ids.includes(ids[0] ?? null));
+        return from === -1 ? { ok: true } : { ok: false, code: "forbidden", from };
+      },
       onCommit: (step, before) => stepWords(step, before, this.saved),
     });
     const peer = (id: string, kind: Peer["kind"]): Peer => ({
       client: new CommitClient(id, start, 0, { session: "g" }),
       kind,
+      actor: { kind: kind === "person" ? "human" : "agent", id: `usr_${id}gate` },
       inbox: [],
       online: true,
     });
@@ -150,15 +186,33 @@ class GateRun {
   /** The room takes one request and broadcasts what it committed. */
   process(i: number): void {
     const item = this.outbox.splice(i, 1)[0];
-    if (!item) return;
+    if (item) this.answered(item, this.authority.receive(item.batch, { actor: item.peer.actor }));
+  }
+
+  /** The room takes the oldest request of every peer at once: refusal streaks are served first. */
+  processAll(): void {
+    const items: { peer: Peer; batch: StepBatch }[] = [];
+    for (const peer of this.peers) {
+      const i = this.outbox.findIndex((o) => o.peer === peer);
+      if (i >= 0) items.push(...this.outbox.splice(i, 1));
+    }
+    const served = this.authority.receiveMany(
+      items.map((it) => ({ batch: it.batch, actor: it.peer.actor })),
+    );
+    for (const { batch, answer } of served) {
+      const item = items.find((it) => it.batch === batch);
+      if (item) this.answered(item, answer);
+    }
+  }
+
+  answered(item: { peer: Peer; batch: StepBatch }, answer: BatchAnswer): void {
     this.batches++;
-    const answer = this.authority.receive(item.batch);
     if (answer.kind !== "accepted") {
       this.failures.push(`batch ${item.batch.batchId} answered ${answer.kind}/${answer.reason}`);
       return;
     }
-    const fresh = !this.answered.has(answer);
-    this.answered.add(answer);
+    const fresh = !this.seenAnswers.has(answer);
+    this.seenAnswers.add(answer);
     if (fresh && item.batch.version < answer.version) this.rebased++;
     if (item.peer.kind === "agent") {
       const n = this.agentBatches.get(item.batch.batchId) ?? 0;
@@ -166,16 +220,49 @@ class GateRun {
       // The agent's call times out after the room applied it, and the agent retries.
       if (fresh && this.rand() < 0.1) this.outbox.push(item);
     }
-    if (answer.steps.length || answer.refused)
+    this.broadcast(answer);
+  }
+
+  broadcast(answer: BatchAnswer): void {
+    if (answer.kind === "accepted" && (answer.steps.length || answer.refused))
       for (const p of this.peers) if (p.online) p.inbox.push(answer);
   }
 
+  /** An outside save lands: the room brings it in on top of what people typed since. */
+  outsideLands(): void {
+    const pending = this.pendingOutside;
+    if (!pending || this.ticks < pending.due) return;
+    this.pendingOutside = undefined;
+    const { answer, conflicts } = receiveExternal(this.authority, pending.write, {
+      actor: { kind: "human", id: "usr_outsidegate" },
+      clientId: "outside",
+      batchId: `outside:g:${++this.outsideWrites}`,
+    });
+    this.conflicts += conflicts.length;
+    if (answer.kind === "accepted" && answer.refused)
+      this.failures.push(`an outside write was refused (${answer.code})`);
+    this.broadcast(answer);
+  }
+
   checkpoint(): void {
-    const md = this.codec.save(this.authority.doc.toJSON(), this.loaded.base);
+    const cp = this.authority.checkpoint();
+    const md = cp.markdown;
     const again = this.codec.load(md);
     if (this.codec.save(again.doc, again.base) !== md)
       this.failures.push(`gate 2: checkpoint at v${this.authority.version} does not reload`);
+    // Paragraphs always line up; two lists that end up adjacent read back as one list.
+    if (!cp.blocks) this.unaligned++;
+    if (!cp.blocks && !this.options.structure)
+      this.failures.push(`checkpoint at v${cp.version}: its blocks do not line up`);
+    const actors = new Set(this.peers.map((p) => p.actor.id).concat("usr_outsidegate"));
+    for (const b of cp.blocks ?? [])
+      if (b.via === "live" && !actors.has(b.by?.id ?? ""))
+        this.failures.push(`checkpoint: block ${b.id} has no actor of a step`);
     this.checkpoints++;
+    if (this.options.outside && !this.pendingOutside && this.rand() < 0.7) {
+      const write = outsideWrite(cp, this.rand, this.word);
+      if (write) this.pendingOutside = { write, due: this.ticks + Math.floor(this.rand() * 40) };
+    }
   }
 
   edit(p: Peer): void {
@@ -183,7 +270,7 @@ class GateRun {
     const doc = p.client.doc;
     const steps =
       p.kind === "person"
-        ? personEdit(doc, this.rand, this.word)
+        ? (this.options.structure ? structureEdit : personEdit)(doc, this.rand, this.word)
         : this.rand() < 0.3
           ? agentEdit(doc, this.rand, this.word, this.options.agentSteps ?? "minimal")
           : [];
@@ -191,6 +278,8 @@ class GateRun {
   }
 
   tick(): void {
+    this.ticks++;
+    this.outsideLands();
     const p = this.pick(this.peers);
     const r = this.rand();
     if (r < 0.35) this.edit(p);
@@ -198,10 +287,14 @@ class GateRun {
       const batch = p.online ? p.client.send() : undefined;
       if (batch) this.outbox.push({ peer: p, batch });
     } else if (r < 0.7) {
-      // The room takes the oldest request of a random peer (order within a peer is kept).
-      const peer = this.pick(this.peers);
-      const i = this.outbox.findIndex((o) => o.peer === peer);
-      if (i >= 0) this.process(i);
+      // The room takes the oldest request of a random peer (order within a peer is kept), or one
+      // of every peer at once.
+      if (this.rand() < 0.2) this.processAll();
+      else {
+        const peer = this.pick(this.peers);
+        const i = this.outbox.findIndex((o) => o.peer === peer);
+        if (i >= 0) this.process(i);
+      }
     } else if (r < 0.95) {
       if (p.online) this.deliver(p);
     } else if (r < 0.975) {
@@ -214,6 +307,8 @@ class GateRun {
 
   /** Everyone reconnects, every request reaches the room, every frame is delivered. */
   drain(): void {
+    if (this.pendingOutside) this.pendingOutside.due = 0;
+    this.outsideLands();
     for (let guard = 0; guard < 10_000; guard++) {
       for (const p of this.peers) {
         if (!p.online) this.reconnect(p);
@@ -290,6 +385,9 @@ class GateRun {
         dropped,
         checkpoints: this.checkpoints,
         agentOps: this.agentBatches.size,
+        outsideWrites: this.outsideWrites,
+        conflicts: this.conflicts,
+        unaligned: this.unaligned,
       },
     };
   }

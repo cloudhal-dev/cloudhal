@@ -1,7 +1,8 @@
 /**
  * RFC-0058 §11a's invariant gates on the live-body room core, many seeds: 3 people and 1 agent
- * (with and without a check refusing one person's steps), and a crowd of 10 people and 3 agents in
- * three paragraphs. Then §6a.9's "queued claims granted in order" on the claim book: 12 agents
+ * (with and without the policy hook refusing one person's steps in a block; then with a size cap
+ * and an outside writer too, phase D2), people editing lists, quotes and tables, and a crowd of 10
+ * people and 3 agents in three paragraphs. Then §6a.9's "queued claims granted in order" on the claim book: 12 agents
  * queueing on a 10-block body while people preempt and an editor takes over. Nightly in
  * .github/workflows/live-spike.yml, where a failure opens an issue; a failing seed replays with
  * `--from <seed> --seeds 1`. Gate 5 (every agent op lands exactly once: an apply, a proposal or a
@@ -33,6 +34,14 @@ const scenarios: { name: string; run: (seed: number) => GateReport }[] = [
   {
     name: "3 people + 1 agent, refusals",
     run: (seed) => runConvergence({ seed, lockFirstBlockFor: "p1" }),
+  },
+  {
+    name: "3 people + 1 agent, policy and size refusals, outside writes",
+    run: (seed) => runConvergence({ seed, lockFirstBlockFor: "p1", maxChars: 80, outside: true }),
+  },
+  {
+    name: "structure: lists, quotes and tables, refusals",
+    run: (seed) => runConvergence({ seed, structure: true, lockFirstBlockFor: "p1" }),
   },
   {
     name: "crowd: 10 people + 3 agents, 3 paragraphs",
