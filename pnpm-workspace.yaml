@@ -27,7 +27,7 @@ catalog:
   "@types/better-sqlite3": ^9.6.0
   miniflare: 4.20260730.0
   "@cloudflare/workers-types": ^5.20261202.1
-  astro: ^7.4.13
+  astro: ^7.4.14
   "@astrojs/cloudflare": 14.4.9
   "@astrojs/starlight": 0.42.6
   wrangler: 4.170.0
