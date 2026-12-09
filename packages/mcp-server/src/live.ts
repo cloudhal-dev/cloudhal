@@ -27,6 +27,7 @@ import {
   type ToolCall,
 } from "@cloudhal/core-ts/live";
 import type { ToolContext } from "./common.ts";
+import type { LiveBodyRead } from "./live-room-body-read.ts";
 import type {
   ExternalAnswer,
   ExternalChange,
@@ -143,6 +144,12 @@ export interface LiveRooms {
    * first, so the write's CAS fails (409) instead of overwriting them.
    */
   yieldTo?(siteId: string, node: LiveNode, request: YieldRequest): Promise<YieldAnswer>;
+  /**
+   * Phase D4 (§4 "Agents"): an entry's body as its room holds it while people edit it live, for
+   * `get_body` and `get_entry`; nothing when it is not live there (or no room is open). A throw or
+   * a late answer: the caller reads the store.
+   */
+  readBody?(siteId: string, node: LiveNode): Promise<LiveBodyRead | undefined>;
   /** The memory to use instead of the isolate's (tests). */
   readonly memory?: LiveMemory | undefined;
 }

@@ -4,6 +4,8 @@
  * rebased once; a checkpoint writes the body back with `via: "live"`, audit rows and `saved`; a
  * refused suffix is reported to its sender only; a room rebuilt from its storage commits its
  * logged batches again on the document it kept; a refused checkpoint keeps the document.
+ * D4: an agent's `edit_body` beside a person typing, checked against the room's block hashes,
+ * named by the ids `read` shows, logged as its batch and applied again after an eviction.
  */
 import type {
   ContentEntry,
@@ -25,6 +27,7 @@ import {
   type StepBatch,
   stepsFromJSON,
 } from "@cloudhal/core-ts/body-doc";
+import type { RoomWriteRequest } from "@cloudhal/core-ts/live";
 import { Coordination, PresenceRoom } from "@cloudhal/core-ts/live";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
@@ -38,6 +41,7 @@ import {
   RoomWrites,
   readyBody,
   stepsInRoom,
+  writeInRoom,
 } from "../src/live-room.ts";
 import { memoryLog } from "./live-room-fixture.ts";
 
@@ -50,6 +54,13 @@ const person = (id: string, name: string): LiveActor => ({
 });
 const ADA = person("user_roombody01", "Ada");
 const BEA = person("user_roombody02", "Bea");
+const BOT: LiveActor = {
+  kind: "agent",
+  id: "agt_roombody01",
+  name: "Bot",
+  color: "#77aa33",
+  client: "mcp",
+};
 const schema = bodySchema();
 type Doc = ReturnType<typeof schema.nodeFromJSON>;
 
@@ -132,7 +143,23 @@ describe("a live body in a room's log (D3)", () => {
         expect(isValid("live-frame", f.frame), JSON.stringify(f.frame)).toBe(true);
       return out;
     };
-    return { side, writes, coord, send, frames, sender };
+    let n = 0;
+    /** An agent's `edit_body` with `ops`, through the room as the MCP server sends it. */
+    const agentEdit = (ops: unknown[], rev = entry.rev) => {
+      const request: RoomWriteRequest = {
+        requestId: `rw_roombody_${++n}_000000000`,
+        actor: BOT,
+        writer: { actor: { kind: "agent", id: BOT.id, name: "Bot" }, scopes: ["*"] },
+        client: "mcp test",
+        tool: "edit_body",
+        args: { siteId: entry.siteId, entryId: entry.id, rev, ops },
+        formsWrite: false,
+        at: { siteId: entry.siteId, node },
+        touch: { call: { tool: "edit_body", ops: ops.length } },
+      };
+      return writeInRoom(side, request);
+    };
+    return { side, writes, coord, send, frames, sender, agentEdit };
   }
 
   /** A client opened from the room's `welcome`. */
@@ -219,6 +246,120 @@ describe("a live body in a room's log (D3)", () => {
     expect(notices.map((f) => f.frame)).toEqual([
       expect.objectContaining({ code: "saved", version: writes.body.version }),
     ]);
+  });
+
+  it("applies an agent's edit_body beside a person typing in another paragraph (D4)", async () => {
+    const { writes, send, frames, sender, agentEdit } = room(memoryLog().storage);
+    await readyBody(writes, sender(ADA, "a"));
+    const a = client(writes, "ca");
+    a.apply(typing(1, "A"));
+    await send(ADA, "a", a.send() as StepBatch);
+    deliver(frames(), { a });
+    if (entry.body.format !== "markdown") throw new Error("markdown");
+    const [one, two] = entry.body.blocks ?? [];
+    if (!one || !two) throw new Error("no blocks");
+    // Ada's typing changed the first block: the hash the agent read before is stale.
+    const stale = await agentEdit([
+      { op: "replace", block: one.id, ifHash: one.hash, markdown: "Uno." },
+    ]);
+    expect(stale).toMatchObject({ status: "refused", error: { code: "conflict" } });
+    // The second block is as the agent read it: the edit applies, as steps everyone hears.
+    const call = agentEdit([{ op: "replace", block: two.id, ifHash: two.hash, markdown: "Dos." }]);
+    // On `log` durability the call is answered once its op is in the log.
+    skew += 300;
+    await writes.tick();
+    const answer = await call;
+    expect(answer).toMatchObject({
+      status: "applied",
+      pending: true,
+      result: { rev: entry.rev, changed: [two.id], added: [], removed: [] },
+    });
+    const out = frames();
+    expect(out.map((f) => [f.frame.kind, f.to ?? `!${f.except ?? ""}`])).toEqual([
+      ["bodySteps", "!"],
+    ]);
+    expect(out[0]?.frame).toMatchObject({ actor: { id: BOT.id } });
+    deliver(out, { a });
+    // Ada goes on typing on the document with the agent's edit in it.
+    a.apply(typing(1, "!"));
+    await send(ADA, "a", a.send() as StepBatch);
+    deliver(frames(), { a });
+    expect(a.doc.textContent).toBe("!AOne.Dos.");
+    // What an agent reads now is the room's document.
+    const read = await writes.body.read();
+    expect(read).toMatchObject({ rev: entry.rev, markdown: "!AOne.\n\nDos.\n" });
+    expect(read?.blocks.map((b) => b.id)).toEqual([one.id, two.id]);
+    skew += 2_500;
+    await writes.tick();
+    const saved = await stored();
+    expect(saved.body.value).toBe("!AOne.\n\nDos.\n");
+    if (saved.body.format !== "markdown") throw new Error("markdown");
+    expect(saved.body.blocks?.map((b) => [b.id, b.by?.id])).toEqual([
+      [one.id, ADA.id],
+      [two.id, BOT.id],
+    ]);
+    const rows = await sql.all<{ actor_id: string; channel: string; tool: string }>(
+      "SELECT actor_id, channel, tool FROM audit WHERE node_id = ? AND seq IS NOT NULL ORDER BY seq",
+      [entry.id],
+    );
+    expect(rows).toEqual([
+      { actor_id: ADA.id, channel: "studio", tool: "body_steps" },
+      { actor_id: BOT.id, channel: "mcp", tool: "edit_body" },
+      { actor_id: ADA.id, channel: "studio", tool: "body_steps" },
+    ]);
+  });
+
+  it("lets an agent name a paragraph people made by the id it read, and applies it again after an eviction (D4)", async () => {
+    const log = memoryLog();
+    const first = room(log.storage);
+    await readyBody(first.writes, first.sender(ADA, "a"));
+    const a = client(first.writes, "ca");
+    // Ada makes a third paragraph: it has no id until a checkpoint.
+    const end = (a.doc as Doc).content.size;
+    a.apply(insert(end, [{ type: "paragraph", content: [{ type: "text", text: "Three." }] }]));
+    await first.send(ADA, "a", a.send() as StepBatch);
+    deliver(first.frames(), { a });
+    const read = await first.writes.body.read();
+    const made = read?.blocks[2];
+    if (!made) throw new Error("no third block");
+    expect(made.id).toMatch(/^blk_v/);
+    const call = first.agentEdit([
+      { op: "replace", block: made.id, ifHash: made.hash, markdown: "Tres." },
+      { op: "insert", after: made.id, markdown: "Four." },
+    ]);
+    // The log is written; the room goes before its checkpoint.
+    skew += 300;
+    await first.writes.tick();
+    const answer = await call;
+    expect(answer).toMatchObject({ status: "applied", result: { changed: [made.id] } });
+    if (answer.status !== "applied") throw new Error(answer.status);
+    const added = answer.result.added as string[];
+    expect(added).toHaveLength(1);
+    skew += 1_000;
+    const second = room(log.storage);
+    await second.writes.tick();
+    expect(await readyBody(second.writes, second.sender(ADA, "a"))).toBe(true);
+    expect((await second.writes.body.read())?.markdown).toBe("One.\n\nTwo.\n\nTres.\n\nFour.\n");
+    skew += 2_500;
+    await second.writes.tick();
+    const saved = await stored();
+    expect(saved.body.value).toBe("One.\n\nTwo.\n\nTres.\n\nFour.\n");
+    if (saved.body.format !== "markdown") throw new Error("markdown");
+    expect(saved.body.blocks?.slice(2).map((b) => b.id)).toEqual([made.id, added[0]]);
+  });
+
+  it("refuses what the agent's per-op checks refuse, whole, with the store's code (D4)", async () => {
+    const { writes, frames, sender, agentEdit } = room(memoryLog().storage);
+    await readyBody(writes, sender(ADA, "a"));
+    frames();
+    const before = writes.body.version;
+    const answer = await agentEdit([
+      { op: "insert", after: null, markdown: "Zero." },
+      { op: "insert", after: null, markdown: "::nope{}" },
+    ]);
+    expect(answer).toMatchObject({ status: "refused", error: { code: "unknown_component" } });
+    expect(writes.body.version).toBe(before);
+    expect(frames()).toEqual([]);
   });
 
   it("refuses a suffix the per-op checks refuse and tells its sender only", async () => {

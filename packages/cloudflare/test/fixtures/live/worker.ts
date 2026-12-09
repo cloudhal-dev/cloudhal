@@ -13,12 +13,14 @@
  * D3: `?bodies=1` signs a join at `bodies`, so an entry's body goes through its room.
  * C5: `/outside-save` saves a page past its room (as an API key's `PUT` does) through a store
  * opened with the admin Worker's observer (`liveStoreObserver`), the site at `coordination`.
+ * D4: `/outside-save` also takes an article (`{entry}`), and `/room/body` is an agent's read of
+ * a live body (`readBodyRoom`).
  * D3b: `/catalog?unconfirmed=1` makes the site's manifest unconfirmed (`CATALOG_UNCONFIRMED`, kept
  * in D1 so every isolate sees it), and `/room/clock?ms=` moves an entry room's writes' clock on
  * and ticks it (`WorkspaceRoom` here is the real room with that clock, kept in its storage).
  */
 import "../../../src/workerd-prelude.ts";
-import type { LiveActor, Page } from "@cloudhal/core-contracts";
+import type { ContentEntry, LiveActor, Page } from "@cloudhal/core-contracts";
 import {
   LiveSettingsStore,
   SiteGraphStore,
@@ -58,7 +60,7 @@ import {
   type SignedJoin,
   type TouchBody,
 } from "../../../src/live-protocol.ts";
-import { saveRoom, writeRoom } from "../../../src/live-write-client.ts";
+import { readBodyRoom, saveRoom, writeRoom } from "../../../src/live-write-client.ts";
 import { setRoomStore } from "../../../src/room-store.ts";
 import { WorkspaceRoom as Room } from "../../../src/workspace-room.ts";
 
@@ -214,15 +216,19 @@ async function storedPage(env: Env, id: string): Promise<Response> {
 
 /** C5: a whole-page save that bypasses the page's room; the room hears of it after the commit. */
 async function outsideSave(env: Env, request: Request): Promise<Response> {
-  const { page } = (await request.json()) as { page: Page };
+  const { page, entry } = (await request.json()) as { page?: Page; entry?: ContentEntry };
+  const siteId = (page ?? entry)?.siteId ?? "";
   const options = storeOf(env);
   const settings = new LiveSettingsStore(options.sql);
-  if ((await settings.level(page.siteId)) !== "coordination")
-    await settings.save(page.siteId, "coordination", 0, "user_01HZX9OO44");
+  if ((await settings.level(siteId)) !== "coordination")
+    await settings.save(siteId, "coordination", 0, "user_01HZX9OO44");
   const store = new SiteGraphStore({ ...options, ...liveStoreObserver(env, options.sql) });
   const olive = { kind: "human" as const, id: "user_01HZX9OO44", name: "Olive" };
+  const writer = { actor: olive, via: "api" as const };
   try {
-    return Response.json(await store.updatePage(page, { writer: { actor: olive, via: "api" } }));
+    // D4: an article's body saved past its room while people edit it live.
+    if (entry) return Response.json(await store.updateContentEntry(entry, { writer }));
+    return Response.json(await store.updatePage(page as Page, { writer }));
   } catch (error) {
     return Response.json({ error: String(error) }, { status: 409 });
   }
@@ -380,6 +386,8 @@ export default {
         return Response.json(
           await writeRoom(env.ROOMS, pageRef(url), (await request.json()) as RoomWriteRequest),
         );
+      case "GET /room/body":
+        return Response.json({ read: (await readBodyRoom(env.ROOMS, pageRef(url))) ?? null });
       case "POST /room/save":
         return Response.json(
           await saveRoom(env.ROOMS, pageRef(url), (await request.json()) as PageSaveRequest),

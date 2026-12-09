@@ -7,11 +7,19 @@
  * hash for every block the room has not changed. The ops are the expanded ones
  * (`expandBlockOps` turns `insertBlock`/`setProps` into these first). Agents keep their
  * whole-block granularity; only people type character by character.
+ *
+ * Blocks are named as agents read them (`agentBlocks`, phase D4): a block's stored id, or, for a
+ * block the room has not named yet (people made it since the last checkpoint, or it is the second
+ * copy of a split block), the virtual id `get_body` gives a block of an unindexed body
+ * (`virtualIds` over the hashes of the non-empty blocks). A batch that names such a block gives it
+ * that id first (an attribute step), so the id holds from then on; blocks an agent inserts get ids
+ * of their own when the caller hands out ids (`newId`).
  */
 import type { JSONContent } from "@tiptap/core";
 import { Fragment, Node as PMNode } from "@tiptap/pm/model";
 import { type Step, Transform } from "@tiptap/pm/transform";
-import type { BodyOp } from "../../body-ops.ts";
+import { virtualIds } from "../../body-index.ts";
+import { type BodyOp, opTargets } from "../../body-ops.ts";
 import { sha256Hex } from "../../hash.ts";
 import { replaceBlockSteps } from "../blocks.ts";
 import { bodyCodec, type MarkdownCodec } from "../codec.ts";
@@ -37,26 +45,79 @@ export interface BodyOpInput {
   texts: readonly string[];
   ops: readonly BodyOp[];
   codec?: MarkdownCodec;
+  /** Ids for the blocks the ops insert (none: they stay unnamed until a checkpoint). */
+  newId?: () => string;
+}
+
+/** Each top-level block of a live body as agents name and hash it (see the module comment). */
+export interface AgentBlocks {
+  /** The block's id (as a checkpoint would store it), or `undefined` for an empty block. */
+  ids: (string | undefined)[];
+  /** SHA-256 of each block's markdown (`texts`): what `ifHash` is checked against. */
+  hashes: string[];
+}
+
+/** The ids and hashes of `doc`'s top-level blocks, `texts` their markdown (`blockTexts()`). */
+export async function agentBlocks(doc: PMNode, texts: readonly string[]): Promise<AgentBlocks> {
+  const hashes = await Promise.all(texts.map((t) => sha256Hex(t)));
+  const written = hashes.filter((_, i) => texts[i] !== "");
+  const virtual = virtualIds(written).map((b) => b.id);
+  const seen = new Set<string>();
+  const ids: (string | undefined)[] = [];
+  let k = 0;
+  doc.forEach((node, _, i) => {
+    if (texts[i] === "") {
+      ids.push(undefined);
+      return;
+    }
+    const raw: unknown = node.attrs.blockId;
+    const own = typeof raw === "string" && !seen.has(raw) ? raw : undefined;
+    if (own) seen.add(own);
+    ids.push(own ?? virtual[k]);
+    k++;
+  });
+  return { ids, hashes };
+}
+
+/**
+ * Attribute steps giving the blocks `targets` name (as `agentBlocks` names them) those ids, with
+ * no other change: what a room commits before a checkpoint, so a proposal naming a block people
+ * made since the last one finds it in the store (D4).
+ */
+export async function agentNameSteps(
+  doc: PMNode,
+  texts: readonly string[],
+  targets: readonly string[],
+): Promise<Step[]> {
+  const { ids } = await agentBlocks(doc, texts);
+  const indexOf = new Map<string, number>();
+  ids.forEach((id, i) => {
+    if (id !== undefined) indexOf.set(id, i);
+  });
+  const writer = new OpWriter(doc, bodyCodec());
+  writer.name(new Set(targets), indexOf);
+  return writer.tr.steps;
 }
 
 /** Steps for `ops` on `doc`, after their `ifHash` checks against the blocks as they are now. */
 export async function bodyOpSteps(input: BodyOpInput): Promise<Step[]> {
   const { doc, texts, ops } = input;
   if (ops.length === 0) throw new BodyStepError("invalid", "no operations");
+  const { ids, hashes } = await agentBlocks(doc, texts);
   const indexOf = new Map<string, number>();
-  doc.forEach((node, _, i) => {
-    const id = node.attrs.blockId;
-    if (typeof id === "string" && !indexOf.has(id)) indexOf.set(id, i);
+  ids.forEach((id, i) => {
+    if (id !== undefined) indexOf.set(id, i);
   });
   for (const [n, op] of ops.entries()) {
     if (op.op === "insert" || op.ifHash === undefined) continue;
     const i = indexOf.get(op.block);
     if (i === undefined) throw new BodyStepError("not_found", `block ${op.block} not found`, n);
-    if ((await sha256Hex(texts[i] ?? "")) !== op.ifHash)
+    if (hashes[i] !== op.ifHash)
       throw new BodyStepError("conflict", `block ${op.block} changed since you read it`, n);
   }
-  const writer = new OpWriter(doc, input.codec ?? bodyCodec());
+  const writer = new OpWriter(doc, input.codec ?? bodyCodec(), input.newId);
   for (const [id, i] of indexOf) writer.current.set(id, texts[i] ?? "");
+  writer.name(new Set(ops.flatMap(opTargets)), indexOf);
   for (const [n, op] of ops.entries()) {
     const apply = OPS[op.op] as ((w: OpWriter, op: BodyOp, n: number) => void) | undefined;
     if (!apply) throw new BodyStepError("invalid", `unknown op ${(op as { op: string }).op}`, n);
@@ -71,10 +132,38 @@ class OpWriter {
   readonly #codec: MarkdownCodec;
   /** Each block's markdown as the ops so far left it. */
   readonly current = new Map<string, string>();
+  readonly #newId: (() => string) | undefined;
 
-  constructor(doc: PMNode, codec: MarkdownCodec) {
+  constructor(doc: PMNode, codec: MarkdownCodec, newId?: () => string) {
     this.tr = new Transform(doc);
     this.#codec = codec;
+    this.#newId = newId;
+  }
+
+  /**
+   * The blocks the ops name carry the id the agent read: a block with none of its own gets it, and
+   * an empty block before it that carries it loses it (as `nameSteps` does), so `find` meets it.
+   */
+  name(targets: ReadonlySet<string>, indexOf: ReadonlyMap<string, number>): void {
+    for (const id of targets) {
+      const i = indexOf.get(id);
+      if (i === undefined) continue;
+      let pos = 0;
+      for (let j = 0; j < i; j++) {
+        const node = this.tr.doc.child(j);
+        if (node.attrs.blockId === id) this.tr.setNodeAttribute(pos, "blockId", null);
+        pos += node.nodeSize;
+      }
+      if (this.tr.doc.child(i).attrs.blockId !== id) this.tr.setNodeAttribute(pos, "blockId", id);
+    }
+  }
+
+  /** Inserted blocks, each with a new id when the caller hands them out. */
+  inserted(markdown: string): PMNode[] {
+    const nodes = this.nodesOf(markdown);
+    const newId = this.#newId;
+    if (!newId) return nodes;
+    return nodes.map((n) => n.type.create({ ...n.attrs, blockId: newId() }, n.content, n.marks));
   }
 
   nodesOf(markdown: string): PMNode[] {
@@ -141,7 +230,7 @@ const OPS: {
     );
   },
   insert: (w, op, n) => {
-    const nodes = w.nodesOf(op.markdown);
+    const nodes = w.inserted(op.markdown);
     if (splitMarkdown(op.markdown).units.length === 0 || nodes.length === 0)
       throw new BodyStepError("invalid", "nothing to insert", n);
     w.tr.insert(w.after(op.after, n), Fragment.from(nodes));

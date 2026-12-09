@@ -7,6 +7,8 @@
  *   the node or someone is in it; `checkpointed` when it wrote its unsaved ops first.
  * - `/external` opens the room's writes (they read the node only if the room had loaded it) and
  *   folds the write in; its `changed` frame goes out first in the next batch (`changedFrames`).
+ * - `GET /body` (D4) is the other way round, an agent's read: the body as the room holds it while
+ *   people edit it live, or `null` (no room is opened for it).
  */
 import {
   externalInRoom,
@@ -61,3 +63,7 @@ export const yieldRequest: OutsideHandler = async (request, room) => {
   };
   return Response.json({ ...answer, live: answer.live || room.present });
 };
+
+/** `GET /body` (see the module comment). */
+export const bodyRead: OutsideHandler = async (_request, room) =>
+  Response.json({ read: (await room.writes?.body.read()) ?? null });

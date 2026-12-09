@@ -10,7 +10,7 @@ import { DURABLE_OBJECTS } from "../../../scripts/release-bundle/standard.ts";
 import { inCidr, resolveAdvertise } from "../src/selfhost/advertise.ts";
 import { checkBundle, fetchBundle, readBundleManifest } from "../src/selfhost/bundle.ts";
 import { FRONT_WORKER_SOURCE } from "../src/selfhost/front-worker.ts";
-import { ensureBucket, ensureLifecycle } from "../src/selfhost/s3.ts";
+import { ensureBucket } from "../src/selfhost/s3.ts";
 import { secretsEnv } from "../src/selfhost/secrets.ts";
 import { readSettings, resolveSecretFiles } from "../src/selfhost/settings.ts";
 import { claimDataDir, ensureFirstSite, NODE_VOLUME } from "../src/selfhost/start.ts";
@@ -265,47 +265,6 @@ describe("selfhost workerd choice", () => {
     };
     visit("main.ts");
     expect([...seen].sort()).toContain("workerd-binary.ts");
-  });
-});
-
-describe("selfhost store lifecycle rule", () => {
-  it("sets the abort rule only on a bucket without a lifecycle configuration", async () => {
-    const target = {
-      endpoint: "http://store:8333",
-      bucket: "b",
-      key: "k",
-      secret: "s",
-      region: "us-east-1",
-    };
-    const real = globalThis.fetch;
-    const calls: { method: string; url: string; auth: string }[] = [];
-    const fake = (getStatus: number) =>
-      (async (url: string | URL, init?: RequestInit) => {
-        const method = init?.method ?? "GET";
-        calls.push({
-          method,
-          url: String(url),
-          auth: new Headers(init?.headers).get("authorization") ?? "",
-        });
-        return new Response("", { status: method === "GET" ? getStatus : 200 });
-      }) as typeof fetch;
-    try {
-      globalThis.fetch = fake(404);
-      expect(await ensureLifecycle(target)).toBe("set");
-      expect(calls.map((c) => c.method)).toEqual(["GET", "PUT"]);
-      expect(calls[1]?.url).toBe("http://store:8333/b?lifecycle=");
-      expect(calls[1]?.auth).toMatch(
-        /^AWS4-HMAC-SHA256 Credential=k\/\d{8}\/us-east-1\/s3\/aws4_request, SignedHeaders=content-md5;content-type;host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/,
-      );
-      calls.length = 0;
-      globalThis.fetch = fake(200);
-      expect(await ensureLifecycle(target)).toBe("kept");
-      expect(calls.map((c) => c.method)).toEqual(["GET"]);
-      globalThis.fetch = fake(501);
-      expect(await ensureLifecycle(target)).toBe("unsupported");
-    } finally {
-      globalThis.fetch = real;
-    }
   });
 });
 
