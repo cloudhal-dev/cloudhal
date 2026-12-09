@@ -227,6 +227,8 @@ export type Env = {
     store: SiteGraphStore;
     /** Build events (RFC-0020 §6). */
     build: BuildHub;
+    /** RFC-0058's live rooms (`ApiDeps.live`): a person's page save goes through them (C4b). */
+    live: LiveRooms | undefined;
     audit: AuditLog | undefined;
     previewSecret: string | undefined;
     approvals: ApprovalStore | undefined;

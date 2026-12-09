@@ -99,6 +99,12 @@ export function accessOf(c: Context<Env>): LiveAccess {
  */
 export const roleOf = (c: Context<Env>): LiveRole | undefined => callerRole(c.get("principal"));
 
+/** The person holds `forms:write` (RFC-0053 §6): their page patches in a room may change a Form. */
+export const formsWriteOf = (c: Context<Env>): boolean => {
+  const principal = c.get("principal");
+  return principal !== undefined && holds(principal.scopes, "forms:write");
+};
+
 /** This process's join key when the deployment passed no secret (Node: rooms are in-process). */
 let processSecret: Uint8Array | undefined;
 

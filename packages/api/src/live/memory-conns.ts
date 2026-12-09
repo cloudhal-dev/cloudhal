@@ -22,6 +22,8 @@ export interface MemoryConn {
   /** Phase B: the person's role and whether the site was at `coordination` at the join. */
   readonly role?: LiveRole | undefined;
   readonly coordination: boolean;
+  /** Phase C4b: the person holds `forms:write`. */
+  readonly formsWrite: boolean;
   readonly until: number;
   noticed: boolean;
   readonly rate: FrameRate;

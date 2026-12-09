@@ -6,7 +6,7 @@
  * `field_set`.
  */
 import { AuditLog } from "@cloudhal/agent-runtime";
-import { FIELD_SET_OP, type LoggedOp } from "@cloudhal/core-ts/live";
+import { FIELD_SET_OP, type LoggedOp, PAGE_PATCH_OP } from "@cloudhal/core-ts/live";
 import type { SqlDriver } from "@cloudhal/storage";
 import type { LiveNode } from "./live.ts";
 
@@ -31,7 +31,11 @@ function auditOf(target: AuditTarget, op: LoggedOp) {
     ...(run ? { runId: run } : {}),
     node: { kind: target.node.kind, id: target.node.id },
     seq: op.seq,
-    channel: op.tool === FIELD_SET_OP ? ("studio" as const) : ("mcp" as const),
+    // People's field sets (C4a) and page patches (C4b) came through Studio.
+    channel:
+      op.tool === FIELD_SET_OP || op.tool === PAGE_PATCH_OP
+        ? ("studio" as const)
+        : ("mcp" as const),
   };
 }
 

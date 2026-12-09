@@ -251,7 +251,11 @@ async function applyDraftOps(
     // RFC-0051 §3: the site's catalog; carried-over names and the rollback flag keep unknown ones,
     // and a site with no confirmed manifest keeps its theme's block names (not primitives).
     const keepUnknown = input.carryOver === true || ctx.store.unknownComponents === "keep";
-    patched = patchPage(page, ops, catalog, { keepUnknown, keepUnknownBlocks: unconfirmed });
+    // RFC-0058 C4b: in a live page room, the room's sequencer (the ops rebased onto its draft).
+    patched = (ctx.pagePatcher ?? patchPage)(page, ops, catalog, {
+      keepUnknown,
+      keepUnknownBlocks: unconfirmed,
+    });
   } catch (e) {
     if (e instanceof SurfacePatchError) {
       await notifyBuild(() =>

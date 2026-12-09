@@ -3,8 +3,12 @@
  * write, its body always read or cancelled. A request that fails in flight (a workerd cluster
  * forwarding a moved object, where a call may fail once) is sent once more with the same
  * `requestId`, which the room answers as it did the first time: a write is never applied twice.
+ *
+ * Phase C4b: a person's whole-page save is one `POST /save` (`saveRoom`), sent once: it has no
+ * `requestId`, and a caller whose save the room did not answer writes to the store instead.
  */
 import type { RoomWriteAnswer, RoomWriteRequest } from "@cloudhal/core-ts/live";
+import type { PageSaveAnswer, PageSaveRequest } from "@cloudhal/mcp-server/tools";
 import { roomStub } from "./live-client.ts";
 import { ROOM_HEADER, ROOM_ORIGIN, ROOM_PATHS, type RoomRef, roomName } from "./live-protocol.ts";
 
@@ -51,4 +55,27 @@ export async function writeRoom(
     if (e instanceof RoomRefused) throw e;
     return once(rooms, ref, request);
   }
+}
+
+const SAVE_STATUSES = new Set(["saved", "store", "refused", "unavailable"]);
+
+/** A person's whole-page save in the page's room (C4b); throws when the room does not answer. */
+export async function saveRoom(
+  rooms: DurableObjectNamespace,
+  ref: RoomRef,
+  request: PageSaveRequest,
+): Promise<PageSaveAnswer> {
+  const res = await roomStub(rooms, ref).fetch(`${ROOM_ORIGIN}${ROOM_PATHS.save}`, {
+    method: "POST",
+    headers: { [ROOM_HEADER]: roomName(ref), "content-type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  if (res.status !== 200) {
+    await res.body?.cancel();
+    throw new RoomRefused(`the room answered ${res.status}`);
+  }
+  const body = (await res.json()) as { status?: unknown };
+  if (typeof body?.status !== "string" || !SAVE_STATUSES.has(body.status))
+    throw new RoomRefused("the room answered no save");
+  return body as PageSaveAnswer;
 }

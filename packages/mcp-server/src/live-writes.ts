@@ -9,8 +9,10 @@
  *   sequence, the tool runs against the store exactly as before.
  * - **What.** `edit_body` (not `mode: "propose"`), `patch_draft`, and `update_entry` when it
  *   changes only the fields a room keeps on its node (title, summary, body, fields, cover image).
- *   Calls under an own limit, and calls of a server with a Build view, stay on the store until
- *   phase B4b (the limit's owner lookup, and the Build view's page events, are the server's).
+ *   Calls under an own limit stay on the store (the limit's owner lookup is the server's). A
+ *   server with a Build view sends its calls too (phase C4b): the room's answer is told to the
+ *   view here (`toldBuild`), as the tool tells it outside a room, so the view stays the SSE view
+ *   of the same page room and its frames do not change.
  * - **The request.** The call's arguments and its touch in one request, with the writer as the
  *   policy engine decided it (actor, scopes, mode) and whether it may change a Form. The room runs
  *   the tool itself (`writeInRoom`), so a refusal reads as it would outside a room.
@@ -21,7 +23,7 @@
  *   `room_unavailable`; retrying with the same `ifHash` is safe (a duplicate is refused by hash).
  */
 import { holds } from "@cloudhal/agent-runtime";
-import { LiveFrameSchema } from "@cloudhal/core-contracts";
+import { LiveFrameSchema, type Page } from "@cloudhal/core-contracts";
 import { liveAtLeast } from "@cloudhal/core-ts";
 import {
   isRoomWriteTool,
@@ -29,7 +31,13 @@ import {
   type RoomWriteRequest,
   type RoomWriteTool,
 } from "@cloudhal/core-ts/live";
-import { type JsonSchema, type ToolContext, type ToolDefinition, ToolError } from "./common.ts";
+import {
+  type JsonSchema,
+  notifyBuild,
+  type ToolContext,
+  type ToolDefinition,
+  ToolError,
+} from "./common.ts";
 import { type LiveNode, liveLevel, liveMaxAgents } from "./live.ts";
 import { liveActor } from "./live-actor.ts";
 import { touchOf } from "./live-touch.ts";
@@ -78,7 +86,7 @@ export async function roomRequest(
   args: Record<string, unknown>,
   ctx: ToolContext,
 ): Promise<{ siteId: string; node: LiveNode; request: RoomWriteRequest } | undefined> {
-  if (!ctx.live?.write || ctx.limit || ctx.build) return undefined;
+  if (!ctx.live?.write || ctx.limit) return undefined;
   const node = roomNodeOf(def.name, args);
   const siteId = args.siteId as string;
   if (!node) return undefined;
@@ -136,6 +144,43 @@ async function send(
   }
 }
 
+/**
+ * A room's answer to a page write, told to the server's Build view (RFC-0020 §6) as the tool
+ * tells it outside a room: the page as the room holds it after an applied write, the issues of a
+ * patch refused as `invalid_surface`.
+ */
+async function toldBuild(
+  ctx: ToolContext,
+  to: { siteId: string; node: LiveNode; request: RoomWriteRequest },
+  answer: RoomWriteAnswer,
+): Promise<void> {
+  const build = ctx.build;
+  if (!build || to.node.kind !== "page") return;
+  const { tool, args } = to.request;
+  const actor = ctx.principal.actor;
+  if (answer.status === "refused") {
+    const issues = answer.error.details?.issues;
+    if (answer.error.code === "invalid_surface" && Array.isArray(issues))
+      await notifyBuild(() =>
+        build.patchRejected({ siteId: to.siteId, pageId: to.node.id, tool, actor, issues }),
+      );
+    return;
+  }
+  const page = answer.result.page;
+  if (answer.status !== "applied" || typeof page !== "object" || page === null) return;
+  const repairs = answer.result.repairs;
+  await notifyBuild(() =>
+    build.pageChanged({
+      siteId: to.siteId,
+      page: page as Page,
+      tool,
+      actor,
+      ...(Array.isArray(args.ops) ? { ops: args.ops as unknown[] } : {}),
+      ...(Array.isArray(repairs) ? { repairs: repairs as string[] } : {}),
+    }),
+  );
+}
+
 /** The tool's handler, sending the call to its node's room when it is live (module comment). */
 function roomHandler(def: ToolDefinition): ToolDefinition["handler"] {
   return async (args, ctx) => {
@@ -144,6 +189,7 @@ function roomHandler(def: ToolDefinition): ToolDefinition["handler"] {
     const answer = await send(ctx, to);
     // The room showed the call in presence; the server does not touch again.
     if (ctx.liveCall) ctx.liveCall.roomTouched = true;
+    await toldBuild(ctx, to, answer);
     if (answer.status === "refused") {
       const { code, message, details } = answer.error;
       throw new ToolError(code as ToolError["code"], message, {

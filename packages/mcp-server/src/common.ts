@@ -36,6 +36,7 @@ import {
 } from "@cloudhal/core-ts";
 import type { BodyDiff } from "@cloudhal/core-ts/body-blocks";
 import type { FetchTransport } from "@cloudhal/core-ts/media";
+import type { Catalog, PagePatchResult, PatchOp, PatchOptions } from "@cloudhal/core-ts/surfaces";
 import type { FormSettingsReader } from "@cloudhal/forms";
 import { ScheduleConflictError, ScheduleError } from "@cloudhal/schedules";
 import { catalogHint } from "./catalog-hints.ts";
@@ -227,6 +228,13 @@ export interface ToolContext {
   store: SiteGraphStore;
   /** Studio's Build view, when a server runs one (RFC-0020 §6). */
   build?: BuildObserver | undefined;
+  /**
+   * RFC-0058 C4b: inside a live page room, `patch_draft`'s `patchPage` (its ops rebased onto the
+   * room's draft by its `PageSequencer`). Outside a room, absent: `patchPage` itself.
+   */
+  pagePatcher?:
+    | ((page: Page, ops: PatchOp[], catalog: Catalog, options?: PatchOptions) => PagePatchResult)
+    | undefined;
   principal: Principal;
   /** Out-of-band approvals (HTTP): where `request_elevation` files its request. */
   approvals?: ApprovalStore | undefined;

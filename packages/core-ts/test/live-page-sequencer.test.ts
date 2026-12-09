@@ -350,3 +350,64 @@ describe("§11a gates 1 and 4 on pages", () => {
     }
   });
 });
+
+describe("PageSequencer: a room's own numbering (C4b)", () => {
+  it("commits at the room's versions and reads a rev between two commits as the earlier one", () => {
+    const s = sequencer();
+    committed(s.apply({ rev: 7, ops: removeHeading(0, 0), actor: ADA, version: 12 }));
+    expect(s.rev).toBe(12);
+    // A writer who saw the draft at 10 saw it as 7 left it: its index is rebased by id.
+    const commit = committed(
+      s.apply({ rev: 10, ops: [setText(0, 2, "A1 by Bob")], actor: BOB, version: 15 }),
+    );
+    expect(commit).toMatchObject({ rev: 15, rebased: true });
+    expect(text(s.page, 0, "h1")).toBe("A1 by Bob");
+    // At 12 or later the draft is the current one: nothing to rebase.
+    expect(
+      committed(s.apply({ rev: 14, ops: [setText(0, 1, "Now")], actor: ADA, version: 16 })),
+    ).toMatchObject({ rebased: true });
+    expect(
+      committed(s.apply({ rev: 16, ops: [setText(0, 1, "Later")], actor: ADA, version: 20 })),
+    ).toMatchObject({ rebased: false });
+    expect(s.apply({ rev: 21, ops: [setText(0, 1, "x")], actor: ADA })).toMatchObject({
+      code: "rev_unknown",
+    });
+    expect(s.apply({ rev: 20, ops: [setText(0, 1, "x")], actor: ADA, version: 20 })).toMatchObject({
+      code: "rev_unknown",
+    });
+  });
+
+  it("plans without committing, commits only on the draft it planned on", () => {
+    const s = sequencer();
+    const planned = s.plan({ rev: 7, ops: [setText(0, 1, "Planned")], actor: ADA });
+    if (planned.status !== "planned") throw new Error("expected a plan");
+    expect(s.rev).toBe(7);
+    expect(text(s.page, 0, "h0")).toBe("A0");
+    const other = s.plan({ rev: 7, ops: [setText(1, 1, "Other")], actor: BOB });
+    if (other.status !== "planned") throw new Error("expected a plan");
+    // The room normalizes the planned draft (its writer's dry run) and keeps that one.
+    const kept = { ...planned.commit.page, title: "Normalized" };
+    expect(s.commit(planned.commit, kept)).toMatchObject({ status: "applied", commit: { rev: 8 } });
+    expect(s.page).toBe(kept);
+    expect(s.commit(other.commit)).toMatchObject({ status: "rejected", code: "resync" });
+  });
+
+  it("records a change made elsewhere as a commit later patches rebase over", () => {
+    const s = sequencer();
+    const page = structuredClone(s.page);
+    (page.sections as SurfaceSection[]).reverse();
+    s.record(page, 9);
+    expect(() => s.record(page, 9)).toThrow(RangeError);
+    const commit = committed(
+      s.apply({ rev: 7, ops: [setText(1, 1, "B0 moved")], actor: BOB, version: 10 }),
+    );
+    expect(commit).toMatchObject({ rebased: true });
+    expect(text(s.page, 0, "h0")).toBe("B0 moved");
+    // Structure wins: the section that moved takes edits inside it no more.
+    expect(s.rebase({ rev: 7, ops: [setText(0, 1, "x")] })).toMatchObject({
+      code: "structure_changed",
+      issues: [{ pointer: "/sections/0/components/1/props/text" }],
+    });
+    expect(s.rebase({ rev: 9, ops: [setText(1, 1, "x")] })).toEqual([setText(1, 1, "x")]);
+  });
+});

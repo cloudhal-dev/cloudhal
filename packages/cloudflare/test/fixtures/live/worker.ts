@@ -7,6 +7,9 @@
  * own (`setRoomStore`); `/seed` migrates it and makes an article, `/room/write` sends a write.
  * B5: `/room/listen` is an agent's listen as the MCP server opens it (`listenRoom`), as NDJSON.
  * C4a: the seeded site's posts have one typed field, `price` (at least 0.5).
+ * C4b: `/seed-page` makes a page of two surfaces (`/page` reads it back with its audit rows),
+ * `/room/write?page=` sends an agent's `patch_draft`, `/room/save` a person's whole-page save, and
+ * `?forms=1` signs a join with `forms:write`.
  */
 import "../../../src/workerd-prelude.ts";
 import type { LiveActor } from "@cloudhal/core-contracts";
@@ -17,6 +20,7 @@ import {
   JOIN_TTL_MS,
   type RoomWriteRequest,
 } from "@cloudhal/core-ts/live";
+import type { PageSaveRequest } from "@cloudhal/mcp-server/tools";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { createDurableBuildHub } from "../../../src/build-rooms.ts";
@@ -37,7 +41,7 @@ import {
   type SignedJoin,
   type TouchBody,
 } from "../../../src/live-protocol.ts";
-import { writeRoom } from "../../../src/live-write-client.ts";
+import { saveRoom, writeRoom } from "../../../src/live-write-client.ts";
 import { setRoomStore } from "../../../src/room-store.ts";
 
 export { BuildRoom } from "../../../src/build-rooms.ts";
@@ -99,6 +103,48 @@ async function seed(env: Env): Promise<Response> {
   return Response.json(entry);
 }
 
+/** C4b: a site with a page of two surfaces (headings `h0`… under a root stack each). */
+async function seedPage(env: Env): Promise<Response> {
+  const options = storeOf(env);
+  await migrate(options.sql, migrations);
+  const store = new SiteGraphStore(options);
+  const site = await seedStarterSite(store, { name: "Pages", slug: `pages-${Date.now()}` });
+  const stack = (id: string, texts: string[]) => ({
+    id,
+    kind: "surface" as const,
+    catalog: "blog@1",
+    components: [
+      { id: "root", component: "Stack", children: texts.map((_, i) => `h${i}`) },
+      ...texts.map((text, i) => ({ id: `h${i}`, component: "Heading", props: { text, level: 2 } })),
+    ],
+  });
+  const dee = { kind: "human" as const, id: "user_01HZX9DD99", name: "Dee" };
+  const { page } = await store.createPage(
+    site,
+    {
+      siteId: site.id,
+      path: "/live",
+      title: "Live",
+      locale: "en",
+      status: "draft",
+      sections: [stack("sec_wkpagea001", ["A0", "A1", "A2"]), stack("sec_wkpageb001", ["B0"])],
+    } as never,
+    { writer: { actor: dee, via: "studio" } },
+  );
+  return Response.json(page);
+}
+
+/** The page as the store has it, with its audit rows that carry a room `seq`. */
+async function storedPage(env: Env, id: string): Promise<Response> {
+  const options = storeOf(env);
+  const page = await new SiteGraphStore(options).getPage(id);
+  const audit = await options.sql.all(
+    "SELECT seq, actor_id, tool, channel FROM audit WHERE node_id = ? AND seq IS NOT NULL ORDER BY id",
+    [id],
+  );
+  return Response.json({ page, audit });
+}
+
 /** The article as the store has it, with its audit rows that carry a room `seq`. */
 async function stored(env: Env, id: string): Promise<Response> {
   const options = storeOf(env);
@@ -123,6 +169,7 @@ const join = (
     jti: url.searchParams.get("jti") ?? crypto.randomUUID(),
     until: Date.now() + JOIN_TTL_MS,
     ...(url.searchParams.get("coord") ? { coordination: true } : {}),
+    ...(url.searchParams.get("forms") ? { formsWrite: true } : {}),
     ...(isLiveRole(role) ? { role } : {}),
   };
 };
@@ -233,16 +280,18 @@ export default {
         return seed(env);
       case "GET /entry":
         return stored(env, url.searchParams.get("id") ?? "");
-      case "POST /room/write": {
-        const ref = {
-          siteId: url.searchParams.get("site") ?? "",
-          kind: "entry",
-          nodeId: url.searchParams.get("entry") ?? "",
-        } as const;
+      case "POST /room/write":
         return Response.json(
-          await writeRoom(env.ROOMS, ref, (await request.json()) as RoomWriteRequest),
+          await writeRoom(env.ROOMS, pageRef(url), (await request.json()) as RoomWriteRequest),
         );
-      }
+      case "POST /room/save":
+        return Response.json(
+          await saveRoom(env.ROOMS, pageRef(url), (await request.json()) as PageSaveRequest),
+        );
+      case "POST /seed-page":
+        return seedPage(env);
+      case "GET /page":
+        return storedPage(env, url.searchParams.get("id") ?? "");
       case "POST /room/coord":
         return Response.json(
           await coordRoom(env.ROOMS, pageRef(url), (await request.json()) as CoordRequest),

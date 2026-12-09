@@ -41,6 +41,7 @@ import type { Env } from "../context.ts";
 import { acceptsImages, htmlDataUrl, lookAt } from "../design-pass.ts";
 import { apiError, notFound } from "../errors.ts";
 import { API_ACTOR, writerOf } from "../governance.ts";
+import { savePage } from "../live/page-save.ts";
 import { personOf } from "../own.ts";
 import { param } from "../params.ts";
 
@@ -372,7 +373,7 @@ export function aiRoutes(deps: AiDeps | undefined): Hono<Env> {
                 if (!page) throw notFound("page not found");
                 return page;
               },
-              write: (page) => graph.updatePage(page, { writer }),
+              write: (page) => savePage(c, page, writer),
               snapshot: (label) => graph.createSnapshot(siteId, { actor, reason: "manual", label }),
               emit,
             });

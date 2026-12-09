@@ -41,6 +41,11 @@
  *   that carries field changes writes the log first (`flushFields`), so the output gate holds
  *   their `fieldDelta` until the ops are durable: an eviction loses no set anyone saw. `saved`
  *   notices follow a checkpoint; a joining tab gets the unsaved values after its `welcome`.
+ * - **Page patches** (C4b, §4): in a page room, a person's `patch` goes to the page's sequencer
+ *   the same way (`patchInRoom`, people's lane), and everyone gets its `pagePatched` in a batch
+ *   behind the log's write. An editor's join loads the page first, so the `welcome` carries the
+ *   draft's version; a joining tab gets the unsaved draft after it. A person's REST save of the
+ *   page arrives as `POST /save` and is sequenced as their patch while the room is live.
  * - **Listening agents** (B5, §6a.1): the Worker holds an agent's MCP `subscriptions/listen`
  *   stream and opens `GET /listen` here, a hibernatable socket per target; it gets its scopes'
  *   frames and a 1 s digest, never people's carets (`room-listeners.ts`, at most 500).
@@ -48,7 +53,7 @@
  *   a roll-up replaces the last, a `/coord` or `/write` request carries a `requestId`. Every request names
  *   the room (`Cloudhal-Room`).
  */
-import type { LiveActor, LiveFieldSetFrame } from "@cloudhal/core-contracts";
+import type { LiveActor, LiveFieldSetFrame, LivePatchFrame } from "@cloudhal/core-contracts";
 import {
   applyInRoom,
   BUILD_LISTENER_CAP,
@@ -70,9 +75,13 @@ import {
 import {
   fieldFrames,
   fieldSetInRoom,
+  pageFrames,
+  parsePageSave,
+  patchInRoom,
   RoomWrites,
   takesFieldSets,
   unsavedFrames,
+  unsavedPageFrames,
   writeInRoom,
 } from "@cloudhal/mcp-server/live-room";
 import { pushRollup } from "./live-client.ts";
@@ -168,6 +177,7 @@ export class WorkspaceRoom {
     [`GET ${ROOM_PATHS.state}`]: () => this.#stateOf(),
     [`POST ${ROOM_PATHS.coord}`]: (r) => this.#coordinate(r),
     [`POST ${ROOM_PATHS.write}`]: (r) => this.#write(r),
+    [`POST ${ROOM_PATHS.save}`]: (r) => this.#savePage(r),
     [`GET ${ROOM_PATHS.listen}`]: (r) => this.#agentListen(r),
   };
 
@@ -215,12 +225,18 @@ export class WorkspaceRoom {
     if (result.ok && result.reply) {
       sendText(ws, JSON.stringify({ ...result.reply, ...coord.welcome() }));
       attach(ws, { ...a, lastAck: Math.max(a.lastAck, result.reply.seq) });
-      // C4a: the room's unsaved field values (`welcome` has no place for them).
-      if (this.#writes)
-        for (const f of unsavedFrames(this.#writes, () => room.nextSeq()))
+      // C4a, C4b: the room's unsaved field values and draft (`welcome` has no place for them).
+      const writes = this.#writes;
+      if (writes)
+        for (const f of [
+          ...unsavedFrames(writes, () => room.nextSeq()),
+          ...unsavedPageFrames(writes, () => room.nextSeq()),
+        ])
           sendText(ws, JSON.stringify(f));
     } else if (result.ok && result.field && actor) {
       this.state.waitUntil(this.#fieldSet(ws, a, actor, result.field));
+    } else if (result.ok && result.patch && actor) {
+      this.state.waitUntil(this.#patch(ws, a, actor, result.patch));
     } else if (result.ok && result.claim && actor) {
       const sender = {
         actor,
@@ -268,6 +284,43 @@ export class WorkspaceRoom {
     this.#changed();
   }
 
+  /** C4b: a person's page patch; only from an edit socket at `coordination`, with a store. */
+  async #patch(ws: WebSocket, a: Attachment, actor: LiveActor, frame: LivePatchFrame) {
+    const sender = {
+      actor,
+      connId: a.connId,
+      access: a.access ?? "view",
+      coordination: a.coordination === true,
+      formsWrite: a.formsWrite === true,
+    };
+    const ref = this.#ref as RoomRef;
+    if (ref.kind !== "page" || !takesFieldSets(sender)) return;
+    const writes = this.#writes ?? this.#openWrites();
+    if (!writes) return;
+    const at = { siteId: ref.siteId, node: { kind: ref.kind, id: ref.nodeId } };
+    const room = this.#room as PresenceRoom;
+    const side = { room, coord: this.#coord as Coordination, writes, at };
+    const reply = await patchInRoom(side, sender, frame);
+    if (reply) sendText(ws, JSON.stringify(reply));
+    this.#saveCoord();
+    this.#changed();
+  }
+
+  /** C4b: a person's whole-page save; `store` unless someone is here or writes wait. */
+  async #savePage(request: Request): Promise<Response> {
+    const body = await readJson(request, MAX_WRITE_BODY);
+    if (body === undefined) return problem(413, "save_too_large");
+    const parsed = parsePageSave(body);
+    if (!parsed) return problem(400, "save_invalid");
+    const ref = this.#ref as RoomRef;
+    const quiet = this.#people().length === 0 && (this.#writes?.idle ?? true);
+    const writes = ref.kind === "page" && !quiet ? (this.#writes ?? this.#openWrites()) : undefined;
+    if (!writes) return Response.json({ status: "store" });
+    const answer = await writes.pages.save(parsed);
+    this.#changed();
+    return Response.json(answer);
+  }
+
   webSocketClose(ws: WebSocket, code: number): void {
     if (isListenSocket(ws)) {
       this.#listeners.left(ws);
@@ -297,6 +350,8 @@ export class WorkspaceRoom {
       siteId: ref.siteId,
       node: { kind: ref.kind, id: ref.nodeId },
       now: () => Date.now(),
+      // C4b: a page room's `welcome` carries its draft's version.
+      version: () => this.#writes?.pages.version,
     });
     this.#room = room;
     const coord = new Coordination({
@@ -350,6 +405,12 @@ export class WorkspaceRoom {
     if (this.#people().length >= ROOM_PEOPLE_CAP) return refuseFull(this.#runtime);
     const { actor, access, conn: connId } = signed;
     if (this.state.getWebSockets(`c:${connId}`).length > 0) return problem(409, "connection_taken");
+    // C4b: an editor's page room loads its draft first, so the `welcome` carries its version.
+    if (
+      this.#ref?.kind === "page" &&
+      takesFieldSets({ access, coordination: !!signed.coordination })
+    )
+      await (this.#writes ?? this.#openWrites())?.ready();
     const [client, server] = this.#runtime.pair();
     this.state.acceptWebSocket(server, [`a:${actor.id}`, `r:${access}`, `c:${connId}`]);
     attach(server, {
@@ -360,6 +421,7 @@ export class WorkspaceRoom {
       ...(signed.until ? { until: signed.until } : {}),
       ...(signed.role ? { role: signed.role } : {}),
       ...(signed.coordination ? { coordination: true } : {}),
+      ...(signed.formsWrite ? { formsWrite: true } : {}),
     });
     room.join(connId, actor);
     this.#changed();
@@ -565,7 +627,9 @@ export class WorkspaceRoom {
     const out = [...frames, ...coordination.frames];
     // C4a: ops behind field changes are written first; the output gate holds the batch until then.
     this.#writes?.flushFields();
-    const fields = this.#writes ? fieldFrames(this.#writes, () => room.nextSeq()) : [];
+    const writes = this.#writes;
+    const next = () => room.nextSeq();
+    const fields = writes ? [...fieldFrames(writes, next), ...pageFrames(writes, next)] : [];
     const last = Math.max(0, ...[...out, ...fields].map((f) => f.seq ?? 0));
     sendFrames(
       people,
