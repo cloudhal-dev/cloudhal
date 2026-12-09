@@ -27,8 +27,8 @@ catalog:
   "@types/better-sqlite3": ^9.6.0
   miniflare: 4.20260730.0
   "@cloudflare/workers-types": ^5.20261202.1
-  astro: ^7.4.13
-  "@astrojs/cloudflare": 14.4.9
+  astro: ^7.4.14
+  "@astrojs/cloudflare": 14.4.10
   "@astrojs/starlight": 0.42.6
   wrangler: 4.170.0
   "@tailwindcss/vite": ^4.3.5
@@ -58,7 +58,7 @@ catalog:
   "@types/ws": 8.18.2
   better-auth: 1.7.29
   # Better Auth's own query builder; @cloudhal/api wraps its SQLite transactions (#342)
-  kysely: ^0.29.6
+  kysely: ^0.29.9
   "@better-auth/api-key": 1.7.29
   "@better-auth/core": 1.7.29
   "@better-auth/oauth-provider": 1.7.29
@@ -89,7 +89,7 @@ catalog:
   "@testing-library/user-event": ^14.6.7
   happy-dom: ^21.0.4
   web-vitals: 6.2.3
-  temporal-polyfill: 1.0.8
+  temporal-polyfill: 1.0.9
   rrule-temporal: 2.3.0
 
 # Native build scripts must be explicitly approved (pnpm 12 `allowBuilds`).
