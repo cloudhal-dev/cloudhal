@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PACKAGES } from "./build-packages.ts";
+import { fitEntries, joinedLength, RELEASE_NOTES_MAX } from "./release-notes-fit.ts";
 
 export interface Pkg {
   /** Folder under `packages/`. */
@@ -138,7 +139,8 @@ export function isSecurityRelease(changelogs: readonly string[], version: string
 
 /**
  * Release notes for `version`: every entry under `## <version>` in the packages' changelogs,
- * once each, without the "Updated dependencies" lines the fixed group adds to every package.
+ * once each, without the "Updated dependencies" lines the fixed group adds to every package. They
+ * stay within `RELEASE_NOTES_MAX` (#663): past it, the longest entries are shortened.
  */
 export function releaseNotes(changelogs: readonly string[], version: string): string {
   const seen = new Set<string>();
@@ -149,12 +151,13 @@ export function releaseNotes(changelogs: readonly string[], version: string): st
       seen.add(entry);
       entries.push(entry);
     }
-  return [
+  const head = [
     `All \`@cloudhal/*\` packages and \`create-cloudhal\` at **${version}**.`,
     "",
     "## Changes",
     "",
-    ...(entries.length ? entries : ["- Dependency updates only."]),
+  ];
+  const tail = [
     "",
     "## Upgrade",
     "",
@@ -170,5 +173,13 @@ export function releaseNotes(changelogs: readonly string[], version: string): st
     "",
     "Docs: https://cloudhal.dev/docs/start/upgrading",
     "",
-  ].join("\n");
+  ];
+  if (entries.length === 0) return [...head, "- Dependency updates only.", ...tail].join("\n");
+  const fixed = joinedLength([...head, ...tail, SHORTENED_NOTE, ""]) + 2;
+  const fit = fitEntries(entries, RELEASE_NOTES_MAX - fixed);
+  const note = fit.shortened || fit.dropped ? [SHORTENED_NOTE, ""] : [];
+  return [...head, ...note, ...fit.entries, ...tail].join("\n");
 }
+
+const SHORTENED_NOTE =
+  "Some entries are shortened to fit GitHub's limit on release notes; every package's `CHANGELOG.md` has the full text.";
