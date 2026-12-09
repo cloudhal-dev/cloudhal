@@ -10,6 +10,21 @@ import { FIELD_DEBOUNCE_MS, FieldSync } from "../src/lib/live-fields.ts";
 import { valueHash } from "../src/lib/live-hash.ts";
 import { PATCH_DEBOUNCE_MS, PageSync } from "../src/lib/live-page.ts";
 
+// The same SHA-256 without WebCrypto's thread pool, which fake timers cannot wait for: a set's
+// hash resolves in a microtask, so `settle` covers it however loaded the machine is.
+// `live-hash.test.ts` pins the real browser hash to the room's.
+vi.mock("../src/lib/live-hash.ts", async (load) => {
+  const real = await load<typeof import("../src/lib/live-hash.ts")>();
+  const { createHash } = await import("node:crypto");
+  return {
+    ...real,
+    valueHash: async (value: unknown) =>
+      createHash("sha256")
+        .update(real.canonicalJson(value === undefined ? null : value))
+        .digest("hex"),
+  };
+});
+
 const ME = "user_me0000001";
 const ada: LiveActor = {
   kind: "human",
@@ -98,10 +113,11 @@ describe("FieldSync", () => {
     // Not this tab's set: nothing waits for `saved`, and the next set is based on the new value.
     expect(sync.state).not.toBe("saving");
     sync.edit({ title: "Hello", summary: "From my other tab, and this one" });
-    const baseHash = await valueHash("From my other tab");
     await settle(FIELD_DEBOUNCE_MS);
-    // The set waits for a real (thread-pool) hash, which fake timers do not advance.
-    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ field: "summary", baseHash }));
+    expect(sent.at(-1)).toMatchObject({
+      field: "summary",
+      baseHash: await valueHash("From my other tab"),
+    });
   });
 
   it("shows field_moved until the person keeps theirs or takes the other", async () => {
