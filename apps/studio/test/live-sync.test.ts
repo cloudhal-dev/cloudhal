@@ -98,11 +98,10 @@ describe("FieldSync", () => {
     // Not this tab's set: nothing waits for `saved`, and the next set is based on the new value.
     expect(sync.state).not.toBe("saving");
     sync.edit({ title: "Hello", summary: "From my other tab, and this one" });
+    const baseHash = await valueHash("From my other tab");
     await settle(FIELD_DEBOUNCE_MS);
-    expect(sent.at(-1)).toMatchObject({
-      field: "summary",
-      baseHash: await valueHash("From my other tab"),
-    });
+    // The set waits for a real (thread-pool) hash, which fake timers do not advance.
+    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ field: "summary", baseHash }));
   });
 
   it("shows field_moved until the person keeps theirs or takes the other", async () => {
