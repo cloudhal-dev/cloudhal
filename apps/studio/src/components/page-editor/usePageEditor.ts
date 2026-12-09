@@ -18,6 +18,8 @@ import { useLiveDoc } from "../../lib/use-live-doc.ts";
 import { useBlockTitle, useBlockTypes } from "../BlockSection.tsx";
 import { usePreviewVisible } from "../EditorLayout.tsx";
 import { useMenuReferences } from "../Menus.tsx";
+import { useMarkContext } from "../page-proposals/useMarkContext.ts";
+import { usePageProposals } from "../page-proposals/usePageProposals.ts";
 import { useToast } from "../Toast.ts";
 import { useSavedToast } from "../useLiveSite.ts";
 import { useGate, useSelf } from "../useMe.ts";
@@ -72,6 +74,9 @@ export function usePageEditor(siteId: string, pageId: string) {
     if (query.data) setDraft((d) => (query.data ? doc.merge(query.data, d) : d));
   }, [query.data, doc.merge]);
   const dirty = doc.dirty(draft, query.data);
+  // RFC-0058 §6 (C6b): agents' page proposals, marked in place and decided per part.
+  const proposals = usePageProposals({ siteId, pageId, room: live.room, stored: query.data });
+  const marks = useMarkContext({ proposals, room: live.room, stored: query.data, blockTitle });
   const save = useMutation({
     mutationFn: async (page: Page) => api.pages.update(await doc.prepare(cleanSeo(page))),
     onSuccess: async (saved) => {
@@ -131,6 +136,8 @@ export function usePageEditor(siteId: string, pageId: string) {
     save,
     duplicate,
     remove,
+    proposals,
+    marks,
   };
 }
 

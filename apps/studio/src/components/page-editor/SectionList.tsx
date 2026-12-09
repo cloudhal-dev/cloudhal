@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 import { useT } from "../../i18n/index.tsx";
 import { blockIcon, newBlockSection } from "../BlockSection.tsx";
 import { BodyProposals } from "../BodyProposals.tsx";
+import { componentMarks, SectionMarks } from "../page-proposals/SectionMarks.tsx";
 import { PatchRefusals } from "./PatchRefusals.tsx";
 import { SectionForm } from "./SectionForm.tsx";
 import { KIND_ICON, KINDS, newSection, sectionId, sectionQueryIssues } from "./sections.ts";
@@ -91,6 +92,7 @@ export function SectionList({
         refusals={refusals.filter((r) => !known.has(r.sectionId))}
         onDismiss={ed.doc.dismiss}
       />
+      <SectionMarks ed={ed} known={known} />
       {draft.sections.length === 0 ? (
         <Empty
           icon={<Rows size={48} className="text-kumo-inactive" />}
@@ -126,6 +128,7 @@ export function SectionList({
               }
             >
               {refusalsOf(s.id)}
+              <SectionMarks ed={ed} section={s} />
               {/* Live presence (RFC-0058 §3): the section as agents' patch_draft names it. */}
               <div
                 className="contents"
@@ -145,6 +148,7 @@ export function SectionList({
                   blocks={blockTypes}
                   readOnly={readOnly}
                   queryIssues={sectionQueryIssues(ed.save.error, i)}
+                  marks={componentMarks(ed, s)}
                 />
               </div>
               {s.kind === "richText" && s.format === "markdown" && (

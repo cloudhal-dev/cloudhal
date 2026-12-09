@@ -30,6 +30,7 @@ import type { messages as listings } from "./lazy/listings.en.ts";
 import type { messages as media } from "./lazy/media.en.ts";
 import type { messages as menus } from "./lazy/menus.en.ts";
 import type { messages as oauthConsent } from "./lazy/oauthConsent.en.ts";
+import type { messages as pageProposals } from "./lazy/pageProposals.en.ts";
 import type { messages as presence } from "./lazy/presence.en.ts";
 import type { messages as readers } from "./lazy/readers.en.ts";
 import type { messages as scheduleSettings } from "./lazy/scheduleSettings.en.ts";
@@ -58,6 +59,7 @@ export interface NamespaceCatalogs {
   media: DeepString<(typeof media)["media"]>;
   menus: DeepString<(typeof menus)["menus"]>;
   oauthConsent: DeepString<(typeof oauthConsent)["oauthConsent"]>;
+  pageProposals: DeepString<(typeof pageProposals)["pageProposals"]>;
   presence: DeepString<(typeof presence)["presence"]>;
   readers: DeepString<(typeof readers)["readers"]>;
   scheduleSettings: DeepString<(typeof scheduleSettings)["scheduleSettings"]>;

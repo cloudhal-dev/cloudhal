@@ -3,7 +3,6 @@ import { useParams } from "@tanstack/react-router";
 import { FocusSaveContext } from "../components/BodyEditor.tsx";
 import { BrokenBlocksBanner } from "../components/BrokenBlocks.tsx";
 import { SiteCrumbs } from "../components/Crumbs.tsx";
-import { DraftEditorPreview } from "../components/DraftPreview.tsx";
 import { EditorLayout } from "../components/EditorLayout.tsx";
 import { isScheduleError, ScheduleLock } from "../components/EditorSchedule.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
@@ -13,13 +12,16 @@ import { LiveField, LiveFields } from "../components/live/LiveField.tsx";
 import { PageEditorActions } from "../components/page-editor/PageEditorActions.tsx";
 import { PageEditorAside } from "../components/page-editor/PageEditorAside.tsx";
 import { PageEditorDialogs } from "../components/page-editor/PageEditorDialogs.tsx";
+import { PageEditorPreview } from "../components/page-editor/PageEditorPreview.tsx";
 import { SectionList } from "../components/page-editor/SectionList.tsx";
 import { FIELD_ROW } from "../components/page-editor/sections.ts";
 import { usePageEditor } from "../components/page-editor/usePageEditor.ts";
+import { PageProposalsCard } from "../components/page-proposals/PageProposalsCard.tsx";
+import { ProposalMarks } from "../components/page-proposals/ProposalMarks.tsx";
 import { PageSeoCard } from "../components/Seo.tsx";
 import { Status } from "../components/Status.tsx";
 import { useT } from "../i18n/index.tsx";
-import { api } from "../lib/api.ts";
+import { pageMarks } from "../lib/page-proposal-marks.ts";
 import { hasErrors, validateSeo } from "../lib/seo.ts";
 
 export function PageEditorPage() {
@@ -101,23 +103,7 @@ export function PageEditorPage() {
         <ScheduleLock siteId={siteId} nodeId={draft.id} dirty={dirty} onLockChange={ed.setLocked} />
         <EditorLayout
           previewVisible={ed.previewVisible}
-          preview={
-            <DraftEditorPreview
-              queryKey={["page-preview", siteId, pageId]}
-              src={api.preview.page(siteId, pageId)}
-              rev={draft.rev}
-              name={draft.path}
-              dirty={dirty}
-              input={{
-                id: draft.id,
-                siteId: draft.siteId,
-                title: draft.title,
-                seo: draft.seo,
-                sections: draft.sections,
-              }}
-              render={api.pages.previewDraft}
-            />
-          }
+          preview={<PageEditorPreview ed={ed} draft={draft} siteId={siteId} pageId={pageId} />}
           main={
             // Read-only for roles below Editor: one disabled fieldset turns every field off (§2s).
             <LiveFields room={ed.live.room} self={ed.self} doc={ed.doc}>
@@ -127,7 +113,16 @@ export function PageEditorPage() {
                 data-read-only={readOnlyReason || locked ? "true" : undefined}
                 {...ed.live.focus}
               >
+                <PageProposalsCard
+                  proposals={ed.proposals}
+                  ctx={ed.marks}
+                  dirty={dirty}
+                  readOnly={readOnly}
+                  onPreview={() => ed.setPreviewVisible(true)}
+                  onDecided={() => void ed.query.refetch()}
+                />
                 <SectionCard title={t("editor.page")}>
+                  <ProposalMarks marks={pageMarks(ed.proposals.marks)} ctx={ed.marks} />
                   <Grid variant="2up" gap="none" className={FIELD_ROW}>
                     <LiveField field="title">
                       <Input
