@@ -1,5 +1,6 @@
 /** Snapshots: node refs with content hashes, bodies in the blob store, holds, asset blobs. */
 import { assertValid, type NodeRef, type Snapshot } from "@cloudhal/core-contracts";
+import type { SqlDriver } from "@cloudhal/storage";
 import { casBatch } from "../cas-settle.ts";
 import { BLOB_CONCURRENCY, eachLimited } from "../concurrency.ts";
 import { NotFoundError } from "../errors.ts";
@@ -122,20 +123,27 @@ export class SnapshotEngine {
   }
 }
 
-/** Whether `ancestorId` is on `descendantId`'s parent chain (rollback targets an ancestor). */
+/**
+ * Whether `ancestorId` is on `descendantId`'s parent chain (rollback targets an ancestor).
+ *
+ * The chain is walked in SQL by primary key, `parent_id` only, so no snapshot body is read or
+ * parsed (#641; it was one full snapshot per hop, O(depth × site size)). `UNION` keeps each id
+ * once, so a cycle ends the walk, and the walk stops at `ancestorId`. A missing snapshot ends the
+ * chain: `false`.
+ */
 export async function isAncestor(
-  getSnapshot: (id: string) => Promise<Snapshot | undefined>,
+  sql: SqlDriver,
   ancestorId: string,
   descendantId: string,
 ): Promise<boolean> {
-  let cursor: string | undefined = descendantId;
-  const seen = new Set<string>();
-  while (cursor && !seen.has(cursor)) {
-    seen.add(cursor);
-    const snap = await getSnapshot(cursor);
-    if (!snap) return false;
-    if (snap.parentId === ancestorId) return true;
-    cursor = snap.parentId;
-  }
-  return false;
+  const hit = await sql.get<{ ok: number }>(
+    `WITH RECURSIVE chain(id) AS (
+  SELECT parent_id FROM snapshots WHERE id = ?
+  UNION
+  SELECT s.parent_id FROM snapshots s JOIN chain c ON s.id = c.id WHERE c.id <> ?
+)
+SELECT 1 AS ok FROM chain WHERE id = ? LIMIT 1`,
+    [descendantId, ancestorId, ancestorId],
+  );
+  return hit !== undefined;
 }
