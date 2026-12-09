@@ -111,6 +111,33 @@ export const messages = {
       taken: "You took this item",
       failed: "The plan wasn't changed",
     },
+    editing: {
+      offline: "Offline: changes are kept and will sync",
+      hint: {
+        live: "Your changes reach everyone here as you make them.",
+        reconnecting: "Trying to reach the live room again. Your changes are kept and will sync.",
+        offline:
+          "The live room can't be reached. Your changes are kept here and sync once it's back.",
+      },
+      saving: "Saving…",
+      saved: "Saved",
+    },
+    fields: {
+      inField: "In this field",
+      movedTitle: "{name} changed this field while you were editing",
+      movedValue: "It now says: {value}",
+      empty: "(empty)",
+      keepMine: "Keep mine",
+      useTheirs: "Use theirs",
+      refused:
+        "{code, select, claimed {Someone else is working on this field, so your change wasn't saved.} field_not_localized {This field is shared by every language. Change it on the original.} invalid_value {This value can't be saved here.} required_field {This field needs a value.} too_large {This value is too large to save.} other {The live room didn't save this value.}}",
+    },
+    patches: {
+      refusedTitle: "This change wasn't applied",
+      refused:
+        "{code, select, structure_changed {Someone removed or moved this part while you were changing it.} claimed {Someone else is working on this part.} catalog_unsupported {The site's theme can't show this.} unknown_component {The site's theme doesn't have this component.} missing_scope {You need permission to change forms to do this.} captions_missing {A video here needs captions in this page's language.} invalid {This change would leave the page invalid.} other {The live room didn't take this change.}}",
+      dismiss: "Dismiss",
+    },
     notices: {
       taken_over: "{name} took over your claim",
       claim_expired: "Your claim ended after a while without activity",

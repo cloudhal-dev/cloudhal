@@ -1,20 +1,26 @@
-/** The page editor's data: the page and site, the draft, locks and gates, and its mutations. */
+/**
+ * The page editor's data: the page and site, the draft, locks and gates, and its mutations. While
+ * the site coordinates, the title, SEO and sections go through the page's live room (`doc`,
+ * RFC-0058 §4); a save then carries the rest.
+ */
 import type { Page } from "@cloudhal/core-contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n/index.tsx";
 import { api } from "../../lib/api.ts";
+import { holdLiveField, PAGE_LIVE_KEYS, writeLiveFields } from "../../lib/live-node.ts";
+import { pageFieldValues } from "../../lib/live-page.ts";
 import { cleanSeo } from "../../lib/seo.ts";
 import { primaryHostname } from "../../lib/site-settings.ts";
 import { useEditorPresence } from "../../lib/use-live.ts";
-import { isDirty } from "../../lib/util.ts";
+import { useLiveDoc } from "../../lib/use-live-doc.ts";
 import { useBlockTitle, useBlockTypes } from "../BlockSection.tsx";
 import { usePreviewVisible } from "../EditorLayout.tsx";
 import { useMenuReferences } from "../Menus.tsx";
 import { useToast } from "../Toast.ts";
 import { useSavedToast } from "../useLiveSite.ts";
-import { useGate } from "../useMe.ts";
+import { useGate, useSelf } from "../useMe.ts";
 import { duplicateOf } from "./sections.ts";
 
 export function usePageEditor(siteId: string, pageId: string) {
@@ -43,17 +49,33 @@ export function usePageEditor(siteId: string, pageId: string) {
   const [previewVisible, setPreviewVisible] = usePreviewVisible();
   // A release holds this page (RFC-0008 §6.2): it publishes as pinned, so the form is locked.
   const [locked, setLocked] = useState(false);
-  useEffect(() => {
-    if (query.data) setDraft(query.data);
-  }, [query.data]);
-  const dirty = isDirty(draft, query.data);
   // Pages are structure: Editors and above; others read them (RFC-0005 §2.2, DESIGN.md §2s).
   const readOnlyReason = useGate("pages.write").reason;
   const lockedReason = locked ? t("editor.locked") : undefined;
+  const self = useSelf().actorId;
+  const doc = useLiveDoc<Page>({
+    room: live.room,
+    self,
+    draft,
+    setDraft,
+    canEdit: readOnlyReason === undefined && !locked,
+    values: pageFieldValues,
+    write: writeLiveFields,
+    liveKeys: PAGE_LIVE_KEYS,
+    hold: holdLiveField,
+    fetch: () => api.pages.get(siteId, pageId),
+    sections: true,
+    // A write outside the room: the stored copy again, unless the person has unsaved changes.
+    onOutside: () => !doc.dirty(draft, query.data) && void query.refetch(),
+  });
+  useEffect(() => {
+    if (query.data) setDraft((d) => (query.data ? doc.merge(query.data, d) : d));
+  }, [query.data, doc.merge]);
+  const dirty = doc.dirty(draft, query.data);
   const save = useMutation({
-    mutationFn: (page: Page) => api.pages.update(cleanSeo(page)),
+    mutationFn: async (page: Page) => api.pages.update(await doc.prepare(cleanSeo(page))),
     onSuccess: async (saved) => {
-      setDraft(saved);
+      setDraft((d) => doc.merge(saved, d));
       setShowErrors(false);
       qc.setQueryData(["page", siteId, pageId], saved);
       await qc.invalidateQueries({ queryKey: ["pages", siteId] });
@@ -80,6 +102,8 @@ export function usePageEditor(siteId: string, pageId: string) {
   });
   return {
     live,
+    doc,
+    self,
     blockTypes,
     blockTitle,
     toast,

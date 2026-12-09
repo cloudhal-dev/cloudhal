@@ -114,7 +114,7 @@ const PageEditorPage = lazyRouteComponent(
   "PageEditorPage",
 );
 const BuildPage = lazyRouteComponent(
-  () => withMessages(import("./routes/BuildPage.tsx"), ["build"]),
+  () => withMessages(import("./routes/BuildPage.tsx"), ["build", "presence"]),
   "BuildPage",
 );
 const PagesPage = lazyRouteComponent(

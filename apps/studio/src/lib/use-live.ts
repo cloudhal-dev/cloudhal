@@ -19,6 +19,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  type DocListener,
   LiveConnection,
   type LiveDeps,
   type LiveFiner,
@@ -136,9 +137,17 @@ export interface LiveRoomState extends LiveSnapshot {
   release: (claimId: string) => boolean;
   /** Hears the room's notices and refusals for this person; returns the unsubscribe. */
   onEvent: (listener: (event: LiveEvent) => void) => () => void;
+  /** Hears the document's frames (phase C: fields and page patches); returns the unsubscribe. */
+  onDoc: (listener: DocListener, fresh?: boolean) => () => void;
+  /** Sends a document frame (`fieldSet`, `patch`); false while not connected. */
+  send: (frame: { kind: string } & Record<string, unknown>) => boolean;
+  /** Joins again from scratch (a client that lost track of the document). */
+  resync: () => void;
 }
 
 const noEvents = () => () => {};
+const noSend = () => false;
+const noResync = () => {};
 
 /** A document's room: who is in it, the connection's state, and the person's own presence. */
 export function useLiveRoom(
@@ -159,6 +168,11 @@ export function useLiveRoom(
     (claimId: string) => conn?.send({ kind: "release", claimId }) ?? false,
     [conn],
   );
+  const send = useCallback(
+    (frame: { kind: string } & Record<string, unknown>) => conn?.send(frame) ?? false,
+    [conn],
+  );
+  const resync = useCallback(() => conn?.restart(), [conn]);
   return {
     ...snapshot,
     siteId,
@@ -166,6 +180,9 @@ export function useLiveRoom(
     report,
     release,
     onEvent: conn?.onEvent ?? noEvents,
+    onDoc: conn?.onDoc ?? noEvents,
+    send: conn ? send : noSend,
+    resync: conn ? resync : noResync,
   };
 }
 

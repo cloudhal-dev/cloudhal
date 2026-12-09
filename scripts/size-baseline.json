@@ -132,9 +132,6 @@
     "apps/studio/src/components/ScheduleSettings.tsx::ScheduleSettingsSection": {
       "lines": 247
     },
-    "apps/studio/src/components/Seo.tsx::SeoFields": {
-      "lines": 159
-    },
     "apps/studio/src/components/SnapshotDiffDialog.tsx::SnapshotDiffDialog": {
       "lines": 227
     },
@@ -178,7 +175,7 @@
       "lines": 191
     },
     "apps/studio/src/routes/ArticleEditorPage.tsx::ArticleEditorPage": {
-      "lines": 430
+      "lines": 395
     },
     "apps/studio/src/routes/ArticlesPage.tsx::ArticlesPage": {
       "lines": 192
@@ -196,7 +193,7 @@
       "lines": 167
     },
     "apps/studio/src/routes/BuildPage.tsx::BuildPage": {
-      "lines": 183
+      "lines": 162
     },
     "apps/studio/src/routes/CommenterPage.tsx::BanDialog": {
       "lines": 156

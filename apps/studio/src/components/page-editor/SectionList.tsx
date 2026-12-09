@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 import { useT } from "../../i18n/index.tsx";
 import { blockIcon, newBlockSection } from "../BlockSection.tsx";
 import { BodyProposals } from "../BodyProposals.tsx";
+import { PatchRefusals } from "./PatchRefusals.tsx";
 import { SectionForm } from "./SectionForm.tsx";
 import { KIND_ICON, KINDS, newSection, sectionId, sectionQueryIssues } from "./sections.ts";
 import type { PageEditorState } from "./usePageEditor.ts";
@@ -33,7 +34,7 @@ export function SectionList({
   const t = useT();
   const { setDraft, blockTypes, blockTitle } = ed;
   const updateSection = (i: number, s: Section) =>
-    setDraft({ ...draft, sections: draft.sections.map((x, j) => (j === i ? s : x)) });
+    setDraft((d) => d && { ...d, sections: d.sections.map((x, j) => (j === i ? s : x)) });
   const move = (i: number, dir: -1 | 1) => {
     const sections = [...draft.sections];
     const j = i + dir;
@@ -49,6 +50,15 @@ export function SectionList({
       ? blockIcon(blockTypes.find((b) => b.name === s.type))
       : KIND_ICON[s.kind];
   const addMenu = <AddSectionMenu ed={ed} draft={draft} />;
+  // Changes the live room refused (RFC-0058 §4): on their section, or above the list.
+  const refusals = ed.doc.patchRefusals;
+  const known = new Set(draft.sections.map((s) => s.id));
+  const refusalsOf = (id: string) => (
+    <PatchRefusals
+      refusals={refusals.filter((r) => r.sectionId === id)}
+      onDismiss={ed.doc.dismiss}
+    />
+  );
   const iconButton = (label: string, icon: ReactNode, onClick: () => void, disabled = false) => (
     <Tooltip
       content={label}
@@ -77,6 +87,10 @@ export function SectionList({
         </span>
         {draft.sections.length > 0 && addMenu}
       </div>
+      <PatchRefusals
+        refusals={refusals.filter((r) => !known.has(r.sectionId))}
+        onDismiss={ed.doc.dismiss}
+      />
       {draft.sections.length === 0 ? (
         <Empty
           icon={<Rows size={48} className="text-kumo-inactive" />}
@@ -111,6 +125,7 @@ export function SectionList({
                 </>
               }
             >
+              {refusalsOf(s.id)}
               {/* Live presence (RFC-0058 §3): the section as agents' patch_draft names it. */}
               <div
                 className="contents"

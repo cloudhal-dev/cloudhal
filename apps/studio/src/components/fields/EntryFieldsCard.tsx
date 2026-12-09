@@ -20,6 +20,7 @@ import { languageName } from "../../lib/languages.ts";
 import { zoneLabel } from "../../lib/schedules.ts";
 import { primaryHostname } from "../../lib/site-settings.ts";
 import { BodyEditor } from "../BodyEditor.tsx";
+import { LiveField } from "../live/LiveField.tsx";
 import { FieldImage } from "./FieldImage.tsx";
 import { FieldReference } from "./FieldReference.tsx";
 import { useGroupCards } from "./useGroupCards.ts";
@@ -227,6 +228,7 @@ export function EntryFieldsCard({
           />
         )}
         onItemRemoved={onItemRemoved}
+        wrapField={(key, control) => <LiveField field={`fields.${key}`}>{control}</LiveField>}
         renderRichText={(slot) => (
           <div className="grid min-w-0 gap-1.5" data-field-rich-text={slot.def.key}>
             <Label>{slot.label}</Label>

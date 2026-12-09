@@ -4,7 +4,8 @@
  * merges each new version in place (scroll and open tabs survive) and outlines what changed.
  * "Pick" aims Build chat at one section or element: the preview outlines what is under the pointer
  * and a click scopes the next briefs to it. Agents change the draft through MCP or Build chat,
- * people in the page editor.
+ * people in the page editor. The view is in the page's live room as the editor is (RFC-0058 §8):
+ * who else is here, the connection, and the page read again when someone changes it.
  */
 import type { Page } from "@cloudhal/core-contracts";
 import {
@@ -22,16 +23,18 @@ import {
   Text,
 } from "@cloudhal/ui";
 import { ArrowLeft, Plug, Pulse, Target } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { BuildChat, type BuildScope } from "../components/BuildChat.tsx";
 import { SiteCrumbs } from "../components/Crumbs.tsx";
 import { EditorLayout } from "../components/EditorLayout.tsx";
+import { RoomPresence } from "../components/live/RoomPresence.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
 import { type TFunction, useT } from "../i18n/index.tsx";
 import { api, mcpEndpoint } from "../lib/api.ts";
 import { type BuildEntry, useBuildEvents } from "../lib/build.ts";
+import { type LiveRoomState, useLiveRoom } from "../lib/use-live.ts";
 
 /** The words for a picked part, or undefined when the page no longer has it. */
 function scopeOf(
@@ -57,6 +60,54 @@ function scopeOf(
       index: index + 1,
     }),
   };
+}
+
+/** The activity feed's rows: what each change did, or why it was refused. */
+function activityItems(entries: readonly BuildEntry[], t: TFunction<"build">): BuildActivityItem[] {
+  const summary = (e: BuildEntry): Pick<BuildActivityItem, "summary" | "details"> => {
+    if (e.kind === "rejected")
+      return {
+        summary: t("build.activity.refused", { count: e.issues.length }),
+        details: e.issues,
+      };
+    const changed =
+      e.changed.length === 0
+        ? t("build.activity.unchanged")
+        : t("build.activity.changed", { count: e.changed.length });
+    const ops = e.ops ? ` · ${t("build.activity.operations", { count: e.ops })}` : "";
+    return {
+      summary: `${changed}${ops}`,
+      details: e.repairs.map((text) => t("build.activity.repair", { text })),
+    };
+  };
+  return entries.map((e) => ({
+    id: e.id,
+    kind: e.kind,
+    actor: e.actor,
+    tool: e.tool,
+    at: e.at,
+    ...summary(e),
+  }));
+}
+
+/**
+ * The page's live room (the editor's, RFC-0058 §8): a person's patch or an outside write reads the
+ * page again. It keeps no copy of the page, so it needs no `welcome` of its own.
+ */
+function useBuildRoom(siteId: string, pageId: string): LiveRoomState {
+  const room = useLiveRoom(siteId, "page", pageId);
+  const qc = useQueryClient();
+  const { onDoc } = room;
+  useEffect(
+    () =>
+      onDoc((frame) => {
+        if (frame.kind === "pagePatched" || frame.kind === "changed")
+          void qc.invalidateQueries({ queryKey: ["page", siteId, pageId] });
+        return undefined;
+      }, false),
+    [onDoc, qc, siteId, pageId],
+  );
+  return room;
 }
 
 export function BuildPage() {
@@ -89,30 +140,8 @@ export function BuildPage() {
     if (target && page.data && !scopeOf(page.data, target, t)) setTarget(undefined);
   }, [page.data, target, t]);
 
-  const summary = (e: BuildEntry): Pick<BuildActivityItem, "summary" | "details"> => {
-    if (e.kind === "rejected")
-      return {
-        summary: t("build.activity.refused", { count: e.issues.length }),
-        details: e.issues,
-      };
-    const changed =
-      e.changed.length === 0
-        ? t("build.activity.unchanged")
-        : t("build.activity.changed", { count: e.changed.length });
-    const ops = e.ops ? ` · ${t("build.activity.operations", { count: e.ops })}` : "";
-    return {
-      summary: `${changed}${ops}`,
-      details: e.repairs.map((text) => t("build.activity.repair", { text })),
-    };
-  };
-  const items: BuildActivityItem[] = build.entries.map((e) => ({
-    id: e.id,
-    kind: e.kind,
-    actor: e.actor,
-    tool: e.tool,
-    at: e.at,
-    ...summary(e),
-  }));
+  const items = activityItems(build.entries, t);
+  const room = useBuildRoom(siteId, pageId);
 
   return (
     <PageLayout
@@ -132,6 +161,7 @@ export function BuildPage() {
       loading={build.html === undefined && build.status === "connecting"}
       actions={
         <>
+          <RoomPresence room={room} />
           <Badge
             variant={build.status === "live" ? "success" : "warning"}
             appearance="dot"
