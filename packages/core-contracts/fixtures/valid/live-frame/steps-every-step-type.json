@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "kind": "steps",
+  "version": 125,
+  "steps": [
+    {
+      "stepType": "removeMark",
+      "mark": {
+        "type": "bold"
+      },
+      "from": 31,
+      "to": 34
+    },
+    {
+      "stepType": "replaceAround",
+      "from": 13,
+      "to": 36,
+      "gapFrom": 13,
+      "gapTo": 36,
+      "insert": 1,
+      "slice": {
+        "content": [
+          {
+            "type": "blockquote",
+            "attrs": {
+              "blockId": null
+            }
+          }
+        ]
+      },
+      "structure": true
+    },
+    {
+      "stepType": "attr",
+      "pos": 0,
+      "attr": "level",
+      "value": 3
+    },
+    {
+      "stepType": "addNodeMark",
+      "pos": 44,
+      "mark": {
+        "type": "link",
+        "attrs": {
+          "href": "https://example.com/menu",
+          "target": null
+        }
+      }
+    },
+    {
+      "stepType": "removeNodeMark",
+      "pos": 44,
+      "mark": {
+        "type": "link",
+        "attrs": {
+          "href": "https://example.com/menu",
+          "target": null
+        }
+      }
+    },
+    {
+      "stepType": "docAttr",
+      "attr": "lang",
+      "value": null
+    }
+  ],
+  "clientId": "studio-7f3a",
+  "batchId": "studio-7f3a:a1b2c3d4e5f6:8"
+}

@@ -1,0 +1,21 @@
+{
+  "reason": "a body is a doc node",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "welcome",
+    "seq": 0,
+    "presence": [],
+    "body": {
+      "version": 1,
+      "doc": {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "x"
+          }
+        ]
+      }
+    }
+  }
+}

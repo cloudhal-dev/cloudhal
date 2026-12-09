@@ -1,0 +1,24 @@
+{
+  "reason": "a broadcast carries at least one committed step",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "bodySteps",
+    "seq": 516,
+    "version": 135,
+    "steps": [],
+    "actor": {
+      "kind": "agent",
+      "id": "agent_01J0AB12CD",
+      "name": "Copy editor",
+      "color": "#8a4fd8",
+      "principal": {
+        "kind": "human",
+        "id": "user_01HZX9AA11",
+        "name": "Ada"
+      },
+      "runId": "run_01J0GH78JK",
+      "mode": "edits",
+      "client": "mcp claude"
+    }
+  }
+}

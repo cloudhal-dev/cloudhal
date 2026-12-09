@@ -167,23 +167,23 @@ Frames are a `oneOf` discriminated by `kind` (hard rule 2), one inline variant p
 
 **Frames.**
 - **Client → room:**
-  - `hello {lastSeq?, version?}`
-  - `presence {at, activity}`, throttled by the client to 10 per second
+  - `hello {lastSeq?, version?, bodyVersion?}` (`bodyVersion`: the body's step version, §9)
+  - `presence {at, activity, viewport?}`, throttled by the client to 10 per second (`viewport {from, to}`: the visible top-level blocks by id, §8)
   - `claim {scope, intent, mode, ttlSec}`
   - `release {claimId}`
-  - `steps {version, steps, clientId, batchId}` (§4)
+  - `steps {version, steps, clientId, batchId}` (§4; 1–1,000 ProseMirror steps, `LiveBodyStep`)
   - `fieldSet {field, value, baseHash}` (§4)
   - `patch {rev, ops, clientId, batchId}` (§4; `batchId` makes it idempotent, §9)
   - `takeover {claimId}`
   - `stop {runId}`
 - **Room → client:**
-  - `welcome {seq, version, presence[], claims[], doc?}`
+  - `welcome {seq, version, presence[], claims[], body?}` (`body {version, doc?}`: the body's step version, and its document on a first join or when the log no longer covers the client's `bodyVersion`)
   - `presenceDelta {seq, upsert[], remove[]}`
   - `claimDelta {seq, upsert[], remove[]}`
   - `workDelta {seq, upsert[], remove[]}` (the work board's items, §6a.5)
-  - `accepted {seq, version, clientId, batchId, steps}` (the batch as committed, §4)
-  - `rejected {seq, code, issues[]}`
-  - `steps {seq, version, steps, clientIds, actors}`
+  - `accepted {seq, version, clientId, batchId, steps, refused?, code?}` (the batch as committed, to its sender; `refused` is the length of the refused suffix, §4)
+  - `rejected {seq, code, issues[], batchId?}` (`code: "resync"` with an issue `ahead`, `too_old` or `invalid` asks a body client to send `hello {bodyVersion}`, §9)
+  - `bodySteps {seq, version, steps, actor, clientId?, batchId?}` (steps others committed, one batch per frame)
   - `fieldDelta {seq, fields[]}` (fields set, each `{field, value, hash, actor, at}`, §4)
   - `pagePatched {seq, rev, ops, actor, clientId?, batchId?}` (a page patch as committed, after repairs, §4)
   - `changed {seq, rev, changed[], actor, via}` (external writes, §5)
@@ -460,7 +460,7 @@ All UI follows DESIGN.md and Kumo through `@cloudhal/ui`. New blocks go in `pack
 | **A** | `WorkspaceRoom` and `SiteLobby` (a lifecycle-change release, §2), the presence frames, derived agent presence from MCP, session runs (`open_run`/`close_run`, nested by `parentRunId`) and presence grouped by run, `get_activity` with free scopes, `PresenceStack`, list presence, build events moved into page rooms, WebSockets on Node. Audit gains `node_kind`, `node_id`, `seq` and `channel` (one migration) so "who touched X, through what" is a query | `live-frame` schema, `LiveActor`, `LiveLocator`, `LiveActivity`; `ScheduleRunSubject` gains `session` (RFC-0008 §11.2 amended) |
 | **B** | Claims with queues, work items (`plan_work`, `update_work`), room-sequenced agent writes with per-op checks and group commit, fairness and backpressure, MCP `subscriptions/listen` for activity, `cloudhal mcp`'s local and `--remote` modes, the `live-collaboration` skill, preemption, body proposals and run branches, `notices[]`, Stop (cascading to child runs), Take over, the swarm and crowd gates | `LiveClaim`, `LiveWorkItem`; additive tool output fields (`seq`, `pending`, `notices`) |
 | **C** | Live fields and sequenced page patches (Studio's page editor and the Build view on one room), page proposals. Shipped as C1–C7 (§11c) | `live-frame` gains, additively (C1): client `fieldSet` and `patch`, room `fieldDelta`, `pagePatched` and `changed`; `LiveFieldPath`, `LiveValueHash`; `LiveNotice` gains `field_moved` and `merged_live`. `LiveVersion` is the op-log `seq` of the commit that made the draft (C4b; sparse, never a count). Storage: `page_proposals` (migration 0040, C3) |
-| **D** | Live bodies: the prosemirror-collab authority with server-side rebase, viewport-filtered carets, checkpoints, `via: "live"`, and the nightly gates of §11a required green before a site can reach `bodies` | `BodyBlock.via` gains `live` |
+| **D** | Live bodies: the prosemirror-collab authority with server-side rebase, viewport-filtered carets, checkpoints, `via: "live"`, and the nightly gates of §11a required green before a site can reach `bodies` | `BodyBlock.via` gains `live`. `live-frame` gains, additively (D1): client `steps` (`LiveBodyStep`, one variant per ProseMirror `stepType`), `presence`'s `viewport` (`LiveViewport`, block ids) and `hello`'s `bodyVersion`; room `accepted` and `bodySteps`, `welcome`'s `body` (`LiveWelcomeBody`, `LiveBodyDoc`) and `rejected`'s `batchId` with `resync`; the `notice` frame's `version` and `rev` (`saved` and `save_refused` in a body room). `LiveBodyVersion` is the body's step count (dense, unlike `LiveVersion`). `LiveNotice` gains `recovery_saved`. The `bodies` level exists but is not selectable until D7 (`LIVE_SELECTABLE`; the API answers 409 `level_unavailable`) |
 | **E** | Follow mode, "changed since your last visit", the run-branch review screen | none |
 
 **11a. Invariant gates** (nightly CI from phase 0; a failure opens an issue). These follow EmDash's gates, whose failures caught a real text-loss bug:

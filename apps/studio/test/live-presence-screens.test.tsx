@@ -145,6 +145,24 @@ describe("Site settings › Live presence", () => {
     expect(screen.queryByRole("radio", { name: /Presence and coordination/ })).toBeNull();
   });
 
+  it("never offers bodies, and keeps a site a newer server put there (RFC-0058 D1)", async () => {
+    const fetch = serve(
+      ...asRole("administrator"),
+      on("GET", SETTINGS, settings("bodies", 6)),
+      on("PUT", SETTINGS, { status: 200, body: settings("coordination", 7).body }),
+    );
+    render(wrap(<LiveSettingsSection siteId="site_1" />));
+    const radios = await screen.findAllByRole("radio");
+    expect(radios).toHaveLength(3);
+    for (const radio of radios) expect(radio).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: /Presence and coordination/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(bodyOf(fetch, "PUT", SETTINGS)).toEqual({ live: "coordination", rev: 6 }),
+    );
+  });
+
   it("is read-only below Administrator", async () => {
     serve(...asRole("editor"));
     render(wrap(<LiveSettingsSection siteId="site_1" />));

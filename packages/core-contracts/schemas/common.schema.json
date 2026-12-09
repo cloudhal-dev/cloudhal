@@ -277,8 +277,8 @@
         "by": { "$ref": "#/$defs/Actor" },
         "via": {
           "type": "string",
-          "enum": ["studio", "mcp", "api", "import", "ai-command", "proposal"],
-          "description": "The channel of that change."
+          "enum": ["studio", "mcp", "api", "import", "ai-command", "proposal", "live"],
+          "description": "The channel of that change. `live`: a live room's checkpoint (RFC-0058 §4), with `by` the actor of the block's last step."
         },
         "at": { "$ref": "#/$defs/Timestamp" }
       }
@@ -476,6 +476,11 @@
       "type": "string",
       "description": "RFC-0058 §4, §5: SHA-256 (lower-case hex) of a field value's canonical JSON (`canonicalJson`, absent as `null`).",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "LiveBodyVersion": {
+      "type": "integer",
+      "description": "RFC-0058 §4: a live body's version, prosemirror-collab's: how many steps the room has committed to the body. Dense, unlike a room's `LiveVersion`: a batch based on version `v` whose `n` steps are committed takes the body from `v` to `v + n`, and clients count from it. A room that loads the body from the store without its op log starts a new count, and a client ahead of it resyncs.",
+      "minimum": 0
     },
     "LiveClaim": {
       "type": "object",
@@ -683,6 +688,18 @@
               "uniqueItems": true,
               "items": { "$ref": "#/$defs/LiveFieldPath" }
             }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveRecoverySavedNotice",
+          "description": "RFC-0058 §4: the store refused the room's checkpoints of a body for an hour, so the room wrote its document as revision `rev` without validation (a recovery revision), holding every step up to `version`. Nothing was dropped; an editor fixes what validation refuses, or rolls back to an earlier snapshot.",
+          "additionalProperties": false,
+          "required": ["code", "rev", "version"],
+          "properties": {
+            "code": { "type": "string", "enum": ["recovery_saved"] },
+            "rev": { "$ref": "#/$defs/Revision" },
+            "version": { "$ref": "#/$defs/LiveBodyVersion" }
           }
         }
       ]

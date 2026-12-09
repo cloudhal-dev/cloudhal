@@ -338,9 +338,10 @@ export const SiteSchema = {
             "api",
             "import",
             "ai-command",
-            "proposal"
+            "proposal",
+            "live"
           ],
-          "description": "The channel of that change."
+          "description": "The channel of that change. `live`: a live room's checkpoint (RFC-0058 §4), with `by` the actor of the block's last step."
         },
         "at": {
           "$ref": "#/$defs/Timestamp"
@@ -2716,9 +2717,10 @@ export const PageSchema = {
             "api",
             "import",
             "ai-command",
-            "proposal"
+            "proposal",
+            "live"
           ],
-          "description": "The channel of that change."
+          "description": "The channel of that change. `live`: a live room's checkpoint (RFC-0058 §4), with `by` the actor of the block's last step."
         },
         "at": {
           "$ref": "#/$defs/Timestamp"
@@ -3682,9 +3684,10 @@ export const SectionSchema = {
             "api",
             "import",
             "ai-command",
-            "proposal"
+            "proposal",
+            "live"
           ],
-          "description": "The channel of that change."
+          "description": "The channel of that change. `live`: a live room's checkpoint (RFC-0058 §4), with `by` the actor of the block's last step."
         },
         "at": {
           "$ref": "#/$defs/Timestamp"
@@ -4124,9 +4127,10 @@ export const ContentEntrySchema = {
             "api",
             "import",
             "ai-command",
-            "proposal"
+            "proposal",
+            "live"
           ],
-          "description": "The channel of that change."
+          "description": "The channel of that change. `live`: a live room's checkpoint (RFC-0058 §4), with `by` the actor of the block's last step."
         },
         "at": {
           "$ref": "#/$defs/Timestamp"
@@ -10524,7 +10528,7 @@ export const LiveFrameSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://cloudhal.dev/schemas/v1/live-frame.schema.json",
   "title": "LiveFrame",
-  "description": "RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Phase B's: `claim`, `release`, `takeover` and `stop` from clients; `claimDelta`, `workDelta`, `digest` and `rejected` from rooms, and `welcome`'s `claims` and `workItems`. Phase C's: `fieldSet` and `patch` from clients; `fieldDelta`, `pagePatched` and `changed` from rooms. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.",
+  "description": "RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Phase B's: `claim`, `release`, `takeover` and `stop` from clients; `claimDelta`, `workDelta`, `digest` and `rejected` from rooms, and `welcome`'s `claims` and `workItems`. Phase C's: `fieldSet` and `patch` from clients; `fieldDelta`, `pagePatched` and `changed` from rooms. Phase D's (live bodies): `steps` from clients, `presence`'s `viewport` and `hello`'s `bodyVersion`; `accepted` and `bodySteps` from rooms, `welcome`'s `body`, and `rejected`'s `batchId` with the `resync` code. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.",
   "oneOf": [
     {
       "type": "object",
@@ -10550,13 +10554,17 @@ export const LiveFrameSchema = {
         },
         "version": {
           "$ref": "#/$defs/LiveVersion"
+        },
+        "bodyVersion": {
+          "$ref": "#/$defs/LiveBodyVersion",
+          "description": "Phase D (§9): the body version the client holds. The room sends the `bodySteps` committed since, if its log still has them; otherwise `welcome`'s `body` carries the document."
         }
       }
     },
     {
       "type": "object",
       "title": "LivePresenceFrame",
-      "description": "Client → room: where the person is and what they are doing. Clients send at most 10 per second; the room coalesces. The room fills the actor and the time from the connection, never from the frame.",
+      "description": "Client → room: where the person is and what they are doing. Clients send at most 10 per second; the room coalesces. The room fills the actor and the time from the connection, never from the frame. Phase D (§8): `viewport` is the part of the body the person can see, so the room sends them full carets only there.",
       "additionalProperties": false,
       "required": [
         "schemaVersion",
@@ -10579,13 +10587,16 @@ export const LiveFrameSchema = {
         },
         "activity": {
           "$ref": "#/$defs/LiveActivity"
+        },
+        "viewport": {
+          "$ref": "#/$defs/LiveViewport"
         }
       }
     },
     {
       "type": "object",
       "title": "LiveWelcomeFrame",
-      "description": "Room → client, the answer to `hello`: everyone present now, and (phase B) the node's claims and work board. A lobby's entries are located at node level only.",
+      "description": "Room → client, the answer to `hello`: everyone present now, (phase B) the node's claims and work board, and (phase D) a body room's `body`. A lobby's entries are located at node level only.",
       "additionalProperties": false,
       "required": [
         "schemaVersion",
@@ -10630,6 +10641,9 @@ export const LiveFrameSchema = {
           "items": {
             "$ref": "#/$defs/LiveWorkItem"
           }
+        },
+        "body": {
+          "$ref": "#/$defs/LiveWelcomeBody"
         }
       }
     },
@@ -10678,7 +10692,7 @@ export const LiveFrameSchema = {
     {
       "type": "object",
       "title": "LiveNoticeFrame",
-      "description": "Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Phase C adds `LiveNotice`'s `field_moved` (`field`, `value` as any JSON, `hash`, `by`) and `merged_live` (`fields`). Later phases add codes.",
+      "description": "Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Phase C adds `LiveNotice`'s `field_moved` (`field`, `value` as any JSON, `hash`, `by`) and `merged_live` (`fields`). Phase D (§4), in a body room: `saved` with `version` (a stored checkpoint holds every step of the body up to it, so *Saved* shows once it covers the client's last own step); `save_refused` with `version` (the store refused the checkpoint at that version; the room keeps its document and tries again) and, when the store named them, `blocks`; and `LiveNotice`'s `recovery_saved` (`rev`, `version`). Later phases add codes.",
       "additionalProperties": false,
       "required": [
         "schemaVersion",
@@ -10762,6 +10776,12 @@ export const LiveFrameSchema = {
           "items": {
             "$ref": "#/$defs/LiveFieldPath"
           }
+        },
+        "version": {
+          "$ref": "#/$defs/LiveBodyVersion"
+        },
+        "rev": {
+          "$ref": "#/$defs/Revision"
         }
       }
     },
@@ -10994,6 +11014,48 @@ export const LiveFrameSchema = {
     },
     {
       "type": "object",
+      "title": "LiveStepsFrame",
+      "description": "Client → room (phase D, §4): a batch of ProseMirror steps on the body, made on the body at `version`. One batch is in flight per client; the room rebases a stale batch itself, commits the prefix that maps and passes its checks, and answers with `accepted` (the batch as committed), or `rejected {code: \"resync\"}`. A `batchId` it has answered gets the same answer again (§9). At most 1,000 steps, and the frame at most 256 KiB (§10), measured before it is read: a client with more sends the rest in its next batch.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "version",
+        "steps",
+        "clientId",
+        "batchId"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "steps"
+          ]
+        },
+        "version": {
+          "$ref": "#/$defs/LiveBodyVersion"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/LiveBodyStep"
+          }
+        },
+        "clientId": {
+          "$ref": "#/$defs/LiveClientId"
+        },
+        "batchId": {
+          "$ref": "#/$defs/LiveBatchId"
+        }
+      }
+    },
+    {
+      "type": "object",
       "title": "LiveClaimDeltaFrame",
       "description": "Room → client (phase B): claims made or changed, and claims that ended, by id.",
       "additionalProperties": false,
@@ -11129,7 +11191,7 @@ export const LiveFrameSchema = {
     {
       "type": "object",
       "title": "LiveRejectedFrame",
-      "description": "Room → client (phase B): the client's last operation was refused, by code (`claimed`, `claim_conflict`, `run_stopped`, …), with what it concerned in `issues`.",
+      "description": "Room → client (phase B): the client's last operation was refused, by code (`claimed`, `claim_conflict`, `run_stopped`, …), with what it concerned in `issues`. `batchId` names the `patch` or `steps` batch it answers. `resync` (phases C and D): the room cannot take the batch where it stands; nothing of it was applied. For a body batch the issue's code says why: `ahead` (the room does not know `version`), `too_old` (`version` is past its rebase window) or `invalid` (a step does not fit the body's schema). The client sends `hello {bodyVersion}` and resends what it still holds.",
       "additionalProperties": false,
       "required": [
         "schemaVersion",
@@ -11160,6 +11222,9 @@ export const LiveFrameSchema = {
           "items": {
             "$ref": "#/$defs/LiveIssue"
           }
+        },
+        "batchId": {
+          "$ref": "#/$defs/LiveBatchId"
         }
       }
     },
@@ -11290,6 +11355,108 @@ export const LiveFrameSchema = {
           "$ref": "#/$defs/LiveWriteVia"
         }
       }
+    },
+    {
+      "type": "object",
+      "title": "LiveAcceptedFrame",
+      "description": "Room → the client that sent a `steps` batch (phase D, §4): the batch as committed. `steps` start at `version` (they take the body to `version` plus their count) and are the batch rebased over what others committed since it was made; the client drops its own steps and takes these in their place, so nothing is applied twice. `refused` steps at the end of the batch were not committed (each step depends on the ones before it), for `code`: `unmappable` (they no longer apply) or `refused` (a check under the sender refused one). A batch refused whole has no `steps`. Everyone else gets the steps as `bodySteps`.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "seq",
+        "version",
+        "clientId",
+        "batchId",
+        "steps"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "accepted"
+          ]
+        },
+        "seq": {
+          "$ref": "#/$defs/LiveSeq"
+        },
+        "version": {
+          "$ref": "#/$defs/LiveBodyVersion"
+        },
+        "clientId": {
+          "$ref": "#/$defs/LiveClientId"
+        },
+        "batchId": {
+          "$ref": "#/$defs/LiveBatchId"
+        },
+        "steps": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/LiveBodyStep"
+          }
+        },
+        "refused": {
+          "type": "integer",
+          "description": "How many steps at the end of the batch were refused; absent or 0 when none were.",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "code": {
+          "$ref": "#/$defs/LiveCode"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "title": "LiveBodyStepsFrame",
+      "description": "Room → client (phase D, §4): steps others committed to the body, starting at `version`, by `actor`: a person's batch (with its `clientId` and `batchId`), an agent's `edit_body` as minimal-range steps, or a write from outside the room (§5, after a `changed`). A client whose version is not `version` has missed steps and sends `hello {bodyVersion}`.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "seq",
+        "version",
+        "steps",
+        "actor"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "bodySteps"
+          ]
+        },
+        "seq": {
+          "$ref": "#/$defs/LiveSeq"
+        },
+        "version": {
+          "$ref": "#/$defs/LiveBodyVersion"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/LiveBodyStep"
+          }
+        },
+        "actor": {
+          "$ref": "#/$defs/LiveActor"
+        },
+        "clientId": {
+          "$ref": "#/$defs/LiveClientId"
+        },
+        "batchId": {
+          "$ref": "#/$defs/LiveBatchId"
+        }
+      }
     }
   ],
   "$defs": {
@@ -11411,6 +11578,372 @@ export const LiveFrameSchema = {
       "type": "string",
       "description": "A body block's id (RFC-0014 §3).",
       "pattern": "^blk_[0-9A-Za-z]{8,24}$"
+    },
+    "LiveBodyAttrs": {
+      "type": "object",
+      "description": "A node's or mark's attributes by name, any JSON each (`blockId` is `null` on a block typed since the last checkpoint).",
+      "maxProperties": 50,
+      "additionalProperties": {}
+    },
+    "LiveBodyDoc": {
+      "type": "object",
+      "description": "RFC-0058 §4: a body as a ProseMirror document (`Node.toJSON()`) in `@cloudhal/core-ts/body-doc`'s schema, its top-level blocks carrying their `blockId`. At most 5,000 top-level blocks (§10: bodies over it stay on REST saves).",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "content"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "doc"
+          ]
+        },
+        "attrs": {
+          "$ref": "#/$defs/LiveBodyAttrs"
+        },
+        "content": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5000,
+          "items": {
+            "$ref": "#/$defs/LiveBodyNode"
+          }
+        }
+      }
+    },
+    "LiveBodyMark": {
+      "type": "object",
+      "description": "One ProseMirror mark as `Mark.toJSON()` writes it (`bold`, `link` with its `href`, …).",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/LiveBodyTypeName"
+        },
+        "attrs": {
+          "$ref": "#/$defs/LiveBodyAttrs"
+        }
+      }
+    },
+    "LiveBodyNode": {
+      "type": "object",
+      "description": "One ProseMirror node as `Node.toJSON()` writes it: a type, its attributes, its children, its marks, and a text node's `text`. The room checks it against the body's schema when it reads a step (`Step.fromJSON`); this contract checks its shape.",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/LiveBodyTypeName"
+        },
+        "attrs": {
+          "$ref": "#/$defs/LiveBodyAttrs"
+        },
+        "content": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "$ref": "#/$defs/LiveBodyNode"
+          }
+        },
+        "marks": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/LiveBodyMark"
+          }
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "LiveBodySlice": {
+      "type": "object",
+      "description": "The content a replace step inserts (`Slice.toJSON()`): nodes, and how deep the slice is open at each end. ProseMirror leaves an empty slice out of the step.",
+      "additionalProperties": false,
+      "required": [
+        "content"
+      ],
+      "properties": {
+        "content": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "$ref": "#/$defs/LiveBodyNode"
+          }
+        },
+        "openStart": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "openEnd": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "LiveBodyStep": {
+      "description": "RFC-0058 §4: one ProseMirror step as `Step.toJSON()` writes it, one variant per `stepType` (prosemirror-transform's registered steps). Positions are offsets in the body at the step's place in its batch. The room reads it with `Step.fromJSON` against the body's schema; one that does not fit answers `resync` (`invalid`).",
+      "oneOf": [
+        {
+          "type": "object",
+          "title": "LiveBodyReplaceStep",
+          "additionalProperties": false,
+          "required": [
+            "stepType",
+            "from",
+            "to"
+          ],
+          "properties": {
+            "stepType": {
+              "type": "string",
+              "enum": [
+                "replace"
+              ]
+            },
+            "from": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "slice": {
+              "$ref": "#/$defs/LiveBodySlice"
+            },
+            "structure": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveBodyReplaceAroundStep",
+          "additionalProperties": false,
+          "required": [
+            "stepType",
+            "from",
+            "to",
+            "gapFrom",
+            "gapTo",
+            "insert"
+          ],
+          "properties": {
+            "stepType": {
+              "type": "string",
+              "enum": [
+                "replaceAround"
+              ]
+            },
+            "from": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "gapFrom": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "gapTo": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "insert": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "slice": {
+              "$ref": "#/$defs/LiveBodySlice"
+            },
+            "structure": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveBodyAddMarkStep",
+          "additionalProperties": false,
+          "required": [
+            "stepType",
+            "mark",
+            "from",
+            "to"
+          ],
+          "properties": {
+            "stepType": {
+              "type": "string",
+              "enum": [
+                "addMark"
+              ]
+            },
+            "mark": {
+              "$ref": "#/$defs/LiveBodyMark"
+            },
+            "from": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveBodyRemoveMarkStep",
+          "additionalProperties": false,
+          "required": [
+            "stepType",
+            "mark",
+            "from",
+            "to"
+          ],
+          "properties": {
+            "stepType": {
+              "type": "string",
+              "enum": [
+                "removeMark"
+              ]
+            },
+            "mark": {
+              "$ref": "#/$defs/LiveBodyMark"
+            },
+            "from": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveBodyAddNodeMarkStep",
+          "additionalProperties": false,
+          "required": [
+            "stepType",
+            "pos",
+            "mark"
+          ],
+          "properties": {
+            "stepType": {
+              "type": "string",
+              "enum": [
+                "addNodeMark"
+              ]
+            },
+            "pos": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "mark": {
+              "$ref": "#/$defs/LiveBodyMark"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveBodyRemoveNodeMarkStep",
+          "additionalProperties": false,
+          "required": [
+            "stepType",
+            "pos",
+            "mark"
+          ],
+          "properties": {
+            "stepType": {
+              "type": "string",
+              "enum": [
+                "removeNodeMark"
+              ]
+            },
+            "pos": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "mark": {
+              "$ref": "#/$defs/LiveBodyMark"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveBodyAttrStep",
+          "additionalProperties": false,
+          "required": [
+            "stepType",
+            "pos",
+            "attr",
+            "value"
+          ],
+          "properties": {
+            "stepType": {
+              "type": "string",
+              "enum": [
+                "attr"
+              ]
+            },
+            "pos": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "attr": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "value": {}
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveBodyDocAttrStep",
+          "additionalProperties": false,
+          "required": [
+            "stepType",
+            "attr",
+            "value"
+          ],
+          "properties": {
+            "stepType": {
+              "type": "string",
+              "enum": [
+                "docAttr"
+              ]
+            },
+            "attr": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "value": {}
+          }
+        }
+      ]
+    },
+    "LiveBodyTypeName": {
+      "type": "string",
+      "description": "A node or mark type of the body's schema (`paragraph`, `bulletList`, `bold`, …).",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+    },
+    "LiveBodyVersion": {
+      "type": "integer",
+      "description": "RFC-0058 §4: a live body's version, prosemirror-collab's: how many steps the room has committed to the body. Dense, unlike a room's `LiveVersion`: a batch based on version `v` whose `n` steps are committed takes the body from `v` to `v + n`, and clients count from it. A room that loads the body from the store without its op log starts a new count, and a client ahead of it resyncs.",
+      "minimum": 0
     },
     "LiveClaim": {
       "type": "object",
@@ -11923,6 +12456,31 @@ export const LiveFrameSchema = {
               }
             }
           }
+        },
+        {
+          "type": "object",
+          "title": "LiveRecoverySavedNotice",
+          "description": "RFC-0058 §4: the store refused the room's checkpoints of a body for an hour, so the room wrote its document as revision `rev` without validation (a recovery revision), holding every step up to `version`. Nothing was dropped; an editor fixes what validation refuses, or rolls back to an earlier snapshot.",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "rev",
+            "version"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "recovery_saved"
+              ]
+            },
+            "rev": {
+              "$ref": "#/$defs/Revision"
+            },
+            "version": {
+              "$ref": "#/$defs/LiveBodyVersion"
+            }
+          }
         }
       ]
     },
@@ -12157,6 +12715,39 @@ export const LiveFrameSchema = {
       "type": "integer",
       "description": "The room's document version (RFC-0058 §4): the op-log `seq` of the commit that made the room's current draft. It only grows, but it is sparse (other ops, such as field sets, take seqs too), so it is not a count of steps: clients compare versions and never count from them.",
       "minimum": 0
+    },
+    "LiveViewport": {
+      "type": "object",
+      "description": "RFC-0058 §8: the top-level blocks of a body a person can see, from the first (`from`) to the last (`to`), by block id. Ids, not indexes: a presence frame carries no version, and an index shifts when someone inserts or removes a block above it while an id stays on its block. A block typed since the last checkpoint has no id yet, so the client names the nearest block with one outside the visible part: the range only grows, and a viewer may get a few carets more, never fewer. A client with no block ids in view leaves it out, and gets every caret.",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/LiveBlockId"
+        },
+        "to": {
+          "$ref": "#/$defs/LiveBlockId"
+        }
+      }
+    },
+    "LiveWelcomeBody": {
+      "type": "object",
+      "description": "RFC-0058 §4, §9: a body room's body in `welcome`, at `version`. `doc` comes on a first join, and on a rejoin whose `bodyVersion` the room's log no longer covers: the client loads it and rebases what it has not had confirmed. Without `doc`, the steps since the client's `bodyVersion` follow as `bodySteps`.",
+      "additionalProperties": false,
+      "required": [
+        "version"
+      ],
+      "properties": {
+        "version": {
+          "$ref": "#/$defs/LiveBodyVersion"
+        },
+        "doc": {
+          "$ref": "#/$defs/LiveBodyDoc"
+        }
+      }
     },
     "LiveWorkItem": {
       "type": "object",

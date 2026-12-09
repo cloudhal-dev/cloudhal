@@ -1,0 +1,33 @@
+{
+  "reason": "an answer names the batch it answers",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "accepted",
+    "seq": 512,
+    "version": 131,
+    "clientId": "studio-7f3a",
+    "steps": [
+      {
+        "stepType": "replace",
+        "from": 37,
+        "to": 37,
+        "slice": {
+          "content": [
+            {
+              "type": "text",
+              "text": "four or "
+            }
+          ]
+        }
+      },
+      {
+        "stepType": "addMark",
+        "mark": {
+          "type": "italic"
+        },
+        "from": 20,
+        "to": 24
+      }
+    ]
+  }
+}

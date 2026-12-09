@@ -14,6 +14,19 @@ import { json, request } from "./http.ts";
 /** The levels in rollout order; a server may know more than this Studio offers. */
 export type LiveLevel = "off" | "presence" | "coordination";
 
+const LIVE_ORDER: readonly string[] = ["off", "presence", "coordination"] satisfies LiveLevel[];
+
+/**
+ * Whether the site's `level` (as a join or the settings say it) includes `wanted`. Levels only
+ * add, so one this Studio does not know (RFC-0058 phase D's `bodies`, from a newer server) is
+ * above every level it knows; an absent level includes none.
+ */
+export function liveAtLeast(level: string | undefined, wanted: LiveLevel): boolean {
+  if (level === undefined) return false;
+  const at = LIVE_ORDER.indexOf(level);
+  return (at < 0 ? LIVE_ORDER.length : at) >= LIVE_ORDER.indexOf(wanted);
+}
+
 /** What Stop ended: the run and its child runs, and how many session runs it stopped. */
 export interface StoppedRun {
   runId: string;

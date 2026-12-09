@@ -1,8 +1,10 @@
 /**
  * RFC-0058 §11: a site's `live` setting, how much of the live workspace it has. The levels follow
  * the rollout and each includes the ones before it: `off` (today's behaviour, the default),
- * `presence` (phase A), `coordination` (phase B: claims, work items, Stop and Take over); phase D
- * adds `bodies` to the end of `LIVE_LEVELS`.
+ * `presence` (phase A), `coordination` (phase B: claims, work items, Stop and Take over) and
+ * `bodies` (phase D: live bodies). `bodies` is known but not selectable until phase D7 turns it on
+ * (`LIVE_SELECTABLE`): a save asking for it is refused (`unavailable`), and a site stored at it
+ * (by a later release) reads as `bodies`, which includes `coordination`.
  *
  * Table `live_settings` (migration `0037_audit_live`): one row per site, a missing row = off, CAS on
  * `rev`, every write one statement (AGENTS.md rule 4). It is an operational setting like the form
@@ -17,8 +19,15 @@ import type { SqlDriver } from "@cloudhal/storage";
 import { MAX_AGENTS_PER_PRINCIPAL } from "./live/limits.ts";
 
 /** The levels in rollout order; each includes the ones before it. Append, never reorder. */
-export const LIVE_LEVELS = ["off", "presence", "coordination"] as const;
+export const LIVE_LEVELS = ["off", "presence", "coordination", "bodies"] as const;
 export type LiveLevel = (typeof LIVE_LEVELS)[number];
+
+/**
+ * The levels a save may ask for, in rollout order: the known ones whose phase is on. RFC-0058
+ * phase D7 appends `bodies` once §11a's gates are green; until then a save asking for it is
+ * refused with `unavailable` (the API's 409 `level_unavailable`).
+ */
+export const LIVE_SELECTABLE: readonly LiveLevel[] = ["off", "presence", "coordination"];
 
 export interface LiveSettings {
   siteId: string;
@@ -32,7 +41,8 @@ export interface LiveSettings {
 }
 
 export class LiveSettingsError extends Error {
-  readonly code: "invalid" | "conflict";
+  /** `unavailable`: a known level this release does not turn on yet (`LIVE_SELECTABLE`). */
+  readonly code: "invalid" | "conflict" | "unavailable";
   constructor(code: LiveSettingsError["code"], message: string) {
     super(message);
     this.name = "LiveSettingsError";
@@ -59,6 +69,9 @@ const isMaxAgents = (value: unknown): value is number =>
 
 export const isLiveLevel = (value: unknown): value is LiveLevel =>
   (LIVE_LEVELS as readonly unknown[]).includes(value);
+
+/** Whether a save may ask for `level` now (`LIVE_SELECTABLE`). */
+export const isSelectableLevel = (level: LiveLevel): boolean => LIVE_SELECTABLE.includes(level);
 
 /** Whether `level` includes `wanted` (`presence` includes `off`'s behaviour and its own). */
 export const liveAtLeast = (level: LiveLevel, wanted: LiveLevel): boolean =>
@@ -124,7 +137,8 @@ export class LiveSettingsStore {
   /**
    * Saves `live` (and `maxAgents`, when given; else it stays) over the settings read at `rev`
    * (0: never saved). One statement: `rev` 0 inserts the first row, later writes need the current
-   * `rev`; a stale `rev` throws `conflict` and changes nothing.
+   * `rev`; a stale `rev` throws `conflict` and changes nothing. A level not selectable yet throws
+   * `unavailable`, unless the site is already at it (a save that only changes `maxAgents`).
    */
   async update(
     siteId: string,
@@ -141,6 +155,11 @@ export class LiveSettingsStore {
         `maxAgents: a whole number from ${MAX_AGENTS_RANGE.min} to ${MAX_AGENTS_RANGE.max}`,
       );
     const before = await this.settings(siteId);
+    if (!isSelectableLevel(live) && live !== before.live)
+      throw new LiveSettingsError(
+        "unavailable",
+        `live: ${live} is not available yet; one of ${LIVE_SELECTABLE.join(", ")}`,
+      );
     const maxAgents = (asked as number | undefined) ?? before.maxAgents;
     const at = this.#now().toISOString();
     const res =

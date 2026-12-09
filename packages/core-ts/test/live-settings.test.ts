@@ -2,7 +2,9 @@ import { migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
 import {
+  isSelectableLevel,
   LIVE_LEVELS,
+  LIVE_SELECTABLE,
   LiveSettingsError,
   LiveSettingsStore,
   liveAtLeast,
@@ -49,7 +51,7 @@ describe("LiveSettingsStore (RFC-0058 §11)", () => {
   it("refuses unknown levels and bad revisions", async () => {
     const { sql, live } = await store();
     for (const [value, rev] of [
-      ["bodies", 0],
+      ["later", 0],
       ["", 0],
       [true, 0],
       ["presence", -1],
@@ -83,9 +85,48 @@ describe("LiveSettingsStore (RFC-0058 §11)", () => {
   it("reads a level a later release wrote as the highest one known here", async () => {
     const { sql, live } = await store();
     await sql.run(
-      "INSERT INTO live_settings (site_id, live, rev, updated_at, updated_by) VALUES ('site_a', 'bodies', 3, 'x', 'y')",
+      "INSERT INTO live_settings (site_id, live, rev, updated_at, updated_by) VALUES ('site_a', 'later', 3, 'x', 'y')",
     );
     expect(await live.level("site_a")).toBe(LIVE_LEVELS[LIVE_LEVELS.length - 1]);
+    await sql.close();
+  });
+
+  it("knows bodies (phase D) but refuses to turn it on until D7", async () => {
+    const { sql, live } = await store();
+    expect(LIVE_LEVELS).toEqual(["off", "presence", "coordination", "bodies"]);
+    expect(LIVE_SELECTABLE).toEqual(["off", "presence", "coordination"]);
+    expect(isSelectableLevel("bodies")).toBe(false);
+    for (const rev of [0, 1]) {
+      const asked = live.save("site_a", "bodies", rev, "user_a");
+      await expect(asked).rejects.toMatchObject({ code: "unavailable" });
+    }
+    await live.save("site_a", "coordination", 0, "user_a");
+    await expect(live.save("site_a", "bodies", 1, "user_a")).rejects.toMatchObject({
+      code: "unavailable",
+    });
+    expect(await live.settings("site_a")).toMatchObject({ live: "coordination", rev: 1 });
+    await sql.close();
+  });
+
+  it("reads a site a later release put at bodies as bodies, and lets it keep the level", async () => {
+    const { sql, live } = await store();
+    await sql.run(
+      "INSERT INTO live_settings (site_id, live, rev, updated_at, updated_by) VALUES ('site_a', 'bodies', 3, 'x', 'y')",
+    );
+    expect(await live.level("site_a")).toBe("bodies");
+    // A save that only changes maxAgents keeps it; turning it down is always allowed.
+    const kept = await live.update("site_a", {
+      live: "bodies",
+      rev: 3,
+      by: "user_a",
+      maxAgents: 9,
+    });
+    expect(kept.after).toMatchObject({ live: "bodies", maxAgents: 9, rev: 4 });
+    const down = await live.save("site_a", "coordination", 4, "user_a");
+    expect(down.after).toMatchObject({ live: "coordination", rev: 5 });
+    await expect(live.save("site_a", "bodies", 5, "user_a")).rejects.toMatchObject({
+      code: "unavailable",
+    });
     await sql.close();
   });
 
@@ -96,5 +137,9 @@ describe("LiveSettingsStore (RFC-0058 §11)", () => {
     // RFC-0058 B3: `coordination` comes after `presence`.
     expect(liveAtLeast("coordination", "presence")).toBe(true);
     expect(liveAtLeast("presence", "coordination")).toBe(false);
+    // Phase D: `bodies` comes last, so every gate below it holds at it.
+    for (const level of ["off", "presence", "coordination", "bodies"] as const)
+      expect(liveAtLeast("bodies", level)).toBe(true);
+    expect(liveAtLeast("coordination", "bodies")).toBe(false);
   });
 });

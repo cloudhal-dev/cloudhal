@@ -6,7 +6,7 @@
  */
 
 /**
- * RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Phase B's: `claim`, `release`, `takeover` and `stop` from clients; `claimDelta`, `workDelta`, `digest` and `rejected` from rooms, and `welcome`'s `claims` and `workItems`. Phase C's: `fieldSet` and `patch` from clients; `fieldDelta`, `pagePatched` and `changed` from rooms. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.
+ * RFC-0058 §2: one frame a live room (a document's WorkspaceRoom or a site's SiteLobby) sends or accepts, on a WebSocket or on the server-sent events and POST fallback. A protocol message: nothing stores it. Phase A's frames: `hello` and `presence` from clients; `welcome`, `presenceDelta`, `notice` and `build` from rooms. Phase B's: `claim`, `release`, `takeover` and `stop` from clients; `claimDelta`, `workDelta`, `digest` and `rejected` from rooms, and `welcome`'s `claims` and `workItems`. Phase C's: `fieldSet` and `patch` from clients; `fieldDelta`, `pagePatched` and `changed` from rooms. Phase D's (live bodies): `steps` from clients, `presence`'s `viewport` and `hello`'s `bodyVersion`; `accepted` and `bodySteps` from rooms, `welcome`'s `body`, and `rejected`'s `batchId` with the `resync` code. Later phases add variants. Every outgoing frame carries the room's `seq`, so a reconnecting client can say what it saw last.
  */
 export type LiveFrame =
   | LiveHelloFrame
@@ -21,13 +21,16 @@ export type LiveFrame =
   | LiveStopFrame
   | LiveFieldSetFrame
   | LivePatchFrame
+  | LiveStepsFrame
   | LiveClaimDeltaFrame
   | LiveWorkDeltaFrame
   | LiveDigestFrame
   | LiveRejectedFrame
   | LiveFieldDeltaFrame
   | LivePagePatchedFrame
-  | LiveChangedFrame;
+  | LiveChangedFrame
+  | LiveAcceptedFrame
+  | LiveBodyStepsFrame;
 /**
  * Version of this contract. Readers reject unknown versions; migrations move documents forward one version at a time.
  */
@@ -58,6 +61,10 @@ export type Locale = string;
 export type LiveActivity =
   "viewing" | "editing" | "reviewing" | "drafting" | "waiting_approval" | "idle" | "stalled";
 /**
+ * A body block's id (RFC-0014 §3).
+ */
+export type LiveBlockId = string;
+/**
  * Who performed an action. Humans and agents share one actor model so the policy engine treats them uniformly.
  */
 export type ActorKind = "human" | "agent" | "system";
@@ -82,9 +89,13 @@ export type Revision = number;
  */
 export type LiveWorkItemId = string;
 /**
- * A body block's id (RFC-0014 §3).
+ * RFC-0058 §4: a live body's version, prosemirror-collab's: how many steps the room has committed to the body. Dense, unlike a room's `LiveVersion`: a batch based on version `v` whose `n` steps are committed takes the body from `v` to `v + n`, and clients count from it. A room that loads the body from the store without its op log starts a new count, and a client ahead of it resyncs.
  */
-export type LiveBlockId = string;
+export type LiveBodyVersion = number;
+/**
+ * A node or mark type of the body's schema (`paragraph`, `bulletList`, `bold`, …).
+ */
+export type LiveBodyTypeName = string;
 /**
  * RFC-0058 §6: why an `apply` became a proposal: a person occupies (`occupied`) or claims (`claimed`) a target block, the entry's owner is present (`owner_present`), or the run's ops were gathered into one proposal (`run_branch`).
  */
@@ -119,6 +130,18 @@ export type LiveClientId = string;
  */
 export type LiveBatchId = string;
 /**
+ * RFC-0058 §4: one ProseMirror step as `Step.toJSON()` writes it, one variant per `stepType` (prosemirror-transform's registered steps). Positions are offsets in the body at the step's place in its batch. The room reads it with `Step.fromJSON` against the body's schema; one that does not fit answers `resync` (`invalid`).
+ */
+export type LiveBodyStep =
+  | LiveBodyReplaceStep
+  | LiveBodyReplaceAroundStep
+  | LiveBodyAddMarkStep
+  | LiveBodyRemoveMarkStep
+  | LiveBodyAddNodeMarkStep
+  | LiveBodyRemoveNodeMarkStep
+  | LiveBodyAttrStep
+  | LiveBodyDocAttrStep;
+/**
  * A machine-readable code, lower snake case.
  */
 export type LiveCode = string;
@@ -135,15 +158,20 @@ export interface LiveHelloFrame {
   kind: "hello";
   lastSeq?: LiveSeq;
   version?: LiveVersion;
+  /**
+   * Phase D (§9): the body version the client holds. The room sends the `bodySteps` committed since, if its log still has them; otherwise `welcome`'s `body` carries the document.
+   */
+  bodyVersion?: number;
 }
 /**
- * Client → room: where the person is and what they are doing. Clients send at most 10 per second; the room coalesces. The room fills the actor and the time from the connection, never from the frame.
+ * Client → room: where the person is and what they are doing. Clients send at most 10 per second; the room coalesces. The room fills the actor and the time from the connection, never from the frame. Phase D (§8): `viewport` is the part of the body the person can see, so the room sends them full carets only there.
  */
 export interface LivePresenceFrame {
   schemaVersion: SchemaVersion;
   kind: "presence";
   at: LiveLocator;
   activity: LiveActivity;
+  viewport?: LiveViewport;
 }
 /**
  * RFC-0058 §1: where someone is, coarse to fine. `range` offsets are positions in the room's document at the frame's `version`.
@@ -170,7 +198,14 @@ export interface LiveLocator {
   };
 }
 /**
- * Room → client, the answer to `hello`: everyone present now, and (phase B) the node's claims and work board. A lobby's entries are located at node level only.
+ * RFC-0058 §8: the top-level blocks of a body a person can see, from the first (`from`) to the last (`to`), by block id. Ids, not indexes: a presence frame carries no version, and an index shifts when someone inserts or removes a block above it while an id stays on its block. A block typed since the last checkpoint has no id yet, so the client names the nearest block with one outside the visible part: the range only grows, and a viewer may get a few carets more, never fewer. A client with no block ids in view leaves it out, and gets every caret.
+ */
+export interface LiveViewport {
+  from: LiveBlockId;
+  to: LiveBlockId;
+}
+/**
+ * Room → client, the answer to `hello`: everyone present now, (phase B) the node's claims and work board, and (phase D) a body room's `body`. A lobby's entries are located at node level only.
  */
 export interface LiveWelcomeFrame {
   schemaVersion: SchemaVersion;
@@ -191,6 +226,7 @@ export interface LiveWelcomeFrame {
    * @maxItems 200
    */
   workItems?: LiveWorkItem[];
+  body?: LiveWelcomeBody;
 }
 /**
  * RFC-0058 §1: one presence entry, one per actor per node. Ephemeral: never stored in D1, snapshots or archives.
@@ -288,6 +324,54 @@ export interface LiveWorkItem {
   order: number;
 }
 /**
+ * RFC-0058 §4, §9: a body room's body in `welcome`, at `version`. `doc` comes on a first join, and on a rejoin whose `bodyVersion` the room's log no longer covers: the client loads it and rebases what it has not had confirmed. Without `doc`, the steps since the client's `bodyVersion` follow as `bodySteps`.
+ */
+export interface LiveWelcomeBody {
+  version: LiveBodyVersion;
+  doc?: LiveBodyDoc;
+}
+/**
+ * RFC-0058 §4: a body as a ProseMirror document (`Node.toJSON()`) in `@cloudhal/core-ts/body-doc`'s schema, its top-level blocks carrying their `blockId`. At most 5,000 top-level blocks (§10: bodies over it stay on REST saves).
+ */
+export interface LiveBodyDoc {
+  type: "doc";
+  attrs?: LiveBodyAttrs;
+  /**
+   * @minItems 1
+   * @maxItems 5000
+   */
+  content: [LiveBodyNode, ...LiveBodyNode[]];
+}
+/**
+ * A node's or mark's attributes by name, any JSON each (`blockId` is `null` on a block typed since the last checkpoint).
+ */
+export interface LiveBodyAttrs {
+  [k: string]: unknown | undefined;
+}
+/**
+ * One ProseMirror node as `Node.toJSON()` writes it: a type, its attributes, its children, its marks, and a text node's `text`. The room checks it against the body's schema when it reads a step (`Step.fromJSON`); this contract checks its shape.
+ */
+export interface LiveBodyNode {
+  type: LiveBodyTypeName;
+  attrs?: LiveBodyAttrs;
+  /**
+   * @maxItems 10000
+   */
+  content?: LiveBodyNode[];
+  /**
+   * @maxItems 50
+   */
+  marks?: LiveBodyMark[];
+  text?: string;
+}
+/**
+ * One ProseMirror mark as `Mark.toJSON()` writes it (`bold`, `link` with its `href`, …).
+ */
+export interface LiveBodyMark {
+  type: LiveBodyTypeName;
+  attrs?: LiveBodyAttrs;
+}
+/**
  * Room → client: entries that appeared or changed, and actors that left. Batched every 50 ms.
  */
 export interface LivePresenceDeltaFrame {
@@ -313,7 +397,7 @@ export interface LivePresenceKey {
   };
 }
 /**
- * Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Phase C adds `LiveNotice`'s `field_moved` (`field`, `value` as any JSON, `hash`, `by`) and `merged_live` (`fields`). Later phases add codes.
+ * Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Phase C adds `LiveNotice`'s `field_moved` (`field`, `value` as any JSON, `hash`, `by`) and `merged_live` (`fields`). Phase D (§4), in a body room: `saved` with `version` (a stored checkpoint holds every step of the body up to it, so *Saved* shows once it covers the client's last own step); `save_refused` with `version` (the store refused the checkpoint at that version; the room keeps its document and tries again) and, when the store named them, `blocks`; and `LiveNotice`'s `recovery_saved` (`rev`, `version`). Later phases add codes.
  */
 export interface LiveNoticeFrame {
   schemaVersion: SchemaVersion;
@@ -349,6 +433,8 @@ export interface LiveNoticeFrame {
    * @maxItems 100
    */
   fields?: [LiveFieldPath, ...LiveFieldPath[]];
+  version?: LiveBodyVersion;
+  rev?: Revision;
 }
 /**
  * Room → client: an RFC-0020 build event (AG-UI `STATE_SNAPSHOT`, `STATE_DELTA`, `CUSTOM`) for the page's Build view, wrapped unchanged.
@@ -461,6 +547,82 @@ export interface LivePatchTest {
   value: unknown;
 }
 /**
+ * Client → room (phase D, §4): a batch of ProseMirror steps on the body, made on the body at `version`. One batch is in flight per client; the room rebases a stale batch itself, commits the prefix that maps and passes its checks, and answers with `accepted` (the batch as committed), or `rejected {code: "resync"}`. A `batchId` it has answered gets the same answer again (§9). At most 1,000 steps, and the frame at most 256 KiB (§10), measured before it is read: a client with more sends the rest in its next batch.
+ */
+export interface LiveStepsFrame {
+  schemaVersion: SchemaVersion;
+  kind: "steps";
+  version: LiveBodyVersion;
+  /**
+   * @minItems 1
+   * @maxItems 1000
+   */
+  steps: [LiveBodyStep, ...LiveBodyStep[]];
+  clientId: LiveClientId;
+  batchId: LiveBatchId;
+}
+export interface LiveBodyReplaceStep {
+  stepType: "replace";
+  from: number;
+  to: number;
+  slice?: LiveBodySlice;
+  structure?: boolean;
+}
+/**
+ * The content a replace step inserts (`Slice.toJSON()`): nodes, and how deep the slice is open at each end. ProseMirror leaves an empty slice out of the step.
+ */
+export interface LiveBodySlice {
+  /**
+   * @maxItems 10000
+   */
+  content: LiveBodyNode[];
+  openStart?: number;
+  openEnd?: number;
+}
+export interface LiveBodyReplaceAroundStep {
+  stepType: "replaceAround";
+  from: number;
+  to: number;
+  gapFrom: number;
+  gapTo: number;
+  insert: number;
+  slice?: LiveBodySlice;
+  structure?: boolean;
+}
+export interface LiveBodyAddMarkStep {
+  stepType: "addMark";
+  mark: LiveBodyMark;
+  from: number;
+  to: number;
+}
+export interface LiveBodyRemoveMarkStep {
+  stepType: "removeMark";
+  mark: LiveBodyMark;
+  from: number;
+  to: number;
+}
+export interface LiveBodyAddNodeMarkStep {
+  stepType: "addNodeMark";
+  pos: number;
+  mark: LiveBodyMark;
+}
+export interface LiveBodyRemoveNodeMarkStep {
+  stepType: "removeNodeMark";
+  pos: number;
+  mark: LiveBodyMark;
+}
+export interface LiveBodyAttrStep {
+  stepType: "attr";
+  pos: number;
+  attr: string;
+  value: unknown;
+}
+export interface LiveBodyDocAttrStep {
+  stepType: "docAttr";
+  attr: string;
+  value: unknown;
+}
+/**
  * Room → client (phase B): claims made or changed, and claims that ended, by id.
  */
 export interface LiveClaimDeltaFrame {
@@ -509,7 +671,7 @@ export interface LiveDigestFrame {
   };
 }
 /**
- * Room → client (phase B): the client's last operation was refused, by code (`claimed`, `claim_conflict`, `run_stopped`, …), with what it concerned in `issues`.
+ * Room → client (phase B): the client's last operation was refused, by code (`claimed`, `claim_conflict`, `run_stopped`, …), with what it concerned in `issues`. `batchId` names the `patch` or `steps` batch it answers. `resync` (phases C and D): the room cannot take the batch where it stands; nothing of it was applied. For a body batch the issue's code says why: `ahead` (the room does not know `version`), `too_old` (`version` is past its rebase window) or `invalid` (a step does not fit the body's schema). The client sends `hello {bodyVersion}` and resends what it still holds.
  */
 export interface LiveRejectedFrame {
   schemaVersion: SchemaVersion;
@@ -520,6 +682,7 @@ export interface LiveRejectedFrame {
    * @maxItems 100
    */
   issues: LiveIssue[];
+  batchId?: LiveBatchId;
 }
 /**
  * One thing a `rejected` frame concerns: a block, a JSON Pointer, a field or a claim, and for a conflict the actors holding it.
@@ -595,6 +758,43 @@ export interface LiveChangedFrame {
   via: LiveWriteVia;
 }
 /**
+ * Room → the client that sent a `steps` batch (phase D, §4): the batch as committed. `steps` start at `version` (they take the body to `version` plus their count) and are the batch rebased over what others committed since it was made; the client drops its own steps and takes these in their place, so nothing is applied twice. `refused` steps at the end of the batch were not committed (each step depends on the ones before it), for `code`: `unmappable` (they no longer apply) or `refused` (a check under the sender refused one). A batch refused whole has no `steps`. Everyone else gets the steps as `bodySteps`.
+ */
+export interface LiveAcceptedFrame {
+  schemaVersion: SchemaVersion;
+  kind: "accepted";
+  seq: LiveSeq;
+  version: LiveBodyVersion;
+  clientId: LiveClientId;
+  batchId: LiveBatchId;
+  /**
+   * @maxItems 1000
+   */
+  steps: LiveBodyStep[];
+  /**
+   * How many steps at the end of the batch were refused; absent or 0 when none were.
+   */
+  refused?: number;
+  code?: LiveCode;
+}
+/**
+ * Room → client (phase D, §4): steps others committed to the body, starting at `version`, by `actor`: a person's batch (with its `clientId` and `batchId`), an agent's `edit_body` as minimal-range steps, or a write from outside the room (§5, after a `changed`). A client whose version is not `version` has missed steps and sends `hello {bodyVersion}`.
+ */
+export interface LiveBodyStepsFrame {
+  schemaVersion: SchemaVersion;
+  kind: "bodySteps";
+  seq: LiveSeq;
+  version: LiveBodyVersion;
+  /**
+   * @minItems 1
+   * @maxItems 1000
+   */
+  steps: [LiveBodyStep, ...LiveBodyStep[]];
+  actor: LiveActor;
+  clientId?: LiveClientId;
+  batchId?: LiveBatchId;
+}
+/**
  * RFC-0058 §6, §6a: something about a node an agent or a client must act on, by `code`. MCP replies on a live node carry these in `structuredContent.notices[]`; a room sends the same fields in a `notice` frame. Filled by the server only, never agent-written prose.
  */
 export type LiveNotice =
@@ -607,7 +807,8 @@ export type LiveNotice =
   | LiveClaimExpiredNotice
   | LiveSaveRefusedNotice
   | LiveFieldMovedNotice
-  | LiveMergedLiveNotice;
+  | LiveMergedLiveNotice
+  | LiveRecoverySavedNotice;
 /**
  * RFC-0058 §6: the notices an MCP reply on a live node carries in `structuredContent.notices[]` (phase B4a).
  *
@@ -708,4 +909,12 @@ export interface LiveMergedLiveNotice {
    * @maxItems 100
    */
   fields: [LiveFieldPath, ...LiveFieldPath[]];
+}
+/**
+ * RFC-0058 §4: the store refused the room's checkpoints of a body for an hour, so the room wrote its document as revision `rev` without validation (a recovery revision), holding every step up to `version`. Nothing was dropped; an editor fixes what validation refuses, or rolls back to an earlier snapshot.
+ */
+export interface LiveRecoverySavedNotice {
+  code: "recovery_saved";
+  rev: Revision;
+  version: LiveBodyVersion;
 }

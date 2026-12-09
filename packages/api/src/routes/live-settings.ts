@@ -5,15 +5,18 @@
  * own rollback.
  *
  * - `GET  /settings` → `{ settings: { siteId, live, maxAgents, rev, updatedAt?, updatedBy? },
- *   levels }`: `off`, `maxAgents: 50` and `rev: 0` until first saved; `levels` are the values this
- *   server knows, in rollout order.
+ *   levels }`: `off`, `maxAgents: 50` and `rev: 0` until first saved; `levels` are the values a
+ *   `PUT` may ask for, in rollout order (`LIVE_SELECTABLE`). `settings.live` may be a level that
+ *   is not among them: `bodies` (RFC-0058 phase D), stored by a later release.
  * - `PUT  /settings` `{ live, rev, maxAgents? }` → `{ settings }`. CAS on `rev` (409 `conflict`),
- *   400 `invalid` for an unknown level or key, or a `maxAgents` outside 1–1,000. `maxAgents`
- *   (`live.maxAgents`, RFC-0058 §6a.7: agent identities per principal per node) is the Owner's to
- *   change: anyone else sending a different value gets 403 `owner_only`. Audited as
- *   `live.settings` with the level (and `maxAgents`) before and after.
+ *   400 `invalid` for an unknown level or key, or a `maxAgents` outside 1–1,000, and 409
+ *   `level_unavailable` for a level this server knows but does not turn on yet (`bodies`, until
+ *   phase D7; a site already at it may keep it). `maxAgents` (`live.maxAgents`, RFC-0058 §6a.7:
+ *   agent identities per principal per node) is the Owner's to change: anyone else sending a
+ *   different value gets 403 `owner_only`. Audited as `live.settings` with the level (and
+ *   `maxAgents`) before and after.
  */
-import { LIVE_LEVELS, LiveSettingsError, LiveSettingsStore } from "@cloudhal/core-ts";
+import { LIVE_SELECTABLE, LiveSettingsError, LiveSettingsStore } from "@cloudhal/core-ts";
 import { type Context, Hono } from "hono";
 import type { Env } from "../context.ts";
 import { apiError, badRequest } from "../errors.ts";
@@ -21,13 +24,20 @@ import { actorOf, requireSite } from "../governance.ts";
 
 const KEYS = new Set(["live", "rev", "maxAgents"]);
 
+/** A `LiveSettingsError` as the API answers it; the codes are stable. */
+const ERRORS: Record<LiveSettingsError["code"], [400 | 409, string]> = {
+  invalid: [400, "invalid"],
+  conflict: [409, "conflict"],
+  unavailable: [409, "level_unavailable"],
+};
+
 const storeOf = (c: Context<Env>) =>
   new LiveSettingsStore(c.get("store").sql, { now: c.get("now") });
 
 export const liveSettings = new Hono<Env>()
   .get("/settings", async (c) => {
     const site = await requireSite(c);
-    return c.json({ settings: await storeOf(c).settings(site.id), levels: LIVE_LEVELS });
+    return c.json({ settings: await storeOf(c).settings(site.id), levels: LIVE_SELECTABLE });
   })
   .put("/settings", async (c) => {
     const site = await requireSite(c);
@@ -72,6 +82,6 @@ export const liveSettings = new Hono<Env>()
       return c.json({ settings: after });
     } catch (e) {
       if (!(e instanceof LiveSettingsError)) throw e;
-      throw apiError(e.code === "conflict" ? 409 : 400, e.code, e.message);
+      throw apiError(...ERRORS[e.code], e.message);
     }
   });

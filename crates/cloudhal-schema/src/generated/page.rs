@@ -140,7 +140,7 @@ pub struct BodyBlock {
     pub hash: BodyBlockHash,
     #[doc = "Stable across writes that keep the block's content or its place among unchanged blocks."]
     pub id: BodyBlockId,
-    #[doc = "The channel of that change."]
+    #[doc = "The channel of that change. `live`: a live room's checkpoint (RFC-0058 §4), with `by` the actor of the block's last step."]
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub via: ::std::option::Option<BodyBlockVia>,
 }
@@ -250,7 +250,7 @@ impl<'de> ::serde::Deserialize<'de> for BodyBlockId {
             })
     }
 }
-#[doc = "The channel of that change."]
+#[doc = "The channel of that change. `live`: a live room's checkpoint (RFC-0058 §4), with `by` the actor of the block's last step."]
 #[derive(
     :: serde :: Deserialize,
     :: serde :: Serialize,
@@ -276,6 +276,8 @@ pub enum BodyBlockVia {
     AiCommand,
     #[serde(rename = "proposal")]
     Proposal,
+    #[serde(rename = "live")]
+    Live,
 }
 impl ::std::fmt::Display for BodyBlockVia {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -286,6 +288,7 @@ impl ::std::fmt::Display for BodyBlockVia {
             Self::Import => f.write_str("import"),
             Self::AiCommand => f.write_str("ai-command"),
             Self::Proposal => f.write_str("proposal"),
+            Self::Live => f.write_str("live"),
         }
     }
 }
@@ -299,6 +302,7 @@ impl ::std::str::FromStr for BodyBlockVia {
             "import" => Ok(Self::Import),
             "ai-command" => Ok(Self::AiCommand),
             "proposal" => Ok(Self::Proposal),
+            "live" => Ok(Self::Live),
             _ => Err("invalid value".into()),
         }
     }
