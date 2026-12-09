@@ -1121,9 +1121,7 @@ export class SiteGraphStore {
   ): Promise<{ site: Site; snapshot: Snapshot }> {
     if (!site.publishedSnapshotId)
       throw new Error("site has no published snapshot to roll back from");
-    if (
-      !(await isAncestor((id) => this.getSnapshot(id), targetSnapshotId, site.publishedSnapshotId))
-    ) {
+    if (!(await isAncestor(this.#sql, targetSnapshotId, site.publishedSnapshotId))) {
       throw new Error(
         `snapshot ${targetSnapshotId} is not an ancestor of the published snapshot ${site.publishedSnapshotId}`,
       );
