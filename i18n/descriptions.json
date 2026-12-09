@@ -14618,6 +14618,122 @@
   "oauthConsent.deny": {
     "en": "Deny"
   },
+  "pageProposals.title": {
+    "en": "Agent proposals"
+  },
+  "pageProposals.description": {
+    "en": "An agent changed this page while someone was working on it, so its changes wait here for you. Tick the parts you want and accept them; the parts you leave unticked are rejected."
+  },
+  "pageProposals.count": {
+    "en": "{count, plural, one {# open} other {# open}}"
+  },
+  "pageProposals.agent.full": {
+    "en": "{name} for {principal} · {mode}",
+    "note": "The agent, whom it acts for and its mode (\"Claude for Ada · Auto\")."
+  },
+  "pageProposals.agent.mode": {
+    "en": "{name} · {mode}"
+  },
+  "pageProposals.agent.run": {
+    "en": "Run: {label}",
+    "note": "The run a proposal belongs to, by its label."
+  },
+  "pageProposals.agent.runId": {
+    "en": "Run {id}",
+    "note": "A run without a label, by its id."
+  },
+  "pageProposals.agent.chip": {
+    "en": "{who} · {run}",
+    "note": "The agent chip's name: who, then the run."
+  },
+  "pageProposals.landing": {
+    "en": "{landing, select, run_branch {Whole run} proposal {One change} other {One change}}",
+    "note": "How the room filed it: one write, or the whole run's writes on this page."
+  },
+  "pageProposals.landingHint": {
+    "en": "{landing, select, run_branch {Everything this run changed on the page while others were here, gathered in one proposal.} proposal {One change the agent made while someone was working on this part.} other {One change the agent made while someone was working on this part.}}"
+  },
+  "pageProposals.parts": {
+    "en": "Parts to accept",
+    "note": "The checkbox group's legend."
+  },
+  "pageProposals.part": {
+    "en": "{change, select, added {Add {part}} removed {Remove {part}} changed {Change {part}} proposed {Change {part}} other {Change {part}}}",
+    "note": "One part: what happens to it, then which part."
+  },
+  "pageProposals.component": {
+    "en": "{component} in {section}",
+    "note": "A part's own name."
+  },
+  "pageProposals.section": {
+    "en": "the {section} section"
+  },
+  "pageProposals.page": {
+    "en": "{field, select, title {the page title} seo {search and sharing} sections {the list of sections} page {the page} other {the page}}"
+  },
+  "pageProposals.newSection": {
+    "en": "a new section",
+    "note": "A section the proposal adds, whose kind is not known yet."
+  },
+  "pageProposals.change": {
+    "en": "{change, select, added {Added} changed {Changed} removed {Removed} stale {No longer applies} proposed {Proposed} other {Proposed}}",
+    "note": "The in-place mark's word."
+  },
+  "pageProposals.staleTitle": {
+    "en": "No longer applies"
+  },
+  "pageProposals.stale": {
+    "en": "Others changed these parts since the agent proposed them, so they are left out: {parts}."
+  },
+  "pageProposals.outOfDate": {
+    "en": "Out of date"
+  },
+  "pageProposals.outOfDateHint": {
+    "en": "None of these changes applies to the page any more. Reject the proposal, or ask the agent again."
+  },
+  "pageProposals.chooseRequired": {
+    "en": "Choose at least one part."
+  },
+  "pageProposals.saveFirst": {
+    "en": "Save or discard your changes first."
+  },
+  "pageProposals.runHint": {
+    "en": "Accepting puts these changes in the draft. If you started this run, another person approves publishing them."
+  },
+  "pageProposals.acceptAll": {
+    "en": "Accept all"
+  },
+  "pageProposals.acceptSome": {
+    "en": "Accept {count} of {total}"
+  },
+  "pageProposals.reject": {
+    "en": "Reject"
+  },
+  "pageProposals.preview": {
+    "en": "Preview result"
+  },
+  "pageProposals.previewHide": {
+    "en": "Back to the draft"
+  },
+  "pageProposals.previewing": {
+    "en": "Result of the proposal from {who}",
+    "note": "The preview column's badge while it shows a proposal's result."
+  },
+  "pageProposals.previewFailed": {
+    "en": "This result can't be shown: {reason}"
+  },
+  "pageProposals.accepted": {
+    "en": "{count, plural, one {Accepted # part} other {Accepted # parts}}"
+  },
+  "pageProposals.leftOut": {
+    "en": "{count, plural, one {# part no longer applied and was left out.} other {# parts no longer applied and were left out.}}"
+  },
+  "pageProposals.rejected": {
+    "en": "Proposal rejected"
+  },
+  "pageProposals.failed": {
+    "en": "Could not decide on the proposal"
+  },
   "presence.here": {
     "en": "Also here"
   },
