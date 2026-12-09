@@ -23,6 +23,7 @@ import { siteCacheTag } from "./cache-tags.ts";
 import { usableCommentsKey } from "./comments.ts";
 import { usableFormsKey } from "./forms.ts";
 import type { CloudhalRendererConfig, VirtualCloudhalConfig } from "./integration.ts";
+import { SITE_WORKER_LOAD_BUDGET } from "./load-budget.ts";
 import type { PeerEdition } from "./locales.ts";
 import { matchMediaRoute, serveMediaRequest } from "./media-route.ts";
 import { type OriginTrialSetting, parseOriginTrialSetting } from "./origin-trial.ts";
@@ -112,6 +113,7 @@ function scopedResolver(siteId: string): SiteResolver | undefined {
       previewCookie: false,
       // The store lives in the caller's Durable Object, which outlives the response.
       persistBundle: (task) => void task.catch(() => {}),
+      loadBudget: SITE_WORKER_LOAD_BUDGET,
     });
     storeResolvers.set(scoped.store, resolver);
   }
@@ -153,6 +155,8 @@ function getResolver(siteId: string): SiteResolver {
     // RFC-0010: the published snapshot's bundle is written after the response, the first time
     // this deployment renders it without one (release runs, rollbacks, pushes, lifecycle expiry).
     persistBundle: (task) => waitUntil(task),
+    // #642: a site too large for one isolate fails with an error that says so, not out of memory.
+    loadBudget: SITE_WORKER_LOAD_BUDGET,
   });
   resolvers.set(siteId, resolver);
   return resolver;

@@ -11,7 +11,7 @@ import type {
   Term,
 } from "@cloudhal/core-contracts";
 import type { RedirectMatch, SearchKind, SearchResults, SiteGraphStore } from "@cloudhal/core-ts";
-import { matchRedirect, redirectLocale } from "@cloudhal/core-ts";
+import { BundleBudgetError, matchRedirect, redirectLocale } from "@cloudhal/core-ts";
 import { hasGates, inheritedGate, isAvailable, nextInstant } from "@cloudhal/core-ts/availability";
 import {
   type ConversionEntries,
@@ -30,6 +30,7 @@ import {
 } from "./entry-query.ts";
 import { gateIndex, splitEntries } from "./entry-views.ts";
 import { type EntryFieldsOptions, entryFields, type RenderedFields } from "./fields.ts";
+import { type LoadBudget, tooLarge } from "./load-budget.ts";
 import { type Navigation, type NavigationOptions, navigationFor } from "./navigation.ts";
 import { cachedConversionMaps, conversionMapsOf, siteConverts } from "./reference-conversions.ts";
 import { membersIn, type ReferencedByQuery, ReferenceIndex, referrersIn } from "./references.ts";
@@ -220,13 +221,23 @@ interface View {
 }
 
 /** State shared by every view of one snapshot: the loaded nodes and the asset gates. */
+/** The node kinds a snapshot source loads; the others are not read (#642). */
+const LOADED_KINDS: ReadonlySet<string> = new Set([
+  "site",
+  "page",
+  "contentEntry",
+  "taxonomy",
+  "term",
+  "redirect",
+  "menu",
+  "asset",
+]);
+
 interface Shared {
   loaded?: Promise<Loaded> | undefined;
   assetGates?: Promise<ReadonlyMap<string, number>>;
   /** RFC-0010: whether the snapshot's bundle was there when it loaded, or is being written. */
   bundle?: "present" | "missing" | "persisting";
-  /** Bodies read node by node (no bundle), as stored JSON text, kept to write the bundle. */
-  fetched?: Map<string, string> | undefined;
   /** RFC-0045 §4: members and referrers by group over the published entries, gates aside. */
   references?: ReferenceIndex;
   /** RFC-0045 §7: conversion maps by collection, while a text ↔ reference conversion runs. */
@@ -278,23 +289,30 @@ export class SnapshotSource implements GraphSource {
   readonly #snapshot: Snapshot;
   readonly #shared: Shared;
   readonly #clock: Clock;
+  readonly #budget: LoadBudget | undefined;
   #view: { now: number | null; view: Promise<View> } | undefined;
 
   constructor(
     store: SiteGraphStore,
     snapshot: Snapshot,
-    options: { now?: () => number; shared?: Shared; ungated?: boolean } = {},
+    options: { now?: () => number; shared?: Shared; ungated?: boolean; budget?: LoadBudget } = {},
   ) {
     this.#store = store;
     this.#snapshot = snapshot;
     this.#shared = options.shared ?? {};
     this.#clock = options.ungated ? null : (options.now ?? Date.now);
+    this.#budget = options.budget;
   }
 
-  static async open(store: SiteGraphStore, snapshotId: string): Promise<SnapshotSource> {
+  /** `budget` bounds the first read of the snapshot's bodies (`SnapshotTooLargeError`, #642). */
+  static async open(
+    store: SiteGraphStore,
+    snapshotId: string,
+    options: { budget?: LoadBudget | undefined } = {},
+  ): Promise<SnapshotSource> {
     const snapshot = await store.getSnapshot(snapshotId);
     if (!snapshot) throw new Error(`snapshot ${snapshotId} not found`);
-    return new SnapshotSource(store, snapshot);
+    return new SnapshotSource(store, snapshot, options.budget ? { budget: options.budget } : {});
   }
 
   get snapshot(): Snapshot {
@@ -306,6 +324,7 @@ export class SnapshotSource implements GraphSource {
     return new SnapshotSource(this.#store, this.#snapshot, {
       now: () => now,
       shared: this.#shared,
+      ...(this.#budget ? { budget: this.#budget } : {}),
     });
   }
 
@@ -314,6 +333,7 @@ export class SnapshotSource implements GraphSource {
     return new SnapshotSource(this.#store, this.#snapshot, {
       shared: this.#shared,
       ungated: true,
+      ...(this.#budget ? { budget: this.#budget } : {}),
     });
   }
 
@@ -333,24 +353,41 @@ export class SnapshotSource implements GraphSource {
     return gates.length === 0 ? undefined : nextInstant(gates, this.#clock());
   }
 
+  /**
+   * The bodies of the nodes this renderer loads, by hash. RFC-0010: one round of shard reads when
+   * the snapshot has a bundle; node by node otherwise, a few at a time (#642: it was every node at
+   * once). Both reads stop at the budget, when the source has one.
+   */
+  async #bodies(): Promise<ReadonlyMap<string, unknown>> {
+    const budget = this.#budget ?? {};
+    try {
+      const bundle = await this.#store
+        .readSnapshotBundle(this.#snapshot, budget)
+        .catch((error: unknown) => {
+          if (error instanceof BundleBudgetError) throw error;
+          return undefined;
+        });
+      this.#shared.bundle = bundle ? "present" : "missing";
+      if (bundle) return bundle;
+      const only = this.#snapshot.nodes.filter((n) => LOADED_KINDS.has(n.kind));
+      return (
+        (await this.#store.readSnapshotBundle(this.#snapshot, { ...budget, only })) ?? new Map()
+      );
+    } catch (error) {
+      throw this.#budget ? tooLarge(error, this.#snapshot.id, this.#budget) : error;
+    }
+  }
+
   /** Reads the snapshot's nodes once; kinds this renderer does not know are ignored. */
   #load(): Promise<Loaded> {
     this.#shared.loaded ??= (async () => {
-      // RFC-0010: one round of shard reads when the snapshot has a bundle; node by node otherwise.
-      const bundle = await this.#store.readSnapshotBundle(this.#snapshot).catch(() => undefined);
-      this.#shared.bundle = bundle ? "present" : "missing";
-      const fetched = bundle ? undefined : new Map<string, string>();
-      const read = <T>(refs: NodeRef[]) =>
-        Promise.all(
-          refs.map(async (r) => {
-            const hit = bundle?.get(r.hash);
-            if (hit !== undefined) return hit as T & Site;
-            const body = await this.#store.readSnapshotNode<T & Site>(r);
-            // as stored, before anything downstream could touch the object
-            fetched?.set(r.hash, JSON.stringify(body));
-            return body;
-          }),
-        );
+      const bodies = await this.#bodies();
+      const read = async <T>(refs: NodeRef[]) =>
+        refs.map((r) => {
+          const body = bodies.get(r.hash);
+          if (body === undefined) throw new Error(`node body ${r.hash} not found`);
+          return body as T & Site;
+        });
       const siteRef = this.#snapshot.nodes.find((n) => n.kind === "site");
       if (!siteRef) throw new Error(`snapshot ${this.#snapshot.id} has no site node`);
       const [site] = await read<Site>([siteRef]);
@@ -382,7 +419,6 @@ export class SnapshotSource implements GraphSource {
       );
       const shownEntries = visible(entries, false);
       const derived = derivedGates(site as Site, shownEntries);
-      if (fetched) this.#shared.fetched = fetched;
       return {
         site: site as Site,
         pages: shownPages,
@@ -419,9 +455,10 @@ export class SnapshotSource implements GraphSource {
       .then(async () => {
         if (this.#shared.bundle !== "missing") return;
         this.#shared.bundle = "persisting";
-        await this.#store.writeSnapshotBundle(this.#snapshot, this.#shared.fetched ?? new Map());
+        // Bodies are read again from `nodes/<hash>.json`, as stored, shard by shard: keeping a
+        // copy of every body as text from the load doubled its heap (#642).
+        await this.#store.writeSnapshotBundle(this.#snapshot);
         this.#shared.bundle = "present";
-        this.#shared.fetched = undefined;
       })
       .catch(() => {
         if (this.#shared.bundle === "persisting") this.#shared.bundle = "missing";

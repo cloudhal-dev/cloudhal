@@ -17,6 +17,7 @@ export {
   cloudhal,
   type VirtualCloudhalConfig,
 } from "./integration.ts";
+export * from "./load-budget.ts";
 export { renderBody, renderEntryArticle, renderMarkdown, safeHref } from "./markdown.ts";
 export * from "./navigation.ts";
 export * from "./preview.ts";
