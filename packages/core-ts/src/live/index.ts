@@ -236,6 +236,7 @@ export {
 } from "./work-plan.ts";
 export { parseRoomWrite } from "./write-parse.ts";
 export {
+  BODY_STEPS_OP,
   FIELD_SET_OP,
   isRoomWriteTool,
   type LoggedOp,

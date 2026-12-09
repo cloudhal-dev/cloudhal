@@ -100,6 +100,11 @@ export interface BatchFrom {
    * limit and no refusal streak. The schema and profile checks still run.
    */
   external?: boolean;
+  /**
+   * The blocks the batch replaces keep their provenance (the room naming its blocks after a
+   * checkpoint, phase D3: an id is no change of content). Only with `external`.
+   */
+  carry?: boolean;
 }
 
 export interface AuthorityOptions {
@@ -131,6 +136,16 @@ export interface LoggedBatch {
   at?: string;
   refused?: number;
   code?: string;
+  /** See `BatchFrom.carry`. */
+  carry?: boolean;
+}
+
+/** Who committed steps, and how their blocks' provenance is kept (`#commit`). */
+interface CommitFrom {
+  actor: Actor | undefined;
+  /** When, ISO 8601 (default: now). */
+  at?: string | undefined;
+  carry?: boolean | undefined;
 }
 
 const answerKey = (b: { clientId: string; batchId: string }) => `${b.clientId}\n${b.batchId}`;
@@ -181,6 +196,14 @@ export class BodyAuthority {
     return { markdown: split.prefix + split.units.map((u) => u.text).join(""), normalized };
   }
 
+  /**
+   * The store now holds `markdown` (an outside write the room brought in, phase D3): the next
+   * checkpoint compares against it, so its blocks keep these bytes.
+   */
+  storedAs(markdown: string): void {
+    this.#base = this.#codec.load(markdown).base;
+  }
+
   /** Refusals in a row of a client (§4's fairness). */
   streak(clientId: string): number {
     return this.#streaks.of(clientId);
@@ -229,7 +252,7 @@ export class BodyAuthority {
       };
     if (!from.external) result = this.#police(batch, from.actor, result);
     const start = this.version;
-    this.#commit(batch, from.actor, result);
+    this.#commit(batch, { actor: from.actor, carry: from.external && from.carry }, result);
     if (!from.external) this.#streaks.note(batch.clientId, result.refused > 0);
     const answer: BatchAnswer = {
       kind: "accepted",
@@ -272,13 +295,16 @@ export class BodyAuthority {
     };
   }
 
-  #commit(batch: StepBatch, actor: Actor | undefined, result: RebasedBatch, when?: string): void {
+  #commit(batch: StepBatch, from: CommitFrom, result: RebasedBatch): void {
     const now = this.#options.now ?? (() => new Date().toISOString());
+    const actor = from.actor;
     for (const [i, step] of result.steps.entries()) {
       const before = result.before[i] as PMNode;
       const after = (result.before[i + 1] ?? result.doc) as PMNode;
-      const at = when ?? now();
-      this.#provenance.record(this.#checks.changed(step, before, after), actor, at);
+      const at = from.at ?? now();
+      const changed = this.#checks.changed(step, before, after);
+      if (from.carry) this.#provenance.carry(changed);
+      else this.#provenance.record(changed, actor, at);
       const committed: CommittedStep = {
         step,
         clientId: batch.clientId,
@@ -311,7 +337,11 @@ export class BodyAuthority {
         doc = next;
       }
       const start = this.version;
-      this.#commit({ ...b, version: start }, b.actor, { doc, steps, before, refused: 0 }, b.at);
+      this.#commit(
+        { ...b, version: start },
+        { actor: b.actor, at: b.at, carry: b.carry },
+        { doc, steps, before, refused: 0 },
+      );
       this.#remember({
         kind: "accepted",
         version: start,

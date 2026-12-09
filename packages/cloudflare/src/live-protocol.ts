@@ -278,6 +278,8 @@ export interface SignedJoin {
   coordination?: boolean | undefined;
   /** Phase C4b: the person holds `forms:write`, so their page patches may change a Form. */
   formsWrite?: boolean | undefined;
+  /** Phase D3: the site is at `bodies` (body steps go through the room). */
+  bodies?: boolean | undefined;
 }
 
 /**

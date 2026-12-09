@@ -2,11 +2,11 @@
  * A live room's audit rows (RFC-0058 §4, §6a.3): one per op of a checkpoint, with the op's actor,
  * run and `seq`, anchored on the node's new hash in the checkpoint's own batch (hard rule 4), and
  * an error row for an op an outside write made inapplicable. An agent's call is `channel: "mcp"`
- * under its tool's name; a person's field set (phase C4a) is `channel: "studio"`, tool
- * `field_set`.
+ * under its tool's name; a person's field set (phase C4a), page patch (C4b) and batch of body steps
+ * (D3) are `channel: "studio"`, tools `field_set`, `page_patch` and `body_steps`.
  */
 import { AuditLog } from "@cloudhal/agent-runtime";
-import { FIELD_SET_OP, type LoggedOp, PAGE_PATCH_OP } from "@cloudhal/core-ts/live";
+import { BODY_STEPS_OP, FIELD_SET_OP, type LoggedOp, PAGE_PATCH_OP } from "@cloudhal/core-ts/live";
 import type { SqlDriver } from "@cloudhal/storage";
 import type { LiveNode } from "./live.ts";
 
@@ -18,6 +18,8 @@ export interface AuditTarget {
 
 /** The run an op belongs to, if any. */
 export const runOf = (op: LoggedOp) => op.run?.runId ?? op.actor.runId;
+
+const STUDIO = new Set<string>([FIELD_SET_OP, PAGE_PATCH_OP, BODY_STEPS_OP]);
 
 function auditOf(target: AuditTarget, op: LoggedOp) {
   const run = runOf(op);
@@ -31,11 +33,8 @@ function auditOf(target: AuditTarget, op: LoggedOp) {
     ...(run ? { runId: run } : {}),
     node: { kind: target.node.kind, id: target.node.id },
     seq: op.seq,
-    // People's field sets (C4a) and page patches (C4b) came through Studio.
-    channel:
-      op.tool === FIELD_SET_OP || op.tool === PAGE_PATCH_OP
-        ? ("studio" as const)
-        : ("mcp" as const),
+    // People's field sets (C4a), page patches (C4b) and body steps (D3) came through Studio.
+    channel: STUDIO.has(op.tool) ? ("studio" as const) : ("mcp" as const),
   };
 }
 

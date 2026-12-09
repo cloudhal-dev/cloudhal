@@ -19,9 +19,21 @@
  *
  * Phase C5: writes that did not go through the room are folded in (`external`) after the store
  * asked it first (`yieldTo`); their `changed` frames go out first in the next batch.
+ *
+ * Phase D3: in an entry's room at `bodies`, people's `steps` go to the room's body (`steps`): the
+ * sender's `accepted` and everyone else's `bodySteps` go out in the next batch without waiting
+ * for the store (§9: people never wait for it), and while only body steps wait, checkpoints follow
+ * the clock (2 s quiet, 50 steps, 30 s) instead of every flush.
  */
 
-import type { LiveFieldSetFrame, LiveFrame, LivePatchFrame } from "@cloudhal/core-contracts";
+import type {
+  LiveFieldSetFrame,
+  LiveFrame,
+  LiveHelloFrame,
+  LivePatchFrame,
+  LiveStepsFrame,
+  LiveWelcomeBody,
+} from "@cloudhal/core-contracts";
 import type { SiteGraphStoreOptions } from "@cloudhal/core-ts";
 import type {
   Coordination,
@@ -31,6 +43,8 @@ import type {
   RoomWriteRequest,
 } from "@cloudhal/core-ts/live";
 import {
+  bodyFrames,
+  bodyHello,
   changedFrames,
   type ExternalAnswer,
   type ExternalChange,
@@ -41,12 +55,18 @@ import {
   fieldSetInRoom,
   listenedNode,
   NO_STORAGE,
+  type NumberedBodyFrame,
   type PageSaveAnswer,
   type PageSaveRequest,
   type PatchReply,
   pageFrames,
   patchInRoom,
   RoomWrites,
+  readyBody,
+  type StepsReply,
+  type StepsSender,
+  stepsInRoom,
+  takesSteps,
   unsavedFrames,
   unsavedPageFrames,
   writeInRoom,
@@ -54,7 +74,17 @@ import {
   type YieldRequest,
 } from "@cloudhal/mcp-server/live-room";
 import type { LiveRoomRef } from "./hub.ts";
-import { Wakeup } from "./memory-conns.ts";
+import { type MemoryConn, Wakeup } from "./memory-conns.ts";
+
+/** A connection as the sender of body steps (D3). */
+export const stepsSender = (conn: MemoryConn, connId: string): StepsSender => ({
+  actor: conn.actor,
+  connId,
+  access: conn.access,
+  coordination: conn.coordination,
+  formsWrite: conn.formsWrite,
+  bodies: conn.bodies,
+});
 
 export interface MemoryWritesInput {
   ref: LiveRoomRef;
@@ -124,6 +154,39 @@ export class MemoryRoomWrites {
     frame: LivePatchFrame,
   ): Promise<PatchReply | undefined> {
     return patchInRoom({ room, coord, writes: this.writes, at: this.#at() }, sender, frame);
+  }
+
+  /** A person's body `steps` (D3); the reply is the sender's alone, `accepted` goes in a batch. */
+  steps(
+    room: PresenceRoom,
+    coord: Coordination,
+    sender: StepsSender,
+    frame: LiveStepsFrame,
+  ): Promise<StepsReply | undefined> {
+    return stepsInRoom({ room, coord, writes: this.writes, at: this.#at() }, sender, frame);
+  }
+
+  /** An editor joined an entry's room (D3): its body is loaded and made live when it can be. */
+  readyBody(sender: StepsSender): Promise<boolean> {
+    return readyBody(this.writes, sender);
+  }
+
+  /**
+   * A `hello` in an entry's room at `bodies` (D3): the `welcome`'s `body` and the `bodySteps`
+   * that follow it; an editor's body is loaded first.
+   */
+  async hello(
+    hello: LiveHelloFrame,
+    sender: StepsSender,
+    nextSeq: () => number,
+  ): Promise<{ body?: LiveWelcomeBody; frames: LiveFrame[] }> {
+    if (!this.writes.body.live && takesSteps(sender)) await readyBody(this.writes, sender);
+    return bodyHello(this.writes, hello, nextSeq);
+  }
+
+  /** The batch's body frames, numbered, each with who gets it (D3). */
+  bodyFrames(nextSeq: () => number): NumberedBodyFrame[] {
+    return bodyFrames(this.writes, nextSeq);
   }
 
   /** A person's whole-page save while the room is live (C4b). */

@@ -5,9 +5,13 @@
  * people's live fields (§4, phase C4a: `fieldSetInRoom`, the batch's `fieldFrames`, a joining
  * tab's `unsavedFrames`) and pages (§4, phase C4b: `patchInRoom`, the batch's `pageFrames`, a
  * joining tab's `unsavedPageFrames`, and a whole-page save's request and answer), and writes
- * that did not go through the room (§5, phase C5: `externalInRoom`, `yieldTo`, `changedFrames`).
+ * that did not go through the room (§5, phase C5: `externalInRoom`, `yieldTo`, `changedFrames`),
+ * and live bodies (§4, phase D3: `stepsInRoom`, `readyBody`, the batch's `bodyFrames` and a
+ * `welcome`'s `bodyHello`).
  */
 export { landingOf, type RoomSide, writeInRoom } from "./live-room-apply.ts";
+export { ROOM_LIVE_ACTOR } from "./live-room-body.ts";
+export type { NumberedBodyFrame } from "./live-room-body-frames.ts";
 export {
   type Changed,
   changedFrames,
@@ -43,8 +47,19 @@ export {
   parsePageSave,
 } from "./live-room-save.ts";
 export {
+  bodyFrameReaches,
+  bodyFrames,
+  bodyHello,
+  readyBody,
+  type StepsReply,
+  type StepsSender,
+  stepsInRoom,
+  takesSteps,
+} from "./live-room-steps.ts";
+export {
   type FieldSetAnswer,
   type FieldSetRequest,
+  type KeptBody,
   NO_STORAGE,
   type OpLogStorage,
   RoomWrites,

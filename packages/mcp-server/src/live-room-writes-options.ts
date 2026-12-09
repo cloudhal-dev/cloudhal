@@ -14,6 +14,18 @@ export interface OpLogStorage {
   save(entries: readonly LoggedOp[], meta: OpLogMeta): void;
   /** Drops the entries up to `meta.checkpointed` and writes `meta`. */
   trim(meta: OpLogMeta): void;
+  /**
+   * A body room's document at its last stored checkpoint (phase D3), so a room rebuilt from its
+   * storage commits its logged steps again on it; `undefined` forgets it.
+   */
+  saveBody?(kept: KeptBody | undefined): void;
+  loadBody?(): KeptBody | undefined;
+}
+
+/** A live body's document as a checkpoint stored it (`Node.toJSON()`), at the node's `rev`. */
+export interface KeptBody {
+  rev: number;
+  doc: unknown;
 }
 
 /** Nothing kept: the `commit` runtimes' storage. */

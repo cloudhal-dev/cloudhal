@@ -13,11 +13,13 @@ import {
   type RoomWriteRequest,
 } from "@cloudhal/core-ts/live";
 import { LiveMemory, type LiveNode, type LiveRooms } from "../src/live.ts";
-import { type OpLogStorage, RoomWrites, writeInRoom } from "../src/live-room.ts";
+import { type KeptBody, type OpLogStorage, RoomWrites, writeInRoom } from "../src/live-room.ts";
 
 /** An op log kept in memory, as a Durable Object keeps it in its storage. */
 export function memoryLog() {
-  const kept: { meta?: OpLogMeta; entries: Map<number, LoggedOp> } = { entries: new Map() };
+  const kept: { meta?: OpLogMeta; entries: Map<number, LoggedOp>; body?: KeptBody } = {
+    entries: new Map(),
+  };
   const storage: OpLogStorage = {
     load: () => (kept.meta ? { meta: kept.meta, entries: [...kept.entries.values()] } : undefined),
     save(entries, meta) {
@@ -29,6 +31,11 @@ export function memoryLog() {
         if (seq <= meta.checkpointed) kept.entries.delete(seq);
       kept.meta = structuredClone(meta);
     },
+    saveBody(body) {
+      if (body) kept.body = structuredClone(body);
+      else delete kept.body;
+    },
+    loadBody: () => (kept.body ? structuredClone(kept.body) : undefined),
   };
   return { kept, storage };
 }

@@ -10,6 +10,7 @@
  * C4b: `/seed-page` makes a page of two surfaces (`/page` reads it back with its audit rows),
  * `/room/write?page=` sends an agent's `patch_draft`, `/room/save` a person's whole-page save, and
  * `?forms=1` signs a join with `forms:write`.
+ * D3: `?bodies=1` signs a join at `bodies`, so an entry's body goes through its room.
  * C5: `/outside-save` saves a page past its room (as an API key's `PUT` does) through a store
  * opened with the admin Worker's observer (`liveStoreObserver`), the site at `coordination`.
  */
@@ -180,7 +181,10 @@ async function stored(env: Env, id: string): Promise<Response> {
   return Response.json({ entry, audit });
 }
 
-/** `?role=editor` and `?coord=1`: a phase B join (the person's role, the site at coordination). */
+/**
+ * `?role=editor` and `?coord=1`: a phase B join (the person's role, the site at coordination);
+ * `?bodies=1`: the site at `bodies` (D3), set on the join below the API.
+ */
 const join = (
   actor: LiveActor,
   url: URL,
@@ -194,6 +198,7 @@ const join = (
     until: Date.now() + JOIN_TTL_MS,
     ...(url.searchParams.get("coord") ? { coordination: true } : {}),
     ...(url.searchParams.get("forms") ? { formsWrite: true } : {}),
+    ...(url.searchParams.get("bodies") ? { bodies: true } : {}),
     ...(isLiveRole(role) ? { role } : {}),
   };
 };

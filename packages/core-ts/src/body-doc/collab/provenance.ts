@@ -34,6 +34,15 @@ export class ProvenanceBook {
     for (const block of changed.added) this.#of.set(block, entry);
   }
 
+  /** The blocks a step replaced one for one keep what the replaced ones had (a renamed block). */
+  carry(changed: ChangedBlocks): void {
+    changed.added.forEach((block, i) => {
+      const was = changed.removed[i];
+      const entry = was ? this.#of.get(was) : undefined;
+      if (entry) this.#of.set(block, entry);
+    });
+  }
+
   of(block: PMNode): BlockProvenance | undefined {
     return this.#of.get(block);
   }

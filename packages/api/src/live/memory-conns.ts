@@ -24,6 +24,8 @@ export interface MemoryConn {
   readonly coordination: boolean;
   /** Phase C4b: the person holds `forms:write`. */
   readonly formsWrite: boolean;
+  /** Phase D3: the site was at `bodies` at the join (body steps go through the room). */
+  readonly bodies: boolean;
   readonly until: number;
   noticed: boolean;
   readonly rate: FrameRate;

@@ -32,12 +32,10 @@
  * - **Snapshots** (§4): one when a session segment starts (the first write, before it: the state
  *   to roll back to, carried as `snapshot` in replies) and one when it ends (10 minutes without a
  *   write, after the last checkpoint).
- * - **Landings** (§6, B4b, C3): a write is planned first, then judged (`Lander`,
- *   `live-landing.ts`) before it changes the room's node. Applied, it enters the log; a proposal
- *   or the run's branch (a body's, `fileLanding`, or a page's, `filePageLanding`) is filed from
- *   the room's node and never enters the log, so a replay never files it again; held back (a
- *   field write), it is refused. The room's `desk` keeps the budgets and the run
- *   tallies, and is reset when the segment ends.
+ * - **Landings** (§6, B4b, C3): a write is planned, then judged (`Lander`, `live-landing.ts`).
+ *   Applied, it enters the log; filed as a proposal or on the run's branch (`live-room-filing.ts`),
+ *   it never does, so a replay never files it again; held back (a field write), it is refused.
+ *   The room's `desk` keeps the budgets and run tallies, reset when the segment ends.
  * - **Two queues** (§6a.7): people's writes run before agents' whenever both wait (`FairQueue`).
  * - **Refused saves**: ops dropped by a replay, and a checkpoint the store refuses, are told to
  *   their actors (`notify`, `save_refused`).
@@ -50,8 +48,16 @@
  *   `ToolContext.pagePatcher`) are rebased on it and go out as `pagePatched` once durable.
  * - **Outside writes** (§5, C5, `live-room-external.ts`): told by the store (`external`); the room's
  *   own store has no observer (`withoutLiveObserver`), so its checkpoints are never an echo.
+ * - **Bodies** (§4, D3, `live-room-body.ts`): an entry's body people edit live (`body`); its steps
+ *   enter this log as `body_steps` ops, and on `commit` a log of only those follows the clock.
  */
-import type { LiveActor, LiveFieldChange, LiveFieldPath, Snapshot } from "@cloudhal/core-contracts";
+import type {
+  Actor,
+  LiveActor,
+  LiveFieldChange,
+  LiveFieldPath,
+  Snapshot,
+} from "@cloudhal/core-contracts";
 import {
   ConflictError,
   canonicalJson,
@@ -61,6 +67,7 @@ import {
   withoutLiveObserver,
 } from "@cloudhal/core-ts";
 import {
+  BODY_STEPS_OP,
   CHECKPOINT_RETRY_MS,
   checkpointDue,
   checkpointWake,
@@ -76,20 +83,26 @@ import {
   type RoomWriteRequest,
   SEGMENT_QUIET_MS,
   seededIds,
-  WRITE_ANSWERS_KEPT,
 } from "@cloudhal/core-ts/live";
 import type { PagePatchResult } from "@cloudhal/core-ts/surfaces";
 import type { SqlDriver } from "@cloudhal/storage";
-import { type ToolContext, ToolError } from "./common.ts";
+import type { ToolContext } from "./common.ts";
 import type { Lander, Verdict } from "./live-landing.ts";
-import { anchoredAudit, auditDropped, runOf } from "./live-room-audit.ts";
+import { anchoredAudit, auditDropped } from "./live-room-audit.ts";
+import {
+  type BodyHost,
+  bodyOnly,
+  liveBodyRefusal,
+  pendingWeight,
+  RoomBody,
+} from "./live-room-body.ts";
 import { type ExternalHost, RoomExternal } from "./live-room-external.ts";
 import { fieldSetOp, RoomFields, withHeldFields } from "./live-room-fields.ts";
-import { type HeldNode, RoomGraph, roomToolStore } from "./live-room-graph.ts";
-import { appliedAnswer, landed, loadHeld, seqBase } from "./live-room-load.ts";
+import { RoomFiling } from "./live-room-filing.ts";
+import { type HeldNode, RoomGraph, roomOpContext } from "./live-room-graph.ts";
+import { actorsOf, appliedAnswer, landed, loadHeld, remember, seqBase } from "./live-room-load.ts";
 import { RoomPages } from "./live-room-pages.ts";
 import { type PatchHost, RoomPatches } from "./live-room-patches.ts";
-import { fileLanding, filePageLanding } from "./live-room-propose.ts";
 import { refused, tellRefused } from "./live-room-refusals.ts";
 import { OPENING, SegmentSnapshots } from "./live-room-segment.ts";
 import { roomTool } from "./live-room-tools.ts";
@@ -103,6 +116,7 @@ import type {
 export {
   type FieldSetAnswer,
   type FieldSetRequest,
+  type KeptBody,
   NO_STORAGE,
   type OpLogStorage,
   type RoomWritesOptions,
@@ -133,8 +147,9 @@ export class RoomWrites {
   readonly pages: RoomPatches;
   /** Writes outside the room, and their `changed` frames (§5, C5). */
   readonly external: RoomExternal;
-  /** Digests of filed proposals (a repeated call files nothing twice). */
-  readonly #filed = new Map<string, number>();
+  /** An entry's body while people edit it live (§4, D3, `live-room-body.ts`). */
+  readonly body: RoomBody;
+  readonly #filing: RoomFiling;
   /** Ops up to this one were told their checkpoint was refused. */
   #refusedThrough = 0;
   #held: HeldNode | undefined;
@@ -191,6 +206,15 @@ export class RoomWrites {
     }
     this.pages = new RoomPatches(this.#patchHost());
     this.external = new RoomExternal(this.#externalHost());
+    this.body = new RoomBody(this.#bodyHost());
+    this.#filing = new RoomFiling({
+      now: () => this.#now(),
+      seed: (ids) => {
+        this.#ids = ids;
+      },
+      salt: () => this.#salt,
+      context: (op) => this.#opContext(op, this.#held as HeldNode),
+    });
     this.#wakeNext();
   }
 
@@ -216,9 +240,7 @@ export class RoomWrites {
 
   /** Actors whose ops wait for a checkpoint. */
   pendingActors(): LiveActor[] {
-    const seen = new Map<string, LiveActor>();
-    for (const op of this.#log.pending()) seen.set(op.actor.id, op.actor);
-    return [...seen.values()];
+    return actorsOf(this.#log.pending());
   }
 
   /**
@@ -234,11 +256,7 @@ export class RoomWrites {
       await this.#durable(applied.seq);
       return appliedAnswer(applied, this.#log.checkpointedSeq, this.#held);
     });
-    this.#answers.set(request.requestId, answer);
-    if (this.#answers.size > WRITE_ANSWERS_KEPT) {
-      const [oldest] = this.#answers.keys();
-      if (oldest !== undefined) this.#answers.delete(oldest);
-    }
+    remember(this.#answers, request.requestId, answer);
     // A failure that is no answer (the store unreachable) may be tried again with the same id.
     answer.catch(() => this.#answers.delete(request.requestId));
     return answer;
@@ -272,8 +290,8 @@ export class RoomWrites {
    * behind the write (a Durable Object's output gate holds it until the write is confirmed).
    */
   flushFields(): void {
-    if (this.#o.durability === "log" && (this.#fields?.undurable || this.#pages?.undurable))
-      this.#flush();
+    const waiting = this.#fields?.undurable || this.#pages?.undurable || this.body.waiting;
+    if (this.#o.durability === "log" && waiting) this.#flush();
   }
 
   /** Loads the node now (a page room's `welcome` then carries its version). Never throws. */
@@ -286,7 +304,7 @@ export class RoomWrites {
     const at: number[] = [];
     if (this.#checkpointAsked) at.push(this.#now());
     if (this.#flushAt !== undefined) at.push(this.#flushAt);
-    if (this.#o.durability === "log") {
+    if (this.#clocked()) {
       const cp = checkpointWake(this.#clock());
       if (cp !== undefined) at.push(cp);
     }
@@ -375,18 +393,42 @@ export class RoomWrites {
       stored: () => this.#stored,
       load: () => this.#load(),
       log: () => ({ rev: this.#log.rev, size: this.#log.size }),
-      reapply: (node) => this.#reapply(node),
+      reapply: (node, actor) => this.#reapply(node, actor),
       fields: () => this.#fields,
       pages: () => this.#pages,
       skip: () => this.#log.skip(),
       saveMeta: () => this.#o.storage.save([], this.#meta()),
-      checkpoint: async () => {
-        await this.#checkpoint();
-        this.#release();
-        this.#wakeNext();
+      checkpoint: () => this.#checkpointNow(),
+      enqueue: (work) => this.#enqueue(work, "people"),
+      bodyTouched: (next) => this.body.touchedBy(next),
+    };
+  }
+
+  /** The room's state as its live body reads and changes it (`live-room-body.ts`). */
+  #bodyHost(): BodyHost {
+    return {
+      siteId: this.#o.siteId,
+      store: this.#plain,
+      storage: this.#o.storage,
+      now: () => this.#now(),
+      held: () => this.#held,
+      pending: () => this.#log.size,
+      append: (op) => {
+        this.#log.append(op);
+        this.#wrote(op.at);
       },
       enqueue: (work) => this.#enqueue(work, "people"),
+      ensureLoaded: () => this.#ensureLoaded(),
+      checkpoint: () => this.#checkpointNow(),
+      log: (line) => this.#o.log?.(line),
     };
+  }
+
+  /** A checkpoint now, from inside the queue; the calls it covers are answered. */
+  async #checkpointNow(): Promise<void> {
+    await this.#checkpoint();
+    this.#release();
+    this.#wakeNext();
   }
 
   /** An op entered the log at `now`: the segment, the flush and the checkpoint clocks. */
@@ -408,23 +450,11 @@ export class RoomWrites {
     const digest = await sha256Hex(
       canonicalJson({ actor: request.actor.id, tool: request.tool, args: request.args }),
     );
-    const dup = this.#log.duplicate(request.actor.id, digest, now);
-    const filedAt = this.#filed.get(digest);
-    if (filedAt !== undefined && now - filedAt < 60_000)
-      return refused(
-        new ToolError(
-          "conflict",
-          "this exact call was filed as a proposal a moment ago; read the node again before you repeat a change",
-        ),
-      );
-    if (dup)
-      return refused(
-        new ToolError(
-          "conflict",
-          `this exact call was applied a moment ago (seq ${dup.seq}); read the node again before you repeat a change`,
-          { seq: dup.seq },
-        ),
-      );
+    const repeated = this.#filing.repeated(
+      digest,
+      this.#log.duplicate(request.actor.id, digest, now),
+    );
+    if (repeated) return repeated;
     const op: Omit<LoggedOp, "seq"> = {
       at: now,
       requestId: request.requestId,
@@ -444,56 +474,15 @@ export class RoomWrites {
       return refused(e);
     }
     const { result, verdict } = executed;
-    if (verdict && verdict.route !== "apply") return this.#landElsewhere(op, verdict, digest);
+    if (verdict && verdict.route !== "apply") return this.#filing.land(op, verdict, digest);
     const entry = this.#log.append(op);
     this.#wrote(now);
     return { status: "applied", seq: entry.seq, result };
   }
 
-  /**
-   * A write judged a proposal or the run's branch is filed from the room's node; one held back
-   * (a field write a person is in the way of) is refused with the reason.
-   */
-  async #landElsewhere(
-    op: Omit<LoggedOp, "seq">,
-    verdict: Verdict,
-    digest: string,
-  ): Promise<Proposed | Refused> {
-    const notice = verdict.landing.mode === "apply" ? undefined : verdict.landing.notice;
-    if (verdict.route === "held" || !notice)
-      return refused(
-        new ToolError(
-          "conflict",
-          `a person is working on this part (${notice?.reason ?? "occupied"}) and fields take no proposals, so this write was not applied. Wait for them (claim_work with wait: true queues you) or work on another part`,
-          {
-            landing: verdict.landing.mode,
-            ...(notice ? { reason: notice.reason, holders: notice.holders } : {}),
-          },
-        ),
-      );
-    this.#ids = seededIds(`${this.#salt}:proposal:${op.requestId}`);
-    try {
-      const file = verdict.write.kind === "page" ? filePageLanding : fileLanding;
-      const result = await file(
-        { ...op.args },
-        this.#opContext(op, this.#held as HeldNode),
-        verdict,
-        runOf(op as LoggedOp),
-      );
-      this.#filed.set(digest, this.#now());
-      if (this.#filed.size > WRITE_ANSWERS_KEPT) {
-        const [oldest] = this.#filed.keys();
-        if (oldest !== undefined) this.#filed.delete(oldest);
-      }
-      return { status: "proposed", result, notices: [notice] };
-    } catch (e) {
-      return refused(e);
-    }
-  }
-
   /** The tool context an op runs in: the room's node through `roomToolStore`, as its writer. */
   #opContext(op: Omit<LoggedOp, "seq">, held: HeldNode): ToolContext {
-    const store = roomToolStore(this.#graph, {
+    return roomOpContext(this.#graph, op, {
       held: () => this.#working ?? held,
       wrote: (next) => {
         this.#working = next;
@@ -501,16 +490,6 @@ export class RoomWrites {
       snapshot: (siteId, input) => this.#segmentSnapshot(siteId, input),
       formsWrite: op.formsWrite,
     });
-    return {
-      store,
-      principal: {
-        actor: op.writer.actor,
-        scopes: op.writer.scopes as ToolContext["principal"]["scopes"],
-        ...(op.writer.mode ? { mode: op.writer.mode as ToolContext["principal"]["mode"] } : {}),
-      },
-      client: op.client,
-      report: () => {},
-    };
   }
 
   /** Runs one op's tool against the room's node; the node changes only when it succeeds. */
@@ -526,6 +505,10 @@ export class RoomWrites {
     }
     if (op.tool === PAGE_PATCH_OP) {
       await this.pages.replay(op, seq);
+      return { result: {} };
+    }
+    if (op.tool === BODY_STEPS_OP) {
+      this.body.replay(op);
       return { result: {} };
     }
     const held = this.#held as HeldNode;
@@ -551,6 +534,8 @@ export class RoomWrites {
     try {
       const result = (await roomTool(op.tool).handler(args, ctx)) as Record<string, unknown>;
       const planned = this.#working;
+      const live = planned && !replay && this.body.live && liveBodyRefusal(held, planned);
+      if (live) throw live;
       // A replayed op was judged when it first arrived: it applies again, never lands elsewhere.
       const verdict = planned && lander && !replay ? lander(held, planned) : undefined;
       if (planned && (!verdict || verdict.route === "apply")) {
@@ -621,7 +606,7 @@ export class RoomWrites {
   }
 
   /** `node` from the store, with every logged op applied again in order; failures dropped. */
-  async #reapply(node: HeldNode): Promise<void> {
+  async #reapply(node: HeldNode, actor?: Actor): Promise<void> {
     await this.#openFields(node, this.#log.checkpointedSeq);
     this.#held = node;
     this.#stored = node;
@@ -645,6 +630,8 @@ export class RoomWrites {
       this.#pages?.dropped(failed);
     }
     this.#pages?.replayed();
+    await this.body.replayed();
+    this.body.reload(node, actor);
     this.#o.storage.save([], this.#meta());
   }
 
@@ -667,10 +654,15 @@ export class RoomWrites {
     });
   }
 
+  /** Checkpoints follow the clock: always on `log`, on `commit` while only body steps wait. */
+  #clocked(): boolean {
+    return this.#o.durability === "log" || bodyOnly(this.#log.pending());
+  }
+
   #clock() {
     return {
       now: this.#now(),
-      pending: this.#log.size,
+      pending: pendingWeight(this.#log.pending()),
       firstPendingAt: this.#firstPendingAt,
       lastWriteAt: this.#lastWriteAt,
       retryAt: this.#retryAt,
@@ -683,12 +675,14 @@ export class RoomWrites {
     if (this.#log.size > 0) await this.#ensureLoaded();
     if (this.#flushAt !== undefined && this.#flushAt <= now) {
       this.#flushAt = undefined;
-      if (this.#o.durability === "commit") {
+      if (this.#o.durability === "log") this.#flush();
+      else if (!this.#clocked()) {
         await this.#checkpoint();
-        if (this.#log.size > 0) this.#flushAt = this.#retryAt ?? now + OPLOG_FLUSH_MS;
-      } else this.#flush();
+        if (this.#log.size > 0 && !this.#clocked())
+          this.#flushAt = this.#retryAt ?? now + OPLOG_FLUSH_MS;
+      }
     }
-    if (this.#checkpointAsked || (this.#o.durability === "log" && checkpointDue(this.#clock()))) {
+    if (this.#checkpointAsked || (this.#clocked() && checkpointDue(this.#clock()))) {
       this.#checkpointAsked = false;
       await this.#checkpoint();
     }
@@ -744,9 +738,10 @@ export class RoomWrites {
       this.#flush();
       this.#o.storage.save([], this.#meta());
     }
+    const live = ops.some((op) => op.tool === BODY_STEPS_OP);
     const options = {
       keepIndex: true,
-      writer: { actor: last.writer.actor, via: "mcp" as const },
+      writer: { actor: last.writer.actor, via: live ? ("live" as const) : ("mcp" as const) },
       anchored: (hash: string) => anchoredAudit(this.#o, ops, hash),
     };
     try {
@@ -754,7 +749,10 @@ export class RoomWrites {
         held.kind === "entry"
           ? ({
               kind: "entry",
-              node: await this.#plain.updateContentEntry(held.node, options),
+              node: await this.#plain.updateContentEntry(
+                await this.body.checkpointEntry(held.node),
+                options,
+              ),
             } as const)
           : ({ kind: "page", node: await this.#plain.updatePage(held.node, options) } as const);
       this.#checkpointing = undefined;
@@ -764,12 +762,14 @@ export class RoomWrites {
       this.#fields?.checkpointed(last.seq, written);
       if (saved.kind === "page") this.#pages?.checkpointed(saved.node);
       this.#waiters.checkpointed(last.seq, saved.kind === "page" ? saved.node : undefined);
+      this.body.checkpointed(saved);
       this.#firstPendingAt = undefined;
       this.#retryAt = undefined;
       this.#o.storage.trim(this.#meta());
       this.#o.fieldsReady?.();
     } catch (e) {
       this.#checkpointing = undefined;
+      this.body.failed(!(e instanceof ConflictError));
       if (e instanceof ConflictError) {
         await this.#reapply(await this.#load());
         this.#o.storage.save([], this.#meta());

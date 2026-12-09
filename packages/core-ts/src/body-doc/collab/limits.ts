@@ -24,3 +24,12 @@ export const STREAKS_KEPT = 4_096;
 export const ANSWERS_KEPT = 4_096;
 /** Committed steps kept for rebasing stale batches; older ones resync. */
 export const STEPS_KEPT = 10_000;
+
+/**
+ * Where a new count of a body's versions starts (`LiveBodyVersion`): a room that builds its
+ * authority from the store (a first join, a wake, a restart; phase D3) counts from the clock in
+ * 1/64 ms. An earlier copy of the room would have had to commit 64,000 steps a second to reach it,
+ * so a client of that copy is never mistaken for one of this: it is behind the new count and
+ * resyncs (`too_old`), and the steps it holds are never read against another history.
+ */
+export const freshBodyVersion = (now: number): number => Math.max(0, Math.floor(now)) * 64;

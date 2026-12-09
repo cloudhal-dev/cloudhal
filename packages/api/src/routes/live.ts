@@ -166,6 +166,8 @@ export function liveRoutes(options: LiveRouteOptions): Hono<Env> {
       ...(role ? { role } : {}),
       // C4b: a page patch that adds or changes a Form needs `forms:write` (RFC-0053 §6).
       ...(formsWriteOf(c) ? { formsWrite: true } : {}),
+      // D3: live bodies go through the room only on a site at `bodies`.
+      ...(liveAtLeast(level, "bodies") ? { bodies: true } : {}),
     };
   }
 

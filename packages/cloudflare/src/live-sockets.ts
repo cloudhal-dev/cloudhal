@@ -42,6 +42,8 @@ export interface Attachment {
   coordination?: boolean;
   /** Phase C4b: the person holds `forms:write` (their page patches may change a Form). */
   formsWrite?: boolean;
+  /** Phase D3: the site was at `bodies` when they joined (body steps go through the room). */
+  bodies?: boolean;
 }
 
 const MAX_ATTACHMENT = 2 * 1024;
@@ -65,6 +67,7 @@ export function attachmentOf(ws: WebSocket): Attachment | undefined {
     ...(isLiveRole(a.role) ? { role: a.role } : {}),
     ...(a.coordination === true ? { coordination: true } : {}),
     ...(a.formsWrite === true ? { formsWrite: true } : {}),
+    ...(a.bodies === true ? { bodies: true } : {}),
   };
 }
 
