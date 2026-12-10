@@ -1,6 +1,6 @@
 # RFC-0059: Snapshot trees, lazy bodies and retention
 
-- Status: Draft (2026-12-11). Issue: #646, part of #638 (phases 1–3; phase 0 is #640–#645, merged).
+- Status: Accepted (2026-12-11, by Halil), with every open question's recommended answer (§"Decisions"). Issue: #646, part of #638 (phase 0 is #640–#645, merged). [ADR-0060](../adr/0060-snapshot-trees.md) records the decisions.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-11
 - Amends: RFC-0001 (the snapshot's ref list), RFC-0010 / ADR-0024 (render bundles), RFC-0039 (archive format). Closes RFC-0004 §4.5 and open question 9 (retention, deferred there).
 - Related:
@@ -318,7 +318,7 @@ A later fit is agent-written site code that needs its own storage. That needs it
 
 - 1a and 1b can ship in one minor; 1c starts the one-minor window for v1 responses and `@1` export.
 - 2 and 3 are independent once 1b lands. Phase 4 needs 1b (trees) and is best after 3a, so the sweep moves with the data.
-- Each phase has its own issue under #646 and an ADR for the decisions it carries (bucketing and storage in 1b, the contract in 1c, lazy bodies in 2b, retention in 3a, the history object in 4).
+- Each phase has its own issue under #646. ADR-0060 records the decisions; a phase that changes one amends it.
 
 **Success criteria** (#638 §6, measured with #638's harness on the same machine and on workerd):
 
@@ -376,6 +376,21 @@ A later fit is agent-written site code that needs its own storage. That needs it
 8. **`stateHash` as a working-tree root:** now or later? *Recommend:* later, in its own RFC; approvals do not depend on snapshots today.
 9. **The history object:** in phase 1b straight away, or as phase 4? *Recommend:* phase 4. Phase 1b ships everywhere, Node included, and fixes the storage growth on its own. Phase 4 is then a repeatable per-site copy of content-addressed rows, behind a flag.
 10. **Facets:** use them for history? *Recommend:* no (§7). Revisit them for agent-written site code in its own RFC.
+
+## Decisions (2026-12-11)
+
+The owner (Halil) accepted the RFC, phase 4 included, with the recommended answers ("Kabul et"). So:
+
+1. **Buckets:** fixed 256 by the first byte of `sha256(nodeId)`, with a second level above 4,096 refs.
+2. **Placement in phases 1–3:** buckets live in D1, written in the snapshot's batch.
+3. **Contract:** Snapshot `schemaVersion` 2 with `refs`. v1 stays readable, and v1 responses are served for one minor behind `?include=nodes`.
+4. **Index:** §3's field list. A query on a field outside it reads bodies within `BODY_CACHE_BYTES` and answers `needsPerson: index_field_missing` past that.
+5. **Lazy threshold:** 8 MB of loaded bodies, taken from the manifest, one constant on every plan.
+6. **Retention:** keep everything by default; squash is opt-in per site.
+7. **Old global bodies:** stay where they are; `cloudhal gc --move-bodies` is offered.
+8. **`stateHash`:** unchanged here; a working-tree root waits for its own RFC.
+9. **History object:** phase 4, after 1b (best after 3a), behind the site row's `history` flag.
+10. **Facets:** not used for history; revisited for agent-written site code in its own RFC.
 
 ## Checks
 
