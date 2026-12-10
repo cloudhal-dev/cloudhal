@@ -184,11 +184,21 @@ describe("PresenceRoom: viewport-filtered carets (D6)", () => {
     r.flush();
     c.advance(PRESENCE_GAP_MS);
     say(r, "a", at({ field: "title" }));
-    expect(r.flush().views.get("v")?.[0]?.upsert.map((p) => p.actor.id)).toEqual([user(1)]);
+    expect(
+      r
+        .flush()
+        .views.get("v")?.[0]
+        ?.upsert.map((p) => p.actor.id),
+    ).toEqual([user(1)]);
     // 50 ms later b moves: the viewer hears it in this flush, not 100 ms after the last.
     c.advance(50);
     say(r, "b", at({ field: "summary" }));
-    expect(r.flush().views.get("v")?.[0]?.upsert.map((p) => p.actor.id)).toEqual([user(2)]);
+    expect(
+      r
+        .flush()
+        .views.get("v")?.[0]
+        ?.upsert.map((p) => p.actor.id),
+    ).toEqual([user(2)]);
     r.takeRollup();
     expect(r.nextWake()).not.toBe(c.now() + 50);
   });
