@@ -100,8 +100,7 @@ const diffSnapshotsTool: ToolDefinition = {
   handler: async (a, ctx) => {
     try {
       for (const id of [a.fromSnapshotId as string, a.toSnapshotId as string]) {
-        const snap = await ctx.store.getSnapshot(id);
-        if (!snap || snap.siteId !== a.siteId)
+        if (!(await ctx.store.snapshotRefs.headerOf(a.siteId as string, id)))
           throw new ToolError("not_found", `snapshot ${id} not found`);
       }
       return await ctx.store.diffSnapshots(a.fromSnapshotId as string, a.toSnapshotId as string);
@@ -196,7 +195,7 @@ const rollbackTool: ToolDefinition = {
   scopes: ["site:rollback"],
   requiresApproval: true,
   approvalPrompt: async (a, ctx) => {
-    const snap = await ctx.store.getSnapshot(a.snapshotId as string);
+    const snap = await ctx.store.snapshotRefs.header(a.snapshotId as string);
     return `Roll back to snapshot "${snap?.label ?? a.snapshotId}" (${snap?.createdAt ?? "unknown time"})? The current live version stays in history.`;
   },
   handler: async (a, ctx) => {

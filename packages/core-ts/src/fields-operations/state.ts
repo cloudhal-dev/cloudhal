@@ -53,15 +53,16 @@ export async function readOperation(
     !meta[META.op]
   )
     throw new NotFoundError("field operation", id);
-  const later = (await ctx.store.listSnapshots(siteId, 1000)).filter(
-    (s) => s.metadata?.[META.kind] === FIELD_MIGRATION && s.metadata[META.id] === id,
-  );
-  return {
-    before,
-    op: JSON.parse(meta[META.op] as string) as FieldOperation,
-    after: later.find((s) => s.metadata?.[META.phase] === "after"),
-    reverted: later.find((s) => s.metadata?.[META.phase] === "reverted"),
+  // An indexed read of this operation's later snapshots (RFC-0059 §1.5), then the two needed whole.
+  const later = (
+    await ctx.store.snapshotRefs.headers(siteId, { migrationId: id, limit: 1000 })
+  ).filter((s) => s.metadata?.[META.kind] === FIELD_MIGRATION);
+  const whole = (phase: string) => {
+    const header = later.find((s) => s.metadata?.[META.phase] === phase);
+    return header ? ctx.store.getSnapshot(header.id) : Promise.resolve(undefined);
   };
+  const [after, reverted] = await Promise.all([whole("after"), whole("reverted")]);
+  return { before, op: JSON.parse(meta[META.op] as string) as FieldOperation, after, reverted };
 }
 
 export async function requireSite(ctx: OperationContext, siteId: string): Promise<Site> {

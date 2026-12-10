@@ -64,11 +64,11 @@ export async function ownOnlySnapshot(
   person: string | undefined,
 ): Promise<OwnOnlyResult> {
   const store = c.get("store");
-  const target = await store.getSnapshot(snapshotId);
-  const live = site.publishedSnapshotId
-    ? await store.getSnapshot(site.publishedSnapshotId)
-    : undefined;
-  const diff = diffRefs(live?.nodes ?? [], target?.nodes ?? []);
+  const [target, live] = await Promise.all([
+    store.snapshotRefs.refs(snapshotId),
+    site.publishedSnapshotId ? store.snapshotRefs.refs(site.publishedSnapshotId) : undefined,
+  ]);
+  const diff = diffRefs(live ?? [], target ?? []);
   const read = (ref: NodeRef) => store.readSnapshotNode(ref).catch(() => undefined);
   return ownOnlyChangeSet(diff, person, c.get("ownership"), { before: read, after: read });
 }

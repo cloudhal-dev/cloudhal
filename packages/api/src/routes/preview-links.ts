@@ -23,8 +23,8 @@ export const previewLinks: Hono<Env> = new Hono<Env>().post("/", async (c) => {
   if (body.target !== undefined && body.target !== "live") {
     const snapshotId = (body.target as { snapshot?: unknown })?.snapshot;
     if (typeof snapshotId !== "string") throw badRequest('target must be "live" or { snapshot }');
-    const snap = await store.getSnapshot(snapshotId);
-    if (!snap || snap.siteId !== site.id) throw notFound("snapshot not found");
+    if (!(await store.snapshotRefs.headerOf(site.id, snapshotId)))
+      throw notFound("snapshot not found");
     target = { snapshot: snapshotId };
   }
   // A site path only: "//host" or "/\\host" would turn the link into another origin.

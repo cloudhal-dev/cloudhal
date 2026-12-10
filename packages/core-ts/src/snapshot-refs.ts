@@ -1,0 +1,172 @@
+/**
+ * Reads of a snapshot by what the caller needs (RFC-0059 §1.5, phase 1a, #671).
+ *
+ * Callers used to read the whole snapshot (its every node ref) to answer smaller questions:
+ * - does it exist and which site is it of;
+ * - one node's ref;
+ * - what changed between two snapshots;
+ * - which snapshot carries a metadata key.
+ *
+ * Each method here asks only for its answer. Today they work over the inline `nodes` list. SQLite
+ * picks the part out (`json_remove`, `json_each`), so the rest never reaches the Worker or gets
+ * parsed in JavaScript. Phase 1b keeps these signatures and makes them read bucketed trees.
+ */
+import type { NodeRef, Snapshot } from "@cloudhal/core-contracts";
+import type { SqlDriver, SqlValue } from "@cloudhal/storage";
+import { NotFoundError } from "./errors.ts";
+import type { SnapshotDiff } from "./store/types.ts";
+import { diffNodeRefs } from "./store/validation.ts";
+
+/** A snapshot without its node refs: everything a list, a check or a metadata filter needs. */
+export type SnapshotHeader = Omit<Snapshot, "nodes">;
+
+/** Which snapshots of a site to list; every filter is an indexed column (migration 0042). */
+export interface SnapshotFilter {
+  readonly reason?: Snapshot["reason"];
+  /** `cloudhal.run`: the release run that wrote it. */
+  readonly runId?: string;
+  /** `cloudhal.release`. */
+  readonly releaseId?: string;
+  /** `cloudhal.migration`: which migration wrote it (its before, after and reverted snapshots). */
+  readonly migration?: string;
+  /** `cloudhal.migration.id`: a migration's after and reverted snapshots. */
+  readonly migrationId?: string;
+  /** Newest first; default 50. */
+  readonly limit?: number;
+}
+
+/** Which refs of a snapshot to read; both filters together mean both must match. */
+export interface RefFilter {
+  readonly kinds?: readonly NodeRef["kind"][];
+  readonly ids?: readonly string[];
+}
+
+const NEWEST = "ORDER BY created_at DESC, rowid DESC";
+
+const FILTER_COLUMNS = [
+  ["reason", "reason"],
+  ["runId", "run_id"],
+  ["releaseId", "release_id"],
+  ["migration", "migration"],
+  ["migrationId", "migration_id"],
+] as const;
+
+const parse = <T>(text: string): T => JSON.parse(text) as T;
+
+export class SnapshotRefs {
+  readonly #sql: SqlDriver;
+
+  constructor(sql: SqlDriver) {
+    this.#sql = sql;
+  }
+
+  /** The whole snapshot, refs included (Snapshot v1). Prefer a narrower method. */
+  async snapshot(id: string): Promise<Snapshot | undefined> {
+    const row = await this.#sql.get<{ body: string }>("SELECT body FROM snapshots WHERE id = ?", [
+      id,
+    ]);
+    return row ? parse<Snapshot>(row.body) : undefined;
+  }
+
+  /** The site's newest snapshot, refs included (a new snapshot's parent). */
+  async latest(siteId: string): Promise<Snapshot | undefined> {
+    const row = await this.#sql.get<{ body: string }>(
+      `SELECT body FROM snapshots WHERE site_id = ? ${NEWEST} LIMIT 1`,
+      [siteId],
+    );
+    return row ? parse<Snapshot>(row.body) : undefined;
+  }
+
+  /** The site's snapshots, newest first, refs included (the REST list's v1 shape). */
+  async list(siteId: string, limit = 50): Promise<Snapshot[]> {
+    const rows = await this.#sql.all<{ body: string }>(
+      `SELECT body FROM snapshots WHERE site_id = ? ${NEWEST} LIMIT ?`,
+      [siteId, limit],
+    );
+    return rows.map((r) => parse<Snapshot>(r.body));
+  }
+
+  /** The snapshot without its refs. */
+  async header(id: string): Promise<SnapshotHeader | undefined> {
+    const row = await this.#sql.get<{ body: string }>(
+      "SELECT json_remove(body, '$.nodes') AS body FROM snapshots WHERE id = ?",
+      [id],
+    );
+    return row ? parse<SnapshotHeader>(row.body) : undefined;
+  }
+
+  /** The snapshot's header when it belongs to `siteId`, else undefined. */
+  async headerOf(siteId: string, id: string): Promise<SnapshotHeader | undefined> {
+    const header = await this.header(id);
+    return header?.siteId === siteId ? header : undefined;
+  }
+
+  /** The site's snapshot headers, newest first, filtered on indexed columns. */
+  async headers(siteId: string, filter: SnapshotFilter = {}): Promise<SnapshotHeader[]> {
+    const where = ["site_id = ?"];
+    const params: SqlValue[] = [siteId];
+    for (const [key, column] of FILTER_COLUMNS) {
+      const value = filter[key];
+      if (value === undefined) continue;
+      where.push(`${column} = ?`);
+      params.push(value);
+    }
+    const rows = await this.#sql.all<{ body: string }>(
+      `SELECT json_remove(body, '$.nodes') AS body FROM snapshots WHERE ${where.join(" AND ")} ${NEWEST} LIMIT ?`,
+      [...params, filter.limit ?? 50],
+    );
+    return rows.map((r) => parse<SnapshotHeader>(r.body));
+  }
+
+  /** One node's ref in the snapshot; undefined when the snapshot or the node is missing. */
+  async ref(id: string, nodeId: string): Promise<NodeRef | undefined> {
+    return (await this.refs(id, { ids: [nodeId] }))?.[0];
+  }
+
+  /**
+   * The snapshot's refs in stored order (sorted by id), or only those matching `filter`; undefined
+   * when the snapshot is missing.
+   */
+  async refs(id: string, filter: RefFilter = {}): Promise<NodeRef[] | undefined> {
+    if (filter.kinds === undefined && filter.ids === undefined) {
+      const row = await this.#sql.get<{ nodes: string }>(
+        "SELECT json_extract(body, '$.nodes') AS nodes FROM snapshots WHERE id = ?",
+        [id],
+      );
+      return row ? parse<NodeRef[]>(row.nodes) : undefined;
+    }
+    const on: string[] = [];
+    const params: SqlValue[] = [];
+    if (filter.kinds !== undefined) {
+      on.push("json_extract(j.value, '$.kind') IN (SELECT value FROM json_each(?))");
+      params.push(JSON.stringify(filter.kinds));
+    }
+    if (filter.ids !== undefined) {
+      on.push("json_extract(j.value, '$.id') IN (SELECT value FROM json_each(?))");
+      params.push(JSON.stringify(filter.ids));
+    }
+    // LEFT JOIN: a snapshot with no matching ref still answers one row (with a null ref), so a
+    // missing snapshot (no row) and an empty answer stay apart.
+    const rows = await this.#sql.all<{ ref: string | null }>(
+      `SELECT j.value AS ref FROM snapshots s LEFT JOIN json_each(s.body, '$.nodes') j ON ${on.join(" AND ")}
+       WHERE s.id = ? ORDER BY j.key`,
+      [...params, id],
+    );
+    if (rows.length === 0) return undefined;
+    return rows.flatMap((r) => (r.ref === null ? [] : [parse<NodeRef>(r.ref)]));
+  }
+
+  /**
+   * The refs `toId` adds, removes or changes against `fromId` (nothing published yet: no `fromId`,
+   * every ref is added). Throws NotFoundError for a missing snapshot.
+   */
+  async diff(fromId: string | undefined, toId: string): Promise<SnapshotDiff> {
+    const [from, to] = await Promise.all([
+      fromId === undefined ? [] : this.refs(fromId),
+      this.refs(toId),
+    ]);
+    if (from === undefined) throw new NotFoundError("snapshot", fromId as string);
+    if (to === undefined) throw new NotFoundError("snapshot", toId);
+    return diffNodeRefs(from, to);
+  }
+}

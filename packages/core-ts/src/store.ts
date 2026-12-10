@@ -97,6 +97,7 @@ export {
   uniquenessKey,
 } from "./nodes.ts";
 
+import { SnapshotRefs } from "./snapshot-refs.ts";
 import type { StoreContext } from "./store/context.ts";
 import { EntryEngine } from "./store/entries.ts";
 import { GlossaryEngine } from "./store/glossary.ts";
@@ -146,12 +147,15 @@ export class SiteGraphStore {
   readonly #pages: PageEngine;
   readonly #entries: EntryEngine;
   readonly #snapshots: SnapshotEngine;
+  /** RFC-0059 §1.5: snapshot reads by what the caller needs (header, one ref, a diff, metadata). */
+  readonly snapshotRefs: SnapshotRefs;
   readonly #search: SearchEngine;
   readonly #live: LiveNotifier; // RFC-0058 §5: the node's live room, told about outside writes
 
   constructor(options: SiteGraphStoreOptions) {
     this.#live = new LiveNotifier(options.live);
     this.#sql = options.sql;
+    this.snapshotRefs = new SnapshotRefs(options.sql);
     this.#blobs = options.blobs;
     this.#now = options.now ?? (() => new Date());
     this.#newId = options.idGen ?? newId;
@@ -255,9 +259,8 @@ export class SiteGraphStore {
   /** The live version of an entry (in the published snapshot), if any. */
   async #liveEntry(site: Site, id: string): Promise<ContentEntry | undefined> {
     if (!site.publishedSnapshotId) return undefined;
-    const live = await this.getSnapshot(site.publishedSnapshotId);
-    const ref = live?.nodes.find((n) => n.id === id && n.kind === "contentEntry");
-    return ref ? this.readSnapshotNode<ContentEntry>(ref) : undefined;
+    const ref = await this.snapshotRefs.ref(site.publishedSnapshotId, id);
+    return ref?.kind === "contentEntry" ? this.readSnapshotNode<ContentEntry>(ref) : undefined;
   }
 
   /** Whether that live version has been shown (published, embargo passed); asked on embargo moves. */
@@ -965,28 +968,18 @@ export class SiteGraphStore {
     });
   }
 
-  async getSnapshot(id: string): Promise<Snapshot | undefined> {
-    const row = await this.#sql.get<{ body: string }>("SELECT body FROM snapshots WHERE id = ?", [
-      id,
-    ]);
-    return row ? (JSON.parse(row.body) as Snapshot) : undefined;
+  /** The whole snapshot, refs included; `snapshotRefs` has the narrower reads. */
+  getSnapshot(id: string): Promise<Snapshot | undefined> {
+    return this.snapshotRefs.snapshot(id);
   }
 
-  async latestSnapshot(siteId: string): Promise<Snapshot | undefined> {
-    const row = await this.#sql.get<{ body: string }>(
-      "SELECT body FROM snapshots WHERE site_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
-      [siteId],
-    );
-    return row ? (JSON.parse(row.body) as Snapshot) : undefined;
+  latestSnapshot(siteId: string): Promise<Snapshot | undefined> {
+    return this.snapshotRefs.latest(siteId);
   }
 
-  /** Newest first. */
-  async listSnapshots(siteId: string, limit = 50): Promise<Snapshot[]> {
-    const rows = await this.#sql.all<{ body: string }>(
-      "SELECT body FROM snapshots WHERE site_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
-      [siteId, limit],
-    );
-    return rows.map((r) => JSON.parse(r.body) as Snapshot);
+  /** Newest first, refs included. */
+  listSnapshots(siteId: string, limit = 50): Promise<Snapshot[]> {
+    return this.snapshotRefs.list(siteId, limit);
   }
 
   /** Reads a node body as it was captured in a snapshot (from the blob store). */
@@ -1027,12 +1020,12 @@ export class SiteGraphStore {
     const site = await this.getSite(siteId);
     if (!site) throw new NotFoundError("site", siteId);
     const live = site.publishedSnapshotId
-      ? await this.getSnapshot(site.publishedSnapshotId)
+      ? await this.snapshotRefs.refs(site.publishedSnapshotId)
       : undefined;
     const held = new Set((await readHolds(this.#sql, siteId)).keys());
     const diff = diffNodeRefs(
-      live?.nodes ?? [],
-      composeWithHolds(await this.currentNodeRefs(siteId), live?.nodes, held),
+      live ?? [],
+      composeWithHolds(await this.currentNodeRefs(siteId), live, held),
     );
     // Publishing itself rewrites the site node's pointer, rev and timestamp: not a change to approve.
     return withoutBookkeeping(diff, {
@@ -1042,12 +1035,10 @@ export class SiteGraphStore {
   }
 
   async diffSnapshots(fromId: string, toId: string): Promise<SnapshotDiff> {
-    const [from, to] = await Promise.all([this.getSnapshot(fromId), this.getSnapshot(toId)]);
-    if (!from) throw new NotFoundError("snapshot", fromId);
-    if (!to) throw new NotFoundError("snapshot", toId);
     // Like `pendingChanges`: a site node that differs only in publish bookkeeping is left out (#248).
     const read = (ref: NodeRef) => this.readSnapshotNode<Site>(ref);
-    return withoutBookkeeping(diffNodeRefs(from.nodes, to.nodes), { before: read, after: read });
+    const diff = await this.snapshotRefs.diff(fromId, toId);
+    return withoutBookkeeping(diff, { before: read, after: read });
   }
 
   /**
@@ -1074,14 +1065,16 @@ export class SiteGraphStore {
    * made with reason `publish`, which keeps held nodes live-as-is.
    */
   async publish(site: Site, snapshotId: string): Promise<Site> {
-    const snap = await this.getSnapshot(snapshotId);
-    if (!snap || snap.siteId !== site.id) throw new NotFoundError("snapshot", snapshotId);
+    if (!(await this.snapshotRefs.headerOf(site.id, snapshotId)))
+      throw new NotFoundError("snapshot", snapshotId);
     const holds = await readHolds(this.#sql, site.id);
     if (holds.size > 0) {
+      // Only the held nodes' refs matter, in the target and in what is live.
+      const ids = { ids: [...holds.keys()] };
       const live = site.publishedSnapshotId
-        ? await this.getSnapshot(site.publishedSnapshotId)
+        ? await this.snapshotRefs.refs(site.publishedSnapshotId, ids)
         : undefined;
-      assertHoldsKept(snap.nodes, live?.nodes, holds);
+      assertHoldsKept((await this.snapshotRefs.refs(snapshotId, ids)) ?? [], live, holds);
     }
     return this.#publishPointer(site, snapshotId);
   }
@@ -1127,8 +1120,8 @@ export class SiteGraphStore {
       );
     }
     // A rollback may move held nodes: their releases become conflicts when they run (§6.2).
-    const target = await this.getSnapshot(targetSnapshotId);
-    if (!target || target.siteId !== site.id) throw new NotFoundError("snapshot", targetSnapshotId);
+    if (!(await this.snapshotRefs.headerOf(site.id, targetSnapshotId)))
+      throw new NotFoundError("snapshot", targetSnapshotId);
     const updated = await this.#publishPointer(site, targetSnapshotId);
     const snapshot = await this.createSnapshot(site.id, {
       actor,

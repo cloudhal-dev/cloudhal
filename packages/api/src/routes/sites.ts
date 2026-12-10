@@ -39,7 +39,7 @@ export const sites: Hono<Env> = new Hono<Env>()
     const site = await store.getSite(param(c, "siteId"));
     if (!site) throw notFound("site not found");
     const snapshotId = c.req.query("snapshotId");
-    if (snapshotId !== undefined && (await store.getSnapshot(snapshotId))?.siteId !== site.id)
+    if (snapshotId !== undefined && !(await store.snapshotRefs.headerOf(site.id, snapshotId)))
       throw notFound("snapshot not found");
     return c.json({ forms: formsCollected(await publishFormChanges(store, site, snapshotId)) });
   })

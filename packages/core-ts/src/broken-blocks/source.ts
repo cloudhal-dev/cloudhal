@@ -114,12 +114,16 @@ async function publishedPage(
   at: { offset: number; limit: number; ids?: readonly string[] | undefined },
 ): Promise<NodePage> {
   const site = await store.getSite(siteId);
+  // Only the kinds that carry blocks, and only the asked ids (RFC-0059 §1.5).
   const live = site?.publishedSnapshotId
-    ? await store.getSnapshot(site.publishedSnapshotId)
+    ? await store.snapshotRefs.refs(site.publishedSnapshotId, {
+        kinds: ["site", "page", "contentEntry"],
+        ...(at.ids ? { ids: at.ids } : {}),
+      })
     : undefined;
   if (!live) return { nodes: [], total: 0 };
   const wanted = at.ids ? new Set(at.ids) : undefined;
-  const refs = live.nodes
+  const refs = live
     .filter((n) => RANK[n.kind] !== undefined && (!wanted || wanted.has(n.id)))
     .sort((a, b) => (RANK[a.kind] ?? 3) - (RANK[b.kind] ?? 3) || a.id.localeCompare(b.id));
   const slice = wanted ? refs : refs.slice(at.offset, at.offset + at.limit);

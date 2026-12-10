@@ -9,15 +9,7 @@
  * Fetching is the caller's (`load`): the CLI reads https URLs through the SSRF-safe fetcher and
  * site paths from the project's `public/` directory, confined to it.
  */
-import type {
-  Actor,
-  Asset,
-  ContentEntry,
-  ImageRef,
-  Page,
-  Snapshot,
-  Term,
-} from "@cloudhal/core-contracts";
+import type { Actor, Asset, ContentEntry, ImageRef, Page, Term } from "@cloudhal/core-contracts";
 import { InvariantError, NotFoundError } from "./errors.ts";
 import { imageSlots, markdownSlots } from "./media/refs.ts";
 import type { SiteGraphStore } from "./store.ts";
@@ -260,9 +252,10 @@ export async function revertMediaImport(
     before.metadata?.[KEY_PHASE] !== "before"
   )
     throw new NotFoundError("media-import migration", migrationId);
-  const after = (await store.listSnapshots(siteId, 1000)).find(
-    (s: Snapshot) => s.metadata?.[KEY_ID] === migrationId && s.metadata?.[KEY_PHASE] === "after",
+  const afterHeader = (await store.snapshotRefs.headers(siteId, { migrationId, limit: 1000 })).find(
+    (s) => s.metadata?.[KEY] === MEDIA_MIGRATION && s.metadata?.[KEY_PHASE] === "after",
   );
+  const after = afterHeader && (await store.getSnapshot(afterHeader.id));
   if (!after) throw new Error(`migration ${migrationId} did not finish; nothing to revert`);
   const current = new Map((await store.currentNodeRefs(siteId)).map((r) => [r.id, r]));
   const beforeRefs = new Map(before.nodes.map((r) => [r.id, r]));
