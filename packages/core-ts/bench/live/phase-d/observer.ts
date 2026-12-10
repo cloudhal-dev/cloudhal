@@ -24,10 +24,13 @@ export class Observer {
   #order = 0;
   readonly #t: BodyGateTarget;
   readonly #ledger: Ledger;
+  readonly #sample: boolean;
 
-  constructor(t: BodyGateTarget, ledger: Ledger) {
+  /** `sample: false` records `saved` without reading the store (the crowd: one read per checkpoint is too many). */
+  constructor(t: BodyGateTarget, ledger: Ledger, options: { sample?: boolean } = {}) {
     this.#t = t;
     this.#ledger = ledger;
+    this.#sample = options.sample ?? true;
   }
 
   async join(): Promise<void> {
@@ -60,11 +63,11 @@ export class Observer {
     else if (f.kind === "notice" && (f.code === "saved" || f.code === "recovery_saved")) {
       const version = Number(f.version);
       this.#ledger.savedVersions.push(version);
-      this.#reads.push(this.#sample(version));
+      if (this.#sample) this.#reads.push(this.#read(version));
     }
   }
 
-  async #sample(version: number): Promise<void> {
+  async #read(version: number): Promise<void> {
     const order = this.#order++;
     const stored = await this.#t.stored();
     this.#ledger.samples.push({

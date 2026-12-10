@@ -109,10 +109,11 @@ function checkpoints(ledger: Ledger, history: History): string[] {
   return out;
 }
 
-function words(input: GateInput, history: History): string[] {
+/** Gate 3's count of every word: the stored body against the history (0 or 1 each). */
+export function wordFailures(history: History, storedMarkdown: string): string[] {
   const out: string[] = [];
   const present = new Map<string, number>();
-  countWords(storedTexts(input.stored.entry.body.value).join("\n"), present, 1);
+  countWords(storedTexts(storedMarkdown).join("\n"), present, 1);
   for (const [w, n] of history.net) {
     if (n < 0 || n > 1) out.push(`gate 3: word ${w} counted ${n} times over the history`);
     if ((present.get(w) ?? 0) !== Math.max(n, 0))
@@ -120,6 +121,11 @@ function words(input: GateInput, history: History): string[] {
   }
   for (const w of present.keys())
     if (!history.net.has(w)) out.push(`gate 3: word ${w} is stored but was never committed`);
+  return out;
+}
+
+function words(input: GateInput, history: History): string[] {
+  const out = wordFailures(history, input.stored.entry.body.value);
   for (const b of input.ledger.own) {
     if (b.end > (input.ledger.savedSeen.get(b.actorId) ?? -1)) continue;
     for (const w of b.words)

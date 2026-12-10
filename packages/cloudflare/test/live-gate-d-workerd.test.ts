@@ -121,7 +121,9 @@ describe("phase D gate on workerd (RFC-0058 #680)", () => {
           await fetchIn(`${ORIGIN}/gate/body?entry=${entry?.id}`)
         ).json()) as StoredBody;
       },
-      wait: sleep,
+      wait: async (ms) => {
+        await sleep(ms);
+      },
       now: () => Date.now(),
       close: () => client.close(),
     };

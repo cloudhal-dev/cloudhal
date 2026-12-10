@@ -58,7 +58,7 @@ export interface PhaseDReport {
 const STALL_MS = 60_000;
 
 /** Waits for `done`, failing only when `progress` stops changing for `STALL_MS`. */
-async function until(
+export async function until(
   t: BodyGateTarget,
   done: () => boolean,
   progress: () => string,
@@ -140,7 +140,7 @@ export async function phaseDGate(t: BodyGateTarget, options: PhaseDOptions): Pro
 }
 
 /** Everyone in again, every step sent and answered. */
-async function drain(
+export async function drain(
   people: readonly Typist[],
   wait: (label: string, done: () => boolean) => Promise<void>,
 ): Promise<void> {
@@ -152,7 +152,7 @@ async function drain(
 }
 
 /** The observer heard a `saved` for a version holding the room's document as it is now. */
-function saved(ledger: Ledger, observer: Observer): boolean {
+export function saved(ledger: Ledger, observer: Observer): boolean {
   const h = observer.history;
   const last = ledger.savedVersions.at(-1);
   if (!h || last === undefined) return false;

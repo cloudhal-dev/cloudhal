@@ -15,6 +15,7 @@
  */
 import type { LiveActor } from "@cloudhal/core-contracts";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Step } from "@tiptap/pm/transform";
 import { type ClientStats, CommitClient } from "../../../src/body-doc/collab/client.ts";
 import { personEdit } from "../../../src/body-doc/gates/edits.ts";
 import { bodySchema } from "../../../src/body-doc/schema.ts";
@@ -38,6 +39,25 @@ export function sliceWords(steps: readonly unknown[]): string[] {
   return out;
 }
 
+/** A person's edit on their document (the gate's `personEdit`, or the crowd's hot typing). */
+export type PersonEdit = (doc: PMNode, rand: () => number, word: () => string) => Step[];
+
+/** The shares of actions that edit, say where the person is, or drop the connection (the rest idle). */
+export interface ActionMix {
+  edit: number;
+  presence: number;
+  drop: number;
+}
+
+const GATE_MIX: ActionMix = { edit: 0.6, presence: 0.15, drop: 0.03 };
+
+/** A batch as sent: when, from which version, how many steps. */
+interface Sent {
+  at: number;
+  version: number;
+  steps: number;
+}
+
 const ZERO: ClientStats = { sent: 0, committed: 0, refused: 0, dropped: 0, mismatches: 0 };
 
 export class Typist {
@@ -53,7 +73,7 @@ export class Typist {
   /** The connection dropped on purpose: the next action rejoins. */
   #dropped = false;
   #loads = 0;
-  #sentAt = new Map<string, number>();
+  #sent = new Map<string, Sent>();
   readonly #recorded = new Set<string>();
   readonly #rand: () => number;
   readonly #word: () => string;
@@ -61,6 +81,8 @@ export class Typist {
   readonly #t: BodyGateTarget;
   readonly #seed: number;
   readonly #entry: { siteId: string; id: string };
+  readonly #edit: PersonEdit;
+  readonly #mix: ActionMix;
 
   constructor(o: {
     actor: LiveActor;
@@ -70,6 +92,8 @@ export class Typist {
     t: BodyGateTarget;
     seed: number;
     entry: { siteId: string; id: string };
+    edit?: PersonEdit;
+    mix?: ActionMix;
   }) {
     this.actor = o.actor;
     this.clientId = `tab-${o.actor.name}`;
@@ -79,6 +103,15 @@ export class Typist {
     this.#t = o.t;
     this.#seed = o.seed;
     this.#entry = o.entry;
+    this.#edit = o.edit ?? personEdit;
+    this.#mix = o.mix ?? GATE_MIX;
+  }
+
+  /** How long the batch in flight has waited for its answer (0: none). */
+  waiting(now: number): number {
+    let longest = 0;
+    for (const s of this.#sent.values()) longest = Math.max(longest, now - s.at);
+    return longest;
   }
 
   /** Every client's stats so far (gate 4 and 7). */
@@ -134,12 +167,13 @@ export class Typist {
     }
     if (!this.welcomed || !this.client) return;
     const r = this.#rand();
-    if (r < 0.6) {
-      const steps = personEdit(this.client.doc, this.#rand, this.#word);
+    const { edit, presence, drop } = this.#mix;
+    if (r < edit) {
+      const steps = this.#edit(this.client.doc, this.#rand, this.#word);
       if (steps.length) this.client.apply(steps);
       this.sendNext();
-    } else if (r < 0.75) this.#presence();
-    else if (r < 0.78) {
+    } else if (r < edit + presence) this.#presence();
+    else if (r < edit + presence + drop) {
       // The connection drops: frames in flight to it are lost.
       this.close();
       this.#dropped = true;
@@ -152,7 +186,11 @@ export class Typist {
     if (!c || !this.welcomed) return;
     const batch = c.send();
     if (!batch) return;
-    this.#sentAt.set(batch.batchId, this.#t.now());
+    this.#sent.set(batch.batchId, {
+      at: this.#t.now(),
+      version: batch.version,
+      steps: batch.steps.length,
+    });
     this.#send({ kind: "steps", ...batch });
   }
 
@@ -221,6 +259,7 @@ export class Typist {
   #retire(c: CommitClient): void {
     const s = c.stats;
     const inFlight = s.sent - s.committed - s.refused;
+    this.#sent.clear();
     for (const k of Object.keys(this.#past) as (keyof ClientStats)[]) this.#past[k] += s[k];
     this.#past.sent -= inFlight;
   }
@@ -245,10 +284,16 @@ export class Typist {
     const c = this.client;
     if (!c) return;
     const batchId = String(f.batchId);
-    const sent = this.#sentAt.get(batchId);
+    const sent = this.#sent.get(batchId);
     if (sent !== undefined) {
-      this.#ledger.acks.push(this.#t.now() - sent);
-      this.#sentAt.delete(batchId);
+      this.#sent.delete(batchId);
+      this.#ledger.answered({
+        ms: this.#t.now() - sent.at,
+        rebased: Number(f.version) !== sent.version,
+        steps: sent.steps,
+        refused: Number(f.refused ?? 0),
+        ...(typeof f.code === "string" ? { code: f.code } : {}),
+      });
     }
     this.#own(f);
     const mine = c.inflight === batchId;

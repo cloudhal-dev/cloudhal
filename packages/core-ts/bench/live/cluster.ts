@@ -4,7 +4,9 @@
  * socket hop across instances, the SIGTERM handoff smoke and the swarm runs. Phase B (B7, §6a.9):
  * the crowd on the probe's room core, and the 200-agent swarm on the real `WorkspaceRoom` (the
  * swarm Worker, `phase-b/worker.ts`, a second service over workerd's own D1) with a SIGTERM
- * handoff of the instance holding the room halfway through. CI-only
+ * handoff of the instance holding the room halfway through. Phase D (#680): the crowd and body
+ * presence on a live body in that room across both instances (`phase-d/steps.ts`; latency
+ * reported, never judged). CI-only
  * (`.github/workflows/live-spike.yml`): it needs Docker and the image's workerd
  * (`npm ci --prefix deploy/docker/workerd`).
  *
@@ -21,6 +23,8 @@ import { handoff } from "./handoff.ts";
 import { phaseBSwarm } from "./phase-b/scenario.ts";
 import { HttpTarget } from "./phase-b/target.ts";
 import { latencyNotes, phaseBProblems } from "./phase-b/verdict.ts";
+import { phaseDSteps } from "./phase-d/steps.ts";
+import { phaseDNotes, phaseDProblems } from "./phase-d/verdict.ts";
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -270,9 +274,13 @@ try {
     }),
   );
   await step(quick ? "phaseB12" : "phaseB200", () => phaseB());
+  const swarmTarget = () => new HttpTarget([1, 2].map((n) => `http://127.0.0.1:1890${n}`));
+  for (const [name, run] of phaseDSteps(quick)) await step(name, () => run(swarmTarget()));
   // The crowd's people latency is reported, not judged; the swarm's is judged (verdict.ts, #605).
-  for (const n of [...notes(report), ...latencyNotes(report)]) console.log(`! ${n}`);
-  const failed = [...problems(report), ...phaseBProblems(report)];
+  // Phase D's latency is reported only (phase-d/verdict.ts).
+  for (const n of [...notes(report), ...latencyNotes(report), ...phaseDNotes(report)])
+    console.log(`! ${n}`);
+  const failed = [...problems(report), ...phaseBProblems(report), ...phaseDProblems(report)];
   for (const p of failed) console.log(`✗ ${p}`);
   if (failed.length) process.exitCode = 1;
 } finally {

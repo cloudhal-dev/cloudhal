@@ -59,6 +59,23 @@ export class Ledger {
   reconnects = 0;
   /** The person's batch answers: ms from send to `accepted` (reported, never judged). */
   readonly acks: number[] = [];
+  /** §6a.9's crowd numbers: answered batches, those the room rebased, steps sent and refused. */
+  readonly crowd = { batches: 0, rebased: 0, steps: 0, refused: 0 };
+  /** Refused steps by the `accepted` frame's code (`unmappable`: after mapping). */
+  readonly refusedBy: Record<string, number> = {};
+
+  /** A person's batch was answered (`accepted`). */
+  answered(a: { ms: number; rebased: boolean; steps: number; refused: number; code?: string }) {
+    this.acks.push(a.ms);
+    this.crowd.batches++;
+    if (a.rebased) this.crowd.rebased++;
+    this.crowd.steps += a.steps;
+    this.crowd.refused += a.refused;
+    if (a.refused > 0) {
+      const code = a.code ?? "refused";
+      this.refusedBy[code] = (this.refusedBy[code] ?? 0) + a.refused;
+    }
+  }
 
   notice(code: string): void {
     this.notices[code] = (this.notices[code] ?? 0) + 1;
