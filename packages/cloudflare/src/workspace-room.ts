@@ -132,7 +132,7 @@ import {
   problem,
   readJson,
   refuseFull,
-  sendFrames,
+  sendBatch,
   sendText,
   workerdRuntime,
 } from "./live-sockets.ts";
@@ -399,8 +399,9 @@ export class WorkspaceRoom {
       siteId: ref.siteId,
       node: { kind: ref.kind, id: ref.nodeId },
       now: () => Date.now(),
-      // C4b: a page room's `welcome` carries its draft's version.
+      // C4b: a page room's `welcome` carries its draft's version; D6: carets by the body's blocks.
       version: () => this.#writes?.pages.version,
+      places: () => this.#writes?.body.places(),
     });
     this.#room = room;
     const coord = new Coordination({
@@ -670,7 +671,7 @@ export class WorkspaceRoom {
       const { heard } = this.#heardOf(ws);
       if (heard !== undefined) room.heard(a.connId, heard);
     }
-    const { frames, close } = room.flush();
+    const { frames, views, close } = room.flush();
     const coord = this.#coord as Coordination;
     const coordination = coord.flush();
     const out = [...frames, ...coordination.frames];
@@ -681,12 +682,8 @@ export class WorkspaceRoom {
     const fields = writes
       ? [...changedFrames(writes, next), ...fieldFrames(writes, next), ...pageFrames(writes, next)]
       : [];
-    const last = Math.max(0, ...[...out, ...fields].map((f) => f.seq ?? 0));
-    sendFrames(
-      people,
-      [...out, ...fields].map((f) => JSON.stringify(f)),
-      last,
-    );
+    // D6: each person's own presence frames, then what everyone gets.
+    sendBatch(people, views, [...coordination.frames, ...fields]);
     // D3: the sender's `accepted`, everyone else's `bodySteps`, the body's notices.
     if (writes) sendBodyFrames(people, bodyFrames(writes, next));
     for (const { actorId, frame } of coordination.notices)

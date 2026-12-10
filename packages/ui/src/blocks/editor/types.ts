@@ -1,7 +1,10 @@
 /** The markdown editor's public types: labels, props, the AI selection, picked images. */
 import type { ReactNode } from "react";
+import type { PresenceStackProps } from "../PresenceStack.tsx";
 import type { EditorBlocks } from "./directives.tsx";
 import type { LiveBodyHost } from "./live-body.ts";
+import type { LiveCaret, LiveCaretRange } from "./live-carets.ts";
+import type { BlockViewport } from "./live-viewport.ts";
 
 /** Every word the editor shows; Studio passes them through `useT()`. */
 export interface MarkdownEditorLabels {
@@ -139,4 +142,23 @@ export interface MarkdownEditorProps {
    * reports the markdown as it is. Without it the editor works as before.
    */
   live?: LiveBodyHost;
+  /**
+   * Others in a live body (RFC-0058 phase D6): their carets, selections, the blocks agents work in
+   * and a gutter of who is in which block; the person's own caret and viewport go back to the host.
+   */
+  carets?: LiveCaretsHost;
+}
+
+/** The host of others' carets (Studio's live room). Every word comes from it. */
+export interface LiveCaretsHost {
+  /** Everyone else in the body (a new array when it changes). */
+  members: readonly LiveCaret[];
+  /** The person's caret moved while the editor has focus: its block (when stored) and range. */
+  report(at: { block?: string; range: LiveCaretRange }): void;
+  /** The blocks the person can see changed (`undefined`: none, or the editor is hidden). */
+  viewport(viewport: BlockViewport | undefined): void;
+  /** A gutter row's accessible name ("In this block"). */
+  gutterLabel: string;
+  /** The gutter's "+n" chip's words. */
+  more: PresenceStackProps["more"];
 }

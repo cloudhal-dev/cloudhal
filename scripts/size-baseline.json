@@ -60,9 +60,6 @@
     "apps/studio/src/components/AutomationDialog.tsx::AutomationDialog": {
       "lines": 483
     },
-    "apps/studio/src/components/BodyEditor.tsx::BodyEditor": {
-      "lines": 166
-    },
     "apps/studio/src/components/BuildChat.tsx::BuildChat": {
       "lines": 186
     },

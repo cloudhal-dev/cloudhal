@@ -7,8 +7,11 @@
  *   connection that drops leaves its entry in place, so a reconnect inside the window restores
  *   it without a remove/add flicker.
  * - Agents appear through `touch` from their tool calls, after the policy decision.
- * - The runtime calls `flush` every 50 ms (sending the frames it returns and closing the
- *   connections it names), `takeRollup` to feed the lobby, and wakes at `nextWake`.
+ * - The runtime calls `flush` every 50 ms (sending each person's connection its own frames and
+ *   closing the connections it names), `takeRollup` to feed the lobby, and wakes at `nextWake`.
+ * - Each person's connection gets its own view (phase D6, `presence-views.ts`): full carets only in
+ *   their viewport and the ten nearest, the rest folded into their blocks, at most ten batches a
+ *   second. The room-wide batch (`frames`) is for listening agents, which scope it themselves.
  *
  * Pure and Worker-safe; `now` is injected.
  */
@@ -36,6 +39,7 @@ import {
 } from "./entry.ts";
 import { type FrameProblem, type LiveClaimClientFrame, parseClientFrame } from "./frames.ts";
 import { PERSON_REMOVE_MS, PRESENCE_GAP_MS } from "./limits.ts";
+import { type BlockPlaces, PresenceViews, type ViewerState } from "./presence-views.ts";
 import { type NodeRollup, nodeLevel, RollupSchedule } from "./rollup.ts";
 import { groupByRun, type LiveRun, type PresenceGroups } from "./runs.ts";
 import { type RestoredConn, roomEntry, type SavedRoom, savedEntry } from "./saved.ts";
@@ -47,6 +51,11 @@ export interface PresenceRoomOptions {
   now: () => number;
   /** The room's document version, for `welcome` (phase D's rooms hold a document). */
   version?: () => number | undefined;
+  /**
+   * A live body's top-level blocks (phase D6): which carets each person sees in full. The same
+   * object while the body is unchanged; none while no body is live (every caret is then full).
+   */
+  places?: () => BlockPlaces | undefined;
 }
 
 /** Why a client frame changed nothing. */
@@ -73,7 +82,13 @@ export type ReceiveResult =
   | { ok: false; problem: RoomProblem };
 
 export interface FlushResult {
+  /**
+   * The room-wide batch: every entry that changed, in full. Listening agents get it (they scope it
+   * themselves); people's connections get `views`.
+   */
   frames: LivePresenceDeltaFrame[];
+  /** Each person's connection's own frames (phase D6), by connection; a quiet one is left out. */
+  views: Map<string, LivePresenceDeltaFrame[]>;
   /** Connections silent past the removal window: the runtime closes them. */
   close: string[];
 }
@@ -85,6 +100,8 @@ interface Connection {
   pending?: LivePresenceFrame;
   /** When this connection's last presence frame was applied. */
   applied: number;
+  /** What this connection was sent of the room's presence (phase D6). */
+  view: ViewerState;
 }
 
 export class PresenceRoom {
@@ -97,12 +114,15 @@ export class PresenceRoom {
   readonly #runs = new Map<string, LiveRun>();
   readonly #deltas = new DeltaQueue();
   readonly #rollup = new RollupSchedule();
+  readonly #views: PresenceViews;
 
   constructor(options: PresenceRoomOptions) {
     this.#siteId = options.siteId;
     this.#node = { kind: options.node.kind, id: options.node.id };
     this.#now = options.now;
     this.#version = options.version ?? (() => undefined);
+    const places = options.places ?? (() => undefined);
+    this.#views = new PresenceViews(() => this.presence(), places);
   }
 
   /** The room's `seq`: the last frame it sent. */
@@ -127,7 +147,7 @@ export class PresenceRoom {
   join(connId: string, actor: LiveActor): void {
     const now = this.#now();
     this.leave(connId, { gone: true });
-    this.#conns.set(connId, { actorId: actor.id, heard: now, applied: -Infinity });
+    this.#conns.set(connId, this.#conn(actor.id, now));
     const entry = this.#entries.get(actor.id);
     if (entry && !entry.agent) {
       entry.conns.add(connId);
@@ -191,7 +211,10 @@ export class PresenceRoom {
     if (!parsed.ok) return parsed;
     this.heard(connId);
     const frame = parsed.frame;
-    if (frame.kind === "hello") return { ok: true, reply: this.welcome(frame), hello: frame };
+    if (frame.kind === "hello") {
+      const presence = this.#views.welcome(conn.view);
+      return { ok: true, reply: this.#deltas.welcome(presence, this.#version()), hello: frame };
+    }
     if (frame.kind === "fieldSet") return { ok: true, field: frame };
     if (frame.kind === "patch") return { ok: true, patch: frame };
     if (frame.kind === "steps") return { ok: true, steps: frame };
@@ -292,7 +315,7 @@ export class PresenceRoom {
       entry.conns.add(conn.connId);
       const heard = Math.max(entry.heard, conn.heard ?? -Infinity);
       entry.heard = heard;
-      this.#conns.set(conn.connId, { actorId: conn.actorId, heard, applied: -Infinity });
+      this.#conns.set(conn.connId, this.#conn(conn.actorId, heard));
     }
     // The lobby may have dropped this node while the room was away: push once on wake.
     if (this.#entries.size > 0) this.#rollup.changed();
@@ -310,10 +333,16 @@ export class PresenceRoom {
       } else this.#applyPending(conn, now);
     }
     for (const entry of [...this.#entries.values()]) this.#age(entry, now);
-    return { frames: this.#deltas.flush(), close };
+    const frames = this.#deltas.flush();
+    const viewers = [...this.#conns].map(([id, c]): [string, ViewerState] => [id, c.view]);
+    const views = this.#views.flush(viewers, now, frames, () => this.#deltas.next());
+    return { frames, views, close };
   }
 
-  /** The `welcome` for a client saying `hello`: everyone present now. */
+  /**
+   * A `welcome` of everyone present now, every caret in full (listening agents fold them
+   * themselves); a person's `hello` is answered with their own view instead.
+   */
   welcome(_hello?: LiveHelloFrame): LiveWelcomeFrame {
     return this.#deltas.welcome(this.presence(), this.#version());
   }
@@ -364,6 +393,11 @@ export class PresenceRoom {
       if (conn.pending) consider(conn.applied + PRESENCE_GAP_MS);
       consider(conn.heard + PERSON_REMOVE_MS);
     }
+    const views = this.#views.nextWake(
+      [...this.#conns.values()].map((c) => c.view),
+      now,
+    );
+    if (views !== undefined) consider(views);
     return next;
   }
 
@@ -372,6 +406,7 @@ export class PresenceRoom {
     if (!frame || now - conn.applied < PRESENCE_GAP_MS) return;
     delete conn.pending;
     conn.applied = now;
+    this.#views.viewport(conn.view, frame.viewport);
     const entry = this.#entries.get(conn.actorId);
     if (!entry || entry.agent) return;
     const before = shownActivity(entry);
@@ -414,6 +449,11 @@ export class PresenceRoom {
     );
   }
 
+  /** A connection, its view starting from what the room shows now. */
+  #conn(actorId: string, now: number): Connection {
+    return { actorId, heard: now, applied: -Infinity, view: this.#views.viewer(now) };
+  }
+
   #nodeLocator(): LiveLocator {
     return { siteId: this.#siteId, node: { ...this.#node } };
   }
@@ -426,6 +466,7 @@ export class PresenceRoom {
   #remove(entry: RoomEntry): void {
     if (this.#entries.get(entry.actor.id) !== entry) return;
     this.#entries.delete(entry.actor.id);
+    this.#views.changed();
     this.#deltas.remove({ actorId: entry.actor.id, node: { ...this.#node } });
     this.#rollup.changed();
   }
@@ -436,6 +477,7 @@ export class PresenceRoom {
       if (at !== undefined) entry.since = at;
       this.#rollup.changed();
     }
+    this.#views.changed();
     this.#deltas.upsert({ actorId: entry.actor.id, node: this.#node }, () =>
       this.#entries.get(entry.actor.id) === entry ? presenceOf(entry) : undefined,
     );

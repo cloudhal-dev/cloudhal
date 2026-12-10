@@ -148,6 +148,7 @@ export const messages = {
         "The live room keeps every change and tries to save again, but the last save was refused. Check the body for a block the site can't store.",
       recoverySaved: "The body was saved as recovery revision {rev}",
       recoveryHint: "Its last saves were refused, so the room kept your changes as a revision.",
+      inBlock: "In this block",
     },
     notices: {
       taken_over: "{name} took over your claim",

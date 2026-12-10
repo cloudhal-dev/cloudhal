@@ -98,14 +98,16 @@ describe("WorkspaceRoom", () => {
     const ada = await join(ns, ADA);
     send(ada, { kind: "hello" });
     expect(lastOf(ada, "welcome")).toMatchObject({ seq: 0 });
+    expect(lastOf(ada, "welcome").presence[0]?.actor.name).toBe(ADA.name);
     const bob = await join(ns, BOB);
     await vi.advanceTimersByTimeAsync(60);
+    // Ada's welcome had Ada; her own view of the room (D6) goes on from it.
     const delta = lastOf(ada, "presenceDelta");
-    expect(delta.upsert.map((p) => p.actor.id).sort()).toEqual([ADA.id, BOB.id].sort());
-    expect(delta.upsert[0]?.actor.name).toBe(ADA.name);
+    expect(delta.upsert.map((p) => p.actor.id)).toEqual([BOB.id]);
 
+    // At most one presence batch per person every 100 ms (D6): Bob's move comes in the next.
     send(bob, { kind: "presence", at: at({ field: "title" }), activity: "editing" });
-    await vi.advanceTimersByTimeAsync(60);
+    await vi.advanceTimersByTimeAsync(110);
     expect(lastOf(ada, "presenceDelta").upsert).toMatchObject([
       { actor: { id: BOB.id }, at: { field: "title" }, activity: "editing" },
     ]);
@@ -140,7 +142,7 @@ describe("WorkspaceRoom", () => {
     };
     expect(await touchRoom(ns, touch)).toBe(true);
     expect(await touchRoom(ns, touch)).toBe(true);
-    await vi.advanceTimersByTimeAsync(60);
+    await vi.advanceTimersByTimeAsync(110);
     expect(lastOf(ada, "presenceDelta").upsert).toMatchObject([
       { actor: { id: AGENT.id }, activity: "editing", step: "edit_body · 3 ops" },
     ]);
