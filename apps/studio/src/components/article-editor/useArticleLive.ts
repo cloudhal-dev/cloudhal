@@ -40,7 +40,7 @@ export function useArticleLive(o: {
   onOutside: () => void;
 }): ArticleLive {
   const { site } = o;
-  const body = useArticleBody(o.room, o.canEdit);
+  const body = useArticleBody(o.room, o.canEdit, o.self);
   const doc = useLiveDoc({
     room: o.room,
     self: o.self,

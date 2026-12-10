@@ -116,6 +116,69 @@ html:lang(hi) {
 .ch-md-content .ch-live-refused {
   @apply rounded-md bg-kumo-danger-tint ring-2 ring-kumo-danger;
 }
+
+/* A live body's others (RFC-0058 §8, phase D6). The colours are each person's own, set inline as
+   `--ch-live-color` / `--ch-live-agent` by the editor; everything else is logical, so right-to-left
+   bodies mirror it. */
+.ch-md-editor [data-live-carets] .ch-md-content {
+  padding-inline-end: 3.5rem;
+}
+.ch-md-content .ch-live-caret {
+  position: relative;
+  margin-inline: -1px;
+  border-inline-start: 2px solid var(--ch-live-color);
+  pointer-events: none;
+}
+/* The name flag: the theme's text on a tint of the person's colour, readable in light and dark. */
+.ch-md-content .ch-live-caret-flag {
+  @apply rounded-e-sm px-1 text-xs leading-4 font-medium whitespace-nowrap text-kumo-default;
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: -2px;
+  border-inline-start: 2px solid var(--ch-live-color);
+  background-color: color-mix(in oklab, var(--ch-live-color) 18%, var(--color-kumo-base));
+  user-select: none;
+}
+.ch-md-content .ch-live-selection {
+  background-color: color-mix(in oklab, var(--ch-live-color) 22%, transparent);
+}
+/* The heat strip: how many people are in a block, on its inline-start side. */
+.ch-md-content > [data-ch-heat] {
+  position: relative;
+}
+.ch-md-content > [data-ch-heat]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -0.5rem;
+  inline-size: 3px;
+  border-radius: 2px;
+  pointer-events: none;
+  background-color: color-mix(in oklab, var(--color-kumo-brand) 30%, transparent);
+}
+.ch-md-content > [data-ch-heat="2"]::before {
+  background-color: color-mix(in oklab, var(--color-kumo-brand) 60%, transparent);
+}
+.ch-md-content > [data-ch-heat="3"]::before {
+  background-color: var(--color-kumo-brand);
+}
+/* A block an agent is working in: an outline in the agent's colour that breathes, never typing. */
+.ch-md-content > .ch-live-agent {
+  @apply rounded-md;
+  outline: 2px solid var(--ch-live-agent);
+  outline-offset: 2px;
+  animation: ch-live-agent 1.6s ease-in-out infinite;
+}
+@keyframes ch-live-agent {
+  50% {
+    outline-color: color-mix(in oklab, var(--ch-live-agent) 35%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ch-md-content > .ch-live-agent {
+    animation: none;
+  }
+}
 .ch-md-content p.is-editor-empty:first-child::before {
   @apply pointer-events-none float-left h-0 text-kumo-placeholder;
   content: attr(data-placeholder);

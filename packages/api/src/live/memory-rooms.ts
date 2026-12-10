@@ -174,6 +174,8 @@ class MemoryRoom {
       now,
       // C4b: a page room's `welcome` carries its draft's version.
       version: () => this.#writes?.writes.pages.version,
+      // D6: a live body's blocks decide which carets each person gets in full.
+      places: () => this.#writes?.writes.body.places(),
     });
     this.coord = new Coordination({
       siteId: ref.siteId,
@@ -449,11 +451,15 @@ class MemoryRoom {
 
   #tick(): void {
     const now = this.#now();
-    const { frames, close } = this.core.flush();
+    const { frames, views, close } = this.core.flush();
     const coordination = this.coord.flush();
     const fields = this.#writes?.frames(() => this.core.nextSeq()) ?? [];
-    const texts = [...frames, ...coordination.frames, ...fields].map((f) => JSON.stringify(f));
-    for (const conn of this.conns.values()) for (const text of texts) conn.peer.send(text);
+    const texts = [...coordination.frames, ...fields].map((f) => JSON.stringify(f));
+    // D6: each person's own presence frames first (their `seq`s come before the rest).
+    for (const [connId, conn] of this.conns) {
+      for (const frame of views.get(connId) ?? []) conn.peer.send(JSON.stringify(frame));
+      for (const text of texts) conn.peer.send(text);
+    }
     // D3: the sender's `accepted`, everyone else's `bodySteps`, the body's notices.
     for (const routed of this.#writes?.bodyFrames(() => this.core.nextSeq()) ?? []) {
       const text = JSON.stringify(routed.frame);

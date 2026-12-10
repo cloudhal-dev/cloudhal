@@ -34,6 +34,7 @@ import type {
   LiveLocator,
   LiveNodeKind,
   LivePresence,
+  LiveViewport,
   LiveWorkItem,
 } from "@cloudhal/core-contracts";
 import type { LiveRun } from "@cloudhal/core-ts/live";
@@ -92,8 +93,8 @@ export interface LiveTarget {
   node?: { kind: LiveNodeKind; id: string };
 }
 
-/** Where in the node the person is, below node level (§1's `LiveLocator`). */
-export type LiveFiner = Pick<LiveLocator, "field" | "block" | "pointer">;
+/** Where in the node the person is, below node level (§1's `LiveLocator`; D6 adds `range`). */
+export type LiveFiner = Pick<LiveLocator, "field" | "block" | "pointer" | "range">;
 
 export interface LiveSnapshot {
   status: LiveStatus;
@@ -192,6 +193,8 @@ export class LiveConnection {
   #runsAt = Number.NEGATIVE_INFINITY;
   // Presence (rooms): what the person is doing, what was sent last and when.
   #wanted: { at: LiveFiner; activity: LiveActivity } | undefined;
+  /** The body blocks the person can see (D6): the room sends full carets only near them. */
+  #viewport: LiveViewport | undefined;
   #sent: string | undefined;
   #sentAt = Number.NEGATIVE_INFINITY;
   #pausedUntil = 0;
@@ -288,6 +291,17 @@ export class LiveConnection {
   report(at: LiveFiner, activity: LiveActivity): void {
     if (!this.isRoom) return;
     this.#wanted = { at, activity };
+    this.#sendPresence();
+  }
+
+  /**
+   * The body blocks the person can see (phase D6), sent with their presence; `undefined` when no
+   * body is on screen (the room then sends every caret).
+   */
+  view(viewport: LiveViewport | undefined): void {
+    if (!this.isRoom) return;
+    if (this.#viewport?.from === viewport?.from && this.#viewport?.to === viewport?.to) return;
+    this.#viewport = viewport;
     this.#sendPresence();
   }
 
@@ -609,7 +623,7 @@ export class LiveConnection {
 
   #sendPresence(): void {
     if (!this.isRoom || this.#status !== "live") return;
-    if (!this.#wanted && !this.#idle) return;
+    if (!this.#wanted && !this.#idle && !this.#viewport) return;
     const now = Date.now();
     const wait = Math.max(this.#sentAt + PRESENCE_GAP_MS - now, this.#pausedUntil - now);
     if (wait > 0) {
@@ -622,6 +636,7 @@ export class LiveConnection {
       kind: "presence",
       at: { siteId: this.#target.siteId, node, ...(this.#wanted?.at ?? {}) },
       activity: this.#idle ? "idle" : (this.#wanted?.activity ?? "viewing"),
+      ...(this.#viewport ? { viewport: this.#viewport } : {}),
     };
     const text = JSON.stringify(frame);
     if (text === this.#sent) return;
