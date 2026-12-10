@@ -130,7 +130,8 @@
     "saveRefusedTitle": "Gövde kaydedilmiyor",
     "saveRefused": "Canlı oda her değişikliği tutuyor ve yeniden kaydetmeyi deniyor, ancak son kayıt reddedildi. Gövdede sitenin saklayamadığı bir blok olup olmadığına bak.",
     "recoverySaved": "Gövde {rev} numaralı kurtarma revizyonu olarak kaydedildi",
-    "recoveryHint": "Son kayıtları reddedildiği için oda değişikliklerini bir revizyon olarak tuttu."
+    "recoveryHint": "Son kayıtları reddedildiği için oda değişikliklerini bir revizyon olarak tuttu.",
+    "inBlock": "Bu blokta"
   },
   "notices": {
     "taken_over": "{name} sahiplenmeni devraldı",

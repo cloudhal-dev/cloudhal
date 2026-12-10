@@ -130,7 +130,8 @@
     "saveRefusedTitle": "Der Inhalt wird nicht gespeichert",
     "saveRefused": "Der Live-Raum behält jede Änderung und versucht erneut zu speichern, aber das letzte Speichern wurde abgelehnt. Prüfe den Inhalt auf einen Block, den die Website nicht speichern kann.",
     "recoverySaved": "Der Inhalt wurde als Wiederherstellungsrevision {rev} gespeichert",
-    "recoveryHint": "Die letzten Speicherversuche wurden abgelehnt, deshalb hat der Raum deine Änderungen als Revision behalten."
+    "recoveryHint": "Die letzten Speicherversuche wurden abgelehnt, deshalb hat der Raum deine Änderungen als Revision behalten.",
+    "inBlock": "In diesem Block"
   },
   "notices": {
     "taken_over": "{name} hat deinen Claim übernommen",

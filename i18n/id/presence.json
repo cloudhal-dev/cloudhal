@@ -130,7 +130,8 @@
     "saveRefusedTitle": "Isi tidak sedang disimpan",
     "saveRefused": "Ruang langsung menyimpan setiap perubahan dan mencoba menyimpan lagi, tetapi penyimpanan terakhir ditolak. Periksa apakah isi memiliki blok yang tidak dapat disimpan situs.",
     "recoverySaved": "Isi disimpan sebagai revisi pemulihan {rev}",
-    "recoveryHint": "Penyimpanan terakhirnya ditolak, jadi ruang menyimpan perubahanmu sebagai revisi."
+    "recoveryHint": "Penyimpanan terakhirnya ditolak, jadi ruang menyimpan perubahanmu sebagai revisi.",
+    "inBlock": "Di blok ini"
   },
   "notices": {
     "taken_over": "{name} mengambil alih klaimmu",

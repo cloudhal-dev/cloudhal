@@ -15043,6 +15043,9 @@
   "presence.body.recoveryHint": {
     "en": "Its last saves were refused, so the room kept your changes as a revision."
   },
+  "presence.body.inBlock": {
+    "en": "In this block"
+  },
   "presence.notices.taken_over": {
     "en": "{name} took over your claim"
   },

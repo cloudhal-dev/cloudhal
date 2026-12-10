@@ -130,7 +130,8 @@
     "saveRefusedTitle": "Il corpo non viene salvato",
     "saveRefused": "La stanza live mantiene ogni modifica e riprova a salvare, ma l’ultimo salvataggio è stato rifiutato. Controlla se il corpo contiene un blocco che il sito non può memorizzare.",
     "recoverySaved": "Il corpo è stato salvato come revisione di recupero {rev}",
-    "recoveryHint": "I suoi ultimi salvataggi sono stati rifiutati, quindi la stanza ha conservato le tue modifiche come revisione."
+    "recoveryHint": "I suoi ultimi salvataggi sono stati rifiutati, quindi la stanza ha conservato le tue modifiche come revisione.",
+    "inBlock": "In questo blocco"
   },
   "notices": {
     "taken_over": "{name} ha rilevato la tua prenotazione",

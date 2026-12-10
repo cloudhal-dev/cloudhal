@@ -130,7 +130,8 @@
     "saveRefusedTitle": "De hoofdtekst wordt niet opgeslagen",
     "saveRefused": "De liveruimte bewaart elke wijziging en probeert opnieuw op te slaan, maar de laatste opslag is geweigerd. Controleer of de hoofdtekst een blok bevat dat de site niet kan opslaan.",
     "recoverySaved": "De hoofdtekst is opgeslagen als herstelrevisie {rev}",
-    "recoveryHint": "De laatste opslagpogingen zijn geweigerd, dus de ruimte heeft je wijzigingen als revisie bewaard."
+    "recoveryHint": "De laatste opslagpogingen zijn geweigerd, dus de ruimte heeft je wijzigingen als revisie bewaard.",
+    "inBlock": "In dit blok"
   },
   "notices": {
     "taken_over": "{name} heeft je claim overgenomen",

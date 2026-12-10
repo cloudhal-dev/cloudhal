@@ -130,7 +130,8 @@
     "saveRefusedTitle": "O corpo não está sendo salvo",
     "saveRefused": "A sala ao vivo mantém cada alteração e tenta salvar de novo, mas o último salvamento foi recusado. Verifique se o corpo tem um bloco que o site não consegue armazenar.",
     "recoverySaved": "O corpo foi salvo como revisão de recuperação {rev}",
-    "recoveryHint": "Os últimos salvamentos foram recusados, então a sala manteve suas alterações como uma revisão."
+    "recoveryHint": "Os últimos salvamentos foram recusados, então a sala manteve suas alterações como uma revisão.",
+    "inBlock": "Neste bloco"
   },
   "notices": {
     "taken_over": "{name} assumiu sua reserva",

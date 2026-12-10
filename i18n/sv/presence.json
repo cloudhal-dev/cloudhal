@@ -130,7 +130,8 @@
     "saveRefusedTitle": "Brödtexten sparas inte",
     "saveRefused": "Liverummet behåller varje ändring och försöker spara igen, men den senaste sparningen nekades. Kontrollera om brödtexten har ett block som webbplatsen inte kan lagra.",
     "recoverySaved": "Brödtexten sparades som återställningsrevision {rev}",
-    "recoveryHint": "De senaste sparningarna nekades, så rummet behöll dina ändringar som en revision."
+    "recoveryHint": "De senaste sparningarna nekades, så rummet behöll dina ändringar som en revision.",
+    "inBlock": "I det här blocket"
   },
   "notices": {
     "taken_over": "{name} tog över ditt anspråk",

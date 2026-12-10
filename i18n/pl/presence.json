@@ -130,7 +130,8 @@
     "saveRefusedTitle": "Treść nie jest zapisywana",
     "saveRefused": "Pokój na żywo zachowuje każdą zmianę i próbuje zapisać ponownie, ale ostatni zapis został odrzucony. Sprawdź, czy w treści nie ma bloku, którego witryna nie może przechować.",
     "recoverySaved": "Treść zapisano jako wersję odzyskiwania {rev}",
-    "recoveryHint": "Ostatnie zapisy zostały odrzucone, więc pokój zachował twoje zmiany jako wersję."
+    "recoveryHint": "Ostatnie zapisy zostały odrzucone, więc pokój zachował twoje zmiany jako wersję.",
+    "inBlock": "W tym bloku"
   },
   "notices": {
     "taken_over": "Twoja rezerwacja została przejęta przez: {name}",

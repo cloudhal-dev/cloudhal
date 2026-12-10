@@ -130,7 +130,8 @@
     "saveRefusedTitle": "Le corps n’est pas enregistré",
     "saveRefused": "La salle en direct conserve chaque modification et réessaie d’enregistrer, mais le dernier enregistrement a été refusé. Vérifie si le corps contient un bloc que le site ne peut pas stocker.",
     "recoverySaved": "Le corps a été enregistré comme révision de récupération {rev}",
-    "recoveryHint": "Ses derniers enregistrements ont été refusés, la salle a donc conservé tes modifications dans une révision."
+    "recoveryHint": "Ses derniers enregistrements ont été refusés, la salle a donc conservé tes modifications dans une révision.",
+    "inBlock": "Dans ce bloc"
   },
   "notices": {
     "taken_over": "{name} a repris votre réservation",
