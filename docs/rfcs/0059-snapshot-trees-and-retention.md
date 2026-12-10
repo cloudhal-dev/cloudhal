@@ -5,6 +5,7 @@
 - Amends: RFC-0001 (the snapshot's ref list), RFC-0010 / ADR-0024 (render bundles), RFC-0039 (archive format). Closes RFC-0004 §4.5 and open question 9 (retention, deferred there).
 - Related:
   - #638, a user's report with benchmarks on the 0.13.0 packages; its §4 constraints and §5 questions are answered in §1–§6 and §"Open questions" here.
+  - Cloudflare docs read on 2026-12-11: [Durable Objects limits](https://developers.cloudflare.com/durable-objects/platform/limits/), [SQLite storage API and PITR](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/), [Durable Object facets](https://developers.cloudflare.com/dynamic-workers/usage/durable-object-facets/).
   - RFC-0045 (purge budgets), RFC-0058 / ADR-0059 (snapshots per session segment), RFC-0047 (self-host on workerd), RFC-0042 (list values).
 - Code read (`origin/main` at `190f4d9d`, 2026-12-11):
   - `packages/core-contracts/schemas/snapshot.schema.json`;
@@ -13,6 +14,7 @@
   - `packages/mcp-server/src/common.ts:430-456`, `content-shared.ts`, `publish-tools.ts`, `live-room-segment.ts`;
   - `packages/api/src/routes/snapshots.ts`, `own.ts`;
   - `packages/cli/src/archive/manifest.ts`, `commands/archive-bundle.ts`, `selfhost/bundle-expiry.ts`;
+  - `packages/storage/src/sql/do-sqlite.ts`, `packages/cloudflare/src/playground-site.ts`, `site-lobby.ts`, `packages/cli/src/selfhost/workerd-config.ts` (phase 4);
   - `packages/storage/migrations/0001_init.ts`, `0013_media.ts`, `0021_search.ts`, `0041_node_history.ts`.
 
 ## Summary
@@ -21,6 +23,7 @@ A snapshot stores the ref list of the whole site (`{id, kind, rev, hash}` for ev
 1. **Ref trees:** a snapshot points at a manifest of 256 content-addressed buckets keyed by `sha256(nodeId)`; one edit writes one bucket.
 2. **Lazy bodies:** the Site Worker loads a per-bucket metadata index and reads bodies by hash when a route needs them; small sites keep today's full load.
 3. **Retention:** mark and sweep of unreachable buckets, packs, bodies and media, and an opt-in squash of old agent snapshots that keeps every snapshot's header.
+4. **A history object per site:** on Cloudflare and self-host, each site's history moves out of the shared D1 database into its own Durable Object. The object orders the site's snapshots, records only what changed and runs the site's jobs. The Site Worker never calls it.
 
 ## Motivation
 
@@ -32,6 +35,7 @@ A snapshot stores the ref list of the whole site (`{id, kind, rev, hash}` for ev
   - Every request on a cold isolate starts the full load, not only page renders: health, media and `search.json` reach it through `persistBundle`, `publicSite()` and `nextGate()` (`resolver.ts:211`, `runtime-workerd.ts:187-194,392`).
   - Render bundles are cut by position in the id-sorted list (`bundles.ts:35-36`), so one new node shifts every later shard. No shard is reused across snapshots, and each publish rewrites them all.
 - **Nothing is collected.** Snapshots are deleted only with the whole site; `nodes/<hash>.json` is never deleted (`site-delete.ts:9-10`); every blob any snapshot captured stays a media GC root forever (`snapshot_blobs`, one row per snapshot × asset).
+- **One database for every site.** On Cloudflare, every site of a deployment keeps its history in one D1 database. That database runs one query at a time, stops at 10 GB (500 MB on Free), and its Time Travel restores every site at once. On self-host, D1 is itself a single Durable Object (`selfhost/workerd-config.ts:86`).
 - **History is coarse.** Diffs and rollback targets parse whole snapshots; three migrations parse up to 1,000 full snapshots to filter on one metadata key (`tags-migration.ts:82`, `media-import.ts:263`, `fields-operations/state.ts:56`); release recovery runs `json_extract` over every snapshot body (`release-apply.ts:170`). There is no way to revert one entry.
 
 Who is affected: every site past a few hundred long posts on Cloudflare, every self-host past a few thousand, and every agent-heavy workflow (RFC-0058's target of tens to hundreds of agents multiplies writes, and RFC-0058's per-segment snapshots reduce their count but not their size).
@@ -245,7 +249,49 @@ Phase 1b ships a migration that adds the tables and columns, and a **backfill jo
 
 `bytes` for old refs comes from the body length; the backfill reads each distinct hash once per site (bounded by the store's existing body reads), and caches lengths in a temporary table.
 
-### 7. Limits
+### 7. A history object per site (phase 4)
+
+Phases 1–3 keep a site's history in the deployment's D1 database, beside every other site's. Phase 4 moves each site's history into its own SQLite-backed Durable Object:
+- **The class:** `SiteHistory`, created with `idFromName(siteId)`, on Cloudflare and on self-host (workerd).
+- **Node:** `cloudhal studio` and local runs keep history in their SQLite file.
+- **The code is the same:** the history tables run on `SqlDriver`. `DoSqliteDriver` already runs a whole `SiteGraphStore` inside the playground's `PlaygroundSite` object (RFC-0036), with batches in `transactionSync` and the batch-only rule kept (ADR-0002).
+
+| Moves into the object | Stays where it is |
+|---|---|
+| snapshot headers, `snapshot_buckets`, `node_history`, `bucket_blobs`, the sweep's marks | in D1: the site row with the published pointer (`published_snapshot_id`, `published_root`), the working copy, search, comments, auth, audit |
+| | in R2: node bodies, render and index packs |
+
+**What the object adds:**
+1. **Order.** Snapshot writes of one site are serialized, so a snapshot's parent is always the latest snapshot and `parentId` becomes a true chain. Today two creates can record the same parent (§1.3).
+2. **Writes proportional to the change.** Snapshot creation no longer reads all N refs (≈9 ms at 10k nodes today, growing with N). It works from a dirty set instead:
+   - Node writers add `(node_id, hash)` to `site_dirty` in their own D1 batch; a deletion is recorded with a null hash.
+   - `SiteHistory.record(input)` receives only the dirty refs and patches the latest tree.
+   - The caller then deletes the rows it sent, each guarded on its hash, so a node written again in between stays dirty.
+   - A failed call leaves the rows for the next snapshot. A repeated call records an identical tree, which the object skips.
+   - A weekly reconcile on the object's alarm compares the working copy with the latest tree, bucket by bucket, and heals any drift.
+   - Publish with holds and release apply compose from trees the object already holds (§1.4).
+3. **Its own jobs.** The backfill (§6), the sweep (§4.1) and squash (§4.4) run on the object's alarm, one site at a time, instead of a cron that walks every site inside one invocation's budget.
+4. **Recovery per site.** SQLite-backed objects keep 30 days of point-in-time recovery (`getBookmarkForTime`, `onNextSessionRestoreBookmark`). One site's history can be restored without touching other sites, which D1's Time Travel cannot do. This is the safety net under the sweep and squash: a step in the operations runbook, not a Studio feature.
+5. **Room.**
+   - Storage: 10 GB per site on Workers Paid; 1 GB per object and 5 GB per account on Free.
+   - Value size: up to 8 MB, against D1's 2 MB.
+   - Throughput: a soft limit of 1,000 requests a second per site, instead of one queue for the whole deployment.
+
+**What the object does not do.** The Site Worker has no binding to it and never calls it (invariant 1). An object lives in one place: global readers would pay a round trip to it, and the site would depend on it. At publish, the admin Worker writes the manifest and packs to R2 and the pointer to D1, as in phases 2–3.
+
+**Costs and risks.**
+- **Latency:** each snapshot write becomes a D1 batch plus one call to the object. The object is created near its first caller, so an admin Worker in another region pays a round trip.
+- **Billing:** requests, duration and storage of Durable Objects have their own price list. They are measured beside D1 with #638's harness before phase 4 ships.
+- **The move:** each site's object copies its rows from D1 on its alarm. The rows are content-addressed, so the copy can be repeated safely. When the copy is done, a flag on the site row (`history: "object"`) switches reads and writes to the object; until then the D1 tables stay authoritative.
+
+**Facets.** Durable Object facets are child objects with their own SQLite database, loaded through the Worker Loader. They do not fit here, for three reasons:
+- They exist to give dynamically loaded code its own database. History is Cloudhal's own code, and a plain class per site is simpler.
+- A facet's database is stored as part of its parent object, so facets add no room.
+- They need the Worker Loader binding of Dynamic Workers, which Cloudhal cannot assume on every plan or on self-host today.
+
+A later fit is agent-written site code that needs its own storage. That needs its own RFC.
+
+### 8. Limits
 
 | Constant | Value | Why |
 |---|---|---|
@@ -255,8 +301,9 @@ Phase 1b ships a migration that adds the tables and columns, and a **backfill jo
 | `BODY_CACHE_BYTES` | 16 MB per isolate | an eighth of the 128 MB isolate |
 | `GC_GRACE` | 24 h | as for media |
 | `BACKFILL_ROWS`, `GC_MAX_OBJECTS` | 500, 5,000 per run (starting values) | sized for the free plan's per-invocation query and CPU limits; measured and tuned in 1b and 3a |
+| `HISTORY_OBJECT_WARN` | 80% of the object's storage limit | `databaseSize` past it raises a site warning and suggests squash; a write past the limit fails with `SQLITE_FULL` and is answered `history_full` (507) |
 
-### 8. Rollout
+### 9. Rollout
 
 | Phase | What | Contract change |
 |---|---|---|
@@ -267,10 +314,11 @@ Phase 1b ships a migration that adds the tables and columns, and a **backfill jo
 | 2b | Index packs, lazy bodies, hash-keyed body cache, no load for health/media/`search.json` | none |
 | 3a | Mark and sweep, `bucket_blobs`, site-keyed bodies | none |
 | 3b | Opt-in squash | `Site.history` (additive, optional) |
+| 4 | `SiteHistory` per site on Cloudflare and self-host: the dirty set, the move, jobs on the object's alarm | none |
 
 - 1a and 1b can ship in one minor; 1c starts the one-minor window for v1 responses and `@1` export.
-- 2 and 3 are independent once 1b lands.
-- Each phase has its own issue under #646 and an ADR for the decisions it carries (bucketing and storage in 1b, the contract in 1c, lazy bodies in 2b, retention in 3a).
+- 2 and 3 are independent once 1b lands. Phase 4 needs 1b (trees) and is best after 3a, so the sweep moves with the data.
+- Each phase has its own issue under #646 and an ADR for the decisions it carries (bucketing and storage in 1b, the contract in 1c, lazy bodies in 2b, retention in 3a, the history object in 4).
 
 **Success criteria** (#638 §6, measured with #638's harness on the same machine and on workerd):
 
@@ -280,6 +328,7 @@ Phase 1b ships a migration that adds the tables and columns, and a **backfill jo
 | D1 rows read with bodies per agent write | N (0.13) / changed only (phase 0) | changed only |
 | Cold Site Worker heap at 10k posts | refused | ≤ 32 MB |
 | Snapshot storage after 10k writes at N = 3k | ≈4 GB | ≤ 200 MB |
+| Refs read per snapshot write at N = 30k | 30k (refs-only, phase 0) | changed only (phase 4) |
 | Free-plan admin Worker in a 500-write import | 1102s seen at 158 writes | none |
 
 ## Alternatives considered
@@ -291,6 +340,8 @@ Phase 1b ships a migration that adds the tables and columns, and a **backfill jo
 | Prolly tree / HAMT with content-defined boundaries | balanced at any size | more code, harder to reason about and to debug by hand; no gain below a million nodes | fixed 256 with a second level covers the range |
 | Buckets in R2 | cheaper storage | not in the snapshot's batch (orphans or dangling roots), an extra GET on every read | D1 keeps the batch atomic and buckets are small |
 | Keep position bundles, add an index | smaller change | shards still shift on every insert and are rewritten on every publish | packs per bucket are reused |
+| The whole site store in a Durable Object per site now (working copy, search, comments) | one object per site for everything | moves auth, search (FTS5), comments and cross-site lists; a far larger change than this RFC | history first (§7); the rest only with its own RFC |
+| History objects built on facets | one supervisor per site, one database per epoch | needs the Worker Loader; facets share the parent's storage; buckets are shared across epochs, so deleting an epoch is not safe | §7, "Facets" |
 | Snapshot only on publish | far fewer rows | loses per-write undo and agent provenance (RFC-0001) | not the product |
 | Delete old snapshots by age | simple | breaks audit links and rollback targets silently | squash keeps headers |
 
@@ -299,7 +350,10 @@ Phase 1b ships a migration that adds the tables and columns, and a **backfill jo
 - **Schemas:** Snapshot `schemaVersion` 2 (§5.1) with both versions' fixtures; `Site.history` additive in 3b. Site bundle and archive `@2`, readers keep `@1`.
 - **Storage:** new tables and columns in 1b and 3a; the backfill (§6) is resumable and budgeted; readers accept both row shapes until it is done. `snapshot_blobs` stays readable until 3a's backfill has written `bucket_blobs`, then is dropped in the next minor.
 - **API:** v1 snapshot responses for one minor behind `?include=nodes` and `export --format @1`; MCP outputs already omit nodes.
-- **Self-host:** the same migrations and jobs; the bundle sweep (#643) is replaced by the object sweep in 3a.
+- **Self-host:** the same migrations and jobs; the bundle sweep (#643) is replaced by the object sweep in 3a. Phase 4's `SiteHistory` objects get constant `uniqueKey`s like every other self-host object (RFC-0047 §2), and their SQLite files live on the same volume.
+- **History object (phase 4):**
+  - Each site moves on its own, behind the site row's `history` flag, and the D1 tables stay authoritative until that flag flips.
+  - Flipping the flag back returns a site to D1; snapshots written in the object meanwhile are copied back the same way.
 - **Rollback of the rollout:** 1a and 2 are pure refactors behind interfaces. In 1b, the header keeps every field but `nodes`, and `nodes(id)` rebuilds the list from the tree, so a release that still expects inline lists can be served by a one-off "materialise" job (kept in the CLI until 1c ships).
 
 ## Security & policy impact
@@ -308,6 +362,7 @@ Phase 1b ships a migration that adds the tables and columns, and a **backfill jo
 - Tree objects, packs and bodies stay site-scoped; the Site Worker still reads only published objects and one pointer (invariant 1).
 - GC is the new risk: it deletes bytes. It only deletes what no root reaches after a 24 h grace, with a two-step `deleting` state and leases, and takedowns (`purgeBlob`) keep their own path. The sweep's roots include pending approvals and pinned releases, so nothing a person is about to approve disappears.
 - Squash never touches snapshots named by approvals, releases or labels, and keeps every header, so the audit trail stays complete.
+- `SiteHistory` is bound only to the admin Worker (and `cloudhal studio`/self-host's admin), never to the Site Worker. Its id comes from the site id the caller is already authorised for, so one site's history cannot be reached from another.
 
 ## Open questions
 
@@ -319,6 +374,8 @@ Phase 1b ships a migration that adds the tables and columns, and a **backfill jo
 6. **Retention default:** keep everything, or squash agent snapshots after 30 days? *Recommend:* keep everything; squash is opt-in per site.
 7. **Old global bodies:** move them under site keys, or leave them forever? *Recommend:* leave them; offer `cloudhal gc --move-bodies`.
 8. **`stateHash` as a working-tree root:** now or later? *Recommend:* later, in its own RFC; approvals do not depend on snapshots today.
+9. **The history object:** in phase 1b straight away, or as phase 4? *Recommend:* phase 4. Phase 1b ships everywhere, Node included, and fixes the storage growth on its own. Phase 4 is then a repeatable per-site copy of content-addressed rows, behind a flag.
+10. **Facets:** use them for history? *Recommend:* no (§7). Revisit them for agent-written site code in its own RFC.
 
 ## Checks
 
@@ -330,3 +387,5 @@ Phase 1b ships a migration that adds the tables and columns, and a **backfill jo
 - Without the `$defs` move in §5.1, typify duplicates `Reason` and `Label` per variant.
 
 **Before phase 1b:** #638's harness extended with a tree writer, to confirm the §1.3 and §3 tables on Node and on workerd.
+
+**Before phase 4:** the same harness with `SiteHistory` on workerd. It measures four things against D1: the added call per snapshot write, the dirty set under concurrent writers, a move of 10k snapshots, and the Durable Object bill.
