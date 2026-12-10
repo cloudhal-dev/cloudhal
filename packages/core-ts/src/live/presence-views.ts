@@ -11,9 +11,14 @@
  *   carry nothing to fold and go out as they are.
  * - **Generous when unsure**: a viewer that names no viewport, a viewport whose blocks the room
  *   cannot find, or a room with no live body (no `BlockPlaces`) gets every caret, as before.
- * - **Coalesced per viewer**: a connection is sent at most one batch every `PRESENCE_GAP_MS` (10
- *   a second), however many people move; what changed meanwhile goes out in its next batch, each
- *   entry once, as it is then. A batch over `FRAME_ITEMS` entries is split into frames.
+ * - **Coalesced per viewer** in a live body: a connection is sent at most one batch every
+ *   `PRESENCE_GAP_MS` (10 a second; RFC-0058 §8 is the body editor's interest filtering).
+ * - **Elsewhere, the room's own batch**: a room without a live body (a page, or an entry below
+ *   `bodies`) sends every 50 ms flush, as before D6. Phase B's people latency gate (§11a, p95
+ *   under 150 ms) is measured there, and a 100 ms cadence under agents' constant churn adds up
+ *   to 100 ms to every person's move.
+ * - Either way, what changed meanwhile goes out in the viewer's next batch, each entry once, as it
+ *   is then. A batch over `FRAME_ITEMS` entries is split into frames.
  * - **Diffs, not echoes**: each connection remembers what it was last sent of every entry (as
  *   JSON), so a batch carries only what changed in that connection's view. A connection starts
  *   from what the room shows when it joins (so it hears what changes after, as every connection
@@ -41,6 +46,9 @@ export interface BlockPlaces {
   /** The top-level block at document position `pos`: its index, and its id if it has one. */
   at(pos: number): { index: number; id?: string } | undefined;
 }
+
+/** How long a viewer waits between batches: 100 ms in a live body, else the room's own batch. */
+const gapOf = (places: BlockPlaces | undefined): number => (places ? PRESENCE_GAP_MS : 0);
 
 /** What one connection was sent, and when. */
 export interface ViewerState {
@@ -236,8 +244,8 @@ export class PresenceViews {
     };
     let shapes: Shapes | undefined;
     for (const [connId, viewer] of viewers) {
-      if (now - viewer.sentAt < PRESENCE_GAP_MS) continue;
       shapes ??= this.#current();
+      if (now - viewer.sentAt < gapOf(shapes.places)) continue;
       if (viewer.seen === shapes.token && !viewer.moved) continue;
       viewer.seen = shapes.token;
       viewer.moved = false;
@@ -254,11 +262,14 @@ export class PresenceViews {
    * whatever changed it already asked the runtime for the next batch.
    */
   nextWake(viewers: Iterable<ViewerState>, now: number): number | undefined {
+    const gap = gapOf(this.#places());
+    // No gap: whatever changed already asked the runtime for the next batch.
+    if (gap === 0) return undefined;
     let next: number | undefined;
     for (const viewer of viewers) {
       // The body's places may have moved without a token: a flush finds out then.
       if (viewer.seen === this.#token && !viewer.moved) continue;
-      const at = viewer.sentAt + PRESENCE_GAP_MS;
+      const at = viewer.sentAt + gap;
       if (at > now && (next === undefined || at < next)) next = at;
     }
     return next;

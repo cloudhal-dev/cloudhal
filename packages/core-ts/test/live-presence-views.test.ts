@@ -175,6 +175,24 @@ describe("PresenceRoom: viewport-filtered carets (D6)", () => {
     expect(later.frames).toEqual([]);
   });
 
+  it("keeps the room's 50 ms batch where no body is live (phase B's latency gate)", () => {
+    const c = clock();
+    const r = bodyRoom(c, null);
+    r.join("v", person(user(0)));
+    r.join("a", person(user(1)));
+    r.join("b", person(user(2)));
+    r.flush();
+    c.advance(PRESENCE_GAP_MS);
+    say(r, "a", at({ field: "title" }));
+    expect(r.flush().views.get("v")?.[0]?.upsert.map((p) => p.actor.id)).toEqual([user(1)]);
+    // 50 ms later b moves: the viewer hears it in this flush, not 100 ms after the last.
+    c.advance(50);
+    say(r, "b", at({ field: "summary" }));
+    expect(r.flush().views.get("v")?.[0]?.upsert.map((p) => p.actor.id)).toEqual([user(2)]);
+    r.takeRollup();
+    expect(r.nextWake()).not.toBe(c.now() + 50);
+  });
+
   it("answers a person's hello with their own view, and goes on from it", () => {
     const c = clock();
     const r = bodyRoom(c);

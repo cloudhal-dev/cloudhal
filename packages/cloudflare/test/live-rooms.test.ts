@@ -105,9 +105,9 @@ describe("WorkspaceRoom", () => {
     const delta = lastOf(ada, "presenceDelta");
     expect(delta.upsert.map((p) => p.actor.id)).toEqual([BOB.id]);
 
-    // At most one presence batch per person every 100 ms (D6): Bob's move comes in the next.
+    // No live body here: Bob's move comes in the room's next 50 ms batch (D6's 100 ms is bodies').
     send(bob, { kind: "presence", at: at({ field: "title" }), activity: "editing" });
-    await vi.advanceTimersByTimeAsync(110);
+    await vi.advanceTimersByTimeAsync(60);
     expect(lastOf(ada, "presenceDelta").upsert).toMatchObject([
       { actor: { id: BOB.id }, at: { field: "title" }, activity: "editing" },
     ]);
@@ -142,7 +142,7 @@ describe("WorkspaceRoom", () => {
     };
     expect(await touchRoom(ns, touch)).toBe(true);
     expect(await touchRoom(ns, touch)).toBe(true);
-    await vi.advanceTimersByTimeAsync(110);
+    await vi.advanceTimersByTimeAsync(60);
     expect(lastOf(ada, "presenceDelta").upsert).toMatchObject([
       { actor: { id: AGENT.id }, activity: "editing", step: "edit_body · 3 ops" },
     ]);
