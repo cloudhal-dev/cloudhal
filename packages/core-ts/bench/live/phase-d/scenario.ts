@@ -127,6 +127,11 @@ export async function phaseDGate(t: BodyGateTarget, options: PhaseDOptions): Pro
   agent.finish();
   await wait("the agent's release", () => !agent.busy);
   await drain(people, wait);
+  // Every person is answered; the observer may still be hearing the last steps, as in the crowd
+  // (`crowd.ts`), so gate 1 compares replicas at one version (#694).
+  await wait("the observer caught up", () =>
+    people.every((p) => p.client?.version === observer.history?.version),
+  );
   await wait("the last checkpoint", () => saved(ledger, observer));
   for (const p of people) p.close();
   const late = await lateWelcome(t, wait);

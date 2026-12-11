@@ -17,7 +17,8 @@ name: Live spike (RFC-0058)
 # phase-d) on Node rooms and on workerd; the measurement jobs run the crowd on a live body in the
 # real room (`bodyCrowd40`) and person-to-person presence there, alone and beside 100 agents
 # (`bodyPresence`, `bodyPresenceAgents`). The crowd's latency is reported, never judged; body
-# presence's p95 is judged under 250 ms (the 100 ms cadence plus 150 ms, #634).
+# presence's p95 is judged under 250 ms on the cluster (the 100 ms cadence plus 150 ms, #634) and
+# reported on Miniflare (#694).
 # #605: the cluster runs phaseB200 three times and judges people's p95 on the median. Nightly
 # only, the cluster repeats crowd40 and bodyCrowd40 three times after an idle-room canary
 # (`LIVE_REPEAT_CROWD`, bistability.ts) and both jobs add presence with 40 viewers

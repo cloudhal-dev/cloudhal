@@ -166,7 +166,7 @@ export class PageEngine {
           "page",
           next,
           page.rev,
-          and(pageGuard(this.#ctx, next), refs.guard, siteGuard, linked),
+          and(pageGuard(this.#ctx, next), refs.guard, siteGuard, linked, options.guard),
         ),
         "page",
         key,
@@ -187,7 +187,7 @@ export class PageEngine {
       "page",
       stored,
       next,
-      and(pageGuard(this.#ctx, next), refs.guard, siteGuard, linked),
+      and(pageGuard(this.#ctx, next), refs.guard, siteGuard, linked, options.guard),
     );
     batch.append(...extra);
     await plan.emit(batch);
