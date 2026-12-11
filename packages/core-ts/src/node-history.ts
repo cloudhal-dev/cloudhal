@@ -46,8 +46,15 @@ SELECT ?, json_extract(value, '$[0]'), ?, json_extract(value, '$[1]'), json_extr
   json_extract(value, '$[3]'), json_extract(value, '$[4]'), ?, ?, ?
 FROM json_each(?)`;
 
-/** The statements that record `snapshot`'s diff against its parent; none when nothing changed. */
-export function nodeHistoryStatements(snapshot: Snapshot, diff: SnapshotDiff): SqlStatement[] {
+/**
+ * The statements that record `snapshot`'s diff against its parent; none when nothing changed. With
+ * `guard`, each row lands only when it holds (release apply guards on the site's new hash).
+ */
+export function nodeHistoryStatements(
+  snapshot: Snapshot,
+  diff: SnapshotDiff,
+  guard?: SqlStatement,
+): SqlStatement[] {
   const rows: Row[] = [
     ...diff.added.map((r): Row => [r.id, r.kind, "added", r.rev, r.hash]),
     ...diff.changed.map(({ after: r }): Row => [r.id, r.kind, "changed", r.rev, r.hash]),
@@ -60,7 +67,7 @@ export function nodeHistoryStatements(snapshot: Snapshot, diff: SnapshotDiff): S
   const flush = () => {
     if (chunk.length === 0) return;
     statements.push({
-      sql: INSERT,
+      sql: guard ? `${INSERT} WHERE ${guard.sql}` : INSERT,
       params: [
         snapshot.siteId,
         snapshot.id,
@@ -68,6 +75,7 @@ export function nodeHistoryStatements(snapshot: Snapshot, diff: SnapshotDiff): S
         actor,
         snapshot.createdAt,
         `[${chunk.join(",")}]`,
+        ...(guard?.params ?? []),
       ],
     });
     chunk = [];

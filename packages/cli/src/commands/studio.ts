@@ -9,7 +9,12 @@ import {
   oauthRegistrationFrom,
 } from "@cloudhal/api/auth";
 import { CLIENT_ADDRESS_HEADER, nodeLive, serveNode } from "@cloudhal/api/node";
-import { type LiveObserver, LiveObserverSlot, type SiteGraphStore } from "@cloudhal/core-ts";
+import {
+  backfillSnapshotTrees,
+  type LiveObserver,
+  LiveObserverSlot,
+  type SiteGraphStore,
+} from "@cloudhal/core-ts";
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
 import { nodeTransport } from "@cloudhal/core-ts/media-node";
 import { liveObserver } from "@cloudhal/mcp-server/tools";
@@ -366,14 +371,22 @@ async function openStudioStore(
     themeDesign: await loadThemeDesign(options.projectDir),
     onPublished: async (site) => siteBuild?.onPublished(site),
   });
+  const log = options.log ?? ((l: string) => console.log(`  ${l}`));
   siteBuild = await localSiteBuild({
     env,
     projectDir: options.projectDir,
     siteId: cfg.siteId,
     sql: local.sql,
-    log: options.log ?? ((l) => console.log(`  ${l}`)),
+    log,
     ...options.siteBuild,
   });
+  // RFC-0059 1b-2: snapshots written before trees get theirs, in the background, unbounded.
+  void backfillSnapshotTrees(local.sql, local.blobs)
+    .then((r) => {
+      const rows = r.sites.reduce((n, s) => n + s.rows, 0);
+      if (rows > 0) log(`snapshot trees: ${rows} snapshot(s) given a tree`);
+    })
+    .catch((e: unknown) => log(`snapshot trees: not built yet (${(e as Error).message})`));
   return { local, siteBuild };
 }
 

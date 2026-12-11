@@ -69,6 +69,7 @@ import { type FormsEnv, formsResealJob } from "./forms.ts";
 import { listValuesJob } from "./list-values-job.ts";
 import { PURGE_MAX_REQUESTS, PURGE_TAGS_PER_REQUEST } from "./purge.ts";
 import { attachedSite, bindingFor, routedSite } from "./site-routes.ts";
+import { snapshotTreesJob } from "./snapshot-trees-job.ts";
 
 /** What the scheduler reads from the admin Worker's environment. */
 export interface SchedulerEnv extends AiSearchEnv, FormsEnv {
@@ -276,6 +277,10 @@ export function adminSystemJobs(
     },
     listValuesJob(sql, { paid: env.CLOUDHAL_TICK_BUDGET === "paid", log }),
     entryRefsJob(sql, { paid: env.CLOUDHAL_TICK_BUDGET === "paid", log }),
+    snapshotTreesJob(sql, () => new R2BlobStore(env.BLOBS), {
+      paid: env.CLOUDHAL_TICK_BUDGET === "paid",
+      log,
+    }),
     oauthClientsPruneJob(sql, log),
   ];
   const reseal = formsResealJob(env, sql, { next: hourlyAt(43), log });

@@ -21,7 +21,6 @@ import { prng, startingBody, wordMaker } from "../../../src/body-doc/gates/edits
 import { quantiles } from "../phase-c/target.ts";
 import { Agent } from "./agent.ts";
 import { checkGate } from "./checks.ts";
-import { sameBlocks } from "./history.ts";
 import { Ledger } from "./ledger.ts";
 import { Observer } from "./observer.ts";
 import { type BodyGateTarget, GATE_LATE, GATE_PEOPLE, type StoredBody } from "./target.ts";
@@ -127,12 +126,7 @@ export async function phaseDGate(t: BodyGateTarget, options: PhaseDOptions): Pro
   agent.finish();
   await wait("the agent's release", () => !agent.busy);
   await drain(people, wait);
-  // Every person is answered; the observer may still be hearing the last steps, as in the crowd
-  // (`crowd.ts`), so gate 1 compares replicas at one version (#694).
-  await wait("the observer caught up", () =>
-    people.every((p) => p.client?.version === observer.history?.version),
-  );
-  await wait("the last checkpoint", () => saved(ledger, observer));
+  await lastCheckpoint({ people, observer, ledger, wait });
   for (const p of people) p.close();
   const late = await lateWelcome(t, wait);
   await observer.reads();
@@ -156,13 +150,38 @@ export async function drain(
   });
 }
 
-/** The observer heard a `saved` for a version holding the room's document as it is now. */
+/**
+ * Every person answered and level with the observer, and the room's last checkpoint heard: the
+ * people may leave and gate 1 compare their documents with the observer's.
+ */
+export async function lastCheckpoint(o: {
+  people: readonly Typist[];
+  observer: Observer;
+  ledger: Ledger;
+  wait: (label: string, done: () => boolean) => Promise<void>;
+}): Promise<void> {
+  const { people, observer, ledger, wait } = o;
+  // Every person is answered; the observer may still be hearing the last steps, as in the crowd
+  // (`crowd.ts`), so gate 1 compares replicas at one version (#694).
+  const level = () => people.every((p) => p.client?.version === observer.history?.version);
+  await wait("the observer caught up", level);
+  // The room names blocks after it stores a checkpoint (`nameSteps`): once it has stored every
+  // step, the naming came in the same batch as `saved`, and everyone heard it (#707).
+  await wait("the last checkpoint", () => saved(ledger, observer) && level());
+}
+
+/**
+ * The observer heard a `saved` for a version holding every step anyone but the room committed
+ * (`History.written`): the room has nothing left to store, so it names no block later. Matching
+ * the text of the last checkpoint is not enough (#707): a split at a block's start, or an empty
+ * block joined away, leaves the stored text as it was while the room still has a step to store,
+ * and the naming after that checkpoint reaches only who is still in the room.
+ */
 export function saved(ledger: Ledger, observer: Observer): boolean {
   const h = observer.history;
   const last = ledger.savedVersions.at(-1);
   if (!h || last === undefined) return false;
-  const doc = h.at(last);
-  return doc !== undefined && sameBlocks(doc, h.doc);
+  return h.written <= last && last <= h.version;
 }
 
 async function lateWelcome(

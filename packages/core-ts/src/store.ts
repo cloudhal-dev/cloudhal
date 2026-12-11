@@ -1135,7 +1135,7 @@ export class SiteGraphStore {
    * Applies a claimed release on top of whatever is live (RFC-0008 §6.3; `release-apply.ts`):
    * conflicts checked before the batch and the site CAS inside it (S4), `nodes(S) = nodes(L) − ids
    * + targets` (S1), a `scheduled` snapshot, the pointer flip and the release, run and audit rows in
-   * one guarded batch of at most eight statements. Reads: the site row, the live snapshot and the
+   * one guarded batch (eight steps, plus tree and history rows). Reads: the site row, the live snapshot and the
    * latest one (a recovered run: one more). It does not call `onPublished`: the release's purge plan
    * was computed when it was pinned, and the caller (`releaseExecutor`) sends it.
    */
@@ -1146,7 +1146,6 @@ export class SiteGraphStore {
         blobs: this.#blobs,
         newId: (prefix) => this.#newId(prefix),
         getSnapshot: (id) => this.getSnapshot(id),
-        latestSnapshot: (id) => this.latestSnapshot(id),
       },
       input,
     );

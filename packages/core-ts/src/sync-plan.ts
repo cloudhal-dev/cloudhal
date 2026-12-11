@@ -41,6 +41,7 @@ import {
   listedMedia,
   snapshotRefs,
 } from "./sync-checks.ts";
+import { importHistoryStatements } from "./sync-history.ts";
 import { planLedger } from "./sync-ledger.ts";
 import { keepTargetPublished } from "./sync-published.ts";
 
@@ -105,6 +106,8 @@ export interface ImportWrites {
   blobs: VerifiedBody[];
   /** Snapshot inserts. */
   snapshots: SqlStatement[];
+  /** `node_history` of the added snapshots (RFC-0059 1b-2), after them. */
+  history: SqlStatement[];
   /** One atomic batch: the project row if missing, the node set, its reference index, its hosts. */
   batch: SqlStatement[];
   inserted: number;
@@ -453,7 +456,14 @@ export async function prepareImport(
   };
   return {
     plan,
-    writes: { blobs, snapshots: snapshots.statements, ...nodes, ledger, takedowns },
+    writes: {
+      blobs,
+      snapshots: snapshots.statements,
+      history: await importHistoryStatements(to, bundle, snapshots.ids),
+      ...nodes,
+      ledger,
+      takedowns,
+    },
   };
 }
 

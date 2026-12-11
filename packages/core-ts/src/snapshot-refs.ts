@@ -7,13 +7,16 @@
  * - what changed between two snapshots;
  * - which snapshot carries a metadata key.
  *
- * Each method here asks only for its answer. Today they work over the inline `nodes` list. SQLite
- * picks the part out (`json_remove`, `json_each`), so the rest never reaches the Worker or gets
- * parsed in JavaScript. Phase 1b keeps these signatures and makes them read bucketed trees.
+ * Each method here asks only for its answer. On a row written before trees, SQLite picks the part
+ * out of the inline `nodes` list (`json_remove`, `json_each`), so the rest never reaches the Worker
+ * or gets parsed in JavaScript. On a row with a tree (phase 1b, #672), ref reads load only the
+ * buckets they need: one for a single id.
  */
 import type { NodeRef, Snapshot } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlValue } from "@cloudhal/storage";
 import { NotFoundError } from "./errors.ts";
+import { idKey, type TreeRef, toNodeRef, treeRefs } from "./snapshot-tree.ts";
+import { loadTree, storedTree } from "./snapshot-tree-sql.ts";
 import type { SnapshotDiff } from "./store/types.ts";
 import { diffNodeRefs } from "./store/validation.ts";
 
@@ -128,6 +131,8 @@ export class SnapshotRefs {
    * when the snapshot is missing.
    */
   async refs(id: string, filter: RefFilter = {}): Promise<NodeRef[] | undefined> {
+    const fromTree = await this.treeRefs(id, filter);
+    if (fromTree !== "legacy") return fromTree?.map(toNodeRef);
     if (filter.kinds === undefined && filter.ids === undefined) {
       const row = await this.#sql.get<{ nodes: string }>(
         "SELECT json_extract(body, '$.nodes') AS nodes FROM snapshots WHERE id = ?",
@@ -154,6 +159,26 @@ export class SnapshotRefs {
     );
     if (rows.length === 0) return undefined;
     return rows.flatMap((r) => (r.ref === null ? [] : [parse<NodeRef>(r.ref)]));
+  }
+
+  /**
+   * The snapshot's refs with their `bytes`, from its tree, sorted by id: only the buckets `filter`'s
+   * ids fall in are read. `legacy` for a row written before trees; undefined when it is missing.
+   */
+  async treeRefs(id: string, filter: RefFilter = {}): Promise<TreeRef[] | "legacy" | undefined> {
+    const stored = await storedTree(this.#sql, id);
+    if (stored?.kind !== "tree") return stored && "legacy";
+    const ids = filter.ids && new Set(filter.ids);
+    const kinds = filter.kinds && new Set(filter.kinds);
+    const keys =
+      ids && new Set(await Promise.all([...ids].map(async (i) => (await idKey(i)).slice(0, 2))));
+    const tree = await loadTree(
+      this.#sql,
+      stored.siteId,
+      stored.manifest,
+      (k) => !keys || keys.has(k),
+    );
+    return treeRefs(tree).filter((r) => (!kinds || kinds.has(r[1])) && (!ids || ids.has(r[0])));
   }
 
   /**
