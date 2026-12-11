@@ -4,7 +4,16 @@
  * answer, and the pacer that batches frames and wakes the object.
  */
 import type { LiveNoticeFrame } from "@cloudhal/core-contracts";
-import { FLUSH_MS, isLiveRole, type LiveRole, PING_TEXT, PONG_TEXT } from "@cloudhal/core-ts/live";
+import {
+  FLUSH_MS,
+  isLiveRole,
+  isOwnGrant,
+  type LiveOwnGrant,
+  type LiveRole,
+  ownGrantOf,
+  PING_TEXT,
+  PONG_TEXT,
+} from "@cloudhal/core-ts/live";
 
 /** What the objects need from the runtime; workerd's globals by default, fakes in tests. */
 export interface LiveRuntime {
@@ -44,6 +53,8 @@ export interface Attachment {
   formsWrite?: boolean;
   /** Phase D3: the site was at `bodies` when they joined (body steps go through the room). */
   bodies?: boolean;
+  /** #619: edit access only because the article is theirs; every write is checked against it. */
+  own?: LiveOwnGrant;
 }
 
 const MAX_ATTACHMENT = 2 * 1024;
@@ -68,6 +79,7 @@ export function attachmentOf(ws: WebSocket): Attachment | undefined {
     ...(a.coordination === true ? { coordination: true } : {}),
     ...(a.formsWrite === true ? { formsWrite: true } : {}),
     ...(a.bodies === true ? { bodies: true } : {}),
+    ...(isOwnGrant(a.own) ? { own: ownGrantOf(a.own) } : {}),
   };
 }
 

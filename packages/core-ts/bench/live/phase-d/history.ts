@@ -9,9 +9,12 @@
  * - `insertedBy`: how many times each actor's steps inserted a word (gate 5: an agent's word once);
  * - `batches`: the steps committed per `clientId|batchId` (gate 4: a person's batch is heard by
  *   the others as it was answered to its sender);
- * - `at(version)`: the document at a version (gate 2: what a `saved` notice says is stored).
+ * - `at(version)`: the document at a version (gate 2: what a `saved` notice says is stored);
+ * - `written`: the version after the last step anyone but the room committed (the gate's last
+ *   checkpoint must hold it, `saved` in `scenario.ts`, #707).
  *
- * The room's naming steps (`clientId: "room"`) change attributes only and count like any other.
+ * The room's naming steps (`clientId: "room"`) change attributes only and count like any other;
+ * they follow a stored checkpoint, so they never move `written`.
  */
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
 import { Step } from "@tiptap/pm/transform";
@@ -37,10 +40,6 @@ export const blockTexts = (doc: PMNode): string[] => {
 export const shownTexts = (texts: readonly string[]): string =>
   texts.filter((t) => t !== "paragraph:").join("\n");
 
-/** The two documents hold the same blocks with the same text (as stored). */
-export const sameBlocks = (a: PMNode, b: PMNode): boolean =>
-  shownTexts(blockTexts(a)) === shownTexts(blockTexts(b));
-
 export class History {
   readonly #schema: Schema;
   /** Documents by version, from the welcome on (structurally shared, so cheap to keep). */
@@ -48,6 +47,8 @@ export class History {
   doc: PMNode;
   version: number;
   readonly start: number;
+  /** The version after the last batch not of the room's naming (`clientId: "room"`). */
+  written: number;
   readonly net = new Map<string, number>();
   /** `<actorId>|<word>`: how many times that actor's steps inserted the word. */
   readonly insertedBy = new Map<string, number>();
@@ -63,6 +64,7 @@ export class History {
     this.doc = doc;
     this.version = version;
     this.start = version;
+    this.written = version;
     this.#docs.set(version, doc);
     for (const [w, n] of wordsOf(doc)) this.net.set(w, n);
   }
@@ -107,6 +109,7 @@ export class History {
       this.doc = result.doc;
       this.version++;
     }
+    if (frame.clientId !== "room") this.written = this.version;
     this.#docs.set(this.version, this.doc);
   }
 

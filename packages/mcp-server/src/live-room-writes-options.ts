@@ -2,9 +2,17 @@
  * What a runtime gives a live room's writes (`RoomWrites`, RFC-0058 §6a.3): where its op log is
  * kept, how durable an answer is, the store, a clock and its callbacks.
  */
+
+import type { OwnProblemCode } from "@cloudhal/agent-runtime";
 import type { LiveNotice } from "@cloudhal/core-contracts";
 import type { SiteGraphStoreOptions } from "@cloudhal/core-ts";
-import type { FieldSetInput, FieldSetResult, LoggedOp, OpLogMeta } from "@cloudhal/core-ts/live";
+import type {
+  FieldSetInput,
+  FieldSetResult,
+  LiveOwnGrant,
+  LoggedOp,
+  OpLogMeta,
+} from "@cloudhal/core-ts/live";
 import type { LiveNode } from "./live.ts";
 
 /** Where a room keeps its op log (the Durable Object's storage; nothing on Node). */
@@ -51,8 +59,17 @@ export interface RoomWritesOptions {
   fieldsReady?: () => void;
 }
 
-/** A person's field set as the room takes it (the time is the room's). */
-export type FieldSetRequest = Omit<FieldSetInput, "now">;
+/**
+ * A person's field set as the room takes it (the time is the room's); `own` when their join's edit
+ * access rests on the article being theirs (#619, checked when it applies).
+ */
+export type FieldSetRequest = Omit<FieldSetInput, "now"> & { own?: LiveOwnGrant | undefined };
 
-/** What a person's field set came to; `unavailable` when the room could not load its node. */
-export type FieldSetAnswer = FieldSetResult | { status: "unavailable"; message: string };
+/**
+ * What a person's field set came to; `unavailable` when the room could not load its node,
+ * `not_own` when the article is no longer theirs to write (`live-room-own.ts`).
+ */
+export type FieldSetAnswer =
+  | FieldSetResult
+  | { status: "unavailable"; message: string }
+  | { status: "not_own"; code: OwnProblemCode };

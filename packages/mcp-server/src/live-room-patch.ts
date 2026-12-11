@@ -5,7 +5,9 @@
  *
  * A `patch` frame:
  * 1. is taken only from an edit connection on a site at `coordination` (`takesFieldSets`: the
- *    join's edit access is the policy); anything else is ignored, as viewers' frames are;
+ *    join's edit access is the policy); anything else is ignored, as viewers' frames are. Pages
+ *    need full `content:write`: a sender with an own grant (#619, articles only) is refused
+ *    `not_own` and rejoins;
  * 2. resent with a `batchId` the room has answered, gets that answer again (§9): the commit's
  *    `pagePatched` (once durable; nothing while it waits) or the refusal, and is not applied twice;
  * 3. spends one token per op from §10's human write limit of the connection: over it the sender is
@@ -31,6 +33,7 @@ import type { PatchOp } from "@cloudhal/core-ts/surfaces";
 import { commonPointer } from "./live-locator.ts";
 import type { RoomSide } from "./live-room-apply.ts";
 import { type FieldSender, takesFieldSets } from "./live-room-field-set.ts";
+import { ownRejected } from "./live-room-own.ts";
 import type { BatchAnswer, PagePatched } from "./live-room-pages.ts";
 import type { RoomWrites } from "./live-room-writes.ts";
 
@@ -56,6 +59,7 @@ export async function patchInRoom(
   frame: LivePatchFrame,
 ): Promise<PatchReply | undefined> {
   if (!takesFieldSets(sender)) return undefined;
+  if (sender.own) return ownRejected(side.room.nextSeq(), "not_own");
   const { room, coord, writes } = side;
   const { actor, connId } = sender;
   const nextSeq = () => room.nextSeq();

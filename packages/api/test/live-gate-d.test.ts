@@ -7,7 +7,11 @@
  *
  * Fake timers: the clock moves only when the gate waits (`wait`), 10 ms a turn with I/O between,
  * so the room's 50 ms batches, 250 ms op-log flushes and 2 s quiet checkpoints run on it and a run
- * takes the same turns on any runner.
+ * takes the same turns on any runner. It never moves while a room's queue has work (#705): a room
+ * job waits only on I/O (SQLite, WebCrypto on the thread pool), never on a timer, and a clock that
+ * kept moving 10 ms per turn meanwhile could pass an agent's 10 s budget for the room's answer
+ * (`ROOM_WRITE_BUDGET_MS`) on a runner whose thread pool lagged, failing gate 5 with
+ * `room_unavailable` while the room was only awaiting its storage.
  *
  * Seeds: `LIVE_GATE_D_SEEDS` (how many; default 2) from `LIVE_GATE_D_FROM` (default 1).
  * `.github/workflows/live-spike.yml` runs more of them.
@@ -20,20 +24,32 @@ import {
   type SiteGraphStoreOptions,
   seedStarterSite,
 } from "@cloudhal/core-ts";
-import { JOIN_TTL_MS } from "@cloudhal/core-ts/live";
+import { FairQueue, JOIN_TTL_MS, type Lane } from "@cloudhal/core-ts/live";
 import { CATALOG_SUPPORTED } from "@cloudhal/core-ts/surfaces";
 import { liveObserver } from "@cloudhal/mcp-server/tools";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { phaseDGate } from "../../core-ts/bench/live/phase-d/scenario.ts";
+import { Ledger } from "../../core-ts/bench/live/phase-d/ledger.ts";
+import { Observer } from "../../core-ts/bench/live/phase-d/observer.ts";
+import { lastCheckpoint, phaseDGate, until } from "../../core-ts/bench/live/phase-d/scenario.ts";
 import {
   type BodyGateTarget,
   type CallResult,
   GATE_AUTHOR,
+  GATE_PEOPLE,
+  type GateFrame,
   toolErrorCode,
 } from "../../core-ts/bench/live/phase-d/target.ts";
+import { type PersonEdit, Typist } from "../../core-ts/bench/live/phase-d/typist.ts";
+import {
+  personEdit,
+  prng,
+  textPositions,
+  wordMaker,
+} from "../../core-ts/src/body-doc/gates/edits.ts";
+import { ROOM_WRITE_BUDGET_MS } from "../../mcp-server/src/live-writes.ts";
 import { createApi } from "../src/app.ts";
 import type { LiveJoin } from "../src/live/hub.ts";
 import { MemoryLiveRooms } from "../src/live/memory-rooms.ts";
@@ -50,22 +66,48 @@ const SEEDS = Number(process.env.LIVE_GATE_D_SEEDS ?? 2);
 const FROM = Number(process.env.LIVE_GATE_D_FROM ?? 1);
 
 const closers: (() => Promise<void> | void)[] = [];
+/** Jobs in the rooms' queues (`FairQueue`), waiting or running: the rooms' own work (#705). */
+let roomJobs = 0;
 beforeEach(() => {
   vi.useFakeTimers({
     now: Date.parse("2026-12-11T12:00:00Z"),
     toFake: ["setTimeout", "clearTimeout", "Date"],
   });
+  roomJobs = 0;
+  const run = FairQueue.prototype.run;
+  vi.spyOn(FairQueue.prototype, "run").mockImplementation(function <T>(
+    this: FairQueue,
+    lane: Lane,
+    work: () => Promise<T>,
+  ) {
+    roomJobs++;
+    const done = run.call(this, lane, work) as Promise<T>;
+    const settled = () => {
+      roomJobs--;
+    };
+    done.then(settled, settled);
+    return done;
+  });
 });
 afterEach(async () => {
   for (const close of closers.splice(0).reverse()) await close();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
-/** The fake clock moves `ms`, 10 ms a turn, with I/O (WebCrypto, the MCP transport) between. */
+/** One real I/O turn; the fake clock stands still. */
+const ioTurn = () => new Promise((r) => setImmediate(r));
+
+/**
+ * The fake clock moves `ms`, 10 ms a turn, with I/O (WebCrypto, the MCP transport) between, and
+ * only while no room has work queued (#705): what a room job waits for is I/O, which these turns
+ * let finish however many it takes, so a room budget is crossed only by the room's own timers.
+ */
 async function wait(ms: number): Promise<void> {
   for (let waited = 0; waited < ms; waited += 10) {
+    while (roomJobs > 0) await ioTurn();
     await vi.advanceTimersByTimeAsync(10);
-    await new Promise((r) => setImmediate(r));
+    await ioTurn();
   }
 }
 
@@ -204,4 +246,147 @@ describe("phase D gate on Node rooms (RFC-0058 #680)", () => {
       expect(report.checkpoints).toBeGreaterThan(0);
       expect(report.agent.calls).toBeGreaterThan(0);
     }, 120_000);
+});
+
+/**
+ * Holds the first snapshot a store makes from here on for `turns` real I/O turns, then makes it:
+ * inside a room, the segment's opening snapshot (`SegmentSnapshots.opening`), so a room job that
+ * awaits slow storage.
+ */
+function holdFirstSnapshot(turns: number) {
+  const original = SiteGraphStore.prototype.createSnapshot;
+  const state = { held: false, released: false };
+  vi.spyOn(SiteGraphStore.prototype, "createSnapshot").mockImplementation(async function (
+    this: SiteGraphStore,
+    ...args: Parameters<SiteGraphStore["createSnapshot"]>
+  ) {
+    if (!state.held) {
+      state.held = true;
+      for (let i = 0; i < turns; i++) await ioTurn();
+      state.released = true;
+    }
+    return original.apply(this, args);
+  });
+  return state;
+}
+
+/** `call`'s answer, the gate's clock moving meanwhile as it does while the agent waits. */
+async function answered<T>(t: BodyGateTarget, call: Promise<T>): Promise<T> {
+  let out: { ok: true; value: T } | { ok: false; error: unknown } | undefined;
+  call.then(
+    (value) => {
+      out = { ok: true, value };
+    },
+    (error: unknown) => {
+      out = { ok: false, error };
+    },
+  );
+  while (!out) await t.wait(10);
+  if (!out.ok) throw out.error;
+  return out.value;
+}
+
+describe("the gate's clock while a Node room awaits I/O (#705)", () => {
+  it("an agent's edit_body whose room job waits long on storage is answered within its budget", async () => {
+    const t = await nodeTarget();
+    const entry = await t.seed("One.\n\nTwo.\n");
+    let welcomed = false;
+    const ada = await t.join(GATE_PEOPLE[0], (f: GateFrame) => {
+      if (f.kind === "welcome") welcomed = true;
+    });
+    ada.send({ kind: "hello", lastSeq: 0 });
+    while (!welcomed) await t.wait(10);
+    const at = { siteId: entry.siteId, entryId: entry.id };
+    const read = await answered(t, t.call("get_body", at));
+    const [block] = read.data.blocks as { id: string; hash: string }[];
+    if (!block) throw new Error("no block read");
+    // The agent's write opens the room's session segment: its snapshot is made inside the room's
+    // queue, and that storage takes 5,000 I/O turns. A clock moving 10 ms per turn meanwhile (the
+    // gate's `wait` before #705) passes the 10 s budget and the call fails `room_unavailable`.
+    const hold = holdFirstSnapshot(5_000);
+    const began = t.now();
+    const res = await answered(
+      t,
+      t.call("edit_body", {
+        ...at,
+        rev: read.data.rev,
+        ops: [{ op: "replace", block: block.id, ifHash: block.hash, markdown: "One more." }],
+      }),
+    );
+    expect(res.error ? res.text : "answered").toBe("answered");
+    expect(hold).toEqual({ held: true, released: true });
+    expect(t.now() - began).toBeLessThan(ROOM_WRITE_BUDGET_MS);
+    ada.close();
+  }, 60_000);
+});
+
+/** The gate's `personEdit` with its choices scripted: `pick(doc)` is the place, `kind` the edit. */
+function scripted(
+  kind: "type" | "split",
+  pick: (doc: Parameters<PersonEdit>[0]) => number,
+): PersonEdit {
+  return (doc, _rand, word) => {
+    const positions = textPositions(doc);
+    const at = (positions.indexOf(pick(doc)) + 0.5) / positions.length;
+    // personEdit's draws: the kind (< 0.6 types, 0.8–0.9 splits), the place, a second word (no).
+    const draws = kind === "type" ? [0.1, at, 0.9] : [0.85, at];
+    return personEdit(doc, () => draws.shift() ?? 0.99, word);
+  };
+}
+
+describe("the gate's last checkpoint on Node rooms (#707)", () => {
+  it("people leave only once the room stored their last steps, so a later naming step reaches them too", async () => {
+    const t = await nodeTarget();
+    const entry = await t.seed("One.\n\nTwo.\n");
+    const ledger = new Ledger();
+    const observer = new Observer(t, ledger, { sample: false });
+    const progress = () => `${observer.history?.version}|${ledger.savedVersions.length}`;
+    const wait = async (label: string, done: () => boolean) => {
+      if (!(await until(t, done, progress))) throw new Error(`stalled: ${label}`);
+    };
+    await observer.join();
+    await wait("the observer's welcome", () => observer.history !== undefined);
+    let edit: PersonEdit = scripted("type", () => 1);
+    const ada = new Typist({
+      actor: GATE_PEOPLE[0],
+      rand: prng(707),
+      word: wordMaker(),
+      ledger,
+      t,
+      seed: 707,
+      entry,
+      edit: (doc, rand, word) => edit(doc, rand, word),
+      mix: { edit: 1, presence: 0, drop: 0 },
+    });
+    await ada.join();
+    await wait("Ada's welcome", () => ada.welcomed);
+    const people = [ada];
+    // A word, checkpointed after the room's 2 s of quiet.
+    await ada.act();
+    await lastCheckpoint({ people, observer, ledger, wait });
+    const checkpoints = ledger.savedVersions.length;
+    expect(checkpoints).toBeGreaterThan(0);
+    // Then a split at the start of the second block: the empty half keeps the block's id and
+    // "Two." moves to a new block with none. The stored markdown is the same, so the last
+    // checkpoint's text is the document's, but the room has a step to store and, once it is
+    // stored, gives "Two." its new id as a naming step.
+    edit = scripted("split", (doc) => doc.child(0).nodeSize + 1);
+    await ada.act();
+    await wait("the split answered", () => !ada.busy);
+    await lastCheckpoint({ people, observer, ledger, wait });
+    ada.close();
+    // Seed 3 (#707): the gate let people leave on the text alone; the room's quiet checkpoint
+    // landed after they left and before the observer did, and its naming step reached the
+    // observer and the late tab, never the people.
+    await t.wait(2_500);
+    const h = observer.history;
+    if (!h) throw new Error("no history");
+    expect(ledger.savedVersions.length).toBeGreaterThan(checkpoints);
+    // The room named a block after storing the split (`blockId` only: the text is the same) …
+    expect(h.written).toBeLessThan(h.version);
+    // … and Ada heard it before she left: gate 1 holds.
+    expect(ada.client?.version).toBe(h.version);
+    expect(JSON.stringify(ada.doc?.toJSON())).toBe(JSON.stringify(h.doc.toJSON()));
+    observer.close();
+  }, 60_000);
 });

@@ -11,7 +11,7 @@
  * The frames are the same on every runtime and both transports.
  */
 import type { LiveActor, LiveNoticeFrame } from "@cloudhal/core-contracts";
-import type { LiveAccess, LiveRole } from "@cloudhal/core-ts/live";
+import type { LiveAccess, LiveOwnGrant, LiveRole } from "@cloudhal/core-ts/live";
 import type { LobbyView } from "@cloudhal/mcp-server/tools";
 import type { Context } from "hono";
 
@@ -45,6 +45,8 @@ export interface LiveJoin {
   readonly formsWrite?: boolean | undefined;
   /** The site's `live` level reached `bodies` when the connection joined (phase D3). */
   readonly bodies?: boolean | undefined;
+  /** Edit access only because the article is the person's own (#619): checked on every write. */
+  readonly own?: LiveOwnGrant | undefined;
 }
 
 /** A fallback frame's sender: the connection, and the person it must belong to. */

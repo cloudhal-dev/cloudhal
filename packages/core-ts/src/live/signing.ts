@@ -16,6 +16,7 @@
  */
 import { isValid, type LiveActor } from "@cloudhal/core-contracts";
 import { isLiveRole, type LiveRole } from "./claim-rules.ts";
+import { isOwnGrant, type LiveOwnGrant } from "./own-grant.ts";
 
 export type LiveAccess = "edit" | "view";
 export type LivePurpose = "join" | "actor";
@@ -56,6 +57,11 @@ export interface SignedActor {
   formsWrite?: boolean;
   /** A join: the site's `live` level reached `bodies` (phase D: live bodies through the room). */
   bodies?: boolean;
+  /**
+   * A join with `edit` access only because the article is the person's own (#619): the room
+   * checks every write against it.
+   */
+  own?: LiveOwnGrant;
 }
 
 /** How long a signed actor header is good for. */
@@ -217,6 +223,9 @@ function isSignedActor(v: unknown): v is SignedActor {
   if (c.coordination !== undefined && typeof c.coordination !== "boolean") return false;
   if (c.bodies !== undefined && typeof c.bodies !== "boolean") return false;
   if (c.formsWrite !== undefined && !(c.formsWrite === true && isPerson(c.actor))) return false;
+  // An own grant is a person's edit join's only (#619).
+  if (c.own !== undefined && !(isOwnGrant(c.own) && c.access === "edit" && isPerson(c.actor)))
+    return false;
   return isLiveActor(c.actor);
 }
 

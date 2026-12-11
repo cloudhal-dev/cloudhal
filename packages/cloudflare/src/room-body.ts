@@ -30,8 +30,9 @@ import {
   unsavedPageFrames,
 } from "@cloudhal/mcp-server/live-room";
 import { type Attachment, attach, attachmentOf, sendText } from "./live-sockets.ts";
+import { replyOnSocket } from "./room-own.ts";
 
-/** The sender of a socket's frames, as its attachment says. */
+/** The sender of a socket's frames (steps, field sets, patches), as its attachment says. */
 export const senderOf = (a: Attachment, actor: LiveActor): StepsSender => ({
   actor,
   connId: a.connId,
@@ -39,19 +40,24 @@ export const senderOf = (a: Attachment, actor: LiveActor): StepsSender => ({
   coordination: a.coordination === true,
   formsWrite: a.formsWrite === true,
   bodies: a.bodies === true,
+  ...(a.own ? { own: a.own } : {}),
 });
 
-/** One `steps` frame on `ws` (see `stepsInRoom`); the sender alone hears a refusal now. */
-export async function stepsOnSocket(
-  ws: WebSocket,
-  side: RoomSide,
-  sender: StepsSender,
-  frame: LiveStepsFrame,
-): Promise<void> {
+/**
+ * One `steps` frame on `ws` (see `stepsInRoom`); the sender alone hears a refusal now, and an own
+ * refusal (#619) makes it rejoin (`left`).
+ */
+export async function stepsOnSocket(input: {
+  ws: WebSocket;
+  side: RoomSide;
+  sender: StepsSender;
+  frame: LiveStepsFrame;
+  left: () => void;
+}): Promise<void> {
+  const { ws, side, sender, frame, left } = input;
   // A room built again after hibernation holds no body until an editor's frame asks for it.
   if (!side.writes.body.live) await readyBody(side.writes, sender);
-  const reply = await stepsInRoom(side, sender, frame);
-  if (reply) sendText(ws, JSON.stringify(reply));
+  replyOnSocket(ws, await stepsInRoom(side, sender, frame), left);
 }
 
 /** The answer to a `hello` (see the module comment); `side` when the room has writes. */

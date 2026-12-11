@@ -4,9 +4,9 @@
  * checks and the frames are the same everywhere.
  *
  * A `steps` frame:
- * 1. is taken only from an edit connection (the join's `content:write`) in an entry's room on a
- *    site at `bodies` (`takesSteps`); anything else is ignored, as viewers' frames are, and Studio
- *    saves the body over REST;
+ * 1. is taken only from an edit connection (the join's `content:write`, or an own grant on the
+ *    person's article, #619) in an entry's room on a site at `bodies` (`takesSteps`); anything
+ *    else is ignored, as viewers' frames are, and Studio saves the body over REST;
  * 2. spends one token per step from §10's human write limit of the connection: over it the sender
  *    is told `notice {code: "slow_down", retryAfterMs}` and nothing is applied;
  * 3. goes to the room's body in people's lane (`RoomWrites.body`), under the person's actor, their
@@ -14,7 +14,8 @@
  *    `bodySteps`, in the room's next batch; a refused suffix is in the sender's `accepted`),
  *    `rejected {code: "resync"}` when its version is behind what the room keeps or ahead of it, or
  *    `rejected {code: "room_unavailable"}` when the room holds no live body (over the block cap,
- *    not markdown, or not loaded).
+ *    not markdown, or not loaded), or, under an own grant the article no longer meets, `rejected
+ *    {code: "not_own" | "draft_only"}` with nothing applied, and the connection rejoins.
  *
  * A `welcome` carries the body (`bodyHello`): the version, and the document unless the client's
  * `bodyVersion` is one the room can catch it up from, with `bodySteps` right after the `welcome`.
@@ -33,6 +34,7 @@ import { noticeFrame, PERSON_OPS_BURST, rejectedFrame } from "@cloudhal/core-ts/
 import type { RoomSide } from "./live-room-apply.ts";
 import type { NumberedBodyFrame } from "./live-room-body-frames.ts";
 import { type FieldSender, takesFieldSets } from "./live-room-field-set.ts";
+import { ownRejected } from "./live-room-own.ts";
 import type { RoomWrites } from "./live-room-writes.ts";
 
 /** Who sent `steps`, as the room's join says. */
@@ -69,6 +71,7 @@ export async function stepsInRoom(
     actor,
     connId,
     formsWrite: sender.formsWrite,
+    own: sender.own,
     claimed: (ids) =>
       !coord.book.check(
         actor.id,
@@ -78,6 +81,7 @@ export async function stepsInRoom(
   if (answer.status === "resync") return rejectedFrame(nextSeq(), "resync", [{ code: "resync" }]);
   if (answer.status === "unavailable")
     return rejectedFrame(nextSeq(), "room_unavailable", [{ code: "room_unavailable" }]);
+  if (answer.status === "not_own") return ownRejected(nextSeq(), answer.code);
   return undefined;
 }
 
