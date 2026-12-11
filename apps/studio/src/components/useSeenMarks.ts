@@ -25,6 +25,8 @@ export interface SeenMarks {
   on: boolean;
   /** The `rev` of the node's marker (undefined: none, or off). */
   revOf: (kind: SeenKind, id: string) => number | undefined;
+  /** When the node's marker was last written, in ms (undefined: none, or off). */
+  seenAt: (kind: SeenKind, id: string) => number | undefined;
   /** The node's marker (undefined: none, or off). */
   read: (kind: SeenKind, id: string) => SeenMarker | undefined;
   /** Keeps the node's marker; false when off or the browser would not keep it. */
@@ -74,6 +76,10 @@ export function useSeenMarks(siteId: string, storage?: SeenStorage): SeenMarks {
     (kind: SeenKind, id: string) => (seen >= 0 ? store?.revOf(kind, id) : undefined),
     [store, seen],
   );
+  const seenAt = useCallback(
+    (kind: SeenKind, id: string) => (seen >= 0 ? store?.seenAt(kind, id) : undefined),
+    [store, seen],
+  );
   const read = useCallback(
     (kind: SeenKind, id: string) => (seen >= 0 ? store?.read(kind, id) : undefined),
     [store, seen],
@@ -94,5 +100,5 @@ export function useSeenMarks(siteId: string, storage?: SeenStorage): SeenMarks {
     },
     [store],
   );
-  return { on: store !== undefined, revOf, read, write, forget };
+  return { on: store !== undefined, revOf, seenAt, read, write, forget };
 }

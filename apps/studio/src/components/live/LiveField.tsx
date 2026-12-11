@@ -4,11 +4,14 @@
  * small stack beside its label shows who else is in it, and while the editor edits live it shows
  * a `field_moved` conflict — the value someone else set and who, with "Keep mine" and "Use
  * theirs" — and a value the room refused. Outside `LiveFields` (no room) it is the control alone.
+ * A field in `changed` ("changed since your last visit", phase E5) gets a "Changed" `Badge` there
+ * too, before the stack, until the editor clears the set.
  */
-import { Banner, PresenceStack } from "@cloudhal/ui";
+import { Badge, Banner, PresenceStack, Tooltip } from "@cloudhal/ui";
 import { Warning, WarningCircle } from "@phosphor-icons/react";
 import { createContext, type ReactNode, useContext } from "react";
 import type { MessageParams } from "../../i18n/generated/params.ts";
+import { useT } from "../../i18n/index.tsx";
 import { canonicalJson } from "../../lib/live-hash.ts";
 import { byActor, others } from "../../lib/live-presence.ts";
 import type { LiveRoomState } from "../../lib/use-live.ts";
@@ -19,6 +22,8 @@ interface LiveFieldsValue {
   room: LiveRoomState;
   self: string | undefined;
   doc: Pick<LiveDoc<unknown>, "editing" | "conflicts" | "refusal" | "keepMine" | "useTheirs">;
+  /** The fields changed since the person's last visit (phase E5). */
+  changed?: ReadonlySet<string>;
 }
 
 const LiveFieldsContext = createContext<LiveFieldsValue | undefined>(undefined);
@@ -34,32 +39,62 @@ const VALUE_CHARS = 140;
 
 export function LiveField({ field, children }: { field: string; children: ReactNode }) {
   const live = useContext(LiveFieldsContext);
+  const shown = live !== undefined && SHOWN.has(live.room.status);
+  const changed = live?.changed?.has(field) === true;
   return (
     <div className="relative grid min-w-0 gap-2" data-live-field={field}>
       {children}
-      {live && SHOWN.has(live.room.status) && <FieldLive live={live} field={field} />}
+      {(changed || shown) && (
+        <span className="absolute end-0 top-0 flex items-center gap-1.5">
+          {changed && <FieldChanged field={field} />}
+          {live && shown && <FieldPresence live={live} field={field} />}
+        </span>
+      )}
+      {live && shown && <FieldLive live={live} field={field} />}
     </div>
   );
 }
 
-function FieldLive({ live, field }: { live: LiveFieldsValue; field: string }) {
+/** "Changed" beside the label: the field changed since the person's last visit. */
+function FieldChanged({ field }: { field: string }) {
+  const t = useT("presence");
+  return (
+    <Tooltip
+      content={t("presence.seen.changedHint")}
+      render={
+        <span className="inline-flex" data-field-changed={field}>
+          <Badge variant="info">{t("presence.seen.changed")}</Badge>
+        </span>
+      }
+    />
+  );
+}
+
+/** Who else is in the field. */
+function FieldPresence({ live, field }: { live: LiveFieldsValue; field: string }) {
   const { t, members, more } = usePresenceWords();
   const here = byActor(others(live.room.presence, live.self)).filter((p) => p.at.field === field);
+  if (here.length === 0) return null;
+  return (
+    <span className="inline-flex" data-field-presence={field}>
+      <PresenceStack
+        size="sm"
+        max={3}
+        label={t("presence.fields.inField")}
+        members={members(here)}
+        more={more}
+      />
+    </span>
+  );
+}
+
+/** A conflict over the field, or a value the room refused. */
+function FieldLive({ live, field }: { live: LiveFieldsValue; field: string }) {
+  const { t } = usePresenceWords();
   const conflict = live.doc.editing ? live.doc.conflicts.find((c) => c.field === field) : undefined;
   const refused = live.doc.editing ? live.doc.refusal(field) : undefined;
   return (
     <>
-      {here.length > 0 && (
-        <span className="absolute end-0 top-0" data-field-presence={field}>
-          <PresenceStack
-            size="sm"
-            max={3}
-            label={t("presence.fields.inField")}
-            members={members(here)}
-            more={more}
-          />
-        </span>
-      )}
       {conflict && (
         <div role="alert" data-field-moved={field}>
           <Banner

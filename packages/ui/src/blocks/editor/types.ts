@@ -152,6 +152,24 @@ export interface MarkdownEditorProps {
    * Follow). A new `nonce` asks again, even for the same block.
    */
   reveal?: RevealRequest;
+  /**
+   * Top-level blocks to mark as changed in the rich editor (RFC-0058 phase E5, "changed since your
+   * last visit"): a gutter mark and an accessible description, never in the document or history.
+   */
+  changed?: ChangedBlocks;
+}
+
+/** The blocks `MarkdownEditorProps.changed` marks, and the words a marked block carries. */
+export interface ChangedBlocks {
+  /** Each found as a reveal is: by stored `blockId`, else by `index`. */
+  blocks: readonly Pick<RevealRequest, "blockId" | "index">[];
+  /**
+   * How many top-level blocks the host counted: places hold only while the document has as many.
+   * Without it places are taken as they are when the set arrives.
+   */
+  count?: number;
+  /** A marked block's accessible description, e.g. "Changed since your last visit". */
+  label: string;
 }
 
 /**

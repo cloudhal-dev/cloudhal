@@ -21,6 +21,8 @@ import { ArticleTermsCard } from "../components/ArticleTerms.tsx";
 import { ArticleReachCards } from "../components/article-editor/ArticleAside.tsx";
 import { ArticleBodyField } from "../components/article-editor/ArticleBodyField.tsx";
 import { ArticleMainCard } from "../components/article-editor/ArticleMainCard.tsx";
+import { ChangedSince } from "../components/article-editor/ChangedSince.tsx";
+import { useArticleChanges } from "../components/article-editor/useArticleChanges.ts";
 import { useArticleLive } from "../components/article-editor/useArticleLive.ts";
 import { BrokenBlocksBanner } from "../components/BrokenBlocks.tsx";
 import { SiteCrumbs } from "../components/Crumbs.tsx";
@@ -143,6 +145,17 @@ function detailRows(t: ReturnType<typeof useT>, draft: ContentEntry): DetailRow[
   ];
 }
 
+/** The toast of a save that lacks the primary term of the required taxonomy `key`. */
+function requiredToast(
+  t: ReturnType<typeof useT>,
+  taxonomy: ReturnType<typeof useTaxonomyData>,
+  key: string,
+): string {
+  const found = (taxonomy.taxonomies.data ?? []).find((x) => x.key === key);
+  const singular = taxonomy.label(found ?? { key, labels: {} }, "singular");
+  return t("articleTerms.requiredToast", { singular: singular.toLocaleLowerCase() });
+}
+
 /** Why the form is read-only for someone who may not change this article (§2s). */
 const READ_ONLY_REASON = {
   notOwn: "gating.entryNotOwn",
@@ -232,6 +245,7 @@ export function ArticleEditorPage() {
     if (query.data) setDraft((d) => (query.data ? doc.merge(query.data, d) : d));
   }, [query.data, doc.merge]);
   const dirty = doc.dirty(draft, query.data);
+  const changes = useArticleChanges({ siteId, entryId, stored: query.data, state: doc.state });
   const save = useMutation({
     mutationFn: async (entry: ContentEntry) =>
       api.entries.update(forSave(await doc.prepare(entry), site.data)),
@@ -292,19 +306,7 @@ export function ArticleEditorPage() {
     );
     setMissing(lacking);
     if (lacking.length > 0) {
-      toast.error(
-        t("articleTerms.requiredToast", {
-          singular: taxonomy
-            .label(
-              (taxonomy.taxonomies.data ?? []).find((x) => x.key === lacking[0]) ?? {
-                key: lacking[0] ?? "",
-                labels: {},
-              },
-              "singular",
-            )
-            .toLocaleLowerCase(),
-        }),
-      );
+      toast.error(requiredToast(t, taxonomy, lacking[0] ?? ""));
       document.getElementById("terms")?.scrollIntoView?.({ block: "center" });
       return false;
     }
@@ -399,6 +401,7 @@ export function ArticleEditorPage() {
       <ViewOnlyBanner reason={readOnlyReason} />
       <BrokenBlocksBanner siteId={siteId} kind="entry" node={draft} dirty={dirty} />
       <ScheduleLock siteId={siteId} nodeId={draft.id} dirty={dirty} onLockChange={setLocked} />
+      <ChangedSince changes={changes} />
       <EditorLayout
         previewVisible={previewVisible}
         preview={
@@ -422,7 +425,7 @@ export function ArticleEditorPage() {
         main={
           // Someone else's article (or a Contributor's published one) is read-only: one disabled
           // fieldset turns every field off at once; the banner above says why (§2s).
-          <LiveFields room={live.room} self={self.actorId} doc={doc}>
+          <LiveFields room={live.room} self={self.actorId} doc={doc} changed={changes.fields}>
             <fieldset
               disabled={readOnlyReason !== undefined || locked}
               className="grid min-w-0 content-start gap-6"
@@ -476,6 +479,7 @@ export function ArticleEditorPage() {
                   saving={save.isPending}
                   readOnly={readOnlyReason !== undefined || locked}
                   live={doc.body}
+                  changes={changes}
                   onChange={(body) => set("body", body)}
                   onSave={() => {
                     if (valid()) save.mutate(draft);

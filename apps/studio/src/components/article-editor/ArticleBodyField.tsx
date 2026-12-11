@@ -2,7 +2,9 @@
  * What the article editor's Body card holds: pending body proposals, then the markdown editor (or,
  * for a body in another format, its plain text). On a live body (RFC-0058 phase D5, `useArticleBody`) the
  * editor edits through the room, and a checkpoint the store refused shows as a banner over it
- * until a later one is stored. Follow (phase E2) watches the editor here and hands it `reveal`.
+ * until a later one is stored. Follow (phase E2) watches the editor here and hands it `reveal`;
+ * "changed since your last visit" (phase E5, `useArticleChanges`) hands it the changed blocks'
+ * marks and "Next change"'s reveal, the one asked last of the two.
  */
 import type { ContentEntry } from "@cloudhal/core-contracts";
 import { Banner, InputArea } from "@cloudhal/ui";
@@ -11,6 +13,7 @@ import { useT } from "../../i18n/index.tsx";
 import { BodyEditor } from "../BodyEditor.tsx";
 import { BodyProposals } from "../BodyProposals.tsx";
 import type { ArticleBody } from "./useArticleBody.ts";
+import { type ArticleChanges, useLatestReveal } from "./useArticleChanges.ts";
 
 export function ArticleBodyField({
   siteId,
@@ -21,6 +24,7 @@ export function ArticleBodyField({
   saving,
   readOnly,
   live,
+  changes,
   onChange,
   onSave,
   onDecided,
@@ -34,6 +38,8 @@ export function ArticleBodyField({
   saving: boolean;
   readOnly: boolean;
   live: ArticleBody;
+  /** Changed since the person's last visit (phase E5). */
+  changes?: Pick<ArticleChanges, "marks" | "reveal">;
   onChange: (body: ContentEntry["body"]) => void;
   /** Focus mode's Save. */
   onSave: () => void;
@@ -43,6 +49,7 @@ export function ArticleBodyField({
   const t = useT();
   const tp = useT("presence");
   const { body } = entry;
+  const reveal = useLatestReveal(live.reveal, changes?.reveal);
   return (
     <div className="contents" data-live-field="body" ref={live.followRef}>
       {live.saveRefused && (
@@ -76,7 +83,8 @@ export function ArticleBodyField({
           focusSave={{ dirty, saving, disabled: readOnly, onSave }}
           live={live.host}
           carets={live.carets}
-          reveal={live.reveal}
+          reveal={reveal}
+          changed={changes?.marks}
         />
       ) : (
         <InputArea

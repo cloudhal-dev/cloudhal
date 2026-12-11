@@ -11,16 +11,17 @@ import { SlashMenu } from "./editor/SlashMenu.tsx";
 import type { SlashState } from "./editor/slash.ts";
 import { readSpotlight, writeSpotlight } from "./editor/spotlight.ts";
 import type { MarkdownEditorMode, MarkdownEditorProps } from "./editor/types.ts";
+import { useBlockMarks } from "./editor/useBlockMarks.ts";
 import { useFocusMode } from "./editor/useFocusMode.ts";
 import { useLiveCarets } from "./editor/useLiveCarets.ts";
 import { useMarkdownTiptap } from "./editor/useMarkdownTiptap.ts";
-import { useRevealBlock } from "./editor/useRevealBlock.ts";
 
 export { type OutlineEntry, outlineOf } from "./editor/Outline.tsx";
 export { looksLikeMarkdown, pasteMarkdown } from "./editor/paste.ts";
 export { selectionBlocks } from "./editor/SelectionMenu.tsx";
 export type {
   AiSelection,
+  ChangedBlocks,
   LiveCaretsHost,
   MarkdownEditorLabels,
   MarkdownEditorMode,
@@ -80,7 +81,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     setSlash,
   });
   const gutter = useLiveCarets(editor, props.carets);
-  useRevealBlock(editor, props.reveal);
+  useBlockMarks(editor, props);
   // Typed blocks' forms (RFC-0015) open their source in Markdown mode.
   const directives = blocks && {
     ...blocks,

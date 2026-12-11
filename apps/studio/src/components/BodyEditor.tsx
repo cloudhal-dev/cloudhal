@@ -1,6 +1,7 @@
 import { Button, InputArea, Text } from "@cloudhal/ui";
 import type {
   AiSelection,
+  ChangedBlocks,
   EditorBlocks,
   LiveBodyHost,
   LiveCaretsHost,
@@ -107,6 +108,7 @@ export function BodyEditor({
   live,
   carets,
   reveal,
+  changed,
 }: {
   siteId: string;
   /** The page or article (in-editor AI, RFC-0016): without it, no "Ask AI". */
@@ -128,6 +130,8 @@ export function BodyEditor({
   carets?: LiveCaretsHost | undefined;
   /** Follow (phase E2): scroll to a top-level block and outline it, again with each `nonce`. */
   reveal?: RevealRequest | undefined;
+  /** Changed since the person's last visit (phase E5): the blocks to mark. */
+  changed?: ChangedBlocks | undefined;
 }) {
   const t = useT("bodyEditor");
   const pageSave = useContext(FocusSaveContext);
@@ -201,6 +205,7 @@ export function BodyEditor({
           {...(live ? { live } : {})}
           {...(carets ? { carets } : {})}
           {...(reveal ? { reveal } : {})}
+          {...(changed ? { changed } : {})}
           {...(focusSave ? { focusActions: <FocusActions save={focusSave} /> } : {})}
           {...(readOnly ? {} : { onPickImage: pickImage })}
           {...(ai ? { onAskAi: setAsking } : {})}
