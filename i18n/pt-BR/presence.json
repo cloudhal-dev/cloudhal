@@ -143,22 +143,25 @@
   "rejected": "{code, select, claim_conflict {Outra pessoa já tem parte disso.} not_allowed {Você não pode fazer isso aqui.} view_only {Você só pode visualizar este documento.} coordination_off {As reservas estão desativadas neste site.} not_found {Essa reserva já terminou.} takeover_needs_role {Só Editores ou acima podem assumir uma reserva.} run_stopped {Essa execução foi parada.} other {A sala ao vivo recusou isso.}}",
   "settings": {
     "title": "Presença ao vivo",
-    "description": "Mostra quem mais, pessoa ou agente, está em uma página ou artigo, nas listas e no painel. Nada disso é armazenado, e salvar continua funcionando como antes.",
+    "description": "Mostra quem mais, pessoa ou agente, está em uma página ou artigo, nas listas e no painel, e define o quanto trabalham juntos. A presença em si nunca é armazenada.",
     "legend": "Presença ao vivo",
     "choices": {
       "off": "Desativada",
       "presence": "Mostrar quem está aqui",
-      "coordination": "Presença e coordenação"
+      "coordination": "Presença e coordenação",
+      "bodies": "Editar artigos juntos ao vivo"
     },
     "hints": {
       "off": "O Studio funciona como antes: sem conexão ao vivo, a presença de ninguém é mostrada.",
       "presence": "Editores, listas e o painel mostram pessoas e agentes enquanto trabalham. Os agentes sempre mostram para quem agem e seu modo; e-mails nunca aparecem.",
-      "coordination": "Presença, mais reservas e trabalho planejado: pessoas e agentes marcam as partes em que trabalham para que os outros trabalhem em outro lugar, e editores podem assumir uma reserva ou parar a execução de um agente."
+      "coordination": "Presença, mais reservas e trabalho planejado: pessoas e agentes marcam as partes em que trabalham para que os outros trabalhem em outro lugar, e editores podem assumir uma reserva ou parar a execução de um agente.",
+      "bodies": "Tudo acima, e todos digitam no mesmo corpo do artigo ao mesmo tempo: você vê os cursores e as mudanças dos outros na hora, e o corpo é salvo enquanto você escreve, sem etapa de Salvar."
     },
     "badges": {
       "off": "Desativada",
       "presence": "Ativada",
-      "coordination": "Coordenando"
+      "coordination": "Coordenando",
+      "bodies": "Edição ao vivo"
     },
     "maxAgents": "Agentes por pessoa em um documento",
     "maxAgentsHint": "Quantas identidades de agente as chaves de uma pessoa podem executar ao mesmo tempo na mesma página ou artigo (1–1.000).",

@@ -143,22 +143,25 @@
   "rejected": "{code, select, claim_conflict {Någon annan har redan en del av det.} not_allowed {Du kan inte göra det här.} view_only {Du kan bara visa det här dokumentet.} coordination_off {Anspråk är avstängda på den här webbplatsen.} not_found {Det anspråket har upphört.} takeover_needs_role {Bara Redaktörer och högre roller kan ta över ett anspråk.} run_stopped {Den körningen stoppades.} other {Liverummet avvisade det.}}",
   "settings": {
     "title": "Live-närvaro",
-    "description": "Visar vem mer, person eller agent, som är på en sida eller artikel, i listorna och på översikten. Inget av det sparas, och sparandet fungerar som förut.",
+    "description": "Visar vem mer, person eller agent, som är på en sida eller artikel, i listorna och på översikten, och väljer hur nära de arbetar tillsammans. Närvaron i sig sparas aldrig.",
     "legend": "Live-närvaro",
     "choices": {
       "off": "Av",
       "presence": "Visa vem som är här",
-      "coordination": "Närvaro och samordning"
+      "coordination": "Närvaro och samordning",
+      "bodies": "Redigera artiklar tillsammans live"
     },
     "hints": {
       "off": "Studio fungerar som förut: ingen liveanslutning, ingens närvaro visas.",
       "presence": "Redigerare, listor och översikten visar personer och agenter medan de arbetar. Agenter visar alltid vem de agerar åt och sitt läge; e-postadresser visas aldrig.",
-      "coordination": "Närvaro, plus anspråk och planerat arbete: personer och agenter markerar de delar de arbetar med så att andra arbetar någon annanstans, och redaktörer kan ta över ett anspråk eller stoppa en agents körning."
+      "coordination": "Närvaro, plus anspråk och planerat arbete: personer och agenter markerar de delar de arbetar med så att andra arbetar någon annanstans, och redaktörer kan ta över ett anspråk eller stoppa en agents körning.",
+      "bodies": "Allt ovan, och alla skriver i samma artikeltext samtidigt: du ser varandras markörer och ändringar när de sker, och texten sparas medan du skriver, utan något eget sparsteg."
     },
     "badges": {
       "off": "Av",
       "presence": "På",
-      "coordination": "Samordnar"
+      "coordination": "Samordnar",
+      "bodies": "Liveredigering"
     },
     "maxAgents": "Agenter per person i ett dokument",
     "maxAgentsHint": "Hur många agentidentiteter en persons nycklar får köra på samma sida eller artikel samtidigt (1–1 000).",

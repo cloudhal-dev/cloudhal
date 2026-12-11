@@ -15071,7 +15071,7 @@
     "en": "Live presence"
   },
   "presence.settings.description": {
-    "en": "Show who else, person or agent, is on a page or article, in the lists and on the dashboard. Nothing about it is stored, and saving still works as before."
+    "en": "Show who else, person or agent, is on a page or article, in the lists and on the dashboard, and choose how closely they work together. Presence itself is never stored."
   },
   "presence.settings.legend": {
     "en": "Live presence"
@@ -15085,6 +15085,9 @@
   "presence.settings.choices.coordination": {
     "en": "Presence and coordination"
   },
+  "presence.settings.choices.bodies": {
+    "en": "Edit articles together live"
+  },
   "presence.settings.hints.off": {
     "en": "Studio works as before: no live connection, nobody's presence is shown."
   },
@@ -15094,6 +15097,9 @@
   "presence.settings.hints.coordination": {
     "en": "Presence, plus claims and planned work: people and agents mark the parts they work on so others work elsewhere, and editors can take over a claim or stop an agent's run."
   },
+  "presence.settings.hints.bodies": {
+    "en": "Everything above, and everyone types in the same article body at once: you see each other's carets and changes as they happen, and the body is saved as you go, with no Save step for it."
+  },
   "presence.settings.badges.off": {
     "en": "Off"
   },
@@ -15102,6 +15108,9 @@
   },
   "presence.settings.badges.coordination": {
     "en": "Coordinating"
+  },
+  "presence.settings.badges.bodies": {
+    "en": "Live editing"
   },
   "presence.settings.maxAgents": {
     "en": "Agents per person on a document"

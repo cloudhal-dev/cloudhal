@@ -143,22 +143,25 @@
   "rejected": "{code, select, claim_conflict {Qualcun altro ne ha già una parte.} not_allowed {Qui non puoi farlo.} view_only {Puoi solo visualizzare questo documento.} coordination_off {Le prenotazioni sono disattivate su questo sito.} not_found {Quella prenotazione è terminata.} takeover_needs_role {Solo un Editor o un ruolo superiore può subentrare in una prenotazione.} run_stopped {Quell’esecuzione è stata fermata.} other {La stanza live ha rifiutato l’operazione.}}",
   "settings": {
     "title": "Presenza live",
-    "description": "Mostra chi altro, persona o agente, è su una pagina o un articolo, negli elenchi e nella dashboard. Non viene salvato nulla, e il salvataggio funziona come prima.",
+    "description": "Mostra chi altro, persona o agente, si trova su una pagina o un articolo, negli elenchi e nella dashboard, e sceglie quanto lavorano insieme. La presenza in sé non viene mai salvata.",
     "legend": "Presenza live",
     "choices": {
       "off": "Disattivata",
       "presence": "Mostra chi è qui",
-      "coordination": "Presenza e coordinamento"
+      "coordination": "Presenza e coordinamento",
+      "bodies": "Modifica gli articoli insieme dal vivo"
     },
     "hints": {
       "off": "Studio funziona come prima: nessuna connessione live, non viene mostrata la presenza di nessuno.",
       "presence": "Editor, elenchi e dashboard mostrano persone e agenti mentre lavorano. Gli agenti mostrano sempre per chi agiscono e la loro modalità; le email non compaiono mai.",
-      "coordination": "Presenza, più prenotazioni e lavoro pianificato: persone e agenti segnano le parti su cui lavorano così gli altri lavorano altrove, e gli editor possono subentrare in una prenotazione o fermare l’esecuzione di un agente."
+      "coordination": "Presenza, più prenotazioni e lavoro pianificato: persone e agenti segnano le parti su cui lavorano così gli altri lavorano altrove, e gli editor possono subentrare in una prenotazione o fermare l’esecuzione di un agente.",
+      "bodies": "Tutto quanto sopra, e tutti scrivono contemporaneamente nello stesso corpo dell'articolo: vedi i cursori e le modifiche degli altri mentre avvengono, e il corpo viene salvato mentre scrivi, senza un passaggio Salva."
     },
     "badges": {
       "off": "Disattivata",
       "presence": "Attiva",
-      "coordination": "In coordinamento"
+      "coordination": "In coordinamento",
+      "bodies": "Modifica dal vivo"
     },
     "maxAgents": "Agenti per persona su un documento",
     "maxAgentsHint": "Quante identità di agente le chiavi di una persona possono eseguire contemporaneamente sulla stessa pagina o sullo stesso articolo (1–1.000).",

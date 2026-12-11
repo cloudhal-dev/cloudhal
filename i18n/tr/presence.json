@@ -143,22 +143,25 @@
   "rejected": "{code, select, claim_conflict {Bunun bir kısmını zaten başka biri sahiplenmiş.} not_allowed {Bunu burada yapamazsın.} view_only {Bu belgeyi yalnızca görüntüleyebilirsin.} coordination_off {Bu sitede sahiplenmeler kapalı.} not_found {O sahiplenme sona erdi.} takeover_needs_role {Bir sahiplenmeyi yalnızca Editör ve üstü devralabilir.} run_stopped {O çalıştırma durduruldu.} other {Canlı oda bunu reddetti.}}",
   "settings": {
     "title": "Canlı varlık",
-    "description": "Bir sayfada ya da makalede, listelerde ve panoda başka kimin (kişi ya da ajan) olduğunu gösterir. Bununla ilgili hiçbir şey saklanmaz ve kaydetme eskisi gibi çalışır.",
+    "description": "Bir sayfada ya da makalede, listelerde ve panoda başka kimin (kişi ya da ajan) olduğunu gösterir ve ne kadar yakın birlikte çalışacaklarını seçmeni sağlar. Varlığın kendisi hiçbir zaman saklanmaz.",
     "legend": "Canlı varlık",
     "choices": {
       "off": "Kapalı",
       "presence": "Burada kim var göster",
-      "coordination": "Varlık ve koordinasyon"
+      "coordination": "Varlık ve koordinasyon",
+      "bodies": "Makaleleri birlikte canlı düzenle"
     },
     "hints": {
       "off": "Studio eskisi gibi çalışır: canlı bağlantı yok, kimsenin varlığı gösterilmez.",
       "presence": "Düzenleyiciler, listeler ve pano kişileri ve ajanları çalışırken gösterir. Ajanlar her zaman kimin adına ve hangi modda çalıştıklarını gösterir; e-postalar asla görünmez.",
-      "coordination": "Varlık, artı sahiplenmeler ve planlanan işler: kişiler ve ajanlar üzerinde çalıştıkları bölümleri işaretler, böylece diğerleri başka yerde çalışır; editörler bir sahiplenmeyi devralabilir ya da bir ajanın çalıştırmasını durdurabilir."
+      "coordination": "Varlık, artı sahiplenmeler ve planlanan işler: kişiler ve ajanlar üzerinde çalıştıkları bölümleri işaretler, böylece diğerleri başka yerde çalışır; editörler bir sahiplenmeyi devralabilir ya da bir ajanın çalıştırmasını durdurabilir.",
+      "bodies": "Yukarıdakilerin hepsi; ayrıca herkes aynı makale gövdesine aynı anda yazar: diğerlerinin imleçlerini ve değişikliklerini anında görürsün, gövde de sen yazdıkça kaydedilir, ayrı bir Kaydet adımı olmadan."
     },
     "badges": {
       "off": "Kapalı",
       "presence": "Açık",
-      "coordination": "Koordinasyon açık"
+      "coordination": "Koordinasyon açık",
+      "bodies": "Canlı düzenleme"
     },
     "maxAgents": "Bir belgede kişi başına ajan",
     "maxAgentsHint": "Bir kişinin anahtarlarının aynı sayfada ya da makalede aynı anda çalıştırabileceği ajan kimliği sayısı (1–1.000).",

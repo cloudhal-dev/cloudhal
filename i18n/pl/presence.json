@@ -143,22 +143,25 @@
   "rejected": "{code, select, claim_conflict {Ktoś inny ma już rezerwację części tego fragmentu.} not_allowed {Nie możesz tego tutaj zrobić.} view_only {Możesz tylko przeglądać ten dokument.} coordination_off {Rezerwacje są wyłączone w tej witrynie.} not_found {Ta rezerwacja już wygasła.} takeover_needs_role {Tylko Redaktor lub wyższa rola może przejąć rezerwację.} run_stopped {To uruchomienie zostało zatrzymane.} other {Pokój na żywo odrzucił tę operację.}}",
   "settings": {
     "title": "Obecność na żywo",
-    "description": "Pokazuje, kto jeszcze – osoba lub agent – jest na stronie lub w artykule, na listach i w panelu. Nic z tego nie jest przechowywane, a zapisywanie działa jak dotąd.",
+    "description": "Pokazuje, kto jeszcze – osoba czy agent – jest na stronie lub w artykule, na listach i w panelu, i pozwala wybrać, jak ściśle współpracują. Sama obecność nigdy nie jest zapisywana.",
     "legend": "Obecność na żywo",
     "choices": {
       "off": "Wyłączona",
       "presence": "Pokazuj, kto tu jest",
-      "coordination": "Obecność i koordynacja"
+      "coordination": "Obecność i koordynacja",
+      "bodies": "Edytuj artykuły razem na żywo"
     },
     "hints": {
       "off": "Studio działa jak dotąd: bez połączenia na żywo, niczyja obecność nie jest pokazywana.",
       "presence": "Edytory, listy i panel pokazują osoby i agentów podczas pracy. Agenci zawsze pokazują, w czyim imieniu działają, i swój tryb; adresy e-mail nigdy się nie pojawiają.",
-      "coordination": "Obecność oraz rezerwacje i zaplanowana praca: osoby i agenci oznaczają części, nad którymi pracują, aby inni pracowali gdzie indziej, a redaktorzy mogą przejąć rezerwację lub zatrzymać uruchomienie agenta."
+      "coordination": "Obecność oraz rezerwacje i zaplanowana praca: osoby i agenci oznaczają części, nad którymi pracują, aby inni pracowali gdzie indziej, a redaktorzy mogą przejąć rezerwację lub zatrzymać uruchomienie agenta.",
+      "bodies": "Wszystko powyżej, a do tego wszyscy piszą jednocześnie w tej samej treści artykułu: widzisz kursory i zmiany innych na bieżąco, a treść zapisuje się w trakcie pisania, bez osobnego kroku zapisu."
     },
     "badges": {
       "off": "Wyłączona",
       "presence": "Włączona",
-      "coordination": "Koordynacja"
+      "coordination": "Koordynacja",
+      "bodies": "Edycja na żywo"
     },
     "maxAgents": "Agenci na osobę w dokumencie",
     "maxAgentsHint": "Ile tożsamości agentów może jednocześnie działać na kluczach jednej osoby na tej samej stronie lub w tym samym artykule (1–1000).",

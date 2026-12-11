@@ -143,22 +143,25 @@
   "rejected": "{code, select, claim_conflict {Someone else holds part of that already.} not_allowed {You can't do that here.} view_only {You can only view this document.} coordination_off {Claims are off on this site.} not_found {That claim has ended.} takeover_needs_role {Only Editors and above can take over a claim.} run_stopped {That run was stopped.} other {The live room refused that.}}",
   "settings": {
     "title": "Live presence",
-    "description": "Show who else, person or agent, is on a page or article, in the lists and on the dashboard. Nothing about it is stored, and saving still works as before.",
+    "description": "Show who else, person or agent, is on a page or article, in the lists and on the dashboard, and choose how closely they work together. Presence itself is never stored.",
     "legend": "Live presence",
     "choices": {
       "off": "Off",
       "presence": "Show who's here",
-      "coordination": "Presence and coordination"
+      "coordination": "Presence and coordination",
+      "bodies": "Edit articles together live"
     },
     "hints": {
       "off": "Studio works as before: no live connection, nobody's presence is shown.",
       "presence": "Editors, lists and the dashboard show people and agents as they work. Agents always show whom they act for and their mode; emails never show.",
-      "coordination": "Presence, plus claims and planned work: people and agents mark the parts they work on so others work elsewhere, and editors can take over a claim or stop an agent's run."
+      "coordination": "Presence, plus claims and planned work: people and agents mark the parts they work on so others work elsewhere, and editors can take over a claim or stop an agent's run.",
+      "bodies": "Everything above, and everyone types in the same article body at once: you see each other's carets and changes as they happen, and the body is saved as you go, with no Save step for it."
     },
     "badges": {
       "off": "Off",
       "presence": "On",
-      "coordination": "Coordinating"
+      "coordination": "Coordinating",
+      "bodies": "Live editing"
     },
     "maxAgents": "Agents per person on a document",
     "maxAgentsHint": "How many agent identities one person's keys may run on the same page or article at once (1–1,000).",

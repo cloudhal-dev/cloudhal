@@ -143,22 +143,25 @@
   "rejected": "{code, select, claim_conflict {Otra persona ya tiene parte de eso.} not_allowed {No puedes hacer eso aquí.} view_only {Solo puedes ver este documento.} coordination_off {Las reservas están desactivadas en este sitio.} not_found {Esa reserva ha terminado.} takeover_needs_role {Solo un Editor o un rol superior puede asumir una reserva.} run_stopped {Esa ejecución se detuvo.} other {La sala en vivo lo rechazó.}}",
   "settings": {
     "title": "Presencia en vivo",
-    "description": "Muestra quién más, persona o agente, está en una página o artículo, en las listas y en el panel. No se guarda nada de esto, y guardar funciona como antes.",
+    "description": "Muestra quién más, persona o agente, está en una página o artículo, en las listas y en el panel, y elige cuánto colaboran. La presencia en sí nunca se guarda.",
     "legend": "Presencia en vivo",
     "choices": {
       "off": "Desactivada",
       "presence": "Mostrar quién está aquí",
-      "coordination": "Presencia y coordinación"
+      "coordination": "Presencia y coordinación",
+      "bodies": "Editar artículos juntos en vivo"
     },
     "hints": {
       "off": "Studio funciona como antes: sin conexión en vivo, no se muestra la presencia de nadie.",
       "presence": "Los editores, las listas y el panel muestran a personas y agentes mientras trabajan. Los agentes siempre muestran para quién actúan y su modo; los correos nunca se muestran.",
-      "coordination": "Presencia, más reservas y trabajo planificado: personas y agentes marcan las partes en las que trabajan para que los demás trabajen en otro sitio, y los editores pueden asumir una reserva o detener la ejecución de un agente."
+      "coordination": "Presencia, más reservas y trabajo planificado: personas y agentes marcan las partes en las que trabajan para que los demás trabajen en otro sitio, y los editores pueden asumir una reserva o detener la ejecución de un agente.",
+      "bodies": "Todo lo anterior, y todos escriben a la vez en el mismo cuerpo del artículo: ves los cursores y los cambios de los demás al momento, y el cuerpo se guarda mientras escribes, sin paso de Guardar."
     },
     "badges": {
       "off": "Desactivada",
       "presence": "Activada",
-      "coordination": "Coordinando"
+      "coordination": "Coordinando",
+      "bodies": "Edición en vivo"
     },
     "maxAgents": "Agentes por persona en un documento",
     "maxAgentsHint": "Cuántas identidades de agente pueden ejecutar a la vez las claves de una persona en la misma página o artículo (1–1000).",

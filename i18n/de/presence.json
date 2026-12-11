@@ -143,22 +143,25 @@
   "rejected": "{code, select, claim_conflict {Jemand anderes hält bereits einen Teil davon.} not_allowed {Das kannst du hier nicht tun.} view_only {Du kannst dieses Dokument nur ansehen.} coordination_off {Claims sind auf dieser Website ausgeschaltet.} not_found {Dieser Claim ist beendet.} takeover_needs_role {Nur Redakteure und höher können einen Claim übernehmen.} run_stopped {Dieser Lauf wurde gestoppt.} other {Der Live-Raum hat das abgelehnt.}}",
   "settings": {
     "title": "Live-Präsenz",
-    "description": "Zeigt, wer sonst – Person oder Agent – auf einer Seite oder einem Artikel ist, in den Listen und auf dem Dashboard. Nichts davon wird gespeichert, und das Speichern funktioniert wie bisher.",
+    "description": "Zeigt, wer sonst – Person oder Agent – auf einer Seite oder einem Artikel ist, in den Listen und auf dem Dashboard, und legt fest, wie eng ihr zusammenarbeitet. Die Präsenz selbst wird nie gespeichert.",
     "legend": "Live-Präsenz",
     "choices": {
       "off": "Aus",
       "presence": "Zeigen, wer hier ist",
-      "coordination": "Präsenz und Koordination"
+      "coordination": "Präsenz und Koordination",
+      "bodies": "Artikel gemeinsam live bearbeiten"
     },
     "hints": {
       "off": "Studio arbeitet wie bisher: keine Live-Verbindung, niemandes Präsenz wird angezeigt.",
       "presence": "Editoren, Listen und das Dashboard zeigen Personen und Agenten bei der Arbeit. Agenten zeigen immer, für wen sie handeln und in welchem Modus; E-Mail-Adressen erscheinen nie.",
-      "coordination": "Präsenz, dazu Claims und geplante Arbeit: Personen und Agenten markieren die Teile, an denen sie arbeiten, damit andere woanders arbeiten, und Redakteure können einen Claim übernehmen oder den Lauf eines Agenten stoppen."
+      "coordination": "Präsenz, dazu Claims und geplante Arbeit: Personen und Agenten markieren die Teile, an denen sie arbeiten, damit andere woanders arbeiten, und Redakteure können einen Claim übernehmen oder den Lauf eines Agenten stoppen.",
+      "bodies": "Alles oben Genannte, und alle tippen gleichzeitig im selben Artikeltext: Ihr seht die Cursor und Änderungen der anderen, sobald sie passieren, und der Text wird laufend gespeichert, ohne eigenen Speichern-Schritt."
     },
     "badges": {
       "off": "Aus",
       "presence": "An",
-      "coordination": "Koordiniert"
+      "coordination": "Koordiniert",
+      "bodies": "Live-Bearbeitung"
     },
     "maxAgents": "Agenten pro Person in einem Dokument",
     "maxAgentsHint": "Wie viele Agent-Identitäten die Schlüssel einer Person gleichzeitig auf derselben Seite oder demselben Artikel ausführen dürfen (1–1.000).",
