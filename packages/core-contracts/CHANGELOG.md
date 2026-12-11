@@ -1,5 +1,24 @@
 # @cloudhal/core-contracts
 
+## 0.15.0
+
+### Minor Changes
+
+- ad4e395: RFC-0058 (#627): a page room tells its people when it files a page proposal. `LiveNotice` gains `proposal_filed {proposalId, by}`, and the `notice` frame gains an optional `proposalId`. Both are additive. When a room files an agent's `patch_draft` as a page proposal, or adds it to the run's branch on the page, the room's next batch carries the notice to everyone in the room, on Node and on workerd. Listeners never hear it, and the agent still gets `downgraded_to_proposal` in its reply. `@cloudhal/mcp-server/live-room` exports `roomFrames`, the batch's frames from the room's writes, which both runtimes now send, and `proposalFrames`. Studio's page editor asks for the page's proposals again as soon as the notice arrives. Its poll is now a 60 s fallback instead of 20 s.
+- 4dedce6: The Snapshot contract now has two versions, phase 1c-1 of RFC-0059 (#688).
+  
+  `snapshot.schema.json` is a `oneOf` on `schemaVersion`:
+  - `1` is today's shape, with `nodes` inline.
+  - `2` names the node refs by a tree, `refs: { format: "tree/1", root, count, bytes }`, and can carry `squashedInto`.
+  
+  `reason` and `label` are now the shared `SnapshotReason` and `SnapshotLabel`. The generated type `Snapshot` is `SnapshotV1 | SnapshotV2`. Code that reads `nodes` narrows on `schemaVersion` or uses `SnapshotV1`. Rust gets an untagged `Snapshot` enum.
+  
+  `snapshotV1ToV2` (core-ts) is the first forward migration. It builds the tree with the format the store writes, and refuses a ref whose body size it was not given.
+  
+  **Nothing writes or serves version 2 yet.** The store, the REST API, MCP and archives still produce version 1. So this release changes no stored data, and rolling back past it is safe (RFC-0046 §8).
+  
+  Version 2 starts in 1c-2 (REST and MCP headers) and 1c-3 (archives `@2`). That opens RFC-0059's one-minor window for version 1 responses.
+
 ## 0.14.0
 
 ### Minor Changes

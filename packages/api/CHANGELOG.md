@@ -1,5 +1,52 @@
 # @cloudhal/api
 
+## 0.15.0
+
+### Minor Changes
+
+- c5adfb1: RFC-0058 phase D6: others' carets in a live body, filtered by viewport. A room now keeps a view of its presence per person: someone whose presence names a `viewport` gets full carets (`at.range`) only for people in those blocks and the ten nearest (`NEAREST_CARETS`), and everyone else as their block (`at.block`, filled in from the caret's position), which Studio counts per block; a person with no viewport, a viewport naming blocks the body does not have, or a room with no live body gets every caret as before. In a live body each person gets at most one presence batch every 100 ms (ten a second), on Node and on workerd; a room with no live body keeps its 50 ms batch. No contract change: the room reuses `presence.viewport`, `at.block` and `at.range`. `@cloudhal/core-ts/live` exports `PresenceViews`, `BlockPlaces` and `NEAREST_CARETS`, and `PresenceRoom.flush()` returns each connection's own presence frames as `views`; `@cloudhal/core-ts/body-doc` exports `blockPlaces`, and `@cloudhal/mcp-server`'s `RoomBody` its `places()`. Studio's body editor draws others' carets and selections in their colours, an outline on a block an agent works in, a heat strip per block and a gutter of who is in which block.
+- 84c1d08: RFC-0058 §4 (#619): people with own-only rights write live. The `/live` join gives `edit` access to a person holding `content:write:own`, or `content:draft:own`, on an article REST's entry writer would let them update (`checkEntryLimit`: theirs, and under `content:draft:own` never published and still a draft or in review), with a grant naming the article's author as the join judged it (`LiveOwnGrant`, signed in the `Cloudhal-Actor` header and kept in the socket's attachment on Cloudflare). Pages, menus, terms, the site, someone else's article and a published one under `content:draft:own` still view; agents are unchanged. The room checks every write under a grant against the article it holds as the write applies (`ownRefusal` in `@cloudhal/mcp-server/live-room`): field sets and body steps inside the room's queue, claim frames (`claim`, `release`, `takeover`, `stop`) before the coordination takes them (`ownClaimRefusal`), and a page `patch` never carries one. A refused write answers `rejected` with REST's code (`not_own`, `draft_only`), then `notice {code: "rejoin"}`, and closes the connection (1012), so Studio joins again, as a viewer once the article is no longer theirs. No contract change. `@cloudhal/core-ts/live` exports `LiveOwnGrant`, `isOwnGrant` and `ownGrantOf`; `@cloudhal/api`'s `accessOf` is now `admissionOf(c, ref)` (async, `{access, own?}`), and `LiveJoin` carries `own`.
+
+### Patch Changes
+
+- e25a5d2: Audit rows now name the node and the channel for the writers that missed them (RFC-0058 phase A, #579), so a node's audit query shows every change to it.
+  
+  - **REST content saves** record a row where they recorded none before: entries (`create_entry`, `update_entry`, `delete_entry`), pages (`create_page`, `update_page`, `delete_page`), body patches (`edit_body`), menus (`create_menu`, `set_menu`, `update_menu`, `delete_menu`, with the write's snapshot) and terms (`create_term`, `update_term` and the governance operations, with the operation id). Each names its node and says `studio` for a person's session or `rest` for a key or a token. The row holds ids and revisions, never the saved content. They show in the site's Activity.
+  - **MCP tools addressed by `nodeId`** (translations, embargoes, comment threads) name the entry or page the store finds on the call's site, and the menu tools name the menu their `key` finds, or the menu `set_menu`/`update_menu` created.
+  - **Schedule gates over REST** (`schedule.gate`, `schedule.embargo.lift`) and **comment rows about one article** (moderation of comments on one article, labels, replies, reply edits, report resolutions, thread settings) name their node.
+- ad4e395: RFC-0058 (#627): a page room tells its people when it files a page proposal. `LiveNotice` gains `proposal_filed {proposalId, by}`, and the `notice` frame gains an optional `proposalId`. Both are additive. When a room files an agent's `patch_draft` as a page proposal, or adds it to the run's branch on the page, the room's next batch carries the notice to everyone in the room, on Node and on workerd. Listeners never hear it, and the agent still gets `downgraded_to_proposal` in its reply. `@cloudhal/mcp-server/live-room` exports `roomFrames`, the batch's frames from the room's writes, which both runtimes now send, and `proposalFrames`. Studio's page editor asks for the page's proposals again as soon as the notice arrives. Its poll is now a 60 s fallback instead of 20 s.
+- b1cef23: RFC-0058 §6 (#626): deciding a page proposal is a compare-and-swap on its status. Accepting writes the page only while the proposal is still `open`, checked in the page's own CAS statement, and the decision follows in the same `batch()`; so of two people accepting at once, or an accept racing a reject, one decision applies and the other applies nothing. The loser, and any decision on a proposal that is no longer open, gets `ProposalError` code `proposal_decided` (409 `proposal_decided` from `/api/sites/:siteId/page-proposals/:id/accept|reject`; before, a decided page proposal answered `not_open`, and an accept that lost to a reject could still have written the page). `NodeWriteOptions.guard` is the new hook: a condition a page or entry write's own CAS also requires. Studio words `proposal_decided` and asks the proposal list again.
+- 71e5c84: Snapshot reads by what the caller needs (RFC-0059 phase 1a, #671). `store.snapshotRefs` (`SnapshotRefs`) has these methods:
+  - `header(id)` and `headerOf(siteId, id)`: the snapshot without its node refs.
+  - `headers(siteId, { reason, runId, releaseId, migration, migrationId, limit })`: newest first, filtered on indexed columns.
+  - `ref(id, nodeId)`: one ref.
+  - `refs(id, { kinds, ids })`: all refs, or the matching ones.
+  - `diff(fromId, toId)`: the refs one snapshot adds, removes or changes against another.
+  
+  SQLite picks the asked part out of the stored snapshot, so the rest is never sent back or parsed. Callers that only checked that a snapshot exists, needed one node, or filtered on metadata now use these methods. This covers the entry writers' live-version check, publish and rollback, the hold checks, the expiry check, broken blocks, and the REST, MCP and form-publish checks.
+  
+  Migration `0042_snapshot_columns` adds virtual generated columns over the snapshot body, with indexes: `reason`, `run_id`, `release_id`, `migration` and `migration_id`. There is no backfill. Release recovery and the tags, media and field-operation reverts now find their snapshots by index. Before, they scanned every snapshot body or read up to 1,000 whole snapshots. `getSnapshot`, `latestSnapshot` and `listSnapshots` are unchanged.
+- Updated dependencies [e25a5d2]
+- Updated dependencies [f9e2b98]
+- Updated dependencies [c5adfb1]
+- Updated dependencies [84c1d08]
+- Updated dependencies [ad4e395]
+- Updated dependencies [b1cef23]
+- Updated dependencies [4dedce6]
+- Updated dependencies [71e5c84]
+- Updated dependencies [8ac9694]
+- Updated dependencies [e3b28af]
+  - @cloudhal/mcp-server@0.15.0
+  - @cloudhal/core-ts@0.15.0
+  - @cloudhal/core-contracts@0.15.0
+  - @cloudhal/storage@0.15.0
+  - @cloudhal/astro-renderer@0.15.0
+  - @cloudhal/comments@0.15.0
+  - @cloudhal/forms@0.15.0
+  - @cloudhal/agent-runtime@0.15.0
+  - @cloudhal/analytics@0.15.0
+  - @cloudhal/schedules@0.15.0
+
 ## 0.14.0
 
 ### Minor Changes
