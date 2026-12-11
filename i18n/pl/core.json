@@ -700,6 +700,7 @@
       "translation_shape_mismatch": "Przetłumaczona lista musi mieć tyle elementów co oryginał. Wyślij całą listę.",
       "unknown_component": "Ta witryna nie zna jednego z użytych tu komponentów lub typów bloków. Wybierz jeden z listy witryny.",
       "catalog_unsupported": "Serwer tej witryny na żywo nie może jeszcze wyświetlić jednego z użytych tu komponentów. Najpierw wdróż witrynę albo wybierz inny komponent.",
+      "proposal_decided": "Ktoś inny właśnie rozstrzygnął tę propozycję, więc nic nie zostało zastosowane. Lista pokazuje jej obecny stan.",
       "network": "Brak połączenia z serwerem. Sprawdź połączenie i spróbuj ponownie.",
       "status": "Żądanie nie powiodło się (HTTP {status})."
     }

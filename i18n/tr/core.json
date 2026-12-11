@@ -700,6 +700,7 @@
       "translation_shape_mismatch": "Çevrilen liste, orijinaldeki kadar öğe içermeli. Listenin tamamını gönder.",
       "unknown_component": "Bu site, burada kullanılan bileşenlerden veya blok türlerinden birini tanımıyor. Sitenin listesinden birini seç.",
       "catalog_unsupported": "Bu sitenin canlı sunucusu burada kullanılan bileşenlerden birini henüz gösteremiyor. Önce siteyi dağıt ya da başka bir bileşen seç.",
+      "proposal_decided": "Bu öneri hakkında az önce başka biri karar verdi, bu yüzden hiçbir şey uygulanmadı. Listede son durumunu görebilirsin.",
       "network": "Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.",
       "status": "İstek başarısız oldu (HTTP {status})."
     }

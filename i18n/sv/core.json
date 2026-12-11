@@ -700,6 +700,7 @@
       "translation_shape_mismatch": "Den översatta listan måste ha lika många objekt som originalets. Skicka hela listan.",
       "unknown_component": "Den här webbplatsen känner inte till en av komponenterna eller blocktyperna som används här. Välj en från webbplatsens lista.",
       "catalog_unsupported": "Den här webbplatsens liveserver kan inte visa en av komponenterna som används här än. Driftsätt webbplatsen först eller välj en annan komponent.",
+      "proposal_decided": "Någon annan har just beslutat om förslaget, så inget tillämpades. Listan visar hur det står till.",
       "network": "Det går inte att nå servern. Kontrollera anslutningen och försök igen.",
       "status": "Förfrågan misslyckades (HTTP {status})."
     }

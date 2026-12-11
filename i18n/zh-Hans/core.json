@@ -700,6 +700,7 @@
       "translation_shape_mismatch": "翻译后的列表项目数必须与原文相同。请发送完整列表。",
       "unknown_component": "此站点无法识别此处使用的某个组件或区块类型。请从站点的列表中选择一个。",
       "catalog_unsupported": "此站点的线上服务器尚无法显示此处使用的某个组件。请先部署站点，或选择其他组件。",
+      "proposal_decided": "其他人刚刚处理了这个提议，因此没有应用任何更改。列表会显示它的当前状态。",
       "network": "无法连接服务器。请检查网络连接后重试。",
       "status": "请求失败（HTTP {status}）。"
     }

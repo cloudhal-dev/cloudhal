@@ -700,6 +700,7 @@
       "translation_shape_mismatch": "L’elenco tradotto deve avere tanti elementi quanti quello dell’originale. Invia l’intero elenco.",
       "unknown_component": "Questo sito non conosce uno dei componenti o tipi di blocco usati qui. Scegline uno dall’elenco del sito.",
       "catalog_unsupported": "Il server live di questo sito non può ancora mostrare uno dei componenti usati qui. Distribuisci prima il sito, oppure scegli un altro componente.",
+      "proposal_decided": "Qualcun altro ha appena deciso su questa proposta, quindi non è stato applicato nulla. L’elenco mostra a che punto è.",
       "network": "Impossibile raggiungere il server. Controlla la connessione e riprova.",
       "status": "La richiesta non è riuscita (HTTP {status})."
     }

@@ -700,6 +700,7 @@
       "translation_shape_mismatch": "Die übersetzte Liste muss so viele Elemente haben wie die des Originals. Sende die ganze Liste.",
       "unknown_component": "Diese Website kennt eine der hier verwendeten Komponenten oder Blocktypen nicht. Wähle eine aus der Liste der Website.",
       "catalog_unsupported": "Der Live-Server dieser Website kann eine der hier verwendeten Komponenten noch nicht anzeigen. Deploye zuerst die Website oder wähle eine andere Komponente.",
+      "proposal_decided": "Jemand anderes hat gerade über diesen Vorschlag entschieden, daher wurde nichts übernommen. Die Liste zeigt seinen aktuellen Stand.",
       "network": "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
       "status": "Die Anfrage ist fehlgeschlagen (HTTP {status})."
     }

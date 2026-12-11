@@ -700,6 +700,7 @@
       "translation_shape_mismatch": "La lista traducida debe tener tantos elementos como la del original. Envía la lista completa.",
       "unknown_component": "Este sitio no conoce uno de los componentes o tipos de bloque usados aquí. Elige uno de la lista del sitio.",
       "catalog_unsupported": "El servidor en vivo de este sitio aún no puede mostrar uno de los componentes usados aquí. Despliega primero el sitio o elige otro componente.",
+      "proposal_decided": "Otra persona acaba de decidir sobre esta propuesta, así que no se aplicó nada. La lista muestra en qué estado está.",
       "network": "No se puede conectar con el servidor. Comprueba tu conexión y vuelve a intentarlo.",
       "status": "La solicitud falló (HTTP {status})."
     }
