@@ -7,7 +7,11 @@
  *
  * Fake timers: the clock moves only when the gate waits (`wait`), 10 ms a turn with I/O between,
  * so the room's 50 ms batches, 250 ms op-log flushes and 2 s quiet checkpoints run on it and a run
- * takes the same turns on any runner.
+ * takes the same turns on any runner. It never moves while a room's queue has work (#705): a room
+ * job waits only on I/O (SQLite, WebCrypto on the thread pool), never on a timer, and a clock that
+ * kept moving 10 ms per turn meanwhile could pass an agent's 10 s budget for the room's answer
+ * (`ROOM_WRITE_BUDGET_MS`) on a runner whose thread pool lagged, failing gate 5 with
+ * `room_unavailable` while the room was only awaiting its storage.
  *
  * Seeds: `LIVE_GATE_D_SEEDS` (how many; default 2) from `LIVE_GATE_D_FROM` (default 1).
  * `.github/workflows/live-spike.yml` runs more of them.
@@ -20,7 +24,7 @@ import {
   type SiteGraphStoreOptions,
   seedStarterSite,
 } from "@cloudhal/core-ts";
-import { JOIN_TTL_MS } from "@cloudhal/core-ts/live";
+import { FairQueue, JOIN_TTL_MS, type Lane } from "@cloudhal/core-ts/live";
 import { CATALOG_SUPPORTED } from "@cloudhal/core-ts/surfaces";
 import { liveObserver } from "@cloudhal/mcp-server/tools";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
@@ -32,8 +36,11 @@ import {
   type BodyGateTarget,
   type CallResult,
   GATE_AUTHOR,
+  GATE_PEOPLE,
+  type GateFrame,
   toolErrorCode,
 } from "../../core-ts/bench/live/phase-d/target.ts";
+import { ROOM_WRITE_BUDGET_MS } from "../../mcp-server/src/live-writes.ts";
 import { createApi } from "../src/app.ts";
 import type { LiveJoin } from "../src/live/hub.ts";
 import { MemoryLiveRooms } from "../src/live/memory-rooms.ts";
@@ -50,22 +57,48 @@ const SEEDS = Number(process.env.LIVE_GATE_D_SEEDS ?? 2);
 const FROM = Number(process.env.LIVE_GATE_D_FROM ?? 1);
 
 const closers: (() => Promise<void> | void)[] = [];
+/** Jobs in the rooms' queues (`FairQueue`), waiting or running: the rooms' own work (#705). */
+let roomJobs = 0;
 beforeEach(() => {
   vi.useFakeTimers({
     now: Date.parse("2026-12-11T12:00:00Z"),
     toFake: ["setTimeout", "clearTimeout", "Date"],
   });
+  roomJobs = 0;
+  const run = FairQueue.prototype.run;
+  vi.spyOn(FairQueue.prototype, "run").mockImplementation(function <T>(
+    this: FairQueue,
+    lane: Lane,
+    work: () => Promise<T>,
+  ) {
+    roomJobs++;
+    const done = run.call(this, lane, work) as Promise<T>;
+    const settled = () => {
+      roomJobs--;
+    };
+    done.then(settled, settled);
+    return done;
+  });
 });
 afterEach(async () => {
   for (const close of closers.splice(0).reverse()) await close();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
-/** The fake clock moves `ms`, 10 ms a turn, with I/O (WebCrypto, the MCP transport) between. */
+/** One real I/O turn; the fake clock stands still. */
+const ioTurn = () => new Promise((r) => setImmediate(r));
+
+/**
+ * The fake clock moves `ms`, 10 ms a turn, with I/O (WebCrypto, the MCP transport) between, and
+ * only while no room has work queued (#705): what a room job waits for is I/O, which these turns
+ * let finish however many it takes, so a room budget is crossed only by the room's own timers.
+ */
 async function wait(ms: number): Promise<void> {
   for (let waited = 0; waited < ms; waited += 10) {
+    while (roomJobs > 0) await ioTurn();
     await vi.advanceTimersByTimeAsync(10);
-    await new Promise((r) => setImmediate(r));
+    await ioTurn();
   }
 }
 
@@ -204,4 +237,76 @@ describe("phase D gate on Node rooms (RFC-0058 #680)", () => {
       expect(report.checkpoints).toBeGreaterThan(0);
       expect(report.agent.calls).toBeGreaterThan(0);
     }, 120_000);
+});
+
+/**
+ * Holds the first snapshot a store makes from here on for `turns` real I/O turns, then makes it:
+ * inside a room, the segment's opening snapshot (`SegmentSnapshots.opening`), so a room job that
+ * awaits slow storage.
+ */
+function holdFirstSnapshot(turns: number) {
+  const original = SiteGraphStore.prototype.createSnapshot;
+  const state = { held: false, released: false };
+  vi.spyOn(SiteGraphStore.prototype, "createSnapshot").mockImplementation(async function (
+    this: SiteGraphStore,
+    ...args: Parameters<SiteGraphStore["createSnapshot"]>
+  ) {
+    if (!state.held) {
+      state.held = true;
+      for (let i = 0; i < turns; i++) await ioTurn();
+      state.released = true;
+    }
+    return original.apply(this, args);
+  });
+  return state;
+}
+
+/** `call`'s answer, the gate's clock moving meanwhile as it does while the agent waits. */
+async function answered<T>(t: BodyGateTarget, call: Promise<T>): Promise<T> {
+  let out: { ok: true; value: T } | { ok: false; error: unknown } | undefined;
+  call.then(
+    (value) => {
+      out = { ok: true, value };
+    },
+    (error: unknown) => {
+      out = { ok: false, error };
+    },
+  );
+  while (!out) await t.wait(10);
+  if (!out.ok) throw out.error;
+  return out.value;
+}
+
+describe("the gate's clock while a Node room awaits I/O (#705)", () => {
+  it("an agent's edit_body whose room job waits long on storage is answered within its budget", async () => {
+    const t = await nodeTarget();
+    const entry = await t.seed("One.\n\nTwo.\n");
+    let welcomed = false;
+    const ada = await t.join(GATE_PEOPLE[0], (f: GateFrame) => {
+      if (f.kind === "welcome") welcomed = true;
+    });
+    ada.send({ kind: "hello", lastSeq: 0 });
+    while (!welcomed) await t.wait(10);
+    const at = { siteId: entry.siteId, entryId: entry.id };
+    const read = await answered(t, t.call("get_body", at));
+    const [block] = read.data.blocks as { id: string; hash: string }[];
+    if (!block) throw new Error("no block read");
+    // The agent's write opens the room's session segment: its snapshot is made inside the room's
+    // queue, and that storage takes 5,000 I/O turns. A clock moving 10 ms per turn meanwhile (the
+    // gate's `wait` before #705) passes the 10 s budget and the call fails `room_unavailable`.
+    const hold = holdFirstSnapshot(5_000);
+    const began = t.now();
+    const res = await answered(
+      t,
+      t.call("edit_body", {
+        ...at,
+        rev: read.data.rev,
+        ops: [{ op: "replace", block: block.id, ifHash: block.hash, markdown: "One more." }],
+      }),
+    );
+    expect(res.error ? res.text : "answered").toBe("answered");
+    expect(hold).toEqual({ held: true, released: true });
+    expect(t.now() - began).toBeLessThan(ROOM_WRITE_BUDGET_MS);
+    ada.close();
+  }, 60_000);
 });
