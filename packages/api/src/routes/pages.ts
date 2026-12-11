@@ -5,6 +5,7 @@ import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { patchBody } from "../body.ts";
 import { type BuildChange, BuildViewerLimitError } from "../build.ts";
+import { auditSave } from "../content-audit.ts";
 import type { Env } from "../context.ts";
 import { pageDraft } from "../drafts.ts";
 import { badRequest, notFound } from "../errors.ts";
@@ -151,6 +152,14 @@ async function buildEvents(c: Context<Env>) {
   });
 }
 
+/** A page save's audit row (#579): the page, its revision after the save (or deleted at). */
+const pageSave = (tool: string, p: Pick<Page, "id" | "siteId" | "rev">) => ({
+  siteId: p.siteId,
+  tool,
+  node: { kind: "page" as const, id: p.id },
+  input: { pageId: p.id, rev: p.rev },
+});
+
 export const pages: Hono<Env> = new Hono<Env>()
   .get("/", async (c) => {
     await requireSite(c);
@@ -165,6 +174,7 @@ export const pages: Hono<Env> = new Hono<Env>()
     const result = await c
       .get("store")
       .createPage(site, { ...input, siteId: site.id }, { writer: writerOf(c) });
+    await auditSave(c, pageSave("create_page", result.page));
     return c.json(result, 201);
   })
   .get("/:pageId/preview", async (c) => {
@@ -189,6 +199,7 @@ export const pages: Hono<Env> = new Hono<Env>()
       throw badRequest("ids must match the URL");
     // RFC-0058 C4b: while the page's room is live, the save is sequenced there as a patch.
     const saved = await savePage(c, body, writerOf(c));
+    await auditSave(c, pageSave("update_page", saved));
     await notifyBuild(() =>
       c.get("build").pageChanged({
         siteId: saved.siteId,
@@ -211,5 +222,6 @@ export const pages: Hono<Env> = new Hono<Env>()
     const rev = Number(c.req.query("rev"));
     if (!Number.isInteger(rev)) throw badRequest("query parameter rev is required");
     const updated = await store.deletePage(site, { ...page, rev });
+    await auditSave(c, pageSave("delete_page", { ...page, rev }));
     return c.json({ site: updated });
   });
