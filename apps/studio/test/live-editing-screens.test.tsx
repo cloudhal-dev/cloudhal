@@ -65,6 +65,7 @@ function fakeRoom(over: Partial<LiveRoomState> = {}) {
     siteId: "site_1",
     node: { kind: "page", id: PAGE },
     report: () => {},
+    view: () => {},
     release: () => true,
     onEvent: () => () => {},
     onHello: () => () => {},

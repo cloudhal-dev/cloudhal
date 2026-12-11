@@ -108,3 +108,20 @@ export function seqs(): () => number {
   let n = 0;
   return () => ++n;
 }
+
+/**
+ * A body of `n` top-level blocks of ten positions each, as a live body's places (phase D6): block
+ * `i` is `blk_body<i>` (eight digits) and holds positions `10 i … 10 i + 9`.
+ */
+export function fakePlaces(n: number) {
+  const id = (i: number) => `blk_body${String(i).padStart(8, "0")}`;
+  const ids = new Map(Array.from({ length: n }, (_, i) => [id(i), i]));
+  const places = {
+    indexOf: (blockId: string) => ids.get(blockId),
+    at: (pos: number) => {
+      const index = Math.min(n - 1, Math.max(0, Math.floor(pos / 10)));
+      return { index, id: id(index) };
+    },
+  };
+  return { id, places };
+}

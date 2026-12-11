@@ -2,6 +2,7 @@
 
 - Status: Accepted (2026-12-07, by Halil), with every open question's recommended answer (§"Decisions"). Epic: #416. [ADR-0059](../adr/0059-live-workspace.md) records the decisions.
 - Amended in B3 (2026-12-08, #585): rooms are per node, so every claim and plan tool takes `siteId` and `target` (§7); `takeover_claim` and `stop_run` are tools; Take over sends the notice `taken_over` (§1, §6); a role counts for people only, so an agent never carries its person's role and its rights come from its mode (§6).
+- Amended (2026-12-11, #597): `cloudhal dev` runs no rooms. It is the Astro dev server alone and serves no API and no `/mcp`, so there is nothing for rooms to serve or for a local `cloudhal mcp` to reach. On Node the rooms run in `cloudhal studio` only, and `cloudhal mcp`'s local mode finds a running Studio (§6a.2). Run Studio beside `dev` to work live on a laptop.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-05
 - Related:
   - RFC-0001 (CRDT deferred), RFC-0014 / ADR-0028 (body blocks, proposals; "Yjs later, as a transport only"), RFC-0020 §6 (build sessions, `BuildRoom`), RFC-0008 §11.2 (runs, amended here), RFC-0044 (MCP OAuth), RFC-0046 (release bundles), RFC-0054 §3 (planned page patches), RFC-0056 / ADR-0058 (browser agents; Studio's side deferred), ADR-0053 (reference, not dependency), RFC-0047 (self-host on a workerd cluster), ADR-0004 / ADR-0011 (stateless MCP, policy), ADR-0015 (agent modes), RFC-0005 / ADR-0018 (roles).
@@ -31,7 +32,7 @@ People and agents work on the same pages and articles, but neither can see the o
 
 Rooms are Durable Objects on Cloudflare and on the self-host workerd cluster, and an in-process object on Node. The store stays the only source of truth: every change still passes the policy engine, a CAS write, provenance and snapshots.
 
-**The design target is agentic at scale.** Tens to hundreds of agents work on one article or page at the same time, beside dozens of people. They are remote (MCP over HTTP, hosted agent runtimes) or local (a coding agent on someone's machine through `cloudhal mcp` or `cloudhal dev`). Every mechanism here is judged by that target, not by one agent at a time (§6a).
+**The design target is agentic at scale.** Tens to hundreds of agents work on one article or page at the same time, beside dozens of people. They are remote (MCP over HTTP, hosted agent runtimes) or local (a coding agent on someone's machine through `cloudhal mcp`, beside a running `cloudhal studio`). Every mechanism here is judged by that target, not by one agent at a time (§6a).
 
 ## Motivation
 
@@ -62,7 +63,7 @@ Rooms are Durable Objects on Cloudflare and on the self-host workerd cluster, an
    - An agent's write into a block a person occupies becomes a proposal.
    - A person typing inside an agent's claim ends that claim.
    - An agent can't approve, take over or end a person's work.
-6. **One protocol on every runtime.** Cloudflare, workerd clusters and Node (`cloudhal studio`/`dev`) speak the same frames. Only the transport differs.
+6. **One protocol on every runtime.** Cloudflare, workerd clusters and Node (`cloudhal studio`) speak the same frames. Only the transport differs.
 7. **Agent presence can't be hidden or faked.** An agent appears through its tool calls and, if it listens, through its subscription. Either way the identity is signed by the server.
 8. **Scale is a requirement, not an optimisation.** No rule may serialize all agents on a document behind one another. Work splits by claim scope, writes are group-committed by the room, and every fan-out is filtered by interest (§6a).
 
@@ -277,7 +278,7 @@ All co-editing goes through the room. The room orders operations, checks them an
 
 ### 5. External writes while a room is live
 
-Writes that don't go through the room keep working: REST saves from old clients, imports, `cloudhal push`, field operations (RFC-0041), and a local `cloudhal mcp` with no `studio` or `dev` process running (§6a.2). MCP tool calls are not external: on a live node the MCP server routes them through the room, whether or not the agent knows about rooms.
+Writes that don't go through the room keep working: REST saves from old clients, imports, `cloudhal push`, field operations (RFC-0041), and a local `cloudhal mcp` with no `cloudhal studio` running (§6a.2). MCP tool calls are not external: on a live node the MCP server routes them through the room, whether or not the agent knows about rooms.
 - The store's write path notifies the node's room (`LiveObserver.nodeChanged(node, rev, actor, via)`, the `BuildObserver` pattern, 2 s budget, never fails the write).
 - The room reads the new version and turns the block diff (`bodyDiff`, RFC-0014 §5) into replace steps on top of its document: a server-side rebase. It then broadcasts `changed` and steps attributed to the external actor. Changed blocks become minimal-range steps; the policy is skipped (the store's writer checked the write), and so is the size limit.
 - If the external write touched blocks that have unflushed steps in the room, the room writes its checkpoint first. The external write then gets the usual 409 and rebases under RFC-0014 §4.2. Nothing is overwritten silently. If such a write reaches the room anyway, the room keeps its own version of each stretch both changed (the run of changes between two unchanged blocks, since a rewrite reads as a removed and an added block) and reports those blocks.
@@ -328,7 +329,7 @@ The target is tens to hundreds of agents on one article or page at once, beside 
    - The MCP server has no subscriptions today, so phase B adds them. They are stateless on the server: the Worker holds the listen stream and relays the room's scoped frames.
    - Policy, mode and budgets are the same for every agent. There is no private agent socket and no second audience.
 2. **Local agents.** `cloudhal mcp` today is a stdio MCP server over the local project store, in its own process, with `*` scopes (`commands/mcp.ts`). Two modes are added:
-   - **Local, beside `cloudhal studio` or `cloudhal dev`.** Those processes run the rooms in process and write a loopback address and a one-time token to the data directory. `cloudhal mcp` finds them and sends node writes and listens through that process's rooms. So a swarm on a laptop behaves as it does on Cloudflare or a workerd cluster. With no such process running, its writes are external writes (§5), as today.
+   - **Local, beside `cloudhal studio`.** Studio runs the rooms in process and writes a loopback address and a one-time token to the data directory. `cloudhal mcp` finds it and sends node writes and listens through Studio's rooms. So a swarm on a laptop behaves as it does on Cloudflare or a workerd cluster. With no Studio running, its writes are external writes (§5), as today. `cloudhal dev` serves the site only (no API, no `/mcp`), so it runs no rooms and writes no file (amended, #597).
    - **Remote, `cloudhal mcp --remote <origin>`.** This is a stdio-to-`/mcp` proxy holding an agent key. It turns listen events into stdio resource notifications for clients that speak stdio only.
 3. **The room sequences agent writes (group commit).**
    - **When a room is live:** while anyone is connected, or an agent wrote in the last 10 minutes. An agent write wakes the room.
@@ -371,7 +372,11 @@ The target is tens to hundreds of agents on one article or page at once, beside 
      - that no client goes 5 s without an accepted batch;
      - people's p95 op latency under 150 ms;
      - convergence.
-   - For now people's p95 latency is judged only where it has held steady. The 200-agent swarm's is judged on the workerd cluster (31–82 ms over three runs) and reported on Miniflare, where the same code gave 50, 137 and 173 ms. The crowd's is reported, not judged, on both runtimes: at the same load it settles from run to run either in a fast state (p95 about 50 ms) or in a slow one (p50 about 530 ms). Whether that comes from the test driver's CPU or from a congestion collapse in phase 0's room core is still open. The owner decides how to judge both from real usage, and phase D measures the crowd again on the real room (#605).
+   - How people's latency is judged (#605, decided 2026-12-11):
+     - **The 200-agent swarm.** On the workerd cluster it runs three times in one job, and the median of the three p95s must stay under 150 ms. Every other invariant is judged on each run. A single run had given one true catch (198 ms, the D6 cadence bug) and one false alarm (225.9 ms on a slow runner). On Miniflare it runs once and its latency is reported: the same code gave 50 to 587 ms there.
+     - **The crowds** (crowd40 on phase 0's room core, bodyCrowd40 on a live body in the real room). Correctness is judged on both runtimes: convergence, no client waiting 5 s for an accepted batch, no word lost or duplicated in the live body, and no errors. People's latency, the rebase rate and the refusal rate are reported, not judged. At the same load a crowd settles in a fast state (p95 about 50 ms) or a slow one (p50 several hundred ms, almost every batch rebased). The slowness comes per attempt, not per scenario, and correctness held in the slow state.
+     - **The nightly experiment.** The nightly run repeats crowd40 and bodyCrowd40 three times in one job, each after an idle-room round trip, and reports whether the state flips within the job. A flip points at the room, and it gets its own issue. The same state within a job and a different one across jobs points at the runner.
+     - **Presence in a live body.** Carets' p95 must stay under 250 ms on the workerd cluster: the room's 100 ms per-viewer cadence plus 150 ms. On Miniflare it is reported, since a slow attempt there reached 296 ms beside 100 agents while the cluster stayed near 100 ms (#694). Every viewer must also end up seeing every other person's last caret. A nightly run with 40 viewers has its correctness judged and its latency reported: fan-out grows with the square of the viewers, and that number decides whether the cadence adapts (#634).
 
 ### 6b. Model clients' own sub-agents: we make their job easier
 
@@ -535,7 +540,7 @@ Turning it down returns that site to the lower level's behaviour, and `off` to t
 - **Findings that change the design** are written into §4: the client shows its in-flight batch through the room's own rebase, and agents' edits become minimal-range steps.
 
 **11c. Phase C results (2026-12-09).** Phase C shipped in seven steps (#536):
-- **C1** (#615): the frames above, additive.
+- **C1** (#615): the frames above, additive. Since [#627](https://github.com/cloudhal-dev/cloudhal/issues/627), also additively, `LiveNotice` gains `proposal_filed {proposalId, by}` and the `notice` frame an optional `proposalId`: a page room sends it to its people (never to listeners) when it files an agent's write as a page proposal or adds it to the run's branch, and Studio asks for the page's proposals again at once (its poll falls back to 60 s). Studio never validates the frames it receives and passes over notice codes it does not know, so a tab from before it is unaffected.
 - **C2** (#616): the core's field register and page sequencer (`@cloudhal/core-ts/live`): last writer wins per field, `field_moved` inside 5 s, the merge base for outside writes; page patches rebased by component id, structure wins with the writer's pointer.
 - **C3** (#617): page proposals: `page_proposals` (migration 0040), `@cloudhal/core-ts`'s `page-proposals/`, `/api/sites/:siteId/page-proposals`, and a `patch_draft` a person is in the way of filed as one (`downgraded_to_proposal`).
 - **C4a** (#618): people's `fieldSet` in the room's op log, on workerd and Node.
@@ -572,7 +577,7 @@ The agent changes the page with `patch_draft`, the tool the room sequences. `upd
 - A release being applied, the tags migration and term merges may write pages and entries without telling their rooms (§5's observer).
 - `content:draft:own` in the room's per-op checks is #619.
 - Two people accepting the same page proposal at once can race.
-- A room sends no frame when it files a page proposal, so Studio polls for proposals every 20 s.
+- ~~A room sends no frame when it files a page proposal, so Studio polls for proposals every 20 s.~~ Done in #627 (`proposal_filed`, above).
 
 ## Alternatives considered
 

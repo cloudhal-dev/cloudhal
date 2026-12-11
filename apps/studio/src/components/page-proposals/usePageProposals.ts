@@ -2,8 +2,9 @@
  * The page editor's page proposals (RFC-0058 §6, phase C6b): the page's open proposals from C3's
  * REST routes, what accepting each whole would make of the page now (its marks), the one whose
  * result the preview column shows, and deciding. Live: refreshed when the page's room says the page
- * changed (`changed`, `pagePatched`), at most every 2 s; a room files a proposal without telling
- * people, so the list is also asked again every 20 s while the editor is open.
+ * changed (`changed`, `pagePatched`) or that it filed an agent's write as a proposal
+ * (`notice {code: "proposal_filed"}`, #627), at most every 2 s. The list is also asked again every
+ * 60 s while the editor is open, for a tab that is not live or a room an older server runs.
  */
 import type { LiveFrame, Page } from "@cloudhal/core-contracts";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,8 +15,12 @@ import type { LiveRoomState } from "../../lib/use-live.ts";
 
 /** Room frames that mean the page changed. */
 const CHANGES = new Set<LiveFrame["kind"]>(["changed", "pagePatched"]);
+/** Room frames that mean the page's proposals changed: the page itself, or a filing (#627). */
+const refreshes = (frame: LiveFrame): boolean =>
+  CHANGES.has(frame.kind) || (frame.kind === "notice" && frame.code === "proposal_filed");
 const THROTTLE_MS = 2_000;
-const POLL_MS = 20_000;
+/** The fallback poll: a live room tells its people when it files a proposal. */
+export const PROPOSALS_POLL_MS = 60_000;
 
 /** The proposal whose result the preview column shows, and the components chosen. */
 export interface ProposalPreviewing {
@@ -45,14 +50,14 @@ export function usePageProposals({
   const list = useQuery({
     queryKey: key,
     queryFn: () => api.pageProposals.list(siteId, pageId),
-    refetchInterval: POLL_MS,
+    refetchInterval: PROPOSALS_POLL_MS,
   });
   const items = useMemo(
     () => (list.data ?? []).filter((i) => i.proposal.status === "open"),
     [list.data],
   );
 
-  // The room's changes: the list (and every preview) again, at most every 2 s.
+  // The room's changes and filings: the list (and every preview) again, at most every 2 s.
   const { onDoc } = room;
   useEffect(() => {
     let last = Number.NEGATIVE_INFINITY;
@@ -64,7 +69,7 @@ export function usePageProposals({
       void qc.invalidateQueries({ queryKey: ["page-proposal-preview", siteId, pageId] });
     };
     const off = onDoc((frame) => {
-      if (!CHANGES.has(frame.kind) || timer !== undefined) return false;
+      if (!refreshes(frame) || timer !== undefined) return false;
       timer = setTimeout(refresh, Math.max(0, last + THROTTLE_MS - Date.now()));
       return false;
     }, false);

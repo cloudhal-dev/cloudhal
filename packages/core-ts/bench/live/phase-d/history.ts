@@ -1,0 +1,117 @@
+/**
+ * The room's history as phase D's observer tab sees it: a tab that joins first and never types, so
+ * its document is the room's at every version. Every committed batch (`bodySteps`) is applied step
+ * by step, and for each step the gate keeps who committed it and which words (single CJK
+ * characters, `../../../src/body-doc/gates/edits.ts`) it added and removed. From that:
+ *
+ * - `net`: each word's count over the history (the starting body, plus inserts, minus deletions);
+ *   gate 3 compares it with the stored body;
+ * - `insertedBy`: how many times each actor's steps inserted a word (gate 5: an agent's word once);
+ * - `batches`: the steps committed per `clientId|batchId` (gate 4: a person's batch is heard by
+ *   the others as it was answered to its sender);
+ * - `at(version)`: the document at a version (gate 2: what a `saved` notice says is stored).
+ *
+ * The room's naming steps (`clientId: "room"`) change attributes only and count like any other.
+ */
+import type { Node as PMNode, Schema } from "@tiptap/pm/model";
+import { Step } from "@tiptap/pm/transform";
+import { countWords, stepWords } from "../../../src/body-doc/gates/edits.ts";
+
+/** The words of a document (single CJK characters), with their counts. */
+export function wordsOf(doc: PMNode): Map<string, number> {
+  const out = new Map<string, number>();
+  countWords(doc.textBetween(0, doc.content.size, "\n", "\n"), out, 1);
+  return out;
+}
+
+/** The text of each top-level block: what the gate compares (attributes and bytes aside). */
+export const blockTexts = (doc: PMNode): string[] => {
+  const out: string[] = [];
+  doc.forEach((child) => {
+    out.push(`${child.type.name}:${child.textBetween(0, child.content.size, "\n", "\n")}`);
+  });
+  return out;
+};
+
+/** Block texts as the gate compares them: the store keeps no empty paragraph. */
+export const shownTexts = (texts: readonly string[]): string =>
+  texts.filter((t) => t !== "paragraph:").join("\n");
+
+/** The two documents hold the same blocks with the same text (as stored). */
+export const sameBlocks = (a: PMNode, b: PMNode): boolean =>
+  shownTexts(blockTexts(a)) === shownTexts(blockTexts(b));
+
+export class History {
+  readonly #schema: Schema;
+  /** Documents by version, from the welcome on (structurally shared, so cheap to keep). */
+  readonly #docs = new Map<number, PMNode>();
+  doc: PMNode;
+  version: number;
+  readonly start: number;
+  readonly net = new Map<string, number>();
+  /** `<actorId>|<word>`: how many times that actor's steps inserted the word. */
+  readonly insertedBy = new Map<string, number>();
+  /** How many times any actor's steps inserted each word. */
+  readonly #inserted = new Map<string, number>();
+  /** Steps committed per `<clientId>|<batchId>`. */
+  readonly batches = new Map<string, number>();
+  /** Gaps and steps that did not apply (each a gate 1 failure). */
+  readonly problems: string[] = [];
+
+  constructor(doc: PMNode, version: number) {
+    this.#schema = doc.type.schema;
+    this.doc = doc;
+    this.version = version;
+    this.start = version;
+    this.#docs.set(version, doc);
+    for (const [w, n] of wordsOf(doc)) this.net.set(w, n);
+  }
+
+  /** The document at `version`, if the history has it. */
+  at(version: number): PMNode | undefined {
+    return this.#docs.get(version);
+  }
+
+  /** A committed batch, in version order (an overlap is skipped; a gap is a problem). */
+  apply(frame: {
+    version: number;
+    steps: readonly unknown[];
+    actorId: string;
+    clientId?: string;
+    batchId?: string;
+  }): void {
+    if (frame.version < this.version) return;
+    if (frame.version > this.version) {
+      this.problems.push(`the observer missed steps ${this.version}…${frame.version}`);
+      return;
+    }
+    const key = `${frame.clientId ?? "?"}|${frame.batchId ?? "?"}`;
+    this.batches.set(key, (this.batches.get(key) ?? 0) + frame.steps.length);
+    for (const json of frame.steps) {
+      const step = Step.fromJSON(this.#schema, json);
+      const result = step.apply(this.doc);
+      if (!result.doc) {
+        this.problems.push(`a committed step does not apply at v${this.version}: ${result.failed}`);
+        return;
+      }
+      const delta = new Map<string, number>();
+      stepWords(step, this.doc, delta);
+      for (const [w, n] of delta) {
+        this.net.set(w, (this.net.get(w) ?? 0) + n);
+        if (n > 0) {
+          const k = `${frame.actorId}|${w}`;
+          this.insertedBy.set(k, (this.insertedBy.get(k) ?? 0) + n);
+          this.#inserted.set(w, (this.#inserted.get(w) ?? 0) + n);
+        }
+      }
+      this.doc = result.doc;
+      this.version++;
+    }
+    this.#docs.set(this.version, this.doc);
+  }
+
+  /** How many times any actor's steps inserted `word`. */
+  inserted(word: string): number {
+    return this.#inserted.get(word) ?? 0;
+  }
+}

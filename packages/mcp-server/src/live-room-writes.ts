@@ -58,6 +58,7 @@ import type {
   LiveActor,
   LiveFieldChange,
   LiveFieldPath,
+  LiveProposalFiledNotice,
   SnapshotV1,
 } from "@cloudhal/core-contracts";
 import {
@@ -209,6 +210,7 @@ export class RoomWrites {
       },
       salt: () => this.#salt,
       context: (op) => this.#opContext(op, this.#held as HeldNode),
+      filed: () => this.#o.fieldsReady?.(),
     });
     this.#wakeNext();
   }
@@ -272,6 +274,11 @@ export class RoomWrites {
    */
   takeFields(): { changes: LiveFieldChange[]; saved: LiveFieldPath[] } {
     return this.#fields?.take(this.#durableSeq()) ?? { changes: [], saved: [] };
+  }
+
+  /** Page proposals filed since the last batch (#627, `proposalFrames`). */
+  takeFiled(): LiveProposalFiledNotice[] {
+    return this.#filing.take();
   }
 
   /** The room's durable field values that differ from the store's (for a `welcome`, §4's rejoin). */

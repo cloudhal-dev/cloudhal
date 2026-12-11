@@ -8,7 +8,12 @@
  * `configureLive` swaps the browser for fakes (tests) or turns live off (`null`: the shared test
  * setup does, so screen tests make no join calls; `test/live-client.test.ts` turns it back on).
  */
-import type { LiveActivity, LiveNodeKind, LivePresence } from "@cloudhal/core-contracts";
+import type {
+  LiveActivity,
+  LiveNodeKind,
+  LivePresence,
+  LiveViewport,
+} from "@cloudhal/core-contracts";
 import {
   type FocusEvent,
   useCallback,
@@ -133,6 +138,8 @@ export interface LiveRoomState extends LiveSnapshot {
   node: { kind: LiveNodeKind; id: string } | undefined;
   /** Says where the person is in the node (at most 10 frames a second reach the room). */
   report: (at: LiveFiner, activity: LiveActivity) => void;
+  /** The body blocks the person can see (phase D6; `undefined`: none on screen). */
+  view: (viewport: LiveViewport | undefined) => void;
   /** Ends one of the person's own claims (phase B); false while not connected. */
   release: (claimId: string) => boolean;
   /** Hears the room's notices and refusals for this person; returns the unsubscribe. */
@@ -166,6 +173,7 @@ export function useLiveRoom(
     (at: LiveFiner, activity: LiveActivity) => conn?.report(at, activity),
     [conn],
   );
+  const view = useCallback((viewport: LiveViewport | undefined) => conn?.view(viewport), [conn]);
   const release = useCallback(
     (claimId: string) => conn?.send({ kind: "release", claimId }) ?? false,
     [conn],
@@ -180,6 +188,7 @@ export function useLiveRoom(
     siteId,
     node: target?.node,
     report,
+    view,
     release,
     onEvent: conn?.onEvent ?? noEvents,
     onDoc: conn?.onDoc ?? noEvents,
@@ -226,7 +235,7 @@ const EDITABLE = "input, textarea, select, [contenteditable='true'], [role='text
  * fields. Focus inside `[data-live-field]` names the field, and inside `[data-live-pointer]` a JSON
  * Pointer (a page's `/sections/<i>`, as agents' `patch_draft` ops name them); focus on an enabled
  * control is `editing`, any other focus `viewing`. Focus leaving the form goes back to the node.
- * Body blocks (`block`) wait for the editor to know its block ids (a later phase).
+ * A live body's editor (`[data-live-carets]`, phase D6) reports its own block and caret instead.
  */
 export function useFocusPresence(room: Pick<LiveRoomState, "report">): {
   onFocus: (event: FocusEvent<HTMLElement>) => void;
@@ -236,6 +245,7 @@ export function useFocusPresence(room: Pick<LiveRoomState, "report">): {
   const onFocus = useCallback(
     (event: FocusEvent<HTMLElement>) => {
       const el = event.target as HTMLElement;
+      if (el.closest?.("[data-live-carets]")) return;
       const at: LiveFiner = {};
       const field = el.closest?.("[data-live-field]")?.getAttribute("data-live-field");
       const pointer = el.closest?.("[data-live-pointer]")?.getAttribute("data-live-pointer");

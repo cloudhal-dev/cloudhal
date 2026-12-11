@@ -14,6 +14,7 @@ import { BodyOpError, parseBodyOps } from "@cloudhal/core-ts";
 import { editBody } from "@cloudhal/mcp-server/body";
 import { type ToolContext, ToolError } from "@cloudhal/mcp-server/tools";
 import type { Context } from "hono";
+import { auditSave } from "./content-audit.ts";
 import type { Env } from "./context.ts";
 import { apiError } from "./errors.ts";
 import { API_ACTOR, writerOf } from "./governance.ts";
@@ -54,6 +55,13 @@ export async function patchBody(c: Context<Env>, target: BodyTarget): Promise<Re
       ctx,
       writerOf(c),
     );
+    // #579: the row an agent's `edit_body` writes, with the node and the request's channel.
+    const node =
+      "entryId" in target
+        ? { kind: "entry" as const, id: target.entryId }
+        : { kind: "page" as const, id: target.pageId };
+    const input = { ...target, rev: result.rev, ops: ops.length };
+    await auditSave(c, { siteId: param(c, "siteId"), tool: "edit_body", node, input });
     return c.json(result);
   } catch (e) {
     if (e instanceof ToolError)

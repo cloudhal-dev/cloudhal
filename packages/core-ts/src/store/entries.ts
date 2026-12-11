@@ -113,7 +113,14 @@ export class EntryEngine {
     const opening = entersCollection(stored, entry)
       ? await planNewCollection(this.#ctx, site, entry.collection, entry.id)
       : undefined;
-    const guard = and(prepared.guard, refs.guard, opening?.guard, fields.guard, integrity.guard);
+    const guard = and(
+      prepared.guard,
+      refs.guard,
+      opening?.guard,
+      fields.guard,
+      integrity.guard,
+      options.guard,
+    );
     const hash = await nodeHash(entry);
     // RFC-0041 §5: a change to non-localized values alone leaves translations fresh.
     const forward = await planSourceForward(this.#ctx, site, { stored, entry, ts });

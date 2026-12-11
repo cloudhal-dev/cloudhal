@@ -125,6 +125,7 @@ export async function phaseBSwarm(t: SwarmTarget, o: PhaseBOptions) {
   const until = performance.now() + o.seconds * 1_000;
   const a: Agents = { s, until, callEveryMs: o.callEveryMs ?? 3_000, principals: 20 };
   const began = performance.now();
+  const cpu = process.cpuUsage();
   const loops = await startAgents(a, seed, o.agents);
   const behaving = behave(people, { until, seconds: o.seconds, seed: o.seed ?? 7 });
   let handoff: Record<string, unknown> | undefined;
@@ -134,6 +135,7 @@ export async function phaseBSwarm(t: SwarmTarget, o: PhaseBOptions) {
   }
   await Promise.all([behaving, ...loops]);
   const elapsed = (performance.now() - began) / 1_000;
+  const used = process.cpuUsage(cpu);
   leave(people);
   const stored = await drained(t, ledger);
   const byText = await hashes(ledger);
@@ -164,6 +166,9 @@ export async function phaseBSwarm(t: SwarmTarget, o: PhaseBOptions) {
     notices: Object.fromEntries(ledger.notices),
     events: fromEvents(ledger),
     grantsSeen: ledger.grants.length,
+    /** This driver's CPU over the load, in cores: near 1 means the load generator was the limit. */
+    driverCores:
+      Math.round(((used.user + used.system) / 1e6 / Math.max(elapsed, 0.001)) * 100) / 100,
     ...(handoff ? { handoff } : {}),
     failures: failures.slice(0, 20),
     failureCount: failures.length,

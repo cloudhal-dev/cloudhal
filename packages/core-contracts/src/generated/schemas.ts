@@ -10796,7 +10796,7 @@ export const LiveFrameSchema = {
     {
       "type": "object",
       "title": "LiveNoticeFrame",
-      "description": "Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Phase C adds `LiveNotice`'s `field_moved` (`field`, `value` as any JSON, `hash`, `by`) and `merged_live` (`fields`). Phase D (§4), in a body room: `saved` with `version` (a stored checkpoint holds every step of the body up to it, so *Saved* shows once it covers the client's last own step); `save_refused` with `version` (the store refused the checkpoint at that version; the room keeps its document and tries again) and, when the store named them, `blocks`; and `LiveNotice`'s `recovery_saved` (`rev`, `version`). Later phases add codes.",
+      "description": "Room → client: something the client must act on, by code. Phase A's codes: `live_off` (the site turned live off; use REST), `reload` (the editor schema changed), `rejoin` (the join is about to expire), `slow_down` (over a frame limit), `full` (the room or lobby is at its connection cap; poll instead). Phase B's codes are `LiveNotice`'s (`preempted`, `claim_granted`, `slow_down`, `downgraded_to_proposal`, `run_stopped`, `taken_over`, `claim_expired`, and since B4b `save_refused`) with the same fields, so every `LiveNotice` with `schemaVersion`, `kind` and `seq` added is a notice frame. Phase C adds `LiveNotice`'s `field_moved` (`field`, `value` as any JSON, `hash`, `by`) and `merged_live` (`fields`). Phase D (§4), in a body room: `saved` with `version` (a stored checkpoint holds every step of the body up to it, so *Saved* shows once it covers the client's last own step); `save_refused` with `version` (the store refused the checkpoint at that version; the room keeps its document and tries again) and, when the store named them, `blocks`; and `LiveNotice`'s `recovery_saved` (`rev`, `version`). Since #627, a page room tells its people `LiveNotice`'s `proposal_filed` (`proposalId`, `by`) when it files an agent's write as a page proposal or adds it to the run's branch; listeners never hear it. Later phases add codes.",
       "additionalProperties": false,
       "required": [
         "schemaVersion",
@@ -10886,6 +10886,9 @@ export const LiveFrameSchema = {
         },
         "rev": {
           "$ref": "#/$defs/Revision"
+        },
+        "proposalId": {
+          "$ref": "#/$defs/Id"
         }
       }
     },
@@ -12583,6 +12586,31 @@ export const LiveFrameSchema = {
             },
             "version": {
               "$ref": "#/$defs/LiveBodyVersion"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "title": "LiveProposalFiledNotice",
+          "description": "RFC-0058 §6 (#627): the room filed `by`'s write to its page as page proposal `proposalId`, or added it to the run's branch there. Sent to the people in the room, so their list of the page's proposals is asked again; agents hear `downgraded_to_proposal` in their reply instead.",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "proposalId",
+            "by"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "proposal_filed"
+              ]
+            },
+            "proposalId": {
+              "$ref": "#/$defs/Id"
+            },
+            "by": {
+              "$ref": "#/$defs/LiveActor"
             }
           }
         }

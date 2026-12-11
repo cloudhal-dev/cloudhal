@@ -28,9 +28,28 @@ export {
 } from "./blocks/editor/live-body.ts";
 export { liveBodyKey, liveBodyPlugin } from "./blocks/editor/live-body-plugin.ts";
 export { STEP_BYTES, splitOversized } from "./blocks/editor/live-body-split.ts";
+export {
+  blockAt,
+  HEAT_LEVELS,
+  type LiveCaret,
+  type LiveCaretRange,
+  type LiveCaretsOptions,
+  type LiveGutterRow,
+  liveCaretsKey,
+  liveCaretsPlugin,
+  topBlocks,
+} from "./blocks/editor/live-carets.ts";
+export {
+  type BlockRect,
+  type BlockViewport,
+  viewportIds,
+  viewportOf,
+  visibleBlocks,
+} from "./blocks/editor/live-viewport.ts";
 export { filterSlashItems, type SlashItem } from "./blocks/editor/slash.ts";
 export {
   type AiSelection,
+  type LiveCaretsHost,
   looksLikeMarkdown,
   MarkdownEditor,
   type MarkdownEditorLabels,

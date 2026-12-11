@@ -47,9 +47,12 @@ export interface BodyProposal {
 /** How a live room filed a proposal (RFC-0058 §6). */
 export type ProposalLanding = "proposal" | "run_branch";
 
-/** Why a proposal cannot be decided as asked. */
+/**
+ * Why a proposal cannot be decided as asked. `proposal_decided` (#626): someone else decided it
+ * first, so this decision applied nothing (a stable API code, 409).
+ */
 export class ProposalError extends Error {
-  readonly code: "not_open" | "stale" | "invalid";
+  readonly code: "not_open" | "stale" | "invalid" | "proposal_decided";
   constructor(code: ProposalError["code"], message: string) {
     super(message);
     this.code = code;

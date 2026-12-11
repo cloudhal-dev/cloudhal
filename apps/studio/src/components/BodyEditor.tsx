@@ -1,5 +1,11 @@
 import { Button, InputArea, Text } from "@cloudhal/ui";
-import type { AiSelection, EditorBlocks, LiveBodyHost, PickedImage } from "@cloudhal/ui/editor";
+import type {
+  AiSelection,
+  EditorBlocks,
+  LiveBodyHost,
+  LiveCaretsHost,
+  PickedImage,
+} from "@cloudhal/ui/editor";
 import { useQuery } from "@tanstack/react-query";
 import {
   createContext,
@@ -59,6 +65,28 @@ export function bodyImageSrc(
   return previewImageUrl(value, host);
 }
 
+/** Focus mode's top bar: whether the body is saved, and the page's Save. */
+function FocusActions({ save }: { save: FocusSave }) {
+  const t = useT("bodyEditor");
+  return (
+    <>
+      <Text variant="secondary" size="sm">
+        {save.dirty ? t("bodyEditor.focusUnsaved") : t("bodyEditor.focusSaved")}
+      </Text>
+      <Button
+        variant="primary"
+        size="sm"
+        loading={save.saving}
+        disabled={!save.dirty || save.disabled}
+        onClick={save.onSave}
+        data-testid="focus-save"
+      >
+        {t("common.save")}
+      </Button>
+    </>
+  );
+}
+
 /**
  * A markdown body: the rich editor from `@cloudhal/ui/editor` with its Markdown mode (DESIGN.md
  * §2y). Markdown stays the stored format; untouched blocks keep their bytes. Images come from the
@@ -76,6 +104,7 @@ export function BodyEditor({
   readOnly = false,
   focusSave: ownSave,
   live,
+  carets,
 }: {
   siteId: string;
   /** The page or article (in-editor AI, RFC-0016): without it, no "Ask AI". */
@@ -93,6 +122,8 @@ export function BodyEditor({
   focusSave?: FocusSave;
   /** A live body (RFC-0058 phase D5): the editor edits through the room. */
   live?: LiveBodyHost | undefined;
+  /** Others in the live body (phase D6): their carets, and who is in which block. */
+  carets?: LiveCaretsHost | undefined;
 }) {
   const t = useT("bodyEditor");
   const pageSave = useContext(FocusSaveContext);
@@ -185,27 +216,8 @@ export function BodyEditor({
           blocks={blocks}
           previewSource={previewSource}
           {...(live ? { live } : {})}
-          {...(focusSave
-            ? {
-                focusActions: (
-                  <>
-                    <Text variant="secondary" size="sm">
-                      {focusSave.dirty ? t("bodyEditor.focusUnsaved") : t("bodyEditor.focusSaved")}
-                    </Text>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      loading={focusSave.saving}
-                      disabled={!focusSave.dirty || focusSave.disabled}
-                      onClick={focusSave.onSave}
-                      data-testid="focus-save"
-                    >
-                      {t("common.save")}
-                    </Button>
-                  </>
-                ),
-              }
-            : {})}
+          {...(carets ? { carets } : {})}
+          {...(focusSave ? { focusActions: <FocusActions save={focusSave} /> } : {})}
           {...(readOnly ? {} : { onPickImage: pickImage })}
           {...(ai ? { onAskAi: setAsking } : {})}
         />

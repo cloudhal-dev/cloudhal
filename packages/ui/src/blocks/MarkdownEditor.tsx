@@ -4,6 +4,7 @@ import { EditorContent } from "@tiptap/react";
 import { lazy, Suspense, useRef, useState } from "react";
 import { DirectiveContext } from "./editor/directives.tsx";
 import { FormatToolbar } from "./editor/FormatToolbar.tsx";
+import { LiveGutter } from "./editor/LiveGutter.tsx";
 import { OutlineButton } from "./editor/Outline.tsx";
 import { SelectionMenu, selectionBlocks } from "./editor/SelectionMenu.tsx";
 import { SlashMenu } from "./editor/SlashMenu.tsx";
@@ -11,6 +12,7 @@ import type { SlashState } from "./editor/slash.ts";
 import { readSpotlight, writeSpotlight } from "./editor/spotlight.ts";
 import type { MarkdownEditorMode, MarkdownEditorProps } from "./editor/types.ts";
 import { useFocusMode } from "./editor/useFocusMode.ts";
+import { useLiveCarets } from "./editor/useLiveCarets.ts";
 import { useMarkdownTiptap } from "./editor/useMarkdownTiptap.ts";
 
 export { type OutlineEntry, outlineOf } from "./editor/Outline.tsx";
@@ -18,6 +20,7 @@ export { looksLikeMarkdown, pasteMarkdown } from "./editor/paste.ts";
 export { selectionBlocks } from "./editor/SelectionMenu.tsx";
 export type {
   AiSelection,
+  LiveCaretsHost,
   MarkdownEditorLabels,
   MarkdownEditorMode,
   MarkdownEditorProps,
@@ -75,6 +78,16 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     setSourceFocus,
     setSlash,
   });
+  const gutter = useLiveCarets(editor, props.carets);
+  // Typed blocks' forms (RFC-0015) open their source in Markdown mode.
+  const directives = blocks && {
+    ...blocks,
+    locale,
+    onEditSource: (markdown: string) => {
+      setSourceFocus(markdown);
+      setMode("markdown");
+    },
+  };
   const canFocus = labels.focus !== undefined;
   const { focused, focusButton, toggleFocus } = useFocusMode({
     rootRef,
@@ -163,24 +176,14 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
         className={cn(
           "min-w-0 rounded-lg bg-kumo-control ring ring-kumo-line focus-within:ring-kumo-focus",
           focused && "mx-auto w-full max-w-3xl bg-kumo-base text-base ring-0 focus-within:ring-0",
+          "relative",
         )}
+        data-live-carets={props.carets ? "" : undefined}
       >
-        <DirectiveContext.Provider
-          value={
-            blocks
-              ? {
-                  ...blocks,
-                  locale,
-                  onEditSource: (markdown: string) => {
-                    setSourceFocus(markdown);
-                    setMode("markdown");
-                  },
-                }
-              : undefined
-          }
-        >
+        <DirectiveContext.Provider value={directives}>
           <EditorContent editor={editor} />
         </DirectiveContext.Provider>
+        <LiveGutter rows={gutter} carets={props.carets} />
         {editor && mode === "rich" && !readOnly && (
           <SelectionMenu
             editor={editor}

@@ -104,6 +104,33 @@ export function sendFrames(
   }
 }
 
+/**
+ * A room's batch (phase D6): each socket's own presence frames first (`views`, by connection; their
+ * `seq`s come before the rest), then `frames`, which every socket gets. `lastAck` follows what
+ * each socket was sent.
+ */
+export function sendBatch(
+  sockets: readonly WebSocket[],
+  views: ReadonlyMap<string, readonly { seq?: number }[]>,
+  frames: readonly { seq?: number }[],
+): void {
+  const texts = frames.map((f) => JSON.stringify(f));
+  const last = Math.max(0, ...frames.map((f) => f.seq ?? 0));
+  for (const ws of sockets) {
+    const a = attachmentOf(ws);
+    const own = a ? views.get(a.connId) : undefined;
+    if (!own && texts.length === 0) continue;
+    let open = true;
+    let seq = last;
+    for (const f of own ?? []) {
+      open = open && sendText(ws, JSON.stringify(f));
+      seq = Math.max(seq, f.seq ?? 0);
+    }
+    for (const text of texts) open = open && sendText(ws, text);
+    if (open && a && seq > a.lastAck) attach(ws, { ...a, lastAck: seq });
+  }
+}
+
 /** The highest `seq` any socket was sent: where a woken object's `seq` continues. */
 export const lastAckOf = (sockets: readonly WebSocket[]): number =>
   sockets.reduce((max, ws) => Math.max(max, attachmentOf(ws)?.lastAck ?? 0), 0);

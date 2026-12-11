@@ -7,7 +7,7 @@ import type {
   Site,
   SnapshotV1,
 } from "@cloudhal/core-contracts";
-import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
+import type { BlobStore, SqlDriver, SqlStatement, SqlValue } from "@cloudhal/storage";
 import type { GateSupport } from "../availability.ts";
 import type { BlockRegistry, PropsSchema } from "../blocks.ts";
 import type { BlockWriter } from "../body-index.ts";
@@ -162,6 +162,13 @@ export interface NodeWriteOptions extends CatalogWriteOptions {
    * rows: `WHERE EXISTS (SELECT 1 FROM nodes WHERE id = ? AND hash = ?)`.
    */
   readonly anchored?: (hash: string) => SqlStatement[];
+  /**
+   * Pages and entries (#626): a condition the node's own CAS statement also requires, so the write
+   * lands only while it holds, e.g. a page proposal still `open` while it is accepted (hard rule 4:
+   * no interactive transaction, the check and the write are one statement). When it does not hold
+   * nothing of the write lands and the writer throws `ConflictError`; the caller says why.
+   */
+  readonly guard?: { readonly sql: string; readonly params: readonly SqlValue[] };
   /**
    * Entries and pages: plan the write and throw its plan-time refusals (values, `requiredToPublish`,
    * assets, translation links, reference targets, a move or group change, a release hold, time
