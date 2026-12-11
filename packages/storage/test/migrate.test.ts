@@ -85,6 +85,7 @@ describe("migrate", () => {
       "0041_node_history",
       "0042_snapshot_columns",
       "0043_snapshot_trees",
+      "0044_snapshot_hash_bytes",
     ]);
     expect((await migrate(driver, migrations)).applied).toEqual([]);
     expect(await appliedMigrations(driver)).toEqual([
@@ -131,6 +132,7 @@ describe("migrate", () => {
       "0041_node_history",
       "0042_snapshot_columns",
       "0043_snapshot_trees",
+      "0044_snapshot_hash_bytes",
     ]);
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -219,6 +221,7 @@ describe("migrate", () => {
       "site_workers",
       "snapshot_blobs",
       "snapshot_buckets",
+      "snapshot_hash_bytes",
       "snapshots",
       "system_jobs",
       "user",
@@ -274,6 +277,7 @@ describe("migrate", () => {
       "0041_node_history",
       "0042_snapshot_columns",
       "0043_snapshot_trees",
+      "0044_snapshot_hash_bytes",
     ]);
     expect(await appliedMigrations(driver)).toEqual([
       "0001_init",
@@ -319,6 +323,7 @@ describe("migrate", () => {
       "0041_node_history",
       "0042_snapshot_columns",
       "0043_snapshot_trees",
+      "0044_snapshot_hash_bytes",
     ]);
     await h.dispose();
   });
@@ -371,6 +376,7 @@ describe("migrate", () => {
       "0041_node_history",
       "0042_snapshot_columns",
       "0043_snapshot_trees",
+      "0044_snapshot_hash_bytes",
     ]);
     const ok = await driver.get("SELECT name FROM sqlite_master WHERE name = 'ok'");
     expect(ok).toBeUndefined();

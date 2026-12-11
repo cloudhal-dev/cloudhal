@@ -77,6 +77,15 @@ export interface BuiltTree {
   readonly bodyBytes: number;
   /** Records the parent tree does not hold; written with `INSERT OR IGNORE`. */
   readonly writes: readonly BucketWrite[];
+  /** The tree as `loadTree` would read it back: the next write's base without a read. */
+  readonly loaded: LoadedTree;
+}
+
+/** What building collects: the records to write and every leaf. */
+interface Sink {
+  readonly writes: BucketWrite[];
+  readonly leaves: Map<string, readonly TreeRef[]>;
+  readonly leafHashes: Map<string, string>;
 }
 
 export const byId = (a: { id: string }, b: { id: string }): number =>
@@ -135,15 +144,20 @@ interface LeafPlan {
 async function leafEntry(
   leaf: LeafPlan,
   parent: LoadedTree | undefined,
-  writes: BucketWrite[],
+  sink: Sink,
 ): Promise<TreeEntry> {
   const bytes = sum(leaf.refs);
+  sink.leaves.set(leaf.key, leaf.refs);
   const reused = sameRefs(leaf.refs, parent?.leaves.get(leaf.key))
     ? parent?.leafHashes.get(leaf.key)
     : undefined;
-  if (reused !== undefined) return [leaf.key, reused, leaf.refs.length, bytes, 1];
+  if (reused !== undefined) {
+    sink.leafHashes.set(leaf.key, reused);
+    return [leaf.key, reused, leaf.refs.length, bytes, 1];
+  }
   const write = await encode({ v: 1, refs: leaf.refs }, leaf.refs.length, bytes);
-  writes.push(write);
+  sink.writes.push(write);
+  sink.leafHashes.set(leaf.key, write.hash);
   return [leaf.key, write.hash, leaf.refs.length, bytes, 1];
 }
 
@@ -168,9 +182,9 @@ async function topEntry(
   key: string,
   refs: TreeRef[],
   context: { parent: LoadedTree | undefined; keys: Map<string, string>; maxRefs: number },
-  writes: BucketWrite[],
+  sink: Sink,
 ): Promise<TreeEntry> {
-  if (refs.length <= context.maxRefs) return leafEntry({ key, refs }, context.parent, writes);
+  if (refs.length <= context.maxRefs) return leafEntry({ key, refs }, context.parent, sink);
   // Split: every id in it needs its second byte, which a depth-1 parent leaf did not record.
   for (const ref of refs)
     if ((context.keys.get(ref[0]) as string).length < 4)
@@ -183,12 +197,12 @@ async function topEntry(
       throw new Error(
         `snapshot bucket ${sub} holds ${subRefs.length} refs, over ${context.maxRefs} at the second level`,
       );
-    entries.push(await leafEntry({ key: sub, refs: subRefs }, context.parent, writes));
+    entries.push(await leafEntry({ key: sub, refs: subRefs }, context.parent, sink));
   }
   const count = refs.length;
   const bytes = sum(refs);
   const write = await encode({ v: 1, buckets: entries }, count, bytes);
-  writes.push(write);
+  sink.writes.push(write);
   return [key, write.hash, count, bytes, 2];
 }
 
@@ -204,11 +218,11 @@ export async function buildTree(
   const keys = knownKeys(parent);
   for (const ref of refs) if (!keys.has(ref[0])) keys.set(ref[0], await idKey(ref[0]));
   const sorted = [...refs].sort((a, b) => byId({ id: a[0] }, { id: b[0] }));
-  const writes: BucketWrite[] = [];
+  const sink: Sink = { writes: [], leaves: new Map(), leafHashes: new Map() };
   const buckets: TreeEntry[] = [];
   const groups = [...groupBy(sorted, keys, 2)].sort(([a], [b]) => (a < b ? -1 : 1));
   for (const [key, group] of groups)
-    buckets.push(await topEntry(key, group, { parent, keys, maxRefs }, writes));
+    buckets.push(await topEntry(key, group, { parent, keys, maxRefs }, sink));
   const tree = canonicalJson({ v: TREE_FORMAT, buckets } satisfies Manifest);
   // A record the parent's tree already holds (a sub-manifest built again unchanged) is not new.
   const known = new Set([
@@ -220,7 +234,12 @@ export async function buildTree(
     tree,
     nodeCount: sorted.length,
     bodyBytes: sum(sorted),
-    writes: writes.filter((w) => !known.has(w.hash)),
+    writes: sink.writes.filter((w) => !known.has(w.hash)),
+    loaded: {
+      manifest: { v: TREE_FORMAT, buckets },
+      leaves: sink.leaves,
+      leafHashes: sink.leafHashes,
+    },
   };
 }
 
