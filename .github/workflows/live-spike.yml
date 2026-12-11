@@ -21,7 +21,7 @@ name: Live spike (RFC-0058)
 # #605: the cluster runs phaseB200 three times and judges people's p95 on the median. Nightly
 # only, the cluster repeats crowd40 and bodyCrowd40 three times after an idle-room canary
 # (`LIVE_REPEAT_CROWD`, bistability.ts) and both jobs add presence with 40 viewers
-# (`LIVE_PRESENCE_40`); both are reported, never judged.
+# (`LIVE_PRESENCE_40`); their latency is reported, never judged.
 # Heavy by design: never run the benches on a laptop (they spawn hundreds of clients).
 
 on:

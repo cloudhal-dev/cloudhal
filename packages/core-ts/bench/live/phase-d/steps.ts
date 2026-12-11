@@ -3,7 +3,7 @@
  * cluster (`../cluster.ts`): §6a.9's crowd on a live body, and person-to-person presence in a live
  * body with people only and beside 100 agents writing the same body. `quick` is a local check.
  * With `presence40` (the nightly run sets `LIVE_PRESENCE_40=1`), presence with 40 viewers and no
- * agents too (`bodyPresence40`, reported only, #634).
+ * agents too (`bodyPresence40`: correctness judged, latency reported, #634).
  */
 import type { SwarmTarget } from "../phase-b/target.ts";
 import { bodyCrowd } from "./crowd.ts";

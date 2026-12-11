@@ -10,8 +10,9 @@
  *   another person's last caret (`consistent`), or carets' p95 of `PRESENCE_P95_MS` (250 ms) or
  *   more: the room's 100 ms per-viewer cadence (`PRESENCE_GAP_MS`) plus §6a.9's 150 ms, on both
  *   runtimes. A p95 near 100 ms is the cadence itself, so only the excess over it is judged.
- *   `bodyPresence40` (40 viewers, nightly) is reported only: fan-out grows with the square of the
- *   viewers, and its number decides whether the cadence adapts later.
+ *   `bodyPresence40` (40 viewers, nightly) has its correctness judged and its latency reported:
+ *   fan-out grows with the square of the viewers, and its number decides whether the cadence
+ *   adapts later.
  * Rebase and refusal rates, people's batch answers, presence delivery and the driver's CPU are
  * reported in the JSON and printed by `phaseDNotes`.
  */
@@ -21,7 +22,7 @@ import { BATCH_WAIT_MS, PERSON_P95_MS } from "../phase-b/verdict.ts";
 /** Body presence's p95 limit: the per-viewer cadence plus people's 150 ms (#634). */
 export const PRESENCE_P95_MS = PRESENCE_GAP_MS + PERSON_P95_MS;
 
-/** The nightly 40-viewer presence run: reported only, never judged (#634). */
+/** The nightly 40-viewer presence run: correctness judged, latency reported (#634). */
 export const PRESENCE_40 = "bodyPresence40";
 
 const both = (s: unknown) => typeof s === "string" && s.split("/")[0] === s.split("/")[1];
@@ -44,7 +45,8 @@ function presenceProblems(name: string, v: Record<string, unknown>): string[] {
   const out = common(name, v);
   if (!both(v.consistent)) out.push(`${name}: last carets seen ${String(v.consistent)}`);
   const p95 = presenceP95(v);
-  if (!(p95 < PRESENCE_P95_MS))
+  // 40 viewers: correctness is judged, latency only reported (#634).
+  if (name !== PRESENCE_40 && !(p95 < PRESENCE_P95_MS))
     out.push(`${name}: carets' p95 ${p95} ms ≥ ${PRESENCE_P95_MS} ms (#634)`);
   return out;
 }
@@ -62,7 +64,6 @@ export function phaseDProblems(report: Record<string, unknown>): string[] {
     if (!(wait < BATCH_WAIT_MS)) out.push(`${name}: a person waited ${wait} ms for a batch`);
   }
   for (const [name, v] of entries(report, "bodyPresence")) {
-    if (name === PRESENCE_40) continue;
     if ("error" in v) out.push(`${name}: ${String(v.error)}`);
     else out.push(...presenceProblems(name, v));
   }
@@ -88,10 +89,9 @@ export function phaseDNotes(report: Record<string, unknown>): string[] {
         : [
             `${name}: carets ${q(v.presenceMs)}, driver ${v.driverCores} cores (judged < ${PRESENCE_P95_MS} ms, #634)`,
           ];
-    if ("error" in v) return [`${name}: ${String(v.error)} (reported, not judged)`];
-    const failed = Number(v.failureCount) ? `, failures ${String(v.failures)}` : "";
+    if ("error" in v) return [];
     return [
-      `${name}: carets ${q(v.presenceMs)}, consistent ${v.consistent}, errors ${v.errors}${failed}, driver ${v.driverCores} cores (reported, not judged, #634)`,
+      `${name}: carets ${q(v.presenceMs)}, consistent ${v.consistent}, driver ${v.driverCores} cores (latency reported, not judged, #634)`,
     ];
   });
   return [...crowd, ...presence];

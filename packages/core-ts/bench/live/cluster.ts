@@ -8,8 +8,8 @@
  * on the median of the three (#605). Phase D (#680): the crowd and body presence on a live body
  * in that room across both instances (`phase-d/steps.ts`; the crowd's latency reported, body
  * presence's judged, #634). Nightly, `LIVE_REPEAT_CROWD=3` repeats crowd40 and bodyCrowd40 after
- * an idle-room canary (`bistability.ts`) and `LIVE_PRESENCE_40=1` adds `bodyPresence40`, both
- * reported only. CI-only
+ * an idle-room canary (`bistability.ts`) and `LIVE_PRESENCE_40=1` adds `bodyPresence40`; their
+ * latency is reported only. CI-only
  * (`.github/workflows/live-spike.yml`): it needs Docker and the image's workerd
  * (`npm ci --prefix deploy/docker/workerd`).
  *
