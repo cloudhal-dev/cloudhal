@@ -131,7 +131,16 @@
   },
   "seen": {
     "changed": "変更あり",
-    "changedHint": "このブラウザで最後に開いてから変更されています"
+    "changedHint": "このブラウザで最後に開いてから変更されています",
+    "title": "前回の表示以降の変更",
+    "titleWhen": "前回の表示以降の変更（{when}）",
+    "counts": "{parts, select, blocks {{blocks, plural, other {本文の # 個のブロックが変更されました。}}} fields {{fields, plural, other {# 個のフィールドが変更されました。}}} both {本文の {blocks, plural, other {# 個のブロック}}と{fields, plural, other {# 個のフィールド}}が変更されました。} other {本文の {blocks, plural, other {# 個のブロック}}と{fields, plural, other {# 個のフィールド}}が変更されました。}}",
+    "removed": "{count, plural, other {本文から # 個のブロックが削除されました。}}",
+    "by": "ブロックを変更した人: {names}。",
+    "perBrowser": "Studio が表示済みの内容を記憶するのは、このブラウザーだけです。",
+    "next": "次の変更",
+    "markSeen": "確認済みにする",
+    "blockChanged": "前回の表示以降に変更"
   },
   "patches": {
     "refusedTitle": "この変更は適用されませんでした",

@@ -131,7 +131,16 @@
   },
   "seen": {
     "changed": "Berubah",
-    "changedHint": "Berubah sejak terakhir kali kamu membukanya di browser ini"
+    "changedHint": "Berubah sejak terakhir kali kamu membukanya di browser ini",
+    "title": "Berubah sejak kunjungan terakhir Anda",
+    "titleWhen": "Berubah sejak kunjungan terakhir Anda, {when}",
+    "counts": "{parts, select, blocks {{blocks, plural, other {# blok isi berubah.}}} fields {{fields, plural, other {# kolom berubah.}}} both {{blocks, plural, other {# blok}} isi dan {fields, plural, other {# kolom}} berubah.} other {{blocks, plural, other {# blok}} isi dan {fields, plural, other {# kolom}} berubah.}}",
+    "removed": "{count, plural, other {# blok dihapus dari isi.}}",
+    "by": "Blok diubah oleh {names}.",
+    "perBrowser": "Studio mengingat apa yang sudah Anda lihat hanya di browser ini.",
+    "next": "Perubahan berikutnya",
+    "markSeen": "Tandai sudah dilihat",
+    "blockChanged": "Berubah sejak kunjungan terakhir Anda"
   },
   "patches": {
     "refusedTitle": "Perubahan ini tidak diterapkan",

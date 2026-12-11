@@ -131,7 +131,16 @@
   },
   "seen": {
     "changed": "已更改",
-    "changedHint": "自你上次在此浏览器中打开以来已更改"
+    "changedHint": "自你上次在此浏览器中打开以来已更改",
+    "title": "自你上次访问以来的更改",
+    "titleWhen": "自你上次访问以来的更改（{when}）",
+    "counts": "{parts, select, blocks {{blocks, plural, other {正文中有 # 个块已更改。}}} fields {{fields, plural, other {有 # 个字段已更改。}}} both {正文中的{blocks, plural, other {# 个块}}和{fields, plural, other {# 个字段}}已更改。} other {正文中的{blocks, plural, other {# 个块}}和{fields, plural, other {# 个字段}}已更改。}}",
+    "removed": "{count, plural, other {已从正文中移除 # 个块。}}",
+    "by": "更改这些块的人：{names}。",
+    "perBrowser": "Studio 仅在此浏览器中记住你看过的内容。",
+    "next": "下一处更改",
+    "markSeen": "标记为已看",
+    "blockChanged": "自你上次访问以来已更改"
   },
   "patches": {
     "refusedTitle": "此更改未应用",

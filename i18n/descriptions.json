@@ -15043,6 +15043,33 @@
   "presence.seen.changedHint": {
     "en": "Changed since you last opened it in this browser"
   },
+  "presence.seen.title": {
+    "en": "Changed since your last visit"
+  },
+  "presence.seen.titleWhen": {
+    "en": "Changed since your last visit, {when}"
+  },
+  "presence.seen.counts": {
+    "en": "{parts, select, blocks {{blocks, plural, one {# block of the body changed.} other {# blocks of the body changed.}}} fields {{fields, plural, one {# field changed.} other {# fields changed.}}} both {{blocks, plural, one {# block of the body} other {# blocks of the body}} and {fields, plural, one {# field} other {# fields}} changed.} other {{blocks, plural, one {# block of the body} other {# blocks of the body}} and {fields, plural, one {# field} other {# fields}} changed.}}"
+  },
+  "presence.seen.removed": {
+    "en": "{count, plural, one {# block was removed from the body.} other {# blocks were removed from the body.}}"
+  },
+  "presence.seen.by": {
+    "en": "Blocks changed by {names}."
+  },
+  "presence.seen.perBrowser": {
+    "en": "Studio remembers what you've seen in this browser only."
+  },
+  "presence.seen.next": {
+    "en": "Next change"
+  },
+  "presence.seen.markSeen": {
+    "en": "Mark as seen"
+  },
+  "presence.seen.blockChanged": {
+    "en": "Changed since your last visit"
+  },
   "presence.patches.refusedTitle": {
     "en": "This change wasn't applied"
   },

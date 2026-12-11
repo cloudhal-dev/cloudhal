@@ -131,7 +131,16 @@
   },
   "seen": {
     "changed": "Geändert",
-    "changedHint": "Geändert, seit du es zuletzt in diesem Browser geöffnet hast"
+    "changedHint": "Geändert, seit du es zuletzt in diesem Browser geöffnet hast",
+    "title": "Geändert seit deinem letzten Besuch",
+    "titleWhen": "Geändert seit deinem letzten Besuch, {when}",
+    "counts": "{parts, select, blocks {{blocks, plural, one {# Block im Inhalt wurde geändert.} other {# Blöcke im Inhalt wurden geändert.}}} fields {{fields, plural, one {# Feld wurde geändert.} other {# Felder wurden geändert.}}} both {{blocks, plural, one {# Block} other {# Blöcke}} im Inhalt und {fields, plural, one {# Feld} other {# Felder}} wurden geändert.} other {{blocks, plural, one {# Block} other {# Blöcke}} im Inhalt und {fields, plural, one {# Feld} other {# Felder}} wurden geändert.}}",
+    "removed": "{count, plural, one {# Block wurde aus dem Inhalt entfernt.} other {# Blöcke wurden aus dem Inhalt entfernt.}}",
+    "by": "Blöcke geändert von {names}.",
+    "perBrowser": "Studio merkt sich nur in diesem Browser, was du gesehen hast.",
+    "next": "Nächste Änderung",
+    "markSeen": "Als gesehen markieren",
+    "blockChanged": "Seit deinem letzten Besuch geändert"
   },
   "patches": {
     "refusedTitle": "Diese Änderung wurde nicht übernommen",

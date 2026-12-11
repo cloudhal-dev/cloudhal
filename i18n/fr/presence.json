@@ -131,7 +131,16 @@
   },
   "seen": {
     "changed": "Modifié",
-    "changedHint": "Modifié depuis votre dernière ouverture dans ce navigateur"
+    "changedHint": "Modifié depuis votre dernière ouverture dans ce navigateur",
+    "title": "Modifié depuis votre dernière visite",
+    "titleWhen": "Modifié depuis votre dernière visite, {when}",
+    "counts": "{parts, select, blocks {{blocks, plural, one {# bloc du corps a été modifié.} many {# blocs du corps ont été modifiés.} other {# blocs du corps ont été modifiés.}}} fields {{fields, plural, one {# champ a été modifié.} many {# champs ont été modifiés.} other {# champs ont été modifiés.}}} both {{blocks, plural, one {# bloc} many {# blocs} other {# blocs}} du corps et {fields, plural, one {# champ} many {# champs} other {# champs}} ont été modifiés.} other {{blocks, plural, one {# bloc} many {# blocs} other {# blocs}} du corps et {fields, plural, one {# champ} many {# champs} other {# champs}} ont été modifiés.}}",
+    "removed": "{count, plural, one {# bloc a été retiré du corps.} many {# blocs ont été retirés du corps.} other {# blocs ont été retirés du corps.}}",
+    "by": "Blocs modifiés par {names}.",
+    "perBrowser": "Studio ne mémorise ce que vous avez vu que dans ce navigateur.",
+    "next": "Modification suivante",
+    "markSeen": "Marquer comme vu",
+    "blockChanged": "Modifié depuis votre dernière visite"
   },
   "patches": {
     "refusedTitle": "Cette modification n’a pas été appliquée",

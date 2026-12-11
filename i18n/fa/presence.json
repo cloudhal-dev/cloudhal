@@ -131,7 +131,16 @@
   },
   "seen": {
     "changed": "تغییر کرده",
-    "changedHint": "از آخرین باری که آن را در این مرورگر باز کردی تغییر کرده است"
+    "changedHint": "از آخرین باری که آن را در این مرورگر باز کردی تغییر کرده است",
+    "title": "تغییر از آخرین بازدید شما",
+    "titleWhen": "تغییر از آخرین بازدید شما، {when}",
+    "counts": "{parts, select, blocks {{blocks, plural, one {# بلوک از متن تغییر کرد.} other {# بلوک از متن تغییر کرد.}}} fields {{fields, plural, one {# فیلد تغییر کرد.} other {# فیلد تغییر کرد.}}} both {{blocks, plural, one {# بلوک} other {# بلوک}} از متن و {fields, plural, one {# فیلد} other {# فیلد}} تغییر کردند.} other {{blocks, plural, one {# بلوک} other {# بلوک}} از متن و {fields, plural, one {# فیلد} other {# فیلد}} تغییر کردند.}}",
+    "removed": "{count, plural, one {# بلوک از متن حذف شد.} other {# بلوک از متن حذف شد.}}",
+    "by": "بلوک‌ها را {names} تغییر داده‌اند.",
+    "perBrowser": "Studio آنچه را دیده‌اید فقط در این مرورگر به خاطر می‌سپارد.",
+    "next": "تغییر بعدی",
+    "markSeen": "علامت‌گذاری به‌عنوان دیده‌شده",
+    "blockChanged": "تغییر از آخرین بازدید شما"
   },
   "patches": {
     "refusedTitle": "این تغییر اعمال نشد",

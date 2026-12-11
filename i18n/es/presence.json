@@ -131,7 +131,16 @@
   },
   "seen": {
     "changed": "Cambiado",
-    "changedHint": "Ha cambiado desde la última vez que lo abriste en este navegador"
+    "changedHint": "Ha cambiado desde la última vez que lo abriste en este navegador",
+    "title": "Cambios desde tu última visita",
+    "titleWhen": "Cambios desde tu última visita, {when}",
+    "counts": "{parts, select, blocks {{blocks, plural, one {Cambió # bloque del cuerpo.} many {Cambiaron # bloques del cuerpo.} other {Cambiaron # bloques del cuerpo.}}} fields {{fields, plural, one {Cambió # campo.} many {Cambiaron # campos.} other {Cambiaron # campos.}}} both {Cambiaron {blocks, plural, one {# bloque} many {# bloques} other {# bloques}} del cuerpo y {fields, plural, one {# campo} many {# campos} other {# campos}}.} other {Cambiaron {blocks, plural, one {# bloque} many {# bloques} other {# bloques}} del cuerpo y {fields, plural, one {# campo} many {# campos} other {# campos}}.}}",
+    "removed": "{count, plural, one {Se quitó # bloque del cuerpo.} many {Se quitaron # bloques del cuerpo.} other {Se quitaron # bloques del cuerpo.}}",
+    "by": "Bloques cambiados por {names}.",
+    "perBrowser": "Studio recuerda lo que has visto solo en este navegador.",
+    "next": "Siguiente cambio",
+    "markSeen": "Marcar como visto",
+    "blockChanged": "Cambiado desde tu última visita"
   },
   "patches": {
     "refusedTitle": "Este cambio no se aplicó",

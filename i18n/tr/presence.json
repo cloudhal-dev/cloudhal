@@ -131,7 +131,16 @@
   },
   "seen": {
     "changed": "Değişti",
-    "changedHint": "Bu tarayıcıda son açtığından beri değişti"
+    "changedHint": "Bu tarayıcıda son açtığından beri değişti",
+    "title": "Son ziyaretinden beri değişti",
+    "titleWhen": "Son ziyaretinden beri değişti, {when}",
+    "counts": "{parts, select, blocks {{blocks, plural, one {Gövdede # blok değişti.} other {Gövdede # blok değişti.}}} fields {{fields, plural, one {# alan değişti.} other {# alan değişti.}}} both {Gövdede {blocks, plural, one {# blok} other {# blok}} ve {fields, plural, one {# alan} other {# alan}} değişti.} other {Gövdede {blocks, plural, one {# blok} other {# blok}} ve {fields, plural, one {# alan} other {# alan}} değişti.}}",
+    "removed": "{count, plural, one {Gövdeden # blok kaldırıldı.} other {Gövdeden # blok kaldırıldı.}}",
+    "by": "Blokları değiştiren: {names}.",
+    "perBrowser": "Studio gördüklerini yalnızca bu tarayıcıda hatırlar.",
+    "next": "Sonraki değişiklik",
+    "markSeen": "Görüldü olarak işaretle",
+    "blockChanged": "Son ziyaretinden beri değişti"
   },
   "patches": {
     "refusedTitle": "Bu değişiklik uygulanmadı",

@@ -131,7 +131,16 @@
   },
   "seen": {
     "changed": "השתנה",
-    "changedHint": "השתנה מאז שפתחת אותו לאחרונה בדפדפן הזה"
+    "changedHint": "השתנה מאז שפתחת אותו לאחרונה בדפדפן הזה",
+    "title": "השתנה מאז הביקור האחרון שלך",
+    "titleWhen": "השתנה מאז הביקור האחרון שלך, {when}",
+    "counts": "{parts, select, blocks {{blocks, plural, one {בלוק אחד בגוף השתנה.} two {שני בלוקים בגוף השתנו.} other {# בלוקים בגוף השתנו.}}} fields {{fields, plural, one {שדה אחד השתנה.} two {שני שדות השתנו.} other {# שדות השתנו.}}} both {{blocks, plural, one {בלוק אחד} two {שני בלוקים} other {# בלוקים}} בגוף וגם {fields, plural, one {שדה אחד} two {שני שדות} other {# שדות}} השתנו.} other {{blocks, plural, one {בלוק אחד} two {שני בלוקים} other {# בלוקים}} בגוף וגם {fields, plural, one {שדה אחד} two {שני שדות} other {# שדות}} השתנו.}}",
+    "removed": "{count, plural, one {בלוק אחד הוסר מהגוף.} two {שני בלוקים הוסרו מהגוף.} other {# בלוקים הוסרו מהגוף.}}",
+    "by": "בלוקים ששינו: {names}.",
+    "perBrowser": "Studio זוכר מה ראית רק בדפדפן הזה.",
+    "next": "השינוי הבא",
+    "markSeen": "סימון כנצפה",
+    "blockChanged": "השתנה מאז הביקור האחרון שלך"
   },
   "patches": {
     "refusedTitle": "השינוי הזה לא הוחל",

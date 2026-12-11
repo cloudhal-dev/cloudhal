@@ -131,7 +131,16 @@
   },
   "seen": {
     "changed": "बदला गया",
-    "changedHint": "इस ब्राउज़र में पिछली बार खोलने के बाद से बदला गया"
+    "changedHint": "इस ब्राउज़र में पिछली बार खोलने के बाद से बदला गया",
+    "title": "आपकी पिछली विज़िट के बाद से बदला",
+    "titleWhen": "आपकी पिछली विज़िट के बाद से बदला, {when}",
+    "counts": "{parts, select, blocks {{blocks, plural, one {मुख्य भाग का # ब्लॉक बदला।} other {मुख्य भाग के # ब्लॉक बदले।}}} fields {{fields, plural, one {# फ़ील्ड बदली।} other {# फ़ील्ड बदलीं।}}} both {मुख्य भाग के {blocks, plural, one {# ब्लॉक} other {# ब्लॉक}} और {fields, plural, one {# फ़ील्ड} other {# फ़ील्ड}} बदले।} other {मुख्य भाग के {blocks, plural, one {# ब्लॉक} other {# ब्लॉक}} और {fields, plural, one {# फ़ील्ड} other {# फ़ील्ड}} बदले।}}",
+    "removed": "{count, plural, one {मुख्य भाग से # ब्लॉक हटाया गया।} other {मुख्य भाग से # ब्लॉक हटाए गए।}}",
+    "by": "ब्लॉक बदलने वाले: {names}।",
+    "perBrowser": "Studio आपने जो देखा है उसे केवल इसी ब्राउज़र में याद रखता है।",
+    "next": "अगला बदलाव",
+    "markSeen": "देखा गया के रूप में चिह्नित करें",
+    "blockChanged": "आपकी पिछली विज़िट के बाद से बदला"
   },
   "patches": {
     "refusedTitle": "यह बदलाव लागू नहीं हुआ",

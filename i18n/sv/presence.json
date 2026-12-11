@@ -131,7 +131,16 @@
   },
   "seen": {
     "changed": "Ändrad",
-    "changedHint": "Ändrad sedan du senast öppnade den i den här webbläsaren"
+    "changedHint": "Ändrad sedan du senast öppnade den i den här webbläsaren",
+    "title": "Ändrat sedan ditt senaste besök",
+    "titleWhen": "Ändrat sedan ditt senaste besök, {when}",
+    "counts": "{parts, select, blocks {{blocks, plural, one {# block i brödtexten har ändrats.} other {# block i brödtexten har ändrats.}}} fields {{fields, plural, one {# fält har ändrats.} other {# fält har ändrats.}}} both {{blocks, plural, one {# block} other {# block}} i brödtexten och {fields, plural, one {# fält} other {# fält}} har ändrats.} other {{blocks, plural, one {# block} other {# block}} i brödtexten och {fields, plural, one {# fält} other {# fält}} har ändrats.}}",
+    "removed": "{count, plural, one {# block har tagits bort från brödtexten.} other {# block har tagits bort från brödtexten.}}",
+    "by": "Block ändrade av {names}.",
+    "perBrowser": "Studio kommer bara ihåg vad du har sett i den här webbläsaren.",
+    "next": "Nästa ändring",
+    "markSeen": "Markera som sedd",
+    "blockChanged": "Ändrat sedan ditt senaste besök"
   },
   "patches": {
     "refusedTitle": "Ändringen tillämpades inte",
