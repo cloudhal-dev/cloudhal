@@ -612,7 +612,7 @@ Every viewer ended on every other person's last caret (90/90) in all four runs. 
 - The nightly run repeats crowd40 and bodyCrowd40 three times in one job and records the room's own service time per batch (#605). If the state flips within a job, or the room's service time is itself bimodal, the crowd's latency is a room problem and gets its own issue. If the state holds within a job but varies across jobs, the cause is the runner.
 - `bodyPresence` with 40 viewers runs nightly. Fan-out grows with the square of the viewers, and that number decides whether the cadence adapts (#634).
 
-`bodies` was made selectable after green nightly-size runs: <RUNS>.
+`bodies` was made selectable after two green nightly-size runs on main, each with §11a gates, Miniflare and the workerd cluster all green: [48782492828](https://github.com/cloudhal-dev/cloudhal/actions/runs/48782492828) at 63185413, after #708, and [48814591457](https://github.com/cloudhal-dev/cloudhal/actions/runs/48814591457) at 37119c04, after #713.
 
 ## Alternatives considered
 
