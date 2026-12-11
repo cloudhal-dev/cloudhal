@@ -363,7 +363,7 @@ describe("the gate's last checkpoint on Node rooms (#707)", () => {
     const people = [ada];
     // A word, checkpointed after the room's 2 s of quiet.
     await ada.act();
-    await lastCheckpoint({ people, observer, ledger, wait });
+    await lastCheckpoint({ people, observer, ledger, wait, stored: () => t.stored() });
     const checkpoints = ledger.savedVersions.length;
     expect(checkpoints).toBeGreaterThan(0);
     // Then a split at the start of the second block: the empty half keeps the block's id and
@@ -373,7 +373,7 @@ describe("the gate's last checkpoint on Node rooms (#707)", () => {
     edit = scripted("split", (doc) => doc.child(0).nodeSize + 1);
     await ada.act();
     await wait("the split answered", () => !ada.busy);
-    await lastCheckpoint({ people, observer, ledger, wait });
+    await lastCheckpoint({ people, observer, ledger, wait, stored: () => t.stored() });
     ada.close();
     // Seed 3 (#707): the gate let people leave on the text alone; the room's quiet checkpoint
     // landed after they left and before the observer did, and its naming step reached the
@@ -384,6 +384,85 @@ describe("the gate's last checkpoint on Node rooms (#707)", () => {
     expect(ledger.savedVersions.length).toBeGreaterThan(checkpoints);
     // The room named a block after storing the split (`blockId` only: the text is the same) …
     expect(h.written).toBeLessThan(h.version);
+    // … and Ada heard it before she left: gate 1 holds.
+    expect(ada.client?.version).toBe(h.version);
+    expect(JSON.stringify(ada.doc?.toJSON())).toBe(JSON.stringify(h.doc.toJSON()));
+    observer.close();
+  }, 60_000);
+});
+
+/**
+ * `t` as workerd delivers frames at worst (#710): each frame is a message of its own, in order per
+ * socket, so the frames after a `saved` notice in the room's batch may still be on their way when
+ * the gate next looks. Here every frame a socket gets after `saved` waits for the gate's next
+ * `wait`, on every socket at once: the gate always looks between them.
+ */
+function savedAlone(t: BodyGateTarget): BodyGateTarget {
+  let held: (() => void)[] = [];
+  const holding = new Set<object>();
+  return {
+    ...t,
+    async join(actor, onFrame) {
+      const socket = {};
+      return t.join(actor, (f) => {
+        if (holding.has(socket)) {
+          held.push(() => onFrame(f));
+          return;
+        }
+        onFrame(f);
+        if (f.kind === "notice" && f.code === "saved") holding.add(socket);
+      });
+    },
+    async wait(ms) {
+      const release = held;
+      held = [];
+      holding.clear();
+      for (const deliver of release) deliver();
+      await t.wait(ms);
+    },
+  };
+}
+
+describe("the gate's last checkpoint when its naming comes as frames of its own (#710)", () => {
+  it("people leave only once they hold the ids the store gave the blocks", async () => {
+    const t = savedAlone(await nodeTarget());
+    const entry = await t.seed("One.\n\nTwo.\n");
+    const ledger = new Ledger();
+    const observer = new Observer(t, ledger, { sample: false });
+    const progress = () => `${observer.history?.version}|${ledger.savedVersions.length}`;
+    const wait = async (label: string, done: () => boolean) => {
+      if (!(await until(t, done, progress))) throw new Error(`stalled: ${label}`);
+    };
+    await observer.join();
+    await wait("the observer's welcome", () => observer.history !== undefined);
+    const ada = new Typist({
+      actor: GATE_PEOPLE[0],
+      rand: prng(710),
+      word: wordMaker(),
+      ledger,
+      t,
+      seed: 710,
+      entry,
+      // A split at the start of the second block: "Two." moves to a new block with no id.
+      edit: scripted("split", (doc) => doc.child(0).nodeSize + 1),
+      mix: { edit: 1, presence: 0, drop: 0 },
+    });
+    const people = [ada];
+    await ada.join();
+    await wait("Ada's welcome", () => ada.welcomed);
+    await ada.act();
+    await wait("the split answered", () => !ada.busy);
+    // The room's quiet checkpoint stores the split, says `saved`, then names "Two." in a frame of
+    // its own. Seed 1 on workerd (#710): everyone was level at the checkpoint's version and the
+    // people left before the naming reached them; the observer and the late tab had it.
+    await lastCheckpoint({ people, observer, ledger, wait, stored: () => t.stored() });
+    ada.close();
+    await t.wait(100);
+    const h = observer.history;
+    if (!h) throw new Error("no history");
+    // The room named a block after its last checkpoint (`blockId` only) …
+    expect(h.written).toBeLessThan(h.version);
+    expect(ledger.savedVersions.at(-1)).toBe(h.written);
     // … and Ada heard it before she left: gate 1 holds.
     expect(ada.client?.version).toBe(h.version);
     expect(JSON.stringify(ada.doc?.toJSON())).toBe(JSON.stringify(h.doc.toJSON()));
