@@ -2,6 +2,7 @@
 
 - Status: Accepted (2026-12-07, by Halil), with every open question's recommended answer (§"Decisions"). Epic: #416. [ADR-0059](../adr/0059-live-workspace.md) records the decisions.
 - Amended in B3 (2026-12-08, #585): rooms are per node, so every claim and plan tool takes `siteId` and `target` (§7); `takeover_claim` and `stop_run` are tools; Take over sends the notice `taken_over` (§1, §6); a role counts for people only, so an agent never carries its person's role and its rights come from its mode (§6).
+- Amended (2026-12-11, #597): `cloudhal dev` runs no rooms. It is the Astro dev server alone and serves no API and no `/mcp`, so there is nothing for rooms to serve or for a local `cloudhal mcp` to reach. On Node the rooms run in `cloudhal studio` only, and `cloudhal mcp`'s local mode finds a running Studio (§6a.2). Run Studio beside `dev` to work live on a laptop.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-05
 - Related:
   - RFC-0001 (CRDT deferred), RFC-0014 / ADR-0028 (body blocks, proposals; "Yjs later, as a transport only"), RFC-0020 §6 (build sessions, `BuildRoom`), RFC-0008 §11.2 (runs, amended here), RFC-0044 (MCP OAuth), RFC-0046 (release bundles), RFC-0054 §3 (planned page patches), RFC-0056 / ADR-0058 (browser agents; Studio's side deferred), ADR-0053 (reference, not dependency), RFC-0047 (self-host on a workerd cluster), ADR-0004 / ADR-0011 (stateless MCP, policy), ADR-0015 (agent modes), RFC-0005 / ADR-0018 (roles).
@@ -31,7 +32,7 @@ People and agents work on the same pages and articles, but neither can see the o
 
 Rooms are Durable Objects on Cloudflare and on the self-host workerd cluster, and an in-process object on Node. The store stays the only source of truth: every change still passes the policy engine, a CAS write, provenance and snapshots.
 
-**The design target is agentic at scale.** Tens to hundreds of agents work on one article or page at the same time, beside dozens of people. They are remote (MCP over HTTP, hosted agent runtimes) or local (a coding agent on someone's machine through `cloudhal mcp` or `cloudhal dev`). Every mechanism here is judged by that target, not by one agent at a time (§6a).
+**The design target is agentic at scale.** Tens to hundreds of agents work on one article or page at the same time, beside dozens of people. They are remote (MCP over HTTP, hosted agent runtimes) or local (a coding agent on someone's machine through `cloudhal mcp`, beside a running `cloudhal studio`). Every mechanism here is judged by that target, not by one agent at a time (§6a).
 
 ## Motivation
 
@@ -62,7 +63,7 @@ Rooms are Durable Objects on Cloudflare and on the self-host workerd cluster, an
    - An agent's write into a block a person occupies becomes a proposal.
    - A person typing inside an agent's claim ends that claim.
    - An agent can't approve, take over or end a person's work.
-6. **One protocol on every runtime.** Cloudflare, workerd clusters and Node (`cloudhal studio`/`dev`) speak the same frames. Only the transport differs.
+6. **One protocol on every runtime.** Cloudflare, workerd clusters and Node (`cloudhal studio`) speak the same frames. Only the transport differs.
 7. **Agent presence can't be hidden or faked.** An agent appears through its tool calls and, if it listens, through its subscription. Either way the identity is signed by the server.
 8. **Scale is a requirement, not an optimisation.** No rule may serialize all agents on a document behind one another. Work splits by claim scope, writes are group-committed by the room, and every fan-out is filtered by interest (§6a).
 
@@ -277,7 +278,7 @@ All co-editing goes through the room. The room orders operations, checks them an
 
 ### 5. External writes while a room is live
 
-Writes that don't go through the room keep working: REST saves from old clients, imports, `cloudhal push`, field operations (RFC-0041), and a local `cloudhal mcp` with no `studio` or `dev` process running (§6a.2). MCP tool calls are not external: on a live node the MCP server routes them through the room, whether or not the agent knows about rooms.
+Writes that don't go through the room keep working: REST saves from old clients, imports, `cloudhal push`, field operations (RFC-0041), and a local `cloudhal mcp` with no `cloudhal studio` running (§6a.2). MCP tool calls are not external: on a live node the MCP server routes them through the room, whether or not the agent knows about rooms.
 - The store's write path notifies the node's room (`LiveObserver.nodeChanged(node, rev, actor, via)`, the `BuildObserver` pattern, 2 s budget, never fails the write).
 - The room reads the new version and turns the block diff (`bodyDiff`, RFC-0014 §5) into replace steps on top of its document: a server-side rebase. It then broadcasts `changed` and steps attributed to the external actor. Changed blocks become minimal-range steps; the policy is skipped (the store's writer checked the write), and so is the size limit.
 - If the external write touched blocks that have unflushed steps in the room, the room writes its checkpoint first. The external write then gets the usual 409 and rebases under RFC-0014 §4.2. Nothing is overwritten silently. If such a write reaches the room anyway, the room keeps its own version of each stretch both changed (the run of changes between two unchanged blocks, since a rewrite reads as a removed and an added block) and reports those blocks.
@@ -328,7 +329,7 @@ The target is tens to hundreds of agents on one article or page at once, beside 
    - The MCP server has no subscriptions today, so phase B adds them. They are stateless on the server: the Worker holds the listen stream and relays the room's scoped frames.
    - Policy, mode and budgets are the same for every agent. There is no private agent socket and no second audience.
 2. **Local agents.** `cloudhal mcp` today is a stdio MCP server over the local project store, in its own process, with `*` scopes (`commands/mcp.ts`). Two modes are added:
-   - **Local, beside `cloudhal studio` or `cloudhal dev`.** Those processes run the rooms in process and write a loopback address and a one-time token to the data directory. `cloudhal mcp` finds them and sends node writes and listens through that process's rooms. So a swarm on a laptop behaves as it does on Cloudflare or a workerd cluster. With no such process running, its writes are external writes (§5), as today.
+   - **Local, beside `cloudhal studio`.** Studio runs the rooms in process and writes a loopback address and a one-time token to the data directory. `cloudhal mcp` finds it and sends node writes and listens through Studio's rooms. So a swarm on a laptop behaves as it does on Cloudflare or a workerd cluster. With no Studio running, its writes are external writes (§5), as today. `cloudhal dev` serves the site only (no API, no `/mcp`), so it runs no rooms and writes no file (amended, #597).
    - **Remote, `cloudhal mcp --remote <origin>`.** This is a stdio-to-`/mcp` proxy holding an agent key. It turns listen events into stdio resource notifications for clients that speak stdio only.
 3. **The room sequences agent writes (group commit).**
    - **When a room is live:** while anyone is connected, or an agent wrote in the last 10 minutes. An agent write wakes the room.
