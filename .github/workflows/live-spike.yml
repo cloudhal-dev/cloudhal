@@ -12,6 +12,11 @@ name: Live spike (RFC-0058)
 # a seed, so cheap). Pull requests that touch the room cores run the gates; the measurement jobs
 # run on pull requests only when the bench (not its phase C gate), the body-doc core or this
 # workflow change (the `changes` job).
+# Phase D (#680): the gates job also runs §11a's gates 1–7 on a live body (three people typing
+# through the editor's CommitClient, an agent through MCP `edit_body`; packages/core-ts/bench/live/
+# phase-d) on Node rooms and on workerd; the measurement jobs run the crowd on a live body in the
+# real room (`bodyCrowd40`) and person-to-person presence there, alone and beside 100 agents
+# (`bodyPresence`, `bodyPresenceAgents`). Their latency is reported, never judged.
 # Heavy by design: never run the benches on a laptop (they spawn hundreds of clients).
 
 on:
@@ -28,6 +33,8 @@ on:
       - packages/cloudflare/src/workspace-room.ts
       - packages/api/test/live-gate-c.test.ts
       - packages/cloudflare/test/live-gate-c-workerd.test.ts
+      - packages/api/test/live-gate-d.test.ts
+      - packages/cloudflare/test/live-gate-d-workerd.test.ts
       - packages/cloudflare/test/fixtures/live-gate/**
       - scripts/live-gates.ts
       - .github/workflows/live-spike.yml
@@ -96,6 +103,19 @@ jobs:
         env:
           LIVE_GATE_C_SEEDS: ${{ github.event_name == 'schedule' && '20' || '4' }}
         run: pnpm exec vitest run test/live-gate-c-workerd.test.ts --silent=false
+      # RFC-0058 phase D (#680): `pnpm check` runs 2 seeds on Node rooms and 1 on workerd.
+      - name: Phase D gate on Node rooms
+        if: ${{ !cancelled() }}
+        working-directory: packages/api
+        env:
+          LIVE_GATE_D_SEEDS: ${{ github.event_name == 'schedule' && '40' || '8' }}
+        run: pnpm exec vitest run test/live-gate-d.test.ts --silent=false
+      - name: Phase D gate on workerd
+        if: ${{ !cancelled() }}
+        working-directory: packages/cloudflare
+        env:
+          LIVE_GATE_D_SEEDS: ${{ github.event_name == 'schedule' && '20' || '4' }}
+        run: pnpm exec vitest run test/live-gate-d-workerd.test.ts --silent=false
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
@@ -117,7 +137,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Parse, commits, sockets, swarm, crowd, phase B swarm
+      - name: Parse, commits, sockets, swarm, crowd, phase B swarm, phase D crowd and presence
         run: node packages/core-ts/bench/live/miniflare.ts --out live-miniflare.json
       - if: ${{ !cancelled() }}
         name: Summary
@@ -149,7 +169,7 @@ jobs:
       # The image's workerd, from its lockfile (ADR-0047); no install scripts run.
       - name: Pinned workerd
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix deploy/docker/workerd
-      - name: Commits, 2 MB write, socket hop, SIGTERM handoff, swarm, crowd, phase B swarm
+      - name: Commits, 2 MB write, socket hop, SIGTERM handoff, swarm, crowd, phase B swarm, phase D
         run: |
           node packages/core-ts/bench/live/cluster.ts \
             --workerd deploy/docker/workerd/node_modules/@cloudflare/workerd-linux-64/bin/workerd \
@@ -184,7 +204,7 @@ jobs:
           set -euo pipefail
           run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           title="Live spike nightly failed"
-          body="The RFC-0058 live spike failed: ${run_url}. A gate failure names its scenario and seed; replay it with \`node scripts/live-gates.ts --from <seed> --seeds 1\`. A phase C gate failure names its seed in the test's title; replay it with \`LIVE_GATE_C_FROM=<seed> LIVE_GATE_C_SEEDS=1 pnpm exec vitest run test/live-gate-c.test.ts\` in packages/api (or \`test/live-gate-c-workerd.test.ts\` in packages/cloudflare). A swarm, crowd or phase B failure is listed in the job's log and its report artifact (\`phaseB200.failures\`, \`crowd40\`)."
+          body="The RFC-0058 live spike failed: ${run_url}. A gate failure names its scenario and seed; replay it with \`node scripts/live-gates.ts --from <seed> --seeds 1\`. A phase C gate failure names its seed in the test's title; replay it with \`LIVE_GATE_C_FROM=<seed> LIVE_GATE_C_SEEDS=1 pnpm exec vitest run test/live-gate-c.test.ts\` in packages/api (or \`test/live-gate-c-workerd.test.ts\` in packages/cloudflare); a phase D gate failure the same way with \`LIVE_GATE_D_FROM=<seed> LIVE_GATE_D_SEEDS=1\` and \`test/live-gate-d.test.ts\` (or \`test/live-gate-d-workerd.test.ts\`). A swarm, crowd or phase B failure is listed in the job's log and its report artifact (\`phaseB200.failures\`, \`crowd40\`, \`bodyCrowd40.failures\`, \`bodyPresence.failures\`, \`bodyPresenceAgents.failures\`)."
           existing="$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number // empty')"
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body "$body"
