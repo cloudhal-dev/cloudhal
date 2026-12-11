@@ -2,7 +2,7 @@
  * `repair_blocks`: the drafts' migratable broken blocks in one page of nodes, repaired through the
  * store's writers, then one snapshot (see `./index.ts`).
  */
-import type { Actor, Page, Site, Snapshot } from "@cloudhal/core-contracts";
+import type { Actor, Page, Site, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { BlockWriter } from "../body-index.ts";
 import type { SiteGraphStore } from "../store.ts";
 import type { CatalogMigrations } from "../surfaces/catalog/removed.ts";
@@ -25,7 +25,7 @@ export interface RepairBlocksOptions {
   /** Say what would be repaired; write nothing. */
   readonly dryRun?: boolean | undefined;
   /** The snapshot after the writes (default: `manual`, "repair_blocks"). */
-  readonly snapshot?: { readonly reason: Snapshot["reason"]; readonly label: string } | undefined;
+  readonly snapshot?: { readonly reason: SnapshotV1["reason"]; readonly label: string } | undefined;
   readonly tables?: CatalogMigrations | undefined;
 }
 

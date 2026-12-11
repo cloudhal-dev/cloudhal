@@ -10,7 +10,7 @@
  *   the body index), and its plan becomes the room's node; nothing reaches the store. A snapshot
  *   is the room's segment snapshot. Any other write is refused: a room only writes its node.
  */
-import type { ContentEntry, Page, Snapshot } from "@cloudhal/core-contracts";
+import type { ContentEntry, Page, SnapshotV1 } from "@cloudhal/core-contracts";
 import {
   type NodeWriteOptions,
   SiteGraphStore,
@@ -53,7 +53,7 @@ export interface RoomOpHooks {
   /** The op's write planned: the room's node becomes this (at the held `rev`). */
   wrote(next: HeldNode): void;
   /** The segment's snapshot (made on the segment's first write). */
-  snapshot(siteId: string, input: SnapshotInput): Promise<Snapshot>;
+  snapshot(siteId: string, input: SnapshotInput): Promise<SnapshotV1>;
   /** The writer holds `forms:write`. */
   formsWrite: boolean;
 }

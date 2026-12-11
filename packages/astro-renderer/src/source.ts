@@ -6,7 +6,7 @@ import type {
   Page,
   Redirect,
   Site,
-  Snapshot,
+  SnapshotV1,
   Taxonomy,
   Term,
 } from "@cloudhal/core-contracts";
@@ -286,7 +286,7 @@ function assetGates(loaded: Loaded): Map<string, number> {
 export class SnapshotSource implements GraphSource {
   readonly mode = "snapshot";
   readonly #store: SiteGraphStore;
-  readonly #snapshot: Snapshot;
+  readonly #snapshot: SnapshotV1;
   readonly #shared: Shared;
   readonly #clock: Clock;
   readonly #budget: LoadBudget | undefined;
@@ -294,7 +294,7 @@ export class SnapshotSource implements GraphSource {
 
   constructor(
     store: SiteGraphStore,
-    snapshot: Snapshot,
+    snapshot: SnapshotV1,
     options: { now?: () => number; shared?: Shared; ungated?: boolean; budget?: LoadBudget } = {},
   ) {
     this.#store = store;
@@ -315,7 +315,7 @@ export class SnapshotSource implements GraphSource {
     return new SnapshotSource(store, snapshot, options.budget ? { budget: options.budget } : {});
   }
 
-  get snapshot(): Snapshot {
+  get snapshot(): SnapshotV1 {
     return this.#snapshot;
   }
 

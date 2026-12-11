@@ -30,7 +30,7 @@ import type {
   ReleaseFailedOutcome,
   ReleasePublishedOutcome,
   Site,
-  Snapshot,
+  SnapshotV1,
 } from "@cloudhal/core-contracts";
 import { assertValid } from "@cloudhal/core-contracts";
 import {
@@ -98,7 +98,7 @@ export interface ReleaseApplyContext {
   readonly sql: SqlDriver;
   readonly blobs: BlobStore;
   readonly newId: (prefix: string) => string;
-  readonly getSnapshot: (id: string) => Promise<Snapshot | undefined>;
+  readonly getSnapshot: (id: string) => Promise<SnapshotV1 | undefined>;
 }
 
 const byId = (a: NodeRef, b: NodeRef) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -229,7 +229,7 @@ export async function publishRelease(
     const snapshotId = ctx.newId(ID_PREFIX.snapshot);
     const approver = approverOf(release);
     const base = live?.id ?? parent?.id ?? snapshotId;
-    const snapshot: Snapshot = {
+    const snapshot: SnapshotV1 = {
       schemaVersion: 1,
       id: snapshotId,
       siteId,

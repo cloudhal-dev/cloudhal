@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { STATUS_CSP } from "@cloudhal/astro-renderer/status-page";
-import type { Snapshot } from "@cloudhal/core-contracts";
+import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -111,7 +111,7 @@ describe("cloudhal build --published", () => {
   let projectDir: string;
   let dist: string;
   /** The snapshot the second case publishes; the rollback case returns to it. */
-  let published: Snapshot | undefined;
+  let published: SnapshotV1 | undefined;
   const DRAFT_NAME = "Renamed In Draft";
 
   async function withStore<T>(

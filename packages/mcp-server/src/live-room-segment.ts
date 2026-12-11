@@ -5,7 +5,7 @@
  * without a write, after the last checkpoint). The opening snapshot's id is kept in the op log's
  * meta, so a room rebuilt from its storage goes on with the same segment.
  */
-import type { Actor, Snapshot } from "@cloudhal/core-contracts";
+import type { Actor, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SiteGraphStore, SnapshotInput } from "@cloudhal/core-ts";
 
 /** The system actor a room's segment snapshots are written as. */
@@ -22,7 +22,7 @@ export class SegmentSnapshots {
   readonly #store: SiteGraphStore;
   readonly #saved: () => void;
   #id: string | undefined;
-  #snapshot: Snapshot | undefined;
+  #snapshot: SnapshotV1 | undefined;
 
   /** `saved` writes the op log's meta (which holds the opening snapshot's id). */
   constructor(store: SiteGraphStore, saved: () => void) {
@@ -41,7 +41,7 @@ export class SegmentSnapshots {
   }
 
   /** The segment's opening snapshot, made by its first caller. */
-  async opening(siteId: string, input: SnapshotInput): Promise<Snapshot> {
+  async opening(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
     if (this.#snapshot) return this.#snapshot;
     if (this.#id) {
       const kept = await this.#store.getSnapshot(this.#id);

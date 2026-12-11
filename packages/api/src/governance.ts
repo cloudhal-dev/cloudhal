@@ -7,7 +7,7 @@ import type {
   ContentEntry,
   Redirect,
   Site,
-  Snapshot,
+  SnapshotV1,
   Taxonomy,
   Term,
 } from "@cloudhal/core-contracts";
@@ -43,7 +43,7 @@ export function snapshotAfter(
   siteId: string,
   op: string,
   opId?: string,
-): Promise<Snapshot> {
+): Promise<SnapshotV1> {
   const actor = actorOf(c);
   return c.get("store").createSnapshot(siteId, {
     actor,

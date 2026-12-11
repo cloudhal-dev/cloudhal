@@ -2,7 +2,7 @@
  * Shared API suite for RFC-0002 §6.1 (taxonomies, terms, governance, redirects, the tags
  * migration) — runs against any SiteGraphStore backend, like `testing.ts`.
  */
-import type { ContentEntry, Redirect, Snapshot, Taxonomy, Term } from "@cloudhal/core-contracts";
+import type { ContentEntry, Redirect, SnapshotV1, Taxonomy, Term } from "@cloudhal/core-contracts";
 import { type SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApi } from "./app.ts";
@@ -90,7 +90,7 @@ export function describeTaxonomyApi(label: string, factory: ApiStoreFactory): vo
       });
       expect(created.status).toBe(201);
       expect(await snapshotCount()).toBe(before + 1);
-      const snap = created.body.snapshot as Snapshot;
+      const snap = created.body.snapshot as SnapshotV1;
       expect(snap.label).toBe("create_taxonomy by Tester");
       expect(snap.reason).toBe("manual");
       const series = created.body.taxonomy as Taxonomy;
@@ -150,7 +150,7 @@ export function describeTaxonomyApi(label: string, factory: ApiStoreFactory): vo
         position: 2,
       });
       expect(updated.status).toBe(200);
-      expect((updated.body.snapshot as Snapshot).label).toBe("update_term by Tester");
+      expect((updated.body.snapshot as SnapshotV1).label).toBe("update_term by Tester");
       const detail = await call(`${base()}/terms/${js.id}`);
       expect((detail.body.term as Term).position).toBe(2);
       expect(detail.body.usage).toEqual({ total: 0, published: 0 });
@@ -276,7 +276,7 @@ export function describeTaxonomyApi(label: string, factory: ApiStoreFactory): vo
         ["/tag/cloudhal", "/tag/cloudhal-cms"],
       ]);
       expect(await snapshotCount()).toBe(before + 1);
-      expect((done.body.snapshot as Snapshot).label).toBe("rename_term by Tester");
+      expect((done.body.snapshot as SnapshotV1).label).toBe("rename_term by Tester");
 
       const stale = await post(`${base()}/terms/${cloudhal.id}/rename`, {
         slug: "cms",

@@ -7,7 +7,7 @@
  * for the release's targets is their stored body's size (pinning wrote them). A live snapshot
  * written before trees gives an inline-only row, as `SnapshotEngine.create` does.
  */
-import type { Snapshot } from "@cloudhal/core-contracts";
+import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlStatement } from "@cloudhal/storage";
 import { canonicalJson } from "./hash.ts";
 import { nodeHistoryStatements } from "./node-history.ts";
@@ -17,7 +17,7 @@ import { diffNodeRefs } from "./store/validation.ts";
 
 export interface ReleaseSnapshotInput {
   readonly blobs: BlobStore;
-  readonly snapshot: Snapshot;
+  readonly snapshot: SnapshotV1;
   /** What the release composes on: the live snapshot, else the latest one. */
   readonly base: BaseRefs | undefined;
   /** The snapshot's parent, for `node_history`. */

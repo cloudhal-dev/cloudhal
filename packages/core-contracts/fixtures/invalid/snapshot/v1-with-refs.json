@@ -1,0 +1,28 @@
+{
+  "reason": "a version 1 snapshot has no refs and needs nodes",
+  "data": {
+    "schemaVersion": 1,
+    "id": "snap_01HZX8K3Q9KM",
+    "siteId": "site_01HZX8K3Q9EF",
+    "parentId": "snap_01HZX8K3Q9KL",
+    "siteRev": 13,
+    "reason": "agentMutation",
+    "label": "Fix a typo",
+    "actor": {
+      "kind": "agent",
+      "id": "agent_01HZX8K3Q9YZ"
+    },
+    "refs": {
+      "format": "tree/1",
+      "root": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+      "count": 3,
+      "bytes": 18432
+    },
+    "summary": {
+      "added": 0,
+      "changed": 1,
+      "removed": 0
+    },
+    "createdAt": "2026-12-11T09:00:00Z"
+  }
+}

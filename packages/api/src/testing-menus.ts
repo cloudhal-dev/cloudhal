@@ -3,7 +3,7 @@
  * like `testing.ts`: list with derived keys, create, from-pages, whole-tree and operation writes,
  * resolution, references, the preview helper, deletes, and the snapshot diff's menu deltas.
  */
-import type { Menu, MenuItem, Page, Snapshot } from "@cloudhal/core-contracts";
+import type { Menu, MenuItem, Page, SnapshotV1 } from "@cloudhal/core-contracts";
 import { type SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import type { MenuDelta, ResolvedMenu } from "@cloudhal/core-ts/menu";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -99,7 +99,7 @@ export function describeMenusApi(label: string, factory: ApiStoreFactory): void 
       expect((created.body.delta as MenuDelta).added).toHaveLength(2);
       const after = await snapshots();
       expect(after.length).toBe(before + 1);
-      expect((created.body.snapshot as Snapshot).label).toBe("create_menu by Tester");
+      expect((created.body.snapshot as SnapshotV1).label).toBe("create_menu by Tester");
       // Taken now.
       const again = await post(`${base()}/from-pages`, { key: "primary", dryRun: true });
       expect(again.status).toBe(409);
@@ -122,7 +122,7 @@ export function describeMenusApi(label: string, factory: ApiStoreFactory): void 
       const social = created.body.menu as Menu;
       expect(social.maxDepth).toBe(3);
       expect(social.items[0]?.id).toMatch(/^item_/);
-      expect((created.body.snapshot as Snapshot).label).toBe("create_menu by Tester");
+      expect((created.body.snapshot as SnapshotV1).label).toBe("create_menu by Tester");
 
       const taken = await post(base(), { key: "social" });
       expect(taken.status).toBe(409);
@@ -202,7 +202,7 @@ export function describeMenusApi(label: string, factory: ApiStoreFactory): void 
       expect(delta.added.map((a) => a.id)).toEqual([saved.items[1]?.id]);
       expect(delta.changed.map((c) => c.id)).toEqual([menu.items[0]?.id]);
       expect((await snapshots()).length).toBe(before + 1);
-      expect((next.body.snapshot as Snapshot).label).toBe("set_menu by Tester");
+      expect((next.body.snapshot as SnapshotV1).label).toBe("set_menu by Tester");
 
       const stale = await put(`${base()}/${menu.id}`, { rev: menu.rev, items: [] });
       expect(stale.status).toBe(409);
@@ -269,7 +269,7 @@ export function describeMenusApi(label: string, factory: ApiStoreFactory): void 
       expect(run.status, JSON.stringify(run.body)).toBe(200);
       expect((run.body.menu as Menu).rev).toBe(menu.rev + 1);
       expect((await snapshots()).length).toBe(before + 1);
-      expect((run.body.snapshot as Snapshot).label).toBe("update_menu by Tester");
+      expect((run.body.snapshot as SnapshotV1).label).toBe("update_menu by Tester");
       const stale = await post(`${base()}/${menu.id}/ops`, {
         rev: menu.rev,
         ops: [{ op: "remove", itemId: first.id }],
@@ -386,7 +386,7 @@ export function describeMenusApi(label: string, factory: ApiStoreFactory): void 
       const before = (await snapshots()).length;
       const gone = await call(`${base()}/${menu.id}?rev=${menu.rev}`, { method: "DELETE" });
       expect(gone.status).toBe(200);
-      expect((gone.body.snapshot as Snapshot).label).toBe("delete_menu by Tester");
+      expect((gone.body.snapshot as SnapshotV1).label).toBe("delete_menu by Tester");
       expect((await snapshots()).length).toBe(before + 1);
       expect(((await call(base())).body.derived as { key: string }[]).map((d) => d.key)).toEqual([
         "primary",
@@ -401,7 +401,7 @@ export function describeMenusApi(label: string, factory: ApiStoreFactory): void 
         items: [{ kind: "page", pageId: page.id }],
       });
       const menu = created.body.menu as Menu;
-      const first = created.body.snapshot as Snapshot;
+      const first = created.body.snapshot as SnapshotV1;
       const next = await put(`${base()}/${menu.id}`, {
         rev: menu.rev,
         items: [
@@ -409,7 +409,7 @@ export function describeMenusApi(label: string, factory: ApiStoreFactory): void 
           menu.items[0],
         ],
       });
-      const second = next.body.snapshot as Snapshot;
+      const second = next.body.snapshot as SnapshotV1;
       const diff = await call(
         `/api/sites/${siteId}/snapshots/${first.id}/diff/${second.id}?menus=1`,
       );

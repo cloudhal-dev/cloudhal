@@ -175,6 +175,7 @@ export * from "./seed.ts";
 export * from "./site-delete.ts";
 export * from "./site-search.ts";
 export * from "./snapshot-backfill.ts";
+export * from "./snapshot-migrate.ts";
 export * from "./snapshot-refs.ts";
 // RFC-0051 §3: the writers' catalog rules (`checkCatalog`), their options and report.
 export {

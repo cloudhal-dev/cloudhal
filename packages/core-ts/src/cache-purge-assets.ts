@@ -9,7 +9,7 @@
  * asset purges nothing (404s are never cached, and whatever starts showing it changed itself).
  * Part of `planCachePurge` (`cache-purge.ts`); reads through its counted, hash-keyed `read`.
  */
-import type { Asset, ContentEntry, NodeRef, Site, Snapshot } from "@cloudhal/core-contracts";
+import type { Asset, ContentEntry, NodeRef, Site, SnapshotV1 } from "@cloudhal/core-contracts";
 import { assetCacheTag, nodeCacheTag, termCacheTag } from "./cache-tags.ts";
 import { fieldAssetRefs, migratedFieldValues, siteFieldDefinitions } from "./media/field-refs.ts";
 import { type AssetRefUse, assetRefsOf } from "./media/refs.ts";
@@ -18,7 +18,7 @@ export interface AssetPurgeInput {
   /** Every node that differs between the two snapshots. */
   readonly changed: readonly { before?: NodeRef; after?: NodeRef }[];
   /** The snapshot going live. */
-  readonly to: Snapshot;
+  readonly to: SnapshotV1;
   /** The planner's node reader (counted against `maxReads`, cached by hash). */
   readonly read: <T>(ref: NodeRef) => Promise<T>;
   /** A term and its ancestors in either snapshot. */
@@ -65,7 +65,7 @@ export async function planAssetPurge(input: AssetPurgeInput): Promise<Set<string
 
 /** A node's asset references in `snapshot`: its own, and an entry's typed fields' by its defs. */
 async function referencesIn(
-  snapshot: Snapshot,
+  snapshot: SnapshotV1,
   read: AssetPurgeInput["read"],
 ): Promise<(kind: string, body: unknown) => AssetRefUse[]> {
   const siteRef = snapshot.nodes.find((n) => n.kind === "site" && n.id === snapshot.siteId);

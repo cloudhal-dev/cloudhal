@@ -16,7 +16,7 @@
  *
  * Then the search index is brought to the live snapshot. No signal is honoured from here.
  */
-import type { Actor, NodeRef, Snapshot } from "@cloudhal/core-contracts";
+import type { Actor, NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import { type CopySiteResult, importSite, type SiteBundle } from "@cloudhal/core-ts";
 import type { LocalStore } from "@cloudhal/core-ts/local";
 import { ImportRefusal } from "./import-checks.ts";
@@ -43,13 +43,13 @@ export interface ApplyImportOptions {
   /** The plan found the site's nodes as the bundle has them (checked again before the write). */
   readonly unchanged?: boolean | undefined;
   /** The `before` snapshot exists (taken or reused): failure messages name it from here. */
-  readonly onBefore?: ((snapshot: Snapshot) => void) | undefined;
+  readonly onBefore?: ((snapshot: SnapshotV1) => void) | undefined;
 }
 
 export interface AppliedImport {
   readonly result: CopySiteResult;
-  readonly before?: Snapshot | undefined;
-  readonly after?: Snapshot | undefined;
+  readonly before?: SnapshotV1 | undefined;
+  readonly after?: SnapshotV1 | undefined;
   readonly searchRefreshed: boolean;
 }
 
@@ -60,7 +60,7 @@ const sig = (refs: readonly Pick<NodeRef, "id" | "rev" | "hash">[]) =>
     .join("\n");
 
 /** `snapshot` is a `before` snapshot of this very import (its label and every metadata value). */
-function isBefore(snapshot: Snapshot, note: SnapshotNote): boolean {
+function isBefore(snapshot: SnapshotV1, note: SnapshotNote): boolean {
   const meta = snapshot.metadata ?? {};
   return (
     snapshot.label === note.label &&
@@ -68,7 +68,7 @@ function isBefore(snapshot: Snapshot, note: SnapshotNote): boolean {
   );
 }
 
-function take(local: LocalStore, siteId: string, note: SnapshotNote): Promise<Snapshot> {
+function take(local: LocalStore, siteId: string, note: SnapshotNote): Promise<SnapshotV1> {
   return local.store.createSnapshot(siteId, {
     actor: CLI_ACTOR,
     reason: "import",
@@ -86,7 +86,7 @@ async function beforeOf(
   local: LocalStore,
   bundle: SiteBundle,
   options: ApplyImportOptions,
-): Promise<{ snapshot?: Snapshot; take: boolean }> {
+): Promise<{ snapshot?: SnapshotV1; take: boolean }> {
   const { bracket } = options;
   if (!bracket) return { take: false };
   const { siteId } = bundle;

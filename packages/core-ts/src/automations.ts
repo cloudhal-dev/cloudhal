@@ -25,7 +25,7 @@ import type {
   NodeRef,
   Page,
   Site,
-  Snapshot,
+  SnapshotV1,
   Term,
 } from "@cloudhal/core-contracts";
 import {
@@ -135,7 +135,7 @@ async function readLive(sql: SqlDriver, siteId: string): Promise<Live | undefine
     [siteId],
   );
   if (!row?.snapshot) return undefined;
-  const snap = JSON.parse(row.snapshot) as Snapshot;
+  const snap = JSON.parse(row.snapshot) as SnapshotV1;
   return {
     site: JSON.parse(row.site) as Site,
     snapshotId: snap.id,

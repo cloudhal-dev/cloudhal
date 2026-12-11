@@ -6,7 +6,7 @@
  * writes may set or drop one. They still pass the precompiled validator and the definition rules.
  */
 
-import { assertValid, type Site, type Snapshot } from "@cloudhal/core-contracts";
+import { assertValid, type Site, type SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
 import { ConflictError, InvariantError, NotFoundError } from "../errors.ts";
 import { checkFieldDefinitions, refuseFieldIssues } from "../fields/index.ts";
@@ -27,10 +27,10 @@ import {
 } from "./types.ts";
 
 export interface OperationRecord {
-  readonly before: Snapshot;
+  readonly before: SnapshotV1;
   readonly op: FieldOperation;
-  readonly after: Snapshot | undefined;
-  readonly reverted: Snapshot | undefined;
+  readonly after: SnapshotV1 | undefined;
+  readonly reverted: SnapshotV1 | undefined;
 }
 
 /** The snapshot label of a phase: `before rename_field events.speaker`. */

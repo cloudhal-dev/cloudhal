@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "id": "snap_01HZX8K3Q9KN",
+  "siteId": "site_01HZX8K3Q9EF",
+  "siteRev": 1,
+  "reason": "import",
+  "actor": { "kind": "system", "id": "system_01HZX8K3Q9" },
+  "refs": {
+    "format": "tree/1",
+    "root": "fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9",
+    "count": 0,
+    "bytes": 0
+  },
+  "summary": { "added": 0, "changed": 0, "removed": 0 },
+  "createdAt": "2026-12-11T09:00:00Z",
+  "squashedInto": "snap_01HZX8K3Q9KM"
+}

@@ -29,7 +29,7 @@ import type {
   ReleaseItem,
   ReleaseState,
   ReleaseWhen,
-  Snapshot,
+  SnapshotV1,
 } from "@cloudhal/core-contracts";
 import {
   type ApprovalVerdict,
@@ -493,11 +493,11 @@ export class ReleaseService {
 
   /** Step 5: the expected purge `L → L ⊕ items`, over a virtual snapshot, closure aside (RFC-0045). */
   async #purgePlan(
-    live: Snapshot | undefined,
+    live: SnapshotV1 | undefined,
     items: readonly ReleaseItem[],
   ): Promise<CachePurgePlan> {
     if (!live) return { mode: "everything", reason: "nothing is live yet" };
-    const target: Snapshot = { ...live, id: "snap_pin", nodes: composeRelease(live.nodes, items) };
+    const target = { ...live, id: "snap_pin", nodes: composeRelease(live.nodes, items) };
     return planCachePurge(
       {
         getSnapshot: async (id) => (id === live.id ? live : id === target.id ? target : undefined),

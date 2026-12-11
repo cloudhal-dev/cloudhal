@@ -8,7 +8,7 @@
  * `nodes/<hash>.json` stays the source of truth, and a reader that finds a missing, partial or
  * mismatching shard treats the whole bundle as absent.
  */
-import type { NodeRef, Snapshot } from "@cloudhal/core-contracts";
+import type { NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { BlobStore } from "@cloudhal/storage";
 import { BLOB_CONCURRENCY, eachLimited } from "./concurrency.ts";
 
@@ -21,7 +21,7 @@ export const BUNDLE_PREFIX = "bundles/";
 
 const ID = /^[a-z]+_[A-Za-z0-9]{6,32}$/;
 
-export function bundleShardCount(snapshot: Pick<Snapshot, "nodes">): number {
+export function bundleShardCount(snapshot: Pick<SnapshotV1, "nodes">): number {
   return Math.ceil(snapshot.nodes.length / BUNDLE_SHARD_NODES);
 }
 
@@ -32,7 +32,7 @@ export function bundleKey(siteId: string, snapshotId: string, shard: number): st
   return `${BUNDLE_PREFIX}${siteId}/${snapshotId}/${shard}.json`;
 }
 
-const shardRefs = (snapshot: Snapshot, shard: number): NodeRef[] =>
+const shardRefs = (snapshot: SnapshotV1, shard: number): NodeRef[] =>
   snapshot.nodes.slice(shard * BUNDLE_SHARD_NODES, (shard + 1) * BUNDLE_SHARD_NODES);
 
 /**
@@ -41,7 +41,7 @@ const shardRefs = (snapshot: Snapshot, shard: number): NodeRef[] =>
  */
 export async function writeSnapshotBundle(
   blobs: BlobStore,
-  snapshot: Snapshot,
+  snapshot: SnapshotV1,
   body: (ref: NodeRef) => Promise<string>,
 ): Promise<void> {
   const shards = Array.from({ length: bundleShardCount(snapshot) }, (_, i) => i);
@@ -89,7 +89,7 @@ export class BundleBudgetError extends Error {}
  */
 export async function readSnapshotBundle(
   blobs: BlobStore,
-  snapshot: Snapshot,
+  snapshot: SnapshotV1,
   options: BundleReadOptions = {},
 ): Promise<Map<string, unknown> | undefined> {
   if (options.only) return readNodeBodies(blobs, options.only, options);

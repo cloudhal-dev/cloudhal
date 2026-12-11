@@ -354,6 +354,115 @@ impl ::std::convert::TryFrom<::std::string::String> for NodeRefKind {
         value.parse()
     }
 }
+#[doc = "A snapshot's node refs as a tree of buckets (RFC-0059 §1): the format, the root manifest's SHA-256, the number of refs and the bytes of the bodies they name."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct RefTree {
+    pub bytes: u64,
+    pub count: u64,
+    pub format: RefTreeFormat,
+    #[doc = "Lower-case hex SHA-256 of the canonical root manifest."]
+    pub root: RefTreeRoot,
+}
+#[doc = "`RefTreeFormat`"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum RefTreeFormat {
+    #[serde(rename = "tree/1")]
+    Tree1,
+}
+impl ::std::fmt::Display for RefTreeFormat {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Tree1 => f.write_str("tree/1"),
+        }
+    }
+}
+impl ::std::str::FromStr for RefTreeFormat {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "tree/1" => Ok(Self::Tree1),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for RefTreeFormat {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RefTreeFormat {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[doc = "Lower-case hex SHA-256 of the canonical root manifest."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct RefTreeRoot(::std::string::String);
+impl ::std::ops::Deref for RefTreeRoot {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<RefTreeRoot> for ::std::string::String {
+    fn from(value: RefTreeRoot) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for RefTreeRoot {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[0-9a-f]{64}$").unwrap());
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^[0-9a-f]{64}$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for RefTreeRoot {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for RefTreeRoot {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for RefTreeRoot {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 #[doc = "Monotonic per-node revision used for optimistic locking (compare-and-swap on write)."]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
 #[serde(transparent)]
@@ -397,67 +506,67 @@ impl ::std::convert::TryFrom<String> for Revision {
         value.parse()
     }
 }
-#[doc = "Version of this contract. Readers reject unknown versions; migrations move documents forward one version at a time."]
-#[derive(:: serde :: Serialize, Clone, Debug, PartialEq)]
-#[serde(transparent)]
-pub struct SchemaVersion(i64);
-impl ::std::ops::Deref for SchemaVersion {
-    type Target = i64;
-    fn deref(&self) -> &i64 {
-        &self.0
-    }
-}
-impl ::std::convert::From<SchemaVersion> for i64 {
-    fn from(value: SchemaVersion) -> Self {
-        value.0
-    }
-}
-impl ::std::convert::TryFrom<i64> for SchemaVersion {
-    type Error = self::error::ConversionError;
-    fn try_from(value: i64) -> ::std::result::Result<Self, self::error::ConversionError> {
-        if ![1_i64].contains(&value) {
-            Err("invalid value".into())
-        } else {
-            Ok(Self(value))
-        }
-    }
-}
-impl<'de> ::serde::Deserialize<'de> for SchemaVersion {
-    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
-    where
-        D: ::serde::Deserializer<'de>,
-    {
-        Self::try_from(<i64>::deserialize(deserializer)?)
-            .map_err(|e| <D::Error as ::serde::de::Error>::custom(e.to_string()))
-    }
-}
 #[doc = "Immutable record of a site's node set at one instant: which nodes existed, at which revision, with which content hash. Every mutation by an agent produces one; publish and rollback point the site at one. Node bodies are stored by hash in the blob store, not here."]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct Snapshot {
-    pub actor: Actor,
-    #[serde(rename = "createdAt")]
-    pub created_at: Timestamp,
-    pub id: Id,
-    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
-    pub label: ::std::option::Option<SnapshotLabel>,
-    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
-    pub metadata: ::std::option::Option<Metadata>,
-    pub nodes: ::std::vec::Vec<NodeRef>,
-    #[doc = "Previous snapshot in this site's history; absent for the first one."]
-    #[serde(
-        rename = "parentId",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    pub parent_id: ::std::option::Option<Id>,
-    pub reason: SnapshotReason,
-    #[serde(rename = "schemaVersion")]
-    pub schema_version: SchemaVersion,
-    #[serde(rename = "siteId")]
-    pub site_id: Id,
-    #[serde(rename = "siteRev")]
-    pub site_rev: Revision,
-    pub summary: ChangeSummary,
+#[serde(untagged, deny_unknown_fields)]
+pub enum Snapshot {
+    V1 {
+        actor: Actor,
+        #[serde(rename = "createdAt")]
+        created_at: Timestamp,
+        id: Id,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        label: ::std::option::Option<SnapshotLabel>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        metadata: ::std::option::Option<Metadata>,
+        nodes: ::std::vec::Vec<NodeRef>,
+        #[doc = "Previous snapshot in this site's history; absent for the first one."]
+        #[serde(
+            rename = "parentId",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        parent_id: ::std::option::Option<Id>,
+        reason: SnapshotReason,
+        #[serde(rename = "schemaVersion")]
+        schema_version: SnapshotV1SchemaVersion,
+        #[serde(rename = "siteId")]
+        site_id: Id,
+        #[serde(rename = "siteRev")]
+        site_rev: Revision,
+        summary: ChangeSummary,
+    },
+    V2 {
+        actor: Actor,
+        #[serde(rename = "createdAt")]
+        created_at: Timestamp,
+        id: Id,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        label: ::std::option::Option<SnapshotLabel>,
+        #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+        metadata: ::std::option::Option<Metadata>,
+        #[doc = "Previous snapshot in this site's history; absent for the first one."]
+        #[serde(
+            rename = "parentId",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        parent_id: ::std::option::Option<Id>,
+        reason: SnapshotReason,
+        #[doc = "The snapshot's node refs, as a content-addressed tree (RFC-0059). Read them through `GET /snapshots/:id/refs`."]
+        refs: RefTree,
+        #[serde(rename = "schemaVersion")]
+        schema_version: SnapshotV2SchemaVersion,
+        #[serde(rename = "siteId")]
+        site_id: Id,
+        #[serde(rename = "siteRev")]
+        site_rev: Revision,
+        #[doc = "Set when retention squashed this snapshot: its refs were dropped and the named later snapshot keeps its changes (RFC-0059 §3)."]
+        #[serde(
+            rename = "squashedInto",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        squashed_into: ::std::option::Option<Id>,
+        summary: ChangeSummary,
+    },
 }
 #[doc = "`SnapshotLabel`"]
 #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -574,6 +683,74 @@ impl ::std::convert::TryFrom<::std::string::String> for SnapshotReason {
         value: ::std::string::String,
     ) -> ::std::result::Result<Self, self::error::ConversionError> {
         value.parse()
+    }
+}
+#[doc = "`SnapshotV1SchemaVersion`"]
+#[derive(:: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(transparent)]
+pub struct SnapshotV1SchemaVersion(i64);
+impl ::std::ops::Deref for SnapshotV1SchemaVersion {
+    type Target = i64;
+    fn deref(&self) -> &i64 {
+        &self.0
+    }
+}
+impl ::std::convert::From<SnapshotV1SchemaVersion> for i64 {
+    fn from(value: SnapshotV1SchemaVersion) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::TryFrom<i64> for SnapshotV1SchemaVersion {
+    type Error = self::error::ConversionError;
+    fn try_from(value: i64) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if ![1_i64].contains(&value) {
+            Err("invalid value".into())
+        } else {
+            Ok(Self(value))
+        }
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for SnapshotV1SchemaVersion {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        Self::try_from(<i64>::deserialize(deserializer)?)
+            .map_err(|e| <D::Error as ::serde::de::Error>::custom(e.to_string()))
+    }
+}
+#[doc = "`SnapshotV2SchemaVersion`"]
+#[derive(:: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(transparent)]
+pub struct SnapshotV2SchemaVersion(i64);
+impl ::std::ops::Deref for SnapshotV2SchemaVersion {
+    type Target = i64;
+    fn deref(&self) -> &i64 {
+        &self.0
+    }
+}
+impl ::std::convert::From<SnapshotV2SchemaVersion> for i64 {
+    fn from(value: SnapshotV2SchemaVersion) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::TryFrom<i64> for SnapshotV2SchemaVersion {
+    type Error = self::error::ConversionError;
+    fn try_from(value: i64) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if ![2_i64].contains(&value) {
+            Err("invalid value".into())
+        } else {
+            Ok(Self(value))
+        }
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for SnapshotV2SchemaVersion {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        Self::try_from(<i64>::deserialize(deserializer)?)
+            .map_err(|e| <D::Error as ::serde::de::Error>::custom(e.to_string()))
     }
 }
 #[doc = "RFC 3339 / ISO 8601 instant in UTC."]
