@@ -137,6 +137,48 @@ export function pageProposalsSuite(ctx: SuiteContext): void {
       expect((await store.getPage(page.id))?.rev).toBe(page.rev);
     });
 
+    it("lists a run's open page proposals, its child runs' included (E7)", async () => {
+      const store = ctx.store();
+      const { site, page } = await setup();
+      const CHILD = "run_01J0PAGE0003";
+      const branch = await store.pageProposals.land({
+        ...filed(site, page),
+        landing: "run_branch",
+        ops: [setText(0, 1, "A0, again")],
+      });
+      const child = await store.pageProposals.land({
+        ...filed(site, page),
+        runId: CHILD,
+        landing: "proposal",
+        ops: [setText(1, 1, "B0, again")],
+      });
+      const other = await store.pageProposals.land({
+        ...filed(site, page),
+        runId: "run_01J0PAGE0002",
+        landing: "run_branch",
+        ops: [setText(0, 2, "A1, theirs")],
+      });
+      const ids = (list: { id: string }[]) => list.map((p) => p.id);
+      expect(ids(await store.pageProposals.list(site.id, { runId: RUN }))).toEqual([branch.id]);
+      expect(ids(await store.pageProposals.list(site.id, { runId: [RUN, CHILD] }))).toEqual([
+        child.id,
+        branch.id,
+      ]);
+      expect(
+        await store.pageProposals.list(site.id, { runId: [RUN, CHILD], nodeId: "pg_elsewhere01" }),
+      ).toEqual([]);
+      await expect(
+        store.pageProposals.list(site.id, { runId: RUN, status: "all" }),
+      ).rejects.toMatchObject({ code: "invalid" });
+      await store.pageProposals.reject(branch.id, person);
+      expect(ids(await store.pageProposals.list(site.id, { runId: [RUN, CHILD] }))).toEqual([
+        child.id,
+      ]);
+      expect(ids(await store.pageProposals.list(site.id, { runId: "run_01J0PAGE0002" }))).toEqual([
+        other.id,
+      ]);
+    });
+
     it("accepts per component onto the page as it is now, rebased by id", async () => {
       const store = ctx.store();
       const { site, page } = await setup();

@@ -122,10 +122,13 @@ export type {
 export type {
   AssignmentDelta,
   BodyProposal,
+  ProposalBlockGroup,
+  ProposalBlocks,
   ProposalItem,
   ProposalStep,
   PublishResult,
   RoleRequest,
+  RunScope,
   SnapshotDiff,
 } from "./api/history.ts";
 export { publishResultOf } from "./api/history.ts";

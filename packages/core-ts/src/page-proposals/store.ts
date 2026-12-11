@@ -13,6 +13,7 @@ import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { NotFoundError } from "../errors.ts";
 import { ID_PREFIX } from "../ids.ts";
 import { shapeOf } from "../live/page-shape.ts";
+import { openRowsOfRuns, type ProposalListQuery, runIdsOf } from "../proposal-runs.ts";
 import { ProposalError } from "../proposals.ts";
 import type { NodeWriteOptions, SnapshotInput } from "../store/types.ts";
 import { namesIn } from "../surfaces/catalog/names-in.ts";
@@ -147,11 +148,28 @@ export class PageProposals {
     return row ? pageProposalOf(row) : undefined;
   }
 
-  /** A site's page proposals, newest first: open ones only unless `status` says otherwise. */
+  /**
+   * A site's page proposals, newest first: open ones only unless `status` says otherwise. With
+   * `runId` (a run, or a run and its child runs): those runs' open ones only (`proposal-runs.ts`).
+   */
   async list(
     siteId: string,
-    query: { nodeId?: string; status?: PageProposalStatus | "all"; limit?: number } = {},
+    query: ProposalListQuery<PageProposalStatus> = {},
   ): Promise<PageProposal[]> {
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
+    if (query.runId !== undefined) {
+      const runIds = runIdsOf(query.runId, query.status);
+      const nodeId = query.nodeId || undefined;
+      const table = "page_proposals";
+      const rows = await openRowsOfRuns<PageProposalRow>(this.#sql, {
+        table,
+        siteId,
+        runIds,
+        nodeId,
+        limit,
+      });
+      return rows.map(pageProposalOf);
+    }
     const where = ["site_id = ?"];
     const params: (string | number)[] = [siteId];
     if (query.nodeId) {
@@ -162,7 +180,7 @@ export class PageProposals {
       where.push("status = ?");
       params.push(query.status ?? "open");
     }
-    params.push(Math.min(Math.max(query.limit ?? 50, 1), 200));
+    params.push(limit);
     const rows = await this.#sql.all<PageProposalRow>(
       `SELECT * FROM page_proposals WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT ?`,
       params,

@@ -121,6 +121,8 @@ export * from "./page-proposals/index.ts";
 export * from "./permalinks.ts";
 export * from "./preview-media.ts";
 export * from "./preview-token.ts";
+export * from "./proposal-blocks.ts";
+export * from "./proposal-runs.ts";
 export * from "./proposals.ts";
 export {
   ancestorPaths,

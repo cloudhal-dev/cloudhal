@@ -11,6 +11,7 @@ import { currentBlocks } from "./body-index.ts";
 import { applyBodyOps, type BodyOp, BodyOpError, opTargets } from "./body-ops.ts";
 import { NotFoundError } from "./errors.ts";
 import { appendToBranch, openBranch, repeatedTargets } from "./proposal-branch.ts";
+import { openRowsOfRuns, type ProposalListQuery, runIdsOf } from "./proposal-runs.ts";
 
 export type ProposalStatus = "open" | "accepted" | "partial" | "rejected" | "stale";
 
@@ -340,11 +341,22 @@ export class BodyProposals {
     return row ? fromRow(row) : undefined;
   }
 
-  /** A site's proposals, newest first: open ones only unless `status` says otherwise. */
+  /**
+   * A site's proposals, newest first: open ones only unless `status` says otherwise. With `runId`
+   * (a run, or a run and its child runs): those runs' open ones only (`proposal-runs.ts`).
+   */
   async list(
     siteId: string,
-    query: { nodeId?: string; status?: ProposalStatus | "all"; limit?: number } = {},
+    query: ProposalListQuery<ProposalStatus> = {},
   ): Promise<BodyProposal[]> {
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
+    if (query.runId !== undefined) {
+      const runIds = runIdsOf(query.runId, query.status);
+      const nodeId = query.nodeId || undefined;
+      const table = "body_proposals";
+      const rows = await openRowsOfRuns<Row>(this.#sql, { table, siteId, runIds, nodeId, limit });
+      return rows.map(fromRow);
+    }
     const where = ["site_id = ?"];
     const params: (string | number)[] = [siteId];
     if (query.nodeId) {
@@ -355,7 +367,7 @@ export class BodyProposals {
       where.push("status = ?");
       params.push(query.status ?? "open");
     }
-    params.push(Math.min(Math.max(query.limit ?? 50, 1), 200));
+    params.push(limit);
     const rows = await this.#sql.all<Row>(
       `SELECT * FROM body_proposals WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT ?`,
       params,
@@ -384,6 +396,11 @@ export class BodyProposals {
       const ifHash = p.base[op.block] ?? op.ifHash;
       return ifHash === undefined ? op : { ...op, ifHash };
     });
+  }
+
+  /** The operations `selected` as accepting them would apply them (`proposal-blocks.ts`). */
+  pinned(p: BodyProposal, selected?: readonly number[]): BodyOp[] {
+    return this.#pinned(p, selected);
   }
 
   /** What accepting would do to the body now (for the person deciding). */

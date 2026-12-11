@@ -22,6 +22,7 @@ import { listingsSuite } from "./testing-listings.ts";
 import { menuSuite } from "./testing-menu.ts";
 import { pageProposalsSuite } from "./testing-page-proposals.ts";
 import { permalinksSuite } from "./testing-permalinks.ts";
+import { proposalRunsSuite } from "./testing-proposal-runs.ts";
 import { referenceGateSuite } from "./testing-reference-gate.ts";
 import { referenceReadsSuite } from "./testing-reference-reads.ts";
 import { referencesSuite } from "./testing-references.ts";
@@ -293,5 +294,6 @@ export function describeSiteGraphStore(label: string, factory: StoreFactory): vo
     listingsSuite(suite);
     entryQuerySuite(suite);
     pageProposalsSuite(suite);
+    proposalRunsSuite(suite);
   });
 }

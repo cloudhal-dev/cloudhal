@@ -5,7 +5,12 @@
  * block changed since makes the proposal stale (409) instead of overwriting. Decisions are
  * audited as `edit_body` rows by the person, naming the proposal and its agent.
  *
- * - `GET /?status&nodeId` → `{ items: ProposalItem[] }`
+ * - `GET /?status&nodeId&runId` → `{ items: ProposalItem[], runs? }`: with `runId` (RFC-0058 E7),
+ *   the open proposals of that run and its child runs (`run-scope.ts`), and `runs: {ids,
+ *   truncated}` the runs covered; another `status` with it is 400
+ * - `GET /:proposalId/blocks?offset&limit` → core-ts `ProposalBlocks`: the operations grouped per
+ *   block, each with the block's markdown now and after the group, or why it no longer applies
+ *   (RFC-0058 E7, `proposal-blocks.ts`)
  * - `POST /:proposalId/preview` `{ ops: number[] }` → `{ diff } | { problem }`: what accepting only
  *   those operations would change now (Studio's per-operation choice)
  * - `POST /:proposalId/accept` `{ ops?: number[] }` · `POST /:proposalId/reject`
@@ -18,6 +23,7 @@ import {
   ProposalError,
   type ProposalStatus,
   type ProposalStep,
+  proposalBlocks,
 } from "@cloudhal/core-ts";
 import { type Context, Hono } from "hono";
 import type { Env } from "../context.ts";
@@ -25,6 +31,7 @@ import { apiError, missingScope, notFound } from "../errors.ts";
 import { API_ACTOR } from "../governance.ts";
 import { entryLimit, personOf } from "../own.ts";
 import { param } from "../params.ts";
+import { pageOf, runScopeOf } from "../run-scope.ts";
 
 /** One proposal as Studio lists it: what accepting would change now, or why it no longer can. */
 export interface ProposalItem {
@@ -120,9 +127,10 @@ export const proposals: Hono<Env> = new Hono<Env>()
     const status = (c.req.query("status") ?? "open") as ProposalStatus | "all";
     if (!STATUSES.has(status)) throw apiError(400, "invalid", `unknown status ${status}`);
     const nodeId = c.req.query("nodeId") || undefined;
+    const runs = await runScopeOf(c);
     const list = await store.proposals.list(param(c, "siteId"), {
       ...(nodeId ? { nodeId } : {}),
-      status,
+      ...(runs ? { runId: runs.ids } : { status }),
     });
     const items: ProposalItem[] = await Promise.all(
       list.map(async (proposal) => {
@@ -139,7 +147,11 @@ export const proposals: Hono<Env> = new Hono<Env>()
         }
       }),
     );
-    return c.json({ items });
+    return c.json({ items, ...(runs ? { runs } : {}) });
+  })
+  .get("/:proposalId/blocks", async (c) => {
+    const proposal = await load(c);
+    return c.json(await proposalBlocks(c.get("store").proposals, proposal, pageOf(c)));
   })
   .post("/:proposalId/preview", async (c) => {
     const proposal = await load(c);
