@@ -123,7 +123,13 @@ minimumReleaseAgeExclude:
 # @cloudflare/vite-plugin 1.70.2 pins 8.22.0 exactly; their latest releases still do. Those are dev
 # and test tools only; Cloudhal's own import of ws (`@cloudhal/api/node`, RFC-0058 A5) is the
 # catalog's 8.23.1. Remove when `pnpm why -r ws` shows nothing below 8.23.0 without it.
+# css-what below 8.1.0 overflows the stack on deeply nested selectors and re-emits raw CSS
+# delimiters (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff; Dependabot alerts
+# #47-#49, 2026-12-11; #731). It comes in only through astro → svgo 4.1.0 (css-what ^7, css-select
+# ^6), at build time. 8.0.0 made it ESM-only, which svgo 4 (ESM) on Node 24 loads. Remove when
+# `pnpm why -r css-what` shows nothing below 8.1.0 without it.
 overrides:
+  "css-what@<8.1.0": 8.1.0
   "sharp@<0.35.5": 0.35.5
   "undici@<7.30.1": 7.30.2
   "ws@>=8.0.0 <8.23.0": 8.23.1
