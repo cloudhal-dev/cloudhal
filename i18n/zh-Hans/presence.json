@@ -118,6 +118,15 @@
     "useTheirs": "使用对方的",
     "refused": "{code, select, claimed {其他人正在处理此字段，因此你的更改未保存。} field_not_localized {此字段由所有语言共用。请在原文中更改。} invalid_value {此值无法在此保存。} required_field {此字段需要一个值。} too_large {此值太大，无法保存。} other {实时房间未保存此值。}}"
   },
+  "follow": {
+    "chip": {
+      "go": "{label} · 显示其工作位置",
+      "markdown": "{label} · 切换到富文本以查看其工作位置",
+      "none": "{label} · 未在本文中可跳转到的部分工作"
+    },
+    "toBlock": "正在显示 {name} 所在的块",
+    "toField": "正在显示 {name} 所在的字段 {field}"
+  },
   "patches": {
     "refusedTitle": "此更改未应用",
     "refused": "{code, select, structure_changed {你更改时，有人删除或移动了这一部分。} claimed {其他人正在处理这一部分。} catalog_unsupported {网站主题无法显示此内容。} unknown_component {网站主题没有此组件。} missing_scope {你需要更改表单的权限才能执行此操作。} captions_missing {这里的视频需要此页面语言的字幕。} invalid {此更改会使页面无效。} other {实时房间未接受此更改。}}",

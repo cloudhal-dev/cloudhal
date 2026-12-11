@@ -118,6 +118,15 @@
     "useTheirs": "Usar a dela",
     "refused": "{code, select, claimed {Outra pessoa está trabalhando neste campo, então sua alteração não foi salva.} field_not_localized {Este campo é compartilhado por todos os idiomas. Altere-o no original.} invalid_value {Este valor não pode ser salvo aqui.} required_field {Este campo precisa de um valor.} too_large {Este valor é grande demais para ser salvo.} other {A sala ao vivo não salvou este valor.}}"
   },
+  "follow": {
+    "chip": {
+      "go": "{label} · Mostrar onde está trabalhando",
+      "markdown": "{label} · Mude para Texto formatado para ver onde está trabalhando",
+      "none": "{label} · Não está trabalhando em uma parte deste artigo para onde você possa ir"
+    },
+    "toBlock": "Mostrando o bloco em que {name} está trabalhando",
+    "toField": "Mostrando o campo {field}, onde {name} está trabalhando"
+  },
   "patches": {
     "refusedTitle": "Esta alteração não foi aplicada",
     "refused": "{code, select, structure_changed {Alguém removeu ou moveu esta parte enquanto você a alterava.} claimed {Outra pessoa está trabalhando nesta parte.} catalog_unsupported {O tema do site não consegue mostrar isto.} unknown_component {O tema do site não tem este componente.} missing_scope {Você precisa de permissão para alterar formulários para fazer isto.} captions_missing {Um vídeo aqui precisa de legendas no idioma desta página.} invalid {Esta alteração deixaria a página inválida.} other {A sala ao vivo não aceitou esta alteração.}}",

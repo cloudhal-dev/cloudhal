@@ -118,6 +118,15 @@
     "useTheirs": "Pakai miliknya",
     "refused": "{code, select, claimed {Orang lain sedang mengerjakan kolom ini, jadi perubahanmu tidak disimpan.} field_not_localized {Kolom ini dipakai bersama oleh semua bahasa. Ubah di versi aslinya.} invalid_value {Nilai ini tidak dapat disimpan di sini.} required_field {Kolom ini perlu diisi.} too_large {Nilai ini terlalu besar untuk disimpan.} other {Ruang langsung tidak menyimpan nilai ini.}}"
   },
+  "follow": {
+    "chip": {
+      "go": "{label} · Tampilkan tempatnya bekerja",
+      "markdown": "{label} · Beralih ke Teks kaya untuk melihat tempatnya bekerja",
+      "none": "{label} · Tidak bekerja di bagian artikel ini yang bisa Anda tuju"
+    },
+    "toBlock": "Menampilkan blok tempat {name} bekerja",
+    "toField": "Menampilkan bidang {field}, tempat {name} bekerja"
+  },
   "patches": {
     "refusedTitle": "Perubahan ini tidak diterapkan",
     "refused": "{code, select, structure_changed {Seseorang menghapus atau memindahkan bagian ini saat kamu mengubahnya.} claimed {Orang lain sedang mengerjakan bagian ini.} catalog_unsupported {Tema situs tidak dapat menampilkan ini.} unknown_component {Tema situs tidak memiliki komponen ini.} missing_scope {Kamu perlu izin mengubah formulir untuk melakukan ini.} captions_missing {Video di sini perlu teks dalam bahasa halaman ini.} invalid {Perubahan ini akan membuat halaman tidak valid.} other {Ruang langsung tidak menerima perubahan ini.}}",

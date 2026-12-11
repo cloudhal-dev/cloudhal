@@ -15016,6 +15016,21 @@
   "presence.fields.refused": {
     "en": "{code, select, claimed {Someone else is working on this field, so your change wasn't saved.} field_not_localized {This field is shared by every language. Change it on the original.} invalid_value {This value can't be saved here.} required_field {This field needs a value.} too_large {This value is too large to save.} other {The live room didn't save this value.}}"
   },
+  "presence.follow.chip.go": {
+    "en": "{label} · Show where it's working"
+  },
+  "presence.follow.chip.markdown": {
+    "en": "{label} · Switch to Rich text to see where it's working"
+  },
+  "presence.follow.chip.none": {
+    "en": "{label} · Not working in a part of this article you can go to"
+  },
+  "presence.follow.toBlock": {
+    "en": "Showing the block {name} is working in"
+  },
+  "presence.follow.toField": {
+    "en": "Showing the {field} field, where {name} is working"
+  },
   "presence.patches.refusedTitle": {
     "en": "This change wasn't applied"
   },

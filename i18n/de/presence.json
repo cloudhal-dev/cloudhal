@@ -118,6 +118,15 @@
     "useTheirs": "Ihres übernehmen",
     "refused": "{code, select, claimed {Jemand anderes arbeitet an diesem Feld, daher wurde deine Änderung nicht gespeichert.} field_not_localized {Dieses Feld gilt für alle Sprachen. Ändere es im Original.} invalid_value {Dieser Wert kann hier nicht gespeichert werden.} required_field {Dieses Feld braucht einen Wert.} too_large {Dieser Wert ist zu groß zum Speichern.} other {Der Live-Raum hat diesen Wert nicht gespeichert.}}"
   },
+  "follow": {
+    "chip": {
+      "go": "{label} · Zeigen, wo er arbeitet",
+      "markdown": "{label} · Zu „Formatierter Text“ wechseln, um zu sehen, wo er arbeitet",
+      "none": "{label} · Arbeitet an keiner Stelle dieses Artikels, zu der du springen kannst"
+    },
+    "toBlock": "Zeige den Block, in dem {name} arbeitet",
+    "toField": "Zeige das Feld {field}, in dem {name} arbeitet"
+  },
   "patches": {
     "refusedTitle": "Diese Änderung wurde nicht übernommen",
     "refused": "{code, select, structure_changed {Jemand hat diesen Teil entfernt oder verschoben, während du ihn geändert hast.} claimed {Jemand anderes arbeitet an diesem Teil.} catalog_unsupported {Das Theme der Website kann das nicht anzeigen.} unknown_component {Das Theme der Website hat diese Komponente nicht.} missing_scope {Dafür brauchst du die Berechtigung, Formulare zu ändern.} captions_missing {Ein Video hier braucht Untertitel in der Sprache dieser Seite.} invalid {Durch diese Änderung wäre die Seite ungültig.} other {Der Live-Raum hat diese Änderung nicht übernommen.}}",

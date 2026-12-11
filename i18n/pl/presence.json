@@ -118,6 +118,15 @@
     "useTheirs": "Użyj cudzego",
     "refused": "{code, select, claimed {Ktoś inny pracuje nad tym polem, więc twoja zmiana nie została zapisana.} field_not_localized {To pole jest wspólne dla wszystkich języków. Zmień je w oryginale.} invalid_value {Tej wartości nie można tu zapisać.} required_field {To pole wymaga wartości.} too_large {Ta wartość jest zbyt duża, aby ją zapisać.} other {Pokój na żywo nie zapisał tej wartości.}}"
   },
+  "follow": {
+    "chip": {
+      "go": "{label} · Pokaż, gdzie pracuje",
+      "markdown": "{label} · Przełącz na Tekst sformatowany, aby zobaczyć, gdzie pracuje",
+      "none": "{label} · Nie pracuje w części tego artykułu, do której możesz przejść"
+    },
+    "toBlock": "Pokazano blok, w którym pracuje {name}",
+    "toField": "Pokazano pole {field}, w którym pracuje {name}"
+  },
   "patches": {
     "refusedTitle": "Ta zmiana nie została zastosowana",
     "refused": "{code, select, structure_changed {Ktoś usunął lub przeniósł tę część, gdy ją zmieniałeś(-aś).} claimed {Ktoś inny pracuje nad tą częścią.} catalog_unsupported {Motyw witryny nie może tego wyświetlić.} unknown_component {Motyw witryny nie ma tego komponentu.} missing_scope {Aby to zrobić, potrzebujesz uprawnień do zmiany formularzy.} captions_missing {Film tutaj potrzebuje napisów w języku tej strony.} invalid {Ta zmiana uczyniłaby stronę nieprawidłową.} other {Pokój na żywo nie przyjął tej zmiany.}}",

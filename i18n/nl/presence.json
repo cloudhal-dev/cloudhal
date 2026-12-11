@@ -118,6 +118,15 @@
     "useTheirs": "Hunne gebruiken",
     "refused": "{code, select, claimed {Iemand anders werkt aan dit veld, dus je wijziging is niet opgeslagen.} field_not_localized {Dit veld geldt voor alle talen. Wijzig het in het origineel.} invalid_value {Deze waarde kan hier niet worden opgeslagen.} required_field {Dit veld heeft een waarde nodig.} too_large {Deze waarde is te groot om op te slaan.} other {De liveruimte heeft deze waarde niet opgeslagen.}}"
   },
+  "follow": {
+    "chip": {
+      "go": "{label} · Laat zien waar hij werkt",
+      "markdown": "{label} · Schakel naar Opgemaakte tekst om te zien waar hij werkt",
+      "none": "{label} · Werkt niet in een deel van dit artikel waar je naartoe kunt"
+    },
+    "toBlock": "Het blok waarin {name} werkt wordt getoond",
+    "toField": "Het veld {field} wordt getoond, waarin {name} werkt"
+  },
   "patches": {
     "refusedTitle": "Deze wijziging is niet toegepast",
     "refused": "{code, select, structure_changed {Iemand heeft dit deel verwijderd of verplaatst terwijl jij het wijzigde.} claimed {Iemand anders werkt aan dit deel.} catalog_unsupported {Het thema van de site kan dit niet tonen.} unknown_component {Het thema van de site heeft dit onderdeel niet.} missing_scope {Hiervoor heb je toestemming nodig om formulieren te wijzigen.} captions_missing {Een video hier heeft ondertiteling nodig in de taal van deze pagina.} invalid {Door deze wijziging zou de pagina ongeldig worden.} other {De liveruimte heeft deze wijziging niet overgenomen.}}",
