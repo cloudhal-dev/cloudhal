@@ -141,6 +141,11 @@ function Editor({ room }: { room: LiveRoomState }) {
     query: { refetch: () => {} },
     proposals: { marks: [] },
     marks: {},
+    changes: {
+      sectionMark: () => undefined,
+      marksFor: () => undefined,
+      revealFor: () => undefined,
+    },
   } as unknown as PageEditorState;
   return (
     <>

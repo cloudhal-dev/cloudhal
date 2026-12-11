@@ -157,6 +157,16 @@ export const messages = {
       next: "Next change",
       markSeen: "Mark as seen",
       blockChanged: "Changed since your last visit",
+      new: "New",
+      newHint: "Added since you last opened this page in this browser",
+      pageCounts:
+        "{parts, select, sections {{sections, plural, one {# section changed.} other {# sections changed.}}} fields {{fields, plural, one {# field changed.} other {# fields changed.}}} both {{sections, plural, one {# section} other {# sections}} and {fields, plural, one {# field} other {# fields}} changed.} other {{sections, plural, one {# section} other {# sections}} and {fields, plural, one {# field} other {# fields}} changed.}}",
+      sectionsNew: "{count, plural, one {# section is new.} other {# sections are new.}}",
+      sectionsRemoved:
+        "{count, plural, one {# section was removed: {names}.} other {# sections were removed: {names}.}}",
+      sectionsRemovedCount:
+        "{count, plural, one {# section was removed.} other {# sections were removed.}}",
+      sectionNamed: "{kind} “{text}”",
     },
     patches: {
       refusedTitle: "This change wasn't applied",

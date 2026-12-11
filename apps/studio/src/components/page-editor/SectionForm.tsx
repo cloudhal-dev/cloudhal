@@ -2,7 +2,7 @@
 import type { Section } from "@cloudhal/core-contracts";
 import type { BlockType } from "@cloudhal/core-ts/blocks";
 import { Grid, Input, InputArea, Select } from "@cloudhal/ui";
-import type { RevealRequest } from "@cloudhal/ui/editor";
+import type { ChangedBlocks, RevealRequest } from "@cloudhal/ui/editor";
 import { lazy, type ReactNode, Suspense } from "react";
 import { useT } from "../../i18n/index.tsx";
 import { validateImageRef } from "../../lib/seo.ts";
@@ -37,6 +37,7 @@ export function SectionForm({
   queryIssues = [],
   marks,
   reveal,
+  changed,
 }: {
   section: Section;
   onChange: (s: Section) => void;
@@ -51,6 +52,8 @@ export function SectionForm({
   marks?: ((componentId: string) => ReactNode) | undefined;
   /** Follow (RFC-0058 phase E3): a block to reveal in a rich-text section's editor. */
   reveal?: RevealRequest | undefined;
+  /** Changed since the person's last visit (phase E6): a rich-text section's blocks to mark. */
+  changed?: ChangedBlocks | undefined;
 }) {
   const t = useT();
   switch (section.kind) {
@@ -121,6 +124,7 @@ export function SectionForm({
           size="sm"
           readOnly={readOnly}
           reveal={reveal}
+          changed={changed}
         />
       ) : (
         <InputArea

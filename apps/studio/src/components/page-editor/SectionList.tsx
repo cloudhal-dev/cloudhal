@@ -1,7 +1,8 @@
 /**
  * The page's sections: count, the add menu, and one card per section with move and remove. Follow
  * (RFC-0058 phase E3, `usePageFollow`) watches the section editors under the list and hands a
- * reveal request to the one section it follows.
+ * reveal request to the one section it follows; "changed since your last visit" (phase E6) marks
+ * the cards and blocks that changed.
  */
 import type { Page, Section } from "@cloudhal/core-contracts";
 import {
@@ -17,8 +18,10 @@ import {
 import { ArrowDown, ArrowUp, CaretDown, Plus, Rows, Trash } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { useT } from "../../i18n/index.tsx";
+import { useLatestReveal } from "../article-editor/useArticleChanges.ts";
 import { blockIcon, newBlockSection } from "../BlockSection.tsx";
 import { BodyProposals } from "../BodyProposals.tsx";
+import { SeenBadge } from "../live/RowChanged.tsx";
 import { componentMarks, SectionMarks } from "../page-proposals/SectionMarks.tsx";
 import { PatchRefusals } from "./PatchRefusals.tsx";
 import { SectionForm } from "./SectionForm.tsx";
@@ -108,70 +111,119 @@ export function SectionList({
         draft.sections.map((s, i) => {
           const KindIcon = sectionIcon(s);
           return (
-            <SectionCard
+            <SectionItem
               key={s.id}
-              id={`section-${s.id}`}
-              as="h3"
+              ed={ed}
+              draft={draft}
+              section={s}
+              index={i}
+              siteId={siteId}
+              readOnly={readOnly}
               title={sectionTitle(s)}
               icon={<KindIcon size={16} />}
-              actions={
-                <>
-                  <span className="hidden sm:inline-flex">
-                    <InlineCopyText>{s.id}</InlineCopyText>
-                  </span>
-                  <span className="flex items-center gap-1">
-                    {iconButton(t("editor.moveUp"), <ArrowUp />, () => move(i, -1), i === 0)}
-                    {iconButton(
-                      t("editor.moveDown"),
-                      <ArrowDown />,
-                      () => move(i, 1),
-                      i === draft.sections.length - 1,
-                    )}
-                    {iconButton(t("editor.remove"), <Trash />, () => ed.setRemoveIndex(i))}
-                  </span>
-                </>
+              refusals={refusalsOf(s.id)}
+              moves={
+                <span className="flex items-center gap-1">
+                  {iconButton(t("editor.moveUp"), <ArrowUp />, () => move(i, -1), i === 0)}
+                  {iconButton(
+                    t("editor.moveDown"),
+                    <ArrowDown />,
+                    () => move(i, 1),
+                    i === draft.sections.length - 1,
+                  )}
+                  {iconButton(t("editor.remove"), <Trash />, () => ed.setRemoveIndex(i))}
+                </span>
               }
-            >
-              {refusalsOf(s.id)}
-              <SectionMarks ed={ed} section={s} />
-              {/* Live presence (RFC-0058 §3): the section as agents' patch_draft names it. */}
-              <div
-                className="contents"
-                data-live-field="sections"
-                data-live-pointer={`/sections/${i}`}
-              >
-                <SectionForm
-                  section={s}
-                  onChange={(next) => updateSection(i, next)}
-                  media={{
-                    siteId,
-                    defaultLocale: ed.site.data?.defaultLocale ?? draft.locale,
-                    host: ed.host,
-                    nodeId: draft.id,
-                    locale: draft.locale,
-                  }}
-                  blocks={blockTypes}
-                  readOnly={readOnly}
-                  queryIssues={sectionQueryIssues(ed.save.error, i)}
-                  marks={componentMarks(ed, s)}
-                  reveal={ed.follow.revealFor(s.id)}
-                />
-              </div>
-              {s.kind === "richText" && s.format === "markdown" && (
-                <BodyProposals
-                  siteId={siteId}
-                  nodeId={draft.id}
-                  sectionId={s.id}
-                  dirty={ed.dirty}
-                  readOnly={readOnly}
-                  onDecided={() => ed.query.refetch()}
-                />
-              )}
-            </SectionCard>
+              onChange={(next) => updateSection(i, next)}
+            />
           );
         })
       )}
     </div>
+  );
+}
+
+/**
+ * One section's card. "Changed since your last visit" (phase E6, `usePageChanges`) puts a
+ * "Changed" or "New" badge in its header and hands a rich-text section's editor its block marks;
+ * the editor's reveal is the one asked last of Follow's and "Next change"'s.
+ */
+function SectionItem({
+  ed,
+  draft,
+  section: s,
+  index: i,
+  siteId,
+  readOnly,
+  title,
+  icon,
+  refusals,
+  moves,
+  onChange,
+}: {
+  ed: PageEditorState;
+  draft: Page;
+  section: Section;
+  index: number;
+  siteId: string;
+  readOnly: boolean;
+  title: string;
+  icon: ReactNode;
+  refusals: ReactNode;
+  moves: ReactNode;
+  onChange: (next: Section) => void;
+}) {
+  const seen = ed.changes.sectionMark(s.id);
+  const reveal = useLatestReveal(ed.follow.revealFor(s.id), ed.changes.revealFor(s.id));
+  return (
+    <SectionCard
+      id={`section-${s.id}`}
+      as="h3"
+      title={title}
+      icon={icon}
+      actions={
+        <>
+          {seen && <SeenBadge mark={seen} testId="section-changed" />}
+          <span className="hidden sm:inline-flex">
+            <InlineCopyText>{s.id}</InlineCopyText>
+          </span>
+          {moves}
+        </>
+      }
+    >
+      {refusals}
+      <SectionMarks ed={ed} section={s} />
+      {/* Live presence (RFC-0058 §3): the section as agents' patch_draft names it. */}
+      <div className="contents" data-live-field="sections" data-live-pointer={`/sections/${i}`}>
+        <SectionForm
+          section={s}
+          onChange={onChange}
+          media={{
+            siteId,
+            defaultLocale: ed.site.data?.defaultLocale ?? draft.locale,
+            host: ed.host,
+            nodeId: draft.id,
+            locale: draft.locale,
+          }}
+          blocks={ed.blockTypes}
+          readOnly={readOnly}
+          queryIssues={sectionQueryIssues(ed.save.error, i)}
+          marks={componentMarks(ed, s)}
+          reveal={reveal}
+          changed={ed.changes.marksFor(s.id)}
+        />
+      </div>
+      {s.kind === "richText" && s.format === "markdown" && (
+        <BodyProposals
+          siteId={siteId}
+          nodeId={draft.id}
+          sectionId={s.id}
+          dirty={ed.dirty}
+          readOnly={readOnly}
+          onDecided={() => ed.query.refetch()}
+        />
+      )}
+    </SectionCard>
   );
 }
 

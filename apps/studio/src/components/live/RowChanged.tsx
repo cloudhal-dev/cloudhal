@@ -20,17 +20,23 @@ export function RowChanged({
   const seen = useSeenMarks(siteId);
   const rev = seen.revOf(kind, node.id);
   if (rev === undefined || rev === node.rev) return null;
-  return <ChangedBadge />;
+  return <SeenBadge mark="changed" testId="row-changed" />;
 }
 
-function ChangedBadge() {
+/**
+ * The "Changed" or "New" badge of something changed or added since the person's last visit in
+ * this browser, its hint in a `Tooltip` (the lists, and the page editor's section cards, E6).
+ */
+export function SeenBadge({ mark, testId }: { mark: "changed" | "new"; testId: string }) {
   const t = useT("presence");
   return (
     <Tooltip
-      content={t("presence.seen.changedHint")}
+      content={mark === "new" ? t("presence.seen.newHint") : t("presence.seen.changedHint")}
       render={
-        <span className="inline-flex" data-testid="row-changed">
-          <Badge variant="info">{t("presence.seen.changed")}</Badge>
+        <span className="inline-flex" data-testid={testId}>
+          <Badge variant="info">
+            {mark === "new" ? t("presence.seen.new") : t("presence.seen.changed")}
+          </Badge>
         </span>
       }
     />

@@ -9,6 +9,7 @@ import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { ViewOnlyBanner } from "../components/Gating.tsx";
 import { PageAddress } from "../components/LiveAddress.tsx";
 import { LiveField, LiveFields } from "../components/live/LiveField.tsx";
+import { PageChangedSince } from "../components/page-editor/PageChangedSince.tsx";
 import { PageEditorActions } from "../components/page-editor/PageEditorActions.tsx";
 import { PageEditorAside } from "../components/page-editor/PageEditorAside.tsx";
 import { PageEditorDialogs } from "../components/page-editor/PageEditorDialogs.tsx";
@@ -101,12 +102,13 @@ export function PageEditorPage() {
         <ViewOnlyBanner reason={readOnlyReason} />
         <BrokenBlocksBanner siteId={siteId} kind="page" node={draft} dirty={dirty} />
         <ScheduleLock siteId={siteId} nodeId={draft.id} dirty={dirty} onLockChange={ed.setLocked} />
+        <PageChangedSince changes={ed.changes} blockTitle={ed.blockTitle} />
         <EditorLayout
           previewVisible={ed.previewVisible}
           preview={<PageEditorPreview ed={ed} draft={draft} siteId={siteId} pageId={pageId} />}
           main={
             // Read-only for roles below Editor: one disabled fieldset turns every field off (§2s).
-            <LiveFields room={ed.live.room} self={ed.self} doc={ed.doc}>
+            <LiveFields room={ed.live.room} self={ed.self} doc={ed.doc} changed={ed.changes.fields}>
               <fieldset
                 disabled={readOnly}
                 className="grid min-w-0 content-start gap-6"
