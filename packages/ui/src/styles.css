@@ -116,6 +116,10 @@ html:lang(hi) {
 .ch-md-content .ch-live-refused {
   @apply rounded-md bg-kumo-danger-tint ring-2 ring-kumo-danger;
 }
+/* A block the host asked to reveal (Follow, RFC-0058 phase E), for `REVEAL_MS`. */
+.ch-md-content .ch-reveal {
+  @apply rounded-md ring-2 ring-kumo-brand ring-offset-2 ring-offset-kumo-base;
+}
 
 /* A live body's others (RFC-0058 §8, phase D6). The colours are each person's own, set inline as
    `--ch-live-color` / `--ch-live-agent` by the editor; everything else is logical, so right-to-left

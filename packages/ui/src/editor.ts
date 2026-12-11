@@ -46,6 +46,13 @@ export {
   viewportOf,
   visibleBlocks,
 } from "./blocks/editor/live-viewport.ts";
+export {
+  REVEAL_CLASS,
+  REVEAL_MS,
+  revealKey,
+  revealPlugin,
+  revealTarget,
+} from "./blocks/editor/reveal-block.ts";
 export { filterSlashItems, type SlashItem } from "./blocks/editor/slash.ts";
 export {
   type AiSelection,
@@ -59,5 +66,6 @@ export {
   outlineOf,
   type PickedImage,
   pasteMarkdown,
+  type RevealRequest,
   selectionBlocks,
 } from "./blocks/MarkdownEditor.tsx";

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { type PresenceMember, PresenceStack, TooltipProvider } from "../src/index.ts";
 
@@ -38,10 +38,20 @@ const more = (hidden: readonly PresenceMember[]) => ({
   label: `${hidden.length} more: ${hidden.map((m) => m.label).join(", ")}`,
 });
 
-function show(members: readonly PresenceMember[], max?: number) {
+function show(
+  members: readonly PresenceMember[],
+  max?: number,
+  onSelect?: (member: PresenceMember) => void,
+) {
   return render(
     <TooltipProvider>
-      <PresenceStack members={members} label="Also here" more={more} max={max} />
+      <PresenceStack
+        members={members}
+        label="Also here"
+        more={more}
+        max={max}
+        {...(onSelect ? { onSelect } : {})}
+      />
     </TooltipProvider>,
   );
 }
@@ -100,5 +110,41 @@ describe("PresenceStack", () => {
     expect(document.querySelector("[data-presence-more]")).toBeNull();
     const { container } = render(<PresenceStack members={[]} label="Also here" more={more} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("draws no control without onSelect", () => {
+    show([ADA, CLAUDE, GRACE, STALLED], 3);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(document.querySelectorAll("button")).toHaveLength(0);
+  });
+
+  it("makes each chip a named, focusable button with onSelect, the +n chip excepted", () => {
+    const picked: string[] = [];
+    show([ADA, CLAUDE, GRACE, STALLED], 3, (m) => picked.push(m.id));
+    const person = screen.getByRole("button", { name: ADA.label });
+    const agent = screen.getByRole("button", { name: CLAUDE.label });
+    // A native `<button type="button">`: the browser gives it the tab stop and Enter and Space
+    // (happy-dom does not synthesize that activation, so the test pins the element instead).
+    for (const chip of [person, agent]) {
+      expect(chip.tagName).toBe("BUTTON");
+      expect(chip).toHaveAttribute("type", "button");
+      expect(chip).not.toBeDisabled();
+      chip.focus();
+      expect(chip).toHaveFocus();
+    }
+    // Same look and data as the picture chip.
+    expect(person).toHaveTextContent("AL");
+    expect(person.className).toContain("rounded-full");
+    expect(agent.className).toContain("rounded-md");
+    expect(agent).toHaveAttribute("data-presence-kind", "agent");
+    expect(person.style.borderColor).not.toBe("");
+    // The "+n" chip is still a picture with its own name.
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+    expect(
+      screen.getByRole("img", { name: `2 more: ${GRACE.label}, ${STALLED.label}` }),
+    ).toBeTruthy();
+    fireEvent.click(agent);
+    fireEvent.click(person);
+    expect(picked).toEqual([CLAUDE.id, ADA.id]);
   });
 });
