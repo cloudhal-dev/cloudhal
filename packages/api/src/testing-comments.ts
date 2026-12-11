@@ -280,9 +280,10 @@ export function describeCommentsApi(label: string, factory: CommentsApiFactory):
       });
       expect(queued).toEqual(["normal"]);
       const rows = await audit.list({ siteId, limit: 10 });
-      expect(rows.find((x) => x.tool === "comments.moderate")?.input).toMatchObject({
-        ids: [a.id, b.id],
-        action: "approve",
+      expect(rows.find((x) => x.tool === "comments.moderate")).toMatchObject({
+        input: { ids: [a.id, b.id], action: "approve" },
+        // #579: both comments are on one article, the row's node
+        node: { kind: "entry", id: entry.id },
       });
       const events = await comments.history(siteId, a.id);
       expect(events[0]).toMatchObject({

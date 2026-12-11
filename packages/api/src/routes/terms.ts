@@ -1,8 +1,9 @@
 import { holds, termCreation } from "@cloudhal/agent-runtime";
 import { type ArchivePreviewReason, renderArchivePreview } from "@cloudhal/astro-renderer/preview";
-import type { ImageRef, Taxonomy, Term } from "@cloudhal/core-contracts";
+import type { ImageRef, Snapshot, Taxonomy, Term } from "@cloudhal/core-contracts";
 import { foldName, type GovernanceResult, type TermUsage } from "@cloudhal/core-ts";
 import { type Context, Hono } from "hono";
+import { auditSave } from "../content-audit.ts";
 import type { Env } from "../context.ts";
 import { badRequest, missingScope, notFound } from "../errors.ts";
 import { type PreviewOp, previewGovernance, requireSite, snapshotAfter } from "../governance.ts";
@@ -76,6 +77,17 @@ async function body(c: Context<Env>): Promise<OpBody> {
   return b && typeof b === "object" ? (b as OpBody) : {};
 }
 
+/** A term write's audit row (#579): the term, its revision, the operation and the snapshot. */
+const termSave = (c: Context<Env>, tool: string, term: Term, more: TermSaveMore = {}) =>
+  auditSave(c, {
+    siteId: term.siteId,
+    tool,
+    node: { kind: "term", id: term.id },
+    input: { termId: term.id, rev: term.rev, ...(more.opId ? { opId: more.opId } : {}) },
+    snapshotId: more.snapshot?.id,
+  });
+type TermSaveMore = { opId?: string | undefined; snapshot?: Snapshot | null | undefined };
+
 /**
  * Runs a governance operation (or previews it with `dryRun`), then takes its one snapshot. The
  * answer carries the changed terms, the entry count, the redirects and the snapshot.
@@ -93,6 +105,8 @@ async function govern(
   const result = await run();
   const changed = result.terms.length > 0 || result.redirects.length > 0 || result.entries > 0;
   const snapshot = changed ? await snapshotAfter(c, term.siteId, name, result.opId) : null;
+  const after = result.terms.find((t) => t.id === term.id) ?? term;
+  await termSave(c, name, after, { opId: result.opId, snapshot });
   return c.json({ result, snapshot });
 }
 
@@ -235,6 +249,7 @@ export const terms: Hono<Env> = new Hono<Env>()
       { reclaim: reclaim === true },
     );
     const snapshot = await snapshotAfter(c, site.id, "create_term");
+    await termSave(c, "create_term", term, { snapshot });
     return c.json({ term, snapshot }, 201);
   })
   .get("/:termId/preview", async (c) => {
@@ -274,6 +289,7 @@ export const terms: Hono<Env> = new Hono<Env>()
       throw badRequest("ids must match the URL");
     const term = await c.get("store").updateTerm(next);
     const snapshot = await snapshotAfter(c, term.siteId, "update_term");
+    await termSave(c, "update_term", term, { snapshot });
     return c.json({ term, snapshot });
   })
   .post("/:termId/rename", async (c) => {

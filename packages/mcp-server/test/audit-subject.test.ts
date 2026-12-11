@@ -4,7 +4,13 @@ import { SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
-import { auditSubject, createdNode, nodeOfArgs } from "../src/audit-subject.ts";
+import {
+  auditSubject,
+  createdNode,
+  nodeOfArgs,
+  resultNode,
+  storedNode,
+} from "../src/audit-subject.ts";
 import type { RunContext } from "../src/schedules.ts";
 import { defineTools, runTool, type ToolContext, toolPolicies } from "../src/tools.ts";
 
@@ -78,6 +84,87 @@ describe("auditSubject", () => {
       ["create_entry", "mcp", { kind: "entry", id }],
     ]);
     expect(rows[0]?.seq).toBeUndefined();
+    await sql.close();
+  });
+
+  it("places a nodeId and a menu key with the store, on the call's site only (#579)", async () => {
+    const sql = await BetterSqlite3Driver.open(":memory:");
+    await migrate(sql, migrations);
+    const store = new SiteGraphStore({ sql, blobs: new MemoryBlobStore() });
+    const siteId = (await seedStarterSite(store, { name: "Nodes", slug: "nodes" })).id;
+    const other = (await seedStarterSite(store, { name: "Other", slug: "other" })).id;
+    const entry = (await store.listContentEntries(siteId))[0];
+    const page = (await store.listPages(siteId))[0];
+    const foreign = (await store.listContentEntries(other))[0];
+    if (!entry || !page || !foreign) throw new Error("no starter content");
+    const menu = await store.createMenu({ siteId, key: "audited", maxDepth: 2, items: [] });
+    expect(await storedNode(store, "save_translation", { siteId, nodeId: entry.id })).toEqual({
+      kind: "entry",
+      id: entry.id,
+    });
+    expect(await storedNode(store, "set_embargo", { siteId, nodeId: page.id })).toEqual({
+      kind: "page",
+      id: page.id,
+    });
+    expect(await storedNode(store, "get_menu", { siteId, key: "audited" })).toEqual({
+      kind: "menu",
+      id: menu.id,
+    });
+    // another site's node, an unknown id, a free key, a key outside the menu tools: nothing
+    expect(await storedNode(store, "list_translations", { siteId, nodeId: foreign.id })).toBe(
+      undefined,
+    );
+    expect(await storedNode(store, "set_embargo", { siteId, nodeId: "page_nothere00001" })).toBe(
+      undefined,
+    );
+    expect(await storedNode(store, "set_menu", { siteId, key: "free" })).toBeUndefined();
+    expect(await storedNode(store, "get_site", { siteId, key: "audited" })).toBeUndefined();
+    expect(await storedNode(store, "save_translation", { nodeId: entry.id })).toBeUndefined();
+    // a failing read never fails the call
+    const broken = {
+      getContentEntry: () => Promise.reject(new Error("down")),
+      getPage: () => Promise.reject(new Error("down")),
+      getMenuByKey: () => Promise.reject(new Error("down")),
+    };
+    expect(await storedNode(broken, "save_translation", { siteId, nodeId: entry.id })).toBe(
+      undefined,
+    );
+    expect(resultNode("set_menu", { menu: { id: "menu_9" } })).toEqual({
+      node: { kind: "menu", id: "menu_9" },
+    });
+    expect(resultNode("delete_menu", { menu: { id: "menu_9" } })).toBeUndefined();
+    await sql.close();
+  });
+
+  it("runTool records the node of nodeId and menu tools, allowed or refused (#579)", async () => {
+    const sql = await BetterSqlite3Driver.open(":memory:");
+    await migrate(sql, migrations);
+    const store = new SiteGraphStore({ sql, blobs: new MemoryBlobStore() });
+    const siteId = (await seedStarterSite(store, { name: "Nodes", slug: "nodes" })).id;
+    const entry = (await store.listContentEntries(siteId))[0];
+    if (!entry) throw new Error("no starter entry");
+    const audit = new AuditLog(sql);
+    const ctx: ToolContext = {
+      store,
+      principal: { actor: { kind: "agent", id: "agent_writer001" }, scopes: ["*"], mode: "edits" },
+    };
+    const deps = { policy: new PolicyEngine(toolPolicies(tools)), audit, confirmed: true };
+    const run = (name: string, args: Record<string, unknown>) =>
+      runTool(byName[name] as (typeof tools)[number], args, ctx, deps).catch(() => undefined);
+    await run("list_translations", { siteId, nodeId: entry.id });
+    // no comments on this server: the call fails, its row still names the article
+    await run("get_comment_thread", { siteId, nodeId: entry.id });
+    const made = await run("set_menu", { siteId, key: "audited", items: [] });
+    const menuId = (made?.result as { menu: { id: string } } | undefined)?.menu.id;
+    if (!menuId) throw new Error(`set_menu: ${JSON.stringify(made)}`);
+    await run("get_menu", { siteId, key: "audited" });
+    const rows = await audit.list({ siteId, node: { kind: "entry", id: entry.id } });
+    expect(rows.map((r) => [r.tool, r.outcome, r.channel])).toEqual([
+      ["get_comment_thread", "error", "mcp"],
+      ["list_translations", "ok", "mcp"],
+    ]);
+    const menuRows = await audit.list({ siteId, node: { kind: "menu", id: menuId } });
+    expect(menuRows.map((r) => r.tool)).toEqual(["get_menu", "set_menu"]);
     await sql.close();
   });
 });

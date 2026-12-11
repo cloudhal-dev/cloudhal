@@ -9,7 +9,7 @@
     "apps/studio/src/routes/SchedulesPage.tsx": 1296,
     "apps/studio/src/routes/SiteSettingsPage.tsx": 859,
     "packages/api/src/routes/assets.ts": 825,
-    "packages/api/src/routes/comments.ts": 874,
+    "packages/api/src/routes/comments.ts": 844,
     "packages/api/src/routes/schedules.ts": 992,
     "packages/api/src/testing-roles.ts": 1936,
     "packages/comments/src/pipeline.ts": 898,
@@ -301,9 +301,6 @@
       "lines": 199
     },
     "packages/api/src/routes/assets.ts::audit": {
-      "params": 5
-    },
-    "packages/api/src/routes/comments.ts::audit": {
       "params": 5
     },
     "packages/api/src/routes/invites.ts::inviteRoutes": {
