@@ -171,6 +171,7 @@ export type {
 } from "./notices.ts";
 export { type NonEmpty, nonEmpty, noticeFrame, rejectedFrame } from "./notices.ts";
 export { OpLog } from "./op-log.ts";
+export { isOwnGrant, type LiveOwnGrant, ownGrantOf } from "./own-grant.ts";
 export { pageChangeOf, type SectionChanges, sectionChanges } from "./page-change.ts";
 export { type PageDiff, pageDiff } from "./page-diff.ts";
 export { mapPointer, type RebaseConflict, rebaseOps } from "./page-rebase.ts";

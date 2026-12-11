@@ -10,7 +10,10 @@
  *    Studio shows phase B's controls only at `coordination`). A POST, so the CSRF guard's Origin
  *    check applies: a page on another origin cannot mint a token, and so cannot open a socket
  *    with this person's cookie (cross-site WebSocket hijacking). The token is good for 60 s, once,
- *    for this room, this person, this access and this editor schema fingerprint.
+ *    for this room, this person, this access and this editor schema fingerprint. `edit` is full
+ *    `content:write`, or (#619) an article the person may update under `content:write:own` or
+ *    `content:draft:own`; step 2 judges that again and hands the room the grant it checks every
+ *    write against.
  * 2. `GET /:kind/:nodeId?token=` with `Upgrade: websocket` (or `GET /?token=` for the lobby), or
  *    with `Accept: text/event-stream` for the fallback, whose first event names the connection.
  *    An invalid, expired, used or other room's token: 401 `join_token_invalid` (409
@@ -44,7 +47,7 @@ import type { Env } from "../context.ts";
 import { apiError, badRequest } from "../errors.ts";
 import { requireSite } from "../governance.ts";
 import {
-  accessOf,
+  admissionOf,
   formsWriteOf,
   isConnId,
   joinKey,
@@ -105,16 +108,17 @@ async function joinBody(c: Context<Env>): Promise<string> {
 export function liveRoutes(options: LiveRouteOptions): Hono<Env> {
   const { hub, secret } = options;
 
-  /** Step 1: a join token for `room` (a room key or the lobby's). */
-  async function join(c: Context<Env>, room: (siteId: string) => Promise<string>) {
+  /** Step 1: a join token for a node's room (`ref`) or, without one, the site's lobby. */
+  async function join(c: Context<Env>, node?: { kind: string; id: string }) {
     needHub(hub);
     const site = await requireSite(c);
     const actor = personActor(c);
-    const key = await room(site.id);
+    const ref = node ? await requireNode(c, site.id, node.kind, node.id) : undefined;
+    const key = ref ? roomKey(ref) : lobbyKey(site.id);
     const fingerprint = await joinBody(c);
     const level = await levelOf(c, site.id);
     if (!liveAtLeast(level, "presence")) throw liveOff();
-    const access = accessOf(c);
+    const { access } = await admissionOf(c, ref);
     const exp = Date.now() + JOIN_TOKEN_TTL_MS;
     const token = await mintJoin(await joinKey(secret), {
       jti: liveId(),
@@ -140,24 +144,30 @@ export function liveRoutes(options: LiveRouteOptions): Hono<Env> {
    */
   async function admit(
     c: Context<Env>,
-    room: string,
-    checkFingerprint: boolean,
+    target: LiveRoomRef | string,
     level: LiveLevel = "presence",
   ): Promise<LiveJoin | Response> {
     const h = needHub(hub);
     const actor = personActor(c);
     const now = Date.now();
+    const ref = typeof target === "string" ? undefined : target;
+    const room = ref ? roomKey(ref) : (target as string);
     const claims = await readJoin(await joinKey(secret), c.req.query("token"), now);
     if (!claims || claims.room !== room || claims.actorId !== actor.id)
       throw apiError(401, "join_token_invalid", "ask for a new join token (POST …/join)");
-    if (checkFingerprint && claims.fingerprint !== EDITOR_SCHEMA_FINGERPRINT)
+    if (ref && claims.fingerprint !== EDITOR_SCHEMA_FINGERPRINT)
       return isUpgrade(c) ? h.refuse(c, "reload", 1000) : noticeStream(c, "reload");
-    // Access only narrows: a person who lost `content:write` since the token was minted views.
-    const access = claims.access === "edit" ? accessOf(c) : "view";
+    // Access only narrows: a person who lost `content:write` (or, #619, whose article is no longer
+    // theirs) since the token was minted views. An own grant is judged now, on the stored article.
+    const { access, own } =
+      claims.access === "edit"
+        ? await admissionOf(c, ref)
+        : { access: "view" as const, own: undefined };
     const role = roleOf(c);
     return {
       actor,
       access,
+      ...(own ? { own } : {}),
       jti: claims.jti,
       conn: liveId(),
       until: now + JOIN_TTL_MS,
@@ -182,7 +192,7 @@ export function liveRoutes(options: LiveRouteOptions): Hono<Env> {
     const level = await levelOf(c, site.id);
     if (!liveAtLeast(level, "presence"))
       return upgrade ? h.refuse(c, "live_off", 1000) : noticeStream(c, "live_off");
-    const join = await admit(c, roomKey(ref), true, level);
+    const join = await admit(c, ref, level);
     if (join instanceof Response) return join;
     if (upgrade) return h.socket(c, { room: ref } satisfies LiveTarget, join);
     const stream = await h.stream(ref, join);
@@ -201,7 +211,7 @@ export function liveRoutes(options: LiveRouteOptions): Hono<Env> {
     const text = await c.req.text();
     if (text.length > MAX_CLIENT_FRAME_BYTES)
       throw apiError(413, "frame_too_large", "a frame is at most 256 KiB");
-    return h.frame(ref, { actor, access: accessOf(c), conn }, text);
+    return h.frame(ref, { actor, access: (await admissionOf(c, ref)).access, conn }, text);
   }
 
   /** The site's lobby: a list's socket, or its roll-up as JSON. */
@@ -213,7 +223,7 @@ export function liveRoutes(options: LiveRouteOptions): Hono<Env> {
     const h = needHub(hub);
     if (isUpgrade(c)) {
       if (!on) return h.refuse(c, "live_off", 1000);
-      const join = await admit(c, lobbyKey(site.id), false);
+      const join = await admit(c, lobbyKey(site.id));
       if (join instanceof Response) return join;
       return h.socket(c, { lobby: site.id }, join);
     }
@@ -224,12 +234,8 @@ export function liveRoutes(options: LiveRouteOptions): Hono<Env> {
 
   return new Hono<Env>()
     .get("/", lobbyRoute)
-    .post("/join", (c) => join(c, async (siteId) => lobbyKey(siteId)))
-    .post("/:kind/:nodeId/join", (c) =>
-      join(c, async (siteId) =>
-        roomKey(await requireNode(c, siteId, param(c, "kind"), param(c, "nodeId"))),
-      ),
-    )
+    .post("/join", (c) => join(c))
+    .post("/:kind/:nodeId/join", (c) => join(c, { kind: param(c, "kind"), id: param(c, "nodeId") }))
     .get("/:kind/:nodeId", roomRoute)
     .post("/:kind/:nodeId/frames", framesRoute);
 }

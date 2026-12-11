@@ -7,8 +7,10 @@
  * joining tab's `unsavedPageFrames`, and a whole-page save's request and answer), and writes
  * that did not go through the room (§5, phase C5: `externalInRoom`, `yieldTo`, `changedFrames`),
  * and live bodies (§4, phase D3: `stepsInRoom`, `readyBody`, the batch's `bodyFrames` and a
- * `welcome`'s `bodyHello`), and the batch's `roomFrames` (all of the
- * above, then #627's `proposalFrames`: page proposals the room filed, told to its people).
+ * `welcome`'s `bodyHello`), the batch's `roomFrames` (all of the above, then #627's
+ * `proposalFrames`: page proposals the room filed, told to its people), and the own checks of
+ * people whose edit access rests on the article being theirs (#619: `ownRefusal`,
+ * `ownClaimRefusal`, `isOwnRefusal`).
  */
 export { landingOf, type RoomSide, writeInRoom } from "./live-room-apply.ts";
 export { proposalFrames, type RoomFrame, roomFrames } from "./live-room-batch.ts";
@@ -41,6 +43,7 @@ export {
   takesFieldSets,
   unsavedFrames,
 } from "./live-room-field-set.ts";
+export { isOwnRefusal, ownClaimRefusal, ownRefusal } from "./live-room-own.ts";
 export {
   type PatchReply,
   pageFrames,

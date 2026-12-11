@@ -34,6 +34,7 @@
  *   steps the authority commits whole under the agent's writer (`agentEdit`, `commitAgent`);
  *   agents read the body as the room holds it (`read`, `live-room-body-read.ts`).
  */
+import type { OwnProblemCode } from "@cloudhal/agent-runtime";
 import type {
   Actor,
   BodyBlock,
@@ -64,7 +65,12 @@ import {
   type StepBatch,
   splitMarkdown,
 } from "@cloudhal/core-ts/body-doc";
-import { type BlockPlaces, BODY_STEPS_OP, type LoggedOp } from "@cloudhal/core-ts/live";
+import {
+  type BlockPlaces,
+  BODY_STEPS_OP,
+  type LiveOwnGrant,
+  type LoggedOp,
+} from "@cloudhal/core-ts/live";
 import { ToolError } from "./common.ts";
 import {
   type AgentEditInput,
@@ -84,6 +90,7 @@ import { type BodyWriter, bodyPolicy } from "./live-room-body-policy.ts";
 import { type LiveBodyRead, readLiveBody } from "./live-room-body-read.ts";
 import { liveActorOf } from "./live-room-external.ts";
 import type { HeldNode } from "./live-room-graph.ts";
+import { ownRefusal } from "./live-room-own.ts";
 import { BodyRecovery, type Recovering } from "./live-room-recovery.ts";
 import type { OpLogStorage } from "./live-room-writes-options.ts";
 
@@ -111,12 +118,15 @@ export interface StepsRequest {
   formsWrite: boolean;
   /** See `BodyWriter.claimed`. */
   claimed?: (ids: readonly string[]) => boolean;
+  /** The join's own grant (#619): the batch is checked against the held article first. */
+  own?: LiveOwnGrant | undefined;
 }
 
 export type StepsAnswer =
   | { status: "accepted" }
   | { status: "resync"; reason: "ahead" | "too_old" | "invalid"; version: number }
-  | { status: "unavailable" };
+  | { status: "unavailable" }
+  | { status: "not_own"; code: OwnProblemCode };
 
 /** The room's state the body reads and changes (`RoomWrites`). */
 export interface BodyHost {
@@ -303,7 +313,12 @@ export class RoomBody {
 
   /** A person's batch (see the module comment). */
   receive(request: StepsRequest): Promise<StepsAnswer> {
-    return this.#h.enqueue(async () => this.#receive(request));
+    return this.#h.enqueue(async () => {
+      // #619: in the queue, so whatever the room took before (a publish, a new author) counts.
+      const held = this.#h.held();
+      const own = held ? await ownRefusal(request.own, request.actor.id, held) : undefined;
+      return own ? { status: "not_own", code: own } : this.#receive(request);
+    });
   }
 
   #receive(r: StepsRequest): StepsAnswer {

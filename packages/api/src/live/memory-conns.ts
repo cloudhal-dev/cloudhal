@@ -4,8 +4,9 @@
  * sockets. Worker-safe (no Node imports), though only Node runs it.
  */
 import type { LiveActor, LiveNoticeFrame } from "@cloudhal/core-contracts";
-import type { LiveAccess, LiveRole } from "@cloudhal/core-ts/live";
+import type { LiveAccess, LiveOwnGrant, LiveRole } from "@cloudhal/core-ts/live";
 import { type FrameRate, type FrameVerdict, joinDue, joinWake } from "@cloudhal/core-ts/live";
+import { isOwnRefusal } from "@cloudhal/mcp-server/live-room";
 
 /** A connection's far end: a WebSocket or a server-sent events stream. */
 export interface LivePeer {
@@ -26,6 +27,8 @@ export interface MemoryConn {
   readonly formsWrite: boolean;
   /** Phase D3: the site was at `bodies` at the join (body steps go through the room). */
   readonly bodies: boolean;
+  /** #619: edit access only because the article is theirs; every write is checked against it. */
+  readonly own?: LiveOwnGrant | undefined;
   readonly until: number;
   noticed: boolean;
   readonly rate: FrameRate;
@@ -33,6 +36,23 @@ export interface MemoryConn {
 
 export const noticeText = (code: string, extra: Partial<LiveNoticeFrame> = {}): string =>
   JSON.stringify({ schemaVersion: 1, kind: "notice", code, ...extra } satisfies LiveNoticeFrame);
+
+/**
+ * The sender's reply to a write, if any. An own refusal (#619) is followed by `notice rejoin`
+ * and a 1012 close (`leave` drops the connection first), so the next join is judged again.
+ */
+export function replyTo(
+  conn: MemoryConn,
+  reply: { kind: string; code?: string } | undefined,
+  leave: () => void,
+): void {
+  if (!reply) return;
+  conn.peer.send(JSON.stringify(reply));
+  if (!isOwnRefusal(reply)) return;
+  conn.peer.send(noticeText("rejoin"));
+  leave();
+  conn.peer.close(1012, "rejoin");
+}
 
 /** The rate check for one client frame: the notice once per window, the close (1008) at the end. */
 export function admitFrame(conn: MemoryConn, now: number): FrameVerdict {

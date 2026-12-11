@@ -77,7 +77,7 @@ import {
 import type { LiveRoomRef } from "./hub.ts";
 import { type MemoryConn, Wakeup } from "./memory-conns.ts";
 
-/** A connection as the sender of body steps (D3). */
+/** A connection as the sender of body steps (D3), field sets and patches; its own grant (#619). */
 export const stepsSender = (conn: MemoryConn, connId: string): StepsSender => ({
   actor: conn.actor,
   connId,
@@ -85,6 +85,7 @@ export const stepsSender = (conn: MemoryConn, connId: string): StepsSender => ({
   coordination: conn.coordination,
   formsWrite: conn.formsWrite,
   bodies: conn.bodies,
+  own: conn.own,
 });
 
 export interface MemoryWritesInput {

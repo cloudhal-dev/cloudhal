@@ -105,6 +105,7 @@ import { fieldSetOp, RoomFields, withHeldFields } from "./live-room-fields.ts";
 import { RoomFiling } from "./live-room-filing.ts";
 import { type HeldNode, RoomGraph, roomOpContext } from "./live-room-graph.ts";
 import { actorsOf, appliedAnswer, landed, loadHeld, remember, seqBase } from "./live-room-load.ts";
+import { ownRefusal } from "./live-room-own.ts";
 import { RoomPages } from "./live-room-pages.ts";
 import { type PatchHost, RoomPatches } from "./live-room-patches.ts";
 import { refused, tellRefused } from "./live-room-refusals.ts";
@@ -296,6 +297,11 @@ export class RoomWrites {
     if (this.#o.durability === "log" && waiting) this.#flush();
   }
 
+  /** The node as the room holds it, loaded first, from people's lane (#619's own checks). */
+  held(): Promise<HeldNode> {
+    return this.#enqueue(() => this.#ensureLoaded().then(() => this.#held as HeldNode), "people");
+  }
+
   /** Loads the node now (a page room's `welcome` then carries its version). Never throws. */
   async ready(): Promise<void> {
     await this.#enqueue(() => this.#ensureLoaded(), "people").catch(() => undefined);
@@ -338,6 +344,8 @@ export class RoomWrites {
     } catch (e) {
       return { status: "unavailable", message: e instanceof Error ? e.message : String(e) };
     }
+    const own = await ownRefusal(request.own, request.actor.id, this.#held);
+    if (own) return { status: "not_own", code: own };
     const fields = this.#fields as RoomFields;
     const now = this.#now();
     const result = await fields.register.set({ ...request, now });

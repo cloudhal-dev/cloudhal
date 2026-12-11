@@ -4,16 +4,18 @@
  * checks and the frames are the same everywhere.
  *
  * A `fieldSet` frame:
- * 1. is taken only from an edit connection (the join's `content:write`) on a site at
- *    `coordination`; anything else is ignored, as viewers' frames are, and below `coordination`
- *    Studio saves fields over REST;
+ * 1. is taken only from an edit connection (the join's `content:write`, or an own grant on the
+ *    person's article, #619) on a site at `coordination`; anything else is ignored, as viewers'
+ *    frames are, and below `coordination` Studio saves fields over REST;
  * 2. spends from §10's human write limit of the connection (30 ops/s, bursts of 100): over it the
  *    sender is told `notice {code: "slow_down", retryAfterMs}` and nothing is set;
  * 3. is refused with `rejected {code: "claimed"}` under someone else's exclusive claim on the field;
  * 4. goes to the room's register in people's lane (`RoomWrites.setField`), under the person's
  *    actor: applied (the `fieldDelta` follows in a batch, once durable), unchanged (nothing),
  *    moved (`notice field_moved` with the current value, to the sender only), refused (`rejected`
- *    with the issues), or `rejected {code: "room_unavailable"}` when the node could not be loaded.
+ *    with the issues), `rejected {code: "room_unavailable"}` when the node could not be loaded, or,
+ *    under an own grant the article no longer meets, `rejected {code: "not_own" | "draft_only"}`
+ *    and the connection rejoins (`live-room-own.ts`, checked as the set applies).
  *
  * The batch (`fieldFrames`) carries the changes as `fieldDelta` frames, then the fields a
  * checkpoint saved as `notice {code: "saved", fields}`: a field is saved once a checkpoint holding
@@ -33,11 +35,13 @@ import type {
 import {
   FIELD_ITEMS,
   type LiveAccess,
+  type LiveOwnGrant,
   nonEmpty,
   noticeFrame,
   rejectedFrame,
 } from "@cloudhal/core-ts/live";
 import type { RoomSide } from "./live-room-apply.ts";
+import { ownRejected } from "./live-room-own.ts";
 import type { RoomWrites } from "./live-room-writes.ts";
 
 /** Who sent a `fieldSet`, as the room's join says. */
@@ -47,6 +51,8 @@ export interface FieldSender {
   access: LiveAccess;
   /** The site was at `coordination` when they joined. */
   coordination: boolean;
+  /** Edit access only because the article is theirs (#619): every write is checked against it. */
+  own?: LiveOwnGrant | undefined;
 }
 
 /** What the sender alone is told about its set, if anything. */
@@ -76,6 +82,7 @@ export async function fieldSetInRoom(
     value: frame.value,
     baseHash: frame.baseHash,
     actor,
+    own: sender.own,
   });
   switch (answer.status) {
     case "moved":
@@ -86,6 +93,8 @@ export async function fieldSetInRoom(
       return rejectedFrame(room.nextSeq(), "room_unavailable", [
         { code: "room_unavailable", field: frame.field },
       ]);
+    case "not_own":
+      return ownRejected(room.nextSeq(), answer.code);
     default:
       return undefined;
   }

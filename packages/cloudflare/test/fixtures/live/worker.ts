@@ -15,6 +15,8 @@
  * opened with the admin Worker's observer (`liveStoreObserver`), the site at `coordination`.
  * D4: `/outside-save` also takes an article (`{entry}`), and `/room/body` is an agent's read of
  * a live body (`readBodyRoom`).
+ * #619: `?own=draft|own` signs a join with an own grant naming `?author=` (the actor by default),
+ * and `/seed?terms=1` gives the article the starter's terms, so it can be published.
  * D3b: `/catalog?unconfirmed=1` makes the site's manifest unconfirmed (`CATALOG_UNCONFIRMED`, kept
  * in D1 so every isolate sees it), and `/room/clock?ms=` moves an entry room's writes' clock on
  * and ticks it (`WorkspaceRoom` here is the real room with that clock, kept in its storage).
@@ -137,8 +139,8 @@ const PRICE = {
   minimum: 0.5,
 } as const;
 
-/** Migrates the fixture's D1 and makes a site with one article. */
-async function seed(env: Env): Promise<Response> {
+/** Migrates the fixture's D1 and makes a site with one article (`?terms=1`: the starter's terms). */
+async function seed(env: Env, url: URL): Promise<Response> {
   const options = storeOf(env);
   await migrate(options.sql, migrations);
   await options.sql.run(
@@ -154,6 +156,9 @@ async function seed(env: Env): Promise<Response> {
     },
   });
   const ada = { kind: "human" as const, id: "user_01HZX9AA11", name: "Ada" };
+  const starter = url.searchParams.get("terms")
+    ? (await store.listContentEntries(site.id))[0]?.terms
+    : undefined;
   const entry = await store.createContentEntry(
     {
       siteId: site.id,
@@ -165,6 +170,7 @@ async function seed(env: Env): Promise<Response> {
       body: { format: "markdown", value: "One.\n\nTwo.\n" },
       fields: {},
       tags: [],
+      ...(starter ? { terms: starter } : {}),
       author: ada,
     },
     { writer: { actor: ada, via: "studio" } },
@@ -259,6 +265,8 @@ const join = (
   url: URL,
 ): SignedJoin & Required<Pick<SignedJoin, "conn" | "jti" | "until">> => {
   const role = url.searchParams.get("role");
+  const own = url.searchParams.get("own");
+  const author = { kind: "human" as const, id: url.searchParams.get("author") ?? actor.id };
   return {
     actor,
     access: "edit",
@@ -269,6 +277,7 @@ const join = (
     ...(url.searchParams.get("forms") ? { formsWrite: true } : {}),
     ...(url.searchParams.get("bodies") ? { bodies: true } : {}),
     ...(isLiveRole(role) ? { role } : {}),
+    ...(own === "own" || own === "draft" ? { own: { level: own, author } } : {}),
   };
 };
 
@@ -375,7 +384,7 @@ export default {
           ok: await touchRoom(env.ROOMS, (await request.json()) as TouchBody),
         });
       case "POST /seed":
-        return seed(env);
+        return seed(env, url);
       case "GET /entry":
         return stored(env, url.searchParams.get("id") ?? "");
       case "POST /catalog":

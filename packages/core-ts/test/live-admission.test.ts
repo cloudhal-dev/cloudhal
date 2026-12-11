@@ -1,6 +1,7 @@
 /**
  * RFC-0058 A5's admission rules without a runtime: join tokens and signed actor headers (HKDF
- * keys from the session secret, HMAC-SHA-256), single use, the frame rate and the rejoin clock.
+ * keys from the session secret, HMAC-SHA-256), single use, the frame rate and the rejoin clock,
+ * and the own grant a person's own-only edit join carries (#619).
  */
 import type { LiveActor } from "@cloudhal/core-contracts";
 import { describe, expect, it } from "vitest";
@@ -110,6 +111,27 @@ describe("signed actor headers", () => {
     const agent: LiveActor = { ...ADA, kind: "agent", id: "key_01J0EF56GH" };
     const forged = await signActor(key, { ...signed, actor: agent });
     expect(await verifyActor(key, forged, ROOM, NOW)).toBeUndefined();
+  });
+
+  it("carry an own grant for a person's edit join only (#619)", async () => {
+    const key = await liveKey(secret(), "actor");
+    const own = { level: "draft" as const, author: { kind: "human" as const, id: ADA.id } };
+    const signed = { actor: ADA, access: "edit" as const, room: ROOM, exp: NOW + 1_000, own };
+    expect(await verifyActor(key, await signActor(key, signed), ROOM, NOW)).toMatchObject({ own });
+    const view = await signActor(key, { ...signed, access: "view" });
+    expect(await verifyActor(key, view, ROOM, NOW)).toBeUndefined();
+    const agent: LiveActor = { ...ADA, kind: "agent", id: "key_01J0EF56GH" };
+    expect(
+      await verifyActor(key, await signActor(key, { ...signed, actor: agent }), ROOM, NOW),
+    ).toBeUndefined();
+    for (const bad of [
+      { level: "all", author: own.author },
+      { level: "own", author: { kind: "human", id: "not an id" } },
+      { level: "own", author: own.author, extra: true },
+    ]) {
+      const header = await signActor(key, { ...signed, own: bad as never });
+      expect(await verifyActor(key, header, ROOM, NOW)).toBeUndefined();
+    }
   });
 });
 

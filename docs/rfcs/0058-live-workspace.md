@@ -575,7 +575,7 @@ The agent changes the page with `patch_draft`, the tool the room sequences. `upd
 
 **Known follow-ups:**
 - A release being applied, the tags migration and term merges may write pages and entries without telling their rooms (§5's observer).
-- `content:draft:own` in the room's per-op checks is #619.
+- Own-only edits (#619) are checked as each write applies, against the article the room holds. A field change a contributor made while the article was still their draft, and that the room has not checkpointed yet, is merged into the article when an outside write publishes it (§5's field merge), as anyone's is; the publisher is not asked first (`yieldTo` does not checkpoint for a status change).
 - Two people accepting the same page proposal at once can race.
 - ~~A room sends no frame when it files a page proposal, so Studio polls for proposals every 20 s.~~ Done in #627 (`proposal_filed`, above).
 

@@ -1,21 +1,25 @@
 /**
  * What the `/live` routes decide before a room sees anyone (RFC-0058 §2, phase A5): the node
  * belongs to the site (tenant isolation, 404 otherwise), the person's live actor (never an
- * email), edit or view access, and the join token's key.
+ * email), edit or view access (with an own grant for own-only edits, #619), and the join token's
+ * key.
  */
-import { holds } from "@cloudhal/agent-runtime";
+import { checkEntryLimit, holds, OwnLimitError } from "@cloudhal/agent-runtime";
 import type { LiveActor } from "@cloudhal/core-contracts";
 import {
   actorColor,
   isLiveActor,
   type LiveAccess,
+  type LiveOwnGrant,
   type LiveRole,
   liveKey,
+  ownGrantOf,
 } from "@cloudhal/core-ts/live";
 import { callerRole, plainLabel } from "@cloudhal/mcp-server/tools";
 import type { Context } from "hono";
 import type { Env } from "../context.ts";
 import { apiError, notFound } from "../errors.ts";
+import { entryLimit, personOf } from "../own.ts";
 import type { LiveNodeKind, LiveRoomRef } from "./hub.ts";
 
 const KINDS: ReadonlySet<string> = new Set(["entry", "page", "menu", "term", "site"]);
@@ -81,14 +85,47 @@ export function personActor(c: Context<Env>): LiveActor {
   return live;
 }
 
+/** What a join gives: edit or view, and the own grant an own-only edit rests on (#619). */
+export interface LiveAdmission {
+  access: LiveAccess;
+  own?: LiveOwnGrant;
+}
+
+const VIEW: LiveAdmission = { access: "view" };
+
 /**
- * Edit or view (§2's admission): edit with full `content:write`. People holding only an own
- * variant view in phase A, where every client frame is a viewer's too; claims (phase B) decide
- * finer writes per node.
+ * Edit or view (§2's admission; RFC-0058 §4, #619): edit with full `content:write`. Without it, a
+ * person holding `content:write:own`, or `content:draft:own`, edits an article that REST's entry
+ * writer would let them update (`checkEntryLimit`: theirs, and for `draft` never published and
+ * still a draft or in review), with the grant the room checks every write against; anything else
+ * (pages, menus, terms, the site, someone else's article, a published one under `draft`) views.
+ * Without a room (the lobby) only `content:write` edits.
  */
-export function accessOf(c: Context<Env>): LiveAccess {
+export async function admissionOf(
+  c: Context<Env>,
+  ref: LiveRoomRef | undefined,
+): Promise<LiveAdmission> {
   const principal = c.get("principal");
-  return principal && holds(principal.scopes, "content:write") ? "edit" : "view";
+  if (!principal) return VIEW;
+  if (holds(principal.scopes, "content:write")) return { access: "edit" };
+  if (ref?.kind !== "entry" || !holds(principal.scopes, "content:draft:own")) return VIEW;
+  const limit = entryLimit(principal);
+  if (limit?.target !== "entry") return VIEW;
+  const entry = await c.get("store").getContentEntry(ref.nodeId);
+  if (!entry || entry.siteId !== ref.siteId) return VIEW;
+  try {
+    await checkEntryLimit({
+      limit,
+      op: "update",
+      person: personOf(c),
+      owner: c.get("ownership"),
+      stored: entry,
+    });
+  } catch (e) {
+    if (e instanceof OwnLimitError) return VIEW;
+    throw e;
+  }
+  return { access: "edit", own: ownGrantOf({ level: limit.level, author: entry.author }) };
 }
 
 /**

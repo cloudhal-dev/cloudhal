@@ -13,6 +13,8 @@ The site setting **Live presence** (Site settings) has three levels:
 
 Turning the level down returns the site to the lower level's behaviour at once. The rooms keep nothing the store does not have.
 
+**Who writes live.** Anyone who may save the document over REST may change it live, with the same rules. Editors and above write every article and page. Authors write their own articles, published or not. Contributors write their own drafts until they are published. Everyone else views. The room checks every change against the document as it is then. If an article stops being yours (it is published, or its author changes), your next change is refused and Studio joins again, as a viewer.
+
 ## Live fields
 
 The title, the summary, the SEO parts and typed custom fields are **live fields**. While a page or article is open in Studio at *Presence and coordination*, each field is sent to the room a moment after you stop typing. The room checks it, applies it, shows it to everyone, and saves it at its next checkpoint.
