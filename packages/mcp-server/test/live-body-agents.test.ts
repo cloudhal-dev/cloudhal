@@ -65,7 +65,7 @@ describe("agents on a live body (D4)", () => {
       },
       { writer: { actor: author, via: "studio" } },
     );
-    // `bodies` is not selectable before D7: stored as a later release would store it.
+    // The site at `bodies`, its settings row written directly.
     await sql.run(
       "INSERT INTO live_settings (site_id, live, max_agents, rev, updated_at, updated_by) VALUES (?, 'bodies', 50, 1, ?, ?)",
       [siteId, new Date(0).toISOString(), person.id],

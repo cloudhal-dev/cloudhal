@@ -81,7 +81,7 @@ describe("the live setting over REST (RFC-0058 §11)", () => {
     expect(first.status).toBe(200);
     expect(first.body).toEqual({
       settings: { siteId, live: "off", maxAgents: 50, rev: 0 },
-      levels: ["off", "presence", "coordination"],
+      levels: ["off", "presence", "coordination", "bodies"],
     });
     const put = await call("PUT", base, { live: "presence", rev: 0 });
     expect(put.status).toBe(200);
@@ -91,11 +91,6 @@ describe("the live setting over REST (RFC-0058 §11)", () => {
     expect((await call("PUT", base, { live: "off", rev: 0 })).body.error).toBe("conflict");
     expect((await call("PUT", base, { live: "off", rev: 0 })).status).toBe(409);
     expect((await call("PUT", base, { live: "later", rev: 1 })).status).toBe(400);
-    // RFC-0058 D1: `bodies` is known, and refused with a stable code until phase D7.
-    const bodies = await call("PUT", base, { live: "bodies", rev: 1 });
-    expect(bodies.status).toBe(409);
-    expect(bodies.body.error).toBe("level_unavailable");
-    expect((await call("GET", base)).body.settings).toMatchObject({ live: "presence", rev: 1 });
     expect((await call("PUT", base, { live: "off", rev: 1, colour: "red" })).status).toBe(400);
     expect((await call("PUT", base, { live: "off" })).status).toBe(400);
     expect((await call("PUT", base, ["off"])).status).toBe(400);
@@ -111,6 +106,14 @@ describe("the live setting over REST (RFC-0058 §11)", () => {
     // RFC-0058 B3: `coordination` comes after `presence`.
     const on = await call("PUT", base, { live: "coordination", rev: 1 });
     expect(on.body.settings).toMatchObject({ live: "coordination", rev: 2 });
+    // RFC-0058 D7: `bodies` is selectable, saved and read back, and audited like any level.
+    const bodies = await call("PUT", base, { live: "bodies", rev: 2 });
+    expect(bodies.status).toBe(200);
+    expect(bodies.body.settings).toMatchObject({ live: "bodies", rev: 3 });
+    expect((await call("GET", base)).body.settings).toMatchObject({ live: "bodies", rev: 3 });
+    // Newest first.
+    const [last] = await audit.list({ siteId, tool: "live.settings" });
+    expect(last).toMatchObject({ input: { live: "bodies", from: "coordination", rev: 3 } });
   });
 });
 

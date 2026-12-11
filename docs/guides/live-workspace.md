@@ -2,14 +2,15 @@
 
 When people and agents work on the same article or page, Cloudhal shows who is where, lets them mark what they are working on, and puts every change through one live room per document. Nobody's save fails because someone else saved first. The design and its reasons are in [RFC-0058](../rfcs/0058-live-workspace.md) and [ADR-0059](../adr/0059-live-workspace.md).
 
-> **Status.** Presence, claims and planned work, agents' writes through the room, live fields and live pages work on Cloudflare, on a self-hosted workerd cluster and in `cloudhal studio`. Live article bodies (typing together in one paragraph) are phase D and not here yet: a body is still saved as a whole.
+> **Status.** Presence, claims and planned work, agents' writes through the room, live fields, live pages and live article bodies work on Cloudflare, on a self-hosted workerd cluster and in `cloudhal studio`.
 
 ## Turning it on
 
-The site setting **Live presence** (Site settings) has three levels:
+The site setting **Live presence** (Site settings) has four levels:
 - **Off**: Studio works as before.
 - **Show who's here**: editors, lists and the dashboard show people and agents as they work.
 - **Presence and coordination**: presence, plus claims, planned work, and everything below. Live fields and live pages need this level.
+- **Edit articles together live**: all of the above, plus [live bodies](#live-bodies): people type in the same article body at once.
 
 Turning the level down returns the site to the lower level's behaviour at once. The rooms keep nothing the store does not have.
 
@@ -35,11 +36,40 @@ Proposals appear under **Agent proposals** in the page editor, marked in place. 
 
 The agent is told that its change became a proposal (`downgraded_to_proposal`) and does not send it again. The official `live-collaboration` skill teaches agents this.
 
+## Live bodies
+
+At **Edit articles together live** (the `bodies` level), an article's body goes through its room too. An Administrator turns it on in **Site settings › Live presence**. The REST equivalent is `PUT /api/sites/:siteId/live/settings` with `{"live": "bodies", "rev": <the rev you read>}`.
+
+**What people see.**
+- Everyone who opens the article types in the same body at once. Others' changes appear in place as they type, and their carets show where they are. Carets near the part of the body you are looking at are drawn in full. Further away, you see who is in which paragraph.
+- There is no Save step for the body. The room saves it as you go: after 2 seconds of quiet, every 50 changes, when the last editor leaves, and at least every 30 seconds. *Saved* shows only once a stored save holds your last change. The Save button still saves the other fields.
+- **Undo** takes back only your own changes.
+- A change the room refuses (someone's exclusive claim on that paragraph, or a check the store runs) is marked on its paragraph for a moment with the reason. The change itself is dropped.
+- A save the store refuses shows a banner until a later save goes through. Nothing typed is thrown away: the room keeps the body and tries again. If saves are still refused an hour later, the room stores a recovery revision and tells everyone.
+- Markdown mode edits the same live body.
+
+**What agents do.** Agents do not type. They keep `edit_body`'s whole-block operations. On a live body the room turns each call into small steps on its own document, so people see the agent's change land in place while they keep typing.
+- `get_body` and `get_entry` show the body as people have it now.
+- `ifHash` is checked against that body.
+- A call lands whole or not at all.
+- If a person is working on those paragraphs, the call becomes a body proposal, as on any live node.
+- Replacing the whole body with `update_entry` is refused (`live_body`).
+- An agent that writes too fast is told `slow_down`. A save that fails for its calls reaches it as `save_refused`.
+
+The `live-collaboration` skill teaches agents all of this.
+
+**Limits.**
+- **Size.** A body over 5,000 blocks is not edited live: it saves over REST as before. A change that would grow a live body past 5,000 blocks or 1,000,000 characters is refused.
+- **Carets.** Each viewer gets presence at most once every 100 ms, 10 times a second. A caret move therefore shows within about 100 ms plus the network: in CI's runs the p95 was 95–115 ms with 10 people.
+- **Crowds.** With 40 people typing in the same four paragraphs beside 100 agents, people's changes sometimes take a few hundred milliseconds to be confirmed. That is far beyond expected use. Everything still converged and nothing was lost. This is a known limit, measured in [RFC-0058](../rfcs/0058-live-workspace.md) §11d and followed in #605.
+- **Turning it down.** Choose a lower level: the site goes back to saving bodies whole over REST.
+
 ## For agent builders
 
 - On a live page, use `patch_draft`, one call per change. `update_page` writes around the room. It can be refused with a 409 while the room holds unsaved work on what it replaces.
 - A reply with `proposal` and a `downgraded_to_proposal` notice is a finished call, not a failure: never retry it.
 - A field write refused with `conflict` and `field_moved`: read the node again, and write the field only if your change still applies.
+- On a live body, keep using `edit_body` with block ids and `ifHash`. A reply with `pending: true` is in the room and is stored at its next save. A refusal means: read the body again with `get_body`.
 - The full process, with claims, planned work and every notice: `skill://live-collaboration/SKILL.md`.
 
 ## How it is tested
@@ -51,3 +81,14 @@ Every pull request runs the phase C gate (`packages/core-ts/bench/live/phase-c`)
 - `field_moved` happens only where two writers hit one field within 5 seconds.
 
 The nightly run (`.github/workflows/live-spike.yml`) runs more seeds of the same gate.
+
+Live bodies have their own gate (`packages/core-ts/bench/live/phase-d`), RFC-0058 §11a's seven invariants, on Node rooms and on workerd's real `WorkspaceRoom`. Three people type while an agent writes with `edit_body` through MCP. The gate checks that:
+- every copy converges with the stored body;
+- every save holds the one before it;
+- no word seen as *Saved* is lost or duplicated;
+- every batch is either committed or refused and reported;
+- every agent call lands exactly once;
+- the Markdown round trip is stable;
+- the room's rebase equals the client's.
+
+The crowd and caret-latency runs are in the same folder.

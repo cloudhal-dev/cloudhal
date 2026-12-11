@@ -162,12 +162,13 @@ export const messages = {
     settings: {
       title: "Live presence",
       description:
-        "Show who else, person or agent, is on a page or article, in the lists and on the dashboard. Nothing about it is stored, and saving still works as before.",
+        "Show who else, person or agent, is on a page or article, in the lists and on the dashboard, and choose how closely they work together. Presence itself is never stored.",
       legend: "Live presence",
       choices: {
         off: "Off",
         presence: "Show who's here",
         coordination: "Presence and coordination",
+        bodies: "Edit articles together live",
       },
       hints: {
         off: "Studio works as before: no live connection, nobody's presence is shown.",
@@ -175,8 +176,10 @@ export const messages = {
           "Editors, lists and the dashboard show people and agents as they work. Agents always show whom they act for and their mode; emails never show.",
         coordination:
           "Presence, plus claims and planned work: people and agents mark the parts they work on so others work elsewhere, and editors can take over a claim or stop an agent's run.",
+        bodies:
+          "Everything above, and everyone types in the same article body at once: you see each other's carets and changes as they happen, and the body is saved as you go, with no Save step for it.",
       },
-      badges: { off: "Off", presence: "On", coordination: "Coordinating" },
+      badges: { off: "Off", presence: "On", coordination: "Coordinating", bodies: "Live editing" },
       maxAgents: "Agents per person on a document",
       maxAgentsHint:
         "How many agent identities one person's keys may run on the same page or article at once (1–1,000).",

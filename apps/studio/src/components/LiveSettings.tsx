@@ -1,8 +1,9 @@
 /**
- * Site settings › Live presence (RFC-0058 §11, phases A7, B3 and B6): the site's `live` setting,
- * `off` (the default, Studio as before), `presence` (who else is on a page or article, in lists
- * and on the dashboard) or `coordination` (presence, plus claims, planned work, Stop and Take
- * over), and `maxAgents` (agent identities per person per document, §6a.7: the Owner's to change,
+ * Site settings › Live presence (RFC-0058 §11, phases A7, B3, B6 and D7): the site's `live`
+ * setting, `off` (the default, Studio as before), `presence` (who else is on a page or article, in
+ * lists and on the dashboard), `coordination` (presence, plus claims, planned work, Stop and Take
+ * over) or `bodies` (all of that, and article bodies edited together live: carets, steps saved as
+ * they go; offered where the server lists it), and `maxAgents` (agent identities per person per document, §6a.7: the Owner's to change,
  * read-only for everyone else). Saved with `rev` (CAS, 409 `conflict`) by Administrators
  * (`site:settings`); turning it off is the live workspace's own rollback.
  */
@@ -23,8 +24,13 @@ import { useGate, useMe } from "./useMe.ts";
 /** The section's id in the settings table of contents (`#live` deep links land here). */
 export const LIVE_SETTINGS_SECTION = "live";
 
-const CHOICES: readonly LiveLevel[] = ["off", "presence", "coordination"];
-const BADGES = { off: "secondary", presence: "success", coordination: "success" } as const;
+const CHOICES: readonly LiveLevel[] = ["off", "presence", "coordination", "bodies"];
+const BADGES = {
+  off: "secondary",
+  presence: "success",
+  coordination: "success",
+  bodies: "success",
+} as const;
 
 const liveKey = (siteId: string) => ["live", siteId, "settings"] as const;
 const isChoice = (value: string | undefined): value is LiveLevel =>

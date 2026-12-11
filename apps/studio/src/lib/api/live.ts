@@ -1,6 +1,7 @@
 /**
  * The site's `live` setting (RFC-0058 §11; packages/api `routes/live-settings.ts`): `off` until an
- * Administrator turns it on, then `presence` (phase A) or `coordination` (phase B). Person-only
+ * Administrator turns it on, then `presence` (phase A), `coordination` (phase B) or `bodies`
+ * (phase D, selectable since D7: article bodies edited live through the room). Person-only
  * (`site:settings`); a save is CAS on `rev` (409 `conflict`). The connections themselves are
  * `../live-client.ts`'s.
  *
@@ -12,14 +13,19 @@ import type { LiveClaim, LiveWorkItem } from "@cloudhal/core-contracts";
 import { json, request } from "./http.ts";
 
 /** The levels in rollout order; a server may know more than this Studio offers. */
-export type LiveLevel = "off" | "presence" | "coordination";
+export type LiveLevel = "off" | "presence" | "coordination" | "bodies";
 
-const LIVE_ORDER: readonly string[] = ["off", "presence", "coordination"] satisfies LiveLevel[];
+const LIVE_ORDER: readonly string[] = [
+  "off",
+  "presence",
+  "coordination",
+  "bodies",
+] satisfies LiveLevel[];
 
 /**
  * Whether the site's `level` (as a join or the settings say it) includes `wanted`. Levels only
- * add, so one this Studio does not know (RFC-0058 phase D's `bodies`, from a newer server) is
- * above every level it knows; an absent level includes none.
+ * add, so one this Studio does not know (from a newer server) is above every level it knows; an
+ * absent level includes none.
  */
 export function liveAtLeast(level: string | undefined, wanted: LiveLevel): boolean {
   if (level === undefined) return false;
@@ -28,11 +34,11 @@ export function liveAtLeast(level: string | undefined, wanted: LiveLevel): boole
 }
 
 /**
- * Whether the site's level carries live bodies (phase D's `bodies`): a level this Studio's settings
- * do not offer yet (`bodies` opens in phase D7), which `liveAtLeast` reads as above all it knows.
+ * Whether the site's level carries live bodies (phase D's `bodies`, or a later level a newer server
+ * reports, which `liveAtLeast` reads as above all it knows).
  */
 export function liveBodies(level: string | undefined): boolean {
-  return level !== undefined && !LIVE_ORDER.includes(level);
+  return liveAtLeast(level, "bodies");
 }
 
 /** What Stop ended: the run and its child runs, and how many session runs it stopped. */

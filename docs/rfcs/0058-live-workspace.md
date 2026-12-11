@@ -488,7 +488,7 @@ All UI follows DESIGN.md and Kumo through `@cloudhal/ui`. New blocks go in `pack
 | **A** | `WorkspaceRoom` and `SiteLobby` (a lifecycle-change release, §2), the presence frames, derived agent presence from MCP, session runs (`open_run`/`close_run`, nested by `parentRunId`) and presence grouped by run, `get_activity` with free scopes, `PresenceStack`, list presence, build events moved into page rooms, WebSockets on Node. Audit gains `node_kind`, `node_id`, `seq` and `channel` (one migration) so "who touched X, through what" is a query | `live-frame` schema, `LiveActor`, `LiveLocator`, `LiveActivity`; `ScheduleRunSubject` gains `session` (RFC-0008 §11.2 amended) |
 | **B** | Claims with queues, work items (`plan_work`, `update_work`), room-sequenced agent writes with per-op checks and group commit, fairness and backpressure, MCP `subscriptions/listen` for activity, `cloudhal mcp`'s local and `--remote` modes, the `live-collaboration` skill, preemption, body proposals and run branches, `notices[]`, Stop (cascading to child runs), Take over, the swarm and crowd gates | `LiveClaim`, `LiveWorkItem`; additive tool output fields (`seq`, `pending`, `notices`) |
 | **C** | Live fields and sequenced page patches (Studio's page editor and the Build view on one room), page proposals. Shipped as C1–C7 (§11c) | `live-frame` gains, additively (C1): client `fieldSet` and `patch`, room `fieldDelta`, `pagePatched` and `changed`; `LiveFieldPath`, `LiveValueHash`; `LiveNotice` gains `field_moved` and `merged_live`. `LiveVersion` is the op-log `seq` of the commit that made the draft (C4b; sparse, never a count). Storage: `page_proposals` (migration 0040, C3) |
-| **D** | Live bodies: the prosemirror-collab authority with server-side rebase, viewport-filtered carets, checkpoints, `via: "live"`, and the nightly gates of §11a required green before a site can reach `bodies` | `BodyBlock.via` gains `live`. `live-frame` gains, additively (D1): client `steps` (`LiveBodyStep`, one variant per ProseMirror `stepType`), `presence`'s `viewport` (`LiveViewport`, block ids) and `hello`'s `bodyVersion`; room `accepted` and `bodySteps`, `welcome`'s `body` (`LiveWelcomeBody`, `LiveBodyDoc`) and `rejected`'s `batchId` with `resync`; the `notice` frame's `version` and `rev` (`saved` and `save_refused` in a body room). `LiveBodyVersion` is the body's step count (dense, unlike `LiveVersion`). `LiveNotice` gains `recovery_saved`. The `bodies` level exists but is not selectable until D7 (`LIVE_SELECTABLE`; the API answers 409 `level_unavailable`) |
+| **D** | Live bodies: the prosemirror-collab authority with server-side rebase, viewport-filtered carets, checkpoints, `via: "live"`, and the nightly gates of §11a required green before a site can reach `bodies` | `BodyBlock.via` gains `live`. `live-frame` gains, additively (D1): client `steps` (`LiveBodyStep`, one variant per ProseMirror `stepType`), `presence`'s `viewport` (`LiveViewport`, block ids) and `hello`'s `bodyVersion`; room `accepted` and `bodySteps`, `welcome`'s `body` (`LiveWelcomeBody`, `LiveBodyDoc`) and `rejected`'s `batchId` with `resync`; the `notice` frame's `version` and `rev` (`saved` and `save_refused` in a body room). `LiveBodyVersion` is the body's step count (dense, unlike `LiveVersion`). `LiveNotice` gains `recovery_saved`. The `bodies` level is selectable since D7 (`LIVE_SELECTABLE`; before it, the API answered 409 `level_unavailable`). Shipped as D1–D7 (§11d) |
 | **E** | Follow mode, "changed since your last visit", the run-branch review screen | none |
 
 **11a. Invariant gates** (nightly CI from phase 0; a failure opens an issue). These follow EmDash's gates, whose failures caught a real text-loss bug:
@@ -578,6 +578,46 @@ The agent changes the page with `patch_draft`, the tool the room sequences. `upd
 - Own-only edits (#619) are checked as each write applies, against the article the room holds. A field change a contributor made while the article was still their draft, and that the room has not checkpointed yet, is merged into the article when an outside write publishes it (§5's field merge), as anyone's is; the publisher is not asked first (`yieldTo` does not checkpoint for a status change).
 - Two people accepting the same page proposal at once can race.
 - ~~A room sends no frame when it files a page proposal, so Studio polls for proposals every 20 s.~~ Done in #627 (`proposal_filed`, above).
+
+**11d. Phase D results (2026-12-11).** Phase D shipped in eight steps (#537):
+- **D1** (#635): the frames above, `BodyBlock.via: "live"` and the `bodies` level, known but not selectable.
+- **D2** (#639): the production body authority in `@cloudhal/core-ts/body-doc`.
+- **D3** (#647) and **D3b** (#651): live bodies in the rooms on Node and workerd, and the recovery revision.
+- **D4** (#652): agents' `edit_body` and outside writes on a live body.
+- **D5** (#657): Studio's body editor through the room.
+- **D6** (#668): viewport-filtered carets, coalesced to one presence batch per viewer every 100 ms.
+- **D7a** (#681, #680): §11a's gates, the crowd and caret latency on real body rooms.
+- **D7b** (#634): `bodies` selectable in Site settings and over REST, the `live-collaboration` skill on live bodies, and [the guide's Live bodies section](../guides/live-workspace.md#live-bodies).
+
+**The gates.** §11a's gates 1–7 run on real body rooms (`packages/core-ts/bench/live/phase-d`). Three people type single CJK characters through the editor's `CommitClient`. Their tabs drop and rejoin. An agent reads with MCP `get_body` and writes with `edit_body`. It sends some calls twice and holds exclusive claims that refuse people's steps. The gates are green on Node rooms (`MemoryLiveRooms`, `packages/api/test/live-gate-d.test.ts`) and on workerd (the real `WorkspaceRoom` and `/mcp`, `packages/cloudflare/test/live-gate-d-workerd.test.ts`). `pnpm check` runs 2 + 1 seeds, live-spike's gates job 8 + 4 per pull request and 40 + 20 nightly.
+
+**The crowd on a live body** (`bodyCrowd40`, live-spike run 48670612549 on PR #681): 40 people type in the last four paragraphs of a live body in the real `WorkspaceRoom`, beside 100 agents rewriting the others with `edit_body`. People's p50 / p95 / max, the rebase rate and the driver's CPU:
+
+| | Attempt 1 | Attempt 2 (same code) |
+|---|---|---|
+| Miniflare | 25 / 68.8 / 108 ms; rebase 0.954; driver 0.72 cores | — |
+| workerd cluster | 170 / 383.6 / 685 ms; rebase 0.999; driver 0.72 cores | p95 95.3 ms; driver 0.63 cores |
+
+Correctness held in every run, the slow one included: all 40 converged, nothing was refused, every agent write landed once, and the longest wait for an accepted batch was 685 ms, against the 5 s limit. Attempt 1's slow cluster run came with every other latency of that attempt slow too: crowd40 on phase 0's core reached p95 703.8 ms, and phaseB200 reached 225.9 ms. In attempt 2 they were 65.5 and 23.4 ms. The slowness belongs to the attempt, not the scenario, and the driver's CPU does not explain it: 0.72 cores in both the fast and the slow body run.
+
+**Carets in a live body** (same run; 10 people moving their caret 4–6 times a second in the hot paragraphs, p50 / p95 / max):
+
+| | Miniflare | workerd cluster |
+|---|---|---|
+| `bodyPresence` | 51.3 / 94.6 / 101 ms | 53.5 / 97.5 / 124 ms |
+| `bodyPresenceAgents` (+100 agents writing) | 56 / 100.1 / 255 ms | 59.9 / 115.4 / 275 ms |
+
+Every viewer ended on every other person's last caret (90/90) in all four runs. Attempt 2 gave p95 96 / 100 ms. The median of about 50 ms and the p95 of about 95 ms are D6's cadence itself, a uniform wait of 0–100 ms plus a few ms in transit.
+
+**Decisions (2026-12-11).**
+- **The crowds' latency is a known limit** (#605). Correctness is judged on both runtimes. People's latency, the rebase rate and the refusal rate are reported, not judged. 40 people in four paragraphs beside 100 agents is far beyond expected use, and correctness held in the slow state, so it does not hold back live bodies. A larger runner or a split driver would not settle the cause, so neither is used. The 200-agent swarm's p95 is judged as the median of three runs in one job (§6a.9).
+- **The 100 ms caret cadence stays** (#634). Carets' p95 is judged against the cadence plus 150 ms, so under 250 ms, on both runtimes, with consistency. Judging raw p95 under 150 ms would leave a margin of only 35–55 ms, and one slow runner would fail it. The cadence does not adapt yet.
+
+**Follow-ups.**
+- The nightly run repeats crowd40 and bodyCrowd40 three times in one job and records the room's own service time per batch (#605). If the state flips within a job, or the room's service time is itself bimodal, the crowd's latency is a room problem and gets its own issue. If the state holds within a job but varies across jobs, the cause is the runner.
+- `bodyPresence` with 40 viewers runs nightly. Fan-out grows with the square of the viewers, and that number decides whether the cadence adapts (#634).
+
+`bodies` was made selectable after two green nightly-size runs on main, each with §11a gates, Miniflare and the workerd cluster all green: [48782492828](https://github.com/cloudhal-dev/cloudhal/actions/runs/48782492828) at 63185413, after #708, and [48814591457](https://github.com/cloudhal-dev/cloudhal/actions/runs/48814591457) at 37119c04, after #713.
 
 ## Alternatives considered
 

@@ -93,6 +93,10 @@ describe("skill loader", () => {
       "last writer wins",
       "field_moved",
       "merged_live",
+      // RFC-0058 phase D7 (#634): live bodies
+      "Live bodies",
+      "save_refused",
+      "recovery revision",
     ])
       expect(liveBody).toContain(word);
     expect(liveBody).toMatch(/never an instruction/i);

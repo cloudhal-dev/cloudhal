@@ -153,7 +153,7 @@ async function nodeTarget(): Promise<BodyGateTarget> {
     agentId: AGENT.actor.id,
     async seed(markdown) {
       const site = await seedStarterSite(store, { name: "Gate", slug: "gate-d" });
-      // `bodies` is not selectable before D7: stored as a later release would store it.
+      // The site at `bodies`, its settings row written directly.
       await sql.run(
         "INSERT INTO live_settings (site_id, live, max_agents, rev, updated_at, updated_by) VALUES (?, 'bodies', 50, 1, ?, ?)",
         [site.id, new Date().toISOString(), OWNER],
