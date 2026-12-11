@@ -1,7 +1,8 @@
 /**
  * RFC-0058 B4b over REST: a person's save inside an agent's claim preempts it, `live.maxAgents` is
  * the Owner's, the person behind a run accepts its proposals like any other, and (§6) is not the
- * one to approve a publish request that carries the run's work.
+ * one to approve a publish request that carries the run's work. Of two decisions on a page proposal
+ * at once, the second is 409 `proposal_decided` (#626).
  */
 import {
   ApprovalStore,
@@ -280,6 +281,44 @@ describe("live landings over REST (B4b)", () => {
     expect(rejected.body.proposal).toMatchObject({ status: "rejected" });
     expect((await call("GET", base, "ivy")).body.items).toEqual([]);
     expect((await call("GET", `${base}?status=bogus`, "ivy")).status).toBe(400);
+  });
+
+  it("answers the second of two decisions at once 409 proposal_decided (#626)", async () => {
+    const { store, siteId, call } = await world();
+    const home = (await store.listPages(siteId)).find((p) => p.path === "/") as Page;
+    const base = `/api/sites/${siteId}/page-proposals`;
+    const filed = (value: string) =>
+      store.pageProposals.land({
+        siteId,
+        nodeId: home.id,
+        ops: [{ op: "replace", path: "/sections/0/heading", value }],
+        actor: { kind: "agent", id: KEY, name: "Ada's key" },
+        landing: "proposal",
+      });
+    // Two people accept the same proposal at once: one applies, the other is told.
+    const p = await filed("Proposed");
+    const both = await Promise.all([
+      call("POST", `${base}/${p.id}/accept`, "ivy", {}),
+      call("POST", `${base}/${p.id}/accept`, "olive", {}),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(both.find((r) => r.status === 409)?.body).toMatchObject({ error: "proposal_decided" });
+    const once = (await store.getPage(home.id)) as Page;
+    expect(once.rev).toBe(home.rev + 1);
+    expect(once.sections[0]).toMatchObject({ heading: "Proposed" });
+    // An accept racing a reject: whichever lost writes nothing.
+    const q = await filed("Again");
+    const raced = await Promise.all([
+      call("POST", `${base}/${q.id}/accept`, "ivy", {}),
+      call("POST", `${base}/${q.id}/reject`, "olive", {}),
+    ]);
+    expect(raced.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(raced.find((r) => r.status === 409)?.body).toMatchObject({ error: "proposal_decided" });
+    const status = (await store.pageProposals.get(q.id))?.status;
+    expect((await store.getPage(home.id))?.rev).toBe(once.rev + (status === "accepted" ? 1 : 0));
+    // A decision on a decided proposal is the same answer.
+    const late = await call("POST", `${base}/${q.id}/reject`, "ivy", {});
+    expect(late).toMatchObject({ status: 409, body: { error: "proposal_decided" } });
   });
 
   it("counts a run's writes from the audit rows", async () => {

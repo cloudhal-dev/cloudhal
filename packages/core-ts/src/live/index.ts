@@ -197,6 +197,7 @@ export {
   type ReceiveResult,
   type RoomProblem,
 } from "./presence-room.ts";
+export { type BlockPlaces, PresenceViews, type ViewerState } from "./presence-views.ts";
 export { type NodeRollup, nodeLevel, RollupSchedule } from "./rollup.ts";
 export { applyInRoom, receiveInRoom, stopInRoom } from "./room-coordination.ts";
 export { groupByRun, groupSize, type LiveRun, type PresenceGroups, type RunGroup } from "./runs.ts";

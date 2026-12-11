@@ -5,10 +5,14 @@
  * `/mcp`, the MCP server as the admin Worker mounts it, over the same rooms (`durableLiveRooms`)
  * and D1, for one agent principal; `/gate/seed`, a site at `coordination` with the gate's page;
  * and `/gate/state`, the page with its audit rows and page proposals.
+ * Phase D's gate (#680, `test/live-gate-d-workerd.test.ts`): `/gate/seed-body` (a site at
+ * `bodies`, stored as a later release would store it, with one article whose body is the posted
+ * markdown) and `/gate/body?entry=` (the article with its audit rows and body proposals); people
+ * join its room through the live fixture's `/room/connect?…&bodies=1`.
  */
 import "../../../src/workerd-prelude.ts";
 import { AuditLog, type Principal } from "@cloudhal/agent-runtime";
-import type { Page } from "@cloudhal/core-contracts";
+import type { ContentEntry, Page } from "@cloudhal/core-contracts";
 import { LiveSettingsStore, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { createCloudhalMcpHandler } from "@cloudhal/mcp-server/http";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
@@ -66,6 +70,47 @@ async function state(env: Env, id: string): Promise<Response> {
   return Response.json({ page, audit, proposals });
 }
 
+/** Phase D: the gate's article (its author never joins), on a site at `bodies`. */
+async function seedBody(env: Env, request: Request): Promise<Response> {
+  const { markdown } = (await request.json()) as { markdown: string };
+  const { sql, store } = storeOf(env);
+  await migrate(sql, migrations);
+  const site = await seedStarterSite(store, { name: "Gate D", slug: `gate-d-${Date.now()}` });
+  // `bodies` is not selectable before D7.
+  await sql.run(
+    "INSERT INTO live_settings (site_id, live, max_agents, rev, updated_at, updated_by) VALUES (?, 'bodies', 50, 1, ?, ?)",
+    [site.id, new Date().toISOString(), OWNER],
+  );
+  const dee = { kind: "human" as const, id: "user_gatedauth01", name: "Dee" };
+  const entry = await store.createContentEntry(
+    {
+      siteId: site.id,
+      collection: "posts",
+      slug: `gate-d-${Date.now()}`,
+      locale: "en",
+      status: "draft",
+      title: "Gate D",
+      body: { format: "markdown", value: markdown },
+      fields: {},
+      tags: [],
+      author: dee,
+    },
+    { writer: { actor: dee, via: "studio" } },
+  );
+  return Response.json(entry);
+}
+
+async function bodyState(env: Env, id: string): Promise<Response> {
+  const { sql, store } = storeOf(env);
+  const entry = (await store.getContentEntry(id)) as ContentEntry;
+  const audit = await sql.all(
+    "SELECT seq, actor_id, tool FROM audit WHERE node_id = ? AND seq IS NOT NULL ORDER BY seq",
+    [id],
+  );
+  const proposals = await sql.all("SELECT id, actor FROM body_proposals WHERE node_id = ?", [id]);
+  return Response.json({ entry, audit, proposals });
+}
+
 function mcp(env: Env, request: Request): Promise<Response> {
   const { sql, store } = storeOf(env);
   const handler = createCloudhalMcpHandler({
@@ -83,6 +128,9 @@ export default {
     if (url.pathname === "/mcp") return mcp(env, request);
     if (url.pathname === "/gate/seed" && request.method === "POST") return seed(env);
     if (url.pathname === "/gate/state") return state(env, url.searchParams.get("page") ?? "");
+    if (url.pathname === "/gate/seed-body" && request.method === "POST")
+      return seedBody(env, request);
+    if (url.pathname === "/gate/body") return bodyState(env, url.searchParams.get("entry") ?? "");
     return (live.fetch as (r: Request, e: Env, c: ExecutionContext) => Promise<Response>)(
       request,
       env,

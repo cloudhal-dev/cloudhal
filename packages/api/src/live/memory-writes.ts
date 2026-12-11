@@ -20,6 +20,9 @@
  * Phase C5: writes that did not go through the room are folded in (`external`) after the store
  * asked it first (`yieldTo`); their `changed` frames go out first in the next batch.
  *
+ * #627: a page proposal the room filed for an agent goes out to its people as
+ * `notice {code: "proposal_filed"}` in the next batch (`frames`); listeners never hear it.
+ *
  * Phase D3: in an entry's room at `bodies`, people's `steps` go to the room's body (`steps`): the
  * sender's `accepted` and everyone else's `bodySteps` go out in the next batch without waiting
  * for the store (§9: people never wait for it), and while only body steps wait, checkpoints follow
@@ -45,13 +48,11 @@ import type {
 import {
   bodyFrames,
   bodyHello,
-  changedFrames,
   type ExternalAnswer,
   type ExternalChange,
   externalInRoom,
   type FieldSender,
   type FieldSetReply,
-  fieldFrames,
   fieldSetInRoom,
   listenedNode,
   NO_STORAGE,
@@ -59,10 +60,10 @@ import {
   type PageSaveAnswer,
   type PageSaveRequest,
   type PatchReply,
-  pageFrames,
   patchInRoom,
   RoomWrites,
   readyBody,
+  roomFrames,
   type StepsReply,
   type StepsSender,
   stepsInRoom,
@@ -211,14 +212,10 @@ export class MemoryRoomWrites {
 
   /**
    * The batch's frames: outside writes' `changed`, field changes now in the store, the fields
-   * saved, then page commits.
+   * saved, page commits, then the page proposals the room filed (#627).
    */
   frames(nextSeq: () => number): LiveFrame[] {
-    return [
-      ...changedFrames(this.writes, nextSeq),
-      ...fieldFrames(this.writes, nextSeq),
-      ...pageFrames(this.writes, nextSeq),
-    ];
+    return roomFrames(this.writes, nextSeq);
   }
 
   /** A joining tab's unsaved field values and draft, after its `welcome`. */

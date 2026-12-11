@@ -5,6 +5,7 @@ import { InvariantError } from "@cloudhal/core-ts";
 import { isRegistered } from "@cloudhal/core-ts/collections";
 import { Hono } from "hono";
 import { patchBody } from "../body.ts";
+import { auditSave } from "../content-audit.ts";
 import type { Env } from "../context.ts";
 import { entryDraft } from "../drafts.ts";
 import { withoutNullFields } from "../entry-fields.ts";
@@ -26,6 +27,14 @@ function statusList(raw: string | undefined): PublishStatus[] | undefined {
   for (const v of values) if (!STATUSES.has(v)) throw badRequest(`unknown status ${v}`);
   return values;
 }
+
+/** An entry save's audit row (#579): the entry, its revision after the save (or deleted at). */
+const entrySave = (tool: string, e: Pick<ContentEntry, "id" | "siteId" | "rev">) => ({
+  siteId: e.siteId,
+  tool,
+  node: { kind: "entry" as const, id: e.id },
+  input: { entryId: e.id, rev: e.rev },
+});
 
 export const entries: Hono<Env> = new Hono<Env>()
   .get("/", async (c) => {
@@ -93,6 +102,7 @@ export const entries: Hono<Env> = new Hono<Env>()
       next,
     });
     const entry = await c.get("store").createContentEntry(next, { writer: writerOf(c) });
+    await auditSave(c, entrySave("create_entry", entry));
     return c.json(entry, 201);
   })
   // The body editor's inline preview of one piece (a ```surface): rendered, nothing written.
@@ -178,12 +188,12 @@ export const entries: Hono<Env> = new Hono<Env>()
           409,
         );
     }
-    return c.json(
-      await c.get("store").updateContentEntry(body, {
-        writer: writerOf(c),
-        ...(editsLiveCorrections(c) ? { correctionEdit: true } : {}),
-      }),
-    );
+    const saved = await c.get("store").updateContentEntry(body, {
+      writer: writerOf(c),
+      ...(editsLiveCorrections(c) ? { correctionEdit: true } : {}),
+    });
+    await auditSave(c, entrySave("update_entry", saved));
+    return c.json(saved);
   })
   // RFC-0014 §4: operations on the body's blocks instead of the whole entry.
   .patch("/:entryId/body", (c) => patchBody(c, { entryId: param(c, "entryId") }))
@@ -210,5 +220,7 @@ export const entries: Hono<Env> = new Hono<Env>()
     // as `entry_referenced` with their referrers), and nothing is deleted.
     const dryRun = c.req.query("dryRun") === "1";
     await store.deleteContentEntry({ ...entry, rev }, { dryRun });
-    return dryRun ? c.json({ dryRun: true }) : c.body(null, 204);
+    if (dryRun) return c.json({ dryRun: true });
+    await auditSave(c, entrySave("delete_entry", { ...entry, rev }));
+    return c.body(null, 204);
   });

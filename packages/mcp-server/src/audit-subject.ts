@@ -1,10 +1,13 @@
 /**
  * What a tool call's audit rows are about, beyond the call itself: the automation run and release
  * (RFC-0008 §5.1), a session run (RFC-0058 §6b.1), the channel and the node (RFC-0058 phase A,
- * `audit.channel`, `audit.node_kind`, `audit.node_id`). The node is filled only where the arguments name it without doubt; `seq` stays
+ * `audit.channel`, `audit.node_kind`, `audit.node_id`). The node is filled where the arguments
+ * name it without doubt, or (#579) once the store says what they name: a `nodeId` is an entry or a
+ * page of the call's site, a menu tool's `key` names the site's menu with that key. `seq` stays
  * unset until rooms sequence writes (RFC-0058 phases B and D).
  */
 import type { AuditEntry, AuditNode } from "@cloudhal/agent-runtime";
+import type { SiteGraphStore } from "@cloudhal/core-ts";
 import type { SessionRunRef } from "./live-actor.ts";
 import type { RunContext } from "./schedules.ts";
 
@@ -43,6 +46,50 @@ export function createdNode(tool: string, result: unknown): { node: AuditNode } 
   return typeof id === "string" && id ? { node: { kind, id } } : undefined;
 }
 
+/** Menu tools, addressed by the menu's `key` (RFC-0003). */
+const MENU_TOOLS = new Set(["get_menu", "update_menu", "set_menu", "delete_menu"]);
+
+type NodeReader = Pick<SiteGraphStore, "getContentEntry" | "getPage" | "getMenuByKey">;
+
+/**
+ * The node a call names by something only the store can place (#579): a `nodeId` (an entry, else
+ * a page, of the call's site) or a menu tool's `key`. Nothing when it names none, names another
+ * site's node, or the read fails: an audit row never fails a call.
+ */
+export async function storedNode(
+  store: NodeReader,
+  tool: string,
+  args: Record<string, unknown>,
+): Promise<AuditNode | undefined> {
+  const siteId = args.siteId;
+  if (typeof siteId !== "string" || !siteId) return undefined;
+  try {
+    if (MENU_TOOLS.has(tool) && typeof args.key === "string" && args.key) {
+      const menu = await store.getMenuByKey(siteId, args.key);
+      return menu ? { kind: "menu", id: menu.id } : undefined;
+    }
+    const id = args.nodeId;
+    if (typeof id !== "string" || !id) return undefined;
+    const entry = await store.getContentEntry(id);
+    if (entry) return entry.siteId === siteId ? { kind: "entry", id } : undefined;
+    const page = await store.getPage(id);
+    return page?.siteId === siteId ? { kind: "page", id } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The node a successful call's result names when its arguments did not: a created entry or page,
+ * or the menu `set_menu`/`update_menu` made from a free key (`menu.id`).
+ */
+export function resultNode(tool: string, result: unknown): { node: AuditNode } | undefined {
+  const created = createdNode(tool, result);
+  if (created || (tool !== "set_menu" && tool !== "update_menu")) return created;
+  const id = (result as { menu?: { id?: unknown } } | undefined)?.menu?.id;
+  return typeof id === "string" && id ? { node: { kind: "menu", id } } : undefined;
+}
+
 /** The fields every audit row of one call shares, besides who called and what was asked. */
 export function auditSubject(
   tool: string,
@@ -60,4 +107,16 @@ export function auditSubject(
     ...(session && !run ? { runId: session.runId } : {}),
     ...(typeof args.releaseId === "string" ? { releaseId: args.releaseId } : {}),
   };
+}
+
+/** `auditSubject`, with the node the store places when the arguments alone do not (#579). */
+export async function auditSubjectOf(
+  tool: string,
+  args: Record<string, unknown>,
+  ctx: { store: NodeReader; run?: RunContext | undefined; session?: SessionRunRef | undefined },
+): Promise<ReturnType<typeof auditSubject>> {
+  const subject = auditSubject(tool, args, ctx.run, ctx.session);
+  if (subject.node) return subject;
+  const node = await storedNode(ctx.store, tool, args);
+  return node ? { ...subject, node } : subject;
 }

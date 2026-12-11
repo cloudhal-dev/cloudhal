@@ -11,7 +11,7 @@ import {
   toNavigation,
 } from "@cloudhal/astro-renderer/navigation";
 import { archivePath, taxonomyIndex, termAncestors } from "@cloudhal/astro-renderer/taxonomy";
-import type { Menu, MenuItem, Site } from "@cloudhal/core-contracts";
+import type { Menu, MenuItem, Site, Snapshot } from "@cloudhal/core-contracts";
 import {
   ConflictError,
   entryPath,
@@ -38,6 +38,7 @@ import {
   validateMenuTree,
 } from "@cloudhal/core-ts/menu";
 import { type Context, Hono } from "hono";
+import { auditSave } from "../content-audit.ts";
 import type { Env } from "../context.ts";
 import { apiError, badRequest, notFound } from "../errors.ts";
 import { requireSite, snapshotAfter } from "../governance.ts";
@@ -276,6 +277,16 @@ function summary(menu: Menu, data: LookupData): MenuSummary {
   };
 }
 
+/** A menu write's audit row (#579): the menu, its key and revision, and the write's snapshot. */
+const menuSave = (c: Context<Env>, tool: string, menu: Menu, snapshot: Snapshot) =>
+  auditSave(c, {
+    siteId: menu.siteId,
+    tool,
+    node: { kind: "menu", id: menu.id },
+    input: { key: menu.key, rev: menu.rev },
+    snapshotId: snapshot.id,
+  });
+
 /**
  * `/api/sites/:siteId/menus` (RFC-0003 §5): people edit navigation menus here; agents use MCP.
  * Reads are `site:read`, writes `site:write` (Editor and above). Every write is one CAS and exactly
@@ -313,6 +324,7 @@ export const menus: Hono<Env> = new Hono<Env>()
       items: body.items === undefined ? [] : withIds(body.items),
     });
     const snapshot = await snapshotAfter(c, site.id, "create_menu");
+    await menuSave(c, "create_menu", menu, snapshot);
     return c.json({ menu, delta: menuDelta(undefined, menu), snapshot }, 201);
   })
   .post("/from-pages", async (c) => {
@@ -348,6 +360,7 @@ export const menus: Hono<Env> = new Hono<Env>()
     }
     const menu = await store.createMenuFromPages(site, key, options);
     const snapshot = await snapshotAfter(c, site.id, "create_menu");
+    await menuSave(c, "create_menu", menu, snapshot);
     return c.json({ menu, delta: menuDelta(undefined, menu), snapshot }, 201);
   })
   .post("/preview", async (c) => {
@@ -441,6 +454,7 @@ export const menus: Hono<Env> = new Hono<Env>()
     };
     const menu = await conflictOr(c, stored.id, () => store.updateMenu(next));
     const snapshot = await snapshotAfter(c, site.id, "set_menu");
+    await menuSave(c, "set_menu", menu, snapshot);
     return c.json({ menu, delta: menuDelta(stored, menu), snapshot });
   })
   .post("/:menuId/ops", async (c) => {
@@ -479,6 +493,7 @@ export const menus: Hono<Env> = new Hono<Env>()
     }
     const menu = await conflictOr(c, stored.id, () => store.updateMenu(next));
     const snapshot = await snapshotAfter(c, site.id, "update_menu");
+    await menuSave(c, "update_menu", menu, snapshot);
     return c.json({ menu, delta, snapshot });
   })
   .delete("/:menuId", async (c) => {
@@ -489,5 +504,6 @@ export const menus: Hono<Env> = new Hono<Env>()
     if (!Number.isInteger(rev)) throw badRequest("query parameter rev is required");
     await conflictOr(c, stored.id, () => store.deleteMenu({ ...stored, rev }));
     const snapshot = await snapshotAfter(c, site.id, "delete_menu");
+    await menuSave(c, "delete_menu", { ...stored, rev }, snapshot);
     return c.json({ snapshot });
   });

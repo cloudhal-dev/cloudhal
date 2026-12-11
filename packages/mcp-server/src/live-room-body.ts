@@ -56,6 +56,7 @@ import {
   BODY_MAX_BLOCKS,
   type BodyAuthority,
   type BodyCheckpoint,
+  blockPlaces,
   freshBodyVersion,
   loadBodyAuthority,
   nameSteps,
@@ -63,7 +64,7 @@ import {
   type StepBatch,
   splitMarkdown,
 } from "@cloudhal/core-ts/body-doc";
-import { BODY_STEPS_OP, type LoggedOp } from "@cloudhal/core-ts/live";
+import { type BlockPlaces, BODY_STEPS_OP, type LoggedOp } from "@cloudhal/core-ts/live";
 import { ToolError } from "./common.ts";
 import {
   type AgentEditInput,
@@ -205,6 +206,8 @@ export class RoomBody {
   readonly recovery: BodyRecovery;
   /** The last editor left: the body closes once its steps are stored. */
   #closing = false;
+  /** The top-level blocks' places at one version (D6's caret filter), built when first asked. */
+  #places: { of: BodyAuthority; version: number; places: BlockPlaces } | undefined;
 
   constructor(host: BodyHost) {
     this.#h = host;
@@ -219,6 +222,21 @@ export class RoomBody {
   /** The body's version, while it is live. */
   get version(): number | undefined {
     return this.live ? this.#authority?.version : undefined;
+  }
+
+  /**
+   * Where the body's top-level blocks are, while it is live (phase D6: which carets each person
+   * sees in full). The same object until the body's version moves.
+   */
+  places(): BlockPlaces | undefined {
+    const a = this.#authority;
+    if (!this.live || !a) return undefined;
+    let kept = this.#places;
+    if (kept?.of !== a || kept.version !== a.version) {
+      kept = { of: a, version: a.version, places: blockPlaces(a.doc) };
+      this.#places = kept;
+    }
+    return kept.places;
   }
 
   /** Steps committed since the last stored checkpoint (deletions included). */

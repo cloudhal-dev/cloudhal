@@ -2,7 +2,8 @@
  * RFC-0058 B4b over a real MCP client ↔ server pair: a write a person is in the way of lands as a
  * proposal or the run's branch (a page's since C3), a field write is held back, over-budget writes carry
  * `slow_down`, `live.maxAgents` refuses one agent too many, and a checkpoint that dropped an op
- * tells its agent on its next reply on the node.
+ * tells its agent on its next reply on the node. A filed page proposal waits for the room's next
+ * batch as `notice {code: "proposal_filed"}` for its people (#627), once.
  */
 import { AuditLog, type Principal } from "@cloudhal/agent-runtime";
 import type { ContentEntry, LiveActor, Page } from "@cloudhal/core-contracts";
@@ -16,6 +17,7 @@ import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it } from "vitest";
+import { proposalFrames } from "../src/live-room.ts";
 import { createCloudhalMcpServer } from "../src/server.ts";
 import { liveRooms, type Rooms } from "./live-room-fixture.ts";
 
@@ -233,6 +235,19 @@ describe("landings (B4b)", () => {
       baseRev: home.rev,
     });
     expect(rooms.writesOf(node).pending).toBe(0);
+    // #627: the room's next batch tells its people, once.
+    let seq = 40;
+    expect(proposalFrames(rooms.writesOf(node), () => ++seq)).toEqual([
+      {
+        schemaVersion: 1,
+        kind: "notice",
+        seq: 41,
+        code: "proposal_filed",
+        proposalId: filed[0]?.id,
+        by: expect.objectContaining({ kind: "agent", id: one.id }),
+      },
+    ]);
+    expect(proposalFrames(rooms.writesOf(node), () => ++seq)).toEqual([]);
     // The same call again files nothing.
     const again = await call("patch_draft", {
       siteId,
@@ -264,6 +279,7 @@ describe("landings (B4b)", () => {
     expect(saved.sections[0]).toEqual(home.sections[0]);
     // The proposal was filed once: the replay applied the log, it filed nothing.
     expect(await store.pageProposals.list(siteId, { status: "all" })).toHaveLength(1);
+    expect(rooms.writesOf(node).takeFiled()).toEqual([]);
     // A person accepts it onto the page as it is now.
     const accepted = await store.pageProposals.accept(filed[0]?.id as string, {
       kind: "human",

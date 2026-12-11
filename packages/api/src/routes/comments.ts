@@ -18,7 +18,6 @@
  */
 import { holds, type Principal, type Scope } from "@cloudhal/agent-runtime";
 import {
-  type AuditStatement,
   type BanSubject,
   type Comment,
   type CommentReport,
@@ -51,6 +50,7 @@ import type { Env } from "../context.ts";
 import { apiError, badRequest, notFound, unauthorized } from "../errors.ts";
 import { requireSite } from "../governance.ts";
 import { param } from "../params.ts";
+import { audit, oneNode, record } from "./comments-audit.ts";
 
 type Json = Record<string, unknown>;
 
@@ -120,43 +120,6 @@ async function body(c: Context<Env>): Promise<Json> {
   if (!b || typeof b !== "object" || Array.isArray(b))
     throw badRequest("a JSON object is required");
   return b as Json;
-}
-
-function audit(
-  c: Context<Env>,
-  siteId: string,
-  tool: string,
-  input: Json,
-  reason?: string,
-): AuditStatement[] {
-  const log = c.get("audit");
-  if (!log) return [];
-  return [
-    log.statementOf({
-      at: c.get("now")().toISOString(),
-      actor: c.get("actor") as Actor,
-      siteId,
-      tool,
-      decision: "allow",
-      outcome: "ok",
-      input,
-      ...(reason ? { reason } : {}),
-    }),
-  ];
-}
-
-async function record(c: Context<Env>, siteId: string, tool: string, input: Json): Promise<void> {
-  const actor = c.get("actor");
-  if (!actor) return;
-  await c.get("audit")?.record({
-    at: c.get("now")().toISOString(),
-    actor,
-    siteId,
-    tool,
-    decision: "allow",
-    outcome: "ok",
-    input,
-  });
 }
 
 function reasonCode(v: unknown, required: boolean): ReasonCode | undefined {
@@ -255,6 +218,7 @@ async function moderate(
     actor,
     ...(own ? { ownNodeIds: own } : {}),
     audit: audit(c, siteId, "comments.moderate", {
+      ...oneNode(found),
       ids: input.ids,
       action: input.action,
       ...(input.reasonCode ? { reasonCode: input.reasonCode } : {}),
@@ -412,6 +376,7 @@ export const comments: Hono<Env> = new Hono<Env>()
     const resolution = typeof b.resolution === "string" ? b.resolution : "";
     await d.store.resolveReport(site.id, report.id, resolution, actor);
     await record(c, site.id, "comments.report", {
+      ...oneNode(comment ? [comment] : []),
       reportId: report.id,
       commentId: report.commentId,
       resolution,
@@ -621,6 +586,7 @@ export const comments: Hono<Env> = new Hono<Env>()
       source: "person",
       ...(Number.isInteger(b.rev) ? { expectedRevs: { [comment.id]: b.rev as number } } : {}),
       audit: audit(c, site.id, "comments.label", {
+        nodeId: comment.nodeId,
         commentId: comment.id,
         add: b.add ?? [],
         remove: b.remove ?? [],
@@ -645,6 +611,7 @@ export const comments: Hono<Env> = new Hono<Env>()
       person: { id: actor.id, name: actor.name ?? "Team" },
       badge: isAuthor ? "author" : "team",
       audit: audit(c, site.id, "comments.reply", {
+        nodeId: comment.nodeId,
         commentId: comment.id,
         textLength: b.text.length,
       }),
@@ -662,7 +629,10 @@ export const comments: Hono<Env> = new Hono<Env>()
     const { comment, entry } = await oneComment(c, site.id);
     const edited = await d.store.editReply(site.id, comment.id, b.text, b.rev as number, actor.id);
     if (edited.status === "approved") queued(d, site.id, "normal");
-    await record(c, site.id, "comments.reply-edit", { commentId: comment.id });
+    await record(c, site.id, "comments.reply-edit", {
+      nodeId: comment.nodeId,
+      commentId: comment.id,
+    });
     return c.json({ comment: view(edited, entry, []) });
   })
   .delete("/comments/:commentId", async (c) => {

@@ -7,13 +7,14 @@
  * on Miniflare (`../miniflare.ts`) and on the 2-instance workerd cluster (`../cluster.ts`),
  * CI-only; the scenario is `scenario.ts`.
  *
- * - `POST /seed?blocks=N`: migrates the store, makes a site and an article of N paragraphs, and
- *   answers `{siteId, entryId, rev, blocks: [{id, hash}]}`.
+ * - `POST /seed?blocks=N[&bodies=1]`: migrates the store, makes a site and an article of N
+ *   paragraphs, and answers `{siteId, entryId, rev, blocks: [{id, hash}]}`; `bodies=1` stores the
+ *   site at `bodies` as a later release would (phase D, `../phase-d/swarm-target.ts`).
  * - `POST /coord`, `POST /write`, `POST /run`: `{entryId, siteId, request}` to the article's room
  *   (`coordRoom`, `writeRoom`, `openRoomRun`); a room that does not answer is a 503 the driver
  *   retries with the same `requestId`.
- * - `GET /connect?site&entry&actor&role`: a person's socket, signed as the `/live` routes sign it,
- *   at `coordination`.
+ * - `GET /connect?site&entry&actor&role[&bodies=1]`: a person's socket, signed as the `/live`
+ *   routes sign it, at `coordination` (and at `bodies` with `bodies=1`: steps go through the room).
  * - `GET /entry?entry`: the article as the store has it, its audit rows carrying a room `seq`,
  *   and its body proposals.
  */
@@ -57,7 +58,7 @@ const json = (value: unknown, status = 200) => Response.json(value, { status });
 /** One paragraph of the seeded article. */
 export const seedText = (i: number) => `Block ${i}: the quick brown fox jumps over the lazy dog.`;
 
-async function seed(env: SwarmEnv, blocks: number): Promise<Response> {
+async function seed(env: SwarmEnv, blocks: number, bodies: boolean): Promise<Response> {
   const options = storeOf(env);
   await migrate(options.sql, migrations);
   const store = new SiteGraphStore(options);
@@ -79,6 +80,12 @@ async function seed(env: SwarmEnv, blocks: number): Promise<Response> {
     },
     { writer: { actor: ada, via: "studio" } },
   );
+  // `bodies` is not selectable before D7: stored as a later release would store it.
+  if (bodies)
+    await options.sql.run(
+      "INSERT INTO live_settings (site_id, live, max_agents, rev, updated_at, updated_by) VALUES (?, 'bodies', 50, 1, ?, ?)",
+      [site.id, new Date().toISOString(), ada.id],
+    );
   return json({
     siteId: site.id,
     entryId: entry.id,
@@ -140,6 +147,7 @@ async function connect(env: SwarmEnv, url: URL): Promise<Response> {
       jti: crypto.randomUUID(),
       until: Date.now() + JOIN_TTL_MS,
       coordination: true,
+      ...(url.searchParams.get("bodies") === "1" ? { bodies: true } : {}),
       ...(isLiveRole(role) ? { role } : {}),
     },
     env.BETTER_AUTH_SECRET,
@@ -152,7 +160,11 @@ export async function handle(request: Request, env: SwarmEnv): Promise<Response>
     case "GET /noop":
       return json({ ok: true });
     case "POST /seed":
-      return seed(env, Number(url.searchParams.get("blocks") ?? 100));
+      return seed(
+        env,
+        Number(url.searchParams.get("blocks") ?? 100),
+        url.searchParams.get("bodies") === "1",
+      );
     case "GET /entry":
       return stored(env, url.searchParams.get("entry") ?? "");
     case "GET /connect":

@@ -20,8 +20,13 @@ export const AGENT_RUN_IDLE_MS = 30 * 60_000;
 
 /** Presence updates applied per connection per second; extra frames are coalesced (§10). */
 export const PRESENCE_PER_SECOND = 10;
-/** The gap between two applied presence updates of one connection. */
+/**
+ * The gap between two applied presence updates of one connection, and between two presence
+ * batches sent to one person's connection (§8: at most ten a second per viewer, phase D6).
+ */
 export const PRESENCE_GAP_MS = 1000 / PRESENCE_PER_SECOND;
+/** Carets outside a person's viewport the room still sends them in full, the nearest first (§8). */
+export const NEAREST_CARETS = 10;
 
 /** A room pushes its roll-up to the lobby at most this often (§2). */
 export const ROLLUP_GAP_MS = 1_000;

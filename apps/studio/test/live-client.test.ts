@@ -362,6 +362,46 @@ describe("a room", () => {
     expect(sent()).toHaveLength(2);
   });
 
+  it("sends the body caret and the viewport with presence (D6), once per change", async () => {
+    const { conn, socket } = await liveRoom();
+    const sent = () => socket.frames().filter((f) => f.kind === "presence");
+    const viewport = { from: "blk_aaaaaaaa", to: "blk_cccccccc" };
+    conn.view(viewport);
+    expect(sent()).toEqual([
+      {
+        schemaVersion: 1,
+        kind: "presence",
+        at: { siteId: "s1", node: { kind: "page", id: "p1" } },
+        activity: "viewing",
+        viewport,
+      },
+    ]);
+    const range = { anchor: 12, head: 15 };
+    conn.report({ field: "body", block: "blk_bbbbbbbb", range }, "editing");
+    await vi.advanceTimersByTimeAsync(PRESENCE_GAP_MS);
+    expect(sent().at(-1)).toEqual({
+      schemaVersion: 1,
+      kind: "presence",
+      at: {
+        siteId: "s1",
+        node: { kind: "page", id: "p1" },
+        field: "body",
+        block: "blk_bbbbbbbb",
+        range,
+      },
+      activity: "editing",
+      viewport,
+    });
+    // The same viewport again sends nothing; none on screen leaves it out.
+    conn.view({ ...viewport });
+    await vi.advanceTimersByTimeAsync(PRESENCE_GAP_MS);
+    expect(sent()).toHaveLength(2);
+    conn.view(undefined);
+    await vi.advanceTimersByTimeAsync(PRESENCE_GAP_MS);
+    expect(sent()).toHaveLength(3);
+    expect(sent().at(-1)).not.toHaveProperty("viewport");
+  });
+
   it("holds presence for slow_down's retryAfterMs", async () => {
     const { conn, socket } = await liveRoom();
     const sent = () => socket.frames().filter((f) => f.kind === "presence");

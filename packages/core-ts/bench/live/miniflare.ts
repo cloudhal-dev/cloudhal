@@ -2,10 +2,13 @@
  * RFC-0058 phase 0 on Miniflare: parse time, commit latency, one large write, a socket hop and the
  * swarm runs, against the probe Worker. Phase B (B7, §6a.9): the crowd on the probe's room core,
  * and the 200-agent swarm on the real `WorkspaceRoom` through the swarm Worker
- * (`phase-b/worker.ts`, over D1). CI-only by default (`.github/workflows/live-spike.yml`);
- * `--quick` runs small sizes for a local check.
+ * (`phase-b/worker.ts`, over D1). Phase D (#680): the crowd and body presence on a live body in
+ * that same room (`phase-d/crowd.ts`, `phase-d/presence.ts`; the crowd's latency reported, body
+ * presence's judged, #634; `LIVE_PRESENCE_40=1` adds the nightly `bodyPresence40`, reported).
+ * CI-only by default (`.github/workflows/live-spike.yml`); `--quick` runs small sizes for a local
+ * check, and `--only <prefix>` only the steps whose names start with it.
  *
- *   node packages/core-ts/bench/live/miniflare.ts [--quick] [--out report.json]
+ *   node packages/core-ts/bench/live/miniflare.ts [--quick] [--only body] [--out report.json]
  */
 import { writeFileSync } from "node:fs";
 import path from "node:path";
@@ -15,10 +18,14 @@ import { bigWrite, commits, notes, parse, problems, swarm, wsHop } from "./drive
 import { phaseBSwarm } from "./phase-b/scenario.ts";
 import { HttpTarget } from "./phase-b/target.ts";
 import { latencyNotes, phaseBProblems } from "./phase-b/verdict.ts";
+import { phaseDSteps } from "./phase-d/steps.ts";
+import { phaseDNotes, phaseDProblems } from "./phase-d/verdict.ts";
 
 const quick = process.argv.includes("--quick");
 const outIndex = process.argv.indexOf("--out");
 const out = outIndex === -1 ? undefined : process.argv[outIndex + 1];
+const onlyIndex = process.argv.indexOf("--only");
+const only = onlyIndex === -1 ? "" : (process.argv[onlyIndex + 1] ?? "");
 
 const probe = await probeDir();
 const mf = new Miniflare({
@@ -34,6 +41,7 @@ try {
   const t = { a: url, b: url };
   const report: Record<string, unknown> = { runtime: "miniflare", bundle: await bundleSizes() };
   const step = async (name: string, run: () => Promise<unknown>) => {
+    if (!name.startsWith(only)) return;
     const began = performance.now();
     try {
       report[name] = await run();
@@ -66,12 +74,34 @@ try {
       seconds: quick ? 4 : 20,
     }),
   );
-  await step(quick ? "phaseB12" : "phaseB200", () => phaseB(probe.swarm, quick));
+  await step(quick ? "phaseB12" : "phaseB200", () =>
+    withSwarm(probe.swarm, (url) =>
+      phaseBSwarm(new HttpTarget([url]), {
+        agents: quick ? 12 : 200,
+        people: quick ? 3 : 10,
+        seconds: quick ? 4 : 30,
+        callEveryMs: quick ? 400 : 4_000,
+      }),
+    ),
+  );
+  for (const [name, run] of phaseDSteps(quick))
+    await step(name, () => withSwarm(probe.swarm, (url) => run(new HttpTarget([url]))));
   if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
-  // People's latency is reported here, not judged: the crowd's and the swarm's (verdict.ts, #605).
+  // People's latency is reported here, not judged: the crowd's and the swarm's (verdict.ts, #605);
+  // body presence's too: its p95 is judged on the workerd cluster (phase-d/verdict.ts, #634, #694).
   const verdict = { swarmLatency: "report" } as const;
-  for (const n of [...notes(report), ...latencyNotes(report, verdict)]) console.log(`! ${n}`);
-  const failed = [...problems(report), ...phaseBProblems(report, verdict)];
+  const presence = { presenceLatency: "report" } as const;
+  for (const n of [
+    ...notes(report),
+    ...latencyNotes(report, verdict),
+    ...phaseDNotes(report, presence),
+  ])
+    console.log(`! ${n}`);
+  const failed = [
+    ...problems(report),
+    ...phaseBProblems(report, verdict),
+    ...phaseDProblems(report, presence),
+  ];
   for (const p of failed) console.log(`✗ ${p}`);
   if (failed.length) process.exitCode = 1;
 } finally {
@@ -79,8 +109,8 @@ try {
   probe.dispose();
 }
 
-/** §6a.9's swarm on the real room: its own Miniflare, with D1 and a generated session secret. */
-async function phaseB(script: string, small: boolean) {
+/** The real room (the swarm Worker): its own Miniflare, with D1 and a generated session secret. */
+async function withSwarm<T>(script: string, run: (url: string) => Promise<T>): Promise<T> {
   const secret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex");
   const swarmMf = new Miniflare({
     modules: true,
@@ -94,13 +124,7 @@ async function phaseB(script: string, small: boolean) {
     port: 0,
   });
   try {
-    const url = (await swarmMf.ready).toString().replace(/\/$/, "");
-    return await phaseBSwarm(new HttpTarget([url]), {
-      agents: small ? 12 : 200,
-      people: small ? 3 : 10,
-      seconds: small ? 4 : 30,
-      callEveryMs: small ? 400 : 4_000,
-    });
+    return await run((await swarmMf.ready).toString().replace(/\/$/, ""));
   } finally {
     await swarmMf.dispose();
   }

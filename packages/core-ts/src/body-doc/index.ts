@@ -88,6 +88,7 @@ export {
   type SplitMarkdown,
   splitMarkdown,
 } from "./merge.ts";
+export { blockPlaces } from "./places.ts";
 export {
   allowedHref,
   BlockIds,

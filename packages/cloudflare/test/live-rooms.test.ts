@@ -98,12 +98,14 @@ describe("WorkspaceRoom", () => {
     const ada = await join(ns, ADA);
     send(ada, { kind: "hello" });
     expect(lastOf(ada, "welcome")).toMatchObject({ seq: 0 });
+    expect(lastOf(ada, "welcome").presence[0]?.actor.name).toBe(ADA.name);
     const bob = await join(ns, BOB);
     await vi.advanceTimersByTimeAsync(60);
+    // Ada's welcome had Ada; her own view of the room (D6) goes on from it.
     const delta = lastOf(ada, "presenceDelta");
-    expect(delta.upsert.map((p) => p.actor.id).sort()).toEqual([ADA.id, BOB.id].sort());
-    expect(delta.upsert[0]?.actor.name).toBe(ADA.name);
+    expect(delta.upsert.map((p) => p.actor.id)).toEqual([BOB.id]);
 
+    // No live body here: Bob's move comes in the room's next 50 ms batch (D6's 100 ms is bodies').
     send(bob, { kind: "presence", at: at({ field: "title" }), activity: "editing" });
     await vi.advanceTimersByTimeAsync(60);
     expect(lastOf(ada, "presenceDelta").upsert).toMatchObject([
