@@ -15,6 +15,11 @@
  *   after a refused checkpoint; a live body takes the write as steps by its writer), and everyone hears `changed {rev, changed[], actor, via}` first,
  *   then the fields as a `fieldDelta` by the writer, and a page's new draft as one `pagePatched` at
  *   a new version (the difference from the draft the tabs held, sections and components by id).
+ * - **Met by a checkpoint** (`reloaded`, #702): a write the store stopped waiting for the room on
+ *   (`LIVE_OBSERVER_BUDGET_MS`) may commit before the room's checkpoint, which then fails its CAS.
+ *   The room loads the node, says `changed` by the writer the stored node names
+ *   (`live-room-outside.ts`) and takes the write in by that writer; the store's later fold of the
+ *   same `rev` is an echo.
  * - A room that has not loaded its node holds nothing to fold: the runtime tells the people there
  *   the node changed (`nodeChangedFrame`) and their next load reads the store.
  */
@@ -41,6 +46,7 @@ import {
 import type { LiveNode } from "./live.ts";
 import type { RoomFields } from "./live-room-fields.ts";
 import type { HeldNode } from "./live-room-graph.ts";
+import { outsideWriter } from "./live-room-outside.ts";
 import type { RoomPages } from "./live-room-pages.ts";
 import type { RoomWrites } from "./live-room-writes.ts";
 
@@ -153,6 +159,10 @@ export function nodeChangedFrame(
   };
 }
 
+/** The same stored node (by `rev` and `updatedAt`). */
+const sameStored = (a: HeldNode, b: HeldNode) =>
+  a.node.rev === b.node.rev && a.node.updatedAt === b.node.updatedAt;
+
 /** A page op the fields carry (`fieldDelta`), not the draft's patch. */
 const isFieldOp = (path: string) =>
   path === "/title" || path.startsWith("/title/") || path === "/seo" || path.startsWith("/seo/");
@@ -207,14 +217,39 @@ export class RoomExternal {
     return this.#h.enqueue(() => this.#fold(change));
   }
 
+  /**
+   * The room's checkpoint met a `rev` it did not write (#702: an outside write the store stopped
+   * waiting for, §5's budget). Run in the room's queue, as the checkpoint is: the node is loaded
+   * again and everyone hears `changed` by the write's writer as the stored node names it
+   * (`outsideWriter`), then the waiting ops are applied on top and a live body takes the write as
+   * steps by that writer. The store's `nodeChanged` for the same `rev` then meets an echo: no
+   * second `changed`, nothing applied twice.
+   */
+  async reloaded(): Promise<void> {
+    const before = this.#h.stored();
+    const stored = await this.#h.load();
+    if (!before || sameStored(before, stored)) return this.#h.reapply(stored);
+    const writer = outsideWriter(before.node, stored.node);
+    const at = { siteId: this.#h.siteId, node: { kind: this.#h.node.kind, id: this.#h.node.id } };
+    this.#out.push({
+      schemaVersion: 1,
+      kind: "changed",
+      rev: stored.node.rev,
+      changed: nonEmpty(changedParts(at, before.node, stored.node) as LiveLocator[]),
+      actor: liveActorOf(writer.actor),
+      via: writer.via,
+    });
+    await this.#h.reapply(stored, writer.actor);
+  }
+
   async #fold(change: ExternalChange): Promise<ExternalAnswer> {
     const before = this.#h.stored();
     if (!this.#h.held() || !before) return { live: false, notices: [] };
     const stored = await this.#h.load();
-    // The node the room last loaded or stored (its own checkpoint: no echo). By content, not by
-    // `rev`: an import may write an older one.
-    if (stored.node.rev === before.node.rev && stored.node.updatedAt === before.node.updatedAt)
-      return { live: true, notices: [] };
+    // The node the room last loaded or stored (its own checkpoint, or a write its refused
+    // checkpoint took in already, `reloaded`: an echo). By content, not by `rev`: an import may
+    // write an older one.
+    if (sameStored(before, stored)) return { live: true, notices: [] };
     const actor = liveActorOf(change.actor);
     const at = { siteId: this.#h.siteId, node: { kind: this.#h.node.kind, id: this.#h.node.id } };
     const changed = changedParts(at, before.node, stored.node);

@@ -20,8 +20,8 @@
  *   the ops gave blocks) and one audit row per op (`node_kind`, `node_id`, `seq`, actor, run,
  *   `channel`) anchored on the new hash in the same batch. The store's writer runs its checks once
  *   more as a backstop (`live-room-checkpoint.ts`; after an hour of refusals, a live body's
- *   recovery revision, D3b). A conflict (an outside write) reloads the node and applies the log
- *   again on top; an op that no longer applies is dropped and audited as an error.
+ *   recovery revision, D3b). A conflict (an outside write) reloads the node, says `changed` by
+ *   its writer (#702) and applies the log again; an op that no longer applies is dropped (audited).
  * - **Rebuilt from storage.** A room evicted or crashed keeps its written log: on the next call or
  *   tick it loads the node from the store, finds whether its last checkpoint landed (its audit
  *   rows), and applies the rest again. Ops mint their ids from the log's salt and their `seq`
@@ -771,7 +771,7 @@ export class RoomWrites {
       this.#checkpointing = undefined;
       this.body.failed(!(e instanceof ConflictError), e);
       if (e instanceof ConflictError) {
-        await this.#reapply(await this.#load());
+        await this.external.reloaded();
         this.#o.storage.save([], this.#meta());
         this.#checkpointAsked ||= this.#waiters.size > 0;
         return;
