@@ -1,7 +1,7 @@
 # ADR-0059: Live workspace: server-authoritative rooms per document, agents through MCP only, claims as leases, a commit-based collab authority for bodies, no CRDT as the source of truth
 
 - Status: Accepted (2026-12-07, with RFC-0058 and every open question's recommended answer).
-- Date: 2026-12-05 (revised 2026-12-07 against `origin/main` `a7e12ae5`)
+- Date: 2026-12-05 (revised 2026-12-07 against `origin/main` `a7e12ae5`; amended 2026-12-11, #597: on Node the rooms run in `cloudhal studio` only, since `cloudhal dev` serves no API and no `/mcp`)
 - Related:
   - [RFC-0058](../rfcs/0058-live-workspace.md) (this decision's design).
   - Research notes: [docs/engineering/live-workspace-research.md](../engineering/live-workspace-research.md).
@@ -47,7 +47,7 @@ The owner's measure is tens to hundreds of agents live on one article or page, b
 4. **Agents go through MCP only: they call, and may listen.**
    - Presence is derived from tool calls: 90 s after the last call, kept for an open run. A write's touch rides in its room request; read touches are coalesced to one per agent per node every 10 s.
    - An agent that wants a stream uses MCP 2026-07-28's `subscriptions/listen` on `/mcp` (added in phase B). There is no agent WebSocket, so agent keys and RFC-0044 OAuth tokens keep one audience and one policy path.
-   - `cloudhal mcp` gains a local mode that goes through a running `cloudhal studio`/`dev` process's rooms, and a `--remote <origin>` proxy mode. Without either, its writes are external writes.
+   - `cloudhal mcp` gains a local mode that goes through a running `cloudhal studio` process's rooms, and a `--remote <origin>` proxy mode. Without either, its writes are external writes.
    - Agents write RFC-0014 body ops, JSON Patch and field sets, never keystroke steps.
    - On a live node the MCP server routes writes through the room, which sequences and group-commits them: one CAS per checkpoint, audit rows in the same batch, the reply after the op-log batch (250 ms) is durable. Replies keep their fields and gain optional `seq`, `pending`, `notices`.
    - Tools: `get_activity`, `open_run`/`close_run` (session runs, nested by `parentRunId`), `claim_work` (with `wait`, `workItemId`), `plan_work`, `update_work`, `renew_claim`, `release_claim`. Every node tool gains `runId?` and `claimId?` and returns `notices[]`.
