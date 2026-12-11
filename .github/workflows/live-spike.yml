@@ -22,6 +22,8 @@ name: Live spike (RFC-0058)
 # only, the cluster repeats crowd40 and bodyCrowd40 three times after an idle-room canary
 # (`LIVE_REPEAT_CROWD`, bistability.ts) and both jobs add presence with 40 viewers
 # (`LIVE_PRESENCE_40`); their latency is reported, never judged.
+# A manual run (`workflow_dispatch`) uses the nightly sizes too, so a gate that waits for green
+# nightly runs (#634) can be re-run on demand; only a scheduled failure opens an issue.
 # Heavy by design: never run the benches on a laptop (they spawn hundreds of clients).
 
 on:
@@ -93,33 +95,33 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Gates on many seeds
         env:
-          SEEDS: ${{ github.event_name == 'schedule' && '3000' || '500' }}
+          SEEDS: ${{ github.event_name != 'pull_request' && '3000' || '500' }}
         run: node scripts/live-gates.ts --seeds "$SEEDS" --out live-gates.json
       # RFC-0058 phase C (#614): `pnpm check` runs 2 seeds on Node rooms and 1 on workerd.
       - name: Phase C gate on Node rooms
         if: ${{ !cancelled() }}
         working-directory: packages/api
         env:
-          LIVE_GATE_C_SEEDS: ${{ github.event_name == 'schedule' && '40' || '8' }}
+          LIVE_GATE_C_SEEDS: ${{ github.event_name != 'pull_request' && '40' || '8' }}
         run: pnpm exec vitest run test/live-gate-c.test.ts --silent=false
       - name: Phase C gate on workerd
         if: ${{ !cancelled() }}
         working-directory: packages/cloudflare
         env:
-          LIVE_GATE_C_SEEDS: ${{ github.event_name == 'schedule' && '20' || '4' }}
+          LIVE_GATE_C_SEEDS: ${{ github.event_name != 'pull_request' && '20' || '4' }}
         run: pnpm exec vitest run test/live-gate-c-workerd.test.ts --silent=false
       # RFC-0058 phase D (#680): `pnpm check` runs 2 seeds on Node rooms and 1 on workerd.
       - name: Phase D gate on Node rooms
         if: ${{ !cancelled() }}
         working-directory: packages/api
         env:
-          LIVE_GATE_D_SEEDS: ${{ github.event_name == 'schedule' && '40' || '8' }}
+          LIVE_GATE_D_SEEDS: ${{ github.event_name != 'pull_request' && '40' || '8' }}
         run: pnpm exec vitest run test/live-gate-d.test.ts --silent=false
       - name: Phase D gate on workerd
         if: ${{ !cancelled() }}
         working-directory: packages/cloudflare
         env:
-          LIVE_GATE_D_SEEDS: ${{ github.event_name == 'schedule' && '20' || '4' }}
+          LIVE_GATE_D_SEEDS: ${{ github.event_name != 'pull_request' && '20' || '4' }}
         run: pnpm exec vitest run test/live-gate-d-workerd.test.ts --silent=false
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -144,7 +146,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Parse, commits, sockets, swarm, crowd, phase B swarm, phase D crowd and presence
         env:
-          LIVE_PRESENCE_40: ${{ github.event_name == 'schedule' && '1' || '0' }}
+          LIVE_PRESENCE_40: ${{ github.event_name != 'pull_request' && '1' || '0' }}
         run: node packages/core-ts/bench/live/miniflare.ts --out live-miniflare.json
       - if: ${{ !cancelled() }}
         name: Summary
@@ -178,8 +180,8 @@ jobs:
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix deploy/docker/workerd
       - name: Commits, 2 MB write, socket hop, SIGTERM handoff, swarm, crowd, phase B swarm, phase D
         env:
-          LIVE_REPEAT_CROWD: ${{ github.event_name == 'schedule' && '3' || '1' }}
-          LIVE_PRESENCE_40: ${{ github.event_name == 'schedule' && '1' || '0' }}
+          LIVE_REPEAT_CROWD: ${{ github.event_name != 'pull_request' && '3' || '1' }}
+          LIVE_PRESENCE_40: ${{ github.event_name != 'pull_request' && '1' || '0' }}
         run: |
           node packages/core-ts/bench/live/cluster.ts \
             --workerd deploy/docker/workerd/node_modules/@cloudflare/workerd-linux-64/bin/workerd \
