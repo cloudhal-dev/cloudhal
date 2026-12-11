@@ -9,8 +9,7 @@
  *   (`roomToolStore`), so `ifHash` meets the room's current block hashes and §4's write checks run
  *   per op under the op's actor. A refused call leaves no trace in the log.
  * - **Duplicates.** A `requestId` seen before answers what it answered (§9); the same actor's
- *   identical call within a minute is refused as a duplicate (`OpLog.duplicate`), as a stale
- *   `ifHash` refuses one.
+ *   identical call within a minute is refused (`OpLog.duplicate`), as a stale `ifHash` is.
  * - **Durability.** `log`: the log is written to room storage every 250 ms, and a call is answered
  *   once its op is in a written batch (`pending: true`, the last committed `rev`); the room commits
  *   on the checkpoint clock (`checkpointDue`). `commit`: every flush is a checkpoint, so a call is
