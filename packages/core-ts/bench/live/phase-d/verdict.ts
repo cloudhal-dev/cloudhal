@@ -8,8 +8,10 @@
  *   (`../bistability.ts`);
  * - `bodyPresence*` (`presence.ts`): an error, a failure it lists, a viewer that never saw
  *   another person's last caret (`consistent`), or carets' p95 of `PRESENCE_P95_MS` (250 ms) or
- *   more: the room's 100 ms per-viewer cadence (`PRESENCE_GAP_MS`) plus §6a.9's 150 ms, on both
- *   runtimes. A p95 near 100 ms is the cadence itself, so only the excess over it is judged.
+ *   more: the room's 100 ms per-viewer cadence (`PRESENCE_GAP_MS`) plus §6a.9's 150 ms, judged on
+ *   the workerd cluster and reported on Miniflare (`presenceLatency: "report"`), whose slow
+ *   attempts reached 296 ms beside 100 agents while the cluster's stayed near 100 ms (#694). A p95
+ *   near 100 ms is the cadence itself, so only the excess over it is judged.
  *   `bodyPresence40` (40 viewers, nightly) has its correctness judged and its latency reported:
  *   fan-out grows with the square of the viewers, and its number decides whether the cadence
  *   adapts later.
@@ -41,17 +43,23 @@ function common(name: string, v: Record<string, unknown>): string[] {
   return out;
 }
 
-function presenceProblems(name: string, v: Record<string, unknown>): string[] {
+/** `judge` (the workerd cluster) fails body presence's p95 at 250 ms; `report` (Miniflare) lists. */
+export interface PhaseDVerdict {
+  presenceLatency?: "judge" | "report";
+}
+
+function presenceProblems(name: string, v: Record<string, unknown>, judge: boolean): string[] {
   const out = common(name, v);
   if (!both(v.consistent)) out.push(`${name}: last carets seen ${String(v.consistent)}`);
   const p95 = presenceP95(v);
   // 40 viewers: correctness is judged, latency only reported (#634).
-  if (name !== PRESENCE_40 && !(p95 < PRESENCE_P95_MS))
+  if (judge && name !== PRESENCE_40 && !(p95 < PRESENCE_P95_MS))
     out.push(`${name}: carets' p95 ${p95} ms ≥ ${PRESENCE_P95_MS} ms (#634)`);
   return out;
 }
 
-export function phaseDProblems(report: Record<string, unknown>): string[] {
+export function phaseDProblems(report: Record<string, unknown>, o: PhaseDVerdict = {}): string[] {
+  const judge = (o.presenceLatency ?? "judge") === "judge";
   const out: string[] = [];
   for (const [name, v] of entries(report, "bodyCrowd")) {
     if ("error" in v) {
@@ -65,13 +73,17 @@ export function phaseDProblems(report: Record<string, unknown>): string[] {
   }
   for (const [name, v] of entries(report, "bodyPresence")) {
     if ("error" in v) out.push(`${name}: ${String(v.error)}`);
-    else out.push(...presenceProblems(name, v));
+    else out.push(...presenceProblems(name, v, judge));
   }
   return out;
 }
 
 /** The latency numbers, one line each. */
-export function phaseDNotes(report: Record<string, unknown>): string[] {
+export function phaseDNotes(report: Record<string, unknown>, o: PhaseDVerdict = {}): string[] {
+  const how =
+    (o.presenceLatency ?? "judge") === "judge"
+      ? `judged < ${PRESENCE_P95_MS} ms, #634`
+      : "reported on Miniflare, judged on the cluster, #634";
   const q = (v: unknown) => {
     const s = v as { p50?: number; p95?: number } | undefined;
     return `p50 ${s?.p50} ms, p95 ${s?.p95} ms`;
@@ -86,9 +98,7 @@ export function phaseDNotes(report: Record<string, unknown>): string[] {
     if (name !== PRESENCE_40)
       return "error" in v
         ? []
-        : [
-            `${name}: carets ${q(v.presenceMs)}, driver ${v.driverCores} cores (judged < ${PRESENCE_P95_MS} ms, #634)`,
-          ];
+        : [`${name}: carets ${q(v.presenceMs)}, driver ${v.driverCores} cores (${how})`];
     if ("error" in v) return [];
     return [
       `${name}: carets ${q(v.presenceMs)}, consistent ${v.consistent}, driver ${v.driverCores} cores (latency reported, not judged, #634)`,
