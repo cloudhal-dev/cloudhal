@@ -1,7 +1,6 @@
 ---
 "@cloudhal/core-contracts": minor
 "@cloudhal/core-ts": minor
-"@cloudhal/ui": patch
 ---
 
 The Snapshot contract now has two versions, phase 1c-1 of RFC-0059 (#688).
