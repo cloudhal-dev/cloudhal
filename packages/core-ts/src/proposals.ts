@@ -365,26 +365,25 @@ export class BodyProposals {
 
   /**
    * The operations `selected` (default: all) as they would apply now, each checked against `base`.
-   * In a run branch, a block an earlier operation of the branch changed is checked only once, by
-   * that first operation (`branchOps`).
+   * In a run branch, a block an earlier chosen operation of the branch changes is checked only
+   * once, by that first chosen operation (`branchOps`); an operation whose earlier ones on its
+   * block are not chosen is checked itself (#717).
    */
   #pinned(p: BodyProposal, selected?: readonly number[]): BodyOp[] {
     const pick = selected ?? p.ops.map((_, i) => i);
     if (pick.length === 0 || pick.some((i) => !Number.isInteger(i) || i < 0 || i >= p.ops.length))
       throw new ProposalError("invalid", "choose operations by their index");
-    const repeated = p.landing === "run_branch" ? repeatedTargets(p.ops) : new Set<number>();
-    return [...new Set(pick)]
-      .sort((a, b) => a - b)
-      .map((i) => {
-        const op = p.ops[i] as BodyOp;
-        if (op.op === "insert") return op;
-        if (repeated.has(i)) {
-          const { ifHash: _stale, ...rest } = op;
-          return rest as BodyOp;
-        }
-        const ifHash = p.base[op.block] ?? op.ifHash;
-        return ifHash === undefined ? op : { ...op, ifHash };
-      });
+    const chosen = [...new Set(pick)].sort((a, b) => a - b).map((i) => p.ops[i] as BodyOp);
+    const repeated = p.landing === "run_branch" ? repeatedTargets(chosen) : new Set<number>();
+    return chosen.map((op, i) => {
+      if (op.op === "insert") return op;
+      if (repeated.has(i)) {
+        const { ifHash: _stale, ...rest } = op;
+        return rest as BodyOp;
+      }
+      const ifHash = p.base[op.block] ?? op.ifHash;
+      return ifHash === undefined ? op : { ...op, ifHash };
+    });
   }
 
   /** What accepting would do to the body now (for the person deciding). */
