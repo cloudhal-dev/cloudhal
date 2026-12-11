@@ -10,7 +10,8 @@
  *   room as steps by its writer after `changed`, and the person's next typing keeps it.
  * - #699: a REST save that arrives while the room's own checkpoint is being stored waits for it in
  *   the room's queue and gets its 409; one the store stopped waiting for (its 2 s budget) commits
- *   first, and the room takes it in and keeps every word typed.
+ *   first, and the room takes it in and keeps every word typed: as steps by its writer after
+ *   `changed` (#702), once.
  *
  * Fake timers: the clock moves only when a test waits for a frame or an answer, never while the
  * store waits for the room.
@@ -388,11 +389,12 @@ describe("agents and outside writes on a live body, on Node (D4)", () => {
     expect(client.doc.textContent).toBe("AOne.Two.");
   });
 
-  it("a REST save the store stopped waiting for lands, and the room keeps every word typed (#699)", async () => {
+  it("a REST save the store stopped waiting for lands, and the room keeps every word typed (#699, #702)", async () => {
     const { entry, frames, client, deliver, type, stored, put, asked, told } = await setup();
     const hold = holdCheckpoint();
     await type(1, "A");
     await until(() => (hold.state.started ? true : undefined));
+    const seen = frames.length;
     const asking = asked();
     const telling = told();
     const answer = put({ ...entry, body: { format: "markdown", value: "One.\n\nDeux.\n" } });
@@ -408,8 +410,20 @@ describe("agents and outside writes on a live body, on Node (D4)", () => {
     await until(async () =>
       (await stored()).body.value === "AOne.\n\nDeux.\n" ? true : undefined,
     );
-    await until(() => frames.find((f) => f.kind === "bodySteps" && f.clientId === "outside"));
+    const theirs = await until(() =>
+      frames.find((f) => f.kind === "bodySteps" && f.clientId === "outside"),
+    );
     deliver();
     expect(client.doc.textContent).toBe("AOne.Deux.");
+    // #702: the reload credits the save to Olive, as the stored blocks name her (not the room,
+    // `sys_liveroom`), and says `changed` by her first. The store's own `nodeChanged` for that
+    // `rev` (it told the room before the PUT answered) is an echo: no second `changed`, no steps
+    // applied twice.
+    expect(theirs.actor?.id).toBe(OLIVE);
+    const since = frames.slice(seen);
+    const changed = since.filter((f) => f.kind === "changed");
+    expect(changed.map((f) => [f.actor?.id, f.via])).toEqual([[OLIVE, "api"]]);
+    expect(since.indexOf(changed[0] as Frame)).toBeLessThan(since.indexOf(theirs));
+    expect(since.filter((f) => f.kind === "bodySteps" && f.clientId === "outside")).toHaveLength(1);
   });
 });
