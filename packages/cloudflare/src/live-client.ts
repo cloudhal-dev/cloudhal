@@ -66,6 +66,7 @@ export async function actorHeader(secret: string, room: string, join: SignedJoin
     ...(join.coordination ? { coordination: true } : {}),
     ...(join.formsWrite ? { formsWrite: true } : {}),
     ...(join.bodies ? { bodies: true } : {}),
+    ...(join.own ? { own: join.own } : {}),
   });
   return { [ACTOR_HEADER]: value };
 }

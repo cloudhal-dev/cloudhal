@@ -61,6 +61,7 @@ import {
   FLUSH_MS,
   FrameRate,
   JOIN_TOKEN_TTL_MS,
+  type LiveClaimClientFrame,
   LOBBY_CONNECTION_CAP,
   LobbyRollup,
   type NodeRollup,
@@ -79,6 +80,7 @@ import {
   type ExternalAnswer,
   type ExternalChange,
   type LiveBodyRead,
+  ownClaimRefusal,
   type PageSaveAnswer,
   type PageSaveRequest,
   takesFieldSets,
@@ -104,6 +106,7 @@ import {
   type LivePeer,
   type MemoryConn,
   noticeText,
+  replyTo,
   streamPeer,
   Wakeup,
 } from "./memory-conns.ts";
@@ -136,6 +139,7 @@ function newConn(join: LiveJoin, peer: LivePeer): MemoryConn {
     coordination: join.coordination === true,
     formsWrite: join.formsWrite === true,
     bodies: join.bodies === true,
+    own: join.own,
     until: join.until,
     noticed: false,
     rate: new FrameRate(),
@@ -266,16 +270,8 @@ class MemoryRoom {
     else if (result.ok && result.steps) this.#steps(conn, connId, result.steps);
     else if (result.ok && result.field) this.#fieldSet(conn, connId, result.field);
     else if (result.ok && result.patch) this.#patch(conn, connId, result.patch);
-    else if (result.ok && result.claim) {
-      const sender = { actor: conn.actor, access: conn.access, coordination: conn.coordination };
-      const rejected = receiveInRoom(
-        this.core,
-        this.coord,
-        conn.role ? { ...sender, role: conn.role } : sender,
-        result.claim,
-      );
-      if (rejected) conn.peer.send(JSON.stringify(rejected));
-    } else if (result.ok) this.coord.touch(conn.actor);
+    else if (result.ok && result.claim) this.#claim(conn, connId, result.claim);
+    else if (result.ok) this.coord.touch(conn.actor);
     else if (!result.ok && result.problem === "not_joined") {
       this.conns.delete(connId);
       conn.peer.close(1012, "rejoin");
@@ -329,22 +325,47 @@ class MemoryRoom {
     return this.#writes;
   }
 
+  /** The sender's reply; an own refusal (#619) makes the connection rejoin. */
+  #reply(conn: MemoryConn, connId: string, reply: { kind: string } | undefined): void {
+    replyTo(conn, reply, () => this.leave(connId, false));
+  }
+
+  /**
+   * A claim frame (phase B). With an own grant (#619) it waits for the article's check first;
+   * without the store's options there is nothing to check it against, so it is refused.
+   */
+  #claim(conn: MemoryConn, connId: string, frame: LiveClaimClientFrame): void {
+    const sender = { actor: conn.actor, access: conn.access, coordination: conn.coordination };
+    const take = () =>
+      this.#reply(
+        conn,
+        connId,
+        receiveInRoom(
+          this.core,
+          this.coord,
+          conn.role ? { ...sender, role: conn.role } : sender,
+          frame,
+        ),
+      );
+    if (!conn.own || !takesFieldSets(conn)) {
+      take();
+      return;
+    }
+    const store = this.#host.store;
+    void ownClaimRefusal(store && this.#openWrites(store).writes, conn, () => this.core.nextSeq())
+      .then((refused) => (refused ? this.#reply(conn, connId, refused) : take()))
+      .finally(() => this.changed());
+  }
+
   /** A person's `fieldSet` (C4a): only from an edit connection at `coordination`, with a store. */
   #fieldSet(conn: MemoryConn, connId: string, frame: LiveFieldSetFrame): void {
     const store = this.#host.store;
-    const sender = {
-      actor: conn.actor,
-      connId,
-      access: conn.access,
-      coordination: conn.coordination,
-    };
+    const sender = stepsSender(conn, connId);
     if (!store || !takesFieldSets(sender)) return;
     this.#openWrites(store)
       .fieldSet(this.core, this.coord, sender, frame)
       .then(
-        (reply) => {
-          if (reply) conn.peer.send(JSON.stringify(reply));
-        },
+        (reply) => this.#reply(conn, connId, reply),
         (e) => this.#host.log?.(`live room ${this.ref.kind} ${this.ref.nodeId}: ${String(e)}`),
       )
       .finally(() => this.changed());
@@ -358,9 +379,7 @@ class MemoryRoom {
     this.#openWrites(store)
       .steps(this.core, this.coord, sender, frame)
       .then(
-        (reply) => {
-          if (reply) conn.peer.send(JSON.stringify(reply));
-        },
+        (reply) => this.#reply(conn, connId, reply),
         (e) => this.#host.log?.(`live room ${this.ref.kind} ${this.ref.nodeId}: ${String(e)}`),
       )
       .finally(() => this.changed());
@@ -369,20 +388,12 @@ class MemoryRoom {
   /** A person's page `patch` (C4b): only from an edit connection at `coordination`, with a store. */
   #patch(conn: MemoryConn, connId: string, frame: LivePatchFrame): void {
     const store = this.#host.store;
-    const sender = {
-      actor: conn.actor,
-      connId,
-      access: conn.access,
-      coordination: conn.coordination,
-      formsWrite: conn.formsWrite,
-    };
+    const sender = stepsSender(conn, connId);
     if (!store || this.ref.kind !== "page" || !takesFieldSets(sender)) return;
     this.#openWrites(store)
       .patch(this.core, this.coord, sender, frame)
       .then(
-        (reply) => {
-          if (reply) conn.peer.send(JSON.stringify(reply));
-        },
+        (reply) => this.#reply(conn, connId, reply),
         (e) => this.#host.log?.(`live room ${this.ref.kind} ${this.ref.nodeId}: ${String(e)}`),
       )
       .finally(() => this.changed());

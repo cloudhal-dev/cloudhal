@@ -46,6 +46,10 @@
  *   behind the log's write. An editor's join loads the page first, so the `welcome` carries the
  *   draft's version; a joining tab gets the unsaved draft after it. A person's REST save of the
  *   page arrives as `POST /save` and is sequenced as their patch while the room is live.
+ * - **Own-only edits** (#619, §4): a join whose edit access rests on the article being the person's
+ *   carries its grant (signed, kept in the attachment); their field sets, steps and claim frames
+ *   are checked against the article the room holds as they apply (`room-own.ts`), and a refusal
+ *   makes the socket rejoin (`notice rejoin`, 1012).
  * - **Live bodies** (D3, §4): in an entry's room at `bodies`, a person's `steps` go to the room's
  *   body authority (`room-body.ts`, `stepsInRoom`); the sender gets `accepted`, everyone else
  *   `bodySteps`, behind the log's write like field changes. An editor's join loads the body, so
@@ -83,7 +87,6 @@ import {
   parseRoomWrite,
   type RestoredConn,
   ROOM_PEOPLE_CAP,
-  receiveInRoom,
   type SavedCoordination,
   type SavedRoom,
 } from "@cloudhal/core-ts/live";
@@ -138,6 +141,7 @@ import { lastEditor, sendBodyFrames, senderOf, sendWelcome, stepsOnSocket } from
 import { bodyRead, externalRequest, type OutsideHandler, yieldRequest } from "./room-external.ts";
 import { isListenSocket, RoomListenerSockets } from "./room-listeners.ts";
 import { hasOpLog, kvOpLog } from "./room-oplog.ts";
+import { claimOnSocket, replyOnSocket } from "./room-own.ts";
 import { roomStoreOf } from "./room-store.ts";
 
 export interface WorkspaceRoomEnv {
@@ -254,14 +258,24 @@ export class WorkspaceRoom {
     } else if (result.ok && result.patch && actor) {
       this.state.waitUntil(this.#patch(ws, a, actor, result.patch));
     } else if (result.ok && result.claim && actor) {
-      const sender = {
+      const writes = () => this.#writes ?? this.#openWrites();
+      const left = () => this.#left(ws, false);
+      const checked = claimOnSocket({
+        ws,
+        a,
         actor,
-        access: a.access ?? "view",
-        coordination: a.coordination === true,
-        ...(a.role ? { role: a.role } : {}),
+        frame: result.claim,
+        room,
+        coord,
+        writes,
+        left,
+      });
+      // #619: an own grant's claim waits for the article's check.
+      const after = () => {
+        this.#saveCoord();
+        this.#changed();
       };
-      const rejected = receiveInRoom(room, coord, sender, result.claim);
-      if (rejected) sendText(ws, JSON.stringify(rejected));
+      if (checked) this.state.waitUntil(checked.then(after));
       this.#saveCoord();
     } else if (result.ok && actor) {
       coord.touch(actor);
@@ -272,23 +286,13 @@ export class WorkspaceRoom {
   }
 
   /** C4a: a person's field set; only from an edit socket at `coordination`, with a store. */
-  async #fieldSet(
-    ws: WebSocket,
-    a: Attachment,
-    actor: LiveActor,
-    frame: LiveFieldSetFrame,
-  ): Promise<void> {
-    const sender = {
-      actor,
-      connId: a.connId,
-      access: a.access ?? "view",
-      coordination: a.coordination === true,
-    };
+  async #fieldSet(ws: WebSocket, a: Attachment, actor: LiveActor, frame: LiveFieldSetFrame) {
+    const sender = senderOf(a, actor);
     if (!takesFieldSets(sender)) return;
     const writes = this.#writes ?? this.#openWrites();
     if (!writes) return;
     const reply = await fieldSetInRoom(this.#side(writes), sender, frame);
-    if (reply) sendText(ws, JSON.stringify(reply));
+    replyOnSocket(ws, reply, () => this.#left(ws, false));
     this.#saveCoord();
     this.#changed();
   }
@@ -311,7 +315,8 @@ export class WorkspaceRoom {
     if (this.#ref?.kind !== "entry" || !takesSteps(sender)) return;
     const writes = this.#writes ?? this.#openWrites();
     if (!writes) return;
-    await stepsOnSocket(ws, this.#side(writes), sender, frame);
+    const left = () => this.#left(ws, false);
+    await stepsOnSocket({ ws, side: this.#side(writes), sender, frame, left });
     this.#saveCoord();
     this.#changed();
   }
@@ -324,18 +329,12 @@ export class WorkspaceRoom {
 
   /** C4b: a person's page patch; only from an edit socket at `coordination`, with a store. */
   async #patch(ws: WebSocket, a: Attachment, actor: LiveActor, frame: LivePatchFrame) {
-    const sender = {
-      actor,
-      connId: a.connId,
-      access: a.access ?? "view",
-      coordination: a.coordination === true,
-      formsWrite: a.formsWrite === true,
-    };
+    const sender = senderOf(a, actor);
     if (this.#ref?.kind !== "page" || !takesFieldSets(sender)) return;
     const writes = this.#writes ?? this.#openWrites();
     if (!writes) return;
     const reply = await patchInRoom(this.#side(writes), sender, frame);
-    if (reply) sendText(ws, JSON.stringify(reply));
+    replyOnSocket(ws, reply, () => this.#left(ws, false));
     this.#saveCoord();
     this.#changed();
   }
@@ -472,6 +471,7 @@ export class WorkspaceRoom {
       ...(signed.coordination ? { coordination: true } : {}),
       ...(signed.formsWrite ? { formsWrite: true } : {}),
       ...(signed.bodies ? { bodies: true } : {}),
+      ...(signed.own ? { own: signed.own } : {}),
     });
     room.join(connId, actor);
     this.#changed();

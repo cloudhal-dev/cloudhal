@@ -2,7 +2,8 @@
  * A body room's per-op policy (RFC-0058 §4 "Write checks run per op", phase D3): what the body
  * authority asks (`BodyPolicy`) once per batch, after the rebase and its own checks, before it
  * commits anything. The room takes steps only from people whose join gave them edit access
- * (`content:write` on the node), so here the batch meets the store writer's checks of a body edit
+ * (`content:write` on the node, or an own grant on their article checked as the batch is taken,
+ * #619, `live-room-own.ts`), so here the batch meets the store writer's checks of a body edit
  * under its sender: a Form change needs `forms:write`, and directive and fence names, directive
  * props and video captions are judged against the site's catalog (`bodyOpChecker`).
  *

@@ -22,6 +22,7 @@ import {
 } from "@cloudhal/core-contracts";
 import {
   type LiveAccess,
+  type LiveOwnGrant,
   type LiveRole,
   type LiveRun,
   liveKey,
@@ -285,6 +286,8 @@ export interface SignedJoin {
   formsWrite?: boolean | undefined;
   /** Phase D3: the site is at `bodies` (body steps go through the room). */
   bodies?: boolean | undefined;
+  /** #619: edit access only because the article is the person's own; checked on every write. */
+  own?: LiveOwnGrant | undefined;
 }
 
 /**
