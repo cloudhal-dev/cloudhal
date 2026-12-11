@@ -2,8 +2,8 @@
  * RFC-0058 C6b on screen: an agent's page proposals in the page editor. Each part is marked in
  * place (added, changed, removed) with the agent's chip (who, for whom, mode, run), parts others
  * overtook are named, a proposal is accepted whole or part by part ("Accept 2 of 3"), rejected,
- * previewed with the chosen parts, waits for unsaved changes, words the server's refusal, and the
- * list follows the room (`changed`).
+ * previewed with the chosen parts, waits for unsaved changes, words the server's refusal (and
+ * `proposal_decided`, #626, with the list asked again), and the list follows the room (`changed`).
  */
 import type { LiveFrame, LivePresence, Page } from "@cloudhal/core-contracts";
 import { TooltipProvider } from "@cloudhal/ui";
@@ -281,6 +281,35 @@ it("accepts all of it at once, and words the server's refusal", async () => {
   );
   expect(await screen.findByText("Could not decide on the proposal")).toBeInTheDocument();
   expect(bodyOf(fetch, "POST", `${BASE}/pp_branch/accept`)).toEqual({});
+});
+
+it("says someone else decided first, and reloads the list (#626)", async () => {
+  const { fetch, onDecided } = mount([
+    on("POST", `${BASE}/pp_branch/accept`, {
+      status: 409,
+      body: { error: "proposal_decided", message: "page proposal pp_branch was decided" },
+    }),
+  ]);
+  const branch = await waitFor(() => {
+    const p = panel("pp_branch");
+    if (!p) throw new Error("not yet");
+    return p;
+  });
+  const lists = () =>
+    fetch.mock.calls.filter(([u, i]) => String(u).startsWith(`${BASE}?`) && !i?.method).length;
+  const before = lists();
+  fireEvent.click(
+    [...branch.querySelectorAll("button")].find(
+      (b) => b.textContent === "Accept all",
+    ) as HTMLElement,
+  );
+  expect(
+    await screen.findByText(
+      "Someone else decided on this proposal just now, so nothing was applied. The list shows where it stands.",
+    ),
+  ).toBeInTheDocument();
+  expect(onDecided).toHaveBeenCalled();
+  await waitFor(() => expect(lists()).toBeGreaterThan(before));
 });
 
 it("waits for unsaved changes before accepting", async () => {

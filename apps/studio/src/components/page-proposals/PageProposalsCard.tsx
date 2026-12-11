@@ -3,7 +3,8 @@
  * §2an): a `SectionCard` "Agent proposals" first in the form while the page has open ones, one
  * `ProposalPanel` each. Accepting writes the page at once (the agent as the writer, `via:
  * "proposal"`), so it waits while the form has unsaved changes; the server's refusals are toasts
- * through `apiErrorText`. Nothing while there are none.
+ * through `apiErrorText` (409 `proposal_decided` when someone else decided first, #626), and the
+ * list and the page are asked again. Nothing while there are none.
  */
 import { Badge, SectionCard } from "@cloudhal/ui";
 import { Robot } from "@phosphor-icons/react";
