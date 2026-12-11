@@ -87,6 +87,66 @@ describe("run branches", () => {
     await sql.close();
   });
 
+  it("checks a chosen operation's block unless an earlier chosen one names it (#717)", async () => {
+    const { sql, store, site, entry, ids } = await setup();
+    const block = ids[1] as string;
+    const twice = {
+      siteId: site.id,
+      nodeId: entry.id,
+      actor: agent,
+      runId: RUN,
+      landing: "run_branch" as const,
+      ops: [
+        { op: "replace" as const, block, markdown: "First, again." },
+        { op: "replace" as const, block, markdown: "First, at last." },
+      ],
+    };
+    const branch = await store.proposals.land(twice);
+    await store.updateContentEntry(
+      { ...entry, body: { ...entry.body, value: "# Title\n\nFirst, by a person.\n\nSecond.\n" } },
+      { writer: { actor: person, via: "studio" } },
+    );
+    // Only the second operation chosen: the first never applies, so the second's block is checked.
+    expect((await store.proposals.preview(branch, [1])).problem).toContain("changed");
+    await expect(store.proposals.accept(branch.id, person, [1])).rejects.toMatchObject({
+      code: "stale",
+    });
+    expect((await store.proposals.get(branch.id))?.status).toBe("stale");
+    const kept = (await store.getContentEntry(entry.id)) as ContentEntry;
+    expect(kept.body.value).toBe("# Title\n\nFirst, by a person.\n\nSecond.\n");
+    await sql.close();
+  });
+
+  it("accepts both operations on one block, or only the later one, while nobody changed it", async () => {
+    const { sql, store, site, entry, ids } = await setup();
+    const block = ids[1] as string;
+    const twice = {
+      siteId: site.id,
+      nodeId: entry.id,
+      actor: agent,
+      landing: "run_branch" as const,
+      ops: [
+        { op: "replace" as const, block, markdown: "First, again." },
+        { op: "replace" as const, block, markdown: "First, at last." },
+      ],
+    };
+    const both = await store.proposals.land({ ...twice, runId: RUN });
+    expect(await store.proposals.accept(both.id, person, [0, 1])).toMatchObject({
+      status: "accepted",
+    });
+    const saved = (await store.getContentEntry(entry.id)) as ContentEntry;
+    expect(saved.body.value).toBe("# Title\n\nFirst, at last.\n\nSecond.\n");
+
+    const later = await store.proposals.land({ ...twice, runId: "run_01J0GH78JM" });
+    expect(await store.proposals.accept(later.id, person, [1])).toMatchObject({
+      status: "partial",
+      acceptedOps: [1],
+    });
+    const again = (await store.getContentEntry(entry.id)) as ContentEntry;
+    expect(again.body.value).toBe("# Title\n\nFirst, at last.\n\nSecond.\n");
+    await sql.close();
+  });
+
   it("names the operations whose block an earlier one already named", () => {
     expect([
       ...repeatedTargets([
