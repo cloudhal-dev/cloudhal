@@ -277,6 +277,10 @@ export function adminSystemJobs(
     },
     listValuesJob(sql, { paid: env.CLOUDHAL_TICK_BUDGET === "paid", log }),
     entryRefsJob(sql, { paid: env.CLOUDHAL_TICK_BUDGET === "paid", log }),
+    snapshotTreesJob(sql, () => new R2BlobStore(env.BLOBS), {
+      paid: env.CLOUDHAL_TICK_BUDGET === "paid",
+      log,
+    }),
     oauthClientsPruneJob(sql, log),
   ];
   const reseal = formsResealJob(env, sql, { next: hourlyAt(43), log });
@@ -307,14 +311,6 @@ export function adminSystemJobs(
         }
       },
     });
-  // RFC-0059 1b-2: last, so a backfill with work takes only what the tick has left and never moves
-  // an hourly job to the next minute.
-  jobs.push(
-    snapshotTreesJob(sql, () => new R2BlobStore(env.BLOBS), {
-      paid: env.CLOUDHAL_TICK_BUDGET === "paid",
-      log,
-    }),
-  );
   return jobs;
 }
 
