@@ -2,7 +2,8 @@
  * RFC-0058 §6's page proposals (phase C3). Called by `describeSiteGraphStore`, so it runs on every
  * storage backend (better-sqlite3 and Miniflare D1): filing (a proposal, a run's branch with its
  * writes appended, each write once), accepting per component onto the page as it is now (rebased
- * by id), components that no longer apply, rejecting, and the page's CAS.
+ * by id), components that no longer apply, rejecting, the page's CAS, and deciding as a CAS on the
+ * proposal's status (#626: two accepts at once, an accept racing a reject).
  */
 import type { Actor, Page, Site, SurfaceSection } from "@cloudhal/core-contracts";
 import { describe, expect, it } from "vitest";
@@ -181,7 +182,7 @@ export function pageProposalsSuite(ctx: SuiteContext): void {
       expect(await store.pageProposals.get(p.id)).toEqual(result.proposal);
       // Decided once.
       await expect(store.pageProposals.accept(p.id, person)).rejects.toMatchObject({
-        code: "not_open",
+        code: "proposal_decided",
       });
       // Component ids are the proposal's own.
       const q = await store.pageProposals.land({
@@ -249,10 +250,10 @@ export function pageProposalsSuite(ctx: SuiteContext): void {
       expect(rejected).toMatchObject({ status: "rejected", decidedBy: person });
       expect(await store.pageProposals.get(p.id)).toEqual(rejected);
       await expect(store.pageProposals.reject(p.id, person)).rejects.toMatchObject({
-        code: "not_open",
+        code: "proposal_decided",
       });
       await expect(store.pageProposals.accept(p.id, person)).rejects.toMatchObject({
-        code: "not_open",
+        code: "proposal_decided",
       });
       expect(await store.pageProposals.list(site.id)).toEqual([]);
       expect(await store.pageProposals.list(site.id, { status: "rejected" })).toEqual([rejected]);
@@ -291,6 +292,123 @@ export function pageProposalsSuite(ctx: SuiteContext): void {
       const result = await store.pageProposals.accept(p.id, person);
       expect(result.page).toMatchObject({ title: "Theirs", rev: page.rev + 2 });
       expect(text(result.page, A, "h0")).toBe("A0, proposed");
+    });
+
+    // #626: deciding is a CAS on the proposal's status, in the page write's own batch.
+    const proposed = async (site: Site, page: Page) =>
+      ctx.store().pageProposals.land({
+        ...filed(site, page),
+        landing: "proposal",
+        ops: [setText(0, 1, "A0, proposed")],
+      });
+    const decidedCode = (e: unknown) => (e as { code?: unknown } | undefined)?.code;
+    const other: Actor = { kind: "human", id: "user_01HZX8K3Q9EF", name: "Ivy" };
+
+    it("two accepts at once: one applies, the other is told it was decided", async () => {
+      const store = ctx.store();
+      const { site, page } = await setup();
+      const p = await proposed(site, page);
+      // Ivy's accept commits between Halil's reads and his page write (both read the same rev).
+      const racing = ctx.racing(async () => {
+        await store.pageProposals.accept(p.id, other);
+      });
+      const e = await racing.pageProposals.accept(p.id, person).then(
+        () => undefined,
+        (err: unknown) => err,
+      );
+      expect(decidedCode(e)).toBe("proposal_decided");
+      const saved = await store.getPage(page.id);
+      expect(saved?.rev).toBe(page.rev + 1);
+      expect(text(saved, A, "h0")).toBe("A0, proposed");
+      expect(await store.pageProposals.get(p.id)).toMatchObject({
+        status: "accepted",
+        decidedBy: other,
+        resultRev: page.rev + 1,
+      });
+      // Truly at once: exactly one applies, whichever it is.
+      const q = await proposed(site, saved as Page);
+      const both = await Promise.allSettled([
+        store.pageProposals.accept(q.id, person),
+        store.pageProposals.accept(q.id, other),
+      ]);
+      expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const lost = both.find((r) => r.status === "rejected") as PromiseRejectedResult;
+      expect(decidedCode(lost.reason)).toBe("proposal_decided");
+      expect((await store.getPage(page.id))?.rev).toBe(page.rev + 2);
+    });
+
+    it("an accept racing a reject never writes the page once the proposal is rejected", async () => {
+      const store = ctx.store();
+      const { site, page } = await setup();
+      const p = await proposed(site, page);
+      // The reject commits after the accept read the page and the proposal, before it writes:
+      // the page's rev is unchanged, so only the proposal's status can stop the page write.
+      const racing = ctx.racing(async () => {
+        await store.pageProposals.reject(p.id, other);
+      });
+      const e = await racing.pageProposals.accept(p.id, person).then(
+        () => undefined,
+        (err: unknown) => err,
+      );
+      expect(decidedCode(e)).toBe("proposal_decided");
+      const saved = await store.getPage(page.id);
+      expect(saved?.rev).toBe(page.rev);
+      expect(text(saved, A, "h0")).toBe("A0");
+      expect(await store.pageProposals.get(p.id)).toMatchObject({
+        status: "rejected",
+        decidedBy: other,
+      });
+      expect(await store.listSnapshots(site.id)).toEqual(
+        expect.not.arrayContaining([
+          expect.objectContaining({ metadata: { "cloudhal.pageProposal": p.id } }),
+        ]),
+      );
+    });
+
+    it("a reject racing an accept is told it was decided, and the accept stands", async () => {
+      const store = ctx.store();
+      const { site, page } = await setup();
+      const p = await proposed(site, page);
+      const racing = ctx.racing(
+        async () => {
+          await store.pageProposals.accept(p.id, other);
+        },
+        (q) => q.trimStart().startsWith("UPDATE page_proposals"),
+      );
+      const e = await racing.pageProposals.reject(p.id, person).then(
+        () => undefined,
+        (err: unknown) => err,
+      );
+      expect(decidedCode(e)).toBe("proposal_decided");
+      expect(await store.pageProposals.get(p.id)).toMatchObject({
+        status: "accepted",
+        decidedBy: other,
+      });
+      // Truly at once: one decision stands, and the page matches it.
+      const q = await proposed(site, (await store.getPage(page.id)) as Page);
+      const both = await Promise.allSettled([
+        store.pageProposals.accept(q.id, person),
+        store.pageProposals.reject(q.id, other),
+      ]);
+      expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const lost = both.find((r) => r.status === "rejected") as PromiseRejectedResult;
+      expect(decidedCode(lost.reason)).toBe("proposal_decided");
+      const status = (await store.pageProposals.get(q.id))?.status;
+      expect((await store.getPage(page.id))?.rev).toBe(
+        status === "accepted" ? page.rev + 2 : page.rev + 1,
+      );
+    });
+
+    it("a decided proposal answers proposal_decided to every later decision", async () => {
+      const store = ctx.store();
+      const { site, page } = await setup();
+      const p = await proposed(site, page);
+      await store.pageProposals.reject(p.id, other);
+      for (const decide of [
+        () => store.pageProposals.accept(p.id, person),
+        () => store.pageProposals.reject(p.id, person),
+      ])
+        await expect(decide()).rejects.toMatchObject({ code: "proposal_decided" });
     });
   });
 }
