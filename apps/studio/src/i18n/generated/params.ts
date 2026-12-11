@@ -687,6 +687,11 @@ export interface MessageParams {
   "presence.fields.movedTitle": { name: string | number };
   "presence.fields.movedValue": { value: string | number };
   "presence.fields.refused": { code: "claimed" | "field_not_localized" | "invalid_value" | "required_field" | "too_large" };
+  "presence.follow.chip.go": { label: string | number };
+  "presence.follow.chip.markdown": { label: string | number };
+  "presence.follow.chip.none": { label: string | number };
+  "presence.follow.toBlock": { name: string | number };
+  "presence.follow.toField": { field: string | number; name: string | number };
   "presence.more": { count: number };
   "presence.moreLabel": { count: number; names: string | number };
   "presence.notices.run_stopped": { name: string | number };

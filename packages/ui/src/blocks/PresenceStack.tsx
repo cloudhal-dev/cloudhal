@@ -45,6 +45,11 @@ export interface PresenceStackProps {
    * "+n" chip stays a picture. Without it no chip is a control.
    */
   onSelect?: (member: PresenceMember) => void;
+  /**
+   * With `onSelect`, which members' chips become buttons (default: all). The others stay pictures,
+   * e.g. people's chips and agents with nowhere to follow.
+   */
+  selectable?: (member: PresenceMember) => boolean;
   className?: string;
 }
 
@@ -145,6 +150,7 @@ export function PresenceStack({
   size = "base",
   more,
   onSelect,
+  selectable,
   className,
 }: PresenceStackProps) {
   if (members.length === 0) return null;
@@ -156,7 +162,11 @@ export function PresenceStack({
     <ul aria-label={label} className={cn("flex min-w-0 items-center", className)} data-presence>
       {shown.map((member, i) => (
         <li key={member.id} className={cn("flex", i > 0 && "-ms-1.5")}>
-          <PresenceChip member={member} size={size} {...(onSelect ? { onSelect } : {})} />
+          <PresenceChip
+            member={member}
+            size={size}
+            {...(onSelect && (selectable?.(member) ?? true) ? { onSelect } : {})}
+          />
         </li>
       ))}
       {overflow && (

@@ -3,9 +3,11 @@
  * coordinates: a `LivePanel` with the agents grouped by run ("23 agents · Translation run"), each
  * run's **Stop** for its own person and editors and above (confirmed: it stops the run and its
  * child runs), and the node's claims, who holds what and why, with **Release** for the holder and
- * **Take over** for editors and above. Nothing below `coordination`.
+ * **Take over** for editors and above. Nothing below `coordination`. With `follow` (the article
+ * editor, phase E2) a run's chip is its first agent with somewhere to go, and pressing it closes
+ * the panel and goes there.
  */
-import type { LiveClaim } from "@cloudhal/core-contracts";
+import type { LiveClaim, LivePresence } from "@cloudhal/core-contracts";
 import {
   Button,
   LiveList,
@@ -22,19 +24,34 @@ import type { LiveRoomState } from "../../lib/use-live.ts";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { useMe } from "../useMe.ts";
 import { coordinating, editorOrAbove, mayStop, scopeText } from "./live-words.ts";
+import type { Follow } from "./useFollow.ts";
 import { useStopRun, useTakeOver } from "./useLiveControls.ts";
-import { memberOf, type PresenceT, usePresenceWords } from "./usePresenceWords.ts";
+import { followMemberOf, memberOf, type PresenceT, usePresenceWords } from "./usePresenceWords.ts";
 
-export function RoomActivity({ room }: { room: LiveRoomState }) {
+export function RoomActivity({
+  room,
+  follow,
+}: {
+  room: LiveRoomState;
+  follow?: Follow | undefined;
+}) {
   const self = useMe().data?.actor.id;
   if (!coordinating(room) || self === undefined) return null;
-  return <RoomActivityShown room={room} self={self} />;
+  return <RoomActivityShown room={room} self={self} follow={follow} />;
 }
 
 const runLabel = (t: PresenceT, run: RunRow) =>
   run.label ?? t("presence.now.run", { id: run.runId });
 
-function RoomActivityShown({ room, self }: { room: LiveRoomState; self: string }) {
+function RoomActivityShown({
+  room,
+  self,
+  follow,
+}: {
+  room: LiveRoomState;
+  self: string;
+  follow: Follow | undefined;
+}) {
   const { t } = usePresenceWords();
   const [open, setOpen] = useState(false);
   const [stopping, setStopping] = useState<RunRow>();
@@ -60,6 +77,11 @@ function RoomActivityShown({ room, self }: { room: LiveRoomState; self: string }
                 <RunItem
                   key={run.runId}
                   run={run}
+                  follow={follow}
+                  onFollow={(actorId) => {
+                    setOpen(false);
+                    follow?.go(actorId);
+                  }}
                   onStop={() => {
                     setOpen(false);
                     stop.reset();
@@ -100,18 +122,58 @@ function RoomActivityShown({ room, self }: { room: LiveRoomState; self: string }
   );
 }
 
-/** A run: its first agent's chip, how many agents, whom they act for, and Stop. */
-function RunItem({ run, onStop }: { run: RunRow; onStop: () => void }) {
+/** The agent a run's chip shows: with Follow on, the first one with somewhere to go. */
+function leadAgent(run: RunRow, follow: Follow | undefined) {
+  const going = follow?.on ? run.agents.find((p) => follow.target(p.actor.id)) : undefined;
+  return going ?? run.agents[0];
+}
+
+/** A run's chip: its lead agent, a button with Follow on when it has somewhere to go. */
+function RunChip({
+  agent,
+  follow,
+  onFollow,
+}: {
+  agent: LivePresence;
+  follow: Follow | undefined;
+  onFollow: (actorId: string) => void;
+}) {
+  const { t } = usePresenceWords();
+  const member = memberOf(t, agent);
+  if (!follow?.on) return <PresenceChip size="sm" member={member} />;
+  const id = agent.actor.id;
+  const going = follow.target(id) !== undefined;
+  return (
+    <PresenceChip
+      size="sm"
+      member={followMemberOf(t, member, follow.state(id))}
+      {...(going ? { onSelect: () => onFollow(id) } : {})}
+    />
+  );
+}
+
+/** A run: its lead agent's chip, how many agents, whom they act for, and Stop. */
+function RunItem({
+  run,
+  follow,
+  onFollow,
+  onStop,
+}: {
+  run: RunRow;
+  follow: Follow | undefined;
+  onFollow: (actorId: string) => void;
+  onStop: () => void;
+}) {
   const { t } = usePresenceWords();
   const me = useMe().data;
-  const [first] = run.agents;
+  const first = leadAgent(run, follow);
   const label = runLabel(t, run);
   const principal = first?.actor.principal?.name ?? first?.actor.principal?.id;
   const mode = first?.actor.mode ? t(`agents.modes.names.${first.actor.mode}`) : "";
   return (
     <LiveListRow
       data-live-run={run.runId}
-      lead={first ? <PresenceChip size="sm" member={memberOf(t, first)} /> : undefined}
+      lead={first ? <RunChip agent={first} follow={follow} onFollow={onFollow} /> : undefined}
       title={t("presence.runs.title", { count: run.agents.length, label })}
       detail={principal ? t("presence.runs.for", { principal, mode }) : undefined}
       actions={

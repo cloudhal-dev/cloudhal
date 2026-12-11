@@ -2,7 +2,7 @@
  * What the article editor's Body card holds: pending body proposals, then the markdown editor (or,
  * for a body in another format, its plain text). On a live body (RFC-0058 phase D5, `useArticleBody`) the
  * editor edits through the room, and a checkpoint the store refused shows as a banner over it
- * until a later one is stored.
+ * until a later one is stored. Follow (phase E2) watches the editor here and hands it `reveal`.
  */
 import type { ContentEntry } from "@cloudhal/core-contracts";
 import { Banner, InputArea } from "@cloudhal/ui";
@@ -44,7 +44,7 @@ export function ArticleBodyField({
   const tp = useT("presence");
   const { body } = entry;
   return (
-    <div className="contents" data-live-field="body">
+    <div className="contents" data-live-field="body" ref={live.followRef}>
       {live.saveRefused && (
         <Banner
           variant="alert"
@@ -76,6 +76,7 @@ export function ArticleBodyField({
           focusSave={{ dirty, saving, disabled: readOnly, onSave }}
           live={live.host}
           carets={live.carets}
+          reveal={live.reveal}
         />
       ) : (
         <InputArea

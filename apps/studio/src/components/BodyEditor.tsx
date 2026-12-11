@@ -5,6 +5,7 @@ import type {
   LiveBodyHost,
   LiveCaretsHost,
   PickedImage,
+  RevealRequest,
 } from "@cloudhal/ui/editor";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -105,6 +106,7 @@ export function BodyEditor({
   focusSave: ownSave,
   live,
   carets,
+  reveal,
 }: {
   siteId: string;
   /** The page or article (in-editor AI, RFC-0016): without it, no "Ask AI". */
@@ -124,6 +126,8 @@ export function BodyEditor({
   live?: LiveBodyHost | undefined;
   /** Others in the live body (phase D6): their carets, and who is in which block. */
   carets?: LiveCaretsHost | undefined;
+  /** Follow (phase E2): scroll to a top-level block and outline it, again with each `nonce`. */
+  reveal?: RevealRequest | undefined;
 }) {
   const t = useT("bodyEditor");
   const pageSave = useContext(FocusSaveContext);
@@ -147,28 +151,7 @@ export function BodyEditor({
     [],
   );
   const labels = useBodyEditorLabels();
-  // Typed blocks (RFC-0015): the body types in the `/` menu, edited through their forms.
-  const blockTypes = useBlockTypes(siteId);
-  const enumLabel = useBlockEnumLabel();
-  const blocks = useMemo<EditorBlocks>(
-    () => ({
-      types: blockTypes.filter((b) => b.where.includes("body")),
-      enumLabel,
-      labels: {
-        properties: t("bodyEditor.blocks.properties"),
-        invalid: t("bodyEditor.blocks.invalid"),
-        unknown: t("editor.blocks.unknown", { type: "{type}" }),
-        unknownHint: t("editor.blocks.unknownHint"),
-        editSource: t("bodyEditor.editSource"),
-        item: t("editor.blocks.item", keep("n")),
-        addItem: t("editor.blocks.addItem"),
-        removeItem: t("editor.blocks.removeItem"),
-        moveUp: t("editor.blocks.moveUp"),
-        moveDown: t("editor.blocks.moveDown"),
-      },
-    }),
-    [blockTypes, enumLabel, t],
-  );
+  const blocks = useBodyBlocks(siteId);
   const ai = useAiAvailable(siteId, nodeId !== undefined && !readOnly);
   const [asking, setAsking] = useState<AiSelection | undefined>();
   const resolveSrc = useCallback((src: string) => bodyImageSrc(siteId, host, src), [siteId, host]);
@@ -217,6 +200,7 @@ export function BodyEditor({
           previewSource={previewSource}
           {...(live ? { live } : {})}
           {...(carets ? { carets } : {})}
+          {...(reveal ? { reveal } : {})}
           {...(focusSave ? { focusActions: <FocusActions save={focusSave} /> } : {})}
           {...(readOnly ? {} : { onPickImage: pickImage })}
           {...(ai ? { onAskAi: setAsking } : {})}
@@ -240,6 +224,32 @@ export function BodyEditor({
         onPick={(item) => finish({ src: `asset:${item.asset.id}` })}
       />
     </>
+  );
+}
+
+/** Typed blocks (RFC-0015): the body types in the `/` menu, edited through their forms. */
+function useBodyBlocks(siteId: string): EditorBlocks {
+  const t = useT("bodyEditor");
+  const blockTypes = useBlockTypes(siteId);
+  const enumLabel = useBlockEnumLabel();
+  return useMemo<EditorBlocks>(
+    () => ({
+      types: blockTypes.filter((b) => b.where.includes("body")),
+      enumLabel,
+      labels: {
+        properties: t("bodyEditor.blocks.properties"),
+        invalid: t("bodyEditor.blocks.invalid"),
+        unknown: t("editor.blocks.unknown", { type: "{type}" }),
+        unknownHint: t("editor.blocks.unknownHint"),
+        editSource: t("bodyEditor.editSource"),
+        item: t("editor.blocks.item", keep("n")),
+        addItem: t("editor.blocks.addItem"),
+        removeItem: t("editor.blocks.removeItem"),
+        moveUp: t("editor.blocks.moveUp"),
+        moveDown: t("editor.blocks.moveDown"),
+      },
+    }),
+    [blockTypes, enumLabel, t],
   );
 }
 

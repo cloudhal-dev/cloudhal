@@ -147,4 +147,23 @@ describe("PresenceStack", () => {
     fireEvent.click(person);
     expect(picked).toEqual([CLAUDE.id, ADA.id]);
   });
+
+  it("makes only the selectable members' chips buttons", () => {
+    const picked: string[] = [];
+    render(
+      <TooltipProvider>
+        <PresenceStack
+          members={[ADA, CLAUDE]}
+          label="Also here"
+          more={more}
+          onSelect={(m) => picked.push(m.id)}
+          selectable={(m) => m.kind === "agent"}
+        />
+      </TooltipProvider>,
+    );
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByRole("img", { name: ADA.label })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: CLAUDE.label }));
+    expect(picked).toEqual([CLAUDE.id]);
+  });
 });
