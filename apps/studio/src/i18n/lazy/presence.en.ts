@@ -143,6 +143,10 @@ export const messages = {
       toField: "Showing the {field} field, where {name} is working",
       toSection: "Showing section {n}, where {name} is working",
     },
+    seen: {
+      changed: "Changed",
+      changedHint: "Changed since you last opened it in this browser",
+    },
     patches: {
       refusedTitle: "This change wasn't applied",
       refused:

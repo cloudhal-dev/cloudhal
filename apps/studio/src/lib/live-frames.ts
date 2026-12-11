@@ -112,18 +112,32 @@ export function applyFrame(
   return { presence: next, seq: frame.seq };
 }
 
-/** `GET …/live`'s roll-up: everyone at node level, the open runs, and when to poll again. */
+/**
+ * `GET …/live`'s roll-up: everyone at node level, the open runs, when to poll again, and the
+ * site's level (as a join says it, so a polling lobby knows it too).
+ */
 export function lobbyPresence(body: unknown): {
   presence: LivePresence[];
   runs: LiveRun[];
   pollMs?: number;
+  level?: string;
 } {
-  const view = (body ?? {}) as { nodes?: unknown; runs?: unknown; pollMs?: unknown };
+  const view = (body ?? {}) as {
+    nodes?: unknown;
+    runs?: unknown;
+    pollMs?: unknown;
+    live?: unknown;
+  };
   const nodes = Array.isArray(view.nodes) ? (view.nodes as { presence?: unknown }[]) : [];
   const presence = nodes.flatMap((n) => (Array.isArray(n?.presence) ? n.presence : []));
   const runs = (Array.isArray(view.runs) ? view.runs : []).filter(
     (r): r is LiveRun => typeof (r as LiveRun | undefined)?.runId === "string",
   );
   const pollMs = typeof view.pollMs === "number" && view.pollMs >= 1_000 ? view.pollMs : undefined;
-  return { presence: presence.filter(isPresence), runs, ...(pollMs ? { pollMs } : {}) };
+  return {
+    presence: presence.filter(isPresence),
+    runs,
+    ...(pollMs ? { pollMs } : {}),
+    ...(typeof view.live === "string" ? { level: view.live } : {}),
+  };
 }
