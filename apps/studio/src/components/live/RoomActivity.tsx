@@ -4,8 +4,8 @@
  * run's **Stop** for its own person and editors and above (confirmed: it stops the run and its
  * child runs), and the node's claims, who holds what and why, with **Release** for the holder and
  * **Take over** for editors and above. Nothing below `coordination`. With `follow` (the article
- * editor, phase E2) a run's chip is its first agent with somewhere to go, and pressing it closes
- * the panel and goes there.
+ * editor, phase E2; the page editor, phase E3) a run's chip is its first agent with somewhere to
+ * go, and pressing it closes the panel and goes there.
  */
 import type { LiveClaim, LivePresence } from "@cloudhal/core-contracts";
 import {
@@ -24,7 +24,7 @@ import type { LiveRoomState } from "../../lib/use-live.ts";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { useMe } from "../useMe.ts";
 import { coordinating, editorOrAbove, mayStop, scopeText } from "./live-words.ts";
-import type { Follow } from "./useFollow.ts";
+import type { FollowChips } from "./useFollow.ts";
 import { useStopRun, useTakeOver } from "./useLiveControls.ts";
 import { followMemberOf, memberOf, type PresenceT, usePresenceWords } from "./usePresenceWords.ts";
 
@@ -33,7 +33,7 @@ export function RoomActivity({
   follow,
 }: {
   room: LiveRoomState;
-  follow?: Follow | undefined;
+  follow?: FollowChips | undefined;
 }) {
   const self = useMe().data?.actor.id;
   if (!coordinating(room) || self === undefined) return null;
@@ -50,7 +50,7 @@ function RoomActivityShown({
 }: {
   room: LiveRoomState;
   self: string;
-  follow: Follow | undefined;
+  follow: FollowChips | undefined;
 }) {
   const { t } = usePresenceWords();
   const [open, setOpen] = useState(false);
@@ -123,7 +123,7 @@ function RoomActivityShown({
 }
 
 /** The agent a run's chip shows: with Follow on, the first one with somewhere to go. */
-function leadAgent(run: RunRow, follow: Follow | undefined) {
+function leadAgent(run: RunRow, follow: FollowChips | undefined) {
   const going = follow?.on ? run.agents.find((p) => follow.target(p.actor.id)) : undefined;
   return going ?? run.agents[0];
 }
@@ -135,7 +135,7 @@ function RunChip({
   onFollow,
 }: {
   agent: LivePresence;
-  follow: Follow | undefined;
+  follow: FollowChips | undefined;
   onFollow: (actorId: string) => void;
 }) {
   const { t } = usePresenceWords();
@@ -160,7 +160,7 @@ function RunItem({
   onStop,
 }: {
   run: RunRow;
-  follow: Follow | undefined;
+  follow: FollowChips | undefined;
   onFollow: (actorId: string) => void;
   onStop: () => void;
 }) {

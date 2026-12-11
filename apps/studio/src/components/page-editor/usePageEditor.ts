@@ -1,7 +1,8 @@
 /**
  * The page editor's data: the page and site, the draft, locks and gates, and its mutations. While
  * the site coordinates, the title, SEO and sections go through the page's live room (`doc`,
- * RFC-0058 §4); a save then carries the rest.
+ * RFC-0058 §4); a save then carries the rest. From `presence` the header's agent chips go where
+ * the agent works on the page (`follow`, phase E3).
  */
 import type { Page } from "@cloudhal/core-contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,6 +25,7 @@ import { useToast } from "../Toast.ts";
 import { useSavedToast } from "../useLiveSite.ts";
 import { useGate, useSelf } from "../useMe.ts";
 import { duplicateOf } from "./sections.ts";
+import { usePageFollow } from "./usePageFollow.ts";
 
 export function usePageEditor(siteId: string, pageId: string) {
   // RFC-0058 §8: the page's live room, for the header's presence and the form's focus.
@@ -77,6 +79,7 @@ export function usePageEditor(siteId: string, pageId: string) {
   // RFC-0058 §6 (C6b): agents' page proposals, marked in place and decided per part.
   const proposals = usePageProposals({ siteId, pageId, room: live.room, stored: query.data });
   const marks = useMarkContext({ proposals, room: live.room, stored: query.data, blockTitle });
+  const follow = usePageFollow({ room: live.room, sections: draft?.sections });
   const save = useMutation({
     mutationFn: async (page: Page) => api.pages.update(await doc.prepare(cleanSeo(page))),
     onSuccess: async (saved) => {
@@ -138,6 +141,7 @@ export function usePageEditor(siteId: string, pageId: string) {
     remove,
     proposals,
     marks,
+    follow,
   };
 }
 

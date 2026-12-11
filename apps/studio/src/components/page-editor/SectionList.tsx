@@ -1,4 +1,8 @@
-/** The page's sections: count, the add menu, and one card per section with move and remove. */
+/**
+ * The page's sections: count, the add menu, and one card per section with move and remove. Follow
+ * (RFC-0058 phase E3, `usePageFollow`) watches the section editors under the list and hands a
+ * reveal request to the one section it follows.
+ */
 import type { Page, Section } from "@cloudhal/core-contracts";
 import {
   Badge,
@@ -78,7 +82,7 @@ export function SectionList({
   );
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4" ref={ed.follow.sectionsRef}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="flex items-center gap-2">
           <Text variant="heading" as="h2">
@@ -106,6 +110,7 @@ export function SectionList({
           return (
             <SectionCard
               key={s.id}
+              id={`section-${s.id}`}
               as="h3"
               title={sectionTitle(s)}
               icon={<KindIcon size={16} />}
@@ -149,6 +154,7 @@ export function SectionList({
                   readOnly={readOnly}
                   queryIssues={sectionQueryIssues(ed.save.error, i)}
                   marks={componentMarks(ed, s)}
+                  reveal={ed.follow.revealFor(s.id)}
                 />
               </div>
               {s.kind === "richText" && s.format === "markdown" && (

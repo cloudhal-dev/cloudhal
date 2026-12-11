@@ -47,7 +47,8 @@ export interface FollowInput {
 /** People are never followed; agents (and automations' agents, `system`) are. */
 const followable = (p: LivePresence) => p.actor.kind !== "human";
 
-const entriesOf = (actorId: string, presence: readonly LivePresence[]) =>
+/** The agent's presence entries (none for a person, or for someone gone). */
+export const entriesOf = (actorId: string, presence: readonly LivePresence[]) =>
   presence.filter((p) => p.actor.id === actorId && followable(p));
 
 /** The block ids the agent may be in, in the order of the rules (1–3), without repeats. */
@@ -69,7 +70,7 @@ export function blockCandidates(actorId: string, input: FollowInput): string[] {
 }
 
 /** The agent's stamped blocks, the latest change first (an undated one after every dated one). */
-function stampedBy(actorId: string, blocks: readonly BodyBlock[] | undefined): string[] {
+export function stampedBy(actorId: string, blocks: readonly BodyBlock[] | undefined): string[] {
   const mine = (blocks ?? [])
     .map((b, i) => ({ id: b.id, by: b.by, time: b.at ? Date.parse(b.at) : Number.NaN, i }))
     .filter((b) => b.by?.id === actorId && b.by.kind !== "human");
@@ -82,8 +83,14 @@ function stampedBy(actorId: string, blocks: readonly BodyBlock[] | undefined): s
   return mine.map((b) => b.id);
 }
 
-/** How the editor finds block `id`, or `undefined` when it cannot. */
-function placeOf(id: string, input: FollowInput): FollowTarget | undefined {
+/**
+ * How the editor finds block `id` of the stored index `blocks`, or `undefined` when it cannot (the
+ * page editor asks it once per rich-text section, phase E3).
+ */
+export function placeOf(
+  id: string,
+  input: Pick<FollowInput, "blocks" | "editor" | "live">,
+): FollowTarget | undefined {
   const { editor, blocks } = input;
   if (!editor || editor.mode !== "rich") return undefined;
   const index = blocks?.findIndex((b) => b.id === id) ?? -1;
