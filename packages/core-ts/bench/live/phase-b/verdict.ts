@@ -18,6 +18,7 @@
  *   within one job (`../bistability.ts`).
  * Latency reported instead of judged is printed by `latencyNotes`.
  */
+import { statusSummary } from "../swarm-errors.ts";
 
 /** §6a.9: people's p95 op latency limit, and the longest a person may wait for a batch. */
 export const PERSON_P95_MS = 150;
@@ -96,7 +97,11 @@ function crowdProblems(name: string, v: Record<string, unknown>, o: VerdictOptio
     out.push(`${name}: ${LATENCY_FAILURE} ${p95} ms`);
   const wait = Number((v.crowd as { maxBatchWaitMs?: number } | undefined)?.maxBatchWaitMs);
   if (!(wait < BATCH_WAIT_MS)) out.push(`${name}: a person waited ${wait} ms for a batch`);
-  if (Number(v.errors) > 0) out.push(`${name}: ${v.errors} errors`);
+  if (Number(v.errors) > 0) {
+    // crowd40 is a `swarm()` row: its errors carry the histogram (#698).
+    const by = statusSummary(v.errorStatuses);
+    out.push(`${name}: ${v.errors} errors${by ? ` (${by})` : ""}`);
+  }
   return out;
 }
 

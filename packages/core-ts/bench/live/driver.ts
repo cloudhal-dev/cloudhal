@@ -7,6 +7,7 @@ import { Node as PMNode } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
 import { CommitClient } from "../../src/body-doc/collab/client.ts";
 import { bodySchema } from "../../src/body-doc/index.ts";
+import { CallErrors, classifyStatus, statusSummary } from "./swarm-errors.ts";
 
 export interface Targets {
   a: string;
@@ -293,7 +294,7 @@ export async function swarm(t: Targets, o: SwarmOptions) {
   const until = performance.now() + seconds * 1000;
   const agentLatency: number[] = [];
   let slowDowns = 0;
-  let errors = 0;
+  const errors = new CallErrors();
   const agent = async (n: number) => {
     let calls = 0;
     const period = 1000 / (o.callsPerSecond ?? 1);
@@ -309,11 +310,13 @@ export async function swarm(t: Targets, o: SwarmOptions) {
           method: "POST",
           body: JSON.stringify({ ops, clientId: `a${n}`, batchId: `a${n}:${calls++}` }),
         });
-        await res.arrayBuffer();
-        if (res.status === 429) slowDowns++;
-        else if (!res.ok) errors++;
-      } catch {
-        errors++;
+        const body = await res.arrayBuffer();
+        const outcome = classifyStatus(res.status);
+        if (outcome === "slowDown") slowDowns++;
+        else if (outcome === "error")
+          errors.status(res.status, new TextDecoder().decode(body.slice(0, 1024)));
+      } catch (error) {
+        errors.thrown(error);
       }
       agentLatency.push(performance.now() - began);
       await sleep(Math.max(0, period - (performance.now() - began)));
@@ -369,7 +372,7 @@ export async function swarm(t: Targets, o: SwarmOptions) {
     driverCores: Math.round(((used.user + used.system) / 1e6 / elapsed) * 100) / 100,
     refused: people.reduce((n, p) => n + p.client.stats.refused, 0),
     slowDowns,
-    errors,
+    ...errors.report(),
     ...(o.hot ? { crowd: crowdNumbers(people, waiting) } : {}),
   };
 }
@@ -426,6 +429,18 @@ export function notes(report: Record<string, unknown>): string[] {
  * What fails a run: a swarm whose people did not converge or whose calls errored, and a handoff
  * that lost or duplicated a saved word or did not converge. Measurements (latencies, the 2 MB
  * write) are reported, not judged.
+ *
+ * A swarm's `errors` are agent calls that answered neither 2xx nor 429, or whose `fetch` threw;
+ * `errorStatuses` and `errorMessages` say which (`swarm-errors.ts`, #698). All of them are judged,
+ * because the probe room has no overload answer by design: its `/agent` path answers 200 for
+ * every batch, a `resync` included, and never queues or sheds a call. Any other status comes from
+ * an exception: a 500 from workerd, or from Miniflare's error page, for an exception in the
+ * Worker or the room; a 503 from workerd's HTTP server only if the runtime itself raised an
+ * `OVERLOADED` exception (none of the probe's code does). A 429 would be the room asking an agent
+ * to slow down: reported as `slowDowns`, like people's `refused` steps, not judged. A thrown
+ * `fetch` is the driver's side of the socket; it stays judged until its recorded cause is shown
+ * to be the harness's and fixed there. The driver sets no timeout of its own (Node's defaults:
+ * 10 s to connect, 300 s for headers), so a slow runner cannot turn a slow answer into an error.
  */
 export function problems(report: Record<string, unknown>): string[] {
   const out: string[] = [];
@@ -437,7 +452,10 @@ export function problems(report: Record<string, unknown>): string[] {
       if ("error" in v) out.push(`${name}: ${String(v.error)}`);
       else if (gated && !full(v.converged)) out.push(`${name}: converged ${String(v.converged)}`);
     }
-    if (name.startsWith("swarm") && Number(v.errors) > 0) out.push(`${name}: ${v.errors} errors`);
+    if (name.startsWith("swarm") && Number(v.errors) > 0) {
+      const by = statusSummary(v.errorStatuses);
+      out.push(`${name}: ${v.errors} errors${by ? ` (${by})` : ""}`);
+    }
     if (name === "handoff" && (Number(v.lostSaved) > 0 || Number(v.duplicated) > 0))
       out.push(`handoff: ${v.lostSaved} saved words lost, ${v.duplicated} duplicated`);
   }
