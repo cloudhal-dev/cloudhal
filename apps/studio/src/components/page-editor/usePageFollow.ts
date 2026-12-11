@@ -53,16 +53,25 @@ export function pageFieldElement(root: ParentNode, name: string): HTMLElement | 
   return first instanceof HTMLElement ? first : undefined;
 }
 
+/**
+ * Moves focus to the heading of the section card `el` is in (or is), without a second scroll.
+ * "Changed since your last visit" (E6) goes to a section the same way.
+ */
+export function focusSectionHeading(el: HTMLElement): void {
+  // A section's `SectionCard` is labelled by its heading.
+  const card = el.matches("[aria-labelledby]") ? el : el.closest("[aria-labelledby]");
+  const heading = card?.querySelector("h2, h3");
+  if (!(heading instanceof HTMLElement)) return;
+  if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+  heading.focus({ preventScroll: true });
+}
+
 /** Scrolls section `n` into view and moves focus to its card's heading. */
 function goToSection(n: number): void {
   const wrapper = document.querySelector(`[data-live-pointer="/sections/${n}"]`);
   if (!(wrapper instanceof HTMLElement)) return;
   scrollToField(wrapper);
-  // The wrapper sits in the section's `SectionCard`, which is labelled by its heading.
-  const heading = wrapper.closest("[aria-labelledby]")?.querySelector("h2, h3");
-  if (!(heading instanceof HTMLElement)) return;
-  if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
-  heading.focus({ preventScroll: true });
+  focusSectionHeading(wrapper);
 }
 
 const sameShapes = (a: readonly unknown[], b: readonly unknown[]) =>

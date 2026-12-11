@@ -8,6 +8,9 @@
  *   12 hex characters of `BodyBlock.hash`; `title`, `summary`, `fields.<key>` → `valueHash`
  *   (`./live-hash.ts`); a page's section id → the first 12 hex characters of the section's
  *   `valueHash`, plus `p:title` and `p:seo`. An entry whose body has no block index has `body`.
+ *   A page's marker also has `page` (phase E6, optional; markers written before it have none):
+ *   what names each section once it is gone, its rich-text sections' block hashes and its SEO by
+ *   key, so the page editor can name removed sections and mark blocks and SEO fields.
  * - `diffMarker` names the parts changed, added and removed since, and who changed a body block
  *   (its `by`) when that is not the person looking.
  * - `seenStore` keeps markers per person, site and node in `localStorage` (or what a test passes):
@@ -19,6 +22,9 @@
  */
 import type { Actor, BodyBlock, ContentEntry, Page } from "@cloudhal/core-contracts";
 import { valueHash } from "./live-hash.ts";
+import { type PageDetail, pageDetail, readPageDetail } from "./seen-page.ts";
+
+export type { PageDetail, SeenSectionName } from "./seen-page.ts";
 
 /** The stored format; a marker or index of another `v` is dropped. */
 export const SEEN_VERSION = 1;
@@ -39,6 +45,8 @@ export interface SeenMarker {
   parts: Record<string, string>;
   /** The body was too big for block hashes: its blocks are compared by `at` against `updatedAt`. */
   bodyByTime?: true;
+  /** A page's details (phase E6): section names, rich-text block hashes, SEO by key. */
+  page?: PageDetail;
 }
 
 export interface SeenDiff {
@@ -90,7 +98,10 @@ async function pageParts(page: Page): Promise<Record<string, string>> {
 export async function buildMarker(node: SeenNode): Promise<SeenMarker> {
   const big = (blocksOf(node)?.length ?? 0) > BIG_BODY;
   const parts = isPage(node) ? await pageParts(node) : await entryParts(node, big);
-  return { rev: node.rev, updatedAt: node.updatedAt, parts, ...(big ? { bodyByTime: true } : {}) };
+  const marker: SeenMarker = { rev: node.rev, updatedAt: node.updatedAt, parts };
+  if (big) marker.bodyByTime = true;
+  if (isPage(node)) marker.page = await pageDetail(node, BIG_BODY);
+  return marker;
 }
 
 /** An entry's parts that are not body blocks (block ids are `blk_…`, RFC-0014). */
@@ -261,11 +272,13 @@ export function seenStore(
       try {
         const m: unknown = JSON.parse(raw);
         if (!isMarker(m)) return undefined;
+        const page = readPageDetail(m.page);
         return {
           rev: m.rev,
           updatedAt: m.updatedAt,
           parts: m.parts,
           ...(m.bodyByTime ? { bodyByTime: true } : {}),
+          ...(page ? { page } : {}),
         };
       } catch {
         return undefined;

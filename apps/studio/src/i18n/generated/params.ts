@@ -713,7 +713,12 @@ export interface MessageParams {
   "presence.runs.title": { count: number; label: string | number };
   "presence.seen.by": { names: string | number };
   "presence.seen.counts": { parts: "blocks" | "fields" | "both"; blocks: number; fields: number };
+  "presence.seen.pageCounts": { parts: "sections" | "fields" | "both"; sections: number; fields: number };
   "presence.seen.removed": { count: number };
+  "presence.seen.sectionNamed": { kind: string | number; text: string | number };
+  "presence.seen.sectionsNew": { count: number };
+  "presence.seen.sectionsRemoved": { count: number; names: string | number };
+  "presence.seen.sectionsRemovedCount": { count: number };
   "presence.seen.titleWhen": { when: string | number };
   "presence.work.cancelLabel": { intent: string | number };
   "presence.work.heldBy": { name: string | number };
