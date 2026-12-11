@@ -1,5 +1,54 @@
 # @cloudhal/cloudflare
 
+## 0.15.0
+
+### Minor Changes
+
+- c5adfb1: RFC-0058 phase D6: others' carets in a live body, filtered by viewport. A room now keeps a view of its presence per person: someone whose presence names a `viewport` gets full carets (`at.range`) only for people in those blocks and the ten nearest (`NEAREST_CARETS`), and everyone else as their block (`at.block`, filled in from the caret's position), which Studio counts per block; a person with no viewport, a viewport naming blocks the body does not have, or a room with no live body gets every caret as before. In a live body each person gets at most one presence batch every 100 ms (ten a second), on Node and on workerd; a room with no live body keeps its 50 ms batch. No contract change: the room reuses `presence.viewport`, `at.block` and `at.range`. `@cloudhal/core-ts/live` exports `PresenceViews`, `BlockPlaces` and `NEAREST_CARETS`, and `PresenceRoom.flush()` returns each connection's own presence frames as `views`; `@cloudhal/core-ts/body-doc` exports `blockPlaces`, and `@cloudhal/mcp-server`'s `RoomBody` its `places()`. Studio's body editor draws others' carets and selections in their colours, an outline on a block an agent works in, a heat strip per block and a gutter of who is in which block.
+- 84c1d08: RFC-0058 §4 (#619): people with own-only rights write live. The `/live` join gives `edit` access to a person holding `content:write:own`, or `content:draft:own`, on an article REST's entry writer would let them update (`checkEntryLimit`: theirs, and under `content:draft:own` never published and still a draft or in review), with a grant naming the article's author as the join judged it (`LiveOwnGrant`, signed in the `Cloudhal-Actor` header and kept in the socket's attachment on Cloudflare). Pages, menus, terms, the site, someone else's article and a published one under `content:draft:own` still view; agents are unchanged. The room checks every write under a grant against the article it holds as the write applies (`ownRefusal` in `@cloudhal/mcp-server/live-room`): field sets and body steps inside the room's queue, claim frames (`claim`, `release`, `takeover`, `stop`) before the coordination takes them (`ownClaimRefusal`), and a page `patch` never carries one. A refused write answers `rejected` with REST's code (`not_own`, `draft_only`), then `notice {code: "rejoin"}`, and closes the connection (1012), so Studio joins again, as a viewer once the article is no longer theirs. No contract change. `@cloudhal/core-ts/live` exports `LiveOwnGrant`, `isOwnGrant` and `ownGrantOf`; `@cloudhal/api`'s `accessOf` is now `admissionOf(c, ref)` (async, `{access, own?}`), and `LiveJoin` carries `own`.
+- 8ac9694: The snapshot tree backfill, phase 1b-2 of RFC-0059 (#684).
+  
+  `backfillSnapshotTrees` gives a tree to every snapshot written before trees. Within a site it works newest first. The first row it converts switches that site's new writes to trees. Each later row reuses the tree done just before it.
+  
+  Every node ref in a tree records the size of the body it points to. The backfill gets that size from:
+  - the base tree;
+  - the working copy;
+  - the stored body's size, read with a blob `head` call.
+  
+  `head` calls are budgeted, since each one is a subrequest. When a run stops part-way, the sizes it learned are kept in `snapshot_hash_bytes` (migration `0044_snapshot_hash_bytes`). That table is emptied once a site is done.
+  
+  Rows whose body has no node list are set aside, so the backfill never picks them again.
+  
+  Where it runs:
+  - **Cloudflare:** the admin Worker's `snapshots.trees` system job, every five minutes. On Workers Free it does about two rows per run within 20 statements; on Paid, up to 200 rows.
+  - **Self-host:** the same job, on workerd's cron.
+  - **`cloudhal studio`:** in the background at start, with no limit.
+  - **Bundle import:** it builds the added snapshots' trees, using the bundle's own bodies for the sizes. Import also records the added snapshots' `node_history` against their parents.
+
+### Patch Changes
+
+- ad4e395: RFC-0058 (#627): a page room tells its people when it files a page proposal. `LiveNotice` gains `proposal_filed {proposalId, by}`, and the `notice` frame gains an optional `proposalId`. Both are additive. When a room files an agent's `patch_draft` as a page proposal, or adds it to the run's branch on the page, the room's next batch carries the notice to everyone in the room, on Node and on workerd. Listeners never hear it, and the agent still gets `downgraded_to_proposal` in its reply. `@cloudhal/mcp-server/live-room` exports `roomFrames`, the batch's frames from the room's writes, which both runtimes now send, and `proposalFrames`. Studio's page editor asks for the page's proposals again as soon as the notice arrives. Its poll is now a 60 s fallback instead of 20 s.
+- Updated dependencies [e25a5d2]
+- Updated dependencies [f9e2b98]
+- Updated dependencies [c5adfb1]
+- Updated dependencies [84c1d08]
+- Updated dependencies [ad4e395]
+- Updated dependencies [b1cef23]
+- Updated dependencies [4dedce6]
+- Updated dependencies [71e5c84]
+- Updated dependencies [8ac9694]
+- Updated dependencies [e3b28af]
+  - @cloudhal/api@0.15.0
+  - @cloudhal/mcp-server@0.15.0
+  - @cloudhal/core-ts@0.15.0
+  - @cloudhal/core-contracts@0.15.0
+  - @cloudhal/storage@0.15.0
+  - @cloudhal/comments@0.15.0
+  - @cloudhal/forms@0.15.0
+  - @cloudhal/agent-runtime@0.15.0
+  - @cloudhal/analytics@0.15.0
+  - @cloudhal/schedules@0.15.0
+
 ## 0.14.0
 
 ### Minor Changes

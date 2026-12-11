@@ -1,5 +1,80 @@
 # @cloudhal/core-ts
 
+## 0.15.0
+
+### Minor Changes
+
+- c5adfb1: RFC-0058 phase D6: others' carets in a live body, filtered by viewport. A room now keeps a view of its presence per person: someone whose presence names a `viewport` gets full carets (`at.range`) only for people in those blocks and the ten nearest (`NEAREST_CARETS`), and everyone else as their block (`at.block`, filled in from the caret's position), which Studio counts per block; a person with no viewport, a viewport naming blocks the body does not have, or a room with no live body gets every caret as before. In a live body each person gets at most one presence batch every 100 ms (ten a second), on Node and on workerd; a room with no live body keeps its 50 ms batch. No contract change: the room reuses `presence.viewport`, `at.block` and `at.range`. `@cloudhal/core-ts/live` exports `PresenceViews`, `BlockPlaces` and `NEAREST_CARETS`, and `PresenceRoom.flush()` returns each connection's own presence frames as `views`; `@cloudhal/core-ts/body-doc` exports `blockPlaces`, and `@cloudhal/mcp-server`'s `RoomBody` its `places()`. Studio's body editor draws others' carets and selections in their colours, an outline on a block an agent works in, a heat strip per block and a gutter of who is in which block.
+- 84c1d08: RFC-0058 §4 (#619): people with own-only rights write live. The `/live` join gives `edit` access to a person holding `content:write:own`, or `content:draft:own`, on an article REST's entry writer would let them update (`checkEntryLimit`: theirs, and under `content:draft:own` never published and still a draft or in review), with a grant naming the article's author as the join judged it (`LiveOwnGrant`, signed in the `Cloudhal-Actor` header and kept in the socket's attachment on Cloudflare). Pages, menus, terms, the site, someone else's article and a published one under `content:draft:own` still view; agents are unchanged. The room checks every write under a grant against the article it holds as the write applies (`ownRefusal` in `@cloudhal/mcp-server/live-room`): field sets and body steps inside the room's queue, claim frames (`claim`, `release`, `takeover`, `stop`) before the coordination takes them (`ownClaimRefusal`), and a page `patch` never carries one. A refused write answers `rejected` with REST's code (`not_own`, `draft_only`), then `notice {code: "rejoin"}`, and closes the connection (1012), so Studio joins again, as a viewer once the article is no longer theirs. No contract change. `@cloudhal/core-ts/live` exports `LiveOwnGrant`, `isOwnGrant` and `ownGrantOf`; `@cloudhal/api`'s `accessOf` is now `admissionOf(c, ref)` (async, `{access, own?}`), and `LiveJoin` carries `own`.
+- 4dedce6: The Snapshot contract now has two versions, phase 1c-1 of RFC-0059 (#688).
+  
+  `snapshot.schema.json` is a `oneOf` on `schemaVersion`:
+  - `1` is today's shape, with `nodes` inline.
+  - `2` names the node refs by a tree, `refs: { format: "tree/1", root, count, bytes }`, and can carry `squashedInto`.
+  
+  `reason` and `label` are now the shared `SnapshotReason` and `SnapshotLabel`. The generated type `Snapshot` is `SnapshotV1 | SnapshotV2`. Code that reads `nodes` narrows on `schemaVersion` or uses `SnapshotV1`. Rust gets an untagged `Snapshot` enum.
+  
+  `snapshotV1ToV2` (core-ts) is the first forward migration. It builds the tree with the format the store writes, and refuses a ref whose body size it was not given.
+  
+  **Nothing writes or serves version 2 yet.** The store, the REST API, MCP and archives still produce version 1. So this release changes no stored data, and rolling back past it is safe (RFC-0046 §8).
+  
+  Version 2 starts in 1c-2 (REST and MCP headers) and 1c-3 (archives `@2`). That opens RFC-0059's one-minor window for version 1 responses.
+- 71e5c84: Snapshot reads by what the caller needs (RFC-0059 phase 1a, #671). `store.snapshotRefs` (`SnapshotRefs`) has these methods:
+  - `header(id)` and `headerOf(siteId, id)`: the snapshot without its node refs.
+  - `headers(siteId, { reason, runId, releaseId, migration, migrationId, limit })`: newest first, filtered on indexed columns.
+  - `ref(id, nodeId)`: one ref.
+  - `refs(id, { kinds, ids })`: all refs, or the matching ones.
+  - `diff(fromId, toId)`: the refs one snapshot adds, removes or changes against another.
+  
+  SQLite picks the asked part out of the stored snapshot, so the rest is never sent back or parsed. Callers that only checked that a snapshot exists, needed one node, or filtered on metadata now use these methods. This covers the entry writers' live-version check, publish and rollback, the hold checks, the expiry check, broken blocks, and the REST, MCP and form-publish checks.
+  
+  Migration `0042_snapshot_columns` adds virtual generated columns over the snapshot body, with indexes: `reason`, `run_id`, `release_id`, `migration` and `migration_id`. There is no backfill. Release recovery and the tags, media and field-operation reverts now find their snapshots by index. Before, they scanned every snapshot body or read up to 1,000 whole snapshots. `getSnapshot`, `latestSnapshot` and `listSnapshots` are unchanged.
+- 8ac9694: The snapshot tree backfill, phase 1b-2 of RFC-0059 (#684).
+  
+  `backfillSnapshotTrees` gives a tree to every snapshot written before trees. Within a site it works newest first. The first row it converts switches that site's new writes to trees. Each later row reuses the tree done just before it.
+  
+  Every node ref in a tree records the size of the body it points to. The backfill gets that size from:
+  - the base tree;
+  - the working copy;
+  - the stored body's size, read with a blob `head` call.
+  
+  `head` calls are budgeted, since each one is a subrequest. When a run stops part-way, the sizes it learned are kept in `snapshot_hash_bytes` (migration `0044_snapshot_hash_bytes`). That table is emptied once a site is done.
+  
+  Rows whose body has no node list are set aside, so the backfill never picks them again.
+  
+  Where it runs:
+  - **Cloudflare:** the admin Worker's `snapshots.trees` system job, every five minutes. On Workers Free it does about two rows per run within 20 statements; on Paid, up to 200 rows.
+  - **Self-host:** the same job, on workerd's cron.
+  - **`cloudhal studio`:** in the background at start, with no limit.
+  - **Bundle import:** it builds the added snapshots' trees, using the bundle's own bodies for the sizes. Import also records the added snapshots' `node_history` against their parents.
+- e3b28af: Snapshot ref trees, phase 1b-1 of RFC-0059 (#672).
+  
+  Migration `0043_snapshot_trees` adds the `snapshot_buckets` table and four columns on `snapshots`: `root`, `tree`, `node_count` and `body_bytes`.
+  
+  **What a tree is.** A snapshot's refs are split into up to 256 buckets. A node's bucket is the first byte of the SHA-256 of its id. Each bucket also records the byte length of every node it holds. A bucket with more than 4,096 refs splits by the second byte. The manifest is stored in the snapshot row, and its SHA-256 is the snapshot's root.
+  
+  **Who writes trees.** `SnapshotEngine.create` and release apply now write a tree along with the inline `nodes` list. An edit writes only the buckets it changes. Release apply also records `node_history`.
+  
+  **Which snapshots get one.** A snapshot gets a tree when its parent has one, or when it has no parent. A site whose latest snapshot predates trees keeps writing rows without one until the backfill (1b-2) reaches it.
+  
+  **Reads.** `snapshotRefs.ref`, `refs` and `diff` read the tree when there is one. A single ref then reads one bucket. The new `snapshotRefs.treeRefs` returns refs with their byte counts.
+  
+  **Unchanged.** Every row still carries `nodes` in `body`. Readers from the previous release, and a rollback to it, keep working. Snapshot contracts are unchanged.
+
+### Patch Changes
+
+- f9e2b98: Term merges, term retirements (a rejected proposed term included) and the tags-to-terms migration now tell live rooms about the entries they rewrite. Before the change, the store asks the rooms of those entries, the same way a page or entry save does. After it commits, rooms holding a changed entry get a `changed` frame and keep their unsaved edits on top. Before this, such a room kept showing its old draft until its next save, which then failed with a 409. A slow room never fails or holds up the write. Applying a scheduled release writes no page or entry draft, so it has nothing to tell.
+- ad4e395: RFC-0058 (#627): a page room tells its people when it files a page proposal. `LiveNotice` gains `proposal_filed {proposalId, by}`, and the `notice` frame gains an optional `proposalId`. Both are additive. When a room files an agent's `patch_draft` as a page proposal, or adds it to the run's branch on the page, the room's next batch carries the notice to everyone in the room, on Node and on workerd. Listeners never hear it, and the agent still gets `downgraded_to_proposal` in its reply. `@cloudhal/mcp-server/live-room` exports `roomFrames`, the batch's frames from the room's writes, which both runtimes now send, and `proposalFrames`. Studio's page editor asks for the page's proposals again as soon as the notice arrives. Its poll is now a 60 s fallback instead of 20 s.
+- b1cef23: RFC-0058 §6 (#626): deciding a page proposal is a compare-and-swap on its status. Accepting writes the page only while the proposal is still `open`, checked in the page's own CAS statement, and the decision follows in the same `batch()`; so of two people accepting at once, or an accept racing a reject, one decision applies and the other applies nothing. The loser, and any decision on a proposal that is no longer open, gets `ProposalError` code `proposal_decided` (409 `proposal_decided` from `/api/sites/:siteId/page-proposals/:id/accept|reject`; before, a decided page proposal answered `not_open`, and an accept that lost to a reject could still have written the page). `NodeWriteOptions.guard` is the new hook: a condition a page or entry write's own CAS also requires. Studio words `proposal_decided` and asks the proposal list again.
+- Updated dependencies [ad4e395]
+- Updated dependencies [4dedce6]
+- Updated dependencies [71e5c84]
+- Updated dependencies [8ac9694]
+- Updated dependencies [e3b28af]
+  - @cloudhal/core-contracts@0.15.0
+  - @cloudhal/storage@0.15.0
+  - @cloudhal/schedules@0.15.0
+
 ## 0.14.0
 
 ### Minor Changes

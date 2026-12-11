@@ -1,5 +1,53 @@
 # @cloudhal/cli
 
+## 0.15.0
+
+### Patch Changes
+
+- f8fccdb: New projects and `cloudhal upgrade` now take Astro 7.5.0, `@astrojs/cloudflare` 14.4.11 and wrangler 4.171.1. Astro 7.5 renders pages with many components faster, and its build output no longer holds absolute paths from the build machine. Images are unchanged: Cloudhal serves its own media through Cloudflare image transformations and doesn't use Astro's image service.
+- ad4e395: RFC-0058 (#627): a page room tells its people when it files a page proposal. `LiveNotice` gains `proposal_filed {proposalId, by}`, and the `notice` frame gains an optional `proposalId`. Both are additive. When a room files an agent's `patch_draft` as a page proposal, or adds it to the run's branch on the page, the room's next batch carries the notice to everyone in the room, on Node and on workerd. Listeners never hear it, and the agent still gets `downgraded_to_proposal` in its reply. `@cloudhal/mcp-server/live-room` exports `roomFrames`, the batch's frames from the room's writes, which both runtimes now send, and `proposalFrames`. Studio's page editor asks for the page's proposals again as soon as the notice arrives. Its poll is now a 60 s fallback instead of 20 s.
+- 8ac9694: The snapshot tree backfill, phase 1b-2 of RFC-0059 (#684).
+  
+  `backfillSnapshotTrees` gives a tree to every snapshot written before trees. Within a site it works newest first. The first row it converts switches that site's new writes to trees. Each later row reuses the tree done just before it.
+  
+  Every node ref in a tree records the size of the body it points to. The backfill gets that size from:
+  - the base tree;
+  - the working copy;
+  - the stored body's size, read with a blob `head` call.
+  
+  `head` calls are budgeted, since each one is a subrequest. When a run stops part-way, the sizes it learned are kept in `snapshot_hash_bytes` (migration `0044_snapshot_hash_bytes`). That table is emptied once a site is done.
+  
+  Rows whose body has no node list are set aside, so the backfill never picks them again.
+  
+  Where it runs:
+  - **Cloudflare:** the admin Worker's `snapshots.trees` system job, every five minutes. On Workers Free it does about two rows per run within 20 statements; on Paid, up to 200 rows.
+  - **Self-host:** the same job, on workerd's cron.
+  - **`cloudhal studio`:** in the background at start, with no limit.
+  - **Bundle import:** it builds the added snapshots' trees, using the bundle's own bodies for the sizes. Import also records the added snapshots' `node_history` against their parents.
+- Updated dependencies [e25a5d2]
+- Updated dependencies [f9e2b98]
+- Updated dependencies [c5adfb1]
+- Updated dependencies [84c1d08]
+- Updated dependencies [ad4e395]
+- Updated dependencies [b1cef23]
+- Updated dependencies [4dedce6]
+- Updated dependencies [71e5c84]
+- Updated dependencies [8ac9694]
+- Updated dependencies [e3b28af]
+  - @cloudhal/api@0.15.0
+  - @cloudhal/mcp-server@0.15.0
+  - @cloudhal/core-ts@0.15.0
+  - @cloudhal/cloudflare@0.15.0
+  - @cloudhal/core-contracts@0.15.0
+  - @cloudhal/storage@0.15.0
+  - @cloudhal/astro-renderer@0.15.0
+  - @cloudhal/comments@0.15.0
+  - @cloudhal/forms@0.15.0
+  - @cloudhal/agent-runtime@0.15.0
+  - @cloudhal/analytics@0.15.0
+  - @cloudhal/release-verify@0.15.0
+  - @cloudhal/schedules@0.15.0
+
 ## 0.14.0
 
 ### Minor Changes
