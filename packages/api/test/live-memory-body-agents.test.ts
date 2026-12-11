@@ -112,7 +112,7 @@ async function setup() {
   };
   const store = new SiteGraphStore(options);
   const site = await seedStarterSite(store, { name: "Node", slug: "node-body-agents" });
-  // `bodies` is not selectable before D7: stored as a later release would store it.
+  // The site at `bodies`, its settings row written directly.
   await sql.run(
     "INSERT INTO live_settings (site_id, live, max_agents, rev, updated_at, updated_by) VALUES (?, 'bodies', 50, 1, ?, ?)",
     [site.id, new Date().toISOString(), OLIVE],

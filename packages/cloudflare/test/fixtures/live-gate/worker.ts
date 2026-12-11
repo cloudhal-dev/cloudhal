@@ -76,7 +76,7 @@ async function seedBody(env: Env, request: Request): Promise<Response> {
   const { sql, store } = storeOf(env);
   await migrate(sql, migrations);
   const site = await seedStarterSite(store, { name: "Gate D", slug: `gate-d-${Date.now()}` });
-  // `bodies` is not selectable before D7.
+  // The site at `bodies`, its settings row written directly.
   await sql.run(
     "INSERT INTO live_settings (site_id, live, max_agents, rev, updated_at, updated_by) VALUES (?, 'bodies', 50, 1, ?, ?)",
     [site.id, new Date().toISOString(), OWNER],

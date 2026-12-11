@@ -2,9 +2,10 @@
  * RFC-0058 §11: a site's `live` setting, how much of the live workspace it has. The levels follow
  * the rollout and each includes the ones before it: `off` (today's behaviour, the default),
  * `presence` (phase A), `coordination` (phase B: claims, work items, Stop and Take over) and
- * `bodies` (phase D: live bodies). `bodies` is known but not selectable until phase D7 turns it on
- * (`LIVE_SELECTABLE`): a save asking for it is refused (`unavailable`), and a site stored at it
- * (by a later release) reads as `bodies`, which includes `coordination`.
+ * `bodies` (phase D: live bodies, selectable since phase D7 once §11a's gates were green). A save
+ * may ask only for a level in `LIVE_SELECTABLE`; a level a release knows but does not turn on yet
+ * is refused (`unavailable`), and a stored level this release does not know reads as the highest
+ * one it does.
  *
  * Table `live_settings` (migration `0037_audit_live`): one row per site, a missing row = off, CAS on
  * `rev`, every write one statement (AGENTS.md rule 4). It is an operational setting like the form
@@ -24,10 +25,11 @@ export type LiveLevel = (typeof LIVE_LEVELS)[number];
 
 /**
  * The levels a save may ask for, in rollout order: the known ones whose phase is on. RFC-0058
- * phase D7 appends `bodies` once §11a's gates are green; until then a save asking for it is
- * refused with `unavailable` (the API's 409 `level_unavailable`).
+ * phase D7 appended `bodies` after §11a's gates were green on nightly-size runs. Every known level
+ * is selectable today; a level added later stays out of this list until its phase is on, and a
+ * save asking for it is refused with `unavailable` (the API's 409 `level_unavailable`).
  */
-export const LIVE_SELECTABLE: readonly LiveLevel[] = ["off", "presence", "coordination"];
+export const LIVE_SELECTABLE: readonly LiveLevel[] = ["off", "presence", "coordination", "bodies"];
 
 export interface LiveSettings {
   siteId: string;
@@ -70,8 +72,11 @@ const isMaxAgents = (value: unknown): value is number =>
 export const isLiveLevel = (value: unknown): value is LiveLevel =>
   (LIVE_LEVELS as readonly unknown[]).includes(value);
 
-/** Whether a save may ask for `level` now (`LIVE_SELECTABLE`). */
-export const isSelectableLevel = (level: LiveLevel): boolean => LIVE_SELECTABLE.includes(level);
+/** Whether a save may ask for `level` now (`LIVE_SELECTABLE`, or the store's own list). */
+export const isSelectableLevel = (
+  level: LiveLevel,
+  selectable: readonly LiveLevel[] = LIVE_SELECTABLE,
+): boolean => selectable.includes(level);
 
 /** Whether `level` includes `wanted` (`presence` includes `off`'s behaviour and its own). */
 export const liveAtLeast = (level: LiveLevel, wanted: LiveLevel): boolean =>
@@ -96,10 +101,19 @@ interface Row extends Record<string, unknown> {
 export class LiveSettingsStore {
   readonly #sql: SqlDriver;
   readonly #now: () => Date;
+  readonly #selectable: readonly LiveLevel[];
 
-  constructor(sql: SqlDriver, options: { now?: () => Date } = {}) {
+  /**
+   * `selectable` narrows the levels a save may ask for (default `LIVE_SELECTABLE`); tests use it
+   * to hold a level back as a later phase would.
+   */
+  constructor(
+    sql: SqlDriver,
+    options: { now?: () => Date; selectable?: readonly LiveLevel[] } = {},
+  ) {
     this.#sql = sql;
     this.#now = options.now ?? (() => new Date());
+    this.#selectable = options.selectable ?? LIVE_SELECTABLE;
   }
 
   /** The stored settings, or the defaults (`rev: 0`, `off`). */
@@ -155,10 +169,10 @@ export class LiveSettingsStore {
         `maxAgents: a whole number from ${MAX_AGENTS_RANGE.min} to ${MAX_AGENTS_RANGE.max}`,
       );
     const before = await this.settings(siteId);
-    if (!isSelectableLevel(live) && live !== before.live)
+    if (!isSelectableLevel(live, this.#selectable) && live !== before.live)
       throw new LiveSettingsError(
         "unavailable",
-        `live: ${live} is not available yet; one of ${LIVE_SELECTABLE.join(", ")}`,
+        `live: ${live} is not available yet; one of ${this.#selectable.join(", ")}`,
       );
     const maxAgents = (asked as number | undefined) ?? before.maxAgents;
     const at = this.#now().toISOString();

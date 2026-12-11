@@ -91,11 +91,30 @@ describe("LiveSettingsStore (RFC-0058 §11)", () => {
     await sql.close();
   });
 
-  it("knows bodies (phase D) but refuses to turn it on until D7", async () => {
+  it("turns bodies on (RFC-0058 D7), saved and read back like any level", async () => {
     const { sql, live } = await store();
     expect(LIVE_LEVELS).toEqual(["off", "presence", "coordination", "bodies"]);
-    expect(LIVE_SELECTABLE).toEqual(["off", "presence", "coordination"]);
-    expect(isSelectableLevel("bodies")).toBe(false);
+    expect(LIVE_SELECTABLE).toEqual(["off", "presence", "coordination", "bodies"]);
+    expect(isSelectableLevel("bodies")).toBe(true);
+    const on = await live.save("site_a", "bodies", 0, "user_a");
+    expect(on.before).toMatchObject({ live: "off", rev: 0 });
+    expect(on.after).toMatchObject({ live: "bodies", rev: 1, updatedBy: "user_a" });
+    expect(await live.settings("site_a")).toMatchObject({ live: "bodies", maxAgents: 50, rev: 1 });
+    // Turning it down is the rollback, and it can come back.
+    await live.save("site_a", "coordination", 1, "user_a");
+    expect(await live.level("site_a")).toBe("coordination");
+    await live.save("site_a", "bodies", 2, "user_a");
+    expect(await live.level("site_a")).toBe("bodies");
+    await sql.close();
+  });
+
+  it("refuses a level a later phase holds back, and lets a site already there keep it", async () => {
+    // Every known level is selectable today; the store's `selectable` plays a later phase's list.
+    const sql = await BetterSqlite3Driver.open(":memory:");
+    await migrate(sql, migrations);
+    const selectable = ["off", "presence", "coordination"] as const;
+    const live = new LiveSettingsStore(sql, { selectable });
+    expect(isSelectableLevel("bodies", selectable)).toBe(false);
     for (const rev of [0, 1]) {
       const asked = live.save("site_a", "bodies", rev, "user_a");
       await expect(asked).rejects.toMatchObject({ code: "unavailable" });
@@ -105,26 +124,22 @@ describe("LiveSettingsStore (RFC-0058 §11)", () => {
       code: "unavailable",
     });
     expect(await live.settings("site_a")).toMatchObject({ live: "coordination", rev: 1 });
-    await sql.close();
-  });
 
-  it("reads a site a later release put at bodies as bodies, and lets it keep the level", async () => {
-    const { sql, live } = await store();
     await sql.run(
-      "INSERT INTO live_settings (site_id, live, rev, updated_at, updated_by) VALUES ('site_a', 'bodies', 3, 'x', 'y')",
+      "INSERT INTO live_settings (site_id, live, rev, updated_at, updated_by) VALUES ('site_b', 'bodies', 3, 'x', 'y')",
     );
-    expect(await live.level("site_a")).toBe("bodies");
+    expect(await live.level("site_b")).toBe("bodies");
     // A save that only changes maxAgents keeps it; turning it down is always allowed.
-    const kept = await live.update("site_a", {
+    const kept = await live.update("site_b", {
       live: "bodies",
       rev: 3,
       by: "user_a",
       maxAgents: 9,
     });
     expect(kept.after).toMatchObject({ live: "bodies", maxAgents: 9, rev: 4 });
-    const down = await live.save("site_a", "coordination", 4, "user_a");
+    const down = await live.save("site_b", "coordination", 4, "user_a");
     expect(down.after).toMatchObject({ live: "coordination", rev: 5 });
-    await expect(live.save("site_a", "bodies", 5, "user_a")).rejects.toMatchObject({
+    await expect(live.save("site_b", "bodies", 5, "user_a")).rejects.toMatchObject({
       code: "unavailable",
     });
     await sql.close();

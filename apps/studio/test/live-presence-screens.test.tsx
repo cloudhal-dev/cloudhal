@@ -145,7 +145,23 @@ describe("Site settings › Live presence", () => {
     expect(screen.queryByRole("radio", { name: /Presence and coordination/ })).toBeNull();
   });
 
-  it("never offers bodies, and keeps a site a newer server put there (RFC-0058 D1)", async () => {
+  it("offers live bodies where the server lists them (RFC-0058 D7)", async () => {
+    const all = ["off", "presence", "coordination", "bodies"];
+    const fetch = serve(
+      ...asRole("administrator"),
+      on("GET", SETTINGS, settings("coordination", 6, all)),
+      on("PUT", SETTINGS, { status: 200, body: settings("bodies", 7, all).body }),
+    );
+    render(wrap(<LiveSettingsSection siteId="site_1" />));
+    const bodies = await screen.findByRole("radio", { name: /Edit articles together live/ });
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    fireEvent.click(bodies);
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(bodyOf(fetch, "PUT", SETTINGS)).toEqual({ live: "bodies", rev: 6 }));
+    expect(await screen.findByText("Live editing")).toBeInTheDocument();
+  });
+
+  it("keeps a site at bodies on a server that does not offer them", async () => {
     const fetch = serve(
       ...asRole("administrator"),
       on("GET", SETTINGS, settings("bodies", 6)),
