@@ -4,10 +4,17 @@
  * together with no 409; `pagePatched` follows the commit to everyone; a Form needs `forms:write`
  * from the join; the `welcome` carries the draft's version, which a restart never moves back; and
  * a person's `PUT /pages/:id` while the room is live is sequenced as their patch and answered as
- * before, with others' edits kept.
+ * before, with others' edits kept. #627: an agent's `patch_draft` the room files as a page proposal
+ * is told to the people in the room as `notice {code: "proposal_filed"}`.
  */
 import { type Principal, roleScopes } from "@cloudhal/agent-runtime";
-import type { LiveActor, Page, Section, SurfaceSection } from "@cloudhal/core-contracts";
+import {
+  isValid,
+  type LiveActor,
+  type Page,
+  type Section,
+  type SurfaceSection,
+} from "@cloudhal/core-contracts";
 import {
   LiveSettingsStore,
   SiteGraphStore,
@@ -46,6 +53,8 @@ const PEOPLE: Record<string, Principal> = {
 type Frame = {
   kind: string;
   code?: string;
+  proposalId?: string;
+  by?: { id: string };
   rev?: number;
   version?: number;
   actor?: { id: string };
@@ -155,7 +164,7 @@ async function setup() {
         clientId: `tab-${actor.name}`,
         batchId: `tab-${actor.name}:${j.conn}:${++batch}`,
       });
-    return { peer: p, patch };
+    return { peer: p, patch, send };
   };
   const app = createApi({
     store,
@@ -240,6 +249,49 @@ describe("page patches in a Node room (C4b)", () => {
       { actor_id: BOB.id, channel: "studio", tool: "page_patch" },
       { actor_id: BOT.id, channel: "mcp", tool: "patch_draft" },
     ]);
+  });
+
+  it("#627: tells the room's people when it files an agent's patch_draft as a page proposal", async () => {
+    const { store, page, open } = await setup();
+    const ada = open(ADA);
+    const bob = open(BOB);
+    await welcome(ada.peer);
+    await welcome(bob.peer);
+    // Ada works in the first section: the agent's write there becomes a proposal.
+    const node = { kind: "page" as const, id: page.id };
+    ada.send({
+      kind: "presence",
+      at: { siteId: page.siteId, node, pointer: "/sections/0" },
+      activity: "editing",
+    });
+    const write = (rooms as MemoryLiveRooms).mcp.write;
+    if (!write) throw new Error("no writes");
+    const answer = await write(page.siteId, node, {
+      requestId: "rw_nodepage_0000000627",
+      actor: BOT,
+      writer: { actor: { kind: "agent", id: BOT.id, name: BOT.name }, scopes: ["*"] },
+      client: "mcp test",
+      tool: "patch_draft",
+      args: { siteId: page.siteId, pageId: page.id, rev: page.rev, ops: [setText(0, 1, "Bot")] },
+      formsWrite: false,
+      at: { siteId: page.siteId, node },
+      touch: { call: { tool: "patch_draft" } },
+    });
+    if (answer.status !== "proposed") throw new Error(`not filed: ${answer.status}`);
+    const proposalId = (answer.result.proposal as { id: string }).id;
+    expect((await store.pageProposals.list(page.siteId, { nodeId: page.id }))[0]?.id).toBe(
+      proposalId,
+    );
+    for (const p of [ada.peer, bob.peer]) {
+      const filed = await until(() => p.frames.find((f) => f.code === "proposal_filed"));
+      expect(filed).toMatchObject({ kind: "notice", proposalId, by: { id: BOT.id } });
+      expect(isValid("live-frame", filed)).toBe(true);
+    }
+    // Told once: the next batches carry it no more.
+    await sleep(200);
+    for (const p of [ada.peer, bob.peer])
+      expect(p.frames.filter((f) => f.code === "proposal_filed")).toHaveLength(1);
+    expect((await store.getPage(page.id))?.rev).toBe(page.rev);
   });
 
   it("refuses a Form to a join without forms:write, to the sender alone", async () => {

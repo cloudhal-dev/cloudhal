@@ -1,0 +1,11 @@
+{
+  "reason": "a proposal id is a prefixed id, never free text",
+  "data": {
+    "schemaVersion": 1,
+    "kind": "notice",
+    "seq": 88,
+    "code": "proposal_filed",
+    "proposalId": "the agent's layout change",
+    "by": { "kind": "agent", "id": "agent_01J0AB34CD", "name": "Layout agent", "color": "#8a4fd8" }
+  }
+}

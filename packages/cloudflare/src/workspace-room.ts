@@ -89,16 +89,14 @@ import {
 } from "@cloudhal/core-ts/live";
 import {
   bodyFrames,
-  changedFrames,
-  fieldFrames,
   fieldSetInRoom,
   listenedNode,
-  pageFrames,
   parsePageSave,
   patchInRoom,
   type RoomSide,
   RoomWrites,
   readyBody,
+  roomFrames,
   takesFieldSets,
   takesSteps,
   writeInRoom,
@@ -679,9 +677,8 @@ export class WorkspaceRoom {
     this.#writes?.flushFields();
     const writes = this.#writes;
     const next = () => room.nextSeq();
-    const fields = writes
-      ? [...changedFrames(writes, next), ...fieldFrames(writes, next), ...pageFrames(writes, next)]
-      : [];
+    // C5's `changed`, C4's fields and patches, #627's filed page proposals (people only).
+    const fields = writes ? roomFrames(writes, next) : [];
     // D6: each person's own presence frames, then what everyone gets.
     sendBatch(people, views, [...coordination.frames, ...fields]);
     // D3: the sender's `accepted`, everyone else's `bodySteps`, the body's notices.

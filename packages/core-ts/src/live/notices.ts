@@ -18,6 +18,7 @@ export type {
   LiveMergedLiveNotice,
   LiveNotice,
   LivePreemptedNotice,
+  LiveProposalFiledNotice,
   LiveRunStoppedNotice,
   LiveSaveRefusedNotice,
   LiveSlowDownNotice,

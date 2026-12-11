@@ -701,6 +701,18 @@
             "rev": { "$ref": "#/$defs/Revision" },
             "version": { "$ref": "#/$defs/LiveBodyVersion" }
           }
+        },
+        {
+          "type": "object",
+          "title": "LiveProposalFiledNotice",
+          "description": "RFC-0058 §6 (#627): the room filed `by`'s write to its page as page proposal `proposalId`, or added it to the run's branch there. Sent to the people in the room, so their list of the page's proposals is asked again; agents hear `downgraded_to_proposal` in their reply instead.",
+          "additionalProperties": false,
+          "required": ["code", "proposalId", "by"],
+          "properties": {
+            "code": { "type": "string", "enum": ["proposal_filed"] },
+            "proposalId": { "$ref": "#/$defs/Id" },
+            "by": { "$ref": "#/$defs/LiveActor" }
+          }
         }
       ]
     }

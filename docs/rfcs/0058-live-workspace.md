@@ -539,7 +539,7 @@ Turning it down returns that site to the lower level's behaviour, and `off` to t
 - **Findings that change the design** are written into §4: the client shows its in-flight batch through the room's own rebase, and agents' edits become minimal-range steps.
 
 **11c. Phase C results (2026-12-09).** Phase C shipped in seven steps (#536):
-- **C1** (#615): the frames above, additive.
+- **C1** (#615): the frames above, additive. Since [#627](https://github.com/cloudhal-dev/cloudhal/issues/627), also additively, `LiveNotice` gains `proposal_filed {proposalId, by}` and the `notice` frame an optional `proposalId`: a page room sends it to its people (never to listeners) when it files an agent's write as a page proposal or adds it to the run's branch, and Studio asks for the page's proposals again at once (its poll falls back to 60 s). Studio never validates the frames it receives and passes over notice codes it does not know, so a tab from before it is unaffected.
 - **C2** (#616): the core's field register and page sequencer (`@cloudhal/core-ts/live`): last writer wins per field, `field_moved` inside 5 s, the merge base for outside writes; page patches rebased by component id, structure wins with the writer's pointer.
 - **C3** (#617): page proposals: `page_proposals` (migration 0040), `@cloudhal/core-ts`'s `page-proposals/`, `/api/sites/:siteId/page-proposals`, and a `patch_draft` a person is in the way of filed as one (`downgraded_to_proposal`).
 - **C4a** (#618): people's `fieldSet` in the room's op log, on workerd and Node.
@@ -576,7 +576,7 @@ The agent changes the page with `patch_draft`, the tool the room sequences. `upd
 - A release being applied, the tags migration and term merges may write pages and entries without telling their rooms (§5's observer).
 - `content:draft:own` in the room's per-op checks is #619.
 - Two people accepting the same page proposal at once can race.
-- A room sends no frame when it files a page proposal, so Studio polls for proposals every 20 s.
+- ~~A room sends no frame when it files a page proposal, so Studio polls for proposals every 20 s.~~ Done in #627 (`proposal_filed`, above).
 
 ## Alternatives considered
 
