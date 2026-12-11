@@ -10,10 +10,10 @@
  * - **dependencies**: every id a target references must be in `nodes(S)`;
  * - **one batch** (AGENTS.md rule 4): (1) the pointer flip, a CAS on the site's `rev` and `hash`
  *   and on the run's and the release's lease; every later statement is guarded on the site's new
- *   hash — (2) the `scheduled` snapshot, (3) the live assets' GC roots carried over, (4) the
+ *   hash — (2) the `scheduled` snapshot with its tree and `node_history` (RFC-0059 1b), (3) the live assets' GC roots carried over, (4) the
  *   release's asset blobs rooted, (5–7) the run, the items and the release finished
  *   (`releaseFinishStatements`), (8) the audit row (actor the scheduler, on behalf of the
- *   approver). Eight statements at most.
+ *   approver). Eight steps; the tree and history rows add a few statements.
  *
  * When the flip changes no row (an ordinary publish, a settings edit or a rollback moved the site
  * between the reads and the write), the reads and steps are repeated once; a second miss is a
@@ -41,9 +41,11 @@ import {
 } from "@cloudhal/schedules/engine";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { casBatch } from "./cas-settle.ts";
-import { canonicalJson, nodeHash } from "./hash.ts";
+import { nodeHash } from "./hash.ts";
 import { ID_PREFIX } from "./ids.ts";
 import { casUpdateStatement } from "./node-sql.ts";
+import { releaseSnapshotStatements } from "./release-tree.ts";
+import { baseRefs, latestSnapshotId } from "./snapshot-tree-write.ts";
 
 /** How the edge cache followed a published release (`ReleasePublishedOutcome.purge`). */
 export type ReleasePurge = ReleasePublishedOutcome["purge"];
@@ -97,7 +99,6 @@ export interface ReleaseApplyContext {
   readonly blobs: BlobStore;
   readonly newId: (prefix: string) => string;
   readonly getSnapshot: (id: string) => Promise<Snapshot | undefined>;
-  readonly latestSnapshot: (siteId: string) => Promise<Snapshot | undefined>;
 }
 
 const byId = (a: NodeRef, b: NodeRef) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -196,8 +197,9 @@ export async function publishRelease(
     );
     if (!row) return { kind: "canceled", message: `site ${siteId} no longer exists` };
     const site = JSON.parse(row.body) as Site;
+    // RFC-0059 1b: refs (and trees) only; read from the tree when the snapshot has one.
     const live = site.publishedSnapshotId
-      ? await ctx.getSnapshot(site.publishedSnapshotId)
+      ? await baseRefs(ctx.sql, site.publishedSnapshotId)
       : undefined;
     if (site.publishedSnapshotId && !live)
       return {
@@ -205,7 +207,8 @@ export async function publishRelease(
         code: "invalid_snapshot",
         message: `the live snapshot ${site.publishedSnapshotId} cannot be read`,
       };
-    const parent = (await ctx.latestSnapshot(siteId)) ?? live;
+    const latestId = await latestSnapshotId(ctx.sql, siteId);
+    const parent = latestId && latestId !== live?.id ? await baseRefs(ctx.sql, latestId) : live;
     // Conflicts, composition and dependencies (§6.3 steps 3–5), pure.
     const plan = planRelease(live?.nodes ?? [], items);
     if (plan.kind === "conflict") return plan;
@@ -285,19 +288,15 @@ export async function publishRelease(
         sql: "hash = ? AND EXISTS (SELECT 1 FROM schedule_runs WHERE id = ? AND lease_token = ?) AND EXISTS (SELECT 1 FROM releases WHERE id = ? AND lease_token = ? AND state = 'running')",
         params: [row.hash, run.id, run.leaseToken, release.id, run.leaseToken],
       }),
-      // 2. The snapshot.
-      {
-        sql: `INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at) SELECT ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`,
-        params: [
-          snapshotId,
-          siteId,
-          snapshot.parentId ?? null,
-          snapshot.siteRev,
-          canonicalJson(snapshot),
-          ts,
-          ...(guard.params ?? []),
-        ],
-      },
+      // 2. The snapshot, its tree and its node history (RFC-0059 1b).
+      ...(await releaseSnapshotStatements({
+        blobs: ctx.blobs,
+        snapshot,
+        base: live ?? parent,
+        parent,
+        bodies: new Map([[row.hash, row.body]]),
+        guard,
+      })),
       // 3. The live assets' GC roots carried over (RFC-0004; over-retention is safe).
       ...(live
         ? [

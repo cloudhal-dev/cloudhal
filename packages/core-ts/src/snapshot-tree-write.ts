@@ -1,0 +1,108 @@
+/**
+ * What a snapshot writer needs to add a tree (RFC-0059 §1.3, phase 1b, #672): the parent's refs,
+ * its tree when it has one, and every ref's `bytes`.
+ *
+ * A snapshot gets a tree when its base has one, or when it has no base: unchanged refs then take
+ * `bytes` from the base's buckets, and no write reads every body. A site whose latest snapshot was
+ * written before trees keeps writing inline-only rows until the backfill (1b-2) gives that snapshot
+ * a tree.
+ */
+import type { NodeRef } from "@cloudhal/core-contracts";
+import type { BlobStore, SqlDriver } from "@cloudhal/storage";
+import {
+  type BuiltTree,
+  buildTree,
+  type LoadedTree,
+  type TreeRef,
+  toNodeRef,
+  treeRefs,
+  utf8Bytes,
+} from "./snapshot-tree.ts";
+import { loadTree, storedTree } from "./snapshot-tree-sql.ts";
+
+/** A base snapshot's refs, with its loaded tree when it has one. */
+export interface BaseRefs {
+  readonly id: string;
+  readonly nodes: readonly NodeRef[];
+  /** Absent for a row written before trees. */
+  readonly tree?: LoadedTree;
+}
+
+function fromTree(id: string, tree: LoadedTree): BaseRefs {
+  return { id, nodes: treeRefs(tree).map(toNodeRef), tree };
+}
+
+/** The refs of snapshot `id`, read from its tree when it has one; undefined when it is missing. */
+export async function baseRefs(sql: SqlDriver, id: string): Promise<BaseRefs | undefined> {
+  const stored = await storedTree(sql, id);
+  if (!stored) return undefined;
+  if (stored.kind === "tree")
+    return fromTree(id, await loadTree(sql, stored.siteId, stored.manifest));
+  const row = await sql.get<{ nodes: string }>(
+    "SELECT json_extract(body, '$.nodes') AS nodes FROM snapshots WHERE id = ?",
+    [id],
+  );
+  return { id, nodes: row ? (JSON.parse(row.nodes) as NodeRef[]) : [] };
+}
+
+/** The site's newest snapshot's id (a new snapshot's parent). */
+export async function latestSnapshotId(
+  sql: SqlDriver,
+  siteId: string,
+): Promise<string | undefined> {
+  const row = await sql.get<{ id: string }>(
+    "SELECT id FROM snapshots WHERE site_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+    [siteId],
+  );
+  return row?.id;
+}
+
+/** The site's newest snapshot's refs; undefined for a site without one. */
+export async function latestRefs(sql: SqlDriver, siteId: string): Promise<BaseRefs | undefined> {
+  const id = await latestSnapshotId(sql, siteId);
+  return id === undefined ? undefined : baseRefs(sql, id);
+}
+
+/** Bytes by hash from loaded trees. */
+export function bytesByHash(...trees: (LoadedTree | undefined)[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const tree of trees)
+    for (const refs of tree?.leaves.values() ?? []) for (const r of refs) out.set(r[3], r[4]);
+  return out;
+}
+
+export interface TreeInput {
+  readonly refs: readonly NodeRef[];
+  /** The tree to reuse leaves from (the parent, or the live snapshot a release patches). */
+  readonly base: LoadedTree | undefined;
+  /** Bytes already known by hash (from the base and any other loaded tree). */
+  readonly known: ReadonlyMap<string, number>;
+  /** Bodies at hand by hash (the ones a writer has just read). */
+  readonly bodies: ReadonlyMap<string, string>;
+  /** Asked for the rest: the stored body's size. */
+  readonly blobs: BlobStore;
+}
+
+/** Every ref with its `bytes`: known, else the body at hand, else the stored body's size. */
+async function withBytes(input: TreeInput): Promise<TreeRef[]> {
+  const out: TreeRef[] = [];
+  for (const r of input.refs) {
+    let bytes = input.known.get(r.hash);
+    if (bytes === undefined) {
+      const body = input.bodies.get(r.hash);
+      if (body !== undefined) bytes = utf8Bytes(body);
+    }
+    if (bytes === undefined) {
+      const head = await input.blobs.head(`nodes/${r.hash}.json`);
+      if (!head) throw new Error(`snapshot tree: no body stored for ${r.id} at ${r.hash}`);
+      bytes = head.size;
+    }
+    out.push([r.id, r.kind, r.rev, r.hash, bytes]);
+  }
+  return out;
+}
+
+/** The tree of `input.refs`, reusing `input.base`'s unchanged leaves. */
+export async function snapshotTree(input: TreeInput): Promise<BuiltTree> {
+  return buildTree(await withBytes(input), input.base);
+}

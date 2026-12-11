@@ -21,6 +21,8 @@ import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { mediaBlobKey } from "./assets.ts";
 import { InvariantError } from "./errors.ts";
 import { rebuildListValues } from "./list-values/backfill.ts";
+import { BACKFILL_ROWS, backfillSnapshotTrees } from "./snapshot-backfill.ts";
+import { utf8Bytes } from "./snapshot-tree.ts";
 import {
   type BundleMedia,
   type CopySiteOptions,
@@ -41,10 +43,26 @@ export { restoreBundle } from "./sync-restore.ts";
 
 /** The list-value rebuild an import runs after its batch; the admin job does the rest. */
 const IMPORT_LIST_BUDGET = { entries: 5000, ms: 15_000 };
+/** The trees an import builds before it returns; the admin job does the rest. */
+const IMPORT_TREES_BUDGET = { rows: BACKFILL_ROWS, ms: 15_000, heads: 500 };
 
 /** Splits statements into batches that respect D1's per-batch limit. */
 async function runBatches(sql: SqlDriver, statements: SqlStatement[], size = 500): Promise<void> {
   for (let i = 0; i < statements.length; i += size) await sql.batch(statements.slice(i, i + size));
+}
+
+/** RFC-0059 1b-2: the added snapshots' trees, newest first; the admin job finishes a large history. */
+async function importTrees(
+  to: StoragePair,
+  siteId: string,
+  bodies: readonly { hash: string; text: string }[],
+  log: (line: string) => void,
+): Promise<void> {
+  await backfillSnapshotTrees(to.sql, to.blobs, {
+    siteId,
+    budget: IMPORT_TREES_BUDGET,
+    bytes: new Map(bodies.map((b) => [b.hash, utf8Bytes(b.text)])),
+  }).catch((e: unknown) => log(`snapshot trees: not built yet (${(e as Error).message})`));
 }
 
 /** Reads everything needed to recreate `siteId` elsewhere. */
@@ -166,6 +184,7 @@ export async function importSite(
   log(`blobs: ${writes.blobs.length} uploaded`);
   // 2. Snapshots: immutable, the missing ones.
   await runBatches(to.sql, writes.snapshots);
+  await runBatches(to.sql, writes.history);
   // 3. The project row (if missing), the node set, its reference index and hostnames: one batch.
   if (writes.batch.length > 0) await to.sql.batch(writes.batch);
   // 4. The media ledger and `snapshot_blobs`; taken-down bytes never survive a copy.
@@ -176,6 +195,7 @@ export async function importSite(
     await rebuildListValues(to.sql, { siteId: plan.siteId, budget: IMPORT_LIST_BUDGET }).catch(
       (e: unknown) => log(`list values: not rebuilt yet (${(e as Error).message})`),
     );
+  if (writes.snapshots.length > 0) await importTrees(to, plan.siteId, writes.blobs, log);
   log(
     `snapshots: ${writes.snapshots.length} added; nodes: ${plan.unchanged ? "unchanged" : `${writes.inserted} written, ${writes.deleted} replaced`}`,
   );

@@ -1,0 +1,146 @@
+/**
+ * Snapshot ref trees in SQL (RFC-0059 §1.2–§1.3, phase 1b, #672): reading a snapshot's tree from
+ * `snapshot_buckets` and the statements that store a built one. The format is `snapshot-tree.ts`.
+ */
+import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
+import {
+  type BuiltTree,
+  isLeaf,
+  type LoadedTree,
+  type Manifest,
+  parseManifest,
+  type TreeEntry,
+  type TreeRecord,
+  type TreeRef,
+} from "./snapshot-tree.ts";
+
+/** A snapshot row's tree, or `legacy` for a row written before trees (inline `nodes` only). */
+export type StoredTree =
+  | { readonly kind: "tree"; readonly siteId: string; readonly manifest: Manifest }
+  | { readonly kind: "legacy"; readonly siteId: string };
+
+/** Records per `IN` read, inside D1's bound-parameter cap. */
+const RECORDS_PER_READ = 90;
+
+/** The tree of snapshot `id`; undefined when there is no such snapshot. */
+export async function storedTree(sql: SqlDriver, id: string): Promise<StoredTree | undefined> {
+  const row = await sql.get<{ site_id: string; tree: string | null }>(
+    "SELECT site_id, tree FROM snapshots WHERE id = ?",
+    [id],
+  );
+  if (!row) return undefined;
+  return row.tree === null
+    ? { kind: "legacy", siteId: row.site_id }
+    : { kind: "tree", siteId: row.site_id, manifest: parseManifest(row.tree) };
+}
+
+async function readRecords(
+  sql: SqlDriver,
+  siteId: string,
+  hashes: readonly string[],
+): Promise<Map<string, TreeRecord>> {
+  const out = new Map<string, TreeRecord>();
+  const unique = [...new Set(hashes)];
+  for (let i = 0; i < unique.length; i += RECORDS_PER_READ) {
+    const chunk = unique.slice(i, i + RECORDS_PER_READ);
+    const rows = await sql.all<{ hash: string; body: string }>(
+      `SELECT hash, body FROM snapshot_buckets WHERE site_id = ? AND hash IN (${chunk.map(() => "?").join(", ")})`,
+      [siteId, ...chunk],
+    );
+    for (const r of rows) out.set(r.hash, JSON.parse(r.body) as TreeRecord);
+  }
+  for (const hash of unique)
+    if (!out.has(hash)) throw new Error(`snapshot tree record ${hash} of ${siteId} is missing`);
+  return out;
+}
+
+/**
+ * Loads the leaves of `manifest` whose top-level key passes `keep` (all of them by default):
+ * sub-manifests first, then their leaves. Each step is one read per 90 records.
+ */
+export async function loadTree(
+  sql: SqlDriver,
+  siteId: string,
+  manifest: Manifest,
+  keep: (topKey: string) => boolean = () => true,
+): Promise<LoadedTree> {
+  const top = manifest.buckets.filter((e) => keep(e[0]));
+  const subs = await readRecords(
+    sql,
+    siteId,
+    top.filter((e) => e[4] === 2).map((e) => e[1]),
+  );
+  const leafEntries: TreeEntry[] = top.filter((e) => e[4] === 1);
+  for (const e of top.filter((x) => x[4] === 2)) {
+    const record = subs.get(e[1]) as TreeRecord;
+    if (isLeaf(record)) throw new Error(`snapshot tree record ${e[1]} is not a sub-manifest`);
+    leafEntries.push(...record.buckets);
+  }
+  const records = await readRecords(
+    sql,
+    siteId,
+    leafEntries.map((e) => e[1]),
+  );
+  const leaves = new Map<string, readonly TreeRef[]>();
+  const leafHashes = new Map<string, string>();
+  for (const e of leafEntries) {
+    const record = records.get(e[1]) as TreeRecord;
+    if (!isLeaf(record)) throw new Error(`snapshot tree record ${e[1]} is not a bucket`);
+    leaves.set(e[0], record.refs);
+    leafHashes.set(e[0], e[1]);
+  }
+  return { manifest, leaves, leafHashes };
+}
+
+/**
+ * JSON bytes of records per statement. Records travel as one bound string read with `json_each`, so
+ * a site's first tree (up to 256 buckets) is a few statements, not one per bucket: D1 counts every
+ * statement of a batch against the invocation's query limit (50 on the free plan).
+ */
+const RECORDS_BYTES = 1024 * 1024;
+
+const INSERT_RECORDS = `INSERT OR IGNORE INTO snapshot_buckets (site_id, hash, body, refs, bytes, created_at)
+SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'),
+  json_extract(value, '$[3]'), ?
+FROM json_each(?)`;
+
+/**
+ * The statements that store `built`'s new records, each guarded like the snapshot row when `guard`
+ * is given (they must not land without it; an orphan is harmless but the sweep's to collect).
+ */
+export function bucketStatements(
+  siteId: string,
+  built: BuiltTree,
+  createdAt: string,
+  guard?: SqlStatement,
+): SqlStatement[] {
+  const statements: SqlStatement[] = [];
+  let chunk: string[] = [];
+  let bytes = 2;
+  const flush = () => {
+    if (chunk.length === 0) return;
+    statements.push({
+      sql: guard ? `${INSERT_RECORDS} WHERE ${guard.sql}` : INSERT_RECORDS,
+      params: [siteId, createdAt, `[${chunk.join(",")}]`, ...(guard?.params ?? [])],
+    });
+    chunk = [];
+    bytes = 2;
+  };
+  for (const w of built.writes) {
+    const text = JSON.stringify([w.hash, w.body, w.refs, w.bytes]);
+    if (bytes + text.length + 1 > RECORDS_BYTES) flush();
+    chunk.push(text);
+    bytes += text.length + 1;
+  }
+  flush();
+  return statements;
+}
+
+/** The snapshot row's tree columns, in the order `TREE_COLUMNS` names them. */
+export const TREE_COLUMNS = "root, tree, node_count, body_bytes";
+
+export function treeParams(built: BuiltTree | undefined): (string | number | null)[] {
+  return built
+    ? [built.root, built.tree, built.nodeCount, built.bodyBytes]
+    : [null, null, null, null];
+}

@@ -8,6 +8,8 @@ import { canonicalJson } from "../hash.ts";
 import { composeWithHolds, readHolds } from "../holds.ts";
 import { ID_PREFIX } from "../ids.ts";
 import { nodeHistoryStatements } from "../node-history.ts";
+import { bucketStatements, TREE_COLUMNS, treeParams } from "../snapshot-tree-sql.ts";
+import { bytesByHash, latestRefs, snapshotTree } from "../snapshot-tree-write.ts";
 import type { StoreContext } from "./context.ts";
 import { type RefRow, readSnapshotRows } from "./snapshot-rows.ts";
 import type { SnapshotInput } from "./types.ts";
@@ -26,7 +28,8 @@ export class SnapshotEngine {
     // Node bodies are content-addressed and never deleted, so a hash the previous snapshot holds is
     // already stored: only new hashes are read, checked and written, a few at a time. (Every agent
     // edit snapshots; reading or checking every node cost O(site size) per edit, #638.)
-    const parent = await this.#ctx.graph.latestSnapshot(siteId);
+    // RFC-0059 §1.3: the parent's refs come from its tree when it has one.
+    const parent = await latestRefs(this.#ctx.sql, siteId);
     const stored = new Set((parent?.nodes ?? []).map((n) => n.hash));
     const read = await readSnapshotRows(this.#ctx.sql, siteId, {
       all: input.reason === "publish",
@@ -87,6 +90,20 @@ export class SnapshotEngine {
       ...(input.metadata ? { metadata: { ...input.metadata } } : {}),
     };
     assertValid("snapshot", snapshot);
+    // RFC-0059 1b: the tree, when the parent has one (or there is no parent); `body` keeps `nodes`
+    // until the contract step, so readers from before trees still work.
+    const tree =
+      !parent || parent.tree
+        ? await snapshotTree({
+            refs: nodes,
+            base: parent?.tree,
+            known: bytesByHash(parent?.tree),
+            bodies: new Map(
+              rows.flatMap((r) => (read.bodies.has(r.id) ? [[r.hash, bodyOf(r)]] : [])),
+            ),
+            blobs: this.#ctx.blobs,
+          })
+        : undefined;
     // Snapshots record the content their blob assets need, in the same batch (RFC-0004 §4.4).
     const heldAssets = await Promise.all(
       heldRefs
@@ -103,7 +120,7 @@ export class SnapshotEngine {
         aim: {
           probe: { sql: "SELECT 1 AS ok FROM snapshots WHERE id = ?", params: [snapshot.id] },
         },
-        sql: "INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        sql: `INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at, ${TREE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         params: [
           snapshot.id,
           siteId,
@@ -111,8 +128,10 @@ export class SnapshotEngine {
           snapshot.siteRev,
           canonicalJson(snapshot),
           snapshot.createdAt,
+          ...treeParams(tree),
         ],
       },
+      ...(tree ? bucketStatements(siteId, tree, snapshot.createdAt) : []),
       ...(blobs ? [blobs] : []),
       // #644: one row per node this snapshot adds, changes or removes, in the same batch.
       ...nodeHistoryStatements(snapshot, diff),
