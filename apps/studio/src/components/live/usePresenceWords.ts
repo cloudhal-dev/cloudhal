@@ -1,7 +1,8 @@
 /**
  * The words of live presence (RFC-0058 §3, §8): who each chip is, what they are doing and, for an
  * agent, whom it acts for and its mode (always shown); the "+n" chip; people's initials, never an
- * email. Read with `useT("presence")`, loaded with the routes that show presence.
+ * email; and, with Follow on (RFC-0058 phase E2), what pressing an agent's chip does or why it
+ * can't be followed. Read with `useT("presence")`, loaded with the routes that show presence.
  */
 import type { LivePresence } from "@cloudhal/core-contracts";
 import type { PresenceMember } from "@cloudhal/ui";
@@ -34,6 +35,21 @@ export function memberOf(t: PresenceT, p: LivePresence): PresenceMember {
     label: presenceLabel(t, p),
     state: stateOf(p.activity),
   };
+}
+
+/** An agent's chip while Follow is on (phase E2): go there, or why it can't. */
+export type FollowState = "go" | "markdown" | "none";
+
+/**
+ * The chip's name and tooltip with Follow on: the presence words, then what pressing does, or,
+ * for a chip that is not a button, why there is nowhere to go.
+ */
+export function followMemberOf(
+  t: PresenceT,
+  member: PresenceMember,
+  state: FollowState,
+): PresenceMember {
+  return { ...member, label: t(`presence.follow.chip.${state}`, { label: member.label }) };
 }
 
 /** The stack's members and its "+n" words, in the Studio language. */

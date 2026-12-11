@@ -3,6 +3,7 @@
  * through the entry's room while the site coordinates (`useLiveDoc`), else nothing changes. At
  * `bodies` (phase D5) the body goes through the room as well (`useArticleBody`): it is then one of
  * the parts a REST save leaves as stored, and the editor's "Saving…" and "Saved" cover it too.
+ * From `presence` (phase E2) it also carries Follow (`useFollow`) for the header and the body.
  */
 import type { ContentEntry, Site } from "@cloudhal/core-contracts";
 import type { Dispatch, SetStateAction } from "react";
@@ -18,10 +19,13 @@ import {
 } from "../../lib/live-node.ts";
 import type { LiveRoomState } from "../../lib/use-live.ts";
 import { type LiveDoc, useLiveDoc } from "../../lib/use-live-doc.ts";
+import { type Follow, useFollow } from "../live/useFollow.ts";
 import { type ArticleBody, useArticleBody } from "./useArticleBody.ts";
 
 export interface ArticleLive extends LiveDoc<ContentEntry> {
   body: ArticleBody;
+  /** Follow (phase E2): the header's agent chips go where the agent works. */
+  follow: Follow;
 }
 
 /** Saving while either part is; saved once one is and neither is still saving. */
@@ -59,5 +63,15 @@ export function useArticleLive(o: {
     fetch: () => api.entries.get(o.siteId, o.entryId),
     onOutside: o.onOutside,
   });
-  return { ...doc, state: both(doc.state, body.state), body };
+  const follow = useFollow({
+    room: o.room,
+    blocks: o.draft?.body.blocks,
+    live: body.host !== undefined,
+  });
+  return {
+    ...doc,
+    state: both(doc.state, body.state),
+    body: { ...body, reveal: follow.reveal, followRef: follow.bodyRef },
+    follow,
+  };
 }

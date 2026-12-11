@@ -5,17 +5,29 @@
  * notices and refusals for the person show as toasts. Nothing while live is off, unavailable or
  * still connecting, so Studio looks as it did without it. While the editor edits through the room
  * (phase C6a, `sync`) the words say that changes are kept while offline, and whether the
- * person's changes are on their way ("Saving…") or stored ("Saved").
+ * person's changes are on their way ("Saving…") or stored ("Saved"). With `follow` (the article
+ * editor, phase E2) an agent's chip with somewhere to go is a button that goes there, its words
+ * say so or why not, and a polite live region says where the editor went; people's chips stay.
  */
-import { PresenceStack, StatusIndicator, type StatusTone, Text, Tooltip } from "@cloudhal/ui";
+import type { LivePresence } from "@cloudhal/core-contracts";
+import {
+  type PresenceMember,
+  PresenceStack,
+  type PresenceStackProps,
+  StatusIndicator,
+  type StatusTone,
+  Text,
+  Tooltip,
+} from "@cloudhal/ui";
 import type { LiveStatus } from "../../lib/live-client.ts";
 import type { SyncState } from "../../lib/live-fields.ts";
 import { byActor, others } from "../../lib/live-presence.ts";
 import type { LiveRoomState } from "../../lib/use-live.ts";
 import { useMe } from "../useMe.ts";
 import { RoomActivity } from "./RoomActivity.tsx";
+import type { Follow } from "./useFollow.ts";
 import { useLiveNotices } from "./useLiveControls.ts";
-import { usePresenceWords } from "./usePresenceWords.ts";
+import { followMemberOf, type PresenceT, usePresenceWords } from "./usePresenceWords.ts";
 
 type Shown = Extract<LiveStatus, "live" | "reconnecting" | "offline" | "reload">;
 
@@ -34,20 +46,58 @@ export interface RoomSync {
   state: SyncState;
 }
 
-export function RoomPresence({ room, sync }: { room: LiveRoomState; sync?: RoomSync }) {
+export function RoomPresence({
+  room,
+  sync,
+  follow,
+}: {
+  room: LiveRoomState;
+  sync?: RoomSync;
+  /** Follow (phase E2, article editor only). */
+  follow?: Follow;
+}) {
   useLiveNotices(room);
   if (!shown(room.status)) return null;
-  return <RoomPresenceShown room={room} status={room.status} sync={sync} />;
+  return <RoomPresenceShown room={room} status={room.status} sync={sync} follow={follow} />;
+}
+
+/** The stack's members and controls with Follow on: agents' words, and buttons where they go. */
+export function followStack(
+  t: PresenceT,
+  follow: Follow | undefined,
+  people: readonly LivePresence[],
+  members: readonly PresenceMember[],
+): Pick<PresenceStackProps, "members" | "onSelect" | "selectable"> {
+  if (!follow?.on) return { members };
+  const agents = new Set(people.filter((p) => p.actor.kind !== "human").map((p) => p.actor.id));
+  return {
+    members: members.map((m) => (agents.has(m.id) ? followMemberOf(t, m, follow.state(m.id)) : m)),
+    onSelect: (m) => follow.go(m.id),
+    selectable: (m) => agents.has(m.id) && follow.target(m.id) !== undefined,
+  };
+}
+
+/** Where Follow took the editor, read out politely; a new press is a new node, so it is read again. */
+function FollowRegion({ follow }: { follow: Follow | undefined }) {
+  if (!follow?.on) return null;
+  const said = follow.announcement;
+  return (
+    <span className="sr-only" role="status" data-live-follow>
+      {said && <span key={said.nonce}>{said.text}</span>}
+    </span>
+  );
 }
 
 function RoomPresenceShown({
   room,
   status,
   sync,
+  follow,
 }: {
   room: LiveRoomState;
   status: Shown;
   sync: RoomSync | undefined;
+  follow: Follow | undefined;
 }) {
   const { t, members, more } = usePresenceWords();
   const self = useMe().data?.actor.id;
@@ -61,7 +111,12 @@ function RoomPresenceShown({
   const hint = editing ? t(`presence.editing.hint.${status}`) : t(`presence.statusHint.${status}`);
   return (
     <span className="flex min-w-0 items-center gap-3" data-live-status={status}>
-      <PresenceStack label={t("presence.here")} members={members(people)} more={more} />
+      <PresenceStack
+        label={t("presence.here")}
+        more={more}
+        {...followStack(t, follow, people, members(people))}
+      />
+      <FollowRegion follow={follow} />
       <Tooltip content={hint} render={(props) => <span {...props} className="inline-flex" />}>
         <StatusIndicator label={label} tone={TONE[status]} active={status === "reconnecting"} />
       </Tooltip>
@@ -76,7 +131,7 @@ function RoomPresenceShown({
           {t(`presence.editing.${sync.state}`)}
         </Text>
       )}
-      <RoomActivity room={room} />
+      <RoomActivity room={room} follow={follow} />
     </span>
   );
 }

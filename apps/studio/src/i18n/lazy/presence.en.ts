@@ -132,6 +132,15 @@ export const messages = {
       refused:
         "{code, select, claimed {Someone else is working on this field, so your change wasn't saved.} field_not_localized {This field is shared by every language. Change it on the original.} invalid_value {This value can't be saved here.} required_field {This field needs a value.} too_large {This value is too large to save.} other {The live room didn't save this value.}}",
     },
+    follow: {
+      chip: {
+        go: "{label} · Show where it's working",
+        markdown: "{label} · Switch to Rich text to see where it's working",
+        none: "{label} · Not working in a part of this article you can go to",
+      },
+      toBlock: "Showing the block {name} is working in",
+      toField: "Showing the {field} field, where {name} is working",
+    },
     patches: {
       refusedTitle: "This change wasn't applied",
       refused:

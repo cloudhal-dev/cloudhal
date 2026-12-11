@@ -344,7 +344,7 @@ export function ArticleEditorPage() {
       }
       actions={
         <>
-          <RoomPresence room={live.room} sync={doc} />
+          <RoomPresence room={live.room} sync={doc} follow={doc.follow} />
           <PreviewToggle visible={previewVisible} onChange={setPreviewVisible} />
           <ViewLiveButton siteId={siteId} item={draft} />
           <StatusActions

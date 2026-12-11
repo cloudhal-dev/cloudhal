@@ -3,9 +3,10 @@
  * site is at `bodies`, the person edits and the room holds the body, else `host` is undefined and
  * the editor saves the body over REST as before. Refused changes and recovery revisions are
  * toasts; a refused checkpoint is `saveRefused` (a banner over the editor). While live, `carets`
- * draws everyone else in the body (phase D6, `useBodyCarets`).
+ * draws everyone else in the body (phase D6, `useBodyCarets`). Follow's `reveal` and `followRef`
+ * (phase E2) pass through it to the Body card.
  */
-import type { LiveBodyHost, LiveCaretsHost } from "@cloudhal/ui/editor";
+import type { LiveBodyHost, LiveCaretsHost, RevealRequest } from "@cloudhal/ui/editor";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { useT } from "../../i18n/index.tsx";
 import { liveBodies } from "../../lib/api/live.ts";
@@ -21,6 +22,10 @@ export interface ArticleBody {
   carets: LiveCaretsHost | undefined;
   state: BodySyncState;
   saveRefused: boolean;
+  /** Follow's request for the editor (phase E2, `useFollow`; set by `useArticleLive`). */
+  reveal?: RevealRequest | undefined;
+  /** Follow watches the editor inside the body's container (`useFollow`'s `bodyRef`). */
+  followRef?: ((el: HTMLElement | null) => void) | undefined;
 }
 
 export function useArticleBody(room: LiveRoomState, editing: boolean, self?: string): ArticleBody {
