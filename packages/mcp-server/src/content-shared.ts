@@ -50,10 +50,15 @@ function withoutStoreStamps(schema: JsonSchema): JsonSchema {
 
 /**
  * #645: the Snapshot contract without `nodes` (`snapshotSummary`'s shape), derived so it follows
- * the contract; only the `$defs` the rest still reaches are kept.
+ * the contract; only the `$defs` the rest still reaches are kept. The contract is a `oneOf` on
+ * `schemaVersion` (RFC-0059 §5.1); outputs are version 1 headers until phase 1c-2.
  */
 function withoutNodes(schema: JsonSchema): JsonSchema {
-  const { $defs: _defs, properties: all, required: req, ...rest } = schema;
+  const v1 = (schema.oneOf as JsonSchema[] | undefined)?.find(
+    (v) => "nodes" in ((v.properties ?? {}) as object),
+  );
+  if (!v1) throw new Error("the Snapshot contract has no version with nodes");
+  const { properties: all, required: req, title: _t, description: _d, ...rest } = v1;
   const { nodes: _nodes, ...properties } = all as Record<string, JsonSchema>;
   const summary: JsonSchema = {
     ...rest,
