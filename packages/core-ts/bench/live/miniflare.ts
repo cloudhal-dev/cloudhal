@@ -3,7 +3,8 @@
  * swarm runs, against the probe Worker. Phase B (B7, §6a.9): the crowd on the probe's room core,
  * and the 200-agent swarm on the real `WorkspaceRoom` through the swarm Worker
  * (`phase-b/worker.ts`, over D1). Phase D (#680): the crowd and body presence on a live body in
- * that same room (`phase-d/crowd.ts`, `phase-d/presence.ts`; latency reported, never judged).
+ * that same room (`phase-d/crowd.ts`, `phase-d/presence.ts`; the crowd's latency reported, body
+ * presence's judged, #634; `LIVE_PRESENCE_40=1` adds the nightly `bodyPresence40`, reported).
  * CI-only by default (`.github/workflows/live-spike.yml`); `--quick` runs small sizes for a local
  * check, and `--only <prefix>` only the steps whose names start with it.
  *
@@ -86,7 +87,8 @@ try {
   for (const [name, run] of phaseDSteps(quick))
     await step(name, () => withSwarm(probe.swarm, (url) => run(new HttpTarget([url]))));
   if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
-  // People's latency is reported here, not judged: the crowd's and the swarm's (verdict.ts, #605).
+  // People's latency is reported here, not judged: the crowd's and the swarm's (verdict.ts, #605);
+  // body presence's p95 is judged on both runtimes (phase-d/verdict.ts, #634).
   const verdict = { swarmLatency: "report" } as const;
   for (const n of [...notes(report), ...latencyNotes(report, verdict), ...phaseDNotes(report)])
     console.log(`! ${n}`);

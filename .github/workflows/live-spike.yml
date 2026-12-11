@@ -16,7 +16,12 @@ name: Live spike (RFC-0058)
 # through the editor's CommitClient, an agent through MCP `edit_body`; packages/core-ts/bench/live/
 # phase-d) on Node rooms and on workerd; the measurement jobs run the crowd on a live body in the
 # real room (`bodyCrowd40`) and person-to-person presence there, alone and beside 100 agents
-# (`bodyPresence`, `bodyPresenceAgents`). Their latency is reported, never judged.
+# (`bodyPresence`, `bodyPresenceAgents`). The crowd's latency is reported, never judged; body
+# presence's p95 is judged under 250 ms (the 100 ms cadence plus 150 ms, #634).
+# #605: the cluster runs phaseB200 three times and judges people's p95 on the median. Nightly
+# only, the cluster repeats crowd40 and bodyCrowd40 three times after an idle-room canary
+# (`LIVE_REPEAT_CROWD`, bistability.ts) and both jobs add presence with 40 viewers
+# (`LIVE_PRESENCE_40`); both are reported, never judged.
 # Heavy by design: never run the benches on a laptop (they spawn hundreds of clients).
 
 on:
@@ -138,6 +143,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Parse, commits, sockets, swarm, crowd, phase B swarm, phase D crowd and presence
+        env:
+          LIVE_PRESENCE_40: ${{ github.event_name == 'schedule' && '1' || '0' }}
         run: node packages/core-ts/bench/live/miniflare.ts --out live-miniflare.json
       - if: ${{ !cancelled() }}
         name: Summary
@@ -170,6 +177,9 @@ jobs:
       - name: Pinned workerd
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix deploy/docker/workerd
       - name: Commits, 2 MB write, socket hop, SIGTERM handoff, swarm, crowd, phase B swarm, phase D
+        env:
+          LIVE_REPEAT_CROWD: ${{ github.event_name == 'schedule' && '3' || '1' }}
+          LIVE_PRESENCE_40: ${{ github.event_name == 'schedule' && '1' || '0' }}
         run: |
           node packages/core-ts/bench/live/cluster.ts \
             --workerd deploy/docker/workerd/node_modules/@cloudflare/workerd-linux-64/bin/workerd \

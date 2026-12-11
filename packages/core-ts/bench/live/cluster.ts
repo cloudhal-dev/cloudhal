@@ -4,9 +4,12 @@
  * socket hop across instances, the SIGTERM handoff smoke and the swarm runs. Phase B (B7, §6a.9):
  * the crowd on the probe's room core, and the 200-agent swarm on the real `WorkspaceRoom` (the
  * swarm Worker, `phase-b/worker.ts`, a second service over workerd's own D1) with a SIGTERM
- * handoff of the instance holding the room halfway through. Phase D (#680): the crowd and body
- * presence on a live body in that room across both instances (`phase-d/steps.ts`; latency
- * reported, never judged). CI-only
+ * handoff of the instance holding the room halfway through, three times: people's p95 is judged
+ * on the median of the three (#605). Phase D (#680): the crowd and body presence on a live body
+ * in that room across both instances (`phase-d/steps.ts`; the crowd's latency reported, body
+ * presence's judged, #634). Nightly, `LIVE_REPEAT_CROWD=3` repeats crowd40 and bodyCrowd40 after
+ * an idle-room canary (`bistability.ts`) and `LIVE_PRESENCE_40=1` adds `bodyPresence40`, both
+ * reported only. CI-only
  * (`.github/workflows/live-spike.yml`): it needs Docker and the image's workerd
  * (`npm ci --prefix deploy/docker/workerd`).
  *
@@ -17,12 +20,13 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ensureBucket } from "../../../cli/src/selfhost/s3.ts";
+import { bistabilityNotes, crowdRepeats, repeatCrowd } from "./bistability.ts";
 import { probeDir } from "./build.ts";
 import { bigWrite, commits, notes, problems, swarm, wsHop } from "./driver.ts";
 import { handoff } from "./handoff.ts";
 import { phaseBSwarm } from "./phase-b/scenario.ts";
 import { HttpTarget } from "./phase-b/target.ts";
-import { latencyNotes, phaseBProblems } from "./phase-b/verdict.ts";
+import { latencyNotes, phaseBProblems, withRepeats } from "./phase-b/verdict.ts";
 import { phaseDSteps } from "./phase-d/steps.ts";
 import { phaseDNotes, phaseDProblems } from "./phase-d/verdict.ts";
 
@@ -264,23 +268,51 @@ try {
   await step("swarmResync", () => swarm(t, { agents: 20, seconds: 4, keep: 3 }));
   if (!quick)
     await step("swarm200Unconfirmed", () => swarm(t, { agents: 200, log: "unconfirmed" }));
-  // §6a.9's crowd: people typing in the last four paragraphs, agents rewriting the others.
-  await step(quick ? "crowd10" : "crowd40", () =>
-    swarm(t, {
-      agents: quick ? 10 : 100,
-      people: quick ? 10 : 40,
-      hot: 4,
-      seconds: quick ? 4 : 20,
-    }),
-  );
-  await step(quick ? "phaseB12" : "phaseB200", () => phaseB());
+  // §6a.9's crowd: people typing in the last four paragraphs, agents rewriting the others; nightly
+  // it runs again after an idle-room canary (bistability.ts, #605).
+  const times = crowdRepeats();
+  const canary = () => wsHop(t, 20);
+  await repeatCrowd({
+    name: quick ? "crowd10" : "crowd40",
+    times,
+    report,
+    step,
+    canary,
+    run: () =>
+      swarm(t, {
+        agents: quick ? 10 : 100,
+        people: quick ? 10 : 40,
+        hot: 4,
+        seconds: quick ? 4 : 20,
+      }),
+  });
+  // Three runs in one job: people's p95 is judged on their median (phase-b/verdict.ts, #605).
+  const swarmRuns = await withRepeats(quick ? "phaseB12" : "phaseB200", 3, step, {
+    run: () => phaseB(),
+    report,
+  });
+  console.log(`✓ people's p95 over the swarm's runs`, JSON.stringify(swarmRuns));
   const swarmTarget = () => new HttpTarget([1, 2].map((n) => `http://127.0.0.1:1890${n}`));
-  for (const [name, run] of phaseDSteps(quick)) await step(name, () => run(swarmTarget()));
-  // The crowd's people latency is reported, not judged; the swarm's is judged (verdict.ts, #605).
-  // Phase D's latency is reported only (phase-d/verdict.ts).
-  for (const n of [...notes(report), ...latencyNotes(report), ...phaseDNotes(report)])
+  for (const [name, run] of phaseDSteps(quick)) {
+    const once = () => run(swarmTarget());
+    if (name.startsWith("bodyCrowd"))
+      await repeatCrowd({ name, times, report, step, canary, run: once });
+    else await step(name, once);
+  }
+  // The crowds' latency is reported, the swarm's median and body presence's p95 judged (#605).
+  const verdict = { swarmLatency: "median" } as const;
+  for (const n of [
+    ...notes(report),
+    ...latencyNotes(report, verdict),
+    ...phaseDNotes(report),
+    ...bistabilityNotes(report),
+  ])
     console.log(`! ${n}`);
-  const failed = [...problems(report), ...phaseBProblems(report), ...phaseDProblems(report)];
+  const failed = [
+    ...problems(report),
+    ...phaseBProblems(report, verdict),
+    ...phaseDProblems(report),
+  ];
   for (const p of failed) console.log(`✗ ${p}`);
   if (failed.length) process.exitCode = 1;
 } finally {
