@@ -574,7 +574,7 @@ Node commits each 250 ms batch before it answers, so people wait for the commit 
 The agent changes the page with `patch_draft`, the tool the room sequences. `update_page` replaces whole parts around the room (§5). A 409 is its designed answer when the room holds unsaved work on what it replaces. So it is not part of a gate that asserts none, and the skill tells agents to use `patch_draft` on a live page.
 
 **Known follow-ups:**
-- A release being applied, the tags migration and term merges may write pages and entries without telling their rooms (§5's observer).
+- ~~A release being applied, the tags migration and term merges may write pages and entries without telling their rooms (§5's observer).~~ Done in #625: term merges and retirements and the tags migration ask the entries' rooms first and tell them after (`store/live-batch.ts`). A release's apply writes no page or entry row, so it has nothing to tell.
 - Own-only edits (#619) are checked as each write applies, against the article the room holds. A field change a contributor made while the article was still their draft, and that the room has not checkpointed yet, is merged into the article when an outside write publishes it (§5's field merge), as anyone's is; the publisher is not asked first (`yieldTo` does not checkpoint for a status change).
 - Two people accepting the same page proposal at once can race.
 - ~~A room sends no frame when it files a page proposal, so Studio polls for proposals every 20 s.~~ Done in #627 (`proposal_filed`, above).

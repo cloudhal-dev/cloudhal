@@ -5,7 +5,8 @@
  * `onLive`. A dry run, a store without an observer, a room's own checkpoint (`via: "live"`) and a
  * write no room holds are left alone.
  * Batch writers that bypass `updatePage`/`updateContentEntry` (field operations, a pushed bundle)
- * call `changed` themselves after their batch.
+ * call `changed` themselves after their batch; the store's term merges and retirements and the
+ * tags migration ask `held` first and tell after (`live-batch.ts`).
  */
 import type {
   Actor,
@@ -15,9 +16,11 @@ import type {
   NodeRef,
   Page,
 } from "@cloudhal/core-contracts";
+import type { SqlDriver } from "@cloudhal/storage";
 import {
   type LiveNodeChange,
   type LiveObserver,
+  type LiveWriteIntent,
   STORE_ACTOR,
   withinLiveBudget,
 } from "../live-observer.ts";
@@ -27,9 +30,17 @@ const NONE: readonly LiveNotice[] = [];
 
 export class LiveNotifier {
   readonly #observer: LiveObserver | undefined;
+  /** The store's driver, for the batch writers' reads of the entries they change (`live-batch.ts`). */
+  readonly sql: SqlDriver | undefined;
 
-  constructor(observer: LiveObserver | undefined) {
+  constructor(observer: LiveObserver | undefined, sql?: SqlDriver) {
     this.#observer = observer;
+    this.sql = sql;
+  }
+
+  /** Whether the store was opened with an observer (else nothing is asked or told). */
+  get observing(): boolean {
+    return this.#observer !== undefined;
   }
 
   /** `write` of `next` between the room's two calls (see the module comment). */
@@ -44,8 +55,7 @@ export class LiveNotifier {
     // A live room's own checkpoint (`via: "live"`, RFC-0058 phase D) is never told back to a room.
     if (!observer || options.dryRun || via === "live") return write();
     const ref = { siteId: next.siteId, node: { kind, id: next.id } };
-    const before = observer.beforeWrite?.bind(observer);
-    const held = before ? await withinLiveBudget(() => before({ ...ref, next }), true) : true;
+    const held = await this.held({ ...ref, next });
     const saved = await write();
     if (!held) return saved;
     const notices = await this.changed({
@@ -56,6 +66,17 @@ export class LiveNotifier {
     });
     if (notices.length > 0) options.onLive?.(notices);
     return saved;
+  }
+
+  /**
+   * Asks the node's room before a write (`beforeWrite`, within the budget): false when no room
+   * holds the node; true when one does, when the observer does not ask, or when the room is late.
+   */
+  async held(intent: LiveWriteIntent): Promise<boolean> {
+    const observer = this.#observer;
+    if (!observer) return false;
+    const before = observer.beforeWrite?.bind(observer);
+    return before ? withinLiveBudget(() => before(intent), true) : true;
   }
 
   /** Tells the node's room about a committed write; its notices, never a throw. */
