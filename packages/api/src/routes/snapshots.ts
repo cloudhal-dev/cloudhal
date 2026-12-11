@@ -1,5 +1,5 @@
 import { type Approval, describeOwnOnly, holds } from "@cloudhal/agent-runtime";
-import type { ContentEntry, Menu, NodeRef, Site, Snapshot } from "@cloudhal/core-contracts";
+import type { ContentEntry, Menu, NodeRef, Site, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SiteGraphStore, SnapshotDiff } from "@cloudhal/core-ts";
 import { menuDelta } from "@cloudhal/core-ts/menu";
 import { type Context, Hono } from "hono";
@@ -9,7 +9,7 @@ import { assertFormsPublish } from "../form-publish.ts";
 import { fileRoleRequest, ownOnlySnapshot, personOf, publishesAnything } from "../own.ts";
 import { param } from "../params.ts";
 
-const REASONS = new Set<Snapshot["reason"]>([
+const REASONS = new Set<SnapshotV1["reason"]>([
   "manual",
   "agentMutation",
   "publish",
@@ -156,7 +156,7 @@ export const snapshots: Hono<Env> = new Hono<Env>()
     const siteId = param(c, "siteId");
     const body = ((await c.req.json().catch(() => ({}))) ?? {}) as {
       label?: string;
-      reason?: Snapshot["reason"];
+      reason?: SnapshotV1["reason"];
       publish?: boolean;
     };
     // A snapshot made to go live is a publish: it keeps scheduled nodes at their live version

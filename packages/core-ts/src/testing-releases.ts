@@ -10,7 +10,7 @@ import type {
   FieldDefinition,
   Release,
   Site,
-  Snapshot,
+  SnapshotV1,
 } from "@cloudhal/core-contracts";
 import { isValid } from "@cloudhal/core-contracts";
 import { TICK_BUDGETS } from "@cloudhal/schedules";
@@ -78,9 +78,9 @@ export function releasesSuite(
       at: iso(now),
     });
     const fresh = async () => (await store.getSite(site.id)) as Site;
-    const live = async (): Promise<Snapshot> => {
+    const live = async (): Promise<SnapshotV1> => {
       const s = await fresh();
-      return (await store.getSnapshot(s.publishedSnapshotId as string)) as Snapshot;
+      return (await store.getSnapshot(s.publishedSnapshotId as string)) as SnapshotV1;
     };
     const liveRef = async (id: string) => (await live()).nodes.find((n) => n.id === id);
     const publishSite = async () => {

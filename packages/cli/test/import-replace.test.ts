@@ -11,7 +11,7 @@
  */
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import type { ContentEntry, NodeRef, Page, Site, Snapshot } from "@cloudhal/core-contracts";
+import type { ContentEntry, NodeRef, Page, Site, SnapshotV1 } from "@cloudhal/core-contracts";
 import { ConflictError, runFieldOperation } from "@cloudhal/core-ts";
 import { ReleaseService } from "@cloudhal/core-ts/releases";
 import { FsBlobStore } from "@cloudhal/storage/fs";
@@ -71,13 +71,13 @@ const contentOf = (rows: readonly Row[]) =>
 const REVS_TOOK = (n: number) =>
   `note: ${n} node(s) took the archive's rev, no higher than theirs here; reload Studio tabs open on this site: an edit a tab or agent still holds at that rev saves over them without a conflict`;
 
-const snapshotsOf = (dir: string, siteId = fx.siteId): Promise<Snapshot[]> =>
+const snapshotsOf = (dir: string, siteId = fx.siteId): Promise<SnapshotV1[]> =>
   withStore(dir, ({ store }) => store.listSnapshots(siteId, 200));
 
-async function labelled(dir: string, label: string): Promise<Snapshot> {
+async function labelled(dir: string, label: string): Promise<SnapshotV1> {
   const found = (await snapshotsOf(dir)).filter((s) => s.label === label);
   expect(found).toHaveLength(1);
-  return found[0] as Snapshot;
+  return found[0] as SnapshotV1;
 }
 
 const aboutOf = async (store: Parameters<Parameters<typeof withStore>[1]>[0]["store"]) =>

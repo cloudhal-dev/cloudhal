@@ -3,7 +3,7 @@
  * `node_history`, in its own batch; one node's log and the removal times are indexed reads.
  * Run on better-sqlite3 and Miniflare D1 (`json_each` and the batch go through D1's binding).
  */
-import type { ContentEntry, NodeRef, Snapshot } from "@cloudhal/core-contracts";
+import type { ContentEntry, NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import { MemoryBlobStore, type SqlDriver } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
@@ -101,7 +101,7 @@ function historySuite(name: string, open: () => Promise<SqlDriver>) {
         reason: "manual",
         actor: agent,
         createdAt: "2026-12-09T12:00:00.000Z",
-      } as Snapshot;
+      } as SnapshotV1;
       const statements = nodeHistoryStatements(snapshot, { added: refs, changed: [], removed: [] });
       expect(statements.length).toBeGreaterThan(1);
       for (const s of statements) {

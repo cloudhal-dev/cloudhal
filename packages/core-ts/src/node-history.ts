@@ -7,7 +7,7 @@
  * read the last 200 to find when an entry was deleted. The table starts empty when the migration
  * runs, so readers fall back to the snapshots for anything older than their first row.
  */
-import type { Actor, NodeRef, Snapshot } from "@cloudhal/core-contracts";
+import type { Actor, NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
 import type { SnapshotDiff } from "./store/types.ts";
 
@@ -20,7 +20,7 @@ export interface NodeHistoryEntry {
   /** The node's ref in the snapshot; for `removed`, in the parent. */
   readonly rev: number;
   readonly hash: string;
-  readonly reason: Snapshot["reason"];
+  readonly reason: SnapshotV1["reason"];
   readonly actor: Actor;
   readonly createdAt: string;
 }
@@ -51,7 +51,7 @@ FROM json_each(?)`;
  * `guard`, each row lands only when it holds (release apply guards on the site's new hash).
  */
 export function nodeHistoryStatements(
-  snapshot: Snapshot,
+  snapshot: SnapshotV1,
   diff: SnapshotDiff,
   guard?: SqlStatement,
 ): SqlStatement[] {
@@ -97,7 +97,7 @@ type Stored = {
   change: NodeChange;
   rev: number;
   hash: string;
-  reason: Snapshot["reason"];
+  reason: SnapshotV1["reason"];
   actor: string;
   created_at: string;
 };

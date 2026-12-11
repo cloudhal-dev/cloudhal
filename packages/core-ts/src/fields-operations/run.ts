@@ -9,7 +9,7 @@ import {
   assertValid,
   type FieldDefinition,
   type Site,
-  type Snapshot,
+  type SnapshotV1,
 } from "@cloudhal/core-contracts";
 import { InvariantError } from "../errors.ts";
 import { checkFieldDefinitions, refuseFieldIssues } from "../fields/index.ts";
@@ -138,7 +138,7 @@ async function checkEndState(ctx: OperationContext, site: Site, op: FieldOperati
 }
 
 function result(
-  record: Pick<OperationRecord, "before"> & { after?: Snapshot | undefined },
+  record: Pick<OperationRecord, "before"> & { after?: SnapshotV1 | undefined },
   report: FieldOperationReport,
   extra: Partial<FieldOperationResult>,
 ): FieldOperationResult {
@@ -257,7 +257,7 @@ async function remaining(
 }
 
 /** The site node as the `before` snapshot captured it. */
-export async function beforeSiteOf(ctx: OperationContext, before: Snapshot): Promise<Site> {
+export async function beforeSiteOf(ctx: OperationContext, before: SnapshotV1): Promise<Site> {
   const ref = before.nodes.find((n) => n.kind === "site");
   if (!ref) throw new InvariantError("field_operation_incomplete", "the snapshot has no site");
   return ctx.store.readSnapshotNode<Site>(ref);

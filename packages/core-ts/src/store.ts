@@ -10,7 +10,7 @@ import {
   type Project,
   type Redirect,
   type Site,
-  type Snapshot,
+  type SnapshotV1,
   type Taxonomy,
   type Term,
 } from "@cloudhal/core-contracts";
@@ -941,12 +941,12 @@ export class SiteGraphStore {
    * Records an immutable snapshot of the site: node refs with content hashes, node bodies copied to
    * the blob store under `nodes/<hash>.json`, summary relative to the previous snapshot.
    */
-  async createSnapshot(siteId: string, input: SnapshotInput): Promise<Snapshot> {
+  async createSnapshot(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
     return this.#snapshots.create(siteId, input);
   }
 
   /** Bodies by node hash from `snapshot`'s bundle, or undefined (RFC-0010; budgets: RFC-0045). */
-  readSnapshotBundle(snapshot: Snapshot, options?: BundleReadOptions) {
+  readSnapshotBundle(snapshot: SnapshotV1, options?: BundleReadOptions) {
     return readSnapshotBundle(this.#blobs, snapshot, options);
   }
 
@@ -955,7 +955,7 @@ export class SiteGraphStore {
    * read from `nodes/<hash>.json`.
    */
   async writeSnapshotBundle(
-    snapshot: Snapshot,
+    snapshot: SnapshotV1,
     known: ReadonlyMap<string, string> = new Map(),
   ): Promise<void> {
     const decoder = new TextDecoder();
@@ -969,16 +969,16 @@ export class SiteGraphStore {
   }
 
   /** The whole snapshot, refs included; `snapshotRefs` has the narrower reads. */
-  getSnapshot(id: string): Promise<Snapshot | undefined> {
+  getSnapshot(id: string): Promise<SnapshotV1 | undefined> {
     return this.snapshotRefs.snapshot(id);
   }
 
-  latestSnapshot(siteId: string): Promise<Snapshot | undefined> {
+  latestSnapshot(siteId: string): Promise<SnapshotV1 | undefined> {
     return this.snapshotRefs.latest(siteId);
   }
 
   /** Newest first, refs included. */
-  listSnapshots(siteId: string, limit = 50): Promise<Snapshot[]> {
+  listSnapshots(siteId: string, limit = 50): Promise<SnapshotV1[]> {
     return this.snapshotRefs.list(siteId, limit);
   }
 
@@ -1111,7 +1111,7 @@ export class SiteGraphStore {
     site: Site,
     targetSnapshotId: string,
     actor: Actor,
-  ): Promise<{ site: Site; snapshot: Snapshot }> {
+  ): Promise<{ site: Site; snapshot: SnapshotV1 }> {
     if (!site.publishedSnapshotId)
       throw new Error("site has no published snapshot to roll back from");
     if (!(await isAncestor(this.#sql, targetSnapshotId, site.publishedSnapshotId))) {

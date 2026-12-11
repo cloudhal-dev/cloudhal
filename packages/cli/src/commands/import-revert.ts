@@ -17,7 +17,7 @@
  * (invariant 5): its asset comes back, its bytes do not.
  */
 import path from "node:path";
-import type { Snapshot } from "@cloudhal/core-contracts";
+import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import {
   type CopySiteResult,
   type ImportPlan,
@@ -50,7 +50,7 @@ export interface RevertImportOptions {
 
 export interface RevertImportResult {
   /** The snapshot gone back to. */
-  readonly snapshot: Snapshot;
+  readonly snapshot: SnapshotV1;
   readonly dryRun: boolean;
   /** Absent when refused before planning (a hostname). */
   readonly plan?: ImportPlan | undefined;
@@ -69,7 +69,7 @@ interface State {
 }
 
 /** The snapshot to go back to: a `before` one of a site `cloudhal.json` lists. */
-async function target(local: LocalStore, cfg: ProjectConfig, id: string): Promise<Snapshot> {
+async function target(local: LocalStore, cfg: ProjectConfig, id: string): Promise<SnapshotV1> {
   const snapshot = await local.store.getSnapshot(id);
   if (snapshot?.metadata?.[IMPORT_META.phase] !== "before")
     throw new ImportRefusal(

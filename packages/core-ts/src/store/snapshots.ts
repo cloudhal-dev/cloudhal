@@ -1,5 +1,5 @@
 /** Snapshots: node refs with content hashes, bodies in the blob store, holds, asset blobs. */
-import { assertValid, type NodeRef, type Snapshot } from "@cloudhal/core-contracts";
+import { assertValid, type NodeRef, type SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
 import { casBatch } from "../cas-settle.ts";
 import { BLOB_CONCURRENCY, eachLimited } from "../concurrency.ts";
@@ -22,7 +22,7 @@ export class SnapshotEngine {
     this.#ctx = ctx;
   }
 
-  async create(siteId: string, input: SnapshotInput): Promise<Snapshot> {
+  async create(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
     const site = await this.#ctx.graph.getSite(siteId);
     if (!site) throw new NotFoundError("site", siteId);
     // Node bodies are content-addressed and never deleted, so a hash the previous snapshot holds is
@@ -71,7 +71,7 @@ export class SnapshotEngine {
       new Set(heldRefs.map((n) => n.id)),
     );
     const diff = diffNodeRefs(parent?.nodes ?? [], nodes);
-    const snapshot: Snapshot = {
+    const snapshot: SnapshotV1 = {
       schemaVersion: 1,
       id: this.#ctx.newId(ID_PREFIX.snapshot),
       siteId,

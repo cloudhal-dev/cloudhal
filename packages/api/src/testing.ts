@@ -1,5 +1,5 @@
 /** Shared API test suite — runs against any SiteGraphStore backend. */
-import type { ContentEntry, Page, Site, Snapshot } from "@cloudhal/core-contracts";
+import type { ContentEntry, Page, Site, SnapshotV1 } from "@cloudhal/core-contracts";
 import { type SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApi } from "./app.ts";
@@ -152,13 +152,13 @@ export function describeApi(label: string, factory: ApiStoreFactory): void {
         body: JSON.stringify({ label: "Studio publish", publish: true }),
       });
       expect(snap.status).toBe(201);
-      const { snapshot, site } = snap.body as { snapshot: Snapshot; site: Site };
+      const { snapshot, site } = snap.body as { snapshot: SnapshotV1; site: Site };
       expect(snapshot.actor).toEqual(human);
       expect(site.publishedSnapshotId).toBe(snapshot.id);
       expect(snapshot.nodes.some((n) => n.id === entry.id)).toBe(true);
 
       const list = await call(`/api/sites/${siteId}/snapshots`, auth);
-      expect((list.body as Snapshot[])[0]?.id).toBe(snapshot.id);
+      expect((list.body as SnapshotV1[])[0]?.id).toBe(snapshot.id);
 
       // A second snapshot, then rollback to the first via the API.
       const snap2 = await call(`/api/sites/${siteId}/snapshots`, {
@@ -166,7 +166,7 @@ export function describeApi(label: string, factory: ApiStoreFactory): void {
         method: "POST",
         body: JSON.stringify({ publish: true }),
       });
-      const second = (snap2.body as { snapshot: Snapshot }).snapshot;
+      const second = (snap2.body as { snapshot: SnapshotV1 }).snapshot;
       const diff = await call(
         `/api/sites/${siteId}/snapshots/${snapshot.id}/diff/${second.id}`,
         auth,

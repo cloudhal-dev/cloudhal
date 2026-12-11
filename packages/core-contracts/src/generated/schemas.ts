@@ -4426,70 +4426,134 @@ export const SnapshotSchema = {
   "$id": "https://cloudhal.dev/schemas/v1/snapshot.schema.json",
   "title": "Snapshot",
   "description": "Immutable record of a site's node set at one instant: which nodes existed, at which revision, with which content hash. Every mutation by an agent produces one; publish and rollback point the site at one. Node bodies are stored by hash in the blob store, not here.",
-  "type": "object",
-  "additionalProperties": false,
-  "required": [
-    "schemaVersion",
-    "id",
-    "siteId",
-    "siteRev",
-    "reason",
-    "actor",
-    "nodes",
-    "summary",
-    "createdAt"
-  ],
-  "properties": {
-    "schemaVersion": {
-      "$ref": "#/$defs/SchemaVersion"
-    },
-    "id": {
-      "$ref": "#/$defs/Id"
-    },
-    "siteId": {
-      "$ref": "#/$defs/Id"
-    },
-    "parentId": {
-      "$ref": "#/$defs/Id",
-      "description": "Previous snapshot in this site's history; absent for the first one."
-    },
-    "siteRev": {
-      "$ref": "#/$defs/Revision"
-    },
-    "reason": {
-      "type": "string",
-      "enum": [
-        "manual",
-        "agentMutation",
-        "publish",
-        "rollback",
-        "scheduled",
-        "import"
-      ]
-    },
-    "label": {
-      "type": "string",
-      "maxLength": 200
-    },
-    "actor": {
-      "$ref": "#/$defs/Actor"
-    },
-    "nodes": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/NodeRef"
+  "oneOf": [
+    {
+      "type": "object",
+      "title": "SnapshotV1",
+      "description": "Version 1: the node refs inline, as a list.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "id",
+        "siteId",
+        "siteRev",
+        "reason",
+        "actor",
+        "nodes",
+        "summary",
+        "createdAt"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "enum": [
+            1
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "siteId": {
+          "$ref": "#/$defs/Id"
+        },
+        "parentId": {
+          "$ref": "#/$defs/Id",
+          "description": "Previous snapshot in this site's history; absent for the first one."
+        },
+        "siteRev": {
+          "$ref": "#/$defs/Revision"
+        },
+        "reason": {
+          "$ref": "#/$defs/SnapshotReason"
+        },
+        "label": {
+          "$ref": "#/$defs/SnapshotLabel"
+        },
+        "actor": {
+          "$ref": "#/$defs/Actor"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NodeRef"
+          }
+        },
+        "summary": {
+          "$ref": "#/$defs/ChangeSummary"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "metadata": {
+          "$ref": "#/$defs/Metadata"
+        }
       }
     },
-    "summary": {
-      "$ref": "#/$defs/ChangeSummary"
-    },
-    "createdAt": {
-      "$ref": "#/$defs/Timestamp"
-    },
-    "metadata": {
-      "$ref": "#/$defs/Metadata"
+    {
+      "type": "object",
+      "title": "SnapshotV2",
+      "description": "Version 2 (RFC-0059): a header that names its node refs by the root of a tree.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "id",
+        "siteId",
+        "siteRev",
+        "reason",
+        "actor",
+        "refs",
+        "summary",
+        "createdAt"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "enum": [
+            2
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "siteId": {
+          "$ref": "#/$defs/Id"
+        },
+        "parentId": {
+          "$ref": "#/$defs/Id",
+          "description": "Previous snapshot in this site's history; absent for the first one."
+        },
+        "siteRev": {
+          "$ref": "#/$defs/Revision"
+        },
+        "reason": {
+          "$ref": "#/$defs/SnapshotReason"
+        },
+        "label": {
+          "$ref": "#/$defs/SnapshotLabel"
+        },
+        "actor": {
+          "$ref": "#/$defs/Actor"
+        },
+        "refs": {
+          "$ref": "#/$defs/RefTree",
+          "description": "The snapshot's node refs, as a content-addressed tree (RFC-0059). Read them through `GET /snapshots/:id/refs`."
+        },
+        "summary": {
+          "$ref": "#/$defs/ChangeSummary"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "metadata": {
+          "$ref": "#/$defs/Metadata"
+        },
+        "squashedInto": {
+          "$ref": "#/$defs/Id",
+          "description": "Set when retention squashed this snapshot: its refs were dropped and the named later snapshot keeps its changes (RFC-0059 §3)."
+        }
+      }
     }
-  },
+  ],
   "$defs": {
     "Actor": {
       "type": "object",
@@ -4594,16 +4658,56 @@ export const SnapshotSchema = {
         }
       }
     },
+    "RefTree": {
+      "type": "object",
+      "description": "A snapshot's node refs as a tree of buckets (RFC-0059 §1): the format, the root manifest's SHA-256, the number of refs and the bytes of the bodies they name.",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "root",
+        "count",
+        "bytes"
+      ],
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "tree/1"
+          ]
+        },
+        "root": {
+          "type": "string",
+          "description": "Lower-case hex SHA-256 of the canonical root manifest.",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
     "Revision": {
       "type": "integer",
       "description": "Monotonic per-node revision used for optimistic locking (compare-and-swap on write).",
       "minimum": 0
     },
-    "SchemaVersion": {
-      "type": "integer",
-      "description": "Version of this contract. Readers reject unknown versions; migrations move documents forward one version at a time.",
+    "SnapshotLabel": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "SnapshotReason": {
+      "type": "string",
       "enum": [
-        1
+        "manual",
+        "agentMutation",
+        "publish",
+        "rollback",
+        "scheduled",
+        "import"
       ]
     },
     "Timestamp": {

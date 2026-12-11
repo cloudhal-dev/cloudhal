@@ -36,7 +36,7 @@ import type {
   FieldDefinition,
   NodeRef,
   Site,
-  Snapshot,
+  SnapshotV1,
 } from "@cloudhal/core-contracts";
 import { BundleBudgetError, type BundleReadOptions, bundleShardCount } from "../bundles.ts";
 import { nodeCacheTag } from "../cache-tags.ts";
@@ -49,7 +49,7 @@ import { referenceUses } from "./values.ts";
 /** What the closure reads of a snapshot (the planner's `SnapshotReader`). */
 export interface ReferencePurgeReader {
   readSnapshotBundle?(
-    snapshot: Snapshot,
+    snapshot: SnapshotV1,
     options?: BundleReadOptions,
   ): Promise<Map<string, unknown> | undefined>;
 }
@@ -73,8 +73,8 @@ export const DEFAULT_PURGE_MAX_NODES = 50_000;
 
 export interface ReferencePurgeInput {
   readonly reader: ReferencePurgeReader;
-  readonly from: Snapshot;
-  readonly to: Snapshot;
+  readonly from: SnapshotV1;
+  readonly to: SnapshotV1;
   /** The planner's counted, hash-keyed reader. */
   readonly read: <T>(ref: NodeRef) => Promise<T>;
   /** A body the planner already holds, by hash (no read). */
@@ -199,7 +199,7 @@ async function slimBodies(
     keep: (body: unknown, ref: NodeRef) => (ref.kind === "contentEntry" ? slim(body) : undefined),
   };
   const out = new Map<string, Slim>();
-  const bundleOf = async (snapshot: Snapshot) => {
+  const bundleOf = async (snapshot: SnapshotV1) => {
     if (limits?.unbundled?.has(snapshot.id)) return undefined;
     input.spend(bundleShardCount(snapshot));
     const before = budget.spent.bytes;
@@ -240,7 +240,7 @@ export async function planReferencePurge(input: ReferencePurgeInput): Promise<st
   // Nothing changed that a card shows: no entry and no shown asset (a term-only, asset-only or
   // site-only publish). The closure could add no tag, so it reads nothing at all.
   if (input.entries.length === 0 && input.reached.size === 0) return undefined;
-  const siteOf = (s: Snapshot) => {
+  const siteOf = (s: SnapshotV1) => {
     const ref = s.nodes.find((n) => n.kind === "site" && n.id === s.siteId);
     return ref ? read<Site>(ref) : Promise.resolve(undefined);
   };
@@ -256,7 +256,7 @@ export async function planReferencePurge(input: ReferencePurgeInput): Promise<st
     if (e instanceof BundleBudgetError) return `the referrer closure is too large: ${e.message}`;
     throw e;
   }
-  const entriesOf = (s: Snapshot) =>
+  const entriesOf = (s: SnapshotV1) =>
     s.nodes.flatMap((n) => (n.kind === "contentEntry" ? [bodies.get(n.hash) as Slim] : []));
   const indexes = [indexOf(a, entriesOf(from)), indexOf(b, entriesOf(to))];
   const before = input.entries.length;

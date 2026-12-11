@@ -11,7 +11,7 @@
  * blob assets need are listed; the store's takedowns among them travel as takedowns, so taken-down
  * content stays down (invariant 5). Worker-safe.
  */
-import type { Asset, NodeRef, Snapshot } from "@cloudhal/core-contracts";
+import type { Asset, NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
 import { canonicalJson, nodeHash } from "./hash.ts";
 import { type NodeKind, type NodeTypes, siteIdOf, uniquenessKey } from "./nodes.ts";
@@ -75,7 +75,7 @@ async function rowOf(kind: NodeKind, node: NodeTypes[NodeKind], hash?: string): 
  * holds the node at the snapshot's rev or a later one.
  */
 async function restoredRow(
-  snapshot: Snapshot,
+  snapshot: SnapshotV1,
   ref: NodeRef,
   text: string,
   now: NodeRow | undefined,
@@ -100,7 +100,7 @@ async function restoredRow(
  * the module doc). A node body missing from the blob store, or one that is not the node its ref
  * names, is refused before anything is written; every other check is `importSite`'s.
  */
-export async function restoreBundle(from: StoragePair, snapshot: Snapshot): Promise<SiteBundle> {
+export async function restoreBundle(from: StoragePair, snapshot: SnapshotV1): Promise<SiteBundle> {
   const { siteId } = snapshot;
   const current = new Map(
     (await from.sql.all<NodeRow>("SELECT * FROM nodes WHERE site_id = ?", [siteId])).map(

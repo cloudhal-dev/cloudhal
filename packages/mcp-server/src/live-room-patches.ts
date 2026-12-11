@@ -5,7 +5,7 @@
  * room's state through `PatchHost`. A runtime reaches it as `RoomWrites.pages`: `patch` and `save`
  * run in people's lane; `take`, `unsaved`, `version` and `answered` feed its frames.
  */
-import type { LiveActor, LiveIssue, Page, Snapshot } from "@cloudhal/core-contracts";
+import type { LiveActor, LiveIssue, Page, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SiteGraphStore, SnapshotInput } from "@cloudhal/core-ts";
 import type { LoggedOp, PageCommit } from "@cloudhal/core-ts/live";
 import type { PagePatchResult, PatchOp } from "@cloudhal/core-ts/surfaces";
@@ -51,7 +51,7 @@ export interface PatchHost {
   /** Appends the op and starts the room's clocks; returns its `seq`. */
   append(op: Omit<LoggedOp, "seq">): number;
   ensureLoaded(): Promise<void>;
-  snapshot(siteId: string, input: SnapshotInput): Promise<Snapshot>;
+  snapshot(siteId: string, input: SnapshotInput): Promise<SnapshotV1>;
   /** Runs `work` in people's lane of the room's queue. */
   enqueue<T>(work: () => Promise<T>): Promise<T>;
   /** Ops up to this one are durable. */

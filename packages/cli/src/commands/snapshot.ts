@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Site, Snapshot } from "@cloudhal/core-contracts";
+import type { Site, SnapshotV1 } from "@cloudhal/core-contracts";
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
 import { readProjectConfig } from "../config.ts";
 
@@ -10,7 +10,7 @@ export interface SnapshotOptions {
 }
 
 /** A snapshot, or (`unchanged`) the live one when publishing would change nothing. */
-export type SnapshotResult = Snapshot & { readonly unchanged?: true };
+export type SnapshotResult = SnapshotV1 & { readonly unchanged?: true };
 
 /**
  * Creates a snapshot of the live site (and optionally publishes it). Publishing a site whose
@@ -45,7 +45,7 @@ export async function snapshot(options: SnapshotOptions): Promise<SnapshotResult
 async function unchangedLive(
   store: LocalStore["store"],
   siteId: string,
-): Promise<Snapshot | undefined> {
+): Promise<SnapshotV1 | undefined> {
   const site = await store.getSite(siteId);
   if (!site?.publishedSnapshotId) return undefined;
   const d = await store.pendingChanges(siteId);
@@ -54,7 +54,7 @@ async function unchangedLive(
 }
 
 /** The snapshot `cloudhal build` renders: the published one, else the latest, else a fresh one. */
-export async function resolveBuildSnapshot(projectDir: string): Promise<Snapshot> {
+export async function resolveBuildSnapshot(projectDir: string): Promise<SnapshotV1> {
   const cfg = await readProjectConfig(projectDir);
   const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
   try {
@@ -80,7 +80,7 @@ export async function resolveBuildSnapshot(projectDir: string): Promise<Snapshot
  */
 export async function resolvePublishedBuild(
   projectDir: string,
-): Promise<{ readonly snapshot: Snapshot } | { readonly unpublished: Site }> {
+): Promise<{ readonly snapshot: SnapshotV1 } | { readonly unpublished: Site }> {
   const cfg = await readProjectConfig(projectDir);
   const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
   try {

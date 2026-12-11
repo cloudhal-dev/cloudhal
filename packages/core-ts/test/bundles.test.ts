@@ -2,7 +2,7 @@
  * RFC-0010 snapshot bundles: shards of 256 bodies in the snapshot's order, written at publish and
  * read only when every shard matches the snapshot; anything else reads as "no bundle".
  */
-import type { Snapshot } from "@cloudhal/core-contracts";
+import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import { MemoryBlobStore } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
@@ -19,7 +19,7 @@ import {
 const ACTOR = { kind: "human" as const, id: "user_bundle0001" };
 
 /** A synthetic snapshot of `n` refs whose bodies are `{"i":k}`. */
-function synthetic(n: number): { snapshot: Snapshot; body: (hash: string) => string } {
+function synthetic(n: number): { snapshot: SnapshotV1; body: (hash: string) => string } {
   const nodes = Array.from({ length: n }, (_, i) => ({
     id: `page_${String(i).padStart(8, "0")}`,
     kind: "page" as const,
@@ -31,7 +31,7 @@ function synthetic(n: number): { snapshot: Snapshot; body: (hash: string) => str
     id: "snap_SYNTHETIC1",
     siteId: "site_SYNTHETIC1",
     nodes,
-  } as unknown as Snapshot;
+  } as unknown as SnapshotV1;
   return { snapshot, body: (hash) => JSON.stringify({ i: Number.parseInt(hash, 16) }) };
 }
 
@@ -77,7 +77,7 @@ describe("snapshot bundles", () => {
     const other = {
       ...snapshot,
       nodes: snapshot.nodes.map((n, i) => (i === 260 ? { ...n, hash: "f".repeat(64) } : n)),
-    } as Snapshot;
+    } as SnapshotV1;
     expect(await readSnapshotBundle(changed, other)).toBeUndefined();
     expect((await readSnapshotBundle(changed, snapshot))?.size).toBe(300);
   });

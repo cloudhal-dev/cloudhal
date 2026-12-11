@@ -7,7 +7,7 @@ import {
   type Actor,
   assertValid,
   type ContentEntry,
-  type Snapshot,
+  type SnapshotV1,
   type Taxonomy,
   type Term,
 } from "@cloudhal/core-contracts";
@@ -219,7 +219,7 @@ export async function migrateTagsToTerms(
           metadata: { [KEY]: TAGS_MIGRATION, [KEY_PHASE]: "before" },
         })
       : undefined;
-  const migrationId = resumeId ?? (before as Snapshot).id;
+  const migrationId = resumeId ?? (before as SnapshotV1).id;
   const marker = { [KEY]: TAGS_MIGRATION, [KEY_ID]: migrationId };
 
   // 2. Default taxonomies; on existing sites the category starts optional.

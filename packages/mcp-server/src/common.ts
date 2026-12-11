@@ -24,7 +24,7 @@ import type {
   LiveNotice,
   Page,
   Site,
-  Snapshot,
+  SnapshotV1,
 } from "@cloudhal/core-contracts";
 import type { AgentUpload, InvariantCode, SiteGraphStore } from "@cloudhal/core-ts";
 import {
@@ -431,10 +431,10 @@ export async function requireSite(ctx: ToolContext, siteId: string): Promise<Sit
  * A snapshot as tool results carry it (#645): everything but `nodes`, whose one ref per node of the
  * site made every write's answer grow with the site. `diff_snapshots` and `diff_node` read the refs.
  */
-export type SnapshotSummary = Omit<Snapshot, "nodes">;
+export type SnapshotSummary = Omit<SnapshotV1, "nodes">;
 
 /** `s` without its node refs (`SNAPSHOT_SUMMARY` in `content-shared.ts` is its schema). */
-export function snapshotSummary(s: Snapshot): SnapshotSummary {
+export function snapshotSummary(s: SnapshotV1): SnapshotSummary {
   const { nodes: _nodes, ...summary } = s;
   return summary;
 }

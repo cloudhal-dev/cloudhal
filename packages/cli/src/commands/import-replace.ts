@@ -24,7 +24,7 @@
  *   switch, the old site and the deployment (`state.json` only; never the deploy secrets).
  */
 import path from "node:path";
-import type { Snapshot } from "@cloudhal/core-contracts";
+import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import { type ImportPlan, InvariantError } from "@cloudhal/core-ts";
 import type { LocalStore } from "@cloudhal/core-ts/local";
 import { ReleaseService } from "@cloudhal/core-ts/releases";
@@ -69,7 +69,7 @@ export function importBracket(file: string): ImportBracket {
 }
 
 /** `before revert import <file>` and `revert import <file>`, for a revert to `target`. */
-export function revertBracket(target: Snapshot): ImportBracket {
+export function revertBracket(target: SnapshotV1): ImportBracket {
   const named = displayText(target.metadata?.[IMPORT_META.file] ?? "", 160) || target.id;
   return bracket("revert import ", named, { [IMPORT_META.revert]: target.id });
 }

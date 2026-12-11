@@ -5,7 +5,7 @@
  * holds. A site's first snapshot records every node as added, as `create` does. A snapshot whose
  * parent is in neither gets no rows, so a history never claims a whole site was added at once.
  */
-import type { NodeRef, Snapshot } from "@cloudhal/core-contracts";
+import type { NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
 import { nodeHistoryStatements } from "./node-history.ts";
 import { baseRefs } from "./snapshot-tree-write.ts";
@@ -18,11 +18,11 @@ export async function importHistoryStatements(
   added: readonly string[],
 ): Promise<SqlStatement[]> {
   const inBundle = new Map(bundle.snapshots.map((s) => [s.id, s.body]));
-  const parsed = new Map<string, Snapshot>();
+  const parsed = new Map<string, SnapshotV1>();
   const snapshotOf = (id: string) => {
     let s = parsed.get(id);
     if (!s) {
-      s = JSON.parse(inBundle.get(id) as string) as Snapshot;
+      s = JSON.parse(inBundle.get(id) as string) as SnapshotV1;
       parsed.set(id, s);
     }
     return s;

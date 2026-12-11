@@ -58,7 +58,7 @@ import type {
   LiveActor,
   LiveFieldChange,
   LiveFieldPath,
-  Snapshot,
+  SnapshotV1,
 } from "@cloudhal/core-contracts";
 import {
   ConflictError,
@@ -640,7 +640,7 @@ export class RoomWrites {
     this.#refusedThrough = tellRefused(this.#o.notify, ops, told);
   }
 
-  #segmentSnapshot(siteId: string, input: SnapshotInput): Promise<Snapshot> {
+  #segmentSnapshot(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
     return this.#snapshots.opening(siteId, input);
   }
 

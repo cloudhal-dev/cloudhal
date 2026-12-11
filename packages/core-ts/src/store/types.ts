@@ -5,7 +5,7 @@ import type {
   LiveNotice,
   NodeRef,
   Site,
-  Snapshot,
+  SnapshotV1,
 } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import type { GateSupport } from "../availability.ts";
@@ -183,7 +183,7 @@ export interface NodeWriteOptions extends CatalogWriteOptions {
 
 export interface SnapshotInput {
   readonly actor: Actor;
-  readonly reason: Snapshot["reason"];
+  readonly reason: SnapshotV1["reason"];
   readonly label?: string;
   /** Namespaced keys (e.g. `cloudhal.migration`), kept on the snapshot. */
   readonly metadata?: Record<string, string>;

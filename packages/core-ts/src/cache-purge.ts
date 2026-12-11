@@ -37,7 +37,7 @@ import type {
   ContentEntry,
   NodeRef,
   Site,
-  Snapshot,
+  SnapshotV1,
   Taxonomy,
   Term,
 } from "@cloudhal/core-contracts";
@@ -51,7 +51,7 @@ import {
 } from "./references/purge.ts";
 
 export interface SnapshotReader extends ReferencePurgeReader {
-  getSnapshot(id: string): Promise<Snapshot | undefined>;
+  getSnapshot(id: string): Promise<SnapshotV1 | undefined>;
   readSnapshotNode(ref: NodeRef): Promise<unknown>;
 }
 
@@ -157,7 +157,7 @@ async function ancestry(
 }
 
 /** The nodes of both snapshots by id, and every node that differs between them. */
-function diffNodes(from: Snapshot, to: Snapshot) {
+function diffNodes(from: SnapshotV1, to: SnapshotV1) {
   const before = new Map(from.nodes.map((n) => [n.id, n]));
   const after = new Map(to.nodes.map((n) => [n.id, n]));
   const changed: Change[] = [];
@@ -202,7 +202,7 @@ export async function planCachePurge(
   async function plan(): Promise<CachePurgePlan> {
     const site = siteCacheTag(to?.siteId as string);
     const wholeSite = (why: string): CachePurgePlan => ({ mode: "tags", tags: [site], why: [why] });
-    const { before, after, changed } = diffNodes(from as Snapshot, to as Snapshot);
+    const { before, after, changed } = diffNodes(from as SnapshotV1, to as SnapshotV1);
     if (changed.length === 0) return { mode: "tags", tags: [], why: [] };
 
     // Structure first: no node body needs reading to know these purge the site.
@@ -236,7 +236,7 @@ export async function planCachePurge(
     // Media (§7.4): an asset that left the live snapshot or changed (`cache-purge-assets.ts`).
     const reached = await planAssetPurge({
       changed,
-      to: to as Snapshot,
+      to: to as SnapshotV1,
       read,
       withAncestors,
       tags,
@@ -277,7 +277,7 @@ export async function planCachePurge(
     // RFC-0045: the referrer closure, from the two snapshots' bodies (`references/purge.ts`).
     const all = await planReferencePurge({
       ...{ reader, read, cached, spend, limits: options, entries, reached, tags, why },
-      ...{ from: from as Snapshot, to: to as Snapshot },
+      ...{ from: from as SnapshotV1, to: to as SnapshotV1 },
     });
     if (all) return { mode: "everything", reason: all };
     if (tags.size > maxTags)
@@ -290,7 +290,7 @@ export async function planCachePurge(
     oldTerms: Map<string, Term>,
     newTerms: Map<string, Term>,
   ): Promise<string | undefined> {
-    const afterRefs = (to as Snapshot).nodes;
+    const afterRefs = (to as SnapshotV1).nodes;
     const siteRef = afterRefs.find((n) => n.kind === "site");
     const locale = siteRef ? (await read<Site>(siteRef)).defaultLocale : undefined;
     const taxonomies = new Map<string, Taxonomy>();

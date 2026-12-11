@@ -5,7 +5,7 @@
  * byte length. An edit writes only the buckets it changes. A parent written before trees leaves the
  * next snapshot inline-only, and reads still answer.
  */
-import type { ContentEntry, NodeRef, Snapshot } from "@cloudhal/core-contracts";
+import type { ContentEntry, NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import { MemoryBlobStore, type SqlDriver } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
@@ -118,7 +118,7 @@ function treesSuite(name: string, open: () => Promise<SqlDriver>) {
       expect(rows.length).toBeGreaterThan(0);
       for (const row of rows) {
         expect(row.tree).not.toBeNull();
-        const snap = (await store.getSnapshot(row.id)) as Snapshot;
+        const snap = (await store.getSnapshot(row.id)) as SnapshotV1;
         const tree = (await store.snapshotRefs.treeRefs(row.id)) as TreeRef[];
         expect(tree.map(([id, kind, rev, hash]) => ({ id, kind, rev, hash }))).toEqual(snap.nodes);
         expect(row.node_count).toBe(snap.nodes.length);

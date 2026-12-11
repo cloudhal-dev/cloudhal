@@ -12,7 +12,7 @@
  * or gets parsed in JavaScript. On a row with a tree (phase 1b, #672), ref reads load only the
  * buckets they need: one for a single id.
  */
-import type { NodeRef, Snapshot } from "@cloudhal/core-contracts";
+import type { NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlValue } from "@cloudhal/storage";
 import { NotFoundError } from "./errors.ts";
 import { idKey, type TreeRef, toNodeRef, treeRefs } from "./snapshot-tree.ts";
@@ -21,11 +21,11 @@ import type { SnapshotDiff } from "./store/types.ts";
 import { diffNodeRefs } from "./store/validation.ts";
 
 /** A snapshot without its node refs: everything a list, a check or a metadata filter needs. */
-export type SnapshotHeader = Omit<Snapshot, "nodes">;
+export type SnapshotHeader = Omit<SnapshotV1, "nodes">;
 
 /** Which snapshots of a site to list; every filter is an indexed column (migration 0042). */
 export interface SnapshotFilter {
-  readonly reason?: Snapshot["reason"];
+  readonly reason?: SnapshotV1["reason"];
   /** `cloudhal.run`: the release run that wrote it. */
   readonly runId?: string;
   /** `cloudhal.release`. */
@@ -64,29 +64,29 @@ export class SnapshotRefs {
   }
 
   /** The whole snapshot, refs included (Snapshot v1). Prefer a narrower method. */
-  async snapshot(id: string): Promise<Snapshot | undefined> {
+  async snapshot(id: string): Promise<SnapshotV1 | undefined> {
     const row = await this.#sql.get<{ body: string }>("SELECT body FROM snapshots WHERE id = ?", [
       id,
     ]);
-    return row ? parse<Snapshot>(row.body) : undefined;
+    return row ? parse<SnapshotV1>(row.body) : undefined;
   }
 
   /** The site's newest snapshot, refs included (a new snapshot's parent). */
-  async latest(siteId: string): Promise<Snapshot | undefined> {
+  async latest(siteId: string): Promise<SnapshotV1 | undefined> {
     const row = await this.#sql.get<{ body: string }>(
       `SELECT body FROM snapshots WHERE site_id = ? ${NEWEST} LIMIT 1`,
       [siteId],
     );
-    return row ? parse<Snapshot>(row.body) : undefined;
+    return row ? parse<SnapshotV1>(row.body) : undefined;
   }
 
   /** The site's snapshots, newest first, refs included (the REST list's v1 shape). */
-  async list(siteId: string, limit = 50): Promise<Snapshot[]> {
+  async list(siteId: string, limit = 50): Promise<SnapshotV1[]> {
     const rows = await this.#sql.all<{ body: string }>(
       `SELECT body FROM snapshots WHERE site_id = ? ${NEWEST} LIMIT ?`,
       [siteId, limit],
     );
-    return rows.map((r) => parse<Snapshot>(r.body));
+    return rows.map((r) => parse<SnapshotV1>(r.body));
   }
 
   /** The snapshot without its refs. */

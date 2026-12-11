@@ -7,7 +7,7 @@
  * hash (hard rule 4), and a snapshot follows. Components that no longer apply are reported, not a
  * reason to refuse the rest.
  */
-import type { Actor, Page, Site, Snapshot } from "@cloudhal/core-contracts";
+import type { Actor, Page, Site, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { NotFoundError } from "../errors.ts";
 import { ID_PREFIX } from "../ids.ts";
@@ -34,7 +34,7 @@ export interface PageProposalGraph extends CatalogHolder {
   getSite(id: string): Promise<Site | undefined>;
   getPage(id: string): Promise<Page | undefined>;
   updatePage(page: Page, options: NodeWriteOptions): Promise<Page>;
-  createSnapshot(siteId: string, input: SnapshotInput): Promise<Snapshot>;
+  createSnapshot(siteId: string, input: SnapshotInput): Promise<SnapshotV1>;
   readonly unknownComponents: "keep" | "refuse";
 }
 
@@ -57,7 +57,7 @@ export interface PageProposalPreview {
 export interface PageAcceptResult {
   proposal: PageProposal;
   page: Page;
-  snapshot: Snapshot;
+  snapshot: SnapshotV1;
 }
 
 /** Options of `accept`: the caller's Form scope (`withoutFormWrites`' `forms: "keep"`). */

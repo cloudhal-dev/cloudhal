@@ -11,7 +11,7 @@ import type {
   FieldDefinition,
   NodeRef,
   Site,
-  Snapshot,
+  SnapshotV1,
   Term,
 } from "@cloudhal/core-contracts";
 import { MemoryBlobStore } from "@cloudhal/storage";
@@ -60,7 +60,7 @@ describe("planCachePurge: the referrer closure (RFC-0045 §2)", () => {
       counts.nodes++;
       return store.readSnapshotNode(ref);
     },
-    readSnapshotBundle: (s: Snapshot, o?: BundleReadOptions) => {
+    readSnapshotBundle: (s: SnapshotV1, o?: BundleReadOptions) => {
       counts.bundles++;
       return store.readSnapshotBundle(s, o);
     },
@@ -381,7 +381,7 @@ describe("planCachePurge: the referrer closure (RFC-0045 §2)", () => {
     await plan(change, { references: false });
     const own = counts.nodes;
     const snapshots = await Promise.all([store.getSnapshot(from), store.getSnapshot(to.id)]);
-    const shards = snapshots.reduce((n, s) => n + bundleShardCount(s as Snapshot), 0);
+    const shards = snapshots.reduce((n, s) => n + bundleShardCount(s as SnapshotV1), 0);
     expect((await tagsOf(change, { maxReads: own + shards })).has(node(event))).toBe(true);
     expect(counts.nodes).toBe(own);
     const tight = await plan(change, { maxReads: own + shards - 1 });
@@ -391,7 +391,7 @@ describe("planCachePurge: the referrer closure (RFC-0045 §2)", () => {
   it("a discarded partial bundle's bytes do not count against the byte budget", async () => {
     const { hall, event } = await world();
     const from = (await fresh()).publishedSnapshotId as string;
-    const fromSnap = (await store.getSnapshot(from)) as Snapshot;
+    const fromSnap = (await store.getSnapshot(from)) as SnapshotV1;
     const fromBytes = (await store.blobs.get(bundleKey(site.id, from, 0)))?.byteLength ?? 0;
     await edit(hall, { title: "Great hall" });
     const to = await snap("publish");
@@ -457,7 +457,7 @@ describe("planCachePurge: the referrer closure (RFC-0045 §2)", () => {
 
   describe("a release run's purge (sendReleasePurge)", () => {
     const stored = { mode: "tags", tags: ["cloudhal-node-entry_STORED0001"], why: [] } as const;
-    const siteRefOf = (s: Snapshot) => s.nodes.find((n) => n.kind === "site") as NodeRef;
+    const siteRefOf = (s: SnapshotV1) => s.nodes.find((n) => n.kind === "site") as NodeRef;
     const run = async (o: {
       graph?: SiteGraphStore;
       siteId?: string;
@@ -468,7 +468,7 @@ describe("planCachePurge: the referrer closure (RFC-0045 §2)", () => {
       const graph = o.graph ?? store;
       const sent: unknown[] = [];
       const allowance = { left: o.left };
-      const toSnap = (await graph.getSnapshot(o.to)) as Snapshot;
+      const toSnap = (await graph.getSnapshot(o.to)) as SnapshotV1;
       const outcome = await sendReleasePurge({
         graph,
         purge: async (_siteId, plan) => {
@@ -582,7 +582,7 @@ describe("planCachePurge: the referrer closure (RFC-0045 §2)", () => {
       const from = (await fresh()).publishedSnapshotId as string;
       await edit(hall, { title: "Main hall" });
       const to = await snap("manual");
-      const s = (await store.getSnapshot(to.id)) as Snapshot;
+      const s = (await store.getSnapshot(to.id)) as SnapshotV1;
       const terms = new Set(s.nodes.filter((n) => n.kind === "term").map((n) => n.hash)).size;
       expect(terms).toBeGreaterThan(1);
       // the gate read is one call; then fewer reads are left than there are terms

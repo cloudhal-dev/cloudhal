@@ -7,7 +7,7 @@
  * trees again. A row without a node list is set aside. An import builds the added snapshots' trees
  * and records their node history.
  */
-import type { ContentEntry, Page, Snapshot } from "@cloudhal/core-contracts";
+import type { ContentEntry, Page, SnapshotV1 } from "@cloudhal/core-contracts";
 import { MemoryBlobStore, type SqlDriver } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
@@ -29,7 +29,7 @@ function backfillSuite(name: string, open: () => Promise<SqlDriver>) {
       const site = await seedStarterSite(store, { name: "Backfill", slug: "backfill" });
       const entry = (await store.listContentEntries(site.id))[0] as ContentEntry;
       const page = (await store.listPages(site.id))[0] as Page;
-      const snaps: Snapshot[] = [];
+      const snaps: SnapshotV1[] = [];
       let current = entry;
       let second = page;
       // An entry and a page per edit, so an older row misses two sizes at once.
@@ -55,7 +55,7 @@ function backfillSuite(name: string, open: () => Promise<SqlDriver>) {
       ).map((r) => r.id);
 
     async function expectTreesMatch(store: SiteGraphStore, blobs: MemoryBlobStore, id: string) {
-      const snap = (await store.getSnapshot(id)) as Snapshot;
+      const snap = (await store.getSnapshot(id)) as SnapshotV1;
       const tree = (await store.snapshotRefs.treeRefs(id)) as TreeRef[];
       expect(tree.map(([i, kind, rev, hash]) => ({ id: i, kind, rev, hash }))).toEqual(snap.nodes);
       for (const r of tree) expect(r[4]).toBe((await blobs.head(`nodes/${r[3]}.json`))?.size);
@@ -106,7 +106,7 @@ function backfillSuite(name: string, open: () => Promise<SqlDriver>) {
 
     it("sets aside a row without a node list", async () => {
       const { sql, blobs, store, site, snaps } = await setup(1);
-      const bad = snaps[0] as Snapshot;
+      const bad = snaps[0] as SnapshotV1;
       await sql.run("UPDATE snapshots SET body = ? WHERE id = ?", ['{"broken":true}', bad.id]);
       const r = await backfillSnapshotTrees(sql, blobs);
       expect(r.invalid).toBe(1);
@@ -146,7 +146,7 @@ describe("import trees and node history", () => {
     const b = await src.store.createSnapshot(site.id, { actor: agent, reason: "agentMutation" });
     await copySite(src, dst, site.id);
     for (const id of [a.id, b.id]) {
-      const snap = (await dst.store.getSnapshot(id)) as Snapshot;
+      const snap = (await dst.store.getSnapshot(id)) as SnapshotV1;
       const tree = (await dst.store.snapshotRefs.treeRefs(id)) as TreeRef[];
       expect(tree.map(([i, kind, rev, hash]) => ({ id: i, kind, rev, hash }))).toEqual(snap.nodes);
     }
