@@ -3,7 +3,8 @@
  * place (added, changed, removed) with the agent's chip (who, for whom, mode, run), parts others
  * overtook are named, a proposal is accepted whole or part by part ("Accept 2 of 3"), rejected,
  * previewed with the chosen parts, waits for unsaved changes, words the server's refusal (and
- * `proposal_decided`, #626, with the list asked again), and the list follows the room (`changed`).
+ * `proposal_decided`, #626, with the list asked again), and the list follows the room (`changed`,
+ * and #627's `notice {code: "proposal_filed"}`, with a 60 s poll behind it).
  */
 import type { LiveFrame, LivePresence, Page } from "@cloudhal/core-contracts";
 import { TooltipProvider } from "@cloudhal/ui";
@@ -12,7 +13,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { PageProposalsCard } from "../src/components/page-proposals/PageProposalsCard.tsx";
 import { ProposalMarks } from "../src/components/page-proposals/ProposalMarks.tsx";
 import { useMarkContext } from "../src/components/page-proposals/useMarkContext.ts";
-import { usePageProposals } from "../src/components/page-proposals/usePageProposals.ts";
+import {
+  PROPOSALS_POLL_MS,
+  usePageProposals,
+} from "../src/components/page-proposals/usePageProposals.ts";
 import type { DocListener } from "../src/lib/live-client.ts";
 import type { LiveRoomState } from "../src/lib/use-live.ts";
 import { bodyOf, on, type Route, serve, wrap } from "./roles-fixtures.tsx";
@@ -326,5 +330,18 @@ it("asks again when the room says the page changed", async () => {
     fetch.mock.calls.filter(([u, i]) => String(u).startsWith(`${BASE}?`) && !i?.method).length;
   const before = lists();
   act(() => emit({ kind: "changed", rev: 5, changed: [], actor: claude.actor, via: "mcp" }));
+  await waitFor(() => expect(lists()).toBeGreaterThan(before));
+});
+
+it("asks again at once when the room files a proposal, and polls only every minute (#627)", async () => {
+  expect(PROPOSALS_POLL_MS).toBe(60_000);
+  const { fetch, emit } = mount([]);
+  await screen.findByText("Agent proposals");
+  const lists = () =>
+    fetch.mock.calls.filter(([u, i]) => String(u).startsWith(`${BASE}?`) && !i?.method).length;
+  const before = lists();
+  act(() =>
+    emit({ kind: "notice", code: "proposal_filed", proposalId: "pp_branch", by: claude.actor }),
+  );
   await waitFor(() => expect(lists()).toBeGreaterThan(before));
 });

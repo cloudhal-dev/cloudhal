@@ -11,7 +11,8 @@
  * structure wins with a pointer, the welcome's version survives an eviction, and a person's
  * whole-page save is sequenced as their patch. C5: a save that bypassed the room is told to it
  * after the commit (the admin Worker's observer): `changed`, then the change as a patch by its
- * writer, both kept at the room's checkpoint.
+ * writer, both kept at the room's checkpoint. #627: an agent's patch_draft the room files as a
+ * page proposal is told to its people as `notice {code: "proposal_filed"}`.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +23,7 @@ import type {
   Page,
   SurfaceSection,
 } from "@cloudhal/core-contracts";
+import { isValid } from "@cloudhal/core-contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestHarness } from "wrangler";
 import { encodeActor } from "../src/live-protocol.ts";
@@ -652,6 +654,57 @@ describe("live rooms on workerd (RFC-0058 A4)", () => {
     });
     await carol.c.next(patched(5));
     for (const { c } of [ada, bob, carol]) c.ws.close(1000);
+  }, 60_000);
+
+  it("tells a page's people when it files an agent's patch_draft as a page proposal (#627)", async () => {
+    const seeded = await harness.fetch(`${ORIGIN}/seed-page`, { method: "POST" });
+    const page = (await seeded.json()) as Page;
+    const q = `site=${page.siteId}&page=${page.id}`;
+    const node = { kind: "page", id: page.id };
+    const join = async (actor: LiveActor) => {
+      const c = await open(`/room/connect?${q}&actor=${encodeActor(actor)}&coord=1`);
+      c.send({ kind: "hello" });
+      await c.next((f) => f.kind === "welcome");
+      return c;
+    };
+    const ada = await join(ADA);
+    const bob = await join(BOB);
+    // Ada works in the first section: the agent's write there becomes a proposal.
+    ada.send({
+      kind: "presence",
+      at: { siteId: page.siteId, node, pointer: "/sections/0" },
+      activity: "editing",
+    });
+    await ada.next(upserts(ADA.id, (p) => p.at.pointer === "/sections/0"));
+    const agent: LiveActor = { ...person("key_01J0EF56GM", "Writer"), kind: "agent" };
+    const res = await harness.fetch(`${ORIGIN}/room/write?${q}`, {
+      method: "POST",
+      body: JSON.stringify({
+        requestId: "rw_workerd_filed0627",
+        actor: agent,
+        writer: { actor: { kind: "agent", id: agent.id, name: agent.name }, scopes: ["*"] },
+        client: "mcp Claude",
+        tool: "patch_draft",
+        args: {
+          siteId: page.siteId,
+          pageId: page.id,
+          rev: page.rev,
+          ops: [{ op: "replace", path: "/sections/0/components/2/props/text", value: "Bot" }],
+        },
+        formsWrite: false,
+        at: { siteId: page.siteId, node },
+        touch: { call: { tool: "patch_draft", ops: 1 } },
+      }),
+    });
+    const answer = (await res.json()) as { status: string; result?: { proposal?: { id: string } } };
+    expect(answer).toMatchObject({ status: "proposed", result: { proposal: { status: "open" } } });
+    const proposalId = answer.result?.proposal?.id;
+    for (const c of [ada, bob]) {
+      const filed = await c.next((f) => f.kind === "notice" && f.code === "proposal_filed");
+      expect(filed).toMatchObject({ proposalId, by: { id: agent.id, kind: "agent" } });
+      expect(isValid("live-frame", filed)).toBe(true);
+    }
+    for (const c of [ada, bob]) c.ws.close(1000);
   }, 60_000);
 
   it("tells a page's room about a save that bypassed it: changed, then the patch (C5)", async () => {

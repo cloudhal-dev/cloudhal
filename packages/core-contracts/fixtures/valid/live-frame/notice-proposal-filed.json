@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "kind": "notice",
+  "seq": 88,
+  "code": "proposal_filed",
+  "proposalId": "ppatch_01J0PQ12RS",
+  "by": {
+    "kind": "agent",
+    "id": "agent_01J0AB34CD",
+    "name": "Layout agent",
+    "color": "#8a4fd8",
+    "principal": { "kind": "human", "id": "user_01HZX9AA11" },
+    "runId": "run_01J0GH78JK",
+    "mode": "edits",
+    "client": "mcp claude"
+  }
+}
