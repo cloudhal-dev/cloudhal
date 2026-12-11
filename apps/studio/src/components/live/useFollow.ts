@@ -21,19 +21,24 @@ import {
 import type { LiveRoomState } from "../../lib/use-live.ts";
 import { type FollowState, usePresenceWords } from "./usePresenceWords.ts";
 
-export interface Follow {
+/** What the header's stack and the activity panel need of Follow (articles and pages, E2/E3). */
+export interface FollowChips {
   /** Follow is on: the site is at `presence` or above. */
   on: boolean;
   /** Where pressing the actor's chip goes, or `undefined` (its chip is then not a button). */
-  target: (actorId: string) => FollowTarget | undefined;
+  target: (actorId: string) => object | undefined;
   /** The actor's chip words: `go`, or why it can't be followed. */
   state: (actorId: string) => FollowState;
   /** Goes where the actor works (nothing when it has no target). */
   go: (actorId: string) => void;
-  /** The editor's request (the last block followed). */
-  reveal: RevealRequest | undefined;
   /** Where the editor went, for a polite live region; `nonce` changes with every press. */
   announcement: { text: string; nonce: number } | undefined;
+}
+
+export interface Follow extends FollowChips {
+  target: (actorId: string) => FollowTarget | undefined;
+  /** The editor's request (the last block followed). */
+  reveal: RevealRequest | undefined;
   /** Set on the body's container: the editor inside it is watched for its mode and blocks. */
   bodyRef: (el: HTMLElement | null) => void;
 }
@@ -66,11 +71,11 @@ export function editorShape(root: ParentNode): EditorShape | undefined {
 const sameShape = (a: EditorShape | undefined, b: EditorShape | undefined) =>
   a === b || (a !== undefined && b !== undefined && a.mode === b.mode && a.blocks === b.blocks);
 
-const reducedMotion = (): boolean =>
+export const reducedMotion = (): boolean =>
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Scrolls a field into view (its first box when the wrapper draws none, `display: contents`). */
-function scrollToField(el: HTMLElement): void {
+export function scrollToField(el: HTMLElement): void {
   const contents = getComputedStyle(el).display === "contents";
   const box = contents ? (el.firstElementChild ?? el) : el;
   box.scrollIntoView?.({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });

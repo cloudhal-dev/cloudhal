@@ -37,8 +37,11 @@ export function memberOf(t: PresenceT, p: LivePresence): PresenceMember {
   };
 }
 
-/** An agent's chip while Follow is on (phase E2): go there, or why it can't. */
-export type FollowState = "go" | "markdown" | "none";
+/**
+ * An agent's chip while Follow is on: go there, or why it can't (`none` in an article, phase E2;
+ * `nonePage` in a page, phase E3).
+ */
+export type FollowState = "go" | "markdown" | "none" | "nonePage";
 
 /**
  * The chip's name and tooltip with Follow on: the presence words, then what pressing does, or,

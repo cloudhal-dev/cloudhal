@@ -690,8 +690,10 @@ export interface MessageParams {
   "presence.follow.chip.go": { label: string | number };
   "presence.follow.chip.markdown": { label: string | number };
   "presence.follow.chip.none": { label: string | number };
+  "presence.follow.chip.nonePage": { label: string | number };
   "presence.follow.toBlock": { name: string | number };
   "presence.follow.toField": { field: string | number; name: string | number };
+  "presence.follow.toSection": { n: string | number; name: string | number };
   "presence.more": { count: number };
   "presence.moreLabel": { count: number; names: string | number };
   "presence.notices.run_stopped": { name: string | number };

@@ -6,8 +6,9 @@
  * still connecting, so Studio looks as it did without it. While the editor edits through the room
  * (phase C6a, `sync`) the words say that changes are kept while offline, and whether the
  * person's changes are on their way ("Saving…") or stored ("Saved"). With `follow` (the article
- * editor, phase E2) an agent's chip with somewhere to go is a button that goes there, its words
- * say so or why not, and a polite live region says where the editor went; people's chips stay.
+ * editor, phase E2; the page editor, phase E3) an agent's chip with somewhere to go is a button
+ * that goes there, its words say so or why not, and a polite live region says where the editor
+ * went; people's chips stay.
  */
 import type { LivePresence } from "@cloudhal/core-contracts";
 import {
@@ -25,7 +26,7 @@ import { byActor, others } from "../../lib/live-presence.ts";
 import type { LiveRoomState } from "../../lib/use-live.ts";
 import { useMe } from "../useMe.ts";
 import { RoomActivity } from "./RoomActivity.tsx";
-import type { Follow } from "./useFollow.ts";
+import type { FollowChips } from "./useFollow.ts";
 import { useLiveNotices } from "./useLiveControls.ts";
 import { followMemberOf, type PresenceT, usePresenceWords } from "./usePresenceWords.ts";
 
@@ -53,8 +54,8 @@ export function RoomPresence({
 }: {
   room: LiveRoomState;
   sync?: RoomSync;
-  /** Follow (phase E2, article editor only). */
-  follow?: Follow;
+  /** Follow (the article editor, phase E2; the page editor, phase E3). */
+  follow?: FollowChips;
 }) {
   useLiveNotices(room);
   if (!shown(room.status)) return null;
@@ -64,7 +65,7 @@ export function RoomPresence({
 /** The stack's members and controls with Follow on: agents' words, and buttons where they go. */
 export function followStack(
   t: PresenceT,
-  follow: Follow | undefined,
+  follow: FollowChips | undefined,
   people: readonly LivePresence[],
   members: readonly PresenceMember[],
 ): Pick<PresenceStackProps, "members" | "onSelect" | "selectable"> {
@@ -78,7 +79,7 @@ export function followStack(
 }
 
 /** Where Follow took the editor, read out politely; a new press is a new node, so it is read again. */
-function FollowRegion({ follow }: { follow: Follow | undefined }) {
+function FollowRegion({ follow }: { follow: FollowChips | undefined }) {
   if (!follow?.on) return null;
   const said = follow.announcement;
   return (
@@ -97,7 +98,7 @@ function RoomPresenceShown({
   room: LiveRoomState;
   status: Shown;
   sync: RoomSync | undefined;
-  follow: Follow | undefined;
+  follow: FollowChips | undefined;
 }) {
   const { t, members, more } = usePresenceWords();
   const self = useMe().data?.actor.id;
