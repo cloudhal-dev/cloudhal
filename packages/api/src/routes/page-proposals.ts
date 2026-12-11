@@ -8,7 +8,9 @@
  * a Form the proposal adds or changes needs `forms:write` (RFC-0053 §6). Decisions are audited as
  * `patch_draft` rows by the person, naming the proposal and its agent.
  *
- * - `GET /?status&nodeId` → `{ items: PageProposalItem[] }`
+ * - `GET /?status&nodeId&runId` → `{ items: PageProposalItem[], runs? }`: with `runId` (RFC-0058
+ *   E7), the open proposals of that run and its child runs (`run-scope.ts`), and `runs: {ids,
+ *   truncated}` the runs covered; another `status` with it is 400
  * - `GET /:proposalId` → `{ proposal, components }`
  * - `POST /:proposalId/preview` `{ components?: string[] }` → `{ components, applied, stale,
  *   repairs, page } | { components, stale, problem }`
@@ -31,6 +33,7 @@ import type { Env } from "../context.ts";
 import { apiError, notFound } from "../errors.ts";
 import { API_ACTOR } from "../governance.ts";
 import { param } from "../params.ts";
+import { runScopeOf } from "../run-scope.ts";
 
 /** One page proposal as Studio lists it: its components, and for an open one what still applies. */
 export interface PageProposalItem {
@@ -106,9 +109,10 @@ export const pageProposals: Hono<Env> = new Hono<Env>()
     const status = (c.req.query("status") ?? "open") as PageProposalStatus | "all";
     if (!STATUSES.has(status)) throw apiError(400, "invalid", `unknown status ${status}`);
     const nodeId = c.req.query("nodeId") || undefined;
+    const runs = await runScopeOf(c);
     const list = await store.pageProposals.list(param(c, "siteId"), {
       ...(nodeId ? { nodeId } : {}),
-      status,
+      ...(runs ? { runId: runs.ids } : { status }),
     });
     const items: PageProposalItem[] = await Promise.all(
       list.map(async (proposal) => {
@@ -128,7 +132,7 @@ export const pageProposals: Hono<Env> = new Hono<Env>()
         }
       }),
     );
-    return c.json({ items });
+    return c.json({ items, ...(runs ? { runs } : {}) });
   })
   .get("/:proposalId", async (c) => {
     const proposal = await load(c);

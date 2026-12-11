@@ -3,7 +3,8 @@
  * run against better-sqlite3 and Miniflare D1: opening with the derived id, nesting under an open
  * run of the same site only, the plain-text label, the per-credential cap, closing by the opener
  * only, the 30-minute idle close (read lazily, written by `closeIdle`), the throttled keep-alive,
- * and Stop's run tree (`tree`, `stop`: RFC-0058 §6, phase B3).
+ * Stop's run tree (`tree`, `stop`: RFC-0058 §6, phase B3) and a review's child runs
+ * (`descendants`, bounded: phase E7).
  * Every run read back is checked against the contract.
  */
 import { isValid } from "@cloudhal/core-contracts";
@@ -11,6 +12,7 @@ import type { SqlDriver } from "@cloudhal/storage";
 import { describe, expect, it } from "vitest";
 import { runId } from "./ids.ts";
 import {
+  RUN_REVIEW_BOUNDS,
   SESSION_IDLE_MS,
   SESSION_KEEPALIVE_MS,
   SESSION_RUNS_PER_CREDENTIAL,
@@ -179,6 +181,48 @@ export function describeSessionRunConformance(label: string, factory: ScheduleSt
           code: "parent_not_open",
         },
       );
+    });
+
+    it("reads a run's child runs for a review, bounded in depth and count", async () => {
+      const { runs, clock } = await setup();
+      const open = async (credential: string, parentRunId?: string) => {
+        clock.advance(1);
+        const r = await runs.open({ siteId: SITE, credential, parentRunId });
+        if (!r.ok) throw new Error(r.code);
+        return r.run.id;
+      };
+      const root = await open(KEY);
+      const a = await open(SUB, root);
+      const b = await open(KEY, root);
+      const a1 = await open(SUB, a);
+      const a2 = await open(SUB, a1);
+      const other = await open(KEY);
+      const all = await runs.descendants(SITE, root);
+      expect(all.ids[0]).toBe(root);
+      expect([...all.ids].sort()).toEqual([root, a, b, a1, a2].sort());
+      expect(all.truncated).toBe(false);
+      expect(all.ids).not.toContain(other);
+      expect(RUN_REVIEW_BOUNDS).toEqual({ depth: 4, max: 200 });
+      // A child run is reviewed with its own children; a leaf alone.
+      expect([...(await runs.descendants(SITE, a)).ids].sort()).toEqual([a, a1, a2].sort());
+      expect(await runs.descendants(SITE, a2)).toEqual({ ids: [a2], truncated: false });
+      // Past the depth: the deeper runs are left out, and it says so.
+      const shallow = await runs.descendants(SITE, root, { depth: 1, max: 200 });
+      expect([...shallow.ids].sort()).toEqual([root, a, b].sort());
+      expect(shallow.truncated).toBe(true);
+      // Past the count: the first runs breadth first, and it says so.
+      const few = await runs.descendants(SITE, root, { depth: 4, max: 3 });
+      expect(few.ids).toHaveLength(3);
+      expect(few.ids[0]).toBe(root);
+      expect([...few.ids.slice(1)].sort()).toEqual([a, b].sort());
+      expect(few.truncated).toBe(true);
+      expect((await runs.descendants(SITE, root, { depth: 4, max: 5 })).truncated).toBe(false);
+      // Another site's run, or no run at all: nothing.
+      expect(await runs.descendants(OTHER_SITE, root)).toEqual({ ids: [], truncated: false });
+      expect(await runs.descendants(SITE, "run_unknown0001")).toEqual({
+        ids: [],
+        truncated: false,
+      });
     });
   });
 }

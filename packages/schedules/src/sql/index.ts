@@ -7,6 +7,8 @@ export { toAutomation, toRelease, toRun } from "./rows.ts";
 export {
   type OpenSessionInput,
   type OpenSessionResult,
+  RUN_REVIEW_BOUNDS,
+  type RunDescendants,
   type RunTreeNode,
   SESSION_IDLE_MS,
   SESSION_KEEPALIVE_MS,

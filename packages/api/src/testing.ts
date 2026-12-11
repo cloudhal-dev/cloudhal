@@ -3,6 +3,7 @@ import type { ContentEntry, Page, Site, SnapshotV1 } from "@cloudhal/core-contra
 import { type SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApi } from "./app.ts";
+import { proposalRunsApiSuite } from "./testing-proposal-runs.ts";
 
 export interface ApiStoreFactory {
   create(): Promise<SiteGraphStore>;
@@ -296,6 +297,8 @@ export function describeApi(label: string, factory: ApiStoreFactory): void {
         byKind: { contentEntry: 1, page: 1 },
       });
     });
+
+    proposalRunsApiSuite({ store: () => store, siteId: () => siteId, call, auth });
 
     it("unknown routes and ids are 404", async () => {
       expect((await call("/api/nope", auth)).status).toBe(404);

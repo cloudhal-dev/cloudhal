@@ -5,6 +5,7 @@
  * proposal's own (`c:<sectionId>/<componentId>`, `s:<sectionId>`, `p:title|seo|sections`).
  */
 import type { Actor, Page, Snapshot } from "@cloudhal/core-contracts";
+import type { RunScope } from "./history.ts";
 import { json, query, request } from "./http.ts";
 
 export type PageProposalStatus = "open" | "accepted" | "partial" | "rejected";
@@ -63,10 +64,15 @@ const chosen = (components?: readonly string[]) =>
   json(components ? { components: [...components] } : {});
 
 export const pageProposalsApi = {
-  /** A page's open proposals, newest first. */
-  list: (siteId: string, nodeId: string) =>
-    request<{ items: PageProposalItem[] }>(`${base(siteId)}${query({ nodeId })}`).then(
-      (r) => r.items,
+  /** A page's open proposals (or a run's, its child runs' included), newest first. */
+  list: (siteId: string, nodeId?: string, filter: { runId?: string } = {}) =>
+    request<{ items: PageProposalItem[] }>(
+      `${base(siteId)}${query({ nodeId, runId: filter.runId })}`,
+    ).then((r) => r.items),
+  /** RFC-0058 E7: a run's open page proposals, its child runs' included, and the runs covered. */
+  byRun: (siteId: string, runId: string, nodeId?: string) =>
+    request<{ items: PageProposalItem[]; runs: RunScope }>(
+      `${base(siteId)}${query({ runId, nodeId })}`,
     ),
   /** What accepting `components` (default: all) would make of the page now. */
   preview: (siteId: string, id: string, components?: readonly string[]) =>

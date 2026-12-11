@@ -17,6 +17,8 @@
  *   (`parent_run_id`), `stop` marks the session runs among them `killed` with the error
  *   `run_stopped`, so calls naming them are refused from then on and no child run opens under
  *   them. Other kinds of run (automations, releases) are left to their own lifecycle.
+ * - **Review** (RFC-0058 phase E7): `descendants` reads the ids of a run and its child runs, so a
+ *   root run's proposals are reviewed with its sub-agents'; bounded in depth and count.
  *
  * Every write is one statement (AGENTS.md rule 4). Worker-safe.
  */
@@ -61,6 +63,17 @@ export interface RunTreeNode {
 
 /** Runs one Stop reads and ends at most (a root and its descendants). */
 export const STOP_TREE_MAX = 500;
+
+/** How far `descendants` reads: levels under the root, and runs in all (the root counted). */
+export const RUN_REVIEW_BOUNDS = { depth: 4, max: 200 } as const;
+
+/** A run and its child runs (`descendants`). */
+export interface RunDescendants {
+  /** The root first, then breadth first; empty when the root is not a run of the site. */
+  ids: string[];
+  /** Runs were left out: deeper than `depth`, or past `max`. */
+  truncated: boolean;
+}
 
 export interface OpenSessionInput {
   siteId: string;
@@ -235,6 +248,35 @@ export class SqlSessionRuns {
       ...(r.parent_run_id ? { parentRunId: r.parent_run_id } : {}),
       state: r.state,
     }));
+  }
+
+  /**
+   * The ids of `rootId` (a run of `siteId`, of any kind) and the runs nested under it, breadth
+   * first, at most `bounds.depth` levels down and `bounds.max` runs in all; `truncated` says that
+   * deeper or further runs were left out. One read: the recursive query stops after one level past
+   * the depth and one run past the count, which is how it knows.
+   */
+  async descendants(
+    siteId: string,
+    rootId: string,
+    bounds: { depth: number; max: number } = RUN_REVIEW_BOUNDS,
+  ): Promise<RunDescendants> {
+    const rows = await this.#sql.all<{ id: string; depth: number }>(
+      `WITH RECURSIVE tree(id, depth) AS (
+         SELECT id, 0 FROM schedule_runs WHERE id = ? AND site_id = ?
+         UNION
+         SELECT c.id, t.depth + 1 FROM schedule_runs c JOIN tree t ON c.parent_run_id = t.id
+         WHERE c.site_id = ? AND t.depth < ?
+         ORDER BY 2 LIMIT ?
+       )
+       SELECT id, depth FROM tree ORDER BY depth, id`,
+      [rootId, siteId, siteId, bounds.depth + 1, bounds.max + 1],
+    );
+    const within = rows.filter((r) => r.depth <= bounds.depth);
+    return {
+      ids: within.slice(0, bounds.max).map((r) => r.id),
+      truncated: within.length > bounds.max || within.length < rows.length,
+    };
   }
 
   /**

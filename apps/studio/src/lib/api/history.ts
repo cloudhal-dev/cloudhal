@@ -39,6 +39,51 @@ export interface BodyProposal {
   createdAt: string;
   decidedBy?: Actor;
   decidedAt?: string;
+  /**
+   * RFC-0058 §6: the run whose write a live room filed as this proposal, and how (`proposal`: one
+   * write a person was in the way of; `run_branch`: the run's branch on this body).
+   */
+  runId?: string;
+  landing?: "proposal" | "run_branch";
+}
+
+/**
+ * RFC-0058 E7: the runs a `runId` listing covered: the run and its child runs, breadth first, at
+ * most 4 levels down and 200 runs (`truncated` when more were left out).
+ */
+export interface RunScope {
+  ids: string[];
+  truncated: boolean;
+}
+
+/**
+ * RFC-0058 E7 (`@cloudhal/core-ts` `ProposalBlockGroup`): the operations of a body proposal on one
+ * block, or one insert, applied alone to the body as it is now.
+ */
+export interface ProposalBlockGroup {
+  kind: "block" | "insert";
+  /** `block`: the block the operations change, move or delete. */
+  block?: string;
+  /** `insert`: the block the new ones follow (null: the start); `block`: where it moves to. */
+  follows?: string | null;
+  /** Indexes of the proposal's operations, for `accept`'s `ops`. */
+  ops: number[];
+  /** The block's markdown now; absent for an insert and for a block that is gone. */
+  now?: string;
+  /** Its markdown after the group (an insert: what it inserts). */
+  after?: string;
+  deleted?: true;
+  /** Why the group no longer applies: its block changed or is gone, or it would not read as written. */
+  problem?: { reason: "changed" | "gone" | "invalid"; message: string };
+}
+
+/** `GET …/proposals/:id/blocks`: a page of groups. */
+export interface ProposalBlocks {
+  groups: ProposalBlockGroup[];
+  total: number;
+  nextOffset?: number;
+  /** The body is gone or takes no proposals. */
+  problem?: string;
 }
 
 /** `GET …/proposals`: open ones carry what accepting would change now, or why it can't. */
@@ -84,10 +129,20 @@ export type PublishResult =
 
 export const historyApi = {
   proposals: {
-    /** Open proposals on one article or page, newest first. */
-    list: (siteId: string, nodeId: string) =>
-      request<{ items: ProposalItem[] }>(`/api/sites/${siteId}/proposals${query({ nodeId })}`).then(
-        (r) => r.items,
+    /** Open proposals on one article or page (or of a run, its child runs' included), newest first. */
+    list: (siteId: string, nodeId?: string, filter: { runId?: string } = {}) =>
+      request<{ items: ProposalItem[] }>(
+        `/api/sites/${siteId}/proposals${query({ nodeId, runId: filter.runId })}`,
+      ).then((r) => r.items),
+    /** RFC-0058 E7: a run's open proposals, its child runs' included, and the runs covered. */
+    byRun: (siteId: string, runId: string, nodeId?: string) =>
+      request<{ items: ProposalItem[]; runs: RunScope }>(
+        `/api/sites/${siteId}/proposals${query({ runId, nodeId })}`,
+      ),
+    /** RFC-0058 E7: a proposal's operations per block, a page at a time. */
+    blocks: (siteId: string, id: string, page: { offset?: number; limit?: number } = {}) =>
+      request<ProposalBlocks>(
+        `/api/sites/${siteId}/proposals/${encodeURIComponent(id)}/blocks${query(page)}`,
       ),
     /** What accepting only the operations `ops` would change now. */
     preview: (siteId: string, id: string, ops: number[]) =>
