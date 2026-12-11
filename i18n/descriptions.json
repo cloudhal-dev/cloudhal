@@ -15070,6 +15070,27 @@
   "presence.seen.blockChanged": {
     "en": "Changed since your last visit"
   },
+  "presence.seen.new": {
+    "en": "New"
+  },
+  "presence.seen.newHint": {
+    "en": "Added since you last opened this page in this browser"
+  },
+  "presence.seen.pageCounts": {
+    "en": "{parts, select, sections {{sections, plural, one {# section changed.} other {# sections changed.}}} fields {{fields, plural, one {# field changed.} other {# fields changed.}}} both {{sections, plural, one {# section} other {# sections}} and {fields, plural, one {# field} other {# fields}} changed.} other {{sections, plural, one {# section} other {# sections}} and {fields, plural, one {# field} other {# fields}} changed.}}"
+  },
+  "presence.seen.sectionsNew": {
+    "en": "{count, plural, one {# section is new.} other {# sections are new.}}"
+  },
+  "presence.seen.sectionsRemoved": {
+    "en": "{count, plural, one {# section was removed: {names}.} other {# sections were removed: {names}.}}"
+  },
+  "presence.seen.sectionsRemovedCount": {
+    "en": "{count, plural, one {# section was removed.} other {# sections were removed.}}"
+  },
+  "presence.seen.sectionNamed": {
+    "en": "{kind} “{text}”"
+  },
   "presence.patches.refusedTitle": {
     "en": "This change wasn't applied"
   },

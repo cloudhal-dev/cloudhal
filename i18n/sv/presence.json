@@ -140,7 +140,14 @@
     "perBrowser": "Studio kommer bara ihåg vad du har sett i den här webbläsaren.",
     "next": "Nästa ändring",
     "markSeen": "Markera som sedd",
-    "blockChanged": "Ändrat sedan ditt senaste besök"
+    "blockChanged": "Ändrat sedan ditt senaste besök",
+    "new": "Ny",
+    "newHint": "Tillagd sedan du senast öppnade den här sidan i den här webbläsaren",
+    "pageCounts": "{parts, select, sections {{sections, plural, one {# sektion har ändrats.} other {# sektioner har ändrats.}}} fields {{fields, plural, one {# fält har ändrats.} other {# fält har ändrats.}}} both {{sections, plural, one {# sektion} other {# sektioner}} och {fields, plural, one {# fält} other {# fält}} har ändrats.} other {{sections, plural, one {# sektion} other {# sektioner}} och {fields, plural, one {# fält} other {# fält}} har ändrats.}}",
+    "sectionsNew": "{count, plural, one {# sektion är ny.} other {# sektioner är nya.}}",
+    "sectionsRemoved": "{count, plural, one {# sektion har tagits bort: {names}.} other {# sektioner har tagits bort: {names}.}}",
+    "sectionsRemovedCount": "{count, plural, one {# sektion har tagits bort.} other {# sektioner har tagits bort.}}",
+    "sectionNamed": "{kind} ”{text}”"
   },
   "patches": {
     "refusedTitle": "Ändringen tillämpades inte",

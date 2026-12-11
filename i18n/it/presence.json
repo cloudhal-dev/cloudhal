@@ -140,7 +140,14 @@
     "perBrowser": "Studio ricorda ciò che hai visto solo in questo browser.",
     "next": "Modifica successiva",
     "markSeen": "Segna come visto",
-    "blockChanged": "Modificato dalla tua ultima visita"
+    "blockChanged": "Modificato dalla tua ultima visita",
+    "new": "Nuova",
+    "newHint": "Aggiunta dall'ultima volta che hai aperto questa pagina in questo browser",
+    "pageCounts": "{parts, select, sections {{sections, plural, one {# sezione è cambiata.} many {# sezioni sono cambiate.} other {# sezioni sono cambiate.}}} fields {{fields, plural, one {# campo è cambiato.} many {# campi sono cambiati.} other {# campi sono cambiati.}}} both {{sections, plural, one {# sezione} many {# sezioni} other {# sezioni}} e {fields, plural, one {# campo} many {# campi} other {# campi}} sono cambiati.} other {{sections, plural, one {# sezione} many {# sezioni} other {# sezioni}} e {fields, plural, one {# campo} many {# campi} other {# campi}} sono cambiati.}}",
+    "sectionsNew": "{count, plural, one {# sezione è nuova.} many {# sezioni sono nuove.} other {# sezioni sono nuove.}}",
+    "sectionsRemoved": "{count, plural, one {# sezione è stata rimossa: {names}.} many {# sezioni sono state rimosse: {names}.} other {# sezioni sono state rimosse: {names}.}}",
+    "sectionsRemovedCount": "{count, plural, one {# sezione è stata rimossa.} many {# sezioni sono state rimosse.} other {# sezioni sono state rimosse.}}",
+    "sectionNamed": "{kind} «{text}»"
   },
   "patches": {
     "refusedTitle": "Questa modifica non è stata applicata",

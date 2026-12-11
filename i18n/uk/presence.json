@@ -140,7 +140,14 @@
     "perBrowser": "Studio пам’ятає, що ви бачили, лише в цьому браузері.",
     "next": "Наступна зміна",
     "markSeen": "Позначити як переглянуте",
-    "blockChanged": "Змінено з вашого останнього візиту"
+    "blockChanged": "Змінено з вашого останнього візиту",
+    "new": "Нова",
+    "newHint": "Додано відтоді, як ви востаннє відкривали цю сторінку в цьому браузері",
+    "pageCounts": "{parts, select, sections {{sections, plural, one {Змінено # секцію.} few {Змінено # секції.} many {Змінено # секцій.} other {Змінено # секції.}}} fields {{fields, plural, one {Змінено # поле.} few {Змінено # поля.} many {Змінено # полів.} other {Змінено # поля.}}} both {Змінено: {sections, plural, one {# секцію} few {# секції} many {# секцій} other {# секції}} і {fields, plural, one {# поле} few {# поля} many {# полів} other {# поля}}.} other {Змінено: {sections, plural, one {# секцію} few {# секції} many {# секцій} other {# секції}} і {fields, plural, one {# поле} few {# поля} many {# полів} other {# поля}}.}}",
+    "sectionsNew": "{count, plural, one {Додано # секцію.} few {Додано # секції.} many {Додано # секцій.} other {Додано # секції.}}",
+    "sectionsRemoved": "{count, plural, one {Вилучено # секцію: {names}.} few {Вилучено # секції: {names}.} many {Вилучено # секцій: {names}.} other {Вилучено # секції: {names}.}}",
+    "sectionsRemovedCount": "{count, plural, one {Вилучено # секцію.} few {Вилучено # секції.} many {Вилучено # секцій.} other {Вилучено # секції.}}",
+    "sectionNamed": "{kind} «{text}»"
   },
   "patches": {
     "refusedTitle": "Цю зміну не застосовано",

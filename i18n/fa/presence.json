@@ -140,7 +140,14 @@
     "perBrowser": "Studio آنچه را دیده‌اید فقط در این مرورگر به خاطر می‌سپارد.",
     "next": "تغییر بعدی",
     "markSeen": "علامت‌گذاری به‌عنوان دیده‌شده",
-    "blockChanged": "تغییر از آخرین بازدید شما"
+    "blockChanged": "تغییر از آخرین بازدید شما",
+    "new": "جدید",
+    "newHint": "از آخرین باری که این صفحه را در این مرورگر باز کردی اضافه شده است",
+    "pageCounts": "{parts, select, sections {{sections, plural, one {# بخش تغییر کرد.} other {# بخش تغییر کرد.}}} fields {{fields, plural, one {# فیلد تغییر کرد.} other {# فیلد تغییر کرد.}}} both {{sections, plural, one {# بخش} other {# بخش}} و {fields, plural, one {# فیلد} other {# فیلد}} تغییر کرد.} other {{sections, plural, one {# بخش} other {# بخش}} و {fields, plural, one {# فیلد} other {# فیلد}} تغییر کرد.}}",
+    "sectionsNew": "{count, plural, one {# بخش جدید است.} other {# بخش جدید است.}}",
+    "sectionsRemoved": "{count, plural, one {# بخش حذف شد: {names}.} other {# بخش حذف شد: {names}.}}",
+    "sectionsRemovedCount": "{count, plural, one {# بخش حذف شد.} other {# بخش حذف شد.}}",
+    "sectionNamed": "{kind} «{text}»"
   },
   "patches": {
     "refusedTitle": "این تغییر اعمال نشد",

@@ -140,7 +140,14 @@
     "perBrowser": "Studio gördüklerini yalnızca bu tarayıcıda hatırlar.",
     "next": "Sonraki değişiklik",
     "markSeen": "Görüldü olarak işaretle",
-    "blockChanged": "Son ziyaretinden beri değişti"
+    "blockChanged": "Son ziyaretinden beri değişti",
+    "new": "Yeni",
+    "newHint": "Bu sayfayı bu tarayıcıda son açtığından beri eklendi",
+    "pageCounts": "{parts, select, sections {{sections, plural, one {# bölüm değişti.} other {# bölüm değişti.}}} fields {{fields, plural, one {# alan değişti.} other {# alan değişti.}}} both {{sections, plural, one {# bölüm} other {# bölüm}} ve {fields, plural, one {# alan} other {# alan}} değişti.} other {{sections, plural, one {# bölüm} other {# bölüm}} ve {fields, plural, one {# alan} other {# alan}} değişti.}}",
+    "sectionsNew": "{count, plural, one {# bölüm yeni.} other {# bölüm yeni.}}",
+    "sectionsRemoved": "{count, plural, one {# bölüm kaldırıldı: {names}.} other {# bölüm kaldırıldı: {names}.}}",
+    "sectionsRemovedCount": "{count, plural, one {# bölüm kaldırıldı.} other {# bölüm kaldırıldı.}}",
+    "sectionNamed": "{kind} “{text}”"
   },
   "patches": {
     "refusedTitle": "Bu değişiklik uygulanmadı",

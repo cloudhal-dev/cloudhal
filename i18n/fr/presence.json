@@ -140,7 +140,14 @@
     "perBrowser": "Studio ne mémorise ce que vous avez vu que dans ce navigateur.",
     "next": "Modification suivante",
     "markSeen": "Marquer comme vu",
-    "blockChanged": "Modifié depuis votre dernière visite"
+    "blockChanged": "Modifié depuis votre dernière visite",
+    "new": "Nouvelle",
+    "newHint": "Ajoutée depuis votre dernière ouverture de cette page dans ce navigateur",
+    "pageCounts": "{parts, select, sections {{sections, plural, one {# section a été modifiée.} many {# sections ont été modifiées.} other {# sections ont été modifiées.}}} fields {{fields, plural, one {# champ a été modifié.} many {# champs ont été modifiés.} other {# champs ont été modifiés.}}} both {{sections, plural, one {# section} many {# sections} other {# sections}} et {fields, plural, one {# champ} many {# champs} other {# champs}} ont été modifiés.} other {{sections, plural, one {# section} many {# sections} other {# sections}} et {fields, plural, one {# champ} many {# champs} other {# champs}} ont été modifiés.}}",
+    "sectionsNew": "{count, plural, one {# section est nouvelle.} many {# sections sont nouvelles.} other {# sections sont nouvelles.}}",
+    "sectionsRemoved": "{count, plural, one {# section a été retirée : {names}.} many {# sections ont été retirées : {names}.} other {# sections ont été retirées : {names}.}}",
+    "sectionsRemovedCount": "{count, plural, one {# section a été retirée.} many {# sections ont été retirées.} other {# sections ont été retirées.}}",
+    "sectionNamed": "{kind} « {text} »"
   },
   "patches": {
     "refusedTitle": "Cette modification n’a pas été appliquée",

@@ -140,7 +140,14 @@
     "perBrowser": "Studio 仅在此浏览器中记住你看过的内容。",
     "next": "下一处更改",
     "markSeen": "标记为已看",
-    "blockChanged": "自你上次访问以来已更改"
+    "blockChanged": "自你上次访问以来已更改",
+    "new": "新增",
+    "newHint": "自你上次在此浏览器中打开此页面以来新增",
+    "pageCounts": "{parts, select, sections {{sections, plural, other {有 # 个区块已更改。}}} fields {{fields, plural, other {有 # 个字段已更改。}}} both {{sections, plural, other {# 个区块}}和{fields, plural, other {# 个字段}}已更改。} other {{sections, plural, other {# 个区块}}和{fields, plural, other {# 个字段}}已更改。}}",
+    "sectionsNew": "{count, plural, other {有 # 个区块是新增的。}}",
+    "sectionsRemoved": "{count, plural, other {已移除 # 个区块：{names}。}}",
+    "sectionsRemovedCount": "{count, plural, other {已移除 # 个区块。}}",
+    "sectionNamed": "{kind}“{text}”"
   },
   "patches": {
     "refusedTitle": "此更改未应用",

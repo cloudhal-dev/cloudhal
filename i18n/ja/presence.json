@@ -140,7 +140,14 @@
     "perBrowser": "Studio が表示済みの内容を記憶するのは、このブラウザーだけです。",
     "next": "次の変更",
     "markSeen": "確認済みにする",
-    "blockChanged": "前回の表示以降に変更"
+    "blockChanged": "前回の表示以降に変更",
+    "new": "新規",
+    "newHint": "このブラウザでこのページを最後に開いてから追加されました",
+    "pageCounts": "{parts, select, sections {{sections, plural, other {# 個のセクションが変更されました。}}} fields {{fields, plural, other {# 個のフィールドが変更されました。}}} both {{sections, plural, other {# 個のセクション}}と{fields, plural, other {# 個のフィールド}}が変更されました。} other {{sections, plural, other {# 個のセクション}}と{fields, plural, other {# 個のフィールド}}が変更されました。}}",
+    "sectionsNew": "{count, plural, other {# 個のセクションが新しく追加されました。}}",
+    "sectionsRemoved": "{count, plural, other {# 個のセクションが削除されました: {names}。}}",
+    "sectionsRemovedCount": "{count, plural, other {# 個のセクションが削除されました。}}",
+    "sectionNamed": "{kind}「{text}」"
   },
   "patches": {
     "refusedTitle": "この変更は適用されませんでした",

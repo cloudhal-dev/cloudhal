@@ -140,7 +140,14 @@
     "perBrowser": "Studio recuerda lo que has visto solo en este navegador.",
     "next": "Siguiente cambio",
     "markSeen": "Marcar como visto",
-    "blockChanged": "Cambiado desde tu última visita"
+    "blockChanged": "Cambiado desde tu última visita",
+    "new": "Nueva",
+    "newHint": "Añadida desde la última vez que abriste esta página en este navegador",
+    "pageCounts": "{parts, select, sections {{sections, plural, one {Cambió # sección.} many {Cambiaron # secciones.} other {Cambiaron # secciones.}}} fields {{fields, plural, one {Cambió # campo.} many {Cambiaron # campos.} other {Cambiaron # campos.}}} both {Cambiaron {sections, plural, one {# sección} many {# secciones} other {# secciones}} y {fields, plural, one {# campo} many {# campos} other {# campos}}.} other {Cambiaron {sections, plural, one {# sección} many {# secciones} other {# secciones}} y {fields, plural, one {# campo} many {# campos} other {# campos}}.}}",
+    "sectionsNew": "{count, plural, one {# sección es nueva.} many {# secciones son nuevas.} other {# secciones son nuevas.}}",
+    "sectionsRemoved": "{count, plural, one {Se quitó # sección: {names}.} many {Se quitaron # secciones: {names}.} other {Se quitaron # secciones: {names}.}}",
+    "sectionsRemovedCount": "{count, plural, one {Se quitó # sección.} many {Se quitaron # secciones.} other {Se quitaron # secciones.}}",
+    "sectionNamed": "{kind} «{text}»"
   },
   "patches": {
     "refusedTitle": "Este cambio no se aplicó",

@@ -140,7 +140,14 @@
     "perBrowser": "Studio zapamiętuje obejrzane treści tylko w tej przeglądarce.",
     "next": "Następna zmiana",
     "markSeen": "Oznacz jako obejrzane",
-    "blockChanged": "Zmienione od Twojej ostatniej wizyty"
+    "blockChanged": "Zmienione od Twojej ostatniej wizyty",
+    "new": "Nowa",
+    "newHint": "Dodano od czasu, gdy ostatnio otwarto tę stronę w tej przeglądarce",
+    "pageCounts": "{parts, select, sections {{sections, plural, one {Zmieniono # sekcję.} few {Zmieniono # sekcje.} many {Zmieniono # sekcji.} other {Zmieniono # sekcji.}}} fields {{fields, plural, one {Zmieniono # pole.} few {Zmieniono # pola.} many {Zmieniono # pól.} other {Zmieniono # pola.}}} both {Zmieniono {sections, plural, one {# sekcję} few {# sekcje} many {# sekcji} other {# sekcji}} i {fields, plural, one {# pole} few {# pola} many {# pól} other {# pola}}.} other {Zmieniono {sections, plural, one {# sekcję} few {# sekcje} many {# sekcji} other {# sekcji}} i {fields, plural, one {# pole} few {# pola} many {# pól} other {# pola}}.}}",
+    "sectionsNew": "{count, plural, one {Dodano # sekcję.} few {Dodano # sekcje.} many {Dodano # sekcji.} other {Dodano # sekcji.}}",
+    "sectionsRemoved": "{count, plural, one {Usunięto # sekcję: {names}.} few {Usunięto # sekcje: {names}.} many {Usunięto # sekcji: {names}.} other {Usunięto # sekcji: {names}.}}",
+    "sectionsRemovedCount": "{count, plural, one {Usunięto # sekcję.} few {Usunięto # sekcje.} many {Usunięto # sekcji.} other {Usunięto # sekcji.}}",
+    "sectionNamed": "{kind} „{text}”"
   },
   "patches": {
     "refusedTitle": "Ta zmiana nie została zastosowana",

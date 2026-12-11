@@ -140,7 +140,14 @@
     "perBrowser": "Studio запоминает, что вы видели, только в этом браузере.",
     "next": "Следующее изменение",
     "markSeen": "Отметить как просмотренное",
-    "blockChanged": "Изменено с вашего последнего визита"
+    "blockChanged": "Изменено с вашего последнего визита",
+    "new": "Новая",
+    "newHint": "Добавлено с тех пор, как вы последний раз открывали эту страницу в этом браузере",
+    "pageCounts": "{parts, select, sections {{sections, plural, one {Изменена # секция.} few {Изменено # секции.} many {Изменено # секций.} other {Изменено # секции.}}} fields {{fields, plural, one {Изменено # поле.} few {Изменено # поля.} many {Изменено # полей.} other {Изменено # поля.}}} both {Изменено: {sections, plural, one {# секция} few {# секции} many {# секций} other {# секции}} и {fields, plural, one {# поле} few {# поля} many {# полей} other {# поля}}.} other {Изменено: {sections, plural, one {# секция} few {# секции} many {# секций} other {# секции}} и {fields, plural, one {# поле} few {# поля} many {# полей} other {# поля}}.}}",
+    "sectionsNew": "{count, plural, one {Добавлена # секция.} few {Добавлено # секции.} many {Добавлено # секций.} other {Добавлено # секции.}}",
+    "sectionsRemoved": "{count, plural, one {Удалена # секция: {names}.} few {Удалено # секции: {names}.} many {Удалено # секций: {names}.} other {Удалено # секции: {names}.}}",
+    "sectionsRemovedCount": "{count, plural, one {Удалена # секция.} few {Удалено # секции.} many {Удалено # секций.} other {Удалено # секции.}}",
+    "sectionNamed": "{kind} «{text}»"
   },
   "patches": {
     "refusedTitle": "Это изменение не применено",

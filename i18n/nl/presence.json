@@ -140,7 +140,14 @@
     "perBrowser": "Studio onthoudt alleen in deze browser wat je hebt gezien.",
     "next": "Volgende wijziging",
     "markSeen": "Markeren als gezien",
-    "blockChanged": "Gewijzigd sinds je laatste bezoek"
+    "blockChanged": "Gewijzigd sinds je laatste bezoek",
+    "new": "Nieuw",
+    "newHint": "Toegevoegd sinds je deze pagina voor het laatst in deze browser opende",
+    "pageCounts": "{parts, select, sections {{sections, plural, one {# sectie is gewijzigd.} other {# secties zijn gewijzigd.}}} fields {{fields, plural, one {# veld is gewijzigd.} other {# velden zijn gewijzigd.}}} both {{sections, plural, one {# sectie} other {# secties}} en {fields, plural, one {# veld} other {# velden}} zijn gewijzigd.} other {{sections, plural, one {# sectie} other {# secties}} en {fields, plural, one {# veld} other {# velden}} zijn gewijzigd.}}",
+    "sectionsNew": "{count, plural, one {# sectie is nieuw.} other {# secties zijn nieuw.}}",
+    "sectionsRemoved": "{count, plural, one {# sectie is verwijderd: {names}.} other {# secties zijn verwijderd: {names}.}}",
+    "sectionsRemovedCount": "{count, plural, one {# sectie is verwijderd.} other {# secties zijn verwijderd.}}",
+    "sectionNamed": "{kind} ‘{text}’"
   },
   "patches": {
     "refusedTitle": "Deze wijziging is niet toegepast",

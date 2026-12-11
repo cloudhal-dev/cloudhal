@@ -140,7 +140,14 @@
     "perBrowser": "Studio mengingat apa yang sudah Anda lihat hanya di browser ini.",
     "next": "Perubahan berikutnya",
     "markSeen": "Tandai sudah dilihat",
-    "blockChanged": "Berubah sejak kunjungan terakhir Anda"
+    "blockChanged": "Berubah sejak kunjungan terakhir Anda",
+    "new": "Baru",
+    "newHint": "Ditambahkan sejak terakhir kali kamu membuka halaman ini di browser ini",
+    "pageCounts": "{parts, select, sections {{sections, plural, other {# bagian berubah.}}} fields {{fields, plural, other {# kolom berubah.}}} both {{sections, plural, other {# bagian}} dan {fields, plural, other {# kolom}} berubah.} other {{sections, plural, other {# bagian}} dan {fields, plural, other {# kolom}} berubah.}}",
+    "sectionsNew": "{count, plural, other {# bagian baru.}}",
+    "sectionsRemoved": "{count, plural, other {# bagian dihapus: {names}.}}",
+    "sectionsRemovedCount": "{count, plural, other {# bagian dihapus.}}",
+    "sectionNamed": "{kind} “{text}”"
   },
   "patches": {
     "refusedTitle": "Perubahan ini tidak diterapkan",

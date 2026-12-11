@@ -140,7 +140,14 @@
     "perBrowser": "Studio आपने जो देखा है उसे केवल इसी ब्राउज़र में याद रखता है।",
     "next": "अगला बदलाव",
     "markSeen": "देखा गया के रूप में चिह्नित करें",
-    "blockChanged": "आपकी पिछली विज़िट के बाद से बदला"
+    "blockChanged": "आपकी पिछली विज़िट के बाद से बदला",
+    "new": "नया",
+    "newHint": "इस ब्राउज़र में यह पेज पिछली बार खोलने के बाद जोड़ा गया",
+    "pageCounts": "{parts, select, sections {{sections, plural, one {# सेक्शन बदला।} other {# सेक्शन बदले।}}} fields {{fields, plural, one {# फ़ील्ड बदली।} other {# फ़ील्ड बदलीं।}}} both {{sections, plural, one {# सेक्शन} other {# सेक्शन}} और {fields, plural, one {# फ़ील्ड} other {# फ़ील्ड}} बदले।} other {{sections, plural, one {# सेक्शन} other {# सेक्शन}} और {fields, plural, one {# फ़ील्ड} other {# फ़ील्ड}} बदले।}}",
+    "sectionsNew": "{count, plural, one {# सेक्शन नया है।} other {# सेक्शन नए हैं।}}",
+    "sectionsRemoved": "{count, plural, one {# सेक्शन हटाया गया: {names}।} other {# सेक्शन हटाए गए: {names}।}}",
+    "sectionsRemovedCount": "{count, plural, one {# सेक्शन हटाया गया।} other {# सेक्शन हटाए गए।}}",
+    "sectionNamed": "{kind} “{text}”"
   },
   "patches": {
     "refusedTitle": "यह बदलाव लागू नहीं हुआ",

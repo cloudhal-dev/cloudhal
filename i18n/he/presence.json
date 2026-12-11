@@ -140,7 +140,14 @@
     "perBrowser": "Studio זוכר מה ראית רק בדפדפן הזה.",
     "next": "השינוי הבא",
     "markSeen": "סימון כנצפה",
-    "blockChanged": "השתנה מאז הביקור האחרון שלך"
+    "blockChanged": "השתנה מאז הביקור האחרון שלך",
+    "new": "חדש",
+    "newHint": "נוסף מאז שפתחת את הדף הזה לאחרונה בדפדפן הזה",
+    "pageCounts": "{parts, select, sections {{sections, plural, one {מקטע אחד השתנה.} two {שני מקטעים השתנו.} other {# מקטעים השתנו.}}} fields {{fields, plural, one {שדה אחד השתנה.} two {שני שדות השתנו.} other {# שדות השתנו.}}} both {{sections, plural, one {מקטע אחד} two {שני מקטעים} other {# מקטעים}} ו{fields, plural, one {שדה אחד} two {שני שדות} other {# שדות}} השתנו.} other {{sections, plural, one {מקטע אחד} two {שני מקטעים} other {# מקטעים}} ו{fields, plural, one {שדה אחד} two {שני שדות} other {# שדות}} השתנו.}}",
+    "sectionsNew": "{count, plural, one {מקטע אחד חדש.} two {שני מקטעים חדשים.} other {# מקטעים חדשים.}}",
+    "sectionsRemoved": "{count, plural, one {מקטע אחד הוסר: {names}.} two {שני מקטעים הוסרו: {names}.} other {# מקטעים הוסרו: {names}.}}",
+    "sectionsRemovedCount": "{count, plural, one {מקטע אחד הוסר.} two {שני מקטעים הוסרו.} other {# מקטעים הוסרו.}}",
+    "sectionNamed": "{kind} \"{text}\""
   },
   "patches": {
     "refusedTitle": "השינוי הזה לא הוחל",

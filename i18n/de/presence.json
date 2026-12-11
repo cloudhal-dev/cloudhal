@@ -140,7 +140,14 @@
     "perBrowser": "Studio merkt sich nur in diesem Browser, was du gesehen hast.",
     "next": "Nächste Änderung",
     "markSeen": "Als gesehen markieren",
-    "blockChanged": "Seit deinem letzten Besuch geändert"
+    "blockChanged": "Seit deinem letzten Besuch geändert",
+    "new": "Neu",
+    "newHint": "Hinzugefügt, seit du diese Seite zuletzt in diesem Browser geöffnet hast",
+    "pageCounts": "{parts, select, sections {{sections, plural, one {# Abschnitt wurde geändert.} other {# Abschnitte wurden geändert.}}} fields {{fields, plural, one {# Feld wurde geändert.} other {# Felder wurden geändert.}}} both {{sections, plural, one {# Abschnitt} other {# Abschnitte}} und {fields, plural, one {# Feld} other {# Felder}} wurden geändert.} other {{sections, plural, one {# Abschnitt} other {# Abschnitte}} und {fields, plural, one {# Feld} other {# Felder}} wurden geändert.}}",
+    "sectionsNew": "{count, plural, one {# Abschnitt ist neu.} other {# Abschnitte sind neu.}}",
+    "sectionsRemoved": "{count, plural, one {# Abschnitt wurde entfernt: {names}.} other {# Abschnitte wurden entfernt: {names}.}}",
+    "sectionsRemovedCount": "{count, plural, one {# Abschnitt wurde entfernt.} other {# Abschnitte wurden entfernt.}}",
+    "sectionNamed": "{kind} „{text}“"
   },
   "patches": {
     "refusedTitle": "Diese Änderung wurde nicht übernommen",
