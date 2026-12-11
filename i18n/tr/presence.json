@@ -122,10 +122,12 @@
     "chip": {
       "go": "{label} · Nerede çalıştığını göster",
       "markdown": "{label} · Nerede çalıştığını görmek için Zengin metne geç",
-      "none": "{label} · Bu yazıda gidebileceğin bir yerde çalışmıyor"
+      "none": "{label} · Bu yazıda gidebileceğin bir yerde çalışmıyor",
+      "nonePage": "{label} · Bu sayfada gidebileceğin bir yerde çalışmıyor"
     },
     "toBlock": "{name} adlı ajanın çalıştığı blok gösteriliyor",
-    "toField": "{name} adlı ajanın çalıştığı {field} alanı gösteriliyor"
+    "toField": "{name} adlı ajanın çalıştığı {field} alanı gösteriliyor",
+    "toSection": "{name} adlı ajanın çalıştığı {n}. bölüm gösteriliyor"
   },
   "patches": {
     "refusedTitle": "Bu değişiklik uygulanmadı",

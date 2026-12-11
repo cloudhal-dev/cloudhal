@@ -122,10 +122,12 @@
     "chip": {
       "go": "{label} · Tampilkan tempatnya bekerja",
       "markdown": "{label} · Beralih ke Teks kaya untuk melihat tempatnya bekerja",
-      "none": "{label} · Tidak bekerja di bagian artikel ini yang bisa Anda tuju"
+      "none": "{label} · Tidak bekerja di bagian artikel ini yang bisa Anda tuju",
+      "nonePage": "{label} · Tidak bekerja di bagian halaman ini yang bisa Anda tuju"
     },
     "toBlock": "Menampilkan blok tempat {name} bekerja",
-    "toField": "Menampilkan bidang {field}, tempat {name} bekerja"
+    "toField": "Menampilkan bidang {field}, tempat {name} bekerja",
+    "toSection": "Menampilkan bagian {n}, tempat {name} bekerja"
   },
   "patches": {
     "refusedTitle": "Perubahan ini tidak diterapkan",

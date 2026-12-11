@@ -122,10 +122,12 @@
     "chip": {
       "go": "{label} · 显示其工作位置",
       "markdown": "{label} · 切换到富文本以查看其工作位置",
-      "none": "{label} · 未在本文中可跳转到的部分工作"
+      "none": "{label} · 未在本文中可跳转到的部分工作",
+      "nonePage": "{label} · 未在本页中可跳转到的部分工作"
     },
     "toBlock": "正在显示 {name} 所在的块",
-    "toField": "正在显示 {name} 所在的字段 {field}"
+    "toField": "正在显示 {name} 所在的字段 {field}",
+    "toSection": "正在显示 {name} 所在的第 {n} 节"
   },
   "patches": {
     "refusedTitle": "此更改未应用",

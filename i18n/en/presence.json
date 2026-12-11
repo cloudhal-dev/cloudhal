@@ -122,10 +122,12 @@
     "chip": {
       "go": "{label} · Show where it's working",
       "markdown": "{label} · Switch to Rich text to see where it's working",
-      "none": "{label} · Not working in a part of this article you can go to"
+      "none": "{label} · Not working in a part of this article you can go to",
+      "nonePage": "{label} · Not working in a part of this page you can go to"
     },
     "toBlock": "Showing the block {name} is working in",
-    "toField": "Showing the {field} field, where {name} is working"
+    "toField": "Showing the {field} field, where {name} is working",
+    "toSection": "Showing section {n}, where {name} is working"
   },
   "patches": {
     "refusedTitle": "This change wasn't applied",

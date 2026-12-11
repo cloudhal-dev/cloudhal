@@ -122,10 +122,12 @@
     "chip": {
       "go": "{label} · Zeigen, wo er arbeitet",
       "markdown": "{label} · Zu „Formatierter Text“ wechseln, um zu sehen, wo er arbeitet",
-      "none": "{label} · Arbeitet an keiner Stelle dieses Artikels, zu der du springen kannst"
+      "none": "{label} · Arbeitet an keiner Stelle dieses Artikels, zu der du springen kannst",
+      "nonePage": "{label} · Arbeitet an keiner Stelle dieser Seite, zu der du springen kannst"
     },
     "toBlock": "Zeige den Block, in dem {name} arbeitet",
-    "toField": "Zeige das Feld {field}, in dem {name} arbeitet"
+    "toField": "Zeige das Feld {field}, in dem {name} arbeitet",
+    "toSection": "Zeige Abschnitt {n}, in dem {name} arbeitet"
   },
   "patches": {
     "refusedTitle": "Diese Änderung wurde nicht übernommen",

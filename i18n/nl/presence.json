@@ -122,10 +122,12 @@
     "chip": {
       "go": "{label} · Laat zien waar hij werkt",
       "markdown": "{label} · Schakel naar Opgemaakte tekst om te zien waar hij werkt",
-      "none": "{label} · Werkt niet in een deel van dit artikel waar je naartoe kunt"
+      "none": "{label} · Werkt niet in een deel van dit artikel waar je naartoe kunt",
+      "nonePage": "{label} · Werkt niet in een deel van deze pagina waar je naartoe kunt"
     },
     "toBlock": "Het blok waarin {name} werkt wordt getoond",
-    "toField": "Het veld {field} wordt getoond, waarin {name} werkt"
+    "toField": "Het veld {field} wordt getoond, waarin {name} werkt",
+    "toSection": "Sectie {n} wordt getoond, waarin {name} werkt"
   },
   "patches": {
     "refusedTitle": "Deze wijziging is niet toegepast",

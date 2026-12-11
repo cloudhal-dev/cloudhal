@@ -122,10 +122,12 @@
     "chip": {
       "go": "{label} · Afficher où il travaille",
       "markdown": "{label} · Passez en Texte enrichi pour voir où il travaille",
-      "none": "{label} · Ne travaille dans aucune partie de cet article où vous pouvez aller"
+      "none": "{label} · Ne travaille dans aucune partie de cet article où vous pouvez aller",
+      "nonePage": "{label} · Ne travaille dans aucune partie de cette page où vous pouvez aller"
     },
     "toBlock": "Affichage du bloc où travaille {name}",
-    "toField": "Affichage du champ {field}, où travaille {name}"
+    "toField": "Affichage du champ {field}, où travaille {name}",
+    "toSection": "Affichage de la section {n}, où travaille {name}"
   },
   "patches": {
     "refusedTitle": "Cette modification n’a pas été appliquée",

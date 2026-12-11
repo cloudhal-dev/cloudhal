@@ -15025,11 +15025,17 @@
   "presence.follow.chip.none": {
     "en": "{label} · Not working in a part of this article you can go to"
   },
+  "presence.follow.chip.nonePage": {
+    "en": "{label} · Not working in a part of this page you can go to"
+  },
   "presence.follow.toBlock": {
     "en": "Showing the block {name} is working in"
   },
   "presence.follow.toField": {
     "en": "Showing the {field} field, where {name} is working"
+  },
+  "presence.follow.toSection": {
+    "en": "Showing section {n}, where {name} is working"
   },
   "presence.patches.refusedTitle": {
     "en": "This change wasn't applied"

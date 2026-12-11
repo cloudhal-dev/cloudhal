@@ -122,10 +122,12 @@
     "chip": {
       "go": "{label} · Mostra dove sta lavorando",
       "markdown": "{label} · Passa a Testo formattato per vedere dove sta lavorando",
-      "none": "{label} · Non sta lavorando in una parte di questo articolo in cui puoi andare"
+      "none": "{label} · Non sta lavorando in una parte di questo articolo in cui puoi andare",
+      "nonePage": "{label} · Non sta lavorando in una parte di questa pagina in cui puoi andare"
     },
     "toBlock": "Ecco il blocco in cui lavora {name}",
-    "toField": "Ecco il campo {field}, in cui lavora {name}"
+    "toField": "Ecco il campo {field}, in cui lavora {name}",
+    "toSection": "Ecco la sezione {n}, in cui lavora {name}"
   },
   "patches": {
     "refusedTitle": "Questa modifica non è stata applicata",
