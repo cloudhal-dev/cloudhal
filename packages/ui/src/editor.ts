@@ -11,6 +11,12 @@ export {
   splitMarkdown,
 } from "@cloudhal/core-ts/body-doc";
 export {
+  CHANGED_CLASS,
+  changedBlocksPlugin,
+  changedKey,
+  setChanged,
+} from "./blocks/editor/changed-blocks.ts";
+export {
   DirectiveContainer,
   type DirectiveLabels,
   DirectiveLeaf,
@@ -56,6 +62,7 @@ export {
 export { filterSlashItems, type SlashItem } from "./blocks/editor/slash.ts";
 export {
   type AiSelection,
+  type ChangedBlocks,
   type LiveCaretsHost,
   looksLikeMarkdown,
   MarkdownEditor,

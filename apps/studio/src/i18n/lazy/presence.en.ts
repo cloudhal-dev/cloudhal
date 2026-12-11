@@ -146,6 +146,17 @@ export const messages = {
     seen: {
       changed: "Changed",
       changedHint: "Changed since you last opened it in this browser",
+      title: "Changed since your last visit",
+      titleWhen: "Changed since your last visit, {when}",
+      counts:
+        "{parts, select, blocks {{blocks, plural, one {# block of the body changed.} other {# blocks of the body changed.}}} fields {{fields, plural, one {# field changed.} other {# fields changed.}}} both {{blocks, plural, one {# block of the body} other {# blocks of the body}} and {fields, plural, one {# field} other {# fields}} changed.} other {{blocks, plural, one {# block of the body} other {# blocks of the body}} and {fields, plural, one {# field} other {# fields}} changed.}}",
+      removed:
+        "{count, plural, one {# block was removed from the body.} other {# blocks were removed from the body.}}",
+      by: "Blocks changed by {names}.",
+      perBrowser: "Studio remembers what you've seen in this browser only.",
+      next: "Next change",
+      markSeen: "Mark as seen",
+      blockChanged: "Changed since your last visit",
     },
     patches: {
       refusedTitle: "This change wasn't applied",

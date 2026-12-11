@@ -120,6 +120,20 @@ html:lang(hi) {
 .ch-md-content .ch-reveal {
   @apply rounded-md ring-2 ring-kumo-brand ring-offset-2 ring-offset-kumo-base;
 }
+/* A block changed since the person's last visit (RFC-0058 phase E5): a dashed rule in the gutter
+   on its inline-start side, outside the solid heat strip, so it reads without its colour; its
+   words are the block's `aria-description`. */
+.ch-md-content > .ch-changed {
+  position: relative;
+}
+.ch-md-content > .ch-changed::after {
+  content: "";
+  position: absolute;
+  inset-block: 0.125rem;
+  inset-inline-start: -0.6875rem;
+  border-inline-start: 2px dashed var(--color-kumo-info);
+  pointer-events: none;
+}
 
 /* A live body's others (RFC-0058 §8, phase D6). The colours are each person's own, set inline as
    `--ch-live-color` / `--ch-live-agent` by the editor; everything else is logical, so right-to-left

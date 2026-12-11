@@ -711,6 +711,10 @@ export interface MessageParams {
   "presence.runs.stopLabel": { label: string | number };
   "presence.runs.stopped": { count: number };
   "presence.runs.title": { count: number; label: string | number };
+  "presence.seen.by": { names: string | number };
+  "presence.seen.counts": { parts: "blocks" | "fields" | "both"; blocks: number; fields: number };
+  "presence.seen.removed": { count: number };
+  "presence.seen.titleWhen": { when: string | number };
   "presence.work.cancelLabel": { intent: string | number };
   "presence.work.heldBy": { name: string | number };
   "presence.work.moveDownLabel": { intent: string | number };

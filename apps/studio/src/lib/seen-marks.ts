@@ -181,6 +181,8 @@ function isMarker(m: unknown): m is SeenMarker & { v: number } {
 export interface SeenStore {
   /** The `rev` of the node's marker, without reading the marker (the lists). */
   revOf(kind: SeenKind, id: string): number | undefined;
+  /** When the node's marker was last written (ms), or undefined (the editors' "since when"). */
+  seenAt(kind: SeenKind, id: string): number | undefined;
   /** The node's marker, or undefined. */
   read(kind: SeenKind, id: string): SeenMarker | undefined;
   /** Keeps the marker (and drops the least recently written beyond the cap); false if not kept. */
@@ -198,6 +200,7 @@ export interface SeenStoreOptions {
 
 const NONE: SeenStore = {
   revOf: () => undefined,
+  seenAt: () => undefined,
   read: () => undefined,
   write: () => false,
   forget: () => {},
@@ -251,6 +254,7 @@ export function seenStore(
   };
   return {
     revOf: (kind, id) => index()[nodeKey(kind, id)]?.r,
+    seenAt: (kind, id) => index()[nodeKey(kind, id)]?.u,
     read(kind, id) {
       const raw = get(markerKey(nodeKey(kind, id)));
       if (raw === null) return undefined;
