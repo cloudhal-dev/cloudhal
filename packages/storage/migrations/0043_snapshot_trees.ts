@@ -15,6 +15,9 @@ import type { Migration } from "../src/migrate.ts";
  * - `node_count` and `body_bytes`: totals over the snapshot's refs.
  * Until the contract step (1b-3), `body` still carries `nodes` as well, so readers from before
  * trees keep working.
+ *
+ * `snapshots_untreed` is partial: it lists only rows without a tree, so the backfill (1b-2) finds
+ * its work without scanning the table, and the index empties as the backfill finishes.
  */
 export const migration0043SnapshotTrees: Migration = {
   name: "0043_snapshot_trees",
@@ -32,5 +35,6 @@ ALTER TABLE snapshots ADD COLUMN root TEXT;
 ALTER TABLE snapshots ADD COLUMN tree TEXT;
 ALTER TABLE snapshots ADD COLUMN node_count INTEGER;
 ALTER TABLE snapshots ADD COLUMN body_bytes INTEGER;
+CREATE INDEX snapshots_untreed ON snapshots (site_id, created_at) WHERE root IS NULL;
 `,
 };
