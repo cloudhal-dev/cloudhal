@@ -120,7 +120,9 @@ describe("batch writers tell live rooms (RFC-0058 §5, #625)", () => {
     const r = rooms(new Set([a.id]));
     const store = new SiteGraphStore({ sql, blobs, live: r.observer });
     await store.retireTerm(world);
-    expect((r.asked[0]?.next as ContentEntry).terms).toEqual({ tag: { ids: [news.id] } });
+    expect((r.asked[0]?.next as ContentEntry | undefined)?.terms).toEqual({
+      tag: { ids: [news.id] },
+    });
     expect(r.told.map((c) => [c.node.id, c.rev])).toEqual([[a.id, a.rev + 1]]);
     // An approval writes no entry: nothing is asked.
     const proposed = await plain.createTerm({
