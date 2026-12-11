@@ -9,7 +9,7 @@
  *   `mode: "propose"` it files the operations for a person instead (any mode, `plan` included).
  * - `diff_node` compares a node across snapshots (or with its current draft), body block by block.
  */
-import type { ContentEntry, Page, Snapshot } from "@cloudhal/core-contracts";
+import type { ContentEntry, Page } from "@cloudhal/core-contracts";
 import {
   applyBodyOps,
   type BlockWriter,
@@ -661,10 +661,9 @@ export function bodyTools(): ToolDefinition[] {
               (await ctx.store.getContentEntry(nodeId)) ?? (await ctx.store.getPage(nodeId));
             return node && node.siteId === siteId ? node : undefined;
           }
-          const snap: Snapshot | undefined = await ctx.store.getSnapshot(snapshotId);
-          if (!snap || snap.siteId !== siteId)
+          if (!(await ctx.store.snapshotRefs.headerOf(siteId, snapshotId)))
             throw new ToolError("not_found", `snapshot ${snapshotId} not found`);
-          const ref = snap.nodes.find((n) => n.id === nodeId);
+          const ref = await ctx.store.snapshotRefs.ref(snapshotId, nodeId);
           return ref && (ref.kind === "contentEntry" || ref.kind === "page")
             ? await ctx.store.readSnapshotNode<Node>(ref)
             : undefined;

@@ -45,17 +45,18 @@ export async function expiringEntries(
 ): Promise<Set<string>> {
   const out = new Set<string>();
   const site = await store.getSite(siteId);
-  const liveSnap = site?.publishedSnapshotId
-    ? await store.getSnapshot(site.publishedSnapshotId)
-    : undefined;
-  if (!site || !liveSnap) return out;
-  const liveRef = (id: string, kind: string) =>
-    liveSnap.nodes.find((n) => n.id === id && n.kind === kind);
-  const siteRef = liveSnap.nodes.find((n) => n.kind === "site");
+  const liveId = site?.publishedSnapshotId;
+  if (!site || !liveId) return out;
+  // One ref at a time (RFC-0059 §1.5): the live site node, then each changed entry's live version.
+  const liveRef = async (id: string, kind: string) => {
+    const ref = await store.snapshotRefs.ref(liveId, id);
+    return ref?.kind === kind ? ref : undefined;
+  };
+  const siteRef = await liveRef(site.id, "site");
   const liveSite = siteRef ? await store.readSnapshotNode<Site>(siteRef) : undefined;
   if (!hasExpiryRules(site) && !(liveSite && hasExpiryRules(liveSite))) return out;
   const liveEntry = async (id: string) => {
-    const ref = liveRef(id, "contentEntry");
+    const ref = await liveRef(id, "contentEntry");
     return ref ? store.readSnapshotNode<ContentEntry>(ref) : undefined;
   };
   for (const change of diff.changed) {

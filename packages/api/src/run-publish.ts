@@ -41,12 +41,12 @@ async function publishScope(
   snapshotId: string | undefined,
 ): Promise<{ ids: string[]; since: string }> {
   const live = site.publishedSnapshotId
-    ? await store.getSnapshot(site.publishedSnapshotId)
+    ? await store.snapshotRefs.header(site.publishedSnapshotId)
     : undefined;
   const since = live?.createdAt ?? "";
   if (snapshotId && !live) {
-    const target = await store.getSnapshot(snapshotId);
-    return { ids: (target?.nodes ?? []).map((n) => n.id), since };
+    const target = await store.snapshotRefs.refs(snapshotId);
+    return { ids: (target ?? []).map((n) => n.id), since };
   }
   const diff =
     snapshotId && live

@@ -167,7 +167,7 @@ export async function publishRelease(
   if (run.recovering) {
     // §6.3 Recovery: the effect may have happened under the lease that expired.
     const done = await ctx.sql.get<{ id: string }>(
-      `SELECT id FROM snapshots WHERE site_id = ? AND json_extract(body, '$.metadata."cloudhal.run"') = ? LIMIT 1`,
+      "SELECT id FROM snapshots WHERE site_id = ? AND run_id = ? LIMIT 1", // indexed (0042)
       [siteId, run.id],
     );
     if (done) {

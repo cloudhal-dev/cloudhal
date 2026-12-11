@@ -17,6 +17,7 @@ import { sameJson } from "./fields/types.ts";
 import { ID_PREFIX } from "./ids.ts";
 import { humanizeSlug } from "./names.ts";
 import { type Cond, casUpdateStatement, OpBatch, runOpBatch } from "./node-sql.ts";
+import type { SnapshotHeader } from "./snapshot-refs.ts";
 import type { SiteGraphStore } from "./store.ts";
 
 export const TAGS_MIGRATION = "0002-tags";
@@ -78,10 +79,9 @@ function untagged(entry: ContentEntry) {
   return { ...rest, terms: others };
 }
 
-async function migrationSnapshots(store: SiteGraphStore, siteId: string): Promise<Snapshot[]> {
-  return (await store.listSnapshots(siteId, 1000)).filter(
-    (s) => s.metadata?.[KEY] === TAGS_MIGRATION,
-  );
+/** This migration's snapshot headers, newest first (an indexed read, RFC-0059 §1.5). */
+function migrationSnapshots(store: SiteGraphStore, siteId: string): Promise<SnapshotHeader[]> {
+  return store.snapshotRefs.headers(siteId, { migration: TAGS_MIGRATION, limit: 1000 });
 }
 
 async function pendingEntries(sql: SqlDriver, siteId: string): Promise<ContentEntry[]> {
@@ -339,9 +339,10 @@ export async function revertTagsToTerms(
     before.metadata?.[KEY_PHASE] !== "before"
   )
     throw new NotFoundError("tags-to-terms migration", migrationId);
-  const after = (await migrationSnapshots(store, siteId)).find(
-    (s) => s.metadata?.[KEY_ID] === migrationId && s.metadata?.[KEY_PHASE] === "after",
+  const afterHeader = (await store.snapshotRefs.headers(siteId, { migrationId, limit: 1000 })).find(
+    (s) => s.metadata?.[KEY] === TAGS_MIGRATION && s.metadata?.[KEY_PHASE] === "after",
   );
+  const after = afterHeader && (await store.getSnapshot(afterHeader.id));
   if (!after)
     throw new Error(
       `migration ${migrationId} did not finish; run it again to complete it, then revert`,

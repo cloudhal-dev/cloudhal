@@ -44,11 +44,13 @@ export class SnapshotEngine {
     if (input.reason === "publish") {
       const held = new Set((await readHolds(this.#ctx.sql, siteId)).keys());
       if (held.size > 0) {
-        const live = site.publishedSnapshotId
-          ? await this.#ctx.graph.getSnapshot(site.publishedSnapshotId)
-          : undefined;
         rows = rows.filter((r) => !held.has(r.id));
-        heldRefs = (live?.nodes ?? []).filter((n) => held.has(n.id));
+        // Only the held nodes' live refs (RFC-0059 §1.5).
+        heldRefs = site.publishedSnapshotId
+          ? ((await this.#ctx.graph.snapshotRefs.refs(site.publishedSnapshotId, {
+              ids: [...held],
+            })) ?? [])
+          : [];
       }
     }
     const fresh = new Map<string, string>();

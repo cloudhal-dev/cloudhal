@@ -28,11 +28,11 @@ export async function publishFormChanges(
 ): Promise<FormChange[]> {
   if (snapshotId === undefined)
     return pendingFormChanges(store, site.id, await store.pendingChanges(site.id));
-  const target = await store.getSnapshot(snapshotId);
-  const live = site.publishedSnapshotId
-    ? await store.getSnapshot(site.publishedSnapshotId)
-    : undefined;
-  return snapshotFormChanges(store, diffRefs(live?.nodes ?? [], target?.nodes ?? []));
+  const [target, live] = await Promise.all([
+    store.snapshotRefs.refs(snapshotId),
+    site.publishedSnapshotId ? store.snapshotRefs.refs(site.publishedSnapshotId) : undefined,
+  ]);
+  return snapshotFormChanges(store, diffRefs(live ?? [], target ?? []));
 }
 
 /**
@@ -73,7 +73,7 @@ export interface FormsPublishCheck {
 /** The site node a publish puts live: the snapshot's, else the current one (for its notices). */
 async function liveSiteOf(store: SiteGraphStore, site: Site, snapshotId?: string): Promise<Site> {
   if (snapshotId === undefined) return site;
-  const ref = (await store.getSnapshot(snapshotId))?.nodes.find((n) => n.kind === "site");
+  const ref = await store.snapshotRefs.ref(snapshotId, site.id);
   return ref ? ((await store.readSnapshotNode<Site>(ref).catch(() => undefined)) ?? site) : site;
 }
 

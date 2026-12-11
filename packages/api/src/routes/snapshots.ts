@@ -191,9 +191,10 @@ export const snapshots: Hono<Env> = new Hono<Env>()
   // One node as this snapshot holds it (RFC-0014 phase 2: Studio's body diffs). Read-only.
   .get("/:snapshotId/nodes/:nodeId", async (c) => {
     const store = c.get("store");
-    const snap = await store.getSnapshot(param(c, "snapshotId"));
-    if (!snap || snap.siteId !== param(c, "siteId")) throw notFound("snapshot not found");
-    const ref = snap.nodes.find((n) => n.id === param(c, "nodeId"));
+    const snapshotId = param(c, "snapshotId");
+    if (!(await store.snapshotRefs.headerOf(param(c, "siteId"), snapshotId)))
+      throw notFound("snapshot not found");
+    const ref = await store.snapshotRefs.ref(snapshotId, param(c, "nodeId"));
     if (!ref) throw notFound("node not in this snapshot");
     return c.json(await store.readSnapshotNode(ref));
   })
@@ -201,8 +202,7 @@ export const snapshots: Hono<Env> = new Hono<Env>()
     const store = c.get("store");
     const siteId = param(c, "siteId");
     for (const id of [param(c, "snapshotId"), param(c, "otherId")]) {
-      const snap = await store.getSnapshot(id);
-      if (!snap || snap.siteId !== siteId) throw notFound("snapshot not found");
+      if (!(await store.snapshotRefs.headerOf(siteId, id))) throw notFound("snapshot not found");
     }
     const diff = await store.diffSnapshots(param(c, "snapshotId"), param(c, "otherId"));
     // `?assignments=1`: term changes of entries; `?menus=1`: menu deltas (RFC-0003 §8).
@@ -218,8 +218,8 @@ export const snapshots: Hono<Env> = new Hono<Env>()
     const store = c.get("store");
     const site = await store.getSite(param(c, "siteId"));
     if (!site) throw notFound("site not found");
-    const snap = await store.getSnapshot(param(c, "snapshotId"));
-    if (!snap || snap.siteId !== site.id) throw notFound("snapshot not found");
+    const snap = await store.snapshotRefs.headerOf(site.id, param(c, "snapshotId"));
+    if (!snap) throw notFound("snapshot not found");
     const outcome = await publishOrRequest(c, site, snap.id);
     // 202: the publish waits for someone whose role allows it (cause `role`, RFC-0005 §6).
     if ("request" in outcome) return c.json(outcome, 202);

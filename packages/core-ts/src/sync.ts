@@ -63,7 +63,8 @@ export async function exportSite(
     ? await from.sql.get<ProjectRow>("SELECT * FROM projects WHERE id = ?", [projectId])
     : undefined;
   const snapshots = await from.sql.all<SnapshotRow>(
-    "SELECT * FROM snapshots WHERE site_id = ? ORDER BY created_at, id",
+    // Named columns: migration 0042's generated columns are derived from body, not bundle data.
+    "SELECT id, site_id, parent_id, site_rev, body, created_at FROM snapshots WHERE site_id = ? ORDER BY created_at, id",
     [siteId],
   );
   const hashes = new Set<string>();
