@@ -13,8 +13,8 @@ export function LiveGutter({
   carets,
 }: {
   rows: readonly LiveGutterRow[];
-  /** The host's words (`gutterLabel`, `more`); without it there is no gutter. */
-  carets: Pick<LiveCaretsHost, "gutterLabel" | "more"> | undefined;
+  /** The host's words (`gutterLabel`, `more`) and `onSelect`; without it there is no gutter. */
+  carets: Pick<LiveCaretsHost, "gutterLabel" | "more" | "onSelect"> | undefined;
 }) {
   if (!carets || rows.length === 0) return null;
   return (
@@ -32,6 +32,7 @@ export function LiveGutter({
             max={2}
             label={carets.gutterLabel}
             more={carets.more}
+            {...(carets.onSelect ? { onSelect: carets.onSelect } : {})}
             members={row.members.map((m) => ({
               id: m.id,
               kind: m.kind,

@@ -14,6 +14,7 @@ import type { MarkdownEditorMode, MarkdownEditorProps } from "./editor/types.ts"
 import { useFocusMode } from "./editor/useFocusMode.ts";
 import { useLiveCarets } from "./editor/useLiveCarets.ts";
 import { useMarkdownTiptap } from "./editor/useMarkdownTiptap.ts";
+import { useRevealBlock } from "./editor/useRevealBlock.ts";
 
 export { type OutlineEntry, outlineOf } from "./editor/Outline.tsx";
 export { looksLikeMarkdown, pasteMarkdown } from "./editor/paste.ts";
@@ -25,6 +26,7 @@ export type {
   MarkdownEditorMode,
   MarkdownEditorProps,
   PickedImage,
+  RevealRequest,
 } from "./editor/types.ts";
 
 // CodeMirror loads with the first switch to Markdown mode, not with the rich editor.
@@ -56,7 +58,6 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     defaultMode = "rich",
     size = "base",
     readOnly = false,
-    className,
     onPickImage,
     locale = "en",
     onAskAi,
@@ -79,6 +80,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     setSlash,
   });
   const gutter = useLiveCarets(editor, props.carets);
+  useRevealBlock(editor, props.reveal);
   // Typed blocks' forms (RFC-0015) open their source in Markdown mode.
   const directives = blocks && {
     ...blocks,
@@ -103,7 +105,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
         "ch-md-editor grid min-w-0 gap-2",
         focused &&
           "fixed inset-0 z-50 content-start overflow-y-auto bg-kumo-base px-4 pt-3 pb-16 sm:px-8",
-        className,
+        props.className,
       )}
       data-mode={mode}
       data-focused={focused ? "" : undefined}

@@ -1,4 +1,4 @@
-import { cn, Text, Tooltip } from "@cloudflare/kumo";
+import { Button, cn, Text, Tooltip } from "@cloudflare/kumo";
 import { Robot } from "@phosphor-icons/react";
 
 /**
@@ -40,6 +40,11 @@ export interface PresenceStackProps {
    * its accessible name and tooltip ("3 more: Ada, Grace and Claude").
    */
   more: (hidden: readonly PresenceMember[]) => { text: string; label: string };
+  /**
+   * Makes each member's chip a button that hands the member back (Follow, RFC-0058 phase E). The
+   * "+n" chip stays a picture. Without it no chip is a control.
+   */
+  onSelect?: (member: PresenceMember) => void;
   className?: string;
 }
 
@@ -51,40 +56,69 @@ const STATE: Record<PresenceState, string | undefined> = {
   stalled: "border-dashed opacity-40",
 };
 
+/** What every chip shares: its shape, size, state and the actor's colour. */
+function chipLook(member: PresenceMember, size: PresenceStackSize, state: PresenceState) {
+  const agent = member.kind === "agent";
+  return {
+    "data-presence-kind": member.kind,
+    "data-presence-state": state,
+    className: cn(
+      "flex shrink-0 items-center justify-center border-2",
+      agent ? "rounded-md bg-kumo-base" : "rounded-full bg-kumo-tint",
+      SIZE[size],
+      STATE[state],
+    ),
+    // The actor's colour is data from the server, so it is an inline style (like a swatch).
+    style: { borderColor: member.color, ...(agent ? { color: member.color } : {}) },
+  };
+}
+
 /**
  * One chip: a person's initials in a round tint, or an agent's glyph on a rounded square, named by
- * `member.label` (also its tooltip). The stack draws these; `LivePanel` rows lead with one.
+ * `member.label` (also its tooltip). The stack draws these; `LivePanel` rows lead with one. With
+ * `onSelect` the chip is a Kumo ghost `Button` (focusable, Enter and Space) under the same name and
+ * tooltip; without it, a picture.
  */
 export function PresenceChip({
   member,
   size = "base",
+  onSelect,
 }: {
   member: PresenceMember;
   size?: PresenceStackSize;
+  onSelect?: (member: PresenceMember) => void;
 }) {
   const agent = member.kind === "agent";
-  const state = member.state ?? "active";
+  const look = chipLook(member, size, member.state ?? "active");
   return (
     <Tooltip
       content={member.label}
-      render={(props) => (
-        <span
-          {...props}
-          role="img"
-          aria-label={member.label}
-          data-presence-kind={member.kind}
-          data-presence-state={state}
-          className={cn(
-            props.className,
-            "flex shrink-0 items-center justify-center border-2",
-            agent ? "rounded-md bg-kumo-base" : "rounded-full bg-kumo-tint",
-            SIZE[size],
-            STATE[state],
-          )}
-          // The actor's colour is data from the server, so it is an inline style (like a swatch).
-          style={{ borderColor: member.color, ...(agent ? { color: member.color } : {}) }}
-        />
-      )}
+      render={(props) =>
+        onSelect ? (
+          <Button
+            {...props}
+            {...look}
+            type="button"
+            variant="ghost"
+            size={size}
+            shape={agent ? "square" : "circle"}
+            aria-label={member.label}
+            onClick={(event) => {
+              props.onClick?.(event);
+              onSelect(member);
+            }}
+            className={cn(props.className, look.className, "shadow-none")}
+          />
+        ) : (
+          <span
+            {...props}
+            {...look}
+            role="img"
+            aria-label={member.label}
+            className={cn(props.className, look.className)}
+          />
+        )
+      }
     >
       {agent ? (
         <Robot size={GLYPH[size]} aria-hidden />
@@ -110,6 +144,7 @@ export function PresenceStack({
   max = 4,
   size = "base",
   more,
+  onSelect,
   className,
 }: PresenceStackProps) {
   if (members.length === 0) return null;
@@ -121,7 +156,7 @@ export function PresenceStack({
     <ul aria-label={label} className={cn("flex min-w-0 items-center", className)} data-presence>
       {shown.map((member, i) => (
         <li key={member.id} className={cn("flex", i > 0 && "-ms-1.5")}>
-          <PresenceChip member={member} size={size} />
+          <PresenceChip member={member} size={size} {...(onSelect ? { onSelect } : {})} />
         </li>
       ))}
       {overflow && (

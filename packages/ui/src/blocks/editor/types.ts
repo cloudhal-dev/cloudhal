@@ -147,6 +147,22 @@ export interface MarkdownEditorProps {
    * and a gutter of who is in which block; the person's own caret and viewport go back to the host.
    */
   carets?: LiveCaretsHost;
+  /**
+   * Scroll the rich editor to a top-level block and outline it for a moment (RFC-0058 phase E's
+   * Follow). A new `nonce` asks again, even for the same block.
+   */
+  reveal?: RevealRequest;
+}
+
+/**
+ * Which top-level block to reveal: the one whose stored `blockId` is `blockId`, else (no id, or an
+ * id the document does not hold) the one at `index`. Neither found: nothing happens.
+ */
+export interface RevealRequest {
+  blockId?: string;
+  index?: number;
+  /** Changes with every request; the same block is revealed again for a new one. */
+  nonce: number;
 }
 
 /** The host of others' carets (Studio's live room). Every word comes from it. */
@@ -161,4 +177,6 @@ export interface LiveCaretsHost {
   gutterLabel: string;
   /** The gutter's "+n" chip's words. */
   more: PresenceStackProps["more"];
+  /** Makes the gutter's chips buttons (`PresenceStack`'s `onSelect`). */
+  onSelect?: PresenceStackProps["onSelect"];
 }
