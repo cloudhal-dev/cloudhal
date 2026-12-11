@@ -5,8 +5,8 @@
  * "proposal"`), so the page writer's checks run as for `updatePage` (catalog, Forms, captions,
  * gates), CAS on `rev` and guarded on the proposal still being `open` (#626); the decision is
  * written in the same `batch()`, anchored on the page's new hash (hard rule 4), and a snapshot
- * follows. Of two decisions at once one applies; the other is `proposal_decided`. Components that no longer apply are reported, not a
- * reason to refuse the rest.
+ * follows. Of two decisions at once one applies; the other is `proposal_decided`. Components that
+ * no longer apply are reported, not a reason to refuse the rest.
  */
 import type { Actor, Page, Site, Snapshot } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
