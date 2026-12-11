@@ -129,6 +129,10 @@
     "toField": "Showing the {field} field, where {name} is working",
     "toSection": "Showing section {n}, where {name} is working"
   },
+  "seen": {
+    "changed": "Changed",
+    "changedHint": "Changed since you last opened it in this browser"
+  },
   "patches": {
     "refusedTitle": "This change wasn't applied",
     "refused": "{code, select, structure_changed {Someone removed or moved this part while you were changing it.} claimed {Someone else is working on this part.} catalog_unsupported {The site's theme can't show this.} unknown_component {The site's theme doesn't have this component.} missing_scope {You need permission to change forms to do this.} captions_missing {A video here needs captions in this page's language.} invalid {This change would leave the page invalid.} other {The live room didn't take this change.}}",

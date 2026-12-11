@@ -129,6 +129,10 @@
     "toField": "正在显示 {name} 所在的字段 {field}",
     "toSection": "正在显示 {name} 所在的第 {n} 节"
   },
+  "seen": {
+    "changed": "已更改",
+    "changedHint": "自你上次在此浏览器中打开以来已更改"
+  },
   "patches": {
     "refusedTitle": "此更改未应用",
     "refused": "{code, select, structure_changed {你更改时，有人删除或移动了这一部分。} claimed {其他人正在处理这一部分。} catalog_unsupported {网站主题无法显示此内容。} unknown_component {网站主题没有此组件。} missing_scope {你需要更改表单的权限才能执行此操作。} captions_missing {这里的视频需要此页面语言的字幕。} invalid {此更改会使页面无效。} other {实时房间未接受此更改。}}",

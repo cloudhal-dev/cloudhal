@@ -129,6 +129,10 @@
     "toField": "Affichage du champ {field}, où travaille {name}",
     "toSection": "Affichage de la section {n}, où travaille {name}"
   },
+  "seen": {
+    "changed": "Modifié",
+    "changedHint": "Modifié depuis votre dernière ouverture dans ce navigateur"
+  },
   "patches": {
     "refusedTitle": "Cette modification n’a pas été appliquée",
     "refused": "{code, select, structure_changed {Quelqu’un a supprimé ou déplacé cette partie pendant que vous la modifiiez.} claimed {Quelqu’un d’autre travaille sur cette partie.} catalog_unsupported {Le thème du site ne peut pas afficher ceci.} unknown_component {Le thème du site ne dispose pas de ce composant.} missing_scope {Il vous faut l’autorisation de modifier les formulaires pour faire ceci.} captions_missing {Une vidéo ici a besoin de sous-titres dans la langue de cette page.} invalid {Cette modification rendrait la page non valide.} other {La salle en direct n’a pas pris cette modification.}}",

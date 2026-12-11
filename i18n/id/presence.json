@@ -129,6 +129,10 @@
     "toField": "Menampilkan bidang {field}, tempat {name} bekerja",
     "toSection": "Menampilkan bagian {n}, tempat {name} bekerja"
   },
+  "seen": {
+    "changed": "Berubah",
+    "changedHint": "Berubah sejak terakhir kali kamu membukanya di browser ini"
+  },
   "patches": {
     "refusedTitle": "Perubahan ini tidak diterapkan",
     "refused": "{code, select, structure_changed {Seseorang menghapus atau memindahkan bagian ini saat kamu mengubahnya.} claimed {Orang lain sedang mengerjakan bagian ini.} catalog_unsupported {Tema situs tidak dapat menampilkan ini.} unknown_component {Tema situs tidak memiliki komponen ini.} missing_scope {Kamu perlu izin mengubah formulir untuk melakukan ini.} captions_missing {Video di sini perlu teks dalam bahasa halaman ini.} invalid {Perubahan ini akan membuat halaman tidak valid.} other {Ruang langsung tidak menerima perubahan ini.}}",

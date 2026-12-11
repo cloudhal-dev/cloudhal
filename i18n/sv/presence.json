@@ -129,6 +129,10 @@
     "toField": "Visar fältet {field}, där {name} arbetar",
     "toSection": "Visar avsnitt {n}, där {name} arbetar"
   },
+  "seen": {
+    "changed": "Ändrad",
+    "changedHint": "Ändrad sedan du senast öppnade den i den här webbläsaren"
+  },
   "patches": {
     "refusedTitle": "Ändringen tillämpades inte",
     "refused": "{code, select, structure_changed {Någon tog bort eller flyttade den här delen medan du ändrade den.} claimed {Någon annan arbetar med den här delen.} catalog_unsupported {Webbplatsens tema kan inte visa det här.} unknown_component {Webbplatsens tema har inte den här komponenten.} missing_scope {Du behöver behörighet att ändra formulär för att göra det här.} captions_missing {En video här behöver undertexter på den här sidans språk.} invalid {Ändringen skulle göra sidan ogiltig.} other {Liverummet tog inte emot ändringen.}}",

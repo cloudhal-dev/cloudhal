@@ -15037,6 +15037,12 @@
   "presence.follow.toSection": {
     "en": "Showing section {n}, where {name} is working"
   },
+  "presence.seen.changed": {
+    "en": "Changed"
+  },
+  "presence.seen.changedHint": {
+    "en": "Changed since you last opened it in this browser"
+  },
   "presence.patches.refusedTitle": {
     "en": "This change wasn't applied"
   },

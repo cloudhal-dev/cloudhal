@@ -129,6 +129,10 @@
     "toField": "Zeige das Feld {field}, in dem {name} arbeitet",
     "toSection": "Zeige Abschnitt {n}, in dem {name} arbeitet"
   },
+  "seen": {
+    "changed": "Geändert",
+    "changedHint": "Geändert, seit du es zuletzt in diesem Browser geöffnet hast"
+  },
   "patches": {
     "refusedTitle": "Diese Änderung wurde nicht übernommen",
     "refused": "{code, select, structure_changed {Jemand hat diesen Teil entfernt oder verschoben, während du ihn geändert hast.} claimed {Jemand anderes arbeitet an diesem Teil.} catalog_unsupported {Das Theme der Website kann das nicht anzeigen.} unknown_component {Das Theme der Website hat diese Komponente nicht.} missing_scope {Dafür brauchst du die Berechtigung, Formulare zu ändern.} captions_missing {Ein Video hier braucht Untertitel in der Sprache dieser Seite.} invalid {Durch diese Änderung wäre die Seite ungültig.} other {Der Live-Raum hat diese Änderung nicht übernommen.}}",

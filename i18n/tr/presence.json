@@ -129,6 +129,10 @@
     "toField": "{name} adlı ajanın çalıştığı {field} alanı gösteriliyor",
     "toSection": "{name} adlı ajanın çalıştığı {n}. bölüm gösteriliyor"
   },
+  "seen": {
+    "changed": "Değişti",
+    "changedHint": "Bu tarayıcıda son açtığından beri değişti"
+  },
   "patches": {
     "refusedTitle": "Bu değişiklik uygulanmadı",
     "refused": "{code, select, structure_changed {Sen değiştirirken biri bu bölümü kaldırdı ya da taşıdı.} claimed {Bu bölümde başka biri çalışıyor.} catalog_unsupported {Sitenin teması bunu gösteremiyor.} unknown_component {Sitenin temasında bu bileşen yok.} missing_scope {Bunu yapmak için formları değiştirme iznin olmalı.} captions_missing {Buradaki bir videonun bu sayfanın dilinde altyazısı olmalı.} invalid {Bu değişiklik sayfayı geçersiz bırakır.} other {Canlı oda bu değişikliği almadı.}}",

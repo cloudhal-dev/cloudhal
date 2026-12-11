@@ -129,6 +129,10 @@
     "toField": "{name}이(가) 작업 중인 필드 {field}을(를) 표시합니다",
     "toSection": "{name}이(가) 작업 중인 섹션 {n}을(를) 표시합니다"
   },
+  "seen": {
+    "changed": "변경됨",
+    "changedHint": "이 브라우저에서 마지막으로 연 이후 변경되었습니다"
+  },
   "patches": {
     "refusedTitle": "이 변경 사항은 적용되지 않았습니다",
     "refused": "{code, select, structure_changed {변경하는 동안 누군가 이 부분을 삭제하거나 옮겼습니다.} claimed {다른 사람이 이 부분에서 작업 중입니다.} catalog_unsupported {사이트 테마에서 이것을 표시할 수 없습니다.} unknown_component {사이트 테마에 이 컴포넌트가 없습니다.} missing_scope {이 작업을 하려면 양식 변경 권한이 필요합니다.} captions_missing {이곳의 동영상에는 이 페이지 언어의 자막이 필요합니다.} invalid {이 변경 사항은 페이지를 유효하지 않게 만듭니다.} other {라이브 룸이 이 변경 사항을 받아들이지 않았습니다.}}",

@@ -129,6 +129,10 @@
     "toField": "Het veld {field} wordt getoond, waarin {name} werkt",
     "toSection": "Sectie {n} wordt getoond, waarin {name} werkt"
   },
+  "seen": {
+    "changed": "Gewijzigd",
+    "changedHint": "Gewijzigd sinds je het voor het laatst in deze browser opende"
+  },
   "patches": {
     "refusedTitle": "Deze wijziging is niet toegepast",
     "refused": "{code, select, structure_changed {Iemand heeft dit deel verwijderd of verplaatst terwijl jij het wijzigde.} claimed {Iemand anders werkt aan dit deel.} catalog_unsupported {Het thema van de site kan dit niet tonen.} unknown_component {Het thema van de site heeft dit onderdeel niet.} missing_scope {Hiervoor heb je toestemming nodig om formulieren te wijzigen.} captions_missing {Een video hier heeft ondertiteling nodig in de taal van deze pagina.} invalid {Door deze wijziging zou de pagina ongeldig worden.} other {De liveruimte heeft deze wijziging niet overgenomen.}}",

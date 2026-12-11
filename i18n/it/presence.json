@@ -129,6 +129,10 @@
     "toField": "Ecco il campo {field}, in cui lavora {name}",
     "toSection": "Ecco la sezione {n}, in cui lavora {name}"
   },
+  "seen": {
+    "changed": "Modificato",
+    "changedHint": "Modificato dall'ultima volta che l'hai aperto in questo browser"
+  },
   "patches": {
     "refusedTitle": "Questa modifica non è stata applicata",
     "refused": "{code, select, structure_changed {Qualcuno ha rimosso o spostato questa parte mentre la modificavi.} claimed {Qualcun altro sta lavorando su questa parte.} catalog_unsupported {Il tema del sito non può mostrare questo.} unknown_component {Il tema del sito non ha questo componente.} missing_scope {Per farlo ti serve il permesso di modificare i moduli.} captions_missing {Un video qui ha bisogno dei sottotitoli nella lingua di questa pagina.} invalid {Questa modifica renderebbe la pagina non valida.} other {La stanza live non ha accettato questa modifica.}}",

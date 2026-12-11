@@ -129,6 +129,10 @@
     "toField": "מוצג השדה {field}, שבו {name} עובד",
     "toSection": "מוצג מקטע {n}, שבו {name} עובד"
   },
+  "seen": {
+    "changed": "השתנה",
+    "changedHint": "השתנה מאז שפתחת אותו לאחרונה בדפדפן הזה"
+  },
   "patches": {
     "refusedTitle": "השינוי הזה לא הוחל",
     "refused": "{code, select, structure_changed {מישהו הסיר או הזיז את החלק הזה בזמן ששינית אותו.} claimed {מישהו אחר עובד על החלק הזה.} catalog_unsupported {ערכת העיצוב של האתר לא יכולה להציג את זה.} unknown_component {בערכת העיצוב של האתר אין את הרכיב הזה.} missing_scope {כדי לעשות את זה צריך הרשאה לשנות טפסים.} captions_missing {סרטון כאן צריך כתוביות בשפת הדף הזה.} invalid {השינוי הזה היה הופך את הדף ללא תקין.} other {החדר החי לא קיבל את השינוי הזה.}}",

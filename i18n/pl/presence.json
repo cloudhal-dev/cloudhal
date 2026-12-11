@@ -129,6 +129,10 @@
     "toField": "Pokazano pole {field}, w którym pracuje {name}",
     "toSection": "Pokazano sekcję {n}, w której pracuje {name}"
   },
+  "seen": {
+    "changed": "Zmieniono",
+    "changedHint": "Zmieniono od czasu, gdy ostatnio otwarto to w tej przeglądarce"
+  },
   "patches": {
     "refusedTitle": "Ta zmiana nie została zastosowana",
     "refused": "{code, select, structure_changed {Ktoś usunął lub przeniósł tę część, gdy ją zmieniałeś(-aś).} claimed {Ktoś inny pracuje nad tą częścią.} catalog_unsupported {Motyw witryny nie może tego wyświetlić.} unknown_component {Motyw witryny nie ma tego komponentu.} missing_scope {Aby to zrobić, potrzebujesz uprawnień do zmiany formularzy.} captions_missing {Film tutaj potrzebuje napisów w języku tej strony.} invalid {Ta zmiana uczyniłaby stronę nieprawidłową.} other {Pokój na żywo nie przyjął tej zmiany.}}",

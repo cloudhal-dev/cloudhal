@@ -129,6 +129,10 @@
     "toField": "{name} が作業中のフィールド {field} を表示しています",
     "toSection": "{name} が作業中のセクション {n} を表示しています"
   },
+  "seen": {
+    "changed": "変更あり",
+    "changedHint": "このブラウザで最後に開いてから変更されています"
+  },
   "patches": {
     "refusedTitle": "この変更は適用されませんでした",
     "refused": "{code, select, structure_changed {変更中にほかの人がこの部分を削除または移動しました。} claimed {ほかの人がこの部分で作業中です。} catalog_unsupported {サイトのテーマではこれを表示できません。} unknown_component {サイトのテーマにこのコンポーネントはありません。} missing_scope {これを行うにはフォームを変更する権限が必要です。} captions_missing {ここの動画には、このページの言語の字幕が必要です。} invalid {この変更を行うとページが無効になります。} other {ライブルームはこの変更を受け付けませんでした。}}",
