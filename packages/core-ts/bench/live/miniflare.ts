@@ -88,14 +88,19 @@ try {
     await step(name, () => withSwarm(probe.swarm, (url) => run(new HttpTarget([url]))));
   if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
   // People's latency is reported here, not judged: the crowd's and the swarm's (verdict.ts, #605);
-  // body presence's p95 is judged on both runtimes (phase-d/verdict.ts, #634).
+  // body presence's too: its p95 is judged on the workerd cluster (phase-d/verdict.ts, #634, #694).
   const verdict = { swarmLatency: "report" } as const;
-  for (const n of [...notes(report), ...latencyNotes(report, verdict), ...phaseDNotes(report)])
+  const presence = { presenceLatency: "report" } as const;
+  for (const n of [
+    ...notes(report),
+    ...latencyNotes(report, verdict),
+    ...phaseDNotes(report, presence),
+  ])
     console.log(`! ${n}`);
   const failed = [
     ...problems(report),
     ...phaseBProblems(report, verdict),
-    ...phaseDProblems(report),
+    ...phaseDProblems(report, presence),
   ];
   for (const p of failed) console.log(`✗ ${p}`);
   if (failed.length) process.exitCode = 1;
