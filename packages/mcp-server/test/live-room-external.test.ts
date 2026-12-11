@@ -12,6 +12,7 @@ import type {
   Page,
   Section,
   SurfaceSection,
+  Term,
 } from "@cloudhal/core-contracts";
 import {
   ConflictError,
@@ -24,7 +25,9 @@ import {
   tellChangedNodes,
 } from "@cloudhal/core-ts";
 import { Coordination, PresenceRoom, valueHash } from "@cloudhal/core-ts/live";
+import { ReleaseService, runScheduledTick } from "@cloudhal/core-ts/releases";
 import { CATALOG_SUPPORTED, type PatchOp } from "@cloudhal/core-ts/surfaces";
+import { TICK_BUDGETS } from "@cloudhal/schedules";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -161,7 +164,8 @@ describe("writes outside a live room (C5)", () => {
       skew += 2_100;
       await writes.tick();
     };
-    return { writes, calls, outside: new SiteGraphStore(observed), patch, set, batch, checkpoint };
+    const outside = new SiteGraphStore(observed);
+    return { writes, calls, observer, outside, patch, set, batch, checkpoint };
   }
 
   async function newPage(): Promise<Page> {
@@ -183,7 +187,7 @@ describe("writes outside a live room (C5)", () => {
     return page;
   }
 
-  async function newEntry(): Promise<ContentEntry> {
+  async function newEntry(over: Partial<ContentEntry> = {}): Promise<ContentEntry> {
     const dee = { kind: "human" as const, id: "user_roomext0009", name: "Dee" };
     return store.createContentEntry(
       {
@@ -198,6 +202,7 @@ describe("writes outside a live room (C5)", () => {
         fields: {},
         tags: [],
         author: dee,
+        ...over,
       },
       { writer: { actor: dee, via: "studio" } },
     );
@@ -347,5 +352,137 @@ describe("writes outside a live room (C5)", () => {
     );
     expect(r.calls).toEqual(["before"]);
     expect(r.batch()).toEqual([]);
+  });
+  /** A tag term of the starter site. */
+  async function tagTerm(slug: string): Promise<Term> {
+    const taxonomyId = (await store.getTaxonomyByKey(siteId, "tag"))?.id as string;
+    return store.createTerm({
+      siteId,
+      taxonomyId,
+      slug,
+      status: "active",
+      visibility: "public",
+      labels: { en: { name: slug } },
+    });
+  }
+
+  it("folds a term merge into the room (#625): changed first, the room's unsaved title kept", async () => {
+    const [news, world] = [await tagTerm("room-news"), await tagTerm("room-world")];
+    const entry = await newEntry({ terms: { tag: { ids: [world.id] } } });
+    const r = room({ kind: "entry", id: entry.id });
+    expect(await r.set("title", "Title by Ada", "Outside")).toBeUndefined();
+    expect((await r.outside.mergeTerms([world], news)).entries).toBe(1);
+    expect(r.calls).toEqual(["before", "changed"]);
+    const frames = r.batch();
+    expect(frames[0]).toMatchObject({
+      kind: "changed",
+      rev: entry.rev + 1,
+      via: "api",
+      actor: { id: "sys_cloudhal" },
+    });
+    await r.checkpoint();
+    expect(await store.getContentEntry(entry.id)).toMatchObject({
+      title: "Title by Ada",
+      terms: { tag: { ids: [news.id] } },
+      rev: entry.rev + 2,
+    });
+  });
+
+  it("folds a term retirement into the room (#625)", async () => {
+    const [news, world] = [await tagTerm("room-news"), await tagTerm("room-world")];
+    const entry = await newEntry({ terms: { tag: { ids: [news.id, world.id] } } });
+    const r = room({ kind: "entry", id: entry.id });
+    expect(await r.set("summary", "Summary by Ada.", "Before.")).toBeUndefined();
+    await r.outside.retireTerm(world);
+    expect(r.calls).toEqual(["before", "changed"]);
+    expect(r.batch()[0]).toMatchObject({ kind: "changed", rev: entry.rev + 1 });
+    await r.checkpoint();
+    expect(await store.getContentEntry(entry.id)).toMatchObject({
+      summary: "Summary by Ada.",
+      terms: { tag: { ids: [news.id] } },
+    });
+  });
+
+  it("folds the tags migration into the room (#625): the room's unsaved summary kept", async () => {
+    // A site from before taxonomies: its entries keep their `tags` until the migration.
+    siteId = (
+      await store.createSite({
+        projectId: "proj_01HZX8K3Q9AB",
+        name: "Old",
+        slug: "old",
+        defaultLocale: "en",
+        locales: ["en"],
+        domains: [],
+        pageIds: [],
+        theme: { name: "blog" },
+      })
+    ).id;
+    const entry = await newEntry({ tags: ["room-legacy"] });
+    const r = room({ kind: "entry", id: entry.id });
+    expect(await r.set("summary", "Summary by Ada.", "Before.")).toBeUndefined();
+    const result = await r.outside.migrateTagsToTerms(siteId, OPERATOR);
+    expect(result).toMatchObject({ entries: 1, skipped: [] });
+    expect(r.calls).toEqual(["before", "changed"]);
+    expect(r.batch()[0]).toMatchObject({
+      kind: "changed",
+      rev: entry.rev + 1,
+      via: "api",
+      actor: { id: OPERATOR.id },
+    });
+    await r.checkpoint();
+    const stored = (await store.getContentEntry(entry.id)) as ContentEntry;
+    expect(stored).toMatchObject({ summary: "Summary by Ada.", tags: [] });
+    expect(stored.terms?.tag?.ids).toHaveLength(1);
+  });
+
+  it("a release's apply writes no draft (#625): nothing to tell, and the room's checkpoint lands", async () => {
+    const [category] = await store.listTerms(siteId, { taxonomy: "category" });
+    const primary = category?.id as string;
+    const entry = await newEntry({
+      status: "published",
+      slug: "released",
+      terms: { category: { ids: [primary], primary } },
+    });
+    const r = room({ kind: "entry", id: entry.id });
+    expect(await r.set("title", "Title by Ada", "Outside")).toBeUndefined();
+    // The release runs an hour after it is scheduled; the tick's clock is set by hand.
+    const t0 = Date.now();
+    const svc = new ReleaseService({ graph: r.outside, now: () => new Date(t0) });
+    const { release } = await svc.create({
+      siteId,
+      set: [entry.id],
+      createdBy: OLIVE,
+      when: { at: new Date(t0 + 3_600_000).toISOString() },
+    });
+    await svc.schedule(siteId, release.id, {
+      expectedRev: release.rev,
+      approval: {
+        kind: "person",
+        by: { id: OLIVE.id, name: "Olive" },
+        at: new Date(t0).toISOString(),
+      },
+    });
+    const report = await runScheduledTick({
+      sql,
+      blobs,
+      now: new Date(t0 + 3_660_000),
+      trigger: "cron",
+      wake: "minute",
+      budget: TICK_BUDGETS.free,
+      graph: { catalog: CATALOG_SUPPORTED, live: r.observer },
+    });
+    expect(report).toMatchObject({ ran: 1, failed: 0 });
+    const site = await store.getSite(siteId);
+    const live = await store.getSnapshot(site?.publishedSnapshotId as string);
+    expect(live?.nodes.some((n) => n.id === entry.id)).toBe(true);
+    // The entry's row is as it was: no room is asked or told, and none needs to be.
+    expect((await store.getContentEntry(entry.id))?.rev).toBe(entry.rev);
+    expect(r.calls).toEqual([]);
+    expect(r.batch().some((f) => f.kind === "changed")).toBe(false);
+    await r.checkpoint();
+    expect(await store.getContentEntry(entry.id)).toMatchObject({
+      title: "Title by Ada",
+      rev: entry.rev + 1,
+    });
   });
 });

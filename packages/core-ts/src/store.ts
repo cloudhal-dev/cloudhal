@@ -69,7 +69,6 @@ import {
 } from "./release-apply.ts";
 import { type SearchOptions, type SearchResults, searchStatements } from "./search.ts";
 import {
-  migrateTagsToTerms,
   revertTagsToTerms,
   type TagsMigrationResult,
   type TagsRevertResult,
@@ -101,6 +100,7 @@ import { SnapshotRefs } from "./snapshot-refs.ts";
 import type { StoreContext } from "./store/context.ts";
 import { EntryEngine } from "./store/entries.ts";
 import { GlossaryEngine } from "./store/glossary.ts";
+import { liveMerge, liveRetire, liveReview, liveTagsMigration } from "./store/live-batch.ts";
 import { LiveNotifier } from "./store/live-notify.ts";
 import { PageEngine } from "./store/pages.ts";
 import { withoutBookkeeping } from "./store/publish-bookkeeping.ts";
@@ -153,7 +153,7 @@ export class SiteGraphStore {
   readonly #live: LiveNotifier; // RFC-0058 §5: the node's live room, told about outside writes
 
   constructor(options: SiteGraphStoreOptions) {
-    this.#live = new LiveNotifier(options.live);
+    this.#live = new LiveNotifier(options.live, options.sql);
     this.#sql = options.sql;
     this.snapshotRefs = new SnapshotRefs(options.sql);
     this.#blobs = options.blobs;
@@ -601,12 +601,12 @@ export class SiteGraphStore {
 
   async mergeTerms(sources: readonly Term[], target: Term): Promise<GovernanceResult> {
     await assertUnlocked(this.#sql, target.siteId, [...sources.map((t) => t.id), target.id]);
-    return this.#tax.mergeTerms(sources, target);
+    return liveMerge(this.#live, sources, target, () => this.#tax.mergeTerms(sources, target));
   }
 
   async retireTerm(term: Term, options?: { redirectTo?: Term }): Promise<GovernanceResult> {
     await assertUnlocked(this.#sql, term.siteId, [term.id]);
-    return this.#tax.retireTerm(term, options);
+    return liveRetire(this.#live, term, () => this.#tax.retireTerm(term, options));
   }
 
   async setTermParent(term: Term, parentId: string | null): Promise<GovernanceResult> {
@@ -621,7 +621,7 @@ export class SiteGraphStore {
 
   async reviewTerm(term: Term, decision: ReviewDecision): Promise<GovernanceResult> {
     await assertUnlocked(this.#sql, term.siteId, [term.id]);
-    return this.#tax.reviewTerm(term, decision);
+    return liveReview(this.#live, term, decision, () => this.#tax.reviewTerm(term, decision));
   }
 
   // ───────────────────────────── redirects ─────────────────────────────
@@ -904,7 +904,7 @@ export class SiteGraphStore {
     actor: Actor,
     options?: { dryRun?: boolean },
   ): Promise<TagsMigrationResult> {
-    return migrateTagsToTerms(this.#migrationContext(), siteId, actor, options);
+    return liveTagsMigration(this.#live, this.#migrationContext(), { siteId, actor, options });
   }
 
   /** Restores `tags` for entries unchanged since the migration and removes what it created. */
