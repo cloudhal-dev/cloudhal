@@ -506,6 +506,7 @@ export class LiveConnection {
         const view = lobbyPresence(await res.json());
         if (gen !== this.#gen) return;
         pollMs = view.pollMs ?? LOBBY_POLL_MS;
+        if (view.level !== undefined) this.#level = view.level;
         this.#presence = new Map(view.presence.map((p) => [presenceKey(p), p]));
         this.#runs = new Map(view.runs.map((r) => [r.runId, r]));
         this.#live();
