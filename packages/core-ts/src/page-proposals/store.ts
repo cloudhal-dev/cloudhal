@@ -3,9 +3,10 @@
  * read, previewed and decided by people. Accepting applies the chosen components onto the page as
  * it is now (`plan.ts`), as one ordinary page write with the agent as the writer (`via:
  * "proposal"`), so the page writer's checks run as for `updatePage` (catalog, Forms, captions,
- * gates), CAS on `rev`; the decision is written in the same `batch()`, anchored on the page's new
- * hash (hard rule 4), and a snapshot follows. Components that no longer apply are reported, not a
- * reason to refuse the rest.
+ * gates), CAS on `rev` and guarded on the proposal still being `open` (#626); the decision is
+ * written in the same `batch()`, anchored on the page's new hash (hard rule 4), and a snapshot
+ * follows. Of two decisions at once one applies; the other is `proposal_decided`. Components that
+ * no longer apply are reported, not a reason to refuse the rest.
  */
 import type { Actor, Page, Site, Snapshot } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
@@ -184,8 +185,13 @@ export class PageProposals {
   /**
    * Applies the components chosen (default: all) onto the page as it is now, the agent as the
    * writer; `partial` unless every component of the proposal applied. Throws `ProposalError`
-   * (`stale` when none applies, `invalid` when they do not check together) and the page writer's
-   * refusals (`ConflictError` when the page changed while accepting); the proposal then stays open.
+   * (`stale` when none applies, `invalid` when they do not check together, `proposal_decided`
+   * when someone else decided it first) and the page writer's refusals (`ConflictError` when the
+   * page changed while accepting); the proposal then stays as it was.
+   *
+   * #626: the page write is guarded on the proposal still being `open` in its own statement, and
+   * the decision follows in the same `batch()`, anchored on the page's new hash (hard rule 4): a
+   * decision that lost the race applies nothing, never a decided proposal's components.
    */
   async accept(
     id: string,
@@ -194,6 +200,29 @@ export class PageProposals {
     options: PageAcceptOptions = {},
   ): Promise<PageAcceptResult> {
     const p = await this.#open(id);
+    let written: { decided: PageProposal; page: Page };
+    try {
+      written = await this.#apply(p, by, componentIds, options);
+    } catch (e) {
+      throw await this.#decidedMeanwhile(id, e);
+    }
+    const { decided, page } = written;
+    const snapshot = await this.#graph.createSnapshot(p.siteId, {
+      actor: by,
+      reason: "agentMutation",
+      label: `Page proposal from ${p.actor.name ?? p.actor.id}, ${decided.status}`.slice(0, 200),
+      metadata: { "cloudhal.pageProposal": p.id },
+    });
+    return { proposal: decided, page, snapshot };
+  }
+
+  /** The plan and its one page write, the decision in its batch; guarded on `p` being open. */
+  async #apply(
+    p: PageProposal,
+    by: Actor,
+    componentIds: readonly string[] | undefined,
+    options: PageAcceptOptions,
+  ): Promise<{ decided: PageProposal; page: Page }> {
     const components = componentsOf(p.patches);
     const chosen = checkChosen(components, componentIds);
     const current = await this.#page(p.siteId, p.nodeId);
@@ -213,21 +242,13 @@ export class PageProposals {
     const page = await this.#graph.updatePage(plan.page, {
       ...options,
       writer: { actor: p.actor, via: "proposal" },
+      guard: stillOpen(p.id),
       anchored: (hash) => [decision(decided, { pageId: p.nodeId, hash })],
     });
-    const stored = await this.get(id);
+    const stored = await this.get(p.id);
     if (stored?.decidedAt !== decided.decidedAt || stored?.status !== decided.status)
-      throw new ProposalError(
-        "not_open",
-        `page proposal ${id} was decided by someone else just now`,
-      );
-    const snapshot = await this.#graph.createSnapshot(p.siteId, {
-      actor: by,
-      reason: "agentMutation",
-      label: `Page proposal from ${p.actor.name ?? p.actor.id}, ${decided.status}`.slice(0, 200),
-      metadata: { "cloudhal.pageProposal": p.id },
-    });
-    return { proposal: decided, page, snapshot };
+      throw decidedError(p.id);
+    return { decided, page };
   }
 
   async reject(id: string, by: Actor): Promise<PageProposal> {
@@ -240,20 +261,28 @@ export class PageProposals {
     };
     const { sql, params } = decision(decided);
     const r = await this.#sql.run(sql, params);
-    if (r.changes !== 1)
-      throw new ProposalError(
-        "not_open",
-        `page proposal ${id} was decided by someone else just now`,
-      );
+    if (r.changes !== 1) throw decidedError(id);
     return decided;
   }
 
+  /** A decision only an open proposal takes; a decided one answers `proposal_decided`. */
   async #open(id: string): Promise<PageProposal> {
     const p = await this.get(id);
     if (!p) throw new NotFoundError("pageProposal", id);
     if (p.status !== "open")
-      throw new ProposalError("not_open", `page proposal ${id} is ${p.status}, not open`);
+      throw new ProposalError("proposal_decided", `page proposal ${id} is already ${p.status}`);
     return p;
+  }
+
+  /**
+   * An accept that failed: `proposal_decided` when the proposal is no longer open (someone else
+   * decided it while this one planned or wrote, which is why the plan or the page's CAS failed),
+   * else the failure itself.
+   */
+  async #decidedMeanwhile(id: string, e: unknown): Promise<unknown> {
+    if (e instanceof ProposalError && e.code === "proposal_decided") return e;
+    const now = await this.get(id).catch(() => undefined);
+    return now && now.status !== "open" ? decidedError(id) : e;
   }
 
   async #page(siteId: string, pageId: string): Promise<Page> {
@@ -298,6 +327,15 @@ function checkChosen(
     );
   return [...new Set(ids)];
 }
+
+const decidedError = (id: string) =>
+  new ProposalError("proposal_decided", `page proposal ${id} was decided by someone else just now`);
+
+/** The page write's own guard (`NodeWriteOptions.guard`): the proposal is still open. */
+const stillOpen = (id: string) => ({
+  sql: "EXISTS (SELECT 1 FROM page_proposals WHERE id = ? AND status = 'open')",
+  params: [id],
+});
 
 /**
  * The decision's `UPDATE`, only while the proposal is open; with `anchor`, only once the page has

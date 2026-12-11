@@ -75,6 +75,7 @@ export function ArticleBodyField({
           readOnly={readOnly}
           focusSave={{ dirty, saving, disabled: readOnly, onSave }}
           live={live.host}
+          carets={live.carets}
         />
       ) : (
         <InputArea

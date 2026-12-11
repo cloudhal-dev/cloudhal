@@ -8,12 +8,17 @@
  * - A REST save of the entry (an API key's `PUT`) while the person's typing is unsaved makes the
  *   room checkpoint first, so the save gets a 409; saved again on the new `rev`, it comes into the
  *   room as steps by its writer after `changed`, and the person's next typing keeps it.
+ * - #699: a REST save that arrives while the room's own checkpoint is being stored waits for it in
+ *   the room's queue and gets its 409; one the store stopped waiting for (its 2 s budget) commits
+ *   first, and the room takes it in and keeps every word typed.
  *
- * Fake timers: the clock moves only when a test waits for a frame or an answer.
+ * Fake timers: the clock moves only when a test waits for a frame or an answer, never while the
+ * store waits for the room.
  */
 import { type Principal, roleScopes } from "@cloudhal/agent-runtime";
 import type { ContentEntry, LiveActor } from "@cloudhal/core-contracts";
 import {
+  LIVE_OBSERVER_BUDGET_MS,
   LiveObserverSlot,
   SiteGraphStore,
   type SiteGraphStoreOptions,
@@ -97,6 +102,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   rooms?.close();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -135,7 +141,31 @@ async function setup() {
   );
   const live = new MemoryLiveRooms({ store: options });
   rooms = live;
-  slot.attach(liveObserver(live.mcp, sql));
+  // The store's calls to the room, seen by the tests that force an interleaving (#699).
+  const asks: Array<() => void> = [];
+  const tells: Array<() => void> = [];
+  const { yieldTo, external } = live.mcp;
+  if (!yieldTo || !external) throw new Error("no outside writes");
+  slot.attach(
+    liveObserver(
+      {
+        ...live.mcp,
+        yieldTo: (...a) => {
+          for (const f of asks.splice(0)) f();
+          return yieldTo(...a);
+        },
+        external: (...a) => {
+          for (const f of tells.splice(0)) f();
+          return external(...a);
+        },
+      },
+      sql,
+    ),
+  );
+  /** The store asks the room before an outside write (`beforeWrite`). */
+  const asked = () => new Promise<void>((r) => asks.push(r));
+  /** An outside write committed: the store tells the room (`nodeChanged`). */
+  const told = () => new Promise<void>((r) => tells.push(r));
   const target = { room: { siteId: site.id, kind: "entry" as const, nodeId: entry.id } };
   const frames: Frame[] = [];
   const peer: LivePeer = {
@@ -203,7 +233,40 @@ async function setup() {
       headers: { "x-test-user": "olive-key", "content-type": "application/json" },
       body: JSON.stringify(next),
     });
-  return { sql, live, site, entry, frames, client, deliver, type, stored, put };
+  return { sql, live, site, entry, frames, client, deliver, type, stored, put, asked, told };
+}
+
+/**
+ * Holds the room's own checkpoint at its store write (`updateContentEntry` with `via: "live"`)
+ * until `release`; other writes go through. Only the first one is held.
+ */
+function holdCheckpoint() {
+  const original = SiteGraphStore.prototype.updateContentEntry;
+  const state = { started: false, released: false };
+  let release = () => {};
+  const gate = new Promise<void>((r) => {
+    release = () => {
+      state.released = true;
+      r();
+    };
+  });
+  vi.spyOn(SiteGraphStore.prototype, "updateContentEntry").mockImplementation(async function (
+    this: SiteGraphStore,
+    entry,
+    options,
+  ) {
+    if (options?.writer?.via === "live" && !state.started) {
+      state.started = true;
+      await gate;
+    }
+    return original.call(this, entry, options);
+  });
+  return { state, release };
+}
+
+/** Real I/O turns with the fake clock standing still. */
+async function ioTurns(n: number): Promise<void> {
+  for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
 }
 
 describe("agents and outside writes on a live body, on Node (D4)", () => {
@@ -271,17 +334,19 @@ describe("agents and outside writes on a live body, on Node (D4)", () => {
     const { entry, frames, client, deliver, type, stored, put } = await setup();
     await type(1, "A");
     // Olive's API key saves the entry as she read it: the room's unsaved typing would be lost.
-    const first = await settled(
-      put({ ...entry, body: { format: "markdown", value: "One.\n\nDeux.\n" } }),
-    );
+    // Awaited with the fake clock standing still, never through `until`/`settled` (#699): they move
+    // the clock 10 ms per I/O turn, and on a slow runner the turns this save takes (the room's
+    // checkpoint hashes and snapshots first) pass 2 s. That is both the room's quiet window and
+    // the store's budget for the room's answer (`LIVE_OBSERVER_BUDGET_MS`); past the budget the
+    // store stops waiting and the save may commit before the checkpoint, a 200 (the tests below
+    // force both orders). Nothing on this path waits for a timer.
+    const first = await put({ ...entry, body: { format: "markdown", value: "One.\n\nDeux.\n" } });
     expect(first.status).toBe(409);
     const now = await stored();
     expect(now.body.value).toBe("AOne.\n\nTwo.\n");
     // Read again, saved again: it comes into the room as steps by Olive, after `changed`.
     const seen = frames.length;
-    const again = await settled(
-      put({ ...now, body: { format: "markdown", value: "AOne.\n\nDeux.\n" } }),
-    );
+    const again = await put({ ...now, body: { format: "markdown", value: "AOne.\n\nDeux.\n" } });
     expect(again.status).toBe(200);
     const theirs = await until(() =>
       frames.slice(seen).find((f) => f.kind === "bodySteps" && f.actor?.id === OLIVE),
@@ -296,5 +361,55 @@ describe("agents and outside writes on a live body, on Node (D4)", () => {
     await until(async () =>
       (await stored()).body.value === "^AOne.\n\nDeux.\n" ? true : undefined,
     );
+  });
+
+  it("a REST save during the room's own checkpoint waits for it, then gets its 409 (#699)", async () => {
+    const { entry, client, deliver, type, stored, put, asked } = await setup();
+    const hold = holdCheckpoint();
+    await type(1, "A");
+    // The quiet window passes: the room's own checkpoint starts and is held at its store write.
+    await until(() => (hold.state.started ? true : undefined));
+    const asking = asked();
+    const answer = put({ ...entry, body: { format: "markdown", value: "One.\n\nDeux.\n" } });
+    // From here the fake clock stands still, so the store's 2 s wait for the room never runs out.
+    await asking;
+    // The room's queue holds the question behind its checkpoint: no answer while it is held.
+    let answered = false;
+    void Promise.resolve(answer).then(() => {
+      answered = true;
+    });
+    await ioTurns(50);
+    expect(answered).toBe(false);
+    hold.release();
+    const first = await answer;
+    expect(first.status).toBe(409);
+    expect((await stored()).body.value).toBe("AOne.\n\nTwo.\n");
+    deliver();
+    expect(client.doc.textContent).toBe("AOne.Two.");
+  });
+
+  it("a REST save the store stopped waiting for lands, and the room keeps every word typed (#699)", async () => {
+    const { entry, frames, client, deliver, type, stored, put, asked, told } = await setup();
+    const hold = holdCheckpoint();
+    await type(1, "A");
+    await until(() => (hold.state.started ? true : undefined));
+    const asking = asked();
+    const telling = told();
+    const answer = put({ ...entry, body: { format: "markdown", value: "One.\n\nDeux.\n" } });
+    await asking;
+    // The room does not answer within the store's budget (§5: the write goes on as before rooms).
+    // CI's 200 in #699: `settled` moved the clock past this budget while the checkpoint ran.
+    await vi.advanceTimersByTimeAsync(LIVE_OBSERVER_BUDGET_MS);
+    await telling;
+    hold.release();
+    expect((await answer).status).toBe(200);
+    // The room's checkpoint met the new `rev`: it reloads, takes the save in as steps, and its
+    // next checkpoint stores both.
+    await until(async () =>
+      (await stored()).body.value === "AOne.\n\nDeux.\n" ? true : undefined,
+    );
+    await until(() => frames.find((f) => f.kind === "bodySteps" && f.clientId === "outside"));
+    deliver();
+    expect(client.doc.textContent).toBe("AOne.Deux.");
   });
 });

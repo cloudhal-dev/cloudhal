@@ -13,6 +13,8 @@ import {
 } from "@cloudhal/mcp-server/schedules";
 import {
   defineTools,
+  nodeOfArgs,
+  storedNode,
   type ToolContext,
   type ToolDefinition,
   ToolError,
@@ -109,11 +111,14 @@ export async function runAsPerson(
     const releaseId =
       (result.release as { id?: string } | undefined)?.id ??
       (typeof effect?.releaseId === "string" ? effect.releaseId : undefined);
+    // #579: the node the call names (`nodeId`: the entry or page a gate is on).
+    const node = nodeOfArgs(name, args) ?? (await storedNode(c.get("store"), name, args));
     await c.get("audit")?.record({
       at: c.get("now")().toISOString(),
       actor: principal.actor,
       siteId: typeof args.siteId === "string" ? args.siteId : undefined,
       tool: event,
+      ...(node ? { node } : {}),
       decision: "allow",
       outcome: "ok",
       input: { ...args, ...(effect ? { effect } : {}) },

@@ -523,6 +523,7 @@ export function describeSchedulesApi(label: string, factory: SchedulesApiFactory
       const [row] = await audit.list({ siteId: site.id, tool: "schedule.embargo.lift" });
       expect(row).toMatchObject({
         input: { reason: "Press moved", effect: { reason: "Press moved" } },
+        node: { kind: "entry", id: live.id }, // #579
       });
     });
 

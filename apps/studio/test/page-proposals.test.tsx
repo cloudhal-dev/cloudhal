@@ -2,8 +2,9 @@
  * RFC-0058 C6b on screen: an agent's page proposals in the page editor. Each part is marked in
  * place (added, changed, removed) with the agent's chip (who, for whom, mode, run), parts others
  * overtook are named, a proposal is accepted whole or part by part ("Accept 2 of 3"), rejected,
- * previewed with the chosen parts, waits for unsaved changes, words the server's refusal, and the
- * list follows the room (`changed`).
+ * previewed with the chosen parts, waits for unsaved changes, words the server's refusal (and
+ * `proposal_decided`, #626, with the list asked again), and the list follows the room (`changed`,
+ * and #627's `notice {code: "proposal_filed"}`, with a 60 s poll behind it).
  */
 import type { LiveFrame, LivePresence, Page } from "@cloudhal/core-contracts";
 import { TooltipProvider } from "@cloudhal/ui";
@@ -12,7 +13,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { PageProposalsCard } from "../src/components/page-proposals/PageProposalsCard.tsx";
 import { ProposalMarks } from "../src/components/page-proposals/ProposalMarks.tsx";
 import { useMarkContext } from "../src/components/page-proposals/useMarkContext.ts";
-import { usePageProposals } from "../src/components/page-proposals/usePageProposals.ts";
+import {
+  PROPOSALS_POLL_MS,
+  usePageProposals,
+} from "../src/components/page-proposals/usePageProposals.ts";
 import type { DocListener } from "../src/lib/live-client.ts";
 import type { LiveRoomState } from "../src/lib/use-live.ts";
 import { bodyOf, on, type Route, serve, wrap } from "./roles-fixtures.tsx";
@@ -109,6 +113,7 @@ function fakeRoom() {
     siteId: "site_1",
     node: { kind: "page", id: PAGE },
     report: () => {},
+    view: () => {},
     release: () => true,
     onEvent: () => () => {},
     onHello: () => () => {},
@@ -282,6 +287,35 @@ it("accepts all of it at once, and words the server's refusal", async () => {
   expect(bodyOf(fetch, "POST", `${BASE}/pp_branch/accept`)).toEqual({});
 });
 
+it("says someone else decided first, and reloads the list (#626)", async () => {
+  const { fetch, onDecided } = mount([
+    on("POST", `${BASE}/pp_branch/accept`, {
+      status: 409,
+      body: { error: "proposal_decided", message: "page proposal pp_branch was decided" },
+    }),
+  ]);
+  const branch = await waitFor(() => {
+    const p = panel("pp_branch");
+    if (!p) throw new Error("not yet");
+    return p;
+  });
+  const lists = () =>
+    fetch.mock.calls.filter(([u, i]) => String(u).startsWith(`${BASE}?`) && !i?.method).length;
+  const before = lists();
+  fireEvent.click(
+    [...branch.querySelectorAll("button")].find(
+      (b) => b.textContent === "Accept all",
+    ) as HTMLElement,
+  );
+  expect(
+    await screen.findByText(
+      "Someone else decided on this proposal just now, so nothing was applied. The list shows where it stands.",
+    ),
+  ).toBeInTheDocument();
+  expect(onDecided).toHaveBeenCalled();
+  await waitFor(() => expect(lists()).toBeGreaterThan(before));
+});
+
 it("waits for unsaved changes before accepting", async () => {
   mount([], true);
   await screen.findByText("Agent proposals");
@@ -296,5 +330,18 @@ it("asks again when the room says the page changed", async () => {
     fetch.mock.calls.filter(([u, i]) => String(u).startsWith(`${BASE}?`) && !i?.method).length;
   const before = lists();
   act(() => emit({ kind: "changed", rev: 5, changed: [], actor: claude.actor, via: "mcp" }));
+  await waitFor(() => expect(lists()).toBeGreaterThan(before));
+});
+
+it("asks again at once when the room files a proposal, and polls only every minute (#627)", async () => {
+  expect(PROPOSALS_POLL_MS).toBe(60_000);
+  const { fetch, emit } = mount([]);
+  await screen.findByText("Agent proposals");
+  const lists = () =>
+    fetch.mock.calls.filter(([u, i]) => String(u).startsWith(`${BASE}?`) && !i?.method).length;
+  const before = lists();
+  act(() =>
+    emit({ kind: "notice", code: "proposal_filed", proposalId: "pp_branch", by: claude.actor }),
+  );
   await waitFor(() => expect(lists()).toBeGreaterThan(before));
 });

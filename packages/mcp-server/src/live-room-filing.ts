@@ -3,7 +3,13 @@
  * call within a minute is refused (applied, or filed as a proposal), and a write judged a
  * proposal or the run's branch is filed from the room's node (`live-room-propose.ts`); one held
  * back (a field write a person is in the way of) is refused with the reason.
+ *
+ * A page proposal filed (or a run's branch on the page added to) is told to the people in the
+ * room (#627): `notice {code: "proposal_filed", proposalId, by}` in the next batch
+ * (`proposalFrames`, `live-room-batch.ts`), so Studio asks for the page's proposals again at once. Listeners never hear
+ * it; the agent hears `downgraded_to_proposal` in its reply.
  */
+import type { LiveProposalFiledNotice } from "@cloudhal/core-contracts";
 import type { LoggedOp, RoomWriteAnswer } from "@cloudhal/core-ts/live";
 import { seededIds } from "@cloudhal/core-ts/live";
 import { type ToolContext, ToolError } from "./common.ts";
@@ -17,6 +23,8 @@ type Refused = Extract<RoomWriteAnswer, { status: "refused" }>;
 type Proposed = Extract<RoomWriteAnswer, { status: "proposed" }>;
 
 const DUPLICATE_MS = 60_000;
+/** Filed proposals waiting for the next batch, at most (one per proposal; the oldest go first). */
+const FILED_CAP = 50;
 
 export interface FilingHost {
   now(): number;
@@ -25,12 +33,16 @@ export interface FilingHost {
   salt(): string;
   /** The tool context the op files in (the room's node). */
   context(op: Omit<LoggedOp, "seq">): ToolContext;
+  /** A page proposal was filed: the runtime sends its next batch soon. */
+  filed(): void;
 }
 
 export class RoomFiling {
   readonly #h: FilingHost;
   /** Digests of filed proposals (a repeated call files nothing twice). */
   readonly #filed = new Map<string, number>();
+  /** Page proposals filed since the last batch, by id (#627). */
+  readonly #told = new Map<string, LiveProposalFiledNotice>();
 
   constructor(host: FilingHost) {
     this.#h = host;
@@ -85,9 +97,29 @@ export class RoomFiling {
         runOf(op as LoggedOp),
       );
       remember(this.#filed, digest, this.#h.now());
+      if (verdict.write.kind === "page") this.#tell(result, op.actor);
       return { status: "proposed", result, notices: [notice] };
     } catch (e) {
       return refused(e);
     }
+  }
+
+  /** The page proposals filed since the last call, each once, as notices for the room's people. */
+  take(): LiveProposalFiledNotice[] {
+    const told = [...this.#told.values()];
+    this.#told.clear();
+    return told;
+  }
+
+  #tell(result: Record<string, unknown>, by: LoggedOp["actor"]): void {
+    const proposalId = (result.proposal as { id?: unknown } | undefined)?.id;
+    if (typeof proposalId !== "string") return;
+    this.#told.delete(proposalId);
+    this.#told.set(proposalId, { code: "proposal_filed", proposalId, by });
+    for (const id of this.#told.keys()) {
+      if (this.#told.size <= FILED_CAP) break;
+      this.#told.delete(id);
+    }
+    this.#h.filed();
   }
 }

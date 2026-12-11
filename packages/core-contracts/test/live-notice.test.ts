@@ -40,6 +40,7 @@ const VALID: Record<string, object> = {
   merged_live: { code: "merged_live", fields: ["title", "seo.description"] },
   save_refused: { code: "save_refused", seqs: [12, 14], dropped: false },
   recovery_saved: { code: "recovery_saved", rev: 58, version: 4210 },
+  proposal_filed: { code: "proposal_filed", proposalId: "ppatch_01J0PQ12RS", by: ada },
 };
 
 describe("LiveNotice", () => {
@@ -80,6 +81,13 @@ describe("LiveNotice", () => {
     );
     const refused = { code: "save_refused", version: 135, blocks: ["blk_9Wx4TzB6"] };
     expect(frame({ schemaVersion: 1, kind: "notice", seq: 9, ...refused })).toBe(true);
+  });
+
+  it("#627: a filed page proposal names its id and who wrote it", () => {
+    expect(notice({ code: "proposal_filed", proposalId: "ppatch_01J0PQ12RS" })).toBe(false);
+    expect(notice({ code: "proposal_filed", by: ada })).toBe(false);
+    expect(notice({ ...VALID.proposal_filed, proposalId: "a layout change" })).toBe(false);
+    expect(notice({ ...VALID.proposal_filed, claimId: CLAIM })).toBe(false);
   });
 
   it("refuses another code's fields and a missing required field", () => {
