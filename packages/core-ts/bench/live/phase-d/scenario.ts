@@ -17,6 +17,10 @@
  * (`packages/cloudflare/test/live-gate-d-workerd.test.ts`), both in `pnpm check`, and on more
  * seeds in `.github/workflows/live-spike.yml`'s gates job.
  */
+import type { ContentEntry } from "@cloudhal/core-contracts";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import { bodyCodec } from "../../../src/body-doc/codec.ts";
+import { nameSteps } from "../../../src/body-doc/collab/naming.ts";
 import { prng, startingBody, wordMaker } from "../../../src/body-doc/gates/edits.ts";
 import { quantiles } from "../phase-c/target.ts";
 import { Agent } from "./agent.ts";
@@ -126,7 +130,7 @@ export async function phaseDGate(t: BodyGateTarget, options: PhaseDOptions): Pro
   agent.finish();
   await wait("the agent's release", () => !agent.busy);
   await drain(people, wait);
-  await lastCheckpoint({ people, observer, ledger, wait });
+  await lastCheckpoint({ people, observer, ledger, wait, stored: () => t.stored() });
   for (const p of people) p.close();
   const late = await lateWelcome(t, wait);
   await observer.reads();
@@ -151,14 +155,17 @@ export async function drain(
 }
 
 /**
- * Every person answered and level with the observer, and the room's last checkpoint heard: the
- * people may leave and gate 1 compare their documents with the observer's.
+ * Every person answered and level with the observer, the room's last checkpoint heard, and the
+ * blocks it stored named: the people may leave and gate 1 compare their documents with the
+ * observer's at one settled version.
  */
 export async function lastCheckpoint(o: {
   people: readonly Typist[];
   observer: Observer;
   ledger: Ledger;
   wait: (label: string, done: () => boolean) => Promise<void>;
+  /** The store, read once the last checkpoint is heard (`BodyGateTarget.stored`). */
+  stored: () => Promise<StoredBody>;
 }): Promise<void> {
   const { people, observer, ledger, wait } = o;
   // Every person is answered; the observer may still be hearing the last steps, as in the crowd
@@ -166,8 +173,26 @@ export async function lastCheckpoint(o: {
   const level = () => people.every((p) => p.client?.version === observer.history?.version);
   await wait("the observer caught up", level);
   // The room names blocks after it stores a checkpoint (`nameSteps`): once it has stored every
-  // step, the naming came in the same batch as `saved`, and everyone heard it (#707).
+  // step, it names no block later (#707).
   await wait("the last checkpoint", () => saved(ledger, observer) && level());
+  // That naming follows `saved` in the same batch, but as frames of their own: on workerd each
+  // is a WebSocket message, and a wait can look between them, with everyone level at the
+  // checkpoint's version and the naming still on its way (#710). What the room names is what
+  // the store indexed: wait until everyone holds those ids.
+  const { entry } = await o.stored();
+  await wait("the last checkpoint's names", () => named(observer.history?.doc, entry) && level());
+}
+
+/**
+ * The room has nothing left to name in `doc` after storing `entry` (`nameSteps`, as
+ * `RoomBody.checkpointed` runs it): every block the store indexed carries its stored id.
+ */
+export function named(doc: PMNode | undefined, entry: ContentEntry): boolean {
+  if (!doc) return false;
+  const ids = entry.body.format === "markdown" ? entry.body.blocks?.map((b) => b.id) : undefined;
+  if (!ids) return true;
+  const codec = bodyCodec();
+  return nameSteps(doc, ids, (block) => codec.block(block.toJSON()).trimEnd()).length === 0;
 }
 
 /**
