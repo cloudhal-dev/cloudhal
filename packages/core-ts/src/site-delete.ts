@@ -53,6 +53,7 @@ export const SITE_TABLES = [
   "entry_refs_state",
   "snapshot_blobs",
   "node_history",
+  "snapshot_buckets",
   "media_blobs",
   "approvals",
   "audit",

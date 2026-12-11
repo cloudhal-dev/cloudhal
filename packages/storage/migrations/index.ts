@@ -41,6 +41,7 @@ import { migration0039LiveLandings } from "./0039_live_landings.ts";
 import { migration0040PageProposals } from "./0040_page_proposals.ts";
 import { migration0041NodeHistory } from "./0041_node_history.ts";
 import { migration0042SnapshotColumns } from "./0042_snapshot_columns.ts";
+import { migration0043SnapshotTrees } from "./0043_snapshot_trees.ts";
 
 /** All Cloudhal storage migrations, in order. */
 export const migrations: readonly Migration[] = [
@@ -86,4 +87,5 @@ export const migrations: readonly Migration[] = [
   migration0040PageProposals,
   migration0041NodeHistory,
   migration0042SnapshotColumns,
+  migration0043SnapshotTrees,
 ];
