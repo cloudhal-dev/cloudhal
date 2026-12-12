@@ -501,7 +501,7 @@ export class ReleaseService {
     return planCachePurge(
       {
         getSnapshot: async (id) => (id === live.id ? live : id === target.id ? target : undefined),
-        readSnapshotNode: (ref: NodeRef) => this.graph.readSnapshotNode(ref),
+        readSnapshotNode: (ref: NodeRef) => this.graph.readSnapshotNode(ref, live.siteId),
       },
       live.id,
       target.id,

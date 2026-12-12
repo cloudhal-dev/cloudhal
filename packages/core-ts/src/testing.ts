@@ -229,7 +229,7 @@ export function describeSiteGraphStore(label: string, factory: StoreFactory): vo
       const pageRef = s1.nodes.find((n) => n.id === page.id) as (typeof s1.nodes)[number];
       expect(pageRef.hash).toBe(await nodeHash(page));
       expect(await blobs.head(`nodes/${pageRef.hash}.json`)).not.toBeNull();
-      expect(await store.readSnapshotNode<Page>(pageRef)).toEqual(page);
+      expect(await store.readSnapshotNode<Page>(pageRef, s1.siteId)).toEqual(page);
 
       await store.updatePage({ ...page, title: "Edited" });
       const s2 = await store.createSnapshot(site.id, { actor: agent, reason: "agentMutation" });

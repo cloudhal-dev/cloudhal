@@ -95,6 +95,7 @@ export class SnapshotEngine {
     const tree =
       !parent || parent.tree
         ? await snapshotTree({
+            siteId,
             refs: nodes,
             base: parent?.tree,
             known: bytesByHash(parent?.tree),
@@ -108,7 +109,7 @@ export class SnapshotEngine {
     const heldAssets = await Promise.all(
       heldRefs
         .filter((r) => r.kind === "asset")
-        .map(async (r) => canonicalJson(await this.#ctx.graph.readSnapshotNode(r))),
+        .map(async (r) => canonicalJson(await this.#ctx.graph.readSnapshotNode(r, siteId))),
     );
     const blobs = this.#ctx.assets.snapshotBlobsStatement(snapshot.id, siteId, [
       ...rows.filter((r) => r.kind === "asset").map(bodyOf),

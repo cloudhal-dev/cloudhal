@@ -27,7 +27,6 @@ import type {
   Automation,
   AutomationJob,
   ContentEntry,
-  NodeRef,
   Page,
   Release,
   ReleaseApproval,
@@ -37,7 +36,7 @@ import type {
   ScheduleRun,
   Site,
 } from "@cloudhal/core-contracts";
-import { nodeHash, type SiteGraphStore, sha256Hex } from "@cloudhal/core-ts";
+import { type SiteGraphStore, sha256Hex } from "@cloudhal/core-ts";
 import {
   type ApprovalVerdict,
   approvalArgs,
@@ -48,15 +47,16 @@ import {
   REQUEST_HORIZON_DAYS,
   type RunTaintState,
   releaseHash,
-  type StoredReleaseItem,
   untrustedEffectiveScopes,
 } from "@cloudhal/schedules";
 import type { ReleaseRecord, SqlScheduleStore } from "@cloudhal/schedules/sql";
+import { liveRefs, nodeVersion, type ReleaseItems } from "./release-nodes.ts";
 import { releaseForms, releaseRiskFor } from "./release-risk.ts";
 import { titleOf } from "./release-titles.ts";
 import { type SchedulesDeps, schedulesAvailable } from "./schedules-deps.ts";
 
 // What a deployment provides (`SchedulesDeps`) and the service over it: `schedules-deps.ts`.
+export { liveRefs, nodeVersion, type ReleaseItems, workingNode } from "./release-nodes.ts";
 export {
   poke,
   releaseService,
@@ -84,54 +84,6 @@ export const RELEASE_META = {
 } as const;
 
 // ───────────────────────────── nodes and pinning (§6.1) ─────────────────────────────
-
-/** A node of the working copy by kind and id (undefined when it is gone). */
-export async function workingNode(
-  graph: SiteGraphStore,
-  kind: string,
-  id: string,
-): Promise<{ id: string; siteId?: string; rev: number } | undefined> {
-  switch (kind) {
-    case "page":
-      return graph.getPage(id);
-    case "contentEntry":
-      return graph.getContentEntry(id);
-    case "taxonomy":
-      return graph.getTaxonomy(id);
-    case "term":
-      return graph.getTerm(id);
-    case "redirect":
-      return graph.getRedirect(id);
-    case "menu":
-      return graph.getMenu(id);
-    case "asset":
-      return graph.getAsset(id);
-    case "site":
-      return graph.getSite(id);
-    default:
-      return undefined;
-  }
-}
-
-/** The live snapshot's node refs (empty when nothing is live yet). */
-export async function liveRefs(graph: SiteGraphStore, site: Site): Promise<NodeRef[]> {
-  if (!site.publishedSnapshotId) return [];
-  return (await graph.getSnapshot(site.publishedSnapshotId))?.nodes ?? [];
-}
-
-/** A node version's body: the working copy when it is that version, else the snapshot blob. */
-export async function nodeVersion<T = unknown>(
-  graph: SiteGraphStore,
-  ref: Pick<NodeRef, "id" | "kind" | "rev" | "hash">,
-): Promise<T | undefined> {
-  const working = await workingNode(graph, ref.kind, ref.id);
-  if (working && (await nodeHash(working)) === ref.hash) return working as T;
-  try {
-    return (await graph.readSnapshotNode({ ...ref } as NodeRef)) as T;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * The `rl1:` a one-node request is bound to before any release exists (`schedule_unpublish`,
@@ -161,15 +113,19 @@ export { releaseCorrections, releaseRisk } from "./release-risk.ts";
 /** A release removes content or carries an expiry: canceling it keeps content up (§12 `cancel_schedule`). */
 export async function removesContent(
   graph: SiteGraphStore,
-  record: Pick<ReleaseRecord, "items">,
+  record: ReleaseItems,
 ): Promise<boolean> {
   for (const p of record.items) {
     if (p.item.kind === "remove") return true;
-    const body = (await nodeVersion<{ availability?: { until?: string } }>(graph, {
-      id: p.item.nodeId,
-      kind: p.item.nodeKind,
-      ...p.item.target,
-    })) as { availability?: { until?: string } } | undefined;
+    const body = (await nodeVersion<{ availability?: { until?: string } }>(
+      graph,
+      record.release.siteId,
+      {
+        id: p.item.nodeId,
+        kind: p.item.nodeKind,
+        ...p.item.target,
+      },
+    )) as { availability?: { until?: string } } | undefined;
     if (body?.availability?.until) return true;
   }
   return false;
@@ -186,15 +142,16 @@ export async function notOwnRelease(
   graph: SiteGraphStore,
   ownership: OwnershipResolver,
   person: string | undefined,
-  items: readonly Pick<StoredReleaseItem, "item" | "deps">[],
+  record: ReleaseItems,
 ): Promise<string | undefined> {
   if (!person) return "ownership cannot be established for this caller";
+  const { items } = record;
   const riding = new Set<string>();
   for (const p of items) {
     const i = p.item;
     if (i.nodeKind !== "contentEntry") continue;
     const ref = i.kind === "set" ? i.target : i.base;
-    const entry = await nodeVersion<ContentEntry>(graph, {
+    const entry = await nodeVersion<ContentEntry>(graph, record.release.siteId, {
       id: i.nodeId,
       kind: i.nodeKind,
       ...ref,
@@ -220,11 +177,11 @@ export async function approvalProblem(
   graph: SiteGraphStore,
   ownership: OwnershipResolver,
   principal: Pick<Principal, "scopes" | "person" | "actor">,
-  items: readonly Pick<StoredReleaseItem, "item" | "deps">[],
+  record: ReleaseItems,
 ): Promise<string | undefined> {
   // RFC-0053 §6: a release that adds or changes a reader form needs a person with `forms:write`.
   const person = principal.actor.kind !== "agent" && holds(principal.scopes, "forms:write");
-  if (!person && (await releaseForms(graph, items)).size > 0)
+  if (!person && (await releaseForms(graph, record.release.siteId, record.items)).size > 0)
     return "this release adds or changes a reader form; a person who holds forms:write approves it";
   if (holds(principal.scopes, "releases:publish")) return undefined;
   if (!holds(principal.scopes, "releases:publish:own"))
@@ -233,7 +190,7 @@ export async function approvalProblem(
     graph,
     ownership,
     principal.person?.id ?? principal.actor.id,
-    items,
+    record,
   );
   return why ? `your role approves only your own releases, but ${why}` : undefined;
 }
@@ -285,12 +242,12 @@ export async function autoReleaseVerdict(
   graph: SiteGraphStore,
   ownership: OwnershipResolver,
   principal: Principal,
-  items: readonly Pick<StoredReleaseItem, "item" | "deps">[],
+  record: ReleaseItems,
   executeAt: string,
   now: Date,
 ): Promise<AutoVerdict> {
   const windowEnds = autoReleaseWindowEnds(now, principal.elevation?.until);
-  const check = checkAutoRelease(await releaseRiskFor(graph, items));
+  const check = checkAutoRelease(await releaseRiskFor(graph, record.release.siteId, record.items));
   const no = (reason: string): AutoVerdict => ({ ok: false, reason, windowEnds, check });
   if (effectiveMode(principal) !== "auto") return no("not in auto mode");
   if (!principal.keyId) return no("auto-mode releases need an API key");
@@ -300,7 +257,7 @@ export async function autoReleaseVerdict(
       ...no("it would run after your autonomy ends (the elevation's end, or 24 hours)"),
       check: { ...check, lowRisk: false, code: "outside-window" },
     };
-  const problem = await approvalProblem(graph, ownership, principal, items);
+  const problem = await approvalProblem(graph, ownership, principal, record);
   if (problem) return no(problem);
   return { ok: true, windowEnds, check };
 }
@@ -471,7 +428,7 @@ export async function releaseView(
   for (const p of record.items) {
     const i = p.item;
     const ref = i.kind === "set" ? i.target : i.base;
-    const node = await nodeVersion(graph, { id: i.nodeId, kind: i.nodeKind, ...ref });
+    const node = await nodeVersion(graph, r.siteId, { id: i.nodeId, kind: i.nodeKind, ...ref });
     items.push({
       nodeId: i.nodeId,
       nodeKind: i.nodeKind,
@@ -767,12 +724,10 @@ export function createReleaseApprovalCheck(input: {
       if (holds(scopes, "releases:publish")) return { ok: true };
       if (!holds(scopes, "releases:publish:own")) return lost("approval_lost");
       const rec = await input.store.getReleaseRecord(release.siteId, release.id);
-      const why = await notOwnRelease(
-        input.graph,
-        input.ownership,
-        approval.by.id,
-        rec?.items ?? [],
-      );
+      const why = await notOwnRelease(input.graph, input.ownership, approval.by.id, {
+        release,
+        items: rec?.items ?? [],
+      });
       return why ? lost("approval_lost") : { ok: true };
     }
     const key = rights.key ? await rights.key(approval.keyId) : undefined;

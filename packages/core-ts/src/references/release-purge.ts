@@ -136,7 +136,7 @@ async function planFor(input: ReleasePurgeInput): Promise<CachePurgePlan> {
   let node: Site = site;
   const published = input.publishedSite;
   if (published && !published.current) {
-    const read = await readTwice(() => planner.readSnapshotNode<Site>(published.ref));
+    const read = await readTwice(() => planner.readSnapshotNode<Site>(published.ref, site.id));
     // Never the working row (#213): a draft that dropped its reference fields would send the
     // closure-less stored plan and leave referrer pages stale.
     if (!read.ok) return everything(`the published site node could not be read: ${read.error}`);
@@ -159,7 +159,7 @@ async function planFor(input: ReleasePurgeInput): Promise<CachePurgePlan> {
       return everything(`${terms.size} terms need more blob reads than are left (${maxReads})`);
     const reader: SnapshotReader = {
       getSnapshot: async (id) => (id === from.id ? from : id === to.id ? to : undefined),
-      readSnapshotNode: (ref: NodeRef) => planner.readSnapshotNode(ref),
+      readSnapshotNode: (ref, siteId) => planner.readSnapshotNode(ref, siteId),
       readSnapshotBundle: (s, o) => planner.readSnapshotBundle(s, o),
     };
     // `to` has no bundle: no shard reads are spent on it.

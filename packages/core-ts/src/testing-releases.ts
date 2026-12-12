@@ -263,7 +263,7 @@ export function releasesSuite(
       expect((await tick(T + 5_000)).ran).toBe(1);
       const ref = await liveRef(s.id);
       if (!ref) throw new Error("not live");
-      expect(await store.readSnapshotNode(ref)).toMatchObject({
+      expect(await store.readSnapshotNode(ref, site.id)).toMatchObject({
         status: "published",
         publishedAt: iso(T),
       });
@@ -583,8 +583,9 @@ export function releasesSuite(
       expect((await tick(T + HOUR, { blobs: c.blobs, purge: capture(plans) })).ran).toBe(1);
       expect(plans).toEqual([stored]);
       expect(c.gets.filter((k) => k.startsWith("bundles/"))).toEqual([]);
-      // one read more than a run that purges nothing: the published site node, for the gate
-      expect(c.gets).toHaveLength(quiet.gets.length + 1);
+      // one read more than a run that purges nothing: the published site node, for the gate (two
+      // gets while bodies are global: its site key, then `nodes/<hash>.json`, RFC-0059 §4.3)
+      expect(c.gets).toHaveLength(quiet.gets.length + 2);
     });
 
     it("a run-time re-plan that fails still purges everything, never drops the purge", async () => {
@@ -695,8 +696,9 @@ export function releasesSuite(
       const plans: CachePurgePlan[] = [];
       await tick(T + HOUR, { blobs: c.blobs, purge: capture(plans) });
       expect(plans).toEqual([stored]);
-      // one read more than a run that purges nothing: the published site node, for the gate
-      expect(c.gets).toHaveLength(quiet.gets.length + 1);
+      // one read more than a run that purges nothing: the published site node, for the gate (two
+      // gets while bodies are global: its site key, then `nodes/<hash>.json`, RFC-0059 §4.3)
+      expect(c.gets).toHaveLength(quiet.gets.length + 2);
     });
 
     it("Paid: a tick of 13 reference-site releases purges each by its tags", async () => {

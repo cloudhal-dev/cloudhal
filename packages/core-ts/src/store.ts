@@ -56,6 +56,7 @@ import { MEDIA_LIMITS } from "./media/types.ts";
 import type { TargetRef } from "./menu.ts";
 import { MenuEngine } from "./menu-store.ts";
 import type { Resolution } from "./names.ts";
+import { readSnapshotBody } from "./node-bodies.ts";
 import { type Cond, casBatch, casRun, mapUniqueViolation, type Row } from "./node-sql.ts";
 import type { Creatable, NodeKind, SiteNode } from "./nodes.ts";
 import * as packs from "./packs-store.ts";
@@ -261,7 +262,7 @@ export class SiteGraphStore {
   async #liveEntry(site: Site, id: string): Promise<ContentEntry | undefined> {
     if (!site.publishedSnapshotId) return undefined;
     const ref = await this.snapshotRefs.ref(site.publishedSnapshotId, id);
-    return ref?.kind === "contentEntry" ? this.readSnapshotNode<ContentEntry>(ref) : undefined;
+    return ref?.kind === "contentEntry" ? this.readSnapshotNode(ref, site.id) : undefined;
   }
 
   /** Whether that live version has been shown (published, embargo passed); asked on embargo moves. */
@@ -981,11 +982,9 @@ export class SiteGraphStore {
     return this.snapshotRefs.list(siteId, limit);
   }
 
-  /** Reads a node body as it was captured in a snapshot (from the blob store). */
-  async readSnapshotNode<T extends SiteNode = SiteNode>(ref: NodeRef): Promise<T> {
-    const bytes = await this.#blobs.get(`nodes/${ref.hash}.json`);
-    if (!bytes) throw new NotFoundError("blob", ref.hash);
-    return JSON.parse(new TextDecoder().decode(bytes)) as T;
+  /** A node body as a snapshot captured it: the site key, then the global key (RFC-0059 §4.3). */
+  readSnapshotNode<T extends SiteNode = SiteNode>(ref: NodeRef, siteId: string): Promise<T> {
+    return readSnapshotBody<T>(this.#blobs, siteId, ref);
   }
 
   /**
@@ -1028,14 +1027,15 @@ export class SiteGraphStore {
     );
     // Publishing itself rewrites the site node's pointer, rev and timestamp: not a change to approve.
     return withoutBookkeeping(diff, {
-      before: (ref) => this.readSnapshotNode<Site>(ref),
+      before: (ref) => this.readSnapshotNode<Site>(ref, siteId),
       after: async () => site,
     });
   }
 
   async diffSnapshots(fromId: string, toId: string): Promise<SnapshotDiff> {
     // Like `pendingChanges`: a site node that differs only in publish bookkeeping is left out (#248).
-    const read = (ref: NodeRef) => this.readSnapshotNode<Site>(ref);
+    // Only the site node is read, and its id is the site's.
+    const read = (ref: NodeRef) => this.readSnapshotNode<Site>(ref, ref.id);
     const diff = await this.snapshotRefs.diff(fromId, toId);
     return withoutBookkeeping(diff, { before: read, after: read });
   }

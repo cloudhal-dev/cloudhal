@@ -43,6 +43,7 @@ import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { casBatch } from "./cas-settle.ts";
 import { nodeHash } from "./hash.ts";
 import { ID_PREFIX } from "./ids.ts";
+import { readNodeJson } from "./node-bodies.ts";
 import { casUpdateStatement } from "./node-sql.ts";
 import { releaseSnapshotStatements } from "./release-tree.ts";
 import { baseRefs, latestSnapshotId } from "./snapshot-tree-write.ts";
@@ -144,10 +145,9 @@ async function labelOf(
   )?.item;
   if (first?.kind === "set") {
     try {
-      const bytes = await ctx.blobs.get(`nodes/${first.target.hash}.json`);
-      const title = bytes
-        ? (JSON.parse(new TextDecoder().decode(bytes)) as { title?: unknown }).title
-        : undefined;
+      const { siteId } = release;
+      const body = await readNodeJson<{ title?: unknown }>(ctx.blobs, siteId, first.target.hash);
+      const title = body?.title;
       if (typeof title === "string" && title.trim())
         return `Scheduled: ${title.trim()}`.slice(0, 200);
     } catch {

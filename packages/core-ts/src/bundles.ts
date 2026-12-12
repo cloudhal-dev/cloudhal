@@ -15,6 +15,7 @@
 import type { NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { BlobStore } from "@cloudhal/storage";
 import { BLOB_CONCURRENCY, eachLimited } from "./concurrency.ts";
+import { readNodeBody } from "./node-bodies.ts";
 
 /** Nodes per shard (RFC-0010 open question 1, default). */
 export const BUNDLE_SHARD_NODES = 256;
@@ -76,8 +77,9 @@ export interface BundleReadOptions {
   /** What to keep of each body (default: the body). */
   readonly keep?: ((body: unknown, ref: NodeRef) => unknown) | undefined;
   /**
-   * Read these refs' bodies from `nodes/<hash>.json` instead of the shards, with the same budgets
-   * and `keep`, at most `BLOB_CONCURRENCY` at a time; a missing body throws.
+   * Read these refs' bodies from their blobs (the snapshot's site key, then `nodes/<hash>.json`)
+   * instead of the shards, with the same budgets and `keep`, at most `BLOB_CONCURRENCY` at a time;
+   * a missing body throws.
    */
   readonly only?: readonly NodeRef[] | undefined;
   /** A running byte total shared across reads, so `maxBytes` bounds them all together. */
@@ -98,7 +100,7 @@ export async function readSnapshotBundle(
   snapshot: SnapshotV1,
   options: BundleReadOptions = {},
 ): Promise<Map<string, unknown> | undefined> {
-  if (options.only) return readNodeBodies(blobs, options.only, options);
+  if (options.only) return readNodeBodies(blobs, snapshot.siteId, options.only, options);
   const count = bundleShardCount(snapshot);
   if (count === 0) return undefined;
   const { maxBytes, maxNodes, keep } = options;
@@ -161,6 +163,7 @@ export async function readSnapshotBundle(
 /** `only`: bodies node by node, budgets checked before each parse (`readSnapshotBundle`). */
 async function readNodeBodies(
   blobs: BlobStore,
+  siteId: string,
   refs: readonly NodeRef[],
   options: BundleReadOptions,
 ): Promise<Map<string, unknown>> {
@@ -171,7 +174,7 @@ async function readNodeBodies(
   const out = new Map<string, unknown>();
   const decoder = new TextDecoder();
   await eachLimited([...refs], BLOB_CONCURRENCY, async (ref) => {
-    const bytes = await blobs.get(`nodes/${ref.hash}.json`);
+    const bytes = await readNodeBody(blobs, siteId, ref.hash);
     if (!bytes) throw new Error(`node body ${ref.hash} not found`);
     spent.bytes += bytes.byteLength;
     if (maxBytes !== undefined && spent.bytes > maxBytes)

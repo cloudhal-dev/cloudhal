@@ -40,7 +40,7 @@ async function onlyPageList(
   site: Site,
   diff: SnapshotDiff,
 ): Promise<boolean> {
-  const live = await store.readSnapshotNode<Site>(liveRef).catch(() => undefined);
+  const live = await store.readSnapshotNode<Site>(liveRef, site.id).catch(() => undefined);
   if (!live) return false;
   const added = new Set(diff.added.filter((n) => n.kind === "page").map((n) => n.id));
   const removed = new Set(diff.removed.filter((n) => n.kind === "page").map((n) => n.id));

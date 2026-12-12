@@ -53,6 +53,7 @@ import { Lexer, type Token, type Tokens } from "marked";
 import { gateState } from "./availability.ts";
 import { ASSET_HREF, imageSlots, markdownSlots } from "./media/refs.ts";
 import { MEDIA_ROUTE, mediaPrefix } from "./media/types.ts";
+import { readNodeJson } from "./node-bodies.ts";
 import { entryAt, entryPath } from "./permalinks.ts";
 import { matchRedirect, normalisePath } from "./redirects.ts";
 
@@ -273,15 +274,13 @@ interface BlobBudget {
 
 async function liveBody(
   blobs: BlobStore,
+  siteId: string,
   ref: NodeRef,
   budget: BlobBudget,
 ): Promise<Record<string, unknown> | undefined> {
   if (budget.left <= 0) return undefined;
-  budget.left--;
-  const bytes = await blobs.get(`nodes/${ref.hash}.json`);
-  return bytes
-    ? (JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>)
-    : undefined;
+  // Each get counts: a body found only under the global key costs two (RFC-0059 §4.3).
+  return readNodeJson(blobs, siteId, ref.hash, { onRead: () => budget.left-- });
 }
 
 type Resolution =
@@ -411,7 +410,7 @@ async function liveIndex(
       infos.push(infoOfRow(row));
       continue;
     }
-    const body = await liveBody(blobs, ref, budget);
+    const body = await liveBody(blobs, live.site.id, ref, budget);
     if (body) infos.push({ ...infoOfBody(ref.kind, body), id: ref.id });
     else if (row) infos.push(infoOfRow(row)); // over the step's blob budget: the working copy stands in
   }
@@ -681,7 +680,7 @@ export function graphBuiltinSources(o: GraphBuiltinSourcesOptions): BuiltinSourc
         const body: unknown =
           row && row.hash === ref.hash
             ? JSON.parse(row.body)
-            : ((await liveBody(blobs, ref, budget)) ?? (row ? JSON.parse(row.body) : undefined));
+            : ((await liveBody(blobs, siteId, ref, budget)) ?? (row && JSON.parse(row.body)));
         if (!body) continue;
         scanned++;
         const r = checkNode(index, ref, body, hosts);

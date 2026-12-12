@@ -24,6 +24,7 @@
 import type { NodeRef } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { ListValuesMeter } from "./list-values/meter.ts";
+import { headNodeBody } from "./node-bodies.ts";
 import { buildTree, type LoadedTree, type TreeRef } from "./snapshot-tree.ts";
 import { bucketStatements, loadTree, storedTree } from "./snapshot-tree-sql.ts";
 import { bytesByHash } from "./snapshot-tree-write.ts";
@@ -112,8 +113,8 @@ async function learnBytes(
   const learned: [string, number][] = [];
   for (const hash of missing) {
     if (run.heads <= 0) break;
-    run.heads--;
-    const head = await run.blobs.head(`nodes/${hash}.json`);
+    // Each head counts: a body found only under the global key costs two (RFC-0059 §4.3).
+    const head = await headNodeBody(run.blobs, siteId, hash, { onRead: () => run.heads-- });
     if (!head) throw new Error(`snapshot tree backfill: no body stored at ${hash} (${siteId})`);
     known.set(hash, head.size);
     learned.push([hash, head.size]);

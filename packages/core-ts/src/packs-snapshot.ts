@@ -16,6 +16,7 @@ import type { NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
 import { type BundleReadOptions, readSnapshotBundle } from "./bundles.ts";
 import { NotFoundError } from "./errors.ts";
+import { readNodeBody } from "./node-bodies.ts";
 import {
   PACK_KINDS,
   type PackCache,
@@ -140,7 +141,7 @@ export async function fillPackLeaves(
   const only: NodeRef[] = (sources?.leaves ?? []).flatMap((s) =>
     s.refs.filter((r) => PACK_KINDS.has(r[1])).map(toNodeRef),
   );
-  // `only` reads node by node and ignores the snapshot; the node budget was checked already.
+  // `only` reads node by node, under the snapshot's site; the node budget was checked already.
   const bodies = await readSnapshotBundle(ctx.blobs, snapshot as SnapshotV1, {
     ...options,
     maxNodes: undefined,
@@ -224,13 +225,14 @@ export async function snapshotGroupIds(
 /** A node's stored body text: from `known` (the bodies a publish has at hand), else its blob. */
 export function storedText(
   ctx: PackContext,
+  siteId: string,
   known: ReadonlyMap<string, string> | undefined,
 ): (ref: NodeRef) => Promise<string> {
   const decoder = new TextDecoder();
   return async (ref) => {
     const text = known?.get(ref.hash);
     if (text !== undefined) return text;
-    const blob = await ctx.blobs.get(`nodes/${ref.hash}.json`);
+    const blob = await readNodeBody(ctx.blobs, siteId, ref.hash);
     if (!blob) throw new NotFoundError("blob", ref.hash);
     return decoder.decode(blob);
   };
@@ -275,7 +277,7 @@ export async function writeSnapshotPacks(
     ctx.blobs,
     snapshot.siteId,
     todo,
-    storedText(ctx, options.known),
+    storedText(ctx, snapshot.siteId, options.known),
   );
   if (plan.moved) await writeLayout(ctx.blobs, snapshot.siteId, plan.layout);
   return written;

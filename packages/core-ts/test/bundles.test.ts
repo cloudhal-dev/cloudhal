@@ -102,7 +102,7 @@ describe("snapshot bundles", () => {
     expect(await blobs.list("bundles/")).toEqual([]);
     expect((await blobs.list("packs/")).length).toBeGreaterThan(0);
     for (const ref of published.nodes)
-      expect(bundle?.get(ref.hash)).toEqual(await store.readSnapshotNode(ref));
+      expect(bundle?.get(ref.hash)).toEqual(await store.readSnapshotNode(ref, site.id));
     // written later for any snapshot (the deprecated alias writes packs), from nodes/<hash>.json
     await store.writeSnapshotBundle(manual);
     expect((await store.readSnapshotBundle(manual))?.size).toBe(manual.nodes.length);
