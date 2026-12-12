@@ -184,3 +184,97 @@ export function isEntryRecord(value: unknown): value is EntryRecord {
     (r.assets === undefined || Array.isArray(r.assets))
   );
 }
+
+/**
+ * #762: an entry's row in the index's `routes` scope, what other locales need of it: hreflang
+ * alternates, links by id, the asset gates and the gate index. `instants` are the gate instants
+ * the entry adds to the site's index (its `availability`, its derived gate and its list-field
+ * instants, RFC-0008 §7.4 and RFC-0042), computed by the writer with its original at hand.
+ */
+export interface EntryRoute {
+  readonly id: string;
+  readonly locale: string;
+  readonly collection: string;
+  readonly slug: string;
+  readonly status: ContentEntry["status"];
+  readonly translation?: { readonly group: string } | undefined;
+  readonly availability?: ContentEntry["availability"] | undefined;
+  readonly assets?: readonly string[] | undefined;
+  readonly instants?: readonly number[] | undefined;
+}
+
+/** A route as a `routes` pack stores it: `[id, locale, collection, slug, status, group, …]`. */
+export type RouteRow = readonly [
+  id: string,
+  locale: string,
+  collection: string,
+  slug: string,
+  status: string,
+  group: string | null,
+  availability: ContentEntry["availability"] | null,
+  assets: readonly string[] | null,
+  instants: readonly number[] | null,
+];
+
+/** The route of `entry`, with the assets its record names and the instants the writer found. */
+export function entryRoute(
+  entry: ContentEntry,
+  extra: { readonly assets?: readonly string[] | undefined; readonly instants?: readonly number[] },
+): EntryRoute {
+  const group = entry.translation?.group;
+  return {
+    id: entry.id,
+    locale: entry.locale,
+    collection: entry.collection,
+    slug: entry.slug,
+    status: entry.status,
+    ...(group ? { translation: { group } } : {}),
+    ...(entry.availability ? { availability: entry.availability } : {}),
+    ...(extra.assets?.length ? { assets: extra.assets } : {}),
+    ...(extra.instants?.length ? { instants: extra.instants } : {}),
+  };
+}
+
+export const routeRow = (r: EntryRoute): RouteRow => [
+  r.id,
+  r.locale,
+  r.collection,
+  r.slug,
+  r.status,
+  r.translation?.group ?? null,
+  r.availability ?? null,
+  r.assets ?? null,
+  r.instants ?? null,
+];
+
+const isStringList = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((s) => typeof s === "string");
+
+/** A stored row as a route; undefined unless it reads as one (a reader never trusts a shape). */
+export function rowRoute(row: unknown): EntryRoute | undefined {
+  if (!Array.isArray(row) || row.length !== 9) return undefined;
+  const [id, locale, collection, slug, status, group, availability, assets, instants] = row;
+  if (
+    typeof id !== "string" ||
+    typeof locale !== "string" ||
+    typeof collection !== "string" ||
+    typeof slug !== "string" ||
+    typeof status !== "string" ||
+    (group !== null && typeof group !== "string") ||
+    (availability !== null && (typeof availability !== "object" || Array.isArray(availability))) ||
+    (assets !== null && !isStringList(assets)) ||
+    (instants !== null && !(Array.isArray(instants) && instants.every(Number.isFinite)))
+  )
+    return undefined;
+  return {
+    id,
+    locale,
+    collection,
+    slug,
+    status: status as ContentEntry["status"],
+    ...(group ? { translation: { group } } : {}),
+    ...(availability ? { availability: availability as ContentEntry["availability"] } : {}),
+    ...(assets?.length ? { assets } : {}),
+    ...(instants?.length ? { instants: instants as number[] } : {}),
+  };
+}

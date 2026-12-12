@@ -102,17 +102,31 @@ export interface Alternate {
 }
 
 type Localized = Page | ContentEntry;
-const pathOf = (site: PermalinkSite, n: Localized) => ("path" in n ? n.path : entryPath(site, n));
+const pathOf = (site: PermalinkSite, n: Localized | Member) =>
+  "path" in n ? n.path : entryPath(site, n);
 
-/** The visible members of `group` in this source (pages, or entries in the site's locales). */
+/** What an alternate needs of a member: its id, locale, path inputs and group. */
+type Member =
+  | Page
+  | (Pick<ContentEntry, "id" | "locale" | "collection" | "slug"> & {
+      readonly translation?: { readonly group: string } | undefined;
+    });
+
+/**
+ * The visible members of `group` in this source (pages, or entries in the site's locales). #762:
+ * a source with `translationGroup` (a scoped snapshot) answers from its `routes` index instead of
+ * listing every locale.
+ */
 async function groupMembers(
   source: GraphSource,
   site: Site,
   group: string,
   pages: boolean,
-): Promise<Localized[]> {
+): Promise<Member[]> {
   const inGroup = (n: Localized) => n.id === group || n.translation?.group === group;
   if (pages) return (await source.pages()).filter(inGroup);
+  const rows = await source.translationGroup?.(group);
+  if (rows) return rows;
   const all = await Promise.all(site.locales.map((l) => routableEntries(source, l)));
   return all.flat().filter(inGroup);
 }
@@ -198,7 +212,7 @@ export async function linkLocalizer(
   const home = (p: string) => (own ? localeUrl(site, def, p, origin) : localizedPath(site, def, p));
   const [pages, entries, translated, taxonomies, terms] = await Promise.all([
     source.pages(),
-    routableEntries(source, def),
+    defaultTargets(source, site),
     routableEntries(source, locale),
     source.taxonomies(),
     source.vocabulary(),
@@ -208,12 +222,34 @@ export async function linkLocalizer(
     if (n.locale === locale && n.translation)
       byGroup.set(`${"path" in n ? "p" : "e"}:${n.translation.group}`, n);
   const map = new Map<string, string>();
-  for (const n of [...pages.filter((p) => p.locale === def), ...entries]) {
-    const twin = byGroup.get(`${"path" in n ? "p" : "e"}:${n.translation?.group ?? n.id}`);
-    map.set(pathOf(site, n), twin ? here(pathOf(site, twin)) : home(pathOf(site, n)));
+  const targets = [
+    ...pages
+      .filter((p) => p.locale === def)
+      .map((p) => ({ key: `p:${p.translation?.group ?? p.id}`, path: p.path })),
+    ...entries.map((e) => ({ key: `e:${e.group}`, path: e.path })),
+  ];
+  for (const { key, path } of targets) {
+    const twin = byGroup.get(key);
+    map.set(path, twin ? here(pathOf(site, twin)) : home(path));
   }
   const archive = archiveLocalizer(taxonomies, terms, locale, def);
   return (path) => map.get(path) ?? (archive(path) ? here(archive(path) as string) : here(path));
+}
+
+/**
+ * The default locale's routable entries as link targets: a scoped snapshot's small table
+ * (`defaultLinks`, #762), else the locale's entries.
+ */
+async function defaultTargets(
+  source: GraphSource,
+  site: Site,
+): Promise<readonly { path: string; group: string }[]> {
+  const table = await source.defaultLinks?.();
+  if (table) return table;
+  return (await routableEntries(source, site.defaultLocale)).map((e) => ({
+    path: entryPath(site, e),
+    group: e.translation?.group ?? e.id,
+  }));
 }
 
 /** `<basePath>/<slug>[/…]` with the term's slug in `locale`; undefined for other paths. */

@@ -14,6 +14,9 @@
  * - RFC-0059 2b (#675): the same pointer holds the index packs' own count Gᵢ and the size it was
  *   picked at, as `index: {g, bytes}` (`packs-index.ts`); still `v: 1`, and readers without it
  *   ignore it.
+ * - #762: `index` also holds a cut per index scope, `base`, `routes` and `locales: {<locale>: …}`
+ *   (`index-scopes.ts`), each with the same hysteresis. A pointer whose `index` has `locales` is
+ *   read in scopes; one without is read as 2b's `v: 1` packs.
  */
 import type { BlobStore } from "@cloudhal/storage";
 import { sha256Hex } from "./hash.ts";
@@ -46,9 +49,16 @@ export interface GroupCut {
   readonly bytes: number;
 }
 
+/** 2b's index cut, and #762's cut per scope (present once the site's index is written in scopes). */
+export interface IndexCut extends GroupCut {
+  readonly base?: GroupCut | undefined;
+  readonly routes?: GroupCut | undefined;
+  readonly locales?: Readonly<Record<string, GroupCut>> | undefined;
+}
+
 /** The site's cut: G, the total body bytes G was picked at, and the index packs' cut (2b). */
 export interface PackLayout extends GroupCut {
-  readonly index?: GroupCut | undefined;
+  readonly index?: IndexCut | undefined;
 }
 
 const ID = /^[a-z]+_[A-Za-z0-9]{6,32}$/;
@@ -131,6 +141,42 @@ const isCut = (c: unknown): c is GroupCut =>
   isGroupCount((c as GroupCut).g) &&
   typeof (c as GroupCut).bytes === "number";
 
+/** A locale as a scope name: a BCP 47 tag's characters, short (linear: anchored, no overlap). */
+export const SCOPE_LOCALE = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,4}$/;
+
+const cutOf = (c: GroupCut): GroupCut => ({ g: c.g, bytes: c.bytes });
+
+/** The scope cuts of a parsed `index`, dropping any that do not read as a cut. */
+function scopeCuts(index: Record<string, unknown>): Omit<IndexCut, "g" | "bytes"> {
+  const raw = index.locales;
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
+  const locales: Record<string, GroupCut> = {};
+  for (const [locale, cut] of Object.entries(raw))
+    if (SCOPE_LOCALE.test(locale) && isCut(cut)) locales[locale] = cutOf(cut);
+  return {
+    locales,
+    ...(isCut(index.base) ? { base: cutOf(index.base) } : {}),
+    ...(isCut(index.routes) ? { routes: cutOf(index.routes) } : {}),
+  };
+}
+
+/** `index` as the pointer stores it. */
+function indexJson(index: IndexCut): Record<string, unknown> {
+  return {
+    g: index.g,
+    bytes: index.bytes,
+    ...(index.base ? { base: cutOf(index.base) } : {}),
+    ...(index.routes ? { routes: cutOf(index.routes) } : {}),
+    ...(index.locales
+      ? {
+          locales: Object.fromEntries(
+            Object.entries(index.locales).map(([l, c]) => [l, cutOf(c)] as const),
+          ),
+        }
+      : {}),
+  };
+}
+
 /** The site's layout pointer; undefined when absent or unreadable (a bad `index` is dropped). */
 export async function readLayout(
   blobs: BlobStore,
@@ -142,7 +188,7 @@ export async function readLayout(
     const parsed = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
     if (parsed.v !== 1 || !isCut(parsed)) return undefined;
     const index = isCut(parsed.index)
-      ? { g: parsed.index.g, bytes: parsed.index.bytes }
+      ? { ...cutOf(parsed.index), ...scopeCuts(parsed.index as unknown as Record<string, unknown>) }
       : undefined;
     return { g: parsed.g, bytes: parsed.bytes, ...(index ? { index } : {}) };
   } catch {
@@ -155,7 +201,7 @@ export async function writeLayout(
   siteId: string,
   layout: PackLayout,
 ): Promise<void> {
-  const index = layout.index && { g: layout.index.g, bytes: layout.index.bytes };
+  const index = layout.index && indexJson(layout.index);
   const text = JSON.stringify({
     v: 1,
     g: layout.g,

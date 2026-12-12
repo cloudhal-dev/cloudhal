@@ -141,3 +141,44 @@ The gate, on workerd with local D1 and R2, each measurement once (`bench/lazy-co
 - **A cold page at 10,000 nodes:** 17 reads in 3 rounds (the pointer and Gᵢ = 16 index packs, 6.9 MB). An entry page adds one body. RSS adds 50 bodies (11 rounds).
 - **30,000 nodes over 3 locales (63 MB of bodies), measured past the gate:** the index is 20 MB (about 690 bytes an entry, Gᵢ = 32), more than the cache. A cold page reads it in 6 rounds and leaves a heap of 40.2 MB over health's; a render after one edit reads 17 MB of index again. Sites that size need a smaller record or an index read in parts, a later phase's work.
 - **Cost of the split open:** a cold page makes 2 D1 calls in all, in sequence: the header when the request resolves, then the leaves when the source loads, with the pointer read beside them. The bench shows no cost worth a combined read, so `headerWithLeaves` is not added.
+
+### Amendment (2026-12-12, #762): index scopes per locale
+2b's index outgrew the isolate's 16 MiB cache at 30,000 nodes over 3 locales: 20 MB of index and a 40.2 MB cold heap (#675). A page renders one locale. The PM approved approach (a) on #762, with three conditions: `routes` is read by group, never whole; the translated site with expiry rules is asserted at ≤ 32 MB cold; and a single-locale site past about 25k entries stays out of scope.
+
+1. **Scopes.** Index packs are cut into `base`, `routes` and one scope per entry locale (`packages/core-ts/src/index-scopes*.ts`).
+   - `base` holds the small kinds in full (site, pages, menus, assets, taxonomies, terms, redirects).
+   - `routes` holds one row per entry (id, locale, collection, slug, status, translation group, availability, asset refs, gate instants). Rows are grouped by their id's key. Each translation group with two members or more is stored again, with its members' rows, in its group id's group, so alternates are one read.
+   - A locale scope holds that locale's records, unchanged (no §3 field touched).
+   - Each scope has its own group count in `groups.json` (`index.base`, `index.routes`, `index.locales.<locale>`), beside 2b's `index: {g, bytes}` and with its hysteresis. The writer sizes them.
+2. **Ids, and the root instead of sub-hashes.** Every scope pack is `v: 2` under `index/`, and its id is the SHA-256 of `index/2`, its scope and its items, so a group no edit touched keeps its id. The plan's per-leaf sub-hashes in `base` were replaced by a root pack per snapshot. Its id is the SHA-256 of `index/2`, `root` and every leaf hash, so a reader computes it from the leaves and reads it beside `base`. The root names each scope's pack ids by group, the snapshot's next gate instants (at most 4,096, then `more`) and its asset gates. One edit writes `base`, the root and one group of the edited entry's locale. `routes` changes only when a row changes. A pointer without `locales` still reads `v: 1`. No migration: the next publish past 6 MB writes the scopes.
+3. **Reads.** A source loads `base` and the root, then the request's locale.
+   - Media and `nextGate` read the root, never a locale.
+   - `routes` is read by group, for hreflang alternates, entries by id and a menu's links into another locale.
+   - A translation's derived gate reads its original's locale.
+   - The sitemap and reference conversions read every locale.
+   - A page in another locale keeps its links in its language from a small table of the default locale's paths and groups (`scoped-links.ts`), not from `routes`. Condition 1 forbids reading `routes` whole, and `routes` is keyed by id, not by path.
+4. **Memory.** A locale's parsed view is an entry of the isolate's one 16 MiB cache (`view:<snapshot>:<locale>`), counted by the raw bytes it was parsed from. A locale's packs are not cached raw beside it. A new snapshot's view is rebuilt from the previous view's packs, reading only those it does not share (`scoped-slices.ts`).
+
+The gate ran on workerd with local D1 and R2, each measurement once (`bench/lazy-cold.test.ts`). Numbers are on #762.
+
+At 30k × 3 (63 MB of bodies), the plain run:
+- cold heap 8.94 MB on an en page, 17.26 MB on a de page and 11.70 MB on an fr page;
+- **33.94 MB after one isolate served en, de and fr, over the 32 MB limit;**
+- warm bytes after one edit 0.44 MB (2b: 16.98 MB);
+- no `routes` read on a de or fr page.
+
+At 30k × 3, translated with expiry rules:
+- **cold heap 56.03 MB on a de page, 33.17 MB on an fr page and 71.24 MB after three locales, over the limit.** A de page needs the en view for its originals' dates, and en and de together exceed the cache.
+- warm bytes 0.49 MB;
+- one `routes` read on a de entry page.
+
+At 10k × 1:
+- cold heap 13.86 MB (2b: 13.07 MB);
+- warm bytes 0.43 MB (2b: 0.87 MB);
+- a cold page reads 19 blobs in 3 rounds (2b: 17 in 3).
+
+The PR stays a draft until the coordinator decides on the failed lines.
+
+Consequences:
+- One locale past about 25k entries exceeds the 16 MiB cache; see #762. At 30k × 1 a cold page leaves 38.4 MB of heap, and a render after an edit reads the whole locale again (40.3 MB), because the view is larger than the cache and is never kept.
+- A translated site with expiry rules holds its originals' locale beside the page's locale. At 30k × 3 that does not fit the cache.

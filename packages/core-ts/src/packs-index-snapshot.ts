@@ -12,13 +12,15 @@
  *   `nodes/<hash>.json` for what they lack; its bytes go to the cache and to `rebuilt`, which the
  *   caller writes after the response (`persistIndex`, from `waitUntil`).
  * - **Publish** (`writePublishPacks`): the render groups as 2a writes them, then, once the site is
- *   past {@link INDEX_WRITE_BYTES}, the index groups the published snapshot does not hold under the
- *   same Gᵢ, from the bodies the publish has at hand. Index packs therefore exist before a site
- *   crosses {@link LAZY_BODY_BYTES}.
+ *   past {@link INDEX_WRITE_BYTES}, the index in scopes (#762, `index-scopes-publish.ts`): the
+ *   packs the published snapshot lacks, from the bodies the publish has at hand. Index packs
+ *   therefore exist before a site crosses {@link LAZY_BODY_BYTES}. `writeSnapshotIndex` still writes
+ *   2b's `v: 1` groups, which a pointer without scope cuts is read with.
  */
 import type { NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import { type BundleReadOptions, readSnapshotBundle } from "./bundles.ts";
 import { BLOB_CONCURRENCY, eachLimited } from "./concurrency.ts";
+import { writeScopedIndex } from "./index-scopes-publish.ts";
 import { packRefs, parsePack, readPacks } from "./packs.ts";
 import { indexCacheKey, PackCache, packCache } from "./packs-cache.ts";
 import {
@@ -241,8 +243,8 @@ export async function writeSnapshotIndex(
 
 /**
  * The publish path (`SiteGraphStore.writeSnapshotBundle`): the render groups `live` lacks
- * (`writeBundleAlias`), then, past {@link INDEX_WRITE_BYTES}, the index groups it lacks. Returns
- * the render packs written.
+ * (`writeBundleAlias`), then, past {@link INDEX_WRITE_BYTES}, the index scopes' packs it lacks
+ * (#762). Returns the render packs written.
  */
 export async function writePublishPacks(
   ctx: PackContext,
@@ -257,6 +259,6 @@ export async function writePublishPacks(
     : await snapshotLeaves(ctx.sql, snapshot.id);
   if (!Array.isArray(leaves) || leafBytes(leaves) < INDEX_WRITE_BYTES) return written;
   const since = live === snapshot.id ? undefined : live;
-  await writeSnapshotIndex(ctx, snapshot, { known, loaded, since });
+  await writeScopedIndex(ctx, snapshot, { known, loaded, since });
   return written;
 }

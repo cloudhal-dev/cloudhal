@@ -16,6 +16,12 @@
  * `LAZY_BENCH_N=161`, locales with `LAZY_BENCH_LOCALES=3` (30k over 3 locales is the plan's last
  * size). Each measurement runs once. It prints tables and asserts the gate's limits: the heap and
  * warm-bytes limits only up to 10,000 nodes, where RFC-0059 sets them.
+ *
+ * #762's gate (index scopes per locale) adds, over 3 locales: a cold de page and a cold de entry
+ * page (their heap, and their `routes` reads: a few groups, never all), the heap after one isolate
+ * served en, de and fr, the sitemap, and `LAZY_BENCH_TRANSLATED=1` (every en post translated to de
+ * and fr) with `LAZY_BENCH_EXPIRY=1` (an expiry rule on a non-localized date). With 3 locales the
+ * heap limit holds at 30k (`LAZY_BENCH_SCOPED=1` asserts it at any size).
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -30,6 +36,12 @@ const config = path.join(here, "fixtures/lazy/wrangler.jsonc");
 const ORIGIN = "https://bench.example.test";
 const SIZES = (process.env.LAZY_BENCH_N ?? "161,3000,10000").split(",").map(Number);
 const LOCALES = Number(process.env.LAZY_BENCH_LOCALES ?? "1");
+const TRANSLATED = process.env.LAZY_BENCH_TRANSLATED === "1";
+const EXPIRY = process.env.LAZY_BENCH_EXPIRY === "1";
+/** #762: assert the heap and the warm bytes at every size (the scoped index's gate). */
+const SCOPED = process.env.LAZY_BENCH_SCOPED === "1";
+/** `routes` groups a page in another locale may read (its menu's links, its alternates). */
+const ROUTES_READS = 3;
 const MB = 1024 * 1024;
 /** RFC-0059's success criterion: a cold Site Worker heap of at most 32 MB at 10k posts. */
 const COLD_HEAP_LIMIT = 32 * MB;
@@ -49,6 +61,7 @@ interface Req {
   sql: number;
   edge: number;
   cache: number;
+  scopes: Record<string, number>;
 }
 
 const freePort = () =>
@@ -135,8 +148,146 @@ const prefixes = (r: Req) =>
   Object.entries(r.byPrefix)
     .map(([k, v]) => `${k} ${v}`)
     .join(", ") || "none";
+const scopes = (r: Req) =>
+  Object.entries(r.scopes ?? {})
+    .filter(([k]) => k !== "routesGroups")
+    .map(([k, v]) => `${k} ${v}`)
+    .join(", ") || "none";
 const row = (label: string, r: Req) =>
-  `| ${label} | ${r.gets} (${prefixes(r)}) | ${Math.ceil(Math.max(0, r.gets - (r.byPrefix.pointer ?? 0)) / 6)} | ${r.phases} | ${kb(r.getBytes)} | ${r.sql} | ${r.edge} | ${r.ms.toFixed(1)} ms |`;
+  `| ${label} | ${r.gets} (${prefixes(r)}) | ${scopes(r)} | ${Math.ceil(Math.max(0, r.gets - (r.byPrefix.pointer ?? 0)) / 6)} | ${r.phases} | ${kb(r.getBytes)} | ${r.sql} | ${r.edge} | ${r.ms.toFixed(1)} ms |`;
+const HEAD =
+  "| blob reads (by prefix) | index reads (by scope) | rounds of 6 | phases | bytes read | D1 calls | Cache API | in Worker |\n|---|---|---|---|---|---|---|---|---|";
+
+interface Seeded {
+  siteId: string;
+  nodes: number;
+  bytes: number;
+  lazy: boolean;
+  g: number;
+  gi?: number;
+  scopes?: { base?: number; routes?: number; locales: Record<string, number> };
+  packBytes: number;
+  indexBytes: number;
+}
+
+type Devtools = Awaited<ReturnType<typeof inspector>>;
+
+interface Measured {
+  heaps: Record<string, number>;
+  cold: Record<string, Req>;
+  warmPage: Req;
+  warmEntry: Req;
+  edited: { slug: string; packBytes: number; indexBytes: number };
+  lazy: boolean;
+}
+
+const OTHER_LOCALES = ["de", "fr"].slice(0, Math.max(0, LOCALES - 1));
+
+/**
+ * One fresh isolate: cold heaps over a health request's (a default-locale page, a de page, and
+ * en + de + fr served in turn), each cold request's reads, then the warm render after one edit.
+ */
+async function measure(worker: Worker, devtools: Devtools, site: string): Promise<Measured> {
+  const req = (kind: string, extra = "") =>
+    call<Req>(worker, `/req?site=${site}&kind=${kind}${extra}`);
+  const reset = () => call(worker, "/reset", "POST");
+  /** The heap a step adds over a cold isolate that has resolved once (the health baseline). */
+  const coldHeap = async (step: () => Promise<unknown>) => {
+    await reset();
+    await req("health");
+    const base = await devtools.heap();
+    await step();
+    return (await devtools.heap()) - base;
+  };
+  await call(worker, "/req?site=none&kind=features"); // loads the code, not the data
+  const heaps: Record<string, number> = { boot: await devtools.heap() };
+  const cold: Record<string, Req> = {};
+  heaps.page = await coldHeap(async () => {
+    cold.page = await req("page");
+  });
+  for (const l of OTHER_LOCALES)
+    heaps[`page ${l}`] = await coldHeap(async () => {
+      cold[`page ${l}`] = await req("page", `&locale=${l}`);
+    });
+  if (OTHER_LOCALES.length > 0)
+    heaps["all locales"] = await coldHeap(async () => {
+      for (const l of ["en", ...OTHER_LOCALES]) await req("page", `&locale=${l}`);
+    });
+  for (const kind of ["health", "search", "media", "features", "entry", "rss", "sitemap"]) {
+    await reset();
+    cold[kind] = await req(kind);
+  }
+  for (const l of OTHER_LOCALES) {
+    await reset();
+    cold[`entry ${l}`] = await req("entry", `&locale=${l}`);
+  }
+  // warm after one edit: a cold page fills the cache, then edit, then draw again
+  await reset();
+  await req("page");
+  const edited = await call<Measured["edited"]>(worker, `/edit?site=${site}`, "POST");
+  const warmPage = await req("page");
+  const warmEntry = await req("entry", `&slug=${edited.slug}`);
+  const lazy = (cold.page as Req).out.lazy === true;
+  return { heaps, cold, warmPage, warmEntry, edited, lazy };
+}
+
+function report(n: number, seeded: Seeded, m: Measured) {
+  const warmBytes = m.warmPage.getBytes + m.warmEntry.getBytes;
+  const scoped = seeded.scopes
+    ? `; scopes: base ${seeded.scopes.base}, routes ${seeded.scopes.routes}, ${Object.entries(
+        seeded.scopes.locales,
+      )
+        .map(([l, g]) => `${l} ${g}`)
+        .join(", ")}`
+    : "";
+  const label = `${LOCALES > 1 ? `, ${LOCALES} locales` : ""}${TRANSLATED ? ", translated" : ""}${EXPIRY ? ", expiry rules" : ""}`;
+  console.log(
+    [
+      `\n### N = ${seeded.nodes} nodes (asked ${n})${label}: ${mb(seeded.bytes)} of bodies, ${m.lazy ? "lazy" : "full load"}, G = ${seeded.g}${seeded.gi ? `, Gᵢ = ${seeded.gi}` : ""}${scoped}`,
+      "",
+      `Cold heap over health (inspector, after GC): ${Object.entries(m.heaps)
+        .map(([k, v]) => `${k} **${mb(v)}**`)
+        .join(", ")}. Isolate cache after a cold page ${mb((m.cold.page as Req).cache)}.`,
+      "",
+      `| cold request ${HEAD.slice(1)}`,
+      ...Object.entries(m.cold).map(([k, r]) => row(k, r)),
+      "",
+      `| after one edit (warm isolate) ${HEAD.slice(1)}`,
+      row("page", m.warmPage),
+      row("entry page (edited post)", m.warmEntry),
+      "",
+      `Warm render bytes after one edit: **${mb(warmBytes)}** (2a: ${mb(WARM_2A_BYTES)}). The publish wrote ${kb(m.edited.packBytes)} of render packs and ${kb(m.edited.indexBytes)} of index packs; the first publish ${mb(seeded.packBytes)} and ${mb(seeded.indexBytes)}.`,
+    ].join("\n"),
+  );
+}
+
+function gate(n: number, m: Measured) {
+  const { cold, warmPage, warmEntry } = m;
+  const health = cold.health as Req;
+  for (const r of [...Object.values(cold), warmPage, warmEntry])
+    expect(r.edge).toBeLessThanOrEqual(2);
+  expect(health.gets - (health.byPrefix.pointer ?? 0)).toBe(0);
+  expect((cold.features as Req).gets + (cold.features as Req).sql).toBe(0);
+  expect((cold.search as Req).byPrefix.nodes ?? 0).toBeLessThanOrEqual(1);
+  expect((cold.search as Req).byPrefix.packs ?? 0).toBe(0);
+  expect((cold.search as Req).byPrefix.index ?? 0).toBe(0);
+  if (!m.lazy) return;
+  expect((cold.media as Req).byPrefix.nodes ?? 0).toBe(0);
+  expect((cold.media as Req).byPrefix.packs ?? 0).toBe(0);
+  // #762: a page in another locale reads a few `routes` groups, never the whole scope
+  for (const l of OTHER_LOCALES)
+    for (const r of [cold[`page ${l}`] as Req, cold[`entry ${l}`] as Req]) {
+      const routes = r.scopes.routes ?? 0;
+      expect(routes).toBeLessThanOrEqual(ROUTES_READS);
+      expect(routes).toBeLessThan(r.scopes.routesGroups ?? Number.POSITIVE_INFINITY);
+    }
+  // RFC-0059's criteria are set at 10,000 posts; #762 holds them at 30k over 3 locales
+  if (n <= 10_000 || SCOPED) {
+    for (const [k, v] of Object.entries(m.heaps))
+      if (k !== "boot") expect(v, k).toBeLessThanOrEqual(COLD_HEAP_LIMIT);
+    expect(warmPage.getBytes + warmEntry.getBytes).toBeLessThan(WARM_2A_BYTES / 4);
+  }
+}
 
 describe("index packs and lazy bodies on workerd (RFC-0059 2b gate)", () => {
   const dirs: string[] = [];
@@ -145,90 +296,24 @@ describe("index packs and lazy bodies on workerd (RFC-0059 2b gate)", () => {
   });
 
   for (const n of SIZES)
-    it(`N = ${n}${LOCALES > 1 ? ` over ${LOCALES} locales` : ""}`, async () => {
+    it(`N = ${n}${LOCALES > 1 ? ` over ${LOCALES} locales` : ""}${TRANSLATED ? ", translated" : ""}${EXPIRY ? ", expiry rules" : ""}`, async () => {
       const dir = mkdtempSync(path.join(tmpdir(), "lazy-bench-"));
       dirs.push(dir);
       // Runtime 1 seeds and publishes; runtime 2 is a fresh isolate over the same storage.
       const seeder = await start(dir);
-      const seeded = await call<{
-        siteId: string;
-        nodes: number;
-        bytes: number;
-        lazy: boolean;
-        g: number;
-        gi?: number;
-        packBytes: number;
-        indexBytes: number;
-      }>(seeder, `/seed?n=${n}&locales=${LOCALES}`, "POST");
+      const seeded = await call<Seeded>(
+        seeder,
+        `/seed?n=${n}&locales=${LOCALES}&translated=${TRANSLATED ? 1 : 0}&expiry=${EXPIRY ? 1 : 0}`,
+        "POST",
+      );
       await seeder.dispose();
 
       const worker = await start(dir);
       const devtools = await inspector(worker);
-      const site = seeded.siteId;
-      const req = (kind: string, extra = "") =>
-        call<Req>(worker, `/req?site=${site}&kind=${kind}${extra}`);
-      const reset = () => call(worker, "/reset", "POST");
       try {
-        await call(worker, "/req?site=none&kind=features"); // loads the code, not the data
-        const boot = await devtools.heap();
-        const health = await req("health");
-        const healthHeap = await devtools.heap();
-        const page = await req("page");
-        const pageHeap = await devtools.heap();
-        const cold: Record<string, Req> = { health, page };
-        for (const kind of ["search", "media", "features", "entry", "rss"]) {
-          await reset();
-          cold[kind] = await req(kind);
-        }
-        // warm after one edit: a cold page fills the cache, then edit, then draw again
-        await reset();
-        await req("page");
-        const edited = await call<{ slug: string; packBytes: number; indexBytes: number }>(
-          worker,
-          `/edit?site=${site}`,
-          "POST",
-        );
-        const warmPage = await req("page");
-        const warmEntry = await req("entry", `&slug=${edited.slug}`);
-        const warmBytes = warmPage.getBytes + warmEntry.getBytes;
-
-        const lazy = (cold.page as Req).out.lazy === true;
-        console.log(
-          [
-            `\n### N = ${seeded.nodes} nodes${LOCALES > 1 ? `, ${LOCALES} locales` : ""}: ${mb(seeded.bytes)} of bodies, ${lazy ? "lazy" : "full load"}, G = ${seeded.g}${seeded.gi ? `, Gᵢ = ${seeded.gi}` : ""}`,
-            "",
-            `Heap (inspector, after GC): boot ${mb(boot)}, after health ${mb(healthHeap)}, after a cold page ${mb(pageHeap)}; **cold heap ${mb(pageHeap - healthHeap)}** over health. Isolate cache ${mb((cold.page as Req).cache)}.`,
-            "",
-            "| cold request | blob reads (by prefix) | rounds of 6 | phases | bytes read | D1 calls | Cache API | in Worker |",
-            "|---|---|---|---|---|---|---|---|",
-            ...Object.entries(cold).map(([k, r]) => row(k, r)),
-            "",
-            "| after one edit (warm isolate) | blob reads (by prefix) | rounds of 6 | phases | bytes read | D1 calls | Cache API | in Worker |",
-            "|---|---|---|---|---|---|---|---|",
-            row("page", warmPage),
-            row("entry page (edited post)", warmEntry),
-            "",
-            `Warm render bytes after one edit: **${mb(warmBytes)}** (2a: ${mb(WARM_2A_BYTES)}). The publish wrote ${kb(edited.packBytes)} of render packs and ${kb(edited.indexBytes)} of index packs; the first publish ${mb(seeded.packBytes)} and ${mb(seeded.indexBytes)}.`,
-          ].join("\n"),
-        );
-        // the gate
-        for (const r of [...Object.values(cold), warmPage, warmEntry])
-          expect(r.edge).toBeLessThanOrEqual(2);
-        expect(health.gets - (health.byPrefix.pointer ?? 0)).toBe(0);
-        expect((cold.features as Req).gets + (cold.features as Req).sql).toBe(0);
-        expect((cold.search as Req).byPrefix.nodes ?? 0).toBeLessThanOrEqual(1);
-        expect((cold.search as Req).byPrefix.packs ?? 0).toBe(0);
-        expect((cold.search as Req).byPrefix.index ?? 0).toBe(0);
-        if (lazy) {
-          expect((cold.media as Req).byPrefix.nodes ?? 0).toBe(0);
-          expect((cold.media as Req).byPrefix.packs ?? 0).toBe(0);
-          // RFC-0059's criteria are set at 10,000 posts; past it the index alone outgrows the
-          // isolate's cache (30k over 3 locales: 20 MB of index, #675), measured but not gated
-          if (n <= 10_000) {
-            expect(pageHeap - healthHeap).toBeLessThanOrEqual(COLD_HEAP_LIMIT);
-            expect(warmBytes).toBeLessThan(WARM_2A_BYTES / 4);
-          }
-        }
+        const m = await measure(worker, devtools, seeded.siteId);
+        report(n, seeded, m);
+        gate(n, m);
       } finally {
         devtools.close();
         await worker.dispose();
