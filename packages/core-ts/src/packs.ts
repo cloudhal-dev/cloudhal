@@ -1,29 +1,34 @@
 /**
- * Render packs (RFC-0059 §2, phase 2a, #674; ADR-0060 decision 4): the bodies a renderer loads,
- * one object per leaf bucket of a snapshot's ref tree, so a one-node publish writes one pack.
+ * Render packs (RFC-0059 §2, phase 2a, #674; ADR-0060 decision 4 as amended on 2026-12-12): the
+ * bodies a renderer loads, one object per pack group of a snapshot's leaf buckets
+ * (`packs-layout.ts`), so a small site loads in one read and a one-node publish writes one group.
  *
- * `packs/<siteId>/<leafHash>.json` is
- * `{"v":1,"bucket":h,"kinds":[…],"refs":[[id,kind,rev,hash],…],"bodies":[…]}`: the leaf's refs
- * of the {@link PACK_KINDS} kinds. Every leaf gets a pack, an empty one included, so a reader
- * never needs the leaf's refs to tell "nothing to load" from "missing".
- * A pack is keyed by its bucket's content hash, so every snapshot holding the bucket shares it. It
- * is a cache: `nodes/<hash>.json` stays the source of truth, and a pack whose `v`, `bucket` or
- * `kinds` does not match, or that is unreadable, counts as missing.
+ * `packs/<siteId>/<packId>.json` is
+ * `{"v":2,"id":…,"leaves":[leafHash,…],"kinds":[…],"refs":[[id,kind,rev,hash],…],"bodies":[…]}`:
+ * the group's refs of the {@link PACK_KINDS} kinds. The pack id is the hash of its leaf hashes,
+ * so every snapshot holding the same leaves shares the pack. A pack is a cache: `nodes/<hash>.json`
+ * stays the source of truth, and a pack whose `v`, `id`, `leaves` or `kinds` does not match, or
+ * that is unreadable, counts as missing. Reads go through the isolate's `packCache`.
  *
- * This module is the format and the blob I/O; which leaves a snapshot has, the per-bucket fallback
- * and the publish-time skip are `packs-snapshot.ts`. Old position-cut bundles (`bundles.ts`) are
- * still read for rows without a tree, never written.
+ * Which leaves a snapshot has, the fallback for a missing group and the publish-time skip are
+ * `packs-snapshot.ts`. Old position-cut bundles (`bundles.ts`) are still read for rows without a
+ * tree, never written.
  */
 import type { NodeRef } from "@cloudhal/core-contracts";
 import type { BlobStore } from "@cloudhal/storage";
 import { BundleBudgetError, type BundleReadOptions } from "./bundles.ts";
 import { BLOB_CONCURRENCY, eachLimited } from "./concurrency.ts";
+import { type PackCache, packCache } from "./packs-cache.ts";
+import { MAX_PACK_GROUPS, type PackGroup, type PackLeaf } from "./packs-layout.ts";
 import type { TreeRef } from "./snapshot-tree.ts";
+
+export { PACK_CACHE_BYTES, PackCache, packCache } from "./packs-cache.ts";
+export * from "./packs-layout.ts";
 
 /** Where packs live; the sweep (RFC-0059 §4, phase 3a) collects them, not a lifecycle rule. */
 export const PACK_PREFIX = "packs/";
 /** The pack format; a reader ignores packs of another version. */
-export const PACK_VERSION = 1;
+export const PACK_VERSION = 2;
 /** The node kinds a snapshot renderer loads, and so the kinds a pack holds (#642). */
 export const PACK_KINDS: ReadonlySet<NodeRef["kind"]> = new Set<NodeRef["kind"]>([
   "site",
@@ -41,33 +46,26 @@ const KINDS_TEXT = JSON.stringify([...PACK_KINDS].sort());
 const ID = /^[a-z]+_[A-Za-z0-9]{6,32}$/;
 const HASH = /^[0-9a-f]{64}$/;
 
-/** The key of the pack of leaf bucket `bucketHash`; only validated parts reach it. */
-export function packKey(siteId: string, bucketHash: string): string {
-  if (!ID.test(siteId) || !HASH.test(bucketHash))
-    throw new Error(`invalid pack key parts: ${siteId} ${bucketHash}`);
-  return `${PACK_PREFIX}${siteId}/${bucketHash}.json`;
+/** The key of pack `packId`; only validated parts reach it. */
+export function packKey(siteId: string, packId: string): string {
+  if (!ID.test(siteId) || !HASH.test(packId))
+    throw new Error(`invalid pack key parts: ${siteId} ${packId}`);
+  return `${PACK_PREFIX}${siteId}/${packId}.json`;
 }
 
-/** At most this many pack reads for a snapshot of `nodes` refs (one per non-empty leaf). */
-export const packReads = (nodes: number): number => Math.min(256, nodes);
+/** At most this many pack reads for a snapshot of `nodes` refs (one per group, ≤ 256). */
+export const packReads = (nodes: number): number => Math.min(MAX_PACK_GROUPS, nodes);
 
-/** A leaf bucket of a snapshot's tree: its key, hash and number of refs (every kind). */
-export interface PackLeaf {
-  readonly key: string;
-  readonly hash: string;
-  readonly count: number;
-}
-
-/** A leaf with its refs, to write its pack. */
+/** A group with its leaves' refs, to write its pack. */
 export interface PackSource {
-  readonly hash: string;
-  readonly refs: readonly TreeRef[];
+  readonly id: string;
+  readonly leaves: readonly { readonly hash: string; readonly refs: readonly TreeRef[] }[];
 }
 
 export interface PackRead {
   /** Bodies by node hash (or what `keep` kept of them). */
   readonly bodies: Map<string, unknown>;
-  /** Leaves whose pack is absent or does not match, in key order. */
+  /** The leaves of every group whose pack is absent or does not match, in key order. */
   readonly missing: readonly PackLeaf[];
 }
 
@@ -83,21 +81,27 @@ const isPackRef = (r: unknown): r is readonly [string, NodeRef["kind"], number, 
   typeof r[3] === "string" &&
   HASH.test(r[3]);
 
-/** The pack's refs and bodies, or undefined unless it is a well-formed pack of `bucket`. */
+const sameLeaves = (a: unknown, group: PackGroup): boolean =>
+  Array.isArray(a) &&
+  a.length === group.leaves.length &&
+  group.leaves.every((l, i) => a[i] === l.hash);
+
+/** The pack's refs and bodies, or undefined unless it is a well-formed pack of `group`. */
 function parsePack(
   bytes: Uint8Array,
-  bucket: string,
+  group: PackGroup,
 ): { refs: NodeRef[]; bodies: unknown[] } | undefined {
-  let parsed: { v?: unknown; bucket?: unknown; kinds?: unknown; refs?: unknown; bodies?: unknown };
+  let parsed: Record<string, unknown>;
   try {
-    parsed = JSON.parse(new TextDecoder().decode(bytes)) as typeof parsed;
+    parsed = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
   } catch {
     return undefined;
   }
   const { refs, bodies } = parsed;
   if (
     parsed.v !== PACK_VERSION ||
-    parsed.bucket !== bucket ||
+    parsed.id !== group.id ||
+    !sameLeaves(parsed.leaves, group) ||
     JSON.stringify(parsed.kinds) !== KINDS_TEXT ||
     !Array.isArray(refs) ||
     !Array.isArray(bodies) ||
@@ -108,38 +112,50 @@ function parsePack(
   return { refs: refs.map(toRef), bodies };
 }
 
+/** A pack's bytes from the cache, else the blob store (undefined: absent or unreadable). */
+async function packBytes(
+  blobs: BlobStore,
+  key: string,
+  id: string,
+  cache: PackCache,
+): Promise<{ bytes: Uint8Array; cached: boolean } | undefined> {
+  const hit = cache.get(id);
+  if (hit) return { bytes: hit, cached: true };
+  const bytes = await blobs.get(key).catch(() => undefined);
+  return bytes ? { bytes, cached: false } : undefined;
+}
+
 /**
- * Reads the packs of `leaves`, `BLOB_CONCURRENCY` at a time. `maxNodes` is checked against the
- * leaves' ref counts before any read, `maxBytes` (with `spent`) before each pack is parsed; both
- * throw `BundleBudgetError`. A missing, unreadable or mismatching pack is reported in `missing`.
+ * Reads the packs of `groups`, `BLOB_CONCURRENCY` at a time, through `cache`. `maxNodes` is
+ * checked against the leaves' ref counts before any read, `maxBytes` (with `spent`, cached packs
+ * included) before each pack is parsed; both throw `BundleBudgetError`. The leaves of a missing,
+ * unreadable or mismatching pack are reported in `missing`.
  */
 export async function readPacks(
   blobs: BlobStore,
   siteId: string,
-  leaves: readonly PackLeaf[],
-  options: BundleReadOptions = {},
+  groups: readonly PackGroup[],
+  options: BundleReadOptions & { cache?: PackCache | undefined } = {},
 ): Promise<PackRead> {
   const { maxBytes, maxNodes, keep } = options;
+  const cache = options.cache ?? packCache;
   const spent = options.spent ?? { bytes: 0 };
-  const total = leaves.reduce((n, l) => n + l.count, 0);
+  const total = groups.reduce((n, g) => n + g.leaves.reduce((m, l) => m + l.count, 0), 0);
   if (maxNodes !== undefined && total > maxNodes)
     throw new BundleBudgetError(`${total} nodes (more than ${maxNodes})`);
   const bodies = new Map<string, unknown>();
   const missing: PackLeaf[] = [];
-  await eachLimited(leaves, BLOB_CONCURRENCY, async (leaf) => {
-    const bytes = await blobs.get(packKey(siteId, leaf.hash)).catch(() => undefined);
-    if (!bytes) {
-      missing.push(leaf);
-      return;
-    }
-    spent.bytes += bytes.byteLength;
+  await eachLimited(groups, BLOB_CONCURRENCY, async (group) => {
+    const got = await packBytes(blobs, packKey(siteId, group.id), group.id, cache);
+    spent.bytes += got?.bytes.byteLength ?? 0;
     if (maxBytes !== undefined && spent.bytes > maxBytes)
       throw new BundleBudgetError(`more than ${maxBytes} bytes of bodies`);
-    const pack = parsePack(bytes, leaf.hash);
-    if (!pack) {
-      missing.push(leaf);
+    const pack = got && parsePack(got.bytes, group);
+    if (!got || !pack) {
+      missing.push(...group.leaves);
       return;
     }
+    if (!got.cached) cache.set(group.id, got.bytes);
     for (const [i, ref] of pack.refs.entries()) {
       const kept = keep ? keep(pack.bodies[i], ref) : pack.bodies[i];
       if (kept !== undefined) bodies.set(ref.hash, kept);
@@ -161,12 +177,16 @@ export async function writePacks(
 ): Promise<number> {
   const encoder = new TextEncoder();
   await eachLimited(sources, BLOB_CONCURRENCY, async (source) => {
-    const refs = source.refs.filter((r) => PACK_KINDS.has(r[1])).map((r) => toRef(r));
+    const refs = source.leaves
+      .flatMap((l) => l.refs)
+      .filter((r) => PACK_KINDS.has(r[1]))
+      .map((r) => toRef(r));
     const texts: string[] = [];
     for (const ref of refs) texts.push(await body(ref));
+    const head = `{"v":${PACK_VERSION},"id":${JSON.stringify(source.id)},"leaves":${JSON.stringify(source.leaves.map((l) => l.hash))},"kinds":${KINDS_TEXT}`;
     const refsText = JSON.stringify(refs.map((r) => [r.id, r.kind, r.rev, r.hash]));
-    const text = `{"v":${PACK_VERSION},"bucket":${JSON.stringify(source.hash)},"kinds":${KINDS_TEXT},"refs":${refsText},"bodies":[${texts.join(",")}]}`;
-    await blobs.put(packKey(siteId, source.hash), encoder.encode(text), {
+    const text = `${head},"refs":${refsText},"bodies":[${texts.join(",")}]}`;
+    await blobs.put(packKey(siteId, source.id), encoder.encode(text), {
       contentType: "application/json",
     });
   });

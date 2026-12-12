@@ -393,26 +393,25 @@ describe("planCachePurge: the referrer closure (RFC-0045 §2)", () => {
 
   it("a discarded partial bundle's bytes do not count against the byte budget", async () => {
     const { hall, event } = await world();
-    const packBytes = async () => {
-      const out = new Map<string, number>();
-      for (const key of await store.blobs.list(`packs/${site.id}/`))
-        out.set(key, (await store.blobs.get(key))?.byteLength ?? 0);
-      return out;
-    };
-    const before = await packBytes();
-    const fromBytes = [...before.values()].reduce((n, b) => n + b, 0);
+    const packKeys = async () => new Set(await store.blobs.list(`packs/${site.id}/`));
+    const before = await packKeys();
+    // the bytes of `from`'s own packs, as a read counts them
+    const from = (await store.getSnapshot(
+      (
+        await fresh()
+      ).publishedSnapshotId as string,
+    )) as SnapshotV1;
+    const counted = { bytes: 0 };
+    await store.readSnapshotPacks(from, { spent: counted });
+    const fromBytes = counted.bytes;
     await edit(hall, { title: "Great hall" });
     const to = await snap("publish");
-    // RFC-0059 2a: \`to\`'s new packs are replaced by mismatching ones. \`to\`'s read (its shared
-    // packs plus the junk) fits the budget alone, and so does \`from\`'s, but not both together.
-    const fresh = [...(await packBytes()).keys()].filter((k) => !before.has(k));
-    expect(fresh.length).toBeGreaterThan(0);
-    const junk = JSON.stringify({
-      v: 1,
-      bucket: "0",
-      pad: "x".repeat(Math.floor(fromBytes * 0.2)),
-    });
-    for (const key of fresh) await store.blobs.put(key, new TextEncoder().encode(junk));
+    // RFC-0059 2a: `to`'s new packs are replaced by mismatching ones. `to`'s read (any packs it
+    // shares with `from`, plus the junk) fits the budget alone, and so does `from`'s, but not both.
+    const added = [...(await packKeys())].filter((k) => !before.has(k));
+    expect(added.length).toBeGreaterThan(0);
+    const junk = JSON.stringify({ v: 2, pad: "x".repeat(Math.floor(fromBytes * 0.6)) });
+    for (const key of added) await store.blobs.put(key, new TextEncoder().encode(junk));
     const tags = await tagsOf(await point(to.id), { maxBodyBytes: Math.floor(fromBytes * 1.5) });
     expect(tags.has(node(event))).toBe(true);
   });

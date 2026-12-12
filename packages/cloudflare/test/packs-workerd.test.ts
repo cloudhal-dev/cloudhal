@@ -1,9 +1,9 @@
 /**
- * RFC-0059 2a (#674) on real workerd (wrangler's test harness, local D1 and R2): the first publish
- * writes one pack per leaf bucket and no `bundles/` object; a publish after a one-entry edit writes
- * only the packs of the buckets that changed (the entry's, and the site node's, whose
- * `publishedSnapshotId` every publish moves, unless the two share a bucket); a rollback writes no
- * pack; and the published snapshot reads back complete.
+ * RFC-0059 2a (#674, pack groups as amended 2026-12-12) on real workerd (wrangler's test harness,
+ * local D1 and R2): the first publish writes one pack per group and no `bundles/` object; a
+ * publish after a one-entry edit writes only the changed groups (the edited node's and the site
+ * node's, whose `publishedSnapshotId` every publish moves, unless the two share a group); a
+ * rollback writes no pack; and the published snapshot reads back complete.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,10 +45,13 @@ describe("render packs on workerd (RFC-0059 2a)", () => {
   const keysOf = (siteId: string, hashes: string[]) =>
     hashes.map((h) => `packs/${siteId}/${h}.json`).sort();
 
-  it("writes packs only for changed buckets, none on rollback, never a bundle", async () => {
+  it("writes packs only for changed groups, none on rollback, never a bundle", async () => {
     const first = await call<Published & { siteId: string }>("/seed");
     const site = first.siteId;
-    expect(packs(first)).toEqual(keysOf(site, first.changed));
+    expect(first.changed.length).toBeGreaterThan(1);
+    expect(packs(first).filter((k) => !k.endsWith("/groups.json"))).toEqual(
+      keysOf(site, first.changed),
+    );
     expect(first.puts.filter((k) => k.startsWith("bundles/"))).toEqual([]);
 
     const edit = await call<Published>(`/edit?site=${site}`);

@@ -2,6 +2,7 @@
 
 - Status: Accepted (2026-12-11, with RFC-0059 and every open question's recommended answer).
 - Date: 2026-12-11
+- Amendment (2026-12-12, [#674](https://github.com/cloudhal-dev/cloudhal/issues/674)): render packs are pack groups sized by the site, read through a per-isolate cache (below).
 - Related:
   - [RFC-0059](../rfcs/0059-snapshot-trees-and-retention.md) (this decision's design); #646, #638 (the report and its phase 0, #640–#645).
   - Amends ADR-0024 (render bundles become packs keyed by bucket) and ADR-0041 (archive format `@2`); closes RFC-0004 §4.5 (retention).
@@ -90,3 +91,30 @@ Phase 0 (#640–#645) removed most of the CPU cost of a write, but not these lim
   - The sweep deletes bytes. Grace, leases, roots (approvals and releases included) and, in phase 4, point-in-time recovery guard it.
   - The dirty set can drift from the working copy. The reconcile heals it.
   - Phase 4's costs are unmeasured. #638's harness on workerd gates it.
+
+### Amendment (2026-12-12, #674): pack groups sized by the site, a per-isolate pack cache
+Phase 2a's gate (#674) measured one pack per leaf bucket on workerd: a cold load went from 1 read to 115 at 161 nodes (1 round of six reads to 20), and from 12 to 256 at 3,000 nodes (2 rounds to 43). A render after an edit read every pack again. The PM decided:
+
+1. **Pack groups replace one pack per bucket.** A pack holds a fixed key range of leaf buckets.
+   - G, the number of groups, is a power of two in 1…256: `clamp(nextPow2(ceil(bytes / TARGET)), 1, 256)`, where `bytes` is the tree's total body bytes (the manifest's `bytes`, so no body is read).
+   - A bucket's group is the top log2(G) bits of its key's first byte.
+   - A pack's id is the SHA-256 of its group's leaf hashes in key order. Packs stay content-addressed: every snapshot holding the same leaves in a group shares the pack.
+   - The pack is `packs/<siteId>/<packId>.json`, format `v: 2`: the id, the leaf hashes, the kinds, the refs and the bodies.
+   - Code: `packages/core-ts/src/packs-layout.ts`, `packs.ts` and `packs-snapshot.ts`.
+2. **TARGET is 512 KiB** (`PACK_TARGET_BYTES`). It was measured against 256 KiB on workerd, with each measurement run once (#674):
+   - **Cold rounds.** 512 KiB gives 1 round at 161 nodes (G = 1), 3 at 3,000 (G = 16) and 11 at 10,000 (G = 64). 256 KiB gives 1, 6 and 22. Bundles take 1, 2 and 7.
+   - **Write bytes.** A publish after one edit writes 358 KB, 881 KB and 777 KB with 512 KiB, and 357 KB, 374 KB and 383 KB with 256 KiB. Bundles write 342 KB, 6.6 MB and 22 MB.
+   - **The choice.** 512 KiB keeps a 3,000-node site within 1.5× of the bundles' rounds. 256 KiB would halve the write but double the reads, and the reads are what a visitor waits for.
+3. **Hysteresis.** G changes only when the bytes leave [0.5×, 2×] of the size G was picked at. A new G writes every group, then moves the pointer.
+   - G and the size it was picked at live in `packs/<siteId>/groups.json`. A reader fetches it beside its D1 read of the tree, so it costs no round of its own.
+   - Without a pointer, G follows the bytes. A rollback reads under the current G, and a group it lacks is read node by node and written back.
+4. **A per-isolate LRU of packs keyed by pack id, at most 16 MiB** (`PACK_CACHE_BYTES`, `packs-cache.ts`). It holds the raw bytes, never parsed bodies:
+   - each load parses its own copy, so no object is shared between two snapshots' views;
+   - the cap is the heap the cache holds, half of RFC-0059's 32 MB cold heap at 10k posts;
+   - cached packs count against the load budget like fetched ones.
+
+   With the cache, a render after one edit fetches only the changed groups: 881 KB instead of 6.8 MB at 3,000 nodes. At 10,000 nodes (22 MB of bodies) the cache cannot hold the site and a render reads every pack again; that is phase 2b's case (above 8 MB of loaded bodies).
+5. **The site node stays in packs.**
+   - The renderer must show the snapshot's own site: a rollback or a scheduled snapshot shows its site settings, not the working copy's. And the Site Worker never reads working-copy tables (RFC-0059 invariant 1).
+   - Taking the site node out of a pack's id would need the site bucket's refs on every read.
+   - So every publish also writes the site node's group, because the site node's `publishedSnapshotId` moves. #674's criterion reads "a publish after a one-node edit writes only the changed groups (the edited node's and the site node's)": one group when both share it, as at G = 1.

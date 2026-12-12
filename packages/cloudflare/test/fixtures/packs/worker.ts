@@ -1,10 +1,19 @@
 /**
- * Test-only Worker for RFC-0059 2a (#674) on workerd, with D1 and R2: publishes a starter site,
- * then a one-entry edit, then a rollback, and reports which keys each step wrote and the leaves
- * whose bucket changed. `GET /load` reads the published snapshot's packs through a fresh store.
+ * Test-only Worker for RFC-0059 2a (#674, pack groups) on workerd, with D1 and R2: publishes a
+ * starter site cut into 16 groups (as a larger site would be), then a one-entry edit, then a
+ * rollback, and reports which keys each step wrote and the pack ids that changed. `GET /load`
+ * reads the published snapshot's packs through a fresh store and an empty cache.
  */
 import type { ContentEntry, Site } from "@cloudhal/core-contracts";
-import { SiteGraphStore, seedStarterSite, snapshotLeaves } from "@cloudhal/core-ts";
+import {
+  packCache,
+  packGroups,
+  readLayout,
+  SiteGraphStore,
+  seedStarterSite,
+  snapshotLeaves,
+  writeLayout,
+} from "@cloudhal/core-ts";
 import { type BlobStore, migrate, migrations } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
@@ -35,10 +44,16 @@ function storeOf(env: Env) {
   return { sql, puts, store: new SiteGraphStore({ sql, blobs }) };
 }
 
-async function leafHashes(sql: D1Driver, id: string): Promise<string[]> {
+async function leavesOf(sql: D1Driver, id: string) {
   const leaves = await snapshotLeaves(sql, id);
   if (!Array.isArray(leaves)) throw new Error(`snapshot ${id} has no tree`);
-  return leaves.map((l) => l.hash);
+  return leaves;
+}
+
+/** Snapshot `id`'s pack ids under the site's layout. */
+async function packIds(env: Env, sql: D1Driver, siteId: string, id: string): Promise<string[]> {
+  const g = (await readLayout(new R2BlobStore(env.BLOBS), siteId))?.g ?? 1;
+  return (await packGroups(await leavesOf(sql, id), g)).map((p) => p.id);
 }
 
 async function publish(env: Env, siteId: string, change?: (s: SiteGraphStore) => Promise<void>) {
@@ -47,8 +62,8 @@ async function publish(env: Env, siteId: string, change?: (s: SiteGraphStore) =>
   await change?.(store);
   const snap = await store.createSnapshot(siteId, { actor, reason: "publish" });
   await store.publish((await store.getSite(siteId)) as Site, snap.id);
-  const old = new Set(before ? await leafHashes(sql, before) : []);
-  const changed = (await leafHashes(sql, snap.id)).filter((h) => !old.has(h));
+  const old = new Set(before ? await packIds(env, sql, siteId, before) : []);
+  const changed = (await packIds(env, sql, siteId, snap.id)).filter((h) => !old.has(h));
   return { snapshotId: snap.id, puts, changed };
 }
 
@@ -57,6 +72,9 @@ const routes: Record<string, (env: Env, url: URL) => Promise<unknown>> = {
     const { sql, store } = storeOf(env);
     await migrate(sql, migrations);
     const site = await seedStarterSite(store, { name: "Packs", slug: `packs-${Date.now()}` });
+    const probe = await store.createSnapshot(site.id, { actor, reason: "manual" });
+    const bytes = (await leavesOf(sql, probe.id)).reduce((n, l) => n + l.bytes, 0);
+    await writeLayout(new R2BlobStore(env.BLOBS), site.id, { g: 16, bytes });
     return { siteId: site.id, ...(await publish(env, site.id)) };
   },
   "/edit": (env, url) =>
@@ -72,6 +90,7 @@ const routes: Record<string, (env: Env, url: URL) => Promise<unknown>> = {
     return { puts };
   },
   "/load": async (env, url) => {
+    packCache.clear();
     const { store } = storeOf(env);
     const site = (await store.getSite(url.searchParams.get("site") ?? "")) as Site;
     const read = await store.readSnapshotPacks({

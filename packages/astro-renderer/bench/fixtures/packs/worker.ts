@@ -4,15 +4,19 @@
  *
  * - `POST /seed?n=` migrates, seeds a starter site, adds published posts up to `n` nodes,
  *   publishes, and writes the old bundle beside the packs (as 0.15 did at publish).
- * - `POST /edit?site=` retitles one post and publishes: packs written, and the old bundle the
- *   previous code would have written, by bytes.
- * - `GET /load?site=&mode=packs|bundles` loads the published snapshot's bodies through a fresh
- *   store: `packs` as the renderer does now (`readSnapshotPacks`, `fill`), `bundles` as it did
- *   before (`readSnapshotBundle` of `bundles.ts`). Counts blob reads, bytes and D1 calls.
+ * - `POST /edit?site=` loads the packs cold (filling the isolate's cache), retitles one post and
+ *   publishes (packs written, and the old bundle the previous code would have written, by
+ *   bytes), then loads again in the same request: bundles, and packs through the cache.
+ * - `GET /load?site=&mode=packs|bundles[&cold=1]` loads the published snapshot's bodies through a
+ *   fresh store: `packs` as the renderer does now (`readSnapshotPacks`, `fill`, through the
+ *   isolate's pack cache, emptied first with `cold=1`), `bundles` as it did before
+ *   (`readSnapshotBundle` of `bundles.ts`). Counts blob reads, bytes and D1 calls.
  * - `GET /render?site=` is a first render through `SnapshotSource` (packs), for context.
  */
 import type { ContentEntry, Site } from "@cloudhal/core-contracts";
 import {
+  packCache,
+  readLayout,
   readSnapshotBundle as readOldBundle,
   SiteGraphStore,
   seedStarterSite,
@@ -139,17 +143,8 @@ async function seed(env: Env, url: URL): Promise<Response> {
   return Response.json({ siteId: site.id, ...(await publish(env, site.id)) });
 }
 
-async function edit(env: Env, url: URL): Promise<Response> {
-  const siteId = url.searchParams.get("site") ?? "";
-  const store = storeOf(env, zero()).store;
-  const post = (await store.listContentEntries(siteId, "posts"))[0] as ContentEntry;
-  await store.updateContentEntry({ ...post, title: `${post.title} (edited)` });
-  return Response.json(await publish(env, siteId));
-}
-
-async function load(env: Env, url: URL): Promise<Response> {
-  const siteId = url.searchParams.get("site") ?? "";
-  const mode = url.searchParams.get("mode");
+async function loadOnce(env: Env, siteId: string, mode: string, cold: boolean) {
+  if (cold) packCache.clear();
   const c = zero();
   const { blobs, store } = storeOf(env, c);
   const t0 = performance.now();
@@ -166,7 +161,34 @@ async function load(env: Env, url: URL): Promise<Response> {
     missing = read.missing.length;
   }
   const ms = performance.now() - t0;
-  return Response.json({ mode, bodies, missing, ms, ...c });
+  // read uncounted: not part of the load
+  const g =
+    mode === "bundles" ? undefined : (await readLayout(new R2BlobStore(env.BLOBS), siteId))?.g;
+  return { mode, bodies, missing, ms, g, cache: packCache.bytes, ...c };
+}
+
+/**
+ * In one request (one isolate, so one cache): a cold pack load, then one post retitled and
+ * published, then the loads after it: bundles, and packs through the cache the first load filled.
+ */
+async function edit(env: Env, url: URL): Promise<Response> {
+  const siteId = url.searchParams.get("site") ?? "";
+  await loadOnce(env, siteId, "packs", true);
+  const store = storeOf(env, zero()).store;
+  const post = (await store.listContentEntries(siteId, "posts"))[0] as ContentEntry;
+  await store.updateContentEntry({ ...post, title: `${post.title} (edited)` });
+  const published = await publish(env, siteId);
+  const after = [
+    await loadOnce(env, siteId, "bundles", false),
+    await loadOnce(env, siteId, "packs", false),
+  ];
+  return Response.json({ ...published, after });
+}
+
+async function load(env: Env, url: URL): Promise<Response> {
+  const siteId = url.searchParams.get("site") ?? "";
+  const mode = url.searchParams.get("mode") ?? "packs";
+  return Response.json(await loadOnce(env, siteId, mode, url.searchParams.get("cold") === "1"));
 }
 
 async function render(env: Env, url: URL): Promise<Response> {

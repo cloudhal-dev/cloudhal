@@ -1,8 +1,10 @@
 /**
  * RFC-0059 2a's merge gate (#674): the first load of a published snapshot's bodies on workerd
  * (wrangler's test harness, local D1 and R2), from old bundles (one object per 256 nodes) and from
- * render packs (one object per leaf bucket, ≤ 256), at N = 161 and N = 3,000 nodes; then the same
- * after one entry edit, with the bytes each publish writes.
+ * render packs (one object per pack group, G by the site's size), at N = 161, 3,000 and 10,000
+ * nodes; then a load after one entry edit (bundles again, packs through the isolate's cache),
+ * with the bytes each publish writes. The pack layout's pointer is read beside the D1 tree read,
+ * so the rounds count pack reads only.
  *
  * Not part of `pnpm test`: `pnpm --filter @cloudhal/astro-renderer bench:packs`, or one size with
  * `PACKS_BENCH_N=161`. Each measurement runs once. Local R2 has no network latency, so the time is
@@ -17,10 +19,11 @@ import { createTestHarness } from "wrangler";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "fixtures/packs");
 const ORIGIN = "https://bench.example.test";
-const SIZES = (process.env.PACKS_BENCH_N ?? "161,3000").split(",").map(Number);
+const SIZES = (process.env.PACKS_BENCH_N ?? "161,3000,10000").split(",").map(Number);
 
 interface Load {
   mode: string;
+  g?: number;
   bodies: number;
   missing: number;
   ms: number;
@@ -57,19 +60,25 @@ describe("render packs: cold start on workerd (RFC-0059 2a gate)", () => {
   };
   const timed = async (site: string, mode: string) => {
     const t0 = performance.now();
-    const load = await call<Load>(`/load?site=${site}&mode=${mode}`);
-    return { ...load, wall: performance.now() - t0, rounds: Math.ceil(load.gets / 6) };
+    const load = await call<Load>(`/load?site=${site}&mode=${mode}&cold=1`);
+    // packs: the pointer read overlaps the D1 tree read, so rounds count the pack reads
+    const reads = mode === "packs" ? load.gets - 1 : load.gets;
+    return { ...load, wall: performance.now() - t0, rounds: Math.ceil(reads / 6) };
   };
   const row = (label: string, l: Awaited<ReturnType<typeof timed>>) =>
-    `| ${label} | ${l.mode} | ${l.gets} | ${l.rounds} | ${(l.getBytes / 1024).toFixed(1)} KB | ${l.sql} | ${l.ms.toFixed(1)} ms | ${l.wall.toFixed(1)} ms |`;
+    `| ${label} | ${l.mode}${l.g ? ` (G=${l.g})` : ""} | ${l.gets} | ${l.rounds} | ${(l.getBytes / 1024).toFixed(1)} KB | ${l.sql} | ${l.ms.toFixed(1)} ms | ${Number.isNaN(l.wall) ? "in /edit" : `${l.wall.toFixed(1)} ms`} |`;
 
   for (const n of SIZES)
     it(`N = ${n}`, async () => {
       const seeded = await call<Publish & { siteId: string }>(`/seed?n=${n}`, "POST");
       await call(`/render?site=${seeded.siteId}`); // warms the isolate's code, not the data
       const cold = [await timed(seeded.siteId, "bundles"), await timed(seeded.siteId, "packs")];
-      const edited = await call<Publish>(`/edit?site=${seeded.siteId}`, "POST");
-      const after = [await timed(seeded.siteId, "bundles"), await timed(seeded.siteId, "packs")];
+      const edited = await call<Publish & { after: Load[] }>(`/edit?site=${seeded.siteId}`, "POST");
+      const after = edited.after.map((l) => ({
+        ...l,
+        wall: Number.NaN,
+        rounds: Math.ceil((l.mode === "packs" ? l.gets - 1 : l.gets) / 6),
+      }));
       const render = await call<{ pages: number; ms: number; gets: number }>(
         `/render?site=${seeded.siteId}`,
       );
@@ -80,7 +89,9 @@ describe("render packs: cold start on workerd (RFC-0059 2a gate)", () => {
           "| load | from | blob reads | rounds of 6 | bytes read | D1 calls | in Worker | wall |",
           "|---|---|---|---|---|---|---|---|",
           ...cold.map((l) => row("cold", l)),
-          ...after.map((l) => row("after one edit", l)),
+          ...after.map((l) =>
+            row(l.mode === "packs" ? "after one edit (cache)" : "after one edit", l),
+          ),
           "",
           "| publish | packs written | pack bytes | old bundle shards | old bundle bytes |",
           "|---|---|---|---|---|",
