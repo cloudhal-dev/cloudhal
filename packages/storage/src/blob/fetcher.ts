@@ -24,7 +24,9 @@ export interface FetcherBlobStoreOptions {
 /**
  * A read-only `BlobStore` over static files (RFC-0036 §2): `key` is fetched as
  * `/<prefix><key>` from the Worker's `ASSETS` binding. Writes throw `StorageError`. Used as the
- * base layer of a `LayeredBlobStore` for demo media.
+ * base layer of a `LayeredBlobStore` for demo media. It has no `listPage` or `deleteMany`
+ * (RFC-0059 3a): it cannot delete, static assets have no age, and a size would cost a full read
+ * of every file, so the retention sweep never reaches it (a layered store pages its upper layer).
  */
 export class FetcherBlobStore implements BlobStore {
   readonly name = "fetcher";

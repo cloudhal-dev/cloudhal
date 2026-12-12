@@ -3,6 +3,7 @@
  * "@cloudhal/storage/testing" inside a vitest file and call with a factory.
  */
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { type BlobListConformance, blobListCases } from "./testing-blob-list.ts";
 import {
   BlobIntegrityError,
   type BlobStore,
@@ -137,7 +138,7 @@ export function describeSqlDriverConformance(label: string, factory: SqlDriverFa
   });
 }
 
-export interface BlobStoreFactory {
+export interface BlobStoreFactory extends BlobListConformance {
   create(): Promise<BlobStore>;
   dispose?(): Promise<void>;
 }
@@ -263,6 +264,8 @@ export function describeBlobStoreConformance(label: string, factory: BlobStoreFa
       );
       expect(await store.list()).toEqual(["media/s/p"]);
     });
+
+    blobListCases(() => store, factory);
   });
 }
 
@@ -369,4 +372,5 @@ export async function createMiniflareR2(): Promise<{ bucket: R2Bucket; dispose()
   return { bucket, dispose: () => mf.dispose() };
 }
 export { describeAuditLiveConformance, type MigratedDriverFactory } from "./testing-audit.ts";
+export type { BlobListConformance } from "./testing-blob-list.ts";
 export { createMiniflareDoSqlite } from "./testing-do.ts";
