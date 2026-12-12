@@ -1,0 +1,186 @@
+/**
+ * The slim record an index pack holds for a content entry (RFC-0059 §3, phase 2b, #675; ADR-0060's
+ * 2b amendment). A lazy Site Worker lists, routes and gates entries from these records and reads
+ * an entry's body by hash only when a route needs it.
+ *
+ * The rule needs no site settings, so a record depends only on its entry and index pack ids stay
+ * content-addressed (a field definitions change cannot leave a stale pack under the same id):
+ *
+ * - {@link INDEX_FIELDS}, RFC-0059 §3's list, are always kept, whatever their size.
+ * - `body` is dropped; the record keeps `{ format, value: "" }` so it is still a `ContentEntry`.
+ * - Every other value (each `fields` value, `metadata`, `corrections`) is kept when its JSON is at
+ *   most {@link RECORD_FIELD_BYTES}; longer ones are named in `omitted` (`fields.<key>` for fields).
+ * - A record past {@link RECORD_MAX_BYTES} drops its largest kept values outside §3's list first,
+ *   naming them in `omitted`, until it fits (or nothing outside the list is left).
+ *
+ * Beside the entry a record carries its reading time (`minutes`, counted from the body source, so
+ * it may differ slightly from a count over the rendered HTML) and the ids of the assets the entry
+ * uses (`assets`): an asset's embargo comes from the entries that use it, its body included.
+ */
+import type { ContentEntry } from "@cloudhal/core-contracts";
+import { assetRefsOf } from "./media/refs.ts";
+
+/** RFC-0059 §3's fields, kept in every record whatever their size; never from site settings. */
+export const INDEX_FIELDS: ReadonlySet<string> = new Set([
+  "schemaVersion",
+  "id",
+  "siteId",
+  "collection",
+  "slug",
+  "locale",
+  "status",
+  "title",
+  "summary",
+  "tags",
+  "terms",
+  "author",
+  "coverImage",
+  "publishedAt",
+  "availability",
+  "rev",
+  "createdAt",
+  "updatedAt",
+  "translation",
+]);
+
+/** A value outside §3's list is kept when its JSON is at most this long. */
+export const RECORD_FIELD_BYTES = 200;
+/** A record is cut to about this size, largest values outside §3's list first. */
+export const RECORD_MAX_BYTES = 4096;
+/** Words a minute, as the renderer's `READING_SPEED`. */
+export const RECORD_READING_SPEED = 230;
+
+/** An index record: the slim entry, its reading time, what was left out and the assets it uses. */
+export interface EntryRecord {
+  readonly entry: ContentEntry;
+  readonly minutes: number;
+  readonly omitted?: readonly string[] | undefined;
+  readonly assets?: readonly string[] | undefined;
+}
+
+/** UTF-8 bytes of a string, without allocating. */
+function utf8Length(text: string): number {
+  let n = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c <= 0xdbff) {
+      n += 4;
+      i++;
+    } else n += 3;
+  }
+  return n;
+}
+
+const jsonBytes = (value: unknown): number => utf8Length(JSON.stringify(value) ?? "");
+
+/** The text of HTML without its tags, by scanning (linear on any input). */
+function withoutTags(html: string): string {
+  let out = "";
+  let at = 0;
+  for (;;) {
+    const open = html.indexOf("<", at);
+    if (open < 0) return out + html.slice(at);
+    out += `${html.slice(at, open)} `;
+    const close = html.indexOf(">", open + 1);
+    if (close < 0) return out;
+    at = close + 1;
+  }
+}
+
+const count = (text: string, needle: string): number => {
+  let n = 0;
+  for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + needle.length)) n++;
+  return n;
+};
+
+/**
+ * Minutes to read a body from its source: words (runs holding a letter or a digit) at
+ * {@link RECORD_READING_SPEED}, plus 12 seconds for the first image and one second less for each
+ * next one (at least 3), as the renderer's `readingMinutes`. Never less than one minute.
+ */
+export function readingMinutesOf(body: ContentEntry["body"] | undefined): number {
+  if (!body) return 1;
+  const html = body.format === "html";
+  const text = html ? withoutTags(body.value) : body.value;
+  let words = 0;
+  for (const run of text.match(/\S+/g) ?? []) if (/[\p{L}\p{N}]/u.test(run)) words++;
+  const images = html ? count(body.value, "<img") : count(body.value, "![");
+  let seconds = (words / RECORD_READING_SPEED) * 60;
+  for (let i = 0; i < images; i++) seconds += Math.max(12 - i, 3);
+  return Math.max(1, Math.round(seconds / 60));
+}
+
+/** A value outside §3's list: where it lives in the record and its JSON size. */
+interface Optional {
+  readonly path: string;
+  readonly bytes: number;
+}
+
+/** Drops the largest optional values until the record fits; returns the paths dropped. */
+function capRecord(out: Record<string, unknown>, optional: Optional[], size: number): string[] {
+  const dropped: string[] = [];
+  const fields = out.fields as Record<string, unknown>;
+  for (const value of [...optional].sort((a, b) => b.bytes - a.bytes)) {
+    if (size <= RECORD_MAX_BYTES) break;
+    if (value.path.startsWith("fields.")) delete fields[value.path.slice("fields.".length)];
+    else delete out[value.path];
+    size -= value.bytes + utf8Length(value.path) + 4;
+    dropped.push(value.path);
+  }
+  return dropped;
+}
+
+/** The record of `entry` (a stored body): {@link INDEX_FIELDS}, then other values by size. */
+export function entryRecord(entry: ContentEntry): EntryRecord {
+  const out: Record<string, unknown> = {};
+  const omitted: string[] = [];
+  const optional: Optional[] = [];
+  const keepIfShort = (path: string, value: unknown, put: (v: unknown) => void) => {
+    const bytes = jsonBytes(value);
+    if (bytes > RECORD_FIELD_BYTES) omitted.push(path);
+    else {
+      put(value);
+      optional.push({ path, bytes });
+    }
+  };
+  for (const [key, value] of Object.entries(entry)) {
+    if (key === "body") out.body = { format: entry.body?.format ?? "markdown", value: "" };
+    else if (INDEX_FIELDS.has(key)) out[key] = value;
+    else if (key === "fields") {
+      const fields: Record<string, unknown> = {};
+      out.fields = fields;
+      for (const [f, v] of Object.entries((value ?? {}) as Record<string, unknown>))
+        keepIfShort(`fields.${f}`, v, (kept) => {
+          fields[f] = kept;
+        });
+    } else
+      keepIfShort(key, value, (kept) => {
+        out[key] = kept;
+      });
+  }
+  out.fields ??= {};
+  omitted.push(...capRecord(out, optional, jsonBytes(out)));
+  const assets = [...new Set(assetRefsOf("contentEntry", entry).map((r) => r.assetId))];
+  return {
+    entry: out as unknown as ContentEntry,
+    minutes: readingMinutesOf(entry.body),
+    ...(omitted.length > 0 ? { omitted: omitted.sort() } : {}),
+    ...(assets.length > 0 ? { assets } : {}),
+  };
+}
+
+/** Whether `value` reads as an index record (a pack is ours, but a reader never trusts a shape). */
+export function isEntryRecord(value: unknown): value is EntryRecord {
+  const r = value as EntryRecord | null;
+  return (
+    typeof r === "object" &&
+    r !== null &&
+    typeof r.entry === "object" &&
+    r.entry !== null &&
+    typeof r.minutes === "number" &&
+    (r.omitted === undefined || Array.isArray(r.omitted)) &&
+    (r.assets === undefined || Array.isArray(r.assets))
+  );
+}
