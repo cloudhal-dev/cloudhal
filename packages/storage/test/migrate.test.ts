@@ -87,6 +87,7 @@ describe("migrate", () => {
       "0043_snapshot_trees",
       "0044_snapshot_hash_bytes",
       "0045_schedule_runs_parent",
+      "0046_bucket_blobs",
     ]);
     expect((await migrate(driver, migrations)).applied).toEqual([]);
     expect(await appliedMigrations(driver)).toEqual([
@@ -135,6 +136,7 @@ describe("migrate", () => {
       "0043_snapshot_trees",
       "0044_snapshot_hash_bytes",
       "0045_schedule_runs_parent",
+      "0046_bucket_blobs",
     ]);
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -158,6 +160,7 @@ describe("migrate", () => {
       "audit",
       "automations",
       "body_proposals",
+      "bucket_blobs",
       "cache_purge_log",
       "comment_bans",
       "comment_events",
@@ -281,6 +284,7 @@ describe("migrate", () => {
       "0043_snapshot_trees",
       "0044_snapshot_hash_bytes",
       "0045_schedule_runs_parent",
+      "0046_bucket_blobs",
     ]);
     expect(await appliedMigrations(driver)).toEqual([
       "0001_init",
@@ -328,6 +332,7 @@ describe("migrate", () => {
       "0043_snapshot_trees",
       "0044_snapshot_hash_bytes",
       "0045_schedule_runs_parent",
+      "0046_bucket_blobs",
     ]);
     await h.dispose();
   });
@@ -382,6 +387,7 @@ describe("migrate", () => {
       "0043_snapshot_trees",
       "0044_snapshot_hash_bytes",
       "0045_schedule_runs_parent",
+      "0046_bucket_blobs",
     ]);
     const ok = await driver.get("SELECT name FROM sqlite_master WHERE name = 'ok'");
     expect(ok).toBeUndefined();
@@ -533,4 +539,42 @@ describe("0035_agent_uploads (RFC-0048 §6)", () => {
       await driver.close();
       await h?.dispose();
     });
+});
+
+describe("0046_bucket_blobs (RFC-0059 §4.2, #763)", () => {
+  it("leaves existing bucket records unrecorded and indexes them for the backfill", async () => {
+    const driver = await BetterSqlite3Driver.open(":memory:");
+    await migrate(
+      driver,
+      migrations.filter((m) => m.name < "0046_bucket_blobs"),
+    );
+    await driver.run(
+      "INSERT INTO snapshot_buckets (site_id, hash, body, refs, bytes, created_at) VALUES ('site_mig000001', 'h1', '{\"v\":1,\"refs\":[]}', 0, 0, 't')",
+    );
+    await migrate(driver, migrations);
+    expect(
+      await driver.get("SELECT blobs FROM snapshot_buckets WHERE site_id = 'site_mig000001'"),
+    ).toEqual({ blobs: null });
+    const plan = await driver.all<{ detail: string }>(
+      "EXPLAIN QUERY PLAN SELECT hash FROM snapshot_buckets WHERE site_id = 'site_mig000001' AND blobs IS NULL",
+    );
+    expect(plan.map((p) => p.detail).join(" ")).toContain("snapshot_buckets_unblobbed");
+    await driver.run(
+      "INSERT INTO bucket_blobs (site_id, bucket_hash, asset_id, sha256) VALUES ('site_mig000001', 'h1', 'asset_1', 'aa')",
+    );
+    await expect(
+      driver.run(
+        "INSERT INTO bucket_blobs (site_id, bucket_hash, asset_id, sha256) VALUES ('site_mig000001', 'h1', 'asset_1', 'bb')",
+      ),
+    ).rejects.toThrow();
+    const bySha = await driver.all<{ detail: string }>(
+      "EXPLAIN QUERY PLAN SELECT 1 FROM bucket_blobs WHERE site_id = 'site_mig000001' AND sha256 = 'aa'",
+    );
+    expect(bySha.map((p) => p.detail).join(" ")).toContain("bucket_blobs_sha");
+    const pinned = await driver.all<{ detail: string }>(
+      "EXPLAIN QUERY PLAN SELECT 1 FROM release_items WHERE site_id = 'site_mig000001' AND blob_sha = 'aa'",
+    );
+    expect(pinned.map((p) => p.detail).join(" ")).toContain("release_items_blob");
+    await driver.close();
+  });
 });
