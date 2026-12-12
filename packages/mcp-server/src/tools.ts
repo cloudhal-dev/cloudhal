@@ -35,6 +35,7 @@ import { designTools } from "./design-tools.ts";
 import { elevationTools } from "./elevation-tools.ts";
 import { entryTools } from "./entry-tools.ts";
 import { fieldTools } from "./field-tools.ts";
+import { historyTools } from "./history-tools.ts";
 import { claimTools } from "./live-claim-tools.ts";
 import { withNoticesOutput } from "./live-notices.ts";
 import { planTools } from "./live-plan-tools.ts";
@@ -115,6 +116,8 @@ export function defineTools(options: FieldTypeOptions = {}): ToolDefinition[] {
     // RFC-0029 §8: find nodes by words (drafts included), or what readers find.
     ...searchTools(),
     ...bodyTools(),
+    // RFC-0059 §1.6: one node's history, and restoring a version of it.
+    ...historyTools(),
     // RFC-0021 §2: DESIGN.md
     ...designTools(),
     // RFC-0025 §5: the header, footer and brand

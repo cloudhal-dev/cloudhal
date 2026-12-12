@@ -70,6 +70,8 @@ describe("Cloudhal tools (SDK-independent)", () => {
       "get_body",
       "edit_body",
       "diff_node",
+      "node_history",
+      "revert_node",
       // RFC-0021 §2
       "get_design",
       "get_design_tokens",

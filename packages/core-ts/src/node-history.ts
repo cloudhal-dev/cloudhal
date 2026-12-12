@@ -104,6 +104,19 @@ type Stored = {
 
 const MAX_PAGE = 200;
 
+const COLUMNS = "snapshot_id, kind, change, rev, hash, reason, actor, created_at";
+
+const entryOf = (r: Stored): NodeHistoryEntry => ({
+  snapshotId: r.snapshot_id,
+  kind: r.kind,
+  change: r.change,
+  rev: r.rev,
+  hash: r.hash,
+  reason: r.reason,
+  actor: JSON.parse(r.actor) as Actor,
+  createdAt: r.created_at,
+});
+
 /** One node's history, newest first, `limit` (≤ 200, default 50) at a time. */
 export async function nodeHistory(
   sql: SqlDriver,
@@ -114,7 +127,7 @@ export async function nodeHistory(
   const limit = Math.min(Math.max(Math.trunc(options.limit ?? 50), 1), MAX_PAGE);
   const after = options.cursor ? parseCursor(options.cursor) : undefined;
   const rows = await sql.all<Stored>(
-    `SELECT snapshot_id, kind, change, rev, hash, reason, actor, created_at FROM node_history
+    `SELECT ${COLUMNS} FROM node_history
 WHERE site_id = ? AND node_id = ?${after ? " AND (created_at < ? OR (created_at = ? AND snapshot_id < ?))" : ""}
 ORDER BY created_at DESC, snapshot_id DESC LIMIT ?`,
     [
@@ -124,22 +137,31 @@ ORDER BY created_at DESC, snapshot_id DESC LIMIT ?`,
       limit + 1,
     ],
   );
-  const entries = rows.slice(0, limit).map(
-    (r): NodeHistoryEntry => ({
-      snapshotId: r.snapshot_id,
-      kind: r.kind,
-      change: r.change,
-      rev: r.rev,
-      hash: r.hash,
-      reason: r.reason,
-      actor: JSON.parse(r.actor) as Actor,
-      createdAt: r.created_at,
-    }),
-  );
+  const entries = rows.slice(0, limit).map(entryOf);
   const last = entries.at(-1);
   return rows.length > limit && last
     ? { entries, cursor: `${last.createdAt}|${last.snapshotId}` }
     : { entries };
+}
+
+/**
+ * The newest history row in which a snapshot added or changed `nodeId` to the body `hash` (RFC-0059
+ * §1.6: `revert_node` restores only a version the node's history holds); undefined when there is
+ * none. One read over `node_history_node`.
+ */
+export async function historyEntry(
+  sql: SqlDriver,
+  siteId: string,
+  nodeId: string,
+  hash: string,
+): Promise<NodeHistoryEntry | undefined> {
+  const row = await sql.get<Stored>(
+    `SELECT ${COLUMNS} FROM node_history
+WHERE site_id = ? AND node_id = ? AND hash = ? AND change IN ('added', 'changed')
+ORDER BY created_at DESC, snapshot_id DESC LIMIT 1`,
+    [siteId, nodeId, hash],
+  );
+  return row ? entryOf(row) : undefined;
 }
 
 function parseCursor(cursor: string): { createdAt: string; snapshotId: string } {

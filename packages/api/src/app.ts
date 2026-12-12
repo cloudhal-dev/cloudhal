@@ -54,6 +54,7 @@ import { meHandler } from "./routes/me.ts";
 import { memberRoutes } from "./routes/members.ts";
 import { menus } from "./routes/menus.ts";
 import { migrations } from "./routes/migrations.ts";
+import { nodes } from "./routes/nodes.ts";
 import { notificationRoutes } from "./routes/notifications.ts";
 import { pageProposals } from "./routes/page-proposals.ts";
 import { pages } from "./routes/pages.ts";
@@ -105,6 +106,8 @@ const SITE_AREAS: readonly (readonly [string, Hono<Env>])[] = [
   // RFC-0021: the site's design rules (DESIGN.md).
   ["design", design],
   ["snapshots", snapshots],
+  // RFC-0059 §1.6: one node's history, and restoring a version of it.
+  ["nodes", nodes],
   ["activity", activity],
   ["preview-links", previewLinks],
   ["approvals", approvals],

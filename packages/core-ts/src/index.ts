@@ -117,6 +117,7 @@ export {
 export * from "./menu.ts";
 export * from "./names.ts";
 export * from "./node-history.ts";
+export * from "./node-revert.ts";
 export * from "./packs.ts";
 export * from "./packs-snapshot.ts";
 export * from "./page-proposals/index.ts";

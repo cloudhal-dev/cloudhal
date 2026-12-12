@@ -11,6 +11,7 @@ import { createMiniflareD1 } from "@cloudhal/storage/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   deleteSiteData,
+  historyEntry,
   nodeHistory,
   nodeHistoryStatements,
   removedAt,
@@ -85,6 +86,34 @@ function historySuite(name: string, open: () => Promise<SqlDriver>) {
       expect([...times]).toEqual([[entry.id, gone.createdAt]]);
       const log = await nodeHistory(sql, site.id, entry.id);
       expect(log.entries[0]).toMatchObject({ change: "removed", snapshotId: gone.id });
+    });
+
+    it("finds the version a hash names, never a removal (RFC-0059 §1.6)", async () => {
+      const { sql, store, site, entry } = await setup();
+      const first = await snap(store, site.id);
+      await store.updateContentEntry({ ...entry, title: "Edited" });
+      const second = await snap(store, site.id);
+      const hashIn = (s: SnapshotV1) => s.nodes.find((n) => n.id === entry.id)?.hash as string;
+      expect(await historyEntry(sql, site.id, entry.id, hashIn(first))).toMatchObject({
+        snapshotId: first.id,
+        change: "added",
+        kind: "contentEntry",
+        rev: entry.rev,
+      });
+      expect(await historyEntry(sql, site.id, entry.id, hashIn(second))).toMatchObject({
+        snapshotId: second.id,
+        change: "changed",
+      });
+      expect(await historyEntry(sql, site.id, entry.id, "f".repeat(64))).toBeUndefined();
+      expect(await historyEntry(sql, "site_other000001", entry.id, hashIn(first))).toBeUndefined();
+      // A removal names the hash the node had, but there is nothing to restore from it alone.
+      const current = (await store.getContentEntry(entry.id)) as ContentEntry;
+      await store.deleteContentEntry(current);
+      const gone = await snap(store, site.id);
+      expect((await historyEntry(sql, site.id, entry.id, hashIn(second)))?.snapshotId).toBe(
+        second.id,
+      );
+      expect(gone.nodes.some((n) => n.id === entry.id)).toBe(false);
     });
 
     it("splits a large diff into statements that each stay small", async () => {
