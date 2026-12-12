@@ -107,7 +107,7 @@ There is **no audit-row schema** in `packages/core-contracts/schemas` today; the
 CREATE INDEX audit_channel ON audit (site_id, channel, id) WHERE channel IS NOT NULL;
 ```
 
-Its migration number comes from the PM (0046 and 0047 are taken; none is picked here). Without it, a filter for a rare channel walks a site's whole log, and D1 bills rows read.
+Its migration number is **0048**, reserved by RFC-0059's owner for this index if this RFC is accepted (0046 and 0047 belong to RFC-0059 phase 3a). Without it, a filter for a rare channel walks a site's whole log, and D1 bills rows read.
 
 **Old rows.** Rows from before 0037 have no channel, and neither do the gap rows of §2 written since. They stay empty. A channel guessed from the actor kind would be evidence nobody recorded. The values written since 0037 already follow §2, so no stored value changes meaning.
 
