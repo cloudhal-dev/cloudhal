@@ -554,14 +554,13 @@ export function ApprovalsPage() {
   const [granting, setGranting] = useState<Approval | undefined>();
   const [commenting, setCommenting] = useState<Approval | undefined>();
   const now = useNow();
-  // Elevation requests show the key's own mode; the owner's key list knows it best.
   const hasElevationRequests = (all.data ?? []).some(
     (a) => a.status === "pending" && elevationRequestOf(a) !== undefined,
   );
   const keys = useQuery({
     queryKey: ["agent-keys"],
     queryFn: api.agentKeys.list,
-    enabled: hasElevationRequests,
+    enabled: hasElevationRequests, // they show the key's own mode; the owner's key list knows it best
     retry: false,
   });
   const ownModeOf = (request: Approval | undefined): KeyMode | undefined =>
