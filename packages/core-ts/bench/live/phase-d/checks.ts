@@ -22,6 +22,7 @@
  * 7. The server's rebase equals the client's: no client saw its batch committed differently from
  *    how it showed it, and no client applied its own steps twice (gates 1 and 3 hold).
  */
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { bodyCodec } from "../../../src/body-doc/codec.ts";
 import { countWords } from "../../../src/body-doc/gates/edits.ts";
 import { blockTexts, type History, shownTexts as shown } from "./history.ts";
@@ -41,6 +42,8 @@ export interface GateInput {
   stored: StoredBody;
   /** The late tab's `welcome` document (JSON), or undefined when it got none. */
   late: unknown;
+  /** The late tab's `welcome` version: the room's at the end. */
+  lateVersion?: number | undefined;
 }
 
 export function checkGate(input: GateInput): string[] {
@@ -66,12 +69,54 @@ function converged(input: GateInput, history: History): string[] {
   for (const p of input.people) {
     if (p.busy) out.push(`gate 1: ${p.actor.name} still has unconfirmed steps or is not in`);
     else if (JSON.stringify(p.doc?.toJSON()) !== want)
-      out.push(`gate 1: ${p.actor.name} diverged at v${p.client?.version}`);
+      out.push(
+        `gate 1: ${p.actor.name} diverged at v${p.client?.version} (${divergence(input, history, p)})`,
+      );
   }
-  if (JSON.stringify(input.late) !== want) out.push("gate 1: a late tab's welcome differs");
+  if (JSON.stringify(input.late) !== want)
+    out.push(
+      `gate 1: a late tab's welcome differs (v${input.lateVersion}, the observer's v${history.version})`,
+    );
   if (shown(storedTexts(input.stored.entry.body.value)) !== shown(blockTexts(history.doc)))
     out.push("gate 1: the stored body is not the room's document");
   return out;
+}
+
+/**
+ * Why a person's document differs from the observer's, from what the gate saw (#730): where the
+ * observer and the room ended, the batches the person had not heard, the last `saved` each heard,
+ * and the first block that differs.
+ */
+export function divergence(input: GateInput, history: History, p: Typist): string {
+  const v = p.client?.version ?? -1;
+  const parts = [`the observer at v${history.version}, the room at v${input.lateVersion}`];
+  const missed = history.heard.filter((b) => b.version >= v);
+  const batch = (b: History["heard"][number]) =>
+    `v${b.version}+${b.steps} ${b.clientId} (${b.actorId})`;
+  if (missed.length)
+    parts.push(
+      `${missed.length} batches not heard, from ${missed.slice(0, 3).map(batch).join(", ")}`,
+    );
+  else if (v > history.version) parts.push("ahead of the observer");
+  const saved = input.ledger.savedSeen.get(p.actor.id);
+  parts.push(`saved heard v${saved}, by the observer v${input.ledger.savedVersions.at(-1)}`);
+  if (p.doc) parts.push(firstDifference(p.doc, history.doc));
+  return parts.join("; ");
+}
+
+/** The first top-level block where `a` differs from `b` (its text, or else its attributes). */
+function firstDifference(a: PMNode, b: PMNode): string {
+  const label = (n: PMNode | undefined) =>
+    n ? JSON.stringify(`${n.type.name}:${n.textContent}`.slice(0, 48)) : "none";
+  for (let i = 0; i < Math.max(a.childCount, b.childCount); i++) {
+    const x = i < a.childCount ? a.child(i) : undefined;
+    const y = i < b.childCount ? b.child(i) : undefined;
+    if (x && y && x.eq(y)) continue;
+    if (label(x) !== label(y)) return `block ${i}: ${label(x)}, the observer's ${label(y)}`;
+    const attrs = (n: PMNode | undefined) => JSON.stringify(n?.attrs).slice(0, 80);
+    return `block ${i} ${label(x)}: attributes ${attrs(x)}, the observer's ${attrs(y)}`;
+  }
+  return "the same blocks";
 }
 
 function checkpoints(ledger: Ledger, history: History): string[] {

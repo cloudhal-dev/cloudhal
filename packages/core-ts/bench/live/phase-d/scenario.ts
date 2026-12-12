@@ -137,7 +137,15 @@ export async function phaseDGate(t: BodyGateTarget, options: PhaseDOptions): Pro
   const stored = await t.stored();
   observer.close();
   failures.push(
-    ...checkGate({ ledger, history: observer.history, people, agentId: t.agentId, stored, late }),
+    ...checkGate({
+      ledger,
+      history: observer.history,
+      people,
+      agentId: t.agentId,
+      stored,
+      late: late.doc,
+      lateVersion: late.version,
+    }),
   );
   return report({ seed, failures, ledger, observer, people, stored, began });
 }
@@ -209,21 +217,22 @@ export function saved(ledger: Ledger, observer: Observer): boolean {
   return h.written <= last && last <= h.version;
 }
 
+/** A late tab's `welcome`: the room's document and version at the end. */
 async function lateWelcome(
   t: BodyGateTarget,
   wait: (label: string, done: () => boolean) => Promise<void>,
-): Promise<unknown> {
-  let doc: unknown;
+): Promise<{ doc?: unknown; version?: number }> {
+  let body: { doc?: unknown; version?: number } | undefined;
   let got = false;
   const link = await t.join(GATE_LATE, (f) => {
     if (f.kind !== "welcome" || got) return;
     got = true;
-    doc = (f.body as { doc?: unknown } | undefined)?.doc;
+    body = f.body as typeof body;
   });
   link.send({ kind: "hello", lastSeq: 0 });
   await wait("a late tab's welcome", () => got);
   link.close();
-  return doc;
+  return body ?? {};
 }
 
 function report(r: {

@@ -53,8 +53,9 @@ export interface RoomWritesOptions {
   /** Tells an actor something about its ops (`save_refused`): the room's coordination routes it. */
   notify?: (actorId: string, notice: LiveNotice) => void;
   /**
-   * Field changes or saves wait to be sent (`takeFields`), or a filed page proposal's notice
-   * (`takeFiled`, #627): the runtime sends its next batch soon.
+   * Field changes or saves wait to be sent (`takeFields`), a filed page proposal's notice
+   * (`takeFiled`, #627), or an agent's body steps (`RoomBody.take`, #730): the runtime sends its
+   * next batch soon.
    */
   fieldsReady?: () => void;
 }

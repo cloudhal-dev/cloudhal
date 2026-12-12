@@ -11,7 +11,9 @@
  *   the others as it was answered to its sender);
  * - `at(version)`: the document at a version (gate 2: what a `saved` notice says is stored);
  * - `written`: the version after the last step anyone but the room committed (the gate's last
- *   checkpoint must hold it, `saved` in `scenario.ts`, #707).
+ *   checkpoint must hold it, `saved` in `scenario.ts`, #707);
+ * - `heard`: each batch's version, size and sender, in order (gate 1 names the batches a replica
+ *   that diverged had not heard, #730).
  *
  * The room's naming steps (`clientId: "room"`) change attributes only and count like any other;
  * they follow a stored checkpoint, so they never move `written`.
@@ -58,6 +60,8 @@ export class History {
   readonly batches = new Map<string, number>();
   /** Gaps and steps that did not apply (each a gate 1 failure). */
   readonly problems: string[] = [];
+  /** Every batch applied: the version it starts at, its steps and who committed it. */
+  readonly heard: { version: number; steps: number; clientId: string; actorId: string }[] = [];
 
   constructor(doc: PMNode, version: number) {
     this.#schema = doc.type.schema;
@@ -89,6 +93,12 @@ export class History {
     }
     const key = `${frame.clientId ?? "?"}|${frame.batchId ?? "?"}`;
     this.batches.set(key, (this.batches.get(key) ?? 0) + frame.steps.length);
+    this.heard.push({
+      version: frame.version,
+      steps: frame.steps.length,
+      clientId: frame.clientId ?? "?",
+      actorId: frame.actorId,
+    });
     for (const json of frame.steps) {
       const step = Step.fromJSON(this.#schema, json);
       const result = step.apply(this.doc);

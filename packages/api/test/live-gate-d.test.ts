@@ -24,7 +24,7 @@ import {
   type SiteGraphStoreOptions,
   seedStarterSite,
 } from "@cloudhal/core-ts";
-import { FairQueue, JOIN_TTL_MS, type Lane } from "@cloudhal/core-ts/live";
+import { FairQueue, FLUSH_MS, JOIN_TTL_MS, type Lane } from "@cloudhal/core-ts/live";
 import { CATALOG_SUPPORTED } from "@cloudhal/core-ts/surfaces";
 import { liveObserver } from "@cloudhal/mcp-server/tools";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
@@ -49,6 +49,8 @@ import {
   textPositions,
   wordMaker,
 } from "../../core-ts/src/body-doc/gates/edits.ts";
+import { RoomBody } from "../../mcp-server/src/live-room-body.ts";
+import { RoomWrites } from "../../mcp-server/src/live-room-writes.ts";
 import { ROOM_WRITE_BUDGET_MS } from "../../mcp-server/src/live-writes.ts";
 import { createApi } from "../src/app.ts";
 import type { LiveJoin } from "../src/live/hub.ts";
@@ -467,5 +469,66 @@ describe("the gate's last checkpoint when its naming comes as frames of its own 
     expect(ada.client?.version).toBe(h.version);
     expect(JSON.stringify(ada.doc?.toJSON())).toBe(JSON.stringify(h.doc.toJSON()));
     observer.close();
+  }, 60_000);
+});
+
+describe("an agent's steps on Node rooms (#730)", () => {
+  it("people hear an agent's committed steps in the room's next batch, before its reply", async () => {
+    const t = await nodeTarget();
+    const entry = await t.seed("One.\n\nTwo.\n");
+    let welcomed = false;
+    const heard: string[] = [];
+    const ada = await t.join(GATE_PEOPLE[0], (f: GateFrame) => {
+      if (f.kind === "welcome") welcomed = true;
+      if (f.kind === "bodySteps") heard.push(String(f.clientId));
+    });
+    ada.send({ kind: "hello", lastSeq: 0 });
+    while (!welcomed) await t.wait(10);
+    const at = { siteId: entry.siteId, entryId: entry.id };
+    const read = await answered(t, t.call("get_body", at));
+    const [block] = read.data.blocks as { id: string; hash: string }[];
+    if (!block) throw new Error("no block read");
+    // The agent's write reaches the room's queue more than `FLUSH_MS` after its call touched the
+    // room's presence (seed 15 on CI: a slower runner's I/O between the two), so the batch that
+    // touch asked for has gone out by then, empty.
+    const write = RoomWrites.prototype.write;
+    vi.spyOn(RoomWrites.prototype, "write").mockImplementation(async function (
+      this: RoomWrites,
+      ...args: Parameters<RoomWrites["write"]>
+    ) {
+      const until = Date.now() + FLUSH_MS + 10;
+      while (Date.now() < until) await ioTurn();
+      return write.apply(this, args);
+    });
+    // When the room commits the agent's batch (in its queue: the clock stands still meanwhile).
+    let committedAt: number | undefined;
+    const commit = RoomBody.prototype.commitAgent;
+    vi.spyOn(RoomBody.prototype, "commitAgent").mockImplementation(function (
+      this: RoomBody,
+      ...args: Parameters<RoomBody["commitAgent"]>
+    ) {
+      committedAt = Date.now();
+      return commit.apply(this, args);
+    });
+    let replied = false;
+    const call = t.call("edit_body", {
+      ...at,
+      rev: read.data.rev,
+      ops: [{ op: "replace", block: block.id, ifHash: block.hash, markdown: "One more." }],
+    });
+    void call.finally(() => {
+      replied = true;
+    });
+    while (committedAt === undefined) await t.wait(10);
+    // Nothing else changes in the room from here: the agent's steps go out in its next batch,
+    // within `FLUSH_MS`. Before #730 they waited in the room until the agent was answered (once
+    // its op was stored, 250 ms on), and a gate that let people leave on that answer left them a
+    // step behind the room (seed 15).
+    while (Date.now() < committedAt + FLUSH_MS) await t.wait(10);
+    expect(heard).toEqual(["mcp_agent"]);
+    expect(replied).toBe(false);
+    const res = await answered(t, call);
+    expect(res.error ? res.text : "answered").toBe("answered");
+    ada.close();
   }, 60_000);
 });
