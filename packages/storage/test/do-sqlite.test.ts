@@ -21,6 +21,7 @@ describeSqlDriverConformance("Durable Object SQLite (Miniflare)", {
 
 describeBlobStoreConformance("sql over Durable Object SQLite (Miniflare)", {
   create: async () => new SqlBlobStore(await open("blobs")),
+  reportsUploaded: false,
 });
 
 describe("DoSqliteDriver", () => {

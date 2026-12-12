@@ -1,5 +1,7 @@
 import {
   assertBlobKey,
+  type BlobListOptions,
+  type BlobListPage,
   type BlobMeta,
   type BlobPutOptions,
   type BlobRange,
@@ -11,11 +13,19 @@ import {
   StorageError,
   verifyBlob,
 } from "../types.ts";
+import { deleteEach, pageKeys } from "./list-page.ts";
+
+interface Entry {
+  data: Uint8Array;
+  contentType?: string;
+  /** When `put` stored it: `listPage`'s `uploaded`. */
+  uploaded: Date;
+}
 
 /** In-memory blob store for tests and ephemeral runs. */
 export class MemoryBlobStore implements BlobStore {
   readonly name = "memory";
-  readonly #objects = new Map<string, { data: Uint8Array; contentType?: string }>();
+  readonly #objects = new Map<string, Entry>();
 
   async get(key: string): Promise<Uint8Array | null> {
     assertBlobKey(key);
@@ -35,7 +45,7 @@ export class MemoryBlobStore implements BlobStore {
   async put(key: string, data: Uint8Array, options: BlobPutOptions = {}): Promise<void> {
     assertBlobKey(key);
     if (options.sha256 !== undefined) await verifyBlob(data, options.sha256);
-    const entry: { data: Uint8Array; contentType?: string } = { data: new Uint8Array(data) };
+    const entry: Entry = { data: new Uint8Array(data), uploaded: new Date() };
     if (options.contentType !== undefined) entry.contentType = options.contentType;
     this.#objects.set(key, entry);
   }
@@ -75,5 +85,19 @@ export class MemoryBlobStore implements BlobStore {
 
   async list(prefix = ""): Promise<string[]> {
     return [...this.#objects.keys()].filter((k) => k.startsWith(prefix)).sort();
+  }
+
+  /** `uploaded` is when `put` stored the object. */
+  async listPage(prefix: string, options: BlobListOptions = {}): Promise<BlobListPage> {
+    const page = pageKeys(await this.list(prefix), prefix, options);
+    const objects = page.keys.flatMap((key) => {
+      const o = this.#objects.get(key);
+      return o ? [{ key, size: o.data.byteLength, uploaded: new Date(o.uploaded) }] : [];
+    });
+    return page.cursor === undefined ? { objects } : { objects, cursor: page.cursor };
+  }
+
+  deleteMany(keys: readonly string[]): Promise<void> {
+    return deleteEach(this, keys);
   }
 }

@@ -6,6 +6,9 @@ import { Readable } from "node:stream";
 import {
   assertBlobKey,
   BlobIntegrityError,
+  type BlobListObject,
+  type BlobListOptions,
+  type BlobListPage,
   type BlobMeta,
   type BlobPutOptions,
   type BlobRange,
@@ -16,6 +19,7 @@ import {
   StorageError,
   verifyBlob,
 } from "../types.ts";
+import { deleteEach, pageKeys } from "./list-page.ts";
 
 /** Uploads stream here first and are renamed into place once verified (same filesystem). */
 const TMP_DIR = ".tmp";
@@ -151,12 +155,15 @@ export class FsBlobStore implements BlobStore {
 
   async list(prefix = ""): Promise<string[]> {
     const out: string[] = [];
+    const start = this.#listRoot(prefix);
+    if (start === undefined) return out;
     const walk = async (dir: string, rel: string): Promise<void> => {
       let entries: import("node:fs").Dirent[];
       try {
         entries = await readdir(dir, { withFileTypes: true });
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
+        const code = (e as NodeJS.ErrnoException).code;
+        if (code === "ENOENT" || code === "ENOTDIR") return;
         throw e;
       }
       for (const entry of entries) {
@@ -166,7 +173,41 @@ export class FsBlobStore implements BlobStore {
         else if (entry.isFile() && key.startsWith(prefix)) out.push(key);
       }
     };
-    await walk(this.#root, "");
+    await walk(start.dir, start.rel);
     return out.sort();
+  }
+
+  /**
+   * Where a walk for `prefix` starts: the directory of its whole segments (`nodes/ab` walks
+   * `nodes/`). Undefined when no key can match, so a prefix never reaches outside the root.
+   */
+  #listRoot(prefix: string): { dir: string; rel: string } | undefined {
+    const cut = prefix.lastIndexOf("/");
+    if (cut < 0) return { dir: this.#root, rel: "" };
+    const rel = prefix.slice(0, cut);
+    try {
+      return { dir: this.#pathFor(rel), rel };
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** `uploaded` is the file's `mtime`. Every page walks the prefix's directory again. */
+  async listPage(prefix: string, options: BlobListOptions = {}): Promise<BlobListPage> {
+    const page = pageKeys(await this.list(prefix), prefix, options);
+    const objects: BlobListObject[] = [];
+    for (const key of page.keys) {
+      try {
+        const s = await stat(this.#pathFor(key));
+        if (s.isFile()) objects.push({ key, size: s.size, uploaded: s.mtime });
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+      }
+    }
+    return page.cursor === undefined ? { objects } : { objects, cursor: page.cursor };
+  }
+
+  deleteMany(keys: readonly string[]): Promise<void> {
+    return deleteEach(this, keys);
   }
 }
