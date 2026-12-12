@@ -1,5 +1,22 @@
 # @cloudhal/storage
 
+## 0.16.0
+
+### Minor Changes
+
+- 5fcb093: `BlobStore` gains two optional methods for RFC-0059's retention sweep (#764): `listPage(prefix, { cursor, limit })` pages the objects under a prefix (sorted keys, at most 1000 a page, an opaque cursor) with each object's `size` and, where the store records it, `uploaded`; `deleteMany(keys)` deletes many keys, a missing one being no error. R2 reports `R2Object.uploaded` and deletes in batches of 1000, the filesystem store the file's `mtime`, the memory store the put time; `SqlBlobStore` reports sizes only (`_blobs` keeps no write time). `LayeredBlobStore` pages and deletes its upper layer only, as the base is shared and never swept, and `FetcherBlobStore` has neither method. `describeBlobStoreConformance` covers both, and its factory takes `reportsUploaded`.
+- 568aa3c: Media roots from snapshot buckets (RFC-0059 §4.2, phase 3a-A, #763).
+  
+  - **Storage:** migration `0046_bucket_blobs` adds `bucket_blobs (site_id, bucket_hash, asset_id, sha256)`, `snapshot_buckets.blobs` (NULL until a record's rows are recorded) and two partial indexes, on SQLite, D1 and Durable Object SQLite.
+  - **Core:** every snapshot writes the `bucket_blobs` rows of the bucket records it adds, in its own batch, from the asset bodies it already reads. Release apply takes them from the pinned items' blobs and copies unchanged assets' rows from the base bucket by asset id. `backfillBucketBlobs` records the rest (buckets from before the migration, imports, the tree backfill), budgeted and resumable. `collectMediaGarbage` moves to `media-gc.ts` (same API) and also keeps blobs named by `bucket_blobs` or pinned by a release that can still publish: a draft or scheduled release no longer loses a pinned asset's bytes after its node is deleted. Site deletion removes the rows. `snapshot_blobs` is still written.
+  - **Cloudflare:** the admin Worker's `snapshots.blobs` system job, every five minutes at :x4 and :x9. On Workers Free it looks at up to 100 records within 12 statements; on Paid, up to 2,000. Self-host runs it on workerd's cron.
+  - **CLI:** `cloudhal studio` runs the backfill once at start, after the tree backfill.
+- 12b6d85: Child-run reads search an index instead of every run of the site (#744). Migration `0045_schedule_runs_parent` adds `schedule_runs_parent`, a partial index on `schedule_runs (site_id, parent_run_id) WHERE parent_run_id IS NOT NULL`, on SQLite, D1 and Durable Object SQLite. `SqlSessionRuns`' run-tree reads (Stop's `tree`, a review's `descendants` and `roots`) now join the tree's queue first, so each level is one search of that index (or of the primary key, walking up), with or without SQLite statistics. Their SQL moves to `src/sql/run-tree-sql.ts`, and the session-run suite checks their query plans on better-sqlite3 and D1.
+
+### Patch Changes
+
+- @cloudhal/core-contracts@0.16.0
+
 ## 0.15.0
 
 ### Minor Changes

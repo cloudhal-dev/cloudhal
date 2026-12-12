@@ -1,5 +1,32 @@
 # @cloudhal/forms
 
+## 0.16.0
+
+### Patch Changes
+
+- Updated dependencies [ae4d57b]
+- Updated dependencies [5fcb093]
+- Updated dependencies [568aa3c]
+- Updated dependencies [7e5ee0a]
+- Updated dependencies [be12c6d]
+- Updated dependencies [6d6d981]
+- Updated dependencies [39578f5]
+- Updated dependencies [7fe4d90]
+- Updated dependencies [70dee03]
+- Updated dependencies [829da91]
+- Updated dependencies [b5d00ff]
+- Updated dependencies [4f9e1dc]
+- Updated dependencies [3229fd7]
+- Updated dependencies [12b6d85]
+- Updated dependencies [9089594]
+- Updated dependencies [eb54d35]
+- Updated dependencies [8caf1b9]
+- Updated dependencies [2321644]
+  - @cloudhal/core-ts@0.16.0
+  - @cloudhal/storage@0.16.0
+  - @cloudhal/comments@0.16.0
+  - @cloudhal/core-contracts@0.16.0
+
 ## 0.15.0
 
 ### Patch Changes

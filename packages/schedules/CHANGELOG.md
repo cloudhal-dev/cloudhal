@@ -1,5 +1,21 @@
 # @cloudhal/schedules
 
+## 0.16.0
+
+### Minor Changes
+
+- 4f9e1dc: A run's branches can be read for review (RFC-0058 E7, #724). `BodyProposals.list` and `PageProposals.list` take `runId` (a run, or a run and its child runs) and list those runs' open proposals on the partial run indexes; `SqlSessionRuns.descendants` reads a run and the runs nested under it (4 levels, 200 runs, `truncated` past that); `proposalBlocks` reads a body proposal per block, each block's markdown now and after its operations or why they no longer apply. Over REST, `GET …/proposals?runId=` and `GET …/page-proposals?runId=` include the run's child runs and name them in `runs`, and `GET …/proposals/:proposalId/blocks` serves the per-block read (`content:read`).
+- 3229fd7: Runs to review (RFC-0058 E10, #727). `GET /api/sites/:siteId/proposals/runs` (`content:read`) lists the runs whose open proposals, body or page, wait for a person, each child run grouped under the run whose review covers it, newest first, with its label, kind and state where the run store knows them, the agent of its newest proposal, and how many proposals, runs and articles or pages; paged by `limit` (at most 50) and `cursor`, with `total` and `truncated`. The answer carries the site's live `level` and lists nothing below `coordination`. Bounded at every step: core-ts's `openRunRows` reads at most 1,000 open run-filed proposals of each kind on the partial run indexes, and schedules' `SqlSessionRuns.roots` finds the run whose review covers each run by walking up `parent_run_id` by primary key, 4 levels at most.
+
+### Patch Changes
+
+- 12b6d85: Child-run reads search an index instead of every run of the site (#744). Migration `0045_schedule_runs_parent` adds `schedule_runs_parent`, a partial index on `schedule_runs (site_id, parent_run_id) WHERE parent_run_id IS NOT NULL`, on SQLite, D1 and Durable Object SQLite. `SqlSessionRuns`' run-tree reads (Stop's `tree`, a review's `descendants` and `roots`) now join the tree's queue first, so each level is one search of that index (or of the primary key, walking up), with or without SQLite statistics. Their SQL moves to `src/sql/run-tree-sql.ts`, and the session-run suite checks their query plans on better-sqlite3 and D1.
+- Updated dependencies [5fcb093]
+- Updated dependencies [568aa3c]
+- Updated dependencies [12b6d85]
+  - @cloudhal/storage@0.16.0
+  - @cloudhal/core-contracts@0.16.0
+
 ## 0.15.0
 
 ### Patch Changes

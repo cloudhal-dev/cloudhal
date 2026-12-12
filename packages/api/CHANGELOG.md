@@ -1,5 +1,75 @@
 # @cloudhal/api
 
+## 0.16.0
+
+### Minor Changes
+
+- ae4d57b: Site bundles and archives @2 (RFC-0059 phase 1c-3, #690). `exportSite(…, { format: "cloudhal.site-bundle@2" })` writes each snapshot as its Snapshot v2 header with its tree (`root`, `tree`, `node_count`, `body_bytes`) and the trees' records once in `buckets`; a snapshot without a tree is converted with `snapshotV1ToV2`, and one that cannot be (`root = 'invalid'`, a missing body) stays a v1 row. `importSite` takes `@1` and `@2`: an `@2` bundle's trees are checked against their records, and either format's snapshots are written with trees built by the target, oldest first on the previous one. `exportSite` still answers `@1` by default. `cloudhal export` writes `cloudhal.site-archive@2` (a `buckets/NNNN.ndjson` part) by default, `--format @1` the older format for one more minor; `cloudhal import` reads both. The admin API serves `GET /api/admin/features` (`bundles`) and `GET …/bundle?format=`; `cloudhal push` and `pull` use `@2` only with a deployment that lists it.
+- 6d6d981: RFC-0058 phase D7: live article bodies can be turned on. `bodies` joins `LIVE_SELECTABLE`, so `PUT /api/sites/:siteId/live/settings` accepts `{ "live": "bodies" }` and `GET` lists it among the `levels`. `level_unavailable` stays for a level a later release holds back, and `LiveSettingsStore` takes a `selectable` option to narrow the list. Studio's Site settings › Live presence offers a fourth choice, **Edit articles together live**: everyone types in the same article body at once, sees the others' carets, and the body is saved as they go. Its words are drafted in every language and await review. The `live-collaboration` skill now covers live bodies: agents keep block-level `edit_body`, read the body from the room, and act on `save_refused`.
+- b5d00ff: RFC-0059 §1.6 (#692): restore one page or article to an earlier version. The MCP tools `node_history` (`content:read`: what each snapshot did to one node, newest first, with the body hashes, paged by `cursor`) and `revert_node` (`content:write`, own-limited for articles like `update_entry`; pages need full `content:write` like `update_page`), and `GET /api/sites/:siteId/nodes/:nodeId/history` and `POST /api/sites/:siteId/nodes/:nodeId/revert` (`{ hash, rev }`). A revert writes the body at `hash`, which must be an `added` or `changed` row of the node's `node_history`, back to the working copy through the normal writer (CAS on `rev`, own limits, catalog and form checks) and takes a snapshot (`cloudhal.revert` metadata over MCP). History is never rewritten. Deleted nodes and other kinds are refused. core-ts adds `historyEntry` (one indexed read over `node_history`) and `revertTarget`/`isNodeHash`.
+- 4f9e1dc: A run's branches can be read for review (RFC-0058 E7, #724). `BodyProposals.list` and `PageProposals.list` take `runId` (a run, or a run and its child runs) and list those runs' open proposals on the partial run indexes; `SqlSessionRuns.descendants` reads a run and the runs nested under it (4 levels, 200 runs, `truncated` past that); `proposalBlocks` reads a body proposal per block, each block's markdown now and after its operations or why they no longer apply. Over REST, `GET …/proposals?runId=` and `GET …/page-proposals?runId=` include the run's child runs and name them in `runs`, and `GET …/proposals/:proposalId/blocks` serves the per-block read (`content:read`).
+- 3229fd7: Runs to review (RFC-0058 E10, #727). `GET /api/sites/:siteId/proposals/runs` (`content:read`) lists the runs whose open proposals, body or page, wait for a person, each child run grouped under the run whose review covers it, newest first, with its label, kind and state where the run store knows them, the agent of its newest proposal, and how many proposals, runs and articles or pages; paged by `limit` (at most 50) and `cursor`, with `total` and `truncated`. The answer carries the site's live `level` and lists nothing below `coordination`. Bounded at every step: core-ts's `openRunRows` reads at most 1,000 open run-filed proposals of each kind on the partial run indexes, and schedules' `SqlSessionRuns.roots` finds the run whose review covers each run by walking up `parent_run_id` by primary key, 4 levels at most.
+- eb54d35: Deleting a site removes all of its own objects (RFC-0059 3a-D, #768).
+  
+  - **Node bodies:** the site's bodies under `nodes/<siteId>/` are now removed too. Global `nodes/<hash>.json` bodies may be shared with other sites, so they stay.
+  - **Objects before rows:** `deleteSiteData` deletes objects first, through `listPage`/`deleteMany` where the store has them. It takes `{ maxObjects }`. When the budget runs out, it answers `more: true` before touching any row, and calling it again continues.
+  - **Admin API:** `DELETE /api/admin/sites/:siteId` deletes at most 5,000 objects per call and answers `202 { more: true }` while objects remain.
+  - **CLI:** `cloudhal site delete --remote` repeats the call until the site is gone.
+- 2321644: Snapshots are served as version 2 headers (RFC-0059 §5.2, phase 1c-2, #689).
+  
+  - **What changes in the answers.** `GET …/snapshots` and `GET …/snapshots/:id` answer a Snapshot v2 header: no `nodes`, and a `refs` that names the snapshot's tree by root, count and bytes. So do the write routes that answer a snapshot: snapshots, rollback, menus, taxonomies, terms, redirects and page-proposal accept. A snapshot the tree backfill has not reached yet is still answered as the v1 snapshot it was written as.
+  - **Reading the refs.** `GET …/snapshots/:id/refs` (`site:read`) pages through a snapshot's refs a few buckets at a time. It takes an opaque `?cursor=` and `?kind=` (repeated or comma-separated).
+  - **The v1 shape for one minor.** `?include=nodes` on the list and on the get answers v1 with every ref inline, for one minor.
+  - **MCP.** The snapshot summaries of write tools, `create_snapshot`, `list_snapshots`, `publish` and `rollback` gain `refs`. `list_snapshots` now reads headers only.
+  - **core-ts.** `SnapshotRefs` gains `served`/`servedList`, `summary`/`summaries`, `v1`/`v1List` and `page`; `NODE_REF_KINDS` and `decodeRefCursor` are exported.
+
+### Patch Changes
+
+- 9089594: Node bodies are read under both their global key and their site key (RFC-0059 §4.3, 3a-B1, #765). The new `node-bodies.ts` names the keys and reads them. `nodeBodyKey(siteId, hash)` is `nodes/<siteId>/<hash>.json`, `globalBodyKey(hash)` is `nodes/<hash>.json` and `nodeBodyPrefix(siteId)` is `nodes/<siteId>/`; each checks its inputs and throws on a bad hash or site id. `readNodeBody`, `headNodeBody` and `readNodeJson` try the keys in `BODY_KEY_ORDER`, the one place the order is set; `nodeBodyKeys` lists a body's keys in that order. In this minor the global key comes first, because every body is still written there. The site key is read only when the global key holds nothing, so a body that a later minor wrote is still found during a deploy or after a rollback. An optional `onRead` counts each blob call, including that second one.
+  
+  `SiteGraphStore.readSnapshotNode(ref, siteId)` now requires the site id. `SnapshotReader.readSnapshotNode` and `snapshotFormChanges(store, siteId, diff)` take it as well. Every body reader in core-ts, the API and the MCP server moved to the helpers: snapshot reads and diffs, exports, restores and imports, bundle and pack reads, release apply, automations, the tree backfill and cache purges. `readBodies` takes an optional `siteId`. Without it, `readBodies` reads only the global key; the renderer passes `siteId` in a later release.
+  
+  The MCP server's `nodeVersion(graph, siteId, ref)` takes the site id; the helper now lives in `release-nodes.ts` and `schedules.ts` re-exports it. These functions take the release's site with its items as `{ release, items }`, where they used to take only `items`:
+  
+  - `approvalProblem`;
+  - `notOwnRelease`;
+  - `autoReleaseVerdict`.
+  
+  `releaseRiskFor` and the `release*` facts take `siteId`.
+  
+  **Bodies are still written to the global key only.** Writers, and the `head` checks that skip bodies already stored, are unchanged, and a read still costs one blob call. Site-keyed writes come in a later minor (#766), after every reader can find them. That minor also makes the site key the first one read.
+- Updated dependencies [ae4d57b]
+- Updated dependencies [5fcb093]
+- Updated dependencies [568aa3c]
+- Updated dependencies [7e5ee0a]
+- Updated dependencies [be12c6d]
+- Updated dependencies [251e132]
+- Updated dependencies [6d6d981]
+- Updated dependencies [f0e06b5]
+- Updated dependencies [39578f5]
+- Updated dependencies [7fe4d90]
+- Updated dependencies [70dee03]
+- Updated dependencies [829da91]
+- Updated dependencies [829da91]
+- Updated dependencies [b5d00ff]
+- Updated dependencies [4f9e1dc]
+- Updated dependencies [3229fd7]
+- Updated dependencies [12b6d85]
+- Updated dependencies [9089594]
+- Updated dependencies [eb54d35]
+- Updated dependencies [8caf1b9]
+- Updated dependencies [2321644]
+  - @cloudhal/core-ts@0.16.0
+  - @cloudhal/storage@0.16.0
+  - @cloudhal/astro-renderer@0.16.0
+  - @cloudhal/mcp-server@0.16.0
+  - @cloudhal/schedules@0.16.0
+  - @cloudhal/comments@0.16.0
+  - @cloudhal/forms@0.16.0
+  - @cloudhal/agent-runtime@0.16.0
+  - @cloudhal/analytics@0.16.0
+  - @cloudhal/core-contracts@0.16.0
+
 ## 0.15.0
 
 ### Minor Changes

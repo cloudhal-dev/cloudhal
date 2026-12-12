@@ -1,5 +1,64 @@
 # @cloudhal/mcp-server
 
+## 0.16.0
+
+### Minor Changes
+
+- b5d00ff: RFC-0059 §1.6 (#692): restore one page or article to an earlier version. The MCP tools `node_history` (`content:read`: what each snapshot did to one node, newest first, with the body hashes, paged by `cursor`) and `revert_node` (`content:write`, own-limited for articles like `update_entry`; pages need full `content:write` like `update_page`), and `GET /api/sites/:siteId/nodes/:nodeId/history` and `POST /api/sites/:siteId/nodes/:nodeId/revert` (`{ hash, rev }`). A revert writes the body at `hash`, which must be an `added` or `changed` row of the node's `node_history`, back to the working copy through the normal writer (CAS on `rev`, own limits, catalog and form checks) and takes a snapshot (`cloudhal.revert` metadata over MCP). History is never rewritten. Deleted nodes and other kinds are refused. core-ts adds `historyEntry` (one indexed read over `node_history`) and `revertTarget`/`isNodeHash`.
+- 9089594: Node bodies are read under both their global key and their site key (RFC-0059 §4.3, 3a-B1, #765). The new `node-bodies.ts` names the keys and reads them. `nodeBodyKey(siteId, hash)` is `nodes/<siteId>/<hash>.json`, `globalBodyKey(hash)` is `nodes/<hash>.json` and `nodeBodyPrefix(siteId)` is `nodes/<siteId>/`; each checks its inputs and throws on a bad hash or site id. `readNodeBody`, `headNodeBody` and `readNodeJson` try the keys in `BODY_KEY_ORDER`, the one place the order is set; `nodeBodyKeys` lists a body's keys in that order. In this minor the global key comes first, because every body is still written there. The site key is read only when the global key holds nothing, so a body that a later minor wrote is still found during a deploy or after a rollback. An optional `onRead` counts each blob call, including that second one.
+  
+  `SiteGraphStore.readSnapshotNode(ref, siteId)` now requires the site id. `SnapshotReader.readSnapshotNode` and `snapshotFormChanges(store, siteId, diff)` take it as well. Every body reader in core-ts, the API and the MCP server moved to the helpers: snapshot reads and diffs, exports, restores and imports, bundle and pack reads, release apply, automations, the tree backfill and cache purges. `readBodies` takes an optional `siteId`. Without it, `readBodies` reads only the global key; the renderer passes `siteId` in a later release.
+  
+  The MCP server's `nodeVersion(graph, siteId, ref)` takes the site id; the helper now lives in `release-nodes.ts` and `schedules.ts` re-exports it. These functions take the release's site with its items as `{ release, items }`, where they used to take only `items`:
+  
+  - `approvalProblem`;
+  - `notOwnRelease`;
+  - `autoReleaseVerdict`.
+  
+  `releaseRiskFor` and the `release*` facts take `siteId`.
+  
+  **Bodies are still written to the global key only.** Writers, and the `head` checks that skip bodies already stored, are unchanged, and a read still costs one blob call. Site-keyed writes come in a later minor (#766), after every reader can find them. That minor also makes the site key the first one read.
+- 2321644: Snapshots are served as version 2 headers (RFC-0059 §5.2, phase 1c-2, #689).
+  
+  - **What changes in the answers.** `GET …/snapshots` and `GET …/snapshots/:id` answer a Snapshot v2 header: no `nodes`, and a `refs` that names the snapshot's tree by root, count and bytes. So do the write routes that answer a snapshot: snapshots, rollback, menus, taxonomies, terms, redirects and page-proposal accept. A snapshot the tree backfill has not reached yet is still answered as the v1 snapshot it was written as.
+  - **Reading the refs.** `GET …/snapshots/:id/refs` (`site:read`) pages through a snapshot's refs a few buckets at a time. It takes an opaque `?cursor=` and `?kind=` (repeated or comma-separated).
+  - **The v1 shape for one minor.** `?include=nodes` on the list and on the get answers v1 with every ref inline, for one minor.
+  - **MCP.** The snapshot summaries of write tools, `create_snapshot`, `list_snapshots`, `publish` and `rollback` gain `refs`. `list_snapshots` now reads headers only.
+  - **core-ts.** `SnapshotRefs` gains `served`/`servedList`, `summary`/`summaries`, `v1`/`v1List` and `page`; `NODE_REF_KINDS` and `decodeRefCursor` are exported.
+
+### Patch Changes
+
+- 251e132: RFC-0058 §4 (#730): an agent's `edit_body` on a live body now reaches the people in the room in the room's next batch (within 50 ms), as their own steps do. Before, the room was told of the agent's committed steps only when its request ended, once the op was durable (250 ms on, after the checkpoint on Node rooms), unless something else in the room changed meanwhile, so the agent could be answered before anyone heard its edit. On Node rooms and the admin Worker's rooms alike.
+- f0e06b5: RFC-0058 §5 (#702): an outside save that commits after the store has stopped waiting for a live room (its 2 s budget) is now credited to the person or agent who made it, not to the room. The room's checkpoint meets the new `rev`, reloads the node, sends `changed` by that writer (read from the stored body blocks' `by`/`via`), then the save's steps by the same writer. The store's later notice of the same save sends nothing twice. On Node rooms and the admin Worker's rooms alike.
+- Updated dependencies [ae4d57b]
+- Updated dependencies [5fcb093]
+- Updated dependencies [568aa3c]
+- Updated dependencies [7e5ee0a]
+- Updated dependencies [be12c6d]
+- Updated dependencies [6d6d981]
+- Updated dependencies [39578f5]
+- Updated dependencies [7fe4d90]
+- Updated dependencies [70dee03]
+- Updated dependencies [829da91]
+- Updated dependencies [829da91]
+- Updated dependencies [b5d00ff]
+- Updated dependencies [4f9e1dc]
+- Updated dependencies [3229fd7]
+- Updated dependencies [12b6d85]
+- Updated dependencies [9089594]
+- Updated dependencies [eb54d35]
+- Updated dependencies [8caf1b9]
+- Updated dependencies [2321644]
+  - @cloudhal/core-ts@0.16.0
+  - @cloudhal/storage@0.16.0
+  - @cloudhal/astro-renderer@0.16.0
+  - @cloudhal/schedules@0.16.0
+  - @cloudhal/comments@0.16.0
+  - @cloudhal/forms@0.16.0
+  - @cloudhal/agent-runtime@0.16.0
+  - @cloudhal/analytics@0.16.0
+  - @cloudhal/core-contracts@0.16.0
+
 ## 0.15.0
 
 ### Minor Changes
