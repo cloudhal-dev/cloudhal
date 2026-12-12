@@ -351,6 +351,18 @@ describe("kit mode: the package routes", () => {
       .filter((l) => l.startsWith("import ") || l.startsWith("} from"))
       .sort();
   const body = (code: string) => code.slice(code.indexOf("\nexport "));
+  /** RFC-0059 2b's search routes read the site node alone, uncached; the rest is the old layout's. */
+  const LAZY_SEARCH: readonly (readonly [string, string])[] = [
+    ['import { siteOnly } from "@cloudhal/astro-renderer/site-only";\n', ""],
+    ["  // RFC-0059 2b: the site node alone; the default locale loads nothing else.\n", ""],
+    ["const site = await siteOnly(source);", "const site = await source.site();"],
+    [
+      "const source = await getSource(\n    config,\n    { request, response: { headers: new Headers() } },\n    { cacheHeaders: false },\n  );",
+      "const source = await getSource(config, { request, response: { headers: new Headers() } });",
+    ],
+  ];
+  const undoLazySearch = (code: string) =>
+    LAZY_SEARCH.reduce((c, [from, to]) => c.split(from).join(to), code);
 
   it.each([
     ["rss.ts", "rss.xml.ts"],
@@ -361,11 +373,21 @@ describe("kit mode: the package routes", () => {
     ["sitemap.ts", "sitemap.xml.ts"],
     ["robots.ts", "robots.txt.ts"],
   ])("%s is the old layout's %s, moved into the package", async (kit, starter) => {
-    const ours = asStarter(await read(ROUTES, kit));
+    const ours = undoLazySearch(asStarter(await read(ROUTES, kit)));
     const theirs = await read(RELEASED_PAGES, starter);
     expect(body(ours)).toBe(body(theirs));
     expect(imports(ours)).toEqual(imports(theirs));
   });
+
+  it.each(["search.ts", "search-path.ts"])(
+    "%s reads the site node alone, uncached (RFC-0059 2b)",
+    async (file) => {
+      const code = await read(ROUTES, file);
+      expect(code).toContain("const site = await siteOnly(source);");
+      expect(code).toContain("{ cacheHeaders: false },");
+      expect(code).not.toContain("await source.site()");
+    },
+  );
 
   it("rss-path.ts reads ARCHIVE_PAGE_SIZE from the data files, else theme.ts lazily", async () => {
     const code = await read(ROUTES, "rss-path.ts");
