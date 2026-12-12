@@ -1689,6 +1689,8 @@
     "get_body": "Läs brödtext",
     "edit_body": "Redigera brödtext",
     "diff_node": "Jämför versioner",
+    "node_history": "Visa versionshistorik",
+    "revert_node": "Återställ en tidigare version",
     "create_snapshot": "Skapa snapshot",
     "list_snapshots": "Lista snapshots",
     "diff_snapshots": "Jämför snapshots",

@@ -1689,6 +1689,8 @@
     "get_body": "Baca isi",
     "edit_body": "Edit isi",
     "diff_node": "Bandingkan versi",
+    "node_history": "Tampilkan riwayat versi",
+    "revert_node": "Pulihkan versi sebelumnya",
     "create_snapshot": "Buat snapshot",
     "list_snapshots": "Daftar snapshot",
     "diff_snapshots": "Bandingkan snapshot",

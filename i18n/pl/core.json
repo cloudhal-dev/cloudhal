@@ -1689,6 +1689,8 @@
     "get_body": "Odczyt treści",
     "edit_body": "Edycja treści",
     "diff_node": "Porównanie wersji",
+    "node_history": "Historia wersji",
+    "revert_node": "Przywrócenie wcześniejszej wersji",
     "create_snapshot": "Utworzenie snapshotu",
     "list_snapshots": "Lista snapshotów",
     "diff_snapshots": "Porównanie snapshotów",

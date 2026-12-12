@@ -1689,6 +1689,8 @@
     "get_body": "Inhalt lesen",
     "edit_body": "Inhalt bearbeiten",
     "diff_node": "Versionen vergleichen",
+    "node_history": "Versionsverlauf anzeigen",
+    "revert_node": "Frühere Version wiederherstellen",
     "create_snapshot": "Snapshot erstellen",
     "list_snapshots": "Snapshots auflisten",
     "diff_snapshots": "Snapshots vergleichen",

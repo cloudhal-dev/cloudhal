@@ -1689,6 +1689,8 @@
     "get_body": "Gövdeyi oku",
     "edit_body": "Gövdeyi düzenle",
     "diff_node": "Sürümleri karşılaştır",
+    "node_history": "Sürüm geçmişini göster",
+    "revert_node": "Önceki bir sürümü geri getir",
     "create_snapshot": "Snapshot al",
     "list_snapshots": "Snapshot'ları listele",
     "diff_snapshots": "Snapshot'ları karşılaştır",

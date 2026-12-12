@@ -1689,6 +1689,8 @@
     "get_body": "Ler corpo",
     "edit_body": "Editar corpo",
     "diff_node": "Comparar versões",
+    "node_history": "Ver histórico de versões",
+    "revert_node": "Restaurar uma versão anterior",
     "create_snapshot": "Criar snapshot",
     "list_snapshots": "Listar snapshots",
     "diff_snapshots": "Comparar snapshots",

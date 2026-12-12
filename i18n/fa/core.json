@@ -1689,6 +1689,8 @@
     "get_body": "خواندن متن",
     "edit_body": "ویرایش متن",
     "diff_node": "مقایسهٔ نسخه‌ها",
+    "node_history": "نمایش تاریخچهٔ نسخه‌ها",
+    "revert_node": "بازگردانی نسخهٔ قبلی",
     "create_snapshot": "ساخت اسنپ‌شات",
     "list_snapshots": "فهرست اسنپ‌شات‌ها",
     "diff_snapshots": "مقایسهٔ اسنپ‌شات‌ها",

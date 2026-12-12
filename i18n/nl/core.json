@@ -1689,6 +1689,8 @@
     "get_body": "Hoofdtekst lezen",
     "edit_body": "Hoofdtekst bewerken",
     "diff_node": "Versies vergelijken",
+    "node_history": "Versiegeschiedenis weergeven",
+    "revert_node": "Eerdere versie herstellen",
     "create_snapshot": "Snapshot maken",
     "list_snapshots": "Snapshots weergeven",
     "diff_snapshots": "Snapshots vergelijken",

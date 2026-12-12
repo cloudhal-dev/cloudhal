@@ -1689,6 +1689,8 @@
     "get_body": "본문 읽기",
     "edit_body": "본문 편집",
     "diff_node": "버전 비교",
+    "node_history": "버전 기록 보기",
+    "revert_node": "이전 버전 복원",
     "create_snapshot": "스냅샷 만들기",
     "list_snapshots": "스냅샷 목록",
     "diff_snapshots": "스냅샷 비교",
