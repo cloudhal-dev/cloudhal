@@ -9,6 +9,7 @@ import { cimdGuardFor } from "./cimd-guard.ts";
 import type { GrantStore } from "./grants.ts";
 import { betterAuthLogger, oauthEndpoints, oauthPlugins } from "./oauth.ts";
 import { oauthBeforeHook } from "./oauth-hooks.ts";
+import { PASSKEY_RATE_RULES, PASSKEY_SIGN_IN_PATH, passkeyPlugin } from "./passkeys.ts";
 import {
   API_KEY_HEADER,
   type AuthOptions,
@@ -147,7 +148,8 @@ export function createInstance(
           await staff.joinAsOwnerOr(fresh.user.id, mode === "open" ? "contributor" : undefined);
           return;
         }
-        if (ctx.path === "/sign-in/email" && !(await staff.member(fresh.user.id))) {
+        // RFC-0060 §3: a passkey is a second door, under the same rule (invariant 1).
+        if (SIGN_IN_PATHS.has(ctx.path) && !(await staff.member(fresh.user.id))) {
           await ctx.context.internalAdapter.deleteSession(fresh.session.token);
           throw new APIError("FORBIDDEN", { message: NOT_A_MEMBER_MESSAGE });
         }
@@ -162,7 +164,10 @@ export function createInstance(
           rateLimit: {
             enabled: true,
             storage: "database" as const,
-            customRules: { "/get-session": false as const },
+            customRules: {
+              "/get-session": false as const,
+              ...(options.passkeys ? PASSKEY_RATE_RULES : {}),
+            },
           },
         }
       : {}),
@@ -200,6 +205,8 @@ export function createInstance(
         rateLimit: { enabled: false },
       }),
       ...oauth,
+      // RFC-0060: only where the runtime has a usable RP ID (§6).
+      ...(options.passkeys ? [passkeyPlugin(options.passkeys)] : []),
     ],
   });
   return instance as unknown as Auth;
@@ -212,6 +219,9 @@ export interface InternalKeys {
   /** The `agent_grants` rows (RFC-0044 §5): the token claim and the authorize checks read them. */
   readonly grants: GrantStore;
 }
+
+/** The sign-ins the membership rule covers: a password's and a passkey's. */
+const SIGN_IN_PATHS: ReadonlySet<string> = new Set(["/sign-in/email", PASSKEY_SIGN_IN_PATH]);
 
 /** Provider endpoints Cloudhal checks first (`oauth-hooks.ts`). */
 const OAUTH_HOOK_PATHS: ReadonlySet<string> = new Set(["/oauth2/authorize", "/oauth2/token"]);

@@ -3,16 +3,20 @@
  * credential, `none` attestation, and the flags a test chooses. It writes the JSON a browser's
  * `PublicKeyCredential.toJSON()` gives, which `@simplewebauthn/browser` sends as is. Its CBOR
  * encoder covers only what attestation needs: unsigned and negative integers, byte and text
- * strings, and maps.
+ * strings, and maps. WebCrypto only, so the same code runs in Node and in a Worker. Used by
+ * `testing-passkeys.ts` and the phase 0 gate tests.
  */
-import { createHash, webcrypto } from "node:crypto";
+const subtle = crypto.subtle;
 
-const subtle = webcrypto.subtle;
+export function b64url(bytes: Uint8Array): string {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
 
-export const b64url = (bytes: Uint8Array): string => Buffer.from(bytes).toString("base64url");
-const fromB64url = (s: string): Uint8Array => new Uint8Array(Buffer.from(s, "base64url"));
-const sha256 = (data: Uint8Array): Uint8Array =>
-  new Uint8Array(createHash("sha256").update(data).digest());
+async function sha256(data: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+  return new Uint8Array(await subtle.digest("SHA-256", new Uint8Array(data)));
+}
 function concat(...parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
@@ -67,7 +71,7 @@ const flagByte = (f: Flags, extra: number) =>
 
 export interface Credential {
   readonly id: Uint8Array;
-  readonly keys: webcrypto.CryptoKeyPair;
+  readonly keys: CryptoKeyPair;
   readonly rpId: string;
   readonly userHandle: string;
   counter: number;
@@ -88,8 +92,8 @@ export async function createCredential(
   const keys = (await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
     "sign",
     "verify",
-  ])) as webcrypto.CryptoKeyPair;
-  const raw = new Uint8Array(await subtle.exportKey("raw", keys.publicKey));
+  ])) as CryptoKeyPair;
+  const raw = new Uint8Array((await subtle.exportKey("raw", keys.publicKey)) as ArrayBuffer);
   const cose = cbor(
     new Map<Cbor, Cbor>([
       [1, 2], // kty: EC2
@@ -99,9 +103,9 @@ export async function createCredential(
       [-3, raw.slice(33, 65)],
     ]),
   );
-  const id = new Uint8Array(webcrypto.getRandomValues(new Uint8Array(16)));
+  const id = crypto.getRandomValues(new Uint8Array(16));
   const authData = concat(
-    sha256(new TextEncoder().encode(o.rpId)),
+    await sha256(new TextEncoder().encode(o.rpId)),
     Uint8Array.of(flagByte(o.flags ?? {}, 0x40)), // AT: attested credential data follows
     new Uint8Array(4), // sign count 0
     new Uint8Array(16), // AAGUID: none
@@ -145,14 +149,14 @@ export async function getAssertion(
   credential.counter += 1;
   const n = credential.counter;
   const authData = concat(
-    sha256(new TextEncoder().encode(o.rpId ?? credential.rpId)),
+    await sha256(new TextEncoder().encode(o.rpId ?? credential.rpId)),
     Uint8Array.of(flagByte(o.flags ?? {}, 0)),
     Uint8Array.of(n >>> 24, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff),
   );
   const clientData = new TextEncoder().encode(
     JSON.stringify({ type: "webauthn.get", challenge, origin: o.origin }),
   );
-  const signed = concat(authData, sha256(clientData));
+  const signed = concat(authData, await sha256(clientData));
   const sig = new Uint8Array(
     await subtle.sign({ name: "ECDSA", hash: "SHA-256" }, credential.keys.privateKey, signed),
   );
@@ -170,5 +174,3 @@ export async function getAssertion(
     },
   };
 }
-
-export { fromB64url };

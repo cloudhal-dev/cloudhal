@@ -64,6 +64,8 @@ export interface SelfhostSettings {
   readonly metricsToken: string | undefined;
   /** Optional admin vars passed through when set (`CLOUDHAL_AUTOMATIONS`, …). */
   readonly adminVars: Readonly<Record<string, string>>;
+  /** RFC-0060 §6: `CLOUDHAL_PASSKEYS=off` turns Studio passkeys off; else they need `baseUrl`. */
+  readonly passkeys?: "off" | undefined;
   /** #550: the site Worker's browser-agent vars (`CLOUDHAL_WEBMCP`, `CLOUDHAL_ORIGIN_TRIAL`), when set. */
   readonly siteVars: Readonly<Record<string, string>>;
   /** The SMTP sender behind `EMAIL` (#291), when `CLOUDHAL_SMTP_URL` is set. */
@@ -243,6 +245,7 @@ export function readSettings(
     otlp,
     metricsToken,
     adminVars,
+    ...(env.CLOUDHAL_PASSKEYS?.trim().toLowerCase() === "off" ? { passkeys: "off" as const } : {}),
     siteVars,
     mail,
     browser,

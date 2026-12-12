@@ -79,19 +79,20 @@ function person(c: Context<Env>): Actor {
 /**
  * RFC-0057 (Security & policy impact): changing where readers' answers go is as sensitive as
  * changing a password, so it needs a sign-in from the last 15 minutes. Servers without accounts
- * (local Studio) have no sign-in to ask for.
+ * (local Studio) have no sign-in to ask for. RFC-0060 asks the same of adding and removing a
+ * passkey, with its own `message`.
  */
-export function assertFreshSignIn(c: Context<Env>): void {
+export function assertFreshSignIn(
+  c: Context<Env>,
+  message = "changing where reader posts go needs a recent sign-in: sign in again, then retry",
+): void {
   if (!c.get("staff")) return;
   const at = c.get("principal")?.signedInAt;
   const age = at === undefined ? Number.NaN : c.get("now")().getTime() - Date.parse(at);
   if (age >= 0 && age <= FRESH_SIGN_IN_MS) return;
-  throw apiError(
-    403,
-    "fresh_sign_in_required",
-    "changing where reader posts go needs a recent sign-in: sign in again, then retry",
-    { maxAgeMinutes: FRESH_SIGN_IN_MS / 60_000 },
-  );
+  throw apiError(403, "fresh_sign_in_required", message, {
+    maxAgeMinutes: FRESH_SIGN_IN_MS / 60_000,
+  });
 }
 
 /** Forms store errors carry stable codes (`@cloudhal/forms`'s `FormsError`). */

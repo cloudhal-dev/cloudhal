@@ -28,7 +28,7 @@ import {
   type Credential,
   createCredential,
   getAssertion,
-} from "./passkey-authenticator.ts";
+} from "../src/testing-passkey-authenticator.ts";
 
 const ORIGIN = "http://localhost:8787";
 const RP_ID = "localhost";
@@ -102,12 +102,9 @@ async function setUp(database: unknown, sql: SqlDriver) {
   await migrate(sql, migrations);
   const seen: Seen = { oauthQuery: [], newSession: [] };
   const auth = makeAuth(database, seen);
-  // The plugin's table, generated as 0002_auth was (F14); phase 1 checks it in as a migration.
+  // Migration 0051 holds the plugin's table (F14): Better Auth finds nothing left to add.
   const { compileMigrations } = await getMigrations(auth.options);
-  const ddl = await compileMigrations();
-  expect(ddl).toContain('create table "passkey"');
-  for (const statement of ddl.split(";").map((s) => s.trim()))
-    if (statement) await sql.exec(statement);
+  expect((await compileMigrations()).replaceAll(";", "").trim()).toBe("");
   return { auth, seen };
 }
 

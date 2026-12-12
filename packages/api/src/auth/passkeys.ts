@@ -1,0 +1,185 @@
+/**
+ * Studio passkeys (RFC-0060 phase 1, ADR-0061, #794): the plugin's setup, its rate rules, and
+ * Cloudhal's own reads and writes of the `passkey` table (migration `0051_passkeys`). The
+ * columns `lastUsedAt` and `rpId` are written here with the `SqlDriver`, never through Better
+ * Auth's adapter. Rename, removal and listing are Cloudhal routes (`routes/passkeys.ts`): the
+ * plugin's own `delete-passkey`, `update-passkey` and `list-user-passkeys` answer 404 (§2).
+ */
+import { passkey } from "@better-auth/passkey";
+import type { SqlDriver } from "@cloudhal/storage";
+import type { BetterAuthPlugin } from "better-auth";
+
+/**
+ * Where passkeys work (RFC-0060 §6): the RP ID, an exact host and never a parent domain, and the
+ * origins assertions may come from. Both come from configuration or the platform's routing,
+ * never from a header a client sets (invariant 2). Absent, passkeys are off.
+ */
+export interface PasskeySettings {
+  readonly rpID: string;
+  readonly origin: string | readonly string[];
+}
+
+/** RFC-0060 §1: the plugin has no limits of its own. */
+export const PASSKEY_LIMITS = { perMember: 10, nameMax: 64 } as const;
+
+/** The path of a passkey sign-in, which the membership rule covers as it covers a password's. */
+export const PASSKEY_SIGN_IN_PATH = "/passkey/verify-authentication";
+
+/** The plugin's endpoints HTTP callers never reach: Cloudhal's routes list, rename and remove. */
+export const FENCED_PASSKEY_PATHS =
+  /^\/api\/auth\/passkey\/(delete|update|list-user)-passkeys?(\/|$)/;
+
+/**
+ * Better Auth's database limiter (§5, Security): the options endpoints write a `verification`
+ * row each, and the verify endpoints are brute-force targets. Per client address and minute.
+ */
+export const PASSKEY_RATE_RULES = {
+  "/passkey/generate-authenticate-options": { window: 60, max: 30 },
+  "/passkey/verify-authentication": { window: 60, max: 10 },
+  "/passkey/generate-register-options": { window: 60, max: 10 },
+  "/passkey/verify-registration": { window: 60, max: 10 },
+} as const;
+
+/**
+ * The plugin as RFC-0060 §3 sets it: a discoverable credential (autofill needs it) and user
+ * verification at registration and every sign-in, so one gesture is two factors. Registration
+ * always needs a session (F4), so a passkey never creates an account (invariant 1).
+ */
+export function passkeyPlugin(settings: PasskeySettings): BetterAuthPlugin {
+  return passkey({
+    rpID: settings.rpID,
+    rpName: "Cloudhal Studio",
+    origin: typeof settings.origin === "string" ? settings.origin : [...settings.origin],
+    authenticatorSelection: { residentKey: "required", userVerification: "required" },
+    registration: { requireSession: true },
+  });
+}
+
+/** What Studio and the audit log see of a passkey: never the credential ID or the key. */
+export interface PasskeyView {
+  readonly id: string;
+  readonly name: string | null;
+  readonly createdAt: string | null;
+  readonly lastUsedAt: string | null;
+  /** The RP ID it was made for; it works only there (§6). */
+  readonly rpId: string | null;
+  /** A synced passkey (`true`) or one bound to its device. */
+  readonly backedUp: boolean;
+  /** The authenticator model's AAGUID; zeros on privacy-preserving platforms. */
+  readonly aaguid: string | null;
+}
+
+export interface PasskeyService {
+  /** Set when this runtime has a usable RP ID; then the plugin is mounted. */
+  readonly settings: PasskeySettings | undefined;
+  list(userId: string): Promise<PasskeyView[]>;
+  count(userId: string): Promise<number>;
+  get(userId: string, id: string): Promise<PasskeyView | undefined>;
+  /** The renamed passkey, or `undefined` when the member has none with that id. */
+  rename(userId: string, id: string, name: string): Promise<PasskeyView | undefined>;
+  /** The removed passkey, or `undefined` when the member has none with that id. */
+  remove(userId: string, id: string): Promise<PasskeyView | undefined>;
+  /** Removes every passkey of a member; the count removed. */
+  removeAll(userId: string): Promise<number>;
+  /** After a registration: records the RP ID the passkey was made for. */
+  stampCreated(userId: string, id: string): Promise<PasskeyView | undefined>;
+  /** After a sign-in: records when. */
+  stampUsed(credentialID: string): Promise<void>;
+}
+
+type PasskeyRow = {
+  id: string;
+  name: string | null;
+  createdAt: string | number | null;
+  lastUsedAt: string | null;
+  rpId: string | null;
+  backedUp: number | boolean;
+  aaguid: string | null;
+};
+
+const COLUMNS = `"id", "name", "createdAt", "lastUsedAt", "rpId", "backedUp", "aaguid"`;
+
+function view(r: PasskeyRow): PasskeyView {
+  return {
+    id: r.id,
+    name: r.name,
+    createdAt: r.createdAt === null ? null : new Date(r.createdAt).toISOString(),
+    lastUsedAt: r.lastUsedAt,
+    rpId: r.rpId,
+    backedUp: r.backedUp === true || r.backedUp === 1,
+    aaguid: r.aaguid,
+  };
+}
+
+/** A passkey name after trimming, or `undefined` when it breaks §1's rule. */
+export function passkeyName(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const name = raw.trim();
+  return name.length >= 1 && name.length <= PASSKEY_LIMITS.nameMax ? name : undefined;
+}
+
+export function createPasskeyService(
+  sql: SqlDriver,
+  settings: PasskeySettings | undefined,
+  now: () => Date,
+): PasskeyService {
+  const one = async (userId: string, id: string) => {
+    const r = await sql.get<PasskeyRow>(
+      `SELECT ${COLUMNS} FROM "passkey" WHERE "id" = ? AND "userId" = ?`,
+      [id, userId],
+    );
+    return r ? view(r) : undefined;
+  };
+  return {
+    settings,
+    async list(userId) {
+      const rows = await sql.all<PasskeyRow>(
+        `SELECT ${COLUMNS} FROM "passkey" WHERE "userId" = ? ORDER BY "createdAt", "id"`,
+        [userId],
+      );
+      return rows.map(view);
+    },
+    async count(userId) {
+      const r = await sql.get<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM "passkey" WHERE "userId" = ?`,
+        [userId],
+      );
+      return r?.n ?? 0;
+    },
+    get: one,
+    async rename(userId, id, name) {
+      const r = await sql.run(`UPDATE "passkey" SET "name" = ? WHERE "id" = ? AND "userId" = ?`, [
+        name,
+        id,
+        userId,
+      ]);
+      return r.changes === 1 ? one(userId, id) : undefined;
+    },
+    async remove(userId, id) {
+      const before = await one(userId, id);
+      if (!before) return undefined;
+      const r = await sql.run(`DELETE FROM "passkey" WHERE "id" = ? AND "userId" = ?`, [
+        id,
+        userId,
+      ]);
+      return r.changes === 1 ? before : undefined;
+    },
+    async removeAll(userId) {
+      return (await sql.run(`DELETE FROM "passkey" WHERE "userId" = ?`, [userId])).changes;
+    },
+    async stampCreated(userId, id) {
+      if (!settings) return undefined;
+      await sql.run(
+        `UPDATE "passkey" SET "rpId" = ? WHERE "id" = ? AND "userId" = ? AND "rpId" IS NULL`,
+        [settings.rpID, id, userId],
+      );
+      return one(userId, id);
+    },
+    async stampUsed(credentialID) {
+      await sql.run(`UPDATE "passkey" SET "lastUsedAt" = ? WHERE "credentialID" = ?`, [
+        now().toISOString(),
+        credentialID,
+      ]);
+    },
+  };
+}

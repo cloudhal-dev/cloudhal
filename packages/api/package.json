@@ -29,6 +29,7 @@
     "check": "pnpm typecheck && pnpm test"
   },
   "dependencies": {
+    "@better-auth/passkey": "catalog:",
     "@cloudhal/analytics": "workspace:*",
     "@cloudhal/comments": "workspace:*",
     "@cloudhal/core-contracts": "workspace:*",
@@ -65,7 +66,6 @@
     }
   },
   "devDependencies": {
-    "@better-auth/passkey": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@hono/node-server": "catalog:",
     "@types/better-sqlite3": "catalog:",

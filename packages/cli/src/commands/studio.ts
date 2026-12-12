@@ -211,11 +211,9 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
     const { createAuthFor } = await import("@cloudhal/api/auth/node");
     const auth = await createAuthFor({
       dataDir: local.dataDir,
-      // The public origin when there is one (its cookies are `Secure` behind https).
-      baseURL: origins.baseURL,
-      // Better Auth checks Origin on browser POSTs itself; the Studio dev server must pass too.
-      trustedOrigins: origins.trustedOrigins,
-      trustRequestOrigin: origins.trustRequestOrigin,
+      // The public origin (cookies `Secure` behind https), the trusted origins Better Auth checks
+      // browser POSTs against (the Studio dev server too), and where passkeys work (RFC-0060 §6).
+      ...origins,
       setupToken: setup.token,
       originCheck: options.authOriginCheck,
       ...oauthOption(oauth),
@@ -228,6 +226,7 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
       agentKeys: auth.agentKeys,
       staff: auth.staff,
       signUp: auth.signUp,
+      passkeys: auth.passkeys,
       ...withOauthServer(auth.oauth, deps.mcp),
     };
     // RFC-0005 §7, #165: until somebody has an account, the first sign-up needs the token.

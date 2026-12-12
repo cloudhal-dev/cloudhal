@@ -14,7 +14,7 @@ import {
   type Credential,
   createCredential,
   getAssertion,
-} from "../../api/test/passkey-authenticator.ts";
+} from "../../api/src/testing-passkey-authenticator.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "fixtures/passkey");
@@ -47,7 +47,7 @@ describe("passkeys on workerd (RFC-0060 phase 0)", () => {
     });
     await harness.listen();
     const setup = await harness.fetch(`${ORIGIN}/setup`, { method: "POST" });
-    expect(await setup.json()).toEqual({ passkeyTable: true });
+    expect(await setup.json()).toEqual({ missing: "" });
   }, 300_000);
 
   afterAll(async () => {

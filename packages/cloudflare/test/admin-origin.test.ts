@@ -128,7 +128,11 @@ describe("the admin Worker's origin (#750)", () => {
       "http://localhost:8787",
     );
     const own = adminOrigin({ CLOUDHAL_BASE_URL: PIN }, new URL("http://cloudhal:8787/api"));
-    expect(own).toEqual({ origin: PIN, pinned: true, hosts: ["cloudhal", "studio.example.com"] });
+    expect(own).toMatchObject({
+      origin: PIN,
+      pinned: true,
+      hosts: ["cloudhal", "studio.example.com"],
+    });
     await expect(
       deployment({ CLOUDHAL_BASE_URL: `${PIN}/studio` }).fetch(`${PIN}/api/instance`),
     ).rejects.toThrow(/CLOUDHAL_BASE_URL/);

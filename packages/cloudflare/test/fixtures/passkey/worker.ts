@@ -4,8 +4,8 @@
  * generated entry has it (ADR-0012). The RP ID and origin come from configuration, the pinned
  * `STUDIO_ORIGIN` (RFC-0060 §6): here, as behind any proxy, the request URL says `http:` while the
  * browser's origin is `https:`, so the request's own origin would refuse every ceremony.
- * `POST /setup` writes the auth tables: Cloudhal's migrations, then the plugin's table as
- * `getMigrations` compiles it (F14).
+ * `POST /setup` writes the auth tables with Cloudhal's migrations (0051 holds the plugin's, F14)
+ * and reports whether Better Auth still finds anything to add.
  */
 import "../../../src/workerd-prelude.ts";
 import { passkey } from "@better-auth/passkey";
@@ -49,9 +49,7 @@ export default {
       const sql = new D1Driver(env.DB);
       await migrate(sql, migrations);
       const ddl = await (await getMigrations(a.options)).compileMigrations();
-      for (const statement of ddl.split(";").map((s) => s.trim()))
-        if (statement) await sql.exec(statement);
-      return Response.json({ passkeyTable: ddl.includes('create table "passkey"') });
+      return Response.json({ missing: ddl.replaceAll(";", "").trim() });
     }
     if (url.pathname.startsWith("/api/auth/")) return a.handler(request);
     return new Response("not found", { status: 404 });

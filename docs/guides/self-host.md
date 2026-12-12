@@ -115,6 +115,7 @@ location / {
 | `CLOUDHAL_BUCKET_GUARD` | `off` skips the check at each start that refuses a bucket written by a workerd before 1.20261202.1 ([upgrades](#upgrades)). Set it only for a bucket that is new or migrated, and only when the guard cannot list the bucket (credentials without static keys). An unmigrated bucket would start on an empty database. |
 | `CLOUDHAL_CLUSTER_ADVERTISE` | The private `host:port` other instances reach this one at; the compose file sets `cloudhal:7000`. |
 | `CLOUDHAL_BASE_URL`, `CLOUDHAL_BEHIND_PROXY` | As above. `CLOUDHAL_BASE_URL` is Studio's public origin for sign-in, the OAuth issuer and mailed links ([a public origin](#beyond-localhost-a-public-origin)). |
+| `CLOUDHAL_PASSKEYS` | `off` turns Studio passkeys off. Otherwise they work only with `CLOUDHAL_BASE_URL`, an `https://` origin (or `http://localhost`), and belong to its host (RFC-0060). |
 | `CLOUDHAL_SITE_NAME` | The name of the site the first start creates. |
 | `CLOUDHAL_AUTOMATIONS` | `off` turns scheduled automations off. |
 | `CLOUDHAL_PREVIEW_SECRET` | Also signs the image URLs of Studio's previews (`/api/sites/<site>/preview-media/…`, valid 6 to 12 hours), which Studio serves itself because the site's `/media/…` lives on another host. Unset, a key derived from `BETTER_AUTH_SECRET` signs them. Rotating either only makes open previews reload their images. |

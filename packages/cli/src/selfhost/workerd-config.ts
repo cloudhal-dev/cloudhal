@@ -157,6 +157,8 @@ export function workerdConfig(input: ConfigInput): string {
       siteId,
       // #750: the admin Worker's public origin (baseURL, the OAuth issuer, mailed links), when set.
       ...(s.baseUrl ? [text("CLOUDHAL_BASE_URL", s.baseUrl)] : []),
+      // RFC-0060 §6: the Host header is the proxy's word here, so passkeys need CLOUDHAL_BASE_URL.
+      text("CLOUDHAL_PASSKEYS", s.passkeys === "off" ? "off" : "pinned"),
       ...Object.entries(s.adminVars).map(([k, v]) => text(k, v)),
       ...smtpAdminBindings(s),
       ...formsKeyBindings(s.formsKey),
