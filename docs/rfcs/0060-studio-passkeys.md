@@ -1,6 +1,7 @@
 # RFC-0060: Studio sign-in with passkeys
 
 - Status: Accepted (2026-12-12, by Halil, with every open question's recommended answer; see §"Open questions"). Decision record: ADR-0061. Phases 0–4 are to be built; phase 5 is decided after phases 0–4 have run for a release.
+- Amendment (2026-12-12, #793): phase 0 passed; its answers are in §0, "Phase 0 results".
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-12
 - Issue: #395 (step 1; step 2, several signed-in accounts, stays deferred). Research: #388.
 - Related: ADR-0010 (Better Auth), RFC-0005 (roles, invites, reset links, §11 one organization per deployment), RFC-0036 §5 (the playground has no sign-in), RFC-0044 §4 (the OAuth sign-in and consent pages), RFC-0047 (self-host on workerd), RFC-0056 §"Rejected and deferred" (Studio and browser agents), RFC-0057 §6 (the 15-minute fresh sign-in), `docs/security/threat-model.md` (promises 2, 5, 6).
@@ -46,6 +47,19 @@ Each was read in the published 1.7.30 package or in this repo; the phase 0 gate 
 | F14 | Auth tables are storage migrations only, generated with `getMigrations(...).compileMigrations()` and checked in. None has a contract schema | `0002_auth.ts`, ADR-0010 |
 
 Not yet verified, and therefore gates in phase 0: the bundle of `@simplewebauthn/server` and its `@peculiar/*` dependencies loads on workerd without a Node-only import (hard rule 5) and within the admin Worker's size budget; the membership hook sees the session a passkey sign-in creates (§3); how an OAuth request continues after a passkey sign-in (§7).
+
+**Phase 0 results** (#793, 2026-12-12). The gate passed. Its tests are `packages/api/test/passkey-gate.test.ts` (sqlite and Miniflare D1) and `packages/cloudflare/test/passkey-workerd.test.ts` (workerd). Both use a software authenticator: a P-256 key, `none` attestation, flags chosen per test.
+
+| Question | Answer |
+| --- | --- |
+| Does the bundle load on workerd, with no Node-only import? | **Yes.** In a Worker with the prelude, on the D1 binding, the plugin registers a passkey and signs in with it, taking its crypto from WebCrypto (F12). The admin Worker's bundle gains no new `node:` import; the three it has (`node:crypto`, `node:fs/promises`, `node:path`) were there before |
+| Does it fit the size budget? | **Yes**, measured with `wrangler deploy --dry-run` on the admin Worker's entry. Without the plugin: 13,452 KiB, 2,596.5 KiB gzip. With it: 14,178 KiB, 2,727.0 KiB gzip. That is +726 KiB, +130.5 KiB gzip, leaving 345 KiB of the free plan's 3 MiB compressed limit (it was 475 KiB). Phase 1 adds a size check on the admin Worker so later growth is seen |
+| No transaction (F9)? | **Confirmed.** Registration without `createSession`, and sign-in, complete on D1, which has none, and on the Node auth database |
+| Does the membership `after` hook see the session a passkey sign-in creates (§3)? | **Yes.** `ctx.context.newSession` is set on `/passkey/verify-authentication`, as on `/sign-in/email`, so phase 1 adds that path to the existing check |
+| Does `oauth_query` survive `verify-authentication` (§7)? | **Yes, for the hooks.** The endpoint's schema lists only `response`, but a `before` hook sees `ctx.body.oauth_query`. The OAuth provider's `before` hook matches on exactly that, and its `after` hook matches on the session cookie that the sign-in sets. So §7's first way (sending `oauth_query` with the assertion) should work. Phase 3 still proves the whole flow reaches consent with the provider mounted |
+| User verification, origin and RP ID | With `userVerification: "required"`, an assertion without the UV flag is refused (400). So is one from another origin, and one for another RP ID |
+
+One more finding supports §6. Under wrangler's local server the Worker sees the request URL, and its `Origin` header, as `http:`, while the browser signs `https:` into `clientDataJSON`. Taking the expected origin from the request would then refuse every ceremony. The same happens behind any proxy that rewrites the scheme. So phase 1 takes the RP ID and origin from configuration wherever one is set, and from the request only on Cloudflare's deployed Worker, where the URL is the browser's.
 
 ### 1. Data
 

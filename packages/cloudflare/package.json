@@ -45,10 +45,12 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@better-auth/passkey": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@cloudhal/astro-renderer": "workspace:*",
     "@modelcontextprotocol/client": "catalog:",
     "@types/node": "catalog:",
+    "better-auth": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "wrangler": "catalog:"
