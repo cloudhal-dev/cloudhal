@@ -473,7 +473,12 @@ describe("agents and outside writes on a live body, on Node (D4)", () => {
       siteId: site.id,
       nodeId: entry.id,
       ops: [
-        { op: "replace", block: blocks[1]?.id ?? "", ifHash: blocks[1]?.hash ?? "", markdown: "Dos." },
+        {
+          op: "replace",
+          block: blocks[1]?.id ?? "",
+          ifHash: blocks[1]?.hash ?? "",
+          markdown: "Dos.",
+        },
         { op: "insert", after: blocks[1]?.id ?? null, markdown: "Tres." },
       ],
       actor: { kind: "agent", id: BOT.id, name: "Bot" },
@@ -515,7 +520,12 @@ describe("agents and outside writes on a live body, on Node (D4)", () => {
       siteId: site.id,
       nodeId: entry.id,
       ops: [
-        { op: "replace", block: blocks[1]?.id ?? "", ifHash: blocks[1]?.hash ?? "", markdown: "Dos." },
+        {
+          op: "replace",
+          block: blocks[1]?.id ?? "",
+          ifHash: blocks[1]?.hash ?? "",
+          markdown: "Dos.",
+        },
       ],
       actor: { kind: "agent", id: BOT.id, name: "Bot" },
       runId: "run_nodebranch02",
