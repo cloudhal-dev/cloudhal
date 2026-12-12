@@ -24,7 +24,7 @@
  * `CLOUDHAL_ANALYTICS_CRON=off` / `CLOUDHAL_COMMENTS_CRON=off`; both read as `alarm` until the next
  * `cloudhal deploy` removes them.
  */
-import { oauthClientsPruneJob, releaseApprovalCheck } from "@cloudhal/api";
+import { oauthClientsPruneJob, releaseApprovalCheck, verificationPruneJob } from "@cloudhal/api";
 import { PURGE_LIMITS } from "@cloudhal/comments";
 import { SqlCommentStore } from "@cloudhal/comments/sql";
 import {
@@ -290,6 +290,8 @@ export function adminSystemJobs(
     // RFC-0059 3a-C: the retention sweep, one site a run.
     adminGcJob(env, sql, { blobs: () => new R2BlobStore(env.BLOBS), log }),
     oauthClientsPruneJob(sql, log),
+    // RFC-0060 §5: expired passkey challenges and other spent `verification` rows.
+    verificationPruneJob(sql, log),
   ];
   const reseal = formsResealJob(env, sql, { next: hourlyAt(43), log });
   if (reseal) jobs.push(reseal);

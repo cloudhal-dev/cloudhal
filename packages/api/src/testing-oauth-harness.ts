@@ -10,7 +10,7 @@ import { seedStarterSite } from "@cloudhal/core-ts";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { expect } from "vitest";
 import { createApi } from "./app.ts";
-import { createAuth, type OauthRegistration } from "./auth.ts";
+import { createAuth, type OauthRegistration, type PasskeySettings } from "./auth.ts";
 import type { RolesBackend } from "./testing-roles.ts";
 
 export type Json = Record<string, unknown>;
@@ -32,6 +32,8 @@ export interface DeploymentOptions {
   readonly clientAddressHeader?: string;
   /** CIMD and DCR (default: DCR on, CIMD off). */
   readonly registration?: OauthRegistration;
+  /** RFC-0060: where passkeys work (default: off). */
+  readonly passkeys?: PasskeySettings;
 }
 
 export type Deployment = Awaited<ReturnType<typeof deploy>>;
@@ -103,6 +105,7 @@ export async function deploy(
       registration: options.registration ?? { dcr: true },
     },
     ...(options.clientAddressHeader ? { clientAddressHeader: options.clientAddressHeader } : {}),
+    ...(options.passkeys ? { passkeys: options.passkeys } : {}),
   });
   const server = auth.oauth;
   if (!server) throw new Error("the authorization server did not start");
@@ -114,6 +117,7 @@ export async function deploy(
     agentKeys: auth.agentKeys,
     staff: auth.staff,
     signUp: auth.signUp,
+    ...(options.passkeys ? { passkeys: auth.passkeys } : {}),
     audit,
     oauthServer: server,
     mcp: {

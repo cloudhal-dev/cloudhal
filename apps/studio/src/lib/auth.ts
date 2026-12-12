@@ -1,6 +1,12 @@
-import { adminClient, organizationClient } from "better-auth/client/plugins";
+import { adminClient, lastLoginMethodClient, organizationClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { forgetSession } from "./session-cache.ts";
+
+/**
+ * RFC-0060 §5: Better Auth's `last-login-method` cookie (packages/api `LAST_LOGIN_METHOD_COOKIE`),
+ * written beside passkeys only. It names a method, never an account.
+ */
+export const LAST_LOGIN_METHOD_COOKIE = "better-auth.last_used_login_method";
 
 /**
  * Same-origin (Vite proxies /api in dev; `cloudhal studio` serves both in prod), so no baseURL.
@@ -8,7 +14,11 @@ import { forgetSession } from "./session-cache.ts";
  * password) may change the session, so the one kept between navigations is forgotten.
  */
 export const authClient = createAuthClient({
-  plugins: [organizationClient(), adminClient()],
+  plugins: [
+    organizationClient(),
+    adminClient(),
+    lastLoginMethodClient({ cookieName: LAST_LOGIN_METHOD_COOKIE }),
+  ],
   fetchOptions: {
     onResponse: ({ request }) => {
       if (!String(request.url).includes("/get-session")) forgetSession();
@@ -87,3 +97,9 @@ export const account = {
   }) => unwrap<unknown>(authClient.changePassword(input)),
   updateName: (name: string) => unwrap<{ status: boolean }>(authClient.updateUser({ name })),
 };
+
+/** How this browser last signed in to Studio (§5's "Last used"), when it was one `/login` offers. */
+export function lastSignInMethod(): "email" | "passkey" | undefined {
+  const method = authClient.getLastUsedLoginMethod();
+  return method === "email" || method === "passkey" ? method : undefined;
+}

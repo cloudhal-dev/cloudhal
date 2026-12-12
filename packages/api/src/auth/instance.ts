@@ -9,7 +9,12 @@ import { cimdGuardFor } from "./cimd-guard.ts";
 import type { GrantStore } from "./grants.ts";
 import { betterAuthLogger, oauthEndpoints, oauthPlugins } from "./oauth.ts";
 import { oauthBeforeHook } from "./oauth-hooks.ts";
-import { PASSKEY_RATE_RULES, PASSKEY_SIGN_IN_PATH, passkeyPlugin } from "./passkeys.ts";
+import {
+  lastLoginMethodPlugin,
+  PASSKEY_RATE_RULES,
+  PASSKEY_SIGN_IN_PATH,
+  passkeyPlugin,
+} from "./passkeys.ts";
 import {
   API_KEY_HEADER,
   type AuthOptions,
@@ -205,8 +210,8 @@ export function createInstance(
         rateLimit: { enabled: false },
       }),
       ...oauth,
-      // RFC-0060: only where the runtime has a usable RP ID (§6).
-      ...(options.passkeys ? [passkeyPlugin(options.passkeys)] : []),
+      // RFC-0060: only where the runtime has a usable RP ID (§6), with §5's "Last used" cookie.
+      ...(options.passkeys ? [passkeyPlugin(options.passkeys), lastLoginMethodPlugin()] : []),
     ],
   });
   return instance as unknown as Auth;

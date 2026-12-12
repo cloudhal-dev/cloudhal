@@ -83,3 +83,4 @@ export {
   type SiteBuildStatus,
 } from "./routes/site-build.ts";
 export { releaseApprovalCheck, releaseRights } from "./schedules.ts";
+export { pruneExpiredVerifications, verificationPruneJob } from "./verification-prune-job.ts";
