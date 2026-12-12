@@ -90,7 +90,7 @@ export async function writeScopedIndex(
     ? packSourcesOf(options.loaded, undefined)
     : await snapshotLeafSources(ctx.sql, snapshot.id, undefined);
   if (!sources) return 0;
-  const text = storedText(ctx, options.known);
+  const text = storedText(ctx, snapshot.siteId, options.known);
   const live =
     options.since && options.since !== snapshot.id
       ? await liveScopes(ctx, snapshot.siteId, options.since)
