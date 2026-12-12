@@ -21,7 +21,7 @@ import {
   importSite,
   type NodeRow,
   planImport,
-  type SiteBundle,
+  type SiteBundleV1,
   SyncConflictError,
 } from "../src/sync.ts";
 
@@ -64,7 +64,7 @@ async function editAbout(p: Pair, siteId: string, title: string): Promise<Page> 
   return p.store.updatePage({ ...about, title });
 }
 
-const refsOf = (bundle: SiteBundle, snapshotId: string): NodeRef[] =>
+const refsOf = (bundle: SiteBundleV1, snapshotId: string): NodeRef[] =>
   (
     JSON.parse(bundle.snapshots.find((s) => s.id === snapshotId)?.body ?? "{}") as {
       nodes: NodeRef[];
@@ -72,7 +72,7 @@ const refsOf = (bundle: SiteBundle, snapshotId: string): NodeRef[] =>
   ).nodes;
 
 /** `bundle` with one ref of snapshot `snapshotId` pointing at `body`, added to the blobs. */
-async function pointAt(bundle: SiteBundle, snapshotId: string, refId: string, body: unknown) {
+async function pointAt(bundle: SiteBundleV1, snapshotId: string, refId: string, body: unknown) {
   const text = canonicalJson(body);
   const hash = await sha256Hex(text);
   const snapshots = bundle.snapshots.map((s) => {
@@ -278,10 +278,10 @@ describe("planImport", () => {
     const before = await counts(dst);
     const page = bundle.nodes.find((n) => n.kind === "page") as NodeRow;
     const nodes = (...extra: NodeRow[]) => [...bundle.nodes.filter((n) => n !== page), ...extra];
-    const [snap] = bundle.snapshots as [SiteBundle["snapshots"][number]];
+    const [snap] = bundle.snapshots as [SiteBundleV1["snapshots"][number]];
     const snapBody = { ...(JSON.parse(snap.body) as object), id: theirs.id };
     const group = { group: page.id, method: "original" } as const;
-    const cases: [Partial<SiteBundle>, string][] = [
+    const cases: [Partial<SiteBundleV1>, string][] = [
       [
         { nodes: nodes(await rowWith(page, theirPage.id)) },
         `node ${theirPage.id} belongs to another site of this installation`,

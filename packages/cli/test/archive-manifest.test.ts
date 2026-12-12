@@ -179,15 +179,15 @@ describe("versions (invariant 4)", () => {
 
   const newer: [string, Edit][] = [
     [
-      "archive format 2 of any shape",
+      "archive format 3 of any shape",
       (m) => {
         for (const key of Object.keys(m)) if (key !== "createdBy") delete m[key];
-        m.format = "cloudhal.site-archive@2";
-        m.parts = ["whatever @2 holds"];
+        m.format = "cloudhal.site-archive@3";
+        m.parts = ["whatever @3 holds"];
       },
     ],
     ["contracts schemaVersion 2", set("contracts", { schemaVersion: 2 })],
-    ["bundle format 2", set("bundle", "cloudhal.site-bundle@2")],
+    ["bundle format 3", set("bundle", "cloudhal.site-bundle@3")],
   ];
   it.each(newer)("refuses %s, naming the CLI version", async (_, edit) => {
     await expectArchiveError(

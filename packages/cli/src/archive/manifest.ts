@@ -3,14 +3,37 @@
  * and the hand-written check of untrusted ones. Not a contract schema (like `SiteBundle`), so no
  * Ajv: the version gate runs first, so a newer archive is refused with the CLI version it needs
  * before its shape is judged; then the shape is checked strictly, unknown keys included.
+ *
+ * `cloudhal.site-archive@2` (RFC-0059 §5.3, #690) reassembles into `cloudhal.site-bundle@2` and
+ * counts its `buckets` rows; `@1` keeps its closed key set and reassembles into `@1`.
  */
 import { CONTRACT_SCHEMA_VERSION } from "@cloudhal/core-contracts";
-import { SITE_BUNDLE_FORMAT } from "@cloudhal/core-ts";
+import {
+  SITE_BUNDLE_FORMAT,
+  SITE_BUNDLE_FORMAT_V2,
+  type SiteBundleFormat,
+} from "@cloudhal/core-ts";
 import { ArchiveError } from "./errors.ts";
 import type { ArchiveLimits } from "./limits.ts";
 import { checkKeys, checkManifestFiles, isRecord, manifestError } from "./manifest-files.ts";
 
 export const SITE_ARCHIVE_FORMAT = "cloudhal.site-archive@1" as const;
+export const SITE_ARCHIVE_FORMAT_V2 = "cloudhal.site-archive@2" as const;
+export type SiteArchiveFormat = typeof SITE_ARCHIVE_FORMAT | typeof SITE_ARCHIVE_FORMAT_V2;
+
+/** Each archive format and the one bundle format its parts reassemble into. */
+export const ARCHIVE_BUNDLES = {
+  [SITE_ARCHIVE_FORMAT]: SITE_BUNDLE_FORMAT,
+  [SITE_ARCHIVE_FORMAT_V2]: SITE_BUNDLE_FORMAT_V2,
+} as const satisfies Record<SiteArchiveFormat, SiteBundleFormat>;
+
+/** The newest archive format this reader knows. */
+const NEWEST = 2;
+
+/** 1 or 2. */
+export function archiveVersion(m: Pick<SiteArchiveManifest, "format">): 1 | 2 {
+  return m.format === SITE_ARCHIVE_FORMAT ? 1 : 2;
+}
 
 /** One file of the archive other than the manifest. */
 export interface ArchiveFile {
@@ -23,17 +46,19 @@ export interface ArchiveFile {
 export interface ArchiveCounts {
   nodes: number;
   snapshots: number;
+  /** `@2` only: rows of the `buckets` parts. */
+  buckets?: number;
   blobs: number;
   media: number;
   mediaBytes: number;
 }
 
 export interface SiteArchiveManifest {
-  format: typeof SITE_ARCHIVE_FORMAT;
+  format: SiteArchiveFormat;
   /** The contracts' schemaVersion the rows were written with. */
   contracts: { schemaVersion: number };
-  /** The bundle format the parts reassemble into. */
-  bundle: typeof SITE_BUNDLE_FORMAT;
+  /** The bundle format the parts reassemble into (`ARCHIVE_BUNDLES[format]`). */
+  bundle: SiteBundleFormat;
   siteId: string;
   siteName: string;
   /** The `@cloudhal/cli` version that wrote it. */
@@ -60,6 +85,7 @@ const TOP_KEYS = [
   "mediaOmitted",
 ] as const;
 const COUNT_KEYS = ["nodes", "snapshots", "blobs", "media", "mediaBytes"] as const;
+const COUNT_KEYS_V2 = ["nodes", "snapshots", "buckets", "blobs", "media", "mediaBytes"] as const;
 
 const FORMAT = /^cloudhal\.site-archive@([1-9][0-9]{0,5})$/;
 const BUNDLE = /^cloudhal\.site-bundle@([1-9][0-9]{0,5})$/;
@@ -74,7 +100,7 @@ const MAX_SITE_NAME = 200;
 
 /** The manifest's bytes: RFC key order, two-space JSON and a final newline, so it reads and diffs. */
 export function encodeManifest(m: SiteArchiveManifest): Uint8Array {
-  const { nodes, snapshots, blobs, media, mediaBytes } = m.counts;
+  const { nodes, snapshots, buckets, blobs, media, mediaBytes } = m.counts;
   const canonical = {
     format: m.format,
     contracts: { schemaVersion: m.contracts.schemaVersion },
@@ -83,7 +109,10 @@ export function encodeManifest(m: SiteArchiveManifest): Uint8Array {
     siteName: m.siteName,
     createdBy: m.createdBy,
     createdAt: m.createdAt,
-    counts: { nodes, snapshots, blobs, media, mediaBytes },
+    counts:
+      archiveVersion(m) === 1
+        ? { nodes, snapshots, blobs, media, mediaBytes }
+        : { nodes, snapshots, buckets: buckets ?? 0, blobs, media, mediaBytes },
     files: m.files.map((f) => ({ path: f.path, sha256: f.sha256, bytes: f.bytes })),
     ...(m.mediaOmitted === true ? { mediaOmitted: true } : {}),
   };
@@ -97,12 +126,12 @@ function versionNumber(value: unknown, pattern: RegExp): number | undefined {
 
 /** What in `raw` is newer than this reader, if anything. */
 function newerPart(raw: Record<string, unknown>, format: number): string | undefined {
-  if (format > 1) return `archive format ${raw.format as string}`;
+  if (format > NEWEST) return `archive format ${raw.format as string}`;
   const contracts = isRecord(raw.contracts) ? raw.contracts.schemaVersion : undefined;
   if (Number.isInteger(contracts) && (contracts as number) > CONTRACT_SCHEMA_VERSION)
     return `contracts schemaVersion ${contracts as number}`;
   const bundle = versionNumber(raw.bundle, BUNDLE);
-  if (bundle !== undefined && bundle > 1) return `bundle format ${raw.bundle as string}`;
+  if (bundle !== undefined && bundle > NEWEST) return `bundle format ${raw.bundle as string}`;
   return undefined;
 }
 
@@ -123,10 +152,11 @@ function checkVersion(raw: Record<string, unknown>): void {
   );
 }
 
-function checkCounts(raw: unknown): ArchiveCounts {
+function checkCounts(raw: unknown, version: 1 | 2): ArchiveCounts {
   if (!isRecord(raw)) throw manifestError("counts must be an object");
-  checkKeys(raw, COUNT_KEYS, "counts");
-  for (const key of COUNT_KEYS) {
+  const keys = version === 1 ? COUNT_KEYS : COUNT_KEYS_V2;
+  checkKeys(raw, keys, "counts");
+  for (const key of keys) {
     const n = raw[key];
     if (!Number.isSafeInteger(n) || (n as number) < 0)
       throw manifestError(`counts.${key} must be a non-negative integer`);
@@ -134,9 +164,9 @@ function checkCounts(raw: unknown): ArchiveCounts {
   return raw as unknown as ArchiveCounts;
 }
 
-function checkStrings(raw: Record<string, unknown>): void {
-  if (raw.bundle !== SITE_BUNDLE_FORMAT)
-    throw manifestError(`bundle must be ${SITE_BUNDLE_FORMAT}`);
+function checkStrings(raw: Record<string, unknown>, format: SiteArchiveFormat): void {
+  const bundle = ARCHIVE_BUNDLES[format];
+  if (raw.bundle !== bundle) throw manifestError(`bundle must be ${bundle}`);
   if (typeof raw.siteId !== "string" || !ID.test(raw.siteId))
     throw manifestError("siteId must be a site id");
   const name = raw.siteName;
@@ -156,6 +186,9 @@ function checkShape(
   limits: ArchiveLimits,
 ): SiteArchiveManifest {
   checkKeys(raw, TOP_KEYS, "the manifest");
+  // `checkVersion` let only formats 1 and 2 through.
+  const format = raw.format === SITE_ARCHIVE_FORMAT ? SITE_ARCHIVE_FORMAT : SITE_ARCHIVE_FORMAT_V2;
+  const version = archiveVersion({ format });
   for (const key of TOP_KEYS)
     if (key !== "mediaOmitted" && !(key in raw)) throw manifestError(`${key} is missing`);
   if (!isRecord(raw.contracts)) throw manifestError("contracts must be an object");
@@ -163,21 +196,22 @@ function checkShape(
   const schemaVersion = raw.contracts.schemaVersion;
   if (!Number.isInteger(schemaVersion) || (schemaVersion as number) < 1)
     throw manifestError("contracts.schemaVersion must be a positive integer");
-  checkStrings(raw);
+  checkStrings(raw, format);
   if (raw.mediaOmitted !== undefined && raw.mediaOmitted !== true)
     throw manifestError("mediaOmitted must be true when present");
-  const counts = checkCounts(raw.counts);
+  const counts = checkCounts(raw.counts, version);
   const mediaOmitted = raw.mediaOmitted === true;
   const files = checkManifestFiles(raw.files, {
+    version,
     counts,
     mediaOmitted,
     limits,
     manifestBytes: size,
   });
   return {
-    format: SITE_ARCHIVE_FORMAT,
+    format,
     contracts: { schemaVersion: schemaVersion as number },
-    bundle: SITE_BUNDLE_FORMAT,
+    bundle: ARCHIVE_BUNDLES[format],
     siteId: raw.siteId as string,
     siteName: raw.siteName as string,
     createdBy: raw.createdBy as string,
@@ -185,6 +219,7 @@ function checkShape(
     counts: {
       nodes: counts.nodes,
       snapshots: counts.snapshots,
+      ...(version === 2 ? { buckets: counts.buckets ?? 0 } : {}),
       blobs: counts.blobs,
       media: counts.media,
       mediaBytes: counts.mediaBytes,

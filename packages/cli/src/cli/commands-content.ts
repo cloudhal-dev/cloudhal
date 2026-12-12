@@ -150,7 +150,7 @@ const commentsCommand = subcommands(
 const exportCommand: CliCommand = async (rest, values, { projectDir }) => {
   if (rest.length > 0)
     throw new Error(
-      "usage: cloudhal export [--out <file>] [--site <id>] [--no-media] [--latest-only]",
+      "usage: cloudhal export [--out <file>] [--site <id>] [--no-media] [--latest-only] [--format @1|@2]",
     );
   const interrupt = abortOnSignal();
   try {
@@ -160,6 +160,7 @@ const exportCommand: CliCommand = async (rest, values, { projectDir }) => {
       ...(values.site !== undefined ? { siteId: values.site } : {}),
       ...(values["no-media"] ? { noMedia: true } : {}),
       ...(values["latest-only"] ? { latestOnly: true } : {}),
+      ...(values.format !== undefined ? { format: values.format } : {}),
       signal: interrupt.signal,
     });
     for (const line of describeExport(result, projectDir)) console.log(line);

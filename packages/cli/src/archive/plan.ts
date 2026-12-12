@@ -5,23 +5,26 @@
  */
 import { createHash } from "node:crypto";
 import { CONTRACT_SCHEMA_VERSION } from "@cloudhal/core-contracts";
-import { SITE_BUNDLE_FORMAT } from "@cloudhal/core-ts";
 import { ArchiveError } from "./errors.ts";
 import {
   LEDGER_PATH,
   mediaPath,
-  PART_KINDS,
+  noRows,
   type PartKind,
   PROJECT_PATH,
+  partKindsOf,
   partPath,
   SHA256_HEX,
 } from "./layout.ts";
 import { type ArchiveLimits, MAX_PART_INDEX } from "./limits.ts";
 import {
+  ARCHIVE_BUNDLES,
   type ArchiveFile,
+  archiveVersion,
   encodeManifest,
   parseManifest,
   SITE_ARCHIVE_FORMAT,
+  type SiteArchiveFormat,
   type SiteArchiveManifest,
 } from "./manifest.ts";
 import { countRows } from "./parts.ts";
@@ -35,6 +38,8 @@ export interface ArchiveMediaSource {
 
 /** What an archive holds. The caller orders the rows (RFC-0039 §1); the writer sorts media. */
 export interface ArchiveContent {
+  /** Default `cloudhal.site-archive@1`; `@2` holds `buckets` parts (RFC-0059 §5.3). */
+  format?: SiteArchiveFormat | undefined;
   siteId: string;
   siteName: string;
   /** The `@cloudhal/cli` version. */
@@ -46,6 +51,8 @@ export interface ArchiveContent {
   /** NDJSON parts, from `splitNdjson`. */
   nodes: readonly Uint8Array[];
   snapshots: readonly Uint8Array[];
+  /** `@2` only: the snapshot trees' records. */
+  buckets?: readonly Uint8Array[] | undefined;
   blobs: readonly Uint8Array[];
   /** `ledger.ndjson`, from `encodeNdjson`, when there are purged rows. */
   ledger?: Uint8Array | undefined;
@@ -134,8 +141,12 @@ function checkedManifest(manifest: SiteArchiveManifest, limits: ArchiveLimits): 
 export function planArchive(content: ArchiveContent, limits: ArchiveLimits): ArchivePlan {
   const draft: Draft = { files: [], listed: [], limits };
   if (content.project !== undefined) addData(draft, PROJECT_PATH, content.project);
-  const rows: Record<PartKind, number> = { nodes: 0, snapshots: 0, blobs: 0 };
-  for (const kind of PART_KINDS) rows[kind] = addParts(draft, kind, content[kind]);
+  const format = content.format ?? SITE_ARCHIVE_FORMAT;
+  const version = archiveVersion({ format });
+  if (version === 1 && (content.buckets?.length ?? 0) > 0)
+    throw new ArchiveError("invalid_input", `${format} holds no buckets parts`);
+  const rows = noRows();
+  for (const kind of partKindsOf(version)) rows[kind] = addParts(draft, kind, content[kind] ?? []);
   const media = sortedMedia(content, limits);
   let mediaBytes = 0;
   for (const m of media) {
@@ -148,15 +159,21 @@ export function planArchive(content: ArchiveContent, limits: ArchiveLimits): Arc
     addData(draft, LEDGER_PATH, content.ledger);
     countRows(content.ledger, LEDGER_PATH, "invalid_input");
   }
+  const { buckets, ...v1Rows } = rows;
   const manifest: SiteArchiveManifest = {
-    format: SITE_ARCHIVE_FORMAT,
+    format,
     contracts: { schemaVersion: CONTRACT_SCHEMA_VERSION },
-    bundle: SITE_BUNDLE_FORMAT,
+    bundle: ARCHIVE_BUNDLES[format],
     siteId: content.siteId,
     siteName: content.siteName,
     createdBy: content.createdBy,
     createdAt: content.createdAt,
-    counts: { ...rows, media: media.length, mediaBytes },
+    counts: {
+      ...v1Rows,
+      ...(version === 2 ? { buckets } : {}),
+      media: media.length,
+      mediaBytes,
+    },
     files: draft.listed,
     ...(content.mediaOmitted ? { mediaOmitted: true as const } : {}),
   };

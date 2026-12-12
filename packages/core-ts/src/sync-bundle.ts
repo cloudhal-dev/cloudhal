@@ -1,8 +1,11 @@
 /**
- * The site bundle (`cloudhal.site-bundle@1`): what `exportSite` returns, `importSite` and
+ * The site bundle (`cloudhal.site-bundle@1` and `@2`): what `exportSite` returns, `importSite` and
  * `planImport` take, and `cloudhal push`/`pull` send over HTTP; with the copy options, the copy
  * result and the bootstrap conflict. Types and values only, so `sync-checks.ts` and
  * `sync-plan.ts` share them without importing `sync.ts`. Worker-safe.
+ *
+ * `@2` (RFC-0059 §5.3, #690) carries each snapshot as its Snapshot v2 header with its tree columns,
+ * and the tree records once in `buckets`, so the history no longer repeats every ref per snapshot.
  */
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
 import type { GateSupport } from "./availability.ts";
@@ -94,13 +97,22 @@ export type ProjectRow = {
   updated_at: string;
 };
 
-/** A self-contained, JSON-serialisable copy of one site (what push/pull send over HTTP). */
-export interface SiteBundle {
-  format: "cloudhal.site-bundle@1";
+/**
+ * A snapshot row of a `@2` bundle. With a tree, `body` is the Snapshot v2 header (canonical JSON,
+ * no `nodes`) and `tree` its manifest text, whose SHA-256 is `root`. Without one (a row the source
+ * could not build a tree for), the four columns are null and `body` is the v1 snapshot with `nodes`.
+ */
+export type SnapshotTreeRow = SnapshotRow & {
+  root: string | null;
+  tree: string | null;
+  node_count: number | null;
+  body_bytes: number | null;
+};
+
+interface SiteBundleBase {
   siteId: string;
   project?: ProjectRow | undefined;
   nodes: NodeRow[];
-  snapshots: SnapshotRow[];
   /** Node bodies referenced by the snapshots, keyed by content hash (UTF-8 JSON text). */
   blobs: Record<string, string>;
   /**
@@ -112,6 +124,23 @@ export interface SiteBundle {
   /** Taken-down content: travels as ledger rows, so a copy can never bring the bytes back. */
   purged?: BundlePurge[];
 }
+
+/** A self-contained, JSON-serialisable copy of one site, each snapshot with its `nodes` inline. */
+export interface SiteBundleV1 extends SiteBundleBase {
+  format: "cloudhal.site-bundle@1";
+  snapshots: SnapshotRow[];
+}
+
+/** `@2`: snapshot headers with their trees, and every tree record once (RFC-0059 §5.3). */
+export interface SiteBundleV2 extends SiteBundleBase {
+  format: "cloudhal.site-bundle@2";
+  snapshots: SnapshotTreeRow[];
+  /** The `snapshot_buckets` records the trees reach, keyed by the SHA-256 of their text. */
+  buckets: Record<string, string>;
+}
+
+/** What push and pull send over HTTP and an archive's parts reassemble into. */
+export type SiteBundle = SiteBundleV1 | SiteBundleV2;
 
 export interface BundleMedia {
   sha256: string;
@@ -127,4 +156,13 @@ export interface BundlePurge {
   at: string;
 }
 
+/** The first format: still `exportSite`'s default and what a pull gets unless it asks for `@2`. */
 export const SITE_BUNDLE_FORMAT = "cloudhal.site-bundle@1" as const;
+export const SITE_BUNDLE_FORMAT_V2 = "cloudhal.site-bundle@2" as const;
+/** Every format this build reads and writes, oldest first. */
+export const SITE_BUNDLE_FORMATS = [SITE_BUNDLE_FORMAT, SITE_BUNDLE_FORMAT_V2] as const;
+export type SiteBundleFormat = (typeof SITE_BUNDLE_FORMATS)[number];
+
+export function isSiteBundleFormat(value: unknown): value is SiteBundleFormat {
+  return (SITE_BUNDLE_FORMATS as readonly unknown[]).includes(value);
+}

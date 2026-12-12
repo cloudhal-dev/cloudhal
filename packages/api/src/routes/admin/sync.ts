@@ -1,12 +1,19 @@
-/** `cloudhal push` / `pull`: site bundles, domains and media bytes. */
+/**
+ * `cloudhal push` / `pull`: site bundles, domains and media bytes. `GET /features` says which
+ * bundle formats this server reads and writes (RFC-0059 §5.3, #690): the CLI asks for and sends
+ * `cloudhal.site-bundle@2` only when it is listed, so an older server keeps getting `@1`.
+ */
 
 import {
   exportSite,
   InvariantError,
   importSite,
   isHostname,
+  isSiteBundleFormat,
   mediaBlobKey,
   normalizeHostname,
+  SITE_BUNDLE_FORMAT,
+  SITE_BUNDLE_FORMATS,
   type SiteBundle,
   type SiteGraphStore,
   SyncConflictError,
@@ -42,11 +49,16 @@ const KEPT_CODES: ReadonlySet<string> = new Set([
 export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
   const { storage } = deps;
   return new Hono<Env>()
+    .get("/features", (c) => c.json({ features: { bundles: [...SITE_BUNDLE_FORMATS] } }))
     .get("/sites/:siteId/bundle", async (c) => {
       const siteId = param(c, "siteId");
+      // `@1` unless asked: what every CLI before #690 reads.
+      const format = c.req.query("format") ?? SITE_BUNDLE_FORMAT;
+      if (!isSiteBundleFormat(format))
+        throw badRequest(`format must be one of ${SITE_BUNDLE_FORMATS.join(", ")}`);
       if (!(await c.get("store").getSite(siteId)))
         return c.json({ error: "not_found", message: "site not found" }, 404);
-      return c.json(await exportSite(storage, siteId));
+      return c.json(await exportSite(storage, siteId, { format }));
     })
     .put("/sites/:siteId/domains", async (c) => {
       const body = ((await c.req.json().catch(() => ({}))) ?? {}) as { primary?: unknown };

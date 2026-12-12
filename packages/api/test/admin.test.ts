@@ -336,6 +336,43 @@ describe("admin bundle endpoints", () => {
     expect((await put(bundle, "?mode=yolo")).status).toBe(400);
   });
 
+  it("lists the bundle formats, answers @1 unless asked, and takes @2 (RFC-0059 §5.3)", async () => {
+    const a = await backend();
+    const b = await backend();
+    const site = await seedStarterSite(a.store, { name: "Formats", slug: "formats" });
+    await a.store.createSnapshot(site.id, { actor: human, reason: "manual" });
+    const appA = createApi({ store: a.store, admin: { deployToken: TOKEN, storage: a } });
+    const appB = createApi({ store: b.store, admin: { deployToken: TOKEN, storage: b } });
+    const auth = { authorization: `Bearer ${TOKEN}` };
+    expect((await appA.request("/api/admin/features")).status).toBe(401);
+    const features = await appA.request("/api/admin/features", { headers: auth });
+    expect(await features.json()).toEqual({
+      features: { bundles: ["cloudhal.site-bundle@1", "cloudhal.site-bundle@2"] },
+    });
+    const get = (query = "") =>
+      appA.request(`/api/admin/sites/${site.id}/bundle${query}`, { headers: auth });
+    expect(((await (await get()).json()) as { format: string }).format).toBe(
+      "cloudhal.site-bundle@1",
+    );
+    expect((await get("?format=cloudhal.site-bundle@9")).status).toBe(400);
+    const v2 = await get("?format=cloudhal.site-bundle@2");
+    const bundle = await v2.text();
+    expect((JSON.parse(bundle) as { format: string; buckets: object }).format).toBe(
+      "cloudhal.site-bundle@2",
+    );
+    const imported = await appB.request(`/api/admin/sites/${site.id}/bundle?mode=bootstrap`, {
+      method: "PUT",
+      headers: { ...auth, "content-type": "application/json" },
+      body: bundle,
+    });
+    expect(imported.status, await imported.clone().text()).toBe(200);
+    const row = await b.sql.get<{ root: string | null }>(
+      "SELECT root FROM snapshots WHERE site_id = ? LIMIT 1",
+      [site.id],
+    );
+    expect(row?.root).toMatch(/^[0-9a-f]{64}$/);
+  });
+
   it("refuses a pushed reference or repeater definition with 409 fields_unsupported without the capability (RFC-0045)", async () => {
     const a = await backend();
     const b = await backend();

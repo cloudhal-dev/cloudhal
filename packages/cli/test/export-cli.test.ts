@@ -23,7 +23,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { ArchiveError, archiveStream, readArchive } from "../src/archive/index.ts";
 import { HELP } from "../src/cli/help.ts";
 import { main } from "../src/cli.ts";
-import { bundleToArchive, latestOnly, snapshotRefs } from "../src/commands/archive-bundle.ts";
+import { bundleToArchive, latestOnly, rowRefs } from "../src/commands/archive-bundle.ts";
 import { bundleFromArchive } from "../src/commands/archive-reassemble.ts";
 import {
   describeExport,
@@ -34,6 +34,7 @@ import {
 import { writeProjectConfig } from "../src/config.ts";
 import {
   bundleOf,
+  bundleV2Of,
   copyProject,
   type Fixture,
   mediaFile,
@@ -98,16 +99,19 @@ describe("cloudhal export", () => {
       createdBy: pkg.version,
     });
     const media = [fx.sha.a, fx.sha.c].sort();
+    expect(manifest.format).toBe("cloudhal.site-archive@2");
     expect(manifest.files.map((f) => f.path)).toEqual([
       "project.json",
       "nodes/0001.ndjson",
       "snapshots/0001.ndjson",
+      "buckets/0001.ndjson",
       "blobs/0001.ndjson",
       ...media.map((sha) => `media/${sha}`),
       "ledger.ndjson",
     ]);
     const back = await readBack(result.file);
-    const bundle = await bundleOf(fx.projectDir, fx.siteId);
+    const bundle = await bundleV2Of(fx.projectDir, fx.siteId);
+    expect(manifest.counts.buckets).toBe(Object.keys(bundle.buckets).length);
     expect(back.bundle).toStrictEqual(bundle);
     expect(back.bundle.media?.map((m) => m.sha256)).toEqual(media);
     expect(back.bundle.purged?.map((p) => p.sha256)).toEqual([fx.sha.b]);
@@ -139,7 +143,32 @@ describe("cloudhal export", () => {
     expect(result.manifest.files.some((f) => f.path.startsWith("media/"))).toBe(false);
     const back = await readBack(result.file);
     expect(back.media).toEqual([]);
-    expect(back.bundle).toStrictEqual(await bundleOf(fx.projectDir, fx.siteId));
+    expect(back.bundle).toStrictEqual(await bundleV2Of(fx.projectDir, fx.siteId));
+  });
+
+  it("--format @1 writes the archive format before RFC-0059; anything else is refused", async () => {
+    const result = await exportArchive({
+      projectDir: fx.projectDir,
+      out: "v1.cloudhal",
+      format: "@1",
+    });
+    expect(result.manifest).toMatchObject({
+      format: "cloudhal.site-archive@1",
+      bundle: "cloudhal.site-bundle@1",
+    });
+    expect(result.manifest.counts).not.toHaveProperty("buckets");
+    expect(result.manifest.files.some((f) => f.path.startsWith("buckets/"))).toBe(false);
+    expect((await readBack(result.file)).bundle).toStrictEqual(
+      await bundleOf(fx.projectDir, fx.siteId),
+    );
+    expect(describeExport(result, fx.projectDir)).toContain(
+      "format: cloudhal.site-archive@1 (each snapshot lists its nodes; for importers before RFC-0059)",
+    );
+    const before = await readdir(fx.projectDir);
+    await expect(
+      exportArchive({ projectDir: fx.projectDir, out: "v3.cloudhal", format: "@3" }),
+    ).rejects.toThrow("--format must be @1 or @2 (the archive format to write), not @3");
+    expect(await readdir(fx.projectDir)).toEqual(before);
   });
 
   it("--latest-only keeps the published and the latest snapshot and what they need", async () => {
@@ -154,11 +183,12 @@ describe("cloudhal export", () => {
     expect(new Set(bundle.snapshots.map((s) => s.id))).toEqual(
       new Set([fx.snapshots.s2, fx.snapshots.s3]),
     );
-    const refs = bundle.snapshots.flatMap((s) => (snapshotRefs(s.body) ?? []).map((r) => r.hash));
+    const buckets = bundle.format === "cloudhal.site-bundle@2" ? bundle.buckets : undefined;
+    const refs = bundle.snapshots.flatMap((s) => (rowRefs(s, buckets) ?? []).map((r) => r.hash));
     expect(Object.keys(bundle.blobs).sort()).toEqual([...new Set(refs)].sort());
     expect(bundle.media?.map((m) => m.sha256)).toEqual([fx.sha.a]);
     expect(bundle.purged?.map((p) => p.sha256)).toEqual([fx.sha.b]);
-    expect(bundle).toStrictEqual(latestOnly(await bundleOf(fx.projectDir, fx.siteId), latest));
+    expect(bundle).toStrictEqual(latestOnly(await bundleV2Of(fx.projectDir, fx.siteId), latest));
     expect(describeExport(result, fx.projectDir)).toContain(
       "history: the published and the latest snapshot only (--latest-only)",
     );
@@ -169,7 +199,7 @@ describe("cloudhal export", () => {
     expect(result.manifest.siteId).toBe(fx.trId);
     expect(path.basename(result.file)).toBe(`turkce-${SEEDED_DAY}.cloudhal`);
     expect((await readBack(result.file)).bundle).toStrictEqual(
-      await bundleOf(fx.projectDir, fx.trId),
+      await bundleV2Of(fx.projectDir, fx.trId),
     );
     const before = await readdir(fx.projectDir);
     await expect(
@@ -227,7 +257,7 @@ describe("cloudhal export and a file already at the default name", () => {
     const replaced = await exportArchive({ projectDir, out: name });
     expect(replaced).toMatchObject({ file: first.file, replaced: true });
     expect((await readBack(first.file)).bundle).toStrictEqual(
-      await bundleOf(projectDir, fx.siteId),
+      await bundleV2Of(projectDir, fx.siteId),
     );
   });
 });
@@ -463,10 +493,10 @@ describe("cloudhal export: what it says and never holds (§4)", () => {
 describe("cloudhal export: the command", () => {
   it("is in --help and refuses positionals", async () => {
     expect(HELP).toMatch(
-      /^ {2}cloudhal export \[--out <file>\] \[--site <id>\] \[--no-media\] \[--latest-only\]$/m,
+      /^ {2}cloudhal export \[--out <file>\] \[--site <id>\] \[--no-media\] \[--latest-only\] \[--format @1\|@2\]$/m,
     );
     await expect(main(["export", "x.cloudhal"])).rejects.toThrow(
-      "usage: cloudhal export [--out <file>] [--site <id>] [--no-media] [--latest-only]",
+      "usage: cloudhal export [--out <file>] [--site <id>] [--no-media] [--latest-only] [--format @1|@2]",
     );
   });
 

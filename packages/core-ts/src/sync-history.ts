@@ -10,11 +10,11 @@ import type { SqlStatement } from "@cloudhal/storage";
 import { nodeHistoryStatements } from "./node-history.ts";
 import { baseRefs } from "./snapshot-tree-write.ts";
 import { diffNodeRefs } from "./store/validation.ts";
-import type { SiteBundle, StoragePair } from "./sync-bundle.ts";
+import type { SiteBundleV1, StoragePair } from "./sync-bundle.ts";
 
 export async function importHistoryStatements(
   to: StoragePair,
-  bundle: SiteBundle,
+  bundle: SiteBundleV1,
   added: readonly string[],
 ): Promise<SqlStatement[]> {
   const inBundle = new Map(bundle.snapshots.map((s) => [s.id, s.body]));

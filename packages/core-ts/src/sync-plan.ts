@@ -28,9 +28,11 @@ import {
   type BundleMedia,
   type NodeRow,
   type SiteBundle,
+  type SiteBundleV1,
   type StoragePair,
   SyncConflictError,
 } from "./sync-bundle.ts";
+import { bundleAsV1 } from "./sync-bundle-v1.ts";
 import { assertSnapshotCatalog } from "./sync-catalog.ts";
 import {
   assertIdsFree,
@@ -42,6 +44,7 @@ import {
   snapshotRefs,
 } from "./sync-checks.ts";
 import { importHistoryStatements } from "./sync-history.ts";
+import { importSnapshotStatements } from "./sync-import-trees.ts";
 import { planLedger } from "./sync-ledger.ts";
 import { keepTargetPublished } from "./sync-published.ts";
 
@@ -104,7 +107,7 @@ export interface ImportPlan {
 export interface ImportWrites {
   /** Node bodies (`nodes/<hash>.json`), verified against their hash and their snapshot refs. */
   blobs: VerifiedBody[];
-  /** Snapshot inserts. */
+  /** The added snapshots' tree records, then their rows (RFC-0059 §5.3, `sync-import-trees.ts`). */
   snapshots: SqlStatement[];
   /** `node_history` of the added snapshots (RFC-0059 1b-2), after them. */
   history: SqlStatement[];
@@ -142,7 +145,7 @@ async function takenDown(to: StoragePair, siteId: string): Promise<ReadonlySet<s
 /** The listed media against the target's blob store and ledger; missing ones throw unless `report`. */
 async function mediaOnTarget(
   to: StoragePair,
-  bundle: SiteBundle,
+  bundle: SiteBundleV1,
   options: { report: boolean; down: ReadonlySet<string> },
 ): Promise<ImportPlan["media"]> {
   const { listed, purged } = listedMedia(bundle);
@@ -171,7 +174,7 @@ async function mediaOnTarget(
  */
 async function bodiesToWrite(
   to: StoragePair,
-  bundle: SiteBundle,
+  bundle: SiteBundleV1,
   snapshots: SnapshotRefs,
 ): Promise<VerifiedBody[]> {
   // The distinct refs to each body (most bodies appear in many snapshots).
@@ -238,7 +241,7 @@ async function heldSiteBodies(
 /** Every snapshot must be fully backed by blobs: the bundle's or the target's. */
 async function assertSnapshotsBacked(
   to: StoragePair,
-  bundle: SiteBundle,
+  bundle: SiteBundleV1,
   snapshots: SnapshotRefs,
 ): Promise<void> {
   for (const snap of snapshots)
@@ -248,10 +251,7 @@ async function assertSnapshotsBacked(
 }
 
 /** Snapshots are immutable: only the missing ones are inserted. */
-async function snapshotsToAdd(
-  to: StoragePair,
-  bundle: SiteBundle,
-): Promise<{ ids: string[]; statements: SqlStatement[] }> {
+async function snapshotsToAdd(to: StoragePair, bundle: SiteBundleV1): Promise<{ ids: string[] }> {
   const existing = new Set(
     (
       await to.sql.all<{ id: string }>("SELECT id FROM snapshots WHERE site_id = ?", [
@@ -259,20 +259,13 @@ async function snapshotsToAdd(
       ])
     ).map((r) => r.id),
   );
-  const added = bundle.snapshots.filter((s) => !existing.has(s.id));
-  return {
-    ids: added.map((s) => s.id),
-    statements: added.map((s) => ({
-      sql: "INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-      params: [s.id, s.site_id, s.parent_id, s.site_rev, s.body, s.created_at],
-    })),
-  };
+  return { ids: bundle.snapshots.filter((s) => !existing.has(s.id)).map((s) => s.id) };
 }
 
 /** The project row is inserted when missing, never overwritten. */
 async function projectToAdd(
   to: StoragePair,
-  bundle: SiteBundle,
+  bundle: SiteBundleV1,
 ): Promise<SqlStatement | undefined> {
   const p = bundle.project;
   if (!p || (await to.sql.get("SELECT id FROM projects WHERE id = ?", [p.id]))) return undefined;
@@ -291,7 +284,7 @@ interface NodeChanges extends Pick<ImportPlan, "unchanged" | "nodes" | "conflict
 /** The bundle's nodes against the target's, by (id, rev, hash); a bootstrap conflict throws unless `report`. */
 async function nodeChanges(
   to: StoragePair,
-  bundle: SiteBundle,
+  bundle: SiteBundleV1,
   mode: ImportPlan["mode"],
   options: ImportPlanOptions,
 ): Promise<NodeChanges> {
@@ -332,7 +325,7 @@ async function nodeChanges(
 
 /** The atomic batch (D1 takes at most 1000 statements; AGENTS.md rule 4). */
 function nodeBatch(
-  bundle: SiteBundle,
+  bundle: SiteBundleV1,
   siteRow: NodeRow,
   changes: NodeChanges,
   extra: {
@@ -378,7 +371,7 @@ function nodeBatch(
 /** The bundle's takedowns against the target's blob store and ledger. */
 async function takedownsOnTarget(
   to: StoragePair,
-  bundle: SiteBundle,
+  bundle: SiteBundleV1,
   down: ReadonlySet<string>,
 ): Promise<ImportPlan["takedowns"]> {
   const purged = bundle.purged ?? [];
@@ -392,10 +385,12 @@ async function takedownsOnTarget(
 /** Every check and target read of an import, in `importSite`'s order; nothing is written. */
 export async function prepareImport(
   to: StoragePair,
-  bundle: SiteBundle,
+  input: SiteBundle,
   options: ImportPlanOptions,
 ): Promise<{ plan: ImportPlan; writes: ImportWrites }> {
   const mode = options.mode ?? "bootstrap";
+  // RFC-0059 §5.3: an `@2` bundle is read as the `@1` it names, so every check sees one shape.
+  const bundle = await bundleAsV1(input);
   const { siteId } = bundle;
   const { siteRow, unknownBlocks } = await checkBundle(bundle, options);
   await assertTimeZone(to, siteId, bundle);
@@ -429,6 +424,7 @@ export async function prepareImport(
   const snapshotUnknown = await assertSnapshotCatalog(siteId, blobs, kinds, options.catalog);
   const unknown = [...new Set([...unknownBlocks, ...snapshotUnknown])].sort();
   await assertSnapshotsBacked(to, bundle, refs);
+  const snapshotWrites = await importSnapshotStatements(to, bundle, added);
   const project = await projectToAdd(to, bundle);
   const changes = await nodeChanges(to, bundle, mode, options);
   // RFC-0042 §4: the list values start over with the node set (rebuilt after the batch).
@@ -437,7 +433,7 @@ export async function prepareImport(
   const ledger = await planLedger(to, bundle, {
     refs,
     written: new Map(blobs.map((b) => [b.hash, b.body])),
-    snapshotsAdded: snapshots.statements.length > 0,
+    snapshotsAdded: snapshots.ids.length > 0,
   });
   const takedowns = (bundle.purged ?? []).map((p) => mediaBlobKey(siteId, p.sha256));
   const plan: ImportPlan = {
@@ -458,7 +454,7 @@ export async function prepareImport(
     plan,
     writes: {
       blobs,
-      snapshots: snapshots.statements,
+      snapshots: snapshotWrites,
       history: await importHistoryStatements(to, bundle, snapshots.ids),
       ...nodes,
       ledger,

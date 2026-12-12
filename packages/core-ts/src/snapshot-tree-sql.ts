@@ -110,7 +110,7 @@ FROM json_each(?)`;
  */
 export function bucketStatements(
   siteId: string,
-  built: BuiltTree,
+  built: Pick<BuiltTree, "writes">,
   createdAt: string,
   guard?: SqlStatement,
 ): SqlStatement[] {
