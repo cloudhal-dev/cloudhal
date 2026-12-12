@@ -1,5 +1,27 @@
 # @cloudhal/mcp-server
 
+## 0.17.0
+
+### Minor Changes
+
+- 5d39ee3: RFC-0059 3a-C (#767): a site-local retention sweep. Migration `0047_gc` adds `gc_state` and `gc_objects`; the `gc.sweep` system job (admin Worker, self-host, `cloudhal studio`/`mcp`) takes one site a run under a lease and budgets, and walks unreachable snapshot buckets, render and index packs, bundles older than 30 days, site-keyed bodies (15-minute quarantine) and media: mark, re-check, delete. `CLOUDHAL_GC` sets each phase to `on`, `report` or `off` (default: `on` for packs and bundles, `report` for the rest; an unknown value is refused at start). Snapshot, release and sync-import writes are refused with `ConflictError` `gc_in_progress` (409) while one of their new bodies is being collected. New: `cloudhal gc [--dry-run] [--site <id>] [--remote]`, `GET`/`POST /api/admin/gc`. Self-host's own daily bundle sweep is removed; the sweep's bundle step replaces it.
+
+### Patch Changes
+
+- Updated dependencies [22373dd]
+- Updated dependencies [78ef26c]
+- Updated dependencies [5d39ee3]
+- Updated dependencies [caf59e1]
+  - @cloudhal/storage@0.17.0
+  - @cloudhal/core-ts@0.17.0
+  - @cloudhal/astro-renderer@0.17.0
+  - @cloudhal/agent-runtime@0.17.0
+  - @cloudhal/analytics@0.17.0
+  - @cloudhal/comments@0.17.0
+  - @cloudhal/forms@0.17.0
+  - @cloudhal/schedules@0.17.0
+  - @cloudhal/core-contracts@0.17.0
+
 ## 0.16.0
 
 ### Minor Changes

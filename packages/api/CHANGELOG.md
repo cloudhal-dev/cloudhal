@@ -1,5 +1,45 @@
 # @cloudhal/api
 
+## 0.17.0
+
+### Minor Changes
+
+- 22373dd: Studio passkeys, server half (RFC-0060 phase 1). Migration `0051_passkeys` adds the `passkey` table, and `createAuth({ passkeys })` mounts Better Auth's passkey plugin with discoverable credentials and user verification required.
+  
+  - **Membership:** a passkey opens a session only for a member.
+  - **Limits:** a member holds at most 10 passkeys, named in 1–64 characters, and adding or removing one needs a sign-in from the last 15 minutes.
+  - **Routes:** `GET`/`PATCH`/`DELETE /api/account/passkeys[/:id]` manage a person's own passkeys. `DELETE /api/members/:userId/passkeys` (`members:manage`, never the Owner's) removes a member's, and removing a member removes them too.
+  - **Audit:** every change writes an audit row without the credential ID or the key, and `/api/instance` reports `features.passkeys`.
+  
+  Where passkeys work:
+  
+  - **Admin Worker:** the routed host, or `CLOUDHAL_STUDIO_ORIGIN`, which `cloudhal deploy` sets for a custom Studio domain.
+  - **Self-host:** only with `CLOUDHAL_BASE_URL`.
+  - **`cloudhal studio`:** `--base-url`, else `localhost`.
+  - **Rollback:** `CLOUDHAL_PASSKEYS=off` turns them off.
+- 5d39ee3: RFC-0059 3a-C (#767): a site-local retention sweep. Migration `0047_gc` adds `gc_state` and `gc_objects`; the `gc.sweep` system job (admin Worker, self-host, `cloudhal studio`/`mcp`) takes one site a run under a lease and budgets, and walks unreachable snapshot buckets, render and index packs, bundles older than 30 days, site-keyed bodies (15-minute quarantine) and media: mark, re-check, delete. `CLOUDHAL_GC` sets each phase to `on`, `report` or `off` (default: `on` for packs and bundles, `report` for the rest; an unknown value is refused at start). Snapshot, release and sync-import writes are refused with `ConflictError` `gc_in_progress` (409) while one of their new bodies is being collected. New: `cloudhal gc [--dry-run] [--site <id>] [--remote]`, `GET`/`POST /api/admin/gc`. Self-host's own daily bundle sweep is removed; the sweep's bundle step replaces it.
+- caf59e1: Snapshot rows with a tree store only their header (RFC-0059 1b-3, #685). The three row writers (`createSnapshot`, release apply, bundle import) write `body` without `nodes` when they write the tree; a site whose latest snapshot predates trees keeps writing full rows until the backfill reaches it. `getSnapshot`, `latestSnapshot`, `listSnapshots`, the `@1` export and the built-in automations rebuild the refs from the tree (`snapshotRefs.many` reads several snapshots with their shared records once). The `snapshots.trees` backfill now also strips `nodes` from the rows it converts and, within its row budget, from rows written by 0.14–0.16 that have a tree; migration 0049 adds the partial indexes that find them (`snapshots_inline_nodes`, `snapshots_invalid`). `GET /api/admin/features?siteId=` adds `snapshots: "tree/1"` once that site has no row left without a tree, invalid, or with inline `nodes` (`snapshotFormat`). An agent edit's row is now a header of about 1 KB at any site size.
+  
+  **Upgrading:** once the backfill has stripped a site's rows, a deployment running 0.16 or older can no longer read them in full (`getSnapshot` there expects inline `nodes`). After this release has run its backfill, roll back only to 0.17 or newer.
+
+### Patch Changes
+
+- 441d725: A push (`PUT /api/admin/sites/:siteId/bundle`) that the retention sweep's guard refuses now answers `409 conflict` with `details.code: "gc_in_progress"`, which callers retry, instead of `400 bad_request` with the raw constraint text.
+- Updated dependencies [22373dd]
+- Updated dependencies [78ef26c]
+- Updated dependencies [5d39ee3]
+- Updated dependencies [caf59e1]
+  - @cloudhal/storage@0.17.0
+  - @cloudhal/core-ts@0.17.0
+  - @cloudhal/astro-renderer@0.17.0
+  - @cloudhal/mcp-server@0.17.0
+  - @cloudhal/agent-runtime@0.17.0
+  - @cloudhal/analytics@0.17.0
+  - @cloudhal/comments@0.17.0
+  - @cloudhal/forms@0.17.0
+  - @cloudhal/schedules@0.17.0
+  - @cloudhal/core-contracts@0.17.0
+
 ## 0.16.0
 
 ### Minor Changes
