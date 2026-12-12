@@ -388,6 +388,7 @@ export class SnapshotSource implements GraphSource {
     let full = this.#full.get(entry.id);
     if (!full) {
       full = fullEntries(this.#store.blobs, [entry], {
+        siteId: this.#snapshot.siteId,
         reads: this.#reads,
         edge: this.#shared.edge,
       }).then(([e]) => e as ContentEntry);
@@ -400,7 +401,10 @@ export class SnapshotSource implements GraphSource {
   /** RFC-0059 2b: these entries with their bodies (a lazy snapshot reads them by hash). */
   async entryBodies(entries: readonly ContentEntry[]): Promise<ContentEntry[]> {
     if (!entries.some((e) => recordOf(e))) return [...entries];
-    return fullEntries(this.#store.blobs, entries, { reads: this.#reads });
+    return fullEntries(this.#store.blobs, entries, {
+      siteId: this.#snapshot.siteId,
+      reads: this.#reads,
+    });
   }
 
   /**
@@ -413,7 +417,10 @@ export class SnapshotSource implements GraphSource {
       const { id, siteId } = this.#snapshot;
       const ref = await this.#store.snapshotRefs.ref(id, siteId);
       if (!ref) return (await this.#load()).site;
-      const bodies = await readBodies(this.#store.blobs, [ref.hash], { reads: this.#reads });
+      const bodies = await readBodies(this.#store.blobs, [ref.hash], {
+        siteId,
+        reads: this.#reads,
+      });
       return bodies.get(ref.hash) as Site;
     })();
     this.#shared.siteNode.catch(() => {
@@ -445,6 +452,7 @@ export class SnapshotSource implements GraphSource {
     const originals = scoped ? await originalsOf(scoped, view.published) : [];
     // RFC-0059 2b: a lazy snapshot reads the bodies of records that left a queried field out.
     const { candidates, published, upgraded } = await queryBodies(this.#store.blobs, q, {
+      siteId: this.#snapshot.siteId,
       candidates: shownHere.filter((e) => e.collection === q.collection && e.locale === loc),
       published: [...view.published, ...originals],
     });

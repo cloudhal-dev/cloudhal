@@ -10,7 +10,7 @@
 import type { BlobStore } from "@cloudhal/storage";
 import { BundleBudgetError } from "./bundles.ts";
 import { BLOB_CONCURRENCY, eachLimited } from "./concurrency.ts";
-import { globalBodyKey, readNodeBody } from "./node-bodies.ts";
+import { readNodeBody } from "./node-bodies.ts";
 import { bodyCacheKey, type PackCache, packCache } from "./packs-cache.ts";
 
 /** RFC-0059 §8: the bytes of bodies one request may read for a query on an omitted field. */
@@ -39,12 +39,8 @@ export interface BodyReads {
 export const bodyReads = (): BodyReads => ({ blobs: 0, edge: 0, bytes: 0 });
 
 export interface ReadBodiesOptions {
-  /**
-   * The site whose bodies these are: its key is read too, in `BODY_KEY_ORDER` (RFC-0059 §4.3).
-   * Left out, only the global key is read; the renderer passes it from #765's second half on,
-   * before B2 (#766) writes site keys.
-   */
-  readonly siteId?: string | undefined;
+  /** The site whose bodies these are: both keys are read, in `BODY_KEY_ORDER` (RFC-0059 §4.3). */
+  readonly siteId: string;
   readonly cache?: PackCache | undefined;
   readonly edge?: EdgeBodyCache | undefined;
   /** The request's spend so far, updated as bodies are read. */
@@ -81,13 +77,7 @@ async function bodyBytes(
       throw new BundleBudgetError(`more than ${options.maxBlobReads} body reads`);
     reads.blobs++;
   };
-  let bytes: Uint8Array | null;
-  if (options.siteId !== undefined)
-    bytes = await readNodeBody(blobs, options.siteId, hash, { onRead });
-  else {
-    onRead();
-    bytes = await blobs.get(globalBodyKey(hash));
-  }
+  const bytes = await readNodeBody(blobs, options.siteId, hash, { onRead });
   if (!bytes) throw new Error(`node body ${hash} not found`);
   cache.set(key, bytes);
   if (useEdge) {
@@ -104,7 +94,7 @@ async function bodyBytes(
 export async function readBodies(
   blobs: BlobStore,
   hashes: Iterable<string>,
-  options: ReadBodiesOptions = {},
+  options: ReadBodiesOptions,
 ): Promise<Map<string, unknown>> {
   const todo = [...new Set(hashes)].filter((h) => HASH.test(h));
   const reads = options.reads ?? bodyReads();

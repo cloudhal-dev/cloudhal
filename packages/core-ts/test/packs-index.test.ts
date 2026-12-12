@@ -75,6 +75,8 @@ const entry = (over: Partial<ContentEntry> = {}): ContentEntry =>
     ...over,
   }) as ContentEntry;
 
+const SITE_ID = "site_packsidx0001";
+
 describe("entry records (RFC-0059 §3)", () => {
   it("keeps §3's fields whatever their size, other values up to 200 bytes", () => {
     const long = "x".repeat(600);
@@ -239,19 +241,21 @@ describe("bodies by hash and the shared cache", () => {
       },
     };
     const reads = bodyReads();
-    expect((await readBodies(blobs, [hash], { cache, edge, reads })).get(hash)).toEqual({
+    expect(
+      (await readBodies(blobs, [hash], { siteId: SITE_ID, cache, edge, reads })).get(hash),
+    ).toEqual({
       id: "x",
     });
     expect(edgeCalls).toEqual([`get ${hash}`, `put ${hash}`]);
     expect(cache.get(bodyCacheKey(hash))).toBeDefined();
-    await readBodies(blobs, [other], { cache, edge, reads });
+    await readBodies(blobs, [other], { siteId: SITE_ID, cache, edge, reads });
     expect(edgeCalls).toHaveLength(2);
     expect(reads.edge).toBe(2);
     blobs.gets = [];
-    await readBodies(blobs, [hash, other], { cache, reads });
+    await readBodies(blobs, [hash, other], { siteId: SITE_ID, cache, reads });
     expect(blobs.gets).toEqual([]);
     await expect(
-      readBodies(blobs, ["c".repeat(64)], { cache, reads, maxBlobReads: 2 }),
+      readBodies(blobs, ["c".repeat(64)], { siteId: SITE_ID, cache, reads, maxBlobReads: 2 }),
     ).rejects.toBeInstanceOf(BundleBudgetError);
   });
 
