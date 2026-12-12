@@ -165,21 +165,25 @@ The gate, on workerd with local D1 and R2, each measurement once (`bench/lazy-co
 6. **Memory (fix A).** A locale's parsed view, and each parsed `routes`, `links` and locale pack read alone, is an entry of the isolate's one 16 MiB cache (`view:<snapshot>:<locale>`, `parsed:<pack>`), and nothing else keeps it past the request. The resolver hands each request its own source (`at(now)`), whose per-request memos (`#views`, `#full`) go with it. A heap snapshot of workerd after serving all three locales of a translated site with 5k nodes found every view, slice and record reachable only through the cache, as `packCache.#packs → {value} → LocaleView → slices/entries`. Records share the short values they repeat (site id, author, term ids, collection, locale, status; `record-intern.ts`): parsed, each record had its own copy. Each is counted at its estimated heap size (`heap-size.ts`: V8's compressed-pointer sizes of strings, arrays, objects and maps; a view from a sample of one record in eight, at least 64, scaled up). Raw locale packs are not cached beside it. A new snapshot's view is rebuilt from the previous view's packs, reading only those it does not share (`scoped-slices.ts`).
 7. **Sweep roots.** The root pack names the site and every pack of `base`, `routes`, `links` and each locale. RFC-0059 3a's sweep (#767) keeps a scoped snapshot's packs through `packsNamedBy(rootPack)` (core-ts `index-scopes.ts`), which returns their keys, and keeps the root itself by the id it computes from the leaves.
 
-The gate ran on workerd with local D1 and R2, on phase 2's seeds, each measurement once (`bench/lazy-cold.test.ts`), after fixes A, B and C, the 16 KB `links` groups and shared record values. The numbers are on #762. Cold heap is measured over a health request's; the figure in brackets is what the cache counted after the same step.
+The gate ran on workerd with local D1 and R2, on phase 2's seeds, each measurement once (`bench/lazy-cold.test.ts`). The PM approved two changes to the method:
+- **Heap from heap snapshots.** The asserted heap is a heap snapshot's live bytes over health's, taken the same way (`HeapProfiler.takeHeapSnapshot` runs a full collection; `bench/heap-snapshot.ts` reads the totals and the file is deleted). After all three locales, the snapshot is also checked for views, slices, records or parsed `links`/`routes`/locale packs reachable other than through `PackCache`. The inspector's `getHeapUsage` is still asserted, against a loose 64 MB ceiling after all three locales.
+- **The publish runs outside the Site Worker's isolate**, in another runtime over the same D1 and R2, as the admin Worker publishes. A publish in the same isolate is reported only.
 
-| run | cold heap (cache) | heap ≤ cache + 8 MB after all three | warm bytes after one edit | reads |
-|---|---|---|---|---|
-| 10k × 1 | page 12.60 MB (8.87) | n/a | 0.46 MB | 19 in 3 rounds |
-| 30k × 3 | en 13.04 (8.90), de 13.66 (9.21), fr 14.67 (9.23), all three 26.27 (9.48) | **fails: 26.27 > 17.48** | 0.46 MB | de/fr page: `links` 10 of 64, `routes` 0 |
-| 30k × 3, translated, expiry rules | en 15.77 (9.95), de 11.03 (12.35), fr 15.55 (12.38), all three 31.68 (12.53) | **fails: 31.68 > 20.53** | **7.20 MB** | de/fr page: `links` 10 of 256, `routes` 0; de/fr entry: 1 `routes`, 1 `links` |
-| 30k × 1 (report only) | page 33.34 MB (0.02) | n/a | 40.26 MB | 35 in 6 rounds |
+The numbers are on #762. The cache column is what the cache counted after the same step.
 
-Every cold heap is now within 32 MB, but the gate fails two asserted lines, and the PR stays a draft:
-- **The heap passes the cache's count by 17 to 19 MB after one isolate served all three locales.** The cache can hold one 30k locale view at a time (about 9 to 12 MB each), so en's and de's are evicted, and the gap is close to their size. At 5k (all three views fit), a heap snapshot after the same steps found nothing outside the cache, and its live growth (6.32 MB) matched the cache's values (6.12 MB). The inspector's reading there was 5.6 MB higher than the snapshot's. Whether the evicted 30k views are garbage the inspector's reading still counts, or are held, was not settled: a 30k snapshot was not taken.
-- **Warm bytes on the translated site: 7.20 MB.** The bench publishes in the same isolate (`/edit`). The publish reads the live scopes through the isolate's cache, so it evicts the en view, and the next page reads all 16 en packs. On the plain site it does not (0.46 MB). In production the publish runs on the admin Worker.
+| run | live heap over health (cache) | ≤ cache + 8 MB, all three | `getHeapUsage`, all three (≤ 64 MB) | held outside the cache | warm bytes (same isolate, reported) | reads |
+|---|---|---|---|---|---|---|
+| 10k × 1 | page 7.06 MB (8.87) | n/a | page 14.60 MB | nothing | 0.44 MB (0.44) | 19 in 3 rounds |
+| 30k × 3 | en 7.08, de 7.14, fr 7.08, all three 7.67 (9.48) | pass | 34.26 MB | nothing | 0.45 MB (0.45) | de/fr page: `links` 10 of 64, `routes` 0 |
+| 30k × 3, translated, expiry rules | en 7.89, de 9.65, fr 9.60, all three 10.51 (12.53) | pass | 31.52 MB | nothing | 0.48 MB (7.20) | de/fr page: `links` 10 of 256, `routes` 0; de/fr entry: 1 `routes`, 1 `links` |
+| 30k × 1 (report only) | page 0.80 MB (0.02) | n/a | page 33.10 MB | nothing | 40.26 MB (40.26) | 35 in 6 rounds |
+
+Every asserted line passes. The live heap stays within what the cache counts, and the cache's estimate is the higher of the two. The inspector's reading also counts garbage that one collection leaves: 34.26 MB on the plain 30k × 3 run, after the cache evicted en's and de's views.
 
 Consequences:
-- One locale past about 25k entries exceeds the 16 MiB cache; see #762. At 30k × 1 a cold page leaves 33.3 MB of heap, and a render after an edit reads the whole locale again, because the view is larger than the cache and is never kept.
+- One locale past about 25k entries exceeds the 16 MiB cache; see #762. At 30k × 1 the view is larger than the cache and is never kept: a cold page holds little after it (0.80 MB live, 33.10 MB by `getHeapUsage`), and every render reads the whole locale again (40.26 MB after an edit).
+- A publish served by the Site Worker's own isolate would evict live views. At 30k × 3 with expiry rules it costs the next render 7.20 MB instead of 0.48 MB. Nothing in production does this: the admin Worker publishes, and `cloudhal dev` runs on Node, outside this budget.
+- At 30k × 3 with expiry rules, the cold heap is within budget but with little headroom by the inspector's reading: 31.68 MB in the previous run and 31.52 MB by `getHeapUsage` in this one (10.51 MB live). The next record field added to locale packs must be measured against it.
 - A scoped snapshot's root pack is a sweep root that names the packs to keep (`packsNamedBy`).
 - A cold page makes two more reads than 2b (19 against 17), in the same 3 rounds. Accepted.
 - Write fan-out: when an original's dates change, one `routes` group is rewritten (its group id's, which holds its row and its translation group's block), plus each translation's locale group, since their stored gates changed.
