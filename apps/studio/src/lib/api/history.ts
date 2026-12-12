@@ -161,6 +161,13 @@ export type PublishResult =
   | { kind: "published"; site: Site; snapshot?: Snapshot | undefined }
   | ({ kind: "requested"; snapshot?: Snapshot | undefined } & RoleRequest);
 
+/** `GET /snapshots/:id/refs` (RFC-0059 §5.2): refs sorted by id within the page. */
+export interface SnapshotRefPage {
+  refs: NodeRef[];
+  /** Absent on the last page. */
+  cursor?: string;
+}
+
 export const historyApi = {
   proposals: {
     /** Open proposals on one article or page (or of a run, its child runs' included), newest first. */
@@ -225,7 +232,20 @@ export const historyApi = {
         `/api/sites/${siteId}/snapshots/${snapshotId}/rollback`,
         { method: "POST" },
       ),
+    /** A v2 header once the snapshot has a tree, else v1 with its `nodes` (RFC-0059 §5.2). */
     get: (siteId: string, id: string) => request<Snapshot>(`/api/sites/${siteId}/snapshots/${id}`),
+    /** One page of the snapshot's refs, by bucket; pass the answer's `cursor` for the next. */
+    refs: (
+      siteId: string,
+      id: string,
+      options: { cursor?: string; kind?: NodeRef["kind"][] } = {},
+    ) =>
+      request<SnapshotRefPage>(
+        `/api/sites/${siteId}/snapshots/${encodeURIComponent(id)}/refs${query({
+          cursor: options.cursor,
+          kind: options.kind?.length ? options.kind.join(",") : undefined,
+        })}`,
+      ),
     /** What changed going from snapshot `from` to snapshot `to` (+ term assignment deltas). */
     diff: (
       siteId: string,

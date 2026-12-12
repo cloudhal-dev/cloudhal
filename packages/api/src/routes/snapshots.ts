@@ -1,6 +1,6 @@
 import { type Approval, describeOwnOnly, holds } from "@cloudhal/agent-runtime";
 import type { ContentEntry, Menu, NodeRef, Site, SnapshotV1 } from "@cloudhal/core-contracts";
-import type { SiteGraphStore, SnapshotDiff } from "@cloudhal/core-ts";
+import { NODE_REF_KINDS, type SiteGraphStore, type SnapshotDiff } from "@cloudhal/core-ts";
 import { menuDelta } from "@cloudhal/core-ts/menu";
 import { type Context, Hono } from "hono";
 import type { Env } from "../context.ts";
@@ -145,12 +145,35 @@ function snapshotLimit(raw: string | undefined): number {
   return n;
 }
 
+/**
+ * `?include=nodes`: Snapshot v1 with every ref inline, kept for one minor after RFC-0059 phase 1c
+ * (§5.2); read the refs through `GET /snapshots/:id/refs` instead.
+ */
+const withNodes = (c: Context<Env>): boolean => c.req.query("include") === "nodes";
+
+const KINDS = new Set<string>(NODE_REF_KINDS);
+
+/** `?kind=page&kind=menu` or `?kind=page,menu`; undefined when absent. */
+function refKinds(c: Context<Env>): NodeRef["kind"][] | undefined {
+  const raw = (c.req.queries("kind") ?? []).flatMap((k) => k.split(","));
+  if (raw.length === 0) return undefined;
+  for (const k of raw) if (!KINDS.has(k)) throw badRequest(`unknown kind ${k.slice(0, 40)}`);
+  return [...new Set(raw)] as NodeRef["kind"][];
+}
+
+/** The snapshot as written, served as the API answers it (a v2 header once it has a tree). */
+const served = async (store: SiteGraphStore, snapshot: SnapshotV1) =>
+  (await store.snapshotRefs.served(snapshot.id)) ?? snapshot;
+
 export const snapshots: Hono<Env> = new Hono<Env>()
-  .get("/", async (c) =>
-    c.json(
-      await c.get("store").listSnapshots(param(c, "siteId"), snapshotLimit(c.req.query("limit"))),
-    ),
-  )
+  .get("/", async (c) => {
+    const refs = c.get("store").snapshotRefs;
+    const siteId = param(c, "siteId");
+    const limit = snapshotLimit(c.req.query("limit"));
+    return c.json(
+      withNodes(c) ? await refs.v1List(siteId, limit) : await refs.servedList(siteId, limit),
+    );
+  })
   .post("/", async (c) => {
     const store = c.get("store");
     const siteId = param(c, "siteId");
@@ -170,23 +193,45 @@ export const snapshots: Hono<Env> = new Hono<Env>()
         "site:publish:own",
         "your role cannot publish; an Editor publishes your work",
       );
-    const snap = await store.createSnapshot(siteId, {
+    const written = await store.createSnapshot(siteId, {
       actor,
       reason,
       ...(body.label ? { label: body.label } : {}),
     });
+    const snapshot = await served(store, written);
     let site = await store.getSite(siteId);
     if (body.publish && site) {
-      const outcome = await publishOrRequest(c, site, snap.id);
-      if ("request" in outcome) return c.json({ snapshot: snap, site, ...outcome }, 202);
+      const outcome = await publishOrRequest(c, site, written.id);
+      if ("request" in outcome) return c.json({ snapshot, site, ...outcome }, 202);
       site = outcome.site;
     }
-    return c.json({ snapshot: snap, site }, 201);
+    return c.json({ snapshot, site }, 201);
   })
   .get("/:snapshotId", async (c) => {
-    const snap = await c.get("store").getSnapshot(param(c, "snapshotId"));
+    const refs = c.get("store").snapshotRefs;
+    const id = param(c, "snapshotId");
+    const snap = withNodes(c) ? await refs.v1(id) : await refs.served(id);
     if (!snap || snap.siteId !== param(c, "siteId")) throw notFound("snapshot not found");
     return c.json(snap);
+  })
+  // The snapshot's refs, one page of buckets at a time (RFC-0059 §5.2); `?cursor=` continues.
+  .get("/:snapshotId/refs", async (c) => {
+    const refs = c.get("store").snapshotRefs;
+    const id = param(c, "snapshotId");
+    if (!(await refs.headerOf(param(c, "siteId"), id))) throw notFound("snapshot not found");
+    const kinds = refKinds(c);
+    const cursor = c.req.query("cursor");
+    try {
+      const page = await refs.page(id, {
+        ...(cursor !== undefined ? { cursor } : {}),
+        ...(kinds ? { kinds } : {}),
+      });
+      if (!page) throw notFound("snapshot not found");
+      return c.json(page);
+    } catch (e) {
+      if (e instanceof RangeError) throw badRequest(e.message);
+      throw e;
+    }
   })
   // One node as this snapshot holds it (RFC-0014 phase 2: Studio's body diffs). Read-only.
   .get("/:snapshotId/nodes/:nodeId", async (c) => {
@@ -231,7 +276,8 @@ export const snapshots: Hono<Env> = new Hono<Env>()
     if (!site) throw notFound("site not found");
     const actor = c.get("actor") ?? { kind: "system" as const, id: "sys_api00000001" };
     try {
-      return c.json(await store.rollback(site, param(c, "snapshotId"), actor));
+      const rolled = await store.rollback(site, param(c, "snapshotId"), actor);
+      return c.json({ ...rolled, snapshot: await served(store, rolled.snapshot) });
     } catch (e) {
       if (e instanceof Error && /not an ancestor|no published snapshot/.test(e.message))
         throw badRequest(e.message);

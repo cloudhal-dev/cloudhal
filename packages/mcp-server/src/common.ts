@@ -23,6 +23,7 @@ import type {
   ContentEntry,
   LiveNotice,
   Page,
+  RefTree,
   Site,
   SnapshotV1,
 } from "@cloudhal/core-contracts";
@@ -430,13 +431,29 @@ export async function requireSite(ctx: ToolContext, siteId: string): Promise<Sit
 /**
  * A snapshot as tool results carry it (#645): everything but `nodes`, whose one ref per node of the
  * site made every write's answer grow with the site. `diff_snapshots` and `diff_node` read the refs.
+ * `refs` names the snapshot's tree once it has one (RFC-0059 §5.2, #689).
  */
-export type SnapshotSummary = Omit<SnapshotV1, "nodes">;
+export type SnapshotSummary = Omit<SnapshotV1, "nodes"> & { refs?: RefTree };
 
 /** `s` without its node refs (`SNAPSHOT_SUMMARY` in `content-shared.ts` is its schema). */
-export function snapshotSummary(s: SnapshotV1): SnapshotSummary {
+export function snapshotSummary(s: SnapshotV1, refs?: RefTree): SnapshotSummary {
   const { nodes: _nodes, ...summary } = s;
-  return summary;
+  return refs ? { ...summary, refs } : summary;
+}
+
+/** `s` summarized with its tree, read from its row (one small read). */
+export async function summarize(store: SiteGraphStore, s: SnapshotV1): Promise<SnapshotSummary> {
+  return snapshotSummary(s, (await store.snapshotRefs.summary(s.id))?.refs);
+}
+
+/** The site's newest snapshots, summarized, in one read (no refs lists). */
+export async function summaries(
+  store: SiteGraphStore,
+  siteId: string,
+  limit: number,
+): Promise<SnapshotSummary[]> {
+  const rows = await store.snapshotRefs.summaries(siteId, limit);
+  return rows.map(({ header, refs }) => (refs ? { ...header, refs } : header));
 }
 
 /** The snapshot after an agent's write, summarized for the tool's result. */
@@ -452,7 +469,7 @@ export async function autoSnapshot(
     label: `${tool} by ${ctx.principal.actor.name ?? ctx.principal.actor.id}`,
     ...(metadata ? { metadata } : {}),
   });
-  return snapshotSummary(snapshot);
+  return summarize(ctx.store, snapshot);
 }
 
 /** What to do next, per invariant (RFC-0002 §3). */
