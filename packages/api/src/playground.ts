@@ -54,6 +54,8 @@ const DENY: readonly (readonly [string, string, PlaygroundBlock])[] = [
   ["ALL", "/api/password-reset/*", "auth"],
   ["ALL", "/api/members", "people"],
   ["ALL", "/api/members/*", "people"],
+  ["ALL", "/api/account/passkeys", "auth"], // RFC-0060: the playground has no passkeys
+  ["ALL", "/api/account/passkeys/*", "auth"],
   ["ALL", "/api/invites", "people"],
   ["ALL", "/api/invites/*", "people"],
   ["ALL", "/api/agent-keys", "keys"],
