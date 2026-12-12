@@ -13,7 +13,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { COMMON_SCHEMA, ROOT_SCHEMAS } from "./schema-list.ts";
+import { COMMON_SCHEMA, EMIT_DEFS, ROOT_SCHEMAS } from "./schema-list.ts";
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 type SchemaObject = { [k: string]: Json };
@@ -113,6 +113,11 @@ function bundleOne(rootName: string, sources: Map<string, SchemaObject>): Schema
   const rewrittenRoot = rewrite(root, rootName) as SchemaObject;
   const rewrittenDefs: SchemaObject = {};
   for (const [k, v] of Object.entries(defs)) rewrittenDefs[k] = rewrite(v, rootName);
+  // EMIT_DEFS names from common.schema.json that nothing in the root references are hoisted too.
+  for (const def of EMIT_DEFS[rootName as keyof typeof EMIT_DEFS] ?? []) {
+    if (def in defs) continue;
+    rewriteRef(`${COMMON_SCHEMA}.schema.json#/$defs/${def}`, rootName);
+  }
 
   while (pending.length > 0) {
     const item = pending.shift() as (typeof pending)[number];

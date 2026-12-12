@@ -171,6 +171,9 @@ export function describePasskeys(label: string, backend: RolesBackend): void {
           "account.passkey-removed",
         ]),
       );
+      // RFC-0061 §2: a person's session routes record `studio`.
+      const own = rows.filter((r) => r.tool.startsWith("account.passkey-"));
+      expect(own.map((r) => r.channel)).toEqual(own.map(() => "studio"));
       const text = JSON.stringify(rows);
       expect(text).not.toContain(b64url(credential.id));
     });
@@ -272,8 +275,8 @@ export function describePasskeys(label: string, backend: RolesBackend): void {
       expect(await count()).toBe(1);
       expect((await t.call(owner.jar, "DELETE", `/api/members/${member.userId}`)).status).toBe(200);
       expect(await count()).toBe(0);
-      const tools = (await t.audit.list({ deployment: true })).map((r) => r.tool);
-      expect(tools).toContain("member.passkeys-removed");
+      const rows = await t.audit.list({ deployment: true, tool: "member.passkeys-removed" });
+      expect(rows.map((r) => r.channel)).toEqual(["studio"]); // RFC-0061 §2
     });
 
     it("mounts nothing where the runtime has no RP ID", async () => {

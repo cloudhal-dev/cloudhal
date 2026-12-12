@@ -328,8 +328,8 @@ export async function publishRelease(
       }),
       // 8. The audit row: the scheduler, on behalf of the approver, at the creator's request (S14).
       {
-        sql: `INSERT INTO audit (at, actor_kind, actor_id, actor_name, site_id, tool, decision, reason, input, outcome, snapshot_id, run_id, release_id)
-              SELECT ?, ?, ?, ?, ?, 'release.publish', 'allow', ?, ?, 'ok', ?, ?, ? WHERE ${guard.sql}`,
+        sql: `INSERT INTO audit (at, actor_kind, actor_id, actor_name, site_id, tool, decision, reason, input, outcome, snapshot_id, run_id, release_id, channel)
+              SELECT ?, ?, ?, ?, ?, 'release.publish', 'allow', ?, ?, 'ok', ?, ?, ?, 'schedule' WHERE ${guard.sql}`,
         params: [
           ts,
           SCHEDULER_ACTOR.kind,

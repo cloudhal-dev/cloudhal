@@ -145,7 +145,7 @@ export async function localSiteBuild(
     }
     command = { command: bin, args: ["--wait"] };
   }
-  const audit = new AuditLog(o.sql);
+  const audit = new AuditLog(o.sql, { channel: "cli" }); // RFC-0061 §2: the `cloudhal` process
   const run = command;
   const timeoutMs = o.timeoutMs ?? siteBuildTimeoutMs(o.env, o.log);
   // `site-build` records who ran it in site/current.json
