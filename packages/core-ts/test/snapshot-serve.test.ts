@@ -5,12 +5,15 @@
  * has none (after 1b-3). `page` walks the tree a few buckets at a time with an opaque cursor.
  */
 import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { NodeRef, SnapshotV2 } from "@cloudhal/core-contracts";
 import { MemoryBlobStore } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
 import { decodeRefCursor, NODE_REF_KINDS, SiteGraphStore, seedStarterSite } from "../src/index.ts";
 
+const here = path.dirname(fileURLToPath(import.meta.url));
 const agent = { kind: "agent" as const, id: "agt_snapserve01", name: "serve" };
 const byId = (a: NodeRef, b: NodeRef) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -116,10 +119,7 @@ describe("snapshots as the API serves them", () => {
 
   it("lists every NodeRef kind the contract has", () => {
     const schema = JSON.parse(
-      readFileSync(
-        new URL("../../core-contracts/schemas/snapshot.schema.json", import.meta.url),
-        "utf8",
-      ),
+      readFileSync(path.resolve(here, "../../core-contracts/schemas/snapshot.schema.json"), "utf8"),
     ) as { $defs: { NodeRef: { properties: { kind: { enum: string[] } } } } };
     expect([...NODE_REF_KINDS].sort()).toEqual(
       [...schema.$defs.NodeRef.properties.kind.enum].sort(),
