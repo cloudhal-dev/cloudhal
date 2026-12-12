@@ -24,6 +24,9 @@ export const indexCacheKey = (packId: string): string => `index:${packId}`;
 /** The cache key of a node body. */
 export const bodyCacheKey = (hash: string): string => `body:${hash}`;
 /** The cache key of a parsed view of one snapshot in one locale (#762). */
+/** #762: a scope pack parsed (`routes`, `links`, one locale pack), counted at its parsed size. */
+export const parsedCacheKey = (packId: string): string => `parsed:${packId}`;
+
 export const viewCacheKey = (snapshotId: string, locale: string): string =>
   `view:${snapshotId}:${locale}`;
 

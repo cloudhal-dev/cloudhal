@@ -14,7 +14,7 @@
  * - RFC-0059 2b (#675): the same pointer holds the index packs' own count Gᵢ and the size it was
  *   picked at, as `index: {g, bytes}` (`packs-index.ts`); still `v: 1`, and readers without it
  *   ignore it.
- * - #762: `index` also holds a cut per index scope, `base`, `routes` and `locales: {<locale>: …}`
+ * - #762: `index` also holds a cut per index scope, `base`, `routes`, `links` and `locales: {<locale>: …}`
  *   (`index-scopes.ts`), each with the same hysteresis. A pointer whose `index` has `locales` is
  *   read in scopes; one without is read as 2b's `v: 1` packs.
  */
@@ -53,6 +53,8 @@ export interface GroupCut {
 export interface IndexCut extends GroupCut {
   readonly base?: GroupCut | undefined;
   readonly routes?: GroupCut | undefined;
+  /** The `links` scope's cut (a multi-locale site only). */
+  readonly links?: GroupCut | undefined;
   readonly locales?: Readonly<Record<string, GroupCut>> | undefined;
 }
 
@@ -157,6 +159,7 @@ function scopeCuts(index: Record<string, unknown>): Omit<IndexCut, "g" | "bytes"
     locales,
     ...(isCut(index.base) ? { base: cutOf(index.base) } : {}),
     ...(isCut(index.routes) ? { routes: cutOf(index.routes) } : {}),
+    ...(isCut(index.links) ? { links: cutOf(index.links) } : {}),
   };
 }
 
@@ -167,6 +170,7 @@ function indexJson(index: IndexCut): Record<string, unknown> {
     bytes: index.bytes,
     ...(index.base ? { base: cutOf(index.base) } : {}),
     ...(index.routes ? { routes: cutOf(index.routes) } : {}),
+    ...(index.links ? { links: cutOf(index.links) } : {}),
     ...(index.locales
       ? {
           locales: Object.fromEntries(

@@ -42,6 +42,8 @@ const EXPIRY = process.env.LAZY_BENCH_EXPIRY === "1";
 const SCOPED = process.env.LAZY_BENCH_SCOPED === "1";
 /** `routes` groups a page in another locale may read (its menu's links, its alternates). */
 const ROUTES_READS = 3;
+/** `links` groups a page in another locale may read: one per default-locale path it links to. */
+const LINKS_READS = 12;
 const MB = 1024 * 1024;
 /** RFC-0059's success criterion: a cold Site Worker heap of at most 32 MB at 10k posts. */
 const COLD_HEAP_LIMIT = 32 * MB;
@@ -150,7 +152,7 @@ const prefixes = (r: Req) =>
     .join(", ") || "none";
 const scopes = (r: Req) =>
   Object.entries(r.scopes ?? {})
-    .filter(([k]) => k !== "routesGroups")
+    .filter(([k]) => k !== "routesGroups" && k !== "linksGroups")
     .map(([k, v]) => `${k} ${v}`)
     .join(", ") || "none";
 const row = (label: string, r: Req) =>
@@ -165,7 +167,12 @@ interface Seeded {
   lazy: boolean;
   g: number;
   gi?: number;
-  scopes?: { base?: number; routes?: number; locales: Record<string, number> };
+  scopes?: {
+    base?: number;
+    routes?: number;
+    links?: number;
+    locales: Record<string, number>;
+  };
   packBytes: number;
   indexBytes: number;
 }
@@ -174,6 +181,7 @@ type Devtools = Awaited<ReturnType<typeof inspector>>;
 
 interface Measured {
   heaps: Record<string, number>;
+  caches: Record<string, number>;
   cold: Record<string, Req>;
   warmPage: Req;
   warmEntry: Req;
@@ -201,6 +209,8 @@ async function measure(worker: Worker, devtools: Devtools, site: string): Promis
   };
   await call(worker, "/req?site=none&kind=features"); // loads the code, not the data
   const heaps: Record<string, number> = { boot: await devtools.heap() };
+  /** #762 (A): what the isolate's cache counted after a step, beside the heap it measured. */
+  const caches: Record<string, number> = {};
   const cold: Record<string, Req> = {};
   heaps.page = await coldHeap(async () => {
     cold.page = await req("page");
@@ -211,7 +221,8 @@ async function measure(worker: Worker, devtools: Devtools, site: string): Promis
     });
   if (OTHER_LOCALES.length > 0)
     heaps["all locales"] = await coldHeap(async () => {
-      for (const l of ["en", ...OTHER_LOCALES]) await req("page", `&locale=${l}`);
+      for (const l of ["en", ...OTHER_LOCALES])
+        caches["all locales"] = (await req("page", `&locale=${l}`)).cache;
     });
   for (const kind of ["health", "search", "media", "features", "entry", "rss", "sitemap"]) {
     await reset();
@@ -228,13 +239,14 @@ async function measure(worker: Worker, devtools: Devtools, site: string): Promis
   const warmPage = await req("page");
   const warmEntry = await req("entry", `&slug=${edited.slug}`);
   const lazy = (cold.page as Req).out.lazy === true;
-  return { heaps, cold, warmPage, warmEntry, edited, lazy };
+  for (const [k, r] of Object.entries(cold)) if (k.startsWith("page")) caches[k] = r.cache;
+  return { heaps, caches, cold, warmPage, warmEntry, edited, lazy };
 }
 
 function report(n: number, seeded: Seeded, m: Measured) {
   const warmBytes = m.warmPage.getBytes + m.warmEntry.getBytes;
   const scoped = seeded.scopes
-    ? `; scopes: base ${seeded.scopes.base}, routes ${seeded.scopes.routes}, ${Object.entries(
+    ? `; scopes: base ${seeded.scopes.base}, routes ${seeded.scopes.routes}${seeded.scopes.links ? `, links ${seeded.scopes.links}` : ""}, ${Object.entries(
         seeded.scopes.locales,
       )
         .map(([l, g]) => `${l} ${g}`)
@@ -247,7 +259,9 @@ function report(n: number, seeded: Seeded, m: Measured) {
       "",
       `Cold heap over health (inspector, after GC): ${Object.entries(m.heaps)
         .map(([k, v]) => `${k} **${mb(v)}**`)
-        .join(", ")}. Isolate cache after a cold page ${mb((m.cold.page as Req).cache)}.`,
+        .join(", ")}. The isolate's cache counted (#762 A): ${Object.entries(m.caches)
+        .map(([k, v]) => `${k} ${mb(v)}`)
+        .join(", ")}.`,
       "",
       `| cold request ${HEAD.slice(1)}`,
       ...Object.entries(m.cold).map(([k, r]) => row(k, r)),
@@ -280,6 +294,12 @@ function gate(n: number, m: Measured) {
       const routes = r.scopes.routes ?? 0;
       expect(routes).toBeLessThanOrEqual(ROUTES_READS);
       expect(routes).toBeLessThan(r.scopes.routesGroups ?? Number.POSITIVE_INFINITY);
+      // #762 (C): the links groups of the page's own links (the menu and ≤ 10 posts); a scope
+      // of more groups than that is never read whole (at 30k × 3 it has 2, so both may be read)
+      const links = r.scopes.links ?? 0;
+      expect(links).toBeLessThanOrEqual(LINKS_READS);
+      if ((r.scopes.linksGroups ?? 0) > LINKS_READS)
+        expect(links).toBeLessThan(r.scopes.linksGroups ?? 0);
     }
   // RFC-0059's criteria are set at 10,000 posts; #762 holds them at 30k over 3 locales
   if (n <= 10_000 || SCOPED) {

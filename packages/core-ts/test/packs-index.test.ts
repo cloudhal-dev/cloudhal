@@ -25,6 +25,7 @@ import {
   PackCache,
   packCache,
   packGroups,
+  packsNamedBy,
   persistIndex,
   RECORD_MAX_BYTES,
   readBodies,
@@ -371,6 +372,41 @@ describe("index scopes (#762)", () => {
     expect(written).toContain(indexKey(site.id, after.id));
     const de = [...(after.locales.get("de")?.packs.values() ?? [])];
     expect(written.filter((k) => de.some((id) => k.endsWith(`${id}.json`)))).toHaveLength(1);
+  });
+
+  it("names every pack a scoped snapshot keeps in its root (packsNamedBy)", async () => {
+    const { blobs, site, first, open } = await scoped();
+    const root = (await open(first.id)).root;
+    const bytes = await blobs.get(indexKey(site.id, root.id));
+    if (!bytes) throw new Error("no root");
+    const named = packsNamedBy(bytes) ?? [];
+    const ids = [
+      ...root.base.packs.values(),
+      ...root.routes.packs.values(),
+      ...(root.links?.packs.values() ?? []),
+      ...[...root.locales.values()].flatMap((l) => [...l.packs.values()]),
+    ];
+    expect(named).toEqual([...new Set(ids.map((id) => indexKey(site.id, id)))].sort());
+    expect(root.links).toBeDefined();
+    for (const key of named) expect(await blobs.get(key)).not.toBeNull();
+    expect(named).not.toContain(indexKey(site.id, root.id));
+    expect(packsNamedBy(new TextEncoder().encode("{}"))).toBeUndefined();
+  });
+
+  it("links default-locale paths to their versions, reading one links group", async () => {
+    const { blobs, first, open, originals } = await scoped();
+    const index = await open(first.id);
+    const en = originals[0] as ContentEntry;
+    blobs.gets = [];
+    const found = await index.links([`/posts/${en.slug}/`, "/posts/none"]);
+    const target = found?.get(`/posts/${en.slug}`);
+    expect(target?.id).toBe(en.id);
+    expect(target?.versions.map((v) => [v.locale, v.path])).toEqual([
+      ["de", `/posts/${en.slug}-de`],
+      ["fr", `/posts/${en.slug}-fr`],
+    ]);
+    expect(found?.has("/posts/none")).toBe(false);
+    expect(blobs.gets.filter((k) => k.startsWith("index/")).length).toBeLessThanOrEqual(2);
   });
 
   it("rebuilds a missing scope pack from the render packs and writes it back", async () => {

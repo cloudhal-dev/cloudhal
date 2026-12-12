@@ -36,7 +36,7 @@ import type { LoadBudget } from "./load-budget.ts";
 import { type Navigation, type NavigationOptions, navigationFor } from "./navigation.ts";
 import { cachedConversionMaps, conversionMapsOf } from "./reference-conversions.ts";
 import { membersIn, type ReferencedByQuery, ReferenceIndex, referrersIn } from "./references.ts";
-import { defaultLinkRows, type LinkRow, openRows } from "./scoped-links.ts";
+import { localizedLinks } from "./scoped-links.ts";
 import {
   ALL_LOCALES,
   BASE_ONLY,
@@ -44,10 +44,11 @@ import {
   hiddenAssets,
   menuEntryIds,
   rowRoutable,
+  scopedById,
   scopedNextGate,
   scopedOf,
 } from "./scoped-source.ts";
-import { localeRecords, originalsOf, viewCached } from "./scoped-views.ts";
+import { originalsOf } from "./scoped-views.ts";
 import {
   assetGates,
   buildLoaded,
@@ -484,22 +485,22 @@ export class SnapshotSource implements GraphSource {
   /** `entryById`'s entry as the view lists it (a lazy snapshot's record). */
   async #byId(id: string): Promise<ContentEntry | undefined> {
     const scoped = scopedOf(await this.#load(), this.#snapshot.id);
-    let locale: string | undefined;
-    if (scoped) {
-      const read = scoped.loaded.scoped.locales().filter((l) => viewCached(scoped, l));
-      for (const l of read)
-        if ((await localeRecords(scoped, l)).entries.some((e) => e.id === id)) locale = l;
-      locale ??= (await scoped.loaded.scoped.route(id))?.locale;
-      if (!locale) return undefined;
-    }
-    return (await this.#current(locale)).reachable.find((e) => e.id === id);
+    if (!scoped) return (await this.#current()).reachable.find((e) => e.id === id);
+    const now = this.#clock === null ? null : this.#clock();
+    return scopedById(scoped, id, now);
   }
 
-  /** #762: the default locale's link targets, from a scoped snapshot's small table. */
-  async defaultLinks(): Promise<LinkRow[] | undefined> {
+  /**
+   * #762 (C): where the default-locale paths among `paths` lead in `locale` (a scoped snapshot of
+   * a multi-locale site; undefined otherwise). See `scoped-links.ts`.
+   */
+  async localizedLinks(
+    locale: string,
+    paths: readonly string[],
+  ): Promise<ReadonlyMap<string, string | null> | undefined> {
     const scoped = scopedOf(await this.#load(), this.#snapshot.id);
     if (!scoped) return undefined;
-    return openRows(await defaultLinkRows(scoped), this.#clock === null ? null : this.#clock());
+    return localizedLinks(scoped, locale, paths, this.#clock === null ? null : this.#clock());
   }
 
   /**
@@ -510,14 +511,7 @@ export class SnapshotSource implements GraphSource {
     const scoped = scopedOf(await this.#load(), this.#snapshot.id);
     if (!scoped) return undefined;
     const now = this.#clock === null ? null : this.#clock();
-    const out: EntryRoute[] = [];
-    for (const row of await scoped.loaded.scoped.members(group)) {
-      if (!viewCached(scoped, row.locale)) {
-        if (rowRoutable(row, now)) out.push(row);
-      } else if ((await this.#current(row.locale)).reachable.some((e) => e.id === row.id))
-        out.push(row);
-    }
-    return out;
+    return (await scoped.loaded.scoped.members(group)).filter((row) => rowRoutable(row, now));
   }
 
   /** A lazy snapshot's record that left fields out is drawn from its full entry. */

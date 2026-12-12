@@ -154,31 +154,34 @@ The gate, on workerd with local D1 and R2, each measurement once (`bench/lazy-co
 3. **Reads.** A source loads `base` and the root, then the request's locale.
    - Media and `nextGate` read the root, never a locale.
    - `routes` is read by group, for hreflang alternates, entries by id and a menu's links into another locale.
-   - A translation's derived gate reads its original's locale.
    - The sitemap and reference conversions read every locale.
-   - A page in another locale keeps its links in its language from a small table of the default locale's paths and groups (`scoped-links.ts`), not from `routes`. Condition 1 forbids reading `routes` whole, and `routes` is keyed by id, not by path.
-4. **Memory.** A locale's parsed view is an entry of the isolate's one 16 MiB cache (`view:<snapshot>:<locale>`), counted by the raw bytes it was parsed from. A locale's packs are not cached raw beside it. A new snapshot's view is rebuilt from the previous view's packs, reading only those it does not share (`scoped-slices.ts`).
+4. **Derived gates are written, not read (fix B).** The writer computes every entry's derived gate (RFC-0042 §3), a translation's from its original's date. It stores the gate twice: beside the record in the entry's locale pack (`gates`), so a view takes it with no other read, and in the entry's `routes` row. A translation whose gate is its published original's stores `0` there and leaves out the instants its original's row holds (`EntryRoute.shared`). A translation group's rows fill the gate in from the original's row, and the root's gate list stays their union. When an original's date changes, its own `routes` group is rewritten, and so are its translations' locale groups, since their gates changed. A page never builds its originals' locale.
+   - Deviation from the approved B: the approved B had a translation read its gate from its group's `routes` group. A de list needs every de entry's gate, so that read would touch every `routes` group, which condition 1 forbids. The gate travels with the record instead.
+5. **A `links` scope (fix C).** It is written only for a site with more than one locale (`index-scopes-links.ts`). It holds one row per published default-locale entry, keyed by its path: the path, id, translation group, gates, and its versions in the other locales with their paths and gates.
+   - Rows are grouped by the SHA-256 of the normalized default-locale path, the key the localizer has at lookup time. `linkLocalizer` rewrites the hrefs of rendered HTML, so it sees paths, never ids.
+   - `linkLocalizer` gains `prepare(paths)`. The locale middleware and the search route await it with the paths a response links to (`localizeLinksAsync`). Only paths that `entryAt` reads as an entry's are looked up, and only their groups are read.
+   - Pages, archives and terms still come from `base`.
+6. **Memory (fix A).** A locale's parsed view, and each parsed `routes`, `links` and locale pack read alone, is an entry of the isolate's one 16 MiB cache (`view:<snapshot>:<locale>`, `parsed:<pack>`). Each is counted at its estimated heap size (`heap-size.ts`: V8's compressed-pointer sizes of strings, arrays, objects and maps; a view from a sample of one record in eight, at least 64, scaled up). Raw locale packs are not cached beside it. A new snapshot's view is rebuilt from the previous view's packs, reading only those it does not share (`scoped-slices.ts`).
+7. **Sweep roots.** The root pack names the site and every pack of `base`, `routes`, `links` and each locale. RFC-0059 3a's sweep (#767) keeps a scoped snapshot's packs through `packsNamedBy(rootPack)` (core-ts `index-scopes.ts`), which returns their keys, and keeps the root itself by the id it computes from the leaves.
 
-The gate ran on workerd with local D1 and R2, each measurement once (`bench/lazy-cold.test.ts`). Numbers are on #762.
+The gate ran on workerd with local D1 and R2, on phase 2's seeds, each measurement once (`bench/lazy-cold.test.ts`). The numbers are on #762. Cold heap is measured over a health request's; the cache figure is the bytes the cache counted after the same step.
 
-At 30k × 3 (63 MB of bodies), the plain run:
-- cold heap 8.94 MB on an en page, 17.26 MB on a de page and 11.70 MB on an fr page;
-- **33.94 MB after one isolate served en, de and fr, over the 32 MB limit;**
-- warm bytes after one edit 0.44 MB (2b: 16.98 MB);
-- no `routes` read on a de or fr page.
+| run | cold heap (cache) | warm bytes after one edit | reads |
+|---|---|---|---|
+| 10k × 1 | page 8.94 MB (9.55) | 0.44 MB | 19 in 3 rounds |
+| 30k × 3 | en 14.78 MB (9.57), de 17.38 (11.60), fr 15.67 (11.60), all three 19.64 (11.58) | 0.45 MB | de/fr page: 2 of 2 `links` groups, no `routes` |
+| 30k × 3, translated, expiry rules | en 9.74 MB (10.61), de 4.86 (5.24), fr 23.30 (5.25), **all three 38.95 (5.25)** | **7.19 MB** | de/fr page: 7 of 8 `links` groups; de/fr entry: 1 `routes`, 1 `links` |
+| 30k × 1 (report only) | page 38.04 MB (0.02) | 40.26 MB | 35 in 6 rounds |
 
-At 30k × 3, translated with expiry rules:
-- **cold heap 56.03 MB on a de page, 33.17 MB on an fr page and 71.24 MB after three locales, over the limit.** A de page needs the en view for its originals' dates, and en and de together exceed the cache.
-- warm bytes 0.49 MB;
-- one `routes` read on a de entry page.
+Phase 2 measured 10k × 1 at 13.86 MB, so the 10k line did not regress. A cold page now reads 19 blobs in 3 rounds, against 2b's 17 in 3. The two extra reads are the root and the base pack, accepted.
 
-At 10k × 1:
-- cold heap 13.86 MB (2b: 13.07 MB);
-- warm bytes 0.43 MB (2b: 0.87 MB);
-- a cold page reads 19 blobs in 3 rounds (2b: 17 in 3).
-
-The PR stays a draft until the coordinator decides on the failed lines.
+**The translated run with expiry rules fails two lines: 38.95 MB after one isolate served all three locales, and 7.19 MB of warm bytes.** The PR stays a draft.
+- The de page parses 7 of the 8 `links` groups. Its cards and menu spread over them, and the parsed groups push the de view out of the cache, which counts only 5.24 MB after the page.
+- On the fr page and after all three locales, the heap is 18 to 34 MB above what the cache counts. At 30k × 1 it is 38 MB against 0.02 MB counted. Something outside the cache keeps views alive. The likely holder is the source's own view memo (`SnapshotSource.#views`, kept per instant on the resolver's cached source), but this was not verified in this round. Until it is, the cache's count does not bound the heap.
+- After the edit, the warm page read all 16 en packs again, because the en view did not survive the publish in the same isolate.
 
 Consequences:
-- One locale past about 25k entries exceeds the 16 MiB cache; see #762. At 30k × 1 a cold page leaves 38.4 MB of heap, and a render after an edit reads the whole locale again (40.3 MB), because the view is larger than the cache and is never kept.
-- A translated site with expiry rules holds its originals' locale beside the page's locale. At 30k × 3 that does not fit the cache.
+- One locale past about 25k entries exceeds the 16 MiB cache; see #762. At 30k × 1 a cold page leaves 38.0 MB of heap, and a render after an edit reads the whole locale again, because the view is larger than the cache and is never kept.
+- A scoped snapshot's root pack is a sweep root that names the packs to keep (`packsNamedBy`).
+- A cold page makes two more reads than 2b (19 against 17), in the same 3 rounds. Accepted.
+- A translation's locale group is rewritten when its original's date changes.

@@ -7,7 +7,7 @@
  */
 import { packCache } from "@cloudhal/core-ts";
 
-/** The items one pack gave, and the raw bytes they were parsed from. */
+/** The items one pack gave, and their size on the heap (#762 A: `sampledHeapBytes`). */
 export interface Slice<T> {
   readonly items: readonly T[];
   readonly bytes: number;

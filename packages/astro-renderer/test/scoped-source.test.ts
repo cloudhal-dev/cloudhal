@@ -18,11 +18,12 @@ import {
   viewCacheKey,
   writeScopedIndex,
 } from "@cloudhal/core-ts";
+import { GATES_ENFORCED } from "@cloudhal/core-ts/availability";
 import { MemoryBlobStore } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { localizedSitemap } from "../src/locale-feeds.ts";
-import { alternatesFor, linkLocalizer } from "../src/locales.ts";
+import { alternatesFor, linkLocalizer, localizeLinksAsync } from "../src/locales.ts";
 import { SiteResolver } from "../src/resolver.ts";
 import type { SnapshotSource } from "../src/source.ts";
 
@@ -37,16 +38,37 @@ class CountingBlobs extends MemoryBlobStore {
   }
 }
 
-async function setup() {
+/** `expiry`: posts hide a day after a non-localized `day`, and the first original's has passed. */
+async function setup(options: { expiry?: boolean } = {}) {
   const blobs = new CountingBlobs();
   const sql = await BetterSqlite3Driver.open(":memory:");
-  const store = new SiteGraphStore({ sql, blobs });
+  const store = new SiteGraphStore({ sql, blobs, gates: GATES_ENFORCED });
   await store.init();
   const seeded = await seedStarterSite(store, { name: "Scoped", slug: "scoped" });
-  const site = await store.updateSite({ ...seeded, locales: LOCALES });
-  const originals = (await store.listContentEntries(site.id, "posts")).filter(
+  let site = await store.updateSite({ ...seeded, locales: LOCALES });
+  if (options.expiry) {
+    const posts = {
+      ...site.collections?.posts,
+      fields: [{ key: "day", type: "date", labels: { en: { label: "Day" } }, localized: false }],
+      expiry: { field: "day", action: "hide" },
+    };
+    site = await store.updateSite({
+      ...site,
+      collections: { ...site.collections, posts },
+    } as never);
+  }
+  let originals = (await store.listContentEntries(site.id, "posts")).filter(
     (e) => e.status === "published",
   );
+  if (options.expiry)
+    originals = await Promise.all(
+      originals.map((e, i) =>
+        store.updateContentEntry({
+          ...e,
+          fields: { ...e.fields, day: i === 0 ? "2020-01-01" : "2999-01-01" },
+        }),
+      ),
+    );
   for (const en of originals)
     for (const locale of ["de", "fr"])
       await store.createContentEntry({
@@ -77,12 +99,13 @@ async function setup() {
   const { root } = await ScopedIndex.open(ctx, snap, { leaves, layout });
   packCache.clear();
   const resolver = new SiteResolver({ store, siteId: site.id, pointerTtlMs: 0, lazyBodyBytes: 0 });
-  /** Retitles a de post, publishes and writes the scopes; the new snapshot's root. */
-  const editDe = async () => {
-    const post = (await store.listContentEntries(site.id, "posts")).find(
-      (e) => e.locale === "de",
-    ) as ContentEntry;
-    await store.updateContentEntry({ ...post, title: "Neu" });
+  /** Changes the first post `pick` finds, publishes and writes the scopes; the new root. */
+  const edit = async (
+    pick: (e: ContentEntry) => boolean,
+    change: (e: ContentEntry) => ContentEntry,
+  ) => {
+    const post = (await store.listContentEntries(site.id, "posts")).find(pick) as ContentEntry;
+    await store.updateContentEntry(change(post));
     const next = await store.createSnapshot(site.id, { actor, reason: "publish" });
     await store.publish((await store.getSite(site.id)) as Site, next.id);
     await writeScopedIndex(ctx, next, { since: snap.id });
@@ -91,20 +114,28 @@ async function setup() {
     if (!layout) throw new Error("no pointer");
     return (await ScopedIndex.open(ctx, next, { leaves, layout })).root;
   };
-  return { blobs, store, site, snap, root, resolver, originals, editDe };
+  /** Retitles a de post. */
+  const editDe = () =>
+    edit(
+      (e) => e.locale === "de",
+      (e) => ({ ...e, title: "Neu" }),
+    );
+  return { blobs, store, site, snap, root, resolver, originals, edit, editDe };
 }
 
 /** The scope each `index/` read belongs to (`base` for anything the root does not name). */
 function scopesRead(blobs: CountingBlobs, root: IndexRoot): string[] {
   const scope = new Map<string, string>([[root.id, "root"]]);
+  for (const id of root.base.packs.values()) scope.set(id, "base");
   for (const id of root.routes.packs.values()) scope.set(id, "routes");
+  for (const id of root.links?.packs.values() ?? []) scope.set(id, "links");
   for (const [locale, ref] of root.locales)
     for (const id of ref.packs.values()) scope.set(id, locale);
   const out = new Set<string>();
   for (const key of blobs.gets) {
     if (!key.startsWith("index/") || key.endsWith("groups.json")) continue;
     const id = key.slice(key.lastIndexOf("/") + 1, -".json".length);
-    out.add(scope.get(id) ?? "base");
+    out.add(scope.get(id) ?? "unnamed");
   }
   return [...out].sort();
 }
@@ -132,22 +163,55 @@ describe("scoped snapshot source (#762)", () => {
     );
   });
 
-  it("a de page's links keep en's paths as a small table, not en's view", async () => {
+  it("a de page's links come from the links groups of its paths, never from en's records", async () => {
     const { blobs, resolver, root, snap, originals } = await setup();
     const source = await published(resolver);
     await source.entries("posts", "de");
+    const en = originals[0] as ContentEntry;
     blobs.gets = [];
     const links = await linkLocalizer(source, "de", "https://scoped.example");
-    if (!links) throw new Error("no localizer");
-    const en = originals[0] as ContentEntry;
-    expect(links(`/posts/${en.slug}`)).toBe(`/de/posts/${en.slug}-de`);
-    expect(scopesRead(blobs, root)).toEqual(["en"]);
+    if (!links?.prepare) throw new Error("no scoped localizer");
+    expect(blobs.gets.filter((k) => !k.endsWith("groups.json"))).toEqual([]);
+    const html = `<a href="/posts/${en.slug}">x</a><a href="/search">s</a>`;
+    expect(await localizeLinksAsync(html, links)).toContain(`href="/de/posts/${en.slug}-de"`);
+    expect(scopesRead(blobs, root)).toEqual(["links"]);
+    expect(blobs.gets.filter((k) => k.startsWith("index/"))).toHaveLength(1);
     expect(packCache.getValue(viewCacheKey(snap.id, "en"))).toBeUndefined();
-    expect(packCache.getValue(viewCacheKey(snap.id, "\0links"))).toBeDefined();
-    // the next de page reads nothing for them
+    // the next de page parses nothing again
     blobs.gets = [];
-    await linkLocalizer(source, "de", "https://scoped.example");
+    const again = await linkLocalizer(source, "de", "https://scoped.example");
+    await again?.prepare?.([`/posts/${en.slug}`]);
+    expect(again?.(`/posts/${en.slug}`)).toBe(`/de/posts/${en.slug}-de`);
     expect(scopesRead(blobs, root)).toEqual([]);
+  });
+
+  it("a translation's derived gate comes with its record, never from the original's locale", async () => {
+    const { blobs, resolver, root, originals } = await setup({ expiry: true });
+    const expired = originals[0] as ContentEntry;
+    blobs.gets = [];
+    const source = await published(resolver);
+    const de = await source.entries("posts", "de");
+    expect(de.length).toBe(originals.length - 1);
+    expect(de.some((e) => e.translation?.group === expired.id)).toBe(false);
+    expect(scopesRead(blobs, root)).toEqual(["base", "de", "root"]);
+  });
+
+  it("an original's new date rewrites its translations' packs and one routes group", async () => {
+    const { resolver, root, originals, edit } = await setup({ expiry: true });
+    const expired = originals[0] as ContentEntry;
+    const next = await edit(
+      (e) => e.id === expired.id,
+      (e) => ({ ...e, fields: { ...e.fields, day: "2999-01-01" } }),
+    );
+    const changed = (scope: { packs: ReadonlyMap<number, string> } | undefined, was = scope) =>
+      [...(scope?.packs.values() ?? [])].filter(
+        (id) => ![...(was?.packs.values() ?? [])].includes(id),
+      );
+    for (const l of ["de", "fr"])
+      expect(changed(next.locales.get(l), root.locales.get(l))).toHaveLength(1);
+    expect(changed(next.routes, root.routes).length).toBeLessThanOrEqual(1);
+    const de = await (await published(resolver)).entries("posts", "de");
+    expect(de.some((e) => e.translation?.group === expired.id)).toBe(true);
   });
 
   it("alternates come from one routes group, without reading en or fr", async () => {
@@ -176,6 +240,8 @@ describe("scoped snapshot source (#762)", () => {
     blobs.gets = [];
     expect((await source.entryById(en.id))?.id).toBe(en.id);
     expect(scopesRead(blobs, root)).toEqual(["en", "routes"]);
+    // one routes group and one en pack, no en view
+    expect(blobs.gets.filter((k) => k.startsWith("index/"))).toHaveLength(2);
   });
 
   it("a scope pack missing after the load is rebuilt and written back by the next request", async () => {

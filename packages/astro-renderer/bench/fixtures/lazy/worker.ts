@@ -26,6 +26,7 @@
 import type { ContentEntry, Site } from "@cloudhal/core-contracts";
 import {
   type EdgeBodyCache,
+  entryPath,
   indexKey,
   indexRootId,
   LAZY_BODY_BYTES,
@@ -44,7 +45,13 @@ import { R2BlobStore } from "@cloudhal/storage/r2";
 import { edgeBodyCache } from "../../../src/edge-bodies.ts";
 import { entryReadingMinutes } from "../../../src/kit.ts";
 import { localeFeedXml, localizedSitemap } from "../../../src/locale-feeds.ts";
-import { alternatesFor, linkLocalizer } from "../../../src/locales.ts";
+import {
+  alternatesFor,
+  type LinkLocalize,
+  linkLocalizer,
+  localizeLinksAsync,
+} from "../../../src/locales.ts";
+import type { NavItem } from "../../../src/navigation.ts";
 import { SiteResolver } from "../../../src/resolver.ts";
 import { siteOnly } from "../../../src/site-only.ts";
 
@@ -282,6 +289,7 @@ async function seed(env: Env, url: URL): Promise<Response> {
       ? {
           base: layout.index.base?.g,
           routes: layout.index.routes?.g,
+          links: layout.index.links?.g,
           locales: Object.fromEntries(
             Object.entries(layout.index.locales).map(([l, c]) => [l, c.g]),
           ),
@@ -330,11 +338,16 @@ async function serve(env: Env, ask: Ask) {
     };
   // what `loadView` asks of every page in a locale: the link localizer and the menu
   const links = await linkLocalizer(source, locale, BENCH_ORIGIN);
-  await source.navigation("main", locale);
+  const menu = await source.navigation("main", locale);
   if (kind === "entry") {
     const newest = slug ?? (await source.entries("posts", locale))[0]?.slug ?? "";
     const entry = await source.entryBySlug("posts", newest, locale);
     const alternates = entry ? await alternatesFor(source, entry, BENCH_ORIGIN) : [];
+    // the body's links and the menu, as the locale middleware rewrites them (#762 C)
+    await localize(links, [
+      ...hrefsOf(menu?.items ?? []),
+      ...linkedPaths(site, entry ? [entry] : []),
+    ]);
     return {
       entry: entry?.slug,
       body: entry?.body.value.length ?? 0,
@@ -345,6 +358,7 @@ async function serve(env: Env, ask: Ask) {
   const home = await source.pageByPath("/");
   const cards = (await source.entries("posts", locale)).slice(0, 10);
   const minutes = cards.map((e: ContentEntry) => entryReadingMinutes(e));
+  await localize(links, [...hrefsOf(menu?.items ?? []), ...linkedPaths(site, cards)]);
   return {
     home: home?.id,
     cards: cards.length,
@@ -352,6 +366,25 @@ async function serve(env: Env, ask: Ask) {
     lazy: await source.lazy(),
     links: links !== undefined,
   };
+}
+
+/** The hrefs of a menu's items, groups' children too. */
+function hrefsOf(items: readonly NavItem[]): string[] {
+  return items.flatMap((i) => [...(i.href ? [i.href] : []), ...hrefsOf(i.children)]);
+}
+
+/**
+ * What a page's HTML links to besides its menu: each shown entry's path without a locale prefix
+ * (a post that links to its siblings as an editor wrote them, in the default locale's form).
+ */
+const linkedPaths = (site: Site, entries: readonly ContentEntry[]) =>
+  entries.map((e) => entryPath(site, e));
+
+/** The page's links rewritten by the localizer, as the locale middleware does. */
+async function localize(links: LinkLocalize | undefined, hrefs: readonly string[]) {
+  if (!links) return 0;
+  const html = hrefs.map((h) => `<a href="${h}">x</a>`).join("");
+  return (await localizeLinksAsync(html, links)).length;
 }
 
 /** The index packs read, by scope: the snapshot's root names its scopes' packs. */
@@ -368,8 +401,12 @@ async function scopesOf(env: Env, siteId: string, ids: readonly string[]) {
   if (!root) return { v1: ids.length };
   const scope = new Map<string, string>([[rootId, "root"]]);
   for (const id of root.routes.packs.values()) scope.set(id, "routes");
+  for (const id of root.links?.packs.values() ?? []) scope.set(id, "links");
   for (const [l, ref] of root.locales) for (const id of ref.packs.values()) scope.set(id, l);
-  const out: Record<string, number> = { routesGroups: root.routes.packs.size };
+  const out: Record<string, number> = {
+    routesGroups: root.routes.packs.size,
+    linksGroups: root.links?.packs.size ?? 0,
+  };
   for (const id of ids) {
     const k = scope.get(id) ?? "base";
     out[k] = (out[k] ?? 0) + 1;

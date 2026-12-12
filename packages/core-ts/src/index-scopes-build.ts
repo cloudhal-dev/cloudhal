@@ -6,7 +6,12 @@
 import type { ContentEntry, Page, Site, Term } from "@cloudhal/core-contracts";
 import { gateInstants, hasGates, inheritedGate } from "./availability.ts";
 import type { EntryRoute } from "./entry-record.ts";
-import { derivedGate, hasExpiryRules, listFieldInstants } from "./fields/index.ts";
+import {
+  type DerivedGate,
+  derivedGate,
+  hasExpiryRules,
+  listFieldInstants,
+} from "./fields/index.ts";
 import { sha256Hex } from "./hash.ts";
 import { encodeRoutesPack, ROOT_GATES, type ScopePack } from "./index-scopes.ts";
 import { assetRefsOf } from "./media/refs.ts";
@@ -16,20 +21,29 @@ import { groupOf } from "./packs-layout.ts";
  * The gate instants a published entry adds to the site's gate index (RFC-0008 §7.4, RFC-0042 §3–§4),
  * as the renderer's `gateIndex` counts them: its `availability`, its derived gate and its list
  * fields' instants, a translation reading its original. None for an entry that is not published.
+ * `derived` is the derived gate itself (B of #762: a reader takes it from the index, never from the
+ * original's locale).
  */
-export function entryInstants(
+export function entryGates(
   site: Site,
   entry: ContentEntry,
   original: ContentEntry | undefined,
-): number[] {
-  if (entry.status !== "published") return [];
+): { instants: number[]; derived?: DerivedGate | undefined } {
+  if (entry.status !== "published") return { instants: [] };
   const out = new Set(gateInstants([entry]));
   const from = original?.status === "published" ? original : undefined;
   const derived = derivedGate(site, entry, from);
   if (derived) out.add(derived.at);
   for (const at of listFieldInstants(site, from ? [entry, from] : [entry])) out.add(at);
-  return [...out].sort((a, b) => a - b);
+  return { instants: [...out].sort((a, b) => a - b), ...(derived ? { derived } : {}) };
 }
+
+/** `entryGates`' instants alone. */
+export const entryInstants = (
+  site: Site,
+  entry: ContentEntry,
+  original: ContentEntry | undefined,
+): number[] => entryGates(site, entry, original).instants;
 
 /** Whether an entry's instants read its original (a derived gate or a list field may). */
 export const readsOriginal = (site: Site): boolean =>

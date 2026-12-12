@@ -28,6 +28,7 @@ export {
   PACK_CACHE_BYTES,
   PackCache,
   packCache,
+  parsedCacheKey,
   viewCacheKey,
 } from "./packs-cache.ts";
 export * from "./packs-layout.ts";

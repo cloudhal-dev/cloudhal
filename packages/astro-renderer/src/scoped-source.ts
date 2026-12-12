@@ -9,7 +9,8 @@ import type { EntryRoute, IndexRoot } from "@cloudhal/core-ts";
 import { gateState, nextInstant } from "@cloudhal/core-ts/availability";
 import type { DerivedGate, ResolvedFields } from "@cloudhal/core-ts/fields";
 import { itemTarget, walkMenu } from "@cloudhal/core-ts/menu";
-import { localeView, type Scoped } from "./scoped-views.ts";
+import { splitEntries } from "./entry-views.ts";
+import { entryRecord, localeView, type Scoped, viewCached } from "./scoped-views.ts";
 import type { Loaded } from "./snapshot-load.ts";
 
 /** A view's entries before gates: one locale's of a scoped snapshot, else every entry. */
@@ -89,9 +90,34 @@ export function scopedNextGate(loaded: Loaded, root: IndexRoot, now: number): nu
   return root.more ? now + MORE_GATES_MS : undefined;
 }
 
-/** A row a view at `now` routes to: published, its own gates open (derived gates need its view). */
+/** A row a view at `now` routes to: published, its gates open, its derived gate not hiding it. */
 export const rowRoutable = (row: EntryRoute, now: number | null): boolean =>
-  row.status === "published" && (now === null || gateState(row, now) === "open");
+  row.status === "published" &&
+  (now === null ||
+    (gateState(row, now) === "open" &&
+      !(row.derived?.action === "hide" && !(now < row.derived.at))));
+
+/**
+ * A published entry by id with a public URL at `now` (`null`: previews): from a cached view of
+ * the default locale, else its `routes` row names its locale and one pack of it is read; never a
+ * view built.
+ */
+export async function scopedById(
+  s: Scoped,
+  id: string,
+  now: number | null,
+): Promise<ContentEntry | undefined> {
+  const def = s.loaded.site.defaultLocale;
+  let found = viewCached(s, def) ? await entryRecord(s, def, id) : undefined;
+  if (!found) {
+    const row = await s.loaded.scoped.route(id);
+    if (row) found = await entryRecord(s, row.locale, id);
+  }
+  if (!found) return undefined;
+  if (now === null) return found.entry;
+  const derived = new Map(found.derived ? [[id, found.derived]] : []);
+  return splitEntries([found.entry], now, derived).reachable[0];
+}
 
 /** The entry ids a menu links to (its links into other locales are read by id). */
 export function menuEntryIds(menu: Menu): string[] {

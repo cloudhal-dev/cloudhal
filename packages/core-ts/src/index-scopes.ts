@@ -21,7 +21,15 @@
  * scope, or that do not parse, are missing (the reader rebuilds them, `index-scopes-read.ts`).
  */
 import type { NodeRef } from "@cloudhal/core-contracts";
-import { type EntryRoute, type RouteRow, routeRow, rowRoute } from "./entry-record.ts";
+import {
+  type EntryRoute,
+  type RouteGate,
+  type RouteRow,
+  routeRow,
+  rowRoute,
+  storedGate,
+  withSharedGates,
+} from "./entry-record.ts";
 import { sha256Hex } from "./hash.ts";
 import { PACK_KINDS, type PackFormat, type PackPlace, toRef } from "./packs.ts";
 import { indexCacheKey } from "./packs-cache.ts";
@@ -86,7 +94,13 @@ export interface ScopeRef extends GroupCut {
 
 export interface IndexRoot {
   readonly id: string;
+  /** The site the packs belong to (`index/<site>/…`). */
+  readonly site: string;
+  /** The base packs (their ids follow from the leaves; named here for RFC-0059 3a's sweep). */
+  readonly base: ScopeRef;
   readonly routes: ScopeRef;
+  /** The default locale's link targets (`index-scopes-links.ts`); only on a multi-locale site. */
+  readonly links?: ScopeRef | undefined;
   readonly locales: ReadonlyMap<string, ScopeRef>;
   /** Gate instants every entry adds (RFC-0008 §7.4), after the write, sorted; pages are in base. */
   readonly gates: readonly number[];
@@ -105,7 +119,10 @@ export function encodeRoot(root: IndexRoot): Uint8Array {
     v: SCOPED_VERSION,
     id: root.id,
     kind: "root",
+    site: root.site,
+    base: scopeJson(root.base),
     routes: scopeJson(root.routes),
+    ...(root.links ? { links: scopeJson(root.links) } : {}),
     locales: Object.fromEntries([...root.locales].map(([l, s]) => [l, scopeJson(s)] as const)),
     gates: root.gates,
     more: root.more,
@@ -141,8 +158,12 @@ export function parseRoot(bytes: Uint8Array, id: string): IndexRoot | undefined 
   }
   if (parsed.v !== SCOPED_VERSION || parsed.id !== id || parsed.kind !== "root") return undefined;
   const routes = scopeOf(parsed.routes);
+  const base = scopeOf(parsed.base);
+  const links = parsed.links === undefined ? undefined : scopeOf(parsed.links);
   const raw = parsed.locales;
-  if (!routes || typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
+  if (!routes || !base || (parsed.links !== undefined && !links)) return undefined;
+  if (typeof parsed.site !== "string" || typeof raw !== "object" || raw === null) return undefined;
+  if (Array.isArray(raw)) return undefined;
   const locales = new Map<string, ScopeRef>();
   for (const [locale, value] of Object.entries(raw)) {
     const scope = scopeOf(value);
@@ -156,7 +177,10 @@ export function parseRoot(bytes: Uint8Array, id: string): IndexRoot | undefined 
       assetGates.set(pair[0], pair[1] as number);
   return {
     id,
+    site: parsed.site,
+    base,
     routes,
+    ...(links ? { links } : {}),
     locales,
     gates: gates as number[],
     more: parsed.more === true,
@@ -165,26 +189,61 @@ export function parseRoot(bytes: Uint8Array, id: string): IndexRoot | undefined 
   };
 }
 
+/**
+ * The keys of the packs a root pack names (its base, `routes`, `links` and locale packs, not the
+ * root itself): what RFC-0059 3a's sweep keeps for a scoped snapshot, without reading the format
+ * by hand. Undefined when the bytes are not a root this version writes (keep everything then).
+ */
+export function packsNamedBy(rootPack: Uint8Array): string[] | undefined {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(rootPack)) as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed.id !== "string" || !HASH.test(parsed.id)) return undefined;
+  const root = parseRoot(rootPack, parsed.id);
+  if (!root) return undefined;
+  const scopes = [
+    root.base,
+    root.routes,
+    ...(root.links ? [root.links] : []),
+    ...root.locales.values(),
+  ];
+  const keys = new Set<string>();
+  for (const scope of scopes)
+    for (const id of scope.packs.values()) keys.add(indexKey(root.site, id));
+  return [...keys].sort();
+}
+
 /** A scope pack's bytes and its content id. */
 export interface ScopePack {
   readonly id: string;
   readonly bytes: Uint8Array;
 }
 
-async function encodeScope(scope: string, inner: string): Promise<ScopePack> {
+export async function encodeScope(scope: string, inner: string): Promise<ScopePack> {
   const id = await sha256Hex(`index/2\n${scope}\n${inner}`);
   const text = `{"v":${SCOPED_VERSION},"id":"${id}","scope":${JSON.stringify(scope)},${inner}}`;
   return { id, bytes: new TextEncoder().encode(text) };
 }
 
-/** A locale pack from its entries' refs and their records' JSON texts, in group order. */
+/**
+ * A locale pack from its entries' refs, their records' JSON texts and their derived gates (the
+ * writer's, `EntryRoute.derived`), in group order. Records are kept as they are; the gates sit
+ * beside them as `[index, at, action]`.
+ */
 export function encodeLocalePack(
   locale: string,
   refs: readonly NodeRef[],
   texts: readonly string[],
+  gates: readonly (RouteGate | undefined)[] = [],
 ): Promise<ScopePack> {
   const refsText = JSON.stringify(refs.map((r) => [r.id, r.kind, r.rev, r.hash]));
-  return encodeScope(locale, `"refs":${refsText},"bodies":[${texts.join(",")}]`);
+  const held: [number, number, string][] = [];
+  for (const [i, gate] of gates.entries()) if (gate) held.push([i, gate.at, gate.action]);
+  const gatesText = held.length > 0 ? `,"gates":${JSON.stringify(held)}` : "";
+  return encodeScope(locale, `"refs":${refsText},"bodies":[${texts.join(",")}]${gatesText}`);
 }
 
 /** A routes pack: the rows of its group's entries and the translation groups it holds. */
@@ -197,7 +256,7 @@ export function encodeRoutesPack(
   return encodeScope("routes", `"rows":${rowsText},"groups":${groupsText}`);
 }
 
-function parseScope(
+export function parseScope(
   bytes: Uint8Array,
   id: string,
   scope: string,
@@ -221,18 +280,24 @@ const isEntryRef = (r: unknown): r is readonly [string, "contentEntry", number, 
   typeof r[3] === "string" &&
   HASH.test(r[3]);
 
-/** A locale pack's refs and records (unchecked: `isEntryRecord` is the caller's). */
+/** A locale pack's refs, records (unchecked: `isEntryRecord` is the caller's) and derived gates. */
 export function parseLocalePack(
   bytes: Uint8Array,
   id: string,
   locale: string,
-): { refs: NodeRef[]; bodies: unknown[] } | undefined {
+): { refs: NodeRef[]; bodies: unknown[]; gates: Map<number, RouteGate> } | undefined {
   const parsed = parseScope(bytes, id, locale);
-  const { refs, bodies } = parsed ?? {};
+  const { refs, bodies, gates } = parsed ?? {};
   if (!Array.isArray(refs) || !Array.isArray(bodies) || refs.length !== bodies.length)
     return undefined;
   if (!refs.every(isEntryRef)) return undefined;
-  return { refs: refs.map(toRef), bodies };
+  const held = new Map<number, RouteGate>();
+  for (const g of Array.isArray(gates) ? gates : []) {
+    const gate = Array.isArray(g) && isInt(g[0]) ? storedGate(g.slice(1)) : undefined;
+    if (!gate || (g[0] as number) >= refs.length) return undefined;
+    held.set(g[0] as number, gate);
+  }
+  return { refs: refs.map(toRef), bodies, gates: held };
 }
 
 /** A routes pack's rows and translation groups; undefined unless every row reads as one. */
@@ -260,7 +325,7 @@ export function parseRoutesPack(bytes: Uint8Array, id: string): RoutesPack | und
   for (const pair of parsed.groups) {
     const members = Array.isArray(pair) ? routesOf(pair[1]) : undefined;
     if (!members || typeof pair[0] !== "string") return undefined;
-    groups.set(pair[0], members);
+    groups.set(pair[0], withSharedGates(members));
   }
   return { rows, groups };
 }

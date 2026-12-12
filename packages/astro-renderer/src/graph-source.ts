@@ -153,11 +153,14 @@ export interface GraphSource {
    */
   translationGroup?(group: string): Promise<EntryRoute[] | undefined>;
   /**
-   * #762: the default locale's routable entries as link targets (path and translation group),
-   * for `linkLocalizer` on another locale's page without that locale's whole view. Undefined when
-   * the source has no such table (callers list the default locale's entries instead).
+   * #762 (C): for each of `paths` (default-locale paths a page in `locale` links to) that is a
+   * routable default-locale entry's, its version's path in `locale`, or `null` when it has none.
+   * Undefined when the source has no `links` index (callers list each locale's entries instead).
    */
-  defaultLinks?(): Promise<readonly { path: string; group: string }[] | undefined>;
+  localizedLinks?(
+    locale: string,
+    paths: readonly string[],
+  ): Promise<ReadonlyMap<string, string | null> | undefined>;
 }
 
 export interface SourceSearchOptions {

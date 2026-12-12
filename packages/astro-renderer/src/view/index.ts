@@ -22,7 +22,7 @@ import { webmcpDefault } from "@cloudhal/astro-renderer/runtime";
 import { TOOLS_HEADER, turnstileCsp } from "../csp.ts";
 import { formNotices, formsOn, formTools } from "../forms-view.ts";
 import { kitStrings } from "../kit-words.ts";
-import { linkLocalizer } from "../locales.ts";
+import { type LinkLocalize, linkLocalizer } from "../locales.ts";
 import { loadAssetIndex, type MediaContext, placeholderBudget } from "../media.ts";
 import { siteOrigin } from "../seo.ts";
 import { webmcpOn } from "../webmcp.ts";
@@ -72,7 +72,7 @@ export async function loadView<S extends ViewThemeStrings>(
   const origin = siteOrigin(site, astro.url);
   // Internal links of a localized page stay in its locale (`src/middleware.ts`).
   const links = await linkLocalizer(source, locale, origin);
-  if (links) (astro.locals as { cloudhalLinks?: (p: string) => string }).cloudhalLinks = links;
+  if (links) (astro.locals as { cloudhalLinks?: LinkLocalize }).cloudhalLinks = links;
   // Media (RFC-0004): assets resolve `assetId` and `asset:<id>`; previews never use transformations.
   const base: MediaContext = {
     assets: await loadAssetIndex(source),

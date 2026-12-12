@@ -12,7 +12,8 @@
  */
 import type { ContentEntry, NodeRef } from "@cloudhal/core-contracts";
 import { type BundleReadOptions, readSnapshotBundle } from "./bundles.ts";
-import { type EntryRoute, entryRecord } from "./entry-record.ts";
+import { type EntryRoute, entryRecord, type RouteGate } from "./entry-record.ts";
+import { heapBytes } from "./heap-size.ts";
 import {
   BASE_PLACE,
   baseGroups,
@@ -24,11 +25,12 @@ import {
   type RoutesPack,
   scopeGroupOf,
 } from "./index-scopes.ts";
+import { type LinkTarget, linkGroupOf, linkPath, parseLinksPack } from "./index-scopes-links.ts";
 import { scopedBytes } from "./index-scopes-live.ts";
 import { baseNodes, putScopes } from "./index-scopes-publish.ts";
 import { type BuiltScopes, buildScopes, type EntryInput } from "./index-scopes-write.ts";
 import { type PackRead, packBytes, parsePack, readPacks } from "./packs.ts";
-import { indexCacheKey, PackCache, packCache } from "./packs-cache.ts";
+import { indexCacheKey, PackCache, packCache, parsedCacheKey } from "./packs-cache.ts";
 import { indexBytes, indexKey } from "./packs-index.ts";
 import {
   groupCount,
@@ -60,11 +62,15 @@ export interface LocaleRead {
   readonly bytes: number;
 }
 
-/** One pack of a locale's scope: its records (`bodies[i]` is `refs[i]`'s) and its raw size. */
+/**
+ * One pack of a locale's scope: its records (`bodies[i]` is `refs[i]`'s), the derived gates the
+ * writer computed (by index) and its raw size.
+ */
 export interface LocalePack {
   readonly id: string;
   readonly refs: readonly NodeRef[];
   readonly bodies: readonly unknown[];
+  readonly gates: ReadonlyMap<number, RouteGate>;
   readonly size: number;
 }
 
@@ -88,8 +94,9 @@ function rebuildCuts(layout: PackLayout, root: IndexRoot | undefined): IndexCut 
   return {
     g: layout.index?.g ?? 1,
     bytes: layout.index?.bytes ?? 0,
-    base: layout.index?.base,
+    base: cut(root.base),
     routes: cut(root.routes),
+    ...(root.links ? { links: cut(root.links) } : {}),
     locales: Object.fromEntries([...root.locales].map(([l, s]) => [l, cut(s)])),
   };
 }
@@ -147,7 +154,8 @@ export class ScopedIndex {
   #root: IndexRoot;
   #built: BuiltScopes | undefined;
   #rebuilding: Promise<BuiltScopes> | undefined;
-  readonly #routes = new Map<number, Promise<RoutesPack>>();
+  /** Packs being read and parsed, so two requests of one isolate parse a pack once. */
+  readonly #parsing = new Map<string, Promise<unknown>>();
   /** The small kinds in full, by node hash, and their refs. */
   readonly base: PackRead;
 
@@ -293,21 +301,84 @@ export class ScopedIndex {
     return { refs, bodies, bytes };
   }
 
-  /** The `routes` pack of group `k` (empty when the scope has none there). */
-  #routesGroup(k: number): Promise<RoutesPack> {
-    let pack = this.#routes.get(k);
-    if (!pack) {
-      const id = this.#root.routes.packs.get(k);
-      pack = id
-        ? this.#pack(id, (b) => parseRoutesPack(b, id))
-        : Promise.resolve({ rows: [], groups: new Map() });
-      pack.catch(() => this.#routes.delete(k));
-      this.#routes.set(k, pack);
+  /**
+   * A scope pack parsed, through the isolate's cache at its parsed size (#762 A: `heapBytes`), its
+   * raw bytes left out of it.
+   */
+  #parsed<T>(id: string, parse: (bytes: Uint8Array) => T | undefined): Promise<T> {
+    const key = parsedCacheKey(id);
+    const hit = this.#cache.getValue<T>(key);
+    if (hit !== undefined) return Promise.resolve(hit);
+    let pending = this.#parsing.get(key) as Promise<T> | undefined;
+    if (!pending) {
+      pending = this.#pack(id, parse, false)
+        .then((value) => {
+          this.#cache.setValue(key, value, heapBytes(value));
+          return value;
+        })
+        .finally(() => this.#parsing.delete(key));
+      this.#parsing.set(key, pending);
     }
-    return pack;
+    return pending;
   }
 
-  /** An entry's row, from its id's `routes` group. */
+  /** The `routes` pack of group `k` (empty when the scope has none there). */
+  #routesGroup(k: number): Promise<RoutesPack> {
+    const id = this.#root.routes.packs.get(k);
+    return id
+      ? this.#parsed(id, (b) => parseRoutesPack(b, id))
+      : Promise.resolve({ rows: [], groups: new Map() });
+  }
+
+  /**
+   * #762 (C): the default locale's link targets among `paths` (normalized default-locale paths),
+   * from only their `links` groups; undefined when the snapshot has no `links` scope.
+   */
+  async links(paths: readonly string[]): Promise<Map<string, LinkTarget> | undefined> {
+    const scope = this.#root.links;
+    if (!scope) return undefined;
+    const wanted = new Map<string, string[]>();
+    for (const path of new Set(paths.map(linkPath))) {
+      const id = scope.packs.get(await linkGroupOf(path, scope.g));
+      if (!id) continue;
+      const list = wanted.get(id);
+      if (list) list.push(path);
+      else wanted.set(id, [path]);
+    }
+    const out = new Map<string, LinkTarget>();
+    await Promise.all(
+      [...wanted].map(async ([id, list]) => {
+        const pack = await this.#parsed(id, (b) => parseLinksPack(b, id));
+        for (const path of list) {
+          const target = pack.get(path);
+          if (target) out.set(path, target);
+        }
+      }),
+    );
+    return out;
+  }
+
+  /**
+   * One entry of a locale, from the one pack its id's group is in (no view built): its ref, its
+   * record (unchecked) and its derived gate. Undefined when the scope has no such entry.
+   */
+  async localeEntry(
+    locale: string,
+    id: string,
+  ): Promise<{ ref: NodeRef; body: unknown; gate?: RouteGate | undefined } | undefined> {
+    const scope = this.#root.locales.get(locale);
+    const packId = scope && scope.packs.get(await scopeGroupOf(id, scope.g));
+    if (!packId) return undefined;
+    const pack = await this.#parsed(packId, (b) => parseLocalePack(b, packId, locale));
+    const i = pack.refs.findIndex((r) => r.id === id);
+    if (i < 0) return undefined;
+    return { ref: pack.refs[i] as NodeRef, body: pack.bodies[i], gate: pack.gates.get(i) };
+  }
+
+  /**
+   * An entry's row, from its id's `routes` group. A `shared` translation's row has no derived
+   * gate here (its group's original holds it; `members` fills it in).
+   */
   async route(id: string): Promise<EntryRoute | undefined> {
     const pack = await this.#routesGroup(await scopeGroupOf(id, this.#root.routes.g));
     return pack.rows.find((r) => r.id === id);

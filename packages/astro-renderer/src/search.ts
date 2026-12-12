@@ -13,6 +13,7 @@ import {
   searchKinds,
 } from "@cloudhal/core-ts";
 import type { CloudhalRendererConfig } from "./integration.ts";
+import type { LinkLocalize } from "./locales.ts";
 import type { GraphSource } from "./source.ts";
 
 export { SEARCH_PATH } from "@cloudhal/core-ts";
@@ -134,7 +135,7 @@ export async function searchJsonResponse(
   config: Pick<CloudhalRendererConfig, "target">,
   source: Pick<GraphSource, "mode" | "search"> | undefined,
   url: URL,
-  options: { locale?: string; localize?: ((path: string) => string) | undefined } = {},
+  options: { locale?: string; localize?: LinkLocalize | undefined } = {},
 ): Promise<Response> {
   // No body: a static build, which prerenders the route once, then writes no file at all.
   if (!source?.search || !searchAvailable(config, source))
@@ -148,6 +149,8 @@ export async function searchJsonResponse(
   });
   // RFC-0033: hits link to the locale's URLs (`linkLocalizer`).
   const { localize } = options;
+  // #762: a scoped snapshot reads the `links` groups of these hrefs first
+  await localize?.prepare?.(results.hits.map((h) => h.href));
   const shown = localize
     ? { ...results, hits: results.hits.map((h) => ({ ...h, href: localize(h.href) })) }
     : results;

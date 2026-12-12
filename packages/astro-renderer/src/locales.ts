@@ -7,7 +7,7 @@
  * links to the same locale. Worker-safe.
  */
 import type { ContentEntry, Page, Site, Taxonomy, Term } from "@cloudhal/core-contracts";
-import { entryPath, type PermalinkSite, termSlug } from "@cloudhal/core-ts";
+import { entryAt, entryPath, type PermalinkSite, termSlug } from "@cloudhal/core-ts";
 import { localeRouting, localeUrl, localizedPath } from "@cloudhal/core-ts/locale-paths";
 import { trimEndChar } from "@cloudhal/core-ts/names";
 import { routableEntries } from "./entry-views.ts";
@@ -202,7 +202,7 @@ export async function linkLocalizer(
   source: GraphSource,
   locale: string,
   origin: string,
-): Promise<((path: string) => string) | undefined> {
+): Promise<LinkLocalize | undefined> {
   const site = await siteOnly(source);
   const def = site.defaultLocale;
   const prefixAll = localeRouting(site) === "prefix-all";
@@ -210,10 +210,12 @@ export async function linkLocalizer(
   const own = site.localization?.domains?.[locale] !== undefined;
   const here = (p: string) => (own ? p : localizedPath(site, locale, p));
   const home = (p: string) => (own ? localeUrl(site, def, p, origin) : localizedPath(site, def, p));
+  // #762 (C): a scoped snapshot answers entries' paths from its `links` scope, per page.
+  const scoped = (await source.localizedLinks?.(locale, [])) !== undefined;
   const [pages, entries, translated, taxonomies, terms] = await Promise.all([
     source.pages(),
-    defaultTargets(source, site),
-    routableEntries(source, locale),
+    scoped ? [] : routableEntries(source, def),
+    scoped ? [] : routableEntries(source, locale),
     source.taxonomies(),
     source.vocabulary(),
   ]);
@@ -222,34 +224,42 @@ export async function linkLocalizer(
     if (n.locale === locale && n.translation)
       byGroup.set(`${"path" in n ? "p" : "e"}:${n.translation.group}`, n);
   const map = new Map<string, string>();
-  const targets = [
-    ...pages
-      .filter((p) => p.locale === def)
-      .map((p) => ({ key: `p:${p.translation?.group ?? p.id}`, path: p.path })),
-    ...entries.map((e) => ({ key: `e:${e.group}`, path: e.path })),
-  ];
-  for (const { key, path } of targets) {
-    const twin = byGroup.get(key);
-    map.set(path, twin ? here(pathOf(site, twin)) : home(path));
+  for (const n of [...pages.filter((p) => p.locale === def), ...entries]) {
+    const twin = byGroup.get(`${"path" in n ? "p" : "e"}:${n.translation?.group ?? n.id}`);
+    map.set(pathOf(site, n), twin ? here(pathOf(site, twin)) : home(pathOf(site, n)));
   }
   const archive = archiveLocalizer(taxonomies, terms, locale, def);
-  return (path) => map.get(path) ?? (archive(path) ? here(archive(path) as string) : here(path));
+  const localize: LinkLocalize = (path) =>
+    map.get(path) ?? (archive(path) ? here(archive(path) as string) : here(path));
+  if (scoped)
+    localize.prepare = async (paths) => {
+      const wanted = paths.filter((p) => !map.has(p) && entryAt(site, p) !== undefined);
+      const found = await source.localizedLinks?.(locale, wanted);
+      for (const [path, version] of found ?? [])
+        map.set(path, version ? here(version) : home(path));
+    };
+  return localize;
 }
 
 /**
- * The default locale's routable entries as link targets: a scoped snapshot's small table
- * (`defaultLinks`, #762), else the locale's entries.
+ * A page's link localizer. `prepare`, when set, must run with the paths the page links to before
+ * the localizer is asked (`localizeLinksAsync`): a scoped snapshot reads only their groups.
  */
-async function defaultTargets(
-  source: GraphSource,
-  site: Site,
-): Promise<readonly { path: string; group: string }[]> {
-  const table = await source.defaultLinks?.();
-  if (table) return table;
-  return (await routableEntries(source, site.defaultLocale)).map((e) => ({
-    path: entryPath(site, e),
-    group: e.translation?.group ?? e.id,
-  }));
+export type LinkLocalize = ((path: string) => string) & {
+  prepare?: (paths: readonly string[]) => Promise<void>;
+};
+
+/** `localizeLinks` after `localize.prepare` has seen the paths `html` links to. */
+export async function localizeLinksAsync(html: string, localize: LinkLocalize): Promise<string> {
+  if (localize.prepare) {
+    const paths: string[] = [];
+    localizeLinks(html, (p) => {
+      paths.push(p);
+      return p;
+    });
+    await localize.prepare(paths);
+  }
+  return localizeLinks(html, localize);
 }
 
 /** `<basePath>/<slug>[/…]` with the term's slug in `locale`; undefined for other paths. */
