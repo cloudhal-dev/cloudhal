@@ -48,6 +48,7 @@ const AU = `${S}/automations`;
 /** Every route of `createApi`, with what it requires. */
 export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement])[] = [
   ["GET", "/api/health", "public"],
+  ["GET", "/api/sign-in-options", "public"],
   ["GET", "/api/auth/*", "public"],
   ["POST", "/api/auth/*", "public"],
   // RFC-0060: Cloudhal's checks in front of the passkey plugin (sign-in is public; adding a

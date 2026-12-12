@@ -20,7 +20,7 @@ import { LAST_LOGIN_METHOD_COOKIE } from "../src/lib/auth.ts";
 import { safeRedirect } from "../src/lib/login-redirect.ts";
 import { forgetSession } from "../src/lib/session-cache.ts";
 import { LoginPage } from "../src/routes/LoginPage.tsx";
-import { INSTANCE, wrap } from "./roles-fixtures.tsx";
+import { wrap } from "./roles-fixtures.tsx";
 
 /** Better Auth's client keeps the `fetch` it saw at import, so a forwarding one goes in first. */
 const fetchStub = vi.hoisted(() => {
@@ -56,8 +56,9 @@ function server(passkeys: boolean) {
     const path = url.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
     if (path === "/api/auth/sign-in/email")
       return json({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" }, 401);
-    if (path === "/api/instance")
-      return json({ ...INSTANCE, features: { ...INSTANCE.features, passkeys } });
+    // Signed out, as on the real page: `/api/instance` is members-only (RFC-0060 §5).
+    if (path === "/api/instance") return json({ error: "unauthorized" }, 401);
+    if (path === "/api/sign-in-options") return json({ passkeys });
     return json({ error: "not_found", message: path }, 404);
   });
   fetchStub.impl = fetch as unknown as typeof globalThis.fetch;
@@ -124,7 +125,7 @@ describe("without WebAuthn", () => {
     renderAt("/login");
     const email = await emailField();
     await waitFor(() =>
-      expect(fetch.mock.calls.some(([u]) => String(u).includes("/api/instance"))).toBe(true),
+      expect(fetch.mock.calls.some(([u]) => String(u).includes("/api/sign-in-options"))).toBe(true),
     );
     expect(email).toHaveAttribute("autocomplete", "username");
     expect(passkeyButton()).toBeNull();
@@ -139,7 +140,7 @@ describe("where the server offers no passkeys", () => {
     renderAt("/login");
     const email = await emailField();
     await waitFor(() =>
-      expect(fetch.mock.calls.some(([u]) => String(u).includes("/api/instance"))).toBe(true),
+      expect(fetch.mock.calls.some(([u]) => String(u).includes("/api/sign-in-options"))).toBe(true),
     );
     expect(email).toHaveAttribute("autocomplete", "username");
     expect(passkeyButton()).toBeNull();

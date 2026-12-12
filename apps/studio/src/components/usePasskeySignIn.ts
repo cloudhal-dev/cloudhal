@@ -6,13 +6,15 @@
  * shows nothing. Only the button's failures are shown. The ceremony's code is imported on first
  * use (`lib/passkey-client.ts`), so `@simplewebauthn/browser` stays out of the first load.
  */
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TFunction } from "../i18n/index.tsx";
 import { errorCode } from "../lib/api/http.ts";
+import { api } from "../lib/api.ts";
 import { lastSignInMethod } from "../lib/auth.ts";
 import type { PasskeySignedIn } from "../lib/passkey-client.ts";
 import { canCreatePasskeys, conditionalMediationAvailable } from "../lib/passkeys.ts";
-import { passkeyErrorText, usePasskeysOn } from "./usePasskeys.ts";
+import { passkeyErrorText } from "./usePasskeys.ts";
 
 const loadClient = () => import("../lib/passkey-client.ts");
 
@@ -40,7 +42,14 @@ export function usePasskeySignIn(o: {
   readonly oauthQuery: string | undefined;
   readonly onSignedIn: (signedIn: PasskeySignedIn) => void | Promise<void>;
 }): PasskeySignIn {
-  const offered = usePasskeysOn() && canCreatePasskeys();
+  // Signed out: `/api/instance` is members-only, so the public sign-in options answer.
+  const options = useQuery({
+    queryKey: ["sign-in-options"],
+    queryFn: api.signInOptions,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const offered = options.data?.passkeys === true && canCreatePasskeys();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const [paused, setPaused] = useState(false);

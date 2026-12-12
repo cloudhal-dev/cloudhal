@@ -23,7 +23,7 @@ import { fencedOauthPath, mountClientRegistration, mountOauthServer } from "./oa
 import { PLAYGROUND_PRINCIPAL, playgroundGuard } from "./playground.ts";
 import { previewMediaSigner } from "./preview-media.ts";
 import { activity, deploymentActivity } from "./routes/activity.ts";
-import { mountAdmin } from "./routes/admin-mount.ts";
+import { type AdminProblem, mountAdmin } from "./routes/admin-mount.ts";
 import { agentKeys } from "./routes/agent-keys.ts";
 import { agentUploads } from "./routes/agent-uploads.ts";
 import { aiRoutes } from "./routes/ai.ts";
@@ -148,6 +148,18 @@ function mountSiteAreas(app: Hono<Env>, live: ApiDeps["live"]): void {
 }
 
 /**
+ * The public answers: `/api/health`, and RFC-0060 §5's `/api/sign-in-options`, from which the
+ * signed-out login page learns whether to offer passkeys (`/api/instance` is members-only). It
+ * runs the same test as `features.passkeys` and names no account.
+ */
+function mountPublicInfo(app: Hono<Env>, deps: ApiDeps, problems: readonly AdminProblem[]): void {
+  app.get("/api/health", (c) => c.json(problems.length ? { ok: true, problems } : { ok: true }));
+  app.get("/api/sign-in-options", (c) =>
+    c.json({ passkeys: Boolean(deps.staff && deps.passkeys?.settings && !deps.playground) }),
+  );
+}
+
+/**
  * Builds the Cloudhal API as a Hono app (a `fetch` handler). The same app runs on Node
  * (`@hono/node-server`) and on Cloudflare Workers.
  */
@@ -226,7 +238,7 @@ export function createApi(deps: ApiDeps) {
   });
 
   const problems = mountAdmin(app, deps);
-  app.get("/api/health", (c) => c.json(problems.length ? { ok: true, problems } : { ok: true }));
+  mountPublicInfo(app, deps, problems);
   mountAuthHandler(app, deps);
 
   app.get("/api/me", meHandler(membership));
