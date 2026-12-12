@@ -10,7 +10,9 @@
  * in ticked; Apply first reads the run once more and stops, saying so, when any branch grew since
  * the screen showed it, so nothing is accepted or rejected unseen.
  *
- * Pages' rich-text branches (`sectionId`) are E9's and left out here.
+ * Pages' rich-text branches (`sectionId`) are left out here. A run's page proposals are E9's
+ * (`usePageReview`): Apply takes their side as `pages`, checks their growth with the bodies', and
+ * decides them after the articles.
  */
 import type { ContentEntry } from "@cloudhal/core-contracts";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,6 +27,7 @@ import {
   mergeChoice,
   REFETCH_CODES,
 } from "../../lib/run-review.ts";
+import type { PageApply } from "./usePageReview.ts";
 
 /** Groups one read asks for (the API's most). */
 const PAGE = 100;
@@ -61,9 +64,11 @@ export interface ReviewBranch {
   choice: BranchChoice | undefined;
 }
 
-/** What the last Apply did to one article. */
+/** What the last Apply did to one article or page. */
 export interface ReviewResult {
   proposalId: string;
+  /** Absent: an article's body. */
+  kind?: "page";
   nodeId: string;
   title: string | undefined;
   outcome: BranchOutcome;
@@ -76,7 +81,7 @@ export type ApplyAnswer = { kind: "grew" } | { kind: "done"; results: ReviewResu
 const openBodies = (items: readonly ProposalItem[]) =>
   items.filter((i) => i.proposal.status === "open" && i.proposal.sectionId === undefined);
 
-export function useRunReview(siteId: string, runId: string, enabled: boolean) {
+export function useRunReview(siteId: string, runId: string, enabled: boolean, pages?: PageApply) {
   const qc = useQueryClient();
   const runKey = useMemo(() => ["run-review", siteId, runId], [siteId, runId]);
   const run = useQuery({
@@ -152,13 +157,16 @@ export function useRunReview(siteId: string, runId: string, enabled: boolean) {
       const fresh = await api.proposals.byRun(siteId, runId);
       const shown = new Map(items.map((i) => [i.proposal.id, i.proposal.ops.length]));
       const now = openBodies(fresh.items);
-      if (now.some((i) => (shown.get(i.proposal.id) ?? -1) !== i.proposal.ops.length)) {
-        qc.setQueryData(runKey, fresh);
-        return { kind: "grew" };
-      }
+      const bodiesGrew = now.some(
+        (i) => (shown.get(i.proposal.id) ?? -1) !== i.proposal.ops.length,
+      );
+      if (bodiesGrew) qc.setQueryData(runKey, fresh);
+      const pagesGrew = (await pages?.grew()) === true;
+      if (bodiesGrew || pagesGrew) return { kind: "grew" };
       const decided: ReviewResult[] = [];
       // A branch whose groups are not read is left open: nothing about it was shown.
       for (const branch of branches) if (branch.groups) decided.push(await decide(siteId, branch));
+      decided.push(...((await pages?.decide()) ?? []));
       return { kind: "done", results: decided };
     },
     onSuccess: (answer) => {
@@ -169,6 +177,7 @@ export function useRunReview(siteId: string, runId: string, enabled: boolean) {
         answer?.kind !== "done" ||
         answer.results.some((r) => r.outcome !== "failed" || REFETCH_CODES.has(code(r)));
       if (!moved) return;
+      await pages?.settle();
       await qc.invalidateQueries({ queryKey: runKey });
       for (const id of nodeIds) await qc.invalidateQueries({ queryKey: ["entry", siteId, id] });
     },

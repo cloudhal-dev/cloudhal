@@ -32,8 +32,10 @@ function whoOf(t: PT, p: PageProposal, seen: LivePresence | undefined): string {
   return name;
 }
 
-/** The agent of each proposal, from the room's presence and runs. */
-export function useProposalAgent(room: LiveRoomState): (p: PageProposal) => ProposalAgent {
+/** The agent of each proposal, from the room's (or the site lobby's, E9) presence and runs. */
+export function useProposalAgent(
+  room: Pick<LiveRoomState, "presence" | "runs">,
+): (p: PageProposal) => ProposalAgent {
   const t = useT("pageProposals");
   const { presence, runs } = room;
   return useCallback(

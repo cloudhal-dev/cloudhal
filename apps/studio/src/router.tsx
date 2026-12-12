@@ -102,7 +102,7 @@ const ForgotPasswordPage = lazyRouteComponent(
   "ForgotPasswordPage",
 );
 const RunReviewPage = lazyRouteComponent(
-  () => withMessages(import("./routes/RunReviewPage.tsx"), ["runReview"]),
+  () => withMessages(import("./routes/RunReviewPage.tsx"), ["runReview", "pageProposals"]),
   "RunReviewPage",
 );
 const MembersPage = lazyRouteComponent(() => import("./routes/MembersPage.tsx"), "MembersPage");
@@ -499,7 +499,7 @@ const approvalsRoute = createRoute({
   path: "/approvals",
   component: ApprovalsPage,
 });
-/** RFC-0058 E8: a run's branches on article bodies, reviewed block by block. */
+/** RFC-0058 E8–E9: a run's branches on article bodies and pages, reviewed block by block. */
 const runReviewRoute = createRoute({
   getParentRoute: () => siteRoute,
   path: "/runs/$runId/review",
