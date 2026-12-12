@@ -21,6 +21,9 @@ import { UserMenu } from "./UserMenu.tsx";
 
 const loadCommandMenu = () => import("./CommandMenu.tsx");
 const CommandMenu = lazy(() => loadCommandMenu().then((m) => ({ default: m.CommandMenu })));
+const PasskeyNotices = lazy(() =>
+  import("./PasskeyNotices.tsx").then((m) => ({ default: m.PasskeyNotices })),
+);
 
 export interface PaletteCommand {
   id: string;
@@ -177,6 +180,10 @@ function AppFrameShell({
         </header>
         {/* RFC-0036 §5: only on a playground session. */}
         <PlaygroundSessionBar />
+        {/* RFC-0060 §3–§4: "Add a passkey" once, and passkeys added since the last sign-in. */}
+        <Suspense fallback={null}>
+          <PasskeyNotices />
+        </Suspense>
         <main className="min-w-0 flex-1">{children}</main>
         <CloseSheetOnNavigate />
       </div>

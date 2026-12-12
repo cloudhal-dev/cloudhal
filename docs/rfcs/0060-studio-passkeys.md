@@ -72,6 +72,13 @@ One more finding supports §6. Under wrangler's local server the Worker sees the
   - **`cloudhal studio`:** without `--base-url` it uses the RP ID `localhost`, with its port and the Studio dev server as origins.
 - **Not done here:** the size check on the admin Worker that phase 0 promised. It has its own issue.
 
+**Phase 2 notes** (#795, 2026-12-13). The Studio half, where it differs in detail from §2 and §4:
+
+- **The name is asked before the browser's prompt, not after,** so one registration carries it and one audit row names it. It is prefilled from the device label. The plugin's `getAuthenticatorName` is only exported from its server package, and importing it would put server code into Studio.
+- **"Set a new password"** is `POST /api/account/passkeys/password`. A session counts as opened by a passkey when it began in the last 15 minutes and one of the person's passkeys was used within a minute of its start (`403 passkey_sign_in_required` otherwise).
+- **The notice** reads `addedSinceLastSignIn` from `GET /api/account/passkeys`: the passkeys created after the person's previous live session began and before this one. Where older sessions have expired, the window only grows, so the notice can show more but never less.
+- **Members:** managers see each member's `passkeys` count, which the reset-link dialog and "Remove passkeys" use.
+
 ### 1. Data
 
 **A storage migration, no contract schema** (F14). It takes the next free number at implementation, coordinated with the PM. It holds:

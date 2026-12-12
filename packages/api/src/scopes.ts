@@ -155,6 +155,7 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", "/api/account/passkeys", "member"],
   ["PATCH", "/api/account/passkeys/:id", "member"],
   ["DELETE", "/api/account/passkeys/:id", "member"],
+  ["POST", "/api/account/passkeys/password", "member"], // §4: a new password after a passkey sign-in
   // RFC-0034 A2: per-site roles
   ["PUT", "/api/members/:userId/sites", "members:manage"],
   ["GET", "/api/invites", "members:invite"],

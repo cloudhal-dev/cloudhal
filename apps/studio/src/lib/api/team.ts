@@ -42,6 +42,8 @@ export interface InstanceInfo {
     playground?: PlaygroundInfo;
     /** RFC-0045: the server takes reference and repeater fields. Older servers omit it: off. */
     referenceFields?: boolean;
+    /** RFC-0060: members can add passkeys and sign in with them. Older servers omit it: off. */
+    passkeys?: boolean;
   };
   /** The server's agent-mode rules (ADR-0015). Older servers omit it; Studio then uses its own copy. */
   agentModes?: AgentModesInfo;
@@ -159,6 +161,8 @@ export interface Member {
   email?: string;
   /** Limited to these sites (absent: every site). */
   sites?: SiteRoles;
+  /** RFC-0060 §4: how many passkeys they hold; only for callers with `members:manage`. */
+  passkeys?: number;
 }
 
 /** How one of a demoted person's agent keys was narrowed (RFC-0005 §5.3). */
@@ -241,6 +245,7 @@ export type InstanceFeature = Exclude<
   | "playground"
   | "mcpOauthClients"
   | "referenceFields"
+  | "passkeys"
 >;
 
 export const teamApi = {

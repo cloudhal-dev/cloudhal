@@ -33,6 +33,8 @@ import { ConfirmDialog } from "../components/ConfirmDialog.tsx";
 import { Crumbs } from "../components/Crumbs.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { NotificationSettings } from "../components/NotificationSettings.tsx";
+import { PasskeyPassword } from "../components/PasskeyPassword.tsx";
+import { PasskeysSection, useAccountSections } from "../components/PasskeysSection.tsx";
 import { PasswordField } from "../components/PasswordField.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
 import { RoleBadge } from "../components/Roles.tsx";
@@ -41,8 +43,8 @@ import { TableSkeleton } from "../components/TableSkeleton.tsx";
 import { useToast } from "../components/Toast.ts";
 import { type MessageKey, type TFunction, useI18n, useT } from "../i18n/index.tsx";
 import {
-  type DeviceInfo,
   describeUserAgent,
+  deviceLabel,
   hasErrors,
   initials,
   NAME_MAX,
@@ -357,6 +359,7 @@ function PasswordSection() {
           </Text>
         </span>
       </div>
+      <PasskeyPassword />
     </SettingsSection>
   );
 }
@@ -368,12 +371,6 @@ const DEVICE_ICONS = {
   cli: TerminalWindow,
   unknown: Question,
 } as const;
-
-function deviceLabel(t: TFunction, device: DeviceInfo): string {
-  if (device.browser && device.os)
-    return t("account.sessions.deviceOn", { browser: device.browser, os: device.os });
-  return device.browser ?? device.os ?? t("account.sessions.unknownDevice");
-}
 
 function SessionsSection({ currentToken }: { currentToken: string | undefined }) {
   const t = useT();
@@ -739,6 +736,9 @@ export function AccountPage() {
   const t = useT();
   const me = useQuery({ queryKey: ["auth-session"], queryFn: account.current });
   const instance = useQuery({ queryKey: ["instance"], queryFn: api.instance });
+  const sections = useAccountSections(
+    SECTIONS.map((id) => ({ id, label: t(`account.sections.${id}`) })),
+  );
   return (
     <PageLayout
       crumbs={<Crumbs trail={[{ label: t("pageHeaders.account.title") }]} />}
@@ -746,12 +746,10 @@ export function AccountPage() {
       description={t("pageHeaders.account.description")}
     >
       <ErrorBanner error={me.error} onRetry={() => me.refetch()} retrying={me.isFetching} />
-      <SettingsLayout
-        title={t("common.onThisPage")}
-        sections={SECTIONS.map((id) => ({ id, label: t(`account.sections.${id}`) }))}
-      >
+      <SettingsLayout title={t("common.onThisPage")} sections={sections}>
         <ProfileSection me={me.data} pending={me.isPending} />
         <PasswordSection />
+        <PasskeysSection />
         <SessionsSection currentToken={me.data?.session.token} />
         <NotificationSettings />
         <AccessSection

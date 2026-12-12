@@ -85,6 +85,10 @@ export interface PasskeyService {
   stampCreated(userId: string, id: string): Promise<PasskeyView | undefined>;
   /** After a sign-in: records when. */
   stampUsed(credentialID: string): Promise<void>;
+  /** RFC-0060 §5 (Members): how many passkeys each person holds, by user id. */
+  counts(): Promise<Map<string, number>>;
+  /** When each of a person's live sessions began (§4's notice and the passkey password reset). */
+  sessionStarts(userId: string): Promise<Date[]>;
 }
 
 type PasskeyRow = {
@@ -103,7 +107,7 @@ function view(r: PasskeyRow): PasskeyView {
   return {
     id: r.id,
     name: r.name,
-    createdAt: r.createdAt === null ? null : new Date(r.createdAt).toISOString(),
+    createdAt: r.createdAt === null ? null : storedDate(r.createdAt).toISOString(),
     lastUsedAt: r.lastUsedAt,
     rpId: r.rpId,
     backedUp: r.backedUp === true || r.backedUp === 1,
@@ -116,6 +120,12 @@ export function passkeyName(raw: unknown): string | undefined {
   if (typeof raw !== "string") return undefined;
   const name = raw.trim();
   return name.length >= 1 && name.length <= PASSKEY_LIMITS.nameMax ? name : undefined;
+}
+
+/** A date column as Better Auth's adapters store it: ISO text, or milliseconds. */
+export function storedDate(v: string | number | null | undefined): Date {
+  if (v === null || v === undefined) return new Date(Number.NaN);
+  return new Date(typeof v === "number" || /^\d+$/.test(v) ? Number(v) : v);
 }
 
 export function createPasskeyService(
@@ -180,6 +190,19 @@ export function createPasskeyService(
         now().toISOString(),
         credentialID,
       ]);
+    },
+    async counts() {
+      const rows = await sql.all<{ userId: string; n: number }>(
+        `SELECT "userId", COUNT(*) AS n FROM "passkey" GROUP BY "userId"`,
+      );
+      return new Map(rows.map((r) => [r.userId, r.n]));
+    },
+    async sessionStarts(userId) {
+      const rows = await sql.all<{ createdAt: string | number }>(
+        `SELECT "createdAt" FROM "session" WHERE "userId" = ?`,
+        [userId],
+      );
+      return rows.map((r) => storedDate(r.createdAt)).filter((d) => !Number.isNaN(d.getTime()));
     },
   };
 }

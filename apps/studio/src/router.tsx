@@ -22,7 +22,10 @@ import { SiteShell } from "./routes/SiteShell.tsx";
  * Screens load on demand (one chunk each); the shells above stay in the main bundle so the frame
  * renders immediately. `defaultPreload: "intent"` fetches a screen's chunk on hover/focus.
  */
-const AccountPage = lazyRouteComponent(() => import("./routes/AccountPage.tsx"), "AccountPage");
+const AccountPage = lazyRouteComponent(
+  () => withMessages(import("./routes/AccountPage.tsx"), ["passkeys"]),
+  "AccountPage",
+);
 const AnalyticsPage = lazyRouteComponent(
   () => withMessages(import("./routes/AnalyticsPage.tsx"), ["analytics"]),
   "AnalyticsPage",
@@ -105,7 +108,10 @@ const RunReviewPage = lazyRouteComponent(
   () => withMessages(import("./routes/RunReviewPage.tsx"), ["runReview", "pageProposals"]),
   "RunReviewPage",
 );
-const MembersPage = lazyRouteComponent(() => import("./routes/MembersPage.tsx"), "MembersPage");
+const MembersPage = lazyRouteComponent(
+  () => withMessages(import("./routes/MembersPage.tsx"), ["passkeys"]),
+  "MembersPage",
+);
 const PageEditorPage = lazyRouteComponent(
   () =>
     withMessages(import("./routes/PageEditorPage.tsx"), [

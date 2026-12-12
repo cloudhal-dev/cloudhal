@@ -174,6 +174,7 @@ export type {
   PageProposalPreview,
   PageProposalStatus,
 } from "./api/page-proposals.ts";
+export type { AccountPasskeys, PasskeyView } from "./api/passkeys.ts";
 export type { Project, ProjectSite } from "./api/projects.ts";
 export type {
   AutomationInput,
@@ -255,6 +256,7 @@ import { mediaApi } from "./api/media.ts";
 import { menusApi } from "./api/menus.ts";
 import { notificationsApi } from "./api/notifications.ts";
 import { pageProposalsApi } from "./api/page-proposals.ts";
+import { passkeysApi } from "./api/passkeys.ts";
 import { projectsApi } from "./api/projects.ts";
 import { searchApi } from "./api/search.ts";
 import { siteBuildApi } from "./api/site-build.ts";
@@ -272,6 +274,7 @@ export const api = {
   members: teamApi.members,
   invites: teamApi.invites,
   passwordReset: teamApi.passwordReset,
+  passkeys: passkeysApi,
   notifications: notificationsApi,
   skills: agentsApi.skills,
   approvals: approvalsApi,
