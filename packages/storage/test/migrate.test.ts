@@ -89,6 +89,7 @@ describe("migrate", () => {
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
       "0047_gc",
+      "0048_audit_channel",
       "0049_snapshot_inline_nodes",
       "0051_passkeys",
     ]);
@@ -141,6 +142,7 @@ describe("migrate", () => {
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
       "0047_gc",
+      "0048_audit_channel",
       "0049_snapshot_inline_nodes",
       "0051_passkeys",
     ]);
@@ -295,6 +297,7 @@ describe("migrate", () => {
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
       "0047_gc",
+      "0048_audit_channel",
       "0049_snapshot_inline_nodes",
       "0051_passkeys",
     ]);
@@ -346,6 +349,7 @@ describe("migrate", () => {
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
       "0047_gc",
+      "0048_audit_channel",
       "0049_snapshot_inline_nodes",
       "0051_passkeys",
     ]);
@@ -404,6 +408,7 @@ describe("migrate", () => {
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
       "0047_gc",
+      "0048_audit_channel",
       "0049_snapshot_inline_nodes",
       "0051_passkeys",
     ]);
@@ -658,6 +663,23 @@ describe("0049_snapshot_inline_nodes (RFC-0059 §6, #685)", () => {
       );
       expect(plan.map((p) => p.detail).join(" ")).toContain(index);
     }
+    await driver.close();
+  });
+});
+
+describe("0048_audit_channel: numbered below migrations that shipped first (#800)", () => {
+  it("lands on a database that already applied 0049 and 0051", async () => {
+    const driver = await BetterSqlite3Driver.open(":memory:");
+    await migrate(
+      driver,
+      migrations.filter((m) => m.name !== "0048_audit_channel"),
+    );
+    expect(await appliedMigrations(driver)).toContain("0051_passkeys");
+    expect((await migrate(driver, migrations)).applied).toEqual(["0048_audit_channel"]);
+    const index = await driver.get<{ sql: string }>(
+      "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'audit_channel'",
+    );
+    expect(index?.sql).toContain("(site_id, channel, id) WHERE channel IS NOT NULL");
     await driver.close();
   });
 });

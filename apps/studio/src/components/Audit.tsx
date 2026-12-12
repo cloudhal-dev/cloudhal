@@ -1,4 +1,4 @@
-import type { Actor } from "@cloudhal/core-contracts";
+import type { Actor, AuditChannel } from "@cloudhal/core-contracts";
 import {
   ActorBadge,
   Badge,
@@ -170,6 +170,38 @@ export function ToolCell({
         <span className="pt-1">
           <ElevationGrant row={row} />
         </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * How the call came in (RFC-0061 §5): "Studio session", "REST API", "MCP", "Schedule", "CLI", or
+ * "Not recorded" on rows written before channels were recorded. Plain text on purpose: no channel
+ * is flagged or coloured, since none of them is suspect by itself.
+ */
+export function ChannelCell({ channel }: { channel: AuditChannel | undefined }) {
+  const t = useT();
+  return (
+    <Text variant={channel ? "body" : "secondary"} as="span">
+      {t(channel ? `activity.channels.${channel}` : "activity.channels.none")}
+    </Text>
+  );
+}
+
+/**
+ * The detail dialog's channel: the label, and for `studio` the one line owners need to read it
+ * right: a session is a person's browser, and software running in it holds the same session.
+ */
+export function ChannelDetail({ channel }: { channel: AuditChannel | undefined }) {
+  const t = useT();
+  return (
+    <div className="grid gap-1" data-testid="activity-channel">
+      <ChannelCell channel={channel} />
+      {channel === "studio" && (
+        <Text variant="secondary" size="sm">
+          {t("activity.detail.studioChannelHint")}
+        </Text>
       )}
     </div>
   );

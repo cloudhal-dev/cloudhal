@@ -36,9 +36,6 @@
     "apps/studio/scripts/design-lint.ts::lintSource": {
       "lines": 173
     },
-    "apps/studio/src/components/ActivityDetailDialog.tsx::ActivityDetailDialog": {
-      "lines": 184
-    },
     "apps/studio/src/components/AiCommandDialog.tsx::AiCommandDialog": {
       "lines": 210
     },
@@ -157,7 +154,7 @@
       "lines": 221
     },
     "apps/studio/src/routes/ActivityPage.tsx::ActivityList": {
-      "lines": 225
+      "lines": 156
     },
     "apps/studio/src/routes/AgentsPage.tsx::AgentsPage": {
       "lines": 166

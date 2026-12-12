@@ -35,6 +35,18 @@ describe("api.activity", () => {
     ]);
   });
 
+  it("asks the server for one channel's rows on both trails (RFC-0061 §4)", async () => {
+    const fetch = mockFetch({ items: [], nextBefore: null });
+    await api.activity.list("site_1", { limit: 50, before: 120, channel: "mcp" });
+    await api.activity.deployment({ limit: 50, channel: "cli" });
+    await api.activity.deployment({ limit: 50, channel: undefined });
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual([
+      "/api/sites/site_1/activity?limit=50&before=120&channel=mcp",
+      "/api/activity?limit=50&channel=cli",
+      "/api/activity?limit=50",
+    ]);
+  });
+
   it("reports a server without an audit log as 'not enabled'", async () => {
     mockFetch({ error: "not_found", message: "activity is not enabled on this server" }, 404);
     const error = await api.activity.list("site_1").catch((e: unknown) => e);
