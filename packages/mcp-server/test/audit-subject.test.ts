@@ -48,6 +48,17 @@ describe("auditSubject", () => {
     });
   });
 
+  it("never reads the channel from the arguments (RFC-0061 §3, invariant 2)", () => {
+    for (const channel of ["studio", "rest", "cli", "schedule"]) {
+      const args = { siteId: "s", channel, clientInfo: { name: "Cloudhal Studio" } };
+      expect(auditSubject("list_pages", args, undefined).channel).toBe("mcp");
+    }
+    const run = { run: { id: "run_1" }, automation: { id: "auto_1" } } as unknown as RunContext;
+    expect(auditSubject("list_pages", { siteId: "s", channel: "mcp" }, run).channel).toBe(
+      "schedule",
+    );
+  });
+
   it("names the node a create made", () => {
     expect(createdNode("create_entry", { entry: { id: "ent_9" } })).toEqual({
       node: { kind: "entry", id: "ent_9" },
