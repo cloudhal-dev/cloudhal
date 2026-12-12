@@ -1,10 +1,10 @@
 ---
 /**
  * A list of articles as cards: cover thumbnail (when the article has one), title, summary,
- * publication date and reading time.
+ * publication date and reading time (from the index on a large site, RFC-0059 §3: cards never read
+ * an entry's body).
  */
-import { readingMinutes } from "@cloudhal/astro-renderer/kit";
-import { renderBody } from "@cloudhal/astro-renderer/markdown";
+import { entryReadingMinutes } from "@cloudhal/astro-renderer/kit";
 import { imageAttributes, type MediaContext } from "@cloudhal/astro-renderer/media";
 import { entryPath } from "@cloudhal/astro-renderer/routing";
 import type { ContentEntry } from "@cloudhal/core-contracts";
@@ -45,7 +45,7 @@ const cover = (e: ContentEntry) => {
           {e.summary && <p>{e.summary}</p>}
           <span class="ch-card-entry__meta">
             {e.publishedAt && <time datetime={e.publishedAt}>{date(e.publishedAt)}</time>}
-            <span>{t.minRead(readingMinutes(renderBody(e.body)))}</span>
+            <span>{t.minRead(entryReadingMinutes(e))}</span>
           </span>
         </div>
       </li>

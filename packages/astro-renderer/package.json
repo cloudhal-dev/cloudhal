@@ -86,6 +86,7 @@
     "test": "vitest run",
     "bench:lists": "vitest run -c bench/vitest.config.ts bench/entry-list.test.ts",
     "bench:packs": "vitest run -c bench/vitest.config.ts bench/packs-cold.test.ts",
+    "bench:lazy": "vitest run -c bench/vitest.config.ts bench/lazy-cold.test.ts",
     "check": "pnpm typecheck && pnpm test"
   },
   "dependencies": {

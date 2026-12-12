@@ -36,6 +36,8 @@ export function getSource(
   config: VirtualCloudhalConfig,
   /** Ignored on Node (one source per process); the `workerd` build resolves per request. */
   _astro?: { request: Request; response: { headers: Headers } },
+  /** Ignored on Node (no edge cache headers); see the `workerd` build. */
+  _options: { cacheHeaders?: boolean } = {},
 ): Promise<GraphSource> {
   const selector = process.env.CLOUDHAL_SOURCE ?? config.source ?? "live";
   const key = `${nodeDataDir(config)}\n${config.siteId}\n${selector}`;
@@ -55,8 +57,11 @@ function open(config: VirtualCloudhalConfig, selector: string): Promise<GraphSou
   return (async () => {
     const { store } = await localStore(nodeDataDir(config));
     if (selector === "live") return new LiveSource(store, config.siteId);
+    // RFC-0059 2b: `CLOUDHAL_LAZY_BODIES=always` loads the snapshot lazily, to try a theme.
     if (selector.startsWith("snapshot:"))
-      return SnapshotSource.open(store, selector.slice("snapshot:".length));
+      return SnapshotSource.open(store, selector.slice("snapshot:".length), {
+        lazyBodyBytes: process.env.CLOUDHAL_LAZY_BODIES === "always" ? 0 : undefined,
+      });
     throw new Error(`invalid CLOUDHAL_SOURCE "${selector}" (expected "live" or "snapshot:<id>")`);
   })();
 }

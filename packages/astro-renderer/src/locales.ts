@@ -12,6 +12,7 @@ import { localeRouting, localeUrl, localizedPath } from "@cloudhal/core-ts/local
 import { trimEndChar } from "@cloudhal/core-ts/names";
 import { routableEntries } from "./entry-views.ts";
 import type { HeadMeta } from "./seo.ts";
+import { siteOnly } from "./site-only.ts";
 import type { GraphSource } from "./source.ts";
 
 /** Scripts written right to left, by primary language subtag (CLDR). */
@@ -188,7 +189,7 @@ export async function linkLocalizer(
   locale: string,
   origin: string,
 ): Promise<((path: string) => string) | undefined> {
-  const site = await source.site();
+  const site = await siteOnly(source);
   const def = site.defaultLocale;
   const prefixAll = localeRouting(site) === "prefix-all";
   if (locale === def && !prefixAll) return undefined;

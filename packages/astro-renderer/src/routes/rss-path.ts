@@ -7,7 +7,7 @@ import { loadTheme } from "virtual:cloudhal/theme-hooks";
 import { getSource } from "@cloudhal/astro-renderer/runtime";
 import type { APIRoute } from "astro";
 import { addCacheTags, listCacheTag, nodeCacheTag, termCacheTag } from "../cache-tags.ts";
-import { archiveFeedXml, FEED_LIMIT } from "../feeds.ts";
+import { archiveFeedXml, FEED_LIMIT, feedEntries } from "../feeds.ts";
 import { localeFeedXml } from "../locale-feeds.ts";
 import { localeRequest, localeUrl, localizedPath } from "../locales.ts";
 import { loadAssetIndex } from "../media.ts";
@@ -94,7 +94,8 @@ export const GET: APIRoute = async ({ request, url, params }) => {
     origin,
     locale: lr.locale,
     linkOrigin: localeUrl(site, lr.locale, "", origin),
-    archive: route.archive,
+    // RFC-0059 2b: the feed's items with their bodies (a lazy snapshot lists records).
+    archive: { ...route.archive, entries: await feedEntries(source, site, route.archive.entries) },
     taxonomy: route.index,
     assets: await loadAssetIndex(source),
   });

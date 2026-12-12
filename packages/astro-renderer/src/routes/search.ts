@@ -6,6 +6,7 @@ import type { APIRoute } from "astro";
 import { hostLocale, linkLocalizer } from "../locales.ts";
 import { searchJsonResponse } from "../search.ts";
 import { siteOrigin } from "../seo.ts";
+import { siteOnly } from "../site-only.ts";
 
 /**
  * The search modal's endpoint (RFC-0029 §5): the same index and rules as `/search`, as JSON, in
@@ -14,9 +15,14 @@ import { siteOrigin } from "../seo.ts";
  */
 export const GET: APIRoute = async ({ request, url }) => {
   // The source's own headers (preview, cache tags) do not apply: the answer is never cached.
-  const source = await getSource(config, { request, response: { headers: new Headers() } });
+  const source = await getSource(
+    config,
+    { request, response: { headers: new Headers() } },
+    { cacheHeaders: false },
+  );
   if (!source) return searchJsonResponse(config, source, url);
-  const site = await source.site();
+  // RFC-0059 2b: the site node alone; the default locale loads nothing else.
+  const site = await siteOnly(source);
   const locale = hostLocale(site, url.host) ?? site.defaultLocale;
   const localize = await linkLocalizer(source, locale, siteOrigin(site, url));
   return searchJsonResponse(config, source, url, { locale, localize });
