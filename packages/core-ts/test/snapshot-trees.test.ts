@@ -1,9 +1,9 @@
 /**
  * RFC-0059 phase 1b-1 (#672): snapshot ref trees. The format in memory (buckets by the first byte of
  * `sha256(id)`, leaves reused, the second level above `maxRefs`), and the store on better-sqlite3
- * and Miniflare D1. Every snapshot gets a tree that lists exactly its inline `nodes`, with each body's
- * byte length. An edit writes only the buckets it changes. A parent written before trees leaves the
- * next snapshot inline-only, and reads still answer.
+ * and Miniflare D1. Every snapshot gets a tree that lists exactly its `nodes`, with each body's
+ * byte length, and stores only its header (#685). An edit writes only the buckets it changes. A
+ * parent written before trees leaves the next snapshot inline-only, and reads still answer.
  */
 import type { ContentEntry, NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import { MemoryBlobStore, type SqlDriver } from "@cloudhal/storage";
@@ -21,6 +21,7 @@ import {
   treeRefs,
 } from "../src/snapshot-tree.ts";
 import { bucketStatements, leafEntries } from "../src/snapshot-tree-sql.ts";
+import { asUntreedRows, hasInlineNodes } from "./legacy-rows.ts";
 
 const agent = { kind: "agent" as const, id: "agt_snaptrees01", name: "trees" };
 
@@ -119,6 +120,7 @@ function treesSuite(name: string, open: () => Promise<SqlDriver>) {
       expect(rows.length).toBeGreaterThan(0);
       for (const row of rows) {
         expect(row.tree).not.toBeNull();
+        expect(await hasInlineNodes(sql, row.id)).toBe(false);
         const snap = (await store.getSnapshot(row.id)) as SnapshotV1;
         const tree = (await store.snapshotRefs.treeRefs(row.id)) as TreeRef[];
         expect(tree.map(([id, kind, rev, hash]) => ({ id, kind, rev, hash }))).toEqual(snap.nodes);
@@ -160,13 +162,13 @@ function treesSuite(name: string, open: () => Promise<SqlDriver>) {
       const { sql, store, site } = await setup();
       const first = await store.createSnapshot(site.id, { actor: agent, reason: "agentMutation" });
       // As if written before trees.
-      await sql.run(
-        "UPDATE snapshots SET root = NULL, tree = NULL, node_count = NULL, body_bytes = NULL WHERE id = ?",
-        [first.id],
-      );
+      await asUntreedRows(store, sql, [first.id]);
       const next = await store.createSnapshot(site.id, { actor: agent, reason: "agentMutation" });
       const row = (await rowsOf(sql, site.id)).find((r) => r.id === next.id);
       expect(row?.tree).toBeNull();
+      // #685: without a tree the row keeps its full v1 body.
+      expect(await hasInlineNodes(sql, next.id)).toBe(true);
+      expect(await store.getSnapshot(next.id)).toEqual(next);
       expect(await store.snapshotRefs.treeRefs(next.id)).toBe("legacy");
       expect(await store.snapshotRefs.refs(next.id)).toEqual(next.nodes);
       const one = next.nodes[0] as NodeRef;
@@ -217,10 +219,7 @@ describe("leaf entries (RFC-0059 2a prep, #755)", () => {
     const leaves = await store.snapshotRefs.leaves(snap.id);
     if (!Array.isArray(leaves)) throw new Error("no tree");
     expect(leaves.reduce((n, e) => n + e[2], 0)).toBe(snap.nodes.length);
-    await sql.run(
-      "UPDATE snapshots SET root = NULL, tree = NULL, node_count = NULL, body_bytes = NULL WHERE id = ?",
-      [snap.id],
-    );
+    await asUntreedRows(store, sql, [snap.id]);
     expect(await store.snapshotRefs.leaves(snap.id)).toBe("legacy");
     expect(await store.snapshotRefs.leaves("snap_nothere00001")).toBeUndefined();
   });

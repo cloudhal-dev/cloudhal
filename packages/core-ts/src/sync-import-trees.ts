@@ -2,7 +2,7 @@
  * The snapshot rows an import adds, each with its tree (RFC-0059 §1.3, §5.3; #690), so no backfill
  * is left to do after it. Both bundle formats arrive here as `@1` (`bundleAsV1`): each added
  * snapshot is migrated with `snapshotV1ToV2`, oldest first, on the previous one's tree, so buckets
- * are shared and written once. The stored body keeps its v1 `nodes` until #685.
+ * are shared and written once. The stored body is the header only (#685): the tree holds the refs.
  *
  * A body's size is the UTF-8 length of its text in the bundle, else the target's stored body's
  * (one `head` per distinct hash, only for bodies a bundle left out because the target holds them).
@@ -14,8 +14,8 @@ import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
 import { headNodeBody } from "./node-bodies.ts";
 import { snapshotV1ToV2 } from "./snapshot-migrate.ts";
-import { type BucketWrite, type LoadedTree, utf8Bytes } from "./snapshot-tree.ts";
-import { bucketStatements, TREE_COLUMNS, treeParams } from "./snapshot-tree-sql.ts";
+import { type BucketWrite, type BuiltTree, type LoadedTree, utf8Bytes } from "./snapshot-tree.ts";
+import { bucketStatements, snapshotBody, TREE_COLUMNS, treeParams } from "./snapshot-tree-sql.ts";
 import type { SiteBundleV1, SnapshotRow, StoragePair } from "./sync-bundle.ts";
 import { treeRecordHashes } from "./sync-bundle-trees.ts";
 
@@ -41,7 +41,7 @@ async function bodySizes(
   return sizes;
 }
 
-function insertRow(row: SnapshotRow, tree: Parameters<typeof treeParams>[0]): SqlStatement {
+function insertRow(row: SnapshotRow, snapshot: SnapshotV1, tree: BuiltTree): SqlStatement {
   return {
     sql: `INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at, ${TREE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [
@@ -49,7 +49,7 @@ function insertRow(row: SnapshotRow, tree: Parameters<typeof treeParams>[0]): Sq
       row.site_id,
       row.parent_id,
       row.site_rev,
-      row.body,
+      snapshotBody(snapshot, tree),
       row.created_at,
       ...treeParams(tree),
     ],
@@ -78,7 +78,7 @@ export async function importSnapshotStatements(
     const { tree } = await snapshotV1ToV2(parsed[i] as SnapshotV1, sizes, parent);
     for (const w of tree.writes) written.set(w.hash, w);
     for (const hash of treeRecordHashes(tree.loaded)) reached.add(hash);
-    inserts.push(insertRow(row, tree));
+    inserts.push(insertRow(row, parsed[i] as SnapshotV1, tree));
     parent = tree.loaded;
   }
   // The first tree has no base, so each later one's reused records were written by an earlier one.

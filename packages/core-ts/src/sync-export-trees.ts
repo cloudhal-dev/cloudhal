@@ -1,6 +1,8 @@
 /**
  * `exportSite`'s snapshots in `cloudhal.site-bundle@2` (RFC-0059 §5.3, #690).
  *
+ * - `@1` (`bundleV1Row`): every row as its v1 body; a header-only row (#685) gets `nodes` back from
+ *   its stored tree.
  * - A row with a stored tree travels as its Snapshot v2 header (canonical JSON, no `nodes`) with
  *   its tree columns; the records it reaches go into `buckets` once, however many rows share them.
  *   They are read from `snapshot_buckets` 90 to a query for all rows at once, not per row.
@@ -24,7 +26,7 @@ import {
   utf8Bytes,
 } from "./snapshot-tree.ts";
 import { bytesByHash } from "./snapshot-tree-write.ts";
-import type { SnapshotTreeRow } from "./sync-bundle.ts";
+import type { SnapshotRow, SnapshotTreeRow } from "./sync-bundle.ts";
 import {
   inlineNodes,
   manifestOf,
@@ -137,6 +139,20 @@ function headerOf(row: SnapshotTreeRow, tree: LoadedTree, root: string): Snapsho
       ? rest
       : { ...rest, schemaVersion: 2, refs: { format: TREE_FORMAT, root, count, bytes } };
   return { ...row, body: canonicalJson(header), root, node_count: count, body_bytes: bytes };
+}
+
+/**
+ * A stored row as `@1` carries it: its v1 body, with `nodes` rebuilt from `refs` (its tree's) when
+ * the row stores the header only (#685), and no tree columns.
+ */
+export function bundleV1Row(
+  row: SnapshotTreeRow,
+  refs: readonly NodeRef[] | undefined,
+): SnapshotRow {
+  const { root: _r, tree: _t, node_count: _c, body_bytes: _b, ...v1 } = row;
+  const body = JSON.parse(row.body) as Record<string, unknown>;
+  if (Array.isArray(body.nodes) || refs === undefined) return v1;
+  return { ...v1, body: canonicalJson({ ...body, nodes: refs }) };
 }
 
 const v1Row = (row: SnapshotTreeRow): SnapshotTreeRow => ({

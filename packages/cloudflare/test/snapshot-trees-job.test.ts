@@ -65,9 +65,12 @@ describe("snapshots.trees", () => {
     const site = await seedStarterSite(store, { name: "Job", slug: "job" });
     for (let i = 0; i < 6; i++)
       await store.createSnapshot(site.id, { actor: agent, reason: "agentMutation" });
-    await sql.run(
-      "UPDATE snapshots SET root = NULL, tree = NULL, node_count = NULL, body_bytes = NULL",
-    );
+    // As if written before trees: each v1 body back (rows with a tree store the header, #685).
+    for (const snap of await store.listSnapshots(site.id, 50))
+      await sql.run(
+        "UPDATE snapshots SET body = ?, root = NULL, tree = NULL, node_count = NULL, body_bytes = NULL WHERE id = ?",
+        [JSON.stringify(snap), snap.id],
+      );
     await sql.run("DELETE FROM snapshot_buckets");
     const newest = await sql.get<{ id: string }>(
       "SELECT id FROM snapshots ORDER BY created_at DESC, rowid DESC LIMIT 1",
@@ -94,6 +97,12 @@ describe("snapshots.trees", () => {
     }
     expect(
       await sql.get<{ n: number }>("SELECT COUNT(*) AS n FROM snapshots WHERE root IS NULL"),
+    ).toEqual({ n: 0 });
+    // #685: converted rows keep their header only.
+    expect(
+      await sql.get<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM snapshots WHERE json_type(body, '$.nodes') IS NOT NULL",
+      ),
     ).toEqual({ n: 0 });
     expect(lines[0]).toMatch(/^snapshot trees: \d+ row\(s\) given a tree/);
     const n = lines.length;

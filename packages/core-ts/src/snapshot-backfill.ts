@@ -20,6 +20,11 @@
  *   concurrent run computes the same tree, and only one update lands.
  * - Rows whose body has no node list are marked `root = 'invalid'` with no tree. They count as
  *   inline-only rows and are never picked again.
+ *
+ * **Headers only (1b-3, #685).** A converted row keeps only its header in `body`: the update that
+ * sets its tree also removes `nodes`. Rows that already had a tree but still carry `nodes` (written
+ * by 0.14–0.16) are stripped once a site has no row left to convert, `CHUNK` rows per statement at
+ * most, counted against the row budget. Migration 0049's partial index finds them.
  */
 import type { NodeRef } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
@@ -44,7 +49,10 @@ export interface BackfillBudget {
 
 export interface BackfilledSite {
   readonly siteId: string;
+  /** Rows given a tree. */
   readonly rows: number;
+  /** Rows with a tree whose inline `nodes` were removed (#685). */
+  readonly stripped: number;
   readonly done: boolean;
 }
 
@@ -54,6 +62,8 @@ export interface BackfillResult {
   readonly exhausted: boolean;
   /** Rows without a node list, marked so they are not picked again. */
   readonly invalid: number;
+  /** Rows stripped of their inline `nodes`, over all sites. */
+  readonly stripped: number;
 }
 
 /**
@@ -68,6 +78,11 @@ const ROW_COST = 9;
 const FIRST_ROW_COST = ROW_COST + 5;
 /** Sites one run looks at. */
 const SITES_PER_RUN = 20;
+/** A row still carrying `nodes`: exactly migration 0049's partial index term, so SQLite uses it. */
+const INLINE_NODES = "json_type(body, '$.nodes') IS NOT NULL";
+/** Removes `nodes` from up to `?` rows of site `?` that have a tree. */
+const STRIP = `UPDATE snapshots SET body = json_remove(body, '$.nodes') WHERE id IN (
+  SELECT id FROM snapshots WHERE site_id = ? AND ${INLINE_NODES} AND root IS NOT NULL AND root <> 'invalid' LIMIT ?)`;
 
 interface Run {
   readonly sql: SqlDriver;
@@ -173,7 +188,8 @@ async function convert(
   const statements: SqlStatement[] = [
     ...bucketStatements(siteId, built, row.created_at),
     {
-      sql: "UPDATE snapshots SET root = ?, tree = ?, node_count = ?, body_bytes = ? WHERE id = ? AND root IS NULL",
+      // #685: the row keeps its header only; the tree holds its refs.
+      sql: "UPDATE snapshots SET root = ?, tree = ?, node_count = ?, body_bytes = ?, body = json_remove(body, '$.nodes') WHERE id = ? AND root IS NULL",
       params: [built.root, built.tree, built.nodeCount, built.bodyBytes, row.id],
     },
   ];
@@ -182,24 +198,24 @@ async function convert(
   return built.loaded;
 }
 
-async function backfillSite(run: Run, siteId: string): Promise<BackfilledSite> {
+async function convertSite(run: Run, siteId: string): Promise<{ rows: number; done: boolean }> {
   let rows = 0;
   let base: LoadedTree | undefined;
   let first = true;
   for (;;) {
-    if (run.meter.out(first ? FIRST_ROW_COST : ROW_COST)) return { siteId, rows, done: false };
+    if (run.meter.out(first ? FIRST_ROW_COST : ROW_COST)) return { rows, done: false };
     const row = await run.meter.sql.get<Pending>(
       "SELECT id, body, created_at FROM snapshots WHERE site_id = ? AND root IS NULL ORDER BY created_at DESC, rowid DESC LIMIT 1",
       [siteId],
     );
     if (!row) {
       await run.meter.sql.run("DELETE FROM snapshot_hash_bytes WHERE site_id = ?", [siteId]);
-      return { siteId, rows, done: true };
+      return { rows, done: true };
     }
     if (first) base = await nearestTree(run, siteId, row.created_at);
     first = false;
     const out = await convert(run, siteId, row, base);
-    if (out === "budget") return { siteId, rows, done: false };
+    if (out === "budget") return { rows, done: false };
     if (out !== "invalid") {
       base = out;
       rows++;
@@ -207,9 +223,43 @@ async function backfillSite(run: Run, siteId: string): Promise<BackfilledSite> {
   }
 }
 
+/** Strips `nodes` from the site's rows that have a tree; `done` once none is left. */
+async function stripSite(run: Run, siteId: string): Promise<{ stripped: number; done: boolean }> {
+  let stripped = 0;
+  for (;;) {
+    if (run.meter.out(1)) return { stripped, done: false };
+    const limit = run.meter.room();
+    const { changes } = await run.meter.sql.run(STRIP, [siteId, limit]);
+    run.meter.take(changes);
+    stripped += changes;
+    if (changes < limit) return { stripped, done: true };
+  }
+}
+
+async function backfillSite(run: Run, siteId: string): Promise<BackfilledSite> {
+  const converted = await convertSite(run, siteId);
+  if (!converted.done) return { siteId, rows: converted.rows, stripped: 0, done: false };
+  const { stripped, done } = await stripSite(run, siteId);
+  return { siteId, rows: converted.rows, stripped, done };
+}
+
 /**
- * Gives rows without a tree their tree, newest first per site, within `budget` (no bound without
- * one): every site with pending rows, or only `siteId`. Safe to run beside writers and itself.
+ * Sites with a row to convert or to strip. Each arm walks only the rows of its partial index; an
+ * invalid row that still has a `nodes` value (not a list) is never stripped, so it is left out.
+ */
+async function pendingSites(sql: SqlDriver): Promise<string[]> {
+  const rows = await sql.all<{ site_id: string }>(
+    `SELECT site_id FROM snapshots WHERE root IS NULL
+     UNION SELECT site_id FROM snapshots WHERE ${INLINE_NODES} AND root <> 'invalid' LIMIT ?`,
+    [SITES_PER_RUN],
+  );
+  return rows.map((r) => r.site_id);
+}
+
+/**
+ * Gives rows without a tree their tree, newest first per site, then strips `nodes` from the site's
+ * rows that have one (#685), within `budget` (no bound without one): every site with pending rows,
+ * or only `siteId`. Safe to run beside writers and itself.
  */
 export async function backfillSnapshotTrees(
   sql: SqlDriver,
@@ -234,14 +284,7 @@ export async function backfillSnapshotTrees(
     invalid: 0,
     hint: options.bytes ?? new Map(),
   };
-  const siteIds = options.siteId
-    ? [options.siteId]
-    : (
-        await meter.sql.all<{ site_id: string }>(
-          "SELECT site_id FROM snapshots WHERE root IS NULL GROUP BY site_id LIMIT ?",
-          [SITES_PER_RUN],
-        )
-      ).map((r) => r.site_id);
+  const siteIds = options.siteId ? [options.siteId] : await pendingSites(meter.sql);
   const sites: BackfilledSite[] = [];
   for (const siteId of siteIds) {
     const site = await backfillSite(run, siteId);
@@ -252,5 +295,6 @@ export async function backfillSnapshotTrees(
     sites,
     exhausted: sites.some((s) => !s.done) || siteIds.length === SITES_PER_RUN,
     invalid: run.invalid,
+    stripped: sites.reduce((n, s) => n + s.stripped, 0),
   };
 }

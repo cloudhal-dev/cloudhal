@@ -2,7 +2,9 @@
  * Snapshot ref trees in SQL (RFC-0059 §1.2–§1.3, phase 1b, #672): reading a snapshot's tree from
  * `snapshot_buckets` and the statements that store a built one. The format is `snapshot-tree.ts`.
  */
+import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
+import { canonicalJson } from "./hash.ts";
 import {
   type BuiltTree,
   isLeaf,
@@ -179,4 +181,15 @@ export function treeParams(built: BuiltTree | undefined): (string | number | nul
   return built
     ? [built.root, built.tree, built.nodeCount, built.bodyBytes]
     : [null, null, null, null];
+}
+
+/**
+ * The snapshot row's `body` (RFC-0059 1b-3, #685): with a tree, the header only (everything but
+ * `nodes`, which the tree holds); without one (a parent written before trees), the whole v1
+ * snapshot, as rows have always been written.
+ */
+export function snapshotBody(snapshot: SnapshotV1, built: BuiltTree | undefined): string {
+  if (!built) return canonicalJson(snapshot);
+  const { nodes: _, ...header } = snapshot;
+  return canonicalJson(header);
 }
