@@ -32,7 +32,8 @@
  * - **The last editor leaving** (`leave`): a checkpoint, and the body closes once it is stored.
  * - **Agents** (phase D4, `live-room-body-agent.ts`): an agent's `edit_body` becomes a batch of
  *   steps the authority commits whole under the agent's writer (`agentEdit`, `commitAgent`);
- *   agents read the body as the room holds it (`read`, `live-room-body-read.ts`).
+ *   everyone hears them in the room's next batch, not only once the agent is answered (#730).
+ *   Agents read the body as the room holds it (`read`, `live-room-body-read.ts`).
  */
 import type { OwnProblemCode } from "@cloudhal/agent-runtime";
 import type {
@@ -144,6 +145,12 @@ export interface BodyHost {
   ensureLoaded(): Promise<void>;
   /** Writes a checkpoint now (from inside the queue). */
   checkpoint(): Promise<void>;
+  /**
+   * Frames wait to be sent (`take`): the runtime sends its next batch soon. An agent's steps
+   * need it (#730): the runtime hears of the room's other changes as their request ends, but an
+   * agent's request ends only once its op is durable (250 ms on; on Node, once checkpointed).
+   */
+  framesReady(): void;
   log(line: string): void;
 }
 
@@ -408,6 +415,7 @@ export class RoomBody {
     if (answer.kind === "accepted" && answer.steps.length > 0) {
       this.#remember(actor);
       this.#out.push({ frame: bodyStepsFrame({ ...answer, actor }) });
+      this.#h.framesReady();
     }
     return { answer, ...(refusal ? { refusal } : {}) };
   }

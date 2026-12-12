@@ -422,13 +422,11 @@ export class RoomWrites {
       now: () => this.#now(),
       held: () => this.#held,
       pending: () => this.#log.size,
-      append: (op) => {
-        this.#log.append(op);
-        this.#wrote(op.at);
-      },
+      append: (op) => this.#wrote(this.#log.append(op).at),
       enqueue: (work) => this.#enqueue(work, "people"),
       ensureLoaded: () => this.#ensureLoaded(),
       checkpoint: () => this.#checkpointNow(),
+      framesReady: () => this.#o.fieldsReady?.(),
       log: (line) => this.#o.log?.(line),
     };
   }
