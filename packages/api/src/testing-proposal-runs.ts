@@ -1,11 +1,12 @@
 /**
  * RFC-0058 phase E7 over REST: `GET …/proposals?runId=` and `GET …/page-proposals?runId=` list a
  * run's open proposals with its child runs' (resolved through `schedule_runs.parent_run_id`), and
- * `GET …/proposals/:proposalId/blocks` reads a body proposal per block. Called by `describeApi`,
- * so it runs on better-sqlite3 and Miniflare D1.
+ * `GET …/proposals/:proposalId/blocks` reads a body proposal per block; phase E10's
+ * `GET …/proposals/runs` lists the runs to review, child runs grouped under their root. Called by
+ * `describeApi`, so it runs on better-sqlite3 and Miniflare D1.
  */
 import type { SurfaceSection } from "@cloudhal/core-contracts";
-import { currentBlocks, type SiteGraphStore } from "@cloudhal/core-ts";
+import { currentBlocks, LiveSettingsStore, type SiteGraphStore } from "@cloudhal/core-ts";
 import { SqlSessionRuns } from "@cloudhal/schedules/sql";
 import { expect, it } from "vitest";
 
@@ -31,6 +32,14 @@ const surface = (id: string): SurfaceSection =>
     ],
   }) as SurfaceSection;
 
+interface RunsListed {
+  level: string;
+  items: { runId: string; newestAt: string }[];
+  total: number;
+  truncated: boolean;
+  nextCursor?: string;
+}
+
 interface Listed {
   items: { proposal: { id: string } }[];
   runs?: { ids: string[]; truncated: boolean };
@@ -38,10 +47,15 @@ interface Listed {
 
 export function proposalRunsApiSuite(ctx: ProposalRunsContext): void {
   /** A root run, a child under it and a run of its own, as `open_run` opens them. */
-  async function runs() {
+  async function runs(label?: string) {
     const sessions = new SqlSessionRuns(ctx.store().sql);
     const open = async (credential: string, parentRunId?: string) => {
-      const r = await sessions.open({ siteId: ctx.siteId(), credential, parentRunId });
+      const r = await sessions.open({
+        siteId: ctx.siteId(),
+        credential,
+        parentRunId,
+        ...(parentRunId === undefined && label ? { label } : {}),
+      });
       if (!r.ok) throw new Error(r.code);
       return r.run.id;
     };
@@ -165,5 +179,127 @@ export function proposalRunsApiSuite(ctx: ProposalRunsContext): void {
     expect(
       (await ctx.call(`${S}/page-proposals?runId=${root}&status=accepted`, ctx.auth)).status,
     ).toBe(400);
+  });
+
+  it("lists the runs to review, child runs grouped under their root, paged (E10)", async () => {
+    const store = ctx.store();
+    const siteId = ctx.siteId();
+    const S = `/api/sites/${siteId}`;
+    const list = async (query = "") => {
+      const res = await ctx.call(`${S}/proposals/runs${query}`, ctx.auth);
+      expect(res.status).toBe(200);
+      return res.body as RunsListed;
+    };
+    // Below `coordination` the review is off: nothing listed.
+    expect(await list()).toEqual({ level: "off", items: [], total: 0, truncated: false });
+    await new LiveSettingsStore(store.sql).save(siteId, "coordination", 0, person.id);
+    expect(await list()).toEqual({ level: "coordination", items: [], total: 0, truncated: false });
+
+    const { root, child, other } = await runs("Launch");
+    const site = await store.getSite(siteId);
+    if (!site) throw new Error("no site");
+    const { page } = await store.createPage(site, {
+      siteId,
+      path: "/runs-to-review",
+      title: "Runs to review",
+      locale: "en",
+      status: "draft",
+      sections: [surface("sec_01J0E10REVIEW")],
+    });
+    const entry = await store.createContentEntry(
+      {
+        siteId,
+        collection: "posts",
+        slug: "runs-to-review",
+        locale: "en",
+        status: "draft",
+        title: "Runs to review",
+        body: { format: "markdown", value: "# Title\n\nFirst.\n\nSecond.\n" },
+        fields: {},
+        tags: [],
+        author: person,
+      },
+      { writer: { actor: person, via: "studio" } },
+    );
+    const [, b1, b2] = (await currentBlocks(entry.body.value, entry.body.blocks)).map((b) => b.id);
+    const body = (runId: string | undefined, block: string, markdown: string) =>
+      runId
+        ? store.proposals.land({
+            siteId,
+            nodeId: entry.id,
+            actor: robot,
+            runId,
+            landing: "run_branch",
+            ops: [{ op: "replace", block, markdown }],
+          })
+        : store.proposals.create({
+            siteId,
+            nodeId: entry.id,
+            actor: robot,
+            ops: [{ op: "replace", block, markdown }],
+          });
+    const onPage = (runId: string, text: string) =>
+      store.pageProposals.land({
+        siteId,
+        nodeId: page.id,
+        actor: robot,
+        runId,
+        landing: "run_branch",
+        ops: [{ op: "replace", path: "/sections/0/components/1/props/text", value: text }],
+      });
+    await body(root, b1 as string, "First, by the root.");
+    await body(child, b2 as string, "Second, by the child.");
+    await onPage(child, "Hello, child");
+    await onPage(other, "Hello, other");
+    // Not listed: a proposal no run filed, and a decided one.
+    await body(undefined, b1 as string, "First, by hand.");
+    const decided = await body("run_01J0E10DONE01", b2 as string, "Decided.");
+    await store.proposals.reject(decided.id, person);
+    // A run `schedule_runs` does not know is its own group.
+    const older = "run_01J0E10OLDER1";
+    await onPage(older, "Hello, older");
+
+    const all = await list();
+    expect(all.total).toBe(3);
+    expect(all.truncated).toBe(false);
+    expect(all).not.toHaveProperty("nextCursor");
+    const at = (id: string) => all.items.find((i) => i.runId === id);
+    expect(all.items.map((i) => i.runId).sort()).toEqual([root, other, older].sort());
+    expect(at(root)).toMatchObject({
+      kind: "session",
+      label: "Launch",
+      state: "running",
+      agent: robot,
+      agents: 1,
+      runs: 2,
+      proposals: 3,
+      nodes: 2,
+    });
+    expect(at(other)).toMatchObject({ kind: "session", runs: 1, proposals: 1, nodes: 1 });
+    expect(at(older)).toEqual({
+      runId: older,
+      agent: robot,
+      agents: 1,
+      runs: 1,
+      proposals: 1,
+      nodes: 1,
+      newestAt: expect.any(String),
+    });
+    // Newest first.
+    const times = all.items.map((i) => i.newestAt);
+    expect([...times].sort().reverse()).toEqual(times);
+
+    // A page at a time, the same total on each.
+    const first = await list("?limit=2");
+    expect(first.items).toEqual(all.items.slice(0, 2));
+    expect(first.total).toBe(3);
+    const cursor = encodeURIComponent(first.nextCursor ?? "");
+    const second = await list(`?limit=2&cursor=${cursor}`);
+    expect(second.items).toEqual(all.items.slice(2));
+    expect(second).not.toHaveProperty("nextCursor");
+    for (const query of ["limit=0", "limit=51", "limit=x", "cursor=nope", "cursor=%7Cx"])
+      expect((await ctx.call(`${S}/proposals/runs?${query}`, ctx.auth)).status).toBe(400);
+    // Signed out: refused like the other reads.
+    expect((await ctx.call(`${S}/proposals/runs`)).status).toBe(401);
   });
 }

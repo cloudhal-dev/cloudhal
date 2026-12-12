@@ -28,6 +28,7 @@ import {
   REFETCH_CODES,
 } from "../../lib/run-review.ts";
 import type { PageApply } from "./usePageReview.ts";
+import { runsToReviewKey } from "./useRunsToReview.ts";
 
 /** Groups one read asks for (the API's most). */
 const PAGE = 100;
@@ -179,6 +180,7 @@ export function useRunReview(siteId: string, runId: string, enabled: boolean, pa
       if (!moved) return;
       await pages?.settle();
       await qc.invalidateQueries({ queryKey: runKey });
+      await qc.invalidateQueries({ queryKey: runsToReviewKey(siteId) });
       for (const id of nodeIds) await qc.invalidateQueries({ queryKey: ["entry", siteId, id] });
     },
   });

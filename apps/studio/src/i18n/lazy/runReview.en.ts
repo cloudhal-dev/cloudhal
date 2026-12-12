@@ -1,7 +1,8 @@
 /**
  * English `runReview.*`, a lazy message namespace (`../namespaces.ts`, DESIGN.md §1): the run
- * review for article bodies and pages (RFC-0058 E8–E9, DESIGN.md §2as) and the "Review run" links
- * to it in the editors. Loaded with the review and with the article, page and Build editors. The source of
+ * review for article bodies and pages (RFC-0058 E8–E9, DESIGN.md §2as), the "Review run" links
+ * to it in the editors and the Approvals page's "Runs to review" card (E10). Loaded with the
+ * review, the Approvals page and the article, page and Build editors. The source of
  * truth for its keys; every other `runReview.<locale>.ts` is typed against it.
  */
 export const messages = {
@@ -60,6 +61,25 @@ export const messages = {
     notApplied:
       "{what, select, articles {{count, plural, one {# article was not decided} other {# articles were not decided}}} pages {{count, plural, one {# page was not decided} other {# pages were not decided}}} both {{count, plural, one {# article or page was not decided} other {# articles and pages were not decided}}} other {{count, plural, one {# article or page was not decided} other {# articles and pages were not decided}}}}",
     grew: "The run added changes while you were reviewing. They are shown now, ticked: check them and apply again.",
+    /** E10: the Approvals page's "Runs to review" card. */
+    runs: {
+      title: "Runs to review",
+      description:
+        "Agent runs whose changes to articles and pages wait for a person, each with its child runs. Open one to decide its changes article by article and page by page.{more, select, yes { The newest {shown} of {total} runs are listed.} no {} other {}}{truncated, select, yes { Some runs are left out because there are too many open changes: decide some to see the rest.} no {} other {}}",
+      emptyTitle: "No runs to review",
+      emptyDescription:
+        "When an agent's run leaves changes in articles or pages that people were working on, the run waits here until someone decides them.",
+      run: "Run",
+      agent: "Agent",
+      changesHead: "Changes",
+      stateHead: "State",
+      last: "Last change",
+      grouped: "{count, plural, one {# run} other {# runs, child runs included}}",
+      agents: "{agent} and {count, plural, one {# more} other {# more}}",
+      changes:
+        "{count, plural, one {# change} other {# changes}} in {nodes, plural, one {# article or page} other {# articles or pages}}",
+      state: "{state, select, running {Running} ended {Ended} other {Ended}}",
+    },
     link: "Review run",
     linkLabel: "Review {label} block by block",
     /** E9: a page's card in the review. */

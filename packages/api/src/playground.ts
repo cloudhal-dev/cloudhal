@@ -160,6 +160,7 @@ export const PLAYGROUND_ALLOW: ReadonlySet<string> = new Set([
   `DELETE ${S}/entries/:entryId`,
   `PATCH ${S}/entries/:entryId/body`,
   `GET ${S}/proposals`,
+  `GET ${S}/proposals/runs`,
   `GET ${S}/proposals/:proposalId/blocks`,
   `POST ${S}/proposals/:proposalId/preview`,
   `POST ${S}/proposals/:proposalId/accept`,

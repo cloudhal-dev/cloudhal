@@ -44,6 +44,7 @@ import {
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { FormCollects } from "../components/FormCollects.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
+import { RunsToReview } from "../components/run-review/RunsToReview.tsx";
 import { TableSkeleton } from "../components/TableSkeleton.tsx";
 import { useToast } from "../components/Toast.ts";
 import { useLiveSiteActions } from "../components/useLiveSite.ts";
@@ -742,6 +743,7 @@ export function ApprovalsPage() {
               )}
             </SectionCard>
           </div>
+          <RunsToReview siteId={siteId} />
           <HistoryTable
             rows={history}
             pending={all.isPending}

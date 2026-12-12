@@ -769,6 +769,11 @@ export interface MessageParams {
   "runReview.page.previewLabel": { page: string | number };
   "runReview.page.previewTitle": { page: string | number };
   "runReview.result": { result: "accepted" | "partial" | "rejected" | "failed" };
+  "runReview.runs.agents": { agent: string | number; count: number };
+  "runReview.runs.changes": { count: number; nodes: number };
+  "runReview.runs.description": { more: "yes" | "no"; shown: string | number; total: string | number; truncated: "yes" | "no" };
+  "runReview.runs.grouped": { count: number };
+  "runReview.runs.state": { state: "running" | "ended" };
   "runReview.staleWhy": { reason: "changed" | "gone" | "invalid" };
   "runReview.summary.article": { what: "articles" | "pages" | "both" };
   "runReview.summary.count": { count: number };

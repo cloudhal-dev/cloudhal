@@ -2,7 +2,7 @@
 
 When people and agents work on the same article or page, Cloudhal shows who is where, lets them mark what they are working on, and puts every change through one live room per document. Nobody's save fails because someone else saved first. The design and its reasons are in [RFC-0058](../rfcs/0058-live-workspace.md) and [ADR-0059](../adr/0059-live-workspace.md).
 
-> **Status.** Presence, claims and planned work, agents' writes through the room, live fields, live pages and live article bodies work on Cloudflare, on a self-hosted workerd cluster and in `cloudhal studio`.
+> **Status.** Presence, claims and planned work, agents' writes through the room, live fields, live pages, live article bodies, following an agent, changes since your last visit and the run review work on Cloudflare, on a self-hosted workerd cluster and in `cloudhal studio`.
 
 ## Turning it on
 
@@ -63,6 +63,41 @@ The `live-collaboration` skill teaches agents all of this.
 - **Carets.** Each viewer gets presence at most once every 100 ms, 10 times a second. A caret move therefore shows within about 100 ms plus the network: in CI's runs the p95 was 95–115 ms with 10 people.
 - **Crowds.** With 40 people typing in the same four paragraphs beside 100 agents, people's changes sometimes take a few hundred milliseconds to be confirmed. That is far beyond expected use. Everything still converged and nothing was lost. This is a known limit, measured in [RFC-0058](../rfcs/0058-live-workspace.md) §11d and followed in #605.
 - **Turning it down.** Choose a lower level: the site goes back to saving bodies whole over REST.
+
+## Follow
+
+From **Show who's here** up, you can jump to where an agent is working. In the article or page editor, an agent's chip in the header, or on its run's row in the activity panel, becomes a button when the agent is somewhere in the document you can go to. Press it and the editor scrolls there and outlines the spot for a moment: the paragraph the agent is in, else the part it has claimed, else the paragraph it changed last, else the field it is in. On a page it goes to the section, or to the paragraph inside a rich-text section.
+
+- One press is one scroll. The editor does not keep following the agent as it moves; press again to catch up.
+- In Markdown mode the editor cannot show a paragraph. The chip's tooltip says to switch to Rich text.
+- People's chips never become buttons.
+
+## Changed since your last visit
+
+From **Show who's here** up, Studio remembers what you last saw of each article and page, and shows what changed since.
+
+- **The memory is per browser.** It is kept in this browser's local storage, on this device, for you and this site. Nothing is stored on the server, so nobody can see what you have viewed. Another browser, another device, a private window or cleared site data starts from nothing.
+- It compares content, not times: a document that was changed and changed back shows nothing.
+- **Lists.** Pages and the collection lists show **Changed** on a row that differs from what you last saw. A document you have never opened in this browser shows nothing.
+- **Editors.** When you open a changed article or page, a banner says since when, how many paragraphs, sections and fields changed, what was removed, and who changed it where Studio knows. The changed fields, sections and paragraphs are marked. **Next change** walks through them in order. **Mark as seen** clears the marks.
+- Studio updates its memory when you save, when the room says your work is saved, when you choose **Mark as seen**, and when you leave the editor.
+
+## Reviewing a run
+
+An agent's run can leave changes where people were working: body proposals on articles and page proposals on pages, filed instead of applied (see [Live pages and page proposals](#live-pages-and-page-proposals)). The **run review** decides all of them in one place. It is on from **Presence and coordination** up; below that, the review page says it is off.
+
+**Finding a run.**
+- **Approvals › Runs to review** lists every run whose changes are still waiting, newest first, with its agent, how many changes in how many articles and pages, whether it is still running, and when it last filed a change. The sidebar's **Approvals** count includes these runs.
+- **Review run** links also appear on a run's suggestions in the article editor, on its proposals in the page editor, and on its row in the live activity panel.
+- A run's **child runs** (the sub-agents it started) are reviewed with it and listed under it. One review covers four levels of child runs and 200 runs at most; the review says when some were left out.
+
+**Deciding.**
+- The review shows each article block by block and each page part by part. Tick the changes to accept. **Accept all** and **Accept none** do a whole article or page at once.
+- Changes that someone else's edits have overtaken are marked **No longer applies** and cannot be ticked.
+- **Decide** applies your choices. Each article and each page is decided **once**: accept all of it, accept some of it (the rest is rejected), or reject it all when nothing is ticked. A decided proposal does not come back.
+- If the run filed more changes while you were reviewing, Decide stops and shows them, ticked, so nothing is accepted unseen. Check them and decide again.
+- **Forms are kept.** If your role cannot add or change reader forms (it lacks `forms:write`, as Authors and Contributors do), any part that adds or changes a Form cannot be ticked and is rejected with the rest. An Editor or above can accept it.
+- Accepting writes to the draft only. **Publishing is separate**, through the usual approval: if you started the run, another person who may publish must approve publishing its work.
 
 ## For agent builders
 

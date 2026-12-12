@@ -202,6 +202,7 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   // RFC-0014 body proposals: anyone who reads content sees them; deciding is an entry update
   // (own limits in the handler) or, for page sections, full content:write
   ["GET", `${S}/proposals`, "content:read"],
+  ["GET", `${S}/proposals/runs`, "content:read"],
   ["GET", `${S}/proposals/:proposalId/blocks`, "content:read"],
   ["POST", `${S}/proposals/:proposalId/preview`, "content:read"],
   // RFC-0058 §6: page proposals; deciding writes the page, so it needs full content:write

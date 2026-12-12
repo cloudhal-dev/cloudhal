@@ -224,5 +224,41 @@ export function describeSessionRunConformance(label: string, factory: ScheduleSt
         truncated: false,
       });
     });
+
+    it("finds the run whose review covers each run, bounded in depth (E10)", async () => {
+      const { runs, clock } = await setup();
+      const open = async (credential: string, parentRunId?: string, label?: string) => {
+        clock.advance(1);
+        const r = await runs.open({ siteId: SITE, credential, parentRunId, label });
+        if (!r.ok) throw new Error(r.code);
+        return r.run.id;
+      };
+      const root = await open(KEY, undefined, "Launch");
+      const a = await open(SUB, root);
+      const a1 = await open(SUB, a);
+      const a2 = await open(SUB, a1);
+      const other = await open(KEY);
+      expect(await runs.close(other, KEY)).toBe("closed");
+      const found = await runs.roots(SITE, [a2, a, root, other, "run_unknown0001"]);
+      expect(found.get(a2)).toEqual({
+        id: root,
+        kind: "session",
+        label: "Launch",
+        state: "running",
+        startedAt: new Date(T0 + 1).toISOString(),
+      });
+      expect(found.get(a)?.id).toBe(root);
+      expect(found.get(root)?.id).toBe(root);
+      expect(found.get(other)).toMatchObject({ id: other, state: "succeeded" });
+      expect(found.get(other)?.endedAt).toBeDefined();
+      expect(found.has("run_unknown0001")).toBe(false);
+      // At most `depth` levels up: a deeper run is covered by the ancestor that far up.
+      expect((await runs.roots(SITE, [a2], 1)).get(a2)?.id).toBe(a1);
+      expect((await runs.roots(SITE, [a2], 0)).get(a2)?.id).toBe(a2);
+      // More ids than one read binds, and another site's runs: nothing of theirs.
+      const many = [...Array.from({ length: 60 }, (_, i) => `run_fill${i}`), a2];
+      expect((await runs.roots(SITE, many)).get(a2)?.id).toBe(root);
+      expect((await runs.roots(OTHER_SITE, [a2, root])).size).toBe(0);
+    });
   });
 }

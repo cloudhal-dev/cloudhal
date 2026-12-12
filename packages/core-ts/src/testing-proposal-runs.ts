@@ -1,14 +1,14 @@
 /**
  * RFC-0058 phase E7: a run's body proposals, its child runs' included (`BodyProposals.list` with
  * `runId`, on the `body_proposals_run` index), and a body proposal read per block
- * (`proposalBlocks`). Called by `describeSiteGraphStore`, so it runs on better-sqlite3 and
+ * (`proposalBlocks`); every run's open proposals on a site (`openRunRows`, phase E10). Called by `describeSiteGraphStore`, so it runs on better-sqlite3 and
  * Miniflare D1.
  */
 import type { Actor, ContentEntry, Site } from "@cloudhal/core-contracts";
 import { describe, expect, it } from "vitest";
 import { currentBlocks } from "./body-index.ts";
 import { groupOps, proposalBlocks } from "./proposal-blocks.ts";
-import { openOfRunsSql } from "./proposal-runs.ts";
+import { openOfRunsSql, openRunRows, openRunRowsSql } from "./proposal-runs.ts";
 import { seedStarterSite } from "./seed.ts";
 import type { SuiteContext } from "./testing-taxonomy.ts";
 
@@ -125,6 +125,58 @@ export function proposalRunsSuite(ctx: SuiteContext): void {
         expect(one).toContain(index);
         expect(two).toContain(index);
       }
+    });
+
+    it("reads every run's open proposals on a site, bounded, on the run indexes (E10)", async () => {
+      const store = ctx.store();
+      const { site, entry, ids } = await setup();
+      const on = { siteId: site.id, nodeId: entry.id, actor: robot };
+      const replace = (i: number, markdown: string) => [
+        { op: "replace" as const, block: ids[i] as string, markdown },
+      ];
+      const branch = await store.proposals.land({
+        ...on,
+        runId: RUN,
+        landing: "run_branch",
+        ops: replace(1, "First, again."),
+      });
+      const child = await store.proposals.land({
+        ...on,
+        runId: CHILD,
+        landing: "proposal",
+        ops: replace(2, "Second, again."),
+      });
+      const decided = await store.proposals.land({
+        ...on,
+        runId: OTHER,
+        landing: "run_branch",
+        ops: replace(3, "Third, again."),
+      });
+      await store.proposals.reject(decided.id, person);
+      // Filed with `edit_body {mode: "propose"}`: no run, not listed.
+      await store.proposals.create({ ...on, ops: replace(1, "First, by hand.") });
+
+      const read = await openRunRows(ctx.sql(), site.id);
+      expect(read.truncated).toBe(false);
+      expect(read.rows.map((r) => r.runId).sort()).toEqual([CHILD, RUN].sort());
+      expect(read.rows.find((r) => r.runId === RUN)).toEqual({
+        runId: RUN,
+        nodeId: entry.id,
+        createdAt: branch.createdAt,
+        actor: robot,
+        kind: "body",
+      });
+      expect(read.rows.find((r) => r.runId === CHILD)?.createdAt).toBe(child.createdAt);
+      // Past the bound: that many rows, and it says so.
+      const one = await openRunRows(ctx.sql(), site.id, 1);
+      expect(one.rows).toHaveLength(1);
+      expect(one.truncated).toBe(true);
+      expect(await openRunRows(ctx.sql(), "site_elsewhere01")).toEqual({
+        rows: [],
+        truncated: false,
+      });
+      for (const table of ["body_proposals", "page_proposals"] as const)
+        expect(await plan(ctx, openRunRowsSql(table), ["site_x", 10])).toContain(`${table}_run`);
     });
 
     it("reads a body proposal per block: now, after, or why it no longer applies", async () => {
