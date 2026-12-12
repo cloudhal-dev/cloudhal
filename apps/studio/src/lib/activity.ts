@@ -36,6 +36,9 @@ export const KNOWN_TOOLS = [
   "get_body",
   "edit_body",
   "diff_node",
+  // RFC-0059: one page's or article's history, and restoring an earlier version
+  "node_history",
+  "revert_node",
   "create_snapshot",
   "list_snapshots",
   "diff_snapshots",

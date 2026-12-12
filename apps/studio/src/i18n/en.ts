@@ -1797,6 +1797,8 @@ export const en = {
     get_body: "Read body",
     edit_body: "Edit body",
     diff_node: "Compare versions",
+    node_history: "Show version history",
+    revert_node: "Restore an earlier version",
     create_snapshot: "Create snapshot",
     list_snapshots: "List snapshots",
     diff_snapshots: "Compare snapshots",
