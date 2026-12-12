@@ -61,6 +61,8 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", "/api/me", "signed-in"],
 
   // operator (deployment token)
+  // RFC-0059 §5.3: the bundle formats push and pull may use
+  ["GET", "/api/admin/features", "deploy-token"],
   ["GET", "/api/admin/sites/:siteId/bundle", "deploy-token"],
   ["PUT", "/api/admin/sites/:siteId/bundle", "deploy-token"],
   ["PUT", "/api/admin/sites/:siteId/domains", "deploy-token"],

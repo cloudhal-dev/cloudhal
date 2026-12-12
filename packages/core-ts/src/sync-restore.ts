@@ -20,7 +20,7 @@ import {
   type BundlePurge,
   type NodeRow,
   SITE_BUNDLE_FORMAT,
-  type SiteBundle,
+  type SiteBundleV1,
   type StoragePair,
 } from "./sync-bundle.ts";
 import { assertNodeBody } from "./sync-checks.ts";
@@ -100,7 +100,10 @@ async function restoredRow(
  * the module doc). A node body missing from the blob store, or one that is not the node its ref
  * names, is refused before anything is written; every other check is `importSite`'s.
  */
-export async function restoreBundle(from: StoragePair, snapshot: SnapshotV1): Promise<SiteBundle> {
+export async function restoreBundle(
+  from: StoragePair,
+  snapshot: SnapshotV1,
+): Promise<SiteBundleV1> {
   const { siteId } = snapshot;
   const current = new Map(
     (await from.sql.all<NodeRow>("SELECT * FROM nodes WHERE site_id = ?", [siteId])).map(

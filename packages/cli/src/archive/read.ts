@@ -18,7 +18,14 @@
 import { createHash } from "node:crypto";
 import { ArchiveError, printable } from "./errors.ts";
 import { gunzipCapped } from "./gzip.ts";
-import { classifyPath, type FileSlot, MANIFEST_PATH, PART_KINDS, type PartKind } from "./layout.ts";
+import {
+  classifyPath,
+  type FileSlot,
+  MANIFEST_PATH,
+  noRows,
+  PART_KINDS,
+  type PartKind,
+} from "./layout.ts";
 import { type ArchiveLimits, archiveLimits } from "./limits.ts";
 import { type ArchiveFile, parseManifest, type SiteArchiveManifest } from "./manifest.ts";
 import { countRows } from "./parts.ts";
@@ -208,19 +215,21 @@ function checkComplete(
         path: missing.path,
       },
     );
-  for (const kind of PART_KINDS)
-    if (rows[kind] !== manifest.counts[kind])
+  for (const kind of PART_KINDS) {
+    const counted = manifest.counts[kind] ?? 0;
+    if (rows[kind] !== counted)
       throw new ArchiveError(
         "mismatch",
-        `${kind}: the parts hold ${rows[kind]} rows, manifest.json counts ${manifest.counts[kind]}`,
+        `${kind}: the parts hold ${rows[kind]} rows, manifest.json counts ${counted}`,
       );
+  }
 }
 
 async function* readEntries(
   entries: Entries,
   manifest: SiteArchiveManifest,
 ): AsyncGenerator<ArchiveItem, void, undefined> {
-  const rows: Record<PartKind, number> = { nodes: 0, snapshots: 0, blobs: 0 };
+  const rows = noRows();
   let index = 0;
   for await (const entry of entries) {
     const { slot, listed } = expectEntry(entry, manifest.files, index++);

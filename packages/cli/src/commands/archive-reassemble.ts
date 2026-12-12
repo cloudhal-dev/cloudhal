@@ -20,6 +20,10 @@
  *
  * Errors name the archive path, the line, our own field names and validated hex hashes; never ids,
  * keys, bodies or JSON.parse messages, which can quote untrusted input.
+ *
+ * An `@2` archive (RFC-0059 §5.3) reassembles into `cloudhal.site-bundle@2`: snapshot rows with
+ * their tree columns, and the `buckets` parts' records, from which each row's refs are read once
+ * every part is in. `importSite` checks each record against its hash and each tree against its root.
  */
 import {
   type BundleMedia,
@@ -27,20 +31,24 @@ import {
   type NodeRow,
   type ProjectRow,
   SITE_BUNDLE_FORMAT,
+  SITE_BUNDLE_FORMAT_V2,
   type SiteBundle,
   type SnapshotRow,
+  type SnapshotTreeRow,
 } from "@cloudhal/core-ts";
 import type { ArchiveItem, PartKind, SiteArchiveManifest } from "../archive/index.ts";
 import {
   BLOB_FIELDS,
+  BUCKET_FIELDS,
   bundleMedia,
   type FieldType,
   isRecord,
   NODE_FIELDS,
   PROJECT_FIELDS,
   PURGE_FIELDS,
+  rowRefs,
   SNAPSHOT_FIELDS,
-  type SnapshotRef,
+  SNAPSHOT_V2_FIELDS,
   snapshotRefs,
 } from "./archive-bundle.ts";
 
@@ -73,10 +81,12 @@ interface Draft {
   project?: ProjectRow | undefined;
   nodes: NodeRow[];
   nodeIds: Set<string>;
-  snapshots: SnapshotRow[];
+  snapshots: (SnapshotRow | SnapshotTreeRow)[];
   snapshotIds: Set<string>;
-  /** Each snapshot's refs and where it was read, for the checks once the blobs are in. */
-  refs: { at: string; refs: SnapshotRef[] }[];
+  /** Where each snapshot was read, for the checks once the buckets and blobs are in. */
+  at: string[];
+  /** `@2`: the snapshot trees' records by hash. */
+  buckets: Record<string, string>;
   blobs: Record<string, string>;
   purged: BundlePurge[];
   purgedShas: Set<string>;
@@ -92,13 +102,16 @@ type Row<F extends Readonly<Record<string, FieldType>>> = {
       ? boolean
       : F[K] extends "string|null"
         ? string | null
-        : string;
+        : F[K] extends "integer|null"
+          ? number | null
+          : string;
 };
 
 const FIELD_CHECKS: Record<FieldType, (v: unknown) => boolean> = {
   string: (v) => typeof v === "string",
   "string|null": (v) => v === null || typeof v === "string",
   integer: (v) => Number.isSafeInteger(v) && (v as number) >= 0,
+  "integer|null": (v) => v === null || (Number.isSafeInteger(v) && (v as number) >= 0),
   boolean: (v) => typeof v === "boolean",
 };
 
@@ -106,6 +119,7 @@ const FIELD_WORDS: Record<FieldType, string> = {
   string: "a string",
   "string|null": "a string or null",
   integer: "a non-negative integer",
+  "integer|null": "a non-negative integer or null",
   boolean: "true or false",
 };
 
@@ -189,15 +203,30 @@ function addNode(draft: Draft, value: unknown, at: string): void {
   draft.nodes.push(row);
 }
 
+const v2 = (draft: Draft) => draft.manifest.bundle === SITE_BUNDLE_FORMAT_V2;
+
 function addSnapshot(draft: Draft, value: unknown, at: string): void {
-  const row = rowOf(value, SNAPSHOT_FIELDS, at);
+  const row: SnapshotRow | SnapshotTreeRow = v2(draft)
+    ? rowOf(value, SNAPSHOT_V2_FIELDS, at)
+    : rowOf(value, SNAPSHOT_FIELDS, at);
   ownSite(draft, row.site_id, at);
   if (draft.snapshotIds.has(row.id)) throw new Error(`${at}: a snapshot id appears twice`);
-  const refs = snapshotRefs(row.body);
-  if (!refs) throw new Error(`${at}: body is not a snapshot (no {nodes: [{kind, hash}]})`);
+  const tree = (row as Partial<SnapshotTreeRow>).tree ?? null;
+  if (tree === null && !snapshotRefs(row.body))
+    throw new Error(`${at}: body is not a snapshot (no {nodes: [{kind, hash}]})`);
+  if ((tree === null) !== (((row as Partial<SnapshotTreeRow>).root ?? null) === null))
+    throw new Error(`${at}: tree and root must both be given or both be null`);
   draft.snapshotIds.add(row.id);
   draft.snapshots.push(row);
-  draft.refs.push({ at, refs });
+  draft.at.push(at);
+}
+
+function addBucket(draft: Draft, value: unknown, at: string): void {
+  const row = rowOf(value, BUCKET_FIELDS, at);
+  if (!SHA256.test(row.hash)) throw new Error(`${at}: hash must be 64 lowercase hex digits`);
+  if (Object.hasOwn(draft.buckets, row.hash))
+    throw new Error(`${at}: record ${row.hash} appears twice`);
+  draft.buckets[row.hash] = row.body;
 }
 
 function addBlob(draft: Draft, value: unknown, at: string): void {
@@ -219,6 +248,7 @@ function addPurge(draft: Draft, value: unknown, at: string): void {
 const PART_ROWS: Record<PartKind, (draft: Draft, value: unknown, at: string) => void> = {
   nodes: addNode,
   snapshots: addSnapshot,
+  buckets: addBucket,
   blobs: addBlob,
 };
 
@@ -251,7 +281,10 @@ function needed(draft: Draft): Map<string, BundleMedia> {
   const siteId = draft.manifest.siteId;
   if (!draft.nodes.some((n) => n.kind === "site" && n.id === siteId))
     throw new Error(`nodes: the archive has no site node for ${siteId}`);
-  for (const { at, refs } of draft.refs)
+  for (const [i, row] of draft.snapshots.entries()) {
+    const at = draft.at[i] as string;
+    const refs = rowRefs(row, draft.buckets);
+    if (!refs) throw new Error(`${at}: its tree does not read from the archive's buckets`);
     for (const ref of refs) {
       if (!Object.hasOwn(draft.blobs, ref.hash))
         throw new Error(`${at}: references a node body that is not in the archive's blobs`);
@@ -261,6 +294,7 @@ function needed(draft: Draft): Map<string, BundleMedia> {
       checkAssetBody(text, at, "an asset body it references");
       draft.assetBlobs.add(ref.hash);
     }
+  }
   const media = bundleMedia(draft, new Set()) ?? [];
   draft.needed = new Map(media.map((m) => [m.sha256, m]));
   return draft.needed;
@@ -306,7 +340,8 @@ async function firstManifest(iterator: AsyncIterator<ArchiveItem>): Promise<Draf
     nodeIds: new Set(),
     snapshots: [],
     snapshotIds: new Set(),
-    refs: [],
+    at: [],
+    buckets: {},
     blobs: {},
     purged: [],
     purgedShas: new Set(),
@@ -316,16 +351,32 @@ async function firstManifest(iterator: AsyncIterator<ArchiveItem>): Promise<Draf
 
 function assemble(draft: Draft): ReassembledArchive {
   const media = finalMedia(draft);
-  const bundle: SiteBundle = {
-    format: SITE_BUNDLE_FORMAT,
+  // `exportSite`'s key order.
+  const head = {
     siteId: draft.manifest.siteId,
     ...(draft.project ? { project: draft.project } : {}),
     nodes: draft.nodes,
-    snapshots: draft.snapshots,
-    blobs: draft.blobs,
+  };
+  const tail = {
     ...(media ? { media } : {}),
     ...(draft.purged.length > 0 ? { purged: draft.purged } : {}),
   };
+  const bundle: SiteBundle = v2(draft)
+    ? {
+        format: SITE_BUNDLE_FORMAT_V2,
+        ...head,
+        snapshots: draft.snapshots as SnapshotTreeRow[],
+        blobs: draft.blobs,
+        buckets: draft.buckets,
+        ...tail,
+      }
+    : {
+        format: SITE_BUNDLE_FORMAT,
+        ...head,
+        snapshots: draft.snapshots,
+        blobs: draft.blobs,
+        ...tail,
+      };
   return { manifest: draft.manifest, bundle, media: draft.media };
 }
 

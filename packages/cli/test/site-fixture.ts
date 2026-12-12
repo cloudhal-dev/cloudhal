@@ -10,7 +10,13 @@ import { cp, mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Actor, ContentEntry, Page, Site } from "@cloudhal/core-contracts";
-import { exportSite, type SiteBundle, seedStarterSite } from "@cloudhal/core-ts";
+import {
+  exportSite,
+  SITE_BUNDLE_FORMAT_V2,
+  type SiteBundleV1,
+  type SiteBundleV2,
+  seedStarterSite,
+} from "@cloudhal/core-ts";
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
 import { makePng, PNG_1X1 } from "@cloudhal/core-ts/media/fixtures";
 import { vi } from "vitest";
@@ -125,8 +131,12 @@ export async function withStore<T>(
   }
 }
 
-export const bundleOf = (projectDir: string, siteId: string): Promise<SiteBundle> =>
+export const bundleOf = (projectDir: string, siteId: string): Promise<SiteBundleV1> =>
   withStore(projectDir, (local) => exportSite(local, siteId));
+
+/** `cloudhal.site-bundle@2`, what `cloudhal export` writes by default (RFC-0059 §5.3). */
+export const bundleV2Of = (projectDir: string, siteId: string): Promise<SiteBundleV2> =>
+  withStore(projectDir, (local) => exportSite(local, siteId, { format: SITE_BUNDLE_FORMAT_V2 }));
 
 /** A media file of the site in the project's blob store. */
 export const mediaFile = (projectDir: string, siteId: string, sha: string): string =>

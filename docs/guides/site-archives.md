@@ -17,12 +17,13 @@ A `.cloudhal` file is a gzip-compressed tar. Its entries always come in this ord
 | `manifest.json` | The header: the archive format, the contracts' `schemaVersion`, the bundle format, the site's id and name, the CLI version that wrote it, a date, the counts, and every other file with its SHA-256 and size |
 | `project.json` | The project row, when the site has one |
 | `nodes/0001.ndjson` … | The site's nodes (site, pages, entries, taxonomies, terms, menus, redirects, media records), one per line, sorted by id; a new part every 8 MiB |
-| `snapshots/0001.ndjson` … | The snapshots, by creation time |
+| `snapshots/0001.ndjson` … | The snapshots, by creation time: in `@2`, each one's header (no node list) with its tree's `root`, `tree`, `node_count` and `body_bytes` |
+| `buckets/0001.ndjson` … | `@2` only: the snapshot trees' records, each once, as `{hash, body}` (RFC-0059) |
 | `blobs/0001.ndjson` … | The node bodies the snapshots refer to, as `{hash, body}` |
 | `media/<sha256>` | One file per media file, the raw bytes, named by their SHA-256 |
 | `ledger.ndjson` | Taken-down content: what was taken down, why, by whom and when; never the bytes |
 
-The rows are those `cloudhal push` and `pull` send (`cloudhal.site-bundle@1`), so an archive adds a container, not a second data model. The starter demo archive, listed with `tar`:
+The rows are those `cloudhal push` and `pull` send, so an archive adds a container, not a second data model. `cloudhal export` writes `cloudhal.site-archive@2` (bundle `cloudhal.site-bundle@2`, RFC-0059 §5.3): every snapshot is its header and a tree of references, and a node reference that many snapshots share is written once. `cloudhal import` reads `@1` and `@2`, and builds the trees of an `@1` archive's snapshots as it imports them. `--format @1` writes the format every snapshot lists its nodes in, for a CLI that reads only `@1`; it stays for one minor. The starter demo archive is `@1`, listed with `tar`:
 
 ```
 $ tar -tzvf starter-blog.cloudhal
@@ -64,7 +65,7 @@ The start of its manifest (then `files`, each with its `path`, `sha256` and `byt
 ## Export: `cloudhal export`
 
 ```
-cloudhal export [--out <file>] [--site <id>] [--no-media] [--latest-only]
+cloudhal export [--out <file>] [--site <id>] [--no-media] [--latest-only] [--format @1|@2]
 ```
 
 - **`--out <file>`**: where to write, relative to the project. A file already there is replaced, but only once the new one is complete. A failed or interrupted export (Ctrl-C, SIGTERM) leaves no file, and an existing one stays as it was.
@@ -72,11 +73,13 @@ cloudhal export [--out <file>] [--site <id>] [--no-media] [--latest-only]
 - **`--site <id>`**: another site of the project. Only sites listed in `cloudhal.json` `sites` are accepted. One archive holds one site.
 - **`--no-media`**: the graph only. The manifest says `mediaOmitted`, and an import then needs the media from elsewhere.
 - **`--latest-only`**: only the published and the latest snapshot, the node bodies they refer to, and the media they and the current content need. For templates that should not carry their history. Refused while a field operation is unfinished (`cloudhal fields continue|revert`), because it needs its `before` snapshot.
+- **`--format @1|@2`**: the archive format. `@2` (the default) holds snapshot trees; `@1` lists every snapshot's nodes, for importers before RFC-0059. `@1` is kept for one minor.
 
 ```
 $ cloudhal export --out backups/full.cloudhal
 wrote backups/full.cloudhal (4.4 KiB)
 site site_3717MDRN27BXNB6BX17V (demo-blog): 10 node(s), 4 snapshot(s), 15 blob(s), 1 media file(s) (80 B)
+format: cloudhal.site-archive@2 (snapshot trees, 9 tree record(s))
 not in the archive (RFC-0039 §4): user accounts, sessions, roles, agent keys, comments, readers, analytics, the audit log, scheduled releases, automations, schedule runs, pending approvals, open edit suggestions, deployment secrets, webhook credentials
 in the archive: who made each change: snapshots, uploads, block edits, reviews and takedowns name their user or agent (by id, most also by display name)
 ```
@@ -87,11 +90,13 @@ With `--latest-only` and `--no-media`, the summary says what was left out (the t
 $ cloudhal export --latest-only --out backups/latest.cloudhal
 wrote backups/latest.cloudhal (4.1 KiB)
 site site_3717MDRN27BXNB6BX17V (demo-blog): 10 node(s), 2 snapshot(s), 12 blob(s), 1 media file(s) (80 B)
+format: cloudhal.site-archive@2 (snapshot trees, 6 tree record(s))
 history: the published and the latest snapshot only (--latest-only)
 
 $ cloudhal export --no-media --out backups/graph.cloudhal
 wrote backups/graph.cloudhal (4.3 KiB)
 site site_3717MDRN27BXNB6BX17V (demo-blog): 10 node(s), 4 snapshot(s), 15 blob(s)
+format: cloudhal.site-archive@2 (snapshot trees, 9 tree record(s))
 media left out (--no-media): an import needs the media from elsewhere
 ```
 

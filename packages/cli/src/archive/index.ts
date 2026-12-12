@@ -9,6 +9,8 @@ export {
   type ArchiveCounts,
   type ArchiveFile,
   SITE_ARCHIVE_FORMAT,
+  SITE_ARCHIVE_FORMAT_V2,
+  type SiteArchiveFormat,
   type SiteArchiveManifest,
 } from "./manifest.ts";
 export { encodeNdjson, type NdjsonSplitOptions, splitNdjson } from "./parts.ts";

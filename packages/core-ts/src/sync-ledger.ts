@@ -9,7 +9,7 @@
  */
 import type { Asset, NodeRef } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
-import type { BundleMedia, BundlePurge, SiteBundle, StoragePair } from "./sync-bundle.ts";
+import type { BundleMedia, BundlePurge, SiteBundleV1, StoragePair } from "./sync-bundle.ts";
 
 export interface LedgerOptions {
   /** Each bundle snapshot's id and node refs, in bundle order. */
@@ -72,7 +72,7 @@ async function capturedContent(
 /** Ledger rows for the bundle's media and takedowns, and `snapshot_blobs` for its snapshots. */
 export async function planLedger(
   to: StoragePair,
-  bundle: SiteBundle,
+  bundle: SiteBundleV1,
   options: LedgerOptions,
 ): Promise<SqlStatement[]> {
   const { siteId } = bundle;

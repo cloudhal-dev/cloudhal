@@ -1,6 +1,10 @@
 /**
  * `cloudhal push` / `cloudhal pull`: move the site between the local project and its Cloudflare
  * deployment through the admin Worker (`/api/admin/sites/:id/bundle`, deployment token).
+ *
+ * The bundle format is negotiated (RFC-0059 §5.3, #690): `cloudhal.site-bundle@2` is sent and
+ * asked for only when the deployment's `GET /api/admin/features` lists it; a deployment from
+ * before it (no such route) gets and gives `@1`.
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -8,7 +12,10 @@ import {
   exportSite,
   importSite,
   mediaBlobKey,
+  SITE_BUNDLE_FORMAT,
+  SITE_BUNDLE_FORMAT_V2,
   type SiteBundle,
+  type SiteBundleFormat,
   withPrimaryDomain,
 } from "@cloudhal/core-ts";
 import { openLocalStore } from "@cloudhal/core-ts/local";
@@ -85,6 +92,28 @@ async function deploymentHasSite(f: typeof fetch, url: URL, auth: Record<string,
   );
 }
 
+/**
+ * The bundle format to use with the deployment: `@2` when its features answer lists it, else `@1`
+ * (an older admin Worker has no `/api/admin/features`; any failure to read it means `@1`).
+ */
+export async function bundleFormat(
+  f: typeof fetch,
+  url: URL,
+  auth: Record<string, string>,
+): Promise<SiteBundleFormat> {
+  try {
+    const res = await f(new URL("/api/admin/features", url), { headers: auth });
+    if (!res.ok) return SITE_BUNDLE_FORMAT;
+    const body = (await res.json()) as { features?: { bundles?: unknown } } | null;
+    const bundles = body?.features?.bundles;
+    return Array.isArray(bundles) && bundles.includes(SITE_BUNDLE_FORMAT_V2)
+      ? SITE_BUNDLE_FORMAT_V2
+      : SITE_BUNDLE_FORMAT;
+  } catch {
+    return SITE_BUNDLE_FORMAT;
+  }
+}
+
 /** A bootstrap PUT refused because the deployment already has this site (SyncConflictError). */
 const alreadyHasSite = (status: number, body: string) =>
   status === 409 && body.includes('"error":"conflict"') && body.includes("already has site");
@@ -102,10 +131,11 @@ export async function pushSite(
     return { pushed: false, message: "already deployed" };
   };
   if (options.ifAbsent && (await deploymentHasSite(f, url, auth))) return keepDeployed();
+  const format = await bundleFormat(f, url, auth);
   const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
   let bundle: SiteBundle;
   try {
-    bundle = await exportSite(local, cfg.siteId);
+    bundle = await exportSite(local, cfg.siteId, { format });
     // Media bytes first (RFC-0004 §4.7): the deployment refuses a bundle whose media it lacks.
     let uploaded = 0;
     for (const m of bundle.media ?? []) {
@@ -198,7 +228,10 @@ export async function setPrimaryDomain(
 export async function pullSite(options: SyncOptions): Promise<{ message: string }> {
   const log = options.log ?? (() => {});
   const { cfg, url, token, fetch: f } = await target(options);
-  const res = await f(url, { headers: { authorization: `Bearer ${token}` } });
+  const auth = { authorization: `Bearer ${token}` };
+  if ((await bundleFormat(f, url, auth)) === SITE_BUNDLE_FORMAT_V2)
+    url.searchParams.set("format", SITE_BUNDLE_FORMAT_V2);
+  const res = await f(url, { headers: auth });
   if (!res.ok) throw new Error(`pull failed (${res.status}): ${brief(await res.text())}`);
   const bundle = (await res.json()) as SiteBundle;
   const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));

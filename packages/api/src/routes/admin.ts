@@ -3,8 +3,11 @@
  * token (`Authorization: Bearer <CLOUDHAL_DEPLOY_TOKEN>`), not a user session: they exist before
  * any user does and move whole sites.
  *
- * - `GET  /api/admin/sites/:siteId/bundle` → SiteBundle (export)
- * - `PUT  /api/admin/sites/:siteId/bundle?mode=bootstrap|replace` ← SiteBundle (import)
+ * - `GET  /api/admin/features` → `{features: {bundles}}`: the site bundle formats this server reads
+ *   and writes (RFC-0059 §5.3); `cloudhal push`/`pull` use `@2` only when it is listed
+ * - `GET  /api/admin/sites/:siteId/bundle[?format=cloudhal.site-bundle@2]` → SiteBundle (export;
+ *   `@1` unless `format` asks for another listed one)
+ * - `PUT  /api/admin/sites/:siteId/bundle?mode=bootstrap|replace` ← SiteBundle `@1` or `@2` (import)
  * - `PUT  /api/admin/sites/:siteId/domains` ← {primary} — the custom domain `cloudhal deploy` just
  *   routed becomes the site's primary hostname (used for preview links); others stay secondary
  * - `POST /api/admin/owner` ← {email} → {from, to, name, email} — `cloudhal owner transfer`: the
