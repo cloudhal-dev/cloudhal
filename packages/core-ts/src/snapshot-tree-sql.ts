@@ -127,18 +127,20 @@ export async function loadTree(
  */
 const RECORDS_BYTES = 1024 * 1024;
 
-const INSERT_RECORDS = `INSERT OR IGNORE INTO snapshot_buckets (site_id, hash, body, refs, bytes, created_at)
+const INSERT_RECORDS = `INSERT OR IGNORE INTO snapshot_buckets (site_id, hash, body, refs, bytes, created_at, blobs)
 SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'),
-  json_extract(value, '$[3]'), ?
+  json_extract(value, '$[3]'), ?, json_extract(value, '$[4]')
 FROM json_each(?)`;
 
 /**
  * The statements that store `built`'s new records, each guarded like the snapshot row when `guard`
  * is given (they must not land without it; an orphan is harmless but the sweep's to collect).
+ * Records in `recorded` are inserted with `blobs = 1`: their `bucket_blobs` rows went before them
+ * in the batch (RFC-0059 §4.2, `bucket-blobs.ts`); the others with NULL, for the backfill.
  */
 export function bucketStatements(
   siteId: string,
-  built: Pick<BuiltTree, "writes">,
+  built: Pick<BuiltTree, "writes"> & { readonly recorded?: ReadonlySet<string> | undefined },
   createdAt: string,
   guard?: SqlStatement,
 ): SqlStatement[] {
@@ -155,7 +157,13 @@ export function bucketStatements(
     bytes = 2;
   };
   for (const w of built.writes) {
-    const text = JSON.stringify([w.hash, w.body, w.refs, w.bytes]);
+    const text = JSON.stringify([
+      w.hash,
+      w.body,
+      w.refs,
+      w.bytes,
+      ...(built.recorded?.has(w.hash) ? [1] : []),
+    ]);
     if (bytes + text.length + 1 > RECORDS_BYTES) flush();
     chunk.push(text);
     bytes += text.length + 1;

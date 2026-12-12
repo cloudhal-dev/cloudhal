@@ -54,6 +54,7 @@ export const SITE_TABLES = [
   "entry_refs_state",
   "snapshot_blobs",
   "node_history",
+  "bucket_blobs",
   "snapshot_buckets",
   "snapshot_hash_bytes",
   "media_blobs",
