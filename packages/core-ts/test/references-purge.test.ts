@@ -18,12 +18,13 @@ import { MemoryBlobStore } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { GATES_ENFORCED } from "../src/availability.ts";
-import { type BundleReadOptions, bundleKey, bundleShardCount } from "../src/bundles.ts";
+import type { BundleReadOptions } from "../src/bundles.ts";
 import { type CachePurgeOptions, planCachePurge, type SnapshotReader } from "../src/cache-purge.ts";
 import { nodeCacheTag, siteCacheTag } from "../src/cache-tags.ts";
 import { continueFieldOperation, runFieldOperation } from "../src/fields-operations/index.ts";
 import { canonicalJson, nodeHash } from "../src/hash.ts";
 import { PNG_1X1 } from "../src/media/fixtures.ts";
+import { packReads } from "../src/packs.ts";
 import { sendReleasePurge } from "../src/references/release-purge.ts";
 import { seedStarterSite } from "../src/seed.ts";
 import { type PublishChange, SiteGraphStore } from "../src/store.ts";
@@ -275,7 +276,9 @@ describe("planCachePurge: the referrer closure (RFC-0045 §2)", () => {
     // a release run's `scheduled` snapshot and an approval's manual one have no bundle
     await edit(hall, { title: "Main hall" });
     const manual = await snap("manual");
-    const tags = await tagsOf(await point(manual.id), { maxReads: 20 });
+    // RFC-0059 2a: a pack read is estimated at one per node, up to 256, for each snapshot tried
+    const maxReads = 2 * packReads(manual.nodes.length) + 20;
+    const tags = await tagsOf(await point(manual.id), { maxReads });
     expect(tags.has(node(event))).toBe(true);
     // `to` has none, `from` has one: two bundle attempts, and node reads only for the diff
     expect(counts.bundles).toBe(2);
@@ -381,7 +384,7 @@ describe("planCachePurge: the referrer closure (RFC-0045 §2)", () => {
     await plan(change, { references: false });
     const own = counts.nodes;
     const snapshots = await Promise.all([store.getSnapshot(from), store.getSnapshot(to.id)]);
-    const shards = snapshots.reduce((n, s) => n + bundleShardCount(s as SnapshotV1), 0);
+    const shards = snapshots.reduce((n, s) => n + packReads((s as SnapshotV1).nodes.length), 0);
     expect((await tagsOf(change, { maxReads: own + shards })).has(node(event))).toBe(true);
     expect(counts.nodes).toBe(own);
     const tight = await plan(change, { maxReads: own + shards - 1 });
@@ -390,21 +393,27 @@ describe("planCachePurge: the referrer closure (RFC-0045 §2)", () => {
 
   it("a discarded partial bundle's bytes do not count against the byte budget", async () => {
     const { hall, event } = await world();
-    const from = (await fresh()).publishedSnapshotId as string;
-    const fromSnap = (await store.getSnapshot(from)) as SnapshotV1;
-    const fromBytes = (await store.blobs.get(bundleKey(site.id, from, 0)))?.byteLength ?? 0;
+    const packBytes = async () => {
+      const out = new Map<string, number>();
+      for (const key of await store.blobs.list(`packs/${site.id}/`))
+        out.set(key, (await store.blobs.get(key))?.byteLength ?? 0);
+      return out;
+    };
+    const before = await packBytes();
+    const fromBytes = [...before.values()].reduce((n, b) => n + b, 0);
     await edit(hall, { title: "Great hall" });
     const to = await snap("publish");
-    // `to`'s shard is replaced by a mismatching one: within the budget alone, past it together
-    // with `from`'s, read and then discarded
+    // RFC-0059 2a: \`to\`'s new packs are replaced by mismatching ones. \`to\`'s read (its shared
+    // packs plus the junk) fits the budget alone, and so does \`from\`'s, but not both together.
+    const fresh = [...(await packBytes()).keys()].filter((k) => !before.has(k));
+    expect(fresh.length).toBeGreaterThan(0);
     const junk = JSON.stringify({
       v: 1,
-      snapshotId: "snap_other0001",
-      pad: "x".repeat(Math.floor(fromBytes * 0.6)),
+      bucket: "0",
+      pad: "x".repeat(Math.floor(fromBytes * 0.2)),
     });
-    await store.blobs.put(bundleKey(site.id, to.id, 0), new TextEncoder().encode(junk));
-    expect(bundleShardCount(fromSnap)).toBe(1);
-    const tags = await tagsOf(await point(to.id), { maxBodyBytes: Math.floor(fromBytes * 1.4) });
+    for (const key of fresh) await store.blobs.put(key, new TextEncoder().encode(junk));
+    const tags = await tagsOf(await point(to.id), { maxBodyBytes: Math.floor(fromBytes * 1.5) });
     expect(tags.has(node(event))).toBe(true);
   });
 

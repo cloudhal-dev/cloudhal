@@ -84,7 +84,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "bench:lists": "vitest run -c bench/vitest.config.ts",
+    "bench:lists": "vitest run -c bench/vitest.config.ts bench/entry-list.test.ts",
+    "bench:packs": "vitest run -c bench/vitest.config.ts bench/packs-cold.test.ts",
     "check": "pnpm typecheck && pnpm test"
   },
   "dependencies": {

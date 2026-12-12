@@ -1,6 +1,7 @@
 /**
- * RFC-0010 snapshot bundles: shards of 256 bodies in the snapshot's order, written at publish and
- * read only when every shard matches the snapshot; anything else reads as "no bundle".
+ * RFC-0010 snapshot bundles: shards of 256 bodies in the snapshot's order, read only when every
+ * shard matches the snapshot; anything else reads as "no bundle". Since RFC-0059 2a (#674) the
+ * store writes render packs instead, and `readSnapshotBundle` reads them first.
  */
 import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import { MemoryBlobStore } from "@cloudhal/storage";
@@ -87,7 +88,7 @@ describe("snapshot bundles", () => {
     expect(() => bundleKey("site_ok123456", "snap_ok123456", -1)).toThrow(/invalid bundle key/);
   });
 
-  it("a publish snapshot writes its bundle; other snapshots do not", async () => {
+  it("a publish snapshot writes its packs, never a bundle; other snapshots do not", async () => {
     const sql = await BetterSqlite3Driver.open(":memory:");
     const blobs = new MemoryBlobStore();
     const store = new SiteGraphStore({ sql, blobs });
@@ -98,9 +99,11 @@ describe("snapshot bundles", () => {
     const published = await store.createSnapshot(site.id, { actor: ACTOR, reason: "publish" });
     const bundle = await store.readSnapshotBundle(published);
     expect(bundle?.size).toBe(published.nodes.length);
+    expect(await blobs.list("bundles/")).toEqual([]);
+    expect((await blobs.list("packs/")).length).toBeGreaterThan(0);
     for (const ref of published.nodes)
       expect(bundle?.get(ref.hash)).toEqual(await store.readSnapshotNode(ref));
-    // written later for any snapshot (the read-through path), from nodes/<hash>.json
+    // written later for any snapshot (the deprecated alias writes packs), from nodes/<hash>.json
     await store.writeSnapshotBundle(manual);
     expect((await store.readSnapshotBundle(manual))?.size).toBe(manual.nodes.length);
   });

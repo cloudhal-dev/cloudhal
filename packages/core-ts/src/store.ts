@@ -36,7 +36,7 @@ import {
 } from "./assets.ts";
 import { checkAvailability, type GateSupport, sameAvailability } from "./availability.ts";
 import { type BlockRegistry, createBlockRegistry, type PropsSchema } from "./blocks.ts";
-import { type BundleReadOptions, readSnapshotBundle, writeSnapshotBundle } from "./bundles.ts";
+import type { BundleReadOptions } from "./bundles.ts";
 import { type CachePurgeOptions, type CachePurgePlan, planCachePurge } from "./cache-purge.ts";
 import type { CollectionInfo } from "./collections.ts";
 import { addedCorrections, type CorrectionInput } from "./corrections.ts";
@@ -58,6 +58,7 @@ import { MenuEngine } from "./menu-store.ts";
 import type { Resolution } from "./names.ts";
 import { type Cond, casBatch, casRun, mapUniqueViolation, type Row } from "./node-sql.ts";
 import type { Creatable, NodeKind, SiteNode } from "./nodes.ts";
+import * as packs from "./packs-snapshot.ts";
 import { PageProposals } from "./page-proposals/store.ts";
 import { BodyProposals } from "./proposals.ts";
 import type { RedirectMatch } from "./redirects.ts";
@@ -945,27 +946,25 @@ export class SiteGraphStore {
     return this.#snapshots.create(siteId, input);
   }
 
-  /** Bodies by node hash from `snapshot`'s bundle, or undefined (RFC-0010; budgets: RFC-0045). */
+  /** Bodies by hash: complete packs (RFC-0059 2a), else the old bundle (RFC-0010), else undefined. */
   readSnapshotBundle(snapshot: SnapshotV1, options?: BundleReadOptions) {
-    return readSnapshotBundle(this.#blobs, snapshot, options);
+    return packs.readPacksOrBundle({ sql: this.#sql, blobs: this.#blobs }, snapshot, options);
   }
 
-  /**
-   * Writes `snapshot`'s bundle (RFC-0010). Bodies come from `known` (hash → stored JSON text) or are
-   * read from `nodes/<hash>.json`.
-   */
-  async writeSnapshotBundle(
-    snapshot: SnapshotV1,
-    known: ReadonlyMap<string, string> = new Map(),
-  ): Promise<void> {
-    const decoder = new TextDecoder();
-    await writeSnapshotBundle(this.#blobs, snapshot, async (ref) => {
-      const text = known.get(ref.hash);
-      if (text !== undefined) return text;
-      const bytes = await this.#blobs.get(`nodes/${ref.hash}.json`);
-      if (!bytes) throw new NotFoundError("blob", ref.hash);
-      return decoder.decode(bytes);
-    });
+  /** RFC-0059 2a: the snapshot's render packs (`packs-snapshot.ts`); `legacy` without a tree. */
+  readSnapshotPacks(snapshot: packs.PackSnapshot, options?: packs.PackReadOptions) {
+    return packs.readSnapshotPacks({ sql: this.#sql, blobs: this.#blobs }, snapshot, options);
+  }
+
+  /** Writes the render packs `options` selects (every leaf by default); returns how many. */
+  writeSnapshotPacks(snapshot: packs.PackSnapshot, options?: packs.PackWriteOptions) {
+    return packs.writeSnapshotPacks({ sql: this.#sql, blobs: this.#blobs }, snapshot, options);
+  }
+
+  /** @deprecated RFC-0059 2a: writes the packs of the leaves the published snapshot lacks. */
+  async writeSnapshotBundle(snapshot: SnapshotV1, ...args: packs.PackBundleArgs) {
+    const live = (await this.getSite(snapshot.siteId))?.publishedSnapshotId;
+    await packs.writeBundleAlias({ sql: this.#sql, blobs: this.#blobs }, snapshot, live, args);
   }
 
   /** The whole snapshot, refs included; `snapshotRefs` has the narrower reads. */

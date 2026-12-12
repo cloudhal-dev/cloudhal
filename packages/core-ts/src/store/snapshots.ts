@@ -141,7 +141,7 @@ export class SnapshotEngine {
     // failing to write it never fails the snapshot (the site Worker writes it on first render).
     if (input.reason === "publish") {
       const bodies = new Map(rows.map((r) => [r.hash, bodyOf(r)]));
-      await this.#ctx.graph.writeSnapshotBundle(snapshot, bodies).catch(() => {});
+      await this.#ctx.graph.writeSnapshotBundle(snapshot, bodies, tree?.loaded).catch(() => {});
     }
     return snapshot;
   }

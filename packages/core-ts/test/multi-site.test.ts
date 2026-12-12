@@ -128,7 +128,9 @@ describe("deleteSiteData (RFC-0034 §2)", () => {
     await blobs.put(mediaBlobKey(gone.id, sha), new Uint8Array([1]));
     await blobs.put(mediaBlobKey(keep.id, sha), new Uint8Array([2]));
 
+    expect((await blobs.list(`packs/${gone.id}/`)).length).toBeGreaterThan(0);
     const r = await deleteSiteData({ sql, blobs }, gone.id);
+    expect(await blobs.list(`packs/${gone.id}/`)).toEqual([]);
     expect(r.rows).toBeGreaterThan(0);
     expect(r.objects).toBeGreaterThanOrEqual(1);
     expect(await store.getSite(gone.id)).toBeUndefined();
