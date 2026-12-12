@@ -205,7 +205,7 @@ export async function skipReason(sql: SqlDriver, siteId: string): Promise<string
 
 /**
  * Why media is not collected, or undefined (#769). Buckets are a snapshot's only media root once
- * `snapshot_blobs` is gone, so on top of `skipReason` a snapshot whose tree could not be built
+ * `snapshot_blobs` is no longer read, so on top of `skipReason` a snapshot whose tree could not be built
  * (`root = 'invalid'`, migration 0049's partial index) holds the site's media back. Only media:
  * nothing else the sweep removes depends on such a row. One read.
  */

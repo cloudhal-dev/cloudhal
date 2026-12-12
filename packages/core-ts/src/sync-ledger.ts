@@ -3,7 +3,7 @@
  * write (`prepareImport`), so applying them cannot fail on the bundle's data: a `stored` row for
  * each listed content and a `purged` row for each takedown (`listedMedia` checked every field).
  * The bundle's snapshots hold their media through their buckets (`bucket_blobs`, recorded by the
- * `snapshots.blobs` job; `snapshot_blobs` is gone since RFC-0059 3a-E, #769). Worker-safe.
+ * `snapshots.blobs` job; nothing writes `snapshot_blobs` since RFC-0059 3a-E, #769). Worker-safe.
  */
 import type { SqlStatement } from "@cloudhal/storage";
 import type { BundleMedia, BundlePurge, SiteBundleV1 } from "./sync-bundle.ts";

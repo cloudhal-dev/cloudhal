@@ -11,7 +11,7 @@
  *   state but `published`, `failed` and `canceled` counts, since `conflict` can be re-pinned and
  *   `missed`/`expired` run again on "Publish now" (over-retention is safe).
  *
- * Buckets are a snapshot's only media root since 3a-E dropped `snapshot_blobs` (#769), so a site
+ * Buckets are a snapshot's only media root since 3a-E stopped reading `snapshot_blobs` (#769), so a site
  * whose roots are incomplete is not collected at all (`mediaSkipReason`): a snapshot without a
  * tree, one whose tree could not be built (`root = 'invalid'`), or a bucket whose `bucket_blobs`
  * rows the `snapshots.blobs` job has not recorded yet. The result says why (`skipped`).

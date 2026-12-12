@@ -90,7 +90,6 @@ describe("migrate", () => {
       "0046_bucket_blobs",
       "0047_gc",
       "0049_snapshot_inline_nodes",
-      "0050_drop_snapshot_blobs",
     ]);
     expect((await migrate(driver, migrations)).applied).toEqual([]);
     expect(await appliedMigrations(driver)).toEqual([
@@ -142,7 +141,6 @@ describe("migrate", () => {
       "0046_bucket_blobs",
       "0047_gc",
       "0049_snapshot_inline_nodes",
-      "0050_drop_snapshot_blobs",
     ]);
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -232,6 +230,7 @@ describe("migrate", () => {
       "site_hosts",
       "site_members",
       "site_workers",
+      "snapshot_blobs",
       "snapshot_buckets",
       "snapshot_hash_bytes",
       "snapshots",
@@ -294,7 +293,6 @@ describe("migrate", () => {
       "0046_bucket_blobs",
       "0047_gc",
       "0049_snapshot_inline_nodes",
-      "0050_drop_snapshot_blobs",
     ]);
     expect(await appliedMigrations(driver)).toEqual([
       "0001_init",
@@ -345,7 +343,6 @@ describe("migrate", () => {
       "0046_bucket_blobs",
       "0047_gc",
       "0049_snapshot_inline_nodes",
-      "0050_drop_snapshot_blobs",
     ]);
     await h.dispose();
   });
@@ -403,7 +400,6 @@ describe("migrate", () => {
       "0046_bucket_blobs",
       "0047_gc",
       "0049_snapshot_inline_nodes",
-      "0050_drop_snapshot_blobs",
     ]);
     const ok = await driver.get("SELECT name FROM sqlite_master WHERE name = 'ok'");
     expect(ok).toBeUndefined();
@@ -656,26 +652,6 @@ describe("0049_snapshot_inline_nodes (RFC-0059 §6, #685)", () => {
       );
       expect(plan.map((p) => p.detail).join(" ")).toContain(index);
     }
-    await driver.close();
-  });
-});
-
-describe("0050_drop_snapshot_blobs (RFC-0059 3a-E, #769)", () => {
-  it("drops the table and its index, rows and all", async () => {
-    const driver = await BetterSqlite3Driver.open(":memory:");
-    await migrate(
-      driver,
-      migrations.filter((m) => m.name < "0050_drop_snapshot_blobs"),
-    );
-    await driver.run(
-      "INSERT INTO snapshot_blobs (snapshot_id, site_id, sha256) VALUES ('snap_1', 'site_mig000001', ?)",
-      ["a".repeat(64)],
-    );
-    await migrate(driver, migrations);
-    const left = await driver.all<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE name LIKE 'snapshot_blobs%'",
-    );
-    expect(left).toEqual([]);
     await driver.close();
   });
 });

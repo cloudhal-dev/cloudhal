@@ -55,6 +55,7 @@ export const SITE_TABLES = [
   "asset_refs",
   "entry_refs",
   "entry_refs_state",
+  "snapshot_blobs",
   "node_history",
   "gc_objects",
   "gc_state",
