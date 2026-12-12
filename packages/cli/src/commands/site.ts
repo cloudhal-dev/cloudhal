@@ -43,6 +43,9 @@ export interface CreateSiteInput {
   readonly from?: string;
 }
 
+/** `site delete --remote` calls one run makes before it asks to be run again (5,000 objects each). */
+const MAX_DELETE_CALLS = 400;
+
 async function remote<T>(options: SiteCliOptions, p: string, init: RequestInit = {}): Promise<T> {
   const { adminUrl, token, fetch: f } = await deployment(options);
   const res = await f(new URL(p, adminUrl), {
@@ -136,11 +139,24 @@ export async function deleteSite(
     throw new Error(
       `${siteId} is this project's site (cloudhal.json); its site Worker serves it, so it is not deleted from here`,
     );
-  if (options.remote)
-    return remote(options, `/api/admin/sites/${encodeURIComponent(siteId)}`, {
-      method: "DELETE",
-      body: JSON.stringify({ confirm }),
-    });
+  if (options.remote) {
+    // The deployment deletes a site's objects in parts (`more`, 202); repeat until it is gone.
+    let rows = 0;
+    let objects = 0;
+    for (let call = 0; call < MAX_DELETE_CALLS; call++) {
+      const r = await remote<{ rows: number; objects: number; more?: true }>(
+        options,
+        `/api/admin/sites/${encodeURIComponent(siteId)}`,
+        { method: "DELETE", body: JSON.stringify({ confirm }) },
+      );
+      rows += r.rows;
+      objects += r.objects;
+      if (!r.more) return { rows, objects };
+    }
+    throw new Error(
+      `${siteId}: ${objects} objects deleted, more remain; run the command again to go on`,
+    );
+  }
   return withLocal(options.projectDir, async (l) => {
     const site = await l.store.getSite(siteId);
     if (!site) throw new Error(`no site ${siteId}`);

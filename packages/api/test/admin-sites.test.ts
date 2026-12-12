@@ -20,7 +20,7 @@ async function setup() {
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  return { store, first, call };
+  return { store, blobs, first, call };
 }
 
 describe("admin sites endpoints", () => {
@@ -73,6 +73,23 @@ describe("admin sites endpoints", () => {
     expect(
       (await call("DELETE", `/api/admin/sites/${first.id}`, { confirm: "english" })).status,
     ).toBe(409);
+  });
+});
+
+describe("admin site deletion in parts (RFC-0059 3a-D)", () => {
+  it("answers 202 with more while objects remain, touching no row, then deletes the site", async () => {
+    const { store, blobs, call } = await setup();
+    const site = await seedStarterSite(store, { name: "Big", slug: "big" });
+    for (let i = 0; i < 5001; i++)
+      await blobs.put(`media/${site.id}/${String(i).padStart(64, "0")}`, new Uint8Array([1]));
+    const first = await call("DELETE", `/api/admin/sites/${site.id}`, { confirm: "big" });
+    expect(first.status).toBe(202);
+    expect(await first.json()).toMatchObject({ siteId: site.id, rows: 0, more: true });
+    expect(await store.getSite(site.id)).toBeDefined();
+    const second = await call("DELETE", `/api/admin/sites/${site.id}`, { confirm: "big" });
+    expect(second.status).toBe(200);
+    expect(await store.getSite(site.id)).toBeUndefined();
+    expect(await blobs.list(`media/${site.id}/`)).toEqual([]);
   });
 });
 
