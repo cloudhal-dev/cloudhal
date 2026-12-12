@@ -106,6 +106,7 @@ export async function deleteSiteData(
   let objects = await deletePrefix(to.blobs, `media/${siteId}/`);
   objects += await deletePrefix(to.blobs, `bundles/${siteId}/`);
   objects += await deletePrefix(to.blobs, `packs/${siteId}/`);
+  objects += await deletePrefix(to.blobs, `index/${siteId}/`);
   let rows = 0;
   for (const table of SITE_TABLES)
     rows +=

@@ -4,6 +4,7 @@
  * corrections (RFC-0019 §2). Worker-safe.
  */
 import type { ContentEntry, Correction } from "@cloudhal/core-contracts";
+import { recordOf } from "./lazy-entries.ts";
 import { htmlText, renderBody, renderInlineMarkdown } from "./markdown.ts";
 import { renderedHeadings } from "./text-scan.ts";
 
@@ -41,6 +42,19 @@ export function readingMinutes(html: string, wordsPerMinute = READING_SPEED): nu
   let seconds = (words / Math.max(1, wordsPerMinute)) * 60;
   for (let i = 0; i < images; i++) seconds += Math.max(12 - i, 3);
   return Math.max(1, Math.round(seconds / 60));
+}
+
+/**
+ * An entry's reading time for a list card (RFC-0059 §3): a lazy snapshot's listed entries carry it
+ * in their index record (counted from the body source, so it can differ slightly from the HTML
+ * count); any other entry is counted from its rendered body.
+ */
+export function entryReadingMinutes(
+  entry: Pick<ContentEntry, "body">,
+  wordsPerMinute = READING_SPEED,
+): number {
+  const record = recordOf(entry as ContentEntry);
+  return record ? record.minutes : readingMinutes(renderBody(entry.body), wordsPerMinute);
 }
 
 /**

@@ -67,6 +67,7 @@ export {
   type FieldEntryListQuery,
   queryContentEntries,
 } from "./entry-query.ts";
+export * from "./entry-record.ts";
 export * from "./errors.ts";
 export { advancesDerivedGate, expiringEntries, type GateSide } from "./expiring-entries.ts";
 export * from "./fields-operations/index.ts";
@@ -119,6 +120,9 @@ export * from "./names.ts";
 export * from "./node-history.ts";
 export * from "./node-revert.ts";
 export * from "./packs.ts";
+export * from "./packs-bodies.ts";
+export * from "./packs-index.ts";
+export * from "./packs-index-snapshot.ts";
 export * from "./packs-snapshot.ts";
 export * from "./page-proposals/index.ts";
 export * from "./permalinks.ts";

@@ -179,6 +179,11 @@ describe("render packs in the renderer", () => {
 
     const live = await resolver.resolve(new Request("https://site.example/"));
     expect(live).toMatchObject({ kind: "published", snapshotId: history.id });
+    // RFC-0059 2b: resolving loads nothing (health, media and `search.json` need no load); the
+    // write-back starts when a render's load ends.
+    expect(tasks).toHaveLength(0);
+    if (live.kind !== "published") throw new Error("not published");
+    await live.source.pages();
     expect(tasks).toHaveLength(1);
     await Promise.all(tasks);
     expect((await store.readSnapshotBundle(history))?.size).toBe(history.nodes.length);

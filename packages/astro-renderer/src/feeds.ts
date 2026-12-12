@@ -68,6 +68,21 @@ function itemCategories(entry: ContentEntry, index: TaxonomyIndex | undefined): 
   return [...new Set([...names, ...shown.keywords])];
 }
 
+/**
+ * The entries a feed draws (published, in `feed` collections, the newest `FEED_LIMIT`) with their
+ * bodies: a lazy snapshot lists records (RFC-0059 2b), so the routes read these before `rssXml`.
+ */
+export async function feedEntries(
+  source: { entryBodies?(entries: readonly ContentEntry[]): Promise<ContentEntry[]> },
+  site: Site,
+  entries: ContentEntry[],
+): Promise<ContentEntry[]> {
+  const items = published(entries)
+    .filter((e) => collectionSettings(site, e.collection).feed)
+    .slice(0, FEED_LIMIT);
+  return source.entryBodies ? source.entryBodies(items) : items;
+}
+
 /** RSS 2.0 with full content (`content:encoded`), as feed readers and Ghost/WordPress readers expect. */
 export function rssXml(options: FeedOptions): string {
   const { site, origin } = options;

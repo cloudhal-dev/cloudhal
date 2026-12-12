@@ -11,6 +11,9 @@
  *   G means every pack is written again.
  * - G and the size it was picked at live in a small pointer, `packs/<siteId>/groups.json`, which a
  *   reader fetches beside its D1 read of the tree (no extra D1 read, no extra round).
+ * - RFC-0059 2b (#675): the same pointer holds the index packs' own count Gᵢ and the size it was
+ *   picked at, as `index: {g, bytes}` (`packs-index.ts`); still `v: 1`, and readers without it
+ *   ignore it.
  */
 import type { BlobStore } from "@cloudhal/storage";
 import { sha256Hex } from "./hash.ts";
@@ -37,10 +40,15 @@ export interface PackGroup {
   readonly leaves: readonly PackLeaf[];
 }
 
-/** The site's cut: G, and the total body bytes G was picked at. */
-export interface PackLayout {
+/** A count of groups and the bytes it was picked at. */
+export interface GroupCut {
   readonly g: number;
   readonly bytes: number;
+}
+
+/** The site's cut: G, the total body bytes G was picked at, and the index packs' cut (2b). */
+export interface PackLayout extends GroupCut {
+  readonly index?: GroupCut | undefined;
 }
 
 const ID = /^[a-z]+_[A-Za-z0-9]{6,32}$/;
@@ -78,14 +86,30 @@ export async function packGroups(leaves: readonly PackLeaf[], g: number): Promis
   );
 }
 
-/** The layout a publish keeps or moves to for `bytes`; `moved` when the pointer must be written. */
+/** Whether `bytes` stays within [0.5×, 2×] of the size `cut` was picked at. */
+const holds = (cut: GroupCut, bytes: number): boolean =>
+  bytes >= cut.bytes / 2 && bytes <= cut.bytes * 2;
+
+/**
+ * The layout a publish keeps or moves to for `bytes`; `moved` when the pointer must be written.
+ * The index cut is kept as it is (`nextIndexCut` moves it).
+ */
 export function nextLayout(
   current: PackLayout | undefined,
   bytes: number,
 ): { layout: PackLayout; moved: boolean } {
-  if (current && bytes >= current.bytes / 2 && bytes <= current.bytes * 2)
-    return { layout: current, moved: false };
-  return { layout: { g: groupCount(bytes), bytes }, moved: true };
+  if (current && holds(current, bytes)) return { layout: current, moved: false };
+  const index = current?.index;
+  return { layout: { g: groupCount(bytes), bytes, ...(index ? { index } : {}) }, moved: true };
+}
+
+/** The index cut a publish keeps or moves to for `bytes` of index (the same hysteresis). */
+export function nextIndexCut(
+  current: GroupCut | undefined,
+  bytes: number,
+): { cut: GroupCut; moved: boolean } {
+  if (current && holds(current, bytes)) return { cut: current, moved: false };
+  return { cut: { g: groupCount(bytes), bytes }, moved: true };
 }
 
 /** Where the site's layout pointer lives. */
@@ -101,7 +125,13 @@ const isGroupCount = (g: unknown): g is number =>
   g <= MAX_PACK_GROUPS &&
   (g & (g - 1)) === 0;
 
-/** The site's layout pointer; undefined when absent or unreadable. */
+const isCut = (c: unknown): c is GroupCut =>
+  typeof c === "object" &&
+  c !== null &&
+  isGroupCount((c as GroupCut).g) &&
+  typeof (c as GroupCut).bytes === "number";
+
+/** The site's layout pointer; undefined when absent or unreadable (a bad `index` is dropped). */
 export async function readLayout(
   blobs: BlobStore,
   siteId: string,
@@ -110,9 +140,11 @@ export async function readLayout(
     const bytes = await blobs.get(layoutKey(siteId));
     if (!bytes) return undefined;
     const parsed = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
-    return parsed.v === 1 && isGroupCount(parsed.g) && typeof parsed.bytes === "number"
-      ? { g: parsed.g, bytes: parsed.bytes }
+    if (parsed.v !== 1 || !isCut(parsed)) return undefined;
+    const index = isCut(parsed.index)
+      ? { g: parsed.index.g, bytes: parsed.index.bytes }
       : undefined;
+    return { g: parsed.g, bytes: parsed.bytes, ...(index ? { index } : {}) };
   } catch {
     return undefined;
   }
@@ -123,7 +155,13 @@ export async function writeLayout(
   siteId: string,
   layout: PackLayout,
 ): Promise<void> {
-  const text = JSON.stringify({ v: 1, g: layout.g, bytes: layout.bytes });
+  const index = layout.index && { g: layout.index.g, bytes: layout.index.bytes };
+  const text = JSON.stringify({
+    v: 1,
+    g: layout.g,
+    bytes: layout.bytes,
+    ...(index ? { index } : {}),
+  });
   await blobs.put(layoutKey(siteId), new TextEncoder().encode(text), {
     contentType: "application/json",
   });

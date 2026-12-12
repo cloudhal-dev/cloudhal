@@ -16,10 +16,18 @@ import type { NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
 import { type BundleReadOptions, readSnapshotBundle } from "./bundles.ts";
 import { NotFoundError } from "./errors.ts";
-import { PACK_KINDS, type PackRead, type PackSource, readPacks, writePacks } from "./packs.ts";
+import {
+  PACK_KINDS,
+  type PackCache,
+  type PackRead,
+  type PackSource,
+  readPacks,
+  writePacks,
+} from "./packs.ts";
 import {
   groupCount,
   nextLayout,
+  type PackGroup,
   type PackLayout,
   type PackLeaf,
   packGroups,
@@ -44,6 +52,11 @@ export interface PackReadOptions extends BundleReadOptions {
    * `keep` (their leaves stay in `missing`).
    */
   readonly fill?: boolean | undefined;
+  /** The snapshot's leaves and layout pointer, when the caller read them already (2b, #675). */
+  readonly leaves?: readonly PackLeaf[] | undefined;
+  readonly layout?: PackLayout | undefined;
+  /** The isolate's cache by default; a rebuild passes one that keeps nothing. */
+  readonly cache?: PackCache | undefined;
 }
 
 export interface PackWriteOptions {
@@ -77,15 +90,19 @@ export async function snapshotLeaves(
   return leaves.map(([key, hash, count, bytes]) => ({ key, hash, count, bytes }));
 }
 
-const totalBytes = (leaves: readonly PackLeaf[]): number => leaves.reduce((n, l) => n + l.bytes, 0);
+export const leafBytes = (leaves: readonly PackLeaf[]): number =>
+  leaves.reduce((n, l) => n + l.bytes, 0);
 
-interface Sources {
+export interface PackSources {
   readonly manifest: Manifest;
   /** Leaves in key order, with their refs. */
   readonly leaves: readonly (PackLeaf & { readonly refs: readonly TreeRef[] })[];
 }
 
-function sourcesOf(tree: LoadedTree, keys: ReadonlySet<string> | undefined): Sources {
+export function packSourcesOf(
+  tree: LoadedTree,
+  keys: ReadonlySet<string> | undefined,
+): PackSources {
   const leaves: (PackLeaf & { refs: readonly TreeRef[] })[] = [];
   for (const [key, refs] of tree.leaves) {
     const hash = tree.leafHashes.get(key);
@@ -96,35 +113,40 @@ function sourcesOf(tree: LoadedTree, keys: ReadonlySet<string> | undefined): Sou
 }
 
 /** The leaves under `keys` (every leaf without), refs included; undefined without a tree. */
-async function leafSources(
+export async function snapshotLeafSources(
   sql: SqlDriver,
   id: string,
   keys: ReadonlySet<string> | undefined,
-): Promise<Sources | undefined> {
+): Promise<PackSources | undefined> {
   const stored = await storedTree(sql, id);
   if (stored?.kind !== "tree") return undefined;
   const tops = keys && new Set([...keys].map((k) => k.slice(0, 2)));
   const keep = tops ? (k: string) => tops.has(k) : undefined;
-  return sourcesOf(await loadTree(sql, stored.siteId, stored.manifest, keep), keys);
+  return packSourcesOf(await loadTree(sql, stored.siteId, stored.manifest, keep), keys);
 }
 
-/** The bodies of `leaves`' loaded kinds, node by node (`readSnapshotBundle`'s `only`). */
-async function fillLeaves(
+/** The bodies of `leaves`' loaded kinds, node by node (`readSnapshotBundle`'s `only`), and their refs. */
+export async function fillPackLeaves(
   ctx: PackContext,
   snapshot: PackSnapshot,
   leaves: readonly PackLeaf[],
   options: BundleReadOptions,
-): Promise<Map<string, unknown> | undefined> {
-  const sources = await leafSources(ctx.sql, snapshot.id, new Set(leaves.map((l) => l.key)));
+): Promise<{ bodies: Map<string, unknown>; refs: NodeRef[] }> {
+  const sources = await snapshotLeafSources(
+    ctx.sql,
+    snapshot.id,
+    new Set(leaves.map((l) => l.key)),
+  );
   const only: NodeRef[] = (sources?.leaves ?? []).flatMap((s) =>
     s.refs.filter((r) => PACK_KINDS.has(r[1])).map(toNodeRef),
   );
   // `only` reads node by node and ignores the snapshot; the node budget was checked already.
-  return readSnapshotBundle(ctx.blobs, snapshot as SnapshotV1, {
+  const bodies = await readSnapshotBundle(ctx.blobs, snapshot as SnapshotV1, {
     ...options,
     maxNodes: undefined,
     only,
   });
+  return { bodies: bodies ?? new Map(), refs: only };
 }
 
 /**
@@ -137,18 +159,21 @@ export async function readSnapshotPacks(
   options: PackReadOptions = {},
 ): Promise<PackRead | "legacy"> {
   // The pointer is read beside the tree, so it costs no round of its own.
-  const [leaves, layout] = await Promise.all([
-    snapshotLeaves(ctx.sql, snapshot.id),
-    readLayout(ctx.blobs, snapshot.siteId),
-  ]);
+  const [leaves, layout] = options.leaves
+    ? [options.leaves, options.layout]
+    : await Promise.all([
+        snapshotLeaves(ctx.sql, snapshot.id),
+        readLayout(ctx.blobs, snapshot.siteId),
+      ]);
   if (!Array.isArray(leaves)) return "legacy";
-  const g = layout?.g ?? groupCount(totalBytes(leaves));
+  const g = layout?.g ?? groupCount(leafBytes(leaves));
   const spent = options.spent ?? { bytes: 0 };
   const groups = await packGroups(leaves, g);
   const read = await readPacks(ctx.blobs, snapshot.siteId, groups, { ...options, spent });
   if (!options.fill || read.missing.length === 0) return read;
-  const rest = await fillLeaves(ctx, snapshot, read.missing, { ...options, spent });
-  for (const [hash, body] of rest ?? []) read.bodies.set(hash, body);
+  const rest = await fillPackLeaves(ctx, snapshot, read.missing, { ...options, spent });
+  for (const [hash, body] of rest.bodies) read.bodies.set(hash, body);
+  read.refs.push(...rest.refs);
   return read;
 }
 
@@ -186,10 +211,38 @@ async function layoutFor(
 }
 
 /** The pack ids of snapshot `id` under `g` groups (none for a row without a tree). */
-async function groupIds(sql: SqlDriver, id: string, g: number): Promise<Set<string>> {
+export async function snapshotGroupIds(
+  sql: SqlDriver,
+  id: string,
+  g: number,
+): Promise<Set<string>> {
   const leaves = await snapshotLeaves(sql, id);
   if (!Array.isArray(leaves)) return new Set();
   return new Set((await packGroups(leaves, g)).map((group) => group.id));
+}
+
+/** A node's stored body text: from `known` (the bodies a publish has at hand), else its blob. */
+export function storedText(
+  ctx: PackContext,
+  known: ReadonlyMap<string, string> | undefined,
+): (ref: NodeRef) => Promise<string> {
+  const decoder = new TextDecoder();
+  return async (ref) => {
+    const text = known?.get(ref.hash);
+    if (text !== undefined) return text;
+    const blob = await ctx.blobs.get(`nodes/${ref.hash}.json`);
+    if (!blob) throw new NotFoundError("blob", ref.hash);
+    return decoder.decode(blob);
+  };
+}
+
+/** Pack groups as `PackSource`s, each leaf with its refs from `sources`. */
+export function groupSources(sources: PackSources, groups: readonly PackGroup[]): PackSource[] {
+  const refsOf = new Map(sources.leaves.map((l) => [l.hash, l.refs]));
+  return groups.map((group) => ({
+    id: group.id,
+    leaves: group.leaves.map((l) => ({ hash: l.hash, refs: refsOf.get(l.hash) ?? [] })),
+  }));
 }
 
 /**
@@ -204,31 +257,26 @@ export async function writeSnapshotPacks(
 ): Promise<number> {
   const keys = options.keys && new Set(options.keys);
   const sources = options.loaded
-    ? sourcesOf(options.loaded, keys)
-    : await leafSources(ctx.sql, snapshot.id, keys);
+    ? packSourcesOf(options.loaded, keys)
+    : await snapshotLeafSources(ctx.sql, snapshot.id, keys);
   if (!sources) return 0;
   const bytes = sources.manifest.buckets.reduce((n, e) => n + e[3], 0);
   const plan = await layoutFor(ctx, snapshot.siteId, bytes, options.relayout === true);
   const held =
     options.since && !plan.regrouped
-      ? await groupIds(ctx.sql, options.since, plan.layout.g)
+      ? await snapshotGroupIds(ctx.sql, options.since, plan.layout.g)
       : new Set<string>();
-  const refsOf = new Map(sources.leaves.map((l) => [l.hash, l.refs]));
-  const todo: PackSource[] = (await packGroups(sources.leaves, plan.layout.g))
-    .filter((group) => !held.has(group.id))
-    .map((group) => ({
-      id: group.id,
-      leaves: group.leaves.map((l) => ({ hash: l.hash, refs: refsOf.get(l.hash) ?? [] })),
-    }));
-  const decoder = new TextDecoder();
-  const known = options.known ?? new Map<string, string>();
-  const written = await writePacks(ctx.blobs, snapshot.siteId, todo, async (ref) => {
-    const text = known.get(ref.hash);
-    if (text !== undefined) return text;
-    const blob = await ctx.blobs.get(`nodes/${ref.hash}.json`);
-    if (!blob) throw new NotFoundError("blob", ref.hash);
-    return decoder.decode(blob);
-  });
+  const groups = await packGroups(sources.leaves, plan.layout.g);
+  const todo = groupSources(
+    sources,
+    groups.filter((group) => !held.has(group.id)),
+  );
+  const written = await writePacks(
+    ctx.blobs,
+    snapshot.siteId,
+    todo,
+    storedText(ctx, options.known),
+  );
   if (plan.moved) await writeLayout(ctx.blobs, snapshot.siteId, plan.layout);
   return written;
 }

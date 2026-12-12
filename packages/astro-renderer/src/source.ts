@@ -2,25 +2,24 @@ import type {
   Asset,
   ContentEntry,
   Menu,
-  NodeRef,
   Page,
   Redirect,
   Site,
-  SnapshotV1,
   Taxonomy,
   Term,
 } from "@cloudhal/core-contracts";
-import type { RedirectMatch, SearchKind, SearchResults, SiteGraphStore } from "@cloudhal/core-ts";
-import { BundleBudgetError, matchRedirect, PACK_KINDS, redirectLocale } from "@cloudhal/core-ts";
-import { hasGates, inheritedGate, isAvailable, nextInstant } from "@cloudhal/core-ts/availability";
-import {
-  type ConversionEntries,
-  type DerivedGate,
-  derivedGates,
-  type ResolvedFields,
-} from "@cloudhal/core-ts/fields";
+import type {
+  EdgeBodyCache,
+  RedirectMatch,
+  SearchKind,
+  SearchResults,
+  SiteGraphStore,
+  SnapshotHeader,
+} from "@cloudhal/core-ts";
+import { bodyReads, matchRedirect, readBodies, redirectLocale } from "@cloudhal/core-ts";
+import { isAvailable, nextInstant } from "@cloudhal/core-ts/availability";
+import type { ConversionEntries, ResolvedFields } from "@cloudhal/core-ts/fields";
 import { matches } from "@cloudhal/core-ts/filter";
-import { assetRefsOf } from "@cloudhal/core-ts/media";
 import {
   evaluateEntryQuery,
   type FieldEntryQuery,
@@ -28,13 +27,22 @@ import {
   rememberList,
   withHopMembers,
 } from "./entry-query.ts";
-import { gateIndex, splitEntries } from "./entry-views.ts";
+import { splitEntries } from "./entry-views.ts";
 import { type EntryFieldsOptions, entryFields, type RenderedFields } from "./fields.ts";
-import { type LoadBudget, tooLarge } from "./load-budget.ts";
+import { fullEntries, queryBodies } from "./lazy-bodies.ts";
+import { recordOf } from "./lazy-entries.ts";
+import type { LoadBudget } from "./load-budget.ts";
 import { type Navigation, type NavigationOptions, navigationFor } from "./navigation.ts";
-import { cachedConversionMaps, conversionMapsOf, siteConverts } from "./reference-conversions.ts";
+import { cachedConversionMaps, conversionMapsOf } from "./reference-conversions.ts";
 import { membersIn, type ReferencedByQuery, ReferenceIndex, referrersIn } from "./references.ts";
-import { byNewest, byPosition, compile, shown, termFilter, visible } from "./source-helpers.ts";
+import {
+  assetGates,
+  buildLoaded,
+  type Loaded,
+  readSnapshotBodies,
+  type SnapshotLike,
+} from "./snapshot-load.ts";
+import { byNewest, byPosition, compile, shown, termFilter } from "./source-helpers.ts";
 
 export { LiveSource } from "./live-source.ts";
 export type { ReferencedByQuery } from "./references.ts";
@@ -155,7 +163,20 @@ export interface GraphSource {
   referencedBy?(groupId: string, q?: ReferencedByQuery): Promise<ContentEntry[]>;
   /** RFC-0045 §7: the entry maps of a running text ↔ reference conversion in a collection. */
   conversionEntries?(collection: string): Promise<ConversionEntries | undefined>;
+  /**
+   * RFC-0059 2b: these entries with their bodies, in the same order. A lazy snapshot lists entries
+   * from its index (empty bodies); a route that draws bodies (the feed's newest items) reads them
+   * here. Other sources return the entries as they are.
+   */
+  entryBodies?(entries: readonly ContentEntry[]): Promise<ContentEntry[]>;
+  /**
+   * RFC-0059 2b: the site node without loading the snapshot (`search.json` needs nothing else).
+   * Optional: `siteOnly(source)` falls back to `site()`.
+   */
+  siteNode?(): Promise<Site>;
 }
+
+export { siteOnly } from "./site-only.ts";
 
 export interface SourceSearchOptions {
   page?: number;
@@ -164,40 +185,6 @@ export interface SourceSearchOptions {
   locale?: string;
   /** RFC-0029: only these kinds (default: all). */
   kinds?: readonly SearchKind[];
-}
-
-/** Everything a snapshot shows before gates are applied; built once per snapshot and isolate. */
-interface Loaded {
-  site: Site;
-  /** Published pages in `Site.pageIds` order and published entries, gates not yet applied. */
-  pages: Page[];
-  entries: ContentEntry[];
-  /** The same published entries (a view keeps them for originals; RFC-0042). */
-  published: ContentEntry[];
-  /** Published entries with a public URL (unlisted ones too); `entries` holds the listed. */
-  reachable: ContentEntry[];
-  /**
-   * RFC-0045 §7: every entry, drafts and archived ones included (`conversionEntries` filters what
-   * matches text itself); kept only while a conversion runs.
-   */
-  current: ContentEntry[];
-  /** Every published entry's derived gate (RFC-0042 §3), computed once per snapshot. */
-  derived: ReadonlyMap<string, DerivedGate>;
-  /** Resolved field values by entry id, filled as queries need them (the snapshot is immutable). */
-  resolved: Map<string, ResolvedFields>;
-  taxonomies: Taxonomy[];
-  terms: Term[];
-  redirects: Redirect[];
-  menus: Menu[];
-  assets: Asset[];
-  /** Assets by id and by 16-hex URL prefix, built once per snapshot (RFC-0004 §7.1). */
-  assetIndex: Map<string, Asset>;
-  /**
-   * The gate index (RFC-0008 §7.4): every instant at which a published page's or entry's gate
-   * changes — derived gates and list-field instants included (RFC-0042) — sorted. Empty for a
-   * site that schedules nothing — then nothing is filtered at all.
-   */
-  gates: number[];
 }
 
 /** What a snapshot shows at one instant (or, for previews, regardless of gates). */
@@ -224,48 +211,52 @@ interface View {
 interface Shared {
   loaded?: Promise<Loaded> | undefined;
   assetGates?: Promise<ReadonlyMap<string, number>>;
-  /** RFC-0059 2a: whether every render pack was there when it loaded, or is being written. */
+  /** RFC-0059 2a: whether every pack was there when it loaded, or is being written. */
   bundle?: "present" | "missing" | "persisting";
-  /** Leaf keys of the groups whose pack was missing (undefined: every one, a failed read). */
-  missingPacks?: readonly string[] | undefined;
+  /** Writes what the load lacked (render packs, or rebuilt index groups); `snapshot-load.ts`. */
+  persist?: (() => Promise<unknown>) | undefined;
+  /** The latest `persistBundle` keeper, used when a load ends with something to write. */
+  defer?: ((task: Promise<unknown>) => void) | undefined;
+  /** Resolved with the site node when the load ends (`loadedSite`). */
+  siteReady?: Deferred<Site> | undefined;
+  /** The site node read alone (`siteNode`), before or without a load. */
+  siteNode?: Promise<Site> | undefined;
+  /** RFC-0059 2b: the lazy threshold (`LAZY_BODY_BYTES` by default) and the edge body cache. */
+  lazyBodyBytes?: number | undefined;
+  edge?: EdgeBodyCache | undefined;
   /** RFC-0045 §4: members and referrers by group over the published entries, gates aside. */
   references?: ReferenceIndex;
   /** RFC-0045 §7: conversion maps by collection, while a text ↔ reference conversion runs. */
   conversions?: Map<string, Promise<ConversionEntries | undefined>>;
 }
 
+interface Deferred<T> {
+  readonly promise: Promise<T>;
+  resolve(value: T): void;
+}
+
+function deferred<T>(): Deferred<T> {
+  let resolve: (value: T) => void = () => {};
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+/** Options of a snapshot source; `shared` is internal (views of one snapshot share it). */
+export interface SnapshotSourceOptions {
+  now?: () => number;
+  shared?: Shared;
+  ungated?: boolean;
+  budget?: LoadBudget | undefined;
+  /** RFC-0059 2b: load lazily past this many bytes of bodies (0: always; `CLOUDHAL_LAZY_BODIES`). */
+  lazyBodyBytes?: number | undefined;
+  /** RFC-0059 2b: the edge cache of entry bodies (the Cache API on the Site Worker). */
+  edge?: EdgeBodyCache | undefined;
+}
+
 /** Who may see the nodes of a snapshot: the clock gates are checked against, or nobody (previews). */
 type Clock = (() => number) | null;
-
-/**
- * The embargo instant each asset inherits (RFC-0008 §7.2): an asset whose every live referrer —
- * published pages and entries, shown terms — has an embargo is hidden until the earliest one
- * opens. Only assets used by a gated node can inherit anything, so only their referrers are read.
- */
-function assetGates(loaded: Loaded): Map<string, number> {
-  const out = new Map<string, number>();
-  const gated = [...loaded.pages, ...loaded.entries].filter(hasGates);
-  const kindOf = (n: Page | ContentEntry) => ("collection" in n ? "contentEntry" : "page");
-  const candidates = new Set(gated.flatMap((n) => assetRefsOf(kindOf(n), n).map((r) => r.assetId)));
-  if (candidates.size === 0) return out;
-  const referrers = new Map<string, Array<{ availability?: Page["availability"] }>>();
-  const add = (kind: string, node: Page | ContentEntry | Term, gate: Page["availability"]) => {
-    for (const ref of assetRefsOf(kind, node)) {
-      if (!candidates.has(ref.assetId)) continue;
-      const list = referrers.get(ref.assetId) ?? [];
-      list.push(gate === undefined ? {} : { availability: gate });
-      referrers.set(ref.assetId, list);
-    }
-  };
-  for (const p of loaded.pages) add("page", p, p.availability);
-  for (const e of loaded.entries) add("contentEntry", e, e.availability);
-  for (const t of loaded.terms) if (shown(t, false)) add("term", t, undefined);
-  for (const [id, list] of referrers) {
-    const from = inheritedGate(list)?.from;
-    if (from !== undefined) out.set(id, Date.parse(from));
-  }
-  return out;
-}
 
 /**
  * Reads exactly the node bodies captured in a snapshot (immutable; only published nodes are
@@ -276,37 +267,46 @@ function assetGates(loaded: Loaded): Map<string, number> {
 export class SnapshotSource implements GraphSource {
   readonly mode = "snapshot";
   readonly #store: SiteGraphStore;
-  readonly #snapshot: SnapshotV1;
+  readonly #snapshot: SnapshotLike;
   readonly #shared: Shared;
   readonly #clock: Clock;
   readonly #budget: LoadBudget | undefined;
   #view: { now: number | null; view: Promise<View> } | undefined;
+  /** This view's full entries by id, and what it spent on bodies (one request's view). */
+  readonly #full = new Map<string, Promise<ContentEntry>>();
+  readonly #reads = bodyReads();
 
-  constructor(
-    store: SiteGraphStore,
-    snapshot: SnapshotV1,
-    options: { now?: () => number; shared?: Shared; ungated?: boolean; budget?: LoadBudget } = {},
-  ) {
+  constructor(store: SiteGraphStore, snapshot: SnapshotLike, options: SnapshotSourceOptions = {}) {
     this.#store = store;
     this.#snapshot = snapshot;
     this.#shared = options.shared ?? {};
     this.#clock = options.ungated ? null : (options.now ?? Date.now);
     this.#budget = options.budget;
+    if (options.lazyBodyBytes !== undefined) this.#shared.lazyBodyBytes = options.lazyBodyBytes;
+    if (options.edge) this.#shared.edge = options.edge;
   }
 
-  /** `budget` bounds the first read of the snapshot's bodies (`SnapshotTooLargeError`, #642). */
+  /**
+   * Opens a snapshot from its header (`snapshotRefs.header`), never the whole row. `budget` bounds
+   * the first read of its bodies (`SnapshotTooLargeError`, #642).
+   */
   static async open(
     store: SiteGraphStore,
     snapshotId: string,
-    options: { budget?: LoadBudget | undefined } = {},
+    options: Pick<SnapshotSourceOptions, "budget" | "lazyBodyBytes" | "edge"> = {},
   ): Promise<SnapshotSource> {
-    const snapshot = await store.getSnapshot(snapshotId);
-    if (!snapshot) throw new Error(`snapshot ${snapshotId} not found`);
-    return new SnapshotSource(store, snapshot, options.budget ? { budget: options.budget } : {});
+    const header = await store.snapshotRefs.header(snapshotId);
+    if (!header) throw new Error(`snapshot ${snapshotId} not found`);
+    return new SnapshotSource(store, header, options);
   }
 
-  get snapshot(): SnapshotV1 {
+  get snapshot(): SnapshotHeader {
     return this.#snapshot;
+  }
+
+  /** RFC-0059 2b: whether this snapshot loaded its index instead of entry bodies. */
+  async lazy(): Promise<boolean> {
+    return (await this.#load()).lazy;
   }
 
   /** This snapshot as the public sees it at `now` (one instant for a whole request). */
@@ -343,101 +343,19 @@ export class SnapshotSource implements GraphSource {
     return gates.length === 0 ? undefined : nextInstant(gates, this.#clock());
   }
 
-  /**
-   * The bodies of the nodes this renderer loads, by hash. RFC-0059 2a: one pack per pack group of
-   * the snapshot's leaf buckets, a few at a time, through the isolate's pack cache (a render after
-   * an edit fetches only the changed groups), and a missing pack's group read node by node. A row
-   * without a tree reads its old bundle (RFC-0010), else node by node. Every read stops at the
-   * budget, when the source has one (#642); cached packs count against it too.
-   */
-  async #bodies(): Promise<ReadonlyMap<string, unknown>> {
-    const budget = { ...this.#budget, spent: { bytes: 0 } };
-    const unlessBudget = (error: unknown) => {
-      if (error instanceof BundleBudgetError) throw error;
-      return undefined;
-    };
-    try {
-      const packs = await this.#store
-        .readSnapshotPacks(this.#snapshot, { ...budget, fill: true })
-        .catch(unlessBudget);
-      if (packs && packs !== "legacy") {
-        this.#shared.missingPacks = packs.missing.map((l) => l.key);
-        this.#shared.bundle = packs.missing.length > 0 ? "missing" : "present";
-        return packs.bodies;
-      }
-      budget.spent.bytes = 0;
-      const bundle = await this.#store
-        .readSnapshotBundle(this.#snapshot, budget)
-        .catch(unlessBudget);
-      this.#shared.bundle = bundle ? "present" : "missing";
-      if (bundle) return bundle;
-      const only = this.#snapshot.nodes.filter((n) => PACK_KINDS.has(n.kind));
-      return (
-        (await this.#store.readSnapshotBundle(this.#snapshot, { ...budget, only })) ?? new Map()
-      );
-    } catch (error) {
-      throw this.#budget ? tooLarge(error, this.#snapshot.id, this.#budget) : error;
-    }
-  }
-
-  /** Reads the snapshot's nodes once; kinds this renderer does not know are ignored. */
+  /** Reads the snapshot's nodes once (`snapshot-load.ts`); kinds this renderer does not know are ignored. */
   #load(): Promise<Loaded> {
     this.#shared.loaded ??= (async () => {
-      const bodies = await this.#bodies();
-      const read = async <T>(refs: NodeRef[]) =>
-        refs.map((r) => {
-          const body = bodies.get(r.hash);
-          if (body === undefined) throw new Error(`node body ${r.hash} not found`);
-          return body as T & Site;
-        });
-      const siteRef = this.#snapshot.nodes.find((n) => n.kind === "site");
-      if (!siteRef) throw new Error(`snapshot ${this.#snapshot.id} has no site node`);
-      const [site] = await read<Site>([siteRef]);
-      const pages = (await read<Page>(
-        this.#snapshot.nodes.filter((n) => n.kind === "page"),
-      )) as unknown as Page[];
-      const entries = (await read<ContentEntry>(
-        this.#snapshot.nodes.filter((n) => n.kind === "contentEntry"),
-      )) as unknown as ContentEntry[];
-      const byKind = async <T>(kind: string) =>
-        (await read<T>(
-          this.#snapshot.nodes.filter((n) => (n.kind as string) === kind),
-        )) as unknown as T[];
-      const [taxonomies, terms, redirects, menus, assets] = await Promise.all([
-        byKind<Taxonomy>("taxonomy"),
-        byKind<Term>("term"),
-        byKind<Redirect>("redirect"),
-        byKind<Menu>("menu"),
-        byKind<Asset>("asset"),
-      ]);
-      const assetIndex = new Map<string, Asset>();
-      for (const a of assets) {
-        assetIndex.set(a.id, a);
-        assetIndex.set(a.sha256.slice(0, 16), a);
-      }
-      const order = new Map((site as Site).pageIds.map((id, i) => [id, i]));
-      const shownPages = visible(pages, false).sort(
-        (a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9),
-      );
-      const shownEntries = visible(entries, false);
-      const derived = derivedGates(site as Site, shownEntries);
-      return {
-        site: site as Site,
-        pages: shownPages,
-        entries: shownEntries,
-        published: shownEntries,
-        reachable: shownEntries,
-        current: siteConverts(site as Site) ? entries : [],
-        derived,
-        resolved: new Map(),
-        taxonomies,
-        terms,
-        redirects,
-        menus,
-        assets,
-        assetIndex,
-        gates: gateIndex(site as Site, shownPages, shownEntries, derived),
-      };
+      const read = await readSnapshotBodies(this.#store, this.#snapshot, {
+        budget: this.#budget,
+        lazyBodyBytes: this.#shared.lazyBodyBytes,
+      });
+      const loaded = buildLoaded(this.#snapshot.id, read);
+      this.#shared.persist = read.persist;
+      this.#shared.bundle = read.persist ? "missing" : "present";
+      this.#shared.siteReady?.resolve(loaded.site);
+      if (read.persist && this.#shared.defer) this.persistBundle(this.#shared.defer);
+      return loaded;
     })();
     this.#shared.loaded.catch(() => {
       this.#shared.loaded = undefined;
@@ -446,28 +364,47 @@ export class SnapshotSource implements GraphSource {
   }
 
   /**
-   * Read-through (RFC-0010, per pack group since RFC-0059 2a): when this snapshot loaded without some
-   * of its render packs, write only those in the background (`defer` keeps the task alive, e.g.
-   * the Worker's `waitUntil`). The resolver calls it for the published snapshot only: previews and
-   * history never get packs this way. A row without a tree writes nothing. Never throws; a failed
-   * write leaves those groups loading node by node, and the next request tries again.
+   * Read-through (RFC-0010, per pack group since RFC-0059 2a, index groups since 2b): when this
+   * snapshot loaded without some of its packs, write only those in the background (`defer` keeps
+   * the task alive, e.g. the Worker's `waitUntil`). The resolver calls it for the published
+   * snapshot only: previews and history never get packs this way. It never starts a load (health,
+   * `search.json` and media need none): before the first load it only keeps `defer`, and the load
+   * writes back when it ends. Never throws; a failed write is tried again by the next request.
    */
   persistBundle(defer: (task: Promise<unknown>) => void): void {
-    if (this.#shared.bundle === "present" || this.#shared.bundle === "persisting") return;
-    const task = this.#load()
-      .then(async () => {
-        if (this.#shared.bundle !== "missing") return;
-        this.#shared.bundle = "persisting";
-        // Bodies are read again from `nodes/<hash>.json`, as stored, pack by pack: keeping a
-        // copy of every body as text from the load doubled its heap (#642).
-        const keys = this.#shared.missingPacks;
-        await this.#store.writeSnapshotPacks(this.#snapshot, keys ? { keys } : {});
-        this.#shared.bundle = "present";
+    const shared = this.#shared;
+    if (shared.bundle === "present" || shared.bundle === "persisting") return;
+    if (shared.bundle === undefined || !shared.persist) {
+      shared.defer = defer;
+      return;
+    }
+    const write = shared.persist;
+    shared.bundle = "persisting";
+    shared.defer = undefined;
+    // Bodies are read again from `nodes/<hash>.json`, as stored, pack by pack: keeping a copy of
+    // every body as text from the load doubled its heap (#642).
+    const task = write()
+      .then(() => {
+        shared.bundle = "present";
+        shared.persist = undefined;
       })
       .catch(() => {
-        if (this.#shared.bundle === "persisting") this.#shared.bundle = "missing";
+        shared.bundle = "missing";
       });
     defer(task);
+  }
+
+  /**
+   * The site node once this snapshot has loaded, without starting a load (the `error` page's site,
+   * RFC-0043 §1.6); it never rejects, and waits for a load that may never come.
+   */
+  loadedSite(): Promise<Site> {
+    this.#shared.siteReady ??= deferred<Site>();
+    void this.#shared.loaded?.then(
+      (l) => this.#shared.siteReady?.resolve(l.site),
+      () => {},
+    );
+    return this.#shared.siteReady.promise;
   }
 
   #assetGates(loaded: Loaded): Promise<ReadonlyMap<string, number>> {
@@ -535,9 +472,50 @@ export class SnapshotSource implements GraphSource {
   ): Promise<ContentEntry | undefined> {
     const { site, reachable } = await this.#current();
     const loc = locale ?? site.defaultLocale;
-    return reachable.find(
+    const found = reachable.find(
       (e) => e.collection === collection && e.slug === slug && e.locale === loc,
     );
+    return found && this.#withBody(found);
+  }
+
+  /** A lazy snapshot's entry with its body (read once per view); any other entry as it is. */
+  #withBody(entry: ContentEntry): Promise<ContentEntry> {
+    if (!recordOf(entry)) return Promise.resolve(entry);
+    let full = this.#full.get(entry.id);
+    if (!full) {
+      full = fullEntries(this.#store.blobs, [entry], {
+        reads: this.#reads,
+        edge: this.#shared.edge,
+      }).then(([e]) => e as ContentEntry);
+      full.catch(() => this.#full.delete(entry.id));
+      this.#full.set(entry.id, full);
+    }
+    return full;
+  }
+
+  /** RFC-0059 2b: these entries with their bodies (a lazy snapshot reads them by hash). */
+  async entryBodies(entries: readonly ContentEntry[]): Promise<ContentEntry[]> {
+    if (!entries.some((e) => recordOf(e))) return [...entries];
+    return fullEntries(this.#store.blobs, entries, { reads: this.#reads });
+  }
+
+  /**
+   * RFC-0059 2b: the site node alone, without a load: from the load when it has started, else its
+   * ref (one bucket) and its body by hash, once per snapshot and isolate.
+   */
+  siteNode(): Promise<Site> {
+    if (this.#shared.loaded) return this.#shared.loaded.then((l) => l.site);
+    this.#shared.siteNode ??= (async () => {
+      const { id, siteId } = this.#snapshot;
+      const ref = await this.#store.snapshotRefs.ref(id, siteId);
+      if (!ref) return (await this.#load()).site;
+      const bodies = await readBodies(this.#store.blobs, [ref.hash], { reads: this.#reads });
+      return bodies.get(ref.hash) as Site;
+    })();
+    this.#shared.siteNode.catch(() => {
+      this.#shared.siteNode = undefined;
+    });
+    return this.#shared.siteNode;
   }
 
   async allEntries(locale?: string): Promise<ContentEntry[]> {
@@ -558,10 +536,16 @@ export class SnapshotSource implements GraphSource {
     const view = await this.#current();
     const loc = q.locale ?? view.site.defaultLocale;
     const shownHere = q.includeExpired ? view.reachable : view.entries;
-    const input = {
-      site: view.site,
+    // RFC-0059 2b: a lazy snapshot reads the bodies of records that left a queried field out.
+    const { candidates, published, upgraded } = await queryBodies(this.#store.blobs, q, {
       candidates: shownHere.filter((e) => e.collection === q.collection && e.locale === loc),
       published: view.published,
+    });
+    for (const id of upgraded) view.resolved.delete(id);
+    const input = {
+      site: view.site,
+      candidates,
+      published,
       taxonomies: view.taxonomies,
       terms: view.terms,
       query: q,
@@ -573,7 +557,7 @@ export class SnapshotSource implements GraphSource {
   }
 
   async search(query: string, options: SourceSearchOptions = {}): Promise<SearchResults> {
-    const locale = options.locale ?? (await this.site()).defaultLocale;
+    const locale = options.locale ?? (await this.siteNode()).defaultLocale;
     return this.#store.search(this.#snapshot.siteId, query, {
       ...options,
       locale,
@@ -584,11 +568,14 @@ export class SnapshotSource implements GraphSource {
 
   /** A published entry of this snapshot by id (any locale), if its gates are open. */
   async entryById(id: string): Promise<ContentEntry | undefined> {
-    return (await this.#current()).reachable.find((e) => e.id === id);
+    const found = (await this.#current()).reachable.find((e) => e.id === id);
+    return found && this.#withBody(found);
   }
 
-  entryFields(entry: ContentEntry, options?: EntryFieldsOptions): Promise<RenderedFields> {
-    return entryFields(this, entry, options);
+  /** A lazy snapshot's record that left fields out is drawn from its full entry. */
+  async entryFields(entry: ContentEntry, options?: EntryFieldsOptions): Promise<RenderedFields> {
+    const full = recordOf(entry)?.omitted.size ? await this.#withBody(entry) : entry;
+    return entryFields(this, full, options);
   }
 
   async #references(): Promise<ReferenceIndex> {
