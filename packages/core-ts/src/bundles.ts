@@ -7,6 +7,10 @@
  * from the number of refs, so there is no manifest and no contract change. Bundles are a cache:
  * `nodes/<hash>.json` stays the source of truth, and a reader that finds a missing, partial or
  * mismatching shard treats the whole bundle as absent.
+ *
+ * RFC-0059 2a (#674): render packs per leaf bucket (`packs.ts`) replace bundles. The store no
+ * longer writes them; they are still read for snapshot rows without a tree, and old ones expire
+ * by their lifecycle rule.
  */
 import type { NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { BlobStore } from "@cloudhal/storage";
@@ -36,6 +40,8 @@ const shardRefs = (snapshot: SnapshotV1, shard: number): NodeRef[] =>
   snapshot.nodes.slice(shard * BUNDLE_SHARD_NODES, (shard + 1) * BUNDLE_SHARD_NODES);
 
 /**
+ * @deprecated RFC-0059 2a: nothing writes bundles any more (`writeSnapshotPacks`).
+ *
  * Writes every shard of `snapshot`. `body` returns a node's stored body as JSON text (what
  * `nodes/<hash>.json` holds); bodies are spliced in as they are, never re-parsed.
  */

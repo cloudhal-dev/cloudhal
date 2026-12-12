@@ -1,0 +1,15 @@
+// Bench-only Worker for RFC-0059 2a's merge gate (#674), run by bench/packs-cold.test.ts.
+{
+  "name": "packs-bench",
+  "main": "worker.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "packs-bench",
+      "database_id": "00000000-0000-0000-0000-000000000674"
+    }
+  ],
+  "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "packs-bench" }]
+}

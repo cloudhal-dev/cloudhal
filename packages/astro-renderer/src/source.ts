@@ -11,7 +11,7 @@ import type {
   Term,
 } from "@cloudhal/core-contracts";
 import type { RedirectMatch, SearchKind, SearchResults, SiteGraphStore } from "@cloudhal/core-ts";
-import { BundleBudgetError, matchRedirect, redirectLocale } from "@cloudhal/core-ts";
+import { BundleBudgetError, matchRedirect, PACK_KINDS, redirectLocale } from "@cloudhal/core-ts";
 import { hasGates, inheritedGate, isAvailable, nextInstant } from "@cloudhal/core-ts/availability";
 import {
   type ConversionEntries,
@@ -221,23 +221,13 @@ interface View {
 }
 
 /** State shared by every view of one snapshot: the loaded nodes and the asset gates. */
-/** The node kinds a snapshot source loads; the others are not read (#642). */
-const LOADED_KINDS: ReadonlySet<string> = new Set([
-  "site",
-  "page",
-  "contentEntry",
-  "taxonomy",
-  "term",
-  "redirect",
-  "menu",
-  "asset",
-]);
-
 interface Shared {
   loaded?: Promise<Loaded> | undefined;
   assetGates?: Promise<ReadonlyMap<string, number>>;
-  /** RFC-0010: whether the snapshot's bundle was there when it loaded, or is being written. */
+  /** RFC-0059 2a: whether every render pack was there when it loaded, or is being written. */
   bundle?: "present" | "missing" | "persisting";
+  /** Leaf keys of the groups whose pack was missing (undefined: every one, a failed read). */
+  missingPacks?: readonly string[] | undefined;
   /** RFC-0045 §4: members and referrers by group over the published entries, gates aside. */
   references?: ReferenceIndex;
   /** RFC-0045 §7: conversion maps by collection, while a text ↔ reference conversion runs. */
@@ -354,22 +344,34 @@ export class SnapshotSource implements GraphSource {
   }
 
   /**
-   * The bodies of the nodes this renderer loads, by hash. RFC-0010: one round of shard reads when
-   * the snapshot has a bundle; node by node otherwise, a few at a time (#642: it was every node at
-   * once). Both reads stop at the budget, when the source has one.
+   * The bodies of the nodes this renderer loads, by hash. RFC-0059 2a: one pack per pack group of
+   * the snapshot's leaf buckets, a few at a time, through the isolate's pack cache (a render after
+   * an edit fetches only the changed groups), and a missing pack's group read node by node. A row
+   * without a tree reads its old bundle (RFC-0010), else node by node. Every read stops at the
+   * budget, when the source has one (#642); cached packs count against it too.
    */
   async #bodies(): Promise<ReadonlyMap<string, unknown>> {
-    const budget = this.#budget ?? {};
+    const budget = { ...this.#budget, spent: { bytes: 0 } };
+    const unlessBudget = (error: unknown) => {
+      if (error instanceof BundleBudgetError) throw error;
+      return undefined;
+    };
     try {
+      const packs = await this.#store
+        .readSnapshotPacks(this.#snapshot, { ...budget, fill: true })
+        .catch(unlessBudget);
+      if (packs && packs !== "legacy") {
+        this.#shared.missingPacks = packs.missing.map((l) => l.key);
+        this.#shared.bundle = packs.missing.length > 0 ? "missing" : "present";
+        return packs.bodies;
+      }
+      budget.spent.bytes = 0;
       const bundle = await this.#store
         .readSnapshotBundle(this.#snapshot, budget)
-        .catch((error: unknown) => {
-          if (error instanceof BundleBudgetError) throw error;
-          return undefined;
-        });
+        .catch(unlessBudget);
       this.#shared.bundle = bundle ? "present" : "missing";
       if (bundle) return bundle;
-      const only = this.#snapshot.nodes.filter((n) => LOADED_KINDS.has(n.kind));
+      const only = this.#snapshot.nodes.filter((n) => PACK_KINDS.has(n.kind));
       return (
         (await this.#store.readSnapshotBundle(this.#snapshot, { ...budget, only })) ?? new Map()
       );
@@ -444,10 +446,11 @@ export class SnapshotSource implements GraphSource {
   }
 
   /**
-   * RFC-0010 read-through: when this snapshot loaded without a bundle, write one in the background
-   * (`defer` keeps the task alive, e.g. the Worker's `waitUntil`). The resolver calls it for the
-   * published snapshot only: previews and history never get a bundle. Never throws; a failed write
-   * leaves the snapshot loading node by node, and the next request tries again.
+   * Read-through (RFC-0010, per pack group since RFC-0059 2a): when this snapshot loaded without some
+   * of its render packs, write only those in the background (`defer` keeps the task alive, e.g.
+   * the Worker's `waitUntil`). The resolver calls it for the published snapshot only: previews and
+   * history never get packs this way. A row without a tree writes nothing. Never throws; a failed
+   * write leaves those groups loading node by node, and the next request tries again.
    */
   persistBundle(defer: (task: Promise<unknown>) => void): void {
     if (this.#shared.bundle === "present" || this.#shared.bundle === "persisting") return;
@@ -455,9 +458,10 @@ export class SnapshotSource implements GraphSource {
       .then(async () => {
         if (this.#shared.bundle !== "missing") return;
         this.#shared.bundle = "persisting";
-        // Bodies are read again from `nodes/<hash>.json`, as stored, shard by shard: keeping a
+        // Bodies are read again from `nodes/<hash>.json`, as stored, pack by pack: keeping a
         // copy of every body as text from the load doubled its heap (#642).
-        await this.#store.writeSnapshotBundle(this.#snapshot);
+        const keys = this.#shared.missingPacks;
+        await this.#store.writeSnapshotPacks(this.#snapshot, keys ? { keys } : {});
         this.#shared.bundle = "present";
       })
       .catch(() => {

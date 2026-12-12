@@ -7,7 +7,8 @@
  * so an interrupted delete leaves the site listed and running it again finishes the job.
  *
  * Node bodies (`nodes/<hash>.json`) are content-addressed and may be shared with other sites, so
- * they stay; the media and snapshot-bundle prefixes are the site's own and are removed.
+ * they stay; the media, snapshot-bundle and render-pack prefixes are the site's own and are
+ * removed.
  */
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
 import { canonicalJson } from "./hash.ts";
@@ -104,6 +105,7 @@ export async function deleteSiteData(
   if (!/^[a-z]+_[A-Za-z0-9]{6,32}$/.test(siteId)) throw new Error(`invalid site id ${siteId}`);
   let objects = await deletePrefix(to.blobs, `media/${siteId}/`);
   objects += await deletePrefix(to.blobs, `bundles/${siteId}/`);
+  objects += await deletePrefix(to.blobs, `packs/${siteId}/`);
   let rows = 0;
   for (const table of SITE_TABLES)
     rows +=
