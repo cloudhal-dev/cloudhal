@@ -263,7 +263,7 @@ export function releasesSuite(
       expect((await tick(T + 5_000)).ran).toBe(1);
       const ref = await liveRef(s.id);
       if (!ref) throw new Error("not live");
-      expect(await store.readSnapshotNode(ref)).toMatchObject({
+      expect(await store.readSnapshotNode(ref, site.id)).toMatchObject({
         status: "published",
         publishedAt: iso(T),
       });

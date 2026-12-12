@@ -8,7 +8,7 @@
  * **Resolving an asset ref** `[id, "asset", rev, hash]`, cheapest first:
  * 1. a row already in `bucket_blobs` for the bucket and asset (a run that stopped part-way);
  * 2. the working copy's node with the same id and hash (`nodes.body`), in the page's own query;
- * 3. the stored body `nodes/<hash>.json`, one budgeted `get` each (subrequests on Workers).
+ * 3. the stored body (`readNodeBody`: global key, then site key), one budgeted read each (subrequests on Workers).
  * A body missing from the blob store has no blob to keep: the ref gets no row and is counted.
  *
  * **Writing.** One batch per page: the rows of every bucket of the page (`INSERT OR IGNORE`), then
@@ -24,6 +24,7 @@ import {
   markRecordedStatements,
 } from "./bucket-blobs.ts";
 import { ListValuesMeter } from "./list-values/meter.ts";
+import { readNodeBody } from "./node-bodies.ts";
 
 export interface BucketBlobsBudget {
   /** Bucket records to look at. */
@@ -109,11 +110,15 @@ function fromSql(row: PageRow): string | null | undefined {
 }
 
 /** The stored body's SHA; `undefined` when the read budget is spent. */
-async function fromBody(run: Run, hash: string): Promise<string | null | undefined> {
+async function fromBody(
+  run: Run,
+  siteId: string,
+  hash: string,
+): Promise<string | null | undefined> {
   if (run.learned.has(hash)) return run.learned.get(hash);
   if (run.reads <= 0) return undefined;
   run.reads--;
-  const bytes = await run.blobs.get(`nodes/${hash}.json`);
+  const bytes = await readNodeBody(run.blobs, siteId, hash);
   const sha = bytes ? assetBlobSha(new TextDecoder().decode(bytes)) : null;
   if (!bytes) run.missing++;
   run.learned.set(hash, sha);
@@ -130,7 +135,7 @@ async function page(run: Run, siteId: string, size: number): Promise<boolean> {
   for (const row of rows) {
     buckets.add(row.bucket);
     if (row.asset_id === null || row.node_hash === null) continue;
-    const sha = fromSql(row) ?? (await fromBody(run, row.node_hash));
+    const sha = fromSql(row) ?? (await fromBody(run, siteId, row.node_hash));
     if (sha === undefined) waiting.add(row.bucket);
     else if (sha !== null && row.kept === null) out.push([row.bucket, row.asset_id, sha]);
   }

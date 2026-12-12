@@ -23,6 +23,7 @@ import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { mediaBlobKey } from "./assets.ts";
 import { InvariantError } from "./errors.ts";
 import { rebuildListValues } from "./list-values/backfill.ts";
+import { headNodeBody, readNodeBody } from "./node-bodies.ts";
 import {
   type BundleMedia,
   type CopySiteOptions,
@@ -81,6 +82,7 @@ function inlineRefs(rows: readonly SnapshotRow[]): Map<string, NodeRef[]> {
 /** The node bodies the snapshots reference, by hash, minus the skipped ones. */
 async function readBodies(
   from: StoragePair,
+  siteId: string,
   refs: ReadonlyMap<string, readonly NodeRef[]>,
   skip: ExportSiteOptions["skipBlobs"],
 ): Promise<Record<string, string>> {
@@ -90,9 +92,8 @@ async function readBodies(
   const decoder = new TextDecoder();
   for (const hash of [...hashes].sort()) {
     if (skip && (await skip(hash))) continue;
-    const key = `nodes/${hash}.json`;
-    const data = await from.blobs.get(key);
-    if (!data) throw new Error(`source blob ${key} is missing`);
+    const data = await readNodeBody(from.blobs, siteId, hash);
+    if (!data) throw new Error(`source blob nodes/${hash}.json is missing`);
     blobs[hash] = decoder.decode(data);
   }
   return blobs;
@@ -146,7 +147,7 @@ export async function exportSite(
     ? await storedTrees(from.sql, siteId, snapshots as SnapshotTreeRow[])
     : undefined;
   const refs = stored?.refs ?? inlineRefs(snapshots);
-  const blobs = await readBodies(from, refs, options.skipBlobs);
+  const blobs = await readBodies(from, siteId, refs, options.skipBlobs);
   // Media: blob assets of the current nodes and of every snapshot, minus taken-down content.
   const purgedRows = await siteTakedowns(from.sql, siteId);
   const purged = new Set(purgedRows.map((r) => r.sha256));
@@ -163,7 +164,7 @@ export async function exportSite(
       if (n.kind === "asset") {
         const text =
           blobs[n.hash] ??
-          new TextDecoder().decode((await from.blobs.get(`nodes/${n.hash}.json`)) ?? undefined);
+          new TextDecoder().decode((await readNodeBody(from.blobs, siteId, n.hash)) ?? undefined);
         if (text) addAsset(text);
       }
   const rest = {
@@ -178,7 +179,7 @@ export async function exportSite(
     rows: snapshots as SnapshotTreeRow[],
     stored,
     blobs,
-    size: async (hash) => (await from.blobs.head(`nodes/${hash}.json`))?.size,
+    size: async (hash) => (await headNodeBody(from.blobs, siteId, hash))?.size,
   });
   return {
     format: SITE_BUNDLE_FORMAT_V2,

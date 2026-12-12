@@ -87,7 +87,7 @@ function packsSuite(name: string, open: () => Promise<SqlDriver>) {
       const loaded = first.nodes.filter((n) => PACK_KINDS.has(n.kind));
       expect(read.bodies.size).toBe(new Set(loaded.map((n) => n.hash)).size);
       for (const ref of loaded)
-        expect(read.bodies.get(ref.hash)).toEqual(await store.readSnapshotNode(ref));
+        expect(read.bodies.get(ref.hash)).toEqual(await store.readSnapshotNode(ref, site.id));
 
       blobs.puts = [];
       const post = (await store.listContentEntries(site.id, "posts"))[0] as ContentEntry;

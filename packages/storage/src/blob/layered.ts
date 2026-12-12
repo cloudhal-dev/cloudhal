@@ -1,5 +1,7 @@
 import {
   assertBlobKey,
+  type BlobListOptions,
+  type BlobListPage,
   type BlobMeta,
   type BlobPutOptions,
   type BlobRange,
@@ -9,6 +11,7 @@ import {
   resolveBlobRange,
   StorageError,
 } from "../types.ts";
+import { deleteEach, listPageVia } from "./list-page.ts";
 
 /**
  * Reads `upper` first, then `base`; every write goes to `upper`; `list` merges both (RFC-0036 §2).
@@ -70,6 +73,22 @@ export class LayeredBlobStore implements BlobStore {
   async list(prefix = ""): Promise<string[]> {
     const [a, b] = await Promise.all([this.#upper.list(prefix), this.#base.list(prefix)]);
     return [...new Set([...a, ...b])].sort();
+  }
+
+  /**
+   * The upper layer's objects only, keys and ages both: unlike `list`, the base is left out, as it
+   * is shared, read-only and never swept (RFC-0059 3a). Pages the upper store's `listPage`, else
+   * its `list` and `head` (sizes, no age).
+   */
+  listPage(prefix: string, options: BlobListOptions = {}): Promise<BlobListPage> {
+    return this.#upper.listPage
+      ? this.#upper.listPage(prefix, options)
+      : listPageVia(this.#upper, prefix, options);
+  }
+
+  /** Deletes from the upper layer only, as `delete` does; base objects stay readable. */
+  deleteMany(keys: readonly string[]): Promise<void> {
+    return this.#upper.deleteMany ? this.#upper.deleteMany(keys) : deleteEach(this.#upper, keys);
   }
 }
 

@@ -41,13 +41,18 @@ interface PendingNode {
 /** The site node's live pointer moves with every publish: never a field to explain (#248). */
 const SITE_BOOKKEEPING = ["publishedSnapshotId"];
 
-async function fieldsOf(ctx: ToolContext, before: NodeRef, after: NodeRef): Promise<string[]> {
-  const was = await ctx.store.readSnapshotNode(before).catch(() => undefined);
+async function fieldsOf(
+  ctx: ToolContext,
+  siteId: string,
+  before: NodeRef,
+  after: NodeRef,
+): Promise<string[]> {
+  const was = await ctx.store.readSnapshotNode(before, siteId).catch(() => undefined);
   const now = await CURRENT[after.kind]?.(ctx, after.id);
   return changedFields(was, now, after.kind === "site" ? SITE_BOOKKEEPING : []);
 }
 
-async function pendingNodes(ctx: ToolContext, diff: SnapshotDiff) {
+async function pendingNodes(ctx: ToolContext, siteId: string, diff: SnapshotDiff) {
   const all: { change: PendingNode["change"]; ref: NodeRef; before?: NodeRef }[] = [
     ...diff.added.map((ref) => ({ change: "added" as const, ref })),
     ...diff.changed.map((c) => ({ change: "changed" as const, ref: c.after, before: c.before })),
@@ -59,7 +64,7 @@ async function pendingNodes(ctx: ToolContext, diff: SnapshotDiff) {
       change,
       kind: ref.kind,
       id: ref.id,
-      ...(before ? { fields: await fieldsOf(ctx, before, ref) } : {}),
+      ...(before ? { fields: await fieldsOf(ctx, siteId, before, ref) } : {}),
     });
   return { nodes, more: Math.max(0, all.length - PENDING_NODE_LIMIT) };
 }
@@ -142,7 +147,7 @@ export const pendingChangesTool: ToolDefinition = {
   handler: async (a, ctx) => {
     const site = await requireSite(ctx, a.siteId as string);
     const diff = await ctx.store.pendingChanges(site.id);
-    const { nodes, more } = await pendingNodes(ctx, diff);
+    const { nodes, more } = await pendingNodes(ctx, site.id, diff);
     return {
       live: site.publishedSnapshotId ?? "none",
       counts: {

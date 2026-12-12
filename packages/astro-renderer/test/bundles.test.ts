@@ -142,7 +142,7 @@ describe("render packs in the renderer", () => {
     const loaded = snap.nodes.filter((n) => PACK_KINDS.has(n.kind));
     expect(bundle?.size).toBe(loaded.length);
     for (const ref of loaded)
-      expect(bundle?.get(ref.hash)).toEqual(await store.readSnapshotNode(ref));
+      expect(bundle?.get(ref.hash)).toEqual(await store.readSnapshotNode(ref, site.id));
     expect(blobs.puts.filter((k) => k.startsWith("bundles/"))).toEqual([]);
     // the next isolate reads the packs
     blobs.gets = [];

@@ -52,7 +52,8 @@ import {
 
 export interface SnapshotReader extends ReferencePurgeReader {
   getSnapshot(id: string): Promise<SnapshotV1 | undefined>;
-  readSnapshotNode(ref: NodeRef): Promise<unknown>;
+  /** A body of one of the site's snapshots (`SiteGraphStore.readSnapshotNode`). */
+  readSnapshotNode(ref: NodeRef, siteId: string): Promise<unknown>;
 }
 
 export interface CachePurgeOptions extends ReferencePurgeLimits {
@@ -110,7 +111,7 @@ function filedUnder(e: ContentEntry | undefined): string[] {
 type Change = { before?: NodeRef; after?: NodeRef };
 
 /** The planner's one hash-keyed body cache; reads past `maxReads` (bundle shards too) throw. */
-function countedReader(reader: SnapshotReader, maxReads: number) {
+function countedReader(reader: SnapshotReader, siteId: string, maxReads: number) {
   let reads = 0;
   const bodies = new Map<string, unknown>();
   const spend = (n: number) => {
@@ -121,7 +122,7 @@ function countedReader(reader: SnapshotReader, maxReads: number) {
     const hit = bodies.get(ref.hash);
     if (hit !== undefined) return hit as T;
     spend(1);
-    const body = (await reader.readSnapshotNode(ref)) as T;
+    const body = (await reader.readSnapshotNode(ref, siteId)) as T;
     bodies.set(ref.hash, body);
     return body;
   };
@@ -186,7 +187,7 @@ export async function planCachePurge(
   if (!to) return { mode: "everything", reason: `snapshot ${toId} not found` };
   if (from.siteId !== to.siteId) return { mode: "everything", reason: "different sites" };
 
-  const { read, spend, cached } = countedReader(reader, maxReads);
+  const { read, spend, cached } = countedReader(reader, to.siteId, maxReads);
 
   try {
     return await plan();

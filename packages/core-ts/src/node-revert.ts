@@ -114,7 +114,7 @@ export async function revertTarget(
     if (row.kind === "contentEntry") {
       const [current, body] = await Promise.all([
         store.getContentEntry(nodeId),
-        store.readSnapshotNode<ContentEntry>(ref),
+        store.readSnapshotNode<ContentEntry>(ref, siteId),
       ]);
       if (!current || current.siteId !== siteId || body.siteId !== siteId || body.id !== nodeId)
         return refuse("not_found", `article ${nodeId} not found`);
@@ -126,7 +126,7 @@ export async function revertTarget(
     }
     const [current, body] = await Promise.all([
       store.getPage(nodeId),
-      store.readSnapshotNode<Page>(ref),
+      store.readSnapshotNode<Page>(ref, siteId),
     ]);
     if (!current || current.siteId !== siteId || body.siteId !== siteId || body.id !== nodeId)
       return refuse("not_found", `page ${nodeId} not found`);

@@ -271,7 +271,7 @@ export async function revertMediaImport(
       edited.push(ref.id);
       continue;
     }
-    const prev = await store.readSnapshotNode<AnyNode>(old);
+    const prev = await store.readSnapshotNode<AnyNode>(old, siteId);
     try {
       await write(store, ref.kind, { ...prev, rev: now.rev } as AnyNode);
       restored++;

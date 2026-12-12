@@ -148,7 +148,7 @@ async function publishedPage(
     nodes[i] = {
       id: ref.id,
       kind: ref.kind as BrokenNodeKind,
-      body: await store.readSnapshotNode(ref),
+      body: await store.readSnapshotNode(ref, siteId),
     };
   });
   return { nodes, total: refs.length };

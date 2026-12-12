@@ -57,9 +57,9 @@ describe("planCachePurge: the referrer closure (RFC-0045 §2)", () => {
   const counts = { nodes: 0, bundles: 0 };
   const reader: SnapshotReader = {
     getSnapshot: (id) => store.getSnapshot(id),
-    readSnapshotNode: (ref: NodeRef) => {
+    readSnapshotNode: (ref: NodeRef, siteId: string) => {
       counts.nodes++;
-      return store.readSnapshotNode(ref);
+      return store.readSnapshotNode(ref, siteId);
     },
     readSnapshotBundle: (s: SnapshotV1, o?: BundleReadOptions) => {
       counts.bundles++;

@@ -38,6 +38,7 @@ export async function releaseSnapshotStatements(
   const tree =
     !base || base.tree
       ? await snapshotTree({
+          siteId: snapshot.siteId,
           refs: snapshot.nodes,
           base: base?.tree,
           known: bytesByHash(base?.tree, input.parent?.tree),

@@ -16,7 +16,7 @@ import {
 import { hasExpiryRules } from "@cloudhal/core-ts/fields";
 import { changedForms, nodeForms } from "@cloudhal/core-ts/surfaces";
 import type { StoredReleaseItem } from "@cloudhal/schedules";
-import { nodeVersion } from "./schedules.ts";
+import { nodeVersion } from "./release-nodes.ts";
 
 type Items = readonly Pick<StoredReleaseItem, "item" | "deps">[];
 
@@ -48,27 +48,28 @@ export function releaseRisk(items: Items, facts: ReleaseFacts = {}) {
 }
 
 /** A live article item's two versions: the one live now and the one the release publishes. */
-async function versions(graph: SiteGraphStore, item: StoredReleaseItem["item"]) {
+async function versions(graph: SiteGraphStore, siteId: string, item: StoredReleaseItem["item"]) {
   if (item.kind !== "set" || item.nodeKind !== "contentEntry" || !item.base) return undefined;
   const ref = { id: item.nodeId, kind: item.nodeKind };
-  const after = await nodeVersion<ContentEntry>(graph, { ...ref, ...item.target });
-  const before = await nodeVersion<ContentEntry>(graph, { ...ref, ...item.base });
+  const after = await nodeVersion<ContentEntry>(graph, siteId, { ...ref, ...item.target });
+  const before = await nodeVersion<ContentEntry>(graph, siteId, { ...ref, ...item.base });
   return after && before ? { before, after } : undefined;
 }
 
 /** RFC-0019 §2.4: the release's articles whose target adds a correction to the live version. */
 export async function releaseCorrections(
   graph: SiteGraphStore,
+  siteId: string,
   items: readonly Pick<StoredReleaseItem, "item">[],
 ): Promise<Set<string>> {
   const out = new Set<string>();
   for (const { item } of items) {
     if (item.kind !== "set" || item.nodeKind !== "contentEntry") continue;
     const ref = { id: item.nodeId, kind: item.nodeKind };
-    const after = await nodeVersion<ContentEntry>(graph, { ...ref, ...item.target });
+    const after = await nodeVersion<ContentEntry>(graph, siteId, { ...ref, ...item.target });
     if (!after?.corrections?.length) continue;
     const before = item.base
-      ? await nodeVersion<ContentEntry>(graph, { ...ref, ...item.base })
+      ? await nodeVersion<ContentEntry>(graph, siteId, { ...ref, ...item.base })
       : undefined;
     if (addedCorrections(before, after).length > 0) out.add(item.nodeId);
   }
@@ -82,11 +83,12 @@ export async function releaseCorrections(
  */
 export async function releaseExpiries(
   graph: SiteGraphStore,
+  siteId: string,
   items: readonly Pick<StoredReleaseItem, "item">[],
 ): Promise<Set<string>> {
   const out = new Set<string>();
   for (const { item } of items) {
-    const v = await versions(graph, item);
+    const v = await versions(graph, siteId, item);
     if (!v) continue;
     const site = await graph.getSite(v.after.siteId);
     if (!site || !hasExpiryRules(site)) continue;
@@ -101,17 +103,17 @@ export async function releaseExpiries(
 /** RFC-0051 §4: the release's articles whose pinned version holds blocks that do not draw. */
 export async function releaseDrops(
   graph: SiteGraphStore,
+  siteId: string,
   items: readonly Pick<StoredReleaseItem, "item">[],
 ): Promise<Set<string>> {
   const targets: ContentEntry[] = [];
   for (const { item } of items) {
     if (item.kind !== "set" || item.nodeKind !== "contentEntry") continue;
     const ref = { id: item.nodeId, kind: item.nodeKind };
-    const target = await nodeVersion<ContentEntry>(graph, { ...ref, ...item.target });
+    const target = await nodeVersion<ContentEntry>(graph, siteId, { ...ref, ...item.target });
     if (target) targets.push(target);
   }
-  const siteId = targets[0]?.siteId;
-  return siteId ? entriesWithDrops(graph, siteId, targets) : new Set();
+  return targets.length > 0 ? entriesWithDrops(graph, siteId, targets) : new Set();
 }
 
 /**
@@ -120,16 +122,20 @@ export async function releaseDrops(
  */
 export async function releaseForms(
   graph: SiteGraphStore,
+  siteId: string,
   items: readonly Pick<StoredReleaseItem, "item">[],
 ): Promise<Set<string>> {
   const out = new Set<string>();
   for (const { item } of items) {
     if (item.kind !== "set" || !FORM_NODES.has(item.nodeKind)) continue;
     const ref = { id: item.nodeId, kind: item.nodeKind };
-    const after = formSourceOf(item.nodeKind, await nodeVersion(graph, { ...ref, ...item.target }));
+    const after = formSourceOf(
+      item.nodeKind,
+      await nodeVersion(graph, siteId, { ...ref, ...item.target }),
+    );
     if (!after.sections?.length && !after.markdown?.includes("Form")) continue;
     const before = item.base
-      ? formSourceOf(item.nodeKind, await nodeVersion(graph, { ...ref, ...item.base }))
+      ? formSourceOf(item.nodeKind, await nodeVersion(graph, siteId, { ...ref, ...item.base }))
       : {};
     if (changedForms(nodeForms(before), nodeForms(after)).length > 0) out.add(item.nodeId);
   }
@@ -141,12 +147,13 @@ const FORM_NODES = new Set(["page", "contentEntry", "site"]);
 /** Every fact the low-risk check of a release needs, read from the graph. */
 export async function releaseRiskFor(
   graph: SiteGraphStore,
+  siteId: string,
   items: Items,
 ): Promise<ReleaseItemRisk[]> {
   return releaseRisk(items, {
-    corrects: await releaseCorrections(graph, items),
-    expires: await releaseExpiries(graph, items),
-    drops: await releaseDrops(graph, items),
-    forms: await releaseForms(graph, items),
+    corrects: await releaseCorrections(graph, siteId, items),
+    expires: await releaseExpiries(graph, siteId, items),
+    drops: await releaseDrops(graph, siteId, items),
+    forms: await releaseForms(graph, siteId, items),
   });
 }

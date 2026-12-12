@@ -236,7 +236,10 @@ export function taxonomySuite(ctx: SuiteContext): void {
         new Set(["site", "page", "taxonomy", "term", "redirect"]),
       );
       expect(
-        await store.readSnapshotNode<Term>(snap.nodes.find((x) => x.id === w.news.id) as never),
+        await store.readSnapshotNode<Term>(
+          snap.nodes.find((x) => x.id === w.news.id) as never,
+          snap.siteId,
+        ),
       ).toEqual(w.news);
     });
 

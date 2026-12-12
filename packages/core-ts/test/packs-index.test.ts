@@ -179,7 +179,7 @@ describe("index packs (RFC-0059 2b)", () => {
       if (ref.kind === "contentEntry") {
         expect(isEntryRecord(body)).toBe(true);
         expect((body as { entry: ContentEntry }).entry.body.value).toBe("");
-      } else expect(body).toEqual(await store.readSnapshotNode(ref));
+      } else expect(body).toEqual(await store.readSnapshotNode(ref, site.id));
     }
   });
 

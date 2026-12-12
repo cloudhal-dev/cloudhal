@@ -181,12 +181,8 @@ async function restorable(
     const id = row.entry.id;
     const [was, then] = [snaps.before.get(id), snaps.after.get(id)];
     if (!was || !then || was === then || row.hash !== then) continue;
-    const earlier = await ctx.store.readSnapshotNode<ContentEntry>({
-      id,
-      kind: "contentEntry",
-      rev: 0,
-      hash: was,
-    });
+    const ref = { id, kind: "contentEntry", rev: 0, hash: was } as const;
+    const earlier = await ctx.store.readSnapshotNode<ContentEntry>(ref, row.entry.siteId);
     if (sameJson(rest(earlier), rest(row.entry))) out.set(id, earlier);
   }
   return out;

@@ -73,6 +73,31 @@ export interface BlobStream {
   readonly contentType?: string;
 }
 
+/** One object of a `listPage` page. */
+export interface BlobListObject {
+  readonly key: string;
+  readonly size: number;
+  /** When the object was last written; absent when the store cannot tell. */
+  readonly uploaded?: Date;
+}
+
+/** One page of a paged listing. */
+export interface BlobListPage {
+  readonly objects: readonly BlobListObject[];
+  /** Pass back for the next page; absent on the last. */
+  readonly cursor?: string;
+}
+
+export interface BlobListOptions {
+  /**
+   * The `cursor` of the previous page. Opaque; a malformed one throws `StorageError` (R2 passes
+   * its own through, and an R2 that cannot read one may answer an empty last page instead).
+   */
+  readonly cursor?: string;
+  /** Objects per page: 1000 when left out, clamped to 1–1000. */
+  readonly limit?: number;
+}
+
 /** Content store keyed by path-like strings ("nodes/<hash>.json"). Mirrors the R2 surface. */
 export interface BlobStore {
   readonly name: string;
@@ -82,6 +107,15 @@ export interface BlobStore {
   delete(key: string): Promise<void>;
   /** Keys under `prefix`, sorted ascending. */
   list(prefix?: string): Promise<string[]>;
+  /**
+   * One page of the objects under `prefix` (a plain string prefix, as in `list`), keys sorted
+   * ascending, with their size and, where the store records it, when they were written
+   * (RFC-0059 3a: the retention sweep deletes only objects whose age it knows). Optional: a store
+   * without it is never swept.
+   */
+  listPage?(prefix: string, options?: BlobListOptions): Promise<BlobListPage>;
+  /** Deletes every key; a missing key is not an error. Optional: callers loop over `delete`. */
+  deleteMany?(keys: readonly string[]): Promise<void>;
   /**
    * Streams exactly `size` bytes to `key` and verifies `sha256` before the object becomes visible;
    * a short, long or mismatching stream stores nothing. Optional: callers fall back to buffered

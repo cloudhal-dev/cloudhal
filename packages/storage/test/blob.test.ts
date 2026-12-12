@@ -6,7 +6,10 @@ import { MemoryBlobStore } from "../src/blob/memory.ts";
 import { R2BlobStore } from "../src/blob/r2.ts";
 import { createMiniflareR2, describeBlobStoreConformance } from "../src/testing.ts";
 
-describeBlobStoreConformance("memory", { create: async () => new MemoryBlobStore() });
+describeBlobStoreConformance("memory", {
+  create: async () => new MemoryBlobStore(),
+  reportsUploaded: true,
+});
 
 let dir: string | undefined;
 describeBlobStoreConformance("fs", {
@@ -14,6 +17,7 @@ describeBlobStoreConformance("fs", {
     dir ??= await mkdtemp(path.join(os.tmpdir(), "cloudhal-blob-"));
     return new FsBlobStore(dir);
   },
+  reportsUploaded: true,
   async dispose() {
     if (dir) await rm(dir, { recursive: true, force: true });
   },
@@ -25,6 +29,7 @@ describeBlobStoreConformance("r2 (Miniflare)", {
     r2 ??= await createMiniflareR2();
     return new R2BlobStore(r2.bucket);
   },
+  reportsUploaded: true,
   async dispose() {
     await r2?.dispose();
   },

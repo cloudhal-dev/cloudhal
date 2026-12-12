@@ -228,7 +228,7 @@ export async function writeSnapshotIndex(
     ctx.blobs,
     snapshot.siteId,
     groupSources(sources, groups),
-    storedText(ctx, options.known),
+    storedText(ctx, snapshot.siteId, options.known),
   );
   if (moved) {
     const bytes = leafBytes(sources.leaves);

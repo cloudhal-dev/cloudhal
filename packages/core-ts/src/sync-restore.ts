@@ -14,6 +14,7 @@
 import type { Asset, NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
 import { canonicalJson, nodeHash } from "./hash.ts";
+import { readNodeBody } from "./node-bodies.ts";
 import { type NodeKind, type NodeTypes, siteIdOf, uniquenessKey } from "./nodes.ts";
 import {
   type BundleMedia,
@@ -114,7 +115,7 @@ export async function restoreBundle(
   const refs = [...snapshot.nodes].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const nodes: NodeRow[] = [];
   for (const ref of refs) {
-    const data = await from.blobs.get(`nodes/${ref.hash}.json`);
+    const data = await readNodeBody(from.blobs, siteId, ref.hash);
     if (!data) throw new Error(`snapshot ${snapshot.id} references a missing blob ${ref.hash}`);
     nodes.push(await restoredRow(snapshot, ref, decoder.decode(data), current.get(ref.id)));
   }
