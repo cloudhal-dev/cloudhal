@@ -189,7 +189,8 @@ describe("cloudhal import: the same site comes back (invariant 1)", () => {
       expect(rows).toEqual(source);
       for (const row of rows) {
         expect(row.root).toMatch(/^[0-9a-f]{64}$/);
-        expect(JSON.parse(row.body as string)).toHaveProperty("nodes");
+        // #685: the tree holds the refs; the body is the header only.
+        expect(JSON.parse(row.body as string)).not.toHaveProperty("nodes");
       }
     }
   });

@@ -4,17 +4,17 @@
  * like the rest of the batch.
  *
  * The tree patches the live snapshot's: leaves the release does not touch are reused, and `bytes`
- * for the release's targets is their stored body's size (pinning wrote them). A live snapshot
- * written before trees gives an inline-only row, as `SnapshotEngine.create` does.
+ * for the release's targets is their stored body's size (pinning wrote them). The row stores the
+ * header only (#685). A live snapshot written before trees gives an inline-only row, as
+ * `SnapshotEngine.create` does.
  */
 import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { bucketBlobStatements } from "./bucket-blobs.ts";
 import { type PinnedAsset, releaseBucketBlobs } from "./bucket-blobs-release.ts";
 import { freshHashes, gcGuard } from "./gc/guard.ts";
-import { canonicalJson } from "./hash.ts";
 import { nodeHistoryStatements } from "./node-history.ts";
-import { bucketStatements, TREE_COLUMNS, treeParams } from "./snapshot-tree-sql.ts";
+import { bucketStatements, snapshotBody, TREE_COLUMNS, treeParams } from "./snapshot-tree-sql.ts";
 import { type BaseRefs, bytesByHash, snapshotTree } from "./snapshot-tree-write.ts";
 import { diffNodeRefs } from "./store/validation.ts";
 
@@ -66,7 +66,7 @@ export async function releaseSnapshotStatements(
         snapshot.siteId,
         snapshot.parentId ?? null,
         snapshot.siteRev,
-        canonicalJson(snapshot),
+        snapshotBody(snapshot, tree),
         snapshot.createdAt,
         ...treeParams(tree),
         ...guardParams,

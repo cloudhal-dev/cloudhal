@@ -387,6 +387,7 @@ async function openStudioStore(
     .then((r) => {
       const rows = r.sites.reduce((n, s) => n + s.rows, 0);
       if (rows > 0) log(`snapshot trees: ${rows} snapshot(s) given a tree`);
+      if (r.stripped > 0) log(`snapshot trees: ${r.stripped} snapshot(s) stripped to the header`);
     })
     .catch((e: unknown) => log(`snapshot trees: not built yet (${(e as Error).message})`))
     .then(() => backfillBucketBlobs(local.sql, local.blobs))

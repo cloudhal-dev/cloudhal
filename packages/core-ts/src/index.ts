@@ -210,6 +210,7 @@ export * from "./seed.ts";
 export * from "./site-delete.ts";
 export * from "./site-search.ts";
 export * from "./snapshot-backfill.ts";
+export * from "./snapshot-format.ts";
 export * from "./snapshot-migrate.ts";
 export * from "./snapshot-refs.ts";
 export * from "./snapshot-serve.ts";
