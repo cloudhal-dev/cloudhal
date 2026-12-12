@@ -52,6 +52,14 @@ const PAGE = 50;
 const PAGE_COST = 4;
 /** Sites one run looks at. */
 const SITES_PER_RUN = 20;
+/**
+ * Reads a run may take past its budget, once, to record a single record when nothing else moved.
+ * Refs with no blob (or a missing body) leave no row, so they are read again on every run: without
+ * this floor a record holding more of them than the budget would never be recorded. A leaf holds
+ * about a 256th of the site's nodes, so 400 covers ~100k nodes; on Workers they are subrequests to
+ * internal services (1,000 per invocation).
+ */
+const FLOOR_READS = 400;
 
 interface Run {
   readonly meter: ListValuesMeter;
@@ -62,6 +70,8 @@ interface Run {
   scanned: number;
   written: number;
   missing: number;
+  /** The floor (`FLOOR_READS`) was used. */
+  floored: boolean;
 }
 
 /** One row per record of the page, or per asset ref of a leaf (`asset_id` NULL otherwise). */
@@ -142,6 +152,13 @@ async function backfillSite(run: Run, siteId: string): Promise<boolean> {
   for (;;) {
     if (run.meter.out(PAGE_COST)) return false;
     const moved = await page(run, siteId, Math.min(PAGE, run.meter.room()));
+    if (!moved && run.written === 0 && !run.floored && !run.meter.out(PAGE_COST)) {
+      run.floored = true;
+      run.reads = FLOOR_READS;
+      const one = await page(run, siteId, 1);
+      run.reads = 0;
+      if (one) continue;
+    }
     if (!moved) {
       const left = await run.meter.sql.get<{ ok: number }>(
         "SELECT 1 AS ok FROM snapshot_buckets WHERE site_id = ? AND blobs IS NULL LIMIT 1",
@@ -174,6 +191,7 @@ export async function backfillBucketBlobs(
     scanned: 0,
     written: 0,
     missing: 0,
+    floored: false,
   };
   const siteIds = options.siteId
     ? [options.siteId]

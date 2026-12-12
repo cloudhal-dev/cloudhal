@@ -238,6 +238,32 @@ export function bucketBlobsSuite(ctx: SuiteContext): void {
       expect(await rows(site.id)).toEqual(expected);
     });
 
+    it("a record with more bodiless refs than the read budget (here none) is still recorded", async () => {
+      const store = ctx.store();
+      const site = await setup();
+      const assets = [];
+      for (let i = 0; i < 3; i++) assets.push(await upload(store, site.id, 20 + i));
+      await store.createSnapshot(site.id, { actor: person, reason: "manual" });
+      for (const a of assets) await store.deleteAsset(a);
+      // Their bodies are gone too: every ref needs a read and leaves no row, run after run.
+      const hashes = await sql().all<{ h: string }>(
+        `SELECT DISTINCT json_extract(r.value, '$[3]') AS h FROM snapshot_buckets b, json_each(b.body, '$.refs') r
+WHERE b.site_id = ? AND json_extract(r.value, '$[1]') = 'asset'`,
+        [site.id],
+      );
+      expect(hashes.length).toBe(3);
+      for (const { h } of hashes) await ctx.blobs().delete(`nodes/${h}.json`);
+      await sql().run("DELETE FROM bucket_blobs WHERE site_id = ?", [site.id]);
+      await sql().run("UPDATE snapshot_buckets SET blobs = NULL WHERE site_id = ?", [site.id]);
+      for (let run = 0; run < 10 && (await unrecorded(site.id)) !== 0; run++)
+        await backfillBucketBlobs(sql(), ctx.blobs(), {
+          siteId: site.id,
+          budget: { buckets: 100, ms: 60_000, reads: 0 },
+        });
+      expect(await unrecorded(site.id)).toBe(0);
+      expect(await rows(site.id)).toEqual([]);
+    });
+
     it("media GC keeps a blob named only by bucket_blobs or by an active release, and collects it once unnamed", async () => {
       const store = ctx.store();
       const site = await setup();
