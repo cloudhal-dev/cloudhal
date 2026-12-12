@@ -1,6 +1,7 @@
 # RFC-0059: Snapshot trees, lazy bodies and retention
 
 - Status: Accepted (2026-12-11, by Halil), with every open question's recommended answer (§"Decisions"). Issue: #646, part of #638 (phase 0 is #640–#645, merged). [ADR-0060](../adr/0060-snapshot-trees.md) records the decisions.
+- Known limit (#762): one locale past about 25k entries exceeds the isolate's 16 MiB cache, so its view is never kept and every render reads the whole locale again (40.3 MB after an edit at 30k × 1); see ADR-0060's #762 amendment.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-11
 - Amends: RFC-0001 (the snapshot's ref list), RFC-0010 / ADR-0024 (render bundles), RFC-0039 (archive format). Closes RFC-0004 §4.5 and open question 9 (retention, deferred there).
 - Related:

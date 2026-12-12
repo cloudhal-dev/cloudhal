@@ -10,6 +10,8 @@
  *   missing group read node by node.
  * - Past it (2b, #675): the index packs, small kinds in full and each entry as its record
  *   (`lazy-entries.ts`); a missing index group is rebuilt from the render packs under it.
+ * - #762: when the pointer has scope cuts, the index's `base` and root only (`ScopedIndex`); a
+ *   locale's records are read when a request needs that locale (`scoped-views.ts`).
  * - A row without a tree: its old bundle (RFC-0010), else node by node, from the whole row.
  *
  * Every read stops at the source's budget (#642). What a read lacked is written back later by
@@ -37,6 +39,7 @@ import {
   persistIndex,
   readLayout,
   readSnapshotIndex,
+  ScopedIndex,
   type SiteGraphStore,
   type SnapshotHeader,
   snapshotLeaves,
@@ -84,6 +87,11 @@ export interface Loaded {
   gates: number[];
   /** RFC-0059 2b: entries are index records (`lazy-entries.ts`), bodies read by hash. */
   lazy: boolean;
+  /**
+   * #762: the index in scopes. The entry fields above are then empty: each locale's are read on
+   * demand (`scoped-views.ts`), and `gates` holds the pages' only.
+   */
+  scoped?: ScopedIndex | undefined;
 }
 
 /** A snapshot as a source holds it: its header, or (tests, old callers) the whole row. */
@@ -102,6 +110,8 @@ export interface BodiesRead {
   readonly lazy: boolean;
   /** Writes the packs (or index groups) the read lacked; undefined when nothing is missing. */
   readonly persist: (() => Promise<unknown>) | undefined;
+  /** #762: the scoped index (its base is `refs`/`bodies`). */
+  readonly scoped?: ScopedIndex | undefined;
 }
 
 const byId = (a: NodeRef, b: NodeRef) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -175,6 +185,27 @@ async function indexBodies(
   };
 }
 
+/** #762: the index's base and root; a locale is read later (`scoped-views.ts`). */
+async function scopedBodies(
+  store: SiteGraphStore,
+  snapshot: SnapshotLike,
+  read: { leaves: PackLeaf[]; layout: PackLayout; budget: LoadBudget },
+): Promise<BodiesRead> {
+  const ctx = { sql: store.sql, blobs: store.blobs };
+  const scoped = await ScopedIndex.open(ctx, snapshot, {
+    ...read.budget,
+    leaves: read.leaves,
+    layout: read.layout,
+  });
+  return {
+    refs: scoped.base.refs,
+    bodies: scoped.base.bodies,
+    lazy: true,
+    persist: scoped.rebuilt ? () => scoped.persist() : undefined,
+    scoped,
+  };
+}
+
 /** The bodies of the kinds a renderer loads, by hash, with their refs (see the module comment). */
 export async function readSnapshotBodies(
   store: SiteGraphStore,
@@ -193,7 +224,9 @@ export async function readSnapshotBodies(
     const bytes = leaves.reduce((n, l) => n + l.bytes, 0);
     const read = { leaves, layout, budget };
     if (bytes > (options.lazyBodyBytes ?? LAZY_BODY_BYTES))
-      return await indexBodies(store, snapshot, read);
+      return layout?.index?.locales
+        ? await scopedBodies(store, snapshot, { ...read, layout })
+        : await indexBodies(store, snapshot, read);
     const packs = await packBodies(store, snapshot, read);
     if (packs) return packs;
     // A failed pack read: the old bundle or node by node, then every pack written back.
@@ -255,6 +288,7 @@ export function buildLoaded(snapshotId: string, input: BodiesRead): Loaded {
     assetIndex,
     gates: gateIndex(site, shownPages, shownEntries, derived),
     lazy: read.lazy,
+    ...(input.scoped ? { scoped: input.scoped } : {}),
   };
 }
 

@@ -88,9 +88,26 @@ export {
 } from "./form-changes.ts";
 export * from "./form-notices.ts";
 export * from "./hash.ts";
+export { heapBytes, sampledHeapBytes } from "./heap-size.ts";
 export type { NodeHold } from "./holds.ts";
 export * from "./hosts.ts";
 export * from "./ids.ts";
+export * from "./index-scopes.ts";
+export {
+  type LinkTarget,
+  type LinkVersion,
+  linkGroupOf,
+  linkPath,
+  writesLinks,
+} from "./index-scopes-links.ts";
+export { scopedBytes } from "./index-scopes-live.ts";
+export { type ScopedWriteOptions, writeScopedIndex } from "./index-scopes-publish.ts";
+export {
+  type LocalePack,
+  type LocaleRead,
+  ScopedIndex,
+  type ScopedReadOptions,
+} from "./index-scopes-read.ts";
 export {
   type ListValuesBudget,
   type RebuildListValuesOptions,

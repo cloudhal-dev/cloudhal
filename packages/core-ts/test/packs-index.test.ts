@@ -3,7 +3,9 @@
  * rule (§3's fields always kept, other values by size, the 4 KiB cap); a publish's index write of
  * only the groups that changed; a corrupt index pack counting as missing; a missing group rebuilt
  * from the render packs and written back with the pointer's index cut; bodies by hash through the
- * isolate's cache and the edge cache; and the shared cache dropping bodies before packs.
+ * isolate's cache and the edge cache; and the shared cache dropping bodies before packs. #762's
+ * scopes: a locale reads only its records, a de edit keeps en's and fr's packs, a translation
+ * group's members come from one `routes` group, and a missing scope pack is rebuilt.
  */
 import type { ContentEntry, Site } from "@cloudhal/core-contracts";
 import { MemoryBlobStore } from "@cloudhal/storage";
@@ -18,19 +20,23 @@ import {
   indexBytes,
   indexKey,
   isEntryRecord,
+  nodeHash,
   PACK_KINDS,
   PackCache,
   packCache,
   packGroups,
+  packsNamedBy,
   persistIndex,
   RECORD_MAX_BYTES,
   readBodies,
   readLayout,
   readSnapshotIndex,
+  ScopedIndex,
   SiteGraphStore,
   seedStarterSite,
   snapshotLeaves,
   writeLayout,
+  writeScopedIndex,
   writeSnapshotIndex,
 } from "../src/index.ts";
 
@@ -261,3 +267,164 @@ describe("bodies by hash and the shared cache", () => {
     expect(cache.bytes).toBe(100);
   });
 });
+
+describe("index scopes (#762)", () => {
+  beforeEach(() => packCache.clear());
+
+  /** A starter site over en, de and fr, three posts each language, every post translated. */
+  async function scoped() {
+    const sql = await BetterSqlite3Driver.open(":memory:");
+    const blobs = new CountingBlobs();
+    const store = new SiteGraphStore({ sql, blobs });
+    await store.init();
+    const site = await seedStarterSite(store, { name: "Scopes", slug: "scopes" });
+    await store.updateSite({ ...site, locales: ["en", "de", "fr"] });
+    const terms = (await store.listContentEntries(site.id))[0]?.terms;
+    const originals: ContentEntry[] = [];
+    for (let i = 0; i < 3; i++) {
+      const en = await store.createContentEntry({
+        siteId: site.id,
+        collection: "posts",
+        slug: `p${i}`,
+        locale: "en",
+        status: "published",
+        title: `P${i}`,
+        body: { format: "markdown", value: `# P${i}` },
+        fields: {},
+        tags: [],
+        ...(terms ? { terms } : {}),
+        author: actor,
+      });
+      originals.push(en);
+      for (const locale of ["de", "fr"])
+        await store.createContentEntry({
+          siteId: site.id,
+          collection: "posts",
+          slug: `p${i}-${locale}`,
+          locale,
+          status: "published",
+          title: `P${i} ${locale}`,
+          body: { format: "markdown", value: `# P${i} ${locale}` },
+          fields: {},
+          tags: [],
+          ...(terms ? { terms } : {}),
+          author: actor,
+          translation: {
+            group: en.id,
+            method: "human",
+            source: { id: en.id, locale: "en", rev: en.rev, hash: await nodeHash(en) },
+          },
+        });
+    }
+    const ctx = { sql, blobs };
+    const publish = () => store.createSnapshot(site.id, { actor, reason: "publish" });
+    const first = await publish();
+    await writeScopedIndex(ctx, first);
+    const open = async (snapshotId: string) => {
+      const leaves = (await snapshotLeaves(sql, snapshotId)) as Parameters<typeof packGroups>[0];
+      const layout = await readLayout(blobs, site.id);
+      if (!layout) throw new Error("no pointer");
+      return ScopedIndex.open(ctx, { id: snapshotId, siteId: site.id }, { leaves, layout });
+    };
+    return { sql, blobs, store, site, ctx, publish, first, originals, open };
+  }
+
+  it("cuts the index per locale and reads one locale's records", async () => {
+    const { blobs, site, first, open, originals } = await scoped();
+    const layout = await readLayout(blobs, site.id);
+    expect(Object.keys(layout?.index?.locales ?? {}).sort()).toEqual(["de", "en", "fr"]);
+    expect(layout?.index?.routes).toBeDefined();
+    const index = await open(first.id);
+    expect(index.rebuilt).toBe(false);
+    expect(index.locales().sort()).toEqual(["de", "en", "fr"]);
+    expect(index.base.refs.some((r) => r.kind === "contentEntry")).toBe(false);
+    expect(index.base.refs.some((r) => r.kind === "site")).toBe(true);
+    const de = await index.locale("de");
+    expect(de.refs).toHaveLength(3);
+    for (const ref of de.refs) {
+      const record = de.bodies.get(ref.hash) as { entry: ContentEntry };
+      expect(isEntryRecord(record)).toBe(true);
+      expect(record.entry.locale).toBe("de");
+    }
+    const group = (originals[0] as ContentEntry).id;
+    const members = await index.members(group);
+    expect(members.map((m) => m.locale).sort()).toEqual(["de", "en", "fr"]);
+    expect((await index.route(group))?.locale).toBe("en");
+  });
+
+  it("an edit in de keeps en's and fr's packs and leaves routes alone", async () => {
+    const { blobs, store, site, ctx, publish, first, open } = await scoped();
+    const before = (await open(first.id)).root;
+    const post = (await store.listContentEntries(site.id, "posts")).find(
+      (e) => e.locale === "de",
+    ) as ContentEntry;
+    await store.updateContentEntry({ ...post, title: "Neu" });
+    const second = await publish();
+    blobs.puts = [];
+    await writeScopedIndex(ctx, second, { since: first.id });
+    const after = (await open(second.id)).root;
+    expect(after.locales.get("en")?.packs).toEqual(before.locales.get("en")?.packs);
+    expect(after.locales.get("fr")?.packs).toEqual(before.locales.get("fr")?.packs);
+    expect(after.locales.get("de")?.packs).not.toEqual(before.locales.get("de")?.packs);
+    expect(after.routes.packs).toEqual(before.routes.packs);
+    // the de group, the root and the base groups the edit changed
+    const written = indexPuts(blobs);
+    expect(written).toContain(indexKey(site.id, after.id));
+    const de = [...(after.locales.get("de")?.packs.values() ?? [])];
+    expect(written.filter((k) => de.some((id) => k.endsWith(`${id}.json`)))).toHaveLength(1);
+  });
+
+  it("names every pack a scoped snapshot keeps in its root (packsNamedBy)", async () => {
+    const { blobs, site, first, open } = await scoped();
+    const root = (await open(first.id)).root;
+    const bytes = await blobs.get(indexKey(site.id, root.id));
+    if (!bytes) throw new Error("no root");
+    const named = packsNamedBy(bytes) ?? [];
+    const ids = [
+      ...root.base.packs.values(),
+      ...root.routes.packs.values(),
+      ...(root.links?.packs.values() ?? []),
+      ...[...root.locales.values()].flatMap((l) => [...l.packs.values()]),
+    ];
+    expect(named).toEqual([...new Set(ids.map((id) => indexKey(site.id, id)))].sort());
+    expect(root.links).toBeDefined();
+    for (const key of named) expect(await blobs.get(key)).not.toBeNull();
+    expect(named).not.toContain(indexKey(site.id, root.id));
+    expect(packsNamedBy(new TextEncoder().encode("{}"))).toBeUndefined();
+  });
+
+  it("links default-locale paths to their versions, reading one links group", async () => {
+    const { blobs, first, open, originals } = await scoped();
+    const index = await open(first.id);
+    const en = originals[0] as ContentEntry;
+    blobs.gets = [];
+    const found = await index.links([`/posts/${en.slug}/`, "/posts/none"]);
+    const target = found?.get(`/posts/${en.slug}`);
+    expect(target?.id).toBe(en.id);
+    expect(target?.versions.map((v) => [v.locale, v.path])).toEqual([
+      ["de", `/posts/${en.slug}-de`],
+      ["fr", `/posts/${en.slug}-fr`],
+    ]);
+    expect(found?.has("/posts/none")).toBe(false);
+    expect(blobs.gets.filter((k) => k.startsWith("index/")).length).toBeLessThanOrEqual(2);
+  });
+
+  it("rebuilds a missing scope pack from the render packs and writes it back", async () => {
+    const { blobs, site, first, open, store } = await scoped();
+    await store.writeSnapshotPacks(first);
+    const root = (await open(first.id)).root;
+    const [id] = [...(root.locales.get("fr")?.packs.values() ?? [])];
+    if (!id) throw new Error("no fr pack");
+    await blobs.delete(indexKey(site.id, id));
+    packCache.clear();
+    const index = await open(first.id);
+    expect((await index.locale("fr")).refs).toHaveLength(3);
+    expect(index.rebuilt).toBe(true);
+    blobs.puts = [];
+    await index.persist();
+    expect(indexPuts(blobs)).toContain(indexKey(site.id, id));
+    expect(await blobs.get(indexKey(site.id, id))).not.toBeNull();
+  });
+});
+
+const indexPuts = (blobs: CountingBlobs) => blobs.puts.filter((k) => k.startsWith("index/"));

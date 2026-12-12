@@ -184,3 +184,147 @@ export function isEntryRecord(value: unknown): value is EntryRecord {
     (r.assets === undefined || Array.isArray(r.assets))
   );
 }
+
+/**
+ * #762: an entry's row in the index's `routes` scope, what other locales need of it: hreflang
+ * alternates, links by id, the asset gates and the gate index. `instants` are the gate instants
+ * the entry adds to the site's index (its `availability`, its derived gate and its list-field
+ * instants, RFC-0008 §7.4 and RFC-0042), computed by the writer with its original at hand.
+ */
+export interface EntryRoute {
+  readonly id: string;
+  readonly locale: string;
+  readonly collection: string;
+  readonly slug: string;
+  readonly status: ContentEntry["status"];
+  readonly translation?: { readonly group: string } | undefined;
+  readonly availability?: ContentEntry["availability"] | undefined;
+  readonly assets?: readonly string[] | undefined;
+  readonly instants?: readonly number[] | undefined;
+  /**
+   * The derived gate (RFC-0042 §3) the writer computed, a translation's from its original's
+   * non-localized date: a reader never builds the original's locale for it.
+   */
+  readonly derived?: RouteGate | undefined;
+  /**
+   * Set on a translation's own row when its derived gate is its published original's: the row
+   * stores `0` for it ("derived, not own") and leaves out the instants its original's row holds,
+   * so an original's new date rewrites one `routes` group. Only writers and diffs read the
+   * marker; readers gate a record by its locale pack's stored gate and a group's members by
+   * their block, which holds each member's gate itself.
+   */
+  readonly shared?: true | undefined;
+}
+
+/** A derived gate as a route keeps it: the instant (epoch ms) and what happens from then on. */
+export interface RouteGate {
+  readonly at: number;
+  readonly action: "unlist" | "hide";
+}
+
+/** A route as a `routes` pack stores it: `[id, locale, collection, slug, status, group, …]`. */
+export type RouteRow = readonly [
+  id: string,
+  locale: string,
+  collection: string,
+  slug: string,
+  status: string,
+  group: string | null,
+  availability: ContentEntry["availability"] | null,
+  assets: readonly string[] | null,
+  instants: readonly number[] | null,
+  derived: readonly [at: number, action: "unlist" | "hide"] | 0 | null,
+];
+
+/** The route of `entry`, with the assets its record names and the instants the writer found. */
+export function entryRoute(
+  entry: ContentEntry,
+  extra: {
+    readonly assets?: readonly string[] | undefined;
+    readonly instants?: readonly number[];
+    readonly derived?: RouteGate | undefined;
+    readonly shared?: boolean | undefined;
+  },
+): EntryRoute {
+  const group = entry.translation?.group;
+  return {
+    id: entry.id,
+    locale: entry.locale,
+    collection: entry.collection,
+    slug: entry.slug,
+    status: entry.status,
+    ...(group ? { translation: { group } } : {}),
+    ...(entry.availability ? { availability: entry.availability } : {}),
+    ...(extra.assets?.length ? { assets: extra.assets } : {}),
+    ...(extra.instants?.length ? { instants: extra.instants } : {}),
+    ...(extra.derived ? { derived: { at: extra.derived.at, action: extra.derived.action } } : {}),
+    ...(extra.shared ? { shared: true as const } : {}),
+  };
+}
+
+export const routeRow = (r: EntryRoute): RouteRow => [
+  r.id,
+  r.locale,
+  r.collection,
+  r.slug,
+  r.status,
+  r.translation?.group ?? null,
+  r.availability ?? null,
+  r.assets ?? null,
+  r.instants ?? null,
+  r.shared ? 0 : r.derived ? [r.derived.at, r.derived.action] : null,
+];
+
+const isStringList = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((s) => typeof s === "string");
+
+/** A stored derived gate (`[at, action]`) as one; undefined unless it reads as one. */
+export function storedGate(v: unknown): RouteGate | undefined {
+  if (!Array.isArray(v) || v.length !== 2 || !Number.isFinite(v[0])) return undefined;
+  return v[1] === "unlist" || v[1] === "hide" ? { at: v[0] as number, action: v[1] } : undefined;
+}
+
+/** A stored row as a route; undefined unless it reads as one (a reader never trusts a shape). */
+export function rowRoute(row: unknown): EntryRoute | undefined {
+  if (!Array.isArray(row) || row.length !== 10) return undefined;
+  const [id, locale, collection, slug, status, group, availability, assets, instants, gate] = row;
+  const shared = gate === 0;
+  const derived = gate === null || shared ? undefined : storedGate(gate);
+  if (
+    typeof id !== "string" ||
+    typeof locale !== "string" ||
+    typeof collection !== "string" ||
+    typeof slug !== "string" ||
+    typeof status !== "string" ||
+    (group !== null && typeof group !== "string") ||
+    (availability !== null && (typeof availability !== "object" || Array.isArray(availability))) ||
+    (assets !== null && !isStringList(assets)) ||
+    (instants !== null && !(Array.isArray(instants) && instants.every(Number.isFinite))) ||
+    (gate !== null && !shared && !derived) ||
+    (shared && group === null)
+  )
+    return undefined;
+  return {
+    id,
+    locale,
+    collection,
+    slug,
+    status: status as ContentEntry["status"],
+    ...(group ? { translation: { group } } : {}),
+    ...(availability ? { availability: availability as ContentEntry["availability"] } : {}),
+    ...(assets?.length ? { assets } : {}),
+    ...(instants?.length ? { instants: instants as number[] } : {}),
+    ...(derived ? { derived } : {}),
+    ...(shared ? { shared: true as const } : {}),
+  };
+}
+
+/** `routes` with a shared row's derived gate filled in from its group's original among them. */
+export function withSharedGates(routes: readonly EntryRoute[]): EntryRoute[] {
+  const byId = new Map(routes.map((r) => [r.id, r] as const));
+  return routes.map((r) => {
+    if (!r.shared || r.derived) return r;
+    const derived = byId.get(r.translation?.group ?? "")?.derived;
+    return derived ? { ...r, derived } : r;
+  });
+}
