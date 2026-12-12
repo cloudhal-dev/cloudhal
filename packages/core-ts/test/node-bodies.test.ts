@@ -1,13 +1,16 @@
 /**
- * RFC-0059 §4.3 (#765): node body keys, and reads that try the site key, then the global key.
+ * RFC-0059 §4.3 (#765): node body keys, and reads that try both keys in `BODY_KEY_ORDER` (the
+ * global key first until B2, #766).
  */
 import { MemoryBlobStore } from "@cloudhal/storage";
 import { describe, expect, it } from "vitest";
 import { BundleBudgetError } from "../src/bundles.ts";
 import {
+  BODY_KEY_ORDER,
   globalBodyKey,
   headNodeBody,
   nodeBodyKey,
+  nodeBodyKeys,
   nodeBodyPrefix,
   readNodeBody,
   readNodeJson,
@@ -95,22 +98,35 @@ describe("node body keys", () => {
 });
 
 describe("reading node bodies", () => {
-  it("reads the site key first and never the global key when it holds the body", async () => {
-    const blobs = new CountingBlobs();
-    await blobs.put(nodeBodyKey(SITE, HASH), json({ at: "site" }));
-    await blobs.put(globalBodyKey(HASH), json({ at: "global" }));
-    expect(await readNodeJson(blobs, SITE, HASH)).toEqual({ at: "site" });
-    expect(blobs.calls).toEqual([`get ${nodeBodyKey(SITE, HASH)}`]);
+  const G = globalBodyKey(HASH);
+  const S = nodeBodyKey(SITE, HASH);
+
+  it("tries the global key first while bodies are written there (B1; #766 flips it)", () => {
+    expect(BODY_KEY_ORDER).toEqual(["global", "site"]);
+    expect(nodeBodyKeys(SITE, HASH)).toEqual([G, S]);
   });
 
-  it("falls back to the global key, and counts both gets", async () => {
+  it("reads the global key first and never the site key when it holds the body", async () => {
     const blobs = new CountingBlobs();
-    await blobs.put(globalBodyKey(HASH), json({ at: "global" }));
+    await blobs.put(S, json({ at: "site" }));
+    await blobs.put(G, json({ at: "global" }));
+    let reads = 0;
+    expect(await readNodeJson(blobs, SITE, HASH, { onRead: () => reads++ })).toEqual({
+      at: "global",
+    });
+    expect(blobs.calls).toEqual([`get ${G}`]);
+    expect(reads).toBe(1);
+  });
+
+  it("finds a body stored only under the site key, and counts both gets", async () => {
+    const blobs = new CountingBlobs();
+    await blobs.put(S, json({ at: "site" }));
     let reads = 0;
     const bytes = await readNodeBody(blobs, SITE, HASH, { onRead: () => reads++ });
-    expect(JSON.parse(new TextDecoder().decode(bytes as Uint8Array))).toEqual({ at: "global" });
-    expect(blobs.calls).toEqual([`get ${nodeBodyKey(SITE, HASH)}`, `get ${globalBodyKey(HASH)}`]);
+    expect(JSON.parse(new TextDecoder().decode(bytes as Uint8Array))).toEqual({ at: "site" });
+    expect(blobs.calls).toEqual([`get ${G}`, `get ${S}`]);
     expect(reads).toBe(2);
+    expect(await readSnapshotBody(blobs, SITE, { hash: HASH })).toEqual({ at: "site" });
   });
 
   it("does not read another site's key", async () => {
@@ -122,16 +138,22 @@ describe("reading node bodies", () => {
 
   it("heads in the same order", async () => {
     const blobs = new CountingBlobs();
-    await blobs.put(globalBodyKey(HASH), json({ n: 1 }));
+    await blobs.put(G, json({ n: 1 }));
     let reads = 0;
     expect((await headNodeBody(blobs, SITE, HASH, { onRead: () => reads++ }))?.size).toBe(7);
-    expect(blobs.calls).toEqual([`head ${nodeBodyKey(SITE, HASH)}`, `head ${globalBodyKey(HASH)}`]);
-    expect(reads).toBe(2);
+    expect(blobs.calls).toEqual([`head ${G}`]);
+    expect(reads).toBe(1);
+    // Only under the site key: the global miss, then the site key, both counted.
+    const other = "b".repeat(64);
+    await blobs.put(nodeBodyKey(SITE, other), json({ n: 12 }));
     blobs.calls = [];
-    await blobs.put(nodeBodyKey(SITE, HASH), json({ n: 12 }));
-    expect((await headNodeBody(blobs, SITE, HASH))?.size).toBe(8);
-    expect(blobs.calls).toEqual([`head ${nodeBodyKey(SITE, HASH)}`]);
-    expect(await headNodeBody(blobs, OTHER, "b".repeat(64))).toBeNull();
+    expect((await headNodeBody(blobs, SITE, other, { onRead: () => reads++ }))?.size).toBe(8);
+    expect(blobs.calls).toEqual([
+      `head ${globalBodyKey(other)}`,
+      `head ${nodeBodyKey(SITE, other)}`,
+    ]);
+    expect(reads).toBe(3);
+    expect(await headNodeBody(blobs, OTHER, "c".repeat(64))).toBeNull();
   });
 
   it("charges a fallback's second get to a request's body reads (`readBodies`)", async () => {
@@ -144,11 +166,12 @@ describe("reading node bodies", () => {
     const got = await readBodies(blobs, [h1, h2], { siteId: SITE, reads });
     expect(got.get(h1)).toEqual({ id: 1 });
     expect(got.get(h2)).toEqual({ id: 2 });
+    // h2 from the global key (one get), h1 only after the global miss (two).
     expect(reads.blobs).toBe(3);
     // The budget refuses the fallback's second get, not only the first.
     packCache.clear();
     await expect(
-      readBodies(blobs, [h2], { siteId: SITE, reads: bodyReads(), maxBlobReads: 1 }),
+      readBodies(blobs, [h1], { siteId: SITE, reads: bodyReads(), maxBlobReads: 1 }),
     ).rejects.toBeInstanceOf(BundleBudgetError);
     packCache.clear();
   });

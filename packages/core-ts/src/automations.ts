@@ -279,7 +279,7 @@ async function liveBody(
   budget: BlobBudget,
 ): Promise<Record<string, unknown> | undefined> {
   if (budget.left <= 0) return undefined;
-  // Each get counts: a body found only under the global key costs two (RFC-0059 §4.3).
+  // Each get counts: a body under `BODY_KEY_ORDER`'s second key costs two (RFC-0059 §4.3).
   return readNodeJson(blobs, siteId, ref.hash, { onRead: () => budget.left-- });
 }
 

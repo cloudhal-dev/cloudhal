@@ -3,9 +3,9 @@
  * route needs an entry's body (an entry page, the feed's newest items, a query on a field the
  * index left out). Each body comes from the isolate's cache (`body:<hash>`, shared with packs and
  * dropped before them), then the edge cache when the caller passes one (the Cache API on
- * Cloudflare, used for single reads only), then the blob: `nodes/<siteId>/<hash>.json`, then
- * `nodes/<hash>.json` (RFC-0059 §4.3). Bytes are cached, never parsed values, so every caller
- * parses its own copy.
+ * Cloudflare, used for single reads only), then the blob: `nodes/<hash>.json` and
+ * `nodes/<siteId>/<hash>.json`, in `BODY_KEY_ORDER` (RFC-0059 §4.3). Bytes are cached, never parsed
+ * values, so every caller parses its own copy.
  */
 import type { BlobStore } from "@cloudhal/storage";
 import { BundleBudgetError } from "./bundles.ts";
@@ -28,7 +28,7 @@ export interface EdgeBodyCache {
 
 /** What one request has spent on body reads. */
 export interface BodyReads {
-  /** Body blob reads (a body found only under the global key costs two). */
+  /** Body blob reads (a body found only under the second key of `BODY_KEY_ORDER` costs two). */
   blobs: number;
   /** Edge cache calls (`get` and `put`). */
   edge: number;
@@ -40,9 +40,9 @@ export const bodyReads = (): BodyReads => ({ blobs: 0, edge: 0, bytes: 0 });
 
 export interface ReadBodiesOptions {
   /**
-   * The site whose bodies these are: its key is read first (RFC-0059 §4.3). Left out, only the
-   * global key is read; the renderer passes it from #765's second half on, before B2 (#766)
-   * writes site keys.
+   * The site whose bodies these are: its key is read too, in `BODY_KEY_ORDER` (RFC-0059 §4.3).
+   * Left out, only the global key is read; the renderer passes it from #765's second half on,
+   * before B2 (#766) writes site keys.
    */
   readonly siteId?: string | undefined;
   readonly cache?: PackCache | undefined;

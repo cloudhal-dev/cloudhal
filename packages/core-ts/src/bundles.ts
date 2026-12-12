@@ -77,7 +77,7 @@ export interface BundleReadOptions {
   /** What to keep of each body (default: the body). */
   readonly keep?: ((body: unknown, ref: NodeRef) => unknown) | undefined;
   /**
-   * Read these refs' bodies from their blobs (the snapshot's site key, then `nodes/<hash>.json`)
+   * Read these refs' bodies from their blobs (`nodes/<hash>.json` and the snapshot's site key)
    * instead of the shards, with the same budgets and `keep`, at most `BLOB_CONCURRENCY` at a time;
    * a missing body throws.
    */

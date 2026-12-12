@@ -73,7 +73,7 @@ export function bytesByHash(...trees: (LoadedTree | undefined)[]): Map<string, n
 }
 
 export interface TreeInput {
-  /** The snapshot's site: a stored body is looked up under its key first (RFC-0059 §4.3). */
+  /** The snapshot's site: a stored body is looked up under its key too (RFC-0059 §4.3). */
   readonly siteId: string;
   readonly refs: readonly NodeRef[];
   /** The tree to reuse leaves from (the parent, or the live snapshot a release patches). */

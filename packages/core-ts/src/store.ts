@@ -982,7 +982,7 @@ export class SiteGraphStore {
     return this.snapshotRefs.list(siteId, limit);
   }
 
-  /** A node body as a snapshot captured it: the site key, then the global key (RFC-0059 §4.3). */
+  /** A node body as a snapshot captured it: both its keys, in `BODY_KEY_ORDER` (RFC-0059 §4.3). */
   readSnapshotNode<T extends SiteNode = SiteNode>(ref: NodeRef, siteId: string): Promise<T> {
     return readSnapshotBody<T>(this.#blobs, siteId, ref);
   }

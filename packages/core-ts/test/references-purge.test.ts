@@ -571,8 +571,7 @@ describe("planCachePurge: the referrer closure (RFC-0045 §2)", () => {
         from: a.id,
         to: b.id,
       });
-      // the failed get, then the retry's two: the site key, then `nodes/<hash>.json` (RFC-0059 §4.3)
-      expect(flaky.calls()).toBe(3);
+      expect(flaky.calls()).toBe(2);
       expect(out.sent).toEqual([stored]);
       // and failing for good: everything, not the stored plan
       const down = failingGets(99);
@@ -594,12 +593,11 @@ describe("planCachePurge: the referrer closure (RFC-0045 §2)", () => {
       const s = (await store.getSnapshot(to.id)) as SnapshotV1;
       const terms = new Set(s.nodes.filter((n) => n.kind === "term").map((n) => n.hash)).size;
       expect(terms).toBeGreaterThan(1);
-      // the gate read is two calls (the site key, then the global key, RFC-0059 §4.3); then fewer
-      // reads are left than there are terms
+      // the gate read is one call; then fewer reads are left than there are terms
       const { sent, allowance } = await run({ left: terms, from, to: to.id });
       expect(sent).toHaveLength(1);
       expect((sent[0] as { reason?: string }).reason).toMatch(/terms/);
-      expect(allowance.left).toBe(terms - 2);
+      expect(allowance.left).toBe(terms - 1);
       // enough left: tags
       const ok = await run({ left: 2000, from, to: to.id });
       expect(ok.sent[0]).toMatchObject({ mode: "tags" });

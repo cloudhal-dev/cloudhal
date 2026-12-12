@@ -3,8 +3,8 @@
  * named by its SHA-256. Until RFC-0059 3a-B2 (#766) every body is written to the global key
  * `nodes/<hash>.json`; from then on new bodies go to the site key `nodes/<siteId>/<hash>.json`, so
  * the sweep can delete a site's bodies without a cross-site reference count. Readers move first
- * (this module, B1): they try the site key, then the global key, so no reader that knows only the
- * global key ever meets a site-keyed body. Writers and their existence checks keep using
+ * (this module, B1): they read both keys, in {@link BODY_KEY_ORDER}, so no reader that knows only
+ * the global key ever meets a site-keyed body. Writers and their existence checks keep using
  * {@link globalBodyKey} until B2.
  *
  * The two key spaces cannot collide: a site id is never 64 hex characters (it holds `_`), and a
@@ -52,6 +52,25 @@ export function nodeBodyPrefix(siteId: string): string {
   return `${NODE_BODY_PREFIX}${siteId}/`;
 }
 
+/**
+ * The order readers try a body's keys in: the one place it is decided. Global first while every
+ * body is written there (B1), so a read costs one blob call and a site-keyed body (one B2 wrote,
+ * met during a deploy or after a rollback) still costs only a second. B2 (#766) flips it to
+ * `["site", "global"]` when writers move to site keys and `cloudhal gc --move-bodies` copies the
+ * old bodies under them.
+ */
+export const BODY_KEY_ORDER: readonly ["global", "site"] | readonly ["site", "global"] = [
+  "global",
+  "site",
+];
+
+/** A body's keys in {@link BODY_KEY_ORDER}. */
+export function nodeBodyKeys(siteId: string, hash: string): [string, string] {
+  const keys = { site: nodeBodyKey(siteId, hash), global: globalBodyKey(hash) };
+  const [first, second] = BODY_KEY_ORDER;
+  return [keys[first], keys[second]];
+}
+
 export interface NodeBodyReadOptions {
   /**
    * Called before each blob call, so a fallback's second call counts as a read too. It may throw
@@ -61,8 +80,8 @@ export interface NodeBodyReadOptions {
 }
 
 /**
- * A body's bytes: the site key, else the global key (never the global key when the site key
- * exists); `null` when neither holds it.
+ * A body's bytes: the first key of {@link BODY_KEY_ORDER}, else the second (never the second when
+ * the first holds it); `null` when neither does.
  */
 export async function readNodeBody(
   blobs: BlobStore,
@@ -70,12 +89,12 @@ export async function readNodeBody(
   hash: string,
   options: NodeBodyReadOptions = {},
 ): Promise<Uint8Array | null> {
-  const siteKey = nodeBodyKey(siteId, hash);
+  const [first, second] = nodeBodyKeys(siteId, hash);
   options.onRead?.();
-  const own = await blobs.get(siteKey);
-  if (own) return own;
+  const found = await blobs.get(first);
+  if (found) return found;
   options.onRead?.();
-  return blobs.get(globalBodyKey(hash));
+  return blobs.get(second);
 }
 
 /** A body's metadata, in `readNodeBody`'s order. */
@@ -85,12 +104,12 @@ export async function headNodeBody(
   hash: string,
   options: NodeBodyReadOptions = {},
 ): Promise<BlobMeta | null> {
-  const siteKey = nodeBodyKey(siteId, hash);
+  const [first, second] = nodeBodyKeys(siteId, hash);
   options.onRead?.();
-  const own = await blobs.head(siteKey);
-  if (own) return own;
+  const found = await blobs.head(first);
+  if (found) return found;
   options.onRead?.();
-  return blobs.head(globalBodyKey(hash));
+  return blobs.head(second);
 }
 
 /** A body, parsed, in `readNodeBody`'s order; `undefined` when neither key holds it. */

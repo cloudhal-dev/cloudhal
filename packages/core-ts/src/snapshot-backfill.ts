@@ -113,7 +113,7 @@ async function learnBytes(
   const learned: [string, number][] = [];
   for (const hash of missing) {
     if (run.heads <= 0) break;
-    // Each head counts: a body found only under the global key costs two (RFC-0059 §4.3).
+    // Each head counts: a body under `BODY_KEY_ORDER`'s second key costs two (RFC-0059 §4.3).
     const head = await headNodeBody(run.blobs, siteId, hash, { onRead: () => run.heads-- });
     if (!head) throw new Error(`snapshot tree backfill: no body stored at ${hash} (${siteId})`);
     known.set(hash, head.size);

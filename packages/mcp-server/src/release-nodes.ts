@@ -1,7 +1,7 @@
 /**
  * The nodes a release names (RFC-0008 §6.1): a node of the working copy, the live snapshot's refs,
  * and a pinned version's body, read from the working copy when it is that version, else from the
- * snapshot blob under the release's site key first (RFC-0059 §4.3). Re-exported by `schedules.ts`.
+ * snapshot blob, the release's site key included (RFC-0059 §4.3). Re-exported by `schedules.ts`.
  */
 import type { NodeRef, Release, Site } from "@cloudhal/core-contracts";
 import { nodeHash, type SiteGraphStore } from "@cloudhal/core-ts";
@@ -49,7 +49,7 @@ export interface ReleaseItems {
 
 /**
  * A node version's body: the working copy when it is that version, else the snapshot blob, read
- * under `siteId`'s key first (RFC-0059 §4.3).
+ * under `siteId`'s key too (RFC-0059 §4.3).
  */
 export async function nodeVersion<T = unknown>(
   graph: SiteGraphStore,
