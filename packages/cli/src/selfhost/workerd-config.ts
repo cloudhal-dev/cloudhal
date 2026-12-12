@@ -155,6 +155,8 @@ export function workerdConfig(input: ConfigInput): string {
       ),
       text("CLOUDHAL_SCHEDULER", "cron"),
       siteId,
+      // #750: the admin Worker's public origin (baseURL, the OAuth issuer, mailed links), when set.
+      ...(s.baseUrl ? [text("CLOUDHAL_BASE_URL", s.baseUrl)] : []),
       ...Object.entries(s.adminVars).map(([k, v]) => text(k, v)),
       ...smtpAdminBindings(s),
       ...formsKeyBindings(s.formsKey),

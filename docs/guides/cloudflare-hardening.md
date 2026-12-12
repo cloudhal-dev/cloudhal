@@ -97,6 +97,10 @@ npx wrangler secret put CLOUDHAL_MCP_DCR --name <name>-admin
 
 On Node (`cloudhal studio`, the Docker image) they are environment variables; `compose.yml` passes all five through from `.env`.
 
+### A fixed public origin
+
+The admin Worker takes its public origin from each request: Better Auth's base URL, the OAuth issuer, and the links Studio mails (password resets, invites) and hands agents (upload links). On Cloudflare that host is the route the request came in on, so this is safe. To pin one origin anyway, for example when the Worker answers on several hostnames, set `CLOUDHAL_BASE_URL` to the origin browsers open Studio at, such as `https://studio.example.com` (no path). Set it as a secret, as above. A malformed value makes the API answer 500 rather than fall back to the request's host. Self-hosted installations set the same variable ([self-hosting](self-host.md#beyond-localhost-a-public-origin)).
+
 ### What a client can and cannot do
 
 - **Metadata documents (CIMD).** The `client_id` must be an HTTPS URL with a path, and the document there must name exactly that URL as its `client_id`. The server fetches it with the same SSRF-safe fetcher media imports use: HTTPS on port 443, DNS names only (no IP addresses), every resolved address public (on Node the connection is pinned to the checked address), no redirects followed, at most 5 KB, 5 seconds. It never fetches from the admin Worker's own host or a site's domain.
