@@ -2,7 +2,9 @@
  * Snapshot ref trees in SQL (RFC-0059 §1.2–§1.3, phase 1b, #672): reading a snapshot's tree from
  * `snapshot_buckets` and the statements that store a built one. The format is `snapshot-tree.ts`.
  */
+import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
+import { canonicalJson } from "./hash.ts";
 import {
   type BuiltTree,
   isLeaf,
@@ -127,10 +129,18 @@ export async function loadTree(
  */
 const RECORDS_BYTES = 1024 * 1024;
 
-const INSERT_RECORDS = `INSERT OR IGNORE INTO snapshot_buckets (site_id, hash, body, refs, bytes, created_at, blobs)
+const INSERT_RECORDS = `INSERT INTO snapshot_buckets (site_id, hash, body, refs, bytes, created_at, blobs)
 SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'),
   json_extract(value, '$[3]'), ?, json_extract(value, '$[4]')
 FROM json_each(?)`;
+
+/**
+ * RFC-0059 3a-C (#767): a record written again refreshes its `created_at`, so the sweep's bucket
+ * phase, which deletes only rows older than its grace, never takes a record a writer has just
+ * reused. The `SELECT` of an upsert needs a `WHERE` (SQLite's parsing rule), so the unguarded form
+ * says `WHERE true`.
+ */
+const UPSERT_RECORDS = "ON CONFLICT(site_id, hash) DO UPDATE SET created_at = excluded.created_at";
 
 /**
  * The statements that store `built`'s new records, each guarded like the snapshot row when `guard`
@@ -150,7 +160,7 @@ export function bucketStatements(
   const flush = () => {
     if (chunk.length === 0) return;
     statements.push({
-      sql: guard ? `${INSERT_RECORDS} WHERE ${guard.sql}` : INSERT_RECORDS,
+      sql: `${INSERT_RECORDS} WHERE ${guard ? guard.sql : "true"} ${UPSERT_RECORDS}`,
       params: [siteId, createdAt, `[${chunk.join(",")}]`, ...(guard?.params ?? [])],
     });
     chunk = [];
@@ -179,4 +189,15 @@ export function treeParams(built: BuiltTree | undefined): (string | number | nul
   return built
     ? [built.root, built.tree, built.nodeCount, built.bodyBytes]
     : [null, null, null, null];
+}
+
+/**
+ * The snapshot row's `body` (RFC-0059 1b-3, #685): with a tree, the header only (everything but
+ * `nodes`, which the tree holds); without one (a parent written before trees), the whole v1
+ * snapshot, as rows have always been written.
+ */
+export function snapshotBody(snapshot: SnapshotV1, built: BuiltTree | undefined): string {
+  if (!built) return canonicalJson(snapshot);
+  const { nodes: _, ...header } = snapshot;
+  return canonicalJson(header);
 }

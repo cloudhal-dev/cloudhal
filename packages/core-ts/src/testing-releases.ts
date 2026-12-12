@@ -148,12 +148,13 @@ export function releasesSuite(
       const report = await tick(T + 41_000);
       RELEASE_STATEMENTS["release published by a tick (publishRelease)"] = report.statements ?? -1;
       // overview 1, due releases 1, claim 2, purge plan 1, site 1, live 2 (its row and its buckets,
-      // RFC-0059 1b), the latest snapshot's id 1 (the live one here, so not read again), the batch 9
-      // (no asset blobs to root; the tree's records and node history add one statement each), the
+      // RFC-0059 1b), the latest snapshot's id 1 (the live one here, so not read again), the batch 10
+      // (no asset blobs to root; the tree's records, node history and the sweep's writer guard,
+      // RFC-0059 3a-C, add one statement each), the
       // search index brought to the new snapshot 7 (RFC-0019 §3: its reads and one guarded batch,
       // which also clears the article's term links, RFC-0029 §2), then the overview after work 1
       // and the heartbeat 1 (S17).
-      expect(report.statements).toBe(27);
+      expect(report.statements).toBe(28);
       expect(report).toMatchObject({ ran: 1, failed: 0, more: false });
       expect(report.statements).toBeLessThanOrEqual(TICK_BUDGETS.free.maxQueries);
       const S = await live();
@@ -497,8 +498,9 @@ export function releasesSuite(
       const { release } = await scheduled([s.id]);
       const [a, b] = await Promise.all([tick(T), tick(T)]);
       expect(a.ran + b.ran).toBe(1);
+      // #685: and its row stores the header only (the tree holds the refs).
       const n = await sql.get<{ n: number }>(
-        "SELECT COUNT(*) AS n FROM snapshots WHERE json_extract(body, '$.metadata.\"cloudhal.release\"') = ?",
+        "SELECT COUNT(*) AS n FROM snapshots WHERE json_extract(body, '$.metadata.\"cloudhal.release\"') = ? AND tree IS NOT NULL AND json_type(body, '$.nodes') IS NULL",
         [release.id],
       );
       expect(Number(n?.n)).toBe(1);

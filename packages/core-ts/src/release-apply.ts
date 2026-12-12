@@ -42,6 +42,7 @@ import {
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { itemBlobShas } from "./bucket-blobs-release.ts";
 import { casBatch } from "./cas-settle.ts";
+import { gcConflict } from "./errors.ts";
 import { nodeHash } from "./hash.ts";
 import { ID_PREFIX } from "./ids.ts";
 import { readNodeJson } from "./node-bodies.ts";
@@ -352,7 +353,7 @@ export async function publishRelease(
         ],
       },
     ];
-    const results = await casBatch(ctx.sql, statements);
+    const results = await casBatch(ctx.sql, statements).catch(gcConflict(siteId));
     if ((results[0]?.changes ?? 0) === 1)
       return {
         kind: "published",

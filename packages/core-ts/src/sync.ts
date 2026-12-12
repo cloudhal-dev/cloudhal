@@ -38,11 +38,14 @@ import {
   type SiteBundleV1,
   type SiteBundleV2,
   type SnapshotRow,
-  type SnapshotTreeRow,
   type StoragePair,
 } from "./sync-bundle.ts";
-import { inlineNodes } from "./sync-bundle-trees.ts";
-import { readSnapshotRows, storedTrees, treeSnapshotRows } from "./sync-export-trees.ts";
+import {
+  bundleV1Row,
+  readSnapshotRows,
+  storedTrees,
+  treeSnapshotRows,
+} from "./sync-export-trees.ts";
 import { prepareImport } from "./sync-plan.ts";
 import { blobMedia, siteTakedowns } from "./sync-restore.ts";
 
@@ -72,11 +75,6 @@ export interface ExportSiteOptions {
   skipBlobs?: (hash: string) => Promise<boolean>;
   /** The bundle format (default `@1`, what older importers read). */
   format?: SiteBundleFormat;
-}
-
-/** Each snapshot row's refs, read from its inline `nodes` (`@1`). */
-function inlineRefs(rows: readonly SnapshotRow[]): Map<string, NodeRef[]> {
-  return new Map(rows.map((r) => [r.id, inlineNodes(r)]));
 }
 
 /** The node bodies the snapshots reference, by hash, minus the skipped ones. */
@@ -136,17 +134,11 @@ export async function exportSite(
   const project = projectId
     ? await from.sql.get<ProjectRow>("SELECT * FROM projects WHERE id = ?", [projectId])
     : undefined;
-  const snapshots: SnapshotRow[] = v2
-    ? await readSnapshotRows(from.sql, siteId)
-    : await from.sql.all<SnapshotRow>(
-        // Named columns: migration 0042's generated columns are derived from body, not bundle data.
-        "SELECT id, site_id, parent_id, site_rev, body, created_at FROM snapshots WHERE site_id = ? ORDER BY created_at, id",
-        [siteId],
-      );
-  const stored = v2
-    ? await storedTrees(from.sql, siteId, snapshots as SnapshotTreeRow[])
-    : undefined;
-  const refs = stored?.refs ?? inlineRefs(snapshots);
+  const rows = await readSnapshotRows(from.sql, siteId);
+  const stored = await storedTrees(from.sql, siteId, rows);
+  const refs = stored.refs;
+  // `@1` carries each row's v1 body: a header-only row's `nodes` come from its tree (#685).
+  const snapshots: SnapshotRow[] = v2 ? rows : rows.map((r) => bundleV1Row(r, refs.get(r.id)));
   const blobs = await readBodies(from, siteId, refs, options.skipBlobs);
   // Media: blob assets of the current nodes and of every snapshot, minus taken-down content.
   const purgedRows = await siteTakedowns(from.sql, siteId);
@@ -174,9 +166,9 @@ export async function exportSite(
     ...(purgedRows.length > 0 ? { purged: purgedRows } : {}),
   };
   const head = { siteId, ...(project ? { project } : {}), nodes };
-  if (!stored) return { format: SITE_BUNDLE_FORMAT, ...head, snapshots, blobs, ...rest };
+  if (!v2) return { format: SITE_BUNDLE_FORMAT, ...head, snapshots, blobs, ...rest };
   const trees = await treeSnapshotRows({
-    rows: snapshots as SnapshotTreeRow[],
+    rows,
     stored,
     blobs,
     size: async (hash) => (await headNodeBody(from.blobs, siteId, hash))?.size,

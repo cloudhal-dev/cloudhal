@@ -5,11 +5,12 @@ import { bucketBlobStatements, newBucketBlobs, shaByHash } from "../bucket-blobs
 import { casBatch } from "../cas-settle.ts";
 import { BLOB_CONCURRENCY, eachLimited } from "../concurrency.ts";
 import { NotFoundError } from "../errors.ts";
+import { gcGuard } from "../gc/guard.ts";
 import { canonicalJson } from "../hash.ts";
 import { composeWithHolds, readHolds } from "../holds.ts";
 import { ID_PREFIX } from "../ids.ts";
 import { nodeHistoryStatements } from "../node-history.ts";
-import { bucketStatements, TREE_COLUMNS, treeParams } from "../snapshot-tree-sql.ts";
+import { bucketStatements, snapshotBody, TREE_COLUMNS, treeParams } from "../snapshot-tree-sql.ts";
 import { bytesByHash, latestRefs, snapshotTree } from "../snapshot-tree-write.ts";
 import type { StoreContext } from "./context.ts";
 import { type RefRow, readSnapshotRows } from "./snapshot-rows.ts";
@@ -91,8 +92,8 @@ export class SnapshotEngine {
       ...(input.metadata ? { metadata: { ...input.metadata } } : {}),
     };
     assertValid("snapshot", snapshot);
-    // RFC-0059 1b: the tree, when the parent has one (or there is no parent); `body` keeps `nodes`
-    // until the contract step, so readers from before trees still work.
+    // RFC-0059 1b: the tree, when the parent has one (or there is no parent); a row with a tree
+    // stores the header only (`snapshotBody`, #685), one without keeps `nodes` inline.
     const tree =
       !parent || parent.tree
         ? await snapshotTree({
@@ -137,7 +138,7 @@ export class SnapshotEngine {
           siteId,
           snapshot.parentId ?? null,
           snapshot.siteRev,
-          canonicalJson(snapshot),
+          snapshotBody(snapshot, tree),
           snapshot.createdAt,
           ...treeParams(tree),
         ],
@@ -154,6 +155,7 @@ export class SnapshotEngine {
       ...(blobs ? [blobs] : []),
       // #644: one row per node this snapshot adds, changes or removes, in the same batch.
       ...nodeHistoryStatements(snapshot, diff),
+      ...gcGuard(siteId, fresh.keys()), // RFC-0059 3a-C: fails while a fresh body is collected
     ]);
     // RFC-0010: a snapshot made to be published gets its bundle now, while the bodies are at hand,
     // so the site Worker's first render after the flip reads a few shards. A bundle is a cache:

@@ -1,10 +1,11 @@
 /**
- * #643: self-host expires snapshot bundles as `cloudhal deploy` does on R2. The bucket's lifecycle
- * rules are merged into its configuration at start, and a daily sweep deletes what a store keeps
- * anyway. Against fake stores; the image on SeaweedFS is covered by scripts/docker-smoke.ts in CI.
+ * #643: self-host expires snapshot bundles as `cloudhal deploy` does on R2: the bucket's lifecycle
+ * rules are merged into its configuration at start. What a store keeps anyway goes by the admin
+ * Worker's retention sweep (RFC-0059 3a-C), which replaced the entrypoint's daily sweep. Against
+ * fake stores; the image on SeaweedFS is covered by scripts/docker-smoke.ts in CI.
  */
 import { BUNDLE_PREFIX } from "@cloudhal/core-ts";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import * as resources from "../src/commands/deploy/resources.ts";
 import {
   BUNDLE_KEY_PREFIX,
@@ -12,15 +13,12 @@ import {
   BUNDLE_LIFECYCLE_RULE,
   bundleRule,
   bundleStorePrefix,
-  startBundleSweep,
-  sweepBundles,
 } from "../src/selfhost/bundle-expiry.ts";
 import { ABORT_MPU, ensureLifecycle, withRule } from "../src/selfhost/lifecycle.ts";
 import { ABORT_MPU_RULE, ABORT_MPU_RULE_ID } from "../src/selfhost/s3.ts";
 import { secretsEnv } from "../src/selfhost/secrets.ts";
 import { readSettings } from "../src/selfhost/settings.ts";
-import { prepareStore, startStoreSweep } from "../src/selfhost/store-prep.ts";
-import { fakeS3 } from "./fixtures/fake-s3.ts";
+import { prepareStore } from "../src/selfhost/store-prep.ts";
 
 const ENDPOINT = "http://store:8333";
 const BUCKET = "b";
@@ -46,7 +44,6 @@ const ENV: Record<string, string> = {
 const real = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = real;
-  vi.useRealTimers();
 });
 
 interface LifecycleStore {
@@ -181,7 +178,7 @@ describe("self-host lifecycle rules", () => {
     await prepareStore(settings, ENV, (l) => log.push(l), { sleep: async () => {} });
     expect(log).toHaveLength(1);
     expect(log[0]).toMatch(
-      /could not add the bucket's lifecycle rule\(s\) cloudhal-abort-incomplete-multipart, cloudhal-bundles; .*swept daily/,
+      /could not add the bucket's lifecycle rule\(s\) cloudhal-abort-incomplete-multipart, cloudhal-bundles; .*retention sweep \(CLOUDHAL_GC\)/,
     );
 
     log.length = 0;
@@ -195,83 +192,5 @@ describe("self-host lifecycle rules", () => {
     const off = lifecycleStore(undefined);
     await prepareStore(settings, { ...ENV, CLOUDHAL_S3_LIFECYCLE: "off" }, () => {});
     expect(off.methods).toEqual(["HEAD"]);
-  });
-});
-
-describe("self-host bundle sweep", () => {
-  const NOW = Date.UTC(2026, 11, 9, 12, 0, 0);
-  const daysAgo = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
-
-  it("deletes bundle objects older than 30 days and nothing else", async () => {
-    const s3 = fakeS3(ENDPOINT, BUCKET);
-    const put = (key: string, at?: string) => {
-      s3.objects.set(key, "{}");
-      if (at) s3.modified.set(key, at);
-    };
-    put(`${BUNDLES}site_aaaaaa/snap_old111/0.json`, daysAgo(40));
-    put(`${BUNDLES}site_aaaaaa/snap_old111/1.json`, daysAgo(31));
-    put(`${BUNDLES}site_aaaaaa/snap_old222/0.json`, daysAgo(90));
-    put(`${BUNDLES}site_aaaaaa/snap_new111/0.json`, daysAgo(29));
-    put(`${BUNDLES}site_aaaaaa/snap_undated/0.json`);
-    put("inst/cluster/v1/services/blobs/media/nodes/abc.json", daysAgo(400));
-    put(
-      "other/cluster/v1/services/blobs/media/bundles/site_bbbbbb/snap_x11111/0.json",
-      daysAgo(400),
-    );
-    s3.install();
-    try {
-      expect(await sweepBundles(TARGET, PREFIX, { now: NOW, limit: 2 })).toEqual({
-        deleted: 2,
-        more: true,
-      });
-      expect(await sweepBundles(TARGET, PREFIX, { now: NOW })).toEqual({ deleted: 1, more: false });
-      expect(await sweepBundles(TARGET, PREFIX, { now: NOW })).toEqual({ deleted: 0, more: false });
-      expect([...s3.objects.keys()].sort()).toEqual([
-        `${BUNDLES}site_aaaaaa/snap_new111/0.json`,
-        `${BUNDLES}site_aaaaaa/snap_undated/0.json`,
-        "inst/cluster/v1/services/blobs/media/nodes/abc.json",
-        "other/cluster/v1/services/blobs/media/bundles/site_bbbbbb/snap_x11111/0.json",
-      ]);
-      expect(s3.calls.filter((c) => c.method === "DELETE")).toHaveLength(3);
-    } finally {
-      s3.restore();
-    }
-  });
-
-  it("sweeps on a timer, logs what it did, and stops", async () => {
-    vi.useFakeTimers();
-    const log: string[] = [];
-    const results = [
-      { deleted: 3, more: false },
-      { deleted: 0, more: false },
-      new Error("listing the bucket answered 503"),
-    ];
-    const sweep = vi.fn(async () => {
-      const next = results.shift();
-      if (next instanceof Error) throw next;
-      return next ?? { deleted: 0, more: false };
-    });
-    const stop = startBundleSweep(TARGET, PREFIX, (l) => log.push(l), {
-      firstMs: 1000,
-      everyMs: 5000,
-      sweep,
-    });
-    await vi.advanceTimersByTimeAsync(1000);
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(sweep).toHaveBeenCalledTimes(3);
-    expect(sweep).toHaveBeenCalledWith(TARGET, PREFIX);
-    expect(log).toEqual([
-      "selfhost: deleted 3 snapshot bundle object(s) older than 30 days",
-      "selfhost: sweeping expired snapshot bundles failed (listing the bucket answered 503); it runs again in a day",
-    ]);
-    stop();
-    expect(vi.getTimerCount()).toBe(0);
-
-    const settings = readSettings(ENV);
-    startStoreSweep(settings, { ...ENV, CLOUDHAL_S3_LIFECYCLE: "off" }, () => {});
-    startStoreSweep(settings, { ...ENV, AWS_ACCESS_KEY_ID: "" }, () => {});
-    expect(vi.getTimerCount()).toBe(0);
-    startStoreSweep(settings, ENV, () => {})();
-    expect(vi.getTimerCount()).toBe(0);
   });
 });

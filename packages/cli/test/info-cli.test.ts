@@ -204,7 +204,7 @@ describe("cloudhal info", () => {
     expect(r.blockTypes.names).toEqual([...r.blockTypes.names].sort());
     expect(r).toEqual(JSON.parse(JSON.stringify(await info({ projectDir: dir }))));
     await expect(main(["dev", "--json"])).rejects.toThrow(
-      "cloudhal dev does not take --json (only cloudhal info, doctor does)",
+      "cloudhal dev does not take --json (only cloudhal info and cloudhal doctor do)",
     );
   });
 });

@@ -1,0 +1,16 @@
+// Test-only Worker for RFC-0060 phase 0 (#793): Better Auth's passkey plugin on workerd and D1,
+// run by test/passkey-workerd.test.ts.
+{
+  "name": "passkey-test",
+  "main": "worker.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": { "STUDIO_ORIGIN": "https://studio.example.test" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "passkey-test",
+      "database_id": "00000000-0000-0000-0000-000000000793"
+    }
+  ]
+}

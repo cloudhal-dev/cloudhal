@@ -77,6 +77,7 @@ import { type BlobStore, migrate, migrations, type SqlDriver } from "@cloudhal/s
 import type { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
 import { type AdminOrigin, type AdminOriginEnv, adminOrigin, pinnedLinks } from "./admin-origin.ts";
+import { adminRoutesDeps } from "./admin-routes-deps.ts";
 import { agentUploadMedia } from "./agent-uploads.ts";
 import { adminRender, type DevtoolsBinding } from "./browser-cdp.ts";
 import type { BrowserBinding } from "./browser-render.ts";
@@ -610,9 +611,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
           ...adminRender(env),
         },
         ...signingSecrets(env),
-        ...(env.CLOUDHAL_DEPLOY_TOKEN
-          ? { admin: { deployToken: env.CLOUDHAL_DEPLOY_TOKEN, storage: { sql, blobs } } }
-          : {}),
+        ...adminRoutesDeps(env, { sql, blobs }),
         analytics: adminAnalytics(env, sql, { log }),
         ...(comments ? { comments } : {}),
         forms,

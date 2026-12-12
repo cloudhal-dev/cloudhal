@@ -40,7 +40,7 @@ import type { BundleReadOptions } from "./bundles.ts";
 import { type CachePurgeOptions, type CachePurgePlan, planCachePurge } from "./cache-purge.ts";
 import type { CollectionInfo } from "./collections.ts";
 import { addedCorrections, type CorrectionInput } from "./corrections.ts";
-import { ConflictError, InvariantError, NotFoundError } from "./errors.ts";
+import { ConflictError, gcConflict, InvariantError, NotFoundError } from "./errors.ts";
 import { canonicalJson, sha256Hex } from "./hash.ts";
 import {
   assertHoldsKept,
@@ -944,7 +944,7 @@ export class SiteGraphStore {
    * the blob store under `nodes/<hash>.json`, summary relative to the previous snapshot.
    */
   async createSnapshot(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
-    return this.#snapshots.create(siteId, input);
+    return this.#snapshots.create(siteId, input).catch(gcConflict(siteId)); // RFC-0059 3a-C
   }
 
   /** Bodies by hash: complete packs (RFC-0059 2a), else the old bundle (RFC-0010), else undefined. */

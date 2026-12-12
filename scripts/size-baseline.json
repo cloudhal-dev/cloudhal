@@ -16,7 +16,7 @@
     "packages/comments/src/sql/store.ts": 2111,
     "packages/comments/src/testing.ts": 1665,
     "packages/core-ts/src/assets.ts": 1162,
-    "packages/core-ts/src/automations.ts": 1002,
+    "packages/core-ts/src/automations.ts": 1000,
     "packages/core-ts/src/menu.ts": 928,
     "packages/core-ts/src/releases.ts": 882,
     "packages/core-ts/src/store.ts": 1191,
@@ -346,10 +346,10 @@
       "params": 5
     },
     "packages/cloudflare/src/admin-worker.ts::createAdminWorker": {
-      "lines": 239
+      "lines": 237
     },
     "packages/cloudflare/src/admin-worker.ts::createAdminWorker>fetch": {
-      "lines": 179
+      "lines": 177
     },
     "packages/comments/src/client/comments.browser.js::enhance": {
       "lines": 205

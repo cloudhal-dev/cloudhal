@@ -5,7 +5,9 @@
  * backfill works newest first within its budget: rows, statements, and blob `head` calls. Sizes
  * learned before a budget stop are kept for the next run. Once the latest row is done, writes add
  * trees again. A row without a node list is set aside. An import builds the added snapshots' trees
- * and records their node history.
+ * and records their node history. 1b-3 (#685): a converted row keeps its header only, and rows that
+ * have a tree but still carry `nodes` are stripped within the row budget; then the site's format is
+ * `tree/1`.
  */
 import type { ContentEntry, Page, SnapshotV1 } from "@cloudhal/core-contracts";
 import { MemoryBlobStore, type SqlDriver } from "@cloudhal/storage";
@@ -13,9 +15,15 @@ import { D1Driver } from "@cloudhal/storage/d1";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { createMiniflareD1 } from "@cloudhal/storage/testing";
 import { afterAll, describe, expect, it } from "vitest";
-import { backfillSnapshotTrees, SiteGraphStore, seedStarterSite } from "../src/index.ts";
+import {
+  backfillSnapshotTrees,
+  SiteGraphStore,
+  seedStarterSite,
+  snapshotFormat,
+} from "../src/index.ts";
 import type { TreeRef } from "../src/snapshot-tree.ts";
 import { copySite } from "../src/sync.ts";
+import { asUntreedRows, hasInlineNodes, withInlineNodes } from "./legacy-rows.ts";
 
 const agent = { kind: "agent" as const, id: "agt_backfill001", name: "backfill" };
 
@@ -39,9 +47,7 @@ function backfillSuite(name: string, open: () => Promise<SqlDriver>) {
         snaps.push(await store.createSnapshot(site.id, { actor: agent, reason: "agentMutation" }));
       }
       // As if every row was written before trees.
-      await sql.run(
-        "UPDATE snapshots SET root = NULL, tree = NULL, node_count = NULL, body_bytes = NULL",
-      );
+      await asUntreedRows(store, sql);
       await sql.run("DELETE FROM snapshot_buckets");
       return { sql, blobs, store, site, entry, snaps };
     }
@@ -68,15 +74,50 @@ function backfillSuite(name: string, open: () => Promise<SqlDriver>) {
       const first = await backfillSnapshotTrees(sql, blobs, {
         budget: { rows: 2, ms: 60_000 },
       });
-      expect(first.sites).toEqual([{ siteId: site.id, rows: 2, done: false }]);
+      expect(first.sites).toEqual([{ siteId: site.id, rows: 2, stripped: 0, done: false }]);
+      expect(await snapshotFormat(sql, site.id)).toBeUndefined();
       expect(first.exhausted).toBe(true);
       expect(await untreed(sql, site.id)).toEqual(pending.slice(2));
       for (let i = 0; i < 20 && (await untreed(sql, site.id)).length > 0; i++)
         await backfillSnapshotTrees(sql, blobs, { budget: { rows: 2, ms: 60_000 } });
       expect(await untreed(sql, site.id)).toEqual([]);
-      for (const id of pending) await expectTreesMatch(store, blobs, id);
+      for (const id of pending) {
+        await expectTreesMatch(store, blobs, id);
+        expect(await hasInlineNodes(sql, id)).toBe(false); // #685: the header only
+      }
+      expect(await snapshotFormat(sql, site.id)).toBe("tree/1");
       const again = await backfillSnapshotTrees(sql, blobs);
-      expect(again).toEqual({ sites: [], exhausted: false, invalid: 0 });
+      expect(again).toEqual({ sites: [], exhausted: false, invalid: 0, stripped: 0 });
+    });
+
+    it("strips nodes from rows that have a tree, within the row budget (#685)", async () => {
+      const { sql, blobs, store, site, snaps } = await setup();
+      // Undo the setup's untreeing: every row gets its tree back, then `nodes` as 0.14–0.16 wrote.
+      await backfillSnapshotTrees(sql, blobs);
+      await withInlineNodes(store, sql);
+      const ids = snaps.map((s) => s.id);
+      expect(await snapshotFormat(sql, site.id)).toBeUndefined();
+      const first = await backfillSnapshotTrees(sql, blobs, { budget: { rows: 2, ms: 60_000 } });
+      expect(first.sites).toEqual([{ siteId: site.id, rows: 0, stripped: 2, done: false }]);
+      expect(first.stripped).toBe(2);
+      const inline = async () => {
+        let n = 0;
+        for (const id of ids) if (await hasInlineNodes(sql, id)) n++;
+        return n;
+      };
+      expect(await inline()).toBe(ids.length - 2);
+      const rest = await backfillSnapshotTrees(sql, blobs);
+      expect(rest.stripped).toBeGreaterThanOrEqual(ids.length - 2);
+      expect(rest.sites.every((s) => s.done)).toBe(true);
+      expect(await inline()).toBe(0);
+      for (const s of snaps) expect(await store.getSnapshot(s.id)).toEqual(s);
+      expect(await snapshotFormat(sql, site.id)).toBe("tree/1");
+      expect(await backfillSnapshotTrees(sql, blobs)).toEqual({
+        sites: [],
+        exhausted: false,
+        invalid: 0,
+        stripped: 0,
+      });
     });
 
     it("keeps sizes learned before a head budget stop, and writes trees once the latest has one", async () => {
@@ -112,6 +153,7 @@ function backfillSuite(name: string, open: () => Promise<SqlDriver>) {
       expect(r.invalid).toBe(1);
       expect(await untreed(sql, site.id)).toEqual([]);
       expect(await store.snapshotRefs.treeRefs(bad.id)).toBe("legacy");
+      expect(await snapshotFormat(sql, site.id)).toBeUndefined();
     });
   });
 }
@@ -149,6 +191,8 @@ describe("import trees and node history", () => {
       const snap = (await dst.store.getSnapshot(id)) as SnapshotV1;
       const tree = (await dst.store.snapshotRefs.treeRefs(id)) as TreeRef[];
       expect(tree.map(([i, kind, rev, hash]) => ({ id: i, kind, rev, hash }))).toEqual(snap.nodes);
+      expect(snap).toEqual(id === a.id ? a : b);
+      expect(await hasInlineNodes(dst.sql, id)).toBe(false); // #685: imported rows store headers
     }
     const history = await dst.sql.all<{ node_id: string; change: string }>(
       "SELECT node_id, change FROM node_history WHERE snapshot_id = ?",

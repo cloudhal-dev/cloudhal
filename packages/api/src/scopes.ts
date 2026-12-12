@@ -103,6 +103,9 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["POST", "/api/admin/sites/:siteId/blocks/rename", "deploy-token"],
   // RFC-0051 §4: the deploy audit (`cloudhal deploy`, as the operator)
   ["POST", "/api/admin/sites/:siteId/catalog/check", "deploy-token"],
+  // RFC-0059 3a-C: the retention sweep (`cloudhal gc --remote`)
+  ["GET", "/api/admin/gc", "deploy-token"],
+  ["POST", "/api/admin/gc", "deploy-token"],
   // RFC-0028 §5: `cloudhal media placeholders --remote`
   ["GET", "/api/admin/sites/:siteId/media-placeholders", "deploy-token"],
   ["PUT", "/api/admin/sites/:siteId/media-placeholders/:assetId", "deploy-token"],

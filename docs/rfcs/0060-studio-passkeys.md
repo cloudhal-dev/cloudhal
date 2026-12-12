@@ -1,0 +1,251 @@
+# RFC-0060: Studio sign-in with passkeys
+
+- Status: Accepted (2026-12-12, by Halil, with every open question's recommended answer; see §"Open questions"). Decision record: ADR-0061. Phases 0–4 are to be built; phase 5 is decided after phases 0–4 have run for a release.
+- Amendment (2026-12-12, #793): phase 0 passed; its answers are in §0, "Phase 0 results".
+- Author: Halil (Madraka), drafted with Claude · Date: 2026-12-12
+- Issue: #395 (step 1; step 2, several signed-in accounts, stays deferred). Research: #388.
+- Related: ADR-0010 (Better Auth), RFC-0005 (roles, invites, reset links, §11 one organization per deployment), RFC-0036 §5 (the playground has no sign-in), RFC-0044 §4 (the OAuth sign-in and consent pages), RFC-0047 (self-host on workerd), RFC-0056 §"Rejected and deferred" (Studio and browser agents), RFC-0057 §6 (the 15-minute fresh sign-in), `docs/security/threat-model.md` (promises 2, 5, 6).
+- Code read (`origin/main` at `668c41b7`): `packages/api/src/auth.ts`, `auth/{instance,types,principal}.ts`, `auth-node.ts`, `routes/{forms,members,password-reset,instance}.ts`; `packages/cloudflare/src/admin-worker.ts` (`adminAuth`); `packages/cli/src/commands/{studio,studio-options,studio-auth}.ts`, `selfhost/{settings,start,workerd-config}.ts`; `packages/storage/migrations/0002_auth.ts`; `apps/studio/src/lib/auth.ts`, `routes/{LoginPage,AccountPage}.tsx`.
+- Sources read on 2026-12-12:
+  - `@better-auth/passkey@1.7.30` as published on npm (`dist/index.mjs`, `dist/client.mjs`, `dist/index-*.d.mts`). The repo's catalog pins Better Auth at 1.7.30 (`pnpm-workspace.yaml`); the plugin is its own package and is **not installed** today.
+  - `better-auth@1.7.30` in `node_modules`: `plugins/last-login-method`, `api/routes/session.mjs` (`freshSessionMiddleware`), and `@better-auth/oauth-provider@1.7.30` (`oauth_query` hooks).
+  - `@simplewebauthn/server@13.3.3` (`helpers/iso/isoCrypto/getWebCrypto.js`, README).
+  - [WebAuthn Level 3](https://www.w3.org/TR/webauthn-3/) (RP ID; [validating the origin](https://www.w3.org/TR/webauthn-3/#sctn-validating-origin)), [passkeys.dev](https://passkeys.dev/docs/use-cases/bootstrapping/) (autofill), [Better Auth passkey docs](https://better-auth.com/docs/plugins/passkey).
+
+## Summary
+
+Studio members can add passkeys to their account and sign in with one, offered by the browser's autofill on the sign-in field, with no password typed. A passkey is a complete sign-in on its own, next to the password, which stays; recovery uses the paths Studio already has. The same ceremony becomes Studio's step-up: a touch renews the 15-minute "fresh sign-in" that RFC-0057 introduced, and that check extends to the sensitive actions RFC-0056 deferred.
+
+## Motivation
+
+- **The password is the only way in.** Studio has email and password and nothing else (`emailAndPassword` in `auth/instance.ts`). An Owner's password is the whole deployment: every site, every key, every approval. It can be phished, reused and guessed; a passkey can't be.
+- **#388 stopped one step short.** The guest-only `/login`, the field hints and the remembered accounts shipped in 0.12.0. The step that makes "last used account" real is the browser offering the account itself, which is passkey autofill.
+- **Re-authentication is awkward today.** Form destinations already need a sign-in from the last 15 minutes (`Principal.signedInAt`, `FRESH_SIGN_IN_MS` in `routes/forms.ts`), and the only way to renew it is to sign out and type the password again. RFC-0056 wants the same check on approvals, elevations, key minting, OAuth consent and member changes, "ideally with passkeys". Without a one-touch renewal, that check is too costly to widen.
+- **Why an RFC.** It adds an auth table and a dependency to both Workers, fixes the relying-party identity of every deployment (a choice that can't be changed later without voiding every passkey), and changes who can approve what.
+
+## Proposal
+
+### 0. Facts this design rests on
+
+Each was read in the published 1.7.30 package or in this repo; the phase 0 gate (§10) re-checks them in a test before anything ships.
+
+| # | Fact | Where |
+| --- | --- | --- |
+| F1 | The plugin is `@better-auth/passkey`, with a server entry and `./client`. It depends on `@simplewebauthn/server` ^13.3.2 and `@simplewebauthn/browser` ^13.3.0 | npm metadata |
+| F2 | One table, `passkey`: `id`, `name?`, `publicKey`, `userId` (→ `user.id`, indexed), `credentialID` (indexed, **not unique**), `counter`, `deviceType`, `backedUp`, `transports?`, `createdAt?`, `aaguid?`. There is **no last-used column** | `src/schema.ts` in `dist/index.mjs` |
+| F3 | Endpoints: `GET /passkey/generate-register-options`, `POST /passkey/verify-registration`, `GET /passkey/generate-authenticate-options`, `POST /passkey/verify-authentication`, `GET /passkey/list-user-passkeys`, `POST /passkey/delete-passkey`, `POST /passkey/update-passkey` | `dist/index.mjs` |
+| F4 | Registration needs a session that is fresh (`freshSessionMiddleware`, Better Auth's `freshAge`, one day by default) unless `registration.requireSession` is `false`. Delete and rename need only a session and ownership of the row | same |
+| F5 | `verify-authentication` finds the row by `credentialID`, verifies, writes the new `counter`, and **always creates a new session**. It has no second-step mode and does not look at an existing session | same |
+| F6 | `rpID` and `origin` are static options. Unset, the RP ID is `baseURL`'s hostname (else `localhost`), and the expected origins are `baseURL`'s origin plus the origin the credential reports **when `trustedOrigins` lists it exactly** | `getRpID`, `getExpectedOrigins` |
+| F7 | Attestation is always `none`. Defaults: `residentKey: "preferred"`, `userVerification: "preferred"`; user verification is enforced only when the option says `"required"` | `generateRegistrationOptions` call |
+| F8 | The challenge is a `verification` row, single-use (`consumeVerificationValue`), named by a signed cookie `better-auth-passkey`, valid 300 s | same |
+| F9 | The plugin opens a database transaction only when registration is asked to create a session (`createSession`), which this design never does | `verifyPasskeyRegistration` |
+| F10 | The client adds `signIn.passkey({ autoFill })`, `passkey.addPasskey({ name, authenticatorAttachment })` and the `listPasskeys` atom; delete and rename are plain endpoint calls | `dist/client.mjs` |
+| F11 | `last-login-method` already maps `/passkey/verify-authentication` to `"passkey"`; it writes a non-HttpOnly cookie for 30 days and, with `storeInDatabase` off, no column | `better-auth/dist/plugins/last-login-method` |
+| F12 | SimpleWebAuthn's server takes its crypto from `globalThis.crypto` (WebCrypto) | `getWebCrypto.js` |
+| F13 | The admin Worker and the self-host image build Better Auth per request with `baseURL: url.origin`, the origin the request came to. `cloudhal studio` builds it once with `--base-url` or `http://localhost:<port>` | `adminAuth`, `studioAuthOrigins` |
+| F14 | Auth tables are storage migrations only, generated with `getMigrations(...).compileMigrations()` and checked in. None has a contract schema | `0002_auth.ts`, ADR-0010 |
+
+Not yet verified, and therefore gates in phase 0: the bundle of `@simplewebauthn/server` and its `@peculiar/*` dependencies loads on workerd without a Node-only import (hard rule 5) and within the admin Worker's size budget; the membership hook sees the session a passkey sign-in creates (§3); how an OAuth request continues after a passkey sign-in (§7).
+
+**Phase 0 results** (#793, 2026-12-12). The gate passed. Its tests are `packages/api/test/passkey-gate.test.ts` (sqlite and Miniflare D1) and `packages/cloudflare/test/passkey-workerd.test.ts` (workerd). Both use a software authenticator: a P-256 key, `none` attestation, flags chosen per test.
+
+| Question | Answer |
+| --- | --- |
+| Does the bundle load on workerd, with no Node-only import? | **Yes.** In a Worker with the prelude, on the D1 binding, the plugin registers a passkey and signs in with it, taking its crypto from WebCrypto (F12). The admin Worker's bundle gains no new `node:` import; the three it has (`node:crypto`, `node:fs/promises`, `node:path`) were there before |
+| Does it fit the size budget? | **Yes**, measured with `wrangler deploy --dry-run` on the admin Worker's entry. Without the plugin: 13,452 KiB, 2,596.5 KiB gzip. With it: 14,178 KiB, 2,727.0 KiB gzip. That is +726 KiB, +130.5 KiB gzip, leaving 345 KiB of the free plan's 3 MiB compressed limit (it was 475 KiB). Phase 1 adds a size check on the admin Worker so later growth is seen |
+| No transaction (F9)? | **Confirmed.** Registration without `createSession`, and sign-in, complete on D1, which has none, and on the Node auth database |
+| Does the membership `after` hook see the session a passkey sign-in creates (§3)? | **Yes.** `ctx.context.newSession` is set on `/passkey/verify-authentication`, as on `/sign-in/email`, so phase 1 adds that path to the existing check |
+| Does `oauth_query` survive `verify-authentication` (§7)? | **Yes, for the hooks.** The endpoint's schema lists only `response`, but a `before` hook sees `ctx.body.oauth_query`. The OAuth provider's `before` hook matches on exactly that, and its `after` hook matches on the session cookie that the sign-in sets. So §7's first way (sending `oauth_query` with the assertion) should work. Phase 3 still proves the whole flow reaches consent with the provider mounted |
+| User verification, origin and RP ID | With `userVerification: "required"`, an assertion without the UV flag is refused (400). So is one from another origin, and one for another RP ID |
+
+One more finding supports §6. Under wrangler's local server the Worker sees the request URL, and its `Origin` header, as `http:`, while the browser signs `https:` into `clientDataJSON`. Taking the expected origin from the request would then refuse every ceremony. The same happens behind any proxy that rewrites the scheme. So phase 1 takes the RP ID and origin from configuration wherever one is set, and from the request only on Cloudflare's deployed Worker, where the URL is the browser's.
+
+### 1. Data
+
+**A storage migration, no contract schema** (F14). It takes the next free number at implementation, coordinated with the PM. It holds:
+
+1. the plugin's `passkey` table, generated as `0002_auth` was;
+2. a **unique** index on `credentialID`. The plugin looks rows up by it and only indexes it (F2); WebAuthn requires the relying party to refuse a credential ID it already knows;
+3. two nullable columns Cloudhal owns, written with the `SqlDriver` and never through Better Auth's adapter:
+   - `lastUsedAt`, set from the plugin's `authentication.afterVerification` hook;
+   - `rpId`, set when the row is made, so Studio can say where a passkey works (§6).
+
+Nothing else is stored: no attestation, no device name beyond what the member types, no IP. The public key and the credential ID are not secrets. `aaguid` names an authenticator model, not a device, and privacy-preserving platforms send zeros.
+
+**Limits**, enforced in the `before` hook, since the plugin has none: at most 10 passkeys per member; a name is 1–64 characters after trimming.
+
+### 2. AccountPage: add, list, rename, remove
+
+A new **Passkeys** `SectionCard` between Password and Sessions, in its own module (`AccountPage.tsx` is 767 lines; the ratchet is 800).
+
+- **Add.** A button, shown where `PublicKeyCredential` exists. It runs `passkey.addPasskey`, then asks for a name, prefilled from the plugin's `getAuthenticatorName(aaguid)` or the device label Sessions already computes.
+- **List.** Name, added, last used, where it works (`rpId`, shown only when it differs from the current host), and one badge from `backedUp`: *synced* or *this device only*.
+- **Rename and remove** go through Cloudhal routes, `PATCH` and `DELETE /api/account/passkeys/:id`, as membership does (RFC-0005 I3). The plugin's `delete-passkey` and `update-passkey` answer 404 to requests, like its organization endpoints.
+- **Fresh sign-in.** Adding and removing need a sign-in from the last 15 minutes: the same `fresh_sign_in_required` answer and banner as form destinations, tighter than the plugin's one day (F4). Renaming does not.
+- **Audit.** `account.passkey-added`, `-renamed`, `-removed`, with the passkey's id and name; never the credential ID or key.
+- **An Administrator can remove a member's passkeys** (`members:manage`, the rank rule of removal, never the Owner's, audited as `member.passkeys-removed`): the answer to a lost or stolen device. Removing a member deletes their passkeys, as it revokes their sessions and disables their keys.
+
+### 3. One factor or two
+
+| Option | What it means | Verdict |
+| --- | --- | --- |
+| **A. A passkey signs in on its own, next to the password** | Either the password or a passkey opens a session. The passkey requires user verification, so it is possession plus a biometric or PIN | **Recommended** for phases 1–4 |
+| B. Password, then passkey | The passkey is a second step | The plugin has no such mode (F5). It also keeps the phishable step and loses autofill, which is the point of #395 |
+| C. Passkey only | The account has no password | Deferred to phase 5 as an opt-in. **Owner decision** |
+
+With A:
+
+- **`userVerification: "required"` and `residentKey: "required"`.** The first makes a passkey two factors in one gesture (and F7 says it is enforced only then). The second makes every passkey discoverable, which autofill needs.
+- **Sign-up and invitations do not change.** The first Owner and every invited member still set a password (`first-user`, invite acceptance). Registration needs a session (F4), so a passkey can never create an account, and `signUp: "closed"` keeps meaning what it says. After the first sign-in without a passkey, Studio offers "Add a passkey" once, dismissible.
+- **The membership rule covers both doors.** Today the `after` hook refuses a sign-in without a membership on `/sign-in/email` only. It must do the same on `/passkey/verify-authentication`.
+- **What A does not give.** While the password works, the account is as phishable as the password. A gives members a phishing-resistant path and Studio a cheap step-up (§8). Only C removes the weak door, which is why it is listed and not rejected.
+
+**Phase 5 (C), if the owner wants it:** a member with two passkeys, or one synced passkey, may turn password sign-in off for their own account. An Administrator's reset link turns it back on. A deployment-wide "Administrators and the Owner must use a passkey" rule is left for later.
+
+### 4. Recovery
+
+Because the password stays, losing a passkey loses nothing: sign in with the password, remove the passkey, add a new one. The remaining cases use what exists.
+
+| Lost | Path | New? |
+| --- | --- | --- |
+| A passkey or its device | Password sign-in; remove it under Account. If the device was stolen and the member can't sign in, an Administrator removes their passkeys (§2) | The Administrator action |
+| Password, passkey still works | Sign in with the passkey; set a new password under Account. This needs the *current* password today, so Account gains "Set a new password" behind a fresh passkey sign-in | Small |
+| Both, a member | The email reset where mail is configured (RFC-0011), or an Administrator's one-time link (`chrst_`, RFC-0005) | No |
+| Both, the Owner | `cloudhal owner transfer --to <email>` with the deploy token (RFC-0005, "Lockout"); on `cloudhal studio`, the operator owns the database file | No |
+| The Studio host changes | Every passkey stops working (§6). Members sign in with the password and add passkeys again | Documented |
+
+**Abuse cases.**
+
+- A reset link does not remove passkeys, and a passkey does not survive as a back door: any reset already revokes the account's sessions, and the Administrator who issues a link for a compromised account also removes its passkeys. The reset page says how many passkeys the account has.
+- An Administrator can already take over a non-Owner account with a reset link (an accepted risk in the threat model). Removing passkeys adds no power to that.
+- Somebody at an unlocked, signed-in Studio can't add their own passkey quietly: adding needs a fresh sign-in, is audited, and shows in the list. Studio also shows a one-line notice on the next sign-in after a passkey was added.
+
+### 5. Autofill and the sign-in UI
+
+- **The field.** In sign-in mode the email field's hint becomes `autoComplete="username webauthn"` (it is `username` today). In sign-up mode nothing changes.
+- **Autofill.** When `/api/instance` reports `features.passkeys` and `PublicKeyCredential.isConditionalMediationAvailable()` resolves true, `LoginPage` starts `signIn.passkey({ autoFill: true })` on mount. The browser lists the member's passkeys in the field's suggestions; picking one signs in. The pending request is cancelled when the member switches to sign-up, submits the password form or starts the button's ceremony.
+- **The button.** "Sign in with a passkey" under the form runs the same call without `autoFill`, for browsers without conditional mediation and for security keys. It is hidden where `PublicKeyCredential` is missing, which includes every insecure context.
+- **Fallback.** The password form is always there. A cancelled or failed ceremony shows no error unless the member pressed the button.
+- **"Last used".** `last-login-method` in cookie mode (F11), so no column. The badge sits on the passkey button or the password form's submit. It names a method, never an account, and the remembered accounts of #390 stay as they are.
+- **Cost.** Each visit to `/login` that starts autofill writes one `verification` row, valid five minutes (F8). The options endpoint gets its own rate rule, and expired rows are pruned with the hourly jobs.
+- **Words.** Every string goes through `useT()`; the section's words live in a lazy namespace (hard rule 10). The UI is Kumo only (hard rule 7).
+
+### 6. Where it runs: the RP ID
+
+A passkey is bound to its RP ID for life. The rule: **the RP ID is the exact host members open Studio at, never a parent domain.** A parent domain would let every sibling host ask for assertions, and a deployment's sites, which render agent-written content, are often siblings of its Studio.
+
+| Runtime | RP ID and expected origin | Notes |
+| --- | --- | --- |
+| Admin Worker on Cloudflare | The request's host and origin (F13), or the pinned origin when `CLOUDHAL_STUDIO_ORIGIN` (new, optional) is set | Cloudflare only routes hosts the Worker is bound to. A Worker reachable at two hosts (`workers.dev` and a custom domain) has two sets of passkeys unless pinned; with the pin, the other host shows no passkey UI |
+| Self-host image (workerd) | `CLOUDHAL_BASE_URL`'s host and origin. **Without it, passkeys are off** | Here the `Host` header is whatever the proxy forwards, so it is not trusted as an identity. The image passes `CLOUDHAL_BASE_URL` to the admin Worker, which it does not do today |
+| `cloudhal studio` with `--base-url` | That origin | Built once (F13) |
+| `cloudhal studio` on loopback | `localhost`; origins `http://localhost:<port>` and the Vite dev server, which `trustedOrigins` lists exactly (F6) | An RP ID has no port: every local project shares `localhost`, so the browser may offer a passkey from another project, and the sign-in then fails cleanly. `127.0.0.1` and LAN addresses can't have passkeys (an IP is not an RP ID, and plain `http` beyond `localhost` is not a secure context); the UI is hidden there |
+| Playground | None | `/api/auth/*` answers 403 there (RFC-0036); the plugin is not mounted and `features.passkeys` is false |
+| Studio on another host than the API | Not supported | Studio is same-origin with its API (`lib/auth.ts`). Related Origin Requests are out of scope |
+
+`/api/instance` gains `features.passkeys`, true only when the runtime has a usable RP ID. `origin` is always set explicitly from the same source as `rpID`, so a request can never choose what it is verified against.
+
+**Owner decision:** the hosted Cloud's RP ID, because it can't be changed afterwards. Recommended: each tenant's exact Studio host.
+
+### 7. The MCP OAuth sign-in page (RFC-0044)
+
+The provider's `loginPage` is Studio's `/login`, opened with the signed request in the query string, and `LoginPage` posts it along with the password as `oauth_query`. A passkey must work there too: an MCP client's first connection is exactly when a member is sent to sign in.
+
+- **Autofill and the button work on that page as on any `/login`.**
+- **Continuing the request.** The provider's `before` hook picks `oauth_query` out of any request body and its `after` hook acts on any response that sets the session cookie, so sending `oauth_query` with `verify-authentication` should continue to the consent screen. This is read from the source, not run. If the passkey endpoint's body check drops the field, Studio instead sends the browser back to the authorization endpoint with the original request, now signed in. Phase 3's test decides which; until it passes, the OAuth sign-in page keeps the password form only.
+- **Consent** gets the step-up of §8: approving a client needs a fresh sign-in, which a member who just signed in has.
+
+### 8. Step-up and audit: what this RFC takes from RFC-0056
+
+**The mechanism needs no new state.** A passkey sign-in always creates a new session (F5), and `Principal.signedInAt` is the session's creation time. So "confirm it's you" is `signIn.passkey()` run in place: one touch, a new session, `signedInAt` is now, and the refused call is retried. Studio's fresh-sign-in banner gains **Confirm with passkey**; members without a passkey keep today's path. Two rules make it safe:
+
+1. Studio checks that the confirmed user is the signed-in one; if not, it treats it as a change of account and reloads.
+2. The session it replaces is revoked, so step-ups don't pile up sessions.
+
+| RFC-0056's measure | Here? | Why |
+| --- | --- | --- |
+| Step-up for key minting, granting elevations, OAuth consent, member changes (role, removal, invites, reset links) | **Yes**, phase 4, plus adding or removing a passkey and changing the password. One window: 15 minutes | Rare, high-impact, and the mechanism is free once passkeys exist. Ownership transfer keeps its password re-entry (RFC-0005) |
+| Step-up for approvals | **Owner decision.** Recommended: only for deciding a request from one's own agent, and for `auto` elevations; other approvals stay as they are | This is the hole RFC-0056 names (a browser agent approving its own MCP agent's request). Every approval would nag editors |
+| `Permissions-Policy: tools=()` on admin responses | **Yes**, phase 4 | One header, already sent by sites (RFC-0056 §5); Studio registers no WebMCP tools |
+| A threat-model paragraph under promise 2 | **Yes**, with the phase that ships each control | The model must say what a browser agent in a signed-in Studio can do |
+| An audit `channel` (`studio`, `rest`, `mcp`, `schedule`, `cli`) | **No**, its own issue | It changes the audit contract and every writer, and it does not depend on passkeys |
+
+**What step-up does and doesn't stop.** A browser agent driving Studio can't perform user verification: the prompt belongs to the operating system, outside the page. It *can* act inside a 15-minute window the person opened, and a password manager can fill a password for it. So the window narrows the exposure, and only passkeys make the renewal something an agent can't do. Whether granting `auto` should need a confirmation per action, not per window, is an open question.
+
+**Audit rows** added here: the passkey rows of §2, and `account.step-up` with the method. Sign-ins are not audit rows today, and this RFC does not change that.
+
+### 9. Phases
+
+Each is one sub-issue of #395, with these acceptance criteria.
+
+| Phase | What | Done when |
+| --- | --- | --- |
+| **0 · Gate** | The dependency on a scratch branch, no product change | The admin Worker bundle builds with the plugin, loads on workerd, has no Node-only import and stays within its size budget. A test with a software authenticator registers and signs in on sqlite and Miniflare D1 without a transaction (F9). The unverified points of §0 are answered and written back into this RFC. A failure here stops the RFC |
+| **1 · Server and data** | The migration (§1); the plugin behind `features.passkeys`; the RP ID per runtime (§6); the membership check, limits and rate rules; `lastUsedAt` and `rpId`; the Cloudhal routes and audit rows (§2) | The shared suite passes on sqlite and D1. A non-member's passkey is refused. An assertion for another origin or RP ID is refused. The 11th passkey is refused. The plugin's delete and rename answer 404. Self-host without `CLOUDHAL_BASE_URL` reports `passkeys: false` |
+| **2 · Account** | The Passkeys section; the Administrator's removal; the notice after a passkey is added | The full Studio suite, `pnpm design:lint` and `design:shots` pass. Every string is in every language's file |
+| **3 · Sign-in** | Autofill, the button, `last-login-method`, the OAuth sign-in page (§7) | A browser test signs in by autofill with a virtual authenticator. The OAuth flow reaches consent after a passkey sign-in. Without WebAuthn the page is what it is today |
+| **4 · Step-up** | Confirm with passkey; the fresh check on §8's actions; `Permissions-Policy`; the threat model | Each listed route answers `fresh_sign_in_required` after 15 minutes. A confirmation renews it without leaving the page. Promise 2's paragraph is merged |
+| **5 · No password** *(owner decision)* | §3's opt-in | Only if accepted; a short addendum first |
+
+### Invariants
+
+1. A passkey never creates an account, and never signs in someone who is not a member.
+2. The RP ID is an exact Studio host taken from configuration or from Cloudflare's routing, never from a header a client can set, and never a parent domain.
+3. User verification is required at registration and at every sign-in.
+4. Adding and removing a passkey need a sign-in from the last 15 minutes and are audited. The credential ID and public key never appear in an audit row or a log.
+5. Agents have no part in any of it: no MCP tool, no key scope, no REST route an agent principal can reach.
+6. No interactive transaction (hard rule 4); nothing Node-only on a Worker path (hard rule 5).
+7. Removing a member removes their passkeys.
+
+### Out of scope
+
+- **Several signed-in accounts** (`multi-session`, #395 step 2): deferred until one Studio serves several organizations.
+- **WebAuthn for site readers** (comments, forms): readers have no accounts.
+- Attestation and authenticator allow-lists, Related Origin Requests, passkeys as an OAuth client credential, and the audit `channel`.
+
+## Alternatives considered
+
+| Option | Pros | Cons | Why not |
+| --- | --- | --- | --- |
+| Our own WebAuthn code on SimpleWebAuthn | Full control of the table and the step-up | Sessions, cookies and challenges written again beside Better Auth's | ADR-0010 chose Better Auth for identity; the plugin fits with hooks |
+| TOTP (`two-factor`) as the second factor | Works everywhere | Phishable, a secret to store, no autofill, a recovery-code flow to build | It answers neither #395 nor the browser-agent case |
+| Magic links or email codes | No password | Needs mail, which many self-hosted Studios lack; the mailbox becomes the credential | Not a default we can ship everywhere |
+| Passkey as a second step after the password (§3 B) | Familiar "2FA" | Not in the plugin; keeps the phishable step; no autofill | See §3 |
+| RP ID from the request everywhere | No configuration | On self-host the `Host` header is the proxy's word | §6 keeps it only where the platform vouches for the host |
+| RP ID = the registrable parent domain | Passkeys survive a move between subdomains | Sibling hosts, including sites, could ask for assertions | Invariant 2 |
+| A separate step-up token or session flag | Does not replace the session | New state on two runtimes and a second freshness clock | `signedInAt` already is the clock (§8) |
+
+## Compatibility & migration
+
+- **Contracts:** none. No schema, no `schemaVersion`, no `pnpm gen`. `/api/instance` gains one optional feature flag.
+- **Storage:** one additive migration (a table, an index, two nullable columns). Nothing existing is rewritten.
+- **Dependencies:** `@better-auth/passkey` at the catalog's Better Auth version, in `packages/api` and Studio. It moves with every Better Auth bump, in the same PR.
+- **Configuration:** `CLOUDHAL_STUDIO_ORIGIN` (optional, admin Worker); `CLOUDHAL_BASE_URL` reaches the self-host admin Worker. No existing setting changes meaning.
+- **Existing deployments:** nothing changes until a member adds a passkey. The step-up of phase 4 is the one visible change for everyone: five kinds of action start asking for a recent sign-in.
+- **Rollback:** turn `features.passkeys` off (the plugin is not mounted). Rows stay, passwords still work, nobody is locked out. That holds through phase 4; phase 5 would need its own rollback rule, one reason it is separate.
+- **Changing the Studio host** voids passkeys (§4, §6); the self-host and deploy guides say so.
+
+## Security & policy impact
+
+- **New scopes:** none. Passkeys belong to the signed-in person; the Administrator's removal uses `members:manage`.
+- **New approval points:** none. Phase 4 adds a freshness requirement to existing ones.
+- **Phishing.** The browser and the authenticator bind an assertion to the RP ID, and the server checks the origin against configuration (F6, invariant 2). A proxy on another host gets nothing it can replay. The password remains phishable until phase 5.
+- **Counters and cloning.** The plugin stores the new counter after each sign-in (F5). Synced passkeys report zero, so a counter that fails to rise is logged, not refused; refusing would lock out the most common kind.
+- **Attestation:** `none` (F7). Studio does not need to know the authenticator's make, and asking would cost privacy and reach.
+- **Stored personal data:** per passkey, a name the member typed, a public key, a credential ID, the authenticator model's id, two flags and two times. Removed with the passkey or the member. The `last-login-method` cookie holds one word.
+- **Tenant isolation:** rows are per user in the deployment's one organization (RFC-0005 §11); the RP ID is per Studio host.
+- **Rate limits:** the options and verify endpoints get rules in Better Auth's database limiter, as sign-in has.
+- **Threat model:** promise 6 gains "a passkey never creates an account"; promise 5 the challenge cookie; promise 2 the step-up paragraph and what a browser agent can still do; the accepted risks gain "the password stays valid beside a passkey".
+
+## Open questions
+
+All seven were settled on acceptance (2026-12-12) with the recommended answer.
+
+1. **Password-less accounts (§3 C, phase 5):** not now. Phases 0–4 are accepted; phase 5 is decided after they have run for a release, with a short addendum first.
+2. **Step-up for approvals (§8):** only for deciding a request from one's own agent, and for `auto` elevations. Other approvals stay as they are.
+3. **The hosted Cloud's RP ID (§6):** each tenant's exact Studio host.
+4. **The fresh window:** one constant, 15 minutes, the one RFC-0057 set, for every action. Phase 4 revisits a per-action confirmation for granting `auto`.
+5. **Pinning on Cloudflare:** yes. `cloudhal deploy` sets `CLOUDHAL_STUDIO_ORIGIN` when the project has a custom Studio domain, so `workers.dev` never grows a second set of passkeys.
+6. **The "Add a passkey" prompt:** shown to every role, once.
+7. **Phase 0's unverified points (§0):** tests, not choices. Phase 0 answers them and amends this text; a failure there stops the RFC.

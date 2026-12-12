@@ -1,13 +1,16 @@
 /**
  * `cloudhal push` / `pull`: site bundles, domains and media bytes. `GET /features` says which
  * bundle formats this server reads and writes (RFC-0059 §5.3, #690): the CLI asks for and sends
- * `cloudhal.site-bundle@2` only when it is listed, so an older server keeps getting `@1`.
+ * `cloudhal.site-bundle@2` only when it is listed, so an older server keeps getting `@1`. With
+ * `?siteId=` it also says `snapshots: "tree/1"` once every snapshot row of that site has a tree and
+ * stores its header only (RFC-0059 §6.3, #685, `snapshotFormat`).
  */
 
 import {
   exportSite,
   InvariantError,
   importSite,
+  isGcGuardError,
   isHostname,
   isSiteBundleFormat,
   mediaBlobKey,
@@ -17,6 +20,7 @@ import {
   type SiteBundle,
   type SiteGraphStore,
   SyncConflictError,
+  snapshotFormat,
   tellChangedNodes,
   withPrimaryDomain,
 } from "@cloudhal/core-ts";
@@ -49,7 +53,15 @@ const KEPT_CODES: ReadonlySet<string> = new Set([
 export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
   const { storage } = deps;
   return new Hono<Env>()
-    .get("/features", (c) => c.json({ features: { bundles: [...SITE_BUNDLE_FORMATS] } }))
+    .get("/features", async (c) => {
+      const features = { bundles: [...SITE_BUNDLE_FORMATS] };
+      // RFC-0059 §6.3 (#685): `?siteId=` adds how that site's snapshot rows are stored.
+      const siteId = c.req.query("siteId");
+      if (siteId === undefined || !(await c.get("store").getSite(siteId)))
+        return c.json({ features });
+      const snapshots = await snapshotFormat(storage.sql, siteId);
+      return c.json({ features: snapshots ? { ...features, snapshots } : features });
+    })
     .get("/sites/:siteId/bundle", async (c) => {
       const siteId = param(c, "siteId");
       // `@1` unless asked: what every CLI before #690 reads.
@@ -178,6 +190,8 @@ export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
             409,
           );
         if (e instanceof InvariantError && KEPT_CODES.has(e.code)) throw e;
+        // RFC-0059 3a-C: the sweep's guard refused the import; the error handler answers 409 gc_in_progress.
+        if (isGcGuardError(e)) throw e;
         if (e instanceof Error) throw badRequest(e.message);
         throw e;
       }

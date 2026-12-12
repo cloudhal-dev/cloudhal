@@ -73,6 +73,7 @@ export function facts(over: Partial<ReleaseFacts> = {}): ReleaseFacts {
     createdAt: "2026-11-12T08:00:00Z",
     keyId: "cloudhal-release-2026a",
     migrations: ["0001_init", "0002_auth"],
+    lifecycleChange: true,
     toolchain: { node: "24.0.0", cli: "0.8.0", astro: "7.4.7", wrangler: "4.158.0" },
     ...over,
   };

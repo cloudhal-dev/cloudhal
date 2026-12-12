@@ -1,7 +1,7 @@
 /**
  * RFC-0059 phase 1c-3 (#690): site bundles `@2`, on better-sqlite3. Snapshot headers travel with
- * their trees and each record once; `@1` bundles still import; every imported snapshot gets its
- * tree while its body keeps `nodes` (expand/contract, until #685).
+ * their trees and each record once; `@1` bundles still import, and carry `nodes` rebuilt from the
+ * trees of header-only rows; every imported snapshot gets its tree and stores its header (#685).
  */
 import type { ContentEntry, Page, SnapshotV1 } from "@cloudhal/core-contracts";
 import { MemoryBlobStore } from "@cloudhal/storage";
@@ -21,6 +21,7 @@ import {
   treeFromRecords,
   treeRecordHashes,
 } from "../src/sync.ts";
+import { asUntreedRows } from "./legacy-rows.ts";
 
 const agent = { kind: "agent" as const, id: "agt_bundle0001", name: "bundles" };
 
@@ -64,8 +65,15 @@ const bucketRows = (s: StoragePair, siteId: string) =>
     [siteId],
   );
 
-/** Every imported row has a tree whose refs are its body's `nodes`, sized by the stored bodies. */
-async function expectTreesMatchBodies(dst: Awaited<ReturnType<typeof pair>>, siteId: string) {
+/**
+ * Every imported row has a tree whose refs are the source snapshot's `nodes`, sized by the stored
+ * bodies, and stores its header only (#685).
+ */
+async function expectTreesMatchBodies(
+  dst: Awaited<ReturnType<typeof pair>>,
+  siteId: string,
+  src: Awaited<ReturnType<typeof pair>>,
+) {
   const rows = await snapshotRows(dst, siteId);
   expect(rows.length).toBeGreaterThan(0);
   for (const row of rows) {
@@ -73,21 +81,36 @@ async function expectTreesMatchBodies(dst: Awaited<ReturnType<typeof pair>>, sit
     expect(row.root).not.toBe("invalid");
     const body = JSON.parse(row.body as string) as SnapshotV1;
     expect(body.schemaVersion).toBe(1);
+    expect(body.nodes).toBeUndefined();
+    const nodes = (await src.store.getSnapshot(row.id as string))?.nodes;
     const tree = (await dst.store.snapshotRefs.treeRefs(row.id as string)) as TreeRef[];
-    expect(tree.map(([id, kind, rev, hash]) => ({ id, kind, rev, hash }))).toEqual(body.nodes);
+    expect(tree.map(([id, kind, rev, hash]) => ({ id, kind, rev, hash }))).toEqual(nodes);
     for (const r of tree) expect(r[4]).toBe((await dst.blobs.head(`nodes/${r[3]}.json`))?.size);
   }
 }
 
 describe("site bundles @2", () => {
-  it("imports an @1 bundle with a tree for every snapshot and nodes kept in the body", async () => {
+  it("imports an @1 bundle with a tree for every snapshot and the header in the body", async () => {
     const { src, site, snaps } = await history();
     const bundle = await exportSite(src, site.id);
     expect(bundle.format).toBe("cloudhal.site-bundle@1");
+    // The source rows store headers only; `@1` carries each as its whole v1 body (#685).
+    expect(
+      bundle.snapshots.map((r) => JSON.parse(r.body) as SnapshotV1).slice(-snaps.length),
+    ).toEqual(snaps);
+    for (const row of bundle.snapshots)
+      expect(Object.keys(row).sort()).toEqual([
+        "body",
+        "created_at",
+        "id",
+        "parent_id",
+        "site_id",
+        "site_rev",
+      ]);
     const dst = await pair();
     const result = await importSite(dst, bundle);
     expect(result.snapshots).toBe(snaps.length);
-    await expectTreesMatchBodies(dst, site.id);
+    await expectTreesMatchBodies(dst, site.id, src);
     // Built on import, not left to the backfill: the target's trees equal the source's.
     expect((await snapshotRows(dst, site.id)).map((r) => r.root)).toEqual(
       (await snapshotRows(src, site.id)).map((r) => r.root),
@@ -116,7 +139,7 @@ describe("site bundles @2", () => {
     expect(result.snapshots).toBe(snaps.length);
     expect(await snapshotRows(dst, site.id)).toEqual(await snapshotRows(src, site.id));
     expect(await bucketRows(dst, site.id)).toEqual(await bucketRows(src, site.id));
-    await expectTreesMatchBodies(dst, site.id);
+    await expectTreesMatchBodies(dst, site.id, src);
     // Again: nothing to add.
     expect((await importSite(dst, bundle)).snapshots).toBe(0);
   });
@@ -137,10 +160,7 @@ describe("site bundles @2", () => {
     const { src, site, snaps } = await history();
     const roots = await snapshotRows(src, site.id);
     const [oldest, second] = snaps as [SnapshotV1, SnapshotV1];
-    await src.sql.run(
-      "UPDATE snapshots SET root = NULL, tree = NULL, node_count = NULL, body_bytes = NULL WHERE id IN (?, ?)",
-      [oldest.id, second.id],
-    );
+    await asUntreedRows(src.store, src.sql, [oldest.id, second.id]);
     const bundle = await exportSite(src, site.id, { format: SITE_BUNDLE_FORMAT_V2 });
     expect(bundle.snapshots.map((r) => r.root)).toEqual(roots.map((r) => r.root));
     expect(bundle.snapshots.map((r) => r.tree)).toEqual(roots.map((r) => r.tree));
@@ -148,23 +168,21 @@ describe("site bundles @2", () => {
     expect(header.schemaVersion).toBe(2);
     const dst = await pair();
     await importSite(dst, bundle);
-    await expectTreesMatchBodies(dst, site.id);
+    await expectTreesMatchBodies(dst, site.id, src);
   });
 
   it("keeps a row the backfill could not build as v1, and the import builds its tree", async () => {
     const { src, site, snaps } = await history();
     const bad = snaps[1] as SnapshotV1;
-    await src.sql.run(
-      "UPDATE snapshots SET root = 'invalid', tree = NULL, node_count = NULL, body_bytes = NULL WHERE id = ?",
-      [bad.id],
-    );
+    await asUntreedRows(src.store, src.sql, [bad.id]);
+    await src.sql.run("UPDATE snapshots SET root = 'invalid' WHERE id = ?", [bad.id]);
     const bundle = await exportSite(src, site.id, { format: SITE_BUNDLE_FORMAT_V2 });
     const row = bundle.snapshots.find((r) => r.id === bad.id);
     expect(row).toMatchObject({ root: null, tree: null, node_count: null, body_bytes: null });
     expect((JSON.parse(row?.body as string) as SnapshotV1).nodes).toEqual(bad.nodes);
     const dst = await pair();
     await importSite(dst, bundle);
-    await expectTreesMatchBodies(dst, site.id);
+    await expectTreesMatchBodies(dst, site.id, src);
   });
 
   it("refuses a bundle whose records or headers do not match their trees, writing nothing", async () => {

@@ -2,9 +2,8 @@
  * A `cloudhal.site-bundle@2` read back as `@1` (RFC-0059 §5.3, #690), the first step of every
  * import: each tree row's v2 header becomes the v1 snapshot it names, `nodes` materialised from its
  * tree in id order (as stored rows list them), so every check of `planImport` reads one shape.
- * Rows stored until #685 keep `nodes` in their body (expand/contract), and the import builds each
- * added row's tree again from those refs (`sync-import-trees.ts`), so a record the target stores is
- * always one it computed.
+ * The import builds each added row's tree again from those refs (`sync-import-trees.ts`) and
+ * stores its header only (#685), so a record the target stores is always one it computed.
  *
  * The bundle is untrusted: a manifest must hash to its row's `root`, the header must name that
  * root and count, and every record it reaches must be the text its hash names. Worker-safe.

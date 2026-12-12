@@ -87,6 +87,8 @@ export {
   snapshotFormChanges,
 } from "./form-changes.ts";
 export * from "./form-notices.ts";
+// RFC-0059 3a-C: the retention sweep.
+export * from "./gc/index.ts";
 export * from "./hash.ts";
 export { heapBytes, sampledHeapBytes } from "./heap-size.ts";
 export type { NodeHold } from "./holds.ts";
@@ -208,6 +210,7 @@ export * from "./seed.ts";
 export * from "./site-delete.ts";
 export * from "./site-search.ts";
 export * from "./snapshot-backfill.ts";
+export * from "./snapshot-format.ts";
 export * from "./snapshot-migrate.ts";
 export * from "./snapshot-refs.ts";
 export * from "./snapshot-serve.ts";
