@@ -12,7 +12,7 @@ import { checkBundle, fetchBundle, readBundleManifest } from "../src/selfhost/bu
 import { FRONT_WORKER_SOURCE } from "../src/selfhost/front-worker.ts";
 import { ensureBucket } from "../src/selfhost/s3.ts";
 import { secretsEnv } from "../src/selfhost/secrets.ts";
-import { readSettings, resolveSecretFiles } from "../src/selfhost/settings.ts";
+import { baseUrlNote, readSettings, resolveSecretFiles } from "../src/selfhost/settings.ts";
 import { claimDataDir, ensureFirstSite, NODE_VOLUME } from "../src/selfhost/start.ts";
 import { prepareStore } from "../src/selfhost/store-prep.ts";
 import { chooseWorkerd, OLD_CPU_MESSAGE, VA39_MESSAGE } from "../src/selfhost/workerd-binary.ts";
@@ -78,6 +78,19 @@ describe("selfhost settings", () => {
     ])
       expect(message).toContain(want);
     expect(() => readSettings({ ...ENV, CLOUDHAL_PORT: "99999" })).toThrow(/CLOUDHAL_PORT/);
+    // #750: the admin Worker's origin, so only an origin; a trailing slash is dropped
+    for (const bad of [
+      "studio.example.com",
+      "https://studio.example.com/studio",
+      "ftp://x.example",
+    ])
+      expect(() => readSettings({ ...ENV, CLOUDHAL_BASE_URL: bad }), bad).toThrow(
+        /CLOUDHAL_BASE_URL: an http/,
+      );
+    const pinned = readSettings({ ...ENV, CLOUDHAL_BASE_URL: "https://studio.example.com/" });
+    expect(pinned.baseUrl).toBe("https://studio.example.com");
+    expect(baseUrlNote(pinned)).toBeUndefined();
+    expect(baseUrlNote(readSettings(ENV))).toMatch(/CLOUDHAL_BASE_URL is not set.*forge/);
   });
 
   it("resolves secrets from _FILE, trims one final newline, and refuses a value set both ways", () => {
@@ -398,6 +411,21 @@ describe("selfhost workerd config", () => {
       expect(c).not.toContain(binding);
       expect(proxied.split(binding)).toHaveLength(2);
     }
+    // #750: the base URL reaches the admin Worker, once, only when set; every other line stays
+    const pin = '(name = "CLOUDHAL_BASE_URL", text = "https://studio.example.com"),';
+    expect(c).not.toContain("CLOUDHAL_BASE_URL");
+    const pinned = workerdConfig({
+      manifest,
+      bundleDir: out,
+      configDir,
+      settings: { ...settings, baseUrl: "https://studio.example.com" },
+    });
+    const lines = pinned.split("\n");
+    expect(lines.filter((l) => l.includes("CLOUDHAL_BASE_URL"))).toEqual([`        ${pin}`]);
+    expect(lines.filter((l) => !l.includes("CLOUDHAL_BASE_URL"))).toEqual(c.split("\n"));
+    const adminStart = pinned.indexOf('(name = "admin", worker');
+    expect(pinned.indexOf(pin)).toBeGreaterThan(adminStart);
+    expect(pinned.indexOf(pin)).toBeLessThan(pinned.indexOf('(name = "admin-assets", assets'));
   });
 
   it("derives one Durable Object key per class, never from anything that changes", () => {

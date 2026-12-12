@@ -20,7 +20,13 @@ import path from "node:path";
 import { guardBucket } from "./bucket-guard.ts";
 import { checkBundle } from "./bundle-check.ts";
 import { migrateAtStart } from "./migrate-command.ts";
-import { type Env, readSettings, resolveSecretFiles, type SelfhostSettings } from "./settings.ts";
+import {
+  baseUrlNote,
+  type Env,
+  readSettings,
+  resolveSecretFiles,
+  type SelfhostSettings,
+} from "./settings.ts";
 import { prepareStore, startStoreSweep } from "./store-prep.ts";
 import { chooseWorkerd } from "./workerd-binary.ts";
 import { workerdConfig } from "./workerd-config.ts";
@@ -132,6 +138,8 @@ export async function startSelfhost(o: StartOptions): Promise<number> {
   log(
     `selfhost: Cloudhal ${manifest.version}, site ${settings.siteId}, store ${settings.s3.endpoint}`,
   );
+  const note = baseUrlNote(settings);
+  if (note) log(note);
   const chosen = chooseWorkerd({
     official: o.workerd ?? env.CLOUDHAL_WORKERD ?? "workerd",
     fallback: env.CLOUDHAL_WORKERD_FALLBACK ?? "/opt/cloudhal/workerd-no-tcmalloc/workerd",

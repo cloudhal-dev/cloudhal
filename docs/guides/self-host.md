@@ -56,7 +56,14 @@ Agents connect to the MCP endpoint at `<base URL>/mcp` with an agent key made in
 
 ## Beyond localhost: a public origin
 
-Set `CLOUDHAL_BASE_URL` in `.env` to the origin browsers open Studio at, such as `https://studio.example.com`. The log prints the setup link with it.
+Set `CLOUDHAL_BASE_URL` in `.env` to the origin browsers open Studio at, such as `https://studio.example.com`: a scheme, a host and an optional port, no path. The admin Worker takes its public origin from it, whatever `Host` a request carries:
+
+- sign-in (Better Auth's base URL, which also makes the session cookies `Secure` on `https://`);
+- the OAuth issuer remote MCP clients connect to ([MCP OAuth](mcp-oauth.md));
+- the links Studio mails or hands out: password resets and invites;
+- agents' upload links ([agent uploads](agent-uploads.md)).
+
+The log prints the setup link with it too. Without it, all of these take each request's host, and the start log says so. That is fine while Studio is reachable only from the machine itself, but anyone who reaches the port can send a forged `Host` and get a password reset mailed with a link to their own site. Set it before the port is reachable from other machines.
 
 **The compose file's `caddy` profile** handles TLS for both hosts. Set these in `.env`:
 
@@ -107,7 +114,7 @@ location / {
 | `CLOUDHAL_MIGRATE_BUCKET` | `1`: `start` moves the cluster's records to the current workerd's layout before the guard, for Swarm and Kubernetes ([upgrades](#upgrades)). Run one instance with it after a full stop, then remove it. |
 | `CLOUDHAL_BUCKET_GUARD` | `off` skips the check at each start that refuses a bucket written by a workerd before 1.20261202.1 ([upgrades](#upgrades)). Set it only for a bucket that is new or migrated, and only when the guard cannot list the bucket (credentials without static keys). An unmigrated bucket would start on an empty database. |
 | `CLOUDHAL_CLUSTER_ADVERTISE` | The private `host:port` other instances reach this one at; the compose file sets `cloudhal:7000`. |
-| `CLOUDHAL_BASE_URL`, `CLOUDHAL_BEHIND_PROXY` | As above. |
+| `CLOUDHAL_BASE_URL`, `CLOUDHAL_BEHIND_PROXY` | As above. `CLOUDHAL_BASE_URL` is Studio's public origin for sign-in, the OAuth issuer and mailed links ([a public origin](#beyond-localhost-a-public-origin)). |
 | `CLOUDHAL_SITE_NAME` | The name of the site the first start creates. |
 | `CLOUDHAL_AUTOMATIONS` | `off` turns scheduled automations off. |
 | `CLOUDHAL_PREVIEW_SECRET` | Also signs the image URLs of Studio's previews (`/api/sites/<site>/preview-media/…`, valid 6 to 12 hours), which Studio serves itself because the site's `/media/…` lives on another host. Unset, a key derived from `BETTER_AUTH_SECRET` signs them. Rotating either only makes open previews reload their images. |

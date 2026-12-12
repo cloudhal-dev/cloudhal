@@ -155,7 +155,39 @@ function problems(env: Env): string[] {
     );
   if (truthy(env.CLOUDHAL_BEHIND_PROXY) && !env.CLOUDHAL_BASE_URL)
     out.push("CLOUDHAL_BEHIND_PROXY=1 needs CLOUDHAL_BASE_URL, the origin browsers open Studio at");
+  if (env.CLOUDHAL_BASE_URL && baseOrigin(env.CLOUDHAL_BASE_URL) === undefined)
+    out.push(
+      "CLOUDHAL_BASE_URL: an http:// or https:// origin without a path, such as https://studio.example.com",
+    );
   return out;
+}
+
+/**
+ * `CLOUDHAL_BASE_URL` as an origin, by `cloudhal studio`'s rules (`parseBaseUrl`; this folder
+ * imports only siblings): http or https, a host and an optional port. The admin Worker reads it as
+ * its public origin (#750) and refuses anything else.
+ */
+export function baseOrigin(value: string): string | undefined {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
+  if (url.pathname !== "/" || url.search || url.hash || url.username || url.password)
+    return undefined;
+  return url.origin;
+}
+
+/**
+ * #750: without `CLOUDHAL_BASE_URL`, sign-in, the OAuth issuer and mailed links follow each
+ * request's `Host`, which anyone reaching the port can set. A note at start, not a refusal: a
+ * machine-local quickstart needs no public origin.
+ */
+export function baseUrlNote(s: Pick<SelfhostSettings, "baseUrl">): string | undefined {
+  if (s.baseUrl) return undefined;
+  return "selfhost: CLOUDHAL_BASE_URL is not set, so sign-in, the OAuth issuer and the links Studio mails (password resets, invites) take each request's host, which a client can forge. Set it to the origin browsers open Studio at before the port is reachable from other machines.";
 }
 
 /** `CLOUDHAL_S3_PREFIX` without leading slashes, ending with `/` when not empty. */
@@ -198,7 +230,7 @@ export function readSettings(
     siteId: env.CLOUDHAL_SITE_ID as string,
     siteName: env.CLOUDHAL_SITE_NAME || "My site",
     behindProxy: truthy(env.CLOUDHAL_BEHIND_PROXY),
-    baseUrl: env.CLOUDHAL_BASE_URL || undefined,
+    baseUrl: env.CLOUDHAL_BASE_URL ? baseOrigin(env.CLOUDHAL_BASE_URL) : undefined,
     dataDir: env.CLOUDHAL_DATA_DIR || "/data",
     ports: {
       studio: port(env, "CLOUDHAL_PORT", 8787),
