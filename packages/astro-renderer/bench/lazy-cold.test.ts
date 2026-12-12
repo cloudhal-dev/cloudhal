@@ -23,7 +23,7 @@
  * and fr) with `LAZY_BENCH_EXPIRY=1` (an expiry rule on a non-localized date). With 3 locales the
  * heap limit holds at 30k (`LAZY_BENCH_SCOPED=1` asserts it at any size).
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -40,8 +40,12 @@ const TRANSLATED = process.env.LAZY_BENCH_TRANSLATED === "1";
 const EXPIRY = process.env.LAZY_BENCH_EXPIRY === "1";
 /** #762: assert the heap and the warm bytes at every size (the scoped index's gate). */
 const SCOPED = process.env.LAZY_BENCH_SCOPED === "1";
+/** Diagnostics: write a heap snapshot after one isolate served every locale to this file. */
+const HEAP_SNAPSHOT = process.env.LAZY_BENCH_HEAP_SNAPSHOT;
 /** `routes` groups a page in another locale may read (its menu's links, its alternates). */
 const ROUTES_READS = 3;
+/** #762 (A): how far one isolate's heap may pass its cache's count after serving every locale. */
+const HEAP_OVER_CACHE = 8 * 1024 * 1024;
 /** `links` groups a page in another locale may read: one per default-locale path it links to. */
 const LINKS_READS = 12;
 const MB = 1024 * 1024;
@@ -111,8 +115,16 @@ async function inspector(worker: Worker) {
   });
   let id = 0;
   const waiting = new Map<number, (v: unknown) => void>();
+  const chunks: string[] = [];
   ws.onmessage = (event) => {
-    const msg = JSON.parse(String(event.data)) as { id?: unknown; result?: unknown };
+    const msg = JSON.parse(String(event.data)) as {
+      id?: unknown;
+      result?: unknown;
+      method?: unknown;
+      params?: { chunk?: unknown };
+    };
+    if (msg.method === "HeapProfiler.addHeapSnapshotChunk" && typeof msg.params?.chunk === "string")
+      chunks.push(msg.params.chunk);
     if (typeof msg.id !== "number" || !waiting.has(msg.id)) return;
     const resolve = waiting.get(msg.id);
     waiting.delete(msg.id);
@@ -133,6 +145,12 @@ async function inspector(worker: Worker) {
       ws.send(JSON.stringify({ id, method: "HeapProfiler.collectGarbage" }));
       const usage = (await send("Runtime.getHeapUsage")) as { usedSize: number };
       return usage.usedSize;
+    },
+    /** A heap snapshot written to `file` (diagnostics: `LAZY_BENCH_HEAP_SNAPSHOT`). */
+    async snapshot(file: string): Promise<void> {
+      chunks.length = 0;
+      await send("HeapProfiler.takeHeapSnapshot");
+      writeFileSync(file, chunks.join(""));
     },
     close: () => ws.close(),
   };
@@ -219,11 +237,14 @@ async function measure(worker: Worker, devtools: Devtools, site: string): Promis
     heaps[`page ${l}`] = await coldHeap(async () => {
       cold[`page ${l}`] = await req("page", `&locale=${l}`);
     });
-  if (OTHER_LOCALES.length > 0)
+  if (OTHER_LOCALES.length > 0) {
     heaps["all locales"] = await coldHeap(async () => {
+      if (HEAP_SNAPSHOT) await devtools.snapshot(`${HEAP_SNAPSHOT}.base`);
       for (const l of ["en", ...OTHER_LOCALES])
         caches["all locales"] = (await req("page", `&locale=${l}`)).cache;
     });
+    if (HEAP_SNAPSHOT) await devtools.snapshot(HEAP_SNAPSHOT);
+  }
   for (const kind of ["health", "search", "media", "features", "entry", "rss", "sitemap"]) {
     await reset();
     cold[kind] = await req(kind);
@@ -301,8 +322,16 @@ function gate(n: number, m: Measured) {
       if ((r.scopes.linksGroups ?? 0) > LINKS_READS)
         expect(links).toBeLessThan(r.scopes.linksGroups ?? 0);
     }
+  // #762: a list page in another locale reads no `routes` group, expiry rules or not (B)
+  for (const l of OTHER_LOCALES) expect((cold[`page ${l}`] as Req).scopes.routes ?? 0).toBe(0);
   // RFC-0059's criteria are set at 10,000 posts; #762 holds them at 30k over 3 locales
   if (n <= 10_000 || SCOPED) {
+    // #762 (A): what one isolate keeps after every locale is what its cache counts, give or take
+    const all = m.heaps["all locales"];
+    if (all !== undefined)
+      expect(all, "all locales over the cache's count").toBeLessThanOrEqual(
+        (m.caches["all locales"] ?? 0) + HEAP_OVER_CACHE,
+      );
     for (const [k, v] of Object.entries(m.heaps))
       if (k !== "boot") expect(v, k).toBeLessThanOrEqual(COLD_HEAP_LIMIT);
     expect(warmPage.getBytes + warmEntry.getBytes).toBeLessThan(WARM_2A_BYTES / 4);

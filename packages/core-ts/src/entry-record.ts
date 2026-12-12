@@ -207,10 +207,11 @@ export interface EntryRoute {
    */
   readonly derived?: RouteGate | undefined;
   /**
-   * A translation whose derived gate is its original's and whose instants leave out those its
-   * original's row holds: its row stores neither, so an original's new date rewrites one `routes`
-   * group (its own). Read back, `derived` is filled in from the translation group's original
-   * where the group is at hand (`parseRoutesPack`'s groups, the writer).
+   * Set on a translation's own row when its derived gate is its published original's: the row
+   * stores `0` for it ("derived, not own") and leaves out the instants its original's row holds,
+   * so an original's new date rewrites one `routes` group. Only writers and diffs read the
+   * marker; readers gate a record by its locale pack's stored gate and a group's members by
+   * their block, which holds each member's gate itself.
    */
   readonly shared?: true | undefined;
 }

@@ -252,7 +252,9 @@ export function encodeRoutesPack(
   groups: readonly (readonly [string, readonly EntryRoute[]])[],
 ): Promise<ScopePack> {
   const rowsText = JSON.stringify(rows.map(routeRow));
-  const groupsText = JSON.stringify(groups.map(([g, members]) => [g, members.map(routeRow)]));
+  // a group's block holds each member's derived gate itself (#762 B): `members` never resolves one
+  const own = (r: EntryRoute) => routeRow(r.shared ? { ...r, shared: undefined } : r);
+  const groupsText = JSON.stringify(groups.map(([g, members]) => [g, members.map(own)]));
   return encodeScope("routes", `"rows":${rowsText},"groups":${groupsText}`);
 }
 
@@ -325,7 +327,7 @@ export function parseRoutesPack(bytes: Uint8Array, id: string): RoutesPack | und
   for (const pair of parsed.groups) {
     const members = Array.isArray(pair) ? routesOf(pair[1]) : undefined;
     if (!members || typeof pair[0] !== "string") return undefined;
-    groups.set(pair[0], withSharedGates(members));
+    groups.set(pair[0], members);
   }
   return { rows, groups };
 }

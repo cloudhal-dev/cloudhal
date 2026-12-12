@@ -26,6 +26,7 @@ import {
 } from "@cloudhal/core-ts";
 import type { DerivedGate, ResolvedFields } from "@cloudhal/core-ts/fields";
 import { recordEntry, recordOf } from "./lazy-entries.ts";
+import { internRecord } from "./record-intern.ts";
 import { siteConverts } from "./reference-conversions.ts";
 import { itemsOf, remember, type Slice, type Sliced, slicesOf } from "./scoped-slices.ts";
 import type { Loaded } from "./snapshot-load.ts";
@@ -57,7 +58,7 @@ const gates = new WeakMap<ContentEntry, RouteGate>();
 /** An index record as an entry, with its stored derived gate. */
 function recordWithGate(body: unknown, hash: string, gate: RouteGate | undefined): ContentEntry {
   if (!isEntryRecord(body)) throw new Error(`index record ${hash} is malformed`);
-  const entry = recordEntry(body, hash);
+  const entry = recordEntry({ ...body, entry: internRecord(body.entry) }, hash);
   if (gate) gates.set(entry, gate);
   return entry;
 }

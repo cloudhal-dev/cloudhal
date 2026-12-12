@@ -15,11 +15,13 @@
  *   entries have rows.
  *
  * Packs are scope packs (`index-scopes.ts`, scope `links`): a group no edit touched keeps its id.
+ * Groups aim at `LINKS_TARGET_BYTES`, so a page's lookups parse little.
  */
 import type { ContentEntry, Site } from "@cloudhal/core-contracts";
 import { type EntryRoute, type RouteGate, storedGate } from "./entry-record.ts";
 import { encodeScope, parseScope, type ScopePack, scopeGroupOf } from "./index-scopes.ts";
 import { trimEndChar } from "./names.ts";
+import { type GroupCut, groupCount } from "./packs-layout.ts";
 import { entryPath } from "./permalinks.ts";
 
 /** Where a link target's version lives in one locale. */
@@ -47,6 +49,19 @@ export const linkPath = (path: string): string => (path.length > 1 ? trimEndChar
 /** The `links` group of a path under `g` groups. */
 export const linkGroupOf = (path: string, g: number): Promise<number> =>
   scopeGroupOf(linkPath(path), g);
+
+/**
+ * The size a `links` group aims at, far below a render pack's: a page looks up ten or so paths,
+ * one group each, so small groups keep what it parses (and the cache holds) small (#762).
+ */
+export const LINKS_TARGET_BYTES = 16 * 1024;
+
+/** The `links` cut a publish keeps (its size within half to twice what it was cut at) or moves to. */
+export function nextLinksCut(current: GroupCut | undefined, bytes: number): GroupCut {
+  const fresh = { g: groupCount(bytes, LINKS_TARGET_BYTES), bytes };
+  if (!current || current.g !== groupCount(current.bytes, LINKS_TARGET_BYTES)) return fresh;
+  return bytes >= current.bytes / 2 && bytes <= current.bytes * 2 ? current : fresh;
+}
 
 /** Whether a site writes a `links` scope: only with more than one locale. */
 export const writesLinks = (site: Pick<Site, "locales">): boolean => site.locales.length > 1;

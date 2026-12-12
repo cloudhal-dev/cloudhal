@@ -40,7 +40,13 @@ import {
   routesBytes,
   routesPacks,
 } from "./index-scopes-build.ts";
-import { linksBytes, linksPacks, linkTargets, writesLinks } from "./index-scopes-links.ts";
+import {
+  linksBytes,
+  linksPacks,
+  linkTargets,
+  nextLinksCut,
+  writesLinks,
+} from "./index-scopes-links.ts";
 import type { LiveScopes } from "./index-scopes-live.ts";
 import { encodePack, toRef } from "./packs.ts";
 import { RECORD_ESTIMATE_BYTES } from "./packs-index.ts";
@@ -254,7 +260,7 @@ async function linksScope(
 ): Promise<ScopeRef | undefined> {
   if (!writesLinks(inputs.site)) return undefined;
   const targets = linkTargets(inputs.site, routes);
-  const cut = nextIndexCut(inputs.cuts?.links, linksBytes(targets)).cut;
+  const cut = nextLinksCut(inputs.cuts?.links, linksBytes(targets));
   const built = await linksPacks(targets, cut.g);
   const live = new Set(inputs.live?.root.links?.packs.values() ?? []);
   for (const pack of built.values()) if (!live.has(pack.id)) packs.set(pack.id, pack.bytes);
