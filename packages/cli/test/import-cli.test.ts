@@ -760,7 +760,7 @@ describe("cloudhal import: the command", () => {
         "usage: cloudhal import <file> [--replace] [--dry-run] | --revert <snapshot-id> [--dry-run]",
       );
     await expect(main(["import", "x.cloudhal", "--site", "site_other00001"])).rejects.toThrow(
-      "cloudhal import does not take --site (only cloudhal export does)",
+      "cloudhal import does not take --site (only cloudhal export and cloudhal gc do)",
     );
   });
 

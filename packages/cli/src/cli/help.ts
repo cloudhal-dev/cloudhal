@@ -165,6 +165,10 @@ const OPERATIONS = `  cloudhal media import-urls [--dry-run] [--include-markdown
                                                           (RFC-0004); revertible
   cloudhal media verify [<assetId>]                       recompute media checksums
   cloudhal media gc [--dry-run]                           delete unreferenced media bytes (> 24 h old)
+  cloudhal gc [--dry-run] [--site <id>] [--remote]        one retention pass now (RFC-0059): unreachable
+                                                          buckets, packs, bundles, bodies and media, as
+                                                          CLOUDHAL_GC sets each phase (on|report|off);
+                                                          --dry-run deletes nothing; prints every skip
   cloudhal media placeholders [--remote] [--all] [--dry-run]
                                                           draw missing image placeholders in local Chrome
   cloudhal analytics status [--remote]                    site analytics: settings, daily totals, budget

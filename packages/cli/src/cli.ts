@@ -99,7 +99,10 @@ export const OPTIONS = {
 const ONLY_FOR: Readonly<
   Partial<Record<keyof typeof OPTIONS, { commands: readonly string[]; note?: string }>>
 > = {
-  site: { commands: ["export"], note: "; every other command acts on cloudhal.json's siteId" },
+  site: {
+    commands: ["export", "gc"],
+    note: "; every other command acts on cloudhal.json's siteId",
+  },
   "no-media": { commands: ["export"] },
   "latest-only": { commands: ["export"] },
   "cancel-schedules": { commands: ["push"] },
@@ -140,11 +143,18 @@ export function fillOptionalValues(argv: string[]): string[] {
   return out;
 }
 
+/** "cloudhal export does" or "cloudhal export and cloudhal gc do". */
+function onlyCommands(commands: readonly string[]): string {
+  const named = commands.map((c) => `cloudhal ${c}`);
+  if (named.length === 1) return `${named[0]} does`;
+  return `${named.slice(0, -1).join(", ")} and ${named.at(-1)} do`;
+}
+
 function refuseForeignFlags(command: string, values: Record<string, unknown>): void {
   for (const [flag, only] of Object.entries(ONLY_FOR))
     if (values[flag] !== undefined && !only.commands.includes(command))
       throw new Error(
-        `cloudhal ${command} does not take --${flag} (only cloudhal ${only.commands.join(", ")} does)${only.note ?? ""}`,
+        `cloudhal ${command} does not take --${flag} (only ${onlyCommands(only.commands)})${only.note ?? ""}`,
       );
 }
 

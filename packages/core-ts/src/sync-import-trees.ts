@@ -12,6 +12,7 @@
  */
 import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
+import { gcImportFront } from "./gc/import-hold.ts";
 import { headNodeBody } from "./node-bodies.ts";
 import { snapshotV1ToV2 } from "./snapshot-migrate.ts";
 import { type BucketWrite, type BuiltTree, type LoadedTree, utf8Bytes } from "./snapshot-tree.ts";
@@ -87,5 +88,10 @@ export async function importSnapshotStatements(
     if (!w) throw new Error(`snapshot tree record ${hash} was not built`);
     return w;
   });
-  return [...bucketStatements(bundle.siteId, { writes }, new Date().toISOString()), ...inserts];
+  return [
+    // RFC-0059 3a-C: first, before any snapshot write: the guard and the site's import hold
+    ...gcImportFront(bundle.siteId, sizes.keys()),
+    ...bucketStatements(bundle.siteId, { writes }, new Date().toISOString()),
+    ...inserts,
+  ];
 }

@@ -61,6 +61,40 @@ export function isSharedNullViolation(error: unknown): boolean {
   return /NOT NULL constraint failed: entry_refs\.shared/.test(msg);
 }
 
+/**
+ * RFC-0059 3a-C (#767): the sweep's writer guard (`gc/guard.ts`) failed: a body the snapshot needs
+ * is being deleted, or was within the quarantine. Matched by the guard's own column only, so any
+ * other NOT NULL failure still surfaces as itself.
+ */
+export function isGcGuardError(error: unknown): boolean {
+  const msg =
+    error instanceof Error
+      ? `${error.message} ${error.cause instanceof Error ? error.cause.message : ""}`
+      : String(error);
+  return msg.includes("NOT NULL constraint failed: gc_objects.state");
+}
+
+/**
+ * A snapshot write refused by the sweep's writer guard: a retryable conflict (409 `conflict`,
+ * `details.code` `gc_in_progress`). Nothing of the batch was written; the same write succeeds once
+ * the sweep's quarantine (15 minutes) has passed and the node is written again.
+ */
+export class GcInProgressError extends ConflictError {
+  readonly code = "gc_in_progress";
+  constructor(siteId: string) {
+    super("snapshot", siteId, 0, undefined);
+    this.message = `site ${siteId}: a body this snapshot needs is being collected by the retention sweep (gc_in_progress); retry in a few minutes`;
+  }
+}
+
+/** A `.catch` that turns the writer guard's failure into `GcInProgressError`; anything else as it is. */
+export function gcConflict(siteId: string): (error: unknown) => never {
+  return (error) => {
+    if (isGcGuardError(error)) throw new GcInProgressError(siteId);
+    throw error;
+  };
+}
+
 export function isUniqueViolation(error: unknown): boolean {
   const msg =
     error instanceof Error

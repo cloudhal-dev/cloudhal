@@ -522,7 +522,7 @@ describe("cloudhal export: the command", () => {
 
   it("refuses --site, --no-media and --latest-only on every other command", async () => {
     await expect(main(["push", "--replace", "--site", "site_other00001"])).rejects.toThrow(
-      "cloudhal push does not take --site (only cloudhal export does); every other command acts on cloudhal.json's siteId",
+      "cloudhal push does not take --site (only cloudhal export and cloudhal gc do); every other command acts on cloudhal.json's siteId",
     );
     await expect(main(["pull", "--replace", "--no-media"])).rejects.toThrow(
       "cloudhal pull does not take --no-media (only cloudhal export does)",

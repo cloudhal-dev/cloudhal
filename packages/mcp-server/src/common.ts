@@ -31,7 +31,9 @@ import type { AgentUpload, InvariantCode, SiteGraphStore } from "@cloudhal/core-
 import {
   ConflictError,
   FilterError,
+  GcInProgressError,
   InvariantError,
+  isGcGuardError,
   NotFoundError,
   UniqueConstraintError,
 } from "@cloudhal/core-ts";
@@ -535,6 +537,14 @@ function invariantHint(e: InvariantError): string | undefined {
   }
 }
 
+/** RFC-0059 3a-C: the retention sweep's writer guard; the same write succeeds a little later. */
+function gcToolError(e: unknown): ToolError | undefined {
+  if (!(e instanceof GcInProgressError) && !isGcGuardError(e)) return undefined;
+  const message =
+    e instanceof GcInProgressError ? e.message : "gc_in_progress: a body is being collected";
+  return new ToolError("conflict", message, { code: "gc_in_progress" });
+}
+
 /** Store errors as `ToolError`s with stable codes; anything else is returned unchanged. */
 export function toToolError(e: unknown): unknown {
   if (e instanceof ToolError) return e;
@@ -566,6 +576,8 @@ export function toToolError(e: unknown): unknown {
             : "invalid",
       e.message,
     );
+  const gc = gcToolError(e);
+  if (gc) return gc;
   if (e instanceof ConflictError) return new ToolError("conflict", e.message);
   if (e instanceof NotFoundError) return new ToolError("not_found", e.message);
   if (e instanceof UniqueConstraintError)

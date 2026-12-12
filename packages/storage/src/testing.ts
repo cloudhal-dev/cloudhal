@@ -88,6 +88,33 @@ export function describeSqlDriverConformance(label: string, factory: SqlDriverFa
       expect(count?.n).toBe(0);
     });
 
+    it("batch is atomic when a later statement fails at run time (NOT NULL), naming the column", async () => {
+      // RFC-0059 3a-C (#767): the sweep's writer guard is an UPDATE that sets a NOT NULL column to
+      // NULL when it matches a row, so a snapshot batch whose fresh body is being deleted rolls
+      // back as a whole. Every driver must undo the statements before it and say which column.
+      await driver.run("INSERT INTO t (id, v) VALUES (1, 'kept')");
+      const failed = await driver
+        .batch([
+          { sql: "INSERT INTO t (id, v) VALUES (2, 'x')", params: [] },
+          { sql: "UPDATE t SET n = 7 WHERE id = 1", params: [] },
+          { sql: "UPDATE t SET v = NULL WHERE id = ? AND v = ?", params: [1, "kept"] },
+        ])
+        .then(
+          () => undefined,
+          (e: unknown) => e as Error,
+        );
+      expect(failed?.message).toContain("NOT NULL constraint failed: t.v");
+      expect(await driver.all("SELECT id, v, n FROM t ORDER BY id")).toEqual([
+        { id: 1, v: "kept", n: null },
+      ]);
+      // The same statement matching no row is a no-op, and the batch commits.
+      const ok = await driver.batch([
+        { sql: "INSERT INTO t (id, v) VALUES (2, 'x')", params: [] },
+        { sql: "UPDATE t SET v = NULL WHERE id = ? AND v = ?", params: [1, "other"] },
+      ]);
+      expect(ok.map((r) => r.changes)).toEqual([1, 0]);
+    });
+
     it("batch reports per-statement changes", async () => {
       const results = await driver.batch([
         { sql: "INSERT INTO t (v) VALUES (?)", params: ["x"] },

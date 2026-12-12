@@ -10,6 +10,7 @@ import { resolveAdvertise } from "./advertise.ts";
 import { readAgentsVars } from "./agents-vars.ts";
 import { type BrowserSettings, readBrowserSettings } from "./browser-sidecar.ts";
 import { type FormsKeySettings, readFormsKeySettings } from "./forms-keys.ts";
+import { checkGcVar } from "./gc-vars.ts";
 import { type OtlpSettings, readMetricsToken, readOtlp } from "./otel.ts";
 import { type MailSettings, readMailSettings } from "./smtp-settings.ts";
 
@@ -85,6 +86,8 @@ const PASSED_VARS = [
   "CLOUDHAL_AGENT_UPLOAD_BYTES",
   // RFC-0051 §3's rollback flag: `keep` keeps fresh unknown components instead of a 422.
   "CLOUDHAL_CATALOG_UNKNOWN",
+  // RFC-0059 3a-C: the retention sweep's modes (checked at start, `gc-vars.ts`).
+  "CLOUDHAL_GC",
 ];
 
 /**
@@ -211,6 +214,7 @@ export function readSettings(
   const metricsToken = readMetricsToken(env, found);
   const formsKey = readFormsKeySettings(env, found);
   const siteVars = readAgentsVars(env, found);
+  checkGcVar(env, found);
   if (found.length > 0)
     throw new Error(`the self-host settings are incomplete:\n  - ${found.join("\n  - ")}`);
   const adminVars: Record<string, string> = {};

@@ -344,10 +344,10 @@ describe("availability and the Worker", () => {
       ]),
     );
     // The jump to :17 leaves every five-minute job overdue at once. A running deployment ticks each
-    // minute, so `snapshots.trees` (:x1, :x6, RFC-0059 1b-2) and `snapshots.blobs` (:x4, :x9, 3a-A)
-    // never share a tick with the :17 jobs.
+    // minute, so `snapshots.trees` (:x1, :x6, RFC-0059 1b-2), `snapshots.blobs` (:x4, :x9, 3a-A)
+    // and `gc.sweep` (:x3:15, :x8:15, 3a-C) never share a tick with the :17 jobs.
     await sql.run(
-      "UPDATE system_jobs SET next_run_at = ? WHERE name IN ('snapshots.trees', 'snapshots.blobs')",
+      "UPDATE system_jobs SET next_run_at = ? WHERE name IN ('snapshots.trees', 'snapshots.blobs', 'gc.sweep')",
       [new Date(Date.parse(at17) + 3_600_000).toISOString()],
     );
     // At :17 the minute tick runs today's job, with today's log lines.

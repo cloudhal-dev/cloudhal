@@ -58,15 +58,15 @@
  *   sites (RFC-0034 §2–3, `cloudhal site list|create|delete`), see `admin/sites.ts`
  * - `GET /api/admin/site-workers`, `PUT|DELETE /api/admin/site-workers/:name`: site Workers
  *   attached to this installation (RFC-0034 §4), see `admin/site-workers.ts`
+ * - `GET  /api/admin/gc[?siteId]` → the retention sweep's state and last report per site, and
+ *   `POST /api/admin/gc` ← {siteId?, dryRun?} → 202 {siteId, more, report}: one sweep run
+ *   (RFC-0059 3a-C, `cloudhal gc --remote`), see `admin/gc.ts`
  * - The bundle import refuses while the site has open releases (409 `schedules_pending`, their
  *   pins would point into a replaced graph) unless `?cancelSchedules=1` cancels them first
  *   (`cloudhal push --cancel-schedules`).
  */
 
-import type { StoragePair } from "@cloudhal/core-ts";
-import type { RenderDeps } from "@cloudhal/mcp-server/tools";
 import { Hono } from "hono";
-import type { AiTransport } from "../ai/client.ts";
 import type { Env } from "../context.ts";
 import { fieldOperationHandlers } from "../field-operations.ts";
 import { aiAdminRoutes } from "./admin/ai.ts";
@@ -74,9 +74,10 @@ import { analyticsAdminRoutes } from "./admin/analytics.ts";
 import { blocksAdminRoutes } from "./admin/blocks.ts";
 import { catalogAdminRoutes } from "./admin/catalog.ts";
 import { commentsAdminRoutes } from "./admin/comments.ts";
+import { gcAdminRoutes } from "./admin/gc.ts";
 import { ownerAdminRoutes } from "./admin/owner.ts";
 import { schedulesAdminRoutes } from "./admin/schedules.ts";
-import { OPERATOR_ACTOR, timingSafeEqual } from "./admin/shared.ts";
+import { type AdminDeps, OPERATOR_ACTOR, timingSafeEqual } from "./admin/shared.ts";
 import { siteOpsAdminRoutes } from "./admin/site-ops.ts";
 import { siteWorkersAdminRoutes } from "./admin/site-workers.ts";
 import { sitesAdminRoutes } from "./admin/sites.ts";
@@ -85,14 +86,7 @@ import { syncAdminRoutes } from "./admin/sync.ts";
 export { ROLLUP_MAX_SITE_DAYS_PER_CALL } from "./admin/analytics.ts";
 export { OPERATOR_ACTOR, timingSafeEqual } from "./admin/shared.ts";
 
-export function adminRoutes(
-  deployToken: string,
-  storage: StoragePair,
-  aiTransport?: AiTransport,
-  /** A browser for the eval's design pass (RFC-0021 21c). */
-  render?: RenderDeps,
-): Hono<Env> {
-  const deps = { storage, aiTransport, render };
+export function adminRoutes(deployToken: string, deps: AdminDeps): Hono<Env> {
   return (
     new Hono<Env>()
       .use("*", async (c, next) => {
@@ -112,6 +106,7 @@ export function adminRoutes(
       .route("/", siteOpsAdminRoutes())
       .route("/", blocksAdminRoutes())
       .route("/", catalogAdminRoutes())
+      .route("/", gcAdminRoutes(deps))
       .route(
         "/sites/:siteId/collections",
         fieldOperationHandlers(() => OPERATOR_ACTOR),
