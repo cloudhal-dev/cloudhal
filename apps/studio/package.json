@@ -20,6 +20,7 @@
     "@cloudhal/messages": "workspace:*",
     "@cloudhal/ui": "workspace:*",
     "@phosphor-icons/react": "catalog:",
+    "@simplewebauthn/browser": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "better-auth": "catalog:",

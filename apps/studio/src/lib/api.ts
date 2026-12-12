@@ -269,6 +269,7 @@ export const api = {
   me: teamApi.me,
   meOnSite: teamApi.meOnSite,
   instance: teamApi.instance,
+  signInOptions: teamApi.signInOptions,
   scheduler: teamApi.scheduler,
   siteBuild: siteBuildApi,
   members: teamApi.members,

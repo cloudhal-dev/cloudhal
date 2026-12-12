@@ -8,6 +8,7 @@
 import { passkey } from "@better-auth/passkey";
 import type { SqlDriver } from "@cloudhal/storage";
 import type { BetterAuthPlugin } from "better-auth";
+import { lastLoginMethod } from "better-auth/plugins";
 
 /**
  * Where passkeys work (RFC-0060 §6): the RP ID, an exact host and never a parent domain, and the
@@ -53,6 +54,21 @@ export function passkeyPlugin(settings: PasskeySettings): BetterAuthPlugin {
     authenticatorSelection: { residentKey: "required", userVerification: "required" },
     registration: { requireSession: true },
   });
+}
+
+/**
+ * Better Auth's `last-login-method` cookie (F11): `email` or `passkey`, never an account. Studio
+ * reads it for §5's "Last used" badge (`apps/studio/src/lib/auth.ts`, same name).
+ */
+export const LAST_LOGIN_METHOD_COOKIE = "better-auth.last_used_login_method";
+
+/**
+ * RFC-0060 §5's "Last used": the plugin in cookie mode, so no `user` column (`storeInDatabase`
+ * off). It writes a 30-day cookie scripts can read after any response that sets the session
+ * cookie. Mounted only beside the passkey plugin, where there is more than one way in.
+ */
+export function lastLoginMethodPlugin(): BetterAuthPlugin {
+  return lastLoginMethod({ cookieName: LAST_LOGIN_METHOD_COOKIE, storeInDatabase: false });
 }
 
 /** What Studio and the audit log see of a passkey: never the credential ID or the key. */

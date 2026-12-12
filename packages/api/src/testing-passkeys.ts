@@ -133,6 +133,10 @@ export function describePasskeys(label: string, backend: RolesBackend): void {
       const owner = await t.signUp("owner@example.test");
       const instance = await t.call(owner.jar, "GET", "/api/instance");
       expect(((await instance.json()) as { features: Json }).features.passkeys).toBe(true);
+      // The signed-out login page learns it from the public options (RFC-0060 §5).
+      const options = await t.call(new Jar(), "GET", "/api/sign-in-options");
+      expect(options.status).toBe(200);
+      expect(await options.json()).toEqual({ passkeys: true });
 
       const { res, credential } = await t.register(owner.jar, "  Laptop  ");
       expect(res.status).toBe(200);
@@ -347,6 +351,8 @@ export function describePasskeys(label: string, backend: RolesBackend): void {
       const owner = await t.signUp("owner@example.test");
       const instance = await t.call(owner.jar, "GET", "/api/instance");
       expect(((await instance.json()) as { features: Json }).features.passkeys).toBe(false);
+      const options = await t.call(new Jar(), "GET", "/api/sign-in-options");
+      expect(await options.json()).toEqual({ passkeys: false });
       expect((await t.register(owner.jar)).res.status).toBe(404);
     });
   });

@@ -90,7 +90,10 @@ const CommenterPage = lazyRouteComponent(
   () => withMessages(import("./routes/CommenterPage.tsx"), ["comments"]),
   "CommenterPage",
 );
-const LoginPage = lazyRouteComponent(() => import("./routes/LoginPage.tsx"), "LoginPage");
+const LoginPage = lazyRouteComponent(
+  () => withMessages(import("./routes/LoginPage.tsx"), ["passkeys"]),
+  "LoginPage",
+);
 const OAuthConsentPage = lazyRouteComponent(
   () => withMessages(import("./routes/OAuthConsentPage.tsx"), ["oauthConsent"]),
   "OAuthConsentPage",

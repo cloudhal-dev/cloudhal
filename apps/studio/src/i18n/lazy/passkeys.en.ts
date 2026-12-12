@@ -104,6 +104,17 @@ export const messages = {
       review: "Review passkeys",
       dismiss: "Dismiss",
     },
+    /** `/login` (RFC-0060 §5): the passkey button, its failures and the "Last used" badge. */
+    signIn: {
+      button: "Sign in with a passkey",
+      /** On the button of the way this browser last signed in; names a method, never an account. */
+      lastUsed: "Last used",
+      failed: "Couldn't sign in with a passkey",
+      cancelled: "No passkey was used. Try again, or sign in with your password.",
+      unknown:
+        "This passkey isn't registered for this Studio. Choose another one, or sign in with your password.",
+      unverified: "The passkey couldn't be checked. Try again.",
+    },
     /** Team page: an Administrator's actions on a member's passkeys. */
     members: {
       menu: "Remove passkeys…",

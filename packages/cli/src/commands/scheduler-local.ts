@@ -14,7 +14,7 @@
  * (§11.6): automations stop (no occurrences, no windows, automation keys refused); releases and
  * gates go on.
  */
-import { oauthClientsPruneJob, releaseApprovalCheck } from "@cloudhal/api";
+import { oauthClientsPruneJob, releaseApprovalCheck, verificationPruneJob } from "@cloudhal/api";
 import { SqlCommentStore } from "@cloudhal/comments/sql";
 import { gcJob, parseGcModes, type SiteGraphStore } from "@cloudhal/core-ts";
 import {
@@ -115,6 +115,8 @@ export function localSystemJobs(
       },
     },
     oauthClientsPruneJob(sql, o.log),
+    // RFC-0060 §5: expired passkey challenges and other spent `verification` rows.
+    verificationPruneJob(sql, o.log),
     gcJob({ sql, blobs: () => o.blobs, paid: true, gc: process.env.CLOUDHAL_GC, log: o.log }),
   ];
   if (o.comments)

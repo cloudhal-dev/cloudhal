@@ -15,9 +15,25 @@ export const FRESH_SIGN_IN_MS = 15 * 60_000;
 /** How far a passkey's last use may sit from the session's start and still have opened it. */
 const SAME_SIGN_IN_MS = 60_000;
 
-/** WebAuthn exists here: only then is "Add a passkey" offered. */
+/** WebAuthn exists here: only then are "Add a passkey" and "Sign in with a passkey" offered. */
 export function canCreatePasskeys(): boolean {
   return typeof window !== "undefined" && typeof window.PublicKeyCredential === "function";
+}
+
+/**
+ * §5: the browser offers passkeys in a field's suggestions (conditional mediation). Never
+ * throws; `false` where WebAuthn or the check is missing.
+ */
+export async function conditionalMediationAvailable(): Promise<boolean> {
+  if (!canCreatePasskeys()) return false;
+  const check = (
+    window.PublicKeyCredential as { isConditionalMediationAvailable?: () => Promise<boolean> }
+  ).isConditionalMediationAvailable;
+  try {
+    return typeof check === "function" && (await check.call(window.PublicKeyCredential)) === true;
+  } catch {
+    return false;
+  }
 }
 
 export type PasskeyNameError = "required" | "tooLong";

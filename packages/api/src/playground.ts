@@ -116,6 +116,7 @@ const DENY: readonly (readonly [string, string, PlaygroundBlock])[] = [
 /** Open in a playground: content, structure, design, snapshots, publish, search, previews. */
 export const PLAYGROUND_ALLOW: ReadonlySet<string> = new Set([
   "GET /api/health",
+  "GET /api/sign-in-options",
   "GET /api/me",
   "GET /api/instance",
   "GET /api/skills",

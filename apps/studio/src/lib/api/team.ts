@@ -253,6 +253,8 @@ export const teamApi = {
   /** The person's role and abilities on one site (RFC-0034 A2); 404 for a site they are not on. */
   meOnSite: (siteId: string) => request<Me>(`/api/me?siteId=${encodeURIComponent(siteId)}`),
   instance: () => request<InstanceInfo>("/api/instance"),
+  /** Public: what the signed-out login page may offer (RFC-0060 §5). */
+  signInOptions: () => request<{ passkeys: boolean }>("/api/sign-in-options"),
   /**
    * Is scheduled work running (RFC-0008 §8.7, §13)? 404 on servers without schedules. The rest of
    * the schedules client loads with its screens (`lib/schedules-api.ts`).
