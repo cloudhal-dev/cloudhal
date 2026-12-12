@@ -96,6 +96,23 @@ jobs:
       - run: pnpm --filter @cloudhal/studio build
       - run: node scripts/passkey-browser.ts
 
+  admin-bundle:
+    # #803: the admin Worker's bundle, as `cloudhal deploy` generates it, against the reviewed
+    # budget in packages/cloudflare/admin-bundle-budget.json (gzip; the free plan allows 3 MiB).
+    name: Admin Worker bundle size
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Measure the admin Worker against its budget
+        run: node scripts/admin-bundle-size.ts | tee -a "$GITHUB_STEP_SUMMARY"
+
   rust:
     name: Rust (test · clippy · fmt)
     runs-on: ubuntu-latest
