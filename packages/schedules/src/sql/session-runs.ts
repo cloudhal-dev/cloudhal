@@ -27,6 +27,7 @@ import { isValid, type ScheduleRun } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
 import { runId } from "../ids.ts";
 import { type RunRow, toRun } from "./rows.ts";
+import { DESCENDANTS_SQL, rootsSql, TREE_SQL } from "./run-tree-sql.ts";
 
 /** A session run closes itself after this long without calls. */
 export const SESSION_IDLE_MS = 30 * 60_000;
@@ -231,17 +232,7 @@ export class SqlSessionRuns {
       parent_run_id: string | null;
       state: ScheduleRun["state"];
       depth: number;
-    }>(
-      `WITH RECURSIVE tree(id, depth) AS (
-         SELECT id, 0 FROM schedule_runs WHERE id = ? AND site_id = ?
-         UNION
-         SELECT c.id, t.depth + 1 FROM schedule_runs c JOIN tree t ON c.parent_run_id = t.id
-         WHERE c.site_id = ? AND t.depth < 32
-       )
-       SELECT r.id, r.subject_kind, r.subject_id, r.parent_run_id, r.state, t.depth
-       FROM tree t JOIN schedule_runs r ON r.id = t.id ORDER BY t.depth, r.id LIMIT ?`,
-      [rootId, siteId, siteId, STOP_TREE_MAX],
-    );
+    }>(TREE_SQL, [rootId, siteId, siteId, STOP_TREE_MAX]);
     return rows.map((r) => ({
       id: r.id,
       kind: r.subject_kind,
@@ -262,17 +253,13 @@ export class SqlSessionRuns {
     rootId: string,
     bounds: { depth: number; max: number } = RUN_REVIEW_BOUNDS,
   ): Promise<RunDescendants> {
-    const rows = await this.#sql.all<{ id: string; depth: number }>(
-      `WITH RECURSIVE tree(id, depth) AS (
-         SELECT id, 0 FROM schedule_runs WHERE id = ? AND site_id = ?
-         UNION
-         SELECT c.id, t.depth + 1 FROM schedule_runs c JOIN tree t ON c.parent_run_id = t.id
-         WHERE c.site_id = ? AND t.depth < ?
-         ORDER BY 2 LIMIT ?
-       )
-       SELECT id, depth FROM tree ORDER BY depth, id`,
-      [rootId, siteId, siteId, bounds.depth + 1, bounds.max + 1],
-    );
+    const rows = await this.#sql.all<{ id: string; depth: number }>(DESCENDANTS_SQL, [
+      rootId,
+      siteId,
+      siteId,
+      bounds.depth + 1,
+      bounds.max + 1,
+    ]);
     const within = rows.filter((r) => r.depth <= bounds.depth);
     return {
       ids: within.slice(0, bounds.max).map((r) => r.id),
@@ -359,19 +346,6 @@ type RootRow = {
   started_at: string | null;
   ended_at: string | null;
 };
-
-/** `roots`' read: each id's ancestors up to the depth bound, each joined to its row. */
-function rootsSql(count: number): string {
-  const marks = Array.from({ length: count }, () => "?").join(", ");
-  return `WITH RECURSIVE up(start, id, depth) AS (
-      SELECT id, id, 0 FROM schedule_runs WHERE site_id = ? AND id IN (${marks})
-      UNION ALL
-      SELECT up.start, r.parent_run_id, up.depth + 1 FROM up JOIN schedule_runs r ON r.id = up.id
-      WHERE r.site_id = ? AND r.parent_run_id IS NOT NULL AND up.depth < ?
-    )
-    SELECT up.start, up.depth, r.id, r.subject_kind, r.label, r.state, r.started_at, r.ended_at
-    FROM up JOIN schedule_runs r ON r.id = up.id WHERE r.site_id = ?`;
-}
 
 function rootOf(r: RootRow): RunRoot {
   return {

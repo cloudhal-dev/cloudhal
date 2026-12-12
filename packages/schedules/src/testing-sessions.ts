@@ -4,13 +4,15 @@
  * run of the same site only, the plain-text label, the per-credential cap, closing by the opener
  * only, the 30-minute idle close (read lazily, written by `closeIdle`), the throttled keep-alive,
  * Stop's run tree (`tree`, `stop`: RFC-0058 §6, phase B3) and a review's child runs
- * (`descendants`, bounded: phase E7).
+ * (`descendants`, bounded: phase E7), the runs a review covers (`roots`, E10), and those reads'
+ * query plans: one index search per level, never a scan of `schedule_runs` (#744).
  * Every run read back is checked against the contract.
  */
 import { isValid } from "@cloudhal/core-contracts";
-import type { SqlDriver } from "@cloudhal/storage";
+import type { SqlDriver, SqlValue } from "@cloudhal/storage";
 import { describe, expect, it } from "vitest";
 import { runId } from "./ids.ts";
+import { DESCENDANTS_SQL, rootsSql, TREE_SQL } from "./sql/run-tree-sql.ts";
 import {
   RUN_REVIEW_BOUNDS,
   SESSION_IDLE_MS,
@@ -26,6 +28,21 @@ const OTHER_SITE = "site_sessions02";
 const KEY = "agent_orchestr01";
 const SUB = "agent_subagent01";
 const T0 = Date.parse("2026-12-07T10:00:00.000Z");
+
+/** The lines of SQLite's `EXPLAIN QUERY PLAN` for `sql` that read `schedule_runs` (`c`, `r`). */
+async function runReads(
+  sql: SqlDriver,
+  query: string,
+  params: readonly SqlValue[],
+): Promise<string[]> {
+  const rows = await sql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${query}`, params);
+  return rows.map((r) => r.detail).filter((d) => /^(SCAN|SEARCH) (schedule_runs|c|r)\b/.test(d));
+}
+
+/** A read of `schedule_runs` by its primary key, or by `schedule_runs_parent` on both columns. */
+const INDEXED_READ =
+  /^SEARCH (schedule_runs|c|r) USING INDEX (sqlite_autoindex_schedule_runs_1 \(id=\?\)|schedule_runs_parent \(site_id=\? AND parent_run_id=\?\))$/;
+const CHILD_SEARCH = "SEARCH c USING INDEX schedule_runs_parent (site_id=? AND parent_run_id=?)";
 
 export function describeSessionRunConformance(label: string, factory: ScheduleStoreFactory): void {
   describe(`session runs: ${label}`, () => {
@@ -259,6 +276,31 @@ export function describeSessionRunConformance(label: string, factory: ScheduleSt
       const many = [...Array.from({ length: 60 }, (_, i) => `run_fill${i}`), a2];
       expect((await runs.roots(SITE, many)).get(a2)?.id).toBe(root);
       expect((await runs.roots(OTHER_SITE, [a2, root])).size).toBe(0);
+    });
+
+    it("reads child runs by schedule_runs_parent, never scanning the site's runs (#744)", async () => {
+      const { sql, runs, clock } = await setup();
+      let parent: string | undefined;
+      for (let i = 0; i < 6; i += 1) {
+        clock.advance(1);
+        const r = await runs.open({ siteId: SITE, credential: SUB, parentRunId: parent });
+        if (!r.ok) throw new Error(r.code);
+        parent = r.run.id;
+      }
+      const index = await sql.get<{ sql: string }>(
+        "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'schedule_runs_parent'",
+      );
+      expect(index?.sql).toContain("WHERE parent_run_id IS NOT NULL");
+      // Without statistics (a fresh database), then with them: SQLite may reorder the joins.
+      for (const pass of ["fresh", "analyzed"]) {
+        if (pass === "analyzed") await sql.exec("ANALYZE");
+        const tree = await runReads(sql, TREE_SQL, ["run_x", SITE, SITE, 500]);
+        const down = await runReads(sql, DESCENDANTS_SQL, ["run_x", SITE, SITE, 5, 201]);
+        const up = await runReads(sql, rootsSql(2), [SITE, "run_x", "run_y", SITE, 4, SITE]);
+        expect(tree, pass).toContain(CHILD_SEARCH);
+        expect(down, pass).toContain(CHILD_SEARCH);
+        for (const line of [...tree, ...down, ...up]) expect(line, pass).toMatch(INDEXED_READ);
+      }
     });
   });
 }
