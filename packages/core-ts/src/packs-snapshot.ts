@@ -26,6 +26,7 @@ import {
   readLayout,
   writeLayout,
 } from "./packs-layout.ts";
+import { SnapshotRefs } from "./snapshot-refs.ts";
 import { type LoadedTree, type Manifest, type TreeRef, toNodeRef } from "./snapshot-tree.ts";
 import { loadTree, storedTree } from "./snapshot-tree-sql.ts";
 
@@ -63,28 +64,17 @@ const byKey = (a: { key: string }, b: { key: string }): number =>
 
 const sumBytes = (refs: readonly TreeRef[]): number => refs.reduce((n, r) => n + r[4], 0);
 
-/** The leaves of `id`'s tree in key order; `legacy` without a tree, undefined if no row. */
+/**
+ * The leaves of `id`'s tree in key order (`SnapshotRefs.leaves`, sub-manifests resolved);
+ * `legacy` without a tree, undefined if no row.
+ */
 export async function snapshotLeaves(
   sql: SqlDriver,
   id: string,
 ): Promise<PackLeaf[] | "legacy" | undefined> {
-  // TODO(#674 follow-up): `SnapshotRefs.leaves(id)` (#755) resolves sub-manifests without
-  // reading their leaves' refs; switch to it once it is on main.
-  const stored = await storedTree(sql, id);
-  if (stored?.kind !== "tree") return stored && "legacy";
-  const { manifest } = stored;
-  const leaves: PackLeaf[] = manifest.buckets
-    .filter((e) => e[4] === 1)
-    .map(([key, hash, count, bytes]) => ({ key, hash, count, bytes }));
-  const split = new Set(manifest.buckets.filter((e) => e[4] === 2).map((e) => e[0]));
-  if (split.size > 0) {
-    const tree = await loadTree(sql, stored.siteId, manifest, (k) => split.has(k));
-    for (const [key, hash] of tree.leafHashes) {
-      const refs = tree.leaves.get(key) ?? [];
-      leaves.push({ key, hash, count: refs.length, bytes: sumBytes(refs) });
-    }
-  }
-  return leaves.sort(byKey);
+  const leaves = await new SnapshotRefs(sql).leaves(id);
+  if (!Array.isArray(leaves)) return leaves;
+  return leaves.map(([key, hash, count, bytes]) => ({ key, hash, count, bytes }));
 }
 
 const totalBytes = (leaves: readonly PackLeaf[]): number => leaves.reduce((n, l) => n + l.bytes, 0);
