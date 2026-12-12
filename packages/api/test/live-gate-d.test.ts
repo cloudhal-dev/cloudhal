@@ -55,6 +55,7 @@ import { ROOM_WRITE_BUDGET_MS } from "../../mcp-server/src/live-writes.ts";
 import { createApi } from "../src/app.ts";
 import type { LiveJoin } from "../src/live/hub.ts";
 import { MemoryLiveRooms } from "../src/live/memory-rooms.ts";
+import { type RoomAt, settleRoom } from "./room-waits.ts";
 
 const OWNER = "user_gatedowner1";
 const AGENT: Principal = {
@@ -101,15 +102,20 @@ afterEach(async () => {
 const ioTurn = () => new Promise((r) => setImmediate(r));
 
 /**
- * The fake clock moves `ms`, 10 ms a turn, with I/O (WebCrypto, the MCP transport) between, and
- * only while no room has work queued (#705): what a room job waits for is I/O, which these turns
- * let finish however many it takes, so a room budget is crossed only by the room's own timers.
+ * The fake clock moves `ms`, 10 ms a turn, and only while no room has work queued (#705): what a
+ * room job waits for is I/O, which these waits let finish however many turns it takes, so a room
+ * budget is crossed only by the room's own timers. After each turn, one I/O turn for what is on
+ * its way to the room and not in its queue yet (the agent's MCP call over `app.request`; waiting
+ * for that call to end would wait on the room's timers too), then the room-queue wait for what the
+ * turn started in the gate's room (`settleRoom`, #773), once it is seeded.
  */
-async function wait(ms: number): Promise<void> {
+async function wait(ms: number, room: () => RoomAt | undefined): Promise<void> {
   for (let waited = 0; waited < ms; waited += 10) {
     while (roomJobs > 0) await ioTurn();
     await vi.advanceTimersByTimeAsync(10);
     await ioTurn();
+    const at = room();
+    if (at) await settleRoom(at);
   }
 }
 
@@ -144,10 +150,12 @@ async function nodeTarget(): Promise<BodyGateTarget> {
   void connected.finally(() => {
     done = true;
   });
-  while (!done) await wait(10);
+  while (!done) await wait(10, () => undefined);
   await connected;
   closers.push(() => client.close());
   let entry: ContentEntry | undefined;
+  const gateRoom = (): RoomAt | undefined =>
+    entry && { live: rooms, siteId: entry.siteId, node: { kind: "entry", id: entry.id } };
   const room = () => ({
     room: { siteId: entry?.siteId ?? "", kind: "entry" as const, nodeId: entry?.id ?? "" },
   });
@@ -231,7 +239,7 @@ async function nodeTarget(): Promise<BodyGateTarget> {
       );
       return { entry: now, audit, proposals };
     },
-    wait,
+    wait: (ms) => wait(ms, gateRoom),
     now: () => Date.now(),
   };
 }
