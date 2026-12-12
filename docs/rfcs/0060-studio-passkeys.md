@@ -1,6 +1,6 @@
 # RFC-0060: Studio sign-in with passkeys
 
-- Status: Draft (2026-12-12). Awaiting the owner; the choices only the owner can make are marked **Owner decision** and collected in §"Open questions".
+- Status: Accepted (2026-12-12, by Halil, with every open question's recommended answer; see §"Open questions"). Decision record: ADR-0061. Phases 0–4 are to be built; phase 5 is decided after phases 0–4 have run for a release.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-12
 - Issue: #395 (step 1; step 2, several signed-in accounts, stays deferred). Research: #388.
 - Related: ADR-0010 (Better Auth), RFC-0005 (roles, invites, reset links, §11 one organization per deployment), RFC-0036 §5 (the playground has no sign-in), RFC-0044 §4 (the OAuth sign-in and consent pages), RFC-0047 (self-host on workerd), RFC-0056 §"Rejected and deferred" (Studio and browser agents), RFC-0057 §6 (the 15-minute fresh sign-in), `docs/security/threat-model.md` (promises 2, 5, 6).
@@ -226,10 +226,12 @@ Each is one sub-issue of #395, with these acceptance criteria.
 
 ## Open questions
 
-1. **Owner decision · password-less accounts (§3 C, phase 5).** Offer the opt-in in this RFC, or stop at phase 4? *Recommended: accept phases 0–4 now and decide phase 5 after they have run for a release.*
-2. **Owner decision · step-up for approvals (§8).** *Recommended: only for one's own agents' requests and `auto` elevations.*
-3. **Owner decision · the hosted Cloud's RP ID (§6).** *Recommended: each tenant's exact Studio host.*
-4. **Owner decision · the fresh window.** One constant, 15 minutes, for every action? *Recommended: yes, the one RFC-0057 set; revisit a per-action confirmation for granting `auto` in phase 4.*
-5. **Owner decision · pinning on Cloudflare.** Should `cloudhal deploy` set `CLOUDHAL_STUDIO_ORIGIN` when the project has a custom Studio domain? *Recommended: yes, so `workers.dev` never grows a second set of passkeys.*
-6. Should the "Add a passkey" prompt after sign-in be shown to every role, or to Administrators and the Owner first? *Recommended: every role, once.*
-7. Phase 0's three unverified points (§0). They are tests, not choices; their answers amend this text.
+All seven were settled on acceptance (2026-12-12) with the recommended answer.
+
+1. **Password-less accounts (§3 C, phase 5):** not now. Phases 0–4 are accepted; phase 5 is decided after they have run for a release, with a short addendum first.
+2. **Step-up for approvals (§8):** only for deciding a request from one's own agent, and for `auto` elevations. Other approvals stay as they are.
+3. **The hosted Cloud's RP ID (§6):** each tenant's exact Studio host.
+4. **The fresh window:** one constant, 15 minutes, the one RFC-0057 set, for every action. Phase 4 revisits a per-action confirmation for granting `auto`.
+5. **Pinning on Cloudflare:** yes. `cloudhal deploy` sets `CLOUDHAL_STUDIO_ORIGIN` when the project has a custom Studio domain, so `workers.dev` never grows a second set of passkeys.
+6. **The "Add a passkey" prompt:** shown to every role, once.
+7. **Phase 0's unverified points (§0):** tests, not choices. Phase 0 answers them and amends this text; a failure there stops the RFC.
