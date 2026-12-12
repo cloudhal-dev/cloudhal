@@ -9,8 +9,10 @@
  * callers map it to `GcInProgressError` (409 `conflict`, `gc_in_progress`). AGENTS.md rule 4:
  * no transaction, only the batch's own atomicity.
  *
- * It is never a batch's first statement, so `casBatch`'s aim is unchanged. Release apply passes its
- * site guard (`when`), so the guard fires only when the pointer flip applied. Worker-safe.
+ * In snapshot create and release apply it is never a batch's first statement, so `casBatch`'s aim
+ * is unchanged; release apply passes its site guard (`when`), so the guard fires only when the
+ * pointer flip applied. A sync import puts it first, with the import hold (`import-hold.ts`).
+ * Worker-safe.
  */
 import type { NodeRef } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";

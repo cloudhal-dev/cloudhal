@@ -21,7 +21,9 @@ import { fieldOperationsOldShapeSuite } from "./testing-field-operations-old-sha
 import { fieldOperationsReferencesSuite } from "./testing-field-operations-references.ts";
 import { fieldsSuite } from "./testing-fields.ts";
 import { gcSuite } from "./testing-gc.ts";
+import { gcImportSuite } from "./testing-gc-import.ts";
 import { gcRaceSuite } from "./testing-gc-race.ts";
+import { gcReleaseSuite } from "./testing-gc-release.ts";
 import { listingsSuite } from "./testing-listings.ts";
 import { menuSuite } from "./testing-menu.ts";
 import { pageProposalsSuite } from "./testing-page-proposals.ts";
@@ -303,5 +305,7 @@ export function describeSiteGraphStore(label: string, factory: StoreFactory): vo
     bucketBlobsSuite(suite);
     gcSuite(suite);
     gcRaceSuite(suite);
+    gcImportSuite(suite);
+    gcReleaseSuite(suite);
   });
 }

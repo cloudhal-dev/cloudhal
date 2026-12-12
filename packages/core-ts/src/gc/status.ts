@@ -4,6 +4,7 @@
  * Worker-safe.
  */
 import type { SqlDriver } from "@cloudhal/storage";
+import { IMPORT_HOLD_PREFIX } from "./import-hold.ts";
 import type { GcReport } from "./state.ts";
 
 export interface GcSiteState {
@@ -13,6 +14,8 @@ export interface GcSiteState {
   readonly sweptAt: string | null;
   readonly bucketsChecked: string | null;
   readonly leasedUntil: string | null;
+  /** Who holds (or last held) the lease: a sweep run, or a sync import's hold (`import-hold.ts`). */
+  readonly leasedBy: "sweep" | "import" | null;
   readonly report: GcReport | null;
   /** Rows of `gc_objects` by `<kind>:<state>` (`body:deleting` includes the quarantine). */
   readonly marks: Readonly<Record<string, number>>;
@@ -28,9 +31,10 @@ export async function gcStates(sql: SqlDriver, siteId?: string): Promise<GcSiteS
     swept_at: string | null;
     buckets_checked: string | null;
     lease_until: string | null;
+    lease_token: string | null;
     report: string | null;
   }>(
-    `SELECT site_id, phase, swept_at, buckets_checked, lease_until, report FROM gc_state ${where} ORDER BY site_id`,
+    `SELECT site_id, phase, swept_at, buckets_checked, lease_until, lease_token, report FROM gc_state ${where} ORDER BY site_id`,
     params,
   );
   const counts = await sql.all<{ site_id: string; kind: string; state: string; n: number }>(
@@ -43,6 +47,11 @@ export async function gcStates(sql: SqlDriver, siteId?: string): Promise<GcSiteS
     sweptAt: r.swept_at,
     bucketsChecked: r.buckets_checked,
     leasedUntil: r.lease_until,
+    leasedBy: r.lease_token
+      ? r.lease_token.startsWith(IMPORT_HOLD_PREFIX)
+        ? "import"
+        : "sweep"
+      : null,
     report: r.report ? (JSON.parse(r.report) as GcReport) : null,
     marks: Object.fromEntries(
       counts.filter((c) => c.site_id === r.site_id).map((c) => [`${c.kind}:${c.state}`, c.n]),
