@@ -197,6 +197,7 @@ export const PLAYGROUND_ALLOW: ReadonlySet<string> = new Set([
   `POST ${S}/snapshots`,
   `GET ${S}/snapshots/:snapshotId`,
   `GET ${S}/snapshots/:snapshotId/diff/:otherId`,
+  `GET ${S}/snapshots/:snapshotId/refs`,
   `GET ${S}/snapshots/:snapshotId/nodes/:nodeId`,
   `POST ${S}/snapshots/:snapshotId/publish`,
   `POST ${S}/snapshots/:snapshotId/rollback`,

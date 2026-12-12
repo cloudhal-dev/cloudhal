@@ -7,8 +7,9 @@ import {
   obj,
   quote,
   requireSite,
-  snapshotSummary,
   str,
+  summaries,
+  summarize,
   type ToolDefinition,
   ToolError,
 } from "./common.ts";
@@ -39,7 +40,7 @@ const createSnapshotTool: ToolDefinition = {
       reason: "manual",
       ...(a.label ? { label: a.label as string } : {}),
     });
-    return { snapshot: snapshotSummary(snapshot) };
+    return { snapshot: await summarize(ctx.store, snapshot) };
   },
 };
 
@@ -68,9 +69,8 @@ const listSnapshotsTool: ToolDefinition = {
   scopes: ["site:read"],
   handler: async (a, ctx) => {
     const site = await requireSite(ctx, a.siteId as string);
-    const snapshots = await ctx.store.listSnapshots(site.id, (a.limit as number | undefined) ?? 20);
     return {
-      snapshots: snapshots.map(snapshotSummary),
+      snapshots: await summaries(ctx.store, site.id, (a.limit as number | undefined) ?? 20),
       publishedSnapshotId: site.publishedSnapshotId ?? null,
     };
   },
@@ -171,7 +171,7 @@ const publishTool: ToolDefinition = {
     try {
       return {
         site: await ctx.store.publish(site, snapshot.id),
-        snapshot: snapshotSummary(snapshot),
+        snapshot: await summarize(ctx.store, snapshot),
       };
     } catch (e) {
       mapError(e);
@@ -202,7 +202,7 @@ const rollbackTool: ToolDefinition = {
     const site = await requireSite(ctx, a.siteId as string);
     try {
       const rolled = await ctx.store.rollback(site, a.snapshotId as string, ctx.principal.actor);
-      return { site: rolled.site, snapshot: snapshotSummary(rolled.snapshot) };
+      return { site: rolled.site, snapshot: await summarize(ctx.store, rolled.snapshot) };
     } catch (e) {
       if (e instanceof Error && /not an ancestor|no published snapshot/.test(e.message))
         throw new ToolError("invalid", e.message);

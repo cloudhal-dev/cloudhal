@@ -179,6 +179,7 @@ export * from "./site-search.ts";
 export * from "./snapshot-backfill.ts";
 export * from "./snapshot-migrate.ts";
 export * from "./snapshot-refs.ts";
+export * from "./snapshot-serve.ts";
 // RFC-0051 §3: the writers' catalog rules (`checkCatalog`), their options and report.
 export {
   type BodyOpChange,

@@ -1,6 +1,7 @@
 /**
  * #645: write tools and `list_snapshots` answer with snapshot summaries (the Snapshot contract
- * without `nodes`), so a result no longer grows with the site, and they declare that shape.
+ * without `nodes`), so a result no longer grows with the site, and they declare that shape. Since
+ * RFC-0059 1c-2 (#689) a summary names its tree in `refs` once the snapshot has one.
  */
 import { AuditLog, PolicyEngine } from "@cloudhal/agent-runtime";
 import { SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
@@ -27,9 +28,10 @@ describe("snapshot summaries in tool results (#645)", () => {
   let policy: PolicyEngine;
   let audit: AuditLog;
   let siteId: string;
+  let sql: BetterSqlite3Driver;
 
   beforeEach(async () => {
-    const sql = await BetterSqlite3Driver.open(":memory:");
+    sql = await BetterSqlite3Driver.open(":memory:");
     await migrate(sql, migrations);
     const store = new SiteGraphStore({ sql, blobs: new MemoryBlobStore() });
     siteId = (await seedStarterSite(store, { name: "Summary Site", slug: "summary" })).id;
@@ -80,6 +82,27 @@ describe("snapshot summaries in tool results (#645)", () => {
     expect(list.map((s) => s.reason)).toEqual(["publish", "manual"]);
     expect(list.every((s) => !("nodes" in s))).toBe(true);
     expect(publishedSnapshotId).toBe(list[0]?.id);
+    // RFC-0059 §5.2: each names its tree, as the row stores it.
+    for (const s of [made.snapshot, published.snapshot, ...list] as Record<string, unknown>[]) {
+      const row = await ctx.store.snapshotRefs.summary(s.id as string);
+      expect(row?.refs).toBeDefined();
+      expect(s.refs).toEqual(row?.refs);
+    }
+    expect(list[0]).toEqual(published.snapshot);
+  });
+
+  it("leaves refs out for a snapshot the backfill has not reached", async () => {
+    const made = await call("create_snapshot", { siteId });
+    const id = (made.snapshot as { id: string }).id;
+    expect(made.snapshot).toMatchObject({ refs: { format: "tree/1" } });
+    await sql.run(
+      "UPDATE snapshots SET root = NULL, tree = NULL, node_count = NULL, body_bytes = NULL WHERE id = ?",
+      [id],
+    );
+    const { snapshots } = await call("list_snapshots", { siteId, limit: 1 });
+    const [first] = snapshots as Record<string, unknown>[];
+    expect(first?.id).toBe(id);
+    expect(first).not.toHaveProperty("refs");
   });
 
   it("no tool declares a snapshot with node refs", () => {

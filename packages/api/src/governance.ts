@@ -7,7 +7,7 @@ import type {
   ContentEntry,
   Redirect,
   Site,
-  SnapshotV1,
+  Snapshot,
   Taxonomy,
   Term,
 } from "@cloudhal/core-contracts";
@@ -36,21 +36,24 @@ export async function requireSite(c: Context<Env>): Promise<Site> {
 
 /**
  * The one snapshot of a mutating operation (RFC-0002 §4.2): reason `manual`, labelled
- * `<op> by <actor>`, with the operation id in `cloudhal.op` when the store gave one.
+ * `<op> by <actor>`, with the operation id in `cloudhal.op` when the store gave one. Answered as
+ * the API serves snapshots (RFC-0059 §5.2): a v2 header once the row has a tree.
  */
-export function snapshotAfter(
+export async function snapshotAfter(
   c: Context<Env>,
   siteId: string,
   op: string,
   opId?: string,
-): Promise<SnapshotV1> {
+): Promise<Snapshot> {
   const actor = actorOf(c);
-  return c.get("store").createSnapshot(siteId, {
+  const store = c.get("store");
+  const snapshot = await store.createSnapshot(siteId, {
     actor,
     reason: "manual",
     label: `${op} by ${actor.name ?? actor.id}`.slice(0, 200),
     ...(opId ? { metadata: { "cloudhal.op": opId } } : {}),
   });
+  return (await store.snapshotRefs.served(snapshot.id)) ?? snapshot;
 }
 
 /** An entry as a preview lists it. */

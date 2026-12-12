@@ -12,9 +12,19 @@
  * or gets parsed in JavaScript. On a row with a tree (phase 1b, #672), ref reads load only the
  * buckets they need: one for a single id.
  */
-import type { NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
+import type { NodeRef, Snapshot, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlValue } from "@cloudhal/storage";
 import { NotFoundError } from "./errors.ts";
+import {
+  type RefPageInput,
+  refPage,
+  type SnapshotRefPage,
+  type SnapshotSummaryRow,
+  servedRow,
+  servedRows,
+  summaryRow,
+  summaryRows,
+} from "./snapshot-serve.ts";
 import { idKey, type TreeRef, toNodeRef, treeRefs } from "./snapshot-tree.ts";
 import { loadTree, storedTree } from "./snapshot-tree-sql.ts";
 import type { SnapshotDiff } from "./store/types.ts";
@@ -87,6 +97,50 @@ export class SnapshotRefs {
       [siteId, limit],
     );
     return rows.map((r) => parse<SnapshotV1>(r.body));
+  }
+
+  /**
+   * The snapshot as the API serves it (RFC-0059 §5.2): a v2 header when it has a tree, else the
+   * v1 snapshot with its `nodes` (a row the backfill has not reached).
+   */
+  served(id: string): Promise<Snapshot | undefined> {
+    return servedRow(this.#sql, id);
+  }
+
+  /** The site's snapshots, newest first, as `served` answers each. */
+  servedList(siteId: string, limit = 50): Promise<Snapshot[]> {
+    return servedRows(this.#sql, siteId, limit);
+  }
+
+  /** The header and, when the row has a tree, its `refs` (MCP's snapshot summary). */
+  summary(id: string): Promise<SnapshotSummaryRow | undefined> {
+    return summaryRow(this.#sql, id);
+  }
+
+  /** The site's newest headers with their trees. */
+  summaries(siteId: string, limit = 50): Promise<SnapshotSummaryRow[]> {
+    return summaryRows(this.#sql, siteId, limit);
+  }
+
+  /** Snapshot v1, refs inline (`?include=nodes`), rebuilt from the tree when the body has none. */
+  async v1(id: string): Promise<SnapshotV1 | undefined> {
+    const snapshot = await this.snapshot(id);
+    return snapshot && this.#withNodes(snapshot);
+  }
+
+  /** The site's snapshots as v1, newest first. */
+  async v1List(siteId: string, limit = 50): Promise<SnapshotV1[]> {
+    return Promise.all((await this.list(siteId, limit)).map((s) => this.#withNodes(s)));
+  }
+
+  async #withNodes(snapshot: SnapshotV1): Promise<SnapshotV1> {
+    if (Array.isArray(snapshot.nodes)) return snapshot;
+    return { ...snapshot, nodes: (await this.refs(snapshot.id)) ?? [] };
+  }
+
+  /** One page of the snapshot's refs, by bucket (`GET /snapshots/:id/refs`). */
+  page(id: string, input: RefPageInput = {}): Promise<SnapshotRefPage | undefined> {
+    return refPage(this.#sql, id, input, (kinds) => this.refs(id, kinds ? { kinds } : {}));
   }
 
   /** The snapshot without its refs. */

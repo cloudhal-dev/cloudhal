@@ -1,5 +1,12 @@
 /** Shared API test suite — runs against any SiteGraphStore backend. */
-import type { ContentEntry, Page, Site, SnapshotV1 } from "@cloudhal/core-contracts";
+import type {
+  ContentEntry,
+  NodeRef,
+  Page,
+  Site,
+  SnapshotV1,
+  SnapshotV2,
+} from "@cloudhal/core-contracts";
 import { type SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApi } from "./app.ts";
@@ -153,13 +160,39 @@ export function describeApi(label: string, factory: ApiStoreFactory): void {
         body: JSON.stringify({ label: "Studio publish", publish: true }),
       });
       expect(snap.status).toBe(201);
-      const { snapshot, site } = snap.body as { snapshot: SnapshotV1; site: Site };
+      const { snapshot, site } = snap.body as { snapshot: SnapshotV2; site: Site };
       expect(snapshot.actor).toEqual(human);
       expect(site.publishedSnapshotId).toBe(snapshot.id);
-      expect(snapshot.nodes.some((n) => n.id === entry.id)).toBe(true);
+      // RFC-0059 §5.2: v2 headers; the refs come from /refs, v1 from ?include=nodes.
+      expect(snapshot.schemaVersion).toBe(2);
+      expect("nodes" in snapshot).toBe(false);
+      const refs = await call(`/api/sites/${siteId}/snapshots/${snapshot.id}/refs`, auth);
+      expect(refs.status).toBe(200);
+      const page = refs.body as { refs: NodeRef[]; cursor?: string };
+      expect(page.cursor).toBeUndefined();
+      expect(page.refs).toHaveLength(snapshot.refs.count);
+      expect(page.refs.some((n) => n.id === entry.id)).toBe(true);
+      const entries = await call(
+        `/api/sites/${siteId}/snapshots/${snapshot.id}/refs?kind=contentEntry,page`,
+        auth,
+      );
+      expect((entries.body as { refs: NodeRef[] }).refs).toEqual(
+        page.refs.filter((n) => n.kind === "contentEntry" || n.kind === "page"),
+      );
+      for (const bad of ["?kind=nope", "?cursor=nope"])
+        expect(
+          (await call(`/api/sites/${siteId}/snapshots/${snapshot.id}/refs${bad}`, auth)).status,
+        ).toBe(400);
+      const v1 = await call(`/api/sites/${siteId}/snapshots/${snapshot.id}?include=nodes`, auth);
+      expect((v1.body as SnapshotV1).nodes).toEqual(page.refs);
+      expect((await call(`/api/sites/${siteId}/snapshots/${snapshot.id}`, auth)).body).toEqual(
+        snapshot,
+      );
 
       const list = await call(`/api/sites/${siteId}/snapshots`, auth);
-      expect((list.body as SnapshotV1[])[0]?.id).toBe(snapshot.id);
+      expect((list.body as SnapshotV2[])[0]).toEqual(snapshot);
+      const listV1 = await call(`/api/sites/${siteId}/snapshots?include=nodes&limit=1`, auth);
+      expect((listV1.body as SnapshotV1[])[0]?.nodes).toEqual(page.refs);
 
       // A second snapshot, then rollback to the first via the API.
       const snap2 = await call(`/api/sites/${siteId}/snapshots`, {
@@ -167,7 +200,7 @@ export function describeApi(label: string, factory: ApiStoreFactory): void {
         method: "POST",
         body: JSON.stringify({ publish: true }),
       });
-      const second = (snap2.body as { snapshot: SnapshotV1 }).snapshot;
+      const second = (snap2.body as { snapshot: SnapshotV2 }).snapshot;
       const diff = await call(
         `/api/sites/${siteId}/snapshots/${snapshot.id}/diff/${second.id}`,
         auth,
@@ -179,6 +212,7 @@ export function describeApi(label: string, factory: ApiStoreFactory): void {
       });
       expect(rb.status).toBe(200);
       expect((rb.body as { site: Site }).site.publishedSnapshotId).toBe(snapshot.id);
+      expect((rb.body as { snapshot: SnapshotV2 }).snapshot.schemaVersion).toBe(2);
       const bad = await call(`/api/sites/${siteId}/snapshots/${second.id}/rollback`, {
         ...auth,
         method: "POST",

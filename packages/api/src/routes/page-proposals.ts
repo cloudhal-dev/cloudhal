@@ -166,18 +166,19 @@ export const pageProposals: Hono<Env> = new Hono<Env>()
     // RFC-0053 §6: the store's Form check, for a person without `forms:write`.
     const forms = principal && !holds(principal.scopes, "forms:write") ? "keep" : undefined;
     try {
-      const result = await c
-        .get("store")
-        .pageProposals.accept(
-          proposal.id,
-          c.get("actor") ?? API_ACTOR,
-          ids,
-          forms ? { forms } : {},
-        );
+      const store = c.get("store");
+      const result = await store.pageProposals.accept(
+        proposal.id,
+        c.get("actor") ?? API_ACTOR,
+        ids,
+        forms ? { forms } : {},
+      );
       await audit(c, proposal, result.proposal.status === "partial" ? "partial" : "accepted", [
         ...(result.proposal.accepted ?? []),
       ]);
-      return c.json(result);
+      // RFC-0059 §5.2: the snapshot as the API serves it, a v2 header once it has a tree.
+      const snapshot = (await store.snapshotRefs.served(result.snapshot.id)) ?? result.snapshot;
+      return c.json({ ...result, snapshot });
     } catch (e) {
       proposalError(e);
     }

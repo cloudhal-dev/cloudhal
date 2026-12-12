@@ -51,21 +51,24 @@ function withoutStoreStamps(schema: JsonSchema): JsonSchema {
 /**
  * #645: the Snapshot contract without `nodes` (`snapshotSummary`'s shape), derived so it follows
  * the contract; only the `$defs` the rest still reaches are kept. The contract is a `oneOf` on
- * `schemaVersion` (RFC-0059 §5.1); outputs are version 1 headers until phase 1c-2.
+ * `schemaVersion` (RFC-0059 §5.1): the summary is the version 1 header plus version 2's `refs`
+ * (phase 1c-2, #689), present once the snapshot has a tree.
  */
 function withoutNodes(schema: JsonSchema): JsonSchema {
-  const v1 = (schema.oneOf as JsonSchema[] | undefined)?.find(
-    (v) => "nodes" in ((v.properties ?? {}) as object),
-  );
-  if (!v1) throw new Error("the Snapshot contract has no version with nodes");
+  const variants = (schema.oneOf as JsonSchema[] | undefined) ?? [];
+  const has = (key: string) => variants.find((v) => key in ((v.properties ?? {}) as object));
+  const v1 = has("nodes");
+  const v2 = has("refs");
+  if (!v1 || !v2) throw new Error("the Snapshot contract has no version with nodes or refs");
   const { properties: all, required: req, title: _t, description: _d, ...rest } = v1;
   const { nodes: _nodes, ...properties } = all as Record<string, JsonSchema>;
+  const refs = (v2.properties as Record<string, JsonSchema>).refs as JsonSchema;
   const summary: JsonSchema = {
     ...rest,
     title: "SnapshotSummary",
     description:
-      "A snapshot (the site's node set at one instant) without its node refs: `summary` counts the nodes it added, changed and removed; diff_snapshots and diff_node compare two snapshots node by node.",
-    properties,
+      "A snapshot (the site's node set at one instant) without its node refs: `summary` counts the nodes it added, changed and removed; `refs` names its tree (root, count, bytes) once it has one; diff_snapshots and diff_node compare two snapshots node by node.",
+    properties: { ...properties, refs },
     required: (req as string[]).filter((k) => k !== "nodes"),
   };
   return { ...summary, $defs: defsClosure(schema, summary) };
