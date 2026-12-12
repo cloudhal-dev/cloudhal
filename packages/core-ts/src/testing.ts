@@ -12,6 +12,7 @@ import { agentUploadsSuite } from "./testing-agent-uploads.ts";
 import { assetRefsSuite } from "./testing-asset-refs.ts";
 import { assetsSuite } from "./testing-assets.ts";
 import { branchAcceptSuite } from "./testing-branch-accept.ts";
+import { bucketBlobsSuite } from "./testing-bucket-blobs.ts";
 import { collectionsSuite } from "./testing-collections.ts";
 import { entryQuerySuite } from "./testing-entry-query.ts";
 import { entryRefsJobSuite } from "./testing-entry-refs-job.ts";
@@ -297,5 +298,6 @@ export function describeSiteGraphStore(label: string, factory: StoreFactory): vo
     pageProposalsSuite(suite);
     proposalRunsSuite(suite);
     branchAcceptSuite(suite);
+    bucketBlobsSuite(suite);
   });
 }

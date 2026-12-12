@@ -40,6 +40,7 @@ import {
   SCHEDULER_ACTOR,
 } from "@cloudhal/schedules/engine";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
+import { itemBlobShas } from "./bucket-blobs-release.ts";
 import { casBatch } from "./cas-settle.ts";
 import { nodeHash } from "./hash.ts";
 import { ID_PREFIX } from "./ids.ts";
@@ -279,9 +280,7 @@ export async function publishRelease(
       latenessSeconds: input.latenessSeconds,
       purge: input.purge,
     };
-    const blobShas = [
-      ...new Set(items.map((i) => i.blobSha).filter((s): s is string => typeof s === "string")),
-    ];
+    const blobShas = itemBlobShas(items);
     const statements: SqlStatement[] = [
       // 1. The pointer flip: CAS on the site and on our lease (the run's and the release's).
       await casUpdateStatement("site", next, site.rev, {
@@ -290,7 +289,8 @@ export async function publishRelease(
       }),
       // 2. The snapshot, its tree and its node history (RFC-0059 1b).
       ...(await releaseSnapshotStatements({
-        blobs: ctx.blobs,
+        ctx,
+        items,
         snapshot,
         base: live ?? parent,
         parent,

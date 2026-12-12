@@ -8,7 +8,9 @@
  * written before trees gives an inline-only row, as `SnapshotEngine.create` does.
  */
 import type { SnapshotV1 } from "@cloudhal/core-contracts";
-import type { BlobStore, SqlStatement } from "@cloudhal/storage";
+import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
+import { bucketBlobStatements } from "./bucket-blobs.ts";
+import { type PinnedAsset, releaseBucketBlobs } from "./bucket-blobs-release.ts";
 import { canonicalJson } from "./hash.ts";
 import { nodeHistoryStatements } from "./node-history.ts";
 import { bucketStatements, TREE_COLUMNS, treeParams } from "./snapshot-tree-sql.ts";
@@ -16,7 +18,9 @@ import { type BaseRefs, bytesByHash, snapshotTree } from "./snapshot-tree-write.
 import { diffNodeRefs } from "./store/validation.ts";
 
 export interface ReleaseSnapshotInput {
-  readonly blobs: BlobStore;
+  readonly ctx: { readonly sql: SqlDriver; readonly blobs: BlobStore };
+  /** The pinned items, whose asset blobs give the new buckets' `bucket_blobs` rows (§4.2). */
+  readonly items: readonly PinnedAsset[];
   readonly snapshot: SnapshotV1;
   /** What the release composes on: the live snapshot, else the latest one. */
   readonly base: BaseRefs | undefined;
@@ -39,9 +43,18 @@ export async function releaseSnapshotStatements(
           base: base?.tree,
           known: bytesByHash(base?.tree, input.parent?.tree),
           bodies: input.bodies,
-          blobs: input.blobs,
+          blobs: input.ctx.blobs,
         })
       : undefined;
+  const media =
+    tree &&
+    (await releaseBucketBlobs({
+      sql: input.ctx.sql,
+      siteId: snapshot.siteId,
+      built: tree,
+      base: base?.tree,
+      items: input.items,
+    }));
   const where = ` WHERE ${guard.sql}`;
   const guardParams = guard.params ?? [];
   return [
@@ -58,7 +71,16 @@ export async function releaseSnapshotStatements(
         ...guardParams,
       ],
     },
-    ...(tree ? bucketStatements(snapshot.siteId, tree, snapshot.createdAt, guard) : []),
+    // RFC-0059 §4.2: the new records' `bucket_blobs` rows, then the records, marked recorded.
+    ...bucketBlobStatements(snapshot.siteId, media?.rows ?? [], guard),
+    ...(tree
+      ? bucketStatements(
+          snapshot.siteId,
+          { writes: tree.writes, recorded: media?.recorded },
+          snapshot.createdAt,
+          guard,
+        )
+      : []),
     // #644: the release's changes against the parent, which release apply did not record before.
     ...nodeHistoryStatements(
       snapshot,

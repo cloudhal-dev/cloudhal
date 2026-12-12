@@ -3,6 +3,7 @@
 - Status: Accepted (2026-12-11, with RFC-0059 and every open question's recommended answer).
 - Date: 2026-12-11
 - Amendment (2026-12-12, [#674](https://github.com/cloudhal-dev/cloudhal/issues/674)): render packs are pack groups sized by the site, read through a per-isolate cache (below).
+- Amendment (2026-12-12, [#763](https://github.com/cloudhal-dev/cloudhal/issues/763)): `bucket_blobs` carries `asset_id`; `snapshot_blobs` stays written until 3a-E (below).
 - Related:
   - [RFC-0059](../rfcs/0059-snapshot-trees-and-retention.md) (this decision's design); #646, #638 (the report and its phase 0, #640–#645).
   - Amends ADR-0024 (render bundles become packs keyed by bucket) and ADR-0041 (archive format `@2`); closes RFC-0004 §4.5 (retention).
@@ -141,3 +142,10 @@ The gate, on workerd with local D1 and R2, each measurement once (`bench/lazy-co
 - **A cold page at 10,000 nodes:** 17 reads in 3 rounds (the pointer and Gᵢ = 16 index packs, 6.9 MB). An entry page adds one body. RSS adds 50 bodies (11 rounds).
 - **30,000 nodes over 3 locales (63 MB of bodies), measured past the gate:** the index is 20 MB (about 690 bytes an entry, Gᵢ = 32), more than the cache. A cold page reads it in 6 rounds and leaves a heap of 40.2 MB over health's; a render after one edit reads 17 MB of index again. Sites that size need a smaller record or an index read in parts, a later phase's work.
 - **Cost of the split open:** a cold page makes 2 D1 calls in all, in sequence: the header when the request resolves, then the leaves when the source loads, with the pointer read beside them. The bench shows no cost worth a combined read, so `headerWithLeaves` is not added.
+
+### Amendment (2026-12-12, #763): `bucket_blobs` carries `asset_id`
+Phase 3a-A (#763) adds `bucket_blobs` (migration `0046_bucket_blobs`) with one column beyond RFC-0059 §1.2's `site_id`, `bucket_hash`, `sha256`: **`asset_id`**, part of the key `(site_id, bucket_hash, asset_id)`.
+- **Why.** Release apply and publish holds patch a base tree. A new leaf's unchanged asset refs then take their row from the base leaf by asset id, in SQL, so no asset body is read. Without `asset_id`, a leaf's rows would be a bare set of SHAs, and a writer would have to read every asset body of the leaf to rebuild it.
+- **`snapshot_buckets.blobs`.** NULL means the record's rows are not recorded yet, 1 that they are (sub-manifests and leaves without blob assets have none). Writers insert the rows before the records in the same batch and mark only the records they add, so a record is never marked without its rows. Anything a writer cannot know without a body read stays NULL for the budgeted `snapshots.blobs` backfill (`bucket-blobs-backfill.ts`, the admin Worker's job and `cloudhal studio`'s start).
+- **Media GC roots** (`media-gc.ts`, still run only by `cloudhal media gc`): upload leases, working-copy asset nodes, `snapshot_blobs`, `bucket_blobs` and the `blob_sha` of every release that can still publish (all states but `published`, `failed` and `canceled`). The last fixes a draft release losing a pinned blob whose node was deleted.
+- **`snapshot_blobs` stays written** until 3a-E (#769) drops it with the per-snapshot asset-body reads, gated on the backfill reporting every site done.

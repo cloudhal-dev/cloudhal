@@ -15,7 +15,7 @@
     "packages/comments/src/pipeline.ts": 898,
     "packages/comments/src/sql/store.ts": 2111,
     "packages/comments/src/testing.ts": 1665,
-    "packages/core-ts/src/assets.ts": 1200,
+    "packages/core-ts/src/assets.ts": 1162,
     "packages/core-ts/src/automations.ts": 1002,
     "packages/core-ts/src/menu.ts": 928,
     "packages/core-ts/src/releases.ts": 882,
@@ -400,7 +400,7 @@
       "lines": 204
     },
     "packages/core-ts/src/release-apply.ts::publishRelease": {
-      "lines": 210
+      "lines": 209
     },
     "packages/core-ts/src/surface-interop.ts::fromA2ui": {
       "lines": 344
