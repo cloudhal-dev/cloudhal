@@ -22,6 +22,7 @@ import { fieldOperationsReferencesSuite } from "./testing-field-operations-refer
 import { fieldsSuite } from "./testing-fields.ts";
 import { gcSuite } from "./testing-gc.ts";
 import { gcImportSuite } from "./testing-gc-import.ts";
+import { gcImportV2Suite } from "./testing-gc-import-v2.ts";
 import { gcRaceSuite } from "./testing-gc-race.ts";
 import { gcReleaseSuite } from "./testing-gc-release.ts";
 import { listingsSuite } from "./testing-listings.ts";
@@ -306,6 +307,7 @@ export function describeSiteGraphStore(label: string, factory: StoreFactory): vo
     gcSuite(suite);
     gcRaceSuite(suite);
     gcImportSuite(suite);
+    gcImportV2Suite(suite);
     gcReleaseSuite(suite);
   });
 }
