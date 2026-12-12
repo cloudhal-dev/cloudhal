@@ -97,8 +97,11 @@ async function inspector(worker: Worker) {
   let id = 0;
   const waiting = new Map<number, (v: unknown) => void>();
   ws.onmessage = (event) => {
-    const msg = JSON.parse(String(event.data)) as { id?: number; result?: unknown };
-    if (msg.id !== undefined) waiting.get(msg.id)?.(msg.result);
+    const msg = JSON.parse(String(event.data)) as { id?: unknown; result?: unknown };
+    if (typeof msg.id !== "number" || !waiting.has(msg.id)) return;
+    const resolve = waiting.get(msg.id);
+    waiting.delete(msg.id);
+    if (typeof resolve === "function") resolve(msg.result);
   };
   const send = (method: string) =>
     new Promise<unknown>((resolve, reject) => {
