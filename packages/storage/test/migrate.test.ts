@@ -88,6 +88,7 @@ describe("migrate", () => {
       "0044_snapshot_hash_bytes",
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
+      "0049_snapshot_inline_nodes",
     ]);
     expect((await migrate(driver, migrations)).applied).toEqual([]);
     expect(await appliedMigrations(driver)).toEqual([
@@ -137,6 +138,7 @@ describe("migrate", () => {
       "0044_snapshot_hash_bytes",
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
+      "0049_snapshot_inline_nodes",
     ]);
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -285,6 +287,7 @@ describe("migrate", () => {
       "0044_snapshot_hash_bytes",
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
+      "0049_snapshot_inline_nodes",
     ]);
     expect(await appliedMigrations(driver)).toEqual([
       "0001_init",
@@ -333,6 +336,7 @@ describe("migrate", () => {
       "0044_snapshot_hash_bytes",
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
+      "0049_snapshot_inline_nodes",
     ]);
     await h.dispose();
   });
@@ -388,6 +392,7 @@ describe("migrate", () => {
       "0044_snapshot_hash_bytes",
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
+      "0049_snapshot_inline_nodes",
     ]);
     const ok = await driver.get("SELECT name FROM sqlite_master WHERE name = 'ok'");
     expect(ok).toBeUndefined();
@@ -575,6 +580,43 @@ describe("0046_bucket_blobs (RFC-0059 §4.2, #763)", () => {
       "EXPLAIN QUERY PLAN SELECT 1 FROM release_items WHERE site_id = 'site_mig000001' AND blob_sha = 'aa'",
     );
     expect(pinned.map((p) => p.detail).join(" ")).toContain("release_items_blob");
+    await driver.close();
+  });
+});
+
+describe("0049_snapshot_inline_nodes (RFC-0059 §6, #685)", () => {
+  it("indexes the rows that still carry nodes, and the invalid ones", async () => {
+    const driver = await BetterSqlite3Driver.open(":memory:");
+    await migrate(
+      driver,
+      migrations.filter((m) => m.name < "0049_snapshot_inline_nodes"),
+    );
+    const insert =
+      "INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at, root) VALUES (?, 'site_mig000001', NULL, 1, ?, 't', ?)";
+    await driver.run(insert, ["snap_inline", '{"nodes":[],"reason":"manual"}', "r1"]);
+    await driver.run(insert, ["snap_header", '{"reason":"manual"}', "r2"]);
+    await driver.run(insert, ["snap_invalid", '{"broken":true}', "invalid"]);
+    await migrate(driver, migrations);
+    const ids = (where: string) =>
+      driver.all<{ id: string }>(
+        `SELECT id FROM snapshots WHERE site_id = 'site_mig000001' AND ${where} ORDER BY id`,
+      );
+    expect(
+      await ids("CASE WHEN json_valid(body) THEN json_type(body, '$.nodes') END IS NOT NULL"),
+    ).toEqual([{ id: "snap_inline" }]);
+    expect(await ids("root = 'invalid'")).toEqual([{ id: "snap_invalid" }]);
+    for (const [where, index] of [
+      [
+        "CASE WHEN json_valid(body) THEN json_type(body, '$.nodes') END IS NOT NULL",
+        "snapshots_inline_nodes",
+      ],
+      ["root = 'invalid'", "snapshots_invalid"],
+    ] as const) {
+      const plan = await driver.all<{ detail: string }>(
+        `EXPLAIN QUERY PLAN SELECT 1 FROM snapshots WHERE site_id = 'site_mig000001' AND ${where} LIMIT 1`,
+      );
+      expect(plan.map((p) => p.detail).join(" ")).toContain(index);
+    }
     await driver.close();
   });
 });

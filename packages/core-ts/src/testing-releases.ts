@@ -497,8 +497,9 @@ export function releasesSuite(
       const { release } = await scheduled([s.id]);
       const [a, b] = await Promise.all([tick(T), tick(T)]);
       expect(a.ran + b.ran).toBe(1);
+      // #685: and its row stores the header only (the tree holds the refs).
       const n = await sql.get<{ n: number }>(
-        "SELECT COUNT(*) AS n FROM snapshots WHERE json_extract(body, '$.metadata.\"cloudhal.release\"') = ?",
+        "SELECT COUNT(*) AS n FROM snapshots WHERE json_extract(body, '$.metadata.\"cloudhal.release\"') = ? AND tree IS NOT NULL AND json_type(body, '$.nodes') IS NULL",
         [release.id],
       );
       expect(Number(n?.n)).toBe(1);

@@ -371,6 +371,22 @@ describe("admin bundle endpoints", () => {
       [site.id],
     );
     expect(row?.root).toMatch(/^[0-9a-f]{64}$/);
+
+    // RFC-0059 §6.3 (#685): `?siteId=` says `tree/1` once nothing of that site is left inline.
+    const featuresOf = async (app: typeof appA, siteId: string) =>
+      (await (
+        await app.request(`/api/admin/features?siteId=${siteId}`, { headers: auth })
+      ).json()) as {
+        features: Record<string, unknown>;
+      };
+    const bundles = ["cloudhal.site-bundle@1", "cloudhal.site-bundle@2"];
+    expect(await featuresOf(appB, site.id)).toEqual({ features: { bundles, snapshots: "tree/1" } });
+    expect(await featuresOf(appA, site.id)).toEqual({ features: { bundles, snapshots: "tree/1" } });
+    expect(await featuresOf(appA, "site_nothere00001")).toEqual({ features: { bundles } });
+    await a.sql.run("UPDATE snapshots SET root = 'invalid', tree = NULL WHERE site_id = ?", [
+      site.id,
+    ]);
+    expect(await featuresOf(appA, site.id)).toEqual({ features: { bundles } });
   });
 
   it("refuses a pushed reference or repeater definition with 409 fields_unsupported without the capability (RFC-0045)", async () => {
