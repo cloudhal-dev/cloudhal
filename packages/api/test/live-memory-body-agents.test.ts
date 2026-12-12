@@ -234,7 +234,29 @@ async function setup() {
       headers: { "x-test-user": "olive-key", "content-type": "application/json" },
       body: JSON.stringify(next),
     });
-  return { sql, live, site, entry, frames, client, deliver, type, stored, put, asked, told };
+  /** E8: Olive accepts (`ops`: some of) a body proposal over REST, as the run review does. */
+  const accept = (proposalId: string, ops?: number[]) =>
+    app.request(`http://studio.test/api/sites/${site.id}/proposals/${proposalId}/accept`, {
+      method: "POST",
+      headers: { "x-test-user": "olive-key", "content-type": "application/json" },
+      body: JSON.stringify(ops ? { ops } : {}),
+    });
+  return {
+    sql,
+    live,
+    store,
+    site,
+    entry,
+    frames,
+    client,
+    deliver,
+    type,
+    stored,
+    put,
+    accept,
+    asked,
+    told,
+  };
 }
 
 /**
@@ -263,6 +285,21 @@ function holdCheckpoint() {
     return original.call(this, entry, options);
   });
   return { state, release };
+}
+
+/** Counts the store writes accepting a proposal makes (`via: "proposal"`). */
+function proposalWrites() {
+  const original = SiteGraphStore.prototype.updateContentEntry;
+  const seen = { count: 0 };
+  vi.spyOn(SiteGraphStore.prototype, "updateContentEntry").mockImplementation(async function (
+    this: SiteGraphStore,
+    entry,
+    options,
+  ) {
+    if (options?.writer?.via === "proposal") seen.count++;
+    return original.call(this, entry, options);
+  });
+  return seen;
 }
 
 /** Real I/O turns with the fake clock standing still. */
@@ -425,5 +462,85 @@ describe("agents and outside writes on a live body, on Node (D4)", () => {
     expect(changed.map((f) => [f.actor?.id, f.via])).toEqual([[OLIVE, "api"]]);
     expect(since.indexOf(changed[0] as Frame)).toBeLessThan(since.indexOf(theirs));
     expect(since.filter((f) => f.kind === "bodySteps" && f.clientId === "outside")).toHaveLength(1);
+  });
+
+  it("accepts a run's body branch while a person types in that body: nothing lost, both kept (E8)", async () => {
+    const { store, site, entry, frames, client, deliver, type, stored, accept } = await setup();
+    await type(1, "A");
+    // An agent's run filed a branch on the body (§6's `run_branch`): two blocks, one group each.
+    const blocks = entry.body.blocks ?? [];
+    const branch = await store.proposals.create({
+      siteId: site.id,
+      nodeId: entry.id,
+      ops: [
+        {
+          op: "replace",
+          block: blocks[1]?.id ?? "",
+          ifHash: blocks[1]?.hash ?? "",
+          markdown: "Dos.",
+        },
+        { op: "insert", after: blocks[1]?.id ?? null, markdown: "Tres." },
+      ],
+      actor: { kind: "agent", id: BOT.id, name: "Bot" },
+      runId: "run_nodebranch01",
+      landing: "run_branch",
+    });
+    const seen = frames.length;
+    const writes = proposalWrites();
+    // The review accepts both groups (`accept {ops}`) while Ada's "A" is only in the room. The
+    // store asks the room first (§5's outside write): the room checkpoints Ada's typing, and the
+    // accept, which read the body before that, reads it again and writes on the new `rev`.
+    const answer = await accept(branch.id, [0, 1]);
+    expect(writes.count).toBe(2);
+    const decided = (await answer.json()) as { proposal?: { status: string } };
+    expect([answer.status, decided.proposal?.status]).toEqual([200, "accepted"]);
+    const now = await stored();
+    expect(now.body.value).toBe("AOne.\n\nDos.\n\nTres.\n");
+    // The room took the accept in as steps by the agent (the proposal's author), after `changed`.
+    const theirs = await until(() =>
+      frames.slice(seen).find((f) => f.kind === "bodySteps" && f.clientId === "outside"),
+    );
+    expect(theirs.actor?.id).toBe(BOT.id);
+    const changed = frames.slice(seen).findIndex((f) => f.kind === "changed");
+    expect(changed).toBeGreaterThanOrEqual(0);
+    expect(changed).toBeLessThan(frames.slice(seen).indexOf(theirs));
+    deliver();
+    expect(client.doc.textContent).toBe("AOne.Dos.Tres.");
+    // Ada types on; the next checkpoint keeps her words and the accepted ones.
+    await type(2, "!");
+    await until(async () =>
+      (await stored()).body.value === "A!One.\n\nDos.\n\nTres.\n" ? true : undefined,
+    );
+  });
+
+  it("an accept whose block the person is typing in is stale, and the typing stays (E8)", async () => {
+    const { store, site, entry, client, deliver, type, stored, accept } = await setup();
+    const blocks = entry.body.blocks ?? [];
+    const branch = await store.proposals.create({
+      siteId: site.id,
+      nodeId: entry.id,
+      ops: [
+        {
+          op: "replace",
+          block: blocks[1]?.id ?? "",
+          ifHash: blocks[1]?.hash ?? "",
+          markdown: "Dos.",
+        },
+      ],
+      actor: { kind: "agent", id: BOT.id, name: "Bot" },
+      runId: "run_nodebranch02",
+      landing: "run_branch",
+    });
+    // Ada types in the block the branch replaces; it is only in the room when the accept comes.
+    await type(7, "!");
+    const answer = await accept(branch.id);
+    expect([answer.status, ((await answer.json()) as { error?: string }).error]).toEqual([
+      409,
+      "stale",
+    ]);
+    expect((await store.proposals.get(branch.id))?.status).toBe("stale");
+    expect((await stored()).body.value).toBe("One.\n\n!Two.\n");
+    deliver();
+    expect(client.doc.textContent).toBe("One.!Two.");
   });
 });

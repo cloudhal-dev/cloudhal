@@ -1,5 +1,6 @@
 /**
- * RFC-0058 B6 on screen: the editor's live activity panel (runs grouped with counts and Stop,
+ * RFC-0058 B6 on screen: the editor's live activity panel (runs grouped with counts, Stop and E8's
+ * Review run link,
  * claims with Release and Take over, gated by role), the work board (summary, folded, reorder,
  * cancel, take), the room's notices as toasts, and Site settings' agents-per-person field.
  */
@@ -114,6 +115,10 @@ describe("the editor's live activity", () => {
     const run = panel.querySelector('[data-live-run="run_root0001"]') as HTMLElement;
     expect(within(run).getByText("2 agents · Translation run")).toBeInTheDocument();
     expect(within(run).getByText("For Dee · Auto")).toBeInTheDocument();
+    // E8: the run's review, from its row.
+    expect(
+      await within(run).findByRole("link", { name: "Review Translation run block by block" }),
+    ).toHaveAttribute("href", "/sites/site_1/runs/run_root0001/review");
     fireEvent.click(within(run).getByRole("button", { name: "Stop Translation run" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText(/Translation run and its child runs stop/)).toBeInTheDocument();

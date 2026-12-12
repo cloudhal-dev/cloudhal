@@ -130,3 +130,22 @@ it("shows nothing without suggestions", async () => {
   mount(false);
   await waitFor(() => expect(document.querySelector("[data-proposals]")).toBeNull());
 });
+
+it("links a run's branch to the run review (RFC-0058 E8)", async () => {
+  serve({
+    "/api/sites/site_1/proposals?nodeId=entry_1": {
+      items: [
+        {
+          proposal: proposal("prop_run", { landing: "run_branch", runId: "run_review0001" }),
+          diff: bodyDiff("First.\n", "Opening.\n"),
+        },
+        { proposal: proposal("prop_one"), diff: bodyDiff("First.\n", "Second.\n") },
+      ],
+    },
+  });
+  mount(false);
+  const link = await screen.findByRole("link", { name: "Review run_review0001 block by block" });
+  expect(link).toHaveAttribute("href", "/sites/site_1/runs/run_review0001/review");
+  // A single suggestion has no run to review.
+  expect(screen.getAllByRole("link", { name: /block by block/ })).toHaveLength(1);
+});

@@ -5,7 +5,7 @@
  * child runs), and the node's claims, who holds what and why, with **Release** for the holder and
  * **Take over** for editors and above. Nothing below `coordination`. With `follow` (the article
  * editor, phase E2; the page editor, phase E3) a run's chip is its first agent with somewhere to
- * go, and pressing it closes the panel and goes there.
+ * go, and pressing it closes the panel and goes there. Each run's row links to its review (E8).
  */
 import type { LiveClaim, LivePresence } from "@cloudhal/core-contracts";
 import {
@@ -22,6 +22,7 @@ import { initials } from "../../lib/initials.ts";
 import { nowRows, others, type RunRow } from "../../lib/live-presence.ts";
 import type { LiveRoomState } from "../../lib/use-live.ts";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
+import { ReviewRunLink } from "../run-review/ReviewRunLink.tsx";
 import { useMe } from "../useMe.ts";
 import { coordinating, editorOrAbove, mayStop, scopeText } from "./live-words.ts";
 import type { FollowChips } from "./useFollow.ts";
@@ -76,6 +77,7 @@ function RoomActivityShown({
               {runs.map((run) => (
                 <RunItem
                   key={run.runId}
+                  siteId={room.siteId}
                   run={run}
                   follow={follow}
                   onFollow={(actorId) => {
@@ -152,13 +154,15 @@ function RunChip({
   );
 }
 
-/** A run: its lead agent's chip, how many agents, whom they act for, and Stop. */
+/** A run: its lead agent's chip, how many agents, whom they act for, Review run (E8) and Stop. */
 function RunItem({
+  siteId,
   run,
   follow,
   onFollow,
   onStop,
 }: {
+  siteId: string;
   run: RunRow;
   follow: FollowChips | undefined;
   onFollow: (actorId: string) => void;
@@ -177,16 +181,19 @@ function RunItem({
       title={t("presence.runs.title", { count: run.agents.length, label })}
       detail={principal ? t("presence.runs.for", { principal, mode }) : undefined}
       actions={
-        mayStop(me, run.agents) ? (
-          <Button
-            variant="secondary-destructive"
-            size="sm"
-            aria-label={t("presence.runs.stopLabel", { label })}
-            onClick={onStop}
-          >
-            {t("presence.runs.stop")}
-          </Button>
-        ) : undefined
+        <>
+          <ReviewRunLink siteId={siteId} runId={run.runId} label={label} />
+          {mayStop(me, run.agents) && (
+            <Button
+              variant="secondary-destructive"
+              size="sm"
+              aria-label={t("presence.runs.stopLabel", { label })}
+              onClick={onStop}
+            >
+              {t("presence.runs.stop")}
+            </Button>
+          )}
+        </>
       }
     />
   );

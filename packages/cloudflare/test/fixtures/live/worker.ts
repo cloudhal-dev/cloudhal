@@ -20,6 +20,8 @@
  * D3b: `/catalog?unconfirmed=1` makes the site's manifest unconfirmed (`CATALOG_UNCONFIRMED`, kept
  * in D1 so every isolate sees it), and `/room/clock?ms=` moves an entry room's writes' clock on
  * and ticks it (`WorkspaceRoom` here is the real room with that clock, kept in its storage).
+ * E8: `/proposal` files a run's branch on the article and `/proposal/accept` accepts it past the
+ * room (`accept.ts`).
  */
 import "../../../src/workerd-prelude.ts";
 import type { ContentEntry, LiveActor, Page } from "@cloudhal/core-contracts";
@@ -65,6 +67,7 @@ import {
 import { readBodyRoom, saveRoom, writeRoom } from "../../../src/live-write-client.ts";
 import { setRoomStore } from "../../../src/room-store.ts";
 import { WorkspaceRoom as Room } from "../../../src/workspace-room.ts";
+import { acceptBranch, fileBranch } from "./accept.ts";
 
 export { BuildRoom } from "../../../src/build-rooms.ts";
 export { SiteLobby } from "../../../src/site-lobby.ts";
@@ -405,6 +408,10 @@ export default {
         return seedPage(env);
       case "POST /outside-save":
         return outsideSave(env, request);
+      case "POST /proposal":
+        return fileBranch(storeOf(env), request);
+      case "POST /proposal/accept":
+        return acceptBranch(env, storeOf(env), request);
       case "GET /page":
         return storedPage(env, url.searchParams.get("id") ?? "");
       case "POST /room/coord":

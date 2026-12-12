@@ -129,28 +129,28 @@ export function useArticleChanges(o: {
 }
 
 /**
- * The body editor's one reveal request from two hosts (Follow's and "Next change"'s): the one
- * asked last, under a nonce that grows with every new request from either. A host that stops
- * asking (its request gone) changes nothing: the last request stays, with its nonce.
+ * The body editor's one reveal request from several hosts (Follow's, "Next change"'s and the
+ * address's `?block=`): the one asked last, under a nonce that grows with every new request from
+ * any. A host that stops asking (its request gone) changes nothing: the last request stays, with
+ * its nonce.
  */
 export function useLatestReveal(
-  a: RevealRequest | undefined,
-  b: RevealRequest | undefined,
+  ...requests: (RevealRequest | undefined)[]
 ): RevealRequest | undefined {
-  const last = useRef<{ a?: number; b?: number; n: number; pick?: RevealRequest }>({ n: 0 });
+  const last = useRef<{ seen: (number | undefined)[]; n: number; pick?: RevealRequest }>({
+    seen: [],
+    n: 0,
+  });
   const s = last.current;
   // Compared with what was seen, so a second render of the same inputs changes nothing.
-  for (const [key, request] of [
-    ["a", a],
-    ["b", b],
-  ] as const) {
-    if (request?.nonce === s[key]) continue;
-    s[key] = request?.nonce;
+  requests.forEach((request, i) => {
+    if (request?.nonce === s.seen[i]) return;
+    s.seen[i] = request?.nonce;
     if (request) {
       // Never below the request's own: a host alone passes its requests through unchanged.
       s.n = Math.max(s.n + 1, request.nonce);
       s.pick = { ...request, nonce: s.n };
     }
-  }
+  });
   return s.pick;
 }

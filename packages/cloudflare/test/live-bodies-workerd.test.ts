@@ -13,6 +13,9 @@
  * applied as steps the person hears by the agent and saved with their typing, nothing lost; and
  * an article's body saved past the room (`/outside-save`, as an API key's `PUT`) over unsaved
  * typing gets a 409 after the room checkpoints, then, saved again, comes in as steps by its writer.
+ * E8: a run's body branch accepted past the room while a person types (the run review's `accept`)
+ * is written after the room stores the typing, comes in as steps by the agent, and keeps both; an
+ * accept whose block the person is typing in is stale, and the typing stays.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -212,6 +215,21 @@ describe("live bodies on workerd (RFC-0058 D3)", () => {
         method: "POST",
         body: JSON.stringify({ entry: { ...from, body: { format: "markdown", value } } }),
       });
+    /** E8: the run's branch filed on the article, then accepted as Olive (`ops`: some of it). */
+    const fileBranch = async (ops: unknown[], runId: string) =>
+      (await (
+        await harness.fetch(`${ORIGIN}/proposal`, {
+          method: "POST",
+          body: JSON.stringify({ siteId: entry.siteId, entryId: entry.id, ops, runId }),
+        })
+      ).json()) as { id: string };
+    const accept = async (id: string, ops?: number[]) => {
+      const res = await harness.fetch(`${ORIGIN}/proposal/accept`, {
+        method: "POST",
+        body: JSON.stringify({ siteId: entry.siteId, id, ...(ops ? { ops } : {}) }),
+      });
+      return { status: res.status, ...((await res.json()) as Record<string, unknown>) };
+    };
     return {
       entry,
       join,
@@ -219,6 +237,8 @@ describe("live bodies on workerd (RFC-0058 D3)", () => {
       readBody,
       agentEdit,
       outsideSave,
+      fileBranch,
+      accept,
       name: `${entry.siteId}:entry:${entry.id}`,
     };
   }
@@ -404,6 +424,58 @@ describe("live bodies on workerd (RFC-0058 D3)", () => {
     await type(ada, 1, "^");
     const saved = await stored((e) => e.body.value === "^AOne.\n\nDeux.\n");
     expect(saved.entry.body.value).toBe("^AOne.\n\nDeux.\n");
+    ada.s.ws.close(1000);
+  }, 60_000);
+
+  it("accepts a run's body branch while a person types in that body, losing nothing (E8)", async () => {
+    const { entry, join, stored, fileBranch, accept } = await seeded();
+    const ada = await join(ADA);
+    await type(ada, 1, "A");
+    const two = entry.body.blocks?.[1];
+    const branch = await fileBranch(
+      [
+        { op: "replace", block: two?.id, ifHash: two?.hash, markdown: "Dos." },
+        { op: "insert", after: two?.id, markdown: "Tres." },
+      ],
+      "run_wkbranch0001",
+    );
+    const seen = ada.s.frames.length;
+    // The room stores Ada's "A" first; the accept reads the body again and writes on that.
+    expect(await accept(branch.id, [0, 1])).toMatchObject({
+      status: 200,
+      proposal: { status: "accepted" },
+    });
+    const now = await stored((e) => e.body.value.includes("Dos."));
+    expect(now.entry.body.value).toBe("AOne.\n\nDos.\n\nTres.\n");
+    // Ada hears it as steps by the agent (the branch's author), after `changed`.
+    const theirs = await ada.s.next(
+      (f) => ada.s.frames.indexOf(f) >= seen && bodySteps(f) && by(f) === BOT.id,
+    );
+    expect(theirs.clientId).toBe("outside");
+    const changed = ada.s.frames.findIndex((f, i) => i >= seen && f.kind === "changed");
+    expect(changed).toBeGreaterThanOrEqual(seen);
+    expect(changed).toBeLessThan(ada.s.frames.indexOf(theirs));
+    deliver(ada);
+    expect(ada.client.doc.textContent).toBe("AOne.Dos.Tres.");
+    await type(ada, 2, "!");
+    const saved = await stored((e) => e.body.value === "A!One.\n\nDos.\n\nTres.\n");
+    expect(saved.entry.body.value).toBe("A!One.\n\nDos.\n\nTres.\n");
+    ada.s.ws.close(1000);
+  }, 60_000);
+
+  it("an accept whose block the person is typing in is stale, and the typing stays (E8)", async () => {
+    const { entry, join, stored, fileBranch, accept } = await seeded();
+    const ada = await join(ADA);
+    const two = entry.body.blocks?.[1];
+    const branch = await fileBranch(
+      [{ op: "replace", block: two?.id, ifHash: two?.hash, markdown: "Dos." }],
+      "run_wkbranch0002",
+    );
+    await type(ada, 7, "!");
+    expect(await accept(branch.id)).toMatchObject({ status: 409, error: "stale" });
+    const now = await stored((e) => e.rev !== entry.rev);
+    expect(now.entry.body.value).toBe("One.\n\n!Two.\n");
+    expect(ada.client.doc.textContent).toBe("One.!Two.");
     ada.s.ws.close(1000);
   }, 60_000);
 });

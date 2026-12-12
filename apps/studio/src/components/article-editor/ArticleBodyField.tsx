@@ -4,7 +4,8 @@
  * editor edits through the room, and a checkpoint the store refused shows as a banner over it
  * until a later one is stored. Follow (phase E2) watches the editor here and hands it `reveal`;
  * "changed since your last visit" (phase E5, `useArticleChanges`) hands it the changed blocks'
- * marks and "Next change"'s reveal, the one asked last of the two.
+ * marks and "Next change"'s reveal, and the address's `?block=` (E8, `useBlockParam`) a third: the
+ * one asked last.
  */
 import type { ContentEntry } from "@cloudhal/core-contracts";
 import { Banner, InputArea } from "@cloudhal/ui";
@@ -14,6 +15,7 @@ import { BodyEditor } from "../BodyEditor.tsx";
 import { BodyProposals } from "../BodyProposals.tsx";
 import type { ArticleBody } from "./useArticleBody.ts";
 import { type ArticleChanges, useLatestReveal } from "./useArticleChanges.ts";
+import { useBlockParam } from "./useBlockParam.ts";
 
 export function ArticleBodyField({
   siteId,
@@ -49,7 +51,8 @@ export function ArticleBodyField({
   const t = useT();
   const tp = useT("presence");
   const { body } = entry;
-  const reveal = useLatestReveal(live.reveal, changes?.reveal);
+  const asked = useBlockParam(body.format === "markdown" ? body.blocks : undefined);
+  const reveal = useLatestReveal(live.reveal, changes?.reveal, asked);
   return (
     <div className="contents" data-live-field="body" ref={live.followRef}>
       {live.saveRefused && (

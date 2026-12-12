@@ -54,6 +54,7 @@ export const ROUTE_TEMPLATES: Record<string, Template> = {
   "routes/SnapshotsPage.tsx": "list",
   "routes/ActivityPage.tsx": "list",
   "routes/ApprovalsPage.tsx": "queue",
+  "routes/RunReviewPage.tsx": "queue",
   "routes/AgentsPage.tsx": "list",
   "routes/SkillsPage.tsx": "list",
   "routes/SiteOverviewPage.tsx": "dashboard",

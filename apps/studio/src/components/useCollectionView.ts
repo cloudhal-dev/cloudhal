@@ -102,7 +102,8 @@ export function useEntryCollectionUrl(
   const navigate = useNavigate();
   useEffect(() => {
     if (actual && actual !== routeCollection)
-      void navigate({ ...entryRoute(siteId, entryId, actual), replace: true });
+      // `search: true` keeps the address's `?block=` (E8) on the way.
+      void navigate({ ...entryRoute(siteId, entryId, actual), search: true, replace: true });
   }, [navigate, siteId, entryId, routeCollection, actual]);
 }
 
