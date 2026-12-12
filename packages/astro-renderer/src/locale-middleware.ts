@@ -1,19 +1,20 @@
 /**
  * RFC-0033 §4: a localized page's internal links lead to the same locale. The page route puts a
  * localizer on `locals.cloudhalLinks` (`linkLocalizer`); this middleware rewrites the HTML it
- * rendered (`localizeLinks`). Starters export it as their `src/middleware.ts`; in kit mode
+ * rendered (`localizeLinksAsync`: a scoped snapshot first reads the `links` groups of the paths the
+ * page holds, #762). Starters export it as their `src/middleware.ts`; in kit mode
  * (RFC-0050 §5) `cloudhal()` adds it itself, at `order: "post"`. It rewrites once per response:
  * the outer run marks `locals.cloudhalLinksOnce` while it waits, so an old `src/middleware.ts`
  * that re-exports it around the kit's copy does not rewrite the links twice.
  */
-import { localizeLinks } from "./locales.ts";
+import { type LinkLocalize, localizeLinksAsync } from "./locales.ts";
 
 interface MiddlewareContext {
   locals: object;
 }
 
 interface LinkLocals {
-  cloudhalLinks?: (path: string) => string;
+  cloudhalLinks?: LinkLocalize;
   cloudhalLinksOnce?: boolean;
 }
 
@@ -35,7 +36,7 @@ export async function onRequest(
   if (!localize || !response.headers.get("content-type")?.includes("text/html")) return response;
   const headers = new Headers(response.headers);
   headers.delete("content-length");
-  return new Response(localizeLinks(await response.text(), localize), {
+  return new Response(await localizeLinksAsync(await response.text(), localize), {
     status: response.status,
     statusText: response.statusText,
     headers,

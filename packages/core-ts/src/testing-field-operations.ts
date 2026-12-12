@@ -158,7 +158,9 @@ export function fieldOperationsSuite(ctx: SuiteContext): void {
       // Nothing goes live: the published snapshot keeps the old definitions and values.
       expect((await fresh(site)).publishedSnapshotId).toBe(published.id);
       const live = published.nodes.find((r) => r.id === e1.id);
-      expect((await store().readSnapshotNode<ContentEntry>(live as never)).fields).toMatchObject({
+      expect(
+        (await store().readSnapshotNode<ContentEntry>(live as never, published.siteId)).fields,
+      ).toMatchObject({
         speaker: "Ada",
       });
       expect((await fieldOperationStatus(store(), site.id, done.operationId)).state).toBe("done");

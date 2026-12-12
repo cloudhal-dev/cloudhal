@@ -6,11 +6,15 @@
  * chunks (D1 has no interactive transactions and limits a query's duration), the site node last,
  * so an interrupted delete leaves the site listed and running it again finishes the job.
  *
- * Node bodies (`nodes/<hash>.json`) are content-addressed and may be shared with other sites, so
- * they stay; the media and snapshot-bundle prefixes are the site's own and are removed.
+ * Objects go first and rows after, so a delete that runs out of its object budget (`maxObjects`,
+ * answering `more`) leaves the site listed and whole in SQL; running it again goes on. The site's
+ * own prefixes go: media, snapshot bundles, render and index packs, and its node bodies under
+ * `nodes/<siteId>/` (RFC-0059 §4.3). Global bodies (`nodes/<hash>.json`) may be shared with other
+ * sites and stay.
  */
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
 import { canonicalJson } from "./hash.ts";
+import { nodeBodyPrefix } from "./node-bodies.ts";
 
 /** Tables keyed by `site_id`, in deletion order. `nodes` comes last on purpose. */
 export const SITE_TABLES = [
@@ -53,6 +57,9 @@ export const SITE_TABLES = [
   "entry_refs_state",
   "snapshot_blobs",
   "node_history",
+  "gc_objects",
+  "gc_state",
+  "bucket_blobs",
   "snapshot_buckets",
   "snapshot_hash_bytes",
   "media_blobs",
@@ -67,6 +74,24 @@ const CHUNK = 2000;
 export interface DeleteSiteResult {
   readonly rows: number;
   readonly objects: number;
+  /** The object budget ran out: nothing of SQL was deleted yet; call again to go on. */
+  readonly more?: true;
+}
+
+export interface DeleteSiteOptions {
+  /** Objects one call deletes at most (absent: no bound). Rows go only once every object is gone. */
+  readonly maxObjects?: number;
+}
+
+/** The site's own object prefixes, deleted before its rows. */
+function sitePrefixes(siteId: string): string[] {
+  return [
+    `media/${siteId}/`,
+    `bundles/${siteId}/`,
+    `packs/${siteId}/`,
+    `index/${siteId}/`,
+    nodeBodyPrefix(siteId),
+  ];
 }
 
 async function deleteRows(sql: SqlDriver, table: string, where: string, params: string[]) {
@@ -81,29 +106,49 @@ async function deleteRows(sql: SqlDriver, table: string, where: string, params: 
   }
 }
 
-async function deletePrefix(blobs: BlobStore, prefix: string): Promise<number> {
+/** Deletes up to `budget` objects under `prefix`; the count, and whether some are left. */
+async function deletePrefix(
+  blobs: BlobStore,
+  prefix: string,
+  budget: number,
+): Promise<{ n: number; left: boolean }> {
   let n = 0;
-  for (;;) {
-    const keys = await blobs.list(prefix);
-    if (keys.length === 0) return n;
-    for (const key of keys) await blobs.delete(key);
+  while (n < budget) {
+    const limit = Math.min(1000, budget - n);
+    const keys = blobs.listPage
+      ? (await blobs.listPage(prefix, { limit })).objects.map((o) => o.key)
+      : (await blobs.list(prefix)).slice(0, limit);
+    if (keys.length === 0) return { n, left: false };
+    if (blobs.deleteMany) await blobs.deleteMany(keys);
+    else for (const key of keys) await blobs.delete(key);
     n += keys.length;
   }
+  const rest = blobs.listPage
+    ? (await blobs.listPage(prefix, { limit: 1 })).objects
+    : await blobs.list(prefix);
+  return { n, left: rest.length > 0 };
 }
 
 /** Removes every row and object of `siteId`, then drops it from its project (deleting an empty one). */
 export async function deleteSiteData(
   to: { sql: SqlDriver; blobs: BlobStore },
   siteId: string,
+  options: DeleteSiteOptions = {},
 ): Promise<DeleteSiteResult> {
+  if (siteId.length > 48 || !/^[a-z]+_[A-Za-z0-9]{6,32}$/.test(siteId))
+    throw new Error(`invalid site id ${siteId}`);
+  let objects = 0;
+  const max = options.maxObjects ?? Number.POSITIVE_INFINITY;
+  for (const prefix of sitePrefixes(siteId)) {
+    const { n, left } = await deletePrefix(to.blobs, prefix, max - objects);
+    objects += n;
+    if (left) return { rows: 0, objects, more: true };
+  }
   const site = await to.sql.get<{ body: string }>(
     "SELECT body FROM nodes WHERE site_id = ? AND kind = 'site'",
     [siteId],
   );
   const projectId = site ? (JSON.parse(site.body) as { projectId?: string }).projectId : undefined;
-  if (!/^[a-z]+_[A-Za-z0-9]{6,32}$/.test(siteId)) throw new Error(`invalid site id ${siteId}`);
-  let objects = await deletePrefix(to.blobs, `media/${siteId}/`);
-  objects += await deletePrefix(to.blobs, `bundles/${siteId}/`);
   let rows = 0;
   for (const table of SITE_TABLES)
     rows +=

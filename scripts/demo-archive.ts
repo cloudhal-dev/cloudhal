@@ -112,7 +112,12 @@ async function run(check: boolean): Promise<void> {
   const tmp = await mkdtemp(path.join(tmpdir(), "cloudhal-demo-archive-"));
   try {
     await seedProject(tmp);
-    const { file } = await exportArchive({ projectDir: tmp, out: "starter-blog.cloudhal" });
+    // Pinned to @1: the starter demo archive is `snapshotV1ToV2`'s fixture (RFC-0059 §5.3).
+    const { file } = await exportArchive({
+      projectDir: tmp,
+      out: "starter-blog.cloudhal",
+      format: "@1",
+    });
     const fresh = await verifiedManifest(file);
     const committed = await committedManifest();
     const diff = committed ? differences(committed, fresh) : ["the file"];

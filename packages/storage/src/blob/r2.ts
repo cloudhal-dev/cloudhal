@@ -1,6 +1,9 @@
 import {
   assertBlobKey,
   BlobIntegrityError,
+  type BlobListObject,
+  type BlobListOptions,
+  type BlobListPage,
   type BlobMeta,
   type BlobPutOptions,
   type BlobRange,
@@ -11,6 +14,10 @@ import {
   SHA256_HEX,
   StorageError,
 } from "../types.ts";
+import { blobListLimit } from "./list-page.ts";
+
+/** R2's `delete(keys[])` takes at most 1000 keys. */
+const R2_DELETE_BATCH = 1000;
 
 const hex = (buf: ArrayBuffer) =>
   Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -142,5 +149,34 @@ export class R2BlobStore implements BlobStore {
       cursor = page.truncated ? page.cursor : undefined;
     } while (cursor);
     return keys.sort();
+  }
+
+  /** `uploaded` is R2's own (`R2Object.uploaded`); the cursor is R2's, passed through. */
+  async listPage(prefix: string, options: BlobListOptions = {}): Promise<BlobListPage> {
+    const limit = blobListLimit(options.limit);
+    const { cursor } = options;
+    if (cursor !== undefined && (typeof cursor !== "string" || cursor === ""))
+      throw new StorageError("malformed list cursor");
+    let page: R2Objects;
+    try {
+      page = await this.#bucket.list(cursor ? { prefix, limit, cursor } : { prefix, limit });
+    } catch (e) {
+      if (cursor && /cursor/i.test(e instanceof Error ? e.message : String(e)))
+        throw new StorageError("malformed list cursor", e);
+      throw e;
+    }
+    const objects: BlobListObject[] = page.objects.map((o) => ({
+      key: o.key,
+      size: o.size,
+      uploaded: new Date(o.uploaded),
+    }));
+    return page.truncated && page.cursor ? { objects, cursor: page.cursor } : { objects };
+  }
+
+  /** `delete(keys[])` in batches of 1000; every key is checked before the first batch. */
+  async deleteMany(keys: readonly string[]): Promise<void> {
+    for (const key of keys) assertBlobKey(key);
+    for (let at = 0; at < keys.length; at += R2_DELETE_BATCH)
+      await this.#bucket.delete(keys.slice(at, at + R2_DELETE_BATCH));
   }
 }

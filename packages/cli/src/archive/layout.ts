@@ -3,6 +3,7 @@
  * writer writes them in, which the manifest lists and the reader checks:
  *
  * `manifest.json`, `project.json`, `nodes/NNNN.ndjson`, `snapshots/NNNN.ndjson`,
+ * `buckets/NNNN.ndjson` (`@2` only: the snapshot trees' records, RFC-0059 §5.3),
  * `blobs/NNNN.ndjson`, `media/<sha256>` (ascending), `ledger.ndjson`.
  *
  * Any other path, including `..`, absolute paths, backslashes, `./` and part number `0000`, is
@@ -11,10 +12,20 @@
 import { ArchiveError } from "./errors.ts";
 import { MAX_PART_INDEX } from "./limits.ts";
 
-export type PartKind = "nodes" | "snapshots" | "blobs";
+export type PartKind = "nodes" | "snapshots" | "buckets" | "blobs";
 
 /** The part kinds in archive order. */
-export const PART_KINDS: readonly PartKind[] = ["nodes", "snapshots", "blobs"];
+export const PART_KINDS: readonly PartKind[] = ["nodes", "snapshots", "buckets", "blobs"];
+
+/** The part kinds an archive of each format may hold (`@1` has no `buckets`). */
+export function partKindsOf(version: 1 | 2): readonly PartKind[] {
+  return version === 1 ? PART_KINDS.filter((k) => k !== "buckets") : PART_KINDS;
+}
+
+/** No rows of any kind yet. */
+export function noRows(): Record<PartKind, number> {
+  return { nodes: 0, snapshots: 0, buckets: 0, blobs: 0 };
+}
 
 /** What a layout path names. */
 export type ArchiveSlot =
@@ -33,7 +44,7 @@ export const LEDGER_PATH = "ledger.ndjson";
 
 export const SHA256_HEX = /^[0-9a-f]{64}$/;
 
-const PART_PATH = /^(nodes|snapshots|blobs)\/([0-9]{4})\.ndjson$/;
+const PART_PATH = /^(nodes|snapshots|buckets|blobs)\/([0-9]{4})\.ndjson$/;
 const MEDIA_PATH = /^media\/([0-9a-f]{64})$/;
 
 /** The slot `path` names, or undefined when the path is not in the layout. */
@@ -64,7 +75,16 @@ export function mediaPath(sha256: string): string {
   return `media/${sha256}`;
 }
 
-const RANK = { manifest: 0, project: 1, nodes: 2, snapshots: 3, blobs: 4, media: 5, ledger: 6 };
+const RANK = {
+  manifest: 0,
+  project: 1,
+  nodes: 2,
+  snapshots: 3,
+  buckets: 4,
+  blobs: 5,
+  media: 6,
+  ledger: 7,
+};
 
 function rank(slot: ArchiveSlot): number {
   return slot.kind === "part" ? RANK[slot.part] : RANK[slot.kind];

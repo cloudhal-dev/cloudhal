@@ -97,19 +97,3 @@ export async function* listKeys(t: S3Target, prefix: string): AsyncGenerator<str
   for await (const page of listPages(t, prefix))
     for (const key of xmlTags(page, "Key")) yield decodeXml(key);
 }
-
-export interface ListedObject {
-  readonly key: string;
-  /** `LastModified` as the store wrote it (ISO 8601), or `undefined` when it sent none. */
-  readonly lastModified: string | undefined;
-}
-
-/** Every object under `prefix` with its `LastModified`, a page at a time (see `listPages`). */
-export async function* listObjects(t: S3Target, prefix: string): AsyncGenerator<ListedObject> {
-  for await (const page of listPages(t, prefix))
-    for (const entry of xmlTags(page, "Contents")) {
-      const key = xmlTag(entry, "Key");
-      if (key !== undefined)
-        yield { key: decodeXml(key), lastModified: xmlTag(entry, "LastModified")?.trim() };
-    }
-}

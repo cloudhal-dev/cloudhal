@@ -40,9 +40,12 @@ import {
   SCHEDULER_ACTOR,
 } from "@cloudhal/schedules/engine";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
+import { itemBlobShas } from "./bucket-blobs-release.ts";
 import { casBatch } from "./cas-settle.ts";
+import { gcConflict } from "./errors.ts";
 import { nodeHash } from "./hash.ts";
 import { ID_PREFIX } from "./ids.ts";
+import { readNodeJson } from "./node-bodies.ts";
 import { casUpdateStatement } from "./node-sql.ts";
 import { releaseSnapshotStatements } from "./release-tree.ts";
 import { baseRefs, latestSnapshotId } from "./snapshot-tree-write.ts";
@@ -144,10 +147,9 @@ async function labelOf(
   )?.item;
   if (first?.kind === "set") {
     try {
-      const bytes = await ctx.blobs.get(`nodes/${first.target.hash}.json`);
-      const title = bytes
-        ? (JSON.parse(new TextDecoder().decode(bytes)) as { title?: unknown }).title
-        : undefined;
+      const { siteId } = release;
+      const body = await readNodeJson<{ title?: unknown }>(ctx.blobs, siteId, first.target.hash);
+      const title = body?.title;
       if (typeof title === "string" && title.trim())
         return `Scheduled: ${title.trim()}`.slice(0, 200);
     } catch {
@@ -279,9 +281,7 @@ export async function publishRelease(
       latenessSeconds: input.latenessSeconds,
       purge: input.purge,
     };
-    const blobShas = [
-      ...new Set(items.map((i) => i.blobSha).filter((s): s is string => typeof s === "string")),
-    ];
+    const blobShas = itemBlobShas(items);
     const statements: SqlStatement[] = [
       // 1. The pointer flip: CAS on the site and on our lease (the run's and the release's).
       await casUpdateStatement("site", next, site.rev, {
@@ -290,7 +290,8 @@ export async function publishRelease(
       }),
       // 2. The snapshot, its tree and its node history (RFC-0059 1b).
       ...(await releaseSnapshotStatements({
-        blobs: ctx.blobs,
+        ctx,
+        items,
         snapshot,
         base: live ?? parent,
         parent,
@@ -352,7 +353,7 @@ export async function publishRelease(
         ],
       },
     ];
-    const results = await casBatch(ctx.sql, statements);
+    const results = await casBatch(ctx.sql, statements).catch(gcConflict(siteId));
     if ((results[0]?.changes ?? 0) === 1)
       return {
         kind: "published",

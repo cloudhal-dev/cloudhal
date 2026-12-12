@@ -16,6 +16,7 @@ import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LivePeer } from "../src/live/memory-conns.ts";
 import { MemoryLiveRooms } from "../src/live/memory-rooms.ts";
+import { type RoomAt, type RoomTurn, untilRoom } from "./room-waits.ts";
 
 const ADA: LiveActor = {
   kind: "human",
@@ -30,26 +31,6 @@ type Frame = Record<string, unknown> & { kind: string; code?: string; version?: 
 
 const insert = (pos: number, content: unknown[]) =>
   stepsFromJSON([{ stepType: "replace", from: pos, to: pos, slice: { content } }]);
-
-/**
- * Waits for a frame: the fake clock moves `turn.step` ms a turn (after `turn.each`, the tab's
- * heartbeat) and I/O (SQLite, WebCrypto) gets its turn. Gives up after `ms` of fake time.
- */
-async function until<T>(
-  read: () => T | undefined,
-  ms: number,
-  turn: { step: number; each?: () => void } = { step: 10 },
-): Promise<T> {
-  for (let waited = 0; waited <= ms; waited += turn.step) {
-    const found = read();
-    if (found !== undefined) return found;
-    turn.each?.();
-    await vi.advanceTimersByTimeAsync(turn.step);
-    // A few I/O turns (SQLite, WebCrypto): a loaded runner needs more than one per retry.
-    for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
-  }
-  throw new Error("not in time");
-}
 
 let rooms: MemoryLiveRooms | undefined;
 beforeEach(() => {
@@ -99,6 +80,13 @@ describe("the recovery revision in a Node room (D3b)", () => {
     const target = { room: { siteId: site.id, kind: "entry" as const, nodeId: entry.id } };
     const live = new MemoryLiveRooms({ store: options });
     rooms = live;
+    // The room's work (joins, steps, checkpoints and their retries) runs in one queue: `until`
+    // moves the fake clock a turn, then waits in that queue for what the turn started (#759, #773).
+    const room: RoomAt = { live, siteId: site.id, node: { kind: "entry", id: entry.id } };
+    const until = <T>(read: () => T | undefined, ms: number, turn: RoomTurn) =>
+      untilRoom(room, read, ms, turn);
+    const turn: RoomTurn = { step: 10 };
+    const hourly: RoomTurn = { step: 5_000, each: () => keepAlive() };
     const frames: Frame[] = [];
     const peer: LivePeer = {
       send(text) {
@@ -133,7 +121,7 @@ describe("the recovery revision in a Node room (D3b)", () => {
       } else live.receive(target, conn, PING_TEXT);
     };
     join({});
-    const welcome = await until(() => frames.find((f) => f.kind === "welcome"), 5_000);
+    const welcome = await until(() => frames.find((f) => f.kind === "welcome"), 5_000, turn);
     const body = welcome.body as { version: number; doc: unknown };
     const client = new CommitClient("tab-ada", schema.nodeFromJSON(body.doc), body.version);
     // "A", then a theme block name the unconfirmed manifest lets through.
@@ -143,21 +131,21 @@ describe("the recovery revision in a Node room (D3b)", () => {
       ...insert(end, [{ type: "directiveLeaf", attrs: { name: "nope", props: {} } }]),
     ]);
     send({ kind: "steps", ...client.send() });
-    const accepted = await until(() => frames.find((f) => f.kind === "accepted"), 5_000);
+    const accepted = await until(() => frames.find((f) => f.kind === "accepted"), 5_000, turn);
     expect(accepted.refused ?? 0).toBe(0);
     unconfirmed = false;
     const notices = () => frames.filter((f) => f.kind === "notice").map((f) => f.code);
     // The manifest came: the checkpoint after 2 s of quiet is refused.
-    await until(() => (notices().length > 0 ? true : undefined), 10_000);
+    await until(() => (notices().length > 0 ? true : undefined), 10_000, turn);
     const refusedAt = Date.now();
     // Everyone's `save_refused {version}`, and Ada's for her ops.
     expect(new Set(notices())).toEqual(new Set(["save_refused"]));
     // Every retry within the hour is refused; the first after it is the recovery revision.
     const recovered = await until(
       () => frames.find((f) => f.code === "recovery_saved"),
-      // Only "not before the hour" is the rule; a loaded runner's retries can trail the fake clock.
+      // Only "not before the hour" is the rule.
       2 * RECOVERY_AFTER_MS,
-      { step: 5_000, each: keepAlive },
+      hourly,
     );
     expect(Date.now() - refusedAt).toBeGreaterThanOrEqual(RECOVERY_AFTER_MS);
     expect(
@@ -181,9 +169,7 @@ describe("the recovery revision in a Node room (D3b)", () => {
     ]);
     // Hours later, without new steps: no other recovery, no other write.
     const seen = frames.length;
-    await until(() => undefined, 3 * RECOVERY_AFTER_MS, { step: 5_000, each: keepAlive }).catch(
-      () => undefined,
-    );
+    await until(() => undefined, 3 * RECOVERY_AFTER_MS, hourly).catch(() => undefined);
     expect(frames.slice(seen).filter((f) => f.kind === "notice")).toEqual([]);
     expect(((await store.getContentEntry(entry.id)) as ContentEntry).rev).toBe(stored.rev);
   });

@@ -6,7 +6,7 @@
  *
  * **The live site, cheaply.** A built-in step must stay inside a Workers Free tick (40 statements,
  * 10 ms of CPU), so it never loads the whole snapshot's bodies:
- * - the site row and its live snapshot's node refs are **one** read;
+ * - the site row and its live snapshot's node refs are **two** reads (the row, its tree, #685);
  * - routes, gates, titles and dates come from the working copy's rows with `json_extract` in D1
  *   (**one** read, no bodies through the Worker) — exact for every node whose working hash equals its
  *   live hash, which is nearly all of them; a node edited or deleted since it went live is read
@@ -19,15 +19,7 @@
  * Worker (the `SITE` binding, the analytics service) and the Node ticker (the local renderer, the
  * SQL analytics) provide.
  */
-import type {
-  ContentEntry,
-  Menu,
-  NodeRef,
-  Page,
-  Site,
-  SnapshotV1,
-  Term,
-} from "@cloudhal/core-contracts";
+import type { ContentEntry, Menu, NodeRef, Page, Site, Term } from "@cloudhal/core-contracts";
 import {
   type BuiltinRunner,
   type BuiltinRunnerOptions,
@@ -53,8 +45,10 @@ import { Lexer, type Token, type Tokens } from "marked";
 import { gateState } from "./availability.ts";
 import { ASSET_HREF, imageSlots, markdownSlots } from "./media/refs.ts";
 import { MEDIA_ROUTE, mediaPrefix } from "./media/types.ts";
+import { readNodeJson } from "./node-bodies.ts";
 import { entryAt, entryPath } from "./permalinks.ts";
 import { matchRedirect, normalisePath } from "./redirects.ts";
+import { storedRowRefs } from "./snapshot-v1.ts";
 
 // ───────────────────────────── inputs from the deployment ─────────────────────────────
 
@@ -126,21 +120,26 @@ interface Live {
   byId: Map<string, NodeRef>;
 }
 
-/** The site and its live snapshot's refs (one read); undefined when never published. */
+/** The site and its live snapshot's refs (one read, then the tree's); undefined if never published. */
 async function readLive(sql: SqlDriver, siteId: string): Promise<Live | undefined> {
-  const row = await sql.get<{ site: string; snapshot: string | null }>(
-    `SELECT n.body AS site, s.body AS snapshot FROM nodes n
-     LEFT JOIN snapshots s ON s.id = json_extract(n.body, '$.publishedSnapshotId')
+  const row = await sql.get<{
+    site: string;
+    id: string | null;
+    tree: string | null;
+    nodes: string | null;
+  }>(
+    `SELECT n.body AS site, s.id, s.tree, CASE WHEN s.tree IS NULL THEN json_extract(s.body, '$.nodes') END AS nodes
+     FROM nodes n LEFT JOIN snapshots s ON s.id = json_extract(n.body, '$.publishedSnapshotId')
      WHERE n.id = ? AND n.kind = 'site'`,
     [siteId],
   );
-  if (!row?.snapshot) return undefined;
-  const snap = JSON.parse(row.snapshot) as SnapshotV1;
+  if (!row?.id) return undefined;
+  const refs = await storedRowRefs(sql, siteId, row); // #685: from the tree, else inline
   return {
     site: JSON.parse(row.site) as Site,
-    snapshotId: snap.id,
-    refs: snap.nodes,
-    byId: new Map(snap.nodes.map((r) => [r.id, r])),
+    snapshotId: row.id,
+    refs,
+    byId: new Map(refs.map((r) => [r.id, r])),
   };
 }
 
@@ -273,15 +272,13 @@ interface BlobBudget {
 
 async function liveBody(
   blobs: BlobStore,
+  siteId: string,
   ref: NodeRef,
   budget: BlobBudget,
 ): Promise<Record<string, unknown> | undefined> {
   if (budget.left <= 0) return undefined;
-  budget.left--;
-  const bytes = await blobs.get(`nodes/${ref.hash}.json`);
-  return bytes
-    ? (JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>)
-    : undefined;
+  // Each get counts: a body under `BODY_KEY_ORDER`'s second key costs two (RFC-0059 §4.3).
+  return readNodeJson(blobs, siteId, ref.hash, { onRead: () => budget.left-- });
 }
 
 type Resolution =
@@ -411,7 +408,7 @@ async function liveIndex(
       infos.push(infoOfRow(row));
       continue;
     }
-    const body = await liveBody(blobs, ref, budget);
+    const body = await liveBody(blobs, live.site.id, ref, budget);
     if (body) infos.push({ ...infoOfBody(ref.kind, body), id: ref.id });
     else if (row) infos.push(infoOfRow(row)); // over the step's blob budget: the working copy stands in
   }
@@ -653,7 +650,7 @@ export function graphBuiltinSources(o: GraphBuiltinSourcesOptions): BuiltinSourc
   };
 
   const sources: BuiltinSources = {
-    // live + routes + one page of bodies: 3 statements
+    // live (2: the row, its tree) + routes + one page of bodies: 4 statements
     async scanLinks({ siteId, after, limit, now }) {
       const budget = { left: maxBlobs };
       const index = await indexFor(siteId, now, budget);
@@ -681,7 +678,7 @@ export function graphBuiltinSources(o: GraphBuiltinSourcesOptions): BuiltinSourc
         const body: unknown =
           row && row.hash === ref.hash
             ? JSON.parse(row.body)
-            : ((await liveBody(blobs, ref, budget)) ?? (row ? JSON.parse(row.body) : undefined));
+            : ((await liveBody(blobs, siteId, ref, budget)) ?? (row && JSON.parse(row.body)));
         if (!body) continue;
         scanned++;
         const r = checkNode(index, ref, body, hosts);
@@ -785,7 +782,7 @@ export function graphBuiltinSources(o: GraphBuiltinSourcesOptions): BuiltinSourc
         }
       : {}),
 
-    // live + one page of entry rows: 2 statements
+    // live (2) + one page of entry rows: 3 statements
     async staleEntries({ siteId, cutoff, after, limit, now }) {
       const live = await readLive(sql, siteId);
       if (!live) return undefined;
@@ -832,7 +829,7 @@ export function graphBuiltinSources(o: GraphBuiltinSourcesOptions): BuiltinSourc
       return { scanned: rows.length, stale, ...(next ? { next } : {}) };
     },
 
-    // live + routes: 2 statements
+    // live (2) + routes: 3 statements
     async feedExpectations({ siteId, now, newest }) {
       const index = await indexFor(siteId, now, { left: maxBlobs });
       if (!index) return undefined;
@@ -870,7 +867,7 @@ export function graphBuiltinSources(o: GraphBuiltinSourcesOptions): BuiltinSourc
 
     ...(o.inputs?.fetchDocument ? { fetchDocument: o.inputs.fetchDocument } : {}),
 
-    // the schedule tables (3) + live + routes: 5 statements
+    // the schedule tables (3) + live (2) + routes: 6 statements
     async digest({ siteId, automationId, now }) {
       const t = now.getTime();
       const window = {

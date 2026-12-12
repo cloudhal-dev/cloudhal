@@ -53,11 +53,11 @@ export async function expiringEntries(
     return ref?.kind === kind ? ref : undefined;
   };
   const siteRef = await liveRef(site.id, "site");
-  const liveSite = siteRef ? await store.readSnapshotNode<Site>(siteRef) : undefined;
+  const liveSite = siteRef ? await store.readSnapshotNode<Site>(siteRef, siteId) : undefined;
   if (!hasExpiryRules(site) && !(liveSite && hasExpiryRules(liveSite))) return out;
   const liveEntry = async (id: string) => {
     const ref = await liveRef(id, "contentEntry");
-    return ref ? store.readSnapshotNode<ContentEntry>(ref) : undefined;
+    return ref ? store.readSnapshotNode<ContentEntry>(ref, siteId) : undefined;
   };
   for (const change of diff.changed) {
     if (change.after.kind !== "contentEntry") continue;

@@ -53,13 +53,19 @@ export class SearchEngine {
     options: { full?: boolean } = {},
   ): Promise<SearchPlan | undefined> {
     try {
-      const target = await this.#graph.getSnapshot(snapshotId);
-      if (!target) return undefined;
       // A state whose rows the index lost (a restored D1 backup, #253) counts as none: full plan.
       const state = options.full ? undefined : await trustedSearchState(this.#sql, siteId);
       if (state?.snapshotId === snapshotId) return undefined;
-      const base = state ? await this.#graph.getSnapshot(state.snapshotId) : undefined;
-      return await planSearch({ target, base, read: (ref) => this.#graph.readSnapshotNode(ref) });
+      // Target and base together: one row read, their shared tree records read once (#685).
+      const [target, base] = await this.#graph.snapshotRefs.many(
+        state ? [snapshotId, state.snapshotId] : [snapshotId],
+      );
+      if (!target) return undefined;
+      return await planSearch({
+        target,
+        base,
+        read: (ref) => this.#graph.readSnapshotNode(ref, siteId),
+      });
     } catch (e) {
       this.#onError(e);
       return undefined;

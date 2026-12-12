@@ -1,7 +1,7 @@
 /**
- * `cloudhal export [--out <file>] [--site <id>] [--no-media] [--latest-only]` (RFC-0039 §2,
- * rollout step 2): one site of the local project as a `.cloudhal` file, its content graph,
- * snapshots, the node bodies they reference, its media and its takedown ledger.
+ * `cloudhal export [--out <file>] [--site <id>] [--no-media] [--latest-only] [--format @1|@2]`
+ * (RFC-0039 §2, rollout step 2): one site of the local project as a `.cloudhal` file, its content
+ * graph, snapshots, the node bodies they reference, its media and its takedown ledger.
  *
  * - **Site:** the project's (`cloudhal.json` `siteId`), or with `--site` another one listed in
  *   `sites`; any other id is refused before the store is opened.
@@ -22,6 +22,10 @@
  *   nodes and those snapshots need; the takedown ledger still travels. Refused while an RFC-0041
  *   field operation is unfinished: it needs its `before` snapshot.
  * - **`--no-media`:** the graph only; the manifest says `mediaOmitted`.
+ * - **`--format`** (RFC-0059 §5.3, #690): `@2` (default) is `cloudhal.site-archive@2`, snapshot
+ *   headers with their trees and each tree record once in `buckets/`; `@1` is the format CLIs
+ *   before it read, every snapshot with its `nodes`, kept for one minor (and the starter demo
+ *   archive's, `scripts/demo-archive.ts`).
  * - **Never in an archive (§4):** user accounts, sessions, roles, agent keys, comments, readers,
  *   analytics, the audit log, scheduled releases, automations, schedule runs, pending approvals,
  *   open edit suggestions, deployment secrets and webhook credentials. None of their tables or
@@ -38,7 +42,14 @@ import { mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Site } from "@cloudhal/core-contracts";
-import { type BundleMedia, exportSite, mediaBlobKey, slugify } from "@cloudhal/core-ts";
+import {
+  type BundleMedia,
+  exportSite,
+  mediaBlobKey,
+  SITE_BUNDLE_FORMAT,
+  SITE_BUNDLE_FORMAT_V2,
+  slugify,
+} from "@cloudhal/core-ts";
 import { openLocalStore } from "@cloudhal/core-ts/local";
 import type { BlobStore } from "@cloudhal/storage";
 import {
@@ -61,6 +72,8 @@ export interface ExportArchiveOptions {
   readonly siteId?: string | undefined;
   readonly noMedia?: boolean | undefined;
   readonly latestOnly?: boolean | undefined;
+  /** `--format`: `@2` (default) or `@1`, the archive format before RFC-0059 (one more minor). */
+  readonly format?: string | undefined;
   /** Aborts the export (the command's Ctrl-C and SIGTERM): no file is written. */
   readonly signal?: AbortSignal | undefined;
 }
@@ -155,6 +168,19 @@ export function localMediaReader(
   siteId: string,
 ): (m: BundleMedia) => AsyncIterable<Uint8Array> {
   return (m) => mediaBytes(blobs, siteId, m.sha256);
+}
+
+/** `--format`'s values and the bundle each writes. */
+const FORMATS = { "@1": SITE_BUNDLE_FORMAT, "@2": SITE_BUNDLE_FORMAT_V2 } as const;
+
+/** The bundle format `--format` names (default `@2`); anything else is refused before any I/O. */
+export function exportBundleFormat(
+  value: string | undefined,
+): (typeof FORMATS)[keyof typeof FORMATS] {
+  const format = value ?? "@2";
+  if (!Object.hasOwn(FORMATS, format))
+    throw new Error(`--format must be @1 or @2 (the archive format to write), not ${format}`);
+  return FORMATS[format as keyof typeof FORMATS];
 }
 
 /** The site to export: the project's, or one listed in `sites`. Checked before any I/O. */
@@ -260,6 +286,7 @@ async function writeArchive(
 
 /** Writes the archive; see the module doc for every rule. */
 export async function exportArchive(options: ExportArchiveOptions): Promise<ExportArchiveResult> {
+  const format = exportBundleFormat(options.format);
   const cfg = await readProjectConfig(options.projectDir);
   const siteId = chooseSite(cfg, options.siteId);
   const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
@@ -270,7 +297,7 @@ export async function exportArchive(options: ExportArchiveOptions): Promise<Expo
       throw new Error(
         `site ${siteId} is listed in cloudhal.json but the local store (${cfg.dataDir}) has no such site`,
       );
-    const full = await exportSite(local, siteId);
+    const full = await exportSite(local, siteId, { format });
     const bundle = options.latestOnly
       ? latestOnly(full, (await local.store.latestSnapshot(siteId))?.id)
       : full;
@@ -330,6 +357,11 @@ export function describeExport(result: ExportArchiveResult, projectDir: string):
     `wrote ${shown} (${formatBytes(result.bytes)}${result.replaced ? "; replaced the existing file" : ""})`,
     `site ${manifest.siteId} (${result.slug}): ${counts.nodes} node(s), ${counts.snapshots} snapshot(s), ${counts.blobs} blob(s)${media}${result.purged > 0 ? `, ${result.purged} taken down` : ""}`,
   ];
+  lines.push(
+    counts.buckets === undefined
+      ? `format: ${manifest.format} (each snapshot lists its nodes; for importers before RFC-0059)`
+      : `format: ${manifest.format} (snapshot trees, ${counts.buckets} tree record(s))`,
+  );
   if (manifest.mediaOmitted)
     lines.push("media left out (--no-media): an import needs the media from elsewhere");
   if (result.latestOnly)

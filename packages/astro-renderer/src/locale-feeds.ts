@@ -6,7 +6,7 @@
 import type { ContentEntry, Page, Site } from "@cloudhal/core-contracts";
 import { entryPath, type PermalinkSite } from "@cloudhal/core-ts";
 import { archiveSummaries } from "./archive.ts";
-import { FEED_LIMIT, rssXml, type SitemapUrl, sitemapUrls } from "./feeds.ts";
+import { FEED_LIMIT, feedEntries, rssXml, type SitemapUrl, sitemapUrls } from "./feeds.ts";
 import { hostLocale, localeUrl } from "./locales.ts";
 import { loadAssetIndex } from "./media.ts";
 import { notFoundPageIds } from "./not-found.ts";
@@ -102,7 +102,7 @@ export async function localeFeedXml(
     origin,
     locale,
     linkOrigin: localeUrl(site, locale, "", origin),
-    entries: await source.allEntries(locale),
+    entries: await feedEntries(source, site, await source.allEntries(locale)),
     taxonomy: await loadTaxonomyIndex(source, locale),
     assets: await loadAssetIndex(source),
     ...(home?.seo?.description ? { description: home.seo.description } : {}),

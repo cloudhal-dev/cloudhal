@@ -69,7 +69,7 @@ export async function ownOnlySnapshot(
     site.publishedSnapshotId ? store.snapshotRefs.refs(site.publishedSnapshotId) : undefined,
   ]);
   const diff = diffRefs(live ?? [], target ?? []);
-  const read = (ref: NodeRef) => store.readSnapshotNode(ref).catch(() => undefined);
+  const read = (ref: NodeRef) => store.readSnapshotNode(ref, site.id).catch(() => undefined);
   return ownOnlyChangeSet(diff, person, c.get("ownership"), { before: read, after: read });
 }
 
@@ -82,7 +82,7 @@ export async function ownOnlyPending(
 ): Promise<OwnOnlyResult> {
   const diff = await store.pendingChanges(siteId);
   return ownOnlyChangeSet(diff, person, c.get("ownership"), {
-    before: (ref) => store.readSnapshotNode(ref).catch(() => undefined),
+    before: (ref) => store.readSnapshotNode(ref, siteId).catch(() => undefined),
     after: async (ref) =>
       ref.kind === "contentEntry"
         ? store.getContentEntry(ref.id)

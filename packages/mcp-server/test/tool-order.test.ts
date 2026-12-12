@@ -34,6 +34,8 @@ const ORDER = [
   "get_body",
   "edit_body",
   "diff_node",
+  "node_history",
+  "revert_node",
   "get_design",
   "get_design_tokens",
   "set_design",

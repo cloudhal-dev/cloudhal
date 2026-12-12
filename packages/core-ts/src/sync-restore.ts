@@ -14,13 +14,14 @@
 import type { Asset, NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
 import { canonicalJson, nodeHash } from "./hash.ts";
+import { readNodeBody } from "./node-bodies.ts";
 import { type NodeKind, type NodeTypes, siteIdOf, uniquenessKey } from "./nodes.ts";
 import {
   type BundleMedia,
   type BundlePurge,
   type NodeRow,
   SITE_BUNDLE_FORMAT,
-  type SiteBundle,
+  type SiteBundleV1,
   type StoragePair,
 } from "./sync-bundle.ts";
 import { assertNodeBody } from "./sync-checks.ts";
@@ -100,7 +101,10 @@ async function restoredRow(
  * the module doc). A node body missing from the blob store, or one that is not the node its ref
  * names, is refused before anything is written; every other check is `importSite`'s.
  */
-export async function restoreBundle(from: StoragePair, snapshot: SnapshotV1): Promise<SiteBundle> {
+export async function restoreBundle(
+  from: StoragePair,
+  snapshot: SnapshotV1,
+): Promise<SiteBundleV1> {
   const { siteId } = snapshot;
   const current = new Map(
     (await from.sql.all<NodeRow>("SELECT * FROM nodes WHERE site_id = ?", [siteId])).map(
@@ -111,7 +115,7 @@ export async function restoreBundle(from: StoragePair, snapshot: SnapshotV1): Pr
   const refs = [...snapshot.nodes].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const nodes: NodeRow[] = [];
   for (const ref of refs) {
-    const data = await from.blobs.get(`nodes/${ref.hash}.json`);
+    const data = await readNodeBody(from.blobs, siteId, ref.hash);
     if (!data) throw new Error(`snapshot ${snapshot.id} references a missing blob ${ref.hash}`);
     nodes.push(await restoredRow(snapshot, ref, decoder.decode(data), current.get(ref.id)));
   }

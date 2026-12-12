@@ -59,9 +59,9 @@ async function changes(
 }
 
 const fromSnapshot =
-  (store: SiteGraphStore): Read =>
+  (store: SiteGraphStore, siteId: string): Read =>
   (ref) =>
-    store.readSnapshotNode(ref).catch(() => undefined);
+    store.readSnapshotNode(ref, siteId).catch(() => undefined);
 
 /**
  * The Forms publishing the current state would add or change (`store.pendingChanges(siteId)`):
@@ -84,15 +84,16 @@ export function pendingFormChanges(
     const owner = node && "siteId" in node ? node.siteId : node?.id;
     return owner === siteId ? node : undefined;
   };
-  return changes(diff, { before: fromSnapshot(store), after: current });
+  return changes(diff, { before: fromSnapshot(store, siteId), after: current });
 }
 
 /** The Forms a snapshot diff (`store.diffSnapshots`) adds or changes: both sides from snapshots. */
 export function snapshotFormChanges(
   store: SiteGraphStore,
+  siteId: string,
   diff: Pick<SnapshotDiff, "added" | "changed">,
 ): Promise<FormChange[]> {
-  const read = fromSnapshot(store);
+  const read = fromSnapshot(store, siteId);
   return changes(diff, { before: read, after: read });
 }
 

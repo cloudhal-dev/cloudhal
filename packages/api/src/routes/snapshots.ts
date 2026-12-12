@@ -43,7 +43,11 @@ export interface MenuDiffSummary {
 }
 
 /** Menu deltas of every menu node in a diff (read from the blobs; a site has a handful). */
-async function menuDiffs(store: SiteGraphStore, diff: SnapshotDiff): Promise<MenuDiffSummary[]> {
+async function menuDiffs(
+  store: SiteGraphStore,
+  siteId: string,
+  diff: SnapshotDiff,
+): Promise<MenuDiffSummary[]> {
   const pairs: [NodeRef | undefined, NodeRef | undefined, MenuDiffSummary["change"]][] = [
     ...diff.added.filter((n) => n.kind === "menu").map((n) => [undefined, n, "added"] as const),
     ...diff.changed
@@ -53,8 +57,8 @@ async function menuDiffs(store: SiteGraphStore, diff: SnapshotDiff): Promise<Men
   ] as [NodeRef | undefined, NodeRef | undefined, MenuDiffSummary["change"]][];
   const out: MenuDiffSummary[] = [];
   for (const [before, after, change] of pairs) {
-    const a = before ? await store.readSnapshotNode<Menu>(before) : undefined;
-    const b = after ? await store.readSnapshotNode<Menu>(after) : undefined;
+    const a = before ? await store.readSnapshotNode<Menu>(before, siteId) : undefined;
+    const b = after ? await store.readSnapshotNode<Menu>(after, siteId) : undefined;
     const menu = (b ?? a) as Menu;
     const d = menuDelta(a, b ?? { items: [] });
     out.push({
@@ -78,6 +82,7 @@ const ASSIGNMENT_DELTA_LIMIT = 200;
 /** Term assignment changes of the added and changed entries in a diff (read from the blobs). */
 async function assignmentDeltas(
   store: SiteGraphStore,
+  siteId: string,
   diff: SnapshotDiff,
 ): Promise<AssignmentDelta[]> {
   const pairs: [NodeRef | undefined, NodeRef][] = [
@@ -86,8 +91,8 @@ async function assignmentDeltas(
   ].filter(([, after]) => after.kind === "contentEntry");
   const out: AssignmentDelta[] = [];
   for (const [before, after] of pairs.slice(0, ASSIGNMENT_DELTA_LIMIT)) {
-    const a = before ? await store.readSnapshotNode<ContentEntry>(before) : undefined;
-    const b = await store.readSnapshotNode<ContentEntry>(after);
+    const a = before ? await store.readSnapshotNode<ContentEntry>(before, siteId) : undefined;
+    const b = await store.readSnapshotNode<ContentEntry>(after, siteId);
     const keys = new Set([...Object.keys(a?.terms ?? {}), ...Object.keys(b.terms ?? {})]);
     for (const key of [...keys].sort()) {
       const was = a?.terms?.[key];
@@ -241,7 +246,7 @@ export const snapshots: Hono<Env> = new Hono<Env>()
       throw notFound("snapshot not found");
     const ref = await store.snapshotRefs.ref(snapshotId, param(c, "nodeId"));
     if (!ref) throw notFound("node not in this snapshot");
-    return c.json(await store.readSnapshotNode(ref));
+    return c.json(await store.readSnapshotNode(ref, param(c, "siteId")));
   })
   .get("/:snapshotId/diff/:otherId", async (c) => {
     const store = c.get("store");
@@ -254,9 +259,9 @@ export const snapshots: Hono<Env> = new Hono<Env>()
     return c.json({
       ...diff,
       ...(c.req.query("assignments") === "1"
-        ? { assignments: await assignmentDeltas(store, diff) }
+        ? { assignments: await assignmentDeltas(store, siteId, diff) }
         : {}),
-      ...(c.req.query("menus") === "1" ? { menus: await menuDiffs(store, diff) } : {}),
+      ...(c.req.query("menus") === "1" ? { menus: await menuDiffs(store, siteId, diff) } : {}),
     });
   })
   .post("/:snapshotId/publish", async (c) => {

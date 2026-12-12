@@ -36,11 +36,11 @@ import {
 } from "./assets.ts";
 import { checkAvailability, type GateSupport, sameAvailability } from "./availability.ts";
 import { type BlockRegistry, createBlockRegistry, type PropsSchema } from "./blocks.ts";
-import { type BundleReadOptions, readSnapshotBundle, writeSnapshotBundle } from "./bundles.ts";
+import type { BundleReadOptions } from "./bundles.ts";
 import { type CachePurgeOptions, type CachePurgePlan, planCachePurge } from "./cache-purge.ts";
 import type { CollectionInfo } from "./collections.ts";
 import { addedCorrections, type CorrectionInput } from "./corrections.ts";
-import { ConflictError, InvariantError, NotFoundError } from "./errors.ts";
+import { ConflictError, gcConflict, InvariantError, NotFoundError } from "./errors.ts";
 import { canonicalJson, sha256Hex } from "./hash.ts";
 import {
   assertHoldsKept,
@@ -56,8 +56,10 @@ import { MEDIA_LIMITS } from "./media/types.ts";
 import type { TargetRef } from "./menu.ts";
 import { MenuEngine } from "./menu-store.ts";
 import type { Resolution } from "./names.ts";
+import { readSnapshotBody } from "./node-bodies.ts";
 import { type Cond, casBatch, casRun, mapUniqueViolation, type Row } from "./node-sql.ts";
 import type { Creatable, NodeKind, SiteNode } from "./nodes.ts";
+import * as packs from "./packs-store.ts";
 import { PageProposals } from "./page-proposals/store.ts";
 import { BodyProposals } from "./proposals.ts";
 import type { RedirectMatch } from "./redirects.ts";
@@ -260,7 +262,7 @@ export class SiteGraphStore {
   async #liveEntry(site: Site, id: string): Promise<ContentEntry | undefined> {
     if (!site.publishedSnapshotId) return undefined;
     const ref = await this.snapshotRefs.ref(site.publishedSnapshotId, id);
-    return ref?.kind === "contentEntry" ? this.readSnapshotNode<ContentEntry>(ref) : undefined;
+    return ref?.kind === "contentEntry" ? this.readSnapshotNode(ref, site.id) : undefined;
   }
 
   /** Whether that live version has been shown (published, embargo passed); asked on embargo moves. */
@@ -942,30 +944,28 @@ export class SiteGraphStore {
    * the blob store under `nodes/<hash>.json`, summary relative to the previous snapshot.
    */
   async createSnapshot(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
-    return this.#snapshots.create(siteId, input);
+    return this.#snapshots.create(siteId, input).catch(gcConflict(siteId)); // RFC-0059 3a-C
   }
 
-  /** Bodies by node hash from `snapshot`'s bundle, or undefined (RFC-0010; budgets: RFC-0045). */
+  /** Bodies by hash: complete packs (RFC-0059 2a), else the old bundle (RFC-0010), else undefined. */
   readSnapshotBundle(snapshot: SnapshotV1, options?: BundleReadOptions) {
-    return readSnapshotBundle(this.#blobs, snapshot, options);
+    return packs.readPacksOrBundle({ sql: this.#sql, blobs: this.#blobs }, snapshot, options);
   }
 
-  /**
-   * Writes `snapshot`'s bundle (RFC-0010). Bodies come from `known` (hash → stored JSON text) or are
-   * read from `nodes/<hash>.json`.
-   */
-  async writeSnapshotBundle(
-    snapshot: SnapshotV1,
-    known: ReadonlyMap<string, string> = new Map(),
-  ): Promise<void> {
-    const decoder = new TextDecoder();
-    await writeSnapshotBundle(this.#blobs, snapshot, async (ref) => {
-      const text = known.get(ref.hash);
-      if (text !== undefined) return text;
-      const bytes = await this.#blobs.get(`nodes/${ref.hash}.json`);
-      if (!bytes) throw new NotFoundError("blob", ref.hash);
-      return decoder.decode(bytes);
-    });
+  /** RFC-0059 2a: the snapshot's render packs (`packs-snapshot.ts`); `legacy` without a tree. */
+  readSnapshotPacks(snapshot: packs.PackSnapshot, options?: packs.PackReadOptions) {
+    return packs.readSnapshotPacks({ sql: this.#sql, blobs: this.#blobs }, snapshot, options);
+  }
+
+  /** Writes the render packs `options` selects (every leaf by default); returns how many. */
+  writeSnapshotPacks(snapshot: packs.PackSnapshot, options?: packs.PackWriteOptions) {
+    return packs.writeSnapshotPacks({ sql: this.#sql, blobs: this.#blobs }, snapshot, options);
+  }
+
+  /** @deprecated RFC-0059 2a: writes the packs of the leaves the published snapshot lacks. */
+  async writeSnapshotBundle(snapshot: SnapshotV1, ...args: packs.PackBundleArgs) {
+    const live = (await this.getSite(snapshot.siteId))?.publishedSnapshotId;
+    await packs.writePublishPacks({ sql: this.#sql, blobs: this.#blobs }, snapshot, live, args);
   }
 
   /** The whole snapshot, refs included; `snapshotRefs` has the narrower reads. */
@@ -982,11 +982,9 @@ export class SiteGraphStore {
     return this.snapshotRefs.list(siteId, limit);
   }
 
-  /** Reads a node body as it was captured in a snapshot (from the blob store). */
-  async readSnapshotNode<T extends SiteNode = SiteNode>(ref: NodeRef): Promise<T> {
-    const bytes = await this.#blobs.get(`nodes/${ref.hash}.json`);
-    if (!bytes) throw new NotFoundError("blob", ref.hash);
-    return JSON.parse(new TextDecoder().decode(bytes)) as T;
+  /** A node body as a snapshot captured it: both its keys, in `BODY_KEY_ORDER` (RFC-0059 §4.3). */
+  readSnapshotNode<T extends SiteNode = SiteNode>(ref: NodeRef, siteId: string): Promise<T> {
+    return readSnapshotBody<T>(this.#blobs, siteId, ref);
   }
 
   /**
@@ -1029,14 +1027,15 @@ export class SiteGraphStore {
     );
     // Publishing itself rewrites the site node's pointer, rev and timestamp: not a change to approve.
     return withoutBookkeeping(diff, {
-      before: (ref) => this.readSnapshotNode<Site>(ref),
+      before: (ref) => this.readSnapshotNode<Site>(ref, siteId),
       after: async () => site,
     });
   }
 
   async diffSnapshots(fromId: string, toId: string): Promise<SnapshotDiff> {
     // Like `pendingChanges`: a site node that differs only in publish bookkeeping is left out (#248).
-    const read = (ref: NodeRef) => this.readSnapshotNode<Site>(ref);
+    // Only the site node is read, and its id is the site's.
+    const read = (ref: NodeRef) => this.readSnapshotNode<Site>(ref, ref.id);
     const diff = await this.snapshotRefs.diff(fromId, toId);
     return withoutBookkeeping(diff, { before: read, after: read });
   }

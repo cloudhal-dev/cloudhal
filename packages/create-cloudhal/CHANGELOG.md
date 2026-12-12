@@ -1,5 +1,16 @@
 # create-cloudhal
 
+## 0.16.0
+
+### Patch Changes
+
+- Updated dependencies [ae4d57b]
+- Updated dependencies [568aa3c]
+- Updated dependencies [6d6d981]
+- Updated dependencies [3456f87]
+- Updated dependencies [eb54d35]
+  - @cloudhal/cli@0.16.0
+
 ## 0.15.0
 
 ### Patch Changes

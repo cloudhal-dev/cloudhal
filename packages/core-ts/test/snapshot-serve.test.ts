@@ -1,8 +1,8 @@
 /**
  * RFC-0059 §5.2 (phase 1c-2, #689): snapshots as the API serves them. A row with a tree is a v2
  * header whose `refs` are the row's tree columns; a row without one (not backfilled yet, or marked
- * invalid) is the v1 snapshot it was written as. `v1` rebuilds `nodes` from the tree when the body
- * has none (after 1b-3). `page` walks the tree a few buckets at a time with an opaque cursor.
+ * invalid) is the v1 snapshot it was written as. `v1` rebuilds `nodes` from the tree, since rows
+ * with one store the header only (1b-3, #685). `page` walks the tree a few buckets at a time with an opaque cursor.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -12,6 +12,7 @@ import { MemoryBlobStore } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
 import { decodeRefCursor, NODE_REF_KINDS, SiteGraphStore, seedStarterSite } from "../src/index.ts";
+import { asUntreedRows, hasInlineNodes, withInlineNodes } from "./legacy-rows.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const agent = { kind: "agent" as const, id: "agt_snapserve01", name: "serve" };
@@ -26,11 +27,16 @@ async function setup() {
   return { sql, store, site, snap };
 }
 
-const untree = (sql: BetterSqlite3Driver, id: string, root: string | null = null) =>
-  sql.run(
-    "UPDATE snapshots SET root = ?, tree = NULL, node_count = NULL, body_bytes = NULL WHERE id = ?",
-    [root, id],
-  );
+/** As if the row was written before trees (its v1 body back, #685), or marked invalid. */
+async function untree(
+  store: SiteGraphStore,
+  sql: BetterSqlite3Driver,
+  id: string,
+  root: string | null = null,
+) {
+  await asUntreedRows(store, sql, [id]);
+  if (root !== null) await sql.run("UPDATE snapshots SET root = ? WHERE id = ?", [root, id]);
+}
 
 describe("snapshots as the API serves them", () => {
   it("serves a row with a tree as a v2 header, and one without as v1", async () => {
@@ -54,9 +60,9 @@ describe("snapshots as the API serves them", () => {
       refs: served.refs,
     });
 
-    await untree(sql, snap.id);
+    await untree(store, sql, snap.id);
     expect(await store.snapshotRefs.served(snap.id)).toEqual(snap);
-    await untree(sql, snap.id, "invalid");
+    await untree(store, sql, snap.id, "invalid");
     expect(await store.snapshotRefs.served(snap.id)).toEqual(snap);
     expect(await store.snapshotRefs.summary(snap.id)).toEqual({
       header: { ...header, schemaVersion: 1 },
@@ -66,10 +72,10 @@ describe("snapshots as the API serves them", () => {
 
   it("answers v1 for include=nodes, rebuilt from the tree when the body has no nodes", async () => {
     const { sql, store, site, snap } = await setup();
+    expect(await hasInlineNodes(sql, snap.id)).toBe(false);
     expect(await store.snapshotRefs.v1(snap.id)).toEqual(snap);
-    await sql.run("UPDATE snapshots SET body = json_remove(body, '$.nodes') WHERE id = ?", [
-      snap.id,
-    ]);
+    // A row from 0.14–0.16 (a tree and `nodes` inline) reads the same.
+    await withInlineNodes(store, sql, [snap.id]);
     expect(await store.snapshotRefs.v1(snap.id)).toEqual(snap);
     expect(await store.snapshotRefs.v1List(site.id, 5)).toContainEqual(snap);
   });
@@ -102,7 +108,7 @@ describe("snapshots as the API serves them", () => {
     expect(only?.refs).toEqual(all.filter((n) => n.kind === kind));
 
     // A row without a tree answers in one page; a cursor past it answers nothing.
-    await untree(sql, snap.id);
+    await untree(store, sql, snap.id);
     expect(await store.snapshotRefs.page(snap.id)).toEqual({ refs: snap.nodes });
     expect(await store.snapshotRefs.page(snap.id, { kinds: [kind] })).toEqual({
       refs: snap.nodes.filter((n) => n.kind === kind),

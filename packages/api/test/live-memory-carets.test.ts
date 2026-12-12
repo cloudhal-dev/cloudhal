@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveJoin } from "../src/live/hub.ts";
 import type { LivePeer } from "../src/live/memory-conns.ts";
 import { MemoryLiveRooms } from "../src/live/memory-rooms.ts";
+import { type RoomAt, untilRoom } from "./room-waits.ts";
 
 const PEOPLE = 14;
 const PARAGRAPHS = 30;
@@ -51,18 +52,18 @@ function peer(): TestPeer {
   return p;
 }
 
-/** Waits for a frame: the fake clock moves 10 ms a turn, and I/O gets its turn. */
-async function until<T>(read: () => T | undefined, ms = 40_000): Promise<T> {
-  for (let waited = 0; waited < ms; waited += 10) {
-    const found = read();
-    if (found !== undefined) return found;
-    await vi.advanceTimersByTimeAsync(10);
-    await new Promise((r) => setImmediate(r));
-  }
-  throw new Error("not in time");
-}
-
 let rooms: MemoryLiveRooms | undefined;
+/** The test's room, set by `setup`. */
+let room: RoomAt | undefined;
+
+/**
+ * Waits for a frame: the fake clock moves 10 ms a turn, then stands still until the room has done
+ * what the turn started (`untilRoom`, #773).
+ */
+function until<T>(read: () => T | undefined, ms = 40_000): Promise<T> {
+  if (!room) throw new Error("no room");
+  return untilRoom(room, read, ms);
+}
 beforeEach(() => {
   vi.useFakeTimers({
     now: Date.parse("2026-12-11T09:00:00Z"),
@@ -71,6 +72,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   rooms?.close();
+  room = undefined;
   vi.useRealTimers();
 });
 
@@ -104,6 +106,7 @@ async function setup() {
   const target = { room: { siteId: site.id, kind: "entry" as const, nodeId: entry.id } };
   rooms = new MemoryLiveRooms({ store: options });
   const live = rooms;
+  room = { live, siteId: site.id, node: { kind: "entry", id: entry.id } };
   /** A person's tab: joined at `bodies`, said hello, holding the body. */
   const open = async (actor: LiveActor) => {
     const p = peer();

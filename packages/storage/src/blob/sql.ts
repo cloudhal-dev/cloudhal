@@ -1,6 +1,8 @@
 import {
   assertBlobKey,
   BlobIntegrityError,
+  type BlobListOptions,
+  type BlobListPage,
   type BlobMeta,
   type BlobPutOptions,
   type BlobRange,
@@ -15,6 +17,7 @@ import {
   sha256OfBytes,
   verifyBlob,
 } from "../types.ts";
+import { blobListLimit, cursorKey, deleteEach, keyCursor } from "./list-page.ts";
 
 export interface SqlBlobStoreOptions {
   /** Cap on the sum of all object sizes; a put past it throws `StorageLimitError`. Default: none. */
@@ -154,6 +157,24 @@ export class SqlBlobStore implements BlobStore {
       [prefix.length, prefix],
     );
     return rows.map((r) => r.key);
+  }
+
+  /** Sizes only: `_blobs` keeps no write time, so no object has an `uploaded` (never swept). */
+  async listPage(prefix: string, options: BlobListOptions = {}): Promise<BlobListPage> {
+    const limit = blobListLimit(options.limit);
+    const after = cursorKey(options.cursor) ?? "";
+    await this.#table();
+    const rows = await this.#sql.all<{ key: string; size: number }>(
+      "SELECT key, size FROM _blobs WHERE substr(key, 1, ?) = ? AND key > ? ORDER BY key LIMIT ?",
+      [prefix.length, prefix, after, limit + 1],
+    );
+    const objects = rows.slice(0, limit).map((r) => ({ key: r.key, size: r.size }));
+    const last = objects[objects.length - 1];
+    return rows.length > limit && last ? { objects, cursor: keyCursor(last.key) } : { objects };
+  }
+
+  deleteMany(keys: readonly string[]): Promise<void> {
+    return deleteEach(this, keys);
   }
 
   /** Sum of all object sizes, for usage displays and caps. */

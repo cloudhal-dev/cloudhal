@@ -217,6 +217,8 @@ describe("bundle-build.yml", () => {
     );
     const b = job(BUILD, "build");
     expect(b).toContain(`ref: ${gha("github.sha")}`);
+    // The full history with its tags: the lifecycle flag compares with the previous v* tag (#578).
+    expect(b).toContain("fetch-depth: 0");
     expect(b).toContain("pnpm install --frozen-lockfile");
     expect(b).not.toMatch(/cache: pnpm/);
     expect(b).toContain("node packages/cli/bin/cloudhal.ts init examples/release-std");

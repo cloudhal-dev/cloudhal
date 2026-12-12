@@ -5,17 +5,28 @@ import { MemoryBlobStore } from "../src/blob/memory.ts";
 import { SqlBlobStore } from "../src/blob/sql.ts";
 import { BetterSqlite3Driver } from "../src/sql/better-sqlite3.ts";
 import { describeBlobStoreConformance } from "../src/testing.ts";
-import { StorageError, StorageLimitError, sha256OfBytes } from "../src/types.ts";
+import { type BlobStore, StorageError, StorageLimitError, sha256OfBytes } from "../src/types.ts";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
 describeBlobStoreConformance("sql over better-sqlite3", {
   create: async () => new SqlBlobStore(await BetterSqlite3Driver.open(":memory:")),
+  reportsUploaded: false,
 });
 
 describeBlobStoreConformance("layered (memory over empty memory)", {
   create: async () => new LayeredBlobStore(new MemoryBlobStore(), new MemoryBlobStore()),
+  reportsUploaded: true,
+});
+
+describeBlobStoreConformance("layered (sql over empty memory)", {
+  create: async () =>
+    new LayeredBlobStore(
+      new MemoryBlobStore(),
+      new SqlBlobStore(await BetterSqlite3Driver.open(":memory:")),
+    ),
+  reportsUploaded: false,
 });
 
 /** A stand-in for the Worker's ASSETS binding. */
@@ -139,5 +150,56 @@ describe("LayeredBlobStore", () => {
     const stream = await store.getStream("media/b", { range: { suffix: 1 } });
     expect(dec.decode(await new Response(stream?.body).arrayBuffer())).toBe("b");
     expect(await store.getStream("media/none")).toBeNull();
+  });
+});
+
+describe("listPage and deleteMany on layers (RFC-0059 3a)", () => {
+  it("a layered store pages and deletes its upper layer only", async () => {
+    const base = new MemoryBlobStore();
+    await base.put("media/a", enc.encode("base-a"));
+    await base.put("media/b", enc.encode("base-b"));
+    const upper = new MemoryBlobStore();
+    const store = new LayeredBlobStore(base, upper);
+    await store.put("media/a", enc.encode("mine"));
+    await store.put("media/c", enc.encode("c"));
+    const page = await store.listPage("media/");
+    expect(page.objects.map((o) => [o.key, o.size])).toEqual([
+      ["media/a", 4],
+      ["media/c", 1],
+    ]);
+    expect(page.objects.every((o) => o.uploaded instanceof Date)).toBe(true);
+    await store.deleteMany(["media/a", "media/b", "media/c"]);
+    expect(await upper.list()).toEqual([]);
+    expect(await base.list()).toEqual(["media/a", "media/b"]);
+    expect(dec.decode((await store.get("media/a")) as Uint8Array)).toBe("base-a");
+  });
+
+  it("falls back to the upper layer's list and head when it has no listPage", async () => {
+    const inner = new MemoryBlobStore();
+    const plain: BlobStore = {
+      name: "plain",
+      get: (k) => inner.get(k),
+      head: (k) => inner.head(k),
+      put: (k, d) => inner.put(k, d),
+      delete: (k) => inner.delete(k),
+      list: (p) => inner.list(p),
+    };
+    const store = new LayeredBlobStore(new MemoryBlobStore(), plain);
+    for (const k of ["x/1", "x/2", "x/3"]) await store.put(k, enc.encode(k));
+    const first = await store.listPage("x/", { limit: 2 });
+    expect(first.objects).toEqual([
+      { key: "x/1", size: 3 },
+      { key: "x/2", size: 3 },
+    ]);
+    const rest = await store.listPage("x/", { cursor: first.cursor as string });
+    expect(rest).toEqual({ objects: [{ key: "x/3", size: 3 }] });
+    await store.deleteMany(["x/1", "x/9"]);
+    expect(await inner.list()).toEqual(["x/2", "x/3"]);
+  });
+
+  it("the fetcher store has neither: it cannot delete and its files have no age", () => {
+    const store: BlobStore = new FetcherBlobStore(assets({}), "demo/", { keys: [] });
+    expect(store.listPage).toBeUndefined();
+    expect(store.deleteMany).toBeUndefined();
   });
 });

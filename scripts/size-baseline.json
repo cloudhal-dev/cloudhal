@@ -15,11 +15,11 @@
     "packages/comments/src/pipeline.ts": 898,
     "packages/comments/src/sql/store.ts": 2111,
     "packages/comments/src/testing.ts": 1665,
-    "packages/core-ts/src/assets.ts": 1200,
-    "packages/core-ts/src/automations.ts": 1003,
+    "packages/core-ts/src/assets.ts": 1162,
+    "packages/core-ts/src/automations.ts": 1000,
     "packages/core-ts/src/menu.ts": 928,
     "packages/core-ts/src/releases.ts": 882,
-    "packages/core-ts/src/store.ts": 1192,
+    "packages/core-ts/src/store.ts": 1191,
     "packages/core-ts/src/surface-interop.ts": 1192,
     "packages/core-ts/src/taxonomy.ts": 1718,
     "packages/mcp-server/src/menu-tools.ts": 1058,
@@ -313,7 +313,7 @@
       "params": 5
     },
     "packages/api/src/routes/notifications.ts::scheduleNotifications": {
-      "lines": 182
+      "lines": 180
     },
     "packages/api/src/routes/terms.ts::govern": {
       "params": 5
@@ -346,10 +346,10 @@
       "params": 5
     },
     "packages/cloudflare/src/admin-worker.ts::createAdminWorker": {
-      "lines": 240
+      "lines": 237
     },
     "packages/cloudflare/src/admin-worker.ts::createAdminWorker>fetch": {
-      "lines": 180
+      "lines": 177
     },
     "packages/comments/src/client/comments.browser.js::enhance": {
       "lines": 205
@@ -400,7 +400,7 @@
       "lines": 204
     },
     "packages/core-ts/src/release-apply.ts::publishRelease": {
-      "lines": 210
+      "lines": 209
     },
     "packages/core-ts/src/surface-interop.ts::fromA2ui": {
       "lines": 344

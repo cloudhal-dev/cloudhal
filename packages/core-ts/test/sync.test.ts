@@ -37,6 +37,7 @@ describe("copySite", () => {
     const snap = await dst.store.getSnapshot(v1.id);
     const node = await dst.store.readSnapshotNode(
       snap?.nodes[0] as NonNullable<typeof snap>["nodes"][number],
+      site.id,
     );
     expect(node.id).toBeDefined();
     // editing works on the target (revs/hashes preserved)

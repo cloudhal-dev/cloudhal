@@ -276,7 +276,10 @@ describe("cloudhal import --replace: the local nodes become the archive's", () =
     await replace(dir);
     const b = await labelled(dir, BEFORE);
     const saved = await withStore(dir, async ({ store }) => ({
-      page: await store.readSnapshotNode<Page>(b.nodes.find((n) => n.id === about.id) as NodeRef),
+      page: await store.readSnapshotNode<Page>(
+        b.nodes.find((n) => n.id === about.id) as NodeRef,
+        b.siteId,
+      ),
       now: (await aboutOf(store)).title,
     }));
     expect(saved).toEqual({

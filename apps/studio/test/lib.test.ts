@@ -69,6 +69,8 @@ describe("activity", () => {
 
   it("knows the MCP tool names and pretty-prints input", () => {
     expect(isKnownTool("rollback")).toBe(true);
+    expect(isKnownTool("node_history")).toBe(true);
+    expect(isKnownTool("revert_node")).toBe(true);
     expect(isKnownTool("drop_database")).toBe(false);
     expect(formatInput({ siteId: "s" })).toBe('{\n  "siteId": "s"\n}');
     expect(formatInput(undefined)).toBeUndefined();

@@ -10,6 +10,7 @@ import {
 } from "@cloudhal/api/auth";
 import { CLIENT_ADDRESS_HEADER, nodeLive, serveNode } from "@cloudhal/api/node";
 import {
+  backfillBucketBlobs,
   backfillSnapshotTrees,
   type LiveObserver,
   LiveObserverSlot,
@@ -380,13 +381,20 @@ async function openStudioStore(
     log,
     ...options.siteBuild,
   });
-  // RFC-0059 1b-2: snapshots written before trees get theirs, in the background, unbounded.
+  // RFC-0059 1b-2: snapshots written before trees get theirs, in the background, unbounded;
+  // then §4.2: tree records written without `bucket_blobs` get their rows (3a-A, #763).
   void backfillSnapshotTrees(local.sql, local.blobs)
     .then((r) => {
       const rows = r.sites.reduce((n, s) => n + s.rows, 0);
       if (rows > 0) log(`snapshot trees: ${rows} snapshot(s) given a tree`);
+      if (r.stripped > 0) log(`snapshot trees: ${r.stripped} snapshot(s) stripped to the header`);
     })
-    .catch((e: unknown) => log(`snapshot trees: not built yet (${(e as Error).message})`));
+    .catch((e: unknown) => log(`snapshot trees: not built yet (${(e as Error).message})`))
+    .then(() => backfillBucketBlobs(local.sql, local.blobs))
+    .then((r) => {
+      if (r.written > 0) log(`snapshot blobs: ${r.written} tree record(s) recorded`);
+    })
+    .catch((e: unknown) => log(`snapshot blobs: not recorded yet (${(e as Error).message})`));
   return { local, siteBuild };
 }
 

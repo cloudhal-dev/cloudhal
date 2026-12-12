@@ -76,6 +76,8 @@ import { SqlScheduleStore } from "@cloudhal/schedules/sql";
 import { type BlobStore, migrate, migrations, type SqlDriver } from "@cloudhal/storage";
 import type { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
+import { type AdminOrigin, type AdminOriginEnv, adminOrigin, pinnedLinks } from "./admin-origin.ts";
+import { adminRoutesDeps } from "./admin-routes-deps.ts";
 import { agentUploadMedia } from "./agent-uploads.ts";
 import { adminRender, type DevtoolsBinding } from "./browser-cdp.ts";
 import type { BrowserBinding } from "./browser-render.ts";
@@ -107,7 +109,8 @@ export interface AdminEnv
     SchedulerEnv,
     MailEnv,
     BuildRoomsEnv,
-    AiSearchEnv {
+    AiSearchEnv,
+    AdminOriginEnv {
   DB: D1Database;
   BLOBS: R2Bucket;
   /** Workers AI (RFC-0016), bound when cloudhal.json has an `ai` key. */
@@ -164,15 +167,16 @@ export interface AdminEnv
 
 /**
  * Better Auth for one request: request-scoped state (background tasks, plugin promises) and no
- * I/O at construction. RFC-0044 §10: the OAuth issuer is the origin the request came to
- * (`CLOUDHAL_MCP_OAUTH=off` turns the authorization server off). §3: client metadata documents
- * are fetched with the media import's Workers transport, never from this Worker's own host or a
- * site's domain (read only when a document is fetched).
+ * I/O at construction. RFC-0044 §10: the OAuth issuer is Better Auth's `baseURL`, the pinned
+ * `CLOUDHAL_BASE_URL` or else the origin the request came to (#750; `CLOUDHAL_MCP_OAUTH=off`
+ * turns the authorization server off). §3: client metadata documents are fetched with the media
+ * import's Workers transport, never from this Worker's own hosts or a site's domain (read only
+ * when a document is fetched).
  */
 function adminAuth(
   env: AdminEnv,
   sql: D1Driver,
-  url: URL,
+  own: AdminOrigin,
   run: {
     readonly waitUntil: (p: Promise<unknown>) => void;
     readonly log: (line: string) => void;
@@ -180,17 +184,17 @@ function adminAuth(
   },
 ): CloudhalAuth {
   const ownHosts = async () => [
-    url.hostname,
+    ...own.hosts,
     ...(await run.store.listSites()).flatMap((site) => site.domains.map((d) => d.hostname)),
   ];
   const cimd = cimdFetch({ transport: workersTransport(), blockedHosts: ownHosts });
   const registration = oauthRegistrationFrom(env, cimd);
   if (registration.problem) run.log(`OAuth client registration is off: ${registration.problem}`);
-  const oauth = mcpOauthFor(url.origin, env.CLOUDHAL_MCP_OAUTH, registration);
+  const oauth = mcpOauthFor(own.origin, env.CLOUDHAL_MCP_OAUTH, registration);
   return createAuth({
     database: env.DB,
     sql,
-    baseURL: url.origin,
+    baseURL: own.origin,
     secret: required(env, "BETTER_AUTH_SECRET"),
     signUp:
       env.CLOUDHAL_SIGNUP === "open" || env.CLOUDHAL_SIGNUP === "closed"
@@ -403,11 +407,13 @@ function withStudioHeaders(res: Response): Response {
 const WORKER_PATHS = /^\/(api\/|mcp(\/|$)|\.well-known\/)/;
 
 /**
- * RFC-0048's upload secret, and the secret #383's signed preview media URLs derive their key from:
- * the preview secret when there is one, else the auth secret (every deployment has it).
+ * The preview secret, RFC-0048's upload secret, and the secret #383's signed preview media URLs
+ * derive their key from: the preview secret when there is one, else the auth secret (every
+ * deployment has it).
  */
 function signingSecrets(env: AdminEnv) {
   return {
+    ...(env.CLOUDHAL_PREVIEW_SECRET ? { preview: { secret: env.CLOUDHAL_PREVIEW_SECRET } } : {}),
     uploadSecret: env.CLOUDHAL_UPLOAD_SECRET,
     previewMedia: { secret: env.CLOUDHAL_PREVIEW_SECRET || env.BETTER_AUTH_SECRET },
   };
@@ -477,6 +483,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
         );
       }
 
+      const own = adminOrigin(env, url); // #750: throws on a malformed CLOUDHAL_BASE_URL
       const sql = adminSql(env);
       const blobs = new R2BlobStore(watchedBucket(env.BLOBS));
       await ensureMigrated(sql);
@@ -526,7 +533,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
       });
       // RFC-0057: form settings; a change to what pages draw purges the site.
       const forms = await adminForms(env, sql, {
-        ownHosts: [url.hostname],
+        ownHosts: [...own.hosts],
         purgeSite: sitePurger(siteBinding, purgeToken, { sql, source: "forms", log }),
       });
       // Every admin request also flushes what is due (Studio polls every 15–60 s), throttled.
@@ -567,7 +574,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
       });
       if (due) ctx.waitUntil(due);
 
-      const auth = adminAuth(env, sql, url, { waitUntil: (p) => ctx.waitUntil(p), log, store });
+      const auth = adminAuth(env, sql, own, { waitUntil: (p) => ctx.waitUntil(p), log, store });
       const audit = new AuditLog(sql);
       const approvals = new ApprovalStore(sql);
       const mail = adminMail(env);
@@ -584,6 +591,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
         // RFC-0011: emailed invites and reset links when `cloudhal deploy` bound a sender.
         ...(mail ? { mail } : {}),
         defer: (task) => ctx.waitUntil(task),
+        ...pinnedLinks(own), // #750: invites, reset and upload links at CLOUDHAL_BASE_URL
         // RFC-0020 §6, RFC-0058 §2–§3: build events as page-room frames; agents' presence touches.
         ...liveDeps(env),
         mcp: {
@@ -598,17 +606,12 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
           oauth: auth.oauth && { issuer: auth.oauth.issuer, resource: auth.oauth.resource },
           // fetch_asset_url never reaches this Worker's own host (Studio, API, purge); each site's
           // domains are refused too. Workers cannot pin DNS: see `workersTransport` (RFC-0004 §5.7).
-          media: { blockedHosts: [url.hostname], ...agentUploadMedia(env) },
+          media: { blockedHosts: [...own.hosts], ...agentUploadMedia(env) },
           // RFC-0021 §4: render_page opens the preview link in Browser Rendering or a sidecar.
           ...adminRender(env),
         },
-        ...(env.CLOUDHAL_PREVIEW_SECRET
-          ? { preview: { secret: env.CLOUDHAL_PREVIEW_SECRET } }
-          : {}),
         ...signingSecrets(env),
-        ...(env.CLOUDHAL_DEPLOY_TOKEN
-          ? { admin: { deployToken: env.CLOUDHAL_DEPLOY_TOKEN, storage: { sql, blobs } } }
-          : {}),
+        ...adminRoutesDeps(env, { sql, blobs }),
         analytics: adminAnalytics(env, sql, { log }),
         ...(comments ? { comments } : {}),
         forms,

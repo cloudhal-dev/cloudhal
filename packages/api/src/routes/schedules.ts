@@ -195,7 +195,7 @@ function agentJob(b: Json, keyId: string): AutomationJob {
  */
 async function assertOwnRelease(
   c: Context<Env>,
-  rec: { items: Parameters<typeof notOwnRelease>[3] },
+  rec: Parameters<typeof notOwnRelease>[3],
 ): Promise<void> {
   const p = principalOf(c);
   if (holds(p.scopes, "schedules:write")) return;
@@ -203,7 +203,7 @@ async function assertOwnRelease(
     c.get("store"),
     c.get("ownership"),
     p.person?.id ?? p.actor.id,
-    rec.items,
+    rec,
   );
   if (why)
     throw apiError(403, "not_own", `your role changes only releases of your own work, but ${why}`);
@@ -301,7 +301,7 @@ export const scheduleRoutes: Hono<Env> = new Hono<Env>()
       const i = p.item;
       const ref = (v: { rev: number; hash: string } | undefined) =>
         v
-          ? nodeVersion(graph, { id: i.nodeId, kind: i.nodeKind, ...v })
+          ? nodeVersion(graph, s.id, { id: i.nodeId, kind: i.nodeKind, ...v })
           : Promise.resolve(undefined);
       const now_ = live.get(i.nodeId);
       const changed = (now_?.hash ?? null) !== (i.base?.hash ?? null);
@@ -427,7 +427,7 @@ export const scheduleRoutes: Hono<Env> = new Hono<Env>()
     const p = principalOf(c);
     const mayApprove =
       b.approve === true &&
-      (await approvalProblem(c.get("store"), c.get("ownership"), p, rec.items)) === undefined;
+      (await approvalProblem(c.get("store"), c.get("ownership"), p, rec)) === undefined;
     await c.get("approvals")?.closeForRelease(s.id, rec.release.id, p.actor, "re-pinned");
     const at = now(c).toISOString();
     const approval = personApproval(p, at) as PersonApproval;
@@ -509,7 +509,7 @@ export const scheduleRoutes: Hono<Env> = new Hono<Env>()
         `a ${rec.release.state} release cannot be published now`,
       );
     const p = principalOf(c);
-    const problem = await approvalProblem(c.get("store"), c.get("ownership"), p, rec.items);
+    const problem = await approvalProblem(c.get("store"), c.get("ownership"), p, rec);
     if (problem) throw apiError(403, "cannot_approve", problem);
     const by = (personApproval(p, now(c).toISOString()) as PersonApproval).by;
     const result = await guard(() =>

@@ -13,64 +13,118 @@
  * The bundle format lives in `sync-bundle.ts`, its checks in `sync-checks.ts`, the plan of an
  * import in `sync-plan.ts` (its media ledger in `sync-ledger.ts`), and `restoreBundle` (a
  * snapshot's nodes as a bundle, for `cloudhal import --revert`) in `sync-restore.ts`; this module
- * re-exports the public parts.
+ * re-exports the public parts. RFC-0059 §5.3 (#690): `@2` bundles are written by
+ * `sync-export-trees.ts`, read back as `@1` by `sync-bundle-v1.ts`, and every added snapshot gets
+ * its tree on import (`sync-import-trees.ts`); `sync-bundle-trees.ts` reads a bundle's records.
  */
 
-import type { Asset } from "@cloudhal/core-contracts";
+import type { Asset, NodeRef } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { mediaBlobKey } from "./assets.ts";
 import { InvariantError } from "./errors.ts";
 import { rebuildListValues } from "./list-values/backfill.ts";
-import { BACKFILL_ROWS, backfillSnapshotTrees } from "./snapshot-backfill.ts";
-import { utf8Bytes } from "./snapshot-tree.ts";
+import { headNodeBody, readNodeBody } from "./node-bodies.ts";
 import {
   type BundleMedia,
   type CopySiteOptions,
   type CopySiteResult,
+  isSiteBundleFormat,
   type NodeRow,
   type ProjectRow,
   SITE_BUNDLE_FORMAT,
+  SITE_BUNDLE_FORMAT_V2,
   type SiteBundle,
+  type SiteBundleFormat,
+  type SiteBundleV1,
+  type SiteBundleV2,
   type SnapshotRow,
   type StoragePair,
 } from "./sync-bundle.ts";
+import {
+  bundleV1Row,
+  readSnapshotRows,
+  storedTrees,
+  treeSnapshotRows,
+} from "./sync-export-trees.ts";
 import { prepareImport } from "./sync-plan.ts";
 import { blobMedia, siteTakedowns } from "./sync-restore.ts";
 
 export * from "./sync-bundle.ts";
+export {
+  bundleRecords,
+  bundleRowRefs,
+  manifestOf,
+  type RecordSource,
+  treeFromRecords,
+  treeRecordHashes,
+} from "./sync-bundle-trees.ts";
+export { bundleAsV1 } from "./sync-bundle-v1.ts";
 export { type ImportPlan, type ImportPlanOptions, planImport } from "./sync-plan.ts";
 export { restoreBundle } from "./sync-restore.ts";
 
 /** The list-value rebuild an import runs after its batch; the admin job does the rest. */
 const IMPORT_LIST_BUDGET = { entries: 5000, ms: 15_000 };
-/** The trees an import builds before it returns; the admin job does the rest. */
-const IMPORT_TREES_BUDGET = { rows: BACKFILL_ROWS, ms: 15_000, heads: 500 };
 
 /** Splits statements into batches that respect D1's per-batch limit. */
 async function runBatches(sql: SqlDriver, statements: SqlStatement[], size = 500): Promise<void> {
   for (let i = 0; i < statements.length; i += size) await sql.batch(statements.slice(i, i + size));
 }
 
-/** RFC-0059 1b-2: the added snapshots' trees, newest first; the admin job finishes a large history. */
-async function importTrees(
-  to: StoragePair,
-  siteId: string,
-  bodies: readonly { hash: string; text: string }[],
-  log: (line: string) => void,
-): Promise<void> {
-  await backfillSnapshotTrees(to.sql, to.blobs, {
-    siteId,
-    budget: IMPORT_TREES_BUDGET,
-    bytes: new Map(bodies.map((b) => [b.hash, utf8Bytes(b.text)])),
-  }).catch((e: unknown) => log(`snapshot trees: not built yet (${(e as Error).message})`));
+export interface ExportSiteOptions {
+  /** Bodies the target already holds (`copySite`): left out of `blobs`. */
+  skipBlobs?: (hash: string) => Promise<boolean>;
+  /** The bundle format (default `@1`, what older importers read). */
+  format?: SiteBundleFormat;
 }
 
-/** Reads everything needed to recreate `siteId` elsewhere. */
+/** The node bodies the snapshots reference, by hash, minus the skipped ones. */
+async function readBodies(
+  from: StoragePair,
+  siteId: string,
+  refs: ReadonlyMap<string, readonly NodeRef[]>,
+  skip: ExportSiteOptions["skipBlobs"],
+): Promise<Record<string, string>> {
+  const hashes = new Set<string>();
+  for (const list of refs.values()) for (const n of list) hashes.add(n.hash);
+  const blobs: Record<string, string> = {};
+  const decoder = new TextDecoder();
+  for (const hash of [...hashes].sort()) {
+    if (skip && (await skip(hash))) continue;
+    const data = await readNodeBody(from.blobs, siteId, hash);
+    if (!data) throw new Error(`source blob nodes/${hash}.json is missing`);
+    blobs[hash] = decoder.decode(data);
+  }
+  return blobs;
+}
+
+/**
+ * Reads everything needed to recreate `siteId` elsewhere, as `cloudhal.site-bundle@1` (each
+ * snapshot with its `nodes`) or, with `format: "cloudhal.site-bundle@2"`, snapshot headers with
+ * their trees and the tree records once (RFC-0059 §5.3, `sync-export-trees.ts`).
+ */
 export async function exportSite(
   from: StoragePair,
   siteId: string,
-  options: { skipBlobs?: (hash: string) => Promise<boolean> } = {},
+  options?: ExportSiteOptions & { format?: typeof SITE_BUNDLE_FORMAT },
+): Promise<SiteBundleV1>;
+export async function exportSite(
+  from: StoragePair,
+  siteId: string,
+  options: ExportSiteOptions & { format: typeof SITE_BUNDLE_FORMAT_V2 },
+): Promise<SiteBundleV2>;
+export async function exportSite(
+  from: StoragePair,
+  siteId: string,
+  options?: ExportSiteOptions,
+): Promise<SiteBundle>;
+export async function exportSite(
+  from: StoragePair,
+  siteId: string,
+  options: ExportSiteOptions = {},
 ): Promise<SiteBundle> {
+  const format = options.format ?? SITE_BUNDLE_FORMAT;
+  if (!isSiteBundleFormat(format)) throw new Error(`unsupported bundle format ${String(format)}`);
+  const v2 = format === SITE_BUNDLE_FORMAT_V2;
   const nodes = await from.sql.all<NodeRow>("SELECT * FROM nodes WHERE site_id = ? ORDER BY id", [
     siteId,
   ]);
@@ -80,24 +134,12 @@ export async function exportSite(
   const project = projectId
     ? await from.sql.get<ProjectRow>("SELECT * FROM projects WHERE id = ?", [projectId])
     : undefined;
-  const snapshots = await from.sql.all<SnapshotRow>(
-    // Named columns: migration 0042's generated columns are derived from body, not bundle data.
-    "SELECT id, site_id, parent_id, site_rev, body, created_at FROM snapshots WHERE site_id = ? ORDER BY created_at, id",
-    [siteId],
-  );
-  const hashes = new Set<string>();
-  for (const snap of snapshots)
-    for (const n of (JSON.parse(snap.body) as { nodes: { hash: string }[] }).nodes)
-      hashes.add(n.hash);
-  const blobs: Record<string, string> = {};
-  const decoder = new TextDecoder();
-  for (const hash of [...hashes].sort()) {
-    if (options.skipBlobs && (await options.skipBlobs(hash))) continue;
-    const key = `nodes/${hash}.json`;
-    const data = await from.blobs.get(key);
-    if (!data) throw new Error(`source blob ${key} is missing`);
-    blobs[hash] = decoder.decode(data);
-  }
+  const rows = await readSnapshotRows(from.sql, siteId);
+  const stored = await storedTrees(from.sql, siteId, rows);
+  const refs = stored.refs;
+  // `@1` carries each row's v1 body: a header-only row's `nodes` come from its tree (#685).
+  const snapshots: SnapshotRow[] = v2 ? rows : rows.map((r) => bundleV1Row(r, refs.get(r.id)));
+  const blobs = await readBodies(from, siteId, refs, options.skipBlobs);
   // Media: blob assets of the current nodes and of every snapshot, minus taken-down content.
   const purgedRows = await siteTakedowns(from.sql, siteId);
   const purged = new Set(purgedRows.map((r) => r.sha256));
@@ -110,24 +152,34 @@ export async function exportSite(
   };
   for (const n of nodes) if (n.kind === "asset") addAsset(n.body);
   for (const snap of snapshots)
-    for (const n of (JSON.parse(snap.body) as { nodes: { kind: string; hash: string }[] }).nodes)
+    for (const n of refs.get(snap.id) ?? [])
       if (n.kind === "asset") {
         const text =
           blobs[n.hash] ??
-          new TextDecoder().decode((await from.blobs.get(`nodes/${n.hash}.json`)) ?? undefined);
+          new TextDecoder().decode((await readNodeBody(from.blobs, siteId, n.hash)) ?? undefined);
         if (text) addAsset(text);
       }
-  return {
-    format: SITE_BUNDLE_FORMAT,
-    siteId,
-    ...(project ? { project } : {}),
-    nodes,
-    snapshots,
-    blobs,
+  const rest = {
     ...(media.size > 0
       ? { media: [...media.values()].sort((a, b) => a.sha256.localeCompare(b.sha256)) }
       : {}),
     ...(purgedRows.length > 0 ? { purged: purgedRows } : {}),
+  };
+  const head = { siteId, ...(project ? { project } : {}), nodes };
+  if (!v2) return { format: SITE_BUNDLE_FORMAT, ...head, snapshots, blobs, ...rest };
+  const trees = await treeSnapshotRows({
+    rows,
+    stored,
+    blobs,
+    size: async (hash) => (await headNodeBody(from.blobs, siteId, hash))?.size,
+  });
+  return {
+    format: SITE_BUNDLE_FORMAT_V2,
+    ...head,
+    snapshots: trees.snapshots,
+    blobs,
+    buckets: trees.buckets,
+    ...rest,
   };
 }
 
@@ -182,7 +234,7 @@ export async function importSite(
       contentType: "application/json",
     });
   log(`blobs: ${writes.blobs.length} uploaded`);
-  // 2. Snapshots: immutable, the missing ones.
+  // 2. Snapshots: immutable, the missing ones, each with its tree (records first).
   await runBatches(to.sql, writes.snapshots);
   await runBatches(to.sql, writes.history);
   // 3. The project row (if missing), the node set, its reference index and hostnames: one batch.
@@ -195,13 +247,12 @@ export async function importSite(
     await rebuildListValues(to.sql, { siteId: plan.siteId, budget: IMPORT_LIST_BUDGET }).catch(
       (e: unknown) => log(`list values: not rebuilt yet (${(e as Error).message})`),
     );
-  if (writes.snapshots.length > 0) await importTrees(to, plan.siteId, writes.blobs, log);
   log(
-    `snapshots: ${writes.snapshots.length} added; nodes: ${plan.unchanged ? "unchanged" : `${writes.inserted} written, ${writes.deleted} replaced`}`,
+    `snapshots: ${plan.snapshots.length} added; nodes: ${plan.unchanged ? "unchanged" : `${writes.inserted} written, ${writes.deleted} replaced`}`,
   );
   return {
     nodes: { inserted: writes.inserted, deleted: writes.deleted, unchanged: plan.unchanged },
-    snapshots: writes.snapshots.length,
+    snapshots: plan.snapshots.length,
     blobs: writes.blobs.length,
     ...(plan.unknownBlocks ? { unknownBlocks: plan.unknownBlocks } : {}),
   };

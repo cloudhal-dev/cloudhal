@@ -1,12 +1,14 @@
 /**
  * RFC-0059 §6 (phase 1b-2, #684): the admin Worker's `snapshots.trees` system job. Self-host runs it
  * too, on workerd's cron. Every five minutes, offset from `lists.backfill` and `refs.rebuild`, it
- * gives snapshots written before trees their tree (`backfillSnapshotTrees`, newest first per site).
- * Once no row is left, a run costs one read.
+ * gives snapshots written before trees their tree (`backfillSnapshotTrees`, newest first per site),
+ * and strips inline `nodes` from rows that have one (#685). Once no row is left, a run costs one read.
  *
  * The budget holds to the tick's meter:
  * - `cost` is the run's statement budget, which the backfill enforces on every statement.
- * - `heads` bounds its blob `head` calls, which are subrequests (50 per invocation on the free plan).
+ * - `heads` bounds its blob `head` calls. R2 and D1 calls count against Workers' 1,000 subrequests
+ *   to internal services per invocation (50 is the limit for `fetch()` and the Cache API only), and
+ *   D1 also limits the queries of one invocation, so the job keeps its statement budget.
  */
 import { backfillSnapshotTrees } from "@cloudhal/core-ts";
 import type { SystemJobDefinition } from "@cloudhal/schedules";
@@ -38,7 +40,7 @@ export function snapshotTreesJob(
       const rows = r.sites.reduce((n, s) => n + s.rows, 0);
       if (r.sites.length > 0 || r.invalid > 0)
         o.log(
-          `snapshot trees: ${rows} row(s) given a tree, ${r.sites.filter((s) => s.done).length} site(s) done${r.invalid ? `, ${r.invalid} without a node list` : ""}${r.exhausted ? " (more next run)" : ""}`,
+          `snapshot trees: ${rows} row(s) given a tree, ${r.sites.filter((s) => s.done).length} site(s) done${r.stripped ? `, ${r.stripped} stripped to the header` : ""}${r.invalid ? `, ${r.invalid} without a node list` : ""}${r.exhausted ? " (more next run)" : ""}`,
         );
     },
   };

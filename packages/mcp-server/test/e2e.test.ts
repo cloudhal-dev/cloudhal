@@ -72,7 +72,7 @@ describe("MCP client ↔ Cloudhal server", () => {
     const { client } = await connect({ store, audit, elicitation: true });
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).slice(0, 3)).toEqual(["list_sites", "get_site", "list_pages"]);
-    expect(tools).toHaveLength(126);
+    expect(tools).toHaveLength(128);
     // RFC-0048 (ADR-0004): listed even where links are off, as here (no `uploads`); they say so.
     expect(tools.find((t) => t.name === "create_upload")?.annotations).toMatchObject({
       readOnlyHint: false,

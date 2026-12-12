@@ -1,10 +1,20 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isValid } from "@cloudhal/core-contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildReleaseBundle, scanForSecrets } from "../../../scripts/release-bundle/build.ts";
+import {
+  compareVersions,
+  deriveLifecycleChange,
+  lifecycleChangeOf,
+  migrationTagsOf,
+  previousReleaseTag,
+  WORKER_CONFIG,
+} from "../../../scripts/release-bundle/lifecycle.ts";
 import {
   assetHash,
   bundleEntries,
@@ -20,7 +30,7 @@ import {
 } from "../../../scripts/release-bundle/read-build.ts";
 import * as standard from "../../../scripts/release-bundle/standard.ts";
 import { gzipBytes, tarArchive } from "../../../scripts/release-bundle/tar.ts";
-import { committedAt, toolchainOf } from "../../../scripts/release-bundle.ts";
+import { committedAt, lifecycleOf, toolchainOf } from "../../../scripts/release-bundle.ts";
 import * as cfg from "../src/cloudflare/config.ts";
 import { SECRET_KEYS, SITE_SECRET_KEYS } from "../src/commands/deploy/state.ts";
 import {
@@ -251,11 +261,14 @@ describe("standard manifest facts follow the CLI", () => {
       cfg.ROOMS_BINDING,
       cfg.LOBBIES_BINDING,
     ]);
-    // RFC-0058 phase A adds Durable Object classes: code is never rolled back past it (RFC-0046 §8).
-    expect(standard.STANDARD_MANIFEST_FIELDS.durableObjects).toEqual({
-      bindings: standard.DURABLE_OBJECTS,
-      lifecycleChange: true,
-    });
+    // lifecycleChange is derived per release (#578), never a standard field.
+    expect(standard.STANDARD_MANIFEST_FIELDS.durableObjects).toBeUndefined();
+    const source = readFileSync(path.join(ROOT, WORKER_CONFIG), "utf8");
+    expect(migrationTagsOf(source)).toEqual([
+      cfg.SCHEDULER_CLOCK_MIGRATION,
+      cfg.BUILD_ROOMS_MIGRATION,
+      cfg.LIVE_MIGRATION,
+    ]);
     expect(standard.ADMIN_CRON).toBe(cfg.MINUTE_CRON);
     const config = readFileSync(path.join(ROOT, "packages/cli/src/cloudflare/config.ts"), "utf8");
     expect(config).toContain(
@@ -272,5 +285,131 @@ describe("standard manifest facts follow the CLI", () => {
     const scopes = standard.STANDARD_MANIFEST_FIELDS.requiredScopes as readonly string[];
     expect(scopes).toContain("workers-scripts.admin");
     expect(scopes).not.toContain("workers-scripts.edit");
+  });
+});
+
+/** A Worker config source with `tags` as its migrations: a const for the first, literals after. */
+function configSource(tags: readonly string[]): string {
+  const [first, ...rest] = tags;
+  const items = [
+    ...(first ? ["{ tag: FIRST_MIGRATION, new_sqlite_classes: [A] }"] : []),
+    ...rest.map((t) => `{ tag: "${t}", new_sqlite_classes: [[B][0]] }`),
+  ];
+  return `export const FIRST_MIGRATION = "${first ?? ""}";\nexport const x = {\n  migrations: [\n    ${items.join(",\n    ")},\n  ],\n  triggers: { crons: [] },\n};\n`;
+}
+
+describe("durableObjects.lifecycleChange is derived from git (#578, RFC-0046 §8)", () => {
+  let repo: string | undefined;
+  afterEach(() => {
+    if (repo) rmSync(repo, { recursive: true, force: true });
+    repo = undefined;
+  });
+  const git = (...args: string[]) =>
+    execFileSync(
+      "git",
+      [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        ...args,
+      ],
+      { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    ).trim();
+  /** Commits a config with `tags`, tags it with `tag` when given; returns the commit. */
+  const commitConfig = (tags: readonly string[], tag?: string) => {
+    const file = path.join(repo as string, WORKER_CONFIG);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, configSource(tags));
+    git("add", "-A");
+    git("commit", "-q", "--allow-empty", "-m", `tags ${tags.join(" ")}`);
+    if (tag) git("tag", tag);
+    return git("rev-parse", "HEAD");
+  };
+  const newRepo = () => {
+    repo = mkdtempSync(path.join(os.tmpdir(), "release-lifecycle-"));
+    git("init", "-q");
+  };
+
+  it("reads the migrations array's tags, constants and literals", () => {
+    expect(migrationTagsOf(configSource(["v1", "v2", "v3"]))).toEqual(["v1", "v2", "v3"]);
+    expect(migrationTagsOf("export const x = { triggers: {} };")).toEqual([]);
+    expect(() => migrationTagsOf("const c = { migrations: [{ tag: NOPE }] };")).toThrow(/NOPE/);
+  });
+
+  it("the previous release is the highest semver v* tag other than the release's own", () => {
+    const tags = ["v0.9.0", "v0.16.0", "v0.15.0", "v0.17.0-next.1", "latest", "v1.x", "v0.17.0"];
+    expect(previousReleaseTag(tags, "0.17.0")).toBe("v0.17.0-next.1");
+    expect(previousReleaseTag(tags, "0.18.0")).toBe("v0.17.0");
+    expect(previousReleaseTag(["v0.16.0"], "0.16.0")).toBeUndefined();
+    expect(previousReleaseTag([], "0.1.0")).toBeUndefined();
+    expect(compareVersions("0.17.0-next.2", "0.17.0-next.10")).toBeLessThan(0);
+    expect(compareVersions("0.17.0-next.1", "0.17.0")).toBeLessThan(0);
+    expect(compareVersions("0.10.0", "0.9.0")).toBeGreaterThan(0);
+  });
+
+  it("true exactly when a tag is new; true with no previous release", () => {
+    expect(lifecycleChangeOf(["v1", "v2", "v3"], ["v1", "v2"])).toBe(true);
+    expect(lifecycleChangeOf(["v1", "v2", "v3"], ["v1", "v2", "v3"])).toBe(false);
+    expect(lifecycleChangeOf(["v1"], undefined)).toBe(true);
+  });
+
+  it("a new migration tag over the previous v* tag → true", () => {
+    newRepo();
+    commitConfig(["v1", "v2"], "v0.13.0");
+    const head = commitConfig(["v1", "v2", "v3"]);
+    expect(deriveLifecycleChange(repo as string, head, "0.14.0")).toEqual({
+      lifecycleChange: true,
+      previousTag: "v0.13.0",
+      tags: ["v1", "v2", "v3"],
+      added: ["v3"],
+    });
+    // A re-run after v0.14.0 is tagged on the commit itself still compares with v0.13.0.
+    git("tag", "v0.14.0");
+    expect(deriveLifecycleChange(repo as string, head, "0.14.0").previousTag).toBe("v0.13.0");
+  });
+
+  it("the same tags as the previous v* tag → false, whatever the working tree holds", () => {
+    newRepo();
+    commitConfig(["v1", "v2"], "v0.13.0");
+    commitConfig(["v1", "v2", "v3"], "v0.14.0");
+    const head = commitConfig(["v1", "v2", "v3"]);
+    // A tag that is not an ancestor of the commit is not the previous release.
+    git("tag", "v9.0.0", git("commit-tree", "-m", "elsewhere", `${head}^{tree}`));
+    writeFileSync(path.join(repo as string, WORKER_CONFIG), configSource(["v1", "v2", "v3", "v4"]));
+    expect(deriveLifecycleChange(repo as string, head, "0.15.0")).toMatchObject({
+      lifecycleChange: false,
+      previousTag: "v0.14.0",
+      added: [],
+    });
+  });
+
+  it("no previous v* tag → true", () => {
+    newRepo();
+    const head = commitConfig(["v1"]);
+    expect(deriveLifecycleChange(repo as string, head, "0.1.0")).toMatchObject({
+      lifecycleChange: true,
+      tags: ["v1"],
+    });
+    expect(deriveLifecycleChange(repo as string, head, "0.1.0").previousTag).toBeUndefined();
+  });
+
+  it("refuses a commit whose config does not declare DURABLE_OBJECTS' migrations", () => {
+    newRepo();
+    const head = commitConfig(["v1", "v2"]);
+    expect(() => lifecycleOf(head, "0.1.0", repo)).toThrow(/declares no migration v3/);
+  });
+
+  it("the manifest carries the derived flag next to DURABLE_OBJECTS", async () => {
+    const b = await build(undefined, { lifecycleChange: false });
+    expect(b.manifest.durableObjects).toEqual({
+      bindings: standard.DURABLE_OBJECTS,
+      lifecycleChange: false,
+    });
+    rmSync(fx?.root ?? "", { recursive: true, force: true });
+    const t = await build();
+    expect((t.manifest.durableObjects as { lifecycleChange: boolean }).lifecycleChange).toBe(true);
   });
 });

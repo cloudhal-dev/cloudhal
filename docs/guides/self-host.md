@@ -56,7 +56,14 @@ Agents connect to the MCP endpoint at `<base URL>/mcp` with an agent key made in
 
 ## Beyond localhost: a public origin
 
-Set `CLOUDHAL_BASE_URL` in `.env` to the origin browsers open Studio at, such as `https://studio.example.com`. The log prints the setup link with it.
+Set `CLOUDHAL_BASE_URL` in `.env` to the origin browsers open Studio at, such as `https://studio.example.com`: a scheme, a host and an optional port, no path. The admin Worker takes its public origin from it, whatever `Host` a request carries:
+
+- sign-in (Better Auth's base URL, which also makes the session cookies `Secure` on `https://`);
+- the OAuth issuer remote MCP clients connect to ([MCP OAuth](mcp-oauth.md));
+- the links Studio mails or hands out: password resets and invites;
+- agents' upload links ([agent uploads](agent-uploads.md)).
+
+The log prints the setup link with it too. Without it, all of these take each request's host, and the start log says so. That is fine while Studio is reachable only from the machine itself, but anyone who reaches the port can send a forged `Host` and get a password reset mailed with a link to their own site. Set it before the port is reachable from other machines.
 
 **The compose file's `caddy` profile** handles TLS for both hosts. Set these in `.env`:
 
@@ -107,7 +114,7 @@ location / {
 | `CLOUDHAL_MIGRATE_BUCKET` | `1`: `start` moves the cluster's records to the current workerd's layout before the guard, for Swarm and Kubernetes ([upgrades](#upgrades)). Run one instance with it after a full stop, then remove it. |
 | `CLOUDHAL_BUCKET_GUARD` | `off` skips the check at each start that refuses a bucket written by a workerd before 1.20261202.1 ([upgrades](#upgrades)). Set it only for a bucket that is new or migrated, and only when the guard cannot list the bucket (credentials without static keys). An unmigrated bucket would start on an empty database. |
 | `CLOUDHAL_CLUSTER_ADVERTISE` | The private `host:port` other instances reach this one at; the compose file sets `cloudhal:7000`. |
-| `CLOUDHAL_BASE_URL`, `CLOUDHAL_BEHIND_PROXY` | As above. |
+| `CLOUDHAL_BASE_URL`, `CLOUDHAL_BEHIND_PROXY` | As above. `CLOUDHAL_BASE_URL` is Studio's public origin for sign-in, the OAuth issuer and mailed links ([a public origin](#beyond-localhost-a-public-origin)). |
 | `CLOUDHAL_SITE_NAME` | The name of the site the first start creates. |
 | `CLOUDHAL_AUTOMATIONS` | `off` turns scheduled automations off. |
 | `CLOUDHAL_PREVIEW_SECRET` | Also signs the image URLs of Studio's previews (`/api/sites/<site>/preview-media/…`, valid 6 to 12 hours), which Studio serves itself because the site's `/media/…` lives on another host. Unset, a key derived from `BETTER_AUTH_SECRET` signs them. Rotating either only makes open previews reload their images. |
@@ -120,6 +127,7 @@ location / {
 | `CLOUDHAL_WEBMCP` | `on` or `off`: whether sites without their own setting offer their Forms and search to browser agents as WebMCP tools ([sites and browser agents](../agents/sites-and-browser-agents.md)), as `cloudhal.json` `agents.webmcp` does on Cloudflare. Unset, off. A site's own setting in Studio always wins. |
 | `CLOUDHAL_ORIGIN_TRIAL` | Optional: a Chrome origin-trial token for WebMCP, or a JSON object from hostname to token, as `cloudhal.json` `agents.originTrialToken` takes it. The site's pages draw it in their head. |
 | `CLOUDHAL_CATALOG_UNKNOWN` | `keep`: writes that add a component name the site does not know keep it and report it instead of the 422 `unknown_component` ([upgrading](../start/upgrading.md#upgrade-a-project)). Until the next minor release. |
+| `CLOUDHAL_GC` | The retention sweep (RFC-0059 3a-C), run by the admin Worker every five minutes, one site at a time: `on`, `report` (count what would go, delete nothing) or `off` for every phase, or per phase as `packs:on,bodies:report` (phases `buckets`, `packs`, `bundles`, `bodies`, `media`). Unset: `on` for packs and bundles, `report` for the rest. An unknown phase or value stops the start with a message. `cloudhal gc --remote` runs a pass now; `GET /api/admin/gc` shows the last reports. |
 | `CLOUDHAL_SMTP_URL` | The SMTP server for invites and password resets ([mail](#mail)): `smtp://user:password@host:587` (STARTTLS) or `smtps://…:465`. `_FILE` works too. Unset, mail is off. |
 | `CLOUDHAL_MAIL_FROM`, `CLOUDHAL_MAIL_FROM_NAME` | The one sender address mail goes out from, and its display name. The address is required with `CLOUDHAL_SMTP_URL`. |
 | `CLOUDHAL_SMTP_CA_FILE` | PEM certificates to trust besides the browser CAs, for a relay with a private CA. |
@@ -154,7 +162,7 @@ CI runs it against SeaweedFS and RustFS.
 - `cloudhal-abort-incomplete-multipart` aborts incomplete multipart uploads after a day. Without it, an upload that is cut off keeps its parts forever. A rule of your own that aborts uploads counts too.
 - `cloudhal-bundles` expires snapshot bundles (`<prefix>cluster/v1/services/blobs/media/bundles/`) after 30 days, as `cloudhal deploy` does on Cloudflare. Bundles are a cache: the site writes a missing one again on its next load.
 
-Writing a lifecycle configuration replaces the whole configuration, so the image reads the bucket's rules and sends them back with its own added; it never removes or changes a rule. A store that refuses a rule (GCS's XML API uses another format) gets a warning in the log, never a failed start. Some stores keep a rule without acting on it, such as SeaweedFS without its admin's lifecycle worker. So, while it runs, the image also deletes bundle objects older than 30 days once a day; where the rule works, it finds none. Both need `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Set `CLOUDHAL_S3_LIFECYCLE=off` to skip the rules and the sweep and manage the bucket yourself.
+Writing a lifecycle configuration replaces the whole configuration, so the image reads the bucket's rules and sends them back with its own added; it never removes or changes a rule. A store that refuses a rule (GCS's XML API uses another format) gets a warning in the log, never a failed start. Some stores keep a rule without acting on it, such as SeaweedFS without its admin's lifecycle worker. The retention sweep (`CLOUDHAL_GC`, bundles `on` by default) deletes bundles older than 30 days in any case; where the rule works, it finds none. The rules need `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Set `CLOUDHAL_S3_LIFECYCLE=off` to skip them and manage the bucket yourself.
 
 ## Several instances
 

@@ -95,9 +95,11 @@ describe("snapshot summaries in tool results (#645)", () => {
     const made = await call("create_snapshot", { siteId });
     const id = (made.snapshot as { id: string }).id;
     expect(made.snapshot).toMatchObject({ refs: { format: "tree/1" } });
+    // As if written before trees: the v1 body back (rows with a tree store the header, #685).
+    const v1 = JSON.stringify(await ctx.store.getSnapshot(id));
     await sql.run(
-      "UPDATE snapshots SET root = NULL, tree = NULL, node_count = NULL, body_bytes = NULL WHERE id = ?",
-      [id],
+      "UPDATE snapshots SET body = ?, root = NULL, tree = NULL, node_count = NULL, body_bytes = NULL WHERE id = ?",
+      [v1, id],
     );
     const { snapshots } = await call("list_snapshots", { siteId, limit: 1 });
     const [first] = snapshots as Record<string, unknown>[];

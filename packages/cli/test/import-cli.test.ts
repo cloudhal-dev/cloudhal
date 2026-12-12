@@ -32,6 +32,7 @@ import { archiveOf, baseFiles, bodyOffset, flip, retar, sha256, utf8 } from "./a
 import {
   blobListing,
   bundleOf,
+  bundleV2Of,
   copyProject,
   emptyProject as emptyProjectOf,
   exists,
@@ -47,7 +48,7 @@ import {
 
 let fx: Fixture;
 let files: string;
-const archives = { full: "", graph: "", tr: "" };
+const archives = { full: "", graph: "", tr: "", v1: "" };
 
 beforeAll(async () => {
   fx = await seedFixture("cloudhal-import-src-");
@@ -61,6 +62,7 @@ beforeAll(async () => {
   archives.tr = (
     await exportArchive({ projectDir, out: out("tr.cloudhal"), siteId: fx.trId })
   ).file;
+  archives.v1 = (await exportArchive({ projectDir, out: out("v1.cloudhal"), format: "@1" })).file;
 });
 afterAll(removeTempDirs);
 afterEach(() => vi.restoreAllMocks());
@@ -157,12 +159,40 @@ describe("cloudhal import: the same site comes back (invariant 1)", () => {
     expect(printed).toContain(
       `media: 2 file(s) copied (${result.imported?.media.bytes} B), 0 already here; 1 taken down, never imported`,
     );
-    expect(lines[0]).toMatch(/^verified .*english\.cloudhal: 8 file\(s\), \d+(\.\d)? (B|KiB)$/);
+    expect(lines[0]).toMatch(/^verified .*english\.cloudhal: 9 file\(s\), \d+(\.\d)? (B|KiB)$/);
     expect(lines[1]).toMatch(/^copying 2 media file\(s\) \(\d+ B\)$/);
 
     // Another listed site of the same project.
     await importArchive({ projectDir: dir, file: archives.tr });
     expect(await bundleOf(dir, fx.trId)).toStrictEqual(await bundleOf(fx.projectDir, fx.trId));
+  });
+
+  it("imports @1 and @2 archives into the same rows, every snapshot with its tree (RFC-0059 §5.3)", async () => {
+    const snapshotRows = (dir: string) =>
+      withStore(dir, ({ sql }) =>
+        sql.all<Record<string, unknown>>(
+          "SELECT id, parent_id, site_rev, body, created_at, root, tree, node_count, body_bytes FROM snapshots WHERE site_id = ? ORDER BY created_at, id",
+          [fx.siteId],
+        ),
+      );
+    const source = await snapshotRows(fx.projectDir);
+    for (const file of [archives.v1, archives.full]) {
+      const dir = await emptyProject();
+      await importArchive({ projectDir: dir, file });
+      expect(await bundleOf(dir, fx.siteId)).toStrictEqual(
+        await bundleOf(fx.projectDir, fx.siteId),
+      );
+      expect(await bundleV2Of(dir, fx.siteId)).toStrictEqual(
+        await bundleV2Of(fx.projectDir, fx.siteId),
+      );
+      const rows = await snapshotRows(dir);
+      expect(rows).toEqual(source);
+      for (const row of rows) {
+        expect(row.root).toMatch(/^[0-9a-f]{64}$/);
+        // #685: the tree holds the refs; the body is the header only.
+        expect(JSON.parse(row.body as string)).not.toHaveProperty("nodes");
+      }
+    }
   });
 
   it("changes nothing the second time", async () => {
@@ -352,7 +382,7 @@ describe("cloudhal import: newer archives (invariant 4)", () => {
   it("refuses a newer archive format or contracts version, naming the CLI version needed", async () => {
     const newer: ((m: Record<string, unknown>) => void)[] = [
       (m) => {
-        m.format = "cloudhal.site-archive@2";
+        m.format = "cloudhal.site-archive@3";
       },
       (m) => {
         m.contracts = { schemaVersion: 2 };
@@ -640,7 +670,7 @@ describe("cloudhal import --dry-run", () => {
     const lines = describeImport(result);
     expect(result.refusals).toEqual([]);
     expect(lines[0]).toMatch(
-      /^archive .*english\.cloudhal: cloudhal\.site-archive@1 \(contracts 1\), written by @cloudhal\/cli \S+ at 2026-01-02T/,
+      /^archive .*english\.cloudhal: cloudhal\.site-archive@2 \(contracts 1\), written by @cloudhal\/cli \S+ at 2026-01-02T/,
     );
     expect(lines[1]).toMatch(
       new RegExp(`^site ${fx.siteId} "English" \\(english\\): \\d+ node\\(s\\), 3 snapshot\\(s\\)`),
@@ -730,7 +760,7 @@ describe("cloudhal import: the command", () => {
         "usage: cloudhal import <file> [--replace] [--dry-run] | --revert <snapshot-id> [--dry-run]",
       );
     await expect(main(["import", "x.cloudhal", "--site", "site_other00001"])).rejects.toThrow(
-      "cloudhal import does not take --site (only cloudhal export does)",
+      "cloudhal import does not take --site (only cloudhal export and cloudhal gc do)",
     );
   });
 

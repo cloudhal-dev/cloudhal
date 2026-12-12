@@ -6,6 +6,7 @@ import {
   analyticsStatus,
   describeStatus,
 } from "../commands/analytics.ts";
+import { describeGc, gcCommand } from "../commands/gc.ts";
 import {
   describeRelease,
   describeSchedulesStatus,
@@ -16,7 +17,7 @@ import {
 } from "../commands/schedules.ts";
 import { type CliCommand, type CliValues, remoteFlags, subcommands } from "./types.ts";
 
-/** `cloudhal analytics`, `schedules`, `ai`: running the deployed (or local) site. */
+/** `cloudhal analytics`, `schedules`, `ai`, `gc`: running the deployed (or local) site. */
 
 const number = (v: string | undefined) => (v === undefined ? undefined : Number(v));
 
@@ -159,7 +160,21 @@ const buildEvalCommand: CliCommand = async (_rest, values, { projectDir }) => {
   return 0;
 };
 
+/** RFC-0059 3a-C: one full retention pass now. */
+const gcCliCommand: CliCommand = async (rest, values, { projectDir }) => {
+  if (rest.length > 0) throw new Error("usage: cloudhal gc [--dry-run] [--site <id>] [--remote]");
+  const r = await gcCommand({
+    projectDir,
+    ...remoteFlags(values),
+    ...(values["dry-run"] ? { dryRun: true } : {}),
+    ...(values.site ? { siteId: values.site } : {}),
+  });
+  console.log(describeGc(r));
+  return r.report ? 0 : 1;
+};
+
 export const OPS_COMMANDS = {
+  gc: gcCliCommand,
   analytics: subcommands(
     {
       status: analyticsStatusCommand,

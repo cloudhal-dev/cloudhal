@@ -66,7 +66,7 @@ export async function gateOnly(
 ): Promise<boolean> {
   const ref = (await liveRefs(ctx.store, site)).find((r) => r.id === node.id);
   if (!ref) return false;
-  const live = (await ctx.store.readSnapshotNode(ref).catch(() => undefined)) as
+  const live = (await ctx.store.readSnapshotNode(ref, site.id).catch(() => undefined)) as
     | (ContentEntry | Page)
     | undefined;
   if (!live) return false;

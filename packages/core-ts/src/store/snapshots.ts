@@ -1,14 +1,16 @@
 /** Snapshots: node refs with content hashes, bodies in the blob store, holds, asset blobs. */
 import { assertValid, type NodeRef, type SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
+import { bucketBlobStatements, newBucketBlobs, shaByHash } from "../bucket-blobs.ts";
 import { casBatch } from "../cas-settle.ts";
 import { BLOB_CONCURRENCY, eachLimited } from "../concurrency.ts";
 import { NotFoundError } from "../errors.ts";
+import { gcGuard } from "../gc/guard.ts";
 import { canonicalJson } from "../hash.ts";
 import { composeWithHolds, readHolds } from "../holds.ts";
 import { ID_PREFIX } from "../ids.ts";
 import { nodeHistoryStatements } from "../node-history.ts";
-import { bucketStatements, TREE_COLUMNS, treeParams } from "../snapshot-tree-sql.ts";
+import { bucketStatements, snapshotBody, TREE_COLUMNS, treeParams } from "../snapshot-tree-sql.ts";
 import { bytesByHash, latestRefs, snapshotTree } from "../snapshot-tree-write.ts";
 import type { StoreContext } from "./context.ts";
 import { type RefRow, readSnapshotRows } from "./snapshot-rows.ts";
@@ -90,11 +92,12 @@ export class SnapshotEngine {
       ...(input.metadata ? { metadata: { ...input.metadata } } : {}),
     };
     assertValid("snapshot", snapshot);
-    // RFC-0059 1b: the tree, when the parent has one (or there is no parent); `body` keeps `nodes`
-    // until the contract step, so readers from before trees still work.
+    // RFC-0059 1b: the tree, when the parent has one (or there is no parent); a row with a tree
+    // stores the header only (`snapshotBody`, #685), one without keeps `nodes` inline.
     const tree =
       !parent || parent.tree
         ? await snapshotTree({
+            siteId,
             refs: nodes,
             base: parent?.tree,
             known: bytesByHash(parent?.tree),
@@ -105,15 +108,24 @@ export class SnapshotEngine {
           })
         : undefined;
     // Snapshots record the content their blob assets need, in the same batch (RFC-0004 §4.4).
-    const heldAssets = await Promise.all(
-      heldRefs
-        .filter((r) => r.kind === "asset")
-        .map(async (r) => canonicalJson(await this.#ctx.graph.readSnapshotNode(r))),
-    );
-    const blobs = this.#ctx.assets.snapshotBlobsStatement(snapshot.id, siteId, [
-      ...rows.filter((r) => r.kind === "asset").map(bodyOf),
-      ...heldAssets,
+    // RFC-0059 §4.2: the same bodies give the new buckets' `bucket_blobs` rows, by node hash.
+    const assets = new Map<string, string>([
+      ...rows.filter((r) => r.kind === "asset").map((r): [string, string] => [r.hash, bodyOf(r)]),
+      ...(await Promise.all(
+        heldRefs
+          .filter((r) => r.kind === "asset")
+          .map(
+            async (r): Promise<[string, string]> => [
+              r.hash,
+              canonicalJson(await this.#ctx.graph.readSnapshotNode(r, siteId)),
+            ],
+          ),
+      )),
     ]);
+    const blobs = this.#ctx.assets.snapshotBlobsStatement(snapshot.id, siteId, [
+      ...assets.values(),
+    ]);
+    const media = tree ? newBucketBlobs(tree, shaByHash(assets)) : undefined;
     // #324: a snapshot that exists after a transient error was written; one that does not, was not.
     await casBatch(this.#ctx.sql, [
       {
@@ -126,22 +138,31 @@ export class SnapshotEngine {
           siteId,
           snapshot.parentId ?? null,
           snapshot.siteRev,
-          canonicalJson(snapshot),
+          snapshotBody(snapshot, tree),
           snapshot.createdAt,
           ...treeParams(tree),
         ],
       },
-      ...(tree ? bucketStatements(siteId, tree, snapshot.createdAt) : []),
+      // RFC-0059 §4.2: the new records' `bucket_blobs` rows, then the records, marked recorded.
+      ...bucketBlobStatements(siteId, media?.rows ?? []),
+      ...(tree
+        ? bucketStatements(
+            siteId,
+            { writes: tree.writes, recorded: media?.recorded },
+            snapshot.createdAt,
+          )
+        : []),
       ...(blobs ? [blobs] : []),
       // #644: one row per node this snapshot adds, changes or removes, in the same batch.
       ...nodeHistoryStatements(snapshot, diff),
+      ...gcGuard(siteId, fresh.keys()), // RFC-0059 3a-C: fails while a fresh body is collected
     ]);
     // RFC-0010: a snapshot made to be published gets its bundle now, while the bodies are at hand,
     // so the site Worker's first render after the flip reads a few shards. A bundle is a cache:
     // failing to write it never fails the snapshot (the site Worker writes it on first render).
     if (input.reason === "publish") {
       const bodies = new Map(rows.map((r) => [r.hash, bodyOf(r)]));
-      await this.#ctx.graph.writeSnapshotBundle(snapshot, bodies).catch(() => {});
+      await this.#ctx.graph.writeSnapshotBundle(snapshot, bodies, tree?.loaded).catch(() => {});
     }
     return snapshot;
   }

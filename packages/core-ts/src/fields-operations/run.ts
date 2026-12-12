@@ -260,7 +260,7 @@ async function remaining(
 export async function beforeSiteOf(ctx: OperationContext, before: SnapshotV1): Promise<Site> {
   const ref = before.nodes.find((n) => n.kind === "site");
   if (!ref) throw new InvariantError("field_operation_incomplete", "the snapshot has no site");
-  return ctx.store.readSnapshotNode<Site>(ref);
+  return ctx.store.readSnapshotNode<Site>(ref, before.siteId);
 }
 
 /** Phases A, B and C from wherever the operation stands. */

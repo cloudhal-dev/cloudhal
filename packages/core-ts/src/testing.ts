@@ -12,6 +12,7 @@ import { agentUploadsSuite } from "./testing-agent-uploads.ts";
 import { assetRefsSuite } from "./testing-asset-refs.ts";
 import { assetsSuite } from "./testing-assets.ts";
 import { branchAcceptSuite } from "./testing-branch-accept.ts";
+import { bucketBlobsSuite } from "./testing-bucket-blobs.ts";
 import { collectionsSuite } from "./testing-collections.ts";
 import { entryQuerySuite } from "./testing-entry-query.ts";
 import { entryRefsJobSuite } from "./testing-entry-refs-job.ts";
@@ -19,6 +20,10 @@ import { fieldOperationsSuite } from "./testing-field-operations.ts";
 import { fieldOperationsOldShapeSuite } from "./testing-field-operations-old-shape.ts";
 import { fieldOperationsReferencesSuite } from "./testing-field-operations-references.ts";
 import { fieldsSuite } from "./testing-fields.ts";
+import { gcSuite } from "./testing-gc.ts";
+import { gcImportSuite } from "./testing-gc-import.ts";
+import { gcRaceSuite } from "./testing-gc-race.ts";
+import { gcReleaseSuite } from "./testing-gc-release.ts";
 import { listingsSuite } from "./testing-listings.ts";
 import { menuSuite } from "./testing-menu.ts";
 import { pageProposalsSuite } from "./testing-page-proposals.ts";
@@ -229,7 +234,7 @@ export function describeSiteGraphStore(label: string, factory: StoreFactory): vo
       const pageRef = s1.nodes.find((n) => n.id === page.id) as (typeof s1.nodes)[number];
       expect(pageRef.hash).toBe(await nodeHash(page));
       expect(await blobs.head(`nodes/${pageRef.hash}.json`)).not.toBeNull();
-      expect(await store.readSnapshotNode<Page>(pageRef)).toEqual(page);
+      expect(await store.readSnapshotNode<Page>(pageRef, s1.siteId)).toEqual(page);
 
       await store.updatePage({ ...page, title: "Edited" });
       const s2 = await store.createSnapshot(site.id, { actor: agent, reason: "agentMutation" });
@@ -297,5 +302,10 @@ export function describeSiteGraphStore(label: string, factory: StoreFactory): vo
     pageProposalsSuite(suite);
     proposalRunsSuite(suite);
     branchAcceptSuite(suite);
+    bucketBlobsSuite(suite);
+    gcSuite(suite);
+    gcRaceSuite(suite);
+    gcImportSuite(suite);
+    gcReleaseSuite(suite);
   });
 }

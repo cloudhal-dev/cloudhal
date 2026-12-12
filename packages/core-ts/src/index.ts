@@ -51,6 +51,12 @@ export {
   type RepairedNode,
   repairBrokenBlocks,
 } from "./broken-blocks/index.ts";
+// RFC-0059 §4.2: the `snapshots.blobs` backfill of `bucket_blobs`.
+export {
+  type BucketBlobsBudget,
+  type BucketBlobsResult,
+  backfillBucketBlobs,
+} from "./bucket-blobs-backfill.ts";
 export * from "./bundles.ts";
 export * from "./cache-purge.ts";
 export * from "./cache-tags.ts";
@@ -67,6 +73,7 @@ export {
   type FieldEntryListQuery,
   queryContentEntries,
 } from "./entry-query.ts";
+export * from "./entry-record.ts";
 export * from "./errors.ts";
 export { advancesDerivedGate, expiringEntries, type GateSide } from "./expiring-entries.ts";
 export * from "./fields-operations/index.ts";
@@ -80,10 +87,29 @@ export {
   snapshotFormChanges,
 } from "./form-changes.ts";
 export * from "./form-notices.ts";
+// RFC-0059 3a-C: the retention sweep.
+export * from "./gc/index.ts";
 export * from "./hash.ts";
+export { heapBytes, sampledHeapBytes } from "./heap-size.ts";
 export type { NodeHold } from "./holds.ts";
 export * from "./hosts.ts";
 export * from "./ids.ts";
+export * from "./index-scopes.ts";
+export {
+  type LinkTarget,
+  type LinkVersion,
+  linkGroupOf,
+  linkPath,
+  writesLinks,
+} from "./index-scopes-links.ts";
+export { scopedBytes } from "./index-scopes-live.ts";
+export { type ScopedWriteOptions, writeScopedIndex } from "./index-scopes-publish.ts";
+export {
+  type LocalePack,
+  type LocaleRead,
+  ScopedIndex,
+  type ScopedReadOptions,
+} from "./index-scopes-read.ts";
 export {
   type ListValuesBudget,
   type RebuildListValuesOptions,
@@ -116,7 +142,14 @@ export {
 } from "./media-import.ts";
 export * from "./menu.ts";
 export * from "./names.ts";
+export * from "./node-bodies.ts";
 export * from "./node-history.ts";
+export * from "./node-revert.ts";
+export * from "./packs.ts";
+export * from "./packs-bodies.ts";
+export * from "./packs-index.ts";
+export * from "./packs-index-snapshot.ts";
+export * from "./packs-snapshot.ts";
 export * from "./page-proposals/index.ts";
 export * from "./permalinks.ts";
 export * from "./preview-media.ts";
@@ -177,6 +210,7 @@ export * from "./seed.ts";
 export * from "./site-delete.ts";
 export * from "./site-search.ts";
 export * from "./snapshot-backfill.ts";
+export * from "./snapshot-format.ts";
 export * from "./snapshot-migrate.ts";
 export * from "./snapshot-refs.ts";
 export * from "./snapshot-serve.ts";

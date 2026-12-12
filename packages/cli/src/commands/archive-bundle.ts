@@ -9,17 +9,37 @@
  *   the same tables.
  * - `bundleMedia` rebuilds `bundle.media` from the rows the way `exportSite` does: the archive
  *   holds the media files, not their media types.
+ * - `@2` (RFC-0059 §5.3, #690): snapshot rows carry their tree columns (`SNAPSHOT_V2_FIELDS`) and
+ *   the records travel once in `buckets/NNNN.ndjson`; a row's refs come from its tree (`rowRefs`).
  *
  * Known limitation: `exportSite` returns a whole bundle, so the graph rows and the blob texts are
  * held in memory. `importSite`'s single atomic batch already bounds a site to about 1000 nodes;
  * snapshots are not bounded that way. Only the media bytes stream.
  */
 import type { Asset } from "@cloudhal/core-contracts";
-import type { BundleMedia, BundlePurge, SiteBundle } from "@cloudhal/core-ts";
-import { type ArchiveContent, encodeNdjson, splitNdjson } from "../archive/index.ts";
+import {
+  type BundleMedia,
+  type BundlePurge,
+  bundleRecords,
+  bundleRowRefs,
+  manifestOf,
+  SITE_BUNDLE_FORMAT_V2,
+  type SiteBundle,
+  type SnapshotRow,
+  type SnapshotTreeRow,
+  treeFromRecords,
+  treeRecordHashes,
+} from "@cloudhal/core-ts";
+import {
+  type ArchiveContent,
+  encodeNdjson,
+  SITE_ARCHIVE_FORMAT,
+  SITE_ARCHIVE_FORMAT_V2,
+  splitNdjson,
+} from "../archive/index.ts";
 
 /** How a row field is checked on the way back. */
-export type FieldType = "string" | "string|null" | "integer" | "boolean";
+export type FieldType = "string" | "string|null" | "integer" | "integer|null" | "boolean";
 
 type Fields = Readonly<Record<string, FieldType>>;
 
@@ -46,6 +66,15 @@ export const SNAPSHOT_FIELDS = {
   created_at: "string",
 } as const satisfies Fields;
 
+/** `SnapshotTreeRow`: a snapshot row of an `@2` archive, with its tree columns. */
+export const SNAPSHOT_V2_FIELDS = {
+  ...SNAPSHOT_FIELDS,
+  root: "string|null",
+  tree: "string|null",
+  node_count: "integer|null",
+  body_bytes: "integer|null",
+} as const satisfies Fields;
+
 /** `ProjectRow`. */
 export const PROJECT_FIELDS = {
   id: "string",
@@ -57,6 +86,9 @@ export const PROJECT_FIELDS = {
 
 /** A line of `blobs/NNNN.ndjson`: a node body the snapshots reference, by its content hash. */
 export const BLOB_FIELDS = { hash: "string", body: "string" } as const satisfies Fields;
+
+/** A line of `buckets/NNNN.ndjson` (`@2`): a snapshot tree record, by the SHA-256 of its text. */
+export const BUCKET_FIELDS = { hash: "string", body: "string" } as const satisfies Fields;
 
 /** `BundlePurge`: a line of `ledger.ndjson`. */
 export const PURGE_FIELDS = {
@@ -107,6 +139,46 @@ export function snapshotRefs(body: string): SnapshotRef[] | undefined {
   return refs;
 }
 
+/** The rows `rowRefs` reads, with the records of an `@2` bundle. */
+export type BundleRows = Pick<SiteBundle, "nodes" | "blobs"> & {
+  snapshots: readonly (SnapshotRow | SnapshotTreeRow)[];
+  buckets?: Readonly<Record<string, string>> | undefined;
+};
+
+/**
+ * A snapshot row's node refs: from its tree and `buckets` when it has one (`@2`), else from its
+ * inline `nodes`; undefined when they do not read (a record missing, a body that is no snapshot).
+ */
+export function rowRefs(
+  row: SnapshotRow | SnapshotTreeRow,
+  buckets: Readonly<Record<string, string>> | undefined,
+): SnapshotRef[] | undefined {
+  if (typeof (row as Partial<SnapshotTreeRow>).tree !== "string") return snapshotRefs(row.body);
+  try {
+    return bundleRowRefs(row, bundleRecords(buckets ?? {})).map((r) => ({
+      kind: r.kind,
+      hash: r.hash,
+    }));
+  } catch {
+    return undefined;
+  }
+}
+
+/** The records the trees of `snapshots` reach, from `buckets` (missing ones left out). */
+function reachedBuckets(
+  snapshots: readonly SnapshotTreeRow[],
+  buckets: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const source = bundleRecords(buckets);
+  const out: Record<string, string> = {};
+  for (const row of snapshots) {
+    if (row.tree === null) continue;
+    const tree = treeFromRecords(manifestOf(row.tree, `snapshot ${row.id}: tree`), source);
+    for (const hash of treeRecordHashes(tree)) out[hash] = buckets[hash] as string;
+  }
+  return out;
+}
+
 /** What the archive and its file name need from the bundle's site node. */
 export function siteFacts(bundle: Pick<SiteBundle, "siteId" | "nodes">): {
   name: string;
@@ -135,7 +207,7 @@ export function siteFacts(bundle: Pick<SiteBundle, "siteId" | "nodes">): {
  * when there is none. Keep the two in step: export-cli.test.ts compares them.
  */
 export function bundleMedia(
-  rows: Pick<SiteBundle, "nodes" | "snapshots" | "blobs">,
+  rows: BundleRows,
   purged: ReadonlySet<string>,
 ): BundleMedia[] | undefined {
   const media = new Map<string, BundleMedia>();
@@ -146,7 +218,7 @@ export function bundleMedia(
   };
   for (const n of rows.nodes) if (n.kind === "asset") add(n.body);
   for (const snap of rows.snapshots)
-    for (const ref of snapshotRefs(snap.body) ?? []) {
+    for (const ref of rowRefs(snap, rows.buckets) ?? []) {
       const text = Object.hasOwn(rows.blobs, ref.hash) ? rows.blobs[ref.hash] : undefined;
       if (ref.kind === "asset" && text) add(text);
     }
@@ -224,28 +296,32 @@ export function latestOnly(bundle: SiteBundle, latestId?: string): SiteBundle {
   refuseUnfinishedOperations(bundle);
   const latest = latestId ?? bundle.snapshots.at(-1)?.id;
   const keep = new Set([siteFacts(bundle).publishedSnapshotId, latest]);
+  const v2 = bundle.format === SITE_BUNDLE_FORMAT_V2 ? bundle : undefined;
   const snapshots = bundle.snapshots.filter((s) => keep.has(s.id));
-  const hashes = new Set(snapshots.flatMap((s) => (snapshotRefs(s.body) ?? []).map((r) => r.hash)));
+  const buckets = v2 ? reachedBuckets(snapshots as SnapshotTreeRow[], v2.buckets) : undefined;
+  const hashes = new Set(snapshots.flatMap((s) => (rowRefs(s, buckets) ?? []).map((r) => r.hash)));
   const blobs: Record<string, string> = {};
   for (const [hash, text] of Object.entries(bundle.blobs)) if (hashes.has(hash)) blobs[hash] = text;
   const purged = new Set((bundle.purged ?? []).map((p) => p.sha256));
-  const media = bundleMedia({ nodes: bundle.nodes, snapshots, blobs }, purged);
-  return {
-    format: bundle.format,
+  const media = bundleMedia({ nodes: bundle.nodes, snapshots, blobs, buckets }, purged);
+  const rest = {
     siteId: bundle.siteId,
     ...(bundle.project ? { project: bundle.project } : {}),
     nodes: bundle.nodes,
-    snapshots,
     blobs,
     ...(media ? { media } : {}),
     ...(bundle.purged ? { purged: bundle.purged } : {}),
   };
+  return v2 && buckets
+    ? { format: v2.format, ...rest, snapshots: snapshots as SnapshotTreeRow[], buckets }
+    : { format: "cloudhal.site-bundle@1", ...rest, snapshots };
 }
 
 /** Archives are self-contained: every snapshot ref has its body in the bundle's blobs. */
 function assertSelfContained(bundle: SiteBundle): void {
+  const buckets = bundle.format === SITE_BUNDLE_FORMAT_V2 ? bundle.buckets : undefined;
   for (const snap of bundle.snapshots) {
-    const refs = snapshotRefs(snap.body);
+    const refs = rowRefs(snap, buckets);
     if (!refs) throw new Error(`snapshot ${snap.id}: its body is not a snapshot`);
     for (const ref of refs)
       if (!Object.hasOwn(bundle.blobs, ref.hash))
@@ -264,28 +340,39 @@ export interface BundleArchiveOptions {
   partBytes?: number | undefined;
 }
 
+/** The rows of a part sorted by hash, as `{hash, body}`. */
+function byHash(texts: Readonly<Record<string, string>>): { hash: string; body: string }[] {
+  return Object.keys(texts)
+    .sort(byCodeUnit)
+    .map((hash) => ({ hash, body: texts[hash] as string }));
+}
+
 /**
- * `bundle` as the container's content (RFC-0039 §1): `project.json`, the node, snapshot and blob
- * parts in the bundle's order (blobs sorted by hash), one media source per `bundle.media` entry
- * and `ledger.ndjson` when content was taken down.
+ * `bundle` as the container's content (RFC-0039 §1): `project.json`, the node, snapshot (and for
+ * `@2`, bucket) and blob parts in the bundle's order (buckets and blobs sorted by hash), one media
+ * source per `bundle.media` entry and `ledger.ndjson` when content was taken down. The archive
+ * format follows the bundle's: `@1` → `cloudhal.site-archive@1`, `@2` → `@2`.
  */
 export function bundleToArchive(bundle: SiteBundle, options: BundleArchiveOptions): ArchiveContent {
   assertSelfContained(bundle);
   const split = (rows: unknown[]) =>
     splitNdjson(rows, options.partBytes === undefined ? {} : { partBytes: options.partBytes });
-  const blobs = Object.keys(bundle.blobs)
-    .sort(byCodeUnit)
-    .map((hash) => ({ hash, body: bundle.blobs[hash] }));
   const purged: readonly BundlePurge[] = bundle.purged ?? [];
+  const v2 = bundle.format === SITE_BUNDLE_FORMAT_V2 ? bundle : undefined;
+  const snapshots = v2
+    ? v2.snapshots.map((s) => ordered(s, SNAPSHOT_V2_FIELDS))
+    : bundle.snapshots.map((s) => ordered(s, SNAPSHOT_FIELDS));
   return {
+    format: v2 ? SITE_ARCHIVE_FORMAT_V2 : SITE_ARCHIVE_FORMAT,
     siteId: bundle.siteId,
     siteName: siteFacts(bundle).name,
     createdBy: options.createdBy,
     createdAt: contentCreatedAt(bundle),
     ...(bundle.project ? { project: encodeNdjson([ordered(bundle.project, PROJECT_FIELDS)]) } : {}),
     nodes: split(bundle.nodes.map((n) => ordered(n, NODE_FIELDS))),
-    snapshots: split(bundle.snapshots.map((s) => ordered(s, SNAPSHOT_FIELDS))),
-    blobs: split(blobs),
+    snapshots: split(snapshots),
+    ...(v2 ? { buckets: split(byHash(v2.buckets).map((b) => ordered(b, BUCKET_FIELDS))) } : {}),
+    blobs: split(byHash(bundle.blobs)),
     ...(purged.length > 0
       ? { ledger: encodeNdjson(purged.map((p) => ordered(p, PURGE_FIELDS))) }
       : {}),

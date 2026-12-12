@@ -14,11 +14,16 @@ export type AdminProblem = "deploy_token_invalid";
 
 export function mountAdmin(app: Hono<Env>, deps: ApiDeps): AdminProblem[] {
   if (!deps.admin) return [];
-  const { deployToken, storage } = deps.admin;
+  const { deployToken, storage, gc } = deps.admin;
   if (deployToken.length >= MIN_DEPLOY_TOKEN_LENGTH) {
     app.route(
       "/api/admin",
-      adminRoutes(deployToken, storage, deps.ai?.transport, deps.mcp?.render),
+      adminRoutes(deployToken, {
+        storage,
+        aiTransport: deps.ai?.transport,
+        render: deps.mcp?.render,
+        gc,
+      }),
     );
     return [];
   }

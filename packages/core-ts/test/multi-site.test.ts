@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { mediaBlobKey } from "../src/assets.ts";
 import { InvariantError } from "../src/errors.ts";
 import { hostsOf, listHosts } from "../src/hosts.ts";
+import { globalBodyKey, nodeBodyKey, nodeBodyPrefix } from "../src/node-bodies.ts";
 import { seedStarterSite } from "../src/seed.ts";
 import { deleteSiteData, SITE_TABLES } from "../src/site-delete.ts";
 import { SiteGraphStore } from "../src/store.ts";
@@ -128,7 +129,9 @@ describe("deleteSiteData (RFC-0034 §2)", () => {
     await blobs.put(mediaBlobKey(gone.id, sha), new Uint8Array([1]));
     await blobs.put(mediaBlobKey(keep.id, sha), new Uint8Array([2]));
 
+    expect((await blobs.list(`packs/${gone.id}/`)).length).toBeGreaterThan(0);
     const r = await deleteSiteData({ sql, blobs }, gone.id);
+    expect(await blobs.list(`packs/${gone.id}/`)).toEqual([]);
     expect(r.rows).toBeGreaterThan(0);
     expect(r.objects).toBeGreaterThanOrEqual(1);
     expect(await store.getSite(gone.id)).toBeUndefined();
@@ -148,6 +151,45 @@ describe("deleteSiteData (RFC-0034 §2)", () => {
 
     // Running it again finishes quietly (an interrupted delete is resumable).
     expect(await deleteSiteData({ sql, blobs }, gone.id)).toEqual({ rows: 0, objects: 0 });
+  });
+
+  it("removes the site's own node bodies, never global ones or a neighbour's (RFC-0059 §4.3)", async () => {
+    const { sql, blobs, store } = await installation();
+    const keep = await seedStarterSite(store, { name: "Keep", slug: "keep" });
+    const gone = await seedStarterSite(store, {
+      name: "Gone",
+      slug: "gone",
+      projectId: keep.projectId,
+    });
+    const hash = "b".repeat(64);
+    const body = new Uint8Array([1]);
+    await blobs.put(nodeBodyKey(gone.id, hash), body);
+    await blobs.put(nodeBodyKey(keep.id, hash), body);
+    await blobs.put(globalBodyKey(hash), body);
+    await deleteSiteData({ sql, blobs }, gone.id);
+    expect(await blobs.head(nodeBodyKey(gone.id, hash))).toBeFalsy();
+    expect(await blobs.head(nodeBodyKey(keep.id, hash))).toBeTruthy();
+    expect(await blobs.head(globalBodyKey(hash))).toBeTruthy();
+  });
+
+  it("deletes objects within its budget first and touches no row until they are gone", async () => {
+    const { sql, blobs, store } = await installation();
+    await seedStarterSite(store, { name: "Keep", slug: "keep" });
+    const gone = await seedStarterSite(store, { name: "Gone", slug: "gone" });
+    const sha = (i: number) => String(i).padStart(64, "0");
+    for (let i = 0; i < 3; i++) await blobs.put(mediaBlobKey(gone.id, sha(i)), new Uint8Array([1]));
+    for (let i = 0; i < 2; i++) await blobs.put(nodeBodyKey(gone.id, sha(i)), new Uint8Array([1]));
+    const one = await deleteSiteData({ sql, blobs }, gone.id, { maxObjects: 2 });
+    expect(one).toEqual({ rows: 0, objects: 2, more: true });
+    expect(await store.getSite(gone.id)).toBeDefined();
+    const two = await deleteSiteData({ sql, blobs }, gone.id, { maxObjects: 2 });
+    expect(two).toEqual({ rows: 0, objects: 2, more: true });
+    const three = await deleteSiteData({ sql, blobs }, gone.id, { maxObjects: 2 });
+    expect(three.more).toBeUndefined();
+    expect(three.objects).toBeGreaterThanOrEqual(1);
+    expect(three.rows).toBeGreaterThan(0);
+    expect(await store.getSite(gone.id)).toBeUndefined();
+    expect(await blobs.list(nodeBodyPrefix(gone.id))).toEqual([]);
   });
 
   it("deletes the project with its last site", async () => {

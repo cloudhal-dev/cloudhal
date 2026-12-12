@@ -1,7 +1,8 @@
 /**
  * The manifest's `files` list against the layout: every path in it, in archive order, once; part
- * numbers contiguous from 0001; each size within its cap; media named by their own hash; and the
- * media counts equal to the media listed.
+ * numbers contiguous from 0001; parts only of the kinds its format holds (`buckets` from `@2`);
+ * each size within its cap; media named by their own hash; and the media counts equal to the media
+ * listed.
  */
 import { ArchiveError, printable } from "./errors.ts";
 import {
@@ -9,7 +10,8 @@ import {
   classifyPath,
   compareSlots,
   MANIFEST_PATH,
-  type PartKind,
+  noRows,
+  partKindsOf,
   SHA256_HEX,
 } from "./layout.ts";
 import type { ArchiveLimits } from "./limits.ts";
@@ -77,6 +79,8 @@ function checkEntry(
 export function checkManifestFiles(
   raw: unknown,
   context: {
+    /** The archive format's version: which part kinds it may hold. */
+    version: 1 | 2;
     counts: ArchiveCounts;
     mediaOmitted: boolean;
     limits: ArchiveLimits;
@@ -89,7 +93,8 @@ export function checkManifestFiles(
   if (raw.length + 1 > limits.entries)
     throw tooLarge(`${raw.length + 1} entries, above the cap of ${limits.entries}`);
   const files: ArchiveFile[] = [];
-  const nextPart: Record<PartKind, number> = { nodes: 1, snapshots: 1, blobs: 1 };
+  const kinds = partKindsOf(context.version);
+  const lastPart = noRows(); // the last part number seen, per kind
   let previous: ArchiveSlot = { kind: "manifest" };
   let media = 0;
   let mediaBytes = 0;
@@ -98,9 +103,11 @@ export function checkManifestFiles(
     if (compareSlots(previous, slot) >= 0)
       throw manifestError(`files[${i}] (${file.path}) is listed twice or out of order`);
     if (slot.kind === "part") {
-      if (slot.index !== nextPart[slot.part])
+      if (!kinds.includes(slot.part))
+        throw manifestError(`files[${i}] (${file.path}) is not a part this archive format holds`);
+      if (slot.index !== lastPart[slot.part] + 1)
         throw manifestError(`files[${i}] (${file.path}) leaves a gap in the ${slot.part} parts`);
-      nextPart[slot.part] = slot.index + 1;
+      lastPart[slot.part] = slot.index;
     }
     if (slot.kind === "media") {
       media++;

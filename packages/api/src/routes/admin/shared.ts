@@ -10,6 +10,8 @@ export interface AdminDeps {
   aiTransport?: AiTransport | undefined;
   /** A browser for the eval's design pass (RFC-0021 21c). */
   render?: RenderDeps | undefined;
+  /** RFC-0059 3a-C: `CLOUDHAL_GC` and the plan, for `/api/admin/gc`. */
+  gc?: { readonly gc: string | undefined; readonly paid: boolean } | undefined;
 }
 
 export function timingSafeEqual(a: string, b: string): boolean {

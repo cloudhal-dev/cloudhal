@@ -177,14 +177,14 @@ async function recordOf(
 /** Own-limited callers touch only releases of their own work (§10.1). */
 async function assertOwn(
   ctx: ToolContext,
-  record: { items: readonly Pick<ReleaseRecord["items"][number], "item" | "deps">[] },
+  record: Parameters<typeof notOwnRelease>[3],
 ): Promise<void> {
   if (ctx.limit?.target !== "release") return;
   const why = await notOwnRelease(
     ctx.store,
     ctx.ownership ?? ACTOR_OWNERSHIP,
     callerPerson(ctx),
-    record.items,
+    record,
   );
   if (why) throw new ToolError("denied", `your role schedules only your own work, but ${why}`);
 }
@@ -281,7 +281,7 @@ async function decideRelease(
         "conflict",
         "state_changed: the release's time changed after the agent asked",
       );
-    const problem = await approvalProblem(graph, ownership, ctx.principal, record.items);
+    const problem = await approvalProblem(graph, ownership, ctx.principal, record);
     if (problem) throw new ToolError("denied", problem);
     return {
       release: await scheduleWith(
@@ -299,7 +299,7 @@ async function decideRelease(
         graph,
         ownership,
         ctx.principal,
-        record.items,
+        record,
         executeAt,
         now,
       );
@@ -322,7 +322,7 @@ async function decideRelease(
     // A remote agent never approves its own release (only `bypass`, local, gets here otherwise).
     return fileRequest(ctx, record, when, tool, verb, "tool");
   // A local (`bypass`) agent too: it never approves a reader form (RFC-0053 §6).
-  const problem = await approvalProblem(graph, ownership, ctx.principal, record.items);
+  const problem = await approvalProblem(graph, ownership, ctx.principal, record);
   if (!problem)
     return {
       release: await scheduleWith(
@@ -887,7 +887,7 @@ export function scheduleTools(): ToolDefinition[] {
           ctx.store,
           ctx.ownership ?? ACTOR_OWNERSHIP,
           ctx.principal,
-          record.items,
+          record,
         );
         if (!problem && r.state === "scheduled") {
           const at = executeAtOf(when, nowOf(ctx).toISOString());

@@ -20,7 +20,7 @@
  * inherits counts.
  *
  * Reads, only when something seeds it: one hash-keyed cache over both snapshots. It loads one
- * bundle, `to`'s, else `from`'s (RFC-0010; none for a snapshot known to have none, `unbundled`),
+ * bundle (complete render packs on a row with a tree, RFC-0059 2a), `to`'s, else `from`'s (RFC-0010; none for a snapshot known to have none, `unbundled`),
  * streamed: each body is cut to what the closure needs as its shard is parsed, and the byte and
  * node budgets are checked before each parse. Bodies the planner already holds are reused; the
  * hashes still missing are read by the closure itself (`only`, six at a time, the same budgets),
@@ -38,11 +38,12 @@ import type {
   Site,
   SnapshotV1,
 } from "@cloudhal/core-contracts";
-import { BundleBudgetError, type BundleReadOptions, bundleShardCount } from "../bundles.ts";
+import { BundleBudgetError, type BundleReadOptions } from "../bundles.ts";
 import { nodeCacheTag } from "../cache-tags.ts";
 import { originalsOf } from "../fields/entry-gates.ts";
 import { resolveFields } from "../fields/resolve.ts";
 import { isReferenceFieldType } from "../fields/types.ts";
+import { packReads } from "../packs.ts";
 import { memberGroup } from "./members.ts";
 import { referenceUses } from "./values.ts";
 
@@ -201,7 +202,7 @@ async function slimBodies(
   const out = new Map<string, Slim>();
   const bundleOf = async (snapshot: SnapshotV1) => {
     if (limits?.unbundled?.has(snapshot.id)) return undefined;
-    input.spend(bundleShardCount(snapshot));
+    input.spend(packReads(snapshot.nodes.length)); // one per leaf pack (RFC-0059 2a)
     const before = budget.spent.bytes;
     const got = await read(snapshot, budget);
     // A partial or mismatching bundle is discarded: only bodies kept count against the bytes.

@@ -77,7 +77,9 @@ export async function describeChanges(
     if (ref.kind !== "contentEntry") return "";
     const now = await ctx.store.getContentEntry(ref.id);
     if (!now) return "";
-    const was = before ? await ctx.store.readSnapshotNode<ContentEntry>(before) : undefined;
+    const was = before
+      ? await ctx.store.readSnapshotNode<ContentEntry>(before, now.siteId)
+      : undefined;
     const text = await describeDeltas(assignmentDeltas(was?.terms, now.terms), lookup, locale);
     return text ? ` (${text})` : "";
   };

@@ -1,6 +1,6 @@
 {
   "name": "@cloudhal/astro-renderer",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Render a Cloudhal Site Graph with Astro: data sources (live/snapshot), section components and the cloudhal() integration",
   "license": "Apache-2.0",
   "homepage": "https://cloudhal.dev",
@@ -84,7 +84,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "bench:lists": "vitest run -c bench/vitest.config.ts",
+    "bench:lists": "vitest run -c bench/vitest.config.ts bench/entry-list.test.ts",
+    "bench:packs": "vitest run -c bench/vitest.config.ts bench/packs-cold.test.ts",
+    "bench:lazy": "vitest run -c bench/vitest.config.ts bench/lazy-cold.test.ts",
     "check": "pnpm typecheck && pnpm test"
   },
   "dependencies": {

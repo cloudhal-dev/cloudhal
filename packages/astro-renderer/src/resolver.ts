@@ -11,8 +11,9 @@
  *   leaves preview mode.
  */
 import type { Site } from "@cloudhal/core-contracts";
-import { type SiteGraphStore, verifyPreviewToken } from "@cloudhal/core-ts";
+import { type EdgeBodyCache, type SiteGraphStore, verifyPreviewToken } from "@cloudhal/core-ts";
 import type { LoadBudget } from "./load-budget.ts";
+import { siteOnly } from "./site-only.ts";
 import { type GraphSource, LiveSource, SnapshotSource } from "./source.ts";
 
 export const PREVIEW_PARAM = "cloudhal-preview";
@@ -59,6 +60,10 @@ export interface SiteResolverOptions {
   persistBundle?: ((task: Promise<unknown>) => void) | undefined;
   /** Bounds each snapshot's first body read (#642); the Site Worker passes `SITE_WORKER_LOAD_BUDGET`. */
   loadBudget?: LoadBudget | undefined;
+  /** RFC-0059 2b: load lazily past this many bytes of bodies (0 with `CLOUDHAL_LAZY_BODIES=always`). */
+  lazyBodyBytes?: number | undefined;
+  /** RFC-0059 2b: the edge cache of entry bodies (the Cache API on the Site Worker). */
+  edgeBodies?: EdgeBodyCache | undefined;
   now?: () => number;
 }
 
@@ -82,8 +87,12 @@ export class SiteResolver {
     previewSecret?: string;
     persistBundle?: (task: Promise<unknown>) => void;
     loadBudget?: LoadBudget;
+    lazyBodyBytes?: number;
+    edgeBodies?: EdgeBodyCache;
   };
   #pointer: { site: Site; at: number } | undefined;
+  /** The published snapshot last served: its source is dropped when the pointer moves on. */
+  #published: string | undefined;
   readonly #snapshots = new Map<string, Promise<SnapshotSource>>();
 
   constructor(options: SiteResolverOptions) {
@@ -97,6 +106,8 @@ export class SiteResolver {
       ...(options.previewSecret ? { previewSecret: options.previewSecret } : {}),
       ...(options.persistBundle ? { persistBundle: options.persistBundle } : {}),
       ...(options.loadBudget ? { loadBudget: options.loadBudget } : {}),
+      ...(options.lazyBodyBytes !== undefined ? { lazyBodyBytes: options.lazyBodyBytes } : {}),
+      ...(options.edgeBodies ? { edgeBodies: options.edgeBodies } : {}),
     };
   }
 
@@ -129,7 +140,8 @@ export class SiteResolver {
   async publicSite(resolution: Resolution): Promise<Site | undefined> {
     if (resolution.kind === "preview") return undefined;
     if (resolution.kind === "unpublished") return this.#pointer?.site;
-    return resolution.source.site().catch(() => undefined);
+    // RFC-0059 2b: the site node alone when nothing loaded the snapshot yet.
+    return siteOnly(resolution.source).catch(() => undefined);
   }
 
   snapshot(id: string): Promise<SnapshotSource> {
@@ -140,7 +152,11 @@ export class SiteResolver {
       this.#snapshots.set(id, entry);
       return entry;
     }
-    entry = SnapshotSource.open(this.#o.store, id, { budget: this.#o.loadBudget });
+    entry = SnapshotSource.open(this.#o.store, id, {
+      budget: this.#o.loadBudget,
+      lazyBodyBytes: this.#o.lazyBodyBytes,
+      edge: this.#o.edgeBodies,
+    });
     entry.catch(() => this.#snapshots.delete(id));
     this.#snapshots.set(id, entry);
     while (this.#snapshots.size > this.#o.snapshotCacheSize) {
@@ -205,6 +221,11 @@ export class SiteResolver {
         ...(previewError ? { previewError } : {}),
         ...(clearCookie ? { setCookie: clearCookie } : {}),
       };
+    // RFC-0059 2b: a superseded published snapshot's loaded nodes are dropped, not kept beside
+    // the new one's (a preview of it opens it again).
+    if (this.#published && this.#published !== site.publishedSnapshotId)
+      this.#snapshots.delete(this.#published);
+    this.#published = site.publishedSnapshotId;
     // One instant for the whole request (RFC-0008 §7.1): a page and the lists on it agree.
     const at = this.#o.now();
     const live = await this.snapshot(site.publishedSnapshotId);

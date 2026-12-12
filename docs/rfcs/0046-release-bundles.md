@@ -189,6 +189,20 @@ Tar format: ustar with PAX `path` records for long names; regular files only (no
 6. Bundles are never installed automatically by the project's tools; `securityRelease` is a highlight, not an auto-update.
 7. Every version ships to everyone at the same moment: there is no early-access channel and no audience-restricted asset.
 
+**Implementation note (2026-12-12, #578): how `lifecycleChange` is derived.** From 0.17.0 the builder derives `durableObjects.lifecycleChange` from git; nothing sets it by hand (`scripts/release-bundle/lifecycle.ts`, called by `scripts/release-bundle.ts build`).
+
+- The flag is `true` exactly when the admin Worker config at the release commit declares a Durable Objects migration tag that the previous release's commit does not.
+- The tags are the `tag:` values of the `migrations` array in `packages/cli/src/cloudflare/config.ts`, read with `git show <rev>:<path>`. The working tree is never read, so the same commit always builds the same bytes.
+- The previous release is the highest semver `v*` tag that is an ancestor of the commit and is not the release's own version. A re-run after the tag exists therefore still compares with the release before it.
+- With no previous tag, the flag is `true`, the conservative answer. A previous commit without the config file counts as having no tags, so it gives `true` too.
+- The build fails when the commit's config does not declare every migration `DURABLE_OBJECTS` names, which catches a config whose shape moved.
+- No network is involved. `bundle-build.yml` already checks out with `fetch-depth: 0`, which fetches the tags, and `release-workflows.test.ts` pins that.
+- The manifest schema is unchanged: `lifecycleChange` stays a boolean.
+
+Before 0.17.0 the flag was a constant. It was set to `true` for 0.14.0, which added migration `v3` (`WorkspaceRoom`, `SiteLobby`, RFC-0058 §2), and was never set back. So 0.15.0 and 0.16.0 also carry `lifecycleChange: true`, although neither adds a Durable Objects migration. As far as Durable Objects go, rolling back within 0.14.x–0.16.x is safe. Rolling back below 0.14.0 is not.
+
+`cloudhal deploy --release` does not read `lifecycleChange`, so it has no refusal for it and no override. Only consumers that read the manifest act on the flag. The CLI's own downgrade guard checks the schedules level (`--force-downgrade`), not this flag.
+
 ### 9. Keys and trust
 
 - **Two factors for a consumer that verifies both.** Factor 1 is the Ed25519 statement. Factor 2 is the `bundle-build.yml` attestation, verified by the consumer's own tooling.

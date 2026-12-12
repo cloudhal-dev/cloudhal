@@ -1,5 +1,65 @@
 # @cloudhal/cli
 
+## 0.16.0
+
+### Minor Changes
+
+- ae4d57b: Site bundles and archives @2 (RFC-0059 phase 1c-3, #690). `exportSite(…, { format: "cloudhal.site-bundle@2" })` writes each snapshot as its Snapshot v2 header with its tree (`root`, `tree`, `node_count`, `body_bytes`) and the trees' records once in `buckets`; a snapshot without a tree is converted with `snapshotV1ToV2`, and one that cannot be (`root = 'invalid'`, a missing body) stays a v1 row. `importSite` takes `@1` and `@2`: an `@2` bundle's trees are checked against their records, and either format's snapshots are written with trees built by the target, oldest first on the previous one. `exportSite` still answers `@1` by default. `cloudhal export` writes `cloudhal.site-archive@2` (a `buckets/NNNN.ndjson` part) by default, `--format @1` the older format for one more minor; `cloudhal import` reads both. The admin API serves `GET /api/admin/features` (`bundles`) and `GET …/bundle?format=`; `cloudhal push` and `pull` use `@2` only with a deployment that lists it.
+- 568aa3c: Media roots from snapshot buckets (RFC-0059 §4.2, phase 3a-A, #763).
+  
+  - **Storage:** migration `0046_bucket_blobs` adds `bucket_blobs (site_id, bucket_hash, asset_id, sha256)`, `snapshot_buckets.blobs` (NULL until a record's rows are recorded) and two partial indexes, on SQLite, D1 and Durable Object SQLite.
+  - **Core:** every snapshot writes the `bucket_blobs` rows of the bucket records it adds, in its own batch, from the asset bodies it already reads. Release apply takes them from the pinned items' blobs and copies unchanged assets' rows from the base bucket by asset id. `backfillBucketBlobs` records the rest (buckets from before the migration, imports, the tree backfill), budgeted and resumable. `collectMediaGarbage` moves to `media-gc.ts` (same API) and also keeps blobs named by `bucket_blobs` or pinned by a release that can still publish: a draft or scheduled release no longer loses a pinned asset's bytes after its node is deleted. Site deletion removes the rows. `snapshot_blobs` is still written.
+  - **Cloudflare:** the admin Worker's `snapshots.blobs` system job, every five minutes at :x4 and :x9. On Workers Free it looks at up to 100 records within 12 statements; on Paid, up to 2,000. Self-host runs it on workerd's cron.
+  - **CLI:** `cloudhal studio` runs the backfill once at start, after the tree backfill.
+- 6d6d981: RFC-0058 phase D7: live article bodies can be turned on. `bodies` joins `LIVE_SELECTABLE`, so `PUT /api/sites/:siteId/live/settings` accepts `{ "live": "bodies" }` and `GET` lists it among the `levels`. `level_unavailable` stays for a level a later release holds back, and `LiveSettingsStore` takes a `selectable` option to narrow the list. Studio's Site settings › Live presence offers a fourth choice, **Edit articles together live**: everyone types in the same article body at once, sees the others' carets, and the body is saved as they go. Its words are drafted in every language and await review. The `live-collaboration` skill now covers live bodies: agents keep block-level `edit_body`, read the body from the room, and act on `save_refused`.
+- eb54d35: Deleting a site removes all of its own objects (RFC-0059 3a-D, #768).
+  
+  - **Node bodies:** the site's bodies under `nodes/<siteId>/` are now removed too. Global `nodes/<hash>.json` bodies may be shared with other sites, so they stay.
+  - **Objects before rows:** `deleteSiteData` deletes objects first, through `listPage`/`deleteMany` where the store has them. It takes `{ maxObjects }`. When the budget runs out, it answers `more: true` before touching any row, and calling it again continues.
+  - **Admin API:** `DELETE /api/admin/sites/:siteId` deletes at most 5,000 objects per call and answers `202 { more: true }` while objects remain.
+  - **CLI:** `cloudhal site delete --remote` repeats the call until the site is gone.
+
+### Patch Changes
+
+- 3456f87: The admin Worker can pin its public origin with `CLOUDHAL_BASE_URL` (#750), the name self-host and `cloudhal studio` already use. When it is set, Better Auth's `baseURL`, the MCP OAuth issuer, the links Studio mails or hands out (password resets, invites) and agents' upload links (RFC-0048) all use it, whatever `Host` a request carries, and the API trusts it as Studio's origin. A malformed value is refused rather than ignored. Without it nothing changes: each request's own origin is used, as on Cloudflare, where that is the routed domain.
+  
+  Self-host (`cloudhal selfhost`) now hands `CLOUDHAL_BASE_URL` to the admin Worker as a text binding when it is set; before, the admin Worker never saw it and took its origin from each request. Anyone who could reach the published port could then send a forged `Host` and get a password reset mailed with a link to their own site, the token in it. `CLOUDHAL_BASE_URL` must now be an http or https origin without a path (a trailing slash is dropped), and `start` notes when it is unset. Durable Object keys and every other line of the generated config are unchanged.
+- Updated dependencies [ae4d57b]
+- Updated dependencies [5fcb093]
+- Updated dependencies [568aa3c]
+- Updated dependencies [7e5ee0a]
+- Updated dependencies [be12c6d]
+- Updated dependencies [251e132]
+- Updated dependencies [6d6d981]
+- Updated dependencies [f0e06b5]
+- Updated dependencies [39578f5]
+- Updated dependencies [7fe4d90]
+- Updated dependencies [70dee03]
+- Updated dependencies [829da91]
+- Updated dependencies [829da91]
+- Updated dependencies [b5d00ff]
+- Updated dependencies [4f9e1dc]
+- Updated dependencies [3229fd7]
+- Updated dependencies [12b6d85]
+- Updated dependencies [3456f87]
+- Updated dependencies [9089594]
+- Updated dependencies [eb54d35]
+- Updated dependencies [8caf1b9]
+- Updated dependencies [2321644]
+  - @cloudhal/core-ts@0.16.0
+  - @cloudhal/api@0.16.0
+  - @cloudhal/storage@0.16.0
+  - @cloudhal/cloudflare@0.16.0
+  - @cloudhal/astro-renderer@0.16.0
+  - @cloudhal/mcp-server@0.16.0
+  - @cloudhal/schedules@0.16.0
+  - @cloudhal/comments@0.16.0
+  - @cloudhal/forms@0.16.0
+  - @cloudhal/agent-runtime@0.16.0
+  - @cloudhal/analytics@0.16.0
+  - @cloudhal/core-contracts@0.16.0
+  - @cloudhal/release-verify@0.16.0
+
 ## 0.15.0
 
 ### Patch Changes

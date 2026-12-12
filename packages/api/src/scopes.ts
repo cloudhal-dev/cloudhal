@@ -61,6 +61,8 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", "/api/me", "signed-in"],
 
   // operator (deployment token)
+  // RFC-0059 §5.3: the bundle formats push and pull may use
+  ["GET", "/api/admin/features", "deploy-token"],
   ["GET", "/api/admin/sites/:siteId/bundle", "deploy-token"],
   ["PUT", "/api/admin/sites/:siteId/bundle", "deploy-token"],
   ["PUT", "/api/admin/sites/:siteId/domains", "deploy-token"],
@@ -101,6 +103,9 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["POST", "/api/admin/sites/:siteId/blocks/rename", "deploy-token"],
   // RFC-0051 §4: the deploy audit (`cloudhal deploy`, as the operator)
   ["POST", "/api/admin/sites/:siteId/catalog/check", "deploy-token"],
+  // RFC-0059 3a-C: the retention sweep (`cloudhal gc --remote`)
+  ["GET", "/api/admin/gc", "deploy-token"],
+  ["POST", "/api/admin/gc", "deploy-token"],
   // RFC-0028 §5: `cloudhal media placeholders --remote`
   ["GET", "/api/admin/sites/:siteId/media-placeholders", "deploy-token"],
   ["PUT", "/api/admin/sites/:siteId/media-placeholders/:assetId", "deploy-token"],
@@ -260,6 +265,10 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", `${S}/snapshots/:snapshotId/nodes/:nodeId`, "content:read"],
   ["POST", `${S}/snapshots/:snapshotId/publish`, "site:publish:own"],
   ["POST", `${S}/snapshots/:snapshotId/rollback`, "site:rollback"],
+  // RFC-0059 §1.6: a node's history reads like content; a revert is an edit of that node (an
+  // entry's PUT scope here; the handler asks `content:write` for pages, as their PUT does).
+  ["GET", `${S}/nodes/:nodeId/history`, "content:read"],
+  ["POST", `${S}/nodes/:nodeId/revert`, "content:draft:own"],
   ["GET", `${S}/activity`, "member"],
   // #150: the self-hosted static site's last build (Studio's overview)
   ["GET", `${S}/site-build`, "site:read"],

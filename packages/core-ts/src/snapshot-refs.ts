@@ -10,7 +10,8 @@
  * Each method here asks only for its answer. On a row written before trees, SQLite picks the part
  * out of the inline `nodes` list (`json_remove`, `json_each`), so the rest never reaches the Worker
  * or gets parsed in JavaScript. On a row with a tree (phase 1b, #672), ref reads load only the
- * buckets they need: one for a single id.
+ * buckets they need: one for a single id. Since #685 a row with a tree stores the header only, and
+ * the v1 reads (`snapshot`, `latest`, `list`) rebuild `nodes` from the tree (`snapshot-v1.ts`).
  */
 import type { NodeRef, Snapshot, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlValue } from "@cloudhal/storage";
@@ -25,8 +26,9 @@ import {
   summaryRow,
   summaryRows,
 } from "./snapshot-serve.ts";
-import { idKey, type TreeRef, toNodeRef, treeRefs } from "./snapshot-tree.ts";
-import { loadTree, storedTree } from "./snapshot-tree-sql.ts";
+import { idKey, type TreeEntry, type TreeRef, toNodeRef, treeRefs } from "./snapshot-tree.ts";
+import { leafEntries, loadTree, storedTree } from "./snapshot-tree-sql.ts";
+import { snapshotTreeRows, v1Snapshots } from "./snapshot-v1.ts";
 import type { SnapshotDiff } from "./store/types.ts";
 import { diffNodeRefs } from "./store/validation.ts";
 
@@ -73,30 +75,45 @@ export class SnapshotRefs {
     this.#sql = sql;
   }
 
-  /** The whole snapshot, refs included (Snapshot v1). Prefer a narrower method. */
+  /**
+   * The whole snapshot, refs included (Snapshot v1), rebuilt from its tree when the row stores the
+   * header only (#685). Prefer a narrower method.
+   */
   async snapshot(id: string): Promise<SnapshotV1 | undefined> {
-    const row = await this.#sql.get<{ body: string }>("SELECT body FROM snapshots WHERE id = ?", [
-      id,
-    ]);
-    return row ? parse<SnapshotV1>(row.body) : undefined;
+    return (await this.#v1("WHERE id = ?", [id]))[0];
   }
 
-  /** The site's newest snapshot, refs included (a new snapshot's parent). */
+  /** The site's newest snapshot, refs included. */
   async latest(siteId: string): Promise<SnapshotV1 | undefined> {
-    const row = await this.#sql.get<{ body: string }>(
-      `SELECT body FROM snapshots WHERE site_id = ? ${NEWEST} LIMIT 1`,
-      [siteId],
-    );
-    return row ? parse<SnapshotV1>(row.body) : undefined;
+    return (await this.#v1(`WHERE site_id = ? ${NEWEST} LIMIT 1`, [siteId]))[0];
   }
 
   /** The site's snapshots, newest first, refs included (the REST list's v1 shape). */
-  async list(siteId: string, limit = 50): Promise<SnapshotV1[]> {
-    const rows = await this.#sql.all<{ body: string }>(
-      `SELECT body FROM snapshots WHERE site_id = ? ${NEWEST} LIMIT ?`,
-      [siteId, limit],
+  list(siteId: string, limit = 50): Promise<SnapshotV1[]> {
+    return this.#v1(`WHERE site_id = ? ${NEWEST} LIMIT ?`, [siteId, limit]);
+  }
+
+  /**
+   * Several snapshots as v1, in the order asked (undefined where missing): one row read, and the
+   * tree records they share read once (a publish's target and base).
+   */
+  async many(ids: readonly string[]): Promise<(SnapshotV1 | undefined)[]> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return [];
+    const rows = await snapshotTreeRows(
+      this.#sql,
+      `WHERE id IN (${unique.map(() => "?").join(", ")})`,
+      unique,
     );
-    return rows.map((r) => parse<SnapshotV1>(r.body));
+    const bySite = Map.groupBy(rows, (r) => r.site_id);
+    const found = new Map<string, SnapshotV1>();
+    for (const group of bySite.values())
+      for (const s of await v1Snapshots(this.#sql, group)) found.set(s.id, s);
+    return ids.map((id) => found.get(id));
+  }
+
+  async #v1(rest: string, params: SqlValue[]): Promise<SnapshotV1[]> {
+    return v1Snapshots(this.#sql, await snapshotTreeRows(this.#sql, rest, params));
   }
 
   /**
@@ -122,20 +139,14 @@ export class SnapshotRefs {
     return summaryRows(this.#sql, siteId, limit);
   }
 
-  /** Snapshot v1, refs inline (`?include=nodes`), rebuilt from the tree when the body has none. */
-  async v1(id: string): Promise<SnapshotV1 | undefined> {
-    const snapshot = await this.snapshot(id);
-    return snapshot && this.#withNodes(snapshot);
+  /** Snapshot v1, refs inline (`?include=nodes`): `snapshot`. */
+  v1(id: string): Promise<SnapshotV1 | undefined> {
+    return this.snapshot(id);
   }
 
-  /** The site's snapshots as v1, newest first. */
-  async v1List(siteId: string, limit = 50): Promise<SnapshotV1[]> {
-    return Promise.all((await this.list(siteId, limit)).map((s) => this.#withNodes(s)));
-  }
-
-  async #withNodes(snapshot: SnapshotV1): Promise<SnapshotV1> {
-    if (Array.isArray(snapshot.nodes)) return snapshot;
-    return { ...snapshot, nodes: (await this.refs(snapshot.id)) ?? [] };
+  /** The site's snapshots as v1, newest first: `list`. */
+  v1List(siteId: string, limit = 50): Promise<SnapshotV1[]> {
+    return this.list(siteId, limit);
   }
 
   /** One page of the snapshot's refs, by bucket (`GET /snapshots/:id/refs`). */
@@ -233,6 +244,16 @@ export class SnapshotRefs {
       (k) => !keys || keys.has(k),
     );
     return treeRefs(tree).filter((r) => (!kinds || kinds.has(r[1])) && (!ids || ids.has(r[0])));
+  }
+
+  /**
+   * The snapshot's leaf buckets `[key, hash, count, bytes, 1]`, in key order, without their refs
+   * (sub-manifests resolved). `legacy` for a row written before trees; undefined when missing.
+   */
+  async leaves(id: string): Promise<TreeEntry[] | "legacy" | undefined> {
+    const stored = await storedTree(this.#sql, id);
+    if (stored?.kind !== "tree") return stored && "legacy";
+    return leafEntries(this.#sql, stored.siteId, stored.manifest);
   }
 
   /**

@@ -21,6 +21,7 @@ import { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
 import { siteCacheTag } from "./cache-tags.ts";
 import { usableCommentsKey } from "./comments.ts";
+import { edgeBodyCache } from "./edge-bodies.ts";
 import { usableFormsKey } from "./forms.ts";
 import type { CloudhalRendererConfig, VirtualCloudhalConfig } from "./integration.ts";
 import { SITE_WORKER_LOAD_BUDGET } from "./load-budget.ts";
@@ -48,6 +49,13 @@ export interface SiteWorkerEnv extends AiSearchEnv {
   CLOUDHAL_ORIGIN_TRIAL?: string;
   /** RFC-0056 §3: `cloudhal.json` `agents.webmcp` (`on`/`off`), written by `cloudhal deploy`. */
   CLOUDHAL_WEBMCP?: string;
+  /** RFC-0059 2b: `always` loads every snapshot lazily (index and bodies by hash), to try a theme. */
+  CLOUDHAL_LAZY_BODIES?: string;
+}
+
+/** `CLOUDHAL_LAZY_BODIES=always`: the lazy threshold at 0 bytes; else the default. */
+export function lazyBodyBytesFrom(value: string | undefined): number | undefined {
+  return value === "always" ? 0 : undefined;
 }
 
 /** Minimal shape of the Astro global the page passes in. */
@@ -114,6 +122,7 @@ function scopedResolver(siteId: string): SiteResolver | undefined {
       // The store lives in the caller's Durable Object, which outlives the response.
       persistBundle: (task) => void task.catch(() => {}),
       loadBudget: SITE_WORKER_LOAD_BUDGET,
+      lazyBodyBytes: lazyBodyBytesFrom((env as unknown as SiteWorkerEnv).CLOUDHAL_LAZY_BODIES),
     });
     storeResolvers.set(scoped.store, resolver);
   }
@@ -157,6 +166,11 @@ function getResolver(siteId: string): SiteResolver {
     persistBundle: (task) => waitUntil(task),
     // #642: a site too large for one isolate fails with an error that says so, not out of memory.
     loadBudget: SITE_WORKER_LOAD_BUDGET,
+    // RFC-0059 2b: a lazy site's entry bodies, through the Cache API (`edge-bodies.ts`).
+    lazyBodyBytes: lazyBodyBytesFrom(e.CLOUDHAL_LAZY_BODIES),
+    ...(typeof caches !== "undefined"
+      ? { edgeBodies: edgeBodyCache(caches.default, (task) => waitUntil(task)) }
+      : {}),
   });
   resolvers.set(siteId, resolver);
   return resolver;
@@ -182,10 +196,15 @@ function resolveRequest(r: SiteResolver, request: Request): Promise<Resolution> 
     const context = requestSite.getStore();
     // RFC-0043 §1.6: the `error` page's site, filled in the background, never awaited here (a
     // published site's node comes with the snapshot load, which a render awaits anyway, so it is
-    // known by the time one fails). Health renders no page and reads only the pointer.
+    // known by the time one fails; RFC-0059 2b: waiting for it never starts a load, so media and
+    // `search.json` load nothing for it). Health renders no page and reads only the pointer.
     if (context && new URL(request.url).pathname !== "/__cloudhal/health")
       pending
-        .then((resolution) => r.publicSite(resolution))
+        .then((resolution) =>
+          resolution.kind === "published"
+            ? resolution.source.loadedSite()
+            : r.publicSite(resolution),
+        )
         .then(
           (site) => {
             if (site?.id === context.siteId) context.site = site;
@@ -355,6 +374,8 @@ export async function formsBackend(
 export async function getSource(
   config: VirtualCloudhalConfig,
   astro?: AstroLike,
+  /** `cacheHeaders: false`: an answer never cached (`search.json`) needs no gate, so no load. */
+  options: { cacheHeaders?: boolean } = {},
 ): Promise<GraphSource | undefined> {
   if (!astro) throw new Error("on Cloudflare, pass the Astro global: getSource(config, Astro)");
   const siteId = siteOf(config.siteId) as string;
@@ -383,6 +404,11 @@ export async function getSource(
     h.set("x-robots-tag", "noindex");
     h.set("x-cloudhal-mode", "published");
     h.set("x-cloudhal-snapshot", resolution.snapshotId);
+    return resolution.source;
+  }
+  if (options.cacheHeaders === false) {
+    h.set("cache-control", "no-store");
+    h.set("x-cloudhal-mode", "published");
     return resolution.source;
   }
   // Published: browsers revalidate, the edge keeps it until a publish purges the tag — or, when a

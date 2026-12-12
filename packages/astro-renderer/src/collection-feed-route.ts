@@ -11,7 +11,7 @@ import { collectionLabel } from "@cloudhal/core-ts";
 import { localeUrl } from "@cloudhal/core-ts/locale-paths";
 import { addCacheTags, listCacheTag } from "./cache-tags.ts";
 import { collectionFeedPath, collectionForFeedPath } from "./collection-feeds.ts";
-import { rssXml } from "./feeds.ts";
+import { feedEntries, rssXml } from "./feeds.ts";
 import { localeRequest } from "./locales.ts";
 import { loadAssetIndex } from "./media.ts";
 import { siteOrigin } from "./seo.ts";
@@ -39,7 +39,7 @@ export async function collectionFeedXml(
     origin,
     locale,
     linkOrigin: localeUrl(site, locale, "", origin),
-    entries: await source.entries(collection, locale),
+    entries: await feedEntries(source, site, await source.entries(collection, locale)),
     feedPath,
     title: `${collectionLabel(site, collection, locale).plural} · ${site.name}`,
     linkPath: index ? prefix : "/",

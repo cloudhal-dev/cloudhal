@@ -30,7 +30,7 @@ import {
   type BundleMedia,
   type NodeRow,
   SITE_BUNDLE_FORMAT,
-  type SiteBundle,
+  type SiteBundleV1,
   type SnapshotRow,
   type StoragePair,
 } from "./sync-bundle.ts";
@@ -49,7 +49,7 @@ const specOf = (kind: NodeKind) => NODE_SPEC[kind] as AnySpec;
 /** Gates in a bundle follow the write rules (§4.1) and the writer guard (S15). */
 async function assertGates(
   siteId: string,
-  bundle: SiteBundle,
+  bundle: SiteBundleV1,
   gates: GateSupport | undefined,
 ): Promise<void> {
   let gated = false;
@@ -88,7 +88,7 @@ async function assertGates(
 export async function assertTimeZone(
   to: StoragePair,
   siteId: string,
-  bundle: SiteBundle,
+  bundle: SiteBundleV1,
 ): Promise<void> {
   const row = bundle.nodes.find((n) => n.kind === "site" && n.id === siteId);
   const zone = row ? (JSON.parse(row.body) as { timeZone?: string }).timeZone : undefined;
@@ -108,7 +108,7 @@ export async function assertTimeZone(
  * project (`projectId`), a valid Project whose `id` and `rev` agree with its columns. Its id is
  * echoed only once it equals the validated site node's.
  */
-function assertProjectRow(siteId: string, bundle: SiteBundle): void {
+function assertProjectRow(siteId: string, bundle: SiteBundleV1): void {
   const p = bundle.project;
   if (!p) return;
   const siteRow = bundle.nodes.find((n) => n.kind === "site" && n.id === siteId);
@@ -137,7 +137,7 @@ function assertProjectRow(siteId: string, bundle: SiteBundle): void {
  * mutually exclusive, so a body cannot pass as another kind), whose columns agree with its body,
  * for this site only; the project row too (`assertProjectRow`).
  */
-async function assertValidRows(siteId: string, bundle: SiteBundle): Promise<void> {
+async function assertValidRows(siteId: string, bundle: SiteBundleV1): Promise<void> {
   for (const row of bundle.nodes) {
     if (!isNodeKind(row.kind)) throw new Error(`node ${row.id}: unknown kind ${row.kind}`);
     const kind: NodeKind = row.kind;
@@ -178,22 +178,30 @@ async function assertValidRows(siteId: string, bundle: SiteBundle): Promise<void
       }
     }
   }
-  for (const row of bundle.snapshots) {
-    let body: { id?: string; siteId?: string };
-    try {
-      body = JSON.parse(row.body) as { id?: string; siteId?: string };
-    } catch {
-      throw new Error(`snapshot ${row.id}: body is not JSON`);
-    }
-    try {
-      assertValid("snapshot", body);
-    } catch {
-      throw new Error(`snapshot ${row.id}: not a valid snapshot`);
-    }
-    if (body.id !== row.id || body.siteId !== siteId || row.site_id !== siteId)
-      throw new Error(`snapshot ${row.id}: columns do not match its body`);
-  }
+  for (const row of bundle.snapshots) assertSnapshotRow(siteId, row);
   assertProjectRow(siteId, bundle);
+}
+
+/**
+ * A snapshot row: a valid version 1 Snapshot (a v2 header travels only with its tree, in `@2`,
+ * and `bundleAsV1` reads it back as v1; RFC-0059) of this site, whose columns agree with it.
+ */
+function assertSnapshotRow(siteId: string, row: SnapshotRow): void {
+  let body: { id?: string; siteId?: string; schemaVersion?: unknown };
+  try {
+    body = JSON.parse(row.body) as typeof body;
+  } catch {
+    throw new Error(`snapshot ${row.id}: body is not JSON`);
+  }
+  try {
+    assertValid("snapshot", body);
+  } catch {
+    throw new Error(`snapshot ${row.id}: not a valid snapshot`);
+  }
+  if (body.schemaVersion !== 1)
+    throw new Error(`snapshot ${row.id}: not a version 1 snapshot with its nodes`);
+  if (body.id !== row.id || body.siteId !== siteId || row.site_id !== siteId)
+    throw new Error(`snapshot ${row.id}: columns do not match its body`);
 }
 
 /** A page's or entry's translation group and locale, as `nodes_translation_locale` indexes them. */
@@ -212,7 +220,7 @@ function translationSlot(row: NodeRow): string | undefined {
  * (`nodes_site_kind_key`), one page or entry per translation group and locale
  * (`nodes_translation_locale`). Echoes only validated ids and kinds.
  */
-function assertDistinctRows(bundle: SiteBundle): void {
+function assertDistinctRows(bundle: SiteBundleV1): void {
   const ids = new Set<string>();
   const slots = new Set<string>();
   for (const row of bundle.nodes) {
@@ -241,7 +249,7 @@ function assertDistinctRows(bundle: SiteBundle): void {
  * none of the bundle's may be another site's in the target. Ids go 500 to a query, as one JSON
  * parameter.
  */
-export async function assertIdsFree(to: StoragePair, bundle: SiteBundle): Promise<void> {
+export async function assertIdsFree(to: StoragePair, bundle: SiteBundleV1): Promise<void> {
   const tables = [
     ["nodes", "node", bundle.nodes],
     ["snapshots", "snapshot", bundle.snapshots],
@@ -282,7 +290,7 @@ async function refuseUnsupportedTypes(
  */
 export async function assertFieldTypes(
   siteId: string,
-  bundle: SiteBundle,
+  bundle: SiteBundleV1,
   support: FieldTypeSupport | undefined,
 ): Promise<void> {
   const site = bundle.nodes.find((n) => n.kind === "site" && n.id === siteId);
@@ -322,7 +330,7 @@ export async function assertSnapshotFieldTypes(
  * catalog does not know (kept).
  */
 export async function checkBundle(
-  bundle: SiteBundle,
+  bundle: SiteBundleV1,
   options: {
     readonly gates?: GateSupport | undefined;
     readonly fieldTypes?: FieldTypeSupport | undefined;
@@ -354,7 +362,7 @@ export async function checkBundle(
  * `missing_media`. The target must then hold every listed content that is not taken down
  * (`planImport`).
  */
-export function listedMedia(bundle: SiteBundle): {
+export function listedMedia(bundle: SiteBundleV1): {
   listed: BundleMedia[];
   purged: ReadonlySet<string>;
 } {

@@ -715,7 +715,7 @@ async function liveState(
     Promise.all(
       snap.nodes
         .filter((n) => (n.kind as string) === kind)
-        .map((n) => ctx.store.readSnapshotNode(n)),
+        .map((n) => ctx.store.readSnapshotNode(n, site.id)),
     ) as Promise<T[]>;
   const menus = await read<Menu>("menu");
   // Effects are only computed for menus live now and still there; skip the rest of the snapshot
@@ -777,7 +777,7 @@ export async function menuChangeSummary(
 ): Promise<string> {
   const now = await ctx.store.getMenu(ref.id);
   if (!now) return "";
-  const was = before ? await ctx.store.readSnapshotNode<Menu>(before) : undefined;
+  const was = before ? await ctx.store.readSnapshotNode<Menu>(before, now.siteId) : undefined;
   const d = menuDelta(was, now);
   if (!was) return ` (${countMenuItems(now.items)} items)`;
   const parts = [

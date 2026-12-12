@@ -110,7 +110,7 @@ const CLOUDFLARE = `  cloudhal deploy [--name <base>] [--dry-run] [--jurisdictio
 `;
 
 /** export, import, owner, site, migrate, fields, blocks: content and sites. */
-const CONTENT = `  cloudhal export [--out <file>] [--site <id>] [--no-media] [--latest-only]
+const CONTENT = `  cloudhal export [--out <file>] [--site <id>] [--no-media] [--latest-only] [--format @1|@2]
                                                           one site as a .cloudhal file (RFC-0039): its graph,
                                                           snapshots and media; never user accounts, comments,
                                                           analytics or secrets (its history names who made each
@@ -120,7 +120,9 @@ const CONTENT = `  cloudhal export [--out <file>] [--site <id>] [--no-media] [--
                                                           archive, --out <file> replaces any;
                                                           --site: a site listed in cloudhal.json sites;
                                                           --no-media: the graph only; --latest-only: only the
-                                                          published and the latest snapshot
+                                                          published and the latest snapshot; --format: @2
+                                                          (default, snapshot trees, RFC-0059) or @1 (each
+                                                          snapshot lists its nodes) for older importers
   cloudhal import <file> [--replace] [--dry-run] | --revert <snapshot-id> [--dry-run]
                                                           a .cloudhal file into this project (RFC-0039), its site
                                                           id kept; every file is verified before anything is
@@ -163,6 +165,10 @@ const OPERATIONS = `  cloudhal media import-urls [--dry-run] [--include-markdown
                                                           (RFC-0004); revertible
   cloudhal media verify [<assetId>]                       recompute media checksums
   cloudhal media gc [--dry-run]                           delete unreferenced media bytes (> 24 h old)
+  cloudhal gc [--dry-run] [--site <id>] [--remote]        one retention pass now (RFC-0059): unreachable
+                                                          buckets, packs, bundles, bodies and media, as
+                                                          CLOUDHAL_GC sets each phase (on|report|off);
+                                                          --dry-run deletes nothing; prints every skip
   cloudhal media placeholders [--remote] [--all] [--dry-run]
                                                           draw missing image placeholders in local Chrome
   cloudhal analytics status [--remote]                    site analytics: settings, daily totals, budget

@@ -1,5 +1,44 @@
 # @cloudhal/astro-renderer
 
+## 0.16.0
+
+### Minor Changes
+
+- 7e5ee0a: Index packs and entry bodies by hash (RFC-0059 phase 2b, #675). A site whose loaded bodies pass 8 MB (`LAZY_BODY_BYTES`) is served lazily: the snapshot source loads index packs (`index/<siteId>/<packId>.json`, grouped like render packs, with their own Gᵢ in `groups.json`'s `index: {g, bytes}`) holding pages, menus, assets and the other small nodes in full and every entry as an `EntryRecord` (§3's fields always kept, other values up to 200 bytes, about 4 KiB at most, reading minutes and asset refs), and reads an entry's body by hash only for its page, the feeds and queries on fields a record left out (`entryBodies`, `IndexFieldMissingError`, `needsPerson: "index_field_missing"` past 200 reads or 16 MiB). Bodies go through the isolate's one 16 MiB cache, shared with packs and dropped first, and the edge Cache API (at most 2 calls a request). A publish writes index packs past 6 MB (`writePublishPacks`), a missing group is rebuilt from the render packs and written back after the load, and deleting a site deletes `index/<siteId>/`. A source now opens from the snapshot's header and leaves instead of the whole snapshot, resolving loads no bodies, and `search.json` and the locale links read the site node alone (`siteOnly`). `entryReadingMinutes` reads a record's minutes; the starter's `EntryList` uses it. `CLOUDHAL_LAZY_BODIES=always` forces lazy mode in `cloudhal dev` and on the Site Worker.
+  
+  **Theme authors:** on sites past the lazy threshold `entry.body` is not loaded in listings; use `entryReadingMinutes` for reading time on list cards. A theme that counts words in `entry.body` there shows 1 minute. Entry pages and feeds still get the full body. Check a theme with `CLOUDHAL_LAZY_BODIES=always cloudhal dev`.
+- be12c6d: Index scopes per locale (RFC-0059 2b follow-up, #762). A publish past 6 MB now cuts a lazy site's index into scopes: `base` (pages, menus, assets and the other small nodes), `routes` (one row per entry: id, locale, collection, slug, status, translation group, gates and asset refs, plus each translation group's members), one scope per locale with that locale's entry records (unchanged) and the derived gates the writer computed, and on a site with more than one locale a `links` scope (each default-locale entry by its path, with its versions in the other locales, in small groups of about 16 KB). A root pack per snapshot names the site, each scope's packs, the snapshot's coming gate instants and its asset gates; `packsNamedBy(rootPack)` returns the pack keys a root names, for the retention sweep. `groups.json`'s `index` keeps 2b's `{g, bytes}` beside each scope's cut (`index.base`, `index.routes`, `index.links`, `index.locales`).
+  
+  A page loads `base` and its own locale. A translation's derived expiry comes with its record, so a page never reads its originals' locale. Hreflang alternates, entries by id and a menu's links into another locale read one `routes` group each, and a page in another locale reads the `links` groups of the paths it links to (`linkLocalizer`'s new `prepare`, awaited by the locale middleware and the search route through `localizeLinksAsync`). The sitemap and reference conversions read every locale. Each locale's parsed view, and each parsed `routes` and `links` pack, is an entry of the isolate's one 16 MiB cache counted at its estimated heap size (`heapBytes`, `sampledHeapBytes`), so an isolate serving every locale stays bounded; records share the short values they repeat (site id, author, term ids). One edit writes `base`, the root and one group of the edited entry's locale; an original's new date also rewrites its translations' locale groups. A pointer without scope cuts still reads 2b's `v: 1` packs; the next publish past 6 MB writes the scopes, and a missing scope pack is rebuilt from the render packs and written back. New: `ScopedIndex`, `writeScopedIndex`, `packsNamedBy`, `EntryRoute`, `LinkTarget`, `viewCacheKey`, `parsedCacheKey`, `heapBytes`, `sampledHeapBytes`, and the optional `GraphSource.translationGroup` and `localizedLinks`.
+- 829da91: Render packs (RFC-0059 2a, #674). `SnapshotSource` loads a snapshot's bodies from its pack groups through the isolate's pack cache, within the load budget, so a render after an edit fetches only the changed groups. A group whose pack is missing is read node by node, and `persistBundle` then writes only the missing packs. Rows without a tree keep reading their old bundle, else node by node. The loaded kinds moved to `@cloudhal/core-ts`'s `PACK_KINDS`.
+
+### Patch Changes
+
+- Updated dependencies [ae4d57b]
+- Updated dependencies [5fcb093]
+- Updated dependencies [568aa3c]
+- Updated dependencies [7e5ee0a]
+- Updated dependencies [be12c6d]
+- Updated dependencies [6d6d981]
+- Updated dependencies [39578f5]
+- Updated dependencies [7fe4d90]
+- Updated dependencies [70dee03]
+- Updated dependencies [829da91]
+- Updated dependencies [b5d00ff]
+- Updated dependencies [4f9e1dc]
+- Updated dependencies [3229fd7]
+- Updated dependencies [12b6d85]
+- Updated dependencies [9089594]
+- Updated dependencies [eb54d35]
+- Updated dependencies [8caf1b9]
+- Updated dependencies [2321644]
+  - @cloudhal/core-ts@0.16.0
+  - @cloudhal/storage@0.16.0
+  - @cloudhal/comments@0.16.0
+  - @cloudhal/forms@0.16.0
+  - @cloudhal/analytics@0.16.0
+  - @cloudhal/core-contracts@0.16.0
+
 ## 0.15.0
 
 ### Patch Changes
