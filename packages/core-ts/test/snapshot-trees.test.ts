@@ -20,6 +20,7 @@ import {
   type TreeRef,
   treeRefs,
 } from "../src/snapshot-tree.ts";
+import { bucketStatements, leafEntries } from "../src/snapshot-tree-sql.ts";
 
 const agent = { kind: "agent" as const, id: "agt_snaptrees01", name: "trees" };
 
@@ -187,4 +188,40 @@ treesSuite("Cloudflare D1 (Miniflare)", async () => {
 });
 afterAll(async () => {
   await d1?.dispose();
+});
+
+describe("leaf entries (RFC-0059 2a prep, #755)", () => {
+  it("lists every leaf by key without its refs, sub-manifests resolved", async () => {
+    const sql = await BetterSqlite3Driver.open(":memory:");
+    const store = new SiteGraphStore({ sql, blobs: new MemoryBlobStore() });
+    await store.init();
+    // A second level: buckets split above 8 refs.
+    const refs = Array.from({ length: 2000 }, (_, i) => ref(i));
+    const built = await buildTree(refs, undefined, 8);
+    for (const st of bucketStatements("site_leaves00001", built, "2026-12-12T00:00:00.000Z"))
+      await sql.run(st.sql, st.params);
+    const manifest = parseManifest(built.tree);
+    expect(manifest.buckets.some((e) => e[4] === 2)).toBe(true);
+    const entries = await leafEntries(sql, "site_leaves00001", manifest);
+    expect(entries.every((e) => e[4] === 1)).toBe(true);
+    expect(entries.map((e) => e[0])).toEqual([...built.loaded.leaves.keys()].sort());
+    for (const e of entries) {
+      expect(e[1]).toBe(built.loaded.leafHashes.get(e[0]));
+      expect(e[2]).toBe(built.loaded.leaves.get(e[0])?.length);
+    }
+    expect(entries.reduce((n, e) => n + e[2], 0)).toBe(2000);
+
+    // Through the store: a starter site's snapshot, a legacy row, a missing one.
+    const site = await seedStarterSite(store, { name: "Leaves", slug: "leaves" });
+    const snap = await store.createSnapshot(site.id, { actor: agent, reason: "agentMutation" });
+    const leaves = await store.snapshotRefs.leaves(snap.id);
+    if (!Array.isArray(leaves)) throw new Error("no tree");
+    expect(leaves.reduce((n, e) => n + e[2], 0)).toBe(snap.nodes.length);
+    await sql.run(
+      "UPDATE snapshots SET root = NULL, tree = NULL, node_count = NULL, body_bytes = NULL WHERE id = ?",
+      [snap.id],
+    );
+    expect(await store.snapshotRefs.leaves(snap.id)).toBe("legacy");
+    expect(await store.snapshotRefs.leaves("snap_nothere00001")).toBeUndefined();
+  });
 });

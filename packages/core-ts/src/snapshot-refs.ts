@@ -25,8 +25,8 @@ import {
   summaryRow,
   summaryRows,
 } from "./snapshot-serve.ts";
-import { idKey, type TreeRef, toNodeRef, treeRefs } from "./snapshot-tree.ts";
-import { loadTree, storedTree } from "./snapshot-tree-sql.ts";
+import { idKey, type TreeEntry, type TreeRef, toNodeRef, treeRefs } from "./snapshot-tree.ts";
+import { leafEntries, loadTree, storedTree } from "./snapshot-tree-sql.ts";
 import type { SnapshotDiff } from "./store/types.ts";
 import { diffNodeRefs } from "./store/validation.ts";
 
@@ -233,6 +233,16 @@ export class SnapshotRefs {
       (k) => !keys || keys.has(k),
     );
     return treeRefs(tree).filter((r) => (!kinds || kinds.has(r[1])) && (!ids || ids.has(r[0])));
+  }
+
+  /**
+   * The snapshot's leaf buckets `[key, hash, count, bytes, 1]`, in key order, without their refs
+   * (sub-manifests resolved). `legacy` for a row written before trees; undefined when missing.
+   */
+  async leaves(id: string): Promise<TreeEntry[] | "legacy" | undefined> {
+    const stored = await storedTree(this.#sql, id);
+    if (stored?.kind !== "tree") return stored && "legacy";
+    return leafEntries(this.#sql, stored.siteId, stored.manifest);
   }
 
   /**
