@@ -31,25 +31,27 @@ export function PasskeyNotices() {
   // Re-read the browser's memory after a dismissal.
   const [, setTick] = useState(0);
   const userId = me.data?.user.id;
-  const sessionId = me.data?.session.id;
-  if (!on || !passkeys.data || !userId || !sessionId) return null;
+  // The sign-in is told apart by when it began: nothing secret is kept in the browser's storage.
+  const started = me.data?.session.createdAt;
+  const signIn = started ? new Date(started).toISOString() : undefined;
+  if (!on || !passkeys.data || !userId || !signIn) return null;
   const added = passkeys.data.addedSinceLastSignIn;
   const refresh = () => setTick((n) => n + 1);
   let shown: ReactNode = null;
-  if (added.length > 0 && !noticeDismissed(sessionId))
+  if (added.length > 0 && !noticeDismissed(signIn))
     shown = (
       <AddedNotice
         added={added}
         onDismiss={() => {
-          dismissNotice(sessionId);
+          dismissNotice(signIn);
           refresh();
         }}
       />
     );
-  else if (passkeys.data.items.length === 0 && canCreatePasskeys() && promptDue(userId, sessionId))
+  else if (passkeys.data.items.length === 0 && canCreatePasskeys() && promptDue(userId, signIn))
     shown = (
       <AddPrompt
-        onShown={() => markPromptShown(userId, sessionId)}
+        onShown={() => markPromptShown(userId, signIn)}
         onDismiss={() => {
           dismissPrompt(userId);
           refresh();

@@ -97,17 +97,17 @@ function write(key: string, value: string): void {
 
 /**
  * "Add a passkey" is offered once (§3): during the first sign-in this browser shows it to the
- * person, until dismissed. The key holds that session's id, then `-` once dismissed.
+ * person, until dismissed. The key holds when that sign-in began (never a session id or token), then `-` once dismissed.
  */
-export function promptDue(userId: string, sessionId: string): boolean {
+export function promptDue(userId: string, signIn: string): boolean {
   const seen = read(PROMPT_KEY + userId);
-  return seen === null || seen === sessionId;
+  return seen === null || seen === signIn;
 }
-export function markPromptShown(userId: string, sessionId: string): void {
-  if (read(PROMPT_KEY + userId) === null) write(PROMPT_KEY + userId, sessionId);
+export function markPromptShown(userId: string, signIn: string): void {
+  if (read(PROMPT_KEY + userId) === null) write(PROMPT_KEY + userId, signIn);
 }
 export const dismissPrompt = (userId: string) => write(PROMPT_KEY + userId, "-");
 
-/** The "added since your last sign-in" notice is dismissed for this sign-in only (§4). */
-export const noticeDismissed = (sessionId: string) => read(NOTICE_KEY) === sessionId;
-export const dismissNotice = (sessionId: string) => write(NOTICE_KEY, sessionId);
+/** The "added since your last sign-in" notice is dismissed for this sign-in only (§4), by its start. */
+export const noticeDismissed = (signIn: string) => read(NOTICE_KEY) === signIn;
+export const dismissNotice = (signIn: string) => write(NOTICE_KEY, signIn);
