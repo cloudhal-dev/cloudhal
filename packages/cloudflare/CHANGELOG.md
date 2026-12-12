@@ -1,5 +1,52 @@
 # @cloudhal/cloudflare
 
+## 0.16.0
+
+### Minor Changes
+
+- 568aa3c: Media roots from snapshot buckets (RFC-0059 §4.2, phase 3a-A, #763).
+  
+  - **Storage:** migration `0046_bucket_blobs` adds `bucket_blobs (site_id, bucket_hash, asset_id, sha256)`, `snapshot_buckets.blobs` (NULL until a record's rows are recorded) and two partial indexes, on SQLite, D1 and Durable Object SQLite.
+  - **Core:** every snapshot writes the `bucket_blobs` rows of the bucket records it adds, in its own batch, from the asset bodies it already reads. Release apply takes them from the pinned items' blobs and copies unchanged assets' rows from the base bucket by asset id. `backfillBucketBlobs` records the rest (buckets from before the migration, imports, the tree backfill), budgeted and resumable. `collectMediaGarbage` moves to `media-gc.ts` (same API) and also keeps blobs named by `bucket_blobs` or pinned by a release that can still publish: a draft or scheduled release no longer loses a pinned asset's bytes after its node is deleted. Site deletion removes the rows. `snapshot_blobs` is still written.
+  - **Cloudflare:** the admin Worker's `snapshots.blobs` system job, every five minutes at :x4 and :x9. On Workers Free it looks at up to 100 records within 12 statements; on Paid, up to 2,000. Self-host runs it on workerd's cron.
+  - **CLI:** `cloudhal studio` runs the backfill once at start, after the tree backfill.
+- 3456f87: The admin Worker can pin its public origin with `CLOUDHAL_BASE_URL` (#750), the name self-host and `cloudhal studio` already use. When it is set, Better Auth's `baseURL`, the MCP OAuth issuer, the links Studio mails or hands out (password resets, invites) and agents' upload links (RFC-0048) all use it, whatever `Host` a request carries, and the API trusts it as Studio's origin. A malformed value is refused rather than ignored. Without it nothing changes: each request's own origin is used, as on Cloudflare, where that is the routed domain.
+  
+  Self-host (`cloudhal selfhost`) now hands `CLOUDHAL_BASE_URL` to the admin Worker as a text binding when it is set; before, the admin Worker never saw it and took its origin from each request. Anyone who could reach the published port could then send a forged `Host` and get a password reset mailed with a link to their own site, the token in it. `CLOUDHAL_BASE_URL` must now be an http or https origin without a path (a trailing slash is dropped), and `start` notes when it is unset. Durable Object keys and every other line of the generated config are unchanged.
+
+### Patch Changes
+
+- Updated dependencies [ae4d57b]
+- Updated dependencies [5fcb093]
+- Updated dependencies [568aa3c]
+- Updated dependencies [7e5ee0a]
+- Updated dependencies [be12c6d]
+- Updated dependencies [251e132]
+- Updated dependencies [6d6d981]
+- Updated dependencies [f0e06b5]
+- Updated dependencies [39578f5]
+- Updated dependencies [7fe4d90]
+- Updated dependencies [70dee03]
+- Updated dependencies [829da91]
+- Updated dependencies [b5d00ff]
+- Updated dependencies [4f9e1dc]
+- Updated dependencies [3229fd7]
+- Updated dependencies [12b6d85]
+- Updated dependencies [9089594]
+- Updated dependencies [eb54d35]
+- Updated dependencies [8caf1b9]
+- Updated dependencies [2321644]
+  - @cloudhal/core-ts@0.16.0
+  - @cloudhal/api@0.16.0
+  - @cloudhal/storage@0.16.0
+  - @cloudhal/mcp-server@0.16.0
+  - @cloudhal/schedules@0.16.0
+  - @cloudhal/comments@0.16.0
+  - @cloudhal/forms@0.16.0
+  - @cloudhal/agent-runtime@0.16.0
+  - @cloudhal/analytics@0.16.0
+  - @cloudhal/core-contracts@0.16.0
+
 ## 0.15.0
 
 ### Minor Changes
