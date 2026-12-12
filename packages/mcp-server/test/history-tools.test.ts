@@ -98,6 +98,24 @@ describe("history tools (RFC-0059 §1.6)", () => {
     expect(after.entries.map((e) => e.change)).toEqual(["changed", "changed", "added"]);
   });
 
+  it("brings back content only: status, author and the corrections stay as they are now", async () => {
+    const one = await snap();
+    const first = hashIn(one, entry.id);
+    const now = await store.updateContentEntry({
+      ...entry,
+      title: "Archived",
+      status: "archived",
+      summary: "Now with a summary",
+    });
+    await snap();
+    const res = await call("revert_node", { siteId, nodeId: entry.id, hash: first, rev: now.rev });
+    const out = (res.result as { entry: ContentEntry }).entry;
+    expect(out.title).toBe("First title");
+    expect(out.summary).toBeUndefined();
+    expect(out.status).toBe("archived");
+    expect(out.author).toEqual(now.author);
+  });
+
   it("restores a page", async () => {
     const page = (await store.listPages(siteId))[0] as Page;
     const one = await snap();

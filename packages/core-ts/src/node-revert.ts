@@ -2,7 +2,8 @@
  * RFC-0059 §1.6: what `revert_node` (MCP) and `POST /api/sites/:siteId/nodes/:nodeId/revert` write.
  * A page or an article goes back to a body its history holds, written to the working copy through
  * the normal writer by the caller (CAS on `rev`, policy, catalog checks, a snapshot). It is
- * `git checkout <sha> -- <file>`, never a history rewrite: every snapshot stays as it was.
+ * `git checkout <sha> -- <file>`, never a history rewrite: every snapshot stays as it was. Only the
+ * content comes back: status, dates, gates, authorship and the corrections log stay (`KEEP`).
  *
  * This module only finds and reads the version; each caller maps a refusal onto its own errors
  * (`invalid` → MCP `invalid` / REST 422, `not_found` → MCP `not_found` / REST 404) and runs its
@@ -21,6 +22,36 @@ const HASH = /^[0-9a-f]{64}$/;
 
 export function isNodeHash(value: unknown): value is string {
   return typeof value === "string" && value.length === 64 && HASH.test(value);
+}
+
+/**
+ * Fields a revert keeps from the working copy: the node's lifecycle and identity, not its content.
+ * A revert brings back what a version said (title, body, sections, slug or path, terms, fields, SEO),
+ * never its workflow state: status changes, publishing dates, gates, authorship, the corrections
+ * log (append-only once live) and translation links go through their own writes and checks.
+ */
+const KEEP = {
+  contentEntry: [
+    "status",
+    "publishedAt",
+    "availability",
+    "author",
+    "corrections",
+    "translation",
+    "locale",
+    "collection",
+  ],
+  page: ["status", "availability", "translation", "locale"],
+} as const satisfies { contentEntry: (keyof ContentEntry)[]; page: (keyof Page)[] };
+
+/** `body` with the kept fields as `current` has them (absent there: absent here too). */
+function keepLifecycle<T extends object>(body: T, current: T, keys: readonly (keyof T)[]): T {
+  const out = { ...body };
+  for (const key of keys) {
+    if (key in current) out[key] = current[key];
+    else delete out[key];
+  }
+  return out;
 }
 
 /** The node as it is now and the version to write back, `rev` set to the caller's for the CAS. */
@@ -87,7 +118,11 @@ export async function revertTarget(
       ]);
       if (!current || current.siteId !== siteId || body.siteId !== siteId || body.id !== nodeId)
         return refuse("not_found", `article ${nodeId} not found`);
-      return { kind: "contentEntry", current, body: { ...body, rev } };
+      return {
+        kind: "contentEntry",
+        current,
+        body: { ...keepLifecycle(body, current, KEEP.contentEntry), rev },
+      };
     }
     const [current, body] = await Promise.all([
       store.getPage(nodeId),
@@ -95,7 +130,7 @@ export async function revertTarget(
     ]);
     if (!current || current.siteId !== siteId || body.siteId !== siteId || body.id !== nodeId)
       return refuse("not_found", `page ${nodeId} not found`);
-    return { kind: "page", current, body: { ...body, rev } };
+    return { kind: "page", current, body: { ...keepLifecycle(body, current, KEEP.page), rev } };
   } catch (e) {
     if (e instanceof NotFoundError)
       return refuse("not_found", `the body ${hash} is no longer stored`);

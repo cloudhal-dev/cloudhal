@@ -197,7 +197,7 @@ const revertNodeTool: ToolDefinition = {
   name: "revert_node",
   title: "Restore an earlier version of a page or article",
   description:
-    "Restore one page or article to its content at `hash` (from node_history: an `added` or `changed` entry) as a new draft version: the body is written back to the working copy like an edit (current `rev` required, same checks), and a snapshot follows. Nothing is deleted: every snapshot keeps every version, so a revert can itself be reverted. Restoring deleted nodes and other kinds is not supported. Goes live with the next publish.",
+    "Restore one page or article to its content at `hash` (from node_history: an `added` or `changed` entry) as a new draft version: its content (title, body or sections, slug or path, terms, fields, SEO) is written back to the working copy like an edit (current `rev` required, same checks), while its status, dates, gates, author and corrections stay as they are now; a snapshot follows. Nothing is deleted: every snapshot keeps every version, so a revert can itself be reverted. Restoring deleted nodes and other kinds is not supported. Goes live with the next publish.",
   inputSchema: obj(
     {
       siteId: id,
