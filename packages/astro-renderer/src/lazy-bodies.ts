@@ -19,6 +19,8 @@ import type { FieldEntryQuery } from "./entry-query.ts";
 import { IndexFieldMissingError, queriedFields, recordOf, recordsMissing } from "./lazy-entries.ts";
 
 export interface FullEntriesOptions {
+  /** The snapshot's site: bodies are read by its key and the global one (RFC-0059 §4.3). */
+  readonly siteId: string;
   readonly reads?: BodyReads | undefined;
   /** Used for a single body only, at most two calls a request (`EDGE_CALLS_PER_REQUEST`). */
   readonly edge?: EdgeBodyCache | undefined;
@@ -30,7 +32,7 @@ export interface FullEntriesOptions {
 export async function fullEntries(
   blobs: BlobStore,
   entries: readonly ContentEntry[],
-  options: FullEntriesOptions = {},
+  options: FullEntriesOptions,
 ): Promise<ContentEntry[]> {
   const hashes = entries.flatMap((e) => {
     const meta = recordOf(e);
@@ -60,15 +62,21 @@ export interface QueryBodies {
 export async function queryBodies(
   blobs: BlobStore,
   q: FieldEntryQuery,
-  input: { candidates: readonly ContentEntry[]; published: readonly ContentEntry[] },
+  input: {
+    siteId: string;
+    candidates: readonly ContentEntry[];
+    published: readonly ContentEntry[];
+  },
 ): Promise<QueryBodies> {
+  const { siteId, candidates, published } = input;
   const fields = queriedFields(q);
-  const need = recordsMissing([...input.candidates, ...input.published], fields);
-  if (need.length === 0) return { ...input, upgraded: [] };
+  const need = recordsMissing([...candidates, ...published], fields);
+  if (need.length === 0) return { candidates, published, upgraded: [] };
   const unique = [...new Map(need.map((e) => [e.id, e])).values()];
   let full: ContentEntry[];
   try {
     full = await fullEntries(blobs, unique, {
+      siteId,
       reads: bodyReads(),
       maxBytes: BODY_CACHE_BYTES,
       maxBlobReads: BODY_READS_PER_REQUEST,

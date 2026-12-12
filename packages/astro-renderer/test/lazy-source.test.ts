@@ -9,6 +9,8 @@
 import type { ContentEntry, Site } from "@cloudhal/core-contracts";
 import {
   BODY_READS_PER_REQUEST,
+  globalBodyKey,
+  nodeBodyKey,
   packCache,
   SiteGraphStore,
   seedStarterSite,
@@ -64,6 +66,8 @@ async function published(resolver: SiteResolver) {
   if (r.kind !== "published") throw new Error(r.kind);
   return r.source;
 }
+
+const SITE_ID = "site_lazysrc0001";
 
 describe("lazy snapshot source (RFC-0059 2b)", () => {
   beforeEach(() => packCache.clear());
@@ -149,13 +153,18 @@ describe("queries on fields the index left out (RFC-0059 decision 4)", () => {
   it("reads the bodies of records that left a queried field out", async () => {
     const { blobs, entries } = await records(3);
     const q = { collection: "posts", where: [{ field: "long", op: "set" as const }] };
-    const read = await queryBodies(blobs, q, { candidates: entries, published: [] });
+    const read = await queryBodies(blobs, q, {
+      siteId: SITE_ID,
+      candidates: entries,
+      published: [],
+    });
     expect(read.upgraded).toHaveLength(3);
     expect(read.candidates.map((e) => e.fields.long)).toEqual([long, long, long]);
     const untouched = await queryBodies(
       blobs,
       { collection: "posts" },
       {
+        siteId: SITE_ID,
         candidates: entries,
         published: [],
       },
@@ -163,12 +172,31 @@ describe("queries on fields the index left out (RFC-0059 decision 4)", () => {
     expect(untouched.upgraded).toEqual([]);
   });
 
+  it("finds bodies stored only under the site's key (RFC-0059 §4.3)", async () => {
+    const { blobs, entries } = await records(2);
+    for (const e of entries) {
+      const hash = recordOf(e)?.hash as string;
+      const bytes = await blobs.get(globalBodyKey(hash));
+      await blobs.put(nodeBodyKey(SITE_ID, hash), bytes as Uint8Array);
+      await blobs.delete(globalBodyKey(hash));
+    }
+    const q = { collection: "posts", where: [{ field: "long", op: "set" as const }] };
+    const read = await queryBodies(blobs, q, {
+      siteId: SITE_ID,
+      candidates: entries,
+      published: [],
+    });
+    expect(read.candidates.map((e) => e.fields.long)).toEqual([long, long]);
+  });
+
   it("answers needsPerson: index_field_missing past the request's read allowance", async () => {
     const { blobs, entries } = await records(BODY_READS_PER_REQUEST + 1);
     const q = { collection: "posts", orderBy: { field: "long", direction: "asc" as const } };
-    const error = await queryBodies(blobs, q, { candidates: entries, published: [] }).catch(
-      (e: unknown) => e,
-    );
+    const error = await queryBodies(blobs, q, {
+      siteId: SITE_ID,
+      candidates: entries,
+      published: [],
+    }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(IndexFieldMissingError);
     expect((error as IndexFieldMissingError).needsPerson).toBe("index_field_missing");
     expect((error as IndexFieldMissingError).fields).toEqual(["fields.long"]);
