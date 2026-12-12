@@ -15361,6 +15361,129 @@
   "readers.listColumn.notTop": {
     "en": "Not among the {count} most read in the last 30 days"
   },
+  "runReview.crumb": {
+    "en": "Run review"
+  },
+  "runReview.title": {
+    "en": "Review: {label}"
+  },
+  "runReview.titleId": {
+    "en": "Review run {id}"
+  },
+  "runReview.who": {
+    "en": "{agent} for {principal} · {mode}"
+  },
+  "runReview.whoMode": {
+    "en": "{agent} · {mode}"
+  },
+  "runReview.description": {
+    "en": "What this run changed in articles while people were working on them, block by block. Tick the changes to accept; what you leave unticked is rejected. Each article is decided once."
+  },
+  "runReview.offTitle": {
+    "en": "Run review is off"
+  },
+  "runReview.offDescription": {
+    "en": "Reviewing a run block by block needs the site's Live presence setting at Presence and coordination or above. An Administrator changes it in Site settings."
+  },
+  "runReview.truncatedTitle": {
+    "en": "Some child runs are left out"
+  },
+  "runReview.truncated": {
+    "en": "One review covers a run and its child runs 4 levels down, 200 runs at most. Changes from the runs left out are not shown here."
+  },
+  "runReview.emptyTitle": {
+    "en": "Nothing to review"
+  },
+  "runReview.emptyDescription": {
+    "en": "This run has no open changes to article bodies. Changes it made where nobody was working are already in the drafts."
+  },
+  "runReview.summary.title": {
+    "en": "Articles"
+  },
+  "runReview.summary.article": {
+    "en": "Article"
+  },
+  "runReview.summary.changes": {
+    "en": "Changes"
+  },
+  "runReview.summary.choice": {
+    "en": "Your choice"
+  },
+  "runReview.summary.result": {
+    "en": "Result"
+  },
+  "runReview.summary.count": {
+    "en": "{count, plural, one {# change} other {# changes}}"
+  },
+  "runReview.summary.pick": {
+    "en": "{count, plural, =0 {Reject} one {Accept # of {total}} other {Accept # of {total}}}"
+  },
+  "runReview.summary.notDecided": {
+    "en": "Open"
+  },
+  "runReview.untitled": {
+    "en": "Untitled article"
+  },
+  "runReview.acceptAll": {
+    "en": "Accept all"
+  },
+  "runReview.acceptNone": {
+    "en": "Accept none"
+  },
+  "runReview.ticked": {
+    "en": "{count} of {total} ticked"
+  },
+  "runReview.open": {
+    "en": "Open in editor"
+  },
+  "runReview.openLabel": {
+    "en": "Open {article} in the editor at this block"
+  },
+  "runReview.openArticle": {
+    "en": "Open {article} in the editor"
+  },
+  "runReview.problem": {
+    "en": "None of this run's changes applies to the article any more. Applying rejects them; ask the agent again if you still want them."
+  },
+  "runReview.failedGroups": {
+    "en": "This article's changes could not be read."
+  },
+  "runReview.change": {
+    "en": "{change, select, added {New block} deleted {Deleted block} moved {Moved block} edited {Edited block} other {Edited block}}"
+  },
+  "runReview.stale": {
+    "en": "No longer applies"
+  },
+  "runReview.staleWhy": {
+    "en": "{reason, select, changed {Someone changed this block after the agent read it.} gone {This block is no longer in the article.} invalid {This change would not read as written now.} other {This change would not read as written now.}}"
+  },
+  "runReview.result": {
+    "en": "{result, select, accepted {Accepted} partial {Partly accepted} rejected {Rejected} failed {Not decided} other {Not decided}}"
+  },
+  "runReview.applyTitle": {
+    "en": "Decide"
+  },
+  "runReview.applyDescription": {
+    "en": "Ticked changes are accepted into each article's draft and the rest rejected, one decision per article. Publishing is separate: if you started this run, another person who may publish approves it."
+  },
+  "runReview.apply": {
+    "en": "{count, plural, =0 {Reject all} one {Accept # of {total}} other {Accept # of {total}}}"
+  },
+  "runReview.applied": {
+    "en": "{count, plural, one {# article decided} other {# articles decided}}"
+  },
+  "runReview.notApplied": {
+    "en": "{count, plural, one {# article was not decided} other {# articles were not decided}}"
+  },
+  "runReview.grew": {
+    "en": "The run added changes while you were reviewing. They are shown now, ticked: check them and apply again."
+  },
+  "runReview.link": {
+    "en": "Review run"
+  },
+  "runReview.linkLabel": {
+    "en": "Review {label} block by block"
+  },
   "scheduleSettings.title": {
     "en": "Schedules"
   },
