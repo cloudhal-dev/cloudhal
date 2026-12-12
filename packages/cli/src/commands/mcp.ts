@@ -127,7 +127,7 @@ export async function mcp(options: McpOptions): Promise<{ stop(): Promise<void> 
       mode: options.mode ?? DEFAULT_AGENT_MODE,
       local: true,
     },
-    audit: new AuditLog(local.sql),
+    audit: new AuditLog(local.sql, { channel: "mcp" }), // RFC-0061 §2: `cloudhal mcp` is an MCP server
     skills,
     previewBaseUrl: options.previewUrl,
     // fetch_asset_url resolves, checks and pins every address on Node (RFC-0004 §5.7).

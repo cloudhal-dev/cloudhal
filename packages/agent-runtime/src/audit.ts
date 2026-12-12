@@ -1,14 +1,22 @@
-import type { Actor, LiveNodeKind } from "@cloudhal/core-contracts";
+import type { Actor, AuditChannel, LiveNodeKind } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
 import type { AutoCheck } from "./modes.ts";
 import type { ApprovalCause } from "./policy.ts";
 
+export type { AuditChannel };
+
 /**
- * How a call came in (RFC-0056's proposed column, planned by RFC-0058): Studio (a person's session),
- * the REST API with a key, an MCP client, an automation run, or the `cloudhal` CLI.
+ * How a call came in (RFC-0061, the contract's `AuditChannel`): Studio (a person's session), the REST
+ * API with a key, an MCP client, a scheduled run, or the `cloudhal` CLI. The runtime list of the
+ * contract's enum; `test/audit.test.ts` fails when the two differ.
  */
-export const AUDIT_CHANNELS = ["studio", "rest", "mcp", "schedule", "cli"] as const;
-export type AuditChannel = (typeof AUDIT_CHANNELS)[number];
+export const AUDIT_CHANNELS = [
+  "studio",
+  "rest",
+  "mcp",
+  "schedule",
+  "cli",
+] as const satisfies readonly AuditChannel[];
 
 /** RFC-0058: the node a row is about, by the kinds a live room serves. */
 export interface AuditNode {

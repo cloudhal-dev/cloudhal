@@ -119,6 +119,69 @@ impl<'de> ::serde::Deserialize<'de> for ActorName {
             })
     }
 }
+#[doc = "How a write reached the server, as the server saw it (RFC-0061): a person's session, the REST API with a key, an MCP client, a scheduled run, or the deployment token. Never client-supplied."]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum AuditChannel {
+    #[serde(rename = "studio")]
+    Studio,
+    #[serde(rename = "rest")]
+    Rest,
+    #[serde(rename = "mcp")]
+    Mcp,
+    #[serde(rename = "schedule")]
+    Schedule,
+    #[serde(rename = "cli")]
+    Cli,
+}
+impl ::std::fmt::Display for AuditChannel {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Studio => f.write_str("studio"),
+            Self::Rest => f.write_str("rest"),
+            Self::Mcp => f.write_str("mcp"),
+            Self::Schedule => f.write_str("schedule"),
+            Self::Cli => f.write_str("cli"),
+        }
+    }
+}
+impl ::std::str::FromStr for AuditChannel {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "studio" => Ok(Self::Studio),
+            "rest" => Ok(Self::Rest),
+            "mcp" => Ok(Self::Mcp),
+            "schedule" => Ok(Self::Schedule),
+            "cli" => Ok(Self::Cli),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for AuditChannel {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for AuditChannel {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
 #[doc = "Prefixed, URL-safe identifier, e.g. site_01HZX8K3Q9. The prefix names the entity kind; agents and the MCP server pass these as opaque handles."]
 #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[serde(transparent)]

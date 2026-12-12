@@ -195,7 +195,8 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
     ...(options.noAuth ? { allowedHosts: ["localhost", "127.0.0.1", "[::1]"] } : {}),
     mcp: {
       stateKey: crypto.getRandomValues(new Uint8Array(32)),
-      audit: new AuditLog(local.sql),
+      // RFC-0061 §2: MCP rows are `mcp`; each REST request's log names its own channel.
+      audit: new AuditLog(local.sql, { channel: "mcp" }),
       approvals: new ApprovalStore(local.sql),
       skills: skillsDir ? await loadSkills(skillsDir) : [],
       media: { fetchTransport: nodeTransport(), ...(await readAgentUploads(options.projectDir)) },

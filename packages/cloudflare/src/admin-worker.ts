@@ -599,7 +599,7 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
         ...liveDeps(env),
         mcp: {
           stateKey: required(env, "MCP_STATE_KEY"),
-          audit,
+          audit: audit.withChannel("mcp"), // RFC-0061 §2; REST requests name their own
           skills,
           previewSecret: env.CLOUDHAL_PREVIEW_SECRET,
           approvals,

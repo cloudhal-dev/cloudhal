@@ -928,3 +928,7 @@ export interface LiveProposalFiledNotice {
   proposalId: Id;
   by: LiveActor;
 }
+/**
+ * How a write reached the server, as the server saw it (RFC-0061): a person's session, the REST API with a key, an MCP client, a scheduled run, or the deployment token. Never client-supplied.
+ */
+export type AuditChannel = "studio" | "rest" | "mcp" | "schedule" | "cli";

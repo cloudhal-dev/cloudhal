@@ -1,7 +1,8 @@
+import { LiveFrameSchema } from "@cloudhal/core-contracts";
 import { migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
-import { AuditLog } from "../src/audit.ts";
+import { AUDIT_CHANNELS, AuditLog } from "../src/audit.ts";
 
 describe("AuditLog", () => {
   it("records and lists decisions newest first", async () => {
@@ -73,5 +74,11 @@ describe("AuditLog", () => {
     expect(text).toContain("channel");
     expect(params.at(-1)).toBe("rest");
     await sql.close();
+  });
+});
+
+describe("AUDIT_CHANNELS", () => {
+  it("lists exactly the contract's AuditChannel enum, in order (RFC-0061 §4)", () => {
+    expect([...AUDIT_CHANNELS]).toEqual(LiveFrameSchema.$defs.AuditChannel.enum);
   });
 });
