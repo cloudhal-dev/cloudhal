@@ -19,6 +19,7 @@ pnpm changeset                    # add a release note for a published package
 pnpm demo:archive                 # regenerate the starter demo archive (RFC-0039; --check runs in pnpm check)
 node scripts/catalog-docs.ts [--check]  # RFC-0054 §8: packages/core-ts/docs/catalog/ and the skill's components.md from the specs (--check runs in pnpm check)
 node scripts/prompt-budget.ts [--update]  # RFC-0054 §2: the catalog prompt's tier sizes; --update rewrites packages/core-ts/prompt-budget.json (a reviewed edit; prompt-budget.test.ts fails on growth)
+node scripts/admin-bundle-size.ts [--update]  # #803: the admin Worker's gzip bundle against packages/cloudflare/admin-bundle-budget.json (CI job admin-bundle; --update is a reviewed edit)
 pnpm platform:css                 # recompile astro-renderer's platform.css from src/styles/platform/*.css (RFC-0050; --check runs in pnpm check)
 node scripts/runtime-modules.ts [--update|--check]  # build astro-renderer's runtime-src/*.ts into src/client-modules (RFC-0052 §7; --update bumps a changed module; --check runs in pnpm check)
 node scripts/a11y-patterns.ts      # RFC-0052 §8's Chrome tier: APG keyboard patterns on the gallery, LTR/RTL × light/dark, SITE_CSP (CI only, job a11y-chrome)
