@@ -4,11 +4,12 @@
  * overtook are named, a proposal is accepted whole or part by part ("Accept 2 of 3"), rejected,
  * previewed with the chosen parts, waits for unsaved changes, words the server's refusal (and
  * `proposal_decided`, #626, with the list asked again), and the list follows the room (`changed`,
- * and #627's `notice {code: "proposal_filed"}`, with a 60 s poll behind it).
+ * and #627's `notice {code: "proposal_filed"}`, with a 60 s poll behind it). A run's proposal links
+ * to the run review (E9).
  */
 import type { LiveFrame, LivePresence, Page } from "@cloudhal/core-contracts";
 import { TooltipProvider } from "@cloudhal/ui";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { PageProposalsCard } from "../src/components/page-proposals/PageProposalsCard.tsx";
 import { ProposalMarks } from "../src/components/page-proposals/ProposalMarks.tsx";
@@ -206,6 +207,10 @@ it("marks each part in place with the agent's chip and names what no longer appl
   const branch = panel("pp_branch");
   expect(branch.textContent).toContain("Claude for Ada · Auto");
   expect(branch.textContent).toContain("Whole run");
+  // The run's badge links to its review (RFC-0058 E9); a proposal outside a run has none.
+  expect(
+    within(branch).getByRole("link", { name: "Review run_launch01 block by block" }),
+  ).toHaveAttribute("href", "/sites/site_1/runs/run_launch01/review");
   // Parts that apply are choices; the overtaken one is named, not hidden.
   expect(screen.getByRole("checkbox", { name: "Change the Hero section" })).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Add Text in Generated UI" })).toBeChecked();
@@ -213,6 +218,7 @@ it("marks each part in place with the agent's chip and names what no longer appl
   expect(branch.textContent).toContain("so they are left out: a new section.");
   // A proposal nothing of which applies can only be rejected.
   const old = panel("pp_old");
+  expect(within(old).queryByRole("link", { name: /^Review / })).toBeNull();
   expect(old.textContent).toContain("Out of date");
   const acceptOld = [...old.querySelectorAll("button")].find((b) => b.textContent === "Accept all");
   expect(acceptOld).toBeDisabled();

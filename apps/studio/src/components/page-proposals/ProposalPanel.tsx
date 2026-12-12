@@ -2,7 +2,9 @@
  * One page proposal in the proposals card (RFC-0058 §6, phase C6b, DESIGN.md §2an): the agent's
  * chip (who, for whom, mode, run), how the room filed it, its parts as a `Checkbox.Group` (each
  * with its change), the parts that no longer apply named below, the result in the preview column,
- * and Reject and Accept ("Accept all", or "Accept 2 of 3": unticked parts are rejected).
+ * and Reject and Accept ("Accept all", or "Accept 2 of 3": unticked parts are rejected). A run's
+ * proposal links from its run badge to the run review (RFC-0058 E9), where the whole run is decided
+ * part by part.
  */
 import { Badge, Button, Checkbox, InsetPanel, PresenceChip, Text, Tooltip } from "@cloudhal/ui";
 import { Eye, EyeSlash } from "@phosphor-icons/react";
@@ -11,6 +13,8 @@ import { listOf, useT } from "../../i18n/index.tsx";
 import type { PageProposalItem } from "../../lib/api.ts";
 import type { ProposalMark } from "../../lib/page-proposal-marks.ts";
 import { RelativeTime } from "../RelativeTime.tsx";
+import { ReviewRunLink } from "../run-review/ReviewRunLink.tsx";
+import type { ProposalAgent } from "./agent.ts";
 import type { MarkContext } from "./ProposalMarks.tsx";
 import type { ProposalPreviewing } from "./usePageProposals.ts";
 
@@ -70,22 +74,7 @@ export function ProposalPanel({
     <div data-page-proposal={proposal.id}>
       <InsetPanel>
         <div className="grid min-w-0 gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {agent && <PresenceChip member={agent.member} size="sm" />}
-            <Text bold size="sm" as="span">
-              {agent?.who ?? proposal.actor.name ?? proposal.actor.id}
-            </Text>
-            {agent?.run && <Badge variant="secondary">{agent.run}</Badge>}
-            <Tooltip content={t("pageProposals.landingHint", { landing: proposal.landing })}>
-              <span className="inline-flex">
-                <Badge variant="outline">
-                  {t("pageProposals.landing", { landing: proposal.landing })}
-                </Badge>
-              </span>
-            </Tooltip>
-            <RelativeTime iso={proposal.createdAt} />
-            {none && <Badge variant="warning">{t("pageProposals.outOfDate")}</Badge>}
-          </div>
+          <ProposalHeader item={item} agent={agent} none={none} />
           {none ? (
             <Text variant="secondary" size="sm">
               {t("pageProposals.outOfDateHint")}
@@ -175,6 +164,44 @@ export function ProposalPanel({
           )}
         </div>
       </InsetPanel>
+    </div>
+  );
+}
+
+/**
+ * Who filed the proposal, its run (linked to the run review, E9), how it landed, when, and whether
+ * it is out of date.
+ */
+function ProposalHeader({
+  item,
+  agent,
+  none,
+}: {
+  item: PageProposalItem;
+  agent: ProposalAgent | undefined;
+  none: boolean;
+}) {
+  const t = useT("pageProposals");
+  const { proposal } = item;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {agent && <PresenceChip member={agent.member} size="sm" />}
+      <Text bold size="sm" as="span">
+        {agent?.who ?? proposal.actor.name ?? proposal.actor.id}
+      </Text>
+      {agent?.run && <Badge variant="secondary">{agent.run}</Badge>}
+      {proposal.runId && (
+        <ReviewRunLink siteId={proposal.siteId} runId={proposal.runId} label={proposal.runId} />
+      )}
+      <Tooltip content={t("pageProposals.landingHint", { landing: proposal.landing })}>
+        <span className="inline-flex">
+          <Badge variant="outline">
+            {t("pageProposals.landing", { landing: proposal.landing })}
+          </Badge>
+        </span>
+      </Tooltip>
+      <RelativeTime iso={proposal.createdAt} />
+      {none && <Badge variant="warning">{t("pageProposals.outOfDate")}</Badge>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 /**
  * English `runReview.*`, a lazy message namespace (`../namespaces.ts`, DESIGN.md §1): the run
- * review for article bodies (RFC-0058 E8, DESIGN.md §2as) and the "Review run" links to it in the
- * editors. Loaded with the review and with the article, page and Build editors. The source of
+ * review for article bodies and pages (RFC-0058 E8–E9, DESIGN.md §2as) and the "Review run" links
+ * to it in the editors. Loaded with the review and with the article, page and Build editors. The source of
  * truth for its keys; every other `runReview.<locale>.ts` is typed against it.
  */
 export const messages = {
@@ -12,7 +12,7 @@ export const messages = {
     who: "{agent} for {principal} · {mode}",
     whoMode: "{agent} · {mode}",
     description:
-      "What this run changed in articles while people were working on them, block by block. Tick the changes to accept; what you leave unticked is rejected. Each article is decided once.",
+      "What this run changed in articles and pages while people were working on them, part by part. Tick the changes to accept; what you leave unticked is rejected. Each article and page is decided once.",
     offTitle: "Run review is off",
     offDescription:
       "Reviewing a run block by block needs the site's Live presence setting at Presence and coordination or above. An Administrator changes it in Site settings.",
@@ -21,10 +21,12 @@ export const messages = {
       "One review covers a run and its child runs 4 levels down, 200 runs at most. Changes from the runs left out are not shown here.",
     emptyTitle: "Nothing to review",
     emptyDescription:
-      "This run has no open changes to article bodies. Changes it made where nobody was working are already in the drafts.",
+      "This run has no open changes to article bodies or pages. Changes it made where nobody was working are already in the drafts.",
     summary: {
-      title: "Articles",
-      article: "Article",
+      title:
+        "{what, select, articles {Articles} pages {Pages} both {Articles and pages} other {Articles and pages}}",
+      article:
+        "{what, select, articles {Article} pages {Page} both {Article or page} other {Article or page}}",
       changes: "Changes",
       choice: "Your choice",
       result: "Result",
@@ -51,13 +53,33 @@ export const messages = {
       "{result, select, accepted {Accepted} partial {Partly accepted} rejected {Rejected} failed {Not decided} other {Not decided}}",
     applyTitle: "Decide",
     applyDescription:
-      "Ticked changes are accepted into each article's draft and the rest rejected, one decision per article. Publishing is separate: if you started this run, another person who may publish approves it.",
+      "Ticked changes are accepted into each article's or page's draft and the rest rejected, one decision for each. Publishing is separate: if you started this run, another person who may publish approves it.",
     apply: "{count, plural, =0 {Reject all} one {Accept # of {total}} other {Accept # of {total}}}",
-    applied: "{count, plural, one {# article decided} other {# articles decided}}",
+    applied:
+      "{what, select, articles {{count, plural, one {# article decided} other {# articles decided}}} pages {{count, plural, one {# page decided} other {# pages decided}}} both {{count, plural, one {# article or page decided} other {# articles and pages decided}}} other {{count, plural, one {# article or page decided} other {# articles and pages decided}}}}",
     notApplied:
-      "{count, plural, one {# article was not decided} other {# articles were not decided}}",
+      "{what, select, articles {{count, plural, one {# article was not decided} other {# articles were not decided}}} pages {{count, plural, one {# page was not decided} other {# pages were not decided}}} both {{count, plural, one {# article or page was not decided} other {# articles and pages were not decided}}} other {{count, plural, one {# article or page was not decided} other {# articles and pages were not decided}}}}",
     grew: "The run added changes while you were reviewing. They are shown now, ticked: check them and apply again.",
     link: "Review run",
     linkLabel: "Review {label} block by block",
+    /** E9: a page's card in the review. */
+    page: {
+      untitled: "Untitled page",
+      staleWhy: "Someone changed this part of the page after the agent read it.",
+      formKept: "Form kept",
+      formWhy:
+        "This part adds or changes a reader form, which your role can't do. It stays as it is.",
+      formsKept:
+        "Parts that add or change reader forms are kept as they are and rejected with the rest: an Editor or above can accept them.",
+      problem:
+        "None of this run's changes applies to the page any more. Applying rejects them; ask the agent again if you still want them.",
+      failed: "This page's changes could not be read.",
+      openLabel: "Open {page} in the editor",
+      preview: "Preview result",
+      previewLabel: "Preview {page} with the ticked changes",
+      previewTitle: "Result: {page}",
+      previewDescription:
+        "The page as the ticked changes would make it now. Nothing is written until you apply.",
+    },
   },
 } as const;

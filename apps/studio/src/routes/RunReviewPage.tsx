@@ -1,27 +1,34 @@
 /**
- * Site › Approvals › Run review (RFC-0058 E8, DESIGN.md §2as): a run's branches on article bodies,
- * its child runs' included, reviewed block by block and decided once per article. On from the
- * `coordination` level; below it the page says the review is off. The header names the run, its
- * agent, whom it acts for and its mode; then the overview (a `Table`, or `SectionEmpty` when
- * nothing waits), one card per article, and the "Decide" card that applies every choice.
+ * Site › Approvals › Run review (RFC-0058 E8–E9, DESIGN.md §2as): a run's branches on article
+ * bodies and its page proposals, its child runs' included, reviewed block by block or part by part
+ * and decided once per article and per page. On from the `coordination` level; below it the page
+ * says the review is off. The header names the run, its agent, whom it acts for and its mode; then
+ * the overview (a `Table`, or `SectionEmpty` when nothing waits), one card per article, one per
+ * page (with its result in a dialog), and the "Decide" card that applies every choice.
  */
 import { Banner, PageLayout, SectionCard, SectionEmpty, SkeletonLine, Table } from "@cloudhal/ui";
 import { CheckCircle, Info, ListChecks, Warning } from "@phosphor-icons/react";
 import { useParams } from "@tanstack/react-router";
+import { useState } from "react";
 import { SiteCrumbs } from "../components/Crumbs.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { ArticleReview } from "../components/run-review/ArticleReview.tsx";
 import {
+  PagePreviewDialog,
+  type PagePreviewing,
+} from "../components/run-review/PagePreviewDialog.tsx";
+import { PageReview, useReviewMarks } from "../components/run-review/PageReview.tsx";
+import {
   type ReviewRow,
   RunReviewApply,
-  reviewRows,
   SummaryRow,
 } from "../components/run-review/RunReviewSummary.tsx";
+import { announceApply, reviewTotals, type What } from "../components/run-review/review-model.ts";
 import { type RunHeader, reviewGate, runHeader } from "../components/run-review/run-header.ts";
+import { usePageReview } from "../components/run-review/usePageReview.ts";
 import { useRunReview } from "../components/run-review/useRunReview.ts";
 import { useToast } from "../components/Toast.ts";
 import { type TFunction, useT } from "../i18n/index.tsx";
-import { countOf } from "../lib/run-review.ts";
 import { useLobby } from "../lib/use-live.ts";
 
 type RT = TFunction<"runReview">;
@@ -36,12 +43,12 @@ function whoText(t: RT, h: RunHeader): string | undefined {
     : t("runReview.whoMode", { agent: h.agent, mode });
 }
 
-/** "Articles": the run's articles in a `Table`, or that nothing waits. */
-function ReviewOverview({ rows }: { rows: readonly ReviewRow[] }) {
+/** "Articles and pages": the run's articles and pages in a `Table`, or that nothing waits. */
+function ReviewOverview({ rows, what }: { rows: readonly ReviewRow[]; what: What }) {
   const t = useT("runReview");
   return (
     <SectionCard
-      title={t("runReview.summary.title")}
+      title={t("runReview.summary.title", { what })}
       icon={<ListChecks size={16} />}
       description={rows.length > 0 ? t("runReview.description") : undefined}
       flush
@@ -56,7 +63,7 @@ function ReviewOverview({ rows }: { rows: readonly ReviewRow[] }) {
         <Table>
           <Table.Header>
             <Table.Row>
-              <Table.Head>{t("runReview.summary.article")}</Table.Head>
+              <Table.Head>{t("runReview.summary.article", { what })}</Table.Head>
               <Table.Head>{t("runReview.summary.changes")}</Table.Head>
               <Table.Head>{t("runReview.summary.choice")}</Table.Head>
               <Table.Head>{t("runReview.summary.result")}</Table.Head>
@@ -79,30 +86,21 @@ export function RunReviewPage() {
   const { siteId, runId } = useParams({ from: "/sites/$siteId/runs/$runId/review" });
   const lobby = useLobby(siteId);
   const gate = reviewGate(lobby);
-  const review = useRunReview(siteId, runId, gate === "on");
-  const header = runHeader(lobby, runId, { scope: review.runs?.ids, agent: review.agentName });
+  const pages = usePageReview(siteId, runId, gate === "on");
+  const review = useRunReview(siteId, runId, gate === "on", pages.apply);
+  const marksOf = useReviewMarks(siteId, lobby);
+  const [previewing, setPreviewing] = useState<PagePreviewing>();
+  const firstPage = pages.pages[0]?.item.proposal.actor;
+  const header = runHeader(lobby, runId, {
+    scope: review.runs?.ids ?? pages.run.data?.runs.ids,
+    agent: review.agentName ?? firstPage?.name ?? firstPage?.id,
+  });
   const who = whoText(t, header);
-  const counts = review.branches.map((b) => countOf(b.groups ?? [], b.choice));
-  const ticked = counts.reduce((n, c) => n + c.ticked, 0);
-  const total = counts.reduce((n, c) => n + c.total, 0);
+  const { ticked, total, ready, rows, what, truncated } = reviewTotals(review, pages, t);
   const busy = review.apply.isPending;
-
   const apply = () =>
     review.apply.mutate(undefined, {
-      onSuccess: (answer) => {
-        if (answer.kind === "grew") {
-          toast.notice({
-            id: `run-review-grew-${runId}`,
-            title: t("runReview.grew"),
-            tone: "info",
-          });
-          return;
-        }
-        const failed = answer.results.filter((r) => r.outcome === "failed").length;
-        const decided = answer.results.length - failed;
-        if (decided > 0) toast.success(t("runReview.applied", { count: decided }));
-        if (failed > 0) toast.error(t("runReview.notApplied", { count: failed }));
-      },
+      onSuccess: (answer) => announceApply(answer, { t, toast, runId }),
     });
 
   return (
@@ -138,7 +136,12 @@ export function RunReviewPage() {
             onRetry={() => review.run.refetch()}
             retrying={review.run.isFetching}
           />
-          {review.runs?.truncated && (
+          <ErrorBanner
+            error={pages.run.error}
+            onRetry={() => pages.run.refetch()}
+            retrying={pages.run.isFetching}
+          />
+          {truncated && (
             <Banner
               variant="alert"
               icon={<Warning weight="fill" />}
@@ -146,8 +149,8 @@ export function RunReviewPage() {
               description={t("runReview.truncated")}
             />
           )}
-          {gate === "pending" || review.run.isPending ? (
-            <SectionCard title={t("runReview.summary.title")}>
+          {gate === "pending" || review.run.isPending || pages.run.isPending ? (
+            <SectionCard title={t("runReview.summary.title", { what: "both" })}>
               <div className="grid gap-3" role="status">
                 <span className="sr-only">{t("common.loading")}</span>
                 <SkeletonLine minWidth={30} maxWidth={45} />
@@ -156,9 +159,7 @@ export function RunReviewPage() {
             </SectionCard>
           ) : (
             <>
-              <ReviewOverview
-                rows={reviewRows(review.branches, review.results, t("runReview.untitled"))}
-              />
+              <ReviewOverview rows={rows} what={what} />
               {review.branches.map((branch) => (
                 <ArticleReview
                   key={branch.item.proposal.id}
@@ -170,11 +171,24 @@ export function RunReviewPage() {
                   }
                 />
               ))}
-              {review.branches.length > 0 && (
+              {pages.pages.map((page) => (
+                <PageReview
+                  key={page.item.proposal.id}
+                  siteId={siteId}
+                  page={page}
+                  ctx={marksOf(page)}
+                  busy={busy}
+                  onChoose={(change) =>
+                    pages.choose(page.item.proposal.id, page.parts ?? [], change)
+                  }
+                  onPreview={(components) => setPreviewing({ page, components })}
+                />
+              ))}
+              {(review.branches.length > 0 || pages.pages.length > 0) && (
                 <RunReviewApply
                   ticked={ticked}
                   total={total}
-                  ready={review.ready}
+                  ready={ready}
                   busy={busy}
                   onApply={apply}
                 />
@@ -183,6 +197,12 @@ export function RunReviewPage() {
           )}
         </div>
       )}
+      <PagePreviewDialog
+        siteId={siteId}
+        previewing={previewing}
+        ctxOf={marksOf}
+        onClose={() => setPreviewing(undefined)}
+      />
     </PageLayout>
   );
 }

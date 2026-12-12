@@ -98,6 +98,11 @@ function routes(level: string, world: World): Route[] {
         runs: { ids: ["run_review0001"], truncated: false },
       },
     })),
+    // E9: this run has no page proposals.
+    on("GET", `${S}/page-proposals`, {
+      status: 200,
+      body: { items: [], runs: { ids: ["run_review0001"], truncated: false } },
+    }),
     on("GET", `${S}/proposals/prop_a/blocks`, () => ({
       status: 200,
       body: { groups: world.groupsA, total: world.groupsA.length },
