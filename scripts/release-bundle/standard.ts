@@ -51,22 +51,18 @@ export const DURABLE_OBJECTS = [
   { name: "LOBBIES", className: "SiteLobby", migration: "v3" },
 ] as const;
 
-/**
- * RFC-0046 §8: true marks a release that changes the Durable Object classes, so code is never
- * rolled back past it. RFC-0058 phase A's release adds `WorkspaceRoom` and `SiteLobby` (v3);
- * set it back to false for the release after it.
- */
-export const DURABLE_OBJECTS_LIFECYCLE_CHANGE = true;
-
 export const ADMIN_CRON = "* * * * *";
 
 const b = (name: string, type: string, required: boolean) => ({ name, type, required });
 
-/** Every manifest field that does not depend on the build output or the release. */
+/**
+ * Every manifest field that does not depend on the build output or the release. `durableObjects`
+ * does: its `lifecycleChange` is derived per release (`lifecycle.ts`, RFC-0046 §8), so `manifestOf`
+ * writes it with `DURABLE_OBJECTS`.
+ */
 export const STANDARD_MANIFEST_FIELDS: Readonly<Record<string, unknown>> = {
   contracts: { schemaVersion: 1 },
   levels: { schedules: 1, gates: 2 },
-  durableObjects: { bindings: DURABLE_OBJECTS, lifecycleChange: DURABLE_OBJECTS_LIFECYCLE_CHANGE },
   skills: [],
   bindingTemplates: {
     site: {

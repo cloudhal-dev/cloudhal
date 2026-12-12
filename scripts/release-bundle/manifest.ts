@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import type { BuildOutput, SourceFile, WorkerBuild } from "./read-build.ts";
 import {
   DEFAULT_RUNTIME,
+  DURABLE_OBJECTS,
   PRODUCER,
   STANDARD_MANIFEST_FIELDS,
   STANDARD_STARTER,
@@ -123,6 +124,11 @@ export interface ReleaseFacts {
   readonly migrations: readonly string[];
   readonly securityRelease?: boolean;
   readonly compatibleWithPrevious?: boolean;
+  /**
+   * RFC-0046 §8: the release adds a Durable Objects migration tag, so code is never rolled back
+   * past it. `scripts/release-bundle.ts` derives it from git (`lifecycle.ts`).
+   */
+  readonly lifecycleChange: boolean;
   readonly planVersion?: number;
   /** `toolchain` beyond `producer` and `starter`: node, cli, astro, wrangler. */
   readonly toolchain: Readonly<Record<string, string>>;
@@ -141,6 +147,7 @@ export function manifestOf(build: BuildOutput, facts: ReleaseFacts): Record<stri
     commit: facts.commit,
     createdAt: facts.createdAt,
     ...STANDARD_MANIFEST_FIELDS,
+    durableObjects: { bindings: DURABLE_OBJECTS, lifecycleChange: facts.lifecycleChange },
     migrations: {
       first: names[0],
       last: names[names.length - 1],
