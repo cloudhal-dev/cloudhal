@@ -51,6 +51,12 @@ export {
   type RepairedNode,
   repairBrokenBlocks,
 } from "./broken-blocks/index.ts";
+// RFC-0059 §4.2: the `snapshots.blobs` backfill of `bucket_blobs`.
+export {
+  type BucketBlobsBudget,
+  type BucketBlobsResult,
+  backfillBucketBlobs,
+} from "./bucket-blobs-backfill.ts";
 export * from "./bundles.ts";
 export * from "./cache-purge.ts";
 export * from "./cache-tags.ts";

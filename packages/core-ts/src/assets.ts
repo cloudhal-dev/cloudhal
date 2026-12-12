@@ -47,10 +47,11 @@ import {
 } from "./media/stage.ts";
 import { checkAssetKinds } from "./media/surface-refs.ts";
 import { assetKindFor, MEDIA_LIMITS, MEDIA_TYPES, mediaPrefix } from "./media/types.ts";
+import { collectMediaGarbage, type GcResult, type MediaGcOptions } from "./media-gc.ts";
 import { type Cond, casUpdateStatement, insertNodeStatement, parseRows } from "./node-sql.ts";
 import type { Creatable } from "./nodes.ts";
 
-export { type AssetFields, mediaBlobKey };
+export { type AssetFields, type GcResult, mediaBlobKey };
 
 export interface IngestAssetInput {
   readonly siteId: string;
@@ -130,12 +131,6 @@ export interface BlobLedgerRow {
   readonly originalSha256?: string;
   readonly leaseUntil?: string;
   readonly purge?: { reason: string; legal: boolean; by: string; at: string };
-}
-
-export interface GcResult {
-  /** Content whose bytes were deleted (or would be, on a dry run). */
-  readonly collected: string[];
-  readonly dryRun: boolean;
 }
 
 /** What a person asks to upload (RFC-0004 §5.5); the server measures everything else. */
@@ -918,42 +913,9 @@ export class AssetEngine {
 
   // ───────────────────────────── garbage collection (§4.5) ─────────────────────────────
 
-  /**
-   * Deletes the bytes of content no asset node, snapshot or upload lease holds, older than the
-   * grace period. Each step is one statement: mark `deleting` (conditional), delete the object,
-   * drop the row. A crash after the first step is finished by the next run.
-   */
-  async collectMediaGarbage(
-    siteId: string,
-    opts: { graceHours?: number; limit?: number; dryRun?: boolean } = {},
-  ): Promise<GcResult> {
-    const now = this.#k.stamp();
-    const grace = new Date(Date.parse(now) - (opts.graceHours ?? 24) * 3_600_000).toISOString();
-    const unheld = `state IN ('uploading', 'stored') AND updated_at < ? AND (lease_until IS NULL OR lease_until < ?)
-      AND NOT EXISTS (SELECT 1 FROM nodes n WHERE n.site_id = media_blobs.site_id AND n.kind = 'asset' AND n.key = media_blobs.sha256)
-      AND NOT EXISTS (SELECT 1 FROM snapshot_blobs sb WHERE sb.site_id = media_blobs.site_id AND sb.sha256 = media_blobs.sha256)`;
-    const rows = await this.#sql.all<{ sha256: string; state: string }>(
-      `SELECT sha256, state FROM media_blobs WHERE site_id = ? AND (state = 'deleting' OR (${unheld})) ORDER BY updated_at LIMIT ?`,
-      [siteId, grace, now, Math.min(Math.max(1, opts.limit ?? 100), 1000)],
-    );
-    if (opts.dryRun) return { collected: rows.map((r) => r.sha256), dryRun: true };
-    const collected: string[] = [];
-    for (const row of rows) {
-      if (row.state !== "deleting") {
-        const r = await this.#sql.run(
-          `UPDATE media_blobs SET state = 'deleting', updated_at = ? WHERE site_id = ? AND sha256 = ? AND ${unheld}`,
-          [now, siteId, row.sha256, grace, now],
-        );
-        if (r.changes !== 1) continue; // leased or referenced since the scan
-      }
-      await this.#k.blobs.delete(mediaBlobKey(siteId, row.sha256));
-      await this.#sql.run(
-        "DELETE FROM media_blobs WHERE site_id = ? AND sha256 = ? AND state = 'deleting'",
-        [siteId, row.sha256],
-      );
-      collected.push(row.sha256);
-    }
-    return { collected, dryRun: false };
+  /** Deletes the bytes of content nothing holds, past the grace period (`media-gc.ts`). */
+  collectMediaGarbage(siteId: string, opts: MediaGcOptions = {}): Promise<GcResult> {
+    return collectMediaGarbage(this.#k, siteId, opts);
   }
 
   // ───────────────────────────── takedown (§4.6) ─────────────────────────────
