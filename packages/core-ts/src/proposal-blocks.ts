@@ -8,14 +8,16 @@
  * accepting that row would get, or the group says why it no longer applies.
  *
  * Applying is a full pass over the body per group, so groups are read a page at a time
- * (`PROPOSAL_BLOCKS_PAGE`, at most `PROPOSAL_BLOCKS_PAGE_MAX`). A group of more than
- * `MAX_BODY_OPS` operations cannot apply in one write and says so (`invalid`), as accepting would.
+ * (`PROPOSAL_BLOCKS_PAGE`, at most `PROPOSAL_BLOCKS_PAGE_MAX`). A group of more operations than
+ * accepting takes in one write (`decisionOpsMax`: a run branch's `BRANCH_OPS_MAX`, else
+ * `MAX_BODY_OPS`) says so (`invalid`), as accepting would.
  */
 
 import { splitMarkdown } from "./body-blocks.ts";
 import { currentBlocks } from "./body-index.ts";
 import { applyBodyOps, type BodyOp, BodyOpError } from "./body-ops.ts";
 import { NotFoundError } from "./errors.ts";
+import { decisionOpsMax } from "./proposal-branch.ts";
 import { type BodyProposal, type BodyProposals, ProposalError } from "./proposals.ts";
 
 /** Groups one read returns unless asked for fewer or more. */
@@ -106,7 +108,7 @@ export async function proposalBlocks(
     return { groups: chosen, ...paging, problem: e.message };
   }
   const blocks = await currentBlocks(target.markdown, target.blocks);
-  const body = { markdown: target.markdown, blocks, ops: p.ops };
+  const body = { markdown: target.markdown, blocks, ops: p.ops, maxOps: decisionOpsMax(p.landing) };
   const groups = chosen.map((group) => readGroup(group, body, proposals.pinned(p, group.ops)));
   return { groups, ...paging };
 }
@@ -118,6 +120,7 @@ function readGroup(
     markdown: string;
     blocks: { id: string; hash: string; markdown: string }[];
     ops: readonly BodyOp[];
+    maxOps: number;
   },
   pinned: BodyOp[],
 ): ProposalBlockGroup {
@@ -126,7 +129,7 @@ function readGroup(
   const read: ProposalBlockGroup = { ...group, ...(now !== undefined ? { now } : {}) };
   let result: string;
   try {
-    result = applyBodyOps(body.markdown, body.blocks, pinned);
+    result = applyBodyOps(body.markdown, body.blocks, pinned, { maxOps: body.maxOps });
   } catch (e) {
     if (!(e instanceof BodyOpError)) throw e;
     return { ...read, problem: { reason: REASONS[e.code], message: e.message } };

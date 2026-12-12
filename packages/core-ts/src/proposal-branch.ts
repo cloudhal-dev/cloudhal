@@ -6,10 +6,17 @@
  * other's operations; the caller reads again and retries.
  */
 import type { SqlDriver } from "@cloudhal/storage";
-import type { BodyOp } from "./body-ops.ts";
+import { type BodyOp, MAX_BODY_OPS } from "./body-ops.ts";
 
 /** Operations one branch holds; past this the run starts another branch on the body. */
 export const BRANCH_OPS_MAX = 2_000;
+
+/**
+ * Operations one accept or preview of a body proposal applies at most (#739): a run branch's
+ * whole (its operations were checked one by one as they were filed), else `MAX_BODY_OPS`.
+ */
+export const decisionOpsMax = (landing: string | undefined): number =>
+  landing === "run_branch" ? BRANCH_OPS_MAX : MAX_BODY_OPS;
 
 /** The columns of an open branch the append needs (the rest of `body_proposals`' row rides along). */
 export interface BranchRow extends Record<string, unknown> {

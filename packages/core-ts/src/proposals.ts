@@ -10,7 +10,7 @@ import type { SqlDriver } from "@cloudhal/storage";
 import { currentBlocks } from "./body-index.ts";
 import { applyBodyOps, type BodyOp, BodyOpError, opTargets } from "./body-ops.ts";
 import { NotFoundError } from "./errors.ts";
-import { appendToBranch, openBranch, repeatedTargets } from "./proposal-branch.ts";
+import { appendToBranch, decisionOpsMax, openBranch, repeatedTargets } from "./proposal-branch.ts";
 import { openRowsOfRuns, type ProposalListQuery, runIdsOf } from "./proposal-runs.ts";
 
 export type ProposalStatus = "open" | "accepted" | "partial" | "rejected" | "stale";
@@ -412,7 +412,9 @@ export class BodyProposals {
       return {
         steps,
         current: target.markdown,
-        proposed: applyBodyOps(target.markdown, blocks, this.#pinned(p, selected)),
+        proposed: applyBodyOps(target.markdown, blocks, this.#pinned(p, selected), {
+          maxOps: decisionOpsMax(p.landing),
+        }),
       };
     } catch (e) {
       if (e instanceof BodyOpError) return { steps, current: target.markdown, problem: e.message };
@@ -431,7 +433,7 @@ export class BodyProposals {
     const blocks = await currentBlocks(target.markdown, target.blocks);
     let markdown: string;
     try {
-      markdown = applyBodyOps(target.markdown, blocks, ops);
+      markdown = applyBodyOps(target.markdown, blocks, ops, { maxOps: decisionOpsMax(p.landing) });
     } catch (e) {
       if (!(e instanceof BodyOpError)) throw e;
       if (e.code === "invalid") throw new ProposalError("invalid", e.message);

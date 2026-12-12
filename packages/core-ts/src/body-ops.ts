@@ -245,16 +245,19 @@ export function opTargets(op: BodyOp): string[] {
 
 /**
  * Applies `ops` to a body whose blocks are `blocks` (in order, from `currentBlocks`). Returns the
- * new markdown; untouched neighbours keep their original spacing.
+ * new markdown; untouched neighbours keep their original spacing. At most `maxOps` operations
+ * (default `MAX_BODY_OPS`); only accepting or previewing a run branch passes more (#739).
  */
 export function applyBodyOps(
   markdown: string,
   blocks: readonly Pick<BodyBlock, "id" | "hash">[],
   ops: readonly BodyOp[],
+  options: { maxOps?: number } = {},
 ): string {
+  const maxOps = options.maxOps ?? MAX_BODY_OPS;
   if (ops.length === 0) throw new BodyOpError("invalid", "no operations");
-  if (ops.length > MAX_BODY_OPS)
-    throw new BodyOpError("invalid", `at most ${MAX_BODY_OPS} operations per call`);
+  if (ops.length > maxOps)
+    throw new BodyOpError("invalid", `at most ${maxOps} operations per call`);
   const split = splitMarkdown(markdown);
   if (split.units.length !== blocks.length)
     throw new BodyOpError("conflict", "the body changed since its blocks were read");
