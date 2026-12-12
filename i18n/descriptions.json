@@ -15377,7 +15377,7 @@
     "en": "{agent} · {mode}"
   },
   "runReview.description": {
-    "en": "What this run changed in articles while people were working on them, block by block. Tick the changes to accept; what you leave unticked is rejected. Each article is decided once."
+    "en": "What this run changed in articles and pages while people were working on them, part by part. Tick the changes to accept; what you leave unticked is rejected. Each article and page is decided once."
   },
   "runReview.offTitle": {
     "en": "Run review is off"
@@ -15395,13 +15395,13 @@
     "en": "Nothing to review"
   },
   "runReview.emptyDescription": {
-    "en": "This run has no open changes to article bodies. Changes it made where nobody was working are already in the drafts."
+    "en": "This run has no open changes to article bodies or pages. Changes it made where nobody was working are already in the drafts."
   },
   "runReview.summary.title": {
-    "en": "Articles"
+    "en": "{what, select, articles {Articles} pages {Pages} both {Articles and pages} other {Articles and pages}}"
   },
   "runReview.summary.article": {
-    "en": "Article"
+    "en": "{what, select, articles {Article} pages {Page} both {Article or page} other {Article or page}}"
   },
   "runReview.summary.changes": {
     "en": "Changes"
@@ -15464,16 +15464,16 @@
     "en": "Decide"
   },
   "runReview.applyDescription": {
-    "en": "Ticked changes are accepted into each article's draft and the rest rejected, one decision per article. Publishing is separate: if you started this run, another person who may publish approves it."
+    "en": "Ticked changes are accepted into each article's or page's draft and the rest rejected, one decision for each. Publishing is separate: if you started this run, another person who may publish approves it."
   },
   "runReview.apply": {
     "en": "{count, plural, =0 {Reject all} one {Accept # of {total}} other {Accept # of {total}}}"
   },
   "runReview.applied": {
-    "en": "{count, plural, one {# article decided} other {# articles decided}}"
+    "en": "{what, select, articles {{count, plural, one {# article decided} other {# articles decided}}} pages {{count, plural, one {# page decided} other {# pages decided}}} both {{count, plural, one {# article or page decided} other {# articles and pages decided}}} other {{count, plural, one {# article or page decided} other {# articles and pages decided}}}}"
   },
   "runReview.notApplied": {
-    "en": "{count, plural, one {# article was not decided} other {# articles were not decided}}"
+    "en": "{what, select, articles {{count, plural, one {# article was not decided} other {# articles were not decided}}} pages {{count, plural, one {# page was not decided} other {# pages were not decided}}} both {{count, plural, one {# article or page was not decided} other {# articles and pages were not decided}}} other {{count, plural, one {# article or page was not decided} other {# articles and pages were not decided}}}}"
   },
   "runReview.grew": {
     "en": "The run added changes while you were reviewing. They are shown now, ticked: check them and apply again."
@@ -15483,6 +15483,42 @@
   },
   "runReview.linkLabel": {
     "en": "Review {label} block by block"
+  },
+  "runReview.page.untitled": {
+    "en": "Untitled page"
+  },
+  "runReview.page.staleWhy": {
+    "en": "Someone changed this part of the page after the agent read it."
+  },
+  "runReview.page.formKept": {
+    "en": "Form kept"
+  },
+  "runReview.page.formWhy": {
+    "en": "This part adds or changes a reader form, which your role can't do. It stays as it is."
+  },
+  "runReview.page.formsKept": {
+    "en": "Parts that add or change reader forms are kept as they are and rejected with the rest: an Editor or above can accept them."
+  },
+  "runReview.page.problem": {
+    "en": "None of this run's changes applies to the page any more. Applying rejects them; ask the agent again if you still want them."
+  },
+  "runReview.page.failed": {
+    "en": "This page's changes could not be read."
+  },
+  "runReview.page.openLabel": {
+    "en": "Open {page} in the editor"
+  },
+  "runReview.page.preview": {
+    "en": "Preview result"
+  },
+  "runReview.page.previewLabel": {
+    "en": "Preview {page} with the ticked changes"
+  },
+  "runReview.page.previewTitle": {
+    "en": "Result: {page}"
+  },
+  "runReview.page.previewDescription": {
+    "en": "The page as the ticked changes would make it now. Nothing is written until you apply."
   },
   "scheduleSettings.title": {
     "en": "Schedules"
