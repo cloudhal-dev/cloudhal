@@ -11,6 +11,7 @@ import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { bucketBlobStatements } from "./bucket-blobs.ts";
 import { type PinnedAsset, releaseBucketBlobs } from "./bucket-blobs-release.ts";
+import { freshHashes, gcGuard } from "./gc/guard.ts";
 import { canonicalJson } from "./hash.ts";
 import { nodeHistoryStatements } from "./node-history.ts";
 import { bucketStatements, TREE_COLUMNS, treeParams } from "./snapshot-tree-sql.ts";
@@ -87,5 +88,6 @@ export async function releaseSnapshotStatements(
       diffNodeRefs(input.parent?.nodes ?? [], snapshot.nodes),
       guard,
     ),
+    ...gcGuard(snapshot.siteId, freshHashes(snapshot.nodes, base), guard), // RFC-0059 3a-C
   ];
 }

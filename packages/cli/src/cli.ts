@@ -99,7 +99,10 @@ export const OPTIONS = {
 const ONLY_FOR: Readonly<
   Partial<Record<keyof typeof OPTIONS, { commands: readonly string[]; note?: string }>>
 > = {
-  site: { commands: ["export"], note: "; every other command acts on cloudhal.json's siteId" },
+  site: {
+    commands: ["export", "gc"],
+    note: "; every other command acts on cloudhal.json's siteId",
+  },
   "no-media": { commands: ["export"] },
   "latest-only": { commands: ["export"] },
   "cancel-schedules": { commands: ["push"] },

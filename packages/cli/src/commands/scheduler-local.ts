@@ -16,7 +16,7 @@
  */
 import { oauthClientsPruneJob, releaseApprovalCheck } from "@cloudhal/api";
 import { SqlCommentStore } from "@cloudhal/comments/sql";
-import type { SiteGraphStore } from "@cloudhal/core-ts";
+import { gcJob, parseGcModes, type SiteGraphStore } from "@cloudhal/core-ts";
 import {
   type BuiltinInputs,
   type NotFoundAnalytics,
@@ -94,11 +94,14 @@ export function localBuiltinInputs(o: LocalSchedulerOptions): BuiltinInputs {
   };
 }
 
-/** The deployment's periodic jobs on Node: the comments job and the schedules retention. */
+/**
+ * The deployment's periodic jobs on Node: the comments job, the schedules retention and the
+ * retention sweep (RFC-0059 3a-C, `CLOUDHAL_GC` from the process environment, the paid budget).
+ */
 export function localSystemJobs(
   sql: SqlDriver,
   graph: SiteGraphStore,
-  o: { comments: boolean; log: (line: string) => void },
+  o: { comments: boolean; blobs: BlobStore; log: (line: string) => void },
 ): SystemJobDefinition[] {
   const jobs: SystemJobDefinition[] = [
     {
@@ -112,6 +115,7 @@ export function localSystemJobs(
       },
     },
     oauthClientsPruneJob(sql, o.log),
+    gcJob({ sql, blobs: () => o.blobs, paid: true, gc: process.env.CLOUDHAL_GC, log: o.log }),
   ];
   if (o.comments)
     jobs.push({
@@ -143,7 +147,7 @@ export function runLocalTick(
     budget: TICK_BUDGETS.paid,
     log,
     systemJobs: ({ counted }) =>
-      localSystemJobs(counted, o.graph, { comments: o.comments !== false, log }),
+      localSystemJobs(counted, o.graph, { comments: o.comments !== false, blobs: o.blobs, log }),
     // RFC-0008 §10.6: the approver may still approve it, an auto release's key still holds.
     checkApproval: releaseApprovalCheck({ sql: o.sql, graph: o.graph }),
     // RFC-0008 §11.1: the built-in jobs (their notifications are derived from the runs).
@@ -164,6 +168,7 @@ export interface LocalScheduler extends SchedulerControl {
 
 /** Starts the Node ticker (catch-up now, then at most every 60 s). */
 export function startLocalScheduler(o: LocalSchedulerOptions): LocalScheduler {
+  parseGcModes(process.env.CLOUDHAL_GC); // RFC-0059 3a-C: a bad CLOUDHAL_GC fails the start
   const log = o.log ?? ((l: string) => process.stderr.write(`${l}\n`));
   const clock = o.now ?? (() => new Date());
   const max = o.maxIntervalMs ?? NODE_TICK_MAX_MS;

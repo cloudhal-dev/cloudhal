@@ -2,18 +2,13 @@
  * RFC-0047 §3, §5: the store, ready before workerd starts. The bucket is created when missing (a
  * cluster cannot start without it), waiting while the store itself starts; then its lifecycle
  * rules are merged into what it has (lifecycle.ts): incomplete multipart uploads abort after a
- * day, snapshot bundles expire after 30 days (#643). While workerd runs, a daily sweep deletes
- * expired bundles a store did not (bundle-expiry.ts). All of it needs static credentials
- * (`AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`); with a credentials file it is left to the
- * operator. `CLOUDHAL_S3_CREATE_BUCKET=off` skips the bucket, `CLOUDHAL_S3_LIFECYCLE=off` the
- * rules and the sweep.
+ * day, snapshot bundles expire after 30 days (#643). Bundles a store keeps anyway go by the admin
+ * Worker's retention sweep (RFC-0059 3a-C, `gc.sweep`), which replaced the entrypoint's daily
+ * sweep. All of it needs static credentials (`AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`); with a
+ * credentials file it is left to the operator. `CLOUDHAL_S3_CREATE_BUCKET=off` skips the bucket,
+ * `CLOUDHAL_S3_LIFECYCLE=off` the rules.
  */
-import {
-  BUNDLE_LIFECYCLE_DAYS,
-  BUNDLE_LIFECYCLE_RULE,
-  bundleRule,
-  startBundleSweep,
-} from "./bundle-expiry.ts";
+import { BUNDLE_LIFECYCLE_DAYS, BUNDLE_LIFECYCLE_RULE, bundleRule } from "./bundle-expiry.ts";
 import { ABORT_MPU, ensureLifecycle } from "./lifecycle.ts";
 import { ABORT_MPU_RULE_ID, ensureBucket, type S3Target } from "./s3.ts";
 import type { Env, SelfhostSettings } from "./settings.ts";
@@ -75,20 +70,6 @@ async function setLifecycle(target: S3Target, prefix: string, log: (line: string
   for (const id of r.added) log(`selfhost: the bucket now ${RULE_WORDS[id]}`);
   if (r.refused.length > 0)
     log(
-      `selfhost: could not add the bucket's lifecycle rule(s) ${r.refused.join(", ")}; set them in the store (docs/guides/self-host.md, The store). Expired snapshot bundles are still swept daily`,
+      `selfhost: could not add the bucket's lifecycle rule(s) ${r.refused.join(", ")}; set them in the store (docs/guides/self-host.md, The store). Snapshot bundles older than 30 days are still deleted by the retention sweep (CLOUDHAL_GC)`,
     );
-}
-
-/**
- * The daily sweep of expired snapshot bundles (bundle-expiry.ts), when the store's lifecycle is
- * Cloudhal's to manage; returns the function that stops it.
- */
-export function startStoreSweep(
-  s: SelfhostSettings,
-  env: Env,
-  log: (line: string) => void,
-): () => void {
-  const target = storeTarget(s, env);
-  if (!target || off(env.CLOUDHAL_S3_LIFECYCLE)) return () => {};
-  return startBundleSweep(target, s.s3.prefix, log);
 }

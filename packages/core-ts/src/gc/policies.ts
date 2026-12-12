@@ -1,0 +1,163 @@
+/**
+ * What each blob step keeps (RFC-0059 3a-C, #767): the live sets of render and index packs,
+ * bundles and site-keyed bodies, as `BlobPolicy`s for `sweep-blobs.ts`. Worker-safe.
+ *
+ * - **Packs and index packs:** the in-memory mark of `roots.ts`, recomputed for the re-check when
+ *   the root trees changed since it was built.
+ * - **Bundles:** nothing is live but the published snapshot's shards; the rest go 30 days after
+ *   they were written (a cache, the same as the R2 lifecycle rule).
+ * - **Bodies (`nodes/<siteId>/` only):** the working copy's hashes, every bucket's refs and the
+ *   target and base hashes of releases that can still publish. `node_history.hash` is not a root:
+ *   every hash it names is in a bucket while trees are never dropped (3b's obligation, RFC-0059
+ *   §4 notes). The re-check runs inside the `deleting` UPDATE; the writer guard covers the rest.
+ */
+import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
+import { BUNDLE_PREFIX } from "../bundles.ts";
+import { nodeBodyPrefix } from "../node-bodies.ts";
+import { PACK_PREFIX } from "../packs.ts";
+import { INDEX_PREFIX } from "../packs-index.ts";
+import { type PackLive, packLiveKeys, packRootTrees } from "./roots.ts";
+import { GC_BUNDLE_AGE_MS, GC_GRACE_MS } from "./state.ts";
+import type { BlobPolicy } from "./sweep-blobs.ts";
+
+const FINISHED_RELEASES = "'published', 'failed', 'canceled'";
+
+const HEX = "0123456789abcdef";
+/** `<64 lowercase hex>.json`, checked character by character. */
+export function isHashName(name: string): boolean {
+  if (name.length !== 69 || !name.endsWith(".json")) return false;
+  for (let i = 0; i < 64; i++) if (!HEX.includes(name[i] as string)) return false;
+  return true;
+}
+
+const rest = (key: string, prefix: string) =>
+  key.startsWith(prefix) ? key.slice(prefix.length) : undefined;
+
+interface PolicyContext {
+  readonly sql: SqlDriver;
+  readonly blobs: BlobStore;
+  readonly siteId: string;
+  readonly now: number;
+}
+
+/**
+ * The pack mark shared by the `packs` and `index` steps of one run: built once, rebuilt for a
+ * re-check only when the root trees moved.
+ */
+export class PackMark {
+  readonly #ctx: PolicyContext;
+  readonly #maxRoots: number;
+  readonly #onRead: (n: number) => void;
+  #roots: string | undefined;
+  #live: PackLive | undefined;
+
+  constructor(ctx: PolicyContext, o: { maxRoots: number; onRead: (n: number) => void }) {
+    this.#ctx = ctx;
+    this.#maxRoots = o.maxRoots;
+    this.#onRead = o.onRead;
+  }
+
+  /** The live set, built on first use; `fresh` re-reads the roots and rebuilds if they moved. */
+  async live(fresh = false): Promise<PackLive> {
+    if (this.#live && !fresh) return this.#live;
+    const trees = await packRootTrees(this.#ctx.sql, this.#ctx.siteId, this.#ctx.now);
+    const roots = [...trees.keys()].sort().join(",");
+    if (this.#live && roots === this.#roots) return this.#live;
+    this.#roots = roots;
+    this.#live = await packLiveKeys(this.#ctx, trees, {
+      maxRoots: this.#maxRoots,
+      onRead: this.#onRead,
+    });
+    return this.#live;
+  }
+}
+
+/** Render packs (`packs/<siteId>/`) or index packs (`index/<siteId>/`) under the run's mark. */
+export function packPolicy(ctx: PolicyContext, kind: "pack" | "index", mark: PackMark): BlobPolicy {
+  const prefix = `${kind === "pack" ? PACK_PREFIX : INDEX_PREFIX}${ctx.siteId}/`;
+  const deadIn = async (keys: readonly string[], fresh: boolean) => {
+    const live = await mark.live(fresh);
+    if (live.kind === "skip") return new Set<string>();
+    return new Set(keys.filter((k) => !live.keys.has(k)));
+  };
+  return {
+    kind,
+    prefix,
+    ageMs: GC_GRACE_MS,
+    quarantine: false,
+    valid: (key) => isHashName(rest(key, prefix) ?? ""),
+    dead: (keys) => deadIn(keys, false),
+    recheck: (keys) => deadIn(keys, true),
+  };
+}
+
+/** The published snapshot's id (one read). */
+async function publishedId(sql: SqlDriver, siteId: string): Promise<string | undefined> {
+  const row = await sql.get<{ id: string | null }>(
+    "SELECT json_extract(body, '$.publishedSnapshotId') AS id FROM nodes WHERE id = ? AND kind = 'site'",
+    [siteId],
+  );
+  return row?.id ?? undefined;
+}
+
+/** `bundles/<siteId>/<snapshotId>/<shard>.json`: anything but the published snapshot's. */
+export function bundlePolicy(ctx: PolicyContext): BlobPolicy {
+  const prefix = `${BUNDLE_PREFIX}${ctx.siteId}/`;
+  let published: Promise<string | undefined> | undefined;
+  const deadIn = async (keys: readonly string[], fresh: boolean) => {
+    if (fresh || !published) published = publishedId(ctx.sql, ctx.siteId);
+    const id = await published;
+    const live = id === undefined ? undefined : `${prefix}${id}/`;
+    return new Set(keys.filter((k) => live === undefined || !k.startsWith(live)));
+  };
+  return {
+    kind: "bundle",
+    prefix,
+    ageMs: GC_BUNDLE_AGE_MS,
+    quarantine: false,
+    valid: (key) => {
+      const parts = (rest(key, prefix) ?? "").split("/");
+      return (
+        parts.length === 2 &&
+        (parts[0] ?? "").startsWith("snap_") &&
+        /^\d{1,6}\.json$/.test(parts[1] ?? "")
+      );
+    },
+    dead: (keys) => deadIn(keys, false),
+    recheck: (keys) => deadIn(keys, true),
+  };
+}
+
+/** The site's live body hashes, as a subquery (params: the site id, four times). */
+const LIVE_BODIES = `SELECT hash FROM nodes WHERE site_id = ?
+  UNION SELECT json_extract(e.value, '$[3]') FROM snapshot_buckets b, json_each(b.body, '$.refs') e WHERE b.site_id = ?
+  UNION SELECT ri.target_hash FROM release_items ri JOIN releases r ON r.id = ri.release_id
+    WHERE ri.site_id = ? AND ri.target_hash IS NOT NULL AND r.state NOT IN (${FINISHED_RELEASES})
+  UNION SELECT ri.base_hash FROM release_items ri JOIN releases r ON r.id = ri.release_id
+    WHERE ri.site_id = ? AND ri.base_hash IS NOT NULL AND r.state NOT IN (${FINISHED_RELEASES})`;
+
+/** Site-keyed bodies (`nodes/<siteId>/<hash>.json`), checked against the live set in SQL. */
+export function bodyPolicy(ctx: PolicyContext): BlobPolicy {
+  const prefix = nodeBodyPrefix(ctx.siteId);
+  const from = prefix.length + 1; // `substr` is 1-based
+  const site = [ctx.siteId, ctx.siteId, ctx.siteId, ctx.siteId];
+  const stillDead: SqlStatement = {
+    sql: `substr(key, ?, 64) NOT IN (SELECT hash FROM (${LIVE_BODIES}) WHERE hash IS NOT NULL)`,
+    params: [from, ...site],
+  };
+  return {
+    kind: "body",
+    prefix,
+    ageMs: GC_GRACE_MS,
+    quarantine: true,
+    valid: (key) => isHashName(rest(key, prefix) ?? ""),
+    async dead(keys) {
+      const rows = await ctx.sql.all<{ key: string }>(
+        `SELECT value AS key FROM json_each(?) WHERE substr(value, ?, 64) NOT IN (SELECT hash FROM (${LIVE_BODIES}) WHERE hash IS NOT NULL)`,
+        [JSON.stringify(keys), from, ...site],
+      );
+      return new Set(rows.map((r) => r.key));
+    },
+    stillDead,
+  };
+}

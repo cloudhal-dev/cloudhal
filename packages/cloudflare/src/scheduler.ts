@@ -66,6 +66,7 @@ import { R2BlobStore } from "@cloudhal/storage/r2";
 import { flushCommentPurges, runCommentsHourly } from "./comments.ts";
 import { entryRefsJob } from "./entry-refs-job.ts";
 import { type FormsEnv, formsResealJob } from "./forms.ts";
+import { adminGcJob, type GcEnv } from "./gc-job.ts";
 import { listValuesJob } from "./list-values-job.ts";
 import { PURGE_MAX_REQUESTS, PURGE_TAGS_PER_REQUEST } from "./purge.ts";
 import { attachedSite, bindingFor, routedSite } from "./site-routes.ts";
@@ -73,7 +74,7 @@ import { snapshotBlobsJob } from "./snapshot-blobs-job.ts";
 import { snapshotTreesJob } from "./snapshot-trees-job.ts";
 
 /** What the scheduler reads from the admin Worker's environment. */
-export interface SchedulerEnv extends AiSearchEnv, FormsEnv {
+export interface SchedulerEnv extends AiSearchEnv, FormsEnv, GcEnv {
   DB: D1Database;
   BLOBS: R2Bucket;
   SITE?: Fetcher;
@@ -286,6 +287,8 @@ export function adminSystemJobs(
       paid: env.CLOUDHAL_TICK_BUDGET === "paid",
       log,
     }),
+    // RFC-0059 3a-C: the retention sweep, one site a run.
+    adminGcJob(env, sql, { blobs: () => new R2BlobStore(env.BLOBS), log }),
     oauthClientsPruneJob(sql, log),
   ];
   const reseal = formsResealJob(env, sql, { next: hourlyAt(43), log });

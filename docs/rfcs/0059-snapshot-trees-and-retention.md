@@ -167,6 +167,14 @@ A site-local collector, run by the admin Worker's cron and `cloudhal studio`/sel
 - **Collected when unreachable for longer than the grace (24 h):** `snapshot_buckets` rows, render and index packs, `nodes/<siteId>/<hash>.json` bodies (§4.3) and media blobs.
 - **Site deletion** drops all of a site's objects at once, which today leaves every body behind.
 
+#### 4.1a Implementation notes (phase 3a-C, #767)
+
+- **Bucket watermark.** The bucket step verifies each `snapshot_buckets` record once: it reads records with `buckets_checked ≤ created_at < now − grace` that no manifest reaches, then moves `gc_state.buckets_checked` to the grace line. That is sound only while no tree is ever dropped, which holds through 3a. **3b's obligation:** whatever drops a tree (squash, a retention policy) must insert that tree's buckets into `gc_objects` as `kind = 'bucket'`, `state = 'marked'` in the same batch; the step settles marked records whatever their age relative to the watermark. A writer that reuses a record refreshes its `created_at` (an upsert), so the step's delete, conditional on `created_at < grace`, never takes a record just written again.
+- **`node_history.hash` is not a root.** Every hash a `node_history` row names is in a bucket of the snapshot that wrote the row, and 3a never drops a tree, so the body step's live set (working copy, every bucket's refs, the target and base hashes of releases that can still publish) covers it. **3b's obligation:** before a tree is dropped, either `node_history.hash` becomes a body root or the rows naming only that tree's hashes go with it.
+- **Pack roots** are the trees of the published snapshot, of `publish`/`scheduled` snapshots of the last 30 days, of the latest snapshot and of every snapshot a pending approval or an open release names. The mark is computed in memory per run; when the roots exceed the run's budget the pack and index steps delete nothing and say `roots_over_budget` in the report.
+- **Quarantine and guard.** A body row stays `deleting` for 15 minutes (`GC_QUARANTINE_MS`) after its object is deleted: a writer bounded by a request (at most 5 minutes) that read the body as present before the delete cannot land after the window. The writers that add bodies to a tree (snapshot create, release apply, sync import) carry a guard statement that fails the whole batch while one of their fresh bodies is `deleting`, answered as `ConflictError` `gc_in_progress` (409); the same write succeeds after the quarantine.
+- **Modes.** `CLOUDHAL_GC` sets each phase to `on`, `report` (mark and re-check, delete nothing) or `off`: `on|report|off`, or items such as `packs:on,bodies:report`. Unset: `report` for buckets, bodies and media, `on` for packs and bundles. An unknown phase or value is refused at start (`cloudhal studio`, `mcp`, self-host) and fails every `gc.sweep` run on the admin Worker.
+
 #### 4.2 Media roots from buckets
 
 `bucket_blobs` holds the media SHA-256s of a bucket's asset refs, written once per new bucket. It replaces `snapshot_blobs` (one row per snapshot × asset): media referenced by any reachable bucket is a root, and media referenced only by squashed history becomes collectable.
@@ -301,7 +309,8 @@ A later fit is agent-written site code that needs its own storage. That needs it
 | `LAZY_BODY_BYTES` | 8 MB of loaded bodies | today's full load stays where it costs ≤ ≈20 ms |
 | `BODY_CACHE_BYTES` | 16 MB per isolate | an eighth of the 128 MB isolate |
 | `GC_GRACE` | 24 h | as for media |
-| `BACKFILL_ROWS`, `GC_MAX_OBJECTS` | 500, 5,000 per run (starting values) | sized for the free plan's per-invocation query and CPU limits; measured and tuned in 1b and 3a |
+| `GC_QUARANTINE_MS` | 15 min | a `deleting` body row outlives its object by three times the 5-minute bound on a request-bounded writer (3a-C, §4.1a) |
+| `BACKFILL_ROWS`, `GC_MAX_OBJECTS` | 500, 5,000 per run (starting values) | sized for the free plan's per-invocation query and CPU limits; measured and tuned in 1b and 3a (3a-C: 5,000 objects, 20 s, 150 statements, 200 pack roots on Paid; 500, 4 s, 24, 24 on Free) |
 | `HISTORY_OBJECT_WARN` | 80% of the object's storage limit | `databaseSize` past it raises a site warning and suggests squash; a write past the limit fails with `SQLITE_FULL` and is answered `history_full` (507) |
 
 ### 9. Rollout

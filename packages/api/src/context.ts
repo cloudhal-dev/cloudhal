@@ -111,7 +111,12 @@ export interface ApiDeps {
    * Mounts `/api/admin/*` (site bundle export/import for `cloudhal push`/`pull`) behind this
    * deployment token. Needs the raw storage the store was built on.
    */
-  readonly admin?: { readonly deployToken: string; readonly storage: StoragePair };
+  readonly admin?: {
+    readonly deployToken: string;
+    readonly storage: StoragePair;
+    /** RFC-0059 3a-C: `CLOUDHAL_GC` and the plan, for `/api/admin/gc` (defaults: unset, free). */
+    readonly gc?: { readonly gc: string | undefined; readonly paid: boolean };
+  };
   /** Reported by `/api/instance` (who may create accounts). */
   readonly signUp?: "first-user" | "closed" | "open";
   /** Mounts `/api/agent-keys` (create/list/delete API keys for agents). */

@@ -5,6 +5,7 @@ import { bucketBlobStatements, newBucketBlobs, shaByHash } from "../bucket-blobs
 import { casBatch } from "../cas-settle.ts";
 import { BLOB_CONCURRENCY, eachLimited } from "../concurrency.ts";
 import { NotFoundError } from "../errors.ts";
+import { gcGuard } from "../gc/guard.ts";
 import { canonicalJson } from "../hash.ts";
 import { composeWithHolds, readHolds } from "../holds.ts";
 import { ID_PREFIX } from "../ids.ts";
@@ -154,6 +155,7 @@ export class SnapshotEngine {
       ...(blobs ? [blobs] : []),
       // #644: one row per node this snapshot adds, changes or removes, in the same batch.
       ...nodeHistoryStatements(snapshot, diff),
+      ...gcGuard(siteId, fresh.keys()), // RFC-0059 3a-C: fails while a fresh body is collected
     ]);
     // RFC-0010: a snapshot made to be published gets its bundle now, while the bodies are at hand,
     // so the site Worker's first render after the flip reads a few shards. A bundle is a cache:

@@ -5,8 +5,10 @@ import { ContractValidationError } from "@cloudhal/core-contracts";
 import {
   ConflictError,
   FilterError,
+  GcInProgressError,
   type InvariantCode,
   InvariantError,
+  isGcGuardError,
   NotFoundError,
   UniqueConstraintError,
 } from "@cloudhal/core-ts";
@@ -23,6 +25,8 @@ function conflictDetails(err: ConflictError): Record<string, unknown> {
     expectedRev: err.expectedRev,
     actualRev: err.actualRev,
     ...(Array.isArray(issues) ? { issues } : {}),
+    // RFC-0059 3a-C: `gc_in_progress`, a retryable conflict with the retention sweep.
+    ...(err instanceof GcInProgressError ? { code: err.code } : {}),
   };
 }
 
@@ -165,7 +169,9 @@ export const INVARIANT_STATUS: Record<InvariantCode, 400 | 403 | 409 | 410 | 415
 const PLUS_HINT = "In a query string, send '+' as %2B; a bare '+' arrives as a space.";
 
 /** Maps domain errors to HTTP responses. Everything else is a 500 with a generic message. */
-export function errorHandler(err: Error, c: Context): Response {
+export function errorHandler(thrown: Error, c: Context): Response {
+  // RFC-0059 3a-C: a writer guard's failure that reached here unmapped (an import) is a 409 too.
+  const err = isGcGuardError(thrown) ? new GcInProgressError(c.req.param("siteId") ?? "") : thrown;
   if (err instanceof HTTPException) return err.getResponse();
   if (err instanceof AuthError)
     return c.json<ApiErrorBody>({ error: err.code, message: err.message }, err.status);
