@@ -9,7 +9,9 @@
  *
  * `build` reads what `cloudhal deploy --dry-run` left in `--project` (scripts/release-bundle/
  * read-build.ts), takes `createdAt` from the commit's committer time (whole seconds, UTC), refuses a
- * part that contains a value of the project's `.cloudhal/deploy/secrets.json`, validates both
+ * part that contains a value of the project's `.cloudhal/deploy/secrets.json`, derives
+ * `durableObjects.lifecycleChange` from git (release-bundle/lifecycle.ts: a Durable Objects
+ * migration tag the previous `v*` tag lacks; no previous tag gives true), validates both
  * documents and verifies its own output before it writes anything. Two builds of the same build
  * output and commit are byte-identical. It never signs: `release.yml`'s `bundle-sign` job does.
  * It prints names, sizes, SHA-256 and the key id, never key material or a secret.
@@ -21,8 +23,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { buildReleaseBundle, writeReleaseBundle } from "./release-bundle/build.ts";
+import { deriveLifecycleChange, type LifecycleDerivation } from "./release-bundle/lifecycle.ts";
 import { sha256 } from "./release-bundle/manifest.ts";
 import { migrationNames, readBuildOutput, readDeploySecrets } from "./release-bundle/read-build.ts";
+import { DURABLE_OBJECTS } from "./release-bundle/standard.ts";
 import { verifyBundle } from "./release-bundle/verify.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -86,6 +90,27 @@ export function toolchainOf(project: string): Record<string, string> {
   };
 }
 
+/**
+ * The commit's lifecycle flag (RFC-0046 §8), refused when the commit's config does not declare
+ * every migration `DURABLE_OBJECTS` names (the config's shape moved and lifecycle.ts did not).
+ */
+export function lifecycleOf(commit: string, version: string, repo = ROOT): LifecycleDerivation {
+  const d = deriveLifecycleChange(repo, commit, version);
+  const missing = DURABLE_OBJECTS.filter((o) => !d.tags.includes(o.migration));
+  if (missing.length)
+    throw new Error(
+      `the Worker config at ${commit} declares no migration ${missing.map((o) => o.migration).join(", ")}; update scripts/release-bundle/lifecycle.ts`,
+    );
+  return d;
+}
+
+function lifecycleLine(d: LifecycleDerivation): string {
+  if (!d.previousTag) return "lifecycleChange: true (no earlier v* tag)";
+  return d.lifecycleChange
+    ? `lifecycleChange: true (adds Durable Objects migration ${d.added.join(", ")} over ${d.previousTag})`
+    : `lifecycleChange: false (no Durable Objects migration added over ${d.previousTag})`;
+}
+
 function need(v: Values, ...names: (keyof Values)[]): void {
   const missing = names.filter((n) => !v[n]);
   if (missing.length) throw new Error(`missing --${missing.join(", --")}\n${USAGE}`);
@@ -101,6 +126,8 @@ async function build(v: Values): Promise<void> {
       `${secretsFile} is missing: run cloudhal deploy --dry-run in the project first`,
     );
   const commit = v.commit as string;
+  const lifecycle = lifecycleOf(commit, v.version as string);
+  console.log(lifecycleLine(lifecycle));
   const bundle = await buildReleaseBundle(
     readBuildOutput({ project, studio: v.studio as string }),
     {
@@ -109,6 +136,7 @@ async function build(v: Values): Promise<void> {
       createdAt: committedAt(commit),
       keyId: v["key-id"] as string,
       migrations: migrationNames(v["migrations-dir"] as string),
+      lifecycleChange: lifecycle.lifecycleChange,
       securityRelease: v["security-release"] ?? false,
       toolchain: toolchainOf(project),
     },
