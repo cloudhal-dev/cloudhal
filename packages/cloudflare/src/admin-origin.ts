@@ -18,6 +18,8 @@ export interface AdminOrigin {
   readonly pinned: boolean;
   /** This Worker's own host names: the request's and the pinned one. */
   readonly hosts: readonly string[];
+  /** The request's URL (RFC-0060 §6: on Cloudflare its host is the routed one). */
+  readonly url: URL;
 }
 
 /**
@@ -47,12 +49,13 @@ export function pinnedOrigin(env: AdminOriginEnv): string | undefined {
 /** The origin this request is served as, and the Worker's own hosts. */
 export function adminOrigin(env: AdminOriginEnv, url: URL): AdminOrigin {
   const pinned = pinnedOrigin(env);
-  if (!pinned) return { origin: url.origin, pinned: false, hosts: [url.hostname] };
+  if (!pinned) return { origin: url.origin, pinned: false, hosts: [url.hostname], url };
   const host = new URL(pinned).hostname;
   return {
     origin: pinned,
     pinned: true,
     hosts: host === url.hostname ? [host] : [url.hostname, host],
+    url,
   };
 }
 

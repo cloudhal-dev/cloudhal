@@ -50,6 +50,11 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", "/api/health", "public"],
   ["GET", "/api/auth/*", "public"],
   ["POST", "/api/auth/*", "public"],
+  // RFC-0060: Cloudhal's checks in front of the passkey plugin (sign-in is public; adding a
+  // passkey needs the person's session, which the plugin itself requires).
+  ["GET", "/api/auth/passkey/generate-register-options", "public"],
+  ["POST", "/api/auth/passkey/verify-registration", "public"],
+  ["POST", "/api/auth/passkey/verify-authentication", "public"],
   ["ALL", "/mcp", "signed-in"],
   // RFC-0044 §1: OAuth discovery (served only with `mcp.oauth`; outside `/api`, so `routeGuard`
   // never sees them, but every mounted route is declared).
@@ -145,6 +150,11 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["DELETE", "/api/members/:userId", "members:manage"],
   ["POST", "/api/members/transfer-ownership", "owner"],
   ["POST", "/api/members/:userId/password-reset", "members:manage"],
+  ["DELETE", "/api/members/:userId/passkeys", "members:manage"], // RFC-0060 §2
+  // RFC-0060: a person's own passkeys (the handlers refuse agents)
+  ["GET", "/api/account/passkeys", "member"],
+  ["PATCH", "/api/account/passkeys/:id", "member"],
+  ["DELETE", "/api/account/passkeys/:id", "member"],
   // RFC-0034 A2: per-site roles
   ["PUT", "/api/members/:userId/sites", "members:manage"],
   ["GET", "/api/invites", "members:invite"],

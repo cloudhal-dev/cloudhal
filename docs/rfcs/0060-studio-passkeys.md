@@ -61,6 +61,17 @@ Not yet verified, and therefore gates in phase 0: the bundle of `@simplewebauthn
 
 One more finding supports §6. Under wrangler's local server the Worker sees the request URL, and its `Origin` header, as `http:`, while the browser signs `https:` into `clientDataJSON`. Taking the expected origin from the request would then refuse every ceremony. The same happens behind any proxy that rewrites the scheme. So phase 1 takes the RP ID and origin from configuration wherever one is set, and from the request only on Cloudflare's deployed Worker, where the URL is the browser's.
 
+**Phase 1 notes** (#794, 2026-12-12). How the server half was built, where it differs in detail from the text below:
+
+- **Migration `0051_passkeys`.** It was generated from the plugin's schema with the two Cloudhal columns added. The gate test now also checks that Better Auth's `compileMigrations()` finds nothing left to add.
+- **`lastUsedAt` and `rpId`.** They are written by Cloudhal's own wrappers around `verify-authentication` and `verify-registration`, after a `200`, with the `SqlDriver`, not from the plugin's hooks. Those wrappers sit in front of the plugin in `packages/api/src/routes/passkeys.ts`, as do the 10-per-member count (`409 passkey_limit`), the name check (`400`) and the fresh sign-in for adding (`403 fresh_sign_in_required`, Cloudhal's 15 minutes, before the plugin's own one-day `freshAge`). The plugin's `list-user-passkeys` is fenced (`404`) along with delete and rename; Studio reads `GET /api/account/passkeys`, which never returns the credential ID or the key.
+- **Where passkeys work (§6).** This is `CLOUDHAL_STUDIO_ORIGIN` on Cloudflare (`cloudhal deploy` sets it for a custom Studio domain), or `CLOUDHAL_BASE_URL` when that pins the deployment (#750). With a pin, any other host offers none.
+  - **Self-host:** the image's config writes `CLOUDHAL_PASSKEYS=pinned`, so only `CLOUDHAL_BASE_URL` counts and, without it, `features.passkeys` is `false`.
+  - **Rollback:** `CLOUDHAL_PASSKEYS=off` (any runtime) turns them off. Rows stay.
+  - **Not offered:** plain `http` beyond `localhost`, or an IP address.
+  - **`cloudhal studio`:** without `--base-url` it uses the RP ID `localhost`, with its port and the Studio dev server as origins.
+- **Not done here:** the size check on the admin Worker that phase 0 promised. It has its own issue.
+
 ### 1. Data
 
 **A storage migration, no contract schema** (F14). It takes the next free number at implementation, coordinated with the PM. It holds:

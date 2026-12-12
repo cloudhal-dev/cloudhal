@@ -426,6 +426,17 @@ describe("selfhost workerd config", () => {
     const adminStart = pinned.indexOf('(name = "admin", worker');
     expect(pinned.indexOf(pin)).toBeGreaterThan(adminStart);
     expect(pinned.indexOf(pin)).toBeLessThan(pinned.indexOf('(name = "admin-assets", assets'));
+    // RFC-0060 §6: the admin Worker trusts no Host for passkeys here; `off` turns them off
+    const mode = (v: string) => `(name = "CLOUDHAL_PASSKEYS", text = "${v}")`;
+    expect(c.split(mode("pinned"))).toHaveLength(2);
+    const off = workerdConfig({
+      manifest,
+      bundleDir: out,
+      configDir,
+      settings: { ...settings, passkeys: "off" },
+    });
+    expect(off.split(mode("off"))).toHaveLength(2);
+    expect(off).not.toContain(mode("pinned"));
   });
 
   it("derives one Durable Object key per class, never from anything that changes", () => {

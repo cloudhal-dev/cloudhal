@@ -90,6 +90,7 @@ describe("migrate", () => {
       "0046_bucket_blobs",
       "0047_gc",
       "0049_snapshot_inline_nodes",
+      "0051_passkeys",
     ]);
     expect((await migrate(driver, migrations)).applied).toEqual([]);
     expect(await appliedMigrations(driver)).toEqual([
@@ -141,6 +142,7 @@ describe("migrate", () => {
       "0046_bucket_blobs",
       "0047_gc",
       "0049_snapshot_inline_nodes",
+      "0051_passkeys",
     ]);
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -202,6 +204,7 @@ describe("migrate", () => {
       "op_guards",
       "organization",
       "page_proposals",
+      "passkey",
       "password_reset",
       "projects",
       "rateLimit",
@@ -293,6 +296,7 @@ describe("migrate", () => {
       "0046_bucket_blobs",
       "0047_gc",
       "0049_snapshot_inline_nodes",
+      "0051_passkeys",
     ]);
     expect(await appliedMigrations(driver)).toEqual([
       "0001_init",
@@ -343,6 +347,7 @@ describe("migrate", () => {
       "0046_bucket_blobs",
       "0047_gc",
       "0049_snapshot_inline_nodes",
+      "0051_passkeys",
     ]);
     await h.dispose();
   });
@@ -400,6 +405,7 @@ describe("migrate", () => {
       "0046_bucket_blobs",
       "0047_gc",
       "0049_snapshot_inline_nodes",
+      "0051_passkeys",
     ]);
     const ok = await driver.get("SELECT name FROM sqlite_master WHERE name = 'ok'");
     expect(ok).toBeUndefined();

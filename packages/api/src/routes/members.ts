@@ -12,6 +12,8 @@
  *   Administrator; password re-entered; one guarded batch)
  * - `POST   /:userId/password-reset` → `{url, expiresAt}`: a one-time reset link (`chrst_…`, 1 h,
  *   open question 6), same rank rule as removal
+ * - `DELETE /:userId/passkeys` → `{userId, removed}`: every passkey of the member, the answer to a
+ *   lost or stolen device (RFC-0060 §2), same rank rule as removal (never the Owner's)
  *
  * Errors: 403 `rank` (details.problem: self | owner_role | target_is_owner | role_too_high |
  * not_allowed), 404 `not_found`, 409 `conflict` (the member changed meanwhile), 409
@@ -29,7 +31,12 @@ import {
 } from "@cloudhal/agent-runtime";
 import type { Actor } from "@cloudhal/core-contracts";
 import { type Context, Hono } from "hono";
-import { actorIdForUser, type KeyNarrowing, type StaffService } from "../auth.ts";
+import {
+  actorIdForUser,
+  type KeyNarrowing,
+  type PasskeyService,
+  type StaffService,
+} from "../auth.ts";
 import type { Env } from "../context.ts";
 import { apiError, badRequest, notFound, unauthorized } from "../errors.ts";
 import { param } from "../params.ts";
@@ -122,6 +129,7 @@ async function auditNarrowing(
 export function memberRoutes(options: {
   studioOrigin?: string | undefined;
   trustedOrigins: ReadonlySet<string>;
+  passkeys?: PasskeyService | undefined;
 }): Hono<Env> {
   return new Hono<Env>()
     .route("/", memberSiteRoutes())
@@ -253,5 +261,27 @@ export function memberRoutes(options: {
       });
       const origin = studioOrigin(c, options.studioOrigin, options.trustedOrigins);
       return c.json({ url: `${origin}/reset-password#${token}`, expiresAt }, 201);
-    });
+    })
+    .route("/", memberPasskeyRoutes(options.passkeys));
+}
+
+/** `DELETE /:userId/passkeys` (RFC-0060 §2): a lost or stolen device; the same rank rule as removal. */
+function memberPasskeyRoutes(passkeys: PasskeyService | undefined): Hono<Env> {
+  return new Hono<Env>().delete("/:userId/passkeys", async (c) => {
+    const { person, actor, staff } = me(c);
+    if (!passkeys) throw notFound("passkeys are not available here");
+    const target = await staff.store.member(param(c, "userId"));
+    if (!target) throw notFound("member not found");
+    const problem = removalProblem(person, target);
+    if (problem) throw rankError(problem);
+    const removed = await passkeys.removeAll(target.userId);
+    await auditEvent(
+      c.get("audit"),
+      actor,
+      "member.passkeys-removed",
+      { userId: target.userId, removed },
+      `${target.name}: ${removed} passkey(s) removed`,
+    );
+    return c.json({ userId: target.userId, removed });
+  });
 }

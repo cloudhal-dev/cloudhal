@@ -541,6 +541,7 @@ describe("instance and skills", () => {
         approvals: false,
         elevationRequests: false,
         members: false,
+        passkeys: false,
         // RFC-0007 §12: a server without comment storage says so
         comments: {
           available: false,

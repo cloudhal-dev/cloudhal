@@ -11,6 +11,7 @@ import type { ActorResolver, PrincipalResolver } from "../context.ts";
 import type { StaffStore } from "../staff.ts";
 import type { AgentGrantService } from "./agent-grants.ts";
 import type { AuthLog, McpOauthServerOptions } from "./oauth.ts";
+import type { PasskeyService, PasskeySettings } from "./passkeys.ts";
 
 export interface AuthOptions {
   /** better-sqlite3 `Database`, `node:sqlite` `DatabaseSync`, or a Cloudflare `D1Database` binding. */
@@ -75,6 +76,12 @@ export interface AuthOptions {
   readonly mcpOauth?: McpOauthServerOptions | undefined;
   /** Where Better Auth's log lines go (default: the console, errors and warnings only). */
   readonly log?: AuthLog | undefined;
+  /**
+   * RFC-0060 §6: where passkeys work in this runtime. Set, the passkey plugin is mounted and
+   * `/api/instance` reports `features.passkeys`; unset, passkeys are off (rows stay, passwords
+   * work). Each runtime derives it from configuration or its platform's routing, never a header.
+   */
+  readonly passkeys?: PasskeySettings | undefined;
   /** Requests one API key may make per window (default 600 per minute); see `resolvePrincipal`. */
   readonly agentKeyRateLimit?: { readonly windowMs: number; readonly max: number };
 }
@@ -133,6 +140,8 @@ export interface CloudhalAuth {
    * request; an API key's are narrowed to its creator's current role.
    */
   readonly resolvePrincipal: PrincipalResolver;
+  /** RFC-0060: members' passkeys; `settings` is set where the plugin is mounted. */
+  readonly passkeys: PasskeyService;
   /** The effective sign-up policy (`AuthOptions.signUp`). */
   readonly signUp: "first-user" | "closed" | "open";
   /** Agent credentials (API keys) owned by the signed-in person. */
