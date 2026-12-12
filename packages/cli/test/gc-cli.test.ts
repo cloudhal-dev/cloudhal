@@ -116,7 +116,7 @@ describe("cloudhal gc (RFC-0059 3a-C)", () => {
       );
       const r = await gcCommand({ projectDir: dir, remote: true, fetch: f, ...quiet });
       expect(r).toMatchObject({ where: "remote", siteId: site.id, dryRun: false });
-      expect(r.report?.modes).toBe("buckets:report,packs:on,bundles:on,bodies:report,media:report");
+      expect(r.report?.modes).toBe("buckets:on,packs:on,bundles:on,bodies:report,media:on");
       expect(calls[0]).toBe("POST /api/admin/gc");
 
       const auth = { authorization: `Bearer ${TOKEN}` };
@@ -127,7 +127,7 @@ describe("cloudhal gc (RFC-0059 3a-C)", () => {
       );
       expect(shown.status).toBe(200);
       const body = (await shown.json()) as { modes: string; sites: { siteId: string }[] };
-      expect(body.modes).toBe("buckets:report,packs:on,bundles:on,bodies:report,media:report");
+      expect(body.modes).toBe("buckets:on,packs:on,bundles:on,bodies:report,media:on");
       expect(body.sites.map((s) => s.siteId)).toEqual([site.id]);
 
       await expect(
