@@ -116,7 +116,7 @@ export interface ImportWrites {
   batch: SqlStatement[];
   inserted: number;
   deleted: number;
-  /** The media ledger and `snapshot_blobs` (`planLedger`), after the batch. */
+  /** The media ledger (`planLedger`), after the batch. */
   ledger: SqlStatement[];
   /** Media keys to delete: the bundle's takedowns (taken-down bytes never survive a copy). */
   takedowns: string[];
@@ -434,11 +434,7 @@ export async function prepareImport(
   // RFC-0042 §4: the list values start over with the node set (rebuilt after the batch).
   const lists = await importListStatements(siteId, changes.rows, new Date().toISOString());
   const nodes = nodeBatch(bundle, siteRow, changes, { project, hosts, lists });
-  const ledger = await planLedger(to, bundle, {
-    refs,
-    written: new Map(blobs.map((b) => [b.hash, b.body])),
-    snapshotsAdded: snapshots.ids.length > 0,
-  });
+  const ledger = planLedger(bundle);
   const takedowns = (bundle.purged ?? []).map((p) => mediaBlobKey(siteId, p.sha256));
   const plan: ImportPlan = {
     siteId,

@@ -270,8 +270,6 @@ WHERE b.site_id = ? AND json_extract(r.value, '$[1]') = 'asset'`,
       const byBucket = await upload(store, site.id, 13);
       await store.createSnapshot(site.id, { actor: person, reason: "manual" });
       await store.deleteAsset(byBucket);
-      // As 3a-E will: no `snapshot_blobs` row names it, only the bucket.
-      await sql().run("DELETE FROM snapshot_blobs WHERE site_id = ?", [site.id]);
       // A draft release pins an asset whose node is then deleted, never snapshotted (#763).
       const byRelease = await upload(store, site.id, 14);
       const svc = new ReleaseService({ graph: store, now: () => new Date(T0) });
@@ -290,6 +288,40 @@ WHERE b.site_id = ? AND json_extract(r.value, '$[1]') = 'asset'`,
       expect((await gc()).collected).toEqual([byBucket.sha256]);
       await svc.cancel(site.id, release.id, { expectedRev: release.rev, by: person });
       expect((await gc()).collected).toEqual([byRelease.sha256]);
+    });
+
+    it("media GC skips a site whose snapshots hold media it cannot see, and says why (#769)", async () => {
+      const store = ctx.store();
+      const site = await setup();
+      const held = await upload(store, site.id, 15);
+      const snap = await store.createSnapshot(site.id, { actor: person, reason: "manual" });
+      await store.deleteAsset(held);
+      // The bucket's rows are the only root left; drop them so each gate alone holds the blob.
+      await sql().run("DELETE FROM bucket_blobs WHERE site_id = ?", [site.id]);
+      const gc = () => store.collectMediaGarbage(site.id, { graceHours: 0 });
+      const root = await sql().get<{ root: string }>("SELECT root FROM snapshots WHERE id = ?", [
+        snap.id,
+      ]);
+      for (const [set, undo, reason] of [
+        [
+          "UPDATE snapshots SET root = NULL WHERE id = ?",
+          "UPDATE snapshots SET root = ? WHERE id = ?",
+          "legacy_snapshots",
+        ],
+        [
+          "UPDATE snapshots SET root = 'invalid' WHERE id = ?",
+          "UPDATE snapshots SET root = ? WHERE id = ?",
+          "invalid_snapshots",
+        ],
+      ] as const) {
+        await sql().run(set, [snap.id]);
+        expect(await gc()).toEqual({ collected: [], dryRun: false, skipped: reason });
+        await sql().run(undo, [root?.root ?? null, snap.id]);
+      }
+      await sql().run("UPDATE snapshot_buckets SET blobs = NULL WHERE site_id = ?", [site.id]);
+      expect((await gc()).skipped).toBe("bucket_blobs_pending");
+      await sql().run("UPDATE snapshot_buckets SET blobs = 1 WHERE site_id = ?", [site.id]);
+      expect(await gc()).toEqual({ collected: [held.sha256], dryRun: false });
     });
 
     it("site delete removes the site's rows", async () => {

@@ -3,6 +3,7 @@ import { MemoryBlobStore } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
 import { mediaBlobKey } from "../src/assets.ts";
+import { backfillBucketBlobs } from "../src/bucket-blobs-backfill.ts";
 import { PNG_1X1 } from "../src/media/fixtures.ts";
 import { seedStarterSite } from "../src/seed.ts";
 import { SiteGraphStore } from "../src/store.ts";
@@ -272,12 +273,16 @@ describe("copySite", () => {
     expect((await dst.store.getAsset(asset.id))?.sha256).toBe(asset.sha256);
     expect((await dst.store.blobState(site.id, asset.sha256))?.state).toBe("stored");
     expect((await dst.store.assetUsage(site.id, [asset.id])).get(asset.id)?.total).toBe(1);
-    const snap = (await dst.store.listSnapshots(site.id))[0];
+    // The copied snapshots hold the content through their buckets (RFC-0059 3a-E, #769): media GC
+    // waits until the buckets' rows are recorded, then finds the asset's content named.
+    expect((await dst.store.collectMediaGarbage(site.id)).skipped).toBe("bucket_blobs_pending");
+    await backfillBucketBlobs(dst.sql, dst.blobs, { siteId: site.id });
     const rows = await dst.sql.all<{ sha256: string }>(
-      "SELECT sha256 FROM snapshot_blobs WHERE snapshot_id = ?",
-      [snap?.id ?? ""],
+      "SELECT DISTINCT sha256 FROM bucket_blobs WHERE site_id = ?",
+      [site.id],
     );
     expect(rows.map((r) => r.sha256)).toEqual([asset.sha256]);
+    expect((await dst.store.collectMediaGarbage(site.id)).skipped).toBeUndefined();
   });
 });
 

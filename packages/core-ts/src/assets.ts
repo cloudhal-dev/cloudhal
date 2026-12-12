@@ -855,27 +855,6 @@ export class AssetEngine {
     return refsRebuild(siteId, rows);
   }
 
-  /** The `snapshot_blobs` rows of a snapshot: the content of every blob asset it captured. */
-  snapshotBlobsStatement(
-    snapshotId: string,
-    siteId: string,
-    assetBodies: readonly string[],
-  ): SqlStatement | undefined {
-    const shas = [
-      ...new Set(
-        assetBodies
-          .map((b) => JSON.parse(b) as Asset)
-          .filter((a) => a.storage.kind === "blob")
-          .map((a) => a.sha256),
-      ),
-    ];
-    if (shas.length === 0) return undefined;
-    return {
-      sql: "INSERT OR IGNORE INTO snapshot_blobs (snapshot_id, site_id, sha256) SELECT ?, ?, value FROM json_each(?)",
-      params: [snapshotId, siteId, json(shas)],
-    };
-  }
-
   /**
    * `auto` mode (§6.3, answer 1): the added assets that ride along with an article change — a new
    * raster image, stored here, uploaded or fetched, used only by articles in the same publish.

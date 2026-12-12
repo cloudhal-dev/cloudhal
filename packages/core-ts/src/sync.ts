@@ -239,7 +239,7 @@ export async function importSite(
   await runBatches(to.sql, writes.history);
   // 3. The project row (if missing), the node set, its reference index and hostnames: one batch.
   if (writes.batch.length > 0) await to.sql.batch(writes.batch);
-  // 4. The media ledger and `snapshot_blobs`; taken-down bytes never survive a copy.
+  // 4. The media ledger; taken-down bytes never survive a copy.
   await runBatches(to.sql, writes.ledger);
   for (const key of writes.takedowns) await to.blobs.delete(key);
   // 5. RFC-0042 §4: list values of the new node set (until then, listings scan; the job resumes).
