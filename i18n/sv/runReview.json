@@ -40,6 +40,21 @@
   "applied": "{what, select, articles {{count, plural, one {# artikel avgjord} other {# artiklar avgjorda}}} pages {{count, plural, one {# sida avgjord} other {# sidor avgjorda}}} both {{count, plural, one {# artikel eller sida avgjord} other {# artiklar och sidor avgjorda}}} other {{count, plural, one {# artikel eller sida avgjord} other {# artiklar och sidor avgjorda}}}}",
   "notApplied": "{what, select, articles {{count, plural, one {# artikel avgjordes inte} other {# artiklar avgjordes inte}}} pages {{count, plural, one {# sida avgjordes inte} other {# sidor avgjordes inte}}} both {{count, plural, one {# artikel eller sida avgjordes inte} other {# artiklar och sidor avgjordes inte}}} other {{count, plural, one {# artikel eller sida avgjordes inte} other {# artiklar och sidor avgjordes inte}}}}",
   "grew": "Körningen lade till ändringar medan du granskade. De visas nu, ikryssade: kontrollera dem och tillämpa igen.",
+  "runs": {
+    "title": "Körningar att granska",
+    "description": "Agentkörningar vars ändringar i artiklar och sidor väntar på en person, var och en med sina underkörningar. Öppna en för att avgöra dess ändringar artikel för artikel och sida för sida.{more, select, yes { De senaste {shown} av {total} körningar visas.} no {} other {}}{truncated, select, yes { Några körningar är utelämnade eftersom det finns för många öppna ändringar: avgör några för att se resten.} no {} other {}}",
+    "emptyTitle": "Inga körningar att granska",
+    "emptyDescription": "När en agents körning lämnar ändringar i artiklar eller sidor som personer arbetade med väntar körningen här tills någon avgör dem.",
+    "run": "Körning",
+    "agent": "Agent",
+    "changesHead": "Ändringar",
+    "stateHead": "Status",
+    "last": "Senaste ändring",
+    "grouped": "{count, plural, one {# körning} other {# körningar, underkörningar inräknade}}",
+    "agents": "{agent} och {count, plural, one {# till} other {# till}}",
+    "changes": "{count, plural, one {# ändring} other {# ändringar}} i {nodes, plural, one {# artikel eller sida} other {# artiklar eller sidor}}",
+    "state": "{state, select, running {Pågår} ended {Avslutad} other {Avslutad}}"
+  },
   "link": "Granska körning",
   "linkLabel": "Granska {label} block för block",
   "page": {

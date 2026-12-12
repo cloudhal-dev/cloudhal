@@ -40,6 +40,21 @@
   "applied": "{what, select, articles {{count, plural, one {# article décidé} many {# articles décidés} other {# articles décidés}}} pages {{count, plural, one {# page décidée} many {# pages décidées} other {# pages décidées}}} both {{count, plural, one {# article ou page décidé} many {# articles et pages décidés} other {# articles et pages décidés}}} other {{count, plural, one {# article ou page décidé} many {# articles et pages décidés} other {# articles et pages décidés}}}}",
   "notApplied": "{what, select, articles {{count, plural, one {# article n'a pas été décidé} many {# articles n'ont pas été décidés} other {# articles n'ont pas été décidés}}} pages {{count, plural, one {# page n'a pas été décidée} many {# pages n'ont pas été décidées} other {# pages n'ont pas été décidées}}} both {{count, plural, one {# article ou page n'a pas été décidé} many {# articles et pages n'ont pas été décidés} other {# articles et pages n'ont pas été décidés}}} other {{count, plural, one {# article ou page n'a pas été décidé} many {# articles et pages n'ont pas été décidés} other {# articles et pages n'ont pas été décidés}}}}",
   "grew": "L'exécution a ajouté des modifications pendant votre revue. Elles sont maintenant affichées, cochées : vérifiez-les et appliquez à nouveau.",
+  "runs": {
+    "title": "Exécutions à revoir",
+    "description": "Les exécutions d'agents dont les modifications d'articles et de pages attendent une personne, chacune avec ses exécutions enfants. Ouvrez-en une pour décider de ses modifications article par article et page par page.{more, select, yes { Les {shown} plus récentes sur {total} exécutions sont affichées.} no {} other {}}{truncated, select, yes { Certaines exécutions sont omises car il y a trop de modifications ouvertes : décidez-en quelques-unes pour voir le reste.} no {} other {}}",
+    "emptyTitle": "Aucune exécution à revoir",
+    "emptyDescription": "Quand l'exécution d'un agent laisse des modifications dans des articles ou des pages sur lesquels des personnes travaillaient, l'exécution attend ici que quelqu'un les décide.",
+    "run": "Exécution",
+    "agent": "Agent",
+    "changesHead": "Modifications",
+    "stateHead": "État",
+    "last": "Dernière modification",
+    "grouped": "{count, plural, one {# exécution} many {# exécutions, enfants comprises} other {# exécutions, enfants comprises}}",
+    "agents": "{agent} et {count, plural, one {# autre} many {# autres} other {# autres}}",
+    "changes": "{count, plural, one {# modification} many {# modifications} other {# modifications}} dans {nodes, plural, one {# article ou page} many {# articles ou pages} other {# articles ou pages}}",
+    "state": "{state, select, running {En cours} ended {Terminée} other {Terminée}}"
+  },
   "link": "Revoir l'exécution",
   "linkLabel": "Revoir {label} bloc par bloc",
   "page": {

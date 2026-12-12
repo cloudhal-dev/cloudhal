@@ -40,6 +40,21 @@
   "applied": "{what, select, articles {{count, plural, other {# artikel diputuskan}}} pages {{count, plural, other {# halaman diputuskan}}} both {{count, plural, other {# artikel dan halaman diputuskan}}} other {{count, plural, other {# artikel dan halaman diputuskan}}}}",
   "notApplied": "{what, select, articles {{count, plural, other {# artikel tidak diputuskan}}} pages {{count, plural, other {# halaman tidak diputuskan}}} both {{count, plural, other {# artikel dan halaman tidak diputuskan}}} other {{count, plural, other {# artikel dan halaman tidak diputuskan}}}}",
   "grew": "Proses menambahkan perubahan saat Anda meninjau. Perubahan itu sekarang ditampilkan dan dicentang: periksa lalu terapkan lagi.",
+  "runs": {
+    "title": "Proses untuk ditinjau",
+    "description": "Proses agen yang perubahannya pada artikel dan halaman menunggu seseorang, masing-masing beserta proses turunannya. Buka salah satunya untuk memutuskan perubahannya artikel demi artikel dan halaman demi halaman.{more, select, yes { Ditampilkan {shown} terbaru dari {total} proses.} no {} other {}}{truncated, select, yes { Beberapa proses tidak disertakan karena terlalu banyak perubahan terbuka: putuskan sebagian untuk melihat sisanya.} no {} other {}}",
+    "emptyTitle": "Tidak ada proses untuk ditinjau",
+    "emptyDescription": "Saat proses agen meninggalkan perubahan pada artikel atau halaman yang sedang dikerjakan orang, proses itu menunggu di sini sampai seseorang memutuskannya.",
+    "run": "Proses",
+    "agent": "Agen",
+    "changesHead": "Perubahan",
+    "stateHead": "Status",
+    "last": "Perubahan terakhir",
+    "grouped": "{count, plural, other {# proses, termasuk turunan}}",
+    "agents": "{agent} dan {count, plural, other {# lainnya}}",
+    "changes": "{count, plural, other {# perubahan}} di {nodes, plural, other {# artikel atau halaman}}",
+    "state": "{state, select, running {Berjalan} ended {Selesai} other {Selesai}}"
+  },
   "link": "Tinjau proses",
   "linkLabel": "Tinjau {label} blok demi blok",
   "page": {

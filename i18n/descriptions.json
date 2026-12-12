@@ -15478,6 +15478,45 @@
   "runReview.grew": {
     "en": "The run added changes while you were reviewing. They are shown now, ticked: check them and apply again."
   },
+  "runReview.runs.title": {
+    "en": "Runs to review"
+  },
+  "runReview.runs.description": {
+    "en": "Agent runs whose changes to articles and pages wait for a person, each with its child runs. Open one to decide its changes article by article and page by page.{more, select, yes { The newest {shown} of {total} runs are listed.} no {} other {}}{truncated, select, yes { Some runs are left out because there are too many open changes: decide some to see the rest.} no {} other {}}"
+  },
+  "runReview.runs.emptyTitle": {
+    "en": "No runs to review"
+  },
+  "runReview.runs.emptyDescription": {
+    "en": "When an agent's run leaves changes in articles or pages that people were working on, the run waits here until someone decides them."
+  },
+  "runReview.runs.run": {
+    "en": "Run"
+  },
+  "runReview.runs.agent": {
+    "en": "Agent"
+  },
+  "runReview.runs.changesHead": {
+    "en": "Changes"
+  },
+  "runReview.runs.stateHead": {
+    "en": "State"
+  },
+  "runReview.runs.last": {
+    "en": "Last change"
+  },
+  "runReview.runs.grouped": {
+    "en": "{count, plural, one {# run} other {# runs, child runs included}}"
+  },
+  "runReview.runs.agents": {
+    "en": "{agent} and {count, plural, one {# more} other {# more}}"
+  },
+  "runReview.runs.changes": {
+    "en": "{count, plural, one {# change} other {# changes}} in {nodes, plural, one {# article or page} other {# articles or pages}}"
+  },
+  "runReview.runs.state": {
+    "en": "{state, select, running {Running} ended {Ended} other {Ended}}"
+  },
   "runReview.link": {
     "en": "Review run"
   },

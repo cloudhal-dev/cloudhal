@@ -40,6 +40,21 @@
   "applied": "{what, select, articles {{count, plural, one {# Artikel entschieden} other {# Artikel entschieden}}} pages {{count, plural, one {# Seite entschieden} other {# Seiten entschieden}}} both {{count, plural, one {# Artikel oder Seite entschieden} other {# Artikel und Seiten entschieden}}} other {{count, plural, one {# Artikel oder Seite entschieden} other {# Artikel und Seiten entschieden}}}}",
   "notApplied": "{what, select, articles {{count, plural, one {# Artikel wurde nicht entschieden} other {# Artikel wurden nicht entschieden}}} pages {{count, plural, one {# Seite wurde nicht entschieden} other {# Seiten wurden nicht entschieden}}} both {{count, plural, one {# Artikel oder Seite wurde nicht entschieden} other {# Artikel und Seiten wurden nicht entschieden}}} other {{count, plural, one {# Artikel oder Seite wurde nicht entschieden} other {# Artikel und Seiten wurden nicht entschieden}}}}",
   "grew": "Der Lauf hat Änderungen hinzugefügt, während du geprüft hast. Sie werden jetzt angehakt gezeigt: Sieh sie dir an und wende erneut an.",
+  "runs": {
+    "title": "Zu prüfende Läufe",
+    "description": "Agentenläufe, deren Änderungen an Artikeln und Seiten auf eine Person warten, jeweils mit ihren untergeordneten Läufen. Öffne einen, um seine Änderungen Artikel für Artikel und Seite für Seite zu entscheiden.{more, select, yes { Die neuesten {shown} von {total} Läufen werden angezeigt.} no {} other {}}{truncated, select, yes { Einige Läufe fehlen, weil es zu viele offene Änderungen gibt: Entscheide einige, um den Rest zu sehen.} no {} other {}}",
+    "emptyTitle": "Keine Läufe zu prüfen",
+    "emptyDescription": "Wenn der Lauf eines Agenten Änderungen in Artikeln oder Seiten hinterlässt, an denen Personen gearbeitet haben, wartet der Lauf hier, bis jemand sie entscheidet.",
+    "run": "Lauf",
+    "agent": "Agent",
+    "changesHead": "Änderungen",
+    "stateHead": "Status",
+    "last": "Letzte Änderung",
+    "grouped": "{count, plural, one {# Lauf} other {# Läufe, untergeordnete eingeschlossen}}",
+    "agents": "{agent} und {count, plural, one {# weiterer} other {# weitere}}",
+    "changes": "{count, plural, one {# Änderung} other {# Änderungen}} in {nodes, plural, one {# Artikel oder Seite} other {# Artikeln oder Seiten}}",
+    "state": "{state, select, running {Läuft} ended {Beendet} other {Beendet}}"
+  },
   "link": "Lauf prüfen",
   "linkLabel": "{label} Block für Block prüfen",
   "page": {

@@ -40,6 +40,21 @@
   "applied": "{what, select, articles {{count, plural, one {# artículo decidido} many {# artículos decididos} other {# artículos decididos}}} pages {{count, plural, one {# página decidida} many {# páginas decididas} other {# páginas decididas}}} both {{count, plural, one {# artículo o página decidido} many {# artículos y páginas decididos} other {# artículos y páginas decididos}}} other {{count, plural, one {# artículo o página decidido} many {# artículos y páginas decididos} other {# artículos y páginas decididos}}}}",
   "notApplied": "{what, select, articles {{count, plural, one {# artículo no se decidió} many {# artículos no se decidieron} other {# artículos no se decidieron}}} pages {{count, plural, one {# página no se decidió} many {# páginas no se decidieron} other {# páginas no se decidieron}}} both {{count, plural, one {# artículo o página no se decidió} many {# artículos y páginas no se decidieron} other {# artículos y páginas no se decidieron}}} other {{count, plural, one {# artículo o página no se decidió} many {# artículos y páginas no se decidieron} other {# artículos y páginas no se decidieron}}}}",
   "grew": "La ejecución añadió cambios mientras revisabas. Ahora se muestran marcados: revísalos y aplica de nuevo.",
+  "runs": {
+    "title": "Ejecuciones por revisar",
+    "description": "Ejecuciones de agentes cuyos cambios en artículos y páginas esperan a una persona, cada una con sus ejecuciones hijas. Abre una para decidir sus cambios artículo por artículo y página por página.{more, select, yes { Se muestran las {shown} más recientes de {total} ejecuciones.} no {} other {}}{truncated, select, yes { Algunas ejecuciones quedan fuera porque hay demasiados cambios abiertos: decide algunos para ver el resto.} no {} other {}}",
+    "emptyTitle": "No hay ejecuciones por revisar",
+    "emptyDescription": "Cuando la ejecución de un agente deja cambios en artículos o páginas en los que trabajaban personas, la ejecución espera aquí hasta que alguien los decida.",
+    "run": "Ejecución",
+    "agent": "Agente",
+    "changesHead": "Cambios",
+    "stateHead": "Estado",
+    "last": "Último cambio",
+    "grouped": "{count, plural, one {# ejecución} many {# ejecuciones, hijas incluidas} other {# ejecuciones, hijas incluidas}}",
+    "agents": "{agent} y {count, plural, one {# más} many {# más} other {# más}}",
+    "changes": "{count, plural, one {# cambio} many {# cambios} other {# cambios}} en {nodes, plural, one {# artículo o página} many {# artículos o páginas} other {# artículos o páginas}}",
+    "state": "{state, select, running {En curso} ended {Terminada} other {Terminada}}"
+  },
   "link": "Revisar ejecución",
   "linkLabel": "Revisar {label} bloque por bloque",
   "page": {
