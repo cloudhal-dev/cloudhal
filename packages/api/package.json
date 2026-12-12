@@ -65,6 +65,7 @@
     }
   },
   "devDependencies": {
+    "@better-auth/passkey": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@hono/node-server": "catalog:",
     "@types/better-sqlite3": "catalog:",
