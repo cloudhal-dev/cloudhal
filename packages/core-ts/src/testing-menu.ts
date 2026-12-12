@@ -153,7 +153,10 @@ export function menuSuite(ctx: SuiteContext): void {
         rev: 1,
       });
       expect(
-        await store.readSnapshotNode<Menu>(s1.nodes.find((n) => n.id === menu.id) as never),
+        await store.readSnapshotNode<Menu>(
+          s1.nodes.find((n) => n.id === menu.id) as never,
+          s1.siteId,
+        ),
       ).toEqual(menu);
       // a menu fixture is not valid as any other node kind (and the reverse): the contracts test
     });

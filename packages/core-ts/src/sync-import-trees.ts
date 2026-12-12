@@ -12,6 +12,7 @@
  */
 import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
+import { headNodeBody } from "./node-bodies.ts";
 import { snapshotV1ToV2 } from "./snapshot-migrate.ts";
 import { type BucketWrite, type LoadedTree, utf8Bytes } from "./snapshot-tree.ts";
 import { bucketStatements, TREE_COLUMNS, treeParams } from "./snapshot-tree-sql.ts";
@@ -30,7 +31,9 @@ async function bodySizes(
       if (sizes.has(n.hash)) continue;
       const text = Object.hasOwn(bundle.blobs, n.hash) ? bundle.blobs[n.hash] : undefined;
       const size =
-        text !== undefined ? utf8Bytes(text) : (await to.blobs.head(`nodes/${n.hash}.json`))?.size;
+        text !== undefined
+          ? utf8Bytes(text)
+          : (await headNodeBody(to.blobs, bundle.siteId, n.hash))?.size;
       if (size === undefined)
         throw new Error(`snapshot ${s.id} references a missing blob ${n.hash}`);
       sizes.set(n.hash, size);

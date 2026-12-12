@@ -17,6 +17,7 @@ import { canonicalJson, sha256Hex } from "./hash.ts";
 import { checkHosts, hostStatements, hostsOf, type SiteHost } from "./hosts.ts";
 import { importListStatements } from "./list-values/site-plan.ts";
 import { refsRebuild } from "./media/refs-rebuild.ts";
+import { headNodeBody, readNodeBody } from "./node-bodies.ts";
 import {
   type FieldTypeSupport,
   REFERENCE_LISTINGS_VERSION,
@@ -227,7 +228,7 @@ async function heldSiteBodies(
   const out: { hash: string; body: unknown }[] = [];
   for (const hash of siteHashes) {
     if (mine.has(hash) || !HASH.test(hash)) continue;
-    const blob = await to.blobs.get(`nodes/${hash}.json`);
+    const blob = await readNodeBody(to.blobs, siteId, hash);
     if (!blob) continue;
     try {
       out.push({ hash, body: JSON.parse(new TextDecoder().decode(blob)) });
@@ -246,7 +247,10 @@ async function assertSnapshotsBacked(
 ): Promise<void> {
   for (const snap of snapshots)
     for (const n of snap.refs)
-      if (!Object.hasOwn(bundle.blobs, n.hash) && !(await to.blobs.head(`nodes/${n.hash}.json`)))
+      if (
+        !Object.hasOwn(bundle.blobs, n.hash) &&
+        !(await headNodeBody(to.blobs, bundle.siteId, n.hash))
+      )
         throw new Error(`snapshot ${snap.id} references a missing blob ${n.hash}`);
 }
 

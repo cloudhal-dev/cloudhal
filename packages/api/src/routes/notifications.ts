@@ -387,12 +387,10 @@ async function scheduleNotifications(c: Context<Env>, now: Date): Promise<Notifi
             const decides =
               !roles ||
               (r.createdBy.id !== principal.actor.id &&
-                (await approvalProblem(
-                  graph,
-                  ownership,
-                  principal,
-                  r.items.map((item) => ({ item, deps: [] })),
-                )) === undefined);
+                (await approvalProblem(graph, ownership, principal, {
+                  release: r,
+                  items: r.items.map((item) => ({ item, deps: [] })),
+                })) === undefined);
             if (decides)
               out.push({
                 id: `schedule-approval-due:${r.id}:${when}`,

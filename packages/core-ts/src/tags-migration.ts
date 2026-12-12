@@ -361,13 +361,13 @@ export async function revertTagsToTerms(
     if (ref.kind !== "contentEntry") continue;
     const old = beforeRefs.get(ref.id);
     if (!old || old.hash === ref.hash) continue;
-    const prev = await store.readSnapshotNode<ContentEntry>(old);
+    const prev = await store.readSnapshotNode<ContentEntry>(old, siteId);
     if (!prev.tags?.length) continue;
     const now = current.get(ref.id);
     if (!now) continue;
     if (
       now.hash !== ref.hash ||
-      !sameJson(untagged(prev), untagged(await store.readSnapshotNode<ContentEntry>(ref)))
+      !sameJson(untagged(prev), untagged(await store.readSnapshotNode<ContentEntry>(ref, siteId)))
     ) {
       edited.push(ref.id);
       continue;

@@ -16,7 +16,7 @@
     "packages/comments/src/sql/store.ts": 2111,
     "packages/comments/src/testing.ts": 1665,
     "packages/core-ts/src/assets.ts": 1162,
-    "packages/core-ts/src/automations.ts": 1003,
+    "packages/core-ts/src/automations.ts": 1002,
     "packages/core-ts/src/menu.ts": 928,
     "packages/core-ts/src/releases.ts": 882,
     "packages/core-ts/src/store.ts": 1191,
@@ -313,7 +313,7 @@
       "params": 5
     },
     "packages/api/src/routes/notifications.ts::scheduleNotifications": {
-      "lines": 182
+      "lines": 180
     },
     "packages/api/src/routes/terms.ts::govern": {
       "params": 5

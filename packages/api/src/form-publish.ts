@@ -32,7 +32,7 @@ export async function publishFormChanges(
     store.snapshotRefs.refs(snapshotId),
     site.publishedSnapshotId ? store.snapshotRefs.refs(site.publishedSnapshotId) : undefined,
   ]);
-  return snapshotFormChanges(store, diffRefs(live ?? [], target ?? []));
+  return snapshotFormChanges(store, site.id, diffRefs(live ?? [], target ?? []));
 }
 
 /**
@@ -74,7 +74,9 @@ export interface FormsPublishCheck {
 async function liveSiteOf(store: SiteGraphStore, site: Site, snapshotId?: string): Promise<Site> {
   if (snapshotId === undefined) return site;
   const ref = await store.snapshotRefs.ref(snapshotId, site.id);
-  return ref ? ((await store.readSnapshotNode<Site>(ref).catch(() => undefined)) ?? site) : site;
+  return ref
+    ? ((await store.readSnapshotNode<Site>(ref, site.id).catch(() => undefined)) ?? site)
+    : site;
 }
 
 /**

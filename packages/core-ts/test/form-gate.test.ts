@@ -206,7 +206,7 @@ describe("the Forms a publish adds or changes", () => {
     expect(await pending()).toEqual([`${page.id}:sec_contact0001:f`]);
     const second = await store.createSnapshot(site.id, { actor, reason: "publish" });
     const diff = await store.diffSnapshots(live.publishedSnapshotId as string, second.id);
-    expect((await snapshotFormChanges(store, diff)).map((c) => c.ref)).toEqual([
+    expect((await snapshotFormChanges(store, site.id, diff)).map((c) => c.ref)).toEqual([
       "sec_contact0001:f",
     ]);
   });

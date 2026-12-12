@@ -96,6 +96,7 @@ export class SnapshotEngine {
     const tree =
       !parent || parent.tree
         ? await snapshotTree({
+            siteId,
             refs: nodes,
             base: parent?.tree,
             known: bytesByHash(parent?.tree),
@@ -115,7 +116,7 @@ export class SnapshotEngine {
           .map(
             async (r): Promise<[string, string]> => [
               r.hash,
-              canonicalJson(await this.#ctx.graph.readSnapshotNode(r)),
+              canonicalJson(await this.#ctx.graph.readSnapshotNode(r, siteId)),
             ],
           ),
       )),

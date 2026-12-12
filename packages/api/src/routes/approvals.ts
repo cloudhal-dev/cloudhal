@@ -251,7 +251,7 @@ async function releaseDecideCheck(
     return NO("not_found", "the release no longer exists");
   const rec = await deps.store.getReleaseRecord(request.siteId, input.releaseId);
   if (!rec) return NO("not_found", "the release no longer exists");
-  const problem = await approvalProblem(c.get("store"), c.get("ownership"), person, rec.items);
+  const problem = await approvalProblem(c.get("store"), c.get("ownership"), person, rec);
   return problem ? NO("cannot_approve", problem) : { ok: true };
 }
 

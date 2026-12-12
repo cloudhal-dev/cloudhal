@@ -9,6 +9,7 @@
  */
 import type { Asset, NodeRef } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
+import { readNodeBody } from "./node-bodies.ts";
 import type { BundleMedia, BundlePurge, SiteBundleV1, StoragePair } from "./sync-bundle.ts";
 
 export interface LedgerOptions {
@@ -53,12 +54,13 @@ function purgedRow(siteId: string, p: BundlePurge, ts: string): SqlStatement {
 /** The media content an asset body stores in the blob store, if it is a blob asset. */
 async function capturedContent(
   to: StoragePair,
+  siteId: string,
   hash: string,
   written: ReadonlyMap<string, unknown>,
 ): Promise<string | undefined> {
   let body = written.get(hash);
   if (body === undefined) {
-    const data = await to.blobs.get(`nodes/${hash}.json`);
+    const data = await readNodeBody(to.blobs, siteId, hash);
     try {
       body = data ? JSON.parse(new TextDecoder().decode(data)) : undefined;
     } catch {
@@ -89,7 +91,7 @@ export async function planLedger(
     for (const r of snap.refs) {
       if (r.kind !== "asset") continue;
       if (!content.has(r.hash))
-        content.set(r.hash, await capturedContent(to, r.hash, options.written));
+        content.set(r.hash, await capturedContent(to, siteId, r.hash, options.written));
       const sha = content.get(r.hash);
       if (sha) shas.add(sha);
     }

@@ -65,7 +65,7 @@ describe("snapshot load budget (#642)", () => {
     const bundle = await store.readSnapshotBundle(snap);
     expect(bundle?.size).toBe(snap.nodes.length);
     for (const ref of snap.nodes)
-      expect(bundle?.get(ref.hash)).toEqual(await store.readSnapshotNode(ref));
+      expect(bundle?.get(ref.hash)).toEqual(await store.readSnapshotNode(ref, site.id));
   });
 
   it("stops at the byte budget node by node, and from a bundle", async () => {

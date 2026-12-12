@@ -38,7 +38,7 @@ export async function ownOnlyPublish(ctx: ToolContext, siteId: string): Promise<
     callerPerson(ctx),
     ctx.ownership ?? ACTOR_OWNERSHIP,
     {
-      before: (ref) => store.readSnapshotNode(ref).catch(() => undefined),
+      before: (ref) => store.readSnapshotNode(ref, siteId).catch(() => undefined),
       after: async (ref) =>
         ref.kind === "contentEntry"
           ? store.getContentEntry(ref.id)

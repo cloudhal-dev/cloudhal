@@ -9,6 +9,7 @@
  */
 import type { NodeRef } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
+import { headNodeBody } from "./node-bodies.ts";
 import {
   type BuiltTree,
   buildTree,
@@ -72,6 +73,8 @@ export function bytesByHash(...trees: (LoadedTree | undefined)[]): Map<string, n
 }
 
 export interface TreeInput {
+  /** The snapshot's site: a stored body is looked up under its key too (RFC-0059 §4.3). */
+  readonly siteId: string;
   readonly refs: readonly NodeRef[];
   /** The tree to reuse leaves from (the parent, or the live snapshot a release patches). */
   readonly base: LoadedTree | undefined;
@@ -93,7 +96,7 @@ async function withBytes(input: TreeInput): Promise<TreeRef[]> {
       if (body !== undefined) bytes = utf8Bytes(body);
     }
     if (bytes === undefined) {
-      const head = await input.blobs.head(`nodes/${r.hash}.json`);
+      const head = await headNodeBody(input.blobs, input.siteId, r.hash);
       if (!head) throw new Error(`snapshot tree: no body stored for ${r.id} at ${r.hash}`);
       bytes = head.size;
     }
