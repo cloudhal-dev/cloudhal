@@ -1,8 +1,8 @@
 # RFC-0061: The audit channel: which way a write came in
 
-- Status: Draft (2026-12-12). Awaiting the owner; the choices only the owner can make are collected in §"Open questions", each with a recommendation.
+- Status: Accepted (2026-12-12, decided by Halil): every open question takes its recommended answer, recorded in §"Open questions". ADR-0062 records the decision. Phases 1–3 are to be built.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-12
-- Issue: #751 (part of #395). No code in this PR.
+- Issue: #751 (part of #395).
 - Related: RFC-0056 §"Rejected and deferred" (Studio and browser agents, owner decision 2026-12-06), RFC-0058 §11 and §"Security & policy impact" / ADR-0059 (the column, added in phase A), RFC-0060 (PR #749: step-up; it leaves the channel out), RFC-0008 / ADR-0023 (runs, the scheduler), RFC-0044 / ADR-0045 (MCP OAuth), ADR-0011 (audit), ADR-0001 (contract pipeline), `docs/security/threat-model.md` (promises 2, 3 and 5).
 - Code read (`origin/main` at `a1c60809`, 2026-12-12):
   - `packages/agent-runtime/src/audit.ts` (`AUDIT_CHANNELS`, `AuditEntry.channel`, `AuditLog.withChannel`, `list({ channel })`), `policy.ts` (`Principal`);
@@ -46,12 +46,12 @@ Five values, as shipped. No new ones.
 | A person's op in a live room (`field_set`, `page_patch`, `body_steps`) | The same session, on the WebSocket | `studio` | Shipped (`live-room-audit.ts`) |
 | The OAuth consent screen and connections list | The same session | `studio` | Shipped (`oauth-server.ts`) |
 | `/api/*` with a key or an OAuth token | The key or token | `rest` | Shipped. Rare: agent principals are refused on REST except `/api/me` |
-| `/api/*` on a server without auth (`cloudhal studio --no-auth`, localhost only) | Nothing | `rest` | **Gap**: empty today (open question 3) |
+| `/api/*` on a server without auth (`cloudhal studio --no-auth`, localhost only) | Nothing | `rest` | **Gap**: empty today (open question 3, decided `rest`) |
 | `/api/admin/*` (`cloudhal push`, `pull`, `deploy`, `comments --remote`, `schedules --remote`) | The deployment token | `cli` | Shipped (by mount) |
 | An audit row the `cloudhal` process writes itself (today `cloudhal site build`) | The local process | `cli` | Shipped |
 | An MCP tool call, on any transport: stdio (`cloudhal mcp`), Streamable HTTP with a key, an RFC-0044 access token | The key, the token, or the local process | `mcp` | Shipped (`auditSubject`) |
 | MCP OAuth events (`mcp-oauth.ts`) and an agent's op in a live room | As above | `mcp` | Shipped |
-| An MCP tool call inside an automation's open run | The automation's key, inside its window | `schedule` | Shipped (open question 2) |
+| An MCP tool call inside an automation's open run | The automation's key, inside its window | `schedule` | Shipped (open question 2, decided: kept) |
 | The scheduler itself (`sys_scheduler`): publishing a release, built-in jobs, opening and closing windows | No credential; it runs inside the admin Worker or the Node process | `schedule` | **Gap**: empty today |
 
 Rules behind the table:
@@ -153,7 +153,7 @@ The "Principals" table needs no change.
 ## Compatibility & migration
 
 - **Schema.** One new `$defs` entry. No root schema, fixture or `schemaVersion` changes. The Rust crate gains one enum.
-- **Data.** No backfill. One additive index migration (number from the PM).
+- **Data.** No backfill. One additive index migration, `0048`.
 - **REST.** The response already carries `channel`; the new query parameter is optional. An unknown value is a 400, so a typo is not silently unfiltered.
 - **Older admin Workers and self-host.** Studio is served by the admin Worker, so the two always match. A deployment that has not upgraded keeps writing what it writes; after the upgrade its older rows read "Not recorded". Self-host runs the index migration on start like any other; nothing is specific to workerd or the bucket.
 - **Archives, push and pull.** The audit log is in none of them. No change.
@@ -169,9 +169,12 @@ The "Principals" table needs no change.
 
 ## Open questions
 
-1. **Should a session request with no browser fetch metadata record `rest`?** Browsers attach `Sec-Fetch-Site` themselves and page script cannot change it (Fetch Metadata §4.2; Baseline since March 2023). So a session request *without* it is not a current browser: a script. That direction can't be forged from a page. The other direction can: a script adds the header and records `studio`. **Recommendation: no.** It reads a client header, which the issue rules out. Browsers send the header only to trustworthy URLs (§3), so a self-host on plain http would label every click `rest`. And it catches only scripts that don't bother to lie.
-2. **Is an automation run's MCP call `schedule` or `mcp`?** It arrives over MCP, with an automation key, inside a window the scheduler opened. It records `schedule` since RFC-0058 phase A. **Recommendation: keep `schedule`.** "Nobody was at the keyboard" is the fact an owner needs; agents only ever arrive over MCP; and stored rows keep their meaning.
-3. **What does a server without auth record?** Today nothing. **Recommendation: `rest`**, read as "the HTTP API, not a verified person's session". It keeps invariant 4 testable. The cost: a developer's own clicks in a local `--no-auth` Studio read "REST API", which is accurate, because that server cannot know who clicked.
-4. **A full `AuditRow` root schema?** Studio's hand-written `AuditRow` has already drifted from `AuditEntry` (no `runId`, `node`, `seq` or `channel`). A root schema would end that, but a root needs `schemaVersion` (hard rule 3), which changes the REST shape. **Recommendation: not here.** Ship the enum now and file the row schema as its own issue.
-5. **The index now, or when measured?** Studio could instead filter the loaded rows only, like its other filters, with no server filter and no index. **Recommendation: the server filter and the index, together.** Finding the few `cli` or `rest` rows in a long log is the point, and D1 bills rows read. The PM assigns the number.
-6. **The label for `studio`: "Studio" or "Studio session"?** **Recommendation: "Studio session".** The second word is the honest part.
+All six were decided on 2026-12-12 with the recommended answer (ADR-0062). Each is kept with its reasoning; the decision ends it.
+
+
+1. **Should a session request with no browser fetch metadata record `rest`?** Browsers attach `Sec-Fetch-Site` themselves and page script cannot change it (Fetch Metadata §4.2; Baseline since March 2023). So a session request *without* it is not a current browser: a script. That direction can't be forged from a page. The other direction can: a script adds the header and records `studio`. **Recommendation: no.** It reads a client header, which the issue rules out. Browsers send the header only to trustworthy URLs (§3), so a self-host on plain http would label every click `rest`. And it catches only scripts that don't bother to lie. **Decided: no.**
+2. **Is an automation run's MCP call `schedule` or `mcp`?** It arrives over MCP, with an automation key, inside a window the scheduler opened. It records `schedule` since RFC-0058 phase A. **Recommendation: keep `schedule`.** "Nobody was at the keyboard" is the fact an owner needs; agents only ever arrive over MCP; and stored rows keep their meaning. **Decided: `schedule`.**
+3. **What does a server without auth record?** Today nothing. **Recommendation: `rest`**, read as "the HTTP API, not a verified person's session". It keeps invariant 4 testable. The cost: a developer's own clicks in a local `--no-auth` Studio read "REST API", which is accurate, because that server cannot know who clicked. **Decided: `rest`.**
+4. **A full `AuditRow` root schema?** Studio's hand-written `AuditRow` has already drifted from `AuditEntry` (no `runId`, `node`, `seq` or `channel`). A root schema would end that, but a root needs `schemaVersion` (hard rule 3), which changes the REST shape. **Recommendation: not here.** Ship the enum now and file the row schema as its own issue. **Decided: not here**; the row schema is its own issue.
+5. **The index now, or when measured?** Studio could instead filter the loaded rows only, like its other filters, with no server filter and no index. **Recommendation: the server filter and the index, together.** Finding the few `cli` or `rest` rows in a long log is the point, and D1 bills rows read. **Decided: the filter and the index together**, migration `0048`.
+6. **The label for `studio`: "Studio" or "Studio session"?** **Recommendation: "Studio session".** The second word is the honest part. **Decided: "Studio session".**
