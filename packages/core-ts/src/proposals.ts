@@ -9,9 +9,15 @@ import type { Actor, ContentEntry, Page } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
 import { currentBlocks } from "./body-index.ts";
 import { applyBodyOps, type BodyOp, BodyOpError, opTargets } from "./body-ops.ts";
-import { NotFoundError } from "./errors.ts";
+import { ConflictError, NotFoundError } from "./errors.ts";
 import { appendToBranch, decisionOpsMax, openBranch, repeatedTargets } from "./proposal-branch.ts";
 import { openRowsOfRuns, type ProposalListQuery, runIdsOf } from "./proposal-runs.ts";
+
+/**
+ * How many times `accept` reads and writes the body: a live room may store a person's typing just
+ * before the accept's write (RFC-0058 §5), and each such checkpoint moves the `rev` on once.
+ */
+const ACCEPT_TRIES = 3;
 
 export type ProposalStatus = "open" | "accepted" | "partial" | "rejected" | "stale";
 
@@ -425,27 +431,48 @@ export class BodyProposals {
   /**
    * Applies the proposal (or the operations `selected`) as one write, the agent as the author of
    * the blocks it changes. A block changed since marks the proposal stale and throws.
+   *
+   * The write is an outside write to a live body (RFC-0058 §5): its room stores a person's typing
+   * first, so the body read here can be one `rev` behind by the time it is written. Then it is read
+   * and applied again (`ACCEPT_TRIES` in all); the operations' hashes still guard every block they
+   * name, so typing in one of those makes the proposal stale instead of being written over (E8).
    */
   async accept(id: string, by: Actor, selected?: readonly number[]): Promise<BodyProposal> {
     const p = await this.#open(id);
     const ops = this.#pinned(p, selected);
+    let saved: { rev: number } | undefined;
+    for (let tries = 1; saved === undefined; tries++) {
+      const { target, markdown } = await this.#applied(p, ops, by);
+      try {
+        saved = await target.write(markdown, p.actor);
+      } catch (e) {
+        if (!(e instanceof ConflictError) || tries >= ACCEPT_TRIES) throw e;
+      }
+    }
+    const accepted = selected
+      ? [...new Set(selected)].sort((a, b) => a - b)
+      : p.ops.map((_, i) => i);
+    const status = accepted.length === p.ops.length ? "accepted" : "partial";
+    return this.#decide(p, status, by, { acceptedOps: accepted, resultRev: saved.rev });
+  }
+
+  /** The body now with `ops` applied; a block changed since marks the proposal stale and throws. */
+  async #applied(
+    p: BodyProposal,
+    ops: BodyOp[],
+    by: Actor,
+  ): Promise<{ target: ProposalTarget; markdown: string }> {
     const target = await this.target(p.siteId, p.nodeId, p.sectionId);
     const blocks = await currentBlocks(target.markdown, target.blocks);
-    let markdown: string;
     try {
-      markdown = applyBodyOps(target.markdown, blocks, ops, { maxOps: decisionOpsMax(p.landing) });
+      const maxOps = decisionOpsMax(p.landing);
+      return { target, markdown: applyBodyOps(target.markdown, blocks, ops, { maxOps }) };
     } catch (e) {
       if (!(e instanceof BodyOpError)) throw e;
       if (e.code === "invalid") throw new ProposalError("invalid", e.message);
       await this.#decide(p, "stale", by);
       throw new ProposalError("stale", `the text changed since the proposal: ${e.message}`);
     }
-    const saved = await target.write(markdown, p.actor);
-    const accepted = selected
-      ? [...new Set(selected)].sort((a, b) => a - b)
-      : p.ops.map((_, i) => i);
-    const status = accepted.length === p.ops.length ? "accepted" : "partial";
-    return this.#decide(p, status, by, { acceptedOps: accepted, resultRev: saved.rev });
   }
 
   async reject(id: string, by: Actor): Promise<BodyProposal> {

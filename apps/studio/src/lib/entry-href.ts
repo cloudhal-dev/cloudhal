@@ -24,3 +24,17 @@ export function entryRoute(
 ) {
   return { to: ENTRY_EDITOR, params: { siteId, collection, entryId } };
 }
+
+/** A stored body block's id (`BodyBlock.id`), as the editor's `?block=` takes it (RFC-0058 E8). */
+export const BLOCK_ID = /^blk_[0-9A-Za-z]{8,24}$/;
+
+/** The editor's address revealing body block `block` (`?block=`), or the article without one. */
+export function entryBlockHref(
+  siteId: string,
+  entryId: string,
+  collection: string | undefined,
+  block: string | null | undefined,
+): string {
+  const href = entryHref(siteId, entryId, collection);
+  return block && BLOCK_ID.test(block) ? `${href}?block=${block}` : href;
+}

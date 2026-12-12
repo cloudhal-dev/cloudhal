@@ -11,6 +11,7 @@ import { RouteError, RoutePending } from "./components/RouteStates.tsx";
 import { LOCALE_LIST, withMessages } from "./i18n/index.tsx";
 import { type AnalyticsSearch, validateAnalyticsSearch } from "./lib/analytics-search.ts";
 import { isQueueTab, type QueueTab } from "./lib/comments-shell.ts";
+import { BLOCK_ID } from "./lib/entry-href.ts";
 import { listingSearch } from "./lib/listing-search.ts";
 import { safeRedirect } from "./lib/login-redirect.ts";
 import { guestOnly, requireSession } from "./lib/route-guards.ts";
@@ -51,6 +52,7 @@ const ArticleEditorPage = lazyRouteComponent(
       "fields",
       "blockHealth",
       "presence",
+      "runReview",
     ]),
   "ArticleEditorPage",
 );
@@ -99,6 +101,10 @@ const ForgotPasswordPage = lazyRouteComponent(
   () => import("./routes/ForgotPasswordPage.tsx"),
   "ForgotPasswordPage",
 );
+const RunReviewPage = lazyRouteComponent(
+  () => withMessages(import("./routes/RunReviewPage.tsx"), ["runReview"]),
+  "RunReviewPage",
+);
 const MembersPage = lazyRouteComponent(() => import("./routes/MembersPage.tsx"), "MembersPage");
 const PageEditorPage = lazyRouteComponent(
   () =>
@@ -111,11 +117,12 @@ const PageEditorPage = lazyRouteComponent(
       "blockHealth",
       "presence",
       "pageProposals",
+      "runReview",
     ]),
   "PageEditorPage",
 );
 const BuildPage = lazyRouteComponent(
-  () => withMessages(import("./routes/BuildPage.tsx"), ["build", "presence"]),
+  () => withMessages(import("./routes/BuildPage.tsx"), ["build", "presence", "runReview"]),
   "BuildPage",
 );
 const PagesPage = lazyRouteComponent(
@@ -492,6 +499,12 @@ const approvalsRoute = createRoute({
   path: "/approvals",
   component: ApprovalsPage,
 });
+/** RFC-0058 E8: a run's branches on article bodies, reviewed block by block. */
+const runReviewRoute = createRoute({
+  getParentRoute: () => siteRoute,
+  path: "/runs/$runId/review",
+  component: RunReviewPage,
+});
 const siteSettingsRoute = createRoute({
   getParentRoute: () => siteRoute,
   path: "/settings",
@@ -521,6 +534,9 @@ const buildRoute = createRoute({
 const entryEditorRoute = createRoute({
   getParentRoute: () => siteRoute,
   path: "/collections/$collection/$entryId",
+  // RFC-0058 E8: `?block=<id>` reveals that body block once the editor holds it.
+  validateSearch: (search: Record<string, unknown>): { block?: string } =>
+    typeof search.block === "string" && BLOCK_ID.test(search.block) ? { block: search.block } : {},
   component: ArticleEditorPage,
 });
 /** Old links and bookmarks: `posts`, which the editor corrects to the entry's own collection. */
@@ -563,6 +579,7 @@ const routeTree = rootRoute.addChildren([
     snapshotsRoute,
     activityRoute,
     approvalsRoute,
+    runReviewRoute,
     siteSettingsRoute,
     pageEditorRoute,
     buildRoute,

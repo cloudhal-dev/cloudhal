@@ -16,6 +16,7 @@ import { api, type ProposalItem, type ProposalStep } from "../lib/api.ts";
 import { apiErrorText } from "../lib/api-errors.ts";
 import { useBodyDiffLabels } from "./BodyChanges.tsx";
 import { RelativeTime } from "./RelativeTime.tsx";
+import { ReviewRunLink } from "./run-review/ReviewRunLink.tsx";
 import { useToast } from "./Toast.ts";
 
 /**
@@ -23,7 +24,8 @@ import { useToast } from "./Toast.ts";
  * would make now (`BodyDiff`), with Accept and Reject. Accepting writes the body at once, so it
  * waits while the form has unsaved changes; a suggestion whose blocks changed since is out of date
  * and can only be rejected. A suggestion of several operations lists them with checkboxes: the
- * diff follows the choice (`POST …/preview`) and Accept applies only the chosen ones.
+ * diff follows the choice (`POST …/preview`) and Accept applies only the chosen ones. A run's
+ * branch (RFC-0058 §6) links to the run review (E8), where the whole run is decided per block.
  */
 export function BodyProposals({
   siteId,
@@ -131,6 +133,9 @@ function Proposal({
           <div className="flex flex-wrap items-center gap-2">
             <ActorBadge kind={proposal.actor.kind} label={t("proposals.from", { name: who })} />
             <RelativeTime iso={proposal.createdAt} />
+            {proposal.landing === "run_branch" && proposal.runId && (
+              <ReviewRunLink siteId={siteId} runId={proposal.runId} label={proposal.runId} />
+            )}
             {problem !== undefined && (
               <Tooltip content={problem}>
                 <span className="inline-flex">
