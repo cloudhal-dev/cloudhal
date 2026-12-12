@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveJoin } from "../src/live/hub.ts";
 import type { LivePeer } from "../src/live/memory-conns.ts";
 import { MemoryLiveRooms } from "../src/live/memory-rooms.ts";
+import { type RoomAt, untilRoom } from "./room-waits.ts";
 
 const human = (id: string, name: string): LiveActor => ({
   kind: "human",
@@ -67,21 +68,25 @@ const insert = (pos: number, content: unknown[]) =>
   stepsFromJSON([{ stepType: "replace", from: pos, to: pos, slice: { content } }]);
 const typing = (pos: number, text: string) => insert(pos, [{ type: "text", text }]);
 
-/** Waits for a frame: the fake clock moves 10 ms a turn, and I/O (WebCrypto) gets its turn. */
-async function until<T>(
-  read: () => T | undefined | Promise<T | undefined>,
-  ms = 40_000,
-): Promise<T> {
-  for (let waited = 0; waited < ms; waited += 10) {
-    const found = await read();
-    if (found !== undefined) return found;
-    await vi.advanceTimersByTimeAsync(10);
-    await new Promise((r) => setImmediate(r));
-  }
-  throw new Error("not in time");
-}
-
 let rooms: MemoryLiveRooms | undefined;
+/** The test's entry, set by `setup`; its room is in `rooms`, which a restart builds again. */
+let at: { siteId: string; node: { kind: "entry"; id: string } } | undefined;
+
+/**
+ * Waits for a frame: the fake clock moves 10 ms a turn, then stands still until the room has done
+ * what the turn started (`untilRoom`, #773).
+ */
+function until<T>(read: () => T | undefined | Promise<T | undefined>, ms = 40_000): Promise<T> {
+  const node = at;
+  if (!node) throw new Error("no room");
+  const room: RoomAt = {
+    get live() {
+      return rooms as MemoryLiveRooms;
+    },
+    ...node,
+  };
+  return untilRoom(room, read, ms);
+}
 beforeEach(() => {
   vi.useFakeTimers({
     now: Date.parse("2026-12-09T15:00:00Z"),
@@ -90,6 +95,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   rooms?.close();
+  at = undefined;
   vi.useRealTimers();
 });
 
@@ -120,6 +126,7 @@ async function setup() {
     { writer: { actor: dee, via: "studio" } },
   );
   const target = { room: { siteId: site.id, kind: "entry" as const, nodeId: entry.id } };
+  at = { siteId: site.id, node: { kind: "entry", id: entry.id } };
   const start = () => {
     rooms = new MemoryLiveRooms({ store: options });
     return rooms;

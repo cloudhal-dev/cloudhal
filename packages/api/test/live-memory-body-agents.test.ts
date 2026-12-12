@@ -36,6 +36,7 @@ import { createApi } from "../src/app.ts";
 import type { LiveJoin } from "../src/live/hub.ts";
 import type { LivePeer } from "../src/live/memory-conns.ts";
 import { MemoryLiveRooms } from "../src/live/memory-rooms.ts";
+import { type RoomAt, untilRoom } from "./room-waits.ts";
 
 const ADA: LiveActor = {
   kind: "human",
@@ -71,18 +72,16 @@ const typing = (pos: number, text: string) =>
     { stepType: "replace", from: pos, to: pos, slice: { content: [{ type: "text", text }] } },
   ]);
 
-/** Waits for `read`: the fake clock moves 10 ms a turn, and I/O (WebCrypto, SQLite) gets its turn. */
-async function until<T>(
-  read: () => T | undefined | Promise<T | undefined>,
-  ms = 40_000,
-): Promise<T> {
-  for (let waited = 0; waited < ms; waited += 10) {
-    const found = await read();
-    if (found !== undefined) return found;
-    await vi.advanceTimersByTimeAsync(10);
-    await new Promise((r) => setImmediate(r));
-  }
-  throw new Error("not in time");
+/** The test's room, set by `setup`. */
+let room: RoomAt | undefined;
+
+/**
+ * Waits for `read`: the fake clock moves 10 ms a turn, then stands still until the room has done
+ * what the turn started (`untilRoom`, #773).
+ */
+function until<T>(read: () => T | undefined | Promise<T | undefined>, ms = 40_000): Promise<T> {
+  if (!room) throw new Error("no room");
+  return untilRoom(room, read, ms);
 }
 
 /** Waits for a promise without letting it race the fake clock. */
@@ -103,6 +102,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   rooms?.close();
+  room = undefined;
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -142,6 +142,7 @@ async function setup() {
   );
   const live = new MemoryLiveRooms({ store: options });
   rooms = live;
+  room = { live, siteId: site.id, node: { kind: "entry", id: entry.id } };
   // The store's calls to the room, seen by the tests that force an interleaving (#699).
   const asks: Array<() => void> = [];
   const tells: Array<() => void> = [];
@@ -302,7 +303,13 @@ function proposalWrites() {
   return seen;
 }
 
-/** Real I/O turns with the fake clock standing still. */
+/**
+ * Real I/O turns with the fake clock standing still: a window for an answer that must not come,
+ * not a wait for work to finish. The room's queue is held by the test (its checkpoint), so the
+ * room-queue wait (`untilRoom`) would wait behind it for good, and the question is in that queue
+ * once `asked` resolves (the store asks in the same call). A slow runner only narrows the window;
+ * it cannot fail the test (#773).
+ */
 async function ioTurns(n: number): Promise<void> {
   for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
 }
@@ -373,8 +380,8 @@ describe("agents and outside writes on a live body, on Node (D4)", () => {
     await type(1, "A");
     // Olive's API key saves the entry as she read it: the room's unsaved typing would be lost.
     // Awaited with the fake clock standing still, never through `until`/`settled` (#699): they move
-    // the clock 10 ms per I/O turn, and on a slow runner the turns this save takes (the room's
-    // checkpoint hashes and snapshots first) pass 2 s. That is both the room's quiet window and
+    // the clock while the save runs, and on a slow runner the time this save takes (the room's
+    // checkpoint hashes and snapshots first) could pass 2 s. That is both the room's quiet window and
     // the store's budget for the room's answer (`LIVE_OBSERVER_BUDGET_MS`); past the budget the
     // store stops waiting and the save may commit before the checkpoint, a 200 (the tests below
     // force both orders). Nothing on this path waits for a timer.

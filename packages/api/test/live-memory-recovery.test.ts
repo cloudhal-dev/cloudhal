@@ -16,6 +16,7 @@ import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LivePeer } from "../src/live/memory-conns.ts";
 import { MemoryLiveRooms } from "../src/live/memory-rooms.ts";
+import { type RoomAt, type RoomTurn, untilRoom } from "./room-waits.ts";
 
 const ADA: LiveActor = {
   kind: "human",
@@ -30,31 +31,6 @@ type Frame = Record<string, unknown> & { kind: string; code?: string; version?: 
 
 const insert = (pos: number, content: unknown[]) =>
   stepsFromJSON([{ stepType: "replace", from: pos, to: pos, slice: { content } }]);
-
-/** How `until` moves: `step` ms of fake time a turn, `each` before it, `settle` after it. */
-interface Turn {
-  step: number;
-  /** The tab's heartbeat. */
-  each?: () => void;
-  /** Resolves once the room's work that the turn started (a checkpoint, a retry) is done. */
-  settle: () => Promise<unknown>;
-}
-
-/**
- * Waits for a frame: the fake clock moves `turn.step` ms a turn, then stands still until the room
- * has done what the turn started (SQLite, WebCrypto), however many I/O turns that takes on the
- * runner. Gives up after `ms` of fake time.
- */
-async function until<T>(read: () => T | undefined, ms: number, turn: Turn): Promise<T> {
-  for (let waited = 0; waited <= ms; waited += turn.step) {
-    const found = read();
-    if (found !== undefined) return found;
-    turn.each?.();
-    await vi.advanceTimersByTimeAsync(turn.step);
-    await turn.settle();
-  }
-  throw new Error("not in time");
-}
 
 let rooms: MemoryLiveRooms | undefined;
 beforeEach(() => {
@@ -104,17 +80,13 @@ describe("the recovery revision in a Node room (D3b)", () => {
     const target = { room: { siteId: site.id, kind: "entry" as const, nodeId: entry.id } };
     const live = new MemoryLiveRooms({ store: options });
     rooms = live;
-    // The room's work (joins, steps, checkpoints and their retries) runs in one queue, and an
-    // agent's read of the live body (D4) waits in it for what runs there now. People's lane goes
-    // first, so the second read also waits for a checkpoint queued behind a join.
-    const node = { kind: "entry" as const, id: entry.id };
-    const read = () => live.mcp.readBody?.(site.id, node);
-    const settle = async () => {
-      await read();
-      await read();
-    };
-    const turn = { step: 10, settle };
-    const hourly = { step: 5_000, each: () => keepAlive(), settle };
+    // The room's work (joins, steps, checkpoints and their retries) runs in one queue: `until`
+    // moves the fake clock a turn, then waits in that queue for what the turn started (#759, #773).
+    const room: RoomAt = { live, siteId: site.id, node: { kind: "entry", id: entry.id } };
+    const until = <T>(read: () => T | undefined, ms: number, turn: RoomTurn) =>
+      untilRoom(room, read, ms, turn);
+    const turn: RoomTurn = { step: 10 };
+    const hourly: RoomTurn = { step: 5_000, each: () => keepAlive() };
     const frames: Frame[] = [];
     const peer: LivePeer = {
       send(text) {
