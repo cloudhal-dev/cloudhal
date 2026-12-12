@@ -10,6 +10,7 @@ import {
   exportSite,
   InvariantError,
   importSite,
+  isGcGuardError,
   isHostname,
   isSiteBundleFormat,
   mediaBlobKey,
@@ -189,6 +190,8 @@ export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
             409,
           );
         if (e instanceof InvariantError && KEPT_CODES.has(e.code)) throw e;
+        // RFC-0059 3a-C: the sweep's guard refused the import; the error handler answers 409 gc_in_progress.
+        if (isGcGuardError(e)) throw e;
         if (e instanceof Error) throw badRequest(e.message);
         throw e;
       }
