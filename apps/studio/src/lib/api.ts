@@ -129,6 +129,8 @@ export type {
   PublishResult,
   RoleRequest,
   RunScope,
+  RunsToReview,
+  RunToReview,
   SnapshotDiff,
 } from "./api/history.ts";
 export { publishResultOf } from "./api/history.ts";

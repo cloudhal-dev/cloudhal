@@ -38,7 +38,7 @@ const AgentsPage = lazyRouteComponent(
   "AgentsPage",
 );
 const ApprovalsPage = lazyRouteComponent(
-  () => withMessages(import("./routes/ApprovalsPage.tsx"), ["comments", "forms"]),
+  () => withMessages(import("./routes/ApprovalsPage.tsx"), ["comments", "forms", "runReview"]),
   "ApprovalsPage",
 );
 const ArticleEditorPage = lazyRouteComponent(

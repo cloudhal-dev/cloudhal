@@ -18,7 +18,8 @@
  *   `run_stopped`, so calls naming them are refused from then on and no child run opens under
  *   them. Other kinds of run (automations, releases) are left to their own lifecycle.
  * - **Review** (RFC-0058 phase E7): `descendants` reads the ids of a run and its child runs, so a
- *   root run's proposals are reviewed with its sub-agents'; bounded in depth and count.
+ *   root run's proposals are reviewed with its sub-agents'; bounded in depth and count. `roots`
+ *   (phase E10) goes the other way: the run whose review covers each of some runs.
  *
  * Every write is one statement (AGENTS.md rule 4). Worker-safe.
  */
@@ -280,6 +281,31 @@ export class SqlSessionRuns {
   }
 
   /**
+   * RFC-0058 E10's "Runs to review": for each of `ids` (runs of `siteId`), the run whose review
+   * covers it, its highest ancestor at most `depth` levels up (`descendants` reads the same tree
+   * down from there), with what is known of that run. Walks up by primary key, `ROOTS_PER_READ`
+   * ids to a read, so it never scans for children. Ids `schedule_runs` does not know are left out.
+   */
+  async roots(
+    siteId: string,
+    ids: readonly string[],
+    depth: number = RUN_REVIEW_BOUNDS.depth,
+  ): Promise<Map<string, RunRoot>> {
+    const out = new Map<string, RunRoot>();
+    const levels = new Map<string, number>();
+    for (let at = 0; at < ids.length; at += ROOTS_PER_READ) {
+      const chunk = ids.slice(at, at + ROOTS_PER_READ);
+      const params = [siteId, ...chunk, siteId, depth, siteId];
+      for (const r of await this.#sql.all<RootRow>(rootsSql(chunk.length), params)) {
+        if ((levels.get(r.start) ?? -1) >= r.depth) continue;
+        levels.set(r.start, r.depth);
+        out.set(r.start, rootOf(r));
+      }
+    }
+    return out;
+  }
+
+  /**
    * Stop: the running session runs among `ids` (of `siteId`) end as `killed` with the error
    * `run_stopped`. Returns how many it ended; ending one twice changes nothing.
    */
@@ -307,6 +333,55 @@ export class SqlSessionRuns {
     );
     return res.changes;
   }
+}
+
+/** Run ids one `roots` read names (D1 binds at most 100 parameters). */
+export const ROOTS_PER_READ = 50;
+
+/** The run a review covers another run from (`roots`), as `schedule_runs` has it. */
+export interface RunRoot {
+  id: string;
+  /** `session`, `automation` or `release`. */
+  kind: string;
+  label?: string;
+  state: ScheduleRun["state"];
+  startedAt?: string;
+  endedAt?: string;
+}
+
+type RootRow = {
+  start: string;
+  depth: number;
+  id: string;
+  subject_kind: string;
+  label: string | null;
+  state: ScheduleRun["state"];
+  started_at: string | null;
+  ended_at: string | null;
+};
+
+/** `roots`' read: each id's ancestors up to the depth bound, each joined to its row. */
+function rootsSql(count: number): string {
+  const marks = Array.from({ length: count }, () => "?").join(", ");
+  return `WITH RECURSIVE up(start, id, depth) AS (
+      SELECT id, id, 0 FROM schedule_runs WHERE site_id = ? AND id IN (${marks})
+      UNION ALL
+      SELECT up.start, r.parent_run_id, up.depth + 1 FROM up JOIN schedule_runs r ON r.id = up.id
+      WHERE r.site_id = ? AND r.parent_run_id IS NOT NULL AND up.depth < ?
+    )
+    SELECT up.start, up.depth, r.id, r.subject_kind, r.label, r.state, r.started_at, r.ended_at
+    FROM up JOIN schedule_runs r ON r.id = up.id WHERE r.site_id = ?`;
+}
+
+function rootOf(r: RootRow): RunRoot {
+  return {
+    id: r.id,
+    kind: r.subject_kind,
+    ...(r.label ? { label: r.label } : {}),
+    state: r.state,
+    ...(r.started_at ? { startedAt: r.started_at } : {}),
+    ...(r.ended_at ? { endedAt: r.ended_at } : {}),
+  };
 }
 
 /** The run `open` inserts, as the contract has it. */

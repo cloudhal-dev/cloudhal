@@ -24,6 +24,7 @@ import { useCallback } from "react";
 import { AppFrame } from "../components/AppFrame.tsx";
 import { CollectionNav } from "../components/CollectionNav.tsx";
 import { ViewSiteButton } from "../components/LiveLinks.tsx";
+import { useRunsToReviewCount } from "../components/run-review/useRunsToReview.ts";
 import { SitePublish } from "../components/SitePublish.tsx";
 import { SiteSwitcherExtra } from "../components/SiteSwitcher.tsx";
 import { SitePublishOpener } from "../components/sitePublishOpener.ts";
@@ -52,9 +53,9 @@ export function SiteShell() {
   });
   // RFC-0036 §5: a playground has no analytics, activity log, approvals, agents or schedules.
   const full = !usePlayground();
-  // Polls while the site surface is open; drives the sidebar badge (and the overview banner).
+  // Polls while the site surface is open; the badge adds the runs to review (RFC-0058 E10).
   const approvals = usePendingApprovals(siteId, full);
-  const pendingApprovals = approvals.data?.length ?? 0;
+  const pendingApprovals = (approvals.data?.length ?? 0) + useRunsToReviewCount(siteId, full);
   // Proposed terms wait for a person (RFC-0002 §8): their count rides on the sidebar item.
   const proposedTerms = useProposedTermsCount(siteId);
   // Reader comments (RFC-0007 §14): on deployments that have them, for people who may read them;

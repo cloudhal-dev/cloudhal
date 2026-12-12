@@ -44,6 +44,7 @@ import {
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { FormCollects } from "../components/FormCollects.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
+import { RunsToReview } from "../components/run-review/RunsToReview.tsx";
 import { TableSkeleton } from "../components/TableSkeleton.tsx";
 import { useToast } from "../components/Toast.ts";
 import { useLiveSiteActions } from "../components/useLiveSite.ts";
@@ -553,14 +554,13 @@ export function ApprovalsPage() {
   const [granting, setGranting] = useState<Approval | undefined>();
   const [commenting, setCommenting] = useState<Approval | undefined>();
   const now = useNow();
-  // Elevation requests show the key's own mode; the owner's key list knows it best.
   const hasElevationRequests = (all.data ?? []).some(
     (a) => a.status === "pending" && elevationRequestOf(a) !== undefined,
   );
   const keys = useQuery({
     queryKey: ["agent-keys"],
     queryFn: api.agentKeys.list,
-    enabled: hasElevationRequests,
+    enabled: hasElevationRequests, // they show the key's own mode; the owner's key list knows it best
     retry: false,
   });
   const ownModeOf = (request: Approval | undefined): KeyMode | undefined =>
@@ -742,6 +742,7 @@ export function ApprovalsPage() {
               )}
             </SectionCard>
           </div>
+          <RunsToReview siteId={siteId} />
           <HistoryTable
             rows={history}
             pending={all.isPending}

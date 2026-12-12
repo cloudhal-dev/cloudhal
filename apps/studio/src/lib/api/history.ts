@@ -102,6 +102,40 @@ export interface ProposalItem {
   problem?: string;
 }
 
+/**
+ * RFC-0058 E10 (`GET …/proposals/runs`): a run whose open proposals wait for a person, its child
+ * runs' grouped under it (`runId` is the run whose review covers them).
+ */
+export interface RunToReview {
+  runId: string;
+  /** As the server's run store has the run, when it knows it. */
+  kind?: string;
+  label?: string;
+  state?: string;
+  startedAt?: string;
+  endedAt?: string;
+  /** The agent that filed the newest open proposal. */
+  agent: Actor;
+  agents: number;
+  /** Runs of the group that filed open proposals. */
+  runs: number;
+  proposals: number;
+  /** Articles and pages changed. */
+  nodes: number;
+  newestAt: string;
+}
+
+/** `GET …/proposals/runs`: the site's live level says whether the review is on. */
+export interface RunsToReview {
+  level: string;
+  items: RunToReview[];
+  /** Every run to review within the server's bounds. */
+  total: number;
+  /** A bound left some out. */
+  truncated: boolean;
+  nextCursor?: string;
+}
+
 /** Normalises a publish answer: the site (200/201), or a `role` request (202, RFC-0005 §6). */
 export function publishResultOf(
   body: Site | RoleRequest | ({ snapshot: Snapshot; site: Site } & Partial<RoleRequest>),
@@ -139,6 +173,9 @@ export const historyApi = {
       request<{ items: ProposalItem[]; runs: RunScope }>(
         `/api/sites/${siteId}/proposals${query({ runId, nodeId })}`,
       ),
+    /** RFC-0058 E10: the runs to review, newest first, a page at a time. */
+    runs: (siteId: string, page: { limit?: number; cursor?: string } = {}) =>
+      request<RunsToReview>(`/api/sites/${siteId}/proposals/runs${query(page)}`),
     /** RFC-0058 E7: a proposal's operations per block, a page at a time. */
     blocks: (siteId: string, id: string, page: { offset?: number; limit?: number } = {}) =>
       request<ProposalBlocks>(

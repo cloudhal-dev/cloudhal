@@ -61,6 +61,7 @@ import { passwordResetRoutes } from "./routes/password-reset.ts";
 import { previewLinks } from "./routes/preview-links.ts";
 import { previewMedia } from "./routes/preview-media.ts";
 import { projects } from "./routes/projects.ts";
+import { proposalRuns } from "./routes/proposal-runs.ts";
 import { proposals } from "./routes/proposals.ts";
 import { redirects } from "./routes/redirects.ts";
 import { scheduleRoutes, schedulerRoute } from "./routes/schedules.ts";
@@ -90,6 +91,8 @@ const SITE_AREAS: readonly (readonly [string, Hono<Env>])[] = [
   ["entries", entries],
   // RFC-0040: the collection registry.
   ["collections", collections],
+  // RFC-0058 E10: runs whose open proposals wait for a person (before `proposals`).
+  ["proposals/runs", proposalRuns],
   ["proposals", proposals],
   // RFC-0058 §6: page writes a live room filed for people, accepted per component.
   ["page-proposals", pageProposals],
