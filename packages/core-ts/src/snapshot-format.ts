@@ -14,7 +14,7 @@ export const SNAPSHOT_FORMAT_TREE = "tree/1";
 const PENDING = `SELECT
   EXISTS (SELECT 1 FROM snapshots WHERE site_id = ? AND root IS NULL LIMIT 1)
   OR EXISTS (SELECT 1 FROM snapshots WHERE site_id = ? AND root = 'invalid' LIMIT 1)
-  OR EXISTS (SELECT 1 FROM snapshots WHERE site_id = ? AND json_type(body, '$.nodes') IS NOT NULL LIMIT 1)
+  OR EXISTS (SELECT 1 FROM snapshots WHERE site_id = ? AND CASE WHEN json_valid(body) THEN json_type(body, '$.nodes') END IS NOT NULL LIMIT 1)
   AS pending`;
 
 /** `tree/1` when no row of `siteId` is left without a tree, invalid, or with inline `nodes`. */

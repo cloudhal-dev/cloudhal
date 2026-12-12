@@ -135,14 +135,14 @@ describe("header-only snapshot rows (#685)", () => {
         .join("\n");
     expect(
       await plan(
-        "SELECT 1 FROM snapshots WHERE site_id = ? AND json_type(body, '$.nodes') IS NOT NULL LIMIT 1",
+        "SELECT 1 FROM snapshots WHERE site_id = ? AND CASE WHEN json_valid(body) THEN json_type(body, '$.nodes') END IS NOT NULL LIMIT 1",
         [site.id],
       ),
     ).toMatch(/snapshots_inline_nodes/);
     // The backfill's strip pass picks its rows the same way.
     expect(
       await plan(
-        "UPDATE snapshots SET body = json_remove(body, '$.nodes') WHERE id IN (SELECT id FROM snapshots WHERE site_id = ? AND json_type(body, '$.nodes') IS NOT NULL AND root IS NOT NULL AND root <> 'invalid' LIMIT ?)",
+        "UPDATE snapshots SET body = json_remove(body, '$.nodes') WHERE id IN (SELECT id FROM snapshots WHERE site_id = ? AND CASE WHEN json_valid(body) THEN json_type(body, '$.nodes') END IS NOT NULL AND root IS NOT NULL AND root <> 'invalid' LIMIT ?)",
         [site.id, 100],
       ),
     ).toMatch(/snapshots_inline_nodes/);
@@ -153,7 +153,7 @@ describe("header-only snapshot rows (#685)", () => {
     ).toMatch(/snapshots_invalid/);
     expect(
       await plan(
-        "SELECT site_id FROM snapshots WHERE root IS NULL UNION SELECT site_id FROM snapshots WHERE json_type(body, '$.nodes') IS NOT NULL AND root <> 'invalid' LIMIT ?",
+        "SELECT site_id FROM snapshots WHERE root IS NULL UNION SELECT site_id FROM snapshots WHERE CASE WHEN json_valid(body) THEN json_type(body, '$.nodes') END IS NOT NULL AND root <> 'invalid' LIMIT ?",
         [20],
       ),
     ).toMatch(/snapshots_untreed[\s\S]*snapshots_inline_nodes/);

@@ -601,10 +601,15 @@ describe("0049_snapshot_inline_nodes (RFC-0059 §6, #685)", () => {
       driver.all<{ id: string }>(
         `SELECT id FROM snapshots WHERE site_id = 'site_mig000001' AND ${where} ORDER BY id`,
       );
-    expect(await ids("json_type(body, '$.nodes') IS NOT NULL")).toEqual([{ id: "snap_inline" }]);
+    expect(
+      await ids("CASE WHEN json_valid(body) THEN json_type(body, '$.nodes') END IS NOT NULL"),
+    ).toEqual([{ id: "snap_inline" }]);
     expect(await ids("root = 'invalid'")).toEqual([{ id: "snap_invalid" }]);
     for (const [where, index] of [
-      ["json_type(body, '$.nodes') IS NOT NULL", "snapshots_inline_nodes"],
+      [
+        "CASE WHEN json_valid(body) THEN json_type(body, '$.nodes') END IS NOT NULL",
+        "snapshots_inline_nodes",
+      ],
       ["root = 'invalid'", "snapshots_invalid"],
     ] as const) {
       const plan = await driver.all<{ detail: string }>(

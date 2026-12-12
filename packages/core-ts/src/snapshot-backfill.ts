@@ -79,7 +79,7 @@ const FIRST_ROW_COST = ROW_COST + 5;
 /** Sites one run looks at. */
 const SITES_PER_RUN = 20;
 /** A row still carrying `nodes`: exactly migration 0049's partial index term, so SQLite uses it. */
-const INLINE_NODES = "json_type(body, '$.nodes') IS NOT NULL";
+const INLINE_NODES = "CASE WHEN json_valid(body) THEN json_type(body, '$.nodes') END IS NOT NULL";
 /** Removes `nodes` from up to `?` rows of site `?` that have a tree. */
 const STRIP = `UPDATE snapshots SET body = json_remove(body, '$.nodes') WHERE id IN (
   SELECT id FROM snapshots WHERE site_id = ? AND ${INLINE_NODES} AND root IS NOT NULL AND root <> 'invalid' LIMIT ?)`;
