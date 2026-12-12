@@ -60,7 +60,10 @@ export interface GcStepReport {
   deleted: number;
   /** Bytes of the candidates (deleted ones, `on`). */
   bytes: number;
-  /** Why the step deleted nothing (`roots_over_budget`, `index_root_unreadable`, `no_age`). */
+  /**
+   * Why the step deleted nothing (`roots_over_budget`, `index_root_unreadable`, `no_age`; for
+   * media, `mediaSkipReason`'s reasons).
+   */
   skipped?: string;
   done: boolean;
 }
@@ -196,6 +199,25 @@ export async function skipReason(sql: SqlDriver, siteId: string): Promise<string
     [siteId, siteId],
   );
   if (row?.legacy) return "legacy_snapshots";
+  if (row?.pending) return "bucket_blobs_pending";
+  return undefined;
+}
+
+/**
+ * Why media is not collected, or undefined (#769). Buckets are a snapshot's only media root once
+ * `snapshot_blobs` is gone, so on top of `skipReason` a snapshot whose tree could not be built
+ * (`root = 'invalid'`, migration 0049's partial index) holds the site's media back. Only media:
+ * nothing else the sweep removes depends on such a row. One read.
+ */
+export async function mediaSkipReason(sql: SqlDriver, siteId: string): Promise<string | undefined> {
+  const row = await sql.get<{ legacy: number; invalid: number; pending: number }>(
+    `SELECT EXISTS (SELECT 1 FROM snapshots WHERE site_id = ? AND root IS NULL) AS legacy,
+  EXISTS (SELECT 1 FROM snapshots WHERE site_id = ? AND root = 'invalid') AS invalid,
+  EXISTS (SELECT 1 FROM snapshot_buckets WHERE site_id = ? AND blobs IS NULL) AS pending`,
+    [siteId, siteId, siteId],
+  );
+  if (row?.legacy) return "legacy_snapshots";
+  if (row?.invalid) return "invalid_snapshots";
   if (row?.pending) return "bucket_blobs_pending";
   return undefined;
 }

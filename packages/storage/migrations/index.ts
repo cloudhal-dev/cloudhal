@@ -47,6 +47,7 @@ import { migration0045ScheduleRunsParent } from "./0045_schedule_runs_parent.ts"
 import { migration0046BucketBlobs } from "./0046_bucket_blobs.ts";
 import { migration0047Gc } from "./0047_gc.ts";
 import { migration0049SnapshotInlineNodes } from "./0049_snapshot_inline_nodes.ts";
+import { migration0050DropSnapshotBlobs } from "./0050_drop_snapshot_blobs.ts";
 
 /** All Cloudhal storage migrations, in order. */
 export const migrations: readonly Migration[] = [
@@ -98,4 +99,5 @@ export const migrations: readonly Migration[] = [
   migration0046BucketBlobs,
   migration0047Gc,
   migration0049SnapshotInlineNodes,
+  migration0050DropSnapshotBlobs,
 ];

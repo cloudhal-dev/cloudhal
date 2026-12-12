@@ -20,13 +20,6 @@ export interface PinnedAsset {
   readonly blobSha?: string | undefined;
 }
 
-/** The distinct media blobs the pinned items name. */
-export function itemBlobShas(items: readonly Pick<PinnedAsset, "blobSha">[]): string[] {
-  return [
-    ...new Set(items.map((i) => i.blobSha).filter((s): s is string => typeof s === "string")),
-  ];
-}
-
 /** Pinned asset targets' blobs by target hash. */
 function pinnedTargets(items: readonly PinnedAsset[]): Map<string, string | undefined> {
   const targets = new Map<string, string | undefined>();

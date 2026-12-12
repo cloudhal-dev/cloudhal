@@ -10,10 +10,10 @@
  * - **dependencies**: every id a target references must be in `nodes(S)`;
  * - **one batch** (AGENTS.md rule 4): (1) the pointer flip, a CAS on the site's `rev` and `hash`
  *   and on the run's and the release's lease; every later statement is guarded on the site's new
- *   hash — (2) the `scheduled` snapshot with its tree and `node_history` (RFC-0059 1b), (3) the live assets' GC roots carried over, (4) the
- *   release's asset blobs rooted, (5–7) the run, the items and the release finished
- *   (`releaseFinishStatements`), (8) the audit row (actor the scheduler, on behalf of the
- *   approver). Eight steps; the tree and history rows add a few statements.
+ *   hash — (2) the `scheduled` snapshot with its tree, its buckets' `bucket_blobs` rows (the media
+ *   roots, RFC-0059 §4.2) and `node_history` (RFC-0059 1b), (3–5) the run, the items and the
+ *   release finished (`releaseFinishStatements`), (6) the audit row (actor the scheduler, on
+ *   behalf of the approver). Six steps; the tree and history rows add a few statements.
  *
  * When the flip changes no row (an ordinary publish, a settings edit or a rollback moved the site
  * between the reads and the write), the reads and steps are repeated once; a second miss is a
@@ -40,7 +40,6 @@ import {
   SCHEDULER_ACTOR,
 } from "@cloudhal/schedules/engine";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
-import { itemBlobShas } from "./bucket-blobs-release.ts";
 import { casBatch } from "./cas-settle.ts";
 import { gcConflict } from "./errors.ts";
 import { nodeHash } from "./hash.ts";
@@ -281,7 +280,6 @@ export async function publishRelease(
       latenessSeconds: input.latenessSeconds,
       purge: input.purge,
     };
-    const blobShas = itemBlobShas(items);
     const statements: SqlStatement[] = [
       // 1. The pointer flip: CAS on the site and on our lease (the run's and the release's).
       await casUpdateStatement("site", next, site.rev, {
@@ -298,25 +296,7 @@ export async function publishRelease(
         bodies: new Map([[row.hash, row.body]]),
         guard,
       })),
-      // 3. The live assets' GC roots carried over (RFC-0004; over-retention is safe).
-      ...(live
-        ? [
-            {
-              sql: `INSERT OR IGNORE INTO snapshot_blobs (snapshot_id, site_id, sha256) SELECT ?, site_id, sha256 FROM snapshot_blobs WHERE snapshot_id = ? AND ${guard.sql}`,
-              params: [snapshotId, live.id, ...(guard.params ?? [])],
-            },
-          ]
-        : []),
-      // 4. The release's own asset blobs.
-      ...(blobShas.length > 0
-        ? [
-            {
-              sql: `INSERT OR IGNORE INTO snapshot_blobs (snapshot_id, site_id, sha256) SELECT ?, ?, value FROM json_each(?) WHERE ${guard.sql}`,
-              params: [snapshotId, siteId, JSON.stringify(blobShas), ...(guard.params ?? [])],
-            },
-          ]
-        : []),
-      // 5–7. The run, the items and the release finished.
+      // 3–5. The run, the items and the release finished.
       ...releaseFinishStatements({
         releaseId: release.id,
         runId: run.id,
@@ -326,7 +306,7 @@ export async function publishRelease(
         finish: { state: "published", outcome },
         guard,
       }),
-      // 8. The audit row: the scheduler, on behalf of the approver, at the creator's request (S14).
+      // 6. The audit row: the scheduler, on behalf of the approver, at the creator's request (S14).
       {
         sql: `INSERT INTO audit (at, actor_kind, actor_id, actor_name, site_id, tool, decision, reason, input, outcome, snapshot_id, run_id, release_id)
               SELECT ?, ?, ?, ?, ?, 'release.publish', 'allow', ?, ?, 'ok', ?, ?, ? WHERE ${guard.sql}`,
