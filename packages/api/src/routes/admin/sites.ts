@@ -30,6 +30,9 @@ const LOCALE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 /** A site id the operator chooses: the contract's `Id` pattern with the `site` prefix. */
 const SITE_ID = /^site_[A-Za-z0-9]{6,32}$/;
 
+/** Objects one `DELETE /sites/:siteId` call removes at most (about 10 list and 5 delete calls on R2). */
+const SITE_DELETE_OBJECTS = 5000;
+
 /** The optional `id` of the operator's `POST /sites` (RFC-0047); 400 on anything off. */
 export function parseSiteId(body: unknown): string | undefined {
   const id = ((body ?? {}) as Record<string, unknown>).id;
@@ -197,7 +200,12 @@ export function sitesAdminRoutes(deps: AdminDeps): Hono<Env> {
           409,
           NO_STORE,
         );
-      const result = await deleteSiteData(deps.storage, siteId);
+      // RFC-0059 3a-D: a site's objects go in parts, so one request stays within a Worker's limits;
+      // until they are gone nothing of SQL is touched, and the caller repeats the call.
+      const result = await deleteSiteData(deps.storage, siteId, {
+        maxObjects: SITE_DELETE_OBJECTS,
+      });
+      if (result.more) return c.json({ siteId, ...result }, 202, NO_STORE);
       await c.get("audit")?.record({
         at: new Date().toISOString(),
         actor: OPERATOR_ACTOR,
