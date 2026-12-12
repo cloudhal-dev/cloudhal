@@ -55,6 +55,34 @@ async function readRecords(
 }
 
 /**
+ * The leaf entries of `manifest`, in key order: top-level buckets as they are, sub-manifests
+ * replaced by the leaves they list. Only sub-manifest records are read, never a leaf's refs
+ * (RFC-0059 2a: render packs are keyed by leaf hash).
+ */
+export async function leafEntries(
+  sql: SqlDriver,
+  siteId: string,
+  manifest: Manifest,
+): Promise<TreeEntry[]> {
+  const subs = await readRecords(
+    sql,
+    siteId,
+    manifest.buckets.filter((e) => e[4] === 2).map((e) => e[1]),
+  );
+  const out: TreeEntry[] = [];
+  for (const e of manifest.buckets) {
+    if (e[4] === 1) {
+      out.push(e);
+      continue;
+    }
+    const record = subs.get(e[1]) as TreeRecord;
+    if (isLeaf(record)) throw new Error(`snapshot tree record ${e[1]} is not a sub-manifest`);
+    out.push(...record.buckets);
+  }
+  return out.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+}
+
+/**
  * Loads the leaves of `manifest` whose top-level key passes `keep` (all of them by default):
  * sub-manifests first, then their leaves. Each step is one read per 90 records.
  */
