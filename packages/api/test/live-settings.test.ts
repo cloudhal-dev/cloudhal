@@ -117,7 +117,7 @@ describe("the live setting over REST (RFC-0058 §11)", () => {
   });
 });
 
-describe("restChannel (RFC-0058, RFC-0056)", () => {
+describe("restChannel (RFC-0058, RFC-0061)", () => {
   const person: Principal = { actor: { kind: "human", id: "user_1" }, scopes: ["*"] };
   it("names Studio, REST clients and the CLI's admin routes", () => {
     expect(restChannel("/api/sites/s/pages", person)).toBe("studio");
@@ -127,6 +127,9 @@ describe("restChannel (RFC-0058, RFC-0056)", () => {
     ).toBe("rest");
     expect(restChannel("/api/admin/sites/s/bundle", undefined)).toBe("cli");
     expect(restChannel("/api/administrator", person)).toBe("studio");
-    expect(restChannel("/api/sites/s/pages", undefined)).toBeUndefined();
+    // RFC-0061 open question 3: no principal (a server without auth, a public route) is `rest`.
+    expect(restChannel("/api/sites/s/pages", undefined)).toBe("rest");
+    // RFC-0061 §3 invariant 1: the route and the verified principal, nothing from the request.
+    expect(restChannel.length).toBe(2);
   });
 });

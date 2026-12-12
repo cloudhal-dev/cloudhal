@@ -58,7 +58,7 @@ export const INDEX_EXPORTS: Partial<Record<RootSchemaName, readonly string[]>> =
  * entry already.
  */
 export const EMIT_DEFS: Partial<Record<RootSchemaName, readonly string[]>> = {
-  "live-frame": ["LiveNotices"],
+  "live-frame": ["LiveNotices", "AuditChannel"],
 };
 
 export const COMMON_SCHEMA = "common";
