@@ -56,6 +56,7 @@ export const PARALLEL_TEST_FILES: readonly string[] = [
   "selfhost-otel",
   "selfhost-smtp",
   // Release and i18n scripts over their own temp dirs, and checks that read committed files.
+  "contributor-switch",
   "docs-deploy-workflow",
   "i18n-branch",
   "i18n-catalog-entries",

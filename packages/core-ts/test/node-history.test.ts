@@ -7,7 +7,7 @@ import type { ContentEntry, NodeRef, SnapshotV1 } from "@cloudhal/core-contracts
 import { MemoryBlobStore, type SqlDriver } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
-import { createMiniflareD1 } from "@cloudhal/storage/testing";
+import { createMiniflareD1, onMiniflare } from "@cloudhal/storage/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   deleteSiteData,
@@ -160,12 +160,14 @@ function historySuite(name: string, open: () => Promise<SqlDriver>) {
 
 historySuite("better-sqlite3", () => BetterSqlite3Driver.open(":memory:"));
 
-let d1: Awaited<ReturnType<typeof createMiniflareD1>> | undefined;
-historySuite("Cloudflare D1 (Miniflare)", async () => {
-  await d1?.dispose();
-  d1 = await createMiniflareD1();
-  return new D1Driver(d1.db);
-});
-afterAll(async () => {
-  await d1?.dispose();
+onMiniflare("Cloudflare D1 (Miniflare)", () => {
+  let d1: Awaited<ReturnType<typeof createMiniflareD1>> | undefined;
+  historySuite("Cloudflare D1 (Miniflare)", async () => {
+    await d1?.dispose();
+    d1 = await createMiniflareD1();
+    return new D1Driver(d1.db);
+  });
+  afterAll(async () => {
+    await d1?.dispose();
+  });
 });

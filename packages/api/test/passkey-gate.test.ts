@@ -17,7 +17,7 @@ import path from "node:path";
 import { passkey } from "@better-auth/passkey";
 import { migrate, migrations, type SqlDriver } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
-import { createMiniflareD1 } from "@cloudhal/storage/testing";
+import { createMiniflareD1, onMiniflare } from "@cloudhal/storage/testing";
 import { betterAuth } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { getMigrations } from "better-auth/db/migration";
@@ -204,9 +204,11 @@ gate("sqlite (the Node auth database)", async () => {
   return openAuthDatabase(dir);
 });
 
-gate("Cloudflare D1 (Miniflare)", async () => {
-  // A fresh database per test: the gate's two cases each sign up the same owner.
-  await d1?.dispose();
-  d1 = await createMiniflareD1();
-  return { database: d1.db, sql: new D1Driver(d1.db) };
+onMiniflare("Cloudflare D1 (Miniflare)", () => {
+  gate("Cloudflare D1 (Miniflare)", async () => {
+    // A fresh database per test: the gate's two cases each sign up the same owner.
+    await d1?.dispose();
+    d1 = await createMiniflareD1();
+    return { database: d1.db, sql: new D1Driver(d1.db) };
+  });
 });

@@ -7,7 +7,7 @@ import { SiteGraphStore } from "@cloudhal/core-ts";
 import { MemoryBlobStore, type SqlDriver } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
-import { createMiniflareD1 } from "@cloudhal/storage/testing";
+import { createMiniflareD1, onMiniflare } from "@cloudhal/storage/testing";
 import Database from "better-sqlite3";
 import { afterAll, describe, expect, it } from "vitest";
 import { createAuth } from "../src/auth.ts";
@@ -84,9 +84,11 @@ suite("better-sqlite3", async () => {
   return { database, sql };
 });
 
-suite("Cloudflare D1 (Miniflare)", async () => {
-  d1 = await createMiniflareD1();
-  const sql = new D1Driver(d1.db);
-  await new SiteGraphStore({ sql, blobs: new MemoryBlobStore() }).init();
-  return { database: d1.db, sql };
+onMiniflare("Cloudflare D1 (Miniflare)", () => {
+  suite("Cloudflare D1 (Miniflare)", async () => {
+    d1 = await createMiniflareD1();
+    const sql = new D1Driver(d1.db);
+    await new SiteGraphStore({ sql, blobs: new MemoryBlobStore() }).init();
+    return { database: d1.db, sql };
+  });
 });

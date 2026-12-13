@@ -3,7 +3,7 @@ import type { SqlDriver } from "@cloudhal/storage";
 import { MemoryBlobStore } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
-import { createMiniflareD1 } from "@cloudhal/storage/testing";
+import { createMiniflareD1, miniflareSkipped, onMiniflare } from "@cloudhal/storage/testing";
 import Database from "better-sqlite3";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApi } from "../src/app.ts";
@@ -11,6 +11,7 @@ import { createAuth } from "../src/auth.ts";
 
 interface Backend {
   label: string;
+  miniflare?: true;
   setup(): Promise<{
     store: SiteGraphStore;
     database: unknown;
@@ -32,6 +33,7 @@ const backends: Backend[] = [
   },
   {
     label: "Cloudflare D1 (Miniflare)",
+    miniflare: true,
     async setup() {
       const h = await createMiniflareD1();
       const sql = new D1Driver(h.db);
@@ -43,6 +45,12 @@ const backends: Backend[] = [
 ];
 
 for (const backend of backends) {
+  // The suite's body sets the backend up while it is collected, which describe.skip still does:
+  // with the switch on, a placeholder stands in for it so no Miniflare starts (#824).
+  if (backend.miniflare && miniflareSkipped()) {
+    onMiniflare(`auth on ${backend.label}`, () => it("every auth test on this backend", () => {}));
+    continue;
+  }
   describe(`auth on ${backend.label}`, async () => {
     const { store, database, sql, dispose } = await backend.setup();
     const siteId = (await seedStarterSite(store, { name: "Auth Site", slug: "auth-site" })).id;
