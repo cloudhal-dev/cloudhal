@@ -25,6 +25,11 @@ describe("the Miniflare skip switch (#824)", () => {
     }
   });
 
+  it("reaches vitest through turbo, whose strict env mode drops undeclared variables", () => {
+    const turbo = JSON.parse(read("turbo.json")) as { tasks: { test: { env?: string[] } } };
+    expect(turbo.tasks.test.env).toContain(SWITCH);
+  });
+
   it("makes ci.yml fail when it is set", () => {
     expect(read(".github/workflows/ci.yml")).toContain(`test -z "\${${SWITCH}:-}"`);
   });
