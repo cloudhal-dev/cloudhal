@@ -7,6 +7,7 @@ import {
   describeStatus,
 } from "../commands/analytics.ts";
 import { describeGc, gcCommand } from "../commands/gc.ts";
+import { describeMoveBodies, moveBodiesCommand } from "../commands/gc-move.ts";
 import {
   describeRelease,
   describeSchedulesStatus,
@@ -160,9 +161,20 @@ const buildEvalCommand: CliCommand = async (_rest, values, { projectDir }) => {
   return 0;
 };
 
-/** RFC-0059 3a-C: one full retention pass now. */
+/** RFC-0059 3a-C: one full retention pass now; 3a-B2: `--move-bodies` copies old bodies instead. */
 const gcCliCommand: CliCommand = async (rest, values, { projectDir }) => {
-  if (rest.length > 0) throw new Error("usage: cloudhal gc [--dry-run] [--site <id>] [--remote]");
+  if (rest.length > 0)
+    throw new Error("usage: cloudhal gc [--move-bodies] [--dry-run] [--site <id>] [--remote]");
+  if (values["move-bodies"]) {
+    const moved = await moveBodiesCommand({
+      projectDir,
+      ...remoteFlags(values),
+      ...(values["dry-run"] ? { dryRun: true } : {}),
+      ...(values.site ? { siteId: values.site } : {}),
+    });
+    console.log(describeMoveBodies(moved));
+    return 0;
+  }
   const r = await gcCommand({
     projectDir,
     ...remoteFlags(values),

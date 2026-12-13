@@ -18,7 +18,7 @@
     "packages/core-ts/src/assets.ts": 1162,
     "packages/core-ts/src/automations.ts": 1000,
     "packages/core-ts/src/menu.ts": 928,
-    "packages/core-ts/src/releases.ts": 882,
+    "packages/core-ts/src/releases.ts": 871,
     "packages/core-ts/src/store.ts": 1191,
     "packages/core-ts/src/surface-interop.ts": 1192,
     "packages/core-ts/src/taxonomy.ts": 1718,
@@ -397,7 +397,7 @@
       "lines": 204
     },
     "packages/core-ts/src/release-apply.ts::publishRelease": {
-      "lines": 209
+      "lines": 206
     },
     "packages/core-ts/src/surface-interop.ts::fromA2ui": {
       "lines": 344

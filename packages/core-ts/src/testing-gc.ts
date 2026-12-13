@@ -316,7 +316,8 @@ export function gcSuite(ctx: SuiteContext): void {
       );
       expect(saved?.phase).toBe("bodies");
       let last = first;
-      for (let i = 0; i < 10 && last.more; i++)
+      // One object a run: since 3a-B2 the snapshot's own bodies are under the site key too.
+      for (let i = 0; i < 100 && last.more; i++)
         last = await run({ siteId: site.id, modes: "off,bodies:on", now, budget });
       expect(last.more).toBe(false);
       expect(last.report?.steps.bodies?.deleted).toBe(3);

@@ -184,6 +184,13 @@ A site-local collector, run by the admin Worker's cron and `cloudhal studio`/sel
 
 New bodies are written under `nodes/<siteId>/<hash>.json` so the sweep can delete them without a cross-site reference count; reads try the site key, then the old global key. Old global bodies are never deleted by the sweep; a one-off `cloudhal gc --move-bodies` (budgeted, resumable) copies the reachable ones under the site key.
 
+#### 4.3a Implementation notes (phase 3a-B2, #766)
+
+- **Two minors.** B1 (0.17, #765) taught every reader both keys, global first, so a Worker that knows only the global key never meets a site-keyed body. B2 moves the writers and flips `BODY_KEY_ORDER` to site first.
+- **Writers.** Snapshot create, release apply, release pinning and sync import (`importSite`, and `copySite`'s skip check) write `nodeBodyKey(siteId, hash)` and check only that key, so a body held only under the global key is written again for the site. Release pinning keeps its `head`-gated cap (`release-pin-bodies.ts`): a body the site key holds costs a `head`; every write counts against `maxNewBodies`.
+- **Guard and grace.** The writer guard of §4.1a needs no change: it already names the site keys a write adds. A refused writer may leave the body it just put; nothing names it, and the sweep's 24 h grace keeps it until a retry names it. An import writes its bodies before the first batch's guard and hold for the same reason; a test pins that a sweep in between keeps them.
+- **`cloudhal gc --move-bodies [--remote] [--site <id>] [--dry-run]`** (`gc/move-bodies.ts`): walks the body step's live set (working copy, every bucket's refs, the target and base hashes of open releases) in hash order in SQL, a page at a time, and copies each body whose site key is missing from the global key. Per run it stops at its budget (900 blob calls on Paid, 40 on Free) and saves its cursor and counts in `gc_moves` (migration `0052_gc_moves`, a CAS on the cursor); the next run resumes, and a finished pass starts over. It prints copied, already there and missing. A dry run writes nothing and passes its cursor back. `--remote` calls `POST /api/admin/gc/move-bodies` (deployment token). It never deletes a global body.
+
 #### 4.4 Squash (opt-in)
 
 `Site.history.squash` (off by default; `{ after: "P30D" }` when on) folds runs of `agentMutation` snapshots older than `after` within one session segment or run into the last of them:

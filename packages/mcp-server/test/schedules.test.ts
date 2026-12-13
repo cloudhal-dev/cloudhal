@@ -14,7 +14,7 @@ import {
 } from "@cloudhal/agent-runtime";
 import type { ContentEntry, Release, Site } from "@cloudhal/core-contracts";
 import { isValid } from "@cloudhal/core-contracts";
-import { GATES_ENFORCED, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
+import { GATES_ENFORCED, nodeBodyKey, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { SqlScheduleStore } from "@cloudhal/schedules/sql";
 import { MemoryBlobStore, migrate, migrations, type SqlDriver } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
@@ -237,9 +237,10 @@ describe("releases over MCP (RFC-0008 §10.3–§10.7)", () => {
     });
     expect(release.hash).toMatch(/^rl1:/);
     expect(isValid("release", release)).toBe(true);
-    // the target body is in the blob store, so running it reads no node rows
+    // the target body is in the blob store (under the site key, RFC-0059 3a-B2), so running it
+    // reads no node rows
     const item = release.items[0] as Extract<Release["items"][number], { kind: "set" }>;
-    expect(await s.store.blobs.head(`nodes/${item.target.hash}.json`)).not.toBeNull();
+    expect(await s.store.blobs.head(nodeBodyKey(s.site.id, item.target.hash))).not.toBeNull();
     // audit rows carry the release
     const rows = await s.audit.list({ releaseId: release.id });
     expect(rows[0]).toMatchObject({ tool: "propose_release", decision: "allow" });

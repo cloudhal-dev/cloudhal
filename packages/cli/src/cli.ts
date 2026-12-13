@@ -90,6 +90,7 @@ export const OPTIONS = {
   "no-doctor": { type: "boolean" },
   "allow-downgrade": { type: "boolean" },
   files: { type: "boolean" },
+  "move-bodies": { type: "boolean" },
 } as const;
 
 /**
@@ -115,6 +116,7 @@ const ONLY_FOR: Readonly<
   "no-doctor": { commands: ["deploy"] },
   "allow-downgrade": { commands: ["upgrade"] },
   files: { commands: ["upgrade"] },
+  "move-bodies": { commands: ["gc"] },
   "key-file": { commands: ["mcp"], note: "; it names the file holding an agent key for --remote" },
 };
 

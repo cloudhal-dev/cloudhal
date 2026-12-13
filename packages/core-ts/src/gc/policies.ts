@@ -128,8 +128,11 @@ export function bundlePolicy(ctx: PolicyContext): BlobPolicy {
   };
 }
 
-/** The site's live body hashes, as a subquery (params: the site id, four times). */
-const LIVE_BODIES = `SELECT hash FROM nodes WHERE site_id = ?
+/**
+ * The site's live body hashes, as a subquery (params: the site id, four times). Also the set
+ * `cloudhal gc --move-bodies` copies under the site key (`move-bodies.ts`).
+ */
+export const LIVE_BODIES = `SELECT hash FROM nodes WHERE site_id = ?
   UNION SELECT json_extract(e.value, '$[3]') FROM snapshot_buckets b, json_each(b.body, '$.refs') e WHERE b.site_id = ?
   UNION SELECT ri.target_hash FROM release_items ri JOIN releases r ON r.id = ri.release_id
     WHERE ri.site_id = ? AND ri.target_hash IS NOT NULL AND r.state NOT IN (${FINISHED_RELEASES})

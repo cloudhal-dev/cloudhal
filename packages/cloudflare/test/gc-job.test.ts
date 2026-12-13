@@ -44,7 +44,7 @@ describe("gc.sweep on the admin Worker", () => {
     const store = new SiteGraphStore({ sql, blobs });
     await store.init();
     const site = await seedStarterSite(store, { name: "Job", slug: "job" });
-    await store.createSnapshot(site.id, { actor: person, reason: "manual" });
+    const snap = await store.createSnapshot(site.id, { actor: person, reason: "manual" });
     const dead = Array.from({ length: 1200 }, (_, i) => i.toString(16).padStart(64, "0"));
     for (const hash of dead)
       await blobs.put(nodeBodyKey(site.id, hash), new Uint8Array([123, 125]));
@@ -67,8 +67,10 @@ describe("gc.sweep on the admin Worker", () => {
     expect(runs).toBeGreaterThan(1);
     expect(log.at(-1)).toContain("bodies on: ");
     expect(log.at(-1)).not.toContain("more next run");
+    // Only the snapshot's own bodies are left (written under the site key since 3a-B2).
     const left = await blobs.listPage?.(`nodes/${site.id}/`);
-    expect(left?.objects).toEqual([]);
+    const live = [...new Set(snap.nodes.map((n) => nodeBodyKey(site.id, n.hash)))].sort();
+    expect(left?.objects.map((o) => o.key).sort()).toEqual(live);
     // With nothing due, a run costs one read.
     c.n = 0;
     await job.run({ now: later } as never);

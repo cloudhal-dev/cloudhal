@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { GATES_ENFORCED } from "./availability.ts";
 import { InvariantError } from "./errors.ts";
 import { canonicalJson } from "./hash.ts";
+import { globalBodyKey, nodeBodyKey } from "./node-bodies.ts";
 import type { FieldTypeSupport } from "./references/definitions.ts";
 import { SiteGraphStore } from "./store.ts";
 import { type CopySiteOptions, exportSite, importSite, restoreBundle } from "./sync.ts";
@@ -151,7 +152,7 @@ export function fieldTypeGateCases(storage: () => { sql: SqlDriver; blobs: BlobS
       const capable = await site({ events: { fields: [VENUE] }, places: {} });
       const held = await open().createSnapshot(capable.id, { actor: human, reason: "manual" });
       const heldRef = held.nodes.find((r) => r.kind === "site") as NodeRef;
-      expect(await storage().blobs.head(`nodes/${heldRef.hash}.json`)).not.toBeNull();
+      expect(await storage().blobs.head(nodeBodyKey(capable.id, heldRef.hash))).not.toBeNull();
 
       const plain = await site({ places: {} });
       const snap = await open().createSnapshot(plain.id, { actor: human, reason: "manual" });
@@ -167,6 +168,15 @@ export function fieldTypeGateCases(storage: () => { sql: SqlDriver; blobs: BlobS
       ref.hash = heldRef.hash;
       row.body = canonicalJson(body);
       delete repointed.blobs[heldRef.hash];
+      // Since RFC-0059 3a-B2 the capable site's body is under its own key, out of plain's reach;
+      // one written before B2 sits under the shared global key, which the gate must still catch.
+      await expect(importSite(storage(), repointed)).rejects.toThrow(
+        `references a missing blob ${heldRef.hash}`,
+      );
+      const key = nodeBodyKey(capable.id, heldRef.hash);
+      const bytes = (await storage().blobs.get(key)) as Uint8Array;
+      await storage().blobs.put(globalBodyKey(heldRef.hash), bytes);
+      await storage().blobs.delete(key);
 
       for (const fieldTypes of [undefined, only(capable.id)])
         for (const mode of ["bootstrap", "replace"] as const)
