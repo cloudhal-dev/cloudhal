@@ -994,12 +994,22 @@
       "kind": "Typ wykonawcy",
       "decision": "Decyzja",
       "allKinds": "Wszyscy wykonawcy",
-      "allDecisions": "Wszystkie decyzje"
+      "allDecisions": "Wszystkie decyzje",
+      "channel": "Kanał",
+      "allChannels": "Wszystkie kanały"
     },
     "kinds": {
       "agent": "Agent",
       "human": "Osoba",
       "system": "System"
+    },
+    "channels": {
+      "studio": "Sesja Studio",
+      "rest": "REST API",
+      "mcp": "MCP",
+      "schedule": "Harmonogram",
+      "cli": "CLI",
+      "none": "Nie zarejestrowano"
     },
     "decisions": {
       "allow": "Dozwolone",
@@ -1018,7 +1028,8 @@
       "decision": "Decyzja",
       "outcome": "Wynik",
       "skill": "Umiejętność",
-      "snapshot": "Snapshot"
+      "snapshot": "Snapshot",
+      "channel": "Kanał"
     },
     "empty": "Jeszcze brak aktywności",
     "emptyDescription": "Każde wywołanie narzędzia przez agenta lub osobę przez MCP jest tu zapisywane: dozwolone, odrzucone lub czekające na zatwierdzenie.",
@@ -1053,7 +1064,9 @@
       "elevationHint": "Własny tryb klucza to {from}. Właściciel przyznał na jakiś czas więcej autonomii; po zakończeniu podniesienia klucz znów działa w trybie {from}.",
       "elevationGranted": "Przyznano podniesienie uprawnień",
       "elevationGrantedUntil": "Tryb {mode} do {time}, potem powrót do {from}.",
-      "requestedByAgent": "Odpowiedź na prośbę agenta"
+      "requestedByAgent": "Odpowiedź na prośbę agenta",
+      "channel": "Kanał",
+      "studioChannelHint": "Sesję Studio może prowadzić osoba albo oprogramowanie korzystające z jej przeglądarki."
     },
     "autoApproved": "Zatwierdzone automatycznie",
     "autoApprovedHint": "Trafiło na witrynę bez człowieka: agent działa w trybie Auto, a ta publikacja miała niskie ryzyko.",

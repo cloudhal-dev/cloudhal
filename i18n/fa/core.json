@@ -994,12 +994,22 @@
       "kind": "نوع اقدام‌کننده",
       "decision": "تصمیم",
       "allKinds": "همهٔ اقدام‌کنندگان",
-      "allDecisions": "همهٔ تصمیم‌ها"
+      "allDecisions": "همهٔ تصمیم‌ها",
+      "channel": "کانال",
+      "allChannels": "همهٔ کانال‌ها"
     },
     "kinds": {
       "agent": "عامل",
       "human": "شخص",
       "system": "سیستم"
+    },
+    "channels": {
+      "studio": "نشست Studio",
+      "rest": "REST API",
+      "mcp": "MCP",
+      "schedule": "زمان‌بندی",
+      "cli": "CLI",
+      "none": "ثبت نشده"
     },
     "decisions": {
       "allow": "مجاز",
@@ -1018,7 +1028,8 @@
       "decision": "تصمیم",
       "outcome": "نتیجه",
       "skill": "مهارت",
-      "snapshot": "اسنپ‌شات"
+      "snapshot": "اسنپ‌شات",
+      "channel": "کانال"
     },
     "empty": "هنوز فعالیتی نیست",
     "emptyDescription": "هر فراخوانی ابزاری که یک عامل یا شخص از طریق MCP انجام دهد اینجا ثبت می‌شود: مجاز، ردشده یا در انتظار تأیید.",
@@ -1053,7 +1064,9 @@
       "elevationHint": "حالت خود کلید {from} است. مالک آن برای مدتی خودمختاری بیشتری داده است؛ وقتی ارتقای دسترسی پایان یابد، کلید دوباره در حالت {from} کار می‌کند.",
       "elevationGranted": "ارتقای دسترسی داده شد",
       "elevationGrantedUntil": "حالت {mode} تا {time}، سپس بازگشت به {from}.",
-      "requestedByAgent": "پاسخ به درخواست عامل"
+      "requestedByAgent": "پاسخ به درخواست عامل",
+      "channel": "کانال",
+      "studioChannelHint": "یک نشست Studio را ممکن است یک شخص یا نرم‌افزاری که از مرورگر او استفاده می‌کند در دست داشته باشد."
     },
     "autoApproved": "تأیید خودکار",
     "autoApprovedHint": "بدون دخالت شخص منتشر شد: عامل در حالت «خودکار» کار می‌کند و این انتشار کم‌خطر بود.",

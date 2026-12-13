@@ -994,12 +994,22 @@
       "kind": "Aktörstyp",
       "decision": "Beslut",
       "allKinds": "Alla aktörer",
-      "allDecisions": "Alla beslut"
+      "allDecisions": "Alla beslut",
+      "channel": "Kanal",
+      "allChannels": "Alla kanaler"
     },
     "kinds": {
       "agent": "Agent",
       "human": "Person",
       "system": "System"
+    },
+    "channels": {
+      "studio": "Studio-session",
+      "rest": "REST API",
+      "mcp": "MCP",
+      "schedule": "Schema",
+      "cli": "CLI",
+      "none": "Inte registrerad"
     },
     "decisions": {
       "allow": "Tillåtet",
@@ -1018,7 +1028,8 @@
       "decision": "Beslut",
       "outcome": "Resultat",
       "skill": "Färdighet",
-      "snapshot": "Snapshot"
+      "snapshot": "Snapshot",
+      "channel": "Kanal"
     },
     "empty": "Ingen aktivitet än",
     "emptyDescription": "Varje verktygsanrop som en agent eller person gör via MCP registreras här: tillåtet, nekat eller i väntan på godkännande.",
@@ -1053,7 +1064,9 @@
       "elevationHint": "Nyckelns eget läge är {from}. Dess ägare har gett den mer självständighet under en tid; när utökningen upphör arbetar nyckeln i läget {from} igen.",
       "elevationGranted": "Utökning beviljad",
       "elevationGrantedUntil": "Läget {mode} till {time}, sedan tillbaka till {from}.",
-      "requestedByAgent": "Svarar på agentens begäran"
+      "requestedByAgent": "Svarar på agentens begäran",
+      "channel": "Kanal",
+      "studioChannelHint": "En Studio-session kan användas av en person eller av programvara som använder personens webbläsare."
     },
     "autoApproved": "Automatiskt godkänd",
     "autoApprovedHint": "Gick live utan en person: agenten arbetar i läget Auto och den här publiceringen hade låg risk.",

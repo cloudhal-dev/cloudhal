@@ -994,12 +994,22 @@
       "kind": "実行者の種類",
       "decision": "判定",
       "allKinds": "すべての実行者",
-      "allDecisions": "すべての判定"
+      "allDecisions": "すべての判定",
+      "channel": "チャネル",
+      "allChannels": "すべてのチャネル"
     },
     "kinds": {
       "agent": "エージェント",
       "human": "人",
       "system": "システム"
+    },
+    "channels": {
+      "studio": "Studio セッション",
+      "rest": "REST API",
+      "mcp": "MCP",
+      "schedule": "スケジュール",
+      "cli": "CLI",
+      "none": "記録なし"
     },
     "decisions": {
       "allow": "許可",
@@ -1018,7 +1028,8 @@
       "decision": "判定",
       "outcome": "結果",
       "skill": "スキル",
-      "snapshot": "スナップショット"
+      "snapshot": "スナップショット",
+      "channel": "チャネル"
     },
     "empty": "アクティビティはまだありません",
     "emptyDescription": "エージェントや人がMCP経由で行うすべてのツール呼び出しが、許可・拒否・承認待ちを問わずここに記録されます。",
@@ -1053,7 +1064,9 @@
       "elevationHint": "このキーの元のモードは{from}です。オーナーがしばらくの間より多くの自律性を付与しました。昇格が終了すると、キーは再び{from}モードで動作します。",
       "elevationGranted": "権限昇格を付与しました",
       "elevationGrantedUntil": "{time}まで{mode}モード、その後{from}に戻ります。",
-      "requestedByAgent": "エージェントの要求への回答"
+      "requestedByAgent": "エージェントの要求への回答",
+      "channel": "チャネル",
+      "studioChannelHint": "Studio セッションは、本人のほか、その人のブラウザーを使うソフトウェアが保持していることもあります。"
     },
     "autoApproved": "自動承認",
     "autoApprovedHint": "人を介さずに公開されました。エージェントは自動モードで動作しており、この公開は低リスクでした。",

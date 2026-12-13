@@ -994,12 +994,22 @@
       "kind": "סוג גורם",
       "decision": "החלטה",
       "allKinds": "כל הגורמים",
-      "allDecisions": "כל ההחלטות"
+      "allDecisions": "כל ההחלטות",
+      "channel": "ערוץ",
+      "allChannels": "כל הערוצים"
     },
     "kinds": {
       "agent": "סוכן",
       "human": "אדם",
       "system": "מערכת"
+    },
+    "channels": {
+      "studio": "סשן Studio",
+      "rest": "REST API",
+      "mcp": "MCP",
+      "schedule": "תזמון",
+      "cli": "CLI",
+      "none": "לא תועד"
     },
     "decisions": {
       "allow": "הותר",
@@ -1018,7 +1028,8 @@
       "decision": "החלטה",
       "outcome": "תוצאה",
       "skill": "מיומנות",
-      "snapshot": "תמונת מצב"
+      "snapshot": "תמונת מצב",
+      "channel": "ערוץ"
     },
     "empty": "אין עדיין פעילות",
     "emptyDescription": "כל קריאה לכלי שסוכן או אדם מבצעים דרך MCP נרשמת כאן: מותרת, נדחית או ממתינה לאישור.",
@@ -1053,7 +1064,9 @@
       "elevationHint": "המצב הקבוע של המפתח הוא {from}. הבעלים שלו העניק יותר אוטונומיה לזמן מה; כשההגברה תסתיים, המפתח יעבוד שוב במצב {from}.",
       "elevationGranted": "ההגברה אושרה",
       "elevationGrantedUntil": "מצב {mode} עד {time}, ואז חזרה ל-{from}.",
-      "requestedByAgent": "עונה לבקשת הסוכן"
+      "requestedByAgent": "עונה לבקשת הסוכן",
+      "channel": "ערוץ",
+      "studioChannelHint": "סשן Studio יכול להיות בידי אדם או בידי תוכנה שמשתמשת בדפדפן שלו."
     },
     "autoApproved": "אושר אוטומטית",
     "autoApprovedHint": "עלה לאוויר ללא אדם: הסוכן עובד במצב אוטומטי והפרסום הזה היה בסיכון נמוך.",

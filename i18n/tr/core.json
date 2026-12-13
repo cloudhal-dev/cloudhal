@@ -994,12 +994,22 @@
       "kind": "Aktör türü",
       "decision": "Karar",
       "allKinds": "Tüm aktörler",
-      "allDecisions": "Tüm kararlar"
+      "allDecisions": "Tüm kararlar",
+      "channel": "Kanal",
+      "allChannels": "Tüm kanallar"
     },
     "kinds": {
       "agent": "Agent",
       "human": "Kişi",
       "system": "Sistem"
+    },
+    "channels": {
+      "studio": "Studio oturumu",
+      "rest": "REST API",
+      "mcp": "MCP",
+      "schedule": "Zamanlama",
+      "cli": "CLI",
+      "none": "Kaydedilmemiş"
     },
     "decisions": {
       "allow": "İzin verildi",
@@ -1018,7 +1028,8 @@
       "decision": "Karar",
       "outcome": "Sonuç",
       "skill": "Skill",
-      "snapshot": "Snapshot"
+      "snapshot": "Snapshot",
+      "channel": "Kanal"
     },
     "empty": "Henüz etkinlik yok",
     "emptyDescription": "Bir agent'ın ya da kişinin MCP üzerinden yaptığı her araç çağrısı burada kayıt altına alınır: izin verilen, reddedilen ya da onay bekleyen.",
@@ -1053,7 +1064,9 @@
       "elevationHint": "Anahtarın kendi modu {from}. Sahibi bir süreliğine daha fazla bağımsızlık tanıdı; yükseltme bitince anahtar yeniden {from} modunda çalışır.",
       "elevationGranted": "Verilen yükseltme",
       "elevationGrantedUntil": "{mode} modu (bitiş: {time}). Ardından yeniden {from} moduna döner.",
-      "requestedByAgent": "Agent'ın isteğine yanıt"
+      "requestedByAgent": "Agent'ın isteğine yanıt",
+      "channel": "Kanal",
+      "studioChannelHint": "Bir Studio oturumunu bir kişi ya da onun tarayıcısını kullanan bir yazılım tutuyor olabilir."
     },
     "autoApproved": "Otomatik onaylandı",
     "autoApprovedHint": "Bir kişi onaylamadan canlıya çıktı: agent Otomatik modda çalışıyor ve bu yayın düşük riskliydi.",

@@ -994,12 +994,22 @@
       "kind": "Tipo de ator",
       "decision": "Decisão",
       "allKinds": "Todos os atores",
-      "allDecisions": "Todas as decisões"
+      "allDecisions": "Todas as decisões",
+      "channel": "Canal",
+      "allChannels": "Todos os canais"
     },
     "kinds": {
       "agent": "Agente",
       "human": "Pessoa",
       "system": "Sistema"
+    },
+    "channels": {
+      "studio": "Sessão do Studio",
+      "rest": "API REST",
+      "mcp": "MCP",
+      "schedule": "Agendamento",
+      "cli": "CLI",
+      "none": "Não registrado"
     },
     "decisions": {
       "allow": "Permitido",
@@ -1018,7 +1028,8 @@
       "decision": "Decisão",
       "outcome": "Resultado",
       "skill": "Skill",
-      "snapshot": "Snapshot"
+      "snapshot": "Snapshot",
+      "channel": "Canal"
     },
     "empty": "Ainda sem atividade",
     "emptyDescription": "Cada chamada de ferramenta que um agente ou uma pessoa faz via MCP é registrada aqui: permitida, negada ou aguardando aprovação.",
@@ -1053,7 +1064,9 @@
       "elevationHint": "O modo próprio da chave é {from}. O proprietário concedeu mais autonomia por um tempo; quando a elevação terminar, a chave volta a trabalhar no modo {from}.",
       "elevationGranted": "Elevação concedida",
       "elevationGrantedUntil": "Modo {mode} até {time}, depois volta para {from}.",
-      "requestedByAgent": "Responde ao pedido do agente"
+      "requestedByAgent": "Responde ao pedido do agente",
+      "channel": "Canal",
+      "studioChannelHint": "Uma sessão do Studio pode ser usada por uma pessoa ou por um software que usa o navegador dela."
     },
     "autoApproved": "Aprovado automaticamente",
     "autoApprovedHint": "Entrou no ar sem uma pessoa: o agente trabalha no modo Auto e esta publicação era de baixo risco.",

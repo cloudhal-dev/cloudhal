@@ -994,12 +994,22 @@
       "kind": "Akteurtyp",
       "decision": "Entscheidung",
       "allKinds": "Alle Akteure",
-      "allDecisions": "Alle Entscheidungen"
+      "allDecisions": "Alle Entscheidungen",
+      "channel": "Kanal",
+      "allChannels": "Alle Kanäle"
     },
     "kinds": {
       "agent": "Agent",
       "human": "Person",
       "system": "System"
+    },
+    "channels": {
+      "studio": "Studio-Sitzung",
+      "rest": "REST API",
+      "mcp": "MCP",
+      "schedule": "Zeitplan",
+      "cli": "CLI",
+      "none": "Nicht erfasst"
     },
     "decisions": {
       "allow": "Erlaubt",
@@ -1018,7 +1028,8 @@
       "decision": "Entscheidung",
       "outcome": "Ergebnis",
       "skill": "Skill",
-      "snapshot": "Snapshot"
+      "snapshot": "Snapshot",
+      "channel": "Kanal"
     },
     "empty": "Noch keine Aktivität",
     "emptyDescription": "Jeder Tool-Aufruf, den ein Agent oder eine Person über MCP macht, wird hier protokolliert: erlaubt, abgelehnt oder wartend auf Freigabe.",
@@ -1053,7 +1064,9 @@
       "elevationHint": "Der eigene Modus des Schlüssels ist {from}. Sein Ersteller hat eine Zeit lang mehr Autonomie gewährt; wenn die Erhöhung endet, arbeitet der Schlüssel wieder im Modus {from}.",
       "elevationGranted": "Erhöhung gewährt",
       "elevationGrantedUntil": "Modus {mode} bis {time}, dann zurück zu {from}.",
-      "requestedByAgent": "Beantwortet die Anfrage des Agents"
+      "requestedByAgent": "Beantwortet die Anfrage des Agents",
+      "channel": "Kanal",
+      "studioChannelHint": "Eine Studio-Sitzung kann von einer Person genutzt werden oder von Software, die ihren Browser verwendet."
     },
     "autoApproved": "Automatisch freigegeben",
     "autoApprovedHint": "Ohne eine Person live gegangen: Der Agent arbeitet im Modus Auto, und diese Veröffentlichung war risikoarm.",

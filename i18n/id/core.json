@@ -994,12 +994,22 @@
       "kind": "Jenis pelaku",
       "decision": "Keputusan",
       "allKinds": "Semua pelaku",
-      "allDecisions": "Semua keputusan"
+      "allDecisions": "Semua keputusan",
+      "channel": "Saluran",
+      "allChannels": "Semua saluran"
     },
     "kinds": {
       "agent": "Agen",
       "human": "Orang",
       "system": "Sistem"
+    },
+    "channels": {
+      "studio": "Sesi Studio",
+      "rest": "REST API",
+      "mcp": "MCP",
+      "schedule": "Jadwal",
+      "cli": "CLI",
+      "none": "Tidak tercatat"
     },
     "decisions": {
       "allow": "Diizinkan",
@@ -1018,7 +1028,8 @@
       "decision": "Keputusan",
       "outcome": "Hasil",
       "skill": "Skill",
-      "snapshot": "Snapshot"
+      "snapshot": "Snapshot",
+      "channel": "Saluran"
     },
     "empty": "Belum ada aktivitas",
     "emptyDescription": "Setiap panggilan alat yang dilakukan agen atau orang melalui MCP dicatat di sini: diizinkan, ditolak, atau menunggu persetujuan.",
@@ -1053,7 +1064,9 @@
       "elevationHint": "Mode bawaan kunci adalah {from}. Pemiliknya memberikan otonomi lebih untuk sementara; saat peningkatan akses berakhir, kunci kembali bekerja dalam mode {from}.",
       "elevationGranted": "Peningkatan akses diberikan",
       "elevationGrantedUntil": "Mode {mode} hingga {time}, lalu kembali ke {from}.",
-      "requestedByAgent": "Menjawab permintaan agen"
+      "requestedByAgent": "Menjawab permintaan agen",
+      "channel": "Saluran",
+      "studioChannelHint": "Sesi Studio bisa dipegang oleh seseorang atau oleh perangkat lunak yang memakai browsernya."
     },
     "autoApproved": "Disetujui otomatis",
     "autoApprovedHint": "Live tanpa persetujuan orang: agen bekerja dalam mode Otomatis dan penerbitan ini berisiko rendah.",

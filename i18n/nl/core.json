@@ -994,12 +994,22 @@
       "kind": "Soort actor",
       "decision": "Besluit",
       "allKinds": "Alle actoren",
-      "allDecisions": "Alle besluiten"
+      "allDecisions": "Alle besluiten",
+      "channel": "Kanaal",
+      "allChannels": "Alle kanalen"
     },
     "kinds": {
       "agent": "Agent",
       "human": "Persoon",
       "system": "Systeem"
+    },
+    "channels": {
+      "studio": "Studio-sessie",
+      "rest": "REST API",
+      "mcp": "MCP",
+      "schedule": "Planning",
+      "cli": "CLI",
+      "none": "Niet vastgelegd"
     },
     "decisions": {
       "allow": "Toegestaan",
@@ -1018,7 +1028,8 @@
       "decision": "Besluit",
       "outcome": "Resultaat",
       "skill": "Skill",
-      "snapshot": "Snapshot"
+      "snapshot": "Snapshot",
+      "channel": "Kanaal"
     },
     "empty": "Nog geen activiteit",
     "emptyDescription": "Elke toolaanroep die een agent of persoon via MCP doet, wordt hier vastgelegd: toegestaan, geweigerd of wachtend op goedkeuring.",
@@ -1053,7 +1064,9 @@
       "elevationHint": "De eigen modus van de sleutel is {from}. De eigenaar heeft tijdelijk meer autonomie gegeven; als de verhoging eindigt, werkt de sleutel weer in modus {from}.",
       "elevationGranted": "Verhoging toegekend",
       "elevationGrantedUntil": "Modus {mode} tot {time}, daarna terug naar {from}.",
-      "requestedByAgent": "Antwoord op het verzoek van de agent"
+      "requestedByAgent": "Antwoord op het verzoek van de agent",
+      "channel": "Kanaal",
+      "studioChannelHint": "Een Studio-sessie kan in handen zijn van een persoon of van software die diens browser gebruikt."
     },
     "autoApproved": "Automatisch goedgekeurd",
     "autoApprovedHint": "Live gegaan zonder persoon: de agent werkt in modus Auto en deze publicatie had een laag risico.",

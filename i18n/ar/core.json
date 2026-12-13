@@ -994,12 +994,22 @@
       "kind": "نوع المنفّذ",
       "decision": "القرار",
       "allKinds": "كل المنفّذين",
-      "allDecisions": "كل القرارات"
+      "allDecisions": "كل القرارات",
+      "channel": "القناة",
+      "allChannels": "كل القنوات"
     },
     "kinds": {
       "agent": "وكيل",
       "human": "شخص",
       "system": "النظام"
+    },
+    "channels": {
+      "studio": "جلسة Studio",
+      "rest": "REST API",
+      "mcp": "MCP",
+      "schedule": "جدول",
+      "cli": "CLI",
+      "none": "غير مسجّل"
     },
     "decisions": {
       "allow": "مسموح",
@@ -1018,7 +1028,8 @@
       "decision": "القرار",
       "outcome": "النتيجة",
       "skill": "المهارة",
-      "snapshot": "اللقطة"
+      "snapshot": "اللقطة",
+      "channel": "القناة"
     },
     "empty": "لا يوجد نشاط بعد",
     "emptyDescription": "يُسجَّل هنا كل استدعاء أداة يجريه وكيل أو شخص عبر MCP: مسموحًا أو مرفوضًا أو بانتظار الموافقة.",
@@ -1053,7 +1064,9 @@
       "elevationHint": "الوضع الخاص للمفتاح هو {from}. منحه مالكه مزيدًا من الاستقلالية لفترة؛ وعند انتهاء رفع الصلاحيات يعود المفتاح إلى العمل في وضع {from}.",
       "elevationGranted": "تم منح رفع الصلاحيات",
       "elevationGrantedUntil": "وضع {mode} حتى {time}، ثم العودة إلى {from}.",
-      "requestedByAgent": "يلبّي طلب الوكيل"
+      "requestedByAgent": "يلبّي طلب الوكيل",
+      "channel": "القناة",
+      "studioChannelHint": "يمكن أن يستخدم جلسةَ Studio شخصٌ أو برنامجٌ يعمل في متصفحه."
     },
     "autoApproved": "موافق عليه تلقائيًا",
     "autoApprovedHint": "أصبح متاحًا دون شخص: يعمل الوكيل في الوضع التلقائي وكان هذا النشر منخفض المخاطر.",

@@ -994,12 +994,22 @@
       "kind": "Actor type",
       "decision": "Decision",
       "allKinds": "All actors",
-      "allDecisions": "All decisions"
+      "allDecisions": "All decisions",
+      "channel": "Channel",
+      "allChannels": "All channels"
     },
     "kinds": {
       "agent": "Agent",
       "human": "Person",
       "system": "System"
+    },
+    "channels": {
+      "studio": "Studio session",
+      "rest": "REST API",
+      "mcp": "MCP",
+      "schedule": "Schedule",
+      "cli": "CLI",
+      "none": "Not recorded"
     },
     "decisions": {
       "allow": "Allowed",
@@ -1018,7 +1028,8 @@
       "decision": "Decision",
       "outcome": "Outcome",
       "skill": "Skill",
-      "snapshot": "Snapshot"
+      "snapshot": "Snapshot",
+      "channel": "Channel"
     },
     "empty": "No activity yet",
     "emptyDescription": "Every tool call an agent or person makes over MCP is recorded here: allowed, denied or waiting for approval.",
@@ -1053,7 +1064,9 @@
       "elevationHint": "The key's own mode is {from}. Its owner granted more autonomy for a while; when the elevation ends, the key works in {from} mode again.",
       "elevationGranted": "Elevation granted",
       "elevationGrantedUntil": "{mode} mode until {time}, then back to {from}.",
-      "requestedByAgent": "Answers the agent's request"
+      "requestedByAgent": "Answers the agent's request",
+      "channel": "Channel",
+      "studioChannelHint": "A Studio session can be held by a person or by software using their browser."
     },
     "autoApproved": "Auto-approved",
     "autoApprovedHint": "Went live without a person: the agent works in Auto mode and this publish was low risk.",

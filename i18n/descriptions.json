@@ -2442,6 +2442,12 @@
   "activity.filters.allDecisions": {
     "en": "All decisions"
   },
+  "activity.filters.channel": {
+    "en": "Channel"
+  },
+  "activity.filters.allChannels": {
+    "en": "All channels"
+  },
   "activity.kinds.agent": {
     "en": "Agent"
   },
@@ -2450,6 +2456,24 @@
   },
   "activity.kinds.system": {
     "en": "System"
+  },
+  "activity.channels.studio": {
+    "en": "Studio session"
+  },
+  "activity.channels.rest": {
+    "en": "REST API"
+  },
+  "activity.channels.mcp": {
+    "en": "MCP"
+  },
+  "activity.channels.schedule": {
+    "en": "Schedule"
+  },
+  "activity.channels.cli": {
+    "en": "CLI"
+  },
+  "activity.channels.none": {
+    "en": "Not recorded"
   },
   "activity.decisions.allow": {
     "en": "Allowed"
@@ -2489,6 +2513,9 @@
   },
   "activity.columns.snapshot": {
     "en": "Snapshot"
+  },
+  "activity.columns.channel": {
+    "en": "Channel"
   },
   "activity.empty": {
     "en": "No activity yet"
@@ -2588,6 +2615,12 @@
   },
   "activity.detail.requestedByAgent": {
     "en": "Answers the agent's request"
+  },
+  "activity.detail.channel": {
+    "en": "Channel"
+  },
+  "activity.detail.studioChannelHint": {
+    "en": "A Studio session can be held by a person or by software using their browser."
   },
   "activity.autoApproved": {
     "en": "Auto-approved"
