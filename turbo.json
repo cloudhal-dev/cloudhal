@@ -21,7 +21,8 @@
     },
     "test": {
       "dependsOn": ["gen:ts", "transit"],
-      "outputs": []
+      "outputs": [],
+      "env": ["CLOUDHAL_TEST_SKIP_MINIFLARE"]
     },
     "check": {
       "dependsOn": ["typecheck", "test"],

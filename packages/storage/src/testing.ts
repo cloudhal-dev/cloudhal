@@ -414,3 +414,9 @@ export async function createMiniflareR2(): Promise<{ bucket: R2Bucket; dispose()
 export { describeAuditLiveConformance, type MigratedDriverFactory } from "./testing-audit.ts";
 export type { BlobListConformance } from "./testing-blob-list.ts";
 export { createMiniflareDoSqlite } from "./testing-do.ts";
+export {
+  MINIFLARE_SKIP_ENV,
+  MINIFLARE_SKIP_NOTE,
+  miniflareSkipped,
+  onMiniflare,
+} from "./testing-miniflare-skip.ts";

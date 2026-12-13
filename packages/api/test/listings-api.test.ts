@@ -2,7 +2,7 @@ import { GATES_ENFORCED, SiteGraphStore, seedStarterSite } from "@cloudhal/core-
 import { MemoryBlobStore } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
-import { createMiniflareD1, createTableReset } from "@cloudhal/storage/testing";
+import { createMiniflareD1, createTableReset, onMiniflare } from "@cloudhal/storage/testing";
 import { describe, expect, it } from "vitest";
 import { createApi } from "../src/app.ts";
 import { describeListingsApi } from "../src/testing-listings.ts";
@@ -20,19 +20,25 @@ describeListingsApi("better-sqlite3", {
   },
 });
 
-let d1: Awaited<ReturnType<typeof createMiniflareD1>> | undefined;
-const reset = createTableReset();
-describeListingsApi("Cloudflare D1 (Miniflare)", {
-  async create() {
-    d1 ??= await createMiniflareD1();
-    const sql = new D1Driver(d1.db);
-    const store = new SiteGraphStore({ sql, blobs: new MemoryBlobStore(), gates: GATES_ENFORCED });
-    await reset(sql, () => store.init());
-    return store;
-  },
-  async dispose() {
-    await d1?.dispose();
-  },
+onMiniflare("Cloudflare D1 (Miniflare)", () => {
+  let d1: Awaited<ReturnType<typeof createMiniflareD1>> | undefined;
+  const reset = createTableReset();
+  describeListingsApi("Cloudflare D1 (Miniflare)", {
+    async create() {
+      d1 ??= await createMiniflareD1();
+      const sql = new D1Driver(d1.db);
+      const store = new SiteGraphStore({
+        sql,
+        blobs: new MemoryBlobStore(),
+        gates: GATES_ENFORCED,
+      });
+      await reset(sql, () => store.init());
+      return store;
+    },
+    async dispose() {
+      await d1?.dispose();
+    },
+  });
 });
 
 describe("API: collection expiry and the site Worker's gates (RFC-0042 §3.6)", () => {

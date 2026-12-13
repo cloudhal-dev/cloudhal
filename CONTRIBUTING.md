@@ -21,6 +21,8 @@ cargo test --workspace     # Rust fixture tests
 
 Everything runs offline. `wrangler`/workerd are used only by packages that target Cloudflare and always in local mode.
 
+The [fresh-clone check](.github/workflows/contributor.yml) runs this block on a 4-vCPU runner and sets `CLOUDHAL_TEST_SKIP_MINIFLARE=1`. That switch skips core-ts's and api's Miniflare halves (Cloudflare D1 and Durable Object SQLite), and lists them as skipped under its name. On that runner, contention between `workerd` processes made Miniflare D1 about 25× slower than on a laptop, and sqlite about 7×, so the run hit the 30-minute limit with every test green ([#814](https://github.com/cloudhal-dev/cloudhal/issues/814), [#821](https://github.com/cloudhal-dev/cloudhal/issues/821)). You don't need the switch locally. Main CI never sets it: it runs every Miniflare half and fails if the switch is set.
+
 ## Changing contracts (JSON Schema)
 
 Schemas in `packages/core-contracts/schemas/` are the single source of truth. After editing:

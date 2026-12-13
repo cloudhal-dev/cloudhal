@@ -1,7 +1,7 @@
 import { migrate, migrations } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
-import { createMiniflareD1, createTableReset } from "@cloudhal/storage/testing";
+import { createMiniflareD1, createTableReset, onMiniflare } from "@cloudhal/storage/testing";
 import { describeSchedulesApi } from "../src/testing-schedules.ts";
 
 describeSchedulesApi("better-sqlite3", {
@@ -12,18 +12,20 @@ describeSchedulesApi("better-sqlite3", {
   },
 });
 
-let d1: Awaited<ReturnType<typeof createMiniflareD1>> | undefined;
-const reset = createTableReset();
-describeSchedulesApi("Cloudflare D1 (Miniflare)", {
-  async create() {
-    d1 ??= await createMiniflareD1();
-    const sql = new D1Driver(d1.db);
-    await reset(sql, async () => {
-      await migrate(sql, migrations);
-    });
-    return { sql };
-  },
-  async dispose() {
-    await d1?.dispose();
-  },
+onMiniflare("Cloudflare D1 (Miniflare)", () => {
+  let d1: Awaited<ReturnType<typeof createMiniflareD1>> | undefined;
+  const reset = createTableReset();
+  describeSchedulesApi("Cloudflare D1 (Miniflare)", {
+    async create() {
+      d1 ??= await createMiniflareD1();
+      const sql = new D1Driver(d1.db);
+      await reset(sql, async () => {
+        await migrate(sql, migrations);
+      });
+      return { sql };
+    },
+    async dispose() {
+      await d1?.dispose();
+    },
+  });
 });
