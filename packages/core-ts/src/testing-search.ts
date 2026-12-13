@@ -5,7 +5,7 @@
  */
 import type { Actor, ContentEntry, Site } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
-import { dropAllTables } from "@cloudhal/storage/testing";
+import { createTableReset } from "@cloudhal/storage/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { GATES_ENFORCED } from "./availability.ts";
 import { ftsQuery, MARK_CLOSE, MARK_OPEN, searchText } from "./search.ts";
@@ -28,10 +28,11 @@ export function searchSuite(
     let site: Site;
     let news: string;
 
+    // #814: one migration run per backend, then a one-batch reset between tests.
+    const reset = createTableReset();
     beforeEach(async () => {
       const opened = await factory.create();
       sql = opened.sql;
-      await dropAllTables(sql);
       now = T0;
       store = new SiteGraphStore({
         sql,
@@ -39,7 +40,7 @@ export function searchSuite(
         now: () => new Date(now),
         gates: GATES_ENFORCED,
       });
-      await store.init();
+      await reset(sql, () => store.init());
       site = await seedStarterSite(store, { name: "Search", slug: "search" });
       news = (await store.getTermBySlug(site.id, "category", "news"))?.id as string;
     });

@@ -333,36 +333,49 @@ export type TableReset = (driver: SqlDriver, init: () => Promise<void>) => Promi
  * one atomic batch, keeping the schema and `_migrations`, so `init` is two queries instead of every
  * migration. On Miniflare D1 each round trip costs ~10 ms: drop + migrate is ~1 s per test and times
  * tests out on a loaded machine. FTS5 shadow tables are left to their virtual table. D1 refuses
- * `sqlite_sequence`, so AUTOINCREMENT counters keep counting across tests.
+ * `sqlite_sequence`, so AUTOINCREMENT counters keep counting across tests. When the cheap reset
+ * fails (no schema yet on a database opened per test, or a test changed the schema), the full one
+ * runs again. The tables to empty are read on each reset, so a table a store creates on first use
+ * (`SqlBlobStore`'s) is emptied too.
  */
 export function createTableReset(): TableReset {
-  let seeded: { tables: string[]; rows: SqlStatement[] } | undefined;
-  return async (driver, init) => {
-    if (!seeded) {
-      await dropAllTables(driver);
-      await init();
-      seeded = await captureSeed(driver);
-      return;
-    }
-    await driver.batch([
-      { sql: "PRAGMA defer_foreign_keys = ON" },
-      ...seeded.tables.map((t) => ({ sql: `DELETE FROM "${t}"` })),
-      ...seeded.rows,
-    ]);
+  let seeded: { rows: SqlStatement[] } | undefined;
+  const full = async (driver: SqlDriver, init: () => Promise<void>) => {
+    await dropAllTables(driver);
     await init();
+    seeded = await captureSeed(driver);
+  };
+  return async (driver, init) => {
+    if (!seeded) return full(driver, init);
+    try {
+      // The tables now, not at capture: a store may create one on first use (`SqlBlobStore`).
+      const tables = await listResetTables(driver);
+      await driver.batch([
+        { sql: "PRAGMA defer_foreign_keys = ON" },
+        ...tables.map((t) => ({ sql: `DELETE FROM "${t}"` })),
+        ...seeded.rows,
+      ]);
+      await init();
+    } catch {
+      // A fresh database (a factory that opens one per test), or a test that changed the schema:
+      // the cheap reset does not fit, so take the full one (#814).
+      await full(driver, init);
+    }
   };
 }
 
-async function captureSeed(driver: SqlDriver): Promise<{ tables: string[]; rows: SqlStatement[] }> {
+/** Every table a reset empties: not SQLite's, D1's, `_migrations` or an FTS5 shadow table. */
+async function listResetTables(driver: SqlDriver): Promise<string[]> {
   const all = await driver.all<{ name: string; sql: string | null }>(
     "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> '_migrations'",
   );
   const virtual = all.filter((t) => t.sql?.startsWith("CREATE VIRTUAL TABLE")).map((t) => t.name);
-  const tables = all
-    .map((t) => t.name)
-    .filter((name) => !virtual.some((v) => name.startsWith(`${v}_`)));
+  return all.map((t) => t.name).filter((name) => !virtual.some((v) => name.startsWith(`${v}_`)));
+}
+
+async function captureSeed(driver: SqlDriver): Promise<{ rows: SqlStatement[] }> {
   const rows: SqlStatement[] = [];
-  for (const table of tables) {
+  for (const table of await listResetTables(driver)) {
     for (const row of await driver.all<Record<string, unknown>>(`SELECT * FROM "${table}"`)) {
       const columns = Object.keys(row);
       rows.push({
@@ -371,7 +384,7 @@ async function captureSeed(driver: SqlDriver): Promise<{ tables: string[]; rows:
       });
     }
   }
-  return { tables, rows };
+  return { rows };
 }
 
 /** Spins up a Miniflare-backed D1 database (workerd in-process, no Cloudflare account). */

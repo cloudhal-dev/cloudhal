@@ -15,7 +15,7 @@ import type {
 import { isValid } from "@cloudhal/core-contracts";
 import { TICK_BUDGETS } from "@cloudhal/schedules";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
-import { dropAllTables } from "@cloudhal/storage/testing";
+import { createTableReset } from "@cloudhal/storage/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { CachePurgePlan } from "./cache-purge.ts";
 import { ScheduledLockedError } from "./errors.ts";
@@ -51,15 +51,16 @@ export function releasesSuite(
     let category: string;
     const logs: string[] = [];
 
+    // #814: one migration run per backend, then a one-batch reset between tests.
+    const reset = createTableReset();
     beforeEach(async () => {
       ({ sql, blobs } = await factory.create());
-      await dropAllTables(sql);
       now = T0;
       logs.length = 0;
       // RFC-0045: references are enabled here (refused in production) for the purge re-plan case
       const fieldTypes = { supported: () => true };
       store = new SiteGraphStore({ sql, blobs, now: () => new Date(now), fieldTypes });
-      await store.init();
+      await reset(sql, () => store.init());
       site = await seedStarterSite(store, { name: "Releases", slug: "releases" });
       news = (await store.getTermBySlug(site.id, "category", "news"))?.id as string;
       category = (await store.getTaxonomyByKey(site.id, "category"))?.id as string;
