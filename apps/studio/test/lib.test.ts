@@ -60,6 +60,19 @@ describe("activity", () => {
     expect(isFiltered({ ...NO_FILTER, search: "  " })).toBe(false);
   });
 
+  it("filters by channel; rows without one match only 'all' (RFC-0061)", () => {
+    const mixed = [
+      row({ id: 3, channel: "mcp" }),
+      row({ id: 2, channel: "studio" }),
+      row({ id: 1 }),
+    ];
+    expect(filterActivity(mixed, { ...NO_FILTER, channel: "studio" }).map((r) => r.id)).toEqual([
+      2,
+    ]);
+    expect(filterActivity(mixed, NO_FILTER).map((r) => r.id)).toEqual([3, 2, 1]);
+    expect(isFiltered({ ...NO_FILTER, channel: "cli" })).toBe(true);
+  });
+
   it("formats relative time in the active locale", () => {
     const now = Date.parse("2026-10-08T10:05:00Z");
     expect(relativeTime("2026-10-08T10:00:00Z", "en", now)).toBe("5 minutes ago");

@@ -1,4 +1,4 @@
-import type { ActorKind } from "@cloudhal/core-contracts";
+import type { ActorKind, AuditChannel } from "@cloudhal/core-contracts";
 import { formatDate, relativeTimeFormat } from "@cloudhal/messages/format";
 import type { AuditDecision, AuditOutcome, AuditRow } from "./api.ts";
 
@@ -219,20 +219,43 @@ export const OUTCOME_VARIANT: Record<AuditOutcome, "success" | "warning" | "erro
   error: "error",
 };
 
+/**
+ * How a call came in (RFC-0061, the contract's `AuditChannel`), in the order the channel filter
+ * lists them; agent-runtime's `AUDIT_CHANNELS`.
+ */
+export const AUDIT_CHANNELS = [
+  "studio",
+  "rest",
+  "mcp",
+  "schedule",
+  "cli",
+] as const satisfies readonly AuditChannel[];
+
 export type KindFilter = "all" | ActorKind;
 export type DecisionFilter = "all" | AuditDecision;
+export type ChannelFilter = "all" | AuditChannel;
 
 export interface ActivityFilter {
   kind: KindFilter;
   decision: DecisionFilter;
+  /**
+   * Asked of the server (`channel=`, RFC-0061 §4), so rows beyond the loaded pages are found; the
+   * other filters apply to the loaded rows only.
+   */
+  channel: ChannelFilter;
   /** Matches the tool name, its label, the actor name, the skill or the mode (case-insensitive). */
   search: string;
 }
 
-export const NO_FILTER: ActivityFilter = { kind: "all", decision: "all", search: "" };
+export const NO_FILTER: ActivityFilter = {
+  kind: "all",
+  decision: "all",
+  channel: "all",
+  search: "",
+};
 
 export function isFiltered(f: ActivityFilter): boolean {
-  return f.kind !== "all" || f.decision !== "all" || f.search.trim() !== "";
+  return f.kind !== "all" || f.decision !== "all" || f.channel !== "all" || f.search.trim() !== "";
 }
 
 export function filterActivity(
@@ -245,6 +268,7 @@ export function filterActivity(
     (r) =>
       (f.kind === "all" || r.actor.kind === f.kind) &&
       (f.decision === "all" || r.decision === f.decision) &&
+      (f.channel === "all" || r.channel === f.channel) &&
       (!q ||
         [r.tool, label(r.tool), r.actor.name ?? "", r.actor.id, r.skill ?? "", r.mode ?? ""].some(
           (s) => s.toLowerCase().includes(q),

@@ -4,8 +4,17 @@
  *   `audit:read` (Editor+) all rows; otherwise only the caller's own rows and their keys' rows
  *   (RFC-0005 §10.1).
  * - `/api/activity` — deployment rows (membership, invites, keys; `site_id` NULL), `audit:read`.
+ *
+ * Both take `channel=<AuditChannel>` (RFC-0061 §4): only the rows that came in through it, read
+ * through the `audit_channel` index; any other value is a 400.
  */
-import { type AuditLog, holds } from "@cloudhal/agent-runtime";
+import {
+  AUDIT_CHANNELS,
+  type AuditChannel,
+  type AuditLog,
+  holds,
+  isAuditChannel,
+} from "@cloudhal/agent-runtime";
 import { type Context, Hono } from "hono";
 import type { Env } from "../context.ts";
 import { badRequest, notFound } from "../errors.ts";
@@ -16,7 +25,20 @@ function paging(c: Context<Env>) {
   const before = c.req.query("before");
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw badRequest("limit must be 1–200");
   if (before !== undefined && !/^\d+$/.test(before)) throw badRequest("before must be an id");
-  return { limit, before: before === undefined ? undefined : Number(before) };
+  return {
+    limit,
+    before: before === undefined ? undefined : Number(before),
+    channel: channelOf(c),
+  };
+}
+
+/** `channel=`, one of `AUDIT_CHANNELS`; absent means every channel (and rows without one). */
+function channelOf(c: Context<Env>): AuditChannel | undefined {
+  const channel = c.req.query("channel");
+  if (channel === undefined) return undefined;
+  if (!isAuditChannel(channel))
+    throw badRequest(`channel must be one of ${AUDIT_CHANNELS.join(", ")}`);
+  return channel;
 }
 
 function page<T extends { id: number }>(rows: T[], limit: number) {
@@ -43,13 +65,14 @@ export const activity: Hono<Env> = new Hono<Env>().get("/", async (c) => {
   const audit = auditOf(c);
   const siteId = param(c, "siteId");
   if (!(await c.get("store").getSite(siteId))) throw notFound("site not found");
-  const { limit, before } = paging(c);
+  const { limit, before, channel } = paging(c);
   const own = await ownActorIds(c);
   const actorId = c.req.query("actorId");
   const rows = await audit.list({
     siteId,
     actorId,
     ...(own ? { actorIds: own } : {}),
+    channel,
     before,
     limit,
   });
@@ -58,10 +81,11 @@ export const activity: Hono<Env> = new Hono<Env>().get("/", async (c) => {
 
 export const deploymentActivity: Hono<Env> = new Hono<Env>().get("/", async (c) => {
   const audit = auditOf(c);
-  const { limit, before } = paging(c);
+  const { limit, before, channel } = paging(c);
   const rows = await audit.list({
     deployment: true,
     actorId: c.req.query("actorId"),
+    channel,
     before,
     limit,
   });

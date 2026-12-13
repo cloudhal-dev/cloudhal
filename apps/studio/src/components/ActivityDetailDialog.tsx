@@ -1,26 +1,13 @@
 import { Banner, InlineCopyText, LayerDialog, LinkButton, Text } from "@cloudhal/ui";
 import { GitDiff, HandPalm, Lightning, Prohibit } from "@phosphor-icons/react";
-import { type ReactNode, useRef } from "react";
+import { useRef } from "react";
 import { useI18n } from "../i18n/index.tsx";
-import { absoluteTime, formatInput, relativeTime, requestedByAgent } from "../lib/activity.ts";
+import { absoluteTime, formatInput, relativeTime } from "../lib/activity.ts";
 import { autoApprovalCount, isAutoApproved } from "../lib/agents.ts";
 import type { AuditRow } from "../lib/api.ts";
-import { ModeBadge } from "./AgentModes.tsx";
-import { ActorCell, DecisionCell, ElevationGrant, Outcome, useToolLabel } from "./Audit.tsx";
+import { AgentRows, DetailRow as Row } from "./ActivityDetailRows.tsx";
+import { ActorCell, ChannelDetail, DecisionCell, Outcome, useToolLabel } from "./Audit.tsx";
 import { CodeHighlighted } from "./CodeHighlighted.tsx";
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-1 py-2.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4">
-      <dt>
-        <Text variant="secondary" size="sm" as="span">
-          {label}
-        </Text>
-      </dt>
-      <dd className="min-w-0">{children}</dd>
-    </div>
-  );
-}
 
 /**
  * One audit event in a `LayerDialog` (bottom sheet on phones): why the policy decided what it
@@ -46,7 +33,6 @@ export function ActivityDetailDialog({
   const input = row ? formatInput(row.input) : undefined;
   const autoApproved = row ? isAutoApproved(row) : false;
   const autoCount = row ? autoApprovalCount(row) : undefined;
-  const requestId = row ? requestedByAgent(row) : undefined;
   return (
     <LayerDialog.Root open={current !== undefined} onOpenChange={onOpenChange}>
       <LayerDialog.Content size="lg" closeLabel={t("common.close")}>
@@ -100,55 +86,10 @@ export function ActivityDetailDialog({
                     {row.tool}
                   </Text>
                 </Row>
-                {row.mode && row.actor.kind === "agent" && (
-                  <Row label={t("activity.detail.mode")}>
-                    <div className="grid gap-1">
-                      <ModeBadge mode={row.mode} elevation={row.elevation} />
-                      <Text variant="secondary" size="sm">
-                        {t("activity.detail.modeHint")}
-                      </Text>
-                    </div>
-                  </Row>
-                )}
-                {row.elevation && row.actor.kind === "agent" && (
-                  <Row label={t("activity.detail.elevation")}>
-                    <div className="grid gap-1" data-testid="activity-elevation">
-                      <Text as="span">
-                        {t("agents.elevation.marker", {
-                          from: t(`agents.modes.names.${row.elevation.from}`),
-                          time: absoluteTime(row.elevation.until, locale),
-                        })}
-                      </Text>
-                      <Text variant="secondary" size="sm">
-                        {t("activity.detail.elevationHint", {
-                          from: t(`agents.modes.names.${row.elevation.from}`),
-                        })}
-                      </Text>
-                    </div>
-                  </Row>
-                )}
-                {row.tool === "agent-key.elevate" && row.elevation && row.mode && (
-                  <Row label={t("activity.detail.elevationGranted")}>
-                    <div className="grid gap-1.5" data-testid="activity-elevation-grant">
-                      <ElevationGrant row={row} />
-                      <Text as="span">
-                        {t("activity.detail.elevationGrantedUntil", {
-                          mode: t(`agents.modes.names.${row.mode}`),
-                          time: absoluteTime(row.elevation.until, locale),
-                          from: t(`agents.modes.names.${row.elevation.from}`),
-                        })}
-                      </Text>
-                      {requestId && (
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <Text variant="secondary" size="sm" as="span">
-                            {t("activity.detail.requestedByAgent")}
-                          </Text>
-                          <InlineCopyText>{requestId}</InlineCopyText>
-                        </div>
-                      )}
-                    </div>
-                  </Row>
-                )}
+                <Row label={t("activity.detail.channel")}>
+                  <ChannelDetail channel={row.channel} />
+                </Row>
+                <AgentRows row={row} />
                 <Row label={t("activity.detail.decision")}>
                   <DecisionCell row={row} />
                 </Row>
