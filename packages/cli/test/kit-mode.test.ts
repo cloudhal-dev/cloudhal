@@ -285,6 +285,16 @@ describe("kit mode: the thin starter (RFC-0050 phase D)", () => {
       expect(existsSync(path.join(starter, p)), p).toBe(false);
   });
 
+  it("builds kit pages without an inline style, the design settings as a file (#826)", async () => {
+    for (const [file] of PAGES)
+      expect(await read(starterDist, file), file).not.toMatch(/<style[\s>]/);
+    const href = /href="(\/_cloudhal\/theme\.[0-9a-f]{16}\.css)"/.exec(
+      await read(starterDist, "index.html"),
+    )?.[1];
+    expect(href).toBeDefined();
+    expect(await read(starterDist, (href as string).slice(1))).toMatch(/^:root\{--ch-/);
+  });
+
   it("builds the same static site as the thin fixture", async () => {
     const thin = await files(thinDist);
     expect(thin).toEqual(await files(starterDist));
@@ -334,10 +344,25 @@ describe("kit mode: the thin starter (RFC-0050 phase D)", () => {
       expect(res.status, `${route}: ${html.slice(0, 300)}`).toBe(200);
       expect(res.headers.get("content-security-policy")).toContain("script-src 'self'");
       expect(html).not.toMatch(/<script(?![^>]*\b(?:src=|type="application\/ld\+json"))[^>]*>/);
+      // #826: no inline style at all under kit mode's style-src 'self'
+      expect(res.headers.get("content-security-policy")).toContain(
+        "style-src 'self'; style-src-attr 'unsafe-inline'",
+      );
+      expect(html, route).not.toMatch(/<style[\s>]/);
       const built = await read(starterDist, file);
       expect(originless(withoutMenuSearch(mainOf(html))), route).toBe(originless(mainOf(built)));
     }
     expect(headerTag(await (await get("/promo")).text())).not.toContain("data-transparent");
+    // #826: the design settings' file the pages link, immutable under its own name
+    const href = /href="(\/_cloudhal\/theme\.[0-9a-f]{16}\.css)"/.exec(
+      await (await get("/")).text(),
+    )?.[1];
+    expect(href).toBeDefined();
+    const theme = await get(href as string);
+    expect(theme.status).toBe(200);
+    expect(theme.headers.get("content-type")).toBe("text/css; charset=utf-8");
+    expect(theme.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(await theme.text()).toMatch(/^:root\{--ch-/);
     for (const f of ENDPOINTS) {
       const res = await get(`/${f}`);
       expect(res.status, f).toBe(200);
