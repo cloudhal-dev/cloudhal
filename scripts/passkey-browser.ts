@@ -154,8 +154,10 @@ async function run(): Promise<string[]> {
       await loaded;
     };
 
-    // 3. The owner, a passkey, then signed out.
-    await open(`${ORIGIN}/login`);
+    // 3. The owner, a passkey, then signed out. On a page without Studio: `/login`'s own autofill
+    // asks for an authentication challenge, which would replace this registration's challenge
+    // cookie (one `better-auth-passkey` cookie per browser) and fail it with CHALLENGE_NOT_FOUND.
+    await open(`${ORIGIN}/api/health`);
     const signUp = await evaluate<number>(`fetch("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", "x-cloudhal-setup-token": ${JSON.stringify(SETUP_TOKEN)} },
