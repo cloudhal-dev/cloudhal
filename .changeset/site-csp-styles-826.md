@@ -16,6 +16,8 @@ The site policy (`SITE_CSP`) changes from `style-src 'self' 'unsafe-inline'` to 
   - a theme's status page document;
   - `cloudhal dev`'s report-only policy, because Vite serves stylesheets as `<style>`.
 
+In kit mode, Astro's `transition:*` directives and `client:*` islands emit inline style or script, which the site CSP blocks. Use `@view-transition` and `view-transition-name` in CSS instead.
+
 URL checks now share one rule. The interaction runtime's navigate action checks its URL with the same steps as the renderer's `safeHref`. That code ships as `surface.16.js`, and older names still serve it. The chrome's `safeHref` (`./kit-layout`) uses the same check, returning `#` where it refuses. It now refuses a protocol-relative `/\host` and accepts phone links and relative URLs.
 
 `@cloudhal/core-ts`: `RUNTIME_MODULES` lists `surface.16.js`, with `surface.15.js` as an alias.

@@ -10,9 +10,14 @@ on your own account. The sources were checked on 2026-10-13 in `cloudflare/cloud
   - `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, a referrer policy and HSTS on the shell and static files.
   - A default-deny route table: every API route names the scope it needs.
   - Rate limits on sign-in and on every public token endpoint.
-- **Site Worker:** a strict `Content-Security-Policy` on HTML pages (`SITE_CSP`: no inline or third-party scripts, no plugins, no foreign framing), `nosniff` and a referrer policy.
+- **Site Worker:** a strict `Content-Security-Policy` on HTML pages, plus `nosniff` and a referrer policy. The policy is `SITE_CSP`:
+  - no inline or third-party scripts, no plugins and no foreign framing;
+  - in kit mode, no inline `<style>`: stylesheets come from the site only, and `style=` attributes are allowed (#826);
+  - projects outside kit mode keep inline styles.
+
+  In kit mode, Astro's `transition:*` directives and `client:*` islands emit inline style or script, which the policy blocks. Use `@view-transition` and `view-transition-name` in CSS instead.
 - **Content:** `html` bodies are sanitized when rendered (RFC-0012): parsed like a browser, kept to an allowlist (no scripts, styles, frames, forms, SVG or event handlers), and links and media checked like markdown's. This applies to pages, previews, feeds and static builds, whoever wrote the body. Markdown has always been rendered as data.
-- **Static builds** (`cloudhal build`) get the same policy and headers through `dist/_headers`. Hosts that read `_headers` apply it: Cloudflare Workers static assets, Cloudflare Pages and Netlify. On any other host, set these headers in its own configuration. `cloudhal dev` sends no CSP, because Vite's live reload needs inline code.
+- **Static builds** (`cloudhal build`) get the same policy and headers through `dist/_headers`. Hosts that read `_headers` apply it: Cloudflare Workers static assets, Cloudflare Pages and Netlify. On any other host, set these headers in its own configuration. `cloudhal dev` sends the policy report-only, with inline styles allowed (Vite serves stylesheets as `<style>`): the browser reports what the deployed site would block without breaking live reload.
 - **Logs:** both Workers send their logs to [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) with **query strings redacted** (`observability.redact_query_string`). Preview links carry their signed token in the query string, and so do the image URLs of Studio's previews (`/api/sites/<site>/preview-media/…?sig=…`, signed with `CLOUDHAL_PREVIEW_SECRET` or, without it, a key derived from `BETTER_AUTH_SECRET`; valid at most a day). Logs are readable by every account member with Workers access.
 
 ## Logs sampling and traces

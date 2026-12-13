@@ -30,6 +30,8 @@ The CSS for Cloudhal's own markup (sections, blocks, the header and menus, motio
 
 Fonts are self-hosted under `public/fonts/v1/` and cached for a year (`public/_headers`): files never change under a path, so a new font set goes in `public/fonts/v2/`. Each web font in the pairing stacks is followed by a metric-matched fallback from `font-fallbacks.css` (a system font scaled to the web font's width, ascent and descent), so the swap when the web font arrives does not move the text. That file is generated: after changing a font, run `pnpm fonts:fallbacks` in the monorepo.
 
+**Inline styles and scripts are blocked.** The site's Content-Security-Policy allows only stylesheets and scripts served as files (`style-src 'self'`, `script-src 'self'`). Your CSS goes in `src/styles/` or a component's `<style>`, which Astro bundles into a file. A `<style>` in the `head` or `bodyEnd` hook is left out, with a warning. Astro's `transition:*` directives and `client:*` islands emit inline style or script, which the policy blocks. Use `@view-transition` and `view-transition-name` in CSS instead (the `pageTransition` setting already does this). `style=` attributes still work.
+
 ## Theme settings (`src/settings.ts`)
 - `ARCHIVE_PAGE_SIZE` — posts per archive page (20).
 - `NAV_CATEGORIES` — append top-level categories (by position) to the header after the pages; `false` for a pages-only menu.
