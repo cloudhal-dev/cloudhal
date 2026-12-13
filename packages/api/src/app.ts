@@ -16,6 +16,7 @@ import { FENCED_PASSKEY_PATHS } from "./auth/passkeys.ts";
 import { type BuildHub, createBuildHub } from "./build.ts";
 import type { ApiDeps, Env } from "./context.ts";
 import { errorHandler } from "./errors.ts";
+import { freshSignInGuard } from "./fresh-sign-in.ts";
 import { liveNoticesHeader } from "./live/notices-header.ts";
 import { preemptOnSave } from "./live/preempt.ts";
 import { mountMcp } from "./mcp-mount.ts";
@@ -72,6 +73,7 @@ import { siteSearch } from "./routes/search.ts";
 import { siteBuild } from "./routes/site-build.ts";
 import { sites } from "./routes/sites.ts";
 import { snapshots } from "./routes/snapshots.ts";
+import { stepUpRoutes } from "./routes/step-up.ts";
 import { taxonomies } from "./routes/taxonomies.ts";
 import { terms } from "./routes/terms.ts";
 import { themeSettings } from "./routes/theme-settings.ts";
@@ -226,6 +228,7 @@ export function createApi(deps: ApiDeps) {
   // Default-deny REST (RFC-0005 I15): every route declares its requirement in `ROUTE_SCOPES`.
   const membership = Boolean(deps.staff || playground); // a playground is checked like a role
   app.use("/api/*", routeGuard({ requireAuth, membership }), formWritesGuard, liveNoticesHeader);
+  app.use("/api/*", freshSignInGuard); // RFC-0060 §8: the 15-minute window, after the route guard
 
   // API answers are per person and change with every write: a GET without its own caching header
   // says `no-store`, because Workers Cache was seen caching header-less GET answers (RFC-0008 §13).
@@ -346,7 +349,10 @@ function oauthFeatures(deps: ApiDeps) {
 function mountStaffRoutes(app: Hono<Env>, deps: ApiDeps, trusted: ReadonlySet<string>): void {
   const links = { studioOrigin: deps.studioOrigin, trustedOrigins: trusted };
   app.route("/api/members", memberRoutes({ ...links, passkeys: deps.passkeys }));
-  if (deps.passkeys) app.route("/api/account/passkeys", accountPasskeyRoutes(deps.passkeys));
+  if (deps.passkeys) {
+    app.route("/api/account/passkeys", accountPasskeyRoutes(deps.passkeys));
+    app.route("/api/account", stepUpRoutes(deps.passkeys)); // §8: Confirm with passkey
+  }
   app.route("/api/invites", inviteRoutes(links));
   app.route("/api/password-reset", passwordResetRoutes(links));
 }

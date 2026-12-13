@@ -48,7 +48,14 @@ import { type AnalyticsDefaults, parseAnalyticsDefaults } from "@cloudhal/analyt
 import { AnalyticsService } from "@cloudhal/analytics/service";
 import { SqlQueryBudget } from "@cloudhal/analytics/sql";
 import { DATASET_RE, WaeReader } from "@cloudhal/analytics/wae";
-import { type AiBinding, AiStore, bindingTransport, createApi } from "@cloudhal/api";
+import {
+  type AiBinding,
+  AiStore,
+  bindingTransport,
+  createApi,
+  STUDIO_TOOLS_POLICY,
+  withStudioToolsPolicy,
+} from "@cloudhal/api";
 import {
   type CloudhalAuth,
   cimdFetch,
@@ -391,7 +398,9 @@ function adminStoreOptions(
 /**
  * What `apps/studio/public/_headers` sets on Studio's static files, also on the shell this Worker
  * serves for client routes: Studio is the most privileged origin of a deployment (sessions,
- * approvals, members), so it is never framed, loads no plugins and keeps its `<base>`.
+ * approvals, members), so it is never framed, loads no plugins and keeps its `<base>`. RFC-0060
+ * §8: it registers no WebMCP tools either (`tools=()`, merged into any `Permissions-Policy` the
+ * assets already carry).
  */
 export const STUDIO_SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "content-security-policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
@@ -399,11 +408,14 @@ export const STUDIO_SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
   "strict-transport-security": "max-age=31536000",
+  "permissions-policy": STUDIO_TOOLS_POLICY,
 };
 
 function withStudioHeaders(res: Response): Response {
   const out = new Response(res.body, res);
+  const policy = withStudioToolsPolicy(out.headers.get("permissions-policy"));
   for (const [k, v] of Object.entries(STUDIO_SECURITY_HEADERS)) out.headers.set(k, v);
+  out.headers.set("permissions-policy", policy);
   return out;
 }
 

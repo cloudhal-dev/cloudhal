@@ -8,6 +8,7 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { RouteError, RoutePending } from "./components/RouteStates.tsx";
+import { StepUpDialog } from "./components/StepUpDialog.tsx";
 import { LOCALE_LIST, withMessages } from "./i18n/index.tsx";
 import { type AnalyticsSearch, validateAnalyticsSearch } from "./lib/analytics-search.ts";
 import { isQueueTab, type QueueTab } from "./lib/comments-shell.ts";
@@ -206,7 +207,15 @@ export interface RouterContext {
   queryClient: QueryClient;
 }
 
-const rootRoute = createRootRouteWithContext<RouterContext>()({ component: () => <Outlet /> });
+// RFC-0060 §8: "Confirm it's you" answers any call refused for an old sign-in, on every screen.
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: () => (
+    <>
+      <Outlet />
+      <StepUpDialog />
+    </>
+  ),
+});
 /**
  * Guest pages (#388): a signed-in member is sent on (`guestOnly`). `?redirect=` is where sign-in
  * goes next, kept only when it is a path on this origin (`lib/login-redirect.ts`).

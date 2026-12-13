@@ -90,6 +90,22 @@ One more finding supports §6. Under wrangler's local server the Worker sees the
 - **Challenge rows.** The hourly system job `auth.verification.prune` (`packages/api/src/verification-prune-job.ts`) deletes expired `verification` rows of any kind. It runs four statements of up to 500 rows each, with no transaction, and runs wherever `oauth.clients.prune` does: the admin Worker's `adminSystemJobs` (and so the self-host image) and Node's `localSystemJobs`.
 - **The browser test** is `scripts/passkey-browser.ts`, CI job `passkey-chrome`. It registers through the plugin's endpoints with `navigator.credentials.create`, not through the Account page's dialog, then signs in by autofill with nothing clicked.
 
+**Phase 4 notes** (#797, 2026-12-13). The step-up, where it differs in detail from §8:
+
+- **One guard.** The window is `freshSignInGuard` (`packages/api/src/fresh-sign-in.ts`), after the route guard on `/api/*`, with a table of routes. It covers:
+  - `POST /api/agent-keys`; `PATCH /api/agent-keys/:id`, only for a mode more autonomous than the key's own (otherwise a permanent mode change would get round the elevation's check); `POST /api/agent-keys/:id/elevation`;
+  - `POST /api/agent-grants/consent`, only with `accept: true`;
+  - `PATCH` and `DELETE /api/members/:userId`, `PUT /api/members/:userId/sites`, `POST /api/members/:userId/password-reset`, `DELETE /api/members/:userId/passkeys` and `POST /api/invites`;
+  - Better Auth's `POST /api/auth/change-password`, for a member's session only;
+  - `POST /api/sites/:siteId/approvals/:approvalId/approve`, only for a pending request filed by the approver's own agent. Every elevation request is one, so `auto` elevations are covered.
+
+  Adding and removing a passkey and the form destinations keep their own checks. The passkey password reset (`POST /api/account/passkeys/password`) is not a change-password call, and ownership transfer keeps its password. Revoking a key, ending an elevation, declining consent, denying a request and revoking an invite stay free.
+- **Who is refused.** Agent keys and OAuth access tokens are refused by the route guard before the window is checked (403 `forbidden`). Any other principal without `signedInAt` is never fresh. Servers without accounts and playgrounds have no sign-in to ask for. A session that began after the server's clock (skew between instances) counts as fresh; before this change such a session was refused.
+- **The confirmation reaches the server** as `POST /api/account/step-up` {replacedSessionId}, sent after the passkey sign-in. The session must have been opened by a passkey in the last 15 minutes, as §4's password reset judges it (403 `passkey_sign_in_required` otherwise). The route ends the replaced session only when it is another session of the same person, and writes `account.step-up` with `{method: "passkey"}`. "Sign in again" cannot be told apart from any other sign-in, so it writes no row: `method: "password"` is never recorded.
+- **Studio asks wherever the refusal happens.** Studio's API client hands a `fresh_sign_in_required` answer to one "Confirm it's you" dialog (`StepUpDialog`, mounted beside the router). It offers Confirm with passkey where the server has passkeys, the browser has WebAuthn and the person holds one, and Sign in again otherwise. Once the person confirms, the client sends the same request again, so key minting, consent, members and approvals need no screen of their own. The banner of §2 and of form destinations has the same button, and a retry: adding opens the dialog again, a removal or a save is sent again. The password change, which goes through Better Auth's client, shows the banner.
+- **`Permissions-Policy: tools=()`** is sent by `apps/studio/public/_headers`, the admin Worker's shell (merged into a policy already there) and `cloudhal studio`, and in dev by Vite.
+- **Revisit:** granting `auto` (an elevation, or a key's mode) still needs only a fresh window, not a confirmation for each action. Whether it should is open question 4's follow-up, to decide after a release with this window.
+
 ### 1. Data
 
 **A storage migration, no contract schema** (F14). It takes the next free number at implementation, coordinated with the PM. It holds:

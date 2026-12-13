@@ -27,8 +27,8 @@ import { type PasskeyService, type PasskeyView, passkeyName } from "../auth/pass
 import { PASSKEY_LIMITS } from "../auth.ts";
 import type { Env } from "../context.ts";
 import { apiError, badRequest, notFound } from "../errors.ts";
+import { assertFreshSignIn } from "../fresh-sign-in.ts";
 import { param } from "../params.ts";
-import { assertFreshSignIn } from "./forms.ts";
 import { auditEvent, me } from "./members.ts";
 
 const ADD_NEEDS_FRESH =
@@ -129,8 +129,14 @@ async function addedSinceLastSignIn(
   });
 }
 
-/** Whether this session was opened by a passkey: one was used within a minute of its start. */
-function openedByPasskey(items: readonly PasskeyView[], signedInAt: string | undefined): boolean {
+/**
+ * Whether this session was opened by a passkey: one was used within a minute of its start (§4's
+ * password reset and §8's step-up, `routes/step-up.ts`).
+ */
+export function openedByPasskey(
+  items: readonly PasskeyView[],
+  signedInAt: string | undefined,
+): boolean {
   if (!signedInAt) return false;
   const start = Date.parse(signedInAt);
   return items.some(

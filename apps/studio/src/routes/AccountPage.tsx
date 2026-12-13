@@ -32,6 +32,7 @@ import { useEffect, useState } from "react";
 import { ConfirmDialog } from "../components/ConfirmDialog.tsx";
 import { Crumbs } from "../components/Crumbs.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
+import { FreshSignInBanner } from "../components/FreshSignInBanner.tsx";
 import { NotificationSettings } from "../components/NotificationSettings.tsx";
 import { PasskeyPassword } from "../components/PasskeyPassword.tsx";
 import { PasskeysSection, useAccountSections } from "../components/PasskeysSection.tsx";
@@ -228,6 +229,7 @@ function ProfileSection({ me, pending }: { me: CurrentUser | null | undefined; p
 }
 
 const EMPTY_PASSWORDS: PasswordChange = { current: "", next: "", confirm: "" };
+const FRESH = "fresh_sign_in_required";
 
 function passwordMessages(t: TFunction, errors: PasswordErrors) {
   const map: Record<string, MessageKey> = {
@@ -289,6 +291,8 @@ function PasswordSection() {
     if (hasErrors(validatePasswordChange(values)) || change.isPending) return;
     change.mutate();
   };
+  // RFC-0060 §8: a password change needs a sign-in from the last 15 minutes.
+  const fresh = change.error instanceof AuthRequestError && change.error.code === FRESH;
   const unmapped =
     change.error &&
     !passwordServerError(change.error instanceof AuthRequestError ? change.error.code : undefined);
@@ -305,7 +309,16 @@ function PasswordSection() {
       }
     >
       {/* No form element: Kumo's Checkbox is a button and would submit it (DESIGN.md §7). */}
-      {unmapped && (
+      {fresh && (
+        <FreshSignInBanner
+          section="password"
+          title={t("account.password.freshTitle")}
+          description={t("account.password.freshDescription")}
+          action={t("stepUp.signInAgain")}
+          onConfirmed={() => change.mutate()}
+        />
+      )}
+      {unmapped && !fresh && (
         <Banner
           variant="error"
           size="sm"

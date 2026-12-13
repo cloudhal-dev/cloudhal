@@ -14,12 +14,13 @@ import { PASSKEY_MAX, passkeyProblem } from "../lib/passkeys.ts";
 export const PASSKEYS_KEY = ["account-passkeys"] as const;
 
 /** `features.passkeys` on a deployment with people (never on a playground). */
-export function usePasskeysOn(): boolean {
+export function usePasskeysOn(enabled = true): boolean {
   const instance = useQuery({
     queryKey: ["instance"],
     queryFn: api.instance,
     retry: false,
     staleTime: 60_000,
+    enabled,
   });
   const features = instance.data?.features;
   return features?.passkeys === true && !features.playground;
