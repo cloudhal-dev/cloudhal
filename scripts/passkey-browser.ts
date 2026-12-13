@@ -44,6 +44,22 @@ const EMAIL = "owner@example.test";
 const PASSWORD = `pw-${crypto.randomUUID()}`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Runs before a page's own scripts (`Page.addScriptToEvaluateOnNewDocument`): sets
+ * `window.__chWebauthnField` to the path the first `autocomplete="username webauthn"` field
+ * appeared on, and keeps it across Studio's client-side navigations (#822).
+ */
+const FIELD_RECORDER = `(() => {
+  const seen = () => {
+    if (window.__chWebauthnField) return true;
+    if (!document.querySelector('input[autocomplete="username webauthn"]')) return false;
+    window.__chWebauthnField = location.pathname;
+    return true;
+  };
+  const observer = new MutationObserver(() => { if (seen()) observer.disconnect(); });
+  observer.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["autocomplete"] });
+})();`;
+
 /** Polls `check` until it returns a value, or fails after `ms` with `what`. */
 async function until<T>(what: string, ms: number, check: () => Promise<T | undefined>): Promise<T> {
   const end = Date.now() + ms;
@@ -195,17 +211,22 @@ async function run(): Promise<string[]> {
     await s("Network.deleteCookies", { name: "better-auth.last_used_login_method", url: ORIGIN });
     steps.push("signed out");
 
-    // 4. `/login`, untouched: autofill signs in.
+    // 4. `/login`, untouched: autofill signs in. The virtual authenticator answers at once, so
+    // Studio can sign in and leave `/login` (a client-side navigation) before a poll sees the
+    // field (#822): an observer installed before the page's scripts records it as it appears.
+    await s("Page.addScriptToEvaluateOnNewDocument", { source: FIELD_RECORDER });
     await open(`${ORIGIN}/login`);
+    const where = () =>
+      evaluate<string>(`location.pathname`).catch((e: unknown) => `unknown (${String(e)})`);
     const field = await until("the email field never offered passkeys", 30_000, () =>
-      evaluate<string | null>(
-        `document.querySelector('input[autocomplete="username webauthn"]') ? "ok" : null`,
-      ).then((v) => v ?? undefined),
-    );
-    steps.push(`email field autocomplete="username webauthn" (${field})`);
+      evaluate<string | null>(`window.__chWebauthnField ?? null`).then((v) => v ?? undefined),
+    ).catch(async (e: unknown) => {
+      throw new Error(`${(e as Error).message}; the page is at ${await where()}`);
+    });
+    steps.push(`email field autocomplete="username webauthn" (seen on ${field})`);
     const left = await until("autofill did not sign in", 30_000, async () => {
-      const where = await evaluate<string>("location.pathname");
-      return where === "/login" ? undefined : where;
+      const path = await where();
+      return path === "/login" ? undefined : path;
     });
     steps.push(`signed in by autofill, now at ${left}`);
     const session = await evaluate<{ user?: { email?: string } } | null>(
