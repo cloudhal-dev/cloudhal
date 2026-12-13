@@ -1,7 +1,13 @@
 import { access } from "node:fs/promises";
 import path from "node:path";
 import { ApprovalStore, AuditLog, loadSkills } from "@cloudhal/agent-runtime";
-import { AiStore, type CloudhalApi, createApi, restTransport } from "@cloudhal/api";
+import {
+  AiStore,
+  type CloudhalApi,
+  createApi,
+  restTransport,
+  withStudioToolsPolicy,
+} from "@cloudhal/api";
 import {
   cimdFetch,
   mcpOauthFor,
@@ -195,7 +201,8 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
     ...(options.noAuth ? { allowedHosts: ["localhost", "127.0.0.1", "[::1]"] } : {}),
     mcp: {
       stateKey: crypto.getRandomValues(new Uint8Array(32)),
-      audit: new AuditLog(local.sql),
+      // RFC-0061 §2: MCP rows are `mcp`; each REST request's log names its own channel.
+      audit: new AuditLog(local.sql, { channel: "mcp" }),
       approvals: new ApprovalStore(local.sql),
       skills: skillsDir ? await loadSkills(skillsDir) : [],
       media: { fetchTransport: nodeTransport(), ...(await readAgentUploads(options.projectDir)) },
@@ -211,11 +218,9 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
     const { createAuthFor } = await import("@cloudhal/api/auth/node");
     const auth = await createAuthFor({
       dataDir: local.dataDir,
-      // The public origin when there is one (its cookies are `Secure` behind https).
-      baseURL: origins.baseURL,
-      // Better Auth checks Origin on browser POSTs itself; the Studio dev server must pass too.
-      trustedOrigins: origins.trustedOrigins,
-      trustRequestOrigin: origins.trustRequestOrigin,
+      // The public origin (cookies `Secure` behind https), the trusted origins Better Auth checks
+      // browser POSTs against (the Studio dev server too), and where passkeys work (RFC-0060 §6).
+      ...origins,
       setupToken: setup.token,
       originCheck: options.authOriginCheck,
       ...oauthOption(oauth),
@@ -228,6 +233,7 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
       agentKeys: auth.agentKeys,
       staff: auth.staff,
       signUp: auth.signUp,
+      passkeys: auth.passkeys,
       ...withOauthServer(auth.oauth, deps.mcp),
     };
     // RFC-0005 §7, #165: until somebody has an account, the first sign-up needs the token.
@@ -459,10 +465,21 @@ function withOauthServer(
   };
 }
 
-/** A built Studio next to the API: its assets, and `index.html` for every path that is not the API's. */
+/**
+ * A built Studio next to the API: its assets, and `index.html` for every path that is not the API's.
+ * Studio's pages send `Permissions-Policy: tools=()` (RFC-0060 §8), as the admin Worker's do.
+ */
 async function serveSpa(app: CloudhalApi, studioDist: string): Promise<void> {
   const { serveStatic } = await import("@hono/node-server/serve-static");
   const root = path.relative(process.cwd(), studioDist) || ".";
+  app.use("*", async (c, next) => {
+    await next();
+    if (isApiPath(c.req.path)) return;
+    c.res.headers.set(
+      "permissions-policy",
+      withStudioToolsPolicy(c.res.headers.get("permissions-policy")),
+    );
+  });
   app.use("/assets/*", serveStatic({ root }));
   // The SPA fallback is for Studio's own routes only: an /api path the API did not answer (a
   // route that is not mounted, e.g. agent keys without auth) falls through to the API's JSON 404

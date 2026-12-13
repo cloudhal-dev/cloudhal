@@ -31,6 +31,8 @@ const person = (
   actor: { kind: "human", id, name },
   scopes: roleScopes(role),
   person: { id, userId: id, role, name },
+  // A session's start: approving one's own agent's request needs a recent one (RFC-0060 §8).
+  signedInAt: new Date().toISOString(),
 });
 const OLIVE = "user_01HZX9OO11";
 const ADA = "user_01HZX9AA11";

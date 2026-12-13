@@ -89,7 +89,10 @@ describe("migrate", () => {
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
       "0047_gc",
+      "0048_audit_channel",
       "0049_snapshot_inline_nodes",
+      "0051_passkeys",
+      "0052_gc_moves",
     ]);
     expect((await migrate(driver, migrations)).applied).toEqual([]);
     expect(await appliedMigrations(driver)).toEqual([
@@ -140,7 +143,10 @@ describe("migrate", () => {
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
       "0047_gc",
+      "0048_audit_channel",
       "0049_snapshot_inline_nodes",
+      "0051_passkeys",
+      "0052_gc_moves",
     ]);
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -182,6 +188,7 @@ describe("migrate", () => {
       "entry_refs_state",
       "form_secrets",
       "form_settings",
+      "gc_moves",
       "gc_objects",
       "gc_state",
       "invitation",
@@ -202,6 +209,7 @@ describe("migrate", () => {
       "op_guards",
       "organization",
       "page_proposals",
+      "passkey",
       "password_reset",
       "projects",
       "rateLimit",
@@ -292,7 +300,10 @@ describe("migrate", () => {
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
       "0047_gc",
+      "0048_audit_channel",
       "0049_snapshot_inline_nodes",
+      "0051_passkeys",
+      "0052_gc_moves",
     ]);
     expect(await appliedMigrations(driver)).toEqual([
       "0001_init",
@@ -342,7 +353,10 @@ describe("migrate", () => {
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
       "0047_gc",
+      "0048_audit_channel",
       "0049_snapshot_inline_nodes",
+      "0051_passkeys",
+      "0052_gc_moves",
     ]);
     await h.dispose();
   });
@@ -399,7 +413,10 @@ describe("migrate", () => {
       "0045_schedule_runs_parent",
       "0046_bucket_blobs",
       "0047_gc",
+      "0048_audit_channel",
       "0049_snapshot_inline_nodes",
+      "0051_passkeys",
+      "0052_gc_moves",
     ]);
     const ok = await driver.get("SELECT name FROM sqlite_master WHERE name = 'ok'");
     expect(ok).toBeUndefined();
@@ -619,6 +636,31 @@ describe("0047_gc (RFC-0059 §4.1, #767)", () => {
   });
 });
 
+describe("0052_gc_moves (RFC-0059 §4.3, #766)", () => {
+  it("keeps one move pass per site, counts from zero, and restarts a finished one by upsert", async () => {
+    const driver = await BetterSqlite3Driver.open(":memory:");
+    await migrate(driver, migrations);
+    await driver.run("INSERT INTO gc_moves (site_id, started_at) VALUES ('site_mig000001', 't0')");
+    expect(
+      await driver.get("SELECT cursor, copied, present, missing, finished_at FROM gc_moves"),
+    ).toEqual({ cursor: null, copied: 0, present: 0, missing: 0, finished_at: null });
+    await driver.run(
+      "UPDATE gc_moves SET cursor = 'c', copied = 3, finished_at = 't1' WHERE site_id = 'site_mig000001'",
+    );
+    await driver.run(
+      `INSERT INTO gc_moves (site_id, started_at) VALUES ('site_mig000001', 't2')
+ON CONFLICT (site_id) DO UPDATE SET cursor = NULL, copied = 0, started_at = excluded.started_at, finished_at = NULL
+WHERE gc_moves.finished_at IS NOT NULL`,
+    );
+    expect(await driver.get("SELECT cursor, copied, started_at FROM gc_moves")).toEqual({
+      cursor: null,
+      copied: 0,
+      started_at: "t2",
+    });
+    await driver.close();
+  });
+});
+
 describe("0049_snapshot_inline_nodes (RFC-0059 §6, #685)", () => {
   it("indexes the rows that still carry nodes, and the invalid ones", async () => {
     const driver = await BetterSqlite3Driver.open(":memory:");
@@ -652,6 +694,23 @@ describe("0049_snapshot_inline_nodes (RFC-0059 §6, #685)", () => {
       );
       expect(plan.map((p) => p.detail).join(" ")).toContain(index);
     }
+    await driver.close();
+  });
+});
+
+describe("0048_audit_channel: numbered below migrations that shipped first (#800)", () => {
+  it("lands on a database that already applied 0049 and 0051", async () => {
+    const driver = await BetterSqlite3Driver.open(":memory:");
+    await migrate(
+      driver,
+      migrations.filter((m) => m.name !== "0048_audit_channel"),
+    );
+    expect(await appliedMigrations(driver)).toContain("0051_passkeys");
+    expect((await migrate(driver, migrations)).applied).toEqual(["0048_audit_channel"]);
+    const index = await driver.get<{ sql: string }>(
+      "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'audit_channel'",
+    );
+    expect(index?.sql).toContain("(site_id, channel, id) WHERE channel IS NOT NULL");
     await driver.close();
   });
 });

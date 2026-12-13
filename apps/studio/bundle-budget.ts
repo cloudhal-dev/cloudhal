@@ -37,8 +37,12 @@ export const BUNDLE_BUDGET = {
    * 420 kB as headroom for shell features. 390.0 kB on 2026-10-23 with collections stage 3 (RFC-0042):
    * its screens are lazy; the shell gained the router's list-field search check, five error
    * sentences and the expiry auto-check words, and Kumo's shared chunks split once more (+0.8 kB).
+   * 421.1 kB on 2026-12-13 with RFC-0060 phase 4 (budget raised to 424 kB): any call may answer
+   * `fresh_sign_in_required`, so `request`'s retry hook, the step-up host and their error words
+   * load with every screen; the dialog itself, the passkey client and the last-login-method
+   * client stay out of the shell (the dialog loads on the first refusal, 2 kB gzip).
    */
-  initialGzipBytes: 420_000,
+  initialGzipBytes: 424_000,
 };
 
 /** Modules that must never be in the initial load (analytics and comments, loaded by lazy routes). */

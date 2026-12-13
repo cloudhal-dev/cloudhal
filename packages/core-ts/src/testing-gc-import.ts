@@ -26,7 +26,7 @@ const person: Actor = { kind: "human", id: "user_01HZX8K3Q9CD", name: "Halil" };
 const HOUR = 3_600_000;
 
 /** The statements before the first snapshot write: the guard and the hold. */
-const frontOf = (statements: readonly SqlStatement[]) => {
+export const frontOf = (statements: readonly SqlStatement[]) => {
   const at = statements.findIndex(
     (s) => !s.sql.includes("gc_objects") && !s.sql.includes("gc_state"),
   );

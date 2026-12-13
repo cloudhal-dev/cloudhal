@@ -48,8 +48,14 @@ const AU = `${S}/automations`;
 /** Every route of `createApi`, with what it requires. */
 export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement])[] = [
   ["GET", "/api/health", "public"],
+  ["GET", "/api/sign-in-options", "public"],
   ["GET", "/api/auth/*", "public"],
   ["POST", "/api/auth/*", "public"],
+  // RFC-0060: Cloudhal's checks in front of the passkey plugin (sign-in is public; adding a
+  // passkey needs the person's session, which the plugin itself requires).
+  ["GET", "/api/auth/passkey/generate-register-options", "public"],
+  ["POST", "/api/auth/passkey/verify-registration", "public"],
+  ["POST", "/api/auth/passkey/verify-authentication", "public"],
   ["ALL", "/mcp", "signed-in"],
   // RFC-0044 §1: OAuth discovery (served only with `mcp.oauth`; outside `/api`, so `routeGuard`
   // never sees them, but every mounted route is declared).
@@ -106,6 +112,8 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   // RFC-0059 3a-C: the retention sweep (`cloudhal gc --remote`)
   ["GET", "/api/admin/gc", "deploy-token"],
   ["POST", "/api/admin/gc", "deploy-token"],
+  // RFC-0059 3a-B2: `cloudhal gc --move-bodies --remote`
+  ["POST", "/api/admin/gc/move-bodies", "deploy-token"],
   // RFC-0028 §5: `cloudhal media placeholders --remote`
   ["GET", "/api/admin/sites/:siteId/media-placeholders", "deploy-token"],
   ["PUT", "/api/admin/sites/:siteId/media-placeholders/:assetId", "deploy-token"],
@@ -145,6 +153,13 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["DELETE", "/api/members/:userId", "members:manage"],
   ["POST", "/api/members/transfer-ownership", "owner"],
   ["POST", "/api/members/:userId/password-reset", "members:manage"],
+  ["DELETE", "/api/members/:userId/passkeys", "members:manage"], // RFC-0060 §2
+  // RFC-0060: a person's own passkeys (the handlers refuse agents)
+  ["GET", "/api/account/passkeys", "member"],
+  ["PATCH", "/api/account/passkeys/:id", "member"],
+  ["DELETE", "/api/account/passkeys/:id", "member"],
+  ["POST", "/api/account/passkeys/password", "member"], // §4: a new password after a passkey sign-in
+  ["POST", "/api/account/step-up", "member"], // §8: Confirm with passkey (routes/step-up.ts)
   // RFC-0034 A2: per-site roles
   ["PUT", "/api/members/:userId/sites", "members:manage"],
   ["GET", "/api/invites", "members:invite"],

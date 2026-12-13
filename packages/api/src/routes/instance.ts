@@ -52,6 +52,11 @@ export interface InstanceInfo {
     /** Staff roles, members and invites (RFC-0005). */
     members: boolean;
     /**
+     * RFC-0060 §6: members can add passkeys and sign in with them. True only where the runtime has
+     * a usable RP ID; Studio still hides the UI where the browser has no WebAuthn.
+     */
+    passkeys: boolean;
+    /**
      * Site analytics (RFC-0006 §8): `store` where events are recorded, `reader` whether they can be
      * read (`none`: recorded but not readable yet, e.g. no Analytics SQL binding), the live window,
      * the daily live-query budget and how daily totals are made.

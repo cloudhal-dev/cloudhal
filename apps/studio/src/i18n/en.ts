@@ -687,6 +687,9 @@ export const en = {
       not_found: "It's no longer here. Someone may have deleted it.",
       forbidden: "You don't have permission to do this.",
       unauthorized: "Your session has ended. Sign in again.",
+      fresh_sign_in_required:
+        "This needs a sign-in from the last 15 minutes. Confirm it's you, then try again.",
+      passkey_sign_in_required: "This needs a passkey sign-in from the last 15 minutes.",
       rank: "Your role doesn't allow this.",
       not_own: "You can only do this to your own work.",
       missing_scope: "This key or session isn't allowed to do this.",
@@ -1063,8 +1066,18 @@ export const en = {
       decision: "Decision",
       allKinds: "All actors",
       allDecisions: "All decisions",
+      channel: "Channel",
+      allChannels: "All channels",
     },
     kinds: { agent: "Agent", human: "Person", system: "System" },
+    channels: {
+      studio: "Studio session",
+      rest: "REST API",
+      mcp: "MCP",
+      schedule: "Schedule",
+      cli: "CLI",
+      none: "Not recorded",
+    },
     decisions: { allow: "Allowed", deny: "Denied", "approval-required": "Needs approval" },
     outcomes: { ok: "Succeeded", error: "Failed", pending: "Pending" },
     columns: {
@@ -1075,6 +1088,7 @@ export const en = {
       outcome: "Outcome",
       skill: "Skill",
       snapshot: "Snapshot",
+      channel: "Channel",
     },
     empty: "No activity yet",
     emptyDescription:
@@ -1115,6 +1129,9 @@ export const en = {
       elevationGranted: "Elevation granted",
       elevationGrantedUntil: "{mode} mode until {time}, then back to {from}.",
       requestedByAgent: "Answers the agent's request",
+      channel: "Channel",
+      studioChannelHint:
+        "A Studio session can be held by a person or by software using their browser.",
     },
     autoApproved: "Auto-approved",
     autoApprovedHint:
@@ -1131,6 +1148,18 @@ export const en = {
     recent: "Recent activity",
     recentEmpty: "No agent activity yet",
     recentEmptyDescription: "Connect an agent and its tool calls appear here.",
+  },
+  stepUp: {
+    title: "Confirm it's you",
+    description:
+      "This needs a sign-in from the last 15 minutes. Confirm with your passkey to carry on.",
+    descriptionNoPasskey:
+      "This needs a sign-in from the last 15 minutes. Sign in again, then try once more.",
+    confirm: "Confirm with passkey",
+    signInAgain: "Sign in again",
+    otherWay: "No passkey on this device?",
+    failed: "Couldn't confirm it's you",
+    cancelled: "The passkey prompt was closed. Try again when you're ready.",
   },
   account: {
     description: "Your profile, how you sign in, and who else can get into this Studio.",
@@ -1186,6 +1215,8 @@ export const en = {
     },
     password: {
       description: "Use a long passphrase you don't use anywhere else.",
+      freshTitle: "Confirm it's you to change the password",
+      freshDescription: "Changing the password needs a sign-in from the last 15 minutes.",
       current: "Current password",
       new: "New password",
       newHint: "At least {min} characters.",

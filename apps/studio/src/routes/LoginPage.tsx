@@ -4,11 +4,13 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { LanguageSwitch } from "../components/LanguageSwitch.tsx";
+import { LastUsedBadge, PasskeySignInButton } from "../components/PasskeySignInButton.tsx";
 import { PasswordField } from "../components/PasswordField.tsx";
 import {
   RememberAccountCheckbox,
   RememberedAccountChooser,
 } from "../components/RememberedAccounts.tsx";
+import { usePasskeySignIn } from "../components/usePasskeySignIn.ts";
 import { useRememberedLogin } from "../components/useRememberedLogin.ts";
 import { useT } from "../i18n/index.tsx";
 import { authClient } from "../lib/auth.ts";
@@ -77,13 +79,34 @@ export function oauthRequest(): string | undefined {
   }
 }
 
+/**
+ * After a sign-in, by password or passkey: on to the OAuth consent screen (`next`, the provider's
+ * answer), where the member was going when `requireSession` sent them here (#388; same-origin
+ * paths only), or the sites.
+ */
+function useProceed(authorization: string | undefined) {
+  const navigate = useNavigate();
+  const back = safeRedirect((useSearch({ strict: false }) as { redirect?: unknown }).redirect);
+  return async (next: unknown) => {
+    try {
+      sessionStorage.removeItem(SETUP_KEY);
+    } catch {
+      // storage unavailable
+    }
+    if (authorization && typeof next === "string") {
+      window.location.assign(next);
+      return;
+    }
+    if (back) await navigate({ href: back });
+    else await navigate({ to: "/sites" });
+  };
+}
+
 export function LoginPage() {
   const t = useT();
-  const navigate = useNavigate();
-  // Where the member was going when `requireSession` sent them here (#388); same-origin paths only.
-  const back = safeRedirect((useSearch({ strict: false }) as { redirect?: unknown }).redirect);
   const [setupToken] = useState(takeSetupToken);
   const [authorization] = useState(oauthRequest);
+  const proceed = useProceed(authorization);
   const [mode, setMode] = useState<"signin" | "signup">(setupToken ? "signup" : "signin");
   useEffect(() => {
     if (setupToken) setMode("signup");
@@ -104,8 +127,16 @@ export function LoginPage() {
     },
   });
 
+  // RFC-0060 §5 and §7: autofill while the sign-in fields are shown, the button, "Last used".
+  const passkey = usePasskeySignIn({
+    autofill: mode === "signin" && !saved.showChooser,
+    oauthQuery: authorization,
+    onSignedIn: (signedIn) => proceed(signedIn.url),
+  });
+
   async function submit(e: FormEvent) {
     e.preventDefault();
+    passkey.pause();
     setBusy(true);
     setError(undefined);
     const result =
@@ -122,21 +153,11 @@ export function LoginPage() {
     setBusy(false);
     if (result.error) {
       setError(result.error.message ?? t("auth.failed"));
+      passkey.resume();
       return;
     }
     if (mode === "signin") saved.keep(result.data, email);
-    try {
-      sessionStorage.removeItem(SETUP_KEY);
-    } catch {
-      // storage unavailable
-    }
-    const next = (result.data as { url?: unknown } | null)?.url;
-    if (authorization && typeof next === "string") {
-      window.location.assign(next);
-      return;
-    }
-    if (back) await navigate({ href: back });
-    else await navigate({ to: "/sites" });
+    await proceed((result.data as { url?: unknown } | null)?.url);
   }
 
   return (
@@ -195,8 +216,11 @@ export function LoginPage() {
               value={email}
               onValueChange={setEmail}
               required
-              // Password managers pair the account with the password by `username` (#388).
-              autoComplete={mode === "signup" ? "email" : "username"}
+              // Password managers pair the account with the password by `username` (#388);
+              // `webauthn` lists passkeys in the same suggestions (RFC-0060 §5).
+              autoComplete={
+                mode === "signup" ? "email" : passkey.offered ? "username webauthn" : "username"
+              }
               className="w-full"
             />
             <PasswordField
@@ -217,9 +241,11 @@ export function LoginPage() {
             <ErrorBanner error={error} />
             <Button type="submit" variant="primary" loading={busy} className="w-full">
               {mode === "signup" ? t("auth.createAccount") : t("auth.signIn")}
+              {mode === "signin" && passkey.lastUsed === "email" && <LastUsedBadge />}
             </Button>
           </>
         )}
+        {mode === "signin" && passkey.offered && <PasskeySignInButton passkey={passkey} />}
       </form>
     </AuthLayout>
   );

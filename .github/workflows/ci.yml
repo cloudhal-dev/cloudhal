@@ -78,6 +78,41 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node scripts/a11y-patterns.ts
 
+  passkey-chrome:
+    # RFC-0060 phase 3 (#796): `cloudhal studio` from this checkout and the runner's Chrome with a
+    # virtual authenticator; a passkey registered over the plugin's endpoints then signs in by
+    # autofill on /login with nothing clicked. The script refuses to run outside GitHub Actions.
+    name: Passkey sign-in by autofill (Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @cloudhal/studio build
+      - run: node scripts/passkey-browser.ts
+
+  admin-bundle:
+    # #803: the admin Worker's bundle, as `cloudhal deploy` generates it, against the reviewed
+    # budget in packages/cloudflare/admin-bundle-budget.json (gzip; the free plan allows 3 MiB).
+    name: Admin Worker bundle size
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Measure the admin Worker against its budget
+        run: node scripts/admin-bundle-size.ts | tee -a "$GITHUB_STEP_SUMMARY"
+
   rust:
     name: Rust (test · clippy · fmt)
     runs-on: ubuntu-latest

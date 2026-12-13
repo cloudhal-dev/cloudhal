@@ -1,5 +1,66 @@
 # @cloudhal/cloudflare
 
+## 0.17.0
+
+### Minor Changes
+
+- 22373dd: Studio passkeys, server half (RFC-0060 phase 1). Migration `0051_passkeys` adds the `passkey` table, and `createAuth({ passkeys })` mounts Better Auth's passkey plugin with discoverable credentials and user verification required.
+  
+  - **Membership:** a passkey opens a session only for a member.
+  - **Limits:** a member holds at most 10 passkeys, named in 1–64 characters, and adding or removing one needs a sign-in from the last 15 minutes.
+  - **Routes:** `GET`/`PATCH`/`DELETE /api/account/passkeys[/:id]` manage a person's own passkeys. `DELETE /api/members/:userId/passkeys` (`members:manage`, never the Owner's) removes a member's, and removing a member removes them too.
+  - **Audit:** every change writes an audit row without the credential ID or the key, and `/api/instance` reports `features.passkeys`.
+  
+  Where passkeys work:
+  
+  - **Admin Worker:** the routed host, or `CLOUDHAL_STUDIO_ORIGIN`, which `cloudhal deploy` sets for a custom Studio domain.
+  - **Self-host:** only with `CLOUDHAL_BASE_URL`.
+  - **`cloudhal studio`:** `--base-url`, else `localhost`.
+  - **Rollback:** `CLOUDHAL_PASSKEYS=off` turns them off.
+- e5f6ca1: Studio passkeys, part three (RFC-0060 phase 3): sign in with a passkey.
+  
+  - **Sign-in page:** where the deployment offers passkeys and the browser supports them, the email field suggests your passkeys (autofill), and a **Sign in with a passkey** button sits under the form. A "Last used" badge marks the way this browser last signed in. Without WebAuthn the page is unchanged.
+  - **MCP OAuth sign-in page:** a passkey sign-in continues to the consent screen, as a password does. `/passkey/verify-authentication` takes `oauth_query` in its body.
+  - **"Last used":** Better Auth's `last-login-method` plugin is mounted beside the passkey plugin, in cookie mode (`better-auth.last_used_login_method`, readable by scripts, 30 days). It stores a method name only, and adds no database column.
+  - **New hourly system job `auth.verification.prune`:** it deletes expired rows of the `verification` table, such as unused passkey challenges, at most 2,000 per run. It runs on the admin Worker, the self-host image and `cloudhal studio`/`dev`/`mcp`. `@cloudhal/api` exports `verificationPruneJob` and `pruneExpiredVerifications`.
+- 5d39ee3: RFC-0059 3a-C (#767): a site-local retention sweep. Migration `0047_gc` adds `gc_state` and `gc_objects`; the `gc.sweep` system job (admin Worker, self-host, `cloudhal studio`/`mcp`) takes one site a run under a lease and budgets, and walks unreachable snapshot buckets, render and index packs, bundles older than 30 days, site-keyed bodies (15-minute quarantine) and media: mark, re-check, delete. `CLOUDHAL_GC` sets each phase to `on`, `report` or `off` (default: `on` for packs and bundles, `report` for the rest; an unknown value is refused at start). Snapshot, release and sync-import writes are refused with `ConflictError` `gc_in_progress` (409) while one of their new bodies is being collected. New: `cloudhal gc [--dry-run] [--site <id>] [--remote]`, `GET`/`POST /api/admin/gc`. Self-host's own daily bundle sweep is removed; the sweep's bundle step replaces it.
+
+### Patch Changes
+
+- adf4ea9: Every audit row that current code writes now names its channel (RFC-0061 phase 1, ADR-0062). The channel is a contract: `AuditChannel` in `common.schema.json`, emitted in TypeScript and Rust; `AUDIT_CHANNELS` in `@cloudhal/agent-runtime` takes its type from it.
+  
+  - **The scheduler:** its own `release.publish` row records `schedule`.
+  - **No principal:** a request with no verified principal records `rest`. That covers a server without auth (`cloudhal studio --no-auth`) and the public invite and reset-link routes.
+  - **MCP:** the MCP logs of the admin Worker, `cloudhal studio` and `cloudhal mcp` default to `mcp`.
+  - **Site build:** the `cloudhal` process's site-build log records `cli`.
+  
+  The channel still comes only from the route and the verified principal, never from a header, the query, the body, a tool argument or MCP `clientInfo`.
+- b65e32f: Sensitive Studio actions now need a sign-in from the last 15 minutes (RFC-0060 phase 4, #797). Without one they answer 403 `fresh_sign_in_required`. The actions are minting a key, raising a key's mode, granting an elevation, accepting an OAuth connection, member changes (role, sites, removal, invites, reset links, removing a member's passkeys), changing the password, and approving a request filed by one's own agent, which includes every elevation request. Agent keys and OAuth tokens stay refused on these routes as before.
+  
+  The new `POST /api/account/step-up` route completes a **Confirm with passkey**. It needs a session opened by a passkey. It ends the session it replaced and records `account.step-up` with method `passkey`.
+  
+  Studio responses now carry `Permissions-Policy: tools=()`, so browser agents get no WebMCP tools in Studio. The admin Worker merges it into a policy already there, and `cloudhal studio` sends it too.
+- Updated dependencies [adf4ea9]
+- Updated dependencies [7deb121]
+- Updated dependencies [20d8561]
+- Updated dependencies [22373dd]
+- Updated dependencies [e5f6ca1]
+- Updated dependencies [b65e32f]
+- Updated dependencies [441d725]
+- Updated dependencies [78ef26c]
+- Updated dependencies [5d39ee3]
+- Updated dependencies [caf59e1]
+  - @cloudhal/core-contracts@0.17.0
+  - @cloudhal/agent-runtime@0.17.0
+  - @cloudhal/api@0.17.0
+  - @cloudhal/core-ts@0.17.0
+  - @cloudhal/storage@0.17.0
+  - @cloudhal/mcp-server@0.17.0
+  - @cloudhal/analytics@0.17.0
+  - @cloudhal/comments@0.17.0
+  - @cloudhal/forms@0.17.0
+  - @cloudhal/schedules@0.17.0
+
 ## 0.16.0
 
 ### Minor Changes

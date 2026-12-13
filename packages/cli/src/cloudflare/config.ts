@@ -429,6 +429,8 @@ export function adminWorkerConfig(
     ...searchVars(n.search),
     // RFC-0048: agents' upload links off, or their cap per file.
     ...agentUploadVars(n.uploads),
+    // RFC-0060 §6: Studio passkeys belong to the custom domain, never to `workers.dev` as well.
+    ...(n.domain ? { CLOUDHAL_STUDIO_ORIGIN: `https://${n.domain}` } : {}),
     ...(n.mail
       ? {
           CLOUDHAL_MAIL_FROM: n.mail.from,

@@ -307,10 +307,11 @@ const REQUIRED_IMPORTS: Record<string, string[]> = {
   "components/ChangeAgentModeDialog.tsx#elevation": ["Banner", "activeElevation"],
   "components/AgentModes.tsx#elevation": ["ClockCountdown", "AuditElevation"],
   "components/Audit.tsx#elevation": ["elevation"],
-  "components/ActivityDetailDialog.tsx#elevation": ["elevation"],
+  "components/ActivityDetailRows.tsx#elevation": ["elevation"],
   "components/Audit.tsx#modes": ["ModeBadge", "AutoApprovedBadge"],
-  "routes/ActivityPage.tsx#modes": ["DecisionCell", "ActorCell"],
-  "components/ActivityDetailDialog.tsx#modes": ["ModeBadge", "DecisionCell"],
+  "components/ActivityRow.tsx#modes": ["DecisionCell", "ActorCell"],
+  "components/ActivityDetailDialog.tsx#modes": ["DecisionCell"],
+  "components/ActivityDetailRows.tsx#modes": ["ModeBadge"],
   "components/RecentActivity.tsx#modes": ["DecisionCell"],
   "routes/ApprovalsPage.tsx#modes": ["ModeBadge", "isManualModeRequest"],
   // Agents ask for an elevation (§2m, ADR-0016 addendum): own rendering, grant dialog, badges.
@@ -346,7 +347,7 @@ const REQUIRED_IMPORTS: Record<string, string[]> = {
   "routes/AgentsPage.tsx#elevation-requests": ["usePendingElevations"],
   "components/Elevation.tsx#elevation-requests": ["AsksForBadge"],
   "components/Audit.tsx#elevation-requests": ["ElevationGrant", "requestedByAgent"],
-  "components/ActivityDetailDialog.tsx#elevation-requests": ["ElevationGrant"],
+  "components/ActivityDetailRows.tsx#elevation-requests": ["ElevationGrant"],
   "components/ActivityDetailDialog.tsx": ["LayerDialog", "Banner", "CodeHighlighted"],
   "components/SnapshotDiffDialog.tsx": [
     "LayerDialog",

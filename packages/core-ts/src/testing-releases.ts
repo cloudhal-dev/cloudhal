@@ -202,13 +202,14 @@ export function releasesSuite(
       });
       expect((await store.heldNodes(site.id)).size).toBe(0);
       const audit = await sql.get<Record<string, unknown>>(
-        "SELECT actor_id, tool, release_id, run_id, snapshot_id, input FROM audit WHERE release_id = ?",
+        "SELECT actor_id, tool, release_id, run_id, snapshot_id, input, channel FROM audit WHERE release_id = ?",
         [release.id],
       );
       expect(audit).toMatchObject({
         actor_id: "sys_scheduler",
         tool: "release.publish",
         snapshot_id: S.id,
+        channel: "schedule", // RFC-0061 §2: the scheduler's own row
       });
       expect(JSON.parse(String(audit?.input))).toMatchObject({
         onBehalfOf: { id: human.id },

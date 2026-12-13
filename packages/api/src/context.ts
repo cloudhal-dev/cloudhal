@@ -17,7 +17,7 @@ import type { SchedulesDeps } from "@cloudhal/mcp-server/schedules";
 import type { LiveRooms, MediaToolOptions, RenderDeps } from "@cloudhal/mcp-server/tools";
 import type { Context } from "hono";
 import type { OauthServer } from "./auth/types.ts";
-import type { AgentKeyService, StaffService } from "./auth.ts";
+import type { AgentKeyService, PasskeyService, StaffService } from "./auth.ts";
 import type { BuildHub } from "./build.ts";
 import type { LiveHub } from "./live/hub.ts";
 import type { MailSender } from "./mail.ts";
@@ -127,6 +127,12 @@ export interface ApiDeps {
    * `mcp.oauth` from the same issuer and resource so discovery points at it.
    */
   readonly oauthServer?: OauthServer | undefined;
+  /**
+   * RFC-0060: members' passkeys (`CloudhalAuth.passkeys`). Mounts `/api/account/passkeys` and the
+   * Administrator's removal; with `settings`, also the checks around the plugin's registration and
+   * sign-in, and `/api/instance` reports `features.passkeys`.
+   */
+  readonly passkeys?: PasskeyService;
   /** Extra fetch handler mounted at `/api/auth/*` (Better Auth). */
   readonly authHandler?: (request: Request) => Promise<Response>;
   /**

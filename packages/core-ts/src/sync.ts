@@ -23,7 +23,7 @@ import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { mediaBlobKey } from "./assets.ts";
 import { InvariantError } from "./errors.ts";
 import { rebuildListValues } from "./list-values/backfill.ts";
-import { headNodeBody, readNodeBody } from "./node-bodies.ts";
+import { headNodeBody, nodeBodyKey, readNodeBody } from "./node-bodies.ts";
 import {
   type BundleMedia,
   type CopySiteOptions,
@@ -227,10 +227,13 @@ export async function importSite(
   const log = options.log ?? (() => {});
   const { plan, writes } = await prepareImport(to, bundle, { ...options, report: false });
 
-  // 1. Node bodies the target lacks, verified against their content hash by the plan.
+  // 1. Node bodies the target's site key lacks, verified against their content hash by the plan,
+  // under the site key (RFC-0059 3a-B2). They land before the first batch's guard and import hold
+  // (`gc/import-hold.ts`): a body just written is inside the sweep's 24 h grace on `uploaded`, so
+  // no sweep in between takes it (pinned by `testing-site-bodies.ts`).
   const encoder = new TextEncoder();
   for (const b of writes.blobs)
-    await to.blobs.put(`nodes/${b.hash}.json`, encoder.encode(b.text), {
+    await to.blobs.put(nodeBodyKey(plan.siteId, b.hash), encoder.encode(b.text), {
       contentType: "application/json",
     });
   log(`blobs: ${writes.blobs.length} uploaded`);
@@ -266,7 +269,8 @@ export async function copySite(
   options: CopySiteOptions = {},
 ): Promise<CopySiteResult> {
   const bundle = await exportSite(from, siteId, {
-    skipBlobs: async (hash) => (await to.blobs.head(`nodes/${hash}.json`)) !== null,
+    // The target's site key (RFC-0059 3a-B2): a body it holds only globally is sent and written.
+    skipBlobs: async (hash) => (await to.blobs.head(nodeBodyKey(siteId, hash))) !== null,
   });
   // Media bytes first (RFC-0004 §4.7), then the bundle.
   await copyMediaBlobs(from.blobs, to.blobs, siteId, bundle.media ?? []);

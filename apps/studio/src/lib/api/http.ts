@@ -35,7 +35,52 @@ export function wrote(path: string, method: string | undefined): void {
   if (method && method !== "GET" && method !== "HEAD") for (const fn of writeListeners) fn(path);
 }
 
+/**
+ * RFC-0060 §8: who renews a sign-in older than 15 minutes when an action needs a recent one
+ * (`StepUpDialog`, mounted once). It resolves `true` once the person confirmed it is them.
+ */
+type FreshSignInHandler = () => Promise<boolean>;
+let freshHandler: FreshSignInHandler | undefined;
+let renewing: Promise<boolean> | undefined;
+
+/** Installs the handler `request` asks on `fresh_sign_in_required`; returns the uninstall. */
+export function onFreshSignInRequired(handler: FreshSignInHandler): () => void {
+  freshHandler = handler;
+  return () => {
+    if (freshHandler === handler) freshHandler = undefined;
+  };
+}
+
+/** The step-up route itself never asks again (it would wait on its own prompt). */
+const STEP_UP_PATH = "/api/account/step-up";
+
+/** One prompt for every request refused meanwhile; only a body that can be sent again retries. */
+async function renewed(path: string, init: RequestInit, body: unknown): Promise<boolean> {
+  if ((body as ApiError | undefined)?.error !== "fresh_sign_in_required") return false;
+  if (!freshHandler || path === STEP_UP_PATH || init.signal?.aborted) return false;
+  if (init.body !== undefined && init.body !== null && typeof init.body !== "string") return false;
+  const handler = freshHandler;
+  renewing ??= handler().finally(() => {
+    renewing = undefined;
+  });
+  return renewing.catch(() => false);
+}
+
+/**
+ * Calls the API. A 403 `fresh_sign_in_required` asks the installed handler once (Confirm with
+ * passkey) and, when the person confirmed, sends the same request again.
+ */
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  try {
+    return await send<T>(path, init);
+  } catch (e) {
+    if (e instanceof ApiRequestError && e.status === 403 && (await renewed(path, init, e.body)))
+      return send<T>(path, init);
+    throw e;
+  }
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
   const res = await fetch(path, {
     credentials: "include",
     ...init,

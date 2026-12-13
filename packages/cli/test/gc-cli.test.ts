@@ -73,7 +73,8 @@ describe("cloudhal gc (RFC-0059 3a-C)", () => {
       process.env.CLOUDHAL_GC = "bodies:on";
       expect(await main(["gc", "--site", siteId])).toBe(0);
       const printed = out.mock.calls.map((c) => String(c[0]));
-      expect(printed.at(-1)).toContain("bodies on: 1 examined, 1 deleted");
+      // The snapshot's own bodies are under the site key too (3a-B2): examined, and kept.
+      expect(printed.at(-1)).toMatch(/bodies on: \d+ examined, 1 deleted/);
       expect(await exists()).toBe(false);
       process.env.CLOUDHAL_GC = "bodies:yes";
       await expect(main(["gc"])).rejects.toThrow(/CLOUDHAL_GC: unknown mode "yes"/);

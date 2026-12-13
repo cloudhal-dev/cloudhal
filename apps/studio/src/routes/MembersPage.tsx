@@ -19,6 +19,7 @@ import {
   Crown,
   DotsThree,
   EnvelopeSimple,
+  Fingerprint,
   Globe,
   Info,
   Key,
@@ -46,6 +47,7 @@ import {
   ResetLinkDialog,
   TransferOwnershipDialog,
 } from "../components/MemberDialogs.tsx";
+import { hasPasskeys, RemoveMemberPasskeysDialog } from "../components/MemberPasskeys.tsx";
 import { MemberSitesDialog } from "../components/MemberSitesDialog.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
 import { RoleBadge, RoleList } from "../components/Roles.tsx";
@@ -64,7 +66,7 @@ import { useNow } from "../components/useNow.ts";
 import { type Fold, usePaging } from "../components/usePaging.ts";
 import { useI18n, useT } from "../i18n/index.tsx";
 import { absoluteTime } from "../lib/activity.ts";
-import { api, type Invite, isNotEnabled, type Member } from "../lib/api.ts";
+import { type AgentKeySummary, api, type Invite, isNotEnabled, type Member } from "../lib/api.ts";
 import { formatDuration } from "../lib/elevation.ts";
 import {
   expiresIn,
@@ -118,6 +120,7 @@ function MemberMenu({
   onRole,
   onSites,
   onReset,
+  onPasskeys,
   onTransfer,
   onRemove,
 }: {
@@ -129,10 +132,12 @@ function MemberMenu({
   /** RFC-0034 A2: which sites they work on (multi-site installations, site roles only). */
   onSites?: (() => void) | undefined;
   onReset: () => void;
+  /** RFC-0060 §2: remove every passkey of a member who has some (`members:manage`). */
+  onPasskeys?: (() => void) | undefined;
   onTransfer: () => void;
   onRemove: () => void;
 }) {
-  const t = useT();
+  const t = useT("passkeys");
   const manage = useGate("members.manage");
   const reason = problem ? (manage.reason ?? t(`members.rank.${problem}`)) : undefined;
   const label = t("members.menu", { name: member.name });
@@ -176,6 +181,11 @@ function MemberMenu({
         <GatedItem icon={Password} reason={reason} onClick={onReset}>
           {t("members.resetLink")}
         </GatedItem>
+        {onPasskeys && (
+          <GatedItem icon={Fingerprint} reason={reason} onClick={onPasskeys}>
+            {t("passkeys.members.menu")}
+          </GatedItem>
+        )}
         {isOwner && (
           <GatedItem icon={Crown} reason={transferReason} onClick={onTransfer}>
             {t("members.transferOwnership")}
@@ -457,7 +467,7 @@ function HowInvitesWork() {
  * server's rank rule and is disabled with the reason when it does not apply; the server decides.
  */
 type MemberSetters = Record<
-  "setToRole" | "setToSites" | "setToReset" | "setToTransfer" | "setToRemove",
+  "setToRole" | "setToSites" | "setToReset" | "setToPasskeys" | "setToTransfer" | "setToRemove",
   (m: Member) => void
 >;
 
@@ -509,6 +519,7 @@ function MemberTableRow({
           onRole={() => on.setToRole(m)}
           onSites={multiSite && isSiteRole(m.role) ? () => on.setToSites(m) : undefined}
           onReset={() => on.setToReset(m)}
+          onPasskeys={hasPasskeys(m) ? () => on.setToPasskeys(m) : undefined}
           onTransfer={() => on.setToTransfer(m)}
           onRemove={() => on.setToRemove(m)}
         />
@@ -516,6 +527,12 @@ function MemberTableRow({
     </Table.Row>
   );
 }
+
+/** How many enabled agent keys `member` owns, when the caller sees every key. */
+const enabledKeysOf = (member: Member | undefined, keys: AgentKeySummary[] | undefined) =>
+  member && keys
+    ? keys.filter((k) => k.owner?.userId === member.userId && k.enabled).length
+    : undefined;
 
 export function MembersPage() {
   const t = useT();
@@ -544,6 +561,7 @@ export function MembersPage() {
   const multiSite = (useSites().data?.length ?? 0) > 1;
   const [toRemove, setToRemove] = useState<Member | undefined>();
   const [toReset, setToReset] = useState<Member | undefined>();
+  const [toPasskeys, setToPasskeys] = useState<Member | undefined>();
   const [toTransfer, setToTransfer] = useState<Member | undefined>();
   const invites = useQuery({
     queryKey: ["invites"],
@@ -553,6 +571,7 @@ export function MembersPage() {
   });
   const notEnabled = isNotEnabled(members.error);
   const manager = { userId: me?.userId, canManage };
+  const on = { setToRole, setToSites, setToReset, setToPasskeys, setToTransfer, setToRemove };
   const isOwner = me?.role === "owner";
   const openInvite = (from?: InviteDraft) => {
     setDraft(from);
@@ -678,7 +697,7 @@ export function MembersPage() {
                         problem={roleChangeProblem(manager, m)}
                         isOwner={isOwner}
                         multiSite={multiSite}
-                        on={{ setToRole, setToSites, setToReset, setToTransfer, setToRemove }}
+                        on={on}
                       />
                     ))}
                   </Table.Body>
@@ -713,11 +732,7 @@ export function MembersPage() {
       <MemberSitesDialog member={toSites} onOpenChange={(o) => !o && setToSites(undefined)} />
       <RemoveMemberDialog
         member={toRemove}
-        keyCount={
-          toRemove && allKeys.data
-            ? allKeys.data.filter((k) => k.owner?.userId === toRemove.userId && k.enabled).length
-            : undefined
-        }
+        keyCount={enabledKeysOf(toRemove, allKeys.data)}
         inviteCount={
           toRemove && invites.data
             ? invites.data.filter(
@@ -728,6 +743,7 @@ export function MembersPage() {
         onOpenChange={(o) => !o && setToRemove(undefined)}
       />
       <ResetLinkDialog member={toReset} onOpenChange={(o) => !o && setToReset(undefined)} />
+      <RemoveMemberPasskeysDialog member={toPasskeys} onClose={() => setToPasskeys(undefined)} />
       <TransferOwnershipDialog
         member={toTransfer}
         onOpenChange={(o) => !o && setToTransfer(undefined)}

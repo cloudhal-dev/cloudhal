@@ -3,15 +3,14 @@
  * fresh sign-in banner and the privacy snippet (RFC-0057 §7 "the notices").
  */
 import { dateTimeFormat } from "@cloudhal/messages/format";
-import { Badge, Banner, Button, DirectionalIcon, SensitiveInput, Text } from "@cloudhal/ui";
-import { Info, SignIn, Trash } from "@phosphor-icons/react";
+import { Badge, Banner, Button, SensitiveInput, Text } from "@cloudhal/ui";
+import { Info, Trash } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { LOCALE_LIST, translate, useI18n, useMessages, useT } from "../i18n/index.tsx";
 import { api, type FormSecretInfo } from "../lib/api.ts";
 import { apiErrorText } from "../lib/api-errors.ts";
-import { authClient } from "../lib/auth.ts";
+import { FreshSignInBanner as SharedFreshSignInBanner } from "./FreshSignInBanner.tsx";
 import { PrivacyNotice } from "./PrivacyNotice.tsx";
 import { useToast } from "./Toast.ts";
 
@@ -136,32 +135,21 @@ export function FormTurnstileSecret({
   );
 }
 
-/** `fresh_sign_in_required`: sign out, then back to this section after signing in. */
-export function FreshSignInBanner() {
+/**
+ * `fresh_sign_in_required`: Confirm with passkey, then `onConfirmed` (RFC-0060 §8), or sign out
+ * and come back to this section after signing in.
+ */
+export function FreshSignInBanner({ onConfirmed }: { onConfirmed: () => void }) {
   const { t } = useI18n("formsSettings");
-  const navigate = useNavigate();
-  const back = `${window.location.pathname}${window.location.search}#forms`;
   return (
-    <div role="alert" data-testid="forms-fresh-sign-in">
-      <Banner
-        variant="alert"
-        icon={<Info weight="fill" />}
-        title={t("formsSettings.freshSignIn.title")}
-        description={t("formsSettings.freshSignIn.description")}
-        action={
-          <Banner.Action
-            variant="secondary"
-            icon={<DirectionalIcon icon={SignIn} />}
-            onClick={async () => {
-              await authClient.signOut();
-              await navigate({ to: "/login", search: { redirect: back } });
-            }}
-          >
-            {t("formsSettings.freshSignIn.action")}
-          </Banner.Action>
-        }
-      />
-    </div>
+    <SharedFreshSignInBanner
+      section="forms"
+      testId="forms-fresh-sign-in"
+      title={t("formsSettings.freshSignIn.title")}
+      description={t("formsSettings.freshSignIn.description")}
+      action={t("formsSettings.freshSignIn.action")}
+      onConfirmed={onConfirmed}
+    />
   );
 }
 

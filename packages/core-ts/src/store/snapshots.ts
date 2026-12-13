@@ -9,6 +9,7 @@ import { gcGuard } from "../gc/guard.ts";
 import { canonicalJson } from "../hash.ts";
 import { composeWithHolds, readHolds } from "../holds.ts";
 import { ID_PREFIX } from "../ids.ts";
+import { putNodeBody } from "../node-bodies.ts";
 import { nodeHistoryStatements } from "../node-history.ts";
 import { bucketStatements, snapshotBody, TREE_COLUMNS, treeParams } from "../snapshot-tree-sql.ts";
 import { bytesByHash, latestRefs, snapshotTree } from "../snapshot-tree-write.ts";
@@ -27,9 +28,11 @@ export class SnapshotEngine {
   async create(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
     const site = await this.#ctx.graph.getSite(siteId);
     if (!site) throw new NotFoundError("site", siteId);
-    // Node bodies are content-addressed and never deleted, so a hash the previous snapshot holds is
-    // already stored: only new hashes are read, checked and written, a few at a time. (Every agent
-    // edit snapshots; reading or checking every node cost O(site size) per edit, #638.)
+    // Node bodies are content-addressed, and the sweep never takes one a snapshot names, so a hash
+    // the previous snapshot holds is already stored (under the site key, or under the global key
+    // before 3a-B2, which readers fall back to): only new hashes are read, checked and written, a
+    // few at a time. (Every agent edit snapshots; reading or checking every node cost O(site size)
+    // per edit, #638.)
     // RFC-0059 §1.3: the parent's refs come from its tree when it has one.
     const parent = await latestRefs(this.#ctx.sql, siteId);
     const stored = new Set((parent?.nodes ?? []).map((n) => n.hash));
@@ -60,12 +63,9 @@ export class SnapshotEngine {
     }
     const fresh = new Map<string, string>();
     for (const row of rows) if (!stored.has(row.hash)) fresh.set(row.hash, bodyOf(row));
+    // RFC-0059 3a-B2 (#766): under the site key, even when only the global key holds the body.
     await eachLimited([...fresh], BLOB_CONCURRENCY, async ([hash, body]) => {
-      const key = `nodes/${hash}.json`;
-      if (!(await this.#ctx.blobs.head(key)))
-        await this.#ctx.blobs.put(key, new TextEncoder().encode(body), {
-          contentType: "application/json",
-        });
+      await putNodeBody(this.#ctx.blobs, siteId, hash, body);
     });
     const nodes: NodeRef[] = composeWithHolds(
       rows.map((r) => ({ id: r.id, kind: r.kind, rev: r.rev, hash: r.hash })),

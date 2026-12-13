@@ -1,5 +1,34 @@
 # @cloudhal/core-ts
 
+## 0.17.0
+
+### Minor Changes
+
+- 78ef26c: The renderer reads node bodies by the site key as well as the global key (RFC-0059 3a-B1b, #775). Lazy entry bodies, query upgrades and the site node now read through `readNodeBody` in `BODY_KEY_ORDER`, the same as every other reader since #774. `readBodies` and `fullEntries` take a required `siteId`. Bodies are still written to the global key, and reads still try it first, so a read costs one blob call as before.
+- 5d39ee3: RFC-0059 3a-C (#767): a site-local retention sweep. Migration `0047_gc` adds `gc_state` and `gc_objects`; the `gc.sweep` system job (admin Worker, self-host, `cloudhal studio`/`mcp`) takes one site a run under a lease and budgets, and walks unreachable snapshot buckets, render and index packs, bundles older than 30 days, site-keyed bodies (15-minute quarantine) and media: mark, re-check, delete. `CLOUDHAL_GC` sets each phase to `on`, `report` or `off` (default: `on` for packs and bundles, `report` for the rest; an unknown value is refused at start). Snapshot, release and sync-import writes are refused with `ConflictError` `gc_in_progress` (409) while one of their new bodies is being collected. New: `cloudhal gc [--dry-run] [--site <id>] [--remote]`, `GET`/`POST /api/admin/gc`. Self-host's own daily bundle sweep is removed; the sweep's bundle step replaces it.
+- caf59e1: Snapshot rows with a tree store only their header (RFC-0059 1b-3, #685). The three row writers (`createSnapshot`, release apply, bundle import) write `body` without `nodes` when they write the tree; a site whose latest snapshot predates trees keeps writing full rows until the backfill reaches it. `getSnapshot`, `latestSnapshot`, `listSnapshots`, the `@1` export and the built-in automations rebuild the refs from the tree (`snapshotRefs.many` reads several snapshots with their shared records once). The `snapshots.trees` backfill now also strips `nodes` from the rows it converts and, within its row budget, from rows written by 0.14–0.16 that have a tree; migration 0049 adds the partial indexes that find them (`snapshots_inline_nodes`, `snapshots_invalid`). `GET /api/admin/features?siteId=` adds `snapshots: "tree/1"` once that site has no row left without a tree, invalid, or with inline `nodes` (`snapshotFormat`). An agent edit's row is now a header of about 1 KB at any site size.
+  
+  **Upgrading:** once the backfill has stripped a site's rows, a deployment running 0.16 or older can no longer read them in full (`getSnapshot` there expects inline `nodes`). After this release has run its backfill, roll back only to 0.17 or newer.
+
+### Patch Changes
+
+- adf4ea9: Every audit row that current code writes now names its channel (RFC-0061 phase 1, ADR-0062). The channel is a contract: `AuditChannel` in `common.schema.json`, emitted in TypeScript and Rust; `AUDIT_CHANNELS` in `@cloudhal/agent-runtime` takes its type from it.
+  
+  - **The scheduler:** its own `release.publish` row records `schedule`.
+  - **No principal:** a request with no verified principal records `rest`. That covers a server without auth (`cloudhal studio --no-auth`) and the public invite and reset-link routes.
+  - **MCP:** the MCP logs of the admin Worker, `cloudhal studio` and `cloudhal mcp` default to `mcp`.
+  - **Site build:** the `cloudhal` process's site-build log records `cli`.
+  
+  The channel still comes only from the route and the verified principal, never from a header, the query, the body, a tool argument or MCP `clientInfo`.
+- Updated dependencies [adf4ea9]
+- Updated dependencies [7deb121]
+- Updated dependencies [22373dd]
+- Updated dependencies [5d39ee3]
+- Updated dependencies [caf59e1]
+  - @cloudhal/core-contracts@0.17.0
+  - @cloudhal/storage@0.17.0
+  - @cloudhal/schedules@0.17.0
+
 ## 0.16.0
 
 ### Minor Changes

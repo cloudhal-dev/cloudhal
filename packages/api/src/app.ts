@@ -12,9 +12,11 @@ import { type SchedulesDeps, schedulesAvailable } from "@cloudhal/mcp-server/sch
 import { defineTools, toolPolicies } from "@cloudhal/mcp-server/tools";
 import { type Context, Hono } from "hono";
 import { requestAudit } from "./audit-channel.ts";
+import { FENCED_PASSKEY_PATHS } from "./auth/passkeys.ts";
 import { type BuildHub, createBuildHub } from "./build.ts";
 import type { ApiDeps, Env } from "./context.ts";
 import { errorHandler } from "./errors.ts";
+import { freshSignInGuard } from "./fresh-sign-in.ts";
 import { liveNoticesHeader } from "./live/notices-header.ts";
 import { preemptOnSave } from "./live/preempt.ts";
 import { mountMcp } from "./mcp-mount.ts";
@@ -22,7 +24,7 @@ import { fencedOauthPath, mountClientRegistration, mountOauthServer } from "./oa
 import { PLAYGROUND_PRINCIPAL, playgroundGuard } from "./playground.ts";
 import { previewMediaSigner } from "./preview-media.ts";
 import { activity, deploymentActivity } from "./routes/activity.ts";
-import { mountAdmin } from "./routes/admin-mount.ts";
+import { type AdminProblem, mountAdmin } from "./routes/admin-mount.ts";
 import { agentKeys } from "./routes/agent-keys.ts";
 import { agentUploads } from "./routes/agent-uploads.ts";
 import { aiRoutes } from "./routes/ai.ts";
@@ -58,6 +60,7 @@ import { nodes } from "./routes/nodes.ts";
 import { notificationRoutes } from "./routes/notifications.ts";
 import { pageProposals } from "./routes/page-proposals.ts";
 import { pages } from "./routes/pages.ts";
+import { accountPasskeyRoutes, mountPasskeyAuth } from "./routes/passkeys.ts";
 import { passwordResetRoutes } from "./routes/password-reset.ts";
 import { previewLinks } from "./routes/preview-links.ts";
 import { previewMedia } from "./routes/preview-media.ts";
@@ -70,6 +73,7 @@ import { siteSearch } from "./routes/search.ts";
 import { siteBuild } from "./routes/site-build.ts";
 import { sites } from "./routes/sites.ts";
 import { snapshots } from "./routes/snapshots.ts";
+import { stepUpRoutes } from "./routes/step-up.ts";
 import { taxonomies } from "./routes/taxonomies.ts";
 import { terms } from "./routes/terms.ts";
 import { themeSettings } from "./routes/theme-settings.ts";
@@ -146,6 +150,18 @@ function mountSiteAreas(app: Hono<Env>, live: ApiDeps["live"]): void {
 }
 
 /**
+ * The public answers: `/api/health`, and RFC-0060 §5's `/api/sign-in-options`, from which the
+ * signed-out login page learns whether to offer passkeys (`/api/instance` is members-only). It
+ * runs the same test as `features.passkeys` and names no account.
+ */
+function mountPublicInfo(app: Hono<Env>, deps: ApiDeps, problems: readonly AdminProblem[]): void {
+  app.get("/api/health", (c) => c.json(problems.length ? { ok: true, problems } : { ok: true }));
+  app.get("/api/sign-in-options", (c) =>
+    c.json({ passkeys: Boolean(deps.staff && deps.passkeys?.settings && !deps.playground) }),
+  );
+}
+
+/**
  * Builds the Cloudhal API as a Hono app (a `fetch` handler). The same app runs on Node
  * (`@hono/node-server`) and on Cloudflare Workers.
  */
@@ -212,6 +228,7 @@ export function createApi(deps: ApiDeps) {
   // Default-deny REST (RFC-0005 I15): every route declares its requirement in `ROUTE_SCOPES`.
   const membership = Boolean(deps.staff || playground); // a playground is checked like a role
   app.use("/api/*", routeGuard({ requireAuth, membership }), formWritesGuard, liveNoticesHeader);
+  app.use("/api/*", freshSignInGuard); // RFC-0060 §8: the 15-minute window, after the route guard
 
   // API answers are per person and change with every write: a GET without its own caching header
   // says `no-store`, because Workers Cache was seen caching header-less GET answers (RFC-0008 §13).
@@ -224,7 +241,7 @@ export function createApi(deps: ApiDeps) {
   });
 
   const problems = mountAdmin(app, deps);
-  app.get("/api/health", (c) => c.json(problems.length ? { ok: true, problems } : { ok: true }));
+  mountPublicInfo(app, deps, problems);
   mountAuthHandler(app, deps);
 
   app.get("/api/me", meHandler(membership));
@@ -251,6 +268,8 @@ export function createApi(deps: ApiDeps) {
           approvals: Boolean(deps.mcp?.approvals),
           elevationRequests: Boolean(deps.mcp?.approvals && deps.agentKeys),
           members: Boolean(deps.staff),
+          // RFC-0060 §6: the runtime has a usable RP ID and the plugin is mounted.
+          passkeys: Boolean(deps.staff && deps.passkeys?.settings),
           // RFC-0006 §8: where events go, whether Studio can read them, the budget.
           analytics: deps.analytics?.feature() ?? ANALYTICS_OFF,
           // RFC-0007 §12: whether comments are served, bot protections, purges waiting.
@@ -274,12 +293,7 @@ export function createApi(deps: ApiDeps) {
     ),
   );
 
-  if (deps.staff) {
-    const links = { studioOrigin: deps.studioOrigin, trustedOrigins: trusted };
-    app.route("/api/members", memberRoutes(links));
-    app.route("/api/invites", inviteRoutes(links));
-    app.route("/api/password-reset", passwordResetRoutes(links));
-  }
+  if (deps.staff) mountStaffRoutes(app, deps, trusted);
   app.route("/api/activity", deploymentActivity);
   app.route("/api/notifications", notificationRoutes(clock));
   app.route("/api/sites", sites).route("/api/projects", projects);
@@ -331,15 +345,31 @@ function oauthFeatures(deps: ApiDeps) {
 }
 
 /** Better Auth paths HTTP callers never reach (raw and decoded forms are both checked). */
+/** RFC-0005's members, invites and resets; RFC-0060's passkeys where the runtime offers them. */
+function mountStaffRoutes(app: Hono<Env>, deps: ApiDeps, trusted: ReadonlySet<string>): void {
+  const links = { studioOrigin: deps.studioOrigin, trustedOrigins: trusted };
+  app.route("/api/members", memberRoutes({ ...links, passkeys: deps.passkeys }));
+  if (deps.passkeys) {
+    app.route("/api/account/passkeys", accountPasskeyRoutes(deps.passkeys));
+    app.route("/api/account", stepUpRoutes(deps.passkeys)); // §8: Confirm with passkey
+  }
+  app.route("/api/invites", inviteRoutes(links));
+  app.route("/api/password-reset", passwordResetRoutes(links));
+}
+
 function fencedAuthPath(path: string, deps: ApiDeps): boolean {
   const open = { register: Boolean(deps.oauthServer?.register) };
-  return FENCED_AUTH_PATHS.test(path) || fencedOauthPath(path, open);
+  return (
+    FENCED_AUTH_PATHS.test(path) || FENCED_PASSKEY_PATHS.test(path) || fencedOauthPath(path, open)
+  );
 }
 
 /** Better Auth's routes; RFC-0044 §3: DCR is Cloudhal's route, ahead of the catch-all. */
 function mountAuthHandler(app: Hono<Env>, deps: ApiDeps): void {
   if (deps.oauthServer?.register) mountClientRegistration(app, deps.oauthServer.register);
   const handler = deps.authHandler;
+  // RFC-0060: Cloudhal's checks around the passkey plugin, where it is mounted.
+  if (handler && deps.passkeys?.settings) mountPasskeyAuth(app, deps.passkeys, handler);
   if (handler) app.on(["GET", "POST"], "/api/auth/*", (c) => handler(c.req.raw));
 }
 

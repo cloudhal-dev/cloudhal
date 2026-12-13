@@ -110,7 +110,12 @@ export function studioUrl(server: StudioServer, port: number): string {
 export function studioAuthOrigins(
   server: StudioServer,
   env: Env = process.env,
-): { baseURL: string; trustedOrigins: string[]; trustRequestOrigin: "any" | "loopback" | false } {
+): {
+  baseURL: string;
+  trustedOrigins: string[];
+  trustRequestOrigin: "any" | "loopback" | false;
+  passkeys: ReturnType<typeof studioPasskeys>;
+} {
   const baseURL = server.baseUrl ?? `http://localhost:${server.port}`;
   const trustedOrigins = [
     // The Studio dev server (vite, :5173) proxies /api here during Studio development.
@@ -123,7 +128,32 @@ export function studioAuthOrigins(
     trustedOrigins: [...new Set(trustedOrigins.map((o) => o.trim()))].filter(Boolean),
     trustRequestOrigin:
       server.baseUrl !== undefined ? false : isLoopbackHost(server.hostname) ? "loopback" : "any",
+    passkeys: studioPasskeys(server, env),
   };
+}
+
+/**
+ * RFC-0060 §6: where Studio passkeys work under `cloudhal studio`. With `--base-url`, that origin's
+ * host, when a browser would run WebAuthn there (https, or `localhost`; never an IP address).
+ * Without it, `localhost` and the origins Studio is opened at locally: this port and the Studio
+ * dev server. An RP ID has no port, so local projects share `localhost`'s passkeys, and a passkey
+ * from another project fails cleanly. `CLOUDHAL_PASSKEYS=off` turns them off.
+ */
+export function studioPasskeys(
+  server: StudioServer,
+  env: Env = process.env,
+): { rpID: string; origin: string | string[] } | undefined {
+  if (env.CLOUDHAL_PASSKEYS?.trim().toLowerCase() === "off") return undefined;
+  if (!server.baseUrl)
+    return {
+      rpID: "localhost",
+      origin: [`http://localhost:${server.port}`, "http://localhost:5173"],
+    };
+  const url = new URL(server.baseUrl);
+  const host = url.hostname;
+  if (host.startsWith("[") || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return undefined;
+  if (url.protocol !== "https:" && host !== "localhost") return undefined;
+  return { rpID: host, origin: url.origin };
 }
 
 /** `--init-if-empty` and its `--starter` / `--name`; from the environment, `CLOUDHAL_INIT=<starter>`. */

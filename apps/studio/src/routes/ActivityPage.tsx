@@ -1,10 +1,8 @@
 import {
   Banner,
   Button,
-  DirectionalIcon,
   Empty,
   LayerCard,
-  Link,
   LinkButton,
   ListToolbar,
   PageLayout,
@@ -12,7 +10,6 @@ import {
   Text,
 } from "@cloudhal/ui";
 import {
-  CaretRight,
   ClockCounterClockwise,
   Funnel,
   Info,
@@ -24,15 +21,17 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ActivityDetailDialog } from "../components/ActivityDetailDialog.tsx";
-import { ActorCell, DecisionCell, Outcome, ToolCell, useToolLabel } from "../components/Audit.tsx";
+import { ActivityHeader, ActivityRow, activityColumns } from "../components/ActivityRow.tsx";
+import { useToolLabel } from "../components/Audit.tsx";
 import { SiteCrumbs } from "../components/Crumbs.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
-import { RelativeTime } from "../components/RelativeTime.tsx";
 import { TableSkeleton } from "../components/TableSkeleton.tsx";
 import { useCan, useMemberRoles } from "../components/useMe.ts";
 import { useT } from "../i18n/index.tsx";
 import {
   type ActivityFilter,
+  AUDIT_CHANNELS,
+  type ChannelFilter,
   type DecisionFilter,
   filterActivity,
   isFiltered,
@@ -42,20 +41,27 @@ import {
 import { type AuditRow, api, isNotEnabled } from "../lib/api.ts";
 
 const PAGE_SIZE = 50;
-const COLUMNS = 8;
 
 /** Whose trail: one site's, or the deployment's own events (members, invites; `audit:read`). */
 export type ActivitySource = { kind: "site"; siteId: string } | { kind: "deployment" };
 
-/** Infinite, newest-first audit trail (cursor = `nextBefore`). */
-export function useActivity(source: ActivitySource | string, pageSize = PAGE_SIZE) {
+/**
+ * Infinite, newest-first audit trail (cursor = `nextBefore`). A `channel` other than `all` is asked
+ * of the server (RFC-0061 §4), so its pages hold only that channel's rows, however far back.
+ */
+export function useActivity(
+  source: ActivitySource | string,
+  pageSize = PAGE_SIZE,
+  channel: ChannelFilter = "all",
+) {
   const s: ActivitySource = typeof source === "string" ? { kind: "site", siteId: source } : source;
+  const only = channel === "all" ? undefined : channel;
   return useInfiniteQuery({
-    queryKey: ["activity", s.kind === "site" ? s.siteId : "deployment", pageSize],
+    queryKey: ["activity", s.kind === "site" ? s.siteId : "deployment", pageSize, channel],
     queryFn: ({ pageParam }) =>
       s.kind === "site"
-        ? api.activity.list(s.siteId, { limit: pageSize, before: pageParam })
-        : api.activity.deployment({ limit: pageSize, before: pageParam }),
+        ? api.activity.list(s.siteId, { limit: pageSize, before: pageParam, channel: only })
+        : api.activity.deployment({ limit: pageSize, before: pageParam, channel: only }),
     initialPageParam: null as number | null,
     getNextPageParam: (last) => last.nextBefore ?? undefined,
     retry: (count, error) => !isNotEnabled(error) && count < 1,
@@ -105,15 +111,16 @@ export function ActivityPage() {
 export function ActivityList({ source }: { source: ActivitySource }) {
   const t = useT();
   const label = useToolLabel();
-  const activity = useActivity(source);
+  const [filter, setFilter] = useState<ActivityFilter>(NO_FILTER);
+  const activity = useActivity(source, PAGE_SIZE, filter.channel);
   const roles = useMemberRoles();
   const siteId = source.kind === "site" ? source.siteId : undefined;
-  const [filter, setFilter] = useState<ActivityFilter>(NO_FILTER);
   const [selected, setSelected] = useState<AuditRow | undefined>();
   const loaded = useMemo(() => activity.data?.pages.flatMap((p) => p.items) ?? [], [activity.data]);
   const rows = useMemo(() => filterActivity(loaded, filter, label), [loaded, filter, label]);
   const filtered = isFiltered(filter);
-  const nothingYet = activity.isSuccess && loaded.length === 0;
+  // An empty channel page is "no matches", not an empty trail.
+  const nothingYet = activity.isSuccess && loaded.length === 0 && filter.channel === "all";
 
   return (
     <>
@@ -158,6 +165,17 @@ export function ActivityList({ source }: { source: ActivitySource }) {
               deny: t("activity.decisions.deny"),
             },
           },
+          {
+            label: t("activity.filters.channel"),
+            value: filter.channel,
+            onValueChange: (v) => setFilter((f) => ({ ...f, channel: v as ChannelFilter })),
+            items: {
+              all: t("activity.filters.allChannels"),
+              ...Object.fromEntries(
+                AUDIT_CHANNELS.map((c) => [c, t(`activity.channels.${c}`)] as const),
+              ),
+            },
+          },
         ]}
         refresh={{
           label: t("activity.refresh"),
@@ -199,100 +217,19 @@ export function ActivityList({ source }: { source: ActivitySource }) {
       ) : (
         <LayerCard className="overflow-x-auto p-0">
           <Table>
-            <Table.Header>
-              <Table.Row>
-                <Table.Head>{t("activity.columns.tool")}</Table.Head>
-                <Table.Head>{t("activity.columns.decision")}</Table.Head>
-                <Table.Head>{t("activity.columns.actor")}</Table.Head>
-                <Table.Head>{t("activity.columns.when")}</Table.Head>
-                <Table.Head>{t("activity.columns.outcome")}</Table.Head>
-                {/* Deployment events (members, invites) run no skill and take no snapshot. */}
-                {siteId && <Table.Head>{t("activity.columns.skill")}</Table.Head>}
-                {siteId && <Table.Head>{t("activity.columns.snapshot")}</Table.Head>}
-                <Table.Head sticky="right" />
-              </Table.Row>
-            </Table.Header>
+            <ActivityHeader siteId={siteId} />
             {activity.isPending ? (
-              <TableSkeleton columns={siteId ? COLUMNS : COLUMNS - 2} rows={6} />
+              <TableSkeleton columns={activityColumns(siteId)} rows={6} />
             ) : (
               <Table.Body>
                 {rows.map((r) => (
-                  // Mouse users can click anywhere on the row; the trailing button is the
-                  // keyboard/screen-reader path to the same dialog.
-                  <Table.Row
+                  <ActivityRow
                     key={r.id}
-                    data-event-id={r.id}
-                    data-decision={r.decision}
-                    onClick={() => setSelected(r)}
-                    className="cursor-pointer hover:bg-kumo-tint"
-                  >
-                    <Table.Cell className="whitespace-nowrap">
-                      <ToolCell tool={r.tool} row={r} />
-                    </Table.Cell>
-                    <Table.Cell className="whitespace-nowrap">
-                      <DecisionCell row={r} />
-                    </Table.Cell>
-                    <Table.Cell className="min-w-56 max-w-80">
-                      <ActorCell
-                        actor={r.actor}
-                        mode={r.mode}
-                        elevation={r.elevation}
-                        role={roles.get(r.actor.id)}
-                      />
-                    </Table.Cell>
-                    <Table.Cell className="whitespace-nowrap">
-                      <RelativeTime iso={r.at} />
-                    </Table.Cell>
-                    <Table.Cell className="whitespace-nowrap">
-                      <Outcome outcome={r.outcome} />
-                    </Table.Cell>
-                    {siteId && (
-                      <Table.Cell className="whitespace-nowrap">
-                        {r.skill ? (
-                          <Text variant="mono-secondary" as="span">
-                            {r.skill}
-                          </Text>
-                        ) : (
-                          <Text variant="secondary" as="span">
-                            —
-                          </Text>
-                        )}
-                      </Table.Cell>
-                    )}
-                    {siteId && (
-                      <Table.Cell className="whitespace-nowrap">
-                        {r.snapshotId ? (
-                          // biome-ignore lint/a11y/noStaticElementInteractions: only stops the row click
-                          // biome-ignore lint/a11y/useKeyWithClickEvents: the link handles keys itself
-                          <span onClick={(e) => e.stopPropagation()}>
-                            <Link
-                              href={`/sites/${siteId}/snapshots?diff=${r.snapshotId}`}
-                              variant="inline"
-                            >
-                              <span className="font-mono text-[0.9em]">{r.snapshotId}</span>
-                            </Link>
-                          </span>
-                        ) : (
-                          <Text variant="secondary" as="span">
-                            —
-                          </Text>
-                        )}
-                      </Table.Cell>
-                    )}
-                    <Table.Cell sticky="right" className="text-end">
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        shape="square"
-                        icon={<DirectionalIcon icon={CaretRight} />}
-                        aria-label={`${t("activity.viewEvent")}: ${label(r.tool)}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelected(r);
-                        }}
-                      />
-                    </Table.Cell>
-                  </Table.Row>
+                    row={r}
+                    siteId={siteId}
+                    staffRole={roles.get(r.actor.id)}
+                    onSelect={setSelected}
+                  />
                 ))}
               </Table.Body>
             )}

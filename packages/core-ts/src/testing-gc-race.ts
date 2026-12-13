@@ -154,7 +154,9 @@ export function gcRaceSuite(ctx: SuiteContext): void {
       expect(r.report?.steps.bodies).toMatchObject({ candidates: 1, deleted: 1 });
       expect(results[0]).toBeInstanceOf(GcInProgressError);
       expect(await counts(site.id)).toEqual(before);
-      expect((await ctx.blobs().head(key)) ?? null).toBeNull();
+      // Since 3a-B2 the refused writer put the body back under the site key before its batch
+      // failed: a fresh object nothing refers to yet, inside the grace.
+      expect((await ctx.blobs().head(key)) ?? null).not.toBeNull();
       // a retry inside the quarantine is refused too
       expect(await snapshot(site.id).catch((e: unknown) => e)).toBeInstanceOf(GcInProgressError);
       // the next pass after the quarantine drops the row; the write goes through

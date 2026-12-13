@@ -163,6 +163,7 @@ describe("studio server options", () => {
       baseURL: "http://localhost:8787",
       trustedOrigins: ["http://localhost:5173"],
       trustRequestOrigin: "loopback",
+      passkeys: { rpID: "localhost", origin: ["http://localhost:8787", "http://localhost:5173"] },
     });
     expect(
       studioAuthOrigins(
@@ -182,6 +183,7 @@ describe("studio server options", () => {
         "https://other.example",
       ],
       trustRequestOrigin: false,
+      passkeys: { rpID: "studio.example.com", origin: "https://studio.example.com" },
     });
   });
 

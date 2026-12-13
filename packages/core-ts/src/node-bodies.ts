@@ -1,11 +1,12 @@
 /**
- * Where node bodies live (RFC-0059 §4.3, #765). A body is the canonical JSON of one node version,
- * named by its SHA-256. Until RFC-0059 3a-B2 (#766) every body is written to the global key
- * `nodes/<hash>.json`; from then on new bodies go to the site key `nodes/<siteId>/<hash>.json`, so
- * the sweep can delete a site's bodies without a cross-site reference count. Readers move first
- * (this module, B1): they read both keys, in {@link BODY_KEY_ORDER}, so no reader that knows only
- * the global key ever meets a site-keyed body. Writers and their existence checks keep using
- * {@link globalBodyKey} until B2.
+ * Where node bodies live (RFC-0059 §4.3, #765, #766). A body is the canonical JSON of one node
+ * version, named by its SHA-256. Bodies written before RFC-0059 3a-B2 (0.18) sit under the global
+ * key `nodes/<hash>.json`; every writer since puts them under the site key
+ * `nodes/<siteId>/<hash>.json` ({@link nodeBodyKey}), unconditionally, so the sweep can delete a
+ * site's bodies without a cross-site reference count. Readers moved first (B1, 0.17): they read
+ * both keys, site first since B2 ({@link BODY_KEY_ORDER}), so an old global body still reads.
+ * Nothing deletes a global body; `cloudhal gc --move-bodies` (`gc/move-bodies.ts`) copies the
+ * ones a site still names under its site key.
  *
  * The two key spaces cannot collide: a site id is never 64 hex characters (it holds `_`), and a
  * global key has no second `/`. Worker-safe.
@@ -33,14 +34,14 @@ function checkSiteId(siteId: string): void {
   if (!SITE_ID.test(siteId)) throw new Error("invalid site id for a node body key");
 }
 
-/** `nodes/<siteId>/<hash>.json`: where B2 (#766) writes bodies. */
+/** `nodes/<siteId>/<hash>.json`: where every body writer puts a body (B2, #766). */
 export function nodeBodyKey(siteId: string, hash: string): string {
   checkSiteId(siteId);
   checkHash(hash);
   return `${NODE_BODY_PREFIX}${siteId}/${hash}.json`;
 }
 
-/** `nodes/<hash>.json`: where every body is written today, and where old bodies stay. */
+/** `nodes/<hash>.json`: where bodies were written before B2 (#766), and where they stay. */
 export function globalBodyKey(hash: string): string {
   checkHash(hash);
   return `${NODE_BODY_PREFIX}${hash}.json`;
@@ -53,15 +54,13 @@ export function nodeBodyPrefix(siteId: string): string {
 }
 
 /**
- * The order readers try a body's keys in: the one place it is decided. Global first while every
- * body is written there (B1), so a read costs one blob call and a site-keyed body (one B2 wrote,
- * met during a deploy or after a rollback) still costs only a second. B2 (#766) flips it to
- * `["site", "global"]` when writers move to site keys and `cloudhal gc --move-bodies` copies the
- * old bodies under them.
+ * The order readers try a body's keys in: the one place it is decided. Site first since B2
+ * (#766), when writers moved to site keys: a body written since costs one blob call, and an old
+ * global body (until `cloudhal gc --move-bodies` copies it) a second. B1 read global first.
  */
 export const BODY_KEY_ORDER: readonly ["global", "site"] | readonly ["site", "global"] = [
-  "global",
   "site",
+  "global",
 ];
 
 /** A body's keys in {@link BODY_KEY_ORDER}. */
@@ -69,6 +68,25 @@ export function nodeBodyKeys(siteId: string, hash: string): [string, string] {
   const keys = { site: nodeBodyKey(siteId, hash), global: globalBodyKey(hash) };
   const [first, second] = BODY_KEY_ORDER;
   return [keys[first], keys[second]];
+}
+
+/**
+ * Writes a body under its site key unless that key holds it already (B2, #766). The check looks
+ * at the site key only: a body held under the global key alone is written again, so the site owns
+ * a copy the sweep can account for. True when it wrote. A writer that adds the body to a snapshot
+ * also carries the sweep's guard (`gc/guard.ts`) in that snapshot's batch.
+ */
+export async function putNodeBody(
+  blobs: BlobStore,
+  siteId: string,
+  hash: string,
+  body: string | Uint8Array,
+): Promise<boolean> {
+  const key = nodeBodyKey(siteId, hash);
+  if (await blobs.head(key)) return false;
+  const bytes = typeof body === "string" ? new TextEncoder().encode(body) : body;
+  await blobs.put(key, bytes, { contentType: "application/json" });
+  return true;
 }
 
 export interface NodeBodyReadOptions {

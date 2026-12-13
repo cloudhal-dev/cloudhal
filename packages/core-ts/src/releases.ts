@@ -76,6 +76,7 @@ import type * as after from "./release-after.ts";
 import type { ReleasePurge } from "./release-apply.ts";
 import { releaseDepsOf } from "./release-deps.ts";
 import { releaseExecutor } from "./release-executor.ts";
+import { writePinnedBodies } from "./release-pin-bodies.ts";
 import type {
   CreateReleaseRequest,
   PinRequest,
@@ -460,26 +461,14 @@ export class ReleaseService {
     const pinned = closure.items.map((p) =>
       missing.size > 0 ? { ...p, deps: p.deps.filter((d) => !missing.has(d)) } : p,
     );
-    // Step 4: target bodies now, as createSnapshot does (at most `maxNewBodies` new ones per call).
-    let written = 0;
-    for (const p of pinned) {
-      if (p.item.kind !== "set") continue;
-      const key = `nodes/${p.item.target.hash}.json`;
-      if (await this.graph.blobs.head(key)) continue;
-      if (++written > this.#maxNewBodies)
-        throw new ScheduleError(
-          "too_many_items",
-          `at most ${this.#maxNewBodies} new versions per call: add the rest with addItems`,
-        );
-      const ref: NodeVersion = {
-        id: p.item.nodeId,
-        kind: p.item.nodeKind,
-        ...p.item.target,
-      };
-      await this.graph.blobs.put(key, new TextEncoder().encode(await bodyOf(ref)), {
-        contentType: "application/json",
-      });
-    }
+    // Step 4: target bodies now, under the site key (at most `maxNewBodies` writes per call).
+    await writePinnedBodies({
+      blobs: this.graph.blobs,
+      siteId,
+      pinned,
+      max: this.#maxNewBodies,
+      bodyOf,
+    });
     return {
       items: pinned,
       added: closure.added,

@@ -7,6 +7,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { GATES_ENFORCED } from "./availability.ts";
 import { ConflictError, UniqueConstraintError } from "./errors.ts";
 import { nodeHash } from "./hash.ts";
+import { nodeBodyKey } from "./node-bodies.ts";
 import { SiteGraphStore } from "./store.ts";
 import { agentUploadsSuite } from "./testing-agent-uploads.ts";
 import { assetRefsSuite } from "./testing-asset-refs.ts";
@@ -22,16 +23,19 @@ import { fieldOperationsReferencesSuite } from "./testing-field-operations-refer
 import { fieldsSuite } from "./testing-fields.ts";
 import { gcSuite } from "./testing-gc.ts";
 import { gcImportSuite } from "./testing-gc-import.ts";
+import { gcImportV2Suite } from "./testing-gc-import-v2.ts";
 import { gcRaceSuite } from "./testing-gc-race.ts";
 import { gcReleaseSuite } from "./testing-gc-release.ts";
 import { listingsSuite } from "./testing-listings.ts";
 import { menuSuite } from "./testing-menu.ts";
+import { moveBodiesSuite } from "./testing-move-bodies.ts";
 import { pageProposalsSuite } from "./testing-page-proposals.ts";
 import { permalinksSuite } from "./testing-permalinks.ts";
 import { proposalRunsSuite } from "./testing-proposal-runs.ts";
 import { referenceGateSuite } from "./testing-reference-gate.ts";
 import { referenceReadsSuite } from "./testing-reference-reads.ts";
 import { referencesSuite } from "./testing-references.ts";
+import { siteBodiesSuite } from "./testing-site-bodies.ts";
 import { racingDriver, type SuiteContext, taxonomySuite } from "./testing-taxonomy.ts";
 
 export interface StoreFactory {
@@ -233,7 +237,7 @@ export function describeSiteGraphStore(label: string, factory: StoreFactory): vo
       expect(s1.nodes.map((n) => n.kind).sort()).toEqual(["page", "site"]);
       const pageRef = s1.nodes.find((n) => n.id === page.id) as (typeof s1.nodes)[number];
       expect(pageRef.hash).toBe(await nodeHash(page));
-      expect(await blobs.head(`nodes/${pageRef.hash}.json`)).not.toBeNull();
+      expect(await blobs.head(nodeBodyKey(s1.siteId, pageRef.hash))).not.toBeNull();
       expect(await store.readSnapshotNode<Page>(pageRef, s1.siteId)).toEqual(page);
 
       await store.updatePage({ ...page, title: "Edited" });
@@ -306,6 +310,9 @@ export function describeSiteGraphStore(label: string, factory: StoreFactory): vo
     gcSuite(suite);
     gcRaceSuite(suite);
     gcImportSuite(suite);
+    gcImportV2Suite(suite);
     gcReleaseSuite(suite);
+    siteBodiesSuite(suite);
+    moveBodiesSuite(suite);
   });
 }

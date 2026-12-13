@@ -8,6 +8,7 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { RouteError, RoutePending } from "./components/RouteStates.tsx";
+import { StepUpHost } from "./components/StepUpHost.tsx";
 import { LOCALE_LIST, withMessages } from "./i18n/index.tsx";
 import { type AnalyticsSearch, validateAnalyticsSearch } from "./lib/analytics-search.ts";
 import { isQueueTab, type QueueTab } from "./lib/comments-shell.ts";
@@ -22,7 +23,10 @@ import { SiteShell } from "./routes/SiteShell.tsx";
  * Screens load on demand (one chunk each); the shells above stay in the main bundle so the frame
  * renders immediately. `defaultPreload: "intent"` fetches a screen's chunk on hover/focus.
  */
-const AccountPage = lazyRouteComponent(() => import("./routes/AccountPage.tsx"), "AccountPage");
+const AccountPage = lazyRouteComponent(
+  () => withMessages(import("./routes/AccountPage.tsx"), ["passkeys"]),
+  "AccountPage",
+);
 const AnalyticsPage = lazyRouteComponent(
   () => withMessages(import("./routes/AnalyticsPage.tsx"), ["analytics"]),
   "AnalyticsPage",
@@ -87,7 +91,10 @@ const CommenterPage = lazyRouteComponent(
   () => withMessages(import("./routes/CommenterPage.tsx"), ["comments"]),
   "CommenterPage",
 );
-const LoginPage = lazyRouteComponent(() => import("./routes/LoginPage.tsx"), "LoginPage");
+const LoginPage = lazyRouteComponent(
+  () => withMessages(import("./routes/LoginPage.tsx"), ["passkeys"]),
+  "LoginPage",
+);
 const OAuthConsentPage = lazyRouteComponent(
   () => withMessages(import("./routes/OAuthConsentPage.tsx"), ["oauthConsent"]),
   "OAuthConsentPage",
@@ -105,7 +112,10 @@ const RunReviewPage = lazyRouteComponent(
   () => withMessages(import("./routes/RunReviewPage.tsx"), ["runReview", "pageProposals"]),
   "RunReviewPage",
 );
-const MembersPage = lazyRouteComponent(() => import("./routes/MembersPage.tsx"), "MembersPage");
+const MembersPage = lazyRouteComponent(
+  () => withMessages(import("./routes/MembersPage.tsx"), ["passkeys"]),
+  "MembersPage",
+);
 const PageEditorPage = lazyRouteComponent(
   () =>
     withMessages(import("./routes/PageEditorPage.tsx"), [
@@ -197,7 +207,15 @@ export interface RouterContext {
   queryClient: QueryClient;
 }
 
-const rootRoute = createRootRouteWithContext<RouterContext>()({ component: () => <Outlet /> });
+// RFC-0060 §8: "Confirm it's you" answers any call refused for an old sign-in, on every screen.
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: () => (
+    <>
+      <Outlet />
+      <StepUpHost />
+    </>
+  ),
+});
 /**
  * Guest pages (#388): a signed-in member is sent on (`guestOnly`). `?redirect=` is where sign-in
  * goes next, kept only when it is a path on this origin (`lib/login-redirect.ts`).

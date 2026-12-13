@@ -9,6 +9,7 @@ import {
   type CloudhalAuth,
   createAuth,
   type McpOauthServerOptions,
+  type PasskeySettings,
   trustedOriginsWithOwn,
 } from "./auth.ts";
 import { CLIENT_ADDRESS_HEADER } from "./tokens.ts";
@@ -59,6 +60,8 @@ export async function createAuthFor(options: {
   originCheck?: "always" | undefined;
   /** RFC-0044: run the OAuth authorization server (`mcpOauthFor` decides). */
   mcpOauth?: McpOauthServerOptions | undefined;
+  /** RFC-0060 §6: where passkeys work (`AuthOptions.passkeys`); unset, they are off. */
+  passkeys?: PasskeySettings | undefined;
 }): Promise<CloudhalAuth> {
   const { database, sql } = await openAuthDatabase(options.dataDir);
   const secret = process.env.BETTER_AUTH_SECRET ?? (await loadOrCreateSecret(options.dataDir));
@@ -77,6 +80,7 @@ export async function createAuthFor(options: {
     clientAddressHeader: CLIENT_ADDRESS_HEADER,
     originCheck: options.originCheck,
     mcpOauth: options.mcpOauth,
+    passkeys: options.passkeys,
   });
 }
 

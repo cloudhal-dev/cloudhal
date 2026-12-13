@@ -3,6 +3,7 @@ import { createAgentGrantService } from "./auth/agent-grants.ts";
 import { createAgentKeyService } from "./auth/agent-keys.ts";
 import { oauthClientRegistration } from "./auth/dcr-server.ts";
 import { authDeps } from "./auth/deps.ts";
+import { createPasskeyService } from "./auth/passkeys.ts";
 import { createPrincipalResolver } from "./auth/principal.ts";
 import { createStaffService } from "./auth/staff.ts";
 import { type AuthOptions, type CloudhalAuth, signUpMode } from "./auth/types.ts";
@@ -47,6 +48,12 @@ export {
   parseRedirectSchemes,
 } from "./auth/oauth-registration.ts";
 export {
+  PASSKEY_LIMITS,
+  type PasskeyService,
+  type PasskeySettings,
+  type PasskeyView,
+} from "./auth/passkeys.ts";
+export {
   ADDABLE_KEY_SCOPES,
   AGENT_KEY_RATE_LIMIT,
   type AgentKeyService,
@@ -81,6 +88,11 @@ export function createAuth(options: AuthOptions): CloudhalAuth {
     agentKeys: createAgentKeyService(d),
     staff: createStaffService(d),
     signUp: signUpMode(options),
+    passkeys: createPasskeyService(
+      options.sql,
+      options.passkeys,
+      options.now ?? (() => new Date()),
+    ),
     instance: d.instance as unknown as Auth,
     ...(d.endpoints && options.mcpOauth
       ? {

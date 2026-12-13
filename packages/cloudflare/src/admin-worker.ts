@@ -48,7 +48,14 @@ import { type AnalyticsDefaults, parseAnalyticsDefaults } from "@cloudhal/analyt
 import { AnalyticsService } from "@cloudhal/analytics/service";
 import { SqlQueryBudget } from "@cloudhal/analytics/sql";
 import { DATASET_RE, WaeReader } from "@cloudhal/analytics/wae";
-import { type AiBinding, AiStore, bindingTransport, createApi } from "@cloudhal/api";
+import {
+  type AiBinding,
+  AiStore,
+  bindingTransport,
+  createApi,
+  STUDIO_TOOLS_POLICY,
+  withStudioToolsPolicy,
+} from "@cloudhal/api";
 import {
   type CloudhalAuth,
   cimdFetch,
@@ -77,6 +84,7 @@ import { type BlobStore, migrate, migrations, type SqlDriver } from "@cloudhal/s
 import type { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
 import { type AdminOrigin, type AdminOriginEnv, adminOrigin, pinnedLinks } from "./admin-origin.ts";
+import { type AdminPasskeyEnv, adminPasskeys } from "./admin-passkeys.ts";
 import { adminRoutesDeps } from "./admin-routes-deps.ts";
 import { agentUploadMedia } from "./agent-uploads.ts";
 import { adminRender, type DevtoolsBinding } from "./browser-cdp.ts";
@@ -105,6 +113,7 @@ import { routedSite } from "./site-routes.ts";
 
 export interface AdminEnv
   extends CommentsEnv,
+    AdminPasskeyEnv,
     FormsEnv,
     SchedulerEnv,
     MailEnv,
@@ -204,6 +213,7 @@ function adminAuth(
     workers: { waitUntil: run.waitUntil },
     log: (level, message) => run.log(`auth ${level}: ${message}`),
     ...("mcpOauth" in oauth ? { mcpOauth: oauth.mcpOauth } : {}),
+    passkeys: adminPasskeys(env, own), // RFC-0060 §6
   });
 }
 
@@ -388,7 +398,9 @@ function adminStoreOptions(
 /**
  * What `apps/studio/public/_headers` sets on Studio's static files, also on the shell this Worker
  * serves for client routes: Studio is the most privileged origin of a deployment (sessions,
- * approvals, members), so it is never framed, loads no plugins and keeps its `<base>`.
+ * approvals, members), so it is never framed, loads no plugins and keeps its `<base>`. RFC-0060
+ * §8: it registers no WebMCP tools either (`tools=()`, merged into any `Permissions-Policy` the
+ * assets already carry).
  */
 export const STUDIO_SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "content-security-policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
@@ -396,11 +408,14 @@ export const STUDIO_SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
   "strict-transport-security": "max-age=31536000",
+  "permissions-policy": STUDIO_TOOLS_POLICY,
 };
 
 function withStudioHeaders(res: Response): Response {
   const out = new Response(res.body, res);
+  const policy = withStudioToolsPolicy(out.headers.get("permissions-policy"));
   for (const [k, v] of Object.entries(STUDIO_SECURITY_HEADERS)) out.headers.set(k, v);
+  out.headers.set("permissions-policy", policy);
   return out;
 }
 
@@ -586,17 +601,17 @@ export function createAdminWorker(options: AdminWorkerOptions = {}) {
         agentKeys: auth.agentKeys,
         staff: auth.staff,
         signUp: auth.signUp,
+        passkeys: auth.passkeys,
         audit,
         oauthServer: auth.oauth,
-        // RFC-0011: emailed invites and reset links when `cloudhal deploy` bound a sender.
-        ...(mail ? { mail } : {}),
+        ...(mail ? { mail } : {}), // RFC-0011: emailed invites and reset links, with a sender
         defer: (task) => ctx.waitUntil(task),
         ...pinnedLinks(own), // #750: invites, reset and upload links at CLOUDHAL_BASE_URL
         // RFC-0020 §6, RFC-0058 §2–§3: build events as page-room frames; agents' presence touches.
         ...liveDeps(env),
         mcp: {
           stateKey: required(env, "MCP_STATE_KEY"),
-          audit,
+          audit: audit.withChannel("mcp"), // RFC-0061 §2; REST requests name their own
           skills,
           previewSecret: env.CLOUDHAL_PREVIEW_SECRET,
           approvals,

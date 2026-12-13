@@ -169,6 +169,11 @@ const OPERATIONS = `  cloudhal media import-urls [--dry-run] [--include-markdown
                                                           buckets, packs, bundles, bodies and media, as
                                                           CLOUDHAL_GC sets each phase (on|report|off);
                                                           --dry-run deletes nothing; prints every skip
+  cloudhal gc --move-bodies [--dry-run] [--site <id>] [--remote]
+                                                          copy the site's old global node bodies under
+                                                          its own key (RFC-0059 3a-B2); resumable,
+                                                          deletes nothing; prints copied, already
+                                                          there and missing
   cloudhal media placeholders [--remote] [--all] [--dry-run]
                                                           draw missing image placeholders in local Chrome
   cloudhal analytics status [--remote]                    site analytics: settings, daily totals, budget

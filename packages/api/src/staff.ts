@@ -231,6 +231,8 @@ export class StaffStore {
         params: [at, userId],
       }),
       ...providerRevocation(userId, undefined, at).map(unlessMember),
+      // RFC-0060 invariant 7: their passkeys go with the membership.
+      unlessMember({ sql: `DELETE FROM "passkey" WHERE "userId" = ?`, params: [userId] }),
     ]);
     return r?.changes === 1;
   }

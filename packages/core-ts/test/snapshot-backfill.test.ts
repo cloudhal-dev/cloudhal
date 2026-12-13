@@ -21,6 +21,7 @@ import {
   seedStarterSite,
   snapshotFormat,
 } from "../src/index.ts";
+import { headNodeBody } from "../src/node-bodies.ts";
 import type { TreeRef } from "../src/snapshot-tree.ts";
 import { copySite } from "../src/sync.ts";
 import { asUntreedRows, hasInlineNodes, withInlineNodes } from "./legacy-rows.ts";
@@ -64,7 +65,7 @@ function backfillSuite(name: string, open: () => Promise<SqlDriver>) {
       const snap = (await store.getSnapshot(id)) as SnapshotV1;
       const tree = (await store.snapshotRefs.treeRefs(id)) as TreeRef[];
       expect(tree.map(([i, kind, rev, hash]) => ({ id: i, kind, rev, hash }))).toEqual(snap.nodes);
-      for (const r of tree) expect(r[4]).toBe((await blobs.head(`nodes/${r[3]}.json`))?.size);
+      for (const r of tree) expect(r[4]).toBe((await headNodeBody(blobs, snap.siteId, r[3]))?.size);
     }
 
     it("converts newest first within the row budget, then resumes until done", async () => {
