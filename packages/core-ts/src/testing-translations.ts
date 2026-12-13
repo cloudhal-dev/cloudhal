@@ -5,7 +5,7 @@
  */
 import type { Actor, Page, Site, Term, Translation } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
-import { dropAllTables } from "@cloudhal/storage/testing";
+import { createTableReset } from "@cloudhal/storage/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedStarterSite } from "./seed.ts";
 import { SiteGraphStore } from "./store.ts";
@@ -27,11 +27,12 @@ export function translationsSuite(
     let site: Site;
     let original: Page;
 
+    // #814: one migration run per backend, then a one-batch reset between tests.
+    const reset = createTableReset();
     beforeEach(async () => {
       ({ sql, blobs } = await factory.create());
-      await dropAllTables(sql);
       store = new SiteGraphStore({ sql, blobs });
-      await store.init();
+      await reset(sql, () => store.init());
       site = await seedStarterSite(store, { name: "Diller", slug: "diller" });
       site = await store.updateSite({ ...site, locales: ["en", "es", "de"] });
       ({ page: original, site } = await store.createPage(site, {

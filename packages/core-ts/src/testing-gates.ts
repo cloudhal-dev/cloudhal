@@ -5,7 +5,7 @@
  */
 import type { Actor, ContentEntry, Site } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
-import { dropAllTables } from "@cloudhal/storage/testing";
+import { createTableReset } from "@cloudhal/storage/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { GATES_ENFORCED, type GateSupport } from "./availability.ts";
 import { canonicalJson, nodeHash } from "./hash.ts";
@@ -42,12 +42,13 @@ export function gatesSuite(
     let site: Site;
     let news: string;
 
+    // #814: one migration run per backend, then a one-batch reset between tests.
+    const reset = createTableReset();
     beforeEach(async () => {
       ({ sql, blobs } = await factory.create());
-      await dropAllTables(sql);
       now = T0;
       store = open(GATES_ENFORCED);
-      await store.init();
+      await reset(sql, () => store.init());
       site = await seedStarterSite(store, { name: "Gates", slug: "gates" });
       news = (await store.getTermBySlug(site.id, "category", "news"))?.id as string;
     });

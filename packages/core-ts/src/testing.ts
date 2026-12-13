@@ -2,7 +2,7 @@
 import type { Actor, Page, Site } from "@cloudhal/core-contracts";
 import { ContractValidationError } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
-import { dropAllTables } from "@cloudhal/storage/testing";
+import { createTableReset } from "@cloudhal/storage/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { GATES_ENFORCED } from "./availability.ts";
 import { ConflictError, UniqueConstraintError } from "./errors.ts";
@@ -69,9 +69,10 @@ export function describeSiteGraphStore(
     let blobs: BlobStore;
     let tick = 0;
 
+    // #814: one migration run per backend, then a one-batch reset between tests.
+    const reset = createTableReset();
     beforeEach(async () => {
       ({ sql, blobs } = await factory.create());
-      await dropAllTables(sql);
       tick = 0;
       store = new SiteGraphStore({
         sql,
@@ -80,7 +81,7 @@ export function describeSiteGraphStore(
         // Node: the renderer and the writer are one process (RFC-0042's expiry needs it).
         gates: GATES_ENFORCED,
       });
-      await store.init();
+      await reset(sql, () => store.init());
     });
 
     afterAll(async () => {

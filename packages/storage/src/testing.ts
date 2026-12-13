@@ -333,23 +333,31 @@ export type TableReset = (driver: SqlDriver, init: () => Promise<void>) => Promi
  * one atomic batch, keeping the schema and `_migrations`, so `init` is two queries instead of every
  * migration. On Miniflare D1 each round trip costs ~10 ms: drop + migrate is ~1 s per test and times
  * tests out on a loaded machine. FTS5 shadow tables are left to their virtual table. D1 refuses
- * `sqlite_sequence`, so AUTOINCREMENT counters keep counting across tests.
+ * `sqlite_sequence`, so AUTOINCREMENT counters keep counting across tests. When the cheap reset
+ * fails (no schema yet on a database opened per test, or a test changed the schema), the full one
+ * runs again.
  */
 export function createTableReset(): TableReset {
   let seeded: { tables: string[]; rows: SqlStatement[] } | undefined;
-  return async (driver, init) => {
-    if (!seeded) {
-      await dropAllTables(driver);
-      await init();
-      seeded = await captureSeed(driver);
-      return;
-    }
-    await driver.batch([
-      { sql: "PRAGMA defer_foreign_keys = ON" },
-      ...seeded.tables.map((t) => ({ sql: `DELETE FROM "${t}"` })),
-      ...seeded.rows,
-    ]);
+  const full = async (driver: SqlDriver, init: () => Promise<void>) => {
+    await dropAllTables(driver);
     await init();
+    seeded = await captureSeed(driver);
+  };
+  return async (driver, init) => {
+    if (!seeded) return full(driver, init);
+    try {
+      await driver.batch([
+        { sql: "PRAGMA defer_foreign_keys = ON" },
+        ...seeded.tables.map((t) => ({ sql: `DELETE FROM "${t}"` })),
+        ...seeded.rows,
+      ]);
+      await init();
+    } catch {
+      // A fresh database (a factory that opens one per test), or a test that changed the schema:
+      // the cheap reset does not fit, so take the full one (#814).
+      await full(driver, init);
+    }
   };
 }
 
