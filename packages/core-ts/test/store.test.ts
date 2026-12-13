@@ -1,6 +1,6 @@
 /**
  * The store's suites on better-sqlite3. The Miniflare backends run the same suites in
- * `store-d1-*.test.ts` and `store-do-*.test.ts`, split so Vitest runs them in parallel (#814).
+ * `store-d1-*.test.ts` (and `store-d1-suites-*`) and `store-do-*.test.ts`, split so Vitest runs them in parallel (#814).
  */
 import { describeSiteGraphStore } from "../src/testing.ts";
 import { correctionsSuite } from "../src/testing-corrections.ts";
