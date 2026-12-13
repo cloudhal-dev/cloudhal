@@ -5,7 +5,7 @@
  */
 import type { Actor, Page, Site, Term, Translation } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
-import { createTableReset } from "@cloudhal/storage/testing";
+import { createSeededReset } from "@cloudhal/storage/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedStarterSite } from "./seed.ts";
 import { SiteGraphStore } from "./store.ts";
@@ -27,24 +27,31 @@ export function translationsSuite(
     let site: Site;
     let original: Page;
 
-    // #814: one migration run per backend, then a one-batch reset between tests.
-    const reset = createTableReset();
+    // #814, #821: one migration run and one seed per backend, then a one-batch restore per test.
+    const reset = createSeededReset<{ site: Site; original: Page }>();
     beforeEach(async () => {
       ({ sql, blobs } = await factory.create());
       store = new SiteGraphStore({ sql, blobs });
-      await reset(sql, () => store.init());
-      site = await seedStarterSite(store, { name: "Diller", slug: "diller" });
-      site = await store.updateSite({ ...site, locales: ["en", "es", "de"] });
-      ({ page: original, site } = await store.createPage(site, {
-        id: "page_01HZX8K3QORG",
-        siteId: site.id,
-        path: "/launch",
-        title: "Launch",
-        locale: "en",
-        status: "published",
-        sections: [{ id: "sec_01HZX8K3QHRO", kind: "hero", heading: "Ship it" }],
-        translation: { group: "page_01HZX8K3QORG", method: "original" },
-      }));
+      ({ site, original } = await reset(
+        sql,
+        blobs,
+        () => store.init(),
+        async () => {
+          let site = await seedStarterSite(store, { name: "Diller", slug: "diller" });
+          site = await store.updateSite({ ...site, locales: ["en", "es", "de"] });
+          const created = await store.createPage(site, {
+            id: "page_01HZX8K3QORG",
+            siteId: site.id,
+            path: "/launch",
+            title: "Launch",
+            locale: "en",
+            status: "published",
+            sections: [{ id: "sec_01HZX8K3QHRO", kind: "hero", heading: "Ship it" }],
+            translation: { group: "page_01HZX8K3QORG", method: "original" },
+          });
+          return { site: created.site, original: created.page };
+        },
+      ));
     });
 
     afterAll(async () => {

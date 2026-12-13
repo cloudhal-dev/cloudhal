@@ -5,7 +5,7 @@
  */
 import type { Actor, ContentEntry, Correction, Site } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
-import { createTableReset } from "@cloudhal/storage/testing";
+import { createSeededReset } from "@cloudhal/storage/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { latestCorrection } from "./corrections.ts";
 import { seedStarterSite } from "./seed.ts";
@@ -27,16 +27,23 @@ export function correctionsSuite(
     let site: Site;
     let story: ContentEntry;
 
-    // #814: one migration run per backend, then a one-batch reset between tests.
-    const reset = createTableReset();
+    // #814, #821: one migration run and one seed per backend, then a one-batch restore per test.
+    const reset = createSeededReset<{ site: Site; story: ContentEntry }>();
     beforeEach(async () => {
       const opened = await factory.create();
       sql = opened.sql;
       now = T0;
       store = new SiteGraphStore({ sql, blobs: opened.blobs, now: () => new Date(now) });
-      await reset(sql, () => store.init());
-      site = await seedStarterSite(store, { name: "Corrections", slug: "corrections" });
-      story = (await store.listContentEntries(site.id, "posts"))[0] as ContentEntry;
+      ({ site, story } = await reset(
+        sql,
+        opened.blobs,
+        () => store.init(),
+        async () => {
+          const site = await seedStarterSite(store, { name: "Corrections", slug: "corrections" });
+          const story = (await store.listContentEntries(site.id, "posts"))[0] as ContentEntry;
+          return { site, story };
+        },
+      ));
     });
 
     afterAll(async () => {

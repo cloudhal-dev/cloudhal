@@ -6,7 +6,7 @@
  */
 import type { Actor, ContentEntry, Page, Site, Taxonomy, Term } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
-import { createTableReset } from "@cloudhal/storage/testing";
+import { createSeededReset } from "@cloudhal/storage/testing";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GATES_ENFORCED } from "./availability.ts";
 import type { SearchResults, SearchRow } from "./search-common.ts";
@@ -43,19 +43,26 @@ export function searchKindsSuite(
         ...(search ? { search, onHookError: () => {} } : {}),
       });
 
-    // #814: one migration run per backend, then a one-batch reset between tests.
-    const reset = createTableReset();
+    // #814, #821: one migration run and one seed per backend, then a one-batch restore per test.
+    const reset = createSeededReset<{ site: Site; category: Taxonomy; author: Taxonomy }>();
     beforeEach(async () => {
       const opened = await factory.create();
       sql = opened.sql;
       blobs = opened.blobs;
       now = T0;
       store = open();
-      await reset(sql, () => store.init());
-      site = await seedStarterSite(store, { name: "Kinds", slug: "kinds" });
-      const taxonomies = await store.listTaxonomies(site.id);
-      category = taxonomies.find((t) => t.key === "category") as Taxonomy;
-      author = taxonomies.find((t) => t.key === "author") as Taxonomy;
+      ({ site, category, author } = await reset(
+        sql,
+        blobs,
+        () => store.init(),
+        async () => {
+          const site = await seedStarterSite(store, { name: "Kinds", slug: "kinds" });
+          const taxonomies = await store.listTaxonomies(site.id);
+          const category = taxonomies.find((t) => t.key === "category") as Taxonomy;
+          const author = taxonomies.find((t) => t.key === "author") as Taxonomy;
+          return { site, category, author };
+        },
+      ));
     });
 
     afterAll(async () => {

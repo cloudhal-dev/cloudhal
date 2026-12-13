@@ -15,7 +15,7 @@ import type {
 import { isValid } from "@cloudhal/core-contracts";
 import { TICK_BUDGETS } from "@cloudhal/schedules";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
-import { createTableReset } from "@cloudhal/storage/testing";
+import { createSeededReset } from "@cloudhal/storage/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { CachePurgePlan } from "./cache-purge.ts";
 import { ScheduledLockedError } from "./errors.ts";
@@ -51,8 +51,8 @@ export function releasesSuite(
     let category: string;
     const logs: string[] = [];
 
-    // #814: one migration run per backend, then a one-batch reset between tests.
-    const reset = createTableReset();
+    // #814, #821: one migration run and one seed per backend, then a one-batch restore per test.
+    const reset = createSeededReset<{ site: Site; news: string; category: string }>();
     beforeEach(async () => {
       ({ sql, blobs } = await factory.create());
       now = T0;
@@ -60,12 +60,19 @@ export function releasesSuite(
       // RFC-0045: references are enabled here (refused in production) for the purge re-plan case
       const fieldTypes = { supported: () => true };
       store = new SiteGraphStore({ sql, blobs, now: () => new Date(now), fieldTypes });
-      await reset(sql, () => store.init());
-      site = await seedStarterSite(store, { name: "Releases", slug: "releases" });
-      news = (await store.getTermBySlug(site.id, "category", "news"))?.id as string;
-      category = (await store.getTaxonomyByKey(site.id, "category"))?.id as string;
       svc = new ReleaseService({ graph: store, now: () => new Date(now) });
-      await publishSite();
+      ({ site, news, category } = await reset(
+        sql,
+        blobs,
+        () => store.init(),
+        async () => {
+          site = await seedStarterSite(store, { name: "Releases", slug: "releases" });
+          const news = (await store.getTermBySlug(site.id, "category", "news"))?.id as string;
+          const category = (await store.getTaxonomyByKey(site.id, "category"))?.id as string;
+          await publishSite();
+          return { site, news, category };
+        },
+      ));
     });
 
     afterAll(async () => {
