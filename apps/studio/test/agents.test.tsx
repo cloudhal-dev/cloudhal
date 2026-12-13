@@ -1,11 +1,21 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActivityDetailDialog } from "../src/components/ActivityDetailDialog.tsx";
+import { ActivityRow } from "../src/components/ActivityRow.tsx";
 import { Decision, ToolCell } from "../src/components/Audit.tsx";
 import { CreateAgentKeyDialog } from "../src/components/CreateAgentKeyDialog.tsx";
 import { I18nProvider, type Locale } from "../src/i18n/index.tsx";
+import { useActivity } from "../src/routes/ActivityPage.tsx";
 
 function wrap(children: ReactNode, locale: Locale = "en") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -286,5 +296,85 @@ describe("ActivityDetailDialog", () => {
       "href",
       "/sites/site_1/snapshots?diff=snap_1",
     );
+  });
+});
+
+describe("audit channel (RFC-0061 §5)", () => {
+  const event = {
+    id: 9,
+    at: "2026-12-13T10:00:00Z",
+    actor: { kind: "human" as const, id: "user_ada000001", name: "Ada" },
+    tool: "update_page",
+    decision: "allow" as const,
+    outcome: "ok" as const,
+  };
+
+  it("names a Studio session in the detail dialog and says who can hold one", async () => {
+    render(
+      wrap(<ActivityDetailDialog onOpenChange={() => {}} row={{ ...event, channel: "studio" }} />),
+    );
+    const channel = await screen.findByTestId("activity-channel");
+    expect(channel).toHaveTextContent("Studio session");
+    expect(channel).toHaveTextContent(
+      "A Studio session can be held by a person or by software using their browser.",
+    );
+  });
+
+  it("labels the other channels plainly, and older rows as not recorded", async () => {
+    render(
+      wrap(<ActivityDetailDialog onOpenChange={() => {}} row={{ ...event, channel: "mcp" }} />),
+    );
+    const channel = await screen.findByTestId("activity-channel");
+    expect(channel).toHaveTextContent("MCP");
+    expect(channel).not.toHaveTextContent("software");
+    cleanup();
+    render(wrap(<ActivityDetailDialog onOpenChange={() => {}} row={event} />, "tr"));
+    expect(await screen.findByTestId("activity-channel")).toHaveTextContent("Kaydedilmemiş");
+  });
+
+  it("shows each row's channel in its own column, never as a badge", async () => {
+    render(
+      wrap(
+        <table>
+          <tbody>
+            <ActivityRow
+              row={{ ...event, channel: "cli" }}
+              siteId="site_1"
+              staffRole={undefined}
+              onSelect={() => {}}
+            />
+            <ActivityRow
+              row={{ ...event, id: 8 }}
+              siteId="site_1"
+              staffRole={undefined}
+              onSelect={() => {}}
+            />
+          </tbody>
+        </table>,
+      ),
+    );
+    const cells = document.querySelectorAll("[data-channel]");
+    expect([...cells].map((c) => [c.getAttribute("data-channel"), c.textContent])).toEqual([
+      ["cli", "CLI"],
+      ["none", "Not recorded"],
+    ]);
+    // Plain text: the cell holds the label and nothing else (no badge, icon or colour).
+    expect(cells[0]?.children).toHaveLength(1);
+  });
+
+  it("asks the server for the chosen channel, so older rows of it are found", async () => {
+    const fetch = vi.fn(
+      async (_url: string) =>
+        new Response(JSON.stringify({ items: [], nextBefore: null }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const { result } = renderHook(() => useActivity("site_1", 50, "schedule"), {
+      wrapper: ({ children }) => wrap(children),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetch.mock.calls[0]?.[0]).toBe("/api/sites/site_1/activity?limit=50&channel=schedule");
   });
 });

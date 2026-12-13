@@ -1,5 +1,5 @@
 /** Agents: the audit trail, agent keys and modes, skills, and where agents reach MCP. */
-import type { Actor } from "@cloudhal/core-contracts";
+import type { Actor, AuditChannel } from "@cloudhal/core-contracts";
 import { json, listOf, query, request } from "./http.ts";
 import type { Role } from "./team.ts";
 
@@ -28,6 +28,8 @@ export interface AuditRow {
    * the elevation ended; `mode` is then the elevated one.
    */
   elevation?: AuditElevation;
+  /** How the call came in (RFC-0061): Studio, REST API, MCP, a schedule or the CLI; absent on older rows. */
+  channel?: AuditChannel;
 }
 
 /** How an audit row records a time-boxed elevation (ADR-0016). */
@@ -79,6 +81,14 @@ export interface AutoCheck {
 }
 export type AuditDecision = AuditRow["decision"];
 export type AuditOutcome = NonNullable<AuditRow["outcome"]>;
+
+/** Paging of the audit trail, and RFC-0061 §4's server-side channel filter. */
+export interface ActivityQuery {
+  limit?: number;
+  before?: number | null;
+  /** Only the rows that came in through this channel (the server checks the value). */
+  channel?: AuditChannel | undefined;
+}
 
 export interface ActivityPage {
   items: AuditRow[];
@@ -239,21 +249,23 @@ export const agentsApi = {
   },
   activity: {
     /** The site's audit trail, newest first; pass `nextBefore` back as `before` for older rows. */
-    list: (
-      siteId: string,
-      options: { limit?: number; before?: number | null; actorId?: string } = {},
-    ) =>
+    list: (siteId: string, options: ActivityQuery & { actorId?: string } = {}) =>
       request<ActivityPage>(
         `/api/sites/${siteId}/activity${query({
           limit: options.limit,
           before: options.before,
           actorId: options.actorId,
+          channel: options.channel,
         })}`,
       ),
     /** Deployment events (members, invites, keys; no site), newest first. `audit:read` (Editor+). */
-    deployment: (options: { limit?: number; before?: number | null } = {}) =>
+    deployment: (options: ActivityQuery = {}) =>
       request<ActivityPage>(
-        `/api/activity${query({ limit: options.limit, before: options.before })}`,
+        `/api/activity${query({
+          limit: options.limit,
+          before: options.before,
+          channel: options.channel,
+        })}`,
       ),
   },
   agentKeys: {
