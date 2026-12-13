@@ -45,7 +45,7 @@ import { casBatch } from "./cas-settle.ts";
 import { gcConflict } from "./errors.ts";
 import { nodeHash } from "./hash.ts";
 import { ID_PREFIX } from "./ids.ts";
-import { readNodeJson } from "./node-bodies.ts";
+import { putNodeBody, readNodeJson } from "./node-bodies.ts";
 import { casUpdateStatement } from "./node-sql.ts";
 import { releaseSnapshotStatements } from "./release-tree.ts";
 import { baseRefs, latestSnapshotId } from "./snapshot-tree-write.ts";
@@ -219,11 +219,8 @@ export async function publishRelease(
     if (!live) {
       // A site that was never published: the new snapshot carries the current site node.
       const siteRef: NodeRef = { id: site.id, kind: "site", rev: site.rev, hash: row.hash };
-      const key = `nodes/${row.hash}.json`;
-      if (!(await ctx.blobs.head(key)))
-        await ctx.blobs.put(key, new TextEncoder().encode(row.body), {
-          contentType: "application/json",
-        });
+      // RFC-0059 3a-B2: under the site key; the snapshot's batch guards it (`release-tree.ts`).
+      await putNodeBody(ctx.blobs, siteId, row.hash, row.body);
       nodes = [...nodes.filter((n) => n.kind !== "site"), siteRef].sort(byId);
     }
 

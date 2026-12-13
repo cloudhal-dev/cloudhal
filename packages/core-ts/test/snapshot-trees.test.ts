@@ -11,7 +11,7 @@ import { D1Driver } from "@cloudhal/storage/d1";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { createMiniflareD1 } from "@cloudhal/storage/testing";
 import { afterAll, describe, expect, it } from "vitest";
-import { SiteGraphStore, seedStarterSite } from "../src/index.ts";
+import { headNodeBody, SiteGraphStore, seedStarterSite } from "../src/index.ts";
 import {
   buildTree,
   idKey,
@@ -127,7 +127,7 @@ function treesSuite(name: string, open: () => Promise<SqlDriver>) {
         expect(row.node_count).toBe(snap.nodes.length);
         let total = 0;
         for (const r of tree) {
-          const head = await blobs.head(`nodes/${r[3]}.json`);
+          const head = await headNodeBody(blobs, snap.siteId, r[3]);
           expect(r[4]).toBe(head?.size);
           total += r[4];
         }

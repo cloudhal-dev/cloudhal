@@ -9,6 +9,7 @@ import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../src/hash.ts";
 import { SiteGraphStore, seedStarterSite } from "../src/index.ts";
+import { headNodeBody } from "../src/node-bodies.ts";
 import type { TreeRef } from "../src/snapshot-tree.ts";
 import {
   bundleRecords,
@@ -85,7 +86,7 @@ async function expectTreesMatchBodies(
     const nodes = (await src.store.getSnapshot(row.id as string))?.nodes;
     const tree = (await dst.store.snapshotRefs.treeRefs(row.id as string)) as TreeRef[];
     expect(tree.map(([id, kind, rev, hash]) => ({ id, kind, rev, hash }))).toEqual(nodes);
-    for (const r of tree) expect(r[4]).toBe((await dst.blobs.head(`nodes/${r[3]}.json`))?.size);
+    for (const r of tree) expect(r[4]).toBe((await headNodeBody(dst.blobs, siteId, r[3]))?.size);
   }
 }
 

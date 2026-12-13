@@ -60,7 +60,9 @@
  *   attached to this installation (RFC-0034 §4), see `admin/site-workers.ts`
  * - `GET  /api/admin/gc[?siteId]` → the retention sweep's state and last report per site, and
  *   `POST /api/admin/gc` ← {siteId?, dryRun?} → 202 {siteId, more, report}: one sweep run
- *   (RFC-0059 3a-C, `cloudhal gc --remote`), see `admin/gc.ts`
+ *   (RFC-0059 3a-C, `cloudhal gc --remote`), see `admin/gc.ts`; `POST /api/admin/gc/move-bodies`
+ *   copies a site's old global bodies under its key (RFC-0059 3a-B2, `cloudhal gc --move-bodies
+ *   --remote`)
  * - The bundle import refuses while the site has open releases (409 `schedules_pending`, their
  *   pins would point into a replaced graph) unless `?cancelSchedules=1` cancels them first
  *   (`cloudhal push --cancel-schedules`).

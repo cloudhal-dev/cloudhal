@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { mediaBlobKey } from "../src/assets.ts";
 import { ConflictError } from "../src/errors.ts";
 import { PNG_1X1 } from "../src/media/fixtures.ts";
+import { nodeBodyKey } from "../src/node-bodies.ts";
 import { seedStarterSite } from "../src/seed.ts";
 import { SiteGraphStore } from "../src/store.ts";
 import { exportSite, importSite, planImport, restoreBundle } from "../src/sync.ts";
@@ -192,7 +193,7 @@ describe("restoreBundle", () => {
     const b = await p.store.createSnapshot(site.id, { actor, reason: "manual" });
     const ref = b.nodes.find((n) => n.kind === "page");
     if (!ref) throw new Error("no page ref");
-    await p.blobs.delete(`nodes/${ref.hash}.json`);
+    await p.blobs.delete(nodeBodyKey(site.id, ref.hash));
     const before = await counts(p);
     await expect(restoreBundle(p, b)).rejects.toThrow(
       `snapshot ${b.id} references a missing blob ${ref.hash}`,

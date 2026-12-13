@@ -4,6 +4,7 @@ import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
 import { mediaBlobKey } from "../src/assets.ts";
 import { PNG_1X1 } from "../src/media/fixtures.ts";
+import { nodeBodyKey } from "../src/node-bodies.ts";
 import { seedStarterSite } from "../src/seed.ts";
 import { SiteGraphStore } from "../src/store.ts";
 import { copySite, exportSite, importSite, SyncConflictError } from "../src/sync.ts";
@@ -82,7 +83,7 @@ describe("copySite", () => {
     await expect(copySite(src, dst, "site_missing00001")).rejects.toThrow(/no site/);
     const site = await seedStarterSite(src.store, { name: "Sync", slug: "sync" });
     const snap = await src.store.createSnapshot(site.id, { actor, reason: "manual" });
-    await src.blobs.delete(`nodes/${snap.nodes[0]?.hash}.json`);
+    await src.blobs.delete(nodeBodyKey(site.id, snap.nodes[0]?.hash ?? ""));
     await expect(copySite(src, dst, site.id)).rejects.toThrow(/missing/);
     expect(await dst.store.getSite(site.id)).toBeUndefined();
   });

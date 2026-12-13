@@ -17,7 +17,7 @@ import { canonicalJson, sha256Hex } from "./hash.ts";
 import { checkHosts, hostStatements, hostsOf, type SiteHost } from "./hosts.ts";
 import { importListStatements } from "./list-values/site-plan.ts";
 import { refsRebuild } from "./media/refs-rebuild.ts";
-import { headNodeBody, readNodeBody } from "./node-bodies.ts";
+import { headNodeBody, nodeBodyKey, readNodeBody } from "./node-bodies.ts";
 import {
   type FieldTypeSupport,
   REFERENCE_LISTINGS_VERSION,
@@ -169,9 +169,10 @@ async function mediaOnTarget(
 }
 
 /**
- * The node bodies the target lacks, each verified against its content hash and validated as the
- * node of every snapshot ref to it (`assertNodeBody`, invariant 2). A body the target holds is
- * its own and is neither read from the bundle nor written.
+ * The node bodies the target's site key lacks, each verified against its content hash and
+ * validated as the node of every snapshot ref to it (`assertNodeBody`, invariant 2). A body the
+ * site key holds is the target's own and is neither read from the bundle nor written; one held
+ * only under the old global key is written again under the site key (RFC-0059 3a-B2, #766).
  */
 async function bodiesToWrite(
   to: StoragePair,
@@ -189,7 +190,8 @@ async function bodiesToWrite(
   const out: VerifiedBody[] = [];
   for (const [hash, text] of Object.entries(bundle.blobs).sort(([a], [b]) => a.localeCompare(b))) {
     if (!HASH.test(hash)) throw new Error(`invalid blob hash ${hash}`);
-    if (await to.blobs.head(`nodes/${hash}.json`)) continue;
+    // RFC-0059 3a-B2: held means under the site key; a global-only body is verified and written.
+    if (await to.blobs.head(nodeBodyKey(bundle.siteId, hash))) continue;
     let body: unknown;
     try {
       body = JSON.parse(text);

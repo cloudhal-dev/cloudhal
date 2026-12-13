@@ -155,7 +155,9 @@ export function gcReleaseSuite(ctx: SuiteContext): void {
         now: new Date(now),
       });
       expect(r.report?.steps.bodies).toMatchObject({ candidates: 1, deleted: 1 });
-      expect(await ctx.blobs().head(key)).toBeFalsy();
+      // Since 3a-B2 pinning wrote the target again under the site key after the delete (its `head`
+      // missed); the apply that names it is refused below all the same, while the row is `deleting`.
+      expect(await ctx.blobs().head(key)).toBeTruthy();
       // The apply hit the guard: nothing published, the run kept for a retry.
       expect(await published(site.id)).toBe(live);
       const release = await sql().get<{ state: string }>(

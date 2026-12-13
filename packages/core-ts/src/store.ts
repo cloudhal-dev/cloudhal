@@ -940,8 +940,8 @@ export class SiteGraphStore {
   }
 
   /**
-   * Records an immutable snapshot of the site: node refs with content hashes, node bodies copied to
-   * the blob store under `nodes/<hash>.json`, summary relative to the previous snapshot.
+   * Records an immutable snapshot of the site: node refs with content hashes, new bodies copied to
+   * the blob store under `nodes/<siteId>/<hash>.json`, summary relative to the previous snapshot.
    */
   async createSnapshot(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
     return this.#snapshots.create(siteId, input).catch(gcConflict(siteId)); // RFC-0059 3a-C

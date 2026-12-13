@@ -12,7 +12,7 @@ import {
 } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
-import { SiteGraphStore, seedStarterSite } from "../src/index.ts";
+import { readNodeBody, SiteGraphStore, seedStarterSite } from "../src/index.ts";
 import { PNG_1X1 } from "../src/media/fixtures.ts";
 import { IDS_PER_READ } from "../src/store/snapshot-rows.ts";
 
@@ -111,9 +111,9 @@ describe("createSnapshot reads (#640)", () => {
     const before = await expectedRefs(sql, site.id);
     expect(first.nodes).toEqual(before.map(({ id, kind, rev, hash }) => ({ id, kind, rev, hash })));
     for (const r of before)
-      expect(new TextDecoder().decode((await blobs.get(`nodes/${r.hash}.json`)) ?? undefined)).toBe(
-        r.body,
-      );
+      expect(
+        new TextDecoder().decode((await readNodeBody(blobs, site.id, r.hash)) ?? undefined),
+      ).toBe(r.body);
 
     const changed = await touch(store, site.id, "Edited");
     sql.on = true;
@@ -126,7 +126,7 @@ describe("createSnapshot reads (#640)", () => {
     expect(second.summary).toEqual({ added: 0, changed: 1, removed: 0 });
     const ref = second.nodes.find((n) => n.id === changed.id);
     expect(
-      new TextDecoder().decode((await blobs.get(`nodes/${ref?.hash}.json`)) ?? undefined),
+      new TextDecoder().decode((await readNodeBody(blobs, site.id, ref?.hash ?? "")) ?? undefined),
     ).toBe(after.find((r) => r.id === changed.id)?.body);
     // One changed body (~10 KB) and the site row, not the ~1 MB of bodies the site holds.
     const siteBytes = after.reduce((n, r) => n + r.body.length, 0);
@@ -156,7 +156,7 @@ describe("createSnapshot reads (#640)", () => {
     const ref = snap.nodes.find((n) => n.id === changed.id);
     expect(ref?.hash).toBe(row?.hash);
     expect(
-      new TextDecoder().decode((await blobs.get(`nodes/${ref?.hash}.json`)) ?? undefined),
+      new TextDecoder().decode((await readNodeBody(blobs, site.id, ref?.hash ?? "")) ?? undefined),
     ).toBe(row?.body);
   });
 

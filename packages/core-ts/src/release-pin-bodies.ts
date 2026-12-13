@@ -1,0 +1,45 @@
+/**
+ * RFC-0008 §6.1 step 4: a release's target bodies are written when it is pinned, so the run reads
+ * none. Split from `releases.ts`.
+ *
+ * Since RFC-0059 3a-B2 (#766) they go under the site key (`nodes/<siteId>/<hash>.json`), and the
+ * existence check looks there only: a target held only under the old global key is written again.
+ * The cap stays `head`-gated: a body the site key already holds costs one `head` and no write;
+ * every write counts, and past `max` writes the call is refused (`too_many_items`, Workers Free's
+ * subrequests), so the caller adds the rest with `addItems`. A pinned target is the working copy's
+ * version, a root of the sweep's body step, so nothing collects it while it is pinned.
+ */
+import { type NodeVersion, type PinnedItem, ScheduleError } from "@cloudhal/schedules";
+import type { BlobStore } from "@cloudhal/storage";
+import { nodeBodyKey } from "./node-bodies.ts";
+
+export interface PinnedBodiesInput {
+  readonly blobs: BlobStore;
+  readonly siteId: string;
+  readonly pinned: readonly PinnedItem[];
+  /** Writes one call may make. */
+  readonly max: number;
+  /** A target's body text (the working copy's row). */
+  readonly bodyOf: (ref: NodeVersion) => Promise<string>;
+}
+
+/** Writes the `set` targets' bodies the site key lacks; the number written. */
+export async function writePinnedBodies(input: PinnedBodiesInput): Promise<number> {
+  const { blobs, siteId, max } = input;
+  let written = 0;
+  for (const p of input.pinned) {
+    if (p.item.kind !== "set") continue;
+    const key = nodeBodyKey(siteId, p.item.target.hash);
+    if (await blobs.head(key)) continue;
+    if (++written > max)
+      throw new ScheduleError(
+        "too_many_items",
+        `at most ${max} new versions per call: add the rest with addItems`,
+      );
+    const ref: NodeVersion = { id: p.item.nodeId, kind: p.item.nodeKind, ...p.item.target };
+    await blobs.put(key, new TextEncoder().encode(await input.bodyOf(ref)), {
+      contentType: "application/json",
+    });
+  }
+  return written;
+}

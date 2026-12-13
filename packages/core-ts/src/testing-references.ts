@@ -20,6 +20,7 @@ import { loadEntries, rewritePass } from "./fields-operations/rewrite.ts";
 import { operationContext } from "./fields-operations/types.ts";
 import { canonicalJson, nodeHash } from "./hash.ts";
 import { PNG_1X1 } from "./media/fixtures.ts";
+import { globalBodyKey, nodeBodyKey } from "./node-bodies.ts";
 import { editionReferences } from "./references/editions.ts";
 import { SiteGraphStore } from "./store.ts";
 import { exportSite, importSite } from "./sync.ts";
@@ -430,6 +431,15 @@ export function referencesSuite(ctx: SuiteContext): void {
           r.kind === "site" ? { ...r, hash: heldSite.hash } : r,
         );
         bundle.snapshots.push({ ...row, id: forged.id, body: canonicalJson(forged) });
+        // Since RFC-0059 3a-B2 the capable site's body is under its own key, out of plain's reach.
+        await expect(
+          importSite(storage(), bundle, { mode: "replace", fieldTypes: only }),
+        ).rejects.toThrow(`references a missing blob ${heldSite.hash}`);
+        // A body written before B2 sits under the shared global key: the gate refuses it.
+        const blobs = storage().blobs;
+        const key = nodeBodyKey(capable.id, heldSite.hash);
+        await blobs.put(globalBodyKey(heldSite.hash), (await blobs.get(key)) as Uint8Array);
+        await blobs.delete(key);
         expect(
           await code(importSite(storage(), bundle, { mode: "replace", fieldTypes: only })),
         ).toBe("fields_unsupported");

@@ -10,6 +10,7 @@ import { bucketBlobStatements } from "./bucket-blobs.ts";
 import { backfillBucketBlobs } from "./bucket-blobs-backfill.ts";
 import { releaseBucketBlobs } from "./bucket-blobs-release.ts";
 import { makePng } from "./media/fixtures.ts";
+import { nodeBodyKey } from "./node-bodies.ts";
 import { ReleaseService, runScheduledTick } from "./releases.ts";
 import { seedStarterSite } from "./seed.ts";
 import { deleteSiteData } from "./site-delete.ts";
@@ -192,7 +193,7 @@ export function bucketBlobsSuite(ctx: SuiteContext): void {
       await store.deleteAsset(gone);
       await store.deleteAsset(lost);
       const lostRef = snap.nodes.find((n) => n.id === lost.id);
-      await ctx.blobs().delete(`nodes/${lostRef?.hash}.json`);
+      await ctx.blobs().delete(nodeBodyKey(site.id, lostRef?.hash ?? ""));
       await sql().run("DELETE FROM bucket_blobs WHERE site_id = ?", [site.id]);
       await sql().run("UPDATE snapshot_buckets SET blobs = NULL WHERE site_id = ?", [site.id]);
       const total = (await unrecorded(site.id)) as number;
@@ -252,7 +253,7 @@ WHERE b.site_id = ? AND json_extract(r.value, '$[1]') = 'asset'`,
         [site.id],
       );
       expect(hashes.length).toBe(3);
-      for (const { h } of hashes) await ctx.blobs().delete(`nodes/${h}.json`);
+      for (const { h } of hashes) await ctx.blobs().delete(nodeBodyKey(site.id, h));
       await sql().run("DELETE FROM bucket_blobs WHERE site_id = ?", [site.id]);
       await sql().run("UPDATE snapshot_buckets SET blobs = NULL WHERE site_id = ?", [site.id]);
       for (let run = 0; run < 10 && (await unrecorded(site.id)) !== 0; run++)
