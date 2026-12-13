@@ -1,5 +1,33 @@
 # @cloudhal/agent-runtime
 
+## 0.17.0
+
+### Minor Changes
+
+- 7deb121: The activity routes filter by audit channel (RFC-0061 phase 2, ADR-0062).
+  
+  - **Index:** migration `0048_audit_channel` adds `audit_channel ON audit (site_id, channel, id) WHERE channel IS NOT NULL`. It is numbered below `0049` and `0051` but still applies to databases that already have them, because the migrator applies every migration name not yet recorded.
+  - **Filter:** `GET /api/sites/:siteId/activity` and `GET /api/activity` take `channel=studio|rest|mcp|schedule|cli`. Any other value is a 400. `audit:read` and the own-rows rule are unchanged: without `audit:read`, the channel narrows a person's own rows and never widens them.
+  - **Runtime:** `@cloudhal/agent-runtime` exports `isAuditChannel`, plus `auditListQuery` and `AuditListFilter`, the SELECT that `AuditLog.list` runs.
+
+### Patch Changes
+
+- adf4ea9: Every audit row that current code writes now names its channel (RFC-0061 phase 1, ADR-0062). The channel is a contract: `AuditChannel` in `common.schema.json`, emitted in TypeScript and Rust; `AUDIT_CHANNELS` in `@cloudhal/agent-runtime` takes its type from it.
+  
+  - **The scheduler:** its own `release.publish` row records `schedule`.
+  - **No principal:** a request with no verified principal records `rest`. That covers a server without auth (`cloudhal studio --no-auth`) and the public invite and reset-link routes.
+  - **MCP:** the MCP logs of the admin Worker, `cloudhal studio` and `cloudhal mcp` default to `mcp`.
+  - **Site build:** the `cloudhal` process's site-build log records `cli`.
+  
+  The channel still comes only from the route and the verified principal, never from a header, the query, the body, a tool argument or MCP `clientInfo`.
+- Updated dependencies [adf4ea9]
+- Updated dependencies [7deb121]
+- Updated dependencies [22373dd]
+- Updated dependencies [5d39ee3]
+- Updated dependencies [caf59e1]
+  - @cloudhal/core-contracts@0.17.0
+  - @cloudhal/storage@0.17.0
+
 ## 0.16.0
 
 ### Patch Changes
