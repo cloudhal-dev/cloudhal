@@ -1,5 +1,17 @@
 # @cloudhal/analytics
 
+## 0.17.0
+
+### Patch Changes
+
+- Updated dependencies [adf4ea9]
+- Updated dependencies [7deb121]
+- Updated dependencies [22373dd]
+- Updated dependencies [5d39ee3]
+- Updated dependencies [caf59e1]
+  - @cloudhal/core-contracts@0.17.0
+  - @cloudhal/storage@0.17.0
+
 ## 0.16.0
 
 ### Patch Changes
