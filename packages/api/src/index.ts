@@ -83,6 +83,11 @@ export {
   type SiteBuildStatus,
 } from "./routes/site-build.ts";
 export { releaseApprovalCheck, releaseRights } from "./schedules.ts";
-// RFC-0060 §8: Studio's `Permissions-Policy: tools=()` (admin Worker and `cloudhal studio`).
-export { STUDIO_TOOLS_POLICY, withStudioToolsPolicy } from "./studio-headers.ts";
+// Studio's security headers and RFC-0060 §8's `tools=()` (admin Worker and `cloudhal studio`, #813).
+export {
+  STUDIO_SECURITY_HEADERS,
+  STUDIO_TOOLS_POLICY,
+  setStudioHeaders,
+  withStudioToolsPolicy,
+} from "./studio-headers.ts";
 export { pruneExpiredVerifications, verificationPruneJob } from "./verification-prune-job.ts";

@@ -6,7 +6,7 @@ import {
   type CloudhalApi,
   createApi,
   restTransport,
-  withStudioToolsPolicy,
+  setStudioHeaders,
 } from "@cloudhal/api";
 import {
   cimdFetch,
@@ -467,7 +467,8 @@ function withOauthServer(
 
 /**
  * A built Studio next to the API: its assets, and `index.html` for every path that is not the API's.
- * Studio's pages send `Permissions-Policy: tools=()` (RFC-0060 §8), as the admin Worker's do.
+ * Every answer that is not the API's carries Studio's security headers, as the admin Worker's do
+ * (`setStudioHeaders`, #813; `tools=()` is RFC-0060 §8); HSTS only over https.
  */
 async function serveSpa(app: CloudhalApi, studioDist: string): Promise<void> {
   const { serveStatic } = await import("@hono/node-server/serve-static");
@@ -475,10 +476,7 @@ async function serveSpa(app: CloudhalApi, studioDist: string): Promise<void> {
   app.use("*", async (c, next) => {
     await next();
     if (isApiPath(c.req.path)) return;
-    c.res.headers.set(
-      "permissions-policy",
-      withStudioToolsPolicy(c.res.headers.get("permissions-policy")),
-    );
+    setStudioHeaders(c.res.headers, { https: new URL(c.req.url).protocol === "https:" });
   });
   app.use("/assets/*", serveStatic({ root }));
   // The SPA fallback is for Studio's own routes only: an /api path the API did not answer (a

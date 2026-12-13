@@ -53,8 +53,7 @@ import {
   AiStore,
   bindingTransport,
   createApi,
-  STUDIO_TOOLS_POLICY,
-  withStudioToolsPolicy,
+  setStudioHeaders,
 } from "@cloudhal/api";
 import {
   type CloudhalAuth,
@@ -395,27 +394,13 @@ function adminStoreOptions(
   };
 }
 
-/**
- * What `apps/studio/public/_headers` sets on Studio's static files, also on the shell this Worker
- * serves for client routes: Studio is the most privileged origin of a deployment (sessions,
- * approvals, members), so it is never framed, loads no plugins and keeps its `<base>`. RFC-0060
- * §8: it registers no WebMCP tools either (`tools=()`, merged into any `Permissions-Policy` the
- * assets already carry).
- */
-export const STUDIO_SECURITY_HEADERS: Readonly<Record<string, string>> = {
-  "content-security-policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
-  "x-frame-options": "DENY",
-  "x-content-type-options": "nosniff",
-  "referrer-policy": "strict-origin-when-cross-origin",
-  "strict-transport-security": "max-age=31536000",
-  "permissions-policy": STUDIO_TOOLS_POLICY,
-};
+/** Studio's security headers, defined once in `@cloudhal/api` (#813); kept exported here. */
+export { STUDIO_SECURITY_HEADERS } from "@cloudhal/api";
 
+/** Studio's security headers on the shell and assets this Worker serves (`@cloudhal/api`, #813). */
 function withStudioHeaders(res: Response): Response {
   const out = new Response(res.body, res);
-  const policy = withStudioToolsPolicy(out.headers.get("permissions-policy"));
-  for (const [k, v] of Object.entries(STUDIO_SECURITY_HEADERS)) out.headers.set(k, v);
-  out.headers.set("permissions-policy", policy);
+  setStudioHeaders(out.headers, { https: true });
   return out;
 }
 

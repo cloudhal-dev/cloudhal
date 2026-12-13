@@ -6,6 +6,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { STUDIO_SECURITY_HEADERS } from "@cloudhal/api";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isApiPath } from "../src/commands/studio.ts";
 import { init, studio } from "../src/index.ts";
@@ -58,12 +59,26 @@ describe("cloudhal studio static fallback", () => {
         expect(await res.text(), p).toBe(INDEX);
         // RFC-0060 §8: Studio registers no WebMCP tools
         expect(res.headers.get("permissions-policy"), p).toBe("tools=()");
+        expectStudioHeaders(res, p);
       }
       const asset = await fetch(`${base}/assets/app.js`);
       expect(asset.status).toBe(200);
       expect(await asset.text()).toBe("export {};\n");
+      expectStudioHeaders(asset, "/assets/app.js");
+      // #813: the API's answers are unchanged
+      const api = await fetch(`${base}/api/health`);
+      for (const name of Object.keys(STUDIO_SECURITY_HEADERS))
+        expect(api.headers.get(name), `/api/health ${name}`).toBeNull();
     } finally {
       await s.stop();
     }
   });
 });
+
+/** #813: what the admin Worker sends, except HSTS, which plain http never carries. */
+function expectStudioHeaders(res: Response, label: string): void {
+  for (const [name, value] of Object.entries(STUDIO_SECURITY_HEADERS)) {
+    if (name === "strict-transport-security") expect(res.headers.get(name), label).toBeNull();
+    else expect(res.headers.get(name), `${label} ${name}`).toBe(value);
+  }
+}
