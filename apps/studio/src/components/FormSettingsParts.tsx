@@ -135,8 +135,11 @@ export function FormTurnstileSecret({
   );
 }
 
-/** `fresh_sign_in_required`: sign out, then back to this section after signing in. */
-export function FreshSignInBanner() {
+/**
+ * `fresh_sign_in_required`: Confirm with passkey, then `onConfirmed` (RFC-0060 §8), or sign out
+ * and come back to this section after signing in.
+ */
+export function FreshSignInBanner({ onConfirmed }: { onConfirmed: () => void }) {
   const { t } = useI18n("formsSettings");
   return (
     <SharedFreshSignInBanner
@@ -145,6 +148,7 @@ export function FreshSignInBanner() {
       title={t("formsSettings.freshSignIn.title")}
       description={t("formsSettings.freshSignIn.description")}
       action={t("formsSettings.freshSignIn.action")}
+      onConfirmed={onConfirmed}
     />
   );
 }

@@ -39,6 +39,15 @@ export const passkeysApi = {
    */
   setPassword: (password: string) =>
     request<void>("/api/account/passkeys/password", { method: "POST", ...json({ password }) }),
+  /**
+   * §8, after a passkey sign-in in place: ends the session it replaced and writes
+   * `account.step-up`. 403 `passkey_sign_in_required` unless a passkey opened this session.
+   */
+  stepUp: (replacedSessionId: string | undefined) =>
+    request<{ signedInAt: string; revoked: boolean }>("/api/account/step-up", {
+      method: "POST",
+      ...json(replacedSessionId ? { replacedSessionId } : {}),
+    }),
   /** `members:manage`, the rank rule of removal (403 `rank`). */
   removeForMember: (userId: string) =>
     request<{ userId: string; removed: number }>(

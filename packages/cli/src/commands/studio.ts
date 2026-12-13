@@ -1,7 +1,13 @@
 import { access } from "node:fs/promises";
 import path from "node:path";
 import { ApprovalStore, AuditLog, loadSkills } from "@cloudhal/agent-runtime";
-import { AiStore, type CloudhalApi, createApi, restTransport } from "@cloudhal/api";
+import {
+  AiStore,
+  type CloudhalApi,
+  createApi,
+  restTransport,
+  withStudioToolsPolicy,
+} from "@cloudhal/api";
 import {
   cimdFetch,
   mcpOauthFor,
@@ -459,10 +465,21 @@ function withOauthServer(
   };
 }
 
-/** A built Studio next to the API: its assets, and `index.html` for every path that is not the API's. */
+/**
+ * A built Studio next to the API: its assets, and `index.html` for every path that is not the API's.
+ * Studio's pages send `Permissions-Policy: tools=()` (RFC-0060 §8), as the admin Worker's do.
+ */
 async function serveSpa(app: CloudhalApi, studioDist: string): Promise<void> {
   const { serveStatic } = await import("@hono/node-server/serve-static");
   const root = path.relative(process.cwd(), studioDist) || ".";
+  app.use("*", async (c, next) => {
+    await next();
+    if (isApiPath(c.req.path)) return;
+    c.res.headers.set(
+      "permissions-policy",
+      withStudioToolsPolicy(c.res.headers.get("permissions-policy")),
+    );
+  });
   app.use("/assets/*", serveStatic({ root }));
   // The SPA fallback is for Studio's own routes only: an /api path the API did not answer (a
   // route that is not mounted, e.g. agent keys without auth) falls through to the API's JSON 404

@@ -292,6 +292,11 @@ export interface StaffService {
   /** Signs a user in; the returned headers carry the session cookie. */
   signIn(email: string, password: string): Promise<Headers>;
   revokeSessions(userId: string): Promise<void>;
+  /**
+   * RFC-0060 §8: ends another session of the request's signed-in user, the one a step-up
+   * replaced. False when there is no such session (another user's, the current one, gone).
+   */
+  revokeOtherSession(headers: Headers, sessionId: string): Promise<boolean>;
   setPassword(userId: string, password: string): Promise<void>;
   /** Rewrites a person's keys for their new role (scopes, mode, elevation). */
   narrowKeys(userId: string, role: Role): Promise<KeyNarrowing[]>;

@@ -35,6 +35,21 @@ describe("admin Worker routing", () => {
     const shell = await worker.fetch(new Request("https://admin.example/sites/site_x"), env, ctx);
     expect(shell.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     expect(shell.headers.get("x-content-type-options")).toBe("nosniff");
+    // RFC-0060 §8: no WebMCP tools on Studio, merged into a policy the assets already send
+    expect(shell.headers.get("permissions-policy")).toBe("tools=()");
+    const policed = await worker.fetch(
+      new Request("https://admin.example/login"),
+      {
+        ASSETS: {
+          fetch: async () =>
+            new Response("studio", {
+              headers: { "permissions-policy": "camera=(), tools=(self)" },
+            }),
+        },
+      } as never,
+      ctx,
+    );
+    expect(policed.headers.get("permissions-policy")).toBe("camera=(), tools=()");
     const headersFile = await readFile(
       path.join(
         path.dirname(fileURLToPath(import.meta.url)),

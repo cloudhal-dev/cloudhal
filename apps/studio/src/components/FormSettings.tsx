@@ -239,16 +239,19 @@ function FormsEditor(props: EditorProps) {
 function SaveProblem({
   error,
   freshSignIn,
+  onConfirmed,
   onReload,
   reloading,
 }: {
   error: Error | null;
   freshSignIn: boolean;
+  /** RFC-0060 §8: the sign-in was renewed in place. */
+  onConfirmed: () => void;
   onReload: () => void;
   reloading: boolean;
 }) {
   const { t } = useI18n("formsSettings");
-  if (freshSignIn) return <FreshSignInBanner />;
+  if (freshSignIn) return <FreshSignInBanner onConfirmed={onConfirmed} />;
   if (!error) return null;
   if (isConflict(error))
     return (
@@ -412,6 +415,11 @@ export function FormSettingsSection({ siteId }: { siteId: string }) {
       <SaveProblem
         error={save.error}
         freshSignIn={freshSignIn}
+        onConfirmed={() => {
+          setFreshSignIn(false);
+          // The save that was refused goes again; a refused new secret is asked for again.
+          if (save.isError && save.variables) save.mutate(save.variables);
+        }}
         onReload={reload}
         reloading={settings.isFetching}
       />

@@ -56,6 +56,8 @@ describe("cloudhal studio static fallback", () => {
         const res = await fetch(`${base}${p}`);
         expect(res.status, p).toBe(200);
         expect(await res.text(), p).toBe(INDEX);
+        // RFC-0060 §8: Studio registers no WebMCP tools
+        expect(res.headers.get("permissions-policy"), p).toBe("tools=()");
       }
       const asset = await fetch(`${base}/assets/app.js`);
       expect(asset.status).toBe(200);

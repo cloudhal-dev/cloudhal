@@ -272,16 +272,27 @@ export function describeMcpOauthHardening(label: string, backend: RolesBackend):
 
     it("refreshes a new connection of a member whose Studio session is older than 90 days", async () => {
       const s = await setupServer(backend);
+      const scope = `${READ} offline_access`;
+      // Consent needs a recent sign-in (RFC-0060 §8), so the member consents first; the stored
+      // consent then lets a session 120 days old start a new family without the screen.
+      await connect(s, { cookie: s.owner.cookie, scope });
       const long = new Date(Date.now() - 120 * DAY).toISOString();
       await s.sql.run(`UPDATE "session" SET "createdAt" = ? WHERE "userId" = ?`, [
         long,
         s.owner.userId,
       ]);
-      const { refresh } = await connect(s, {
-        cookie: s.owner.cookie,
-        scope: `${READ} offline_access`,
+      const again = await authorize(s, { cookie: s.owner.cookie, scope });
+      const code = again.location?.searchParams.get("code") ?? "";
+      expect(code, again.location?.href).toBeTruthy();
+      const issued = await token(s, {
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT,
+        code_verifier: again.verifier,
       });
-      const r = await token(s, { grant_type: "refresh_token", refresh_token: refresh as string });
+      expect(issued.status, JSON.stringify(issued.body)).toBe(200);
+      const refresh = issued.body.refresh_token as string;
+      const r = await token(s, { grant_type: "refresh_token", refresh_token: refresh });
       expect(r.status, JSON.stringify(r.body)).toBe(200);
     });
     it("shows the screen after sign-in when the stored consent is stale", async () => {

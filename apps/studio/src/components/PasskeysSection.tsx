@@ -3,7 +3,8 @@
  * Sessions — name, added, last used, where it works when that is another host, synced or this
  * device only — with add (where the browser has WebAuthn), rename and remove. Adding and removing
  * need a sign-in from the last 15 minutes; the server's `fresh_sign_in_required` shows the
- * sign-in banner. Nothing here renders unless the server reports `features.passkeys`.
+ * sign-in banner, whose Confirm with passkey (RFC-0060 §8) carries the refused action out again.
+ * Nothing here renders unless the server reports `features.passkeys`.
  */
 import { Badge, Button, DropdownMenu, SectionEmpty, Table, Text, Tooltip } from "@cloudhal/ui";
 import { DotsThree, Fingerprint, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
@@ -189,7 +190,8 @@ function PasskeysCard() {
   const [adding, setAdding] = useState(false);
   const [toRename, setToRename] = useState<PasskeyView | undefined>();
   const [toRemove, setToRemove] = useState<PasskeyView | undefined>();
-  const [fresh, setFresh] = useState(false);
+  // What a recent sign-in was asked for: adding opens the dialog again, a removal is sent again.
+  const [fresh, setFresh] = useState<false | "add" | PasskeyView>(false);
   const remove = useMutation({
     mutationFn: (p: PasskeyView) => api.passkeys.remove(p.id),
     onSuccess: async () => {
@@ -197,10 +199,10 @@ function PasskeysCard() {
       toast.success(t("passkeys.remove.removed"));
       await qc.invalidateQueries({ queryKey: PASSKEYS_KEY });
     },
-    onError: (e) => {
+    onError: (e, p) => {
       if (passkeyProblem(e) !== "fresh") return;
       setToRemove(undefined);
-      setFresh(true);
+      setFresh(p);
     },
   });
   const items = passkeys.data?.items ?? [];
@@ -244,6 +246,11 @@ function PasskeysCard() {
               title={t("passkeys.freshSignIn.title")}
               description={t("passkeys.freshSignIn.description")}
               action={t("passkeys.freshSignIn.action")}
+              onConfirmed={() => {
+                setFresh(false);
+                if (fresh === "add") setAdding(true);
+                else if (fresh) remove.mutate(fresh);
+              }}
             />
           ) : (
             <ErrorBanner
@@ -268,7 +275,7 @@ function PasskeysCard() {
       <AddPasskeyDialog
         open={adding}
         onOpenChange={setAdding}
-        onFreshSignIn={() => setFresh(true)}
+        onFreshSignIn={() => setFresh("add")}
       />
       <RenamePasskeyDialog passkey={toRename} onOpenChange={(o) => !o && setToRename(undefined)} />
       <ConfirmDialog
