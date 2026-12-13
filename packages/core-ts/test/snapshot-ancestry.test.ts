@@ -50,9 +50,17 @@ function ancestrySuite(name: string, open: () => Promise<SqlDriver>) {
 
     it("walks a long chain", async () => {
       const sql = await open();
-      const links: [string, string | null][] = [["c0", null]];
-      for (let i = 1; i < 3000; i++) links.push([`c${i}`, `c${i - 1}`]);
-      await chain(sql, links);
+      // c0 ← c1 ← … ← c2999 in one statement: 3,000 single inserts took ~22 s of a 30 s budget on
+      // a loaded CI runner's Miniflare D1 (#814). The walk under test is the same.
+      await chain(sql, [["c0", null]]);
+      await sql.run(
+        `INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at)
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2999)
+         SELECT 'c' || i, 'site_a', 'c' || (i - 1), 1, 'not json', '2026-12-09T00:00:00Z' FROM n`,
+      );
+      expect(await sql.get<{ n: number }>("SELECT COUNT(*) AS n FROM snapshots")).toEqual({
+        n: 3000,
+      });
       expect(await isAncestor(sql, "c0", "c2999")).toBe(true);
       expect(await isAncestor(sql, "c2999", "c0")).toBe(false);
     });
