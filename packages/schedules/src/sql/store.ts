@@ -67,6 +67,7 @@ import type {
 import { plainLine } from "../text.ts";
 import { canonicalInstant } from "../time.ts";
 import { releaseFinishStatements } from "./finish.ts";
+import { canonicalWhen, itemsPayload, whenColumns } from "./release-columns.ts";
 import {
   type AutomationRow,
   cursorOf,
@@ -125,6 +126,11 @@ export interface CreateReleaseInput {
   /** `planCachePurge(base → target)` per item, computed when pinned (§6.1 step 5). */
   purgePlan?: unknown;
   id?: string;
+  /**
+   * Statements run in the insert's own batch, after it (the caller's writer guard, RFC-0059 3a,
+   * #815): when one fails, the whole batch is rolled back and nothing is inserted.
+   */
+  guard?: readonly SqlStatement[];
 }
 
 export interface ReleaseChange {
@@ -168,44 +174,6 @@ const RUN_COLUMNS =
   "id, site_id, subject_kind, subject_id, occurrence_at, state, outcome, trigger, attempt, lease_token, lease_until, window_opens, window_closes, started_at, ended_at, lateness_s, adjusted, usage, taint, summary, counts, findings, approval_ids, error, rev, created_at, updated_at";
 
 const j = (v: unknown): string | null => (v === undefined || v === null ? null : JSON.stringify(v));
-
-function whenColumns(when: ReleaseWhen | undefined): {
-  when_kind: string | null;
-  time_zone: string | null;
-  local_time: string | null;
-  at: string | null;
-} {
-  if (!when) return { when_kind: null, time_zone: null, local_time: null, at: null };
-  if (when.kind === "on-approval")
-    return { when_kind: "on-approval", time_zone: null, local_time: null, at: null };
-  return {
-    when_kind: "at",
-    time_zone: when.timeZone,
-    local_time: when.localTime ?? null,
-    at: canonicalInstant(when.at),
-  };
-}
-
-/** `when` with its instant in the canonical stored form (what a read gives back). */
-function canonicalWhen(when: ReleaseWhen): ReleaseWhen {
-  return when.kind === "at" ? { ...when, at: canonicalInstant(when.at) } : when;
-}
-
-function itemsPayload(items: readonly PinnedItem[]): string {
-  return JSON.stringify(
-    items.map((p) => ({
-      n: p.item.nodeId,
-      o: p.item.kind,
-      k: p.item.nodeKind,
-      tr: p.item.kind === "set" ? p.item.target.rev : null,
-      th: p.item.kind === "set" ? p.item.target.hash : null,
-      br: p.item.base?.rev ?? null,
-      bh: p.item.base?.hash ?? null,
-      d: JSON.stringify([...p.deps]),
-      b: p.blobSha ?? null,
-    })),
-  );
-}
 
 /**
  * Inserts a release's items, guarded on the release carrying its new content hash (AGENTS.md rule 4)
@@ -300,6 +268,7 @@ export class SqlScheduleStore implements SchedulerStore {
           now,
         ],
       },
+      ...(input.guard ?? []),
     ]);
     return release;
   }
@@ -441,7 +410,13 @@ export class SqlScheduleStore implements SchedulerStore {
   async repinRelease(
     siteId: string,
     id: string,
-    input: { expectedRev: number; items: readonly PinnedItem[]; purgePlan?: unknown },
+    input: {
+      expectedRev: number;
+      items: readonly PinnedItem[];
+      purgePlan?: unknown;
+      /** As `CreateReleaseInput.guard`: run last in the re-pin's batch, rolling it back on failure. */
+      guard?: readonly SqlStatement[];
+    },
   ): Promise<Release> {
     const rec = await this.getReleaseRecord(siteId, id);
     if (!rec) throw new ScheduleError("not_found", `release ${id} not found`);
@@ -497,6 +472,7 @@ export class SqlScheduleStore implements SchedulerStore {
         params: [id, id, hash, now],
       },
       { sql: INSERT_ITEMS, params: [id, siteId, id, itemsPayload(items), id, hash, now] },
+      ...(input.guard ?? []),
     ]);
     if ((res?.changes ?? 0) !== 1) throw new ScheduleConflictError("release", id);
     return next;

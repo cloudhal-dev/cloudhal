@@ -37,7 +37,6 @@ import {
   type BuiltinRunnerOptions,
   canonicalInstant,
   composeRelease,
-  DAY_MS,
   dependencyClosure,
   instantMs,
   isTerminalRelease,
@@ -55,9 +54,7 @@ import {
   ScheduleConflictError,
   ScheduleError,
   type ScheduleNotifier,
-  type SchedulerHealthState,
   type SystemJobDefinition,
-  schedulerHealth,
   TICK_BUDGETS,
   type TickBudget,
   TickMeter,
@@ -69,14 +66,14 @@ import { type ReleaseRecord, SqlScheduleStore } from "@cloudhal/schedules/sql";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
 import { type BuiltinInputs, graphBuiltinRunner } from "./automations.ts";
 import { type CachePurgePlan, planCachePurge } from "./cache-purge.ts";
-import { NotFoundError } from "./errors.ts";
+import { gcConflict, NotFoundError } from "./errors.ts";
 import type { NodeHold } from "./holds.ts";
 import { chargedBlobs, releaseBlobAllowance } from "./references/release-purge.ts";
 import type * as after from "./release-after.ts";
 import type { ReleasePurge } from "./release-apply.ts";
 import { releaseDepsOf } from "./release-deps.ts";
 import { releaseExecutor } from "./release-executor.ts";
-import { writePinnedBodies } from "./release-pin-bodies.ts";
+import { pinGuard, writePinnedBodies } from "./release-pin-bodies.ts";
 import type {
   CreateReleaseRequest,
   PinRequest,
@@ -230,50 +227,8 @@ export async function schedulerNextWake(sql: SqlDriver, now: Date): Promise<Date
   return next ? new Date(next) : undefined;
 }
 
-// ───────────────────────────── health ─────────────────────────────
-
-/** §8.7, for `/api/scheduler`, the `scheduler-stalled` notification and `cloudhal schedules status`. */
-export interface SchedulerHealthReport {
-  readonly mode: SchedulerMode;
-  /** `running`, `late` (stalled with work due within 24 h), `stopped`, or `unknown` (never ticked). */
-  readonly state: SchedulerHealthState;
-  readonly healthy: boolean;
-  readonly lastTickAt?: string;
-  readonly lastTrigger?: TickTrigger;
-  /** When the next tick (or heartbeat) is expected. */
-  readonly nextWakeAt?: string;
-  /** Lag of the oldest due item at the last tick, in seconds. */
-  readonly lagSeconds?: number;
-  /** The next scheduled release or automation run. */
-  readonly nextDueAt?: string;
-  readonly dueWithin24h: boolean;
-}
-
-/** The scheduler's health from the heartbeat and the next due work (one read). */
-export async function schedulerHealthReport(
-  sql: SqlDriver,
-  options: { now: Date; mode: SchedulerMode },
-): Promise<SchedulerHealthReport> {
-  const now = canonicalInstant(options.now);
-  const o = await new SqlScheduleStore(sql).overview(now);
-  const due = [o.nextReleaseAt, o.nextAutomationAt]
-    .filter((x): x is string => x !== undefined)
-    .map(instantMs);
-  const nextDue = due.length > 0 ? Math.min(...due) : undefined;
-  const dueWithin24h = nextDue !== undefined && nextDue <= instantMs(now) + DAY_MS;
-  const h = schedulerHealth(o.heartbeat, now, { dueWithin24h });
-  return {
-    mode: options.mode,
-    state: h.state,
-    healthy: h.healthy,
-    ...(h.lastTickAt ? { lastTickAt: h.lastTickAt } : {}),
-    ...(o.heartbeat ? { lastTrigger: o.heartbeat.trigger } : {}),
-    ...(h.nextWakeAt ? { nextWakeAt: h.nextWakeAt } : {}),
-    ...(o.heartbeat?.lagSeconds !== undefined ? { lagSeconds: o.heartbeat.lagSeconds } : {}),
-    ...(nextDue !== undefined ? { nextDueAt: canonicalInstant(nextDue) } : {}),
-    dueWithin24h,
-  };
-}
+// The scheduler's health (§8.7) is in `scheduler-health.ts`.
+export { type SchedulerHealthReport, schedulerHealthReport } from "./scheduler-health.ts";
 
 // ───────────────────────────── the service ─────────────────────────────
 
@@ -391,11 +346,14 @@ export class ReleaseService {
     const set = rec.release.items.filter((i) => i.kind === "set").map((i) => i.nodeId);
     const remove = rec.release.items.filter((i) => i.kind !== "set").map((i) => i.nodeId);
     const pin = await this.#pin(siteId, { set, remove });
-    const repinned = await this.schedules.repinRelease(siteId, id, {
-      expectedRev,
-      items: pin.items,
-      purgePlan: pin.purgePlan,
-    });
+    const repinned = await this.schedules
+      .repinRelease(siteId, id, {
+        expectedRev,
+        items: pin.items,
+        purgePlan: pin.purgePlan,
+        guard: pinGuard(siteId, pin.items),
+      })
+      .catch(gcConflict(siteId));
     return repinned.rev;
   }
 
@@ -508,15 +466,18 @@ export class ReleaseService {
         })
       : undefined;
     const pin = await this.#pin(request.siteId, request);
-    const release = await this.schedules.createRelease({
-      siteId: request.siteId,
-      items: pin.items,
-      createdBy: request.createdBy,
-      ...(request.title !== undefined ? { title: request.title } : {}),
-      ...(when ? { when } : {}),
-      ...(request.metadata ? { metadata: request.metadata } : {}),
-      purgePlan: pin.purgePlan,
-    });
+    const release = await this.schedules
+      .createRelease({
+        siteId: request.siteId,
+        items: pin.items,
+        createdBy: request.createdBy,
+        ...(request.title !== undefined ? { title: request.title } : {}),
+        ...(when ? { when } : {}),
+        ...(request.metadata ? { metadata: request.metadata } : {}),
+        purgePlan: pin.purgePlan,
+        guard: pinGuard(request.siteId, pin.items),
+      })
+      .catch(gcConflict(request.siteId));
     return { release, closureAdded: pin.added, missing: pin.missing };
   }
 
@@ -582,11 +543,14 @@ export class ReleaseService {
     for (const n of input.add?.set ?? []) set.add(n);
     for (const n of input.add?.remove ?? []) remove.add(n);
     const pin = await this.#pin(siteId, { set: [...set], remove: [...remove] }, true);
-    let release = await this.schedules.repinRelease(siteId, id, {
-      expectedRev: input.expectedRev,
-      items: pin.items,
-      purgePlan: pin.purgePlan,
-    });
+    let release = await this.schedules
+      .repinRelease(siteId, id, {
+        expectedRev: input.expectedRev,
+        items: pin.items,
+        purgePlan: pin.purgePlan,
+        guard: pinGuard(siteId, pin.items),
+      })
+      .catch(gcConflict(siteId));
     if (input.approval && release.state === "awaiting_approval")
       release = await this.schedule(siteId, id, {
         expectedRev: release.rev,
