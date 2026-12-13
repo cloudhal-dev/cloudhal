@@ -8,6 +8,7 @@
 import { passkey } from "@better-auth/passkey";
 import type { SqlDriver } from "@cloudhal/storage";
 import type { BetterAuthPlugin } from "better-auth";
+import { lastLoginMethod } from "better-auth/plugins";
 
 /**
  * Where passkeys work (RFC-0060 §6): the RP ID, an exact host and never a parent domain, and the
@@ -55,6 +56,21 @@ export function passkeyPlugin(settings: PasskeySettings): BetterAuthPlugin {
   });
 }
 
+/**
+ * Better Auth's `last-login-method` cookie (F11): `email` or `passkey`, never an account. Studio
+ * reads it for §5's "Last used" badge (`apps/studio/src/lib/auth.ts`, same name).
+ */
+export const LAST_LOGIN_METHOD_COOKIE = "better-auth.last_used_login_method";
+
+/**
+ * RFC-0060 §5's "Last used": the plugin in cookie mode, so no `user` column (`storeInDatabase`
+ * off). It writes a 30-day cookie scripts can read after any response that sets the session
+ * cookie. Mounted only beside the passkey plugin, where there is more than one way in.
+ */
+export function lastLoginMethodPlugin(): BetterAuthPlugin {
+  return lastLoginMethod({ cookieName: LAST_LOGIN_METHOD_COOKIE, storeInDatabase: false });
+}
+
 /** What Studio and the audit log see of a passkey: never the credential ID or the key. */
 export interface PasskeyView {
   readonly id: string;
@@ -85,6 +101,10 @@ export interface PasskeyService {
   stampCreated(userId: string, id: string): Promise<PasskeyView | undefined>;
   /** After a sign-in: records when. */
   stampUsed(credentialID: string): Promise<void>;
+  /** RFC-0060 §5 (Members): how many passkeys each person holds, by user id. */
+  counts(): Promise<Map<string, number>>;
+  /** When each of a person's live sessions began (§4's notice and the passkey password reset). */
+  sessionStarts(userId: string): Promise<Date[]>;
 }
 
 type PasskeyRow = {
@@ -103,7 +123,7 @@ function view(r: PasskeyRow): PasskeyView {
   return {
     id: r.id,
     name: r.name,
-    createdAt: r.createdAt === null ? null : new Date(r.createdAt).toISOString(),
+    createdAt: r.createdAt === null ? null : storedDate(r.createdAt).toISOString(),
     lastUsedAt: r.lastUsedAt,
     rpId: r.rpId,
     backedUp: r.backedUp === true || r.backedUp === 1,
@@ -116,6 +136,12 @@ export function passkeyName(raw: unknown): string | undefined {
   if (typeof raw !== "string") return undefined;
   const name = raw.trim();
   return name.length >= 1 && name.length <= PASSKEY_LIMITS.nameMax ? name : undefined;
+}
+
+/** A date column as Better Auth's adapters store it: ISO text, or milliseconds. */
+export function storedDate(v: string | number | null | undefined): Date {
+  if (v === null || v === undefined) return new Date(Number.NaN);
+  return new Date(typeof v === "number" || /^\d+$/.test(v) ? Number(v) : v);
 }
 
 export function createPasskeyService(
@@ -180,6 +206,19 @@ export function createPasskeyService(
         now().toISOString(),
         credentialID,
       ]);
+    },
+    async counts() {
+      const rows = await sql.all<{ userId: string; n: number }>(
+        `SELECT "userId", COUNT(*) AS n FROM "passkey" GROUP BY "userId"`,
+      );
+      return new Map(rows.map((r) => [r.userId, r.n]));
+    },
+    async sessionStarts(userId) {
+      const rows = await sql.all<{ createdAt: string | number }>(
+        `SELECT "createdAt" FROM "session" WHERE "userId" = ?`,
+        [userId],
+      );
+      return rows.map((r) => storedDate(r.createdAt)).filter((d) => !Number.isNaN(d.getTime()));
     },
   };
 }

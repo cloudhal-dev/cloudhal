@@ -42,6 +42,8 @@ export interface InstanceInfo {
     playground?: PlaygroundInfo;
     /** RFC-0045: the server takes reference and repeater fields. Older servers omit it: off. */
     referenceFields?: boolean;
+    /** RFC-0060: members can add passkeys and sign in with them. Older servers omit it: off. */
+    passkeys?: boolean;
   };
   /** The server's agent-mode rules (ADR-0015). Older servers omit it; Studio then uses its own copy. */
   agentModes?: AgentModesInfo;
@@ -159,6 +161,8 @@ export interface Member {
   email?: string;
   /** Limited to these sites (absent: every site). */
   sites?: SiteRoles;
+  /** RFC-0060 §4: how many passkeys they hold; only for callers with `members:manage`. */
+  passkeys?: number;
 }
 
 /** How one of a demoted person's agent keys was narrowed (RFC-0005 §5.3). */
@@ -241,6 +245,7 @@ export type InstanceFeature = Exclude<
   | "playground"
   | "mcpOauthClients"
   | "referenceFields"
+  | "passkeys"
 >;
 
 export const teamApi = {
@@ -248,6 +253,8 @@ export const teamApi = {
   /** The person's role and abilities on one site (RFC-0034 A2); 404 for a site they are not on. */
   meOnSite: (siteId: string) => request<Me>(`/api/me?siteId=${encodeURIComponent(siteId)}`),
   instance: () => request<InstanceInfo>("/api/instance"),
+  /** Public: what the signed-out login page may offer (RFC-0060 §5). */
+  signInOptions: () => request<{ passkeys: boolean }>("/api/sign-in-options"),
   /**
    * Is scheduled work running (RFC-0008 §8.7, §13)? 404 on servers without schedules. The rest of
    * the schedules client loads with its screens (`lib/schedules-api.ts`).

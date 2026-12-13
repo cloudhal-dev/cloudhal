@@ -48,6 +48,7 @@ const AU = `${S}/automations`;
 /** Every route of `createApi`, with what it requires. */
 export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement])[] = [
   ["GET", "/api/health", "public"],
+  ["GET", "/api/sign-in-options", "public"],
   ["GET", "/api/auth/*", "public"],
   ["POST", "/api/auth/*", "public"],
   // RFC-0060: Cloudhal's checks in front of the passkey plugin (sign-in is public; adding a
@@ -155,6 +156,8 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", "/api/account/passkeys", "member"],
   ["PATCH", "/api/account/passkeys/:id", "member"],
   ["DELETE", "/api/account/passkeys/:id", "member"],
+  ["POST", "/api/account/passkeys/password", "member"], // §4: a new password after a passkey sign-in
+  ["POST", "/api/account/step-up", "member"], // §8: Confirm with passkey (routes/step-up.ts)
   // RFC-0034 A2: per-site roles
   ["PUT", "/api/members/:userId/sites", "members:manage"],
   ["GET", "/api/invites", "members:invite"],

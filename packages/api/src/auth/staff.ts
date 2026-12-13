@@ -57,6 +57,17 @@ export function createStaffService(d: AuthDeps): StaffService {
     async revokeSessions(userId) {
       await (await context()).internalAdapter.deleteUserSessions(userId);
     },
+    async revokeOtherSession(headers, sessionId) {
+      const current = await instance.api.getSession({ headers });
+      if (!current || current.session.id === sessionId) return false;
+      const ctx = await context();
+      const target = (await ctx.internalAdapter.listSessions(current.user.id)).find(
+        (s) => s.id === sessionId,
+      );
+      if (!target) return false;
+      await ctx.internalAdapter.deleteSession(target.token);
+      return true;
+    },
     async setPassword(userId, password) {
       const ctx = await context();
       const hash = await ctx.password.hash(password);

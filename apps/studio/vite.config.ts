@@ -20,6 +20,8 @@ export default defineConfig({
   plugins: [catalogs(), phosphorWeights(), react(), tailwindcss(), bundleBudget()],
   server: {
     port: 5173,
+    // RFC-0060 §8: Studio registers no WebMCP tools, in dev as in production (`public/_headers`).
+    headers: { "Permissions-Policy": "tools=()" },
     proxy: {
       // `ws`: the live rooms' sockets (RFC-0058 §2) upgrade through the dev proxy too.
       "/api": {

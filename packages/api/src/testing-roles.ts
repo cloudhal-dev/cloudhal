@@ -1332,6 +1332,10 @@ export function describeRolesApi(label: string, backend: RolesBackend): void {
         (await call("POST", "/api/invites/inspect", { body: { token: tokenOf(r2.body.url) } })).body
           .role,
       ).toBe("author");
+      // already a member (before the clock moves on: inviting needs a recent sign-in, RFC-0060 §8)
+      expect((await invite(owner, "writer@example.com", "editor")).body.error).toBe(
+        "already_member",
+      );
       // expiry (the default is 7 days)
       const expiring = await invite(owner, "late@example.com", "contributor", {
         expiresInHours: 1,
@@ -1348,10 +1352,6 @@ export function describeRolesApi(label: string, backend: RolesBackend): void {
       expect(
         (await call("POST", "/api/invites/inspect", { body: { token: "chinv_notatoken" } })).status,
       ).toBe(410);
-      // already a member
-      expect((await invite(owner, "writer@example.com", "editor")).body.error).toBe(
-        "already_member",
-      );
       // I14: no token or hash in any audit row
       const rows = await audit.list({ limit: 200 });
       const dump = JSON.stringify(rows);

@@ -133,6 +133,10 @@ export function describePasskeys(label: string, backend: RolesBackend): void {
       const owner = await t.signUp("owner@example.test");
       const instance = await t.call(owner.jar, "GET", "/api/instance");
       expect(((await instance.json()) as { features: Json }).features.passkeys).toBe(true);
+      // The signed-out login page learns it from the public options (RFC-0060 §5).
+      const options = await t.call(new Jar(), "GET", "/api/sign-in-options");
+      expect(options.status).toBe(200);
+      expect(await options.json()).toEqual({ passkeys: true });
 
       const { res, credential } = await t.register(owner.jar, "  Laptop  ");
       expect(res.status).toBe(200);
@@ -279,11 +283,76 @@ export function describePasskeys(label: string, backend: RolesBackend): void {
       expect(rows.map((r) => r.channel)).toEqual(["studio"]); // RFC-0061 §2
     });
 
+    it("notices passkeys added since the last sign-in, and sets a password after a passkey sign-in", async () => {
+      const t = await setUp(backend, SETTINGS);
+      const owner = await t.signUp("owner@example.test");
+      const { credential } = await t.register(owner.jar, "Laptop");
+      if (!credential) throw new Error("no credential");
+      type List = { items: Json[]; addedSinceLastSignIn: Json[] };
+      const list = async (jar: Jar) =>
+        (await (await t.call(jar, "GET", "/api/account/passkeys")).json()) as List;
+      expect((await list(owner.jar)).addedSinceLastSignIn).toEqual([]);
+      // A password session never opened by a passkey cannot skip the current password.
+      const early = await t.call(owner.jar, "POST", "/api/account/passkeys/password", {
+        password: "a brand new password",
+      });
+      expect(early.status).toBe(403);
+      expect(((await early.json()) as Json).error).toBe("passkey_sign_in_required");
+
+      await new Promise((r) => setTimeout(r, 5));
+      const signedIn = await t.signIn(credential);
+      expect(signedIn.res.status).toBe(200);
+      const later = await list(signedIn.jar);
+      expect(later.addedSinceLastSignIn.map((p) => p.name)).toEqual(["Laptop"]);
+
+      const weak = await t.call(signedIn.jar, "POST", "/api/account/passkeys/password", {
+        password: "short",
+      });
+      expect(weak.status).toBe(400);
+      const set = await t.call(signedIn.jar, "POST", "/api/account/passkeys/password", {
+        password: "a brand new password",
+      });
+      expect(set.status).toBe(204);
+      const relog = await t.call(new Jar(), "POST", "/api/auth/sign-in/email", {
+        email: "owner@example.test",
+        password: "a brand new password",
+      });
+      expect(relog.status).toBe(200);
+      const tools = (await t.audit.list({ deployment: true })).map((r) => r.tool);
+      expect(tools).toContain("account.password-set");
+
+      // Fresh: 15 minutes later the passkey session must sign in again.
+      t.later(FIFTEEN_MINUTES + 60_000);
+      const stale = await t.call(signedIn.jar, "POST", "/api/account/passkeys/password", {
+        password: "another new password",
+      });
+      expect(stale.status).toBe(403);
+    });
+
+    it("tells a manager how many passkeys each member holds", async () => {
+      const t = await setUp(backend, SETTINGS);
+      const owner = await t.signUp("owner@example.test");
+      const member = await t.signUp("member@example.test");
+      await t.register(member.jar, "A");
+      await t.register(member.jar, "B");
+      const all = (await (await t.call(owner.jar, "GET", "/api/members")).json()) as {
+        items: Json[];
+      };
+      const by = Object.fromEntries(all.items.map((m) => [m.userId, m.passkeys]));
+      expect(by).toEqual({ [owner.userId]: 0, [member.userId]: 2 });
+      const own = (await (await t.call(member.jar, "GET", "/api/members")).json()) as {
+        items: Json[];
+      };
+      expect(own.items.every((m) => !("passkeys" in m))).toBe(true);
+    });
+
     it("mounts nothing where the runtime has no RP ID", async () => {
       const t = await setUp(backend, undefined);
       const owner = await t.signUp("owner@example.test");
       const instance = await t.call(owner.jar, "GET", "/api/instance");
       expect(((await instance.json()) as { features: Json }).features.passkeys).toBe(false);
+      const options = await t.call(new Jar(), "GET", "/api/sign-in-options");
+      expect(await options.json()).toEqual({ passkeys: false });
       expect((await t.register(owner.jar)).res.status).toBe(404);
     });
   });

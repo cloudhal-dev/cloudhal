@@ -136,9 +136,12 @@ export function memberRoutes(options: {
     .get("/", async (c) => {
       const { person, staff } = me(c);
       const withEmail = holds(c.get("principal")?.scopes ?? [], "members:manage");
-      const items = visibleMembers(person, await staff.store.list()).map((m) =>
-        memberView(m, withEmail),
-      );
+      // RFC-0060 §4: managers see how many passkeys each member holds (reset and removal).
+      const counts = withEmail ? await options.passkeys?.counts() : undefined;
+      const items = visibleMembers(person, await staff.store.list()).map((m) => ({
+        ...memberView(m, withEmail),
+        ...(counts ? { passkeys: counts.get(m.userId) ?? 0 } : {}),
+      }));
       return c.json({ items });
     })
     .post("/transfer-ownership", async (c) => {

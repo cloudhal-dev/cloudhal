@@ -32,13 +32,14 @@ import {
 import { type Context, Hono } from "hono";
 import type { Env, FormsDeps } from "../context.ts";
 import { apiError, badRequest, notFound, unauthorized } from "../errors.ts";
+import { assertFreshSignIn } from "../fresh-sign-in.ts";
 import { API_ACTOR, actorOf, requireSite } from "../governance.ts";
 import { param } from "../params.ts";
 
 type Json = Record<string, unknown>;
 
-/** How long a sign-in counts as recent for destination changes (RFC-0057, Security). */
-export const FRESH_SIGN_IN_MS = 15 * 60_000;
+/** RFC-0060 §8 moved the window to `fresh-sign-in.ts`; these names stay for their callers. */
+export { assertFreshSignIn, FRESH_SIGN_IN_MS } from "../fresh-sign-in.ts";
 
 const SETTINGS_KEYS = new Set([
   "enabled",
@@ -74,25 +75,6 @@ function person(c: Context<Env>): Actor {
   if (actor.kind !== "human")
     throw apiError(403, "forbidden", "only a person can change where reader posts go");
   return actor;
-}
-
-/**
- * RFC-0057 (Security & policy impact): changing where readers' answers go is as sensitive as
- * changing a password, so it needs a sign-in from the last 15 minutes. Servers without accounts
- * (local Studio) have no sign-in to ask for. RFC-0060 asks the same of adding and removing a
- * passkey, with its own `message`.
- */
-export function assertFreshSignIn(
-  c: Context<Env>,
-  message = "changing where reader posts go needs a recent sign-in: sign in again, then retry",
-): void {
-  if (!c.get("staff")) return;
-  const at = c.get("principal")?.signedInAt;
-  const age = at === undefined ? Number.NaN : c.get("now")().getTime() - Date.parse(at);
-  if (age >= 0 && age <= FRESH_SIGN_IN_MS) return;
-  throw apiError(403, "fresh_sign_in_required", message, {
-    maxAgeMinutes: FRESH_SIGN_IN_MS / 60_000,
-  });
 }
 
 /** Forms store errors carry stable codes (`@cloudhal/forms`'s `FormsError`). */

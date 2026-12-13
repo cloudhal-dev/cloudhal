@@ -13,6 +13,7 @@ import {
 import {
   ClockCountdown,
   Crown,
+  Fingerprint,
   Info,
   Key,
   ShieldWarning,
@@ -416,7 +417,7 @@ export function ResetLinkDialog({
   member: Member | undefined;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale } = useI18n("passkeys");
   const rankMessage = useRankMessage();
   const member = useLast(current);
   const [link, setLink] = useState<{ url: string; expiresAt: string } | undefined>();
@@ -496,6 +497,12 @@ export function ResetLinkDialog({
                 <Consequence icon={<ShieldWarning size={16} />}>
                   {t("members.reset.replaces")}
                 </Consequence>
+                {/* RFC-0060 §4: a reset keeps the account's passkeys. */}
+                {member?.passkeys !== undefined && (
+                  <Consequence icon={<Fingerprint size={16} />}>
+                    {t("passkeys.members.resetCount", { count: member.passkeys })}
+                  </Consequence>
+                )}
               </div>
               {issue.error && (
                 <Banner

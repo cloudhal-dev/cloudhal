@@ -72,6 +72,40 @@ One more finding supports §6. Under wrangler's local server the Worker sees the
   - **`cloudhal studio`:** without `--base-url` it uses the RP ID `localhost`, with its port and the Studio dev server as origins.
 - **Not done here:** the size check on the admin Worker that phase 0 promised. It has its own issue.
 
+**Phase 2 notes** (#795, 2026-12-13). The Studio half, where it differs in detail from §2 and §4:
+
+- **The name is asked before the browser's prompt, not after,** so one registration carries it and one audit row names it. It is prefilled from the device label. The plugin's `getAuthenticatorName` is only exported from its server package, and importing it would put server code into Studio.
+- **"Set a new password"** is `POST /api/account/passkeys/password`. A session counts as opened by a passkey when it began in the last 15 minutes and one of the person's passkeys was used within a minute of its start (`403 passkey_sign_in_required` otherwise).
+- **The notice** reads `addedSinceLastSignIn` from `GET /api/account/passkeys`: the passkeys created after the person's previous live session began and before this one. Where older sessions have expired, the window only grows, so the notice can show more but never less.
+- **Members:** managers see each member's `passkeys` count, which the reset-link dialog and "Remove passkeys" use.
+
+**Phase 3 notes** (#796, 2026-12-13). The sign-in half, where it differs in detail from §5 and §7:
+
+- **§7 took the first way.** Studio sends `oauth_query` with `verify-authentication`, and the provider answers `{redirect: true, url}` to the consent screen, as it does for a password. This is tested by `packages/api/test/passkey-oauth.test.ts` (shared suite `testing-passkey-oauth.ts`, sqlite and D1). Its test "continues to consent after a passkey sign-in that carries oauth_query, then issues tokens" goes on through consent to the token. The OAuth sign-in page therefore has autofill and the button. The fallback (back to the authorization endpoint) is not built.
+- **Not `signIn.passkey()`.** The client's `signIn.passkey()` writes its own body, so `oauth_query` could not be added. It also cannot be cancelled from outside. So Studio calls the plugin's two endpoints with `@simplewebauthn/browser` directly (`lib/passkey-client.ts`, `signInWithPasskey`). Studio now depends on that package at the version the plugin resolves (13.3.0, a catalog entry), so both share one `WebAuthnAbortService`. Cancelling uses an `AbortSignal`, which calls `cancelCeremony()` only while its own ceremony is pending. The module is imported only on `/login` and only when passkeys are offered.
+- **How the signed-out page knows.** `/api/instance` is members-only, so a signed-out `/login` cannot read `features.passkeys`. The public `GET /api/sign-in-options` answers `{ passkeys }` with the same test (never on a playground) and names no account. The button, autofill and the field's hint follow it.
+- **When autofill runs.** It runs while the sign-in fields are on the page, not just on mount, because conditional mediation needs the `webauthn` field. So it starts again after a switch back from sign-up, after the remembered-account chooser, and after a failed password or button attempt.
+- **The field's hint.** It becomes `username webauthn` only where the button would show (`/api/sign-in-options` says `passkeys` and the browser has `PublicKeyCredential`). Without WebAuthn the page is byte-for-byte what it was.
+- **"Last used"** is Better Auth's `last-login-method` in cookie mode, mounted only beside the passkey plugin. The badge shows only where passkeys are offered, on the button of the method the cookie names (`email` or `passkey`).
+- **Challenge rows.** The hourly system job `auth.verification.prune` (`packages/api/src/verification-prune-job.ts`) deletes expired `verification` rows of any kind. It runs four statements of up to 500 rows each, with no transaction, and runs wherever `oauth.clients.prune` does: the admin Worker's `adminSystemJobs` (and so the self-host image) and Node's `localSystemJobs`.
+- **The browser test** is `scripts/passkey-browser.ts`, CI job `passkey-chrome`. It registers through the plugin's endpoints with `navigator.credentials.create`, not through the Account page's dialog, then signs in by autofill with nothing clicked.
+
+**Phase 4 notes** (#797, 2026-12-13). The step-up, where it differs in detail from §8:
+
+- **One guard.** The window is `freshSignInGuard` (`packages/api/src/fresh-sign-in.ts`), after the route guard on `/api/*`, with a table of routes. It covers:
+  - `POST /api/agent-keys`; `PATCH /api/agent-keys/:id`, only for a mode more autonomous than the key's own (otherwise a permanent mode change would get round the elevation's check); `POST /api/agent-keys/:id/elevation`;
+  - `POST /api/agent-grants/consent`, only with `accept: true`;
+  - `PATCH` and `DELETE /api/members/:userId`, `PUT /api/members/:userId/sites`, `POST /api/members/:userId/password-reset`, `DELETE /api/members/:userId/passkeys` and `POST /api/invites`;
+  - Better Auth's `POST /api/auth/change-password`, for a member's session only;
+  - `POST /api/sites/:siteId/approvals/:approvalId/approve`, only for a pending request filed by the approver's own agent. Every elevation request is one, so `auto` elevations are covered.
+
+  Adding and removing a passkey and the form destinations keep their own checks. The passkey password reset (`POST /api/account/passkeys/password`) is not a change-password call, and ownership transfer keeps its password. Revoking a key, ending an elevation, declining consent, denying a request and revoking an invite stay free.
+- **Who is refused.** Agent keys and OAuth access tokens are refused by the route guard before the window is checked (403 `forbidden`). Any other principal without `signedInAt` is never fresh. Servers without accounts and playgrounds have no sign-in to ask for. A session that began after the server's clock (skew between instances) counts as fresh; before this change such a session was refused.
+- **The confirmation reaches the server** as `POST /api/account/step-up` {replacedSessionId}, sent after the passkey sign-in. The session must have been opened by a passkey in the last 15 minutes, as §4's password reset judges it (403 `passkey_sign_in_required` otherwise). The route ends the replaced session only when it is another session of the same person, and writes `account.step-up` with `{method: "passkey"}`. "Sign in again" cannot be told apart from any other sign-in, so it writes no row: `method: "password"` is never recorded.
+- **Studio asks wherever the refusal happens.** Studio's API client hands a `fresh_sign_in_required` answer to one "Confirm it's you" dialog (`StepUpDialog`, mounted beside the router). It offers Confirm with passkey where the server has passkeys, the browser has WebAuthn and the person holds one, and Sign in again otherwise. Once the person confirms, the client sends the same request again, so key minting, consent, members and approvals need no screen of their own. The banner of §2 and of form destinations has the same button, and a retry: adding opens the dialog again, a removal or a save is sent again. The password change, which goes through Better Auth's client, shows the banner.
+- **`Permissions-Policy: tools=()`** is sent by `apps/studio/public/_headers`, the admin Worker's shell (merged into a policy already there) and `cloudhal studio`, and in dev by Vite.
+- **Revisit:** granting `auto` (an elevation, or a key's mode) still needs only a fresh window, not a confirmation for each action. Whether it should is open question 4's follow-up, to decide after a release with this window.
+
 ### 1. Data
 
 **A storage migration, no contract schema** (F14). It takes the next free number at implementation, coordinated with the PM. It holds:

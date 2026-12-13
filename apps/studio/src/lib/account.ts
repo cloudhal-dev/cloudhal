@@ -2,6 +2,7 @@
  * Pure helpers for the Account screen (profile, password, sessions). The Better Auth calls live in
  * `auth.ts`; everything here is testable without a server.
  */
+import type { TFunction } from "../i18n/index.tsx";
 
 /** Better Auth's default `emailAndPassword` limits (packages/api/src/auth.ts keeps the defaults). */
 export const PASSWORD_MIN = 8;
@@ -115,6 +116,13 @@ export function describeUserAgent(userAgent: string | null | undefined): DeviceI
 }
 
 /** Accepts the Date objects Better Auth's client revives as well as ISO strings. */
+/** "Chrome on macOS": a session's device, also a new passkey's suggested name (RFC-0060 §2). */
+export function deviceLabel(t: TFunction, device: DeviceInfo): string {
+  if (device.browser && device.os)
+    return t("account.sessions.deviceOn", { browser: device.browser, os: device.os });
+  return device.browser ?? device.os ?? t("account.sessions.unknownDevice");
+}
+
 export function toIso(value: Date | string | number | null | undefined): string | undefined {
   if (value === null || value === undefined) return undefined;
   const date = value instanceof Date ? value : new Date(value);

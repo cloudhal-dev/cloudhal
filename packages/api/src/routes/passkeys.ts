@@ -3,7 +3,10 @@
  *
  * `/api/account/passkeys`: the signed-in person's own passkeys. People only, never an agent
  * (invariant 5).
- * - `GET    /` → `{items: PasskeyView[]}`
+ * - `GET    /` → `{items: PasskeyView[], addedSinceLastSignIn: PasskeyView[]}`: the second list is
+ *   §4's notice, the passkeys added after the person's previous sign-in and before this one
+ * - `POST   /password` {password} → 204: §4's "Set a new password" for a person who signed in with
+ *   a passkey in the last 15 minutes, without the current password (`account.password-set`)
  * - `PATCH  /:id` {name} → `PasskeyView` (`account.passkey-renamed`)
  * - `DELETE /:id` → `PasskeyView`; needs a sign-in from the last 15 minutes
  *   (`account.passkey-removed`)
@@ -20,12 +23,12 @@
  * No audit row carries the credential ID or the public key (invariant 4).
  */
 import { type Context, Hono } from "hono";
-import { type PasskeyService, passkeyName } from "../auth/passkeys.ts";
+import { type PasskeyService, type PasskeyView, passkeyName } from "../auth/passkeys.ts";
 import { PASSKEY_LIMITS } from "../auth.ts";
 import type { Env } from "../context.ts";
 import { apiError, badRequest, notFound } from "../errors.ts";
+import { assertFreshSignIn } from "../fresh-sign-in.ts";
 import { param } from "../params.ts";
-import { assertFreshSignIn } from "./forms.ts";
 import { auditEvent, me } from "./members.ts";
 
 const ADD_NEEDS_FRESH =
@@ -102,12 +105,76 @@ export function mountPasskeyAuth(
   });
 }
 
+const PASSKEY_SIGN_IN_NEEDED =
+  "setting a new password without the current one needs a passkey sign-in from the last 15 minutes";
+/** How far a passkey's `lastUsedAt` may sit from the session's start and still have opened it. */
+const SAME_SIGN_IN_MS = 60_000;
+
+/** §4: passkeys added after the previous sign-in and before this session began. */
+async function addedSinceLastSignIn(
+  passkeys: PasskeyService,
+  userId: string,
+  items: readonly PasskeyView[],
+  signedInAt: string | undefined,
+): Promise<PasskeyView[]> {
+  if (!signedInAt) return [];
+  const current = Date.parse(signedInAt);
+  const earlier = (await passkeys.sessionStarts(userId))
+    .map((d) => d.getTime())
+    .filter((t) => t < current);
+  const previous = earlier.length > 0 ? Math.max(...earlier) : Number.NEGATIVE_INFINITY;
+  return items.filter((p) => {
+    const at = p.createdAt === null ? Number.NaN : Date.parse(p.createdAt);
+    return at > previous && at < current;
+  });
+}
+
+/**
+ * Whether this session was opened by a passkey: one was used within a minute of its start (§4's
+ * password reset and §8's step-up, `routes/step-up.ts`).
+ */
+export function openedByPasskey(
+  items: readonly PasskeyView[],
+  signedInAt: string | undefined,
+): boolean {
+  if (!signedInAt) return false;
+  const start = Date.parse(signedInAt);
+  return items.some(
+    (p) => p.lastUsedAt !== null && Math.abs(Date.parse(p.lastUsedAt) - start) <= SAME_SIGN_IN_MS,
+  );
+}
+
 /** `/api/account/passkeys`: the signed-in person's own. */
 export function accountPasskeyRoutes(passkeys: PasskeyService): Hono<Env> {
   return new Hono<Env>()
     .get("/", async (c) => {
       const { person } = me(c);
-      return c.json({ items: await passkeys.list(person.userId) });
+      const items = await passkeys.list(person.userId);
+      const signedInAt = c.get("principal")?.signedInAt;
+      const added = await addedSinceLastSignIn(passkeys, person.userId, items, signedInAt);
+      return c.json({ items, addedSinceLastSignIn: added });
+    })
+    .post("/password", async (c) => {
+      const { person, actor, staff } = me(c);
+      const signedInAt = c.get("principal")?.signedInAt;
+      assertFreshSignIn(c, PASSKEY_SIGN_IN_NEEDED);
+      if (!openedByPasskey(await passkeys.list(person.userId), signedInAt))
+        throw apiError(403, "passkey_sign_in_required", PASSKEY_SIGN_IN_NEEDED);
+      const body = ((await c.req.json().catch(() => ({}))) ?? {}) as { password?: unknown };
+      const password = body.password;
+      if (
+        typeof password !== "string" ||
+        password.length < staff.minPasswordLength ||
+        password.length > staff.maxPasswordLength
+      )
+        throw apiError(
+          400,
+          "weak_password",
+          `the password needs ${staff.minPasswordLength} to ${staff.maxPasswordLength} characters`,
+        );
+      await staff.setPassword(person.userId, password);
+      await auditEvent(c.get("audit"), actor, "account.password-set", { via: "passkey" });
+      return c.body(null, 204);
     })
     .patch("/:id", async (c) => {
       const { person, actor } = me(c);
