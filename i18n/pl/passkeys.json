@@ -1,0 +1,103 @@
+{
+  "section": {
+    "title": "Klucze dostępu",
+    "description": "Loguj się odciskiem palca, twarzą lub blokadą ekranu zamiast wpisywać hasło. Hasło nadal działa.",
+    "count": "{count, plural, one {# klucz dostępu} few {# klucze dostępu} many {# kluczy dostępu} other {# klucza dostępu}}",
+    "add": "Dodaj klucz dostępu",
+    "unsupported": "Ta przeglądarka nie może tworzyć kluczy dostępu. Użyj aktualnej przeglądarki na urządzeniu z blokadą ekranu.",
+    "empty": "Brak kluczy dostępu",
+    "emptyDescription": "Dodaj klucz, aby logować się bez hasła na tym urządzeniu lub na każdym, które synchronizuje Twoje klucze dostępu.",
+    "columns": {
+      "name": "Nazwa",
+      "added": "Dodano",
+      "lastUsed": "Ostatnie użycie",
+      "actions": "Akcje"
+    },
+    "unnamed": "Klucz dostępu bez nazwy",
+    "never": "Nigdy",
+    "synced": "Synchronizowany",
+    "syncedHint": "Przechowywany przez menedżer haseł lub konto platformy, które synchronizuje go z innymi Twoimi urządzeniami.",
+    "deviceOnly": "Tylko to urządzenie",
+    "deviceOnlyHint": "Zapisany na jednym urządzeniu lub kluczu bezpieczeństwa. Gdy go zgubisz, stracisz też klucz dostępu.",
+    "worksOn": "Działa w {host}",
+    "menu": "Akcje dla {name}",
+    "rename": "Zmień nazwę",
+    "remove": "Usuń"
+  },
+  "add": {
+    "title": "Dodaj klucz dostępu",
+    "description": "Nadaj mu nazwę, aby odróżnić swoje klucze dostępu. Potem przeglądarka poprosi o potwierdzenie odciskiem palca, twarzą lub blokadą ekranu.",
+    "name": "Nazwa",
+    "nameHint": "Do {max, number} znaków, na przykład urządzenie lub menedżer haseł, w którym się znajduje.",
+    "continue": "Dalej",
+    "added": "Dodano klucz dostępu",
+    "addedDescription": "Możesz teraz logować się kluczem „{name}”.",
+    "failed": "Nie dodano klucza dostępu"
+  },
+  "rename": {
+    "title": "Zmień nazwę klucza dostępu",
+    "save": "Zapisz",
+    "renamed": "Zmieniono nazwę klucza dostępu",
+    "failed": "Nie zmieniono nazwy klucza dostępu"
+  },
+  "remove": {
+    "title": "Usunąć ten klucz dostępu?",
+    "description": "„{name}” od razu przestaje działać w Studio. Usuń go też z urządzenia lub menedżera haseł.",
+    "confirm": "Usuń klucz dostępu",
+    "removed": "Usunięto klucz dostępu"
+  },
+  "nameErrors": {
+    "required": "Wpisz nazwę",
+    "tooLong": "Użyj najwyżej {max, number} znaków"
+  },
+  "errors": {
+    "limit": "Konto może mieć najwyżej {max, number} kluczy dostępu. Usuń jeden, a potem dodaj nowy.",
+    "cancelled": "Nie utworzono klucza dostępu. Spróbuj ponownie, gdy będziesz gotowy.",
+    "alreadyRegistered": "To urządzenie lub menedżer haseł ma już klucz dostępu do Twojego konta.",
+    "passkeySignIn": "Wymaga to zalogowania kluczem dostępu w ciągu ostatnich 15 minut. Wyloguj się, zaloguj kluczem dostępu i spróbuj ponownie.",
+    "weakPassword": "Użyj od {min, number} do {max, number} znaków."
+  },
+  "freshSignIn": {
+    "title": "Zaloguj się ponownie, aby zmienić klucze dostępu",
+    "description": "Dodanie lub usunięcie klucza dostępu wymaga zalogowania w ciągu ostatnich 15 minut.",
+    "action": "Zaloguj się ponownie"
+  },
+  "password": {
+    "title": "Zalogowano Cię kluczem dostępu",
+    "description": "Przez 15 minut po zalogowaniu kluczem dostępu możesz ustawić nowe hasło bez podawania obecnego, na przykład gdy je zapomnisz.",
+    "open": "Ustaw nowe hasło",
+    "dialogTitle": "Ustaw nowe hasło",
+    "dialogDescription": "Obecne hasło nie jest potrzebne, bo w ciągu ostatnich 15 minut zalogowano Cię kluczem dostępu.",
+    "submit": "Ustaw hasło",
+    "done": "Ustawiono hasło",
+    "failed": "Nie ustawiono hasła"
+  },
+  "prompt": {
+    "title": "Loguj się szybciej kluczem dostępu",
+    "description": "Używaj odcisku palca, twarzy lub blokady ekranu zamiast hasła. Dodanie zajmuje minutę.",
+    "add": "Dodaj klucz dostępu",
+    "dismiss": "Nie teraz"
+  },
+  "notice": {
+    "title": "{count, plural, one {Od ostatniego logowania dodano klucz dostępu: {names}} few {Od ostatniego logowania dodano # klucze dostępu: {names}} many {Od ostatniego logowania dodano # kluczy dostępu: {names}} other {Od ostatniego logowania dodano # klucza dostępu: {names}}}",
+    "description": "Jeśli to nie Ty, usuń go i zmień hasło.",
+    "review": "Przejrzyj klucze dostępu",
+    "dismiss": "Zamknij"
+  },
+  "signIn": {
+    "button": "Zaloguj się kluczem dostępu",
+    "lastUsed": "Ostatnio użyte",
+    "failed": "Nie udało się zalogować kluczem dostępu",
+    "cancelled": "Nie użyto żadnego klucza dostępu. Spróbuj ponownie lub zaloguj się hasłem.",
+    "unknown": "Ten klucz dostępu nie jest zarejestrowany w tym Studio. Wybierz inny lub zaloguj się hasłem.",
+    "unverified": "Nie udało się sprawdzić klucza dostępu. Spróbuj ponownie."
+  },
+  "members": {
+    "menu": "Usuń klucze dostępu…",
+    "removeTitle": "Usunąć klucze dostępu użytkownika {name}?",
+    "removeDescription": "{count, plural, one {Jego klucz dostępu od razu przestaje działać.} few {Wszystkie # klucze dostępu od razu przestają działać.} many {Wszystkie # kluczy dostępu od razu przestaje działać.} other {Wszystkie # klucza dostępu od razu przestają działać.}} Nadal może logować się hasłem i dodawać nowe klucze dostępu. Użyj tego, gdy urządzenie zginie lub zostanie skradzione.",
+    "removeConfirm": "Usuń klucze dostępu",
+    "removed": "{count, plural, =0 {Nie usunięto żadnych kluczy dostępu} one {Usunięto # klucz dostępu} few {Usunięto # klucze dostępu} many {Usunięto # kluczy dostępu} other {Usunięto # klucza dostępu}}",
+    "resetCount": "{count, plural, =0 {To konto nie ma kluczy dostępu.} one {To konto ma # klucz dostępu. Reset go nie usuwa: jeśli konto mogło zostać przejęte, usuń też jego klucze dostępu.} few {To konto ma # klucze dostępu. Reset ich nie usuwa: jeśli konto mogło zostać przejęte, usuń też jego klucze dostępu.} many {To konto ma # kluczy dostępu. Reset ich nie usuwa: jeśli konto mogło zostać przejęte, usuń też jego klucze dostępu.} other {To konto ma # klucza dostępu. Reset ich nie usuwa: jeśli konto mogło zostać przejęte, usuń też jego klucze dostępu.}}"
+  }
+}

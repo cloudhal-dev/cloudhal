@@ -654,6 +654,8 @@
       "not_found": "Sudah tidak ada di sini. Seseorang mungkin telah menghapusnya.",
       "forbidden": "Anda tidak memiliki izin untuk melakukan ini.",
       "unauthorized": "Sesi Anda telah berakhir. Masuk lagi.",
+      "fresh_sign_in_required": "Ini memerlukan proses masuk dalam 15 menit terakhir. Konfirmasi bahwa ini Anda, lalu coba lagi.",
+      "passkey_sign_in_required": "Ini memerlukan proses masuk dengan kunci sandi dalam 15 menit terakhir.",
       "rank": "Peran Anda tidak mengizinkan ini.",
       "not_own": "Anda hanya dapat melakukan ini pada pekerjaan Anda sendiri.",
       "missing_scope": "Kunci atau sesi ini tidak diizinkan melakukan ini.",
@@ -1080,6 +1082,16 @@
     "recentEmpty": "Belum ada aktivitas agen",
     "recentEmptyDescription": "Hubungkan agen dan panggilan alatnya muncul di sini."
   },
+  "stepUp": {
+    "title": "Konfirmasi bahwa ini Anda",
+    "description": "Ini memerlukan proses masuk dalam 15 menit terakhir. Konfirmasi dengan kunci sandi Anda untuk melanjutkan.",
+    "descriptionNoPasskey": "Ini memerlukan proses masuk dalam 15 menit terakhir. Masuk lagi, lalu coba sekali lagi.",
+    "confirm": "Konfirmasi dengan kunci sandi",
+    "signInAgain": "Masuk lagi",
+    "otherWay": "Tidak ada kunci sandi di perangkat ini?",
+    "failed": "Tidak dapat mengonfirmasi bahwa ini Anda",
+    "cancelled": "Permintaan kunci sandi ditutup. Coba lagi saat Anda siap."
+  },
   "account": {
     "description": "Profil Anda, cara Anda masuk, dan siapa lagi yang dapat masuk ke Studio ini.",
     "sections": {
@@ -1133,6 +1145,8 @@
     },
     "password": {
       "description": "Gunakan frasa sandi panjang yang tidak Anda gunakan di tempat lain.",
+      "freshTitle": "Konfirmasi bahwa ini Anda untuk mengubah kata sandi",
+      "freshDescription": "Mengubah kata sandi memerlukan proses masuk dalam 15 menit terakhir.",
       "current": "Kata sandi saat ini",
       "new": "Kata sandi baru",
       "newHint": "Minimal {min} karakter.",

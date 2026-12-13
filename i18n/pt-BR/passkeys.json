@@ -1,0 +1,103 @@
+{
+  "section": {
+    "title": "Chaves de acesso",
+    "description": "Entre com sua digital, seu rosto ou o bloqueio de tela em vez de digitar a senha. Sua senha continua funcionando.",
+    "count": "{count, plural, one {# chave de acesso} many {# de chaves de acesso} other {# chaves de acesso}}",
+    "add": "Adicionar uma chave de acesso",
+    "unsupported": "Este navegador não consegue criar chaves de acesso. Use um navegador atualizado em um dispositivo com bloqueio de tela.",
+    "empty": "Nenhuma chave de acesso ainda",
+    "emptyDescription": "Adicione uma para entrar sem senha, neste dispositivo ou em todos que sincronizam suas chaves de acesso.",
+    "columns": {
+      "name": "Nome",
+      "added": "Adicionada",
+      "lastUsed": "Último uso",
+      "actions": "Ações"
+    },
+    "unnamed": "Chave de acesso sem nome",
+    "never": "Nunca",
+    "synced": "Sincronizada",
+    "syncedHint": "Guardada por um gerenciador de senhas ou conta de plataforma que a sincroniza com seus outros dispositivos.",
+    "deviceOnly": "Só este dispositivo",
+    "deviceOnlyHint": "Armazenada em um único dispositivo ou chave de segurança. Se ele for perdido, a chave de acesso também é.",
+    "worksOn": "Funciona em {host}",
+    "menu": "Ações para {name}",
+    "rename": "Renomear",
+    "remove": "Remover"
+  },
+  "add": {
+    "title": "Adicionar uma chave de acesso",
+    "description": "Dê um nome a ela para diferenciar suas chaves de acesso. Depois, o navegador pede que você confirme com sua digital, seu rosto ou o bloqueio de tela.",
+    "name": "Nome",
+    "nameHint": "Até {max, number} caracteres, como o dispositivo ou gerenciador de senhas em que ela fica.",
+    "continue": "Continuar",
+    "added": "Chave de acesso adicionada",
+    "addedDescription": "Agora você pode entrar com “{name}”.",
+    "failed": "A chave de acesso não foi adicionada"
+  },
+  "rename": {
+    "title": "Renomear chave de acesso",
+    "save": "Salvar",
+    "renamed": "Chave de acesso renomeada",
+    "failed": "A chave de acesso não foi renomeada"
+  },
+  "remove": {
+    "title": "Remover esta chave de acesso?",
+    "description": "“{name}” para de funcionar no Studio na hora. Apague-a também do dispositivo ou do gerenciador de senhas.",
+    "confirm": "Remover chave de acesso",
+    "removed": "Chave de acesso removida"
+  },
+  "nameErrors": {
+    "required": "Digite um nome",
+    "tooLong": "Use no máximo {max, number} caracteres"
+  },
+  "errors": {
+    "limit": "Uma conta pode ter no máximo {max, number} chaves de acesso. Remova uma e depois adicione a nova.",
+    "cancelled": "Nenhuma chave de acesso foi criada. Tente de novo quando quiser.",
+    "alreadyRegistered": "Este dispositivo ou gerenciador de senhas já tem uma chave de acesso para sua conta.",
+    "passkeySignIn": "Isso exige ter entrado com uma chave de acesso nos últimos 15 minutos. Saia, entre com sua chave de acesso e tente de novo.",
+    "weakPassword": "Use de {min, number} a {max, number} caracteres."
+  },
+  "freshSignIn": {
+    "title": "Entre de novo para alterar suas chaves de acesso",
+    "description": "Adicionar ou remover uma chave de acesso exige ter entrado nos últimos 15 minutos.",
+    "action": "Entrar de novo"
+  },
+  "password": {
+    "title": "Você entrou com uma chave de acesso",
+    "description": "Nos 15 minutos depois de entrar com uma chave de acesso, você pode definir uma nova senha sem a atual, por exemplo se a esqueceu.",
+    "open": "Definir uma nova senha",
+    "dialogTitle": "Definir uma nova senha",
+    "dialogDescription": "Sua senha atual não é necessária, porque você entrou com uma chave de acesso nos últimos 15 minutos.",
+    "submit": "Definir senha",
+    "done": "Senha definida",
+    "failed": "A senha não foi definida"
+  },
+  "prompt": {
+    "title": "Entre mais rápido com uma chave de acesso",
+    "description": "Use sua digital, seu rosto ou o bloqueio de tela em vez da senha. Adicionar leva um minuto.",
+    "add": "Adicionar uma chave de acesso",
+    "dismiss": "Agora não"
+  },
+  "notice": {
+    "title": "{count, plural, one {Uma chave de acesso foi adicionada desde seu último acesso: {names}} many {# de chaves de acesso foram adicionadas desde seu último acesso: {names}} other {# chaves de acesso foram adicionadas desde seu último acesso: {names}}}",
+    "description": "Se não foi você, remova-a e altere sua senha.",
+    "review": "Revisar chaves de acesso",
+    "dismiss": "Dispensar"
+  },
+  "signIn": {
+    "button": "Entrar com uma chave de acesso",
+    "lastUsed": "Último uso",
+    "failed": "Não foi possível entrar com a chave de acesso",
+    "cancelled": "Nenhuma chave de acesso foi usada. Tente de novo ou entre com sua senha.",
+    "unknown": "Esta chave de acesso não está registrada neste Studio. Escolha outra ou entre com sua senha.",
+    "unverified": "Não foi possível verificar a chave de acesso. Tente de novo."
+  },
+  "members": {
+    "menu": "Remover chaves de acesso…",
+    "removeTitle": "Remover as chaves de acesso de {name}?",
+    "removeDescription": "{count, plural, one {A chave de acesso da pessoa para de funcionar na hora.} many {Todas as # de chaves de acesso da pessoa param de funcionar na hora.} other {Todas as # chaves de acesso da pessoa param de funcionar na hora.}} Ela ainda pode entrar com a senha e adicionar novas chaves de acesso. Use quando um dispositivo for perdido ou roubado.",
+    "removeConfirm": "Remover chaves de acesso",
+    "removed": "{count, plural, =0 {Nenhuma chave de acesso foi removida} one {# chave de acesso removida} many {# de chaves de acesso removidas} other {# chaves de acesso removidas}}",
+    "resetCount": "{count, plural, =0 {Esta conta não tem chaves de acesso.} one {Esta conta tem # chave de acesso. Uma redefinição não a remove: se a conta pode estar comprometida, remova também as chaves de acesso.} many {Esta conta tem # de chaves de acesso. Uma redefinição não as remove: se a conta pode estar comprometida, remova também as chaves de acesso.} other {Esta conta tem # chaves de acesso. Uma redefinição não as remove: se a conta pode estar comprometida, remova também as chaves de acesso.}}"
+  }
+}

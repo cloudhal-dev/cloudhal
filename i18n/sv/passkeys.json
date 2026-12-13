@@ -1,0 +1,103 @@
+{
+  "section": {
+    "title": "Lösennycklar",
+    "description": "Logga in med fingeravtryck, ansikte eller skärmlås i stället för att skriva ditt lösenord. Lösenordet fortsätter att fungera.",
+    "count": "{count, plural, one {# lösennyckel} other {# lösennycklar}}",
+    "add": "Lägg till en lösennyckel",
+    "unsupported": "Den här webbläsaren kan inte skapa lösennycklar. Använd en aktuell webbläsare på en enhet med skärmlås.",
+    "empty": "Inga lösennycklar än",
+    "emptyDescription": "Lägg till en för att logga in utan lösenord, på den här enheten eller på alla enheter som synkar dina lösennycklar.",
+    "columns": {
+      "name": "Namn",
+      "added": "Tillagd",
+      "lastUsed": "Senast använd",
+      "actions": "Åtgärder"
+    },
+    "unnamed": "Namnlös lösennyckel",
+    "never": "Aldrig",
+    "synced": "Synkad",
+    "syncedHint": "Sparas av en lösenordshanterare eller ett plattformskonto som synkar den till dina andra enheter.",
+    "deviceOnly": "Bara den här enheten",
+    "deviceOnlyHint": "Sparad på en enda enhet eller säkerhetsnyckel. Försvinner den, försvinner också lösennyckeln.",
+    "worksOn": "Fungerar på {host}",
+    "menu": "Åtgärder för {name}",
+    "rename": "Byt namn",
+    "remove": "Ta bort"
+  },
+  "add": {
+    "title": "Lägg till en lösennyckel",
+    "description": "Ge den ett namn så att du kan skilja dina lösennycklar åt. Sedan ber webbläsaren dig bekräfta med fingeravtryck, ansikte eller skärmlås.",
+    "name": "Namn",
+    "nameHint": "Upp till {max, number} tecken, till exempel enheten eller lösenordshanteraren den finns i.",
+    "continue": "Fortsätt",
+    "added": "Lösennyckeln har lagts till",
+    "addedDescription": "Nu kan du logga in med ”{name}”.",
+    "failed": "Lösennyckeln lades inte till"
+  },
+  "rename": {
+    "title": "Byt namn på lösennyckel",
+    "save": "Spara",
+    "renamed": "Lösennyckeln har bytt namn",
+    "failed": "Lösennyckeln bytte inte namn"
+  },
+  "remove": {
+    "title": "Ta bort den här lösennyckeln?",
+    "description": "”{name}” slutar fungera för Studio direkt. Ta bort den från enheten eller lösenordshanteraren också.",
+    "confirm": "Ta bort lösennyckel",
+    "removed": "Lösennyckeln har tagits bort"
+  },
+  "nameErrors": {
+    "required": "Ange ett namn",
+    "tooLong": "Använd högst {max, number} tecken"
+  },
+  "errors": {
+    "limit": "Ett konto kan ha högst {max, number} lösennycklar. Ta bort en och lägg sedan till den nya.",
+    "cancelled": "Ingen lösennyckel skapades. Försök igen när du är redo.",
+    "alreadyRegistered": "Den här enheten eller lösenordshanteraren har redan en lösennyckel för ditt konto.",
+    "passkeySignIn": "Det kräver en inloggning med lösennyckel under de senaste 15 minuterna. Logga ut, logga in med din lösennyckel och försök igen.",
+    "weakPassword": "Använd {min, number} till {max, number} tecken."
+  },
+  "freshSignIn": {
+    "title": "Logga in igen för att ändra dina lösennycklar",
+    "description": "Att lägga till eller ta bort en lösennyckel kräver en inloggning under de senaste 15 minuterna.",
+    "action": "Logga in igen"
+  },
+  "password": {
+    "title": "Du loggade in med en lösennyckel",
+    "description": "I 15 minuter efter en inloggning med lösennyckel kan du ange ett nytt lösenord utan det nuvarande, till exempel om du har glömt det.",
+    "open": "Ange ett nytt lösenord",
+    "dialogTitle": "Ange ett nytt lösenord",
+    "dialogDescription": "Ditt nuvarande lösenord behövs inte, eftersom du loggade in med en lösennyckel under de senaste 15 minuterna.",
+    "submit": "Ange lösenord",
+    "done": "Lösenordet har angetts",
+    "failed": "Lösenordet angavs inte"
+  },
+  "prompt": {
+    "title": "Logga in snabbare med en lösennyckel",
+    "description": "Använd fingeravtryck, ansikte eller skärmlås i stället för ditt lösenord. Det tar en minut att lägga till.",
+    "add": "Lägg till en lösennyckel",
+    "dismiss": "Inte nu"
+  },
+  "notice": {
+    "title": "{count, plural, one {En lösennyckel har lagts till sedan din senaste inloggning: {names}} other {# lösennycklar har lagts till sedan din senaste inloggning: {names}}}",
+    "description": "Om det inte var du, ta bort den och byt lösenord.",
+    "review": "Granska lösennycklar",
+    "dismiss": "Stäng"
+  },
+  "signIn": {
+    "button": "Logga in med en lösennyckel",
+    "lastUsed": "Senast använd",
+    "failed": "Det gick inte att logga in med lösennyckeln",
+    "cancelled": "Ingen lösennyckel användes. Försök igen eller logga in med ditt lösenord.",
+    "unknown": "Den här lösennyckeln är inte registrerad för den här Studio. Välj en annan eller logga in med ditt lösenord.",
+    "unverified": "Lösennyckeln kunde inte kontrolleras. Försök igen."
+  },
+  "members": {
+    "menu": "Ta bort lösennycklar…",
+    "removeTitle": "Ta bort lösennycklarna för {name}?",
+    "removeDescription": "{count, plural, one {Deras lösennyckel slutar fungera direkt.} other {Alla # lösennycklar slutar fungera direkt.}} De kan fortfarande logga in med sitt lösenord och lägga till nya lösennycklar. Använd detta när en enhet har tappats bort eller stulits.",
+    "removeConfirm": "Ta bort lösennycklar",
+    "removed": "{count, plural, =0 {Inga lösennycklar togs bort} one {# lösennyckel borttagen} other {# lösennycklar borttagna}}",
+    "resetCount": "{count, plural, =0 {Det här kontot har inga lösennycklar.} one {Det här kontot har # lösennyckel. En återställning tar inte bort den: om kontot kan vara komprometterat, ta bort dess lösennycklar också.} other {Det här kontot har # lösennycklar. En återställning tar inte bort dem: om kontot kan vara komprometterat, ta bort dess lösennycklar också.}}"
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "section": {
+    "title": "通行密钥",
+    "description": "使用指纹、面容或屏幕锁定登录，无需输入密码。你的密码仍然有效。",
+    "count": "{count, plural, other {# 个通行密钥}}",
+    "add": "添加通行密钥",
+    "unsupported": "此浏览器无法创建通行密钥。请在带屏幕锁定的设备上使用较新的浏览器。",
+    "empty": "还没有通行密钥",
+    "emptyDescription": "添加一个通行密钥，即可在此设备或所有同步你通行密钥的设备上免密码登录。",
+    "columns": {
+      "name": "名称",
+      "added": "添加时间",
+      "lastUsed": "上次使用",
+      "actions": "操作"
+    },
+    "unnamed": "未命名的通行密钥",
+    "never": "从未",
+    "synced": "已同步",
+    "syncedHint": "由密码管理器或平台账户保存，并同步到你的其他设备。",
+    "deviceOnly": "仅此设备",
+    "deviceOnlyHint": "保存在一台设备或一个安全密钥上。一旦丢失，通行密钥也随之丢失。",
+    "worksOn": "适用于 {host}",
+    "menu": "{name} 的操作",
+    "rename": "重命名",
+    "remove": "移除"
+  },
+  "add": {
+    "title": "添加通行密钥",
+    "description": "为它命名，以便区分你的通行密钥。随后浏览器会请你用指纹、面容或屏幕锁定进行确认。",
+    "name": "名称",
+    "nameHint": "最多 {max, number} 个字符，例如它所在的设备或密码管理器。",
+    "continue": "继续",
+    "added": "已添加通行密钥",
+    "addedDescription": "现在你可以使用“{name}”登录。",
+    "failed": "未添加通行密钥"
+  },
+  "rename": {
+    "title": "重命名通行密钥",
+    "save": "保存",
+    "renamed": "已重命名通行密钥",
+    "failed": "未重命名通行密钥"
+  },
+  "remove": {
+    "title": "移除此通行密钥？",
+    "description": "“{name}”将立即无法用于 Studio。请同时从设备或密码管理器中删除它。",
+    "confirm": "移除通行密钥",
+    "removed": "已移除通行密钥"
+  },
+  "nameErrors": {
+    "required": "请输入名称",
+    "tooLong": "最多使用 {max, number} 个字符"
+  },
+  "errors": {
+    "limit": "一个账户最多可有 {max, number} 个通行密钥。请先移除一个，再添加新的。",
+    "cancelled": "未创建通行密钥。准备好后请重试。",
+    "alreadyRegistered": "此设备或密码管理器中已有你账户的通行密钥。",
+    "passkeySignIn": "此操作需要在过去 15 分钟内使用通行密钥登录。请退出登录，用通行密钥登录后重试。",
+    "weakPassword": "请使用 {min, number} 到 {max, number} 个字符。"
+  },
+  "freshSignIn": {
+    "title": "重新登录以更改你的通行密钥",
+    "description": "添加或移除通行密钥需要在过去 15 分钟内登录过。",
+    "action": "重新登录"
+  },
+  "password": {
+    "title": "你已使用通行密钥登录",
+    "description": "使用通行密钥登录后的 15 分钟内，你可以不提供当前密码而设置新密码，例如在忘记密码时。",
+    "open": "设置新密码",
+    "dialogTitle": "设置新密码",
+    "dialogDescription": "无需当前密码，因为你在过去 15 分钟内使用通行密钥登录过。",
+    "submit": "设置密码",
+    "done": "已设置密码",
+    "failed": "未设置密码"
+  },
+  "prompt": {
+    "title": "使用通行密钥更快登录",
+    "description": "用指纹、面容或屏幕锁定代替密码。添加只需一分钟。",
+    "add": "添加通行密钥",
+    "dismiss": "以后再说"
+  },
+  "notice": {
+    "title": "{count, plural, other {自你上次登录以来添加了 # 个通行密钥：{names}}}",
+    "description": "如果不是你本人操作，请移除它并更改密码。",
+    "review": "查看通行密钥",
+    "dismiss": "关闭"
+  },
+  "signIn": {
+    "button": "使用通行密钥登录",
+    "lastUsed": "上次使用",
+    "failed": "无法使用通行密钥登录",
+    "cancelled": "未使用通行密钥。请重试，或使用密码登录。",
+    "unknown": "此通行密钥未在此 Studio 中注册。请选择其他通行密钥，或使用密码登录。",
+    "unverified": "无法验证通行密钥。请重试。"
+  },
+  "members": {
+    "menu": "移除通行密钥…",
+    "removeTitle": "移除 {name} 的通行密钥？",
+    "removeDescription": "{count, plural, other {其全部 # 个通行密钥将立即失效。}}对方仍可使用密码登录并添加新的通行密钥。适用于设备丢失或被盗的情况。",
+    "removeConfirm": "移除通行密钥",
+    "removed": "{count, plural, =0 {没有移除任何通行密钥} other {已移除 # 个通行密钥}}",
+    "resetCount": "{count, plural, =0 {此账户没有通行密钥。} other {此账户有 # 个通行密钥。重置不会移除它们：如果账户可能已被盗用，请一并移除其通行密钥。}}"
+  }
+}

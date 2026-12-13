@@ -1599,6 +1599,12 @@
   "errors.api.unauthorized": {
     "en": "Your session has ended. Sign in again."
   },
+  "errors.api.fresh_sign_in_required": {
+    "en": "This needs a sign-in from the last 15 minutes. Confirm it's you, then try again."
+  },
+  "errors.api.passkey_sign_in_required": {
+    "en": "This needs a passkey sign-in from the last 15 minutes."
+  },
   "errors.api.rank": {
     "en": "Your role doesn't allow this."
   },
@@ -2655,6 +2661,30 @@
   "activity.recentEmptyDescription": {
     "en": "Connect an agent and its tool calls appear here."
   },
+  "stepUp.title": {
+    "en": "Confirm it's you"
+  },
+  "stepUp.description": {
+    "en": "This needs a sign-in from the last 15 minutes. Confirm with your passkey to carry on."
+  },
+  "stepUp.descriptionNoPasskey": {
+    "en": "This needs a sign-in from the last 15 minutes. Sign in again, then try once more."
+  },
+  "stepUp.confirm": {
+    "en": "Confirm with passkey"
+  },
+  "stepUp.signInAgain": {
+    "en": "Sign in again"
+  },
+  "stepUp.otherWay": {
+    "en": "No passkey on this device?"
+  },
+  "stepUp.failed": {
+    "en": "Couldn't confirm it's you"
+  },
+  "stepUp.cancelled": {
+    "en": "The passkey prompt was closed. Try again when you're ready."
+  },
   "account.description": {
     "en": "Your profile, how you sign in, and who else can get into this Studio."
   },
@@ -2771,6 +2801,12 @@
   },
   "account.password.description": {
     "en": "Use a long passphrase you don't use anywhere else."
+  },
+  "account.password.freshTitle": {
+    "en": "Confirm it's you to change the password"
+  },
+  "account.password.freshDescription": {
+    "en": "Changing the password needs a sign-in from the last 15 minutes."
   },
   "account.password.current": {
     "en": "Current password"
@@ -14775,6 +14811,235 @@
   },
   "pageProposals.failed": {
     "en": "Could not decide on the proposal"
+  },
+  "passkeys.section.title": {
+    "en": "Passkeys"
+  },
+  "passkeys.section.description": {
+    "en": "Sign in with your fingerprint, face or screen lock instead of typing your password. Your password keeps working."
+  },
+  "passkeys.section.count": {
+    "en": "{count, plural, one {# passkey} other {# passkeys}}"
+  },
+  "passkeys.section.add": {
+    "en": "Add a passkey"
+  },
+  "passkeys.section.unsupported": {
+    "en": "This browser can't create passkeys. Use a current browser on a device with a screen lock."
+  },
+  "passkeys.section.empty": {
+    "en": "No passkeys yet"
+  },
+  "passkeys.section.emptyDescription": {
+    "en": "Add one to sign in without your password, on this device or on every device that syncs your passkeys."
+  },
+  "passkeys.section.columns.name": {
+    "en": "Name"
+  },
+  "passkeys.section.columns.added": {
+    "en": "Added"
+  },
+  "passkeys.section.columns.lastUsed": {
+    "en": "Last used"
+  },
+  "passkeys.section.columns.actions": {
+    "en": "Actions"
+  },
+  "passkeys.section.unnamed": {
+    "en": "Unnamed passkey",
+    "note": "A passkey saved without a name."
+  },
+  "passkeys.section.never": {
+    "en": "Never",
+    "note": "\"Last used\" of a passkey never used to sign in."
+  },
+  "passkeys.section.synced": {
+    "en": "Synced"
+  },
+  "passkeys.section.syncedHint": {
+    "en": "Kept by a password manager or platform account that syncs it to your other devices."
+  },
+  "passkeys.section.deviceOnly": {
+    "en": "This device only"
+  },
+  "passkeys.section.deviceOnlyHint": {
+    "en": "Stored on one device or security key. If that's lost, so is the passkey."
+  },
+  "passkeys.section.worksOn": {
+    "en": "Works on {host}",
+    "note": "The host a passkey was made for, when it isn't the one Studio runs on now."
+  },
+  "passkeys.section.menu": {
+    "en": "Actions for {name}"
+  },
+  "passkeys.section.rename": {
+    "en": "Rename"
+  },
+  "passkeys.section.remove": {
+    "en": "Remove"
+  },
+  "passkeys.add.title": {
+    "en": "Add a passkey"
+  },
+  "passkeys.add.description": {
+    "en": "Name it so you can tell your passkeys apart. Your browser then asks you to confirm with your fingerprint, face or screen lock."
+  },
+  "passkeys.add.name": {
+    "en": "Name"
+  },
+  "passkeys.add.nameHint": {
+    "en": "Up to {max, number} characters, such as the device or password manager it's in."
+  },
+  "passkeys.add.continue": {
+    "en": "Continue"
+  },
+  "passkeys.add.added": {
+    "en": "Passkey added"
+  },
+  "passkeys.add.addedDescription": {
+    "en": "You can now sign in with “{name}”."
+  },
+  "passkeys.add.failed": {
+    "en": "The passkey wasn't added"
+  },
+  "passkeys.rename.title": {
+    "en": "Rename passkey"
+  },
+  "passkeys.rename.save": {
+    "en": "Save"
+  },
+  "passkeys.rename.renamed": {
+    "en": "Passkey renamed"
+  },
+  "passkeys.rename.failed": {
+    "en": "The passkey wasn't renamed"
+  },
+  "passkeys.remove.title": {
+    "en": "Remove this passkey?"
+  },
+  "passkeys.remove.description": {
+    "en": "“{name}” stops working for Studio at once. Delete it from the device or password manager too."
+  },
+  "passkeys.remove.confirm": {
+    "en": "Remove passkey"
+  },
+  "passkeys.remove.removed": {
+    "en": "Passkey removed"
+  },
+  "passkeys.nameErrors.required": {
+    "en": "Enter a name"
+  },
+  "passkeys.nameErrors.tooLong": {
+    "en": "Use at most {max, number} characters"
+  },
+  "passkeys.errors.limit": {
+    "en": "An account can have at most {max, number} passkeys. Remove one, then add the new one."
+  },
+  "passkeys.errors.cancelled": {
+    "en": "No passkey was created. Try again when you're ready."
+  },
+  "passkeys.errors.alreadyRegistered": {
+    "en": "This device or password manager already holds a passkey for your account."
+  },
+  "passkeys.errors.passkeySignIn": {
+    "en": "This needs a sign-in with a passkey from the last 15 minutes. Sign out, sign in with your passkey, then try again."
+  },
+  "passkeys.errors.weakPassword": {
+    "en": "Use {min, number} to {max, number} characters."
+  },
+  "passkeys.freshSignIn.title": {
+    "en": "Sign in again to change your passkeys"
+  },
+  "passkeys.freshSignIn.description": {
+    "en": "Adding or removing a passkey needs a sign-in from the last 15 minutes."
+  },
+  "passkeys.freshSignIn.action": {
+    "en": "Sign in again"
+  },
+  "passkeys.password.title": {
+    "en": "You signed in with a passkey"
+  },
+  "passkeys.password.description": {
+    "en": "For 15 minutes after a passkey sign-in, you can set a new password without the current one, for example if you've forgotten it."
+  },
+  "passkeys.password.open": {
+    "en": "Set a new password"
+  },
+  "passkeys.password.dialogTitle": {
+    "en": "Set a new password"
+  },
+  "passkeys.password.dialogDescription": {
+    "en": "Your current password isn't needed, because you signed in with a passkey in the last 15 minutes."
+  },
+  "passkeys.password.submit": {
+    "en": "Set password"
+  },
+  "passkeys.password.done": {
+    "en": "Password set"
+  },
+  "passkeys.password.failed": {
+    "en": "The password wasn't set"
+  },
+  "passkeys.prompt.title": {
+    "en": "Sign in faster with a passkey"
+  },
+  "passkeys.prompt.description": {
+    "en": "Use your fingerprint, face or screen lock instead of your password. Adding one takes a minute."
+  },
+  "passkeys.prompt.add": {
+    "en": "Add a passkey"
+  },
+  "passkeys.prompt.dismiss": {
+    "en": "Not now"
+  },
+  "passkeys.notice.title": {
+    "en": "{count, plural, one {A passkey was added since your last sign-in: {names}} other {# passkeys were added since your last sign-in: {names}}}"
+  },
+  "passkeys.notice.description": {
+    "en": "If it wasn't you, remove it and change your password."
+  },
+  "passkeys.notice.review": {
+    "en": "Review passkeys"
+  },
+  "passkeys.notice.dismiss": {
+    "en": "Dismiss"
+  },
+  "passkeys.signIn.button": {
+    "en": "Sign in with a passkey"
+  },
+  "passkeys.signIn.lastUsed": {
+    "en": "Last used",
+    "note": "On the button of the way this browser last signed in; names a method, never an account."
+  },
+  "passkeys.signIn.failed": {
+    "en": "Couldn't sign in with a passkey"
+  },
+  "passkeys.signIn.cancelled": {
+    "en": "No passkey was used. Try again, or sign in with your password."
+  },
+  "passkeys.signIn.unknown": {
+    "en": "This passkey isn't registered for this Studio. Choose another one, or sign in with your password."
+  },
+  "passkeys.signIn.unverified": {
+    "en": "The passkey couldn't be checked. Try again."
+  },
+  "passkeys.members.menu": {
+    "en": "Remove passkeys…"
+  },
+  "passkeys.members.removeTitle": {
+    "en": "Remove {name}'s passkeys?"
+  },
+  "passkeys.members.removeDescription": {
+    "en": "{count, plural, one {Their passkey stops working at once.} other {All # of their passkeys stop working at once.}} They can still sign in with their password and add new passkeys. Use this when a device is lost or stolen."
+  },
+  "passkeys.members.removeConfirm": {
+    "en": "Remove passkeys"
+  },
+  "passkeys.members.removed": {
+    "en": "{count, plural, =0 {No passkeys were removed} one {# passkey removed} other {# passkeys removed}}"
+  },
+  "passkeys.members.resetCount": {
+    "en": "{count, plural, =0 {This account has no passkeys.} one {This account has # passkey. A reset doesn't remove it: if the account may be compromised, remove its passkeys too.} other {This account has # passkeys. A reset doesn't remove them: if the account may be compromised, remove its passkeys too.}}"
   },
   "presence.here": {
     "en": "Also here"
