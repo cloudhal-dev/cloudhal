@@ -11,6 +11,7 @@
  */
 import { type NodeVersion, type PinnedItem, ScheduleError } from "@cloudhal/schedules";
 import type { BlobStore } from "@cloudhal/storage";
+import { gcGuard } from "./gc/guard.ts";
 import { nodeBodyKey } from "./node-bodies.ts";
 
 export interface PinnedBodiesInput {
@@ -42,4 +43,19 @@ export async function writePinnedBodies(input: PinnedBodiesInput): Promise<numbe
     });
   }
   return written;
+}
+
+/**
+ * The sweep's writer guard over a release's pinned `set` targets (RFC-0059 3a, #815), run in the
+ * `release_items` insert's own batch. Pinning writes or finds each target's site-keyed body before
+ * the insert; were the node edited in between, the sweep could re-check that body (no longer the
+ * working copy's, not yet a release item's) and delete it. The guard rolls the insert back when a
+ * pinned body is `deleting` (quarantine included), so a release never names a deleted body; a
+ * deleting UPDATE that comes after the insert re-checks and finds the item live.
+ */
+export function pinGuard(siteId: string, items: readonly PinnedItem[]) {
+  return gcGuard(
+    siteId,
+    items.flatMap((p) => (p.item.kind === "set" ? [p.item.target.hash] : [])),
+  );
 }

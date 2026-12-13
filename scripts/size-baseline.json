@@ -18,7 +18,7 @@
     "packages/core-ts/src/assets.ts": 1141,
     "packages/core-ts/src/automations.ts": 1000,
     "packages/core-ts/src/menu.ts": 928,
-    "packages/core-ts/src/releases.ts": 871,
+    "packages/core-ts/src/releases.ts": 835,
     "packages/core-ts/src/store.ts": 1191,
     "packages/core-ts/src/surface-interop.ts": 1192,
     "packages/core-ts/src/taxonomy.ts": 1718,
@@ -27,7 +27,7 @@
     "packages/mcp-server/src/taxonomy-tools.ts": 1428,
     "packages/schedules/src/recurrence.ts": 939,
     "packages/schedules/src/scheduler.ts": 1343,
-    "packages/schedules/src/sql/store.ts": 2166
+    "packages/schedules/src/sql/store.ts": 2142
   },
   "functions": {
     "apps/demo-newsroom/scripts/editor-agent.ts::runEditorAgent": {

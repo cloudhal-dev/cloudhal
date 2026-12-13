@@ -5,9 +5,10 @@
  * - The release commits first (between the mark and the `deleting` UPDATE): the re-check finds the
  *   body live (the working copy, the release's target, the new snapshot) and keeps it; the mark is
  *   dropped.
- * - The sweep is past its re-check (the body deleted, its row `deleting`) when the release applies:
- *   the apply's batch fails on the writer guard, the scheduler keeps the run for a retry, and the
- *   release publishes once the quarantine is over.
+ * - The sweep is past its re-check (the body deleted, its row `deleting`) when the release is
+ *   pinned: the `release_items` insert carries the writer guard (#815), so pinning is refused and
+ *   no release names the body; once the quarantine is over the release pins and publishes. The
+ *   apply's own guard stays as defence in depth.
  *
  * Called by `describeSiteGraphStore` (better-sqlite3, D1, Durable Object SQLite).
  */
@@ -15,6 +16,7 @@ import type { Actor, Site } from "@cloudhal/core-contracts";
 import { TICK_BUDGETS } from "@cloudhal/schedules";
 import type { BlobStore } from "@cloudhal/storage";
 import { describe, expect, it } from "vitest";
+import { GcInProgressError } from "./errors.ts";
 import { parseGcModes } from "./gc/mode.ts";
 import { GC_BUDGETS } from "./gc/state.ts";
 import { runGc } from "./gc/sweep.ts";
@@ -130,9 +132,9 @@ export function gcReleaseSuite(ctx: SuiteContext): void {
       ).toBe(0);
     });
 
-    it("the sweep is past its re-check: the release is retried and publishes after the quarantine", async () => {
+    it("the sweep is past its re-check: pinning is refused, and the release lands after the quarantine", async () => {
       const { site, a, key, live } = await orphanedVersion();
-      const failed: number[] = [];
+      const refused: unknown[] = [];
       const base = agedBlobs(ctx.blobs());
       const blobs: BlobStore = new Proxy(base, {
         get(target, prop) {
@@ -140,8 +142,7 @@ export function gcReleaseSuite(ctx: SuiteContext): void {
           if (prop !== "deleteMany" || typeof value !== "function") return value;
           return async (keys: readonly string[]) => {
             await (value as (k: readonly string[]) => Promise<void>)(keys);
-            await releaseVersionA(site.id, a);
-            failed.push((await tick(DUE)).ran);
+            refused.push(await releaseVersionA(site.id, a).catch((e: unknown) => e));
           };
         },
       });
@@ -155,21 +156,21 @@ export function gcReleaseSuite(ctx: SuiteContext): void {
         now: new Date(now),
       });
       expect(r.report?.steps.bodies).toMatchObject({ candidates: 1, deleted: 1 });
-      // Since 3a-B2 pinning wrote the target again under the site key after the delete (its `head`
-      // missed); the apply that names it is refused below all the same, while the row is `deleting`.
+      // #815: the release's insert carries the writer guard, so pinning a body the sweep is deleting
+      // is refused outright (409 gc_in_progress) and no release names it. Pinning had written the
+      // target again under the site key (its `head` missed); that copy sits in the grace.
+      expect(refused).toHaveLength(1);
+      expect(refused[0]).toBeInstanceOf(GcInProgressError);
       expect(await ctx.blobs().head(key)).toBeTruthy();
-      // The apply hit the guard: nothing published, the run kept for a retry.
       expect(await published(site.id)).toBe(live);
-      const release = await sql().get<{ state: string }>(
-        "SELECT state FROM releases WHERE site_id = ?",
-        [site.id],
-      );
-      expect(release?.state).not.toBe("published");
-      expect(release?.state).not.toBe("failed");
+      expect(
+        await sql().get("SELECT id FROM releases WHERE site_id = ?", [site.id]),
+      ).toBeUndefined();
       // Inside the quarantine a retry is refused again.
-      await tick(DUE + 5 * MINUTE);
-      expect(await published(site.id)).toBe(live);
-      // The next pass after the quarantine drops the row; the retry then publishes.
+      expect(await releaseVersionA(site.id, a).catch((e: unknown) => e)).toBeInstanceOf(
+        GcInProgressError,
+      );
+      // The next pass after the quarantine drops the row; the retry then pins and publishes.
       await runGc({
         sql: sql(),
         blobs: agedBlobs(ctx.blobs()),
@@ -177,6 +178,7 @@ export function gcReleaseSuite(ctx: SuiteContext): void {
         siteId: site.id,
         now: new Date(now + 16 * MINUTE),
       });
+      await releaseVersionA(site.id, a);
       for (let m = 10; m <= 60 && (await published(site.id)) === live; m += 5)
         await tick(DUE + m * MINUTE);
       expect(await published(site.id)).not.toBe(live);

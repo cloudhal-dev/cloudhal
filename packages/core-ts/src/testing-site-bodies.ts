@@ -125,6 +125,54 @@ export function siteBodiesSuite(ctx: SuiteContext): void {
       expect(await has(globalBodyKey(b.hash))).toBe(false);
     });
 
+    it("the writer guard rolls back a release whose pinned body is being deleted (#815)", async () => {
+      const site = await setup("pin-guard");
+      const live = await ctx.store().createSnapshot(site.id, { actor: person, reason: "publish" });
+      await ctx.store().publish((await ctx.store().getSite(site.id)) as Site, live.id);
+      const [a, b] = await editedPages(site);
+      if (!a || !b) throw new Error("no pages");
+      const svc = new ReleaseService({ graph: ctx.store(), now: () => new Date(T0) });
+      // The sweep re-checked A's body before the items landed: it is `deleting` (or quarantined).
+      const key = nodeBodyKey(site.id, a.hash);
+      const at = new Date().toISOString();
+      await sql().run(
+        "INSERT INTO gc_objects (site_id, kind, key, state, marked_at, deleted_at) VALUES (?, 'body', ?, 'deleting', ?, ?)",
+        [site.id, key, at, at],
+      );
+      const refused = await svc
+        .create({ siteId: site.id, set: [a.id, b.id], createdBy: robot })
+        .catch((e: unknown) => e);
+      expect(refused).toBeInstanceOf(GcInProgressError);
+      // Nothing was inserted: no release, no items naming the body.
+      expect(await svc.list(site.id)).toEqual([]);
+      const items = await sql().get<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM release_items WHERE site_id = ?",
+        [site.id],
+      );
+      expect(Number(items?.n ?? 0)).toBe(0);
+      // A re-pin is guarded the same way.
+      await sql().run("DELETE FROM gc_objects WHERE site_id = ?", [site.id]);
+      const { release } = await svc.create({ siteId: site.id, set: [b.id], createdBy: robot });
+      await sql().run(
+        "INSERT INTO gc_objects (site_id, kind, key, state, marked_at, deleted_at) VALUES (?, 'body', ?, 'deleting', ?, ?)",
+        [site.id, key, at, at],
+      );
+      const repin = await svc
+        .addItems(site.id, release.id, { set: [a.id], expectedRev: release.rev })
+        .catch((e: unknown) => e);
+      expect(repin).toBeInstanceOf(GcInProgressError);
+      const kept = await svc.get(site.id, release.id);
+      expect(kept.release.rev).toBe(release.rev);
+      expect(kept.release.items.map((i) => i.nodeId)).toEqual([b.id]);
+      // The quarantine over, the same pin lands.
+      await sql().run("DELETE FROM gc_objects WHERE site_id = ?", [site.id]);
+      const added = await svc.addItems(site.id, release.id, {
+        set: [a.id],
+        expectedRev: release.rev,
+      });
+      expect(added.release.items.map((i) => i.nodeId).sort()).toEqual([a.id, b.id].sort());
+    });
+
     it("release apply writes a never-published site's node body under the site key", async () => {
       const site = await setup("apply-bodies");
       const [a] = await editedPages(site);
