@@ -40,6 +40,12 @@ import {
 import { SITE_CSP, turnstileCsp } from "../src/csp.ts";
 import { SnapshotSource } from "../src/source.ts";
 
+/** #826: the generated platform stylesheet, which carries the section's functional rules. */
+const PLATFORM_CSS = await readFile(
+  path.join(import.meta.dirname, "../src/styles/platform.css"),
+  "utf8",
+);
+
 const KEY = "renderer-comments-test-key-not-a-secret-00";
 const editor = { kind: "human" as const, id: "user_editor01", name: "Ayşe" };
 const RLO = String.fromCodePoint(0x202e);
@@ -170,7 +176,10 @@ describe("the comments section's HTML (C7)", () => {
       "reported",
     ])
       expect(html).toContain(`id="comment-${id}"`);
-    expect(html).toContain(":where(.cloudhal-comment-note:target){display:block}");
+    // #826: no inline style (the site's `style-src 'self'`); the notes' rule is platform.css's
+    expect(html).not.toContain("<style");
+    expect(PLATFORM_CSS).toContain(".cloudhal-comment-note:not(:target)");
+    expect(PLATFORM_CSS).toMatch(/\.cloudhal-comment-hp,\s*\.cloudhal-comments-live\s*\{/);
     expect(html).toContain('<script type="module" src="/_cloudhal/c.0123abcd.js"></script>');
     // Reply buttons wait for the module; every comment has a report form
     expect(html).toContain('data-reply="cmt_top0000001" data-name="&lt;img');

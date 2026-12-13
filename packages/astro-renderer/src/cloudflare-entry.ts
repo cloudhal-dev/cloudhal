@@ -84,7 +84,7 @@ import {
   siteManifest,
   siteMarkup,
 } from "./catalog-route.ts";
-import { addToolsPolicy, SITE_CSP } from "./csp.ts";
+import { addToolsPolicy, projectCsp, SITE_CSP, withInlineStyles } from "./csp.ts";
 import { EMBED_HEADER, withEmbedFrames } from "./embed-client.ts";
 import { usableFormsKey } from "./forms.ts";
 import { hostRedirect, type RedirectEnv } from "./host-redirect.ts";
@@ -110,6 +110,7 @@ import {
 import { renderStatus, themeStatusHook } from "./status-hook.ts";
 import type { SiteState } from "./status-page.ts";
 import { statusInput } from "./status-serve.ts";
+import { THEME_CSS_PREFIX } from "./theme-css.ts";
 
 interface Env extends RedirectEnv, ReaderEnv {
   CLOUDHAL_SITE_ID?: string;
@@ -406,9 +407,11 @@ function keepPreviewInLinks(response: Response, token: string): Response {
       );
     },
   };
-  // RFC-0055 §9: `track[src]` carries a Video's caption files.
+  // RFC-0055 §9: `track[src]` carries a Video's caption files. #826: the design settings' file,
+  // so a preview's draft settings reach its page (`theme-css.ts`).
   return new HTMLRewriter()
     .on("a[href]", rewrite("href"))
+    .on(`link[rel="stylesheet"][href^="${THEME_CSS_PREFIX}"]`, rewrite("href"))
     .on("form[action]", rewrite("action"))
     .on("img[src]", rewrite("src"))
     .on("img[srcset]", rewriteSrcset)
@@ -441,7 +444,12 @@ function cacheOnlySuccess(response: Response): Response {
 function withSecurityHeaders(response: Response): Response {
   if (!(response.headers.get("content-type") ?? "").includes("text/html")) return response;
   const headers = new Headers(response.headers);
-  if (!headers.has("content-security-policy")) headers.set("content-security-policy", SITE_CSP);
+  // #826: kit projects get `SITE_CSP` as it is; others keep inline styles (`projectCsp`), on a
+  // route's own policy too (Turnstile's page). Policies of their own (previews) are left alone.
+  headers.set(
+    "content-security-policy",
+    projectCsp(headers.get("content-security-policy") ?? SITE_CSP, config),
+  );
   // A page with a video player asked for its frames (RFC-0015 §4): this page only.
   if (headers.has(EMBED_HEADER)) {
     headers.set(
@@ -552,7 +560,7 @@ async function statusResponse(
     {
       hook: await statusHook(),
       method: request.method,
-      csp: SITE_CSP,
+      csp: withInlineStyles(SITE_CSP),
       onFailure: (m, e) => console.error(m, e),
     },
   );
@@ -572,7 +580,7 @@ async function siteless(request: Request, state: StatusState): Promise<Response>
     {
       hook: await statusHook(),
       method: request.method,
-      csp: SITE_CSP,
+      csp: withInlineStyles(SITE_CSP),
       onFailure: (m, e) => console.error(m, e),
     },
   );

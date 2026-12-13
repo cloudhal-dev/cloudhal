@@ -7,7 +7,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { SITE_CSP } from "../src/csp.ts";
+import { SITE_CSP, withInlineStyles } from "../src/csp.ts";
 import { writeStaticSecurityHeaders } from "../src/static-headers.ts";
 
 const dirs: string[] = [];
@@ -20,8 +20,8 @@ describe("_headers security rule for static builds", () => {
     const dir = await mkdtemp(join(tmpdir(), "cloudhal-security-headers-"));
     dirs.push(dir);
     await writeFile(join(dir, "_headers"), "/media/*\n  Cache-Control: public, max-age=60\n");
-    expect(await writeStaticSecurityHeaders(dir)).toBe(true);
-    expect(await writeStaticSecurityHeaders(dir)).toBe(false);
+    expect(await writeStaticSecurityHeaders(dir, { kit: true })).toBe(true);
+    expect(await writeStaticSecurityHeaders(dir, { kit: true })).toBe(false);
     expect(await readFile(join(dir, "_headers"), "utf8")).toBe(
       [
         "/media/*",
@@ -34,6 +34,15 @@ describe("_headers security rule for static builds", () => {
         "  Permissions-Policy: tools=()",
         "",
       ].join("\n"),
+    );
+  });
+
+  it("outside kit mode the policy keeps inline styles (#826)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cloudhal-security-headers-"));
+    dirs.push(dir);
+    expect(await writeStaticSecurityHeaders(dir)).toBe(true);
+    expect(await readFile(join(dir, "_headers"), "utf8")).toContain(
+      `  Content-Security-Policy: ${withInlineStyles(SITE_CSP)}\n`,
     );
   });
 

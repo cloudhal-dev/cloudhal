@@ -41,6 +41,22 @@
 .cloudhal-comment-note {
   @apply rounded border border-zinc-300 bg-zinc-50 p-3 text-sm;
 }
+/* The functional rules (#826: once an inline `<style>` in the section, now here so the site's
+   `style-src 'self'` needs no inline style): an outcome note shows only while the fragment names
+   it, so a script-less post's `303` explains itself; the honeypot and the live region are
+   visually hidden. */
+.cloudhal-comment-note:not(:target) {
+  display: none;
+}
+.cloudhal-comment-hp,
+.cloudhal-comments-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .cloudhal-comment-form,
 .cloudhal-report-form {
   @apply max-w-xl space-y-3;

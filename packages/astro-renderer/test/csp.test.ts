@@ -4,7 +4,13 @@
  * report-only so a blocked script shows before a deploy.
  */
 import { describe, expect, it } from "vitest";
-import { SITE_CSP, scriptsNotInlined } from "../src/csp.ts";
+import {
+  projectCsp,
+  SITE_CSP,
+  scriptsNotInlined,
+  turnstileCsp,
+  withInlineStyles,
+} from "../src/csp.ts";
 import { onRequest } from "../src/csp-middleware.ts";
 import { cloudhal } from "../src/integration.ts";
 
@@ -53,7 +59,10 @@ describe("cloudhal dev's report-only CSP", () => {
     const page = await run(
       new Response("<p>hi</p>", { headers: { "content-type": "text/html; charset=utf-8" } }),
     );
-    expect(page.headers.get("content-security-policy-report-only")).toBe(SITE_CSP);
+    // #826: with inline styles, which Vite serves every stylesheet as in dev
+    expect(page.headers.get("content-security-policy-report-only")).toBe(
+      withInlineStyles(SITE_CSP),
+    );
     expect(page.headers.has("content-security-policy")).toBe(false);
   });
 
@@ -66,5 +75,74 @@ describe("cloudhal dev's report-only CSP", () => {
       }),
     );
     expect(own.headers.has("content-security-policy-report-only")).toBe(false);
+  });
+});
+
+describe("style-src (#826)", () => {
+  const directives = (policy: string) =>
+    new Map(
+      policy.split(";").map((d) => {
+        const [name = "", ...values] = d.trim().split(/ +/);
+        return [name, values.join(" ")] as const;
+      }),
+    );
+
+  it("allows stylesheets from the site only, and style attributes", () => {
+    const d = directives(SITE_CSP);
+    expect(d.get("style-src")).toBe("'self'");
+    expect(d.get("style-src-attr")).toBe("'unsafe-inline'");
+    expect(SITE_CSP).not.toContain("style-src 'self' 'unsafe-inline'");
+    // scripts stay as they were (out of scope)
+    expect(d.get("script-src")).toBe("'self'");
+  });
+
+  it("keeps inline styles for projects outside kit mode, and only there", () => {
+    expect(projectCsp(SITE_CSP, { kit: {} })).toBe(SITE_CSP);
+    const legacy = directives(projectCsp(SITE_CSP, {}));
+    expect(legacy.get("style-src")).toBe("'self' 'unsafe-inline'");
+    expect(legacy.has("style-src-attr")).toBe(false);
+    expect(directives(projectCsp(turnstileCsp(), {})).get("style-src")).toBe(
+      "'self' 'unsafe-inline'",
+    );
+    // a policy of its own (a preview's, a status page's) is left as it is
+    const own = "default-src 'none'; style-src 'unsafe-inline'";
+    expect(projectCsp(own, {})).toBe(own);
+    expect(withInlineStyles(own)).toBe(own);
+  });
+
+  it("Turnstile's page keeps the strict style directives", () => {
+    const d = directives(turnstileCsp());
+    expect(d.get("style-src")).toBe("'self'");
+    expect(d.get("style-src-attr")).toBe("'unsafe-inline'");
+    expect(d.get("script-src")).toBe("'self' https://challenges.cloudflare.com");
+    expect(d.get("frame-src")).toBe("https://challenges.cloudflare.com");
+  });
+
+  it("kit mode builds with inlineStylesheets never; other projects keep their own", async () => {
+    const build = async (kit: boolean) => {
+      let out: { build?: { inlineStylesheets?: string } } = {};
+      const setup = cloudhal({
+        dataDir: "/tmp/data",
+        siteId: "site_1",
+        ...(kit ? { kit: {} } : {}),
+      }).hooks["astro:config:setup"];
+      await setup?.({
+        updateConfig: (c: typeof out) => {
+          if (c.build) out = c;
+        },
+        addMiddleware: () => {},
+        injectScript: () => {},
+        injectRoute: () => {},
+        config: {
+          root: new URL("file:///nonexistent-826/"),
+          srcDir: new URL("file:///nonexistent-826/src/"),
+          vite: {},
+        },
+        command: "build",
+      } as never);
+      return out.build?.inlineStylesheets;
+    };
+    expect(await build(true)).toBe("never");
+    expect(await build(false)).toBeUndefined();
   });
 });

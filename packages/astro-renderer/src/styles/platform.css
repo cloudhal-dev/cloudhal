@@ -840,6 +840,19 @@
       line-height: var(--tw-leading, calc(1.25 / .875));
     }
 
+    .cloudhal-comment-note:not(:target) {
+      display: none;
+    }
+
+    .cloudhal-comment-hp, .cloudhal-comments-live {
+      clip-path: inset(50%);
+      white-space: nowrap;
+      width: 1px;
+      height: 1px;
+      position: absolute;
+      overflow: hidden;
+    }
+
     .cloudhal-comment-form, .cloudhal-report-form {
       max-width: 36rem;
     }

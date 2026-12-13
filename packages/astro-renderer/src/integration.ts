@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import type { AstroIntegration } from "astro";
+import type { AstroIntegration, AstroIntegrationLogger } from "astro";
 import type { AnalyticsClient } from "./analytics-client.ts";
 import type { CommentsClient } from "./comments-client.ts";
 import { scriptsNotInlined } from "./csp.ts";
 import { watchDataDir } from "./dev-watch.ts";
 import {
   type KitOptions,
+  kitBuildConfig,
   RESOLVED_THEME_DATA_ID,
   RESOLVED_THEME_ID,
   RESOLVED_THEME_STYLES_ID,
@@ -250,6 +251,7 @@ export function cloudhal(config: CloudhalRendererConfig): AstroIntegration {
           order: "pre",
         });
         updateConfig({
+          ...kitBuildConfig(config),
           vite: {
             plugins: [
               configPlugin({
@@ -293,32 +295,7 @@ export function cloudhal(config: CloudhalRendererConfig): AstroIntegration {
           await writeCloudhalAssetHeaders(dir);
           return;
         }
-        // The Site Worker's CSP and security headers, for hosts that read `_headers`; the video
-        // players' frames are allowed only when a page of this build shows one (RFC-0015 §4).
-        const { buildShowsEmbeds, writeEmbedClient, writeStaticSecurityHeaders } = await import(
-          "./static-headers.ts"
-        );
-        const embeds = await buildShowsEmbeds(dir);
-        if (embeds) await writeEmbedClient(dir);
-        const { buildShowsLiveSurfaces, writeSurfaceClient } = await import("./static-headers.ts");
-        if (await buildShowsLiveSurfaces(dir)) await writeSurfaceClient(dir);
-        if (await writeStaticSecurityHeaders(dir, { embeds }))
-          logger.info(
-            `wrote _headers (security headers${embeds ? ", video players allowed" : ""})`,
-          );
-        const { writeStaticRedirects } = await import("./static-redirects.ts");
-        const count = await writeStaticRedirects(resolved, dir);
-        if (count > 0) logger.info(`wrote _redirects (${count} redirects)`);
-        const { writeStaticMedia } = await import("./static-media.ts");
-        const media = await writeStaticMedia(resolved, dir);
-        if (media > 0) logger.info(`copied ${media} media file(s) to /media`);
-        // RFC-0008: a static build cannot open or close a time gate by itself.
-        const { staticNextGate } = await import("./static-gates.ts");
-        const next = await staticNextGate(resolved, Date.now());
-        if (next !== undefined)
-          logger.warn(
-            `this build shows the site as of now; a time gate changes it at ${new Date(next).toISOString()} — build again then (the Cloudflare Site Worker needs no rebuild)`,
-          );
+        await finishStaticBuild({ dir, logger, resolved, kit: Boolean(config.kit) });
       },
       /**
        * On Cloudflare every project page is rendered per request (pointer-flip publishing). So is
@@ -337,4 +314,42 @@ export function cloudhal(config: CloudhalRendererConfig): AstroIntegration {
       "astro:server:setup": ({ server }) => watchDataDir(server, resolved.dataDir),
     },
   };
+}
+
+/**
+ * A static build's extra files: `_headers` (the Site Worker's CSP and security headers; outside
+ * kit mode with inline styles, #826), the player and runtime modules a page needs, `_redirects`
+ * and the media; then a warning when a time gate will change what the build shows.
+ */
+async function finishStaticBuild(options: {
+  readonly dir: URL;
+  readonly logger: AstroIntegrationLogger;
+  readonly resolved: CloudhalRendererConfig;
+  readonly kit: boolean;
+}): Promise<void> {
+  const { dir, logger, resolved, kit } = options;
+  // The Site Worker's CSP and security headers, for hosts that read `_headers`; the video
+  // players' frames are allowed only when a page of this build shows one (RFC-0015 §4).
+  const { buildShowsEmbeds, writeEmbedClient, writeStaticSecurityHeaders } = await import(
+    "./static-headers.ts"
+  );
+  const embeds = await buildShowsEmbeds(dir);
+  if (embeds) await writeEmbedClient(dir);
+  const { buildShowsLiveSurfaces, writeSurfaceClient } = await import("./static-headers.ts");
+  if (await buildShowsLiveSurfaces(dir)) await writeSurfaceClient(dir);
+  if (await writeStaticSecurityHeaders(dir, { embeds, kit }))
+    logger.info(`wrote _headers (security headers${embeds ? ", video players allowed" : ""})`);
+  const { writeStaticRedirects } = await import("./static-redirects.ts");
+  const count = await writeStaticRedirects(resolved, dir);
+  if (count > 0) logger.info(`wrote _redirects (${count} redirects)`);
+  const { writeStaticMedia } = await import("./static-media.ts");
+  const media = await writeStaticMedia(resolved, dir);
+  if (media > 0) logger.info(`copied ${media} media file(s) to /media`);
+  // RFC-0008: a static build cannot open or close a time gate by itself.
+  const { staticNextGate } = await import("./static-gates.ts");
+  const next = await staticNextGate(resolved, Date.now());
+  if (next !== undefined)
+    logger.warn(
+      `this build shows the site as of now; a time gate changes it at ${new Date(next).toISOString()} — build again then (the Cloudflare Site Worker needs no rebuild)`,
+    );
 }

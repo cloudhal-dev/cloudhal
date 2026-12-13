@@ -1,20 +1,27 @@
 ---
 /**
  * A theme's `head` or `bodyEnd` hook (RFC-0050 §6), drawn by the kit route into `KitLayout`'s
- * `head` or `body-end` slot: its HTML without inline scripts, which `SITE_CSP` blocks
- * (`bundledScriptsOnly`, `../view/hooks.ts`). Use a bundled `<script>` (Astro's default) instead.
+ * `head` or `body-end` slot: its HTML without inline scripts or style elements, which `SITE_CSP`
+ * blocks (`bundledScriptsOnly`, `withoutStyleElements`, `../view/hooks.ts`). Use a bundled
+ * `<script>` (Astro's default) and the theme's stylesheet instead.
  */
-import { bundledScriptsOnly } from "../view/hooks.ts";
+import { bundledScriptsOnly, withoutStyleElements } from "../view/hooks.ts";
 
 interface Props {
   /** `head` or `bodyEnd`, for the warning. */
   name: string;
 }
 const html = Astro.slots.has("default") ? await Astro.slots.render("default") : "";
-const hook = bundledScriptsOnly(html);
+const scripts = bundledScriptsOnly(html);
+if (scripts.dropped > 0)
+  console.warn(
+    `cloudhal: the theme's ${Astro.props.name} hook has ${scripts.dropped} inline script(s), which SITE_CSP blocks: left out (use a bundled <script>)`,
+  );
+// #826: kit mode's `style-src 'self'`.
+const hook = withoutStyleElements(scripts.html);
 if (hook.dropped > 0)
   console.warn(
-    `cloudhal: the theme's ${Astro.props.name} hook has ${hook.dropped} inline script(s), which SITE_CSP blocks: left out (use a bundled <script>)`,
+    `cloudhal: the theme's ${Astro.props.name} hook has ${hook.dropped} <style> element(s), which SITE_CSP blocks: left out (put the rules in src/styles/global.css)`,
   );
 ---
 <Fragment set:html={hook.html} />

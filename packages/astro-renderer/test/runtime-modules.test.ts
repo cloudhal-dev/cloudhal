@@ -75,7 +75,7 @@ const MODULES: Record<string, Row> = {
       },
       navigation: {
         count: 1,
-        why: "the navigate action goes only where safe() allows: a site path, a #fragment or https, with no spaces or quotes",
+        why: "the navigate action goes only where safe() allows, which is safeHref (#826, safe-href-parity.test.ts): web, mail, phone or a site-relative URL as a browser parses it, never another scheme or a protocol-relative one",
       },
     },
   },

@@ -127,6 +127,8 @@ interface KitRouteSpec {
 /** Every route the kit can inject; the endpoints are the starter's eight, moved into the package. */
 export const KIT_ROUTES: readonly KitRouteSpec[] = [
   { pattern: "/[...path]", file: "page.astro" },
+  // #826: the design settings' CSS, linked by `KitLayout` (no inline `<style>` under `SITE_CSP`).
+  { pattern: "/_cloudhal/theme.[hash].css", file: "theme-css.ts" },
   { pattern: "/rss.xml", file: "rss.ts", switch: "rss" },
   { pattern: "/[...path]/rss.xml", file: "rss-path.ts", switch: "rss" },
   { pattern: "/llms.txt", file: "llms.ts", switch: "llms" },
@@ -261,6 +263,17 @@ export interface KitSetup {
   readonly dev: boolean;
   injectRoute(route: { pattern: string; entrypoint: string; prerender: boolean }): void;
   addMiddleware(middleware: { entrypoint: string; order: "pre" | "post" }): void;
+}
+
+/**
+ * #826: kit mode's Astro build options. Its `SITE_CSP` has `style-src 'self'`, so no stylesheet is
+ * inlined as a `<style>` (Astro inlines small ones by default); projects outside kit mode keep
+ * their own setting.
+ */
+export function kitBuildConfig(options: { readonly kit?: KitOptions | undefined }): {
+  build?: { inlineStylesheets: "never" };
+} {
+  return options.kit ? { build: { inlineStylesheets: "never" } } : {};
 }
 
 /** Kit mode (see the module comment) for `cloudhal()`'s options; nothing without `kit`. */

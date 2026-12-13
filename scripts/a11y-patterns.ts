@@ -3,7 +3,9 @@
  * slider, carousel, tooltip; tabs in P3) on the gallery fixture, in the runner's Chrome over the
  * DevTools protocol, at LTR and RTL × light and dark. Each pattern checks its keys (arrows
  * mirrored in RTL), focus order, visible focus (≥ 3:1) and ARIA after each step; any violation of
- * the site's CSP fails, a report-only `style-src 'self'` is only recorded. A deliberately broken
+ * the site's CSP fails (since #826 `style-src 'self'`, so an inline `<style>` fails too), and a
+ * report-only `style-src 'self'` without `style-src-attr` records the `style=` attributes the
+ * primitives still draw. A deliberately broken
  * fixture per self-test must fail its pattern, or the run fails.
  *
  * `.github/workflows/ci.yml` (job `a11y-chrome`) runs it; it refuses to start outside GitHub

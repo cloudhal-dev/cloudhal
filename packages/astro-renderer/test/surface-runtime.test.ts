@@ -123,7 +123,7 @@ describe("live surface markup", () => {
     );
     expect(html).toContain('<span data-ch-text="');
     expect(html).toMatch(/<div class="ch-node" data-ch-visible="[^"]+" hidden>/);
-    expect(html).toContain('<script type="module" src="/_cloudhal/surface.15.js"></script>');
+    expect(html).toContain('<script type="module" src="/_cloudhal/surface.16.js"></script>');
     // The data cannot end its script element.
     expect(html).not.toContain("</script><script>alert");
     expect(html).toContain("\\u003c/script\\u003e");
@@ -326,6 +326,12 @@ describe("interaction runtime", () => {
     const before = location.href;
     go.click();
     expect(location.href).toBe(before);
+    // #826: nor a protocol-relative one a browser reads through a backslash (safeHref's rule).
+    for (const href of ["/\\evil.example", "java\tscript:alert(1)", "//evil.example"]) {
+      go.setAttribute("data-ch-action", JSON.stringify({ action: "navigate", href }));
+      go.click();
+      expect(location.href).toBe(before);
+    }
     page.querySelectorAll("button")[1]?.click();
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
@@ -512,9 +518,9 @@ describe("interaction runtime", () => {
   it("pins the module's code to its versioned name", () => {
     // Bump `surface.<n>.js` with any change to the code (`/_cloudhal/*` is cached as immutable).
     expect(createHash("sha256").update(SURFACE_SCRIPT.code).digest("hex").slice(0, 12)).toBe(
-      "ab04926fbd65",
+      "f9fde25a17a1",
     );
-    expect(SURFACE_SCRIPT.path).toBe("/_cloudhal/surface.15.js");
+    expect(SURFACE_SCRIPT.path).toBe("/_cloudhal/surface.16.js");
     // RFC-0022: pages cached with the first name get the same (compatible) code
     expect(SURFACE_SCRIPT_ALIASES).toEqual([
       "/_cloudhal/surface.1.js",
@@ -531,6 +537,7 @@ describe("interaction runtime", () => {
       "/_cloudhal/surface.12.js",
       "/_cloudhal/surface.13.js",
       "/_cloudhal/surface.14.js",
+      "/_cloudhal/surface.15.js",
     ]);
     // RFC-0025 25d: a copy says so in the page's toast region.
     expect(SURFACE_SCRIPT.code).toContain('.then(()=>toast("copied"))');
@@ -543,7 +550,7 @@ describe("interaction runtime", () => {
     // 11,000 until RFC-0025 25d added the copy toast (about 230 characters); 11,500 until the
     // live Table redraw (about 320); 11,900 until the toast module's import (about 100); 12,000
     // until RFC-0053's linear email scanner and the date functions (about 770); 12,800 until
-    // CheckboxGroup's shared list (about 330).
-    expect(SURFACE_SCRIPT.code.length).toBeLessThan(13_200);
+    // CheckboxGroup's shared list (about 330); 13,200 until #826's safeHref check (about 250).
+    expect(SURFACE_SCRIPT.code.length).toBeLessThan(13_500);
   });
 });
