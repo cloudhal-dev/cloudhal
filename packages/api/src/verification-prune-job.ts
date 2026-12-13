@@ -45,8 +45,8 @@ export function verificationPruneJob(
   return {
     name: "auth.verification.prune",
     cost: VERIFICATION_PRUNE_BATCHES,
-    // The hourly jobs' :17 watermark, after the others by name when a tick is full.
-    next: hourlyAt(17),
+    // :37, alone: at :17 its cost would push the comments and analytics jobs to the next tick.
+    next: hourlyAt(37),
     async run({ now }) {
       const r = await pruneExpiredVerifications(sql, { now });
       if (r.deleted > 0)

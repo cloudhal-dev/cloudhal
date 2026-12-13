@@ -84,11 +84,12 @@ async function startStudio(dir: string): Promise<ChildProcess> {
     const res = await fetch(`${ORIGIN}/api/health`).catch(() => undefined);
     return res?.ok ? true : undefined;
   });
-  const instance = (await (await fetch(`${ORIGIN}/api/instance`)).json()) as {
-    features?: { passkeys?: boolean };
+  // Signed out: `/api/instance` is members-only; the login page asks the public options too.
+  const options = (await (await fetch(`${ORIGIN}/api/sign-in-options`)).json()) as {
+    passkeys?: boolean;
   };
-  if (instance.features?.passkeys !== true)
-    throw new Error("cloudhal studio on loopback does not report features.passkeys");
+  if (options.passkeys !== true)
+    throw new Error("cloudhal studio on loopback does not offer passkeys (/api/sign-in-options)");
   return child;
 }
 
@@ -104,7 +105,7 @@ async function run(): Promise<string[]> {
   let browser: Awaited<ReturnType<typeof launchBrowser>> | undefined;
   try {
     studio = await startStudio(dir);
-    steps.push(`cloudhal studio on ${ORIGIN}, features.passkeys`);
+    steps.push(`cloudhal studio on ${ORIGIN}, passkeys offered`);
     browser = await launchBrowser();
     const { cdp } = browser;
     const { targetId } = await cdp.send<{ targetId: string }>("Target.createTarget", {
@@ -153,8 +154,10 @@ async function run(): Promise<string[]> {
       await loaded;
     };
 
-    // 3. The owner, a passkey, then signed out.
-    await open(`${ORIGIN}/login`);
+    // 3. The owner, a passkey, then signed out. On a page without Studio: `/login`'s own autofill
+    // asks for an authentication challenge, which would replace this registration's challenge
+    // cookie (one `better-auth-passkey` cookie per browser) and fail it with CHALLENGE_NOT_FOUND.
+    await open(`${ORIGIN}/api/health`);
     const signUp = await evaluate<number>(`fetch("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", "x-cloudhal-setup-token": ${JSON.stringify(SETUP_TOKEN)} },
