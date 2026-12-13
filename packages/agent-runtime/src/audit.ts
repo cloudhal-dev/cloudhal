@@ -1,9 +1,11 @@
 import type { Actor, AuditChannel, LiveNodeKind } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
+import { type AuditListFilter, auditListQuery } from "./audit-query.ts";
 import type { AutoCheck } from "./modes.ts";
 import type { ApprovalCause } from "./policy.ts";
 
-export type { AuditChannel };
+export type { AuditChannel, AuditListFilter };
+export { auditListQuery };
 
 /**
  * How a call came in (RFC-0061, the contract's `AuditChannel`): Studio (a person's session), the REST
@@ -17,6 +19,11 @@ export const AUDIT_CHANNELS = [
   "schedule",
   "cli",
 ] as const satisfies readonly AuditChannel[];
+
+/** Whether `value` names one of the `AUDIT_CHANNELS` (e.g. a `channel=` query parameter). */
+export function isAuditChannel(value: unknown): value is AuditChannel {
+  return (AUDIT_CHANNELS as readonly unknown[]).includes(value);
+}
 
 /** RFC-0058: the node a row is about, by the kinds a live room serves. */
 export interface AuditNode {
@@ -161,81 +168,9 @@ export class AuditLog {
     return r.lastRowId ?? 0;
   }
 
-  async list(
-    filter: {
-      siteId?: string | undefined;
-      actorId?: string | undefined;
-      /** Only rows by one of these actors (a person's own rows and their keys' rows). */
-      actorIds?: readonly string[] | undefined;
-      /** Only deployment rows (no site: membership, invites, keys). */
-      deployment?: boolean | undefined;
-      /** Only rows of this tool (or event, e.g. `member.role`). */
-      tool?: string | undefined;
-      /** Only rows at or after this ISO time. */
-      since?: string | undefined;
-      /** Only rows older than this id (cursor pagination, newest first). */
-      before?: number | undefined;
-      /** RFC-0008 §11.7: only the rows of one automation run. */
-      runId?: string | undefined;
-      /** RFC-0008: only the rows about one release. */
-      releaseId?: string | undefined;
-      /** RFC-0058: only the rows about one node (with `siteId`, the `audit_node` index). */
-      node?: AuditNode | undefined;
-      /** RFC-0058: only the rows that came in through one channel. */
-      channel?: AuditChannel | undefined;
-      limit?: number | undefined;
-    } = {},
-  ): Promise<AuditRow[]> {
-    const where: string[] = [];
-    const params: (string | number)[] = [];
-    if (filter.before !== undefined) {
-      where.push("id < ?");
-      params.push(filter.before);
-    }
-    if (filter.siteId) {
-      where.push("site_id = ?");
-      params.push(filter.siteId);
-    }
-    if (filter.actorId) {
-      where.push("actor_id = ?");
-      params.push(filter.actorId);
-    }
-    if (filter.actorIds) {
-      // An empty list matches nothing; the caller bounds the list (own keys), capped here at 80.
-      const ids = filter.actorIds.slice(0, 80);
-      where.push(ids.length ? `actor_id IN (${ids.map(() => "?").join(", ")})` : "0");
-      params.push(...ids);
-    }
-    if (filter.deployment) where.push("site_id IS NULL");
-    if (filter.tool) {
-      where.push("tool = ?");
-      params.push(filter.tool);
-    }
-    if (filter.since) {
-      where.push("at >= ?");
-      params.push(filter.since);
-    }
-    if (filter.runId) {
-      where.push("run_id = ?");
-      params.push(filter.runId);
-    }
-    if (filter.releaseId) {
-      where.push("release_id = ?");
-      params.push(filter.releaseId);
-    }
-    if (filter.node) {
-      where.push("node_kind = ? AND node_id = ?");
-      params.push(filter.node.kind, filter.node.id);
-    }
-    if (filter.channel) {
-      where.push("channel = ?");
-      params.push(filter.channel);
-    }
-    params.push(filter.limit ?? 100);
-    const rows = await this.#sql.all<Record<string, unknown>>(
-      `SELECT * FROM audit ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY id DESC LIMIT ?`,
-      params,
-    );
+  async list(filter: AuditListFilter = {}): Promise<AuditRow[]> {
+    const { sql, params } = auditListQuery(filter);
+    const rows = await this.#sql.all<Record<string, unknown>>(sql, params);
     return rows.map(toRow);
   }
 }

@@ -54,6 +54,14 @@ export function describeAuditLiveConformance(label: string, factory: MigratedDri
       expect(index?.sql).toContain("(site_id, node_kind, node_id, id)");
     });
 
+    it("0048_audit_channel indexes a site's rows by channel, leaving out rows without one", async () => {
+      const index = await sql.get<{ sql: string }>(
+        "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'audit_channel'",
+      );
+      expect(index?.sql).toContain("(site_id, channel, id)");
+      expect(index?.sql).toContain("WHERE channel IS NOT NULL");
+    });
+
     it("live_settings holds one row per site, written by CAS on rev", async () => {
       const insert =
         "INSERT INTO live_settings (site_id, live, rev, updated_at, updated_by) VALUES (?, ?, 1, ?, ?) ON CONFLICT (site_id) DO NOTHING";

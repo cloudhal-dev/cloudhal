@@ -1066,8 +1066,18 @@ export const en = {
       decision: "Decision",
       allKinds: "All actors",
       allDecisions: "All decisions",
+      channel: "Channel",
+      allChannels: "All channels",
     },
     kinds: { agent: "Agent", human: "Person", system: "System" },
+    channels: {
+      studio: "Studio session",
+      rest: "REST API",
+      mcp: "MCP",
+      schedule: "Schedule",
+      cli: "CLI",
+      none: "Not recorded",
+    },
     decisions: { allow: "Allowed", deny: "Denied", "approval-required": "Needs approval" },
     outcomes: { ok: "Succeeded", error: "Failed", pending: "Pending" },
     columns: {
@@ -1078,6 +1088,7 @@ export const en = {
       outcome: "Outcome",
       skill: "Skill",
       snapshot: "Snapshot",
+      channel: "Channel",
     },
     empty: "No activity yet",
     emptyDescription:
@@ -1118,6 +1129,9 @@ export const en = {
       elevationGranted: "Elevation granted",
       elevationGrantedUntil: "{mode} mode until {time}, then back to {from}.",
       requestedByAgent: "Answers the agent's request",
+      channel: "Channel",
+      studioChannelHint:
+        "A Studio session can be held by a person or by software using their browser.",
     },
     autoApproved: "Auto-approved",
     autoApprovedHint:

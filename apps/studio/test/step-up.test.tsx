@@ -71,7 +71,7 @@ describe("confirmWithPasskey", () => {
 
   it("leaves everything as it was when the prompt is closed", async () => {
     const d = deps(who("u_ada", "s_new"));
-    d.signIn.mockRejectedValueOnce(
+    vi.mocked(d.signIn).mockRejectedValueOnce(
       new ApiRequestError(400, { error: "AUTH_CANCELLED", message: "" }),
     );
     await expect(confirmWithPasskey(d)).rejects.toThrow(ApiRequestError);
@@ -103,7 +103,10 @@ describe("request after fresh_sign_in_required", () => {
       expect(await request("/api/agent-keys", { method: "POST", body })).toEqual({ id: "k1" });
       expect(ask).toHaveBeenCalledOnce();
       expect(fn).toHaveBeenCalledTimes(2);
-      expect(fn.mock.calls[1]?.[1]).toMatchObject({ method: "POST", body });
+      expect((fn.mock.calls[1] as unknown[] | undefined)?.[1]).toMatchObject({
+        method: "POST",
+        body,
+      });
     } finally {
       off();
     }
