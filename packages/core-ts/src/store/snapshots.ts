@@ -1,7 +1,7 @@
-/** Snapshots: node refs with content hashes, bodies in the blob store, holds, asset blobs. */
+/** Snapshots: node refs with content hashes, bodies in the blob store, holds, media roots. */
 import { assertValid, type NodeRef, type SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
-import { bucketBlobStatements, newBucketBlobs, shaByHash } from "../bucket-blobs.ts";
+import { assetBlobSha, bucketBlobStatements, newBucketBlobs } from "../bucket-blobs.ts";
 import { casBatch } from "../cas-settle.ts";
 import { BLOB_CONCURRENCY, eachLimited } from "../concurrency.ts";
 import { NotFoundError } from "../errors.ts";
@@ -107,25 +107,18 @@ export class SnapshotEngine {
             blobs: this.#ctx.blobs,
           })
         : undefined;
-    // Snapshots record the content their blob assets need, in the same batch (RFC-0004 §4.4).
-    // RFC-0059 §4.2: the same bodies give the new buckets' `bucket_blobs` rows, by node hash.
-    const assets = new Map<string, string>([
-      ...rows.filter((r) => r.kind === "asset").map((r): [string, string] => [r.hash, bodyOf(r)]),
-      ...(await Promise.all(
-        heldRefs
-          .filter((r) => r.kind === "asset")
-          .map(
-            async (r): Promise<[string, string]> => [
-              r.hash,
-              canonicalJson(await this.#ctx.graph.readSnapshotNode(r, siteId)),
-            ],
-          ),
-      )),
-    ]);
-    const blobs = this.#ctx.assets.snapshotBlobsStatement(snapshot.id, siteId, [
-      ...assets.values(),
-    ]);
-    const media = tree ? newBucketBlobs(tree, shaByHash(assets)) : undefined;
+    // RFC-0059 §4.2: the new buckets' `bucket_blobs` rows, the snapshot's media roots, in the same
+    // batch. A working-copy asset's SHA comes with its ref (`RefRow.blob`); a held one's, from its
+    // live body (a release holds few nodes).
+    const shas = new Map<string, string | null>(
+      rows.filter((r) => r.kind === "asset").map((r) => [r.hash, r.blob]),
+    );
+    for (const r of heldRefs.filter((h) => h.kind === "asset"))
+      shas.set(
+        r.hash,
+        assetBlobSha(canonicalJson(await this.#ctx.graph.readSnapshotNode(r, siteId))),
+      );
+    const media = tree ? newBucketBlobs(tree, (ref) => shas.get(ref[3])) : undefined;
     // #324: a snapshot that exists after a transient error was written; one that does not, was not.
     await casBatch(this.#ctx.sql, [
       {
@@ -152,7 +145,6 @@ export class SnapshotEngine {
             snapshot.createdAt,
           )
         : []),
-      ...(blobs ? [blobs] : []),
       // #644: one row per node this snapshot adds, changes or removes, in the same batch.
       ...nodeHistoryStatements(snapshot, diff),
       ...gcGuard(siteId, fresh.keys()), // RFC-0059 3a-C: fails while a fresh body is collected

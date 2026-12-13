@@ -5,9 +5,10 @@
  *   `marked`, nothing is deleted); `off`: skip the phase.
  * - A plain `on|report|off` sets every phase; `packs:on,bodies:report` sets phases one by one over
  *   the defaults; both may be mixed (`report,packs:on`), later items winning.
- * - Unset or empty: decision 2's defaults. Bodies, buckets and media `report` until a release of
- *   reports has run (deleted bytes cannot come back); packs and bundles `on`, since they are
- *   caches a reader rebuilds.
+ * - Unset or empty: the defaults. Buckets and media `on`, after a release of reports (#769); packs
+ *   and bundles `on`, since they are caches a reader rebuilds; bodies `report` until site-keyed
+ *   writes (#766) have shipped with a release of reports (#787), since deleted bytes cannot come
+ *   back.
  *
  * An unknown phase or value throws `GcModeError`: a typo must not quietly switch a phase on or
  * off. Parsed by splitting on `,` and `:`, no pattern. Worker-safe.
@@ -22,13 +23,16 @@ export type GcPhaseMode = (typeof GC_PHASE_MODES)[number];
 
 export type GcModes = Readonly<Record<GcPhase, GcPhaseMode>>;
 
-/** Decision 2's defaults, until 3a-E turns every phase `on` (#769). */
+/**
+ * The defaults (#676 decision 2, as 3a-E left them, #769): buckets and media `on` after 0.17's
+ * release of reports, packs and bundles `on` as caches, bodies `report` until #787.
+ */
 export const GC_DEFAULT_MODES: GcModes = {
-  buckets: "report",
+  buckets: "on",
   packs: "on",
   bundles: "on",
   bodies: "report",
-  media: "report",
+  media: "on",
 };
 
 export class GcModeError extends Error {

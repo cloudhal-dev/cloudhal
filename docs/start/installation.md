@@ -131,6 +131,7 @@ It prints the install command to run next, and never runs it itself. Then run `n
 - Never roll back below a release that added Durable Object classes. Its manifest says `durableObjects.lifecycleChange: true` (RFC-0046 §8). 0.14.0 is one: it added `WorkspaceRoom` and `SiteLobby`.
 - 0.15.0 and 0.16.0 also say `lifecycleChange: true`, but neither adds a Durable Objects migration. Rolling back within 0.14.x–0.16.x is safe as far as Durable Objects go. From 0.17.0 the flag is derived from the release's Durable Objects migrations, so it is `true` only on a release that adds one.
 - `deploy --release` does not check this flag. It has no refusal for it and no override, so keeping to this rule is up to you.
+- Once 0.17.0's snapshot backfill has stripped a site's rows to headers (RFC-0059 1b-3, #685), never roll back below 0.17.0: older releases expect the node list inline.
 - The schedules downgrade guard still applies to a rollback, and `--force-downgrade` overrides it.
 
 `--release` is available once the signed key list is published (the root ceremony in [Release signing keys](/docs/security/release-signing-keys)). Until then the command refuses and says so.

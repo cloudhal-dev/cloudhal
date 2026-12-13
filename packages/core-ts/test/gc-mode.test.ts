@@ -15,10 +15,10 @@ import { snapshotIdsIn } from "../src/gc/roots.ts";
 import { GC_BUDGETS, type GcReport } from "../src/gc/state.ts";
 
 describe("CLOUDHAL_GC", () => {
-  it("defaults: report for buckets, bodies and media; on for packs and bundles", () => {
+  it("defaults: on for buckets, packs, bundles and media; report for bodies (#769, #787)", () => {
     for (const raw of [undefined, "", "  "]) expect(parseGcModes(raw)).toEqual(GC_DEFAULT_MODES);
     expect(describeGcModes(GC_DEFAULT_MODES)).toBe(
-      "buckets:report,packs:on,bundles:on,bodies:report,media:report",
+      "buckets:on,packs:on,bundles:on,bodies:report,media:on",
     );
   });
 

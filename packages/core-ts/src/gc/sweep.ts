@@ -247,10 +247,13 @@ async function runStep(
   }
 }
 
-/** Media: `collectMediaGarbage`, unchanged, within what the run has left. */
+/**
+ * Media: `collectMediaGarbage` within what the run has left. It skips a site whose snapshots hold
+ * media it cannot see (`mediaSkipReason`, #769); the step then reports why.
+ */
 async function sweepMedia(ctx: StepContext): Promise<StepResult> {
-  // `on`: a mark, a delete and a row drop per blob; `report`: one read.
-  const left = Math.floor((ctx.meter.budget.statements - ctx.meter.statements - 2) / 2);
+  // `on`: a mark, a delete and a row drop per blob; `report`: one read; both after one probe.
+  const left = Math.floor((ctx.meter.budget.statements - ctx.meter.statements - 3) / 2);
   const limit = Math.min(100, ctx.meter.objectsLeft(), ctx.mode === "on" ? left : 100);
   if (limit < 1) return { done: false };
   const r = await collectMediaGarbage(
@@ -258,6 +261,10 @@ async function sweepMedia(ctx: StepContext): Promise<StepResult> {
     ctx.siteId,
     { limit, dryRun: ctx.mode === "report" },
   );
+  if (r.skipped) {
+    ctx.report.skipped = r.skipped;
+    return { done: true };
+  }
   ctx.meter.spend(r.collected.length);
   ctx.report.examined += r.collected.length;
   ctx.report.candidates += r.collected.length;

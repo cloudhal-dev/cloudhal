@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import {
+  backfillBucketBlobs,
   importMediaUrls,
   type LoadedSource,
   type MediaImportResult,
@@ -156,6 +157,9 @@ export async function mediaGc(options: { projectDir: string; dryRun?: boolean })
   const cfg = await readProjectConfig(options.projectDir);
   const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
   try {
+    // RFC-0059 3a-E (#769): buckets are a snapshot's only media root, so record any the backfill
+    // has not reached (an import, a store `cloudhal studio` has not opened since) before collecting.
+    await backfillBucketBlobs(local.sql, local.blobs, { siteId: cfg.siteId });
     return await local.store.collectMediaGarbage(cfg.siteId, {
       ...(options.dryRun ? { dryRun: true } : {}),
     });

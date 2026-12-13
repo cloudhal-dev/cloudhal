@@ -132,9 +132,8 @@ describe("createSnapshot reads (#640)", () => {
     const siteBytes = after.reduce((n, r) => n + r.body.length, 0);
     expect(siteBytes).toBeGreaterThan(1_000_000);
     expect(sql.bodyBytes).toBeLessThan(40_000);
-    expect(sql.statements.some((s) => s.startsWith("SELECT * FROM nodes WHERE site_id"))).toBe(
-      false,
-    );
+    // No single read of every row with its body (`readAll`).
+    expect(sql.statements.some((s) => s.startsWith("SELECT *, "))).toBe(false);
   });
 
   it("falls back to the single read when a body changed between the reads", async () => {
@@ -151,7 +150,12 @@ describe("createSnapshot reads (#640)", () => {
     const snap = await snapshot(store, site.id);
     sql.on = false;
     sql.rewrite = null;
-    expect(sql.statements).toContain("SELECT * FROM nodes WHERE site_id = ? ORDER BY id");
+    // The single read: every row with its body (and the `blob` column, #769), in id order.
+    expect(
+      sql.statements.some(
+        (s) => s.startsWith("SELECT *, ") && s.endsWith("FROM nodes WHERE site_id = ? ORDER BY id"),
+      ),
+    ).toBe(true);
     const row = (await expectedRefs(sql, site.id)).find((r) => r.id === changed.id);
     const ref = snap.nodes.find((n) => n.id === changed.id);
     expect(ref?.hash).toBe(row?.hash);
@@ -160,7 +164,7 @@ describe("createSnapshot reads (#640)", () => {
     ).toBe(row?.body);
   });
 
-  it("still records the blobs of unchanged assets", async () => {
+  it("names every asset's content in its buckets without reading an asset body (#769)", async () => {
     const { sql, store, site } = await bench(1);
     const { asset } = await store.ingestAsset({
       siteId: site.id,
@@ -171,11 +175,22 @@ describe("createSnapshot reads (#640)", () => {
     });
     await snapshot(store, site.id);
     await touch(store, site.id, "Asset kept");
-    const snap = await snapshot(store, site.id);
+    sql.on = true;
+    sql.statements = [];
+    await snapshot(store, site.id);
+    sql.on = false;
+    expect(
+      sql.statements.filter((q) => q.includes("kind = 'asset'") && q.includes("body FROM")),
+    ).toEqual([]);
     const rows = await sql.all<{ sha256: string }>(
-      "SELECT sha256 FROM snapshot_blobs WHERE snapshot_id = ?",
-      [snap.id],
+      "SELECT DISTINCT sha256 FROM bucket_blobs WHERE site_id = ?",
+      [site.id],
     );
     expect(rows.map((r) => r.sha256)).toEqual([asset.sha256]);
+    const pending = await sql.get<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM snapshot_buckets WHERE site_id = ? AND blobs IS NULL",
+      [site.id],
+    );
+    expect(pending?.n).toBe(0);
   });
 });

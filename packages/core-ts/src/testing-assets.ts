@@ -462,15 +462,15 @@ export function assetsSuite(ctx: SuiteContext): void {
       expect(await store.getAsset(again.asset.id)).toBeDefined();
     });
 
-    it("snapshots record their blobs; invariant 10: GC never takes bytes a node, snapshot or lease holds", async () => {
+    it("snapshots name their blobs in their buckets; invariant 10: GC never takes bytes a node, snapshot or lease holds", async () => {
       const w = await setup();
       const store = ctx.store();
       const kept = await upload(store, w.site.id);
-      const snap = await store.createSnapshot(w.site.id, { actor: person, reason: "manual" });
+      await store.createSnapshot(w.site.id, { actor: person, reason: "manual" });
       const rows = await ctx
         .sql()
-        .all<{ sha256: string }>("SELECT sha256 FROM snapshot_blobs WHERE snapshot_id = ?", [
-          snap.id,
+        .all<{ sha256: string }>("SELECT DISTINCT sha256 FROM bucket_blobs WHERE site_id = ?", [
+          w.site.id,
         ]);
       expect(rows.map((r) => r.sha256)).toEqual([kept.asset.sha256]);
       // An abandoned asset (never snapshotted) and a leased upload.

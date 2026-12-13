@@ -322,7 +322,7 @@ describe("planImport", () => {
     }
   });
 
-  it("reads the target's own asset bodies for the media ledger, never the bundle's text for them", async () => {
+  it("never parses the bundle's text for a body the target already holds", async () => {
     const src = await pair();
     const dst = await pair();
     const site = await seedStarterSite(src.store, { name: "Ledger", slug: "ledger" });
@@ -338,9 +338,7 @@ describe("planImport", () => {
       snapshots: 0,
       blobs: 0,
     });
-    expect(
-      await dst.sql.all("SELECT sha256 FROM snapshot_blobs WHERE snapshot_id = ?", [snap.id]),
-    ).toEqual([{ sha256: asset.sha256 }]);
+    expect((await dst.store.getAsset(asset.id))?.sha256).toBe(asset.sha256);
   });
 
   it("refuses a site over the batch limit before any snapshot lands", async () => {

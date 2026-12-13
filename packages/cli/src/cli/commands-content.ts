@@ -60,6 +60,13 @@ const mediaVerifyCommand: CliCommand = async (rest, _values, { projectDir }) => 
 
 const mediaGcCommand: CliCommand = async (_rest, values, { projectDir }) => {
   const r = await mediaGc({ projectDir, ...(values["dry-run"] ? { dryRun: true } : {}) });
+  if (r.skipped) {
+    // RFC-0059 3a-E (#769): a snapshot's media roots are not all recorded yet.
+    console.log(
+      `skipped (${r.skipped}): some snapshots' media are not recorded yet; try again later`,
+    );
+    return 0;
+  }
   console.log(
     `${r.dryRun ? "would delete" : "deleted"} ${r.collected.length} unreferenced file(s)`,
   );

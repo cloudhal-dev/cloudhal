@@ -5,7 +5,7 @@
  * A leaf bucket's rows are the media SHA-256 of each blob asset it refers to, by asset id. A writer
  * records a new record (`snapshot_buckets.blobs = 1`) only when it knows every asset ref's SHA from
  * what it already holds:
- * - `SnapshotEngine.create`: the asset bodies it reads anyway (`snapshot_blobs`' source);
+ * - `SnapshotEngine.create`: the SHA its refs read takes from each blob asset's row (`RefRow.blob`);
  * - release apply: the pinned items' `blobSha` and the base bucket's rows for unchanged assets.
  * The rows go first in the batch, then the records, inserted with `blobs = 1` (a record that
  * already existed keeps its value: a NULL one is the backfill's). Any other record stays
@@ -34,13 +34,6 @@ export interface BucketBlobs {
 export function assetBlobSha(body: string): string | null {
   const a = JSON.parse(body) as { storage?: { kind?: string }; sha256?: unknown };
   return a.storage?.kind === "blob" && typeof a.sha256 === "string" ? a.sha256 : null;
-}
-
-/** `shaOf` over asset bodies at hand, by node hash. */
-export function shaByHash(bodies: ReadonlyMap<string, string>): AssetShaOf {
-  const shas = new Map<string, string | null>();
-  for (const [hash, body] of bodies) shas.set(hash, assetBlobSha(body));
-  return (ref) => shas.get(ref[3]);
 }
 
 /** Leaf refs by record hash. */
