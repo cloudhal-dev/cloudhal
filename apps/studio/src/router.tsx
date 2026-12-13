@@ -8,7 +8,7 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { RouteError, RoutePending } from "./components/RouteStates.tsx";
-import { StepUpDialog } from "./components/StepUpDialog.tsx";
+import { StepUpHost } from "./components/StepUpHost.tsx";
 import { LOCALE_LIST, withMessages } from "./i18n/index.tsx";
 import { type AnalyticsSearch, validateAnalyticsSearch } from "./lib/analytics-search.ts";
 import { isQueueTab, type QueueTab } from "./lib/comments-shell.ts";
@@ -212,7 +212,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: () => (
     <>
       <Outlet />
-      <StepUpDialog />
+      <StepUpHost />
     </>
   ),
 });

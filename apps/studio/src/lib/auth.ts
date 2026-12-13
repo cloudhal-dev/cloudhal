@@ -1,4 +1,4 @@
-import { adminClient, lastLoginMethodClient, organizationClient } from "better-auth/client/plugins";
+import { adminClient, organizationClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { forgetSession } from "./session-cache.ts";
 
@@ -14,11 +14,7 @@ export const LAST_LOGIN_METHOD_COOKIE = "better-auth.last_used_login_method";
  * password) may change the session, so the one kept between navigations is forgotten.
  */
 export const authClient = createAuthClient({
-  plugins: [
-    organizationClient(),
-    adminClient(),
-    lastLoginMethodClient({ cookieName: LAST_LOGIN_METHOD_COOKIE }),
-  ],
+  plugins: [organizationClient(), adminClient()],
   fetchOptions: {
     onResponse: ({ request }) => {
       if (!String(request.url).includes("/get-session")) forgetSession();
@@ -110,6 +106,12 @@ export const account = {
 
 /** How this browser last signed in to Studio (§5's "Last used"), when it was one `/login` offers. */
 export function lastSignInMethod(): "email" | "passkey" | undefined {
-  const method = authClient.getLastUsedLoginMethod();
+  // Read here rather than through `lastLoginMethodClient`, which would weigh on the first load.
+  const prefix = `${LAST_LOGIN_METHOD_COOKIE}=`;
+  const raw = globalThis.document?.cookie
+    .split("; ")
+    .find((c) => c.startsWith(prefix))
+    ?.slice(prefix.length);
+  const method = raw === undefined ? undefined : decodeURIComponent(raw);
   return method === "email" || method === "passkey" ? method : undefined;
 }
