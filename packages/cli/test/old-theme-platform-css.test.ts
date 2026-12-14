@@ -876,6 +876,17 @@ const CATALOG_1_2_TABLE = {
   ],
 };
 
+/**
+ * #826: the comment section's functional rules, an inline `<style>` in its HTML until then, now
+ * come from `platform.css`; no old copy has them in its own CSS.
+ */
+const HIDDEN = ["clip-path", "height", "overflow", "position", "white-space", "width"];
+const COMMENTS_FUNCTIONAL = {
+  ".cloudhal-comment-hp": HIDDEN,
+  ".cloudhal-comment-note:not(:target)": ["display"],
+  ".cloudhal-comments-live": HIDDEN,
+};
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
   "v0.3.10": {
     ...KIT_LAYOUT,
@@ -896,6 +907,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
+    ...COMMENTS_FUNCTIONAL,
   },
   "v0.4.0": {
     ...KIT_LAYOUT,
@@ -916,6 +928,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
+    ...COMMENTS_FUNCTIONAL,
   },
   "v0.5.0": {
     ...KIT_LAYOUT,
@@ -936,6 +949,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
+    ...COMMENTS_FUNCTIONAL,
   },
   "v0.8.0": {
     ...KIT_LAYOUT,
@@ -956,6 +970,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_VIDEO,
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
+    ...COMMENTS_FUNCTIONAL,
   },
 };
 
