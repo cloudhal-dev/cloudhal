@@ -2,6 +2,7 @@
 
 - Status: Accepted (2026-12-12, by Halil, with every open question's recommended answer; see §"Open questions"). Decision record: ADR-0061. Phases 0–4 are to be built; phase 5 is decided after phases 0–4 have run for a release.
 - Amendment (2026-12-12, #793): phase 0 passed; its answers are in §0, "Phase 0 results".
+- Addendum (2026-12-14, #828): phase 5, accounts with a passkey and no password. **Proposed**, for the owner to decide; see §"Addendum: phase 5". ADR-0061 is unchanged until then.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-12
 - Issue: #395 (step 1; step 2, several signed-in accounts, stays deferred). Research: #388.
 - Related: ADR-0010 (Better Auth), RFC-0005 (roles, invites, reset links, §11 one organization per deployment), RFC-0036 §5 (the playground has no sign-in), RFC-0044 §4 (the OAuth sign-in and consent pages), RFC-0047 (self-host on workerd), RFC-0056 §"Rejected and deferred" (Studio and browser agents), RFC-0057 §6 (the 15-minute fresh sign-in), `docs/security/threat-model.md` (promises 2, 5, 6).
@@ -248,6 +249,113 @@ Each is one sub-issue of #395, with these acceptance criteria.
 - **Several signed-in accounts** (`multi-session`, #395 step 2): deferred until one Studio serves several organizations.
 - **WebAuthn for site readers** (comments, forms): readers have no accounts.
 - Attestation and authenticator allow-lists, Related Origin Requests, passkeys as an OAuth client credential, and the audit `channel`.
+
+## Addendum: phase 5, password-less accounts (Proposed, 2026-12-14, #828)
+
+Phases 0–4 shipped in 0.17.0 and have run for a release (0.18.0 is out). §3 option C was left for this addendum: an account whose only way in is its passkeys. This section answers the questions that decide it, each with a recommendation. Nothing here is built until the owner decides. The decision is then recorded on #828 and in ADR-0061, and implementation sub-issues follow.
+
+### P0. Facts this rests on
+
+Read in the installed packages (`better-auth@1.7.30` and `@better-auth/passkey@1.7.30`, the catalog's pins; AGENTS.md's table still says 1.7.28) and in this repo on `origin/main` at `08fcff4b`:
+
+| # | Fact | Where |
+| --- | --- | --- |
+| G1 | `/sign-in/email` looks for a `credential` account with a password. Without one it hashes the given password anyway and answers `401 INVALID_EMAIL_OR_PASSWORD`, the same as a wrong password. So "no password" is simply "no `credential` row", and the sign-in page cannot tell anyone which accounts have one | `api/routes/sign-in.mjs` |
+| G2 | Better Auth's own `/reset-password` creates the `credential` row when it is missing (`resetCredentialPassword`). The server-only `setPassword` does the same, and refuses when a password is already set | `utils/password.mjs`, `api/routes/update-user.mjs` |
+| G3 | Cloudhal's reset link (`chrst_`, `POST /api/password-reset/complete`, issued by an Administrator or requested by email) calls `staff.setPassword`, which also creates the row when it is missing. **A reset link already turns a password-less account back into a password account.** | `packages/api/src/auth/staff.ts`, `routes/password-reset.ts` |
+| G4 | `/unlink-account` refuses to remove a user's last account unless `allowUnlinkingAll` is set. A passkey is not an account, so a member whose only account is `credential` can't drop it through this route. Turning the password off is therefore a Cloudhal route deleting the row (`internalAdapter.deleteAccount`), not this one | `api/routes/account.mjs` |
+| G5 | The passkey plugin can register without a session: `registration.requireSession: false` plus `resolveUser({ctx, context})`, where `context` is an opaque string from the options request; `afterVerification` may move the passkey to another `userId`. Today Cloudhal sets `requireSession: true` | `@better-auth/passkey` `dist/index.mjs`, `packages/api/src/auth/passkeys.ts` |
+| G6 | `magic-link`, `email-otp` and `one-time-token` plugins ship in `better-auth/plugins`. There is no recovery-code feature outside `two-factor`'s backup codes | `dist/plugins/` |
+| G7 | Two Cloudhal routes check the password itself: `POST /api/members/transfer-ownership` (`{userId, password}`) and invite acceptance by an existing account (`staff.verifyPassword`) | `routes/members.ts`, `routes/invites.ts` |
+| G8 | Mail is optional everywhere. Without a sender `POST /api/password-reset/request` answers `404 email_unavailable`; the self-host image has a sender only with `CLOUDHAL_SMTP_URL` (#291). An Administrator can't issue a link for the Owner (the rank rule). `cloudhal owner transfer --to <email>` (deployment token) needs a second member to hand the Owner role to | `routes/password-reset.ts`, `selfhost/settings.ts`, `cli/src/commands/owner.ts` |
+| G9 | `CLOUDHAL_PASSKEYS=off`, an unset `CLOUDHAL_BASE_URL` on self-host, and a change of Studio host all stop every passkey. With passwords that loses nothing (§4); without them it locks the account out | Phase 1 notes, §6 |
+
+### P1. Turning the password off
+
+Phase 5 is opt-in per member, as §3 said: a member removes their own password under Account.
+
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **A. A Cloudhal route deletes the `credential` row** (`DELETE /api/account/password`), behind a session opened by a passkey in the last 15 minutes (the test phase 2's "Set a new password" uses) | One row, no schema change; sign-in then fails as any wrong password does (G1); "Set a new password" (phase 2) and every reset link put it back (G2, G3) | A Cloudhal-owned write to a Better Auth table, like `setPassword`'s |
+| B. Keep the row with `password` set to `null` | Same effect for sign-in (G1) | `setPassword` and `changePassword` treat a null password differently from no row (G2); two shapes of "no password" to test |
+| C. Better Auth's `unlink-account` with `allowUnlinkingAll` | Upstream route | Opens unlinking the last account for every caller (G4); it is not gated on passkeys |
+
+**Recommendation: A.** The preconditions are those of §3: at least two passkeys, or one that is synced (`backedUp`). The member must also hold the password-off session (a passkey sign-in in the last 15 minutes), and the action is audited as `account.password-removed`. Studio shows the account as "Passkey only" under Account and on the Members page (a count, like `passkeys`). The route refuses for the Owner while P5's Owner rule is unmet, and on a playground (403, like `/api/auth/*`).
+
+### P2. Recovery when the only passkey is lost and there is no password
+
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **1. The email reset link** (`/api/password-reset/request`, RFC-0011) | Built: the link sets a password and recreates the row (G3); 3 mails per address per hour; revokes every session; audited | Needs mail (G8). The mailbox becomes the credential, as it already is for password accounts. The account leaves "passkey only" until the member turns the password off again |
+| **2. The Administrator's one-time link** (`chrst_`, RFC-0005) | Built; works without mail (handed over out of band) | Never for the Owner (G8). The Administrator could take over the account, an accepted risk today |
+| 3. A recovery link that enrolls a new passkey directly (G5: `requireSession: false`, `resolveUser` checks a single-use hashed token passed as `context`) | The account stays password-less; no password is ever typed | New plugin configuration on the main registration path (the session check moves entirely into Cloudhal's wrapper). A token that registers a credential is more powerful than one that sets a password. More code, and a second recovery flow to test on both runtimes |
+| 4. Magic links or email codes (G6) | Familiar | A new standing sign-in method that only needs the mailbox, so the weakest door comes back; already rejected in "Alternatives considered" |
+| 5. Recovery codes | No mail, no Administrator | Not in Better Auth outside two-factor (G6): a new table, generation, display once and storage; members lose them |
+
+**Recommendation: 1 and 2, as they are.** Recovery from "no passkey, no password" becomes "a password again". This means recovery always goes through one of today's audited links, never through anything new. Once the member has added a new passkey, they can turn the password off again. Option 3 stays possible later, if members ask to stay password-less through a recovery.
+
+### P3. The Administrator's removal path
+
+Today "Remove passkeys" (`DELETE /api/members/:userId/passkeys`, `members:manage`, the rank rule, step-up of phase 4) answers a stolen device. For a passkey-only member it would leave an account with no way in.
+
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **A. One action: remove the passkeys and create a reset link.** For a passkey-only member the dialog says so, and its answer carries the link (shown once, as today's reset link) | The account is never left with no way in; one audit row (`member.passkeys-removed` with `{resetLink: true}`); mail sends the link where configured | The dialog differs by account type |
+| B. Refuse removal while the member has no password; the Administrator issues a reset link first | No new combined action | Two steps in the wrong order for a stolen device: the thief's passkey works until the second step |
+| C. Allow it and leave the account with no way in | Simple | A member locked out until someone remembers the link |
+
+**Recommendation: A.** Removing a member keeps deleting their passkeys (invariant 7). A member removed while passkey-only and invited back later hits invite acceptance's password check (G7). Its answer is P6.
+
+### P4. The MCP OAuth sign-in page (RFC-0044)
+
+Phase 3 already gives that page autofill and the button, and a passkey sign-in continues to consent (`oauth_query`, tested). What is left is the password form, which a passkey-only member may still try.
+
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **A. No change, plus a generic hint.** A failed password on a server that offers passkeys says "Wrong email or password. If you use a passkey, sign in with it." for everyone | No account-specific signal (G1 keeps the same answer); the button is already one tap away | A passkey-only member needs a second attempt |
+| B. Hide the password form when the `last-login-method` cookie says `passkey` | One less wrong turn for the common case | The cookie names a method, not an account; a shared browser hides the form from the next person. Needs a "Use a password" link anyway |
+| C. An account lookup before the password ("this account has no password") | Precise | Tells anyone which addresses are members and how they sign in |
+
+**Recommendation: A**, on Studio's `/login` and the OAuth page alike (they are one page). Consent's step-up (phase 4) is satisfied by the passkey sign-in that just happened.
+
+### P5. Self-host without mail, and the Owner
+
+Without mail, recovery option 1 is gone, and for the Owner option 2 is gone too (G8). Today a solo Owner who loses every passkey and has no password has no way back short of editing the database.
+
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **A. The Owner may turn the password off only when a recovery path exists:** the deployment has a mail sender, or there is at least one other Administrator `cloudhal owner transfer` could promote | No new mechanism; the route explains which is missing | A solo Owner without mail keeps a password |
+| B. A deployment-token command that issues a reset link for the Owner (`cloudhal owner reset-link`), next to `owner transfer` | Works for a solo Owner, mail or not; the operator is already root (RFC-0005 open question 7) | A new admin endpoint behind the deployment token, and one more thing the token can do |
+| C. No rule; document it | Nothing to build | A real lockout, found when it is too late |
+
+**Recommendation: A now, B if solo Owners ask for it.** For every member without mail, the Administrator's link handed over out of band (option 2) remains the path, and Studio's dialog already shows it once. `cloudhal studio`: the operator owns the database file, and `cloudhal owner transfer --admin-url` reaches it as any deployment.
+
+### P6. The places that still ask for a password
+
+| Where | Today | Recommendation |
+| --- | --- | --- |
+| Ownership transfer (`POST /api/members/transfer-ownership`) | The Owner's password | Accept a passkey-opened session from the last 15 minutes instead, for an Owner without a password. The step-up dialog of phase 4 already produces one |
+| Invite acceptance by an existing account (G7) | That account's password | An existing account with no `credential` row sets a password from the invite, as a new account does. The invite was issued by an Administrator for that address, the same power as a reset link. Audited |
+| Change password (Better Auth, `/change-password`) | The current password | Unchanged; a passkey-only member uses "Set a new password" (phase 2) |
+
+### P7. Rollback, host changes and the playground
+
+- **Rollback.** `CLOUDHAL_PASSKEYS=off` must not lock anyone out silently. While it is off and passkey-only accounts exist, `/api/instance` reports their count and the Members page marks them, so an Administrator can send links. `cloudhal doctor` warns before the switch is set. Recommended over keeping the plugin mounted when "off" means off.
+- **A change of Studio host** (`CLOUDHAL_STUDIO_ORIGIN`, `CLOUDHAL_BASE_URL`) voids every passkey (§6). `cloudhal deploy` and the self-host config warn when passkey-only accounts exist, and the guides say to send reset links first.
+- **Playground.** Nothing changes: it has no sign-in (RFC-0036 §5) and no passkeys, and the new route answers 403 there.
+
+### P8. What the owner decides
+
+1. **Phase 5 at all:** yes, as the opt-in of P1 A (recommended), or not now.
+2. **Recovery (P2):** today's links, restoring a password (recommended), or also a passkey enrolment link (option 3).
+3. **Administrator removal (P3):** remove plus link in one action (recommended).
+4. **OAuth and sign-in page (P4):** unchanged, plus a generic hint (recommended).
+5. **The Owner (P5):** password-off only with mail or a second Administrator (recommended), or add `cloudhal owner reset-link`.
+
+If phase 5 is accepted:
+- **Implementation:** one sub-issue for the server half (P1, P3, P6, P7, with tests on sqlite and D1) and one for Studio (Account, Members, the hint), as phases 1 and 2 were split.
+- **Invariants:** they gain an 8th, "an account always has a way back that exists on this deployment: a password, a reset link it can receive, or an Owner transfer".
+- **Threat model:** promise 6 drops the accepted risk "the password stays valid beside a passkey" for passkey-only accounts.
 
 ## Alternatives considered
 
