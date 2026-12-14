@@ -108,6 +108,11 @@ export interface ImportPlan {
 export interface ImportWrites {
   /** Node bodies (`nodes/<hash>.json`), verified against their hash and their snapshot refs. */
   blobs: VerifiedBody[];
+  /**
+   * The bundle's bodies the target's site key held when planned, so neither read nor written;
+   * `importSite` checks them again before its first batch after a long upload (#840).
+   */
+  held: string[];
   /** The added snapshots' tree records, then their rows (RFC-0059 §5.3, `sync-import-trees.ts`). */
   snapshots: SqlStatement[];
   /** `node_history` of the added snapshots (RFC-0059 1b-2), after them. */
@@ -178,7 +183,7 @@ async function bodiesToWrite(
   to: StoragePair,
   bundle: SiteBundleV1,
   snapshots: SnapshotRefs,
-): Promise<VerifiedBody[]> {
+): Promise<{ blobs: VerifiedBody[]; held: string[] }> {
   // The distinct refs to each body (most bodies appear in many snapshots).
   const refs = new Map<string, Map<string, NodeRef>>();
   for (const s of snapshots)
@@ -188,10 +193,14 @@ async function bodiesToWrite(
       refs.set(r.hash, forBody);
     }
   const out: VerifiedBody[] = [];
+  const held: string[] = [];
   for (const [hash, text] of Object.entries(bundle.blobs).sort(([a], [b]) => a.localeCompare(b))) {
     if (!HASH.test(hash)) throw new Error(`invalid blob hash ${hash}`);
     // RFC-0059 3a-B2: held means under the site key; a global-only body is verified and written.
-    if (await to.blobs.head(nodeBodyKey(bundle.siteId, hash))) continue;
+    if (await to.blobs.head(nodeBodyKey(bundle.siteId, hash))) {
+      held.push(hash);
+      continue;
+    }
     let body: unknown;
     try {
       body = JSON.parse(text);
@@ -204,7 +213,7 @@ async function bodiesToWrite(
     assertNodeBody(bundle.siteId, hash, body, [...(refs.get(hash)?.values() ?? [])]);
     out.push({ hash, text, body });
   }
-  return out;
+  return { blobs: out, held };
 }
 
 /**
@@ -407,7 +416,7 @@ export async function prepareImport(
   await checkHosts(to.sql, hosts);
   await assertIdsFree(to, bundle);
   const refs = bundle.snapshots.map((s) => ({ id: s.id, refs: snapshotRefs(s) }));
-  const blobs = await bodiesToWrite(to, bundle, refs);
+  const { blobs, held: heldBodies } = await bodiesToWrite(to, bundle, refs);
   // RFC-0045 §1: the site bodies of snapshots too, once verified, and the held ones they name.
   const siteHashes = new Set(
     refs.flatMap((s) => s.refs.filter((r) => r.kind === "site").map((r) => r.hash)),
@@ -456,6 +465,7 @@ export async function prepareImport(
     plan,
     writes: {
       blobs,
+      held: heldBodies,
       snapshots: snapshotWrites,
       history: await importHistoryStatements(to, bundle, snapshots.ids),
       ...nodes,

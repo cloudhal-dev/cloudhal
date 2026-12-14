@@ -22,6 +22,7 @@ import { fieldOperationsOldShapeSuite } from "./testing-field-operations-old-sha
 import { fieldOperationsReferencesSuite } from "./testing-field-operations-references.ts";
 import { fieldsSuite } from "./testing-fields.ts";
 import { gcSuite } from "./testing-gc.ts";
+import { gcHoldersSuite } from "./testing-gc-holders.ts";
 import { gcImportSuite } from "./testing-gc-import.ts";
 import { gcImportV2Suite } from "./testing-gc-import-v2.ts";
 import { gcRaceSuite } from "./testing-gc-race.ts";
@@ -335,6 +336,7 @@ export function describeSiteGraphStore(
       gcReleaseSuite,
       siteBodiesSuite,
       moveBodiesSuite,
+      gcHoldersSuite,
     ];
     suites.forEach((register, i) => {
       if (mine(i + 1)) register(suite);

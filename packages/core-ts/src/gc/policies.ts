@@ -20,8 +20,6 @@ import { type PackLive, packLiveKeys, packRootTrees } from "./roots.ts";
 import { GC_BUNDLE_AGE_MS, GC_GRACE_MS } from "./state.ts";
 import type { BlobPolicy } from "./sweep-blobs.ts";
 
-const FINISHED_RELEASES = "'published', 'failed', 'canceled'";
-
 const HEX = "0123456789abcdef";
 /** `<64 lowercase hex>.json`, checked character by character. */
 export function isHashName(name: string): boolean {
@@ -131,13 +129,15 @@ export function bundlePolicy(ctx: PolicyContext): BlobPolicy {
 /**
  * The site's live body hashes, as a subquery (params: the site id, four times). Also the set
  * `cloudhal gc --move-bodies` copies under the site key (`move-bodies.ts`).
+ *
+ * Every `release_items` row holds its target and base, whatever its release's state, until the
+ * schedules cleanup prunes the release (400 days): a finished release's diff still reads them,
+ * and a version saved without a snapshot (Studio's REST save) is held by nothing else (#840).
  */
 export const LIVE_BODIES = `SELECT hash FROM nodes WHERE site_id = ?
   UNION SELECT json_extract(e.value, '$[3]') FROM snapshot_buckets b, json_each(b.body, '$.refs') e WHERE b.site_id = ?
-  UNION SELECT ri.target_hash FROM release_items ri JOIN releases r ON r.id = ri.release_id
-    WHERE ri.site_id = ? AND ri.target_hash IS NOT NULL AND r.state NOT IN (${FINISHED_RELEASES})
-  UNION SELECT ri.base_hash FROM release_items ri JOIN releases r ON r.id = ri.release_id
-    WHERE ri.site_id = ? AND ri.base_hash IS NOT NULL AND r.state NOT IN (${FINISHED_RELEASES})`;
+  UNION SELECT target_hash FROM release_items WHERE site_id = ? AND target_hash IS NOT NULL
+  UNION SELECT base_hash FROM release_items WHERE site_id = ? AND base_hash IS NOT NULL`;
 
 /** Site-keyed bodies (`nodes/<siteId>/<hash>.json`), checked against the live set in SQL. */
 export function bodyPolicy(ctx: PolicyContext): BlobPolicy {
