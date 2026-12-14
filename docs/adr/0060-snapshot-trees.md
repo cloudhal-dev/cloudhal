@@ -7,6 +7,7 @@
 - Amendment (2026-12-12, [#767](https://github.com/cloudhal-dev/cloudhal/issues/767)): the retention sweep's pack roots, bucket watermark, body quarantine and writer guard (below).
 - Amendment (2026-12-12, [#769](https://github.com/cloudhal-dev/cloudhal/issues/769)): 3a-E stops writing and reading `snapshot_blobs`, and [#792](https://github.com/cloudhal-dev/cloudhal/issues/792) drops the table a minor later; media GC skips a site whose roots are incomplete; `CLOUDHAL_GC` defaults to `on` for buckets and media, bodies stay `report` until [#787](https://github.com/cloudhal-dev/cloudhal/issues/787) (below).
 - Amendment (2026-12-13, [#766](https://github.com/cloudhal-dev/cloudhal/issues/766)): node bodies are written under the site key; `cloudhal gc --move-bodies` (below).
+- Amendment (2026-12-14, [#792](https://github.com/cloudhal-dev/cloudhal/issues/792)): migration `0050_drop_snapshot_blobs` drops `snapshot_blobs` in the minor after 0.18.0; rolling back below 0.18.0 is then unsupported.
 - Related:
   - [RFC-0059](../rfcs/0059-snapshot-trees-and-retention.md) (this decision's design); #646, #638 (the report and its phase 0, #640–#645).
   - Amends ADR-0024 (render bundles become packs keyed by bucket) and ADR-0041 (archive format `@2`); closes RFC-0004 §4.5 (retention).

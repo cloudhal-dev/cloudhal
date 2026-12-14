@@ -91,6 +91,7 @@ describe("migrate", () => {
       "0047_gc",
       "0048_audit_channel",
       "0049_snapshot_inline_nodes",
+      "0050_drop_snapshot_blobs",
       "0051_passkeys",
       "0052_gc_moves",
     ]);
@@ -145,6 +146,7 @@ describe("migrate", () => {
       "0047_gc",
       "0048_audit_channel",
       "0049_snapshot_inline_nodes",
+      "0050_drop_snapshot_blobs",
       "0051_passkeys",
       "0052_gc_moves",
     ]);
@@ -238,7 +240,6 @@ describe("migrate", () => {
       "site_hosts",
       "site_members",
       "site_workers",
-      "snapshot_blobs",
       "snapshot_buckets",
       "snapshot_hash_bytes",
       "snapshots",
@@ -302,6 +303,7 @@ describe("migrate", () => {
       "0047_gc",
       "0048_audit_channel",
       "0049_snapshot_inline_nodes",
+      "0050_drop_snapshot_blobs",
       "0051_passkeys",
       "0052_gc_moves",
     ]);
@@ -355,6 +357,7 @@ describe("migrate", () => {
       "0047_gc",
       "0048_audit_channel",
       "0049_snapshot_inline_nodes",
+      "0050_drop_snapshot_blobs",
       "0051_passkeys",
       "0052_gc_moves",
     ]);
@@ -415,6 +418,7 @@ describe("migrate", () => {
       "0047_gc",
       "0048_audit_channel",
       "0049_snapshot_inline_nodes",
+      "0050_drop_snapshot_blobs",
       "0051_passkeys",
       "0052_gc_moves",
     ]);
@@ -711,6 +715,28 @@ describe("0048_audit_channel: numbered below migrations that shipped first (#800
       "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'audit_channel'",
     );
     expect(index?.sql).toContain("(site_id, channel, id) WHERE channel IS NOT NULL");
+    await driver.close();
+  });
+});
+
+describe("0050_drop_snapshot_blobs (RFC-0059 3a-E2, #792)", () => {
+  it("drops the table and its index with rows present, after 0051 and 0052 have landed", async () => {
+    const driver = await BetterSqlite3Driver.open(":memory:");
+    await migrate(
+      driver,
+      migrations.filter((m) => m.name !== "0050_drop_snapshot_blobs"),
+    );
+    expect(await appliedMigrations(driver)).toContain("0052_gc_moves");
+    await driver.run(
+      "INSERT INTO snapshot_blobs (snapshot_id, site_id, sha256) VALUES ('snap_1', 'site_mig000001', ?)",
+      ["a".repeat(64)],
+    );
+    expect((await migrate(driver, migrations)).applied).toEqual(["0050_drop_snapshot_blobs"]);
+    expect(
+      await driver.all(
+        "SELECT name FROM sqlite_master WHERE name IN ('snapshot_blobs', 'snapshot_blobs_site_sha')",
+      ),
+    ).toEqual([]);
     await driver.close();
   });
 });

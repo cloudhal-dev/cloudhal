@@ -48,6 +48,7 @@ import { migration0046BucketBlobs } from "./0046_bucket_blobs.ts";
 import { migration0047Gc } from "./0047_gc.ts";
 import { migration0048AuditChannel } from "./0048_audit_channel.ts";
 import { migration0049SnapshotInlineNodes } from "./0049_snapshot_inline_nodes.ts";
+import { migration0050DropSnapshotBlobs } from "./0050_drop_snapshot_blobs.ts";
 import { migration0051Passkeys } from "./0051_passkeys.ts";
 import { migration0052GcMoves } from "./0052_gc_moves.ts";
 
@@ -102,6 +103,7 @@ export const migrations: readonly Migration[] = [
   migration0047Gc,
   migration0048AuditChannel,
   migration0049SnapshotInlineNodes,
+  migration0050DropSnapshotBlobs,
   migration0051Passkeys,
   migration0052GcMoves,
 ];

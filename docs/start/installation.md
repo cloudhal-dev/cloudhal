@@ -132,6 +132,7 @@ It prints the install command to run next, and never runs it itself. Then run `n
 - 0.15.0 and 0.16.0 also say `lifecycleChange: true`, but neither adds a Durable Objects migration. Rolling back within 0.14.x–0.16.x is safe as far as Durable Objects go. From 0.17.0 the flag is derived from the release's Durable Objects migrations, so it is `true` only on a release that adds one.
 - `deploy --release` does not check this flag. It has no refusal for it and no override, so keeping to this rule is up to you.
 - Once 0.17.0's snapshot backfill has stripped a site's rows to headers (RFC-0059 1b-3, #685), never roll back below 0.17.0: older releases expect the node list inline.
+- Once the migration `0050_drop_snapshot_blobs` has run (RFC-0059 3a-E2, #792, the release after 0.18.0), never roll back below 0.18.0: older releases write `snapshot_blobs` on every snapshot and release publish, and fail without the table.
 - The schedules downgrade guard still applies to a rollback, and `--force-downgrade` overrides it.
 
 `--release` is available once the signed key list is published (the root ceremony in [Release signing keys](/docs/security/release-signing-keys)). Until then the command refuses and says so.
