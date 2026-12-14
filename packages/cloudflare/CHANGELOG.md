@@ -1,5 +1,22 @@
 # @cloudhal/cloudflare
 
+## 0.19.0
+
+### Patch Changes
+
+- Updated dependencies [2fa0865]
+- Updated dependencies [a4b117f]
+  - @cloudhal/storage@0.19.0
+  - @cloudhal/core-ts@0.19.0
+  - @cloudhal/agent-runtime@0.19.0
+  - @cloudhal/analytics@0.19.0
+  - @cloudhal/api@0.19.0
+  - @cloudhal/comments@0.19.0
+  - @cloudhal/forms@0.19.0
+  - @cloudhal/mcp-server@0.19.0
+  - @cloudhal/schedules@0.19.0
+  - @cloudhal/core-contracts@0.19.0
+
 ## 0.18.0
 
 ### Patch Changes

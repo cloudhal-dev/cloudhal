@@ -1,5 +1,18 @@
 # @cloudhal/core-ts
 
+## 0.19.0
+
+### Patch Changes
+
+- 2fa0865: RFC-0059 3a-E2 (#792): migration `0050_drop_snapshot_blobs` drops the `snapshot_blobs` table and its index. Nothing has written or read the table since 0.18.0 (#769); snapshot buckets (`bucket_blobs`) are the only media root. Site deletion no longer lists it.
+  
+  **Rollback:** once this migration has run, never roll back below 0.18.0. Releases before 0.18.0 write `snapshot_blobs` on every snapshot and release publish, and fail without the table. Rolling back to 0.18.x stays safe.
+- a4b117f: The body sweep (`CLOUDHAL_GC` bodies, still `report` by default) keeps every release item's target and base body until the release is pruned, so a canceled, failed or published release's diff still reads them (#840). An import that runs longer than five minutes checks the bodies it found on the target again before its first write, and answers `gc_in_progress` (409) when the sweep took one meanwhile; running it again writes the body.
+- Updated dependencies [2fa0865]
+  - @cloudhal/storage@0.19.0
+  - @cloudhal/schedules@0.19.0
+  - @cloudhal/core-contracts@0.19.0
+
 ## 0.18.0
 
 ### Minor Changes
