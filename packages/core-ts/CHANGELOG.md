@@ -1,5 +1,54 @@
 # @cloudhal/core-ts
 
+## 0.18.0
+
+### Minor Changes
+
+- 96c0a75: RFC-0059 3a-E (#769): `snapshot_blobs` is no longer written or read. Snapshot buckets (`bucket_blobs`) are now a snapshot's only media root. The table itself is dropped a minor later (#792), so rolling back one release stays safe.
+  
+  - A snapshot no longer reads every asset body. It takes each blob asset's SHA-256 from the asset's row.
+  - Media collection skips a site whose roots are incomplete, and says why (`GcResult.skipped`). That covers `cloudhal media gc` and the retention sweep's media phase. A site is skipped while it has any of:
+    - `legacy_snapshots`: a snapshot without a tree;
+    - `invalid_snapshots`: a snapshot whose tree could not be built;
+    - `bucket_blobs_pending`: a bucket whose rows the `snapshots.blobs` job has not recorded.
+  - `cloudhal media gc` records a local site's pending buckets first.
+  - `CLOUDHAL_GC` now defaults to `on` for buckets and media. Packs and bundles stay `on`, and bodies stay `report` (#787). To keep the old defaults, set `CLOUDHAL_GC=buckets:report,media:report`.
+- b7eb589: Node bodies are written under the site key (RFC-0059 3a-B2, #766). Snapshot create, release apply, release pinning and sync import now put `nodes/<siteId>/<hash>.json`, and their existence check looks at that key only, so a body held only under the old global key `nodes/<hash>.json` is written again for the site. Release pinning keeps its `head`-gated cap. Readers try the site key first, then the global key, so bodies written before this release still read.
+  
+  `cloudhal gc --move-bodies [--remote] [--site <id>] [--dry-run]` copies under the site key the old global bodies the site still names: its working copy, every snapshot bucket and the releases that can still publish. Each run is budgeted, and an unfinished pass resumes from a cursor kept in the new `gc_moves` table (migration `0052_gc_moves`). It prints copied, already there and missing, and never deletes a global body. With `--remote` it calls the deployment's new `POST /api/admin/gc/move-bodies` (deployment token).
+
+### Patch Changes
+
+- 8825395: Release pinning carries the retention sweep's writer guard (RFC-0059 3a, #815). The `release_items` insert of a new or re-pinned release now runs the guard over its pinned bodies in the same batch. When the sweep is deleting one of them, or holds it in quarantine, the whole insert rolls back and the call answers 409 `gc_in_progress` (retry in a few minutes), so a release never names a deleted body. `SqlScheduleStore.createRelease` and `repinRelease` take an optional `guard` (statements appended to their batch).
+- bddd5db: #826: kit-mode sites no longer allow inline `<style>` elements. Kit mode is a project with `cloudhal({ kit })`.
+  
+  The site policy (`SITE_CSP`) changes from `style-src 'self' 'unsafe-inline'` to `style-src 'self'; style-src-attr 'unsafe-inline'`. `style=` attributes are still allowed.
+  
+  - **Design settings move to a file.** The site's design settings are served as `/_cloudhal/theme.<hash>.css`, from a route kit mode injects. `KitLayout` links this file instead of drawing an inline `<style>`. The file is immutable under its own name. A name from before a settings change still returns the current CSS, which is not cached. Previews get their draft settings: the Site Worker carries the preview token on the link.
+  - **Comment CSS moves to `platform.css`.** The comment section's functional rules (outcome notes, honeypot, live region) are now in `platform.css`. Before, they were an inline `<style>`. Old theme copies get the same rules from `platform.css` as before, so they look the same.
+  - **Astro inlines no stylesheets in kit mode.** It builds with `inlineStylesheets: "never"`.
+  - **Theme hooks lose `<style>` elements.** A theme's `head` or `bodyEnd` hook has its `<style>` elements left out, with a warning, as inline scripts already were.
+  - **Inline styles are still allowed in these places:**
+    - projects outside kit mode, whose own layouts may still inline the design settings (the Site Worker and a static build's `_headers`);
+    - a theme's status page document;
+    - `cloudhal dev`'s report-only policy, because Vite serves stylesheets as `<style>`.
+  
+  In kit mode, Astro's `transition:*` directives and `client:*` islands emit inline style or script, which the site CSP blocks. Use `@view-transition` and `view-transition-name` in CSS instead.
+  
+  URL checks now share one rule. The interaction runtime's navigate action checks its URL with the same steps as the renderer's `safeHref`. That code ships as `surface.16.js`, and older names still serve it. The chrome's `safeHref` (`./kit-layout`) uses the same check, returning `#` where it refuses. It now refuses a protocol-relative `/\host` and accepts phone links and relative URLs.
+  
+  `@cloudhal/core-ts`: `RUNTIME_MODULES` lists `surface.16.js`, with `surface.15.js` as an alias.
+- 269f255: Test helpers (#819, part of #814):
+  - **`createTableReset` (`@cloudhal/storage/testing`).** It now empties every table that exists at reset time, including one a store creates on first use. When the cheap reset fails, it falls back to the full drop-and-migrate.
+  - **`describeSiteGraphStore` (`@cloudhal/core-ts/testing`).** It takes an optional shard (`{ index, count }`), so a slow backend can run its part of the suite in several files. Its suites reset shared databases with `createTableReset`.
+- Updated dependencies [2dc60bb]
+- Updated dependencies [8825395]
+- Updated dependencies [b7eb589]
+- Updated dependencies [269f255]
+  - @cloudhal/storage@0.18.0
+  - @cloudhal/schedules@0.18.0
+  - @cloudhal/core-contracts@0.18.0
+
 ## 0.17.0
 
 ### Minor Changes

@@ -1,5 +1,28 @@
 # @cloudhal/cloudflare
 
+## 0.18.0
+
+### Patch Changes
+
+- 2a9162a: `cloudhal studio` sends Studio's security headers on the SPA and its assets, as the admin Worker does: `content-security-policy` (`frame-ancestors 'none'; object-src 'none'; base-uri 'none'`), `x-frame-options: DENY`, `x-content-type-options: nosniff`, `referrer-policy` and the merged `permissions-policy` (`tools=()`). `strict-transport-security` is sent only over https. Both runtimes use one definition, `STUDIO_SECURITY_HEADERS` and `setStudioHeaders` from `@cloudhal/api`; `@cloudhal/cloudflare/admin` still exports `STUDIO_SECURITY_HEADERS`. `/api/*` answers are unchanged (#813).
+- Updated dependencies [96c0a75]
+- Updated dependencies [2dc60bb]
+- Updated dependencies [8825395]
+- Updated dependencies [bddd5db]
+- Updated dependencies [b7eb589]
+- Updated dependencies [2a9162a]
+- Updated dependencies [269f255]
+  - @cloudhal/core-ts@0.18.0
+  - @cloudhal/storage@0.18.0
+  - @cloudhal/schedules@0.18.0
+  - @cloudhal/api@0.18.0
+  - @cloudhal/comments@0.18.0
+  - @cloudhal/forms@0.18.0
+  - @cloudhal/mcp-server@0.18.0
+  - @cloudhal/agent-runtime@0.18.0
+  - @cloudhal/analytics@0.18.0
+  - @cloudhal/core-contracts@0.18.0
+
 ## 0.17.0
 
 ### Minor Changes

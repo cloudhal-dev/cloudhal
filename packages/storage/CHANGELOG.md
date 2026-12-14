@@ -1,5 +1,21 @@
 # @cloudhal/storage
 
+## 0.18.0
+
+### Minor Changes
+
+- b7eb589: Node bodies are written under the site key (RFC-0059 3a-B2, #766). Snapshot create, release apply, release pinning and sync import now put `nodes/<siteId>/<hash>.json`, and their existence check looks at that key only, so a body held only under the old global key `nodes/<hash>.json` is written again for the site. Release pinning keeps its `head`-gated cap. Readers try the site key first, then the global key, so bodies written before this release still read.
+  
+  `cloudhal gc --move-bodies [--remote] [--site <id>] [--dry-run]` copies under the site key the old global bodies the site still names: its working copy, every snapshot bucket and the releases that can still publish. Each run is budgeted, and an unfinished pass resumes from a cursor kept in the new `gc_moves` table (migration `0052_gc_moves`). It prints copied, already there and missing, and never deletes a global body. With `--remote` it calls the deployment's new `POST /api/admin/gc/move-bodies` (deployment token).
+
+### Patch Changes
+
+- 2dc60bb: `@cloudhal/storage/testing` adds `onMiniflare`, `miniflareSkipped` and `MINIFLARE_SKIP_ENV`. With `CLOUDHAL_TEST_SKIP_MINIFLARE=1`, a suite's Miniflare half is registered as skipped, with the switch in its title. Only the contributor setup run sets it (#824, #814).
+- 269f255: Test helpers (#819, part of #814):
+  - **`createTableReset` (`@cloudhal/storage/testing`).** It now empties every table that exists at reset time, including one a store creates on first use. When the cheap reset fails, it falls back to the full drop-and-migrate.
+  - **`describeSiteGraphStore` (`@cloudhal/core-ts/testing`).** It takes an optional shard (`{ index, count }`), so a slow backend can run its part of the suite in several files. Its suites reset shared databases with `createTableReset`.
+- @cloudhal/core-contracts@0.18.0
+
 ## 0.17.0
 
 ### Minor Changes
