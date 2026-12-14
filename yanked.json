@@ -1,10 +1,10 @@
 {
-  "expires": "2027-01-06T15:33:55Z",
+  "expires": "2027-01-13T21:01:03Z",
   "format": "cloudhal.release-yank-list@1",
-  "issuedAt": "2026-12-07T15:33:55Z",
+  "issuedAt": "2026-12-14T21:01:03Z",
   "revokedKeys": [],
   "schemaVersion": 1,
-  "serial": 5,
+  "serial": 6,
   "signing": {
     "algorithm": "Ed25519",
     "keyId": "cloudhal-yank-2026a",
