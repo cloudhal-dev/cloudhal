@@ -1,7 +1,8 @@
 /**
  * RFC-0052 §8's Chrome tier: the run as Markdown for the job summary (`$GITHUB_STEP_SUMMARY`):
  * each pattern by mode, the problems with the last steps' ARIA changes, the self-test, and the
- * report-only `style-src 'self'` violations, input for #413's later CSP work. Pure.
+ * report-only `style-src 'self'` violations (the `style=` attributes `SITE_CSP`'s
+ * `style-src-attr` still allows, #826). Pure.
  */
 import { type CaseResult, caseFails, type Verdict } from "./verdict.ts";
 
@@ -51,7 +52,11 @@ export function summaryMarkdown(results: readonly CaseResult[], v: Verdict): str
   if (!v.selfTest.length) lines.push("- no broken fixture ran: the self-test is missing");
   for (const s of v.selfTest)
     lines.push(`- ${s.caught ? "ok" : "**not caught**"}: ${cell(s.name)}: ${cell(s.detail)}`);
-  lines.push("", "### Report-only `style-src 'self'` (recorded, not failed; #413 CSP)", "");
+  lines.push(
+    "",
+    "### Report-only `style-src 'self'` without `style-src-attr` (recorded, not failed; #826)",
+    "",
+  );
   if (!v.reportOnly.size) lines.push("- none");
   for (const [key, { count, cases }] of [...v.reportOnly].sort((a, b) => b[1].count - a[1].count))
     lines.push(

@@ -23,7 +23,7 @@ const kebab = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowe
 const SAFE_KEY = /^[A-Za-z][A-Za-z0-9]{0,40}$/;
 
 export interface ThemeVariables {
-  /** `:root{--ch-…}` for a `<style>` element (empty when nothing applies). */
+  /** `:root{--ch-…}`, served as `/_cloudhal/theme.<hash>.css` (`theme-css.ts`; empty when nothing applies). */
   style: string;
   /** `data-ch-*` attributes for `<html>`. */
   attributes: Record<string, string>;

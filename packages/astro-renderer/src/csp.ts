@@ -8,9 +8,39 @@
  * (RFC-0006) and, on pages with an open comment form, the comments module and its proof-of-work
  * worker (RFC-0007) — `worker-src` falls back to `script-src 'self'`. They load from 'self' and
  * post to 'self', as Astro islands do.
+ *
+ * Styles (#826): stylesheets only from 'self' — `platform.css`, the theme's bundled CSS (Astro
+ * builds with `inlineStylesheets: "never"`), the site's design settings as
+ * `/_cloudhal/theme.<hash>.css` (`theme-css.ts`) — and no `<style>` element; `style=` attributes
+ * stay allowed (`style-src-attr`): images' aspect ratios, charts, the runtime's CSSOM writes.
+ * Projects outside kit mode draw their own layout, whose older copies inline the design settings,
+ * so they keep inline styles (`projectCsp`). Browsers without `style-src-attr` (Safari before
+ * 15.4, Firefox before 108) read `style-src 'self'` for attributes too and drop them.
  */
 export const SITE_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self' https: data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+  "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' https: data:; font-src 'self' https: data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+
+/** `SITE_CSP`'s style directives, and what `withInlineStyles` puts in their place. */
+const STRICT_STYLES = "style-src 'self'; style-src-attr 'unsafe-inline'";
+const INLINE_STYLES = "style-src 'self' 'unsafe-inline'";
+
+/**
+ * A site policy with `<style>` elements allowed again (the policy before #826): for a project
+ * outside kit mode, a theme's status document (`status-hook.ts`, which carries its own CSS) and
+ * `cloudhal dev`'s report-only header, where Vite serves stylesheets as `<style>`. A policy
+ * without `SITE_CSP`'s style directives (an owner's own) is returned as it is.
+ */
+export function withInlineStyles(policy: string): string {
+  return policy.replace(STRICT_STYLES, INLINE_STYLES);
+}
+
+/**
+ * The policy a project's HTML gets: as given in kit mode (`cloudhal({ kit })`, whose layout is the
+ * package's `KitLayout`), else with inline styles (`withInlineStyles`).
+ */
+export function projectCsp(policy: string, config: { readonly kit?: unknown }): string {
+  return config.kit ? policy : withInlineStyles(policy);
+}
 
 /**
  * WebMCP's `tools` permission (RFC-0056 §5): which origins may register tools an in-browser agent

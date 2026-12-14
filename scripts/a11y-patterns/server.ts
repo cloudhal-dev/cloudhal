@@ -1,7 +1,8 @@
 /**
  * RFC-0052 §8's Chrome tier: a small `node:http` server on 127.0.0.1 for the gallery pages. HTML
- * carries the site's policies (`SITE_CSP`, `tools=()`) and a report-only `style-src 'self'`, whose
- * violations are recorded for #413's later CSP work; the modules come from the served-module
+ * carries the site's policies (`SITE_CSP`, `tools=()`, enforced: `style-src 'self'` since #826) and
+ * a report-only `style-src 'self'` with no `style-src-attr`, whose violations name the `style=`
+ * attributes still drawn (recorded, never failed); the modules come from the served-module
  * registry, the CSS from the generated `platform.css`.
  */
 import { readFileSync } from "node:fs";
@@ -15,7 +16,7 @@ import { siteCss } from "./cases.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** The report-only policy: inline styles named, so the summary can say which ones. */
+/** The report-only policy: style attributes named too, so the summary can say which ones. */
 export const REPORT_ONLY_CSP = "style-src 'self' 'report-sample'";
 
 /**

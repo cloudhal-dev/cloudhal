@@ -36,7 +36,7 @@ export interface CspEntry {
   readonly directive: string;
   readonly blocked: string;
   readonly sample: string;
-  /** From the report-only policy (`style-src 'self'`): recorded, never a failure. */
+  /** From the report-only policy (`style-src 'self'`, attributes too): recorded, never a failure. */
   readonly report: boolean;
 }
 

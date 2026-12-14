@@ -6,7 +6,7 @@
  * than 50 ms — logged once per state and isolate — and always for `error`, which must not depend
  * on code that may be the cause. Worker-safe.
  */
-import { SITE_CSP } from "./csp.ts";
+import { SITE_CSP, withInlineStyles } from "./csp.ts";
 import { messageHtml, type StatusDir } from "./status-html.ts";
 import {
   HOOK_HTML_LIMIT,
@@ -72,7 +72,10 @@ export interface RenderStatusOptions {
   readonly hook?: StatusPageHook | undefined;
   readonly method?: string | undefined;
   readonly onFailure?: ((message: string, error?: unknown) => void) | undefined;
-  /** The site's policy for a theme's document (default `SITE_CSP`). */
+  /**
+   * The site's policy for a theme's document (default `SITE_CSP` with inline styles: the document
+   * is not an Astro page and carries its own CSS, #826).
+   */
   readonly csp?: string | undefined;
   /** Test hook: the hook's time budget. */
   readonly timeoutMs?: number | undefined;
@@ -138,6 +141,6 @@ export async function renderStatus(
   const html = await hookHtml(state, input, options.hook, options);
   return statusPage(state, input, {
     method: options.method,
-    ...(html !== undefined ? { html, csp: options.csp ?? SITE_CSP } : {}),
+    ...(html !== undefined ? { html, csp: options.csp ?? withInlineStyles(SITE_CSP) } : {}),
   });
 }

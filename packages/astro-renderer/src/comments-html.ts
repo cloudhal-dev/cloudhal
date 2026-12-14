@@ -15,8 +15,10 @@
  *   names them (`:target`), so a JavaScript-less post's `303` lands on the cached page and still
  *   explains itself.
  *
- * No third-party resource, no inline script; the only `<style>` is functional (notes, the
- * honeypot, the live region) and themes style the rest through the `cloudhal-comment*` classes.
+ * No third-party resource, no inline script or style (#826: the site's `style-src 'self'`). The
+ * functional rules (the notes, the honeypot, the live region) are `platform.css`'s, from
+ * `src/styles/platform/comments.css`; themes style the rest through the `cloudhal-comment*`
+ * classes. A project with `platformCss: false` carries those rules itself.
  */
 import { type Comment, commentTextHtml, escapeHtml, type RenderItem } from "@cloudhal/comments";
 import { COMMENTS_PATH, COMMENTS_REPORT_PATH } from "./comments.ts";
@@ -180,9 +182,6 @@ export function commentStrings(locale: string): CommentStrings {
 
 const e = escapeHtml;
 
-/** Only the functional rules; themes style the rest (zero-specificity `:where`). */
-const STYLE = `<style>:where(.cloudhal-comment-note){display:none}:where(.cloudhal-comment-note:target){display:block}.cloudhal-comment-hp,.cloudhal-comments-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}</style>`;
-
 function authorName(c: Comment, t: CommentStrings): string {
   return c.author.kind === "erased" ? t.anonymous : c.author.name;
 }
@@ -310,5 +309,5 @@ export function commentsHtml(view: CommentsView | undefined, strings?: CommentSt
   const tail = open
     ? `${formHtml(view, t)}${view.script ? `<script type="module" src="${e(view.script)}"></script>` : ""}`
     : `<p class="cloudhal-comments-closed">${e(t.closed)}</p>`;
-  return `<section ${attrs}>${STYLE}<h2 id="comments-title">${e(t.heading(page?.total ?? 0))}</h2><div class="cloudhal-comment-notes">${notes}</div><p class="cloudhal-comments-live" data-live aria-live="polite"></p>${list}${more}${tail}</section>`;
+  return `<section ${attrs}><h2 id="comments-title">${e(t.heading(page?.total ?? 0))}</h2><div class="cloudhal-comment-notes">${notes}</div><p class="cloudhal-comments-live" data-live aria-live="polite"></p>${list}${more}${tail}</section>`;
 }

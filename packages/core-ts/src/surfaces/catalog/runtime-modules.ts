@@ -59,8 +59,9 @@ export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Obj
     // surface.12 (RFC-0055 §10): has the table module redraw a live Table's bound rows;
     // surface.13 (RFC-0055 §11): imports the toast module where the page has the toast region;
     // surface.14 (RFC-0053 §1): linear `email`, `daysBetween` and `age`;
-    // surface.15 (RFC-0053 §1): CheckboxGroup's boxes write one list.
-    path: "/_cloudhal/surface.15.js",
+    // surface.15 (RFC-0053 §1): CheckboxGroup's boxes write one list;
+    // surface.16 (#826): the navigate action's URL check is the renderer's `safeHref`.
+    path: "/_cloudhal/surface.16.js",
     aliases: [
       "/_cloudhal/surface.1.js",
       "/_cloudhal/surface.2.js",
@@ -76,6 +77,7 @@ export const RUNTIME_MODULES: Readonly<Record<string, RuntimeModuleEntry>> = Obj
       "/_cloudhal/surface.12.js",
       "/_cloudhal/surface.13.js",
       "/_cloudhal/surface.14.js",
+      "/_cloudhal/surface.15.js",
     ],
   },
   // Catalog 1.2 (RFC-0055 §10): readers sort a Table by its sortable columns, and table.2 redraws

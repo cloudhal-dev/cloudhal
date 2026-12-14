@@ -153,7 +153,7 @@ describe("the CSP", () => {
       expect(await buildShowsEmbeds(dir)).toBe(true);
       await writeEmbedClient(dir);
       expect(await readFile(join(dir, "_cloudhal", "embed.1.js"), "utf8")).toBe(EMBED_SCRIPT.code);
-      await writeStaticSecurityHeaders(dir, { embeds: true });
+      await writeStaticSecurityHeaders(dir, { embeds: true, kit: true });
       expect(await readFile(join(dir, "_headers"), "utf8")).toContain(
         `Content-Security-Policy: ${withEmbedFrames(SITE_CSP)}`,
       );

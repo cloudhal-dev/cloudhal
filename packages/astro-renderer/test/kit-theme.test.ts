@@ -19,7 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { en } from "../src/kit-strings/en.ts";
 import { resetSource } from "../src/runtime.ts";
 import { themeStatusHook } from "../src/status-hook.ts";
-import { attributeOf, bundledScriptsOnly } from "../src/view/hooks.ts";
+import { attributeOf, bundledScriptsOnly, withoutStyleElements } from "../src/view/hooks.ts";
 import { defineTheme, loadView, type ThemeView, type ViewStrings } from "../src/view/index.ts";
 import { pageParts } from "../src/view/templates.ts";
 import {
@@ -298,6 +298,26 @@ describe("head and bodyEnd: bundled scripts only", () => {
       html: "<p>a</p>",
       dropped: 1,
     });
+  });
+
+  it("leaves out a hook's <style> elements, which kit mode's style-src 'self' blocks (#826)", () => {
+    expect(
+      withoutStyleElements(
+        '<meta name="x"><style>:root{--x:1}</style><link rel="stylesheet" href="/a.css"><STYLE media="print" data-x=">">p{}</STYLE><styles></styles>',
+      ),
+    ).toEqual({
+      html: '<meta name="x"><link rel="stylesheet" href="/a.css"><styles></styles>',
+      dropped: 2,
+    });
+    expect(withoutStyleElements("<p>a</p><style>never closed")).toEqual({
+      html: "<p>a</p>",
+      dropped: 1,
+    });
+    const hostile = "<style ".repeat(12_500);
+    const started = performance.now();
+    expect(withoutStyleElements(hostile).dropped).toBe(1);
+    expect(withoutStyleElements(`<style media='${"x".repeat(100_000)}`).dropped).toBe(1);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it("reads attributes with or without quotes", () => {

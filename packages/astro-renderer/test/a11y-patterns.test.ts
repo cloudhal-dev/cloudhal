@@ -209,6 +209,9 @@ describe("ARIA snapshot diff and the verdict", () => {
     expect(verdict([result({ error: "timeout" }), caught]).ok).toBe(false);
     const script = { directive: "script-src-elem", blocked: "inline", sample: "", report: false };
     expect(verdict([result({ csp: [script] }), caught]).ok).toBe(false);
+    // #826: SITE_CSP's style-src 'self' is enforced, so an inline <style> fails the case
+    const style = { directive: "style-src-elem", blocked: "inline", sample: "a{}", report: false };
+    expect(verdict([result({ csp: [style] }), caught]).ok).toBe(false);
     const missed = verdict([result({}), result({ broken: "arrows dead" })]);
     expect(missed.ok).toBe(false);
     expect(missed.selfTest[0]).toMatchObject({ caught: false });

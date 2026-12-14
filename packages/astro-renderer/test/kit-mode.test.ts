@@ -93,10 +93,11 @@ describe("without kit (invariant 1)", () => {
 });
 
 describe("kit mode: route switches", () => {
-  it("always injects the catch-all route, and the locale middleware at order post", async () => {
+  it("always injects the catch-all route and the theme file, and the locale middleware at order post", async () => {
     const root = await project("bare", {});
     const out = await setup(root, { kit: {} });
-    expect(out.routes.map((r) => r.pattern)).toEqual(["/[...path]"]);
+    // #826: and the design settings' file beside it
+    expect(out.routes.map((r) => r.pattern)).toEqual(["/[...path]", "/_cloudhal/theme.[hash].css"]);
     expect(out.routes[0]?.entrypoint).toBe(path.join(ROUTES, "page.astro"));
     expect(out.middleware.filter((m) => m.entrypoint === LOCALE_MIDDLEWARE)).toEqual([
       { entrypoint: LOCALE_MIDDLEWARE, order: "post" },
@@ -107,19 +108,27 @@ describe("kit mode: route switches", () => {
     const root = await project("switches", {});
     const patterns = async (routes: object) =>
       (await setup(root, { kit: { routes } })).routes.map((r) => r.pattern);
-    expect(await patterns({ rss: true })).toEqual(["/[...path]", "/rss.xml", "/[...path]/rss.xml"]);
+    expect(await patterns({ rss: true })).toEqual([
+      "/[...path]",
+      "/_cloudhal/theme.[hash].css",
+      "/rss.xml",
+      "/[...path]/rss.xml",
+    ]);
     expect(await patterns({ llms: true, rss: false })).toEqual([
       "/[...path]",
+      "/_cloudhal/theme.[hash].css",
       "/llms.txt",
       "/[...path]/llms.txt",
     ]);
     expect(await patterns({ search: true })).toEqual([
       "/[...path]",
+      "/_cloudhal/theme.[hash].css",
       "/search.json",
       "/[...path]/search.json",
     ]);
     expect(await patterns({ sitemap: true, robots: true })).toEqual([
       "/[...path]",
+      "/_cloudhal/theme.[hash].css",
       "/sitemap.xml",
       "/robots.txt",
     ]);
@@ -131,7 +140,7 @@ describe("kit mode: route switches", () => {
     const all = kitRoutes({
       routes: { rss: true, llms: true, search: true, sitemap: true, robots: true },
     });
-    expect(all).toHaveLength(9);
+    expect(all).toHaveLength(10);
     for (const r of all) {
       expect(existsSync(r.entrypoint), r.entrypoint).toBe(true);
       expect(path.relative(ROUTES, r.entrypoint).split(path.sep)).toHaveLength(1);
@@ -190,7 +199,7 @@ describe("kit mode: collisions", () => {
     await expect(setup(root, { kit: { routes: { robots: true } } })).rejects.toThrow(
       "set kit.routes.robots to false",
     );
-    expect((await setup(root, { kit: { routes: { llms: true } } })).routes).toHaveLength(3);
+    expect((await setup(root, { kit: { routes: { llms: true } } })).routes).toHaveLength(4);
     const routes = kitRoutes({ routes: { rss: true } });
     const found = kitCollisions(root, path.join(root, "src/pages"), routes);
     expect(found.map((c) => [c.file, c.pattern, c.switch])).toEqual([
@@ -210,7 +219,7 @@ describe("kit mode: collisions", () => {
       "src/pages/feeds/[...path].xml.ts": "export {};\n",
     });
     const all = { rss: true, llms: true, search: true, sitemap: true, robots: true };
-    expect((await setup(root, { kit: { routes: all } })).routes).toHaveLength(9);
+    expect((await setup(root, { kit: { routes: all } })).routes).toHaveLength(10);
     expect(routeFiles(path.join(root, "src/pages"))).toEqual([
       "about.astro",
       "feeds/[...path].xml.ts",

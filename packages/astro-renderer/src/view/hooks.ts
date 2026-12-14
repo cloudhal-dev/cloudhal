@@ -97,3 +97,30 @@ export function bundledScriptsOnly(html: string): { html: string; dropped: numbe
   }
   return { html: out + html.slice(last), dropped };
 }
+
+/**
+ * #826: a hook's `<style>` elements, left out like inline scripts. Kit mode's `SITE_CSP` has
+ * `style-src 'self'`, so the browser would ignore them; a theme's CSS goes in its stylesheet
+ * (`src/styles/global.css`) or a component's `<style>`, which Astro bundles into a file. The same
+ * single `indexOf` pass as `bundledScriptsOnly`.
+ */
+export function withoutStyleElements(html: string): { html: string; dropped: number } {
+  const lower = html.toLowerCase();
+  let out = "";
+  let last = 0;
+  let dropped = 0;
+  let at = lower.indexOf("<style", 0);
+  while (at >= 0) {
+    const next = lower[at + 6];
+    const end = tagEnd(html, at + 6);
+    if (next === ">" || next === "/" || isWhite(next)) {
+      const close = lower.indexOf("</style", end);
+      const after = close < 0 ? html.length : tagEnd(html, close + 7);
+      out += html.slice(last, at);
+      last = after;
+      dropped++;
+      at = lower.indexOf("<style", after);
+    } else at = lower.indexOf("<style", end);
+  }
+  return { html: out + html.slice(last), dropped };
+}

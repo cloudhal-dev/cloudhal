@@ -18,6 +18,9 @@
  * - RFC-0053 §1 (surface.15): a CheckboxGroup's boxes (`data-ch-many="<maxItems>"`) share one
  *   bound list: each is ticked while its value is in it, a tick writes the ticked values in the
  *   options' order, and once `maxItems` are ticked the other boxes are disabled;
+ * - #826 (surface.16): the navigate action's `safe` check is `safe-urls.ts`'s `safeHref`, in the
+ *   same steps (the URL as a browser parses it; web, mail, phone, site paths, fragments and
+ *   queries; no other scheme, no `//` or `/\`), pinned by `test/safe-href-parity.test.ts`;
  * - RFC-0025 25d: a copy (or a share that copies the link) says so with the words the page's
  *   announcer (`[data-ch-toasts]`, a live region) carries in `data-copied` and `data-link-copied`.
  *   Where the page has RFC-0055 §11's `[data-slot=toast-region]` (surface.13), `toast.<n>.js` is
@@ -113,7 +116,7 @@ const truthy=(v)=>!(v===undefined||v===null||v===false||v===0||v===""||(Array.is
 const cond=(c,d,loc,z=0)=>{if(c===undefined)return true;if(isPath(c))return truthy(get(d,c.path));if(!obj(c))return false;const[op,a]=Object.entries(c)[0]||[];const o=(x)=>isPath(x)||isCall(x)?val(x,d,loc,z):x;const sub=(x)=>cond(x,d,loc,z);
 if(["eq","ne","gt","lt","gte","lte"].includes(op)&&Array.isArray(a)){const x=o(a[0]);const y=o(a[1]);if(op==="eq")return x===y;if(op==="ne")return x!==y;if(typeof x!==typeof y||(typeof x!=="number"&&typeof x!=="string"))return false;return op==="gt"?x>y:op==="lt"?x<y:op==="gte"?x>=y:x<=y;}
 if(op==="and"&&Array.isArray(a))return a.every(sub);if(op==="or"&&Array.isArray(a))return a.some(sub);if(op==="not")return!sub(a);return false;};
-const safe=(h)=>typeof h==="string"&&/^(\/(?!\/)|#|https:\/\/)/.test(h)&&!/[\s<>"']/.test(h);
+const safe=(h)=>{if(typeof h!=="string")return;let v=h.replace(/[\t\n\r]/g,""),s=0,e=v.length;while(s<e&&v.charCodeAt(s)<=32)s++;while(e>s&&v.charCodeAt(e-1)<=32)e--;v=v.slice(s,e);return/^(https?:|mailto:|tel:)/i.test(v)||!(/^[a-z][a-z0-9+.-]*:/i.test(v)||/^[/\\]{2}/.test(v))?v:undefined;};
 const json=(el,a)=>{try{return JSON.parse(el.getAttribute(a)||"null");}catch{return undefined;}};
 let chartMod;
 const charts=(root,d,loc)=>{const els=[...root.querySelectorAll("[data-ch-chart]")];if(!els.length)return;
@@ -140,7 +143,7 @@ case"append":put(d,a.path,(txt(get(d,a.path))+txt(dyn(a.value))).slice(0,200));b
 case"toggle":put(d,a.path,!truthy(get(d,a.path)));break;
 case"increment":{const n=num(get(d,a.path));const by=num(a.by);put(d,a.path,(Number.isFinite(n)?n:0)+(Number.isFinite(by)?by:1));break;}
 case"reset":d=structuredClone(init);break;
-case"navigate":if(safe(a.href))location.assign(a.href);return;
+case"navigate":{const u=safe(a.href);if(u!==undefined)location.assign(u);return;}
 case"copy":navigator.clipboard?.writeText(txt(a.value)).then(()=>toast("copied")).catch(()=>{});return;
 case"share":if(navigator.share)navigator.share({title:document.title,url:location.href}).catch(()=>{});else navigator.clipboard?.writeText(location.href).then(()=>toast("link-copied")).catch(()=>{});return;
 case"scrollTo":document.getElementById(txt(a.anchor))?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});return;
@@ -150,7 +153,7 @@ render();};
 for(const root of document.querySelectorAll("[data-ch-surface]"))boot(root);
 `;
 
-export const SURFACE_SCRIPT = { path: "/_cloudhal/surface.15.js", code } as const;
+export const SURFACE_SCRIPT = { path: "/_cloudhal/surface.16.js", code } as const;
 
 /**
  * Earlier names of the runtime, served with the current code: pages cached with them keep
@@ -171,6 +174,7 @@ export const SURFACE_SCRIPT_ALIASES = [
   "/_cloudhal/surface.12.js",
   "/_cloudhal/surface.13.js",
   "/_cloudhal/surface.14.js",
+  "/_cloudhal/surface.15.js",
 ] as const;
 
 /** JSON for a `<script type="application/json">`: nothing in it can end the element. */

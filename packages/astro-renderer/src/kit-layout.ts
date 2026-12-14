@@ -61,6 +61,7 @@ import { type IconSet, renderIcon } from "@cloudhal/core-ts/icons";
 import type { KitAgentTools } from "./agent-tools.ts";
 import { type KitSearchModal, kitStrings } from "./kit-words.ts";
 import type { ActiveNavItem } from "./navigation.ts";
+import { safeHref as checkedHref } from "./safe-urls.ts";
 import type { HeadMeta } from "./seo.ts";
 import { themeVariables } from "./theme-settings.ts";
 
@@ -166,9 +167,13 @@ const SOCIAL: Record<string, string> = {
   rss: "RSS",
 };
 
-/** An href the chrome may print: web, mail, a site path or a fragment; anything else is `#`. */
-export const safeHref = (href: string): string =>
-  /^(https?:|mailto:|\/(?!\/)|#)/i.test(href) ? href : "#";
+/**
+ * An href the chrome may print: what `safe-urls.ts`'s `safeHref` allows (web, mail, phone, a site
+ * path, a fragment or a query, as a browser parses it), anything else `#`. One check for the
+ * chrome, the renderer and `surface.<n>.js`'s navigate action (#826,
+ * `test/safe-href-parity.test.ts`).
+ */
+export const safeHref = (href: string): string => checkedHref(href) ?? "#";
 
 const MOTION = ["none", "subtle", "standard", "expressive"];
 
