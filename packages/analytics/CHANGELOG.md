@@ -1,5 +1,13 @@
 # @cloudhal/analytics
 
+## 0.19.0
+
+### Patch Changes
+
+- Updated dependencies [2fa0865]
+  - @cloudhal/storage@0.19.0
+  - @cloudhal/core-contracts@0.19.0
+
 ## 0.18.0
 
 ### Patch Changes
