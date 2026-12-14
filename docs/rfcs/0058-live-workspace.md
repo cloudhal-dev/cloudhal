@@ -191,6 +191,7 @@ Frames are a `oneOf` discriminated by `kind` (hard rule 2), one inline variant p
   - `notice {code, …}`
   - the RFC-0020 build frames
 - The room batches outgoing frames every 50 ms.
+- **Frames before `welcome` (#831).** A connection is in the room from the moment it opens: the socket's open, or the SSE fallback's `connection` event. A batch sent before its `hello` is answered can therefore reach it ahead of the `welcome`, for example its own `presenceDelta`. The `welcome` carries the full state at a `seq` no lower than anything sent before it. A client resets its state to the `welcome` and drops any delta whose `seq` is at or below the `welcome`'s. This holds on every transport and for every client, including MCP listeners and other agents.
 
 ### 3. Presence
 

@@ -297,40 +297,64 @@ describe("rooms over WebSockets on Node", () => {
   });
 });
 
+/**
+ * The fallback's down half for `user`: its `connection` event read, then its events one by one.
+ * The connection is in the room from here on, before its `hello` (as a socket is from its open).
+ */
+async function openSse(user: string) {
+  const res = await fetch(`${base}${roomPath()}?token=${await tokenFor(user)}`, {
+    headers: { "x-test-user": user, accept: "text/event-stream" },
+  });
+  expect(res.headers.get("content-type")).toContain("text/event-stream");
+  const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const nextEvent = async (): Promise<{ event?: string; data: string }> => {
+    for (;;) {
+      const end = buffer.indexOf("\n\n");
+      if (end >= 0) {
+        const block = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        const lines = block.split("\n");
+        const event = lines.find((l) => l.startsWith("event: "))?.slice(7);
+        const data = lines.find((l) => l.startsWith("data: "))?.slice(6);
+        if (data !== undefined) return { ...(event ? { event } : {}), data };
+        continue;
+      }
+      const { value, done } = await reader.read();
+      if (done) throw new Error("stream ended");
+      buffer += decoder.decode(value, { stream: true });
+    }
+  };
+  const first = await nextEvent();
+  expect(first.event).toBe("connection");
+  const { conn } = JSON.parse(first.data) as { conn: string };
+  return { reader, nextEvent, frames: `${roomPath()}/frames?conn=${conn}` };
+}
+
+/**
+ * #831: frames up to the `welcome`. A connection is a viewer from its join, so a room flush (every
+ * 50 ms) between the join and the `hello` sends it `presenceDelta`s first, its own entry among
+ * them; the `welcome` then carries everyone and a `seq` at least theirs, so a client resets to it
+ * (Studio's `applyFrame`) and later deltas follow it. Nothing but `presenceDelta` comes before it.
+ */
+async function untilWelcome(next: () => Promise<{ data: string }>) {
+  const before: Frame[] = [];
+  for (;;) {
+    const frame = JSON.parse((await next()).data) as Frame;
+    if (frame.kind === "welcome") return { welcome: frame, before };
+    expect(frame.kind).toBe("presenceDelta");
+    before.push(frame);
+  }
+}
+
 describe("the server-sent events fallback", () => {
   it("relays the room down and takes the same frames up", async () => {
     const ada = await openOk(`${roomPath()}?token=${await tokenFor("ada")}`, "ada");
-    const res = await fetch(`${base}${roomPath()}?token=${await tokenFor("dee")}`, {
-      headers: { "x-test-user": "dee", accept: "text/event-stream" },
-    });
-    expect(res.headers.get("content-type")).toContain("text/event-stream");
-    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    const nextEvent = async (): Promise<{ event?: string; data: string }> => {
-      for (;;) {
-        const end = buffer.indexOf("\n\n");
-        if (end >= 0) {
-          const block = buffer.slice(0, end);
-          buffer = buffer.slice(end + 2);
-          const lines = block.split("\n");
-          const event = lines.find((l) => l.startsWith("event: "))?.slice(7);
-          const data = lines.find((l) => l.startsWith("data: "))?.slice(6);
-          if (data !== undefined) return { ...(event ? { event } : {}), data };
-          continue;
-        }
-        const { value, done } = await reader.read();
-        if (done) throw new Error("stream ended");
-        buffer += decoder.decode(value, { stream: true });
-      }
-    };
-    const first = await nextEvent();
-    expect(first.event).toBe("connection");
-    const { conn } = JSON.parse(first.data) as { conn: string };
-    const frames = `${roomPath()}/frames?conn=${conn}`;
+    const { reader, nextEvent, frames } = await openSse("dee");
     const hello = JSON.stringify({ schemaVersion: 1, kind: "hello" });
     expect((await call("POST", frames, "dee", hello)).status).toBe(204);
-    expect(JSON.parse((await nextEvent()).data)).toMatchObject({ kind: "welcome" });
+    expect((await untilWelcome(nextEvent)).welcome).toMatchObject({ kind: "welcome" });
     expect((await call("POST", frames, "dee", "ping")).status).toBe(204);
     // A viewer's presence is applied; another person cannot use Dee's connection.
     const presence = JSON.stringify({
@@ -351,6 +375,38 @@ describe("the server-sent events fallback", () => {
           (p) => p.actor.id === "user_01HZX9DD44" && p.at.field === "summary",
         ),
     );
+    await reader.cancel();
+    ada.ws.close(1000);
+    await ada.closed;
+  });
+
+  it("may send presenceDeltas before a late hello's welcome, which then holds everyone (#831)", async () => {
+    const { reader, nextEvent, frames } = await openSse("dee");
+    // Someone joins while Dee's hello is still on its way, and the room flushes meanwhile.
+    const ada = await openOk(`${roomPath()}?token=${await tokenFor("ada")}`, "ada");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const hello = JSON.stringify({ schemaVersion: 1, kind: "hello" });
+    expect((await call("POST", frames, "dee", hello)).status).toBe(204);
+    const { welcome, before } = await untilWelcome(nextEvent);
+    // The race happened: deltas came first (Dee's own entry, then Ada's), all behind the welcome.
+    expect(before.length).toBeGreaterThan(0);
+    for (const delta of before)
+      expect(delta.seq as number).toBeLessThanOrEqual(welcome.seq as number);
+    const ids = (welcome.presence as { actor: { id: string } }[]).map((p) => p.actor.id);
+    expect(ids).toEqual(expect.arrayContaining(["user_01HZX9AA11", "user_01HZX9DD44"]));
+    // What follows the welcome continues its sequence.
+    ada.send({ kind: "hello" });
+    ada.send({
+      kind: "presence",
+      at: { siteId: siteA, node: { kind: "page", id: pageA }, field: "title" },
+      activity: "viewing",
+    });
+    for (;;) {
+      const frame = JSON.parse((await nextEvent()).data) as Frame;
+      if (frame.kind !== "presenceDelta") continue;
+      expect(frame.seq as number).toBeGreaterThan(welcome.seq as number);
+      if (upserts("user_01HZX9AA11")(frame)) break;
+    }
     await reader.cancel();
     ada.ws.close(1000);
     await ada.closed;

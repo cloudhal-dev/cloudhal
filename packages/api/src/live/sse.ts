@@ -4,7 +4,9 @@
  * up half (`POST …/frames?conn=`) must name; every other event's data is one room frame, exactly
  * as the socket would carry it. Every 20 s the relay pings the room for the client (a socket
  * client's ping) and writes a keep-alive comment. The stream ends when the room closes the
- * connection; the client then joins again.
+ * connection; the client then joins again. As on a socket, the connection is in the room from the
+ * `connection` event on, so `presenceDelta`s may come before the `welcome` its `hello` gets; the
+ * `welcome` replaces them (#831, `PresenceRoom.join`).
  */
 import type { LiveNoticeFrame } from "@cloudhal/core-contracts";
 import { CLIENT_PING_MS, PONG_TEXT } from "@cloudhal/core-ts/live";

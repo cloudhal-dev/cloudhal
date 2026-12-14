@@ -142,7 +142,10 @@ export class PresenceRoom {
 
   /**
    * A person's connection opened (after the join token was checked). Their entry appears at
-   * node level as `viewing`, or, on a reconnect inside the window, is restored as it was.
+   * node level as `viewing`, or, on a reconnect inside the window, is restored as it was. The
+   * connection views the room from here, before its `hello`: a flush in between sends it
+   * `presenceDelta`s (its own entry first) ahead of the `welcome`, which then holds everyone at a
+   * `seq` no lower than theirs, so a client resets to it (#831).
    */
   join(connId: string, actor: LiveActor): void {
     const now = this.#now();
