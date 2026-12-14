@@ -1,5 +1,46 @@
 # @cloudhal/cli
 
+## 0.18.0
+
+### Minor Changes
+
+- 96c0a75: RFC-0059 3a-E (#769): `snapshot_blobs` is no longer written or read. Snapshot buckets (`bucket_blobs`) are now a snapshot's only media root. The table itself is dropped a minor later (#792), so rolling back one release stays safe.
+  
+  - A snapshot no longer reads every asset body. It takes each blob asset's SHA-256 from the asset's row.
+  - Media collection skips a site whose roots are incomplete, and says why (`GcResult.skipped`). That covers `cloudhal media gc` and the retention sweep's media phase. A site is skipped while it has any of:
+    - `legacy_snapshots`: a snapshot without a tree;
+    - `invalid_snapshots`: a snapshot whose tree could not be built;
+    - `bucket_blobs_pending`: a bucket whose rows the `snapshots.blobs` job has not recorded.
+  - `cloudhal media gc` records a local site's pending buckets first.
+  - `CLOUDHAL_GC` now defaults to `on` for buckets and media. Packs and bundles stay `on`, and bodies stay `report` (#787). To keep the old defaults, set `CLOUDHAL_GC=buckets:report,media:report`.
+- b7eb589: Node bodies are written under the site key (RFC-0059 3a-B2, #766). Snapshot create, release apply, release pinning and sync import now put `nodes/<siteId>/<hash>.json`, and their existence check looks at that key only, so a body held only under the old global key `nodes/<hash>.json` is written again for the site. Release pinning keeps its `head`-gated cap. Readers try the site key first, then the global key, so bodies written before this release still read.
+  
+  `cloudhal gc --move-bodies [--remote] [--site <id>] [--dry-run]` copies under the site key the old global bodies the site still names: its working copy, every snapshot bucket and the releases that can still publish. Each run is budgeted, and an unfinished pass resumes from a cursor kept in the new `gc_moves` table (migration `0052_gc_moves`). It prints copied, already there and missing, and never deletes a global body. With `--remote` it calls the deployment's new `POST /api/admin/gc/move-bodies` (deployment token).
+
+### Patch Changes
+
+- 2a9162a: `cloudhal studio` sends Studio's security headers on the SPA and its assets, as the admin Worker does: `content-security-policy` (`frame-ancestors 'none'; object-src 'none'; base-uri 'none'`), `x-frame-options: DENY`, `x-content-type-options: nosniff`, `referrer-policy` and the merged `permissions-policy` (`tools=()`). `strict-transport-security` is sent only over https. Both runtimes use one definition, `STUDIO_SECURITY_HEADERS` and `setStudioHeaders` from `@cloudhal/api`; `@cloudhal/cloudflare/admin` still exports `STUDIO_SECURITY_HEADERS`. `/api/*` answers are unchanged (#813).
+- Updated dependencies [96c0a75]
+- Updated dependencies [2dc60bb]
+- Updated dependencies [8825395]
+- Updated dependencies [bddd5db]
+- Updated dependencies [b7eb589]
+- Updated dependencies [2a9162a]
+- Updated dependencies [269f255]
+  - @cloudhal/core-ts@0.18.0
+  - @cloudhal/storage@0.18.0
+  - @cloudhal/schedules@0.18.0
+  - @cloudhal/astro-renderer@0.18.0
+  - @cloudhal/api@0.18.0
+  - @cloudhal/cloudflare@0.18.0
+  - @cloudhal/comments@0.18.0
+  - @cloudhal/forms@0.18.0
+  - @cloudhal/mcp-server@0.18.0
+  - @cloudhal/agent-runtime@0.18.0
+  - @cloudhal/analytics@0.18.0
+  - @cloudhal/core-contracts@0.18.0
+  - @cloudhal/release-verify@0.18.0
+
 ## 0.17.0
 
 ### Minor Changes
