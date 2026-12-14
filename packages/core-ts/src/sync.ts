@@ -22,6 +22,7 @@ import type { Asset, NodeRef } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { mediaBlobKey } from "./assets.ts";
 import { InvariantError } from "./errors.ts";
+import { recheckHeldBodies } from "./gc/import-recheck.ts";
 import { rebuildListValues } from "./list-values/backfill.ts";
 import { headNodeBody, nodeBodyKey, readNodeBody } from "./node-bodies.ts";
 import {
@@ -225,6 +226,7 @@ export async function importSite(
   options: CopySiteOptions = {},
 ): Promise<CopySiteResult> {
   const log = options.log ?? (() => {});
+  const plannedAt = Date.now();
   const { plan, writes } = await prepareImport(to, bundle, { ...options, report: false });
 
   // 1. Node bodies the target's site key lacks, verified against their content hash by the plan,
@@ -237,6 +239,8 @@ export async function importSite(
       contentType: "application/json",
     });
   log(`blobs: ${writes.blobs.length} uploaded`);
+  // #840: after a long upload, the bodies the plan found held, again (`gc/import-recheck.ts`).
+  await recheckHeldBodies(to.blobs, plan.siteId, writes.held, { plannedAt, now: Date.now() });
   // 2. Snapshots: immutable, the missing ones, each with its tree (records first).
   await runBatches(to.sql, writes.snapshots);
   await runBatches(to.sql, writes.history);
