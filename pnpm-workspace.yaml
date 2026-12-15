@@ -69,9 +69,9 @@ catalog:
   # RFC-0060 §5: Studio's passkey sign-in; the version the plugin resolves, so both share one
   # WebAuthnAbortService (a second copy could not cancel the plugin's ceremony)
   "@simplewebauthn/browser": 13.3.0
-  jose: 6.3.0
-  "@better-auth/utils": 0.5.2
-  better-call: 1.4.6
+  jose: 6.3.1
+  "@better-auth/utils": 0.5.3
+  better-call: 1.4.9
   "@modelcontextprotocol/server": 2.4.0
   "@modelcontextprotocol/client": 2.4.0
   zod: 4.6.7
