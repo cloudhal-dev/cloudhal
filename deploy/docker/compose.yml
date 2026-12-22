@@ -180,7 +180,7 @@ services:
   #   CLOUDHAL_BROWSER_URL=http://chrome:9222
   chrome:
     profiles: [chrome]
-    image: chromedp/headless-shell:159.0.8154.34@sha256:5bb2432d550896f4cb4266c367c48d82e6e2ed61f71ced68687bb175d62ce312
+    image: chromedp/headless-shell:160.0.8195.19@sha256:d37e2e4618c3c2616e71c17a22df2689c5c22ce526972fb759b60d009251832b
     restart: unless-stopped
     shm_size: 512m
     cap_drop: [ALL]
