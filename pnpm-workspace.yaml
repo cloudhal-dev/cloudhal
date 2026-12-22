@@ -56,22 +56,22 @@ catalog:
   # RFC-0058 A5: WebSockets on Node (`@cloudhal/api/node`'s live rooms); exact, the override's floor
   ws: 8.23.1
   "@types/ws": 8.18.2
-  better-auth: 1.7.30
+  better-auth: 1.7.31
   # Better Auth's own query builder; @cloudhal/api wraps its SQLite transactions (#342)
   kysely: ^0.29.9
-  "@better-auth/api-key": 1.7.30
-  "@better-auth/core": 1.7.30
-  "@better-auth/oauth-provider": 1.7.30
-  "@better-auth/mcp": 1.7.30
-  "@better-auth/cimd": 1.7.30
+  "@better-auth/api-key": 1.7.31
+  "@better-auth/core": 1.7.31
+  "@better-auth/oauth-provider": 1.7.31
+  "@better-auth/mcp": 1.7.31
+  "@better-auth/cimd": 1.7.31
   # RFC-0060: Studio passkeys; moves with every Better Auth bump
-  "@better-auth/passkey": 1.7.30
+  "@better-auth/passkey": 1.7.31
   # RFC-0060 §5: Studio's passkey sign-in; the version the plugin resolves, so both share one
   # WebAuthnAbortService (a second copy could not cancel the plugin's ceremony)
   "@simplewebauthn/browser": 13.3.0
-  jose: 6.3.0
-  "@better-auth/utils": 0.5.2
-  better-call: 1.4.6
+  jose: 6.3.1
+  "@better-auth/utils": 0.5.3
+  better-call: 1.4.9
   "@modelcontextprotocol/server": 2.4.0
   "@modelcontextprotocol/client": 2.4.0
   zod: 4.6.7
