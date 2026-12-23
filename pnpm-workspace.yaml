@@ -51,7 +51,7 @@ catalog:
   "@codemirror/language": 6.13.1
   "@codemirror/lang-markdown": 6.5.3
   "@lezer/highlight": 1.2.5
-  hono: ^4.13.22
+  hono: ^4.13.26
   "@hono/node-server": ^2.1.11
   # RFC-0058 A5: WebSockets on Node (`@cloudhal/api/node`'s live rooms); exact, the override's floor
   ws: 8.23.1
