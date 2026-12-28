@@ -95,6 +95,7 @@ describe("migrate", () => {
       "0051_passkeys",
       "0052_gc_moves",
       "0053_snapshot_squash",
+      "0054_site_dirty",
     ]);
     expect((await migrate(driver, migrations)).applied).toEqual([]);
     expect(await appliedMigrations(driver)).toEqual([
@@ -151,6 +152,7 @@ describe("migrate", () => {
       "0051_passkeys",
       "0052_gc_moves",
       "0053_snapshot_squash",
+      "0054_site_dirty",
     ]);
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -239,6 +241,7 @@ describe("migrate", () => {
       "search_quota",
       "search_state",
       "session",
+      "site_dirty",
       "site_hosts",
       "site_members",
       "site_workers",
@@ -309,6 +312,7 @@ describe("migrate", () => {
       "0051_passkeys",
       "0052_gc_moves",
       "0053_snapshot_squash",
+      "0054_site_dirty",
     ]);
     expect(await appliedMigrations(driver)).toEqual([
       "0001_init",
@@ -364,6 +368,7 @@ describe("migrate", () => {
       "0051_passkeys",
       "0052_gc_moves",
       "0053_snapshot_squash",
+      "0054_site_dirty",
     ]);
     await h.dispose();
   });
@@ -426,6 +431,7 @@ describe("migrate", () => {
       "0051_passkeys",
       "0052_gc_moves",
       "0053_snapshot_squash",
+      "0054_site_dirty",
     ]);
     const ok = await driver.get("SELECT name FROM sqlite_master WHERE name = 'ok'");
     expect(ok).toBeUndefined();
@@ -680,7 +686,10 @@ describe("0053_snapshot_squash (RFC-0059 §4.4, #677)", () => {
     const insert =
       "INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at) VALUES (?, 'site_mig000001', NULL, 1, ?, 't')";
     await driver.run(insert, ["snap_old", '{"reason":"agentMutation"}']);
-    expect((await migrate(driver, migrations)).applied).toEqual(["0053_snapshot_squash"]);
+    expect((await migrate(driver, migrations)).applied).toEqual([
+      "0053_snapshot_squash",
+      "0054_site_dirty",
+    ]);
     await driver.run(insert, ["snap_folded", '{"squashedInto":"snap_old"}']);
     await driver.run(insert, ["snap_text", "not json"]);
     expect(
