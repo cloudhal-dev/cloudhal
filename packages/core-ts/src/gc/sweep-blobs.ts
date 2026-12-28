@@ -3,7 +3,8 @@
  *
  * Per page of `listPage(prefix, { cursor })`:
  * 1. A candidate is an object of the step's key shape, uploaded more than the step's age ago, and
- *    not live (`policy.dead`). An object without `uploaded` is never a candidate.
+ *    not live (`policy.dead`, from a set read once a run). An object without `uploaded` is never
+ *    a candidate.
  * 2. Candidates are inserted `marked`.
  * 3. The re-check: marks that became live are dropped. Bodies test reachability inside the
  *    `deleting` UPDATE itself (`policy.stillDead`); the others recompute their live set
@@ -35,7 +36,7 @@ export interface BlobPolicy {
   readonly quarantine: boolean;
   /** Keys of the step's own shapes; anything else under the prefix is never touched. */
   readonly valid: (key: string) => boolean;
-  /** Of `keys`, those not live now. */
+  /** Of `keys`, those not live, by what the run knows: a set read once, maybe pages ago. */
   dead(keys: readonly string[]): Promise<ReadonlySet<string>>;
   /** The re-check in SQL: holds (on `gc_objects.key`) while the key is still not live. */
   readonly stillDead?: SqlStatement;
@@ -60,7 +61,10 @@ export interface StepResult {
   readonly cursor?: string | undefined;
 }
 
-/** Statements a page may take (marks, re-check, deleting, read-back, settle). */
+/**
+ * Statements a page may take (live set, marks, re-check, deleting, read-back, settle). A page with
+ * a crashed run's rows, or the first one of a site past `MAX_LIVE_IN_MEMORY`, takes one more.
+ */
 const PAGE_STATEMENTS = 6;
 
 const sum = (objects: readonly BlobListObject[]) => objects.reduce((n, o) => n + o.size, 0);
@@ -118,10 +122,19 @@ async function collect(
     const live = notSql(policy.stillDead);
     if (ctx.mode === "report") {
       await ctx.sql.batch([dropMarks(scope, keys, live)]);
-      gone = await stillMarked(ctx, scope, candidates, "marked");
+      gone = await stillMarked(ctx, scope, candidates, { state: "marked" });
     } else {
-      await ctx.sql.batch([setDeleting(scope, keys, policy.stillDead), dropMarks(scope, keys)]);
-      gone = await stillMarked(ctx, scope, candidates, "deleting");
+      const [moved] = await ctx.sql.batch([
+        setDeleting(scope, keys, policy.stillDead),
+        dropMarks(scope, keys),
+      ]);
+      gone = await stillMarked(ctx, scope, candidates, { state: "deleting" });
+      // More than the UPDATE moved: a crashed run left some `deleting`, which it did not check.
+      if (gone.length !== moved?.changes)
+        gone = await stillMarked(ctx, scope, candidates, {
+          state: "deleting",
+          when: policy.stillDead,
+        });
     }
   } else {
     const still = (await policy.recheck?.(keys)) ?? new Set(keys);
@@ -163,17 +176,23 @@ function notSql(cond: SqlStatement): SqlStatement {
   return { sql: `NOT (${cond.sql})`, params: cond.params ?? [] };
 }
 
-/** The candidates whose row is in `state` now (one read): what the re-check left. */
+/** The candidates whose row is in `state` now, and where `when` holds (one read). */
 async function stillMarked(
   ctx: StepContext,
   scope: MarkScope,
   candidates: readonly BlobListObject[],
-  state: "marked" | "deleting",
+  { state, when }: { readonly state: "marked" | "deleting"; readonly when?: SqlStatement },
 ): Promise<BlobListObject[]> {
   const rows = await ctx.sql.all<{ key: string }>(
     `SELECT key FROM gc_objects WHERE site_id = ? AND kind = ? AND state = ? AND deleted_at IS NULL
-  AND key IN (SELECT value FROM json_each(?))`,
-    [scope.siteId, scope.kind, state, JSON.stringify(candidates.map((c) => c.key))],
+  AND key IN (SELECT value FROM json_each(?))${when ? ` AND ${when.sql}` : ""}`,
+    [
+      scope.siteId,
+      scope.kind,
+      state,
+      JSON.stringify(candidates.map((c) => c.key)),
+      ...(when?.params ?? []),
+    ],
   );
   const keys = new Set(rows.map((r) => r.key));
   return candidates.filter((c) => keys.has(c.key));

@@ -9,6 +9,7 @@
  * - sweeper first (the writer lands after the delete): the writer is refused, again while the
  *   quarantine lasts, and succeeds after it (#876: with no pass in between).
  *
+ * The body step's one live set a run is raced in `testing-gc-live-set.ts`, called from here.
  * Called by `describeSiteGraphStore` (better-sqlite3 and D1 with memory blobs, Durable Object
  * SQLite with SQL blobs).
  */
@@ -24,6 +25,7 @@ import { ReleaseService } from "./releases.ts";
 import { seedStarterSite } from "./seed.ts";
 import { SiteGraphStore } from "./store.ts";
 import { agedBlobs } from "./testing-gc.ts";
+import { gcLiveSetSuite } from "./testing-gc-live-set.ts";
 import { racingDriver, type SuiteContext } from "./testing-taxonomy.ts";
 
 const person: Actor = { kind: "human", id: "user_01HZX8K3Q9CD", name: "Halil" };
@@ -301,4 +303,5 @@ export function gcRaceSuite(ctx: SuiteContext): void {
       expect(await there()).toBe(false);
     });
   });
+  gcLiveSetSuite(ctx);
 }

@@ -1,4 +1,5 @@
 /** The model's sweep: `runGc` with bodies `on`, budgets that stop it mid-pass, its deletions (#787). */
+import type { BlobStore } from "@cloudhal/storage";
 import { runGc } from "../../src/gc/index.ts";
 import { parseGcModes } from "../../src/gc/mode.ts";
 import { GC_BUDGETS, type GcBudget, type GcReport } from "../../src/gc/state.ts";
@@ -42,6 +43,19 @@ const working = async (p: Pair, siteId: string) =>
     (r) => `${nodeBodyPrefix(siteId)}${r.hash}.json`,
   );
 
+/** `blobs` listed at most `size` keys a page (R2 may answer fewer than asked): several pages a run. */
+function shortPages(blobs: BlobStore, size: number): BlobStore {
+  return new Proxy(blobs, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop, target) as unknown;
+      if (prop !== "listPage" || !target.listPage) return value;
+      const list = target.listPage.bind(target);
+      return (prefix: string, o?: Parameters<typeof list>[1]) =>
+        list(prefix, { ...o, limit: Math.min(size, o?.limit ?? size) });
+    },
+  });
+}
+
 /** Sweeps `siteId` as the cron or `cloudhal gc --site` does, and counts what went. */
 export async function sweep(w: World, p: Pair, plan: SweepPlan): Promise<Swept> {
   const { siteId } = plan;
@@ -50,12 +64,13 @@ export async function sweep(w: World, p: Pair, plan: SweepPlan): Promise<Swept> 
   const modes = w.chance(0.5) ? ALL : BODIES_ONLY;
   const roll = w.rand();
   const budget = roll < 0.3 ? GC_BUDGETS.paid : roll < 0.5 ? GC_BUDGETS.free : small(w);
+  const io = { ...p.sweepIo, blobs: shortPages(p.sweepIo.blobs, w.int(3, 12)) };
   let report: GcReport | undefined;
   let finished = false;
   let busy = false;
   for (let i = 0; i < plan.runs && !finished && !busy; i++) {
     if (i > 0) await plan.between?.();
-    const r = await runGc({ ...p.sweepIo, modes, budget, now: w.date(), siteId });
+    const r = await runGc({ ...io, modes, budget, now: w.date(), siteId });
     report = r.report;
     finished = !r.more;
     busy = r.busy === true;

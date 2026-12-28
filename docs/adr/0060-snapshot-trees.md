@@ -239,3 +239,18 @@ Phase 3b's opt-in squash (RFC-0059 §4.4; the details are in its §4.4a). The ch
 - **Exports leave folded snapshots out.** A header without content is not a valid snapshot for any older reader. The parent chain is closed over the gap.
 - **Release bases.** The root of #840 was a third cover while trees were never dropped. The model shows it is the last one when neither the published mark nor a history row is there.
 - **The model of #787 now squashes:** folds as an operation of their own and inside other writers, agents' snapshots that go live, rollbacks to folded ones, and at the end a check that no tree record is left that nothing reaches. It loses something when the `node_history` root, the fold's bucket marks, the published mark, or (with the other two covers gone) the release bases are taken away.
+
+### Amendment (2026-12-28, #910): the body step reads its live set once a run
+The step read the whole live set (`LIVE_BODIES`: nodes, every record's refs, release items, history) for every page of listed bodies. It now reads it once a run and judges the pages in memory.
+- **The set chooses candidates, the UPDATE decides.** The `deleting` UPDATE keeps its condition over all of `LIVE_BODIES`, not a delta like the bucket step's. A tree record has no index by the hashes it names and no order a delta could trust, and this step deletes for good. The argument for each race is in `gc/policies.ts`.
+- **Cost.** A run reads the live set 1 + (pages with a candidate) times; it was pages + (pages with a candidate). With one page that is what it was; with a candidate on every page of many it nears half. Rows read on local D1:
+
+  | Bodies (pages) | Nothing to collect | 1 in 20 dead, on every page (`on`) |
+  | --- | --- | --- |
+  | 900 (1) | 9,953 → 8,153 | 17,884 → 16,084 |
+  | 1,500 (2) | 30,159 → 13,581 | 55,692 → 39,790 |
+  | 4,500 (5) | 212,518 → 40,706 | 399,738 → 236,038 |
+
+- **Memory.** 100,000 hashes take 11 MB, and 22 MB while the answer is parsed (V8 on Node 24). Past `MAX_LIVE_IN_MEMORY` (200,000; 45 MB at the peak, of a Worker's 128 MB) the run drops the answer and judges each page in SQL, as before, at one read more.
+- **Rows a crashed run left `deleting`.** The UPDATE does not ask about them. A resumed pass that lists one again took the page's own fresh read as its check. Now, when a page finds more `deleting` rows than its UPDATE moved, it checks them in SQL before it deletes.
+- **The model of #787 lists short pages** (3 to 12 keys), so its runs judge several pages by one set.
