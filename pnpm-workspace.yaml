@@ -28,7 +28,7 @@ catalog:
   miniflare: 4.20260730.0
   "@cloudflare/workers-types": ^5.20261202.1
   astro: ^7.5.0
-  "@astrojs/cloudflare": 14.4.11
+  "@astrojs/cloudflare": 15.0.0
   "@astrojs/starlight": 0.42.6
   wrangler: 4.171.1
   "@tailwindcss/vite": ^4.3.5
