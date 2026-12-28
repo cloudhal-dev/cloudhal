@@ -35,19 +35,20 @@ export function squashReadersSuite(ctx: SuiteContext): void {
       expect((await w.store.listSnapshots(w.siteId)).map((s) => s.id)).not.toContain(a);
 
       const page = await w.page();
+      // Started one at a time: a refusal nobody awaits yet is an unhandled one (D1, Durable Objects).
       for (const read of [
-        w.store.getSnapshot(a),
-        refs.refs(a),
-        refs.refs(a, { kinds: ["page"] }),
-        refs.ref(a, page.id),
-        refs.page(a),
-        refs.leaves(a),
-        refs.many([live, a]),
-        w.store.diffSnapshots(a, live),
-        w.store.diffSnapshots(live, a),
-        w.store.publish(await w.site(), a),
+        () => w.store.getSnapshot(a),
+        () => refs.refs(a),
+        () => refs.refs(a, { kinds: ["page"] }),
+        () => refs.ref(a, page.id),
+        () => refs.page(a),
+        () => refs.leaves(a),
+        () => refs.many([live, a]),
+        () => w.store.diffSnapshots(a, live),
+        () => w.store.diffSnapshots(live, a),
+        async () => w.store.publish(await w.site(), a),
       ]) {
-        const e = await read.catch((x: unknown) => x);
+        const e = await read().catch((x: unknown) => x);
         expect(e).toBeInstanceOf(SnapshotSquashedError);
         expect(e).toMatchObject(refusal(a, c));
       }
