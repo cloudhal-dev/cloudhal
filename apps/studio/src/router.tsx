@@ -42,7 +42,13 @@ const AgentsPage = lazyRouteComponent(
   "AgentsPage",
 );
 const ApprovalsPage = lazyRouteComponent(
-  () => withMessages(import("./routes/ApprovalsPage.tsx"), ["comments", "forms", "runReview"]),
+  () =>
+    withMessages(import("./routes/ApprovalsPage.tsx"), [
+      "comments",
+      "forms",
+      "history",
+      "runReview",
+    ]),
   "ApprovalsPage",
 );
 const ArticleEditorPage = lazyRouteComponent(
@@ -157,6 +163,7 @@ const SiteSettingsPage = lazyRouteComponent(
         "appearance",
         "media",
         "presence",
+        "history",
       ],
       LOCALE_LIST,
     ),
@@ -166,7 +173,7 @@ const SitesPage = lazyRouteComponent(() => import("./routes/SitesPage.tsx"), "Si
 const ProjectPage = lazyRouteComponent(() => import("./routes/ProjectPage.tsx"), "ProjectPage");
 const SkillsPage = lazyRouteComponent(() => import("./routes/SkillsPage.tsx"), "SkillsPage");
 const SnapshotsPage = lazyRouteComponent(
-  () => withMessages(import("./routes/SnapshotsPage.tsx"), ["menus", "forms"]),
+  () => withMessages(import("./routes/SnapshotsPage.tsx"), ["menus", "forms", "history"]),
   "SnapshotsPage",
 );
 const TaxonomyPage = lazyRouteComponent(() => import("./routes/TaxonomyPage.tsx"), "TaxonomyPage");
