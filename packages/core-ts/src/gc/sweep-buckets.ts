@@ -7,10 +7,25 @@
  *   `(created_at, hash)`. When the window is read through, `buckets_checked` moves to the grace
  *   line. Only the squash (3b, `../squash/`) drops a tree, and it inserts that tree's buckets as
  *   `marked` (kind `bucket`) in the same batch, which this step settles whatever their age.
+ * - **An idle run reads no manifest** (#904). With no standing `bucket` mark and no record in the
+ *   window there is nothing to judge, so one UPDATE under the lease (`moveIfIdle`) moves the
+ *   watermark and the step is done. Its condition is part of the statement, so it is judged at the
+ *   instant the watermark moves, and it deletes nothing: at worst a record is never checked. It
+ *   passes over no more than the full step does, whose watermark also moves after its last page:
+ *   - a writer that reuses or adds a record stamps it now, above the grace line: the next window
+ *     has it. One stamped older (the tree backfill's) that lands before the UPDATE is in the window
+ *     and the run reads the live set; after it, it stays below the watermark, unchecked and kept;
+ *   - an import's records are stamped now too, and its hold is the lease, so no sweep runs then;
+ *   - a squash marks in the batch that drops the tree, under this same lease: before this run its
+ *     marks stand and are settled, after it they wait for the next one;
+ *   - a run that outlived its lease (another sweep or a squash has the site) changes no row here
+ *     and goes on as a full run, whose every write is refused the same way;
+ *   - a clock that moved back leaves the window empty and takes the watermark back with it, as the
+ *     full step does: records are checked again, none is passed over.
  * - **One live set a run.** Reading every manifest is the step's cost (≈0.65 s for 3,000
- *   snapshots of ≈230 buckets on SQLite), so a run reads it once, with the snapshots' rowid
- *   high-water mark first, and judges its pages against it in memory. Marks standing from earlier
- *   runs that the set reaches are dropped at once.
+ *   snapshots of ≈230 buckets on SQLite), so a run that is not idle reads it once, with the
+ *   snapshots' rowid high-water mark first, and judges its pages against it in memory. Marks
+ *   standing from earlier runs that the set reaches are dropped at once.
  * - **The re-check and the delete read only the delta**: the manifests of snapshots added since
  *   the high-water mark (`rowid` above it, or written in the last hour by their own clock, which
  *   also covers a deleted site lowering the table's top rowid). No tree changes meanwhile (the
@@ -48,6 +63,8 @@ const NOT_LIVE = "NOT IN (SELECT hash FROM live WHERE hash IS NOT NULL)";
 
 /** Rows read a page: only `(created_at, hash, length)`, judged in memory. */
 const PAGE = 1000;
+/** The idle check. */
+const IDLE_STATEMENTS = 1;
 /** A page read and its marks. */
 const PAGE_STATEMENTS = 2;
 /** The closing statements (re-check, count, delete, rows, marks, watermark). */
@@ -91,8 +108,9 @@ export async function sweepBuckets(
   const grace = iso(ctx.now - GC_GRACE_MS);
   let [after, afterHash] = parseCursor(o.cursor, o.checked ?? "");
   const g = leased(siteId, ctx.token);
-  if (!meter.fits(2 + PAGE_STATEMENTS + CLOSE_STATEMENTS))
+  if (!meter.fits(IDLE_STATEMENTS + 2 + PAGE_STATEMENTS + CLOSE_STATEMENTS))
     return { done: false, cursor: `${after}${TAB}${afterHash}` };
+  if (await moveIfIdle(ctx, { grace, checked: o.checked ?? "" })) return { done: true };
   const live = await readLive(ctx);
   report.kept += await dropStanding(ctx, live, g);
   for (;;) {
@@ -116,6 +134,28 @@ ORDER BY created_at, hash LIMIT ?`,
     if (rows.length < PAGE) break;
   }
   return settleStep(ctx, { grace, live, g });
+}
+
+/**
+ * Moves the watermark to the grace line if no `bucket` mark stands and no record lies between the
+ * two, in one statement under the lease; false when there is something to check (or the lease is
+ * gone). The window starts at the watermark, not at a resumed cursor: a pass that stopped inside a
+ * window goes on with the live set.
+ */
+async function moveIfIdle(
+  ctx: StepContext,
+  o: { grace: string; checked: string },
+): Promise<boolean> {
+  const { siteId } = ctx;
+  const [moved] = await ctx.sql.batch([
+    {
+      sql: `UPDATE gc_state SET buckets_checked = ? WHERE site_id = ? AND lease_token = ?
+  AND NOT EXISTS (SELECT 1 FROM gc_objects WHERE site_id = ? AND kind = 'bucket' AND state = 'marked')
+  AND NOT EXISTS (SELECT 1 FROM snapshot_buckets WHERE site_id = ? AND created_at >= ? AND created_at < ?)`,
+      params: [o.grace, siteId, ctx.token, siteId, siteId, o.checked, o.grace],
+    },
+  ]);
+  return moved?.changes === 1;
 }
 
 /** The re-check against the delta, the count, and (`on`) the delete; then the watermark. */
