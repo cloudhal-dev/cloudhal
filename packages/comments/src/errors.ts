@@ -4,11 +4,7 @@
  * `forbidden` 403 (an agent asked for what only a person may do, RFC-0007 §0.1 decision 3).
  */
 export type CommentsErrorCode =
-  | "invalid_settings"
-  | "invalid_input"
-  | "not_found"
-  | "conflict"
-  | "forbidden";
+  "invalid_settings" | "invalid_input" | "not_found" | "conflict" | "forbidden";
 
 export class CommentsError extends Error {
   override readonly name: string = "CommentsError";

@@ -134,8 +134,7 @@ export interface ToolDefinition {
 
 /** A content block of a tool result (the MCP shapes Cloudhal uses). */
 export type ToolContent =
-  | { type: "text"; text: string }
-  | { type: "image"; data: string; mimeType: string };
+  { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 
 /** Media settings of a deployment for the asset tools (RFC-0004 §5.6–§5.7). */
 export interface MediaToolOptions {

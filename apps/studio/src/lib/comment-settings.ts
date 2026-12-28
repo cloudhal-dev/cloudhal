@@ -132,11 +132,7 @@ export function collectionKeys(
 }
 
 export type CommentsFormProblem =
-  | "turnstileSiteKey"
-  | "linkLimit"
-  | "dailyCap"
-  | "watchWords"
-  | "blockedWords";
+  "turnstileSiteKey" | "linkLimit" | "dailyCap" | "watchWords" | "blockedWords";
 
 /** What the server would refuse, by field (the form shows each under its control). */
 export function formProblems(form: CommentsForm): Partial<Record<CommentsFormProblem, true>> {

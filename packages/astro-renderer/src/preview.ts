@@ -388,14 +388,7 @@ export interface ArchivePreviewInput {
  * with `noindex,follow`; `empty`, `proposed`, `internal` and `archiveOff` are a 404; `retired` a 410.
  */
 export type ArchivePreviewReason =
-  | "indexed"
-  | "thin"
-  | "noindex"
-  | "empty"
-  | "proposed"
-  | "internal"
-  | "retired"
-  | "archiveOff";
+  "indexed" | "thin" | "noindex" | "empty" | "proposed" | "internal" | "retired" | "archiveOff";
 
 export interface ArchivePreviewDocument extends PreviewDocument {
   /** What the public route answers for this term right now (with this draft). */

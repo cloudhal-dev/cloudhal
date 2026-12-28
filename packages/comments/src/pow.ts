@@ -93,12 +93,7 @@ export async function issueChallenge(
 }
 
 export type ChallengeFailure =
-  | "malformed"
-  | "bad_mac"
-  | "mismatch"
-  | "expired"
-  | "too_fast"
-  | "wrong_solution";
+  "malformed" | "bad_mac" | "mismatch" | "expired" | "too_fast" | "wrong_solution";
 
 export type ChallengeCheck =
   | { readonly ok: true; readonly id: string; readonly payload: ChallengePayload }

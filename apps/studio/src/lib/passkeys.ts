@@ -69,12 +69,7 @@ export function openedByPasskeyRecently(
 
 /** Failures Studio words itself; anything else goes through `apiErrorText`. */
 export type PasskeyProblem =
-  | "fresh"
-  | "limit"
-  | "cancelled"
-  | "alreadyRegistered"
-  | "passkeySignIn"
-  | "weakPassword";
+  "fresh" | "limit" | "cancelled" | "alreadyRegistered" | "passkeySignIn" | "weakPassword";
 
 const PROBLEMS: Record<string, PasskeyProblem> = {
   fresh_sign_in_required: "fresh",

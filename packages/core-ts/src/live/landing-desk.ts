@@ -37,8 +37,7 @@ export function routeOf(kind: WriteKind, landing: Landing): LandingRoute {
 }
 
 export type Admission =
-  | { ok: true; notices: LiveNotice[] }
-  | { ok: false; problem: "too_many_agents" };
+  { ok: true; notices: LiveNotice[] } | { ok: false; problem: "too_many_agents" };
 
 /** A planned write as the decision reads it. */
 export interface PlannedWrite {

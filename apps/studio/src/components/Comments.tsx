@@ -482,12 +482,7 @@ export function ModerateDialog({
 
 /** What a comment's menu can ask the screen to do. */
 export type CommentMenuAction =
-  | CommentModerateAction
-  | "delete"
-  | "reply"
-  | "openThread"
-  | "commenter"
-  | "resolve";
+  CommentModerateAction | "delete" | "reply" | "openThread" | "commenter" | "resolve";
 
 /**
  * A comment's row menu (RFC-0007 §14): Approve or Restore, Hide…, Mark as spam…, Back to pending,

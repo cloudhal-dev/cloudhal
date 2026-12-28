@@ -6,13 +6,7 @@ import { BookmarkSimple, CaretDown, FloppyDisk } from "@phosphor-icons/react";
  * and run states the screen maps (scheduled, waiting, conflict, failed or missed, done, canceled).
  */
 export type ScheduleFilterFacet =
-  | "kind"
-  | "state"
-  | "origin"
-  | "approval"
-  | "collection"
-  | "term"
-  | "locale";
+  "kind" | "state" | "origin" | "approval" | "collection" | "term" | "locale";
 
 /** Selected values per facet; a facet that is absent or empty does not narrow. */
 export type ScheduleFilterValue = Partial<Record<ScheduleFilterFacet, readonly string[]>>;

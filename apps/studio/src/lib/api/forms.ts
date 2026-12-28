@@ -51,12 +51,7 @@ export interface FormSecretInfo {
 }
 
 export type FormDeliveryCode =
-  | "delivered"
-  | "refused"
-  | "timeout"
-  | "failed"
-  | "no_transport"
-  | "no_secret";
+  "delivered" | "refused" | "timeout" | "failed" | "no_transport" | "no_secret";
 
 export interface FormDeliveryResult {
   destinationId: string;

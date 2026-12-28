@@ -44,10 +44,7 @@ export const BODY_STEPS_OP = "body_steps";
 
 /** What one logged op ran: a room-sequenced tool, a person's field set, page patch or body steps. */
 export type LoggedTool =
-  | RoomWriteTool
-  | typeof FIELD_SET_OP
-  | typeof PAGE_PATCH_OP
-  | typeof BODY_STEPS_OP;
+  RoomWriteTool | typeof FIELD_SET_OP | typeof PAGE_PATCH_OP | typeof BODY_STEPS_OP;
 
 /** Who writes, as the policy engine decided the call: the room runs the per-op checks as it. */
 export interface RoomWriter {

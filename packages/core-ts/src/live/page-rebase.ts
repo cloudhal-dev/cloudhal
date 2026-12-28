@@ -44,8 +44,7 @@ export interface RebaseInput {
 
 /** On failure, `failed` holds the indexes (into `ops`) of the ops in conflict. */
 export type RebaseResult =
-  | { ok: true; ops: PatchOp[] }
-  | { ok: false; issues: LiveIssue[]; failed: number[] };
+  { ok: true; ops: PatchOp[] } | { ok: false; issues: LiveIssue[]; failed: number[] };
 
 type Mapped = { pointer: string } | { conflict: RebaseConflict };
 

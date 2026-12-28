@@ -79,13 +79,7 @@ const DOC_KINDS: ReadonlySet<string> = new Set([
  * moved on.
  */
 export type LiveStatus =
-  | "idle"
-  | "connecting"
-  | "live"
-  | "reconnecting"
-  | "offline"
-  | "off"
-  | "reload";
+  "idle" | "connecting" | "live" | "reconnecting" | "offline" | "off" | "reload";
 
 /** A room (a node of a site) or, without `node`, the site's lobby. */
 export interface LiveTarget {

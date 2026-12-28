@@ -31,12 +31,7 @@ import type { PlanItemInput, SavedWork, WorkProblem } from "./work-plan.ts";
  * an editor or above).
  */
 export type CoordProblem =
-  | ClaimProblem
-  | WorkProblem
-  | "run_stopped"
-  | "view_only"
-  | "coordination_off"
-  | "not_allowed";
+  ClaimProblem | WorkProblem | "run_stopped" | "view_only" | "coordination_off" | "not_allowed";
 
 /** Who asks: the actor the server signed, and a person's role on the site. */
 export interface CoordCaller {

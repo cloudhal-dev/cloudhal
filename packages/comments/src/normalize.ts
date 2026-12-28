@@ -95,12 +95,7 @@ export function normalizeEmail(raw: string | undefined): string | undefined {
 const EMAIL_RE = /^[^\s@\x00-\x1F\x7F]{1,64}@[^\s@\x00-\x1F\x7F]{1,189}$/u;
 
 export type FieldProblem =
-  | "required"
-  | "too_short"
-  | "too_long"
-  | "link_in_name"
-  | "too_many_links"
-  | "invalid";
+  "required" | "too_short" | "too_long" | "link_in_name" | "too_many_links" | "invalid";
 
 /** Checks a normalised name (§6.4): 1–80 characters, no `://`, no `www.`. */
 export function checkName(name: string): FieldProblem | undefined {

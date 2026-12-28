@@ -92,8 +92,7 @@ export function commentAuthorName(author: CommentAuthor): string | undefined {
 // ---- Text → paragraphs, lines, links ---------------------------------------------------------
 
 export type CommentTextSegment =
-  | { kind: "text"; text: string }
-  | { kind: "link"; text: string; href: string };
+  { kind: "text"; text: string } | { kind: "link"; text: string; href: string };
 /** One line of a paragraph: text and link segments, in order. */
 export type CommentTextLine = CommentTextSegment[];
 /** A paragraph: lines separated by single line feeds. */

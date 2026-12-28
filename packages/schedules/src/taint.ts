@@ -65,8 +65,7 @@ export interface RunCall {
 }
 
 export type RunCallCheck =
-  | { allowed: true }
-  | { allowed: false; code: "tainted" | "no_egress_in_runs"; message: string };
+  { allowed: true } | { allowed: false; code: "tainted" | "no_egress_in_runs"; message: string };
 
 /** Whether a call may run inside an automation run in this taint state. */
 export function checkRunCall(state: RunTaintState, call: RunCall): RunCallCheck {

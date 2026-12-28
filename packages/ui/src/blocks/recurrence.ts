@@ -6,13 +6,7 @@
  */
 
 export type RecurrencePreset =
-  | "once"
-  | "hourly"
-  | "daily"
-  | "weekdays"
-  | "weekly"
-  | "monthly"
-  | "custom";
+  "once" | "hourly" | "daily" | "weekdays" | "weekly" | "monthly" | "custom";
 export const RECURRENCE_PRESETS: readonly RecurrencePreset[] = [
   "hourly",
   "daily",
@@ -41,9 +35,7 @@ export type RecurrenceFrequency = "daily" | "weekly" | "monthly";
 export type RecurrenceMonthly = "day" | "weekday";
 export type RecurrenceOrdinal = 1 | 2 | 3 | 4 | -1;
 export type RecurrenceEnd =
-  | { kind: "never" }
-  | { kind: "on"; date: string }
-  | { kind: "after"; count: number };
+  { kind: "never" } | { kind: "on"; date: string } | { kind: "after"; count: number };
 
 export interface RecurrenceValue {
   preset: RecurrencePreset;

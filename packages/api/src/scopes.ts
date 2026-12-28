@@ -24,13 +24,7 @@ import type { Env } from "./context.ts";
 import { apiError, missingScope, unauthorized } from "./errors.ts";
 
 export type RouteRequirement =
-  | "public"
-  | "deploy-token"
-  | "signed-in"
-  | "member"
-  | "owner"
-  | "upload-link"
-  | Scope;
+  "public" | "deploy-token" | "signed-in" | "member" | "owner" | "upload-link" | Scope;
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "ALL";
 

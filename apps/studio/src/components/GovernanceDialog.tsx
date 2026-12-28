@@ -44,13 +44,7 @@ import { useSettled } from "./useSettled.ts";
  * one snapshot; the dialog previews the affected articles and the redirects first.
  */
 export type GovernanceKind =
-  | "rename"
-  | "merge"
-  | "retire"
-  | "move"
-  | "visibility"
-  | "reject"
-  | "reviewMerge";
+  "rename" | "merge" | "retire" | "move" | "visibility" | "reject" | "reviewMerge";
 
 export interface GovernanceTarget {
   kind: GovernanceKind;

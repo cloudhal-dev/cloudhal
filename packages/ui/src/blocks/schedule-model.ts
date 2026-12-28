@@ -144,15 +144,7 @@ export interface ScheduleEntry {
  * - `ghost` — a recurring occurrence (outline only); `paused` — the same with a pause icon.
  */
 export type ScheduleLook =
-  | "quiet"
-  | "auto"
-  | "proposed"
-  | "struck"
-  | "danger"
-  | "running"
-  | "done"
-  | "ghost"
-  | "paused";
+  "quiet" | "auto" | "proposed" | "struck" | "danger" | "running" | "done" | "ghost" | "paused";
 
 /** The look of an item from its state, approval and recurrence. */
 export function scheduleLook(

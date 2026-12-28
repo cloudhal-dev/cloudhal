@@ -61,8 +61,7 @@ export interface ArchiveContent {
 }
 
 export type PlannedFile =
-  | { path: string; data: Uint8Array }
-  | { path: string; media: ArchiveMediaSource };
+  { path: string; data: Uint8Array } | { path: string; media: ArchiveMediaSource };
 
 export interface ArchivePlan {
   manifest: SiteArchiveManifest;
