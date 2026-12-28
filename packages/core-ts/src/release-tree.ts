@@ -61,7 +61,7 @@ export async function releaseSnapshotStatements(
   const guardParams = guard.params ?? [];
   return [
     {
-      sql: `INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at, ${TREE_COLUMNS}) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${where}`,
+      sql: `INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at, ${TREE_COLUMNS}, published) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1${where}`,
       params: [
         snapshot.id,
         snapshot.siteId,

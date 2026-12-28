@@ -5,16 +5,17 @@
  * - **Watermark.** Records are verified once: candidates are rows with
  *   `buckets_checked ≤ created_at < now − grace` that nothing reaches, read in pages by
  *   `(created_at, hash)`. When the window is read through, `buckets_checked` moves to the grace
- *   line. 3a never drops a tree, so a verified record stays live; 3b inserts the buckets of the
- *   trees it drops as `marked` (kind `bucket`), which this step settles whatever their age.
+ *   line. Only the squash (3b, `../squash/`) drops a tree, and it inserts that tree's buckets as
+ *   `marked` (kind `bucket`) in the same batch, which this step settles whatever their age.
  * - **One live set a run.** Reading every manifest is the step's cost (≈0.65 s for 3,000
  *   snapshots of ≈230 buckets on SQLite), so a run reads it once, with the snapshots' rowid
  *   high-water mark first, and judges its pages against it in memory. Marks standing from earlier
  *   runs that the set reaches are dropped at once.
  * - **The re-check and the delete read only the delta**: the manifests of snapshots added since
  *   the high-water mark (`rowid` above it, or written in the last hour by their own clock, which
- *   also covers a deleted site lowering the table's top rowid). Trees are immutable in 3a, so the
- *   set read once plus the delta is every manifest at the delete. The delete batch carries the
+ *   also covers a deleted site lowering the table's top rowid). No tree changes meanwhile (the
+ *   squash takes the same lease), so the set read once plus the delta is every manifest at the
+ *   delete. The delete batch carries the
  *   delta itself, with `created_at < grace` and its `bucket_blobs` rows. A writer that reuses a
  *   record refreshes its `created_at` (the upsert in `snapshot-tree-sql.ts`), so the condition
  *   fails for it.
@@ -25,8 +26,11 @@ import type { SqlStatement } from "@cloudhal/storage";
 import { GC_GRACE_MS, leased } from "./state.ts";
 import type { StepContext, StepResult } from "./sweep-blobs.ts";
 
-/** Every record the manifests of `snapshots s WHERE <where>` list or reach (params: theirs, siteId). */
-const reached = (where: string) => `WITH top AS (
+/**
+ * `WITH … live(hash)`: every record the manifests of `snapshots s WHERE <where>` list or reach
+ * (params: theirs, siteId). The squash marks the buckets of the trees it drops with it.
+ */
+export const reachedBuckets = (where: string) => `WITH top AS (
   SELECT json_extract(e.value, '$[1]') AS hash, json_extract(e.value, '$[4]') AS depth
   FROM snapshots s, json_each(s.tree, '$.buckets') e WHERE ${where}
 ), live(hash) AS (
@@ -35,9 +39,9 @@ const reached = (where: string) => `WITH top AS (
   SELECT json_extract(e.value, '$[1]') FROM snapshot_buckets r, json_each(r.body, '$.buckets') e
   WHERE r.site_id = ? AND r.hash IN (SELECT hash FROM top WHERE depth = 2)
 )`;
-const ALL = reached("s.site_id = ? AND s.tree IS NOT NULL");
+const ALL = reachedBuckets("s.site_id = ? AND s.tree IS NOT NULL");
 /** Params: siteId, high-water rowid, since (ISO), siteId. */
-const DELTA = reached(
+const DELTA = reachedBuckets(
   "s.site_id = ? AND s.tree IS NOT NULL AND (s.rowid > ? OR s.created_at >= ?)",
 );
 const NOT_LIVE = "NOT IN (SELECT hash FROM live WHERE hash IS NOT NULL)";

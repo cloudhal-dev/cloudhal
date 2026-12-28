@@ -6,10 +6,9 @@
  *   the root trees changed since it was built.
  * - **Bundles:** nothing is live but the published snapshot's shards; the rest go 30 days after
  *   they were written (a cache, the same as the R2 lifecycle rule).
- * - **Bodies (`nodes/<siteId>/` only):** the working copy's hashes, every bucket's refs and the
- *   target and base hashes of releases that can still publish. `node_history.hash` is not a root:
- *   every hash it names is in a bucket while trees are never dropped (3b's obligation, RFC-0059
- *   §4 notes). The re-check runs inside the `deleting` UPDATE; the writer guard covers the rest.
+ * - **Bodies (`nodes/<siteId>/` only):** the working copy's hashes, every bucket's refs, the
+ *   target and base hashes of releases, and every version `node_history` names: a squashed
+ *   snapshot's tree is gone, and its history rows stay (RFC-0059 §4.4, #677). The re-check runs inside the `deleting` UPDATE; the writer guard covers the rest.
  */
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { BUNDLE_PREFIX } from "../bundles.ts";
@@ -127,23 +126,33 @@ export function bundlePolicy(ctx: PolicyContext): BlobPolicy {
 }
 
 /**
- * The site's live body hashes, as a subquery (params: the site id, four times). Also the set
+ * The site's live body hashes, as a subquery (params: `liveBodiesParams`). Also the set
  * `cloudhal gc --move-bodies` copies under the site key (`move-bodies.ts`).
  *
  * Every `release_items` row holds its target and base, whatever its release's state, until the
  * schedules cleanup prunes the release (400 days): a finished release's diff still reads them,
  * and a version saved without a snapshot (Studio's REST save) is held by nothing else (#840).
+ *
+ * Every `node_history` row holds its version (3b, #677): a squash drops the trees that named it,
+ * and `diff_node`, `revert_node` and Studio's history still open it.
+ *
+ * Five terms: workerd's SQLite (D1, Durable Objects) refuses a compound SELECT of more, so a sixth
+ * source needs a statement of its own.
  */
 export const LIVE_BODIES = `SELECT hash FROM nodes WHERE site_id = ?
   UNION SELECT json_extract(e.value, '$[3]') FROM snapshot_buckets b, json_each(b.body, '$.refs') e WHERE b.site_id = ?
   UNION SELECT target_hash FROM release_items WHERE site_id = ? AND target_hash IS NOT NULL
-  UNION SELECT base_hash FROM release_items WHERE site_id = ? AND base_hash IS NOT NULL`;
+  UNION SELECT base_hash FROM release_items WHERE site_id = ? AND base_hash IS NOT NULL
+  UNION SELECT hash FROM node_history WHERE site_id = ?`;
+
+/** `LIVE_BODIES`' parameters: the site id, once per source. */
+export const liveBodiesParams = (siteId: string): string[] => Array(5).fill(siteId);
 
 /** Site-keyed bodies (`nodes/<siteId>/<hash>.json`), checked against the live set in SQL. */
 export function bodyPolicy(ctx: PolicyContext): BlobPolicy {
   const prefix = nodeBodyPrefix(ctx.siteId);
   const from = prefix.length + 1; // `substr` is 1-based
-  const site = [ctx.siteId, ctx.siteId, ctx.siteId, ctx.siteId];
+  const site = liveBodiesParams(ctx.siteId);
   const stillDead: SqlStatement = {
     sql: `substr(key, ?, 64) NOT IN (SELECT hash FROM (${LIVE_BODIES}) WHERE hash IS NOT NULL)`,
     params: [from, ...site],

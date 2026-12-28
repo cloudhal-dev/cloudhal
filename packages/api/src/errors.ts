@@ -143,6 +143,8 @@ export const INVARIANT_STATUS: Record<InvariantCode, 400 | 403 | 409 | 410 | 415
   catalog_unsupported: 409,
   // RFC-0053 §6: a Form added or changed by someone without `forms:write`.
   missing_scope: 403,
+  // RFC-0059 §4.4: a snapshot folded into another one (`details.squashedInto`)
+  snapshot_squashed: 409,
   reserved_key: 400,
   immutable_field: 400,
   primary_not_assigned: 422,

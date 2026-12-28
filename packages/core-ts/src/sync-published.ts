@@ -6,7 +6,9 @@
  * rewrite keeps the target's `history` setting (RFC-0059 §4.4, #677) in every import but a pull.
  */
 import type { Site } from "@cloudhal/core-contracts";
+import type { SqlStatement } from "@cloudhal/storage";
 import { canonicalJson, nodeHash } from "./hash.ts";
+import { markPublished } from "./squash/pointer.ts";
 import type { NodeRow } from "./sync-bundle.ts";
 
 const VOLATILE = new Set(["rev", "updatedAt"]);
@@ -62,4 +64,24 @@ export async function keepTargetSettings(
     row = { ...src, rev: next.rev, hash: await nodeHash(next), body: canonicalJson(next) };
   }
   return rows.map((n) => (isSite(n) ? row : n));
+}
+
+/**
+ * For the batch that writes `rows`: the snapshot the site node points at was live, so the squash
+ * keeps it (`snapshots.published`); and the batch fails (NOT NULL, `GcInProgressError`: import
+ * again) when a squash folded that snapshot after the import was planned (RFC-0059 §4.4, #677).
+ */
+export function importedPointer(siteId: string, rows: readonly NodeRow[]): SqlStatement[] {
+  const site = rows.find((n) => n.kind === "site" && n.id === siteId);
+  const id = site && (JSON.parse(site.body) as Site).publishedSnapshotId;
+  if (!id) return [];
+  return [
+    {
+      sql: `INSERT INTO gc_objects (site_id, kind, key, state, marked_at)
+SELECT ?, 'bucket', 'squash:pointer', NULL, '' WHERE EXISTS (
+  SELECT 1 FROM snapshots WHERE id = ? AND squashed_into IS NOT NULL)`,
+      params: [siteId, id],
+    },
+    markPublished(siteId, id),
+  ];
 }

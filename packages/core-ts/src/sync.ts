@@ -21,7 +21,7 @@
 import type { Asset, NodeRef } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { mediaBlobKey } from "./assets.ts";
-import { GcInProgressError, InvariantError } from "./errors.ts";
+import { GcInProgressError, gcConflict, InvariantError } from "./errors.ts";
 import { recheckHeldBodies } from "./gc/import-recheck.ts";
 import { rebuildListValues } from "./list-values/backfill.ts";
 import { headNodeBody, nodeBodyKey, readNodeBody } from "./node-bodies.ts";
@@ -245,7 +245,7 @@ export async function importSite(
   await runBatches(to.sql, writes.snapshots);
   await runBatches(to.sql, writes.history);
   // 3. The project row (if missing), the node set, its reference index and hostnames: one batch.
-  if (writes.batch.length > 0) await to.sql.batch(writes.batch);
+  if (writes.batch.length > 0) await to.sql.batch(writes.batch).catch(gcConflict(plan.siteId)); // its pointer guard, #677
   // 4. The media ledger; taken-down bytes never survive a copy.
   await runBatches(to.sql, writes.ledger);
   for (const key of writes.takedowns) await to.blobs.delete(key);

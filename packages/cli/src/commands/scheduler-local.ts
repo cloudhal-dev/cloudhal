@@ -16,7 +16,7 @@
  */
 import { oauthClientsPruneJob, releaseApprovalCheck, verificationPruneJob } from "@cloudhal/api";
 import { SqlCommentStore } from "@cloudhal/comments/sql";
-import { gcJob, parseGcModes, type SiteGraphStore } from "@cloudhal/core-ts";
+import { gcJob, parseGcModes, type SiteGraphStore, squashJob } from "@cloudhal/core-ts";
 import {
   type BuiltinInputs,
   type NotFoundAnalytics,
@@ -95,8 +95,9 @@ export function localBuiltinInputs(o: LocalSchedulerOptions): BuiltinInputs {
 }
 
 /**
- * The deployment's periodic jobs on Node: the comments job, the schedules retention and the
- * retention sweep (RFC-0059 3a-C, `CLOUDHAL_GC` from the process environment, the paid budget).
+ * The deployment's periodic jobs on Node: the comments job, the schedules retention, the
+ * retention sweep (RFC-0059 3a-C, `CLOUDHAL_GC` from the process environment, the paid budget) and
+ * the snapshot squash (§4.4).
  */
 export function localSystemJobs(
   sql: SqlDriver,
@@ -118,6 +119,8 @@ export function localSystemJobs(
     // RFC-0060 §5: expired passkey challenges and other spent `verification` rows.
     verificationPruneJob(sql, o.log),
     gcJob({ sql, blobs: () => o.blobs, paid: true, gc: process.env.CLOUDHAL_GC, log: o.log }),
+    // RFC-0059 §4.4: the opt-in squash; one read while no site has it on.
+    squashJob({ sql, paid: true, log: o.log }),
   ];
   if (o.comments)
     jobs.push({

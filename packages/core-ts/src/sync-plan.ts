@@ -47,7 +47,7 @@ import {
 import { importHistoryStatements } from "./sync-history.ts";
 import { importSnapshotStatements } from "./sync-import-trees.ts";
 import { planLedger } from "./sync-ledger.ts";
-import { keepTargetSettings } from "./sync-published.ts";
+import { importedPointer, keepTargetSettings } from "./sync-published.ts";
 
 export interface ImportPlanOptions {
   /** As `importSite`'s (`CopySiteOptions`). */
@@ -377,6 +377,7 @@ function nodeBatch(
       inserted++;
     }
     batch.push(...extra.lists);
+    batch.push(...importedPointer(siteId, changes.rows));
     // The derived reference index follows the node set in the same batch (RFC-0004 §4.4), and
     // only then: beside an unchanged node set its plan-time rows could replace a concurrent
     // write's fresher ones (#196). Its chunked `INSERT`s count against the cap below.

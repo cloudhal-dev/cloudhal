@@ -311,7 +311,10 @@ export type InvariantCode =
   | "catalog_unsupported"
   // ── RFC-0053 §6 (reader forms) ──
   /** A write that adds or changes a Form, by a writer without `forms:write` (403; `details.scope`). */
-  | "missing_scope";
+  | "missing_scope"
+  // ── RFC-0059 §4.4 (the squash) ──
+  /** The snapshot was folded into `details.squashedInto` and has no node list any more (409). */
+  | "snapshot_squashed";
 
 export class InvariantError extends Error {
   override readonly name = "InvariantError";
@@ -353,6 +356,25 @@ export class ScheduledLockedError extends InvariantError {
     );
     this.nodeId = hold.nodeId;
     this.releaseId = hold.releaseId;
+  }
+}
+
+/**
+ * RFC-0059 §4.4: `snapshotId` was folded into a later snapshot of the same session. Its header
+ * stays, its list of nodes is gone, so it cannot be published, compared or previewed; `squashedInto`
+ * can. A rollback to it needs that id confirmed.
+ */
+export class SnapshotSquashedError extends InvariantError {
+  readonly snapshotId: string;
+  readonly squashedInto: string;
+  constructor(snapshotId: string, squashedInto: string) {
+    super(
+      "snapshot_squashed",
+      `snapshot ${snapshotId} was folded into snapshot ${squashedInto} by the site's history setting: its header is kept, its content is not; use ${squashedInto}`,
+      { snapshotId, squashedInto },
+    );
+    this.snapshotId = snapshotId;
+    this.squashedInto = squashedInto;
   }
 }
 

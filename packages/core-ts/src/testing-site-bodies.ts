@@ -242,6 +242,7 @@ export function siteBodiesSuite(ctx: SuiteContext): void {
       if (!ref) throw new Error("no ref");
       // The target before s2: no row, no bucket of its own, no body; then a sweep holds the lease.
       await sql().run("DELETE FROM snapshots WHERE id = ?", [s2.id]);
+      await sql().run("DELETE FROM node_history WHERE snapshot_id = ?", [s2.id]);
       await sql().run(
         `DELETE FROM snapshot_buckets WHERE site_id = ? AND hash NOT IN (
   SELECT json_extract(e.value, '$[1]') FROM snapshots s, json_each(s.tree, '$.buckets') e WHERE s.site_id = ?)`,

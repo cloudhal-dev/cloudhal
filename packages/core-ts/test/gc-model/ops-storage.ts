@@ -108,8 +108,21 @@ const move: Op = async (_w, p, siteId) => {
 };
 
 /**
+ * The site's snapshots so far as they are without a history: written before `node_history` (its
+ * table started empty) or before `snapshots.published`, or imported beside a parent nobody has.
+ * Their buckets alone name their bodies, and the squash folds none of them.
+ */
+export async function withoutHistory(p: Pair, siteId: string): Promise<void> {
+  const { sql } = p.raw;
+  await sql.run("UPDATE snapshots SET published = NULL WHERE site_id = ?", [siteId]);
+  await sql.run("DELETE FROM node_history WHERE site_id = ?", [siteId]);
+}
+
+/**
  * The installation as 0.13 left it: every body under the global key, snapshots without trees, no
- * bucket or sweep state. The backfill, `--move-bodies` and site-keyed writes then run over it.
+ * bucket or sweep state, no node history (its table starts empty) and no record of what was live
+ * (so the squash folds none of it). The backfill, `--move-bodies` and site-keyed writes then run
+ * over it.
  */
 export async function asLegacy(p: Pair, siteId: string): Promise<void> {
   const { sql, blobs } = p.raw;
@@ -119,6 +132,7 @@ export async function asLegacy(p: Pair, siteId: string): Promise<void> {
     sql,
     ids.map((r) => r.id),
   );
+  await withoutHistory(p, siteId);
   for (const table of ["snapshot_buckets", "bucket_blobs", "gc_objects", "gc_state"])
     await sql.run(`DELETE FROM ${table} WHERE site_id = ?`, [siteId]);
   const prefix = nodeBodyPrefix(siteId);

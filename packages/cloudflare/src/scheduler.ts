@@ -34,6 +34,7 @@ import {
   SiteGraphStore,
   searchProviderFromEnv,
   siteCacheTag,
+  squashJob,
 } from "@cloudhal/core-ts";
 import {
   type BuiltinInputs,
@@ -289,6 +290,8 @@ export function adminSystemJobs(
     }),
     // RFC-0059 3a-C: the retention sweep, one site a run.
     adminGcJob(env, sql, { blobs: () => new R2BlobStore(env.BLOBS), log }),
+    // RFC-0059 §4.4: the opt-in squash; one read while no site has it on.
+    squashJob({ sql, paid: env.CLOUDHAL_TICK_BUDGET === "paid", log }),
     oauthClientsPruneJob(sql, log),
     // RFC-0060 §5: expired passkey challenges and other spent `verification` rows.
     verificationPruneJob(sql, log),

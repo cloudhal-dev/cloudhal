@@ -11,7 +11,7 @@ import { GC_QUARANTINE_MS } from "../../src/gc/state.ts";
 import { seedStarterSite } from "../../src/seed.ts";
 import { CONTENT_OPS, type Op } from "./ops-content.ts";
 import { LOST, RELEASE_OPS } from "./ops-release.ts";
-import { asLegacy, STORAGE_OPS } from "./ops-storage.ts";
+import { asLegacy, STORAGE_OPS, withoutHistory } from "./ops-storage.ts";
 import { check, checkCopy, remember } from "./oracle.ts";
 import { type Attempt, race } from "./race.ts";
 import { sweep } from "./sweep.ts";
@@ -296,6 +296,14 @@ class SeedRun {
     return deleted;
   }
 
+  async oldHistory(): Promise<void> {
+    const p = this.w.pairs[0] as Pair;
+    const siteId = this.w.pick(p.sites);
+    if (!siteId) return;
+    await withoutHistory(p, siteId);
+    this.#note(`${p.name}/${siteId} OLD: no node history so far`);
+  }
+
   #note(what: string): void {
     this.w.log.push(`${this.w.date().toISOString()} ${what}`);
   }
@@ -335,10 +343,12 @@ export async function runSeed(o: SeedOptions): Promise<SeedReport> {
     first.sites.push(site.id);
     const ops = o.ops ?? 100;
     const legacyAt = w.chance(0.25) ? w.int(5, Math.floor(ops / 2)) : -1;
+    const oldAt = w.chance(0.3) ? w.int(20, Math.floor(ops * 0.7)) : -1;
     let unchecked = 0;
     for (let i = 0; i < ops && w.failures.length === 0; i++) {
       pass(w);
       if (i === legacyAt) await run.legacy();
+      if (i === oldAt) await run.oldHistory();
       if (w.chance(0.08)) await run.race();
       else await run.op();
       if (!w.chance(0.3)) continue;
