@@ -207,7 +207,9 @@ export const historyApi = {
       ),
   },
   snapshots: {
-    list: (siteId: string) => request<Snapshot[]>(`/api/sites/${siteId}/snapshots`),
+    /** Headers, newest first: the server's 50, or up to `limit` (500 at most). */
+    list: (siteId: string, limit?: number) =>
+      request<Snapshot[]>(`/api/sites/${siteId}/snapshots${query({ limit })}`),
     /** One page or article as a snapshot holds it (drafts included; `content:read`). */
     node: <T>(siteId: string, snapshotId: string, nodeId: string) =>
       request<T>(
@@ -227,10 +229,14 @@ export const historyApi = {
       request<Site | RoleRequest>(`/api/sites/${siteId}/snapshots/${snapshotId}/publish`, {
         method: "POST",
       }).then((r): PublishResult => publishResultOf(r)),
-    rollback: (siteId: string, snapshotId: string) =>
+    /**
+     * A folded snapshot is refused (409 `snapshot_squashed`) until `confirmSquashedInto` names the
+     * one it went into, which is where the rollback then goes (RFC-0059 §4.4).
+     */
+    rollback: (siteId: string, snapshotId: string, confirmSquashedInto?: string) =>
       request<{ site: Site; snapshot: Snapshot }>(
         `/api/sites/${siteId}/snapshots/${snapshotId}/rollback`,
-        { method: "POST" },
+        { method: "POST", ...(confirmSquashedInto ? json({ confirmSquashedInto }) : {}) },
       ),
     /** A v2 header once the snapshot has a tree, else v1 with its `nodes` (RFC-0059 §5.2). */
     get: (siteId: string, id: string) => request<Snapshot>(`/api/sites/${siteId}/snapshots/${id}`),
