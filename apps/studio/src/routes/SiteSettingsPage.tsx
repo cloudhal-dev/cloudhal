@@ -1,4 +1,4 @@
-import type { Site, Snapshot } from "@cloudhal/core-contracts";
+import type { Site } from "@cloudhal/core-contracts";
 import {
   Badge,
   Banner,
@@ -49,8 +49,10 @@ import { ErrorBanner } from "../components/ErrorBanner.tsx";
 import { FormSections } from "../components/FormNotices.tsx";
 import { ReadOnly, ViewOnlyBanner } from "../components/Gating.tsx";
 import { GlossarySettingsSection } from "../components/GlossarySettings.tsx";
+import { HistorySettingsSection } from "../components/HistorySettings.tsx";
 import { LanguageSettingsSection } from "../components/LanguageSettings.tsx";
 import { LiveSettingsSection } from "../components/LiveSettings.tsx";
+import { PreviewResult, PreviewSnapshotSelect } from "../components/PreviewLinkParts.tsx";
 import { ScheduleSettingsSection, TimeZoneField } from "../components/ScheduleSettings.tsx";
 import { SettingRow, SettingsLayout, SettingsSection } from "../components/Settings.tsx";
 import {
@@ -86,6 +88,7 @@ import {
   ttlSeconds,
   validateHostname,
 } from "../lib/site-settings.ts";
+import { isFoldedError } from "../lib/snapshots.ts";
 
 /** Saves a whole Site document (PUT, CAS on `rev`) and keeps every cached copy in step. */
 function useSaveSite(siteId: string) {
@@ -561,81 +564,6 @@ function DomainsSection({
   );
 }
 
-function snapshotLabel(s: Snapshot, live: boolean, locale: string, liveLabel: string): string {
-  const when = absoluteTime(s.createdAt, locale);
-  const name = s.label ?? s.id;
-  return `${name} · ${when}${live ? ` · ${liveLabel}` : ""}`;
-}
-
-/** The minted link in an `InsetPanel`: URL (or the bare token) to copy, target, expiry. */
-function PreviewResult({ link }: { link: PreviewLink }) {
-  const { t, locale } = useI18n();
-  const kind = link.target === "live" ? "live" : "snapshot";
-  return (
-    <div data-testid="preview-link" aria-live="polite">
-      <InsetPanel className="gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Text bold as="span">
-              {t("siteSettings.previews.result")}
-            </Text>
-            <Badge variant={kind === "live" ? "info" : "secondary"}>
-              {t(`siteSettings.previews.showing.${kind}`)}
-            </Badge>
-          </div>
-          {link.url && (
-            <LinkButton href={link.url} external variant="secondary" size="sm">
-              {t("siteSettings.previews.openLink")}
-            </LinkButton>
-          )}
-        </div>
-        {link.url ? (
-          <ClipboardText
-            size="base"
-            text={link.url}
-            tooltip={{ text: t("common.copy"), copiedText: t("common.copied") }}
-          />
-        ) : (
-          <>
-            <Banner
-              variant="alert"
-              size="sm"
-              icon={<Warning weight="fill" />}
-              title={t("siteSettings.previews.noDomainTitle")}
-              description={t("siteSettings.previews.noDomainDescription")}
-            />
-            <div className="grid gap-1.5">
-              <Text size="sm" bold as="span">
-                {t("siteSettings.previews.token")}
-              </Text>
-              <ClipboardText
-                size="base"
-                text={link.token}
-                tooltip={{ text: t("common.copy"), copiedText: t("common.copied") }}
-              />
-            </div>
-          </>
-        )}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <Tooltip content={absoluteTime(link.expiresAt, locale)}>
-            <Text variant="secondary" size="sm" as="span">
-              {t("siteSettings.previews.expires", {
-                when: formatDate(locale, link.expiresAt, {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                }),
-              })}
-            </Text>
-          </Tooltip>
-          <Text variant="secondary" size="sm" as="span">
-            {t("siteSettings.previews.opens", { path: link.path })}
-          </Text>
-        </div>
-      </InsetPanel>
-    </div>
-  );
-}
-
 type TargetKind = "live" | "snapshot";
 
 function PreviewLinksSection({
@@ -646,14 +574,10 @@ function PreviewLinksSection({
   /** From `/api/instance`; undefined while loading or when the server doesn't report it. */
   enabled: boolean | undefined;
 }) {
-  const { t, locale } = useI18n();
+  const t = useT();
+  const qc = useQueryClient();
   const toast = useToast();
   const siteId = site?.id ?? "";
-  const snapshots = useQuery({
-    queryKey: ["snapshots", siteId],
-    queryFn: () => api.snapshots.list(siteId),
-    enabled: !!site,
-  });
   const [kind, setKind] = useState<TargetKind>("live");
   const [snapshotId, setSnapshotId] = useState<string | undefined>();
   const [path, setPath] = useState("");
@@ -666,6 +590,12 @@ function PreviewLinksSection({
       setLink(created);
       setAttempted(false);
       toast.success(t("siteSettings.previews.created"));
+    },
+    onError: (e) => {
+      // Folded since the list loaded (RFC-0059 §4.4): choose again from the snapshots left.
+      if (!isFoldedError(e)) return;
+      setSnapshotId(undefined);
+      void qc.invalidateQueries({ queryKey: ["snapshots", siteId] });
     },
   });
   const notEnabled = enabled === false || isNotEnabled(create.error);
@@ -685,12 +615,6 @@ function PreviewLinksSection({
       ttlSeconds: ttlSeconds(ttl),
     });
   };
-  const snapshotItems = Object.fromEntries(
-    (snapshots.data ?? []).map((s) => [
-      s.id,
-      snapshotLabel(s, s.id === site?.publishedSnapshotId, locale, t("siteSettings.previews.live")),
-    ]),
-  );
 
   return (
     <SettingsSection
@@ -748,17 +672,10 @@ function PreviewLinksSection({
             ))}
           </Radio.Group>
           {kind === "snapshot" && (
-            <Select
-              label={t("siteSettings.previews.snapshot")}
-              placeholder={t("siteSettings.previews.snapshotPlaceholder")}
-              value={snapshotId ?? null}
-              onValueChange={(v) => setSnapshotId(v ? String(v) : undefined)}
-              items={snapshotItems}
-              loading={snapshots.isPending}
-              disabled={snapshots.data?.length === 0}
-              description={
-                snapshots.data?.length === 0 ? t("siteSettings.previews.noSnapshots") : undefined
-              }
+            <PreviewSnapshotSelect
+              site={site}
+              value={snapshotId}
+              onChange={setSnapshotId}
               error={snapshotError}
             />
           )}
@@ -852,6 +769,8 @@ export function SiteSettingsPage() {
         {/* RFC-0033: the site's languages and its translation glossary (settings.write changes them). */}
         <LanguageSettingsSection siteId={siteId} />
         <GlossarySettingsSection siteId={siteId} />
+        {/* RFC-0059 §4.4: folding old snapshots of agents' edits; settings.write changes it. */}
+        <HistorySettingsSection siteId={siteId} />
         <PreviewLinksSection site={site.data} enabled={instance.data?.features.previewLinks} />
       </SettingsLayout>
     </PageLayout>

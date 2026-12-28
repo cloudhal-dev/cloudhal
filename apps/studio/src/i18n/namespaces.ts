@@ -26,6 +26,7 @@ import type { messages as connectedAgents } from "./lazy/connectedAgents.en.ts";
 import type { messages as fields } from "./lazy/fields.en.ts";
 import type { messages as forms } from "./lazy/forms.en.ts";
 import type { messages as formsSettings } from "./lazy/formsSettings.en.ts";
+import type { messages as history } from "./lazy/history.en.ts";
 import type { messages as listings } from "./lazy/listings.en.ts";
 import type { messages as media } from "./lazy/media.en.ts";
 import type { messages as menus } from "./lazy/menus.en.ts";
@@ -57,6 +58,7 @@ export interface NamespaceCatalogs {
   fields: DeepString<(typeof fields)["fields"]>;
   forms: DeepString<(typeof forms)["forms"]>;
   formsSettings: DeepString<(typeof formsSettings)["formsSettings"]>;
+  history: DeepString<(typeof history)["history"]>;
   listings: DeepString<(typeof listings)["listings"]>;
   media: DeepString<(typeof media)["media"]>;
   menus: DeepString<(typeof menus)["menus"]>;

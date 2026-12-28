@@ -14,10 +14,14 @@ export interface RollbackOptions {
   /**
    * The snapshot the target was folded into (`squashedInto` in its header, and in the
    * `snapshot_squashed` refusal's details): the caller says it knows the rollback goes there.
-   * Ignored for a target that still has its nodes.
+   * Refused for a target that was not folded: whoever approved the call was shown that id.
    */
   readonly confirmSquashedInto?: string | undefined;
 }
+
+/** Why `confirmSquashedInto` is refused for a snapshot that has its own nodes. */
+export const notFolded = (id: string): string =>
+  `snapshot ${id} was not folded into another one: leave confirmSquashedInto out to roll back to it`;
 
 export async function rollbackTarget(
   sql: SqlDriver,
@@ -37,6 +41,8 @@ export async function rollbackTarget(
     );
   if (into !== undefined && options.confirmSquashedInto !== into)
     throw new SnapshotSquashedError(targetId, into);
+  if (into === undefined && options.confirmSquashedInto !== undefined)
+    throw new Error(notFolded(targetId));
   const target = into ?? targetId;
   if (!(await isAncestor(sql, target, live)))
     throw new Error(

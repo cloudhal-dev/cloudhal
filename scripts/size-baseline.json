@@ -7,7 +7,6 @@
     "apps/studio/src/routes/CommentThreadPage.tsx": 813,
     "apps/studio/src/routes/NavigationPage.tsx": 1171,
     "apps/studio/src/routes/SchedulesPage.tsx": 1296,
-    "apps/studio/src/routes/SiteSettingsPage.tsx": 859,
     "packages/api/src/routes/assets.ts": 825,
     "packages/api/src/routes/comments.ts": 844,
     "packages/api/src/routes/schedules.ts": 992,
@@ -127,7 +126,7 @@
       "lines": 247
     },
     "apps/studio/src/components/SnapshotDiffDialog.tsx::SnapshotDiffDialog": {
-      "lines": 227
+      "lines": 216
     },
     "apps/studio/src/components/TagsMigration.tsx::TagsMigrationDialog": {
       "lines": 154
@@ -250,7 +249,7 @@
       "lines": 216
     },
     "apps/studio/src/routes/SiteSettingsPage.tsx::PreviewLinksSection": {
-      "lines": 164
+      "lines": 153
     },
     "apps/studio/src/routes/SiteShell.tsx::SiteShell": {
       "lines": 152
@@ -259,7 +258,7 @@
       "lines": 170
     },
     "apps/studio/src/routes/SnapshotsPage.tsx::SnapshotsPage": {
-      "lines": 265
+      "lines": 231
     },
     "apps/studio/src/routes/TaxonomyPage.tsx::TaxonomyPage": {
       "lines": 457
