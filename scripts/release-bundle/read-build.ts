@@ -1,17 +1,25 @@
 /**
  * Reads the build output `cloudhal deploy --dry-run` leaves in a project (RFC-0046 §4 step 3):
  *
- *   <project>/.cloudhal/deploy/out/site/**   site modules (`entry.mjs`, `chunks/*.mjs`), else dist/server
- *   <project>/dist/client/**                 site assets (`_headers` → headers text, `.assetsignore`)
- *   <project>/dist/server/wrangler.json      compatibility date and flags (optional)
+ *   <project>/.cloudhal/deploy/out/site/**   site modules (`entry.mjs`, `chunks/*.mjs`)
+ *   <project>/.wrangler/deploy/config.json   names the Wrangler config of the site build, which has
+ *                                            the compatibility date and flags and the directory of
+ *                                            the site assets (`_headers` → headers text,
+ *                                            `.assetsignore`)
  *   <project>/.cloudhal/deploy/out/admin/**  the admin module (`worker.js`)
  *   <studio>/**                              Studio assets (`apps/studio/dist`; `*.map` dropped)
+ *
+ * Wrangler reads the site build through the same pointer, whichever `@astrojs/cloudflare` made it:
+ * 14 leaves `dist/server/wrangler.json` and `dist/client/`, and the CLI puts a 15 build in
+ * `.cloudhal/deploy/site/` (RFC-0062). So one reader does for both, and neither path is named here.
  *
  * Source maps, READMEs and Wrangler's own files are never parts. A `_redirects` file is refused:
  * the manifest has no field for it, so a bundle without it would serve a different site.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { DEPLOY_POINTER } from "../../packages/cli/src/cloudflare/build-output.ts";
+import { parseWranglerConfig } from "../../packages/cli/src/cloudflare/config.ts";
 import { ADMIN_CONFIG, type AssetsConfig, SITE_CONFIG } from "./standard.ts";
 
 export interface SourceFile {
@@ -33,7 +41,7 @@ export interface BuildOutput {
   readonly site: WorkerBuild;
   readonly admin: WorkerBuild;
   readonly starter?: { readonly file: SourceFile; readonly siteId: string };
-  readonly runtime?: { readonly compatibilityDate: string; readonly compatibilityFlags: string[] };
+  readonly runtime: { readonly compatibilityDate: string; readonly compatibilityFlags: string[] };
 }
 
 export interface BuildLayout {
@@ -99,24 +107,33 @@ export function readAssets(
   return { assets, headers: existsSync(headersFile) ? readFileSync(headersFile, "utf8") : "" };
 }
 
-function firstDir(...dirs: string[]): string {
-  const d = dirs.find((x) => existsSync(x));
-  if (!d) throw new Error(`none of these exist: ${dirs.join(", ")}`);
-  return d;
+function readConfig(file: string): Record<string, unknown> {
+  if (!existsSync(file))
+    throw new Error(`${file} is missing: run cloudhal deploy --dry-run in the project first`);
+  try {
+    return parseWranglerConfig(readFileSync(file, "utf8"));
+  } catch (e) {
+    throw new Error(`${file}: ${(e as Error).message}`);
+  }
 }
 
-/** Compatibility date and flags of the site's generated `wrangler.json`, if any. */
-export function runtimeOf(wranglerJson: string): BuildOutput["runtime"] | undefined {
-  if (!existsSync(wranglerJson)) return undefined;
-  const w = JSON.parse(readFileSync(wranglerJson, "utf8")) as {
-    compatibility_date?: unknown;
-    compatibility_flags?: unknown;
+/** What the Wrangler config of the site build says about it (see the file comment). */
+export function siteBuildOf(project: string): Pick<BuildOutput, "runtime"> & { assets: string } {
+  const pointer = path.join(project, DEPLOY_POINTER);
+  const target = readConfig(pointer).configPath;
+  if (typeof target !== "string") throw new Error(`${pointer} names no configPath`);
+  const file = path.resolve(path.dirname(pointer), target);
+  const config = readConfig(file);
+  const { compatibility_date: date, compatibility_flags: flags = [] } = config;
+  const directory = (config.assets as { directory?: unknown } | undefined)?.directory;
+  if (typeof directory !== "string") throw new Error(`${file} names no assets directory`);
+  if (typeof date !== "string") throw new Error(`${file} has no compatibility_date`);
+  if (!Array.isArray(flags) || flags.some((f) => typeof f !== "string"))
+    throw new Error(`${file}: compatibility_flags is not a list of names`);
+  return {
+    assets: path.resolve(path.dirname(file), directory),
+    runtime: { compatibilityDate: date, compatibilityFlags: [...new Set<string>(flags)] },
   };
-  if (typeof w.compatibility_date !== "string") return undefined;
-  const flags = Array.isArray(w.compatibility_flags)
-    ? w.compatibility_flags.filter((f): f is string => typeof f === "string")
-    : [];
-  return { compatibilityDate: w.compatibility_date, compatibilityFlags: [...new Set(flags)] };
 }
 
 const mainOf = (mods: readonly SourceFile[], name: string) => {
@@ -127,13 +144,11 @@ const mainOf = (mods: readonly SourceFile[], name: string) => {
 /** Reads a Cloudhal build output (see the file comment for the layout). */
 export function readBuildOutput(layout: BuildLayout): BuildOutput {
   const p = layout.project;
-  const siteModules = readModules(
-    firstDir(path.join(p, ".cloudhal/deploy/out/site"), path.join(p, "dist/server")),
-  );
-  const site = readAssets(firstDir(path.join(p, "dist/client")));
-  const adminModules = readModules(firstDir(path.join(p, ".cloudhal/deploy/out/admin")));
+  const { assets, runtime } = siteBuildOf(p);
+  const siteModules = readModules(path.join(p, ".cloudhal/deploy/out/site"));
+  const site = readAssets(assets);
+  const adminModules = readModules(path.join(p, ".cloudhal/deploy/out/admin"));
   const studio = layout.studio ? readAssets(layout.studio, "*.map") : { assets: [], headers: "" };
-  const runtime = runtimeOf(path.join(p, "dist/server/wrangler.json"));
   const starter = layout.starter;
   return {
     site: {
@@ -148,7 +163,7 @@ export function readBuildOutput(layout: BuildLayout): BuildOutput {
       ...studio,
       config: ADMIN_CONFIG,
     },
-    ...(runtime ? { runtime } : {}),
+    runtime,
     ...(starter
       ? {
           starter: {

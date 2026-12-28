@@ -48,7 +48,9 @@ export function fixtureProject(
     "project/dist/client/notes.txt": "ignored\n",
     "project/dist/client/private/a.html": "ignored",
     [`project/dist/client/_astro/${"deep/".repeat(22)}style.css`]: "body{}",
+    "project/.wrangler/deploy/config.json": '{"configPath":"../../dist/server/wrangler.json"}',
     "project/dist/server/wrangler.json": JSON.stringify({
+      assets: { directory: "../client" },
       compatibility_date: "2026-10-01",
       compatibility_flags: ["nodejs_compat", "nodejs_compat"],
     }),

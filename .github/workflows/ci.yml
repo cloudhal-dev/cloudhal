@@ -121,6 +121,8 @@ jobs:
     # moves the repository to it; the job "TypeScript (lint · typecheck · test)" runs the same files
     # on 14, which the committed lockfile keeps. `scripts/adapter-15.ts` says why the versions are
     # swapped here and pins them. CLOUDHAL_TEST_ADAPTER fails the job if the tests ran on another.
+    # Phase 3 (#917): before the switch, cloudflare-release-bundle.test.ts builds a release bundle
+    # with 14 and records it; the same file then builds the same project with 15 and compares.
     name: Cloudflare tests (adapter 15)
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -133,6 +135,12 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run test/cloudflare-release-bundle.test.ts
+        working-directory: packages/cli
+        env:
+          CLOUDHAL_TEST_ADAPTER: "14"
+          CLOUDHAL_BUNDLE_RECORD: ${{ runner.temp }}/bundle-adapter-14
       - run: node scripts/adapter-15.ts
       - run: pnpm install --no-frozen-lockfile
       - run: node scripts/adapter-15.ts --check
@@ -141,6 +149,7 @@ jobs:
         working-directory: packages/cli
         env:
           CLOUDHAL_TEST_ADAPTER: "15"
+          CLOUDHAL_BUNDLE_RECORD: ${{ runner.temp }}/bundle-adapter-14
 
   rust:
     name: Rust (test · clippy · fmt)

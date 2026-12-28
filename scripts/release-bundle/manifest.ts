@@ -5,7 +5,6 @@
 import { createHash } from "node:crypto";
 import type { BuildOutput, SourceFile, WorkerBuild } from "./read-build.ts";
 import {
-  DEFAULT_RUNTIME,
   DURABLE_OBJECTS,
   PRODUCER,
   STANDARD_MANIFEST_FIELDS,
@@ -155,7 +154,7 @@ export function manifestOf(build: BuildOutput, facts: ReleaseFacts): Record<stri
       names,
       compatibleWithPrevious: facts.compatibleWithPrevious ?? true,
     },
-    runtime: build.runtime ?? DEFAULT_RUNTIME,
+    runtime: build.runtime,
     toolchain: { ...facts.toolchain, producer: PRODUCER, starter: STANDARD_STARTER },
     theme: {
       name: STANDARD_STARTER,
