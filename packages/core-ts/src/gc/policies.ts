@@ -8,7 +8,31 @@
  *   they were written (a cache, the same as the R2 lifecycle rule).
  * - **Bodies (`nodes/<siteId>/` only):** the working copy's hashes, every bucket's refs, the
  *   target and base hashes of releases, and every version `node_history` names: a squashed
- *   snapshot's tree is gone, and its history rows stay (RFC-0059 §4.4, #677). The re-check runs inside the `deleting` UPDATE; the writer guard covers the rest.
+ *   snapshot's tree is gone, and its history rows stay (RFC-0059 §4.4, #677).
+ *
+ * **Bodies: one live set a run (#910).** The run reads `LIVE_BODIES` once, when its first page has
+ * a body past the grace, and judges every page against it in memory. That set only chooses which
+ * keys are asked about. What decides is the `deleting` UPDATE: its condition (`stillDead`) reads
+ * all of `LIVE_BODIES` again, in that statement, on each page with a candidate. So a set grown old
+ * is wrong in two harmless ways. A body named since the read is a candidate the UPDATE leaves
+ * `marked`, and its mark is dropped. One no longer named is kept, and a later run takes it.
+ *
+ * - **A writer names a body between two pages** (a snapshot, a release's pin): it committed before
+ *   the UPDATE, which then sees its rows, or after it, and the writer guard fails its batch.
+ * - **A draft edit** carries no guard. Before the UPDATE its `nodes` row is seen. After it nothing
+ *   is lost: the row holds its own body, and the snapshot that names the version is guarded, then
+ *   writes the body again.
+ * - **An import** is refused while the run holds the lease. Once the lease has run out and the
+ *   import holds the site, the run's statements match nothing: they carry its token.
+ * - **A release or a rollback** points at versions a pin or a retained tree names already: they are
+ *   in the set, or the first case. So is the new version of the site it writes.
+ * - **A squash** takes the same lease, so none runs beside the pages. It only takes names away, and
+ *   `node_history` still names every version of the trees it drops.
+ * - **Two sweeps**: one lease a site, and each run has a set of its own.
+ * - **A resumed cursor** is a place in the listing. The later run reads its own set.
+ * - **Rows a crashed run left `deleting`** are not asked about by the UPDATE, but the guard has
+ *   refused writers since, so only a draft edit can name one. When a pass starts they are the
+ *   set's first use, so it is fresh; on a later page `sweep-blobs.ts` checks them again in SQL.
  */
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { BUNDLE_PREFIX } from "../bundles.ts";
@@ -148,8 +172,15 @@ export const LIVE_BODIES = `SELECT hash FROM nodes WHERE site_id = ?
 /** `LIVE_BODIES`' parameters: the site id, once per source. */
 export const liveBodiesParams = (siteId: string): string[] => Array(5).fill(siteId);
 
-/** Site-keyed bodies (`nodes/<siteId>/<hash>.json`), checked against the live set in SQL. */
-export function bodyPolicy(ctx: PolicyContext): BlobPolicy {
+/**
+ * The most live hashes a run holds in memory. 100,000 take about 11 MB, and about 22 MB while the
+ * answer is parsed; this many take twice that, of a Worker's 128 MB. A site with more is judged in
+ * SQL, one read of the live set a page.
+ */
+export const MAX_LIVE_IN_MEMORY = 200_000;
+
+/** Site-keyed bodies (`nodes/<siteId>/<hash>.json`): one set a run, re-checked in SQL. */
+export function bodyPolicy(ctx: PolicyContext, maxLive = MAX_LIVE_IN_MEMORY): BlobPolicy {
   const prefix = nodeBodyPrefix(ctx.siteId);
   const from = prefix.length + 1; // `substr` is 1-based
   const site = liveBodiesParams(ctx.siteId);
@@ -157,6 +188,22 @@ export function bodyPolicy(ctx: PolicyContext): BlobPolicy {
     sql: `substr(key, ?, 64) NOT IN (SELECT hash FROM (${LIVE_BODIES}) WHERE hash IS NOT NULL)`,
     params: [from, ...site],
   };
+  /** The live hashes, or undefined when there are more than `maxLive`. */
+  const readLive = async (): Promise<ReadonlySet<string> | undefined> => {
+    const rows = await ctx.sql.all<{ hash: string }>(
+      `SELECT hash FROM (${LIVE_BODIES}) WHERE hash IS NOT NULL LIMIT ?`,
+      [...site, maxLive + 1],
+    );
+    return rows.length > maxLive ? undefined : new Set(rows.map((r) => r.hash));
+  };
+  const deadInSql = async (keys: readonly string[]) => {
+    const rows = await ctx.sql.all<{ key: string }>(
+      `SELECT value AS key FROM json_each(?) WHERE substr(value, ?, 64) NOT IN (SELECT hash FROM (${LIVE_BODIES}) WHERE hash IS NOT NULL)`,
+      [JSON.stringify(keys), from, ...site],
+    );
+    return new Set(rows.map((r) => r.key));
+  };
+  let live: Promise<ReadonlySet<string> | undefined> | undefined;
   return {
     kind: "body",
     prefix,
@@ -164,11 +211,10 @@ export function bodyPolicy(ctx: PolicyContext): BlobPolicy {
     quarantine: true,
     valid: (key) => isHashName(rest(key, prefix) ?? ""),
     async dead(keys) {
-      const rows = await ctx.sql.all<{ key: string }>(
-        `SELECT value AS key FROM json_each(?) WHERE substr(value, ?, 64) NOT IN (SELECT hash FROM (${LIVE_BODIES}) WHERE hash IS NOT NULL)`,
-        [JSON.stringify(keys), from, ...site],
-      );
-      return new Set(rows.map((r) => r.key));
+      live ??= readLive();
+      const set = await live;
+      if (!set) return deadInSql(keys);
+      return new Set(keys.filter((k) => !set.has(k.slice(prefix.length, prefix.length + 64))));
     },
     stillDead,
   };
