@@ -11,6 +11,7 @@ import { describeRender, render } from "../commands/render.ts";
 import { snapshot } from "../commands/snapshot.ts";
 import { studio } from "../commands/studio.ts";
 import { describeSetup } from "../commands/studio-auth.ts";
+import { deployment } from "../commands/sync.ts";
 import { tokensExport } from "../commands/tokens.ts";
 import { describeUpgrade, upgrade } from "../commands/upgrade.ts";
 import { describeUpgradeFiles, upgradeFiles } from "../commands/upgrade-files.ts";
@@ -141,7 +142,13 @@ const infoCommand: CliCommand = async (_rest, values, { projectDir }) => {
 
 /** RFC-0049 §6: the project checked against its release; exit 1 only on an error. */
 const doctorCommand: CliCommand = async (_rest, values, { projectDir }) => {
-  const report = await doctor({ projectDir, ...(values.fix ? { fix: true } : {}) });
+  const adminUrl = values["admin-url"];
+  const remote = () => deployment({ projectDir, ...(adminUrl ? { adminUrl } : {}) });
+  const report = await doctor({
+    projectDir,
+    ...(values.fix ? { fix: true } : {}),
+    ...(values.remote ? { remote } : {}),
+  });
   if (values.json) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   else console.log(describeDoctor(report).join("\n"));
   return report.ok ? 0 : 1;

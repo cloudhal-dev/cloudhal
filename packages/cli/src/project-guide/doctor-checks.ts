@@ -4,7 +4,7 @@
  * `toolchain_skew` is an error. `block_name_shadows_primitive` is RFC-0051 §2's;
  * `override_missing_slots` and `legacy_markup_selectors` are RFC-0052 §5–§6's (`doctor-markup.ts`;
  * the second is info, not warn, under markup 1); the `origin_trial_*` codes are RFC-0056 §5's
- * (`doctor-origin-trial.ts`). When the project's release is newer than this CLI (`cli_behind`)
+ * (`doctor-origin-trial.ts`); `passwordless_accounts` is RFC-0060 P7's. When the project's release is newer than this CLI (`cli_behind`)
  * the platform checks are skipped, and so is `agent_files_stale`: this CLI would render older
  * agent files than the ones the project has.
  */
@@ -12,6 +12,7 @@ import { lstat } from "node:fs/promises";
 import path from "node:path";
 import { themeBlockNameProblems } from "@cloudhal/core-ts/block-names";
 import { loadThemeBlockTypes } from "../blocks.ts";
+import { passwordlessWarnings } from "../selfhost/passwordless.ts";
 import { SKILL_NAMES } from "./agent-rules.ts";
 import type { DoctorContext } from "./doctor-context.ts";
 import { legacyMarkupSelectors, overrideMissingSlots } from "./doctor-markup.ts";
@@ -36,6 +37,7 @@ export const DOCTOR_CODES = [
   "origin_trial_expired",
   "origin_trial_unreadable",
   "origin_trial_origin",
+  "passwordless_accounts",
 ] as const;
 export type DoctorCode = (typeof DOCTOR_CODES)[number];
 export type DoctorLevel = "error" | "warn" | "info";
@@ -55,6 +57,7 @@ export const DOCTOR_LEVELS: Readonly<Record<DoctorCode, DoctorLevel>> = {
   origin_trial_expired: "warn",
   origin_trial_unreadable: "warn",
   origin_trial_origin: "warn",
+  passwordless_accounts: "warn",
 };
 
 export interface DoctorFinding {
@@ -201,6 +204,33 @@ async function blockNameShadowsPrimitive(ctx: DoctorContext): Promise<Found | un
   };
 }
 
+/**
+ * RFC-0060 P7: `CLOUDHAL_PASSKEYS=off` and a change of Studio's host lock out every member without
+ * a password. Offline, only the switch in this environment is known, so the finding says what to
+ * run first; with `--remote` the deployment has said how many members it concerns.
+ */
+async function passwordlessAccounts(ctx: DoctorContext): Promise<Found | undefined> {
+  const { passkeysOff, deployment } = ctx.accounts ?? {};
+  if (!deployment) {
+    if (!passkeysOff) return undefined;
+    return {
+      message:
+        "CLOUDHAL_PASSKEYS is off in this environment: members without a password cannot sign in to a Studio started with it. Run `cloudhal doctor --remote` first; it says how many there are, and they need password reset links (Studio, Members)",
+    };
+  }
+  if (deployment.accounts === 0) return undefined;
+  const warnings = passwordlessWarnings(
+    passkeysOff ? { ...deployment, lockedOut: deployment.accounts } : deployment,
+    deployment.rpId === null || passkeysOff ? "with passkeys off" : "at the host Studio runs on",
+  );
+  if (warnings.length > 0)
+    return { message: warnings.map((w) => w.replace(/^WARNING: /, "")).join(" ") };
+  return {
+    level: "info",
+    message: `${deployment.accounts} member(s) sign in with passkeys only: send them password reset links (Studio, Members) before you set CLOUDHAL_PASSKEYS=off or change Studio's host`,
+  };
+}
+
 const CHECKS: Readonly<Record<DoctorCode, Check>> = {
   manifest_missing: manifestMissing,
   platform_edited: platformEdited,
@@ -213,6 +243,7 @@ const CHECKS: Readonly<Record<DoctorCode, Check>> = {
   override_missing_slots: overrideMissingSlots,
   legacy_markup_selectors: legacyMarkupSelectors,
   ...originTrialChecks,
+  passwordless_accounts: passwordlessAccounts,
 };
 
 const RANK: Readonly<Record<DoctorLevel, number>> = { error: 0, warn: 1, info: 2 };

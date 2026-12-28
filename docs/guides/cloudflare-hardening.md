@@ -108,6 +108,8 @@ The admin Worker takes its public origin from each request: Better Auth's base U
 
 Studio passkeys (RFC-0060) belong to one host. With a custom Studio domain, `cloudhal deploy` sets `CLOUDHAL_STUDIO_ORIGIN` to it, and `workers.dev` then offers no passkeys; with `CLOUDHAL_BASE_URL`, they belong to that origin. `CLOUDHAL_PASSKEYS=off` turns them off; members sign in with their passwords as before.
 
+A member may turn their password off and sign in with passkeys only. Turning passkeys off, or moving Studio to another host, locks those members out, and nothing on the server can prevent it. Send them password reset links first (Studio, Members). `cloudhal doctor --remote` says how many there are, `cloudhal deploy` warns when it is about to change Studio's host, and Studio reports them to Administrators. Only mail or another Administrator (`cloudhal owner transfer`) can let an Owner without a password back in, so keep one of the two.
+
 ### What a client can and cannot do
 
 - **Metadata documents (CIMD).** The `client_id` must be an HTTPS URL with a path, and the document there must name exactly that URL as its `client_id`. The server fetches it with the same SSRF-safe fetcher media imports use: HTTPS on port 443, DNS names only (no IP addresses), every resolved address public (on Node the connection is pinned to the checked address), no redirects followed, at most 5 KB, 5 seconds. It never fetches from the admin Worker's own host or a site's domain.

@@ -87,6 +87,7 @@ describe("cloudhal doctor: one fixture per code", () => {
       origin_trial_expired: "warn", // RFC-0056 §5
       origin_trial_unreadable: "warn",
       origin_trial_origin: "warn",
+      passwordless_accounts: "warn", // RFC-0060 P7: info while nobody is locked out
     });
     expect([...DOCTOR_CODES].sort()).toEqual(Object.keys(DOCTOR_LEVELS).sort());
   });
