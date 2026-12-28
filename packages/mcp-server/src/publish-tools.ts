@@ -231,7 +231,10 @@ const rollbackTool: ToolDefinition = {
       });
       return { site: rolled.site, snapshot: await summarize(ctx.store, rolled.snapshot) };
     } catch (e) {
-      if (e instanceof Error && /not an ancestor|no published snapshot|not folded into/.test(e.message))
+      if (
+        e instanceof Error &&
+        /not an ancestor|no published snapshot|not folded into/.test(e.message)
+      )
         throw new ToolError("invalid", e.message);
       mapError(e);
     }
