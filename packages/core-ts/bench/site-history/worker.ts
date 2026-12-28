@@ -163,7 +163,8 @@ export default {
     try {
       return Response.json((await route(env, await request.json())) ?? {});
     } catch (e) {
-      return new Response(String((e as Error).stack ?? e), { status: 500 });
+      console.error(e);
+      return new Response(e instanceof Error ? e.message : "failed", { status: 500 });
     }
   },
 };
