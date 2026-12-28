@@ -1,6 +1,6 @@
 # RFC-0063: Moving a large site in pages
 
-- Status: Draft (2026-12-28). Needs the owner's answers to §"Open questions". No code follows from it until it is accepted.
+- Status: phase 1 accepted (2026-12-28, by the coordinating agent session, under the authority the owner delegated to it on 2026-12-11): it repairs backups that cannot be restored and edits that an import overwrites (#928). Phases 2–4 are proposed and wait for the owner's answers to §"Open questions".
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-28
 - Issue: #921 (found in #907).
 - Would amend, once accepted: RFC-0039 invariant 6 (one atomic batch of at most 1,000 statements), RFC-0059 §4.1a (how long an import holds off the sweep) and §5.3 (how `push` and `pull` negotiate).
@@ -223,6 +223,6 @@ Phase 4 starts only after the commit was measured on a real D1 with 3,000 and 10
 
 ## Open questions
 
-1. **When a push meets an edit made after it started, should it stop or overwrite?** Today it overwrites without a word. *Recommend:* stop and name the nodes, with `--replace` too.
+1. **When a push meets an edit made after it started, should it stop or overwrite?** Today it overwrites without a word. *Recommend:* stop and name the nodes, with `--replace` too. Phase 1 already does this for today's import (see Status), because losing an edit without a word is a bug.
 2. **Should `cloudhal export` and `import` also run in constant memory?** *Recommend:* not now. After phases 2 and 3 the user's machine needs memory for the bodies only, not for snapshots × nodes, which is enough for some 10,000 long nodes in Node's default heap (calculated).
 3. **Build phase 4, or stop after phase 3?** Until it exists, a large deployment can be backed up but a lost one cannot be refilled. *Recommend:* build it, after the D1 measurement.
