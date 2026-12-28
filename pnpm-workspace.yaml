@@ -9,7 +9,7 @@ catalogMode: strict
 
 catalog:
   "@capsizecss/unpack": 4.0.1
-  "@biomejs/biome": 2.6.11
+  "@biomejs/biome": 2.6.12
   # RFC-0052 §7: builds the runtime modules from runtime-src/; exact, so a bump shows as a reviewed --check diff
   esbuild: 0.28.2
   "@changesets/cli": 3.2.0
@@ -56,16 +56,16 @@ catalog:
   # RFC-0058 A5: WebSockets on Node (`@cloudhal/api/node`'s live rooms); exact, the override's floor
   ws: 8.23.1
   "@types/ws": 8.18.2
-  better-auth: 1.7.31
+  better-auth: 1.7.32
   # Better Auth's own query builder; @cloudhal/api wraps its SQLite transactions (#342)
   kysely: ^0.29.9
-  "@better-auth/api-key": 1.7.31
-  "@better-auth/core": 1.7.31
-  "@better-auth/oauth-provider": 1.7.31
-  "@better-auth/mcp": 1.7.31
-  "@better-auth/cimd": 1.7.31
+  "@better-auth/api-key": 1.7.32
+  "@better-auth/core": 1.7.32
+  "@better-auth/oauth-provider": 1.7.32
+  "@better-auth/mcp": 1.7.32
+  "@better-auth/cimd": 1.7.32
   # RFC-0060: Studio passkeys; moves with every Better Auth bump
-  "@better-auth/passkey": 1.7.31
+  "@better-auth/passkey": 1.7.32
   # RFC-0060 §5: Studio's passkey sign-in; the version the plugin resolves, so both share one
   # WebAuthnAbortService (a second copy could not cancel the plugin's ceremony)
   "@simplewebauthn/browser": 13.3.0
