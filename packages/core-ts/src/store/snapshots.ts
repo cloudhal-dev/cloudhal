@@ -126,7 +126,7 @@ export class SnapshotEngine {
         aim: {
           probe: { sql: "SELECT 1 AS ok FROM snapshots WHERE id = ?", params: [snapshot.id] },
         },
-        sql: `INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at, ${TREE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        sql: `INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at, ${TREE_COLUMNS}, published) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
         params: [
           snapshot.id,
           siteId,

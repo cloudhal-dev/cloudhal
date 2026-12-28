@@ -6,7 +6,7 @@
  * meta, so a room rebuilt from its storage goes on with the same segment.
  */
 import type { Actor, SnapshotV1 } from "@cloudhal/core-contracts";
-import type { SiteGraphStore, SnapshotInput } from "@cloudhal/core-ts";
+import { type SiteGraphStore, type SnapshotInput, SnapshotSquashedError } from "@cloudhal/core-ts";
 
 /** The system actor a room's segment snapshots are written as. */
 const ROOM_ACTOR: Actor = { kind: "system", id: "sys_liveroom", name: "Live room" };
@@ -44,7 +44,11 @@ export class SegmentSnapshots {
   async opening(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
     if (this.#snapshot) return this.#snapshot;
     if (this.#id) {
-      const kept = await this.#store.getSnapshot(this.#id);
+      // A room open longer than the squash's age may find it folded (RFC-0059 §4.4): a new one.
+      const kept = await this.#store.getSnapshot(this.#id).catch((e: unknown) => {
+        if (e instanceof SnapshotSquashedError) return undefined;
+        throw e;
+      });
       if (kept) {
         this.#snapshot = kept;
         return kept;

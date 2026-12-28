@@ -16,6 +16,7 @@ metadata:
 1. `list_snapshots` and identify the currently live snapshot and the candidate target (an ancestor of the live one). Show the user label, actor, time and summary of both.
 2. `diff_snapshots` live → target and summarise what will change.
 3. Call `rollback` with the target id. On `input_required`, relay the question verbatim and pass the user's decision back.
+   - A snapshot with `squashedInto` was folded into a later one and has no content of its own. `rollback` and `diff_snapshots` answer `snapshot_squashed` with that id: tell the user the rollback would go to that later snapshot, diff it against live, and only with their yes repeat the call with `confirmSquashedInto`.
 4. Report the new live snapshot id and remind that the rollback itself is recorded as a snapshot.
 
 ## Rules

@@ -214,6 +214,7 @@ export * from "./snapshot-format.ts";
 export * from "./snapshot-migrate.ts";
 export * from "./snapshot-refs.ts";
 export * from "./snapshot-serve.ts";
+export * from "./squash/index.ts";
 // RFC-0051 §3: the writers' catalog rules (`checkCatalog`), their options and report.
 export {
   type BodyOpChange,

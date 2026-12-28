@@ -3760,6 +3760,72 @@ impl ::std::convert::TryFrom<::std::string::String> for HeaderActionVariant {
         value.parse()
     }
 }
+#[doc = "RFC-0059: the site's history settings, for people only."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct HistorySettings {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub squash: ::std::option::Option<HistorySquash>,
+}
+#[doc = "RFC-0059 §4.4: old automatic snapshots of agent edits fold into the last one of their session segment or run. A folded snapshot keeps its header (squashedInto) and gives up its content. Absent means off."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct HistorySquash {
+    #[doc = "How old a snapshot must be before it can fold: a whole number of days as an ISO 8601 duration, P1D to P999D."]
+    pub after: HistorySquashAfter,
+}
+#[doc = "How old a snapshot must be before it can fold: a whole number of days as an ISO 8601 duration, P1D to P999D."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct HistorySquashAfter(::std::string::String);
+impl ::std::ops::Deref for HistorySquashAfter {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<HistorySquashAfter> for ::std::string::String {
+    fn from(value: HistorySquashAfter) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for HistorySquashAfter {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| ::regress::Regex::new("^P[1-9][0-9]{0,2}D$").unwrap());
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^P[1-9][0-9]{0,2}D$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for HistorySquashAfter {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for HistorySquashAfter {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for HistorySquashAfter {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 #[doc = "Prefixed, URL-safe identifier, e.g. site_01HZX8K3Q9. The prefix names the entity kind; agents and the MCP server pass these as opaque handles."]
 #[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[serde(transparent)]
@@ -5207,6 +5273,9 @@ pub struct Site {
     #[doc = "RFC-0053 §5: what readers see around the site's forms. Absent means no notices yet."]
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub forms: ::std::option::Option<FormsSettings>,
+    #[doc = "RFC-0059 §4.4: how the site's snapshot history is kept. Only a person with site:settings changes it; an import keeps the target's. Absent means every snapshot keeps its content."]
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub history: ::std::option::Option<HistorySettings>,
     #[serde(
         rename = "homePageId",
         skip_serializing_if = "::std::option::Option::is_none"

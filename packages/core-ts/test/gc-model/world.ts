@@ -123,6 +123,8 @@ export class Pair {
   /** Sites the model works on here. */
   readonly sites: string[] = [];
   readonly snapshots = new Map<string, KnownSnapshot>();
+  /** Snapshots seen live: the squash never folds one. */
+  readonly wasLive = new Set<string>();
   /** The body hashes each release names, until it is pruned. */
   readonly pinned = new Map<string, { siteId: string; hashes: Set<string> }>();
   readonly #world: World;
@@ -184,6 +186,11 @@ export interface ModelStats {
   /** Bodies the re-check inside the `deleting` UPDATE kept. */
   kept: number;
   checks: number;
+  /** Snapshots the squash folded, and folded ones the oracle asked for. */
+  folded: number;
+  foldedRead: number;
+  /** Whole passes after which no unreachable tree record was left. */
+  clean: number;
   /** Distinct bodies the oracle read back, summed over its checks. */
   read: number;
   /** Refusals by code (`gc_in_progress`, `scheduled_locked`, …). */
@@ -221,6 +228,9 @@ export class World {
     collected: 0,
     kept: 0,
     checks: 0,
+    folded: 0,
+    foldedRead: 0,
+    clean: 0,
     read: 0,
     refused: {},
     done: {},

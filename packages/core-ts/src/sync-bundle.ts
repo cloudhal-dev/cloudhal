@@ -39,6 +39,13 @@ export interface CopySiteOptions {
    */
   published?: "source" | "target";
   /**
+   * RFC-0059 §4.4: whose `history` a written site node carries. `target` (default): a target that
+   * has the site keeps its own, so no import turns snapshot squash on, off or changes it (a
+   * person does, in Site settings); a new site takes the bundle's. `source` (`pull`): the
+   * bundle's, so a local copy mirrors what people set on the deployment.
+   */
+  history?: "source" | "target";
+  /**
    * RFC-0045 §1: whether the target's renderer reads reference and repeater fields. Without it a
    * bundle defining them is refused (`fields_unsupported`), unlike `gates`.
    */

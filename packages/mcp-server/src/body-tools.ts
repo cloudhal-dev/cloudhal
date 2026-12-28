@@ -663,7 +663,7 @@ export function bodyTools(): ToolDefinition[] {
           }
           if (!(await ctx.store.snapshotRefs.headerOf(siteId, snapshotId)))
             throw new ToolError("not_found", `snapshot ${snapshotId} not found`);
-          const ref = await ctx.store.snapshotRefs.ref(snapshotId, nodeId);
+          const ref = await ctx.store.snapshotRefs.ref(snapshotId, nodeId).catch(mapError);
           return ref && (ref.kind === "contentEntry" || ref.kind === "page")
             ? await ctx.store.readSnapshotNode<Node>(ref, siteId)
             : undefined;

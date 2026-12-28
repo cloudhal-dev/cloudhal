@@ -12,11 +12,13 @@
  */
 import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
+import { SnapshotSquashedError } from "./errors.ts";
 import { gcImportFront } from "./gc/import-hold.ts";
 import { headNodeBody } from "./node-bodies.ts";
 import { snapshotV1ToV2 } from "./snapshot-migrate.ts";
 import { type BucketWrite, type BuiltTree, type LoadedTree, utf8Bytes } from "./snapshot-tree.ts";
 import { bucketStatements, snapshotBody, TREE_COLUMNS, treeParams } from "./snapshot-tree-sql.ts";
+import { squashedInto } from "./squash/pointer.ts";
 import type { SiteBundleV1, SnapshotRow, StoragePair } from "./sync-bundle.ts";
 import { treeRecordHashes } from "./sync-bundle-trees.ts";
 
@@ -57,17 +59,44 @@ function insertRow(row: SnapshotRow, snapshot: SnapshotV1, tree: BuiltTree): Sql
   };
 }
 
+/** The target's folded row `row.id` with its nodes again, and marked live so it stays that way. */
+function restoreRow(row: SnapshotRow, snapshot: SnapshotV1, tree: BuiltTree): SqlStatement {
+  return {
+    sql: "UPDATE snapshots SET body = ?, root = ?, tree = ?, node_count = ?, body_bytes = ?, published = 1 WHERE id = ? AND site_id = ? AND squashed_into IS NOT NULL",
+    params: [snapshotBody(snapshot, tree), ...treeParams(tree), row.id, row.site_id],
+  };
+}
+
 /**
- * The statements that add the snapshots in `added` (ids of `bundle`'s rows the target lacks): the
- * tree records first, then the rows. The bundle's checks have passed: every body is a valid v1
- * snapshot and every ref is backed by a blob.
+ * RFC-0059 §4.4 (#677): the snapshot a written site node will point production at, when the target
+ * folded it: the bundle's copy brings its nodes back. A target may well have folded a snapshot the
+ * source later published. Refused when the bundle does not carry it. Any other folded snapshot
+ * stays folded, as every snapshot the target has stays as it is.
+ */
+export async function foldedPointer(
+  to: StoragePair,
+  bundle: SiteBundleV1,
+  published: string | undefined,
+): Promise<string | undefined> {
+  const into = published ? await squashedInto(to.sql, published) : undefined;
+  if (!published || into === undefined) return undefined;
+  if (!bundle.snapshots.some((s) => s.id === published))
+    throw new SnapshotSquashedError(published, into);
+  return published;
+}
+
+/**
+ * The statements that add the snapshots in `added` (ids of `bundle`'s rows the target lacks) and
+ * bring back `restored` (`foldedPointer`): the tree records first, then the rows. The bundle's
+ * checks have passed: every body is a valid v1 snapshot and every ref is backed by a blob.
  */
 export async function importSnapshotStatements(
   to: StoragePair,
   bundle: SiteBundleV1,
   added: ReadonlySet<string>,
+  restored?: string,
 ): Promise<SqlStatement[]> {
-  const rows = bundle.snapshots.filter((s) => added.has(s.id));
+  const rows = bundle.snapshots.filter((s) => added.has(s.id) || s.id === restored);
   if (rows.length === 0) return [];
   const parsed = rows.map((r) => JSON.parse(r.body) as SnapshotV1);
   const sizes = await bodySizes(to, bundle, parsed);
@@ -79,7 +108,8 @@ export async function importSnapshotStatements(
     const { tree } = await snapshotV1ToV2(parsed[i] as SnapshotV1, sizes, parent);
     for (const w of tree.writes) written.set(w.hash, w);
     for (const hash of treeRecordHashes(tree.loaded)) reached.add(hash);
-    inserts.push(insertRow(row, parsed[i] as SnapshotV1, tree));
+    const write = row.id === restored ? restoreRow : insertRow;
+    inserts.push(write(row, parsed[i] as SnapshotV1, tree));
     parent = tree.loaded;
   }
   // The first tree has no base, so each later one's reused records were written by an earlier one.

@@ -106,9 +106,10 @@ import { liveMerge, liveRetire, liveReview, liveTagsMigration } from "./store/li
 import { LiveNotifier } from "./store/live-notify.ts";
 import { PageEngine } from "./store/pages.ts";
 import { withoutBookkeeping } from "./store/publish-bookkeeping.ts";
+import { type RollbackOptions, rollbackTarget } from "./store/rollback.ts";
 import { SearchEngine } from "./store/search.ts";
 import { SiteEngine } from "./store/sites.ts";
-import { isAncestor, SnapshotEngine } from "./store/snapshots.ts";
+import { SnapshotEngine } from "./store/snapshots.ts";
 import { readTranslationGroup, type TranslationGroup } from "./store/translations.ts";
 import {
   firstPublication,
@@ -123,6 +124,7 @@ import {
 import { checkReservedPath, diffNodeRefs } from "./store/validation.ts";
 import type { CatalogSupport } from "./surfaces/catalog/support.ts";
 
+export type { RollbackOptions } from "./store/rollback.ts";
 export type { TranslationGroup, TranslationMember } from "./store/translations.ts";
 export type {
   NodeWriteOptions,
@@ -1104,28 +1106,21 @@ export class SiteGraphStore {
 
   /**
    * Rolls production back to an earlier snapshot: the target must be an ancestor of the currently
-   * published snapshot. Records a `rollback` snapshot so the history shows what happened.
+   * published snapshot. Records a `rollback` snapshot so the history shows what happened. A folded
+   * target (RFC-0059 §4.4) is refused without `options.confirmSquashedInto` (`store/rollback.ts`).
    */
   async rollback(
     site: Site,
     targetSnapshotId: string,
     actor: Actor,
+    options?: RollbackOptions,
   ): Promise<{ site: Site; snapshot: SnapshotV1 }> {
-    if (!site.publishedSnapshotId)
-      throw new Error("site has no published snapshot to roll back from");
-    if (!(await isAncestor(this.#sql, targetSnapshotId, site.publishedSnapshotId))) {
-      throw new Error(
-        `snapshot ${targetSnapshotId} is not an ancestor of the published snapshot ${site.publishedSnapshotId}`,
-      );
-    }
-    // A rollback may move held nodes: their releases become conflicts when they run (§6.2).
-    if (!(await this.snapshotRefs.headerOf(site.id, targetSnapshotId)))
-      throw new NotFoundError("snapshot", targetSnapshotId);
-    const updated = await this.#publishPointer(site, targetSnapshotId);
+    const target = await rollbackTarget(this.#sql, site, targetSnapshotId, options);
+    const updated = await this.#publishPointer(site, target);
     const snapshot = await this.createSnapshot(site.id, {
       actor,
       reason: "rollback",
-      label: `rollback to ${targetSnapshotId}`,
+      label: `rollback to ${target}`,
     });
     return { site: updated, snapshot };
   }

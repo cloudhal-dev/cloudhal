@@ -7,10 +7,21 @@
  */
 import type { NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
+import { SnapshotSquashedError } from "./errors.ts";
 import { nodeHistoryStatements } from "./node-history.ts";
-import { baseRefs } from "./snapshot-tree-write.ts";
+import { type BaseRefs, baseRefs } from "./snapshot-tree-write.ts";
 import { diffNodeRefs } from "./store/validation.ts";
 import type { SiteBundleV1, StoragePair } from "./sync-bundle.ts";
+
+/** The target's snapshot `id`; undefined also when the target folded it (RFC-0059 §4.4). */
+async function parentRefs(to: StoragePair, id: string): Promise<BaseRefs | undefined> {
+  try {
+    return await baseRefs(to.sql, id);
+  } catch (e) {
+    if (e instanceof SnapshotSquashedError) return undefined;
+    throw e;
+  }
+}
 
 export async function importHistoryStatements(
   to: StoragePair,
@@ -35,7 +46,7 @@ export async function importHistoryStatements(
       ? []
       : inBundle.has(parentId)
         ? snapshotOf(parentId).nodes
-        : (await baseRefs(to.sql, parentId))?.nodes;
+        : (await parentRefs(to, parentId))?.nodes;
     if (!parent) continue;
     statements.push(...nodeHistoryStatements(snapshot, diffNodeRefs(parent, snapshot.nodes)));
   }

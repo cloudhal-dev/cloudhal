@@ -3,7 +3,9 @@
  * the real readers for everything a person or an agent can still open, and checks each body against
  * the hash that names it:
  *
- * - every snapshot in full, its refs as they were when it was written;
+ * - every snapshot in full, its refs as they were when it was written; one the squash folded
+ *   (RFC-0059 §4.4) answers `snapshot_squashed` with a snapshot that is there in full, was never
+ *   live, and every version it held can still be read (its own and its ancestors' history rows);
  * - every `node_history` row, and `revertTarget` for every version of a node that still exists;
  * - the target and base of every release item, finished releases included (the release diff);
  * - an export of the site in both bundle formats, and (once a run) its import elsewhere;
@@ -12,6 +14,10 @@
  */
 import type { NodeRef } from "@cloudhal/core-contracts";
 import type { BlobStore } from "@cloudhal/storage";
+import { SnapshotSquashedError } from "../../src/errors.ts";
+import { runGc } from "../../src/gc/index.ts";
+import { parseGcModes } from "../../src/gc/mode.ts";
+import { reachedBuckets } from "../../src/gc/sweep-buckets.ts";
 import { canonicalJson, nodeHash, sha256Hex } from "../../src/hash.ts";
 import { ScopedIndex } from "../../src/index-scopes-read.ts";
 import { nodeHistory } from "../../src/node-history.ts";
@@ -25,7 +31,7 @@ import { SiteGraphStore } from "../../src/store.ts";
 import { exportSite, importSite } from "../../src/sync.ts";
 import { rememberRelease } from "./ops-release.ts";
 import { forget } from "./ops-storage.ts";
-import type { Pair, World } from "./world.ts";
+import { DAY, HOUR, type Pair, type World } from "./world.ts";
 
 /** Notes the snapshots and releases written since the last call, as their readers give them. */
 export async function remember(p: Pair): Promise<void> {
@@ -44,6 +50,10 @@ export async function remember(p: Pair): Promise<void> {
       there.add(release.id);
       rememberRelease(p, release);
     }
+  for (const siteId of p.sites) {
+    const live = (await p.store.getSite(siteId))?.publishedSnapshotId;
+    if (live) p.wasLive.add(live);
+  }
   // Pruned with the schedules cleanup, or gone with their site.
   for (const id of p.pinned.keys()) if (!there.has(id)) p.pinned.delete(id);
 }
@@ -97,13 +107,29 @@ class SiteCheck {
   async snapshots(): Promise<void> {
     for (const [id, known] of this.#p.snapshots) {
       if (known.siteId !== this.#siteId) continue;
+      const header = await this.#p.store.snapshotRefs.header(id);
       await this.reads(`snapshot ${id}`, async () => {
+        if (header?.squashedInto) return this.folded(id, header.squashedInto);
         const snap = await this.#p.store.getSnapshot(id);
         if (canonicalJson(snap?.nodes) !== canonicalJson(known.refs))
           throw new Error("its refs changed");
       });
       for (const ref of known.refs) await this.body(`snapshot ${id}, ${ref.id}`, ref);
     }
+  }
+
+  /** What a folded snapshot owes: a clear answer, and a target that has what it says. */
+  async folded(id: string, into: string): Promise<void> {
+    const { store, wasLive } = this.#p;
+    this.#w.stats.foldedRead++;
+    if (wasLive.has(id)) throw new Error("it was live, and the squash folded it");
+    const answer = await store.getSnapshot(id).catch((e: unknown) => e);
+    if (!(answer instanceof SnapshotSquashedError) || answer.squashedInto !== into)
+      throw new Error(`folded into ${into}, it answers ${String(answer)}`);
+    if ((await store.snapshotRefs.header(into))?.squashedInto)
+      throw new Error(`folded into ${into}, which is folded itself`);
+    const target = await store.getSnapshot(into);
+    if (!target) throw new Error(`folded into ${into}, which is gone`);
   }
 
   async history(): Promise<void> {
@@ -157,6 +183,8 @@ class SiteCheck {
       const bundle = await exportSite(this.#p.raw, this.#siteId, {
         ...(v2 ? { format: "cloudhal.site-bundle@2" } : {}),
       });
+      for (const row of bundle.snapshots)
+        if (JSON.parse(row.body).squashedInto) throw new Error(`${row.id} travels folded`);
       for (const [hash, text] of Object.entries(bundle.blobs))
         if (!this.#good.has(hash) && (await sha256Hex(text)) !== hash)
           throw new Error(`${hash} exports other content`);
@@ -259,4 +287,29 @@ export async function checkCopy(w: World, p: Pair, siteId: string): Promise<void
     w.pairs.splice(w.pairs.indexOf(to), 1);
     await to.raw.sql.close();
   }
+}
+
+/**
+ * Whole passes with nothing beside them, days after the last write: no tree record is left that
+ * no snapshot reaches. A fold that forgot its marks leaves its buckets for good, and with them
+ * every body and file they name.
+ */
+export async function checkLeaks(w: World, p: Pair, siteId: string): Promise<void> {
+  const { sql } = p.raw;
+  for (let i = 0; i < 3; i++) {
+    w.advance(DAY + HOUR);
+    for (let more = true, runs = 0; more; runs++) {
+      const r = await runGc({ ...p.raw, sql, modes: parseGcModes("on"), now: w.date(), siteId });
+      if (r.report?.skipped || runs > 400) return;
+      more = r.more;
+    }
+  }
+  const dead = await sql.all<{ hash: string }>(
+    `${reachedBuckets("s.site_id = ? AND s.tree IS NOT NULL")}
+SELECT hash FROM snapshot_buckets WHERE site_id = ? AND hash NOT IN (SELECT hash FROM live WHERE hash IS NOT NULL)`,
+    [siteId, siteId, siteId],
+  );
+  w.stats.clean++;
+  if (dead.length > 0)
+    w.failures.push(`${p.name}/${siteId}: ${dead.length} tree records leaked: ${dead[0]?.hash}`);
 }

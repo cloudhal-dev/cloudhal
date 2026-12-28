@@ -13,14 +13,16 @@ import { ID_PREFIX } from "../ids.ts";
 import { settleListValues } from "../list-values/backfill.ts";
 import { planListState } from "../list-values/site-plan.ts";
 import { fillMissingSrc } from "../media/refs.ts";
-import { and, casUpdateStatement, insertNodeStatement } from "../node-sql.ts";
+import { and, casUpdateStatement, hashIs, insertNodeStatement } from "../node-sql.ts";
 import { type Creatable, uniquenessKey } from "../nodes.ts";
 import { changedPermalinks } from "../permalinks.ts";
 import type { SiteGuard } from "../search.ts";
+import { pointerMove } from "../squash/pointer.ts";
 import { migrateSurface } from "../surfaces.ts";
 import { checkCatalog } from "./catalog-check.ts";
 import { planDeclarations } from "./collection-paths.ts";
 import type { StoreContext } from "./context.ts";
+import { checkHistorySetting } from "./history-setting.ts";
 import { planFieldDefinitions } from "./site-fields.ts";
 import { planListings } from "./site-listings.ts";
 import { planPermalinks } from "./site-permalinks.ts";
@@ -46,6 +48,7 @@ export class SiteEngine {
       updatedAt: ts,
     };
     assertValid("site", site);
+    checkHistorySetting(site, undefined, {});
     checkTimeZone(site.timeZone);
     checkThemeConfig(this.#ctx.graph.themeSettings, site.theme.config, undefined);
     await planFieldDefinitions(this.#ctx, undefined, site);
@@ -92,6 +95,8 @@ export class SiteEngine {
         stored?.chrome?.footer?.region,
       );
     assertValid("site", next);
+    // RFC-0059 §4.4: `history` is a person's setting.
+    checkHistorySetting(next, stored, options);
     // RFC-0025 §2: the footer's region is a surface, checked like a page's; RFC-0051 §3: when
     // this write changes it, against the site's catalog.
     const region = next.chrome?.footer?.region;
@@ -138,13 +143,22 @@ export class SiteEngine {
     const refs = await this.#ctx.assets.planRefs("site", site.id, next, stored);
     const written = refs.node;
     if (options.dryRun) return written;
+    // RFC-0059 §4.4: a pointer moves only to a snapshot with its content, which is then kept.
+    const pointer = pointerMove(this.#ctx.sql, written, stored);
     // RFC-0042 §4: a collection whose list definitions change is not ready until rebuilt.
     const lists = await planListState(stored, written);
     const s = await casUpdateStatement(
       "site",
       written,
       site.rev,
-      and(refs.guard, permalinks?.guard, declared?.guard, fields?.guard, listings?.guard),
+      and(
+        pointer?.guard,
+        refs.guard,
+        permalinks?.guard,
+        declared?.guard,
+        fields?.guard,
+        listings?.guard,
+      ),
     );
     const hash = await nodeHash(written);
     const more = [
@@ -153,11 +167,13 @@ export class SiteEngine {
       ...refs.statements(hash),
       ...((await permalinks?.statements(hash)) ?? []),
       ...lists.statements(hash, written.updatedAt),
+      ...(pointer?.statements(hashIs(site.id, hash)) ?? []),
     ];
     const r = await this.#run(s, more);
     if (r.changes !== 1) {
       const rev = await this.#ctx.revOf(site.id);
       if (rev === site.rev) {
+        await pointer?.diagnose();
         await permalinks?.diagnose();
         await declared?.diagnose();
         await fields?.diagnose();

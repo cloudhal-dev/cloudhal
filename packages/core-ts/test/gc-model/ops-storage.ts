@@ -59,7 +59,8 @@ const push: Op = async (w, p, siteId) => {
 /** `cloudhal import --revert`: the working copy becomes one of the site's snapshots again. */
 const restore: Op = async (w, p, siteId) => {
   const s = w.pick([...p.snapshots].filter(([, k]) => k.siteId === siteId));
-  const snapshot = s && (await p.store.getSnapshot(s[0]));
+  const into = s && (await p.store.snapshotRefs.header(s[0]))?.squashedInto;
+  const snapshot = s && (await p.store.getSnapshot(into ?? s[0]));
   if (!snapshot) return undefined;
   await importSite(p.io, await restoreBundle(p.io, snapshot), { mode: "replace" });
   return snapshot.id;
@@ -107,9 +108,31 @@ const move: Op = async (_w, p, siteId) => {
   throw new Error("move-bodies did not finish");
 };
 
+/** Whether the squash has folded one here: then the site is past every state an old build left. */
+export async function hasFolded(p: Pair, siteId: string): Promise<boolean> {
+  const row = await p.raw.sql.get(
+    "SELECT 1 FROM snapshots WHERE site_id = ? AND squashed_into IS NOT NULL LIMIT 1",
+    [siteId],
+  );
+  return row !== undefined;
+}
+
+/**
+ * The site's snapshots so far as they are without a history: written before `node_history` (its
+ * table started empty) or before `snapshots.published`, or imported beside a parent nobody has.
+ * Their buckets alone name their bodies, and the squash folds none of them.
+ */
+export async function withoutHistory(p: Pair, siteId: string): Promise<void> {
+  const { sql } = p.raw;
+  await sql.run("UPDATE snapshots SET published = NULL WHERE site_id = ?", [siteId]);
+  await sql.run("DELETE FROM node_history WHERE site_id = ?", [siteId]);
+}
+
 /**
  * The installation as 0.13 left it: every body under the global key, snapshots without trees, no
- * bucket or sweep state. The backfill, `--move-bodies` and site-keyed writes then run over it.
+ * bucket or sweep state, no node history (its table starts empty) and no record of what was live
+ * (so the squash folds none of it). The backfill, `--move-bodies` and site-keyed writes then run
+ * over it.
  */
 export async function asLegacy(p: Pair, siteId: string): Promise<void> {
   const { sql, blobs } = p.raw;
@@ -119,6 +142,7 @@ export async function asLegacy(p: Pair, siteId: string): Promise<void> {
     sql,
     ids.map((r) => r.id),
   );
+  await withoutHistory(p, siteId);
   for (const table of ["snapshot_buckets", "bucket_blobs", "gc_objects", "gc_state"])
     await sql.run(`DELETE FROM ${table} WHERE site_id = ?`, [siteId]);
   const prefix = nodeBodyPrefix(siteId);

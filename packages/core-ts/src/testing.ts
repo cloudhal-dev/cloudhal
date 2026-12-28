@@ -37,6 +37,8 @@ import { referenceGateSuite } from "./testing-reference-gate.ts";
 import { referenceReadsSuite } from "./testing-reference-reads.ts";
 import { referencesSuite } from "./testing-references.ts";
 import { siteBodiesSuite } from "./testing-site-bodies.ts";
+import { squashSuite } from "./testing-squash.ts";
+import { squashReadersSuite } from "./testing-squash-readers.ts";
 import { racingDriver, type SuiteContext, taxonomySuite } from "./testing-taxonomy.ts";
 
 export interface StoreFactory {
@@ -337,6 +339,8 @@ export function describeSiteGraphStore(
       siteBodiesSuite,
       moveBodiesSuite,
       gcHoldersSuite,
+      squashSuite,
+      squashReadersSuite,
     ];
     suites.forEach((register, i) => {
       if (mine(i + 1)) register(suite);

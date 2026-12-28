@@ -12,6 +12,7 @@
  */
 import type { NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlValue } from "@cloudhal/storage";
+import { SnapshotSquashedError } from "./errors.ts";
 import { type LoadedTree, type Manifest, toNodeRef, treeRefs } from "./snapshot-tree.ts";
 import type { SnapshotTreeRow } from "./sync-bundle.ts";
 import {
@@ -77,7 +78,10 @@ async function treesOf(
 
 const refsOf = (tree: LoadedTree): NodeRef[] => treeRefs(tree).map(toNodeRef);
 
-/** `rows`, all of one site, as Snapshot v1, in their order. */
+/**
+ * `rows`, all of one site, as Snapshot v1, in their order. A row the squash folded has no nodes to
+ * list (RFC-0059 §4.4): `SnapshotSquashedError`.
+ */
 export async function v1Snapshots(
   sql: SqlDriver,
   rows: readonly SnapshotTreeRow[],
@@ -85,6 +89,10 @@ export async function v1Snapshots(
   const siteId = rows[0]?.site_id;
   if (siteId === undefined) return [];
   const parsed = rows.map((r) => JSON.parse(r.body) as SnapshotV1);
+  for (const s of parsed) {
+    const { squashedInto } = s as { squashedInto?: string };
+    if (squashedInto !== undefined) throw new SnapshotSquashedError(s.id, squashedInto);
+  }
   const manifests = new Map<number, Manifest>();
   for (const [i, r] of rows.entries())
     if (r.tree !== null && !Array.isArray(parsed[i]?.nodes))

@@ -54,5 +54,8 @@ export const sites: Hono<Env> = new Hono<Env>()
       throw badRequest(
         "publishedSnapshotId changes go through /snapshots/:id/publish or /rollback",
       );
-    return c.json(await store.updateSite(body));
+    // RFC-0059 §4.4: this route is a person's (`site:settings`), so it may change `history`.
+    const actor = c.get("actor");
+    const person = actor ? actor.kind === "human" : !c.get("staff");
+    return c.json(await store.updateSite(body, person ? { history: "set" } : {}));
   });
