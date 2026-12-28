@@ -29,7 +29,7 @@ catalog:
   "@cloudflare/workers-types": ^5.20261202.1
   astro: ^7.5.0
   "@astrojs/cloudflare": 14.4.11
-  "@astrojs/starlight": 0.42.6
+  "@astrojs/starlight": 0.43.4
   wrangler: 4.171.1
   "@tailwindcss/vite": ^4.3.5
   tailwindcss: ^4.3.5
