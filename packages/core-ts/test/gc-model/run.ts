@@ -11,8 +11,9 @@ import { GC_QUARANTINE_MS } from "../../src/gc/state.ts";
 import { seedStarterSite } from "../../src/seed.ts";
 import { CONTENT_OPS, type Op } from "./ops-content.ts";
 import { LOST, RELEASE_OPS } from "./ops-release.ts";
-import { asLegacy, STORAGE_OPS, withoutHistory } from "./ops-storage.ts";
-import { check, checkCopy, remember } from "./oracle.ts";
+import { SQUASH_OPS, squash } from "./ops-squash.ts";
+import { asLegacy, hasFolded, STORAGE_OPS, withoutHistory } from "./ops-storage.ts";
+import { check, checkCopy, checkLeaks, remember } from "./oracle.ts";
 import { type Attempt, race } from "./race.ts";
 import { sweep } from "./sweep.ts";
 import {
@@ -24,10 +25,11 @@ import {
   type Mutation,
   type Pair,
   SECOND,
+  Tap,
   World,
 } from "./world.ts";
 
-const OPS = { ...CONTENT_OPS, ...RELEASE_OPS, ...STORAGE_OPS };
+const OPS = { ...CONTENT_OPS, ...RELEASE_OPS, ...STORAGE_OPS, ...SQUASH_OPS };
 type OpName = keyof typeof OPS & string;
 const NAMES = Object.keys(OPS) as OpName[];
 const TOTAL = NAMES.reduce((n, k) => n + (OPS[k]?.weight ?? 0), 0);
@@ -50,6 +52,14 @@ const INVARIANTS = new Set([
   "invalid_assignment",
   "locale_not_enabled",
 ]);
+
+/**
+ * Who may meet a snapshot folded a moment ago: they name one by the id they read. For any other
+ * writer `snapshot_squashed` is a finding. A rollback also finds its confirmed target live already.
+ */
+const NAMES_ONE = new Set(
+  ["publishOne", "rollback", "rollbackFolded", "restore"].flatMap((n) => [n, `${n}'s hook`]),
+);
 
 const REFUSED = "refused, gc_in_progress";
 const UNFINISHED =
@@ -126,11 +136,14 @@ class SeedRun {
       return REFUSED;
     }
     const error = e instanceof Error ? e : new Error(String(e));
-    const ancestor = error.message.includes("not an ancestor of the published snapshot");
+    const ancestor = /not an ancestor (of the published snapshot|to roll back to)/.test(
+      error.message,
+    );
     const code = ancestor
       ? "not_an_ancestor"
       : String((error as { code?: unknown }).code ?? error.name);
-    const expected = REFUSALS.has(error.name) || INVARIANTS.has(code) || ancestor;
+    const squashed = code === "snapshot_squashed" && NAMES_ONE.has(name);
+    const expected = REFUSALS.has(error.name) || INVARIANTS.has(code) || ancestor || squashed;
     if (expected && !LOST.test(error.message)) {
       w.count(w.stats.refused, code);
       return `refused, ${code}`;
@@ -184,6 +197,11 @@ class SeedRun {
     const { w } = this;
     if (!(await p.raw.sql.get("SELECT 1 FROM nodes WHERE id = ?", [siteId]))) return;
     w.stats.raced++;
+    if (w.chance(0.25)) {
+      const hand = p.hand(new Tap());
+      this.#inside.push(`${p.name} squashed ${where}: ${await squash(w, hand, siteId)}`);
+      return;
+    }
     const r = await sweep(w, p, { siteId, runs: w.chance(0.7) ? 400 : w.int(1, 6) });
     this.#inside.push(`${p.name} swept ${where}: ${r.busy ? "busy" : r.deleted}`);
   }
@@ -299,7 +317,7 @@ class SeedRun {
   async oldHistory(): Promise<void> {
     const p = this.w.pairs[0] as Pair;
     const siteId = this.w.pick(p.sites);
-    if (!siteId) return;
+    if (!siteId || (await hasFolded(p, siteId))) return;
     await withoutHistory(p, siteId);
     this.#note(`${p.name}/${siteId} OLD: no node history so far`);
   }
@@ -311,6 +329,7 @@ class SeedRun {
   async legacy(): Promise<void> {
     const p = this.w.pairs[0] as Pair;
     const siteId = p.sites[0] as string;
+    if (await hasFolded(p, siteId)) return;
     await asLegacy(p, siteId);
     this.#note(`${p.name}/${siteId} LEGACY: global bodies, no trees`);
   }
@@ -341,9 +360,13 @@ export async function runSeed(o: SeedOptions): Promise<SeedReport> {
     await w.addPair("B");
     const site = await seedStarterSite(first.store, { name: "Model", slug: "model" });
     first.sites.push(site.id);
+    if (w.chance(0.8)) {
+      const history = { squash: { after: "P1D" } };
+      await first.store.updateSite({ ...site, history }, { history: "set" });
+    }
     const ops = o.ops ?? 100;
     const legacyAt = w.chance(0.25) ? w.int(5, Math.floor(ops / 2)) : -1;
-    const oldAt = w.chance(0.3) ? w.int(20, Math.floor(ops * 0.7)) : -1;
+    const oldAt = w.chance(0.3) ? w.int(5, Math.floor(ops * 0.5)) : -1;
     let unchecked = 0;
     for (let i = 0; i < ops && w.failures.length === 0; i++) {
       pass(w);
@@ -365,6 +388,11 @@ export async function runSeed(o: SeedOptions): Promise<SeedReport> {
     }
     if (w.failures.length === 0) {
       for (const p of w.pairs) await check(w, p);
+      for (const p of w.pairs) {
+        w.advance(2 * DAY);
+        await STORAGE_OPS.jobs?.run(w, p, "");
+        for (const siteId of p.sites) await checkLeaks(w, p, siteId);
+      }
       const p = w.pick(w.pairs.filter((x) => x.sites.length > 0)) as Pair;
       await checkCopy(w, p, w.pick(p.sites) as string);
     }

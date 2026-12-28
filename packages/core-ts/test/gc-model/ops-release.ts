@@ -128,6 +128,21 @@ const items: Op = async (w, p, siteId) => {
   return `${r.id} with ${set[0]}`;
 };
 
+/**
+ * Two edits pinned, then one taken out again: its body is stored, and only the working copy names
+ * the version (no snapshot has it, so no history row does either).
+ */
+const changeOfMind: Op = async (w, p, siteId) => {
+  for (let i = 0; i < 2; i++) await edit(w, p, siteId);
+  const set = (await nodesToPin(w, p, siteId)).slice(0, 2);
+  if (set.length < 2) return undefined;
+  const when = { at: iso(w.now + DAY) };
+  const { release } = await p.svc.create({ siteId, set, remove: [], createdBy: person, when });
+  const out = set[0] as string;
+  await p.svc.removeItem(siteId, release.id, out, { expectedRev: release.rev });
+  return `${release.id} of ${set[1]}, without ${out}`;
+};
+
 /** "Edit and re-approve" a page or entry a release holds. */
 const editHeld: Op = async (w, p, siteId) => {
   const r = await anyRelease(w, p, siteId, ["awaiting_approval", "scheduled"]);
@@ -249,6 +264,7 @@ export const RELEASE_OPS: Record<string, { weight: number; run: Op }> = {
   releaseCancel: { weight: 2, run: cancel },
   releaseRepin: { weight: 5, run: repin },
   releaseItems: { weight: 3, run: items },
+  releaseChangeOfMind: { weight: 2, run: changeOfMind },
   releaseEditHeld: { weight: 2, run: editHeld },
   releasePublishNow: { weight: 2, run: publishNow },
   tick: { weight: 5, run: tick },

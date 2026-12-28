@@ -59,7 +59,8 @@ const push: Op = async (w, p, siteId) => {
 /** `cloudhal import --revert`: the working copy becomes one of the site's snapshots again. */
 const restore: Op = async (w, p, siteId) => {
   const s = w.pick([...p.snapshots].filter(([, k]) => k.siteId === siteId));
-  const snapshot = s && (await p.store.getSnapshot(s[0]));
+  const into = s && (await p.store.snapshotRefs.header(s[0]))?.squashedInto;
+  const snapshot = s && (await p.store.getSnapshot(into ?? s[0]));
   if (!snapshot) return undefined;
   await importSite(p.io, await restoreBundle(p.io, snapshot), { mode: "replace" });
   return snapshot.id;
@@ -106,6 +107,15 @@ const move: Op = async (_w, p, siteId) => {
   }
   throw new Error("move-bodies did not finish");
 };
+
+/** Whether the squash has folded one here: then the site is past every state an old build left. */
+export async function hasFolded(p: Pair, siteId: string): Promise<boolean> {
+  const row = await p.raw.sql.get(
+    "SELECT 1 FROM snapshots WHERE site_id = ? AND squashed_into IS NOT NULL LIMIT 1",
+    [siteId],
+  );
+  return row !== undefined;
+}
 
 /**
  * The site's snapshots so far as they are without a history: written before `node_history` (its

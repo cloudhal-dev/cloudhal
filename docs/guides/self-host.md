@@ -295,6 +295,23 @@ scrape_configs:
 
 CI checks both with every image ([`scripts/otel-smoke.ts`](https://github.com/cloudhal-dev/cloudhal/blob/main/scripts/otel-smoke.ts)): spans of both Workers reach the collector with the instance and the version, and `/api/metrics` answers its token holder and nobody else.
 
+## Old snapshots of agents' edits
+
+Agents take a snapshot with every change, so a busy site gathers thousands. A site can **squash** the old ones (RFC-0059 §4.4). It is off by default, and set per site in the site's own settings. Only a person who may change the site's settings can switch it on; an agent cannot. This works the same on Cloudflare and in `cloudhal studio`.
+
+```json
+{ "history": { "squash": { "after": "P30D" } } }
+```
+
+Send it as part of the site in `PUT /api/sites/:siteId`, signed in as an Administrator or the Owner. `after` is a number of days, `P1D` to `P999D`. Remove `squash` to stop; what was folded stays folded.
+
+- **What folds:** the automatic snapshots of one agent's session, or of one run, once they are older than `after`. They fold into the last one of that session. A folded snapshot stays in the history with its date and author, and says where it went (`squashedInto`). Its content cannot be brought back.
+- **What never folds:** a snapshot that was ever live, one a person took or named, an import, a rollback, a scheduled publish, and any snapshot an approval or a release names. Snapshots from before the upgrade to this version, and imported ones, never fold either.
+- **What you can still do:** open and restore every version in a page's or an article's own history. A rollback to a folded snapshot asks first, and then goes to the one it was folded into.
+- **What it frees:** the records that list each snapshot's content, and rendered packs and media that only folded snapshots used. The texts themselves stay, because the history of each page still lists them. The [sweep](#environment) (`CLOUDHAL_GC`) does the deleting, a day or more later.
+- **Exports** leave folded snapshots out.
+- **Do not go back to an older version** once snapshots have folded: it would read a folded snapshot as an empty site, and a rollback to one would publish that.
+
 ## Upgrades
 
 The image carries the same version as the npm packages and the release bundle. Tags are `X.Y.Z`, `X.Y` and `latest`; in production, pin `X.Y` (`CLOUDHAL_TAG=0.11`).

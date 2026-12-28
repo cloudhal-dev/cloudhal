@@ -140,8 +140,10 @@ const rollback: Op = async (w, p, siteId) => {
   }
   const target = w.pick(chain);
   if (!target) return undefined;
-  const { snapshot: s } = await p.store.rollback(site, target, person);
-  return `to ${target}, ${s.id}`;
+  const { squashedInto } = (await p.store.snapshotRefs.header(target)) ?? {};
+  const confirm = squashedInto ? { confirmSquashedInto: squashedInto } : undefined;
+  const { snapshot: s } = await p.store.rollback(site, target, person, confirm);
+  return `to ${squashedInto ?? target}, ${s.id}`;
 };
 
 /** `revert_node`: a version from the node's history, back into the working copy. */
