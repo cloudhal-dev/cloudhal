@@ -1,6 +1,7 @@
 # RFC-0062: Building with `@astrojs/cloudflare` 15 while Wrangler keeps deploying
 
-- Status: phases 1–3 accepted (2026-12-28, by the coordinating agent session, under the authority the owner delegated to it on 2026-12-11). They change nothing for users. Phase 4 and open questions 2 and 3 are still proposed and wait for the owner. Nothing is built yet.
+- Status: phases 1–3 accepted (2026-12-28, by the coordinating agent session, under the authority the owner delegated to it on 2026-12-11). They change nothing for users. Phase 4 and open questions 2 and 3 are still proposed and wait for the owner. Phases 1 (#915) and 2 (#916) are built.
+- Corrections (2026-12-28, #916): what building phase 2 showed to be different is in §"What phase 2 found". It wins over §1 and §2 where they differ.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-28
 - Issue: #891
 - Related: ADR-0012 (Cloudflare deployment), RFC-0046 (release bundles, `deploy --release`), RFC-0047 / ADR-0047 (self-host on workerd), RFC-0049 (project ownership, `cloudhal upgrade`, `toolchain_skew`), RFC-0050 (platform kit).
@@ -88,6 +89,15 @@ It then writes `.wrangler/deploy/config.json` pointing at that file, as plugin v
 
 The CLI also puts a `.gitignore` containing `*` in `.cloudflare/`, so no project has to edit its own.
 
+### What phase 2 found
+
+- **`wrangler deploy` refuses to run while `.cloudflare/output/v1/` exists.** It stops with "a project that builds for the Cloudflare CLI" and says to run `cf deploy`, pointer or not. A dry run skips that check, so the tests below did not show it. The CLI therefore moves the build to `<deploy directory>/site/` (`.cloudhal/deploy/site/` by default), beside its Wrangler config, and the config points there **[tested]** with a real `wrangler deploy` 4.171.1 against a stand-in API on localhost.
+- **Four fields lose the source maps.** Plugin 2 makes them only when it sees `observability`, which is not one of the four. `cloudhal()` now asks for them, so stack traces in Workers Logs stay readable.
+- **`rules` name every module.** The build's manifest is `partial`, with an empty module list, so the list comes from the files in `bundle/`.
+- **The gap of §1 does not exist for a theme's own pages.** `cloudhal()` renders every page in `src/pages/` per request on Cloudflare, whatever its `prerender` says **[tested]** on 14 and 15. It remains for prerendered routes that another integration adds.
+- **Adapter 14 also put the `vars` of `wrangler.jsonc` in `process.env` during the build**; 15 does not see them. No Cloudhal code reads them there; a theme's own build code could.
+- **Two builds of one project at once:** the second is refused, because both would empty and fill the same output directory. On 14 nothing changes.
+
 ### 3. What stays on Wrangler, and why
 
 Everything after the build: both deploys, secrets, resource creation, the admin Worker and the test harness. Three reasons, the first of them decisive:
@@ -104,7 +114,7 @@ Everything after the build: both deploys, secrets, resource creation, the admin 
 |---|---|
 | Updates `@cloudhal/*` only (`npm update`, the template's Dependabot) | Stays on adapter 14, which keeps working |
 | Runs `cloudhal upgrade` after the starter has moved | The adapter, Astro and Wrangler move together with `@cloudhal/*` (`PLATFORM_TOOLCHAIN`). `wrangler.jsonc` is unchanged |
-| Installs adapter 15 alone, with today's CLI | `cloudhal deploy` already stops with `toolchain_skew`, because of the peer range (read in the code, not run). From phase 2 on it simply works |
+| Installs adapter 15 alone, with today's CLI | `cloudhal deploy` already stops with `toolchain_skew`, because of the peer range (read in the code, not run). From phase 2 on it works; `cloudhal upgrade` moves the project back to the starter's 14 until phase 4 |
 | Follows the adapter's own hint, `npx cf migrate --bundler vite` | It fails: [that flag is gone](https://github.com/withastro/astro/issues/19085) **[tested]**. Without the flag it would replace the project's `dev`, `build` and `deploy` scripts with `cf` ones **[tested with `--dry-run`]** |
 
 The last row is the real trap. Phase 1 makes the `toolchain_skew` text for this adapter say "run `cloudhal upgrade`; do not run `cf migrate`", and the upgrade guide says the same.
@@ -151,7 +161,7 @@ A small Astro 7.5.3 site with adapter 15.0.0, Wrangler 4.177.0 and `cf` 1.4.0, a
 - `cf deploy --prebuilt --dry-run` works without an account and reports the same upload size.
 - A leftover pointer from an adapter 14 build makes `wrangler deploy` fail with a clear error. It does not ship the old code, because the build empties `dist/`.
 
-**[not confirmed]**: Cloudhal's real entry and kit routes on 15; Wrangler 4.171.1, the version we pin; any real upload to Cloudflare.
+**[not confirmed]**: any real upload to Cloudflare. Phase 2 confirmed Cloudhal's real entry and kit routes on 15, and Wrangler 4.171.1, the version we pin.
 
 ## Alternatives considered
 

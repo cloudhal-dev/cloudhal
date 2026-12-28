@@ -18,6 +18,7 @@ import { R2BlobStore } from "@cloudhal/storage/r2";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestHarness } from "wrangler";
 import { buildSiteWorker } from "../src/cloudflare/build.ts";
+import type { SiteBuild } from "../src/cloudflare/build-output.ts";
 import { siteConfigPath, siteWorkerConfig, writeWranglerConfig } from "../src/cloudflare/config.ts";
 import { init, snapshot } from "../src/index.ts";
 
@@ -58,6 +59,24 @@ async function anyFileContains(dir: string, needle: string, rel = ""): Promise<s
   return undefined;
 }
 
+/** Everything a build uploads: its modules and its static files, wherever the adapter put them. */
+const builtDirs = (b: SiteBuild) => [b.moduleDir, ...(b.assetsDir ? [b.assetsDir] : [])];
+
+async function buildDigests(b: SiteBuild): Promise<Record<string, string>> {
+  const all = await Promise.all(builtDirs(b).map((dir) => digests(dir)));
+  return Object.fromEntries(
+    all.flatMap((files, i) => Object.entries(files).map(([f, sha]) => [`${i}/${f}`, sha])),
+  );
+}
+
+async function buildContains(b: SiteBuild, needle: string): Promise<string | undefined> {
+  for (const dir of builtDirs(b)) {
+    const found = await anyFileContains(dir, needle);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 describe("the Site Worker ignores dataDir (#239)", () => {
   let tmp: string;
   let projectDir: string;
@@ -65,6 +84,7 @@ describe("the Site Worker ignores dataDir (#239)", () => {
   let first: Record<string, string>;
   let second: Record<string, string>;
   let firstCarries: string | undefined;
+  let built: SiteBuild;
   let harness: ReturnType<typeof createTestHarness>;
 
   const setDataDir = async (dataDir: string) => {
@@ -90,18 +110,19 @@ describe("the Site Worker ignores dataDir (#239)", () => {
       }),
       "test",
     );
-    await buildSiteWorker(projectDir);
-    first = await digests(path.join(projectDir, "dist"));
-    // Scanned now, before the second build replaces dist: the first build and its own data path.
-    firstCarries = await anyFileContains(
-      path.join(projectDir, "dist"),
-      path.join(projectDir, ".cloudhal"),
-    );
+    const before = await buildSiteWorker(projectDir);
+    first = await buildDigests(before);
+    // Scanned now, before the second build replaces it: the first build and its own data path.
+    firstCarries = await buildContains(before, path.join(projectDir, ".cloudhal"));
     await setDataDir(ELSEWHERE);
-    const { configPath: config } = await buildSiteWorker(projectDir);
-    second = await digests(path.join(projectDir, "dist"));
+    // `deployDir`: an adapter 15 build is kept there, and `.cloudhal` is moved away below.
+    built = await buildSiteWorker(projectDir, undefined, { deployDir: path.join(tmp, "deploy") });
+    second = await buildDigests(built);
 
-    harness = createTestHarness({ root: projectDir, workers: [{ configPath: config }] });
+    harness = createTestHarness({
+      root: projectDir,
+      workers: [{ configPath: built.configPath }],
+    });
     await harness.listen();
     const env = (await harness.getWorker().getEnv()) as { DB: D1Database; BLOBS: R2Bucket };
     const target = { sql: new D1Driver(env.DB), blobs: new R2BlobStore(env.BLOBS) };
@@ -129,9 +150,8 @@ describe("the Site Worker ignores dataDir (#239)", () => {
     // The first build (dataDir .cloudhal), scanned before it was replaced.
     expect(firstCarries).toBeUndefined();
     // The second build (the absolute ELSEWHERE), and neither path in it.
-    const dist = path.join(projectDir, "dist");
-    expect(await anyFileContains(dist, ELSEWHERE)).toBeUndefined();
-    expect(await anyFileContains(dist, path.join(projectDir, ".cloudhal"))).toBeUndefined();
+    expect(await buildContains(built, ELSEWHERE)).toBeUndefined();
+    expect(await buildContains(built, path.join(projectDir, ".cloudhal"))).toBeUndefined();
   });
 
   it("the built Worker serves the site from its bindings with no data directory on disk", async () => {

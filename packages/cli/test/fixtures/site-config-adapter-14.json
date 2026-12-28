@@ -1,0 +1,124 @@
+{
+  "ai_search": [
+    {
+      "binding": "AI_SEARCH",
+      "instance_name": "parity-search"
+    }
+  ],
+  "analytics_engine_datasets": [
+    {
+      "binding": "ANALYTICS",
+      "dataset": "parity_events"
+    }
+  ],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "../client"
+  },
+  "cache": {
+    "enabled": true
+  },
+  "compatibility_date": "COMPATIBILITY_DATE",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_id": "00000000-0000-0000-0000-0000000da717",
+      "database_name": "parity-db",
+      "migrations_dir": "../../migrations"
+    }
+  ],
+  "main": "entry.mjs",
+  "name": "parity-site",
+  "no_bundle": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.5,
+    "redact_query_string": true,
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "r2_buckets": [
+    {
+      "binding": "BLOBS",
+      "bucket_name": "parity-blobs"
+    },
+    {
+      "binding": "SEARCH_BUCKET",
+      "bucket_name": "parity-search"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "ANALYTICS_RL",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    },
+    {
+      "name": "COMMENTS_RL",
+      "namespace_id": "1002",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    },
+    {
+      "name": "FORMS_RL",
+      "namespace_id": "1003",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
+  ],
+  "routes": [
+    {
+      "custom_domain": true,
+      "pattern": "www.parity.example"
+    },
+    {
+      "custom_domain": true,
+      "pattern": "blog.parity.example"
+    },
+    {
+      "custom_domain": true,
+      "pattern": "parity.example"
+    }
+  ],
+  "rules": [
+    {
+      "globs": ["**/*.js", "**/*.mjs"],
+      "type": "ESModule"
+    }
+  ],
+  "send_email": [
+    {
+      "allowed_destination_addresses": ["owner@parity.example"],
+      "allowed_sender_addresses": ["forms@parity.example"],
+      "name": "FORMS_EMAIL"
+    },
+    {
+      "allowed_sender_addresses": ["forms@parity.example"],
+      "name": "FORMS_CONFIRM_EMAIL"
+    }
+  ],
+  "upload_source_maps": true,
+  "vars": {
+    "CLOUDHAL_ANALYTICS": "on",
+    "CLOUDHAL_ANALYTICS_DEFAULTS": "{\"enabled\":true,\"uniqueVisitors\":false}",
+    "CLOUDHAL_FORMS_FROM": "forms@parity.example",
+    "CLOUDHAL_ORIGIN_TRIAL": "parity-token",
+    "CLOUDHAL_REDIRECT_HOSTS": "parity.example",
+    "CLOUDHAL_REDIRECT_TO": "www.parity.example",
+    "CLOUDHAL_SEARCH_MONTHLY_LIMIT": "1000",
+    "CLOUDHAL_SEARCH_PROVIDER": "cloudflare-ai-search",
+    "CLOUDHAL_SITE_HOSTS": "www.parity.example",
+    "CLOUDHAL_SITE_ID": "site_parity0001",
+    "CLOUDHAL_WEBMCP": "on"
+  }
+}

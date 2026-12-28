@@ -15,6 +15,8 @@ export const STARTER_SKIP = new Set([
   ".astro",
   ".cloudhal",
   ".wrangler",
+  ".cloudflare",
+  "cloudflare.config.ts",
   "wrangler.jsonc",
   "cloudhal.json",
 ]);

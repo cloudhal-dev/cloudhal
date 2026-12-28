@@ -30,6 +30,7 @@ pnpm kumo ls|doc <Name>|blocks|add <Block>|ai   # Kumo CLI: component list, API 
 pnpm i18n:export / pnpm i18n:import [--locale xx]  # translations as nested ICU JSON in .i18n/ (ADR-0034); only en is hand-edited
 node scripts/i18n-branch.ts sync|stage           # the `i18n` branch Weblate works on (ADR-0034 amendment, #112; .github/workflows/i18n-branch.yml runs it)
 node scripts/i18n-glossary.ts [--check]            # docs/i18n-review/glossary*.csv from translations-weblate.md §6
+node scripts/adapter-15.ts [--check]               # RFC-0062: switch this checkout to @astrojs/cloudflare 15 to test it (CI job cloudflare-adapter-15; never commit the result)
 node scripts/release-bundle.ts build|verify …   # RFC-0046 release bundle: deterministic tarball + manifest + unsigned statement; verify checks a downloaded one
 ```
 

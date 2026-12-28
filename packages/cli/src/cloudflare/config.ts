@@ -508,14 +508,27 @@ export async function writeWranglerConfig(
   await writeFile(file, body);
 }
 
+/** A config `writeWranglerConfig` wrote (or a committed one like it), parsed: `//` lines dropped. */
+export function parseWranglerConfig(text: string): Record<string, unknown> {
+  const json = text
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("//"))
+    .join("\n");
+  const value: unknown = JSON.parse(json);
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw new Error("not a JSON object");
+  return value as Record<string, unknown>;
+}
+
 /**
  * The vars of an existing generated config (`{}` when there is none): what the last deploy set,
  * e.g. the legacy `CLOUDHAL_*_CRON=off` of a deployment without a cron slot (RFC-0008 §16).
  */
 export async function readExistingVars(file: string): Promise<Record<string, string>> {
   try {
-    const text = (await readFile(file, "utf8")).replace(/^\s*\/\/.*$/gm, "");
-    const cfg = JSON.parse(text) as { vars?: Record<string, unknown> };
+    const cfg = parseWranglerConfig(await readFile(file, "utf8")) as {
+      vars?: Record<string, unknown>;
+    };
     return Object.fromEntries(
       Object.entries(cfg.vars ?? {}).filter((e): e is [string, string] => typeof e[1] === "string"),
     );
@@ -527,8 +540,9 @@ export async function readExistingVars(file: string): Promise<Record<string, str
 /** Reads ids wrangler wrote back into an existing config, so regenerating keeps them. */
 export async function readExistingIds(file: string): Promise<{ databaseId?: string }> {
   try {
-    const text = (await readFile(file, "utf8")).replace(/^\s*\/\/.*$/gm, "");
-    const cfg = JSON.parse(text) as { d1_databases?: { database_id?: string }[] };
+    const cfg = parseWranglerConfig(await readFile(file, "utf8")) as {
+      d1_databases?: { database_id?: string }[];
+    };
     const id = cfg.d1_databases?.[0]?.database_id;
     return id ? { databaseId: id } : {};
   } catch {

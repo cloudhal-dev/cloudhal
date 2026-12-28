@@ -169,6 +169,7 @@ export const IGNORED_PREFIXES: readonly string[] = [
   "dist/",
   ".astro/",
   ".wrangler/",
+  ".cloudflare/",
   ".git/",
 ];
 /** OS metadata files, skipped wherever they appear (as the theme check does). */
