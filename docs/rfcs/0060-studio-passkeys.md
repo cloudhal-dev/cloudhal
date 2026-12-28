@@ -2,7 +2,7 @@
 
 - Status: Accepted (2026-12-12, by Halil, with every open question's recommended answer; see §"Open questions"). Decision record: ADR-0061. Phases 0–4 are to be built; phase 5 is decided after phases 0–4 have run for a release.
 - Amendment (2026-12-12, #793): phase 0 passed; its answers are in §0, "Phase 0 results".
-- Addendum (2026-12-14, #828): phase 5, accounts with a passkey and no password. **Proposed**, for the owner to decide; see §"Addendum: phase 5". ADR-0061 is unchanged until then.
+- Addendum (2026-12-14, #828): phase 5, accounts with a passkey and no password. **Accepted** 2026-12-28 by Halil, with the recommended answers; see §"Addendum: phase 5".
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-12
 - Issue: #395 (step 1; step 2, several signed-in accounts, stays deferred). Research: #388.
 - Related: ADR-0010 (Better Auth), RFC-0005 (roles, invites, reset links, §11 one organization per deployment), RFC-0036 §5 (the playground has no sign-in), RFC-0044 §4 (the OAuth sign-in and consent pages), RFC-0047 (self-host on workerd), RFC-0056 §"Rejected and deferred" (Studio and browser agents), RFC-0057 §6 (the 15-minute fresh sign-in), `docs/security/threat-model.md` (promises 2, 5, 6).
@@ -250,9 +250,9 @@ Each is one sub-issue of #395, with these acceptance criteria.
 - **WebAuthn for site readers** (comments, forms): readers have no accounts.
 - Attestation and authenticator allow-lists, Related Origin Requests, passkeys as an OAuth client credential, and the audit `channel`.
 
-## Addendum: phase 5, password-less accounts (Proposed, 2026-12-14, #828)
+## Addendum: phase 5, password-less accounts (2026-12-14, accepted 2026-12-28, #828)
 
-Phases 0–4 shipped in 0.17.0 and have run for a release (0.18.0 is out). §3 option C was left for this addendum: an account whose only way in is its passkeys. This section answers the questions that decide it, each with a recommendation. Nothing here is built until the owner decides. The decision is then recorded on #828 and in ADR-0061, and implementation sub-issues follow.
+Phases 0–4 shipped in 0.17.0 and have run for a release (0.18.0 is out). §3 option C was left for this addendum: an account whose only way in is its passkeys. This section answers the questions that decide it, each with a recommendation. The owner accepted every recommendation on 2026-12-28; ADR-0061 records it, and implementation sub-issues of #828 follow.
 
 ### P0. Facts this rests on
 
@@ -344,7 +344,9 @@ Without mail, recovery option 1 is gone, and for the Owner option 2 is gone too 
 - **A change of Studio host** (`CLOUDHAL_STUDIO_ORIGIN`, `CLOUDHAL_BASE_URL`) voids every passkey (§6). `cloudhal deploy` and the self-host config warn when passkey-only accounts exist, and the guides say to send reset links first.
 - **Playground.** Nothing changes: it has no sign-in (RFC-0036 §5) and no passkeys, and the new route answers 403 there.
 
-### P8. What the owner decides
+### P8. What the owner decided
+
+Each as recommended, on 2026-12-28.
 
 1. **Phase 5 at all:** yes, as the opt-in of P1 A (recommended), or not now.
 2. **Recovery (P2):** today's links, restoring a password (recommended), or also a passkey enrolment link (option 3).
@@ -352,7 +354,7 @@ Without mail, recovery option 1 is gone, and for the Owner option 2 is gone too 
 4. **OAuth and sign-in page (P4):** unchanged, plus a generic hint (recommended).
 5. **The Owner (P5):** password-off only with mail or a second Administrator (recommended), or add `cloudhal owner reset-link`.
 
-If phase 5 is accepted:
+What follows:
 - **Implementation:** one sub-issue for the server half (P1, P3, P6, P7, with tests on sqlite and D1) and one for Studio (Account, Members, the hint), as phases 1 and 2 were split.
 - **Invariants:** they gain an 8th, "an account always has a way back that exists on this deployment: a password, a reset link it can receive, or an Owner transfer".
 - **Threat model:** promise 6 drops the accepted risk "the password stays valid beside a passkey" for passkey-only accounts.
