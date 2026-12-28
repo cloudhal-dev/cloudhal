@@ -19,6 +19,7 @@
 
 import type { ApiDeps } from "@cloudhal/api";
 import {
+  type CommentSettings,
   closeAfterDaysFor,
   collectionEnabled,
   deletedEntriesDue,
@@ -35,6 +36,7 @@ import {
 import { SqlCommentStore } from "@cloudhal/comments/sql";
 import { removedAt, type SiteGraphStore } from "@cloudhal/core-ts";
 import type { SqlDriver } from "@cloudhal/storage";
+import { missingEntries, publishedEntryFields, siteIds } from "./comments-entries.ts";
 import type { SiteFetch } from "./purge.ts";
 
 type CommentsDeps = NonNullable<ApiDeps["comments"]>;
@@ -177,6 +179,32 @@ async function deletionTimes(
   );
 }
 
+/** The comment tags of the published entries whose thread closed by time in the last hour. */
+async function justClosedTags(
+  sql: SqlDriver,
+  site: { readonly siteId: string; readonly settings: CommentSettings; readonly now: Date },
+  store: SqlCommentStore,
+): Promise<string[]> {
+  const { siteId, settings, now } = site;
+  const threads = new Map((await store.threads(siteId)).map((t) => [t.nodeId, t]));
+  const dated = [...threads.values()].some((t) => t.closesAt);
+  const closing = Object.keys(settings.collections).filter(
+    (c) => collectionEnabled(settings, c) && (dated || closeAfterDaysFor(settings, c) !== null),
+  );
+  const tags: string[] = [];
+  for await (const entries of publishedEntryFields(sql, siteId, closing))
+    for (const e of entries) {
+      const thread = threads.get(e.nodeId);
+      if (thread?.mode === "closed" || thread?.mode === "hidden") continue;
+      const at = threadClosesAt(settings, e, thread);
+      if (at === null) continue;
+      const t = Date.parse(at);
+      if (t <= now.getTime() && t > now.getTime() - CLOSING_WINDOW_MS)
+        tags.push(`cloudhal-comments-${e.nodeId}`);
+    }
+  return tags;
+}
+
 /** The hourly comments job (§8.5, §9.3): bounded work per site; a missed run is caught up later. */
 export async function runCommentsHourly(o: {
   readonly graph: SiteGraphStore;
@@ -188,46 +216,24 @@ export async function runCommentsHourly(o: {
   let deletedEntries = 0;
   let closed = 0;
   let more = false;
-  const sites = await graph.listSites();
-  for (const site of sites) {
-    const settings = await store.settings(site.id);
-    const run = await store.retention.run(site.id, retentionPlan(settings.retention, now));
+  const sites = await siteIds(graph.sql);
+  for (const siteId of sites) {
+    const settings = await store.settings(siteId);
+    const run = await store.retention.run(siteId, retentionPlan(settings.retention, now));
     retained += Object.values(run.counts).reduce((a, b) => a + (b ?? 0), 0);
     more ||= run.more;
 
-    const commented = await store.nodeIds(site.id);
-    const entries = await graph.listContentEntries(site.id);
-    if (commented.length > 0) {
-      const live = new Set(entries.map((e) => e.id));
-      const missing = commented.filter((id) => !live.has(id));
-      if (missing.length > 0) {
-        const due = deletedEntriesDue(await deletionTimes(graph, site.id, missing, now), now);
-        if (due.length > 0) deletedEntries += await store.retention.deleteEntries(site.id, due);
-      }
+    const missing = await missingEntries(graph.sql, siteId, await store.nodeIds(siteId));
+    if (missing.length > 0) {
+      const due = deletedEntriesDue(await deletionTimes(graph, siteId, missing, now), now);
+      if (due.length > 0) deletedEntries += await store.retention.deleteEntries(siteId, due);
     }
 
     // Threads that closed by time in the last hour: the cached page still shows the form.
     if (settings.enabled) {
-      const threads = new Map((await store.threads(site.id)).map((t) => [t.nodeId, t]));
-      const tags: string[] = [];
-      for (const e of entries) {
-        if (e.status !== "published" || !collectionEnabled(settings, e.collection)) continue;
-        if (closeAfterDaysFor(settings, e.collection) === null && !threads.get(e.id)?.closesAt)
-          continue;
-        const thread = threads.get(e.id);
-        if (thread?.mode === "closed" || thread?.mode === "hidden") continue;
-        const at = threadClosesAt(
-          settings,
-          { nodeId: e.id, collection: e.collection, publishedAt: e.publishedAt ?? null },
-          thread,
-        );
-        if (at === null) continue;
-        const t = Date.parse(at);
-        if (t <= now.getTime() && t > now.getTime() - CLOSING_WINDOW_MS)
-          tags.push(`cloudhal-comments-${e.id}`);
-      }
+      const tags = await justClosedTags(graph.sql, { siteId, settings, now }, store);
       if (tags.length > 0) {
-        await store.purgeQueue.enqueue(site.id, tags, "normal");
+        await store.purgeQueue.enqueue(siteId, tags, "normal");
         closed += tags.length;
       }
     }
