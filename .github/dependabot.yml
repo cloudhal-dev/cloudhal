@@ -18,6 +18,10 @@ updates:
       # copy splits @better-auth/core's types (#877). Move it by hand to what better-auth pins;
       # @cloudhal/api's better-auth-pins test fails until it matches.
       - dependency-name: better-call
+      # 15 drops wrangler.jsonc for cloudflare.config.ts, and the CLI generates the former: the move
+      # is a task of its own (#891).
+      - dependency-name: "@astrojs/cloudflare"
+        versions: [">=15"]
   - package-ecosystem: cargo
     directory: /
     schedule: { interval: weekly }
