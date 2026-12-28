@@ -75,7 +75,7 @@ npx cloudhal doctor
 `doctor` reports:
 - edited platform files, with their hooks;
 - out-of-date agent files;
-- toolchain packages whose versions don't fit together. When it names `@astrojs/cloudflare`, run `npx cloudhal upgrade` and reinstall. Do not run `cf migrate`, even if a build error suggests it: it replaces your `dev`, `build` and `deploy` scripts;
+- toolchain packages whose versions don't fit together. When it names `@astrojs/cloudflare`, run `npx cloudhal upgrade` and reinstall. Do not run `cf migrate`, even if a build error suggests it: it replaces your `dev`, `build` and `deploy` scripts. Adapter 14 and 15 both work, and `cloudhal deploy` uses Wrangler with either. New projects still get 14, and `cloudhal upgrade` sets the version of the starter, so it moves a project that chose 15 back to 14;
 - theme block types named like a surface primitive (`card` beside `Card`), a warning only;
 - a theme component for a primitive (`blocks: { Tabs: MyTabs }` in `theme.ts`) that lacks a `data-slot` its runtime module binds by (`override_missing_slots`, a warning): spread the `slots(part)` prop the component gets, such as `<div {...slots("list")}>`;
 - CSS on the old Tabs classes (`.ch-tabs__radio`, `.ch-tabs__tab`, …), which markup 2 no longer writes (`legacy_markup_selectors`): a warning when `theme.ts` sets `markup: 2`, a note otherwise, since they stop matching at catalog major 2. Style the parts by `data-slot` instead.
