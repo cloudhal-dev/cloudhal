@@ -1,6 +1,4 @@
-import type { Snapshot } from "@cloudhal/core-contracts";
 import {
-  ApprovalDialog,
   Button,
   Empty,
   Input,
@@ -14,29 +12,23 @@ import {
   Table,
 } from "@cloudhal/ui";
 import { Camera, MagnifyingGlass } from "@phosphor-icons/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { SiteCrumbs } from "../components/Crumbs.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
-import { PublishForms } from "../components/FormCollects.tsx";
-import { usePublishMode, useRequestedNotice } from "../components/Publish.tsx";
+import { FoldedInto } from "../components/FoldedSnapshots.tsx";
+import { usePublishMode } from "../components/Publish.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
+import { SnapshotActionDialog } from "../components/SnapshotActionDialog.tsx";
 import { SnapshotDiffDialog } from "../components/SnapshotDiffDialog.tsx";
 import { TableSkeleton } from "../components/TableSkeleton.tsx";
-import { useToast } from "../components/Toast.ts";
-import { useLiveSiteActions } from "../components/useLiveSite.ts";
 import { useGate } from "../components/useMe.ts";
 import { usePaging } from "../components/usePaging.ts";
-import { approvalsKey } from "../components/usePendingApprovals.ts";
+import { type PendingAction, useSnapshotAction } from "../components/useSnapshotAction.ts";
 import { useT } from "../i18n/index.tsx";
-import { api, type PublishResult, publishResultOf } from "../lib/api.ts";
-import { apiErrorText } from "../lib/api-errors.ts";
-
-type Pending =
-  | { kind: "publish"; snapshot: Snapshot }
-  | { kind: "rollback"; snapshot: Snapshot }
-  | { kind: "create"; publish: boolean };
+import { api } from "../lib/api.ts";
+import { foldTarget, olderThanLive } from "../lib/snapshots.ts";
 
 type AfterCreate = "keep" | "publish";
 
@@ -44,14 +36,11 @@ type AfterCreate = "keep" | "publish";
  * Site › Snapshots (DESIGN.md §2a): every frozen version of the site, newest first. "Create
  * snapshot" opens a small dialog (label + whether to publish); publishing, rolling back and
  * snapshot-and-publish always pass `ApprovalDialog`. Compare opens the diff (§2i) at `?diff=<id>`.
+ * Folded snapshots (RFC-0059 §4.4) say where they went; only a rollback is offered, and it goes there.
  */
 export function SnapshotsPage() {
-  const t = useT();
+  const t = useT("history");
   const { siteId } = useParams({ from: "/sites/$siteId" });
-  const qc = useQueryClient();
-  const toast = useToast();
-  const live = useLiveSiteActions(siteId);
-  const requested = useRequestedNotice(siteId);
   const site = useQuery({ queryKey: ["site", siteId], queryFn: () => api.sites.get(siteId) });
   const snapshots = useQuery({
     queryKey: ["snapshots", siteId],
@@ -64,7 +53,7 @@ export function SnapshotsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [label, setLabel] = useState("");
   const [after, setAfter] = useState<AfterCreate>("keep");
-  const [pending, setPending] = useState<Pending | undefined>();
+  const [pending, setPending] = useState<PendingAction | undefined>();
   // Role gating (DESIGN.md §2s): Authors may have to request a publish; Contributors cannot
   // publish and nobody below Editor rolls back. The server decides; this only says so up front.
   const publishing = usePublishMode(siteId);
@@ -88,58 +77,22 @@ export function SnapshotsPage() {
   });
   const diffSnapshot = diffId ? (listed ?? fetched.data) : undefined;
 
-  const act = useMutation({
-    mutationFn: async (p: Pending): Promise<PublishResult | undefined> => {
-      const trimmed = label.trim();
-      if (p.kind === "create") {
-        const created = await api.snapshots.create(siteId, {
-          ...(trimmed ? { label: trimmed } : {}),
-          publish: p.publish,
-        });
-        return p.publish ? publishResultOf(created) : undefined;
-      }
-      if (p.kind === "publish") return api.snapshots.publish(siteId, p.snapshot.id);
-      await api.snapshots.rollback(siteId, p.snapshot.id);
-      return undefined;
-    },
-    onSuccess: async (result, p) => {
-      await qc.invalidateQueries({ queryKey: ["snapshots", siteId] });
-      await qc.invalidateQueries({ queryKey: ["site", siteId] });
-      setPending(undefined);
+  const act = useSnapshotAction(siteId, {
+    ask: setPending,
+    created: () => {
       setCreateOpen(false);
-      if (p.kind === "create") {
-        setLabel("");
-        setAfter("keep");
-      }
-      // An Author's publish that includes others' work became a request (202, RFC-0005 §6).
-      if (result?.kind === "requested") {
-        await qc.invalidateQueries({ queryKey: approvalsKey(siteId) });
-        requested(result.request.id);
-        return;
-      }
-      toast.success(
-        p.kind === "create"
-          ? p.publish
-            ? t("snapshots.publishedSnapshot")
-            : t("snapshots.created")
-          : p.kind === "publish"
-            ? t("snapshots.published")
-            : t("snapshots.rolledBack"),
-        undefined,
-        // A publish offers the live site and its link; a rollback the live site.
-        p.kind === "rollback" ? live.view : result ? live.viewAndCopy : undefined,
-      );
+      setLabel("");
+      setAfter("keep");
     },
-    onError: (e) => toast.error(t("snapshots.failed"), apiErrorText(t, e)),
   });
 
   /** The dialog's primary action: create now, or hand over to the publish confirmation. */
   const submitCreate = () => {
     if (after === "publish") {
       setCreateOpen(false);
-      setPending({ kind: "create", publish: true });
+      setPending({ kind: "create", publish: true, label: label.trim() });
     } else {
-      act.mutate({ kind: "create", publish: false });
+      act.mutate({ kind: "create", publish: false, label: label.trim() });
     }
   };
 
@@ -187,10 +140,14 @@ export function SnapshotsPage() {
               snapshots={paging.pageItems}
               publishedSnapshotId={site.data?.publishedSnapshotId}
               onPublish={(s) => setPending({ kind: "publish", snapshot: s })}
-              onRollback={(s) => setPending({ kind: "rollback", snapshot: s })}
+              onRollback={(s) => setPending({ kind: "rollback", snapshot: s, into: foldTarget(s) })}
               publishDisabledReason={publishing.mode === "none" ? publishing.reason : undefined}
               rollbackDisabledReason={rollbackGate.reason}
               onCompare={(s) => setDiff(s.id)}
+              isOlderThanLive={olderThanLive(snapshots.data, site.data?.publishedSnapshotId)}
+              renderFoldedInto={(into) => (
+                <FoldedInto siteId={siteId} into={into} all={snapshots.data} />
+              )}
               emptyIcon={<MagnifyingGlass size={48} className="text-kumo-inactive" />}
               renderTime={(iso) => <RelativeTime iso={iso} />}
               labels={{
@@ -199,6 +156,8 @@ export function SnapshotsPage() {
                   ? t("snapshots.noMatchesDescription")
                   : t("snapshots.emptyDescription"),
                 live: t("common.live"),
+                folded: t("history.mark.badge"),
+                foldedReason: t("history.mark.reason"),
                 publish: request ? t("publishing.request") : t("common.publish"),
                 rollBack: t("common.rollBack"),
                 compare: t("snapshots.compare"),
@@ -299,7 +258,7 @@ export function SnapshotsPage() {
         publishedSnapshotId={site.data?.publishedSnapshotId}
         onOpenChange={(o) => !o && setDiff(undefined)}
       />
-      <ActionDialog
+      <SnapshotActionDialog
         siteId={siteId}
         pending={pending}
         request={request}
@@ -308,68 +267,5 @@ export function SnapshotsPage() {
         onConfirm={(p) => act.mutate(p)}
       />
     </PageLayout>
-  );
-}
-
-/**
- * The approval publishing, rolling back and snapshot-and-publish pass, with what the reader Forms
- * going live collect (RFC-0053 §6).
- */
-function ActionDialog({
-  siteId,
-  pending,
-  request,
-  busy,
-  onClose,
-  onConfirm,
-}: {
-  siteId: string;
-  pending: Pending | undefined;
-  request: boolean;
-  busy: boolean;
-  onClose: () => void;
-  onConfirm: (pending: Pending) => void;
-}) {
-  const t = useT();
-  return (
-    <ApprovalDialog
-      open={pending !== undefined}
-      onOpenChange={(o) => !o && onClose()}
-      title={
-        pending?.kind === "rollback"
-          ? t("snapshots.rollbackTitle")
-          : request
-            ? t("publishing.requestTitle")
-            : t("snapshots.publishTitle")
-      }
-      description={
-        pending?.kind !== "rollback" && request
-          ? t("publishing.requestDescription")
-          : pending?.kind === "create"
-            ? t("snapshots.createDescription")
-            : pending
-              ? t("snapshots.becomesLive", {
-                  name: pending.snapshot.label ?? pending.snapshot.id,
-                })
-              : undefined
-      }
-      confirmLabel={
-        pending?.kind === "rollback"
-          ? t("common.rollBack")
-          : request
-            ? t("publishing.sendRequest")
-            : t("common.publish")
-      }
-      cancelLabel={t("common.cancel")}
-      destructive={pending?.kind === "rollback"}
-      busy={busy}
-      onConfirm={() => pending && onConfirm(pending)}
-    >
-      <PublishForms
-        siteId={siteId}
-        open={pending !== undefined && (pending.kind !== "create" || pending.publish)}
-        snapshotId={pending && pending.kind !== "create" ? pending.snapshot.id : undefined}
-      />
-    </ApprovalDialog>
   );
 }
