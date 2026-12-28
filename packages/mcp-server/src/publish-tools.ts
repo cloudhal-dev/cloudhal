@@ -1,5 +1,6 @@
 /** Snapshot, diff, preview, publish and rollback tools (approval-gated publishing). */
 
+import { SnapshotSquashedError, squashedInto } from "@cloudhal/core-ts";
 import { publishCounts, publishLines } from "./changes.ts";
 import {
   id,
@@ -183,8 +184,18 @@ const rollbackTool: ToolDefinition = {
   name: "rollback",
   title: "Roll back site",
   description:
-    "Point production at an earlier snapshot (must be an ancestor of the live one). Always asks for human approval.",
-  inputSchema: obj({ siteId: id, snapshotId: id }, ["siteId", "snapshotId"]),
+    "Point production at an earlier snapshot (must be an ancestor of the live one). Always asks for human approval. A snapshot with `squashedInto` was folded into a later one and has no content of its own: the call is refused with `snapshot_squashed` and names that one; after checking with the person, repeat it with `confirmSquashedInto` to roll back there.",
+  inputSchema: obj(
+    {
+      siteId: id,
+      snapshotId: id,
+      confirmSquashedInto: {
+        ...id,
+        description: "Only for a folded snapshot: the id of its `squashedInto`, where it goes",
+      },
+    },
+    ["siteId", "snapshotId"],
+  ),
   outputSchema: obj({ site: SITE, snapshot: SNAPSHOT_SUMMARY }, ["site", "snapshot"]),
   annotations: {
     readOnlyHint: false,
@@ -194,14 +205,27 @@ const rollbackTool: ToolDefinition = {
   },
   scopes: ["site:rollback"],
   requiresApproval: true,
+  // Nobody is asked to approve a rollback that would land somewhere the caller did not name.
+  precheck: async (a, ctx) => {
+    const into = await squashedInto(ctx.store.sql, a.snapshotId as string);
+    if (into !== undefined && a.confirmSquashedInto !== into)
+      mapError(new SnapshotSquashedError(a.snapshotId as string, into));
+  },
   approvalPrompt: async (a, ctx) => {
     const snap = await ctx.store.snapshotRefs.header(a.snapshotId as string);
+    const into = await squashedInto(ctx.store.sql, a.snapshotId as string);
+    if (into !== undefined) {
+      const target = await ctx.store.snapshotRefs.header(into);
+      return `Snapshot "${snap?.label ?? a.snapshotId}" (${snap?.createdAt ?? "unknown time"}) was folded into a later one. Roll back to that one instead, "${target?.label ?? into}" (${into}, ${target?.createdAt ?? "unknown time"})? The current live version stays in history.`;
+    }
     return `Roll back to snapshot "${snap?.label ?? a.snapshotId}" (${snap?.createdAt ?? "unknown time"})? The current live version stays in history.`;
   },
   handler: async (a, ctx) => {
     const site = await requireSite(ctx, a.siteId as string);
     try {
-      const rolled = await ctx.store.rollback(site, a.snapshotId as string, ctx.principal.actor);
+      const rolled = await ctx.store.rollback(site, a.snapshotId as string, ctx.principal.actor, {
+        confirmSquashedInto: a.confirmSquashedInto as string | undefined,
+      });
       return { site: rolled.site, snapshot: await summarize(ctx.store, rolled.snapshot) };
     } catch (e) {
       if (e instanceof Error && /not an ancestor|no published snapshot/.test(e.message))

@@ -205,6 +205,10 @@ export const SiteSchema = {
       "$ref": "#/$defs/AgentsSettings",
       "description": "RFC-0056 §3: what the site offers the browser agents its readers use. Absent means the deployment's default (off unless cloudhal.json agents.webmcp says otherwise)."
     },
+    "history": {
+      "$ref": "#/$defs/HistorySettings",
+      "description": "RFC-0059 §4.4: how the site's snapshot history is kept. Only a person with site:settings changes it; an import keeps the target's. Absent means every snapshot keeps its content."
+    },
     "timeZone": {
       "$ref": "#/$defs/TimeZone",
       "description": "The site's time zone (RFC-0008): Studio's calendar, schedules entered as wall-clock times and recurring automations use it. Absent means UTC."
@@ -1557,6 +1561,31 @@ export const SiteSchema = {
             "primary",
             "secondary"
           ]
+        }
+      }
+    },
+    "HistorySettings": {
+      "type": "object",
+      "description": "RFC-0059: the site's history settings, for people only.",
+      "additionalProperties": false,
+      "properties": {
+        "squash": {
+          "$ref": "#/$defs/HistorySquash"
+        }
+      }
+    },
+    "HistorySquash": {
+      "type": "object",
+      "description": "RFC-0059 §4.4: old automatic snapshots of agent edits fold into the last one of their session segment or run. A folded snapshot keeps its header (squashedInto) and gives up its content. Absent means off.",
+      "additionalProperties": false,
+      "required": [
+        "after"
+      ],
+      "properties": {
+        "after": {
+          "type": "string",
+          "description": "How old a snapshot must be before it can fold: a whole number of days as an ISO 8601 duration, P1D to P999D.",
+          "pattern": "^P[1-9][0-9]{0,2}D$"
         }
       }
     },

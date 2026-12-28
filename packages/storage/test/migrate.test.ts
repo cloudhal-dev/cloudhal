@@ -94,6 +94,7 @@ describe("migrate", () => {
       "0050_drop_snapshot_blobs",
       "0051_passkeys",
       "0052_gc_moves",
+      "0053_snapshot_squash",
     ]);
     expect((await migrate(driver, migrations)).applied).toEqual([]);
     expect(await appliedMigrations(driver)).toEqual([
@@ -149,6 +150,7 @@ describe("migrate", () => {
       "0050_drop_snapshot_blobs",
       "0051_passkeys",
       "0052_gc_moves",
+      "0053_snapshot_squash",
     ]);
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -306,6 +308,7 @@ describe("migrate", () => {
       "0050_drop_snapshot_blobs",
       "0051_passkeys",
       "0052_gc_moves",
+      "0053_snapshot_squash",
     ]);
     expect(await appliedMigrations(driver)).toEqual([
       "0001_init",
@@ -360,6 +363,7 @@ describe("migrate", () => {
       "0050_drop_snapshot_blobs",
       "0051_passkeys",
       "0052_gc_moves",
+      "0053_snapshot_squash",
     ]);
     await h.dispose();
   });
@@ -421,6 +425,7 @@ describe("migrate", () => {
       "0050_drop_snapshot_blobs",
       "0051_passkeys",
       "0052_gc_moves",
+      "0053_snapshot_squash",
     ]);
     const ok = await driver.get("SELECT name FROM sqlite_master WHERE name = 'ok'");
     expect(ok).toBeUndefined();
@@ -661,6 +666,34 @@ WHERE gc_moves.finished_at IS NOT NULL`,
       copied: 0,
       started_at: "t2",
     });
+    await driver.close();
+  });
+});
+
+describe("0053_snapshot_squash (RFC-0059 §4.4, #677)", () => {
+  it("leaves the past of existing rows unknown and reads squashedInto from the header", async () => {
+    const driver = await BetterSqlite3Driver.open(":memory:");
+    await migrate(
+      driver,
+      migrations.filter((m) => m.name < "0053_snapshot_squash"),
+    );
+    const insert =
+      "INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at) VALUES (?, 'site_mig000001', NULL, 1, ?, 't')";
+    await driver.run(insert, ["snap_old", '{"reason":"agentMutation"}']);
+    expect((await migrate(driver, migrations)).applied).toEqual(["0053_snapshot_squash"]);
+    await driver.run(insert, ["snap_folded", '{"squashedInto":"snap_old"}']);
+    await driver.run(insert, ["snap_text", "not json"]);
+    expect(
+      await driver.all("SELECT id, published, squashed_into FROM snapshots ORDER BY id"),
+    ).toEqual([
+      { id: "snap_folded", published: null, squashed_into: "snap_old" },
+      { id: "snap_old", published: null, squashed_into: null },
+      { id: "snap_text", published: null, squashed_into: null },
+    ]);
+    const plan = await driver.all<{ detail: string }>(
+      "EXPLAIN QUERY PLAN SELECT 1 FROM snapshots WHERE site_id = 'site_mig000001' AND squashed_into = 'snap_old'",
+    );
+    expect(plan.map((p) => p.detail).join(" ")).toContain("snapshots_squashed_into");
     await driver.close();
   });
 });

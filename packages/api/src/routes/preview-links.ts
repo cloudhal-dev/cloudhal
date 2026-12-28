@@ -2,7 +2,7 @@
  * `POST /api/sites/:siteId/preview-links` — mints a signed, expiring link that makes the deployed
  * site render drafts (`target: "live"`) or a specific snapshot (`target: { snapshot }`).
  */
-import { mintPreviewToken, previewUrl } from "@cloudhal/core-ts";
+import { assertNotSquashed, mintPreviewToken, previewUrl } from "@cloudhal/core-ts";
 import { Hono } from "hono";
 import type { Env } from "../context.ts";
 import { badRequest, notFound } from "../errors.ts";
@@ -25,6 +25,7 @@ export const previewLinks: Hono<Env> = new Hono<Env>().post("/", async (c) => {
     if (typeof snapshotId !== "string") throw badRequest('target must be "live" or { snapshot }');
     if (!(await store.snapshotRefs.headerOf(site.id, snapshotId)))
       throw notFound("snapshot not found");
+    await assertNotSquashed(store.sql, snapshotId);
     target = { snapshot: snapshotId };
   }
   // A site path only: "//host" or "/\\host" would turn the link into another origin.

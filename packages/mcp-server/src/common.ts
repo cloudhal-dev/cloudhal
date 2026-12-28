@@ -434,7 +434,10 @@ export async function requireSite(ctx: ToolContext, siteId: string): Promise<Sit
  * site made every write's answer grow with the site. `diff_snapshots` and `diff_node` read the refs.
  * `refs` names the snapshot's tree once it has one (RFC-0059 §5.2, #689).
  */
-export type SnapshotSummary = Omit<SnapshotV1, "nodes"> & { refs?: RefTree };
+export type SnapshotSummary = Omit<SnapshotV1, "nodes"> & {
+  refs?: RefTree;
+  squashedInto?: string;
+};
 
 /** `s` without its node refs (`SNAPSHOT_SUMMARY` in `content-shared.ts` is its schema). */
 export function snapshotSummary(s: SnapshotV1, refs?: RefTree): SnapshotSummary {
@@ -529,6 +532,8 @@ function invariantHint(e: InvariantError): string | undefined {
       return "the collection still has entries or a taxonomy names it; move or delete those first";
     case "collection_exists":
       return "the collection is already declared; change it with update_collection";
+    case "snapshot_squashed":
+      return "diff, preview and publish that one; node_history and revert_node still reach a page's or article's versions in the folded one";
     case "invalid_surface":
       return "fix the parts named by the JSON Pointers in details.issues; get_catalog lists every component, its props and the binding rules";
     default:

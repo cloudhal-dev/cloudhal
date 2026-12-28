@@ -27,62 +27,89 @@ function rewriting(sql: SqlDriver, change: (s: string) => string): SqlDriver {
   };
 }
 
-function mutant(side: "writer" | "sweep", change: (sql: string) => string): () => Mutant {
+type Change = (sql: string) => string;
+
+function mutant(changes: { readonly writer?: Change; readonly sweep?: Change }): () => Mutant {
   return () => {
-    const counted = (q: string) => {
+    const counted = (change: Change) => (q: string) => {
       const out = change(q);
       if (out !== q) m.applied++;
       return out;
     };
+    const { writer, sweep } = changes;
     const m: Mutant = {
       ...NO_MUTATION,
       applied: 0,
-      ...(side === "writer"
-        ? { writer: (sql) => rewriting(sql, counted) }
-        : { sweep: (io) => ({ ...io, sql: rewriting(io.sql, counted) }) }),
+      ...(writer ? { writer: (sql) => rewriting(sql, counted(writer)) } : {}),
+      ...(sweep ? { sweep: (io) => ({ ...io, sql: rewriting(io.sql, counted(sweep)) }) } : {}),
     };
     return m;
   };
 }
 
-/** The live set without one of its sources; the parameters stay. */
-const without = (source: string) => {
-  if (!LIVE_BODIES.includes(source)) throw new Error(`LIVE_BODIES has no "${source}"`);
-  return mutant("sweep", (q) =>
-    q.includes(LIVE_BODIES)
-      ? q.replace(LIVE_BODIES, LIVE_BODIES.replace(source, `${source} AND 0`))
-      : q,
-  );
+/** The live set without some of its sources; the parameters stay. */
+const live = (...sources: string[]): Change => {
+  let left = LIVE_BODIES;
+  for (const source of sources) {
+    if (!left.includes(source)) throw new Error(`LIVE_BODIES has no "${source}"`);
+    left = left.replace(source, `${source} AND 0`);
+  }
+  return (q) => q.replace(LIVE_BODIES, left);
 };
+const without = (...sources: string[]) => mutant({ sweep: live(...sources) });
+
+const HISTORY = "FROM node_history WHERE site_id = ?";
+const BASES = "base_hash FROM release_items WHERE site_id = ?";
+/** A pointer flip that does not say its snapshot was live. */
+const unmarked: Change = (q) =>
+  q.replace("SET published = 1 WHERE id = ?", "SET published = published WHERE id = ?");
 
 /**
- * Each protection a seed must miss. `LIVE_BODIES`' fourth source, the base of a release item, is
- * not here: a base is the version live when the item was pinned, so a snapshot's bucket names it
- * too for as long as trees are never dropped (3a). Phase 3b drops trees and needs it.
+ * The base of a release item is the version live when it was pinned, so its snapshot was live and
+ * keeps its tree, and the node's history names it: the root is a third cover. Both others gone,
+ * it is the only one: `kept` loses no base, `lost` (without the root too) must.
  */
+export const RELEASE_BASE = {
+  kept: mutant({ writer: unmarked, sweep: live(HISTORY) }),
+  lost: mutant({ writer: unmarked, sweep: live(HISTORY, BASES) }),
+};
+
+/** Each protection a seed must miss (the release bases': `RELEASE_BASE`). */
 export const MUTANTS: Record<string, () => Mutant> = {
   "the working copy": without("FROM nodes WHERE site_id = ?"),
   "the snapshots' buckets": without("WHERE b.site_id = ?"),
   "release targets": without("target_hash FROM release_items WHERE site_id = ?"),
-  "the writer guard": mutant("writer", (q) =>
-    q.startsWith("UPDATE gc_objects SET state = NULL") ? q.replace("WHERE ", "WHERE 0 AND ") : q,
-  ),
-  "the end of the quarantine": mutant("writer", (q) =>
-    q.startsWith("UPDATE gc_objects SET state = NULL")
-      ? q.replace("deleted_at IS NULL OR", "1 OR")
-      : q,
-  ),
-  "the re-check in the deleting UPDATE": mutant("sweep", (q) =>
-    q.startsWith("UPDATE gc_objects SET state = 'deleting'") && q.includes("AND substr(")
-      ? `${q.replace("AND substr(", "AND (1 OR substr(")})`
-      : q,
-  ),
-  "the quarantine": mutant("sweep", (q) =>
-    q.startsWith("UPDATE gc_objects SET deleted_at = ?")
-      ? q.replace(
-          "UPDATE gc_objects SET deleted_at = ? WHERE",
-          "DELETE FROM gc_objects WHERE ? <> '' AND",
-        )
-      : q,
-  ),
+  "the nodes' histories": without(HISTORY),
+  "a fold's bucket marks": mutant({
+    writer: (q) =>
+      q.includes("FROM live WHERE live.hash IS NOT NULL AND")
+        ? q.replace("WHERE live.hash IS NOT NULL AND", "WHERE 0 AND")
+        : q,
+  }),
+  "the mark that a snapshot was live": mutant({ writer: unmarked }),
+  "the writer guard": mutant({
+    writer: (q) =>
+      q.startsWith("UPDATE gc_objects SET state = NULL") ? q.replace("WHERE ", "WHERE 0 AND ") : q,
+  }),
+  "the end of the quarantine": mutant({
+    writer: (q) =>
+      q.startsWith("UPDATE gc_objects SET state = NULL")
+        ? q.replace("deleted_at IS NULL OR", "1 OR")
+        : q,
+  }),
+  "the re-check in the deleting UPDATE": mutant({
+    sweep: (q) =>
+      q.startsWith("UPDATE gc_objects SET state = 'deleting'") && q.includes("AND substr(")
+        ? `${q.replace("AND substr(", "AND (1 OR substr(")})`
+        : q,
+  }),
+  "the quarantine": mutant({
+    sweep: (q) =>
+      q.startsWith("UPDATE gc_objects SET deleted_at = ?")
+        ? q.replace(
+            "UPDATE gc_objects SET deleted_at = ? WHERE",
+            "DELETE FROM gc_objects WHERE ? <> '' AND",
+          )
+        : q,
+  }),
 };

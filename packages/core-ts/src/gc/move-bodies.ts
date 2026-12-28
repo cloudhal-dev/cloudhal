@@ -4,8 +4,8 @@
  * so its sweep can account for them and readers find them with one blob call.
  *
  * The bodies named are the sweep's live set (`LIVE_BODIES`): the working copy's hashes, every
- * bucket's refs (every snapshot with a tree) and the target and base hashes of releases that can
- * still publish. They are walked in hash order, a page at a time, the set work in SQL; each hash
+ * bucket's refs (every snapshot with a tree), the target and base hashes of releases and every
+ * version `node_history` names. They are walked in hash order, a page at a time, the set work in SQL; each hash
  * costs a `head` of the site key and, when that misses, a `get` of the global key and a `put`.
  * A run stops when its budget is spent and saves the last hash handled in `gc_moves` (migration
  * `0052_gc_moves`, a CAS on the cursor), so the next run goes on from there; a finished pass is
@@ -13,14 +13,14 @@
  * the global copy stays, for other sites that may share it and for readers on older Workers.
  *
  * A dry run writes nothing, neither bodies nor the cursor: it starts at `from` and answers the
- * cursor to pass back. Worker-safe; D1 Free: each page is two statements with at most six
+ * cursor to pass back. Worker-safe; D1 Free: each page is two statements with at most seven
  * parameters.
  */
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
 import { BLOB_CONCURRENCY, eachLimited } from "../concurrency.ts";
 import { NotFoundError } from "../errors.ts";
 import { globalBodyKey, nodeBodyKey } from "../node-bodies.ts";
-import { LIVE_BODIES } from "./policies.ts";
+import { LIVE_BODIES, liveBodiesParams } from "./policies.ts";
 import { type GcBudget, GcMeter } from "./state.ts";
 
 /** Per run: `objects` counts blob calls (Workers Free: about 45 subrequests a request). */
@@ -105,7 +105,7 @@ async function livePage(
 ): Promise<string[]> {
   const rows = await sql.all<{ hash: string }>(
     `SELECT hash FROM (${LIVE_BODIES}) WHERE hash IS NOT NULL AND hash > ? ORDER BY hash LIMIT ?`,
-    [siteId, siteId, siteId, siteId, o.cursor ?? "", o.limit],
+    [...liveBodiesParams(siteId), o.cursor ?? "", o.limit],
   );
   return rows.map((r) => r.hash);
 }

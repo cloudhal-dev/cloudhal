@@ -9,7 +9,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type FakeWorld, fakeWorld } from "./gc-model/determinism.ts";
-import { MUTANTS } from "./gc-model/mutations.ts";
+import { MUTANTS, RELEASE_BASE } from "./gc-model/mutations.ts";
 import { runSeed, type SeedReport } from "./gc-model/run.ts";
 import type { Mutation } from "./gc-model/world.ts";
 
@@ -74,6 +74,9 @@ describe("the body sweep's model (#787)", () => {
       expect(total.collected).toBeGreaterThan(SEEDS);
       expect(total.raced).toBeGreaterThan(SEEDS);
       expect(total.races).toBeGreaterThan(SEEDS);
+      expect(total.folded).toBeGreaterThan(SEEDS);
+      expect(total.foldedRead).toBeGreaterThan(SEEDS);
+      expect(total.clean).toBeGreaterThan(SEEDS / 2);
     }
   });
 
@@ -98,4 +101,17 @@ describe("the body sweep's model (#787)", () => {
       throw new Error(`no seed of ${MUTANT_SEEDS} noticed (${applied} statements changed)`);
     },
   );
+
+  it("a release's base is a root of its own once trees are dropped", {
+    timeout: 120_000,
+  }, async () => {
+    const losesBase = async (seed: number, make: () => Mutation) =>
+      (await seedOf(seed, make())).failures.some((f) => /release \S+ \(\w+\) base: /.test(f));
+    // Every other cover gone, the root alone keeps it; without the root too, a seed loses one.
+    for (let seed = 1; seed <= MUTANT_SEEDS; seed++) {
+      expect(await losesBase(seed, RELEASE_BASE.kept)).toBe(false);
+      if (await losesBase(seed, RELEASE_BASE.lost)) return;
+    }
+    throw new Error(`no seed of ${MUTANT_SEEDS} lost a release's base`);
+  });
 });

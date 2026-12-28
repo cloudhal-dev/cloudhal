@@ -124,6 +124,11 @@ export interface CatalogWriteOptions {
 /** `updateSite`'s options: the MCP precheck, and the catalog rules for the footer region. */
 export interface SiteWriteOptions extends CatalogWriteOptions {
   readonly dryRun?: boolean;
+  /**
+   * RFC-0059 §4.4: `set` when a person holding `site:settings` is writing, so the write may change
+   * `Site.history` (`history-setting.ts`). Agents' writers never pass it.
+   */
+  readonly history?: "set";
 }
 
 /**

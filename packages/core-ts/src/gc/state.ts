@@ -95,9 +95,8 @@ export interface GcStateRow {
   readonly cursor: string | null;
   /**
    * The bucket watermark: every `snapshot_buckets` row with `created_at` below it was found
-   * reachable once. 3a never drops a tree; 3b, when it drops trees, must insert their buckets into
-   * `gc_objects` as `marked` (they are below the watermark), and must keep every hash
-   * `node_history` names covered by a bucket (it is not a body root). RFC-0059 §4 notes.
+   * reachable once. Only the squash drops a tree (3b, `../squash/fold.ts`), and it inserts that
+   * tree's buckets into `gc_objects` as `marked`: they are below the watermark.
    */
   readonly buckets_checked: string | null;
   readonly swept_at: string | null;

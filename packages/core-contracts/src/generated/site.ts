@@ -230,6 +230,7 @@ export interface Site {
   chrome?: Chrome;
   forms?: FormsSettings;
   agents?: AgentsSettings;
+  history?: HistorySettings;
   /**
    * The site's time zone (RFC-0008): Studio's calendar, schedules entered as wall-clock times and recurring automations use it. Absent means UTC.
    */
@@ -1539,6 +1540,24 @@ export interface AgentsSettings {
   webmcp?: boolean;
 }
 /**
+ * RFC-0059 §4.4: how the site's snapshot history is kept. Only a person with site:settings changes it; an import keeps the target's. Absent means every snapshot keeps its content.
+ */
+export interface HistorySettings {
+  squash?: HistorySquash;
+}
+/**
+ * RFC-0059 §4.4: old automatic snapshots of agent edits fold into the last one of their session segment or run. A folded snapshot keeps its header (squashedInto) and gives up its content. Absent means off.
+ *
+ * This interface was referenced by `Site`'s JSON-Schema
+ * via the `definition` "HistorySquash".
+ */
+export interface HistorySquash {
+  /**
+   * How old a snapshot must be before it can fold: a whole number of days as an ISO 8601 duration, P1D to P999D.
+   */
+  after: string;
+}
+/**
  * Free-form string-to-string map for extensions. Keys should be namespaced (e.g. cloudhal.source).
  *
  * This interface was referenced by `Site`'s JSON-Schema
@@ -1580,4 +1599,13 @@ export interface FormsSettings1 {
     rsvp?: FormNotice;
     newsletter?: FormNotice;
   };
+}
+/**
+ * RFC-0059: the site's history settings, for people only.
+ *
+ * This interface was referenced by `Site`'s JSON-Schema
+ * via the `definition` "HistorySettings".
+ */
+export interface HistorySettings1 {
+  squash?: HistorySquash;
 }
