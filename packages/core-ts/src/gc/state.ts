@@ -29,7 +29,7 @@ export const GC_PACK_ROOT_DAYS_MS = 30 * DAY;
 
 /**
  * One run's limits. `objects` counts listed blobs and examined rows; `statements` the SQL
- * statements (D1 counts each one of a batch); `roots` the distinct trees the pack mark may hold
+ * statements, each one of a batch too (our unit of work: D1 counts a batch as one query); `roots` the distinct trees the pack mark may hold
  * in memory: past it, the pack phase deletes nothing (and says so).
  */
 export interface GcBudget {
@@ -39,7 +39,12 @@ export interface GcBudget {
   readonly roots: number;
 }
 
-/** `GC_MAX_OBJECTS` and `GC_MAX_MS` per plan (RFC-0059 §8; free: 40 queries, 8 s a tick). */
+/**
+ * `GC_MAX_OBJECTS` and `GC_MAX_MS` per plan (RFC-0059 §8). Free's run is one job of a tick, so its
+ * statements fit the tick's own 40 beside the claim and the finish, and it stops at half the
+ * tick's 8 s. D1 would allow more (1,000 queries an invocation, 2026-12-28); a cron tick's 10 ms
+ * of CPU and the 100,000 rows written a day would not.
+ */
 export const GC_BUDGETS = {
   paid: { objects: 5_000, ms: 20_000, statements: 150, roots: 200 },
   free: { objects: 500, ms: 4_000, statements: 24, roots: 24 },

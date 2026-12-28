@@ -6,7 +6,7 @@
  * existence check looks there only: a target held only under the old global key is written again.
  * The cap stays `head`-gated: a body the site key already holds costs one `head` and no write;
  * every write counts, and past `max` writes the call is refused (`too_many_items`, Workers Free's
- * subrequests), so the caller adds the rest with `addItems`. A pinned target is the working copy's
+ * CPU time), so the caller adds the rest with `addItems`. A pinned target is the working copy's
  * version, a root of the sweep's body step, so nothing collects it while it is pinned.
  */
 import { type NodeVersion, type PinnedItem, ScheduleError } from "@cloudhal/schedules";

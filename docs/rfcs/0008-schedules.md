@@ -106,6 +106,8 @@ Cloudhal gets one scheduling model for content and one for automations, both wit
 | L8 | Whether a Workflow binding's `schedules` count against the account's cron-trigger limit (only matters for the alternative in §Alternatives) | **[verify]**, optional |
 | L9 | Cron propagation after a deploy ("up to 15 minutes") and what runs meanwhile | **[verify]** step 0; the request backstop covers it (§8.6) |
 
+**Note (2026-12-28, #907): L7 is answered, and L5 is about CPU only.** Workers Free now allows 1,000 D1 queries per invocation (10,000 by default on Paid), and a `batch()` counts as one query ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). The 50 in this RFC no longer applies. The Free tick stays at 40 statements and one release: a cron invocation still has 10 ms of CPU ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)), and what a release uses of it is still unmeasured (L5).
+
 Rollout step 0 closes L1–L7 and L9 on a Workers Free account before anything else ships.
 
 ### 3. Vocabulary
@@ -1037,6 +1039,8 @@ Measured on the maintainer's **Workers Paid** account on 2026-10-12. The Free-pl
 | L8 | Workflow `schedules` and the cron limit | not run (optional; only for the alternative) |
 | L9 | After a deploy the every-minute cron first fired after about **7 minutes**; the request backstop covers the gap | verified on Paid |
 | — | **Workers Cache cached GET responses that carried no caching header.** Every API GET without its own header now answers `cache-control: no-store` (a middleware on `/api/*`), and so do `/__cloudhal/features` and the operator routes | fixed in step 7 |
+
+**Note (2026-12-28, #907):** L7 is closed from Cloudflare's documentation, not a live run: a `batch()` is one query and Free allows 1,000 (see the note in §2). L5's open part is the CPU time.
 
 ### Deviations from the text above
 Known and accepted:

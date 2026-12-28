@@ -74,7 +74,7 @@ export function nodeKindOf(id: string): AnalyticsNodeKind | null {
   return KIND_BY_PREFIX[id.slice(0, id.indexOf("_"))] ?? null;
 }
 
-/** Individual reads up to this many entries; beyond it one list read (D1 caps queries per call). */
+/** Individual reads up to this many entries; beyond it one list read (fewer round trips). */
 const ENTRY_GETS = 20;
 
 /** The current graph's view of analytics node ids, in a bounded number of reads. */

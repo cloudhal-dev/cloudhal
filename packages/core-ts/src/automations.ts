@@ -4,8 +4,8 @@
  * `@cloudhal/schedules`. Worker-safe; it imports `@cloudhal/schedules` (and the time-zone library
  * with it), so like `./releases` it is a subpath the site Worker never bundles.
  *
- * **The live site, cheaply.** A built-in step must stay inside a Workers Free tick (40 statements,
- * 10 ms of CPU), so it never loads the whole snapshot's bodies:
+ * **The live site, cheaply.** A built-in step must stay inside a Workers Free tick (our 40
+ * statements, 10 ms of CPU), so it never loads the whole snapshot's bodies:
  * - the site row and its live snapshot's node refs are **two** reads (the row, its tree, #685);
  * - routes, gates, titles and dates come from the working copy's rows with `json_extract` in D1
  *   (**one** read, no bodies through the Worker) — exact for every node whose working hash equals its

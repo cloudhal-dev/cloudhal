@@ -61,7 +61,10 @@ export const RENDER_PAGE_SIZE = 50;
 export const MAX_BULK = 50;
 /**
  * "Ban and hide past comments": comments hidden per batch, and batches per request (one read and
- * three statements each), so one Worker request stays inside D1 Free's 50 queries (§15).
+ * one batch of three statements each). A request hides at most 1,000: every comment costs a record
+ * hash, out of Workers Free's 10 ms of CPU a request, and several rows written with their
+ * indexes, out of D1 Free's 100,000 a day. The client repeats the request while `more`. (D1's
+ * queries do not bind: 1,000 an invocation on Free, 2026-12-28; it was 50 when §15 was written.)
  */
 export const HIDE_PAST_BATCH = 200;
 export const HIDE_PAST_BATCHES = 5;

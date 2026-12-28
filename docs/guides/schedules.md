@@ -133,9 +133,10 @@ These step-0 checks (RFC-0008 §2) have **not** been run on a Workers Free accou
 - **L1** cron delay over 48 hours on Free;
 - **L2** that changing the trigger from hourly to every minute keeps the same slot, and the exact cron-limit error text;
 - **L3** Durable Object alarm precision and retries on Free (SQLite-backed class);
-- **L5** CPU and query count of running a release inside a tick on Free (10 ms CPU, 50 D1 queries) for sites of 500 and 2,000 nodes;
-- **L6** whether cron triggers and alarms still run after a Free account has used its 100,000 requests for the day;
-- **L7** how statements inside one `batch()` count toward D1 Free's 50 queries per invocation.
+- **L5** CPU time of running a release inside a tick on Free (10 ms) for sites of 500 and 2,000 nodes;
+- **L6** whether cron triggers and alarms still run after a Free account has used its 100,000 requests for the day.
+
+**L7** is answered by Cloudflare's documentation (2026-12-28): a `batch()` counts as one query, and Workers Free allows 1,000 queries per invocation ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)).
 
 ## Automations
 
@@ -315,7 +316,7 @@ try {
 ## Free plan notes and costs
 
 - **The minute tick** costs 1,440 Worker requests a day (1.4 % of Workers Free's 100,000), about 4,300 indexed D1 reads and about 290 heartbeat writes (0.3 % of D1 Free's daily writes). The Durable Object clock instead costs at most a few dozen alarms and D1 rows a day.
-- **One release per tick on Free.** A tick stays within 40 of D1 Free's 50 queries per invocation; a published release takes about 17 statements, so the Free budget runs one release per minute. Two releases set for the same minute go live a minute apart.
+- **One release per tick on Free.** A tick runs at most 40 SQL statements and one release (about 17 statements), so that it fits Free's 10 ms of CPU per cron run. D1's own limit is far higher: 1,000 queries per invocation on Free (2026-12-28). Two releases set for the same minute go live a minute apart.
 - **Large releases on Free.** Pinning writes at most 20 new versions per request (Studio and `POST …/items` build bigger releases in steps). Whether a release on a 2,000-node site fits Free's 10 ms of CPU per tick is still to be measured (L5); Paid is the recommendation for large sites.
 - **The daily automation write cap** (200) keeps a runaway automation from using up D1's 100,000 daily writes, which would stop the whole CMS until midnight UTC.
 - **Workers Paid** ($5 a month): schedules cost nothing extra for small, medium and large sites — 43,200 tick requests a month against 10 million included, about 0.5 million D1 rows written against 50 million, Durable Object usage far inside the included amounts.

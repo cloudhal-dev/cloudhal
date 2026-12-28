@@ -101,7 +101,7 @@ export const commentsApi = {
     ),
   /**
    * The whole export as one JSON-lines file; `personal` also needs `commenters:data`. The
-   * server answers one page per request (D1 Free's 50 queries per invocation) with
+   * server answers one page per request (its CPU time and memory are bounded) with
    * `cloudhal-next-cursor` while more remain; the pages concatenate (the header is on the first).
    */
   exportFile: async (siteId: string, personal = false): Promise<Blob> => {
@@ -210,8 +210,8 @@ export const commentsApi = {
     request<{ items: CommentBan[] }>(`${commentsPath(siteId)}/comment-bans${query({ commentId })}`),
   /**
    * Bans the author of a comment by email and/or this month's IP hash; nobody sees an address.
-   * With `hidePast` the server hides at most 1,000 approved comments a request (D1 Free's 50
-   * queries per invocation) and says `more`; the ban is an upsert, so this repeats the request
+   * With `hidePast` the server hides at most 1,000 approved comments a request (its CPU
+   * time is bounded) and says `more`; the ban is an upsert, so this repeats the request
    * until nothing is left and returns the total hidden.
    */
   ban: async (

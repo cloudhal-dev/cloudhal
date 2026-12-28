@@ -392,8 +392,8 @@ export const comments: Hono<Env> = new Hono<Env>()
         scope: "commenters:data",
       });
     const keys = personal ? keysOf(d) : undefined;
-    // One page per request (500 comments, or 100 commenters), so a large site never runs past
-    // D1 Free's 50 queries per invocation; `cloudhal-next-cursor` asks for the next page. The
+    // One page per request (500 comments, or 100 commenters), so a large site's export never
+    // outgrows a request's CPU time and memory; `cloudhal-next-cursor` asks for the next page. The
     // header line is on the first page only, so the pages concatenate into one file.
     const cursor = c.req.query("cursor");
     let page: Awaited<ReturnType<typeof exportPage>>;
@@ -741,7 +741,6 @@ export const comments: Hono<Env> = new Hono<Env>()
     const site = await requireSite(c);
     const who = await d.store.commenter(site.id, param(c, "commenterId"), keysOf(d));
     if (!who) throw notFound("commenter not found");
-    // one read, however many comments they wrote (D1 Free: 50 queries per invocation)
     const all = await d.store.commenterComments(site.id, who.id);
     await record(c, site.id, "comments.commenter-export", {
       commenterId: who.id,
@@ -806,8 +805,7 @@ export const comments: Hono<Env> = new Hono<Env>()
     let more = false;
     if (b.hidePast === true) {
       // Also hide their approved comments: every comment of the commenter (by email), or this
-      // one. Set-based and bounded (≤ 1,000 a request, about 20 queries), so a prolific
-      // commenter never runs a request past D1 Free's 50 queries; `more` asks the client to
+      // one. Set-based and bounded (≤ 1,000 a request, `HIDE_PAST_BATCH` says why); `more` asks the client to
       // send the same request again (the ban is an upsert, so repeating it changes nothing else).
       const r = await d.store.hideApprovedOf(site.id, b.commentId, {
         actor,
