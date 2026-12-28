@@ -5,7 +5,12 @@
  * ids core-ts messages quote) goes through `displayText`, so it cannot carry terminal escapes,
  * bidi overrides or megabytes into the terminal.
  */
-import { type ImportPlan, InvariantError, SyncConflictError } from "@cloudhal/core-ts";
+import {
+  type ImportPlan,
+  InvariantError,
+  SiteChangedError,
+  SyncConflictError,
+} from "@cloudhal/core-ts";
 import { ArchiveError, type ArchiveErrorCode, type SiteArchiveManifest } from "../archive/index.ts";
 import type { ProjectConfig } from "../config.ts";
 import { SiteSwitchError } from "../config-site.ts";
@@ -136,6 +141,18 @@ function reason(error: unknown, siteId: string | undefined): string {
   return String(error);
 }
 
+/**
+ * What a refusal leaves behind, for `importFailure` and `--revert`'s. `site_changed` comes after
+ * the archive's bodies and history snapshots landed, so its own message says what was not touched
+ * (the site's content), and the snapshot taken first holds the site as it was before that change.
+ */
+export function refusalTail(error: unknown, done: string, snapshotId: string | undefined) {
+  const changed = error instanceof SiteChangedError;
+  const head = changed ? "" : `; nothing was ${done}`;
+  const holds = changed ? "the site as it was before that change" : "the current graph";
+  return { head, saved: snapshotId ? `; snapshot ${snapshotId} taken first holds ${holds}` : "" };
+}
+
 /** Where a failure happened, for its message. */
 export interface ImportFailureContext {
   /** The file as the user named it. */
@@ -153,7 +170,8 @@ export interface ImportFailureContext {
 
 /**
  * Refusals that come before anything of the graph is written even once `importSite` runs: its
- * plan's conflict and invariants (`prepareImport`), and this module's own.
+ * plan's conflict and invariants (`prepareImport`), and this module's own. `site_changed` can come
+ * later, but leaves the site's content as it was (`refusalTail`).
  */
 function refusedBeforeWriting(error: unknown): boolean {
   return (
@@ -192,6 +210,6 @@ export function importFailure(error: unknown, at: ImportFailureContext): Error {
     );
   }
   const copied = at.mediaCopied > 0 ? `; ${copiedNote(at.mediaCopied, at.mediaDir)}` : "";
-  const saved = snap ? `; snapshot ${snap} taken first holds the current graph` : "";
-  return new Error(`${head}; nothing was imported${copied}${saved}`, { cause: error });
+  const tail = refusalTail(error, "imported", snap);
+  return new Error(`${head}${tail.head}${copied}${tail.saved}`, { cause: error });
 }

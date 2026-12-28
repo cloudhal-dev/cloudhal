@@ -11,6 +11,7 @@
   - §4's "the manifest says so" is the manifest's `bundle` (`cloudhal.site-bundle@1`, the graph only) together with the list `export` prints and the guide documents; `@1`'s closed key set gets no field of its own.
   - Invariant 4's forward migration applies once a contracts `schemaVersion` 2 exists; the demo archive can then serve as its `@1` test fixture.
   - The guide is [docs/guides/site-archives.md](../guides/site-archives.md).
+- Amendment (2026-12-28, RFC-0063 phase 1, #928): the node set is still one atomic batch, but its rows go in chunks of up to 1 MB, not one statement each, so the limit of 1000 statements no longer bounds a site at about a thousand nodes. The limit is now 50,000 nodes, refused before anything is written; `export` warns when it writes a larger archive. The batch also fails, with `site_changed` and the node ids, when any node of the site was edited, created or deleted since the import read it, `--replace` and `--revert` included. See invariant 6.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-10-21
 - Related:
   - #47 (found while building cloudhal.com: no way to keep or move a site's content without a deployment, so it was written as code).
@@ -105,7 +106,7 @@ cloudhal import --revert <snapshot-id> [--dry-run]     (amended 2026-10-26)
 3. Every file is verified against the manifest (SHA-256 and size), and every media file against its own name, before it is used. A missing or wrong file fails the import before any node is written (the bundle's `missing_media` rule).
 4. An archive written by a newer format or a newer contracts `schemaVersion` is refused with the CLI version needed. Older ones are read, and migrated forward if a later schema version requires it.
 5. Taken-down content stays taken down: the `purged` ledger travels and the import never restores those bytes.
-6. Import writes the graph in atomic batches (no interactive transactions, AGENTS.md rule 4), guarded like `importSite` today. A failure leaves the project as it was, and `--replace` can always be undone through its `before import` snapshot. *Amended 2026-10-26:* with `cloudhal import --revert <snapshot-id>` (§2), and a site id switch by writing the old `siteId` back (the old site is untouched); a failure after that snapshot was taken leaves it, holding the graph as it was, and the message names it.
+6. Import writes the graph in atomic batches (no interactive transactions, AGENTS.md rule 4), guarded like `importSite` today. A failure leaves the project as it was, and `--replace` can always be undone through its `before import` snapshot. *Amended 2026-10-26:* with `cloudhal import --revert <snapshot-id>` (§2), and a site id switch by writing the old `siteId` back (the old site is untouched); a failure after that snapshot was taken leaves it, holding the graph as it was, and the message names it. *Note 2026-12-28 (#928):* "guarded" now covers the content too. An edit another process makes between the `before import` snapshot and the write stops the import instead of being overwritten without a copy; bodies and snapshots already written stay, unreferenced by the working copy.
 7. Same content, same file: rows and files are written in a fixed order, with zero timestamps and fixed modes in the tar headers, so exporting an unchanged site twice gives identical bytes (good for git and for diffing). *Amended 2026-10-25:* identical bytes hold for the same Node/zlib build. gzip output differs between zlib builds (Homebrew's zlib and the Chromium zlib that official Node binaries ship compress the same input differently), and only a dependency or uncompressed output would avoid that. The tar stream inside the gzip, and so every SHA-256 in the manifest, is identical on every platform. A committed archive (step 5's demo) is regenerated on one pinned Node in CI, or compared through its decompressed tar.
 
 ### 4. What is not in an archive
@@ -161,7 +162,7 @@ The manifest says so, and `export` prints it. People and personal data never lea
 - **Studio "Download site archive":** the same route, from the browser.
 - **Signed archives:** for example with Sigstore, like the npm provenance releases carry, so templates can be verified.
 - **A `--dir` layout:** the same files, unpacked (Alternatives). *Added 2026-10-26.*
-- **Streaming graph rows, and imports larger than one batch:** today the rows are held in memory and the node set is one atomic batch of at most 1000 statements (rollout step 5 amendment). *Added 2026-10-26.*
+- **Streaming graph rows, and imports larger than one batch:** today the rows are held in memory and the node set is one atomic batch of at most 1000 statements (rollout step 5 amendment). *Added 2026-10-26.* *2026-12-28:* imports of more than about a thousand nodes work (up to 50,000, #928); the rows are still held in memory.
 
 ## Open questions (decided as recommended)
 

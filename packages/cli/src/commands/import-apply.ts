@@ -8,7 +8,9 @@
  *    unchanged gets none, so its nodes are checked again here: the plan can be minutes old (pass 2
  *    copies media), and nodes another process wrote since are refused, never replaced unsaved;
  * 2. `importSite`, keeping the bundle's published snapshot (`published: "source"`, as `cloudhal
- *    pull` does), its node set one atomic batch;
+ *    pull` does), its node set one atomic batch. It gets the nodes of the `before` snapshot (or of
+ *    the recheck) as its `base`: an edit another process made since is in no snapshot, so the
+ *    import is refused instead (`site_changed`, #928);
  * 3. an `after` snapshot of the result, so the latest snapshot (what `cloudhal build` renders for a
  *    site never published and `export --latest-only` keeps) is the imported graph, not the one it
  *    replaced. A run that stopped after the node batch took it next time: the nodes are then
@@ -80,13 +82,14 @@ function take(local: LocalStore, siteId: string, note: SnapshotNote): Promise<Sn
 /**
  * The `before` snapshot this write needs: a new one, the one a stopped run took (it still holds
  * the current graph), or, when the nodes are still the bundle's, the stopped run's (its `after`
- * is missing), else none. Nodes the plan found unchanged that differ now are refused.
+ * is missing), else none. Nodes the plan found unchanged that differ now are refused. `base`: the
+ * nodes the site was just seen to hold, when not the new snapshot's.
  */
 async function beforeOf(
   local: LocalStore,
   bundle: SiteBundle,
   options: ApplyImportOptions,
-): Promise<{ snapshot?: SnapshotV1; take: boolean }> {
+): Promise<{ snapshot?: SnapshotV1; take: boolean; base?: SiteBundle["nodes"] }> {
   const { bracket } = options;
   if (!bracket) return { take: false };
   const { siteId } = bundle;
@@ -100,7 +103,10 @@ async function beforeOf(
     throw new ImportRefusal(
       `site ${siteId} changed after it was planned (another process wrote it); run it again`,
     );
-  return stopped && !holdsCurrent ? { snapshot: stopped, take: false } : { take: false };
+  const base = bundle.nodes;
+  return stopped && !holdsCurrent
+    ? { snapshot: stopped, take: false, base }
+    : { take: false, base };
 }
 
 /**
@@ -131,6 +137,7 @@ export async function applyImport(
   if (before) options.onBefore?.(before);
   const result = await importSite(local, bundle, {
     mode: options.mode,
+    base: found.base ?? before?.nodes,
     // RFC-0045 §1: the local renderer reads reference and repeater fields (`openLocalStore`).
     fieldTypes: local.store.fieldTypes,
     // RFC-0051 §3: the local catalog; another theme's names are kept and reported.

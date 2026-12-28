@@ -43,11 +43,11 @@
  * Known limitations: the graph rows are held in memory (one bundle at a time, as for export); a
  * disk error while `importSite` writes can leave node bodies, snapshots or the media ledger
  * without the rest, as for `pull`: the message then says the import stopped partway, and running
- * it again completes it (and refreshes a search index left behind the live snapshot). As for
- * `pull --replace`, an edit another process makes between the `before` snapshot (or the recheck
- * of an unchanged site) and the node batch is replaced and not in that snapshot, and the archive's
- * nodes keep their revs: a Studio tab or agent still holding a node at the rev the archive gives
- * it saves over it without a conflict, so the summary counts those nodes and says to reload.
+ * it again completes it (and refreshes a search index left behind the live snapshot). An edit
+ * another process makes between the `before` snapshot (or the recheck of an unchanged site) and
+ * the node batch stops the import (`site_changed`, #928). The archive's nodes keep their revs: a
+ * Studio tab or agent still holding a node at the rev the archive gives it saves over it without a
+ * conflict, so the summary counts those nodes and says to reload. At most `MAX_IMPORT_NODES` nodes.
  */
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
