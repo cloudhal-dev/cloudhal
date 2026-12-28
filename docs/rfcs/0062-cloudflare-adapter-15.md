@@ -1,6 +1,6 @@
 # RFC-0062: Building with `@astrojs/cloudflare` 15 while Wrangler keeps deploying
 
-- Status: Proposed (2026-12-28). Nothing here is decided or built.
+- Status: phases 1–3 accepted (2026-12-28, by the coordinating agent session, under the authority the owner delegated to it on 2026-12-11). They change nothing for users. Phase 4 and open questions 2 and 3 are still proposed and wait for the owner. Nothing is built yet.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-28
 - Issue: #891
 - Related: ADR-0012 (Cloudflare deployment), RFC-0046 (release bundles, `deploy --release`), RFC-0047 / ADR-0047 (self-host on workerd), RFC-0049 (project ownership, `cloudhal upgrade`, `toolchain_skew`), RFC-0050 (platform kit).
@@ -191,6 +191,6 @@ Published bundles are never rebuilt.
 
 ## Open questions
 
-1. **Start phases 1–3 now, or wait for 2027-02-15?** Recommended: now. They change nothing for users, and they turn a forced move into a version bump.
+1. **Start phases 1–3 now, or wait for 2027-02-15?** Decided on 2026-12-28 (see Status): now. They change nothing for users, and they turn a forced move into a version bump.
 2. **How long does the CLI support adapter 14?** Recommended: at least two minor releases and 90 days after phase 4, whichever is later, and ending only with a release note and a clear `toolchain_skew` message. Until then both CI jobs run.
 3. **Do we plan a move to `cf` at all?** Recommended: not now. Open a separate RFC if Cloudflare gives Wrangler 4 an end date, or lets `cf` deploy a Worker that uses `migrations`.
