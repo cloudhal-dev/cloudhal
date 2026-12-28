@@ -14,6 +14,7 @@ import { nodeHash } from "../hash.ts";
 import { ID_PREFIX, newId } from "../ids.ts";
 import { settleListValues } from "../list-values/backfill.ts";
 import { planListState } from "../list-values/site-plan.ts";
+import { graphBatch } from "../node-marks.ts";
 import { type Cond, casUpdateStatement, OpBatch, runOpBatch } from "../node-sql.ts";
 import { referenceDefinitionOptions } from "../references/capability.ts";
 import { sharedUpdates } from "../references/localize.ts";
@@ -114,10 +115,8 @@ export async function writeSite(
       if (await writeWithPages(ctx, { site, next, guard, rewrites, lists })) return "written";
     } else {
       const s = await casUpdateStatement("site", next, site.rev, guard);
-      const sql = ctx.store.sql;
-      const r = lists.length
-        ? (await sql.batch([s, ...lists]))[0]
-        : await sql.run(s.sql, s.params ?? []);
+      const author = { actor: ctx.actor, at: next.updatedAt };
+      const [r] = await graphBatch(ctx.store.sql, [s, ...lists], author);
       if (r?.changes === 1) return "written";
     }
     rev = (await ctx.store.getSite(siteId))?.rev;
@@ -140,8 +139,9 @@ async function writeWithPages(
     lists: readonly SqlStatement[];
   },
 ): Promise<boolean> {
-  const batch = new OpBatch(newId(ID_PREFIX.operation), write.site.id, write.next.updatedAt);
-  await batch.update("site", write.site, write.next, write.guard);
+  const { site, next } = write;
+  const batch = new OpBatch(newId(ID_PREFIX.operation), site.id, next.updatedAt, ctx.actor);
+  await batch.update("site", site, next, write.guard);
   for (const p of write.rewrites) {
     assertValid("page", p.next);
     await batch.update("page", p.prev, p.next);

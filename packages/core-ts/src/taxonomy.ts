@@ -4,6 +4,7 @@
  * `op_guards` assertions (node-sql.ts). Worker-safe.
  */
 import {
+  type Actor,
   assertValid,
   type ContentEntry,
   type Page,
@@ -13,7 +14,7 @@ import {
   type Taxonomy,
   type Term,
 } from "@cloudhal/core-contracts";
-import type { SqlDriver, SqlStatement, SqlValue } from "@cloudhal/storage";
+import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
 import type { RefPlan } from "./assets.ts";
 import {
   ConflictError,
@@ -26,12 +27,12 @@ import { parseFilter, RESERVED_FIELDS, resolveFilter, toSql } from "./filter.ts"
 import { nodeHash } from "./hash.ts";
 import { ID_PREFIX } from "./ids.ts";
 import { foldName, humanizeSlug, type Resolution, resolveTermInputs, termName } from "./names.ts";
+import { type GraphStatement, graphCas, type NodeWrite } from "./node-marks.ts";
 import { listNodes } from "./node-pages.ts";
 import {
   and,
   type Cond,
-  casBatch,
-  casRun,
+  casDeleteStatement,
   casUpdateStatement,
   insertNodeStatement,
   OpBatch,
@@ -62,6 +63,7 @@ export interface StoreKernel {
   readonly sql: SqlDriver;
   stamp(): string;
   newId(prefix: string): string;
+  readonly actor: Actor | undefined; // who the store writes as (RFC-0059 A3)
   /**
    * RFC-0004: plans the asset references of a term write (term image, archive social images,
    * archive intros): canonical ImageRefs, the guard and the `asset_refs` rewrite.
@@ -267,9 +269,15 @@ export class TaxonomyEngine {
     return stored;
   }
 
-  async #runUnique(statement: SqlStatement, kind: string, key: string) {
+  /** One write with its anchored statements and marks (RFC-0059 A1), in one settled batch. */
+  async #cas(at: string, ...statements: GraphStatement[]): Promise<{ changes: number }> {
+    const [r] = await graphCas(this.#sql, statements, { actor: this.#k.actor, at });
+    return r ?? { changes: 0 };
+  }
+
+  async #runUnique(write: NodeWrite, kind: string, key: string, at: string) {
     try {
-      return await casRun(this.#sql, statement);
+      return await this.#cas(at, write);
     } catch (e) {
       if (isUniqueViolation(e)) throw new UniqueConstraintError(kind, key);
       throw e;
@@ -277,7 +285,7 @@ export class TaxonomyEngine {
   }
 
   #batch(siteId: string, ts: string): OpBatch {
-    return new OpBatch(this.#k.newId(ID_PREFIX.operation), siteId, ts);
+    return new OpBatch(this.#k.newId(ID_PREFIX.operation), siteId, ts, this.#k.actor);
   }
 
   // ───────────────────────────── taxonomies ─────────────────────────────
@@ -378,6 +386,7 @@ export class TaxonomyEngine {
       await insertNodeStatement("taxonomy", tax, ts, this.#archiveGuard(tax)),
       "taxonomy",
       tax.key,
+      ts,
     );
     if (r.changes !== 1)
       throw new InvariantError("path_conflict", `archive path ${tax.archive.basePath} is taken`);
@@ -804,8 +813,8 @@ export class TaxonomyEngine {
     const written = refs?.node ?? next;
     const statement = await casUpdateStatement("term", written, stored.rev, refs?.guard);
     const extra = refs?.statements(await nodeHash(written)) ?? [];
-    const [r] = await casBatch(this.#sql, [statement, ...extra]);
-    if (r?.changes !== 1) {
+    const r = await this.#cas(ts, statement, ...extra);
+    if (r.changes !== 1) {
       const rev = await this.#revOf(t.id);
       if (rev === stored.rev) await refs?.diagnose();
       throw new ConflictError("term", t.id, t.rev, rev);
@@ -897,7 +906,7 @@ export class TaxonomyEngine {
   }
 
   #checkSize(batch: OpBatch, plan?: RedirectPlan): void {
-    const statements = batch.writes + (plan?.writes ?? 0) + 8;
+    const statements = batch.writes + (plan?.writes ?? 0) + 10;
     if (statements > BATCH_STATEMENT_LIMIT)
       throw new InvariantError(
         "too_large",
@@ -1433,19 +1442,14 @@ export class TaxonomyEngine {
         `a redirect from ${next.from} cannot point to itself`,
       );
     assertNoLoop([...others, next], next.from, next.locale);
-    const res = await this.#sql.run(
-      ...stmt(await casUpdateStatement("redirect", next, stored.rev)),
-    );
+    const res = await this.#cas(ts, await casUpdateStatement("redirect", next, stored.rev));
     if (res.changes !== 1)
       throw new ConflictError("redirect", r.id, r.rev, await this.#revOf(r.id));
     return next;
   }
 
   async deleteRedirect(r: Redirect): Promise<void> {
-    const res = await this.#sql.run(
-      "DELETE FROM nodes WHERE id = ? AND rev = ? AND kind = 'redirect' AND site_id = ?",
-      [r.id, r.rev, r.siteId],
-    );
+    const res = await this.#cas(this.#k.stamp(), casDeleteStatement("redirect", r));
     if (res.changes !== 1)
       throw new ConflictError("redirect", r.id, r.rev, await this.#revOf(r.id));
   }
@@ -1707,8 +1711,4 @@ export class TaxonomyEngine {
       : undefined;
     return this.#list(siteId, "contentEntry", where);
   }
-}
-
-function stmt(s: SqlStatement): [string, readonly SqlValue[]] {
-  return [s.sql, s.params ?? []];
 }

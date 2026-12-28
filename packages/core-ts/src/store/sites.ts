@@ -3,7 +3,6 @@
 import { assertValid, type Site } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
 import { checkTimeZone, isTimeZone } from "../availability.ts";
-import { casBatch, casRun } from "../cas-settle.ts";
 import { type CollectionCount, type CollectionInfo, collectionRegistry } from "../collections.ts";
 import { ConflictError, InvariantError, isOpGuardViolation, NotFoundError } from "../errors.ts";
 import { stampNotices } from "../form-notices.ts";
@@ -13,6 +12,7 @@ import { ID_PREFIX } from "../ids.ts";
 import { settleListValues } from "../list-values/backfill.ts";
 import { planListState } from "../list-values/site-plan.ts";
 import { fillMissingSrc } from "../media/refs.ts";
+import { type GraphStatement, graphCas } from "../node-marks.ts";
 import { and, casUpdateStatement, hashIs, insertNodeStatement } from "../node-sql.ts";
 import { type Creatable, uniquenessKey } from "../nodes.ts";
 import { changedPermalinks } from "../permalinks.ts";
@@ -59,12 +59,12 @@ export class SiteEngine {
     const hash = await nodeHash(site);
     // RFC-0042 §4: a new site's listed collections are empty, so their list values are ready.
     const lists = await planListState(undefined, site);
-    await this.#ctx.runUnique(
-      await insertNodeStatement("site", site, ts),
-      "site",
-      uniquenessKey("site", site),
-      [...hostStatements(hosts, { siteId: site.id, hash }), ...lists.statements(hash, ts)],
-    );
+    await this.#ctx.runUnique(await insertNodeStatement("site", site, ts), {
+      kind: "site",
+      key: uniquenessKey("site", site),
+      extra: [...hostStatements(hosts, { siteId: site.id, hash }), ...lists.statements(hash, ts)],
+      author: { actor: this.#ctx.actor, at: ts },
+    });
     return site;
   }
 
@@ -169,7 +169,7 @@ export class SiteEngine {
       ...lists.statements(hash, written.updatedAt),
       ...(pointer?.statements(hashIs(site.id, hash)) ?? []),
     ];
-    const r = await this.#run(s, more);
+    const r = await this.#run([s, ...more], written.updatedAt);
     if (r.changes !== 1) {
       const rev = await this.#ctx.revOf(site.id);
       if (rev === site.rev) {
@@ -199,11 +199,11 @@ export class SiteEngine {
     return collectionRegistry(site, rows);
   }
 
-  /** The CAS alone, or with its anchored statements; a failed `op_guards` assertion is a miss. */
-  async #run(s: SqlStatement, more: SqlStatement[]): Promise<{ changes: number }> {
-    if (more.length === 0) return casRun(this.#ctx.sql, s);
+  /** The CAS with its anchored statements and marks; a failed `op_guards` assertion is a miss. */
+  async #run(statements: GraphStatement[], at: string): Promise<{ changes: number }> {
     try {
-      return (await casBatch(this.#ctx.sql, [s, ...more]))[0] ?? { changes: 0 };
+      const [r] = await graphCas(this.#ctx.sql, statements, { actor: this.#ctx.actor, at });
+      return r ?? { changes: 0 };
     } catch (e) {
       if (isOpGuardViolation(e)) return { changes: 0 };
       throw e;

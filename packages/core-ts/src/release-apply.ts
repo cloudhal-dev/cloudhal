@@ -40,12 +40,12 @@ import {
   SCHEDULER_ACTOR,
 } from "@cloudhal/schedules/engine";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
-import { casBatch } from "./cas-settle.ts";
 import { gcConflict } from "./errors.ts";
 import { nodeHash } from "./hash.ts";
 import { ID_PREFIX } from "./ids.ts";
 import { putNodeBody, readNodeJson } from "./node-bodies.ts";
-import { casUpdateStatement } from "./node-sql.ts";
+import { type GraphStatement, graphCas } from "./node-marks.ts";
+import { casUpdateStatement, hashIs } from "./node-sql.ts";
 import { releaseSnapshotStatements } from "./release-tree.ts";
 import { baseRefs, latestSnapshotId } from "./snapshot-tree-write.ts";
 
@@ -264,10 +264,7 @@ export async function publishRelease(
       };
     }
     const nextHash = await nodeHash(next);
-    const guard: SqlStatement = {
-      sql: "EXISTS (SELECT 1 FROM nodes WHERE id = ? AND hash = ?)",
-      params: [siteId, nextHash],
-    };
+    const guard = hashIs(siteId, nextHash);
     const outcome: ReleasePublishedOutcome = {
       kind: "published",
       runId: run.id,
@@ -277,7 +274,7 @@ export async function publishRelease(
       latenessSeconds: input.latenessSeconds,
       purge: input.purge,
     };
-    const statements: SqlStatement[] = [
+    const statements: GraphStatement[] = [
       // 1. The pointer flip: CAS on the site and on our lease (the run's and the release's).
       await casUpdateStatement("site", next, site.rev, {
         sql: "hash = ? AND EXISTS (SELECT 1 FROM schedule_runs WHERE id = ? AND lease_token = ?) AND EXISTS (SELECT 1 FROM releases WHERE id = ? AND lease_token = ? AND state = 'running')",
@@ -330,7 +327,8 @@ export async function publishRelease(
         ],
       },
     ];
-    const results = await casBatch(ctx.sql, statements).catch(gcConflict(siteId));
+    const author = { actor: snapshot.actor, at: ts };
+    const results = await graphCas(ctx.sql, statements, author).catch(gcConflict(siteId));
     if ((results[0]?.changes ?? 0) === 1)
       return {
         kind: "published",

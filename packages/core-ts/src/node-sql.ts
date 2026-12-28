@@ -1,17 +1,19 @@
 /**
  * SQL building blocks for node writes: kind-aware insert / CAS / delete statements, guards, and the
  * operation batch that ends in `op_guards` assertion rows (RFC-0002 §4.3). Internal to core-ts.
+ *
+ * Every write of a `nodes` row in the repository is built here, except an import's
+ * (`sync-nodes.ts`). The builders answer a `NodeWrite`, which only runs together with its mark
+ * (`node-marks.ts`: `graphRun`, `graphBatch`, `graphCas`, `runOpBatch`).
  */
+import type { Actor } from "@cloudhal/core-contracts";
 import {
   isTransientD1Error,
   type SqlDriver,
   type SqlStatement,
   type SqlValue,
 } from "@cloudhal/storage";
-import type { AimedStatement } from "./cas-settle.ts";
-
-export { casBatch, casRun } from "./cas-settle.ts";
-
+import type { WriteAim } from "./cas-settle.ts";
 import {
   ConflictError,
   InvariantError,
@@ -22,6 +24,7 @@ import {
   UniqueConstraintError,
 } from "./errors.ts";
 import { canonicalJson, nodeHash } from "./hash.ts";
+import { type GraphStatement, markBatch, NodeWrite } from "./node-marks.ts";
 import { type NodeKind, type NodeTypes, siteIdOf, uniquenessKey } from "./nodes.ts";
 
 export type Row = {
@@ -56,17 +59,20 @@ export function and(...conds: (Cond | undefined)[]): Cond | undefined {
   return { sql: cs.map((c) => `(${c.sql})`).join(" AND "), params: cs.flatMap((c) => c.params) };
 }
 
+const INSERT_COLUMNS =
+  "id, site_id, kind, key, rev, hash, body, created_at, updated_at, marked" as const;
+
 export async function insertNodeStatement<K extends NodeKind>(
   kind: K,
   node: NodeTypes[K],
   ts: string,
   guard?: Cond,
-): Promise<AimedStatement> {
+): Promise<NodeWrite> {
   const hash = await nodeHash(node);
-  const aim = { id: node.id, hash };
+  const siteId = siteIdOf(kind, node);
   const values = [
     node.id,
-    siteIdOf(kind, node),
+    siteId,
     kind,
     uniquenessKey(kind, node),
     node.rev,
@@ -74,19 +80,19 @@ export async function insertNodeStatement<K extends NodeKind>(
     canonicalJson(node),
     ts,
     ts,
+    hash,
   ];
-  if (!guard)
-    return {
-      sql: "INSERT INTO nodes (id, site_id, kind, key, rev, hash, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      params: values,
-      aim,
-    };
-  return {
-    sql: `INSERT INTO nodes (id, site_id, kind, key, rev, hash, body, created_at, updated_at)
-          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`,
-    params: [...values, ...guard.params],
-    aim,
-  };
+  const marks = values.map(() => "?").join(", ");
+  return NodeWrite.upsert({
+    siteId,
+    id: node.id,
+    hash,
+    statement: {
+      aim: { id: node.id, hash },
+      sql: `INSERT INTO nodes (${INSERT_COLUMNS}) ${guard ? `SELECT ${marks} WHERE ${guard.sql}` : `VALUES (${marks})`}`,
+      params: [...values, ...(guard?.params ?? [])],
+    },
+  });
 }
 
 /** Compare-and-swap on `expectedRev`, scoped by kind and site so a body can never land in another row. */
@@ -95,23 +101,40 @@ export async function casUpdateStatement<K extends NodeKind>(
   next: NodeTypes[K],
   expectedRev: number,
   guard?: Cond,
-): Promise<AimedStatement> {
+): Promise<NodeWrite> {
   const hash = await nodeHash(next);
+  const siteId = siteIdOf(kind, next);
+  return NodeWrite.upsert({
+    siteId,
+    id: next.id,
+    hash,
+    statement: {
+      aim: { id: next.id, hash, fromRev: expectedRev },
+      sql: `UPDATE nodes SET key = ?, rev = ?, hash = ?, marked = ?, body = ?, updated_at = ? WHERE id = ? AND rev = ? AND kind = ? AND site_id = ?${guard ? ` AND ${guard.sql}` : ""}`,
+      params: [
+        uniquenessKey(kind, next),
+        next.rev,
+        hash,
+        hash,
+        canonicalJson(next),
+        next.updatedAt,
+        next.id,
+        expectedRev,
+        kind,
+        siteId,
+        ...(guard?.params ?? []),
+      ],
+    },
+  });
+}
+
+/** The row a compare-and-swap delete names: this node, still at the revision the caller read. */
+function deleteWhere<K extends NodeKind>(kind: K, node: NodeTypes[K], guard?: Cond) {
+  const aim: WriteAim = { id: node.id, fromRev: node.rev };
   return {
-    aim: { id: next.id, hash, fromRev: expectedRev },
-    sql: `UPDATE nodes SET key = ?, rev = ?, hash = ?, body = ?, updated_at = ? WHERE id = ? AND rev = ? AND kind = ? AND site_id = ?${guard ? ` AND ${guard.sql}` : ""}`,
-    params: [
-      uniquenessKey(kind, next),
-      next.rev,
-      hash,
-      canonicalJson(next),
-      next.updatedAt,
-      next.id,
-      expectedRev,
-      kind,
-      siteIdOf(kind, next),
-      ...(guard?.params ?? []),
-    ],
+    aim,
+    where: `id = ? AND rev = ? AND kind = ? AND site_id = ?${guard ? ` AND ${guard.sql}` : ""}`,
+    params: [node.id, node.rev, kind, siteIdOf(kind, node), ...(guard?.params ?? [])],
   };
 }
 
@@ -119,12 +142,8 @@ export function casDeleteStatement<K extends NodeKind>(
   kind: K,
   node: NodeTypes[K],
   guard?: Cond,
-): AimedStatement {
-  return {
-    aim: { id: node.id, fromRev: node.rev },
-    sql: `DELETE FROM nodes WHERE id = ? AND rev = ? AND kind = ? AND site_id = ?${guard ? ` AND ${guard.sql}` : ""}`,
-    params: [node.id, node.rev, kind, siteIdOf(kind, node), ...(guard?.params ?? [])],
-  };
+): NodeWrite {
+  return NodeWrite.delete({ ...deleteWhere(kind, node, guard), asserted: undefined });
 }
 
 /** Pairs per assertion statement: one JSON parameter each, so this only bounds statement work. */
@@ -149,17 +168,20 @@ export class OpBatch {
   readonly opId: string;
   readonly siteId: string;
   readonly #ts: string;
-  readonly #statements: SqlStatement[] = [];
+  readonly #actor: Actor | undefined;
+  readonly #statements: GraphStatement[] = [];
   readonly #expect = new Map<string, string>();
   readonly #absent = new Set<string>();
   readonly #conds: Cond[] = [];
   readonly #planned: Planned[] = [];
   #anchor: Cond | undefined;
 
-  constructor(opId: string, siteId: string, ts: string) {
+  /** `actor`: who the marks of its writes name (undefined: the caller cannot say). */
+  constructor(opId: string, siteId: string, ts: string, actor: Actor | undefined) {
     this.opId = opId;
     this.siteId = siteId;
     this.#ts = ts;
+    this.#actor = actor;
   }
 
   get ts(): string {
@@ -216,17 +238,23 @@ export class OpBatch {
   }
 
   delete<K extends NodeKind>(kind: K, node: NodeTypes[K]): void {
-    this.#statements.push(casDeleteStatement(kind, node, this.#guard()));
+    this.#statements.push(
+      NodeWrite.delete({
+        ...deleteWhere(kind, node, this.#guard()),
+        asserted: { siteId: siteIdOf(kind, node), id: node.id },
+      }),
+    );
     this.#absent.add(node.id);
     this.#expect.delete(node.id);
     this.#planned.push({ kind, id: node.id, readRev: node.rev });
   }
 
   /**
-   * Statements that are not node writes (an index rewrite such as `asset_refs`, RFC-0004 §4.4),
-   * run in order after the writes planned so far. The caller anchors them on a new hash.
+   * Statements the assertions do not cover (an index rewrite such as `asset_refs`, RFC-0004 §4.4,
+   * or a translation's forward), run in order after the writes planned so far. The caller anchors
+   * them on a new hash; a node write among them is marked like the batch's own.
    */
-  append(...statements: SqlStatement[]): void {
+  append(...statements: GraphStatement[]): void {
     this.#statements.push(...statements);
   }
 
@@ -240,7 +268,13 @@ export class OpBatch {
     this.#conds.push(cond);
   }
 
+  /** The whole batch, marks included, as `runOpBatch` sends it. */
   statements(): SqlStatement[] {
+    return markBatch(this.unmarked(), { actor: this.#actor, at: this.#ts }).statements;
+  }
+
+  /** The batch without its marks, for a caller that adds it to one of its own (`graphCas`). */
+  unmarked(): GraphStatement[] {
     const asserts: Cond[] = [];
     const pairs = [...this.#expect].map(([id, hash]) => `${id}:${hash}`);
     for (let i = 0; i < pairs.length; i += ASSERT_CHUNK) {

@@ -48,6 +48,8 @@ export async function openLocalStore(
      * store first and attaches its rooms to a `LiveObserverSlot`).
      */
     live?: SiteGraphStoreOptions["live"] | undefined;
+    /** RFC-0059 A3: the author of the writes this process makes (`SiteGraphStore.as`). */
+    actor?: SiteGraphStoreOptions["actor"] | undefined;
   } = {},
 ): Promise<LocalStore> {
   const dir = path.resolve(dataDir);
@@ -76,6 +78,7 @@ export async function openLocalStore(
     ...(options.themeDesign ? { themeDesign: options.themeDesign } : {}),
     ...(options.onPublished ? { onPublished: options.onPublished } : {}),
     ...(options.live ? { live: options.live } : {}),
+    ...(options.actor ? { actor: options.actor } : {}),
   };
   const store = new SiteGraphStore(storeOptions);
   return { store, options: storeOptions, sql, blobs, dataDir: dir, close: () => sql.close() };

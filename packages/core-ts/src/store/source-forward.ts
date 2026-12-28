@@ -9,15 +9,15 @@
  * Translations held by a release, or in other sites (editions copy values), are left alone.
  */
 import { assertValid, type ContentEntry, type FieldDefinition } from "@cloudhal/core-contracts";
-import type { SqlStatement } from "@cloudhal/storage";
 import { fieldDefinitions, type SiteFields, sameJson } from "../fields/types.ts";
 import { nodeHash } from "../hash.ts";
 import { readHolds } from "../holds.ts";
+import type { NodeWrite } from "../node-marks.ts";
 import { casUpdateStatement, hashIs } from "../node-sql.ts";
 import type { StoreContext } from "./context.ts";
 
 /** Statements a write adds, built once the entry's new hash is known. */
-export type ForwardStatements = (hash: string) => Promise<SqlStatement[]>;
+export type ForwardStatements = (hash: string) => Promise<NodeWrite[]>;
 
 const NONE: ForwardStatements = async () => [];
 
@@ -85,7 +85,7 @@ export async function planSourceForward(
   );
   const free = translations.filter((t) => !held.has(t.id));
   return async (hash) => {
-    const out: SqlStatement[] = [];
+    const out: NodeWrite[] = [];
     for (const t of free) {
       const next = forwardedSource(t, { rev: entry.rev, hash }, ts);
       assertValid("content-entry", next);

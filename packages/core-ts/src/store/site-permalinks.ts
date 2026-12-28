@@ -5,9 +5,9 @@
  * writes live here too. Worker-safe.
  */
 import type { Page, Site } from "@cloudhal/core-contracts";
-import type { SqlStatement } from "@cloudhal/storage";
 import { InvariantError } from "../errors.ts";
 import { ID_PREFIX } from "../ids.ts";
+import type { GraphStatement } from "../node-marks.ts";
 import { and, type Cond, hashIs, OpBatch } from "../node-sql.ts";
 import {
   collectionPrefixes,
@@ -29,7 +29,7 @@ export interface PermalinkPlan {
   /** Race guard on the site CAS: the new prefixes are still free when the batch runs. */
   readonly guard: Cond | undefined;
   /** Redirect writes plus their `op_guards` assertions, anchored on the site's new hash. */
-  statements(hash: string): Promise<SqlStatement[]>;
+  statements(hash: string): Promise<GraphStatement[]>;
   /** After a failed CAS at the same rev: the `path_conflict` that explains it, if any. */
   diagnose(): Promise<void>;
 }
@@ -69,10 +69,11 @@ export async function planPermalinks(
     ),
     async statements(hash) {
       if (plan.writes === 0) return [];
-      const ops = new OpBatch(ctx.newId(ID_PREFIX.operation), next.id, next.updatedAt);
+      const id = ctx.newId(ID_PREFIX.operation);
+      const ops = new OpBatch(id, next.id, next.updatedAt, ctx.actor);
       ops.anchorOn(hashIs(next.id, hash));
       await plan.emit(ops);
-      return ops.statements();
+      return ops.unmarked(); // the site update marks them with its own
     },
     diagnose: () => checkPermalinks(ctx, next, changes),
   };

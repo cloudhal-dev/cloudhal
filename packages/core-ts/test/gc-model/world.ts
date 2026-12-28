@@ -15,6 +15,7 @@ import { prng } from "../../src/body-doc/gates/edits.ts";
 import { ReleaseService } from "../../src/releases.ts";
 import { SiteGraphStore } from "../../src/store.ts";
 import type { SiteBundle } from "../../src/sync.ts";
+import { watchMarks } from "../marks-oracle.ts";
 
 export const SECOND = 1000;
 export const MINUTE = 60 * SECOND;
@@ -289,7 +290,10 @@ export class World {
 
   async addPair(name: string): Promise<Pair> {
     const pair = new Pair(this, name, {
-      sql: await BetterSqlite3Driver.open(":memory:"),
+      // Every batch of the model keeps the dirty set's invariant 1 (#941), below the mutants.
+      sql: watchMarks(await BetterSqlite3Driver.open(":memory:"), (v) =>
+        this.failures.push(`unmarked: ${v}`),
+      ),
       blobs: new MemoryBlobStore(),
     });
     await pair.store.init();

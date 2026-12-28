@@ -126,6 +126,9 @@ const stored = (sql: SqlDriver, siteId: string) =>
     [siteId],
   );
 
+/** How a read that takes the bodies with the refs begins. */
+const WHOLE = "SELECT id, kind, rev, hash, body, ";
+
 describe("whole-site reads come in pages (#907)", () => {
   it("lists every node once, in creation order, across pages and equal times", async () => {
     const { sql, site } = await siteWith(20);
@@ -190,9 +193,9 @@ describe("whole-site reads come in pages (#907)", () => {
     expect(edited).toBe(true);
     // Then the page and the site again, not every body.
     expect(sql.bodies.at(-1)).toBeLessThanOrEqual(3);
-    expect(
-      sql.statements.some((q) => q.startsWith("SELECT *, ") && q.endsWith("ORDER BY id")),
-    ).toBe(false);
+    expect(sql.statements.some((q) => q.startsWith(WHOLE) && q.endsWith("ORDER BY id"))).toBe(
+      false,
+    );
     const rows = await stored(sql, site.id);
     expect(snap.nodes.map((r) => [r.id, r.hash])).toEqual(rows.map((r) => [r.id, r.hash]));
     const raced = rows.find((r) => r.id === page.id);
@@ -210,7 +213,7 @@ describe("whole-site reads come in pages (#907)", () => {
     let reads = 0;
     sql.reset();
     sql.after = async (q) => {
-      const refs = q.startsWith("SELECT id, kind, rev, hash, ");
+      const refs = q.startsWith("SELECT id, kind, rev, hash, ") && !q.startsWith(WHOLE);
       if (!refs && !q.startsWith("SELECT id, hash, body FROM nodes")) return;
       if (refs) reads++;
       page = await store.updatePage({ ...page, title: `Raced ${++n}` });
@@ -218,7 +221,7 @@ describe("whole-site reads come in pages (#907)", () => {
     const snap = await store.createSnapshot(site.id, { actor: ACTOR, reason: "publish" });
     sql.after = undefined;
     expect(reads).toBe(5);
-    const last = sql.statements.filter((q) => q.startsWith("SELECT *, ")).at(-1);
+    const last = sql.statements.filter((q) => q.startsWith(WHOLE)).at(-1);
     expect(last?.endsWith("ORDER BY id")).toBe(true);
     const rows = await stored(sql, site.id);
     expect(snap.nodes.map((r) => [r.id, r.hash])).toEqual(rows.map((r) => [r.id, r.hash]));

@@ -128,10 +128,12 @@ export interface Raced {
 /**
  * Puts the row of `id` back as it is now, whatever the mover makes of it: no public writer brings
  * back a version nothing names. The mover's version is named by nothing either, so its rev is free.
+ * It comes back as an older build would write it, without a mark (RFC-0059, amendment A7).
  */
 async function keepRow(p: Pair, id: string): Promise<() => Promise<unknown>> {
   type Row = Record<string, string | number | null>;
   const row = (await p.raw.sql.get<Row>("SELECT * FROM nodes WHERE id = ?", [id])) ?? {};
+  row.marked = null;
   const set = Object.keys(row).map((column) => `${column} = ?`);
   return () =>
     p.raw.sql.run(`UPDATE nodes SET ${set.join(", ")} WHERE id = ?`, [...Object.values(row), id]);

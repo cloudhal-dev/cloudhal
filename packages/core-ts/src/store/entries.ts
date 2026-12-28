@@ -1,7 +1,6 @@
 /** Content entry writes: corrections, the block index, gates, terms, assets and path changes. */
 import { assertValid, type ContentEntry } from "@cloudhal/core-contracts";
 import { indexMarkdown, keptIndex, withoutIndex } from "../body-index.ts";
-import { casBatch } from "../cas-settle.ts";
 import { prepareCorrections } from "../corrections.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
 import { fieldDefinitions } from "../fields/types.ts";
@@ -10,7 +9,15 @@ import { assertUnlocked } from "../holds.ts";
 import { ID_PREFIX } from "../ids.ts";
 import { planListValues, planListValuesDelete } from "../list-values/write-plan.ts";
 import { fillMissingSrc } from "../media/refs.ts";
-import { and, casUpdateStatement, insertNodeStatement, OpBatch, runOpBatch } from "../node-sql.ts";
+import { type GraphStatement, graphCas } from "../node-marks.ts";
+import {
+  and,
+  casDeleteStatement,
+  casUpdateStatement,
+  insertNodeStatement,
+  OpBatch,
+  runOpBatch,
+} from "../node-sql.ts";
 import { uniquenessKey } from "../nodes.ts";
 import { entryPath } from "../permalinks.ts";
 import { loadConversionEntries } from "../references/conversion-load.ts";
@@ -126,14 +133,16 @@ export class EntryEngine {
     const forward = await planSourceForward(this.#ctx, site, { stored, entry, ts });
     // RFC-0042 §4: list values before source-forward, which changes the translations' hashes.
     const lists = await planListValues(this.#ctx.sql, site, { stored, entry, at: ts });
-    const own = [
+    const extra: GraphStatement[] = [
       ...refs.statements(hash),
       ...fields.statements(hash),
       ...integrity.statements(hash),
       ...lists(hash),
+      ...(await forward(hash)),
+      ...(options.anchored?.(hash) ?? []),
     ];
-    const extra = [...own, ...(await forward(hash)), ...(options.anchored?.(hash) ?? [])];
     const key = uniquenessKey("contentEntry", entry);
+    const actor = this.#ctx.actor ?? options.writer?.actor;
     const sameLocale = stored?.locale === entry.locale;
     const plan = await this.#ctx.tax.planPathChange(site, ts, {
       locale: entry.locale,
@@ -145,25 +154,30 @@ export class EntryEngine {
       newPath: entryPath(site, entry),
       source: { kind: "contentEntry", id: entry.id },
     });
+    /** The refusal a guard of the write stands for. */
+    const diagnose = async () => {
+      await this.#ctx.tax.diagnoseEntry(entry);
+      await refs.diagnose();
+      await fields.diagnose();
+      await integrity.diagnose(entry);
+      await opening?.diagnose();
+    };
     if (newTerms.length === 0 && !plan) {
       const statement = stored
         ? await casUpdateStatement("contentEntry", entry, stored.rev, guard)
         : await insertNodeStatement("contentEntry", entry, ts, guard);
-      const r = await this.#ctx.runUnique(statement, "contentEntry", key, extra);
+      const author = { actor, at: ts };
+      const r = await this.#ctx.runUnique(statement, { kind: "contentEntry", key, extra, author });
       if (r.changes !== 1) {
         const rev = await this.#ctx.revOf(entry.id);
         if (stored && rev !== stored.rev)
           throw new ConflictError("contentEntry", entry.id, stored.rev, rev);
-        await this.#ctx.tax.diagnoseEntry(entry);
-        await refs.diagnose();
-        await fields.diagnose();
-        await integrity.diagnose(entry);
-        await opening?.diagnose();
+        await diagnose();
         throw new ConflictError("contentEntry", entry.id, stored?.rev ?? 0, rev);
       }
       return entry;
     }
-    const batch = new OpBatch(this.#ctx.newId(ID_PREFIX.operation), site.id, ts);
+    const batch = new OpBatch(this.#ctx.newId(ID_PREFIX.operation), site.id, ts, actor);
     for (const term of newTerms)
       await batch.insert("term", term, this.#ctx.tax.termSlugGuard(term));
     if (stored) await batch.update("contentEntry", stored, entry, guard);
@@ -173,13 +187,7 @@ export class EntryEngine {
     await runOpBatch(this.#ctx.sql, batch, {
       uniqueKind: "contentEntry",
       uniqueKey: key,
-      diagnose: async () => {
-        await this.#ctx.tax.diagnoseEntry(entry);
-        await refs.diagnose();
-        await fields.diagnose();
-        await integrity.diagnose(entry);
-        await opening?.diagnose();
-      },
+      diagnose,
     });
     return entry;
   }
@@ -223,18 +231,18 @@ export class EntryEngine {
     const site = await this.#ctx.graph.getSite(entry.siteId);
     const leave = site ? await planLeave(this.#ctx.sql, site, { stored: entry }) : undefined;
     if (options.dryRun) return;
-    const lists = await planListValuesDelete(this.#ctx.sql, site, entry, this.#ctx.stamp());
-    const guard = leave ? ` AND ${leave.guard.sql}` : "";
-    const [r] = await casBatch(this.#ctx.sql, [
-      {
-        sql: `DELETE FROM nodes WHERE id = ? AND rev = ? AND kind = 'contentEntry' AND site_id = ?${guard}`,
-        params: [entry.id, entry.rev, entry.siteId, ...(leave?.guard.params ?? [])],
-        aim: { id: entry.id, fromRev: entry.rev },
-      },
-      this.#ctx.assets.dropRefsStatement(entry.id),
-      dropEntryRefsStatement(entry.id),
-      ...lists,
-    ]);
+    const at = this.#ctx.stamp();
+    const lists = await planListValuesDelete(this.#ctx.sql, site, entry, at);
+    const [r] = await graphCas(
+      this.#ctx.sql,
+      [
+        casDeleteStatement("contentEntry", entry, leave?.guard),
+        this.#ctx.assets.dropRefsStatement(entry.id),
+        dropEntryRefsStatement(entry.id),
+        ...lists,
+      ],
+      { actor: this.#ctx.actor, at },
+    );
     if (r?.changes !== 1) {
       const rev = await this.#ctx.revOf(entry.id);
       if (rev === entry.rev) await leave?.diagnose();

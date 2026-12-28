@@ -25,6 +25,7 @@ import {
   type StoragePair,
 } from "./sync-bundle.ts";
 import { assertNodeBody } from "./sync-checks.ts";
+import { NODE_COLUMNS } from "./sync-nodes.ts";
 import { stableJson } from "./sync-published.ts";
 
 /** The site's takedowns in the media ledger, by content (what a bundle's `purged` holds). */
@@ -107,9 +108,9 @@ export async function restoreBundle(
 ): Promise<SiteBundleV1> {
   const { siteId } = snapshot;
   const current = new Map(
-    (await from.sql.all<NodeRow>("SELECT * FROM nodes WHERE site_id = ?", [siteId])).map(
-      (r) => [r.id, r] as const,
-    ),
+    (
+      await from.sql.all<NodeRow>(`SELECT ${NODE_COLUMNS} FROM nodes WHERE site_id = ?`, [siteId])
+    ).map((r) => [r.id, r] as const),
   );
   const decoder = new TextDecoder();
   const refs = [...snapshot.nodes].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

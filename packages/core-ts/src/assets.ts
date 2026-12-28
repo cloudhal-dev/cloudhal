@@ -27,6 +27,7 @@ import {
 import { ConflictError, InvariantError, isUniqueViolation, NotFoundError } from "./errors.ts";
 import { canonicalJson } from "./hash.ts";
 import { ID_PREFIX } from "./ids.ts";
+import { type AssetKernel, IMMUTABLE_FIELDS } from "./media/asset-kernel.ts";
 import { RASTER_TYPES } from "./media/image.ts";
 import { type InspectOptions, inspectUpload } from "./media/ingest.ts";
 import { type AssetRefUse, assetRefsOf, canonicalImageRefs } from "./media/refs.ts";
@@ -48,7 +49,14 @@ import {
 import { checkAssetKinds } from "./media/surface-refs.ts";
 import { assetKindFor, MEDIA_LIMITS, MEDIA_TYPES, mediaPrefix } from "./media/types.ts";
 import { collectMediaGarbage, type GcResult, type MediaGcOptions } from "./media-gc.ts";
-import { type Cond, casUpdateStatement, insertNodeStatement, parseRows } from "./node-sql.ts";
+import { type GraphStatement, graphBatch, graphRun, type NodeWrite } from "./node-marks.ts";
+import {
+  type Cond,
+  casDeleteStatement,
+  casUpdateStatement,
+  insertNodeStatement,
+  parseRows,
+} from "./node-sql.ts";
 import type { Creatable } from "./nodes.ts";
 
 export { type AssetFields, type GcResult, mediaBlobKey };
@@ -213,31 +221,6 @@ export function checkAssetRules(a: Asset): void {
     );
 }
 
-const IMMUTABLE = [
-  "siteId",
-  "sha256",
-  "originalSha256",
-  "bytes",
-  "mediaType",
-  "kind",
-  "storage",
-  "source",
-  "uploadedBy",
-  "status",
-  "createdAt",
-] as const;
-
-export interface AssetKernel {
-  readonly sql: SqlDriver;
-  readonly blobs: BlobStore;
-  stamp(): string;
-  newId(prefix: string): string;
-  /** Stored bytes per site; 0 = unlimited. */
-  readonly quotaBytes: number;
-  readonly onMediaPurged?: ((siteId: string, assetIds: string[]) => Promise<void>) | undefined;
-  readonly onHookError: (error: unknown) => void;
-}
-
 export class AssetEngine {
   readonly #k: AssetKernel;
 
@@ -247,6 +230,10 @@ export class AssetEngine {
 
   get #sql(): SqlDriver {
     return this.#k.sql;
+  }
+
+  #run(write: NodeWrite, at: string) {
+    return graphRun(this.#sql, write, { actor: this.#k.actor, at });
   }
 
   // ───────────────────────────── reads ─────────────────────────────
@@ -618,7 +605,7 @@ export class AssetEngine {
     const statement = await insertNodeStatement("asset", asset, ts, guard);
     let changes: number;
     try {
-      changes = (await this.#sql.run(statement.sql, statement.params ?? [])).changes;
+      changes = (await this.#run(statement, ts)).changes;
     } catch (e) {
       if (!isUniqueViolation(e)) throw e;
       changes = 0;
@@ -645,7 +632,7 @@ export class AssetEngine {
   /** Editable fields only (invariant 5); CAS on `rev`. */
   async updateAsset(a: Asset): Promise<Asset> {
     const stored = await this.#fresh(a);
-    for (const f of IMMUTABLE)
+    for (const f of IMMUTABLE_FIELDS)
       if (canonicalJson(a[f] ?? null) !== canonicalJson(stored[f] ?? null))
         throw new InvariantError(
           "immutable_field",
@@ -692,10 +679,11 @@ export class AssetEngine {
    * The bytes stay while a snapshot references them; garbage collection takes the rest later.
    */
   async deleteAsset(a: Asset): Promise<void> {
-    const r = await this.#sql.run(
-      "DELETE FROM nodes WHERE id = ? AND rev = ? AND kind = 'asset' AND site_id = ? AND NOT EXISTS (SELECT 1 FROM asset_refs WHERE site_id = ? AND asset_id = ?)",
-      [a.id, a.rev, a.siteId, a.siteId, a.id],
-    );
+    const unused: Cond = {
+      sql: "NOT EXISTS (SELECT 1 FROM asset_refs WHERE site_id = ? AND asset_id = ?)",
+      params: [a.siteId, a.id],
+    };
+    const r = await this.#run(casDeleteStatement("asset", a, unused), this.#k.stamp());
     if (r.changes === 1) return;
     const usage = (await this.assetUsage(a.siteId, [a.id])).get(a.id);
     if (usage && usage.total > 0)
@@ -740,7 +728,7 @@ export class AssetEngine {
     const s = await casUpdateStatement("asset", next, stored.rev);
     let changes: number;
     try {
-      changes = (await this.#sql.run(s.sql, s.params ?? [])).changes;
+      changes = (await this.#run(s, next.updatedAt)).changes;
     } catch (e) {
       if (isUniqueViolation(e))
         throw new InvariantError("invalid_asset", "another asset of this site has this content");
@@ -913,7 +901,7 @@ export class AssetEngine {
     const key = mediaBlobKey(siteId, sha256);
     const ts = this.#k.stamp();
     const asset = await this.getAssetBySha256(siteId, sha256);
-    const statements: SqlStatement[] = [
+    const statements: GraphStatement[] = [
       {
         sql: `INSERT INTO media_blobs (site_id, sha256, bytes, media_type, state, purge_reason, purge_legal, purged_by, purged_at, created_at, updated_at)
               VALUES (?, ?, ?, ?, 'purged', ?, ?, ?, ?, ?, ?)
@@ -939,7 +927,7 @@ export class AssetEngine {
       retired = canonicalAsset({ ...asset, status: "retired", rev: asset.rev + 1, updatedAt: ts });
       statements.push(await casUpdateStatement("asset", retired, asset.rev));
     }
-    await this.#sql.batch(statements);
+    await graphBatch(this.#sql, statements, { actor: by, at: ts });
     await this.#k.blobs.delete(key);
     const ids = asset ? [asset.id] : [];
     if (ids.length && this.#k.onMediaPurged) {

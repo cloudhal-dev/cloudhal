@@ -14,11 +14,11 @@
     "packages/comments/src/pipeline.ts": 898,
     "packages/comments/src/sql/store.ts": 2108,
     "packages/comments/src/testing.ts": 1665,
-    "packages/core-ts/src/assets.ts": 1141,
+    "packages/core-ts/src/assets.ts": 1129,
     "packages/core-ts/src/automations.ts": 1000,
     "packages/core-ts/src/menu.ts": 928,
     "packages/core-ts/src/releases.ts": 828,
-    "packages/core-ts/src/store.ts": 1186,
+    "packages/core-ts/src/store.ts": 1181,
     "packages/core-ts/src/surface-interop.ts": 1192,
     "packages/core-ts/src/taxonomy.ts": 1714,
     "packages/mcp-server/src/menu-tools.ts": 1058,
@@ -396,7 +396,7 @@
       "lines": 204
     },
     "packages/core-ts/src/release-apply.ts::publishRelease": {
-      "lines": 187
+      "lines": 185
     },
     "packages/core-ts/src/surface-interop.ts::fromA2ui": {
       "lines": 344
