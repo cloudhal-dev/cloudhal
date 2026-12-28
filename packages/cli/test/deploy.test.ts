@@ -3,6 +3,7 @@
  * (bundles both Workers, no account needed); the full flow uses a recording wrangler stand-in and
  * an in-process admin API so ordering, idempotency and the first-deploy push are checked.
  */
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -207,8 +208,13 @@ describe("cloudhal deploy", () => {
       "MCP_STATE_KEY",
     ]);
     for (const v of Object.values(secrets)) expect(v.length).toBeGreaterThanOrEqual(32);
-    // stable across runs
+    // stable across runs, and an earlier build's modules do not stay in the output (#936)
+    const stale = ["out/site/chunks/old_abc.mjs", "out/admin/old.js"].map((f) =>
+      path.join(deployDir, f),
+    );
+    for (const file of stale) await writeFile(file, "export {};\n");
     await deploy({ projectDir, studioDir, dryRun: true });
+    expect(stale.filter((file) => existsSync(file))).toEqual([]);
     expect(JSON.parse(await readFile(secretsFile, "utf8"))).toEqual(secrets);
 
     // RFC-0008: the scheduler keeps its trigger whatever analytics and comments say. Wrangler

@@ -19,6 +19,7 @@ import { readProjectConfig } from "../../config.ts";
 import { listSites } from "../site.ts";
 import { pushSite, setPrimaryDomain } from "../sync.ts";
 import type { DeployContext } from "./context.ts";
+import { bundleOnly } from "./dry-run.ts";
 import { auditCatalog } from "./finish.ts";
 import type { DeployOptions, DeployResult } from "./options.ts";
 import { analyticsAndComments, buildSite, deploySettings, loadDeploy } from "./prepare.ts";
@@ -87,11 +88,7 @@ export async function deployAttached(options: DeployOptions): Promise<DeployResu
     comments: { available: comments.available },
   };
   if (options.dryRun) {
-    await must(
-      ctx.run,
-      ["deploy", "--dry-run", "--outdir", path.join(ctx.dir, "out/site")],
-      options.projectDir,
-    );
+    await bundleOnly(ctx, "site", { cwd: options.projectDir });
     log("dry run complete: the site Worker's bundle is in .cloudhal/deploy/out");
     return { dryRun: true, ...result };
   }

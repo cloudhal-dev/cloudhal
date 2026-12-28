@@ -51,13 +51,12 @@
  * provisioning, deployment and push — no Cloudflare account needed.
  */
 
-import path from "node:path";
 import { loadBlockRegistry } from "../blocks.ts";
 import { prepareAdminWorker } from "../cloudflare/admin.ts";
 import type { SchedulerTicker } from "../cloudflare/config.ts";
-import { must } from "../cloudflare/wrangler.ts";
 import { readProjectConfig } from "../config.ts";
 import { deployAttached } from "./deploy/attach.ts";
+import { bundleOnly } from "./deploy/dry-run.ts";
 import { deploySecrets, finishDeploy } from "./deploy/finish.ts";
 import type { DeployOptions, DeployResult } from "./deploy/options.ts";
 import {
@@ -155,16 +154,8 @@ export async function deploy(options: DeployOptions): Promise<DeployResult> {
   const admin = await prepareAdmin(settings.scheduler);
 
   if (options.dryRun) {
-    await must(
-      ctx.run,
-      ["deploy", "--dry-run", "--outdir", path.join(ctx.dir, "out/site")],
-      options.projectDir,
-    );
-    await must(
-      ctx.run,
-      ["deploy", "-c", admin.configPath, "--dry-run", "--outdir", path.join(ctx.dir, "out/admin")],
-      admin.dir,
-    );
+    await bundleOnly(ctx, "site", { cwd: options.projectDir });
+    await bundleOnly(ctx, "admin", { cwd: admin.dir, configPath: admin.configPath });
     log("dry run complete: bundles in .cloudhal/deploy/out");
     return {
       dryRun: true,
