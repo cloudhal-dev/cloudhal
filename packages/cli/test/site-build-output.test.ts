@@ -1,7 +1,8 @@
 /**
  * RFC-0062 phase 1: `buildSiteWorker` describes what this build wrote, for both layouts of
- * `@astrojs/cloudflare`. A stand-in `astro build` writes small fixtures; the real adapter 14 build
- * runs in the `cloudflare*.test.ts` files. The adapter 15 files follow `writeWorkerConfig` and
+ * `@astrojs/cloudflare`. A stand-in `astro build` writes small fixtures; the real builds
+ * run in the `cloudflare*.test.ts` files, and what happens around an adapter 15 build in
+ * `site-build-config.test.ts`: here no adapter is installed, so only the reading is tested. The adapter 15 files follow `writeWorkerConfig` and
  * `writeRootConfig` of `@cloudflare/build-output-utils` 1.0.5.
  */
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -9,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildSiteWorker } from "../src/cloudflare/build.ts";
-import { SiteBuildError, wranglerConfigOf } from "../src/cloudflare/build-output.ts";
+import { SiteBuildError } from "../src/cloudflare/build-output.ts";
 
 type Files = Record<string, unknown>;
 
@@ -105,7 +106,6 @@ describe("buildSiteWorker's description of the build (RFC-0062 phase 1)", () => 
       mainModule: "entry.mjs",
       assetsDir: path.join(dir, "dist/client"),
     });
-    expect(wranglerConfigOf(b)).toBe(b.configPath);
   });
 
   it("adapter 14: other names and places come from the files, not from constants", async () => {
@@ -120,7 +120,7 @@ describe("buildSiteWorker's description of the build (RFC-0062 phase 1)", () => 
     expect(b.assetsDir).toBeUndefined();
   });
 
-  it("adapter 15: the default Worker's config, bundle and assets; Wrangler cannot deploy it", async () => {
+  it("adapter 15: the default Worker's config, bundle and assets", async () => {
     const b = await build(adapter15());
     expect(b).toEqual({
       layout: "build-output-v1",
@@ -128,10 +128,34 @@ describe("buildSiteWorker's description of the build (RFC-0062 phase 1)", () => 
       moduleDir: path.join(dir, WORKER, "bundle"),
       mainModule: "index.mjs",
       assetsDir: path.join(dir, WORKER, "assets"),
+      modulesByType: { esm: ["index.mjs"] },
     });
-    expect(() => wranglerConfigOf(b)).toThrow(/built with @astrojs\/cloudflare 15.*cf migrate/);
     const bare = await build(without(adapter15(), `${WORKER}/assets/favicon.svg`));
     expect(bare.assetsDir).toBeUndefined();
+  });
+
+  it("adapter 15: the modules come from bundle/, the manifest adds the ones with another type", async () => {
+    const modules = { "x/font.bin": { type: "data" }, "x/y.wasm": { type: "wasm" } };
+    const extra = {
+      [`${WORKER}/worker.config.json`]: { manifest: { ...manifest, modules } },
+      [`${WORKER}/bundle/index.mjs.map`]: "{}",
+      [`${WORKER}/bundle/chunks/a_1.mjs`]: "",
+      [`${WORKER}/bundle/chunks/b.js`]: "",
+      [`${WORKER}/bundle/x/font.bin`]: "f",
+      [`${WORKER}/bundle/x/y.wasm`]: "w",
+      [`${WORKER}/bundle/LICENSE.txt`]: "not a module: nothing lists it",
+    };
+    expect((await build(adapter15(extra))).modulesByType).toEqual({
+      esm: ["chunks/a_1.mjs", "chunks/b.js", "index.mjs"],
+      data: ["x/font.bin"],
+      wasm: ["x/y.wasm"],
+    });
+    // a complete manifest is the whole list
+    const complete = { type: "complete", mainModule: "index.mjs" };
+    const all = { "index.mjs": { type: "esm" }, "index.mjs.map": { type: "sourcemap" } };
+    const config = { manifest: { ...complete, modules: all } };
+    const b = await build(adapter15({ ...extra, [`${WORKER}/worker.config.json`]: config }));
+    expect(b.modulesByType).toEqual({ esm: ["index.mjs"] });
   });
 
   describe("leftovers of the other adapter", () => {
@@ -198,7 +222,7 @@ describe("buildSiteWorker's description of the build (RFC-0062 phase 1)", () => 
     [
       "14: no main module on disk",
       without(adapter14(), "dist/server/entry.mjs"),
-      /main module "entry\.mjs", which is not a file/,
+      /module "entry\.mjs", which is not a file/,
     ],
     ["15: no worker.config.json", without(adapter15(), worker), /config\.json does not exist/],
     ["15: no manifest", adapter15({ [worker]: { name: "s" } }), /"manifest", found nothing/],
@@ -211,6 +235,32 @@ describe("buildSiteWorker's description of the build (RFC-0062 phase 1)", () => 
       "15: a main module outside the bundle",
       adapter15({ [worker]: { manifest: { ...manifest, mainModule: "../worker.config.json" } } }),
       /which is not a file in .*bundle/,
+    ],
+    [
+      "15: a module type Wrangler has no rule for",
+      adapter15({
+        [worker]: { manifest: { ...manifest, modules: { "index.mjs": { type: "python" } } } },
+      }),
+      /"index\.mjs" with the type "python", which this CLI cannot deploy \(it knows esm, cjs, wasm/,
+    ],
+    [
+      "15: a listed module that is not there",
+      adapter15({
+        [worker]: { manifest: { ...manifest, modules: { "a.wasm": { type: "wasm" } } } },
+      }),
+      /module "a\.wasm", which is not a file/,
+    ],
+    [
+      "15: a main module that is not an ES module",
+      adapter15({
+        [worker]: { manifest: { ...manifest, modules: { "index.mjs": { type: "text" } } } },
+      }),
+      /"index\.mjs", which is not an ES module/,
+    ],
+    [
+      "15: a module name that is a glob",
+      adapter15({ [`${WORKER}/bundle/chunks/[slug].mjs`]: "" }),
+      /"chunks\/\[slug\]\.mjs", whose name Wrangler would read as a pattern/,
     ],
   ])("refuses a missing or wrong field: %s", async (_name, files, message) => {
     expect(await refusal(files)).toMatch(message);

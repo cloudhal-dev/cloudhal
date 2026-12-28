@@ -228,6 +228,25 @@ describe("cloudhal doctor: one fixture per code", () => {
     expect(other).not.toContain("cf migrate");
   });
 
+  it("toolchain_skew: the renderer of this repository takes adapter 14 and 15, and no other (RFC-0062)", async () => {
+    const renderer = path.join(import.meta.dirname, "../../astro-renderer/package.json");
+    const { peerDependencies } = JSON.parse(await readFile(renderer, "utf8"));
+    const dir = await cleanProject();
+    await installPackage(dir, {
+      name: "@cloudhal/astro-renderer",
+      version: "99.0.0",
+      peerDependencies: { "@astrojs/cloudflare": peerDependencies["@astrojs/cloudflare"] },
+    });
+    const skew = async (version: string) => {
+      await installPackage(dir, { name: "@astrojs/cloudflare", version });
+      return find(await doctor({ projectDir: dir }), "toolchain_skew")?.message;
+    };
+    for (const version of ["14.3.0", "14.4.11", "15.0.0", "15.2.1"])
+      expect(await skew(version), version).toBeUndefined();
+    for (const version of ["14.2.9", "16.0.0"])
+      expect(await skew(version), version).toContain("run `cloudhal upgrade`; do not run");
+  });
+
   it("toolchain_skew: a package not installed is skipped", async () => {
     const dir = await cleanProject();
     await installPackage(dir, {

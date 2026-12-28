@@ -102,7 +102,7 @@
   },
   "peerDependencies": {
     "astro": "^7.4.0",
-    "@astrojs/cloudflare": "^14.3.0"
+    "@astrojs/cloudflare": "^14.3.0 || ^15.0.0"
   },
   "devDependencies": {
     "@astrojs/cloudflare": "catalog:",

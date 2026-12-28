@@ -19,6 +19,7 @@ import {
   themeModule,
   themeStylesModule,
 } from "./integration/kit.ts";
+import { workerSourceMaps } from "./integration/source-maps.ts";
 import { injectPlatformCss } from "./platform-css.ts";
 
 /** Options for the `cloudhal()` integration; made available to pages via `virtual:cloudhal/config`. */
@@ -259,6 +260,7 @@ export function cloudhal(config: CloudhalRendererConfig): AstroIntegration {
                 client: cloudflare ? null : (client ?? null),
                 comments: cloudflare ? null : (comments ?? null),
               }),
+              ...(cloudflare ? [workerSourceMaps(astroConfig.vite?.build?.sourcemap)] : []),
             ],
             // `SITE_CSP` allows no inline script, so theme `<script>`s ship as files (any size).
             build: {

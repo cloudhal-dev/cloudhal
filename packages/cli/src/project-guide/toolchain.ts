@@ -70,7 +70,10 @@ async function readPackage(dir: string): Promise<InstalledPackage | undefined> {
 }
 
 /** `name` as Node resolves it from `fromDir`, or `undefined` when it is not installed. */
-async function resolveFrom(fromDir: string, name: string): Promise<InstalledPackage | undefined> {
+export async function resolveFrom(
+  fromDir: string,
+  name: string,
+): Promise<InstalledPackage | undefined> {
   for (const dir of ancestors(fromDir)) {
     const found = await readPackage(path.join(dir, "node_modules", name));
     if (found?.name === name) return found;

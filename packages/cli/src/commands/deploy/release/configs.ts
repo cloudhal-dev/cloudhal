@@ -2,12 +2,9 @@
  * The wrangler configs that deploy a verified bundle's bytes unchanged (RFC-0046 §11b): the same
  * configs `cloudhal deploy` generates today (`siteWorkerConfig`, `adminWorkerConfig`), with
  *
- * - `main` the extracted main module and `no_bundle: true`;
- * - one `rules` entry per module type whose globs are exactly that type's module paths, with
- *   `fallthrough: false`, and `preserve_file_names`, so wrangler uploads exactly the listed
- *   modules under the names the bundle's code imports;
+ * - the extracted modules and assets in the `no_bundle` form of `cloudflare/no-bundle.ts`;
  * - the compatibility date and flags of the manifest;
- * - `assets.directory` the extracted assets, with the manifest's routing config.
+ * - the manifest's routing config for the assets.
  *
  * They live in `.cloudhal/deploy/release-config/{site,admin}/wrangler.jsonc`, next to nothing else.
  */
@@ -19,20 +16,10 @@ import {
   type siteWorkerConfig,
   writeWranglerConfig,
 } from "../../../cloudflare/config.ts";
+import { noBundleConfig } from "../../../cloudflare/no-bundle.ts";
 import type { ExtractedWorker, WorkerRole } from "./extract.ts";
 
-/** Manifest module types → wrangler rule types. */
-export const RULE_TYPES: Readonly<Record<string, string>> = {
-  esm: "ESModule",
-  cjs: "CommonJS",
-  wasm: "CompiledWasm",
-  text: "Text",
-  data: "Data",
-};
-
 type GeneratedConfig = ReturnType<typeof siteWorkerConfig> | ReturnType<typeof adminWorkerConfig>;
-
-const posix = (p: string) => p.split(path.sep).join("/");
 
 /** `config` changed to upload `worker`'s extracted bytes as they are (see the file comment). */
 export function releaseConfig(
@@ -45,33 +32,13 @@ export function releaseConfig(
     configDir: string;
   },
 ): Record<string, unknown> {
-  const { $schema: _schema, ...rest } = config as Record<string, unknown> & { $schema?: unknown };
-  const w = input.worker;
-  const rel = (p: string) => posix(path.relative(input.configDir, p)) || ".";
-  const rules = Object.entries(w.modulesByType).map(([type, paths]) => {
-    const rule = RULE_TYPES[type];
-    if (!rule) throw new Error(`the bundle lists a module of unknown type ${type}`);
-    return { type: rule, globs: [...paths].sort(), fallthrough: false };
-  });
-  const generatedAssets =
-    typeof rest.assets === "object" && rest.assets ? (rest.assets as Record<string, unknown>) : {};
-  const runtime = input.manifest.runtime;
+  const { runtime, workers } = input.manifest;
+  const out = noBundleConfig(config, input.worker, input.configDir);
   return {
-    ...rest,
-    main: rel(path.join(w.modulesDir, w.mainModule)),
-    base_dir: rel(w.modulesDir),
-    no_bundle: true,
-    find_additional_modules: true,
-    preserve_file_names: true,
-    rules,
+    ...out,
     compatibility_date: runtime.compatibilityDate,
     compatibility_flags: [...runtime.compatibilityFlags],
-    assets: {
-      ...generatedAssets,
-      binding: "ASSETS",
-      directory: rel(w.assetsDir),
-      ...(input.manifest.workers[input.role].assets.config ?? {}),
-    },
+    assets: { ...(out.assets as object), ...(workers[input.role].assets.config ?? {}) },
   };
 }
 

@@ -7,7 +7,8 @@
  * the sitemap too; a request that reaches Astro keeps the starter's own 503. A publish turns all
  * of it into the real site.
  */
-import { appendFile, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { appendFile, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,6 +43,7 @@ describe("Site Worker status pages on workerd (RFC-0043 §1)", () => {
   let siteId: string;
   let harness: ReturnType<typeof createTestHarness>;
   let remote: SiteGraphStore;
+  let assets: string;
 
   beforeAll(async () => {
     tmp = await mkdtemp(path.join(os.tmpdir(), "cloudhal-cf-status-"));
@@ -56,6 +58,18 @@ describe("Site Worker status pages on workerd (RFC-0043 §1)", () => {
       path.join(projectDir, "src/pages/broken.astro"),
       '---\nthrow new Error("theme crash for #167");\n---\n<p>never</p>\n',
     );
+    // RFC-0062 §1: adapter 15's build has no bindings, so a page rendered while building could not
+    // read one; `cloudhal()` renders every theme page per request, whatever the page says
+    await writeFile(
+      path.join(projectDir, "src/pages/bound.astro"),
+      `---
+import { env } from "cloudflare:workers";
+export const prerender = true;
+const row = await env.DB.prepare("SELECT 40 + 2 AS answer").first();
+---
+<p>answer {row.answer} for {env.CLOUDHAL_SITE_ID}</p>
+`,
+    );
     await writeWranglerConfig(
       siteConfigPath(projectDir),
       siteWorkerConfig({
@@ -65,7 +79,8 @@ describe("Site Worker status pages on workerd (RFC-0043 §1)", () => {
       }),
       "test",
     );
-    const { configPath: config } = await buildSiteWorker(projectDir);
+    const { configPath: config, assetsDir } = await buildSiteWorker(projectDir);
+    assets = assetsDir ?? "";
     harness = createTestHarness({
       root: projectDir,
       workers: [
@@ -206,5 +221,13 @@ describe("Site Worker status pages on workerd (RFC-0043 §1)", () => {
         expect.stringContaining(`cloudhal: request failed (reference ${reference})`),
       ),
     );
+  });
+
+  it("a theme page that asks to be prerendered still reads a binding, per request (RFC-0062 §1)", async () => {
+    expect(await readdir(assets)).toContain("_headers");
+    expect(existsSync(path.join(assets, "bound/index.html"))).toBe(false);
+    const res = await get("/bound");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain(`answer 42 for ${siteId}`);
   });
 });

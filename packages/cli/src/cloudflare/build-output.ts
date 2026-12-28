@@ -1,6 +1,6 @@
 /**
  * What `astro build` left behind for the site Worker, described the same way for every version of
- * `@astrojs/cloudflare` (RFC-0062 phase 1). Two layouts are known:
+ * `@astrojs/cloudflare` (RFC-0062). Two layouts are known:
  *
  * - `wrangler` (adapter 14, `@cloudflare/vite-plugin` 1): the pointer `.wrangler/deploy/config.json`
  *   names the built Wrangler config (`dist/server/wrangler.json` unless the project moved it), whose
@@ -10,18 +10,23 @@
  *   `.cloudflare/output/v1/workers/default/` with `worker.config.json`, `bundle/` and `assets/`.
  *   Read from `@cloudflare/build-output-utils` 1.0.0–1.0.5 (`readBuildOutput`, `writeWorkerConfig`)
  *   and `@cloudflare/config` 1.3.1 (`BuildOutputWorkerConfigSchema`), which the plugin depends on.
+ *   Wrangler cannot read it: `hand-over.ts` moves it and writes the config that deploys it.
  *
  * Neither adapter removes the other's files, so after a switch both layouts are in the project.
  * `stampBuildOutputs` is taken before the build, and only what the build wrote since then is read.
  */
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { type ModulesByType, RULE_TYPES } from "./no-bundle.ts";
 
 export type SiteBuildLayout = "wrangler" | "build-output-v1";
 
 export interface SiteBuild {
   readonly layout: SiteBuildLayout;
-  /** The config the build wrote: a Wrangler config, or `worker.config.json`. */
+  /**
+   * The config the build wrote: a Wrangler config, or `worker.config.json`. What
+   * `buildSiteWorker` answers has always been handed over: a Wrangler config.
+   */
   readonly configPath: string;
   /** The directory every module path is relative to. */
   readonly moduleDir: string;
@@ -29,14 +34,18 @@ export interface SiteBuild {
   readonly mainModule: string;
   /** The static files; undefined when the build made none (both layouts then leave them out). */
   readonly assetsDir: string | undefined;
+  /** `build-output-v1` only: every module to upload, by type (`esm`, `wasm`, …), main included. */
+  readonly modulesByType?: ModulesByType;
 }
 
 export class SiteBuildError extends Error {
   override readonly name = "SiteBuildError";
 }
 
-const POINTER = ".wrangler/deploy/config.json";
-const OUTPUT_ROOT = ".cloudflare/output";
+/** Where `wrangler deploy` looks for the config of a build, before the project's own. */
+export const DEPLOY_POINTER = ".wrangler/deploy/config.json";
+/** Where adapter 15 writes; every build empties it first. */
+export const OUTPUT_ROOT = ".cloudflare/output";
 const OUTPUT_V1 = `${OUTPUT_ROOT}/v1`;
 
 const ADVICE =
@@ -55,7 +64,7 @@ export async function stampBuildOutputs(projectDir: string): Promise<BuildStamps
   );
   const versions = entries.filter((e) => e.isDirectory() && /^v\d+$/.test(e.name));
   const stamps = new Map<string, string>();
-  for (const rel of [POINTER, ...versions.map((e) => `${OUTPUT_ROOT}/${e.name}`).sort()]) {
+  for (const rel of [DEPLOY_POINTER, ...versions.map((e) => `${OUTPUT_ROOT}/${e.name}`).sort()]) {
     const s = await stat(path.join(projectDir, rel), { bigint: true }).catch(() => undefined);
     if (s) stamps.set(rel, `${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`);
   }
@@ -70,7 +79,7 @@ export async function readSiteBuild(projectDir: string, before: BuildStamps): Pr
   if (output === undefined) {
     const old = [...now.keys()];
     throw new SiteBuildError(
-      `astro build finished but wrote no Worker build this CLI knows: neither ${POINTER} (@astrojs/cloudflare 14) nor ${OUTPUT_V1} (15).${
+      `astro build finished but wrote no Worker build this CLI knows: neither ${DEPLOY_POINTER} (@astrojs/cloudflare 14) nor ${OUTPUT_V1} (15).${
         old.length > 0 ? ` Left by an earlier build and not used: ${old.join(", ")}.` : ""
       } Check that astro.config.mjs loads the adapter when CLOUDHAL_TARGET is cloudflare. ${ADVICE}`,
     );
@@ -79,24 +88,16 @@ export async function readSiteBuild(projectDir: string, before: BuildStamps): Pr
     throw new SiteBuildError(
       `astro build wrote more than one Worker build (${written.join(", ")}), so it is not clear which one to use. Delete .wrangler/deploy and ${OUTPUT_ROOT}, keep one version of @astrojs/cloudflare and build again.`,
     );
-  if (output === POINTER) return readWranglerBuild(projectDir);
+  if (output === DEPLOY_POINTER) return readWranglerBuild(projectDir);
   if (output === OUTPUT_V1) return readBuildOutputV1(projectDir);
   throw new SiteBuildError(
     `astro build wrote ${output}, a format this CLI does not know (it reads v1). ${ADVICE}`,
   );
 }
 
-/** The Wrangler config to deploy `build` from; refuses a build Wrangler cannot read. */
-export function wranglerConfigOf(build: SiteBuild): string {
-  if (build.layout === "wrangler") return build.configPath;
-  throw new SiteBuildError(
-    "The site was built with @astrojs/cloudflare 15, and this CLI deploys builds of version 14 only, so no Worker was deployed. Run `cloudhal upgrade`, reinstall and deploy again; do not run `cf migrate`.",
-  );
-}
-
 /** Adapter 14: the pointer, then the Wrangler config it names. */
 async function readWranglerBuild(projectDir: string): Promise<SiteBuild> {
-  const pointer = path.resolve(projectDir, POINTER);
+  const pointer = path.resolve(projectDir, DEPLOY_POINTER);
   const target = text(await readObject(pointer), "configPath", pointer);
   const configPath = path.resolve(path.dirname(pointer), target);
   const config = await readObject(configPath);
@@ -129,7 +130,54 @@ async function readBuildOutputV1(projectDir: string): Promise<SiteBuild> {
   const mainModule = await moduleIn(moduleDir, main, configPath);
   const assets = path.join(workerDir, "assets");
   const assetsDir = (await isDirectory(assets)) ? assets : undefined;
-  return { layout: "build-output-v1", configPath, moduleDir, mainModule, assetsDir };
+  const modulesByType = await bundleModules(moduleDir, manifest, configPath);
+  if (!modulesByType.esm?.includes(mainModule))
+    throw new SiteBuildError(
+      `${configPath} names the main module ${JSON.stringify(mainModule)}, which is not an ES module. ${ADVICE}`,
+    );
+  return {
+    layout: "build-output-v1",
+    configPath,
+    moduleDir,
+    mainModule,
+    assetsDir,
+    modulesByType,
+  };
+}
+
+/**
+ * The modules in `bundle/` by type. A `partial` manifest lists only the extra ones (wasm, text,
+ * data); as in `@cloudflare/build-output-utils`' own reader, every other `.js` and `.mjs` file is
+ * an ES module, and other files are not part of the Worker. Source maps are left to Wrangler,
+ * which finds them from the modules.
+ */
+async function bundleModules(dir: string, manifest: Json, file: string): Promise<ModulesByType> {
+  const types = new Map<string, string>();
+  if (manifest.type === "partial")
+    for (const e of await readdir(dir, { recursive: true, withFileTypes: true })) {
+      const rel = path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join("/");
+      if (e.isFile() && [".js", ".mjs"].includes(path.extname(e.name))) types.set(rel, "esm");
+    }
+  for (const [name, entry] of Object.entries(object(manifest, "modules", file))) {
+    const type = isObject(entry) ? entry.type : undefined;
+    if (type === "sourcemap") types.delete(name);
+    else if (typeof type === "string" && Object.hasOwn(RULE_TYPES, type))
+      types.set(await moduleIn(dir, name, file), type);
+    else
+      throw new SiteBuildError(
+        `${file} lists the module ${JSON.stringify(name)} with the type ${JSON.stringify(type)}, which this CLI cannot deploy (it knows ${Object.keys(RULE_TYPES).join(", ")}). ${ADVICE}`,
+      );
+  }
+  const out: Record<string, string[]> = {};
+  for (const [name, type] of [...types].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    // Wrangler takes the names as globs, and would leave such a module out of the upload
+    if (/[*?[\]{}\\!]/.test(name))
+      throw new SiteBuildError(
+        `The build wrote the module ${JSON.stringify(name)}, whose name Wrangler would read as a pattern. Rename the source file it comes from and build again.`,
+      );
+    out[type] = [...(out[type] ?? []), name];
+  }
+  return out;
 }
 
 type Json = Record<string, unknown>;
@@ -179,7 +227,7 @@ async function moduleIn(dir: string, name: string, file: string): Promise<string
   const inside = full.startsWith(dir + path.sep);
   if (!inside || !(await stat(full).catch(() => undefined))?.isFile())
     throw new SiteBuildError(
-      `${file} names the main module ${JSON.stringify(name)}, which is not a file in ${dir}. ${ADVICE}`,
+      `${file} names the module ${JSON.stringify(name)}, which is not a file in ${dir}. ${ADVICE}`,
     );
   return name;
 }
