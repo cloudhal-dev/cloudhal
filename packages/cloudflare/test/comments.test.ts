@@ -25,6 +25,7 @@ import {
   flushCommentPurges,
   runCommentsHourly,
 } from "../src/comments.ts";
+import { publishedEntryFields } from "../src/comments-entries.ts";
 import { purgeSiteCache } from "../src/purge.ts";
 
 const T0 = new Date("2026-10-12T12:00:00.000Z");
@@ -262,6 +263,25 @@ describe("the hourly comments job (§8.5, §9.3)", () => {
     ]);
     // an hour later it is not queued again
     expect((await runCommentsHourly({ graph, store, now: at(2 * 3_600_000) })).closed).toBe(0);
+  });
+
+  it("reads the published entries' fields page by page on D1 (#923)", async () => {
+    const {
+      id: _,
+      rev: __,
+      createdAt: ___,
+      updatedAt: ____,
+      schemaVersion: _____,
+      ...post
+    } = entry;
+    for (const slug of ["second", "third"]) await graph.createContentEntry({ ...post, slug });
+    const expected = (await graph.listContentEntries(siteId))
+      .filter((e) => e.status === "published" && e.collection === "posts")
+      .map((e) => ({ nodeId: e.id, collection: "posts", publishedAt: e.publishedAt ?? null }));
+    expect(expected).toHaveLength(3);
+    const pages = [];
+    for await (const page of publishedEntryFields(sql, siteId, ["posts"], 1)) pages.push(page);
+    expect(pages).toEqual(expected.map((e) => [e]));
   });
 
   it("keeps comments of an entry deleted recently", async () => {
