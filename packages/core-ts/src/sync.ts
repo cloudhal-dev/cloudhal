@@ -21,7 +21,7 @@
 import type { Asset, NodeRef } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { mediaBlobKey } from "./assets.ts";
-import { InvariantError } from "./errors.ts";
+import { GcInProgressError, InvariantError } from "./errors.ts";
 import { recheckHeldBodies } from "./gc/import-recheck.ts";
 import { rebuildListValues } from "./list-values/backfill.ts";
 import { headNodeBody, nodeBodyKey, readNodeBody } from "./node-bodies.ts";
@@ -272,11 +272,22 @@ export async function copySite(
   siteId: string,
   options: CopySiteOptions = {},
 ): Promise<CopySiteResult> {
+  const leftOut = new Set<string>();
   const bundle = await exportSite(from, siteId, {
     // The target's site key (RFC-0059 3a-B2): a body it holds only globally is sent and written.
-    skipBlobs: async (hash) => (await to.blobs.head(nodeBodyKey(siteId, hash))) !== null,
+    skipBlobs: async (hash) => {
+      const held = (await to.blobs.head(nodeBodyKey(siteId, hash))) !== null;
+      if (held) leftOut.add(hash);
+      return held;
+    },
   });
   // Media bytes first (RFC-0004 §4.7), then the bundle.
   await copyMediaBlobs(from.blobs, to.blobs, siteId, bundle.media ?? []);
-  return importSite(to, bundle, options);
+  return importSite(to, bundle, options).catch((e: unknown) => {
+    // #876: the plan ends its refusal with the hash it misses. One the target held a moment ago was
+    // swept meanwhile, and the rerun sends it; any other is the bundle's own fault.
+    if (e instanceof Error && leftOut.has(e.message.slice(-64)))
+      throw new GcInProgressError(siteId);
+    throw e;
+  });
 }

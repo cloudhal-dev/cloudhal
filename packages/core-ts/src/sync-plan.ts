@@ -109,8 +109,9 @@ export interface ImportWrites {
   /** Node bodies (`nodes/<hash>.json`), verified against their hash and their snapshot refs. */
   blobs: VerifiedBody[];
   /**
-   * The bundle's bodies the target's site key held when planned, so neither read nor written;
-   * `importSite` checks them again before its first batch after a long upload (#840).
+   * The bodies the target's site key held when planned, so neither read nor written (the bundle's,
+   * and those `copySite` left out of it, #876); `importSite` checks them again before its first
+   * batch after a long upload (#840).
    */
   held: string[];
   /** The added snapshots' tree records, then their rows (RFC-0059 §5.3, `sync-import-trees.ts`). */
@@ -213,6 +214,13 @@ async function bodiesToWrite(
     assertNodeBody(bundle.siteId, hash, body, [...(refs.get(hash)?.values() ?? [])]);
     out.push({ hash, text, body });
   }
+  // #876: the bodies `copySite` left out because the target holds them, for the same re-check.
+  for (const hash of refs.keys())
+    if (
+      !Object.hasOwn(bundle.blobs, hash) &&
+      (await to.blobs.head(nodeBodyKey(bundle.siteId, hash)))
+    )
+      held.push(hash);
   return { blobs: out, held };
 }
 

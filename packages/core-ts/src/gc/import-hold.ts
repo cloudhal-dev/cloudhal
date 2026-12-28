@@ -30,7 +30,11 @@ export const IMPORT_HOLD_PREFIX = "import:";
 const token = () =>
   `${IMPORT_HOLD_PREFIX}${Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("")}`;
 
-/** The guard over `hashes` and the import hold, for the head of an import's first batch. */
+/**
+ * The guard over `hashes` and the import hold, for the head of an import's first batch. `now` is
+ * the plan's: a body swept before it is found gone by `recheckHeldBodies`, one swept after it is
+ * inside the guard's quarantine however long the upload takes (#876).
+ */
 export function gcImportFront(
   siteId: string,
   hashes: Iterable<string>,
@@ -39,7 +43,7 @@ export function gcImportFront(
   const at = new Date(now).toISOString();
   const until = new Date(now + GC_IMPORT_HOLD_MS).toISOString();
   return [
-    ...gcGuard(siteId, hashes),
+    ...gcGuard(siteId, hashes, new Date(now)),
     {
       // Fails (NOT NULL) while a sweep holds the site's lease: nothing of the batch lands.
       sql: `INSERT INTO gc_objects (site_id, kind, key, state, marked_at)

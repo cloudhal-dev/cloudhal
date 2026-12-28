@@ -22,6 +22,7 @@ export interface ReleaseSnapshotInput {
   readonly ctx: { readonly sql: SqlDriver; readonly blobs: BlobStore };
   /** The pinned items, whose asset blobs give the new buckets' `bucket_blobs` rows (§4.2). */
   readonly items: readonly PinnedAsset[];
+  /** `createdAt` is when the run began, which the sweep's writer guard needs (`gc/guard.ts`). */
   readonly snapshot: SnapshotV1;
   /** What the release composes on: the live snapshot, else the latest one. */
   readonly base: BaseRefs | undefined;
@@ -88,6 +89,11 @@ export async function releaseSnapshotStatements(
       diffNodeRefs(input.parent?.nodes ?? [], snapshot.nodes),
       guard,
     ),
-    ...gcGuard(snapshot.siteId, freshHashes(snapshot.nodes, base), guard), // RFC-0059 3a-C
+    ...gcGuard(
+      snapshot.siteId,
+      freshHashes(snapshot.nodes, base),
+      new Date(snapshot.createdAt),
+      guard,
+    ), // RFC-0059 3a-C
   ];
 }

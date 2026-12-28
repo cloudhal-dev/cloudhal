@@ -146,8 +146,16 @@ async function collect(
   if (ctx.mode === "report" || gone.length === 0) return;
   const goneKeys = gone.map((g) => g.key);
   await deleteObjects(ctx.blobs, goneKeys);
-  await ctx.sql.batch([settle(scope, goneKeys, policy.quarantine)]);
+  await ctx.sql.batch([settle(afterDelete(ctx, scope), goneKeys, policy.quarantine)]);
   ctx.report.deleted += gone.length;
+}
+
+/**
+ * `scope` at the instant the objects are gone, not the run's `now`: a run that started late or
+ * stalled before its delete would otherwise write a quarantine that is already over (#876).
+ */
+function afterDelete(ctx: StepContext, scope: MarkScope): MarkScope {
+  return { ...scope, now: ctx.meter.instant(ctx.now) };
 }
 
 /** `NOT (<cond>)`, with the same parameters. */
@@ -191,7 +199,7 @@ async function finishLeftovers(
   const live = leftovers.filter((k) => !dead.has(k));
   await deleteObjects(ctx.blobs, gone);
   await ctx.sql.batch([
-    ...(gone.length ? [settle(scope, gone, policy.quarantine)] : []),
+    ...(gone.length ? [settle(afterDelete(ctx, scope), gone, policy.quarantine)] : []),
     ...(live.length ? [settle(scope, live, false)] : []),
   ]);
   ctx.report.deleted += gone.length;

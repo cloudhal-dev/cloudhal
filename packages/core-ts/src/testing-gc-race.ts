@@ -7,7 +7,7 @@
  * - writer first (it lands between the mark and the `deleting` UPDATE): the re-check sees the body
  *   live and keeps it;
  * - sweeper first (the writer lands after the delete): the writer is refused, again while the
- *   quarantine lasts, and succeeds after it.
+ *   quarantine lasts, and succeeds after it (#876: with no pass in between).
  *
  * Called by `describeSiteGraphStore` (better-sqlite3 and D1 with memory blobs, Durable Object
  * SQLite with SQL blobs).
@@ -17,10 +17,12 @@ import type { BlobStore } from "@cloudhal/storage";
 import { describe, expect, it } from "vitest";
 import { GcInProgressError } from "./errors.ts";
 import { parseGcModes } from "./gc/mode.ts";
-import { GC_BUDGETS } from "./gc/state.ts";
+import { GC_BUDGETS, GC_QUARANTINE_MS } from "./gc/state.ts";
 import { runGc } from "./gc/sweep.ts";
 import { nodeBodyKey } from "./node-bodies.ts";
+import { ReleaseService } from "./releases.ts";
 import { seedStarterSite } from "./seed.ts";
+import { SiteGraphStore } from "./store.ts";
 import { agedBlobs } from "./testing-gc.ts";
 import { racingDriver, type SuiteContext } from "./testing-taxonomy.ts";
 
@@ -171,6 +173,132 @@ export function gcRaceSuite(ctx: SuiteContext): void {
       expect(await count("gc_objects", site.id)).toBe(0);
       const s = await snapshot(site.id);
       expect(s.siteId).toBe(site.id);
+    });
+
+    const plant = (siteId: string, key: string, deletedAt: string | null) =>
+      sql().run(
+        "INSERT INTO gc_objects (site_id, kind, key, state, marked_at, deleted_at) VALUES (?, 'body', ?, 'deleting', ?, ?)",
+        [siteId, key, new Date(0).toISOString(), deletedAt],
+      );
+
+    it("the guard ends with the quarantine, not with the pass that drops the row (#876)", async () => {
+      const { site, a, key } = await orphanedVersion();
+      await restore(a);
+      const deleted = Date.now();
+      await plant(site.id, key, new Date(deleted).toISOString());
+      const at = (ms: number) => () => new Date(deleted + ms);
+      const store = (ms: number) =>
+        new SiteGraphStore({ sql: sql(), blobs: ctx.blobs(), now: at(ms) });
+      const save = (ms: number) =>
+        store(ms).createSnapshot(site.id, { actor: person, reason: "manual" });
+      const pin = (ms: number) =>
+        new ReleaseService({ graph: store(ms), now: at(ms) }).create({
+          siteId: site.id,
+          set: [a.id],
+          createdBy: person,
+        });
+      const last = GC_QUARANTINE_MS;
+      for (const write of [save, pin]) {
+        await expect(write(last - 1)).rejects.toBeInstanceOf(GcInProgressError);
+        await expect(write(last)).rejects.toBeInstanceOf(GcInProgressError);
+      }
+      // Without `deleted_at` (a delete under way, or a run that died) it never ends by itself.
+      await sql().run("UPDATE gc_objects SET deleted_at = NULL WHERE site_id = ?", [site.id]);
+      for (const write of [save, pin])
+        await expect(write(400 * 24 * HOUR)).rejects.toBeInstanceOf(GcInProgressError);
+      await sql().run("UPDATE gc_objects SET deleted_at = ? WHERE site_id = ?", [
+        new Date(deleted).toISOString(),
+        site.id,
+      ]);
+      expect((await pin(last + 1)).release.items).toHaveLength(1);
+      expect((await save(last + 1)).nodes.map((n) => n.hash)).toContain(a.hash);
+      expect(await count("gc_objects", site.id)).toBe(1);
+    });
+
+    it("a writer that began before the delete is refused however late it commits (#876)", async () => {
+      const { site, a, key } = await orphanedVersion();
+      await restore(a);
+      const began = Date.now();
+      let now = began;
+      // It finds the body held; then the sweep deletes it, and the writer sleeps for an hour.
+      const blobs: BlobStore = new Proxy(ctx.blobs(), {
+        get(target, prop) {
+          const value = Reflect.get(target, prop, target) as unknown;
+          if (typeof value !== "function") return value;
+          if (prop !== "head") return value.bind(target);
+          return async (k: string) => {
+            const found = await target.head(k);
+            if (k === key && now === began) {
+              await target.delete(key);
+              await plant(site.id, key, new Date(began + 1).toISOString());
+              now = began + HOUR;
+            }
+            return found;
+          };
+        },
+      });
+      const store = new SiteGraphStore({ sql: sql(), blobs, now: () => new Date(now) });
+      const input = { actor: person, reason: "manual" } as const;
+      await expect(store.createSnapshot(site.id, input)).rejects.toBeInstanceOf(GcInProgressError);
+      // Its next try begins after the quarantine, finds the body gone and writes it.
+      const s = await store.createSnapshot(site.id, input);
+      expect(s.nodes.map((n) => n.hash)).toContain(a.hash);
+      expect(await ctx.blobs().head(key)).toBeTruthy();
+    });
+
+    it("a run that stalled before its delete still starts a whole quarantine (#876)", async () => {
+      const { site, key } = await orphanedVersion();
+      const now = new Date(Date.now() + 25 * HOUR);
+      let elapsed = 0;
+      const blobs: BlobStore = new Proxy(agedBlobs(ctx.blobs()), {
+        get(target, prop) {
+          const value = Reflect.get(target, prop, target) as unknown;
+          if (prop === "deleteMany") elapsed = HOUR;
+          return value;
+        },
+      });
+      const run = { sql: sql(), modes: BODIES_ON, budget: GC_BUDGETS.paid, siteId: site.id };
+      const r = await runGc({ ...run, blobs, now, clock: () => elapsed });
+      expect(r.report?.steps.bodies?.deleted).toBe(1);
+      const row = await sql().get<{ deleted_at: string }>(
+        "SELECT deleted_at FROM gc_objects WHERE key = ?",
+        [key],
+      );
+      expect(row?.deleted_at).toBe(new Date(now.getTime() + HOUR).toISOString());
+    });
+
+    it("a tick that arrives late starts the quarantine at the delete, not at its schedule (#876)", async () => {
+      const { site, key } = await orphanedVersion();
+      const scheduled = new Date(Date.now() + 25 * HOUR);
+      const run = { sql: sql(), modes: BODIES_ON, budget: GC_BUDGETS.paid, siteId: site.id };
+      const arrived = scheduled.getTime() + HOUR;
+      const blobs = agedBlobs(ctx.blobs());
+      const r = await runGc({ ...run, blobs, now: scheduled, clock: () => arrived });
+      expect(r.report?.steps.bodies?.deleted).toBe(1);
+      const row = await sql().get<{ deleted_at: string }>(
+        "SELECT deleted_at FROM gc_objects WHERE key = ?",
+        [key],
+      );
+      expect(row?.deleted_at).toBe(new Date(arrived).toISOString());
+    });
+
+    it("a body written again under an expired row gets a new grace, mark and re-check (#876)", async () => {
+      const { site, key } = await orphanedVersion();
+      await plant(site.id, key, new Date(Date.now() - HOUR).toISOString());
+      const pass = async (hours: number, blobs: BlobStore) =>
+        (
+          await runGc({
+            ...{ sql: sql(), blobs, modes: BODIES_ON, budget: GC_BUDGETS.paid, siteId: site.id },
+            now: new Date(Date.now() + hours * HOUR),
+          })
+        ).report?.steps.bodies?.deleted;
+      const there = async () => Boolean(await ctx.blobs().head(key));
+      // Old and dead as it is, the pass that meets the expired row only drops the row.
+      expect(await pass(25, agedBlobs(ctx.blobs()))).toBe(0);
+      expect([await there(), await count("gc_objects", site.id)]).toEqual([true, 0]);
+      // The next one judges the body afresh, and takes it.
+      expect(await pass(50, agedBlobs(ctx.blobs()))).toBe(1);
+      expect(await there()).toBe(false);
     });
   });
 }

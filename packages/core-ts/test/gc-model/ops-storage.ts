@@ -1,0 +1,141 @@
+/** The model's storage operations: export, import, push, pull, restore, packs and backfills (#787). */
+
+import { backfillBucketBlobs } from "../../src/bucket-blobs-backfill.ts";
+import { writeSnapshotBundle } from "../../src/bundles.ts";
+import { moveBodies } from "../../src/gc/move-bodies.ts";
+import { writeScopedIndex } from "../../src/index-scopes-publish.ts";
+import { globalBodyKey, nodeBodyPrefix } from "../../src/node-bodies.ts";
+import { writeSnapshotIndex } from "../../src/packs-index-snapshot.ts";
+import { deleteSiteData } from "../../src/site-delete.ts";
+import { backfillSnapshotTrees } from "../../src/snapshot-backfill.ts";
+import { copySite, exportSite, importSite, restoreBundle } from "../../src/sync.ts";
+import { asUntreedRows } from "../legacy-rows.ts";
+import type { Op } from "./ops-content.ts";
+import type { Pair, World } from "./world.ts";
+
+/** What the cron does after an import: trees for old rows, then media roots for new records. */
+const jobs: Op = async (_w, p) => {
+  const trees = await backfillSnapshotTrees(p.io.sql, p.io.blobs);
+  const media = await backfillBucketBlobs(p.io.sql, p.io.blobs);
+  return `${trees.sites.reduce((n, s) => n + s.rows, 0)} trees, ${media.scanned} records`;
+};
+
+const archive: Op = async (w, p, siteId) => {
+  const bundle = w.chance(0.5)
+    ? await exportSite(p.io, siteId)
+    : await exportSite(p.io, siteId, { format: "cloudhal.site-bundle@2" });
+  w.archives.push({ siteId, bundle });
+  if (w.archives.length > 4) w.archives.shift();
+  return `${bundle.snapshots.length} snapshots, ${Object.keys(bundle.blobs).length} bodies`;
+};
+
+const other = (w: World, p: Pair) => w.pairs.find((x) => x !== p);
+
+/** An archive taken earlier, over whatever the site is now (`cloudhal import --replace`). */
+const importArchive: Op = async (w, p, siteId) => {
+  const a = w.pick(w.archives.filter((x) => x.siteId === siteId));
+  if (!a) return undefined;
+  const r = await importSite(p.io, a.bundle, { mode: "replace" });
+  return `${r.snapshots} snapshots, ${r.blobs} bodies`;
+};
+
+/**
+ * The site to the other installation: a first copy (`bootstrap`), later ones over it. `copySite`
+ * leaves out the bodies the target holds; an exported bundle carries them all.
+ */
+const push: Op = async (w, p, siteId) => {
+  const to = other(w, p);
+  if (!to) return undefined;
+  const there = await to.store.getSite(siteId);
+  const options = there ? ({ mode: "replace", published: "target" } as const) : {};
+  const copy = w.chance(0.6);
+  const r = copy
+    ? await copySite(p.io, to.io, siteId, options)
+    : await importSite(to.io, await exportSite(p.io, siteId), options);
+  if (!to.sites.includes(siteId)) to.sites.push(siteId);
+  return `${copy ? "copy" : "bundle"} to ${to.name}: ${r.snapshots} snapshots, ${r.blobs} bodies`;
+};
+
+/** `cloudhal import --revert`: the working copy becomes one of the site's snapshots again. */
+const restore: Op = async (w, p, siteId) => {
+  const s = w.pick([...p.snapshots].filter(([, k]) => k.siteId === siteId));
+  const snapshot = s && (await p.store.getSnapshot(s[0]));
+  if (!snapshot) return undefined;
+  await importSite(p.io, await restoreBundle(p.io, snapshot), { mode: "replace" });
+  return snapshot.id;
+};
+
+/** The site deleted whole, then an archive of it brought back: old snapshots under new rows. */
+const wipe: Op = async (w, p, siteId) => {
+  const a = w.pick(w.archives.filter((x) => x.siteId === siteId));
+  if (!a) return undefined;
+  await deleteSiteData(p.io, siteId);
+  forget(p, siteId);
+  const r = await importSite(p.io, a.bundle);
+  return `${r.snapshots} snapshots, ${r.blobs} bodies back`;
+};
+
+export function forget(p: Pair, siteId: string): void {
+  for (const [id, k] of p.snapshots) if (k.siteId === siteId) p.snapshots.delete(id);
+  for (const [id, k] of p.pinned) if (k.siteId === siteId) p.pinned.delete(id);
+}
+
+/** Every cache under the site goes (an R2 lifecycle rule, an operator), then a rebuild. */
+const caches: Op = async (w, p, siteId) => {
+  const live = (await p.store.getSite(siteId))?.publishedSnapshotId;
+  const snapshot = live && (await p.store.getSnapshot(live));
+  if (!snapshot) return undefined;
+  if (w.chance(0.6))
+    for (const prefix of ["packs", "index", "bundles"])
+      for (const key of await p.io.blobs.list(`${prefix}/${siteId}/`)) await p.io.blobs.delete(key);
+  const packs = await p.store.writeSnapshotPacks(snapshot);
+  const index = w.chance(0.5)
+    ? await writeSnapshotIndex(p.io, snapshot)
+    : await writeScopedIndex(p.io, snapshot);
+  await writeSnapshotBundle(p.io.blobs, snapshot, async (ref) =>
+    JSON.stringify(await p.store.readSnapshotNode(ref, siteId)),
+  );
+  await p.store.refreshSearch(siteId, { full: true });
+  return `${packs} packs, ${index} index packs`;
+};
+
+const move: Op = async (_w, p, siteId) => {
+  for (let i = 0; i < 200; i++) {
+    const r = await moveBodies({ ...p.io, siteId });
+    if (!r.more) return `${r.pass.copied} copied, ${r.pass.present} there`;
+  }
+  throw new Error("move-bodies did not finish");
+};
+
+/**
+ * The installation as 0.13 left it: every body under the global key, snapshots without trees, no
+ * bucket or sweep state. The backfill, `--move-bodies` and site-keyed writes then run over it.
+ */
+export async function asLegacy(p: Pair, siteId: string): Promise<void> {
+  const { sql, blobs } = p.raw;
+  const ids = await sql.all<{ id: string }>("SELECT id FROM snapshots WHERE site_id = ?", [siteId]);
+  await asUntreedRows(
+    p.store,
+    sql,
+    ids.map((r) => r.id),
+  );
+  for (const table of ["snapshot_buckets", "bucket_blobs", "gc_objects", "gc_state"])
+    await sql.run(`DELETE FROM ${table} WHERE site_id = ?`, [siteId]);
+  const prefix = nodeBodyPrefix(siteId);
+  for (const key of await blobs.list(prefix)) {
+    const hash = key.slice(prefix.length, -".json".length);
+    await blobs.put(globalBodyKey(hash), (await blobs.get(key)) as Uint8Array);
+    await blobs.delete(key);
+  }
+}
+
+export const STORAGE_OPS: Record<string, { weight: number; run: Op }> = {
+  jobs: { weight: 3, run: jobs },
+  export: { weight: 2, run: archive },
+  importArchive: { weight: 2, run: importArchive },
+  push: { weight: 4, run: push },
+  restore: { weight: 1, run: restore },
+  wipe: { weight: 0.5, run: wipe },
+  caches: { weight: 2, run: caches },
+  moveBodies: { weight: 1.5, run: move },
+};
