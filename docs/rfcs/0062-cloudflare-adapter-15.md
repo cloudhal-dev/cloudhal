@@ -1,7 +1,7 @@
 # RFC-0062: Building with `@astrojs/cloudflare` 15 while Wrangler keeps deploying
 
-- Status: phases 1–3 accepted (2026-12-28, by the coordinating agent session, under the authority the owner delegated to it on 2026-12-11). They change nothing for users. Phase 4 and open questions 2 and 3 are still proposed and wait for the owner. Phases 1 (#915) and 2 (#916) are built.
-- Corrections (2026-12-28, #916): what building phase 2 showed to be different is in §"What phase 2 found". It wins over §1 and §2 where they differ.
+- Status: phases 1–3 accepted (2026-12-28, by the coordinating agent session, under the authority the owner delegated to it on 2026-12-11). They change nothing for users. Phase 4 and open questions 2 and 3 are still proposed and wait for the owner. Phases 1 (#915), 2 (#916) and 3 (#917) are built.
+- Corrections (2026-12-28, #916): what building phase 2 showed to be different is in §"What phase 2 found". It wins over §1 and §2 where they differ. What phase 3 (#917) found is in §"What phase 3 found".
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-28
 - Issue: #891
 - Related: ADR-0012 (Cloudflare deployment), RFC-0046 (release bundles, `deploy --release`), RFC-0047 / ADR-0047 (self-host on workerd), RFC-0049 (project ownership, `cloudhal upgrade`, `toolchain_skew`), RFC-0050 (platform kit).
@@ -97,6 +97,20 @@ The CLI also puts a `.gitignore` containing `*` in `.cloudflare/`, so no project
 - **The gap of §1 does not exist for a theme's own pages.** `cloudhal()` renders every page in `src/pages/` per request on Cloudflare, whatever its `prerender` says **[tested]** on 14 and 15. It remains for prerendered routes that another integration adds.
 - **Adapter 14 also put the `vars` of `wrangler.jsonc` in `process.env` during the build**; 15 does not see them. No Cloudhal code reads them there; a theme's own build code could.
 - **Two builds of one project at once:** the second is refused, because both would empty and fill the same output directory. On 14 nothing changes.
+
+### What phase 3 found
+
+2026-12-28, #917.
+
+- **There was no second layout left to read.** After phase 2 the dry run writes the modules of both adapters to `.cloudhal/deploy/out/site/`, under the same names. Only two things still came from paths that adapter 14 alone writes: the public files (`dist/client`), so a bundle of a 15 build stopped with an error, and the compatibility date and flags (`dist/server/wrangler.json`), for which the builder would have used its own default without a word. `read-build.ts` now follows Wrangler's pointer, `.wrangler/deploy/config.json`, to the config that names both, on either adapter. The default is gone: a build without a date is refused.
+- **A bundle of an adapter 14 build is byte for byte what it was** **[tested]**: old and new builder over the same dry run.
+- **The two adapters give the same bundle** **[tested]**: same manifest but for the modules' sizes and hashes, same public files, same module names but for the hash in them. The code differs in the adapter's own path in the package store and in where the build directory lies, which Astro notes in `entry.mjs`. Neither holds a source map.
+- **They serve the same** **[tested]**: status, headers and body of pages, feed, sitemap, search, a missing page and `/__cloudhal/features`, in Wrangler's test harness and in workerd through `cloudhal selfhost start` with a stand-in S3 store. Only the `ETag` of static files differs, because both local servers make it from the file's time.
+- **Two builds of one project differ only in Astro's key**, on 15 as on 14 **[tested]**.
+- **Bundles of both adapters name local paths of the machine that built them**: the `.astro` files of the checkout and the build directory, which Astro writes into the code. It is not new, and 15 adds none.
+- **[not confirmed]**: an older CLI or an older self-host image with a 15 bundle. The manifest has no field that could tell them apart.
+
+`packages/cli/test/cloudflare-release-bundle.test.ts` keeps this true: the adapter 15 job runs it on 14, then on 15, and compares.
 
 ### 3. What stays on Wrangler, and why
 
