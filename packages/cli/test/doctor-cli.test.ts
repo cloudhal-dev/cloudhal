@@ -210,6 +210,24 @@ describe("cloudhal doctor: one fixture per code", () => {
     expect(await main(["doctor"])).toBe(0);
   });
 
+  it("toolchain_skew for @astrojs/cloudflare: says to run cloudhal upgrade, not cf migrate", async () => {
+    const dir = await cleanProject();
+    await installPackage(dir, { name: "@astrojs/cloudflare", version: "15.0.0" });
+    await installPackage(dir, {
+      name: "@cloudhal/astro-renderer",
+      version: "0.18.0",
+      peerDependencies: { astro: "^7.4.0", "@astrojs/cloudflare": "^14.3.0" },
+    });
+    const advice = "For @astrojs/cloudflare, run `cloudhal upgrade`; do not run `cf migrate`";
+    expect(find(await doctor({ projectDir: dir }), "toolchain_skew")?.message).toContain(advice);
+    // another package out of range: no word about the adapter
+    await installPackage(dir, { name: "@astrojs/cloudflare", version: "14.4.11" });
+    await installPackage(dir, { name: "astro", version: "6.9.0" });
+    const other = find(await doctor({ projectDir: dir }), "toolchain_skew")?.message;
+    expect(other).toContain("astro 6.9.0 is not ^7.4.0");
+    expect(other).not.toContain("cf migrate");
+  });
+
   it("toolchain_skew: a package not installed is skipped", async () => {
     const dir = await cleanProject();
     await installPackage(dir, {
