@@ -178,6 +178,7 @@ export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
           fieldTypes: store.fieldTypes,
           // RFC-0051 §3: against the site Worker's catalog; a missing built-in refuses (409).
           catalog: store,
+          actor: OPERATOR_ACTOR,
         });
         await told();
         const after = await store.getSite(bundle.siteId);

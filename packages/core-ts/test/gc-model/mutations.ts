@@ -74,6 +74,26 @@ export const RELEASE_BASE = {
   lost: mutant({ writer: unmarked, sweep: live(HISTORY, BASES) }),
 };
 
+/**
+ * The dirty set's (#941), caught by `marks-oracle.ts` and not by a lost body: a writer whose
+ * statement goes through without the mark beside it. Its row is stamped, so nothing but the oracle
+ * would notice; a deletion leaves nothing at all.
+ */
+export const UNMARKED: Record<string, () => Mutant> = {
+  "a writer without its mark": mutant({
+    writer: (q) =>
+      q.startsWith("INSERT INTO site_dirty") && q.includes("FROM json_each(?)\nWHERE")
+        ? q.replace("FROM json_each(?)\nWHERE", "FROM json_each(?)\nWHERE 0 AND")
+        : q,
+  }),
+  "a delete without its mark": mutant({
+    writer: (q) =>
+      q.startsWith("INSERT INTO site_dirty") && q.includes("SELECT site_id, id, ''")
+        ? q.replace("WHERE ", "WHERE 0 AND ")
+        : q,
+  }),
+};
+
 /** Each protection a seed must miss (the release bases': `RELEASE_BASE`). */
 export const MUTANTS: Record<string, () => Mutant> = {
   "the working copy": without("FROM nodes WHERE site_id = ?"),

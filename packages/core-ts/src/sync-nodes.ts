@@ -20,6 +20,9 @@
  * are read back: there, the import is done; not there, it runs once more. Without this, running it
  * again would find the import's own nodes and call them somebody's edit.
  *
+ * **Marks.** Every row is stamped (`nodes.marked`) and the batch leaves one whole-site mark
+ * (RFC-0059 A1, `node-marks.ts`): the import replaces every node, so it names no single one.
+ *
  * Worker-safe.
  */
 import {
@@ -32,6 +35,7 @@ import { InvariantError, isOpGuardViolation } from "./errors.ts";
 import { canonicalJson } from "./hash.ts";
 import { ID_PREFIX, newId } from "./ids.ts";
 import { chunks } from "./media/refs-rebuild.ts";
+import { type MarkAuthor, wholeSiteMark } from "./node-marks.ts";
 import { utf8Bytes } from "./snapshot-tree.ts";
 import type { NodeRow } from "./sync-bundle.ts";
 
@@ -91,14 +95,20 @@ export function changedNodes(base: readonly NodeState[], now: readonly NodeState
   return [...out, ...left.keys()];
 }
 
-const COLUMNS = "id, site_id, kind, key, rev, hash, body, created_at, updated_at";
-const ROW_SQL = `INSERT INTO nodes (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
-const CHUNK_SQL = `INSERT INTO nodes (${COLUMNS})
-  SELECT ${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => `json_extract(r.value, '$[${i}]')`).join(", ")}
+/**
+ * The columns a `NodeRow` has, which a bundle, an archive or a plan carries: `nodes.marked` is the
+ * database's own (`node-marks.ts`), so no reader of rows may say `SELECT *`.
+ */
+export const NODE_COLUMNS = "id, site_id, kind, key, rev, hash, body, created_at, updated_at";
+/** `rev`'s and `hash`'s place in a row's values. */
+const [REV, HASH] = [4, 5];
+const INSERT = `INSERT INTO nodes (${NODE_COLUMNS}, marked)`;
+/** A row's values, then its `hash` again as the stamp: the batch's whole-site mark covers it. */
+const FIELDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, HASH];
+const ROW_SQL = `${INSERT} VALUES (${FIELDS.map(() => "?").join(", ")})`;
+const CHUNK_SQL = `${INSERT}
+  SELECT ${FIELDS.map((i) => `json_extract(r.value, '$[${i}]')`).join(", ")}
   FROM json_each(?) r`;
-
-/** Where `rev`, the one number, stands in a row's values. */
-const REV = 4;
 
 /**
  * Whether SQLite reads these values out of JSON as bound parameters store them. Not a lone
@@ -133,7 +143,7 @@ export function nodeInserts(rows: readonly NodeRow[]): SqlStatement[] {
     const size = item === undefined ? 0 : utf8Bytes(item) + 1;
     if (item === undefined || size + 2 > NODE_CHUNK_BYTES) {
       flush();
-      out.push({ sql: ROW_SQL, params: values });
+      out.push({ sql: ROW_SQL, params: [...values, hash] });
       continue;
     }
     if (bytes + size > NODE_CHUNK_BYTES) flush();
@@ -142,6 +152,19 @@ export function nodeInserts(rows: readonly NodeRow[]): SqlStatement[] {
   }
   flush();
   return out;
+}
+
+/** Replaces the site's whole node set with `rows` and marks the site as changed by `author`. */
+export function replaceNodes(
+  siteId: string,
+  rows: readonly NodeRow[],
+  author: MarkAuthor,
+): SqlStatement[] {
+  return [
+    { sql: "DELETE FROM nodes WHERE site_id = ?", params: [siteId] },
+    ...nodeInserts(rows),
+    wholeSiteMark(siteId, author),
+  ];
 }
 
 /** A new guard over `base`, every node of the site as the plan read them. */

@@ -13,7 +13,6 @@ import {
   type FieldDefinition,
   type Site,
 } from "@cloudhal/core-contracts";
-import type { SqlStatement } from "@cloudhal/storage";
 import { ConflictError } from "../errors.ts";
 import type { ValueChange } from "../fields/migration.ts";
 import type { FieldRows } from "../fields/text-reference.ts";
@@ -22,6 +21,7 @@ import { nodeHash } from "../hash.ts";
 import { passResetStatement } from "../list-values/state-sql.ts";
 import { STORE_ACTOR } from "../live-observer.ts";
 import { fieldAssetRefs } from "../media/field-refs.ts";
+import { type GraphStatement, graphBatch } from "../node-marks.ts";
 import { nodeTexts } from "../node-pages.ts";
 import { and, type Cond, casUpdateStatement, hashIs } from "../node-sql.ts";
 import { hasReferenceFields } from "../references/issues.ts";
@@ -172,7 +172,7 @@ async function statementsOf(
   input: PassInput,
   p: Planned,
   anchor: Cond | undefined,
-): Promise<SqlStatement[]> {
+): Promise<GraphStatement[]> {
   // RFC-0045 §2.6: a rewrite that changes reference values writes them only under the target guard.
   const targets = p.fieldsChanged
     ? rewriteTargetGuard(input.site, p.next, p.stored.entry, {
@@ -265,7 +265,7 @@ export async function rewritePass(input: PassInput): Promise<PassResult> {
       out.exhausted = true;
       break;
     }
-    const statements: SqlStatement[] = [];
+    const statements: GraphStatement[] = [];
     const heads: { index: number; p: Planned }[] = [];
     const room = ctx.budget.entries - input.done - out.rewritten;
     while (i < planned.length && statements.length < FIELD_OPERATION_BATCH && heads.length < room) {
@@ -277,10 +277,9 @@ export async function rewritePass(input: PassInput): Promise<PassResult> {
     const ids = batch.map((p) => p.next.id);
     const { collection } = input.lists;
     const keys = resetKeys(input.lists.keys, batch);
-    statements.push(
-      passResetStatement({ siteId: input.site.id, ids, at: ctx.stamp(), collection, keys }),
-    );
-    const results = await ctx.store.sql.batch(statements);
+    const at = ctx.stamp();
+    statements.push(passResetStatement({ siteId: input.site.id, ids, at, collection, keys }));
+    const results = await graphBatch(ctx.store.sql, statements, { actor: ctx.actor, at });
     for (const { index, p } of heads) {
       const id = p.next.id;
       if (results[index]?.changes === 1) {

@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 import { ConflictError, InvariantError } from "./errors.ts";
 import { canonicalJson, nodeHash } from "./hash.ts";
 import { applyMenuOps, menuDelta } from "./menu.ts";
+import { graphBatch } from "./node-marks.ts";
 import { insertNodeStatement } from "./node-sql.ts";
 import { uniquenessKey } from "./nodes.ts";
 import { exportSite, importSite } from "./sync.ts";
@@ -433,9 +434,8 @@ export function menuSuite(ctx: SuiteContext): void {
         createdAt: ts,
         updatedAt: ts,
       }));
-      await ctx
-        .sql()
-        .batch(await Promise.all(entries.map((e) => insertNodeStatement("contentEntry", e, ts))));
+      const inserts = entries.map((e) => insertNodeStatement("contentEntry", e, ts));
+      await graphBatch(ctx.sql(), await Promise.all(inserts), { actor: undefined, at: ts });
       const items = (ids: string[]) =>
         [0, 1, 2].map(
           (g) =>

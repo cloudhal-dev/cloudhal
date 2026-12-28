@@ -50,7 +50,7 @@ const ATTEMPTS = 5;
 
 type BodyRow = { id: string; hash: string; body: string };
 
-type FullRow = Row & { blob: string | null };
+type FullRow = RefRow & BodyRow;
 
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -108,7 +108,7 @@ async function readAll(
   needs: (ref: RefRow) => boolean,
 ): Promise<SnapshotRows> {
   const first = await sql.all<FullRow>(
-    `SELECT *, ${BLOB} FROM nodes WHERE site_id = ? LIMIT ${BODIES_PER_READ + 1}`,
+    `SELECT id, kind, rev, hash, body, ${BLOB} FROM nodes WHERE site_id = ? LIMIT ${BODIES_PER_READ + 1}`,
     [siteId],
   );
   if (first.length <= BODIES_PER_READ) return whole(first.sort(byId));
@@ -119,7 +119,10 @@ async function readAll(
   }
   // A write between the reads every time: one read is one point in time, whatever its size.
   return whole(
-    await sql.all<FullRow>(`SELECT *, ${BLOB} FROM nodes WHERE site_id = ? ORDER BY id`, [siteId]),
+    await sql.all<FullRow>(
+      `SELECT id, kind, rev, hash, body, ${BLOB} FROM nodes WHERE site_id = ? ORDER BY id`,
+      [siteId],
+    ),
   );
 }
 

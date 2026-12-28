@@ -683,3 +683,13 @@ All three were answered on 2026-12-28 as recommended.
 1. **May one snapshot carry several people's or agents' changes, each credited to its author?** *Recommend:* yes (A3). It is already so for Studio's saves, only credited wrongly.
 2. **After 2 s of contention, may a save take an unguarded snapshot that the next one puts right?** *Recommend:* yes, counted, with zero expected at 20 writers. The alternative is a save that answers without a snapshot.
 3. **Is A7's remaining case acceptable:** a deletion by a rolled-back build that the history may miss for up to a day? *Recommend:* yes, with a line in the rollback docs: run `cloudhal deploy` when moving forward again.
+
+#### Implementation notes (phase A, #941)
+
+- **A write cannot be run without its mark.** The builders in `node-sql.ts` answer a `NodeWrite`, which is no statement; `node-marks.ts` turns it into the statement and its mark. `test/node-writers.test.ts` refuses other SQL that writes `nodes`. The stamp finds only rows written past the builders, so it does not catch a marking writer that loses its mark; the oracle and the type do.
+- **A deletion's mark goes just before the `DELETE`**, taken from the row the same condition matches. A1's statement would also mark a node that was already gone, under the name of whoever tried last.
+- **A version already marked keeps its mark**, so a repeat never takes over the author. The unconditional `DO UPDATE` of A1 did.
+- **An import's `*` never moves `at` back:** a hold written by the migration or a deploy stays until its time.
+- **Who is named:** the store's own actor (`store.as`) before the `writer` a caller passes. An accepted proposal is therefore marked with the person who accepted it, as its snapshot is today.
+- **Left to phase B:** the `*` of `cloudhal deploy` and of a starting `studio` or `mcp`, and one for a site created after the migration; a mark left with an older hash by an import or an older build, which dropping by hash never matches.
+- **Cost on D1 (Miniflare):** one statement more per write; two rows written more for a node's first mark, one more after that. `site_dirty` takes about 1.5 MB for 5,000 marks. It keeps a row for each deleted node too.

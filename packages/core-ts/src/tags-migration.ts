@@ -16,8 +16,15 @@ import { NotFoundError } from "./errors.ts";
 import { sameJson } from "./fields/types.ts";
 import { ID_PREFIX } from "./ids.ts";
 import { humanizeSlug } from "./names.ts";
+import { graphBatch, graphRun, type MarkAuthor, type NodeWrite } from "./node-marks.ts";
 import { listNodes } from "./node-pages.ts";
-import { type Cond, casUpdateStatement, OpBatch, runOpBatch } from "./node-sql.ts";
+import {
+  type Cond,
+  casDeleteStatement,
+  casUpdateStatement,
+  OpBatch,
+  runOpBatch,
+} from "./node-sql.ts";
 import type { SnapshotHeader } from "./snapshot-refs.ts";
 import type { SiteGraphStore } from "./store.ts";
 
@@ -251,7 +258,7 @@ export async function migrateTagsToTerms(
     updatedAt: ts,
   }));
   for (let i = 0; i < newTerms.length; i += TERM_INSERTS_PER_BATCH) {
-    const batch = new OpBatch(ctx.newId(ID_PREFIX.operation), siteId, ts);
+    const batch = new OpBatch(ctx.newId(ID_PREFIX.operation), siteId, ts, actor);
     for (const term of newTerms.slice(i, i + TERM_INSERTS_PER_BATCH)) {
       assertValid("term", term);
       await batch.insert("term", term, ctx.termSlugGuard(term));
@@ -266,7 +273,7 @@ export async function migrateTagsToTerms(
   for (let i = 0; i < rewrites.length; i += TAGS_MIGRATION_BATCH) {
     const chunk = rewrites.slice(i, i + TAGS_MIGRATION_BATCH);
     const now = ctx.stamp();
-    const statements: SqlStatement[] = [];
+    const statements: NodeWrite[] = [];
     for (const { entry, ids } of chunk) {
       const existing = entry.terms?.tag;
       const next: ContentEntry = {
@@ -290,7 +297,7 @@ export async function migrateTagsToTerms(
         }),
       );
     }
-    const results = await sql.batch(statements);
+    const results = await graphBatch(sql, statements, { actor, at: now });
     results.forEach((r, j) => {
       if (r.changes === 1) entries++;
       else
@@ -352,9 +359,11 @@ export async function revertTagsToTerms(
   const current = new Map((await store.currentNodeRefs(siteId)).map((r) => [r.id, r]));
   const beforeRefs = new Map(before.nodes.map((r) => [r.id, r]));
   const edited: string[] = [];
-  const restores: SqlStatement[] = [];
+  const restores: NodeWrite[] = [];
   const restoreIds: string[] = [];
   const ts = ctx.stamp();
+  const actor = options.actor ?? SYSTEM;
+  const author: MarkAuthor = { actor, at: ts };
   for (const ref of after.nodes) {
     if (ref.kind !== "contentEntry") continue;
     const old = beforeRefs.get(ref.id);
@@ -377,7 +386,7 @@ export async function revertTagsToTerms(
   }
   let restored = 0;
   for (let i = 0; i < restores.length; i += TAGS_MIGRATION_BATCH) {
-    const results = await sql.batch(restores.slice(i, i + TAGS_MIGRATION_BATCH));
+    const results = await graphBatch(sql, restores.slice(i, i + TAGS_MIGRATION_BATCH), author);
     results.forEach((r, j) => {
       if (r.changes === 1) restored++;
       else edited.push(restoreIds[i + j] as string);
@@ -388,33 +397,34 @@ export async function revertTagsToTerms(
   const mine = (m?: Record<string, string | undefined>) => m?.[KEY_ID] === migrationId;
   const terms = (await store.listTerms(siteId)).filter((t) => mine(t.metadata));
   let termsDeleted = 0;
-  if (terms.length > 0) {
-    const results = await sql.batch(
-      terms.map((t) => ({
-        sql: `DELETE FROM nodes WHERE id = ? AND rev = ? AND kind = 'term' AND site_id = ?
-                AND NOT EXISTS (SELECT 1 FROM nodes e WHERE e.site_id = ? AND e.kind = 'contentEntry'
-                                AND EXISTS (SELECT 1 FROM json_each(e.body, '$.terms') a, json_each(a.value, '$.ids') i WHERE i.value = ?))
-                AND NOT EXISTS (SELECT 1 FROM nodes x WHERE x.site_id = ? AND x.kind = 'term'
-                                AND (json_extract(x.body, '$.mergedInto') = ? OR json_extract(x.body, '$.parentId') = ?))`,
-        params: [t.id, t.rev, siteId, siteId, t.id, siteId, t.id, t.id],
-      })),
+  // Two statements a term (its mark, its deletion), so in batches like the entries.
+  for (let i = 0; i < terms.length; i += TAGS_MIGRATION_BATCH) {
+    const deletes = terms.slice(i, i + TAGS_MIGRATION_BATCH).map((t) =>
+      casDeleteStatement("term", t, {
+        sql: `NOT EXISTS (SELECT 1 FROM nodes e WHERE e.site_id = ? AND e.kind = 'contentEntry'
+                          AND EXISTS (SELECT 1 FROM json_each(e.body, '$.terms') a, json_each(a.value, '$.ids') i WHERE i.value = ?))
+          AND NOT EXISTS (SELECT 1 FROM nodes x WHERE x.site_id = ? AND x.kind = 'term'
+                          AND (json_extract(x.body, '$.mergedInto') = ? OR json_extract(x.body, '$.parentId') = ?))`,
+        params: [siteId, t.id, siteId, t.id, t.id],
+      }),
     );
-    termsDeleted = results.filter((r) => r.changes === 1).length;
+    const results = await graphBatch(sql, deletes, author);
+    termsDeleted += results.filter((r) => r.changes === 1).length;
   }
   const taxonomiesDeleted: string[] = [];
   for (const tax of await store.listTaxonomies(siteId)) {
     if (!mine(tax.metadata)) continue;
-    const r = await sql.run(
-      `DELETE FROM nodes WHERE id = ? AND rev = ? AND kind = 'taxonomy' AND site_id = ?
-         AND NOT EXISTS (SELECT 1 FROM nodes t WHERE t.site_id = ? AND t.kind = 'term' AND json_extract(t.body, '$.taxonomyId') = ?)
-         AND NOT EXISTS (SELECT 1 FROM nodes e WHERE e.site_id = ? AND e.kind = 'contentEntry' AND json_extract(e.body, ?) IS NOT NULL)`,
-      [tax.id, tax.rev, siteId, siteId, tax.id, siteId, `$.terms."${tax.key}"`],
-    );
+    const unused: Cond = {
+      sql: `NOT EXISTS (SELECT 1 FROM nodes t WHERE t.site_id = ? AND t.kind = 'term' AND json_extract(t.body, '$.taxonomyId') = ?)
+        AND NOT EXISTS (SELECT 1 FROM nodes e WHERE e.site_id = ? AND e.kind = 'contentEntry' AND json_extract(e.body, ?) IS NOT NULL)`,
+      params: [siteId, tax.id, siteId, `$.terms."${tax.key}"`],
+    };
+    const r = await graphRun(sql, casDeleteStatement("taxonomy", tax, unused), author);
     if (r.changes === 1) taxonomiesDeleted.push(tax.key);
   }
 
   const snapshot = await store.createSnapshot(siteId, {
-    actor: options.actor ?? SYSTEM,
+    actor,
     reason: "manual",
     label: "revert tags-to-terms",
     metadata: { [KEY]: TAGS_MIGRATION, [KEY_ID]: migrationId, [KEY_PHASE]: "reverted" },

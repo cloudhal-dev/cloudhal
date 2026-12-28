@@ -18,6 +18,7 @@ import { type AssetEngine, canonicalAsset, checkAssetRules } from "../assets.ts"
 import { InvariantError, NotFoundError } from "../errors.ts";
 import { nodeHash } from "../hash.ts";
 import { ID_PREFIX } from "../ids.ts";
+import { type GraphStatement, graphBatch } from "../node-marks.ts";
 import { insertNodeStatement } from "../node-sql.ts";
 import { inspectUpload } from "./ingest.ts";
 import {
@@ -487,14 +488,15 @@ export class AgentUploads {
       ],
     });
     const hash = await nodeHash(asset);
-    const results = await this.#k.sql.batch([
+    const statements: GraphStatement[] = [
       insert,
       {
         sql: "UPDATE media_uploads SET state = 'completed', asset_id = ? WHERE id = ? AND state = 'received' AND EXISTS (SELECT 1 FROM nodes WHERE id = ? AND hash = ?)",
         params: [asset.id, id, asset.id, hash],
       },
       releaseLeaseStatement(asset.siteId, asset.sha256),
-    ]);
+    ];
+    const results = await graphBatch(this.#k.sql, statements, { actor, at });
     if (results[0]?.changes === 1) return { asset, existing: false };
     return this.#afterRace(upload, staged, at);
   }

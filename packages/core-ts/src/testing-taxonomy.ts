@@ -8,6 +8,7 @@ import type { BlobStore, SqlDriver, SqlStatement, SqlValue } from "@cloudhal/sto
 import { describe, expect, it } from "vitest";
 import { ConflictError, InvariantError, UniqueConstraintError } from "./errors.ts";
 import { FilterError, matches, parseFilter, resolveFilter } from "./filter.ts";
+import { graphBatch, type NodeWrite } from "./node-marks.ts";
 import { insertNodeStatement } from "./node-sql.ts";
 import { NODE_KINDS, uniquenessKey } from "./nodes.ts";
 import type { SiteGraphStore } from "./store.ts";
@@ -919,7 +920,7 @@ export function taxonomySuite(ctx: SuiteContext): void {
       const w = await setup();
       const store = ctx.store();
       const ts = "2026-10-08T00:00:00.000Z";
-      const statements: SqlStatement[] = [];
+      const statements: NodeWrite[] = [];
       for (let i = 0; i < 401; i++) {
         const body: ContentEntry = {
           schemaVersion: 1,
@@ -941,7 +942,7 @@ export function taxonomySuite(ctx: SuiteContext): void {
         };
         statements.push(await insertNodeStatement("contentEntry", body, ts));
       }
-      await ctx.sql().batch(statements);
+      await graphBatch(ctx.sql(), statements, { actor: undefined, at: ts });
       for (const op of [() => store.mergeTerms([w.ai], w.llm), () => store.retireTerm(w.ai)]) {
         const e = await rejects(op());
         expect((e as InvariantError).code).toBe("too_large");

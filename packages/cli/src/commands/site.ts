@@ -7,6 +7,7 @@
 import path from "node:path";
 import { createEdition, deleteSiteData, listHosts, seedStarterSite } from "@cloudhal/core-ts";
 import { openLocalStore } from "@cloudhal/core-ts/local";
+import { CLI_ACTOR } from "../cli-actor.ts";
 import { readProjectConfig } from "../config.ts";
 import { brief, deployment, type SyncOptions } from "./sync.ts";
 
@@ -68,7 +69,7 @@ async function withLocal<T>(
   fn: (l: Awaited<ReturnType<typeof openLocalStore>>) => Promise<T>,
 ): Promise<T> {
   const cfg = await readProjectConfig(projectDir);
-  const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
+  const local = await openLocalStore(path.join(projectDir, cfg.dataDir), { actor: CLI_ACTOR });
   try {
     return await fn(local);
   } finally {

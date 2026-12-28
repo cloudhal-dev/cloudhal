@@ -141,6 +141,7 @@ function importNodesSuite(label: string, factory: StoreFactory): void {
     async function working() {
       const tables = {
         nodes: "id",
+        site_dirty: "site_id, node_id",
         projects: "id",
         site_hosts: "host",
         asset_refs: "node_id, asset_id, field",
@@ -237,7 +238,7 @@ function importNodesSuite(label: string, factory: StoreFactory): void {
       await sql.batch(statements);
       expect(await rowsOf()).toEqual(before);
       // Lone surrogates in a column, a NUL there, the numeric timestamp and the large row alone.
-      expect(statements.filter((s) => s.params?.length === 9)).toHaveLength(4);
+      expect(statements.filter((s) => s.params?.length === 10)).toHaveLength(4);
       for (const s of statements)
         if (s.params?.length === 1)
           expect(new TextEncoder().encode(String(s.params[0])).length).toBeLessThanOrEqual(
@@ -525,5 +526,5 @@ function importNodesSuite(label: string, factory: StoreFactory): void {
   });
 }
 
-importNodesSuite(SQLITE_LABEL, sqliteBackend());
+importNodesSuite(SQLITE_LABEL, sqliteBackend(false));
 onMiniflare(D1_LABEL, () => importNodesSuite(D1_LABEL, d1Backend()));

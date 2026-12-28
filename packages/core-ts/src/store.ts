@@ -14,13 +14,7 @@ import {
   type Taxonomy,
   type Term,
 } from "@cloudhal/core-contracts";
-import {
-  type BlobStore,
-  migrate,
-  migrations,
-  type SqlDriver,
-  type SqlStatement,
-} from "@cloudhal/storage";
+import { type BlobStore, migrate, migrations, type SqlDriver } from "@cloudhal/storage";
 import {
   AssetEngine,
   type AssetPage,
@@ -57,7 +51,7 @@ import type { TargetRef } from "./menu.ts";
 import { MenuEngine } from "./menu-store.ts";
 import type { Resolution } from "./names.ts";
 import { readSnapshotBody } from "./node-bodies.ts";
-import { type Cond, casBatch, casRun, mapUniqueViolation, type Row } from "./node-sql.ts";
+import type { Cond, Row } from "./node-sql.ts";
 import type { Creatable, NodeKind, SiteNode } from "./nodes.ts";
 import * as packs from "./packs-store.ts";
 import { PageProposals } from "./page-proposals/store.ts";
@@ -99,7 +93,7 @@ export {
 } from "./nodes.ts";
 
 import { SnapshotRefs } from "./snapshot-refs.ts";
-import type { StoreContext } from "./store/context.ts";
+import { runUnique, type StoreContext } from "./store/context.ts";
 import { EntryEngine } from "./store/entries.ts";
 import { GlossaryEngine } from "./store/glossary.ts";
 import { liveMerge, liveRetire, liveReview, liveTagsMigration } from "./store/live-batch.ts";
@@ -156,7 +150,12 @@ export class SiteGraphStore {
   readonly #search: SearchEngine;
   readonly #live: LiveNotifier; // RFC-0058 §5: the node's live room, told about outside writes
 
+  readonly #options: SiteGraphStoreOptions;
+  readonly actor: Actor | undefined; // RFC-0059 A3: who the store writes as (`as`)
+
   constructor(options: SiteGraphStoreOptions) {
+    this.#options = options;
+    this.actor = options.actor;
     this.#live = new LiveNotifier(options.live, options.sql);
     this.#sql = options.sql;
     this.snapshotRefs = new SnapshotRefs(options.sql);
@@ -183,12 +182,14 @@ export class SiteGraphStore {
       quotaBytes: options.media?.quotaBytes ?? MEDIA_LIMITS.siteQuota,
       onMediaPurged: options.onMediaPurged,
       onHookError: (e) => this.#onHookError(e),
+      actor: options.actor,
     });
     this.uploads = new AgentUploads(this.#assets);
     this.#tax = new TaxonomyEngine({
       sql: this.#sql,
       stamp: () => this.#stamp(),
       newId: (prefix) => this.#newId(prefix),
+      actor: options.actor,
       refs: (siteId, draft, stored) => this.#assets.planRefs("term", siteId, draft, stored),
     });
     this.#menus = new MenuEngine({
@@ -196,6 +197,7 @@ export class SiteGraphStore {
       stamp: () => this.#stamp(),
       newId: (prefix) => this.#newId(prefix),
       getSite: (id) => this.getSite(id),
+      actor: options.actor,
     });
     const ctx: StoreContext = {
       graph: this,
@@ -206,7 +208,8 @@ export class SiteGraphStore {
       tax: this.#tax,
       assets: this.#assets,
       revOf: (id) => this.#revOf(id),
-      runUnique: (statement, kind, key, extra) => this.#runUnique(statement, kind, key, extra),
+      runUnique: (write, options) => runUnique(this.#sql, write, options),
+      actor: options.actor,
       checkGates: (siteId, before, after) => this.#checkGates(siteId, before, after),
       liveEntry: (site, id) => this.#liveEntry(site, id),
       shownLive: (site, id) => this.#shownLive(site, id),
@@ -234,6 +237,14 @@ export class SiteGraphStore {
   readonly fieldTypes: FieldTypeSupport | undefined; // RFC-0045 §1 (absent: both types refused)
   readonly catalog: CatalogSupport | undefined; // RFC-0051 §3: the site's catalog (reads, writes)
   readonly unknownComponents: UnknownComponents; // RFC-0051 "Rollback": `keep` until the next minor
+
+  /**
+   * RFC-0059 A3: this store for one writer, whose marks name `actor`. A caller acting for someone
+   * makes one per call; `withoutFormWrites` and `withLiveNotices` keep their rules through it.
+   */
+  as(actor: Actor): SiteGraphStore {
+    return new SiteGraphStore({ ...this.#options, blocks: this.blocks, actor });
+  }
 
   /** S15: the renderer confirmed it enforces gates (`version` 2: derived gates). Imports ask too. */
   async gatesEnforced(siteId: string, version = 1): Promise<boolean> {
@@ -335,7 +346,7 @@ export class SiteGraphStore {
   // ───────────────────────────── nodes (site / page / contentEntry) ─────────────────────────────
 
   async #getNode<T extends SiteNode>(kind: NodeKind, id: string): Promise<T | undefined> {
-    const row = await this.#sql.get<Row>("SELECT * FROM nodes WHERE id = ? AND kind = ?", [
+    const row = await this.#sql.get<Row>("SELECT body FROM nodes WHERE id = ? AND kind = ?", [
       id,
       kind,
     ]);
@@ -1167,20 +1178,4 @@ export class SiteGraphStore {
   }
 
   // ───────────────────────────── helpers ─────────────────────────────
-
-  /** One write (plus anchored index statements, in one batch); unique violations mapped. */
-  async #runUnique(
-    statement: SqlStatement,
-    kind: string,
-    key: string,
-    extra: readonly SqlStatement[] = [],
-  ): Promise<{ changes: number }> {
-    try {
-      if (extra.length === 0) return await casRun(this.#sql, statement);
-      const [first] = await casBatch(this.#sql, [statement, ...extra]);
-      return { changes: first?.changes ?? 0 };
-    } catch (e) {
-      throw mapUniqueViolation(e, kind, key);
-    }
-  }
 }

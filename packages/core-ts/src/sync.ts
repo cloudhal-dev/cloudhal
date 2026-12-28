@@ -47,7 +47,7 @@ import {
   storedTrees,
   treeSnapshotRows,
 } from "./sync-export-trees.ts";
-import { runNodeBatch } from "./sync-nodes.ts";
+import { NODE_COLUMNS, runNodeBatch } from "./sync-nodes.ts";
 import { prepareImport } from "./sync-plan.ts";
 import { blobMedia, siteTakedowns } from "./sync-restore.ts";
 
@@ -128,9 +128,10 @@ export async function exportSite(
   const format = options.format ?? SITE_BUNDLE_FORMAT;
   if (!isSiteBundleFormat(format)) throw new Error(`unsupported bundle format ${String(format)}`);
   const v2 = format === SITE_BUNDLE_FORMAT_V2;
-  const nodes = await from.sql.all<NodeRow>("SELECT * FROM nodes WHERE site_id = ? ORDER BY id", [
-    siteId,
-  ]);
+  const nodes = await from.sql.all<NodeRow>(
+    `SELECT ${NODE_COLUMNS} FROM nodes WHERE site_id = ? ORDER BY id`,
+    [siteId],
+  );
   const siteNode = nodes.find((n) => n.kind === "site");
   if (!siteNode) throw new Error(`source has no site ${siteId}`);
   const projectId = (JSON.parse(siteNode.body) as { projectId?: string }).projectId;

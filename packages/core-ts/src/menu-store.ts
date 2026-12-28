@@ -5,6 +5,7 @@
  * target makes the write match no row instead of linking a dead node. Internal to core-ts.
  */
 import {
+  type Actor,
   assertValid,
   type ContentEntry,
   type Menu,
@@ -27,6 +28,7 @@ import {
   walkMenu,
 } from "./menu.ts";
 import { termName } from "./names.ts";
+import { graphRun, type MarkAuthor } from "./node-marks.ts";
 import {
   type Cond,
   casDeleteStatement,
@@ -40,6 +42,8 @@ export interface MenuEngineDeps {
   readonly stamp: () => string;
   readonly newId: (prefix: string) => string;
   readonly getSite: (id: string) => Promise<Site | undefined>;
+  /** Who the store writes as: the author of its marks. */
+  readonly actor: Actor | undefined;
 }
 
 /** Invariant 9 as one guard: every `kind:id` in `targets` is a node of this site, no retired term. */
@@ -59,6 +63,10 @@ export class MenuEngine {
 
   constructor(deps: MenuEngineDeps) {
     this.#d = deps;
+  }
+
+  #author(at: string): MarkAuthor {
+    return { actor: this.#d.actor, at };
   }
 
   async getMenu(id: string): Promise<Menu | undefined> {
@@ -147,7 +155,7 @@ export class MenuEngine {
     });
     let changes: number;
     try {
-      changes = (await this.#d.sql.run(statement.sql, statement.params ?? [])).changes;
+      changes = (await graphRun(this.#d.sql, statement, this.#author(ts))).changes;
     } catch (e) {
       if (isUniqueViolation(e))
         throw new InvariantError(
@@ -188,7 +196,7 @@ export class MenuEngine {
       stored.rev,
       targetsGuard(site.id, added),
     );
-    const r = await this.#d.sql.run(statement.sql, statement.params ?? []);
+    const r = await graphRun(this.#d.sql, statement, this.#author(next.updatedAt));
     if (r.changes !== 1) {
       const now = await this.getMenu(menu.id);
       if (now?.rev !== stored.rev) throw new ConflictError("menu", menu.id, menu.rev, now?.rev);
@@ -201,8 +209,8 @@ export class MenuEngine {
 
   /** CAS delete; the key falls back to the theme's derived default. */
   async deleteMenu(menu: Menu): Promise<void> {
-    const statement = casDeleteStatement("menu", menu);
-    const r = await this.#d.sql.run(statement.sql, statement.params ?? []);
+    const at = this.#author(this.#d.stamp());
+    const r = await graphRun(this.#d.sql, casDeleteStatement("menu", menu), at);
     if (r.changes !== 1)
       throw new ConflictError("menu", menu.id, menu.rev, (await this.getMenu(menu.id))?.rev);
   }

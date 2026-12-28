@@ -103,6 +103,9 @@ export function withLiveNotices<S extends object>(
     get(target, key) {
       const value: unknown = Reflect.get(target, key, target);
       if (typeof value !== "function") return value;
+      // `SiteGraphStore.as`: the writer's own view collects the notices too.
+      if (key === "as")
+        return (actor: Actor) => withLiveNotices(value.call(target, actor) as S, collect);
       const at =
         typeof key === "string" && Object.hasOwn(LIVE_WRITERS, key) ? LIVE_WRITERS[key] : undefined;
       if (at === undefined) return value.bind(target);

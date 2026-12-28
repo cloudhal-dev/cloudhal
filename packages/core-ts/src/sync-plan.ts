@@ -9,7 +9,7 @@
  * import` plans with `report: true` before it copies any media, and prints the plan for
  * `--dry-run`. Worker-safe.
  */
-import type { NodeRef, Site } from "@cloudhal/core-contracts";
+import type { Actor, NodeRef, Site } from "@cloudhal/core-contracts";
 import { SQL_LIMITS, type SqlStatement } from "@cloudhal/storage";
 import { mediaBlobKey } from "./assets.ts";
 import type { GateSupport } from "./availability.ts";
@@ -52,10 +52,11 @@ import {
   assertNodeCount,
   changedNodes,
   guardStatements,
+  NODE_COLUMNS,
   type NodeGuard,
   type NodeState,
   nodeGuard,
-  nodeInserts,
+  replaceNodes,
   SiteChangedError,
 } from "./sync-nodes.ts";
 import { importedPointer, keepTargetSettings } from "./sync-published.ts";
@@ -68,6 +69,8 @@ export interface ImportPlanOptions {
   history?: "source" | "target" | undefined;
   fieldTypes?: FieldTypeSupport | undefined;
   catalog?: CatalogHolder | undefined;
+  /** As `importSite`'s: the author of the whole-site mark. */
+  actor?: Actor | undefined;
   /** As `importSite`'s (`CopySiteOptions`): the target must still hold exactly these nodes. */
   base?: readonly NodeState[] | undefined;
   /**
@@ -334,9 +337,10 @@ async function nodeChanges(
   options: ImportPlanOptions,
 ): Promise<NodeChanges> {
   const { siteId } = bundle;
-  const target = await to.sql.all<NodeRow>("SELECT * FROM nodes WHERE site_id = ? ORDER BY id", [
-    siteId,
-  ]);
+  const target = await to.sql.all<NodeRow>(
+    `SELECT ${NODE_COLUMNS} FROM nodes WHERE site_id = ? ORDER BY id`,
+    [siteId],
+  );
   // The nodes the caller read before it planned (`base`): what changed since is not overwritten.
   const moved = options.base ? changedNodes(options.base, target) : [];
   if (moved.length > 0) throw new SiteChangedError(siteId, moved);
@@ -392,6 +396,7 @@ function nodeBatch(
     hosts: readonly SiteHost[];
     lists: readonly SqlStatement[];
     at: string;
+    actor: Actor | undefined;
   },
 ): Pick<ImportWrites, "batch" | "guard" | "inserted" | "deleted"> {
   const { siteId } = bundle;
@@ -404,8 +409,7 @@ function nodeBatch(
   const batch: SqlStatement[] = [
     ...guardStatements(guard, extra.at),
     ...project,
-    { sql: "DELETE FROM nodes WHERE site_id = ?", params: [siteId] },
-    ...nodeInserts(changes.rows),
+    ...replaceNodes(siteId, changes.rows, { actor: extra.actor, at: extra.at }),
     ...extra.lists,
     ...importedPointer(siteId, changes.rows),
     // The derived reference index follows the node set in the same batch (RFC-0004 §4.4), and
@@ -488,7 +492,13 @@ export async function prepareImport(
   // RFC-0042 §4: the list values start over with the node set (rebuilt after the batch).
   const at = new Date().toISOString();
   const lists = await importListStatements(siteId, changes.rows, at);
-  const nodes = nodeBatch(bundle, siteRow, changes, { project, hosts, lists, at });
+  const nodes = nodeBatch(bundle, siteRow, changes, {
+    project,
+    hosts,
+    lists,
+    at,
+    actor: options.actor,
+  });
   const ledger = planLedger(bundle);
   const takedowns = (bundle.purged ?? []).map((p) => mediaBlobKey(siteId, p.sha256));
   const plan: ImportPlan = {

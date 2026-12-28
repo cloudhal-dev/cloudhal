@@ -60,7 +60,7 @@ export async function mediaImportUrls(
   options: MediaImportCliOptions,
 ): Promise<MediaImportResult | MediaRevertResult> {
   const cfg = await readProjectConfig(options.projectDir);
-  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
+  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir), { actor: PERSON });
   try {
     if (options.revert)
       return await revertMediaImport(local.store, cfg.siteId, options.revert, { actor: PERSON });
@@ -106,7 +106,7 @@ export async function mediaVerify(options: {
   transport?: FetchTransport;
 }): Promise<VerifyResult> {
   const cfg = await readProjectConfig(options.projectDir);
-  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
+  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir), { actor: PERSON });
   try {
     const store = local.store;
     const assets = options.assetId
@@ -155,7 +155,7 @@ export async function mediaVerify(options: {
 
 export async function mediaGc(options: { projectDir: string; dryRun?: boolean }) {
   const cfg = await readProjectConfig(options.projectDir);
-  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
+  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir), { actor: PERSON });
   try {
     // RFC-0059 3a-E (#769): buckets are a snapshot's only media root, so record any the backfill
     // has not reached (an import, a store `cloudhal studio` has not opened since) before collecting.

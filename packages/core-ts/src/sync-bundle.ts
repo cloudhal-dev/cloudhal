@@ -7,6 +7,7 @@
  * `@2` (RFC-0059 §5.3, #690) carries each snapshot as its Snapshot v2 header with its tree columns,
  * and the tree records once in `buckets`, so the history no longer repeats every ref per snapshot.
  */
+import type { Actor } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
 import type { GateSupport } from "./availability.ts";
 import type { FieldTypeSupport } from "./references/definitions.ts";
@@ -24,6 +25,8 @@ export interface CopySiteOptions {
    */
   mode?: "bootstrap" | "replace";
   log?: (line: string) => void;
+  /** Who imports: the author of the whole-site mark the import leaves (RFC-0059 A3). */
+  actor?: Actor | undefined;
   /**
    * RFC-0008 S15: when given, a bundle whose pages or entries carry `availability` is refused
    * (`gates_unsupported`) unless the target's renderer enforces gates. The admin Worker passes its

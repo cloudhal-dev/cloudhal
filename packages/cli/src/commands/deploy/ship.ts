@@ -5,6 +5,7 @@
 import { chmod, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { openLocalStore } from "@cloudhal/core-ts/local";
+import { CLI_ACTOR } from "../../cli-actor.ts";
 import type { prepareAdminWorker } from "../../cloudflare/admin.ts";
 import type {
   AnalyticsDeployment,
@@ -106,7 +107,9 @@ export async function afterDeploy(
   await waitForHealth(adminUrl, options.fetch ?? fetch, log, options.healthTimeoutMs ?? 120_000);
   if (siteUrl && !(site.domains ?? []).length) {
     // Preview links need the public hostname of the site.
-    const l = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
+    const l = await openLocalStore(path.join(options.projectDir, cfg.dataDir), {
+      actor: CLI_ACTOR,
+    });
     const current = await l.store.getSite(cfg.siteId);
     if (current)
       await l.store.updateSite({

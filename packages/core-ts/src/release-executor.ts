@@ -23,12 +23,12 @@ import type { SiteGraphStore } from "./store.ts";
 /**
  * Statements one release execution takes, for `runDue`'s budget check. On the tick's refusing
  * driver: the stored purge plan (1), the site, the live snapshot and the parent (3), the batch
- * (up to 8, with asset blobs to root), and the search index brought to the new snapshot (7: its
- * reads and one guarded batch, RFC-0019 §3). On its counting driver, never refused: for sites
+ * (up to 8, with asset blobs to root) with the mark of its pointer move (1, RFC-0059 A1), and the
+ * search index brought to the new snapshot (7: its reads and one guarded batch, RFC-0019 §3). On its counting driver, never refused: for sites
  * with references, the run-time re-plan's two `getSnapshot` reads (RFC-0045 §2); the purge's
  * bookkeeping (up to 4); and `recordPurge`, correcting the outcome after a deferred or differing
- * purge (1). 1 + 3 + 8 + 7 + 2 + 4 + 1 = 26. A site that moved between the reads and the batch
- * repeats the reads and the batch once (11 more); that rare path may end the tick early
+ * purge (1). 1 + 3 + 8 + 1 + 7 + 2 + 4 + 1 = 27. A site that moved between the reads and the batch
+ * repeats the reads and the batch once (12 more); that rare path may end the tick early
  * (`more`), never mid-batch, and the purge after it runs on the counting driver regardless.
  *
  * Blob calls (R2 subrequests) are bounded apart, per invocation: every release run of every tick
@@ -36,7 +36,7 @@ import type { SiteGraphStore } from "./store.ts";
  * Paid; the arithmetic is in `references/release-purge.ts`), and past it the run purges
  * everything.
  */
-export const RELEASE_EXECUTOR_COST = 26;
+export const RELEASE_EXECUTOR_COST = 27;
 
 export interface ReleaseExecutorOptions {
   readonly graph: SiteGraphStore;

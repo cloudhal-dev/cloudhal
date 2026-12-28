@@ -9,7 +9,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type FakeWorld, fakeWorld } from "./gc-model/determinism.ts";
-import { MUTANTS, RELEASE_BASE } from "./gc-model/mutations.ts";
+import { MUTANTS, RELEASE_BASE, UNMARKED } from "./gc-model/mutations.ts";
 import { runSeed, type SeedReport } from "./gc-model/run.ts";
 import type { Mutation } from "./gc-model/world.ts";
 
@@ -97,6 +97,24 @@ describe("the body sweep's model (#787)", () => {
         // Something lost, not a statement the rewrite broke.
         if (failures.some((f) => f.startsWith("the model itself"))) throw new Error(failures[0]);
         if (failures.length > 0) return;
+      }
+      throw new Error(`no seed of ${MUTANT_SEEDS} noticed (${applied} statements changed)`);
+    },
+  );
+
+  it.each(Object.entries(UNMARKED))(
+    "the dirty set's oracle notices %s (#941)",
+    { timeout: 60_000 },
+    async (_, make) => {
+      let applied = 0;
+      for (let seed = 1; seed <= MUTANT_SEEDS; seed++) {
+        const mutate = make();
+        const { failures } = await seedOf(seed, mutate);
+        applied += mutate.applied;
+        if (failures.some((f) => f.startsWith("the model itself"))) throw new Error(failures[0]);
+        if (failures.length === 0) continue;
+        expect(failures.filter((f) => !f.startsWith("unmarked: "))).toEqual([]);
+        return;
       }
       throw new Error(`no seed of ${MUTANT_SEEDS} noticed (${applied} statements changed)`);
     },

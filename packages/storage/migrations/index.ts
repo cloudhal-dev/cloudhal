@@ -52,6 +52,7 @@ import { migration0050DropSnapshotBlobs } from "./0050_drop_snapshot_blobs.ts";
 import { migration0051Passkeys } from "./0051_passkeys.ts";
 import { migration0052GcMoves } from "./0052_gc_moves.ts";
 import { migration0053SnapshotSquash } from "./0053_snapshot_squash.ts";
+import { migration0054SiteDirty } from "./0054_site_dirty.ts";
 
 /** All Cloudhal storage migrations, in order. */
 export const migrations: readonly Migration[] = [
@@ -108,4 +109,5 @@ export const migrations: readonly Migration[] = [
   migration0051Passkeys,
   migration0052GcMoves,
   migration0053SnapshotSquash,
+  migration0054SiteDirty,
 ];

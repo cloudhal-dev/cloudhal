@@ -33,6 +33,11 @@ export class RoomGraph extends SiteGraphStore {
     this.#held = held;
   }
 
+  /** A room's graph plans its node's writes and never stores one; the checkpoint names its author. */
+  override as(): SiteGraphStore {
+    return this;
+  }
+
   override async getContentEntry(id: string): Promise<ContentEntry | undefined> {
     const held = this.#held();
     if (held?.kind === "entry" && held.node.id === id) return structuredClone(held.node);
@@ -84,8 +89,9 @@ export function roomToolStore(graph: RoomGraph, hooks: RoomOpHooks): SiteGraphSt
     hooks.wrote({ kind: "page", node });
     return structuredClone(node);
   };
-  return new Proxy(graph, {
+  const view: SiteGraphStore = new Proxy(graph, {
     get(target, key) {
+      if (key === "as") return () => view;
       if (key === "updateContentEntry") return updateEntry;
       if (key === "updatePage") return updatePage;
       if (key === "createSnapshot") return hooks.snapshot;
@@ -96,6 +102,7 @@ export function roomToolStore(graph: RoomGraph, hooks: RoomOpHooks): SiteGraphSt
       return value.bind(target);
     },
   });
+  return view;
 }
 
 /** The tool context an op runs in: the room's node through `roomToolStore`, as the op's writer. */

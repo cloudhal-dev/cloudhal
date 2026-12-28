@@ -84,21 +84,3 @@ export async function casBatch(
     );
   }
 }
-
-/** `sql.run` of one aimed statement, settled the same way. */
-export async function casRun(sql: SqlDriver, statement: AimedStatement): Promise<RunResult> {
-  const [r] = await casBatchOf(sql, statement);
-  return r ?? { changes: 0, lastRowId: null };
-}
-
-async function casBatchOf(sql: SqlDriver, statement: AimedStatement): Promise<RunResult[]> {
-  try {
-    return [await sql.run(statement.sql, statement.params ?? [])];
-  } catch (error) {
-    const aim = aimOf(statement);
-    if (!aim || !isTransientD1Error(error)) throw error;
-    const state = await writeState(sql, aim);
-    if (state === "lost") return [await sql.run(statement.sql, statement.params ?? [])];
-    return [{ changes: state === "applied" ? 1 : 0, lastRowId: null }];
-  }
-}

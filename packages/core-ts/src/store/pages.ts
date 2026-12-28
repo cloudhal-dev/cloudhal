@@ -1,14 +1,21 @@
 /** Page writes: create (with the site's page list), update (path changes, redirects), delete. */
-import { assertValid, type Page, type Site } from "@cloudhal/core-contracts";
+import { type Actor, assertValid, type Page, type Site } from "@cloudhal/core-contracts";
 import { type BlockWriter, indexMarkdown, keptIndex, withoutIndex } from "../body-index.ts";
-import { casBatch } from "../cas-settle.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
 import { nodeHash } from "../hash.ts";
 import { assertUnlocked } from "../holds.ts";
 import { ID_PREFIX } from "../ids.ts";
 import { fillMissingSrc } from "../media/refs.ts";
+import { graphCas } from "../node-marks.ts";
 import { listNodes } from "../node-pages.ts";
-import { and, casUpdateStatement, hashIs, OpBatch, runOpBatch } from "../node-sql.ts";
+import {
+  and,
+  casDeleteStatement,
+  casUpdateStatement,
+  hashIs,
+  OpBatch,
+  runOpBatch,
+} from "../node-sql.ts";
 import { type Creatable, uniquenessKey } from "../nodes.ts";
 import { refuseListingFeatures } from "../references/listing-gate.ts";
 import { checkCatalog } from "./catalog-check.ts";
@@ -25,6 +32,15 @@ export class PageEngine {
 
   constructor(ctx: StoreContext) {
     this.#ctx = ctx;
+  }
+
+  /** Who a write's marks name: the store's writer, else the one the caller gave (RFC-0059 A3). */
+  #actor(options: Pick<NodeWriteOptions, "writer">): Actor | undefined {
+    return this.#ctx.actor ?? options.writer?.actor;
+  }
+
+  #batch(siteId: string, ts: string, options: NodeWriteOptions): OpBatch {
+    return new OpBatch(this.#ctx.newId(ID_PREFIX.operation), siteId, ts, this.#actor(options));
   }
 
   async createPage(
@@ -82,7 +98,7 @@ export class PageEngine {
       newPath: page.path,
       source: { kind: "page", id: page.id },
     });
-    const batch = new OpBatch(this.#ctx.newId(ID_PREFIX.operation), site.id, ts);
+    const batch = this.#batch(site.id, ts, options);
     await batch.update("site", site, nextSite);
     await batch.insert("page", page, and(pageGuard(this.#ctx, page), refs.guard, linked));
     batch.append(...refs.statements(await nodeHash(page)));
@@ -165,9 +181,7 @@ export class PageEngine {
           page.rev,
           and(pageGuard(this.#ctx, next), refs.guard, siteGuard, linked, options.guard),
         ),
-        "page",
-        key,
-        extra,
+        { kind: "page", key, extra, author: { actor: this.#actor(options), at: ts } },
       );
       if (r.changes !== 1) {
         const rev = await this.#ctx.revOf(page.id);
@@ -179,7 +193,7 @@ export class PageEngine {
       }
       return next;
     }
-    const batch = new OpBatch(this.#ctx.newId(ID_PREFIX.operation), site.id, ts);
+    const batch = this.#batch(site.id, ts, options);
     await batch.update(
       "page",
       stored,
@@ -210,15 +224,15 @@ export class PageEngine {
     };
     assertValid("site", nextSite);
     const siteHash = await nodeHash(nextSite);
-    const results = await casBatch(this.#ctx.sql, [
-      await casUpdateStatement("site", nextSite, site.rev),
-      {
-        sql: "DELETE FROM nodes WHERE id = ? AND rev = ? AND kind = 'page' AND site_id = ? AND EXISTS (SELECT 1 FROM nodes WHERE id = ? AND hash = ?)",
-        params: [page.id, page.rev, site.id, site.id, siteHash],
-        aim: { id: page.id, fromRev: page.rev },
-      },
-      this.#ctx.assets.dropRefsStatement(page.id),
-    ]);
+    const results = await graphCas(
+      this.#ctx.sql,
+      [
+        await casUpdateStatement("site", nextSite, site.rev),
+        casDeleteStatement("page", { ...page, siteId: site.id }, hashIs(site.id, siteHash)),
+        this.#ctx.assets.dropRefsStatement(page.id),
+      ],
+      { actor: this.#ctx.actor, at: ts },
+    );
     if (results[0]?.changes !== 1)
       throw new ConflictError("site", site.id, site.rev, await this.#ctx.revOf(site.id));
     if (results[1]?.changes !== 1) {

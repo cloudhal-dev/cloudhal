@@ -186,18 +186,21 @@ export interface FieldOperationOptions {
 export interface OperationContext {
   readonly store: SiteGraphStore;
   readonly stamp: () => string;
+  /** The author of the marks its batches leave (`node-marks.ts`). */
+  readonly actor: Actor | undefined;
   readonly started: number;
   readonly budget: { entries: number; ms: number };
 }
 
 export function operationContext(
   store: SiteGraphStore,
-  options: Pick<FieldOperationOptions, "now" | "budget">,
+  options: Pick<FieldOperationOptions, "now" | "budget"> & { readonly actor?: Actor },
 ): OperationContext {
   const now = options.now ?? (() => new Date());
   return {
     store,
     stamp: () => now().toISOString(),
+    actor: store.actor ?? options.actor,
     started: Date.now(),
     budget: {
       entries: options.budget?.entries ?? FIELD_OPERATION_BUDGET.entries,

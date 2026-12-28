@@ -5,6 +5,7 @@ import { D1Driver } from "@cloudhal/storage/d1";
 import { canonicalJson, sha256Hex } from "../../src/hash.ts";
 import { ID_PREFIX, newId } from "../../src/ids.ts";
 import { seedStarterSite } from "../../src/index.ts";
+import { graphBatch } from "../../src/node-marks.ts";
 import { insertNodeStatement } from "../../src/node-sql.ts";
 import { type LoadedTree, parseManifest, type TreeRef } from "../../src/snapshot-tree.ts";
 import { loadTree } from "../../src/snapshot-tree-sql.ts";
@@ -68,12 +69,14 @@ export async function seedSite(
     slug: `entry-${i + 1}`,
   }));
   for (let i = 0; i < entries.length; i += 100)
-    await sql.batch(
+    await graphBatch(
+      sql,
       await Promise.all(
         entries
           .slice(i, i + 100)
           .map((e) => insertNodeStatement("contentEntry", e, first.createdAt)),
       ),
+      { actor: ACTOR, at: first.createdAt },
     );
   await store.createSnapshot(site.id, { actor: ACTOR, reason: "agentMutation", label: LABEL });
   if (o.arm === "object") await createObject(env, site.id);

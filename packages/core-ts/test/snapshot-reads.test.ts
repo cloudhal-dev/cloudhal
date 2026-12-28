@@ -132,7 +132,9 @@ describe("createSnapshot reads (#640)", () => {
     expect(siteBytes).toBeGreaterThan(1_000_000);
     expect(sql.bodyBytes).toBeLessThan(40_000);
     // No single read of every row with its body (`readAll`).
-    expect(sql.statements.some((s) => s.startsWith("SELECT *, "))).toBe(false);
+    expect(sql.statements.some((s) => s.startsWith("SELECT id, kind, rev, hash, body, "))).toBe(
+      false,
+    );
   });
 
   it("falls back to the single read when a body changed between the reads", async () => {
@@ -150,9 +152,11 @@ describe("createSnapshot reads (#640)", () => {
     sql.on = false;
     sql.rewrite = null;
     // The single read: every row with its body (and the `blob` column, #769), up to a page of them.
-    expect(sql.statements.some((s) => s.startsWith("SELECT *, ") && s.endsWith("LIMIT 501"))).toBe(
-      true,
-    );
+    expect(
+      sql.statements.some(
+        (s) => s.startsWith("SELECT id, kind, rev, hash, body, ") && s.endsWith("LIMIT 501"),
+      ),
+    ).toBe(true);
     const row = (await expectedRefs(sql, site.id)).find((r) => r.id === changed.id);
     const ref = snap.nodes.find((n) => n.id === changed.id);
     expect(ref?.hash).toBe(row?.hash);

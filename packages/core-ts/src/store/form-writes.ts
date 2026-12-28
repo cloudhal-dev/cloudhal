@@ -9,6 +9,7 @@
  * the MCP server and the REST API do so once per call, from the caller's scopes.
  */
 
+import type { Actor } from "@cloudhal/core-contracts";
 import { InvariantError } from "../errors.ts";
 import type { SiteGraphStore } from "../store.ts";
 import { changedForms, type FormSource, nodeForms } from "../surfaces/form-signature.ts";
@@ -50,6 +51,8 @@ const WRITERS: Readonly<Record<string, number>> = {
 export function withoutFormWrites(store: SiteGraphStore): SiteGraphStore {
   return new Proxy(store, {
     get(target, key) {
+      // A view for a writer stays one without the scope.
+      if (key === "as") return (actor: Actor) => withoutFormWrites(target.as(actor));
       const value: unknown = Reflect.get(target, key, target);
       if (typeof value !== "function") return value;
       const at = typeof key === "string" && Object.hasOwn(WRITERS, key) ? WRITERS[key] : undefined;

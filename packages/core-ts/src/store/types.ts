@@ -88,6 +88,11 @@ export interface SiteGraphStoreOptions {
    * after their commit (`live-observer.ts`). A live room's own store has none (no echo).
    */
   readonly live?: LiveObserver;
+  /**
+   * Who this store writes as (`SiteGraphStore.as`): the author of the marks its writes leave
+   * (RFC-0059 A3). Without it a write names its `writer`, and one without either names nobody.
+   */
+  readonly actor?: Actor | undefined;
 }
 
 /** What a fresh name no registry of the site knows gets (RFC-0051 "Rollback"). */

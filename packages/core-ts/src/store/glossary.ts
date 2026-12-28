@@ -6,6 +6,7 @@
 import { assertValid, type Glossary, type Site } from "@cloudhal/core-contracts";
 import { ConflictError, InvariantError, NotFoundError } from "../errors.ts";
 import { ID_PREFIX } from "../ids.ts";
+import { graphRun } from "../node-marks.ts";
 import { casUpdateStatement, insertNodeStatement } from "../node-sql.ts";
 import type { Creatable } from "../nodes.ts";
 import type { StoreContext } from "./context.ts";
@@ -76,18 +77,16 @@ export class GlossaryEngine {
     };
     assertValid("glossary", next);
     checkGlossary(next, site);
+    const author = { actor: this.#ctx.actor, at: ts };
     if (stored) {
       const update = await casUpdateStatement("glossary", next, stored.rev);
-      const res = await this.#ctx.sql.run(update.sql, update.params ?? []);
+      const res = await graphRun(this.#ctx.sql, update, author);
       if (res.changes !== 1)
         throw new ConflictError("glossary", next.id, stored.rev, await this.#ctx.revOf(next.id));
       return next;
     }
-    await this.#ctx.runUnique(
-      await insertNodeStatement("glossary", next, ts),
-      "glossary",
-      "glossary",
-    );
+    const insert = await insertNodeStatement("glossary", next, ts);
+    await this.#ctx.runUnique(insert, { kind: "glossary", key: "glossary", author });
     return next;
   }
 }
