@@ -98,7 +98,7 @@ describe("the Site Worker ignores dataDir (#239)", () => {
       path.join(projectDir, ".cloudhal"),
     );
     await setDataDir(ELSEWHERE);
-    const config = await buildSiteWorker(projectDir);
+    const { configPath: config } = await buildSiteWorker(projectDir);
     second = await digests(path.join(projectDir, "dist"));
 
     harness = createTestHarness({ root: projectDir, workers: [{ configPath: config }] });

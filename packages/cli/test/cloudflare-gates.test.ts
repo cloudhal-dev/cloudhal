@@ -225,7 +225,7 @@ describe("time gates on workerd: the starter's routes, the cache cap, the handsh
 
   beforeAll(async () => {
     p = await project("gates");
-    const siteConfig = await buildSiteWorker(p.projectDir);
+    const { configPath: siteConfig } = await buildSiteWorker(p.projectDir);
     harness = createTestHarness({
       root: p.projectDir,
       workers: [

@@ -74,7 +74,7 @@ describe("Site Worker reader comments on workerd (RFC-0007 step 4)", () => {
       { ...base, vars: { ...base.vars, CLOUDHAL_SITE_HOSTS: HOST } },
       "test",
     );
-    const config = await buildSiteWorker(projectDir);
+    const { configPath: config } = await buildSiteWorker(projectDir);
     harness = createTestHarness({
       root: projectDir,
       workers: [

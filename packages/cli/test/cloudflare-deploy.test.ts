@@ -82,7 +82,7 @@ describe("Cloudflare deployment (admin + site Workers)", () => {
       siteWorkerConfig({ ...names, siteId }),
       "test",
     );
-    const siteConfig = await buildSiteWorker(projectDir);
+    const { configPath: siteConfig } = await buildSiteWorker(projectDir);
     const studioDir = path.join(tmp, "studio");
     await mkdir(studioDir);
     await writeFile(

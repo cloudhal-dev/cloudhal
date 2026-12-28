@@ -16,6 +16,7 @@ import {
   themeSettingsFile,
 } from "../../blocks.ts";
 import { buildSiteWorker } from "../../cloudflare/build.ts";
+import { wranglerConfigOf } from "../../cloudflare/build-output.ts";
 import {
   type AnalyticsDeployment,
   type CommentsDeployment,
@@ -321,6 +322,6 @@ export async function buildSite(ctx: DeployContext, input: SiteConfigInput) {
   const themeSettings = await themeSettingsFile(options.projectDir);
   const themeDesign = await loadThemeDesign(options.projectDir);
   log("building the site Worker");
-  const siteConfig = await buildSiteWorker(options.projectDir, (l) => log(`  ${l}`));
-  return { siteConfig, blockTypes, themeSettings, themeDesign };
+  const build = await buildSiteWorker(options.projectDir, (l) => log(`  ${l}`));
+  return { siteConfig: wranglerConfigOf(build), blockTypes, themeSettings, themeDesign };
 }

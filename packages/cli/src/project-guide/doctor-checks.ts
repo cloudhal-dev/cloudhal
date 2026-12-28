@@ -166,8 +166,12 @@ async function toolchainSkew(ctx: DoctorContext): Promise<Found | undefined> {
   const packages = peerViolations(await installedToolchain(ctx.projectDir));
   if (packages.length === 0) return undefined;
   const first = packages[0] as PeerViolation;
+  // RFC-0062 §4: the adapter's own hint, `cf migrate`, replaces the project's scripts.
+  const adapter = packages.some((p) => p.name === "@astrojs/cloudflare")
+    ? ". For @astrojs/cloudflare, run `cloudhal upgrade`; do not run `cf migrate`"
+    : "";
   return {
-    message: `${packages.length} installed package(s) violate a peer range of another (${first.name} ${first.version} is not ${first.range}, which ${first.by} needs): move them together, then reinstall`,
+    message: `${packages.length} installed package(s) violate a peer range of another (${first.name} ${first.version} is not ${first.range}, which ${first.by} needs): move them together, then reinstall${adapter}`,
     packages,
   };
 }

@@ -255,7 +255,7 @@ describe("kit mode: the thin starter (RFC-0050 phase D)", () => {
     );
     harness = createTestHarness({
       root: projectDir,
-      workers: [{ configPath: await buildSiteWorker(projectDir) }],
+      workers: [{ configPath: (await buildSiteWorker(projectDir)).configPath }],
     });
     await harness.listen();
     const env = (await harness.getWorker().getEnv()) as { DB: D1Database; BLOBS: R2Bucket };
