@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-12 (decided by Halil). RFC-0060 was accepted on 2026-12-12 with every open question's recommended answer. Phases 0–4 are to be built; phase 0 is a gate whose failure stops the work.
+- Amendment (2026-12-28, [#828](https://github.com/cloudhal-dev/cloudhal/issues/828), decided by Halil): phase 5, accounts with a passkey and no password (below).
 - Related:
   - RFC-0060; issue #395 (step 1).
   - ADR-0010: Better Auth for identity.
@@ -37,7 +38,7 @@ Better Auth publishes a WebAuthn plugin. Its facts are in RFC-0060 §0:
 1. **A passkey is a complete sign-in, beside the password** (RFC-0060 §3, option A).
    - Registration and sign-in both require user verification and a discoverable credential, so one gesture is two factors and autofill works.
    - The password stays.
-   - Password-less accounts (phase 5) are decided after phases 0–4 have run for a release.
+   - Password-less accounts (phase 5) were decided later; see the amendment below.
 2. **A passkey never creates an account, and never signs in someone who is not a member.**
    - Registration needs a session.
    - The membership check that guards `/sign-in/email` also guards `/passkey/verify-authentication`.
@@ -77,6 +78,19 @@ Better Auth publishes a WebAuthn plugin. Its facts are in RFC-0060 §0:
    - **4:** step-up and the threat model.
 
    Turning `features.passkeys` off is the rollback through phase 4.
+
+### Amendment (2026-12-28, #828): accounts with a passkey and no password
+
+RFC-0060's addendum, accepted with every recommendation. A member may turn their own password off.
+
+- **Turning it off** deletes the `credential` row through a Cloudhal route. It needs a passkey sign-in from the last 15 minutes, and either two passkeys or one that is synced.
+- **Recovery** uses today's audited links, the email reset link and the Administrator's link. Either gives the account a password again.
+- **An Administrator who removes such a member's passkeys** creates a reset link in the same action.
+- **The sign-in page** never says which accounts have no password. It shows one hint to everyone.
+- **The Owner** may turn the password off only when the deployment has a mail sender or a second Administrator.
+- **Turning passkeys off, or moving Studio to another host,** warns first when such accounts exist.
+
+An account always keeps a way back that exists on this deployment.
 
 ## Alternatives considered
 
