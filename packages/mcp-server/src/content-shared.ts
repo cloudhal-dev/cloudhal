@@ -62,13 +62,13 @@ function withoutNodes(schema: JsonSchema): JsonSchema {
   if (!v1 || !v2) throw new Error("the Snapshot contract has no version with nodes or refs");
   const { properties: all, required: req, title: _t, description: _d, ...rest } = v1;
   const { nodes: _nodes, ...properties } = all as Record<string, JsonSchema>;
-  const refs = (v2.properties as Record<string, JsonSchema>).refs as JsonSchema;
+  const { refs, squashedInto } = v2.properties as Record<string, JsonSchema>;
   const summary: JsonSchema = {
     ...rest,
     title: "SnapshotSummary",
     description:
-      "A snapshot (the site's node set at one instant) without its node refs: `summary` counts the nodes it added, changed and removed; `refs` names its tree (root, count, bytes) once it has one; diff_snapshots and diff_node compare two snapshots node by node.",
-    properties: { ...properties, refs },
+      "A snapshot (the site's node set at one instant) without its node refs: `summary` counts the nodes it added, changed and removed; `refs` names its tree (root, count, bytes) once it has one; diff_snapshots and diff_node compare two snapshots node by node; `squashedInto` names the later snapshot this one was folded into, which gave up its content.",
+    properties: { ...properties, refs, squashedInto } as JsonSchema,
     required: (req as string[]).filter((k) => k !== "nodes"),
   };
   return { ...summary, $defs: defsClosure(schema, summary) };

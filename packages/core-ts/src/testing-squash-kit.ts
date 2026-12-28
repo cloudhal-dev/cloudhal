@@ -129,16 +129,41 @@ export class SquashWorld {
   /** Whole passes of the sweep in `on`, `blobs` as old as they can be. */
   async sweep(): Promise<void> {
     this.now += 2 * DAY;
-    for (let more = true; more; )
-      more = (
-        await runGc({
-          sql: this.ctx.sql(),
-          blobs: agedBlobs(this.ctx.blobs(), OLD),
-          modes: parseGcModes("on"),
-          budget: GC_BUDGETS.paid,
-          siteId: this.siteId,
-          now: new Date(this.now),
-        })
-      ).more;
+    for (let more = true; more; ) {
+      const run = await runGc({
+        sql: this.ctx.sql(),
+        blobs: agedBlobs(this.ctx.blobs(), OLD),
+        modes: parseGcModes("on"),
+        budget: GC_BUDGETS.paid,
+        siteId: this.siteId,
+        now: new Date(this.now),
+      });
+      if (run.busy) throw new Error("the site is held");
+      more = run.more;
+    }
   }
+
+  /** An import's hold ends (it is stamped with the machine's clock, not this world's). */
+  async released(): Promise<void> {
+    await this.ctx
+      .sql()
+      .run("UPDATE gc_state SET lease_token = NULL, lease_until = NULL WHERE site_id = ?", [
+        this.siteId,
+      ]);
+  }
+}
+
+/** A folded session (`a` and `b` into `c`), then `live`, published, and a draft after it. */
+export async function foldedSession(ctx: Installation, slug: string) {
+  const w = await SquashWorld.make(ctx, slug);
+  const [a, b, c] = (await w.edits("One", "Two", "Three")) as [string, string, string];
+  w.now += 20 * MINUTE;
+  const live = (await w.edit("Live")).id;
+  await w.store.publish(await w.site(), live);
+  const draft = (await w.edit("Draft")).id;
+  w.now += 31 * DAY;
+  await w.squash();
+  const into = await w.into(a, b, c, live, draft);
+  if (into.join() !== [c, c, null, null, null].join()) throw new Error(`folded ${into}`);
+  return { w, a, b, c, live, draft };
 }

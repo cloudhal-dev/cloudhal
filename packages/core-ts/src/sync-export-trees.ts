@@ -41,13 +41,36 @@ const INVALID_ROOT = "invalid";
 /** Records per `IN` read, inside D1's bound-parameter cap (as `snapshot-tree-sql.ts`). */
 const RECORDS_PER_READ = 90;
 
-/** The site's snapshot rows with their tree columns, oldest first (the bundle's order). */
-export function readSnapshotRows(sql: SqlDriver, siteId: string): Promise<SnapshotTreeRow[]> {
-  return sql.all<SnapshotTreeRow>(
+/**
+ * The site's snapshot rows with their tree columns, oldest first (the bundle's order). A snapshot
+ * the squash folded (RFC-0059 §4.4) stays behind: neither format can carry a snapshot without
+ * nodes, and an importer of any version would refuse it. Its children then name the nearest
+ * ancestor that travels, so the copy's chain has no hole.
+ */
+export async function readSnapshotRows(sql: SqlDriver, siteId: string): Promise<SnapshotTreeRow[]> {
+  const rows = await sql.all<SnapshotTreeRow>(
     // Named columns: migration 0042's generated columns are derived from body, not bundle data.
-    "SELECT id, site_id, parent_id, site_rev, body, created_at, root, tree, node_count, body_bytes FROM snapshots WHERE site_id = ? ORDER BY created_at, id",
+    "SELECT id, site_id, parent_id, site_rev, body, created_at, root, tree, node_count, body_bytes FROM snapshots WHERE site_id = ? AND squashed_into IS NULL ORDER BY created_at, id",
     [siteId],
   );
+  const folded = await sql.all<{ id: string; parent_id: string | null }>(
+    "SELECT id, parent_id FROM snapshots WHERE site_id = ? AND squashed_into IS NOT NULL",
+    [siteId],
+  );
+  if (folded.length === 0) return rows;
+  const parents = new Map(folded.map((r) => [r.id, r.parent_id]));
+  return rows.map((row) => {
+    let parent = row.parent_id;
+    if (parent === null || !parents.has(parent)) return row;
+    const seen = new Set<string>();
+    while (parent !== null && parents.has(parent) && !seen.has(parent)) {
+      seen.add(parent);
+      parent = parents.get(parent) ?? null;
+    }
+    const { parentId: _, ...header } = JSON.parse(row.body) as Record<string, unknown>;
+    const body = canonicalJson(parent === null ? header : { ...header, parentId: parent });
+    return { ...row, parent_id: parent, body };
+  });
 }
 
 /** The stored trees of a site's rows, and every row's refs. */

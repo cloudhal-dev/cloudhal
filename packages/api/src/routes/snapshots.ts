@@ -1,6 +1,11 @@
 import { type Approval, describeOwnOnly, holds } from "@cloudhal/agent-runtime";
 import type { ContentEntry, Menu, NodeRef, Site, SnapshotV1 } from "@cloudhal/core-contracts";
-import { NODE_REF_KINDS, type SiteGraphStore, type SnapshotDiff } from "@cloudhal/core-ts";
+import {
+  assertNotSquashed,
+  NODE_REF_KINDS,
+  type SiteGraphStore,
+  type SnapshotDiff,
+} from "@cloudhal/core-ts";
 import { menuDelta } from "@cloudhal/core-ts/menu";
 import { type Context, Hono } from "hono";
 import type { Env } from "../context.ts";
@@ -126,6 +131,7 @@ async function publishOrRequest(
 ): Promise<{ site: Site } | { request: Approval; reason: string }> {
   const store = c.get("store");
   const principal = c.get("principal");
+  await assertNotSquashed(store.sql, snapshotId);
   // RFC-0053 §6: a reader form goes live only with a person who holds `forms:write`.
   await assertFormsPublish(store, site, {
     scopes: principal?.scopes,
@@ -152,7 +158,7 @@ function snapshotLimit(raw: string | undefined): number {
 
 /**
  * `?include=nodes`: Snapshot v1 with every ref inline, kept for one minor after RFC-0059 phase 1c
- * (§5.2); read the refs through `GET /snapshots/:id/refs` instead.
+ * (§5.2); the list leaves out folded snapshots, which have none (§4.4); read the refs through `GET /snapshots/:id/refs` instead.
  */
 const withNodes = (c: Context<Env>): boolean => c.req.query("include") === "nodes";
 
@@ -281,7 +287,14 @@ export const snapshots: Hono<Env> = new Hono<Env>()
     if (!site) throw notFound("site not found");
     const actor = c.get("actor") ?? { kind: "system" as const, id: "sys_api00000001" };
     try {
-      const rolled = await store.rollback(site, param(c, "snapshotId"), actor);
+      // RFC-0059 §4.4: a folded target is `snapshot_squashed` (409) until the caller names where
+      // the rollback goes, `{ "confirmSquashedInto": details.squashedInto }`.
+      const body = ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
+      const { confirmSquashedInto } = body;
+      if (confirmSquashedInto !== undefined && typeof confirmSquashedInto !== "string")
+        throw badRequest("confirmSquashedInto must be a snapshot id");
+      const options = confirmSquashedInto !== undefined ? { confirmSquashedInto } : {};
+      const rolled = await store.rollback(site, param(c, "snapshotId"), actor, options);
       return c.json({ ...rolled, snapshot: await served(store, rolled.snapshot) });
     } catch (e) {
       if (e instanceof Error && /not an ancestor|no published snapshot/.test(e.message))

@@ -16,7 +16,13 @@ import type {
   SiteGraphStore,
   SnapshotHeader,
 } from "@cloudhal/core-ts";
-import { bodyReads, matchRedirect, readBodies, redirectLocale } from "@cloudhal/core-ts";
+import {
+  bodyReads,
+  matchRedirect,
+  readBodies,
+  redirectLocale,
+  SnapshotSquashedError,
+} from "@cloudhal/core-ts";
 import { isAvailable, nextInstant } from "@cloudhal/core-ts/availability";
 import type { ConversionEntries, ResolvedFields } from "@cloudhal/core-ts/fields";
 import { matches } from "@cloudhal/core-ts/filter";
@@ -176,6 +182,8 @@ export class SnapshotSource implements GraphSource {
   ): Promise<SnapshotSource> {
     const header = await store.snapshotRefs.header(snapshotId);
     if (!header) throw new Error(`snapshot ${snapshotId} not found`);
+    // A preview link outlives its snapshot's fold (RFC-0059 §4.4): refused, never an empty site.
+    if (header.squashedInto) throw new SnapshotSquashedError(snapshotId, header.squashedInto);
     return new SnapshotSource(store, header, options);
   }
 

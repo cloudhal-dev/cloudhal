@@ -4,6 +4,7 @@
  */
 import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
+import { SnapshotSquashedError } from "./errors.ts";
 import { canonicalJson } from "./hash.ts";
 import {
   type BuiltTree,
@@ -24,13 +25,19 @@ export type StoredTree =
 /** Records per `IN` read, inside D1's bound-parameter cap. */
 const RECORDS_PER_READ = 90;
 
-/** The tree of snapshot `id`; undefined when there is no such snapshot. */
+/**
+ * The tree of snapshot `id`; undefined when there is no such snapshot. Throws
+ * `SnapshotSquashedError` for one the squash folded (RFC-0059 §4.4): every reader of refs comes
+ * through here (or `v1Snapshots`), so none takes a folded snapshot for an empty site.
+ */
 export async function storedTree(sql: SqlDriver, id: string): Promise<StoredTree | undefined> {
-  const row = await sql.get<{ site_id: string; tree: string | null }>(
-    "SELECT site_id, tree FROM snapshots WHERE id = ?",
+  const row = await sql.get<{ site_id: string; tree: string | null; squashed_into: string | null }>(
+    "SELECT site_id, tree, squashed_into FROM snapshots WHERE id = ?",
     [id],
   );
   if (!row) return undefined;
+  if (row.tree === null && row.squashed_into !== null)
+    throw new SnapshotSquashedError(id, row.squashed_into);
   return row.tree === null
     ? { kind: "legacy", siteId: row.site_id }
     : { kind: "tree", siteId: row.site_id, manifest: parseManifest(row.tree) };

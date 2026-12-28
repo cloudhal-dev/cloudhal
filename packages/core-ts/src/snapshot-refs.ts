@@ -33,7 +33,10 @@ import type { SnapshotDiff } from "./store/types.ts";
 import { diffNodeRefs } from "./store/validation.ts";
 
 /** A snapshot without its node refs: everything a list, a check or a metadata filter needs. */
-export type SnapshotHeader = Omit<SnapshotV1, "nodes">;
+export type SnapshotHeader = Omit<SnapshotV1, "nodes"> & {
+  /** RFC-0059 §4.4: folded into this later snapshot; it has no refs of its own any more. */
+  squashedInto?: string;
+};
 
 /** Which snapshots of a site to list; every filter is an indexed column (migration 0042). */
 export interface SnapshotFilter {
@@ -77,7 +80,9 @@ export class SnapshotRefs {
 
   /**
    * The whole snapshot, refs included (Snapshot v1), rebuilt from its tree when the row stores the
-   * header only (#685). Prefer a narrower method.
+   * header only (#685). Prefer a narrower method. A snapshot the squash folded has no refs
+   * (RFC-0059 §4.4): this and every method that reads them throw `SnapshotSquashedError`, while
+   * the header ones (`header`, `headers`, `served`, `summary` and their lists) still answer.
    */
   async snapshot(id: string): Promise<SnapshotV1 | undefined> {
     return (await this.#v1("WHERE id = ?", [id]))[0];
@@ -88,9 +93,15 @@ export class SnapshotRefs {
     return (await this.#v1(`WHERE site_id = ? ${NEWEST} LIMIT 1`, [siteId]))[0];
   }
 
-  /** The site's snapshots, newest first, refs included (the REST list's v1 shape). */
+  /**
+   * The site's snapshots, newest first, refs included (the REST list's v1 shape), without the
+   * folded ones, which have none.
+   */
   list(siteId: string, limit = 50): Promise<SnapshotV1[]> {
-    return this.#v1(`WHERE site_id = ? ${NEWEST} LIMIT ?`, [siteId, limit]);
+    return this.#v1(`WHERE site_id = ? AND squashed_into IS NULL ${NEWEST} LIMIT ?`, [
+      siteId,
+      limit,
+    ]);
   }
 
   /**

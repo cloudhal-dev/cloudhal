@@ -170,4 +170,23 @@ describe("SiteResolver", () => {
     expect(await small.snapshot(ids[0] as string)).not.toBe(a1);
     await expect(small.snapshot("snap_missing000001")).rejects.toThrow(/not found/);
   });
+
+  it("a preview of a snapshot the squash folded falls back to live and says why (#677)", async () => {
+    const live = await publish("live");
+    const folded = (await store.createSnapshot(siteId, { actor, reason: "agentMutation" })).id;
+    const into = (await store.createSnapshot(siteId, { actor, reason: "agentMutation" })).id;
+    const token = await mintPreviewToken(SECRET, {
+      site: siteId,
+      target: { snapshot: folded },
+      now: clock,
+    });
+    // As `squash/fold.ts` leaves a row.
+    await store.sql.run(
+      "UPDATE snapshots SET tree = NULL, body = json_set(body, '$.squashedInto', ?) WHERE id = ?",
+      [into, folded],
+    );
+    const r = await resolver.resolve(req(`/?cloudhal-preview=${token}`));
+    expect(r).toMatchObject({ kind: "published", snapshotId: live });
+    expect((r as { previewError?: string }).previewError).toContain(into);
+  });
 });
