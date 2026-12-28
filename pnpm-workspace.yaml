@@ -9,19 +9,19 @@ catalogMode: strict
 
 catalog:
   "@capsizecss/unpack": 4.0.1
-  "@biomejs/biome": 2.6.10
+  "@biomejs/biome": 2.6.11
   # RFC-0052 §7: builds the runtime modules from runtime-src/; exact, so a bump shows as a reviewed --check diff
   esbuild: 0.28.2
-  "@changesets/cli": 3.1.0
+  "@changesets/cli": 3.2.0
   "@phosphor-icons/core": 2.1.1
   "@types/node": ^26.6.11
   ajv: 8.20.0
   ajv-formats: 3.0.1
   "@noble/hashes": 2.4.0
   json-schema-to-typescript: 16.0.0
-  tsx: ^4.23.15
-  turbo: 2.11.13
-  typescript: 7.0.2
+  tsx: ^4.23.16
+  turbo: 2.11.17
+  typescript: 7.1.2
   vitest: 5.1.2
   better-sqlite3: 13.2.0
   "@types/better-sqlite3": ^9.6.0
@@ -34,43 +34,43 @@ catalog:
   "@tailwindcss/vite": ^4.3.5
   tailwindcss: ^4.3.5
   marked: ^18.1.1
-  parse5: 8.1.0
-  "@tiptap/core": 3.35.1
-  "@tiptap/react": 3.35.1
-  "@tiptap/pm": 3.35.1
-  "@tiptap/starter-kit": 3.35.1
-  "@tiptap/markdown": 3.35.1
-  "@tiptap/extension-table": 3.35.1
-  "@tiptap/extension-image": 3.35.1
-  "@tiptap/extension-list": 3.35.1
-  "@tiptap/extensions": 3.35.1
-  "@tiptap/suggestion": 3.35.1
+  parse5: 8.1.1
+  "@tiptap/core": 3.35.2
+  "@tiptap/react": 3.35.2
+  "@tiptap/pm": 3.35.2
+  "@tiptap/starter-kit": 3.35.2
+  "@tiptap/markdown": 3.35.2
+  "@tiptap/extension-table": 3.35.2
+  "@tiptap/extension-image": 3.35.2
+  "@tiptap/extension-list": 3.35.2
+  "@tiptap/extensions": 3.35.2
+  "@tiptap/suggestion": 3.35.2
   "@codemirror/view": 6.44.2
   "@codemirror/state": 6.7.6
   "@codemirror/commands": 6.11.1
   "@codemirror/language": 6.13.1
   "@codemirror/lang-markdown": 6.5.3
   "@lezer/highlight": 1.2.5
-  hono: ^4.13.22
+  hono: ^4.13.26
   "@hono/node-server": ^2.1.11
   # RFC-0058 A5: WebSockets on Node (`@cloudhal/api/node`'s live rooms); exact, the override's floor
   ws: 8.23.1
   "@types/ws": 8.18.2
-  better-auth: 1.7.30
+  better-auth: 1.7.31
   # Better Auth's own query builder; @cloudhal/api wraps its SQLite transactions (#342)
   kysely: ^0.29.9
-  "@better-auth/api-key": 1.7.30
-  "@better-auth/core": 1.7.30
-  "@better-auth/oauth-provider": 1.7.30
-  "@better-auth/mcp": 1.7.30
-  "@better-auth/cimd": 1.7.30
+  "@better-auth/api-key": 1.7.31
+  "@better-auth/core": 1.7.31
+  "@better-auth/oauth-provider": 1.7.31
+  "@better-auth/mcp": 1.7.31
+  "@better-auth/cimd": 1.7.31
   # RFC-0060: Studio passkeys; moves with every Better Auth bump
-  "@better-auth/passkey": 1.7.30
+  "@better-auth/passkey": 1.7.31
   # RFC-0060 §5: Studio's passkey sign-in; the version the plugin resolves, so both share one
   # WebAuthnAbortService (a second copy could not cancel the plugin's ceremony)
   "@simplewebauthn/browser": 13.3.0
-  jose: 6.3.0
-  "@better-auth/utils": 0.5.2
+  jose: 6.3.1
+  "@better-auth/utils": 0.5.3
   better-call: 1.4.6
   "@modelcontextprotocol/server": 2.4.0
   "@modelcontextprotocol/client": 2.4.0
@@ -86,8 +86,8 @@ catalog:
   "@types/react-dom": ^19.3.0
   "@tanstack/react-router": ^1.170.46
   "@tanstack/react-query": ^5.108.4
-  vite: ^8.4.1
-  "@vitejs/plugin-react": ^6.2.1
+  vite: ^8.4.6
+  "@vitejs/plugin-react": ^6.3.1
   "@testing-library/react": ^16.3.3
   "@testing-library/dom": ^10.4.2
   "@testing-library/jest-dom": ^8.0.0
@@ -133,7 +133,12 @@ minimumReleaseAgeExclude:
 # #47-#49, 2026-12-11; #731). It comes in only through astro → svgo 4.1.0 (css-what ^7, css-select
 # ^6), at build time. 8.0.0 made it ESM-only, which svgo 4 (ESM) on Node 24 loads. Remove when
 # `pnpm why -r css-what` shows nothing below 8.1.0 without it.
+# domutils below 4.1.0 multiplies a nested feed's media objects and walks deep documents in
+# quadratic time (Dependabot alerts #52 and #53, 2026-12-26; #871). It comes in only through astro
+# -> svgo 4.1.0 -> css-select ^6, at build time; css-select 7 is the first on domutils 4. Remove
+# when `pnpm why -r domutils` shows nothing below 4.1.0 without it.
 overrides:
+  "css-select@<7.0.0": 7.0.0
   "css-what@<8.1.0": 8.1.0
   "sharp@<0.35.5": 0.35.5
   "undici@<7.30.1": 7.30.2
