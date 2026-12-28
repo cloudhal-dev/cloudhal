@@ -359,6 +359,14 @@ What follows:
 - **Invariants:** they gain an 8th, "an account always has a way back that exists on this deployment: a password, a reset link it can receive, or an Owner transfer".
 - **Threat model:** promise 6 drops the accepted risk "the password stays valid beside a passkey" for passkey-only accounts.
 
+### Phase 5 implementation notes (server, #947)
+
+- **Invites (P6).** An Editor can invite too and is given the link, so an invite is not always as strong as a reset link. An account without a password takes one from an invite only when the invite was mailed to its address, or when its issuer still holds `members:manage`. Its old passkeys and sessions end in the same batch.
+- **Warnings (P7).** `cloudhal doctor` stays offline (RFC-0049). It asks the deployment about such accounts only with `--remote`; offline it warns when `CLOUDHAL_PASSKEYS=off` is set.
+- **Setting a password (G2, G3)** was not atomic. It is one batch now, with the end of all sessions for a reset link.
+- **The Owner's only Administrator** can't be demoted or removed while the Owner has no password and there is no mail sender.
+- **Left open:** a mail sender that is configured but does not deliver counts as a way back. An Owner and an only Administrator who both use passkeys only, without mail, are locked out together when Studio's host changes; the deploy, the start and Studio warn.
+
 ## Alternatives considered
 
 | Option | Pros | Cons | Why not |
