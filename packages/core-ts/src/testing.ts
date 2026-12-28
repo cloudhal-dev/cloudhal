@@ -23,6 +23,7 @@ import { fieldOperationsReferencesSuite } from "./testing-field-operations-refer
 import { fieldsSuite } from "./testing-fields.ts";
 import { gcSuite } from "./testing-gc.ts";
 import { gcHoldersSuite } from "./testing-gc-holders.ts";
+import { gcIdleSuite } from "./testing-gc-idle.ts";
 import { gcImportSuite } from "./testing-gc-import.ts";
 import { gcImportV2Suite } from "./testing-gc-import-v2.ts";
 import { gcRaceSuite } from "./testing-gc-race.ts";
@@ -341,6 +342,7 @@ export function describeSiteGraphStore(
       gcHoldersSuite,
       squashSuite,
       squashReadersSuite,
+      gcIdleSuite,
     ];
     suites.forEach((register, i) => {
       if (mine(i + 1)) register(suite);
