@@ -1,7 +1,7 @@
 # RFC-0059: Snapshot trees, lazy bodies and retention
 
 - Status: Accepted (2026-12-11, by Halil), with every open question's recommended answer (§"Decisions"). Issue: #646, part of #638 (phase 0 is #640–#645, merged). [ADR-0060](../adr/0060-snapshot-trees.md) records the decisions.
-- Amendment proposed 2026-12-28 (#905), not accepted yet: snapshots from a dirty set in D1, ahead of phase 4. See the last section.
+- Amendment accepted 2026-12-28 (by Halil, with the recommended answers, #905): snapshots from a dirty set in D1, ahead of phase 4. See the last section.
 - Known limit (#762): one locale past about 25k entries exceeds the isolate's 16 MiB cache, so its view is never kept and every render reads the whole locale again (40.3 MB after an edit at 30k × 1); see ADR-0060's #762 amendment.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-11
 - Amends: RFC-0001 (the snapshot's ref list), RFC-0010 / ADR-0024 (render bundles), RFC-0039 (archive format). Closes RFC-0004 §4.5 and open question 9 (retention, deferred there).
@@ -441,9 +441,9 @@ The owner (Halil) accepted the RFC, phase 4 included, with the recommended answe
 
 **Before phase 4:** the same harness with `SiteHistory` on workerd. It measures four things against D1: the added call per snapshot write, the dirty set under concurrent writers, a move of 10k snapshots, and the Durable Object bill.
 
-## Amendment (proposed 2026-12-28, #905): snapshots from a dirty set in D1
+## Amendment (2026-12-28, #905): snapshots from a dirty set in D1
 
-Not accepted yet; no code follows from it until it is. It takes the dirty set out of phase 4 (§7) and puts it in D1 now.
+Accepted 2026-12-28 by Halil, with the recommended answer to each question of A11. It takes the dirty set out of phase 4 (§7) and puts it in D1 now.
 
 **Numbers.** *Measured* means #678's bench: local workerd, no network, no real D1, two runs shown as "run 1 / run 2". Everything else is marked *assumed*.
 
@@ -675,7 +675,9 @@ One PR each. The model is #787's (`gc-body-model.test.ts`). It gains an oracle f
 5. One release in which the daily check, running on marking builds, found no drift.
 6. One run on real D1, since no number here is from it.
 
-### A11. Open questions for the owner
+### A11. Questions for the owner, answered
+
+All three were answered on 2026-12-28 as recommended.
 
 1. **May one snapshot carry several people's or agents' changes, each credited to its author?** *Recommend:* yes (A3). It is already so for Studio's saves, only credited wrongly.
 2. **After 2 s of contention, may a save take an unguarded snapshot that the next one puts right?** *Recommend:* yes, counted, with zero expected at 20 writers. The alternative is a save that answers without a snapshot.
