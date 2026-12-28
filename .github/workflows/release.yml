@@ -68,7 +68,7 @@ jobs:
       # `release:version` also adds the new version to the CLI's starter index (RFC-0049 §3) and
       # refreshes the catalog golden file (RFC-0051 §1), so both change in the "version packages"
       # commit that gets released.
-      - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+      - uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           version-script: pnpm release:version
           commit-message: "chore(release): version packages"
