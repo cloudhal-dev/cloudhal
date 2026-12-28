@@ -71,6 +71,11 @@ describe("squashed snapshots over MCP", () => {
     await expect(
       call("rollback", { snapshotId: s.a, confirmSquashedInto: s.live }, true),
     ).rejects.toMatchObject(refusal());
+    // Approvals would show that id as the target of a rollback that goes elsewhere.
+    for (const confirmed of [false, true])
+      await expect(
+        call("rollback", { snapshotId: s.c, confirmSquashedInto: s.live }, confirmed),
+      ).rejects.toThrow(/not folded into/);
     expect((await s.w.site()).publishedSnapshotId).toBe(s.live);
 
     const args = { siteId: s.w.siteId, snapshotId: s.a, confirmSquashedInto: s.c };

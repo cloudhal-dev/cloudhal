@@ -59,3 +59,39 @@ export function diffBases(
   if (publishedSnapshotId && publishedSnapshotId !== snapshot.id) bases.live = publishedSnapshotId;
   return bases;
 }
+
+/** What a diff needs to know about a snapshot's ancestors. */
+type Header = Pick<Snapshot, "id" | "parentId"> & { squashedInto?: string };
+
+export interface KeptBases {
+  bases: Partial<Record<DiffBase, string>>;
+  /** Folded snapshots right before this one were passed over (or nothing else was left). */
+  jumped: boolean;
+  /** An ancestor is not among `known`, so a kept one may still be found. */
+  unknown: boolean;
+}
+
+/**
+ * `diffBases` among snapshots that still have their content (RFC-0059 §4.4): the previous one is
+ * the nearest ancestor that was not folded, which is what the last snapshot of a folded session
+ * needs, since its own parent folded into it. A folded snapshot has nothing to compare.
+ */
+export function keptBases(
+  snapshot: Header,
+  publishedSnapshotId: string | undefined,
+  known: ReadonlyMap<string, Header>,
+): KeptBases {
+  if (snapshot.squashedInto) return { bases: {}, jumped: false, unknown: false };
+  const { previous: parentId, ...rest } = diffBases(snapshot, publishedSnapshotId);
+  let id = parentId;
+  let jumped = false;
+  for (let steps = 0; id !== undefined && steps <= known.size; steps++) {
+    const parent = known.get(id);
+    // Unknown and nothing folded so far: the server knows, and says so if it was folded.
+    if (!parent) return { bases: jumped ? rest : { ...rest, previous: id }, jumped, unknown: true };
+    if (!parent.squashedInto) return { bases: { ...rest, previous: id }, jumped, unknown: false };
+    jumped = true;
+    id = parent.parentId;
+  }
+  return { bases: rest, jumped, unknown: false };
+}

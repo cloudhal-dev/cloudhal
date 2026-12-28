@@ -10,6 +10,7 @@ import { DESIGN_RULES_SECTION } from "./DesignRulesSettings.tsx";
 import { FORM_NOTICES_SECTION } from "./FormNotices.tsx";
 import { FORM_SETTINGS_SECTION } from "./FormSettings.tsx";
 import { GLOSSARY_SETTINGS_SECTION } from "./GlossarySettings.tsx";
+import { HISTORY_SETTINGS_SECTION } from "./HistorySettings.tsx";
 import { LANGUAGE_SETTINGS_SECTION } from "./LanguageSettings.tsx";
 import { LIVE_SETTINGS_SECTION } from "./LiveSettings.tsx";
 import { SCHEDULE_SETTINGS_SECTION } from "./ScheduleSettings.tsx";
@@ -31,6 +32,7 @@ export const SETTINGS_SECTIONS = [
   AI_SETTINGS_SECTION,
   LANGUAGE_SETTINGS_SECTION,
   GLOSSARY_SETTINGS_SECTION,
+  HISTORY_SETTINGS_SECTION,
   "previews",
 ] as const;
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
@@ -44,6 +46,7 @@ export const SETTINGS_NAMESPACES = [
   "aiSettings",
   "appearance",
   "presence",
+  "history",
 ] as const;
 
 /** Sections whose title comes from their own namespace; the rest are `siteSettings.sections.*`. */
@@ -59,6 +62,7 @@ const TITLES = {
   [LANGUAGE_SETTINGS_SECTION]: "languages.title",
   [GLOSSARY_SETTINGS_SECTION]: "glossary.title",
   [LIVE_SETTINGS_SECTION]: "presence.settings.title",
+  [HISTORY_SETTINGS_SECTION]: "history.settings.title",
 } as const;
 type Titled = keyof typeof TITLES;
 

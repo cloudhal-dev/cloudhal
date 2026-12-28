@@ -125,13 +125,15 @@ export function ApproveRequestDialog({
   busy: boolean;
   error?: string | undefined;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale } = useI18n("history");
   const label = useToolLabel();
   const last = useRef(current);
   if (current) last.current = current;
   const request = current ?? last.current;
   const agent = request ? (request.actor.name ?? request.actor.id) : "";
   const snapshotId = request ? argument(request.input, "snapshotId") : undefined;
+  // RFC-0059 §4.4: the agent named a folded snapshot and confirmed where the rollback goes.
+  const into = request ? argument(request.input, "confirmSquashedInto") : undefined;
   const target =
     request?.tool === "delete_page"
       ? argument(request.input, "pageId")
@@ -163,12 +165,17 @@ export function ApproveRequestDialog({
               )}
               {(snapshotId || target) && (
                 <dl className="grid divide-y divide-kumo-hairline">
+                  {request.tool === "rollback" && snapshotId && into && (
+                    <Fact label={t("history.requested")}>
+                      <InlineCopyText>{snapshotId}</InlineCopyText>
+                    </Fact>
+                  )}
                   {request.tool === "rollback" && snapshotId && (
                     <Fact label={t("approvals.confirm.rollbackTarget")}>
                       <div className="flex flex-wrap items-center gap-2">
-                        <InlineCopyText>{snapshotId}</InlineCopyText>
+                        <InlineCopyText>{into ?? snapshotId}</InlineCopyText>
                         <LinkButton
-                          href={`/sites/${siteId}/snapshots?diff=${snapshotId}`}
+                          href={`/sites/${siteId}/snapshots?diff=${into ?? snapshotId}`}
                           variant="ghost"
                           size="sm"
                           icon={GitDiff}

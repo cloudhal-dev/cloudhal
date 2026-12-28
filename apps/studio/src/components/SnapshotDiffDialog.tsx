@@ -27,22 +27,18 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useI18n, useT } from "../i18n/index.tsx";
 import { type AssignmentDelta, api } from "../lib/api.ts";
-import {
-  CHANGES,
-  type Change,
-  type DiffBase,
-  type DiffRow,
-  diffBases,
-  diffRows,
-} from "../lib/diff.ts";
+import { CHANGES, type Change, type DiffBase, type DiffRow, diffRows } from "../lib/diff.ts";
 import { entryHref } from "../lib/entry-href.ts";
 import { assetTitle, formatSize, typeLabel } from "../lib/media.ts";
 import type { MenuDiffSummary } from "../lib/menus.ts";
+import { foldTarget } from "../lib/snapshots.ts";
 import { archivePath } from "../lib/taxonomy.ts";
 import { SnapshotNodeChanges } from "./BodyChanges.tsx";
 import { ErrorBanner } from "./ErrorBanner.tsx";
+import { FoldedDiff, JumpedNote } from "./FoldedSnapshots.tsx";
 import { useMenuTitle } from "./Menus.tsx";
 import { type TaxonomyData, taxonomyKeys, useTaxonomyData } from "./Taxonomy.tsx";
+import { useDiffBases, useReloadFolded } from "./useSnapshots.ts";
 
 /**
  * How an article's terms moved between the two snapshots (RFC-0002 §6.4): "+ Tag AI",
@@ -204,10 +200,72 @@ function useNodeNames(siteId: string, enabled: boolean) {
   };
 }
 
+/** The base (previous or live, when both exist) and how much changed. */
+function DiffToolbar({
+  available,
+  effective,
+  onBase,
+  groups,
+}: {
+  available: readonly DiffBase[];
+  effective: DiffBase;
+  onBase: (base: DiffBase) => void;
+  groups: Record<Change, DiffRow[]> | undefined;
+}) {
+  const t = useT();
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      {available.length > 1 ? (
+        <Tabs
+          variant="segmented"
+          size="sm"
+          value={effective}
+          onValueChange={(v) => onBase(v as DiffBase)}
+          tabs={available.map((b) => ({
+            value: b,
+            label: b === "live" ? t("diff.live") : t("diff.previous"),
+          }))}
+        />
+      ) : (
+        <Text variant="secondary" size="sm" as="span">
+          {t("diff.against")}: {effective === "live" ? t("diff.live") : t("diff.previous")}
+        </Text>
+      )}
+      {groups && (
+        <div className="flex flex-wrap items-center gap-1.5" data-testid="diff-counts">
+          {CHANGES.map((c) => {
+            const Icon = CHANGE_STYLE[c].icon;
+            const count = groups[c].length;
+            // Zero counts stay readable but quiet, so the colour points at what changed.
+            return (
+              <span key={c} data-change-count={c} className="inline-flex">
+                <Badge variant={count > 0 ? CHANGE_STYLE[c].variant : "secondary"} icon={<Icon />}>
+                  {t(`diff.counts.${c}`, { count })}
+                </Badge>
+              </span>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DiffSkeleton() {
+  return (
+    <InsetPanel className="gap-3">
+      <SkeletonLine />
+      <SkeletonLine />
+      <SkeletonLine />
+    </InsetPanel>
+  );
+}
+
 /**
  * What a snapshot changed, against its predecessor or the live version (DESIGN.md §2i): counts as
  * badges, then one table per change type. Nodes are named from the site's current content; ones
- * that have since been deleted say so.
+ * that have since been deleted say so. A folded snapshot (RFC-0059 §4.4) has nothing to compare: it
+ * leads to the one it went into, and folded ancestors are passed over for the nearest whole one.
  */
 export function SnapshotDiffDialog({
   siteId,
@@ -220,17 +278,23 @@ export function SnapshotDiffDialog({
   publishedSnapshotId: string | undefined;
   onOpenChange: (open: boolean) => void;
 }) {
-  const t = useT("menus");
+  const t = useT("menus", "history");
   const open = current !== undefined;
   // Keep the last snapshot on screen while the dialog animates closed.
   const last = useRef(current);
   if (current) last.current = current;
   const snapshot = current ?? last.current;
-  const bases = snapshot ? diffBases(snapshot, publishedSnapshotId) : {};
+  const { bases, jumped, kept, pending } = useDiffBases(
+    siteId,
+    snapshot,
+    publishedSnapshotId,
+    open,
+  );
+  const folded = snapshot && foldTarget(snapshot);
   const available = (["previous", "live"] as const).filter((b) => bases[b]);
   const [against, setAgainst] = useState<DiffBase>("previous");
   useEffect(() => {
-    if (snapshot) setAgainst(bases.previous ? "previous" : "live");
+    if (snapshot) setAgainst("previous");
   }, [snapshot?.id]);
   const effective: DiffBase = bases[against] ? against : (available[0] ?? "previous");
   const baseId = bases[effective];
@@ -241,9 +305,10 @@ export function SnapshotDiffDialog({
         assignments: true,
         menus: true,
       }),
-    enabled: open && !!baseId && !!snapshot,
+    enabled: open && !pending && !!baseId && !!snapshot,
     staleTime: Number.POSITIVE_INFINITY, // snapshots are immutable
   });
+  useReloadFolded(siteId, diff.error);
   const nodeName = useNodeNames(siteId, open);
   const menuTitle = useMenuTitle();
   const menuOf = (id: string) => diff.data?.menus?.find((m) => m.menuId === id);
@@ -271,64 +336,46 @@ export function SnapshotDiffDialog({
       <LayerDialog.Content size="xl" closeLabel={t("common.close")}>
         <LayerDialog.Title>{t("diff.title", { name: title })}</LayerDialog.Title>
         <LayerDialog.Description>
-          {baseId ? t(`diff.descriptions.${effective}`) : t("diff.nothingToCompare")}
+          {folded
+            ? t("history.mark.reason")
+            : pending
+              ? t("common.loading")
+              : baseId
+                ? t(`diff.descriptions.${effective}`)
+                : t("diff.nothingToCompare")}
         </LayerDialog.Description>
         <LayerDialog.Body>
           <div className="grid gap-5" data-testid="snapshot-diff">
             {available.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                {available.length > 1 ? (
-                  <Tabs
-                    variant="segmented"
-                    size="sm"
-                    value={effective}
-                    onValueChange={(v) => setAgainst(v as DiffBase)}
-                    tabs={available.map((b) => ({
-                      value: b,
-                      label: b === "live" ? t("diff.live") : t("diff.previous"),
-                    }))}
-                  />
-                ) : (
-                  <Text variant="secondary" size="sm" as="span">
-                    {t("diff.against")}:{" "}
-                    {effective === "live" ? t("diff.live") : t("diff.previous")}
-                  </Text>
-                )}
-                {groups && (
-                  <div className="flex flex-wrap items-center gap-1.5" data-testid="diff-counts">
-                    {CHANGES.map((c) => {
-                      const Icon = CHANGE_STYLE[c].icon;
-                      const count = groups[c].length;
-                      // Zero counts stay readable but quiet, so the colour points at what changed.
-                      return (
-                        <span key={c} data-change-count={c} className="inline-flex">
-                          <Badge
-                            variant={count > 0 ? CHANGE_STYLE[c].variant : "secondary"}
-                            icon={<Icon />}
-                          >
-                            {t(`diff.counts.${c}`, { count })}
-                          </Badge>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <DiffToolbar
+                available={available}
+                effective={effective}
+                onBase={setAgainst}
+                groups={groups}
+              />
             )}
-            {available.length === 0 ? (
+            {effective === "previous" && kept && <JumpedNote kept={kept} />}
+            {jumped && !bases.previous && bases.live && (
+              <Text variant="secondary" size="sm">
+                {t("history.diff.noneLeft")}
+              </Text>
+            )}
+            {folded ? (
+              <FoldedDiff siteId={siteId} into={folded} />
+            ) : pending ? (
+              <DiffSkeleton />
+            ) : available.length === 0 ? (
               <SectionEmpty
                 icon={<GitDiff size={32} className="text-kumo-inactive" />}
                 title={t("diff.nothingToCompare")}
-                description={t("diff.nothingToCompareDescription")}
+                description={
+                  jumped ? t("history.diff.noneLeft") : t("diff.nothingToCompareDescription")
+                }
               />
             ) : diff.error ? (
               <ErrorBanner error={diff.error} onRetry={() => diff.refetch()} />
             ) : !groups ? (
-              <InsetPanel className="gap-3">
-                <SkeletonLine />
-                <SkeletonLine />
-                <SkeletonLine />
-              </InsetPanel>
+              <DiffSkeleton />
             ) : total === 0 ? (
               <SectionEmpty
                 icon={<Equals size={32} className="text-kumo-inactive" />}

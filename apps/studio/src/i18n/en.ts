@@ -755,6 +755,8 @@ export const en = {
         "This site's live server can't show one of the components used here yet. Deploy the site first, or choose another component.",
       proposal_decided:
         "Someone else decided on this proposal just now, so nothing was applied. The list shows where it stands.",
+      snapshot_squashed:
+        "This snapshot was folded into a later one, so its content is gone. Use the one it was folded into.",
       network: "Can't reach the server. Check your connection and try again.",
       status: "The request failed (HTTP {status}).",
     },

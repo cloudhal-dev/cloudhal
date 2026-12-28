@@ -421,6 +421,15 @@ export interface MessageParams {
   "governance.tooLarge.description": { count: string | number; limit: string | number };
   "governance.visibility.title.internal": { name: string | number };
   "governance.visibility.title.public": { name: string | number };
+  "history.diff.foldedDescription": { name: string | number; when: string | number };
+  "history.diff.jumped": { name: string | number; when: string | number };
+  "history.mark.into": { name: string | number };
+  "history.rollback.description": { name: string | number };
+  "history.rollback.live": { name: string | number };
+  "history.settings.badges.on": { days: number };
+  "history.settings.confirm.shorten": { days: number };
+  "history.settings.confirm.sooner": { days: number };
+  "history.settings.confirm.title": { days: number };
   "inviteAccept.description": { inviter: string | number; role: string | number };
   "inviteAccept.errors.nameTooLong": { max: string | number };
   "inviteAccept.expires": { relative: string | number; absolute: string | number };

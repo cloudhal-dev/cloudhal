@@ -76,6 +76,8 @@ describe("squashed snapshots over REST", () => {
     const path = `/snapshots/${s.a}/rollback`;
     expect((await call("POST", path, { confirmSquashedInto: 1 })).status).toBe(400);
     expect((await call("POST", path, { confirmSquashedInto: s.live })).status).toBe(409);
+    const whole = `/snapshots/${s.c}/rollback`;
+    expect((await call("POST", whole, { confirmSquashedInto: s.live })).status).toBe(400);
     const done = await call("POST", path, { confirmSquashedInto: s.c });
     expect(done).toMatchObject({ status: 200, body: { site: { publishedSnapshotId: s.c } } });
     const again = await call("POST", path, { confirmSquashedInto: s.c });

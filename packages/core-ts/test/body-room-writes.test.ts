@@ -8,6 +8,7 @@
  * inserted blocks get ids of their own, and an agent's batch commits whole or not at all.
  */
 import type { Actor, BodyBlock } from "@cloudhal/core-contracts";
+import type { JSONContent } from "@tiptap/core";
 import { Node as PMNode } from "@tiptap/pm/model";
 import { type Step, Transform } from "@tiptap/pm/transform";
 import { describe, expect, it } from "vitest";
@@ -305,10 +306,14 @@ describe("where concurrency meets structure (the fuzz that decided the schema)",
     });
   });
 
-  it("loads an empty ordered item, which Tiptap's serializer cannot write, as source", () => {
+  it("loads an empty ordered item as a list that writes back the same", () => {
     const loaded = codec.load("1.\n\nafter\n");
-    expect(loaded.doc.content?.map((b) => b.type)).toEqual(["sourceBlock", "paragraph"]);
+    const [list, after] = loaded.doc.content ?? [];
+    expect([list?.type, after?.type]).toEqual(["orderedList", "paragraph"]);
     expect(codec.save(loaded.doc, loaded.base)).toBe("1.\n\nafter\n");
+    // Written anew (as after an edit), it is still the same list.
+    const written = codec.block(list as JSONContent);
+    expect(codec.load(`${written}\n`).doc.content).toEqual([list]);
   });
 
   it.each([1, 2, 3])("seed %i: people edit lists, quotes and tables; every gate holds", (seed) => {
