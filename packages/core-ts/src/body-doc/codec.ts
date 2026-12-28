@@ -84,9 +84,9 @@ export function createMarkdownCodec(extensions: AnyExtension[]): MarkdownCodec {
   };
 
   /**
-   * What the serializer writes for a parsed node, or nothing when it cannot (Tiptap parses an
-   * empty ordered item, `1.`, into an item with no paragraph, which its serializer throws on): the
-   * block is then kept as source, like any block the editor would change.
+   * What the serializer writes for a parsed node, or nothing when it throws (Tiptap before 3.35.3
+   * did on an empty ordered item, `1.`): the block is then kept as source, like any block the
+   * editor would change.
    */
   const writtenOrNothing = (node: JSONContent): string | undefined => {
     try {
