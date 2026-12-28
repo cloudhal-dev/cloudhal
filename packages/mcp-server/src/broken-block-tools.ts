@@ -5,7 +5,8 @@
  * - Listing judges the draft by default (what agents edit and a repair writes); `state:
  *   "published"` reads what visitors get now. Paged by node: `limit` nodes, `nextCursor`.
  * - A repair writes drafts only, through the store's writers (CAS per node), takes one snapshot
- *   (reason `agentMutation`, like `autoSnapshot`) and never publishes. It goes through the policy
+ *   (reason `agentMutation`, like `autoSnapshot`) and never publishes. One call writes at most
+ *   `REPAIR_BLOCKS_MAX_WRITES` nodes (#924); `nextCursor` goes on. It goes through the policy
  *   engine like every write (plan mode refuses, manual mode asks a person). Invariant 4: with
  *   `cloudhal blocks rename`, the only way read-time migrations reach the store.
  */
@@ -13,6 +14,7 @@ import {
   BROKEN_BLOCKS_MAX_IDS,
   BROKEN_BLOCKS_PAGE_LIMIT,
   listBrokenBlocks,
+  REPAIR_BLOCKS_MAX_WRITES,
   repairBrokenBlocks,
 } from "@cloudhal/core-ts";
 import { DROP_REASONS } from "@cloudhal/core-ts/surfaces";
@@ -123,8 +125,7 @@ const listBrokenBlocksTool: ToolDefinition = {
 const repairBlocksTool: ToolDefinition = {
   name: "repair_blocks",
   title: "Repair broken blocks",
-  description:
-    "Fix the broken blocks list_broken_blocks marks `migratable`, in the drafts: the catalog's migrations, then deterministic repairs (unknown props deleted, missing required settings filled from the type's example, motion and child lists fixed; every change is listed in `notes`). Never guesses a component name and never rewrites markdown. Each node is written against the revision read (a node changed meanwhile is skipped and listed in `skipped`); `left` lists the broken blocks it could not fix. One snapshot follows the writes. Never publishes. `dryRun` reports without writing. Paged by node like list_broken_blocks: call again with nextCursor.",
+  description: `Fix the broken blocks list_broken_blocks marks \`migratable\`, in the drafts: the catalog's migrations, then deterministic repairs (unknown props deleted, missing required settings filled from the type's example, motion and child lists fixed; every change is listed in \`notes\`). Never guesses a component name and never rewrites markdown. Each node is written against the revision read (a node changed meanwhile is skipped and listed in \`skipped\`); \`left\` lists the broken blocks it could not fix. One snapshot follows the writes. Never publishes. \`dryRun\` reports without writing. Paged by node like list_broken_blocks; one call writes at most ${REPAIR_BLOCKS_MAX_WRITES} nodes, whatever \`limit\` is. While there is a nextCursor, nodes remain: call again with it.`,
   inputSchema: obj(
     {
       siteId: id,

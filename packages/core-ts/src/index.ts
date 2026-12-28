@@ -45,6 +45,7 @@ export {
   listBrokenBlocks,
   PUBLISHED_CHECK_CAP,
   type PublishedBlocksCounts,
+  REPAIR_BLOCKS_MAX_WRITES,
   REPAIR_BLOCKS_MIGRATION,
   type RepairBlocksOptions,
   type RepairBlocksResult,

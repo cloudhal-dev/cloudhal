@@ -8,7 +8,7 @@
  */
 import { AuditLog } from "@cloudhal/agent-runtime";
 import type { Page, Section } from "@cloudhal/core-contracts";
-import { SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
+import { nodeHash, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { type BlockType, createBlockRegistry } from "@cloudhal/core-ts/blocks";
 import type { CatalogSupport } from "@cloudhal/core-ts/surfaces";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
@@ -146,6 +146,39 @@ export function describeBrokenBlocksApi(label: string, factory: BrokenBlocksApiF
       expect(((await call(base())).body.blocks as unknown[]).length).toBe(0);
       const live = await call(`${base()}?state=published`);
       expect((live.body.blocks as unknown[]).length).toBe(1);
+    });
+
+    it("asked for 200 nodes, repairs 50, and says how to go on (#924)", async () => {
+      const at = new Date().toISOString();
+      const copies = Array.from({ length: 54 }, async (_, i) => {
+        const id = `page_copy${String(i).padStart(6, "0")}`;
+        const copy: Page = { ...page, id, path: `/copy-${i}` };
+        return {
+          sql: "INSERT INTO nodes (id, site_id, kind, key, rev, hash, body, created_at, updated_at) VALUES (?, ?, 'page', ?, ?, ?, ?, ?, ?)",
+          params: [
+            id,
+            siteId,
+            `/copy-${i}`,
+            page.rev,
+            await nodeHash(copy),
+            JSON.stringify(copy),
+            at,
+            at,
+          ],
+        };
+      });
+      await sql.batch(await Promise.all(copies));
+      const post = (body: unknown) =>
+        call(`${base()}/repair`, { method: "POST", body: JSON.stringify(body) });
+      const first = await post({ limit: 200 });
+      expect(first.status).toBe(200);
+      expect(first.body).toMatchObject({ written: 50, left: [], skipped: [] });
+      expect(first.body.nextCursor).toEqual(expect.any(String));
+      const rest = await post({ limit: 200, cursor: first.body.nextCursor });
+      expect(rest.body).toMatchObject({ written: 5, left: [], skipped: [] });
+      expect(rest.body.nextCursor).toBeUndefined();
+      expect(rest.body.scanned).toBe(Number(first.body.nodes) - Number(first.body.scanned));
+      expect((await call(base())).body.blocks).toEqual([]);
     });
 
     it("the deploy audit waits for the deployed catalog, then counts published drops", async () => {

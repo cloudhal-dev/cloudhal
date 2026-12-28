@@ -14,7 +14,8 @@
  * - **Repairs** (`repair.ts`, `repair-nodes.ts`) go to the draft only, through the store's writers: one CAS on the
  *   revision read per node, in the store's atomic batch (no interactive transaction), with every
  *   write check. A node changed meanwhile, held by a release or refused by a check is skipped and
- *   reported. Markdown is never rewritten. One snapshot follows the call's writes; nothing is
+ *   reported. Markdown is never rewritten. A call writes at most `REPAIR_BLOCKS_MAX_WRITES` nodes
+ *   (#924) and answers `nextCursor` at the first node left. One snapshot follows the call's writes; nothing is
  *   published. Invariant 4: this and `blocks rename` are the only ways migrations reach the store.
  */
 export {
@@ -44,6 +45,7 @@ export {
 } from "./list.ts";
 export { repairSection, type SectionRepair } from "./repair.ts";
 export {
+  REPAIR_BLOCKS_MAX_WRITES,
   REPAIR_BLOCKS_MIGRATION,
   type RepairBlocksOptions,
   type RepairBlocksResult,
