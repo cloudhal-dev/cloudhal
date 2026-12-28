@@ -122,8 +122,37 @@ async function loaderFor(ns: Namespace, locale: Locale): Promise<Loader | undefi
   return (await loadNamespaceIndex(locale))[`../lazy/${ns}.${locale}.ts`];
 }
 
+/** What React's `use` reads on a promise: with `status: "fulfilled"` it returns without suspending. */
+type Readable = Promise<void> & { status?: "fulfilled" };
+
+/**
+ * Runs `load` once per key and always answers with the same promise, also after it settled: a
+ * component passes it to `use` on every render, since React replays a suspended render and expects
+ * the same `use` calls with the same promises (#898). It is marked as fulfilled in the step that
+ * fulfils it, so words that are loaded never suspend. A failed load is forgotten and can be retried.
+ */
+export function loadOnce<K>(
+  loads: Map<K, Promise<void>>,
+  key: K,
+  load: () => Promise<void>,
+): Promise<void> {
+  const known = loads.get(key);
+  if (known) return known;
+  const promise: Readable = load().then(
+    () => {
+      promise.status = "fulfilled";
+    },
+    (error: unknown) => {
+      loads.delete(key);
+      throw error;
+    },
+  );
+  loads.set(key, promise);
+  return promise;
+}
+
 const loaded = new Map<string, object>();
-const pending = new Map<string, Promise<void>>();
+const loads = new Map<string, Promise<void>>();
 const id = (ns: Namespace, locale: Locale) => `${ns}:${locale}`;
 
 /** The namespace's catalog in `locale`, if its module has arrived. */
@@ -136,38 +165,19 @@ export function loadedNamespaces(locale: Locale): Namespace[] {
   return NAMESPACES.filter((ns) => loaded.has(id(ns, locale)));
 }
 
-/**
- * Loads a namespace in `locale`, once: the same promise until it settles (React's `use` needs a
- * stable one), and a failed load can be retried.
- */
+/** Loads a namespace in `locale`, once (`loadOnce`: a stable promise for React's `use`). */
 export function loadNamespace(ns: Namespace, locale: Locale): Promise<void> {
   const key = id(ns, locale);
-  if (loaded.has(key)) return Promise.resolve();
-  let promise = pending.get(key);
-  if (!promise) {
-    promise = loaderFor(ns, locale)
-      .then((load) => {
-        if (!load) throw new Error(`no "${ns}" messages for locale "${locale}"`);
-        return load();
-      })
-      .then(
-        (module) => {
-          loaded.set(key, module.messages[ns] as object);
-          pending.delete(key);
-        },
-        (error: unknown) => {
-          pending.delete(key);
-          throw error;
-        },
-      );
-    pending.set(key, promise);
-  }
-  return promise;
+  return loadOnce(loads, key, async () => {
+    const load = await loaderFor(ns, locale);
+    if (!load) throw new Error(`no "${ns}" messages for locale "${locale}"`);
+    loaded.set(key, (await load()).messages[ns] as object);
+  });
 }
 
 /** For tests: forget every loaded namespace. */
 export function resetNamespaces(): void {
   loaded.clear();
-  pending.clear();
+  loads.clear();
   indexes.clear();
 }
