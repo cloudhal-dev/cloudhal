@@ -27,6 +27,7 @@ import {
   type SiteBundle,
 } from "@cloudhal/core-ts";
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
+import { CLI_ACTOR } from "../cli-actor.ts";
 import { type ProjectConfig, readProjectConfig } from "../config.ts";
 import { applyImport } from "./import-apply.ts";
 import { displayText, ImportRefusal, refusalTail } from "./import-checks.ts";
@@ -193,7 +194,7 @@ export async function revertImport(options: RevertImportOptions): Promise<Revert
     const dataDir = path.resolve(options.projectDir, cfg.dataDir);
     if ((await statOrUndefined(path.join(dataDir, "data.db")))?.isFile() !== true)
       throw new ImportRefusal("this project has no local store");
-    local = await openLocalStore(dataDir);
+    local = await openLocalStore(dataDir, { actor: CLI_ACTOR });
     return await runRevert(local, { ...options, cfg }, state);
   } catch (e) {
     throw revertFailure(e, options.snapshotId, state);

@@ -95,6 +95,7 @@ export function adminRoutes(deployToken: string, deps: AdminDeps): Hono<Env> {
         const given = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
         if (!given || !timingSafeEqual(given, deployToken))
           return c.json({ error: "unauthorized", message: "deployment token required" }, 401);
+        c.set("store", c.get("store").as(OPERATOR_ACTOR)); // RFC-0059 A3: the author of its writes
         await next();
       })
       // Mounted after the token check, so every area needs the deployment token.

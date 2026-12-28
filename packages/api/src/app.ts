@@ -227,7 +227,7 @@ export function createApi(deps: ApiDeps) {
 
   // Default-deny REST (RFC-0005 I15): every route declares its requirement in `ROUTE_SCOPES`.
   const membership = Boolean(deps.staff || playground); // a playground is checked like a role
-  app.use("/api/*", routeGuard({ requireAuth, membership }), formWritesGuard, liveNoticesHeader);
+  app.use("/api/*", routeGuard({ requireAuth, membership }), writerStore, liveNoticesHeader);
   app.use("/api/*", freshSignInGuard); // RFC-0060 §8: the 15-minute window, after the route guard
 
   // API answers are per person and change with every write: a GET without its own caching header
@@ -395,11 +395,16 @@ function csrfGuard(trusted: ReadonlySet<string>) {
   };
 }
 
-/** RFC-0053 §6: for a person without `forms:write` the writers refuse to add or change a Form. */
-async function formWritesGuard(c: Context<Env>, next: () => Promise<void>): Promise<void> {
+/**
+ * The request's store: it writes as the caller (RFC-0059 A3), and for one without `forms:write` its
+ * writers refuse to add or change a Form (RFC-0053 §6).
+ */
+async function writerStore(c: Context<Env>, next: () => Promise<void>): Promise<void> {
   const principal = c.get("principal");
-  if (principal && !holds(principal.scopes, "forms:write"))
-    c.set("store", withoutFormWrites(c.get("store")));
+  if (principal) {
+    const store = c.get("store").as(principal.actor);
+    c.set("store", holds(principal.scopes, "forms:write") ? store : withoutFormWrites(store));
+  }
   await next();
 }
 

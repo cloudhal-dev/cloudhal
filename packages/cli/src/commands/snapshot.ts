@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { Site, SnapshotV1 } from "@cloudhal/core-contracts";
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
+import { CLI_ACTOR } from "../cli-actor.ts";
 import { readProjectConfig } from "../config.ts";
 
 export interface SnapshotOptions {
@@ -19,14 +20,16 @@ export type SnapshotResult = SnapshotV1 & { readonly unchanged?: true };
  */
 export async function snapshot(options: SnapshotOptions): Promise<SnapshotResult> {
   const cfg = await readProjectConfig(options.projectDir);
-  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
+  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir), {
+    actor: CLI_ACTOR,
+  });
   try {
     if (options.publish) {
       const live = await unchangedLive(local.store, cfg.siteId);
       if (live) return { ...live, unchanged: true };
     }
     const snap = await local.store.createSnapshot(cfg.siteId, {
-      actor: { kind: "human", id: "user_localcli0001", name: "cloudhal CLI" },
+      actor: CLI_ACTOR,
       reason: options.publish ? "publish" : "manual",
       ...(options.label ? { label: options.label } : {}),
     });

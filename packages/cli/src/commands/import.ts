@@ -63,6 +63,7 @@ import { migrate, migrations } from "@cloudhal/storage";
 import { FsBlobStore } from "@cloudhal/storage/fs";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import type { SiteArchiveManifest } from "../archive/index.ts";
+import { CLI_ACTOR } from "../cli-actor.ts";
 import { type ProjectConfig, readProjectConfig } from "../config.ts";
 import { readConfigText, type SiteIdSwitch, writeSiteIdSwitch } from "../config-site.ts";
 import { formatBytes } from "./export.ts";
@@ -200,7 +201,7 @@ async function planLocally(
   const options = { mode: run.mode, report: true } as const;
   try {
     if (run.storeExists) {
-      run.state.local = await openLocalStore(run.dataDir);
+      run.state.local = await openLocalStore(run.dataDir, { actor: CLI_ACTOR });
       return {
         plan: await planImport(run.state.local, bundle, {
           ...options,
@@ -269,7 +270,7 @@ async function copyMedia(run: Run, first: FirstPass, plan: ImportPlan): Promise<
 async function apply(run: Run, bundle: SiteBundle, plan: ImportPlan): Promise<AppliedImport> {
   const { state } = run;
   state.applying = true;
-  state.local ??= await openLocalStore(run.dataDir);
+  state.local ??= await openLocalStore(run.dataDir, { actor: CLI_ACTOR });
   const holds = run.mode === "replace" && !plan.fresh;
   return applyImport(state.local, bundle, {
     mode: run.mode,

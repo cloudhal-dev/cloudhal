@@ -21,10 +21,10 @@
 import type { Actor, NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import { type CopySiteResult, importSite, type SiteBundle } from "@cloudhal/core-ts";
 import type { LocalStore } from "@cloudhal/core-ts/local";
+import { CLI_ACTOR } from "../cli-actor.ts";
 import { ImportRefusal } from "./import-checks.ts";
 
 /** Who the CLI's snapshots name, as `cloudhal snapshot`'s do. */
-export const CLI_ACTOR: Actor = { kind: "human", id: "user_localcli0001", name: "cloudhal CLI" };
 
 /** A snapshot's label and metadata (`cloudhal.import.*` keys). */
 export interface SnapshotNote {
@@ -142,6 +142,7 @@ export async function applyImport(
     fieldTypes: local.store.fieldTypes,
     // RFC-0051 §3: the local catalog; another theme's names are kept and reported.
     catalog: local.store,
+    actor: CLI_ACTOR,
   });
   const after =
     before && options.bracket

@@ -10,6 +10,7 @@ import {
 } from "@cloudhal/core-ts/chrome";
 import { openLocalStore } from "@cloudhal/core-ts/local";
 import { loadBlockRegistry, loadThemeSettings } from "../blocks.ts";
+import { CLI_ACTOR } from "../cli-actor.ts";
 import { readProjectConfig } from "../config.ts";
 
 export interface ChromeOptions {
@@ -35,6 +36,7 @@ async function withSite<T>(
   const local = await openLocalStore(path.join(projectDir, cfg.dataDir), {
     themeSettings,
     blocks: await loadBlockRegistry(projectDir),
+    actor: CLI_ACTOR,
   });
   try {
     return await run(local, cfg.siteId);
@@ -81,7 +83,7 @@ export async function chromeSet(options: ChromeOptions): Promise<ChromeFile> {
     if (issues.length > 0) throw new Error(issues.map((i) => `${i.path}: ${i.message}`).join("\n"));
     const saved = await store.updateSite(next);
     await store.createSnapshot(siteId, {
-      actor: { kind: "human", id: "user_localcli0001", name: "cloudhal CLI" },
+      actor: CLI_ACTOR,
       reason: "manual",
       label: "cloudhal chrome set",
     });

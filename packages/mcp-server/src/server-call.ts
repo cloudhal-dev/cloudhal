@@ -141,10 +141,10 @@ function toolContext(
   session: SessionRunRef | undefined,
 ): ToolContext {
   const liveCall: NonNullable<ToolContext["liveCall"]> = {};
-  // RFC-0053 §6: without `forms:write` the writers refuse to add or change a Form.
-  const store = holds(principal.scopes, "forms:write")
-    ? options.store
-    : withoutFormWrites(options.store);
+  // RFC-0059 A3: the store writes as the caller. RFC-0053 §6: without `forms:write` the writers
+  // refuse to add or change a Form.
+  const own = options.store.as(principal.actor);
+  const store = holds(principal.scopes, "forms:write") ? own : withoutFormWrites(own);
   return {
     // RFC-0058 §5 (C5): a write outside its node's live room brings the room's notices back
     // (`merged_live`), for the reply's `notices` like the agent's own.

@@ -9,6 +9,7 @@
 import path from "node:path";
 import { isHostname, normalizeHostname, withPrimaryDomain } from "@cloudhal/core-ts";
 import { openLocalStore } from "@cloudhal/core-ts/local";
+import { CLI_ACTOR } from "../cli-actor.ts";
 import { type ProjectConfig, readProjectConfig, writeProjectConfig } from "../config.ts";
 
 export type DomainTarget = "site" | "studio" | "redirects";
@@ -74,7 +75,7 @@ function checkRedirects(d: { site?: string; studio?: string; redirects?: readonl
 
 /** `hostname` becomes the local site's primary domain (other domains stay, as secondary). */
 async function makePrimary(projectDir: string, cfg: ProjectConfig, hostname: string) {
-  const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
+  const local = await openLocalStore(path.join(projectDir, cfg.dataDir), { actor: CLI_ACTOR });
   try {
     const site = await local.store.getSite(cfg.siteId);
     if (site && site.domains.find((d) => d.primary)?.hostname !== hostname)

@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { TagsMigrationResult, TagsRevertResult } from "@cloudhal/core-ts";
 import { openLocalStore } from "@cloudhal/core-ts/local";
+import { CLI_ACTOR } from "../cli-actor.ts";
 import { readProjectConfig } from "../config.ts";
 
 export interface MigrateTagsOptions {
@@ -11,8 +12,6 @@ export interface MigrateTagsOptions {
   readonly revert?: string;
 }
 
-const CLI_ACTOR = { kind: "human", id: "user_localcli0001", name: "cloudhal CLI" } as const;
-
 /**
  * `cloudhal migrate tags-to-terms`: moves `ContentEntry.tags` into tag terms on the local site
  * (RFC-0002). Resumable and idempotent; `--revert <id>` restores the tags of entries nobody edited
@@ -22,7 +21,9 @@ export async function migrateTags(
   options: MigrateTagsOptions,
 ): Promise<TagsMigrationResult | TagsRevertResult> {
   const cfg = await readProjectConfig(options.projectDir);
-  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
+  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir), {
+    actor: CLI_ACTOR,
+  });
   try {
     if (options.revert !== undefined)
       return await local.store.revertTagsToTerms(cfg.siteId, options.revert, { actor: CLI_ACTOR });

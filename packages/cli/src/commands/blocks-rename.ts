@@ -16,10 +16,9 @@ import { type BlockRenameCounts, type BlockRenameResult, renameBlockType } from 
 import { openLocalStore } from "@cloudhal/core-ts/local";
 import { loadBlockRegistry } from "../blocks.ts";
 import { type CliCommand, remoteFlags, subcommands } from "../cli/types.ts";
+import { CLI_ACTOR } from "../cli-actor.ts";
 import { readProjectConfig } from "../config.ts";
 import { brief, deployment } from "./sync.ts";
-
-const CLI_ACTOR = { kind: "human", id: "user_localcli0001", name: "cloudhal CLI" } as const;
 
 export const BLOCKS_USAGE =
   "usage: cloudhal blocks rename <from> <to> [--dry-run] [--remote] [--admin-url <url>]";
@@ -67,7 +66,10 @@ async function local(options: BlocksRenameOptions): Promise<BlockRenameResult> {
   const cfg = await readProjectConfig(options.projectDir);
   // Not strict: the theme may still declare the old `ch-` name while its content moves.
   const blocks = await loadBlockRegistry(options.projectDir);
-  const store = await openLocalStore(path.join(options.projectDir, cfg.dataDir), { blocks });
+  const store = await openLocalStore(path.join(options.projectDir, cfg.dataDir), {
+    blocks,
+    actor: CLI_ACTOR,
+  });
   try {
     return await untilDone((continued) =>
       renameBlockType(store.store, cfg.siteId, {

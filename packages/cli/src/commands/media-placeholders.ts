@@ -20,6 +20,7 @@ import {
   type PlaceholderCandidate,
 } from "@cloudhal/core-ts/media";
 import { bytesToBase64, type PageRenderer } from "@cloudhal/mcp-server/render";
+import { CLI_ACTOR } from "../cli-actor.ts";
 import { readProjectConfig } from "../config.ts";
 import { chromeRenderer, findChrome } from "../render-chrome.ts";
 import { brief, deployment, type SyncOptions } from "./sync.ts";
@@ -149,7 +150,9 @@ function defaultRenderer(): PageRenderer {
 
 async function localTarget(options: PlaceholdersCliOptions): Promise<Target> {
   const cfg = await readProjectConfig(options.projectDir);
-  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
+  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir), {
+    actor: CLI_ACTOR,
+  });
   const { store } = local;
   return {
     where: "local",

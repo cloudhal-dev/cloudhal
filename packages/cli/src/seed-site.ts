@@ -5,6 +5,7 @@ import { type SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import type { PropsSchema } from "@cloudhal/core-ts/blocks";
 import { openLocalStore } from "@cloudhal/core-ts/local";
 import { loadThemeSettings } from "./blocks.ts";
+import { CLI_ACTOR } from "./cli-actor.ts";
 
 /**
  * Seeds the starter site into `store`, then applies the theme's motion default. The theme's
@@ -43,7 +44,7 @@ export async function seedProjectSite(
   projectDir: string,
   input: { dataDir: string; name: string; slug: string; siteId?: string },
 ): Promise<Site> {
-  const local = await openLocalStore(path.join(projectDir, input.dataDir));
+  const local = await openLocalStore(path.join(projectDir, input.dataDir), { actor: CLI_ACTOR });
   try {
     return await seedStarter(local.store, {
       name: input.name,

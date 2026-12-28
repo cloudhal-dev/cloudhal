@@ -19,6 +19,7 @@ import {
   withPrimaryDomain,
 } from "@cloudhal/core-ts";
 import { openLocalStore } from "@cloudhal/core-ts/local";
+import { CLI_ACTOR } from "../cli-actor.ts";
 import { readProjectConfig } from "../config.ts";
 
 export interface SyncOptions {
@@ -258,7 +259,9 @@ export async function setPrimaryDomain(
   });
   const body = await res.text();
   if (!res.ok) throw new Error(`setting the site's domain failed (${res.status}): ${brief(body)}`);
-  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
+  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir), {
+    actor: CLI_ACTOR,
+  });
   try {
     const site = await local.store.getSite(cfg.siteId);
     if (site && site.domains.find((d) => d.primary)?.hostname !== options.hostname)
@@ -281,7 +284,9 @@ export async function pullSite(options: SyncOptions): Promise<{ message: string 
   const res = await f(url, { headers: auth });
   if (!res.ok) throw new Error(`pull failed (${res.status}): ${brief(await res.text())}`);
   const bundle = (await res.json()) as SiteBundle;
-  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
+  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir), {
+    actor: CLI_ACTOR,
+  });
   try {
     // Media bytes first (RFC-0004 §4.7), verified by SHA-256 as they land.
     let downloaded = 0;
@@ -308,6 +313,7 @@ export async function pullSite(options: SyncOptions): Promise<{ message: string 
       fieldTypes: local.store.fieldTypes,
       // RFC-0051 §3: refused when the local renderer cannot draw a component the site uses.
       catalog: local.store,
+      actor: CLI_ACTOR,
     });
     const message = JSON.stringify(result);
     log(`pulled: ${message}`);

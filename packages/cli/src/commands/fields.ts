@@ -22,10 +22,9 @@ import { openLocalStore } from "@cloudhal/core-ts/local";
 import { humanizeSlug } from "@cloudhal/core-ts/names";
 import type { CliCommand } from "../cli/types.ts";
 import { remoteFlags } from "../cli/types.ts";
+import { CLI_ACTOR } from "../cli-actor.ts";
 import { readProjectConfig } from "../config.ts";
 import { brief, deployment } from "./sync.ts";
-
-const CLI_ACTOR = { kind: "human", id: "user_localcli0001", name: "cloudhal CLI" } as const;
 
 export const FIELDS_USAGE =
   "usage: cloudhal fields rename <collection> <from> <to> | retype <collection> <key> <type> [--options a,b] [--multiple] [--collections a,b] [--max-items n] [--sub-fields file.json] [--clear] | localize <collection> <key> on|off | remove <collection> <key> | continue|revert <collection> <id> [--clear]  [--sub <sub-field>] [--dry-run] [--remote]";
@@ -198,7 +197,9 @@ const again = (r: { done: boolean; skipped: unknown[]; unconvertible?: unknown[]
 
 async function runLocal(options: FieldsCliOptions, req: Request): Promise<FieldsCliResult> {
   const cfg = await readProjectConfig(options.projectDir);
-  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
+  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir), {
+    actor: CLI_ACTOR,
+  });
   const clear = req.kind !== "run" && req.clear ? { onInvalid: "clear" as const } : {};
   const actor = { actor: CLI_ACTOR, ...clear };
   try {
