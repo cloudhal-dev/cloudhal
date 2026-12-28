@@ -7,10 +7,10 @@
  * `commenters:data`, or the operator) `{"commenter":{commenterId,email,firstSeen,commentIds}}`
  * lines follow the comments. Nothing else ever leaves: no IP hash, challenge or proof (C1).
  *
- * **Export** is paged so one Worker request stays far inside D1 Free's 50 queries (at most 10
- * reads of comments, or 4 for a page of commenters): `cursor` continues where the last page
- * stopped (`c:` comments, then `p:` commenters). Studio's REST export and the deployment-token
- * export use the same pages.
+ * **Export** is paged so one Worker request parses, checks and holds a bounded part of the site
+ * (Workers Free: 10 ms of CPU a request): at most 10 reads of comments, or 4 for a page of
+ * commenters. `cursor` continues where the last page stopped (`c:` comments, then `p:`
+ * commenters). Studio's REST export and the deployment-token export use the same pages.
  *
  * **Import** is idempotent: a record whose `id` exists is skipped, and so is one whose `origin`
  * (importers' `{system, id}`) is already stored for the site. Each record must be a valid

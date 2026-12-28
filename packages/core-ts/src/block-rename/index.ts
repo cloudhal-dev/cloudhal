@@ -9,10 +9,9 @@
  *   `updateContentEntry`): each node is one CAS on the revision read, in the store's atomic
  *   batch (no interactive transaction), with every write check the store runs. A node changed
  *   meanwhile, held by a release or refused by a check is skipped and reported; nothing publishes.
- * - **Budget**: one call writes at most `BLOCK_RENAME_BUDGET` nodes (D1 caps queries per Worker
- *   invocation) and answers `done: false`; calling again resumes, since renamed nodes no longer
- *   hold `from`. The call that finishes takes the one snapshot (`continued` says an earlier call
- *   already wrote).
+ * - **Budget**: one call writes at most `BLOCK_RENAME_BUDGET` nodes and answers `done: false`;
+ *   calling again resumes, since renamed nodes no longer hold `from`. The call that finishes takes
+ *   the one snapshot (`continued` says an earlier call already wrote).
  * - **Refusals** (422 `block_rename_refused`): from or to a built-in, a primitive or a `ch-` name
  *   (`from` may be `ch-*`: that is the rename it exists for), or to a name the store's registry
  *   does not declare as a theme block.
@@ -20,6 +19,8 @@
 import type { Actor, ContentEntry, Page, Site } from "@cloudhal/core-contracts";
 import { blockRenameRefusal, isBuiltInBlock } from "../block-names.ts";
 import { InvariantError, NotFoundError } from "../errors.ts";
+import { listNodes } from "../node-pages.ts";
+import type { NodeKind } from "../nodes.ts";
 import type { SiteGraphStore } from "../store.ts";
 import {
   addCounts,
@@ -34,8 +35,14 @@ import {
 export { renameBlockInMarkdown } from "./markdown.ts";
 export type { BlockRenameCounts } from "./nodes.ts";
 
-/** What one call writes before it answers `done: false`. */
-export const BLOCK_RENAME_BUDGET = { nodes: 200, ms: 20_000 } as const;
+/**
+ * What one call writes before it answers `done: false`. Workers Free gives an invocation 1,000
+ * calls to D1 and R2 together (2026-12-28), and a page costs about nine: its writer's batch and
+ * reads, and its body in the closing snapshot. 80 pages make about 730, so writes that need more
+ * reads still fit; the 200 before #907 made about 1,800. The caller loops, so on Paid the smaller
+ * number only means more, shorter requests.
+ */
+export const BLOCK_RENAME_BUDGET = { nodes: 80, ms: 20_000 } as const;
 
 /** The snapshot's `metadata["cloudhal.migration"]`. */
 export const BLOCK_RENAME_MIGRATION = "0051-block-rename";
@@ -77,13 +84,9 @@ type Planned =
   | { kind: "entry"; id: string; rename: NodeRename<ContentEntry> };
 
 /** Nodes of `kind` in the site whose stored JSON holds `name`, oldest first. */
-async function candidates<T>(store: SiteGraphStore, siteId: string, kind: string, name: string) {
-  const rows = await store.sql.all<{ body: string }>(
-    `SELECT body FROM nodes WHERE site_id = ? AND kind = ? AND instr(body, ?) > 0
-       ORDER BY created_at, id`,
-    [siteId, kind, name],
-  );
-  return rows.map((r) => JSON.parse(r.body) as T);
+function candidates<T>(store: SiteGraphStore, siteId: string, kind: NodeKind, name: string) {
+  const where = { sql: "instr(body, ?) > 0", params: [name] };
+  return listNodes<T>(store.sql, { siteId, kind, where });
 }
 
 async function plan(store: SiteGraphStore, siteId: string, from: string, to: string) {

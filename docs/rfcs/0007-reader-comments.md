@@ -98,6 +98,8 @@ Cloudhal sites get first-party reader comments that work on Workers Free, on wor
 | V8 | Workers AI binding on the site Worker on Free, and Llama Guard's neurons per comment | **[verify]**, only if AI labels ship in the MVP (rollout step 9) |
 | V9 | Whether `invalidate()` counts against the purge rate limit | **[verify]**, optional; not used in v1 |
 
+**Note (2026-12-28, #907): V4 is answered.** Cloudflare now allows 1,000 D1 queries per invocation on Workers Free (10,000 by default on Paid) and counts a `db.batch()` as one query, not one per statement ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). The 50 in this RFC no longer applies. The bounds set under it stay (§4.4's statements per write, export pages of 500 comments or 100 commenters, at most 1,000 hidden per request): they now stand for Free's 10 ms of CPU per request, the rows written per day and the size of a response. The one statement of a commenter's own export became pages of 1,000 comments, because D1 also ends a query whose result is over 50 MB (since 2026-11-04).
+
 Rollout step 0 closes V1–V7 on a Workers Free account before anything else ships.
 
 ### 3. Why comments live outside the graph

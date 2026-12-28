@@ -131,8 +131,9 @@ export async function loadTree(
 
 /**
  * JSON bytes of records per statement. Records travel as one bound string read with `json_each`, so
- * a site's first tree (up to 256 buckets) is a few statements, not one per bucket: D1 counts every
- * statement of a batch against the invocation's query limit (50 on the free plan).
+ * a site's first tree (up to 256 buckets) is a few statements, not one per bucket. They share a
+ * batch with the snapshot's other rows, and D1 gives a whole batch 30 s; a tick counts each
+ * statement (`TICK_BUDGETS`). A row or a bound string is at most 2 MB.
  */
 const RECORDS_BYTES = 1024 * 1024;
 

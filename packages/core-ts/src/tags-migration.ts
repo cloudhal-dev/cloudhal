@@ -16,6 +16,7 @@ import { NotFoundError } from "./errors.ts";
 import { sameJson } from "./fields/types.ts";
 import { ID_PREFIX } from "./ids.ts";
 import { humanizeSlug } from "./names.ts";
+import { listNodes } from "./node-pages.ts";
 import { type Cond, casUpdateStatement, OpBatch, runOpBatch } from "./node-sql.ts";
 import type { SnapshotHeader } from "./snapshot-refs.ts";
 import type { SiteGraphStore } from "./store.ts";
@@ -84,12 +85,9 @@ function migrationSnapshots(store: SiteGraphStore, siteId: string): Promise<Snap
   return store.snapshotRefs.headers(siteId, { migration: TAGS_MIGRATION, limit: 1000 });
 }
 
-async function pendingEntries(sql: SqlDriver, siteId: string): Promise<ContentEntry[]> {
-  const rows = await sql.all<{ body: string }>(
-    "SELECT body FROM nodes WHERE site_id = ? AND kind = 'contentEntry' AND json_array_length(body, '$.tags') > 0 ORDER BY created_at, id",
-    [siteId],
-  );
-  return rows.map((r) => JSON.parse(r.body) as ContentEntry);
+function pendingEntries(sql: SqlDriver, siteId: string): Promise<ContentEntry[]> {
+  const where = { sql: "json_array_length(body, '$.tags') > 0", params: [] };
+  return listNodes(sql, { siteId, kind: "contentEntry", where });
 }
 
 /** slug → term id for tags that already have a term; `null` when the slug belongs to a retired term. */

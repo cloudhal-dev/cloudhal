@@ -26,6 +26,7 @@ import { parseFilter, RESERVED_FIELDS, resolveFilter, toSql } from "./filter.ts"
 import { nodeHash } from "./hash.ts";
 import { ID_PREFIX } from "./ids.ts";
 import { foldName, humanizeSlug, type Resolution, resolveTermInputs, termName } from "./names.ts";
+import { listNodes } from "./node-pages.ts";
 import {
   and,
   type Cond,
@@ -235,17 +236,8 @@ export class TaxonomyEngine {
     return row ? (JSON.parse(row.body) as NodeTypes[K]) : undefined;
   }
 
-  async #list<K extends NodeKind>(
-    siteId: string,
-    kind: K,
-    where?: Cond,
-    order = "created_at, id",
-  ): Promise<NodeTypes[K][]> {
-    const rows = await this.#sql.all<{ body: string }>(
-      `SELECT body FROM nodes WHERE site_id = ? AND kind = ?${where ? ` AND ${where.sql}` : ""} ORDER BY ${order}`,
-      [siteId, kind, ...(where?.params ?? [])],
-    );
-    return parseRows<NodeTypes[K]>(rows);
+  #list<K extends NodeKind>(siteId: string, kind: K, where?: Cond): Promise<NodeTypes[K][]> {
+    return listNodes(this.#sql, { siteId, kind, where });
   }
 
   async #hashes(ids: readonly string[]): Promise<Map<string, string>> {
@@ -1314,8 +1306,12 @@ export class TaxonomyEngine {
     return this.#get("redirect", id);
   }
 
-  listRedirects(siteId: string): Promise<Redirect[]> {
-    return this.#list(siteId, "redirect", undefined, "key, id");
+  async listRedirects(siteId: string): Promise<Redirect[]> {
+    const rows = await this.#sql.all<{ body: string }>(
+      "SELECT body FROM nodes WHERE site_id = ? AND kind = 'redirect' ORDER BY key, id",
+      [siteId],
+    );
+    return parseRows<Redirect>(rows);
   }
 
   /** The redirect for a request path in a locale (RFC-0033): exact `from`, then the longest prefix. */

@@ -907,7 +907,7 @@ export function describeCommentStoreConformance(label: string, factory: CommentS
       expect(await ctx.store.commenters(OTHER_SITE, [loud as string], ctx.keys)).toEqual([]);
       ctx.sql.reset();
       const all = await ctx.store.commenterComments(SITE, loud as string);
-      expect(ctx.sql.reads).toBe(1);
+      expect(ctx.sql.reads).toBe(2); // the ids, then the rows
       expect(all.map((c) => c.id).sort()).toEqual([...mine, pendingOne].map((c) => c.id).sort());
       for (const c of all) expectContractComment(c);
 

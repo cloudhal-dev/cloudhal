@@ -1,10 +1,14 @@
 /**
  * The per-invocation query budget (RFC-0008 §8.1, §8.2, S17). A `TickMeter` wraps the `SqlDriver`
  * a tick uses and counts statements — every `get`, `all` and `run` is one, a `batch()` counts each
- * of its statements (the conservative reading of L7) — and refuses a statement that would exceed
- * `maxQueries` before it reaches the database, so a tick stops cleanly under the platform's limit
- * (Workers Free: 50 D1 queries per invocation; the tick takes 40). `runDue` also asks
- * `canAfford(n)` before starting a unit of work, so a refusal mid-path is a safety net only.
+ * of its statements — and refuses a statement that would exceed `maxQueries` before it reaches the
+ * database, so a tick stops cleanly. `runDue` also asks `canAfford(n)` before starting a unit of
+ * work, so a refusal mid-path is a safety net only.
+ *
+ * **A statement is our unit of work, not D1's query.** D1 counts a whole `batch()` as one query and
+ * allows 1,000 an invocation on Workers Free (10,000 on Paid by default); both read 2026-12-28. The
+ * budgets were set under the older limit of 50, with L7 open. See `TICK_BUDGETS` for what holds
+ * them now.
  */
 import type { SqlDriver } from "@cloudhal/storage";
 import { TickBudgetExhaustedError } from "./errors.ts";
@@ -20,7 +24,15 @@ export interface TickBudget {
   deadlineMs: number;
 }
 
-/** Workers Free and Paid budgets (§8.2); Node uses `paid` (no platform limit, same bounded steps). */
+/**
+ * Workers Free and Paid budgets (§8.2); Node uses `paid` (no platform limit, same bounded steps).
+ *
+ * Free stays at 40 (#907). D1's 1,000 queries would allow more, but a cron invocation has 10 ms of
+ * CPU on Free, and what a tick uses of it is not measured (RFC-0008 L5). A tick that is ended
+ * half-way leaves its release to the ten-minute lease, so more work a tick would make releases
+ * later, not sooner. The purge's blob allowance (`releaseBlobAllowance` in core-ts) and the job
+ * costs are sized on the 40 too.
+ */
 export const TICK_BUDGETS = {
   free: { maxQueries: 40, maxReleases: 1, deadlineMs: 8_000 },
   paid: { maxQueries: 900, maxReleases: 50, deadlineMs: 12 * 60_000 },

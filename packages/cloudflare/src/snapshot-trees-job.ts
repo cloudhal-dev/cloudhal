@@ -8,7 +8,7 @@
  * - `cost` is the run's statement budget, which the backfill enforces on every statement.
  * - `heads` bounds its blob `head` calls. R2 and D1 calls count against Workers' 1,000 subrequests
  *   to internal services per invocation (50 is the limit for `fetch()` and the Cache API only), and
- *   D1 also limits the queries of one invocation, so the job keeps its statement budget.
+ *   a batch is one of them; the job's statement budget is its share of the tick's (`cost`).
  */
 import { backfillSnapshotTrees } from "@cloudhal/core-ts";
 import type { SystemJobDefinition } from "@cloudhal/schedules";

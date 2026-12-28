@@ -14,7 +14,6 @@ import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
 import { readNodeBody, SiteGraphStore, seedStarterSite } from "../src/index.ts";
 import { PNG_1X1 } from "../src/media/fixtures.ts";
-import { IDS_PER_READ } from "../src/store/snapshot-rows.ts";
 
 const ACTOR = { kind: "agent" as const, id: "agt_snapreads01", name: "bench" };
 const BIG = "lorem ipsum dolor sit amet ".repeat(400); // ~10 KB a body
@@ -103,8 +102,8 @@ async function touch(store: SiteGraphStore, siteId: string, title: string) {
 
 describe("createSnapshot reads (#640)", () => {
   it("captures the same refs and bodies while reading only the changed body", async () => {
-    const { sql, blobs, store, site } = await bench(IDS_PER_READ + 20);
-    // A first snapshot has more fresh hashes than one `id IN` read holds.
+    const { sql, blobs, store, site } = await bench(120);
+    // A first snapshot reads every body (more than D1's 100 bound parameters).
     sql.on = true;
     const first = await snapshot(store, site.id);
     sql.on = false;
@@ -150,12 +149,10 @@ describe("createSnapshot reads (#640)", () => {
     const snap = await snapshot(store, site.id);
     sql.on = false;
     sql.rewrite = null;
-    // The single read: every row with its body (and the `blob` column, #769), in id order.
-    expect(
-      sql.statements.some(
-        (s) => s.startsWith("SELECT *, ") && s.endsWith("FROM nodes WHERE site_id = ? ORDER BY id"),
-      ),
-    ).toBe(true);
+    // The single read: every row with its body (and the `blob` column, #769), up to a page of them.
+    expect(sql.statements.some((s) => s.startsWith("SELECT *, ") && s.endsWith("LIMIT 501"))).toBe(
+      true,
+    );
     const row = (await expectedRefs(sql, site.id)).find((r) => r.id === changed.id);
     const ref = snap.nodes.find((n) => n.id === changed.id);
     expect(ref?.hash).toBe(row?.hash);

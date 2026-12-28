@@ -624,8 +624,10 @@ export function describeCommentsApi(label: string, factory: CommentsApiFactory):
       expect(personal.text).toContain("spam@example.com");
     });
 
-    it("large sites: every request stays inside D1 Free's 50 queries per invocation", async () => {
-      // every query of the request counted: graph, comments, audit and approvals
+    it("large sites: every request takes fewer than 50 statements", async () => {
+      // Every statement of the request counted, a batch's one by one: graph, comments, audit and
+      // approvals. 50 is our own bound (D1 Free allows 1,000 queries an invocation, 2026-12-28):
+      // work per request must not grow with the site.
       const counting = countingDriver(sql);
       store = new SiteGraphStore({ sql: counting, blobs: new MemoryBlobStore() });
       comments = new SqlCommentStore(counting, { now: () => NOW });

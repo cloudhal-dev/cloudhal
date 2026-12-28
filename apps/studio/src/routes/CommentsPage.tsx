@@ -138,7 +138,7 @@ function QueueAside({ siteId, t }: { siteId: string; t: T }) {
   const settingsGate = useGate("comments.settings");
   const exportGate = useGate("comments.moderateAny");
   const personalGate = useGate("commenters.data");
-  // The export is paged on the server (D1 Free's 50 queries per request): fetch every page, save one file.
+  // The export is paged on the server: fetch every page, save one file.
   const [exporting, setExporting] = useState<"plain" | "personal">();
   const runExport = async (personal: boolean) => {
     setExporting(personal ? "personal" : "plain");

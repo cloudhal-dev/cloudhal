@@ -50,7 +50,11 @@ export const RELEASE_LEASE_MS = 10 * MINUTE_MS;
 export const MIN_LEAD_MS = MINUTE_MS;
 export const MAX_HORIZON_DAYS = 366;
 export const REQUEST_HORIZON_DAYS = 30;
-/** At most this many new bodies per request on Workers Free (§6.1 step 4). */
+/**
+ * At most this many new bodies per request on Workers Free (§6.1 step 4): each is read, looked up
+ * and written inside the request's 10 ms of CPU. (R2 and D1 would allow far more: 1,000 calls
+ * together, 2026-12-28.)
+ */
 export const MAX_NEW_BODIES_PER_REQUEST = 20;
 
 /** Node kinds a release may remove (§6.1 step 3). */

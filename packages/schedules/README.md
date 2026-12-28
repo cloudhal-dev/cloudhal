@@ -81,7 +81,7 @@ For the API and MCP (rollout steps 7–8) the store also has `automationByKey`, 
 
 Every built-in run also records `counts.steps` and `counts.statements` (its budget use). A step that reads visitor text or a fetched document returns `taint`; the running run is marked at once. `RunDueDeps.notify` (`ScheduleNotifier`) receives `automation-findings`, `automation-digest`, `automation-failed` and `automation-paused` after the run's end is committed; Studio's notifications are derived from the run rows by `@cloudhal/api`. A person's "Run now" is `SqlScheduleStore.startBuiltinNow`: a `manual` run for this minute that the next tick steps, after which the automation returns to its schedule. Nothing seeds automations: people create them in Studio (D7).
 
-Statements per path (counted by `TickMeter`, Workers Free budget 40):
+Statements per path (counted by `TickMeter`, each one of a batch too; Workers Free budget 40, ours, not D1's: `TICK_BUDGETS` says why):
 
 | Path | Statements |
 |---|---|

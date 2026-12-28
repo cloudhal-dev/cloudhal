@@ -73,7 +73,7 @@ Source: [AI Search limits and pricing](https://developers.cloudflare.com/ai-sear
 - **Large sites.** Raise `monthlyLimit` to what you are willing to pay for: 10,000 a month is about $6.75 over the allowance. FTS5 has no such limit; it runs in your own D1 database.
 - **Readers never see the limit.** Past it, results simply come from FTS5 alone, without the semantic matches.
 - **R2.** The bucket is billed as R2 (with R2's own free allowance; a site this size stays within it).
-- **Large first rebuild.** A full rebuild writes one file per node in one request. On Workers Free a site with many hundreds of pages can run past a request's subrequest limit: rebuild with `cloudhal search reindex --remote` on Workers Paid, or let publishes fill the bucket over time.
+- **Large first rebuild.** A full rebuild writes one file per node in one request. On Workers Free a site with many hundreds of pages can run past a request's limit of 1,000 calls to R2 and D1: rebuild with `cloudhal search reindex --remote` on Workers Paid, or let publishes fill the bucket over time.
 - **No generated answers.** Readers never see text the model wrote: Cloudhal uses AI Search for retrieval only, so generation is never billed.
 
 ### Turning it off
