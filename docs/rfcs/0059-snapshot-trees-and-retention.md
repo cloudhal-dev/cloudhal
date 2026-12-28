@@ -1,6 +1,7 @@
 # RFC-0059: Snapshot trees, lazy bodies and retention
 
 - Status: Accepted (2026-12-11, by Halil), with every open question's recommended answer (§"Decisions"). Issue: #646, part of #638 (phase 0 is #640–#645, merged). [ADR-0060](../adr/0060-snapshot-trees.md) records the decisions.
+- Amendment accepted 2026-12-28 (by Halil, with the recommended answers, #905): snapshots from a dirty set in D1, ahead of phase 4. See the last section.
 - Known limit (#762): one locale past about 25k entries exceeds the isolate's 16 MiB cache, so its view is never kept and every render reads the whole locale again (40.3 MB after an edit at 30k × 1); see ADR-0060's #762 amendment.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-11
 - Amends: RFC-0001 (the snapshot's ref list), RFC-0010 / ADR-0024 (render bundles), RFC-0039 (archive format). Closes RFC-0004 §4.5 and open question 9 (retention, deferred there).
@@ -440,3 +441,245 @@ The owner (Halil) accepted the RFC, phase 4 included, with the recommended answe
 **Before phase 1b:** #638's harness extended with a tree writer, to confirm the §1.3 and §3 tables on Node and on workerd.
 
 **Before phase 4:** the same harness with `SiteHistory` on workerd. It measures four things against D1: the added call per snapshot write, the dirty set under concurrent writers, a move of 10k snapshots, and the Durable Object bill.
+
+## Amendment (2026-12-28, #905): snapshots from a dirty set in D1
+
+Accepted 2026-12-28 by Halil, with the recommended answer to each question of A11. It takes the dirty set out of phase 4 (§7) and puts it in D1 now.
+
+**Numbers.** *Measured* means #678's bench: local workerd, no network, no real D1, two runs shown as "run 1 / run 2". Everything else is marked *assumed*.
+
+### A0. Why, and the result
+
+| Per save | Today | This design's prototype |
+|---|---|---|
+| D1 rows read at 100 / 1,000 / 5,000 nodes (measured) | 390 / 2,532 / 10,537 | 37 / 39 / 39 |
+| D1 rows written (measured) | 11 | 13 |
+| Snapshots that share a parent, 5 / 20 writers (measured) | 60% / 87% (80% / 95% with 10 ms added per call) | none |
+
+The prototype has no authors, deletions, assets, drift check or mixed deploys. A1–A8 add them, which costs a few more rows per save (assumed; phase D measures it).
+
+Today a snapshot also carries changes its caller did not make. Studio's saves, a publish's pointer move and a room's checkpoints take no snapshot; the next one, whoever takes it, records them under its own actor.
+
+**Invariants**
+
+1. For every node, one of these holds: the newest working tree has its current ref, a mark names it, its row is unstamped, or the site has a whole-site mark. (One known exception: A7.)
+2. A mark is dropped only in the batch that records it, or when the newest tree already holds that version. It is dropped by hash, so a node written again stays marked.
+3. A tree is patched only from the newest snapshot, and lands only while that one is still the newest.
+4. A snapshot's parent is the snapshot that was newest when it landed. Its `created_at` is later than its parent's.
+5. A change is credited to whoever wrote it, not to whoever took the snapshot.
+6. When any precondition is in doubt, the snapshot reads the whole site, as today. Doubt costs rows, never correctness.
+7. No new lease, and no change to what the public site reads.
+
+### A1. The tables and the marks
+
+```sql
+-- migration 0054_site_dirty
+CREATE TABLE site_dirty (            -- a rowid table: site-delete pages by rowid
+  site_id TEXT NOT NULL,
+  node_id TEXT NOT NULL,             -- or '*': read the whole site
+  hash    TEXT NOT NULL,             -- the version written; '' = deleted; a random token for '*'
+  actor   TEXT,                      -- Actor JSON; NULL = the writer did not say
+  at      TEXT NOT NULL,             -- for '*': may not be dropped before this instant
+  PRIMARY KEY (site_id, node_id)
+);
+-- the hash whose writer also left a mark
+ALTER TABLE nodes ADD COLUMN marked TEXT;
+CREATE INDEX nodes_unmarked ON nodes (site_id, id) WHERE marked IS NOT hash;
+-- 1: a copy of the whole working copy, landed under the head guard; else NULL
+ALTER TABLE snapshots ADD COLUMN working INTEGER;
+ALTER TABLE gc_state ADD COLUMN tree_checked TEXT;
+INSERT INTO site_dirty (site_id, node_id, hash, at)
+SELECT id, '*', lower(hex(randomblob(16))), strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 hour')
+FROM nodes WHERE kind = 'site';
+```
+
+A writer adds one statement for its whole batch. `?2` is a JSON list of `[id, hash]`, with `''` for a deletion:
+
+```sql
+INSERT INTO site_dirty (site_id, node_id, hash, actor, at)
+SELECT ?1, json_extract(value, '$[0]'), json_extract(value, '$[1]'), ?3, ?4 FROM json_each(?2)
+WHERE ifnull((SELECT hash FROM nodes WHERE id = json_extract(value, '$[0]')), '')
+      = json_extract(value, '$[1]')
+ON CONFLICT (site_id, node_id) DO UPDATE
+SET hash = excluded.hash, actor = excluded.actor, at = excluded.at;
+```
+
+It is anchored on the new hash (hard rule 4), so a write that lost its CAS leaves no mark.
+
+- **Where it goes.** After the node statements. Many callers read results by index, so it goes last; in an `OpBatch` it goes before the `op_guards` rows. A lone `casRun` becomes a batch of two.
+- **The stamp.** `nodes.marked = hash` is set by the same helper that emits the mark, in the same `INSERT` or `UPDATE`. A writer that bypasses the helper leaves its row unstamped, and the partial index finds that row. This works for older builds too: their statements name their columns, and SQLite keeps the index for them.
+
+| Writer | Marks |
+|---|---|
+| pages, entries, site, terms, taxonomies, redirects, menus, glossary, assets, agent uploads, field and list operations, block renames and repairs, tag migration, room checkpoints, the pointer moves of publish, rollback and release apply | each node written, through the helpers in `node-sql.ts` |
+| the deletes outside `casDeleteStatement`: entries, pages, assets, a redirect in `taxonomy.ts`, two in `tags-migration.ts` | `''` for each node |
+| import and `push`/`pull` (the one that replaces all nodes) | one `'*'` with a new token, `at` = now |
+| site delete | none; the table joins `SITE_TABLES` |
+
+**Writers that take no snapshot** (Studio's saves, settings, asset edits, publishes, checkpoints, some CLI commands) need nothing more: the mark waits, with its author, for the next snapshot.
+
+**Beats:**
+- *A trigger on `nodes`:* D1 counts a trigger's rows in `changes` (checked in Miniflare's source, not on production D1), so every `changes === 1` check, in old builds too, would report a conflict after a write that landed.
+- *Only the column, stamped by the snapshot:* every save would rewrite its body row twice, and a deletion or an author would have no place.
+
+### A2. Taking a snapshot
+
+1. Read the newest snapshot (the **head**) with its manifest.
+2. Then read the marks and unstamped rows, joined to `nodes` as they are now, with bodies.
+3. **Patch** when the head has `working = 1`, there is no `'*'`, and there are at most 500 changed nodes (assumed). Load the touched buckets and replace their refs. **Otherwise read in full:** every ref of the site, as today.
+4. Put the new bodies under the site's key.
+5. Send one `batch()`:
+
+```sql
+INSERT INTO snapshots (…, working) SELECT …, 1
+WHERE (SELECT id FROM snapshots WHERE site_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1) IS ?;  -- the head
+-- each statement below carries: AND EXISTS (SELECT 1 FROM snapshots WHERE id = ?), the new one
+--   bucket_blobs, snapshot_buckets, node_history, gcGuard
+DELETE FROM site_dirty WHERE site_id = ? AND (node_id, hash) IN (…recorded…)
+  AND (node_id <> '*' OR at <= ?) …;  -- now
+UPDATE nodes SET marked = hash WHERE site_id = ? AND marked IS NOT hash AND (id, hash) IN (…recorded…) …;
+```
+
+Zero changes in the first statement is a miss: nothing was written, so start again at 1.
+
+- **Which snapshots read in full on purpose:** `publish`, since it reads every body anyway, and a snapshot a person asks for. An agent's save, a room's snapshots and `snapshotAfter` patch. `snapshotAfter` uses reason `manual` today, so it needs a flag of its own.
+- **`created_at`** is the later of now and the head's plus 1 ms. Without that, a clock running behind drops the marks for a snapshot that never becomes the head. It also keeps `node_history`, which sorts by time, in chain order.
+- **Assets:** a patched leaf copies its `bucket_blobs` rows from the base leaf by asset id, as release apply does. A leaf left to the backfill would make the sweep skip the site.
+- **The return value** is a header without `nodes`. `createSnapshot` returns every ref, so a flat cost needs a second method (`recordSave`) for callers that do not read them.
+- **First use:** existing rows are unstamped. Each snapshot stamps at most 500 of the rows it recorded, so a site of 5,000 nodes reads in full about ten times and then patches. That is about two rows written per node, once (assumed).
+
+**A crash loses nothing.** Before the batch, the marks still stand and the worst leftover is an unreferenced body, which the sweep collects. The batch lands whole or not at all. After a transient error, `casBatch` settles it by the snapshot's id. After the batch, only the reply is lost.
+
+**A late write cannot undo a newer one.** Take a snapshot S that lands on head H. S read its nodes after it read H, so after H had landed. Every version in S is therefore at least as new as the one in H. If another snapshot landed in between, H is no longer the head and S misses. The order of the reads is the proof, and the prototype reads both in parallel. A `rev` below the tree's ref stays as a check: it leads to a full read, not to a refusal, because an import may lower `rev`.
+
+**Beats:** refusing an older `rev` alone (#905's wording). It cannot order deletions or imports, and it does not stop forks.
+
+### A3. Authorship
+
+**Recommended: an author per change; a snapshot may carry other writers' changes.** `node_history` already has an `actor` on each row. It now comes from the mark.
+
+- The store learns the writer from a view, `store.as(actor)`, made once per call where `withoutFormWrites` is applied today, and in rooms, jobs and the CLI. A mark without an actor falls back to the snapshot's.
+- A full read can find a change without a mark, such as a draft that is back after a release's tree. It takes the author of the newest `node_history` row with the same hash, else a system actor.
+- An automatic save may find its marks gone. It writes no snapshot and returns the one that holds its version, found in `node_history` (or the newest, when a later write replaced that version before any snapshot).
+- **Always a row of their own:** labelled snapshots, `publish`, `rollback`, a person's snapshots, a room's opening and closing ones, and the before and after pairs of operations.
+
+| | Author per change (recommended) | One snapshot per author |
+|---|---|---|
+| Activity (audit rows) | one row per action, as now; several may link to one snapshot, whose diff names the author of each node | one row, one snapshot |
+| Audit trail | unchanged: the action, its actor and run | unchanged |
+| Squash | a snapshot with changes of several authors, or named by several runs, is not folded | as now |
+| `node_history` | right, and it survives a fold | right |
+| Cost under load | merging lowers it | one snapshot row (about 23 KB, measured at 1,000 nodes) and one more place in the queue per author |
+
+One snapshot per author would still need a rule for Studio's saves. Squash loses little: where many agents save at once, merging has already removed most snapshots (116 for 1,089 saves in the object; measured).
+
+**What changes for users:** "each save has its own snapshot" becomes "each save is in a snapshot, under its author's name". Undoing one save is a revert of its nodes (§1.6), not a rollback to a snapshot. That was already the only exact way.
+
+### A4. Retries under load
+
+Merging alone does not fix this. The prototype merged too, and with 20 writers and 10 ms added per call it still made 5 to 7 retries a save, with a p95 of 2,047 / 2,745 ms (measured). Today's is 643 / 476 ms.
+
+**Target:** with 20 writers and 10 ms, a p95 no worse than today's in the same run, at most one retry per save on average, and no unguarded snapshot.
+
+**Mechanism:**
+1. After a miss, wait a random time that grows: up to 50, 100, 200, then 400 ms (assumed).
+2. Then ask whether the save's nodes still have marks (one indexed read). If not, another snapshot took them, and the save is done. If so, try again.
+3. After 2 s (assumed), read in full and insert **without** the head guard, with `working` NULL. The statement itself reads the parent and `created_at`, so the chain stays true. Such a snapshot may lack a change its parent has. The marks stay, and the next snapshot reads in full and puts it right. It is counted and logged.
+
+**If the bench misses the target,** add one recorder per site: a short lease row that a missed save takes before it retries, while the others wait for their marks to go. It is not the first choice, because it adds a write to every contended save and a wait when its holder dies.
+
+**Unproven:** all of it. No run has tried a random wait or a recorder. The bench's concurrent-writer scenario (5 and 20 agents, 0 and 10 ms) must show it, and a new variant with a publish in the middle must show that the publish finishes. Real D1 latency is unknown.
+
+**Beats:** a fork above N tries. It has the same cost, but it leaves a side branch that cannot be rolled back to (A5).
+
+### A5. The chain, and forks already stored
+
+Stored forks stay as they are; `parentId` is history and nothing rewrites it. From this change on, new builds add no fork.
+
+- **Rollback.** `isAncestor` walks `parentId`, and today refuses a snapshot on a side branch even though it was taken before the live one. Snapshots taken after the switch no longer have this. Old side branches stay refused.
+- **Release apply** keeps its tree, built on the live snapshot. Its parent becomes the newest snapshot when it lands, read in the statement. A head guard could starve a release on a busy site.
+- **`parentId` means order, not origin.** After a release, or an unguarded snapshot, the parent's tree is not the base. Readers that diff against the parent already see this after every release.
+
+### A6. Drift
+
+Wrong trees should not happen (invariant 1), so the check exists to find a bug or an old build.
+
+- **How:** read the head, all its refs, the site's refs and its marks. A difference with neither mark nor unstamped row is drift, if the head is still the newest afterwards.
+- **Repair:** a full-read snapshot by a system actor, with a label, and one log line with counts per kind. The stored wrong tree is not changed.
+- **When:** once a day per site, as a system job, only for sites with a new snapshot since `tree_checked`.
+- **Cost:** about two rows per node (assumed, from today's measured 10,537 rows at 5,000 nodes). That is 0.2% of the Free plan's 5 million rows a day.
+
+**Beats:** §7's weekly check. A daily one is cheap, and it bounds the hole in A7 to a day.
+
+### A7. Mixed deploys
+
+An older build writes nodes without marks. "Compare the site's `rev` with the marks" does not catch it: page, entry and term writes never touch the site row.
+
+**The rule: patch only when the head was recorded by a build that marks (`working = 1`), no `'*'` stands, and every unstamped row is treated as a mark. Otherwise read in full.**
+
+| An older build… | leaves | so the next snapshot |
+|---|---|---|
+| updates or inserts a node | `marked` unlike `hash`, found by the index | records it, with no author |
+| takes a snapshot | `working` NULL on the head | reads in full |
+| imports | rows without a stamp, usually new snapshots | reads in full |
+| **deletes a node and takes no snapshot** | **nothing** | reads in full while `'*'` stands; after that, **misses it** |
+
+- **The `'*'` mark** covers the last row while old and new builds overlap. It is written by the migration and by each `cloudhal deploy` (in the call it already makes per site), and holds for one hour (assumed to outlast an old isolate). A Node process writes one without a hold when Studio or `mcp` starts.
+- **What is left:** a rollback from the Cloudflare dashboard, a page deleted in Studio by the old build, no snapshot by that build, and then the newer version back without a deploy. The history keeps the deleted node until the next full read or the daily check. A publish reads in full, so it is not affected. Publishing or rolling back to one of those stored snapshots would bring the node back.
+
+| Runtime | Why the rule holds |
+|---|---|
+| D1 | One primary orders all batches. Marks, stamps and guards are rows in that database, not state in an isolate, so any mix of isolates sees the same. |
+| SQLite, with `cloudhal studio` and `cloudhal mcp` of different versions on one file | The same rows. A batch is one transaction, and SQLite allows one writer at a time. |
+| Self-host, several instances | They share one D1 object, so it is the D1 case. A rolling restart is the overlap; a restarted instance ran the migration first. |
+
+**Rollback to an older version** needs no step. The old build ignores the table and columns, takes full snapshots, and forks again. Its snapshots have `working` NULL, so the newer build starts with a full read when it returns.
+
+**Beats:** *an hour of full reads after each deploy and nothing else.* It relies on a clock for every kind of write. With the stamp, only a deletion does. *Counting nodes on each save* finds deletions but reads N rows, which is the cost this removes.
+
+### A8. Sweep, squash, imports, releases
+
+- **Sweep and squash leases:** a snapshot takes none. The head is always live, and as the last of its group it is a squash target, never a member. Its buckets therefore cannot go while they are patched. New buckets are in the sweep's delta, and `gcGuard` covers bodies, as now.
+- **Imports** hold the sweep as now. An import that makes a snapshot live moves the pointer with the nodes in one batch and leaves `'*'`. A save that read the old nodes may still land just after it; it did not read the new token, so `'*'` stands and the next snapshot reads in full.
+- **Releases and publishes with holds** are not the working copy, so they leave `working` NULL and the next snapshot reads in full. *Patching the newest tree regardless*, as #905 and §7 say, would drop every unpublished draft from the history after a release.
+
+### A9. What this means for phase 4
+
+**Carries over:** the table, the marks and stamps, authors, whole-site marks, the check, `recordSave` and its callers. The object replaces only step 5 of A2 and all of A4.
+
+**§7 must now say:**
+1. A deletion is `''`, not null: a null never matches in the `DELETE`, so its mark could never be dropped.
+2. `record` receives the head the caller read, and refuses a call whose head is no longer the newest. Refusing an older `rev` is not enough.
+3. `record` queues its own calls, because an `await` between reading and writing the tree lets a second one in.
+4. It patches only from a working tree, and reads in full otherwise.
+5. Marks have authors, and one record may hold several.
+6. The check is daily.
+
+### A10. Phases
+
+One PR each. The model is #787's (`gc-body-model.test.ts`). It gains an oracle for invariants 1–5 that runs after every batch, and one mutant per protection.
+
+| Phase | What | Tests |
+|---|---|---|
+| A | Migration; marks, stamps and authors in every writer. Snapshots still read in full, and nothing drops a mark yet (at most one row per node). | Oracle for invariant 1; mutants "a writer without its mark" (caught by the stamp) and "a delete without its mark"; authors on SQLite and D1 |
+| B | The head guard, `created_at`, `working`, dropping marks, waits and the unguarded end; the parent of a release | Invariants 2–4 with two racing stores; mutants "no head guard" and "head read last"; the bench's concurrent and `late` scenarios |
+| C | The daily check | A tree broken by hand is repaired once; a save during the check is not drift; its rows |
+| D | Patching and `recordSave`, behind `CLOUDHAL_DIRTY_SET`, off | Patched tree equals the full read after every step; assets, releases, imports, squash and sweep between; an old build played by raw statements without marks |
+| E | Squash rule, authors in the snapshot diff, docs | Squash suite; Studio suite |
+| F | On by default, one release after D ships | below |
+
+**Before F, all of these:**
+1. *Saves:* rows read per save flat from 100 to 5,000 nodes and at most 60 (assumed limit; the prototype's was 39).
+2. *Concurrent writers:* A4's target in two runs, with no shared parent and no repeated `node_history` row.
+3. *`late`:* no old version comes back, with the guard doing the work.
+4. *New, mixed:* an old and a new build write, delete and snapshot at once; no drift outside A7's named case.
+5. One release in which the daily check, running on marking builds, found no drift.
+6. One run on real D1, since no number here is from it.
+
+### A11. Questions for the owner, answered
+
+All three were answered on 2026-12-28 as recommended.
+
+1. **May one snapshot carry several people's or agents' changes, each credited to its author?** *Recommend:* yes (A3). It is already so for Studio's saves, only credited wrongly.
+2. **After 2 s of contention, may a save take an unguarded snapshot that the next one puts right?** *Recommend:* yes, counted, with zero expected at 20 writers. The alternative is a save that answers without a snapshot.
+3. **Is A7's remaining case acceptable:** a deletion by a rolled-back build that the history may miss for up to a day? *Recommend:* yes, with a line in the rollback docs: run `cloudhal deploy` when moving forward again.
