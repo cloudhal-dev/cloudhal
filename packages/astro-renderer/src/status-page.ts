@@ -23,11 +23,7 @@ export type { HookState, StatusContext, StatusPageHook } from "./status-hook.ts"
 export type { StatusTheme } from "./status-html.ts";
 
 export type SiteState =
-  | "not-published"
-  | "maintenance"
-  | "unavailable"
-  | "error"
-  | "preview-expired";
+  "not-published" | "maintenance" | "unavailable" | "error" | "preview-expired";
 
 export const SITE_STATES: readonly SiteState[] = [
   "not-published",

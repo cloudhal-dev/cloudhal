@@ -41,10 +41,7 @@ import {
 
 export type BotTrafficLevel = "none" | "watch" | "likely";
 export type BotTrafficReasonCode =
-  | "hourly_spike"
-  | "direct_entrances"
-  | "single_browser"
-  | "single_page";
+  "hourly_spike" | "direct_entrances" | "single_browser" | "single_page";
 
 export interface BotTrafficReason {
   readonly code: BotTrafficReasonCode;

@@ -47,13 +47,7 @@ export interface TaxonomyDraft {
 export type KeyError = "required" | "invalid" | "tooLong" | "reserved" | "taken";
 export type LabelError = "required" | "tooLong" | "pair";
 export type BasePathError =
-  | "required"
-  | "invalid"
-  | "tooLong"
-  | "root"
-  | "taxonomy"
-  | "page"
-  | "collection";
+  "required" | "invalid" | "tooLong" | "root" | "taxonomy" | "page" | "collection";
 
 export interface TaxonomyErrors {
   key?: KeyError;

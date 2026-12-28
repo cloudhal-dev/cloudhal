@@ -24,10 +24,7 @@ export type LivePresenceClientFrame = LiveHelloFrame | LivePresenceFrame;
 
 /** The frames a client may send from phase B on (§6): claims, takeover and Stop. */
 export type LiveClaimClientFrame =
-  | LiveClaimFrame
-  | LiveReleaseFrame
-  | LiveTakeoverFrame
-  | LiveStopFrame;
+  LiveClaimFrame | LiveReleaseFrame | LiveTakeoverFrame | LiveStopFrame;
 
 /**
  * The frames a client may send from phase C on (§4): a field set and a page patch, and from
@@ -42,8 +39,7 @@ export type LiveClientFrame = LivePresenceClientFrame | LiveClaimClientFrame | L
 export type FrameProblem = "too_large" | "not_json" | "invalid_frame" | "not_a_client_frame";
 
 export type ParsedFrame =
-  | { ok: true; frame: LiveClientFrame }
-  | { ok: false; problem: FrameProblem };
+  { ok: true; frame: LiveClientFrame } | { ok: false; problem: FrameProblem };
 
 const CLIENT_KINDS: ReadonlySet<string> = new Set<LiveClientFrame["kind"]>([
   "hello",

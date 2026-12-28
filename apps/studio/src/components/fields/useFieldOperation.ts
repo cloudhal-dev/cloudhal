@@ -13,14 +13,7 @@ import {
  * finishing until they are cleared (`finishClearing`).
  */
 export type OperationStep =
-  | "choose"
-  | "checking"
-  | "report"
-  | "running"
-  | "stuck"
-  | "done"
-  | "reverting"
-  | "reverted";
+  "choose" | "checking" | "report" | "running" | "stuck" | "done" | "reverting" | "reverted";
 
 /** A run or a revert that can't finish: the entries it can't convert, and which it was. */
 export interface Stuck {

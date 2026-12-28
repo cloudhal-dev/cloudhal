@@ -58,10 +58,7 @@ export interface AiTransport {
 
 /** Why a call failed, as API error codes Studio words itself. */
 export type AiErrorCode =
-  | "ai_model_unavailable"
-  | "ai_rate_limited"
-  | "ai_unavailable"
-  | "ai_failed";
+  "ai_model_unavailable" | "ai_rate_limited" | "ai_unavailable" | "ai_failed";
 
 export class AiError extends Error {
   readonly code: AiErrorCode;

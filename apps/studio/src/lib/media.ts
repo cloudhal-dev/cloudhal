@@ -284,9 +284,7 @@ export const ASSET_LIMITS = {
 // ---- the details form ---------------------------------------------------------------------------
 
 export type LicenseChoice =
-  | { kind: "none" }
-  | { kind: "spdx"; id: string }
-  | { kind: "url"; url: string; name: string };
+  { kind: "none" } | { kind: "spdx"; id: string } | { kind: "url"; url: string; name: string };
 
 /** The editable fields of an asset, as the detail page's form holds them. */
 export interface AssetForm {

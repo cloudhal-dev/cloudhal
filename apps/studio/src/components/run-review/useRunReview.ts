@@ -202,8 +202,7 @@ export function useRunReview(siteId: string, runId: string, enabled: boolean, pa
 }
 
 export type ChoiceChange =
-  | { kind: "all"; on: boolean }
-  | { kind: "one"; group: ProposalBlockGroup; on: boolean };
+  { kind: "all"; on: boolean } | { kind: "one"; group: ProposalBlockGroup; on: boolean };
 
 const code = (r: ReviewResult) => errorCode(r.error) ?? "";
 

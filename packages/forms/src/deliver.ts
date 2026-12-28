@@ -39,12 +39,7 @@ export interface FormTransports {
 }
 
 export type DeliveryCode =
-  | "delivered"
-  | "refused"
-  | "timeout"
-  | "failed"
-  | "no_transport"
-  | "no_secret";
+  "delivered" | "refused" | "timeout" | "failed" | "no_transport" | "no_secret";
 
 export interface DeliveryResult {
   readonly destinationId: string;

@@ -33,13 +33,7 @@ import { isOpenTicket, putUpload, UploadTransportError } from "../lib/uploads.ts
 import { KindIcon } from "./Media.tsx";
 
 export type UploadState =
-  | "preparing"
-  | "ready"
-  | "uploading"
-  | "done"
-  | "existing"
-  | "error"
-  | "canceled";
+  "preparing" | "ready" | "uploading" | "done" | "existing" | "error" | "canceled";
 
 export interface UploadItem {
   id: string;

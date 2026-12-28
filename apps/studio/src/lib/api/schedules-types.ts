@@ -128,9 +128,7 @@ export interface ReleaseDiff {
  * resolves clock changes), or as soon as someone approves it.
  */
 export type ReleaseWhenInput =
-  | { at: string; timeZone?: string }
-  | { localTime: string; timeZone?: string }
-  | "on-approval";
+  { at: string; timeZone?: string } | { localTime: string; timeZone?: string } | "on-approval";
 
 /** What scheduling, moving or cancelling did. */
 export interface ReleaseResult {
@@ -148,11 +146,7 @@ export interface RulePreview {
 }
 
 export type BuiltinJob =
-  | "broken-links"
-  | "stale-content"
-  | "feed-check"
-  | "weekly-digest"
-  | "cleanup";
+  "broken-links" | "stale-content" | "feed-check" | "weekly-digest" | "cleanup";
 
 export interface AutomationInput {
   name: string;

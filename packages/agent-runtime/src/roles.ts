@@ -143,11 +143,7 @@ export function scopesAboveRole(requested: readonly Scope[], role: Role): Scope[
 
 /** Why a member action breaks the rank rule (RFC-0005 §3, I4, I12), as data. */
 export type RankProblem =
-  | "self"
-  | "owner_role"
-  | "target_is_owner"
-  | "role_too_high"
-  | "not_allowed";
+  "self" | "owner_role" | "target_is_owner" | "role_too_high" | "not_allowed";
 
 const RANK_TEXT: Record<RankProblem, string> = {
   self: "nobody changes their own role or removes themselves",

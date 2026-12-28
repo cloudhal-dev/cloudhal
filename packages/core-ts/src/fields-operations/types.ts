@@ -25,10 +25,7 @@ export const FIELD_OPERATION_BATCH = 200;
 export const FIELD_OPERATION_BUDGET = { entries: 2000, ms: 20_000 } as const;
 
 export type FieldOperationName =
-  | "rename_field"
-  | "change_field_type"
-  | "set_field_localized"
-  | "remove_field";
+  "rename_field" | "change_field_type" | "set_field_localized" | "remove_field";
 
 export const FIELD_OPERATIONS: readonly FieldOperationName[] = [
   "rename_field",
