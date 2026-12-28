@@ -142,6 +142,64 @@ describe("release bundle build", () => {
     });
   });
 
+  /** The fixture's site build as `cloudhal deploy` hands an adapter 15 one to Wrangler (RFC-0062). */
+  const ADAPTER_15 = {
+    "project/.wrangler/deploy/config.json":
+      '{"configPath":"../../.cloudhal/deploy/site/wrangler.jsonc"}',
+    "project/.cloudhal/deploy/site/wrangler.jsonc": `// Generated\n${JSON.stringify({
+      main: "bundle/entry.mjs",
+      compatibility_date: "2026-11-30",
+      assets: { binding: "ASSETS", directory: "assets" },
+    })}`,
+    "project/.cloudhal/deploy/site/assets/_headers": "/*\n  X-From: 15\n",
+    "project/.cloudhal/deploy/site/assets/new.svg": "<svg/>",
+  };
+
+  it("takes the assets and runtime Wrangler deploys, not an adapter 14 build left in dist/", async () => {
+    const b = await build(ADAPTER_15);
+    const manifest = JSON.parse(new TextDecoder().decode(b.manifestBytes));
+    expect(b.parts.filter((p) => p.startsWith("site/"))).toEqual([
+      "site/assets/new.svg",
+      "site/modules/chunks/page.mjs",
+      "site/modules/entry.mjs",
+    ]);
+    expect(manifest.workers.site.assets.headers).toBe("/*\n  X-From: 15\n");
+    expect(manifest.runtime).toEqual({ compatibilityDate: "2026-11-30", compatibilityFlags: [] });
+  });
+
+  it("scans and limits those assets like the others", async () => {
+    const site = "project/.cloudhal/deploy/site/assets";
+    await expect(build({ ...ADAPTER_15, [`${site}/_redirects`]: "/a /b 301\n" })).rejects.toThrow(
+      /_redirects/,
+    );
+    if (fx) rmSync(fx.root, { recursive: true, force: true });
+    fx = fixtureProject(ADAPTER_15);
+    const value = fx.secrets.CLOUDHAL_PREVIEW_SECRET as string;
+    writeFileSync(path.join(fx.root, site, "leak.txt"), value);
+    const out = readBuildOutput({ project: fx.project, studio: fx.studio });
+    await expect(buildReleaseBundle(out, facts(), [value])).rejects.toThrow(
+      /^site\/assets\/leak\.txt contains generated deploy secret #1/,
+    );
+  });
+
+  it("refuses a project whose site build it cannot find, and never guesses its settings", async () => {
+    const config = "project/.cloudhal/deploy/site/wrangler.jsonc";
+    const refused = (extra: Record<string, string>) =>
+      expect(build({ ...ADAPTER_15, ...extra })).rejects;
+    fx = fixtureProject();
+    rmSync(path.join(fx.project, ".wrangler"), { recursive: true });
+    const { project } = fx;
+    expect(() => readBuildOutput({ project })).toThrow(/config\.json is missing.*--dry-run/);
+    rmSync(fx.root, { recursive: true, force: true });
+    await refused({ [config]: '{"assets":{"directory":"assets"}}' }).toThrow(
+      /wrangler\.jsonc has no compatibility_date/,
+    );
+    rmSync(fx.root, { recursive: true, force: true });
+    await refused({ [config]: '{"compatibility_date":"2026-11-30"}' }).toThrow(
+      /wrangler\.jsonc names no assets directory/,
+    );
+  });
+
   it("derives the channel from the version and keeps the tar sorted with mtime = createdAt", async () => {
     const b = await build(undefined, { version: "0.8.0-rc.1" });
     expect(b.statement.channel).toBe("next");
@@ -247,8 +305,7 @@ describe("build inputs", () => {
 });
 
 describe("standard manifest facts follow the CLI", () => {
-  it("compatibility date, Durable Objects, admin routes and cron", () => {
-    expect(standard.DEFAULT_RUNTIME.compatibilityDate).toBe(cfg.COMPATIBILITY_DATE);
+  it("Durable Objects, admin routes and cron", () => {
     expect(standard.DURABLE_OBJECTS.map((d) => [d.className, d.migration])).toEqual([
       [cfg.SCHEDULER_CLOCK_CLASS, cfg.SCHEDULER_CLOCK_MIGRATION],
       [cfg.BUILD_ROOMS_CLASS, cfg.BUILD_ROOMS_MIGRATION],
