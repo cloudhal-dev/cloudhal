@@ -3,13 +3,14 @@
  * every check and every target read `importSite` does, in its order, with the writes held apart.
  * `importSite` applies them only once all checks passed, so a refused bundle (a bootstrap
  * conflict, missing media, a taken host, an id another site holds, a node body that is not the
- * node its snapshot ref names, a malformed takedown, the 1000-statement limit) leaves the target
- * as it was. The media ledger is planned here too (`sync-ledger.ts`), from verified bodies only.
- * `cloudhal import` plans with `report: true` before it copies any media, and prints the plan for
+ * node its snapshot ref names, a malformed takedown, more nodes than an import takes) leaves the
+ * target as it was. The node set's statements and their guard are `sync-nodes.ts` (#928). The
+ * media ledger is planned here too (`sync-ledger.ts`), from verified bodies only. `cloudhal
+ * import` plans with `report: true` before it copies any media, and prints the plan for
  * `--dry-run`. Worker-safe.
  */
 import type { NodeRef, Site } from "@cloudhal/core-contracts";
-import type { SqlStatement } from "@cloudhal/storage";
+import { SQL_LIMITS, type SqlStatement } from "@cloudhal/storage";
 import { mediaBlobKey } from "./assets.ts";
 import type { GateSupport } from "./availability.ts";
 import { InvariantError } from "./errors.ts";
@@ -47,6 +48,16 @@ import {
 import { importHistoryStatements } from "./sync-history.ts";
 import { foldedPointer, importSnapshotStatements } from "./sync-import-trees.ts";
 import { planLedger } from "./sync-ledger.ts";
+import {
+  assertNodeCount,
+  changedNodes,
+  guardStatements,
+  type NodeGuard,
+  type NodeState,
+  nodeGuard,
+  nodeInserts,
+  SiteChangedError,
+} from "./sync-nodes.ts";
 import { importedPointer, keepTargetSettings } from "./sync-published.ts";
 
 export interface ImportPlanOptions {
@@ -57,6 +68,8 @@ export interface ImportPlanOptions {
   history?: "source" | "target" | undefined;
   fieldTypes?: FieldTypeSupport | undefined;
   catalog?: CatalogHolder | undefined;
+  /** As `importSite`'s (`CopySiteOptions`): the target must still hold exactly these nodes. */
+  base?: readonly NodeState[] | undefined;
   /**
    * Return a bootstrap conflict (`conflict`) and missing media (`media.missing`) instead of
    * throwing them (`cloudhal import` before it copies media, and `--dry-run`). Every other
@@ -122,8 +135,13 @@ export interface ImportWrites {
   snapshots: SqlStatement[];
   /** `node_history` of the added snapshots (RFC-0059 1b-2), after them. */
   history: SqlStatement[];
-  /** One atomic batch: the project row if missing, the node set, its reference index, its hosts. */
+  /**
+   * One atomic batch: the guard over the nodes planned against, the project row if missing, the
+   * node set, its reference index, its hosts.
+   */
   batch: SqlStatement[];
+  /** The batch's guard (`runNodeBatch`); none when it writes no node. */
+  guard?: NodeGuard | undefined;
   inserted: number;
   deleted: number;
   /** The media ledger (`planLedger`), after the batch. */
@@ -319,6 +337,9 @@ async function nodeChanges(
   const target = await to.sql.all<NodeRow>("SELECT * FROM nodes WHERE site_id = ? ORDER BY id", [
     siteId,
   ]);
+  // The nodes the caller read before it planned (`base`): what changed since is not overwritten.
+  const moved = options.base ? changedNodes(options.base, target) : [];
+  if (moved.length > 0) throw new SiteChangedError(siteId, moved);
   // A push keeps the deployment's publish pointer once it has one (`published: "target"`).
   // `history` is a person's setting (RFC-0059 §4.4): only a pull takes the bundle's.
   const rows = await keepTargetSettings(bundle.nodes, target, siteId, {
@@ -358,7 +379,10 @@ function publishedOf(changes: NodeChanges, siteId: string): string | undefined {
   return row && (JSON.parse(row.body) as Site).publishedSnapshotId;
 }
 
-/** The atomic batch (D1 takes at most 1000 statements; AGENTS.md rule 4). */
+/**
+ * The atomic batch (AGENTS.md rule 4). One that writes the node set starts with the guard over the
+ * nodes the plan read (`sync-nodes.ts`); one that does not has nothing to overwrite (#196).
+ */
 function nodeBatch(
   bundle: SiteBundleV1,
   siteRow: NodeRow,
@@ -367,41 +391,37 @@ function nodeBatch(
     project: SqlStatement | undefined;
     hosts: readonly SiteHost[];
     lists: readonly SqlStatement[];
+    at: string;
   },
-): Pick<ImportWrites, "batch" | "inserted" | "deleted"> {
+): Pick<ImportWrites, "batch" | "guard" | "inserted" | "deleted"> {
   const { siteId } = bundle;
-  const batch: SqlStatement[] = extra.project ? [extra.project] : [];
-  let inserted = 0;
-  let deleted = 0;
-  if (!changes.unchanged && !changes.conflict) {
-    batch.push({ sql: "DELETE FROM nodes WHERE site_id = ?", params: [siteId] });
-    deleted = changes.target.length;
-    for (const n of changes.rows) {
-      // RFC-0045 §2.1: bodies are stored canonically, as store writes are, so the definitions
-      // and collections anchors compare equal text (the hash is over canonical JSON already).
-      const body = canonicalJson(JSON.parse(n.body));
-      batch.push({
-        sql: "INSERT INTO nodes (id, site_id, kind, key, rev, hash, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        params: [n.id, n.site_id, n.kind, n.key, n.rev, n.hash, body, n.created_at, n.updated_at],
-      });
-      inserted++;
-    }
-    batch.push(...extra.lists);
-    batch.push(...importedPointer(siteId, changes.rows));
+  const project = extra.project ? [extra.project] : [];
+  const written = changes.rows.find((n) => n.kind === "site" && n.id === siteId) ?? siteRow;
+  const hosts = hostStatements(extra.hosts, { siteId, hash: written.hash });
+  if (changes.unchanged || changes.conflict)
+    return { batch: [...project, ...hosts], inserted: 0, deleted: 0 };
+  const guard = nodeGuard(siteId, changes.target);
+  const batch: SqlStatement[] = [
+    ...guardStatements(guard, extra.at),
+    ...project,
+    { sql: "DELETE FROM nodes WHERE site_id = ?", params: [siteId] },
+    ...nodeInserts(changes.rows),
+    ...extra.lists,
+    ...importedPointer(siteId, changes.rows),
     // The derived reference index follows the node set in the same batch (RFC-0004 §4.4), and
     // only then: beside an unchanged node set its plan-time rows could replace a concurrent
     // write's fresher ones (#196). Its chunked `INSERT`s count against the cap below.
-    batch.push(...refsRebuild(siteId, changes.rows));
+    ...refsRebuild(siteId, changes.rows),
     // RFC-0045 §2.4: `entry_refs` likewise, under exactly the same condition (R10).
-    batch.push(...entryRefsRebuild(siteId, changes.rows));
-  }
-  const written = changes.rows.find((n) => n.kind === "site" && n.id === siteId) ?? siteRow;
-  batch.push(...hostStatements(extra.hosts, { siteId, hash: written.hash }));
-  if (batch.length > 1000)
+    ...entryRefsRebuild(siteId, changes.rows),
+    ...hosts,
+  ];
+  // Within the node limit this takes about 1 GB of nodes, or some 800,000 references.
+  if (batch.length > SQL_LIMITS.maxBatchStatements)
     throw new Error(
-      `site ${siteId} has too many nodes (${bundle.nodes.length}) for one atomic copy`,
+      `site ${siteId} is too large for one atomic import: its ${bundle.nodes.length} nodes and their references take ${batch.length} statements, and one batch takes at most ${SQL_LIMITS.maxBatchStatements}`,
     );
-  return { batch, inserted, deleted };
+  return { batch, guard, inserted: changes.rows.length, deleted: changes.target.length };
 }
 
 /** The bundle's takedowns against the target's blob store and ledger. */
@@ -425,6 +445,7 @@ export async function prepareImport(
   options: ImportPlanOptions,
 ): Promise<{ plan: ImportPlan; writes: ImportWrites }> {
   const mode = options.mode ?? "bootstrap";
+  assertNodeCount(input.siteId, input.nodes);
   // RFC-0059 §5.3: an `@2` bundle is read as the `@1` it names, so every check sees one shape.
   const bundle = await bundleAsV1(input);
   const { siteId } = bundle;
@@ -465,8 +486,9 @@ export async function prepareImport(
   const folded = await foldedPointer(to, bundle, publishedOf(changes, siteId));
   const snapshotWrites = await importSnapshotStatements(to, bundle, added, folded);
   // RFC-0042 §4: the list values start over with the node set (rebuilt after the batch).
-  const lists = await importListStatements(siteId, changes.rows, new Date().toISOString());
-  const nodes = nodeBatch(bundle, siteRow, changes, { project, hosts, lists });
+  const at = new Date().toISOString();
+  const lists = await importListStatements(siteId, changes.rows, at);
+  const nodes = nodeBatch(bundle, siteRow, changes, { project, hosts, lists, at });
   const ledger = planLedger(bundle);
   const takedowns = (bundle.purged ?? []).map((p) => mediaBlobKey(siteId, p.sha256));
   const plan: ImportPlan = {

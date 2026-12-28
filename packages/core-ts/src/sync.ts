@@ -47,6 +47,7 @@ import {
   storedTrees,
   treeSnapshotRows,
 } from "./sync-export-trees.ts";
+import { runNodeBatch } from "./sync-nodes.ts";
 import { prepareImport } from "./sync-plan.ts";
 import { blobMedia, siteTakedowns } from "./sync-restore.ts";
 
@@ -60,6 +61,7 @@ export {
   treeRecordHashes,
 } from "./sync-bundle-trees.ts";
 export { bundleAsV1 } from "./sync-bundle-v1.ts";
+export { MAX_IMPORT_NODES, type NodeState, SiteChangedError } from "./sync-nodes.ts";
 export { type ImportPlan, type ImportPlanOptions, planImport } from "./sync-plan.ts";
 export { restoreBundle } from "./sync-restore.ts";
 
@@ -218,7 +220,9 @@ export async function copyMediaBlobs(
  * writes nothing; then node bodies and snapshots land, then the project row and the node set in
  * one atomic batch, then the media ledger, all planned. Only a storage failure can stop it
  * between those writes; the next import of the bundle completes it. Refuses to overwrite diverged
- * nodes unless `mode: "replace"`.
+ * nodes unless `mode: "replace"`, and in any mode to overwrite a node that changed after the plan
+ * read it (`SiteChangedError`, 409 `site_changed`): the site's nodes, hosts, references and project
+ * row are then as they were, and only bodies and history snapshots were added.
  */
 export async function importSite(
   to: StoragePair,
@@ -245,7 +249,10 @@ export async function importSite(
   await runBatches(to.sql, writes.snapshots);
   await runBatches(to.sql, writes.history);
   // 3. The project row (if missing), the node set, its reference index and hostnames: one batch.
-  if (writes.batch.length > 0) await to.sql.batch(writes.batch).catch(gcConflict(plan.siteId)); // its pointer guard, #677
+  // Its first guard refuses a site that changed since the plan (`SiteChangedError`, #928), its
+  // pointer guard a published snapshot folded since (#677).
+  if (writes.batch.length > 0)
+    await runNodeBatch(to.sql, writes.batch, writes.guard).catch(gcConflict(plan.siteId));
   // 4. The media ledger; taken-down bytes never survive a copy.
   await runBatches(to.sql, writes.ledger);
   for (const key of writes.takedowns) await to.blobs.delete(key);

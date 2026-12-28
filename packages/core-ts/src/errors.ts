@@ -314,7 +314,10 @@ export type InvariantCode =
   | "missing_scope"
   // ── RFC-0059 §4.4 (the squash) ──
   /** The snapshot was folded into `details.squashedInto` and has no node list any more (409). */
-  | "snapshot_squashed";
+  | "snapshot_squashed"
+  // ── RFC-0063 §1 (site imports) ──
+  /** The site's nodes changed between an import's plan and its write; none was overwritten (409). */
+  | "site_changed";
 
 export class InvariantError extends Error {
   override readonly name = "InvariantError";

@@ -40,7 +40,8 @@ const MAX_MEDIA_PUT = 100 * 1024 * 1024;
 /**
  * Refusals a push answers with their own code and details instead of 400 bad_request (RFC-0008:
  * 409 gates_unsupported, 400 invalid_availability; RFC-0045: 409 fields_unsupported and, Amended
- * in 8, 409 reference_listings_unsupported, each with its issues).
+ * in 8, 409 reference_listings_unsupported, each with its issues; RFC-0063 §1: 409 site_changed,
+ * with the nodes edited while the push was applied).
  */
 const KEPT_CODES: ReadonlySet<string> = new Set([
   "gates_unsupported",
@@ -48,6 +49,7 @@ const KEPT_CODES: ReadonlySet<string> = new Set([
   "fields_unsupported",
   "reference_listings_unsupported",
   "catalog_unsupported",
+  "site_changed",
 ]);
 
 export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {

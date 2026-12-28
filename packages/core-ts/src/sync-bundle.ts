@@ -56,6 +56,12 @@ export interface CopySiteOptions {
    * know are kept and reported (`unknownBlocks`). Without it: catalog 1.0 and the built-ins.
    */
   catalog?: CatalogHolder | undefined;
+  /**
+   * Every node of the target's site as the caller read them (the `before` snapshot `cloudhal
+   * import --replace` takes, say): the import is refused (`site_changed`) when they differ from
+   * what it finds. Without it, only changes after its own plan are refused.
+   */
+  base?: readonly { id: string; rev: number; hash: string }[] | undefined;
 }
 
 export interface CopySiteResult {
