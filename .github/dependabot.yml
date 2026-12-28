@@ -14,6 +14,10 @@ updates:
     ignore:
       # Generators are pinned exactly; bump them deliberately with a regen + ADR note.
       - dependency-name: json-schema-to-typescript
+      # better-auth pins better-call exactly, and Dependabot always proposes the newest: a second
+      # copy splits @better-auth/core's types (#877). Move it by hand to what better-auth pins;
+      # @cloudhal/api's better-auth-pins test fails until it matches.
+      - dependency-name: better-call
   - package-ecosystem: cargo
     directory: /
     schedule: { interval: weekly }
