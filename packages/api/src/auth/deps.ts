@@ -70,8 +70,6 @@ export function authDeps(options: AuthOptions) {
       listSessions(userId: string): Promise<{ id: string; token: string }[]>;
       deleteSession(token: string): Promise<void>;
       findCredentialAccount(userId: string): Promise<{ password?: string | null } | null>;
-      updatePassword(userId: string, hash: string): Promise<void>;
-      createAccount(input: Record<string, unknown>): Promise<unknown>;
       findUserByEmail(
         email: string,
       ): Promise<{ user: { id: string; name: string; email: string } } | null>;

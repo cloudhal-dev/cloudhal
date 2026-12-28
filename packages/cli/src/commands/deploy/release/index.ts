@@ -36,6 +36,7 @@ import { readProjectConfig } from "../../../config.ts";
 import { readAgentUploads } from "../../../config-media.ts";
 import { deploySecrets, finishDeploy } from "../finish.ts";
 import type { DeployOptions, DeployResult } from "../options.ts";
+import { passwordlessGuard } from "../passwordless-guard.ts";
 import {
   analyticsAndComments,
   deploySettings,
@@ -198,16 +199,14 @@ export async function deployRelease(options: DeployOptions): Promise<DeployResul
   const { withIds, databaseCreated } = await provision(ctx);
   const secrets = await deploySecrets(ctx);
   const previous = ctx.previous;
-  if (!options.dryRun && previous?.adminUrl)
-    await downgradeGuard(
-      options,
-      {
-        adminUrl: previous.adminUrl,
-        token: secrets.known.CLOUDHAL_DEPLOY_TOKEN as string,
-        localLevel: manifest.levels.schedules,
-      },
-      ctx.log,
-    );
+  if (!options.dryRun && previous?.adminUrl) {
+    const target = {
+      adminUrl: previous.adminUrl,
+      token: secrets.known.CLOUDHAL_DEPLOY_TOKEN as string,
+    };
+    await downgradeGuard(options, { ...target, localLevel: manifest.levels.schedules }, ctx.log);
+    await passwordlessGuard(ctx, target); // RFC-0060 P7
+  }
   const settings = await deploySettings(ctx);
   const { plan, schedules, observability } = settings;
   const siteConfig = await siteConfigFor(ctx, { withIds, analytics, comments, observability });

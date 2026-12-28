@@ -5,6 +5,7 @@
  * is. Offline; it never enters `.cloudhal/` or build output (`scanProject`).
  */
 
+import type { PasswordlessAnswer } from "../selfhost/passwordless.ts";
 import { indexedContents, type ManifestRead, readManifest, scanProject } from "./project-scan.ts";
 import { compareVersionText } from "./semver-range.ts";
 import { platformReleases } from "./site-css.ts";
@@ -39,6 +40,11 @@ export interface DoctorContext {
   readonly behind: boolean;
   /** Every platform file present, sorted by path. */
   readonly platform: readonly PlatformFile[];
+  /** RFC-0060 P7: the passkey switch here and, with `--remote`, what the deployment answered. */
+  readonly accounts?: {
+    readonly passkeysOff: boolean;
+    readonly deployment: PasswordlessAnswer | undefined;
+  };
 }
 
 export async function doctorContext(

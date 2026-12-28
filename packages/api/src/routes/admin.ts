@@ -15,6 +15,9 @@
  *   routed becomes the site's primary hostname (used for preview links); others stay secondary
  * - `POST /api/admin/owner` ← {email} → {from, to, name, email} — `cloudhal owner transfer`: the
  *   member with this email becomes the Owner (404 `not_found` when no such member)
+ * - `GET  /api/admin/accounts/passwordless[?rpId=<host>][&mail=0|1]` → {accounts, lockedOut,
+ *   ownerAtRisk, rpId}: how many members have no password, and how many a change of settings locks
+ *   out (RFC-0060 P7); counts only, see `admin/accounts.ts`
  * - `GET|HEAD /api/admin/sites/:siteId/media/:sha256` → the content's bytes (RFC-0004 §4.7)
  * - `PUT  /api/admin/sites/:siteId/media/:sha256` ← raw bytes, verified against the SHA-256 before
  *   anything is stored; bundles refuse to import until the media they list are here
@@ -71,6 +74,7 @@
 import { Hono } from "hono";
 import type { Env } from "../context.ts";
 import { fieldOperationHandlers } from "../field-operations.ts";
+import { accountsAdminRoutes } from "./admin/accounts.ts";
 import { aiAdminRoutes } from "./admin/ai.ts";
 import { analyticsAdminRoutes } from "./admin/analytics.ts";
 import { blocksAdminRoutes } from "./admin/blocks.ts";
@@ -100,6 +104,7 @@ export function adminRoutes(deployToken: string, deps: AdminDeps): Hono<Env> {
       })
       // Mounted after the token check, so every area needs the deployment token.
       .route("/", ownerAdminRoutes())
+      .route("/", accountsAdminRoutes(deps))
       .route("/", analyticsAdminRoutes())
       .route("/", commentsAdminRoutes())
       .route("/", schedulesAdminRoutes(deps))

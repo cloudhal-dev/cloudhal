@@ -82,6 +82,12 @@ export interface AuthOptions {
    * work). Each runtime derives it from configuration or its platform's routing, never a header.
    */
   readonly passkeys?: PasskeySettings | undefined;
+  /**
+   * RFC-0060 P7: the host passkeys belong to on this deployment, for a request to another of its
+   * hosts, where `passkeys` is unset (`workers.dev` beside a custom Studio domain). What is said
+   * about accounts without a password is about this host. Default: `passkeys.rpID`.
+   */
+  readonly passkeyHost?: string | undefined;
   /** Requests one API key may make per window (default 600 per minute); see `resolvePrincipal`. */
   readonly agentKeyRateLimit?: { readonly windowMs: number; readonly max: number };
 }
@@ -278,9 +284,13 @@ export interface StaffService {
   readonly maxPasswordLength: number;
   /** The signed-in user of a request, if any (no membership check). */
   sessionUserId(headers: Headers): Promise<string | undefined>;
+  /** The request's session id, read from the database: none once the session was revoked. */
+  liveSessionId(headers: Headers): Promise<string | undefined>;
   userByEmail(email: string): Promise<{ id: string; name: string; email: string } | undefined>;
-  /** Checks a user's password the way sign-in does. */
+  /** Checks a user's password the way sign-in does, in the same time when there is none. */
   verifyPassword(userId: string, password: string): Promise<boolean>;
+  /** The hash sign-in checks a password against (`StaffStore.completeInvite`). */
+  hashPassword(password: string): Promise<string>;
   /** Creates an account server-side (admin plugin `createUser`): sign-up stays closed. */
   createUser(input: {
     email: string;
@@ -297,7 +307,15 @@ export interface StaffService {
    * replaced. False when there is no such session (another user's, the current one, gone).
    */
   revokeOtherSession(headers: Headers, sessionId: string): Promise<boolean>;
-  setPassword(userId: string, password: string): Promise<void>;
+  /**
+   * Sets a password, whether or not the account has one. `endSessions` signs the person out
+   * everywhere in the same batch, so no session of before can turn the new password off again.
+   */
+  setPassword(
+    userId: string,
+    password: string,
+    options?: { readonly endSessions?: boolean },
+  ): Promise<void>;
   /** Rewrites a person's keys for their new role (scopes, mode, elevation). */
   narrowKeys(userId: string, role: Role): Promise<KeyNarrowing[]>;
 }

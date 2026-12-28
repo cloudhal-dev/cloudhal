@@ -8,8 +8,16 @@
  * Worker-safe: no Node imports.
  */
 import { isRole, type Role } from "@cloudhal/agent-runtime";
-import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
+import type { SqlDriver, SqlStatement, SqlValue } from "@cloudhal/storage";
 import { providerRevocation } from "./auth/grants.ts";
+import {
+  deletePasskeys,
+  endSessions,
+  guarded,
+  hasPassword,
+  ownerKeepsWayBack,
+  writePassword,
+} from "./auth/way-back.ts";
 import { countHit, pruneCounters, randomPrune } from "./rate-limits.ts";
 import {
   allSiteRoles,
@@ -189,14 +197,18 @@ export class StaffStore {
     return (await this.join(userId, fallback)) ? fallback : (await this.member(userId))?.role;
   }
 
-  /** Changes a role, guarded on the role the caller saw (a concurrent change voids it). */
-  async setRole(userId: string, from: Role, to: Role): Promise<boolean> {
+  /**
+   * Changes a role, guarded on the role the caller saw (a concurrent change voids it), and on the
+   * Owner's way back when an Administrator is demoted (`ownerNeeds`; `mail`: there is a sender).
+   */
+  async setRole(userId: string, from: Role, to: Role, mail = false): Promise<boolean> {
     if (from === "owner" || to === "owner") return false;
+    const change: SqlStatement = {
+      sql: `UPDATE "member" SET "role" = ? WHERE "organizationId" = ? AND "userId" = ? AND "role" = ?`,
+      params: [to, DEPLOYMENT_ORG, userId, from],
+    };
     const [r] = await this.#sql.batch([
-      {
-        sql: `UPDATE "member" SET "role" = ? WHERE "organizationId" = ? AND "userId" = ? AND "role" = ?`,
-        params: [to, DEPLOYMENT_ORG, userId, from],
-      },
+      from === "administrator" ? guarded(change, ownerKeepsWayBack(userId, mail)) : change,
       // An Administrator works on every site: their site rows go with the promotion.
       ...(to === "administrator"
         ? [{ sql: "DELETE FROM site_members WHERE user_id = ?", params: [userId] }]
@@ -210,18 +222,32 @@ export class StaffStore {
     await this.#sql.batch(replaceSiteRoles(userId, sites, this.#stamp()));
   }
 
-  /** Deletes a membership (never the Owner's). */
-  async remove(userId: string): Promise<boolean> {
+  /**
+   * RFC-0060 invariant 8: the Owner has no password, there is no mail sender, and `userId` is the
+   * only Administrator `cloudhal owner transfer` could promote, so they must stay one.
+   */
+  async ownerNeeds(userId: string, mail: boolean): Promise<boolean> {
+    const keeps = ownerKeepsWayBack(userId, mail);
+    const r = await this.#sql.get<{ needed: number }>(
+      `SELECT ("role" = 'administrator' AND NOT ${keeps.sql}) AS needed FROM "member" WHERE "organizationId" = ? AND "userId" = ?`,
+      [...keeps.params, DEPLOYMENT_ORG, userId],
+    );
+    return Boolean(r?.needed);
+  }
+
+  /** Deletes a membership (never the Owner's, nor the Administrator the Owner needs). */
+  async remove(userId: string, mail = false): Promise<boolean> {
     const gone = ` AND NOT EXISTS (SELECT 1 FROM "member" WHERE "organizationId" = ? AND "userId" = ?)`;
     const unlessMember = (s: SqlStatement): SqlStatement => ({
       sql: `${s.sql}${gone}`,
       params: [...(s.params ?? []), DEPLOYMENT_ORG, userId],
     });
     const at = this.#stamp();
+    const keeps = ownerKeepsWayBack(userId, mail);
     const [r] = await this.#sql.batch([
       {
-        sql: `DELETE FROM "member" WHERE "organizationId" = ? AND "userId" = ? AND "role" <> 'owner'`,
-        params: [DEPLOYMENT_ORG, userId],
+        sql: `DELETE FROM "member" WHERE "organizationId" = ? AND "userId" = ? AND "role" <> 'owner' AND ("role" <> 'administrator' OR ${keeps.sql})`,
+        params: [DEPLOYMENT_ORG, userId, ...keeps.params],
       },
       unlessMember({ sql: "DELETE FROM site_members WHERE user_id = ?", params: [userId] }),
       // RFC-0044: their OAuth connections end in the same batch (grants, the provider's consent,
@@ -232,7 +258,7 @@ export class StaffStore {
       }),
       ...providerRevocation(userId, undefined, at).map(unlessMember),
       // RFC-0060 invariant 7: their passkeys go with the membership.
-      unlessMember({ sql: `DELETE FROM "passkey" WHERE "userId" = ?`, params: [userId] }),
+      unlessMember(deletePasskeys(userId)),
     ]);
     return r?.changes === 1;
   }
@@ -442,8 +468,23 @@ export class StaffStore {
   /**
    * Binds an accepted invite to its account and inserts the membership, guarded on the invite
    * being accepted by exactly this user (one batch).
+   *
+   * `passwordHash` (RFC-0060 P6) is the password an account without one gets from the invite. It is
+   * refused with the whole batch when the account has a password by now, and what passkeys and
+   * sessions the account still had end with it, so nobody else keeps a way in.
    */
-  async completeInvite(invite: InviteRow, userId: string): Promise<boolean> {
+  async completeInvite(invite: InviteRow, userId: string, passwordHash?: string): Promise<boolean> {
+    const at = this.#stamp();
+    const password = hasPassword(userId);
+    const restore =
+      passwordHash === undefined
+        ? []
+        : [
+            this.#assert(`NOT ${password.sql}`, [...password.params]),
+            ...writePassword({ userId, hash: passwordHash, rowId: newRowId(), at }),
+            deletePasskeys(userId),
+            endSessions(userId),
+          ];
     try {
       const [bind, insert] = await this.#sql.batch([
         {
@@ -463,6 +504,16 @@ export class StaffStore {
             invite.role,
           ],
         },
+        // As claimed: the invite is this user's and so is the membership, or nothing is written.
+        ...(restore.length > 0
+          ? [
+              this.#assert(
+                `EXISTS (SELECT 1 FROM "invitation" i JOIN "member" m ON m."userId" = i."acceptedUserId" WHERE i."id" = ? AND i."acceptedUserId" = ?)`,
+                [invite.id, userId],
+              ),
+              ...restore,
+            ]
+          : []),
         ...inviteSiteRoles(invite.id, userId, invite.sites ?? {}, this.#stamp()),
       ]);
       return bind?.changes === 1 && insert?.changes === 1;
@@ -569,7 +620,7 @@ export class StaffStore {
   }
 
   /** A batch statement that fails (rolling the batch back) unless `condition` holds. */
-  #assert(condition: string, params: (string | number)[]) {
+  #assert(condition: string, params: SqlValue[]) {
     return {
       sql: `INSERT INTO op_guards (op_id, seq, ok, created_at) SELECT ?, 0, CASE WHEN ${condition} THEN 1 END, ?`,
       params: [`members_${newRowId()}`, ...params, this.#stamp()],

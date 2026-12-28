@@ -1,6 +1,8 @@
 /**
- * `cloudhal doctor [--json] [--fix]` (RFC-0049 §6): checks a site project against the release it
- * came from, with stable codes, and exits 1 only on an error. Offline; it never reads `.cloudhal/`.
+ * `cloudhal doctor [--json] [--fix] [--remote]` (RFC-0049 §6): checks a site project against the release it
+ * came from, with stable codes, and exits 1 only on an error. Offline, and it never reads
+ * `.cloudhal/`, unless `--remote` asks the deployment how many members have no password (RFC-0060
+ * P7), with the deployment token of `.cloudhal/deploy/`.
  * `--fix` writes only what §6 allows (`project-guide/doctor-fix.ts`), then checks again: the
  * findings are what is left.
  *
@@ -19,6 +21,7 @@
  * | `origin_trial_expired` | warn | a `cloudhal.json` `agents.originTrialToken` is past its expiry, read from the token (RFC-0056 §5) |
  * | `origin_trial_unreadable` | warn | such a token is not a string or not in Chrome's token format |
  * | `origin_trial_origin` | warn | such a token is for another host than its map key, or than `domains.site` |
+ * | `passwordless_accounts` | warn / info | `CLOUDHAL_PASSKEYS=off` in this environment; with `--remote`, members without a password: warn when settings lock them out or leave the Owner no way back, else info (RFC-0060 P7) |
  *
  * `--json` prints one object with these keys, always all of them:
  *
@@ -36,7 +39,7 @@
  *     "code": "platform_edited",
  *     "level": "error" | "warn" | "info",
  *     "message": "…",
- *     "paths": ["src/pages/[...path].astro"],       // sorted; [] for toolchain_skew; src/blocks.ts for block_name_shadows_primitive;
+ *     "paths": ["src/pages/[...path].astro"],       // sorted; [] for toolchain_skew and passwordless_accounts; src/blocks.ts for block_name_shadows_primitive;
  *                                                   // the component files (override_missing_slots) or stylesheets (legacy_markup_selectors);
  *                                                   // cloudhal.json for the origin_trial_* codes
  *     "hooks": [{ "path": "…", "hook": "…" }],       // platform_edited only, sorted by path
@@ -54,6 +57,7 @@ import { cliVersion } from "../assets.ts";
 import { type DoctorFinding, runChecks } from "../project-guide/doctor-checks.ts";
 import { type DoctorContext, doctorContext } from "../project-guide/doctor-context.ts";
 import { fixProject } from "../project-guide/doctor-fix.ts";
+import { askPasswordless, type OperatorTarget } from "../selfhost/passwordless.ts";
 
 export interface DoctorReport {
   readonly schemaVersion: 1;
@@ -74,6 +78,10 @@ export interface DoctorOptions {
   readonly fix?: boolean;
   /** This CLI's version (tests); read from its package.json otherwise. */
   readonly cliVersion?: string;
+  /** `--remote`: the deployment to ask (`sync.ts`'s `deployment`); without it nothing is asked. */
+  readonly remote?: () => Promise<OperatorTarget>;
+  /** Default `process.env`; only `CLOUDHAL_PASSKEYS` is read. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
 export async function doctor(options: DoctorOptions): Promise<DoctorReport> {
@@ -82,7 +90,12 @@ export async function doctor(options: DoctorOptions): Promise<DoctorReport> {
     ? await fixProject(await doctorContext(options.projectDir, version))
     : { fixed: [], manual: [] };
   const ctx = await doctorContext(options.projectDir, version);
-  const findings = await runChecks(ctx);
+  const env = options.env ?? process.env;
+  const accounts = {
+    passkeysOff: env.CLOUDHAL_PASSKEYS?.trim().toLowerCase() === "off",
+    deployment: options.remote ? await askPasswordless(await options.remote()) : undefined,
+  };
+  const findings = await runChecks({ ...ctx, accounts });
   return {
     schemaVersion: 1,
     cli: { version },

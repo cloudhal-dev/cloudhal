@@ -31,6 +31,7 @@ import { loadBlockRegistry, loadThemeDesign, loadThemeSettings } from "../blocks
 import { readProjectConfig } from "../config.ts";
 import { readAgentUploads } from "../config-media.ts";
 import { localRender } from "../render-chrome.ts";
+import { passwordlessWarnings } from "../selfhost/passwordless.ts";
 import { localAnalytics, startLocalRollups } from "./analytics.ts";
 import { localComments } from "./comments-local.ts";
 import { localForms } from "./forms-local.ts";
@@ -266,7 +267,7 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
     ...(firstOwner
       ? { setup: { url: `${url}login#setup=${firstOwner.token}`, tokenSource: firstOwner.source } }
       : {}),
-    warnings: warning ? [warning] : [],
+    warnings: [...(warning ? [warning] : []), ...(await passwordlessAtStart(deps))],
     ...siteBuildHandle(siteBuild),
     stop: async () => {
       await localFile?.remove();
@@ -281,6 +282,19 @@ export async function studio(options: StudioOptions): Promise<StudioHandle> {
       });
     },
   };
+}
+
+/** RFC-0060 P7: members without a password whom Studio's address or `CLOUDHAL_PASSKEYS` locks out. */
+async function passwordlessAtStart({
+  passkeys,
+  mail,
+}: Parameters<typeof createApi>[0]): Promise<string[]> {
+  if (!passkeys) return [];
+  const why = passkeys.settings
+    ? `because their passkeys belong to another host than ${passkeys.settings.rpID}`
+    : "because passkeys are off here (CLOUDHAL_PASSKEYS, or an address without them)";
+  const found = await passkeys.passwordlessSummary({ mail: Boolean(mail) });
+  return passwordlessWarnings(found, why).map((line) => line.replace(/^WARNING: /, ""));
 }
 
 /**

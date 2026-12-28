@@ -11,6 +11,7 @@
  *      and SIGINT on once, so its cluster handoff runs, and exiting with its code;
  *   5. once `/api/health` answers, create the installation's site under `CLOUDHAL_SITE_ID` unless
  *      it exists (every instance tries; the id makes it idempotent), and print the setup link.
+ *      Then warn about members without a password whom these settings lock out (RFC-0060 P7).
  *      Old snapshot bundles go by the admin Worker's retention sweep (RFC-0059 3a-C, on
  *      workerd's cron), which replaced the daily sweep of #643.
  */
@@ -21,6 +22,7 @@ import path from "node:path";
 import { guardBucket } from "./bucket-guard.ts";
 import { checkBundle } from "./bundle-check.ts";
 import { migrateAtStart } from "./migrate-command.ts";
+import { askPasswordless, passwordlessWarnings } from "./passwordless.ts";
 import {
   baseUrlNote,
   type Env,
@@ -114,6 +116,31 @@ export async function ensureFirstSite(input: FirstSiteInput): Promise<boolean> {
   return true;
 }
 
+/**
+ * RFC-0060 P7: once Studio answers, warns about members without a password whom these settings
+ * lock out (`CLOUDHAL_PASSKEYS=off`, no `CLOUDHAL_BASE_URL`, or another host in it than their
+ * passkeys were made for) and about an Owner no mail or Administrator could let back in.
+ */
+export async function warnPasswordless(
+  input: Pick<FirstSiteInput, "settings" | "deployToken" | "fetch" | "log">,
+): Promise<void> {
+  const { settings: s, log } = input;
+  const answer = await askPasswordless({
+    adminUrl: `http://127.0.0.1:${s.ports.studio}`,
+    token: input.deployToken,
+    fetch: input.fetch ?? fetch,
+  }).catch((e: Error) => {
+    log(`selfhost: could not check for members without a password (${e.message})`);
+    return undefined;
+  });
+  if (!answer) return;
+  const why =
+    answer.rpId === null
+      ? "because passkeys are off (CLOUDHAL_PASSKEYS, or no CLOUDHAL_BASE_URL)"
+      : `because their passkeys belong to another host than CLOUDHAL_BASE_URL's, ${answer.rpId}`;
+  for (const line of passwordlessWarnings(answer, why)) log(`selfhost: ${line}`);
+}
+
 export interface StartOptions {
   readonly bundleDir: string;
   /** Where the config is written (default `/tmp/cloudhal`). */
@@ -161,11 +188,10 @@ export async function startSelfhost(o: StartOptions): Promise<number> {
   };
   process.on("SIGTERM", forward("SIGTERM"));
   process.on("SIGINT", forward("SIGINT"));
-  ensureFirstSite({
-    settings,
-    deployToken: env.CLOUDHAL_DEPLOY_TOKEN as string,
-    log,
-  }).catch((e: Error) => log(e.message));
+  const studio = { settings, deployToken: env.CLOUDHAL_DEPLOY_TOKEN as string, log };
+  ensureFirstSite(studio)
+    .then((created) => (created ? undefined : warnPasswordless(studio)))
+    .catch((e: Error) => log(e.message));
   return new Promise((resolve) => {
     child.on("error", (e) => {
       log(`selfhost: cannot start workerd (${e.message})`);

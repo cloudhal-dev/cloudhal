@@ -23,6 +23,7 @@ import { mountMcp } from "./mcp-mount.ts";
 import { fencedOauthPath, mountClientRegistration, mountOauthServer } from "./oauth-server.ts";
 import { PLAYGROUND_PRINCIPAL, playgroundGuard } from "./playground.ts";
 import { previewMediaSigner } from "./preview-media.ts";
+import { accountPasswordRoutes } from "./routes/account-password.ts";
 import { activity, deploymentActivity } from "./routes/activity.ts";
 import { type AdminProblem, mountAdmin } from "./routes/admin-mount.ts";
 import { agentKeys } from "./routes/agent-keys.ts";
@@ -256,7 +257,7 @@ export function createApi(deps: ApiDeps) {
   app.route(
     "/api",
     instanceRoutes(
-      async () => ({
+      async (c) => ({
         signUp: deps.signUp ?? "unknown",
         features: {
           agentKeys: Boolean(deps.agentKeys),
@@ -288,6 +289,7 @@ export function createApi(deps: ApiDeps) {
         roles: rolesInfo(),
         invites: invitesInfo(Boolean(deps.mail)),
         passwordReset: deps.staff && deps.mail ? ["admin", "email"] : ["admin"],
+        ...(await passwordlessInfo(c, deps)),
       }),
       deps.mcp?.skills ?? [],
     ),
@@ -329,6 +331,16 @@ function mountOptionalAreas(app: Hono<Env>, deps: ApiDeps, schedules: boolean): 
   }
 }
 
+/** RFC-0060 P7: the accounts without a password, only for people who manage members. */
+async function passwordlessInfo(c: Context<Env>, deps: ApiDeps) {
+  const principal = c.get("principal");
+  const manages = principal?.actor.kind === "human" && holds(principal.scopes, "members:manage");
+  if (!manages || !deps.staff || !deps.passkeys || deps.playground) return {};
+  return {
+    passwordless: await deps.passkeys.passwordlessSummary({ mail: Boolean(deps.mail) }),
+  };
+}
+
 /**
  * RFC-0044: whether remote MCP clients connect by URL (OAuth), and how: the `/mcp` resource they
  * are given and which registrations work here (Studio's "Connect by URL" notes, §11).
@@ -352,8 +364,9 @@ function mountStaffRoutes(app: Hono<Env>, deps: ApiDeps, trusted: ReadonlySet<st
   if (deps.passkeys) {
     app.route("/api/account/passkeys", accountPasskeyRoutes(deps.passkeys));
     app.route("/api/account", stepUpRoutes(deps.passkeys)); // §8: Confirm with passkey
+    app.route("/api/account", accountPasswordRoutes(deps.passkeys)); // phase 5, P1
   }
-  app.route("/api/invites", inviteRoutes(links));
+  app.route("/api/invites", inviteRoutes({ ...links, passkeys: deps.passkeys }));
   app.route("/api/password-reset", passwordResetRoutes(links));
 }
 

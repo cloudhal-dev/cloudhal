@@ -70,6 +70,7 @@ export async function finishDeploy(
     ...(siteUrl ? { siteUrl } : {}),
     deployedAt: new Date().toISOString(),
     ...(cfg.domains?.site ? { siteDomain: cfg.domains.site } : {}),
+    ...(cfg.domains?.studio ? { studioDomain: cfg.domains.studio } : {}),
     analytics: analytics ? "on" : "off",
     comments: comments.available ? "on" : "off",
     ...(jurisdiction ? { jurisdiction } : {}),

@@ -9,6 +9,18 @@ import { passkey } from "@better-auth/passkey";
 import type { SqlDriver } from "@cloudhal/storage";
 import type { BetterAuthPlugin } from "better-auth";
 import { lastLoginMethod } from "better-auth/plugins";
+import {
+  type AdministratorRemoval,
+  administratorRemoval,
+  deleteOwnPasskey,
+  hasPassword,
+  type PasswordlessSummary,
+  type PasswordRemoval,
+  type PasswordStays,
+  passwordlessMembers,
+  passwordlessSummary,
+  removePassword,
+} from "./way-back.ts";
 
 /**
  * Where passkeys work (RFC-0060 §6): the RP ID, an exact host and never a parent domain, and the
@@ -88,15 +100,42 @@ export interface PasskeyView {
 export interface PasskeyService {
   /** Set when this runtime has a usable RP ID; then the plugin is mounted. */
   readonly settings: PasskeySettings | undefined;
+  /** The host passkeys belong to here, also on a host without them; unset where they are off. */
+  readonly host: string | undefined;
   list(userId: string): Promise<PasskeyView[]>;
   count(userId: string): Promise<number>;
   get(userId: string, id: string): Promise<PasskeyView | undefined>;
   /** The renamed passkey, or `undefined` when the member has none with that id. */
   rename(userId: string, id: string, name: string): Promise<PasskeyView | undefined>;
-  /** The removed passkey, or `undefined` when the member has none with that id. */
-  remove(userId: string, id: string): Promise<PasskeyView | undefined>;
-  /** Removes every passkey of a member; the count removed. */
-  removeAll(userId: string): Promise<number>;
+  /**
+   * The removed passkey, `undefined` when the member has none with that id, or `last_way_in` when
+   * it is the last one that works here for an account without a password (invariant 8).
+   */
+  remove(userId: string, id: string): Promise<PasskeyView | "last_way_in" | undefined>;
+  /**
+   * An Administrator's removal of every passkey of a member: the count removed, and whether the
+   * account had no password, so `reset` became its link and its sessions ended (P3).
+   */
+  removeAll(
+    userId: string,
+    reset: AdministratorRemoval["reset"],
+  ): Promise<{ removed: number; resetLink: boolean }>;
+  /** Takes back a registration that ended after its session did. */
+  discard(userId: string, id: string): Promise<void>;
+  /** Phase 5: whether the account has a password sign-in accepts. */
+  hasPassword(userId: string): Promise<boolean>;
+  /** P1 A: turns the password off, or says why it stayed. Only where passkeys are on. */
+  removePassword(r: Omit<PasswordRemoval, "rpId">): Promise<PasswordStays | undefined>;
+  /** P7: members without a password, by user id, and whether a passkey of theirs works here. */
+  passwordless(): Promise<Map<string, { readonly lockedOut: boolean }>>;
+  /**
+   * P7: how many there are, and how many could not sign in with this Studio's settings, or with
+   * other ones (`rpId: null`: passkeys off).
+   */
+  passwordlessSummary(o: {
+    readonly mail: boolean;
+    readonly rpId?: string | null;
+  }): Promise<PasswordlessSummary>;
   /** After a registration: records the RP ID the passkey was made for. */
   stampCreated(userId: string, id: string): Promise<PasskeyView | undefined>;
   /** After a sign-in: records when. */
@@ -147,8 +186,10 @@ export function storedDate(v: string | number | null | undefined): Date {
 export function createPasskeyService(
   sql: SqlDriver,
   settings: PasskeySettings | undefined,
-  now: () => Date,
+  o: { readonly now: () => Date; readonly host?: string | undefined },
 ): PasskeyService {
+  const { now } = o;
+  const host = settings?.rpID ?? o.host;
   const one = async (userId: string, id: string) => {
     const r = await sql.get<PasskeyRow>(
       `SELECT ${COLUMNS} FROM "passkey" WHERE "id" = ? AND "userId" = ?`,
@@ -158,6 +199,7 @@ export function createPasskeyService(
   };
   return {
     settings,
+    host,
     async list(userId) {
       const rows = await sql.all<PasskeyRow>(
         `SELECT ${COLUMNS} FROM "passkey" WHERE "userId" = ? ORDER BY "createdAt", "id"`,
@@ -184,15 +226,34 @@ export function createPasskeyService(
     async remove(userId, id) {
       const before = await one(userId, id);
       if (!before) return undefined;
-      const r = await sql.run(`DELETE FROM "passkey" WHERE "id" = ? AND "userId" = ?`, [
-        id,
-        userId,
-      ]);
-      return r.changes === 1 ? before : undefined;
+      const s = deleteOwnPasskey(userId, id, host);
+      if ((await sql.run(s.sql, s.params)).changes === 1) return before;
+      return (await one(userId, id)) ? "last_way_in" : undefined;
     },
-    async removeAll(userId) {
-      return (await sql.run(`DELETE FROM "passkey" WHERE "userId" = ?`, [userId])).changes;
+    async removeAll(userId, reset) {
+      const done = await sql.batch(
+        administratorRemoval({ userId, reset, at: now().toISOString() }),
+      );
+      return { removed: done[3]?.changes ?? 0, resetLink: done[1]?.changes === 1 };
     },
+    async discard(userId, id) {
+      await sql.run(`DELETE FROM "passkey" WHERE "id" = ? AND "userId" = ?`, [id, userId]);
+    },
+    async hasPassword(userId) {
+      const c = hasPassword(userId);
+      const r = await sql.get<{ yes: number }>(`SELECT ${c.sql} AS yes`, c.params);
+      return Boolean(r?.yes);
+    },
+    async removePassword(r) {
+      if (!settings) return "passkeys_required";
+      return removePassword(sql, { ...r, rpId: settings.rpID });
+    },
+    passwordless: () => passwordlessMembers(sql, host),
+    passwordlessSummary: ({ mail, rpId }) =>
+      passwordlessSummary(sql, {
+        mail,
+        rpId: rpId === undefined ? host : (rpId ?? undefined),
+      }),
     async stampCreated(userId, id) {
       if (!settings) return undefined;
       await sql.run(

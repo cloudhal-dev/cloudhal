@@ -34,6 +34,8 @@ export interface DeployState {
   deployedAt?: string;
   /** The custom site domain this deploy routed, so removing it later restores workers.dev. */
   siteDomain?: string;
+  /** The custom Studio domain of this deploy, the host its passkeys belong to (RFC-0060 P7). */
+  studioDomain?: string;
   /** Whether the last deploy had analytics on (a change purges the site's cache once). */
   analytics?: "on" | "off";
   /** Whether the last deploy had reader comments available (a change purges once too). */

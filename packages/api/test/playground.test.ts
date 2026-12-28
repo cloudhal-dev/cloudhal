@@ -77,6 +77,7 @@ describe("the playground route table", () => {
   it.each([
     ["GET", "/api/auth/get-session", "auth"],
     ["POST", "/api/password-reset/request", "auth"],
+    ["DELETE", "/api/account/password", "auth"], // RFC-0060 P7
     ["GET", "/api/members", "people"],
     ["POST", "/api/invites", "people"],
     ["POST", "/api/agent-keys", "keys"],

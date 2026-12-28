@@ -3,13 +3,15 @@
  *
  * `/api/account/passkeys`: the signed-in person's own passkeys. People only, never an agent
  * (invariant 5).
- * - `GET    /` → `{items: PasskeyView[], addedSinceLastSignIn: PasskeyView[]}`: the second list is
- *   §4's notice, the passkeys added after the person's previous sign-in and before this one
+ * - `GET    /` → `{items: PasskeyView[], addedSinceLastSignIn: PasskeyView[], password}`: the
+ *   second list is §4's notice, the passkeys added after the person's previous sign-in and before
+ *   this one; `password: false` is an account that signs in with passkeys only (phase 5)
  * - `POST   /password` {password} → 204: §4's "Set a new password" for a person who signed in with
  *   a passkey in the last 15 minutes, without the current password (`account.password-set`)
  * - `PATCH  /:id` {name} → `PasskeyView` (`account.passkey-renamed`)
  * - `DELETE /:id` → `PasskeyView`; needs a sign-in from the last 15 minutes
- *   (`account.passkey-removed`)
+ *   (`account.passkey-removed`); 409 `last_way_in` for the last one that works here when the
+ *   account has no password (invariant 8)
  *
  * Around the plugin's own endpoints (`mountPasskeyAuth`, ahead of Better Auth's catch-all):
  * - **Registration** (`generate-register-options`, `verify-registration`) needs a sign-in from
@@ -24,11 +26,13 @@
  */
 import { type Context, Hono } from "hono";
 import { type PasskeyService, type PasskeyView, passkeyName } from "../auth/passkeys.ts";
-import { PASSKEY_LIMITS } from "../auth.ts";
+import { NOT_A_MEMBER_MESSAGE, PASSKEY_LIMITS } from "../auth.ts";
 import type { Env } from "../context.ts";
-import { apiError, badRequest, notFound } from "../errors.ts";
+import { apiError, badRequest, notFound, unauthorized } from "../errors.ts";
 import { assertFreshSignIn } from "../fresh-sign-in.ts";
 import { param } from "../params.ts";
+import { assertPasskeySignIn } from "../passkey-session.ts";
+import { requirePassword } from "../passwords.ts";
 import { auditEvent, me } from "./members.ts";
 
 const ADD_NEEDS_FRESH =
@@ -42,8 +46,10 @@ async function checkRegistration(
   passkeys: PasskeyService,
   withBody: boolean,
 ): Promise<void> {
-  const person = c.get("principal")?.person;
-  if (!person) return; // the plugin answers 401 without a session
+  const principal = c.get("principal");
+  if (!principal) return; // the plugin answers 401 without a session
+  const { person } = principal;
+  if (!person) throw apiError(403, "not_a_member", NOT_A_MEMBER_MESSAGE);
   assertFreshSignIn(c, ADD_NEEDS_FRESH);
   if ((await passkeys.count(person.userId)) >= PASSKEY_LIMITS.perMember)
     throw apiError(
@@ -84,6 +90,12 @@ export function mountPasskeyAuth(
       .json()
       .catch(() => undefined)) as { id?: unknown } | undefined;
     if (typeof made?.id !== "string") return res;
+    // An Administrator's removal of a passkey-only member's passkeys ends their sessions in the same
+    // batch (P3): a registration that was under way then must not leave a passkey behind it.
+    if (!(await c.get("staff")?.liveSessionId(c.req.raw.headers))) {
+      await passkeys.discard(principal.person.userId, made.id);
+      throw unauthorized();
+    }
     const added = await passkeys.stampCreated(principal.person.userId, made.id);
     if (added)
       await auditEvent(c.get("audit"), principal.actor, "account.passkey-added", {
@@ -107,8 +119,6 @@ export function mountPasskeyAuth(
 
 const PASSKEY_SIGN_IN_NEEDED =
   "setting a new password without the current one needs a passkey sign-in from the last 15 minutes";
-/** How far a passkey's `lastUsedAt` may sit from the session's start and still have opened it. */
-const SAME_SIGN_IN_MS = 60_000;
 
 /** §4: passkeys added after the previous sign-in and before this session began. */
 async function addedSinceLastSignIn(
@@ -129,21 +139,6 @@ async function addedSinceLastSignIn(
   });
 }
 
-/**
- * Whether this session was opened by a passkey: one was used within a minute of its start (§4's
- * password reset and §8's step-up, `routes/step-up.ts`).
- */
-export function openedByPasskey(
-  items: readonly PasskeyView[],
-  signedInAt: string | undefined,
-): boolean {
-  if (!signedInAt) return false;
-  const start = Date.parse(signedInAt);
-  return items.some(
-    (p) => p.lastUsedAt !== null && Math.abs(Date.parse(p.lastUsedAt) - start) <= SAME_SIGN_IN_MS,
-  );
-}
-
 /** `/api/account/passkeys`: the signed-in person's own. */
 export function accountPasskeyRoutes(passkeys: PasskeyService): Hono<Env> {
   return new Hono<Env>()
@@ -152,27 +147,14 @@ export function accountPasskeyRoutes(passkeys: PasskeyService): Hono<Env> {
       const items = await passkeys.list(person.userId);
       const signedInAt = c.get("principal")?.signedInAt;
       const added = await addedSinceLastSignIn(passkeys, person.userId, items, signedInAt);
-      return c.json({ items, addedSinceLastSignIn: added });
+      const password = await passkeys.hasPassword(person.userId);
+      return c.json({ items, addedSinceLastSignIn: added, password });
     })
     .post("/password", async (c) => {
       const { person, actor, staff } = me(c);
-      const signedInAt = c.get("principal")?.signedInAt;
-      assertFreshSignIn(c, PASSKEY_SIGN_IN_NEEDED);
-      if (!openedByPasskey(await passkeys.list(person.userId), signedInAt))
-        throw apiError(403, "passkey_sign_in_required", PASSKEY_SIGN_IN_NEEDED);
+      await assertPasskeySignIn(c, passkeys, person.userId, PASSKEY_SIGN_IN_NEEDED);
       const body = ((await c.req.json().catch(() => ({}))) ?? {}) as { password?: unknown };
-      const password = body.password;
-      if (
-        typeof password !== "string" ||
-        password.length < staff.minPasswordLength ||
-        password.length > staff.maxPasswordLength
-      )
-        throw apiError(
-          400,
-          "weak_password",
-          `the password needs ${staff.minPasswordLength} to ${staff.maxPasswordLength} characters`,
-        );
-      await staff.setPassword(person.userId, password);
+      await staff.setPassword(person.userId, requirePassword(staff, body.password));
       await auditEvent(c.get("audit"), actor, "account.password-set", { via: "passkey" });
       return c.body(null, 204);
     })
@@ -195,6 +177,12 @@ export function accountPasskeyRoutes(passkeys: PasskeyService): Hono<Env> {
       assertFreshSignIn(c, REMOVE_NEEDS_FRESH);
       const removed = await passkeys.remove(person.userId, param(c, "id"));
       if (!removed) throw notFound("passkey not found");
+      if (removed === "last_way_in")
+        throw apiError(
+          409,
+          "last_way_in",
+          "this is your only way to sign in: add another passkey or set a password first",
+        );
       await auditEvent(c.get("audit"), actor, "account.passkey-removed", {
         passkeyId: removed.id,
         name: removed.name,

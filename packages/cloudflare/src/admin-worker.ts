@@ -83,7 +83,7 @@ import { type BlobStore, migrate, migrations, type SqlDriver } from "@cloudhal/s
 import type { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
 import { type AdminOrigin, type AdminOriginEnv, adminOrigin, pinnedLinks } from "./admin-origin.ts";
-import { type AdminPasskeyEnv, adminPasskeys } from "./admin-passkeys.ts";
+import { type AdminPasskeyEnv, adminPasskeys, passkeyHost } from "./admin-passkeys.ts";
 import { adminRoutesDeps } from "./admin-routes-deps.ts";
 import { agentUploadMedia } from "./agent-uploads.ts";
 import { adminRender, type DevtoolsBinding } from "./browser-cdp.ts";
@@ -213,6 +213,7 @@ function adminAuth(
     log: (level, message) => run.log(`auth ${level}: ${message}`),
     ...("mcpOauth" in oauth ? { mcpOauth: oauth.mcpOauth } : {}),
     passkeys: adminPasskeys(env, own), // RFC-0060 §6
+    passkeyHost: passkeyHost(env, own),
   });
 }
 

@@ -59,6 +59,7 @@ import { deployAttached } from "./deploy/attach.ts";
 import { bundleOnly } from "./deploy/dry-run.ts";
 import { deploySecrets, finishDeploy } from "./deploy/finish.ts";
 import type { DeployOptions, DeployResult } from "./deploy/options.ts";
+import { passwordlessGuard } from "./deploy/passwordless-guard.ts";
 import {
   analyticsAndComments,
   buildSite,
@@ -114,12 +115,11 @@ export async function deploy(options: DeployOptions): Promise<DeployResult> {
   // 2. secrets (Workers Builds: kept on the Workers); 2b. RFC-0008: never deploy code that
   // ignores holds and gates over open releases
   const secrets = await deploySecrets(ctx);
-  if (!options.dryRun && previous?.adminUrl && !ctx.workersBuilds)
-    await downgradeGuard(
-      options,
-      { adminUrl: previous.adminUrl, token: secrets.known.CLOUDHAL_DEPLOY_TOKEN as string },
-      log,
-    );
+  if (!options.dryRun && previous?.adminUrl && !ctx.workersBuilds) {
+    const token = secrets.known.CLOUDHAL_DEPLOY_TOKEN as string;
+    await downgradeGuard(options, { adminUrl: previous.adminUrl, token }, log);
+    await passwordlessGuard(ctx, { adminUrl: previous.adminUrl, token }); // RFC-0060 P7
+  }
   const settings = await deploySettings(ctx);
   const { plan, schedules, observability } = settings;
   const site = await buildSite(ctx, { withIds, analytics, comments, observability });

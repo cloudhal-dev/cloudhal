@@ -47,12 +47,15 @@ const PROJECT = `  cloudhal init <dir> [--name <name>] [--starter blog]   create
                                                           (http for localhost); listen streams arrive as
                                                           resource notifications
   cloudhal info [--json]                                  starter, release, zones and hooks, theme block types
-  cloudhal doctor [--json] [--fix]                        check the project against its release (RFC-0049):
+  cloudhal doctor [--json] [--fix] [--remote]             check the project against its release (RFC-0049):
                                                           edited platform files with their hooks, stale agent
                                                           files, toolchain peer-range skew (the only error),
                                                           expired origin-trial tokens (RFC-0056);
                                                           --fix writes only the manifest, the agent files,
-                                                          a missing site.css and its import
+                                                          a missing site.css and its import;
+                                                          --remote also asks the deployment how many
+                                                          members have no password, before you turn
+                                                          passkeys off or change Studio's host (RFC-0060)
   cloudhal upgrade [--to <version|latest>] [--dry-run] [--allow-downgrade]
                                                           move Cloudhal and its toolchain together: sets only
                                                           the platform set in package.json (@cloudhal/*, astro,
