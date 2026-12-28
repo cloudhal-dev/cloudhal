@@ -344,7 +344,8 @@ age -d -o site.cloudhal site.cloudhal.age        # or: gpg --output site.cloudha
 - **One archive, one site.** A project with several sites exports them one at a time (`--site`).
 - **Ids are kept.** There is no import as a copy yet.
 - **Memory.** The graph rows are held in memory on both sides; only the media stream. Sites with very many nodes need memory to match.
-- **One atomic batch.** The node set is written in one atomic batch of at most 1,000 statements, about one per node, the same limit `push` and `pull` have. A larger site is refused before anything is written: `site <id> has too many nodes (<n>) for one atomic copy`.
+- **50,000 nodes.** The node set is written in one atomic batch: all of it or none. An import, `push` or `pull` of a larger site is refused before anything is written: `site <id> has too many nodes (<n>); an import takes at most 50000`. `export` still writes such an archive, with a warning. Up to CLI 0.18 the limit was about 1,000 nodes (`… for one atomic copy`); for `push` and `deploy` the deployment's version decides, so deploy the new version first.
+- **Edits made meanwhile are kept.** When a node of the site is edited, created or deleted while an import, `--replace`, `--revert`, `push` or `pull` runs, nothing of the site is replaced and the message names the nodes (`site <id> changed while it was being imported`). Unsaved text in an open Studio tab is not an edit yet.
 - **No partial export.** A collection alone, or a site without its snapshots, comes later.
 
 ## Troubleshooting
@@ -401,7 +402,8 @@ A damaged file is refused in a dry run too, with the `cannot import` line. The t
 | `site <id> has <n> open release(s) (…), and --replace replaces the graph their pinned versions point into; cancel them in Studio …` | Cancel the releases in Studio (or with the MCP tool `cancel_schedule`), then import again. |
 | `field operation <id> on <collection> has not finished, and --replace would drop its marker; …` | Run `cloudhal fields continue\|revert <collection> <id>`, then import again. |
 | `the archive's site serves <host>, which site <id> of this project's store already serves; …` | Remove the hostname from that site's domains in Studio, or delete that site if it is a leftover (`cloudhal site delete <id> --confirm <slug>`). |
-| `site <id> has too many nodes (<n>) for one atomic copy` | See [Limits](#limits). |
+| `site <id> has too many nodes (<n>); an import takes at most 50000` | See [Limits](#limits). |
+| `site <id> changed while it was being imported: <n> node(s) were edited, created or deleted since the import was planned (…)` | Someone else, such as an open Studio or an agent, wrote to the site during the import. Their work is still there and none of the site's content was replaced. Look at those nodes, then run the import again: with `--replace` it saves them in a new `before import` snapshot first. |
 
 **Interruptions and partial writes**
 

@@ -29,7 +29,7 @@ import {
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
 import { type ProjectConfig, readProjectConfig } from "../config.ts";
 import { applyImport } from "./import-apply.ts";
-import { displayText, ImportRefusal } from "./import-checks.ts";
+import { displayText, ImportRefusal, refusalTail } from "./import-checks.ts";
 import { statOrUndefined } from "./import-read.ts";
 import {
   hostRefusal,
@@ -180,8 +180,8 @@ function revertFailure(error: unknown, id: string, state: State): Error {
       `${head}; the revert stopped after it began writing, so the site may hold part of it; run it again to finish${snap ? `; snapshot ${snap} taken first holds the site as it was (undo: cloudhal import --revert ${snap})` : ""}`,
       { cause: error },
     );
-  const saved = snap ? `; snapshot ${snap} taken first holds the current graph` : "";
-  return new Error(`${head}; nothing was reverted${saved}`, { cause: error });
+  const tail = refusalTail(error, "reverted", snap);
+  return new Error(`${head}${tail.head}${tail.saved}`, { cause: error });
 }
 
 /** Reverts (or, with `dryRun`, plans) the site to the snapshot; see the module doc. */

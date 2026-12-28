@@ -341,25 +341,21 @@ describe("planImport", () => {
     expect((await dst.store.getAsset(asset.id))?.sha256).toBe(asset.sha256);
   });
 
-  it("refuses a site over the batch limit before any snapshot lands", async () => {
+  it("refuses a site over the node limit before anything is read or written", async () => {
     const src = await pair();
     const site = await seedStarterSite(src.store, { name: "Big", slug: "big" });
-    const nodes = (await exportSite(src, site.id)).nodes.length;
-    for (let i = 0; nodes + i <= 1000; i++)
-      await src.store.createRedirect({
-        siteId: site.id,
-        from: `/old-${i}`,
-        to: "/about",
-        status: 301,
-        match: "exact",
-        reason: "manual",
-      });
     await src.store.createSnapshot(site.id, { actor, reason: "manual" });
+    const bundle = await exportSite(src, site.id);
+    const over = { ...bundle, nodes: Array(50_001).fill(bundle.nodes[0]) as NodeRow[] };
     const dst = await pair();
-    await expect(importSite(dst, await exportSite(src, site.id))).rejects.toThrow(
-      /too many nodes .* for one atomic copy/,
-    );
+    for (const run of [importSite, planImport])
+      await expect(run(dst, over)).rejects.toThrow(
+        `site ${site.id} has too many nodes (50001); an import takes at most 50000`,
+      );
     expect(await counts(dst)).toMatchObject({ nodes: 0, snapshots: 0, blobs: [] });
+    // At the limit it is the next check that speaks.
+    const at = { ...bundle, nodes: over.nodes.slice(1) };
+    await expect(importSite(dst, at)).rejects.not.toThrow(/too many nodes/);
   });
 
   it("keeps the published pointer of a published target for a push (published: target)", async () => {

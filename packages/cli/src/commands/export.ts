@@ -45,6 +45,7 @@ import type { Site } from "@cloudhal/core-contracts";
 import {
   type BundleMedia,
   exportSite,
+  MAX_IMPORT_NODES,
   mediaBlobKey,
   SITE_BUNDLE_FORMAT,
   SITE_BUNDLE_FORMAT_V2,
@@ -357,6 +358,10 @@ export function describeExport(result: ExportArchiveResult, projectDir: string):
     `wrote ${shown} (${formatBytes(result.bytes)}${result.replaced ? "; replaced the existing file" : ""})`,
     `site ${manifest.siteId} (${result.slug}): ${counts.nodes} node(s), ${counts.snapshots} snapshot(s), ${counts.blobs} blob(s)${media}${result.purged > 0 ? `, ${result.purged} taken down` : ""}`,
   ];
+  if (counts.nodes > MAX_IMPORT_NODES)
+    lines.push(
+      `warning: no import accepts this archive: it has ${counts.nodes} nodes, and an import takes at most ${MAX_IMPORT_NODES}`,
+    );
   lines.push(
     counts.buckets === undefined
       ? `format: ${manifest.format} (each snapshot lists its nodes; for importers before RFC-0059)`

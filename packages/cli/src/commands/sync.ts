@@ -76,20 +76,49 @@ async function target(options: SyncOptions) {
   return { cfg, url, token, fetch: f };
 }
 
+const probeFailed = (what: string) =>
+  new Error(`checking whether the deployment has the site failed ${what}; nothing was pushed`);
+
+/** The ids of a `GET /api/admin/sites` answer; undefined for anything that is not one. */
+function siteIdsOf(text: string): string[] | undefined {
+  try {
+    const sites = (JSON.parse(text) as { sites?: unknown } | null)?.sites;
+    if (!Array.isArray(sites)) return undefined;
+    const ids = sites.map((s: { id?: unknown } | null) => s?.id);
+    return ids.every((id) => typeof id === "string") ? ids : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * `ifAbsent`: whether the deployment already has the site. Only a 200 (it has it) and a 404 (it
- * does not) are answers. A 401 throws an error `whileTokenPropagates` retries: right after a
- * Workers Builds deploy the edge can still check the new token against the previous admin
- * Worker, and pushing then would hit the site the deployment does have. Anything else throws
- * too, and nothing is pushed.
+ * `ifAbsent`: whether the deployment already has the site, asked of its list of sites (#928: the
+ * bundle, asked for until then, is the whole site). Only a list answers. A 401 throws an error
+ * `whileTokenPropagates` retries: right after a Workers Builds deploy the edge can still check
+ * the new token against the previous admin Worker, and pushing then would hit the site the
+ * deployment does have. Anything else throws too, and nothing is pushed.
+ *
+ * A 404 is an admin Worker from before the route (RFC-0034): there the bundle is asked for, and
+ * a 200 (it has the site) and a 404 (it does not) are its answers.
  */
-async function deploymentHasSite(f: typeof fetch, url: URL, auth: Record<string, string>) {
-  const probe = await f(url, { headers: auth });
+async function deploymentHasSite(
+  f: typeof fetch,
+  url: URL,
+  options: { auth: Record<string, string>; siteId: string },
+): Promise<boolean> {
+  const headers = options.auth;
+  const listed = await f(new URL("/api/admin/sites", url), { headers });
+  if (listed.status === 200) {
+    const text = await listed.text();
+    const ids = siteIdsOf(text);
+    if (!ids) throw probeFailed(`(200, but not a list of sites): ${brief(text)}`);
+    return ids.includes(options.siteId);
+  }
+  if (listed.status !== 404) throw probeFailed(`(${listed.status}): ${brief(await listed.text())}`);
+  const probe = await f(url, { headers });
   if (probe.status === 200) return true;
   if (probe.status === 404) return false;
-  throw new Error(
-    `checking whether the deployment has the site failed (${probe.status}): ${brief(await probe.text())}; nothing was pushed`,
-  );
+  throw probeFailed(`(${probe.status}): ${brief(await probe.text())}`);
 }
 
 /**
@@ -114,9 +143,24 @@ export async function bundleFormat(
   }
 }
 
-/** A bootstrap PUT refused because the deployment already has this site (SyncConflictError). */
+/**
+ * A bootstrap PUT refused because the deployment already has this site (SyncConflictError), or
+ * got it while the push was applied (`site_changed`: a bootstrap only writes where no node was).
+ */
 const alreadyHasSite = (status: number, body: string) =>
-  status === 409 && body.includes('"error":"conflict"') && body.includes("already has site");
+  status === 409 &&
+  ((body.includes('"error":"conflict"') && body.includes("already has site")) ||
+    siteChanged(body) !== undefined);
+
+/** The message of a `409 site_changed` body (RFC-0063 §1); undefined for any other. */
+function siteChanged(body: string): string | undefined {
+  if (!body.includes('"error":"site_changed"')) return undefined;
+  const details = (JSON.parse(body) as { details?: { nodes?: string[]; total?: number } }).details;
+  const nodes = details?.nodes ?? [];
+  const total = details?.total ?? nodes.length;
+  const shown = nodes.length ? ` (${nodes.slice(0, 5).join(", ")}${total > 5 ? ", …" : ""})` : "";
+  return `the site was edited on the deployment while the push was being applied: ${total} node(s) changed${shown}. None of its content was overwritten.\nRun \`cloudhal pull\` to bring those edits here first, or \`cloudhal push --replace\` again to overwrite them.`;
+}
 
 export async function pushSite(
   options: SyncOptions & { ifAbsent?: boolean },
@@ -130,7 +174,8 @@ export async function pushSite(
     );
     return { pushed: false, message: "already deployed" };
   };
-  if (options.ifAbsent && (await deploymentHasSite(f, url, auth))) return keepDeployed();
+  if (options.ifAbsent && (await deploymentHasSite(f, url, { auth, siteId: cfg.siteId })))
+    return keepDeployed();
   const format = await bundleFormat(f, url, auth);
   const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
   let bundle: SiteBundle;
@@ -187,6 +232,8 @@ export async function pushSite(
         : `the deployment has open releases; a push replaces the graph their pinned versions point into:\n${list}\nCancel them in Studio, or push with --cancel-schedules.`,
     );
   }
+  const changed = res.status === 409 ? siteChanged(body) : undefined;
+  if (changed) throw new Error(changed);
   if (res.status === 409)
     throw new Error(
       `the deployment has diverged from your local copy: ${brief(body)}\nRun \`cloudhal pull\` first, or \`cloudhal push --replace\` to overwrite.`,

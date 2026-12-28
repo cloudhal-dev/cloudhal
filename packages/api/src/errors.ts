@@ -145,6 +145,8 @@ export const INVARIANT_STATUS: Record<InvariantCode, 400 | 403 | 409 | 410 | 415
   missing_scope: 403,
   // RFC-0059 §4.4: a snapshot folded into another one (`details.squashedInto`)
   snapshot_squashed: 409,
+  // RFC-0063 §1: a push whose site was edited while it was applied (`details.nodes`, `total`)
+  site_changed: 409,
   reserved_key: 400,
   immutable_field: 400,
   primary_not_assigned: 422,
