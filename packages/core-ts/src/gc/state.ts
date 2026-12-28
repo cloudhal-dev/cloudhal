@@ -12,11 +12,12 @@ const DAY = 24 * HOUR;
 /** An object is a candidate only once it is older than this (`uploaded`, `created_at`). */
 export const GC_GRACE_MS = DAY;
 /**
- * How long a deleted body's row stays `deleting` after `deleted_at` (the quarantine). The writer
- * guard refuses a snapshot that adds a body in `deleting`, but a writer may have `head`ed the body
- * before the sweep deleted it and commit after the row is gone. The window must exceed the
- * longest span from a writer's `head` to its commit: a request-bounded writer (a Worker request,
- * an MCP call) takes at most 5 minutes, so 15 minutes leaves a margin of three.
+ * How long after `deleted_at` a deleted body still refuses writers (the quarantine), and the least
+ * its row stays `deleting`; the next pass after it drops the row. The guard measures it from the
+ * writer's start (#876), so a writer that `head`ed the body before the delete is refused however
+ * long it takes while the row is there; the 15 minutes cover the clocks of two machines, and a
+ * pass that drops the row: they exceed the span from a request-bounded writer's `head` to its
+ * commit (at most 5 minutes) three times.
  */
 export const GC_QUARANTINE_MS = 15 * MINUTE;
 /** Old render bundles (RFC-0010) go after this, except the published snapshot's. */
@@ -250,6 +251,15 @@ export class GcMeter {
   /** Objects left (at least 0). */
   objectsLeft(): number {
     return Math.max(0, this.budget.objects - this.#objects);
+  }
+
+  /**
+   * The present instant of a run whose `now` is given: never before `now` plus what the run took,
+   * nor before the wall clock. A cron passes its scheduled time, and a tick can arrive late.
+   */
+  instant(now: number): number {
+    const at = this.#clock();
+    return Math.max(now + at - this.#started, at);
   }
 
   spend(objects: number): void {

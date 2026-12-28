@@ -143,7 +143,8 @@ export function gcSuite(ctx: SuiteContext): void {
         expect(await has(key)).toBe(present);
       const rows = await marks(site.id);
       expect(rows.map((m) => [m.key, m.state])).toEqual([[dead, "deleting"]]);
-      expect(rows[0]?.deleted_at).toBe(now.toISOString());
+      // After the delete, so never before the run began (#876).
+      expect((rows[0]?.deleted_at ?? "") >= now.toISOString()).toBe(true);
 
       // a pass after the quarantine drops the row
       await run({ siteId: site.id, modes: "off", now: new Date(now.getTime() + 16 * 60_000) });

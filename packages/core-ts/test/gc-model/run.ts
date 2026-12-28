@@ -7,12 +7,13 @@
  * copy (a CLI process), so the 15-minute quarantine ends under it.
  */
 import { isGcGuardError } from "../../src/errors.ts";
+import { GC_QUARANTINE_MS } from "../../src/gc/state.ts";
 import { seedStarterSite } from "../../src/seed.ts";
 import { CONTENT_OPS, type Op } from "./ops-content.ts";
 import { LOST, RELEASE_OPS } from "./ops-release.ts";
 import { asLegacy, STORAGE_OPS } from "./ops-storage.ts";
 import { check, checkCopy, remember } from "./oracle.ts";
-import { race } from "./race.ts";
+import { type Attempt, race } from "./race.ts";
 import { sweep } from "./sweep.ts";
 import {
   type Call,
@@ -49,6 +50,10 @@ const INVARIANTS = new Set([
   "invalid_assignment",
   "locale_not_enabled",
 ]);
+
+const REFUSED = "refused, gc_in_progress";
+const UNFINISHED =
+  "SELECT 1 FROM gc_objects WHERE kind = 'body' AND state = 'deleting' AND deleted_at IS NULL LIMIT 1";
 
 export interface SeedReport {
   readonly seed: number;
@@ -102,10 +107,11 @@ class SeedRun {
     const { w } = this;
     const p = w.pick(w.pairs.filter((x) => x.sites.length > 0)) as Pair;
     const siteId = w.pick(p.sites) as string;
-    const said = await race(w, p, siteId, (name, run) =>
-      this.#said(name, run).catch((e: unknown) => this.#refusal(name, e)),
-    );
-    this.#note(`${p.name}/${siteId} RACE ${said}`);
+    const attempt: Attempt = (name, run) =>
+      this.#said(name, run).catch((e: unknown) => this.#refusal(name, e));
+    const { said, again } = await race(w, p, siteId, attempt);
+    this.#note(`${p.name}/${siteId} RACE ${said.join("; ")}`);
+    if (said.includes(`namer: ${REFUSED}`)) await this.#retry(p, siteId, again);
     await this.#settle();
   }
 
@@ -117,7 +123,7 @@ class SeedRun {
     }
     if (isGcGuardError(e)) {
       w.count(w.stats.refused, "gc_in_progress");
-      return "refused, gc_in_progress";
+      return REFUSED;
     }
     const error = e instanceof Error ? e : new Error(String(e));
     const ancestor = error.message.includes("not an ancestor of the published snapshot");
@@ -217,8 +223,23 @@ class SeedRun {
     w.stats.ops++;
     const inside = this.#inside.length ? ` [${this.#inside.join("; ")}]` : "";
     this.#note(`${p.name}/${siteId} ${name}: ${said}${inside}`);
+    if (said === REFUSED) await this.#retry(p, siteId, () => this.attempt(name, p, siteId));
     await this.#settle();
     return true;
+  }
+
+  /**
+   * The quarantine over and no pass in between, the same write goes through (#876). A row without
+   * `deleted_at` is a run that died: it refuses until a pass finishes it.
+   */
+  async #retry(p: Pair, siteId: string, write: () => Promise<string>): Promise<void> {
+    const { w } = this;
+    w.advance(GC_QUARANTINE_MS + SECOND);
+    for (const x of w.pairs) if (await x.raw.sql.get(UNFINISHED)) return;
+    const said = await write();
+    w.count(w.stats.done, "retry");
+    this.#note(`${p.name}/${siteId} again after the quarantine: ${said}`);
+    if (said === REFUSED) w.failures.push("still gc_in_progress after the quarantine");
   }
 
   /** What was written, remembered; and no site lost halfway (a crash inside `wipe`). */

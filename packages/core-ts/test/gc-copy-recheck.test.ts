@@ -8,7 +8,7 @@ import { MemoryBlobStore } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { backfillBucketBlobs } from "../src/bucket-blobs-backfill.ts";
-import { GcInProgressError } from "../src/errors.ts";
+import { GcInProgressError, isGcGuardError } from "../src/errors.ts";
 import { parseGcModes, runGc } from "../src/gc/index.ts";
 import { nodeBodyKey } from "../src/node-bodies.ts";
 import { seedStarterSite } from "../src/seed.ts";
@@ -94,7 +94,7 @@ async function interruptedCopy() {
     for (const ref of landed?.nodes ?? [])
       await expect(to.store.readSnapshotNode(ref, siteId)).resolves.toBeDefined();
   };
-  return { to, pass, refusedThenLands };
+  return { from, to, siteId, snap, pass, refusedThenLands };
 }
 
 it("a copy checks the bodies it left out again after a long upload", async () => {
@@ -115,4 +115,29 @@ it("a body swept between the copy's export and its plan is a conflict, not a bro
     expect(await pass()).toBe(1);
   });
   await refusedThenLands({ sql, blobs: to.blobs });
+});
+
+it("a sweep that slept before its delete still refuses a copy that found the body held", async () => {
+  const { from, to, siteId, snap } = await interruptedCopy();
+  let copied: Promise<unknown> | undefined;
+  const held = Promise.withResolvers<void>();
+  const swept = Promise.withResolvers<void>();
+  // The rows are `deleting` when the machine sleeps for longer than the quarantine. It wakes, a
+  // copy begins and finds the body, and only then does the sweep delete it.
+  const blobs = hooked<BlobStore>(to.blobs, ["deleteMany"], async () => {
+    later(16 * MINUTE);
+    const uploading = hooked<BlobStore>(to.blobs, ["put"], async () => {
+      held.resolve();
+      await swept.promise;
+    });
+    copied = copySite(from, { sql: to.sql, blobs: uploading }, siteId, { mode: "replace" });
+    copied.catch(() => {});
+    await held.promise;
+  });
+  const modes = parseGcModes("off,bodies:on");
+  const r = await runGc({ sql: to.sql, blobs, modes, now: new Date(), siteId });
+  expect(r.report?.steps.bodies?.deleted).toBe(1);
+  swept.resolve();
+  expect(isGcGuardError(await copied?.catch((e: unknown) => e))).toBe(true);
+  expect(await to.store.getSnapshot(snap.id)).toBeUndefined();
 });

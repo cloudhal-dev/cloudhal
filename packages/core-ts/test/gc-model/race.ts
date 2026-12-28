@@ -119,9 +119,28 @@ const namer = (w: World, siteId: string, id: string | undefined): Process["run"]
 /** Runs an operation; a refusal is what it said, and anything else a failure of the seed. */
 export type Attempt = (name: string, run: () => Promise<string | undefined>) => Promise<string>;
 
+export interface Raced {
+  readonly said: readonly string[];
+  /** The write that names a version, once more, alone, with that version the working copy again. */
+  readonly again: () => Promise<string>;
+}
+
+/**
+ * Puts the row of `id` back as it is now, whatever the mover makes of it: no public writer brings
+ * back a version nothing names. The mover's version is named by nothing either, so its rev is free.
+ */
+async function keepRow(p: Pair, id: string): Promise<() => Promise<unknown>> {
+  type Row = Record<string, string | number | null>;
+  const row = (await p.raw.sql.get<Row>("SELECT * FROM nodes WHERE id = ?", [id])) ?? {};
+  const set = Object.keys(row).map((column) => `${column} = ?`);
+  return () =>
+    p.raw.sql.run(`UPDATE nodes SET ${set.join(", ")} WHERE id = ?`, [...Object.values(row), id]);
+}
+
 /** One race. */
-export async function race(w: World, p: Pair, siteId: string, attempt: Attempt): Promise<string> {
+export async function race(w: World, p: Pair, siteId: string, attempt: Attempt): Promise<Raced> {
   const hot = w.chance(0.6) ? await storedOnly(w, p, siteId, attempt) : undefined;
+  const back = hot ? await keepRow(p, hot) : undefined;
   const named = namer(w, siteId, hot);
   const op = w.pick(["releaseRepin", "releaseSchedule", "releasePublishNow"]) as string;
   const mover: Op = hot
@@ -151,5 +170,11 @@ export async function race(w: World, p: Pair, siteId: string, attempt: Attempt):
       parkAt: parkAt(["SET state = 'deleting'"]),
     },
   ]);
-  return `${hot ? `${hot} stored only; ` : ""}${said.join("; ")}`;
+  return {
+    said: hot ? [`${hot} stored only`, ...said] : said,
+    again: async () => {
+      await back?.();
+      return attempt("race", () => named(p));
+    },
+  };
 }

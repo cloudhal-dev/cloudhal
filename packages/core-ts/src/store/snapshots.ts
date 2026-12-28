@@ -26,6 +26,7 @@ export class SnapshotEngine {
   }
 
   async create(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
+    const startedAt = new Date(this.#ctx.stamp()); // before any body is looked for (`gc/guard.ts`)
     const site = await this.#ctx.graph.getSite(siteId);
     if (!site) throw new NotFoundError("site", siteId);
     // Node bodies are content-addressed, and the sweep never takes one a snapshot names, so a hash
@@ -147,7 +148,7 @@ export class SnapshotEngine {
         : []),
       // #644: one row per node this snapshot adds, changes or removes, in the same batch.
       ...nodeHistoryStatements(snapshot, diff),
-      ...gcGuard(siteId, fresh.keys()), // RFC-0059 3a-C: fails while a fresh body is collected
+      ...gcGuard(siteId, fresh.keys(), startedAt), // RFC-0059 3a-C: fails while a fresh body is collected
     ]);
     // RFC-0010: a snapshot made to be published gets its bundle now, while the bodies are at hand,
     // so the site Worker's first render after the flip reads a few shards. A bundle is a cache:

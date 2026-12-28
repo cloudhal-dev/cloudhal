@@ -77,7 +77,7 @@ export function isGcGuardError(error: unknown): boolean {
 /**
  * A snapshot write refused by the sweep's writer guard: a retryable conflict (409 `conflict`,
  * `details.code` `gc_in_progress`). Nothing of the batch was written; the same write succeeds once
- * the sweep's quarantine (15 minutes) has passed and the node is written again.
+ * the sweep's quarantine (15 minutes after the delete) has passed, with no pass in between (#876).
  */
 export class GcInProgressError extends ConflictError {
   readonly code = "gc_in_progress";

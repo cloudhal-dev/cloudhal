@@ -73,7 +73,7 @@ import type * as after from "./release-after.ts";
 import type { ReleasePurge } from "./release-apply.ts";
 import { releaseDepsOf } from "./release-deps.ts";
 import { releaseExecutor } from "./release-executor.ts";
-import { pinGuard, writePinnedBodies } from "./release-pin-bodies.ts";
+import { type Pinned, pinGuard, writePinnedBodies } from "./release-pin-bodies.ts";
 import type {
   CreateReleaseRequest,
   PinRequest,
@@ -351,7 +351,7 @@ export class ReleaseService {
         expectedRev,
         items: pin.items,
         purgePlan: pin.purgePlan,
-        guard: pinGuard(siteId, pin.items),
+        guard: pin.guard,
       })
       .catch(gcConflict(siteId));
     return repinned.rev;
@@ -363,16 +363,8 @@ export class ReleaseService {
    * none), and the purge plan `L → L ⊕ items`. `lenient` (re-pins) drops nodes that are live in
    * their working version already instead of refusing them.
    */
-  async #pin(
-    siteId: string,
-    request: PinRequest,
-    lenient = false,
-  ): Promise<{
-    items: PinnedItem[];
-    added: string[];
-    missing: string[];
-    purgePlan: CachePurgePlan;
-  }> {
+  async #pin(siteId: string, request: PinRequest, lenient = false): Promise<Pinned> {
+    const startedAt = this.#now();
     const site = await this.#site(siteId);
     const working = await this.graph.currentNodeRefs(siteId);
     const live = site.publishedSnapshotId
@@ -435,6 +427,7 @@ export class ReleaseService {
         live,
         pinned.map((p) => p.item),
       ),
+      guard: pinGuard(siteId, pinned, startedAt),
     };
   }
 
@@ -475,7 +468,7 @@ export class ReleaseService {
         ...(when ? { when } : {}),
         ...(request.metadata ? { metadata: request.metadata } : {}),
         purgePlan: pin.purgePlan,
-        guard: pinGuard(request.siteId, pin.items),
+        guard: pin.guard,
       })
       .catch(gcConflict(request.siteId));
     return { release, closureAdded: pin.added, missing: pin.missing };
@@ -548,7 +541,7 @@ export class ReleaseService {
         expectedRev: input.expectedRev,
         items: pin.items,
         purgePlan: pin.purgePlan,
-        guard: pinGuard(siteId, pin.items),
+        guard: pin.guard,
       })
       .catch(gcConflict(siteId));
     if (input.approval && release.state === "awaiting_approval")

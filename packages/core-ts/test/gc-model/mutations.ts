@@ -67,6 +67,11 @@ export const MUTANTS: Record<string, () => Mutant> = {
   "the writer guard": mutant("writer", (q) =>
     q.startsWith("UPDATE gc_objects SET state = NULL") ? q.replace("WHERE ", "WHERE 0 AND ") : q,
   ),
+  "the end of the quarantine": mutant("writer", (q) =>
+    q.startsWith("UPDATE gc_objects SET state = NULL")
+      ? q.replace("deleted_at IS NULL OR", "1 OR")
+      : q,
+  ),
   "the re-check in the deleting UPDATE": mutant("sweep", (q) =>
     q.startsWith("UPDATE gc_objects SET state = 'deleting'") && q.includes("AND substr(")
       ? `${q.replace("AND substr(", "AND (1 OR substr(")})`
