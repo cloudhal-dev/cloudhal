@@ -17,6 +17,8 @@ import {
 const labels: SnapshotTimelineLabels = {
   empty: "No snapshots yet",
   live: "Live",
+  folded: "Folded",
+  foldedReason: "Its content is gone",
   publish: "Publish",
   rollBack: "Roll back",
   compare: "Compare",
@@ -140,6 +142,64 @@ describe("SnapshotTimeline", () => {
     const row = view.getByText("Live").closest("[data-snapshot-id]");
     expect(row).toHaveAttribute("data-live", "true");
     expect(view.queryByText("Publish")).not.toBeInTheDocument();
+  });
+
+  it("marks a folded snapshot and offers only a rollback, unless it went into the live one", () => {
+    const at = "2026-10-08T09:00:00Z";
+    const live = snap("snap_live0000001", at);
+    const folded = (id: string, squashedInto: string) =>
+      ({
+        ...snap(id, at),
+        schemaVersion: 2,
+        parentId: "snap_p",
+        squashedInto,
+      }) as never as Snapshot;
+    const { container, unmount } = render(
+      <SnapshotTimeline
+        snapshots={[
+          folded("snap_newer000001", "snap_x"),
+          live,
+          folded("snap_older000001", "snap_y"),
+          folded("snap_inlive00001", live.id),
+        ]}
+        publishedSnapshotId={live.id}
+        onPublish={vi.fn()}
+        onRollback={vi.fn()}
+        onCompare={vi.fn()}
+        renderFoldedInto={(into) => <span>into {into}</span>}
+        labels={labels}
+        renderTime={(iso) => iso}
+      />,
+    );
+    const row = (id: string) =>
+      within(container.querySelector(`[data-snapshot-id=${id}]`) as HTMLElement);
+    expect(container.querySelectorAll("[data-folded]")).toHaveLength(3);
+    const newer = row("snap_newer000001");
+    expect(newer.getByText("Folded")).toBeInTheDocument();
+    expect(newer.getByText("into snap_x")).toBeInTheDocument();
+    for (const name of ["Publish", "Compare"]) {
+      expect(newer.getByRole("button", { name })).toBeDisabled();
+    }
+    expect(row("snap_older000001").getByRole("button", { name: "Roll back" })).toBeEnabled();
+    expect(row("snap_inlive00001").queryByRole("button", { name: "Roll back" })).toBeNull();
+    unmount();
+  });
+
+  it("asks the page which rows are older when the live one is not among them", () => {
+    const { container, unmount } = render(
+      <SnapshotTimeline
+        snapshots={[snap("snap_paged000001", "2026-10-08T09:00:00Z")]}
+        publishedSnapshotId="snap_elsewhere01"
+        onPublish={vi.fn()}
+        onRollback={vi.fn()}
+        isOlderThanLive={() => true}
+        labels={labels}
+        renderTime={(iso) => iso}
+      />,
+    );
+    expect(within(container).getByRole("button", { name: "Roll back" })).toBeInTheDocument();
+    expect(within(container).queryByRole("button", { name: "Publish" })).toBeNull();
+    unmount();
   });
 
   it("offers Compare only when there is something to compare with", () => {
