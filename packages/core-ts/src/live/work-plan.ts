@@ -52,20 +52,13 @@ export interface WorkChange {
 }
 
 export type WorkProblem =
-  | "too_many_items"
-  | "invalid_item"
-  | "wrong_node"
-  | "unknown_parent"
-  | "not_found"
-  | "not_planned";
+  "too_many_items" | "invalid_item" | "wrong_node" | "unknown_parent" | "not_found" | "not_planned";
 
 export type PlanResult =
-  | { status: "planned"; items: LiveWorkItem[] }
-  | { status: "refused"; problem: WorkProblem };
+  { status: "planned"; items: LiveWorkItem[] } | { status: "refused"; problem: WorkProblem };
 
 export type UpdateResult =
-  | { status: "updated"; item: LiveWorkItem }
-  | { status: "refused"; problem: WorkProblem };
+  { status: "updated"; item: LiveWorkItem } | { status: "refused"; problem: WorkProblem };
 
 /** `claim_work {workItemId}`: the claim request without what the item supplies. */
 export type TakeRequest = Omit<ClaimRequest, "scope" | "intent" | "workItem">;

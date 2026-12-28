@@ -43,8 +43,7 @@ export interface ReviewPage {
 }
 
 export type PartChange =
-  | { kind: "all"; on: boolean }
-  | { kind: "one"; part: ReviewPart; on: boolean };
+  { kind: "all"; on: boolean } | { kind: "one"; part: ReviewPart; on: boolean };
 
 const openPages = (items: readonly PageProposalItem[]) =>
   items.filter((i) => i.proposal.status === "open");

@@ -103,8 +103,7 @@ export type PageApplyResult =
 
 /** A patch planned on the current draft (`plan`), for `commit` while the draft has not moved. */
 export type PagePlanResult =
-  | { status: "planned"; commit: PageCommit }
-  | Extract<PageApplyResult, { status: "rejected" }>;
+  { status: "planned"; commit: PageCommit } | Extract<PageApplyResult, { status: "rejected" }>;
 
 interface Committed {
   rev: number;

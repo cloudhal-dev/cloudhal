@@ -489,12 +489,7 @@ export interface ReleaseAbilities {
 }
 
 export type ReleaseAction =
-  | "schedule"
-  | "reschedule"
-  | "unschedule"
-  | "cancel"
-  | "publishNow"
-  | "repin";
+  "schedule" | "reschedule" | "unschedule" | "cancel" | "publishNow" | "repin";
 
 /** The actions a release's state allows (abilities aside). */
 export function releaseActions(state: Release["state"]): ReleaseAction[] {

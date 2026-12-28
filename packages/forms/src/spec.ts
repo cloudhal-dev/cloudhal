@@ -42,16 +42,7 @@ export const formDomId = (ref: FormRef): string => `ch-${ref.surfaceId}-${ref.co
 
 /** How a field's answer is read and delivered. */
 export type FieldKind =
-  | "text"
-  | "long"
-  | "email"
-  | "tel"
-  | "url"
-  | "number"
-  | "date"
-  | "choice"
-  | "choices"
-  | "flag";
+  "text" | "long" | "email" | "tel" | "url" | "number" | "date" | "choice" | "choices" | "flag";
 
 export interface FieldSpec {
   /** The key the answer is posted under. */

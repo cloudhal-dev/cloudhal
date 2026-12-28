@@ -511,13 +511,7 @@ function latestOf(list: readonly Occurrence[]): { latest?: Occurrence } {
 // ───────────────────────────── presets ─────────────────────────────
 
 export type RecurrencePreset =
-  | "once"
-  | "hourly"
-  | "daily"
-  | "weekdays"
-  | "weekly"
-  | "monthly"
-  | "custom";
+  "once" | "hourly" | "daily" | "weekdays" | "weekly" | "monthly" | "custom";
 
 /**
  * The rule a Studio/MCP preset stands for, given the wall-clock `start` (§9.3), with every part

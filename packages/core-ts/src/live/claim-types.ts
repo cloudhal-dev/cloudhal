@@ -57,17 +57,11 @@ export type TakeoverResult =
   | { status: "refused"; problem: ClaimProblem };
 
 export type ClaimEndReason =
-  | "released"
-  | "expired"
-  | "taken_over"
-  | "preempted"
-  | "stopped"
-  | "closed";
+  "released" | "expired" | "taken_over" | "preempted" | "stopped" | "closed";
 
 /** What the work plan (and the runtime) hear from the book. */
 export type ClaimEvent =
-  | { type: "granted"; claim: LiveClaim }
-  | { type: "ended"; claim: LiveClaim; why: ClaimEndReason };
+  { type: "granted"; claim: LiveClaim } | { type: "ended"; claim: LiveClaim; why: ClaimEndReason };
 
 /**
  * What a room keeps of its claims in its own storage (RFC-0058 §2): the open claims with their

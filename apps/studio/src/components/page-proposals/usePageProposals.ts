@@ -30,8 +30,7 @@ export interface ProposalPreviewing {
 }
 
 export type Decision =
-  | { id: string; accept: true; components?: readonly string[] }
-  | { id: string; accept: false };
+  { id: string; accept: true; components?: readonly string[] } | { id: string; accept: false };
 
 export function usePageProposals({
   siteId,

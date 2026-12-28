@@ -7,8 +7,7 @@
 import type { Principal } from "./policy.ts";
 
 export type AgentCredential =
-  | { readonly kind: "key"; readonly id: string }
-  | { readonly kind: "grant"; readonly id: string };
+  { readonly kind: "key"; readonly id: string } | { readonly kind: "grant"; readonly id: string };
 
 /** The remote agent's credential; `undefined` for people and the local stdio server. */
 export function agentCredential(principal: Principal): AgentCredential | undefined {

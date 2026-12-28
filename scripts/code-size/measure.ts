@@ -2,7 +2,7 @@
  * Code-size measurement shared by `scripts/code-size.ts` (the report) and `scripts/size-check.ts`
  * (the ratchet in `pnpm check`). Rules and limits: docs/engineering/code-structure.md.
  *
- * TypeScript 7 ships no in-process compiler API; `typescript/unstable/sync` drives the bundled
+ * TypeScript 7 ships no in-process compiler API; `typescript/sync` drives the bundled
  * tsgo binary over IPC. One synthetic tsconfig lists every file with `noResolve`/`noLib`, so the
  * program is syntax-only and a full monorepo parse takes a few seconds.
  */
@@ -10,8 +10,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { type Node, type SourceFile, SyntaxKind } from "typescript/unstable/ast";
-import { API } from "typescript/unstable/sync";
+import { type Node, type SourceFile, SyntaxKind } from "typescript/ast";
+import { API } from "typescript/sync";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -169,7 +169,7 @@ function parseAll(files: string[], result: Measurement) {
   );
   const api = new API({ cwd: ROOT });
   try {
-    const project = api.updateSnapshot({ openProject: config }).getProject(config);
+    const project = api.createSnapshot({ openProjects: [config] }).getConfiguredProject(config);
     if (!project) throw new Error("tsgo did not open the synthetic project");
     for (const file of files) {
       const sf = project.program.getSourceFile(path.join(ROOT, file));

@@ -313,8 +313,7 @@ export function checkFieldQuery(
 }
 
 export type ParseFieldQueryResult =
-  | { ok: true; query: ParsedFieldQuery }
-  | { ok: false; issues: FieldQueryIssue[] };
+  { ok: true; query: ParsedFieldQuery } | { ok: false; issues: FieldQueryIssue[] };
 
 /** Checks `query` against `collection`'s definitions and list fields, and compiles it. */
 export function parseFieldQuery(

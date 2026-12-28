@@ -261,11 +261,7 @@ export function minimumRole(rules: RoleRules, ability: Ability): Role {
 
 /** Why a member action breaks the rank rule (`details.problem` of a 403 `rank`). */
 export type RankProblem =
-  | "self"
-  | "owner_role"
-  | "target_is_owner"
-  | "role_too_high"
-  | "not_allowed";
+  "self" | "owner_role" | "target_is_owner" | "role_too_high" | "not_allowed";
 
 export interface Manager {
   userId: string | undefined;

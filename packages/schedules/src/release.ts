@@ -463,10 +463,7 @@ export function planRelease(
 // ───────────────────────────── time, approval and lateness at run time ─────────────────────────────
 
 export type ExpiredReason =
-  | "unapproved"
-  | "approval_lost"
-  | "auto_window_ended"
-  | "creator_removed";
+  "unapproved" | "approval_lost" | "auto_window_ended" | "creator_removed";
 export type ApprovalVerdict = { ok: true } | { ok: false; reason: ExpiredReason };
 
 /**

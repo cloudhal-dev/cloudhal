@@ -29,14 +29,7 @@ export interface TermDetail {
  * and `archiveOff` a 404; `retired` a 410.
  */
 export type ArchiveReason =
-  | "indexed"
-  | "thin"
-  | "noindex"
-  | "empty"
-  | "proposed"
-  | "internal"
-  | "retired"
-  | "archiveOff";
+  "indexed" | "thin" | "noindex" | "empty" | "proposed" | "internal" | "retired" | "archiveOff";
 
 /** `POST …/terms/:id/preview`: the archive page with the unsaved text, and its public state. */
 export interface TermPreview {
