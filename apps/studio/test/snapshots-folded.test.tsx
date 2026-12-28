@@ -113,10 +113,9 @@ describe("folded snapshots in the list", () => {
     render(wrap(<SnapshotsPage />));
     const folded = await row("Edit two");
     expect(folded.getByText("Folded")).toBeInTheDocument();
-    expect(folded.getByRole("link", { name: "Folded into Session end" })).toHaveAttribute(
-      "href",
-      "/sites/site_1/snapshots?diff=snap_last",
-    );
+    expect(
+      folded.getByRole("link", { name: /^Folded into Session end · Oct 8, 2026/ }),
+    ).toHaveAttribute("href", "/sites/site_1/snapshots?diff=snap_last");
     const compare = folded.getByRole("button", { name: "Compare" });
     expect(compare).toBeDisabled();
     fireEvent.focus(compare.parentElement as HTMLElement);

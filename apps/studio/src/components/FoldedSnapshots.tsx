@@ -14,7 +14,7 @@ import {
   Text,
 } from "@cloudhal/ui";
 import { GitDiff, Stack, Warning } from "@phosphor-icons/react";
-import { useI18n, useT } from "../i18n/index.tsx";
+import { useI18n } from "../i18n/index.tsx";
 import { absoluteTime } from "../lib/activity.ts";
 import { snapshotName } from "../lib/snapshots.ts";
 import { ErrorBanner } from "./ErrorBanner.tsx";
@@ -22,7 +22,10 @@ import { useSnapshotHeader } from "./useSnapshots.ts";
 
 const changesOf = (siteId: string, id: string) => `/sites/${siteId}/snapshots?diff=${id}`;
 
-/** Under a folded row's label: where it went, as a link to that snapshot's changes. */
+/**
+ * Under a folded row's label: where it went, as a link to that snapshot's changes. With its time,
+ * because the automatic labels of one session read the same ("update_page by <agent>").
+ */
 export function FoldedInto({
   siteId,
   into,
@@ -32,12 +35,15 @@ export function FoldedInto({
   into: string;
   all: readonly Snapshot[] | undefined;
 }) {
-  const t = useT("history");
+  const { t, locale } = useI18n("history");
   const target = all?.find((s) => s.id === into);
+  const name = target
+    ? `${snapshotName(target)} · ${absoluteTime(target.createdAt, locale)}`
+    : into;
   return (
     <Text variant="secondary" size="sm" as="span">
       <Link href={changesOf(siteId, into)} variant="inline">
-        {t("history.mark.into", { name: target ? snapshotName(target) : into })}
+        {t("history.mark.into", { name })}
       </Link>
     </Text>
   );
