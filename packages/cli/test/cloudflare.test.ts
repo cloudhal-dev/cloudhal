@@ -62,7 +62,7 @@ describe("Site Worker on workerd", () => {
       }),
       "test",
     );
-    const config = await buildSiteWorker(projectDir);
+    const { configPath: config } = await buildSiteWorker(projectDir);
 
     harness = createTestHarness({
       root: projectDir,

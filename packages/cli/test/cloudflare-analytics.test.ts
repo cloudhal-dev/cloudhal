@@ -121,7 +121,7 @@ describe("Site Worker analytics on workerd (RFC-0006)", () => {
       },
       "test",
     );
-    const config = await buildSiteWorker(projectDir);
+    const { configPath: config } = await buildSiteWorker(projectDir);
     const fake = path.join(tmp, "fake-wae.mjs");
     await writeFile(fake, FAKE_WAE);
     const fakeRl = path.join(tmp, "fake-rl.mjs");

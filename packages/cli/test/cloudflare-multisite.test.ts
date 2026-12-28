@@ -83,7 +83,7 @@ describe("multi-site Site Worker on workerd (RFC-0034 §4)", () => {
       }),
       "test",
     );
-    const config = await buildSiteWorker(projectDir);
+    const { configPath: config } = await buildSiteWorker(projectDir);
     harness = createTestHarness({
       root: projectDir,
       workers: [{ configPath: config, secrets: { CLOUDHAL_PURGE_TOKEN: PURGE_TOKEN } }],

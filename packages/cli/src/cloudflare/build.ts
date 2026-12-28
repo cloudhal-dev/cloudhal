@@ -1,18 +1,20 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { readSiteBuild, type SiteBuild, stampBuildOutputs } from "./build-output.ts";
 
 /**
- * Builds the project's Site Worker (`CLOUDHAL_TARGET=cloudflare astro build`). Output:
- * `dist/server/wrangler.json` (+ `entry.mjs`) and `dist/client` (static assets).
+ * Builds the project's Site Worker (`CLOUDHAL_TARGET=cloudflare astro build`) and describes what
+ * this build wrote; output left from an earlier build is never returned (`build-output.ts`).
  */
 export async function buildSiteWorker(
   projectDir: string,
   log: (line: string) => void = () => {},
-): Promise<string> {
+): Promise<SiteBuild> {
   const require = createRequire(path.join(projectDir, "package.json"));
   const astroBin = path.join(path.dirname(require.resolve("astro/package.json")), "bin/astro.mjs");
   const { VITEST: _v, NODE_ENV: _n, ...env } = process.env;
+  const before = await stampBuildOutputs(projectDir);
   await new Promise<void>((resolve, reject) => {
     const child = spawn(process.execPath, [astroBin, "build"], {
       cwd: projectDir,
@@ -32,5 +34,5 @@ export async function buildSiteWorker(
         : reject(new Error(`astro build failed (${code}):\n${output.slice(-4000)}`)),
     );
   });
-  return path.join(projectDir, "dist/server/wrangler.json");
+  return readSiteBuild(projectDir, before);
 }

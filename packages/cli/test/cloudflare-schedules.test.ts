@@ -67,7 +67,7 @@ describe("the scheduler on workerd (RFC-0008 step 6)", () => {
       siteWorkerConfig({ ...names, siteId }),
       "test",
     );
-    const siteConfig = await buildSiteWorker(projectDir);
+    const { configPath: siteConfig } = await buildSiteWorker(projectDir);
     const studioDir = path.join(tmp, "studio");
     await mkdir(studioDir);
     await writeFile(path.join(studioDir, "index.html"), "<!doctype html><title>Studio</title>");
