@@ -110,6 +110,7 @@ import {
   type CommentSettingsInput,
   defaultCommentSettings,
 } from "../settings.ts";
+import { commenterComments } from "./commenter-comments.ts";
 import {
   type CommentRow,
   SETTINGS_COLUMNS,
@@ -1410,7 +1411,7 @@ export class SqlCommentStore implements SubmissionStore {
 
   /**
    * Several commenters with their decrypted addresses in three reads, whatever their number (a
-   * personal-data export page stays inside D1 Free's 50 queries per invocation). Unknown ids are
+   * personal-data export page makes three round trips, not three per person). Unknown ids are
    * left out; the order is the order of `ids`.
    */
   async commenters(
@@ -1455,21 +1456,17 @@ export class SqlCommentStore implements SubmissionStore {
     return out;
   }
 
-  /** Every comment linked to a commenter, oldest first, in one read (a commenter's export). */
-  async commenterComments(siteId: string, commenterId: string): Promise<Comment[]> {
-    const rows = await this.sql.all<CommentRow>(
-      "SELECT * FROM comments WHERE site_id = ? AND email_id = ? ORDER BY created_at, id",
-      [siteId, commenterId],
-    );
-    return rows.map(toComment);
+  /** Every comment linked to a commenter, oldest first (a commenter's export). */
+  commenterComments(siteId: string, commenterId: string): Promise<Comment[]> {
+    return commenterComments(this.sql, siteId, commenterId);
   }
 
   /**
    * "Ban and hide past comments" (§14): hides the approved comments of a comment's author — every
    * approved comment linked to the same email, or the comment itself when it has none. Runs at
    * most `batches` set-based batches of `batch` comments (each one read and one batch of three
-   * statements, with the audit rows in the first), so one request stays inside D1 Free's 50
-   * queries per invocation; `more` says approved comments remain (send the request again).
+   * statements, with the audit rows in the first), so one request's work is bounded
+   * (`HIDE_PAST_BATCH`); `more` says approved comments remain (send the request again).
    */
   async hideApprovedOf(
     siteId: string,

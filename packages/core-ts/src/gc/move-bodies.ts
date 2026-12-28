@@ -13,8 +13,7 @@
  * the global copy stays, for other sites that may share it and for readers on older Workers.
  *
  * A dry run writes nothing, neither bodies nor the cursor: it starts at `from` and answers the
- * cursor to pass back. Worker-safe; D1 Free: each page is two statements with at most seven
- * parameters.
+ * cursor to pass back. Worker-safe: each page is two statements with at most seven parameters.
  */
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
 import { BLOB_CONCURRENCY, eachLimited } from "../concurrency.ts";
@@ -23,10 +22,19 @@ import { globalBodyKey, nodeBodyKey } from "../node-bodies.ts";
 import { LIVE_BODIES, liveBodiesParams } from "./policies.ts";
 import { type GcBudget, GcMeter } from "./state.ts";
 
-/** Per run: `objects` counts blob calls (Workers Free: about 45 subrequests a request). */
+/**
+ * Per run: `objects` counts blob calls, three for a body to copy. Workers Free allows 1,000 calls
+ * to R2 and D1 together an invocation (the 50 are for `fetch()` and the Cache API; limits read
+ * 2026-12-28), so they do not bind. Two other Free limits pull apart:
+ * - 5 million D1 rows read a day: every run reads the whole live set, about 40,000 rows on a site
+ *   of 4,500 bodies. At 13 bodies a run (40 calls, before #907) a pass read 14 million; at 40 a
+ *   run it reads 4.6 million.
+ * - 10 ms of CPU a request, which is not measured here: so 120 calls, not the 1,000 allowed. A run
+ *   that is ended keeps its copies, and the next one finds them.
+ */
 export const MOVE_BODIES_BUDGETS = {
   paid: { objects: 900, ms: 20_000, statements: 40, roots: 0 },
-  free: { objects: 40, ms: 4_000, statements: 10, roots: 0 },
+  free: { objects: 120, ms: 4_000, statements: 10, roots: 0 },
 } as const satisfies Record<string, GcBudget>;
 
 /** Hashes per page, at most (a page needs three blob calls per hash in the worst case). */

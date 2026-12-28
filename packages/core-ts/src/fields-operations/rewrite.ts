@@ -22,6 +22,7 @@ import { nodeHash } from "../hash.ts";
 import { passResetStatement } from "../list-values/state-sql.ts";
 import { STORE_ACTOR } from "../live-observer.ts";
 import { fieldAssetRefs } from "../media/field-refs.ts";
+import { nodeTexts } from "../node-pages.ts";
 import { and, type Cond, casUpdateStatement, hashIs } from "../node-sql.ts";
 import { hasReferenceFields } from "../references/issues.ts";
 import { definitionsAnchor } from "../references/sql.ts";
@@ -50,11 +51,11 @@ export async function loadEntries(
   siteId: string,
   collection: string,
 ): Promise<Row[]> {
-  const rows = await ctx.store.sql.all<{ body: string; hash: string }>(
-    `SELECT body, hash FROM nodes WHERE site_id = ? AND kind = 'contentEntry'
-       AND json_extract(body, '$.collection') = ? ORDER BY created_at, id`,
-    [siteId, collection],
-  );
+  const rows = await nodeTexts(ctx.store.sql, {
+    siteId,
+    kind: "contentEntry",
+    where: { sql: "json_extract(body, '$.collection') = ?", params: [collection] },
+  });
   return rows.map((r) => ({ entry: JSON.parse(r.body) as ContentEntry, hash: r.hash }));
 }
 

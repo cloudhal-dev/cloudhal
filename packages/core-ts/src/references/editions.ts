@@ -26,6 +26,7 @@ import {
   type SiteFields,
   sameJson,
 } from "../fields/types.ts";
+import { listNodes } from "../node-pages.ts";
 import { conversionCollections, conversionEntries, foldText } from "./conversion-maps.ts";
 import { convertingPath, loadNodeRows } from "./conversion-rows.ts";
 import { entryRefRows, holdsReferences, storedKey } from "./rows.ts";
@@ -188,16 +189,15 @@ async function textConverts(
   const { defs, group } = at;
   const needs = conversionCollections(defs);
   if (!needs) return () => false;
-  const rows = await sql.all<{ body: string }>(
-    `SELECT body FROM nodes WHERE site_id = ? AND kind = 'contentEntry'
-      AND json_extract(body, '$.collection') IN (SELECT value FROM json_each(?))`,
-    [toSite.id, JSON.stringify([...needs])],
-  );
-  const maps = conversionEntries(
-    rows.map((r) => JSON.parse(r.body) as ContentEntry),
-    toSite.defaultLocale ?? "en",
-    needs,
-  );
+  const entries = await listNodes<ContentEntry>(sql, {
+    siteId: toSite.id,
+    kind: "contentEntry",
+    where: {
+      sql: "json_extract(body, '$.collection') IN (SELECT value FROM json_each(?))",
+      params: [JSON.stringify([...needs])],
+    },
+  });
+  const maps = conversionEntries(entries, toSite.defaultLocale ?? "en", needs);
   // The converter's own rule: one group left once the entry's own is set aside.
   return (text) => (maps.byText.get(foldText(text)) ?? []).filter((g) => g !== group).length === 1;
 }

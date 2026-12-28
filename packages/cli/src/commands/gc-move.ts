@@ -39,7 +39,7 @@ export interface MoveBodiesCliResult {
   readonly pass: MoveBodiesCounts;
 }
 
-/** A pass of a site of a million bodies at the free plan's 13 a run fits; past this, stop. */
+/** A pass of a site of a million bodies at the free plan's 40 a run fits; past this, stop. */
 const MAX_RUNS = 100_000;
 
 type Run = (from: string | undefined) => Promise<MoveBodiesResult>;

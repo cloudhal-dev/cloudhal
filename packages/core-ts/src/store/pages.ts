@@ -7,6 +7,7 @@ import { nodeHash } from "../hash.ts";
 import { assertUnlocked } from "../holds.ts";
 import { ID_PREFIX } from "../ids.ts";
 import { fillMissingSrc } from "../media/refs.ts";
+import { listNodes } from "../node-pages.ts";
 import { and, casUpdateStatement, hashIs, OpBatch, runOpBatch } from "../node-sql.ts";
 import { type Creatable, uniquenessKey } from "../nodes.ts";
 import { refuseListingFeatures } from "../references/listing-gate.ts";
@@ -98,12 +99,8 @@ export class PageEngine {
   }
 
   /** A site's pages in creation order. */
-  async list(siteId: string): Promise<Page[]> {
-    const rows = await this.#ctx.sql.all<{ body: string }>(
-      "SELECT body FROM nodes WHERE site_id = ? AND kind = 'page' ORDER BY created_at, id",
-      [siteId],
-    );
-    return rows.map((r) => JSON.parse(r.body) as Page);
+  list(siteId: string): Promise<Page[]> {
+    return listNodes(this.#ctx.sql, { siteId, kind: "page" });
   }
 
   async updatePage(page: Page, options: NodeWriteOptions = {}): Promise<Page> {

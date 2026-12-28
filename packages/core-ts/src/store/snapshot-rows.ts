@@ -12,11 +12,16 @@
  * O(site size) in bytes read: about 240 MB and seconds at 10k entries.
  *
  * Refs and bodies are separate reads, and there is no transaction (D1 has none). So every body
- * read is checked against the hash its ref names. A mismatch, or a node gone in between, means a
- * write landed between the reads; the snapshot then takes the single consistent read it always
- * took.
+ * read is checked against the hash its ref names: with every hash matched, the bodies are those of
+ * the instant the refs were read at. A mismatch, or a node gone in between, means a write landed
+ * between the reads.
+ *
+ * Bodies come `BODIES_PER_READ` at a time (`node-pages.ts`: D1 ends a query with a result over
+ * 50 MB, #907). A site within one page still falls back to the single consistent read it always
+ * took. A larger one reads the refs again and then only the bodies that moved.
  */
-import { SQL_LIMITS, type SqlDriver } from "@cloudhal/storage";
+import type { SqlDriver } from "@cloudhal/storage";
+import { BODIES_PER_READ } from "../node-pages.ts";
 import type { Row } from "../node-sql.ts";
 
 /**
@@ -40,32 +45,81 @@ export interface SnapshotRows {
   readonly bodies: ReadonlyMap<string, string>;
 }
 
-/** Ids per `id IN (…)` read: D1's bound-parameter cap, less the site id. */
-export const IDS_PER_READ = SQL_LIMITS.maxBoundParams - 1;
+/** Reads of the refs before a large site's snapshot takes the one read of everything. */
+const ATTEMPTS = 5;
 
 type BodyRow = { id: string; hash: string; body: string };
 
-/** The single consistent read: every row with its body, in id order. */
-async function readAll(sql: SqlDriver, siteId: string): Promise<SnapshotRows> {
-  const rows = await sql.all<Row & { blob: string | null }>(
-    `SELECT *, ${BLOB} FROM nodes WHERE site_id = ? ORDER BY id`,
+type FullRow = Row & { blob: string | null };
+
+const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+const whole = (rows: readonly FullRow[]): SnapshotRows => ({
+  rows,
+  bodies: new Map(rows.map((r) => [r.id, r.body])),
+});
+
+function readRefs(sql: SqlDriver, siteId: string): Promise<RefRow[]> {
+  return sql.all<RefRow>(
+    `SELECT id, kind, rev, hash, ${BLOB} FROM nodes WHERE site_id = ? ORDER BY id`,
     [siteId],
   );
-  return { rows, bodies: new Map(rows.map((r) => [r.id, r.body])) };
 }
 
+/** Bodies by id, a page per read. `+site_id` keeps the primary key's index (not the site's). */
 async function readBodies(
   sql: SqlDriver,
   siteId: string,
-  fresh: readonly RefRow[],
-): Promise<BodyRow[]> {
-  // Past one chunk (a site's first snapshot, an import), one unsorted read of the site beats many
-  // small ones, and stays inside D1's per-invocation query budget.
-  if (fresh.length > IDS_PER_READ)
-    return sql.all<BodyRow>("SELECT id, hash, body FROM nodes WHERE site_id = ?", [siteId]);
-  return sql.all<BodyRow>(
-    `SELECT id, hash, body FROM nodes WHERE site_id = ? AND id IN (${fresh.map(() => "?").join(", ")})`,
-    [siteId, ...fresh.map((r) => r.id)],
+  ids: readonly string[],
+  into: Map<string, BodyRow>,
+): Promise<void> {
+  for (let i = 0; i < ids.length; i += BODIES_PER_READ) {
+    const rows = await sql.all<BodyRow>(
+      "SELECT id, hash, body FROM nodes WHERE id IN (SELECT value FROM json_each(?)) AND +site_id = ?",
+      [JSON.stringify(ids.slice(i, i + BODIES_PER_READ)), siteId],
+    );
+    for (const r of rows) into.set(r.id, r);
+  }
+}
+
+/** The refs, with the bodies of those `needs` names; undefined when a body is not its ref's. */
+async function matched(
+  sql: SqlDriver,
+  siteId: string,
+  needs: (ref: RefRow) => boolean,
+  got: Map<string, BodyRow>,
+): Promise<SnapshotRows | undefined> {
+  const rows = await readRefs(sql, siteId);
+  const wanted = rows.filter(needs);
+  const has = (r: RefRow) => got.get(r.id)?.hash === r.hash;
+  const missing = wanted.filter((r) => !has(r)).map((r) => r.id);
+  await readBodies(sql, siteId, missing, got);
+  if (!wanted.every(has)) return undefined;
+  return { rows, bodies: new Map(wanted.map((r) => [r.id, got.get(r.id)?.body ?? ""])) };
+}
+
+/**
+ * Every node with its body (`needs` narrows a large site's to those a snapshot stores). Rows
+ * unsorted: the database would sort every body to answer the first page.
+ */
+async function readAll(
+  sql: SqlDriver,
+  siteId: string,
+  needs: (ref: RefRow) => boolean,
+): Promise<SnapshotRows> {
+  const first = await sql.all<FullRow>(
+    `SELECT *, ${BLOB} FROM nodes WHERE site_id = ? LIMIT ${BODIES_PER_READ + 1}`,
+    [siteId],
+  );
+  if (first.length <= BODIES_PER_READ) return whole(first.sort(byId));
+  const got = new Map<string, BodyRow>(first.map((r) => [r.id, r]));
+  for (let i = 0; i < ATTEMPTS; i++) {
+    const read = await matched(sql, siteId, needs, got);
+    if (read) return read;
+  }
+  // A write between the reads every time: one read is one point in time, whatever its size.
+  return whole(
+    await sql.all<FullRow>(`SELECT *, ${BLOB} FROM nodes WHERE site_id = ? ORDER BY id`, [siteId]),
   );
 }
 
@@ -78,20 +132,7 @@ export async function readSnapshotRows(
   siteId: string,
   options: { readonly all: boolean; readonly stored: ReadonlySet<string> },
 ): Promise<SnapshotRows> {
-  if (options.all) return readAll(sql, siteId);
-  const rows = await sql.all<RefRow>(
-    `SELECT id, kind, rev, hash, ${BLOB} FROM nodes WHERE site_id = ? ORDER BY id`,
-    [siteId],
-  );
-  const fresh = rows.filter((r) => !options.stored.has(r.hash));
-  if (fresh.length === 0) return { rows, bodies: new Map() };
-  const got = new Map<string, BodyRow>();
-  for (const b of await readBodies(sql, siteId, fresh)) got.set(b.id, b);
-  const bodies = new Map<string, string>();
-  for (const r of fresh) {
-    const b = got.get(r.id);
-    if (!b || b.hash !== r.hash) return readAll(sql, siteId);
-    bodies.set(r.id, b.body);
-  }
-  return { rows, bodies };
+  const needs = (r: RefRow) => options.all || !options.stored.has(r.hash);
+  const read = options.all ? undefined : await matched(sql, siteId, needs, new Map());
+  return read ?? readAll(sql, siteId, needs);
 }

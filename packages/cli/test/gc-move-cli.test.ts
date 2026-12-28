@@ -107,7 +107,7 @@ describe("cloudhal gc --move-bodies (RFC-0059 3a-B2)", () => {
     // Snapshots of a page's versions: more bodies than one free-plan run copies.
     let page = (await store.listPages(site.id))[0];
     if (!page) throw new Error("no page");
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 45; i++) {
       page = await store.updatePage({ ...page, title: `Version ${i}` });
       await store.createSnapshot(site.id, { actor: person, reason: "manual" });
     }
