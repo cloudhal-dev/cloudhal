@@ -69,9 +69,9 @@ export function squashReadersSuite(ctx: SuiteContext): void {
       expect(done.snapshot).toMatchObject({ reason: "rollback", label: `rollback to ${c}` });
       // Now that target is what is live: there is nowhere to go.
       await expect(back({ confirmSquashedInto: c })).rejects.toThrow(/live already/);
-      // The confirmation changes nothing for a snapshot that has its nodes.
+      // A snapshot that has its nodes goes nowhere else, so confirming another id is refused.
       const plain = w.store.rollback(await w.site(), live, person, { confirmSquashedInto: c });
-      await expect(plain).rejects.toThrow(/not an ancestor/);
+      await expect(plain).rejects.toThrow(/not folded into/);
     });
   });
 }

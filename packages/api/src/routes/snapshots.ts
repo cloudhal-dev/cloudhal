@@ -297,7 +297,7 @@ export const snapshots: Hono<Env> = new Hono<Env>()
       const rolled = await store.rollback(site, param(c, "snapshotId"), actor, options);
       return c.json({ ...rolled, snapshot: await served(store, rolled.snapshot) });
     } catch (e) {
-      if (e instanceof Error && /not an ancestor|no published snapshot/.test(e.message))
+      if (e instanceof Error && /not an ancestor|no published snapshot|not folded into/.test(e.message))
         throw badRequest(e.message);
       throw e;
     }

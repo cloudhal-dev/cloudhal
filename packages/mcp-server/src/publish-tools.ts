@@ -1,6 +1,6 @@
 /** Snapshot, diff, preview, publish and rollback tools (approval-gated publishing). */
 
-import { SnapshotSquashedError, squashedInto } from "@cloudhal/core-ts";
+import { notFolded, SnapshotSquashedError, squashedInto } from "@cloudhal/core-ts";
 import { publishCounts, publishLines } from "./changes.ts";
 import {
   id,
@@ -210,6 +210,9 @@ const rollbackTool: ToolDefinition = {
     const into = await squashedInto(ctx.store.sql, a.snapshotId as string);
     if (into !== undefined && a.confirmSquashedInto !== into)
       mapError(new SnapshotSquashedError(a.snapshotId as string, into));
+    // Approvals shows the confirmed id as the target, so it must be the real one.
+    if (into === undefined && a.confirmSquashedInto !== undefined)
+      throw new ToolError("invalid", notFolded(a.snapshotId as string));
   },
   approvalPrompt: async (a, ctx) => {
     const snap = await ctx.store.snapshotRefs.header(a.snapshotId as string);
@@ -228,7 +231,7 @@ const rollbackTool: ToolDefinition = {
       });
       return { site: rolled.site, snapshot: await summarize(ctx.store, rolled.snapshot) };
     } catch (e) {
-      if (e instanceof Error && /not an ancestor|no published snapshot/.test(e.message))
+      if (e instanceof Error && /not an ancestor|no published snapshot|not folded into/.test(e.message))
         throw new ToolError("invalid", e.message);
       mapError(e);
     }

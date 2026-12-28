@@ -124,7 +124,7 @@ import {
 import { checkReservedPath, diffNodeRefs } from "./store/validation.ts";
 import type { CatalogSupport } from "./surfaces/catalog/support.ts";
 
-export type { RollbackOptions } from "./store/rollback.ts";
+export { notFolded, type RollbackOptions } from "./store/rollback.ts";
 export type { TranslationGroup, TranslationMember } from "./store/translations.ts";
 export type {
   NodeWriteOptions,
