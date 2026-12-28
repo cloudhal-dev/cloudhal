@@ -1,0 +1,66 @@
+{
+  "settings": {
+    "title": "Historial de instantáneas",
+    "description": "Los agentes crean una instantánea con cada cambio. Al fusionar, se conserva la última instantánea automática de una sesión y se descarta el contenido de las anteriores cuando son lo bastante antiguas.",
+    "switch": "Fusionar las instantáneas antiguas de los cambios de agentes",
+    "switchHint": "Mientras esté desactivado, ninguna instantánea pierde su contenido.",
+    "days": "Fusionar tras cuántos días",
+    "daysHint": "Un número entero del 1 al 999.",
+    "facts": {
+      "folds": {
+        "title": "Qué se fusiona",
+        "text": "Las instantáneas automáticas de una sesión de un agente, o de una ejecución, en la última de ellas. Una instantánea fusionada sigue en la lista con su fecha y autor, e indica adónde fue."
+      },
+      "keeps": {
+        "title": "Qué no se fusiona nunca",
+        "text": "Las instantáneas que alguna vez estuvieron en línea, las que creó o nombró una persona, las que menciona una aprobación o un lanzamiento, y las importaciones, reversiones y publicaciones programadas. Las anteriores a que Cloudhal pudiera fusionarlas también se conservan enteras."
+      },
+      "lost": {
+        "title": "Qué no se puede recuperar",
+        "text": "El contenido de una instantánea fusionada. No se puede publicar, comparar ni previsualizar, y revertir a ella lleva a la instantánea en la que se fusionó. Desactivarlo detiene la fusión, pero no recupera nada."
+      },
+      "stays": {
+        "title": "Qué se conserva",
+        "text": "El historial de versiones de cada página y artículo. Cada una de sus versiones se puede seguir abriendo y restaurando."
+      }
+    },
+    "badges": {
+      "off": "Desactivado",
+      "on": "{days, plural, one {Tras # día} many {Tras # de días} other {Tras # días}}"
+    },
+    "confirm": {
+      "title": "{days, plural, one {¿Fusionar las instantáneas de más de # día?} many {¿Fusionar las instantáneas de más de # de días?} other {¿Fusionar las instantáneas de más de # días?}}",
+      "description": "Lo que se fusiona no se puede deshacer: el contenido de una instantánea fusionada desaparece, aunque lo desactives más adelante.",
+      "first": "La fusión se ejecuta en segundo plano y puede empezar en unos minutos. Los historiales de versiones de páginas y artículos se conservan.",
+      "sooner": "{days, plural, one {Hasta ahora, las instantáneas conservaban su contenido # día. A partir de ahora se fusionarán más, y puede empezar en unos minutos.} many {Hasta ahora, las instantáneas conservaban su contenido # de días. A partir de ahora se fusionarán más, y puede empezar en unos minutos.} other {Hasta ahora, las instantáneas conservaban su contenido # días. A partir de ahora se fusionarán más, y puede empezar en unos minutos.}}",
+      "switchOn": "Activar la fusión",
+      "shorten": "{days, plural, one {Fusionar tras # día} many {Fusionar tras # de días} other {Fusionar tras # días}}"
+    },
+    "saved": "Ajuste del historial de instantáneas guardado",
+    "failed": "No se pudo guardar el ajuste del historial de instantáneas"
+  },
+  "mark": {
+    "badge": "Fusionada",
+    "into": "Fusionada en {name}",
+    "reason": "Esta instantánea se fusionó, así que su contenido ya no existe"
+  },
+  "diff": {
+    "folded": "Esta instantánea se fusionó",
+    "foldedDescription": "Su contenido ya no existe, así que no hay nada que comparar. Se fusionó en «{name}» ({when}), la última instantánea de la misma sesión.",
+    "foldedPlain": "Su contenido ya no existe, así que no hay nada que comparar.",
+    "open": "Ver los cambios de esa instantánea",
+    "jumped": "Las instantáneas justo anteriores a esta se fusionaron. Se compara con «{name}» ({when}), la última anterior a ellas que aún tiene su contenido.",
+    "noneLeft": "Las instantáneas anteriores a esta se fusionaron, así que su contenido ya no existe."
+  },
+  "rollback": {
+    "title": "¿Revertir a otra instantánea?",
+    "description": "«{name}» se fusionó y su contenido ya no existe. El sitio publicado irá a la instantánea en la que se fusionó, no a esta.",
+    "target": "El sitio publicado va a",
+    "staleTitle": "Aún no se ha revertido nada",
+    "stale": "Esta instantánea se fusionó después de cargar la lista. Comprueba adónde va ahora la reversión.",
+    "liveTitle": "No hay nada que revertir",
+    "live": "«{name}» se fusionó en la versión que está en línea ahora."
+  },
+  "previews": "Las instantáneas fusionadas no aparecen porque su contenido ya no existe.",
+  "requested": "Solicitada (fusionada)"
+}

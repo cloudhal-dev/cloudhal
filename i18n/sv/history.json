@@ -1,0 +1,66 @@
+{
+  "settings": {
+    "title": "Snapshothistorik",
+    "description": "Agenter tar en snapshot vid varje ändring. Sammanslagning behåller den sista automatiska snapshoten i en session och släpper innehållet i de tidigare, när de är gamla nog.",
+    "switch": "Slå ihop gamla snapshots av agenters ändringar",
+    "switchHint": "Så länge det här är av förlorar ingen snapshot sitt innehåll.",
+    "days": "Slå ihop efter hur många dagar",
+    "daysHint": "Ett heltal från 1 till 999.",
+    "facts": {
+      "folds": {
+        "title": "Vad som slås ihop",
+        "text": "De automatiska snapshots som hör till en agents session, eller till en körning, i den sista av dem. En sammanslagen snapshot finns kvar i listan med datum och författare och visar vart den tog vägen."
+      },
+      "keeps": {
+        "title": "Vad som aldrig slås ihop",
+        "text": "Snapshots som någon gång varit live, som en person har tagit eller namngett, som ett godkännande eller en release nämner, samt importer, återställningar och schemalagda publiceringar. Snapshots från innan Cloudhal kunde slå ihop dem förblir också hela."
+      },
+      "lost": {
+        "title": "Vad som inte går att få tillbaka",
+        "text": "Innehållet i en sammanslagen snapshot. Den kan inte publiceras, jämföras eller förhandsgranskas, och en återställning till den går till den snapshot den slogs ihop med. Att stänga av stoppar sammanslagningen men ger inget tillbaka."
+      },
+      "stays": {
+        "title": "Vad som finns kvar",
+        "text": "Varje sidas och artikels egen versionshistorik. Varje version i den kan fortfarande öppnas och återställas."
+      }
+    },
+    "badges": {
+      "off": "Av",
+      "on": "{days, plural, one {Efter # dag} other {Efter # dagar}}"
+    },
+    "confirm": {
+      "title": "{days, plural, one {Slå ihop snapshots som är äldre än # dag?} other {Slå ihop snapshots som är äldre än # dagar?}}",
+      "description": "Det som slås ihop går inte att ångra: innehållet i en sammanslagen snapshot är borta, även om du stänger av det här senare.",
+      "first": "Sammanslagningen körs i bakgrunden och kan börja inom några minuter. Versionshistoriken för sidor och artiklar finns kvar.",
+      "sooner": "{days, plural, one {Hittills har snapshots behållit sitt innehåll i # dag. Nu slås fler av dem ihop, och det kan börja inom några minuter.} other {Hittills har snapshots behållit sitt innehåll i # dagar. Nu slås fler av dem ihop, och det kan börja inom några minuter.}}",
+      "switchOn": "Slå på sammanslagning",
+      "shorten": "{days, plural, one {Slå ihop efter # dag} other {Slå ihop efter # dagar}}"
+    },
+    "saved": "Inställningen för snapshothistorik har sparats",
+    "failed": "Det gick inte att spara inställningen för snapshothistorik"
+  },
+  "mark": {
+    "badge": "Sammanslagen",
+    "into": "Sammanslagen med {name}",
+    "reason": "Den här snapshoten har slagits ihop, så innehållet är borta"
+  },
+  "diff": {
+    "folded": "Den här snapshoten har slagits ihop",
+    "foldedDescription": "Innehållet är borta, så det finns inget att jämföra. Den slogs ihop med ”{name}” ({when}), den sista snapshoten i samma session.",
+    "foldedPlain": "Innehållet är borta, så det finns inget att jämföra.",
+    "open": "Visa den snapshotens ändringar",
+    "jumped": "Snapshots precis före den här har slagits ihop. Jämförelsen görs med ”{name}” ({when}), den sista före dem som har kvar sitt innehåll.",
+    "noneLeft": "Snapshots före den här har slagits ihop, så innehållet är borta."
+  },
+  "rollback": {
+    "title": "Återställa till en annan snapshot?",
+    "description": "”{name}” har slagits ihop och innehållet är borta. Den publicerade webbplatsen går till den snapshot den slogs ihop med, inte till den här.",
+    "target": "Den publicerade webbplatsen går till",
+    "staleTitle": "Inget har återställts än",
+    "stale": "Den här snapshoten slogs ihop efter att listan hade laddats. Kontrollera vart återställningen går nu.",
+    "liveTitle": "Inget att återställa",
+    "live": "”{name}” har slagits ihop med den version som är live nu."
+  },
+  "previews": "Sammanslagna snapshots visas inte, eftersom innehållet är borta.",
+  "requested": "Begärd (sammanslagen)"
+}

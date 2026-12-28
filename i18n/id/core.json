@@ -703,6 +703,7 @@
       "unknown_component": "Situs ini tidak mengenal salah satu komponen atau jenis blok yang dipakai di sini. Pilih salah satu dari daftar situs.",
       "catalog_unsupported": "Server live situs ini belum bisa menampilkan salah satu komponen yang dipakai di sini. Deploy situs terlebih dahulu, atau pilih komponen lain.",
       "proposal_decided": "Orang lain baru saja memutuskan usulan ini, jadi tidak ada yang diterapkan. Daftar menunjukkan statusnya sekarang.",
+      "snapshot_squashed": "Snapshot ini sudah digabungkan ke snapshot yang lebih baru, jadi isinya sudah tidak ada. Gunakan snapshot tempat ia digabungkan.",
       "network": "Server tidak dapat dijangkau. Periksa koneksi Anda dan coba lagi.",
       "status": "Permintaan gagal (HTTP {status})."
     }

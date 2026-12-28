@@ -1746,6 +1746,9 @@
   "errors.api.proposal_decided": {
     "en": "Someone else decided on this proposal just now, so nothing was applied. The list shows where it stands."
   },
+  "errors.api.snapshot_squashed": {
+    "en": "This snapshot was folded into a later one, so its content is gone. Use the one it was folded into."
+  },
   "errors.api.network": {
     "en": "Can't reach the server. Check your connection and try again."
   },
@@ -12523,6 +12526,143 @@
   },
   "formsSettings.notices.failed": {
     "en": "Couldn't save the form notices"
+  },
+  "history.settings.title": {
+    "en": "Snapshot history"
+  },
+  "history.settings.description": {
+    "en": "Agents take a snapshot with every change. Folding keeps the last automatic snapshot of a session and drops the content of the ones before it, once they are old enough."
+  },
+  "history.settings.switch": {
+    "en": "Fold old snapshots of agents' edits"
+  },
+  "history.settings.switchHint": {
+    "en": "While this is off, no snapshot loses its content."
+  },
+  "history.settings.days": {
+    "en": "Fold after how many days"
+  },
+  "history.settings.daysHint": {
+    "en": "A whole number from 1 to 999.",
+    "note": "Under the days field, and its error for anything else."
+  },
+  "history.settings.facts.folds.title": {
+    "en": "What folds"
+  },
+  "history.settings.facts.folds.text": {
+    "en": "The automatic snapshots of one agent's session, or of one run, into the last one of it. A folded snapshot stays in the list with its date and author, and says where it went."
+  },
+  "history.settings.facts.keeps.title": {
+    "en": "What never folds"
+  },
+  "history.settings.facts.keeps.text": {
+    "en": "Snapshots that were ever live, that a person took or named, that an approval or a release names, and imports, rollbacks and scheduled publishes. Snapshots from before Cloudhal could fold them stay whole too."
+  },
+  "history.settings.facts.lost.title": {
+    "en": "What can't be brought back"
+  },
+  "history.settings.facts.lost.text": {
+    "en": "The content of a folded snapshot. It can't be published, compared or previewed, and a rollback to it goes to the snapshot it was folded into. Switching this off stops the folding but brings nothing back."
+  },
+  "history.settings.facts.stays.title": {
+    "en": "What stays"
+  },
+  "history.settings.facts.stays.text": {
+    "en": "Every page's and article's own version history. Each version in it can still be opened and restored."
+  },
+  "history.settings.badges.off": {
+    "en": "Off"
+  },
+  "history.settings.badges.on": {
+    "en": "{days, plural, one {After # day} other {After # days}}"
+  },
+  "history.settings.confirm.title": {
+    "en": "{days, plural, one {Fold snapshots older than # day?} other {Fold snapshots older than # days?}}"
+  },
+  "history.settings.confirm.description": {
+    "en": "You can't undo this for what folds: the content of a folded snapshot is gone, even if you switch this off later."
+  },
+  "history.settings.confirm.first": {
+    "en": "Folding runs in the background and can start within minutes. Version histories of pages and articles stay.",
+    "note": "When it was off."
+  },
+  "history.settings.confirm.sooner": {
+    "en": "{days, plural, one {Until now, snapshots kept their content for # day. More of them will fold now, and this can start within minutes.} other {Until now, snapshots kept their content for # days. More of them will fold now, and this can start within minutes.}}",
+    "note": "When the days get fewer; `days` is the saved number."
+  },
+  "history.settings.confirm.switchOn": {
+    "en": "Switch on folding"
+  },
+  "history.settings.confirm.shorten": {
+    "en": "{days, plural, one {Fold after # day} other {Fold after # days}}"
+  },
+  "history.settings.saved": {
+    "en": "Snapshot history setting saved"
+  },
+  "history.settings.failed": {
+    "en": "Could not save the snapshot history setting"
+  },
+  "history.mark.badge": {
+    "en": "Folded"
+  },
+  "history.mark.into": {
+    "en": "Folded into {name}",
+    "note": "A link to the snapshot it went into; `name` is that one's label or id."
+  },
+  "history.mark.reason": {
+    "en": "This snapshot was folded, so its content is gone",
+    "note": "Tooltip of the disabled Compare and Publish buttons."
+  },
+  "history.diff.folded": {
+    "en": "This snapshot was folded"
+  },
+  "history.diff.foldedDescription": {
+    "en": "Its content is gone, so there is nothing to compare. It went into “{name}” ({when}), the last snapshot of the same session."
+  },
+  "history.diff.foldedPlain": {
+    "en": "Its content is gone, so there is nothing to compare.",
+    "note": "While that snapshot's name is loading, or can't be loaded."
+  },
+  "history.diff.open": {
+    "en": "Show that snapshot's changes"
+  },
+  "history.diff.jumped": {
+    "en": "The snapshots just before this one were folded. This compares with “{name}” ({when}), the last one before them that still has its content.",
+    "note": "Above the changes, when the snapshots right before this one were folded."
+  },
+  "history.diff.noneLeft": {
+    "en": "The snapshots before this one were folded, so their content is gone.",
+    "note": "No earlier snapshot still has its content."
+  },
+  "history.rollback.title": {
+    "en": "Roll back to another snapshot?"
+  },
+  "history.rollback.description": {
+    "en": "“{name}” was folded and its content is gone. The live site will go to the snapshot it was folded into, not to this one."
+  },
+  "history.rollback.target": {
+    "en": "The live site goes to",
+    "note": "Above that snapshot's name, date and id."
+  },
+  "history.rollback.staleTitle": {
+    "en": "Nothing was rolled back yet"
+  },
+  "history.rollback.stale": {
+    "en": "This snapshot was folded after the list loaded. Check where the rollback goes now."
+  },
+  "history.rollback.liveTitle": {
+    "en": "Nothing to roll back"
+  },
+  "history.rollback.live": {
+    "en": "“{name}” was folded into the version that is live now."
+  },
+  "history.previews": {
+    "en": "Folded snapshots aren't listed, because their content is gone.",
+    "note": "Site settings › Preview links, under the snapshot choice."
+  },
+  "history.requested": {
+    "en": "Asked for (folded)",
+    "note": "An agent's rollback request that names a folded snapshot: the one it named."
   },
   "listings.listFields.title": {
     "en": "Listing fields"

@@ -1,0 +1,66 @@
+{
+  "settings": {
+    "title": "Snapshot history",
+    "description": "Agents take a snapshot with every change. Folding keeps the last automatic snapshot of a session and drops the content of the ones before it, once they are old enough.",
+    "switch": "Fold old snapshots of agents' edits",
+    "switchHint": "While this is off, no snapshot loses its content.",
+    "days": "Fold after how many days",
+    "daysHint": "A whole number from 1 to 999.",
+    "facts": {
+      "folds": {
+        "title": "What folds",
+        "text": "The automatic snapshots of one agent's session, or of one run, into the last one of it. A folded snapshot stays in the list with its date and author, and says where it went."
+      },
+      "keeps": {
+        "title": "What never folds",
+        "text": "Snapshots that were ever live, that a person took or named, that an approval or a release names, and imports, rollbacks and scheduled publishes. Snapshots from before Cloudhal could fold them stay whole too."
+      },
+      "lost": {
+        "title": "What can't be brought back",
+        "text": "The content of a folded snapshot. It can't be published, compared or previewed, and a rollback to it goes to the snapshot it was folded into. Switching this off stops the folding but brings nothing back."
+      },
+      "stays": {
+        "title": "What stays",
+        "text": "Every page's and article's own version history. Each version in it can still be opened and restored."
+      }
+    },
+    "badges": {
+      "off": "Off",
+      "on": "{days, plural, one {After # day} other {After # days}}"
+    },
+    "confirm": {
+      "title": "{days, plural, one {Fold snapshots older than # day?} other {Fold snapshots older than # days?}}",
+      "description": "You can't undo this for what folds: the content of a folded snapshot is gone, even if you switch this off later.",
+      "first": "Folding runs in the background and can start within minutes. Version histories of pages and articles stay.",
+      "sooner": "{days, plural, one {Until now, snapshots kept their content for # day. More of them will fold now, and this can start within minutes.} other {Until now, snapshots kept their content for # days. More of them will fold now, and this can start within minutes.}}",
+      "switchOn": "Switch on folding",
+      "shorten": "{days, plural, one {Fold after # day} other {Fold after # days}}"
+    },
+    "saved": "Snapshot history setting saved",
+    "failed": "Could not save the snapshot history setting"
+  },
+  "mark": {
+    "badge": "Folded",
+    "into": "Folded into {name}",
+    "reason": "This snapshot was folded, so its content is gone"
+  },
+  "diff": {
+    "folded": "This snapshot was folded",
+    "foldedDescription": "Its content is gone, so there is nothing to compare. It went into “{name}” ({when}), the last snapshot of the same session.",
+    "foldedPlain": "Its content is gone, so there is nothing to compare.",
+    "open": "Show that snapshot's changes",
+    "jumped": "The snapshots just before this one were folded. This compares with “{name}” ({when}), the last one before them that still has its content.",
+    "noneLeft": "The snapshots before this one were folded, so their content is gone."
+  },
+  "rollback": {
+    "title": "Roll back to another snapshot?",
+    "description": "“{name}” was folded and its content is gone. The live site will go to the snapshot it was folded into, not to this one.",
+    "target": "The live site goes to",
+    "staleTitle": "Nothing was rolled back yet",
+    "stale": "This snapshot was folded after the list loaded. Check where the rollback goes now.",
+    "liveTitle": "Nothing to roll back",
+    "live": "“{name}” was folded into the version that is live now."
+  },
+  "previews": "Folded snapshots aren't listed, because their content is gone.",
+  "requested": "Asked for (folded)"
+}

@@ -1,0 +1,66 @@
+{
+  "settings": {
+    "title": "Historia snapshotów",
+    "description": "Agenci tworzą snapshot przy każdej zmianie. Scalanie zachowuje ostatni automatyczny snapshot sesji i usuwa zawartość wcześniejszych, gdy są dość stare.",
+    "switch": "Scalaj stare snapshoty zmian agentów",
+    "switchHint": "Dopóki to jest wyłączone, żaden snapshot nie traci zawartości.",
+    "days": "Po ilu dniach scalać",
+    "daysHint": "Liczba całkowita od 1 do 999.",
+    "facts": {
+      "folds": {
+        "title": "Co jest scalane",
+        "text": "Automatyczne snapshoty jednej sesji agenta albo jednego uruchomienia, w ostatni z nich. Scalony snapshot zostaje na liście z datą i autorem i wskazuje, dokąd trafił."
+      },
+      "keeps": {
+        "title": "Co nigdy nie jest scalane",
+        "text": "Snapshoty, które kiedykolwiek były na żywo, które utworzyła lub nazwała osoba, które wskazuje zatwierdzenie lub wydanie, a także importy, wycofania i zaplanowane publikacje. Snapshoty sprzed czasu, gdy Cloudhal umiał je scalać, też pozostają w całości."
+      },
+      "lost": {
+        "title": "Czego nie da się przywrócić",
+        "text": "Zawartości scalonego snapshotu. Nie można go opublikować, porównać ani podejrzeć, a wycofanie do niego prowadzi do snapshotu, w który został scalony. Wyłączenie zatrzymuje scalanie, ale niczego nie przywraca."
+      },
+      "stays": {
+        "title": "Co zostaje",
+        "text": "Własna historia wersji każdej strony i każdego artykułu. Każdą wersję nadal można otworzyć i przywrócić."
+      }
+    },
+    "badges": {
+      "off": "Wyłączone",
+      "on": "{days, plural, one {Po # dniu} few {Po # dniach} many {Po # dniach} other {Po # dnia}}"
+    },
+    "confirm": {
+      "title": "{days, plural, one {Scalić snapshoty starsze niż # dzień?} few {Scalić snapshoty starsze niż # dni?} many {Scalić snapshoty starsze niż # dni?} other {Scalić snapshoty starsze niż # dnia?}}",
+      "description": "Scalenia nie można cofnąć: zawartość scalonego snapshotu znika, nawet jeśli później to wyłączysz.",
+      "first": "Scalanie działa w tle i może zacząć się w ciągu kilku minut. Historie wersji stron i artykułów zostają.",
+      "sooner": "{days, plural, one {Dotąd snapshoty zachowywały zawartość przez # dzień. Teraz scalonych zostanie więcej, a może się to zacząć w ciągu kilku minut.} few {Dotąd snapshoty zachowywały zawartość przez # dni. Teraz scalonych zostanie więcej, a może się to zacząć w ciągu kilku minut.} many {Dotąd snapshoty zachowywały zawartość przez # dni. Teraz scalonych zostanie więcej, a może się to zacząć w ciągu kilku minut.} other {Dotąd snapshoty zachowywały zawartość przez # dnia. Teraz scalonych zostanie więcej, a może się to zacząć w ciągu kilku minut.}}",
+      "switchOn": "Włącz scalanie",
+      "shorten": "{days, plural, one {Scalaj po # dniu} few {Scalaj po # dniach} many {Scalaj po # dniach} other {Scalaj po # dnia}}"
+    },
+    "saved": "Zapisano ustawienie historii snapshotów",
+    "failed": "Nie udało się zapisać ustawienia historii snapshotów"
+  },
+  "mark": {
+    "badge": "Scalony",
+    "into": "Scalony w {name}",
+    "reason": "Ten snapshot został scalony, więc jego zawartości już nie ma"
+  },
+  "diff": {
+    "folded": "Ten snapshot został scalony",
+    "foldedDescription": "Jego zawartości już nie ma, więc nie ma czego porównać. Został scalony w „{name}” ({when}), ostatni snapshot tej samej sesji.",
+    "foldedPlain": "Jego zawartości już nie ma, więc nie ma czego porównać.",
+    "open": "Pokaż zmiany tamtego snapshotu",
+    "jumped": "Snapshoty tuż przed tym zostały scalone. Porównanie dotyczy „{name}” ({when}), ostatniego przed nimi, który wciąż ma zawartość.",
+    "noneLeft": "Snapshoty przed tym zostały scalone, więc ich zawartości już nie ma."
+  },
+  "rollback": {
+    "title": "Wycofać do innego snapshotu?",
+    "description": "„{name}” został scalony i jego zawartości już nie ma. Witryna na żywo przejdzie do snapshotu, w który został scalony, a nie do tego.",
+    "target": "Witryna na żywo przechodzi do",
+    "staleTitle": "Nic jeszcze nie wycofano",
+    "stale": "Ten snapshot został scalony po wczytaniu listy. Sprawdź, dokąd teraz prowadzi wycofanie.",
+    "liveTitle": "Nie ma czego wycofać",
+    "live": "„{name}” został scalony w wersję, która jest teraz na żywo."
+  },
+  "previews": "Scalonych snapshotów nie ma na liście, bo ich zawartości już nie ma.",
+  "requested": "Wskazany (scalony)"
+}

@@ -703,6 +703,7 @@
       "unknown_component": "Deze site kent een van de hier gebruikte componenten of bloktypen niet. Kies er een uit de lijst van de site.",
       "catalog_unsupported": "De live server van deze site kan een van de hier gebruikte componenten nog niet tonen. Deploy eerst de site of kies een ander component.",
       "proposal_decided": "Iemand anders heeft net over dit voorstel beslist, dus er is niets toegepast. De lijst toont hoe het ervoor staat.",
+      "snapshot_squashed": "Deze snapshot is samengevoegd in een latere, dus de inhoud is weg. Gebruik de snapshot waarin hij is samengevoegd.",
       "network": "Kan de server niet bereiken. Controleer je verbinding en probeer het opnieuw.",
       "status": "Het verzoek is mislukt (HTTP {status})."
     }

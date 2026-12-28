@@ -703,6 +703,7 @@
       "unknown_component": "Den här webbplatsen känner inte till en av komponenterna eller blocktyperna som används här. Välj en från webbplatsens lista.",
       "catalog_unsupported": "Den här webbplatsens liveserver kan inte visa en av komponenterna som används här än. Driftsätt webbplatsen först eller välj en annan komponent.",
       "proposal_decided": "Någon annan har just beslutat om förslaget, så inget tillämpades. Listan visar hur det står till.",
+      "snapshot_squashed": "Den här snapshoten har slagits ihop med en senare, så innehållet är borta. Använd den snapshot den slogs ihop med.",
       "network": "Det går inte att nå servern. Kontrollera anslutningen och försök igen.",
       "status": "Förfrågan misslyckades (HTTP {status})."
     }

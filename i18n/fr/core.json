@@ -703,6 +703,7 @@
       "unknown_component": "Ce site ne connaît pas l’un des composants ou types de bloc utilisés ici. Choisissez-en un dans la liste du site.",
       "catalog_unsupported": "Le serveur en ligne de ce site ne peut pas encore afficher l’un des composants utilisés ici. Déployez d’abord le site, ou choisissez un autre composant.",
       "proposal_decided": "Quelqu’un d’autre vient de statuer sur cette proposition, donc rien n’a été appliqué. La liste montre où elle en est.",
+      "snapshot_squashed": "Cet instantané a été fusionné dans un instantané plus récent, son contenu n’existe plus. Utilisez celui dans lequel il a été fusionné.",
       "network": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
       "status": "La requête a échoué (HTTP {status})."
     }

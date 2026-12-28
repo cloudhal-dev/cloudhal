@@ -1,0 +1,66 @@
+{
+  "settings": {
+    "title": "Snapshot geçmişi",
+    "description": "Agent'lar her değişiklikte bir snapshot alır. Birleştirme, bir oturumun son otomatik snapshot'ını tutar; öncekilerin içeriğini yeterince eskidiklerinde siler.",
+    "switch": "Agent değişikliklerinin eski snapshot'larını birleştir",
+    "switchHint": "Bu kapalıyken hiçbir snapshot içeriğini kaybetmez.",
+    "days": "Kaç gün sonra birleştirilsin",
+    "daysHint": "1 ile 999 arasında bir tam sayı.",
+    "facts": {
+      "folds": {
+        "title": "Neler birleştirilir",
+        "text": "Bir agent oturumunun ya da bir çalıştırmanın otomatik snapshot'ları, içlerinden sonuncusunda birleştirilir. Birleştirilen snapshot tarihi ve yazarıyla listede kalır, nereye gittiğini de gösterir."
+      },
+      "keeps": {
+        "title": "Neler asla birleştirilmez",
+        "text": "Bir kez bile canlıya çıkmış, bir kişinin aldığı ya da adlandırdığı, bir onayın ya da release'in andığı snapshot'lar; içe aktarmalar, geri almalar ve zamanlanmış yayınlar. Cloudhal'ın birleştirme özelliğinden önceki snapshot'lar da bütün kalır."
+      },
+      "lost": {
+        "title": "Neler geri getirilemez",
+        "text": "Birleştirilen snapshot'ın içeriği. Yayınlanamaz, karşılaştırılamaz, önizlenemez; ona geri almak, birleştirildiği snapshot'a götürür. Bunu kapatmak birleştirmeyi durdurur ama hiçbir şeyi geri getirmez."
+      },
+      "stays": {
+        "title": "Neler kalır",
+        "text": "Her sayfanın ve makalenin kendi sürüm geçmişi. İçindeki her sürüm açılabilir ve geri yüklenebilir."
+      }
+    },
+    "badges": {
+      "off": "Kapalı",
+      "on": "{days, number} gün sonra"
+    },
+    "confirm": {
+      "title": "{days, number} günden eski snapshot'lar birleştirilsin mi?",
+      "description": "Birleştirilenler için geri dönüş yok: Birleştirilen snapshot'ın içeriği, bunu sonradan kapatsan da silinmiş olur.",
+      "first": "Birleştirme arka planda çalışır ve birkaç dakika içinde başlayabilir. Sayfa ve makalelerin sürüm geçmişi kalır.",
+      "sooner": "Şimdiye kadar snapshot'lar içeriğini {days, number} gün koruyordu. Artık daha fazlası birleştirilecek ve bu birkaç dakika içinde başlayabilir.",
+      "switchOn": "Birleştirmeyi aç",
+      "shorten": "{days, number} gün sonra birleştir"
+    },
+    "saved": "Snapshot geçmişi ayarı kaydedildi",
+    "failed": "Snapshot geçmişi ayarı kaydedilemedi"
+  },
+  "mark": {
+    "badge": "Birleştirildi",
+    "into": "Birleştirildiği snapshot: {name}",
+    "reason": "Bu snapshot birleştirildi, içeriği artık yok"
+  },
+  "diff": {
+    "folded": "Bu snapshot birleştirildi",
+    "foldedDescription": "İçeriği artık yok, bu yüzden karşılaştırılacak bir şey de yok. Aynı oturumun son snapshot'ında birleştirildi: “{name}” ({when}).",
+    "foldedPlain": "İçeriği artık yok, bu yüzden karşılaştırılacak bir şey de yok.",
+    "open": "O snapshot'ın değişikliklerini göster",
+    "jumped": "Bundan hemen önceki snapshot'lar birleştirildi. Karşılaştırma, onlardan önce içeriği hâlâ duran son snapshot ile yapılıyor: “{name}” ({when}).",
+    "noneLeft": "Bundan önceki snapshot'lar birleştirildi, içerikleri artık yok."
+  },
+  "rollback": {
+    "title": "Başka bir snapshot'a geri alınsın mı?",
+    "description": "“{name}” birleştirildi ve içeriği artık yok. Canlı site buna değil, birleştirildiği snapshot'a gider.",
+    "target": "Canlı sitenin gideceği snapshot",
+    "staleTitle": "Henüz hiçbir şey geri alınmadı",
+    "stale": "Bu snapshot, liste yüklendikten sonra birleştirildi. Geri almanın şimdi nereye gittiğini kontrol et.",
+    "liveTitle": "Geri alınacak bir şey yok",
+    "live": "“{name}” şu anda canlı olan sürümde birleştirildi."
+  },
+  "previews": "Birleştirilen snapshot'lar listelenmez, çünkü içerikleri artık yok.",
+  "requested": "İstenen (birleştirilmiş)"
+}

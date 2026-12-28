@@ -1,0 +1,66 @@
+{
+  "settings": {
+    "title": "Cronologia degli snapshot",
+    "description": "Gli agenti creano uno snapshot a ogni modifica. L’accorpamento conserva l’ultimo snapshot automatico di una sessione ed elimina il contenuto dei precedenti, quando sono abbastanza vecchi.",
+    "switch": "Accorpa i vecchi snapshot delle modifiche degli agenti",
+    "switchHint": "Finché è disattivo, nessuno snapshot perde il suo contenuto.",
+    "days": "Accorpa dopo quanti giorni",
+    "daysHint": "Un numero intero da 1 a 999.",
+    "facts": {
+      "folds": {
+        "title": "Cosa viene accorpato",
+        "text": "Gli snapshot automatici di una sessione di un agente, o di un’esecuzione, nell’ultimo di essi. Uno snapshot accorpato resta nell’elenco con data e autore e indica dove è finito."
+      },
+      "keeps": {
+        "title": "Cosa non viene mai accorpato",
+        "text": "Gli snapshot che sono stati online, quelli creati o nominati da una persona, quelli citati da un’approvazione o da un rilascio, e importazioni, ripristini e pubblicazioni programmate. Restano interi anche quelli creati prima che Cloudhal potesse accorparli."
+      },
+      "lost": {
+        "title": "Cosa non si può recuperare",
+        "text": "Il contenuto di uno snapshot accorpato. Non si può pubblicare, confrontare né vedere in anteprima, e un ripristino porta allo snapshot in cui è stato accorpato. Disattivando si ferma l’accorpamento, ma non si recupera nulla."
+      },
+      "stays": {
+        "title": "Cosa resta",
+        "text": "La cronologia delle versioni di ogni pagina e articolo. Ogni versione si può ancora aprire e ripristinare."
+      }
+    },
+    "badges": {
+      "off": "Disattivo",
+      "on": "{days, plural, one {Dopo # giorno} many {Dopo # di giorni} other {Dopo # giorni}}"
+    },
+    "confirm": {
+      "title": "{days, plural, one {Accorpare gli snapshot più vecchi di # giorno?} many {Accorpare gli snapshot più vecchi di # di giorni?} other {Accorpare gli snapshot più vecchi di # giorni?}}",
+      "description": "Per ciò che viene accorpato non si torna indietro: il contenuto di uno snapshot accorpato è perso, anche se disattivi l’opzione in seguito.",
+      "first": "L’accorpamento avviene in background e può iniziare entro pochi minuti. Le cronologie delle versioni di pagine e articoli restano.",
+      "sooner": "{days, plural, one {Finora gli snapshot conservavano il contenuto per # giorno. Ora ne verranno accorpati di più, e può iniziare entro pochi minuti.} many {Finora gli snapshot conservavano il contenuto per # di giorni. Ora ne verranno accorpati di più, e può iniziare entro pochi minuti.} other {Finora gli snapshot conservavano il contenuto per # giorni. Ora ne verranno accorpati di più, e può iniziare entro pochi minuti.}}",
+      "switchOn": "Attiva l’accorpamento",
+      "shorten": "{days, plural, one {Accorpa dopo # giorno} many {Accorpa dopo # di giorni} other {Accorpa dopo # giorni}}"
+    },
+    "saved": "Impostazione della cronologia degli snapshot salvata",
+    "failed": "Impossibile salvare l’impostazione della cronologia degli snapshot"
+  },
+  "mark": {
+    "badge": "Accorpato",
+    "into": "Accorpato in {name}",
+    "reason": "Questo snapshot è stato accorpato, quindi il suo contenuto non c’è più"
+  },
+  "diff": {
+    "folded": "Questo snapshot è stato accorpato",
+    "foldedDescription": "Il suo contenuto non c’è più, quindi non c’è nulla da confrontare. È stato accorpato in “{name}” ({when}), l’ultimo snapshot della stessa sessione.",
+    "foldedPlain": "Il suo contenuto non c’è più, quindi non c’è nulla da confrontare.",
+    "open": "Mostra le modifiche di quello snapshot",
+    "jumped": "Gli snapshot subito prima di questo sono stati accorpati. Il confronto è con “{name}” ({when}), l’ultimo prima di loro che ha ancora il suo contenuto.",
+    "noneLeft": "Gli snapshot prima di questo sono stati accorpati, quindi il loro contenuto non c’è più."
+  },
+  "rollback": {
+    "title": "Ripristinare un altro snapshot?",
+    "description": "“{name}” è stato accorpato e il suo contenuto non c’è più. Il sito online passerà allo snapshot in cui è stato accorpato, non a questo.",
+    "target": "Il sito online passa a",
+    "staleTitle": "Non è ancora stato ripristinato nulla",
+    "stale": "Questo snapshot è stato accorpato dopo il caricamento dell’elenco. Controlla dove porta ora il ripristino.",
+    "liveTitle": "Nulla da ripristinare",
+    "live": "“{name}” è stato accorpato nella versione ora online."
+  },
+  "previews": "Gli snapshot accorpati non sono in elenco, perché il loro contenuto non c’è più.",
+  "requested": "Richiesto (accorpato)"
+}
