@@ -21,6 +21,7 @@ import { migrateSurface } from "../surfaces.ts";
 import { checkCatalog } from "./catalog-check.ts";
 import { planDeclarations } from "./collection-paths.ts";
 import type { StoreContext } from "./context.ts";
+import { checkHistorySetting } from "./history-setting.ts";
 import { planFieldDefinitions } from "./site-fields.ts";
 import { planListings } from "./site-listings.ts";
 import { planPermalinks } from "./site-permalinks.ts";
@@ -46,6 +47,7 @@ export class SiteEngine {
       updatedAt: ts,
     };
     assertValid("site", site);
+    checkHistorySetting(site, undefined, {});
     checkTimeZone(site.timeZone);
     checkThemeConfig(this.#ctx.graph.themeSettings, site.theme.config, undefined);
     await planFieldDefinitions(this.#ctx, undefined, site);
@@ -92,6 +94,8 @@ export class SiteEngine {
         stored?.chrome?.footer?.region,
       );
     assertValid("site", next);
+    // RFC-0059 §4.4: `history` is a person's setting.
+    checkHistorySetting(next, stored, options);
     // RFC-0025 §2: the footer's region is a surface, checked like a page's; RFC-0051 §3: when
     // this write changes it, against the site's catalog.
     const region = next.chrome?.footer?.region;

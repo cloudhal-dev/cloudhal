@@ -47,13 +47,14 @@ import {
 import { importHistoryStatements } from "./sync-history.ts";
 import { importSnapshotStatements } from "./sync-import-trees.ts";
 import { planLedger } from "./sync-ledger.ts";
-import { keepTargetPublished } from "./sync-published.ts";
+import { keepTargetSettings } from "./sync-published.ts";
 
 export interface ImportPlanOptions {
   /** As `importSite`'s (`CopySiteOptions`). */
   mode?: "bootstrap" | "replace" | undefined;
   gates?: GateSupport | undefined;
   published?: "source" | "target" | undefined;
+  history?: "source" | "target" | undefined;
   fieldTypes?: FieldTypeSupport | undefined;
   catalog?: CatalogHolder | undefined;
   /**
@@ -316,10 +317,11 @@ async function nodeChanges(
     siteId,
   ]);
   // A push keeps the deployment's publish pointer once it has one (`published: "target"`).
-  const rows =
-    options.published === "target"
-      ? await keepTargetPublished(bundle.nodes, target, siteId)
-      : bundle.nodes;
+  // `history` is a person's setting (RFC-0059 §4.4): only a pull takes the bundle's.
+  const rows = await keepTargetSettings(bundle.nodes, target, siteId, {
+    published: options.published === "target",
+    history: options.history !== "source",
+  });
   const sig = (n: NodeRow) => `${n.id}@${n.rev}:${n.hash}`;
   const srcSig = new Set(rows.map(sig));
   const dstSig = new Set(target.map(sig));
