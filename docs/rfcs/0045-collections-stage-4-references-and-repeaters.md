@@ -1244,8 +1244,8 @@ Rollout step 2 shipped in two PRs: 2a, store and integrity, and 2b, the consumer
       - On Free, a reference site with more terms than the allowance leaves purges everything on every release, because the planner reads every term. No cache priming is built for it.
       - On Free, a reference-site release that changes an existing asset reads every entry, page and term one by one in the asset rule, so above about 350 nodes it purges everything.
       - The AI Search mirror's R2 calls (RFC-0029) are not counted.
-  - **`RELEASE_EXECUTOR_COST` is 26 statements:**
-    - the stored plan (1), the reads (3), the batch (8) and `refreshSearch` (7);
+  - **`RELEASE_EXECUTOR_COST` is 27 statements** (26 before #941):
+    - the stored plan (1), the reads (3), the batch (8, and 1 for the mark of its pointer move, RFC-0059 A1) and `refreshSearch` (7);
     - then the re-plan's two `getSnapshot` reads, the bookkeeping (4) and `recordPurge` (1).
 
     The rare site-moved retry stays outside it, as before.
