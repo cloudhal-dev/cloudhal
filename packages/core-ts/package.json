@@ -59,7 +59,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm test",
-    "gen:icons": "node scripts/gen-icons.ts"
+    "gen:icons": "node scripts/gen-icons.ts",
+    "bench:site-history": "node bench/site-history/run.ts"
   },
   "dependencies": {
     "@cloudhal/core-contracts": "workspace:*",
