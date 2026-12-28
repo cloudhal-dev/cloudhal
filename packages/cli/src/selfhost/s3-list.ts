@@ -33,13 +33,18 @@ const ENTITIES: Readonly<Record<string, string>> = {
 export function decodeXml(text: string): string {
   let out = "";
   let at = 0;
+  // The first `;` after the current `&`, kept until passed: searched once, not from every `&`.
+  let semi = -1;
   for (;;) {
     const amp = text.indexOf("&", at);
     if (amp === -1) return out + text.slice(at);
     out += text.slice(at, amp);
-    const semi = text.indexOf(";", amp + 1);
-    // An entity name is short: a missing or far `;` is a literal `&`.
-    if (semi === -1 || semi - amp > 10) {
+    if (semi < amp) {
+      semi = text.indexOf(";", amp + 1);
+      if (semi === -1) return out + text.slice(amp);
+    }
+    // An entity name is short: a far `;` is a literal `&`.
+    if (semi - amp > 10) {
       out += "&";
       at = amp + 1;
       continue;

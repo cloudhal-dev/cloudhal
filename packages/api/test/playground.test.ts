@@ -171,11 +171,27 @@ describe("createApi({ playground })", () => {
   });
 
   it("judges a path with a long run of slashes in linear time (#168)", () => {
-    // `/\/+$/` on the request path took about 150 ms per 16k slashes, on every request.
-    const start = performance.now();
-    expect(isBlockedInPlayground("GET", `/api/${"/".repeat(200_000)}x`)).toBe("unclassified");
+    // `/\/+$/` on the request path took about 150 ms per 16k slashes, on every request. The guard
+    // splits the path once per declared route, so its time also follows the runner's speed and the
+    // number of routes (#870): judge the growth, not the clock. 16 times the slashes take about 16
+    // times as long in linear time, and far more than 48 times with that regex (about 140).
+    const SLASHES = 5_000;
+    const GROWTH = 16;
+    const time = (slashes: number) => {
+      const path = `/api/${"/".repeat(slashes)}x`;
+      const start = performance.now();
+      expect(isBlockedInPlayground("GET", path)).toBe("unclassified");
+      return performance.now() - start;
+    };
+    // The fastest of interleaved runs: a pause of the runner only ever makes a run slower.
+    let short = Number.POSITIVE_INFINITY;
+    let long = Number.POSITIVE_INFINITY;
+    for (let run = 0; run < 5; run++) {
+      short = Math.min(short, time(SLASHES));
+      long = Math.min(long, time(SLASHES * GROWTH));
+    }
+    expect(long / short).toBeLessThan(GROWTH * 3);
     expect(isBlockedInPlayground("GET", "/api/me///")).toBeUndefined();
-    expect(performance.now() - start).toBeLessThan(1500);
   });
 
   it("refuses the OAuth discovery documents even when mcp.oauth is configured", async () => {

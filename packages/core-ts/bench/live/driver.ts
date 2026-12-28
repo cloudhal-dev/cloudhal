@@ -8,6 +8,7 @@ import { Transform } from "@tiptap/pm/transform";
 import { CommitClient } from "../../src/body-doc/collab/client.ts";
 import { bodySchema } from "../../src/body-doc/index.ts";
 import { CallErrors, classifyStatus, statusSummary } from "./swarm-errors.ts";
+import { SocketWatch } from "./swarm-sockets.ts";
 
 export interface Targets {
   a: string;
@@ -295,6 +296,7 @@ export async function swarm(t: Targets, o: SwarmOptions) {
   const agentLatency: number[] = [];
   let slowDowns = 0;
   const errors = new CallErrors();
+  const watch = new SocketWatch((path) => path === `/room/${room}/agent`);
   const agent = async (n: number) => {
     let calls = 0;
     const period = 1000 / (o.callsPerSecond ?? 1);
@@ -334,6 +336,7 @@ export async function swarm(t: Targets, o: SwarmOptions) {
   await Promise.all([typing, ...Array.from({ length: o.agents }, (_, i) => agent(i))]);
   const elapsed = (performance.now() - began) / 1000;
   const used = process.cpuUsage(cpu);
+  const failedSockets = watch.stop();
   // The longest any person waited for a batch, counting batches still unanswered when typing ended.
   const now = performance.now();
   const waiting = people.flatMap((p) => [...p.sentAt.values()].map((at) => now - at));
@@ -373,6 +376,8 @@ export async function swarm(t: Targets, o: SwarmOptions) {
     refused: people.reduce((n, p) => n + p.client.stats.refused, 0),
     slowDowns,
     ...errors.report(),
+    /** Only when calls threw: what their sockets were doing (`swarm-sockets.ts`, #870). */
+    ...(failedSockets ? { failedSockets } : {}),
     ...(o.hot ? { crowd: crowdNumbers(people, waiting) } : {}),
   };
 }
@@ -438,9 +443,10 @@ export function notes(report: Record<string, unknown>): string[] {
  * Worker or the room; a 503 from workerd's HTTP server only if the runtime itself raised an
  * `OVERLOADED` exception (none of the probe's code does). A 429 would be the room asking an agent
  * to slow down: reported as `slowDowns`, like people's `refused` steps, not judged. A thrown
- * `fetch` is the driver's side of the socket; it stays judged until its recorded cause is shown
- * to be the harness's and fixed there. The driver sets no timeout of its own (Node's defaults:
- * 10 s to connect, 300 s for headers), so a slow runner cannot turn a slow answer into an error.
+ * `fetch` is the driver's side of the socket; it stays judged until its recorded cause
+ * (`failedSockets`, `swarm-sockets.ts`) is shown to be the harness's and fixed there. The driver
+ * sets no timeout of its own (Node's defaults: 10 s to connect, 300 s for headers), so a slow
+ * runner cannot turn a slow answer into an error.
  */
 export function problems(report: Record<string, unknown>): string[] {
   const out: string[] = [];
