@@ -58,6 +58,7 @@ import {
   loadedNamespaces,
   loadNamespace,
   loadNamespaceIndex,
+  loadOnce,
   type Namespace,
   type NamespaceCatalogs,
 } from "./namespaces.ts";
@@ -97,30 +98,17 @@ const CORE_MODULES = import.meta.glob<{ messages: Messages }>([
   "!./locales.ts",
   "!./namespaces.ts",
 ]);
-const corePending = new Map<Locale, Promise<void>>();
+const coreLoads = new Map<Locale, Promise<void>>([["en", Promise.resolve()]]);
 
-/** Loads `locale`'s core catalog, once (the same promise until it settles; a failure can retry). */
+/** Loads `locale`'s core catalog, once (`loadOnce`: a stable promise for React's `use`). */
 export function loadLocale(locale: Locale): Promise<void> {
-  if (catalogs[locale]) return Promise.resolve();
-  let promise = corePending.get(locale);
-  if (!promise) {
+  return loadOnce(coreLoads, locale, async () => {
     const load = CORE_MODULES[`./${locale}.ts`];
-    if (!load) return Promise.reject(new Error(`no core catalog for locale "${locale}"`));
+    if (!load) throw new Error(`no core catalog for locale "${locale}"`);
     // The language's namespace loaders come with it, so its first lazy namespace waits no longer.
     void loadNamespaceIndex(locale).catch(() => {});
-    promise = load().then(
-      ({ messages }) => {
-        catalogs[locale] = messages;
-        corePending.delete(locale);
-      },
-      (error: unknown) => {
-        corePending.delete(locale);
-        throw error;
-      },
-    );
-    corePending.set(locale, promise);
-  }
-  return promise;
+    catalogs[locale] = (await load()).messages;
+  });
 }
 
 /** Whether `locale`'s core catalog is here. */
@@ -312,8 +300,6 @@ export function I18nProvider({
     document.documentElement.lang = locale;
     document.documentElement.dir = directionOf(locale);
   }, [locale]);
-  // Normally loaded before the first render (main.tsx); otherwise wait for it here.
-  if (!localeLoaded(locale)) use(loadLocale(locale));
   const value = useMemo<I18nValue<Namespace>>(
     () => ({
       locale,
@@ -323,18 +309,26 @@ export function I18nProvider({
     }),
     [locale, setLocale],
   );
+  // Normally loaded before the first render (main.tsx); otherwise wait for it here. After every other
+  // hook: React's replay of this render skips the call once the language is there, and a hook that
+  // followed would throw (#898, see `useMessages`).
+  if (!localeLoaded(locale)) use(loadLocale(locale));
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
 /**
  * Suspends until `namespaces` are loaded in `locales` (the current locale by default). The route
  * preloads them (`withMessages`), so this normally returns at once.
+ *
+ * `use` runs for every namespace, loaded or not: React replays a suspended render once its promise
+ * settles, and only a repeated `use` call puts it back on the hooks of a first render. Skipping the
+ * call because the words had arrived by then made the next hook throw (#898).
  */
 export function useMessages(namespaces: readonly Namespace[], locales?: readonly Locale[]): void {
   const ctx = useContext(I18nContext);
   if (!ctx) throw new Error("useMessages must be used inside <I18nProvider>");
   for (const locale of locales ?? [ctx.locale])
-    for (const ns of namespaces) if (!loadedCatalog(ns, locale)) use(loadNamespace(ns, locale));
+    for (const ns of namespaces) use(loadNamespace(ns, locale));
 }
 
 /** The locale, its switch and `t` for the core keys plus lazy `namespaces` (suspends until loaded). */
