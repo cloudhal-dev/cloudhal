@@ -32,7 +32,8 @@ import {
   MAX_RELEASE_ITEMS,
   REQUEST_HORIZON_DAYS,
 } from "@cloudhal/schedules";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
+import type { PasswordlessSummary } from "../auth/way-back.ts";
 import type { Env } from "../context.ts";
 import type { PlaygroundInfo } from "../playground.ts";
 
@@ -85,6 +86,12 @@ export interface InstanceInfo {
    * can send (RFC-0011; Studio then offers "Forgot password?").
    */
   passwordReset: ("admin" | "email")[];
+  /**
+   * RFC-0060 P7: accounts that sign in with passkeys only, for people who hold `members:manage`
+   * (absent for everybody else). `lockedOut` of them can't sign in now, because passkeys are off
+   * here or were made for another Studio host: send them reset links.
+   */
+  passwordless?: PasswordlessSummary;
 }
 
 export interface CommentsFeature {
@@ -254,11 +261,11 @@ export interface SkillSummary {
 }
 
 export function instanceRoutes(
-  info: () => InstanceInfo | Promise<InstanceInfo>,
+  info: (c: Context<Env>) => InstanceInfo | Promise<InstanceInfo>,
   skills: LoadedSkill[],
 ): Hono<Env> {
   return new Hono<Env>()
-    .get("/instance", async (c) => c.json(await info()))
+    .get("/instance", async (c) => c.json(await info(c)))
     .get("/skills", async (c) =>
       c.json(
         await Promise.all(

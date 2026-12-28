@@ -6,12 +6,14 @@ import {
   type OwnershipResolver,
   roleScopes,
 } from "@cloudhal/agent-runtime";
+import { newRowId } from "../staff.ts";
 import type { AuthDeps } from "./deps.ts";
 import { actorIdForUser, elevationOf, modeOf, permissionsOf, storedScopes } from "./key-rows.ts";
 import { API_KEY_PERMISSION_RESOURCE, type KeyNarrowing, type StaffService } from "./types.ts";
+import { endSessions, writePassword } from "./way-back.ts";
 
 export function createStaffService(d: AuthDeps): StaffService {
-  const { now, staffStore, instance, api, context, keysOf } = d;
+  const { now, sql, staffStore, instance, api, context, keysOf } = d;
   const ownership: OwnershipResolver = {
     async personOf(actor) {
       if (actor.kind === "human") return actor.id;
@@ -29,6 +31,11 @@ export function createStaffService(d: AuthDeps): StaffService {
     async sessionUserId(headers) {
       return (await instance.api.getSession({ headers }))?.user.id;
     },
+    async liveSessionId(headers) {
+      // Past the 60 s cookie cache: a session that was revoked is gone here at once.
+      const query = { disableCookieCache: true };
+      return (await instance.api.getSession({ headers, query }))?.session.id;
+    },
     async userByEmail(email) {
       const found = await (await context()).internalAdapter.findUserByEmail(email.toLowerCase());
       return found
@@ -38,9 +45,14 @@ export function createStaffService(d: AuthDeps): StaffService {
     async verifyPassword(userId, password) {
       const ctx = await context();
       const account = await ctx.internalAdapter.findCredentialAccount(userId);
-      if (!account?.password) return false;
+      if (!account?.password) {
+        // As sign-in does (RFC-0060 fact G1): the time tells nobody that there is no password.
+        await ctx.password.hash(password);
+        return false;
+      }
       return ctx.password.verify({ hash: account.password, password });
     },
+    hashPassword: async (password) => (await context()).password.hash(password),
     async createUser({ email, name, password, emailVerified }) {
       const { user } = await api.createUser({
         body: { email, password, name, data: { emailVerified } },
@@ -68,18 +80,13 @@ export function createStaffService(d: AuthDeps): StaffService {
       await ctx.internalAdapter.deleteSession(target.token);
       return true;
     },
-    async setPassword(userId, password) {
-      const ctx = await context();
-      const hash = await ctx.password.hash(password);
-      if (await ctx.internalAdapter.findCredentialAccount(userId))
-        await ctx.internalAdapter.updatePassword(userId, hash);
-      else
-        await ctx.internalAdapter.createAccount({
-          userId,
-          providerId: "credential",
-          accountId: userId,
-          password: hash,
-        });
+    async setPassword(userId, password, options) {
+      const hash = await (await context()).password.hash(password);
+      const at = now().toISOString();
+      await sql.batch([
+        ...writePassword({ userId, hash, rowId: newRowId(), at }),
+        ...(options?.endSessions ? [endSessions(userId)] : []),
+      ]);
     },
     async narrowKeys(userId, role) {
       const out: KeyNarrowing[] = [];

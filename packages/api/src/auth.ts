@@ -88,11 +88,10 @@ export function createAuth(options: AuthOptions): CloudhalAuth {
     agentKeys: createAgentKeyService(d),
     staff: createStaffService(d),
     signUp: signUpMode(options),
-    passkeys: createPasskeyService(
-      options.sql,
-      options.passkeys,
-      options.now ?? (() => new Date()),
-    ),
+    passkeys: createPasskeyService(options.sql, options.passkeys, {
+      now: options.now ?? (() => new Date()),
+      host: options.passkeyHost,
+    }),
     instance: d.instance as unknown as Auth,
     ...(d.endpoints && options.mcpOauth
       ? {

@@ -23,6 +23,8 @@ export function mountAdmin(app: Hono<Env>, deps: ApiDeps): AdminProblem[] {
         aiTransport: deps.ai?.transport,
         render: deps.mcp?.render,
         gc,
+        passkeys: deps.passkeys,
+        mail: Boolean(deps.mail),
       }),
     );
     return [];

@@ -51,6 +51,30 @@ export function resetMail(input: {
   };
 }
 
+/** RFC-0060 P3: an Administrator removed the passkeys of a member who has no password. */
+export function passkeysRemovedMail(input: {
+  to: string;
+  deployment: string;
+  name: string | null;
+  url: string;
+  expiresAt: string;
+}): MailMessage {
+  return {
+    to: input.to,
+    subject: `Set a password for ${input.deployment}`,
+    text: [
+      `Hello ${input.name ?? ""}`.trimEnd() + ",",
+      "",
+      `An administrator removed the passkeys of your account on ${input.deployment} and signed you out.`,
+      "Your account has no password, so you need one to sign in again.",
+      "",
+      `Choose a password: ${input.url}`,
+      "",
+      `The link works once and expires ${when(input.expiresAt)}. After that, ask an administrator for a new one.`,
+    ].join("\n"),
+  };
+}
+
 export function passwordChangedMail(input: {
   to: string;
   deployment: string;

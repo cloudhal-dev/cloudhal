@@ -1,7 +1,7 @@
 /** RFC-0060 §6 on the admin Worker: where passkeys work, from configuration or Cloudflare's routing. */
 import { describe, expect, it } from "vitest";
 import { adminOrigin } from "../src/admin-origin.ts";
-import { type AdminPasskeyEnv, adminPasskeys } from "../src/admin-passkeys.ts";
+import { type AdminPasskeyEnv, adminPasskeys, passkeyHost } from "../src/admin-passkeys.ts";
 
 const at = (env: AdminPasskeyEnv & { CLOUDHAL_BASE_URL?: string }, href: string) => {
   const url = new URL(href);
@@ -26,6 +26,17 @@ describe("adminPasskeys (RFC-0060 §6)", () => {
     const env = { CLOUDHAL_BASE_URL: "https://cms.example.org" };
     expect(at(env, "https://cms.example.org/")?.origin).toBe("https://cms.example.org");
     expect(at(env, "https://admin.acct.workers.dev/")).toBeUndefined();
+  });
+
+  it("names the pinned host on every host of the Worker, and none where passkeys are off (P7)", () => {
+    const host = (env: AdminPasskeyEnv & { CLOUDHAL_BASE_URL?: string }, href: string) =>
+      passkeyHost(env, adminOrigin(env, new URL(href)));
+    const env = { CLOUDHAL_STUDIO_ORIGIN: "https://studio.example.com" };
+    expect(host(env, "https://admin.acct.workers.dev/")).toBe("studio.example.com");
+    expect(host({}, "https://admin.acct.workers.dev/")).toBe("admin.acct.workers.dev");
+    const off = { ...env, CLOUDHAL_PASSKEYS: "off" };
+    expect(host(off, "https://studio.example.com/")).toBeUndefined();
+    expect(host({ CLOUDHAL_PASSKEYS: "pinned" }, "http://localhost:8787/")).toBeUndefined();
   });
 
   it("on self-host counts only CLOUDHAL_BASE_URL, whatever Host the proxy forwards", () => {

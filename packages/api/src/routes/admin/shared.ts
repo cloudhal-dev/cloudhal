@@ -3,6 +3,7 @@
 import type { StoragePair } from "@cloudhal/core-ts";
 import type { RenderDeps } from "@cloudhal/mcp-server/tools";
 import type { AiTransport } from "../../ai/client.ts";
+import type { PasskeyService } from "../../auth.ts";
 
 /** What the admin sub-apps need beyond the request context. */
 export interface AdminDeps {
@@ -10,6 +11,9 @@ export interface AdminDeps {
   aiTransport?: AiTransport | undefined;
   /** A browser for the eval's design pass (RFC-0021 21c). */
   render?: RenderDeps | undefined;
+  /** RFC-0060 P7: the accounts without a password (`accounts.ts`), and whether mail can be sent. */
+  passkeys?: PasskeyService | undefined;
+  mail?: boolean;
   /** RFC-0059 3a-C: `CLOUDHAL_GC` and the plan, for `/api/admin/gc`. */
   gc?: { readonly gc: string | undefined; readonly paid: boolean } | undefined;
 }

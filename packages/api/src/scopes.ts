@@ -70,6 +70,8 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", "/api/admin/sites/:siteId/media/:sha256", "deploy-token"],
   ["PUT", "/api/admin/sites/:siteId/media/:sha256", "deploy-token"],
   ["POST", "/api/admin/owner", "deploy-token"],
+  // RFC-0060 P7: what `cloudhal deploy`, `doctor --remote` and the self-host start warn about
+  ["GET", "/api/admin/accounts/passwordless", "deploy-token"],
   // RFC-0034 §2–3: `cloudhal site list|create|delete`
   ["GET", "/api/admin/sites", "deploy-token"],
   ["POST", "/api/admin/sites", "deploy-token"],
@@ -153,6 +155,7 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["PATCH", "/api/account/passkeys/:id", "member"],
   ["DELETE", "/api/account/passkeys/:id", "member"],
   ["POST", "/api/account/passkeys/password", "member"], // §4: a new password after a passkey sign-in
+  ["DELETE", "/api/account/password", "member"], // phase 5: the password off (routes/account-password.ts)
   ["POST", "/api/account/step-up", "member"], // §8: Confirm with passkey (routes/step-up.ts)
   // RFC-0034 A2: per-site roles
   ["PUT", "/api/members/:userId/sites", "members:manage"],

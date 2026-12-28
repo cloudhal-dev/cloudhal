@@ -300,7 +300,7 @@
       "params": 5
     },
     "packages/api/src/routes/invites.ts::inviteRoutes": {
-      "lines": 193
+      "lines": 186
     },
     "packages/api/src/routes/members.ts::auditEvent": {
       "params": 5

@@ -17,7 +17,8 @@
  *   consumes nothing; 410 `invite_gone`
  * - `POST /accept` {token, name?, password} → `{user, role}` + session cookie. 409
  *   `signed_in_as_other`, 410 `invite_gone`, 400 `weak_password` / `name_required`, 403
- *   `wrong_password` (existing account), 409 `already_member`
+ *   `wrong_password` (existing account), 409 `already_member`. An existing account without a
+ *   password takes this one (RFC-0060 P6, `invite-account.ts`)
  */
 import {
   canInvite,
@@ -27,13 +28,14 @@ import {
 } from "@cloudhal/agent-runtime";
 import type { Actor } from "@cloudhal/core-contracts";
 import { type Context, Hono } from "hono";
-import { actorIdForUser, type StaffService } from "../auth.ts";
+import { actorIdForUser, type PasskeyService, type StaffService } from "../auth.ts";
 import type { Env } from "../context.ts";
 import { isEmailAddress } from "../email.ts";
 import { apiError, badRequest, notFound } from "../errors.ts";
 import { MailError } from "../mail.ts";
 import { inviteMail } from "../mail-messages.ts";
 import { param } from "../params.ts";
+import { requirePassword } from "../passwords.ts";
 import type { InviteRow } from "../staff.ts";
 import {
   hashToken,
@@ -44,6 +46,7 @@ import {
   newToken,
   studioOrigin,
 } from "../tokens.ts";
+import { proveAccount } from "./invite-account.ts";
 import { inviteTarget } from "./member-sites.ts";
 import { auditEvent, me, rankError } from "./members.ts";
 
@@ -112,6 +115,7 @@ function staffOf(c: Context<Env>): StaffService {
 export function inviteRoutes(options: {
   studioOrigin?: string | undefined;
   trustedOrigins: ReadonlySet<string>;
+  passkeys?: PasskeyService | undefined;
 }): Hono<Env> {
   return new Hono<Env>()
     .post("/inspect", async (c) => {
@@ -134,17 +138,7 @@ export function inviteRoutes(options: {
       await limitPublic(c, "invite");
       const body = await jsonBody(c);
       const { invite, hash } = await usableInvite(staff, body.token);
-      const password = body.password;
-      if (
-        typeof password !== "string" ||
-        password.length < staff.minPasswordLength ||
-        password.length > staff.maxPasswordLength
-      )
-        throw apiError(
-          400,
-          "weak_password",
-          `the password needs ${staff.minPasswordLength} to ${staff.maxPasswordLength} characters`,
-        );
+      const password = requirePassword(staff, body.password);
       const existing = await staff.userByEmail(invite.email);
       // No silent session switch (also blocks login CSRF): a different signed-in user is refused.
       const signedIn = await staff.sessionUserId(c.req.raw.headers);
@@ -155,11 +149,12 @@ export function inviteRoutes(options: {
           "You are signed in as someone else. Sign out first, then open the invite link again.",
         );
       let name: string | undefined;
+      let restored: string | undefined; // RFC-0060 P6: the password of an account without one
       if (existing) {
         if (await staff.store.member(existing.id))
           throw apiError(409, "already_member", "this account is already a member");
-        if (!(await staff.verifyPassword(existing.id, password)))
-          throw apiError(403, "wrong_password", "the password is not correct for this account");
+        const proof = { invite, userId: existing.id, password };
+        restored = await proveAccount(staff, options.passkeys, proof);
       } else {
         name = typeof body.name === "string" ? body.name.replace(/\s+/g, " ").trim() : "";
         if (!name || name.length > 100)
@@ -184,7 +179,7 @@ export function inviteRoutes(options: {
         }
       }
       if (existing && invite.delivery === "email") await staff.markEmailVerified(existing.id);
-      if (!(await staff.store.completeInvite(invite, user.id)))
+      if (!(await staff.store.completeInvite(invite, user.id, restored)))
         throw apiError(409, "conflict", "the invite could not be completed; ask for a new one");
       const headers = await staff.signIn(invite.email, password);
       const actor: Actor = { kind: "human", id: actorIdForUser(user.id), name: user.name };
@@ -193,6 +188,7 @@ export function inviteRoutes(options: {
         role: invite.role,
         invitedBy: invite.inviterId,
         account: existing ? "existing" : "new",
+        ...(restored ? { passwordSet: true } : {}),
       });
       const res = c.json({
         user: { id: user.id, actorId: actor.id, name: user.name, email: user.email },

@@ -15,10 +15,8 @@
 import { Hono } from "hono";
 import type { PasskeyService } from "../auth/passkeys.ts";
 import type { Env } from "../context.ts";
-import { apiError } from "../errors.ts";
-import { assertFreshSignIn } from "../fresh-sign-in.ts";
+import { assertPasskeySignIn } from "../passkey-session.ts";
 import { auditEvent, me } from "./members.ts";
-import { openedByPasskey } from "./passkeys.ts";
 
 const NEEDS_PASSKEY =
   "confirming with a passkey needs a passkey sign-in from the last 15 minutes: confirm again";
@@ -33,9 +31,7 @@ export function stepUpRoutes(passkeys: PasskeyService): Hono<Env> {
   return new Hono<Env>().post("/step-up", async (c) => {
     const { person, actor, staff } = me(c);
     const signedInAt = c.get("principal")?.signedInAt;
-    assertFreshSignIn(c, NEEDS_PASSKEY);
-    if (!openedByPasskey(await passkeys.list(person.userId), signedInAt))
-      throw apiError(403, "passkey_sign_in_required", NEEDS_PASSKEY);
+    await assertPasskeySignIn(c, passkeys, person.userId, NEEDS_PASSKEY);
     const body = ((await c.req.json().catch(() => ({}))) ?? {}) as { replacedSessionId?: unknown };
     const replaced = sessionIdOf(body.replacedSessionId);
     const revoked = replaced ? await staff.revokeOtherSession(c.req.raw.headers, replaced) : false;

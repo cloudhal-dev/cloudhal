@@ -8,9 +8,10 @@
  *   member, the lookup and the mail run after the response. At most 3 mails per address per hour.
  *   404 `email_unavailable` without a sender; 400 for something that is not an address.
  * - `POST /inspect` {token} → `{name, email, expiresAt}`; 410 `reset_gone`
- * - `POST /complete` {token, password} → `{ok: true}`: sets the password, signs the person out
- *   everywhere; single use (guarded). A link the member asked for by email also marks the address
- *   verified; with a sender, the member is told by email. 400 `weak_password`, 410 `reset_gone`
+ * - `POST /complete` {token, password} → `{ok: true}`: sets the password, for an account without one
+ *   too (RFC-0060 P2), and signs the person out everywhere; single use (guarded). A link the member
+ *   asked for by email also marks the address verified; with a sender, the member is told by email.
+ *   400 `weak_password`, 410 `reset_gone`
  */
 
 import type { AuditLog } from "@cloudhal/agent-runtime";
@@ -22,6 +23,7 @@ import { isEmailAddress } from "../email.ts";
 import { apiError, badRequest, notFound } from "../errors.ts";
 import { MailError, type MailSender } from "../mail.ts";
 import { passwordChangedMail, resetMail } from "../mail-messages.ts";
+import { requirePassword } from "../passwords.ts";
 import {
   hashToken,
   isToken,
@@ -144,20 +146,9 @@ export function passwordResetRoutes(options: {
       await limitPublic(c, "reset");
       const body = await jsonBody(c);
       const { hash, reset, member } = await usable(staff, body.token);
-      const password = body.password;
-      if (
-        typeof password !== "string" ||
-        password.length < staff.minPasswordLength ||
-        password.length > staff.maxPasswordLength
-      )
-        throw apiError(
-          400,
-          "weak_password",
-          `the password needs ${staff.minPasswordLength} to ${staff.maxPasswordLength} characters`,
-        );
+      const password = requirePassword(staff, body.password);
       if (!(await staff.store.claimReset(hash))) throw gone();
-      await staff.setPassword(member.userId, password);
-      await staff.revokeSessions(member.userId);
+      await staff.setPassword(member.userId, password, { endSessions: true });
       // Only a member can ask for their own link (an Administrator never resets themself), and it
       // went to their address: opening it proves the address.
       const viaEmail = reset.createdBy === member.userId;

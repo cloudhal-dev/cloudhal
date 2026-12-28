@@ -45,18 +45,41 @@ function usable(origin: URL): boolean {
   return origin.protocol === "https:" || host === "localhost";
 }
 
-/** The passkey settings for one request, or `undefined` where passkeys are off. */
-export function adminPasskeys(env: AdminPasskeyEnv, own: AdminOrigin): PasskeySettings | undefined {
-  const url = own.url;
-  const mode = env.CLOUDHAL_PASSKEYS?.trim().toLowerCase();
+const modeOf = (env: AdminPasskeyEnv) => env.CLOUDHAL_PASSKEYS?.trim().toLowerCase();
+
+/** Where this deployment's passkeys work, whichever of its hosts the request came to. */
+function deploymentPasskeys(
+  env: AdminPasskeyEnv,
+  own: AdminOrigin,
+): { readonly settings: PasskeySettings; readonly pinned: boolean } | undefined {
+  const mode = modeOf(env);
   if (mode === "off") return undefined;
   const studio = studioOrigin(env.CLOUDHAL_STUDIO_ORIGIN);
   if (studio === null) return undefined;
   const pin = studio ?? (own.pinned ? own.origin : undefined);
   if (!pin && mode === "pinned") return undefined;
-  const origin = new URL(pin ?? url.origin);
-  // On Cloudflare a pinned Studio host offers passkeys there only.
-  if (pin && mode !== "pinned" && origin.hostname !== url.hostname) return undefined;
+  const origin = new URL(pin ?? own.url.origin);
   if (!usable(origin)) return undefined;
-  return { rpID: origin.hostname, origin: origin.origin };
+  return {
+    settings: { rpID: origin.hostname, origin: origin.origin },
+    pinned: Boolean(pin),
+  };
 }
+
+/** The passkey settings for one request, or `undefined` where passkeys are off. */
+export function adminPasskeys(env: AdminPasskeyEnv, own: AdminOrigin): PasskeySettings | undefined {
+  const found = deploymentPasskeys(env, own);
+  if (!found) return undefined;
+  // On Cloudflare a pinned Studio host offers passkeys there only.
+  if (found.pinned && modeOf(env) !== "pinned" && found.settings.rpID !== own.url.hostname)
+    return undefined;
+  return found.settings;
+}
+
+/**
+ * RFC-0060 P7: the host the passkeys belong to, also for a request to another host of the Worker.
+ * `cloudhal deploy` and `doctor --remote` ask at `workers.dev` whom a setting locks out, while
+ * members sign in at the custom Studio domain.
+ */
+export const passkeyHost = (env: AdminPasskeyEnv, own: AdminOrigin): string | undefined =>
+  deploymentPasskeys(env, own)?.settings.rpID;

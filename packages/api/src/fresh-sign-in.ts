@@ -23,7 +23,9 @@
  *   approver's own agent (which every elevation request is, `auto` ones included).
  *
  * Adding and removing one's own passkey (`routes/passkeys.ts`) and form destinations
- * (`routes/forms.ts`) call `assertFreshSignIn` themselves.
+ * (`routes/forms.ts`) call `assertFreshSignIn` themselves. Setting a new password without the
+ * current one, turning the password off and an Owner's transfer without a password also need that
+ * sign-in to have been a passkey's (`passkey-session.ts`).
  */
 import { isAgentMode, isMoreAutonomous } from "@cloudhal/agent-runtime";
 import { trimEndChar } from "@cloudhal/core-ts/names";

@@ -64,16 +64,20 @@ export interface Flags {
   readonly up?: boolean;
   /** User verified (bit 2). */
   readonly uv?: boolean;
+  /** A synced passkey: backup eligible and backed up (bits 3 and 4). */
+  readonly synced?: boolean;
 }
 
 const flagByte = (f: Flags, extra: number) =>
-  (f.up === false ? 0 : 0x01) | (f.uv === false ? 0 : 0x04) | extra;
+  (f.up === false ? 0 : 0x01) | (f.uv === false ? 0 : 0x04) | (f.synced ? 0x18 : 0) | extra;
 
 export interface Credential {
   readonly id: Uint8Array;
   readonly keys: CryptoKeyPair;
   readonly rpId: string;
   readonly userHandle: string;
+  /** Made as a synced passkey: every assertion says so too. */
+  readonly synced: boolean;
   counter: number;
 }
 
@@ -124,7 +128,14 @@ export async function createCredential(
     ]),
   );
   return {
-    credential: { id, keys, rpId: o.rpId, userHandle: options.user.id, counter: 0 },
+    credential: {
+      id,
+      keys,
+      rpId: o.rpId,
+      userHandle: options.user.id,
+      synced: o.flags?.synced === true,
+      counter: 0,
+    },
     response: {
       id: b64url(id),
       rawId: b64url(id),
@@ -150,7 +161,7 @@ export async function getAssertion(
   const n = credential.counter;
   const authData = concat(
     await sha256(new TextEncoder().encode(o.rpId ?? credential.rpId)),
-    Uint8Array.of(flagByte(o.flags ?? {}, 0)),
+    Uint8Array.of(flagByte({ synced: credential.synced, ...o.flags }, 0)),
     Uint8Array.of(n >>> 24, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff),
   );
   const clientData = new TextEncoder().encode(
