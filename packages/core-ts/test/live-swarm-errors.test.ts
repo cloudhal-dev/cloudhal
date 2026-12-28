@@ -3,6 +3,8 @@
  * status counts as, what a report keeps of each error, and how `problems()` (`bench/live/
  * driver.ts`) judges them. The real runs are `.github/workflows/live-spike.yml`'s.
  */
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { problems } from "../bench/live/driver.ts";
 import {
@@ -12,6 +14,7 @@ import {
   MAX_ERROR_MESSAGES,
   MAX_MESSAGE_CHARS,
 } from "../bench/live/swarm-errors.ts";
+import { SocketWatch } from "../bench/live/swarm-sockets.ts";
 
 const row = (extra: Record<string, unknown>) => ({
   agents: 500,
@@ -98,5 +101,36 @@ describe("problems() on a swarm's errors", () => {
     expect(problems({ swarm500: { agents: 500, converged: "10/10", errors: 15 } })).toEqual([
       "swarm500: 15 errors",
     ]);
+  });
+});
+
+describe("SocketWatch (#870)", () => {
+  it("tells a failure on a reused socket from one on a fresh socket and one never sent", async () => {
+    // Answers `/ok`, and closes the socket under any other call.
+    const server = createServer((req, res) => {
+      if (req.url === "/ok") res.end("ok");
+      else req.socket.destroy();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const call = (path: string) => fetch(`${url}${path}`, { method: "POST" }).then((r) => r.text());
+    try {
+      const quiet = new SocketWatch(() => true);
+      await call("/ok");
+      expect(quiet.stop()).toBeUndefined();
+
+      // The first call takes the socket `/ok` left open, the second needs a new one.
+      const watch = new SocketWatch((path) => path === "/agent");
+      await expect(call("/agent")).rejects.toThrow("fetch failed");
+      await expect(call("/agent")).rejects.toThrow("fetch failed");
+      await expect(call("/other")).rejects.toThrow("fetch failed");
+      server.close();
+      await expect(call("/agent")).rejects.toThrow("fetch failed");
+      const failed = watch.stop();
+      expect(failed).toMatchObject({ unsent: 1, fresh: 1, reused: 1 });
+      expect(failed?.sinceLastAnswerMs?.min).toBeGreaterThanOrEqual(0);
+    } finally {
+      server.close();
+    }
   });
 });

@@ -69,6 +69,28 @@ describe("the store's XML, read linearly (AGENTS.md rule 13)", () => {
     expect(xmlTags("<a><Key>x</Key><Key>y&amp;z</Key><Key>open", "Key")).toEqual(["x", "y&amp;z"]);
     expect(decodeXml("a&amp;b&lt;&#47;&#x2F;&bogus;&")).toBe("a&b<//&bogus;&");
   });
+  it("decodes every short string as the scan from each `&` did (#870)", () => {
+    // Before: the `;` was searched again from every `&`, quadratic when there is none.
+    const names: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+    const before = (text: string): string => {
+      const amp = text.indexOf("&");
+      if (amp === -1) return text;
+      const semi = text.indexOf(";", amp + 1);
+      if (semi === -1 || semi - amp > 10)
+        return `${text.slice(0, amp)}&${before(text.slice(amp + 1))}`;
+      const name = text.slice(amp + 1, semi);
+      const code = name.startsWith("#") ? Number.parseInt(name.slice(1), 10) : Number.NaN;
+      const decoded =
+        names[name] ??
+        (Number.isInteger(code) ? String.fromCodePoint(code) : text.slice(amp, semi + 1));
+      return text.slice(0, amp) + decoded + before(text.slice(semi + 1));
+    };
+    let all = [""];
+    for (let len = 1; len <= 6; len++) {
+      all = all.flatMap((s) => ["&", ";", "amp", "#47", "long-name-"].map((c) => s + c));
+      for (const s of all) expect(decodeXml(s), JSON.stringify(s)).toBe(before(s));
+    }
+  });
   it("stays linear on 100k-character adversarial answers", () => {
     const started = performance.now();
     xmlTags("<Key>".repeat(100_000), "Key");

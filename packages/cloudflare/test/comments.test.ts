@@ -17,7 +17,7 @@ import { SqlScheduleStore } from "@cloudhal/schedules/sql";
 import { MemoryBlobStore } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { createMiniflareD1, dropAllTables } from "@cloudhal/storage/testing";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AdminEnv, createAdminWorker } from "../src/admin-worker.ts";
 import {
   adminComments,
@@ -25,8 +25,6 @@ import {
   flushCommentPurges,
   runCommentsHourly,
 } from "../src/comments.ts";
-import { everyFiveMinutesOffset } from "../src/entry-refs-job.ts";
-import { everyFiveMinutes } from "../src/list-values-job.ts";
 import { purgeSiteCache } from "../src/purge.ts";
 
 const T0 = new Date("2026-10-12T12:00:00.000Z");
@@ -278,7 +276,17 @@ describe("the hourly comments job (§8.5, §9.3)", () => {
   });
 });
 
+/**
+ * Clock times the :17 tick is tested from (#870). Each leaves other jobs due before :17:
+ * `schedules.retention` once a day at 03:27, `auth.verification.prune` at :37, and so on.
+ */
+const TICK_FROM = ["03:05", "03:17", "03:22", "12:16", "12:30", "12:44"];
+
 describe("availability and the Worker", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const env = (extra: Partial<AdminEnv> = {}): AdminEnv =>
     ({
       DB: d1.db,
@@ -300,80 +308,79 @@ describe("availability and the Worker", () => {
     expect(deps?.keys).toBeDefined();
   });
 
-  it("the minute tick runs the comments job behind its :17 watermark and flushes through SITE", async () => {
-    const id = newCommentsId(ID_PREFIX.comment);
-    await store.submit(siteId, {
-      id,
-      nodeId: entry.id,
-      name: "Old",
-      text: "Old pending comment",
-      status: "pending",
-      labels: [],
-      ipHmac: null,
-      challengeId: null,
-      proof: "pow",
-      createdAt: new Date(Date.now() - 40 * 86_400_000).toISOString(),
-    });
-    await store.purgeQueue.enqueue(siteId, [tag(entry.id)], "takedown");
-    const s = site();
-    const lines: string[] = [];
-    const worker = createAdminWorker({ log: (l) => lines.push(l) });
-    const e = env({
-      CLOUDHAL_COMMENTS_KEY: KEY,
-      CLOUDHAL_PURGE_TOKEN: "p".repeat(32),
-      SITE: { fetch: s.fetch } as unknown as Fetcher,
-    });
-    const tick = (scheduledTime: number) =>
-      worker.scheduled({ scheduledTime, cron: "* * * * *" } as ScheduledController, e, ctx);
-    // RFC-0045's one-time `refs.rebuild` is done here already (its steady state: two reads a
-    // run); while a site still has work, it can move a free tick's other jobs to the next minute.
-    await sql.run(
-      "INSERT INTO entry_refs_state (site_id, cursor, done, updated_at) VALUES (?, NULL, 1, ?)",
-      [siteId, new Date().toISOString()],
-    );
-    // The first tick registers the hourly jobs' watermarks (RFC-0008 §8.2): nothing runs yet.
-    const first = Date.now();
-    await tick(first);
-    expect(await store.get(siteId, id)).not.toBeNull();
-    const jobs = await new SqlScheduleStore(sql).systemJobs();
-    const at17 = hourlyAt(17)(new Date(first)).toISOString();
-    expect(jobs.map((j) => [j.name, j.nextRunAt])).toEqual(
-      expect.arrayContaining([
-        ["analytics.rollup", at17],
-        ["comments.hourly", at17],
-      ]),
-    );
-    // The jump to :17 leaves every five-minute job overdue at once. A running deployment ticks each
-    // minute, so `snapshots.trees` (:x1, :x6, RFC-0059 1b-2), `snapshots.blobs` (:x4, :x9, 3a-A)
-    // and `gc.sweep` (:x3:15, :x8:15, 3a-C) never share a tick with the :17 jobs, nor does
-    // `auth.verification.prune` (:37, RFC-0060 phase 3), due at this jump when the test starts
-    // between :17 and :37.
-    await sql.run(
-      "UPDATE system_jobs SET next_run_at = ? WHERE name IN ('snapshots.trees', 'snapshots.blobs', 'gc.sweep', 'auth.verification.prune')",
-      [new Date(Date.parse(at17) + 3_600_000).toISOString()],
-    );
-    // At :17 the minute tick runs today's job, with today's log lines.
-    await tick(Date.parse(at17) + 4_100);
-    expect(await store.get(siteId, id)).toBeNull();
-    expect(s.calls).toEqual([[tag(entry.id)]]);
-    expect(lines.some((l) => /^comments hourly: 1 site\(s\)/.test(l))).toBe(true);
-    expect(lines.some((l) => /^comments purge backstop: 1 request\(s\), 0 failed/.test(l))).toBe(
-      true,
-    );
-    expect(lines.some((l) => /^analytics rollup \(none\)/.test(l))).toBe(true);
-    // `lists.backfill` (every five minutes, #110) is due too unless the first tick came after :15,
-    // and `refs.rebuild` (RFC-0045, every five minutes from :02:30) unless it came after :12:30.
-    const ran =
-      2 +
-      (everyFiveMinutes(new Date(first)).getTime() <= Date.parse(at17) ? 1 : 0) +
-      (everyFiveMinutesOffset(new Date(first)).getTime() <= Date.parse(at17) + 4_100 ? 1 : 0);
-    expect(lines.some((l) => l.startsWith(`schedules tick (cron): ${ran} ran`))).toBe(true);
-    // The watermark moved to the next hour: the next minute does not run it again.
-    const n = lines.length;
-    await tick(Date.parse(at17) + 64_100);
-    expect(lines.slice(n).some((l) => l.startsWith("comments hourly"))).toBe(false);
-    expect((await new SqlScheduleStore(sql).heartbeat())?.trigger).toBe("cron");
-  });
+  it.each(TICK_FROM)(
+    "from %s, the minute tick runs the comments job behind its :17 watermark and flushes through SITE",
+    async (time) => {
+      // Tomorrow, so that the clock is never behind the real one the seed was stamped with.
+      const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${day}T${time}:20.000Z`) });
+      const id = newCommentsId(ID_PREFIX.comment);
+      await store.submit(siteId, {
+        id,
+        nodeId: entry.id,
+        name: "Old",
+        text: "Old pending comment",
+        status: "pending",
+        labels: [],
+        ipHmac: null,
+        challengeId: null,
+        proof: "pow",
+        createdAt: new Date(Date.now() - 40 * 86_400_000).toISOString(),
+      });
+      await store.purgeQueue.enqueue(siteId, [tag(entry.id)], "takedown");
+      const s = site();
+      const lines: string[] = [];
+      const worker = createAdminWorker({ log: (l) => lines.push(l) });
+      const e = env({
+        CLOUDHAL_COMMENTS_KEY: KEY,
+        CLOUDHAL_PURGE_TOKEN: "p".repeat(32),
+        SITE: { fetch: s.fetch } as unknown as Fetcher,
+      });
+      const tick = (scheduledTime: number) =>
+        worker.scheduled({ scheduledTime, cron: "* * * * *" } as ScheduledController, e, ctx);
+      // RFC-0045's one-time `refs.rebuild` is done here already (its steady state: two reads a
+      // run); while a site still has work, it can move a free tick's other jobs to the next minute.
+      await sql.run(
+        "INSERT INTO entry_refs_state (site_id, cursor, done, updated_at) VALUES (?, NULL, 1, ?)",
+        [siteId, new Date().toISOString()],
+      );
+      // The first tick registers the hourly jobs' watermarks (RFC-0008 §8.2): nothing runs yet.
+      const first = Date.now();
+      await tick(first);
+      expect(await store.get(siteId, id)).not.toBeNull();
+      const jobs = await new SqlScheduleStore(sql).systemJobs();
+      const at17 = hourlyAt(17)(new Date(first)).toISOString();
+      expect(jobs.map((j) => [j.name, j.nextRunAt])).toEqual(
+        expect.arrayContaining([
+          ["analytics.rollup", at17],
+          ["comments.hourly", at17],
+        ]),
+      );
+      // The jump to :17 leaves every job that came due since the first tick overdue at once, and a
+      // free tick then moves the :17 jobs to the next minute. A running deployment ticks each minute,
+      // so those ran before :17: every job but the :17 ones, whatever its name, moves past the jump.
+      // The other :17 jobs stay: one that pushed these two out of their own tick must fail here.
+      await sql.run("UPDATE system_jobs SET next_run_at = ? WHERE next_run_at <> ?", [
+        new Date(Date.parse(at17) + 3_600_000).toISOString(),
+        at17,
+      ]);
+      // At :17 the minute tick runs today's job, with today's log lines.
+      await tick(Date.parse(at17) + 4_100);
+      expect(await store.get(siteId, id)).toBeNull();
+      expect(s.calls).toEqual([[tag(entry.id)]]);
+      expect(lines.some((l) => /^comments hourly: 1 site\(s\)/.test(l))).toBe(true);
+      expect(lines.some((l) => /^comments purge backstop: 1 request\(s\), 0 failed/.test(l))).toBe(
+        true,
+      );
+      expect(lines.some((l) => /^analytics rollup \(none\)/.test(l))).toBe(true);
+      expect(lines.some((l) => l.startsWith("schedules tick (cron): 2 ran"))).toBe(true);
+      // The watermark moved to the next hour: the next minute does not run it again.
+      const n = lines.length;
+      await tick(Date.parse(at17) + 64_100);
+      expect(lines.slice(n).some((l) => l.startsWith("comments hourly"))).toBe(false);
+      expect((await new SqlScheduleStore(sql).heartbeat())?.trigger).toBe("cron");
+    },
+  );
 
   it("the request backstop ticks when the heartbeat is stale, at most once a minute per isolate", async () => {
     const lines: string[] = [];
