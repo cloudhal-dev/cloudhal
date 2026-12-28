@@ -25,8 +25,8 @@ import { blockHealthApi, blockHealthKeys, type RepairResult } from "../lib/api/b
 
 type Version = "draft" | "published";
 
-/** A whole-site repair reads 100 nodes a call; a site this big is repaired in a few rounds. */
-const MAX_REPAIR_CALLS = 50;
+/** A call repairs at most 50 nodes (of the 100 it reads); a bigger site takes a few rounds. */
+const MAX_REPAIR_CALLS = 100;
 
 /** Repairs every page the server pages through, one call per page of nodes, and adds them up. */
 async function repairAll(siteId: string): Promise<RepairResult> {

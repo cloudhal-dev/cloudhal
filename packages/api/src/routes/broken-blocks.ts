@@ -7,7 +7,9 @@
  *   of broken blocks (core-ts `listBrokenBlocks`): the draft by default, paged by node.
  * - `POST /repair` ← `{ nodeIds?, limit?, cursor?, dryRun? }` (`content:write`) → what it fixed,
  *   left and skipped (`repairBrokenBlocks`): the drafts only, through the store's writers, one
- *   snapshot (reason `manual`) after the writes, audited as `repair_blocks`. Never publishes.
+ *   snapshot (reason `manual`) after the writes, audited as `repair_blocks`. Never publishes. One
+ *   request writes at most `REPAIR_BLOCKS_MAX_WRITES` nodes (#924), whatever `limit` is: while the
+ *   answer has a `nextCursor`, nodes remain, and the next request goes on from it.
  */
 import {
   BROKEN_BLOCKS_MAX_IDS,

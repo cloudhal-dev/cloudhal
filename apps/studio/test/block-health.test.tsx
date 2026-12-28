@@ -99,6 +99,31 @@ describe("block health screen", () => {
     expect(await screen.findByText("Every block draws")).toBeTruthy();
   });
 
+  it("repairs a site that takes many calls, going on from each nextCursor", async () => {
+    let calls = 0;
+    const cursors: unknown[] = [];
+    const fetch = serve(
+      ...asRole("owner"),
+      on("GET", "/api/sites/site_1/broken-blocks", { status: 200, body: page([block()]) }),
+      on("POST", "/api/sites/site_1/broken-blocks/repair", () => {
+        calls++;
+        return {
+          status: 200,
+          body: { ...REPAIRED, ...(calls < 60 && { nextCursor: `c${calls}` }) },
+        };
+      }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    render(wrap(<BlockHealthPage />));
+    await screen.findByText("Home");
+    fireEvent.click(screen.getByTestId("repair-all-blocks"));
+    expect(await screen.findByText("60 pages and articles repaired")).toBeTruthy();
+    for (const [u, i] of fetch.mock.calls)
+      if (String(u).endsWith("/broken-blocks/repair"))
+        cursors.push(JSON.parse(String((i as RequestInit).body)).cursor);
+    expect(cursors).toEqual([undefined, ...Array.from({ length: 59 }, (_, n) => `c${n + 1}`)]);
+  });
+
   it("says when the theme's own blocks were not judged", async () => {
     vi.stubGlobal(
       "fetch",

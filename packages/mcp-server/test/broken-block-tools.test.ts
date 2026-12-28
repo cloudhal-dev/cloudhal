@@ -6,7 +6,7 @@
  */
 import { type AgentMode, ApprovalStore, AuditLog, type Scope } from "@cloudhal/agent-runtime";
 import type { Page, Section } from "@cloudhal/core-contracts";
-import { SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
+import { nodeHash, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { type BlockType, createBlockRegistry } from "@cloudhal/core-ts/blocks";
 import { MemoryBlobStore, migrate, migrations } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
@@ -75,11 +75,34 @@ async function setup(mode: AgentMode, scopes: Scope[] = ["*" as Scope]) {
     } as Section;
     return before.updatePage({ ...page, sections: [...page.sections, section] });
   };
+  /** `n` more pages with that section, inserted as they would be stored. */
+  const breakPages = async (n: number) => {
+    const page = await breakPage();
+    const at = new Date().toISOString();
+    const copies = Array.from({ length: n - 1 }, async (_, i) => {
+      const id = `page_copy${String(i).padStart(6, "0")}`;
+      const copy: Page = { ...page, id, path: `/copy-${i}` };
+      return {
+        sql: "INSERT INTO nodes (id, site_id, kind, key, rev, hash, body, created_at, updated_at) VALUES (?, ?, 'page', ?, ?, ?, ?, ?, ?)",
+        params: [
+          id,
+          site.id,
+          `/copy-${i}`,
+          page.rev,
+          await nodeHash(copy),
+          JSON.stringify(copy),
+          at,
+          at,
+        ],
+      };
+    });
+    await sql.batch(await Promise.all(copies));
+  };
   const publishAsPerson = async () => {
     const s = await before.createSnapshot(site.id, { actor: owner, reason: "publish" });
     await before.publish((await before.getSite(site.id)) as NonNullable<typeof site>, s.id);
   };
-  return { store, before, site, audit, approvals, call, breakPage, publishAsPerson };
+  return { store, before, site, audit, approvals, call, breakPage, breakPages, publishAsPerson };
 }
 
 describe("broken block tools over MCP (RFC-0051 §4)", () => {
@@ -121,6 +144,22 @@ describe("broken block tools over MCP (RFC-0051 §4)", () => {
         }
       ).blocks,
     ).toEqual([]);
+  });
+
+  it("asked for 200 nodes, repairs 50 and says how to go on (#924)", async () => {
+    const { site, call, breakPages } = await setup("edits");
+    await breakPages(60);
+    type Out = { written: number; scanned: number; nodes: number; nextCursor?: string };
+    const first = await call("repair_blocks", { siteId: site.id, limit: 200 });
+    expect(first.isError, first.text).toBeFalsy();
+    const a = first.structuredContent as Out;
+    expect(a).toMatchObject({ written: 50, skipped: [], left: [] });
+    expect(a.scanned).toBeLessThan(a.nodes);
+    const cursor = a.nextCursor as string;
+    const next = await call("repair_blocks", { siteId: site.id, limit: 200, cursor });
+    const b = next.structuredContent as Out;
+    expect(b).toMatchObject({ written: 10, scanned: a.nodes - a.scanned, skipped: [], left: [] });
+    expect(b.nextCursor).toBeUndefined();
   });
 
   it("follows modes and scopes: plan refuses, manual asks a person, no content:write denies", async () => {
