@@ -110,7 +110,7 @@ export interface ImportWrites {
   blobs: VerifiedBody[];
   /**
    * The bodies the target's site key held when planned, so neither read nor written (the bundle's,
-   * and those `copySite` left out of it, #787); `importSite` checks them again before its first
+   * and those `copySite` left out of it, #876); `importSite` checks them again before its first
    * batch after a long upload (#840).
    */
   held: string[];
@@ -214,7 +214,7 @@ async function bodiesToWrite(
     assertNodeBody(bundle.siteId, hash, body, [...(refs.get(hash)?.values() ?? [])]);
     out.push({ hash, text, body });
   }
-  // #787: the bodies `copySite` left out because the target holds them, for the same re-check.
+  // #876: the bodies `copySite` left out because the target holds them, for the same re-check.
   for (const hash of refs.keys())
     if (
       !Object.hasOwn(bundle.blobs, hash) &&

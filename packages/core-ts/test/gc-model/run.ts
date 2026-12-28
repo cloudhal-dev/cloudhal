@@ -50,8 +50,6 @@ const INVARIANTS = new Set([
   "locale_not_enabled",
 ]);
 
-const LEFT_OUT = /snapshot \S+ references a missing blob/;
-
 export interface SeedReport {
   readonly seed: number;
   readonly failures: readonly string[];
@@ -80,21 +78,11 @@ class SeedRun {
   }
 
   /** `op`, its refusal or its crash; an unknown error or a missing body is a failure. */
-  async attempt(name: string, p: Pair, siteId: string, rerun = false): Promise<string> {
+  attempt(name: string, p: Pair, siteId: string): Promise<string> {
     const { w } = this;
     w.writes++;
     const { run } = (OPS as Record<string, { run: Op }>)[name] as { run: Op };
-    try {
-      return await this.#said(name, () => run(w, p, siteId));
-    } catch (e) {
-      // A sweep between `copySite`'s listing of the target's bodies and its plan: refused before
-      // anything is written, in plain words. Its rerun sends the body.
-      if (name === "push" && !rerun && this.#inside.length > 0 && LEFT_OUT.test(String(e))) {
-        w.count(w.stats.refused, "left_out_body_swept");
-        return `refused, a body it left out was swept; again: ${await this.attempt(name, p, siteId, true)}`;
-      }
-      return this.#refusal(name, e);
-    }
+    return this.#said(name, () => run(w, p, siteId)).catch((e: unknown) => this.#refusal(name, e));
   }
 
   async #said(name: string, run: () => Promise<string | undefined>): Promise<string> {
