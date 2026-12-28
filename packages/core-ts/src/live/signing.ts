@@ -71,7 +71,7 @@ const MAX_SIGNED = 8 * 1024;
 const enc = new TextEncoder();
 const CONN = /^[A-Za-z0-9-]{8,64}$/;
 const JTI = /^[A-Za-z0-9_-]{16,64}$/;
-const ROOM = /^[a-z_:A-Za-z0-9]{8,120}$/;
+const ROOM = /^[A-Za-z0-9_:]{8,120}$/;
 const EPOCH = "1970-01-01T00:00:00.000Z";
 
 /** A room's key: `<siteId>:<kind>:<nodeId>` (the Durable Object's name). */
