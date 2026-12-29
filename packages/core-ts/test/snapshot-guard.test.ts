@@ -294,32 +294,35 @@ function guardSuite(label: string, factory: StoreFactory, sqlite: boolean): void
     });
 
     it("notices the head read last", async () => {
-      // The driver learns the reads from a snapshot of its own first.
-      let race: () => Promise<unknown> = async () => {};
-      const last = headReadLast(sql, () => race());
-      await over(last).createSnapshot(siteId, { actor: person, reason: "manual" });
-      expect(
-        await caught(again, (r) => {
-          race = async () => {
-            race = async () => {};
-            await r();
-          };
-          return last;
-        }),
-      ).toBe(true);
+      const [mine, other] = (await posts()) as [ContentEntry, ContentEntry];
+      const { driver, order } = await headReadLast(
+        sql,
+        (d) => over(d).createSnapshot(siteId, { actor: person, reason: "manual" }),
+        () => again(mine.id, other.id),
+      );
+      await edit(over(sql, { actor: ada }), mine.id, "Mine");
+      const landed = over(driver, { actor: ada })
+        .createSnapshot(siteId, save(ada))
+        .then(() => wrong());
+      // Ada's older version is on top of Bob's, and nothing says so.
+      if (sqlite) await expect(landed).rejects.toThrow("no mark names it");
+      else expect(await landed).toEqual([`${mine.id} is lost`]);
+      expect(order).toEqual(["nodes", "the other snapshot", "head", "nodes answered"]);
+      expect(await wrong()).toEqual([`${mine.id} is lost`]);
     });
 
     it("writers interleaved call by call lose nothing and name the right author", async () => {
       const seeds = sqlite ? 25 : 3;
+      const before = { ...SNAPSHOT_COUNTS };
       for (let seed = 1; seed <= seeds; seed++) {
         const random = prng(seed);
         const all = await posts();
         const known = (await rows()).length;
         await interleaved(
           random,
-          agents.map((actor, i) => async (gate) => {
-            const waits: SnapshotWaits = { ...quiet, sleep: gate, random };
-            const s = over(tapped(sql, gate as Before), { actor, waits });
+          agents.map((actor, i) => async (turn) => {
+            const waits: SnapshotWaits = { ...quiet, sleep: turn.sleep, random };
+            const s = over(tapped(sql, turn.before, undefined, turn.after), { actor, waits });
             const about = await page("/about");
             for (let k = 0; k < 2; k++) {
               if (i < 2) await edit(s, (all[i] as ContentEntry).id, `${seed}.${k} by ${i}`);
@@ -349,6 +352,9 @@ function guardSuite(label: string, factory: StoreFactory, sqlite: boolean): void
         expect(await actorOf((await page("/about")).id)).toEqual(agents[2]);
         now += 1000;
       }
+      // The schedules did race.
+      expect(SNAPSHOT_COUNTS.retries - before.retries).toBeGreaterThanOrEqual(seeds);
+      expect(SNAPSHOT_COUNTS.merged - before.merged).toBeGreaterThanOrEqual(seeds);
     });
 
     it("a save another snapshot recorded writes none and answers that one", async () => {
