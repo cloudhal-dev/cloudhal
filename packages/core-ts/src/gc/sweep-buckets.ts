@@ -39,13 +39,12 @@
  *   - a sub-manifest is followed to the buckets it lists, as in the full read. One that is missing
  *     proves nothing about them;
  *   - a squash's marks stand until a full run has settled them, whatever their age;
- *   - with no watermark, or an old one, the window is the whole history but its last day: the read
- *     costs what the full one does, and is then the only one.
- *   When it proves nothing, its read came on top of the full one: the manifests of the window, so a
- *   day's snapshots after a daily pass, and at most the full read again. It is not tried where that
- *   is known before: with a mark standing the statement stops before the manifests, and a run that
- *   resumes a pass goes straight to the full read. So a run that both reads together leave no time
- *   for does not start with both again.
+ *   - with no watermark, or one more than a week behind (`HELD_MAX_MS`), it is not tried: the
+ *     window may be most of the history, and reading it first saves nothing.
+ *   When it proves nothing, the manifests of the window were read on top of the full read: a day's
+ *   after a daily pass, a week's at most. It is not tried where that is known before: with a mark
+ *   standing the statement stops before the manifests, and a run that resumes a pass goes straight
+ *   to the full read, so one that had no time left after both reads is not followed by another.
  * - **One live set a run.** Reading every manifest is the step's cost (≈0.65 s for 3,000
  *   snapshots of ≈230 buckets on SQLite), so a run that has to reads it once, with the
  *   snapshots' rowid high-water mark first, and judges its pages against it in memory. Marks
@@ -100,6 +99,8 @@ const PAGE_STATEMENTS = 2;
 const CLOSE_STATEMENTS = 6;
 /** The clock allowance of the delta and the window (writers' `created_at` against each other's). */
 const CLOCK_MS = 3_600_000;
+/** The longest window whose own manifests are read first: past it they may be most of them. */
+const HELD_MAX_MS = 7 * 24 * 3_600_000;
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const TAB = "\t";
@@ -141,7 +142,8 @@ export async function sweepBuckets(
     return { done: false, cursor: `${after}${TAB}${afterHash}` };
   const window = { grace, checked: o.checked ?? "" };
   if (await moveIfIdle(ctx, window)) return { done: true };
-  if (o.cursor === undefined && (await moveIfHeld(ctx, window))) return { done: true };
+  const recent = Date.parse(grace) - Date.parse(window.checked) <= HELD_MAX_MS; // not without one
+  if (o.cursor === undefined && recent && (await moveIfHeld(ctx, window))) return { done: true };
   const live = await readLive(ctx);
   report.kept += await dropStanding(ctx, live, g);
   for (;;) {
@@ -199,7 +201,7 @@ async function moveIfHeld(
   o: { grace: string; checked: string },
 ): Promise<boolean> {
   const { siteId } = ctx;
-  const from = o.checked && iso(Date.parse(o.checked) - CLOCK_MS);
+  const from = iso(Date.parse(o.checked) - CLOCK_MS);
   const to = iso(Date.parse(o.grace) + CLOCK_MS);
   const [moved] = await ctx.sql.batch([
     {

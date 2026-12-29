@@ -1,5 +1,6 @@
 /** The model's storage operations: export, import, push, pull, restore, packs and backfills (#787). */
 
+import type { SqlDriver } from "@cloudhal/storage";
 import { backfillBucketBlobs } from "../../src/bucket-blobs-backfill.ts";
 import { writeSnapshotBundle } from "../../src/bundles.ts";
 import { moveBodies } from "../../src/gc/move-bodies.ts";
@@ -56,6 +57,38 @@ const push: Op = async (w, p, siteId) => {
     : await importSite(to.io, await exportSite(p.io, siteId), options);
   if (!to.sites.includes(siteId)) to.sites.push(siteId);
   return `${copy ? "copy" : "bundle"} to ${to.name}: ${r.snapshots} snapshots, ${r.blobs} bodies`;
+};
+
+class TornError extends Error {}
+
+/** `sql`, whose process dies once an import's tree records are in and before its snapshots are. */
+const dyingAfterRecords = (sql: SqlDriver): SqlDriver => ({
+  ...sql,
+  batch: async (statements) => {
+    const last = statements.findLastIndex((s) => s.sql.startsWith("INSERT INTO snapshot_buckets"));
+    if (last < 0) return sql.batch(statements);
+    await sql.batch(statements.slice(0, last + 1));
+    throw new TornError();
+  },
+});
+
+/**
+ * A push that dies between two batches, as a large one can (`runBatches` in `sync.ts`): records
+ * stamped now that no snapshot reaches, until the push is made again or a sweep takes them.
+ */
+const tornPush: Op = async (w, p, siteId) => {
+  const to = other(w, p);
+  if (!to || !(await to.store.getSite(siteId))) return undefined;
+  const bundle = await exportSite(p.io, siteId);
+  await w.bringMedia(to);
+  try {
+    const io = { ...to.io, sql: dyingAfterRecords(to.io.sql) };
+    await importSite(io, bundle, { mode: "replace", published: "target" });
+    return `to ${to.name}: whole`;
+  } catch (e) {
+    if (!(e instanceof TornError)) throw e;
+    return `to ${to.name}: records alone`;
+  }
 };
 
 /** `cloudhal import --revert`: the working copy becomes one of the site's snapshots again. */
@@ -162,6 +195,7 @@ export const STORAGE_OPS: Record<string, { weight: number; run: Op }> = {
   export: { weight: 2, run: archive },
   importArchive: { weight: 2, run: importArchive },
   push: { weight: 4, run: push },
+  tornPush: { weight: 1.5, run: tornPush },
   restore: { weight: 1, run: restore },
   wipe: { weight: 0.5, run: wipe },
   caches: { weight: 2, run: caches },
