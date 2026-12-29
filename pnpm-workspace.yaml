@@ -30,7 +30,7 @@ catalog:
   astro: ^7.5.3
   "@astrojs/cloudflare": 14.4.11
   "@astrojs/starlight": 0.43.4
-  wrangler: 4.171.1
+  wrangler: 4.177.0
   "@tailwindcss/vite": ^4.3.5
   tailwindcss: ^4.3.5
   marked: ^18.1.1
