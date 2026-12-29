@@ -53,6 +53,11 @@ export interface InstanceInfo {
   invites?: InvitesInfo;
   /** How a forgotten password is reset (RFC-0011): `email` when the server can send. */
   passwordReset?: ("admin" | "email")[];
+  /**
+   * RFC-0060 P7: accounts without a password, for people with `members:manage`: how many, how many
+   * of them can't sign in here now, and whether the Owner is one with no way back in.
+   */
+  passwordless?: { accounts: number; lockedOut: number; ownerAtRisk: boolean };
 }
 
 /** A playground session (`features.playground`, packages/api/src/playground.ts). */
@@ -163,6 +168,9 @@ export interface Member {
   sites?: SiteRoles;
   /** RFC-0060 §4: how many passkeys they hold; only for callers with `members:manage`. */
   passkeys?: number;
+  /** RFC-0060 P7, same callers: no password, and `lockedOut` when no passkey works here either. */
+  passwordless?: true;
+  lockedOut?: true;
 }
 
 /** How one of a demoted person's agent keys was narrowed (RFC-0005 §5.3). */
@@ -263,7 +271,11 @@ export const teamApi = {
   members: {
     /** Everyone with a membership; `email` only for `members:manage`. 404 on servers without roles. */
     list: () => request<{ items: Member[] }>("/api/members").then((r) => listOf<Member>(r?.items)),
-    /** 403 `rank` (`details.problem`), 409 `conflict` when the member changed meanwhile. */
+    /**
+     * 403 `rank` (`details.problem`), 409 `conflict` when the member changed meanwhile, 409
+     * `owner_recovery_required` for the only Administrator who could let the Owner back in
+     * (`remove` too).
+     */
     setRole: (userId: string, role: Role) =>
       request<{ member: Member; keysNarrowed: KeyNarrowing[] }>(
         `/api/members/${encodeURIComponent(userId)}`,
@@ -278,11 +290,14 @@ export const teamApi = {
     /** Deletes the membership, signs them out, disables their keys, cancels invites and requests. */
     remove: (userId: string) =>
       request<MemberRemoval>(`/api/members/${encodeURIComponent(userId)}`, { method: "DELETE" }),
-    /** Owner only, to an Administrator; 403 `wrong_password`, 409 `not_administrator`. */
-    transferOwnership: (userId: string, password: string) =>
+    /**
+     * Owner only, to an Administrator; 403 `wrong_password`, 409 `not_administrator`. An Owner
+     * without a password sends none and needs a passkey sign-in from the last 15 minutes (P6).
+     */
+    transferOwnership: (userId: string, password: string | undefined) =>
       request<{ from: string; to: string }>("/api/members/transfer-ownership", {
         method: "POST",
-        ...json({ userId, password }),
+        ...json(password === undefined ? { userId } : { userId, password }),
       }),
     /** A one-time link (`<studio>/reset-password#chrst_…`), valid one hour; voids older ones. */
     passwordReset: (userId: string) =>

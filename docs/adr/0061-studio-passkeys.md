@@ -108,7 +108,7 @@ An account always keeps a way back that exists on this deployment.
 - **Positive:**
   - Members get a phishing-resistant sign-in, offered by the browser's autofill.
   - Sensitive actions get a step-up that a browser agent can't perform, because the verification prompt belongs to the operating system.
-  - Recovery needs nothing new, since the password stays.
+  - Recovery needs nothing new: the password stays, and an account without one gets a password again through the reset links that already exist.
 - **Negative:**
   - A new dependency on both Workers. It moves with every Better Auth bump, in the same PR.
   - One new auth table and migration.
@@ -117,4 +117,6 @@ An account always keeps a way back that exists on this deployment.
 - **Risks:**
   - **Phase 0 can fail.** The bundle may not load on workerd or may exceed the budget; that stops the work.
   - **The OAuth sign-in page may not continue after a passkey sign-in.** It then keeps the password form until phase 3's test passes.
-  - **The account stays as phishable as its password** until password-less accounts are decided. The threat model lists it as an accepted risk.
+  - **An account with a password stays as phishable as that password.** A member ends this for their own account by turning the password off (the amendment). Nobody can do it for them, and no setting requires it. The threat model lists it as an accepted risk.
+  - **An account without a password is as safe as its way back.** Whoever reads its mailbox, or an Administrator, can give it a password again. Both could already do that to an account with a password.
+  - **An account without a password can be locked out from outside.** Turning passkeys off, or moving Studio to another host, stops its passkeys. The start of a self-hosted server, `cloudhal deploy`, `cloudhal doctor --remote` and Studio's Team page warn, but none of them prevents it.

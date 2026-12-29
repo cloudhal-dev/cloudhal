@@ -682,6 +682,18 @@ export interface MessageParams {
   "passkeys.section.count": { count: number };
   "passkeys.section.menu": { name: string | number };
   "passkeys.section.worksOn": { host: string | number };
+  "passwordless.dialog.passkeys": { synced: string | number };
+  "passwordless.dialog.passkeysMissing": { synced: string | number };
+  "passwordless.dialog.sessions": { section: string | number };
+  "passwordless.members.mailed": { email: string | number };
+  "passwordless.members.notMailed": { name: string | number };
+  "passwordless.members.remove": { count: number };
+  "passwordless.members.reveal": { name: string | number };
+  "passwordless.members.warningOwner": { forgot: string | number; command: string | number };
+  "passwordless.members.warningTitle": { count: number };
+  "passwordless.wayBack.mail": { forgot: string | number; email: string | number };
+  "passwordless.wayBack.ownerMail": { forgot: string | number; email: string | number };
+  "passwordless.wayBack.ownerTransfer": { command: string | number };
   "passwords.advice.empty": { min: string | number };
   "passwords.advice.tooShort": { min: string | number };
   "passwords.errors.tooLong": { max: string | number };

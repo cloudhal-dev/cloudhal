@@ -24,7 +24,7 @@ import { SiteShell } from "./routes/SiteShell.tsx";
  * renders immediately. `defaultPreload: "intent"` fetches a screen's chunk on hover/focus.
  */
 const AccountPage = lazyRouteComponent(
-  () => withMessages(import("./routes/AccountPage.tsx"), ["passkeys"]),
+  () => withMessages(import("./routes/AccountPage.tsx"), ["passkeys", "passwordless"]),
   "AccountPage",
 );
 const AnalyticsPage = lazyRouteComponent(
@@ -119,7 +119,7 @@ const RunReviewPage = lazyRouteComponent(
   "RunReviewPage",
 );
 const MembersPage = lazyRouteComponent(
-  () => withMessages(import("./routes/MembersPage.tsx"), ["passkeys"]),
+  () => withMessages(import("./routes/MembersPage.tsx"), ["passkeys", "passwordless"]),
   "MembersPage",
 );
 const PageEditorPage = lazyRouteComponent(

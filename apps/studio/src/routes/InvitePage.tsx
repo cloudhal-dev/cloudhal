@@ -103,7 +103,8 @@ function InviteSummary({ invite }: { invite: InviteDetails }) {
  * stripped from the address bar at once; it is sent only in POST bodies. Inspect shows who invited
  * whom, as what, to which deployment, for which email (read-only — the invite fixes it). A new
  * account adds a name and a password (with strength guidance); an existing one (a removed person
- * invited back) enters its password. Accepting signs in and lands in Studio. Dead links (410),
+ * invited back) enters its password, or a new one if it no longer has any: the page says both to
+ * everyone and never which applies (RFC-0060 P6). Accepting signs in and lands in Studio. Dead links (410),
  * someone else's session and every refusal are explained in place.
  */
 export function InvitePage() {

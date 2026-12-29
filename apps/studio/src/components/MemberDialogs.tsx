@@ -40,13 +40,14 @@ import { apiErrorText } from "../lib/api-errors.ts";
 import { assignableRoles, expiresIn, type RankProblem, rank } from "../lib/roles.ts";
 import { ModeBadge } from "./AgentModes.tsx";
 import { PasswordField } from "./PasswordField.tsx";
+import { ResetLinkReveal } from "./ResetLinkReveal.tsx";
 import { RoleBadge } from "./Roles.tsx";
 import { ScopeBadge } from "./ScopeBadge.tsx";
 import { useToast } from "./Toast.ts";
 import { MEMBERS_KEY, useRoleRules } from "./useMe.ts";
 
 /** Keep showing the last member while a dialog animates closed (`undefined` closes it). */
-function useLast<T>(value: T | undefined): T | undefined {
+export function useLast<T>(value: T | undefined): T | undefined {
   const last = useRef(value);
   if (value !== undefined) last.current = value;
   return value ?? last.current;
@@ -83,10 +84,16 @@ export function MemberIdentity({
   );
 }
 
-/** A 403 `rank` in the person's language (`details.problem`). */
+/**
+ * The server's refusals of a member change in the person's language: 403 `rank`
+ * (`details.problem`) and 409 `owner_recovery_required`. Only the Owner can meet the second: an
+ * Administrator who demotes or removes another one stays an Administrator themself.
+ */
 export function useRankMessage() {
-  const t = useT();
+  const t = useT("passwordless");
   return (error: unknown): string | undefined => {
+    // RFC-0060 invariant 8: they are the Owner's only way back in.
+    if (errorCode(error) === "owner_recovery_required") return t("passwordless.members.ownerNeeds");
     if (errorCode(error) !== "rank") return undefined;
     const problem = errorDetail(error, "problem") as RankProblem | undefined;
     return problem ? t(`members.rank.${problem}`) : t("members.rank.not_allowed");
@@ -288,7 +295,7 @@ export function ChangeRoleDialog({
 }
 
 /** One consequence line in a confirmation: icon aligned with the first line of text. */
-function Consequence({ icon, children }: { icon: ReactNode; children: string }) {
+export function Consequence({ icon, children }: { icon: ReactNode; children: string }) {
   return (
     <div className="flex items-start gap-2">
       <span className="flex h-lh items-center text-kumo-subtle">{icon}</span>
@@ -448,37 +455,7 @@ export function ResetLinkDialog({
         </LayerDialog.Description>
         <LayerDialog.Body>
           {link ? (
-            <div className="grid gap-5" data-testid="reset-reveal">
-              <Banner
-                variant="alert"
-                icon={<Warning weight="fill" />}
-                title={t("members.reset.warningTitle")}
-                description={t("members.reset.warning")}
-              />
-              <div className="grid min-w-0 gap-1.5">
-                <Text size="sm" bold as="span">
-                  {t("members.reset.link")}
-                </Text>
-                <ClipboardText
-                  size="lg"
-                  text={link.url}
-                  tooltip={{ text: t("common.copy"), copiedText: t("common.copied") }}
-                />
-              </div>
-              <InsetPanel>
-                <div className="flex items-start gap-2">
-                  <span className="flex h-lh items-center text-kumo-subtle">
-                    <ClockCountdown size={16} />
-                  </span>
-                  <Text variant="secondary" size="sm">
-                    {t("members.reset.expires", {
-                      relative: expiresIn(link.expiresAt, locale),
-                      absolute: absoluteTime(link.expiresAt, locale),
-                    })}
-                  </Text>
-                </div>
-              </InsetPanel>
-            </div>
+            <ResetLinkReveal link={link} />
           ) : (
             <div className="grid gap-4">
               {member && (
@@ -532,137 +509,5 @@ export function ResetLinkDialog({
         </LayerDialog.Actions>
       </LayerDialog.Content>
     </LayerDialog.Root>
-  );
-}
-
-/**
- * Transfer ownership (RFC-0005 §3): Owner only, to an Administrator, with the password re-entered.
- * Strong words: the Owner becomes an Administrator, only the new Owner can move it back, and
- * there is exactly one Owner. `wrong_password` lands on the field; other refusals stay in the dialog.
- */
-export function TransferOwnershipDialog({
-  member: current,
-  onOpenChange,
-}: {
-  member: Member | undefined;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const t = useT();
-  const qc = useQueryClient();
-  const toast = useToast();
-  const rankMessage = useRankMessage();
-  const member = useLast(current);
-  const [password, setPassword] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  const transfer = useMutation({
-    mutationFn: ({ userId, pw }: { userId: string; pw: string }) =>
-      api.members.transferOwnership(userId, pw),
-    onSuccess: async () => {
-      onOpenChange(false);
-      toast.success(
-        t("members.transfer.done"),
-        t("members.transfer.doneDescription", { name: member?.name ?? "" }),
-      );
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: MEMBERS_KEY }),
-        qc.invalidateQueries({ queryKey: ["me"] }),
-        qc.invalidateQueries({ queryKey: ["agent-keys"] }),
-      ]);
-    },
-  });
-  useEffect(() => {
-    if (current) {
-      setPassword("");
-      setSubmitted(false);
-      transfer.reset();
-    } else setPassword("");
-  }, [current?.userId]);
-  const code = errorCode(transfer.error);
-  const passwordError =
-    code === "wrong_password"
-      ? t("members.transfer.wrongPassword")
-      : submitted && !password
-        ? t("members.transfer.passwordRequired")
-        : undefined;
-  const submit = () => {
-    setSubmitted(true);
-    if (!member || !password || transfer.isPending) return;
-    transfer.mutate({ userId: member.userId, pw: password });
-  };
-  const other =
-    transfer.error && code !== "wrong_password"
-      ? code === "not_administrator"
-        ? t("members.transfer.notAdministrator")
-        : (rankMessage(transfer.error) ?? apiErrorText(t, transfer.error))
-      : undefined;
-  return (
-    <LayerDialog.Alert
-      open={current !== undefined}
-      onOpenChange={onOpenChange}
-      dismissDisabled={transfer.isPending}
-    >
-      <LayerDialog.Content size="base" closeLabel={t("common.close")}>
-        <LayerDialog.Title>
-          {t("members.transfer.title", { name: member?.name ?? "" })}
-        </LayerDialog.Title>
-        <LayerDialog.Description>{t("members.transfer.description")}</LayerDialog.Description>
-        <LayerDialog.Body>
-          <div className="grid gap-5" data-testid="transfer-ownership">
-            <Banner
-              variant="alert"
-              icon={<Crown weight="fill" />}
-              title={t("members.transfer.warningTitle")}
-              description={t("members.transfer.warning", { name: member?.name ?? "" })}
-            />
-            {member && (
-              <InsetPanel layout="row" label={t("members.transfer.to")}>
-                <MemberIdentity member={member} size="sm" />
-                <span className="flex items-center gap-1.5">
-                  <RoleBadge value={member.role} tooltip={false} />
-                  <TransitionArrow size={12} />
-                  <RoleBadge value="owner" tooltip={false} />
-                </span>
-              </InsetPanel>
-            )}
-            <div className="grid gap-2">
-              <Consequence icon={<Crown size={16} />}>
-                {t("members.transfer.youBecome")}
-              </Consequence>
-              <Consequence icon={<Key size={16} />}>{t("members.transfer.keys")}</Consequence>
-              <Consequence icon={<ShieldWarning size={16} />}>
-                {t("members.transfer.onlyThey")}
-              </Consequence>
-            </div>
-            {other && (
-              <Banner
-                variant="error"
-                size="sm"
-                icon={<WarningCircle weight="fill" />}
-                title={t("members.transfer.failed")}
-                description={other}
-              />
-            )}
-            <PasswordField
-              label={t("members.transfer.password")}
-              description={t("members.transfer.passwordHint")}
-              value={password}
-              onValueChange={setPassword}
-              error={passwordError}
-              autoComplete="current-password"
-              onEnter={submit}
-            />
-          </div>
-        </LayerDialog.Body>
-        <LayerDialog.Actions dismissLabel={t("common.cancel")}>
-          <LayerDialog.Actions.Primary
-            variant="destructive"
-            loading={transfer.isPending}
-            onClick={submit}
-          >
-            {t("members.transfer.submit")}
-          </LayerDialog.Actions.Primary>
-        </LayerDialog.Actions>
-      </LayerDialog.Content>
-    </LayerDialog.Alert>
   );
 }

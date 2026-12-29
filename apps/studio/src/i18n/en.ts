@@ -2930,7 +2930,7 @@ export const en = {
         "Links expire after {default} by default. Administrator invites expire within {admin}.",
       keys: "A person's agent keys never do more than their role, and narrow at once when the role goes down.",
       owner:
-        "There is one Owner. Ownership moves only to an Administrator, with the Owner's password.",
+        "There is one Owner. Ownership moves only to an Administrator, with the Owner's password or passkey.",
     },
     invites: {
       title: "Pending invites",
@@ -3200,7 +3200,9 @@ export const en = {
     emailHint: "The invite is for this address.",
     nameHint: "Shown next to your changes and approvals.",
     existingTitle: "You already have an account",
-    existing: "Enter its password to join with it.",
+    /** The same for every account: it must not say whether this one still has a password. */
+    existing:
+      "Enter its password to join with it. If you no longer have a password, choose a new one.",
     submit: "Accept invite",
     toSignIn: "Go to sign in",
     signOutFirst: "Sign out first, then accept the invite.",
@@ -3220,7 +3222,8 @@ export const en = {
       nameRequired: "Enter your name",
       nameTooLong: "At most {max} characters",
       weakPassword: "Use at least 8 characters",
-      wrongPassword: "That password isn't right for this account",
+      wrongPassword:
+        "That password doesn't work for this account. If you no longer have one, ask an Administrator for a new invite.",
     },
   },
   resetPassword: {
