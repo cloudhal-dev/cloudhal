@@ -21,7 +21,8 @@ const row = (id: string, at: number, over: Partial<SquashRow> = {}): SquashRow =
   published: 0,
   hasTree: true,
   settled: false,
-  runId: undefined,
+  authors: [],
+  runIds: [],
   ...over,
 });
 const said = (rows: readonly SquashRow[]) =>
@@ -85,7 +86,7 @@ describe("squash rules", () => {
   });
 
   it("a run is one group however long it pauses, whoever its actor was", () => {
-    const run = { runId: "run_1" };
+    const run = { runIds: ["run_1"] };
     expect(
       said([
         row("r1", 0, run),
@@ -94,6 +95,59 @@ describe("squash rules", () => {
         row("r3", 50 * SQUASH_GAP_MS, run),
       ]),
     ).toEqual(["r1 r2 > r3"]);
+  });
+
+  it("keeps a snapshot with changes of several authors, and it ends every group (#945)", () => {
+    const mine = ["agent a"];
+    expect(
+      said([
+        row("a1", 0, { authors: mine }),
+        row("a2", 1, { authors: mine }),
+        row("both", 2, { authors: ["agent a", "human h"] }),
+        row("a3", 3, { authors: mine }),
+        row("a4", 4),
+      ]),
+    ).toEqual(["a1 > a2", "a3 > a4"]);
+  });
+
+  it("keeps a snapshot several runs name, and it ends every group", () => {
+    const run = (...runIds: string[]) => ({ runIds });
+    expect(
+      said([
+        row("r1", 0, run("run_1")),
+        row("r2", 1, run("run_1")),
+        row("both", 2, run("run_1", "run_2")),
+        row("r3", 3, run("run_1")),
+        row("r4", 4, run("run_1")),
+      ]),
+    ).toEqual(["r1 > r2", "r3 > r4"]);
+  });
+
+  it("one author's changes in another's snapshot fold only into that author's", () => {
+    const by = (who: string, over: Partial<SquashRow> = {}) => ({ authors: [who], ...over });
+    const run = { runIds: ["run_1"] };
+    // A room's snapshots: the room takes them, one agent or another wrote what is in them.
+    const room = {
+      actor: { kind: "system", id: "sys_liveroom" } as Actor,
+      label: "Live room: agents' session ended",
+    };
+    expect(
+      said([
+        row("x1", 0, by("agent x", room)),
+        row("y1", 1, by("agent y", room)),
+        row("x2", 2, by("agent x", room)),
+      ]),
+    ).toEqual(["x1 > x2"]);
+    expect(
+      said([
+        row("a1", 0, by("agent a")),
+        row("hers", 1, by("human h")),
+        row("a2", 2, by("agent a")),
+        row("r1", 3, by("agent a", run)),
+        row("hers in it", 4, by("human h", run)),
+        row("r2", 5, by("agent b", { ...run, actor: agent("b") })),
+      ]),
+    ).toEqual(["a1 > a2", "r1 > r2"]);
   });
 
   it("splits a long group, each part into its own last snapshot", () => {
