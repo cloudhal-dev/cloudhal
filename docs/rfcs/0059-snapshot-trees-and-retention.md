@@ -840,5 +840,6 @@ With 20 agents on one site of 1,000 nodes and 10 ms added per call (one run of t
 - Nine deliberate breaks of the patching are each noticed there.
 - `dirty-set-mixed.test.ts` interleaves an older build with two marking writers, call by call. The history keeps at most nodes that the older build deleted, and the daily check finds and repairs each. 600 seeds passed once; CI runs 60.
 - `snapshot-patch.test.ts` covers every row of the table above.
+- With the default turned to on for one local run, 27 existing suites of `core-ts`, `mcp-server` and `api` passed unchanged (SQLite only).
 
 **Left open:** A7's case, an older build that deletes a node and takes no snapshot, is as A7 describes it. No number here is from real D1 (point 6 of "Before F").
