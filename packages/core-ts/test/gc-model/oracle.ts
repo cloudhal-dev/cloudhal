@@ -5,7 +5,7 @@
  *
  * - every snapshot in full, its refs as they were when it was written; one the squash folded
  *   (RFC-0059 §4.4) answers `snapshot_squashed` with a snapshot that is there in full, was never
- *   live, and every version it held can still be read (its own and its ancestors' history rows);
+ *   live, had one author and one run at most (#945), and every version it held can still be read (its own and its ancestors' history rows);
  * - every `node_history` row, and `revertTarget` for every version of a node that still exists;
  * - the target and base of every release item, finished releases included (the release diff);
  * - an export of the site in both bundle formats, and (once a run) its import elsewhere;
@@ -132,6 +132,13 @@ class SiteCheck {
       throw new Error(`folded into ${into}, which is folded itself`);
     const target = await store.getSnapshot(into);
     if (!target) throw new Error(`folded into ${into}, which is gone`);
+    const made = await this.#p.raw.sql.get<{ authors: number; runs: number }>(
+      `SELECT (SELECT count(DISTINCT json_extract(actor, '$.id')) FROM node_history WHERE snapshot_id = ?) AS authors,
+  (SELECT count(DISTINCT run_id) FROM audit WHERE snapshot_id = ?) AS runs`,
+      [id, id],
+    );
+    if (made && made.authors > 1) throw new Error(`folded with changes of ${made.authors} authors`);
+    if (made && made.runs > 1) throw new Error(`folded, and ${made.runs} runs name it`);
   }
 
   async history(): Promise<void> {

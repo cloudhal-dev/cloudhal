@@ -107,6 +107,15 @@ export const MUTANTS: Record<string, () => Mutant> = {
         ? q.replace("WHERE live.hash IS NOT NULL AND", "WHERE 0 AND")
         : q,
   }),
+  "the squash's rule for several authors": mutant({
+    writer: (q) => q.replace("h.snapshot_id = s.id LIMIT 2", "0 LIMIT 2"),
+  }),
+  "the squash's rule for several runs": mutant({
+    writer: (q) =>
+      q.startsWith("SELECT DISTINCT snapshot_id, run_id FROM audit")
+        ? `SELECT snapshot_id, min(run_id) AS run_id FROM (${q}) GROUP BY snapshot_id`
+        : q,
+  }),
   "the mark that a snapshot was live": mutant({ writer: unmarked }),
   "the writer guard": mutant({
     writer: (q) =>
