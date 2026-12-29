@@ -693,3 +693,55 @@ All three were answered on 2026-12-28 as recommended.
 - **Who is named:** the store's own actor (`store.as`) before the `writer` a caller passes. An accepted proposal is therefore marked with the person who accepted it, as its snapshot is today.
 - **Left to phase B:** the `*` of `cloudhal deploy` and of a starting `studio` or `mcp`, and one for a site created after the migration; a mark left with an older hash by an import or an older build, which dropping by hash never matches.
 - **Cost on D1 (Miniflare):** one statement more per write; two rows written more for a node's first mark, one more after that. `site_dirty` takes about 1.5 MB for 5,000 marks. It keeps a row for each deleted node too.
+
+#### Implementation notes (phase B, #942)
+
+**The guard.** The head is read first and awaited, then the nodes with their marks in one statement. The condition is in the `INSERT` of the snapshot's row; every other statement of the batch asks whether that row is there. Each try has a new id: with one id for all tries, a batch that lands late would let the next one drop marks for refs the first one does not hold.
+
+**Which marks go, and why none goes early.** Only a guarded copy of the whole working copy (`working = 1`) drops marks, by node and hash, and only those it read in the same statement as its refs.
+
+| Mark | Goes because |
+|---|---|
+| names the version in the refs | the snapshot holds it |
+| older hash (an import or an older build wrote past it) | the refs of the same instant hold what came after it |
+| `''` | the node is not in the refs of the same instant |
+| `'*'` | by its token, and only when its `at` is not later than the start of the read |
+| replaced since the read | does not go: it has another hash |
+
+- **A2's `at <= now` for `'*'` was wrong.** It compares with the time of the batch. A hold that ends between the read and the batch would go, although an older build may have deleted a node in between. It is compared with the time before the read.
+- **A7's stamp had a hole.** Version A is stamped; an older build writes B; a snapshot records B; the older build brings A back. The row looks stamped, and the newest tree holds B. So the snapshot stamps such a row (`marked` set and unlike `hash`) in the batch that records it. The oracle found it. Rows never stamped wait for phase D.
+
+**Retries: A4's fallback is in use.** Random waits alone met two of the three targets and missed p95 by 13% and 8%. So a save that lost takes the row `snapshot_recorder` (migration 0055) and tries again at once, while the others wait and find their marks gone. The row lapses after one second by the database's clock. It decides nothing: without it the history is as right. Invariant 7 therefore has this one exception, as A4 said.
+
+20 agents, one site of 1,000 nodes, 10 ms added per call; each row is one run, with today's snapshot and the new one side by side:
+
+| | Today, p50 / p95 ms | New, p50 / p95 ms | Retries per save | Unguarded | Shared parents (today) |
+|---|---|---|---|---|---|
+| Waits only, run 1 | 327 / 389 | 279 / 439 | 0.95 | 0 | 0 |
+| Waits only, run 2 | 323 / 386 | 277 / 417 | 0.93 | 0 | 0 |
+| Recorder, run 1 | 322 / 374 | 337 / 415 | 0.94 | 0 | 0 |
+| Recorder, run 2 | 333 / 400 | 347 / 375 | 0.95 | 0 | 0 |
+| Recorder, three times as long | 344 / 429 | 308 / 434 | 0.94 | 0 | 0 (2,508) |
+
+**The p95 target is not clearly met:** +11%, −6% and +1%. Retries and unguarded snapshots are. The same code differs by as much between two runs, so three runs do not decide it. A snapshot's cost does fall: about 7 calls instead of 9, 1,650 rows read instead of 2,630, and 6 written instead of 84.
+
+**With a publish in the middle** every publish finished, in four runs. The saves' p95 is inconclusive (new against today's: 1,238 / 1,693, 3,435 / 1,814, 992 / 1,051 ms, and 10,700 / 14,163 ms on an overloaded machine). Only that last run had unguarded snapshots, two of 169 saves and one of four publishes: when a call takes a second, 2 s are soon over. After a publish the newest snapshot always has one node behind, the site: the pointer to that snapshot is written after it. Its mark waits, under the publisher's name.
+
+**Who uses what:**
+
+| Writer | When another snapshot lands first |
+|---|---|
+| an agent's save over MCP, a schedule's gates (`recordSave`) | tries again, or answers the snapshot that took its change |
+| a snapshot of its own row (`createSnapshot`): a person's, publish, rollback, proposals, field and block operations, imports of media, a room's segments | waits once at most, then tries again beside the recorder; always its own row |
+| both, after 2 s | lands on the newest without the guard, `working` NULL; marks stay |
+| release apply | no guard (its own is the site's row); parent and `created_at` are read in its statement; drops nothing |
+| a publish with held nodes | guarded, but `working` NULL; drops nothing |
+| import | no guard: it brings snapshots as they were. `'*'` has a new token, so a save under way cannot drop it |
+| squash, sweep | unchanged; the newest snapshot is never a squash member |
+| site delete | a snapshot under way misses, and then does not find the site |
+
+**The leftovers of phase A.** `cloudhal deploy` marks each site it serves in `catalog/check`, with the hour's hold, whatever the check says. `studio` and `mcp` mark every local site when they start, without a hold. A new site gets `'*'` with a hold in the batch that makes it. `actor` of a `'*'` that names an importer stays.
+
+**Authors.** `node_history` names the mark's actor; without a mark, whoever last wrote that version; else `sys_unknownwriter`. An accepted proposal keeps naming the person who accepted it. A room's checkpoint with several writers is one version of one node, so it has one author, the last writer; who wrote each op is in the audit rows of the same batch.
+
+**Left open:** a self-host image upgrade writes `'*'` only through migration 0054, not on later upgrades. During one, an older instance that deletes a node and takes no snapshot is A7's exception until phase C.

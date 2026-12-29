@@ -50,7 +50,7 @@ export async function writeGates(
     node.kind === "contentEntry"
       ? await ctx.store.updateContentEntry(next as ContentEntry)
       : await ctx.store.updatePage(next as Page);
-  await ctx.store.createSnapshot(node.siteId, {
+  await ctx.store.recordSave(node.siteId, {
     actor: ctx.principal.actor,
     reason: "agentMutation",
     label: `gates by ${ctx.principal.actor.name ?? ctx.principal.actor.id}`,

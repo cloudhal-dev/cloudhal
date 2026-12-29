@@ -116,7 +116,7 @@ export async function dirtyKeys(dirty: readonly Dirty[]): Promise<Set<string>> {
 /** Reads the dirty buckets below `head` and patches them. */
 export async function patchHead(sql: SqlDriver, head: Head, input: RecordInput): Promise<Patched> {
   const keys = await dirtyKeys(input.dirty);
-  const part = await loadTree(sql, input.siteId, head.manifest, (k) => keys.has(k));
+  const part = await loadTree(sql, input.siteId, head.manifest, { keep: (k) => keys.has(k) });
   return patchTree(head.manifest, part, input.dirty, { keys, unguarded: input.unguarded });
 }
 
@@ -182,7 +182,7 @@ export function recordStatements(
         o.createdAt,
         landed,
       ),
-      ...nodeHistoryStatements(snapshot, diff, landed),
+      ...nodeHistoryStatements(snapshot, diff, { guard: landed }),
       ...gcGuard(input.siteId, fresh, new Date(input.startedAt), landed),
     ],
   };

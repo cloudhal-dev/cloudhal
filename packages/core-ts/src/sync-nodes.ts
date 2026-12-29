@@ -35,7 +35,7 @@ import { InvariantError, isOpGuardViolation } from "./errors.ts";
 import { canonicalJson } from "./hash.ts";
 import { ID_PREFIX, newId } from "./ids.ts";
 import { chunks } from "./media/refs-rebuild.ts";
-import { type MarkAuthor, wholeSiteMark } from "./node-marks.ts";
+import { type MarkAuthor, WHOLE_SITE_HOLD_MS, wholeSiteMark } from "./node-marks.ts";
 import { utf8Bytes } from "./snapshot-tree.ts";
 import type { NodeRow } from "./sync-bundle.ts";
 
@@ -159,11 +159,13 @@ export function replaceNodes(
   siteId: string,
   rows: readonly NodeRow[],
   author: MarkAuthor,
+  /** The site is new here: marked for as long as one made by `createSite`. */
+  fresh = false,
 ): SqlStatement[] {
   return [
     { sql: "DELETE FROM nodes WHERE site_id = ?", params: [siteId] },
     ...nodeInserts(rows),
-    wholeSiteMark(siteId, author),
+    wholeSiteMark(siteId, author, fresh ? WHOLE_SITE_HOLD_MS : 0),
   ];
 }
 

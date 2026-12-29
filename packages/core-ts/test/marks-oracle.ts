@@ -1,10 +1,15 @@
 /**
- * The oracle for invariant 1 of the dirty set (RFC-0059, amendment of 2026-12-28, A8, #941), asked
- * after every batch: for every node, the newest working tree has its ref, or a mark names it, or
- * its row is unstamped, or the site has `*`.
+ * The oracle for invariants 1 to 4 of the dirty set (RFC-0059, amendment of 2026-12-28, #941, #942),
+ * asked after every batch.
  *
- * Nothing drops marks or patches trees in this phase, so the check is stricter than the invariant:
- * it does not count the trees, nor an older mark that happens to name the node. Every row of
+ * **After a snapshot of the working copy, or a dropped mark:** for every node, the newest working
+ * tree has its ref, or a mark names it, or its row is unstamped, or the site has `*`; and every ref
+ * of that tree without a node is a marked deletion. So a mark dropped for something the tree does
+ * not hold is found at once. Such a snapshot is the site's newest, later than all others, and its
+ * parent is the one that was newest before it.
+ *
+ * **After a write of nodes** the check is stricter: it does not count the trees, nor an older mark
+ * that happens to name the node. Every row of
  * `nodes` a batch changed must have a mark with its new hash (`''` when it is gone) once the batch
  * is over, or be unstamped (an older build's write), or the batch wrote the site's `*`. The other
  * way round, a mark whose node the batch did not change is a mark for something that never happened.
@@ -13,6 +18,7 @@
  * whoever wrote them, so nothing here trusts the code under test.
  */
 import type { SqlDriver, SqlStatement, SqlValue } from "@cloudhal/storage";
+import { SnapshotRefs } from "../src/snapshot-refs.ts";
 
 /** Triggers go in once the tables exist; TEMP: not part of the database under test. */
 const WATCH = `
@@ -27,7 +33,12 @@ CREATE TEMP TRIGGER IF NOT EXISTS marks_delete AFTER DELETE ON main.nodes BEGIN
 CREATE TEMP TRIGGER IF NOT EXISTS marks_marked AFTER INSERT ON main.site_dirty BEGIN
   INSERT INTO marks_log VALUES ('mark', NEW.site_id, NEW.node_id); END;
 CREATE TEMP TRIGGER IF NOT EXISTS marks_remarked AFTER UPDATE ON main.site_dirty BEGIN
-  INSERT INTO marks_log VALUES ('mark', NEW.site_id, NEW.node_id); END;`;
+  INSERT INTO marks_log VALUES ('mark', NEW.site_id, NEW.node_id); END;
+CREATE TEMP TRIGGER IF NOT EXISTS marks_dropped AFTER DELETE ON main.site_dirty BEGIN
+  INSERT INTO marks_log VALUES ('drop', OLD.site_id, OLD.node_id); END;
+CREATE TEMP TRIGGER IF NOT EXISTS marks_snapshot AFTER INSERT ON main.snapshots
+WHEN NEW.working = 1 BEGIN
+  INSERT INTO marks_log VALUES ('snapshot', NEW.site_id, NEW.id); END;`;
 
 /** Rows of `nodes` the batch changed that nothing names. */
 const UNNAMED = `SELECT DISTINCT l.site_id, l.node_id, n.hash, n.marked, d.hash AS mark
@@ -58,6 +69,54 @@ type Unnamed = {
   mark: string | null;
 };
 
+type Order = { id: string; parent_id: string | null; created_at: string };
+
+/** Invariants 3 and 4 of the working copy's snapshot `id`, just written. */
+async function placed(sql: SqlDriver, siteId: string, id: string): Promise<string[]> {
+  const [first, second] = await sql.all<Order>(
+    "SELECT id, parent_id, created_at FROM snapshots WHERE site_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 2",
+    [siteId],
+  );
+  if (first?.id !== id) return [`${siteId}/${id} landed, but ${first?.id} is still the newest`];
+  if (first.parent_id !== (second?.id ?? null))
+    return [`${siteId}/${id} landed on ${first.parent_id}, and ${second?.id} was the newest`];
+  return second && first.created_at <= second.created_at
+    ? [`${siteId}/${id} is no later than its parent`]
+    : [];
+}
+
+/** Invariant 1 of a whole site against its newest working tree. */
+async function covered(sql: SqlDriver, siteId: string): Promise<string[]> {
+  const some = await sql.get("SELECT 1 FROM snapshots WHERE site_id = ? LIMIT 1", [siteId]);
+  if (!some) return []; // a site being deleted (its snapshots go first), or one without history
+  const marks = await sql.all<{ node_id: string; hash: string }>(
+    "SELECT node_id, hash FROM site_dirty WHERE site_id = ?",
+    [siteId],
+  );
+  const marked = new Set(marks.map((m) => m.node_id));
+  if (marked.has("*")) return [];
+  const working = await sql.get<{ id: string; squashed_into: string | null }>(
+    "SELECT id, squashed_into FROM snapshots WHERE site_id = ? AND working = 1 ORDER BY created_at DESC, rowid DESC LIMIT 1",
+    [siteId],
+  );
+  if (working?.squashed_into) return []; // folded under a release: the next snapshot reads in full
+  const refs = working ? await new SnapshotRefs(sql).refs(working.id) : [];
+  const tree = new Map((refs ?? []).map((r) => [r.id, r.hash]));
+  const nodes = await sql.all<{ id: string; hash: string; marked: string | null }>(
+    "SELECT id, hash, marked FROM nodes WHERE site_id = ?",
+    [siteId],
+  );
+  const wrong = nodes
+    .filter((n) => tree.get(n.id) !== n.hash && !marked.has(n.id) && n.marked === n.hash)
+    .map((n) => `${siteId}/${n.id} is ${n.hash}, ${working?.id} has ${tree.get(n.id)}`);
+  const here = new Set(nodes.map((n) => n.id));
+  const gone = [...tree.keys()].filter((id) => !here.has(id) && !marked.has(id));
+  return [
+    ...wrong.map((w) => `${w}, and no mark names it`),
+    ...gone.map((id) => `${siteId}/${id} is gone, ${working?.id} has it, and no mark names it`),
+  ];
+}
+
 /** `sql` with the oracle after every `run`, `batch` and `exec`; what it finds goes to `found`. */
 export function watchMarks(sql: SqlDriver, found: (violation: string) => void): SqlDriver {
   let on = false;
@@ -71,7 +130,16 @@ export function watchMarks(sql: SqlDriver, found: (violation: string) => void): 
     if (!(await sql.get("SELECT 1 FROM marks_log LIMIT 1"))) return;
     const unnamed = await sql.all<Unnamed>(UNNAMED);
     const idle = await sql.all<{ site_id: string; node_id: string }>(IDLE);
+    const history = await sql.all<{ kind: string; site_id: string; node_id: string }>(
+      "SELECT DISTINCT kind, site_id, node_id FROM marks_log WHERE kind IN ('snapshot', 'drop')",
+    );
     await sql.exec("DELETE FROM marks_log");
+    const seen: string[] = [];
+    for (const h of history)
+      if (h.kind === "snapshot") seen.push(...(await placed(sql, h.site_id, h.node_id)));
+    for (const siteId of new Set(history.map((h) => h.site_id)))
+      seen.push(...(await covered(sql, siteId)));
+    for (const v of seen) found(`${v}, after ${what()}`);
     for (const n of unnamed)
       found(
         `${n.site_id}/${n.node_id} is ${n.hash ?? "gone"} and ${n.mark === null ? "no mark names it" : `its mark names ${n.mark || "a deletion"}`} after ${what()}`,

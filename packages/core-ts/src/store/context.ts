@@ -11,6 +11,7 @@ import { type GraphStatement, graphCas, type MarkAuthor, type NodeWrite } from "
 import { mapUniqueViolation } from "../node-sql.ts";
 import type { SiteGraphStore } from "../store.ts";
 import type { TaxonomyEngine } from "../taxonomy.ts";
+import type { SnapshotWaits } from "./snapshot-retry.ts";
 
 /** What `runUnique` needs beside the write itself. */
 export interface UniqueWrite {
@@ -42,6 +43,8 @@ export interface StoreContext {
   readonly blobs: BlobStore;
   readonly stamp: () => string;
   readonly newId: (prefix: string) => string;
+  /** How a snapshot waits after another one landed first (RFC-0059 A4). */
+  readonly waits: SnapshotWaits;
   readonly tax: TaxonomyEngine;
   readonly assets: AssetEngine;
   readonly revOf: (id: string) => Promise<number | undefined>;

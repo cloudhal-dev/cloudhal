@@ -275,10 +275,16 @@ function marksSuite(label: string, factory: StoreFactory): void {
         { op: "rename_field", collection: post.collection, from: "lead", to: "intro" },
         { actor: agent },
       );
-      const all = await marks();
       expect((await store.getContentEntry(post.id))?.fields).toEqual({ intro: "Hello" });
-      expect(all[post.id]).toMatchObject({ hash: (await row(post.id))?.hash, actor: agent });
-      expect(all[site.id]).toMatchObject({ hash: (await row(site.id))?.hash, actor: agent });
+      // The operation's own snapshot took the marks along, each under its author (#942).
+      expect(await marks()).toEqual({});
+      const wrote = await sql.all<{ node_id: string; actor: string }>(
+        "SELECT node_id, actor FROM node_history WHERE hash IN (SELECT hash FROM nodes WHERE id IN (?, ?))",
+        [post.id, site.id],
+      );
+      expect(wrote.map((r) => [r.node_id, JSON.parse(r.actor)]).sort()).toEqual(
+        [post.id, site.id].sort().map((id) => [id, agent]),
+      );
     });
 
     it("translations moved on beside their source name the source's writer", async () => {

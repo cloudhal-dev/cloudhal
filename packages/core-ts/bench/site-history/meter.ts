@@ -5,13 +5,7 @@
  * each call that would cross the network, since Miniflare has none. Nothing is timed in here: the
  * Worker's clock stands still between I/O events, so `scenarios.ts` times whole requests from Node.
  */
-import {
-  type BlobStore,
-  MemoryBlobStore,
-  type SqlDriver,
-  type SqlStatement,
-} from "@cloudhal/storage";
-import type { AimedStatement } from "../../src/cas-settle.ts";
+import { type BlobStore, MemoryBlobStore } from "@cloudhal/storage";
 
 export interface Counts {
   d1Calls: number;
@@ -24,8 +18,10 @@ export interface Counts {
   blobCalls: number;
   /** Snapshots that fell back to reading every node with its body (`readAll`). */
   fullReads: number;
-  /** History writes refused (a guard missed) and tried again. */
+  /** Snapshots refused (another one landed first): each is tried again. */
   retries: number;
+  /** Snapshots written without the condition that their parent is still the newest. */
+  unguarded: number;
 }
 
 export const zeroCounts = (): Counts => ({
@@ -39,10 +35,14 @@ export const zeroCounts = (): Counts => ({
   blobCalls: 0,
   fullReads: 0,
   retries: 0,
+  unguarded: 0,
 });
 
 export const pause = (ms: number): Promise<void> =>
   ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve();
+
+/** What a guarded snapshot's INSERT asks: whether the parent it was made from is still the newest. */
+const ON_HEAD = "ORDER BY created_at DESC, rowid DESC LIMIT 1) IS ?";
 
 interface Raw {
   readonly raw: D1PreparedStatement;
@@ -62,7 +62,7 @@ export function meteredD1(db: D1Database, counts: Counts, rttMs = 0): D1Database
     counts.d1Written += r.meta.rows_written ?? 0;
   };
   const all = async (s: Raw) => {
-    if (s.sql.startsWith("SELECT *, CASE WHEN kind")) counts.fullReads++;
+    if (s.sql.includes("hash, body, CASE WHEN kind")) counts.fullReads++;
     const r = await call(1, () => s.raw.all());
     add(r);
     return r;
@@ -81,6 +81,10 @@ export function meteredD1(db: D1Database, counts: Counts, rttMs = 0): D1Database
     batch: async (list: Raw[]) => {
       const results = await call(list.length, () => db.batch(list.map((s) => s.raw)));
       for (const r of results) add(r);
+      if (list[0]?.sql.startsWith("INSERT INTO snapshots")) {
+        if (results[0]?.meta.changes === 0) counts.retries++;
+        else if (!list[0].sql.includes(ON_HEAD)) counts.unguarded++;
+      }
       return results;
     },
     exec: (sql: string) => db.exec(sql),
@@ -125,38 +129,5 @@ export function meteredBlobs(counts: Counts, rttMs = 0): BlobStore {
     delete: (key) => bodies.delete(key),
     list: (prefix) => bodies.list(prefix),
     listPage: (prefix, options) => bodies.listPage(prefix, options),
-  };
-}
-
-const MARK_DIRTY = `INSERT INTO site_dirty (site_id, node_id, hash)
-SELECT site_id, id, hash FROM nodes WHERE id = ? AND hash = ?
-ON CONFLICT(site_id, node_id) DO UPDATE SET hash = excluded.hash`;
-
-/**
- * RFC-0059 §7's dirty set without touching the product: every node statement carries its aim
- * (`cas-settle.ts`), so the writer's own batch gets the `site_dirty` row for the node it lands.
- */
-export function withDirtySet(sql: SqlDriver): SqlDriver {
-  const mark = (statements: readonly AimedStatement[]): SqlStatement[] =>
-    statements.flatMap(({ aim }) =>
-      aim && "id" in aim && aim.hash !== undefined
-        ? [{ sql: MARK_DIRTY, params: [aim.id, aim.hash] }]
-        : [],
-    );
-  return {
-    name: sql.name,
-    get: (q, p) => sql.get(q, p),
-    all: (q, p) => sql.all(q, p),
-    run: (q, p) => {
-      // A lone `run` drops the aim; the saves measured here always go as a batch.
-      if (q.includes(" nodes ")) throw new Error("bench: a node write outside a batch");
-      return sql.run(q, p);
-    },
-    batch: async (statements) => {
-      const results = await sql.batch([...statements, ...mark(statements)]);
-      return results.slice(0, statements.length);
-    },
-    exec: (q) => sql.exec(q),
-    close: () => sql.close(),
   };
 }

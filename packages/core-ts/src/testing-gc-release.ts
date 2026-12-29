@@ -76,7 +76,7 @@ export function gcReleaseSuite(ctx: SuiteContext): void {
 
     /** Version A back as the working copy, pinned by a release due at T0 + 2 h. */
     async function releaseVersionA(siteId: string, a: NodeRow): Promise<void> {
-      await sql().run("UPDATE nodes SET hash = ?, rev = ?, body = ? WHERE id = ?", [
+      await sql().run("UPDATE nodes SET hash = ?, rev = ?, body = ?, marked = NULL WHERE id = ?", [
         a.hash,
         a.rev,
         a.body,

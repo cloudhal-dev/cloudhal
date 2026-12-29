@@ -3,6 +3,8 @@
  * called by `cloudhal deploy` once for each site the deployed site Worker serves. The operator's
  * only (the deployment token, `ROUTE_SCOPES`), acting as the operator.
  *
+ * First it marks the whole site as changed, for an hour (RFC-0059 A7), whatever comes of the check.
+ *
  * 1. It asks the site Worker for its catalog afresh (`siteCatalogOf(…, { fresh: true })`) until the
  *    reported manifest hash equals `hash`, the one the CLI built from the theme it deployed:
  *    `attempts` tries (1–6, default 6), waiting 250 ms, then twice as long each time (at most
@@ -17,7 +19,7 @@
  * A deployment that asks no site Worker for its catalog (no `CatalogSupport`: a local admin, a
  * test) answers 409 `catalog_unavailable` at once, without waiting or an audit row.
  */
-import { checkPublishedBlocks } from "@cloudhal/core-ts";
+import { checkPublishedBlocks, markWholeSites, WHOLE_SITE_HOLD_MS } from "@cloudhal/core-ts";
 import { siteCatalogOf } from "@cloudhal/core-ts/surfaces";
 import { Hono } from "hono";
 import type { Env } from "../../context.ts";
@@ -50,6 +52,12 @@ export function catalogAdminRoutes(): Hono<Env> {
       throw badRequest("a JSON body { hash, attempts? }: the manifest hash the deploy built");
     const attempts = attemptsOf(b.attempts);
     if (!(await store.getSite(siteId))) throw notFound("site not found");
+    // RFC-0059 A7: isolates of the version before may write for a while yet, maybe without marks.
+    await markWholeSites(store.sql, {
+      siteId,
+      at: new Date().toISOString(),
+      holdMs: WHOLE_SITE_HOLD_MS,
+    });
     if (!store.catalog)
       return c.json(
         {

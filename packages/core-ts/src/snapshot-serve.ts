@@ -194,7 +194,7 @@ export async function refPage(
   const tree =
     picked.length === 0
       ? undefined
-      : await loadTree(sql, stored.siteId, stored.manifest, (k) => keys.has(k));
+      : await loadTree(sql, stored.siteId, stored.manifest, { keep: (k) => keys.has(k) });
   const refs = (tree ? treeRefs(tree) : []).filter((r) => !kinds || kinds.has(r[1])).map(toNodeRef);
   const last = picked.at(-1);
   return more && last ? { refs, cursor: encodeCursor(last[0]) } : { refs };

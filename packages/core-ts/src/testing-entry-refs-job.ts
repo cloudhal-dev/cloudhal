@@ -353,10 +353,10 @@ export function entryRefsJobSuite(ctx: SuiteContext): void {
       await store().updateContentEntry({ ...(await fresh(evs[0] as ContentEntry)), title: "W" });
       await ctx
         .sql()
-        .run("UPDATE nodes SET body = json_set(body, '$.fields.hosts', json(?)) WHERE id = ?", [
-          JSON.stringify([q.id, 5]),
-          talk.id,
-        ]);
+        .run(
+          "UPDATE nodes SET marked = NULL, body = json_set(body, '$.fields.hosts', json(?)) WHERE id = ?",
+          [JSON.stringify([q.id, 5]), talk.id],
+        );
       await store().updateContentEntry({
         ...(await fresh(talk)),
         title: "Held",

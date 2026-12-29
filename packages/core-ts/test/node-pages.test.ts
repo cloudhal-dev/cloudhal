@@ -38,6 +38,8 @@ class Recorder implements SqlDriver {
   calls = 0;
   /** Rows with a body, per statement. */
   bodies: number[] = [];
+  /** The nodes whose bodies were read. */
+  readonly seen = new Set<unknown>();
   statements: string[] = [];
   after: ((sql: string) => Promise<void>) | undefined;
   readonly #d: SqlDriver;
@@ -47,6 +49,7 @@ class Recorder implements SqlDriver {
   reset() {
     this.calls = 0;
     this.bodies = [];
+    this.seen.clear();
     this.statements = [];
   }
   get<T extends Record<string, unknown>>(sql: string, params?: readonly SqlValue[]) {
@@ -57,8 +60,10 @@ class Recorder implements SqlDriver {
     this.calls++;
     this.statements.push(sql);
     const rows = await this.#d.all<T>(sql, params);
-    if (/FROM nodes/.test(sql) && (rows as Rows)[0]?.body !== undefined)
-      this.bodies.push(rows.length);
+    // A snapshot's refs carry a null in the place of a body (`store/snapshot-rows.ts`).
+    const read = (rows as Rows).filter((r) => typeof r.body === "string");
+    if (/FROM nodes/.test(sql) && read.length > 0) this.bodies.push(read.length);
+    for (const r of read) this.seen.add(r.id);
     await this.after?.(sql);
     return rows;
   }
@@ -128,6 +133,8 @@ const stored = (sql: SqlDriver, siteId: string) =>
 
 /** How a read that takes the bodies with the refs begins. */
 const WHOLE = "SELECT id, kind, rev, hash, body, ";
+/** Such a read of a page of nodes: the first of a large site. */
+const PAGE = `SELECT * FROM (${WHOLE}`;
 
 describe("whole-site reads come in pages (#907)", () => {
   it("lists every node once, in creation order, across pages and equal times", async () => {
@@ -176,14 +183,19 @@ describe("whole-site reads come in pages (#907)", () => {
 
   it("a write between the pages: the snapshot is one point in time, and reads only what moved", async () => {
     const { sql, blobs, store, site } = await siteWith(2 * BODIES_PER_READ);
-    const page = (await store.listPages(site.id)).at(-1) as Page;
+    let page = {} as Page;
+    await sql.run("DELETE FROM site_dirty"); // the seed's: their bodies come with the refs
     sql.reset();
     let edited = false;
     sql.after = async (q) => {
       if (edited || !q.startsWith("SELECT id, hash, body FROM nodes")) return;
       edited = true;
+      // Two pages it has yet to read (what it has read is of the instant of the refs).
+      const seen = new Set(sql.seen);
+      const left = (await store.listPages(site.id)).filter((p) => !seen.has(p.id));
+      page = left[0] as Page;
+      const gone = left[1] as Page;
       await store.updatePage({ ...page, title: "Raced" });
-      const gone = (await store.listPages(site.id))[2] as Page;
       await store.deletePage((await store.getSite(site.id)) as Site, gone);
       sql.bodies = [];
       sql.statements = [];
@@ -193,9 +205,7 @@ describe("whole-site reads come in pages (#907)", () => {
     expect(edited).toBe(true);
     // Then the page and the site again, not every body.
     expect(sql.bodies.at(-1)).toBeLessThanOrEqual(3);
-    expect(sql.statements.some((q) => q.startsWith(WHOLE) && q.endsWith("ORDER BY id"))).toBe(
-      false,
-    );
+    expect(sql.statements.some((q) => q.startsWith(WHOLE))).toBe(false);
     const rows = await stored(sql, site.id);
     expect(snap.nodes.map((r) => [r.id, r.hash])).toEqual(rows.map((r) => [r.id, r.hash]));
     const raced = rows.find((r) => r.id === page.id);
@@ -213,16 +223,20 @@ describe("whole-site reads come in pages (#907)", () => {
     let reads = 0;
     sql.reset();
     sql.after = async (q) => {
-      const refs = q.startsWith("SELECT id, kind, rev, hash, ") && !q.startsWith(WHOLE);
+      const refs = q.startsWith("SELECT id, kind, rev, hash, NULL AS body");
       if (!refs && !q.startsWith("SELECT id, hash, body FROM nodes")) return;
       if (refs) reads++;
       page = await store.updatePage({ ...page, title: `Raced ${++n}` });
+      // An older build's: a marked node's body comes with the refs, so it never races them.
+      await sql.run("DELETE FROM site_dirty WHERE node_id = ?", [page.id]);
     };
     const snap = await store.createSnapshot(site.id, { actor: ACTOR, reason: "publish" });
     sql.after = undefined;
     expect(reads).toBe(5);
-    const last = sql.statements.filter((q) => q.startsWith(WHOLE)).at(-1);
-    expect(last?.endsWith("ORDER BY id")).toBe(true);
+    expect(sql.statements.filter((q) => q.includes(WHOLE)).map((q) => q.startsWith(PAGE))).toEqual([
+      true,
+      false,
+    ]);
     const rows = await stored(sql, site.id);
     expect(snap.nodes.map((r) => [r.id, r.hash])).toEqual(rows.map((r) => [r.id, r.hash]));
   });

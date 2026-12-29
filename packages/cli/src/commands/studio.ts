@@ -20,6 +20,7 @@ import {
   backfillSnapshotTrees,
   type LiveObserver,
   LiveObserverSlot,
+  markWholeSites,
   type SiteGraphStore,
 } from "@cloudhal/core-ts";
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
@@ -392,6 +393,8 @@ async function openStudioStore(
     themeDesign: await loadThemeDesign(options.projectDir),
     onPublished: async (site) => siteBuild?.onPublished(site),
   });
+  // RFC-0059 A7: a `cloudhal` of another version may have written to this file since.
+  await markWholeSites(local.sql, { at: new Date().toISOString() });
   const log = options.log ?? ((l: string) => console.log(`  ${l}`));
   siteBuild = await localSiteBuild({
     env,

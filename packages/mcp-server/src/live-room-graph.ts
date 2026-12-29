@@ -19,7 +19,7 @@ import {
   withoutFormWrites,
 } from "@cloudhal/core-ts";
 import type { RoomWriter } from "@cloudhal/core-ts/live";
-import { type ToolContext, ToolError } from "./common.ts";
+import { snapshotSummary, type ToolContext, ToolError } from "./common.ts";
 
 /** The node a room holds: an article or a page, at the `rev` of its last checkpoint. */
 export type HeldNode = { kind: "entry"; node: ContentEntry } | { kind: "page"; node: Page };
@@ -89,12 +89,15 @@ export function roomToolStore(graph: RoomGraph, hooks: RoomOpHooks): SiteGraphSt
     hooks.wrote({ kind: "page", node });
     return structuredClone(node);
   };
+  const recordSave = async (siteId: string, input: SnapshotInput) =>
+    snapshotSummary(await hooks.snapshot(siteId, input));
   const view: SiteGraphStore = new Proxy(graph, {
     get(target, key) {
       if (key === "as") return () => view;
       if (key === "updateContentEntry") return updateEntry;
       if (key === "updatePage") return updatePage;
       if (key === "createSnapshot") return hooks.snapshot;
+      if (key === "recordSave") return recordSave;
       const value: unknown = Reflect.get(target, key, target);
       if (typeof value !== "function") return value;
       if (typeof key === "string" && WRITES.test(key))

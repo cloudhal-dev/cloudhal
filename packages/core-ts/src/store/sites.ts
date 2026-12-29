@@ -12,7 +12,7 @@ import { ID_PREFIX } from "../ids.ts";
 import { settleListValues } from "../list-values/backfill.ts";
 import { planListState } from "../list-values/site-plan.ts";
 import { fillMissingSrc } from "../media/refs.ts";
-import { type GraphStatement, graphCas } from "../node-marks.ts";
+import { type GraphStatement, graphCas, WHOLE_SITE_HOLD_MS, wholeSiteMark } from "../node-marks.ts";
 import { and, casUpdateStatement, hashIs, insertNodeStatement } from "../node-sql.ts";
 import { type Creatable, uniquenessKey } from "../nodes.ts";
 import { changedPermalinks } from "../permalinks.ts";
@@ -62,7 +62,12 @@ export class SiteEngine {
     await this.#ctx.runUnique(await insertNodeStatement("site", site, ts), {
       kind: "site",
       key: uniquenessKey("site", site),
-      extra: [...hostStatements(hosts, { siteId: site.id, hash }), ...lists.statements(hash, ts)],
+      extra: [
+        ...hostStatements(hosts, { siteId: site.id, hash }),
+        ...lists.statements(hash, ts),
+        // RFC-0059 A7: an older build that is still running may write to it without marks.
+        wholeSiteMark(site.id, { actor: undefined, at: ts }, WHOLE_SITE_HOLD_MS),
+      ],
       author: { actor: this.#ctx.actor, at: ts },
     });
     return site;

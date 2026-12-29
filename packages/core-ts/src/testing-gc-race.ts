@@ -75,7 +75,7 @@ export function gcRaceSuite(ctx: SuiteContext): void {
 
     /** The working copy back at version A (as a writer restoring it would leave it). */
     const restore = (a: NodeRow) =>
-      sql().run("UPDATE nodes SET hash = ?, rev = ?, body = ? WHERE id = ?", [
+      sql().run("UPDATE nodes SET hash = ?, rev = ?, body = ?, marked = NULL WHERE id = ?", [
         a.hash,
         a.rev,
         a.body,
