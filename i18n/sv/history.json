@@ -13,7 +13,7 @@
       },
       "keeps": {
         "title": "Vad som aldrig slås ihop",
-        "text": "Snapshots som någon gång varit live, som en person har tagit eller namngett, som ett godkännande eller en release nämner, samt importer, återställningar och schemalagda publiceringar. Snapshots från innan Cloudhal kunde slå ihop dem förblir också hela."
+        "text": "Snapshots som någon gång varit live, som en person har tagit eller namngett, som ett godkännande eller en release nämner, som innehåller ändringar från flera författare eller körningar, samt importer, återställningar och schemalagda publiceringar. Snapshots från innan Cloudhal kunde slå ihop dem förblir också hela."
       },
       "lost": {
         "title": "Vad som inte går att få tillbaka",
@@ -50,7 +50,12 @@
     "foldedPlain": "Innehållet är borta, så det finns inget att jämföra.",
     "open": "Visa den snapshotens ändringar",
     "jumped": "Snapshots precis före den här har slagits ihop. Jämförelsen görs med ”{name}” ({when}), den sista före dem som har kvar sitt innehåll.",
-    "noneLeft": "Snapshots före den här har slagits ihop, så innehållet är borta."
+    "noneLeft": "Snapshots före den här har slagits ihop, så innehållet är borta.",
+    "changedBy": "Senast ändrad av",
+    "removedBy": "Borttagen av",
+    "notRecorded": "Det registrerades inte vem som ändrade detta",
+    "others": "{count, plural, one {# annan ändrade den före det} other {# andra ändrade den före det}}",
+    "noAuthors": "Vem som gjorde varje ändring visas bara i en jämförelse med en tidigare snapshot."
   },
   "rollback": {
     "title": "Återställa till en annan snapshot?",

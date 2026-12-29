@@ -13,7 +13,7 @@
       },
       "keeps": {
         "title": "Was nie zusammengefasst wird",
-        "text": "Snapshots, die jemals live waren, die ein Mensch erstellt oder benannt hat oder die eine Freigabe oder ein Release nennt, sowie Importe, Zurücksetzungen und geplante Veröffentlichungen. Auch Snapshots aus der Zeit, bevor Cloudhal sie zusammenfassen konnte, bleiben vollständig."
+        "text": "Snapshots, die jemals live waren, die ein Mensch erstellt oder benannt hat oder die eine Freigabe oder ein Release nennt oder die Änderungen von mehreren Autoren oder Läufen enthalten, sowie Importe, Zurücksetzungen und geplante Veröffentlichungen. Auch Snapshots aus der Zeit, bevor Cloudhal sie zusammenfassen konnte, bleiben vollständig."
       },
       "lost": {
         "title": "Was sich nicht zurückholen lässt",
@@ -50,7 +50,12 @@
     "foldedPlain": "Sein Inhalt ist weg, daher gibt es nichts zu vergleichen.",
     "open": "Änderungen dieses Snapshots zeigen",
     "jumped": "Die Snapshots direkt vor diesem wurden zusammengefasst. Verglichen wird mit „{name}“ ({when}), dem letzten davor, der seinen Inhalt noch hat.",
-    "noneLeft": "Die Snapshots vor diesem wurden zusammengefasst, ihr Inhalt ist weg."
+    "noneLeft": "Die Snapshots vor diesem wurden zusammengefasst, ihr Inhalt ist weg.",
+    "changedBy": "Zuletzt geändert von",
+    "removedBy": "Entfernt von",
+    "notRecorded": "Von wem die Änderung stammt, wurde nicht aufgezeichnet",
+    "others": "{count, plural, one {davor von # weiteren geändert} other {davor von # weiteren geändert}}",
+    "noAuthors": "Von wem die einzelnen Änderungen stammen, ist nur beim Vergleich mit einem früheren Snapshot zu sehen."
   },
   "rollback": {
     "title": "Auf einen anderen Snapshot zurücksetzen?",

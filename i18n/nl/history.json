@@ -13,7 +13,7 @@
       },
       "keeps": {
         "title": "Wat nooit wordt samengevoegd",
-        "text": "Snapshots die ooit live waren, die een persoon heeft gemaakt of benoemd, of die een goedkeuring of release noemt, en imports, terugdraaiingen en geplande publicaties. Snapshots van voordat Cloudhal ze kon samenvoegen, blijven ook heel."
+        "text": "Snapshots die ooit live waren, die een persoon heeft gemaakt of benoemd, die een goedkeuring of release noemt, of die wijzigingen van meerdere auteurs of runs bevatten, en imports, terugdraaiingen en geplande publicaties. Snapshots van voordat Cloudhal ze kon samenvoegen, blijven ook heel."
       },
       "lost": {
         "title": "Wat niet terug te halen is",
@@ -50,7 +50,12 @@
     "foldedPlain": "De inhoud is weg, dus er valt niets te vergelijken.",
     "open": "Wijzigingen van die snapshot tonen",
     "jumped": "De snapshots vlak voor deze zijn samengevoegd. Dit vergelijkt met ‘{name}’ ({when}), de laatste ervoor die zijn inhoud nog heeft.",
-    "noneLeft": "De snapshots voor deze zijn samengevoegd, dus hun inhoud is weg."
+    "noneLeft": "De snapshots voor deze zijn samengevoegd, dus hun inhoud is weg.",
+    "changedBy": "Laatst gewijzigd door",
+    "removedBy": "Verwijderd door",
+    "notRecorded": "Niet vastgelegd wie dit heeft gewijzigd",
+    "others": "{count, plural, one {daarvoor door # ander gewijzigd} other {daarvoor door # anderen gewijzigd}}",
+    "noAuthors": "Wie elke wijziging heeft gemaakt, is alleen te zien bij een vergelijking met een eerdere snapshot."
   },
   "rollback": {
     "title": "Terugdraaien naar een andere snapshot?",

@@ -13,7 +13,7 @@
       },
       "keeps": {
         "title": "Co nigdy nie jest scalane",
-        "text": "Snapshoty, które kiedykolwiek były na żywo, które utworzyła lub nazwała osoba, które wskazuje zatwierdzenie lub wydanie, a także importy, wycofania i zaplanowane publikacje. Snapshoty sprzed czasu, gdy Cloudhal umiał je scalać, też pozostają w całości."
+        "text": "Snapshoty, które kiedykolwiek były na żywo, które utworzyła lub nazwała osoba, które wskazuje zatwierdzenie lub wydanie, które zawierają zmiany kilku autorów lub uruchomień, a także importy, wycofania i zaplanowane publikacje. Snapshoty sprzed czasu, gdy Cloudhal umiał je scalać, też pozostają w całości."
       },
       "lost": {
         "title": "Czego nie da się przywrócić",
@@ -50,7 +50,12 @@
     "foldedPlain": "Jego zawartości już nie ma, więc nie ma czego porównać.",
     "open": "Pokaż zmiany tamtego snapshotu",
     "jumped": "Snapshoty tuż przed tym zostały scalone. Porównanie dotyczy „{name}” ({when}), ostatniego przed nimi, który wciąż ma zawartość.",
-    "noneLeft": "Snapshoty przed tym zostały scalone, więc ich zawartości już nie ma."
+    "noneLeft": "Snapshoty przed tym zostały scalone, więc ich zawartości już nie ma.",
+    "changedBy": "Ostatnia zmiana:",
+    "removedBy": "Usunięcie:",
+    "notRecorded": "Nie zapisano, kto to zmienił",
+    "others": "{count, plural, one {wcześniej zmienił to # inny autor} few {wcześniej zmieniło to # innych autorów} many {wcześniej zmieniło to # innych autorów} other {wcześniej zmieniło to # innego autora}}",
+    "noAuthors": "Autorów poszczególnych zmian widać tylko w porównaniu z wcześniejszym snapshotem."
   },
   "rollback": {
     "title": "Wycofać do innego snapshotu?",

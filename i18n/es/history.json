@@ -13,7 +13,7 @@
       },
       "keeps": {
         "title": "Qué no se fusiona nunca",
-        "text": "Las instantáneas que alguna vez estuvieron en línea, las que creó o nombró una persona, las que menciona una aprobación o un lanzamiento, y las importaciones, reversiones y publicaciones programadas. Las anteriores a que Cloudhal pudiera fusionarlas también se conservan enteras."
+        "text": "Las instantáneas que alguna vez estuvieron en línea, las que creó o nombró una persona, las que menciona una aprobación o un lanzamiento, las que contienen cambios de varios autores o ejecuciones, y las importaciones, reversiones y publicaciones programadas. Las anteriores a que Cloudhal pudiera fusionarlas también se conservan enteras."
       },
       "lost": {
         "title": "Qué no se puede recuperar",
@@ -50,7 +50,12 @@
     "foldedPlain": "Su contenido ya no existe, así que no hay nada que comparar.",
     "open": "Ver los cambios de esa instantánea",
     "jumped": "Las instantáneas justo anteriores a esta se fusionaron. Se compara con «{name}» ({when}), la última anterior a ellas que aún tiene su contenido.",
-    "noneLeft": "Las instantáneas anteriores a esta se fusionaron, así que su contenido ya no existe."
+    "noneLeft": "Las instantáneas anteriores a esta se fusionaron, así que su contenido ya no existe.",
+    "changedBy": "Último cambio de",
+    "removedBy": "Eliminado por",
+    "notRecorded": "No quedó registrado quién lo cambió",
+    "others": "{count, plural, one {# más lo cambió antes} many {# más lo cambiaron antes} other {# más lo cambiaron antes}}",
+    "noAuthors": "Quién hizo cada cambio solo se muestra al comparar con una instantánea anterior."
   },
   "rollback": {
     "title": "¿Revertir a otra instantánea?",

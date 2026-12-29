@@ -13,7 +13,7 @@
       },
       "keeps": {
         "title": "Yang tidak pernah digabungkan",
-        "text": "Snapshot yang pernah live, yang dibuat atau diberi nama oleh seseorang, yang disebut dalam persetujuan atau rilis, serta impor, pengembalian, dan publikasi terjadwal. Snapshot dari sebelum Cloudhal dapat menggabungkannya juga tetap utuh."
+        "text": "Snapshot yang pernah live, yang dibuat atau diberi nama oleh seseorang, yang disebut dalam persetujuan atau rilis, yang berisi perubahan dari beberapa penulis atau proses, serta impor, pengembalian, dan publikasi terjadwal. Snapshot dari sebelum Cloudhal dapat menggabungkannya juga tetap utuh."
       },
       "lost": {
         "title": "Yang tidak dapat dikembalikan",
@@ -50,7 +50,12 @@
     "foldedPlain": "Isinya sudah tidak ada, jadi tidak ada yang dapat dibandingkan.",
     "open": "Tampilkan perubahan snapshot itu",
     "jumped": "Snapshot tepat sebelum ini sudah digabungkan. Perbandingan ini memakai “{name}” ({when}), snapshot terakhir sebelumnya yang masih memiliki isi.",
-    "noneLeft": "Snapshot sebelum ini sudah digabungkan, jadi isinya sudah tidak ada."
+    "noneLeft": "Snapshot sebelum ini sudah digabungkan, jadi isinya sudah tidak ada.",
+    "changedBy": "Terakhir diubah oleh",
+    "removedBy": "Dihapus oleh",
+    "notRecorded": "Tidak tercatat siapa yang mengubahnya",
+    "others": "{count, plural, other {sebelumnya diubah oleh # lainnya}}",
+    "noAuthors": "Siapa yang membuat setiap perubahan hanya ditampilkan saat membandingkan dengan snapshot yang lebih lama."
   },
   "rollback": {
     "title": "Kembalikan ke snapshot lain?",

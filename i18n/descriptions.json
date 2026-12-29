@@ -12557,7 +12557,7 @@
     "en": "What never folds"
   },
   "history.settings.facts.keeps.text": {
-    "en": "Snapshots that were ever live, that a person took or named, that an approval or a release names, and imports, rollbacks and scheduled publishes. Snapshots from before Cloudhal could fold them stay whole too."
+    "en": "Snapshots that were ever live, that a person took or named, that an approval or a release names, or that hold changes of several authors or runs, and imports, rollbacks and scheduled publishes. Snapshots from before Cloudhal could fold them stay whole too."
   },
   "history.settings.facts.lost.title": {
     "en": "What can't be brought back"
@@ -12634,6 +12634,26 @@
   "history.diff.noneLeft": {
     "en": "The snapshots before this one were folded, so their content is gone.",
     "note": "No earlier snapshot still has its content."
+  },
+  "history.diff.changedBy": {
+    "en": "Last changed by",
+    "note": "A small label before a person's or an agent's name, on a node added or changed."
+  },
+  "history.diff.removedBy": {
+    "en": "Removed by",
+    "note": "The same on a removed node."
+  },
+  "history.diff.notRecorded": {
+    "en": "Who changed it was not recorded",
+    "note": "Instead of the label and the name, on a changed, added or removed node."
+  },
+  "history.diff.others": {
+    "en": "{count, plural, one {# other changed it before that} other {# others changed it before that}}",
+    "note": "After the name: other people or agents who changed the same item before that."
+  },
+  "history.diff.noAuthors": {
+    "en": "Who made each change is shown only when you compare with an earlier snapshot.",
+    "note": "Above the changes, instead of the names."
   },
   "history.rollback.title": {
     "en": "Roll back to another snapshot?"

@@ -13,7 +13,7 @@
       },
       "keeps": {
         "title": "Ce qui n’est jamais fusionné",
-        "text": "Les instantanés qui ont été en ligne, ceux qu’une personne a créés ou nommés, ceux que cite une approbation ou une publication groupée, ainsi que les importations, les restaurations et les publications planifiées. Ceux d’avant que Cloudhal sache les fusionner restent aussi entiers."
+        "text": "Les instantanés qui ont été en ligne, ceux qu’une personne a créés ou nommés, ceux que cite une approbation ou une publication groupée, ceux qui contiennent des modifications de plusieurs auteurs ou exécutions, ainsi que les importations, les restaurations et les publications planifiées. Ceux d’avant que Cloudhal sache les fusionner restent aussi entiers."
       },
       "lost": {
         "title": "Ce qui est irrécupérable",
@@ -50,7 +50,12 @@
     "foldedPlain": "Son contenu n’existe plus, il n’y a donc rien à comparer.",
     "open": "Voir les modifications de cet instantané",
     "jumped": "Les instantanés juste avant celui-ci ont été fusionnés. La comparaison se fait avec « {name} » ({when}), le dernier avant eux qui a encore son contenu.",
-    "noneLeft": "Les instantanés avant celui-ci ont été fusionnés, leur contenu n’existe plus."
+    "noneLeft": "Les instantanés avant celui-ci ont été fusionnés, leur contenu n’existe plus.",
+    "changedBy": "Dernière modification :",
+    "removedBy": "Suppression :",
+    "notRecorded": "L’auteur de la modification n’a pas été enregistré",
+    "others": "{count, plural, one {modifié avant par # autre} many {modifié avant par # autres} other {modifié avant par # autres}}",
+    "noAuthors": "L’auteur de chaque modification n’apparaît que dans une comparaison avec un instantané plus ancien."
   },
   "rollback": {
     "title": "Restaurer un autre instantané ?",

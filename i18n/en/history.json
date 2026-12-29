@@ -13,7 +13,7 @@
       },
       "keeps": {
         "title": "What never folds",
-        "text": "Snapshots that were ever live, that a person took or named, that an approval or a release names, and imports, rollbacks and scheduled publishes. Snapshots from before Cloudhal could fold them stay whole too."
+        "text": "Snapshots that were ever live, that a person took or named, that an approval or a release names, or that hold changes of several authors or runs, and imports, rollbacks and scheduled publishes. Snapshots from before Cloudhal could fold them stay whole too."
       },
       "lost": {
         "title": "What can't be brought back",
@@ -50,7 +50,12 @@
     "foldedPlain": "Its content is gone, so there is nothing to compare.",
     "open": "Show that snapshot's changes",
     "jumped": "The snapshots just before this one were folded. This compares with “{name}” ({when}), the last one before them that still has its content.",
-    "noneLeft": "The snapshots before this one were folded, so their content is gone."
+    "noneLeft": "The snapshots before this one were folded, so their content is gone.",
+    "changedBy": "Last changed by",
+    "removedBy": "Removed by",
+    "notRecorded": "Who changed it was not recorded",
+    "others": "{count, plural, one {# other changed it before that} other {# others changed it before that}}",
+    "noAuthors": "Who made each change is shown only when you compare with an earlier snapshot."
   },
   "rollback": {
     "title": "Roll back to another snapshot?",
