@@ -374,7 +374,7 @@ export function aiRoutes(deps: AiDeps | undefined): Hono<Env> {
                 return page;
               },
               write: (page) => savePage(c, page, writer),
-              snapshot: (label) => graph.createSnapshot(siteId, { actor, reason: "manual", label }),
+              snapshot: (label) => graph.recordOwn(siteId, { actor, reason: "manual", label }),
               emit,
             });
           } finally {

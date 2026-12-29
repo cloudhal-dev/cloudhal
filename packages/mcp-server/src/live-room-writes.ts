@@ -58,12 +58,12 @@ import type {
   LiveFieldChange,
   LiveFieldPath,
   LiveProposalFiledNotice,
-  SnapshotV1,
 } from "@cloudhal/core-contracts";
 import {
   ConflictError,
   canonicalJson,
   SiteGraphStore,
+  type SnapshotHeader,
   type SnapshotInput,
   sha256Hex,
   withoutLiveObserver,
@@ -652,7 +652,7 @@ export class RoomWrites {
     this.#refusedThrough = tellRefused(this.#o.notify, ops, told);
   }
 
-  #segmentSnapshot(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
+  #segmentSnapshot(siteId: string, input: SnapshotInput): Promise<SnapshotHeader> {
     return this.#snapshots.opening(siteId, input);
   }
 

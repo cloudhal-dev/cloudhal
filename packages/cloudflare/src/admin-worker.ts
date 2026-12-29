@@ -66,6 +66,7 @@ import { PURGE_LIMITS } from "@cloudhal/comments";
 import { SqlCommentStore } from "@cloudhal/comments/sql";
 import {
   type AiSearchEnv,
+  dirtySetFrom,
   SiteGraphStore,
   type SiteGraphStoreOptions,
   searchProviderFromEnv,
@@ -171,6 +172,8 @@ export interface AdminEnv
   CLOUDHAL_MCP_REDIRECT_SCHEMES?: string;
   /** `keep`: the RFC-0051 rollback flag, fresh unknown components kept and reported, not 422. */
   CLOUDHAL_CATALOG_UNKNOWN?: string;
+  /** RFC-0059 A2 (#944), experimental: `on` makes snapshots from the marked nodes. Default off. */
+  CLOUDHAL_DIRTY_SET?: string;
 }
 
 /**
@@ -344,7 +347,7 @@ export interface AdminWorkerOptions {
 /**
  * The store's optional parts: the theme's settings and DESIGN.md, the deployment's search
  * provider, so publishes here mirror into the AI Search bucket when it has one (RFC-0029 §3), and
- * RFC-0051's rollback flag for unknown components.
+ * the switches: RFC-0051's rollback flag for unknown components, RFC-0059's dirty set.
  */
 function storeExtras(options: AdminWorkerOptions, env: AdminEnv, sql: SqlDriver) {
   const search = searchProviderFromEnv(env, sql, {
@@ -355,6 +358,7 @@ function storeExtras(options: AdminWorkerOptions, env: AdminEnv, sql: SqlDriver)
     ...(options.themeDesign ? { themeDesign: options.themeDesign } : {}),
     ...(search ? { search } : {}),
     unknownComponents: unknownComponentsFrom(env.CLOUDHAL_CATALOG_UNKNOWN),
+    dirtySet: dirtySetFrom(env.CLOUDHAL_DIRTY_SET),
   };
 }
 

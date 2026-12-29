@@ -10,16 +10,17 @@
  *   the body index), and its plan becomes the room's node; nothing reaches the store. A snapshot
  *   is the room's segment snapshot. Any other write is refused: a room only writes its node.
  */
-import type { ContentEntry, Page, SnapshotV1 } from "@cloudhal/core-contracts";
+import type { ContentEntry, Page } from "@cloudhal/core-contracts";
 import {
   type NodeWriteOptions,
   SiteGraphStore,
   type SiteGraphStoreOptions,
+  type SnapshotHeader,
   type SnapshotInput,
   withoutFormWrites,
 } from "@cloudhal/core-ts";
 import type { RoomWriter } from "@cloudhal/core-ts/live";
-import { snapshotSummary, type ToolContext, ToolError } from "./common.ts";
+import { type ToolContext, ToolError } from "./common.ts";
 
 /** The node a room holds: an article or a page, at the `rev` of its last checkpoint. */
 export type HeldNode = { kind: "entry"; node: ContentEntry } | { kind: "page"; node: Page };
@@ -58,12 +59,12 @@ export interface RoomOpHooks {
   /** The op's write planned: the room's node becomes this (at the held `rev`). */
   wrote(next: HeldNode): void;
   /** The segment's snapshot (made on the segment's first write). */
-  snapshot(siteId: string, input: SnapshotInput): Promise<SnapshotV1>;
+  snapshot(siteId: string, input: SnapshotInput): Promise<SnapshotHeader>;
   /** The writer holds `forms:write`. */
   formsWrite: boolean;
 }
 
-/** Store methods that write: refused inside a room except the two below and `createSnapshot`. */
+/** Store methods that write: refused inside a room except the two below. */
 const WRITES =
   /^(create|update|delete|publish|rollback|add|remove|set|rename|merge|retire|restore|purge|import|move|mark)/;
 
@@ -89,15 +90,12 @@ export function roomToolStore(graph: RoomGraph, hooks: RoomOpHooks): SiteGraphSt
     hooks.wrote({ kind: "page", node });
     return structuredClone(node);
   };
-  const recordSave = async (siteId: string, input: SnapshotInput) =>
-    snapshotSummary(await hooks.snapshot(siteId, input));
   const view: SiteGraphStore = new Proxy(graph, {
     get(target, key) {
       if (key === "as") return () => view;
       if (key === "updateContentEntry") return updateEntry;
       if (key === "updatePage") return updatePage;
-      if (key === "createSnapshot") return hooks.snapshot;
-      if (key === "recordSave") return recordSave;
+      if (key === "recordOwn" || key === "recordSave") return hooks.snapshot;
       const value: unknown = Reflect.get(target, key, target);
       if (typeof value !== "function") return value;
       if (typeof key === "string" && WRITES.test(key))

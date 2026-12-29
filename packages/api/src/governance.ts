@@ -47,13 +47,15 @@ export async function snapshotAfter(
 ): Promise<Snapshot> {
   const actor = actorOf(c);
   const store = c.get("store");
-  const snapshot = await store.createSnapshot(siteId, {
+  const { id } = await store.recordOwn(siteId, {
     actor,
     reason: "manual",
     label: `${op} by ${actor.name ?? actor.id}`.slice(0, 200),
     ...(opId ? { metadata: { "cloudhal.op": opId } } : {}),
   });
-  return (await store.snapshotRefs.served(snapshot.id)) ?? snapshot;
+  const served = await store.snapshotRefs.served(id);
+  if (!served) throw notFound("snapshot not found"); // its site was deleted meanwhile
+  return served;
 }
 
 /** An entry as a preview lists it. */
