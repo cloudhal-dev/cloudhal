@@ -22,7 +22,8 @@ export function PasswordlessAccount({ on }: { on: boolean }) {
   const proof = usePasskeyProof();
   const back = useWayBack();
   const [setting, setSetting] = useState(false);
-  const locked = !on || worksHere(passkeys.data?.items ?? [], window.location.hostname).length === 0;
+  const locked =
+    !on || worksHere(passkeys.data?.items ?? [], window.location.hostname).length === 0;
   // Setting one needs a passkey sign-in: nothing to offer where none can be made any more.
   const canSet = proof.possible && (!locked || !proof.asks);
   return (
@@ -63,11 +64,7 @@ export function PasswordlessAccount({ on }: { on: boolean }) {
           <Text bold as="h3">
             {t("passwordless.wayBack.title")}
           </Text>
-          {back.text ? (
-            <Text>{back.text}</Text>
-          ) : (
-            <SkeletonLine minWidth={60} maxWidth={90} />
-          )}
+          {back.text ? <Text>{back.text}</Text> : <SkeletonLine minWidth={60} maxWidth={90} />}
         </InsetPanel>
       )}
       <SetPasswordDialog

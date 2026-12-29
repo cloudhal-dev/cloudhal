@@ -76,8 +76,7 @@ export const messages = {
       badgeHint: "This account has no password. It signs in with passkeys.",
       locked: "Can't sign in",
       lockedHint: "This account has no password, and none of its passkeys works here.",
-      warningTitle:
-        "{count, plural, one {# person can't sign in} other {# people can't sign in}}",
+      warningTitle: "{count, plural, one {# person can't sign in} other {# people can't sign in}}",
       warning:
         "They have no password, and their passkeys don't work here: passkeys are off, or this Studio moved to another address. Create a password reset link for each of them, from the menu beside their name.",
       warningOwner:

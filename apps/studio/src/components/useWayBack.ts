@@ -45,8 +45,7 @@ export function useWayBack(): WayBackInfo {
     owner,
     kind,
     text:
-      kind &&
-      t(`passwordless.wayBack.${kind}`, { forgot, email, command: OWNER_TRANSFER_COMMAND }),
+      kind && t(`passwordless.wayBack.${kind}`, { forgot, email, command: OWNER_TRANSFER_COMMAND }),
     error: known ? undefined : parts.find((q) => q.error)?.error,
     retry: () => {
       for (const q of parts) if (q.error) void q.refetch();

@@ -17,6 +17,8 @@ import { authClient } from "../lib/auth.ts";
 import { safeRedirect } from "../lib/login-redirect.ts";
 
 const SETUP_KEY = "cloudhal.setupToken";
+/** Better Auth's answer to a wrong password, an unknown address and an account without a password. */
+const WRONG_PASSWORD = "INVALID_EMAIL_OR_PASSWORD";
 
 /**
  * One `name=value` of a fragment, percent-decoded but not form-decoded: an operator's own token
@@ -103,7 +105,7 @@ function useProceed(authorization: string | undefined) {
 }
 
 export function LoginPage() {
-  const t = useT();
+  const t = useT("passkeys");
   const [setupToken] = useState(takeSetupToken);
   const [authorization] = useState(oauthRequest);
   const proceed = useProceed(authorization);
@@ -152,7 +154,14 @@ export function LoginPage() {
           } as { email: string; password: string });
     setBusy(false);
     if (result.error) {
-      setError(result.error.message ?? t("auth.failed"));
+      // RFC-0060 P4: one sentence for every address, whether it has a password, or an account.
+      setError(
+        mode === "signin" && result.error.code === WRONG_PASSWORD
+          ? passkey.offered
+            ? t("passkeys.signIn.wrongPassword")
+            : t("passkeys.signIn.wrongPasswordOnly")
+          : (result.error.message ?? t("auth.failed")),
+      );
       passkey.resume();
       return;
     }
@@ -238,7 +247,10 @@ export function LoginPage() {
                 onRememberChange={saved.setRemember}
               />
             )}
-            <ErrorBanner error={error} />
+            <ErrorBanner
+              title={mode === "signin" ? t("auth.failed") : undefined}
+              error={error === undefined ? undefined : new Error(error)}
+            />
             <Button type="submit" variant="primary" loading={busy} className="w-full">
               {mode === "signup" ? t("auth.createAccount") : t("auth.signIn")}
               {mode === "signin" && passkey.lastUsed === "email" && <LastUsedBadge />}

@@ -14,13 +14,7 @@ import {
   SkeletonLine,
   Text,
 } from "@cloudhal/ui";
-import {
-  CheckCircle,
-  Fingerprint,
-  Password,
-  SignOut,
-  WarningCircle,
-} from "@phosphor-icons/react";
+import { CheckCircle, Fingerprint, Password, SignOut, WarningCircle } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { type TFunction, useT } from "../i18n/index.tsx";
@@ -171,10 +165,10 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 
 function Line({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <li className="flex items-start gap-2">
+    <div className="flex items-start gap-2">
       <span className="flex h-lh items-center text-kumo-subtle">{icon}</span>
       <div className="grid min-w-0 gap-0.5">{children}</div>
-    </li>
+    </div>
   );
 }
 
@@ -211,7 +205,7 @@ function Conditions({ enough, back }: { enough: boolean; back: WayBackInfo }) {
   const synced = t("passkeys.section.synced");
   return (
     <Part title={t("passwordless.dialog.needs")}>
-      <ul className="grid gap-2">
+      <div className="grid gap-2">
         <Condition
           met={enough}
           text={t("passwordless.dialog.passkeys", { synced })}
@@ -231,7 +225,7 @@ function Conditions({ enough, back }: { enough: boolean; back: WayBackInfo }) {
             todo={t("passwordless.dialog.ownerMissing")}
           />
         )}
-      </ul>
+      </div>
     </Part>
   );
 }
@@ -240,7 +234,7 @@ function Changes() {
   const t = useT("passwordless");
   return (
     <Part title={t("passwordless.dialog.changes")}>
-      <ul className="grid gap-2">
+      <div className="grid gap-2">
         <Line icon={<Password size={16} />}>
           <Text size="sm">{t("passwordless.dialog.stops")}</Text>
         </Line>
@@ -249,7 +243,7 @@ function Changes() {
             {t("passwordless.dialog.sessions", { section: t("account.sections.sessions") })}
           </Text>
         </Line>
-      </ul>
+      </div>
     </Part>
   );
 }
