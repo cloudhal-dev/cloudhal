@@ -86,6 +86,7 @@ describe("the body sweep's model (#787)", () => {
       expect(total.folded).toBeGreaterThan(SEEDS);
       expect(total.foldedRead).toBeGreaterThan(SEEDS);
       expect(total.clean).toBeGreaterThan(SEEDS / 2);
+      expect(total.held).toBeGreaterThan(SEEDS);
       expect(drift.same).toBeGreaterThan(SEEDS);
     }
   });

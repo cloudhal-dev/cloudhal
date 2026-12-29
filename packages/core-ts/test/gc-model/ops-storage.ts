@@ -190,12 +190,16 @@ export async function asLegacy(p: Pair, siteId: string): Promise<void> {
   }
 }
 
+/** In the sweep's model alone: a new operation moves every seed, and the dirty set's breaks are rare. */
+export const TORN_OPS: Record<string, { weight: number; run: Op }> = {
+  tornPush: { weight: 1.5, run: tornPush },
+};
+
 export const STORAGE_OPS: Record<string, { weight: number; run: Op }> = {
   jobs: { weight: 3, run: jobs },
   export: { weight: 2, run: archive },
   importArchive: { weight: 2, run: importArchive },
   push: { weight: 4, run: push },
-  tornPush: { weight: 1.5, run: tornPush },
   restore: { weight: 1, run: restore },
   wipe: { weight: 0.5, run: wipe },
   caches: { weight: 2, run: caches },

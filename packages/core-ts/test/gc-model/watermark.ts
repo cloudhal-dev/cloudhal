@@ -1,8 +1,9 @@
 /**
  * The oracle of the bucket watermark (#968): whatever moves `gc_state.buckets_checked`, no tree
  * record below it is one that nothing reaches, unless the sweep has it marked. No later pass looks
- * at such a record again, so it would stay for good, with every body and file it names. Asked in
- * the database right after the batch that moved it, below every rewrite of the statements.
+ * at such a record again, so it would stay for good, with every body and file it names. And where
+ * the window's own manifests were enough (#968), no `bucket` mark stands: such a run settles none.
+ * Asked in the database right after the batch that moved it, below every rewrite of the statements.
  */
 import type { SqlDriver, SqlStatement, SqlValue } from "@cloudhal/storage";
 import { reachedBuckets } from "../../src/gc/sweep-buckets.ts";
@@ -15,6 +16,9 @@ WHERE g.site_id = ? AND b.created_at < g.buckets_checked
   AND b.hash NOT IN (SELECT hash FROM live WHERE hash IS NOT NULL)
   AND NOT EXISTS (SELECT 1 FROM gc_objects o
     WHERE o.site_id = b.site_id AND o.kind = 'bucket' AND o.key = b.hash AND o.state = 'marked')`;
+
+const MARKED =
+  "SELECT key FROM gc_objects WHERE site_id = ? AND kind = 'bucket' AND state = 'marked' LIMIT 1";
 
 /** `sql`, asked after each move; `moved` hears whether the manifests of the window were enough. */
 export function watchWatermark(
@@ -34,7 +38,11 @@ export function watchWatermark(
       const results = await sql.batch(statements);
       for (const [i, s] of statements.entries()) {
         if (!s.sql.includes(MOVE) || results[i]?.changes !== 1) continue;
-        on.moved(s.sql.startsWith("WITH "));
+        const window = s.sql.startsWith("WITH ");
+        on.moved(window);
+        const siteId = s.params?.[0] as string; // the window's first
+        const mark = window && (await sql.get<{ key: string }>(MARKED, [siteId]));
+        if (mark) on.passed(`${siteId}: the mark of record ${mark.key} still stands`);
         for (const { site_id: id } of await sql.all<{ site_id: string }>(
           "SELECT site_id FROM gc_state WHERE buckets_checked IS NOT NULL",
         ))
