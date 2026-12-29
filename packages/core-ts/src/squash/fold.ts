@@ -14,7 +14,16 @@
  * What names a snapshot is matched by value anywhere inside the JSON columns that hold ids:
  * approvals of any status (`input`, `result`), releases of any state (`metadata`, `outcome`: a
  * release's `baseSnapshotId` need not have been live) and runs (`outcome`). An audit row names one
- * too, by design: the header stays for it. Worker-safe.
+ * too, by design: the header stays for it.
+ *
+ * **What a fold reads** (#969) must not grow with the site's snapshots or the folds before it, or a
+ * first squash reads rows that grow with the square of the history. So both statements find their snapshots by id: `+site_id` keeps SQLite off
+ * the indexes that start with the site, which walk all of its snapshots. An earlier fold and a
+ * migration are looked up per snapshot in their partial indexes. That lookup may run while the
+ * UPDATE writes: the rows it writes name the target alone, which is no member. The ids inside JSON
+ * have no index: each fold does read every approval, release and run of the site (17 rows for one of
+ * each, on D1), and judges them at the instant it writes.
+ * Worker-safe.
  */
 import type { SqlStatement } from "@cloudhal/storage";
 import { leased } from "../gc/state.ts";
@@ -45,7 +54,9 @@ const NAMED = [
 ];
 const NAMED_PARAMS = 5;
 
-const MARK = `${reachedBuckets("+s.site_id = ? AND s.id IN (SELECT value FROM json_each(?)) AND s.tree IS NOT NULL")}
+const MEMBERS =
+  "+s.site_id = ? AND s.id IN (SELECT value FROM json_each(?)) AND s.tree IS NOT NULL";
+const MARK = `${reachedBuckets(MEMBERS)}
 INSERT OR IGNORE INTO gc_objects (site_id, kind, key, state, bytes, marked_at)
 SELECT ?, 'bucket', live.hash, 'marked',
   (SELECT length(b.body) FROM snapshot_buckets b WHERE b.site_id = ? AND b.hash = live.hash), ?
