@@ -355,7 +355,7 @@ FROM snapshots s, json_each(?) c WHERE s.id = ?`,
     const more = 20 * A_DAY;
     expect((long.full - short.full) / more).toBeGreaterThan(20); // every manifest, twice
     expect((long.daily - short.daily) / more).toBeLessThan(5); // its record, by the two checks
-    // With a mark standing the statement stops before the window's manifests: next to no rows.
-    expect((long.marked - long.full) / (25 * A_DAY)).toBeLessThan(5);
+    // With a mark standing the statement stops before the window's manifests, 25 rows a snapshot.
+    expect(long.marked).toBeLessThanOrEqual(long.full);
   });
 });
