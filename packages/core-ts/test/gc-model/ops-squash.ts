@@ -23,7 +23,7 @@ const session: Op = async (w, p, siteId) => {
   for (let i = w.int(2, 5); i > 0; i--) {
     if (!(await edit(w, p, siteId))) break;
     const input = { actor: robot, reason: "agentMutation" } as const;
-    ids.push((await p.store.createSnapshot(siteId, input)).id);
+    ids.push((await p.snap(siteId, input)).id);
     w.advance(w.int(5, 280) * SECOND);
   }
   return ids.length > 0 ? ids.join(" ") : undefined;
@@ -101,7 +101,7 @@ const liveSession: Op = async (w, p, siteId) => {
   const id = at.node.id;
   const goLive = async () => {
     await edit(w, p, siteId, id);
-    const s = await p.store.createSnapshot(siteId, { actor: robot, reason: "agentMutation" });
+    const s = await p.snap(siteId, { actor: robot, reason: "agentMutation" });
     await p.store.publish(await p.site(siteId), s.id);
     p.wasLive.add(s.id);
     w.advance(w.int(5, 100) * SECOND);

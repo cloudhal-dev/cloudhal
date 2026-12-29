@@ -93,7 +93,7 @@ async function storedOnly(
   };
   const input = { actor: robot, reason: "agentMutation" } as const;
   await attempt("race", () =>
-    tap.during(dies, async () => (await p.hand(tap).store.createSnapshot(siteId, input)).id),
+    tap.during(dies, async () => (await p.hand(tap).snap(siteId, input)).id),
   );
   w.advance(DAY + w.int(1, 10) * HOUR);
   return at.node.id;
@@ -113,7 +113,10 @@ const namer = (w: World, siteId: string, id: string | undefined): Process["run"]
       return release.id;
     };
   const reason = roll < 0.6 ? "publish" : "manual";
-  return async (p) => (await p.store.createSnapshot(siteId, { actor: person, reason })).id;
+  return async (p) =>
+    reason === "publish"
+      ? (await p.store.createSnapshot(siteId, { actor: person, reason })).id
+      : (await p.snap(siteId, { actor: person, reason })).id;
 };
 
 /** Runs an operation; a refusal is what it said, and anything else a failure of the seed. */

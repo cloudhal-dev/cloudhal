@@ -6,7 +6,7 @@
  * tree has its ref, or a mark names it, or its row is unstamped, or the site has `*`; and every ref
  * of that tree without a node is a marked deletion. So a mark dropped for something the tree does
  * not hold is found at once. Such a snapshot is the site's newest, later than all others, and its
- * parent is the one that was newest before it.
+ * parent is the one that was newest before it. Its rows are checked in `trees-oracle.ts`.
  *
  * **After a write of nodes** the check is stricter: it does not count the trees, nor an older mark
  * that happens to name the node. Every row of
@@ -19,6 +19,7 @@
  */
 import type { SqlDriver, SqlStatement, SqlValue } from "@cloudhal/storage";
 import { SnapshotRefs } from "../src/snapshot-refs.ts";
+import { wellMade } from "./trees-oracle.ts";
 
 /** Triggers go in once the tables exist; TEMP: not part of the database under test. */
 const WATCH = `
@@ -117,6 +118,9 @@ async function covered(sql: SqlDriver, siteId: string): Promise<string[]> {
   ];
 }
 
+/** An update by a build that knows no stamp (`old-build.ts`). */
+const isOlder = (q: string) => q.startsWith("UPDATE nodes SET ") && !q.includes("marked");
+
 /** `sql` with the oracle after every `run`, `batch` and `exec`; what it finds goes to `found`. */
 export function watchMarks(sql: SqlDriver, found: (violation: string) => void): SqlDriver {
   let on = false;
@@ -136,11 +140,20 @@ export function watchMarks(sql: SqlDriver, found: (violation: string) => void): 
     await sql.exec("DELETE FROM marks_log");
     const seen: string[] = [];
     for (const h of history)
-      if (h.kind === "snapshot") seen.push(...(await placed(sql, h.site_id, h.node_id)));
+      if (h.kind === "snapshot")
+        seen.push(
+          ...(await placed(sql, h.site_id, h.node_id)),
+          ...(await wellMade(sql, h.site_id, h.node_id)),
+        );
     for (const siteId of new Set(history.map((h) => h.site_id)))
       seen.push(...(await covered(sql, siteId)));
+    // An older build may bring a stamped version back (A7): asked of the trees, not of the row.
+    const older = isOlder(what());
+    if (older)
+      for (const siteId of new Set(unnamed.map((n) => n.site_id)))
+        seen.push(...(await covered(sql, siteId)));
     for (const v of seen) found(`${v}, after ${what()}`);
-    for (const n of unnamed)
+    for (const n of older ? unnamed.filter((u) => u.hash === null) : unnamed)
       found(
         `${n.site_id}/${n.node_id} is ${n.hash ?? "gone"} and ${n.mark === null ? "no mark names it" : `its mark names ${n.mark || "a deletion"}`} after ${what()}`,
       );

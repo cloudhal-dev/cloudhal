@@ -10,6 +10,7 @@ import { isGcGuardError } from "../../src/errors.ts";
 import { GC_QUARANTINE_MS } from "../../src/gc/state.ts";
 import { seedStarterSite } from "../../src/seed.ts";
 import { CONTENT_OPS, type Op } from "./ops-content.ts";
+import { DIRTY_OPS } from "./ops-dirty.ts";
 import { LOST, RELEASE_OPS } from "./ops-release.ts";
 import { SQUASH_OPS, squash } from "./ops-squash.ts";
 import { asLegacy, hasFolded, STORAGE_OPS, withoutHistory } from "./ops-storage.ts";
@@ -20,6 +21,7 @@ import {
   type Call,
   CrashError,
   DAY,
+  type Dirty,
   HOUR,
   MINUTE,
   type Mutation,
@@ -30,9 +32,7 @@ import {
 } from "./world.ts";
 
 const OPS = { ...CONTENT_OPS, ...RELEASE_OPS, ...STORAGE_OPS, ...SQUASH_OPS };
-type OpName = keyof typeof OPS & string;
-const NAMES = Object.keys(OPS) as OpName[];
-const TOTAL = NAMES.reduce((n, k) => n + (OPS[k]?.weight ?? 0), 0);
+const WITH_DIRTY = { ...OPS, ...DIRTY_OPS };
 /** Run as a CLI process: may upload for longer than the quarantine. */
 const LONG = new Set<string>(["push", "importArchive", "restore", "wipe"]);
 
@@ -83,10 +83,15 @@ class SeedRun {
     this.w = w;
   }
 
-  #name(): OpName {
-    let at = this.w.rand() * TOTAL;
-    for (const name of NAMES) {
-      at -= OPS[name]?.weight ?? 0;
+  get #ops(): Record<string, { weight: number; run: Op }> {
+    return this.w.dirty ? WITH_DIRTY : OPS;
+  }
+
+  #name(): string {
+    const ops = Object.entries(this.#ops);
+    let at = this.w.rand() * ops.reduce((n, [, op]) => n + op.weight, 0);
+    for (const [name, { weight }] of ops) {
+      at -= weight;
       if (at < 0) return name;
     }
     return "save";
@@ -96,7 +101,7 @@ class SeedRun {
   attempt(name: string, p: Pair, siteId: string): Promise<string> {
     const { w } = this;
     w.writes++;
-    const { run } = (OPS as Record<string, { run: Op }>)[name] as { run: Op };
+    const { run } = this.#ops[name] as { run: Op };
     return this.#said(name, () => run(w, p, siteId)).catch((e: unknown) => this.#refusal(name, e));
   }
 
@@ -349,6 +354,8 @@ export interface SeedOptions {
   readonly ops?: number | undefined;
   readonly setClock: (ms: number) => void;
   readonly mutate?: Mutation | undefined;
+  /** With `CLOUDHAL_DIRTY_SET` on, or on and off by turns (#944). */
+  readonly dirty?: Dirty | undefined;
 }
 
 /** Runs one seed until its operations are done or something is lost. */
