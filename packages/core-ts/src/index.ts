@@ -65,6 +65,11 @@ export * from "./collections.ts";
 export * from "./corrections.ts";
 export * from "./cross-site.ts";
 export * from "./design.ts";
+export {
+  type AttributedDiff,
+  type DiffAuthor,
+  diffWithAuthors,
+} from "./diff-authors.ts";
 export * from "./domains.ts";
 // RFC-0059, amendment A6: the daily check of the newest snapshot.
 export * from "./drift/index.ts";

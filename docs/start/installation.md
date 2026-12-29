@@ -53,7 +53,7 @@ The scaffolder prints these steps with the package manager it was run with.
 | `.cloudhal/` | The local store (SQLite and media). Not committed; `cloudhal push` and `pull` move content between it and a deployment, and `cloudhal export` copies one site into a single file ([site archives](/docs/guides/site-archives)) |
 | `package.json` | Scripts: `dev`, `studio`, `mcp`, `deploy`, `build`, `snapshot` |
 
-The site's content (pages, articles, menus, settings) lives in the store, not in files. Agents and Studio change it; every change is a snapshot you can diff and roll back.
+The site's content (pages, articles, menus, settings) lives in the store, not in files. Agents and Studio change it. Every change is in a snapshot, under the name of whoever made it; a snapshot can hold the changes of several. You can diff snapshots and roll the live site back to one. To undo a single change, restore the earlier version of that page or article instead.
 
 ## Running the CLI
 
@@ -133,6 +133,7 @@ It prints the install command to run next, and never runs it itself. Then run `n
 - `deploy --release` does not check this flag. It has no refusal for it and no override, so keeping to this rule is up to you.
 - Once 0.17.0's snapshot backfill has stripped a site's rows to headers (RFC-0059 1b-3, #685), never roll back below 0.17.0: older releases expect the node list inline.
 - Once the migration `0050_drop_snapshot_blobs` has run (RFC-0059 3a-E2, #792, the release after 0.18.0), never roll back below 0.18.0: older releases write `snapshot_blobs` on every snapshot and release publish, and fail without the table.
+- **After a rollback in the Cloudflare dashboard**, run `cloudhal deploy` when you move forward again (with the options you usually deploy with); do not switch the newer version back on in the dashboard. The older version may have deleted pages or articles without leaving the note that newer versions look for. The deploy makes the next snapshot of each site read everything, so nothing deleted stays in the history.
 - The schedules downgrade guard still applies to a rollback, and `--force-downgrade` overrides it.
 
 `--release` is available once the signed key list is published (the root ceremony in [Release signing keys](/docs/security/release-signing-keys)). Until then the command refuses and says so.

@@ -353,10 +353,11 @@ const REQUIRED_IMPORTS: Record<string, string[]> = {
     "LayerDialog",
     "Tabs",
     "Badge",
-    "Table",
+    "SnapshotDiffTable",
     "SectionEmpty",
     "InsetPanel",
   ],
+  "components/SnapshotDiffTable.tsx": ["LayerCard", "Table", "Badge", "ActorCell"],
   "components/EditorLayout.tsx": ["Columns", "Tabs", "Tooltip", "SectionCard"],
   "components/StatusActions.tsx": ["DropdownMenu", "Tooltip", "TRANSITIONS"],
   "components/EditorPreview.tsx": ["PreviewPanel"],
@@ -629,7 +630,8 @@ const REQUIRED_IMPORTS: Record<string, string[]> = {
     "TagsMigrationBanner",
   ],
   "routes/SiteShell.tsx#taxonomy": ["useProposedTermsCount", "Signpost", "Tag"],
-  "components/SnapshotDiffDialog.tsx#taxonomy": ["AssignmentDeltas", "useTaxonomyData"],
+  "components/SnapshotDiffDialog.tsx#taxonomy": ["useTaxonomyData"],
+  "components/SnapshotDiffTable.tsx#taxonomy": ["AssignmentDeltas"],
   // Staff roles and invites (§2q–§2s, RFC-0005): Team page, invite flow, token pages, gating.
   "routes/MembersPage.tsx": [
     "PageLayout",

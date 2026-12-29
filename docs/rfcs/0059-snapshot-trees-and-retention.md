@@ -198,7 +198,7 @@ New bodies are written under `nodes/<siteId>/<hash>.json` so the sweep can delet
 `Site.history.squash` (off by default; `{ after: "P30D" }` when on) folds runs of `agentMutation` snapshots older than `after` within one session segment or run into the last of them:
 
 - The squashed snapshots **keep their header row** with `squashedInto: <id>` and lose their tree. Audit rows (`audit.snapshot_id`), `node_history` and diffs still name them; a rollback to one goes to the snapshot it was folded into, after a confirmation that says so.
-- Never squashed: published, labelled, `manual`, `import`, `rollback`, `scheduled` and release snapshots, and any snapshot a pending approval or a release names.
+- Never squashed: published, labelled, `manual`, `import`, `rollback`, `scheduled` and release snapshots, any snapshot a pending approval or a release names, and (the amendment's A3) one with changes of several authors or named by several runs.
 - A squash is a person-only site setting (`site:settings`), never an agent's.
 
 #### 4.4a Implementation notes (2026-12-28, #677)
@@ -843,3 +843,43 @@ With 20 agents on one site of 1,000 nodes and 10 ms added per call (one run of t
 - With the default turned to on for one local run, 27 existing suites of `core-ts`, `mcp-server` and `api` passed unchanged (SQLite only).
 
 **Left open:** A7's case, an older build that deletes a node and takes no snapshot, is as A7 describes it. No number here is from real D1 (point 6 of "Before F").
+
+#### Implementation notes (phase E, #945)
+
+**The squash rule** (`squash/rules.ts`, `squash/run.ts`). A snapshot folds only if its `node_history` rows name at most one author and its audit rows at most one run. The rest of the rule follows from §4.4a:
+
+- A snapshot that is kept for this reason ends every open group, as any other kept one does. So a rollback to a folded snapshot never jumps over a shared one.
+- A snapshot may hold the changes of one author who is not its taker. It then folds only with other snapshots of that author, within the run if there is one. A3 does not name this case; this choice keeps more history.
+- `sys_unknownwriter` counts as an author.
+- Snapshots from before 0054 name their taker on every row, so they fold as before.
+- The first automatic snapshot after a publish usually also carries the publisher's change of the live pointer. It has two authors, so it stays: about one fold less per publish.
+- A8 says nothing about authors, and the code had no rule. Neither contradicts A3.
+
+**A call may name a snapshot late.** A save that finds its change recorded answers with the newest snapshot (A3), however old that is. So the runs of a page are looked for until the snapshot after it, plus 10 minutes, not only 10 minutes after the page.
+
+**What it costs.** No statement more. Reading a page reads the history rows of each snapshot that may fold, once in the snapshot's life. In Miniflare D1, for 499 snapshots, the page's query read:
+
+| Changes in each snapshot | Rows read before | Rows read now |
+|---|---|---|
+| 1 | 500 | 1,497 |
+| 3 | 500 | 2,495 |
+| 20 | 500 | 10,978 |
+
+**Authors in a diff** (`diff-authors.ts`, `diffWithAuthors`). `GET …/snapshots/:a/diff/:b` and MCP's `diff_snapshots` answer with `authors`: one `{ id, author, others? }` per node in the diff. It is no contract type, so no schema changed. When a node changed several times between the two snapshots:
+
+- `author` is the last one who changed it: whoever wrote the version `:b` holds, or removed the node.
+- `others` is how many other recorded authors changed it in between. It is left out when there were none. It can be too low, never too high: a snapshot keeps one row per node, so of two writers before one snapshot only the last is known.
+- `author: null` means not recorded. That is `sys_unknownwriter`. It is also a row that names the snapshot's own taker, where nothing shows that the taker wrote it: in a snapshot with `working` NULL that was live or whose `published` is NULL (an older build, an import, a release).
+- When such a snapshot brings an earlier version back, the recorded author of that same version is named.
+- `authors` is left out as a whole when `:a` is not an ancestor of `:b`, as before a rollback: nobody made those changes in that direction. It is also left out above 2,000 snapshots between the two.
+
+It reads about two rows for each snapshot in between, plus their history rows, in two statements more than the diff alone.
+
+**Studio.** Compare shows "Last changed by" (or "Removed by") with the author on each row, how many others there were, or "Who changed it was not recorded". Without `authors` one line says that names appear only against an earlier snapshot.
+
+**Tests.** `change-authors.test.ts` runs the squash and diff rules on SQLite and D1. #787's model now has people saving during an agent's session and snapshots named by several runs, and its oracle refuses a fold of either. In both, removing either half of the rule makes a test fail.
+
+**Left open:**
+
+- A publish with held nodes also leaves `working` NULL, and it was live. The publisher's own changes in it therefore say "not recorded", although marks named the author; other people's are named. An unguarded save has the same gap once it goes live. Telling these from an older build's snapshots needs a value of its own in that column.
+- Snapshots from before 0054, and copies from an import, say "not recorded" for the same reason.

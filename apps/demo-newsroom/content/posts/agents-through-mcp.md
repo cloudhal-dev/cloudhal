@@ -10,9 +10,9 @@ With the fifth sprint an agent can work on a Cloudhal site from any MCP client: 
 
 Every call goes through a policy engine. Agents get read, write and preview scopes by default; publishing and rollback need explicit grants. An agent following a skill is limited to the scopes that skill declared.
 
-## Every change is a snapshot
+## Every change is in a snapshot
 
-Each mutation records a snapshot automatically, so anything an agent did can be diffed and rolled back. An audit log keeps who called which tool, under which skill, with which outcome.
+Each mutation goes into a snapshot automatically, under its author's name, so anything an agent did can be diffed and undone. An audit log keeps who called which tool, under which skill, with which outcome.
 
 ## Publishing stops for a person
 

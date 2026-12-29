@@ -6,12 +6,16 @@
  * - **Foldable** is a snapshot an agent's tool took by itself: `reason: "agentMutation"`, with the
  *   label the tool gave it (`<tool> by <actor>`, or a live room's closing one) and no metadata but
  *   the tool's own. Any other label is a name someone gave the snapshot, so it stays.
- * - **A group** is one actor's snapshots with at most ten minutes between two of them (the live
+ * - **A group** is one author's snapshots with at most ten minutes between two of them (the live
  *   room's session segment), or one run's (`audit.run_id`), however long the run took. Its last
  *   one is the target. A snapshot that is not foldable (a person's, a publish, a labelled one)
  *   ends every open group, so a rollback never jumps over one.
  * - Snapshots folded already, and targets of earlier folds, are passed over: a target is never
  *   folded, so `squashedInto` is never a chain.
+ * - **Who wrote what** (the amendment's A3, #945): one snapshot may carry changes of several
+ *   authors, or be the answer to several runs. Folding it would leave no copy of the site between
+ *   two people's work, so it is not foldable. One whose changes all have one author other than the
+ *   actor that took it (a live room's) groups with that author's snapshots only.
  */
 import type { Actor } from "@cloudhal/core-contracts";
 
@@ -50,8 +54,14 @@ export interface SquashRow {
   readonly hasTree: boolean;
   /** It carries `squashedInto`, or another one's `squashedInto` names it. */
   readonly settled: boolean;
-  /** The agent run that took it, when its audit row names one. */
-  readonly runId: string | undefined;
+  /**
+   * Who its `node_history` rows name, as `kind id`: at most two are read, which is enough to tell
+   * one from several. None for a snapshot older than the table or one that changed nothing. Rows
+   * from before changes had authors name the snapshot's own actor.
+   */
+  readonly authors: readonly string[];
+  /** The agent runs whose audit rows name it. */
+  readonly runIds: readonly string[];
 }
 
 export interface SquashGroup {
@@ -79,8 +89,20 @@ export function isFoldable(row: SquashRow): row is SquashRow & { actor: Actor } 
     row.hasTree &&
     row.actor !== null &&
     isAutomaticLabel(row.label, row.actor) &&
+    row.authors.length <= 1 &&
+    row.runIds.length <= 1 &&
     Object.keys(row.metadata ?? {}).every((k) => TOOL_METADATA.has(k))
   );
+}
+
+/** Whose work the snapshot is: a group holds one run's, or one author's. */
+function groupKey({ actor, authors, runIds }: SquashRow & { actor: Actor }): string {
+  const taker = `${actor.kind} ${actor.id}`;
+  const author = authors[0] ?? taker;
+  const [run] = runIds;
+  if (run === undefined) return `actor ${author}`;
+  // A run's sub-agents take their own snapshots, so the taker does not matter; a stranger's does.
+  return author === taker ? `run ${run}` : `run ${run} actor ${author}`;
 }
 
 interface Open {
@@ -106,11 +128,11 @@ export function squashGroups(rows: readonly SquashRow[]): SquashGroup[] {
       continue;
     }
     const at = Date.parse(row.createdAt);
-    const key = row.runId ? `run ${row.runId}` : `actor ${row.actor.kind} ${row.actor.id}`;
+    const key = groupKey(row);
     const was = open.get(key);
     if (was && ((!was.run && at - was.last > SQUASH_GAP_MS) || was.ids.length >= SQUASH_GROUP))
       close(key);
-    const g = open.get(key) ?? { run: row.runId !== undefined, ids: [], last: at };
+    const g = open.get(key) ?? { run: row.runIds.length > 0, ids: [], last: at };
     g.ids.push(row.id);
     g.last = at;
     open.set(key, g);

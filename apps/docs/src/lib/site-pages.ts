@@ -22,7 +22,7 @@ const home: SitePage = {
     template: "splash",
     hero: {
       tagline:
-        "An open-source site platform. Sites are typed graphs; agents change them through an MCP server behind a policy engine; every change is a snapshot you can diff, preview and roll back.",
+        "An open-source site platform. Sites are typed graphs; agents change them through an MCP server behind a policy engine; every change is in a snapshot you can diff, preview and roll back to.",
       actions: [
         { text: "Read the docs", link: "/docs", icon: "right-arrow" },
         {

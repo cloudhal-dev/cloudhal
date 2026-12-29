@@ -125,9 +125,6 @@
     "apps/studio/src/components/ScheduleSettings.tsx::ScheduleSettingsSection": {
       "lines": 247
     },
-    "apps/studio/src/components/SnapshotDiffDialog.tsx::SnapshotDiffDialog": {
-      "lines": 216
-    },
     "apps/studio/src/components/TagsMigration.tsx::TagsMigrationDialog": {
       "lines": 154
     },

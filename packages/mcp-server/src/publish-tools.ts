@@ -1,6 +1,6 @@
 /** Snapshot, diff, preview, publish and rollback tools (approval-gated publishing). */
 
-import { notFolded, SnapshotSquashedError, squashedInto } from "@cloudhal/core-ts";
+import { diffWithAuthors, notFolded, SnapshotSquashedError, squashedInto } from "@cloudhal/core-ts";
 import { publishCounts, publishLines } from "./changes.ts";
 import {
   id,
@@ -81,14 +81,29 @@ const diffSnapshotsTool: ToolDefinition = {
   name: "diff_snapshots",
   title: "Diff snapshots",
   description:
-    "Added, changed and removed nodes between two snapshots. The site node is listed only when its settings differ: the live pointer, rev and updatedAt that every publish rewrites are not a change (the same rule as publish's approval).",
+    "Added, changed and removed nodes between two snapshots, and who made each change. The site node is listed only when its settings differ: the live pointer, rev and updatedAt that every publish rewrites are not a change (the same rule as publish's approval). `authors` has one entry per node: `author` changed it last, `others` counts the other authors recorded in between, and `author: null` means that nobody was recorded (never assume that whoever took the snapshot made the change). `authors` is left out when `toSnapshotId` is not a later snapshot than `fromSnapshotId` in the same history, or more than 2,000 snapshots lie between them.",
   inputSchema: obj({ siteId: id, fromSnapshotId: id, toSnapshotId: id }, [
     "siteId",
     "fromSnapshotId",
     "toSnapshotId",
   ]),
   outputSchema: obj(
-    { added: { type: "array" }, removed: { type: "array" }, changed: { type: "array" } },
+    {
+      added: { type: "array" },
+      removed: { type: "array" },
+      changed: { type: "array" },
+      authors: {
+        type: "array",
+        items: obj(
+          {
+            id,
+            author: { type: ["object", "null"], description: "`{ kind, id, name? }`" },
+            others: { type: "integer", minimum: 1 },
+          },
+          ["id", "author"],
+        ),
+      },
+    },
     ["added", "removed", "changed"],
   ),
   annotations: {
@@ -104,7 +119,7 @@ const diffSnapshotsTool: ToolDefinition = {
         if (!(await ctx.store.snapshotRefs.headerOf(a.siteId as string, id)))
           throw new ToolError("not_found", `snapshot ${id} not found`);
       }
-      return await ctx.store.diffSnapshots(a.fromSnapshotId as string, a.toSnapshotId as string);
+      return await diffWithAuthors(ctx.store, a.fromSnapshotId as string, a.toSnapshotId as string);
     } catch (e) {
       if (e instanceof ToolError) throw e;
       mapError(e);

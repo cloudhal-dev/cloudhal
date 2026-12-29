@@ -30,8 +30,9 @@ const PAGE = 500;
 /** The page, its runs and the cursor. */
 const PAGE_STATEMENTS = 3;
 const FOLD_STATEMENTS = 2;
-/** An audit row is written after its snapshot: how far past the page its run is looked for. */
+/** An audit row is written after its snapshot: how far around the page its run is looked for. */
 const AUDIT_SLACK_MS = 10 * 60_000;
+const AUDIT_SLACK = "+10 minutes";
 
 export interface SquashRunOptions {
   readonly sql: SqlDriver;
@@ -87,7 +88,27 @@ type PageRow = {
   published: number | null;
   has_tree: number;
   settled: number;
+  authors: string | null;
 };
+
+/**
+ * The first two authors of a snapshot's changes, read only for one that may fold. The rows are
+ * written with the snapshot and never change, so the fold's own UPDATE need not ask again.
+ */
+const AUTHORS = `CASE WHEN s.reason = 'agentMutation' AND s.published = 0 AND s.tree IS NOT NULL THEN (
+    SELECT json_group_array(a.who) FROM (
+      SELECT DISTINCT json_extract(h.actor, '$.kind') || ' ' || json_extract(h.actor, '$.id') AS who
+      FROM node_history h WHERE h.snapshot_id = s.id LIMIT 2) a) END`;
+
+/**
+ * The runs that name the page's snapshots. A call that found its change recorded already names the
+ * site's newest snapshot at that time, so one is named until the next one is there: the window ends
+ * with the snapshot after the page, or now.
+ */
+const RUNS = `SELECT DISTINCT snapshot_id, run_id FROM audit
+WHERE site_id = ? AND at >= ? AND snapshot_id IS NOT NULL AND run_id IS NOT NULL
+  AND at <= strftime('%Y-%m-%dT%H:%M:%fZ', coalesce(
+    (SELECT min(created_at) FROM snapshots WHERE site_id = ? AND created_at > ?), ?), ?)`;
 
 /** A JSON column read as an object; null for anything else. */
 function object<T>(text: string | null): T | null {
@@ -99,7 +120,7 @@ function object<T>(text: string | null): T | null {
 /** The snapshots after `cursor` and before `line`, oldest first, with the runs that took them. */
 async function readPage(
   sql: SqlDriver,
-  o: { siteId: string; cursor: string; line: string; limit: number },
+  o: { siteId: string; cursor: string; line: string; limit: number; now: number },
 ): Promise<{ rows: SquashRow[]; last: boolean; end: string | undefined }> {
   const found = await sql.all<PageRow>(
     `SELECT s.id, s.created_at, s.reason,
@@ -108,7 +129,8 @@ async function readPage(
   CASE WHEN json_valid(s.body) THEN json_extract(s.body, '$.metadata') END AS metadata,
   s.published, s.tree IS NOT NULL AS has_tree,
   (s.squashed_into IS NOT NULL OR EXISTS (
-    SELECT 1 FROM snapshots m WHERE m.site_id = s.site_id AND m.squashed_into = s.id)) AS settled
+    SELECT 1 FROM snapshots m WHERE m.site_id = s.site_id AND m.squashed_into = s.id)) AS settled,
+  ${AUTHORS} AS authors
 FROM snapshots s WHERE s.site_id = ? AND s.created_at > ? AND s.created_at < ?
 ORDER BY s.created_at, s.rowid LIMIT ?`,
     [o.siteId, o.cursor, o.line, o.limit],
@@ -120,16 +142,15 @@ ORDER BY s.created_at, s.rowid LIMIT ?`,
   if (!last && found[0]?.created_at !== newest) page = found.filter((r) => r.created_at !== newest);
   const end = page.at(-1)?.created_at;
   if (page.length === 0 || end === undefined) return { rows: [], last, end };
-  const runs = await sql.all<{ snapshot_id: string; run_id: string }>(
-    `SELECT snapshot_id, run_id FROM audit
-WHERE site_id = ? AND at >= ? AND at <= ? AND snapshot_id IS NOT NULL AND run_id IS NOT NULL`,
-    [
-      o.siteId,
-      iso(Date.parse(page[0]?.created_at as string) - AUDIT_SLACK_MS),
-      iso(Date.parse(end) + AUDIT_SLACK_MS),
-    ],
-  );
-  const runOf = new Map(runs.map((r) => [r.snapshot_id, r.run_id]));
+  const runs = await sql.all<{ snapshot_id: string; run_id: string }>(RUNS, [
+    o.siteId,
+    iso(Date.parse(page[0]?.created_at as string) - AUDIT_SLACK_MS),
+    o.siteId,
+    end,
+    iso(o.now),
+    AUDIT_SLACK,
+  ]);
+  const runsOf = Map.groupBy(runs, (r) => r.snapshot_id);
   const rows = page.map(
     (r): SquashRow => ({
       id: r.id,
@@ -141,7 +162,8 @@ WHERE site_id = ? AND at >= ? AND at <= ? AND snapshot_id IS NOT NULL AND run_id
       published: r.published,
       hasTree: r.has_tree === 1,
       settled: r.settled === 1,
-      runId: runOf.get(r.id),
+      authors: r.authors === null ? [] : (JSON.parse(r.authors) as string[]),
+      runIds: (runsOf.get(r.id) ?? []).map((x) => x.run_id),
     }),
   );
   return { rows, last, end };
@@ -187,7 +209,7 @@ export async function runSquash(o: SquashRunOptions): Promise<SquashRunResult> {
     const line = iso(now - age);
     let out = false;
     while (!done && !out && meter.fits(PAGE_STATEMENTS + FOLD_STATEMENTS)) {
-      const page = await readPage(sql, { siteId, cursor, line, limit: o.page ?? PAGE });
+      const page = await readPage(sql, { siteId, cursor, line, limit: o.page ?? PAGE, now });
       for (const group of squashGroups(page.rows)) {
         if (!meter.fits(FOLD_STATEMENTS + 1)) {
           out = true; // the cursor stays: the next run reads this page again

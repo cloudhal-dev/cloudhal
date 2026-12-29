@@ -9,6 +9,11 @@ export interface SnapshotDiff {
   added: NodeRef[];
   removed: NodeRef[];
   changed: Array<{ before: NodeRef; after: NodeRef }>;
+  /**
+   * Who made each change (core-ts `DiffAuthor`): the last author, null when not recorded, and how
+   * many others there were. Absent when the first snapshot is not a recent one before the second.
+   */
+  authors?: Array<{ id: string; author: Actor | null; others?: number }>;
   /** With `?assignments=1`: how each added or changed entry's term assignments moved. */
   assignments?: AssignmentDelta[];
   /** With `?menus=1`: what changed in each menu (RFC-0003). */

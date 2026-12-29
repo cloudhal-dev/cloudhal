@@ -3,6 +3,7 @@ import type { ContentEntry, Page } from "@cloudhal/core-contracts";
 import { createEdition } from "../../src/editions.ts";
 import { nodeHistory } from "../../src/node-history.ts";
 import { isRevertRefusal, revertTarget } from "../../src/node-revert.ts";
+import type { SiteGraphStore } from "../../src/store.ts";
 import { type Pair, person, robot, type World } from "./world.ts";
 
 /** An operation: what it did, or undefined when there was nothing to do it on. */
@@ -75,12 +76,14 @@ export async function edit(
   p: Pair,
   siteId: string,
   id?: string,
+  /** Whose store writes it; without one the mark names nobody. */
+  store: SiteGraphStore = p.store,
 ): Promise<string | undefined> {
   const at = id ? await byId(p, id) : await anyNode(w, p, siteId);
   if (!at) return undefined;
   const title = `${at.kind === "page" ? "Page" : "Entry"} ${w.word()}`;
-  if (at.kind === "page") await p.store.updatePage({ ...at.node, title });
-  else await p.store.updateContentEntry({ ...at.node, title });
+  if (at.kind === "page") await store.updatePage({ ...at.node, title });
+  else await store.updateContentEntry({ ...at.node, title });
   return `${at.node.id} "${title}"`;
 }
 

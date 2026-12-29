@@ -1,4 +1,4 @@
-import type { NodeRef, Snapshot } from "@cloudhal/core-contracts";
+import type { Actor, NodeRef, Snapshot } from "@cloudhal/core-contracts";
 import type { SnapshotDiff } from "./api.ts";
 
 export type Change = "added" | "changed" | "removed";
@@ -11,6 +11,10 @@ export interface DiffRow {
   /** Revision before (changed/removed) and after (added/changed). */
   from?: number;
   to?: number;
+  /** Who changed it last; null: not recorded; absent: not known for this comparison. */
+  author?: Actor | null;
+  /** How many others changed it in between. */
+  others?: number;
 }
 
 // Assets come before the pages and articles that show them (RFC-0004 §2.4).
@@ -28,8 +32,11 @@ const KIND_ORDER: Record<NodeRef["kind"], number> = {
 
 /** Flattens the API diff into rows grouped by change: site, menus, taxonomies, terms, media, pages, articles, redirects. */
 export function diffRows(diff: SnapshotDiff): Record<Change, DiffRow[]> {
+  const authors = new Map(diff.authors?.map(({ id, ...by }) => [id, by]));
   const sort = (rows: DiffRow[]) =>
-    rows.sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.id.localeCompare(b.id));
+    rows
+      .map((row) => ({ ...row, ...authors.get(row.id) }))
+      .sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.id.localeCompare(b.id));
   return {
     added: sort(diff.added.map((n) => ({ change: "added", id: n.id, kind: n.kind, to: n.rev }))),
     changed: sort(

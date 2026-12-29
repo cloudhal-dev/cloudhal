@@ -423,6 +423,7 @@ export interface MessageParams {
   "governance.visibility.title.public": { name: string | number };
   "history.diff.foldedDescription": { name: string | number; when: string | number };
   "history.diff.jumped": { name: string | number; when: string | number };
+  "history.diff.others": { count: number };
   "history.mark.into": { name: string | number };
   "history.rollback.description": { name: string | number };
   "history.rollback.live": { name: string | number };

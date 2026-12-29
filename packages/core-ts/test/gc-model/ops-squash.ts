@@ -17,14 +17,30 @@ const setting: Op = async (w, p, siteId) => {
   return after ?? "off";
 };
 
-/** An agent at work: an edit and its snapshot, a few times within minutes. */
+/** The audit row of a call in the run `runId` that answered the snapshot `id`. */
+const audited = (w: World, p: Pair, siteId: string, id: string, runId: string) =>
+  p.io.sql.run(
+    "INSERT INTO audit (at, actor_kind, actor_id, site_id, tool, decision, outcome, snapshot_id, run_id) VALUES (?, 'agent', ?, ?, 'update_page', 'allow', 'ok', ?, ?)",
+    [w.date().toISOString(), robot.id, siteId, id, runId],
+  );
+
+/**
+ * An agent at work: an edit and its snapshot, a few times within minutes. Now and then a person
+ * saves in Studio in between, so the agent's next snapshot has two authors (#945); an agent in a
+ * run may find that a snapshot holds another run's change too.
+ */
 const session: Op = async (w, p, siteId) => {
   const ids: string[] = [];
+  const run = w.chance(0.4) ? `run_${w.word()}` : undefined;
   for (let i = w.int(2, 5); i > 0; i--) {
+    if (w.chance(0.2)) await edit(w, p, siteId, undefined, p.store.as(person));
     if (!(await edit(w, p, siteId))) break;
     const input = { actor: robot, reason: "agentMutation" } as const;
-    ids.push((await p.snap(siteId, input)).id);
+    const { id } = await p.snap(siteId, input);
+    ids.push(id);
+    if (run) await audited(w, p, siteId, id, run);
     w.advance(w.int(5, 280) * SECOND);
+    if (run && w.chance(0.2)) await audited(w, p, siteId, id, `run_${w.word()}`);
   }
   return ids.length > 0 ? ids.join(" ") : undefined;
 };
