@@ -8,6 +8,10 @@
  * not hold is found at once. Such a snapshot is the site's newest, later than all others, and its
  * parent is the one that was newest before it. Its rows are checked in `trees-oracle.ts`.
  *
+ * **And its tree is the whole site at one instant** (#944): what every node was when the snapshot
+ * read the marks, once the newest one before it had landed. Not a node may be left for the next
+ * one, marked or not, so a patched tree is held to what a full read would have found.
+ *
  * **After a write of nodes** the check is stricter: it does not count the trees, nor an older mark
  * that happens to name the node. Every row of
  * `nodes` a batch changed must have a mark with its new hash (`''` when it is gone) once the batch
@@ -121,9 +125,57 @@ async function covered(sql: SqlDriver, siteId: string): Promise<string[]> {
 /** An update by a build that knows no stamp (`old-build.ts`). */
 const isOlder = (q: string) => q.startsWith("UPDATE nodes SET ") && !q.includes("marked");
 
+/** The site's nodes at every read of its marks since its newest snapshot landed. */
+class Views {
+  readonly #bySite = new Map<string, Set<string>>();
+  readonly #sql: SqlDriver;
+
+  constructor(sql: SqlDriver) {
+    this.#sql = sql;
+  }
+
+  static #text(refs: readonly { id: string; hash: string }[]): string {
+    return refs
+      .map((r) => `${r.id} ${r.hash}`)
+      .sort()
+      .join("\n");
+  }
+
+  async take(q: string): Promise<void> {
+    if (!q.includes("site_dirty") || !q.includes("nodes")) return;
+    const rows = await this.#sql.all<{ site_id: string; id: string; hash: string }>(
+      "SELECT site_id, id, hash FROM nodes",
+    );
+    const sites = Map.groupBy(rows, (r) => r.site_id);
+    for (const [siteId, nodes] of sites) {
+      const seen = this.#bySite.get(siteId) ?? new Set();
+      this.#bySite.set(siteId, seen.add(Views.#text(nodes)));
+    }
+  }
+
+  /** What `id` holds that no view did, compared with the site as it is now. */
+  async check(siteId: string, id: string): Promise<string[]> {
+    const refs = (await new SnapshotRefs(this.#sql).refs(id)) ?? [];
+    const seen = this.#bySite.get(siteId);
+    this.#bySite.delete(siteId);
+    if (seen?.has(Views.#text(refs))) return [];
+    const now = await this.#sql.all<{ id: string; hash: string }>(
+      "SELECT id, hash FROM nodes WHERE site_id = ?",
+      [siteId],
+    );
+    const tree = new Map(refs.map((r) => [r.id, r.hash]));
+    const other = now.filter((n) => tree.get(n.id) !== n.hash).map((n) => n.id);
+    const gone = refs.filter((r) => !now.some((n) => n.id === r.id)).map((r) => r.id);
+    return [
+      `${siteId}/${id} is the site at no instant it was read (now other: ${other.join(", ") || "none"}; gone: ${gone.join(", ") || "none"})`,
+    ];
+  }
+}
+
 /** `sql` with the oracle after every `run`, `batch` and `exec`; what it finds goes to `found`. */
 export function watchMarks(sql: SqlDriver, found: (violation: string) => void): SqlDriver {
   let on = false;
+  const views = new Views(sql);
   const check = async (what: () => string): Promise<void> => {
     if (!on) {
       if (!(await sql.get("SELECT 1 FROM sqlite_master WHERE name = 'site_dirty'"))) return;
@@ -147,6 +199,8 @@ export function watchMarks(sql: SqlDriver, found: (violation: string) => void): 
         );
     for (const siteId of new Set(history.map((h) => h.site_id)))
       seen.push(...(await covered(sql, siteId)));
+    for (const h of history)
+      if (h.kind === "snapshot") seen.push(...(await views.check(h.site_id, h.node_id)));
     // An older build may bring a stamped version back (A7): asked of the trees, not of the row.
     const older = isOlder(what());
     if (older)
@@ -164,8 +218,10 @@ export function watchMarks(sql: SqlDriver, found: (violation: string) => void): 
     name: sql.name,
     get: <T extends Record<string, unknown>>(q: string, p?: readonly SqlValue[]) =>
       sql.get<T>(q, p),
-    all: <T extends Record<string, unknown>>(q: string, p?: readonly SqlValue[]) =>
-      sql.all<T>(q, p),
+    async all<T extends Record<string, unknown>>(q: string, p?: readonly SqlValue[]) {
+      await views.take(q);
+      return sql.all<T>(q, p);
+    },
     async run(q: string, p?: readonly SqlValue[]) {
       const r = await sql.run(q, p);
       await check(() => q);

@@ -79,8 +79,11 @@ class SeedRun {
   #inside: string[] = [];
   #died: { p: Pair; siteId: string; name: string } | undefined;
 
-  constructor(w: World) {
+  readonly #calm: boolean;
+
+  constructor(w: World, calm: boolean) {
     this.w = w;
+    this.#calm = calm;
   }
 
   get #ops(): Record<string, { weight: number; run: Op }> {
@@ -164,6 +167,7 @@ class SeedRun {
    */
   #plan(name: string, siteId: string): ((call: Call) => Promise<void>) | undefined {
     const { w } = this;
+    if (this.#calm) return undefined;
     const long = LONG.has(name);
     if (!w.chance(long ? 0.8 : 0.45)) return undefined;
     const uploads = long && w.chance(0.6);
@@ -286,7 +290,7 @@ class SeedRun {
       said.push(`${name} ${where}: ${await this.attempt(name, p, siteId)}`);
       await this.#settle();
     };
-    const at = w.chance(0.5) ? w.int(1, this.#calls.get("sweep") ?? 20) : 0;
+    const at = !this.#calm && w.chance(0.5) ? w.int(1, this.#calls.get("sweep") ?? 20) : 0;
     const crash = w.chance(0.1);
     let n = 0;
     const plan = async (call: Call) => {
@@ -356,12 +360,16 @@ export interface SeedOptions {
   readonly mutate?: Mutation | undefined;
   /** With `CLOUDHAL_DIRTY_SET` on, or on and off by turns (#944). */
   readonly dirty?: Dirty | undefined;
+  /** Nothing runs inside another operation or dies in it: what is drawn hangs on the seed alone. */
+  readonly calm?: boolean | undefined;
+  /** Sees the world before it is closed. */
+  readonly end?: ((w: World) => Promise<void>) | undefined;
 }
 
 /** Runs one seed until its operations are done or something is lost. */
 export async function runSeed(o: SeedOptions): Promise<SeedReport> {
   const w = new World(o);
-  const run = new SeedRun(w);
+  const run = new SeedRun(w, o.calm === true);
   try {
     const first = await w.addPair("A");
     await w.addPair("B");
@@ -379,7 +387,7 @@ export async function runSeed(o: SeedOptions): Promise<SeedReport> {
       pass(w);
       if (i === legacyAt) await run.legacy();
       if (i === oldAt) await run.oldHistory();
-      if (w.chance(0.08)) await run.race();
+      if (!o.calm && w.chance(0.08)) await run.race();
       else await run.op();
       if (!w.chance(0.3)) continue;
       if (w.chance(0.7)) w.advance(DAY + HOUR);
@@ -403,6 +411,7 @@ export async function runSeed(o: SeedOptions): Promise<SeedReport> {
       const p = w.pick(w.pairs.filter((x) => x.sites.length > 0)) as Pair;
       await checkCopy(w, p, w.pick(p.sites) as string);
     }
+    await o.end?.(w);
   } catch (e) {
     w.failures.push(`the model itself: ${(e as Error).stack ?? e}`);
   } finally {

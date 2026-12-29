@@ -228,7 +228,8 @@ export interface ModelStats {
   drift: Record<string, number>;
 }
 
-export type Dirty = "on" | "flip";
+/** `off`: the same operations with the switch off, for a twin run that has to write the same. */
+export type Dirty = "on" | "off" | "flip";
 
 export class World {
   readonly seed: number;
