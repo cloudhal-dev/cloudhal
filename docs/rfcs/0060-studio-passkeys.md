@@ -367,6 +367,15 @@ What follows:
 - **The Owner's only Administrator** can't be demoted or removed while the Owner has no password and there is no mail sender.
 - **Left open:** a mail sender that is configured but does not deliver counts as a way back. An Owner and an only Administrator who both use passkeys only, without mail, are locked out together when Studio's host changes; the deploy, the start and Studio warn.
 
+### Phase 5 implementation notes (Studio, #948)
+
+- **Before the password goes off,** the dialog lists what is needed and what is missing, says that signed-in devices stay signed in, and explains the person's own way back. That text has five forms, by role, mail and Administrators. The button stays disabled while a condition is known to be missing; the server checks again.
+- **The way back of an Owner without mail** has two steps. An Administrator becomes the Owner with `cloudhal owner transfer`, then gives the former Owner a reset link. The former Owner comes back as an Administrator. The dialog says so.
+- **The passkey sign-in (P1)** is **Confirm with passkey** (§8), asked in place unless a passkey opened the session in the last 15 minutes.
+- **`owner_recovery_required` on a member** can only be met by the Owner: an Administrator who demotes or removes another one is still an Administrator. Its words speak to the Owner.
+- **The Team page warns** only when somebody can't sign in or the Owner has no way back, not merely because accounts without a password exist.
+- **Account is asked for the password's state even where passkeys are off,** so a person who would be locked out by signing out is told first.
+
 ## Alternatives considered
 
 | Option | Pros | Cons | Why not |
