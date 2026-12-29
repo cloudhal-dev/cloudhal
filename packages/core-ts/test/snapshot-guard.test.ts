@@ -65,8 +65,13 @@ type Row = {
   published: number | null;
 };
 
-function guardSuite(label: string, factory: StoreFactory, sqlite: boolean): void {
-  describe(`snapshots on the newest one (#942): ${label}`, { timeout: 120_000 }, () => {
+function guardSuite(
+  label: string,
+  factory: StoreFactory,
+  { sqlite, dirtySet }: { sqlite: boolean; dirtySet: boolean },
+): void {
+  const how = `${label}${dirtySet ? ", dirty set on (#944)" : ""}`;
+  describe(`snapshots on the newest one (#942): ${how}`, { timeout: 120_000 }, () => {
     let sql: SqlDriver;
     let blobs: BlobStore;
     let now = T0;
@@ -85,6 +90,7 @@ function guardSuite(label: string, factory: StoreFactory, sqlite: boolean): void
         now: () => new Date(o.now?.() ?? now),
         actor: o.actor,
         snapshotWaits: o.waits ?? quiet,
+        dirtySet,
       });
 
     beforeEach(async () => {
@@ -224,7 +230,7 @@ function guardSuite(label: string, factory: StoreFactory, sqlite: boolean): void
               } as never);
             now += 1000;
           }
-          expect(n).toBeGreaterThan(4); // raced at each call of an undisturbed snapshot
+          expect(n).toBeGreaterThan(dirtySet ? 3 : 4); // raced at each call of an undisturbed snapshot
           expect(n).toBeLessThan(40);
         },
       );
@@ -835,8 +841,12 @@ function guardSuite(label: string, factory: StoreFactory, sqlite: boolean): void
   });
 }
 
-guardSuite(SQLITE_LABEL, sqliteBackend(), true);
-onMiniflare("snapshots on the newest one (#942)", () => guardSuite(D1_LABEL, d1Backend(), false));
+for (const dirtySet of [false, true]) {
+  guardSuite(SQLITE_LABEL, sqliteBackend(), { sqlite: true, dirtySet });
+  onMiniflare("snapshots on the newest one (#942)", () =>
+    guardSuite(D1_LABEL, d1Backend(), { sqlite: false, dirtySet }),
+  );
+}
 
 describe("the waits after a miss (A4)", () => {
   it("grow to 400 ms, random below that, and end two seconds after the first miss", async () => {
