@@ -1,7 +1,8 @@
 # RFC-0059: Snapshot trees, lazy bodies and retention
 
 - Status: Accepted (2026-12-11, by Halil), with every open question's recommended answer (§"Decisions"). Issue: #646, part of #638 (phase 0 is #640–#645, merged). [ADR-0060](../adr/0060-snapshot-trees.md) records the decisions.
-- Amendment accepted 2026-12-28 (by Halil, with the recommended answers, #905): snapshots from a dirty set in D1, ahead of phase 4. See the last section.
+- Amendment accepted 2026-12-28 (by Halil, with the recommended answers, #905): snapshots from a dirty set in D1, ahead of phase 4. See its section below.
+- Amendment proposed 2026-12-29 (#967, for #906), not accepted: smaller snapshot manifests. It recommends to wait. See the last section.
 - Known limit (#762): one locale past about 25k entries exceeds the isolate's 16 MiB cache, so its view is never kept and every render reads the whole locale again (40.3 MB after an edit at 30k × 1); see ADR-0060's #762 amendment.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-11
 - Amends: RFC-0001 (the snapshot's ref list), RFC-0010 / ADR-0024 (render bundles), RFC-0039 (archive format). Closes RFC-0004 §4.5 and open question 9 (retention, deferred there).
@@ -883,3 +884,222 @@ It reads about two rows for each snapshot in between, plus their history rows, i
 
 - A publish with held nodes also leaves `working` NULL, and it was live. The publisher's own changes in it therefore say "not recorded", although marks named the author; other people's are named. An unguarded save has the same gap once it goes live. Telling these from an older build's snapshots needs a value of its own in that column.
 - Snapshots from before 0054, and copies from an import, say "not recorded" for the same reason.
+
+## Amendment (2026-12-29, #967): smaller snapshot manifests
+
+- Status: Proposed. Nothing here is accepted or built.
+- For: #906. First numbers: #678.
+
+### M0. Verdict
+
+**Later, not now.** The form below works and is small to build. But it saves cents a month, the site we know best would fill a Free database in about a year without it, and squash, which exists, frees the same bytes for old snapshots. In return, an older build cannot open the new rows, so a rollback can take the public site down.
+
+**Do now instead:** let the daily sweep read only the snapshots since its last pass (M3). It removes the first limit #678 found, changes no stored byte, and is a small PR.
+
+**Build it when** one database holds more than **2 GB** of manifests on Paid, or **200 MB** on Free, with squash on wherever it can be. That is a fifth of the size limit on Paid and two fifths on Free:
+
+```sql
+SELECT count(tree), sum(length(tree)) FROM snapshots;
+```
+
+With squash at `P30D`, that takes about 3,200 snapshots a day on Paid or 320 on Free (computed). A site with many agents gets there sooner than its size suggests, because squash never folds a snapshot with several authors (A3).
+
+**Waiting loses nothing.** The recommended form keeps every snapshot's root, so rows written meanwhile could be converted later without changing any snapshot.
+
+### M1. The problem in numbers
+
+*Measured* means the product's code on workerd's D1 through Miniflare, with D1's own `rows_read` and `rows_written`. **Nothing ran on real D1.** *Computed* means arithmetic on measured values, or trees built in memory without a database. The history has one author, one article per save and four saves in a row per article (assumed).
+
+**Bytes per save.** "Groups" is the recommended form.
+
+| Nodes | Manifest now (computed over 10,000 saves; 1,000 at 100 nodes) | Top list + one group | Database growth per snapshot, now → groups (measured) | For 10,000 saves (computed) |
+|---|---|---|---|---|
+| 100 | 6.9 KB | 1.4 + 0.5 KB | 9.2 → 4.0 KB | 92 → 40 MB |
+| 1,000 | 20.7 KB | 1.4 + 1.3 KB | 22.9 → 5.5 KB | 229 → 55 MB (55 measured) |
+| 5,000 | 21.9 KB | 1.4 + 1.4 KB | 27.1 → 9.0 KB | 271 → 90 MB |
+| 20,000 | 22.0 KB | 1.4 + 1.4 KB | 35.1 → 15.2 KB | 351 → 152 MB |
+
+- #906's "212 MB to 27 MB" is right for the manifests alone. **The database shrinks about 4 times at 1,000 nodes, not 8:** the header, the bucket, the history row and the indexes stay. At 20,000 nodes it is 2.3 times, because each save also writes a bucket of about 9.5 KB.
+- **After a squash the two forms take the same space.** With 948 of 1,001 snapshots folded at 5,000 nodes, the database was 20.8 MB now and 20.7 MB with groups. At 1,000 nodes, with 1,896 of 2,001 folded, it was 9.9 and 11.4 MB, so groups were slightly larger (measured).
+
+**The sweep's scan of every manifest** (measured, except where marked):
+
+| Nodes | Snapshots | Rows read, now | Rows read, groups | SQL time, now → groups |
+|---|---|---|---|---|
+| 100 | 1,000 | 177,264 | 44,498 | 95 → 40 ms |
+| 1,000 | 2,000 | 1,002,750 | 108,086 | 530 → 67 ms |
+| 1,000 | 10,000 | 5.0 million (computed) | 536,380 | 2.5 to 3.6 s (#678) → 0.44 s |
+| 5,000 | 1,000 | 515,771 | 54,594 | 1,138 → 42 ms |
+| 20,000 | 400 | 206,771 | 22,194 | 356 → 19 ms |
+
+Times are from a busy machine and only show the order of size. Rows are exact.
+
+**A save and a cold read** (measured; medians of 20 saves; article write + snapshot):
+
+| | Nodes | Now | Groups |
+|---|---|---|---|
+| Rows read, `CLOUDHAL_DIRTY_SET` off | 100 / 1,000 / 5,000 / 20,000 | 20 + 276 / 1,526 / 5,530 / 20,530 | 20 + 345 / 1,563 / 5,579 / 20,579 |
+| Rows read, on | every size | 20 + 22 | 20 + 71 |
+| Rows written, off and on | every size | 4 + 10 | 4 + 12 |
+| Statements, off | 100 / the others | 11 + 8 / 11 + 10 | the same |
+| Statements, on | every size | 11 + 8 | the same |
+| Cold open by the Site Worker: rows for the bucket list | every size | 1 | 49 |
+| Cold open: statements, with the header | every size | 2 | 2 |
+| Daily check, rows read | 1,000 / 20,000 | 5,303 / 62,321 | 4,601 / 61,649 |
+
+**Limits and prices**, read on 2026-12-29 from Cloudflare's [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/):
+
+| | Free | Paid |
+|---|---|---|
+| Database size | 500 MB | 10 GB |
+| Queries per Worker invocation (a batch counts as one) | 1,000 | 10,000 by default |
+| Rows read | 5 million a day | 25 billion a month, then $0.001 per million |
+| Rows written | 100,000 a day | 50 million a month, then $1.00 per million |
+| Storage | 5 GB in all | 5 GB, then $0.75 per GB-month |
+| Row, string | 2 MB | 2 MB |
+| One query | 30 s | 30 s |
+
+What that means at 1,000 nodes, squash off (computed):
+
+| | Now | Groups |
+|---|---|---|
+| Snapshots until a Free database is full | 21,800 | 91,000 |
+| … at 60 a day, the busiest site we have numbers for (#638) | 1 year | 4 years |
+| Snapshots until a Paid database is full | 437,000 | 1.8 million |
+| Snapshots at which one scan takes Free's 5 million rows | 10,000 | 93,000 |
+| Saves a day until Free's rows written are gone | 7,100 | 6,250 |
+| 10,000 snapshots, list price | $0.17 a month | $0.04 a month, and $0.02 once for the extra rows |
+
+### M2. The form, when it is built
+
+A snapshot of 64 or more buckets stores a list of 16 groups instead of its manifest. A group is what a sub-manifest is today: a record in `snapshot_buckets`, shared by every snapshot that has the same one.
+
+```text
+snapshots.tree            {"buckets":[["0",<hash of the group>,count,bytes,2], … at most 16],"v":"tree/2"}
+snapshot_buckets.body     {"buckets":[["00",<hash of the bucket>,count,bytes,1], … at most 16],"v":1}
+snapshots.root            SHA-256 of the "tree/1" manifest, as today: NOT of the text in `tree`
+```
+
+There is no migration, no new column and no contract change. `tree/2` never leaves the database: `refs.format` stays `tree/1` in the API and in bundles.
+
+**Reading.** One expression in SQL puts the `tree/1` text back together, in the statement that reads the row today, so no reader gets a second trip:
+
+```sql
+CASE WHEN substr(s.tree, -9) = '"tree/2"}' THEN (
+  SELECT CASE WHEN count(b.hash) = count(*)
+    THEN '{"buckets":[' || group_concat(substr(b.body, 13, length(b.body) - 20), ',' ORDER BY g.key) || '],"v":"tree/1"}'
+    ELSE 'missing' END                       -- no parser takes it: it must not pass for an empty tree
+  FROM json_each(s.tree, '$.buckets') AS g
+  LEFT JOIN snapshot_buckets AS b ON b.site_id = s.site_id AND b.hash = json_extract(g.value, '$[1]'))
+ELSE s.tree END
+```
+
+**Invariants**
+
+1. **The root names the refs, not the storage.** Equal refs have equal roots in both forms. Whatever compares roots, exports trees or names packs by bucket hashes needs no change.
+2. **Nothing lies deeper than two levels, and it lies in `snapshots.tree` under `$.buckets` with depth 2.** The sweep, the fold and the daily check walk exactly that, in every version that has them. A third level, or a new column, would be invisible to an older sweep, and **it deletes buckets that are in use**. This was run: with a third level, today's sweep deleted all 247 live buckets of a site of 1,000 nodes.
+3. The form depends on the refs alone: 64 or more buckets, none of them split. A site with a split bucket (about a million nodes) keeps `tree/1`; that keeps invariant 2. A patched and a full snapshot still store the same text.
+4. A reader gets every group or an error, never a shorter site. The count is in the expression, and the rebuilt text must hash to `root`.
+5. A group is written in its snapshot's batch, under the same condition, with `blobs = 1`. Written again, it gets a new `created_at`, as a bucket does, so the sweep's watermark holds.
+6. No build writes the form until every build that can come back has a reader for it (M5).
+
+**Why 16 of 16.** Top list and group together are smallest there. At 1,000 nodes they take 3.3 KB as 8 groups of 32, 2.7 KB as 16 of 16, and 3.4 KB as 32 of 8 (computed).
+
+**Why 64.** At 20 nodes the manifest is 1.6 KB and the two parts 1.1 KB before the second row's own cost, so nothing is won. At 50 nodes it is 3.8 against 1.7 KB, and at 100 it is 6.9 against 1.8 KB (computed). 64 buckets are about 75 nodes. The exact number is a choice.
+
+**The price of invariant 1.** Checking the root takes all 16 groups, so a patched save reads 71 rows instead of 22. A root of the short list would need one group, about 45 rows fewer. But the same site would then have two roots, and the contract, bundles and every older reader would have to learn the second one. 49 rows cost $0.00000005.
+
+### M3. The sweep, now, without a new form
+
+The bucket step reads every manifest of a site to judge the records written since its last pass. Nearly all of them are held by snapshots of the same days.
+
+**The change:** first read only the snapshots since the watermark, less the hour the re-check allows today. If they hold every record in the window, and no `bucket` mark stands, move the watermark; the step is done. Otherwise go on as today and read everything.
+
+- **It cannot delete more.** It only moves the watermark, as the idle step of #904 does, and only when each record in the window is proven in use. A record is written with its snapshot's time, so the proof is nearly always there. An import, a backfill or a real orphan leads to the full read.
+- **It should be one statement under the lease**, as #904's is.
+- **Measured** at 1,000 nodes and 4,000 snapshots, with the last day (580 snapshots) as the window: 291,990 rows instead of 2,012,753, and no record left unproven.
+- **Computed** for 60 snapshots a day: about 30,000 rows a day, however long the history. Today that site passes Free's 5 million after about 166 days.
+- A day with a fold leaves marks and reads everything that still has a tree, as today.
+
+*Tried and dropped:* reading each manifest once instead of twice (`top AS MATERIALIZED`) counted 1.5 times as many rows, because D1 counts the temporary table too.
+
+### M4. Alternatives
+
+| Option | Saves at 1,000 nodes | Why not |
+|---|---|---|
+| **Do nothing** | nothing | Right for storage today. Not for the scan, which M3 fixes |
+| **Squash more** (exists, opt-in) | 1,896 of 2,001 trees dropped; the growth of about 46 MB fell to 6 MB (measured) | It is the first step for old agent snapshots. It loses their content, leaves the last `after` days whole, and never folds shared, published or named snapshots, so it is no answer for many agents |
+| **Store the manifest once, by its hash** | nothing: 10,000 saves gave 10,001 different roots (computed) | Two snapshots share a manifest only when nothing changed between them, as in a publish right after a save. It adds a record per save |
+| **Compress the manifest** | 20.7 → 11.3 KB, or 10.1 KB in binary (computed) | Hashes do not compress. SQL could no longer walk it, so the sweep, the fold and the check would move into the Worker. An older sweep stops with `malformed JSON` (run) and frees nothing more |
+| **Only the changes since the parent** | most | Invariant 2 of §0: a snapshot is complete on its own |
+| **A root of the short list** | 45 rows read less per save | Two roots for one site (M2) |
+| **A third level** | about 1 KB more (assumed) | An older sweep deletes buckets in use (invariant 2) |
+| **Groups only in snapshots that were never published** | the same | Any snapshot can be published later, and an older build's saves need the newest one anyway |
+| **The history object (§7)** | no bytes; $0.20 instead of $0.75 per GB | Another decision. Groups would work there unchanged |
+
+### M5. Who handles what
+
+**Which sites, and when.** With the switch on, each new snapshot of 64 or more buckets, on new and old sites alike. The first one after a `tree/1` snapshot writes all 16 groups (42 rows written instead of 12, once; measured). Smaller sites never change. A site may hold both forms for good, and a diff between them compares refs.
+
+| Part | With both forms |
+|---|---|
+| A save, switch off | Reads the site as today; writes one group more |
+| A patch from the marks | Reads the 16 groups with the newest row, checks the root, replaces the touched buckets and their groups. No statement more. **Its rows (91 with the write) pass the limit of 60 in "Before F"**, still the same at every size |
+| A release, a publish with held nodes | The same functions build the tree; the base may have either form |
+| An import | Builds each tree from its refs, as today, in the target's own form |
+| An export, `push`, `pull`, an archive | Carry `tree/1` with the same root. An older CLI or server on the other end sees no difference |
+| The sweep | Unchanged SQL. The pack step reads trees through the expression. The body step reads one row more per group |
+| The squash | Unchanged SQL. A fold marks the groups too: 18,456 rows written instead of 12,429 for 1,896 folds, and 0.94 million read instead of 1.75 million (measured) |
+| The daily check | Unchanged SQL. A missing group is reported as `unreadable` (measured) |
+| The Site Worker's cold read | The bucket list costs 49 rows instead of 1, in the same statement |
+| Packs and index packs | Unchanged: their ids come from bucket hashes, so none is written again |
+
+**An older build on the same database.** *Run* means today's code against rows the prototype wrote; *read* means concluded from the code.
+
+| Today's build… | on a site whose newest or live snapshot has groups | How known |
+|---|---|---|
+| opens the live snapshot (Site Worker) | **fails:** `unknown snapshot tree format tree/2`. Pages that no cache holds cannot be served | The open: run. The effect on pages: read |
+| saves | the article is written, its snapshot **fails**. The mark waits, and the next new build recorded it | Run |
+| exports, or backs up | **fails**, even when only old snapshots have groups | Export of a mixed site: run. The rest: read |
+| reads one node of it, compares, rolls back to it | fails, with the same message | One node: run. The rest: read |
+| lists snapshots, runs the daily check | works | The check: run. The list: read |
+| **sweeps** | works, and deleted nothing in use: every tree opened afterwards | Run |
+
+It fails loudly on purpose. With the label `tree/1`, today's code would look for bucket `c1`, find only `c`, and answer that the node does not exist.
+
+**Three rules follow:**
+
+1. **The reader ships at least one minor before any writer**, as the body keys did (§4.3a).
+2. **The switch** `CLOUDHAL_SNAPSHOT_GROUPS` is off in the release that brings the writer. Off, the next snapshot is `tree/1` again.
+3. **To go below the reader's version**, switch off and run `cloudhal snapshots flatten` first. It writes the `tree/1` text back into the rows, in pages, and changes no root. The prototype did it in one statement, and today's build then read and saved as before. Flattening the live, the newest and the named snapshots is enough for the site and for saves; exports need all of them. **It gives the space back:** about 19 KB a snapshot, so it must check the room first. Someone who rolls back in the Cloudflare dashboard skips this step, and that is the main risk of the whole change.
+
+**Migration.** None. Old snapshots stay as they are. Converting them in place would be safe, because the root stays, but it is not part of this.
+
+### M6. Phases
+
+One PR each. Phase 0 stands alone. The others start when M0's condition holds, and not while the dirty set is on trial ("Before F"): two changes to the same rows at once would hide each other's faults.
+
+| Phase | What | Tests |
+|---|---|---|
+| 0 | The sweep's window (M3) | #787's model: the watermark never passes a record that is not in use; mutants "no hour of allowance" and "marks ignored"; an import, a backfill and a fold in the window; rows with 1,000 and 4,000 snapshots |
+| 1 | The reader: the expression in the five reads of `tree`, the root check. No writer | Hand-made `tree/2` rows in every suite that opens a tree, SQLite and D1; a missing and an altered group; the sweep, fold and check SQL of the oldest version still supported, kept as text, over new rows |
+| 2 | The writer, switch off, and `flatten` | Patched equals full after every step, with the switch changing at random; the switch among #787's operations; mutants "a group outside the batch", "`blobs` left NULL", "a third level"; an old build beside a new one; exports equal byte for byte in both forms |
+| 3 | On by default, at least one minor after phase 1 | Rows of M1 again, 20 agents on one site, and one run on real D1 |
+
+### M7. Questions for the owner
+
+1. **Build the groups now?** *Recommend:* no. Later, on M0's condition.
+2. **Build phase 0 now, as its own issue?** *Recommend:* yes. It is the part that helps a real site this year.
+3. **Suggest squash to large sites**, for example in the output of `cloudhal deploy` past 5,000 snapshots, and leave it off by default? *Recommend:* yes. It keeps the decision of 2026-12-11 (keep everything), and names the tool that already frees this space.
+4. **When it is built: may a rollback below the reader's version need a command first?** *Recommend:* yes, with the reader at least one minor ahead. If the answer is no, do not build it.
+5. **When it is built: raise the limit of 60 rows a save to 100?** *Recommend:* yes. The limit is there to keep a save flat, and it stays flat.
+
+### M8. How it was measured, and what was not
+
+- The prototype was the product's own code, bundled twice: once as it is, and once with the form of M2 patched in. Saves, patches, publishes, sweeps, folds and the daily check ran unchanged on both. Long histories were written with the product's own tree and history statements, not through the save path. The prototype is not in the repository.
+- Every tree opened again had the root its refs build: 251 of 10,001 before a squash, all 520 left after it and the sweep, and all in the runs with two builds on one database.
+- "Now" agrees with the notes of phase D (22 and 1,523 rows at 1,000 nodes) and with #678 (507 rows a snapshot for the scan; 501 here).
+
+**Not measured:** the one statement of M3 (only its reads were); an export of groups from a site with a long history (one with 5 snapshots gave `tree/1` texts with the right roots); real D1, including whether it takes `ORDER BY` inside `group_concat`, as Miniflare's does; several writers at once with groups; sites with media, releases or split buckets in the new form; an import into it. The 60 snapshots a day are one site, and the share of snapshots with several authors on a busy site is unknown. That share decides how much squash can do.
+
+**Found on the way:** the first squash of a long history reads rows that grow faster than its length: 1.8 million for 2,000 snapshots, 5.0 million for 4,000, and 19 million for 10,000 (the last one with groups). From the code, the likely cause is that each fold looks through the folds before it. That is almost four days of Free's rows, and worth an issue before question 3 is acted on.
