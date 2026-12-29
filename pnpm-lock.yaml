@@ -234,8 +234,8 @@ catalogs:
       specifier: 2.6.0
       version: 2.6.0
     '@noble/hashes':
-      specifier: 2.4.0
-      version: 2.4.0
+      specifier: 2.5.1
+      version: 2.5.1
     '@phosphor-icons/core':
       specifier: 2.1.1
       version: 2.1.1
@@ -250,7 +250,7 @@ catalogs:
       version: 4.3.5
     '@tanstack/react-query':
       specifier: ^5.108.9
-      version: 5.108.11
+      version: 5.108.10
     '@tanstack/react-router':
       specifier: ^1.170.46
       version: 1.170.46
@@ -514,7 +514,7 @@ importers:
         version: 13.3.0
       '@tanstack/react-query':
         specifier: 'catalog:'
-        version: 5.108.11(@types/react@19.3.3)(react@19.3.1)
+        version: 5.108.10(@types/react@19.3.3)(react@19.3.1)
       '@tanstack/react-router':
         specifier: 'catalog:'
         version: 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1160,7 +1160,7 @@ importers:
     dependencies:
       '@noble/hashes':
         specifier: 'catalog:'
-        version: 2.4.0
+        version: 2.5.1
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
@@ -2610,6 +2610,10 @@ packages:
     resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
     engines: {node: '>= 20.19.0'}
 
+  '@noble/hashes@2.5.1':
+    resolution: {integrity: sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g==}
+    engines: {node: '>= 20.19.0'}
+
   '@opentelemetry/api@1.9.1':
     resolution: {integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==}
     engines: {node: '>=8.0.0'}
@@ -3123,11 +3127,11 @@ packages:
     resolution: {integrity: sha512-w1+YvwmTkwt5n8yUqEH3IWZ9DsmorCZW/EQ3KYHnqEgIkOZpH54NvW6/Epq3Dzb8H0ifIeYX8PExvrNLIH5FIA==}
     engines: {node: '>=20.19'}
 
-  '@tanstack/query-core@5.108.11':
-    resolution: {integrity: sha512-+sNEl9tmsH9Zb2uQYH72ykLzINthofxFpaJP0F4vXpER7ok+EDXeJDq4bv50rMEpADd/RsTWuVkFecUOmnfbhQ==}
+  '@tanstack/query-core@5.108.10':
+    resolution: {integrity: sha512-/zvNRtTcdAwooC1zwUYbKBGS+/hEb2cBDqYK7fNjVIa4MiNlURN6LL4Eagb3ZQexJoIGcgSq8j2rW4SyFMFGEg==}
 
-  '@tanstack/react-query@5.108.11':
-    resolution: {integrity: sha512-ehgquVaqgCi8s+HfFvqKx/EZkiO3+RdO969OsdRI5EyIN1jiHXRGymWcGyOapIaP+573eNsqOaNwzprciAKJNg==}
+  '@tanstack/react-query@5.108.10':
+    resolution: {integrity: sha512-HkZpBMJxoi8ueAC2Zyz3QjcOIB6I0S6F2fkF07tH4M0SigD84rr+5VrIcavhfXgP9ihm67RE8WOiP53EpgzM6w==}
     peerDependencies:
       '@types/react': ^18 || ^19
       react: ^18 || ^19
@@ -6636,6 +6640,8 @@ snapshots:
 
   '@noble/hashes@2.4.0': {}
 
+  '@noble/hashes@2.5.1': {}
+
   '@opentelemetry/api@1.9.1': {}
 
   '@oslojs/encoding@1.1.0': {}
@@ -7063,11 +7069,11 @@ snapshots:
 
   '@tanstack/history@1.162.5': {}
 
-  '@tanstack/query-core@5.108.11': {}
+  '@tanstack/query-core@5.108.10': {}
 
-  '@tanstack/react-query@5.108.11(@types/react@19.3.3)(react@19.3.1)':
+  '@tanstack/react-query@5.108.10(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
-      '@tanstack/query-core': 5.108.11
+      '@tanstack/query-core': 5.108.10
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.3
@@ -7415,7 +7421,7 @@ snapshots:
 
   '@types/sax@1.2.7':
     dependencies:
-      '@types/node': 24.19.2
+      '@types/node': 26.6.12
 
   '@types/unist@2.0.11': {}
 
