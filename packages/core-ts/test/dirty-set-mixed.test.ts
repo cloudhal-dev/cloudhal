@@ -129,7 +129,11 @@ function mixedSuite(label: string, factory: StoreFactory, seeds: number): void {
           o.deleted.push(at);
           await old.remove(at);
         } else if (roll < 0.55) await old.snapshot(siteId);
-        else if (roll < 0.7) await old.insert(at, { id: `entry_${o.name}${i}`, key: o.name + i });
+        else if (roll < 0.7)
+          await old.insert(at, {
+            id: `entry_${`${o.name}${i}`.padStart(20, "0")}`,
+            key: `${o.name}${i}`.toLowerCase(),
+          });
         else await old.update(at, `${o.name}.${i}`);
       }
     };

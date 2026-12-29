@@ -218,6 +218,13 @@ function patchSuite(label: string, factory: StoreFactory): void {
       const nodes = calls.filter((q) => /\bnodes\b/.test(q));
       expect(nodes.filter((q) => !q.startsWith("INSERT INTO snapshots ("))).toHaveLength(1);
       expect(nodes[0]).toContain("LEFT JOIN nodes AS n ON n.id = c.id");
+      const plan = await sql.all<{ detail: string }>(
+        `EXPLAIN QUERY PLAN ${nodes[0]}`,
+        Array(5).fill(siteId),
+      );
+      const steps = plan.map((p) => p.detail).filter((d) => /\b(nodes|n|site_dirty)\b/.test(d));
+      expect(steps.length).toBeGreaterThan(3);
+      expect(steps.filter((d) => !/^SEARCH .* USING .*INDEX/.test(d))).toEqual([]);
       // The newest snapshot, the changed nodes, their buckets, and the batch.
       expect(calls.length).toBeLessThanOrEqual(4);
       const authors = await sql.all<{ node_id: string; actor: string }>(
