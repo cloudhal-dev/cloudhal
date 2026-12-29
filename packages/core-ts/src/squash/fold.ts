@@ -45,17 +45,17 @@ const NAMED = [
 ];
 const NAMED_PARAMS = 5;
 
-const MARK = `${reachedBuckets("s.site_id = ? AND s.id IN (SELECT value FROM json_each(?)) AND s.tree IS NOT NULL")}
+const MARK = `${reachedBuckets("+s.site_id = ? AND s.id IN (SELECT value FROM json_each(?)) AND s.tree IS NOT NULL")}
 INSERT OR IGNORE INTO gc_objects (site_id, kind, key, state, bytes, marked_at)
 SELECT ?, 'bucket', live.hash, 'marked',
   (SELECT length(b.body) FROM snapshot_buckets b WHERE b.site_id = ? AND b.hash = live.hash), ?
 FROM live WHERE live.hash IS NOT NULL`;
 
 const FOLD = `UPDATE snapshots SET tree = NULL, body = json_set(body, '$.squashedInto', ?)
-WHERE site_id = ? AND id IN (SELECT value FROM json_each(?)) AND id <> ?
+WHERE +site_id = ? AND id IN (SELECT value FROM json_each(?)) AND id <> ?
   AND tree IS NOT NULL AND published = 0 AND reason = 'agentMutation' AND squashed_into IS NULL
-  AND id NOT IN (SELECT m.squashed_into FROM snapshots m WHERE m.site_id = ? AND m.squashed_into IS NOT NULL)
-  AND id NOT IN (SELECT m.migration_id FROM snapshots m WHERE m.site_id = ? AND m.migration_id IS NOT NULL)
+  AND NOT EXISTS (SELECT 1 FROM snapshots m WHERE m.site_id = ? AND m.squashed_into = snapshots.id)
+  AND NOT EXISTS (SELECT 1 FROM snapshots m WHERE m.site_id = ? AND m.migration_id = snapshots.id)
   AND id NOT IN (SELECT q.snapshot_id FROM search_state q WHERE q.site_id = ? AND q.snapshot_id IS NOT NULL)
 ${NAMED.map(
   (ids) => `  AND id NOT IN (${ids})
