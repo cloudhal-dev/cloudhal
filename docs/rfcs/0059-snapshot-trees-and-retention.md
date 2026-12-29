@@ -872,6 +872,7 @@ With 20 agents on one site of 1,000 nodes and 10 ms added per call (one run of t
 - `others` is how many other recorded authors changed it in between. It is left out when there were none. It can be too low, never too high: a snapshot keeps one row per node, so of two writers before one snapshot only the last is known.
 - `author: null` means not recorded. That is `sys_unknownwriter`. It is also a row that names the snapshot's own taker, where nothing shows that the taker wrote it: in a snapshot with `working` NULL that was live or whose `published` is NULL (an older build, an import, a release).
 - When such a snapshot brings an earlier version back, the recorded author of that same version is named.
+- A publish with held nodes and an unguarded save write `working = 0` ([#963](https://github.com/cloudhal-dev/cloudhal/issues/963)): no copy of the working copy, but their rows name authors from the marks, so the diff believes them. Older builds ask only for 1. The ones written before that stay NULL.
 - `authors` is left out as a whole when `:a` is not an ancestor of `:b`, as before a rollback: nobody made those changes in that direction. It is also left out above 2,000 snapshots between the two.
 
 It reads about two rows for each snapshot in between, plus their history rows, in two statements more than the diff alone.
@@ -882,8 +883,7 @@ It reads about two rows for each snapshot in between, plus their history rows, i
 
 **Left open:**
 
-- A publish with held nodes also leaves `working` NULL, and it was live. The publisher's own changes in it therefore say "not recorded", although marks named the author; other people's are named. An unguarded save has the same gap once it goes live. Telling these from an older build's snapshots needs a value of its own in that column.
-- Snapshots from before 0054, and copies from an import, say "not recorded" for the same reason.
+- Snapshots from before 0054, and copies from an import, say "not recorded".
 
 ## Amendment (2026-12-29, #967): smaller snapshot manifests
 
@@ -894,7 +894,7 @@ It reads about two rows for each snapshot in between, plus their history rows, i
 
 **Later, not now.** The form below works and is small to build. But it saves cents a month, the site we know best would fill a Free database in about a year without it, and squash, which exists, frees the same bytes for old snapshots. In return, an older build cannot open the new rows, so a rollback can take the public site down.
 
-**Do now instead:** let the daily sweep read only the snapshots since its last pass (M3). It removes the first limit #678 found, changes no stored byte, and is a small PR.
+**Do now instead:** let the daily sweep read only the snapshots since its last pass (M3). It removes the first limit #678 found, changes no stored byte, and is a small PR. That is #968.
 
 **Build it when** one database holds more than **2 GB** of manifests on Paid, or **200 MB** on Free, with squash on wherever it can be. That is a fifth of the size limit on Paid and two fifths on Free:
 
@@ -1102,4 +1102,4 @@ One PR each. Phase 0 stands alone. The others start when M0's condition holds, a
 
 **Not measured:** the one statement of M3 (only its reads were); an export of groups from a site with a long history (one with 5 snapshots gave `tree/1` texts with the right roots); real D1, including whether it takes `ORDER BY` inside `group_concat`, as Miniflare's does; several writers at once with groups; sites with media, releases or split buckets in the new form; an import into it. The 60 snapshots a day are one site, and the share of snapshots with several authors on a busy site is unknown. That share decides how much squash can do.
 
-**Found on the way:** the first squash of a long history reads rows that grow faster than its length: 1.8 million for 2,000 snapshots, 5.0 million for 4,000, and 19 million for 10,000 (the last one with groups). From the code, the likely cause is that each fold looks through the folds before it. That is almost four days of Free's rows, and worth an issue before question 3 is acted on.
+**Found on the way:** the first squash of a long history reads rows that grow faster than its length: 1.8 million for 2,000 snapshots, 5.0 million for 4,000, and 19 million for 10,000 (the last one with groups). From the code, the likely cause is that each fold looks through the folds before it. That is almost four days of Free's rows. #969 has it, and comes before question 3 is acted on.

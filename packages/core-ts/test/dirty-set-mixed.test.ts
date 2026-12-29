@@ -192,9 +192,12 @@ function mixedSuite(label: string, factory: StoreFactory, seeds: number): void {
           await store.createContentEntry(entry(`more-${seed}-${i}`) as never);
         now += 1000;
       }
-      expect(deletions).toBeGreaterThan(seeds / 2);
-      expect(SNAPSHOT_READS.patched - patched).toBeGreaterThan(seeds * 3);
-      if (seeds > 5) expect(Math.min(drifted, clean)).toBeGreaterThan(2);
+      // How much the seeds covered: ids are random, so a few seeds may hold next to no deletion.
+      if (seeds > 5) {
+        expect(deletions).toBeGreaterThan(seeds / 2);
+        expect(SNAPSHOT_READS.patched - patched).toBeGreaterThan(seeds * 3);
+        expect(Math.min(drifted, clean)).toBeGreaterThan(2);
+      }
     });
 
     it("misses a deletion by the older build alone, until the daily check or a full read", async () => {

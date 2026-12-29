@@ -461,6 +461,7 @@ export class SnapshotEngine {
       ? onHead(snapshot, tree, draft.head, draft.whole)
       : afterNewest(snapshot, tree, {
           published: 0,
+          working: 0,
           // Not beside an earlier try that landed late, and not for a site deleted meanwhile.
           where: {
             sql: "EXISTS (SELECT 1 FROM nodes WHERE id = ? AND kind = 'site') AND NOT EXISTS (SELECT 1 FROM snapshots WHERE id IN (SELECT value FROM json_each(?)))",

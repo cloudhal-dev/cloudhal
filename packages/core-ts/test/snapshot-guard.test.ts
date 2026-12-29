@@ -269,7 +269,9 @@ function guardSuite(
     const landOther = async (id: string) => {
       const last = (await store.latestSnapshot(siteId)) as SnapshotV1;
       const row = { ...last, id, createdAt: new Date(now).toISOString() };
-      await sql.batch([afterNewest(row, undefined, { published: 0, where: { sql: "1" } })]);
+      await sql.batch([
+        afterNewest(row, undefined, { published: 0, working: null, where: { sql: "1" } }),
+      ]);
     };
     const mutantRivals: Record<string, typeof again> = {
       "marks dropped by node alone": rivals["the same article again, without one"] as typeof again,
@@ -450,7 +452,7 @@ function guardSuite(
         expect(slept.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(GUARDED_FOR_MS);
         const all = await rows();
         // On the newest one, last, and what came back says so.
-        expect(all.at(-1)).toMatchObject({ id: made.id, working: null, parent_id: made.parentId });
+        expect(all.at(-1)).toMatchObject({ id: made.id, working: 0, parent_id: made.parentId });
         expect(made.parentId).toBe(all.at(-2)?.id);
         expect(made.createdAt).toBe(all.at(-1)?.created_at);
         expect(await store.getSnapshot(made.id)).toEqual(made);
@@ -476,7 +478,7 @@ function guardSuite(
           // As a release's: a snapshot that is not the working copy, so Ada's mark stays.
           await landOther(`snap_rival0000${n}`);
         }).recordSave(siteId, save(ada));
-        expect((await rows()).at(-1)?.working).toBeNull();
+        expect((await rows()).at(-1)?.working).toBe(0);
         expect(await marks()).toEqual([e.id]);
         await store.createSnapshot(siteId, save(bob));
         expect(await marks()).toEqual([]);
@@ -726,7 +728,7 @@ function guardSuite(
         await edit(over(sql, { actor: ada }), other.id, "Now");
         const held = await marks();
         const snap = await store.createSnapshot(siteId, { actor: person, reason: "publish" });
-        expect((await rows()).at(-1)).toMatchObject({ id: snap.id, working: null });
+        expect((await rows()).at(-1)).toMatchObject({ id: snap.id, working: 0 });
         expect(await marks()).toEqual(held);
         await store.createSnapshot(siteId, { actor: person, reason: "manual" });
         expect((await marks()).filter((m) => m === e.id || m === other.id)).toEqual([]);
@@ -825,6 +827,7 @@ function guardSuite(
         await sql.batch([
           afterNewest({ ...next, id, createdAt: new Date(now).toISOString() }, undefined, {
             published: 0,
+            working: null,
             where: { sql: "1" },
           }),
         ]);
