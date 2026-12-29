@@ -88,13 +88,13 @@ function ChangeAuthor({ row }: { row: DiffRow }) {
       data-testid="change-author"
     >
       <Text variant="secondary" size="sm" as="span">
-        {row.change === "removed" ? t("history.diff.removedBy") : t("history.diff.changedBy")}
+        {!row.author
+          ? t("history.diff.notRecorded")
+          : row.change === "removed"
+            ? t("history.diff.removedBy")
+            : t("history.diff.changedBy")}
       </Text>
-      {row.author ? (
-        <ActorCell actor={row.author} />
-      ) : (
-        <Text as="span">{t("history.diff.notRecorded")}</Text>
-      )}
+      {row.author && <ActorCell actor={row.author} />}
       {row.others !== undefined && (
         <Text variant="secondary" size="sm" as="span">
           {t("history.diff.others", { count: row.others })}

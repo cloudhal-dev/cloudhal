@@ -875,7 +875,7 @@ With 20 agents on one site of 1,000 nodes and 10 ms added per call (one run of t
 
 It reads about two rows for each snapshot in between, plus their history rows, in two statements more than the diff alone.
 
-**Studio.** Compare shows "Last changed by" (or "Removed by") with the author on each row, how many others there were, or "Not recorded". Without `authors` one line says that names appear only against an earlier snapshot.
+**Studio.** Compare shows "Last changed by" (or "Removed by") with the author on each row, how many others there were, or "Who changed it was not recorded". Without `authors` one line says that names appear only against an earlier snapshot.
 
 **Tests.** `change-authors.test.ts` runs the squash and diff rules on SQLite and D1. #787's model now has people saving during an agent's session and snapshots named by several runs, and its oracle refuses a fold of either. In both, removing either half of the rule makes a test fail.
 

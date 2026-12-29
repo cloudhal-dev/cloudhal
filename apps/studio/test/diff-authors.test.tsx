@@ -79,7 +79,7 @@ it("names a person, an agent and how many others, and an author nobody recorded"
   expect(await author("entry_2")).toBe(
     "Last changed byAgentNews desk2 others changed it before that",
   );
-  expect(await author("entry_3")).toBe("Removed byNot recorded");
+  expect(await author("entry_3")).toBe("Who changed it was not recorded");
   // Whoever took the snapshot is not offered as an author.
   expect(screen.queryByText("Who took it")).toBeNull();
   expect(screen.queryByText(NOTE)).toBeNull();

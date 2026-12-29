@@ -77,8 +77,8 @@ export const messages = {
       changedBy: "Last changed by",
       /** The same on a removed node. */
       removedBy: "Removed by",
-      /** In place of the name. */
-      notRecorded: "Not recorded",
+      /** Instead of the label and the name, on a changed, added or removed node. */
+      notRecorded: "Who changed it was not recorded",
       /** After the name: other people or agents who changed the same item before that. */
       others:
         "{count, plural, one {# other changed it before that} other {# others changed it before that}}",
