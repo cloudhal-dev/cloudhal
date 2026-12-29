@@ -169,6 +169,7 @@ The site Worker needs the site's id in its config (`CLOUDHAL_SITE_ID`). Open que
   - **Scheduler:** `cloudhal_scheduler_lag_seconds`, `cloudhal_scheduler_seconds_since_tick` and `cloudhal_scheduler_healthy`.
   - **Store errors:** `cloudhal_store_errors_total`, for D1 statements after retries and R2 operations.
   - **Snapshots under contention:** `cloudhal_snapshot_contention_total`, by outcome (`retries`, `merged`, `unguarded`; RFC-0059, amendment A4).
+  - **The daily check of the newest snapshots:** `cloudhal_snapshot_checks_total`, by outcome (`same`, `drift`, `skipped`, `unreadable`, `failed`; RFC-0059, amendment A6).
   - **Process start:** `cloudhal_process_start_time_seconds`.
 - **Why not traces only.** Alerting on scheduler lag or error rates from spans needs a span-metrics pipeline in every operator's stack. A scrape endpoint works with any Prometheus-compatible agent.
 - **Why per instance.** Counters live in the isolate (workerd runs one per Worker per instance) and reset on restart, which `rate()` handles. Gauges are read at scrape time. A scraper therefore reaches each instance directly (pods, Swarm tasks), never through the load balancer.

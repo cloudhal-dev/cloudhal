@@ -187,7 +187,8 @@ onMiniflare("the rows snapshots.check reads (#943)", () => {
       expect(idle.read).toBeLessThanOrEqual(10);
       expect(drift.statements).toBeLessThanOrEqual(job.cost);
     }
-    if (process.env.CLOUDHAL_DRIFT_ROWS) console.table(table);
+    if (process.env.CLOUDHAL_DRIFT_ROWS)
+      process.stdout.write(`${JSON.stringify(table, null, 1)}\n`);
     // A day's check of 5,000 nodes against the 5 million rows a day of D1 Free.
     expect((table.at(-1)?.["check: read"] ?? 0) / 5_000_000).toBeLessThan(0.005);
   });

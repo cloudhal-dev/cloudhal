@@ -282,7 +282,8 @@ docker compose --profile otel up -d
 - publish durations (`cloudhal_publish_duration_seconds`);
 - the scheduler's lag, its last tick and whether it is healthy;
 - failed database and media operations (`cloudhal_store_errors_total`);
-- snapshots that met another one of their site (`cloudhal_snapshot_contention_total`): `retries` and `merged` are normal when many agents save at once. `unguarded` counts saves that could not get in line for two seconds; the next snapshot puts the history right, but a number that keeps growing means the database is too slow for the load.
+- snapshots that met another one of their site (`cloudhal_snapshot_contention_total`): `retries` and `merged` are normal when many agents save at once. `unguarded` counts saves that could not get in line for two seconds; the next snapshot puts the history right, but a number that keeps growing means the database is too slow for the load;
+- the daily check of each site's newest snapshot (`cloudhal_snapshot_checks_total`): it compares the snapshot with the site's content. `same` and `skipped` are normal. `drift` is a snapshot that did not match; the check takes a new one, "Daily check", that does, and logs what was wrong. After a rolling upgrade that can be a page the older instance deleted. At any other time, please report it. `unreadable` and `failed` leave their reason in the log.
 
 The numbers are the instance's own, from its start, so scrape every instance directly (`cloudhal:8787` in compose, each pod or task), never through the proxy. The compose file's Caddy answers 404 for `/api/metrics` on the public host. Without the token, the route answers 404.
 
