@@ -725,6 +725,8 @@ All three were answered on 2026-12-28 as recommended.
 
 **The p95 target is not clearly met:** +11%, −6% and +1%. Retries and unguarded snapshots are. The same code differs by as much between two runs, so three runs do not decide it. A snapshot's cost does fall: about 7 calls instead of 9, 1,650 rows read instead of 2,630, and 6 written instead of 84.
 
+**With a publish in the middle** every publish finished, in four runs. The saves' p95 is inconclusive (new against today's: 1,238 / 1,693, 3,435 / 1,814, 992 / 1,051 ms, and 10,700 / 14,163 ms on an overloaded machine). Only that last run had unguarded snapshots, two of 169 saves and one of four publishes: when a call takes a second, 2 s are soon over. After a publish the newest snapshot always has one node behind, the site: the pointer to that snapshot is written after it. Its mark waits, under the publisher's name.
+
 **Who uses what:**
 
 | Writer | When another snapshot lands first |
