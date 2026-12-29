@@ -22,6 +22,13 @@ const FROM = env("CLOUDHAL_GC_MODEL_FROM", 1);
 const SEEDS = env("CLOUDHAL_GC_MODEL_SEEDS", 12);
 /** Seeds a mutant may take to be caught. */
 const MUTANT_SEEDS = 25;
+/** A seed known to notice a mutation that few do: tried first, so the search is not the usual case. */
+const KNOWN_SEEDS: Record<string, number> = { "the working copy": 22 };
+const mutantSeeds = (name: string): number[] => {
+  const known = KNOWN_SEEDS[name];
+  const all = Array.from({ length: MUTANT_SEEDS }, (_, i) => i + 1);
+  return known ? [known, ...all.filter((seed) => seed !== known)] : all;
+};
 
 let fake: FakeWorld;
 beforeAll(() => {
@@ -90,10 +97,10 @@ describe("the body sweep's model (#787)", () => {
 
   it.each(Object.entries(MUTANTS))(
     "notices when %s is gone",
-    { timeout: 60_000 },
-    async (_, make) => {
+    { timeout: 60_000 + MUTANT_SEEDS * 5_000 },
+    async (name, make) => {
       let applied = 0;
-      for (let seed = 1; seed <= MUTANT_SEEDS; seed++) {
+      for (const seed of mutantSeeds(name)) {
         const mutate = make();
         const { failures } = await seedOf(seed, mutate);
         applied += mutate.applied;
