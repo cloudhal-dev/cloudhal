@@ -11,9 +11,8 @@
  * group is split by it, however the groups overlap, and it gets past the ones that may not fold,
  * which a page read again would only offer again. Part of a judged group may lie after the cursor:
  * the next run passes over what folded and asks once more for what did not. Every run judges at
- * least one group, so every run gets further. One case needs a rule of its own: nothing folded, and
- * the next group starts in the same instant as the first. Then the cursor goes past that instant,
- * and the snapshots taken in it keep their trees.
+ * least one group, and no two groups start in the same instant (a snapshot is later than the one
+ * before it, `../snapshot-insert.ts`; an imported one never folds), so every run gets further.
  *
  * - **A run that dies** between a fold and the cursor's write leaves whole folds behind and the
  *   cursor where it was: the next run reads the page again and passes over what is folded.
@@ -215,15 +214,6 @@ async function foldGroups(
   return { judged, folded, targets };
 }
 
-/** The cursor of a run that judged the groups from `first` up to `next` (see the module comment). */
-function cursorBefore(
-  next: SquashPageGroup,
-  o: { rows: readonly SquashRow[]; first: SquashPageGroup | undefined; folded: number },
-): string | undefined {
-  if (o.folded === 0 && o.first?.from === next.from) return next.from;
-  return o.rows.findLast((r) => r.createdAt < next.from)?.createdAt;
-}
-
 /**
  * Saves the cursor, unless the lease or the setting `after` is gone; `done` also ends the pass. The
  * lease is kept for the rest of the run.
@@ -277,12 +267,9 @@ export async function runSquash(o: SquashRunOptions): Promise<SquashRunResult> {
       const run = await foldGroups(sql, meter, groups, held);
       folded += run.folded;
       targets += run.targets;
-      const { rows } = page;
-      meter.spend(rows.length);
+      meter.spend(page.rows.length);
       const next = groups[run.judged];
-      const end = next
-        ? cursorBefore(next, { rows, first: groups[0], folded: run.folded })
-        : page.end;
+      const end = next ? page.rows.findLast((r) => r.createdAt < next.from)?.createdAt : page.end;
       cursor = end ?? cursor;
       const ends = !next && page.last;
       const [saved] = await sql.batch([saveCursor(held, cursor, ends)]);
