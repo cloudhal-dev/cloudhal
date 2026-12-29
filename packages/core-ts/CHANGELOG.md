@@ -1,5 +1,79 @@
 # @cloudhal/core-ts
 
+## 0.19.0
+
+### Minor Changes
+
+- 5b4148c: Every write of a node now leaves a mark in the new table `site_dirty`, in the same atomic batch: which version was written, who wrote it and when (RFC-0059, amendment of 2026-12-28, phase A, #941). Nothing reads the marks yet and snapshots are taken as before; later versions build a site's history from them. Migration `0054_site_dirty`; an older version keeps working on the migrated database, and its writes stay recognisable. A save writes one or two rows more, and the table holds at most one row per node, also for deleted ones.
+  
+  `SiteGraphStore.as(actor)` answers the same store writing as that person or agent, and `openLocalStore` and `importSite` take an `actor`. The REST API, the MCP server and the CLI use it. `RELEASE_EXECUTOR_COST` is 27 (it was 26): a release's pointer move has a mark too.
+- 7c40a2d: **Experimental, off by default:** with `CLOUDHAL_DIRTY_SET=on`, the snapshot after an agent's save is made from the content that changed, instead of reading every node of the site (RFC-0059 phase D, #944). The snapshots are the same, and on a large site a save reads far fewer rows. Publishes and a person's own snapshots still read everything, and so does any save where the newest snapshot cannot be trusted to be complete, such as the hour after a deploy.
+  
+  - Set it on the admin Worker, in the self-host image's `.env`, or in the environment of `cloudhal studio`, `dev` and `mcp`. It can be turned on and off at any time. The self-host image refuses to start with a value other than `on` or `off`.
+  - `GET /api/metrics` has `cloudhal_snapshot_reads_total`, which counts snapshots by how they read the site.
+  - `SiteGraphStore` has the option `dirtySet`, and `recordOwn`, which makes a snapshot of its own row and answers a header without `nodes`.
+- 49c355e: Opt-in snapshot squash (RFC-0059 §4.4, #677): `Site.history.squash` (`{ "after": "P30D" }`, off by default) folds the automatic snapshots of an agent's session or run into its last one once they are older than `after`. Folded snapshots keep their header, with `squashedInto`; snapshots that were published, named, or taken by a person, and any an approval or a release names, are never folded. Only a person with `site:settings` can set it: MCP tools, imports and pushes leave a site's own setting alone. The `snapshots.squash` job runs on the admin Worker, on self-host and in `cloudhal studio`. Migration `0053_snapshot_squash`. Snapshots from before this version are never folded, because nothing recorded whether they had been live.
+  
+  A folded snapshot is still listed, with `squashedInto`. Whatever needs its content (publish, diff, refs, a preview link, MCP's `diff_snapshots` and `diff_node`) answers `snapshot_squashed` (409) and names the snapshot it went into. A rollback to one does too, until the call confirms that id: `{ "confirmSquashedInto": "snap_…" }` on `POST …/snapshots/:id/rollback`, or the same input on MCP's `rollback` (refused for a snapshot that was not folded). Exports leave folded snapshots out, in both bundle formats, and keep the parent chain whole.
+- 0be1683: `cloudhal push`, `pull`, `import` and the first push of `deploy` take sites of up to 50,000 nodes; above about 1,000 they were refused (#928, RFC-0063 phase 1). The node set is still replaced in one atomic batch, now in chunks of up to 1 MB. `cloudhal export` warns when an archive is over the limit.
+  
+  An edit made while one of them is being applied is no longer overwritten. When a node was edited, created or deleted since the write was planned, nothing of the site is replaced and the error is `site_changed` with the node ids (409 over REST), with `--replace` and `--revert` too. For `push` and `deploy`, deploy the new version first: the deployment applies them.
+  
+  `cloudhal deploy` asks the deployment for its list of sites instead of downloading the whole site to see whether it is there. An error from that question stops the push; it is never read as "the site does not exist".
+- dbe8295: A daily check compares each site's newest snapshot with the site's content (RFC-0059, amendment of 2026-12-28, phase C, #943). When they differ and no recorded edit explains it, it takes a snapshot that is right, named "Daily check", and logs what was wrong. The wrong snapshot stays in the history as it was. This also finds a page that an older version deleted beside a newer one, for example during a rolling upgrade of a self-hosted installation.
+  
+  - It runs as the system job `snapshots.check`, every hour at :53, on the admin Worker, self-host, `cloudhal studio`, `cloudhal dev` and `cloudhal mcp`. Each site is checked at most once a day, and only when it has a new snapshot. On D1 a check reads about three rows per node.
+  - On Workers Free, a site of more than 500 nodes, or with more than 20 edits not yet in a snapshot, is compared but not repaired by the check: its next snapshot repairs it. Elsewhere the limits are 20,000 nodes and 500 edits.
+  - `/api/metrics` has `cloudhal_snapshot_checks_total` by outcome.
+  - `createSnapshot` takes `onto`, the snapshot it must land on, and throws `SnapshotMovedError` when that is no longer the newest.
+- 0cb93b7: A snapshot diff names who made each change (RFC-0059 phase E, #945). One snapshot can hold the changes of several people and agents, so `GET /api/sites/:siteId/snapshots/:id/diff/:otherId` and MCP's `diff_snapshots` answer with `authors`, one `{ id, author, others? }` per node:
+  
+  - `author` changed the node last between the two snapshots; `others` is how many other recorded authors changed it before that.
+  - `author: null` means that nobody was recorded, as for snapshots from before this version and imported ones. It never names whoever took the snapshot instead.
+  - `authors` is left out when the second snapshot does not come after the first in the same history (a comparison backwards, as before a rollback), or when more than 2,000 snapshots lie between them.
+  
+  Compare in Studio shows the author of each change. In code, `diffWithAuthors(store, from, to)` from `@cloudhal/core-ts` does the same; `store.diffSnapshots` is unchanged.
+  
+  The opt-in snapshot squash (`Site.history.squash`) never folds a snapshot that holds the changes of several authors or that several runs took part in, so folding does not hide who did what.
+- 0d396f7: A snapshot now lands only while the one it was made from is still the site's newest, so a site's history is one line, also when many agents save at once (RFC-0059, amendment of 2026-12-28, phase B, #942). Before, two snapshots taken at the same moment shared a parent, and one of them could not be rolled back to. History that already forked keeps reading and rolling back as before.
+  
+  - A save that another snapshot overtakes tries again, or answers the snapshot that recorded its change. A tool call over MCP may therefore answer a snapshot another agent took; a node's history names whoever wrote each change. After two seconds of that, the snapshot is written anyway, and the next one puts the history right. `cloudhal_snapshot_contention_total` on `/api/metrics` counts these cases.
+  - New `SiteGraphStore.recordSave(siteId, input)` for the snapshot after an automatic save; `createSnapshot` always writes one of its own. New store option `snapshotWaits` for tests.
+  - Migration `0055_snapshot_recorder`, a table with at most one short-lived row per site. An older version keeps working on the migrated database.
+  - `cloudhal deploy`, and `cloudhal studio` and `cloudhal mcp` when they start, mark their sites as "anything may have changed", because an older version may have written to them.
+
+### Patch Changes
+
+- 8904881: `copySite` no longer lands a snapshot whose body the retention sweep took meanwhile (#876; only with `CLOUDHAL_GC` bodies `on`). It leaves out the bodies the target already holds, and now checks them again after a long upload, before it writes a row. A body swept during the copy, or between its export and its plan (until now a plain "references a missing blob" error), answers `gc_in_progress`; the rerun sends the body.
+- 19e1bb5: Cloudhal now follows D1's current limits (#907): 1,000 queries per Worker invocation on Workers Free, a `batch()` counted as one, and no query result over 50 MB.
+  
+  - **Large sites publish and list again.** Publishing, a first snapshot, and every list of a site's pages, entries or terms read node bodies 500 at a time. They were one query, which D1 ends once its result passes 50 MB (about 1,000 long posts in three locales). A site of up to 500 nodes still takes one query. A commenter's own export reads 1,000 comments at a time.
+  - **`cloudhal blocks rename --remote` no longer runs out of calls on Workers Free.** One request writes at most 80 nodes. The 200 it allowed made about 1,800 calls to D1 and R2, past the 1,000 a Free request has, so a larger rename stopped with an error part-way.
+  - **`cloudhal gc --move-bodies --remote` on Workers Free copies 40 bodies a request instead of 13,** so a pass takes a third of the requests and of the D1 rows read.
+  
+  The Free tick (40 statements, one release), the sweep, the comment export pages and the bulk actions keep their sizes. They bound the CPU time and the rows written, not D1's queries.
+- 7c17561: Dependencies: Tiptap 3.35.3 (an empty numbered list item in an article is now edited as a list instead of being kept as source, and quotes in link titles survive a save) and `@hono/node-server` 2.2.
+- 2fa0865: RFC-0059 3a-E2 (#792): migration `0050_drop_snapshot_blobs` drops the `snapshot_blobs` table and its index. Nothing has written or read the table since 0.18.0 (#769); snapshot buckets (`bucket_blobs`) are the only media root. Site deletion no longer lists it.
+  
+  **Rollback:** once this migration has run, never roll back below 0.18.0. Releases before 0.18.0 write `snapshot_blobs` on every snapshot and release publish, and fail without the table. Rolling back to 0.18.x stays safe.
+- a4b117f: The body sweep (`CLOUDHAL_GC` bodies, still `report` by default) keeps every release item's target and base body until the release is pruned, so a canceled, failed or published release's diff still reads them (#840). An import that runs longer than five minutes checks the bodies it found on the target again before its first write, and answers `gc_in_progress` (409) when the sweep took one meanwhile; running it again writes the body.
+- 3ef174e: The retention sweep's body step reads its live set once a run instead of once per page of listed bodies (#910). A body named after that read is still found by the check inside the statement that marks it for deletion, which reads the whole set again on each page that has a candidate. On D1, an idle run over 4,500 bodies (5 pages) reads 40,706 rows instead of 212,518; with something to collect on every page, 236,038 instead of 399,738. A site with more than 200,000 live bodies is judged page by page, as before.
+- 006d13c: The retention sweep's daily pass no longer reads every snapshot's manifest to check a day's new records (#968). It first reads only the snapshots taken since its last pass, and is done if they hold every new record. On D1, a daily pass on a site of 1,000 nodes with 60 new snapshots reads 42,000 rows instead of 2.0 million at 4,000 snapshots, and 36,000 instead of 509,000 at 1,000. It deletes no more than before. After an import, a squash, or more than a week without a pass, it reads every manifest as it did.
+- a626588: The retention sweep's writer guard ends with the quarantine (#876; only with `CLOUDHAL_GC` bodies `on`). A snapshot, publish, release or import that brought back a just-collected body answered `gc_in_progress` until the next daily pass; it now goes through 15 minutes after the delete. The sweep records the time of the delete itself, not the start of its run.
+- 913bdda: The retention sweep's bucket step no longer reads every snapshot's manifest when there is nothing to check (#904). With no record to verify and no mark left by a squash or an earlier run, it moves its watermark in one statement and is done. On D1, an idle run on a site with 200 snapshots of 1,000 nodes reads 457 rows instead of 102,514.
+- 8c0478d: The snapshot diff names the publisher for their own changes when a publish leaves out nodes held by a scheduled release (#963). It said that nobody was recorded.
+- d8e7faa: `repair_blocks` and `POST /api/sites/:siteId/broken-blocks/repair` always fit the 1,000 calls to D1 and R2 a Workers Free request has (#924). One call writes at most 50 nodes, whatever `limit` asks for. When more need a repair, the answer has a `nextCursor` and the next call goes on from it; what the answer names is written and in its snapshot, and the other nodes are untouched. Before, 200 broken pages made about 1,600 to 2,200 calls and 100 made up to about 1,100, so a large repair could stop with an error part-way, without its snapshot. `limit` still accepts up to 200 nodes to read. Studio's **Repair** goes on by itself.
+- 99e818d: The snapshot squash no longer stops at sessions that may not fold (#973). When a run's first sessions were all named by an approval or a release, every later run tried the same ones again, and nothing behind them was ever folded. This could happen on the Free plan's budget, which has room for about nine sessions a run. A run now goes on after the sessions it has tried. If `history.squash` is changed while a run is at work, the snapshots it had left are judged later under the new setting, instead of being passed over.
+- ba03d93: The first squash of a long history (`Site.history.squash`) reads rows in line with its length, no longer with its square (#969). Each fold looked through every snapshot of the site; it now finds its own by id. On D1, a site of 1,000 nodes with 4,000 snapshots reads 2.1 million rows instead of 5.0 million, and one with 1,000 snapshots 515,000 instead of 696,000. What is folded does not change.
+- Updated dependencies [19e1bb5]
+- Updated dependencies [5b4148c]
+- Updated dependencies [2fa0865]
+- Updated dependencies [49c355e]
+- Updated dependencies [0d396f7]
+  - @cloudhal/schedules@0.19.0
+  - @cloudhal/storage@0.19.0
+  - @cloudhal/core-contracts@0.19.0
+
 ## 0.18.0
 
 ### Minor Changes

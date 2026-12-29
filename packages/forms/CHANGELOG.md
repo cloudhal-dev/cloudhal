@@ -1,5 +1,35 @@
 # @cloudhal/forms
 
+## 0.19.0
+
+### Patch Changes
+
+- b202344: Mail from a sender without a name arrives on Cloudflare again (#957). Email Service refuses an address object that has no name, so reader form posts to a mailbox and newsletter confirmations were never sent there, and Studio's invites and reset links were not when `mail.fromName` was unset. The address is now passed as plain text. Self-host (SMTP) was not affected.
+- Updated dependencies [8904881]
+- Updated dependencies [19e1bb5]
+- Updated dependencies [7c17561]
+- Updated dependencies [5b4148c]
+- Updated dependencies [7c40a2d]
+- Updated dependencies [2fa0865]
+- Updated dependencies [a4b117f]
+- Updated dependencies [3ef174e]
+- Updated dependencies [006d13c]
+- Updated dependencies [a626588]
+- Updated dependencies [913bdda]
+- Updated dependencies [8c0478d]
+- Updated dependencies [49c355e]
+- Updated dependencies [0be1683]
+- Updated dependencies [d8e7faa]
+- Updated dependencies [dbe8295]
+- Updated dependencies [0cb93b7]
+- Updated dependencies [0d396f7]
+- Updated dependencies [99e818d]
+- Updated dependencies [ba03d93]
+  - @cloudhal/core-ts@0.19.0
+  - @cloudhal/comments@0.19.0
+  - @cloudhal/storage@0.19.0
+  - @cloudhal/core-contracts@0.19.0
+
 ## 0.18.0
 
 ### Patch Changes

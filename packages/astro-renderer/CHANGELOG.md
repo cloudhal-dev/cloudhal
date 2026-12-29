@@ -1,5 +1,48 @@
 # @cloudhal/astro-renderer
 
+## 0.19.0
+
+### Minor Changes
+
+- 1596cd5: A project can build its site Worker with `@astrojs/cloudflare` 15 (RFC-0062 phase 2, #916). `cloudhal deploy` writes the `cloudflare.config.ts` that adapter 15 needs, removes it when the build ends, and deploys the result with Wrangler as before, with the same bindings, domains and settings. If the project has a `cloudflare.config.ts` of its own, the deploy stops and leaves the file alone. The peer range of `@cloudhal/astro-renderer` is now `^14.3.0 || ^15.0.0`.
+  
+  Nothing changes on adapter 14, which new projects still get. `cloudhal upgrade` sets the starter's version, so it moves a project that chose 15 back to 14.
+
+### Patch Changes
+
+- f3437bd: Dependencies with security fixes: parse5 8.1.1 (a denial of service through malformed surrogate pairs, high severity) and hono 4.13.26 or later (path confusion in the AWS Lambda adapters, which Cloudhal does not use). Better Auth moves to 1.7.31.
+- 49c355e: Opt-in snapshot squash (RFC-0059 §4.4, #677): `Site.history.squash` (`{ "after": "P30D" }`, off by default) folds the automatic snapshots of an agent's session or run into its last one once they are older than `after`. Folded snapshots keep their header, with `squashedInto`; snapshots that were published, named, or taken by a person, and any an approval or a release names, are never folded. Only a person with `site:settings` can set it: MCP tools, imports and pushes leave a site's own setting alone. The `snapshots.squash` job runs on the admin Worker, on self-host and in `cloudhal studio`. Migration `0053_snapshot_squash`. Snapshots from before this version are never folded, because nothing recorded whether they had been live.
+  
+  A folded snapshot is still listed, with `squashedInto`. Whatever needs its content (publish, diff, refs, a preview link, MCP's `diff_snapshots` and `diff_node`) answers `snapshot_squashed` (409) and names the snapshot it went into. A rollback to one does too, until the call confirms that id: `{ "confirmSquashedInto": "snap_…" }` on `POST …/snapshots/:id/rollback`, or the same input on MCP's `rollback` (refused for a snapshot that was not folded). Exports leave folded snapshots out, in both bundle formats, and keep the parent chain whole.
+- b202344: Mail from a sender without a name arrives on Cloudflare again (#957). Email Service refuses an address object that has no name, so reader form posts to a mailbox and newsletter confirmations were never sent there, and Studio's invites and reset links were not when `mail.fromName` was unset. The address is now passed as plain text. Self-host (SMTP) was not affected.
+- Updated dependencies [8904881]
+- Updated dependencies [19e1bb5]
+- Updated dependencies [7c17561]
+- Updated dependencies [5b4148c]
+- Updated dependencies [7c40a2d]
+- Updated dependencies [2fa0865]
+- Updated dependencies [a4b117f]
+- Updated dependencies [3ef174e]
+- Updated dependencies [006d13c]
+- Updated dependencies [a626588]
+- Updated dependencies [913bdda]
+- Updated dependencies [8c0478d]
+- Updated dependencies [49c355e]
+- Updated dependencies [0be1683]
+- Updated dependencies [b202344]
+- Updated dependencies [d8e7faa]
+- Updated dependencies [dbe8295]
+- Updated dependencies [0cb93b7]
+- Updated dependencies [0d396f7]
+- Updated dependencies [99e818d]
+- Updated dependencies [ba03d93]
+  - @cloudhal/core-ts@0.19.0
+  - @cloudhal/comments@0.19.0
+  - @cloudhal/storage@0.19.0
+  - @cloudhal/core-contracts@0.19.0
+  - @cloudhal/forms@0.19.0
+  - @cloudhal/analytics@0.19.0
+
 ## 0.18.0
 
 ### Minor Changes
