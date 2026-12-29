@@ -17,8 +17,9 @@
  * too, by design: the header stays for it.
  *
  * **What a fold reads** (#969) must not grow with the site's snapshots or the folds before it, or a
- * first squash reads rows that grow with the square of the history. So both statements find their snapshots by id: `+site_id` keeps SQLite off
- * the indexes that start with the site, which walk all of its snapshots. An earlier fold and a
+ * first squash reads rows that grow with the square of the history. So both statements find their
+ * snapshots by id: `+site_id` keeps SQLite off the indexes that start with the site, which walk all
+ * of its snapshots. An earlier fold and a
  * migration are looked up per snapshot in their partial indexes. That lookup may run while the
  * UPDATE writes: the rows it writes name the target alone, which is no member. The ids inside JSON
  * have no index: each fold does read every approval, release and run of the site (17 rows for one of
