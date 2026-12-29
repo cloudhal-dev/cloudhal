@@ -272,11 +272,13 @@ export class SnapshotEngine {
   /** This try's snapshot, ready to land; or the one that holds a save's changes already. */
   async #next(op: Operation): Promise<Draft | SnapshotHeader> {
     // The newest snapshot, and only then the nodes with their marks (see the module comment).
-    const patch = this.#ctx.dirtySet && !op.refs && !op.contention.spent;
+    // A publish leaves out held nodes and needs every body, whoever asks for it.
+    const all = op.refs || op.input.reason === "publish";
+    const patch = this.#ctx.dirtySet && !all && !op.contention.spent;
     const head = await readHead(this.#ctx.sql, op.siteId, { records: op.records, patch });
     const { onto } = op.input;
     if (onto !== undefined && head?.id !== onto) throw new SnapshotMovedError(op.siteId, onto);
-    let why: FullRead = op.refs ? "asked" : "contended";
+    let why: FullRead = all ? "asked" : "contended";
     if (patch) {
       const changed = await readChanged(this.#ctx.sql, op.siteId, head);
       if (typeof changed !== "string") {

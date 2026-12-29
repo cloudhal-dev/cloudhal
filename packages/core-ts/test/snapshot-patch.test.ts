@@ -264,6 +264,10 @@ function patchSuite(label: string, factory: StoreFactory): void {
       expect(
         await how(() => store.createSnapshot(siteId, { actor: person, reason: "publish" })),
       ).toEqual(full("asked"));
+      // Held nodes stay out of a publish, so none is patched, whichever method makes it.
+      const publish = { actor: person, reason: "publish" } as const;
+      await edit((await bySlug("second")).id, "Published");
+      expect(await how(() => store.recordOwn(siteId, publish))).toEqual(full("asked"));
       await edit((await bySlug("second")).id, "Two");
       expect(await how(() => over(sql, false).recordSave(siteId, save))).toEqual([]);
     });

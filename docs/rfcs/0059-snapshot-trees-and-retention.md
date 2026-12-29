@@ -802,7 +802,7 @@ A check writes 3 rows, a repair 11 to 13. A run with no site due reads 4 rows.
 
 | Name | When |
 |---|---|
-| `asked` | `createSnapshot`: a person's snapshot, a publish, a rollback, operations, the daily check's repair |
+| `asked` | `createSnapshot`: a person's snapshot, a rollback, operations, the daily check's repair; and a publish through any method, because held nodes stay out of it |
 | `head` | no snapshot yet, or `working` is not 1: a release, a publish with held nodes, an unguarded save, an older build's snapshot |
 | `whole_site` | a `'*'` stands |
 | `too_many` | more than 500 marks and unstamped rows together; their bodies are then not read |
