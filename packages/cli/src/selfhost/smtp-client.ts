@@ -39,7 +39,8 @@ export interface MailAttachment {
 /** The structured message of the `send_email` binding (`@cloudhal/cloudflare`'s `mail.ts`). */
 export interface StructuredMail {
   to: string;
-  from: { email: string; name?: string };
+  /** A plain address (a sender without a name, #957), or `{ email, name? }`. */
+  from: string | { email: string; name?: string };
   subject: string;
   text: string;
   html?: string;
@@ -285,6 +286,9 @@ function replyToHeader(replyTo: StructuredMail["replyTo"]): string[] {
   return [`Reply-To: ${fromHeader(r.email, r.name)}`];
 }
 
+const senderOf = (from: StructuredMail["from"]) =>
+  typeof from === "string" ? { email: from, name: undefined } : from;
+
 /**
  * The RFC 5322 message, CRLF line ends, before dot-stuffing. With attachments it is
  * `multipart/mixed`: the body first (text, or `multipart/alternative`), then each file in base64.
@@ -293,8 +297,9 @@ export function buildMessage(
   mail: StructuredMail,
   opts: { messageId: string; date: Date; boundary: string },
 ): string {
+  const from = senderOf(mail.from);
   const head = [
-    `From: ${fromHeader(mail.from.email, mail.from.name)}`,
+    `From: ${fromHeader(from.email, from.name)}`,
     `To: <${mail.to}>`,
     ...replyToHeader(mail.replyTo),
     `Subject: ${encodeHeader(mail.subject)}`,
@@ -472,7 +477,7 @@ async function transaction(
       } else
         throw new SmtpError("E_SMTP_AUTH", "the server offers neither AUTH PLAIN nor LOGIN", false);
     }
-    await c.send(`MAIL FROM:<${mail.from.email}>`);
+    await c.send(`MAIL FROM:<${senderOf(mail.from).email}>`);
     await c.expect("MAIL FROM", [250]);
     await c.send(`RCPT TO:<${mail.to}>`);
     await c.expect("RCPT TO", [250, 251]);
@@ -513,9 +518,10 @@ export async function sendMail(
   const target = parseSmtpUrl(opts.url);
   if (!plainAddress(mail?.to))
     throw new SmtpError("E_SMTP_ADDRESS", "the recipient is not a plain address", false);
-  if (!plainAddress(mail.from?.email) || mail.from.email.toLowerCase() !== opts.from.toLowerCase())
+  const from = senderOf(mail.from)?.email;
+  if (!plainAddress(from) || from.toLowerCase() !== opts.from.toLowerCase())
     throw new SmtpError("E_SMTP_SENDER", "only CLOUDHAL_MAIL_FROM may send", false);
-  const domain = mail.from.email.slice(mail.from.email.indexOf("@") + 1);
+  const domain = from.slice(from.indexOf("@") + 1);
   const messageId = `<${crypto.randomUUID()}@${domain}>`;
   const data = buildMessage(
     { ...mail, subject: mail.subject ?? "", text: mail.text ?? "" },

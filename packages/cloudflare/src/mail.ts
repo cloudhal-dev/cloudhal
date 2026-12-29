@@ -10,7 +10,8 @@ import { isMailAddress, MailError, type MailMessage, type MailSender } from "@cl
 export interface SendEmailBinding {
   send(message: {
     to: string;
-    from: { email: string; name?: string };
+    /** A plain address, or one with a name: Email Service refuses an object without it (#957). */
+    from: string | { email: string; name: string };
     subject: string;
     text: string;
     html?: string;
@@ -38,10 +39,8 @@ export function cloudflareEmailSender(
   binding: SendEmailBinding,
   from: { email: string; name?: string },
 ): MailSender {
-  const sender = {
-    email: from.email,
-    ...(from.name && oneLine(from.name) ? { name: oneLine(from.name) } : {}),
-  };
+  const name = oneLine(from.name ?? "");
+  const sender = name ? { email: from.email, name } : from.email;
   return {
     id: "cloudflare-email",
     async send(message: MailMessage) {

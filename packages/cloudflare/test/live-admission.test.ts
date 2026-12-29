@@ -110,7 +110,11 @@ describe("the signed actor header", () => {
     expect((await send(await header(NAME, Date.now() - 1))).status).toBe(401);
     // A header that was signed but tampered with.
     const good = await header(NAME, Date.now() + 60_000);
-    expect((await send(`${good.slice(0, -2)}AA`)).status).toBe(401);
+    // (always another character: a fixed ending would now and then be the signature's own)
+    const at = good.length - 10;
+    const other = good[at] === "A" ? "B" : "A";
+    const forged = `${good.slice(0, at)}${other}${good.slice(at + 1)}`;
+    expect((await send(forged)).status).toBe(401);
     expect((await send(good)).status).toBe(101);
     // A lobby takes only its own key's headers too.
     const { lns } = setup();

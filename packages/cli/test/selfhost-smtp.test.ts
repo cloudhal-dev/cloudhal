@@ -271,11 +271,22 @@ describe("SMTP sending", () => {
     ).rejects.toMatchObject({ code: "E_SMTP_TIMEOUT" });
   });
 
+  it("takes a sender without a name as a plain address (#957)", async () => {
+    const { connect, seen } = server();
+    const { messageId } = await sendMail({ ...MAIL, from: "cloudhal@example.com" }, opts(connect));
+    expect(messageId).toMatch(/@example\.com>$/);
+    expect(seen.commands).toContain("MAIL FROM:<cloudhal@example.com>");
+    const at = { messageId, date: new Date(0), boundary: "B" };
+    const plain = buildMessage({ ...MAIL, from: "cloudhal@example.com" }, at);
+    expect(plain).toBe(buildMessage({ ...MAIL, from: { email: "cloudhal@example.com" } }, at));
+  });
+
   it("sends only from CLOUDHAL_MAIL_FROM, to a plain address", async () => {
     const { connect, seen } = server();
-    await expect(
-      sendMail({ ...MAIL, from: { email: "ceo@example.com" } }, opts(connect)),
-    ).rejects.toMatchObject({ code: "E_SMTP_SENDER" });
+    for (const from of [{ email: "ceo@example.com" }, "ceo@example.com", ""])
+      await expect(sendMail({ ...MAIL, from }, opts(connect))).rejects.toMatchObject({
+        code: "E_SMTP_SENDER",
+      });
     await expect(
       sendMail({ ...MAIL, to: "a@example.org>\r\nRCPT TO:<b@example.org" }, opts(connect)),
     ).rejects.toMatchObject({ code: "E_SMTP_ADDRESS" });
