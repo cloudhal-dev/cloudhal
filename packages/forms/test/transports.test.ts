@@ -76,7 +76,8 @@ describe("mailTransport (#513)", () => {
     expect(sent).toHaveLength(0);
     await send(plain, new AbortController().signal);
     expect(sent[0]).not.toHaveProperty("replyTo");
-    expect(sent[0]?.from).toEqual({ email: "f@example.org" });
+    // #957: an address object without a name is a `TypeError` in production
+    expect(sent[0]?.from).toBe("f@example.org");
   });
 
   it("keeps an X- name as it is and encodes a large document in chunks", () => {

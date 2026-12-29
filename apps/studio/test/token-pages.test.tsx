@@ -137,7 +137,9 @@ describe("/invite (RFC-0005 §7.3–7.4)", { timeout: 45_000 }, () => {
     fireEvent.change(within(form).getByLabelText("Password"), { target: { value: "oldpassword" } });
     fireEvent.click(screen.getByRole("button", { name: "Accept invite" }));
     expect(
-      await screen.findByText("That password isn't right for this account"),
+      await screen.findByText(
+        "That password doesn't work for this account. If you no longer have one, ask an Administrator for a new invite.",
+      ),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Accept invite" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/sites" }));

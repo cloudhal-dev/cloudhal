@@ -48,12 +48,14 @@ export function serviceTransport(
  * (https://developers.cloudflare.com/email-service/api/send-emails/workers-api/): `replyTo` in
  * camel case; an attachment's `content` a base64 string (or bytes), its MIME `type` and its
  * `disposition`; custom headers only from Email Service's allowlist or named `X-…`, else the whole
- * send is refused (`E_HEADER_NOT_ALLOWED`). The self-host SMTP sender takes the same message.
+ * send is refused (`E_HEADER_NOT_ALLOWED`). `from` is a plain address, or an object with a name: one
+ * without a name is a `TypeError` in production, whatever those docs say (#957). The self-host SMTP
+ * sender takes the same message.
  */
 export interface FormMailBinding {
   send(message: {
     to: string;
-    from: { email: string; name?: string };
+    from: string | { email: string; name: string };
     subject: string;
     text: string;
     replyTo?: string;
@@ -101,7 +103,7 @@ export function mailTransport(
       signal.throwIfAborted();
       await binding.send({
         to,
-        from: { email: from.email, ...(from.name ? { name: from.name } : {}) },
+        from: from.name ? { email: from.email, name: from.name } : from.email,
         subject: mail.subject,
         text: mail.text,
         ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),

@@ -183,7 +183,7 @@ export function PasskeysSection() {
 }
 
 function PasskeysCard() {
-  const t = useT("passkeys");
+  const t = useT("passkeys", "passwordless");
   const qc = useQueryClient();
   const toast = useToast();
   const passkeys = useAccountPasskeys(true);
@@ -211,7 +211,11 @@ function PasskeysCard() {
     <SettingsSection
       id="passkeys"
       title={t("passkeys.section.title")}
-      description={t("passkeys.section.description")}
+      description={
+        passkeys.data?.password === false
+          ? t("passwordless.account.passkeys")
+          : t("passkeys.section.description")
+      }
       flush
       aside={
         passkeys.data && (

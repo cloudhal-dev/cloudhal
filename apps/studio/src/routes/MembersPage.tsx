@@ -2,6 +2,7 @@ import {
   Badge,
   Banner,
   Button,
+  cn,
   DropdownMenu,
   Empty,
   LayerCard,
@@ -45,15 +46,16 @@ import {
   MemberIdentity,
   RemoveMemberDialog,
   ResetLinkDialog,
-  TransferOwnershipDialog,
 } from "../components/MemberDialogs.tsx";
 import { hasPasskeys, RemoveMemberPasskeysDialog } from "../components/MemberPasskeys.tsx";
 import { MemberSitesDialog } from "../components/MemberSitesDialog.tsx";
+import { PasswordlessMarks, PasswordlessWarning } from "../components/PasswordlessMembers.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
 import { RoleBadge, RoleList } from "../components/Roles.tsx";
 import { isSiteRole, useSites } from "../components/SiteAccessField.tsx";
 import { TableSkeleton } from "../components/TableSkeleton.tsx";
 import { useToast } from "../components/Toast.ts";
+import { TransferOwnershipDialog } from "../components/TransferOwnershipDialog.tsx";
 import {
   useCan,
   useGate,
@@ -66,7 +68,14 @@ import { useNow } from "../components/useNow.ts";
 import { type Fold, usePaging } from "../components/usePaging.ts";
 import { useI18n, useT } from "../i18n/index.tsx";
 import { absoluteTime } from "../lib/activity.ts";
-import { type AgentKeySummary, api, type Invite, isNotEnabled, type Member } from "../lib/api.ts";
+import {
+  type AgentKeySummary,
+  api,
+  type Invite,
+  isNotEnabled,
+  type Member,
+  type Role,
+} from "../lib/api.ts";
 import { formatDuration } from "../lib/elevation.ts";
 import {
   expiresIn,
@@ -459,6 +468,30 @@ function HowInvitesWork() {
   );
 }
 
+/** Beside the members: what each role may do, and how invites work. */
+function TeamAside({
+  roles,
+  current,
+}: {
+  roles: readonly Role[];
+  current: Role | null | undefined;
+}) {
+  const t = useT();
+  return (
+    <>
+      <SectionCard
+        title={t("members.roles.title")}
+        icon={<ShieldCheck size={16} />}
+        description={t("members.roles.description")}
+        flush
+      >
+        <RoleList roles={roles} current={current ?? undefined} />
+      </SectionCard>
+      <HowInvitesWork />
+    </>
+  );
+}
+
 /**
  * Account surface › Settings › Team (DESIGN.md §2q, RFC-0005 §10.3): who works on this deployment
  * and as what. List template — members table (initials, name, email for Administrators, role,
@@ -504,7 +537,15 @@ function MemberTableRow({
       <Table.Cell>
         <div className="grid min-w-0 gap-1.5 sm:min-w-56">
           <MemberIdentity member={m} you={you} />
-          <span className="ps-11 sm:hidden">{role}</span>
+          <span
+            className={cn(
+              "flex flex-wrap items-center gap-1.5 ps-11",
+              !m.passwordless && "sm:hidden",
+            )}
+          >
+            <span className="sm:hidden">{role}</span>
+            <PasswordlessMarks member={m} />
+          </span>
         </div>
       </Table.Cell>
       <Table.Cell className="hidden whitespace-nowrap sm:table-cell">{role}</Table.Cell>
@@ -603,21 +644,7 @@ export function MembersPage() {
           {t("members.invite")}
         </Button>
       }
-      aside={
-        view === "members" ? (
-          <>
-            <SectionCard
-              title={t("members.roles.title")}
-              icon={<ShieldCheck size={16} />}
-              description={t("members.roles.description")}
-              flush
-            >
-              <RoleList roles={rules.names} current={me?.role ?? undefined} />
-            </SectionCard>
-            <HowInvitesWork />
-          </>
-        ) : undefined
-      }
+      aside={view === "members" ? <TeamAside roles={rules.names} current={me?.role} /> : undefined}
     >
       {notEnabled ? (
         <Banner
@@ -644,6 +671,7 @@ export function MembersPage() {
             onRetry={() => members.refetch()}
             retrying={members.isFetching}
           />
+          <PasswordlessWarning members={sorted} />
           <ListToolbar
             search={paging.search}
             onSearch={paging.setSearch}

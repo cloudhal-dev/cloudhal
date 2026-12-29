@@ -29,12 +29,11 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { PasswordSection } from "../components/AccountPassword.tsx";
 import { ConfirmDialog } from "../components/ConfirmDialog.tsx";
 import { Crumbs } from "../components/Crumbs.tsx";
 import { ErrorBanner } from "../components/ErrorBanner.tsx";
-import { FreshSignInBanner } from "../components/FreshSignInBanner.tsx";
 import { NotificationSettings } from "../components/NotificationSettings.tsx";
-import { PasskeyPassword } from "../components/PasskeyPassword.tsx";
 import { PasskeysSection, useAccountSections } from "../components/PasskeysSection.tsx";
 import { PasswordField } from "../components/PasswordField.tsx";
 import { RelativeTime } from "../components/RelativeTime.tsx";
@@ -224,155 +223,6 @@ function ProfileSection({ me, pending }: { me: CurrentUser | null | undefined; p
           </dl>
         </>
       )}
-    </SettingsSection>
-  );
-}
-
-const EMPTY_PASSWORDS: PasswordChange = { current: "", next: "", confirm: "" };
-const FRESH = "fresh_sign_in_required";
-
-function passwordMessages(t: TFunction, errors: PasswordErrors) {
-  const map: Record<string, MessageKey> = {
-    "current:required": "account.password.errors.currentRequired",
-    "current:wrong": "account.password.errors.currentWrong",
-    "next:required": "account.password.errors.newRequired",
-    "next:tooShort": "account.password.errors.tooShort",
-    "next:tooLong": "account.password.errors.tooLong",
-    "next:same": "account.password.errors.same",
-    "confirm:required": "account.password.errors.confirmRequired",
-    "confirm:mismatch": "account.password.errors.mismatch",
-  };
-  const message = (field: keyof PasswordErrors) => {
-    const code = errors[field];
-    const key = code ? map[`${field}:${code}`] : undefined;
-    return key ? t(key, { min: PASSWORD_MIN, max: PASSWORD_MAX }) : undefined;
-  };
-  return { current: message("current"), next: message("next"), confirm: message("confirm") };
-}
-
-function PasswordSection() {
-  const t = useT();
-  const qc = useQueryClient();
-  const toast = useToast();
-  const [values, setValues] = useState<PasswordChange>(EMPTY_PASSWORDS);
-  const [signOutOthers, setSignOutOthers] = useState(true);
-  const [attempted, setAttempted] = useState(false);
-  const [serverErrors, setServerErrors] = useState<PasswordErrors>({});
-  const change = useMutation({
-    mutationFn: () =>
-      account.changePassword({
-        currentPassword: values.current,
-        newPassword: values.next,
-        revokeOtherSessions: signOutOthers,
-      }),
-    onSuccess: async () => {
-      setValues(EMPTY_PASSWORDS);
-      setAttempted(false);
-      await qc.invalidateQueries({ queryKey: ["auth-sessions"] });
-      toast.success(
-        t("account.password.changed"),
-        signOutOthers ? t("account.password.changedOthers") : undefined,
-      );
-    },
-    onError: (e) => {
-      const fields = passwordServerError(e instanceof AuthRequestError ? e.code : undefined);
-      if (fields) setServerErrors(fields);
-    },
-  });
-  const local = attempted ? validatePasswordChange(values) : {};
-  const messages = passwordMessages(t, { ...local, ...serverErrors });
-  const set = (field: keyof PasswordChange) => (value: string) => {
-    setValues((v) => ({ ...v, [field]: value }));
-    setServerErrors((e) => ({ ...e, [field]: undefined }));
-  };
-  const submit = () => {
-    setAttempted(true);
-    setServerErrors({});
-    if (hasErrors(validatePasswordChange(values)) || change.isPending) return;
-    change.mutate();
-  };
-  // RFC-0060 §8: a password change needs a sign-in from the last 15 minutes.
-  const fresh = change.error instanceof AuthRequestError && change.error.code === FRESH;
-  const unmapped =
-    change.error &&
-    !passwordServerError(change.error instanceof AuthRequestError ? change.error.code : undefined);
-
-  return (
-    <SettingsSection
-      id="password"
-      title={t("account.sections.password")}
-      description={t("account.password.description")}
-      footer={
-        <Button variant="primary" onClick={submit} loading={change.isPending}>
-          {t("account.password.submit")}
-        </Button>
-      }
-    >
-      {/* No form element: Kumo's Checkbox is a button and would submit it (DESIGN.md §7). */}
-      {fresh && (
-        <FreshSignInBanner
-          section="password"
-          title={t("account.password.freshTitle")}
-          description={t("account.password.freshDescription")}
-          action={t("stepUp.signInAgain")}
-          onConfirmed={() => change.mutate()}
-        />
-      )}
-      {unmapped && !fresh && (
-        <Banner
-          variant="error"
-          size="sm"
-          icon={<WarningCircle weight="fill" />}
-          title={t("account.password.failed")}
-          description={apiErrorText(t, change.error)}
-        />
-      )}
-      {/* One grid for all three fields, so every input has the same width and the pair aligns. */}
-      <div className="@container">
-        <div className="grid items-start gap-5 @lg:grid-cols-2">
-          <PasswordField
-            label={t("account.password.current")}
-            value={values.current}
-            onValueChange={set("current")}
-            error={messages.current}
-            autoComplete="current-password"
-            onEnter={submit}
-          />
-          <div className="@lg:col-start-1">
-            <PasswordField
-              label={t("account.password.new")}
-              description={t("account.password.newHint", { min: PASSWORD_MIN })}
-              value={values.next}
-              onValueChange={set("next")}
-              error={messages.next}
-              autoComplete="new-password"
-              onEnter={submit}
-            />
-          </div>
-          <PasswordField
-            label={t("account.password.confirm")}
-            description={t("account.password.confirmHint")}
-            value={values.confirm}
-            onValueChange={set("confirm")}
-            error={messages.confirm}
-            autoComplete="new-password"
-            onEnter={submit}
-          />
-        </div>
-      </div>
-      <div className="grid gap-1">
-        <Checkbox
-          checked={signOutOthers}
-          onCheckedChange={(on) => setSignOutOthers(on === true)}
-          label={t("account.password.signOutOthers")}
-        />
-        <span className="ps-6">
-          <Text variant="secondary" size="sm">
-            {t("account.password.signOutOthersHint")}
-          </Text>
-        </span>
-      </div>
-      <PasskeyPassword />
     </SettingsSection>
   );
 }

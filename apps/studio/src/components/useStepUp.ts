@@ -3,12 +3,20 @@
  * offered where the server has passkeys, the browser has WebAuthn and the person holds at least
  * one. A confirmation refreshes the session's queries, then calls `onConfirmed` (the retry).
  */
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "../i18n/index.tsx";
 import { apiErrorText } from "../lib/api-errors.ts";
 import { canCreatePasskeys, passkeyProblem } from "../lib/passkeys.ts";
 import { confirmWithPasskey } from "../lib/step-up.ts";
-import { useAccountPasskeys, usePasskeysOn } from "./usePasskeys.ts";
+import { PASSKEYS_KEY, useAccountPasskeys, usePasskeysOn } from "./usePasskeys.ts";
+
+/** After a confirmation: a new session, and a passkey that was used just now. */
+export const refreshSignIn = (qc: QueryClient) =>
+  Promise.all(
+    [["auth-session"], ["auth-sessions"], ["me"], PASSKEYS_KEY].map((queryKey) =>
+      qc.invalidateQueries({ queryKey }),
+    ),
+  );
 
 /** `enabled`: whether to ask the server now (the dialog asks only once it opens). */
 export function useStepUp(options: { enabled: boolean; onConfirmed?: (() => void) | undefined }) {
@@ -20,11 +28,7 @@ export function useStepUp(options: { enabled: boolean; onConfirmed?: (() => void
     mutationFn: () => confirmWithPasskey(),
     onSuccess: async (outcome) => {
       if (outcome === "reloaded") return;
-      await Promise.all(
-        [["auth-session"], ["auth-sessions"], ["me"]].map((queryKey) =>
-          qc.invalidateQueries({ queryKey }),
-        ),
-      );
+      await refreshSignIn(qc);
       options.onConfirmed?.();
     },
   });

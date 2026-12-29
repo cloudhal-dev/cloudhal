@@ -39,6 +39,18 @@ describe("cloudflareEmailSender", () => {
     ]);
   });
 
+  it("sends from a plain address without a name: Email Service refuses `{ email }` (#957)", async () => {
+    for (const name of [undefined, "", " \r\n "]) {
+      const { b, sent } = binding();
+      const mail = cloudflareEmailSender(b, {
+        email: "studio@example.com",
+        ...(name === undefined ? {} : { name }),
+      });
+      await mail.send({ to: "a@example.org", subject: "s", text: "t" });
+      expect(sent[0]?.from).toBe("studio@example.com");
+    }
+  });
+
   it("turns the binding's errors into MailErrors with the service's code", async () => {
     const limited = cloudflareEmailSender(
       binding({ code: "E_RATE_LIMIT_EXCEEDED", message: "slow down" }).b,

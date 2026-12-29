@@ -108,7 +108,9 @@ The admin Worker takes its public origin from each request: Better Auth's base U
 
 Studio passkeys (RFC-0060) belong to one host. With a custom Studio domain, `cloudhal deploy` sets `CLOUDHAL_STUDIO_ORIGIN` to it, and `workers.dev` then offers no passkeys; with `CLOUDHAL_BASE_URL`, they belong to that origin. `CLOUDHAL_PASSKEYS=off` turns them off; members sign in with their passwords as before.
 
-A member may turn their password off and sign in with passkeys only. Turning passkeys off, or moving Studio to another host, locks those members out, and nothing on the server can prevent it. Send them password reset links first (Studio, Members). `cloudhal doctor --remote` says how many there are, `cloudhal deploy` warns when it is about to change Studio's host, and Studio reports them to Administrators. Only mail or another Administrator (`cloudhal owner transfer`) can let an Owner without a password back in, so keep one of the two.
+A member may turn their password off (Studio, Account, **Turn password off…**) and sign in with passkeys only. They need two passkeys that work on this Studio, or one that is synced. If they lose them, they get back in with a password reset link: by email, or from an Administrator, who finds it under Team, in the menu beside the name. To answer a lost or stolen device, choose **Remove passkeys…** in the same menu; for a member without a password, Studio also creates the reset link and shows it once.
+
+Turning passkeys off, or moving Studio to another host, locks those members out, and nothing on the server can prevent it. Send them password reset links first (Studio, Team). `cloudhal doctor --remote` says how many there are, `cloudhal deploy` warns when it is about to change Studio's host, and Studio reports them to Administrators. Only mail or another Administrator (`cloudhal owner transfer`) can let an Owner without a password back in, so keep one of the two.
 
 ### What a client can and cannot do
 

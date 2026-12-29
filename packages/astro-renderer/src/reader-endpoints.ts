@@ -94,7 +94,7 @@ function confirmMailer(env: ReaderEnv): SiteFormsOptions["confirmMail"] {
   return async (m) => {
     await binding.send({
       to: m.to,
-      from: { email: from },
+      from, // never `{ email }` without a name: Email Service refuses it (#957)
       subject: m.subject,
       text: m.text,
       // RFC 3834: auto-responders must not answer.
