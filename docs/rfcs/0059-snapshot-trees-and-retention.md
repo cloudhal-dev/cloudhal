@@ -871,6 +871,7 @@ With 20 agents on one site of 1,000 nodes and 10 ms added per call (one run of t
 - `others` is how many other recorded authors changed it in between. It is left out when there were none. It can be too low, never too high: a snapshot keeps one row per node, so of two writers before one snapshot only the last is known.
 - `author: null` means not recorded. That is `sys_unknownwriter`. It is also a row that names the snapshot's own taker, where nothing shows that the taker wrote it: in a snapshot with `working` NULL that was live or whose `published` is NULL (an older build, an import, a release).
 - When such a snapshot brings an earlier version back, the recorded author of that same version is named.
+- A publish with held nodes and an unguarded save write `working = 0` ([#963](https://github.com/cloudhal-dev/cloudhal/issues/963)): no copy of the working copy, but their rows name authors from the marks, so the diff believes them. Older builds ask only for 1. The ones written before that stay NULL.
 - `authors` is left out as a whole when `:a` is not an ancestor of `:b`, as before a rollback: nobody made those changes in that direction. It is also left out above 2,000 snapshots between the two.
 
 It reads about two rows for each snapshot in between, plus their history rows, in two statements more than the diff alone.
@@ -881,5 +882,4 @@ It reads about two rows for each snapshot in between, plus their history rows, i
 
 **Left open:**
 
-- A publish with held nodes also leaves `working` NULL, and it was live. The publisher's own changes in it therefore say "not recorded", although marks named the author; other people's are named. An unguarded save has the same gap once it goes live. Telling these from an older build's snapshots needs a value of its own in that column.
-- Snapshots from before 0054, and copies from an import, say "not recorded" for the same reason.
+- Snapshots from before 0054, and copies from an import, say "not recorded".

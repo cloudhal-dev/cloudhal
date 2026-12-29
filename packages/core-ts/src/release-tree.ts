@@ -64,7 +64,7 @@ export async function releaseSnapshotStatements(
   return [
     // No head guard, which could starve a release on a busy site: the statement reads its parent
     // (RFC-0059, amendment A5). A release is not the working copy, so it drops no marks either.
-    afterNewest(snapshot, tree, { published: 1, where: guard }),
+    afterNewest(snapshot, tree, { published: 1, working: null, where: guard }),
     // RFC-0059 §4.2: the new records' `bucket_blobs` rows, then the records, marked recorded.
     ...bucketBlobStatements(snapshot.siteId, media?.rows ?? [], guard),
     ...(tree

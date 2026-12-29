@@ -63,7 +63,13 @@ const TIME_AFTER = `CASE WHEN h.created_at IS NULL OR h.created_at < n.now THEN 
     WHEN ${plus("+1 seconds")} > h.created_at THEN ${plus("+1 seconds")}
     ELSE ${plus("+1 day")} END`;
 
-/** The row, only while `head` is still the newest; `working` for a copy of the whole working copy. */
+/**
+ * The row, only while `head` is still the newest. `snapshots.working` is 1 for a copy of the whole
+ * working copy (`working`), and 0 for one that is not, but whose `node_history` rows name each
+ * change's author from the marks: a publish with held nodes, or a save that landed without the
+ * condition (#963). NULL is any other: a release, an import, an older build. Whoever asks for the
+ * working copy asks for 1; only `diff-authors.ts` tells 0 from NULL.
+ */
 export function onHead(
   snapshot: Written,
   tree: BuiltTree | undefined,
@@ -81,7 +87,7 @@ WHERE (SELECT id FROM snapshots WHERE site_id = ? ${NEWEST}) IS ?`,
       snapshotBody(snapshot, tree),
       snapshot.createdAt,
       ...treeParams(tree),
-      working ? 1 : null,
+      working ? 1 : 0,
       snapshot.siteId,
       head?.id ?? null,
     ],
@@ -95,14 +101,14 @@ WHERE (SELECT id FROM snapshots WHERE site_id = ? ${NEWEST}) IS ?`,
 export function afterNewest(
   snapshot: Written,
   tree: BuiltTree | undefined,
-  o: { readonly published: 0 | 1; readonly where: SqlStatement },
+  o: { readonly published: 0 | 1; readonly working: 0 | null; readonly where: SqlStatement },
 ): SqlStatement {
   return {
     sql: `INSERT INTO snapshots (${COLUMNS})
 SELECT ?, ?, p.id, ?,
   CASE WHEN p.id IS NULL THEN json_remove(p.body, '$.parentId')
     ELSE json_set(p.body, '$.parentId', p.id, '$.createdAt', p.at) END,
-  p.at, ?, ?, ?, ?, ${o.published}, NULL
+  p.at, ?, ?, ?, ?, ${o.published}, ${o.working ?? "NULL"}
 FROM (SELECT h.id AS id, n.body AS body, ${TIME_AFTER} AS at
   FROM (SELECT ? AS now, ? AS body) AS n
   LEFT JOIN (SELECT id, created_at FROM snapshots WHERE site_id = ? ${NEWEST}) AS h) AS p
