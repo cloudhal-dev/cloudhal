@@ -94,6 +94,13 @@ export interface SiteGraphStoreOptions {
    * (RFC-0059 A3). Without it a write names its `writer`, and one without either names nobody.
    */
   readonly actor?: Actor | undefined;
+  /**
+   * RFC-0059's amendment, A2 (#944): snapshots whose caller does not ask for the refs
+   * (`recordSave`, `recordOwn`) are made from the nodes marked since the newest one, and read the
+   * whole site only when that is in doubt. Experimental, default off; deployments set it with
+   * `CLOUDHAL_DIRTY_SET=on` (`dirtySetFrom`). Safe to turn on and off at any time.
+   */
+  readonly dirtySet?: boolean | undefined;
   /** The clock, timer and dice of a snapshot that waits for its turn (RFC-0059 A4); for tests. */
   readonly snapshotWaits?: SnapshotWaits | undefined;
 }

@@ -84,7 +84,7 @@ export interface NodeHistoryOptions {
 
 /** The statements that record `snapshot`'s diff against its parent; none when nothing changed. */
 export function nodeHistoryStatements(
-  snapshot: SnapshotV1,
+  snapshot: Omit<SnapshotV1, "nodes">,
   diff: SnapshotDiff,
   { guard, authors, rowTime }: NodeHistoryOptions = {},
 ): SqlStatement[] {

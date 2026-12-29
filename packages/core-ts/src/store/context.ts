@@ -45,6 +45,8 @@ export interface StoreContext {
   readonly newId: (prefix: string) => string;
   /** How a snapshot waits after another one landed first (RFC-0059 A4). */
   readonly waits: SnapshotWaits;
+  /** Snapshots are made from the marked nodes (`CLOUDHAL_DIRTY_SET`, RFC-0059 A2, #944). */
+  readonly dirtySet: boolean;
   readonly tax: TaxonomyEngine;
   readonly assets: AssetEngine;
   readonly revOf: (id: string) => Promise<number | undefined>;

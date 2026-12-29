@@ -46,6 +46,11 @@ export async function storedTree(sql: SqlDriver, id: string): Promise<StoredTree
     : { kind: "tree", siteId: row.site_id, manifest: parseManifest(row.tree) };
 }
 
+/** A record a tree names is not there. */
+export class MissingRecordError extends Error {
+  override readonly name = "MissingRecordError";
+}
+
 async function readRecords(
   sql: SqlDriver,
   siteId: string,
@@ -65,7 +70,8 @@ async function readRecords(
     for (const r of rows) out.set(r.hash, JSON.parse(r.body) as TreeRecord);
   });
   for (const hash of unique)
-    if (!out.has(hash)) throw new Error(`snapshot tree record ${hash} of ${siteId} is missing`);
+    if (!out.has(hash))
+      throw new MissingRecordError(`snapshot tree record ${hash} of ${siteId} is missing`);
   return out;
 }
 
@@ -217,8 +223,14 @@ export function treeParams(built: BuiltTree | undefined): (string | number | nul
  * `nodes`, which the tree holds); without one (a parent written before trees), the whole v1
  * snapshot, as rows have always been written.
  */
-export function snapshotBody(snapshot: SnapshotV1, built: BuiltTree | undefined): string {
-  if (!built) return canonicalJson(snapshot);
+export function snapshotBody(
+  snapshot: Omit<SnapshotV1, "nodes"> & Partial<Pick<SnapshotV1, "nodes">>,
+  built: BuiltTree | undefined,
+): string {
+  if (!built) {
+    if (!snapshot.nodes) throw new Error(`snapshot ${snapshot.id} has neither a tree nor its refs`);
+    return canonicalJson(snapshot);
+  }
   const { nodes: _, ...header } = snapshot;
   return canonicalJson(header);
 }

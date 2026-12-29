@@ -36,8 +36,11 @@ import type { Row } from "../node-sql.ts";
  */
 export type RefRow = Pick<Row, "id" | "kind" | "rev" | "hash"> & {
   readonly blob: string | null;
-  /** 1 when an older build wrote over a stamped version (`nodes.marked`, RFC-0059 A7). */
-  readonly stale: number | null;
+  /**
+   * 1 when an older build wrote over a stamped version (`nodes.marked`, RFC-0059 A7). With the
+   * dirty set on, 2 when the row never had a stamp.
+   */
+  readonly stale: 1 | 2 | null;
 };
 
 /**
@@ -45,10 +48,13 @@ export type RefRow = Pick<Row, "id" | "kind" | "rev" | "hash"> & {
  * branches in order, so only asset bodies are parsed, and only valid ones (a bare `json_extract`
  * fails the whole read with "malformed JSON").
  */
-const BLOB = `CASE WHEN kind <> 'asset' OR NOT json_valid(body) THEN NULL
+export const BLOB = `CASE WHEN kind <> 'asset' OR NOT json_valid(body) THEN NULL
   WHEN json_extract(body, '$.storage.kind') = 'blob' THEN key END AS blob`;
 
 const STALE = "CASE WHEN marked IS NOT NULL AND marked IS NOT hash THEN 1 END AS stale";
+/** {@link STALE} with the rows that never had a stamp (#944). */
+const UNSTAMPED =
+  "CASE WHEN marked IS NOT hash THEN CASE WHEN marked IS NULL THEN 2 ELSE 1 END END AS stale";
 
 /** One mark of the site: the version of a node someone wrote, and who (`node-marks.ts`). */
 export interface MarkRow {
@@ -109,10 +115,13 @@ const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id 
 async function readWithMarks<T extends RefRow & Record<string, unknown>>(
   sql: SqlDriver,
   siteId: string,
-  o: { readonly bodies: Map<string, BodyRow> } | { readonly every: true; readonly limit?: number },
+  o: { readonly unstamped: boolean | undefined } & (
+    | { readonly bodies: Map<string, BodyRow> }
+    | { readonly every: true; readonly limit?: number }
+  ),
 ): Promise<{ rows: T[]; marks: MarkRow[] }> {
   const every = "every" in o;
-  const nodes = `SELECT id, kind, rev, hash, ${every ? "body" : "NULL AS body"}, ${BLOB}, ${STALE}, NULL AS actor, NULL AS at FROM nodes WHERE site_id = ?`;
+  const nodes = `SELECT id, kind, rev, hash, ${every ? "body" : "NULL AS body"}, ${BLOB}, ${o.unstamped ? UNSTAMPED : STALE}, NULL AS actor, NULL AS at FROM nodes WHERE site_id = ?`;
   const limited = every && o.limit !== undefined;
   const all = await sql.all<Read<T>>(
     `${limited ? `SELECT * FROM (${nodes} LIMIT ${o.limit})` : nodes}
@@ -171,16 +180,18 @@ export interface SnapshotRead {
   readonly stored: Promise<ReadonlySet<string>>;
   /** Bodies read so far, by node id: a snapshot tried again reads only what moved. */
   readonly bodies: Map<string, BodyRow>;
+  /** Tell the rows that never had a stamp too (`RefRow.stale` 2; the dirty set is on). */
+  readonly unstamped?: boolean | undefined;
 }
 
 /** The refs, with the bodies the snapshot needs; undefined when a body is not its ref's. */
 async function matched(
   sql: SqlDriver,
   siteId: string,
-  { all, stored, bodies: got }: SnapshotRead,
+  { all, stored, bodies: got, unstamped }: SnapshotRead,
 ): Promise<SnapshotRows | undefined> {
   const [{ rows, marks }, held] = await Promise.all([
-    readWithMarks<RefRow>(sql, siteId, { bodies: got }),
+    readWithMarks<RefRow>(sql, siteId, { bodies: got, unstamped }),
     stored,
   ]);
   const wanted = rows.filter((r) => all || !held.has(r.hash));
@@ -198,7 +209,8 @@ async function readAll(
   options: SnapshotRead,
 ): Promise<SnapshotRows> {
   const limit = BODIES_PER_READ + 1;
-  const first = await readWithMarks<FullRow>(sql, siteId, { every: true, limit });
+  const { unstamped } = options;
+  const first = await readWithMarks<FullRow>(sql, siteId, { every: true, limit, unstamped });
   for (const r of first.rows) options.bodies.set(r.id, { id: r.id, hash: r.hash, body: r.body });
   if (first.rows.length <= BODIES_PER_READ) return whole(first);
   for (let i = 0; i < ATTEMPTS; i++) {
@@ -206,7 +218,7 @@ async function readAll(
     if (read) return read;
   }
   // A write between the reads every time: one read is one point in time, whatever its size.
-  return whole(await readWithMarks<FullRow>(sql, siteId, { every: true }));
+  return whole(await readWithMarks<FullRow>(sql, siteId, { every: true, unstamped }));
 }
 
 /** The site's nodes and marks for a snapshot, of one instant after the call. */

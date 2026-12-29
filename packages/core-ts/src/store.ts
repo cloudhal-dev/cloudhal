@@ -208,6 +208,7 @@ export class SiteGraphStore {
       stamp: () => this.#stamp(),
       newId: (prefix) => this.#newId(prefix),
       waits: options.snapshotWaits ?? REAL_WAITS,
+      dirtySet: options.dirtySet ?? false,
       tax: this.#tax,
       assets: this.#assets,
       revOf: (id) => this.#revOf(id),
@@ -957,6 +958,11 @@ export class SiteGraphStore {
    */
   createSnapshot(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
     return this.#snapshots.create(siteId, input).catch(gcConflict(siteId)); // RFC-0059 3a-C
+  }
+
+  /** `createSnapshot` for a caller that does not read the refs: only with them is it O(site). */
+  recordOwn(siteId: string, input: SnapshotInput): Promise<SnapshotHeader> {
+    return this.#snapshots.recordOwn(siteId, input).catch(gcConflict(siteId));
   }
 
   /** The automatic snapshot after `input.actor`'s save: the one that has it already, or its own. */
