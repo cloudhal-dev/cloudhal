@@ -10,6 +10,7 @@
  *   pnpm bench:site-history                       # every scenario, a minute or so each
  *   pnpm bench:site-history saves --sizes=100,1000,5000 --rounds=40
  *   pnpm bench:site-history crowd --agents=1,5,20 --seconds=3 --rtt=10
+ *   pnpm bench:site-history crowd-publish --agents=20 --arms=today   # a person publishes meanwhile
  *   pnpm bench:site-history sites hot             # 20 agents on 20 sites; 5 on one article
  *   pnpm bench:site-history late busy             # a slow call; the SQL time of a save, on Node
  *   pnpm bench:site-history bill                  # usage per save, priced (`bill.ts`)
@@ -22,6 +23,7 @@ import os from "node:os";
 import { bill } from "./bill.ts";
 import { busy } from "./busy.ts";
 import { type Bench, startBench } from "./runtime.ts";
+import { ARMS, type Arm } from "./saves.ts";
 import { crowd, history, hops, late, type Options, saves } from "./scenarios.ts";
 
 const args = process.argv.slice(2);
@@ -37,6 +39,7 @@ const options: Options = {
   seconds: Number(flag("seconds", "3")),
   rttMs: Number(flag("rtt", "10")),
   snapshots: Number(flag("snapshots", "10000")),
+  arms: flag("arms", ARMS.join(",")).split(",") as Arm[],
 };
 const nodes = Number(flag("nodes", "1000"));
 
@@ -54,6 +57,12 @@ const SCENARIOS: Readonly<Record<string, (bench: Bench) => Promise<string>>> = {
       b,
       options,
       options.agents.map((agents) => ({ agents, nodes, rttMs: options.rttMs })),
+    ),
+  "crowd-publish": (b) =>
+    crowd(
+      b,
+      options,
+      options.agents.map((agents) => ({ agents, nodes, rttMs: options.rttMs, publish: true })),
     ),
   sites: (b) =>
     crowd(b, options, [

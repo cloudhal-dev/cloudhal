@@ -95,10 +95,10 @@ export function fieldOperationsOldShapeSuite(ctx: SuiteContext): void {
     const storeRaw = (e: ContentEntry, value: unknown) =>
       ctx
         .sql()
-        .run("UPDATE nodes SET body = json_set(body, '$.fields.hosts', json(?)) WHERE id = ?", [
-          JSON.stringify(value),
-          e.id,
-        ]);
+        .run(
+          "UPDATE nodes SET marked = NULL, body = json_set(body, '$.fields.hosts', json(?)) WHERE id = ?",
+          [JSON.stringify(value), e.id],
+        );
     /** A replace import that really rebuilds the rows (`rebuildingImport`). */
     const reimport = (site: Site) =>
       rebuildingImport(

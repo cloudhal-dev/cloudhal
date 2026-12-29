@@ -42,7 +42,7 @@ async function world() {
   };
   const about = async () =>
     (await store.listPages(site.id)).find((p) => p.path === "/about") as Page;
-  return { sql, blobs, site, send, author, about };
+  return { app, sql, blobs, site, send, author, about };
 }
 
 describe("the author of what a request writes (#941)", () => {
@@ -67,5 +67,22 @@ describe("the author of what a request writes (#941)", () => {
     });
     expect((await w.about()).title).toBe("About");
     expect(await w.author("*")).toEqual(OPERATOR_ACTOR);
+  });
+
+  it("a deploy marks the whole site for an hour, whatever its catalog check says (A7, #942)", async () => {
+    const w = await world();
+    await w.sql.run("DELETE FROM site_dirty");
+    const from = Date.now();
+    const res = await w.app.request(`/api/admin/sites/${w.site.id}/catalog/check`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify({ hash: "0".repeat(64) }),
+    });
+    expect(res.status).toBe(409);
+    const marks = await w.sql.all<{ node_id: string; at: string; actor: null }>(
+      "SELECT node_id, at, actor FROM site_dirty",
+    );
+    expect(marks).toMatchObject([{ node_id: "*", actor: null }]);
+    expect(Date.parse(marks[0]?.at ?? "") - from).toBeGreaterThanOrEqual(3_600_000);
   });
 });

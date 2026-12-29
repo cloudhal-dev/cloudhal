@@ -19,6 +19,7 @@ import {
   RequestMetrics,
   type RequestMetricsJson,
   type MetricSeries as Series,
+  SNAPSHOT_COUNTS,
 } from "@cloudhal/core-ts";
 import { type SchedulerMode, schedulerHealthReport } from "@cloudhal/core-ts/releases";
 import { D1Driver } from "@cloudhal/storage/d1";
@@ -109,6 +110,14 @@ export class AdminMetrics {
         "counter",
         "Database statements and media operations that failed (after any retries).",
         errors.map((e) => `cloudhal_store_errors_total${e}`),
+      ),
+      family(
+        "cloudhal_snapshot_contention_total",
+        "counter",
+        "Snapshots that met another one of their site: retries, saves another one recorded, and snapshots written unguarded after two seconds.",
+        Object.entries(SNAPSHOT_COUNTS).map(
+          ([outcome, n]) => `cloudhal_snapshot_contention_total{outcome="${outcome}"} ${n}`,
+        ),
       ),
     ];
     if (read.scheduler) {

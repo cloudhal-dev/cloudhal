@@ -21,6 +21,7 @@ const NEW_INSERT =
 const FOUND = "SELECT id FROM nodes WHERE site_id = ? AND marked IS NOT hash ORDER BY id";
 
 const HOUR = 3_600_000;
+const upTo = migrations.filter((m) => m.name <= NAME);
 
 function siteDirtySuite(label: string, open: () => Promise<{ sql: SqlDriver; done(): unknown }>) {
   it(`a database with rows, and an older build that still writes (${label})`, async () => {
@@ -38,7 +39,7 @@ function siteDirtySuite(label: string, open: () => Promise<{ sql: SqlDriver; don
         "INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at) VALUES ('snap_1', 'site_a', NULL, 1, '{}', 't')",
       );
       const from = Date.now();
-      expect((await migrate(sql, migrations)).applied).toEqual([NAME]);
+      expect((await migrate(sql, upTo)).applied).toEqual([NAME]);
 
       // Every site starts as "anything may have changed", with a token of its own, for an hour.
       const marks = await sql.all<{ hash: string; at: string; [k: string]: unknown }>(

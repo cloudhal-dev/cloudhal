@@ -214,15 +214,100 @@ export async function graphRun(
   return r ?? { changes: 0, lastRowId: null };
 }
 
+/** How long a whole-site mark stands while an older build may still write (RFC-0059 A7). */
+export const WHOLE_SITE_HOLD_MS = 3_600_000;
+
+const heldUntil = (at: string, holdMs: number) =>
+  holdMs > 0 ? new Date(Date.parse(at) + holdMs).toISOString() : at;
+
+const MARK_SITES = `ON CONFLICT (site_id, node_id) DO UPDATE
+SET hash = excluded.hash, actor = coalesce(excluded.actor, actor), at = max(at, excluded.at)`;
+
 /**
- * The whole-site mark of a batch that replaces every node (an import): a new token each time, so
- * dropping an older one never drops it. It may be dropped at once (`at` is now).
+ * The whole-site mark (of a batch that replaces every node, or that makes a site): a new token each
+ * time, so dropping an older one never drops it. Only a snapshot whose read began at `at`, or
+ * `holdMs` after it, may drop it; a hold that is there already is never shortened.
  */
-export function wholeSiteMark(siteId: string, author: MarkAuthor): SqlStatement {
+export function wholeSiteMark(siteId: string, author: MarkAuthor, holdMs = 0): SqlStatement {
   return {
-    sql: `${MARK} VALUES (?, '${WHOLE_SITE}', lower(hex(randomblob(16))), ?, ?)
-ON CONFLICT (site_id, node_id) DO UPDATE
-SET hash = excluded.hash, actor = excluded.actor, at = max(site_dirty.at, excluded.at)`,
-    params: [siteId, actorJson(author), author.at],
+    sql: `${MARK} VALUES (?, '${WHOLE_SITE}', lower(hex(randomblob(16))), ?, ?)\n${MARK_SITES}`,
+    params: [siteId, actorJson(author), heldUntil(author.at, holdMs)],
   };
 }
+
+/**
+ * A whole-site mark on one site, or on every site of the database, where another build may have
+ * written without marks or still does (RFC-0059 A7): `cloudhal deploy` sets one with a hold on each
+ * site it serves, a starting `cloudhal studio` or `cloudhal mcp` one on each of its sites. It names
+ * nobody, and an import's author stays.
+ */
+export async function markWholeSites(
+  sql: SqlDriver,
+  o: { readonly siteId?: string; readonly at: string; readonly holdMs?: number },
+): Promise<void> {
+  await sql.run(
+    `${MARK} SELECT id, '${WHOLE_SITE}', lower(hex(randomblob(16))), NULL, ? FROM nodes
+WHERE kind = 'site'${o.siteId === undefined ? "" : " AND id = ?"}\n${MARK_SITES}`,
+    [heldUntil(o.at, o.holdMs ?? 0), ...(o.siteId === undefined ? [] : [o.siteId])],
+  );
+}
+
+/** A version of a node: what a mark names, or a snapshot's ref. */
+interface Version {
+  readonly id: string;
+  readonly hash: string;
+}
+
+/** JSON bytes of versions per statement (a bound string is at most 2 MB on D1). */
+const PAIRS_BYTES = 512 * 1024;
+
+/** `versions` as JSON lists of `[id, hash]`. */
+function pairs(versions: readonly Version[]): string[] {
+  const chunks: string[][] = [];
+  let bytes = PAIRS_BYTES;
+  for (const v of versions) {
+    const pair = JSON.stringify([v.id, v.hash]);
+    if (bytes + pair.length + 1 > PAIRS_BYTES) {
+      chunks.push([]);
+      bytes = 2;
+    }
+    chunks.at(-1)?.push(pair);
+    bytes += pair.length + 1;
+  }
+  return chunks.map((c) => `[${c.join(",")}]`);
+}
+
+/**
+ * Drops the marks a snapshot holds, in the snapshot's own batch and only when it landed (`landed`).
+ * By node and hash: a mark another write has replaced since it was read stays.
+ */
+export const dropMarks = (
+  siteId: string,
+  marks: readonly Version[],
+  landed: SqlStatement,
+): SqlStatement[] =>
+  pairs(marks).map((list) => ({
+    sql: `DELETE FROM site_dirty WHERE rowid IN (
+  SELECT d.rowid FROM json_each(?) AS j CROSS JOIN site_dirty AS d
+  WHERE d.site_id = ? AND d.node_id = json_extract(j.value, '$[0]') AND d.hash = json_extract(j.value, '$[1]')
+) AND ${landed.sql}`,
+    params: [list, siteId, ...(landed.params ?? [])],
+  }));
+
+/**
+ * Stamps versions an older build wrote over a stamped one, in the batch that records them. Left
+ * alone, that build could bring the stamped version back, and the row would look marked while the
+ * newest snapshot holds the version in between.
+ */
+export const stampRecorded = (
+  siteId: string,
+  versions: readonly Version[],
+  landed: SqlStatement,
+): SqlStatement[] =>
+  pairs(versions).map((list) => ({
+    sql: `UPDATE nodes SET marked = hash WHERE rowid IN (
+  SELECT n.rowid FROM json_each(?) AS j CROSS JOIN nodes AS n
+  WHERE n.id = json_extract(j.value, '$[0]') AND n.site_id = ? AND n.hash = json_extract(j.value, '$[1]')
+) AND ${landed.sql}`,
+    params: [list, siteId, ...(landed.params ?? [])],
+  }));

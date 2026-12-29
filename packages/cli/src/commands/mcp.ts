@@ -20,6 +20,7 @@ import {
   loadSkills,
   type Scope,
 } from "@cloudhal/agent-runtime";
+import { markWholeSites } from "@cloudhal/core-ts";
 import { openLocalStore } from "@cloudhal/core-ts/local";
 import { nodeTransport } from "@cloudhal/core-ts/media-node";
 import { SqlFormStore } from "@cloudhal/forms/sql";
@@ -107,6 +108,8 @@ export async function mcp(options: McpOptions): Promise<{ stop(): Promise<void> 
     themeSettings: await loadThemeSettings(options.projectDir),
     themeDesign: await loadThemeDesign(options.projectDir),
   });
+  // RFC-0059 A7: a `cloudhal` of another version may have written to this file since.
+  await markWholeSites(local.sql, { at: new Date().toISOString() });
   const skillsDir = options.skillsDir ?? (await resolveSkillsDir(options.projectDir));
   const skills: LoadedSkill[] = skillsDir ? await loadSkills(skillsDir) : [];
   // The comment tools read and moderate the project's comments (RFC-0007 §11). The process owns

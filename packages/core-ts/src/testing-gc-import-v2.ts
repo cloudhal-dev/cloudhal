@@ -110,7 +110,7 @@ export function gcImportV2Suite(ctx: SuiteContext): void {
   SELECT json_extract(e.value, '$[1]') FROM snapshots s, json_each(s.tree, '$.buckets') e WHERE s.site_id = ?)`,
         [site.id, site.id],
       );
-      await sql().run("UPDATE nodes SET hash = ?, rev = ?, body = ? WHERE id = ?", [
+      await sql().run("UPDATE nodes SET hash = ?, rev = ?, body = ?, marked = NULL WHERE id = ?", [
         before?.hash ?? null,
         before?.rev ?? null,
         before?.body ?? null,

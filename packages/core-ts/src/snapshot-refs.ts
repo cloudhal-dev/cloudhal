@@ -248,12 +248,8 @@ export class SnapshotRefs {
     const kinds = filter.kinds && new Set(filter.kinds);
     const keys =
       ids && new Set(await Promise.all([...ids].map(async (i) => (await idKey(i)).slice(0, 2))));
-    const tree = await loadTree(
-      this.#sql,
-      stored.siteId,
-      stored.manifest,
-      (k) => !keys || keys.has(k),
-    );
+    const keep = (k: string) => !keys || keys.has(k);
+    const tree = await loadTree(this.#sql, stored.siteId, stored.manifest, { keep });
     return treeRefs(tree).filter((r) => (!kinds || kinds.has(r[1])) && (!ids || ids.has(r[0])));
   }
 

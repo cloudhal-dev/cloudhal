@@ -1,4 +1,5 @@
 /** The measured scenarios (#678's questions 1–3 and 5); `run.ts` picks and prints them. */
+import type { Counts } from "./meter.ts";
 import type { MoveLog } from "./move.ts";
 import type { Bench } from "./runtime.ts";
 import { ARMS, type Arm, type SaveResult } from "./saves.ts";
@@ -13,15 +14,18 @@ export interface Options {
   readonly seconds: number;
   readonly rttMs: number;
   readonly snapshots: number;
+  /** The arms `crowd` runs (`--arms=today`); all of them by default. */
+  readonly arms: readonly Arm[];
 }
 
 async function seedArms(
   bench: Bench,
   nodes: number,
   bodyBytes: number,
+  arms: readonly Arm[] = ARMS,
 ): Promise<Record<Arm, SeededSite>> {
   const out: Partial<Record<Arm, SeededSite>> = {};
-  for (const arm of ARMS) out[arm] = await bench.call("/seed", { arm, nodes, bodyBytes });
+  for (const arm of arms) out[arm] = await bench.call("/seed", { arm, nodes, bodyBytes });
   return out as Record<Arm, SeededSite>;
 }
 
@@ -29,7 +33,8 @@ const pick = (site: SeededSite, i: number) =>
   site.entryIds[(i * 7919) % site.entryIds.length] as string;
 
 /** Arm order rotated by round, so a slow moment of the machine falls on every arm. */
-const rotated = (round: number): Arm[] => ARMS.map((_, i) => ARMS[(i + round) % 3] as Arm);
+const rotated = (round: number, arms: readonly Arm[] = ARMS): Arm[] =>
+  arms.map((_, i) => arms[(i + round) % arms.length] as Arm);
 
 async function timed<T>(run: () => Promise<T>): Promise<{ ms: number; value: T }> {
   const t0 = performance.now();
@@ -92,8 +97,8 @@ export async function saves(bench: Bench, o: Options): Promise<string> {
   const rows: (string | number)[][] = [];
   for (const nodes of o.sizes) {
     const sites = await seedArms(bench, nodes, o.bodyBytes);
-    const got: Record<Arm, Measured[]> = { today: [], "dirty-d1": [], object: [] };
-    const far: Record<Arm, number[]> = { today: [], "dirty-d1": [], object: [] };
+    const got: Record<Arm, Measured[]> = { before: [], today: [], "dirty-d1": [], object: [] };
+    const far: Record<Arm, number[]> = { before: [], today: [], "dirty-d1": [], object: [] };
     const warm = 8;
     const slow = 6;
     for (let i = 0; i < warm + o.rounds + slow; i++)
@@ -137,12 +142,36 @@ export interface CrowdOptions {
   readonly sites?: number;
   /** Every agent edits the same article. */
   readonly hot?: boolean;
+  /** A person publishes meanwhile, again and again, half a second apart. */
+  readonly publish?: boolean;
 }
 
 interface CrowdRound {
   readonly perSecond: number;
   readonly results: readonly { ms: number; r: SaveResult }[];
   readonly failed: readonly string[];
+  /** The publishes in between: how long each took, and how often its snapshot was refused. */
+  readonly publishes: readonly { ms: number; retries: number; unguarded: number }[];
+}
+
+async function publishes(
+  bench: Bench,
+  o: { readonly siteId: string; readonly rttMs: number; readonly end: number },
+  failed: string[],
+): Promise<CrowdRound["publishes"]> {
+  const out: { ms: number; retries: number; unguarded: number }[] = [];
+  while (performance.now() < o.end) {
+    try {
+      const { ms, value } = await timed(() =>
+        bench.call<{ counts: Counts }>("/publish", { siteId: o.siteId, rttMs: o.rttMs }),
+      );
+      out.push({ ms, retries: value.counts.retries, unguarded: value.counts.unguarded });
+    } catch (e) {
+      failed.push(`publish: ${String((e as Error).message).slice(0, 160)}`);
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return out;
 }
 
 async function crowdRound(
@@ -155,13 +184,17 @@ async function crowdRound(
   const failed: string[] = [];
   const t0 = performance.now();
   const end = t0 + o.seconds * 1000;
+  const siteId = (sites[0] as SeededSite).siteId;
+  const publishing = o.publish
+    ? publishes(bench, { siteId, rttMs: o.rttMs, end }, failed)
+    : Promise.resolve([]);
   await Promise.all(
     Array.from({ length: o.agents }, async (_, a) => {
       const site = sites[a % sites.length] as SeededSite;
       const share = Math.floor(site.entryIds.length / o.agents);
       for (let i = o.round * 1000; performance.now() < end; i++) {
         const entryId = site.entryIds[o.hot ? 0 : a * share + (i % share)] as string;
-        const body = { arm, siteId: site.siteId, entryId, rttMs: o.rttMs };
+        const body = { arm, siteId: site.siteId, entryId, rttMs: o.rttMs, agent: a };
         try {
           const { ms, value } = await timed(() => bench.call<SaveResult>("/save", body));
           results.push({ ms, r: value });
@@ -171,7 +204,8 @@ async function crowdRound(
       }
     }),
   );
-  return { perSecond: results.length / ((performance.now() - t0) / 1000), results, failed };
+  const perSecond = results.length / ((performance.now() - t0) / 1000);
+  return { perSecond, results, failed, publishes: await publishing };
 }
 
 /** Question 2: agents saving as fast as they can, each its own articles (unless `hot`). */
@@ -181,30 +215,34 @@ export async function crowd(
   cases: readonly CrowdOptions[],
 ): Promise<string> {
   const rows: (string | number)[][] = [];
+  const { arms } = o;
   for (const c of cases) {
-    const sites = Object.fromEntries(ARMS.map((a) => [a, [] as SeededSite[]])) as Record<
+    const sites = Object.fromEntries(arms.map((a) => [a, [] as SeededSite[]])) as Record<
       Arm,
       SeededSite[]
     >;
     for (let i = 0; i < (c.sites ?? 1); i++) {
-      const seeded = await seedArms(bench, c.nodes, o.bodyBytes);
-      for (const arm of ARMS) sites[arm].push(seeded[arm]);
+      const seeded = await seedArms(bench, c.nodes, o.bodyBytes, arms);
+      for (const arm of arms) sites[arm].push(seeded[arm]);
     }
-    const rounds = Object.fromEntries(ARMS.map((a) => [a, [] as CrowdRound[]]));
-    for (const arm of ARMS)
+    const rounds = Object.fromEntries(arms.map((a) => [a, [] as CrowdRound[]]));
+    for (const arm of arms)
       await crowdRound(bench, arm, sites[arm], { ...c, seconds: 0.5, round: 9 });
     for (let round = 0; round < 3; round++)
-      for (const arm of rotated(round))
+      for (const arm of rotated(round, arms))
         rounds[arm]?.push(
           await crowdRound(bench, arm, sites[arm], { ...c, seconds: o.seconds, round }),
         );
-    for (const arm of ARMS) {
+    for (const arm of arms) {
       const all = (rounds[arm] ?? []).flatMap((r) => r.results);
       const checks: Check[] = [];
       for (const { siteId } of sites[arm]) checks.push(await bench.call("/check", { arm, siteId }));
       const total = (f: (k: Check) => number) => checks.reduce((n, k) => n + f(k), 0);
       const sum = (f: (r: SaveResult) => number) => all.reduce((n, x) => n + f(x.r), 0);
       const failed = (rounds[arm] ?? []).flatMap((r) => r.failed);
+      const each = (f: (r: SaveResult) => number) => (sum(f) / all.length).toFixed(1);
+      const published = (rounds[arm] ?? []).flatMap((r) => r.publishes);
+      const most = Math.max(0, ...all.map((x) => x.r.history.retries));
       if (failed[0]) console.log(`! ${arm}: ${failed[0]}`);
       rows.push([
         `${c.agents} on ${c.sites ?? 1} site(s)${c.hot ? ", one article" : ""}`,
@@ -215,13 +253,18 @@ export async function crowd(
         p50p95(all.map((x) => x.ms)),
         failed.length,
         sum((r) => r.conflicts),
-        `${sum((r) => r.history.retries)} of ${all.length}`,
+        `${sum((r) => r.history.retries)} of ${all.length}, most ${most}`,
+        sum((r) => r.history.unguarded),
+        `${each((r) => r.history.d1Calls)} / ${each((r) => r.history.d1Read)} / ${each((r) => r.history.d1Written)}`,
+        c.publish
+          ? `${published.length}: ${p50p95(published.map((x) => x.ms))}, ${published.reduce((n, x) => n + x.retries, 0)} retries, ${published.reduce((n, x) => n + x.unguarded, 0)} unguarded`
+          : "none",
         sum((r) => r.history.fullReads),
         total((k) => k.snapshots - 1),
         total((k) => k.empty),
         total((k) => k.forks),
         total((k) => k.repeated),
-        total((k) => k.drift),
+        [total((k) => k.behind), ...checks.flatMap((k) => k.waiting)].join(", "),
       ]);
     }
   }
@@ -236,6 +279,9 @@ export async function crowd(
       "failed",
       "article CAS misses",
       "snapshot retries",
+      "unguarded snapshots",
+      "a snapshot's D1 calls / rows read / written, mean",
+      "publishes: ms p50 / p95",
       "full reads",
       "snapshots (warm-up too)",
       "of them empty",
@@ -247,21 +293,36 @@ export async function crowd(
   );
 }
 
-/** What a slow call to the object does when an older version of an article arrives last. */
+/** What a slow call does when an older version of an article arrives last. */
 export async function late(bench: Bench, o: Options): Promise<string> {
   const rows: (string | number)[][] = [];
-  for (const unguarded of [true, false]) {
+  const cases = [
+    { arm: "before", name: "the snapshot before #942", unguarded: false },
+    { arm: "today", name: "`createSnapshot`", unguarded: false },
+    { arm: "object", name: "`record`, as the RFC says", unguarded: true },
+    { arm: "object", name: "`record`, refusing an older revision", unguarded: false },
+  ] as const;
+  for (const { arm, name, unguarded } of cases) {
     const site = await bench.call<SeededSite>("/seed", {
-      arm: "object",
+      arm,
       nodes: 100,
       bodyBytes: o.bodyBytes,
     });
     const { siteId } = site;
-    await bench.call("/late-call", { siteId, entryId: pick(site, 1), unguarded });
-    const c = await bench.call<Check>("/check", { arm: "object", siteId });
-    rows.push([unguarded ? "as the RFC says" : "refusing an older revision", c.drift, c.pending]);
+    await bench.call("/late-call", { arm, siteId, entryId: pick(site, 1), unguarded });
+    const c = await bench.call<Check>("/check", { arm, siteId });
+    rows.push([name, c.behind, c.drift, c.pending, c.forks]);
   }
-  return table(["`record`", "nodes the newest snapshot has wrong", "still marked"], rows);
+  return table(
+    [
+      "the slow call",
+      "nodes the newest snapshot has wrong",
+      "of them unmarked",
+      "still marked",
+      "forked parents",
+    ],
+    rows,
+  );
 }
 
 const START_AGO = 60 * 86_400_000;

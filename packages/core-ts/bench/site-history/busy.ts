@@ -34,15 +34,11 @@ function timedSql(sql: SqlDriver, spent: { ms: number }): SqlDriver {
   };
 }
 
-const DIRTY_TABLE =
-  "CREATE TABLE site_dirty (site_id TEXT NOT NULL, node_id TEXT NOT NULL, hash TEXT, PRIMARY KEY (site_id, node_id)) WITHOUT ROWID";
-
 export async function busy(o: Options): Promise<string> {
   const dir = mkdtempSync(path.join(os.tmpdir(), "cloudhal-site-history-busy-"));
   const open = async (name: string) => {
     const sql = await BetterSqlite3Driver.open(path.join(dir, name));
     await migrate(sql, migrations);
-    await sql.exec(DIRTY_TABLE);
     return sql;
   };
   const d1 = await open("d1.db");

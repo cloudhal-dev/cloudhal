@@ -92,7 +92,7 @@ export {
   uniquenessKey,
 } from "./nodes.ts";
 
-import { SnapshotRefs } from "./snapshot-refs.ts";
+import { type SnapshotHeader, SnapshotRefs } from "./snapshot-refs.ts";
 import { runUnique, type StoreContext } from "./store/context.ts";
 import { EntryEngine } from "./store/entries.ts";
 import { GlossaryEngine } from "./store/glossary.ts";
@@ -103,6 +103,8 @@ import { withoutBookkeeping } from "./store/publish-bookkeeping.ts";
 import { type RollbackOptions, rollbackTarget } from "./store/rollback.ts";
 import { SearchEngine } from "./store/search.ts";
 import { SiteEngine } from "./store/sites.ts";
+import { REAL_WAITS } from "./store/snapshot-retry.ts";
+import { currentRefs } from "./store/snapshot-rows.ts";
 import { SnapshotEngine } from "./store/snapshots.ts";
 import { readTranslationGroup, type TranslationGroup } from "./store/translations.ts";
 import {
@@ -205,6 +207,7 @@ export class SiteGraphStore {
       blobs: this.#blobs,
       stamp: () => this.#stamp(),
       newId: (prefix) => this.#newId(prefix),
+      waits: options.snapshotWaits ?? REAL_WAITS,
       tax: this.#tax,
       assets: this.#assets,
       revOf: (id) => this.#revOf(id),
@@ -944,20 +947,21 @@ export class SiteGraphStore {
   // ───────────────────────────── snapshots ─────────────────────────────
 
   /** All node refs of a site at this instant, sorted by id. */
-  async currentNodeRefs(siteId: string): Promise<NodeRef[]> {
-    const rows = await this.#sql.all<Pick<Row, "id" | "kind" | "rev" | "hash">>(
-      "SELECT id, kind, rev, hash FROM nodes WHERE site_id = ? ORDER BY id",
-      [siteId],
-    );
-    return rows.map((r) => ({ id: r.id, kind: r.kind, rev: r.rev, hash: r.hash }));
+  currentNodeRefs(siteId: string): Promise<NodeRef[]> {
+    return currentRefs(this.#sql, siteId);
   }
 
   /**
    * Records an immutable snapshot of the site: node refs with content hashes, new bodies copied to
    * the blob store under `nodes/<siteId>/<hash>.json`, summary relative to the previous snapshot.
    */
-  async createSnapshot(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
+  createSnapshot(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
     return this.#snapshots.create(siteId, input).catch(gcConflict(siteId)); // RFC-0059 3a-C
+  }
+
+  /** The automatic snapshot after `input.actor`'s save: the one that has it already, or its own. */
+  recordSave(siteId: string, input: SnapshotInput): Promise<SnapshotHeader> {
+    return this.#snapshots.recordSave(siteId, input).catch(gcConflict(siteId));
   }
 
   /** Bodies by hash: complete packs (RFC-0059 2a), else the old bundle (RFC-0010), else undefined. */
@@ -1137,12 +1141,9 @@ export class SiteGraphStore {
   }
 
   /**
-   * Applies a claimed release on top of whatever is live (RFC-0008 §6.3; `release-apply.ts`):
-   * conflicts checked before the batch and the site CAS inside it (S4), `nodes(S) = nodes(L) − ids
-   * + targets` (S1), a `scheduled` snapshot, the pointer flip and the release, run and audit rows in
-   * one guarded batch (eight steps, plus tree and history rows). Reads: the site row, the live snapshot and the
-   * latest one (a recovered run: one more). It does not call `onPublished`: the release's purge plan
-   * was computed when it was pinned, and the caller (`releaseExecutor`) sends it.
+   * Applies a claimed release on top of whatever is live (RFC-0008 §6.3; `release-apply.ts`), in
+   * one guarded batch. It does not call `onPublished`: the release's purge plan was computed when
+   * it was pinned, and the caller (`releaseExecutor`) sends it.
    */
   async publishRelease(input: PublishReleaseInput): Promise<PublishReleaseResult> {
     const result = await publishRelease(
@@ -1176,6 +1177,4 @@ export class SiteGraphStore {
   search(siteId: string, query: string, options: SearchOptions): Promise<SearchResults> {
     return this.#search.search(siteId, query, options);
   }
-
-  // ───────────────────────────── helpers ─────────────────────────────
 }

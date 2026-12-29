@@ -38,42 +38,84 @@ export interface NodeHistoryPage {
  */
 const ROWS_BYTES = 512 * 1024;
 
-type Row = readonly [id: string, kind: string, change: NodeChange, rev: number, hash: string];
+type Row = readonly [
+  id: string,
+  kind: string,
+  change: NodeChange,
+  rev: number,
+  hash: string,
+  /** Who wrote it: 1 for the snapshot's own actor, Actor JSON for another, absent when unknown. */
+  author?: 1 | string,
+];
 
-const INSERT = `INSERT OR IGNORE INTO node_history
+/** Who made a change no mark names: whoever the history says wrote this version (or removed it). */
+const AUTHOR_BEFORE = `(SELECT h.actor FROM node_history AS h
+    WHERE h.site_id = ? AND h.node_id = json_extract(value, '$[0]')
+      AND CASE WHEN json_extract(value, '$[2]') = 'removed' THEN h.change = 'removed'
+        ELSE h.hash = json_extract(value, '$[4]') AND h.change <> 'removed' END
+    ORDER BY h.created_at DESC, h.snapshot_id DESC LIMIT 1)`;
+
+const insert = (actor: string, at: string) => `INSERT OR IGNORE INTO node_history
   (site_id, node_id, snapshot_id, kind, change, rev, hash, reason, actor, created_at)
 SELECT ?, json_extract(value, '$[0]'), ?, json_extract(value, '$[1]'), json_extract(value, '$[2]'),
-  json_extract(value, '$[3]'), json_extract(value, '$[4]'), ?, ?, ?
+  json_extract(value, '$[3]'), json_extract(value, '$[4]'), ?, ${actor}, ${at}
 FROM json_each(?)`;
 
-/**
- * The statements that record `snapshot`'s diff against its parent; none when nothing changed. With
- * `guard`, each row lands only when it holds (release apply guards on the site's new hash).
- */
+const BY_AUTHOR = `coalesce(
+  CASE json_extract(value, '$[5]') WHEN 1 THEN ? ELSE json_extract(value, '$[5]') END,
+  ${AUTHOR_BEFORE}, ?)`;
+
+/** Who wrote each change (RFC-0059 A3), from the marks read with the refs. */
+export interface ChangeAuthors {
+  /** Actor JSON by node id (null: the mark names nobody, so the snapshot's actor stands in). */
+  readonly byNode: ReadonlyMap<string, string | null>;
+  /** For a change with neither a mark nor an earlier history row of that version. */
+  readonly unknown: Actor;
+}
+
+export interface NodeHistoryOptions {
+  /** Each row lands only when it holds (release apply guards on the site's new hash). */
+  readonly guard?: SqlStatement | undefined;
+  /** Without it every row names the snapshot's actor. */
+  readonly authors?: ChangeAuthors | undefined;
+  /** The snapshot's row, earlier in the batch, sets its own time (`afterNewest`): take that one. */
+  readonly rowTime?: boolean | undefined;
+}
+
+/** The statements that record `snapshot`'s diff against its parent; none when nothing changed. */
 export function nodeHistoryStatements(
   snapshot: SnapshotV1,
   diff: SnapshotDiff,
-  guard?: SqlStatement,
+  { guard, authors, rowTime }: NodeHistoryOptions = {},
 ): SqlStatement[] {
-  const rows: Row[] = [
-    ...diff.added.map((r): Row => [r.id, r.kind, "added", r.rev, r.hash]),
-    ...diff.changed.map(({ after: r }): Row => [r.id, r.kind, "changed", r.rev, r.hash]),
-    ...diff.removed.map((r): Row => [r.id, r.kind, "removed", r.rev, r.hash]),
-  ];
-  const statements: SqlStatement[] = [];
   const actor = JSON.stringify(snapshot.actor);
+  const row = (r: NodeRef, change: NodeChange): Row => {
+    const author = authors?.byNode.get(r.id);
+    if (author === undefined) return [r.id, r.kind, change, r.rev, r.hash];
+    const by = author === null || author === actor ? 1 : author;
+    return [r.id, r.kind, change, r.rev, r.hash, by];
+  };
+  const rows: Row[] = [
+    ...diff.added.map((r) => row(r, "added")),
+    ...diff.changed.map(({ after }) => row(after, "changed")),
+    ...diff.removed.map((r) => row(r, "removed")),
+  ];
+  const by = authors ? [actor, snapshot.siteId, JSON.stringify(authors.unknown)] : [actor];
+  const at = rowTime ? "(SELECT created_at FROM snapshots WHERE id = ?)" : "?";
+  const base = insert(authors ? BY_AUTHOR : "?", at);
+  const statements: SqlStatement[] = [];
   let chunk: string[] = [];
   let bytes = 2;
   const flush = () => {
     if (chunk.length === 0) return;
     statements.push({
-      sql: guard ? `${INSERT} WHERE ${guard.sql}` : INSERT,
+      sql: guard ? `${base} WHERE ${guard.sql}` : base,
       params: [
         snapshot.siteId,
         snapshot.id,
         snapshot.reason,
-        actor,
-        snapshot.createdAt,
+        ...by,
+        rowTime ? snapshot.id : snapshot.createdAt,
         `[${chunk.join(",")}]`,
         ...(guard?.params ?? []),
       ],
