@@ -9,7 +9,14 @@ import type { BlobStore, SqlDriver, SqlValue } from "@cloudhal/storage";
 import { createTableReset, onMiniflare } from "@cloudhal/storage/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { compareNewestTree } from "../src/drift/compare.ts";
-import { DRIFT_ACTOR, DRIFT_BUDGETS, runDriftCheck, type SiteCheck } from "../src/drift/run.ts";
+import {
+  DRIFT_ACTOR,
+  DRIFT_BUDGETS,
+  type DriftBudget,
+  runDriftCheck,
+  type SiteCheck,
+} from "../src/drift/run.ts";
+import { GC_BUDGETS, GcMeter } from "../src/gc/state.ts";
 import { markWholeSites } from "../src/node-marks.ts";
 import { seedStarterSite } from "../src/seed.ts";
 import { buildTree, type TreeRef } from "../src/snapshot-tree.ts";
@@ -68,7 +75,7 @@ function driftSuite(label: string, factory: StoreFactory): void {
     afterAll(() => factory.dispose?.());
 
     /** One run at `now`; the site's check, when it was due. */
-    const check = async (driver = sql, budget = DRIFT_BUDGETS.paid) => {
+    const check = async (driver = sql, budget: DriftBudget = DRIFT_BUDGETS.paid) => {
       const r = await runDriftCheck({
         sql: driver,
         blobs,
@@ -145,6 +152,7 @@ function driftSuite(label: string, factory: StoreFactory): void {
         state: "drift",
         head: broken,
         nodes: wrong.length,
+        fresh: 2,
         drift: [
           { change: "added", kind: "contentEntry", count: 1, example: first.id },
           { change: "changed", kind: "contentEntry", count: 1, example: second.id },
@@ -319,6 +327,19 @@ function driftSuite(label: string, factory: StoreFactory): void {
       expect(await starred()).toBe(false);
     });
 
+    it("does the same for a site with more unrecorded edits than a job may store", async () => {
+      await olderBuild.remove("third");
+      await edit("second", "Waiting");
+      const budget = { ...DRIFT_BUDGETS.free, repairBodies: 0 };
+      expect(await check(sql, budget)).toMatchObject({
+        state: "drift",
+        fresh: 1,
+        repair: { how: "next_snapshot", why: "too_large" },
+      });
+      await save();
+      await current();
+    });
+
     it("a repair that fails or dies leaves the mark, and the next snapshot repairs", async () => {
       await olderBuild.remove("third");
       const failing = tapped(sql, (call, q) => {
@@ -453,7 +474,10 @@ function driftSuite(label: string, factory: StoreFactory): void {
           ];
           await breakTree((refs) => [...refs, gone]);
           const tap = beforeCall(n, rival);
-          const found = await check(tapped(sql, tap.before));
+          const meter = new GcMeter(GC_BUDGETS.paid);
+          const found = await check(meter.counted(tapped(sql, tap.before)));
+          // What a run sets aside for a site (`run.ts`), and the two looks for the next one.
+          expect(meter.statements).toBeLessThanOrEqual(4 + 16 + 1);
           // A snapshot that landed before the comparison has read every node: nothing was wrong.
           if (found?.state === "drift")
             expect(found.drift).toEqual([
@@ -475,38 +499,53 @@ function driftSuite(label: string, factory: StoreFactory): void {
       });
     });
 
-    /** The comparison without one of its conditions; `false` where the text is not found. */
-    const mutated = (from: string, to: string) => {
+    /** The comparison with other SQL; `applied` counts the places that changed. */
+    const mutated = (changes: readonly (readonly [from: string, to: string])[]) => {
       const m = { applied: 0, sql: undefined as unknown as SqlDriver };
       m.sql = tapped(
         sql,
         () => {},
-        (q) => {
-          const out = q.replace(from, to);
-          if (out !== q) m.applied++;
-          return out;
-        },
+        (q) =>
+          changes.reduce((out, [from, to]) => {
+            m.applied += out.split(from).length - 1;
+            return out.replaceAll(from, () => to);
+          }, q),
       );
       return m;
     };
 
+    // The marks and the stamp are asked twice: to decide whether anything drifted, and to name it.
     it.each([
       [
         "marks are not asked for",
-        "NOT EXISTS (SELECT 1 FROM site_dirty AS m WHERE m.site_id = ? AND m.node_id = d.id)",
-        "? <> ''",
+        [
+          [
+            "EXISTS (SELECT 1 FROM site_dirty AS m WHERE m.site_id = ? AND m.node_id = r.id)",
+            "? = ''",
+          ],
+          [
+            "EXISTS (SELECT 1 FROM site_dirty AS m WHERE m.site_id = ? AND m.node_id = d.id)",
+            "(? = '')",
+          ],
+        ],
         () => edit("second", "Typed"),
       ],
       [
         "an older build's row counts as stamped",
-        "AND n.marked IS NOT n.hash",
-        "AND 0",
+        [
+          ["WHEN n.marked IS NOT n.hash THEN NULL", "WHEN 0 THEN NULL"],
+          ["AND n.marked IS NOT n.hash", "AND 0"],
+        ],
         () => olderBuild.update("second"),
       ],
       [
         "a site to be read in full is judged",
-        "SELECT 1 FROM site_dirty WHERE site_id = ? AND node_id = '*'",
-        "SELECT 1 FROM site_dirty WHERE site_id = ? AND 0",
+        [
+          [
+            "SELECT 1 FROM site_dirty WHERE site_id = ? AND node_id = '*'",
+            "SELECT 1 FROM site_dirty WHERE site_id = ? AND 0",
+          ],
+        ],
         async () => {
           await markWholeSites(sql, { siteId, at: iso() });
           await olderBuild.remove("second");
@@ -514,19 +553,18 @@ function driftSuite(label: string, factory: StoreFactory): void {
       ],
       [
         "any newest snapshot counts as the working copy",
-        "WHERE working = 1 AND",
-        "WHERE",
+        [["WHERE working = 1 AND", "WHERE"]],
         async () => {
           await sql.run("UPDATE snapshots SET working = NULL WHERE site_id = ?", [siteId]);
           await olderBuild.remove("second");
         },
       ],
-    ] as const)("calls right things drift when %s", async (_, from, to, write) => {
+    ] as const)("calls right things drift when %s", async (_, changes, write) => {
       await write();
       expect((await compareNewestTree(sql, siteId)).state).not.toBe("drift");
-      const mutant = mutated(from, to);
+      const mutant = mutated(changes);
       expect((await compareNewestTree(mutant.sql, siteId)).state).toBe("drift");
-      expect(mutant.applied).toBe(1);
+      expect(mutant.applied).toBe(changes.length);
     });
 
     it("calls a save drift when the snapshot and the nodes are read apart", async () => {
@@ -534,10 +572,12 @@ function driftSuite(label: string, factory: StoreFactory): void {
       const { id } = await newest();
       await rivals["a save"]?.();
       expect((await compareNewestTree(sql, siteId)).state).toBe("same");
-      const apart = mutated(
-        "FROM snapshots WHERE site_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
-        `FROM snapshots WHERE site_id = ? AND id = '${id}'`,
-      );
+      const apart = mutated([
+        [
+          "FROM snapshots WHERE site_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+          `FROM snapshots WHERE site_id = ? AND id = '${id}'`,
+        ],
+      ]);
       expect(await compareNewestTree(apart.sql, siteId)).toMatchObject({
         state: "drift",
         drift: [{ change: "changed", kind: "contentEntry", count: 1 }],

@@ -7,8 +7,9 @@
  *    reads every node, whoever takes it, so the repair is certain even if this run dies here.
  * 2. A snapshot of its own row by {@link DRIFT_ACTOR}, which reads every node because of that mark
  *    and drops it. Only on the tree that drifted: when another snapshot lands first, that one or
- *    the one after it is the repair. Not for a site over the plan's `repairNodes` either, which is
- *    more than one job may read; its mark waits for the next snapshot, and the log says so.
+ *    the one after it is the repair. Not for a site over the plan's `repairNodes` or
+ *    `repairBodies` either, more than one job may do; its mark waits for the next snapshot, and
+ *    the log says so.
  *
  * With the mark there the site is not judged again, so one drift is reported once. The wrong tree
  * itself stays as it is: history is not rewritten.
@@ -33,18 +34,20 @@ export interface DriftBudget {
   readonly ms: number;
   /** The largest site a run takes the repairing snapshot of. */
   readonly repairNodes: number;
+  /** The most bodies that snapshot may have to read and store. */
+  readonly repairBodies: number;
 }
 
 /**
  * Per plan. The comparing happens in the database, so a site's size costs D1 rows and time, not the
- * Worker's CPU: 50,000 nodes are 50,000 rows and 0.1 s. A repair is a snapshot, which reads every
+ * Worker's CPU: 5,000 nodes are 17,400 rows read, 50,000 take 0.1 s. A repair is a snapshot, which reads every
  * ref in the Worker: 5 ms of CPU for 500 nodes and 100 ms for 20,000 (both on a warm Mac), of the
- * 10 ms a cron invocation has on Free. The statements are Free's tick of 40, less its claim and its
+ * 10 ms a cron invocation has on Free, and more for each body it stores. The statements are Free's tick of 40, less its claim and its
  * heartbeat, as for the sweep (`GC_BUDGETS`).
  */
 export const DRIFT_BUDGETS = {
-  paid: { statements: 150, ms: 20_000, repairNodes: 20_000 },
-  free: { statements: 32, ms: 4_000, repairNodes: 500 },
+  paid: { statements: 150, ms: 20_000, repairNodes: 20_000, repairBodies: 500 },
+  free: { statements: 32, ms: 4_000, repairNodes: 500, repairBodies: 20 },
 } as const satisfies Record<string, DriftBudget>;
 
 /** Pick a site, compare, save: with a whole-site mark. */
@@ -132,7 +135,7 @@ class DriftRun {
   readonly #sql: SqlDriver;
   readonly #store: SiteGraphStore;
   readonly #at: string;
-  readonly #repairNodes: number;
+  readonly #budget: DriftBudget;
 
   constructor(o: DriftRunOptions, meter: GcMeter, now: number) {
     this.#sql = meter.counted(o.sql);
@@ -140,7 +143,7 @@ class DriftRun {
     const present = () => new Date(meter.instant(now));
     this.#store = new SiteGraphStore({ sql: this.#sql, blobs: o.blobs, now: present });
     this.#at = new Date(now).toISOString();
-    this.#repairNodes = o.budget.repairNodes;
+    this.#budget = o.budget;
   }
 
   async site(siteId: string): Promise<SiteCheck> {
@@ -162,7 +165,9 @@ class DriftRun {
     siteId: string,
     found: Extract<Comparison, { state: "drift" }>,
   ): Promise<DriftRepair> {
-    if (found.nodes > this.#repairNodes) return { how: "next_snapshot", why: "too_large" };
+    const { repairNodes, repairBodies } = this.#budget;
+    if (found.nodes > repairNodes || found.fresh > repairBodies)
+      return { how: "next_snapshot", why: "too_large" };
     const nodes = driftTotal(found.drift);
     try {
       const { id } = await this.#store.createSnapshot(siteId, {

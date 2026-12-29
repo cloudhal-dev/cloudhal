@@ -12,7 +12,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { meteredD1, zeroCounts } from "../bench/site-history/meter.ts";
 import { driftJob, hourlyAtFiftyThree } from "../src/drift/job.ts";
 import { DRIFT_BUDGETS } from "../src/drift/run.ts";
-import { GcMeter } from "../src/gc/state.ts";
+import { GC_BUDGETS, GcMeter } from "../src/gc/state.ts";
 import { graphBatch } from "../src/node-marks.ts";
 import { insertNodeStatement } from "../src/node-sql.ts";
 import { seedStarterSite } from "../src/seed.ts";
@@ -64,7 +64,7 @@ describe("snapshots.check", () => {
       const sql = await BetterSqlite3Driver.open(":memory:");
       const blobs = new MemoryBlobStore();
       await new SiteGraphStore({ sql, blobs }).init();
-      const meter = new GcMeter(DRIFT_BUDGETS.paid);
+      const meter = new GcMeter(GC_BUDGETS.paid);
       const log: string[] = [];
       const job = driftJob({
         sql: meter.counted(sql),
@@ -145,7 +145,7 @@ onMiniflare("the rows snapshots.check reads (#943)", () => {
   let d1: Awaited<ReturnType<typeof createMiniflareD1>> | undefined;
   afterAll(() => d1?.dispose());
 
-  it("reads about one row a node on D1, and one for a site that is not due", {
+  it("reads three to four rows a node on D1, and next to none for a site that is not due", {
     timeout: 120_000,
   }, async () => {
     d1 = await createMiniflareD1();
@@ -182,13 +182,13 @@ onMiniflare("the rows snapshots.check reads (#943)", () => {
         "drift and repair: written": drift.written,
         "drift and repair: statements": drift.statements,
       });
-      expect(check.read).toBeLessThanOrEqual(2.2 * nodes + 600);
+      expect(check.read).toBeLessThanOrEqual(3.2 * nodes + 2500);
       expect(check.written).toBeLessThanOrEqual(3);
       expect(idle.read).toBeLessThanOrEqual(10);
       expect(drift.statements).toBeLessThanOrEqual(job.cost);
     }
     if (process.env.CLOUDHAL_DRIFT_ROWS) console.table(table);
     // A day's check of 5,000 nodes against the 5 million rows a day of D1 Free.
-    expect((table.at(-1)?.["check: read"] ?? 0) / 5_000_000).toBeLessThan(0.0025);
+    expect((table.at(-1)?.["check: read"] ?? 0) / 5_000_000).toBeLessThan(0.005);
   });
 });

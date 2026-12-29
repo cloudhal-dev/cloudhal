@@ -26,7 +26,7 @@ function describeRepair(r: DriftRepair): string {
   if (r.why === "failed") return `the repair failed (${r.error}); ${next}`;
   return r.why === "moved"
     ? `another snapshot landed first; it or ${next}`
-    : `too large to repair in this job; ${next}`;
+    : `too much for this job to repair; ${next}`;
 }
 
 /** One line for a site that is not as it should be; undefined for one that is. */
