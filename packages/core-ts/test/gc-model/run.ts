@@ -13,7 +13,7 @@ import { CONTENT_OPS, type Op } from "./ops-content.ts";
 import { DIRTY_OPS } from "./ops-dirty.ts";
 import { LOST, RELEASE_OPS } from "./ops-release.ts";
 import { SQUASH_OPS, squash } from "./ops-squash.ts";
-import { asLegacy, hasFolded, STORAGE_OPS, withoutHistory } from "./ops-storage.ts";
+import { asLegacy, hasFolded, STORAGE_OPS, TORN_OPS, withoutHistory } from "./ops-storage.ts";
 import { check, checkCopy, checkLeaks, remember } from "./oracle.ts";
 import { type Attempt, race } from "./race.ts";
 import { sweep } from "./sweep.ts";
@@ -32,6 +32,7 @@ import {
 } from "./world.ts";
 
 const OPS = { ...CONTENT_OPS, ...RELEASE_OPS, ...STORAGE_OPS, ...SQUASH_OPS };
+const WITH_TORN = { ...OPS, ...TORN_OPS };
 const WITH_DIRTY = { ...OPS, ...DIRTY_OPS };
 /** Run as a CLI process: may upload for longer than the quarantine. */
 const LONG = new Set<string>(["push", "importArchive", "restore", "wipe"]);
@@ -87,7 +88,7 @@ class SeedRun {
   }
 
   get #ops(): Record<string, { weight: number; run: Op }> {
-    return this.w.dirty ? WITH_DIRTY : OPS;
+    return this.w.dirty ? WITH_DIRTY : WITH_TORN;
   }
 
   #name(): string {

@@ -22,8 +22,31 @@
  *     and goes on as a full run, whose every write is refused the same way;
  *   - a clock that moved back leaves the window empty and takes the watermark back with it, as the
  *     full step does: records are checked again, none is passed over.
+ * - **A usual run reads the manifests of its window** (#968). A record is stamped as its snapshot is
+ *   written, so the snapshots of the window's own time nearly always hold every record in it. One
+ *   UPDATE under the lease (`moveIfHeld`) reads those manifests alone, an hour more on each side,
+ *   and moves the watermark if they reach every record of the window and no `bucket` mark stands.
+ *   It deletes nothing. The snapshots it reads are some of those the full step reads, so what they
+ *   reach is live: reading too few can only leave a record unproven, and then the step goes on as
+ *   if this had not run. The hour is for that alone, never for safety: a snapshot is stamped
+ *   seconds before its records, and clocks differ. What holds for the idle run holds here, and:
+ *   - a record that lands while the statement runs lands before it or after it: SQLite writes one at
+ *     a time. Before, the statement sees it, and its snapshot, which is in the same batch;
+ *   - the tree backfill stamps a record as old as its snapshot, so the window has both or neither;
+ *   - an import stamps its records now, and its snapshots keep their time: they are not in the
+ *     window, so the run is a full one. One that died between two batches leaves records that
+ *     nothing names, and those are never proven;
+ *   - a sub-manifest is followed to the buckets it lists, as in the full read. One that is missing
+ *     proves nothing about them;
+ *   - a squash's marks stand until a full run has settled them, whatever their age;
+ *   - with no watermark, or one more than a week behind (`HELD_MAX_MS`), it is not tried: the
+ *     window may be most of the history, and reading it first saves nothing.
+ *   When it proves nothing, the manifests of the window were read on top of the full read: a day's
+ *   after a daily pass, a week's at most. It is not tried where that is known before: with a mark
+ *   standing the statement stops before the manifests, and a run that resumes a pass goes straight
+ *   to the full read, so one that had no time left after both reads is not followed by another.
  * - **One live set a run.** Reading every manifest is the step's cost (≈0.65 s for 3,000
- *   snapshots of ≈230 buckets on SQLite), so a run that is not idle reads it once, with the
+ *   snapshots of ≈230 buckets on SQLite), so a run that has to reads it once, with the
  *   snapshots' rowid high-water mark first, and judges its pages against it in memory. Marks
  *   standing from earlier runs that the set reaches are dropped at once.
  * - **The re-check and the delete read only the delta**: the manifests of snapshots added since
@@ -61,16 +84,23 @@ const DELTA = reachedBuckets(
 );
 const NOT_LIVE = "NOT IN (SELECT hash FROM live WHERE hash IS NOT NULL)";
 
+/** Params: siteId, from (ISO), to (ISO), siteId. */
+const WINDOW = reachedBuckets(
+  "s.site_id = ? AND s.tree IS NOT NULL AND s.created_at >= ? AND s.created_at < ?",
+);
+
 /** Rows read a page: only `(created_at, hash, length)`, judged in memory. */
 const PAGE = 1000;
-/** The idle check. */
-const IDLE_STATEMENTS = 1;
+/** The idle check and the window's. */
+const IDLE_STATEMENTS = 2;
 /** A page read and its marks. */
 const PAGE_STATEMENTS = 2;
 /** The closing statements (re-check, count, delete, rows, marks, watermark). */
 const CLOSE_STATEMENTS = 6;
-/** The delta's clock allowance (writers' `created_at` against the sweep's `now`). */
-const DELTA_SINCE_MS = 3_600_000;
+/** The clock allowance of the delta and the window (writers' `created_at` against each other's). */
+const CLOCK_MS = 3_600_000;
+/** The longest window whose own manifests are read first: past it they may be most of them. */
+const HELD_MAX_MS = 7 * 24 * 3_600_000;
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const TAB = "\t";
@@ -96,7 +126,7 @@ async function readLive(ctx: StepContext): Promise<LiveSet> {
   ]);
   const hashes = new Set<string>();
   for (const r of rows) if (r.hash) hashes.add(r.hash);
-  return { hashes, delta: [top?.r ?? 0, iso(ctx.now - DELTA_SINCE_MS)] };
+  return { hashes, delta: [top?.r ?? 0, iso(ctx.now - CLOCK_MS)] };
 }
 
 /** Runs the bucket step from `cursor`; `checked` is the site's `buckets_checked`. */
@@ -110,7 +140,10 @@ export async function sweepBuckets(
   const g = leased(siteId, ctx.token);
   if (!meter.fits(IDLE_STATEMENTS + 2 + PAGE_STATEMENTS + CLOSE_STATEMENTS))
     return { done: false, cursor: `${after}${TAB}${afterHash}` };
-  if (await moveIfIdle(ctx, { grace, checked: o.checked ?? "" })) return { done: true };
+  const window = { grace, checked: o.checked ?? "" };
+  if (await moveIfIdle(ctx, window)) return { done: true };
+  const recent = Date.parse(grace) - Date.parse(window.checked) <= HELD_MAX_MS; // not without one
+  if (o.cursor === undefined && recent && (await moveIfHeld(ctx, window))) return { done: true };
   const live = await readLive(ctx);
   report.kept += await dropStanding(ctx, live, g);
   for (;;) {
@@ -153,6 +186,33 @@ async function moveIfIdle(
   AND NOT EXISTS (SELECT 1 FROM gc_objects WHERE site_id = ? AND kind = 'bucket' AND state = 'marked')
   AND NOT EXISTS (SELECT 1 FROM snapshot_buckets WHERE site_id = ? AND created_at >= ? AND created_at < ?)`,
       params: [o.grace, siteId, ctx.token, siteId, siteId, o.checked, o.grace],
+    },
+  ]);
+  return moved?.changes === 1;
+}
+
+/**
+ * Moves the watermark to the grace line if no `bucket` mark stands and the manifests written in the
+ * window's own time reach every record in it, in one statement under the lease; false when that is
+ * not proven (or the lease is gone).
+ */
+async function moveIfHeld(
+  ctx: StepContext,
+  o: { grace: string; checked: string },
+): Promise<boolean> {
+  const { siteId } = ctx;
+  const from = iso(Date.parse(o.checked) - CLOCK_MS);
+  const to = iso(Date.parse(o.grace) + CLOCK_MS);
+  const [moved] = await ctx.sql.batch([
+    {
+      sql: `${WINDOW} UPDATE gc_state SET buckets_checked = ? WHERE site_id = ? AND lease_token = ?
+  AND NOT EXISTS (SELECT 1 FROM gc_objects WHERE site_id = ? AND kind = 'bucket' AND state = 'marked')
+  AND NOT EXISTS (SELECT 1 FROM snapshot_buckets WHERE site_id = ? AND created_at >= ? AND created_at < ?
+    AND hash ${NOT_LIVE})`,
+      params: [
+        ...[siteId, from, to, siteId],
+        ...[o.grace, siteId, ctx.token, siteId, siteId, o.checked, o.grace],
+      ],
     },
   ]);
   return moved?.changes === 1;

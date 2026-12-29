@@ -17,6 +17,7 @@ import type { SnapshotInput } from "../../src/store/types.ts";
 import { SiteGraphStore } from "../../src/store.ts";
 import type { SiteBundle } from "../../src/sync.ts";
 import { watchMarks } from "../marks-oracle.ts";
+import { watchWatermark } from "./watermark.ts";
 
 export const SECOND = 1000;
 export const MINUTE = 60 * SECOND;
@@ -214,6 +215,9 @@ export interface ModelStats {
   /** Snapshots the squash folded, and folded ones the oracle asked for. */
   folded: number;
   foldedRead: number;
+  /** Bucket watermarks moved, and those of them on the window's own manifests (#968). */
+  moved: number;
+  held: number;
   /** Whole passes after which no unreachable tree record was left. */
   clean: number;
   /** Distinct bodies the oracle read back, summed over its checks. */
@@ -266,6 +270,8 @@ export class World {
     checks: 0,
     folded: 0,
     foldedRead: 0,
+    moved: 0,
+    held: 0,
     clean: 0,
     read: 0,
     refused: {},
@@ -337,11 +343,18 @@ export class World {
   }
 
   async addPair(name: string): Promise<Pair> {
+    // Every batch of the model keeps the dirty set's invariant 1 (#941), below the mutants.
+    const marks = watchMarks(await BetterSqlite3Driver.open(":memory:"), (v) =>
+      this.failures.push(`unmarked: ${v}`),
+    );
     const pair = new Pair(this, name, {
-      // Every batch of the model keeps the dirty set's invariant 1 (#941), below the mutants.
-      sql: watchMarks(await BetterSqlite3Driver.open(":memory:"), (v) =>
-        this.failures.push(`unmarked: ${v}`),
-      ),
+      sql: watchWatermark(marks, {
+        passed: (what) => this.failures.push(`${name}: the watermark passed it: ${what}`),
+        moved: (window) => {
+          this.stats.moved++;
+          if (window) this.stats.held++;
+        },
+      }),
       blobs: new MemoryBlobStore(),
     });
     await pair.store.init();

@@ -315,14 +315,15 @@ export async function checkCopy(w: World, p: Pair, siteId: string): Promise<void
 /**
  * Whole passes with nothing beside them, days after the last write: no tree record is left that
  * no snapshot reaches. A fold that forgot its marks leaves its buckets for good, and with them
- * every body and file they name.
+ * every body and file they name; so does a sweep that never settles them, so it is the model's own
+ * sweep, with whatever a mutant took from it.
  */
 export async function checkLeaks(w: World, p: Pair, siteId: string): Promise<void> {
   const { sql } = p.raw;
   for (let i = 0; i < 3; i++) {
     w.advance(DAY + HOUR);
     for (let more = true, runs = 0; more; runs++) {
-      const r = await runGc({ ...p.raw, sql, modes: parseGcModes("on"), now: w.date(), siteId });
+      const r = await runGc({ ...p.sweepIo, modes: parseGcModes("on"), now: w.date(), siteId });
       if (r.report?.skipped || runs > 400) return;
       more = r.more;
     }

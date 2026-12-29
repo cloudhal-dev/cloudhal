@@ -95,6 +95,18 @@ export const UNMARKED: Record<string, () => Mutant> = {
   }),
 };
 
+/** The move of the watermark on the window's own manifests (#968), with `from` written as `to`. */
+const heldMove =
+  (from: string, to: string): Change =>
+  (q) =>
+    q.startsWith("WITH ") && q.includes("UPDATE gc_state SET buckets_checked = ?")
+      ? q.replace(from, to)
+      : q;
+
+/** Takes the hour off the window's snapshots. Nothing is lost by it, only read (`gc-window.test.ts`). */
+export const noHour = (q: string) =>
+  heldMove("s.created_at >= ?", "s.created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', ?, '+1 hour')")(q);
+
 /** Each protection a seed must miss (the release bases': `RELEASE_BASE`). */
 export const MUTANTS: Record<string, () => Mutant> = {
   "the working copy": without("FROM nodes WHERE site_id = ?"),
@@ -106,6 +118,12 @@ export const MUTANTS: Record<string, () => Mutant> = {
       q.includes("FROM live WHERE live.hash IS NOT NULL AND")
         ? q.replace("WHERE live.hash IS NOT NULL AND", "WHERE 0 AND")
         : q,
+  }),
+  "the window's wait for a fold's marks": mutant({
+    sweep: heldMove("AND state = 'marked')", "AND state = 'marked' AND 0)"),
+  }),
+  "the window's proof of its records": mutant({
+    sweep: heldMove("AND hash NOT IN (", "AND 0 AND hash NOT IN ("),
   }),
   "the squash's rule for several authors": mutant({
     writer: (q) => q.replace("h.snapshot_id = s.id LIMIT 2", "0 LIMIT 2"),
