@@ -25,6 +25,9 @@ const NEWEST = "ORDER BY created_at DESC, rowid DESC LIMIT 1";
 
 const COLUMNS = `id, site_id, parent_id, site_rev, body, created_at, ${TREE_COLUMNS}, published, working`;
 
+/** A snapshot to write: its refs are in `tree`, or, without one, in `nodes`. */
+export type Written = Omit<SnapshotV1, "nodes"> & Partial<Pick<SnapshotV1, "nodes">>;
+
 /** The site's newest snapshot as a writer read it. */
 export interface HeadAt {
   readonly id: string;
@@ -62,7 +65,7 @@ const TIME_AFTER = `CASE WHEN h.created_at IS NULL OR h.created_at < n.now THEN 
 
 /** The row, only while `head` is still the newest; `working` for a copy of the whole working copy. */
 export function onHead(
-  snapshot: SnapshotV1,
+  snapshot: Written,
   tree: BuiltTree | undefined,
   head: HeadAt | undefined,
   working: boolean,
@@ -90,7 +93,7 @@ WHERE (SELECT id FROM snapshots WHERE site_id = ? ${NEWEST}) IS ?`,
  * and sets `created_at`, in the row and in its body. `snapshot.createdAt` is the writer's now.
  */
 export function afterNewest(
-  snapshot: SnapshotV1,
+  snapshot: Written,
   tree: BuiltTree | undefined,
   o: { readonly published: 0 | 1; readonly where: SqlStatement },
 ): SqlStatement {

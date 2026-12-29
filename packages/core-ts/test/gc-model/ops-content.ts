@@ -17,7 +17,7 @@ export const publishOf = async (p: Pair, siteId: string): Promise<string> => {
 /** What an agent's edit does after its write; a person's save in Studio takes no snapshot. */
 async function maybeSnapshot(w: World, p: Pair, siteId: string): Promise<string> {
   if (!w.chance(0.25)) return "no snapshot";
-  const s = await p.store.createSnapshot(siteId, { actor: robot, reason: "agentMutation" });
+  const s = await p.snap(siteId, { actor: robot, reason: "agentMutation" });
   return s.id;
 }
 
@@ -96,7 +96,7 @@ const save: Op = (w, p, siteId) => edit(w, p, siteId);
 const agentEdit: Op = async (w, p, siteId) => {
   const did = await edit(w, p, siteId);
   if (!did) return undefined;
-  const s = await p.store.createSnapshot(siteId, { actor: robot, reason: "agentMutation" });
+  const s = await p.snap(siteId, { actor: robot, reason: "agentMutation" });
   return `${did}, ${s.id}`;
 };
 

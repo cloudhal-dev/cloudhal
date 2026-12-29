@@ -35,6 +35,7 @@ const other = (w: World, p: Pair) => w.pairs.find((x) => x !== p);
 const importArchive: Op = async (w, p, siteId) => {
   const a = w.pick(w.archives.filter((x) => x.siteId === siteId));
   if (!a) return undefined;
+  await w.bringMedia(p);
   const r = await importSite(p.io, a.bundle, { mode: "replace" });
   return `${r.snapshots} snapshots, ${r.blobs} bodies`;
 };
@@ -49,6 +50,7 @@ const push: Op = async (w, p, siteId) => {
   const there = await to.store.getSite(siteId);
   const options = there ? ({ mode: "replace", published: "target" } as const) : {};
   const copy = w.chance(0.6);
+  await w.bringMedia(to);
   const r = copy
     ? await copySite(p.io, to.io, siteId, options)
     : await importSite(to.io, await exportSite(p.io, siteId), options);
@@ -62,6 +64,7 @@ const restore: Op = async (w, p, siteId) => {
   const into = s && (await p.store.snapshotRefs.header(s[0]))?.squashedInto;
   const snapshot = s && (await p.store.getSnapshot(into ?? s[0]));
   if (!snapshot) return undefined;
+  await w.bringMedia(p);
   await importSite(p.io, await restoreBundle(p.io, snapshot), { mode: "replace" });
   return snapshot.id;
 };
@@ -72,6 +75,7 @@ const wipe: Op = async (w, p, siteId) => {
   if (!a) return undefined;
   await deleteSiteData(p.io, siteId);
   forget(p, siteId);
+  await w.bringMedia(p);
   const r = await importSite(p.io, a.bundle);
   return `${r.snapshots} snapshots, ${r.blobs} bodies back`;
 };

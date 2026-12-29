@@ -13,7 +13,8 @@ export interface Mutant extends Mutation {
   applied: number;
 }
 
-function rewriting(sql: SqlDriver, change: (s: string) => string): SqlDriver {
+/** `sql` with `change` applied to every statement. */
+export function rewriting(sql: SqlDriver, change: (s: string) => string): SqlDriver {
   return {
     name: sql.name,
     get: <T extends Record<string, unknown>>(q: string, p?: readonly SqlValue[]) =>

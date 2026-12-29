@@ -1,7 +1,9 @@
 /**
- * Release apply's `bucket_blobs` rows (RFC-0059 §1.4, §4.2; #763). A new leaf's asset ref is one
- * of:
- * - a pinned target: its `blobSha` (unknown without one, as for a pin from before `blobSha`);
+ * The `bucket_blobs` rows of a tree patched from another one: release apply's (RFC-0059 §1.4, §4.2;
+ * #763), and a snapshot's made from the marks (its amendment A2, #944). A new leaf's asset ref is
+ * one of:
+ * - a changed asset, whose blob the writer knows: for a release a pinned target's `blobSha`
+ *   (unknown without one, as for a pin from before `blobSha`);
  * - the base snapshot's ref at the same hash: its row is copied by asset id from the base leaf,
  *   when that leaf is recorded.
  * Anything else leaves the leaf for the backfill. The base leaves are read once, in SQL; no body.
@@ -66,19 +68,29 @@ async function readBaseRows(sql: SqlDriver, siteId: string, leaves: ReadonlySet<
 }
 
 /** The `bucket_blobs` rows of release apply's new records (`built`, patched from `base`). */
-export async function releaseBucketBlobs(input: {
+export function releaseBucketBlobs(
+  input: Omit<CarriedInput, "known"> & { readonly items: readonly PinnedAsset[] },
+): Promise<BucketBlobs> {
+  return carriedBucketBlobs({ ...input, known: pinnedTargets(input.items) });
+}
+
+export interface CarriedInput {
   readonly sql: SqlDriver;
   readonly siteId: string;
   readonly built: Pick<BuiltTree, "writes" | "loaded">;
   readonly base: LoadedTree | undefined;
-  readonly items: readonly PinnedAsset[];
-}): Promise<BucketBlobs> {
-  const targets = pinnedTargets(input.items);
+  /** What the writer knows of the assets it changes, by node hash (`AssetShaOf`'s answers). */
+  readonly known: ReadonlyMap<string, string | null | undefined>;
+}
+
+/** The rows of `built`'s new records; `built` is patched from `base`. */
+export async function carriedBucketBlobs(input: CarriedInput): Promise<BucketBlobs> {
+  const { known } = input;
   const base = baseAssets(input.base);
   /** The base ref `ref` carries over unchanged, if any. */
   const carried = (ref: TreeRef): BaseAsset | undefined => {
     const from = base.get(ref[0]);
-    return from?.hash === ref[3] && !targets.has(ref[3]) ? from : undefined;
+    return from?.hash === ref[3] && !known.has(ref[3]) ? from : undefined;
   };
   const leaves = leavesByHash(input.built.loaded);
   const wanted = new Set<string>();
@@ -89,7 +101,7 @@ export async function releaseBucketBlobs(input: {
     }
   const read = await readBaseRows(input.sql, input.siteId, wanted);
   return newBucketBlobs(input.built, (ref) => {
-    if (targets.has(ref[3])) return targets.get(ref[3]);
+    if (known.has(ref[3])) return known.get(ref[3]);
     const from = carried(ref);
     if (!from || !read.recorded.has(from.leaf)) return undefined;
     return read.shas.get(`${from.leaf}\n${ref[0]}`) ?? null;

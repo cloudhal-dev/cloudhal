@@ -4,6 +4,7 @@
  * a typo never quietly switches a phase on or off. The image's runtime entry imports nothing but
  * `node:` and its own modules, so this repeats `@cloudhal/core-ts`'s `parseGcModes` grammar
  * (`on|report|off`, or `phase:mode` items joined by `,`), pinned to it by a test. No pattern.
+ * `CLOUDHAL_DIRTY_SET` (#944) is checked likewise.
  */
 import type { Env } from "./settings.ts";
 
@@ -38,4 +39,11 @@ export function gcVarProblem(raw: string | undefined): string | undefined {
 export function checkGcVar(env: Env, found: string[]): void {
   const problem = gcVarProblem(env.CLOUDHAL_GC);
   if (problem) found.push(problem);
+}
+
+/** Adds what is wrong with `CLOUDHAL_DIRTY_SET` to `found`: `on`, `off` or nothing. */
+export function checkDirtySetVar(env: Env, found: string[]): void {
+  const text = (env.CLOUDHAL_DIRTY_SET ?? "").trim().toLowerCase();
+  if (text !== "" && text !== "on" && text !== "off")
+    found.push(`CLOUDHAL_DIRTY_SET: "${text.slice(0, 40)}" is neither on nor off`);
 }

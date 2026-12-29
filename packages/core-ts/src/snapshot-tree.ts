@@ -77,7 +77,10 @@ export interface BuiltTree {
   readonly bodyBytes: number;
   /** Records the parent tree does not hold; written with `INSERT OR IGNORE`. */
   readonly writes: readonly BucketWrite[];
-  /** The tree as `loadTree` would read it back: the next write's base without a read. */
+  /**
+   * The tree as `loadTree` would read it back: the next write's base without a read. Of a patched
+   * tree ({@link patchTree}) the leaves are those of the buckets it built, and no others.
+   */
   readonly loaded: LoadedTree;
 }
 
@@ -223,6 +226,15 @@ export async function buildTree(
   const groups = [...groupBy(sorted, keys, 2)].sort(([a], [b]) => (a < b ? -1 : 1));
   for (const [key, group] of groups)
     buckets.push(await topEntry(key, group, { parent, keys, maxRefs }, sink));
+  return finish(buckets, sink, parent);
+}
+
+/** The built tree of these top-level entries; `sink` holds what building them made. */
+async function finish(
+  buckets: readonly TreeEntry[],
+  sink: Sink,
+  parent: LoadedTree | undefined,
+): Promise<BuiltTree> {
   const tree = canonicalJson({ v: TREE_FORMAT, buckets } satisfies Manifest);
   // A record the parent's tree already holds (a sub-manifest built again unchanged) is not new.
   const known = new Set([
@@ -232,8 +244,8 @@ export async function buildTree(
   return {
     root: await sha256Hex(tree),
     tree,
-    nodeCount: sorted.length,
-    bodyBytes: sum(sorted),
+    nodeCount: buckets.reduce((n, e) => n + e[2], 0),
+    bodyBytes: buckets.reduce((n, e) => n + e[3], 0),
     writes: sink.writes.filter((w) => !known.has(w.hash)),
     loaded: {
       manifest: { v: TREE_FORMAT, buckets },
@@ -241,6 +253,52 @@ export async function buildTree(
       leafHashes: sink.leafHashes,
     },
   };
+}
+
+/** The top-level bucket of a node id: the first byte of its hash. */
+export const topKeyOf = async (id: string): Promise<string> => (await idKey(id)).slice(0, 2);
+
+/** A bucket to patch holds more or fewer refs than its manifest counts. */
+export class PartialBucketError extends Error {
+  constructor(key: string) {
+    super(`snapshot bucket ${key} is not loaded in full`);
+  }
+}
+
+/**
+ * `base` with the refs of `changes` in place of its own (undefined: the node is gone), RFC-0059
+ * amendment A2, #944. `base` needs the leaves of the buckets the changed ids fall in; every other
+ * bucket keeps its entry unread. The answer is what {@link buildTree} makes of all the refs: the
+ * same function builds each touched bucket from its whole list, so it splits, joins and vanishes
+ * alike. Throws {@link PartialBucketError} when a touched bucket is not there in full.
+ */
+export async function patchTree(
+  base: LoadedTree,
+  changes: ReadonlyMap<string, TreeRef | undefined>,
+  maxRefs = BUCKET_MAX_REFS,
+): Promise<BuiltTree> {
+  const keys = knownKeys(base);
+  for (const id of changes.keys()) if (!keys.has(id)) keys.set(id, await idKey(id));
+  const touched = new Map<string, TreeRef[]>();
+  for (const id of changes.keys()) touched.set((keys.get(id) as string).slice(0, 2), []);
+  const held = new Map<string, number>();
+  for (const [key, refs] of base.leaves) {
+    const top = key.slice(0, 2);
+    held.set(top, (held.get(top) ?? 0) + refs.length);
+    touched.get(top)?.push(...refs.filter((r) => !changes.has(r[0])));
+  }
+  for (const [id, ref] of changes)
+    if (ref) touched.get((keys.get(id) as string).slice(0, 2))?.push(ref);
+  const entries = new Map(base.manifest.buckets.map((e) => [e[0], e]));
+  const sink: Sink = { writes: [], leaves: new Map(), leafHashes: new Map() };
+  for (const [top, refs] of touched) {
+    if ((held.get(top) ?? 0) !== (entries.get(top)?.[2] ?? 0)) throw new PartialBucketError(top);
+    refs.sort((a, b) => byId({ id: a[0] }, { id: b[0] }));
+    if (refs.length === 0) entries.delete(top);
+    else entries.set(top, await topEntry(top, refs, { parent: base, keys, maxRefs }, sink));
+  }
+  const buckets = [...entries.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return finish(buckets, sink, base);
 }
 
 /** Parses a stored manifest; throws when it is not `tree/1`. */

@@ -291,6 +291,7 @@ export async function checkCopy(w: World, p: Pair, siteId: string): Promise<void
   if (!(await p.store.getSite(siteId))) return;
   const to = await w.addPair("copy");
   try {
+    await w.bringMedia(to);
     await importSite(to.raw, await exportSite(p.raw, siteId));
     to.sites.push(siteId);
     await remember(to);

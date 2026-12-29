@@ -476,9 +476,9 @@ export async function autoSnapshot(
     reason: "agentMutation",
     label: `${tool} by ${ctx.principal.actor.name ?? ctx.principal.actor.id}`,
   } as const;
-  if (metadata)
-    return summarize(ctx.store, await ctx.store.createSnapshot(siteId, { ...input, metadata }));
-  const saved = await ctx.store.recordSave(siteId, input);
+  const saved = metadata
+    ? await ctx.store.recordOwn(siteId, { ...input, metadata })
+    : await ctx.store.recordSave(siteId, input);
   const refs = (await ctx.store.snapshotRefs.summary(saved.id))?.refs;
   return refs ? { ...saved, refs } : saved;
 }

@@ -18,10 +18,19 @@
  *
  * Any other snapshot (one with holds, a release, one that landed without the condition) is not the
  * working copy, so it drops nothing: the next one takes care of the marks.
+ *
+ * With `CLOUDHAL_DIRTY_SET` on (#944), a snapshot whose caller does not ask for its refs is made of
+ * the newest tree and the marked nodes (`snapshot-patch.ts`), and every node is read only when that
+ * is in doubt. What it writes is the same either way.
  */
 import { assertValid, type NodeRef, type SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
-import { assetBlobSha, bucketBlobStatements, newBucketBlobs } from "../bucket-blobs.ts";
+import {
+  assetBlobSha,
+  type BucketBlobs,
+  bucketBlobStatements,
+  newBucketBlobs,
+} from "../bucket-blobs.ts";
 import { type AimedStatement, casBatch } from "../cas-settle.ts";
 import { BLOB_CONCURRENCY, eachLimited } from "../concurrency.ts";
 import { NotFoundError, SnapshotMovedError } from "../errors.ts";
@@ -32,13 +41,27 @@ import { ID_PREFIX } from "../ids.ts";
 import { putNodeBody } from "../node-bodies.ts";
 import { type ChangeAuthors, nodeHistoryStatements } from "../node-history.ts";
 import { dropMarks, stampRecorded, WHOLE_SITE } from "../node-marks.ts";
-import { afterNewest, type HeadAt, landed, onHead, timeAfter } from "../snapshot-insert.ts";
+import { afterNewest, landed, onHead, timeAfter } from "../snapshot-insert.ts";
 import type { SnapshotHeader } from "../snapshot-refs.ts";
 import type { BuiltTree, TreeRecord } from "../snapshot-tree.ts";
 import { bucketStatements } from "../snapshot-tree-sql.ts";
-import { type BaseRefs, bytesByHash, readHead, snapshotTree } from "../snapshot-tree-write.ts";
+import {
+  type BaseRefs,
+  bytesByHash,
+  type Head,
+  readHead,
+  snapshotTree,
+} from "../snapshot-tree-write.ts";
 import type { StoreContext } from "./context.ts";
 import { changeAuthors, ownVersions } from "./snapshot-authors.ts";
+import {
+  type Changed,
+  type FullRead,
+  PATCH_LIMIT,
+  patchNewest,
+  readChanged,
+  SNAPSHOT_READS,
+} from "./snapshot-patch.ts";
 import {
   afterMiss,
   Contention,
@@ -58,8 +81,19 @@ import {
 import type { SnapshotDiff, SnapshotInput } from "./types.ts";
 import { diffNodeRefs } from "./validation.ts";
 
-/** One call of `create` or `recordSave`, across its tries. */
-interface Operation {
+/** A snapshot as written, with its refs when its caller asked for them. */
+type Taken = SnapshotHeader & { readonly nodes?: SnapshotV1["nodes"] };
+
+/** What a caller of the engine asks for. */
+interface Wish {
+  /** Answer another caller's snapshot once it holds this one's changes. */
+  readonly merge: boolean;
+  /** Answer the refs too, which takes reading them all. */
+  readonly refs: boolean;
+}
+
+/** One call of `create`, `recordOwn` or `recordSave`, across its tries. */
+interface Operation extends Wish {
   readonly siteId: string;
   readonly input: SnapshotInput;
   /** Before any body is looked for (`gc/guard.ts`); a later try keeps it, which is stricter. */
@@ -69,7 +103,7 @@ interface Operation {
   readonly records: Map<string, TreeRecord>;
   readonly put: Set<string>;
   /** The snapshots of the tries that missed, by id. */
-  readonly tries: Map<string, SnapshotV1>;
+  readonly tries: Map<string, Taken>;
   /** The versions it is there to record, when it may find them in someone else's snapshot. */
   own: readonly Version[];
   readonly contention: Contention;
@@ -77,9 +111,9 @@ interface Operation {
   recorder: string | undefined;
 }
 
-/** The site as one try reads it: the newest snapshot, then the nodes. */
+/** The site as one try reads it whole: the newest snapshot, then the nodes. */
 interface Reading {
-  readonly head: HeadAt | undefined;
+  readonly head: Head | undefined;
   readonly parent: BaseRefs | undefined;
   readonly read: SnapshotRows;
   /** Just before the nodes were read. */
@@ -89,21 +123,31 @@ interface Reading {
 
 /** A snapshot ready to be written. */
 interface Draft {
-  readonly head: HeadAt | undefined;
-  readonly snapshot: SnapshotV1;
+  readonly head: Head | undefined;
+  readonly snapshot: Taken;
   readonly tree: BuiltTree | undefined;
   readonly diff: SnapshotDiff;
   readonly authors: ChangeAuthors;
-  /** Asset hash → its media SHA-256, for the new buckets' media roots. */
-  readonly shas: ReadonlyMap<string, string | null>;
+  /** RFC-0059 §4.2: the new buckets' `bucket_blobs` rows, the snapshot's media roots. */
+  readonly media: BucketBlobs | undefined;
   /** Hashes the parent does not hold. */
   readonly fresh: readonly string[];
   /** It copies the whole working copy (no node is held at another version). */
   readonly whole: boolean;
   /** The marks it may drop. */
   readonly marks: readonly MarkRow[];
-  readonly bodyOf: (r: RefRow) => string;
-  readonly rows: readonly RefRow[];
+  /** The versions it stamps: rows written without their mark. */
+  readonly stamp: readonly Version[];
+  /** Every body by hash, of a publish. */
+  readonly bodies: () => Map<string, string>;
+  /** How it read the site. */
+  readonly read: "patched" | FullRead;
+}
+
+/** The rows to stamp: every one an older build wrote over a stamp, and a few that never had one. */
+function unstamped(rows: readonly RefRow[]): RefRow[] {
+  const over = rows.filter((r) => r.stale === 1);
+  return [...over, ...rows.filter((r) => r.stale === 2).slice(0, PATCH_LIMIT)];
 }
 
 const bodyFrom =
@@ -123,9 +167,14 @@ export class SnapshotEngine {
 
   /** A snapshot of its own row, whatever else happens to the site meanwhile. */
   async create(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
-    const made = await this.#record(siteId, input, false);
-    if ("nodes" in made) return made;
+    const { nodes, ...header } = await this.#record(siteId, input, { merge: false, refs: true });
+    if (nodes) return { ...header, nodes };
     throw new Error("a snapshot of its own row was merged"); // `#record` never does
+  }
+
+  /** {@link create} for a caller that does not read the refs. */
+  async recordOwn(siteId: string, input: SnapshotInput): Promise<SnapshotHeader> {
+    return headerOf(await this.#record(siteId, input, { merge: false, refs: false }));
   }
 
   /**
@@ -133,18 +182,12 @@ export class SnapshotEngine {
    * holds yet, else the snapshot that holds it (RFC-0059 A3).
    */
   async recordSave(siteId: string, input: SnapshotInput): Promise<SnapshotHeader> {
-    const made = await this.#record(siteId, input, true);
-    if (!("nodes" in made)) return made;
-    const { nodes: _, ...header } = made;
-    return header;
+    return headerOf(await this.#record(siteId, input, { merge: true, refs: false }));
   }
 
-  async #record(
-    siteId: string,
-    input: SnapshotInput,
-    merge: boolean,
-  ): Promise<SnapshotV1 | SnapshotHeader> {
+  async #record(siteId: string, input: SnapshotInput, wish: Wish): Promise<Taken> {
     const op: Operation = {
+      ...wish,
       siteId,
       input,
       startedAt: new Date(this.#ctx.stamp()),
@@ -158,16 +201,15 @@ export class SnapshotEngine {
     };
     try {
       for (;;) {
-        const reading = await this.#read(op);
-        const holder = merge ? await this.#merges(op, reading.read.marks) : undefined;
-        if (holder) return holder;
-        const draft = await this.#draft(op, reading);
-        const guarded = !op.contention.spent;
+        const draft = await this.#next(op);
+        if (!("diff" in draft)) return draft;
+        // Never a patched one without the guard: after two seconds the next try reads in full (A4).
+        const guarded = draft.read === "patched" || !op.contention.spent;
         if (await this.#land(op, draft, guarded)) return await this.#landed(op, draft, guarded);
         op.tries.set(draft.snapshot.id, draft.snapshot);
         op.contention.miss();
         SNAPSHOT_COUNTS.retries++;
-        const done = await this.#afterMiss(op, draft.snapshot.id, merge);
+        const done = await this.#afterMiss(op, draft.snapshot.id);
         if (done) return done;
       }
     } finally {
@@ -180,11 +222,7 @@ export class SnapshotEngine {
   }
 
   /** After a miss: the snapshot that settles the call after all, or undefined to try again. */
-  async #afterMiss(
-    op: Operation,
-    me: string,
-    merge: boolean,
-  ): Promise<SnapshotV1 | SnapshotHeader | undefined> {
+  async #afterMiss(op: Operation, me: string): Promise<Taken | undefined> {
     const { sql } = this.#ctx;
     const { siteId, contention } = op;
     for (let waited = false; ; waited = true) {
@@ -203,13 +241,14 @@ export class SnapshotEngine {
         op.recorder = name;
         return undefined;
       }
-      if (waited && !merge) return undefined;
+      if (waited && !op.merge) return undefined;
       await contention.wait();
     }
   }
 
   /** A save whose changes are all recorded already. Asked on every try: they may go meanwhile. */
   async #merges(op: Operation, marks: readonly MarkRow[]): Promise<SnapshotHeader | undefined> {
+    if (!op.merge) return undefined;
     const waiting = ownVersions(marks, op.input.actor);
     if (op.contention.misses === 0) op.own = waiting;
     return waiting.length === 0 ? this.#holder(op.siteId, op.own) : undefined;
@@ -230,12 +269,35 @@ export class SnapshotEngine {
     return holder;
   }
 
-  /** The newest snapshot, and only then the nodes with their marks (see the module comment). */
-  async #read(op: Operation): Promise<Reading> {
-    const { sql } = this.#ctx;
-    const head = await readHead(sql, op.siteId, op.records);
+  /** This try's snapshot, ready to land; or the one that holds a save's changes already. */
+  async #next(op: Operation): Promise<Draft | SnapshotHeader> {
+    // The newest snapshot, and only then the nodes with their marks (see the module comment).
+    // A publish leaves out held nodes and needs every body, whoever asks for it.
+    const all = op.refs || op.input.reason === "publish";
+    const patch = this.#ctx.dirtySet && !all && !op.contention.spent;
+    const head = await readHead(this.#ctx.sql, op.siteId, { records: op.records, patch });
     const { onto } = op.input;
     if (onto !== undefined && head?.id !== onto) throw new SnapshotMovedError(op.siteId, onto);
+    let why: FullRead = all ? "asked" : "contended";
+    if (patch) {
+      const changed = await readChanged(this.#ctx.sql, op.siteId, head);
+      if (typeof changed !== "string") {
+        const holder = await this.#merges(op, changed.marks);
+        if (holder) return holder;
+      }
+      const draft =
+        typeof changed === "string" ? changed : await this.#patched(op, head as Head, changed);
+      if (typeof draft !== "string") return draft;
+      why = draft;
+    }
+    // From the same newest snapshot, which was read before these nodes too.
+    const reading = await this.#read(op, head);
+    return (await this.#merges(op, reading.read.marks)) ?? this.#draft(op, reading, why);
+  }
+
+  /** Every node of the site, with the marks. */
+  async #read(op: Operation, head: Head | undefined): Promise<Reading> {
+    const { sql } = this.#ctx;
     const readAt = this.#ctx.stamp();
     const base = head?.refs() ?? Promise.resolve(undefined);
     // Node bodies are content-addressed, and the sweep never takes one a snapshot names, so a hash
@@ -250,6 +312,7 @@ export class SnapshotEngine {
         all: op.input.reason === "publish",
         stored: base.then((b) => new Set((b?.nodes ?? []).map((n) => n.hash))),
         bodies: op.bodies,
+        unstamped: this.#ctx.dirtySet,
       }),
     ]);
     const site = read.rows.find((r) => r.id === op.siteId && r.kind === "site");
@@ -273,8 +336,64 @@ export class SnapshotEngine {
     return { held, live: live ?? [] };
   }
 
-  async #draft(op: Operation, reading: Reading): Promise<Draft> {
+  /** RFC-0059 3a-B2 (#766): under the site key, even when only the global key holds the body. */
+  async #store(op: Operation, bodies: ReadonlyMap<string, string>): Promise<void> {
+    const missing = [...bodies].filter(([hash]) => !op.put.has(hash));
+    await eachLimited(missing, BLOB_CONCURRENCY, async ([hash, body]) => {
+      await putNodeBody(this.#ctx.blobs, op.siteId, hash, body);
+      op.put.add(hash);
+    });
+  }
+
+  #header(op: Operation, head: Head | undefined, siteRev: number, diff: SnapshotDiff) {
     const { siteId, input } = op;
+    return {
+      schemaVersion: 1,
+      id: this.#ctx.newId(ID_PREFIX.snapshot),
+      siteId,
+      ...(head ? { parentId: head.id } : {}),
+      siteRev,
+      reason: input.reason,
+      ...(input.label !== undefined ? { label: input.label } : {}),
+      actor: input.actor,
+      summary: {
+        added: diff.added.length,
+        changed: diff.changed.length,
+        removed: diff.removed.length,
+      },
+      createdAt: timeAfter(this.#ctx.stamp(), head),
+      ...(input.metadata ? { metadata: { ...input.metadata } } : {}),
+    } satisfies SnapshotHeader;
+  }
+
+  /** The snapshot from the newest tree and the changed nodes, or why it needs every node. */
+  async #patched(op: Operation, head: Head, changed: Changed): Promise<Draft | FullRead> {
+    const patch = await patchNewest(this.#ctx.sql, op.siteId, changed);
+    if (typeof patch === "string") return patch;
+    const { tree, diff, rows, media } = patch;
+    const versions = [...diff.added, ...diff.changed.map((c) => c.after)].map((n) => n.hash);
+    const bodies = new Map(rows.map((r) => [r.hash, r.body]));
+    await this.#store(op, new Map(versions.map((hash) => [hash, bodies.get(hash) as string])));
+    const snapshot = this.#header(op, head, changed.siteRev, diff);
+    assertValid("snapshot", { ...snapshot, nodes: [] });
+    return {
+      head,
+      snapshot,
+      tree,
+      diff,
+      authors: changeAuthors(changed.marks, rows),
+      media,
+      fresh: versions,
+      whole: true,
+      marks: changed.marks,
+      stamp: rows.filter((r) => r.unstamped),
+      bodies: () => bodies,
+      read: "patched",
+    };
+  }
+
+  async #draft(op: Operation, reading: Reading, why: FullRead): Promise<Draft> {
+    const { siteId } = op;
     const { head, parent, read } = reading;
     const { held, live } = await this.#holds(op);
     const rows = held.size > 0 ? read.rows.filter((r) => !held.has(r.id)) : read.rows;
@@ -282,12 +401,7 @@ export class SnapshotEngine {
     const stored = new Set((parent?.nodes ?? []).map((n) => n.hash));
     const fresh = new Map<string, string>();
     for (const row of rows) if (!stored.has(row.hash)) fresh.set(row.hash, bodyOf(row));
-    // RFC-0059 3a-B2 (#766): under the site key, even when only the global key holds the body.
-    const missing = [...fresh].filter(([hash]) => !op.put.has(hash));
-    await eachLimited(missing, BLOB_CONCURRENCY, async ([hash, body]) => {
-      await putNodeBody(this.#ctx.blobs, siteId, hash, body);
-      op.put.add(hash);
-    });
+    await this.#store(op, fresh);
     const nodes: NodeRef[] = composeWithHolds(
       rows.map((r) => ({ id: r.id, kind: r.kind, rev: r.rev, hash: r.hash })),
       live,
@@ -319,24 +433,7 @@ export class SnapshotEngine {
         r.hash,
         assetBlobSha(canonicalJson(await this.#ctx.graph.readSnapshotNode(r, siteId))),
       );
-    const snapshot: SnapshotV1 = {
-      schemaVersion: 1,
-      id: this.#ctx.newId(ID_PREFIX.snapshot),
-      siteId,
-      ...(head ? { parentId: head.id } : {}),
-      siteRev: reading.siteRev,
-      reason: input.reason,
-      ...(input.label !== undefined ? { label: input.label } : {}),
-      actor: input.actor,
-      nodes,
-      summary: {
-        added: diff.added.length,
-        changed: diff.changed.length,
-        removed: diff.removed.length,
-      },
-      createdAt: timeAfter(this.#ctx.stamp(), head),
-      ...(input.metadata ? { metadata: { ...input.metadata } } : {}),
-    };
+    const snapshot: SnapshotV1 = { ...this.#header(op, head, reading.siteRev, diff), nodes };
     assertValid("snapshot", snapshot);
     const whole = held.size === 0;
     return {
@@ -345,19 +442,20 @@ export class SnapshotEngine {
       tree,
       diff,
       authors: changeAuthors(read.marks, nodes),
-      shas,
+      media: tree ? newBucketBlobs(tree, (ref) => shas.get(ref[3])) : undefined,
       fresh: [...fresh.keys()],
       whole,
       marks: whole ? read.marks.filter((m) => m.id !== WHOLE_SITE || m.at <= reading.readAt) : [],
-      bodyOf,
-      rows,
+      stamp: unstamped(rows),
+      bodies: () => new Map(rows.map((r) => [r.hash, bodyOf(r)])),
+      read: why,
     };
   }
 
   /** The one batch; whether the snapshot is there. A miss changed nothing. */
   async #land(op: Operation, draft: Draft, guarded: boolean): Promise<boolean> {
     const { siteId } = op;
-    const { snapshot, tree } = draft;
+    const { snapshot, tree, media } = draft;
     const here = landed(snapshot.id);
     const row = guarded
       ? onHead(snapshot, tree, draft.head, draft.whole)
@@ -371,7 +469,6 @@ export class SnapshotEngine {
         });
     // RFC-0059 §4.2: the new buckets' `bucket_blobs` rows, the snapshot's media roots, in the same
     // batch, then the records, marked recorded.
-    const media = tree ? newBucketBlobs(tree, (ref) => draft.shas.get(ref[3])) : undefined;
     const statements: AimedStatement[] = [
       // #324: a snapshot that exists after a transient error was written; one that does not, was
       // not, or not yet: `afterMiss` asks again.
@@ -398,14 +495,7 @@ export class SnapshotEngine {
       }),
       ...gcGuard(siteId, draft.fresh, op.startedAt, here), // 3a-C: fails while a fresh body is collected
       ...(guarded && draft.whole
-        ? [
-            ...dropMarks(siteId, draft.marks, here),
-            ...stampRecorded(
-              siteId,
-              draft.rows.filter((r) => r.stale),
-              here,
-            ),
-          ]
+        ? [...dropMarks(siteId, draft.marks, here), ...stampRecorded(siteId, draft.stamp, here)]
         : []),
       ...(op.recorder !== undefined ? [releaseRecorder(siteId, op.recorder, here)] : []),
     ];
@@ -415,7 +505,8 @@ export class SnapshotEngine {
     return done;
   }
 
-  async #landed(op: Operation, draft: Draft, guarded: boolean): Promise<SnapshotV1> {
+  async #landed(op: Operation, draft: Draft, guarded: boolean): Promise<Taken> {
+    if (this.#ctx.dirtySet) SNAPSHOT_READS[draft.read]++;
     const snapshot = guarded ? draft.snapshot : await this.#asWritten(draft.snapshot);
     if (!guarded) {
       SNAPSHOT_COUNTS.unguarded++;
@@ -426,20 +517,25 @@ export class SnapshotEngine {
     // RFC-0010: a snapshot made to be published gets its bundle now, while the bodies are at hand,
     // so the site Worker's first render after the flip reads a few shards. A bundle is a cache:
     // failing to write it never fails the snapshot (the site Worker writes it on first render).
-    if (op.input.reason === "publish") {
-      const bodies = new Map(draft.rows.map((r) => [r.hash, draft.bodyOf(r)]));
+    const { nodes } = snapshot;
+    if (op.input.reason === "publish" && nodes) {
       await this.#ctx.graph
-        .writeSnapshotBundle(snapshot, bodies, draft.tree?.loaded)
+        .writeSnapshotBundle({ ...snapshot, nodes }, draft.bodies(), draft.tree?.loaded)
         .catch(() => {});
     }
     return snapshot;
   }
 
   /** `snapshot` with the parent and time its row got (`afterNewest` sets both as it lands). */
-  async #asWritten(snapshot: SnapshotV1): Promise<SnapshotV1> {
+  async #asWritten(snapshot: Taken): Promise<Taken> {
     const header = await this.#ctx.graph.snapshotRefs.header(snapshot.id);
-    return header ? { ...header, nodes: snapshot.nodes } : snapshot;
+    const { nodes } = snapshot;
+    return header ? { ...header, ...(nodes ? { nodes } : {}) } : snapshot;
   }
+}
+
+function headerOf({ nodes: _, ...header }: Taken): SnapshotHeader {
+  return header;
 }
 
 /**

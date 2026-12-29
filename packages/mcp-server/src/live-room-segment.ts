@@ -5,8 +5,13 @@
  * without a write, after the last checkpoint). The opening snapshot's id is kept in the op log's
  * meta, so a room rebuilt from its storage goes on with the same segment.
  */
-import type { Actor, SnapshotV1 } from "@cloudhal/core-contracts";
-import { type SiteGraphStore, type SnapshotInput, SnapshotSquashedError } from "@cloudhal/core-ts";
+import type { Actor } from "@cloudhal/core-contracts";
+import {
+  type SiteGraphStore,
+  type SnapshotHeader,
+  type SnapshotInput,
+  SnapshotSquashedError,
+} from "@cloudhal/core-ts";
 
 /** The system actor a room's segment snapshots are written as. */
 const ROOM_ACTOR: Actor = { kind: "system", id: "sys_liveroom", name: "Live room" };
@@ -22,7 +27,7 @@ export class SegmentSnapshots {
   readonly #store: SiteGraphStore;
   readonly #saved: () => void;
   #id: string | undefined;
-  #snapshot: SnapshotV1 | undefined;
+  #snapshot: SnapshotHeader | undefined;
 
   /** `saved` writes the op log's meta (which holds the opening snapshot's id). */
   constructor(store: SiteGraphStore, saved: () => void) {
@@ -41,7 +46,7 @@ export class SegmentSnapshots {
   }
 
   /** The segment's opening snapshot, made by its first caller. */
-  async opening(siteId: string, input: SnapshotInput): Promise<SnapshotV1> {
+  async opening(siteId: string, input: SnapshotInput): Promise<SnapshotHeader> {
     if (this.#snapshot) return this.#snapshot;
     if (this.#id) {
       // A room open longer than the squash's age may find it folded (RFC-0059 §4.4): a new one.
@@ -50,11 +55,12 @@ export class SegmentSnapshots {
         throw e;
       });
       if (kept) {
-        this.#snapshot = kept;
-        return kept;
+        const { nodes: _, ...header } = kept;
+        this.#snapshot = header;
+        return header;
       }
     }
-    const made = await this.#store.createSnapshot(siteId, input);
+    const made = await this.#store.recordOwn(siteId, input);
     this.#snapshot = made;
     this.#id = made.id;
     this.#saved();
@@ -68,7 +74,7 @@ export class SegmentSnapshots {
     this.#id = undefined;
     this.#saved();
     if (!opened) return;
-    await this.#store.createSnapshot(siteId, {
+    await this.#store.recordOwn(siteId, {
       actor: ROOM_ACTOR,
       reason: "agentMutation",
       label: "Live room: agents' session ended",

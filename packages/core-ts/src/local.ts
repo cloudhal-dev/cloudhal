@@ -9,6 +9,7 @@ import { rebuildListValues } from "./list-values/backfill.ts";
 import { FIELDS_SUPPORTED } from "./references/definitions.ts";
 import { rebuildEntryRefs } from "./references/rebuild-job.ts";
 import { unknownComponentsFrom } from "./store/catalog-check.ts";
+import { dirtySetFrom } from "./store/snapshot-patch.ts";
 import { SiteGraphStore, type SiteGraphStoreOptions } from "./store.ts";
 import { CATALOG_SUPPORTED } from "./surfaces/catalog/support.ts";
 
@@ -73,6 +74,8 @@ export async function openLocalStore(
     // RFC-0051 "Rollback": `CLOUDHAL_CATALOG_UNKNOWN=keep` keeps fresh unknown names (until the
     // next minor release); the 422 otherwise.
     unknownComponents: unknownComponentsFrom(process.env.CLOUDHAL_CATALOG_UNKNOWN),
+    // RFC-0059 A2 (#944), experimental: snapshots from the marked nodes.
+    dirtySet: dirtySetFrom(process.env.CLOUDHAL_DIRTY_SET),
     ...(options.blocks ? { blocks: options.blocks } : {}),
     ...(options.themeSettings ? { themeSettings: options.themeSettings } : {}),
     ...(options.themeDesign ? { themeDesign: options.themeDesign } : {}),

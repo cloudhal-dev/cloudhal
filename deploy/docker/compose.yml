@@ -60,6 +60,8 @@ services:
       CLOUDHAL_AUTOMATIONS: ${CLOUDHAL_AUTOMATIONS:-}
       # RFC-0051 rollback flag until the next minor: `keep` keeps unknown component names (no 422).
       CLOUDHAL_CATALOG_UNKNOWN: ${CLOUDHAL_CATALOG_UNKNOWN:-}
+      # RFC-0059 (#944), experimental, off by default: `on` makes snapshots from the changed content only.
+      CLOUDHAL_DIRTY_SET: ${CLOUDHAL_DIRTY_SET:-}
       # Traces (the otel profile: http://otel-collector:4318) and a backend's own headers.
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}

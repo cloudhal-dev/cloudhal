@@ -232,6 +232,7 @@ export { unknownComponentsFrom } from "./store/catalog-check.ts";
 export { normalizeEntryFields } from "./store/entry-fields.ts";
 export { FORMS_WRITE_SCOPE, withoutFormWrites } from "./store/form-writes.ts";
 export { LIVE_BATCH_MAX, tellChangedNodes, withLiveNotices } from "./store/live-notify.ts";
+export { dirtySetFrom, SNAPSHOT_READS } from "./store/snapshot-patch.ts";
 export {
   SNAPSHOT_COUNTS,
   type SnapshotCounts,

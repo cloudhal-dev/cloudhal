@@ -15,6 +15,7 @@ import {
   type BuiltTree,
   buildTree,
   type LoadedTree,
+  type Manifest,
   parseManifest,
   type TreeRecord,
   type TreeRef,
@@ -65,7 +66,15 @@ export async function latestSnapshotId(
 export interface Head extends HeadAt {
   /** Its refs. They never change, so they may be read beside anything else. */
   readonly refs: () => Promise<BaseRefs>;
+  /** Asked for with `patch`: its tree when it copies the whole working copy (`working = 1`). */
+  readonly working: { readonly manifest: Manifest; readonly root: string } | undefined;
+  /** Asked for with `patch`: the site has a whole-site mark. */
+  readonly wholeSite: boolean;
 }
+
+/** What a patch needs to know of the newest snapshot, in the same row (RFC-0059 A2, #944). */
+const FOR_PATCH = `, root, working,
+  EXISTS (SELECT 1 FROM site_dirty AS d WHERE d.site_id = snapshots.site_id AND d.node_id = '*') AS whole`;
 
 /**
  * The site's newest snapshot; undefined for a site without one. `records` keeps the buckets read,
@@ -74,10 +83,18 @@ export interface Head extends HeadAt {
 export async function readHead(
   sql: SqlDriver,
   siteId: string,
-  records?: Map<string, TreeRecord>,
+  o: { readonly records?: Map<string, TreeRecord>; readonly patch?: boolean } = {},
 ): Promise<Head | undefined> {
-  const row = await sql.get<{ id: string; created_at: string; tree: string | null }>(
-    "SELECT id, created_at, tree FROM snapshots WHERE site_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+  const { records, patch } = o;
+  const row = await sql.get<{
+    id: string;
+    created_at: string;
+    tree: string | null;
+    root?: string | null;
+    working?: number | null;
+    whole?: number;
+  }>(
+    `SELECT id, created_at, tree${patch ? FOR_PATCH : ""} FROM snapshots WHERE site_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`,
     [siteId],
   );
   if (!row) return undefined;
@@ -90,7 +107,11 @@ export async function readHead(
     if (!base) throw new Error(`snapshot ${id} of ${siteId} is gone`);
     return base;
   };
-  return { id, createdAt: row.created_at, refs };
+  const working =
+    row.working === 1 && row.root && tree !== null
+      ? { manifest: parseManifest(tree), root: row.root }
+      : undefined;
+  return { id, createdAt: row.created_at, refs, working, wholeSite: row.whole === 1 };
 }
 
 /** Bytes by hash from loaded trees. */

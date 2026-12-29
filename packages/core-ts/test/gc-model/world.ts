@@ -13,6 +13,7 @@ import { MemoryBlobStore } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { prng } from "../../src/body-doc/gates/edits.ts";
 import { ReleaseService } from "../../src/releases.ts";
+import type { SnapshotInput } from "../../src/store/types.ts";
 import { SiteGraphStore } from "../../src/store.ts";
 import type { SiteBundle } from "../../src/sync.ts";
 import { watchMarks } from "../marks-oracle.ts";
@@ -119,7 +120,7 @@ export class Pair {
   /** Tapped storage: what writers use, and what a sweep uses. */
   readonly io: { readonly sql: SqlDriver; readonly blobs: BlobStore };
   readonly sweepIo: { readonly sql: SqlDriver; readonly blobs: BlobStore };
-  readonly store: SiteGraphStore;
+  readonly #stores: { readonly full: SiteGraphStore; readonly dirty: SiteGraphStore };
   readonly svc: ReleaseService;
   /** Sites the model works on here. */
   readonly sites: string[] = [];
@@ -129,9 +130,12 @@ export class Pair {
   /** The body hashes each release names, until it is pruned. */
   readonly pinned = new Map<string, { siteId: string; hashes: Set<string> }>();
   readonly #world: World;
+  /** Which process of the installation this is. */
+  readonly #hand: number;
 
   constructor(w: World, name: string, raw: { sql: SqlDriver; blobs: BlobStore }, tap?: Tap) {
     this.#world = w;
+    this.#hand = tap ? ++w.hands : 0;
     this.name = name;
     this.raw = raw;
     const tapped = (io: { sql: SqlDriver; blobs: BlobStore }, tap: Tap) => ({
@@ -140,14 +144,34 @@ export class Pair {
     });
     this.io = tapped({ ...raw, sql: w.mutate.writer(raw.sql) }, tap ?? w.writerTap);
     this.sweepIo = tapped(w.mutate.sweep(raw), tap ?? w.sweepTap);
-    this.store = new SiteGraphStore({
-      ...this.io,
-      now: w.date,
-      // A hook that fails (search refresh, purge) never undoes the write; a missing body in it is
-      // still a finding, so it goes to the same judge as a refused operation.
-      onHookError: (e) => w.hookErrors.push(e),
-    });
+    const store = (dirtySet: boolean) =>
+      new SiteGraphStore({
+        ...this.io,
+        now: w.date,
+        dirtySet,
+        // A hook that fails (search refresh, purge) never undoes the write; a missing body in it is
+        // still a finding, so it goes to the same judge as a refused operation.
+        onHookError: (e) => w.hookErrors.push(e),
+      });
+    this.#stores = { full: store(false), dirty: store(true) };
     this.svc = new ReleaseService({ graph: this.store, now: w.date, maxNewBodies: 1000 });
+  }
+
+  /**
+   * With `flip`, `CLOUDHAL_DIRTY_SET` goes on and off every few operations, and two processes of a
+   * race mostly differ, as while a deployment replaces its isolates.
+   */
+  get store(): SiteGraphStore {
+    const { dirty, writes } = this.#world;
+    const on = dirty === "flip" ? (Math.floor(writes / 4) + this.#hand) % 2 === 1 : dirty === "on";
+    return on ? this.#stores.dirty : this.#stores.full;
+  }
+
+  /** The snapshot of an agent's save: patched from the marks with the dirty set on (#944). */
+  snap(siteId: string, input: SnapshotInput): Promise<{ readonly id: string }> {
+    return this.#world.dirty
+      ? this.store.recordOwn(siteId, input)
+      : this.store.createSnapshot(siteId, input);
   }
 
   /** Another process on the same installation, whose calls pass `tap` (`race.ts`). */
@@ -204,10 +228,15 @@ export interface ModelStats {
   drift: Record<string, number>;
 }
 
+/** `off`: the same operations with the switch off, for a twin run that has to write the same. */
+export type Dirty = "on" | "off" | "flip";
+
 export class World {
   readonly seed: number;
   readonly rand: () => number;
   readonly mutate: Mutation;
+  /** `CLOUDHAL_DIRTY_SET` (#944): on, or on and off by turns. */
+  readonly dirty: Dirty | undefined;
   /** Calls of the operation under way, and of the sweep under way: either may run in the other. */
   readonly writerTap = new Tap();
   readonly sweepTap = new Tap();
@@ -216,11 +245,15 @@ export class World {
   readonly pairs: Pair[] = [];
   /** Bundles exported earlier, as archives a person kept. */
   readonly archives: { siteId: string; bundle: SiteBundle }[] = [];
+  /** Uploaded files by blob key: an archive or a push brings them along (`cloudhal import`). */
+  readonly media = new Map<string, Uint8Array>();
   readonly log: string[] = [];
   readonly failures: string[] = [];
   readonly hookErrors: unknown[] = [];
   /** Operations started, so a sweep knows whether one ran inside it. */
   writes = 0;
+  /** Processes started beside the first ({@link Pair.hand}). */
+  hands = 0;
   readonly stats: ModelStats = {
     ops: 0,
     sweeps: 0,
@@ -242,8 +275,14 @@ export class World {
   };
   #word = 0;
 
-  constructor(o: { seed: number; setClock: (ms: number) => void; mutate?: Mutation | undefined }) {
+  constructor(o: {
+    seed: number;
+    setClock: (ms: number) => void;
+    mutate?: Mutation | undefined;
+    dirty?: Dirty | undefined;
+  }) {
     this.seed = o.seed;
+    this.dirty = o.dirty;
     this.rand = prng(o.seed);
     this.mutate = o.mutate ?? NO_MUTATION;
     this.#setClock = o.setClock;
@@ -289,6 +328,12 @@ export class World {
 
   count(of: Record<string, number>, key: string): void {
     of[key] = (of[key] ?? 0) + 1;
+  }
+
+  /** Every file so far, where an import is about to look for them. */
+  async bringMedia(to: Pair): Promise<void> {
+    for (const [key, bytes] of this.media)
+      if (!(await to.raw.blobs.head(key))) await to.raw.blobs.put(key, bytes);
   }
 
   async addPair(name: string): Promise<Pair> {

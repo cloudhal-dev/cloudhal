@@ -59,5 +59,14 @@ describe("self-host CLOUDHAL_GC", () => {
     );
     const settings = readSettings({ ...base, CLOUDHAL_GC: "packs:on" });
     expect(JSON.stringify(settings)).toContain('"CLOUDHAL_GC":"packs:on"');
+    expect(JSON.stringify(settings)).not.toContain("CLOUDHAL_DIRTY_SET");
+    // The switch of #944 beside it: on or off, and a typing mistake is not taken for off.
+    for (const value of ["on", "off", " On "])
+      expect(readSettings({ ...base, CLOUDHAL_DIRTY_SET: value }).adminVars).toMatchObject({
+        CLOUDHAL_DIRTY_SET: value,
+      });
+    expect(() => readSettings({ ...base, CLOUDHAL_DIRTY_SET: "yes" })).toThrow(
+      /CLOUDHAL_DIRTY_SET: "yes" is neither on nor off/,
+    );
   });
 });
