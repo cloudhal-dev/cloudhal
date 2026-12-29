@@ -146,7 +146,8 @@ export function SnapshotDiffTable({
                 <Table.Cell>
                   <div className="grid min-w-0 gap-1">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="block min-w-0 truncate">
+                      {/* It wraps, in its own direction: a Link is a box, which `truncate` cuts anywhere (#962). */}
+                      <span dir="auto" className="min-w-0 wrap-anywhere">
                         {n.title ? (
                           n.href ? (
                             <Link href={n.href} variant="plain">
