@@ -67,13 +67,13 @@ export interface Head extends HeadAt {
   /** Its refs. They never change, so they may be read beside anything else. */
   readonly refs: () => Promise<BaseRefs>;
   /** Asked for with `patch`: its tree when it copies the whole working copy (`working = 1`). */
-  readonly working: Manifest | undefined;
+  readonly working: { readonly manifest: Manifest; readonly root: string } | undefined;
   /** Asked for with `patch`: the site has a whole-site mark. */
   readonly wholeSite: boolean;
 }
 
 /** What a patch needs to know of the newest snapshot, in the same row (RFC-0059 A2, #944). */
-const FOR_PATCH = `, working,
+const FOR_PATCH = `, root, working,
   EXISTS (SELECT 1 FROM site_dirty AS d WHERE d.site_id = snapshots.site_id AND d.node_id = '*') AS whole`;
 
 /**
@@ -90,6 +90,7 @@ export async function readHead(
     id: string;
     created_at: string;
     tree: string | null;
+    root?: string | null;
     working?: number | null;
     whole?: number;
   }>(
@@ -106,7 +107,10 @@ export async function readHead(
     if (!base) throw new Error(`snapshot ${id} of ${siteId} is gone`);
     return base;
   };
-  const working = row.working === 1 && tree !== null ? parseManifest(tree) : undefined;
+  const working =
+    row.working === 1 && row.root && tree !== null
+      ? { manifest: parseManifest(tree), root: row.root }
+      : undefined;
   return { id, createdAt: row.created_at, refs, working, wholeSite: row.whole === 1 };
 }
 

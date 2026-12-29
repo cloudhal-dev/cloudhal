@@ -24,7 +24,6 @@ import {
   type BuiltTree,
   byId,
   type LoadedTree,
-  type Manifest,
   patchTree,
   type TreeRecord,
   type TreeRef,
@@ -85,7 +84,8 @@ export type ChangedRow = Omit<RefRow, "stale"> & {
 
 /** What may differ from the newest tree, at one instant. */
 export interface Changed {
-  readonly manifest: Manifest;
+  /** The newest tree they are patched into. */
+  readonly tree: NonNullable<Head["working"]>;
   readonly marks: readonly MarkRow[];
   /** Every node a mark or a missing stamp names, as it is now; undefined when it is gone. */
   readonly nodes: ReadonlyMap<string, ChangedRow | undefined>;
@@ -150,7 +150,7 @@ export async function readChanged(
       kind === null ? undefined : { id, kind, rev, hash, body, blob, unstamped: r.unstamped === 1 },
     );
   }
-  return { manifest: head.working, marks, nodes, siteRev: site.rev };
+  return { tree: head.working, marks, nodes, siteRev: site.rev };
 }
 
 /** The newest tree with the changed nodes in it. */
@@ -162,8 +162,12 @@ export interface Patch {
   readonly media: BucketBlobs;
 }
 
-/** Whether every record read for `base` is the one its hash names. */
-async function genuine(records: ReadonlyMap<string, TreeRecord>): Promise<boolean> {
+/** Whether the tree and every record read from it are the ones their hashes name. */
+async function genuine(
+  { manifest, root }: Changed["tree"],
+  records: ReadonlyMap<string, TreeRecord>,
+): Promise<boolean> {
+  if ((await sha256Hex(canonicalJson(manifest))) !== root) return false;
   for (const [hash, record] of records)
     if ((await sha256Hex(canonicalJson(record))) !== hash) return false;
   return true;
@@ -173,13 +177,16 @@ async function genuine(records: ReadonlyMap<string, TreeRecord>): Promise<boolea
 async function touchedBuckets(
   sql: SqlDriver,
   siteId: string,
-  { manifest, nodes }: Changed,
+  { tree, nodes }: Changed,
 ): Promise<LoadedTree | "records"> {
   const tops = new Set(await Promise.all([...nodes.keys()].map(topKeyOf)));
   const records = new Map<string, TreeRecord>();
   try {
-    const base = await loadTree(sql, siteId, manifest, { keep: (k) => tops.has(k), records });
-    return (await genuine(records)) ? base : "records";
+    const base = await loadTree(sql, siteId, tree.manifest, {
+      keep: (k) => tops.has(k),
+      records,
+    });
+    return (await genuine(tree, records)) ? base : "records";
   } catch (e) {
     if (e instanceof MissingRecordError) return "records";
     throw e;

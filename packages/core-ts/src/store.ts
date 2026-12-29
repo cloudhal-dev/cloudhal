@@ -176,44 +176,35 @@ export class SiteGraphStore {
     const deps = { sql: this.#sql, graph: this, now: () => this.#stamp() };
     this.proposals = new BodyProposals({ ...deps, newId: () => this.#newId(ID_PREFIX.proposal) });
     this.pageProposals = new PageProposals({ ...deps, newId: (p) => this.#newId(p) });
-    this.#assets = new AssetEngine({
+    const shared = {
       sql: this.#sql,
-      blobs: this.#blobs,
       stamp: () => this.#stamp(),
-      newId: (prefix) => this.#newId(prefix),
+      newId: (prefix: string) => this.#newId(prefix),
+      actor: options.actor,
+    };
+    this.#assets = new AssetEngine({
+      ...shared,
+      blobs: this.#blobs,
       quotaBytes: options.media?.quotaBytes ?? MEDIA_LIMITS.siteQuota,
       onMediaPurged: options.onMediaPurged,
       onHookError: (e) => this.#onHookError(e),
-      actor: options.actor,
     });
     this.uploads = new AgentUploads(this.#assets);
     this.#tax = new TaxonomyEngine({
-      sql: this.#sql,
-      stamp: () => this.#stamp(),
-      newId: (prefix) => this.#newId(prefix),
-      actor: options.actor,
+      ...shared,
       refs: (siteId, draft, stored) => this.#assets.planRefs("term", siteId, draft, stored),
     });
-    this.#menus = new MenuEngine({
-      sql: this.#sql,
-      stamp: () => this.#stamp(),
-      newId: (prefix) => this.#newId(prefix),
-      getSite: (id) => this.getSite(id),
-      actor: options.actor,
-    });
+    this.#menus = new MenuEngine({ ...shared, getSite: (id) => this.getSite(id) });
     const ctx: StoreContext = {
+      ...shared,
       graph: this,
-      sql: this.#sql,
       blobs: this.#blobs,
-      stamp: () => this.#stamp(),
-      newId: (prefix) => this.#newId(prefix),
       waits: options.snapshotWaits ?? REAL_WAITS,
       dirtySet: options.dirtySet ?? false,
       tax: this.#tax,
       assets: this.#assets,
       revOf: (id) => this.#revOf(id),
       runUnique: (write, options) => runUnique(this.#sql, write, options),
-      actor: options.actor,
       checkGates: (siteId, before, after) => this.#checkGates(siteId, before, after),
       liveEntry: (site, id) => this.#liveEntry(site, id),
       shownLive: (site, id) => this.#shownLive(site, id),
