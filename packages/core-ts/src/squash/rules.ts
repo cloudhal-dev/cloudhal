@@ -71,6 +71,11 @@ export interface SquashGroup {
   readonly members: readonly string[];
 }
 
+/** A group of one page, with the instant of its first snapshot. */
+export interface SquashPageGroup extends SquashGroup {
+  readonly from: string;
+}
+
 const isToolName = (s: string) => s.length <= 64 && /^[a-z]+(?:_[a-z]+)*$/.test(s);
 
 /** Whether `label` is one a tool or a live room gave, not a person or an agent. */
@@ -106,37 +111,40 @@ function groupKey({ actor, authors, runIds }: SquashRow & { actor: Actor }): str
 }
 
 interface Open {
+  readonly from: string;
   readonly run: boolean;
   readonly ids: string[];
   last: number;
 }
 
-/** The groups of `rows` (oldest first) that have something to fold, in the order they end. */
-export function squashGroups(rows: readonly SquashRow[]): SquashGroup[] {
-  const out: SquashGroup[] = [];
+/**
+ * The groups of `rows` (oldest first) that have something to fold, in the order they start: a run
+ * that stops between two of them (`run.ts`) goes on from there.
+ */
+export function squashGroups(rows: readonly SquashRow[]): SquashPageGroup[] {
+  const groups: Open[] = [];
   const open = new Map<string, Open>();
-  const close = (key: string) => {
-    const g = open.get(key);
-    open.delete(key);
-    const target = g?.ids.pop();
-    if (g && target !== undefined && g.ids.length > 0) out.push({ target, members: g.ids });
-  };
   for (const row of rows) {
     if (row.settled) continue;
     if (!isFoldable(row)) {
-      for (const key of [...open.keys()]) close(key);
+      open.clear();
       continue;
     }
     const at = Date.parse(row.createdAt);
     const key = groupKey(row);
-    const was = open.get(key);
-    if (was && ((!was.run && at - was.last > SQUASH_GAP_MS) || was.ids.length >= SQUASH_GROUP))
-      close(key);
-    const g = open.get(key) ?? { run: row.runIds.length > 0, ids: [], last: at };
+    let g = open.get(key);
+    if (!g || (!g.run && at - g.last > SQUASH_GAP_MS) || g.ids.length >= SQUASH_GROUP) {
+      g = { from: row.createdAt, run: row.runIds.length > 0, ids: [], last: at };
+      groups.push(g);
+      open.set(key, g);
+    }
     g.ids.push(row.id);
     g.last = at;
-    open.set(key, g);
   }
-  for (const key of [...open.keys()]) close(key);
-  return out;
+  return groups.flatMap(({ from, ids }) => {
+    const target = ids.at(-1);
+    return target !== undefined && ids.length > 1
+      ? [{ from, target, members: ids.slice(0, -1) }]
+      : [];
+  });
 }

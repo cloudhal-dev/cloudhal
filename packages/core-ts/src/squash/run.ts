@@ -3,9 +3,23 @@
  *
  * A pass reads the site's snapshots older than `after` once, a page at a time from
  * `gc_state.squash_cursor`, folds each group (`rules.ts`, `fold.ts`) and moves the cursor; the next
- * pass, a day later, goes on from there. So each snapshot is judged once: one that something named
- * then keeps its tree for good. A run that dies between two folds leaves whole folds behind and the
- * cursor where it was; reading the page again passes over what is folded.
+ * pass, a day later, goes on from there. The cursor never goes back, so one pass judges a
+ * snapshot: one that something named then keeps its tree for good.
+ *
+ * **Where a run that ends inside a page stops** (#973). The groups are judged in the order they
+ * start, and the cursor goes to the last instant before the first group that was not judged. So no
+ * group is split by it, however the groups overlap, and it gets past the ones that may not fold,
+ * which a page read again would only offer again. Part of a judged group may lie after the cursor:
+ * the next run passes over what folded and asks once more for what did not. Every run judges at
+ * least one group, so every run gets further. One case needs a rule of its own: nothing folded, and
+ * the next group starts in the same instant as the first. Then the cursor goes past that instant,
+ * and the snapshots taken in it keep their trees.
+ *
+ * - **A run that dies** between a fold and the cursor's write leaves whole folds behind and the
+ *   cursor where it was: the next run reads the page again and passes over what is folded.
+ * - **The setting changes** during a run: a fold and the cursor's write both ask for the setting
+ *   the run read, so nothing folds, nothing counts as judged, and the run ends. Between two runs:
+ *   the next one goes on from the cursor with the new age.
  *
  * The site's `gc_state` lease is taken for the run, so a squash never runs beside a sweep (whose
  * one live set per run counts on no tree being dropped meanwhile), an import or another squash;
@@ -23,7 +37,7 @@ import {
   takeLease,
 } from "../gc/state.ts";
 import { foldStatements } from "./fold.ts";
-import { type SquashRow, squashAfterMs, squashGroups } from "./rules.ts";
+import { type SquashPageGroup, type SquashRow, squashAfterMs, squashGroups } from "./rules.ts";
 
 /** Snapshots read a page. */
 const PAGE = 500;
@@ -169,16 +183,65 @@ ORDER BY s.created_at, s.rowid LIMIT ?`,
   return { rows, last, end };
 }
 
-/** Saves the cursor; `done` also ends the pass. The lease is kept for the rest of the run. */
-function saveCursor(
-  o: { siteId: string; token: string; now: number },
-  cursor: string,
-  done: boolean,
-): SqlStatement {
+/** The run as its statements name it; `after` is the setting it read. */
+interface Held {
+  readonly siteId: string;
+  readonly token: string;
+  readonly after: string;
+  readonly now: number;
+}
+
+/**
+ * Folds the groups in turn until the budget ends, the first one always: its statements are in what
+ * the page asked for, so only the time can be up.
+ */
+async function foldGroups(
+  sql: SqlDriver,
+  meter: GcMeter,
+  groups: readonly SquashPageGroup[],
+  o: Held,
+): Promise<{ judged: number; folded: number; targets: number }> {
+  let judged = 0;
+  let folded = 0;
+  let targets = 0;
+  for (const group of groups) {
+    if (judged > 0 && !meter.fits(FOLD_STATEMENTS + 1)) break;
+    const fold = foldStatements({ ...group, ...o, now: new Date(o.now) });
+    const changes = (await sql.batch(fold))[1]?.changes ?? 0;
+    folded += changes;
+    if (changes > 0) targets++;
+    judged++;
+  }
+  return { judged, folded, targets };
+}
+
+/** The cursor of a run that judged the groups from `first` up to `next` (see the module comment). */
+function cursorBefore(
+  next: SquashPageGroup,
+  o: { rows: readonly SquashRow[]; first: SquashPageGroup | undefined; folded: number },
+): string | undefined {
+  if (o.folded === 0 && o.first?.from === next.from) return next.from;
+  return o.rows.findLast((r) => r.createdAt < next.from)?.createdAt;
+}
+
+/**
+ * Saves the cursor, unless the lease or the setting `after` is gone; `done` also ends the pass. The
+ * lease is kept for the rest of the run.
+ */
+function saveCursor(o: Held, cursor: string, done: boolean): SqlStatement {
   const lease = leased(o.siteId, o.token);
   return {
-    sql: `UPDATE gc_state SET squash_cursor = ?${done ? ", squashed_at = ?" : ""} WHERE site_id = ? AND ${lease.sql}`,
-    params: [cursor, ...(done ? [iso(o.now)] : []), o.siteId, ...(lease.params ?? [])],
+    sql: `UPDATE gc_state SET squash_cursor = ?${done ? ", squashed_at = ?" : ""} WHERE site_id = ? AND ${lease.sql}
+  AND EXISTS (SELECT 1 FROM nodes n WHERE n.id = ? AND n.kind = 'site'
+    AND json_extract(n.body, '$.history.squash.after') = ?)`,
+    params: [
+      cursor,
+      ...(done ? [iso(o.now)] : []),
+      o.siteId,
+      ...(lease.params ?? []),
+      o.siteId,
+      o.after,
+    ],
   };
 }
 
@@ -193,6 +256,7 @@ export async function runSquash(o: SquashRunOptions): Promise<SquashRunResult> {
   if (!site || age === undefined) return { more: false, folded: 0, targets: 0 };
   const siteId = site.site_id;
   const token = o.token ?? newToken();
+  const held: Held = { siteId, token, after: site.after, now };
   const until = now + Math.max(60_000, 3 * budget.ms);
   if (!(await takeLease(sql, siteId, { token, now, until })))
     return { siteId, busy: true, more: true, folded: 0, targets: 0 };
@@ -207,30 +271,23 @@ export async function runSquash(o: SquashRunOptions): Promise<SquashRunResult> {
     );
     let cursor = state?.cursor ?? "";
     const line = iso(now - age);
-    let out = false;
-    while (!done && !out && meter.fits(PAGE_STATEMENTS + FOLD_STATEMENTS)) {
+    while (!done && meter.fits(PAGE_STATEMENTS + FOLD_STATEMENTS)) {
       const page = await readPage(sql, { siteId, cursor, line, limit: o.page ?? PAGE, now });
-      for (const group of squashGroups(page.rows)) {
-        if (!meter.fits(FOLD_STATEMENTS + 1)) {
-          out = true; // the cursor stays: the next run reads this page again
-          break;
-        }
-        const fold = foldStatements({
-          ...group,
-          siteId,
-          token,
-          after: site.after,
-          now: new Date(now),
-        });
-        const changes = (await sql.batch(fold))[1]?.changes ?? 0;
-        folded += changes;
-        if (changes > 0) targets++;
-      }
-      if (out) break;
-      meter.spend(page.rows.length);
-      cursor = page.end ?? cursor;
-      done = page.last;
-      await sql.batch([saveCursor({ siteId, token, now }, cursor, done)]);
+      const groups = squashGroups(page.rows);
+      const run = await foldGroups(sql, meter, groups, held);
+      folded += run.folded;
+      targets += run.targets;
+      const { rows } = page;
+      meter.spend(rows.length);
+      const next = groups[run.judged];
+      const end = next
+        ? cursorBefore(next, { rows, first: groups[0], folded: run.folded })
+        : page.end;
+      cursor = end ?? cursor;
+      const ends = !next && page.last;
+      const [saved] = await sql.batch([saveCursor(held, cursor, ends)]);
+      if (next || saved?.changes === 0) break;
+      done = ends;
     }
   } finally {
     await o.sql.batch([releaseStatement(siteId, token)]).catch(() => {});
