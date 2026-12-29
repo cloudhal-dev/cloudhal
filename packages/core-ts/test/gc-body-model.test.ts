@@ -53,20 +53,22 @@ describe("the body sweep's model (#787)", () => {
     const done: Record<string, number> = {};
     const refused: Record<string, number> = {};
     const states: Record<string, number> = {};
+    const drift: Record<string, number> = {};
     let collecting = 0;
     for (let seed = FROM; seed < FROM + SEEDS; seed++) {
       const r = await seedOf(seed);
       if (r.failures.length > 0) throw new Error(failure(r));
-      const { done: d, refused: f, states: s, ...counts } = r.stats;
+      const { done: d, refused: f, states: s, drift: c, ...counts } = r.stats;
       add(total, counts);
       add(done, d);
       add(refused, f);
       add(states, s);
+      add(drift, c);
       if (r.stats.collected > 0) collecting++;
     }
     if (SEEDS > 12)
       process.stdout.write(
-        `${JSON.stringify({ seeds: SEEDS, collecting, ...total, done, refused, states }, null, 1)}\n`,
+        `${JSON.stringify({ seeds: SEEDS, collecting, ...total, done, refused, states, drift }, null, 1)}\n`,
       );
     // A model that never collects, races or reads proves nothing.
     if (SEEDS >= 10) {
@@ -77,6 +79,7 @@ describe("the body sweep's model (#787)", () => {
       expect(total.folded).toBeGreaterThan(SEEDS);
       expect(total.foldedRead).toBeGreaterThan(SEEDS);
       expect(total.clean).toBeGreaterThan(SEEDS / 2);
+      expect(drift.same).toBeGreaterThan(SEEDS);
     }
   });
 

@@ -10,10 +10,12 @@
  * - the target and base of every release item, finished releases included (the release diff);
  * - an export of the site in both bundle formats, and (once a run) its import elsewhere;
  * - the published snapshot as a cold isolate serves it: with its packs, and with no cache at all;
- * - the pending changes, and the diff between the published and the newest snapshot.
+ * - the pending changes, and the diff between the published and the newest snapshot;
+ * - the newest snapshot against the nodes and marks, as the daily check compares them (#943).
  */
 import type { NodeRef } from "@cloudhal/core-contracts";
 import type { BlobStore } from "@cloudhal/storage";
+import { compareNewestTree } from "../../src/drift/compare.ts";
 import { SnapshotSquashedError } from "../../src/errors.ts";
 import { runGc } from "../../src/gc/index.ts";
 import { parseGcModes } from "../../src/gc/mode.ts";
@@ -267,8 +269,21 @@ function withoutCaches(blobs: BlobStore): BlobStore {
 /** Everything readable on `p`, read back. */
 export async function check(w: World, p: Pair): Promise<void> {
   w.stats.checks++;
-  for (const siteId of p.sites)
-    if (await p.store.getSite(siteId)) await new SiteCheck(w, p, siteId).run();
+  for (const siteId of p.sites) {
+    if (!(await p.store.getSite(siteId))) continue;
+    await new SiteCheck(w, p, siteId).run();
+    await checkDrift(w, p, siteId);
+  }
+}
+
+/** The daily check (#943) on a site whose writers all mark: it never has anything to say. */
+async function checkDrift(w: World, p: Pair, siteId: string): Promise<void> {
+  const found = await compareNewestTree(p.raw.sql, siteId);
+  w.count(w.stats.drift, found.state);
+  if (found.state === "drift")
+    w.failures.push(`unmarked: ${p.name}/${siteId}: drift: ${JSON.stringify(found.drift)}`);
+  if (found.state === "unreadable")
+    w.failures.push(`${p.name}/${siteId}: ${found.head} lacks ${found.missing} tree record(s)`);
 }
 
 /** The site's export, imported into an empty installation and read back there. */
