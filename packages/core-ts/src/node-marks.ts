@@ -238,18 +238,29 @@ export function wholeSiteMark(siteId: string, author: MarkAuthor, holdMs = 0): S
 /**
  * A whole-site mark on one site, or on every site of the database, where another build may have
  * written without marks or still does (RFC-0059 A7): `cloudhal deploy` sets one with a hold on each
- * site it serves, a starting `cloudhal studio` or `cloudhal mcp` one on each of its sites. It names
- * nobody, and an import's author stays.
+ * site it serves, a starting `cloudhal studio` or `cloudhal mcp` one on each of its sites, and the
+ * daily check (`drift/`) one on a site whose newest tree had drifted. It names nobody, and an
+ * import's author stays.
  */
-export async function markWholeSites(
-  sql: SqlDriver,
-  o: { readonly siteId?: string; readonly at: string; readonly holdMs?: number },
-): Promise<void> {
-  await sql.run(
-    `${MARK} SELECT id, '${WHOLE_SITE}', lower(hex(randomblob(16))), NULL, ? FROM nodes
+export async function markWholeSites(sql: SqlDriver, o: WholeSites): Promise<void> {
+  const { sql: text, params } = wholeSitesMark(o);
+  await sql.run(text, params);
+}
+
+export interface WholeSites {
+  /** Every site of the database without it. */
+  readonly siteId?: string;
+  readonly at: string;
+  readonly holdMs?: number;
+}
+
+/** {@link markWholeSites} as a statement; it changes nothing when the site is gone. */
+export function wholeSitesMark(o: WholeSites): SqlStatement {
+  return {
+    sql: `${MARK} SELECT id, '${WHOLE_SITE}', lower(hex(randomblob(16))), NULL, ? FROM nodes
 WHERE kind = 'site'${o.siteId === undefined ? "" : " AND id = ?"}\n${MARK_SITES}`,
-    [heldUntil(o.at, o.holdMs ?? 0), ...(o.siteId === undefined ? [] : [o.siteId])],
-  );
+    params: [heldUntil(o.at, o.holdMs ?? 0), ...(o.siteId === undefined ? [] : [o.siteId])],
+  };
 }
 
 /** A version of a node: what a mark names, or a snapshot's ref. */

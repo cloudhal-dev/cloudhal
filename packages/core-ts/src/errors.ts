@@ -87,6 +87,14 @@ export class GcInProgressError extends ConflictError {
   }
 }
 
+/** The snapshot was to land on one that is not the site's newest any more; nothing was written. */
+export class SnapshotMovedError extends Error {
+  override readonly name = "SnapshotMovedError";
+  constructor(siteId: string, onto: string) {
+    super(`site ${siteId}: ${onto} is not its newest snapshot any more`);
+  }
+}
+
 /** A `.catch` that turns the writer guard's failure into `GcInProgressError`; anything else as it is. */
 export function gcConflict(siteId: string): (error: unknown) => never {
   return (error) => {

@@ -207,6 +207,8 @@ export interface SnapshotInput {
   readonly label?: string;
   /** Namespaced keys (e.g. `cloudhal.migration`), kept on the snapshot. */
   readonly metadata?: Record<string, string>;
+  /** Written only on this snapshot, while it is the site's newest; else `SnapshotMovedError`. */
+  readonly onto?: string;
 }
 
 export interface SnapshotDiff {

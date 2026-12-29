@@ -24,7 +24,7 @@ import type { SqlDriver } from "@cloudhal/storage";
 import { assetBlobSha, bucketBlobStatements, newBucketBlobs } from "../bucket-blobs.ts";
 import { type AimedStatement, casBatch } from "../cas-settle.ts";
 import { BLOB_CONCURRENCY, eachLimited } from "../concurrency.ts";
-import { NotFoundError } from "../errors.ts";
+import { NotFoundError, SnapshotMovedError } from "../errors.ts";
 import { gcGuard } from "../gc/guard.ts";
 import { canonicalJson } from "../hash.ts";
 import { composeWithHolds, readHolds } from "../holds.ts";
@@ -234,6 +234,8 @@ export class SnapshotEngine {
   async #read(op: Operation): Promise<Reading> {
     const { sql } = this.#ctx;
     const head = await readHead(sql, op.siteId, op.records);
+    const { onto } = op.input;
+    if (onto !== undefined && head?.id !== onto) throw new SnapshotMovedError(op.siteId, onto);
     const readAt = this.#ctx.stamp();
     const base = head?.refs() ?? Promise.resolve(undefined);
     // Node bodies are content-addressed, and the sweep never takes one a snapshot names, so a hash

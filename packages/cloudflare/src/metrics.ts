@@ -15,6 +15,7 @@
  */
 import {
   METRIC_BUCKETS as BUCKETS,
+  DRIFT_COUNTS,
   Histogram,
   RequestMetrics,
   type RequestMetricsJson,
@@ -117,6 +118,14 @@ export class AdminMetrics {
         "Snapshots that met another one of their site: retries, saves another one recorded, and snapshots written unguarded after two seconds.",
         Object.entries(SNAPSHOT_COUNTS).map(
           ([outcome, n]) => `cloudhal_snapshot_contention_total{outcome="${outcome}"} ${n}`,
+        ),
+      ),
+      family(
+        "cloudhal_snapshot_checks_total",
+        "counter",
+        "Sites whose newest snapshot the daily check compared with their content: same, drift (repaired), skipped (the next snapshot reads everything anyway), unreadable, failed.",
+        Object.entries(DRIFT_COUNTS).map(
+          ([outcome, n]) => `cloudhal_snapshot_checks_total{outcome="${outcome}"} ${n}`,
         ),
       ),
     ];
