@@ -2799,7 +2799,7 @@
       "bound": "Den är knuten till en e-postadress och en roll; den inbjudna kan inte ändra någon av dem.",
       "expiry": "Länkar går ut efter {default} som standard. Inbjudningar som Administratör går ut inom {admin}.",
       "keys": "En persons agentnycklar gör aldrig mer än personens roll tillåter, och begränsas direkt när rollen sänks.",
-      "owner": "Det finns en Ägare. Ägarskapet kan bara flyttas till en Administratör, med Ägarens lösenord."
+      "owner": "Det finns en Ägare. Ägarskapet kan bara flyttas till en Administratör, med Ägarens lösenord eller lösennyckel."
     },
     "invites": {
       "title": "Väntande inbjudningar",
@@ -3046,7 +3046,7 @@
     "emailHint": "Inbjudan gäller den här adressen.",
     "nameHint": "Visas bredvid dina ändringar och godkännanden.",
     "existingTitle": "Du har redan ett konto",
-    "existing": "Ange lösenordet till kontot för att gå med via det.",
+    "existing": "Ange lösenordet till kontot för att gå med via det. Om du inte längre har något lösenord, välj ett nytt.",
     "submit": "Acceptera inbjudan",
     "toSignIn": "Gå till inloggningen",
     "signOutFirst": "Logga ut först och acceptera sedan inbjudan.",
@@ -3065,7 +3065,7 @@
       "nameRequired": "Ange ditt namn",
       "nameTooLong": "Högst {max} tecken",
       "weakPassword": "Använd minst 8 tecken",
-      "wrongPassword": "Lösenordet stämmer inte för det här kontot"
+      "wrongPassword": "Det lösenordet fungerar inte för det här kontot. Om du inte längre har något, be en Administratör om en ny inbjudan."
     }
   },
   "resetPassword": {

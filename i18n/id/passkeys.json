@@ -54,7 +54,8 @@
     "limit": "Satu akun dapat memiliki paling banyak {max, number} kunci sandi. Hapus satu, lalu tambahkan yang baru.",
     "cancelled": "Tidak ada kunci sandi yang dibuat. Coba lagi kapan pun Anda siap.",
     "alreadyRegistered": "Perangkat atau pengelola sandi ini sudah menyimpan kunci sandi untuk akun Anda.",
-    "passkeySignIn": "Ini memerlukan masuk dengan kunci sandi dalam 15 menit terakhir. Keluar, masuk dengan kunci sandi Anda, lalu coba lagi.",
+    "passkeySignIn": "Ini memerlukan masuk dengan kunci sandi dalam 15 menit terakhir. Tekan tombolnya lagi dan konfirmasi dengan kunci sandi Anda.",
+    "lastWayIn": "Ini satu-satunya cara Anda masuk. Tambahkan kunci sandi lain atau buat kata sandi terlebih dahulu, lalu hapus yang ini.",
     "weakPassword": "Gunakan {min, number} hingga {max, number} karakter."
   },
   "freshSignIn": {
@@ -81,6 +82,7 @@
   "notice": {
     "title": "{count, plural, other {# kunci sandi ditambahkan sejak Anda terakhir masuk: {names}}}",
     "description": "Jika itu bukan Anda, hapus dan ganti kata sandi Anda.",
+    "descriptionNoPassword": "Jika itu bukan Anda, hapus dan keluarkan sesi Anda yang lain.",
     "review": "Tinjau kunci sandi",
     "dismiss": "Tutup"
   },
@@ -90,7 +92,9 @@
     "failed": "Tidak dapat masuk dengan kunci sandi",
     "cancelled": "Tidak ada kunci sandi yang dipakai. Coba lagi, atau masuk dengan kata sandi Anda.",
     "unknown": "Kunci sandi ini tidak terdaftar untuk Studio ini. Pilih yang lain, atau masuk dengan kata sandi Anda.",
-    "unverified": "Kunci sandi tidak dapat diperiksa. Coba lagi."
+    "unverified": "Kunci sandi tidak dapat diperiksa. Coba lagi.",
+    "wrongPassword": "Email atau kata sandi salah. Jika Anda memakai kunci sandi, masuklah dengannya.",
+    "wrongPasswordOnly": "Email atau kata sandi salah."
   },
   "members": {
     "menu": "Hapus kunci sandi…",

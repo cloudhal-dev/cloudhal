@@ -2799,7 +2799,7 @@
       "bound": "Hij is gekoppeld aan één e-mailadres en één rol; de genodigde kan geen van beide wijzigen.",
       "expiry": "Links verlopen standaard na {default}. Uitnodigingen voor beheerders verlopen binnen {admin}.",
       "keys": "De agentsleutels van een persoon doen nooit meer dan diens rol, en worden direct beperkt als de rol omlaag gaat.",
-      "owner": "Er is één eigenaar. Eigendom gaat alleen over naar een beheerder, met het wachtwoord van de eigenaar."
+      "owner": "Er is één eigenaar. Eigendom gaat alleen over naar een beheerder, met het wachtwoord of de toegangssleutel van de eigenaar."
     },
     "invites": {
       "title": "Openstaande uitnodigingen",
@@ -3046,7 +3046,7 @@
     "emailHint": "De uitnodiging is voor dit adres.",
     "nameHint": "Getoond naast je wijzigingen en goedkeuringen.",
     "existingTitle": "Je hebt al een account",
-    "existing": "Vul het wachtwoord in om ermee lid te worden.",
+    "existing": "Vul het wachtwoord in om ermee lid te worden. Heb je geen wachtwoord meer, kies dan een nieuw.",
     "submit": "Uitnodiging accepteren",
     "toSignIn": "Naar inloggen",
     "signOutFirst": "Log eerst uit en accepteer dan de uitnodiging.",
@@ -3065,7 +3065,7 @@
       "nameRequired": "Vul je naam in",
       "nameTooLong": "Maximaal {max} tekens",
       "weakPassword": "Gebruik minstens acht tekens",
-      "wrongPassword": "Dat wachtwoord klopt niet voor dit account"
+      "wrongPassword": "Dat wachtwoord werkt niet voor dit account. Heb je er geen meer, vraag een beheerder dan om een nieuwe uitnodiging."
     }
   },
   "resetPassword": {

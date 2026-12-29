@@ -54,7 +54,8 @@
     "limit": "Ett konto kan ha högst {max, number} lösennycklar. Ta bort en och lägg sedan till den nya.",
     "cancelled": "Ingen lösennyckel skapades. Försök igen när du är redo.",
     "alreadyRegistered": "Den här enheten eller lösenordshanteraren har redan en lösennyckel för ditt konto.",
-    "passkeySignIn": "Det kräver en inloggning med lösennyckel under de senaste 15 minuterna. Logga ut, logga in med din lösennyckel och försök igen.",
+    "passkeySignIn": "Det kräver en inloggning med lösennyckel under de senaste 15 minuterna. Tryck på knappen igen och bekräfta med din lösennyckel.",
+    "lastWayIn": "Det här är ditt enda sätt att logga in. Lägg först till en annan lösennyckel eller ange ett lösenord, och ta sedan bort den här.",
     "weakPassword": "Använd {min, number} till {max, number} tecken."
   },
   "freshSignIn": {
@@ -81,6 +82,7 @@
   "notice": {
     "title": "{count, plural, one {En lösennyckel har lagts till sedan din senaste inloggning: {names}} other {# lösennycklar har lagts till sedan din senaste inloggning: {names}}}",
     "description": "Om det inte var du, ta bort den och byt lösenord.",
+    "descriptionNoPassword": "Om det inte var du, ta bort den och logga ut dina andra sessioner.",
     "review": "Granska lösennycklar",
     "dismiss": "Stäng"
   },
@@ -90,7 +92,9 @@
     "failed": "Det gick inte att logga in med lösennyckeln",
     "cancelled": "Ingen lösennyckel användes. Försök igen eller logga in med ditt lösenord.",
     "unknown": "Den här lösennyckeln är inte registrerad för den här Studio. Välj en annan eller logga in med ditt lösenord.",
-    "unverified": "Lösennyckeln kunde inte kontrolleras. Försök igen."
+    "unverified": "Lösennyckeln kunde inte kontrolleras. Försök igen.",
+    "wrongPassword": "Fel e-post eller lösenord. Om du använder en lösennyckel, logga in med den.",
+    "wrongPasswordOnly": "Fel e-post eller lösenord."
   },
   "members": {
     "menu": "Ta bort lösennycklar…",

@@ -2799,7 +2799,7 @@
       "bound": "È legato a un indirizzo email e a un ruolo; chi è invitato non può cambiare né l’uno né l’altro.",
       "expiry": "Per impostazione predefinita i link scadono dopo {default}. Gli inviti per Amministratori scadono entro {admin}.",
       "keys": "Le chiavi agente di una persona non fanno mai più del suo ruolo, e si restringono subito quando il ruolo scende.",
-      "owner": "C’è un solo Proprietario. La proprietà passa solo a un Amministratore, con la password del Proprietario."
+      "owner": "C’è un solo Proprietario. La proprietà passa solo a un Amministratore, con la password o la passkey del Proprietario."
     },
     "invites": {
       "title": "Inviti in sospeso",
@@ -3046,7 +3046,7 @@
     "emailHint": "L’invito è per questo indirizzo.",
     "nameHint": "Mostrato accanto alle tue modifiche e approvazioni.",
     "existingTitle": "Hai già un account",
-    "existing": "Inserisci la sua password per entrare con quello.",
+    "existing": "Inserisci la sua password per entrare con quello. Se non hai più una password, scegline una nuova.",
     "submit": "Accetta invito",
     "toSignIn": "Vai all’accesso",
     "signOutFirst": "Esci prima, poi accetta l’invito.",
@@ -3065,7 +3065,7 @@
       "nameRequired": "Inserisci il tuo nome",
       "nameTooLong": "Al massimo {max} caratteri",
       "weakPassword": "Usa almeno 8 caratteri",
-      "wrongPassword": "La password non è corretta per questo account"
+      "wrongPassword": "Questa password non funziona per questo account. Se non ne hai più una, chiedi un nuovo invito a un Amministratore."
     }
   },
   "resetPassword": {

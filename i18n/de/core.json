@@ -2799,7 +2799,7 @@
       "bound": "Er ist an eine E-Mail-Adresse und eine Rolle gebunden; die eingeladene Person kann keines davon ändern.",
       "expiry": "Links laufen standardmäßig nach {default} ab. Administrator-Einladungen laufen innerhalb von {admin} ab.",
       "keys": "Die Agent-Schlüssel einer Person können nie mehr als ihre Rolle und werden sofort eingeschränkt, wenn die Rolle herabgestuft wird.",
-      "owner": "Es gibt einen Inhaber. Die Inhaberschaft geht nur an einen Administrator, mit dem Passwort des Inhabers."
+      "owner": "Es gibt einen Inhaber. Die Inhaberschaft geht nur an einen Administrator, mit dem Passwort oder Passkey des Inhabers."
     },
     "invites": {
       "title": "Ausstehende Einladungen",
@@ -3046,7 +3046,7 @@
     "emailHint": "Die Einladung gilt für diese Adresse.",
     "nameHint": "Wird neben deinen Änderungen und Freigaben angezeigt.",
     "existingTitle": "Du hast bereits ein Konto",
-    "existing": "Gib dessen Passwort ein, um damit beizutreten.",
+    "existing": "Gib dessen Passwort ein, um damit beizutreten. Wenn du kein Passwort mehr hast, wähle ein neues.",
     "submit": "Einladung annehmen",
     "toSignIn": "Zur Anmeldung",
     "signOutFirst": "Melde dich zuerst ab und nimm dann die Einladung an.",
@@ -3065,7 +3065,7 @@
       "nameRequired": "Gib deinen Namen ein",
       "nameTooLong": "Höchstens {max} Zeichen",
       "weakPassword": "Verwende mindestens 8 Zeichen",
-      "wrongPassword": "Das Passwort ist für dieses Konto nicht richtig"
+      "wrongPassword": "Dieses Passwort funktioniert für dieses Konto nicht. Wenn du keines mehr hast, bitte einen Administrator um eine neue Einladung."
     }
   },
   "resetPassword": {

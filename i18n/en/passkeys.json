@@ -54,7 +54,8 @@
     "limit": "An account can have at most {max, number} passkeys. Remove one, then add the new one.",
     "cancelled": "No passkey was created. Try again when you're ready.",
     "alreadyRegistered": "This device or password manager already holds a passkey for your account.",
-    "passkeySignIn": "This needs a sign-in with a passkey from the last 15 minutes. Sign out, sign in with your passkey, then try again.",
+    "passkeySignIn": "This needs a passkey sign-in from the last 15 minutes. Press the button again and confirm with your passkey.",
+    "lastWayIn": "This is your only way to sign in. Add another passkey or set a password first, then remove this one.",
     "weakPassword": "Use {min, number} to {max, number} characters."
   },
   "freshSignIn": {
@@ -81,6 +82,7 @@
   "notice": {
     "title": "{count, plural, one {A passkey was added since your last sign-in: {names}} other {# passkeys were added since your last sign-in: {names}}}",
     "description": "If it wasn't you, remove it and change your password.",
+    "descriptionNoPassword": "If it wasn't you, remove it and sign out your other sessions.",
     "review": "Review passkeys",
     "dismiss": "Dismiss"
   },
@@ -90,7 +92,9 @@
     "failed": "Couldn't sign in with a passkey",
     "cancelled": "No passkey was used. Try again, or sign in with your password.",
     "unknown": "This passkey isn't registered for this Studio. Choose another one, or sign in with your password.",
-    "unverified": "The passkey couldn't be checked. Try again."
+    "unverified": "The passkey couldn't be checked. Try again.",
+    "wrongPassword": "Wrong email or password. If you use a passkey, sign in with it.",
+    "wrongPasswordOnly": "Wrong email or password."
   },
   "members": {
     "menu": "Remove passkeys…",

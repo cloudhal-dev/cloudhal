@@ -2799,7 +2799,7 @@
       "bound": "Bağlantı tek bir e-posta adresine ve tek bir role bağlıdır; davet edilen kişi ikisini de değiştiremez.",
       "expiry": "Bağlantılar varsayılan olarak {default} sonra geçersiz olur. Yönetici davetleri en geç {admin} içinde sona erer.",
       "keys": "Bir kişinin agent anahtarları rolünü asla aşmaz; rolü düştüğünde anahtarlar da hemen daralır.",
-      "owner": "Tek bir Sahip vardır. Sahiplik yalnızca bir Yöneticiye, Sahibin şifresiyle devredilir."
+      "owner": "Tek bir Sahip vardır. Sahiplik yalnızca bir Yöneticiye, Sahibin şifresiyle ya da geçiş anahtarıyla devredilir."
     },
     "invites": {
       "title": "Bekleyen davetler",
@@ -3046,7 +3046,7 @@
     "emailHint": "Davet bu adres için.",
     "nameHint": "Değişikliklerinin ve onaylarının yanında görünür.",
     "existingTitle": "Zaten bir hesabın var",
-    "existing": "Bu hesapla katılmak için şifresini gir.",
+    "existing": "Bu hesapla katılmak için şifresini gir. Artık şifren yoksa yeni bir tane seç.",
     "submit": "Daveti kabul et",
     "toSignIn": "Giriş sayfasına git",
     "signOutFirst": "Önce çıkış yap, sonra daveti kabul et.",
@@ -3065,7 +3065,7 @@
       "nameRequired": "Adını yaz",
       "nameTooLong": "En fazla {max} karakter kullan",
       "weakPassword": "En az 8 karakter kullan",
-      "wrongPassword": "Bu hesabın şifresi bu değil"
+      "wrongPassword": "Bu şifre bu hesapta çalışmıyor. Artık şifren yoksa bir Yöneticiden yeni bir davet iste."
     }
   },
   "resetPassword": {

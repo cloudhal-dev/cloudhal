@@ -2799,7 +2799,7 @@
       "bound": "Il est lié à une adresse e-mail et à un rôle ; la personne invitée ne peut changer ni l’un ni l’autre.",
       "expiry": "Par défaut, les liens expirent après {default}. Les invitations d’Administrateurs expirent sous {admin}.",
       "keys": "Les clés d’agent d’une personne ne font jamais plus que son rôle, et se restreignent immédiatement si ce rôle baisse.",
-      "owner": "Il y a un seul Propriétaire. La propriété ne passe qu’à un Administrateur, avec le mot de passe du Propriétaire."
+      "owner": "Il y a un seul Propriétaire. La propriété ne passe qu’à un Administrateur, avec le mot de passe ou la clé d’accès du Propriétaire."
     },
     "invites": {
       "title": "Invitations en attente",
@@ -3046,7 +3046,7 @@
     "emailHint": "L’invitation est destinée à cette adresse.",
     "nameHint": "Affiché à côté de vos modifications et approbations.",
     "existingTitle": "Vous avez déjà un compte",
-    "existing": "Saisissez son mot de passe pour rejoindre l’équipe avec ce compte.",
+    "existing": "Saisissez son mot de passe pour rejoindre l’équipe avec ce compte. Si vous n’avez plus de mot de passe, choisissez-en un nouveau.",
     "submit": "Accepter l’invitation",
     "toSignIn": "Aller à la connexion",
     "signOutFirst": "Déconnectez-vous d’abord, puis acceptez l’invitation.",
@@ -3065,7 +3065,7 @@
       "nameRequired": "Saisissez votre nom",
       "nameTooLong": "{max} caractères au maximum",
       "weakPassword": "Au moins huit caractères",
-      "wrongPassword": "Ce mot de passe ne correspond pas à ce compte"
+      "wrongPassword": "Ce mot de passe ne fonctionne pas pour ce compte. Si vous n’en avez plus, demandez une nouvelle invitation à un Administrateur."
     }
   },
   "resetPassword": {

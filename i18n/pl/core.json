@@ -2799,7 +2799,7 @@
       "bound": "Jest powiązany z jednym adresem e-mail i jedną rolą; zaproszona osoba nie może zmienić żadnego z nich.",
       "expiry": "Linki domyślnie wygasają po {default}. Zaproszenia dla Administratorów wygasają w ciągu {admin}.",
       "keys": "Klucze agentów danej osoby nigdy nie robią więcej niż jej rola i od razu się zawężają, gdy rola się obniża.",
-      "owner": "Właściciel jest jeden. Własność przechodzi tylko na Administratora, z hasłem Właściciela."
+      "owner": "Właściciel jest jeden. Własność przechodzi tylko na Administratora, z hasłem lub kluczem dostępu Właściciela."
     },
     "invites": {
       "title": "Oczekujące zaproszenia",
@@ -3046,7 +3046,7 @@
     "emailHint": "Zaproszenie jest dla tego adresu.",
     "nameHint": "Widoczne przy twoich zmianach i zatwierdzeniach.",
     "existingTitle": "Masz już konto",
-    "existing": "Wpisz jego hasło, aby dołączyć z nim.",
+    "existing": "Wpisz jego hasło, aby dołączyć z nim. Jeśli nie masz już hasła, wybierz nowe.",
     "submit": "Przyjmij zaproszenie",
     "toSignIn": "Przejdź do logowania",
     "signOutFirst": "Najpierw się wyloguj, a potem przyjmij zaproszenie.",
@@ -3065,7 +3065,7 @@
       "nameRequired": "Wpisz imię i nazwisko",
       "nameTooLong": "Najwyżej {max} znaków",
       "weakPassword": "Użyj co najmniej ośmiu znaków",
-      "wrongPassword": "To hasło nie pasuje do tego konta"
+      "wrongPassword": "To hasło nie działa dla tego konta. Jeśli nie masz już hasła, poproś Administratora o nowe zaproszenie."
     }
   },
   "resetPassword": {

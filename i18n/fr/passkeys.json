@@ -54,7 +54,8 @@
     "limit": "Un compte peut avoir au plus {max, number} clés d'accès. Retirez-en une, puis ajoutez la nouvelle.",
     "cancelled": "Aucune clé d'accès n'a été créée. Réessayez quand vous êtes prêt.",
     "alreadyRegistered": "Cet appareil ou ce gestionnaire de mots de passe contient déjà une clé d'accès pour votre compte.",
-    "passkeySignIn": "Il faut une connexion avec une clé d'accès datant de moins de 15 minutes. Déconnectez-vous, connectez-vous avec votre clé d'accès, puis réessayez.",
+    "passkeySignIn": "Il faut une connexion avec une clé d'accès datant de moins de 15 minutes. Appuyez de nouveau sur le bouton et confirmez avec votre clé d'accès.",
+    "lastWayIn": "C'est votre seul moyen de vous connecter. Ajoutez d'abord une autre clé d'accès ou définissez un mot de passe, puis retirez celle-ci.",
     "weakPassword": "Utilisez entre {min, number} et {max, number} caractères."
   },
   "freshSignIn": {
@@ -81,6 +82,7 @@
   "notice": {
     "title": "{count, plural, one {Une clé d'accès a été ajoutée depuis votre dernière connexion : {names}} many {# de clés d'accès ont été ajoutées depuis votre dernière connexion : {names}} other {# clés d'accès ont été ajoutées depuis votre dernière connexion : {names}}}",
     "description": "Si ce n'était pas vous, retirez-la et changez votre mot de passe.",
+    "descriptionNoPassword": "Si ce n'était pas vous, retirez-la et déconnectez vos autres sessions.",
     "review": "Vérifier les clés d'accès",
     "dismiss": "Fermer"
   },
@@ -90,7 +92,9 @@
     "failed": "Impossible de se connecter avec une clé d'accès",
     "cancelled": "Aucune clé d'accès n'a été utilisée. Réessayez, ou connectez-vous avec votre mot de passe.",
     "unknown": "Cette clé d'accès n'est pas enregistrée pour ce Studio. Choisissez-en une autre, ou connectez-vous avec votre mot de passe.",
-    "unverified": "La clé d'accès n'a pas pu être vérifiée. Réessayez."
+    "unverified": "La clé d'accès n'a pas pu être vérifiée. Réessayez.",
+    "wrongPassword": "E-mail ou mot de passe incorrect. Si vous utilisez une clé d'accès, connectez-vous avec.",
+    "wrongPasswordOnly": "E-mail ou mot de passe incorrect."
   },
   "members": {
     "menu": "Retirer les clés d'accès…",

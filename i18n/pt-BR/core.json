@@ -2799,7 +2799,7 @@
       "bound": "Ele fica vinculado a um endereço de e-mail e a uma função; a pessoa convidada não pode alterar nenhum dos dois.",
       "expiry": "Por padrão, os links expiram após {default}. Convites de Administrador expiram em até {admin}.",
       "keys": "As chaves de agente de uma pessoa nunca fazem mais do que a função dela e são limitadas na hora quando a função é rebaixada.",
-      "owner": "Existe um Proprietário. A propriedade só passa para um Administrador, com a senha do Proprietário."
+      "owner": "Existe um Proprietário. A propriedade só passa para um Administrador, com a senha ou a chave de acesso do Proprietário."
     },
     "invites": {
       "title": "Convites pendentes",
@@ -3046,7 +3046,7 @@
     "emailHint": "O convite é para este endereço.",
     "nameHint": "Aparece ao lado das suas alterações e aprovações.",
     "existingTitle": "Você já tem uma conta",
-    "existing": "Digite a senha dela para entrar com ela.",
+    "existing": "Digite a senha dela para entrar com ela. Se você não tem mais uma senha, escolha uma nova.",
     "submit": "Aceitar convite",
     "toSignIn": "Ir para o login",
     "signOutFirst": "Saia primeiro e depois aceite o convite.",
@@ -3065,7 +3065,7 @@
       "nameRequired": "Digite seu nome",
       "nameTooLong": "No máximo {max} caracteres",
       "weakPassword": "Use pelo menos oito caracteres",
-      "wrongPassword": "Essa senha não está correta para esta conta"
+      "wrongPassword": "Essa senha não funciona para esta conta. Se você não tem mais uma, peça um novo convite a um Administrador."
     }
   },
   "resetPassword": {

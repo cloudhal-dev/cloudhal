@@ -54,7 +54,8 @@
     "limit": "Konto może mieć najwyżej {max, number} kluczy dostępu. Usuń jeden, a potem dodaj nowy.",
     "cancelled": "Nie utworzono klucza dostępu. Spróbuj ponownie, gdy będziesz gotowy.",
     "alreadyRegistered": "To urządzenie lub menedżer haseł ma już klucz dostępu do Twojego konta.",
-    "passkeySignIn": "Wymaga to zalogowania kluczem dostępu w ciągu ostatnich 15 minut. Wyloguj się, zaloguj kluczem dostępu i spróbuj ponownie.",
+    "passkeySignIn": "Wymaga to zalogowania kluczem dostępu w ciągu ostatnich 15 minut. Naciśnij przycisk ponownie i potwierdź kluczem dostępu.",
+    "lastWayIn": "To jedyny sposób, w jaki możesz się zalogować. Najpierw dodaj inny klucz dostępu lub ustaw hasło, a potem usuń ten.",
     "weakPassword": "Użyj od {min, number} do {max, number} znaków."
   },
   "freshSignIn": {
@@ -81,6 +82,7 @@
   "notice": {
     "title": "{count, plural, one {Od ostatniego logowania dodano klucz dostępu: {names}} few {Od ostatniego logowania dodano # klucze dostępu: {names}} many {Od ostatniego logowania dodano # kluczy dostępu: {names}} other {Od ostatniego logowania dodano # klucza dostępu: {names}}}",
     "description": "Jeśli to nie Ty, usuń go i zmień hasło.",
+    "descriptionNoPassword": "Jeśli to nie Ty, usuń go i wyloguj pozostałe sesje.",
     "review": "Przejrzyj klucze dostępu",
     "dismiss": "Zamknij"
   },
@@ -90,7 +92,9 @@
     "failed": "Nie udało się zalogować kluczem dostępu",
     "cancelled": "Nie użyto żadnego klucza dostępu. Spróbuj ponownie lub zaloguj się hasłem.",
     "unknown": "Ten klucz dostępu nie jest zarejestrowany w tym Studio. Wybierz inny lub zaloguj się hasłem.",
-    "unverified": "Nie udało się sprawdzić klucza dostępu. Spróbuj ponownie."
+    "unverified": "Nie udało się sprawdzić klucza dostępu. Spróbuj ponownie.",
+    "wrongPassword": "Nieprawidłowy e-mail lub hasło. Jeśli używasz klucza dostępu, zaloguj się nim.",
+    "wrongPasswordOnly": "Nieprawidłowy e-mail lub hasło."
   },
   "members": {
     "menu": "Usuń klucze dostępu…",

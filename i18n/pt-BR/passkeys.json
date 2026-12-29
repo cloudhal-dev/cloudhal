@@ -54,7 +54,8 @@
     "limit": "Uma conta pode ter no máximo {max, number} chaves de acesso. Remova uma e depois adicione a nova.",
     "cancelled": "Nenhuma chave de acesso foi criada. Tente de novo quando quiser.",
     "alreadyRegistered": "Este dispositivo ou gerenciador de senhas já tem uma chave de acesso para sua conta.",
-    "passkeySignIn": "Isso exige ter entrado com uma chave de acesso nos últimos 15 minutos. Saia, entre com sua chave de acesso e tente de novo.",
+    "passkeySignIn": "Isso exige ter entrado com uma chave de acesso nos últimos 15 minutos. Pressione o botão de novo e confirme com sua chave de acesso.",
+    "lastWayIn": "Esta é sua única forma de entrar. Adicione outra chave de acesso ou defina uma senha primeiro, depois remova esta.",
     "weakPassword": "Use de {min, number} a {max, number} caracteres."
   },
   "freshSignIn": {
@@ -81,6 +82,7 @@
   "notice": {
     "title": "{count, plural, one {Uma chave de acesso foi adicionada desde seu último acesso: {names}} many {# de chaves de acesso foram adicionadas desde seu último acesso: {names}} other {# chaves de acesso foram adicionadas desde seu último acesso: {names}}}",
     "description": "Se não foi você, remova-a e altere sua senha.",
+    "descriptionNoPassword": "Se não foi você, remova-a e encerre suas outras sessões.",
     "review": "Revisar chaves de acesso",
     "dismiss": "Dispensar"
   },
@@ -90,7 +92,9 @@
     "failed": "Não foi possível entrar com a chave de acesso",
     "cancelled": "Nenhuma chave de acesso foi usada. Tente de novo ou entre com sua senha.",
     "unknown": "Esta chave de acesso não está registrada neste Studio. Escolha outra ou entre com sua senha.",
-    "unverified": "Não foi possível verificar a chave de acesso. Tente de novo."
+    "unverified": "Não foi possível verificar a chave de acesso. Tente de novo.",
+    "wrongPassword": "E-mail ou senha incorretos. Se você usa uma chave de acesso, entre com ela.",
+    "wrongPasswordOnly": "E-mail ou senha incorretos."
   },
   "members": {
     "menu": "Remover chaves de acesso…",

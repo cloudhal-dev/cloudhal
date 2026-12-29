@@ -54,7 +54,8 @@
     "limit": "Una cuenta puede tener como máximo {max, number} llaves de acceso. Quita una y luego añade la nueva.",
     "cancelled": "No se creó ninguna llave de acceso. Vuelve a intentarlo cuando quieras.",
     "alreadyRegistered": "Este dispositivo o gestor de contraseñas ya tiene una llave de acceso para tu cuenta.",
-    "passkeySignIn": "Hace falta haber iniciado sesión con una llave de acceso en los últimos 15 minutos. Cierra sesión, inicia sesión con tu llave de acceso y vuelve a intentarlo.",
+    "passkeySignIn": "Hace falta haber iniciado sesión con una llave de acceso en los últimos 15 minutos. Pulsa otra vez el botón y confirma con tu llave de acceso.",
+    "lastWayIn": "Es tu única forma de iniciar sesión. Añade antes otra llave de acceso o define una contraseña y después quita esta.",
     "weakPassword": "Usa entre {min, number} y {max, number} caracteres."
   },
   "freshSignIn": {
@@ -81,6 +82,7 @@
   "notice": {
     "title": "{count, plural, one {Se añadió una llave de acceso desde tu último inicio de sesión: {names}} many {Se añadieron # de llaves de acceso desde tu último inicio de sesión: {names}} other {Se añadieron # llaves de acceso desde tu último inicio de sesión: {names}}}",
     "description": "Si no fuiste tú, quítala y cambia tu contraseña.",
+    "descriptionNoPassword": "Si no fuiste tú, quítala y cierra tus otras sesiones.",
     "review": "Revisar llaves de acceso",
     "dismiss": "Cerrar"
   },
@@ -90,7 +92,9 @@
     "failed": "No se pudo iniciar sesión con la llave de acceso",
     "cancelled": "No se usó ninguna llave de acceso. Vuelve a intentarlo o inicia sesión con tu contraseña.",
     "unknown": "Esta llave de acceso no está registrada en este Studio. Elige otra o inicia sesión con tu contraseña.",
-    "unverified": "No se pudo comprobar la llave de acceso. Vuelve a intentarlo."
+    "unverified": "No se pudo comprobar la llave de acceso. Vuelve a intentarlo.",
+    "wrongPassword": "Correo o contraseña incorrectos. Si usas una llave de acceso, inicia sesión con ella.",
+    "wrongPasswordOnly": "Correo o contraseña incorrectos."
   },
   "members": {
     "menu": "Quitar llaves de acceso…",

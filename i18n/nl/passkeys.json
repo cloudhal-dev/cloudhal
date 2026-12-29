@@ -54,7 +54,8 @@
     "limit": "Een account kan maximaal {max, number} toegangssleutels hebben. Verwijder er een en voeg dan de nieuwe toe.",
     "cancelled": "Er is geen toegangssleutel gemaakt. Probeer het opnieuw wanneer je klaar bent.",
     "alreadyRegistered": "Dit apparaat of deze wachtwoordbeheerder heeft al een toegangssleutel voor je account.",
-    "passkeySignIn": "Hiervoor moet je je in de afgelopen 15 minuten met een toegangssleutel hebben aangemeld. Meld je af, meld je aan met je toegangssleutel en probeer het opnieuw.",
+    "passkeySignIn": "Hiervoor moet je je in de afgelopen 15 minuten met een toegangssleutel hebben aangemeld. Druk nog eens op de knop en bevestig met je toegangssleutel.",
+    "lastWayIn": "Dit is je enige manier om je aan te melden. Voeg eerst een andere toegangssleutel toe of stel een wachtwoord in, en verwijder daarna deze.",
     "weakPassword": "Gebruik {min, number} tot {max, number} tekens."
   },
   "freshSignIn": {
@@ -81,6 +82,7 @@
   "notice": {
     "title": "{count, plural, one {Sinds je laatste aanmelding is er een toegangssleutel toegevoegd: {names}} other {Sinds je laatste aanmelding zijn er # toegangssleutels toegevoegd: {names}}}",
     "description": "Was jij het niet? Verwijder hem en wijzig je wachtwoord.",
+    "descriptionNoPassword": "Was jij het niet? Verwijder hem en meld je andere sessies af.",
     "review": "Toegangssleutels bekijken",
     "dismiss": "Sluiten"
   },
@@ -90,7 +92,9 @@
     "failed": "Aanmelden met een toegangssleutel is mislukt",
     "cancelled": "Er is geen toegangssleutel gebruikt. Probeer het opnieuw, of meld je aan met je wachtwoord.",
     "unknown": "Deze toegangssleutel is niet geregistreerd voor deze Studio. Kies een andere, of meld je aan met je wachtwoord.",
-    "unverified": "De toegangssleutel kon niet worden gecontroleerd. Probeer het opnieuw."
+    "unverified": "De toegangssleutel kon niet worden gecontroleerd. Probeer het opnieuw.",
+    "wrongPassword": "E-mailadres of wachtwoord klopt niet. Gebruik je een toegangssleutel, meld je daar dan mee aan.",
+    "wrongPasswordOnly": "E-mailadres of wachtwoord klopt niet."
   },
   "members": {
     "menu": "Toegangssleutels verwijderen…",

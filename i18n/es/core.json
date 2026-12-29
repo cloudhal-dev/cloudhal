@@ -2799,7 +2799,7 @@
       "bound": "Está vinculado a una dirección de correo y a un rol; la persona invitada no puede cambiar ninguno de los dos.",
       "expiry": "Los enlaces caducan tras {default} de forma predeterminada. Las invitaciones de Administrador caducan en {admin} como máximo.",
       "keys": "Las claves de agente de una persona nunca hacen más que su rol, y se restringen al instante cuando el rol baja.",
-      "owner": "Hay un único Propietario. La propiedad solo pasa a un Administrador, con la contraseña del Propietario."
+      "owner": "Hay un único Propietario. La propiedad solo pasa a un Administrador, con la contraseña o la llave de acceso del Propietario."
     },
     "invites": {
       "title": "Invitaciones pendientes",
@@ -3046,7 +3046,7 @@
     "emailHint": "La invitación es para esta dirección.",
     "nameHint": "Se muestra junto a tus cambios y aprobaciones.",
     "existingTitle": "Ya tienes una cuenta",
-    "existing": "Escribe su contraseña para unirte con ella.",
+    "existing": "Escribe su contraseña para unirte con ella. Si ya no tienes contraseña, elige una nueva.",
     "submit": "Aceptar invitación",
     "toSignIn": "Ir a iniciar sesión",
     "signOutFirst": "Primero cierra sesión y luego acepta la invitación.",
@@ -3065,7 +3065,7 @@
       "nameRequired": "Escribe tu nombre",
       "nameTooLong": "Como máximo {max} caracteres",
       "weakPassword": "Usa al menos ocho caracteres",
-      "wrongPassword": "Esa contraseña no es correcta para esta cuenta"
+      "wrongPassword": "Esa contraseña no funciona para esta cuenta. Si ya no tienes ninguna, pide una invitación nueva a un Administrador."
     }
   },
   "resetPassword": {

@@ -2799,7 +2799,7 @@
       "bound": "Tautan terikat pada satu alamat email dan satu peran; orang yang diundang tidak dapat mengubah keduanya.",
       "expiry": "Secara bawaan tautan kedaluwarsa setelah {default}. Undangan Administrator kedaluwarsa dalam {admin}.",
       "keys": "Kunci agen seseorang tidak pernah melakukan lebih dari perannya, dan langsung dipersempit saat perannya turun.",
-      "owner": "Hanya ada satu Pemilik. Kepemilikan hanya berpindah ke Administrator, dengan kata sandi Pemilik."
+      "owner": "Hanya ada satu Pemilik. Kepemilikan hanya berpindah ke Administrator, dengan kata sandi atau kunci sandi Pemilik."
     },
     "invites": {
       "title": "Undangan tertunda",
@@ -3046,7 +3046,7 @@
     "emailHint": "Undangan ini untuk alamat ini.",
     "nameHint": "Ditampilkan di samping perubahan dan persetujuan Anda.",
     "existingTitle": "Anda sudah memiliki akun",
-    "existing": "Masukkan kata sandinya untuk bergabung dengan akun itu.",
+    "existing": "Masukkan kata sandinya untuk bergabung dengan akun itu. Jika Anda tidak lagi punya kata sandi, pilih yang baru.",
     "submit": "Terima undangan",
     "toSignIn": "Buka halaman masuk",
     "signOutFirst": "Keluar terlebih dahulu, lalu terima undangan.",
@@ -3065,7 +3065,7 @@
       "nameRequired": "Masukkan nama Anda",
       "nameTooLong": "Paling banyak {max} karakter",
       "weakPassword": "Gunakan minimal 8 karakter",
-      "wrongPassword": "Kata sandi itu salah untuk akun ini"
+      "wrongPassword": "Kata sandi itu tidak berfungsi untuk akun ini. Jika Anda tidak lagi punya kata sandi, minta undangan baru kepada Administrator."
     }
   },
   "resetPassword": {

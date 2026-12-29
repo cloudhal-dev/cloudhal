@@ -6616,7 +6616,7 @@
     "en": "A person's agent keys never do more than their role, and narrow at once when the role goes down."
   },
   "members.how.owner": {
-    "en": "There is one Owner. Ownership moves only to an Administrator, with the Owner's password."
+    "en": "There is one Owner. Ownership moves only to an Administrator, with the Owner's password or passkey."
   },
   "members.invites.title": {
     "en": "Pending invites"
@@ -7246,7 +7246,8 @@
     "en": "You already have an account"
   },
   "inviteAccept.existing": {
-    "en": "Enter its password to join with it."
+    "en": "Enter its password to join with it. If you no longer have a password, choose a new one.",
+    "note": "The same for every account: it must not say whether this one still has a password."
   },
   "inviteAccept.submit": {
     "en": "Accept invite"
@@ -7300,7 +7301,7 @@
     "en": "Use at least 8 characters"
   },
   "inviteAccept.errors.wrongPassword": {
-    "en": "That password isn't right for this account"
+    "en": "That password doesn't work for this account. If you no longer have one, ask an Administrator for a new invite."
   },
   "resetPassword.title": {
     "en": "Choose a new password"
@@ -15082,7 +15083,11 @@
     "en": "This device or password manager already holds a passkey for your account."
   },
   "passkeys.errors.passkeySignIn": {
-    "en": "This needs a sign-in with a passkey from the last 15 minutes. Sign out, sign in with your passkey, then try again."
+    "en": "This needs a passkey sign-in from the last 15 minutes. Press the button again and confirm with your passkey."
+  },
+  "passkeys.errors.lastWayIn": {
+    "en": "This is your only way to sign in. Add another passkey or set a password first, then remove this one.",
+    "note": "Removing the last passkey of an account without a password."
   },
   "passkeys.errors.weakPassword": {
     "en": "Use {min, number} to {max, number} characters."
@@ -15138,6 +15143,10 @@
   "passkeys.notice.description": {
     "en": "If it wasn't you, remove it and change your password."
   },
+  "passkeys.notice.descriptionNoPassword": {
+    "en": "If it wasn't you, remove it and sign out your other sessions.",
+    "note": "The same for an account without a password."
+  },
   "passkeys.notice.review": {
     "en": "Review passkeys"
   },
@@ -15163,6 +15172,14 @@
   "passkeys.signIn.unverified": {
     "en": "The passkey couldn't be checked. Try again."
   },
+  "passkeys.signIn.wrongPassword": {
+    "en": "Wrong email or password. If you use a passkey, sign in with it.",
+    "note": "A failed password, the same words for every address (P4): never say who has a password."
+  },
+  "passkeys.signIn.wrongPasswordOnly": {
+    "en": "Wrong email or password.",
+    "note": "The same where passkeys aren't offered."
+  },
   "passkeys.members.menu": {
     "en": "Remove passkeys…"
   },
@@ -15180,6 +15197,168 @@
   },
   "passkeys.members.resetCount": {
     "en": "{count, plural, =0 {This account has no passkeys.} one {This account has # passkey. A reset doesn't remove it: if the account may be compromised, remove its passkeys too.} other {This account has # passkeys. A reset doesn't remove them: if the account may be compromised, remove its passkeys too.}}"
+  },
+  "passwordless.badge": {
+    "en": "Passkey only",
+    "note": "On an account without a password: Account › Password and the members table."
+  },
+  "passwordless.confirmNext": {
+    "en": "When you continue, your browser asks for your passkey. If that doesn't work, nothing changes.",
+    "note": "Before an action that confirms with a passkey first."
+  },
+  "passwordless.offer.title": {
+    "en": "Sign in with passkeys only"
+  },
+  "passwordless.offer.description": {
+    "en": "Turn your password off, so that nobody can sign in with it."
+  },
+  "passwordless.offer.open": {
+    "en": "Turn password off…"
+  },
+  "passwordless.dialog.title": {
+    "en": "Turn your password off?"
+  },
+  "passwordless.dialog.description": {
+    "en": "You'll sign in to Studio with your passkeys only."
+  },
+  "passwordless.dialog.needs": {
+    "en": "What this needs"
+  },
+  "passwordless.dialog.met": {
+    "en": "Done:",
+    "note": "Before a condition, for screen readers only: its icon shows the same."
+  },
+  "passwordless.dialog.missing": {
+    "en": "Missing:"
+  },
+  "passwordless.dialog.passkeys": {
+    "en": "Two passkeys that work here, or one marked “{synced}”.",
+    "note": "{synced}: the badge of a synced passkey, as the Passkeys table shows it."
+  },
+  "passwordless.dialog.passkeysMissing": {
+    "en": "Add a passkey on a second device, or one marked “{synced}”, under Passkeys. Then try again."
+  },
+  "passwordless.dialog.owner": {
+    "en": "A way to let you, the Owner, back in."
+  },
+  "passwordless.dialog.ownerMissing": {
+    "en": "Make somebody an Administrator, or set up email on the server. Then try again."
+  },
+  "passwordless.dialog.browser": {
+    "en": "A browser that can use passkeys."
+  },
+  "passwordless.dialog.browserMissing": {
+    "en": "This browser can't use passkeys. Open Studio in another one."
+  },
+  "passwordless.dialog.changes": {
+    "en": "What changes"
+  },
+  "passwordless.dialog.stops": {
+    "en": "Your password stops working at once, for you and for anybody who knows it."
+  },
+  "passwordless.dialog.sessions": {
+    "en": "Devices that are signed in stay signed in. You can sign them out under “{section}”.",
+    "note": "{section}: the title of the Account page's list of sessions."
+  },
+  "passwordless.dialog.submit": {
+    "en": "Turn password off"
+  },
+  "passwordless.dialog.failed": {
+    "en": "Couldn't turn your password off"
+  },
+  "passwordless.dialog.done": {
+    "en": "Your password is off"
+  },
+  "passwordless.dialog.doneDescription": {
+    "en": "From now on, sign in with a passkey."
+  },
+  "passwordless.wayBack.title": {
+    "en": "If you lose your passkeys"
+  },
+  "passwordless.wayBack.mail": {
+    "en": "Choose “{forgot}” on the sign-in page. We email a link to {email}, and you set a new password with it. An Administrator can give you such a link too."
+  },
+  "passwordless.wayBack.administrator": {
+    "en": "Ask an Administrator or the Owner for a reset link, and set a new password with it. This server can't send email, so you can't get a link on your own."
+  },
+  "passwordless.wayBack.ownerMail": {
+    "en": "Choose “{forgot}” on the sign-in page. We email a link to {email}, and you set a new password with it. Nobody in Studio can make such a link for the Owner, so check that email reaches you there."
+  },
+  "passwordless.wayBack.ownerTransfer": {
+    "en": "Nobody in Studio can make a reset link for the Owner, and this server can't send email. Somebody with access to the server has to make an Administrator the new Owner ({command}). The new Owner can then give you a reset link, and you come back as an Administrator.",
+    "note": "{command} is a terminal command."
+  },
+  "passwordless.wayBack.none": {
+    "en": "Nothing could let you back in: this server can't send email, and there is no Administrator. Set a password, make somebody an Administrator, or set up email."
+  },
+  "passwordless.account.description": {
+    "en": "This account has no password. You sign in with your passkeys only."
+  },
+  "passwordless.account.passkeys": {
+    "en": "Sign in with your fingerprint, face or screen lock. This account has no password, so your passkeys are your only way in."
+  },
+  "passwordless.account.set": {
+    "en": "Set a password"
+  },
+  "passwordless.account.setDescription": {
+    "en": "You can then sign in with it too. Your passkeys keep working."
+  },
+  "passwordless.account.lockedTitle": {
+    "en": "If you sign out now, you can't sign in again"
+  },
+  "passwordless.account.locked": {
+    "en": "You have no password, and your passkeys don't work here: passkeys are off, or this Studio moved to another address. How to get back in is described below."
+  },
+  "passwordless.errors.unavailable": {
+    "en": "Passkeys are now off on this Studio, so your password has to stay on."
+  },
+  "passwordless.errors.conflict": {
+    "en": "Your account changed at the same moment, so nothing was turned off. Try again."
+  },
+  "passwordless.errors.notSet": {
+    "en": "Your password was already off."
+  },
+  "passwordless.members.badgeHint": {
+    "en": "This account has no password. It signs in with passkeys."
+  },
+  "passwordless.members.locked": {
+    "en": "Can't sign in"
+  },
+  "passwordless.members.lockedHint": {
+    "en": "This account has no password, and none of its passkeys works here."
+  },
+  "passwordless.members.warningTitle": {
+    "en": "{count, plural, one {# person can't sign in} other {# people can't sign in}}"
+  },
+  "passwordless.members.warning": {
+    "en": "They have no password, and their passkeys don't work here: passkeys are off, or this Studio moved to another address. Create a password reset link for each of them, from the menu beside their name."
+  },
+  "passwordless.members.warningOwner": {
+    "en": "Nobody in Studio can make a link for the Owner. If this server sends email, the Owner chooses “{forgot}” on the sign-in page. If not, ownership has to be transferred on the server ({command})."
+  },
+  "passwordless.members.remove": {
+    "en": "{count, plural, one {Their passkey stops working at once.} other {All # of their passkeys stop working at once.}} They have no password, so they need a reset link to get back in."
+  },
+  "passwordless.members.removeLink": {
+    "en": "You get that link here, once. It works for one hour."
+  },
+  "passwordless.members.revealTitle": {
+    "en": "Passkeys removed: pass on the reset link"
+  },
+  "passwordless.members.reveal": {
+    "en": "{name} is signed out everywhere and can set a password with this link."
+  },
+  "passwordless.members.mailed": {
+    "en": "We emailed the link to {email}."
+  },
+  "passwordless.members.notMailed": {
+    "en": "The link was not emailed. Send it to {name} privately, in a direct message."
+  },
+  "passwordless.members.ownerNeeds": {
+    "en": "You have no password, and this is the only Administrator who could help you back in if you lose your passkeys. Make somebody else an Administrator first, or set a password under Account."
+  },
+  "passwordless.members.transfer": {
+    "en": "You have no password, so your browser asks for your passkey instead."
   },
   "presence.here": {
     "en": "Also here"
