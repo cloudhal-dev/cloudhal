@@ -683,6 +683,34 @@ function guardSuite(label: string, factory: StoreFactory, sqlite: boolean): void
         await consistent();
       });
 
+      it("after a publish the site alone waits: its pointer is newer than the snapshot, and marked", async () => {
+        const snap = await store.createSnapshot(siteId, { actor: ada, reason: "publish" });
+        const before = await site();
+        now += 1000;
+        await over(sql, { actor: person }).publish(before, snap.id);
+        const refs = new Map((await store.currentNodeRefs(siteId)).map((r) => [r.id, r]));
+        const behind = snap.nodes.filter((r) => refs.get(r.id)?.hash !== r.hash);
+        expect(behind.map((r) => r.id)).toEqual([siteId]);
+        expect(refs.size).toBe(snap.nodes.length);
+        // Nothing but the pointer: a snapshot cannot hold that it is the published one.
+        const { rev: _r, updatedAt: _u, publishedSnapshotId, ...rest } = await site();
+        const { rev, updatedAt: _v, publishedSnapshotId: _p, ...was } = before;
+        expect(publishedSnapshotId).toBe(snap.id);
+        expect(rest).toEqual(was);
+        const mark = await sql.all(
+          "SELECT node_id, hash, actor FROM site_dirty WHERE site_id = ?",
+          [siteId],
+        );
+        const hash = refs.get(siteId)?.hash;
+        expect(mark).toEqual([{ node_id: siteId, hash, actor: JSON.stringify(person) }]);
+        // The next snapshot, whoever takes it, records the publish under the one who did it.
+        const next = await store.createSnapshot(siteId, { actor: bob, reason: "manual" });
+        expect(next.nodes.find((r) => r.id === siteId)).toMatchObject({ rev: rev + 1, hash });
+        expect(await actorOf(siteId)).toEqual(person);
+        expect(await marks()).toEqual([]);
+        await consistent();
+      });
+
       it("a publish with held nodes is no copy of the working copy and drops nothing", async () => {
         const live = await store.createSnapshot(siteId, { actor: person, reason: "publish" });
         await store.publish(await site(), live.id);

@@ -264,7 +264,7 @@ export async function crowd(
         total((k) => k.empty),
         total((k) => k.forks),
         total((k) => k.repeated),
-        `${total((k) => k.behind)}, unmarked ${total((k) => k.drift)}`,
+        [total((k) => k.behind), ...checks.flatMap((k) => k.waiting)].join(", "),
       ]);
     }
   }

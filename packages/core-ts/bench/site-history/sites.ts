@@ -200,6 +200,8 @@ export interface Check {
   readonly drift: number;
   /** The same with the marked ones: the next snapshot takes those. */
   readonly behind: number;
+  /** What those are: the kind, and whether the mark names the version the node has now. */
+  readonly waiting: readonly string[];
   /** Nodes still marked dirty (the next save takes them). */
   readonly pending: number;
   readonly snapshots: number;
@@ -223,21 +225,25 @@ export async function check(env: BenchEnv, arm: Arm, siteId: string): Promise<Ch
   const head = await readHead(history as SqlDriver, siteId);
   const tree = head && (await loadTree(history as SqlDriver, siteId, head.manifest));
   const refs = new Map([...(tree?.leaves.values() ?? [])].flat().map((r) => [r[0], r[3]]));
-  const rows = await d1.all<{ id: string; hash: string }>(
-    "SELECT id, hash FROM nodes WHERE site_id = ?",
+  const rows = await d1.all<{ id: string; kind: string; hash: string }>(
+    "SELECT id, kind, hash FROM nodes WHERE site_id = ?",
     [siteId],
   );
-  const marked = new Set(
+  const marked = new Map(
     (
-      await d1.all<{ id: string }>(
-        "SELECT node_id AS id FROM site_dirty WHERE site_id = ? AND node_id <> '*'",
+      await d1.all<{ id: string; hash: string }>(
+        "SELECT node_id AS id, hash FROM site_dirty WHERE site_id = ? AND node_id <> '*'",
         [siteId],
       )
-    ).map((r) => r.id),
+    ).map((r) => [r.id, r.hash]),
   );
+  const behind = rows.filter((r) => refs.get(r.id) !== r.hash);
   return {
-    behind: rows.filter((r) => refs.get(r.id) !== r.hash).length,
-    drift: rows.filter((r) => refs.get(r.id) !== r.hash && !marked.has(r.id)).length,
+    behind: behind.length,
+    waiting: behind.map(
+      (r) => `${r.kind} (${marked.get(r.id) === r.hash ? "marked at this version" : "NOT MARKED"})`,
+    ),
+    drift: behind.filter((r) => marked.get(r.id) !== r.hash).length,
     pending: marked.size,
     snapshots: await n("SELECT count(*) AS n FROM snapshots WHERE site_id = ?"),
     empty: await n(
