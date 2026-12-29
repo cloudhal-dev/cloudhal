@@ -79,6 +79,14 @@ function strip(text: string, ...patterns: RegExp[]): string {
   return patterns.reduce((t, p) => t.replaceAll(new RegExp(p, "g"), ""), text);
 }
 
+/** A little of two different texts around the first place they differ. */
+function firstDifference(one: string, two: string): string {
+  let at = 0;
+  while (at < one.length && one[at] === two[at]) at++;
+  const near = (text: string) => JSON.stringify(text.slice(Math.max(0, at - 80), at + 120));
+  return `${near(one)} is now ${near(two)}`;
+}
+
 /** The hash in a chunk's name follows its content. */
 const unhashed = (text: string) => text.replace(/_[\w-]{8}(?=\.mjs)/g, "");
 
@@ -314,8 +322,12 @@ describe(`a release bundle built with adapter ${ADAPTER} (RFC-0062 phase 3)`, ()
       const [a, b] = [await comparable(recorded), await comparable(bundle)];
       const name = (text: string) => text.slice(0, text.indexOf("\n"));
       expect(b.map(name)).toEqual(a.map(name));
-      // names only: a diff of the texts would be megabytes
-      expect(b.filter((text, i) => text !== a[i]).map(name)).toEqual([]);
+      // a diff of the texts would be megabytes: each name, with the first place they part
+      // (an Astro package with two versions in the lockfile parts them too: 14 bundles both copies)
+      const apart = b.flatMap((text, i) =>
+        text === a[i] ? [] : [`${name(text)}: ${firstDifference(a[i] as string, text)}`],
+      );
+      expect(apart).toEqual([]);
     });
 
     it("answers every request the same: status, headers and body", async () => {
