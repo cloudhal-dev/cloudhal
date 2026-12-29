@@ -5,14 +5,15 @@
  * dialog then shows (P3). It needs the count the members list carries for `members:manage`; the
  * reset-link dialog shows the same count (§4).
  */
-import { Banner, DirectionalIcon, LayerDialog, Text } from "@cloudhal/ui";
-import { EnvelopeSimple, LinkSimple, SignOut, WarningCircle } from "@phosphor-icons/react";
+import { DirectionalIcon, LayerDialog, Text } from "@cloudhal/ui";
+import { EnvelopeSimple, LinkSimple, SignOut } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useT } from "../i18n/index.tsx";
 import { api, type Member } from "../lib/api.ts";
 import { apiErrorText } from "../lib/api-errors.ts";
 import { Consequence, useLast, useRankMessage } from "./MemberDialogs.tsx";
+import { RefusalBanner } from "./RefusalBanner.tsx";
 import { ResetLinkReveal } from "./ResetLinkReveal.tsx";
 import { useToast } from "./Toast.ts";
 import { MEMBERS_KEY } from "./useMe.ts";
@@ -94,10 +95,8 @@ export function RemoveMemberPasskeysDialog({
                 </div>
               )}
               {remove.error && (
-                <Banner
-                  variant="error"
-                  size="sm"
-                  icon={<WarningCircle weight="fill" />}
+                <RefusalBanner
+                  error={remove.error}
                   title={t("errors.title")}
                   description={rankMessage(remove.error) ?? apiErrorText(t, remove.error)}
                 />

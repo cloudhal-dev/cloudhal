@@ -5,15 +5,7 @@
  * known to be missing or the way back can't be told; the server checks every condition again, and
  * each of its refusals is answered here with what to do next.
  */
-import {
-  Banner,
-  Button,
-  DirectionalIcon,
-  InsetPanel,
-  LayerDialog,
-  SkeletonLine,
-  Text,
-} from "@cloudhal/ui";
+import { Button, DirectionalIcon, InsetPanel, LayerDialog, SkeletonLine, Text } from "@cloudhal/ui";
 import { CheckCircle, Fingerprint, Password, SignOut, WarningCircle } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
@@ -22,6 +14,7 @@ import { api, errorCode } from "../lib/api.ts";
 import { canCreatePasskeys, passkeyProblem } from "../lib/passkeys.ts";
 import { enoughPasskeys } from "../lib/passwordless.ts";
 import { ErrorBanner } from "./ErrorBanner.tsx";
+import { RefusalBanner } from "./RefusalBanner.tsx";
 import { useToast } from "./Toast.ts";
 import { MEMBERS_KEY } from "./useMe.ts";
 import { type PasskeyProof, usePasskeyProof } from "./usePasskeyProof.ts";
@@ -124,15 +117,11 @@ function PasswordOffDialog({
             <Changes />
             <WayBackPart back={back} />
             {off.error && (
-              <div role="alert">
-                <Banner
-                  variant="error"
-                  size="sm"
-                  icon={<WarningCircle weight="fill" />}
-                  title={t("passwordless.dialog.failed")}
-                  description={refusal(t, off.error)}
-                />
-              </div>
+              <RefusalBanner
+                error={off.error}
+                title={t("passwordless.dialog.failed")}
+                description={refusal(t, off.error)}
+              />
             )}
             {ready && <Next proof={proof} />}
           </div>
@@ -166,7 +155,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 function Line({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
     <div className="flex items-start gap-2">
-      <span className="flex h-lh items-center text-kumo-subtle">{icon}</span>
+      <span className="flex h-lh items-center text-sm text-kumo-subtle">{icon}</span>
       <div className="grid min-w-0 gap-0.5">{children}</div>
     </div>
   );
@@ -272,7 +261,7 @@ function Next({ proof }: { proof: PasskeyProof }) {
   if (!proof.asks) return null;
   return (
     <div className="flex items-start gap-2">
-      <span className="flex h-lh items-center text-kumo-subtle">
+      <span className="flex h-lh items-center text-sm text-kumo-subtle">
         <Fingerprint size={16} />
       </span>
       <Text variant="secondary" size="sm">

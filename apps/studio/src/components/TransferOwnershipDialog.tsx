@@ -1,5 +1,5 @@
 import { Banner, InsetPanel, LayerDialog, SkeletonLine, TransitionArrow } from "@cloudhal/ui";
-import { Crown, Fingerprint, Key, ShieldWarning, WarningCircle } from "@phosphor-icons/react";
+import { Crown, Fingerprint, Key, ShieldWarning } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useT } from "../i18n/index.tsx";
@@ -7,6 +7,7 @@ import { api, errorCode, type Member } from "../lib/api.ts";
 import { passkeyProblem } from "../lib/passkeys.ts";
 import { Consequence, MemberIdentity, useLast, useRankMessage } from "./MemberDialogs.tsx";
 import { PasswordField } from "./PasswordField.tsx";
+import { RefusalBanner } from "./RefusalBanner.tsx";
 import { RoleBadge } from "./Roles.tsx";
 import { useToast } from "./Toast.ts";
 import { MEMBERS_KEY } from "./useMe.ts";
@@ -124,10 +125,8 @@ export function TransferOwnershipDialog({
               </Consequence>
             </div>
             {other && (
-              <Banner
-                variant="error"
-                size="sm"
-                icon={<WarningCircle weight="fill" />}
+              <RefusalBanner
+                error={transfer.error}
                 title={t("members.transfer.failed")}
                 description={other}
               />

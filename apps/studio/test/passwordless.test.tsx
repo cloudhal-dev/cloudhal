@@ -267,6 +267,7 @@ describe("turning the password off", { timeout: 45_000 }, () => {
     expect(alert).toHaveTextContent("Couldn't turn your password off");
     expect(alert).toHaveTextContent(words);
     expect(alert).not.toHaveTextContent("a message for developers");
+    await waitFor(() => expect(document.activeElement).toBe(alert));
     await ready(dialog);
     fireEvent.click(submit(dialog));
     expect(await screen.findByText("Your password is off")).toBeInTheDocument();

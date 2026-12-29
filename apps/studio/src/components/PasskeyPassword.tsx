@@ -6,7 +6,7 @@
  * account without a password sets one (`PasswordlessAccount`), after Confirm with passkey.
  */
 import { Banner, LayerDialog, Text } from "@cloudhal/ui";
-import { Fingerprint, WarningCircle } from "@phosphor-icons/react";
+import { Fingerprint } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { type MessageKey, useT } from "../i18n/index.tsx";
@@ -21,6 +21,7 @@ import {
 import { api } from "../lib/api.ts";
 import { openedByPasskeyRecently, passkeyProblem } from "../lib/passkeys.ts";
 import { PasswordField } from "./PasswordField.tsx";
+import { RefusalBanner } from "./RefusalBanner.tsx";
 import { useToast } from "./Toast.ts";
 import { MEMBERS_KEY } from "./useMe.ts";
 import { useNow } from "./useNow.ts";
@@ -164,19 +165,15 @@ export function SetPasswordDialog({
               </Text>
             )}
             {set.error && (
-              <div role="alert">
-                <Banner
-                  variant="error"
-                  size="sm"
-                  icon={<WarningCircle weight="fill" />}
-                  title={t("passkeys.password.failed")}
-                  description={
-                    passkeyProblem(set.error) === "cancelled"
-                      ? stepUpErrorText(t, set.error)
-                      : passkeyErrorText(t, set.error)
-                  }
-                />
-              </div>
+              <RefusalBanner
+                error={set.error}
+                title={t("passkeys.password.failed")}
+                description={
+                  passkeyProblem(set.error) === "cancelled"
+                    ? stepUpErrorText(t, set.error)
+                    : passkeyErrorText(t, set.error)
+                }
+              />
             )}
           </div>
         </LayerDialog.Body>
