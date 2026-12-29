@@ -42,6 +42,7 @@ export function PasskeyNotices() {
     shown = (
       <AddedNotice
         added={added}
+        hasPassword={passkeys.data.password !== false}
         onDismiss={() => {
           dismissNotice(signIn);
           refresh();
@@ -66,7 +67,15 @@ function useOpenAccount() {
   return () => navigate({ to: "/account", hash: "passkeys" });
 }
 
-function AddedNotice({ added, onDismiss }: { added: PasskeyView[]; onDismiss: () => void }) {
+function AddedNotice({
+  added,
+  hasPassword,
+  onDismiss,
+}: {
+  added: PasskeyView[];
+  hasPassword: boolean;
+  onDismiss: () => void;
+}) {
   const { t, locale } = useI18n("passkeys");
   const open = useOpenAccount();
   const names = formatList(
@@ -81,7 +90,11 @@ function AddedNotice({ added, onDismiss }: { added: PasskeyView[]; onDismiss: ()
         size="sm"
         icon={<ShieldWarning weight="fill" />}
         title={t("passkeys.notice.title", { count: added.length, names })}
-        description={t("passkeys.notice.description")}
+        description={
+          hasPassword
+            ? t("passkeys.notice.description")
+            : t("passkeys.notice.descriptionNoPassword")
+        }
         action={
           <>
             <Banner.Action variant="secondary" onClick={() => void open()}>

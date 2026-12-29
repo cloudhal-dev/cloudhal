@@ -69,13 +69,20 @@ export function openedByPasskeyRecently(
 
 /** Failures Studio words itself; anything else goes through `apiErrorText`. */
 export type PasskeyProblem =
-  "fresh" | "limit" | "cancelled" | "alreadyRegistered" | "passkeySignIn" | "weakPassword";
+  | "fresh"
+  | "limit"
+  | "cancelled"
+  | "alreadyRegistered"
+  | "passkeySignIn"
+  | "weakPassword"
+  | "lastWayIn";
 
 const PROBLEMS: Record<string, PasskeyProblem> = {
   fresh_sign_in_required: "fresh",
   passkey_limit: "limit",
   passkey_sign_in_required: "passkeySignIn",
   weak_password: "weakPassword",
+  last_way_in: "lastWayIn",
   // The browser's: the person closed the prompt, or it timed out (`NotAllowedError`).
   ERROR_CEREMONY_ABORTED: "cancelled",
   ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY: "cancelled",

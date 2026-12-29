@@ -67,7 +67,10 @@ export const messages = {
       alreadyRegistered:
         "This device or password manager already holds a passkey for your account.",
       passkeySignIn:
-        "This needs a sign-in with a passkey from the last 15 minutes. Sign out, sign in with your passkey, then try again.",
+        "This needs a passkey sign-in from the last 15 minutes. Press the button again and confirm with your passkey.",
+      /** Removing the last passkey of an account without a password. */
+      lastWayIn:
+        "This is your only way to sign in. Add another passkey or set a password first, then remove this one.",
       weakPassword: "Use {min, number} to {max, number} characters.",
     },
     freshSignIn: {
@@ -101,6 +104,8 @@ export const messages = {
       title:
         "{count, plural, one {A passkey was added since your last sign-in: {names}} other {# passkeys were added since your last sign-in: {names}}}",
       description: "If it wasn't you, remove it and change your password.",
+      /** The same for an account without a password. */
+      descriptionNoPassword: "If it wasn't you, remove it and sign out your other sessions.",
       review: "Review passkeys",
       dismiss: "Dismiss",
     },
@@ -114,6 +119,10 @@ export const messages = {
       unknown:
         "This passkey isn't registered for this Studio. Choose another one, or sign in with your password.",
       unverified: "The passkey couldn't be checked. Try again.",
+      /** A failed password, the same words for every address (P4): never say who has a password. */
+      wrongPassword: "Wrong email or password. If you use a passkey, sign in with it.",
+      /** The same where passkeys aren't offered. */
+      wrongPasswordOnly: "Wrong email or password.",
     },
     /** Team page: an Administrator's actions on a member's passkeys. */
     members: {

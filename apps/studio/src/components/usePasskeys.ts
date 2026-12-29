@@ -48,6 +48,8 @@ export function passkeyErrorText(t: TFunction<"passkeys">, error: unknown): stri
       return t("passkeys.errors.alreadyRegistered");
     case "passkeySignIn":
       return t("passkeys.errors.passkeySignIn");
+    case "lastWayIn":
+      return t("passkeys.errors.lastWayIn");
     case "weakPassword":
       return t("passkeys.errors.weakPassword", { min: PASSWORD_MIN, max: PASSWORD_MAX });
     default:
