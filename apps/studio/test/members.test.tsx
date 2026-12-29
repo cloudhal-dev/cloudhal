@@ -294,6 +294,8 @@ describe("Team page (RFC-0005 §10.3)", { timeout: 45_000 }, () => {
     fireEvent.click(items.at(-1) as HTMLElement);
     const dialog = await screen.findByTestId("transfer-ownership");
     expect(dialog).toHaveTextContent("Ada becomes the Owner and you become an Administrator");
+    // Shown once the account is known to have a password (RFC-0060 P6).
+    await within(dialog).findByLabelText("Your password");
     fireEvent.click(screen.getByRole("button", { name: "Transfer ownership" }));
     expect(await screen.findByText("Enter your password")).toBeInTheDocument();
     expect(attempts).toBe(0);

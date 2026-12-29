@@ -206,7 +206,9 @@ describe("Account › Passkeys (RFC-0060 §2)", { timeout: 45_000 }, () => {
     render(wrap(<AccountPage />));
     await screen.findByText("Owner only", {}, { timeout: 15_000 });
     expect(document.getElementById("passkeys")).toBeNull();
-    expect(callsTo(fetch, "GET", "/api/account/passkeys")).toHaveLength(0);
+    // Asked once all the same: an account without a password is locked out there (phase 5).
+    expect(callsTo(fetch, "GET", "/api/account/passkeys")).toHaveLength(1);
+    expect(screen.queryByText("Sign in with passkeys only")).toBeNull();
   });
 
   it("renames a passkey in a dialog", async () => {
