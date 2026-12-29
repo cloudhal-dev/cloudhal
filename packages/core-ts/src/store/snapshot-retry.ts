@@ -11,10 +11,8 @@
  * lock or transaction is held while a call waits. In a Worker and a Durable Object the wait is a
  * timer other requests run beside; on Node the same.
  */
-import type { Actor } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
 import type { SnapshotHeader } from "../snapshot-refs.ts";
-import { ownVersions } from "./snapshot-authors.ts";
 
 /** The clock, the timer and the dice of the waits; injectable, so tests do not sleep. */
 export interface SnapshotWaits {
@@ -51,18 +49,8 @@ export class Contention {
     return this.#misses;
   }
 
-  /** It has neither missed nor waited yet. */
-  get idle(): boolean {
-    return this.#since === undefined;
-  }
-
-  /** Two seconds with a miss are over: the next try does not ask to be first. */
+  /** Two seconds of misses are over: the next try does not ask to be first. */
   get spent(): boolean {
-    return this.#misses > 0 && this.late;
-  }
-
-  /** Two seconds since the first miss, or since it began to wait for the recorder. */
-  get late(): boolean {
     return this.#since !== undefined && this.#waits.clock() - this.#since >= GUARDED_FOR_MS;
   }
 
@@ -74,10 +62,9 @@ export class Contention {
   /** Waits a random part of the step's cap, never past the two seconds. */
   async wait(): Promise<void> {
     const now = this.#waits.clock();
-    this.#since ??= now;
     const cap = WAIT_CAPS_MS[Math.min(this.#waited, WAIT_CAPS_MS.length - 1)] ?? 0;
     this.#waited++;
-    const left = Math.max(0, this.#since + GUARDED_FOR_MS - now);
+    const left = Math.max(0, (this.#since ?? now) + GUARDED_FOR_MS - now);
     await this.#waits.sleep(Math.min(left, Math.ceil(this.#waits.random() * cap)));
   }
 }
@@ -188,20 +175,6 @@ export async function newestHeader(
   );
   return headerOf(row?.body);
 }
-
-/** The versions of `actor` that no snapshot holds yet: read alone, before a save's own try. */
-export const readOwnVersions = async (
-  sql: SqlDriver,
-  siteId: string,
-  actor: Actor,
-): Promise<Version[]> =>
-  ownVersions(
-    await sql.all<{ id: string; hash: string; actor: string | null; at: string }>(
-      "SELECT node_id AS id, hash, actor, at FROM site_dirty WHERE site_id = ?",
-      [siteId],
-    ),
-    actor,
-  );
 
 /** What this process counted, for `/api/metrics` (numbers only, no site or writer). */
 export interface SnapshotCounts {

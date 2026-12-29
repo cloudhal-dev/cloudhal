@@ -61,13 +61,8 @@ export async function latestSnapshotId(
   return row?.id;
 }
 
-const RECORDING = `EXISTS (SELECT 1 FROM snapshot_recorder AS r
-  WHERE r.site_id = s.site_id AND r.until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
-
 /** The site's newest snapshot as a new one is made from it. */
 export interface Head extends HeadAt {
-  /** One of the saves that lost is recording for the others now (`store/snapshot-retry.ts`). */
-  readonly recording: boolean;
   /** Its refs. They never change, so they may be read beside anything else. */
   readonly refs: () => Promise<BaseRefs>;
 }
@@ -81,8 +76,8 @@ export async function readHead(
   siteId: string,
   records?: Map<string, TreeRecord>,
 ): Promise<Head | undefined> {
-  const row = await sql.get<{ id: string; created_at: string; tree: string | null; busy: number }>(
-    `SELECT id, created_at, tree, ${RECORDING} AS busy FROM snapshots AS s WHERE site_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+  const row = await sql.get<{ id: string; created_at: string; tree: string | null }>(
+    "SELECT id, created_at, tree FROM snapshots WHERE site_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
     [siteId],
   );
   if (!row) return undefined;
@@ -95,7 +90,7 @@ export async function readHead(
     if (!base) throw new Error(`snapshot ${id} of ${siteId} is gone`);
     return base;
   };
-  return { id, createdAt: row.created_at, recording: row.busy === 1, refs };
+  return { id, createdAt: row.created_at, refs };
 }
 
 /** Bytes by hash from loaded trees. */

@@ -36,20 +36,13 @@ import { afterNewest, type HeadAt, landed, onHead, timeAfter } from "../snapshot
 import type { SnapshotHeader } from "../snapshot-refs.ts";
 import type { BuiltTree, TreeRecord } from "../snapshot-tree.ts";
 import { bucketStatements } from "../snapshot-tree-sql.ts";
-import {
-  type BaseRefs,
-  bytesByHash,
-  type Head,
-  readHead,
-  snapshotTree,
-} from "../snapshot-tree-write.ts";
+import { type BaseRefs, bytesByHash, readHead, snapshotTree } from "../snapshot-tree-write.ts";
 import type { StoreContext } from "./context.ts";
 import { changeAuthors, ownVersions } from "./snapshot-authors.ts";
 import {
   afterMiss,
   Contention,
   newestHeader,
-  readOwnVersions,
   releaseRecorder,
   SNAPSHOT_COUNTS,
   takeRecorder,
@@ -80,9 +73,8 @@ interface Operation {
   /** The versions it is there to record, when it may find them in someone else's snapshot. */
   own: readonly Version[];
   readonly contention: Contention;
-  /** Its name as the site's recorder, and whether it is that now (`snapshot-retry.ts`). */
-  readonly name: string;
-  recording: boolean;
+  /** Its name as the site's recorder, once it is (`snapshot-retry.ts`). */
+  recorder: string | undefined;
 }
 
 /** The site as one try reads it: the newest snapshot, then the nodes. */
@@ -162,19 +154,11 @@ export class SnapshotEngine {
       tries: new Map(),
       own: [],
       contention: new Contention(this.#ctx.waits),
-      name: this.#ctx.newId(ID_PREFIX.snapshot),
-      recording: false,
+      recorder: undefined,
     };
     try {
       for (;;) {
-        const head = await readHead(this.#ctx.sql, siteId, op.records);
-        if (merge && head?.recording && !op.recording && op.contention.idle) {
-          op.own = await readOwnVersions(this.#ctx.sql, siteId, input.actor);
-          const done = op.own.length > 0 && (await this.#wait(op, true));
-          if (done) return done;
-          if (op.own.length > 0) continue;
-        }
-        const reading = await this.#read(op, head);
+        const reading = await this.#read(op);
         const holder = merge ? await this.#merges(op, reading.read.marks) : undefined;
         if (holder) return holder;
         const draft = await this.#draft(op, reading);
@@ -183,38 +167,40 @@ export class SnapshotEngine {
         op.tries.set(draft.snapshot.id, draft.snapshot);
         op.contention.miss();
         SNAPSHOT_COUNTS.retries++;
-        const done = await this.#wait(op, merge);
+        const done = await this.#afterMiss(op, draft.snapshot.id, merge);
         if (done) return done;
       }
     } finally {
       // Merged or failed as the recorder: the next one need not wait for the row to lapse.
-      if (op.recording) {
-        const release = releaseRecorder(siteId, op.name);
+      if (op.recorder !== undefined) {
+        const release = releaseRecorder(siteId, op.recorder);
         await this.#ctx.sql.run(release.sql, release.params).catch(() => {});
       }
     }
   }
 
-  /**
-   * After a miss, or beside a recorder: the snapshot that settles the call after all, or undefined
-   * for its turn to try.
-   */
-  async #wait(op: Operation, merge: boolean): Promise<SnapshotV1 | SnapshotHeader | undefined> {
+  /** After a miss: the snapshot that settles the call after all, or undefined to try again. */
+  async #afterMiss(
+    op: Operation,
+    me: string,
+    merge: boolean,
+  ): Promise<SnapshotV1 | SnapshotHeader | undefined> {
     const { sql } = this.#ctx;
     const { siteId, contention } = op;
     for (let waited = false; ; waited = true) {
+      const name = op.recorder ?? me;
       const after = await afterMiss(sql, siteId, {
         tries: [...op.tries.keys()],
         versions: op.own,
-        me: op.name,
+        me: name,
       });
       const late = after.landed && op.tries.get(after.landed);
       if (late) return this.#asWritten(late);
       if (after.holder) return this.#merged(after.holder);
-      if (contention.late) return undefined;
+      if (contention.spent) return undefined;
       // A lost write of the row is no reason to fail the snapshot: it is asked for again.
-      if (after.free && (await takeRecorder(sql, siteId, op.name).catch(() => false))) {
-        op.recording = true;
+      if (after.free && (await takeRecorder(sql, siteId, name).catch(() => false))) {
+        op.recorder = name;
         return undefined;
       }
       if (waited && !merge) return undefined;
@@ -225,7 +211,7 @@ export class SnapshotEngine {
   /** A save whose changes are all recorded already. Asked on every try: they may go meanwhile. */
   async #merges(op: Operation, marks: readonly MarkRow[]): Promise<SnapshotHeader | undefined> {
     const waiting = ownVersions(marks, op.input.actor);
-    if (op.own.length === 0) op.own = waiting;
+    if (op.contention.misses === 0) op.own = waiting;
     return waiting.length === 0 ? this.#holder(op.siteId, op.own) : undefined;
   }
 
@@ -245,8 +231,9 @@ export class SnapshotEngine {
   }
 
   /** The newest snapshot, and only then the nodes with their marks (see the module comment). */
-  async #read(op: Operation, head: Head | undefined): Promise<Reading> {
+  async #read(op: Operation): Promise<Reading> {
     const { sql } = this.#ctx;
+    const head = await readHead(sql, op.siteId, op.records);
     const readAt = this.#ctx.stamp();
     const base = head?.refs() ?? Promise.resolve(undefined);
     // Node bodies are content-addressed, and the sweep never takes one a snapshot names, so a hash
@@ -418,11 +405,11 @@ export class SnapshotEngine {
             ),
           ]
         : []),
-      ...(op.recording ? [releaseRecorder(siteId, op.name, here)] : []),
+      ...(op.recorder !== undefined ? [releaseRecorder(siteId, op.recorder, here)] : []),
     ];
     const [first] = await casBatch(this.#ctx.sql, statements);
     const done = first?.changes === 1;
-    if (done) op.recording = false;
+    if (done) op.recorder = undefined;
     return done;
   }
 
