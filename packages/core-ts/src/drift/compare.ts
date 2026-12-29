@@ -125,8 +125,8 @@ export async function compareNewestTree(sql: SqlDriver, siteId: string): Promise
     if (r.change === "head") head = r;
     else drift.push({ change: r.change, kind: r.kind, count: r.n, example: r.id });
   if (!head) return { state: "skipped", why: "no_snapshot" };
-  if (head.working !== 1) return { state: "skipped", why: "not_working" };
-  if (head.judged !== 1) return { state: "skipped", why: "whole_site_mark" };
+  if (head.judged !== 1)
+    return { state: "skipped", why: head.working === 1 ? "whole_site_mark" : "not_working" };
   if (head.missing > 0) return { state: "unreadable", head: head.id, missing: head.missing };
   const order = (d: DriftCount) => `${d.change} ${d.kind}`;
   drift.sort((a, b) => (order(a) < order(b) ? -1 : 1));
