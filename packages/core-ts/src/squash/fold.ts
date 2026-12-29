@@ -14,7 +14,17 @@
  * What names a snapshot is matched by value anywhere inside the JSON columns that hold ids:
  * approvals of any status (`input`, `result`), releases of any state (`metadata`, `outcome`: a
  * release's `baseSnapshotId` need not have been live) and runs (`outcome`). An audit row names one
- * too, by design: the header stays for it. Worker-safe.
+ * too, by design: the header stays for it.
+ *
+ * **What a fold reads** (#969) must not grow with the site's snapshots or the folds before it, or a
+ * first squash reads rows that grow with the square of the history. So both statements find their
+ * snapshots by id: `+site_id` keeps SQLite off the indexes that start with the site, which walk all
+ * of its snapshots. An earlier fold and a
+ * migration are looked up per snapshot in their partial indexes. That lookup may run while the
+ * UPDATE writes: the rows it writes name the target alone, which is no member. The ids inside JSON
+ * have no index: each fold does read every approval, release and run of the site (17 rows for one of
+ * each, on D1), and judges them at the instant it writes.
+ * Worker-safe.
  */
 import type { SqlStatement } from "@cloudhal/storage";
 import { leased } from "../gc/state.ts";
@@ -45,17 +55,19 @@ const NAMED = [
 ];
 const NAMED_PARAMS = 5;
 
-const MARK = `${reachedBuckets("s.site_id = ? AND s.id IN (SELECT value FROM json_each(?)) AND s.tree IS NOT NULL")}
+const MEMBERS =
+  "+s.site_id = ? AND s.id IN (SELECT value FROM json_each(?)) AND s.tree IS NOT NULL";
+const MARK = `${reachedBuckets(MEMBERS)}
 INSERT OR IGNORE INTO gc_objects (site_id, kind, key, state, bytes, marked_at)
 SELECT ?, 'bucket', live.hash, 'marked',
   (SELECT length(b.body) FROM snapshot_buckets b WHERE b.site_id = ? AND b.hash = live.hash), ?
 FROM live WHERE live.hash IS NOT NULL`;
 
 const FOLD = `UPDATE snapshots SET tree = NULL, body = json_set(body, '$.squashedInto', ?)
-WHERE site_id = ? AND id IN (SELECT value FROM json_each(?)) AND id <> ?
+WHERE +site_id = ? AND id IN (SELECT value FROM json_each(?)) AND id <> ?
   AND tree IS NOT NULL AND published = 0 AND reason = 'agentMutation' AND squashed_into IS NULL
-  AND id NOT IN (SELECT m.squashed_into FROM snapshots m WHERE m.site_id = ? AND m.squashed_into IS NOT NULL)
-  AND id NOT IN (SELECT m.migration_id FROM snapshots m WHERE m.site_id = ? AND m.migration_id IS NOT NULL)
+  AND NOT EXISTS (SELECT 1 FROM snapshots m WHERE m.site_id = ? AND m.squashed_into = snapshots.id)
+  AND NOT EXISTS (SELECT 1 FROM snapshots m WHERE m.site_id = ? AND m.migration_id = snapshots.id)
   AND id NOT IN (SELECT q.snapshot_id FROM search_state q WHERE q.site_id = ? AND q.snapshot_id IS NOT NULL)
 ${NAMED.map(
   (ids) => `  AND id NOT IN (${ids})
