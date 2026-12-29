@@ -2,6 +2,7 @@ import { type Approval, describeOwnOnly, holds } from "@cloudhal/agent-runtime";
 import type { ContentEntry, Menu, NodeRef, Site, SnapshotV1 } from "@cloudhal/core-contracts";
 import {
   assertNotSquashed,
+  diffWithAuthors,
   NODE_REF_KINDS,
   type SiteGraphStore,
   type SnapshotDiff,
@@ -254,13 +255,15 @@ export const snapshots: Hono<Env> = new Hono<Env>()
     if (!ref) throw notFound("node not in this snapshot");
     return c.json(await store.readSnapshotNode(ref, param(c, "siteId")));
   })
+  // What changed going from the first snapshot to the second, with who made each change: `authors`,
+  // `[{ id, author, others? }]` (core-ts `diff-authors.ts` has the rule, RFC-0059 A3).
   .get("/:snapshotId/diff/:otherId", async (c) => {
     const store = c.get("store");
     const siteId = param(c, "siteId");
     for (const id of [param(c, "snapshotId"), param(c, "otherId")]) {
       if (!(await store.snapshotRefs.headerOf(siteId, id))) throw notFound("snapshot not found");
     }
-    const diff = await store.diffSnapshots(param(c, "snapshotId"), param(c, "otherId"));
+    const diff = await diffWithAuthors(store, param(c, "snapshotId"), param(c, "otherId"));
     // `?assignments=1`: term changes of entries; `?menus=1`: menu deltas (RFC-0003 §8).
     return c.json({
       ...diff,

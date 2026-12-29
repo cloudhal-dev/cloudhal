@@ -118,7 +118,7 @@ The playground and the local stdio server (`cloudhal mcp`) take none of these: a
 | `complete_upload` | `asset:upload` | write | depends on the call | Turn an upload you sent to a create_upload link into an asset of the site's media library, with the alt text and fields given to create_upload; it answers as upload_asset does. |
 | `create_snapshot` | `content:draft:own` | write | by the key's mode | Freeze the current state of the site as an immutable, labelled snapshot. |
 | `list_snapshots` | `site:read` | read | — | Snapshots of a site, newest first, and which one is live. |
-| `diff_snapshots` | `site:read` | read | — | Added, changed and removed nodes between two snapshots. |
+| `diff_snapshots` | `site:read` | read | — | Added, changed and removed nodes between two snapshots, and who made each change. |
 | `preview_page` | `preview:create` | read | — | Render a page (or an article by entryId) to HTML as the site would show it, plus a preview link (signed, to the deployed site, or the `cloudhal dev` URL). |
 | `pending_changes` | `site:read` | read | — | Before `publish`: what publishing the current state would change against the live version. |
 | `publish` | `site:publish` | write (destructive) | a person, except a low-risk article publish in `auto` | Snapshot the current state and make it live. |

@@ -2,106 +2,29 @@ import type { Snapshot } from "@cloudhal/core-contracts";
 import { entryPath } from "@cloudhal/core-ts/permalinks";
 import {
   Badge,
-  InlineCopyText,
   InsetPanel,
-  LayerCard,
   LayerDialog,
-  Link,
   SectionEmpty,
   SkeletonLine,
-  Table,
   Tabs,
   Text,
 } from "@cloudhal/ui";
-import {
-  Equals,
-  GitDiff,
-  Minus,
-  MinusCircle,
-  PencilSimple,
-  Plus,
-  PlusCircle,
-  Star,
-} from "@phosphor-icons/react";
+import { Equals, GitDiff, MinusCircle, PencilSimple, PlusCircle } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useI18n, useT } from "../i18n/index.tsx";
-import { type AssignmentDelta, api } from "../lib/api.ts";
+import { api, type SnapshotDiff } from "../lib/api.ts";
 import { CHANGES, type Change, type DiffBase, type DiffRow, diffRows } from "../lib/diff.ts";
 import { entryHref } from "../lib/entry-href.ts";
 import { assetTitle, formatSize, typeLabel } from "../lib/media.ts";
-import type { MenuDiffSummary } from "../lib/menus.ts";
 import { foldTarget } from "../lib/snapshots.ts";
 import { archivePath } from "../lib/taxonomy.ts";
-import { SnapshotNodeChanges } from "./BodyChanges.tsx";
 import { ErrorBanner } from "./ErrorBanner.tsx";
 import { FoldedDiff, JumpedNote } from "./FoldedSnapshots.tsx";
 import { useMenuTitle } from "./Menus.tsx";
-import { type TaxonomyData, taxonomyKeys, useTaxonomyData } from "./Taxonomy.tsx";
+import { type NodeName, SnapshotDiffTable } from "./SnapshotDiffTable.tsx";
+import { taxonomyKeys, useTaxonomyData } from "./Taxonomy.tsx";
 import { useDiffBases, useReloadFolded } from "./useSnapshots.ts";
-
-/**
- * How an article's terms moved between the two snapshots (RFC-0002 §6.4): "+ Tag AI",
- * "− Tag LLMs", "Primary category → News", as quiet badges under the article's row.
- */
-function AssignmentDeltas({ deltas, data }: { deltas: AssignmentDelta[]; data: TaxonomyData }) {
-  const t = useT("menus");
-  const name = (id: string | null) => {
-    if (!id) return t("diff.assignments.none");
-    const term = data.byId.get(id)?.term;
-    return term ? data.name(term) : id;
-  };
-  const taxLabel = (key: string) => {
-    const tax = data.taxonomies.data?.find((x) => x.key === key);
-    return (tax ? data.label(tax, "singular") : key).toLocaleLowerCase();
-  };
-  return (
-    <span className="flex min-w-0 flex-wrap items-center gap-1" data-testid="assignment-deltas">
-      {deltas.flatMap((d) => [
-        ...d.added.map((id) => (
-          <Badge key={`+${d.taxonomy}${id}`} variant="outline" icon={<Plus />}>
-            {t("diff.assignments.added", { taxonomy: taxLabel(d.taxonomy), name: name(id) })}
-          </Badge>
-        )),
-        ...d.removed.map((id) => (
-          <Badge key={`-${d.taxonomy}${id}`} variant="outline" icon={<Minus />}>
-            {t("diff.assignments.removed", { taxonomy: taxLabel(d.taxonomy), name: name(id) })}
-          </Badge>
-        )),
-        ...(d.primary
-          ? [
-              <Badge key={`*${d.taxonomy}`} variant="outline" icon={<Star />}>
-                {t("diff.assignments.primary", {
-                  taxonomy: taxLabel(d.taxonomy),
-                  name: name(d.primary.to),
-                })}
-              </Badge>,
-            ]
-          : []),
-      ])}
-    </span>
-  );
-}
-
-/** A menu's delta under its row (RFC-0003 §6.3 counts): "+2 −1 ↕1 ~1" and "3 → 4 items". */
-function MenuDeltaBadges({ summary }: { summary: MenuDiffSummary }) {
-  const t = useT("menus");
-  return (
-    <span className="flex min-w-0 flex-wrap items-center gap-1" data-testid="menu-delta-summary">
-      <Badge variant="outline">
-        {t("menus.diff.summary", {
-          added: summary.added,
-          removed: summary.removed,
-          moved: summary.moved,
-          changed: summary.changed,
-        })}
-      </Badge>
-      <Badge variant="outline">
-        {t("menus.diff.items", { before: summary.before, after: summary.after })}
-      </Badge>
-    </span>
-  );
-}
 
 const CHANGE_STYLE: Record<
   Change,
@@ -142,7 +65,7 @@ function useNodeNames(siteId: string, enabled: boolean) {
     queryFn: () => api.assets.list(siteId, { limit: 200 }),
     enabled,
   });
-  return (row: DiffRow): { title?: string; href?: string; detail?: string } => {
+  return (row: DiffRow): NodeName => {
     if (row.kind === "site") {
       return site.data?.id === row.id
         ? { title: site.data.name, detail: `/${site.data.slug}` }
@@ -313,7 +236,7 @@ export function SnapshotDiffDialog({
   const menuTitle = useMenuTitle();
   const menuOf = (id: string) => diff.data?.menus?.find((m) => m.menuId === id);
   // Menus are named from the diff itself (key and delta), so a deleted menu keeps its name.
-  const name = (row: DiffRow): { title?: string; href?: string; detail?: string } => {
+  const name = (row: DiffRow): NodeName => {
     if (row.kind !== "menu") return nodeName(row);
     const m = menuOf(row.id);
     if (!m) return {};
@@ -325,8 +248,6 @@ export function SnapshotDiffDialog({
     };
   };
   const taxonomy = useTaxonomyData(siteId, open);
-  const deltasOf = (entryId: string) =>
-    (diff.data?.assignments ?? []).filter((d) => d.entryId === entryId);
   const groups = diff.data ? diffRows(diff.data) : undefined;
   const total = groups ? CHANGES.reduce((n, c) => n + groups[c].length, 0) : 0;
   const title = snapshot?.label ?? snapshot?.id ?? "";
@@ -360,6 +281,11 @@ export function SnapshotDiffDialog({
                 {t("history.diff.noneLeft")}
               </Text>
             )}
+            {total > 0 && !diff.data?.authors && (
+              <Text variant="secondary" size="sm">
+                {t("history.diff.noAuthors")}
+              </Text>
+            )}
             {folded ? (
               <FoldedDiff siteId={siteId} into={folded} />
             ) : pending ? (
@@ -391,89 +317,15 @@ export function SnapshotDiffDialog({
                     </Text>
                     <Badge variant="secondary">{groups[c].length}</Badge>
                   </div>
-                  <LayerCard className="overflow-x-auto p-0">
-                    <Table layout="fixed">
-                      <colgroup>
-                        <col />
-                        <col className="w-32" />
-                      </colgroup>
-                      <Table.Header variant="compact">
-                        <Table.Row>
-                          <Table.Head>{t("diff.columns.item")}</Table.Head>
-                          <Table.Head>{t("diff.columns.revision")}</Table.Head>
-                        </Table.Row>
-                      </Table.Header>
-                      <Table.Body>
-                        {groups[c].map((row) => {
-                          const n = name(row);
-                          return (
-                            <Table.Row key={row.id} data-node-id={row.id}>
-                              <Table.Cell>
-                                <div className="grid min-w-0 gap-1">
-                                  <div className="flex min-w-0 items-center gap-2">
-                                    <span className="block min-w-0 truncate">
-                                      {n.title ? (
-                                        n.href ? (
-                                          <Link href={n.href} variant="plain">
-                                            <Text bold as="span">
-                                              {n.title}
-                                            </Text>
-                                          </Link>
-                                        ) : (
-                                          <Text bold as="span">
-                                            {n.title}
-                                          </Text>
-                                        )
-                                      ) : (
-                                        <Text variant="secondary" as="span">
-                                          {t("diff.gone")}
-                                        </Text>
-                                      )}
-                                    </span>
-                                    <span className="shrink-0">
-                                      <Badge variant="outline">{t(`diff.kinds.${row.kind}`)}</Badge>
-                                    </span>
-                                  </div>
-                                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                                    {n.detail && (
-                                      <Text variant="mono-secondary" as="span" truncate>
-                                        {n.detail}
-                                      </Text>
-                                    )}
-                                    <InlineCopyText>{row.id}</InlineCopyText>
-                                  </div>
-                                  {row.kind === "menu" && menuOf(row.id) && (
-                                    <MenuDeltaBadges summary={menuOf(row.id) as MenuDiffSummary} />
-                                  )}
-                                  {row.kind === "contentEntry" && deltasOf(row.id).length > 0 && (
-                                    <AssignmentDeltas deltas={deltasOf(row.id)} data={taxonomy} />
-                                  )}
-                                  {row.change === "changed" &&
-                                    (row.kind === "contentEntry" || row.kind === "page") &&
-                                    baseId &&
-                                    snapshot && (
-                                      <SnapshotNodeChanges
-                                        siteId={siteId}
-                                        nodeId={row.id}
-                                        fromSnapshot={baseId}
-                                        toSnapshot={snapshot.id}
-                                      />
-                                    )}
-                                </div>
-                              </Table.Cell>
-                              <Table.Cell className="align-top">
-                                <Text variant="mono-secondary" as="span">
-                                  {row.from !== undefined && row.to !== undefined
-                                    ? t("diff.revs", { from: row.from, to: row.to })
-                                    : t("diff.rev", { rev: row.to ?? row.from ?? 0 })}
-                                </Text>
-                              </Table.Cell>
-                            </Table.Row>
-                          );
-                        })}
-                      </Table.Body>
-                    </Table>
-                  </LayerCard>
+                  <SnapshotDiffTable
+                    siteId={siteId}
+                    rows={groups[c]}
+                    name={name}
+                    data={diff.data as SnapshotDiff}
+                    taxonomy={taxonomy}
+                    from={baseId as string}
+                    to={(snapshot as Snapshot).id}
+                  />
                 </section>
               ))
             )}

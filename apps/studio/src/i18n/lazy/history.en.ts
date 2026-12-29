@@ -22,7 +22,7 @@ export const messages = {
         },
         keeps: {
           title: "What never folds",
-          text: "Snapshots that were ever live, that a person took or named, that an approval or a release names, and imports, rollbacks and scheduled publishes. Snapshots from before Cloudhal could fold them stay whole too.",
+          text: "Snapshots that were ever live, that a person took or named, that an approval or a release names, or that hold changes of several authors or runs, and imports, rollbacks and scheduled publishes. Snapshots from before Cloudhal could fold them stay whole too.",
         },
         lost: {
           title: "What can't be brought back",
@@ -73,6 +73,17 @@ export const messages = {
         "The snapshots just before this one were folded. This compares with “{name}” ({when}), the last one before them that still has its content.",
       /** No earlier snapshot still has its content. */
       noneLeft: "The snapshots before this one were folded, so their content is gone.",
+      /** A small label before a person's or an agent's name, on a node added or changed. */
+      changedBy: "Last changed by",
+      /** The same on a removed node. */
+      removedBy: "Removed by",
+      /** In place of the name. */
+      notRecorded: "Not recorded",
+      /** After the name: other people or agents who changed the same item before that. */
+      others:
+        "{count, plural, one {# other changed it before that} other {# others changed it before that}}",
+      /** Above the changes, instead of the names. */
+      noAuthors: "Who made each change is shown only when you compare with an earlier snapshot.",
     },
     rollback: {
       title: "Roll back to another snapshot?",
