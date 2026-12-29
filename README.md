@@ -1,6 +1,6 @@
 # Cloudhal
 
-**The open-source, agent-native site platform.** Agents build, edit and operate websites through a governed interface: every change is a snapshot, every snapshot has a diff and a preview, every publish is approved and reversible.
+**The open-source, agent-native site platform.** Agents build, edit and operate websites through a governed interface: every change is in a snapshot under its author's name, every snapshot has a diff and a preview, every publish is approved and reversible.
 
 Blogs and newsrooms first; documentation sites and research or data documentation next. They share the same governed layer, because the more an audience relies on what an agent wrote, the more each change needs an owner, an approval and a way back.
 

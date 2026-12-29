@@ -1,4 +1,5 @@
 /** RFC-0059 A3 over REST (#945): the diff of two snapshots names who made each change. */
+import { roleScopes } from "@cloudhal/agent-runtime";
 import type { Actor, Page } from "@cloudhal/core-contracts";
 import { type AttributedDiff, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { MemoryBlobStore } from "@cloudhal/storage";
@@ -16,7 +17,10 @@ it("names each change's author, over several snapshots the last one", async () =
   });
   await store.init();
   const { id: siteId } = await seedStarterSite(store, { name: "Diff", slug: "diff" });
-  const app = createApi({ store });
+  const app = createApi({
+    store,
+    resolvePrincipal: async () => ({ actor: mira, scopes: roleScopes("administrator") }),
+  });
   const get = async (path: string) => {
     const res = await app.request(`/api/sites/${siteId}/snapshots/${path}`);
     expect(res.status).toBe(200);

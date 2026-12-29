@@ -20,5 +20,6 @@ metadata:
 4. Report the new live snapshot id and remind that the rollback itself is recorded as a snapshot.
 
 ## Rules
+- To undo one change to one page or article, do not roll back: a snapshot can hold several people's changes, and a rollback takes the whole live site back. Offer `node_history` and `revert_node`, which change only that node, then a publish.
 - Never choose the target yourself when more than one plausible candidate exists; ask.
 - Rolling back does not delete content; later snapshots remain available.

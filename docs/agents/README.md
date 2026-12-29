@@ -1,6 +1,6 @@
 # Agents and MCP
 
-Cloudhal is built for agents to work on sites, with people in charge. Agents connect over the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), call semantic tools instead of editing files, and work inside a policy engine: each agent has a mode and scopes, risky actions wait for a person, every change is a snapshot, and every call is in the activity log.
+Cloudhal is built for agents to work on sites, with people in charge. Agents connect over the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), call semantic tools instead of editing files, and work inside a policy engine: each agent has a mode and scopes, risky actions wait for a person, every change is in a snapshot under its author's name, and every call is in the activity log.
 
 ## Two ways to connect
 
@@ -45,7 +45,7 @@ The tools work on Cloudhal's site graph: sites, pages and their sections, articl
 - **Publish:** `create_snapshot`, `diff_snapshots`, `pending_changes` (before `publish`: every node a publish would change, the fields that changed, the lines the person will be asked to approve, and whether they will be asked at all), `publish`, `rollback`, scheduled releases and embargoes.
 - **Mode:** `get_mode`, `request_elevation`.
 
-These are highlights: every tool, with its scopes and approval, is in the [tool reference](../../packages/mcp-server/README.md#tool-reference), and a client lists them with their JSON Schemas. Every mutation creates exactly one snapshot. Errors have stable codes and say what to do next.
+These are highlights: every tool, with its scopes and approval, is in the [tool reference](../../packages/mcp-server/README.md#tool-reference), and a client lists them with their JSON Schemas. Every mutation answers with the snapshot that holds it. When several agents or people save at once, one snapshot can hold the changes of several, each under its author's name (`diff_snapshots` lists them in `authors`). So undo one change with `node_history` and `revert_node`, not with `rollback`: that takes the whole live site back. Errors have stable codes and say what to do next.
 
 ## Skills
 

@@ -56,9 +56,9 @@ Try:
 
 > Write a launch post about our new product, show me a preview, then publish it.
 
-The agent creates a draft, calls `preview_page` and gives you a preview link. Every change it makes is a snapshot. When it calls `publish`, your client asks you to approve it, with a summary of what changes. Nothing goes live until you accept.
+The agent creates a draft, calls `preview_page` and gives you a preview link. Every change it makes is in a snapshot, under its name. When it calls `publish`, your client asks you to approve it, with a summary of what changes. Nothing goes live until you accept.
 
-Watch it happen in Studio: **Activity** shows every call, **Snapshots** shows the history, and any snapshot can be diffed or rolled back.
+Watch it happen in Studio: **Activity** shows every call, **Snapshots** shows the history. **Compare** on a snapshot shows what changed and who changed it, and **Roll back** takes the live site back to it. To undo one change and keep the rest, restore the earlier version in that page's or article's own history.
 
 ## 6. Deploy to Cloudflare
 

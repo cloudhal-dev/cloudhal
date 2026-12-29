@@ -301,7 +301,7 @@ CI checks both with every image ([`scripts/otel-smoke.ts`](https://github.com/cl
 
 ## Old snapshots of agents' edits
 
-Agents take a snapshot with every change, so a busy site gathers thousands. A site can **squash** the old ones (RFC-0059 §4.4). It is off by default, and set per site. Only a person who may change the site's settings can switch it on; an agent cannot. This works the same on Cloudflare and in `cloudhal studio`.
+Agents' changes are saved in snapshots as they work, so a busy site gathers thousands. A site can **squash** the old ones (RFC-0059 §4.4). It is off by default, and set per site. Only a person who may change the site's settings can switch it on; an agent cannot. This works the same on Cloudflare and in `cloudhal studio`.
 
 In Studio, open **Site settings › Snapshot history**, switch on **Fold old snapshots of agents' edits** and choose the number of days (Studio suggests 30). Studio calls it folding. It asks before you switch it on and before you lower the days, because more snapshots then lose their content. You need to be an Administrator or the Owner.
 
@@ -314,7 +314,7 @@ The same setting over the API:
 Send it as part of the site in `PUT /api/sites/:siteId`, signed in as an Administrator or the Owner. `after` is a number of days, `P1D` to `P999D`. Remove `squash` to stop; what was folded stays folded.
 
 - **What folds:** the automatic snapshots of one agent's session, or of one run, once they are older than `after`. They fold into the last one of that session. A folded snapshot stays in the history with its date and author, and says where it went (`squashedInto`; in Studio a **Folded** badge and a link). Its content cannot be brought back.
-- **What never folds:** a snapshot that was ever live, one a person took or named, an import, a rollback, a scheduled publish, and any snapshot an approval or a release names. Snapshots from before the upgrade to this version, and imported ones, never fold either.
+- **What never folds:** a snapshot that was ever live, one a person took or named, an import, a rollback, a scheduled publish, any snapshot an approval or a release names, and one that holds the changes of several authors or that several runs took part in. Snapshots from before the upgrade to this version, and imported ones, never fold either.
 - **What you can still do:** open and restore every version in a page's or an article's own history. A rollback to a folded snapshot asks first, and then goes to the one it was folded into.
 - **What it frees:** the records that list each snapshot's content, and rendered packs and media that only folded snapshots used. The texts themselves stay, because the history of each page still lists them. The [sweep](#environment) (`CLOUDHAL_GC`) does the deleting, a day or more later.
 - **Exports** leave folded snapshots out.

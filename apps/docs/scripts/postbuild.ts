@@ -85,7 +85,7 @@ function llmsIndex(pages: readonly Page[], schemas: readonly SchemaEntry[]): str
   const lines = [
     "# Cloudhal",
     "",
-    "> Agent-native site platform: sites are typed graphs, agents change them through an MCP server behind a policy engine, and every change is a snapshot you can diff, preview and roll back. Runs on Cloudflare or self-hosted. Open source, TypeScript.",
+    "> Agent-native site platform: sites are typed graphs, agents change them through an MCP server behind a policy engine, and every change is in a snapshot you can diff, preview and roll back to. Runs on Cloudflare or self-hosted. Open source, TypeScript.",
     "",
     "Every page below is Markdown. The full text is in /llms-full.txt; each section also has its own llms.txt and llms-full.txt.",
     "",
