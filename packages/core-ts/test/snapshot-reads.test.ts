@@ -132,7 +132,7 @@ describe("createSnapshot reads (#640)", () => {
     expect(siteBytes).toBeGreaterThan(1_000_000);
     expect(sql.bodyBytes).toBeLessThan(40_000);
     // No single read of every row with its body (`readAll`).
-    expect(sql.statements.some((s) => s.startsWith("SELECT id, kind, rev, hash, body, "))).toBe(
+    expect(sql.statements.some((s) => s.includes("SELECT id, kind, rev, hash, body, "))).toBe(
       false,
     );
   });
@@ -141,6 +141,8 @@ describe("createSnapshot reads (#640)", () => {
     const { sql, blobs, store, site } = await bench(3);
     await snapshot(store, site.id);
     const changed = await touch(store, site.id, "Raced");
+    // An older build's write leaves no mark, so the body is a read of its own.
+    await sql.run("DELETE FROM site_dirty WHERE node_id = ?", [changed.id]);
     // The body read answers with a hash its ref did not name, as a write in between would.
     sql.rewrite = (q, rows) =>
       q.startsWith("SELECT id, hash, body FROM nodes")
@@ -154,7 +156,9 @@ describe("createSnapshot reads (#640)", () => {
     // The single read: every row with its body (and the `blob` column, #769), up to a page of them.
     expect(
       sql.statements.some(
-        (s) => s.startsWith("SELECT id, kind, rev, hash, body, ") && s.endsWith("LIMIT 501"),
+        (s) =>
+          s.startsWith("SELECT * FROM (SELECT id, kind, rev, hash, body, ") &&
+          s.includes(" LIMIT 501)"),
       ),
     ).toBe(true);
     const row = (await expectedRefs(sql, site.id)).find((r) => r.id === changed.id);

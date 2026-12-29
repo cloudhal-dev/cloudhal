@@ -14,7 +14,8 @@ import { bucketBlobStatements } from "./bucket-blobs.ts";
 import { type PinnedAsset, releaseBucketBlobs } from "./bucket-blobs-release.ts";
 import { freshHashes, gcGuard } from "./gc/guard.ts";
 import { nodeHistoryStatements } from "./node-history.ts";
-import { bucketStatements, snapshotBody, TREE_COLUMNS, treeParams } from "./snapshot-tree-sql.ts";
+import { afterNewest } from "./snapshot-insert.ts";
+import { bucketStatements } from "./snapshot-tree-sql.ts";
 import { type BaseRefs, bytesByHash, snapshotTree } from "./snapshot-tree-write.ts";
 import { diffNodeRefs } from "./store/validation.ts";
 
@@ -26,7 +27,10 @@ export interface ReleaseSnapshotInput {
   readonly snapshot: SnapshotV1;
   /** What the release composes on: the live snapshot, else the latest one. */
   readonly base: BaseRefs | undefined;
-  /** The snapshot's parent, for `node_history`. */
+  /**
+   * The newest snapshot as read before the batch, for `node_history`. The row's own parent is the
+   * newest one when it lands, which a save in between may have become.
+   */
   readonly parent: BaseRefs | undefined;
   /** Bodies at hand by hash (the site row's). */
   readonly bodies: ReadonlyMap<string, string>;
@@ -57,22 +61,10 @@ export async function releaseSnapshotStatements(
       base: base?.tree,
       items: input.items,
     }));
-  const where = ` WHERE ${guard.sql}`;
-  const guardParams = guard.params ?? [];
   return [
-    {
-      sql: `INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at, ${TREE_COLUMNS}, published) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1${where}`,
-      params: [
-        snapshot.id,
-        snapshot.siteId,
-        snapshot.parentId ?? null,
-        snapshot.siteRev,
-        snapshotBody(snapshot, tree),
-        snapshot.createdAt,
-        ...treeParams(tree),
-        ...guardParams,
-      ],
-    },
+    // No head guard, which could starve a release on a busy site: the statement reads its parent
+    // (RFC-0059, amendment A5). A release is not the working copy, so it drops no marks either.
+    afterNewest(snapshot, tree, { published: 1, where: guard }),
     // RFC-0059 §4.2: the new records' `bucket_blobs` rows, then the records, marked recorded.
     ...bucketBlobStatements(snapshot.siteId, media?.rows ?? [], guard),
     ...(tree
@@ -84,11 +76,10 @@ export async function releaseSnapshotStatements(
         )
       : []),
     // #644: the release's changes against the parent, which release apply did not record before.
-    ...nodeHistoryStatements(
-      snapshot,
-      diffNodeRefs(input.parent?.nodes ?? [], snapshot.nodes),
+    ...nodeHistoryStatements(snapshot, diffNodeRefs(input.parent?.nodes ?? [], snapshot.nodes), {
       guard,
-    ),
+      rowTime: true,
+    }),
     ...gcGuard(
       snapshot.siteId,
       freshHashes(snapshot.nodes, base),

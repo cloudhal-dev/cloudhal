@@ -281,7 +281,8 @@ docker compose --profile otel up -d
 - requests and their durations, of the admin and site Workers, by area and status class;
 - publish durations (`cloudhal_publish_duration_seconds`);
 - the scheduler's lag, its last tick and whether it is healthy;
-- failed database and media operations (`cloudhal_store_errors_total`).
+- failed database and media operations (`cloudhal_store_errors_total`);
+- snapshots that met another one of their site (`cloudhal_snapshot_contention_total`): `retries` and `merged` are normal when many agents save at once. `unguarded` counts saves that could not get in line for two seconds; the next snapshot puts the history right, but a number that keeps growing means the database is too slow for the load.
 
 The numbers are the instance's own, from its start, so scrape every instance directly (`cloudhal:8787` in compose, each pod or task), never through the proxy. The compose file's Caddy answers 404 for `/api/metrics` on the public host. Without the token, the route answers 404.
 

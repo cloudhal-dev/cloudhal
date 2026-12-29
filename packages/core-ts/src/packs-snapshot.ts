@@ -123,7 +123,7 @@ export async function snapshotLeafSources(
   if (stored?.kind !== "tree") return undefined;
   const tops = keys && new Set([...keys].map((k) => k.slice(0, 2)));
   const keep = tops ? (k: string) => tops.has(k) : undefined;
-  return packSourcesOf(await loadTree(sql, stored.siteId, stored.manifest, keep), keys);
+  return packSourcesOf(await loadTree(sql, stored.siteId, stored.manifest, { keep }), keys);
 }
 
 /** The bodies of `leaves`' loaded kinds, node by node (`readSnapshotBundle`'s `only`), and their refs. */

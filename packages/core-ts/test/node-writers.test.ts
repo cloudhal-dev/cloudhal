@@ -18,8 +18,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 /** The statements that write `nodes`, by file: how many, and where their mark comes from. */
 const WRITERS: Record<string, { readonly statements: number; readonly mark: string }> = {
   "packages/core-ts/src/node-marks.ts": {
-    statements: 1,
-    mark: "the deletion of a `NodeWrite`, opened only with its mark",
+    statements: 2,
+    mark: "the deletion of a `NodeWrite`, opened only with its mark; and the stamp of a version a snapshot records in the same batch (#942)",
   },
   "packages/core-ts/src/node-sql.ts": {
     statements: 2,

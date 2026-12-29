@@ -35,7 +35,7 @@ export async function seedSite(
   env: BenchEnv,
   o: { readonly arm: Arm; readonly nodes: number; readonly bodyBytes: number },
 ): Promise<SeededSite> {
-  const { store, sql } = side(env, "today");
+  const { store, sql } = side(env);
   const site = await seedStarterSite(store, {
     name: "Bench",
     slug: `bench-${crypto.randomUUID()}`,
@@ -79,6 +79,8 @@ export async function seedSite(
       { actor: ACTOR, at: first.createdAt },
     );
   await store.createSnapshot(site.id, { actor: ACTOR, reason: "agentMutation", label: LABEL });
+  // That snapshot holds everything, so the measured saves start from an empty dirty set.
+  await sql.run("DELETE FROM site_dirty WHERE site_id = ?", [site.id]);
   if (o.arm === "object") await createObject(env, site.id);
   return {
     siteId: site.id,
@@ -196,6 +198,8 @@ function historyQuery(env: BenchEnv, arm: Arm, siteId: string): Query {
 export interface Check {
   /** Nodes whose ref in the newest snapshot is not the working copy's and that nothing marks. */
   readonly drift: number;
+  /** The same with the marked ones: the next snapshot takes those. */
+  readonly behind: number;
   /** Nodes still marked dirty (the next save takes them). */
   readonly pending: number;
   readonly snapshots: number;
@@ -225,12 +229,14 @@ export async function check(env: BenchEnv, arm: Arm, siteId: string): Promise<Ch
   );
   const marked = new Set(
     (
-      await d1.all<{ id: string }>("SELECT node_id AS id FROM site_dirty WHERE site_id = ?", [
-        siteId,
-      ])
+      await d1.all<{ id: string }>(
+        "SELECT node_id AS id FROM site_dirty WHERE site_id = ? AND node_id <> '*'",
+        [siteId],
+      )
     ).map((r) => r.id),
   );
   return {
+    behind: rows.filter((r) => refs.get(r.id) !== r.hash).length,
     drift: rows.filter((r) => refs.get(r.id) !== r.hash && !marked.has(r.id)).length,
     pending: marked.size,
     snapshots: await n("SELECT count(*) AS n FROM snapshots WHERE site_id = ?"),

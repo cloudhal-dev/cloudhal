@@ -89,7 +89,7 @@ export function gcLiveSetSuite(ctx: SuiteContext): void {
       ])) as NodeRow;
     /** The working copy put at a version (as a writer restoring it would leave it). */
     const put = (v: NodeRow) =>
-      sql().run("UPDATE nodes SET hash = ?, rev = ?, body = ? WHERE id = ?", [
+      sql().run("UPDATE nodes SET hash = ?, rev = ?, body = ?, marked = NULL WHERE id = ?", [
         v.hash,
         v.rev,
         v.body,

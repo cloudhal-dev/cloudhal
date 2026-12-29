@@ -10,10 +10,13 @@
 import type { NodeRef } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
 import { headNodeBody } from "./node-bodies.ts";
+import type { HeadAt } from "./snapshot-insert.ts";
 import {
   type BuiltTree,
   buildTree,
   type LoadedTree,
+  parseManifest,
+  type TreeRecord,
   type TreeRef,
   toNodeRef,
   treeRefs,
@@ -58,10 +61,41 @@ export async function latestSnapshotId(
   return row?.id;
 }
 
-/** The site's newest snapshot's refs; undefined for a site without one. */
-export async function latestRefs(sql: SqlDriver, siteId: string): Promise<BaseRefs | undefined> {
-  const id = await latestSnapshotId(sql, siteId);
-  return id === undefined ? undefined : baseRefs(sql, id);
+const RECORDING = `EXISTS (SELECT 1 FROM snapshot_recorder AS r
+  WHERE r.site_id = s.site_id AND r.until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
+
+/** The site's newest snapshot as a new one is made from it. */
+export interface Head extends HeadAt {
+  /** One of the saves that lost is recording for the others now (`store/snapshot-retry.ts`). */
+  readonly recording: boolean;
+  /** Its refs. They never change, so they may be read beside anything else. */
+  readonly refs: () => Promise<BaseRefs>;
+}
+
+/**
+ * The site's newest snapshot; undefined for a site without one. `records` keeps the buckets read,
+ * for a snapshot that is tried again.
+ */
+export async function readHead(
+  sql: SqlDriver,
+  siteId: string,
+  records?: Map<string, TreeRecord>,
+): Promise<Head | undefined> {
+  const row = await sql.get<{ id: string; created_at: string; tree: string | null; busy: number }>(
+    `SELECT id, created_at, tree, ${RECORDING} AS busy FROM snapshots AS s WHERE site_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+    [siteId],
+  );
+  if (!row) return undefined;
+  const { id, tree } = row;
+  const refs = async (): Promise<BaseRefs> => {
+    if (tree !== null)
+      return fromTree(id, await loadTree(sql, siteId, parseManifest(tree), { records }));
+    // Written before trees; or folded, which the newest never is: `baseRefs` refuses it.
+    const base = await baseRefs(sql, id);
+    if (!base) throw new Error(`snapshot ${id} of ${siteId} is gone`);
+    return base;
+  };
+  return { id, createdAt: row.created_at, recording: row.busy === 1, refs };
 }
 
 /** Bytes by hash from loaded trees. */

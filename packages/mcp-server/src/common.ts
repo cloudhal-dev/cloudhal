@@ -460,20 +460,27 @@ export async function summaries(
   return rows.map(({ header, refs }) => (refs ? { ...header, refs } : header));
 }
 
-/** The snapshot after an agent's write, summarized for the tool's result. */
+/**
+ * The snapshot that holds an agent's write, summarized for the tool's result: its own, or the one
+ * another caller took of the same site meanwhile (RFC-0059 A3; `node_history` names the agent
+ * either way). With `metadata` it is always its own.
+ */
 export async function autoSnapshot(
   ctx: ToolContext,
   siteId: string,
   tool: string,
   metadata?: Record<string, string>,
 ): Promise<SnapshotSummary> {
-  const snapshot = await ctx.store.createSnapshot(siteId, {
+  const input = {
     actor: ctx.principal.actor,
     reason: "agentMutation",
     label: `${tool} by ${ctx.principal.actor.name ?? ctx.principal.actor.id}`,
-    ...(metadata ? { metadata } : {}),
-  });
-  return summarize(ctx.store, snapshot);
+  } as const;
+  if (metadata)
+    return summarize(ctx.store, await ctx.store.createSnapshot(siteId, { ...input, metadata }));
+  const saved = await ctx.store.recordSave(siteId, input);
+  const refs = (await ctx.store.snapshotRefs.summary(saved.id))?.refs;
+  return refs ? { ...saved, refs } : saved;
 }
 
 /** What to do next, per invariant (RFC-0002 §3). */

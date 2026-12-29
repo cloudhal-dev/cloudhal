@@ -1,6 +1,7 @@
 /**
- * RFC-0059, amendment A3 (#941), over MCP: the marks of what a call writes name the call's agent,
- * and a live room's checkpoint names the writer whose op it ends with.
+ * RFC-0059, amendment A3 (#941, #942), over MCP: what a call writes names the call's agent in the
+ * node's history, whoever took the snapshot, and a live room's checkpoint names the writer whose
+ * op it ends with.
  */
 import { AuditLog, type Principal } from "@cloudhal/agent-runtime";
 import type { Actor, ContentEntry, Page } from "@cloudhal/core-contracts";
@@ -66,14 +67,44 @@ describe("the author of what a call writes (#941)", () => {
     return mark.actor ? (JSON.parse(mark.actor) as Actor) : null;
   };
 
+  /** Who the newest snapshot that changed the node says it was; its mark went with it. */
+  const recorded = async (id: string): Promise<Actor | undefined> => {
+    expect(await author(id)).toBeUndefined();
+    const row = await sql.get<{ actor: string }>(
+      "SELECT actor FROM node_history WHERE site_id = ? AND node_id = ? ORDER BY created_at DESC LIMIT 1",
+      [siteId, id],
+    );
+    return row && (JSON.parse(row.actor) as Actor);
+  };
+
   it("a tool's write names its agent, with and without forms:write", async () => {
     const page = (await store.listPages(siteId)).find((p) => p.path === "/about") as Page;
     const all = await connect(one);
     await all("update_page", { siteId, pageId: page.id, rev: page.rev, title: "One's" });
-    expect(await author(page.id)).toMatchObject(one);
+    expect(await recorded(page.id)).toMatchObject(one);
     const few = await connect(two, ["content:read", "content:write"]);
     await few("update_page", { siteId, pageId: page.id, rev: page.rev + 1, title: "Two's" });
-    expect(await author(page.id)).toMatchObject(two);
+    expect(await recorded(page.id)).toMatchObject(two);
+  });
+
+  it("two agents' calls at once: one line of snapshots, and each has its own change", async () => {
+    const pages = (await store.listPages(siteId)).filter((p) => p.path !== "/");
+    const mine = pages[0] as Page;
+    const entry = (await store.listContentEntries(siteId))[0] as ContentEntry;
+    const [a, b] = [await connect(one), await connect(two)];
+    await Promise.all([
+      a("update_page", { siteId, pageId: mine.id, rev: mine.rev, title: "One's" }),
+      b("update_entry", { siteId, entryId: entry.id, rev: entry.rev, title: "Two's" }),
+    ]);
+    expect(await recorded(mine.id)).toMatchObject(one);
+    expect(await recorded(entry.id)).toMatchObject(two);
+    const rows = await sql.all<{ id: string; parent_id: string | null }>(
+      "SELECT id, parent_id FROM snapshots WHERE site_id = ? ORDER BY created_at",
+      [siteId],
+    );
+    rows.forEach((r, i) => {
+      expect(r.parent_id).toBe(rows[i - 1]?.id ?? null);
+    });
   });
 
   it("a room's checkpoint names its last writer, and nothing is marked before it", async () => {

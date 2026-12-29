@@ -4,6 +4,7 @@
  */
 import type { SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
+import { eachLimited } from "./concurrency.ts";
 import { SnapshotSquashedError } from "./errors.ts";
 import { canonicalJson } from "./hash.ts";
 import {
@@ -24,6 +25,8 @@ export type StoredTree =
 
 /** Records per `IN` read, inside D1's bound-parameter cap. */
 const RECORDS_PER_READ = 90;
+/** Those reads in flight at once (D1 runs one at a time; the others wait there, not here). */
+const RECORD_READS = 4;
 
 /**
  * The tree of snapshot `id`; undefined when there is no such snapshot. Throws
@@ -47,17 +50,20 @@ async function readRecords(
   sql: SqlDriver,
   siteId: string,
   hashes: readonly string[],
+  out: Map<string, TreeRecord> = new Map(),
 ): Promise<Map<string, TreeRecord>> {
-  const out = new Map<string, TreeRecord>();
   const unique = [...new Set(hashes)];
-  for (let i = 0; i < unique.length; i += RECORDS_PER_READ) {
-    const chunk = unique.slice(i, i + RECORDS_PER_READ);
+  const missing = unique.filter((h) => !out.has(h));
+  const chunks: string[][] = [];
+  for (let i = 0; i < missing.length; i += RECORDS_PER_READ)
+    chunks.push(missing.slice(i, i + RECORDS_PER_READ));
+  await eachLimited(chunks, RECORD_READS, async (chunk) => {
     const rows = await sql.all<{ hash: string; body: string }>(
       `SELECT hash, body FROM snapshot_buckets WHERE site_id = ? AND hash IN (${chunk.map(() => "?").join(", ")})`,
       [siteId, ...chunk],
     );
     for (const r of rows) out.set(r.hash, JSON.parse(r.body) as TreeRecord);
-  }
+  });
   for (const hash of unique)
     if (!out.has(hash)) throw new Error(`snapshot tree record ${hash} of ${siteId} is missing`);
   return out;
@@ -93,19 +99,25 @@ export async function leafEntries(
 
 /**
  * Loads the leaves of `manifest` whose top-level key passes `keep` (all of them by default):
- * sub-manifests first, then their leaves. Each step is one read per 90 records.
+ * sub-manifests first, then their leaves. Each step is one read per 90 records. `records` holds
+ * what earlier loads of the site read, and takes what this one reads (they never change).
  */
 export async function loadTree(
   sql: SqlDriver,
   siteId: string,
   manifest: Manifest,
-  keep: (topKey: string) => boolean = () => true,
+  options: {
+    readonly keep?: ((topKey: string) => boolean) | undefined;
+    readonly records?: Map<string, TreeRecord> | undefined;
+  } = {},
 ): Promise<LoadedTree> {
+  const { keep = () => true, records: known = new Map() } = options;
   const top = manifest.buckets.filter((e) => keep(e[0]));
   const subs = await readRecords(
     sql,
     siteId,
     top.filter((e) => e[4] === 2).map((e) => e[1]),
+    known,
   );
   const leafEntries: TreeEntry[] = top.filter((e) => e[4] === 1);
   for (const e of top.filter((x) => x[4] === 2)) {
@@ -117,6 +129,7 @@ export async function loadTree(
     sql,
     siteId,
     leafEntries.map((e) => e[1]),
+    known,
   );
   const leaves = new Map<string, readonly TreeRef[]>();
   const leafHashes = new Map<string, string>();

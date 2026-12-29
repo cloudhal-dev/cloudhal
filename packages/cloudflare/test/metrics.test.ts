@@ -107,6 +107,8 @@ describe("/api/metrics", () => {
     expect(text).not.toContain("cloudhal_scheduler_healthy");
     expect(text).toMatch(/cloudhal_store_errors_total\{store="d1"\} [1-9]/);
     expect(text).toContain("# TYPE cloudhal_http_request_duration_seconds histogram");
+    for (const outcome of ["retries", "unguarded", "merged"])
+      expect(text).toContain(`cloudhal_snapshot_contention_total{outcome="${outcome}"} `);
     expect(text.endsWith("\n")).toBe(true);
     // the scrape itself is not a request it counts
     expect(text).not.toContain('area="api",class="4xx"');

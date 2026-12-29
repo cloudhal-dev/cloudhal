@@ -145,6 +145,7 @@ export * from "./menu.ts";
 export * from "./names.ts";
 export * from "./node-bodies.ts";
 export * from "./node-history.ts";
+export { markWholeSites, WHOLE_SITE_HOLD_MS } from "./node-marks.ts";
 export * from "./node-revert.ts";
 export * from "./packs.ts";
 export * from "./packs-bodies.ts";
@@ -229,6 +230,11 @@ export { unknownComponentsFrom } from "./store/catalog-check.ts";
 export { normalizeEntryFields } from "./store/entry-fields.ts";
 export { FORMS_WRITE_SCOPE, withoutFormWrites } from "./store/form-writes.ts";
 export { LIVE_BATCH_MAX, tellChangedNodes, withLiveNotices } from "./store/live-notify.ts";
+export {
+  SNAPSHOT_COUNTS,
+  type SnapshotCounts,
+  type SnapshotWaits,
+} from "./store/snapshot-retry.ts";
 export type {
   CatalogReport,
   CatalogWriteOptions,

@@ -10,7 +10,7 @@ import { GC_BUDGETS, parseGcModes, runGc, runSquash } from "../../src/index.ts";
 import { meteredBlobs, meteredD1, zeroCounts } from "./meter.ts";
 import type { MoveOptions } from "./move.ts";
 import type { BenchEnv } from "./object.ts";
-import { lateCall, type SaveInput, save } from "./saves.ts";
+import { lateCall, publish, type SaveInput, save } from "./saves.ts";
 import {
   bytesPerSnapshot,
   check,
@@ -124,9 +124,6 @@ LIMIT 1 OFFSET (SELECT count(*) / 100 FROM snapshots WHERE site_id = ?)`,
 
 async function setUp(env: BenchEnv): Promise<unknown> {
   await migrate(new D1Driver(env.DB), migrations);
-  await env.DB.prepare(
-    "CREATE TABLE IF NOT EXISTS site_dirty (site_id TEXT NOT NULL, node_id TEXT NOT NULL, hash TEXT, PRIMARY KEY (site_id, node_id)) WITHOUT ROWID",
-  ).run();
   return {};
 }
 
@@ -140,6 +137,7 @@ const ROUTES: Readonly<Record<string, Route>> = {
   "/setup": setUp,
   "/seed": seedSite,
   "/save": (env, body: SaveInput) => save(env, body),
+  "/publish": (env, body) => publish(env, body),
   "/late-call": (env, body) => lateCall(env, body),
   "/bytes": async (env, body) => ({ bytes: await bytesPerSnapshot(env, body) }),
   "/two-levels": (env, body) => twoLevels(env, body.siteId),

@@ -16,6 +16,7 @@ import type { FieldTypeSupport } from "../references/definitions.ts";
 import type { SearchProvider } from "../search-provider.ts";
 import type { CatalogSupport } from "../surfaces/catalog/support.ts";
 import type { CatalogWarning } from "../surfaces/catalog/verdict.ts";
+import type { SnapshotWaits } from "./snapshot-retry.ts";
 
 export interface SiteGraphStoreOptions {
   readonly sql: SqlDriver;
@@ -93,6 +94,8 @@ export interface SiteGraphStoreOptions {
    * (RFC-0059 A3). Without it a write names its `writer`, and one without either names nobody.
    */
   readonly actor?: Actor | undefined;
+  /** The clock, timer and dice of a snapshot that waits for its turn (RFC-0059 A4); for tests. */
+  readonly snapshotWaits?: SnapshotWaits | undefined;
 }
 
 /** What a fresh name no registry of the site knows gets (RFC-0051 "Rollback"). */

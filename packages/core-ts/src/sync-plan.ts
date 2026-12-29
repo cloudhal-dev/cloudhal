@@ -409,7 +409,12 @@ function nodeBatch(
   const batch: SqlStatement[] = [
     ...guardStatements(guard, extra.at),
     ...project,
-    ...replaceNodes(siteId, changes.rows, { actor: extra.actor, at: extra.at }),
+    ...replaceNodes(
+      siteId,
+      changes.rows,
+      { actor: extra.actor, at: extra.at },
+      changes.target.length === 0,
+    ),
     ...extra.lists,
     ...importedPointer(siteId, changes.rows),
     // The derived reference index follows the node set in the same batch (RFC-0004 §4.4), and

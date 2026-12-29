@@ -2,33 +2,49 @@
  * One save as an MCP tool makes it: read the article, write it, then take the automatic snapshot.
  * The article write is the product's in every arm; the snapshot is what differs:
  *
- * - `today`: `SiteGraphStore.createSnapshot` over D1, unchanged.
- * - `object`: RFC-0059 §7. The write's batch marks `site_dirty`; the caller sends the marked refs to
- *   `SiteHistory.record`, then deletes the rows it sent where their hash is still the one it sent.
+ * - `before`: the snapshot as the product took it until #942 (`before.ts`).
+ * - `today`: the product's, `SiteGraphStore.recordSave` over D1.
+ * - `object`: RFC-0059 §7. The caller sends the marked refs to `SiteHistory.record`, then deletes
+ *   the rows it sent where their hash is still the one it sent.
  * - `dirty-d1`: the same marked refs, patched into the newest tree in D1. One batch writes the
  *   snapshot and drops the marks, guarded on the parent still being the newest; a miss tries again.
+ *
+ * The marks are the product's own (#941).
  */
 import type { Actor, ContentEntry } from "@cloudhal/core-contracts";
-import type { SqlDriver } from "@cloudhal/storage";
+import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { ConflictError } from "../../src/errors.ts";
 import { SiteGraphStore } from "../../src/index.ts";
 import { putNodeBody } from "../../src/node-bodies.ts";
 import { utf8Bytes } from "../../src/snapshot-tree.ts";
-import { type Counts, meteredBlobs, meteredD1, pause, withDirtySet, zeroCounts } from "./meter.ts";
+import { snapshotBefore } from "./before.ts";
+import { type Counts, meteredBlobs, meteredD1, pause, zeroCounts } from "./meter.ts";
 import type { BenchEnv } from "./object.ts";
 import { type Dirty, patchHead, type RecordInput, readHead, recordStatements } from "./patch.ts";
 
-export const ARMS = ["today", "dirty-d1", "object"] as const;
+export const ARMS = ["before", "today", "dirty-d1", "object"] as const;
 export type Arm = (typeof ARMS)[number];
 
 export const ACTOR: Actor = { kind: "agent", id: "agt_benchagent01", name: "bench" };
+const PERSON: Actor = { kind: "human", id: "user_benchperson01", name: "bench person" };
 export const LABEL = `update_entry by ${ACTOR.name}`;
+
+/** What a tool's automatic snapshot asks for. */
+const snapshotBy = (actor: Actor) =>
+  ({ actor, reason: "agentMutation", label: `update_entry by ${actor.name}` }) as const;
+
+const agentOf = (o: { readonly agent?: number }): Actor => ({
+  ...ACTOR,
+  id: `agt_benchagent${String(1 + (o.agent ?? 0)).padStart(2, "0")}`,
+});
 
 export interface SaveInput {
   readonly arm: Arm;
   readonly siteId: string;
   readonly entryId: string;
+  /** Which agent saves: each has a name of its own, so a save knows its marks. */
+  readonly agent?: number;
   /** Only the article's write, or only the snapshot after it; both when left out. */
   readonly phase?: "write" | "snapshot";
   /** Added before each call that would cross the network. */
@@ -52,11 +68,11 @@ interface Side {
   readonly counts: Counts;
 }
 
-export function side(env: BenchEnv, arm: Arm, rttMs = 0): Side {
+export function side(env: BenchEnv, rttMs = 0, actor: Actor = ACTOR): Side {
   const counts = zeroCounts();
-  const d1 = env.SQL ?? new D1Driver(meteredD1(env.DB, counts, rttMs));
-  const sql = arm === "today" ? d1 : withDirtySet(d1);
-  return { sql, counts, store: new SiteGraphStore({ sql, blobs: meteredBlobs(counts, rttMs) }) };
+  const sql = env.SQL ?? new D1Driver(meteredD1(env.DB, counts, rttMs));
+  const store = new SiteGraphStore({ sql, blobs: meteredBlobs(counts, rttMs), actor });
+  return { sql, counts, store };
 }
 
 /** The article with its first line moved on by one. */
@@ -101,7 +117,7 @@ interface DirtySet {
 
 const READ_DIRTY = `SELECT d.node_id AS id, d.hash AS marked, n.kind, n.rev, n.hash, n.body,
   (SELECT rev FROM nodes WHERE id = d.site_id) AS site_rev
-FROM site_dirty d LEFT JOIN nodes n ON n.id = d.node_id WHERE d.site_id = ? LIMIT 200`;
+FROM site_dirty d LEFT JOIN nodes n ON n.id = d.node_id WHERE d.site_id = ? AND d.node_id <> '*' LIMIT 200`;
 
 const DROP_DIRTY = `DELETE FROM site_dirty WHERE site_id = ? AND (node_id, hash) IN
   (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))`;
@@ -182,29 +198,80 @@ async function recordInD1(s: Side, o: SaveInput): Promise<void> {
 async function takeSnapshot(env: BenchEnv, s: Side, o: SaveInput): Promise<void> {
   if (o.arm === "object") return recordInObject(env, s, o);
   if (o.arm === "dirty-d1") return recordInD1(s, o);
-  await s.store.createSnapshot(o.siteId, { actor: ACTOR, reason: "agentMutation", label: LABEL });
+  const input = snapshotBy(agentOf(o));
+  if (o.arm === "before") await snapshotBefore(s.store, o.siteId, input);
+  else await s.store.recordSave(o.siteId, input);
 }
 
 export async function save(env: BenchEnv, o: SaveInput): Promise<SaveResult> {
-  const write = side(env, o.arm, o.rttMs);
+  const write = side(env, o.rttMs, agentOf(o));
   const conflicts = o.phase === "snapshot" ? 0 : await writeEntry(write.store, o.entryId);
-  const history = side(env, o.arm, o.rttMs);
+  const history = side(env, o.rttMs, agentOf(o));
   if (o.phase !== "write") await takeSnapshot(env, history, o);
   return { conflicts, write: write.counts, history: history.counts };
 }
 
 /**
- * A caller whose call is slow: it reads the marks after the first save of an article, a second save
- * is written, recorded and unmarked meanwhile, and then the slow call lands with the older version.
+ * A caller whose call is slow: it reads the site (`before`, `today`) or the marks (`object`) after the first
+ * save of an article, a second save is written and recorded meanwhile, and then the slow call lands
+ * with the older version.
  */
 export async function lateCall(
   env: BenchEnv,
-  o: { readonly siteId: string; readonly entryId: string; readonly unguarded: boolean },
+  o: {
+    readonly arm: "before" | "today" | "object";
+    readonly siteId: string;
+    readonly entryId: string;
+    readonly unguarded?: boolean;
+  },
 ): Promise<void> {
-  const save1: SaveInput = { arm: "object", ...o };
-  const slow = side(env, "object");
+  const save1: SaveInput = { ...o };
+  const slow = side(env);
   await writeEntry(slow.store, o.entryId);
+  if (o.arm !== "object") {
+    const sql = beforeSnapshot(slow.sql, async () => void (await save(env, save1)));
+    const store = new SiteGraphStore({ sql, blobs: slow.store.blobs });
+    if (o.arm === "before") await snapshotBefore(store, o.siteId, snapshotBy(ACTOR));
+    else await store.createSnapshot(o.siteId, snapshotBy(ACTOR));
+    return;
+  }
   const old = await readDirty(slow, save1);
   await save(env, save1);
   await sendDirty(env, slow, save1, old);
+}
+
+/** `sql`, with `meanwhile` run once just before the first batch that writes a snapshot. */
+function beforeSnapshot(sql: SqlDriver, meanwhile: () => Promise<void>): SqlDriver {
+  let waiting = true;
+  return {
+    name: sql.name,
+    get: (q, p) => sql.get(q, p),
+    all: (q, p) => sql.all(q, p),
+    run: (q, p) => sql.run(q, p),
+    batch: async (statements: readonly SqlStatement[]) => {
+      if (waiting && statements[0]?.sql.startsWith("INSERT INTO snapshots")) {
+        waiting = false;
+        await meanwhile();
+      }
+      return sql.batch(statements);
+    },
+    exec: (q) => sql.exec(q),
+    close: () => sql.close(),
+  };
+}
+
+/**
+ * A person publishes while the agents save: a snapshot made to be published, then the pointer. The
+ * pointer is a compare-and-swap on the site, which no save here writes.
+ */
+export async function publish(
+  env: BenchEnv,
+  o: { readonly siteId: string; readonly rttMs?: number },
+): Promise<{ counts: Counts }> {
+  const { store, counts } = side(env, o.rttMs);
+  const snapshot = await store.createSnapshot(o.siteId, { actor: PERSON, reason: "publish" });
+  const site = await store.getSite(o.siteId);
+  if (!site) throw new Error("bench: the site is gone");
+  await store.publish(site, snapshot.id);
+  return { counts };
 }
